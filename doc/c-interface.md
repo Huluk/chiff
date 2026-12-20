@@ -1,0 +1,173 @@
+# C interface
+
+`crates/chiff-c` builds chiff as a static and a dynamic library with the
+header `crates/chiff-c/include/chiff.h`. A sound is passed as JSON; the
+samples come back as f32 in a buffer chiff owns until it is freed.
+`chiff` itself has no dependencies and no `unsafe`; serde and the C
+layer live in this crate alone. The crate is `publish = false` until its
+first release; the licences its libraries carry are in its
+[README](../crates/chiff-c/README.md).
+
+## Functions
+
+- `int chiff_render(const char *json, uint32_t sample_rate, const
+  ChiffData *data, ChiffSamples *out)`: renders the sound described by
+  `json` at `sample_rate` into `out`. Returns `CHIFF_OK` (0) or an
+  [error code](#error-codes). `data` must be `NULL`: no data set
+  exists in the first version.
+- `size_t chiff_last_error(char *buf, size_t cap)`: copies the calling
+  thread's last error message into `buf` and returns the message's whole
+  length.
+- `void chiff_free(ChiffSamples *samples)`: frees what `chiff_render`
+  put into `samples`.
+
+## Ownership
+
+- `json` is the caller's: NUL-terminated UTF-8, unchanged during the
+  call, not kept after it.
+- `out` is the caller's `ChiffSamples`; `chiff_render` overwrites it,
+  without freeing what it held. On success it holds the samples, which
+  chiff owns until the caller passes `out` to `chiff_free`; a sound of
+  no samples is held as none (`samples` `NULL`, `len` 0). On failure
+  it holds none.
+- A `ChiffSamples` whose `samples` is `NULL` holds none, whatever `len`
+  holds; chiff sets `len` to 0 wherever it sets `samples` to `NULL`.
+  `chiff_free` sets it to hold none, does nothing for `NULL` or one that
+  holds none (reading only its `samples` field), and must get exactly
+  what a successful `chiff_render` put there, not freed since.
+- `buf` is the caller's buffer of `cap` bytes. The message is copied
+  NUL-terminated and cut to at most `cap - 1` bytes at a character
+  boundary; nothing is written if `buf` is `NULL` or `cap` is 0. The
+  message is cut where the result is `cap` or more: call with `NULL` and
+  0 to learn the size to allocate (result + 1).
+- Every `chiff_render` sets the calling thread's last message: empty on
+  success. Its wording is for people and may change; the codes are the
+  contract.
+
+## Error codes
+
+0 is success; every other value names one kind of failure: one per
+variant of [`chiff::Error`](errors.md) and one per failure of the C
+layer. The numbers are fixed from the first release: a value keeps its
+meaning, new kinds get new numbers.
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | `CHIFF_OK` | success |
+| 1 | `CHIFF_ERROR_NULL_ARGUMENT` | `json` or `out` is `NULL` |
+| 2 | `CHIFF_ERROR_DATA_NOT_NULL` | `data` is not `NULL` (it is not read) |
+| 3 | `CHIFF_ERROR_INVALID_UTF8` | `json` is not UTF-8 |
+| 4 | `CHIFF_ERROR_BAD_JSON` | not JSON, or not a request of the [shape below](#the-request) |
+| 5 | `CHIFF_ERROR_PANIC` | chiff panicked: a bug |
+| 6 | `CHIFF_ERROR_INVALID_SAMPLE_RATE` | [`InvalidSampleRate`](errors.md#invalidsamplerate) |
+| 7 | `CHIFF_ERROR_INVALID_PITCH` | [`InvalidPitch`](errors.md#invalidpitch) |
+| 8 | `CHIFF_ERROR_INVALID_LENGTH` | [`InvalidLength`](errors.md#invalidlength) |
+| 9 | `CHIFF_ERROR_INVALID_ONSET` | [`InvalidOnset`](errors.md#invalidonset) |
+| 10 | `CHIFF_ERROR_ACCENT_OUT_OF_RANGE` | [`AccentOutOfRange`](errors.md#accentoutofrange) |
+| 11 | `CHIFF_ERROR_INVALID_SPREAD` | [`InvalidSpread`](errors.md#invalidspread) |
+| 12 | `CHIFF_ERROR_MISSING_DATA` | [`MissingData`](errors.md#missingdata) |
+| 13 | `CHIFF_ERROR_UNSUPPORTED` | [`Unsupported`](errors.md#unsupported) |
+| 14 | `CHIFF_ERROR_OTHER` | an error of a newer chiff that this interface has no code for |
+| 15 | `CHIFF_ERROR_INVALID_BOOST` | [`InvalidBoost`](errors.md#invalidboost) |
+
+The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
+`chiff` knows nothing of C.
+
+## The header
+
+`chiff.h` is written by hand. A test checks it against the Rust code:
+every error code the header defines is in the Rust list under the same
+name and number, and every code in the list is defined in the header.
+
+When the C surface grows, cbindgen can write the header instead: run by
+hand, a dependency of no crate, with a CI step that regenerates the
+header and fails on any difference from the one checked in.
+
+## The request
+
+`chiff_render` reads one `Sound` as UTF-8 JSON: the Rust types in
+serde's externally tagged form, every name in snake_case (fields and
+enum variants alike). An enum value is an object of one key, the
+variant, holding its content (`{"note": {...}}`); a variant without
+content is a string (`"rising"`). Unknown fields, unknown variants and
+duplicate fields are refused (`CHIFF_ERROR_BAD_JSON`); fields may come
+in any order. Whether the C interface keeps JSON or moves to builder
+functions (`chiff_note_new`, setters) is decided before `chiff-c` is
+first released, and fixed from then on.
+
+### Grammar
+
+`field?` may be left out and takes the default after `=`; `| null`
+marks the fields that also take `null` for none.
+
+```text
+sound      = {"note": note} | {"run": run} | {"chord": chord}
+note       = {"instrument": instrument, "hz": number, "length": micros,
+              "seed"?: u64 = 0, "onset"?: onset = "natural"}
+onset      = "natural" | {"tongued": {"attack_fraction": number}}
+run        = {"instrument": instrument, "steps": [step, ...],
+              "seed"?: u64 = 0}
+step       = {"note": {"hz": number, "length": micros, "join"?: join = "auto"}}
+           | {"rest": micros}
+join       = "auto" | "slur" | {"onset": onset}
+chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
+              "accent"?: accent | null = null,
+              "direction"?: direction = "rising",
+              "spread"?: spread = "natural", "seed"?: u64 = 0}
+accent     = {"index": u64, "boost_db": number}
+direction  = "rising" | "falling"
+spread     = "natural" | {"offsets": [micros, ...]}
+instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
+           | {"harpsichord": {}} | {"clarinet": {}}
+           | {"guitar": {"strings"?: strings = "steel",
+                         "attack"?: attack | null = null}}
+           | {"flute": {"sound"?: flute_sound = "blend"}}
+strings    = "steel" | "nylon"
+attack     = "pick" | "finger"
+flute_sound = "blend" | {"only": flute_kind}
+flute_kind = "bass" | "alto" | "concert" | "piccolo"
+micros     = an integer: whole microseconds (i64)
+number     = a JSON number, read to the nearest f64 (exact round trip)
+u64        = an integer from 0 to 2^64 - 1
+```
+
+- The instrument key is `plain_tone`, as the Rust type `PlainTone`
+  snake_cased.
+- A flute without `"sound"` (`{"flute": {}}`) means `"blend"`. An
+  explicit `"sound": null` is refused (`CHIFF_ERROR_BAD_JSON`): the
+  field has no "none", so `flute_sound` is not marked `| null`.
+
+### Examples
+
+One per kind of sound. A test in `crates/chiff-c/src/request.rs` parses
+every `json` block of this page, so they stay in step with the code.
+
+A tongued flute note:
+
+```json
+{"note": {"instrument": {"flute": {"sound": {"only": "alto"}}}, "hz": 440.0,
+          "length": 500000, "seed": 7,
+          "onset": {"tongued": {"attack_fraction": 0.5}}}}
+```
+
+A clarinet run: a note, a rest, a slurred note, a note with a new
+attack:
+
+```json
+{"run": {"instrument": {"clarinet": {}}, "seed": 1, "steps": [
+  {"note": {"hz": 220.0, "length": 250000}},
+  {"rest": 50000},
+  {"note": {"hz": 246.94, "length": 250000, "join": "slur"}},
+  {"note": {"hz": 261.63, "length": 500000,
+            "join": {"onset": "natural"}}}]}}
+```
+
+A falling strum on nylon strings, the top note brought out, each
+string's start given:
+
+```json
+{"chord": {"instrument": {"guitar": {"strings": "nylon", "attack": "finger"}},
+           "hz": [98.0, 146.83, 196.0], "length": 2000000,
+           "accent": {"index": 2, "boost_db": 3.0}, "direction": "falling",
+           "spread": {"offsets": [40000, 20000, 0]}}}
+```

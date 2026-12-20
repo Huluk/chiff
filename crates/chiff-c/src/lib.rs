@@ -46,7 +46,7 @@ codes! {
     /// `data` is not null; no data exists yet.
     CHIFF_ERROR_DATA_NOT_NULL = 2,
     CHIFF_ERROR_INVALID_UTF8 = 3,
-    /// Not JSON, or not a request of the shape ARCHITECTURE.md §7 gives.
+    /// Not JSON, or not a request of the shape doc/c-interface.md gives.
     CHIFF_ERROR_BAD_JSON = 4,
     /// chiff panicked: a bug.
     CHIFF_ERROR_PANIC = 5,

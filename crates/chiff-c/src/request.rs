@@ -1,5 +1,5 @@
 //! The sound requested through the C interface, read from JSON in the
-//! shape ARCHITECTURE.md §7 gives; keep the two in step (a test reads
+//! shape doc/c-interface.md gives; keep the two in step (a test reads
 //! the examples there).
 //!
 //! The JSON follows the Rust types of `chiff` in serde's externally
@@ -470,10 +470,9 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_examples_of_the_architecture_note() {
-        let note = include_str!("../../../ARCHITECTURE.md");
-        let section = &note[note.find("\n## 7.").unwrap()..];
-        let examples: Vec<Sound> = section
+    fn reads_the_examples_of_the_c_interface_doc() {
+        let doc = include_str!("../../../doc/c-interface.md");
+        let examples: Vec<Sound> = doc
             .split("```json\n")
             .skip(1)
             .map(|block| parse(&block[..block.find("```").unwrap()]).unwrap())
