@@ -113,19 +113,33 @@ pub struct Claves {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Metronome {}
 
-/// The flute: the bass, alto and concert flute and the piccolo, without
-/// vibrato. A note's breath sounds 70 ms past its length; a run ends at
-/// its length, each note fading out over 50 ms where the next step
-/// begins, or, before a slurred note, over the slur's crossfade of 70 to
-/// 110 ms, which ends after that note starts.
+/// The flute: the bass, alto and concert flute and the piccolo, by
+/// default with the vibrato they were recorded with. A note's breath
+/// sounds 70 ms past its length; a run ends at its length, each note
+/// fading out over 50 ms where the next step begins, or, before a slurred
+/// note, over the slur's crossfade of 70 to 110 ms, which ends after that
+/// note starts.
 #[non_exhaustive]
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Flute {
     /// Which kinds play the notes: by default [`FluteSound::Blend`], the
     /// kinds blended by pitch as fitted; [`FluteSound::Only`] plays every
     /// note by one kind, whatever its pitch. [`FluteKind::range`] gives
     /// each kind's range as fitted.
     pub sound: FluteSound,
+    /// How deep the flute vibrates, as a share of the vibrato recorded,
+    /// from 0 (straight) to 1 (as recorded, the default); see
+    /// [`Flute::vibrato`].
+    pub vibrato: f64,
+}
+
+impl Default for Flute {
+    fn default() -> Flute {
+        Flute {
+            sound: FluteSound::default(),
+            vibrato: 1.0,
+        }
+    }
 }
 
 impl Flute {
@@ -134,7 +148,31 @@ impl Flute {
     /// `FluteSound::Only(kind)` plays every note by `kind` alone,
     /// also outside its range as fitted ([`FluteKind::range`]).
     pub fn sound(self, sound: FluteSound) -> Flute {
-        Flute { sound }
+        Flute { sound, ..self }
+    }
+
+    /// The notes played with `share` of the vibrato recorded, from 0 to
+    /// 1: 1, the default, is as the recordings play it, ±12.5 cents at
+    /// 4.7 Hz on the concert flute, ±17 at 4.5–4.6 Hz on the bass and
+    /// alto flute, ±5.6 at 5.3 Hz on the piccolo; a share swings as deep
+    /// times `share`, at the same rate; 0 plays straight. Tontreffer's
+    /// light and medium vibrato are 15/70 and 40/70. A share outside
+    /// 0..=1, or NaN, is refused when rendering
+    /// ([`Error::InvalidVibrato`](crate::Error::InvalidVibrato)).
+    ///
+    /// A note's vibrato sets in 300 ms after it starts and grows over
+    /// 300 ms more, so a note shorter than 300 ms does not swing; every
+    /// note of a run starts its own. A slurred note is read from its
+    /// layer past its held attack, so its clock is already running when
+    /// it is heard: it sets in sooner, by the part skipped, and a short
+    /// one can swing a little. The harmonics and the breath swell with
+    /// the pitch; the breath is louder and wanders more the deeper the
+    /// vibrato, also in a note too short to swing.
+    pub fn vibrato(self, share: f64) -> Flute {
+        Flute {
+            vibrato: share,
+            ..self
+        }
     }
 }
 
@@ -371,12 +409,16 @@ mod tests {
 
     #[test]
     fn sets_options() {
-        assert_eq!(Flute::default().sound, FluteSound::Blend);
         assert_eq!(
-            Flute::default()
-                .sound(FluteSound::Only(FluteKind::Alto))
-                .sound,
-            FluteSound::Only(FluteKind::Alto)
+            (Flute::default().sound, Flute::default().vibrato),
+            (FluteSound::Blend, 1.0)
+        );
+        let flute = Flute::default()
+            .vibrato(0.5)
+            .sound(FluteSound::Only(FluteKind::Alto));
+        assert_eq!(
+            (flute.sound, flute.vibrato),
+            (FluteSound::Only(FluteKind::Alto), 0.5)
         );
         let guitar = Guitar::default()
             .attack(GuitarAttack::Finger)

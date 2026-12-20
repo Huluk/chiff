@@ -25,6 +25,9 @@ pub enum Error {
     AccentOutOfRange { index: usize, notes: usize },
     /// An accent's boost that is not finite, or above 48 dB.
     InvalidBoost { boost_db: f64 },
+    /// A flute's vibrato, a share of the one recorded, not in 0..=1
+    /// (NaN included).
+    InvalidVibrato { vibrato: f64 },
     /// At the first note, in the order of the chord's pitches as given,
     /// whose offset is negative or at or after the chord's length: of
     /// `Spread::Offsets`, or of the roll `Spread::Natural` plays (a chord
@@ -67,6 +70,9 @@ impl fmt::Display for Error {
                 write!(f, "accent on note {index} of a chord of {notes}")
             }
             Error::InvalidBoost { boost_db } => write!(f, "invalid accent boost {boost_db} dB"),
+            Error::InvalidVibrato { vibrato } => {
+                write!(f, "flute vibrato {vibrato} not in 0..=1")
+            }
             Error::InvalidSpread { at: Some(at) } => {
                 write!(f, "offset at {at} negative or not before the end")
             }

@@ -19,15 +19,16 @@ A sound is checked in a fixed order, and the first rule it breaks is the
 error returned:
 
 1. The instrument plays this kind of sound (`Unsupported`).
-2. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
+2. The instrument's options: a flute's vibrato (`InvalidVibrato`).
+3. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
    then its pitch, its length, its attack fraction.
-3. A chord: each pitch in the order of `hz`, then its length, its
+4. A chord: each pitch in the order of `hz`, then its length, its
    accent (index, then boost), its spread.
-4. A run: each step in turn, a note's pitch, its length, then its onset
+5. A run: each step in turn, a note's pitch, its length, then its onset
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
    length; then the whole run's length, above 60 s an `InvalidLength`
    with `at: None`.
-5. A hit: nothing more; it has no pitch or length to check.
+6. A hit: nothing more; it has no pitch or length to check.
 
 ## InvalidSampleRate
 
@@ -74,6 +75,13 @@ chord; `{ index: 0, notes: 0 }`, an accent on a chord of no pitches. C:
 above 48 dB ([accents](articulation.md#accents)). Examples:
 `Accent::new(0, f64::NAN)`, `Accent::new(0, 60.0)`. C:
 `CHIFF_ERROR_INVALID_BOOST` (15).
+
+## InvalidVibrato
+
+`InvalidVibrato { vibrato }`: a flute's vibrato, a share of the one
+recorded (`Flute::vibrato`), that is not from 0 to 1, NaN included.
+Examples: `Flute::default().vibrato(1.5)`, `.vibrato(-0.1)`,
+`.vibrato(f64::NAN)`. C: `CHIFF_ERROR_INVALID_VIBRATO` (16).
 
 ## InvalidSpread
 
