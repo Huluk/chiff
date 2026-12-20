@@ -1,7 +1,7 @@
 use core::fmt;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument};
+use crate::instrument::{Capability, Instrument, InstrumentKind};
 use crate::plain_tone;
 use crate::sound::{Note, Onset, Sound};
 use crate::time::Micros;
@@ -118,6 +118,44 @@ impl Renderer {
         }
     }
 
+    /// Whether `hz` is a pitch from 1 Hz that `instrument` renders at the
+    /// sample rate: below the highest its model states.
+    fn check_pitch(
+        &self,
+        instrument: &Instrument,
+        hz: f64,
+        at: Option<usize>,
+    ) -> Result<(), Error> {
+        let below = |limit: f64| (1.0..limit).contains(&hz);
+        let half_rate = f64::from(self.sample_rate) / 2.0;
+        let renders = match instrument.kind() {
+            // Below half the sample rate.
+            InstrumentKind::PlainTone => below(plain_tone::pitch_limit(self.sample_rate)),
+            // Below half the sample rate: its model will state its limit
+            // when ported.
+            InstrumentKind::Piano => below(half_rate),
+            // Below half the sample rate: its model will state its limit
+            // when ported.
+            InstrumentKind::Harp => below(half_rate),
+            // Below half the sample rate: its model will state its limit
+            // when ported.
+            InstrumentKind::Harpsichord => below(half_rate),
+            // Below half the sample rate: its model will state its limit
+            // when ported.
+            InstrumentKind::Guitar => below(half_rate),
+            // Below half the sample rate: its model will state its limit
+            // when ported.
+            InstrumentKind::Flute => below(half_rate),
+            // Below half the sample rate: its model will state its limit
+            // when ported.
+            InstrumentKind::Clarinet => below(half_rate),
+        };
+        if !renders {
+            return Err(Error::InvalidPitch { hz, at });
+        }
+        Ok(())
+    }
+
     /// Whether `note` can be rendered: its onset supported first, then its
     /// pitch, length and onset in that order.
     fn check_note(&self, note: &Note) -> Result<(), Error> {
@@ -128,10 +166,7 @@ impl Renderer {
         if tongued.is_some() && !note.instrument.supports(Capability::Tongued) {
             return Err(unsupported(&note.instrument, Capability::Tongued));
         }
-        let hz = note.hz;
-        if !(1.0..f64::from(self.sample_rate) / 2.0).contains(&hz) {
-            return Err(Error::InvalidPitch { hz, at: None });
-        }
+        self.check_pitch(&note.instrument, note.hz, None)?;
         if note.length.0 <= 0 || note.length > MAX_NOTE {
             return Err(Error::InvalidLength {
                 length: note.length,

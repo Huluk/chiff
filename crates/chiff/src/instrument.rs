@@ -48,7 +48,8 @@ pub enum Capability {
     Slur,
 }
 
-/// The plain tone. No options yet.
+/// The plain tone. No options yet. Renders pitches below half the sample
+/// rate.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}

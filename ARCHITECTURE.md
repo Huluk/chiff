@@ -231,7 +231,9 @@ impl Instrument {
 /// the note of a chord at fault, None for a single note.
 pub enum Error {
     InvalidSampleRate(u32),                        // outside 8 000..=192 000
-    InvalidPitch { hz: f64, at: Option<usize> },   // not finite, < 1 Hz, ≥ half the rate
+    InvalidPitch { hz: f64, at: Option<usize> },   // not finite, < 1 Hz, ≥ the
+                                                   // model's limit (≤ half
+                                                   // the rate)
     InvalidLength { length: Micros, at: Option<usize> }, // ≤ 0, a note above 20 s,
                                                    // a run above 60 s in all
     InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
@@ -282,6 +284,14 @@ Determinism:
 The seed varies a sound's random parts (breath, flutter, noise,
 strum unevenness); they also depend on the pitch, so two pitches with
 one seed still differ; a model without random parts ignores it.
+
+Highest pitch: each model states, in its instrument's rustdoc, the
+pitch from which it cannot render at a given sample rate, at most half
+the sample rate; a pitch at or above it is `InvalidPitch`, never a
+panic. The renderer's pitch check has one arm per instrument, each
+giving its model's limit. The plain tone renders below half the sample
+rate. An instrument not ported yet is held to half the sample rate
+until its model states its limit.
 
 Design choices:
 - **Hz, not MIDI**; where a model's fitted values depend on the note

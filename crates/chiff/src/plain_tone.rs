@@ -6,6 +6,11 @@ use crate::synth::loudness::with_note_loudness;
 use crate::synth::tone_synth::{PLAIN_HARMONICS, synthesize_tone};
 use crate::time::Micros;
 
+/// The lowest pitch the plain tone cannot render at `rate`: half of it.
+pub(crate) fn pitch_limit(rate: u32) -> f64 {
+    f64::from(rate) / 2.0
+}
+
 /// Appends the plain tone at `hz`, `length` long, to `out` at `rate`;
 /// returns how many samples it appended.
 pub(crate) fn render(
