@@ -147,8 +147,12 @@ pub struct Chord {
 }
 
 impl Chord {
-    /// Guitar (strummed) or harp (rolled); `hz` low to high; the length
-    /// runs from the first string's start.
+    /// Guitar (strummed) or harp (rolled); the length runs from the first
+    /// string's start. `hz` in any order: the notes sound by pitch, equal
+    /// pitches in their order in `hz` in a rising roll, in reverse in a
+    /// falling one; the accent's index and the offsets of
+    /// [`Spread::Offsets`] name notes by their place in `hz` and travel
+    /// with their pitch.
     pub fn new(instrument: Instrument, hz: Vec<f64>, length: Micros) -> Chord {
         Chord {
             instrument,
@@ -181,8 +185,9 @@ impl Chord {
     }
 
     /// The offsets [`Spread::Natural`] plays for these notes, direction and
-    /// seed, exactly, one per note in the order of `hz`: a start for a
-    /// caller's own [`Spread::Offsets`].
+    /// seed, exactly: one per note in the order of `hz` as given, each
+    /// timed by its note's place in pitch order; a start for a caller's
+    /// own [`Spread::Offsets`].
     pub fn natural_offsets(
         instrument: &Instrument,
         hz: &[f64],
@@ -192,7 +197,14 @@ impl Chord {
         // parity: 11
         let _ = seed;
         match instrument {
-            Instrument::Harp(_) => Ok(crate::harp::natural_offsets(hz.len(), direction)),
+            Instrument::Harp(_) => {
+                let places = crate::harp::natural_offsets(hz.len(), direction);
+                let mut offsets = vec![Micros(0); hz.len()];
+                for (place, i) in pitch_order(hz).into_iter().enumerate() {
+                    offsets[i] = places[place];
+                }
+                Ok(offsets)
+            }
             _ => Err(Error::Unsupported {
                 instrument: instrument.kind(),
                 what: Capability::Chord,
@@ -201,7 +213,16 @@ impl Chord {
     }
 }
 
-/// One note of a chord brought out: `hz[index]`, `boost_db` louder.
+/// The places of `hz` from the lowest pitch to the highest, equal pitches
+/// in their order in `hz`.
+pub(crate) fn pitch_order(hz: &[f64]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..hz.len()).collect();
+    order.sort_by(|&a, &b| hz[a].total_cmp(&hz[b]));
+    order
+}
+
+/// One note of a chord brought out: `hz[index]` (its place in `hz` as
+/// given), `boost_db` louder.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Accent {
@@ -233,10 +254,9 @@ pub enum Direction {
 pub enum Spread {
     /// The instrument's own timing for the direction.
     Natural,
-    /// Each note's start, one per note in the order of the chord's
-    /// pitches (low to high: offset i is `hz[i]`'s, as the accent's
-    /// index); the smallest 0, none negative, each before the chord's
-    /// length.
+    /// Each note's start, one per note in the order of the chord's `hz`
+    /// as given (offset i is `hz[i]`'s, as the accent's index); the
+    /// smallest 0, none negative, each less than the chord's length.
     Offsets(Vec<Micros>),
 }
 
@@ -299,6 +319,14 @@ mod tests {
             assert_eq!(offsets(&hz[..3], Direction::Falling), ms(&[67, 39, 0]));
             assert_eq!(offsets(&hz[..1], Direction::Rising), ms(&[0]));
             assert_eq!(offsets(&hz[..1], Direction::Falling), ms(&[0]));
+            assert_eq!(
+                offsets(&[330.0, 110.0, 220.0], Direction::Rising),
+                ms(&[67, 0, 39])
+            );
+            assert_eq!(
+                offsets(&[220.0, 110.0, 220.0], Direction::Falling),
+                ms(&[39, 67, 0])
+            );
         }
         assert_eq!(
             Chord::natural_offsets(&harp, &[], Direction::Rising, 0),
