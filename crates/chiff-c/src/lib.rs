@@ -473,7 +473,7 @@ mod tests {
                 chord("\"hz\": [220, 330], \"spread\": {\"offsets\": [0, -1]}"),
                 48_000,
                 CHIFF_ERROR_INVALID_SPREAD,
-                "negative offset at 1",
+                "offset at 1 negative or not before the end",
             ),
         ];
         for (json, rate, code, message) in failing {

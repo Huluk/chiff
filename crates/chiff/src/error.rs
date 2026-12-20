@@ -26,8 +26,8 @@ pub enum Error {
     /// An accent's boost that is not finite, or whose gain is not (above
     /// about 6165 dB).
     InvalidBoost { boost_db: f64 },
-    /// Offsets: at the offset that is negative; `None`: not one per note,
-    /// or none of them 0.
+    /// Offsets: at the offset that is negative or at or after the chord's
+    /// length; `None`: not one per note, or none of them 0.
     InvalidSpread { at: Option<usize> },
     /// Data the sound needs was not given to the renderer.
     MissingData(DataSet),
@@ -65,7 +65,9 @@ impl fmt::Display for Error {
                 write!(f, "accent on note {index} of a chord of {notes}")
             }
             Error::InvalidBoost { boost_db } => write!(f, "invalid accent boost {boost_db} dB"),
-            Error::InvalidSpread { at: Some(at) } => write!(f, "negative offset at {at}"),
+            Error::InvalidSpread { at: Some(at) } => {
+                write!(f, "offset at {at} negative or not before the end")
+            }
             Error::InvalidSpread { at: None } => {
                 write!(f, "offsets not one per note, or none of them 0")
             }

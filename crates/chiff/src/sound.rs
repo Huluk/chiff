@@ -235,7 +235,8 @@ pub enum Spread {
     Natural,
     /// Each note's start, one per note in the order of the chord's
     /// pitches (low to high: offset i is `hz[i]`'s, as the accent's
-    /// index); the smallest 0, none negative.
+    /// index); the smallest 0, none negative, each before the chord's
+    /// length.
     Offsets(Vec<Micros>),
 }
 
