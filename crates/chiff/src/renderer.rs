@@ -165,23 +165,22 @@ impl Renderer {
                 });
             }
         }
-        match &chord.spread {
+        let offsets = match &chord.spread {
             Spread::Natural => {
-                Chord::natural_offsets(&chord.instrument, &chord.hz, chord.direction, chord.seed)
+                Chord::natural_offsets(&chord.instrument, &chord.hz, chord.direction, chord.seed)?
             }
             Spread::Offsets(offsets) if offsets.len() != notes => {
-                Err(Error::InvalidSpread { at: None })
+                return Err(Error::InvalidSpread { at: None });
             }
-            Spread::Offsets(offsets) => {
-                if let Some(at) = offsets.iter().position(|&o| o.0 < 0 || o >= chord.length) {
-                    return Err(Error::InvalidSpread { at: Some(at) });
-                }
-                if !offsets.contains(&Micros(0)) {
-                    return Err(Error::InvalidSpread { at: None });
-                }
-                Ok(offsets.clone())
-            }
+            Spread::Offsets(offsets) => offsets.clone(),
+        };
+        if let Some(at) = offsets.iter().position(|&o| o.0 < 0 || o >= chord.length) {
+            return Err(Error::InvalidSpread { at: Some(at) });
         }
+        if matches!(chord.spread, Spread::Offsets(_)) && !offsets.contains(&Micros(0)) {
+            return Err(Error::InvalidSpread { at: None });
+        }
+        Ok(offsets)
     }
 
     /// Whether `hz` is a pitch from 1 Hz that `instrument` renders at the
@@ -262,7 +261,7 @@ mod tests {
     use crate::instrument::{
         Clarinet, Flute, Guitar, Harp, Harpsichord, InstrumentKind, Piano, PlainTone,
     };
-    use crate::sound::{Accent, Run, Step};
+    use crate::sound::{Accent, Direction, Run, Step};
 
     /// The largest f64 below 1.0.
     const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
@@ -294,6 +293,9 @@ mod tests {
                 Chord::new(harp(), vec![220.0, 330.0, 440.0], Micros(50_000))
                     .spread(Spread::Offsets(offsets)),
             )
+        };
+        let rolled = |hz: &[f64], direction, micros| {
+            Sound::Chord(Chord::new(harp(), hz.to_vec(), Micros(micros)).direction(direction))
         };
         let broken = |hz: &[f64], micros| {
             Sound::Chord(
@@ -372,6 +374,22 @@ mod tests {
             (offsets(&[0, -1, -2]), Error::InvalidSpread { at: Some(1) }),
             (offsets(&[0, 50, 2]), Error::InvalidSpread { at: Some(1) }),
             (offsets(&[10, 20, 30]), Error::InvalidSpread { at: None }),
+            (
+                rolled(&[440.0, 220.0, 330.0], Direction::Rising, 67_000),
+                Error::InvalidSpread { at: Some(0) },
+            ),
+            (
+                rolled(&[440.0, 220.0, 330.0], Direction::Falling, 39_000),
+                Error::InvalidSpread { at: Some(1) },
+            ),
+            (
+                rolled(
+                    &[130.8, 146.8, 164.8, 174.6, 196.0, 220.0],
+                    Direction::Rising,
+                    100_000,
+                ),
+                Error::InvalidSpread { at: Some(3) },
+            ),
             (
                 Sound::Note(
                     Note::new(harp(), 440.0, Micros(1000)).onset(Onset::Tongued {

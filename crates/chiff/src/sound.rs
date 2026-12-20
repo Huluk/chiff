@@ -253,7 +253,11 @@ pub enum Direction {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Spread {
-    /// The instrument's own timing for the direction.
+    /// The instrument's own timing for the direction. Every note must
+    /// start before the chord's length, as with `Offsets`: a chord too
+    /// short for its roll is [`Error::InvalidSpread`] at the first note,
+    /// in the order of `hz`, that would start at or after it
+    /// ([`Chord::natural_offsets`] gives the starts).
     Natural,
     /// Each note's start, one per note in the order of the chord's `hz`
     /// as given (offset i is `hz[i]`'s, as the accent's index); the

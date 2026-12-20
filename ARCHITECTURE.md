@@ -196,6 +196,9 @@ pub enum Spread {
     /// The instrument's own timing for the direction: the guitar's
     /// down- and up-strokes as fitted, the harp's rising roll as fitted
     /// and its falling roll mirrored.
+    /// Every note must start before the chord's length, as with Offsets:
+    /// a chord too short for its roll is InvalidSpread at the first note,
+    /// in the order of hz, that would start at or after it.
     Natural,
     /// Each note's start, one per note in the order of the chord's hz
     /// as given (offset i is hz[i]'s, as the accent's index); the
@@ -249,10 +252,12 @@ pub enum Error {
     AccentOutOfRange { index: usize, notes: usize },
     InvalidBoost { boost_db: f64 },                // not finite, or its gain not
                                                    // (above about 6165 dB)
-    InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
-                                                   // negative or not before the
-                                                   // length; None: not one per
-                                                   // note, or none of them 0
+    InvalidSpread { at: Option<usize> },           // at the first note whose
+                                                   // offset (given, or the
+                                                   // natural roll's) is negative
+                                                   // or not before the length;
+                                                   // None: not one per note, or
+                                                   // none of them 0
     MissingData(DataSet),
     Unsupported { instrument: InstrumentKind, what: Capability },
 }
@@ -281,7 +286,9 @@ The errors, one example each:
   of no pitches.
 - `InvalidBoost { boost_db: f64::NAN }`: `Accent::new(0, f64::NAN)`.
 - `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms, or 0, 20, 500
-  ms in a chord 500 ms long; `{ at: None }`: two offsets for a
+  ms in a chord 500 ms long, or a harp chord of 220, 330, 440 Hz rolled
+  naturally (rising), 60 ms long: its third string would start at 67 ms;
+  `{ at: None }`: two offsets for a
   three-note chord, or 10, 20, 30 ms (none at 0), or any offsets on a
   chord of no pitches.
 - `MissingData(..)`: none in the first version; later, e.g., an organ

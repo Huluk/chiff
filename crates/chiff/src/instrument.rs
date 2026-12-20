@@ -60,7 +60,10 @@ pub struct Piano {}
 /// The harp. No options yet. Renders pitches from 1 Hz to below about
 /// 0.225 of the sample rate at even rates from 32 kHz (9 922.5 Hz at
 /// 44.1 kHz, 10 800 Hz at 48 kHz), 0.45 of it at other rates; any other
-/// pitch is [`crate::Error::InvalidPitch`].
+/// pitch is [`crate::Error::InvalidPitch`]. Its rolls can be long, about
+/// 35 ms a string: the last of n starts (n − 1) × 35 ms after the first,
+/// give or take 5 ms (280 ms for 9 notes); leave room for the roll in the
+/// chord's length.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Harp {}

@@ -55,7 +55,6 @@ pub(crate) fn render_chord(
 ) -> usize {
     let strings: Vec<PluckedNote> = pitch_order(hz)
         .into_iter()
-        .filter(|&i| starts[i] < length)
         .map(|i| {
             let gain = match accent {
                 // parity: 13
@@ -295,7 +294,7 @@ mod tests {
             let mut renderer = Renderer::new(rate).unwrap();
             let mut render = |hz: f64| {
                 let note = Sound::Note(Note::new(harp(), hz, Micros(20_000)));
-                let chord = Sound::Chord(Chord::new(harp(), vec![220.0, hz], Micros(20_000)));
+                let chord = Sound::Chord(Chord::new(harp(), vec![220.0, hz], Micros(50_000)));
                 (renderer.render(&note), renderer.render(&chord))
             };
             let (note, chord) = render(below);
@@ -328,7 +327,7 @@ mod tests {
             let limit = super::pitch_limit(rate);
             for hz in [f64::next_down(limit), limit, f64::next_up(limit)] {
                 let note = Sound::Note(Note::new(harp(), hz, Micros(20_000)));
-                let chord = Sound::Chord(Chord::new(harp(), vec![220.0, hz], Micros(20_000)));
+                let chord = Sound::Chord(Chord::new(harp(), vec![220.0, hz], Micros(50_000)));
                 for (sound, at) in [(note, None), (chord, Some(1))] {
                     match renderer.render(&sound) {
                         Ok(_) => {}
