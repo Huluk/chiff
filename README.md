@@ -1,25 +1,64 @@
 # chiff
 
-Instrument and voice synthesis: physical and additive models of
-instruments and singing voices, rendered note by note, in Rust.
+Instrument and voice synthesis in Rust: physical and additive models of
+instruments, rendered note by note. Give it an instrument, a pitch in Hz
+and a length; it returns the sound as f32 samples at note loudness.
+chiff does no I/O, starts no threads and keeps no global state, and the
+same input renders the same samples.
+
+The models come from the Dart synthesis of the Tontreffer app and are
+checked against it sample by sample.
 
 ## Status
 
-Early. The models are being ported from the Dart synthesis of the
-Tontreffer app, one instrument at a time, each checked sample by sample
-against the original.
+Early and unreleased. The plain tone and the harp render;
+piano, harpsichord, guitar, flute and clarinet are planned for the first
+version, the organ, voices and percussion for later ones
+([instruments](doc/instruments/), [roadmap](doc/roadmap.md)).
 
-## Licence
+## Example
 
-MIT (see `LICENSE`); code ported from the Dart SDK into `crates/chiff`
-is BSD-3-Clause (see `crates/chiff/NOTICE`). Data fitted to recordings
-carries its sources' credits (`CREDITS.md`). The organ
-stops measured on CC BY-SA recordings are a separate, optional package,
-`crates/chiff-organ`, under its own licence (see its folder).
+```rust
+use chiff::{Chord, Harp, Instrument, Micros, Renderer, Sound};
+
+let mut renderer = Renderer::new(48_000).expect("a supported rate");
+let chord = Chord::new(
+    Instrument::Harp(Harp::default()),
+    vec![220.0, 277.18, 329.63],
+    Micros::from_millis(2_000),
+);
+let sound = renderer.render(&Sound::Chord(chord)).expect("a valid chord");
+assert_eq!(sound.sample_rate, 48_000);
+```
 
 ## Packages
 
-- `crates/chiff`: the models (MIT and BSD-3-Clause).
-- `crates/chiff-organ`: the Piteå organ stops (optional).
-- `crates/chiff-c`: the C interface. Its libraries
-  link chiff and serde and carry their notices (see its README).
+- `crates/chiff`: the models and the Rust API.
+- `crates/chiff-organ`: the Piteå organ stops for the organ of a later
+  version, optional.
+- `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
+  a dynamic library ([C interface](doc/c-interface.md)).
+
+## Documentation
+
+- [Architecture](ARCHITECTURE.md): the crates, modules and main
+  decisions.
+- [Concepts](doc/concepts.md): sounds, pitch, length, loudness, seeds,
+  measured data.
+- [Articulation](doc/articulation.md): runs, slurs, tonguing, chords,
+  accents.
+- [Instruments](doc/instruments/): one page each.
+- [Errors](doc/errors.md) and the [C interface](doc/c-interface.md).
+- [Testing](doc/testing.md).
+- The API reference: `cargo doc --open`.
+
+## Licence
+
+MIT (see [LICENSE](LICENSE)); code ported from the Dart SDK into
+`crates/chiff` is BSD-3-Clause (see [NOTICE](crates/chiff/NOTICE)). Data
+fitted to recordings carries its sources' credits
+([CREDITS.md](CREDITS.md)). The organ stops measured on CC BY-SA
+recordings are a separate, optional package, `crates/chiff-organ`,
+under its own licence (see its [README](crates/chiff-organ/README.md)).
+The C libraries link chiff and serde and carry their notices (see the
+[chiff-c README](crates/chiff-c/README.md)).
