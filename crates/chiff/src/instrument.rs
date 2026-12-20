@@ -77,10 +77,18 @@ pub struct Clarinet {}
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Flute {
+    /// Which kinds play the notes: by default [`FluteSound::Blend`], the
+    /// kinds blended by pitch as fitted; [`FluteSound::Only`] plays every
+    /// note by one kind, whatever its pitch. [`FluteKind::range`] gives
+    /// each kind's range as fitted.
     pub sound: FluteSound,
 }
 
 impl Flute {
+    /// The notes played as `sound` says: [`FluteSound::Blend`], the
+    /// default, blends the kinds by pitch as fitted;
+    /// `FluteSound::Only(kind)` plays every note by `kind` alone,
+    /// also outside its range as fitted ([`FluteKind::range`]).
     pub fn sound(self, sound: FluteSound) -> Flute {
         Flute { sound }
     }
