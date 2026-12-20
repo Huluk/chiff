@@ -213,10 +213,11 @@ pub enum FluteSound {
 }
 pub enum FluteKind { Bass, Alto, Concert, Piccolo }
 impl FluteKind {
-    /// Lowest to highest note in Hz (A4 = 440 Hz) of the recordings the
-    /// kind was fitted to: bass C3–B4, alto G3–B4, concert B3–B6,
-    /// piccolo D5–A♯7; for a caller choosing a kind per note.
-    pub fn range(self) -> RangeInclusive<f64>;
+    /// Lowest to highest note as MIDI note numbers (60 is C4, 69 is
+    /// A4 = 440 Hz) of the recordings the kind was fitted to: bass C3–B4,
+    /// alto G3–B4, concert B3–B6, piccolo D5–A♯7; for a caller choosing a
+    /// kind per note.
+    pub fn range(self) -> RangeInclusive<u8>;
 }
 pub struct Guitar { pub strings: GuitarStrings, pub attack: Option<GuitarAttack> }
 // Default: Steel, None (pick on steel, finger on nylon); setters strings(), attack()
