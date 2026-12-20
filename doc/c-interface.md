@@ -101,7 +101,7 @@ first released, and fixed from then on.
 marks the fields that also take `null` for none.
 
 ```text
-sound      = {"note": note} | {"run": run} | {"chord": chord}
+sound      = {"note": note} | {"run": run} | {"chord": chord} | {"hit": hit}
 note       = {"instrument": instrument, "hz": number, "length": micros,
               "seed"?: u64 = 0, "onset"?: onset = "natural"}
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
@@ -117,8 +117,12 @@ chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
 accent     = {"index": u64, "boost_db": number}
 direction  = "rising" | "falling"
 spread     = "natural" | {"offsets": [micros, ...]}
+hit        = {"instrument": instrument, "strength"?: strength = "plain",
+              "seed"?: u64 = 0}
+strength   = "plain" | "accented"
 instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
            | {"harpsichord": {}} | {"clarinet": {}}
+           | {"claves": {}} | {"metronome": {}}
            | {"guitar": {"strings"?: strings = "steel",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend"}}
@@ -170,4 +174,10 @@ string's start given:
            "hz": [98.0, 146.83, 196.0], "length": 2000000,
            "accent": {"index": 2, "boost_db": 3.0}, "direction": "falling",
            "spread": {"offsets": [40000, 20000, 0]}}}
+```
+
+An accented hit of the claves:
+
+```json
+{"hit": {"instrument": {"claves": {}}, "strength": "accented"}}
 ```

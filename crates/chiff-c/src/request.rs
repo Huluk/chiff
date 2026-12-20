@@ -9,9 +9,9 @@
 //! left out and take the setter's default. Unknown fields are refused.
 
 use chiff::{
-    Accent, Chord, Clarinet, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarStrings, Harp, Harpsichord, Instrument, Join, Micros, Note, Onset, Piano, PlainTone, Run,
-    Sound, Spread, Step,
+    Accent, Chord, Clarinet, Claves, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
+    GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Piano,
+    PlainTone, Run, Sound, Spread, Step, Strength,
 };
 use serde::Deserialize;
 
@@ -26,6 +26,7 @@ enum SoundJson {
     Note(NoteJson),
     Run(RunJson),
     Chord(ChordJson),
+    Hit(HitJson),
 }
 
 #[derive(Deserialize)]
@@ -103,6 +104,24 @@ struct ChordJson {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct HitJson {
+    instrument: InstrumentJson,
+    #[serde(default)]
+    strength: StrengthJson,
+    #[serde(default)]
+    seed: u64,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum StrengthJson {
+    #[default]
+    Plain,
+    Accented,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct AccentJson {
     index: usize,
     boost_db: f64,
@@ -134,6 +153,8 @@ enum InstrumentJson {
     Guitar(GuitarJson),
     Flute(FluteJson),
     Clarinet(Empty),
+    Claves(Empty),
+    Metronome(Empty),
 }
 
 #[derive(Deserialize)]
@@ -213,6 +234,14 @@ impl From<SoundJson> for Sound {
                 }
                 Sound::Chord(built)
             }
+            SoundJson::Hit(hit) => Sound::Hit(
+                Hit::new(hit.instrument.into())
+                    .strength(match hit.strength {
+                        StrengthJson::Plain => Strength::Plain,
+                        StrengthJson::Accented => Strength::Accented,
+                    })
+                    .seed(hit.seed),
+            ),
         }
     }
 }
@@ -299,6 +328,8 @@ impl From<InstrumentJson> for Instrument {
                 }))
             }
             InstrumentJson::Clarinet(Empty {}) => Instrument::Clarinet(Clarinet::default()),
+            InstrumentJson::Claves(Empty {}) => Instrument::Claves(Claves::default()),
+            InstrumentJson::Metronome(Empty {}) => Instrument::Metronome(Metronome::default()),
         }
     }
 }
@@ -376,6 +407,25 @@ mod tests {
                     .spread(Spread::Offsets(vec![Micros(10_000), Micros(0)]))
                     .seed(3),
                 ),
+            ),
+            (
+                r#"{"hit": {"instrument": {"claves": {}}, "strength": "accented",
+                    "seed": 3}}"#,
+                Sound::Hit(
+                    Hit::new(Instrument::Claves(Claves::default()))
+                        .strength(Strength::Accented)
+                        .seed(3),
+                ),
+            ),
+            (
+                r#"{"hit": {"instrument": {"claves": {}}, "strength": "plain"}}"#,
+                Sound::Hit(
+                    Hit::new(Instrument::Claves(Claves::default())).strength(Strength::Plain),
+                ),
+            ),
+            (
+                r#"{"hit": {"instrument": {"metronome": {}}}}"#,
+                Sound::Hit(Hit::new(Instrument::Metronome(Metronome::default()))),
             ),
             (
                 r#"{"chord": {"instrument": {"harp": {}}, "hz": [], "length": 5}}"#,
@@ -519,6 +569,9 @@ mod tests {
                     Micros(0),
                 ])),
             ),
+            Sound::Hit(
+                Hit::new(Instrument::Claves(Claves::default())).strength(Strength::Accented),
+            ),
         ];
         assert_eq!(examples, expected);
     }
@@ -569,6 +622,10 @@ mod tests {
             r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440, "length": 1},
                 "run": {"instrument": {"plain_tone": {}}, "steps": []}}"#,
             r#"{"note": {"instrument": {"flute": {"sound": null}}, "hz": 440, "length": 1}}"#,
+            r#"{"hit": {"instrument": {"claves": {}}, "strength": null}}"#,
+            r#"{"hit": {"instrument": {"claves": {}}, "seed": null}}"#,
+            r#"{"hit": {"instrument": {"claves": {}}, "hz": 440}}"#,
+            r#"{"hit": {}}"#,
             "",
             "{",
         ] {
