@@ -131,23 +131,17 @@ impl Renderer {
         let renders = match instrument.kind() {
             // Below half the sample rate.
             InstrumentKind::PlainTone => below(plain_tone::pitch_limit(self.sample_rate)),
-            // Below half the sample rate: its model will state its limit
-            // when ported.
+            // Below half the sample rate.
             InstrumentKind::Piano => below(half_rate),
-            // Below half the sample rate: its model will state its limit
-            // when ported.
+            // Below half the sample rate.
             InstrumentKind::Harp => below(half_rate),
-            // Below half the sample rate: its model will state its limit
-            // when ported.
+            // Below half the sample rate.
             InstrumentKind::Harpsichord => below(half_rate),
-            // Below half the sample rate: its model will state its limit
-            // when ported.
+            // Below half the sample rate.
             InstrumentKind::Guitar => below(half_rate),
-            // Below half the sample rate: its model will state its limit
-            // when ported.
+            // Below half the sample rate.
             InstrumentKind::Flute => below(half_rate),
-            // Below half the sample rate: its model will state its limit
-            // when ported.
+            // Below half the sample rate.
             InstrumentKind::Clarinet => below(half_rate),
         };
         if !renders {

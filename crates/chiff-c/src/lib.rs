@@ -1,1 +1,1 @@
-//! C interface to chiff. In development.
+//! C interface to chiff.
