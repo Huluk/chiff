@@ -302,8 +302,9 @@ Design choices:
 - **Tongued attack as a fraction of the instrument's own attack time**:
   the quantity the models use and that was measured.
 - **Silence is a sound**: a run of rests only and a chord of no pitches
-  render silence of their length, so a caller needs no case of its own
-  for them; an accent or offsets on a chord of no pitches still fail.
+  render silence of their length, and a run of no steps silence of
+  length 0 (no samples), so a caller needs no case of its own for them;
+  an accent or offsets on a chord of no pitches still fail.
 - **Runs only on flute and clarinet**; **chords only as the guitar's
   strum and the harp's roll**. Every piano, harp, harpsichord, guitar
   and plain-tone note starts with its own attack; how such notes join
