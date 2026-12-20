@@ -63,7 +63,8 @@ field is the value): `#[non_exhaustive]` (enums: new
 variants; structs: new fields), so nothing is built by a struct literal
 outside chiff; structs are built by a constructor taking what is
 required plus chained setters for the rest, their fields public for
-reading. All derive `Debug`, `Clone`, `PartialEq`. Version 0.x.
+reading. All derive `Debug`, `Clone`, `PartialEq`; the enums without
+fields also `Copy`, `Eq`, `Hash`. Version 0.x.
 
 ```rust
 /// A time in whole microseconds. Copy, Eq, Ord, Hash, Debug.
@@ -174,6 +175,9 @@ impl Chord {
 }
 /// One note of the chord brought out: hz[index], boost_db louder.
 pub struct Accent { pub index: usize, pub boost_db: f64 }
+impl Accent {
+    pub fn new(index: usize, boost_db: f64) -> Accent;
+}
 /// The order Spread::Natural sounds the notes in, by pitch, on guitar
 /// and harp alike: Rising from the lowest note (the guitar's
 /// down-stroke, the harp's usual roll), Falling from the highest (an
@@ -203,6 +207,9 @@ pub enum Instrument {
 }
 // Tone, Piano, Harp, Harpsichord, Clarinet: no options yet; Default.
 pub struct Flute { pub kind: Option<FluteKind> }   // Default: None, kinds blended by pitch
+impl Flute {
+    pub fn kind(self, kind: FluteKind) -> Flute;       // every note played by kind
+}
 pub enum FluteKind { Bass, Alto, Concert, Piccolo }
 pub struct Guitar { pub strings: GuitarStrings, pub attack: Option<GuitarAttack> }
 // Default: Steel, None (pick on steel, finger on nylon); setters strings(), attack()
@@ -230,10 +237,15 @@ pub enum Error {
     Unsupported { instrument: InstrumentKind, what: Capability },
 }
 pub enum DataSet {}         // none yet; the organ adds the first
-pub enum Capability { Run, Chord, Tongued, Slur }
+pub enum Capability {
+    Note,   // only during the port, while some instruments render nothing;
+            // removed before the first release
+    Run, Chord, Tongued, Slur,
+}
 
 /// Revision of each model: raised whenever its output changes, so that
-/// sounds kept by a caller are keyed by it.
+/// sounds kept by a caller are keyed by it. 1 for every instrument once
+/// ported; 0 until then, during the port only.
 pub fn revision(instrument: InstrumentKind) -> u32;
 ```
 

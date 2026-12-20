@@ -30,7 +30,8 @@ pub enum InstrumentKind {
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Capability {
-    /// A single note, [`crate::Sound::Note`].
+    /// A single note, [`crate::Sound::Note`]. Only during the port, while
+    /// some instruments render nothing; removed before the first release.
     Note,
     /// Notes one after another, [`crate::Sound::Run`].
     Run,
