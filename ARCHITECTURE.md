@@ -1,0 +1,381 @@
+# chiff: architecture
+
+How chiff is built: its two levels, the public API of the first, how
+notes are joined, and what lies inside. The first version is not
+released yet; this describes what it is being built to.
+
+## In short
+
+- **Two public levels.** Level 1, *sounds*: one sound rendered whole by
+  one instrument from a typed, instrument-specific configuration, an
+  exact pitch in Hz, a length and a seed; a few instruments also join
+  notes (a run of steps) or play a chord as one gesture. Level 2,
+  *parts and timeline*: performers' notes over time, tuned by a table,
+  planned into level-1 sounds with cache keys and mixed block by block
+  on demand. Level 1 comes first; level 2 is built on top of it later.
+- **First version**: strings and winds, plus the plain tone: piano,
+  harp, harpsichord, guitar, flute, clarinet, tone. Organ, voices and
+  percussion come in later versions.
+- **Onsets are explicit**: every step of a run says whether it starts
+  with a new attack or joins the one before without one; the default
+  chooses by the steps' pitches, lengths and gaps (§3).
+- **No tuning at level 1**: pitches are Hz.
+- **Data passed in, never global**: measured data published in a
+  package of its own (from the organ on, `chiff-organ`) is a value the
+  caller hands to the renderer.
+- **Deterministic**: bit for bit within one build and target, within
+  2^-20 across targets (§2); times are integer microseconds; no I/O,
+  threads or global state.
+
+## 1. What chiff is
+
+### Two levels
+| | Level 1: sounds | Level 2: parts and timeline |
+|---|---|---|
+| Takes | an instrument configuration, Hz, length, seed; steps of a run or notes of a chord | performers, events in µs with MIDI keys, a tuning table, A4 |
+| Gives | one sound at note loudness, f32, whole | the distinct sounds a part needs, each with a key; a mixer pulled block by block |
+| State | a `Renderer` holds the sample rate, data references and work buffers | `Session` (sample rate, A4, tuning), immutable `Part`s, `Timeline` |
+| When | first version | later |
+
+- *Why level 1 first*: it holds the costly, instrument-specific
+  synthesis; each sound can be checked on its own. Level 2 holds the
+  rules of when notes start and end, built once the sounds under it
+  are right.
+- *Why runs at level 1*: a slurred wind note is shaped by the note
+  before it; a caller with pitches and lengths alone (a CLI, Python)
+  can ask for a slurred phrase without level 2.
+- *Rejected: one note only at level 1*: slurs could not be asked for.
+  *Rejected: level 2 only*: a caller with Hz and lengths would need a
+  tuning table and MIDI numbers for one sound. *Rejected: a whole song
+  as a unit*: it invites rendering a song ahead; level 2 renders only
+  distinct sounds and mixes on demand.
+
+### Why whole sounds
+Every model sets its sound to a loudness measured over the whole sound
+and shapes its fades by its length, so a sound is rendered whole before
+its first sample is played. A live note-on/note-off mode would need a
+new kind of model; not offered.
+
+## 2. Public API (level 1)
+
+Conventions, for every public type: `#[non_exhaustive]` (enums: new
+variants; structs: new fields), so nothing is built by a struct literal
+outside chiff; structs are built by a constructor taking what is
+required plus chained setters for the rest, their fields public for
+reading. All derive `Debug`, `Clone`, `PartialEq`. Version 0.x.
+
+```rust
+/// A time in whole microseconds. Copy, Eq, Ord, Hash, Debug.
+pub struct Micros(pub i64);
+impl Micros {
+    pub fn from_millis(ms: i64) -> Micros;
+    pub fn from_secs_f64(s: f64) -> Micros;            // rounded to the nearest µs
+}
+impl From<Micros> for core::time::Duration;            // TryFrom: negative fails
+impl TryFrom<core::time::Duration> for Micros;         // fails above i64::MAX µs
+
+/// Renders sounds at one sample rate. Holds its work buffers, so
+/// rendering takes &mut self; clone one per thread (cheap: the buffers
+/// are not copied).
+pub struct Renderer { /* private */ }
+impl Renderer {
+    pub fn new(sample_rate: u32) -> Result<Renderer, Error>;   // 8_000..=192_000
+    pub fn with_data(self, data: Data) -> Renderer;
+    pub fn sample_rate(&self) -> u32;
+    pub fn render(&mut self, sound: &Sound) -> Result<Samples, Error>;
+    /// Appends the sound to out; returns how many samples it appended.
+    /// On error, out is as before.
+    pub fn render_into(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error>;
+}
+
+/// Measured data from data packages, compiled into them, so 'static.
+/// Empty in the first version; each later package adds an optional
+/// field and a setter (e.g. the organ's stops).
+#[derive(Default)]
+pub struct Data { /* private */ }
+
+/// One mono sound at note loudness: −16 LUFS over its loudest 400 ms,
+/// peak at most 0.89 (−1 dBFS). Level 1 has no dynamics: every sound
+/// comes at this loudness, the caller applies its own gain. As long as
+/// asked, longer by the instrument's breath tail where it has one (the
+/// flute's 70 ms).
+pub struct Samples { pub sample_rate: u32, pub samples: Vec<f32> }
+
+pub enum Sound {
+    Note(Note),     // one note
+    Run(Run),       // notes one after another, joined or not (flute, clarinet)
+    Chord(Chord),   // notes at once as one gesture (guitar strum, harp roll)
+}
+
+pub struct Note { pub instrument: Instrument, pub hz: f64, pub length: Micros,
+                  pub seed: u64, pub onset: Onset }
+impl Note {
+    pub fn new(instrument: Instrument, hz: f64, length: Micros) -> Note;
+    pub fn seed(self, seed: u64) -> Note;              // default 0
+    pub fn onset(self, onset: Onset) -> Note;          // default Onset::Natural
+}
+
+pub enum Onset {
+    /// The instrument's own attack, as an isolated note starts.
+    Natural,
+    /// A tongued, lighter attack (flute, clarinet): it rises in this
+    /// fraction of the instrument's own attack time, 0 < fraction ≤ 1.
+    /// Smaller is quicker; 1 is the same as Natural.
+    Tongued { attack_fraction: f64 },
+}
+
+pub struct Run { pub instrument: Instrument, pub steps: Vec<Step>, pub seed: u64 }
+impl Run {
+    pub fn new(instrument: Instrument, steps: Vec<Step>) -> Run;   // flute or clarinet
+    pub fn seed(self, seed: u64) -> Run;
+}
+pub enum Step {
+    Note(StepNote),
+    Rest(Micros),   // silence; the only way a gap between notes is written
+}
+pub struct StepNote { pub hz: f64, pub length: Micros, pub join: Join }
+impl Step {
+    /// A note sounding from its start to the next step's start.
+    pub fn note(hz: f64, length: Micros) -> Step;      // join: Join::Auto
+    pub fn joined(hz: f64, length: Micros, join: Join) -> Step;
+    pub fn rest(length: Micros) -> Step;
+}
+pub enum Join {
+    /// Chosen by the rule of §3 from the pitches, lengths and rests.
+    Auto,
+    /// No new attack: crossfades from the note right before (another
+    /// pitch, no rest between).
+    Slur,
+    /// A new attack of this kind.
+    Onset(Onset),
+}
+
+pub struct Chord { pub instrument: Instrument, pub hz: Vec<f64>, pub length: Micros,
+                   pub accent: Option<Accent>, pub direction: Direction, pub spread: Spread,
+                   pub seed: u64 }
+impl Chord {
+    /// Guitar (strummed) or harp (rolled); hz low to high; the length
+    /// runs from the first string's start.
+    pub fn new(instrument: Instrument, hz: Vec<f64>, length: Micros) -> Chord;
+    pub fn accent(self, accent: Accent) -> Chord;      // default none
+    pub fn direction(self, direction: Direction) -> Chord; // default Rising
+    pub fn spread(self, spread: Spread) -> Chord;      // default Spread::Natural
+    pub fn seed(self, seed: u64) -> Chord;
+    /// The offsets Spread::Natural plays for these notes, direction and
+    /// seed, exactly: a start for a caller's own Spread::Offsets.
+    pub fn natural_offsets(instrument: &Instrument, hz: &[f64], direction: Direction,
+                           seed: u64) -> Result<Vec<Micros>, Error>;
+}
+/// One note of the chord brought out: hz[index], boost_db louder.
+pub struct Accent { pub index: usize, pub boost_db: f64 }
+/// The order the notes sound in, by pitch, on guitar and harp alike:
+/// Rising from the lowest note (the guitar's down-stroke, the harp's
+/// usual roll), Falling from the highest (an up-stroke; on the harp the
+/// fitted rising roll's timing mirrored).
+pub enum Direction { Rising, Falling }
+/// When each note of a chord starts.
+pub enum Spread {
+    /// The instrument's own timing for the direction: the guitar's
+    /// down- and up-strokes as fitted, the harp's rising roll as fitted
+    /// and its falling roll mirrored; its unevenness drawn from the seed.
+    Natural,
+    /// Each note's start after the first, in the order the direction
+    /// sounds them: one per note, the first 0, none below the one before.
+    Offsets(Vec<Micros>),
+}
+
+pub enum Instrument {
+    Tone(Tone),                 // a plain tone: six harmonics falling as 1/n
+    Piano(Piano),
+    Harp(Harp),
+    Harpsichord(Harpsichord),
+    Guitar(Guitar),
+    Flute(Flute),
+    Clarinet(Clarinet),
+}
+// Tone, Piano, Harp, Harpsichord, Clarinet: no options yet; Default.
+pub struct Flute { pub kind: Option<FluteKind> }   // Default: None, kinds blended by pitch
+pub enum FluteKind { Bass, Alto, Concert, Piccolo }
+pub struct Guitar { pub strings: GuitarStrings, pub attack: Option<GuitarAttack> }
+// Default: Steel, None (pick on steel, finger on nylon); setters strings(), attack()
+pub enum GuitarStrings { Steel, Nylon }
+pub enum GuitarAttack { Pick, Finger }
+impl Instrument {
+    pub fn kind(&self) -> InstrumentKind;               // the variant without options
+    pub fn supports(&self, what: Capability) -> bool;
+}
+
+/// Implements std::error::Error and Display. at: the step of a run or
+/// the note of a chord at fault, None for a single note.
+pub enum Error {
+    InvalidSampleRate(u32),                        // outside 8 000..=192 000
+    InvalidPitch { hz: f64, at: Option<usize> },   // not finite, ≤ 0, ≥ half the rate
+    InvalidLength { length: Micros, at: Option<usize> }, // ≤ 0, a note above 20 s,
+                                                   // a run above 60 s in all
+    InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
+    Empty,                                         // a run of rests only, a chord of none
+    AccentOutOfRange { index: usize, notes: usize },
+    InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
+                                                   // negative or below the one before;
+                                                   // None: not one per note
+    MissingData(DataSet),
+    Unsupported { instrument: InstrumentKind, what: Capability },
+}
+pub enum DataSet {}         // none yet; the organ adds the first
+pub enum Capability { Run, Chord, Tongued, Slur }
+
+/// Revision of each model: raised whenever its output changes, so that
+/// sounds kept by a caller are keyed by it.
+pub fn revision(instrument: InstrumentKind) -> u32;
+```
+
+The errors, one example each:
+- `InvalidSampleRate(4000)`: `Renderer::new(4000)`.
+- `InvalidPitch { hz: 30000.0, at: None }`: a note of 30 000 Hz at 48 000.
+- `InvalidLength { length: Micros(0), at: Some(3) }`: a run's fourth step of 0 µs.
+- `InvalidOnset { attack_fraction: 0.0, .. }`: `Tongued { attack_fraction: 0.0 }`.
+- `Empty`: a run whose steps are all rests.
+- `AccentOutOfRange { index: 5, notes: 3 }`: an accent on the sixth note
+  of a three-note chord.
+- `InvalidSpread { at: Some(2) }`: offsets 0, 20, 10 ms; `{ at: None }`:
+  two offsets for a three-note chord.
+- `MissingData(..)`: none in the first version; later, e.g., an organ
+  stop asked for without the organ's data package.
+- `Unsupported { Piano, Run }`: a run on the piano; `{ Flute, Chord }`: a
+  chord on the flute; `{ Guitar, Tongued }`: a tongued onset on a guitar
+  note; `{ Flute, Slur }`: a slur onto the same pitch.
+
+Determinism:
+- the same chiff build, target and input give the same samples, bit
+  for bit;
+- across targets (another OS or CPU), within 2^-20 (−120 dBFS) at
+  every sample, as libm may differ by an ulp;
+- across chiff versions nothing is promised; `revision(kind)` changes
+  with a model's output and belongs in any cache key.
+The seed varies a sound's random parts (breath, flutter, noise,
+strum unevenness); they also depend on the pitch, so two pitches with
+one seed still differ; a model without random parts ignores it.
+
+Design choices:
+- **Hz, not MIDI**; where a model's fitted values depend on the note
+  (the flute's blend of kinds, the strings' fitted curves), they are
+  read at the Hz's place on an equal-tempered scale with A4 = 440 Hz,
+  fractions included, so a sound depends on its Hz alone.
+- **Tongued attack as a fraction of the instrument's own attack time**:
+  the quantity the models use and that was measured.
+- **Runs only on flute and clarinet**; **chords only as the guitar's
+  strum and the harp's roll**. Every piano, harp, harpsichord, guitar
+  and plain-tone note starts with its own attack; how such notes join
+  (overlap, repeats) is when the one before ends: level 2.
+- **No dynamics at level 1**: sounds come at note loudness; a later
+  version may add `Note::dynamic(..)` for dynamics that change timbre.
+- **Kept out of the public API**: the organ, voices and percussion
+  (later versions); rendering only the start of a long tongued note (a
+  caching detail); the wobble bass.
+- **No per-instrument compile features for now**: one small library,
+  and a feature matrix to test for little size gain; additive,
+  default-on features can be added later without breaking anyone.
+
+## 3. Onsets in a run
+
+A note of a run either starts with an attack or takes over from the
+note before without one:
+
+| | Attack (`Onset`) | No attack (`Slur`) |
+|---|---|---|
+| What it sounds like | the note speaks anew; tongued, it rises quicker and lighter than an isolated note | the note before fades out as this one fades in, crossfades fitted per register, at most 0.4 of either note |
+| `Join::Auto` chooses it | the first note; after a rest longer than 15 ms; a repeated pitch; where neither note is shorter than 120 ms | another pitch, no rest or one of at most 15 ms between, and one of the two notes shorter than 120 ms |
+
+Gaps exist only as `Rest` steps: a note sounds until the next step
+starts. `Auto`'s tongued fraction: a note following another closely
+(no rest, or rests shorter than 250 ms in all, and not slurred) rises
+in 0.3 or 0.45 of the flute's own attack time (clarinet 0.4); a note
+starting a phrase (the first, or after rests of 250 ms or more) in 0.3,
+0.55 or the whole (clarinet 0.4, 0.63, 1): of these, the one nearest
+half the note's length divided by the attack time, on a log scale. An
+explicit `Slur` or `Onset(..)` on a step overrides `Auto`; a slur onto the
+same pitch, after a rest or on the first note is
+`Unsupported { .., Slur }`.
+
+## 4. Level 2: parts and timeline (planned)
+
+- `Session`: sample rate, A4 and the current tuning table; `retune`
+  between parts. Pitches as MIDI keys, or an exact MIDI number and cents
+  for a pitch off the table.
+- `Part`: one performer's events (start and length in µs, metric weight,
+  strum stroke, emphasis) in one of four textures with their own rules
+  for when notes start and end: one note or chord alone; a line (one
+  note after another: repeats, overlaps, organ touch, rests, accents);
+  voices (overlapping notes grouped into chords, melody over harmony,
+  two hands); strums.
+- `Part::layers()` lists the distinct level-1 sounds with stable keys;
+  the caller renders or fetches them; `Part::mixer(layers)` is pulled by
+  `fill(&mut [f32])` and never allocates. A `Timeline` adds parts at
+  offsets and holds peaks to −1 dBFS by a 1 ms look-ahead rule, the same
+  to the bit from any start.
+- Mid-stream changes: sample rate or A4, a new session; tuning,
+  `retune`; instrument or style, a new part; tempo stays with the caller
+  (events in µs); dynamics per event, per part and per timeline entry.
+- Rejected: times as f64 seconds (sample positions would depend on
+  rounding); a cache inside chiff (state and I/O; callers keep layers
+  by key).
+
+### Later versions
+Besides the organ, voices and percussion, a later version adds
+*emphasis* to notes and to each note of a chord: a value from −1 to 1,
+0 the sound as it is now, that changes the timbre (brightness,
+sharpness of the attack, tightness of a strum) and never the level. It
+stays separate from the chord's accent in dB, which is gain alone; a
+caller that wants a stressed beat combines the two.
+
+## 5. Inside
+
+```rust
+pub(crate) trait Model {
+    fn render(&self, sound: &Sound, rate: u32, data: &Data, scratch: &mut Scratch,
+              out: &mut Vec<f32>) -> Result<usize, Error>;
+    fn attack(&self, hz: f64) -> Option<Micros>;   // for Auto's tongued fraction
+}
+```
+- Internal trait, closed public `Instrument` enum: filters and the random
+  generator do not become API; the trait is opened only for a real
+  outside model.
+- **Data passed, not global**: when the organ comes, its model is in
+  `chiff` (MIT) and `chiff-organ` exports its measured stops as a value
+  of a type defined in `chiff`, handed in through `Data`; asking for a
+  stop without it is `MissingData`. `chiff` never depends on
+  `chiff-organ`. Every later data package works the same way.
+- Shared pieces: a seeded multiply-with-carry random generator, a
+  `math` module (one wrapper per libm call, so a compiler rewrite can be
+  blocked in one place), time (`samples_for` = µs × rate ÷ 10^6,
+  truncated), biquad filters, loudness (K-weighted, gated), fades and
+  finishing, noise, curves.
+- Numbers: f64 for arithmetic, f32 at stated rounding points (each
+  sound's samples, each mixer output); no fused multiply-add;
+  insertion-ordered maps where order reaches the output.
+- No I/O, no threads, no global or lazy state; callers render in
+  parallel, one `Renderer` (and so one `Scratch`) each.
+
+## 6. Fitted numbers
+
+**Data files compiled in by `build.rs`.** Each fitted table
+is a TSV under `crates/<crate>/data/` with shortest round-trip decimal
+digits, headed by source, authors, licence, URL and the tool that wrote
+it; `build.rs` turns it into `const` arrays and collects the headers into
+`chiff::credits()`; a test checks `CREDITS.md` against them. Formulas
+stay code. Why: the licence boundary is a folder (`chiff-organ/data/` is
+CC BY-SA 4.0); credits travel with the numbers; fit tools in any
+language write a file; parsing is correctly rounded. Rejected:
+constants in Rust source (credits drift, tools must emit Rust);
+reading files at run time (I/O).
+
+## 7. Bindings and tests
+
+- **C ABI** in `crates/chiff-c` (cdylib + staticlib): `chiff_render(json,
+  rate, data*, out*)`, the `Sound` as JSON (serde only in this crate), f32
+  out, header written by hand. `chiff` itself has no dependencies and no
+  `unsafe`. Language bindings (Python, JS, a CLI) wrap the Rust API or
+  the C ABI later.
+- **Tests**: unit tests per shared piece; golden sounds per instrument
+  compared at 2^-20 (−120 dBFS), as libm may differ by an ulp across
+  platforms; `cargo fmt --check`, clippy, `cargo deny check licenses`.
