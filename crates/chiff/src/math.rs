@@ -86,6 +86,7 @@ pub(crate) fn sqrt(x: f64) -> f64 {
 /// The larger of `a` and `b` as Dart's `max` has it: NaN if either is,
 /// 0 above −0.
 pub(crate) fn max(a: f64, b: f64) -> f64 {
+    // parity: 9
     if a > b {
         a
     } else if a < b {
@@ -102,6 +103,7 @@ pub(crate) fn max(a: f64, b: f64) -> f64 {
 /// The smaller of `a` and `b` as Dart's `min` has it: NaN if either is,
 /// −0 below 0.
 pub(crate) fn min(a: f64, b: f64) -> f64 {
+    // parity: 9
     if a < b {
         a
     } else if a > b {

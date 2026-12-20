@@ -13,6 +13,7 @@ use crate::time::{Micros, samples_for};
 const TONE_CONTROL_RATE: u32 = 200;
 
 /// Partials more than 90 dB below the loudest are left out, as inaudible.
+/// The plain tone has none; kept for later instruments.
 const INAUDIBLE: f64 = 3.1622776601683794e-5;
 
 /// Harmonics at amplitude 1/n, the plain tone.
@@ -69,6 +70,7 @@ pub(crate) fn synthesize_tone(
     );
     faded(values, sample_rate, attack, release);
     let gain = peak_gain(values, peak);
+    // parity: 7
     scaled(values, math::min(gain, peak_gain(values, peak)), out);
 }
 
@@ -82,6 +84,10 @@ pub(crate) fn synthesize_tone(
 /// those of the harmonics follow by the recurrence sin((n+1)p) = 2 cos p
 /// sin(np) − sin((n−1)p); four samples side by side, as Tontreffer's
 /// `_addPartials`.
+///
+/// The plain tone passes no `bend`, `phases` or `gains`; they are for
+/// later instruments.
+// parity: 7
 #[allow(clippy::too_many_arguments)]
 fn add_partials(
     values: &mut [f64],
@@ -233,6 +239,7 @@ fn peak_gain(values: &[f64], peak: f64) -> f64 {
 }
 
 /// Appends `values` times `gain` to `out`.
+// parity: 5
 fn scaled(values: &[f64], gain: f64, out: &mut Vec<f32>) {
     out.extend(values.iter().map(|&v| (v * gain) as f32));
 }

@@ -19,11 +19,13 @@ pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut 
         return;
     }
     for sample in samples {
+        // parity: 5
         *sample = (f64::from(*sample) * gain) as f32;
     }
 }
 
 /// The gain [`with_note_loudness`] scales `samples` at `rate` by.
+// parity: 5
 fn note_loudness_gain_of(samples: &[f32], rate: u32, weighted: &mut Vec<f64>) -> f64 {
     note_loudness_gain(loudest_of(samples, rate, weighted), peak_of(samples))
 }
@@ -57,6 +59,7 @@ fn lufs(mean_square: f64) -> f64 {
 /// [`loudest_of`] of `x`, already weighted. Tontreffer's
 /// `weightedLoudness(..).loudest`.
 fn weighted_loudest(x: &[f64], rate: u32) -> f64 {
+    // parity: 10
     let rate = f64::from(rate);
     let block = x.len().min((0.4 * rate).round() as usize);
     let step = (0.1 * rate).round() as usize;
@@ -105,6 +108,7 @@ fn energy(x: &[f64], from: usize, to: usize) -> f64 {
 /// about 1.5 kHz, then a high-pass at 38 Hz, designed for any rate as by
 /// pyloudnorm.
 fn k_weighting(rate: u32) -> [Biquad; 2] {
+    // parity: 7
     use core::f64::consts::{FRAC_1_SQRT_2, PI};
     let rate = f64::from(rate);
     let a = math::pow(10.0, 4.0 / 40.0);

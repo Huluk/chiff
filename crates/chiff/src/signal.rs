@@ -13,6 +13,7 @@ pub(crate) fn power_db(power: f64) -> f64 {
     if p <= 0.0 {
         f64::NEG_INFINITY
     } else {
+        // parity: 7
         10.0 * math::ln(p) / core::f64::consts::LN_10
     }
 }
