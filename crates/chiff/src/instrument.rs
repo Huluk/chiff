@@ -1,5 +1,7 @@
 use core::ops::RangeInclusive;
 
+pub(crate) mod plain_tone;
+
 /// What plays a sound, with its options.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]

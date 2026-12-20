@@ -1,10 +1,11 @@
 use core::fmt;
 
 use crate::error::Error;
+use crate::harp;
+use crate::instrument::plain_tone;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
 use crate::sound::{Chord, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::time::Micros;
-use crate::{harp, plain_tone};
 
 /// Measured data from data packages, compiled into them, so `'static`.
 /// Empty in the first version.
