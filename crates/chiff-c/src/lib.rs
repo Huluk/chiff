@@ -4,6 +4,8 @@
 //! hand and must be kept in step with this file.
 
 use std::any::Any;
+#[cfg(test)]
+use std::cell::Cell;
 use std::cell::RefCell;
 use std::ffi::{CStr, c_char, c_int};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -65,6 +67,12 @@ struct Failure(c_int, String);
 
 thread_local! {
     static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Makes this thread's next `render` panic.
+    static PANIC_IN_RENDER: Cell<bool> = const { Cell::new(false) };
 }
 
 fn fail(code: c_int, message: String) -> c_int {
@@ -134,6 +142,10 @@ pub unsafe extern "C" fn chiff_render(
 }
 
 fn render(json: &CStr, sample_rate: u32) -> Result<Vec<f32>, Failure> {
+    #[cfg(test)]
+    if PANIC_IN_RENDER.take() {
+        panic!("injected");
+    }
     let json = json
         .to_str()
         .map_err(|e| Failure(CHIFF_ERROR_INVALID_UTF8, e.to_string()))?;
@@ -440,6 +452,18 @@ mod tests {
         assert_eq!(last_error(), "");
         // SAFETY: what the render put there.
         unsafe { chiff_free(&mut out) };
+    }
+
+    #[test]
+    fn fails_with_the_panic_code_and_message_and_no_samples() {
+        PANIC_IN_RENDER.set(true);
+        let (status, out) = render_c(
+            c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 440, \"length\": 1000}}",
+            48_000,
+        );
+        assert_eq!(status, CHIFF_ERROR_PANIC);
+        assert_eq!(last_error(), "chiff panicked: injected");
+        assert!(out.samples.is_null() && out.len == 0);
     }
 
     #[test]
