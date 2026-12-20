@@ -202,7 +202,7 @@ impl Chord {
         let _ = seed;
         match instrument {
             Instrument::Harp(_) => {
-                let places = crate::harp::natural_offsets(hz.len(), direction);
+                let places = crate::instrument::harp::natural_offsets(hz.len(), direction);
                 let mut offsets = vec![Micros(0); hz.len()];
                 for (place, i) in pitch_order(hz).into_iter().enumerate() {
                     offsets[i] = places[place];
