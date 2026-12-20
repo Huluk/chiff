@@ -207,6 +207,20 @@ fn add_partials(
     }
 }
 
+/// Appends `values` to `out`, faded out over `release` along a raised
+/// cosine and normalised to `peak`: Tontreffer's `finishTone` of a tone
+/// rendered at `sample_rate`, without an attack.
+pub(crate) fn finish_tone(
+    values: &mut [f64],
+    sample_rate: u32,
+    release: Micros,
+    peak: f64,
+    out: &mut Vec<f32>,
+) {
+    faded(values, sample_rate, Micros(0), release);
+    scaled(values, peak_gain(values, peak), out);
+}
+
 /// `values` with raised-cosine fades of `attack` and `release`, each at
 /// most half of them.
 fn faded(values: &mut [f64], sample_rate: u32, attack: Micros, release: Micros) {
