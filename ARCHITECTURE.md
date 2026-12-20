@@ -206,11 +206,18 @@ pub enum Instrument {
     Clarinet(Clarinet),
 }
 // PlainTone, Piano, Harp, Harpsichord, Clarinet: no options yet; Default.
-pub struct Flute { pub kind: Option<FluteKind> }   // Default: None, kinds blended by pitch
-impl Flute {
-    pub fn kind(self, kind: FluteKind) -> Flute;       // every note played by kind
+pub struct Flute { pub sound: FluteSound }          // Default: Blend; setter sound()
+pub enum FluteSound {
+    Blend,              // the default: the kinds blended by pitch, as fitted
+    Only(FluteKind),    // every note played by this kind alone, whatever its pitch
 }
 pub enum FluteKind { Bass, Alto, Concert, Piccolo }
+impl FluteKind {
+    /// Lowest to highest note in Hz (A4 = 440 Hz) of the recordings the
+    /// kind was fitted to: bass C3–B4, alto G3–B4, concert B3–B6,
+    /// piccolo D5–A♯7; for a caller choosing a kind per note.
+    pub fn range(self) -> RangeInclusive<f64>;
+}
 pub struct Guitar { pub strings: GuitarStrings, pub attack: Option<GuitarAttack> }
 // Default: Steel, None (pick on steel, finger on nylon); setters strings(), attack()
 pub enum GuitarStrings { Steel, Nylon }

@@ -17,8 +17,8 @@ mod time;
 
 pub use error::{DataSet, Error};
 pub use instrument::{
-    Capability, Clarinet, Flute, FluteKind, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord,
-    Instrument, InstrumentKind, Piano, PlainTone, revision,
+    Capability, Clarinet, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, GuitarStrings, Harp,
+    Harpsichord, Instrument, InstrumentKind, Piano, PlainTone, revision,
 };
 pub use renderer::{Data, Renderer, Samples};
 pub use sound::{Accent, Chord, Direction, Join, Note, Onset, Run, Sound, Spread, Step, StepNote};
