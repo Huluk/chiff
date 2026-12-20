@@ -9,7 +9,7 @@ the highest pitches are in [one table](#highest-pitch).
 | [Plain tone](plain_tone.md) | notes | rendered |
 | [Harp](harp.md) | notes, rolled chords | rendered |
 | [Piano](piano.md) | notes | rendered |
-| [Harpsichord](harpsichord.md) | notes | first version |
+| [Harpsichord](harpsichord.md) | notes | rendered |
 | [Guitar](guitar.md) | notes, strummed chords | rendered |
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | first version |
@@ -25,14 +25,16 @@ Each instrument renders pitches from 1 Hz to below its limit; any other
 pitch is [`InvalidPitch`](../errors.md#invalidpitch). The harp, the
 piano and the guitar render at half the sample rate for even rates from
 32 kHz, else at the sample rate, and the first partial of their string
-must lie below the limit too.
+must lie below the limit too. The harpsichord renders at half the rate as
+well, but its limit is counted at the sample rate, where its synthesis
+fails.
 
 | Instrument | Below | At 44.1 kHz | At 48 kHz |
 |---|---|---|---|
 | Plain tone | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Harp | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Piano | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
-| Harpsichord | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Harpsichord | a little above 0.45 of the sample rate | 19 848 Hz | 21 604 Hz |
 | Guitar | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |

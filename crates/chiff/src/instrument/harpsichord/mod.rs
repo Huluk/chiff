@@ -1,0 +1,387 @@
+//! The harpsichord: Tontreffer's `synth/harpsichord.dart`, the strings of
+//! a key that a quill pulls aside and lets go at once, driving the
+//! soundboard together, at note loudness.
+
+mod body;
+
+use self::body::{Soundboard, add_thud, swell_in};
+use crate::math;
+use crate::random::Random;
+use crate::renderer::Scratch;
+use crate::synth::additive::finish_tone;
+use crate::synth::curve::{Curve, curve_at, duration_at};
+use crate::synth::double_rate;
+use crate::synth::loudness::with_note_loudness;
+use crate::synth::modal_string::{
+    Detuned, HIGHEST_PARTIAL, ModalString, Modes, keeps_first_partial, retune_below,
+};
+use crate::synth::render_rate;
+use crate::time::{Micros, samples_for};
+
+/// Whether the harpsichord renders `hz` at `rate`: from 1 Hz, with the
+/// first of its strings keeping its first partial below
+/// [`HIGHEST_PARTIAL`] of the full rate, as the string counts it. That
+/// string is tuned a little flat, so the highest pitch lies a little above
+/// that share of the rate.
+pub(crate) fn renders(hz: f64, rate: u32) -> bool {
+    // parity: 52
+    hz >= 1.0 && {
+        let first = string_hz(hz, &STRINGS[0], 0.0);
+        keeps_first_partial(first, curve_at(STIFFNESS, first), rate)
+    }
+}
+
+/// Appends the harpsichord's note at `hz`, `length` long, with `seed`,
+/// to `out` at `rate`; returns how many samples it appended.
+pub(crate) fn render_note(
+    hz: f64,
+    length: Micros,
+    seed: u64,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let start = out.len();
+    synthesize_harpsichord(hz, rate, length, seed, out);
+    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+    out.len() - start
+}
+
+/// The fade at the end of every harpsichord tone.
+const RELEASE: Micros = Micros(80_000);
+
+/// The peak the tone is normalised to before its loudness is set.
+const PEAK: f64 = 0.8;
+
+/// The most partials of a string.
+const PARTIALS: u32 = 200;
+
+/// Tontreffer's `synthesizeHarpsichord` with its `cembaloStrings`, release
+/// and peak, appended to `out`: the [`STRINGS`] of a key, each a string
+/// that a quill pulls aside and lets go at once, driving the soundboard
+/// together. Fitted to the French, Flemish and an unnamed harpsichord of
+/// VCSL (Versilian Studios, CC0): above C4 the quill plucks relatively
+/// further in, as treble strings are shorter; high partials decay in
+/// proportion to their frequency. The strings are stretched a little and
+/// lowered until the note sounds at `frequency`.
+///
+/// Rendered at [`render_rate`], except for the partials above
+/// [`HALF_BAND`] of it, which ring up to 20 kHz in the first tenths of a
+/// second. They are rendered at the full `sample_rate` and radiated by the
+/// soundboard without its resonances, which end at 10 kHz. Strings tuned
+/// in unison beat in their first [`BEATING`] partials and ring as one
+/// above, and each string also swings across the soundboard, see
+/// [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
+/// and normalised to [`PEAK`]. `seed` varies the thud of key and jack.
+fn synthesize_harpsichord(
+    frequency: f64,
+    sample_rate: u32,
+    duration: Micros,
+    seed: u64,
+    out: &mut Vec<f32>,
+) {
+    let rate = render_rate(sample_rate);
+    let soundboard = Soundboard::new(rate);
+    let damping = |f: f64| 4.5e-4 * f;
+    let string =
+        |pluck: &PluckedString, cents: f64| harpsichord_string(frequency, pluck, cents, &damping);
+    let first = &STRINGS[0];
+    // Only the partials through the soundboard set the pitch; those above
+    // ring for the click and, stretched, would lower it too far.
+    let tuning = retune_below(
+        &[string(first, 0.0).modes(sample_rate, PARTIALS)],
+        |hz| soundboard.gain_at(hz),
+        sample_rate,
+        HIGHEST_PARTIAL * f64::from(rate),
+    );
+    let shifts = across_shifts();
+    let shift = |n: u32| shifts[n as usize - 1];
+    let at = |level: f64| Detuned {
+        level,
+        ..Detuned::NONE
+    };
+    let (mut low, mut high) = (Vec::<Modes>::new(), Vec::<Modes>::new());
+    for pluck in &STRINGS {
+        let tuned = string(pluck, tuning);
+        let unison = !low.is_empty() && (pluck.cents - first.cents).abs() < 50.0;
+        let split = if unison {
+            low[0].len()
+        } else {
+            let half_band = HALF_BAND * f64::from(rate);
+            let modes = tuned.modes(sample_rate, PARTIALS);
+            modes.hz.iter().filter(|&&hz| hz < half_band).count()
+        };
+        let mut below = tuned.detuned_modes(rate, split as u32, at(pluck.level), None, None);
+        for k in 0..below.len().min(BEATING) {
+            below.bridge[k] *= 1.0 - ACROSS;
+        }
+        let keep = |n: u32| n as usize > split;
+        let above = tuned.detuned_modes(sample_rate, PARTIALS, at(pluck.level), Some(&keep), None);
+        if unison {
+            low[0].absorb(&below, BEATING);
+            high[0].absorb(&above, 0);
+            low.push(below.take(BEATING));
+        } else {
+            low.push(below);
+            high.push(above);
+        }
+        let across = split.min(BEATING) as u32;
+        low.push(tuned.detuned_modes(rate, across, at(pluck.level * ACROSS), None, Some(&shift)));
+    }
+    for modes in &mut low {
+        soundboard.even(modes);
+    }
+    let rung = |strings: &[Modes], rate: u32| {
+        let length = samples_for(duration, rate) as usize;
+        let let_go = vec![1.0; length];
+        let mut bridge = vec![0.0; length];
+        for string in strings {
+            string.ring(&let_go, &mut bridge);
+        }
+        bridge
+    };
+    let mut sound = soundboard.radiate(&rung(&low, rate));
+    // parity: 12
+    if rate != sample_rate {
+        sound = double_rate(&sound);
+    }
+    let above = Soundboard::direct(sample_rate).radiate(&rung(&high, sample_rate));
+    for (value, &high) in sound.iter_mut().zip(&above) {
+        *value += high;
+    }
+    swell_in(&mut sound, sample_rate, duration_at(SWELLS, frequency));
+    add_thud(
+        &mut sound,
+        frequency,
+        seed,
+        sample_rate,
+        curve_at(THUDS, frequency),
+    );
+    finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+}
+
+/// One string of a key, tuned `cents` from the note, plucked at `pluck`
+/// of its length up to C4 and mixed in at `level`.
+struct PluckedString {
+    cents: f64,
+    pluck: f64,
+    level: f64,
+}
+
+/// Two unison strings, slightly detuned and plucked at different points,
+/// and one an octave higher, as on a harpsichord with two 8' and one 4'
+/// choir.
+const STRINGS: [PluckedString; 3] = [
+    PluckedString {
+        cents: -0.3,
+        pluck: 0.1,
+        level: 1.0,
+    },
+    PluckedString {
+        cents: 0.3,
+        pluck: 0.16,
+        level: 0.8,
+    },
+    PluckedString {
+        cents: 1200.0,
+        pluck: 0.12,
+        level: 0.35,
+    },
+];
+
+/// The frequency of `pluck`'s string of the note at `frequency`, tuned
+/// `cents` more.
+fn string_hz(frequency: f64, pluck: &PluckedString, cents: f64) -> f64 {
+    frequency * math::pow(2.0, (pluck.cents + cents) / 1200.0)
+}
+
+/// `pluck`'s string of the note at `frequency`, tuned `cents` more: a
+/// metre long, plucked relatively further in above C4, its partials at f
+/// Hz decaying `damping`(f) per s faster.
+fn harpsichord_string<'a>(
+    frequency: f64,
+    pluck: &PluckedString,
+    cents: f64,
+    damping: &'a dyn Fn(f64) -> f64,
+) -> ModalString<'a> {
+    let hz = string_hz(frequency, pluck, cents);
+    ModalString {
+        frequency: hz,
+        length: 1.0,
+        inharmonicity: curve_at(STIFFNESS, hz),
+        // parity: 9
+        strike: pluck.pluck * math::max(1.0, math::sqrt(hz / 261.63)),
+        decay: curve_at(DECAYS, hz),
+        damping,
+        corner: f64::INFINITY,
+        softening: 18.0,
+        spread: None,
+    }
+}
+
+/// How long in ms the body of a plucked tone, below 2 kHz, takes to swell
+/// from −20 dB to its full level; the click of the quill above starts at
+/// once. Recorded (VCSL), the treble is there within 1–3 ms and the whole
+/// rises from 10 to 90 % in 4–40 ms: French 11, 16, 25, 5 and 4 ms from C2
+/// to C6, Flemish 37, 40, 9, 31 and 12. At once, it plucked like a click.
+const SWELLS: &Curve = &[(36, 30.0), (48, 30.0), (60, 22.0), (72, 18.0), (84, 10.0)];
+
+/// Thud of key and jack against the note in dB, fitted to the
+/// harpsichords of VCSL: low and long, and strongest in the treble.
+const THUDS: &Curve = &[(36, 22.0), (60, 16.0), (84, 18.0)];
+
+/// Partials of strings tuned in unison that beat against each other.
+const BEATING: usize = 20;
+
+/// Share of the swing of a string's first [`BEATING`] partials across the
+/// soundboard, the rest along it. The bridge holds the string differently
+/// in each direction, so the partials across lie [`across_shifts`] off
+/// and beat slowly with those along, each as deep as its own, as measured.
+const ACROSS: f64 = 1.0 / 3.0;
+
+/// How far in Hz partials across the soundboard lie from those along it:
+/// 0.2 to 0.6 Hz either way, at random.
+fn across_shifts() -> [f64; BEATING] {
+    // parity: 3
+    // parity: 51
+    let mut random = Random::new(2);
+    core::array::from_fn(|_| {
+        let sign = if random.next_bool() { 1.0 } else { -1.0 };
+        sign * (0.2 + 0.4 * random.next_double())
+    })
+}
+
+/// Share of the [`render_rate`] up to which partials are rendered at it,
+/// below where the interpolation to the full rate starts to dull and
+/// mirror them.
+const HALF_BAND: f64 = 0.4;
+
+/// Decay times in s of a harpsichord string's fundamental.
+const DECAYS: &Curve = &[(36, 1.7), (48, 1.45), (60, 0.87), (72, 0.62), (84, 0.35)];
+
+/// Inharmonicity of harpsichord strings, thin and short in the treble.
+const STIFFNESS: &Curve = &[
+    (36, 1.5e-5),
+    (48, 1.7e-5),
+    (60, 2.7e-5),
+    (72, 7e-5),
+    (84, 1.5e-4),
+];
+
+#[cfg(test)]
+mod tests {
+    use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
+    use crate::{Error, Harpsichord, Instrument, Micros, Note, Renderer, Sound};
+
+    const HARPSICHORD: &str = include_str!("../../../fixtures/harpsichord.txt");
+
+    fn note(hz: f64, length: Micros) -> Sound {
+        Sound::Note(Note::new(
+            Instrument::Harpsichord(Harpsichord::default()),
+            hz,
+            length,
+        ))
+    }
+
+    /// The lowest pitch at which Tontreffer throws at each rate, found by
+    /// bisection on the doubles (fixture script harpsichord_limit.dart):
+    /// chiff refuses it and renders the double below.
+    #[test]
+    fn refuses_pitches_where_tontreffer_throws() {
+        for (rate, throws) in [
+            (8_000, 3600.6238865165906),
+            (31_998, 14401.595390094733),
+            (44_100, 19848.439174422703),
+            (48_000, 21603.743319099543),
+        ] {
+            let mut renderer = Renderer::new(rate).unwrap();
+            let below = f64::next_down(throws);
+            assert!(
+                renderer.render(&note(below, Micros(20_000))).is_ok(),
+                "{rate}"
+            );
+            assert_eq!(
+                renderer.render(&note(throws, Micros(20_000))),
+                Err(Error::InvalidPitch {
+                    hz: throws,
+                    at: None
+                }),
+                "{rate}"
+            );
+        }
+        let mut renderer = Renderer::new(48_000).unwrap();
+        for hz in [f64::next_down(1.0), f64::NAN, f64::INFINITY] {
+            assert!(renderer.render(&note(hz, Micros(20_000))).is_err());
+        }
+    }
+
+    /// A note of one sample at the full rate has no thud to measure, so it
+    /// gets none, where Tontreffer divides 0 by 0.
+    #[test]
+    fn renders_a_single_sample() {
+        for (rate, length) in [(22_050, 46), (44_101, 23), (8_000, 125)] {
+            let mut renderer = Renderer::new(rate).unwrap();
+            let got = renderer.render(&note(440.0, Micros(length))).unwrap();
+            assert_eq!(got.samples.len(), 1, "{rate}");
+            assert!(got.samples.iter().all(|s| s.is_finite()), "{rate}");
+        }
+    }
+
+    /// Another seed thuds differently, at the same length and about the
+    /// same level.
+    #[test]
+    fn varies_its_thud_by_seed() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        let render = |renderer: &mut Renderer, seed| {
+            let sound = Note::new(
+                Instrument::Harpsichord(Harpsichord::default()),
+                261.63,
+                Micros(300_000),
+            );
+            renderer
+                .render(&Sound::Note(sound.seed(seed)))
+                .unwrap()
+                .samples
+        };
+        let peak = |s: &[f32]| s.iter().fold(0.0f32, |a, &b| a.max(b.abs()));
+        let plain = render(&mut renderer, 0);
+        for seed in [1, 7, 1 << 63] {
+            let seeded = render(&mut renderer, seed);
+            assert_ne!(seeded, plain, "{seed}");
+            assert_eq!(seeded.len(), plain.len());
+            assert!(seeded.iter().all(|s| s.is_finite()));
+            assert!(
+                (peak(&seeded) - peak(&plain)).abs() <= peak(&plain) * 0.1,
+                "{seed}"
+            );
+        }
+    }
+
+    /// Bit for bit against Tontreffer on the fixtures' platform (named in
+    /// their header); elsewhere the lines stored in full within 2^-20.
+    /// Tontreffer's harpsichord has no seed: every line renders at seed 0.
+    #[test]
+    fn sounds_as_dart() {
+        let mut checked = 0;
+        let mut misses = Vec::new();
+        for line in fields(HARPSICHORD) {
+            if !BIT_EXACT && line[5] != "full" {
+                continue;
+            }
+            let sound = Note::new(
+                Instrument::Harpsichord(Harpsichord::default()),
+                double(line[2]),
+                Micros(int(line[3])),
+            );
+            let sound = Sound::Note(sound);
+            let mut renderer = Renderer::new(int(line[1]) as u32).unwrap();
+            let got = renderer.render(&sound).unwrap().samples;
+            if let Some(miss) = sound_miss(&got, line[5], &line[6..]) {
+                misses.push(format!("{}: {miss}", line[..5].join(" ")));
+            }
+            checked += 1;
+        }
+        assert!(misses.is_empty(), "{}", misses.join("\n"));
+        assert_eq!(checked, if BIT_EXACT { 136 } else { 48 });
+    }
+}

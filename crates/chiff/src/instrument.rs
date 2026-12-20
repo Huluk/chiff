@@ -3,6 +3,7 @@ use core::ops::RangeInclusive;
 pub(crate) mod flute;
 pub(crate) mod guitar;
 pub(crate) mod harp;
+pub(crate) mod harpsichord;
 pub(crate) mod piano;
 pub(crate) mod plain_tone;
 
@@ -77,7 +78,9 @@ pub struct Piano {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Harp {}
 
-/// The harpsichord. No options yet.
+/// The harpsichord. No options yet. A note ends at its length, faded out
+/// over the last 80 ms of it. The seed varies the thud of key and jack;
+/// seed 0, the default, is Tontreffer's thud.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Harpsichord {}
@@ -232,6 +235,7 @@ impl Instrument {
                     Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
                 )
                 | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
+                | (InstrumentKind::Harpsichord, Capability::Note)
         )
     }
 }
@@ -245,8 +249,9 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Piano
         | InstrumentKind::Harp
         | InstrumentKind::Flute
-        | InstrumentKind::Guitar => 1,
-        InstrumentKind::Harpsichord | InstrumentKind::Clarinet => 0,
+        | InstrumentKind::Guitar
+        | InstrumentKind::Harpsichord => 1,
+        InstrumentKind::Clarinet => 0,
     }
 }
 
@@ -255,7 +260,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_only_the_plain_tone_the_piano_the_harp_the_flute_and_the_guitar_so_far() {
+    fn renders_all_but_the_clarinet_so_far() {
         let all = [
             (
                 Instrument::PlainTone(PlainTone::default()),
@@ -286,21 +291,24 @@ mod tests {
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
-            let (plain_tone, piano, harp, flute, guitar) = (
+            let (plain_tone, piano, harp, flute, guitar, harpsichord) = (
                 kind == InstrumentKind::PlainTone,
                 kind == InstrumentKind::Piano,
                 kind == InstrumentKind::Harp,
                 kind == InstrumentKind::Flute,
                 kind == InstrumentKind::Guitar,
+                kind == InstrumentKind::Harpsichord,
             );
             assert_eq!(
                 revision(kind),
-                u32::from(plain_tone || piano || harp || flute || guitar),
+                u32::from(plain_tone || piano || harp || flute || guitar || harpsichord),
                 "{kind:?}"
             );
             for what in capabilities {
                 let supported = match what {
-                    Capability::Note => plain_tone || piano || harp || flute || guitar,
+                    Capability::Note => {
+                        plain_tone || piano || harp || flute || guitar || harpsichord
+                    }
                     Capability::Chord => harp || guitar,
                     Capability::Run | Capability::Tongued | Capability::Slur => flute,
                 };
