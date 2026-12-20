@@ -192,7 +192,8 @@ pub enum Spread {
     Natural,
     /// Each note's start, one per note in the order of the chord's
     /// pitches (low to high: offset i is hz[i]'s, as the accent's
-    /// index); the smallest 0, none negative.
+    /// index); the smallest 0, none negative, each before the chord's
+    /// length.
     Offsets(Vec<Micros>),
 }
 
@@ -243,7 +244,8 @@ pub enum Error {
     InvalidBoost { boost_db: f64 },                // not finite, or its gain not
                                                    // (above about 6165 dB)
     InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
-                                                   // negative; None: not one per
+                                                   // negative or not before the
+                                                   // length; None: not one per
                                                    // note, or none of them 0
     MissingData(DataSet),
     Unsupported { instrument: InstrumentKind, what: Capability },
@@ -272,9 +274,10 @@ The errors, one example each:
   of a three-note chord; `{ index: 0, notes: 0 }`: an accent on a chord
   of no pitches.
 - `InvalidBoost { boost_db: f64::NAN }`: `Accent::new(0, f64::NAN)`.
-- `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms; `{ at: None }`:
-  two offsets for a three-note chord, or 10, 20, 30 ms (none at 0), or
-  any offsets on a chord of no pitches.
+- `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms, or 0, 20, 500
+  ms in a chord 500 ms long; `{ at: None }`: two offsets for a
+  three-note chord, or 10, 20, 30 ms (none at 0), or any offsets on a
+  chord of no pitches.
 - `MissingData(..)`: none in the first version; later, e.g., an organ
   stop asked for without the organ's data package.
 - `Unsupported { Piano, Run }`: a run on the piano; `{ Flute, Chord }`: a

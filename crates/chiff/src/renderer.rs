@@ -173,7 +173,7 @@ impl Renderer {
                 Err(Error::InvalidSpread { at: None })
             }
             Spread::Offsets(offsets) => {
-                if let Some(at) = offsets.iter().position(|o| o.0 < 0) {
+                if let Some(at) = offsets.iter().position(|&o| o.0 < 0 || o >= chord.length) {
                     return Err(Error::InvalidSpread { at: Some(at) });
                 }
                 if !offsets.contains(&Micros(0)) {
@@ -291,7 +291,7 @@ mod tests {
         let offsets = |ms: &[i64]| {
             let offsets = ms.iter().map(|&m| Micros(m * 1000)).collect();
             Sound::Chord(
-                Chord::new(harp(), vec![220.0, 330.0, 440.0], Micros(1000))
+                Chord::new(harp(), vec![220.0, 330.0, 440.0], Micros(50_000))
                     .spread(Spread::Offsets(offsets)),
             )
         };
@@ -370,6 +370,7 @@ mod tests {
             (boosted(6166.0), invalid_boost(6166.0)),
             (offsets(&[0]), Error::InvalidSpread { at: None }),
             (offsets(&[0, -1, -2]), Error::InvalidSpread { at: Some(1) }),
+            (offsets(&[0, 50, 2]), Error::InvalidSpread { at: Some(1) }),
             (offsets(&[10, 20, 30]), Error::InvalidSpread { at: None }),
             (
                 Sound::Note(
