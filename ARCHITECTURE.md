@@ -482,6 +482,14 @@ number     = a JSON number, read to the nearest f64 (exact round trip)
 u64        = an integer from 0 to 2^64 - 1
 ```
 
+Grammar notes:
+
+- The instrument key is `plain_tone`, as the Rust type `PlainTone`
+  snake_cased.
+- A flute without `"sound"` (`{"flute": {}}`) means `"blend"`. An
+  explicit `"sound": null` is refused (`CHIFF_ERROR_BAD_JSON`): the
+  field has no "none", so `flute_sound` is not marked `| null`.
+
 Examples, one per kind of sound (a test parses them, so they stay in
 step with `crates/chiff-c/src/request.rs`). A tongued flute note:
 

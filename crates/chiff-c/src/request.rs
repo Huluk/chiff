@@ -525,6 +525,25 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_flute_sound_is_blend_and_null_is_refused() {
+        let flute = |sound: &str| {
+            parse(&format!(
+                r#"{{"note": {{"instrument": {{"flute": {{{sound}}}}}, "hz": 440,
+                    "length": 1}}}}"#
+            ))
+        };
+        assert_eq!(
+            flute("").unwrap(),
+            Sound::Note(Note::new(
+                Instrument::Flute(Flute::default().sound(FluteSound::Blend)),
+                440.0,
+                Micros(1)
+            ))
+        );
+        assert!(flute(r#""sound": null"#).is_err());
+    }
+
+    #[test]
     fn reads_hz_bit_exactly() {
         let json = r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 1018.7052305878885,
             "length": 1}}"#;
