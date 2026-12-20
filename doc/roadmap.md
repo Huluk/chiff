@@ -1,0 +1,58 @@
+# Roadmap
+
+What comes after the first version. The first version is level 1
+([concepts](concepts.md#two-levels)) with strings and winds plus the
+plain tone: piano, harp, harpsichord, guitar, flute, clarinet and the
+plain tone ([instruments](instruments/)).
+
+## Level 2: parts and timeline
+
+Performers' notes over time, tuned by a table, planned into level-1
+sounds with cache keys and mixed block by block on demand.
+
+- `Session`: sample rate, A4 and the current tuning table; `retune`
+  between parts. Pitches as MIDI keys, or an exact MIDI number and cents
+  for a pitch off the table.
+- `Part`: one performer's events (start and length in µs, metric weight,
+  strum stroke, emphasis) in one of four textures with their own rules
+  for when notes start and end: one note or chord alone; a line (one
+  note after another: repeats, overlaps, organ touch, rests, accents);
+  voices (overlapping notes grouped into chords, melody over harmony,
+  two hands); strums.
+- `Part::layers()` lists the distinct level-1 sounds with stable keys;
+  the caller renders or fetches them; `Part::mixer(layers)` is pulled by
+  `fill(&mut [f32])` and never allocates. A `Timeline` adds parts at
+  offsets and holds peaks to −1 dBFS by a 1 ms look-ahead rule, the same
+  to the bit from any start.
+- Mid-stream changes: sample rate or A4, a new session; tuning,
+  `retune`; instrument or style, a new part; tempo stays with the caller
+  (events in µs); dynamics per event, per part and per timeline entry.
+- How piano, harp, harpsichord, guitar and plain-tone notes join
+  (overlaps, repeats) is decided here, by when the note before ends.
+- Rejected: times as f64 seconds (sample positions would depend on
+  rounding); a cache inside chiff (state and I/O; callers keep layers
+  by key).
+
+## Later versions
+
+- **Organ**, from measured stops in the optional package `chiff-organ`
+  ([organ](instruments/organ.md)); **voices**; **percussion**.
+- **Emphasis** on notes and on each note of a chord: a value from −1 to
+  1, 0 the sound as it is, that changes the timbre (brightness,
+  sharpness of the attack, tightness of a strum) and never the level. It
+  stays separate from the chord's [accent](articulation.md#accents) in
+  dB, which is gain alone; a caller that wants a stressed beat combines
+  the two.
+- **Dynamics** that change timbre, e.g. `Note::dynamic(..)`; level 1
+  comes at note loudness.
+- **Credits in code**: `chiff::credits()`, the data files' headers
+  collected by `build.rs`, with a test checking `CREDITS.md` against
+  them.
+- **Bindings**: Python, JS and a CLI, wrapping the Rust API or the C
+  interface.
+- **Compile features per instrument** are left out: one small library,
+  and a feature matrix to test for little size gain. Additive,
+  default-on features can be added later without breaking anyone.
+
+Kept out of the public API: rendering only the start of a long tongued
+note (a caching detail) and the wobble bass.

@@ -46,7 +46,7 @@ pub(crate) fn libm_matches(got: f64, want: f64) -> bool {
 
 /// Whether `got` is `want`, a sample Dart rendered: bit for bit on the
 /// fixtures' platform, elsewhere within 2^-20 (−120 dBFS), chiff's promise
-/// across targets (ARCHITECTURE.md §2). NaN and the infinities match by
+/// across targets (doc/concepts.md). NaN and the infinities match by
 /// class.
 fn sample_matches(got: f32, want: f32) -> bool {
     if BIT_EXACT {
