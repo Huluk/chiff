@@ -21,7 +21,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 `crates/chiff/src/`:
 
 - `sound.rs`: what is rendered: `Sound`, `Note`, `Run` and its
-  steps, `Chord`, onsets, joins, accents, spreads.
+  steps, `Chord`, `Hit`, onsets, joins, accents, spreads, strengths.
 - `instrument.rs`: `Instrument` with each instrument's options,
   `InstrumentKind`, `Capability`, `revision`; the parent of the models:
   - `instrument/<name>/`: one folder per model (`plain_tone/`,
@@ -34,7 +34,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),
     `modal_string.rs` (strings as banks of resonators), `body.rs`
-    (soundboard, swell, noise burst), `filters.rs`, `loudness.rs`
+    (soundboard, swell, noise burst), `hit.rs` (hits of damped
+    partials and noise), `filters.rs`, `loudness.rs`
     (ITU-R BS.1770), `curve.rs` (values fitted by note);
     `mod.rs`: fades, noise, the render rate.
 - `time.rs`: `Micros` and sample counts.
@@ -56,7 +57,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 
 - Two levels: sounds first, parts and timeline later
   ([concepts](doc/concepts.md#two-levels), [roadmap](doc/roadmap.md)).
-- Sounds are rendered whole, at note loudness, without dynamics
+- Sounds are rendered whole, at note loudness (hits at hit loudness),
+  without dynamics
   ([whole sounds](doc/concepts.md#whole-sounds),
   [loudness](doc/concepts.md#loudness)).
 - Pitches in Hz, no tuning at level 1 ([pitch](doc/concepts.md#pitch)).

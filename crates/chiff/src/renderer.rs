@@ -2,8 +2,8 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument};
-use crate::instrument::{flute, guitar, harp, harpsichord, piano, plain_tone};
-use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
+use crate::instrument::{claves, flute, guitar, harp, harpsichord, metronome, piano, plain_tone};
+use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::time::Micros;
 
 /// Measured data from data packages, compiled into them, so `'static`.
@@ -14,7 +14,8 @@ pub struct Data {}
 
 /// One mono sound at note loudness: −16 LUFS over its loudest 400 ms, peak
 /// at most 0.89 (−1 dBFS). As long as asked, longer by the instrument's
-/// breath tail where it has one.
+/// breath tail where it has one. A hit comes at hit loudness instead
+/// ([`crate::Hit`]), as long as the instrument's hit.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Samples {
@@ -221,6 +222,25 @@ impl Renderer {
                 }
                 _ => Err(unsupported(&chord.instrument, Capability::Chord)),
             },
+            Sound::Hit(hit) => {
+                let accented = hit.strength == Strength::Accented;
+                match hit.instrument {
+                    Instrument::Claves(_) => Ok(claves::render(
+                        accented,
+                        hit.seed,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    )),
+                    Instrument::Metronome(_) => Ok(metronome::render(
+                        accented,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    )),
+                    _ => Err(unsupported(&hit.instrument, Capability::Hit)),
+                }
+            }
         }
     }
 
@@ -293,6 +313,8 @@ impl Renderer {
             Instrument::Flute(_) => below(half_rate),
             // Below half the sample rate.
             Instrument::Clarinet(_) => below(half_rate),
+            // No pitch.
+            Instrument::Claves(_) | Instrument::Metronome(_) => false,
         };
         if !renders {
             return Err(Error::InvalidPitch { hz, at });
@@ -401,8 +423,10 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Clarinet, Flute, Harp, InstrumentKind, Piano, PlainTone};
-    use crate::sound::{Accent, Direction};
+    use crate::instrument::{
+        Clarinet, Claves, Flute, Harp, InstrumentKind, Metronome, Piano, PlainTone,
+    };
+    use crate::sound::{Accent, Direction, Hit};
 
     /// The largest f64 below 1.0.
     const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
@@ -427,6 +451,7 @@ mod tests {
         let note = |hz, micros| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(micros)));
         let unsupported = |instrument, what| Error::Unsupported { instrument, what };
         let harp = || Instrument::Harp(Harp::default());
+        let claves = || Instrument::Claves(Claves::default());
         let chord = |hz: &[f64], length| Sound::Chord(Chord::new(harp(), hz.to_vec(), length));
         let offsets = |ms: &[i64]| {
             let offsets = ms.iter().map(|&m| Micros(m * 1000)).collect();
@@ -572,6 +597,25 @@ mod tests {
                 Sound::Run(Run::new(harp(), vec![Step::rest(Micros(1000))])),
                 unsupported(InstrumentKind::Harp, Capability::Run),
             ),
+            (
+                Sound::Hit(Hit::new(Instrument::Piano(Piano::default()))),
+                unsupported(InstrumentKind::Piano, Capability::Hit),
+            ),
+            (
+                Sound::Note(Note::new(claves(), -1.0, Micros(0))),
+                unsupported(InstrumentKind::Claves, Capability::Note),
+            ),
+            (
+                Sound::Chord(Chord::new(claves(), vec![], Micros(1000))),
+                unsupported(InstrumentKind::Claves, Capability::Chord),
+            ),
+            (
+                Sound::Run(Run::new(
+                    Instrument::Metronome(Metronome::default()),
+                    vec![],
+                )),
+                unsupported(InstrumentKind::Metronome, Capability::Run),
+            ),
         ];
         let unported = [Instrument::Clarinet(Clarinet::default())].map(|instrument| {
             let error = unsupported(instrument.kind(), Capability::Note);
@@ -715,9 +759,10 @@ mod tests {
             )
             .seed(3),
         );
+        let hit = Sound::Hit(Hit::new(Instrument::Claves(Claves::default())).seed(2));
         let fresh = |sound| Renderer::new(44_100).unwrap().render(sound).unwrap();
         let mut renderer = Renderer::new(44_100).unwrap();
-        for sound in [&long, &short, &chord, &plucked, &run, &long, &run] {
+        for sound in [&long, &short, &chord, &hit, &plucked, &run, &long, &hit] {
             assert_eq!(renderer.render(sound).unwrap(), fresh(sound));
         }
         let mut out = vec![0.5];

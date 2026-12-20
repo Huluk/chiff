@@ -13,7 +13,8 @@ checked against it sample by sample.
 
 Early and unreleased. The plain tone, the piano, the harp, the flute,
 the guitar and the harpsichord render; the clarinet is planned for the
-first version, the organ, voices and percussion for later ones
+first version, the organ, voices and percussion for later ones; the
+hits of the claves and the metronome render already
 ([instruments](doc/instruments/), [roadmap](doc/roadmap.md)).
 
 ## Example

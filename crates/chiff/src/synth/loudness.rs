@@ -46,7 +46,11 @@ fn note_loudness_gain(loudest: f64, peak: f64) -> f64 {
 
 /// The loudness of the loudest 400 ms block of `samples` at `rate`, in
 /// LUFS, K-weighted; a sound shorter than a block is one block.
-fn loudest_of<T: Copy + Into<f64>>(samples: &[T], rate: u32, weighted: &mut Vec<f64>) -> f64 {
+pub(crate) fn loudest_of<T: Copy + Into<f64>>(
+    samples: &[T],
+    rate: u32,
+    weighted: &mut Vec<f64>,
+) -> f64 {
     weighted.clear();
     weighted.extend(samples.iter().map(|&s| s.into()));
     for filter in k_weighting(rate) {

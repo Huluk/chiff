@@ -48,6 +48,10 @@ Recordings that values in chiff were fitted to.
     <https://philharmonia.co.uk/resources/sound-samples/>. The values
     were fitted to these recordings; the recordings themselves are not
     part of chiff.
+- Claves (`crates/chiff/src/instrument/claves/`): the partials and the
+  band and decay of the sticks' noise, fitted in Tontreffer to the first
+  50 ms of Claves1_Hit_v2_rr1_Mid.wav of the Versilian Community Sample
+  Library, Versilian Studios LLC, CC0, <https://github.com/sgossner/VCSL>.
 - Harpsichord (`crates/chiff/src/instrument/harpsichord/`): where the
   quill plucks, the decay of the partials, the swell and the thud of key
   and jack, fitted in Tontreffer to the French, Flemish and an unnamed

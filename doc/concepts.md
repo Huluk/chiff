@@ -27,13 +27,18 @@ here are documented one by one in the crate's rustdoc (`cargo doc
 
 ## Sounds
 
-A `Sound` is one of three:
+A `Sound` is one of four:
 
 - `Note`: one note, with its own attack or a tongued one.
 - `Run`: notes one after another, each joined to the one before or
   started anew; flute and clarinet.
 - `Chord`: notes at once as one gesture: the guitar's strum, the harp's
   roll.
+- `Hit`: one hit of a percussion instrument (claves, metronome),
+  plain or accented. It has no pitch and no length of its own choosing:
+  it is rendered whole, as long as the instrument's hit
+  (`Hit::length_of`). Not in the first version
+  ([roadmap](roadmap.md#later-versions)).
 
 How runs are joined and chords spread is in
 [articulation](articulation.md). Each instrument's page in
@@ -60,7 +65,10 @@ another kind of model and is not offered.
 ### Loudness
 
 Every sound comes at note loudness: −16 LUFS over its loudest 400 ms,
-peak at most 0.89 (−1 dBFS), mono f32. Level 1 has no dynamics; the
+peak at most 0.89 (−1 dBFS), mono f32. A hit comes at hit loudness
+instead: −30 LUFS over the 400 ms from its start (the hit, then
+silence), an accented hit louder by its instrument's accent (claves
+5 dB, metronome 3 dB), peak at most 0.89. Level 1 has no dynamics; the
 caller applies its own gain. A chord's [accent](articulation.md#accents)
 shifts the balance within the chord, not its loudness.
 
@@ -118,10 +126,13 @@ chord of no pitches still fail, as they name notes it does not have.
 The seed varies a sound's random parts (breath, flutter, noise, strum
 unevenness). They also depend on the pitch, so two pitches with one
 seed still differ; a model without random parts ignores the seed (the
-plain tone, the [harp](instruments/harp.md#seed)); the piano's seed
-varies only the knock of its action ([piano](instruments/piano.md#seed)),
+plain tone, the [harp](instruments/harp.md#seed), the metronome); the
+piano's seed varies only the knock of its action
+([piano](instruments/piano.md#seed)),
 the harpsichord's only the thud of its key and jack
-([harpsichord](instruments/harpsichord.md#seed)). The default seed is 0.
+([harpsichord](instruments/harpsichord.md#seed)), the claves' only the
+noise of the sticks ([claves](instruments/claves.md#seed)). The default
+seed is 0.
 
 - The same chiff build, target and input give the same samples, bit for
   bit.

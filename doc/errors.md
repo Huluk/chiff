@@ -27,6 +27,7 @@ error returned:
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
    length; then the whole run's length, above 60 s an `InvalidLength`
    with `at: None`.
+5. A hit: nothing more; it has no pitch or length to check.
 
 ## InvalidSampleRate
 
@@ -107,13 +108,16 @@ example, an organ stop asked for without the organ's data package. C:
 this build does not render it. `instrument` is the `InstrumentKind`,
 `what` the `Capability` asked for:
 
-- `Note`: a note on an instrument this build does not render;
+- `Note`: a note on an instrument this build does not render, or on
+  the percussion (claves, metronome);
 - `Run`: a run on an instrument without runs, e.g. the piano;
 - `Chord`: a chord on an instrument without chords, e.g. the flute;
 - `Tongued`: a tongued onset on an instrument without one, e.g. a
   guitar note;
 - `Slur`: a slur onto the same pitch, after a rest or on the first note
-  of a run ([slurs](articulation.md#slurs-and-attacks)).
+  of a run ([slurs](articulation.md#slurs-and-attacks));
+- `Hit`: a hit on a pitched instrument, e.g. the piano, and
+  `Hit::length_of` of one.
 
 `Instrument::supports` tells beforehand. C:
 `CHIFF_ERROR_UNSUPPORTED` (13).

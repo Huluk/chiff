@@ -14,6 +14,8 @@ the highest pitches are in [one table](#highest-pitch).
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | first version |
 | [Organ](organ.md) | | later version |
+| [Claves](claves.md) | hits | rendered, not in the first version |
+| [Metronome](metronome.md) | hits | rendered, not in the first version |
 
 An instrument that a build does not render answers a note with
 [`Unsupported { .., Note }`](../errors.md#unsupported), and `revision`
@@ -21,8 +23,8 @@ gives 0 for it.
 
 ## Highest pitch
 
-Each instrument renders pitches from 1 Hz to below its limit; any other
-pitch is [`InvalidPitch`](../errors.md#invalidpitch). The harp, the
+Each pitched instrument renders pitches from 1 Hz to below its limit;
+any other pitch is [`InvalidPitch`](../errors.md#invalidpitch). The harp, the
 piano and the guitar render at half the sample rate for even rates from
 32 kHz, else at the sample rate, and the first partial of their string
 must lie below the limit too. The harpsichord renders at half the rate as
@@ -38,3 +40,4 @@ fails.
 | Guitar | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Claves, metronome | no pitch | no pitch | no pitch |
