@@ -222,7 +222,8 @@ pub(crate) fn pitch_order(hz: &[f64]) -> Vec<usize> {
 }
 
 /// One note of a chord brought out: `hz[index]` (its place in `hz` as
-/// given), `boost_db` louder.
+/// given), `boost_db` louder; every note equal in pitch to it gets the
+/// boost too.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Accent {

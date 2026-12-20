@@ -179,7 +179,8 @@ impl Chord {
                            seed: u64) -> Result<Vec<Micros>, Error>;
 }
 /// One note of the chord brought out: hz[index] (its place in hz as
-/// given), boost_db louder.
+/// given), boost_db louder; every note equal in pitch to it gets the
+/// boost too.
 pub struct Accent { pub index: usize, pub boost_db: f64 }
 impl Accent {
     pub fn new(index: usize, boost_db: f64) -> Accent;
