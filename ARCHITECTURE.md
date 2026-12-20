@@ -113,6 +113,7 @@ pub enum Sound {
     Chord(Chord),   // notes at once as one gesture (guitar strum, harp roll)
 }
 
+/// length: how long the note is held; see "A note's length" in §2.
 pub struct Note { pub instrument: Instrument, pub hz: f64, pub length: Micros,
                   pub seed: u64, pub onset: Onset }
 impl Note {
@@ -332,6 +333,22 @@ Design choices:
   render silence of their length, and a run of no steps silence of
   length 0 (no samples), so a caller needs no case of its own for them;
   an accent or offsets on a chord of no pitches still fail.
+- **A note's length is how long it is held** (owner): its key down,
+  its string left to ring, its breath blown. The sound rings past it by
+  the instrument's release where it has one, and the samples are longer
+  by that tail. Only the flute's breath has one; every other
+  instrument ends at the length, its sound faded out within it (ported
+  instruments as rendered, the others as Tontreffer renders them):
+
+  | Instrument | At the end of its length |
+  |---|---|
+  | Plain tone | ends at the length: a 20 ms raised-cosine fade within it |
+  | Harp | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
+  | Guitar | ends at the length, as the harp: 80 ms fade within it |
+  | Piano | ends at the length: the ringing strings faded over 80 ms within it |
+  | Harpsichord | ends at the length: 80 ms fade within it |
+  | Clarinet | ends at the length: 60 ms fade within it, its breath too |
+  | Flute | the tone ends at the length, faded over 80 ms within it; its breath fades from there to 70 ms past the length, so its samples are 70 ms longer |
 - **Runs only on flute and clarinet**; **chords only as the guitar's
   strum and the harp's roll**. Every piano, harp, harpsichord, guitar
   and plain-tone note starts with its own attack; how such notes join

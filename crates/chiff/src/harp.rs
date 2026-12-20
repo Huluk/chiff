@@ -339,6 +339,22 @@ mod tests {
     }
 
     #[test]
+    fn ends_at_its_length() {
+        let render = |rate, length| {
+            let note = Note::new(Instrument::Harp(Harp::default()), 440.0, Micros(length));
+            Renderer::new(rate)
+                .unwrap()
+                .render(&Sound::Note(note))
+                .unwrap()
+                .samples
+        };
+        let held = render(48_000, 500_000);
+        assert_eq!(held.len(), 24_000);
+        assert_eq!(held.last(), Some(&0.0));
+        assert_eq!(render(44_100, 10_000).len(), 440);
+    }
+
+    #[test]
     fn renders_a_chord_of_no_pitches_as_silence() {
         let render = |hz: Vec<f64>| {
             let chord = Chord::new(Instrument::Harp(Harp::default()), hz, Micros(10_000));
