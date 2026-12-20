@@ -201,14 +201,7 @@ impl Chord {
         // parity: 11
         let _ = seed;
         match instrument {
-            Instrument::Harp(_) => {
-                let places = crate::instrument::harp::natural_offsets(hz.len(), direction);
-                let mut offsets = vec![Micros(0); hz.len()];
-                for (place, i) in pitch_order(hz).into_iter().enumerate() {
-                    offsets[i] = places[place];
-                }
-                Ok(offsets)
-            }
+            Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(hz, direction)),
             _ => Err(Error::Unsupported {
                 instrument: instrument.kind(),
                 what: Capability::Chord,
