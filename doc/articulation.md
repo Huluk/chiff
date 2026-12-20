@@ -1,0 +1,133 @@
+# Articulation
+
+How notes start, join and spread at level 1: the steps of a run, slurs
+and tonguing on the winds, and the strum or roll of a chord with its
+accent. How notes of separate sounds overlap or repeat is the business
+of level 2 ([roadmap](roadmap.md#level-2-parts-and-timeline)).
+
+## Which instruments
+
+- **Runs** (`Sound::Run`), with slurs and tonguing: the
+  [flute](instruments/flute.md) and the [clarinet](instruments/clarinet.md).
+- **Chords** (`Sound::Chord`): the [guitar](instruments/guitar.md)'s
+  strum and the [harp](instruments/harp.md)'s roll.
+- Every piano, harp, harpsichord, guitar and plain-tone note starts with
+  its own attack.
+
+Anything else is [`Unsupported`](errors.md#unsupported).
+
+## Onsets
+
+`Onset` says how a note starts:
+
+- `Natural`: the instrument's own attack, as an isolated note starts.
+- `Tongued { attack_fraction }`: a tongued, lighter attack (flute,
+  clarinet). It rises in this fraction of the instrument's own attack
+  time, 0 < fraction ≤ 1; smaller is quicker, 1 is the same as
+  `Natural`. The fraction is the quantity the models use and the one
+  measured. Outside (0, 1] it is
+  [`InvalidOnset`](errors.md#invalidonset).
+
+A single `Note` takes an onset too.
+
+## Steps of a run
+
+A run is a list of steps, each a note (`Step::note`, `Step::joined`)
+or a rest (`Step::rest`). A note sounds from its start to the next
+step's start; gaps exist only as rests. Each note says how it joins the
+step before (`Join`):
+
+- `Auto`: chosen by the rule below from the pitches, lengths and rests;
+  the default.
+- `Slur`: no new attack; the note crossfades from the one right before.
+- `Onset(onset)`: a new attack of this kind.
+
+So every step says whether it starts with a new attack or joins the one
+before without one; by default the run's pitches, lengths and rests
+decide.
+
+### Slurs and attacks
+
+| | Attack (`Onset`) | No attack (`Slur`) |
+|---|---|---|
+| What it sounds like | the note speaks anew; tongued, it rises quicker and lighter than an isolated note | the note before fades out as this one fades in, crossfades fitted per register, at most 0.4 of either note |
+| `Join::Auto` chooses it | the first note; after a rest longer than 15 ms; a repeated pitch; where neither note is shorter than 120 ms | another pitch, no rest or one of at most 15 ms between, and one of the two notes shorter than 120 ms |
+
+A slur needs a note right before it of another pitch: a slur onto the
+same pitch, after a rest or on the first note is
+[`Unsupported { .., Slur }`](errors.md#unsupported). An explicit
+`Slur` or `Onset(..)` on a step overrides `Auto`.
+
+### Tonguing under `Auto`
+
+Where `Auto` chooses an attack, it tongues it, with a fraction chosen
+by where the note stands:
+
+- following another note closely (no rest, or rests shorter than 250 ms
+  in all, and not slurred): 0.3 or 0.45 of the flute's own attack time;
+  the clarinet's 0.4;
+- starting a phrase (the first note, or after rests of 250 ms or more):
+  0.3, 0.55 or the whole of the flute's; the clarinet's 0.4, 0.63 or 1.
+
+Of these, it takes the one nearest half the note's length divided by
+the attack time, on a log scale.
+
+## Chords
+
+A chord is notes at once as one gesture. Its length runs from the first
+string's start.
+
+### Pitch order
+
+`hz` may be given in any order: the notes sound by pitch. Equal pitches
+sound in their order in `hz` in a rising roll, in reverse in a falling
+one. The accent's index and the offsets of `Spread::Offsets` name notes
+by their place in `hz` as given and travel with their pitch.
+
+### Direction and spread
+
+`Direction` is the order `Spread::Natural` sounds the notes in, by
+pitch, on guitar and harp alike: `Rising` from the lowest note (the
+guitar's down-stroke, the harp's usual roll), `Falling` from the
+highest (an up-stroke; on the harp, the rising roll's timing mirrored).
+Under `Spread::Offsets` it has no effect.
+
+`Spread` says when each note starts:
+
+- `Natural`, the default: the instrument's own timing for the
+  direction. The guitar's down- and up-strokes are fitted to
+  recordings. The harp's roll is a guess, as no recording of rolled
+  chords is at hand to measure: about 35 ms a string, each string a few
+  ms early or late by its place, the falling roll the rising one
+  mirrored ([harp](instruments/harp.md#rolls)).
+- `Offsets(starts)`: each note's start, one per note in the order of
+  `hz` as given; the smallest 0, none negative, each less than the
+  chord's length.
+
+`Chord::natural_offsets` returns exactly the offsets `Natural` plays
+for given notes, direction and seed, one per note in the order of `hz`:
+a start for a caller's own `Offsets`.
+
+Every note must start before the chord's length, under either spread. A
+chord too short for its roll is
+[`InvalidSpread`](errors.md#invalidspread) at the first note, in the
+order of `hz`, that would start at or after it; leave room for the roll
+in the chord's length.
+
+### Accents
+
+`Accent { index, boost_db }` brings one note out: `hz[index]` (its place
+in `hz` as given), `boost_db` louder. Every note equal in pitch to it
+gets the boost too. The boost is finite and at most 48 dB; below that
+any finite value is allowed, a cut too, down to silencing the note (a
+chord of that pitch alone is then silence).
+
+The sound comes at note loudness, so a boost only shifts the balance: at
+48 dB the other notes lie that far below the accented one, inaudible
+beside it, and a larger value is a caller's mistake rather than a
+balance. The bound also keeps the gain finite. An index the chord lacks
+is [`AccentOutOfRange`](errors.md#accentoutofrange), a boost outside the
+bound [`InvalidBoost`](errors.md#invalidboost).
+
+The accent is gain alone; timbre-changing emphasis is planned apart from
+it ([roadmap](roadmap.md#later-versions)).
