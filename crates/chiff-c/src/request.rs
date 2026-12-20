@@ -494,8 +494,8 @@ mod tests {
                     Instrument::Clarinet(Clarinet::default()),
                     vec![
                         Step::note(220.0, Micros(250_000)),
-                        Step::rest(Micros(50_000)),
                         Step::joined(246.94, Micros(250_000), Join::Slur),
+                        Step::rest(Micros(50_000)),
                         Step::joined(261.63, Micros(500_000), Join::Onset(Onset::Natural)),
                     ],
                 )

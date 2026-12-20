@@ -1,4 +1,4 @@
-//! Loudness after ITU-R BS.1770, as Tontreffer's `synth/loudness.dart`.
+//! Loudness after ITU-R BS.1770.
 
 use super::filters::{Biquad, filter_in_place};
 use crate::math;
@@ -8,7 +8,7 @@ use crate::signal::{from_db, peak_of, power_db};
 const NOTE_LOUDNESS: f64 = -16.0;
 
 /// Highest sample magnitude of a note, −1 dBFS.
-const MAX_PEAK: f64 = 0.89;
+pub(crate) const MAX_PEAK: f64 = 0.89;
 
 /// `samples` at `rate` set to note loudness, in place: −16 LUFS over the
 /// loudest 400 ms, the peak at most [`MAX_PEAK`]. `weighted` is a work
@@ -24,9 +24,14 @@ pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut 
     }
 }
 
-/// The gain [`with_note_loudness`] scales `samples` at `rate` by.
+/// The gain [`with_note_loudness`] scales `samples` at `rate` by: of
+/// the f32 samples of a sound, or of an additive tone before its store.
 // parity: 5
-fn note_loudness_gain_of(samples: &[f32], rate: u32, weighted: &mut Vec<f64>) -> f64 {
+pub(crate) fn note_loudness_gain_of<T: Copy + Into<f64>>(
+    samples: &[T],
+    rate: u32,
+    weighted: &mut Vec<f64>,
+) -> f64 {
     note_loudness_gain(loudest_of(samples, rate, weighted), peak_of(samples))
 }
 
@@ -41,10 +46,9 @@ fn note_loudness_gain(loudest: f64, peak: f64) -> f64 {
 
 /// The loudness of the loudest 400 ms block of `samples` at `rate`, in
 /// LUFS, K-weighted; a sound shorter than a block is one block.
-/// Tontreffer's `loudnessOf(..).loudest`.
-fn loudest_of(samples: &[f32], rate: u32, weighted: &mut Vec<f64>) -> f64 {
+fn loudest_of<T: Copy + Into<f64>>(samples: &[T], rate: u32, weighted: &mut Vec<f64>) -> f64 {
     weighted.clear();
-    weighted.extend(samples.iter().map(|&s| f64::from(s)));
+    weighted.extend(samples.iter().map(|&s| s.into()));
     for filter in k_weighting(rate) {
         filter_in_place(filter, weighted);
     }
@@ -56,8 +60,7 @@ fn lufs(mean_square: f64) -> f64 {
     -0.691 + power_db(mean_square)
 }
 
-/// [`loudest_of`] of `x`, already weighted. Tontreffer's
-/// `weightedLoudness(..).loudest`.
+/// [`loudest_of`] of `x`, already weighted.
 fn weighted_loudest(x: &[f64], rate: u32) -> f64 {
     // parity: 10
     let rate = f64::from(rate);

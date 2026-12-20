@@ -20,10 +20,12 @@ pub enum Sound {
 pub struct Note {
     pub instrument: Instrument,
     pub hz: f64,
+    // TODO: revisit that the plain tone and the harp end at the length
+    // instead of ringing past it.
     /// How long the note is held: its key down, its string left to ring,
     /// its breath blown. The sound rings past it by the instrument's
-    /// release where it has one; the plain tone and the harp end at the
-    /// length, faded out within it.
+    /// release where it has one (the flute's breath, 70 ms); the plain
+    /// tone and the harp end at the length, faded out within it.
     pub length: Micros,
     pub seed: u64,
     pub onset: Onset,
@@ -63,9 +65,9 @@ pub enum Onset {
     Tongued { attack_fraction: f64 },
 }
 
-/// Notes one after another (flute, clarinet). A run of rests only is
-/// silence of its length; a run of no steps is silence of length 0 (no
-/// samples).
+/// Notes one after another (flute, clarinet), as long as its steps
+/// together. A run of rests only is silence of its length; a run of no
+/// steps is silence of length 0 (no samples).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {

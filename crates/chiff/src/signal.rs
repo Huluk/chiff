@@ -7,6 +7,16 @@ pub(crate) fn from_db(db: f64) -> f64 {
     math::pow(10.0, db / 20.0)
 }
 
+/// `amplitude` in dB, negative infinity at 0.
+pub(crate) fn amplitude_db(amplitude: f64) -> f64 {
+    if amplitude == 0.0 {
+        f64::NEG_INFINITY
+    } else {
+        // parity: 7
+        20.0 * math::ln(amplitude) / core::f64::consts::LN_10
+    }
+}
+
 /// `power` in dB, negative infinity at or below 0.
 pub(crate) fn power_db(power: f64) -> f64 {
     let p = math::max(power, 0.0);

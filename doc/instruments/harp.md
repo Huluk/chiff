@@ -12,15 +12,6 @@ alone or rolled in a chord, at note loudness. Model:
   count at half the rate is odd), the ringing strings faded over 80 ms
   within it ([a note's length](../concepts.md#a-notes-length)).
 
-## Highest pitch
-
-The harp renders from 1 Hz to below 0.45 of the rate it renders at,
-with its string's first partial below that too, as its strings keep no
-partial above it. It renders at half the sample rate for even rates from
-32 kHz, else at the sample rate: below 9 922.5 Hz at 44.1 kHz, 10 800 Hz
-at 48 kHz. Any other pitch is
-[`InvalidPitch`](../errors.md#invalidpitch).
-
 ## Rolls
 
 The natural roll is a guess, not a fit: no recording of rolled chords

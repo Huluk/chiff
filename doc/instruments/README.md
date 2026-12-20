@@ -1,8 +1,7 @@
 # Instruments
 
-One page per instrument: what it plays, its options, its highest pitch
-and what it is fitted to. Options and limits are also in the rustdoc of
-each instrument's type.
+One page per instrument: what it plays, its options and what it is
+fitted to. Options are also in the rustdoc of each instrument's type.
 
 | Instrument | Plays | Status |
 |---|---|---|
@@ -11,10 +10,27 @@ each instrument's type.
 | [Piano](piano.md) | notes | first version |
 | [Harpsichord](harpsichord.md) | notes | first version |
 | [Guitar](guitar.md) | notes, strummed chords | first version |
-| [Flute](flute.md) | notes, runs | first version |
+| [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | first version |
 | [Organ](organ.md) | | later version |
 
 An instrument that a build does not render answers a note with
 [`Unsupported { .., Note }`](../errors.md#unsupported), and `revision`
 gives 0 for it.
+
+## Highest pitch
+
+Each instrument renders pitches from 1 Hz to below its limit; any other
+pitch is [`InvalidPitch`](../errors.md#invalidpitch). The harp renders
+at half the sample rate for even rates from 32 kHz, else at the sample
+rate, and its string's first partial must lie below the limit too.
+
+| Instrument | Below | At 44.1 kHz | At 48 kHz |
+|---|---|---|---|
+| Plain tone | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Harp | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
+| Piano | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Harpsichord | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Guitar | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |

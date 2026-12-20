@@ -1,4 +1,4 @@
-//! Filter sections, as Tontreffer's `synth/filters.dart`.
+//! Filter sections.
 
 use core::f64::consts::{PI, SQRT_2};
 
@@ -30,8 +30,20 @@ pub(crate) fn butterworth(cutoff: f64, sample_rate: u32, high_pass: bool) -> Biq
     }
 }
 
-/// The magnitude of `filter`'s response at `hz`, as the length of
-/// Tontreffer's complex `responseAt`.
+/// One-pole low-pass at `cutoff` Hz.
+pub(crate) fn one_pole_low_pass(cutoff: f64, sample_rate: u32) -> Biquad {
+    let k = 1.0 - math::exp(-2.0 * PI * cutoff / f64::from(sample_rate));
+    Biquad {
+        b0: k,
+        b1: 0.0,
+        b2: 0.0,
+        a1: k - 1.0,
+        a2: 0.0,
+    }
+}
+
+/// The magnitude of `filter`'s response at `hz`: the length of its
+/// complex response.
 // parity: 7
 pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
     let w = 2.0 * PI * hz / f64::from(sample_rate);
