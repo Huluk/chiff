@@ -126,7 +126,13 @@ mod tests {
             .render(&Sound::Note(note))
             .unwrap()
             .samples;
-        let bits: Vec<u32> = got.iter().map(|s| s.to_bits()).collect();
-        assert_eq!(bits, [0x7fc0_0000, 0x7f80_0000, 0x7f80_0000, 0x7fc0_0000]);
+        if BIT_EXACT {
+            let bits: Vec<u32> = got.iter().map(|s| s.to_bits()).collect();
+            assert_eq!(bits, [0x7fc0_0000, 0x7f80_0000, 0x7f80_0000, 0x7fc0_0000]);
+        } else {
+            assert_eq!(got.len(), 4);
+            assert!(got[0].is_nan() && got[3].is_nan());
+            assert_eq!(got[1..3], [f32::INFINITY; 2]);
+        }
     }
 }
