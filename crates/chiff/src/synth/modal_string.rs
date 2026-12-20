@@ -18,9 +18,10 @@ const TENSION: f64 = 750.0;
 /// `inharmonicity` and its `strike` point as a share of the length. Its
 /// fundamental decays by 1/e within `decay` s, a partial at f Hz
 /// `damping`(f) per s faster. Partials above `corner` Hz are softened by
-/// `softening` dB per octave. Each partial is excited as on average over
-/// strike points from 1 − `spread_width` to 1 + `spread_width` times
-/// `strike`, without the gaps of one point.
+/// `softening` dB per octave. With a `spread` width, each partial is
+/// excited as on average over strike points from 1 − width to 1 + width
+/// times `strike`, without the gaps of one point; without, at the strike
+/// point.
 pub(crate) struct ModalString<'a> {
     pub(crate) frequency: f64,
     pub(crate) length: f64,
@@ -30,36 +31,77 @@ pub(crate) struct ModalString<'a> {
     pub(crate) damping: &'a dyn Fn(f64) -> f64,
     pub(crate) corner: f64,
     pub(crate) softening: f64,
-    pub(crate) spread_width: f64,
+    pub(crate) spread: Option<f64>,
+}
+
+/// How a string of a unison differs from the string it is built from:
+/// tuned `cents` off, with inharmonicity scaled by `stiffness`, bridge
+/// force scaled by `level` and decay `slower`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Detuned {
+    pub(crate) cents: f64,
+    pub(crate) stiffness: f64,
+    pub(crate) level: f64,
+    pub(crate) slower: f64,
+}
+
+impl Detuned {
+    /// The string itself.
+    pub(crate) const NONE: Detuned = Detuned {
+        cents: 0.0,
+        stiffness: 1.0,
+        level: 1.0,
+        slower: 1.0,
+    };
 }
 
 impl ModalString<'_> {
     /// Up to `limit` partials below [`HIGHEST_PARTIAL`] times
     /// `sample_rate`.
     pub(crate) fn modes(&self, sample_rate: u32, limit: u32) -> Modes {
+        self.detuned_modes(sample_rate, limit, Detuned::NONE, None)
+    }
+
+    /// Up to `limit` partials below [`HIGHEST_PARTIAL`] times
+    /// `sample_rate`, those numbered n where `keep` holds, if given, of
+    /// the string `detuned`.
+    pub(crate) fn detuned_modes(
+        &self,
+        sample_rate: u32,
+        limit: u32,
+        detuned: Detuned,
+        keep: Option<&dyn Fn(u32) -> bool>,
+    ) -> Modes {
         let rate = f64::from(sample_rate);
-        let hz_of = partials(self.frequency, self.inharmonicity);
-        let count = (1..=limit)
+        let b = self.inharmonicity * detuned.stiffness;
+        let hz_of = partials(self.frequency, b, detuned.cents);
+        let numbers: Vec<u32> = (1..=limit)
             .take_while(|&n| hz_of(f64::from(n)) < HIGHEST_PARTIAL * rate)
-            .count();
+            .filter(|&n| keep.is_none_or(|keep| keep(n)))
+            .collect();
         let modal_mass = TENSION / (8.0 * self.length * self.frequency * self.frequency);
         let dt = 1.0 / rate;
-        let mut modes = Modes::new(count);
-        for k in 0..count {
-            let n = (k + 1) as f64;
+        let mut modes = Modes::new(numbers.len());
+        for (k, &number) in numbers.iter().enumerate() {
+            let n = f64::from(number);
             let f = hz_of(n);
             let omega = 2.0 * PI * f;
-            let loss = 1.0 / self.decay + (self.damping)(f);
+            let loss = (1.0 / self.decay + (self.damping)(f)) / detuned.slower;
             let r = math::exp(-loss * dt);
             let theta = omega * dt;
-            let shape = spread_shape(n, self.strike, self.spread_width);
+            let shape = match self.spread {
+                Some(width) => spread_shape(n, self.strike, width),
+                None => math::sin(PI * n * self.strike),
+            };
             modes.hz[k] = f;
             modes.a1[k] = -2.0 * r * math::cos(theta);
             modes.a2[k] = r * r;
             modes.gain[k] = dt * shape / (modal_mass * omega) * r * math::sin(theta);
+            modes.shape[k] = shape;
             let voiced = 1.0 / math::sqrt(1.0 + math::pow(f / self.corner, self.softening / 3.0));
-            let sign = if k % 2 == 0 { -1.0 } else { 1.0 };
-            modes.bridge[k] = sign * voiced * TENSION * n;
+            let sign = if number % 2 == 1 { -1.0 } else { 1.0 };
+            // parity: 7
+            modes.bridge[k] = sign * detuned.level * voiced * TENSION * n;
             modes.bridge[k] *= PI / self.length;
         }
         modes
@@ -67,17 +109,17 @@ impl ModalString<'_> {
 }
 
 /// The frequency of partial n of a string sounding at `frequency` with
-/// `inharmonicity` b.
-fn partials(frequency: f64, b: f64) -> impl Fn(f64) -> f64 {
-    let tuned = frequency / math::sqrt(1.0 + b);
+/// `inharmonicity` b, tuned `cents` off.
+fn partials(frequency: f64, b: f64, cents: f64) -> impl Fn(f64) -> f64 {
     // parity: 7
+    let tuned = frequency * math::pow(2.0, cents / 1200.0) / math::sqrt(1.0 + b);
     move |n: f64| n * tuned * math::sqrt(1.0 + b * n * n)
 }
 
 /// Whether a string at `frequency` with `inharmonicity` keeps its
 /// first partial at `sample_rate`, as [`ModalString::modes`] counts it.
 pub(crate) fn keeps_first_partial(frequency: f64, inharmonicity: f64, sample_rate: u32) -> bool {
-    partials(frequency, inharmonicity)(1.0) < HIGHEST_PARTIAL * f64::from(sample_rate)
+    partials(frequency, inharmonicity, 0.0)(1.0) < HIGHEST_PARTIAL * f64::from(sample_rate)
 }
 
 /// Root mean square of sin(π `n` p) over strike points p from
@@ -90,14 +132,16 @@ fn spread_shape(n: f64, strike: f64, width: f64) -> f64 {
 }
 
 /// Partials of a string as two-pole resonators after impulse invariance,
-/// driven by a force at the strike point one sample late. `bridge` is
-/// each partial's force on the bridge per unit of modal amplitude.
+/// driven by a force at the strike point one sample late. `shape` is
+/// each partial's displacement at the strike point, `bridge` its force
+/// on the bridge, per unit of modal amplitude.
 #[derive(Debug, Clone)]
 pub(crate) struct Modes {
     pub(crate) hz: Vec<f64>,
     pub(crate) a1: Vec<f64>,
     pub(crate) a2: Vec<f64>,
     pub(crate) gain: Vec<f64>,
+    pub(crate) shape: Vec<f64>,
     pub(crate) bridge: Vec<f64>,
 }
 
@@ -108,6 +152,7 @@ impl Modes {
             a1: vec![0.0; count],
             a2: vec![0.0; count],
             gain: vec![0.0; count],
+            shape: vec![0.0; count],
             bridge: vec![0.0; count],
         }
     }
@@ -134,6 +179,7 @@ impl Modes {
             a1: self.a1[range.clone()].to_vec(),
             a2: self.a2[range.clone()].to_vec(),
             gain: self.gain[range.clone()].to_vec(),
+            shape: self.shape[range.clone()].to_vec(),
             bridge: self.bridge[range].to_vec(),
         };
         (part(0..start), part(start..self.len()))
@@ -146,7 +192,7 @@ impl Modes {
 /// best, averaged over the time the pitch is judged. Periods within 2 %
 /// are searched in steps of 0.1 %, then of 0.01 % around the best.
 // parity: 7
-fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32) -> f64 {
+pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32) -> f64 {
     let first = &strings[0];
     let rate = f64::from(sample_rate);
     let amplitude: Vec<f64> = heard.iter().map(|&p| math::sqrt(p)).collect();
@@ -241,7 +287,7 @@ impl Body {
 /// late. Eight run side by side; each four are summed before they are
 /// added.
 // parity: 7
-fn resonate(
+pub(crate) fn resonate(
     input: &[f64],
     out: &mut [f64],
     a1: &[f64],
@@ -295,7 +341,7 @@ mod tests {
             damping: &|_| 0.0,
             corner: 3000.0,
             softening: 10.0,
-            spread_width: 0.1,
+            spread: Some(0.1),
         }
         .modes(20_000, 120)
     }

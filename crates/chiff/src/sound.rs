@@ -20,12 +20,12 @@ pub enum Sound {
 pub struct Note {
     pub instrument: Instrument,
     pub hz: f64,
-    // TODO: revisit that the plain tone and the harp end at the length
-    // instead of ringing past it.
+    // TODO: revisit that the plain tone, the piano and the harp end at the
+    // length instead of ringing past it.
     /// How long the note is held: its key down, its string left to ring,
     /// its breath blown. The sound rings past it by the instrument's
     /// release where it has one (the flute's breath, 70 ms); the plain
-    /// tone and the harp end at the length, faded out within it.
+    /// tone, the piano and the harp end at the length, faded out within it.
     pub length: Micros,
     pub seed: u64,
     pub onset: Onset,

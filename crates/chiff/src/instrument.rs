@@ -2,6 +2,7 @@ use core::ops::RangeInclusive;
 
 pub(crate) mod flute;
 pub(crate) mod harp;
+pub(crate) mod piano;
 pub(crate) mod plain_tone;
 
 /// What plays a sound, with its options.
@@ -59,7 +60,10 @@ pub enum Capability {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}
 
-/// The piano. No options yet.
+/// The piano. No options yet. A note is held for its length, the key
+/// down, and ends there: its strings are faded out over the last 80 ms
+/// of it, and nothing rings on past it. The seed varies the knock of
+/// its action; seed 0, the default, is Tontreffer's knock.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Piano {}
@@ -203,6 +207,7 @@ impl Instrument {
         matches!(
             (self.kind(), what),
             (InstrumentKind::PlainTone, Capability::Note)
+                | (InstrumentKind::Piano, Capability::Note)
                 | (InstrumentKind::Harp, Capability::Note | Capability::Chord)
                 | (
                     InstrumentKind::Flute,
@@ -217,11 +222,11 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::PlainTone | InstrumentKind::Harp | InstrumentKind::Flute => 1,
-        InstrumentKind::Piano
-        | InstrumentKind::Harpsichord
-        | InstrumentKind::Guitar
-        | InstrumentKind::Clarinet => 0,
+        InstrumentKind::PlainTone
+        | InstrumentKind::Piano
+        | InstrumentKind::Harp
+        | InstrumentKind::Flute => 1,
+        InstrumentKind::Harpsichord | InstrumentKind::Guitar | InstrumentKind::Clarinet => 0,
     }
 }
 
@@ -230,7 +235,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_only_the_plain_tone_the_harp_and_the_flute_so_far() {
+    fn renders_only_the_plain_tone_the_piano_the_harp_and_the_flute_so_far() {
         let all = [
             (
                 Instrument::PlainTone(PlainTone::default()),
@@ -261,19 +266,20 @@ mod tests {
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
-            let (plain_tone, harp, flute) = (
+            let (plain_tone, piano, harp, flute) = (
                 kind == InstrumentKind::PlainTone,
+                kind == InstrumentKind::Piano,
                 kind == InstrumentKind::Harp,
                 kind == InstrumentKind::Flute,
             );
             assert_eq!(
                 revision(kind),
-                u32::from(plain_tone || harp || flute),
+                u32::from(plain_tone || piano || harp || flute),
                 "{kind:?}"
             );
             for what in capabilities {
                 let supported = match what {
-                    Capability::Note => plain_tone || harp || flute,
+                    Capability::Note => plain_tone || piano || harp || flute,
                     Capability::Chord => harp,
                     Capability::Run | Capability::Tongued | Capability::Slur => flute,
                 };

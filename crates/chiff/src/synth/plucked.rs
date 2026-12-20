@@ -149,7 +149,7 @@ fn tuned_modes(frequency: f64, rate: u32, body: &Body, model: &PluckedModel) -> 
         damping: &damping,
         corner: math::max(0.0, frequency * curve_at(model.corners, frequency)),
         softening: model.softening,
-        spread_width: model.spread_width,
+        spread: Some(model.spread_width),
     };
     let tuning = retune(&[string(0.0).modes(rate, 120)], |hz| body.gain_at(hz), rate);
     string(tuning).modes(rate, 120)
