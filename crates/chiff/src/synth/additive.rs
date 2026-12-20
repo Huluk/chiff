@@ -21,23 +21,53 @@ fn control_step(sample_rate: u32) -> usize {
     (f64::from(sample_rate) / f64::from(TONE_CONTROL_RATE)).round() as usize
 }
 
-/// An additive tone, as Tontreffer's `synthesizeTone` with its defaults
-/// but for the arguments here, appended to `out`: harmonic n at
-/// `harmonics[n - 1]`, those more than [`INAUDIBLE`] below the loudest and
-/// those at or above Nyquist left out, raised-cosine fades of `attack`
-/// and `release`, normalised to `peak`. `values` is a work buffer.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn synthesize_tone(
-    frequency: f64,
-    sample_rate: u32,
-    duration: Micros,
-    harmonics: &[f64],
-    attack: Micros,
-    release: Micros,
-    peak: f64,
-    values: &mut Vec<f64>,
-    out: &mut Vec<f32>,
-) {
+/// The arguments of Tontreffer's `synthesizeTone` that chiff passes: an
+/// additive tone at `frequency`, `duration` long at `sample_rate`,
+/// harmonic n at `harmonics[n - 1]`, with raised-cosine fades of `attack`
+/// and `release`, normalised to `peak`.
+pub(crate) struct Tone<'a> {
+    pub(crate) frequency: f64,
+    pub(crate) sample_rate: u32,
+    pub(crate) duration: Micros,
+    pub(crate) harmonics: &'a [f64],
+    pub(crate) attack: Micros,
+    pub(crate) release: Micros,
+    pub(crate) peak: f64,
+}
+
+impl<'a> Tone<'a> {
+    /// The tone with `synthesizeTone`'s defaults: fades of 20 ms, peak 0.8.
+    pub(crate) fn new(
+        frequency: f64,
+        sample_rate: u32,
+        duration: Micros,
+        harmonics: &'a [f64],
+    ) -> Tone<'a> {
+        Tone {
+            frequency,
+            sample_rate,
+            duration,
+            harmonics,
+            attack: Micros::from_millis(20),
+            release: Micros::from_millis(20),
+            peak: 0.8,
+        }
+    }
+}
+
+/// `tone` as Tontreffer's `synthesizeTone` makes it, appended to `out`:
+/// harmonics more than [`INAUDIBLE`] below the loudest and those at or
+/// above Nyquist left out. `values` is a work buffer.
+pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<f32>) {
+    let &Tone {
+        frequency,
+        sample_rate,
+        duration,
+        harmonics,
+        attack,
+        release,
+        peak,
+    } = tone;
     let length = samples_for(duration, sample_rate) as usize;
     values.clear();
     values.resize(length, 0.0);
@@ -268,17 +298,13 @@ mod tests {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "faded") {
             let mut values = Vec::new();
-            synthesize_tone(
+            let tone = Tone::new(
                 double(line[2]),
                 int(line[1]) as u32,
                 Micros(int(line[3])),
                 &PLAIN_HARMONICS,
-                Micros::from_millis(20),
-                Micros::from_millis(20),
-                0.8,
-                &mut values,
-                &mut Vec::new(),
             );
+            synthesize_tone(&tone, &mut values, &mut Vec::new());
             let case = line[..4].join(" ");
             assert_eq!(values.len(), line.len() - 4, "{case}");
             for (k, (&got, want)) in values.iter().zip(&line[4..]).enumerate() {

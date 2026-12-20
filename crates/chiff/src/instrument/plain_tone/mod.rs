@@ -2,7 +2,7 @@
 //! the plain harmonics with fades of 20 ms, at note loudness.
 
 use crate::renderer::Scratch;
-use crate::synth::additive::synthesize_tone;
+use crate::synth::additive::{Tone, synthesize_tone};
 use crate::synth::loudness::with_note_loudness;
 use crate::time::Micros;
 
@@ -26,13 +26,7 @@ pub(crate) fn render(
 ) -> usize {
     let start = out.len();
     synthesize_tone(
-        hz,
-        rate,
-        length,
-        &PLAIN_HARMONICS,
-        Micros::from_millis(20),
-        Micros::from_millis(20),
-        0.8,
+        &Tone::new(hz, rate, length, &PLAIN_HARMONICS),
         &mut scratch.values,
         out,
     );
