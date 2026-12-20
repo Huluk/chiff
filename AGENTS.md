@@ -2,8 +2,7 @@
 
 - Licence of this repository: MIT. Dependencies (also transitive):
   MIT, Apache-2.0, BSD-2/3, ISC, Zlib, Unicode-3.0, CC0-1.0 only; never
-  GPL, LGPL, AGPL, MPL. Check with `cargo deny check licenses` once
-  configured.
+  GPL, LGPL, AGPL, MPL.
 - Data fitted to recordings: permissive sources only, each credited in
   `CREDITS.md`. Data derived from CC BY-SA recordings (the Piteå organ)
   goes only into `crates/chiff-organ`, never into `crates/chiff`;
