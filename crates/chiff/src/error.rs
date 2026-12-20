@@ -1,0 +1,121 @@
+use core::fmt;
+
+use crate::instrument::{Capability, InstrumentKind};
+use crate::time::Micros;
+
+/// Why a sound was not rendered. `at`: the step of a run or the note of a
+/// chord at fault, `None` for a single note.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Error {
+    /// Outside 8 000..=192 000 Hz.
+    InvalidSampleRate(u32),
+    /// Not finite, below 1 Hz, or at least half the sample rate.
+    InvalidPitch { hz: f64, at: Option<usize> },
+    /// At most 0, a note above 20 s, a run above 60 s in all.
+    InvalidLength { length: Micros, at: Option<usize> },
+    /// A tongued attack fraction not in (0, 1].
+    InvalidOnset {
+        attack_fraction: f64,
+        at: Option<usize>,
+    },
+    /// An accent on a note the chord does not have.
+    AccentOutOfRange { index: usize, notes: usize },
+    /// Offsets: at the offset that is negative; `None`: not one per note,
+    /// or none of them 0.
+    InvalidSpread { at: Option<usize> },
+    /// Data the sound needs was not given to the renderer.
+    MissingData(DataSet),
+    /// The instrument cannot do this, or this build does not render it yet.
+    Unsupported {
+        instrument: InstrumentKind,
+        what: Capability,
+    },
+}
+
+/// A set of measured data from a data package. None yet.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DataSet {}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::InvalidSampleRate(rate) => {
+                write!(f, "sample rate {rate} Hz outside 8000..=192000")
+            }
+            Error::InvalidPitch { hz, at } => write!(f, "invalid pitch {hz} Hz{}", At(*at)),
+            Error::InvalidLength { length, at } => {
+                write!(f, "invalid length {} µs{}", length.0, At(*at))
+            }
+            Error::InvalidOnset {
+                attack_fraction,
+                at,
+            } => write!(
+                f,
+                "attack fraction {attack_fraction} not in (0, 1]{}",
+                At(*at)
+            ),
+            Error::AccentOutOfRange { index, notes } => {
+                write!(f, "accent on note {index} of a chord of {notes}")
+            }
+            Error::InvalidSpread { at: Some(at) } => write!(f, "negative offset at {at}"),
+            Error::InvalidSpread { at: None } => {
+                write!(f, "offsets not one per note, or none of them 0")
+            }
+            Error::MissingData(set) => match *set {},
+            Error::Unsupported { instrument, what } => {
+                write!(f, "{what:?} not supported on {instrument:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+struct At(Option<usize>);
+
+impl fmt::Display for At {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(at) => write!(f, " at {at}"),
+            None => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn says_what_is_wrong() {
+        let cases = [
+            (
+                Error::InvalidSampleRate(7),
+                "sample rate 7 Hz outside 8000..=192000",
+            ),
+            (
+                Error::InvalidPitch { hz: -1.0, at: None },
+                "invalid pitch -1 Hz",
+            ),
+            (
+                Error::InvalidLength {
+                    length: Micros(0),
+                    at: Some(2),
+                },
+                "invalid length 0 µs at 2",
+            ),
+            (
+                Error::Unsupported {
+                    instrument: InstrumentKind::Harp,
+                    what: Capability::Note,
+                },
+                "Note not supported on Harp",
+            ),
+        ];
+        for (error, text) in cases {
+            assert_eq!(error.to_string(), text);
+        }
+    }
+}

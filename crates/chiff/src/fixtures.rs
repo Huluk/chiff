@@ -28,13 +28,16 @@ pub(crate) fn double(field: &str) -> f64 {
     f64::from_bits(bits)
 }
 
+/// Whether this is the fixtures' platform (macOS arm64), where results of
+/// libm match Dart's bit for bit.
+// parity: 8
+pub(crate) const BIT_EXACT: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+
 /// Whether `got` is `want`, a libm result Dart recorded: bit for bit on
-/// the fixtures' platform (macOS arm64), elsewhere within 2^-20 of `want`,
-/// relative, chiff's promise across targets. NaN and the infinities match
-/// by class.
+/// the fixtures' platform, elsewhere within 2^-20 of `want`, relative,
+/// chiff's promise across targets. NaN and the infinities match by class.
 pub(crate) fn libm_matches(got: f64, want: f64) -> bool {
-    // parity: 8
-    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+    if BIT_EXACT {
         got.to_bits() == want.to_bits()
     } else {
         within(got, want)

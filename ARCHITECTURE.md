@@ -14,7 +14,7 @@ released yet; this describes what it is being built to.
   planned into level-1 sounds with cache keys and mixed block by block
   on demand. Level 1 comes first; level 2 is built on top of it later.
 - **First version**: strings and winds, plus the plain tone: piano,
-  harp, harpsichord, guitar, flute, clarinet, tone. Organ, voices and
+  harp, harpsichord, guitar, flute, clarinet, plain tone. Organ, voices and
   percussion come in later versions.
 - **Onsets are explicit**: every step of a run says whether it starts
   with a new attack or joins the one before without one; the default
@@ -63,7 +63,8 @@ field is the value): `#[non_exhaustive]` (enums: new
 variants; structs: new fields), so nothing is built by a struct literal
 outside chiff; structs are built by a constructor taking what is
 required plus chained setters for the rest, their fields public for
-reading. All derive `Debug`, `Clone`, `PartialEq`. Version 0.x.
+reading. All derive `Debug`, `Clone`, `PartialEq`; the enums without
+fields also `Copy`, `Eq`, `Hash`. Version 0.x.
 
 ```rust
 /// A time in whole microseconds. Copy, Eq, Ord, Hash, Debug.
@@ -174,6 +175,9 @@ impl Chord {
 }
 /// One note of the chord brought out: hz[index], boost_db louder.
 pub struct Accent { pub index: usize, pub boost_db: f64 }
+impl Accent {
+    pub fn new(index: usize, boost_db: f64) -> Accent;
+}
 /// The order Spread::Natural sounds the notes in, by pitch, on guitar
 /// and harp alike: Rising from the lowest note (the guitar's
 /// down-stroke, the harp's usual roll), Falling from the highest (an
@@ -193,7 +197,7 @@ pub enum Spread {
 }
 
 pub enum Instrument {
-    Tone(Tone),                 // a plain tone: six harmonics falling as 1/n
+    PlainTone(PlainTone),       // a plain tone: six harmonics falling as 1/n
     Piano(Piano),
     Harp(Harp),
     Harpsichord(Harpsichord),
@@ -201,9 +205,19 @@ pub enum Instrument {
     Flute(Flute),
     Clarinet(Clarinet),
 }
-// Tone, Piano, Harp, Harpsichord, Clarinet: no options yet; Default.
-pub struct Flute { pub kind: Option<FluteKind> }   // Default: None, kinds blended by pitch
+// PlainTone, Piano, Harp, Harpsichord, Clarinet: no options yet; Default.
+pub struct Flute { pub sound: FluteSound }          // Default: Blend; setter sound()
+pub enum FluteSound {
+    Blend,              // the default: the kinds blended by pitch, as fitted
+    Only(FluteKind),    // every note played by this kind alone, whatever its pitch
+}
 pub enum FluteKind { Bass, Alto, Concert, Piccolo }
+impl FluteKind {
+    /// Lowest to highest note in Hz (A4 = 440 Hz) of the recordings the
+    /// kind was fitted to: bass C3–B4, alto G3–B4, concert B3–B6,
+    /// piccolo D5–A♯7; for a caller choosing a kind per note.
+    pub fn range(self) -> RangeInclusive<f64>;
+}
 pub struct Guitar { pub strings: GuitarStrings, pub attack: Option<GuitarAttack> }
 // Default: Steel, None (pick on steel, finger on nylon); setters strings(), attack()
 pub enum GuitarStrings { Steel, Nylon }
@@ -217,11 +231,12 @@ impl Instrument {
 /// the note of a chord at fault, None for a single note.
 pub enum Error {
     InvalidSampleRate(u32),                        // outside 8 000..=192 000
-    InvalidPitch { hz: f64, at: Option<usize> },   // not finite, ≤ 0, ≥ half the rate
+    InvalidPitch { hz: f64, at: Option<usize> },   // not finite, < 1 Hz, ≥ the
+                                                   // model's limit (≤ half
+                                                   // the rate)
     InvalidLength { length: Micros, at: Option<usize> }, // ≤ 0, a note above 20 s,
                                                    // a run above 60 s in all
     InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
-    Empty,                                         // a run of rests only, a chord of none
     AccentOutOfRange { index: usize, notes: usize },
     InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
                                                    // negative; None: not one per
@@ -230,10 +245,15 @@ pub enum Error {
     Unsupported { instrument: InstrumentKind, what: Capability },
 }
 pub enum DataSet {}         // none yet; the organ adds the first
-pub enum Capability { Run, Chord, Tongued, Slur }
+pub enum Capability {
+    Note,   // only during the port, while some instruments render nothing;
+            // removed before the first release
+    Run, Chord, Tongued, Slur,
+}
 
 /// Revision of each model: raised whenever its output changes, so that
-/// sounds kept by a caller are keyed by it.
+/// sounds kept by a caller are keyed by it. 1 for every instrument once
+/// ported; 0 until then, during the port only.
 pub fn revision(instrument: InstrumentKind) -> u32;
 ```
 
@@ -242,11 +262,12 @@ The errors, one example each:
 - `InvalidPitch { hz: 30000.0, at: None }`: a note of 30 000 Hz at 48 000.
 - `InvalidLength { length: Micros(0), at: Some(3) }`: a run's fourth step of 0 µs.
 - `InvalidOnset { attack_fraction: 0.0, .. }`: `Tongued { attack_fraction: 0.0 }`.
-- `Empty`: a run whose steps are all rests.
 - `AccentOutOfRange { index: 5, notes: 3 }`: an accent on the sixth note
-  of a three-note chord.
+  of a three-note chord; `{ index: 0, notes: 0 }`: an accent on a chord
+  of no pitches.
 - `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms; `{ at: None }`:
-  two offsets for a three-note chord, or 10, 20, 30 ms (none at 0).
+  two offsets for a three-note chord, or 10, 20, 30 ms (none at 0), or
+  any offsets on a chord of no pitches.
 - `MissingData(..)`: none in the first version; later, e.g., an organ
   stop asked for without the organ's data package.
 - `Unsupported { Piano, Run }`: a run on the piano; `{ Flute, Chord }`: a
@@ -264,6 +285,14 @@ The seed varies a sound's random parts (breath, flutter, noise,
 strum unevenness); they also depend on the pitch, so two pitches with
 one seed still differ; a model without random parts ignores it.
 
+Highest pitch: each model states, in its instrument's rustdoc, the
+pitch from which it cannot render at a given sample rate, at most half
+the sample rate; a pitch at or above it is `InvalidPitch`, never a
+panic. The renderer's pitch check has one arm per instrument, each
+giving its model's limit. The plain tone renders below half the sample
+rate. An instrument not ported yet is held to half the sample rate
+until its model states its limit.
+
 Design choices:
 - **Hz, not MIDI**; where a model's fitted values depend on the note
   (the flute's blend of kinds, the strings' fitted curves), they are
@@ -271,6 +300,9 @@ Design choices:
   fractions included, so a sound depends on its Hz alone.
 - **Tongued attack as a fraction of the instrument's own attack time**:
   the quantity the models use and that was measured.
+- **Silence is a sound**: a run of rests only and a chord of no pitches
+  render silence of their length, so a caller needs no case of its own
+  for them; an accent or offsets on a chord of no pitches still fail.
 - **Runs only on flute and clarinet**; **chords only as the guitar's
   strum and the harp's roll**. Every piano, harp, harpsichord, guitar
   and plain-tone note starts with its own attack; how such notes join
