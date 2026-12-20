@@ -251,7 +251,8 @@ pub unsafe extern "C" fn chiff_free(samples: *mut ChiffSamples) {
 mod tests {
     use super::*;
     use chiff::{
-        Accent, Chord, Harp, Harpsichord, Instrument, Micros, Note, Piano, PlainTone, Sound,
+        Accent, Chord, Claves, Harp, Harpsichord, Hit, Instrument, Micros, Note, Piano, PlainTone,
+        Sound, Strength,
     };
     use std::collections::BTreeMap;
     use std::ffi::CString;
@@ -346,6 +347,15 @@ mod tests {
                 Sound::Chord(
                     Chord::new(harp(), vec![220.0, 330.0], Micros(100_000))
                         .accent(Accent::new(1, 3.0)),
+                ),
+            ),
+            (
+                c"{\"hit\": {\"instrument\": {\"claves\": {}}, \"strength\": \"accented\",
+                    \"seed\": 2}}",
+                Sound::Hit(
+                    Hit::new(Instrument::Claves(Claves::default()))
+                        .strength(Strength::Accented)
+                        .seed(2),
                 ),
             ),
         ];
