@@ -60,7 +60,8 @@ pub enum Onset {
 }
 
 /// Notes one after another (flute, clarinet). A run of rests only is
-/// silence of its length.
+/// silence of its length; a run of no steps is silence of length 0 (no
+/// samples).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {

@@ -6,7 +6,12 @@ publish = false
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
-readme = "../../README.md"
+readme = "README.md"
 
 [lib]
 crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+chiff = { path = "../chiff", version = "0.0.1" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

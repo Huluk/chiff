@@ -213,10 +213,11 @@ pub enum FluteSound {
 }
 pub enum FluteKind { Bass, Alto, Concert, Piccolo }
 impl FluteKind {
-    /// Lowest to highest note in Hz (A4 = 440 Hz) of the recordings the
-    /// kind was fitted to: bass C3–B4, alto G3–B4, concert B3–B6,
-    /// piccolo D5–A♯7; for a caller choosing a kind per note.
-    pub fn range(self) -> RangeInclusive<f64>;
+    /// Lowest to highest note as MIDI note numbers (60 is C4, 69 is
+    /// A4 = 440 Hz) of the recordings the kind was fitted to: bass C3–B4,
+    /// alto G3–B4, concert B3–B6, piccolo D5–A♯7; for a caller choosing a
+    /// kind per note.
+    pub fn range(self) -> RangeInclusive<u8>;
 }
 pub struct Guitar { pub strings: GuitarStrings, pub attack: Option<GuitarAttack> }
 // Default: Steel, None (pick on steel, finger on nylon); setters strings(), attack()
@@ -301,8 +302,9 @@ Design choices:
 - **Tongued attack as a fraction of the instrument's own attack time**:
   the quantity the models use and that was measured.
 - **Silence is a sound**: a run of rests only and a chord of no pitches
-  render silence of their length, so a caller needs no case of its own
-  for them; an accent or offsets on a chord of no pitches still fail.
+  render silence of their length, and a run of no steps silence of
+  length 0 (no samples), so a caller needs no case of its own for them;
+  an accent or offsets on a chord of no pitches still fail.
 - **Runs only on flute and clarinet**; **chords only as the guitar's
   strum and the harp's roll**. Every piano, harp, harpsichord, guitar
   and plain-tone note starts with its own attack; how such notes join
@@ -413,9 +415,108 @@ reading files at run time (I/O).
 
 - **C ABI** in `crates/chiff-c` (cdylib + staticlib): `chiff_render(json,
   rate, data*, out*)`, the `Sound` as JSON (serde only in this crate), f32
-  out, header written by hand. `chiff` itself has no dependencies and no
-  `unsafe`. Language bindings (Python, JS, a CLI) wrap the Rust API or
-  the C ABI later.
+  out, header written by hand. It returns 0 or an error code, one per
+  kind of `Error` and per failure of the C layer, numbered in `chiff.h`
+  and fixed from the first release; `chiff_last_error(buf, cap)` copies
+  the calling thread's last message into the caller's buffer and returns
+  its whole length as `size_t` (a successful call leaves the message
+  empty). The JSON is described below.
+  `chiff` itself has no dependencies and no `unsafe`. Language bindings
+  (Python, JS, a CLI) wrap the Rust API or the C ABI later.
 - **Tests**: unit tests per shared piece; golden sounds per instrument
   compared at 2^-20 (−120 dBFS), as libm may differ by an ulp across
   platforms; `cargo fmt --check`, clippy, `cargo deny check licenses`.
+
+The header `crates/chiff-c/include/chiff.h` is written by hand. A test
+checks it against the Rust code: every error code the header defines is
+in the Rust list under the same name and number, and every code in the
+list is defined in the header. When the C surface grows, cbindgen can
+write the header instead: run by hand, a dependency of no crate, with a
+CI step that regenerates the header and fails on any difference from
+the one checked in.
+
+### The C request (JSON)
+
+`chiff_render` reads one `Sound` as UTF-8 JSON: the Rust types of §2 in
+serde's externally tagged form, every name in snake_case (fields and
+enum variants alike). An enum value is an object of one key, the
+variant, holding its content (`{"note": {...}}`); a variant without
+content is a string (`"rising"`). Unknown fields, unknown variants and
+duplicate fields are refused (`CHIFF_ERROR_BAD_JSON`); fields may come
+in any order. Whether the C interface keeps JSON or moves to builder
+functions (`chiff_note_new`, setters) is decided before `chiff-c` is
+first released, and fixed from then on; until then it is
+`publish = false`.
+
+The grammar; `field?` may be left out and takes the default after
+`=`; `| null` marks the fields that also take `null` for none:
+
+```text
+sound      = {"note": note} | {"run": run} | {"chord": chord}
+note       = {"instrument": instrument, "hz": number, "length": micros,
+              "seed"?: u64 = 0, "onset"?: onset = "natural"}
+onset      = "natural" | {"tongued": {"attack_fraction": number}}
+run        = {"instrument": instrument, "steps": [step, ...],
+              "seed"?: u64 = 0}
+step       = {"note": {"hz": number, "length": micros, "join"?: join = "auto"}}
+           | {"rest": micros}
+join       = "auto" | "slur" | {"onset": onset}
+chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
+              "accent"?: accent | null = null,
+              "direction"?: direction = "rising",
+              "spread"?: spread = "natural", "seed"?: u64 = 0}
+accent     = {"index": u64, "boost_db": number}
+direction  = "rising" | "falling"
+spread     = "natural" | {"offsets": [micros, ...]}
+instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
+           | {"harpsichord": {}} | {"clarinet": {}}
+           | {"guitar": {"strings"?: strings = "steel",
+                         "attack"?: attack | null = null}}
+           | {"flute": {"sound"?: flute_sound = "blend"}}
+strings    = "steel" | "nylon"
+attack     = "pick" | "finger"
+flute_sound = "blend" | {"only": flute_kind}
+flute_kind = "bass" | "alto" | "concert" | "piccolo"
+micros     = an integer: whole microseconds (i64)
+number     = a JSON number, read to the nearest f64 (exact round trip)
+u64        = an integer from 0 to 2^64 - 1
+```
+
+Grammar notes:
+
+- The instrument key is `plain_tone`, as the Rust type `PlainTone`
+  snake_cased.
+- A flute without `"sound"` (`{"flute": {}}`) means `"blend"`. An
+  explicit `"sound": null` is refused (`CHIFF_ERROR_BAD_JSON`): the
+  field has no "none", so `flute_sound` is not marked `| null`.
+
+Examples, one per kind of sound (a test parses them, so they stay in
+step with `crates/chiff-c/src/request.rs`). A tongued flute note:
+
+```json
+{"note": {"instrument": {"flute": {"sound": {"only": "alto"}}}, "hz": 440.0,
+          "length": 500000, "seed": 7,
+          "onset": {"tongued": {"attack_fraction": 0.5}}}}
+```
+
+A clarinet run: a note, a rest, a slurred note, a note with a new
+attack:
+
+```json
+{"run": {"instrument": {"clarinet": {}}, "seed": 1, "steps": [
+  {"note": {"hz": 220.0, "length": 250000}},
+  {"rest": 50000},
+  {"note": {"hz": 246.94, "length": 250000, "join": "slur"}},
+  {"note": {"hz": 261.63, "length": 500000,
+            "join": {"onset": "natural"}}}]}}
+```
+
+A falling strum on nylon strings, the top note brought out, each
+string's start given:
+
+```json
+{"chord": {"instrument": {"guitar": {"strings": "nylon", "attack": "finger"}},
+           "hz": [98.0, 146.83, 196.0], "length": 2000000,
+           "accent": {"index": 2, "boost_db": 3.0}, "direction": "falling",
+           "spread": {"offsets": [40000, 20000, 0]}}}
+```

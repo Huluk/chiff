@@ -1,7 +1,5 @@
 use core::ops::RangeInclusive;
 
-use crate::math::pow;
-
 /// What plays a sound, with its options.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -117,26 +115,20 @@ pub enum FluteKind {
 
 impl FluteKind {
     /// The kind's playing range as fitted, from its lowest to its highest
-    /// note in Hz at A4 = 440 Hz: the range of the recordings it was
-    /// fitted to (Tontreffer's `FluteKind.range`, `lib/synth/flute.dart`):
+    /// note as MIDI note numbers (60 is C4, 69 is A4 = 440 Hz): the range
+    /// of the recordings it was fitted to (Tontreffer's `FluteKind.range`, `lib/synth/flute.dart`):
     /// the bass flute C3 to B4 and the alto G3 to B4 (University of Iowa),
     /// the concert flute B3 to B6 (Iowa), the piccolo D5 to A♯7 sounding
     /// (good-sounds). A caller choosing a kind per note can test its
     /// pitch against these.
-    pub fn range(self) -> RangeInclusive<f64> {
-        let (lowest, highest) = match self {
-            FluteKind::Bass => (48, 71),
-            FluteKind::Alto => (55, 71),
-            FluteKind::Concert => (59, 95),
-            FluteKind::Piccolo => (74, 106),
-        };
-        hz_of(lowest)..=hz_of(highest)
+    pub fn range(self) -> RangeInclusive<u8> {
+        match self {
+            FluteKind::Bass => 48..=71,
+            FluteKind::Alto => 55..=71,
+            FluteKind::Concert => 59..=95,
+            FluteKind::Piccolo => 74..=106,
+        }
     }
-}
-
-/// MIDI note `note` in Hz at A4 = 440 Hz.
-fn hz_of(note: i32) -> f64 {
-    440.0 * pow(2.0, f64::from(note - 69) / 12.0)
 }
 
 /// The guitar.
@@ -263,17 +255,10 @@ mod tests {
 
     #[test]
     fn gives_the_flute_kinds_ranges_as_fitted() {
-        let ranges = [
-            (FluteKind::Bass, 130.81, 493.88),
-            (FluteKind::Alto, 196.0, 493.88),
-            (FluteKind::Concert, 246.94, 1975.53),
-            (FluteKind::Piccolo, 587.33, 3729.31),
-        ];
-        for (kind, lowest, highest) in ranges {
-            let range = kind.range();
-            assert!((range.start() - lowest).abs() < 0.005, "{kind:?}");
-            assert!((range.end() - highest).abs() < 0.005, "{kind:?}");
-        }
+        assert_eq!(FluteKind::Bass.range(), 48..=71);
+        assert_eq!(FluteKind::Alto.range(), 55..=71);
+        assert_eq!(FluteKind::Concert.range(), 59..=95);
+        assert_eq!(FluteKind::Piccolo.range(), 74..=106);
     }
 
     #[test]

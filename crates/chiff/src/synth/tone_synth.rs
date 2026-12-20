@@ -1,5 +1,5 @@
-//! Additive tones, as Tontreffer's `synth/tone_synth.dart`: so far the
-//! part of `synthesizeTone` the plain tone takes.
+//! Additive tones, as Tontreffer's `synth/tone_synth.dart`: the part of
+//! `synthesizeTone` the plain tone takes.
 
 use core::f64::consts::PI;
 
@@ -13,7 +13,7 @@ use crate::time::{Micros, samples_for};
 const TONE_CONTROL_RATE: u32 = 200;
 
 /// Partials more than 90 dB below the loudest are left out, as inaudible.
-/// The plain tone has none; kept for later instruments.
+/// The plain tone has none.
 const INAUDIBLE: f64 = 3.1622776601683794e-5;
 
 /// Harmonics at amplitude 1/n, the plain tone.
@@ -85,8 +85,7 @@ pub(crate) fn synthesize_tone(
 /// sin(np) − sin((n−1)p); four samples side by side, as Tontreffer's
 /// `_addPartials`.
 ///
-/// The plain tone passes no `bend`, `phases` or `gains`; they are for
-/// later instruments.
+/// The plain tone passes no `bend`, `phases` or `gains`.
 // parity: 7
 #[allow(clippy::too_many_arguments)]
 fn add_partials(
