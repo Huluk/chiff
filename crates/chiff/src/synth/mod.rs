@@ -13,6 +13,7 @@ pub(crate) mod hit;
 pub(crate) mod loudness;
 pub(crate) mod modal_string;
 pub(crate) mod plucked;
+pub(crate) mod run;
 
 /// A raised-cosine rise from 0 at `x` = 0 to 1 at `x` = 1.
 pub(crate) fn rise(x: f64) -> f64 {

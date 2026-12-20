@@ -35,7 +35,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),
     `modal_string.rs` (strings as banks of resonators), `body.rs`
     (soundboard, swell, noise burst), `hit.rs` (hits of damped
-    partials and noise), `filters.rs`, `loudness.rs`
+    partials and noise), `run.rs` (runs of an instrument of one note
+    at a time), `filters.rs`, `loudness.rs`
     (ITU-R BS.1770), `curve.rs` (values fitted by note);
     `mod.rs`: fades, noise, the render rate.
 - `time.rs`: `Micros` and sample counts.
