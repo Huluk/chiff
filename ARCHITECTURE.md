@@ -160,20 +160,26 @@ pub struct Chord { pub instrument: Instrument, pub hz: Vec<f64>, pub length: Mic
                    pub accent: Option<Accent>, pub direction: Direction, pub spread: Spread,
                    pub seed: u64 }
 impl Chord {
-    /// Guitar (strummed) or harp (rolled); hz low to high; the length
-    /// runs from the first string's start.
+    /// Guitar (strummed) or harp (rolled); the length runs from the first
+    /// string's start. hz in any order: the notes sound by pitch, equal
+    /// pitches in their order in hz in a rising roll, in reverse in a
+    /// falling one; the accent's index and the offsets of
+    /// Spread::Offsets name notes by their place in hz and travel with
+    /// their pitch.
     pub fn new(instrument: Instrument, hz: Vec<f64>, length: Micros) -> Chord;
     pub fn accent(self, accent: Accent) -> Chord;      // default none
     pub fn direction(self, direction: Direction) -> Chord; // default Rising
     pub fn spread(self, spread: Spread) -> Chord;      // default Spread::Natural
     pub fn seed(self, seed: u64) -> Chord;
     /// The offsets Spread::Natural plays for these notes, direction and
-    /// seed, exactly, one per note in the order of hz: a start for a
-    /// caller's own Spread::Offsets.
+    /// seed, exactly: one per note in the order of hz as given, each
+    /// timed by its note's place in pitch order; a start for a caller's
+    /// own Spread::Offsets.
     pub fn natural_offsets(instrument: &Instrument, hz: &[f64], direction: Direction,
                            seed: u64) -> Result<Vec<Micros>, Error>;
 }
-/// One note of the chord brought out: hz[index], boost_db louder.
+/// One note of the chord brought out: hz[index] (its place in hz as
+/// given), boost_db louder.
 pub struct Accent { pub index: usize, pub boost_db: f64 }
 impl Accent {
     pub fn new(index: usize, boost_db: f64) -> Accent;
@@ -190,10 +196,9 @@ pub enum Spread {
     /// down- and up-strokes as fitted, the harp's rising roll as fitted
     /// and its falling roll mirrored.
     Natural,
-    /// Each note's start, one per note in the order of the chord's
-    /// pitches (low to high: offset i is hz[i]'s, as the accent's
-    /// index); the smallest 0, none negative, each before the chord's
-    /// length.
+    /// Each note's start, one per note in the order of the chord's hz
+    /// as given (offset i is hz[i]'s, as the accent's index); the
+    /// smallest 0, none negative, each less than the chord's length.
     Offsets(Vec<Micros>),
 }
 

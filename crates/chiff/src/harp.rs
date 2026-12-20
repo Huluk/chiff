@@ -3,7 +3,7 @@
 
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::Direction;
+use crate::sound::{Direction, pitch_order};
 use crate::synth::curve::{Curve, duration_at};
 use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
@@ -41,6 +41,7 @@ pub(crate) fn render_note(
 /// Appends the chord of the strings at `hz`, each starting at its offset
 /// in `starts`, `length` long from the first, to `out` at `rate`; the
 /// string at `accent`'s index, if given, plucked `boost_db` stronger.
+/// The strings sound in pitch order, whatever the order of `hz`.
 /// Returns how many samples it appended.
 pub(crate) fn render_chord(
     hz: &[f64],
@@ -51,17 +52,15 @@ pub(crate) fn render_chord(
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    let strings: Vec<PluckedNote> = hz
-        .iter()
-        .zip(starts)
-        .enumerate()
-        .filter(|&(_, (_, &start))| start < length)
-        .map(|(i, (&hz, &start))| {
+    let strings: Vec<PluckedNote> = pitch_order(hz)
+        .into_iter()
+        .filter(|&i| starts[i] < length)
+        .map(|i| {
             let gain = match accent {
                 Some((index, boost_db)) if index == i => from_db(boost_db),
                 _ => 1.0,
             };
-            string(hz, start, gain)
+            string(hz[i], starts[i], gain)
         })
         .collect();
     render(&strings, length, rate, scratch, out)
@@ -336,6 +335,58 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn sounds_any_order_by_pitch() {
+        let harp = || Instrument::Harp(Harp::default());
+        let ms = |ms: &[i64]| ms.iter().map(|&m| Micros(m * 1000)).collect::<Vec<_>>();
+        let render = |hz: &[f64], accent: usize, spread: Spread, direction| {
+            let chord = Chord::new(harp(), hz.to_vec(), Micros(200_000))
+                .accent(Accent::new(accent, 6.0))
+                .spread(spread)
+                .direction(direction);
+            Renderer::new(44_100)
+                .unwrap()
+                .render(&Sound::Chord(chord))
+                .unwrap()
+        };
+        let sorted = [220.0, 277.0, 330.0, 440.0];
+        let shuffled = [330.0, 220.0, 440.0, 277.0];
+        for direction in [Direction::Rising, Direction::Falling] {
+            assert_eq!(
+                render(&shuffled, 2, Spread::Natural, direction),
+                render(&sorted, 3, Spread::Natural, direction),
+            );
+        }
+        assert_eq!(
+            render(
+                &shuffled,
+                0,
+                Spread::Offsets(ms(&[30, 0, 5, 60])),
+                Direction::Rising
+            ),
+            render(
+                &sorted,
+                2,
+                Spread::Offsets(ms(&[0, 60, 30, 5])),
+                Direction::Rising
+            ),
+        );
+        assert_eq!(
+            render(
+                &[330.0, 220.0, 330.0],
+                0,
+                Spread::Offsets(ms(&[0, 10, 20])),
+                Direction::Rising
+            ),
+            render(
+                &[220.0, 330.0, 330.0],
+                1,
+                Spread::Offsets(ms(&[10, 0, 20])),
+                Direction::Rising
+            ),
+        );
     }
 
     /// Bit for bit against Tontreffer on the fixtures' platform (named in
