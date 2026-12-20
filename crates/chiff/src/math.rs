@@ -1,0 +1,115 @@
+//! The libm functions the models call, one wrapper each, as Dart's
+//! `dart:math` calls the platform's libm. Arguments pass through
+//! `black_box`, so the compiler can neither fold a call on constants nor
+//! rewrite it into another function (`pow(2, x)` into `exp2(x)`): either
+//! could change the last bit against Dart.
+
+use core::hint::black_box;
+
+pub(crate) fn sin(x: f64) -> f64 {
+    black_box(x).sin()
+}
+
+pub(crate) fn cos(x: f64) -> f64 {
+    black_box(x).cos()
+}
+
+pub(crate) fn tan(x: f64) -> f64 {
+    black_box(x).tan()
+}
+
+pub(crate) fn asin(x: f64) -> f64 {
+    black_box(x).asin()
+}
+
+pub(crate) fn acos(x: f64) -> f64 {
+    black_box(x).acos()
+}
+
+pub(crate) fn atan(x: f64) -> f64 {
+    black_box(x).atan()
+}
+
+pub(crate) fn atan2(y: f64, x: f64) -> f64 {
+    black_box(y).atan2(black_box(x))
+}
+
+pub(crate) fn exp(x: f64) -> f64 {
+    black_box(x).exp()
+}
+
+/// The natural logarithm, Dart's `log`.
+pub(crate) fn ln(x: f64) -> f64 {
+    black_box(x).ln()
+}
+
+pub(crate) fn pow(x: f64, y: f64) -> f64 {
+    black_box(x).powf(black_box(y))
+}
+
+/// `hz` as a MIDI note at A4 = 440 Hz, fractions included: where fitted
+/// curves are read. Tontreffer's `noteOf`.
+pub(crate) fn note_of(hz: f64) -> f64 {
+    69.0 + 12.0 * ln(hz / 440.0) / core::f64::consts::LN_2
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixtures::{double, fields};
+
+    const MATH: &str = include_str!("../fixtures/math.txt");
+    const VALUES: &str = include_str!("../fixtures/values.txt");
+
+    /// Constant operands where the fixtures have them, as a model writes
+    /// `pow(2.0, x)`: what the compiler would rewrite.
+    fn pow_literal(x: f64, y: f64) -> f64 {
+        match (x, y) {
+            (2.0, _) => pow(2.0, y),
+            (10.0, _) => pow(10.0, y),
+            (_, 0.5) => pow(x, 0.5),
+            (_, 2.0) => pow(x, 2.0),
+            (_, -1.0) => pow(x, -1.0),
+            _ => pow(x, y),
+        }
+    }
+
+    /// Bit for bit against the libm the fixtures were recorded on (named in
+    /// their header): a gate on that platform only. Another libm may differ
+    /// in the last bit and fail here.
+    #[test]
+    fn calls_as_dart() {
+        let mut checked = 0;
+        for line in fields(MATH) {
+            let x = double(line[1]);
+            let (got, want) = match line[0] {
+                "sin" => (sin(x), line[2]),
+                "cos" => (cos(x), line[2]),
+                "tan" => (tan(x), line[2]),
+                "asin" => (asin(x), line[2]),
+                "acos" => (acos(x), line[2]),
+                "atan" => (atan(x), line[2]),
+                "exp" => (exp(x), line[2]),
+                "log" => (ln(x), line[2]),
+                "pow" => (pow_literal(x, double(line[2])), line[3]),
+                "atan2" => (atan2(x, double(line[2])), line[3]),
+                other => panic!("unknown line {other}"),
+            };
+            assert_eq!(got.to_bits(), double(want).to_bits(), "{}", line.join(" "));
+            checked += 1;
+        }
+        assert_eq!(checked, 300);
+    }
+
+    /// Bit for bit, as `calls_as_dart`: a gate on the fixtures' platform only.
+    #[test]
+    fn notes_as_dart() {
+        let mut checked = 0;
+        for line in fields(VALUES).filter(|line| line[0] == "hz") {
+            let hz = double(line[1]);
+            assert_eq!(note_of(hz).to_bits(), double(line[3]).to_bits(), "{hz}");
+            checked += 1;
+        }
+        assert_eq!(checked, 78 + 8);
+    }
+}
