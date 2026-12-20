@@ -7,6 +7,7 @@
 
 /// A multiply-with-carry generator with base 2^32, seeded as the Dart VM's
 /// `Random(seed)`.
+// parity: 3
 #[derive(Debug, Clone)]
 pub(crate) struct Random {
     state: u64,
@@ -81,6 +82,7 @@ fn setup_seed(seed: u64) -> u64 {
 }
 
 /// Shuffles `items` as Dart's `List.shuffle(random)` does.
+// parity: 3
 pub(crate) fn shuffle<T>(items: &mut [T], random: &mut Random) {
     let mut length = items.len();
     while length > 1 {
@@ -92,6 +94,7 @@ pub(crate) fn shuffle<T>(items: &mut [T], random: &mut Random) {
 
 /// One of `items`, each as likely as its `weight` is large, as
 /// Tontreffer's `weightedOf` draws it. Panics if `items` is empty.
+// parity: 3
 pub(crate) fn weighted_of<'a, T>(
     random: &mut Random,
     items: &'a [T],
@@ -113,12 +116,14 @@ pub(crate) fn weighted_of<'a, T>(
 
 /// A seed that differs from note to note, as at `hz`: Tontreffer's
 /// `seedOf`.
+// parity: 4
 pub(crate) fn seed_of(hz: f64) -> i64 {
     (hz * 100.0).round() as i64
 }
 
 /// The seed `base` of something random in a sound with `seed`:
 /// Tontreffer's `seedFor`, in wrapping 64-bit arithmetic.
+// parity: 4
 pub(crate) fn seed_for(base: i64, seed: i64) -> i64 {
     base.wrapping_add(1_000_003i64.wrapping_mul(seed))
 }

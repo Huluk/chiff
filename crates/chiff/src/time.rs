@@ -22,6 +22,7 @@ impl Micros {
     /// saturating at the ends of the range. Where Dart throws, a NaN product
     /// (also 0 times an infinity) gives `Micros(0)` and an infinite one
     /// saturates.
+    // parity: 6
     pub(crate) fn times(self, factor: f64) -> Micros {
         Micros((self.0 as f64 * factor).round() as i64)
     }
@@ -48,6 +49,7 @@ impl TryFrom<Duration> for Micros {
 
 /// The samples in `length` at `rate`, truncated: Tontreffer's
 /// `samplesFor`, in wrapping 64-bit arithmetic as Dart's `int`.
+// parity: 6
 #[allow(dead_code)]
 pub(crate) fn samples_for(length: Micros, rate: u32) -> i64 {
     length.0.wrapping_mul(i64::from(rate)) / 1_000_000
