@@ -68,7 +68,6 @@ impl TryFrom<Duration> for Micros {
 /// The samples in `length` at `rate`, truncated: Tontreffer's
 /// `samplesFor`, in wrapping 64-bit arithmetic as Dart's `int`.
 // parity: 6
-#[allow(dead_code)]
 pub(crate) fn samples_for(length: Micros, rate: u32) -> i64 {
     length.0.wrapping_mul(i64::from(rate)) / 1_000_000
 }

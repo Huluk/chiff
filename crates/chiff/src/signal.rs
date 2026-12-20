@@ -18,6 +18,18 @@ pub(crate) fn power_db(power: f64) -> f64 {
     }
 }
 
+/// Root mean square of the first `count` of `values` (all if fewer),
+/// NaN for none.
+#[allow(dead_code)]
+pub(crate) fn rms_of(values: &[f64], count: usize) -> f64 {
+    let n = count.min(values.len());
+    let mut sum = 0.0;
+    for &value in &values[..n] {
+        sum += value * value;
+    }
+    math::sqrt(sum / n as f64)
+}
+
 /// The largest magnitude in `values`, 0 if empty.
 pub(crate) fn peak_of<T: Copy + Into<f64>>(values: &[T]) -> f64 {
     let mut max = 0.0;

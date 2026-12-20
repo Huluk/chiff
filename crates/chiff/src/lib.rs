@@ -12,6 +12,7 @@ mod random;
 mod renderer;
 mod signal;
 mod sound;
+#[allow(dead_code)]
 mod synth;
 mod time;
 

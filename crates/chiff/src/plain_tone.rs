@@ -38,41 +38,14 @@ pub(crate) fn render(
 
 #[cfg(test)]
 mod tests {
-    use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches};
+    use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
     use crate::{Instrument, Micros, Note, PlainTone, Renderer, Sound};
 
     const PLAIN_TONE: &str = include_str!("../fixtures/plain_tone.txt");
 
-    /// FNV-1a 64 of the samples' bits, little-endian, as the fixture
-    /// script hashes them.
-    fn fnv(samples: &[f32]) -> u64 {
-        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-        for byte in samples.iter().flat_map(|s| s.to_bits().to_le_bytes()) {
-            hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-        hash
-    }
-
-    fn sample(field: &str) -> f32 {
-        f32::from_bits(
-            u32::from_str_radix(field, 16).unwrap_or_else(|_| panic!("not hex: {field}")),
-        )
-    }
-
-    /// The first sample of `got` from `from` that differs from `want`.
-    fn first_miss(got: &[f32], from: usize, want: &[&str]) -> Option<String> {
-        want.iter().enumerate().find_map(|(k, w)| {
-            let g = got[from + k];
-            let w = sample(w);
-            (!libm_matches(f64::from(g), f64::from(w)))
-                .then(|| format!("sample {}: {g} against {w}", from + k))
-        })
-    }
-
     /// Bit for bit against Tontreffer on the fixtures' platform (named in
     /// their header). Elsewhere each sample of the lines stored in full is
-    /// within 2^-20 of Tontreffer's, relative, and the hashed lines are
+    /// within 2^-20 of Tontreffer's (−120 dBFS), and the hashed lines are
     /// skipped: they keep too few samples to check that promise.
     #[test]
     fn sounds_as_dart() {
@@ -89,29 +62,7 @@ mod tests {
                 .unwrap()
                 .samples;
             let case = format!("{rate} Hz rate, {hz} Hz, {} µs", length.0);
-            let miss = match line[0] {
-                "full" if got.len() != line.len() - 4 => {
-                    Some(format!("{} samples, not {}", got.len(), line.len() - 4))
-                }
-                "full" => first_miss(&got, 0, &line[4..]),
-                "hashed" => {
-                    let count = int(line[4]) as usize;
-                    let (head, rest) = line[6..].split_at(16);
-                    let (middle, last) = rest[1..].split_at(16);
-                    if got.len() != count {
-                        Some(format!("{} samples, not {count}", got.len()))
-                    } else {
-                        first_miss(&got, 0, head)
-                            .or_else(|| first_miss(&got, int(rest[0]) as usize, middle))
-                            .or_else(|| first_miss(&got, count - 16, last))
-                            .or_else(|| {
-                                (format!("{:016x}", fnv(&got)) != line[5])
-                                    .then(|| "hash differs".to_string())
-                            })
-                    }
-                }
-                other => panic!("unknown line {other}"),
-            };
+            let miss = sound_miss(&got, line[0], &line[4..]);
             if let Some(miss) = miss {
                 misses.push(format!("{case}: {miss}"));
             }

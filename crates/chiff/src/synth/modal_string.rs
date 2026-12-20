@@ -1,0 +1,311 @@
+//! Strings as banks of resonators, one per partial, driving a body: the
+//! parts of Tontreffer's `synth/modal_string.dart` the harp takes.
+
+use core::f64::consts::{LN_2, PI};
+
+use super::filters::{Biquad, butterworth, filter_in_place, magnitude_at};
+use crate::math;
+
+/// Seconds over which the pitch of a note is judged, as by Tontreffer's
+/// quality check of the sounds.
+const JUDGED: f64 = 0.8;
+
+/// Tension of every string in N.
+const TENSION: f64 = 750.0;
+
+/// A string sounding at `frequency`, speaking `length` in m, with
+/// `inharmonicity` and its `strike` point as a share of the length. Its
+/// fundamental decays by 1/e within `decay` s, a partial at f Hz
+/// `damping`(f) per s faster. Partials above `corner` Hz are softened by
+/// `softening` dB per octave. Each partial is excited as on average over
+/// strike points from 1 − `spread_width` to 1 + `spread_width` times
+/// `strike`, without the gaps of one point.
+pub(crate) struct ModalString<'a> {
+    pub(crate) frequency: f64,
+    pub(crate) length: f64,
+    pub(crate) inharmonicity: f64,
+    pub(crate) strike: f64,
+    pub(crate) decay: f64,
+    pub(crate) damping: &'a dyn Fn(f64) -> f64,
+    pub(crate) corner: f64,
+    pub(crate) softening: f64,
+    pub(crate) spread_width: f64,
+}
+
+impl ModalString<'_> {
+    /// Up to `limit` partials below 0.45 times `sample_rate`.
+    pub(crate) fn modes(&self, sample_rate: u32, limit: u32) -> Modes {
+        let rate = f64::from(sample_rate);
+        let b = self.inharmonicity;
+        let tuned = self.frequency / math::sqrt(1.0 + b);
+        // parity: 7
+        let hz_of = |n: f64| n * tuned * math::sqrt(1.0 + b * n * n);
+        let count = (1..=limit)
+            .take_while(|&n| hz_of(f64::from(n)) < 0.45 * rate)
+            .count();
+        let modal_mass = TENSION / (8.0 * self.length * self.frequency * self.frequency);
+        let dt = 1.0 / rate;
+        let mut modes = Modes::new(count);
+        for k in 0..count {
+            let n = (k + 1) as f64;
+            let f = hz_of(n);
+            let omega = 2.0 * PI * f;
+            let loss = 1.0 / self.decay + (self.damping)(f);
+            let r = math::exp(-loss * dt);
+            let theta = omega * dt;
+            let shape = spread_shape(n, self.strike, self.spread_width);
+            modes.hz[k] = f;
+            modes.a1[k] = -2.0 * r * math::cos(theta);
+            modes.a2[k] = r * r;
+            modes.gain[k] = dt * shape / (modal_mass * omega) * r * math::sin(theta);
+            let voiced = 1.0 / math::sqrt(1.0 + math::pow(f / self.corner, self.softening / 3.0));
+            let sign = if k % 2 == 0 { -1.0 } else { 1.0 };
+            modes.bridge[k] = sign * voiced * TENSION * n;
+            modes.bridge[k] *= PI / self.length;
+        }
+        modes
+    }
+}
+
+/// Root mean square of sin(π `n` p) over strike points p from
+/// 1 − `width` to 1 + `width` times `strike`.
+fn spread_shape(n: f64, strike: f64, width: f64) -> f64 {
+    let (from, to) = ((1.0 - width) * strike, (1.0 + width) * strike);
+    let w = 2.0 * PI * n;
+    let mean = 0.5 - (math::sin(w * to) - math::sin(w * from)) / (2.0 * w * (to - from));
+    math::sqrt(mean)
+}
+
+/// Partials of a string as two-pole resonators after impulse invariance,
+/// driven by a force at the strike point one sample late. `bridge` is
+/// each partial's force on the bridge per unit of modal amplitude.
+#[derive(Debug, Clone)]
+pub(crate) struct Modes {
+    pub(crate) hz: Vec<f64>,
+    pub(crate) a1: Vec<f64>,
+    pub(crate) a2: Vec<f64>,
+    pub(crate) gain: Vec<f64>,
+    pub(crate) bridge: Vec<f64>,
+}
+
+impl Modes {
+    fn new(count: usize) -> Modes {
+        Modes {
+            hz: vec![0.0; count],
+            a1: vec![0.0; count],
+            a2: vec![0.0; count],
+            gain: vec![0.0; count],
+            bridge: vec![0.0; count],
+        }
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.a1.len()
+    }
+
+    /// Force of partial `k` on the bridge while the string is held aside
+    /// by a force of 1 at the strike point, before it is let go.
+    pub(crate) fn held(&self, k: usize) -> f64 {
+        self.bridge[k] * self.gain[k] / (1.0 + self.a1[k] + self.a2[k])
+    }
+
+    /// Adds the bridge force of all partials driven by `force` to `out`.
+    pub(crate) fn ring(&self, force: &[f64], out: &mut [f64]) {
+        resonate(force, out, &self.a1, &self.a2, &self.gain, &self.bridge, 1);
+    }
+
+    /// The partials from `start` on, and those before it.
+    pub(crate) fn split_at(&self, start: usize) -> (Modes, Modes) {
+        let part = |range: core::ops::Range<usize>| Modes {
+            hz: self.hz[range.clone()].to_vec(),
+            a1: self.a1[range.clone()].to_vec(),
+            a2: self.a2[range.clone()].to_vec(),
+            gain: self.gain[range.clone()].to_vec(),
+            bridge: self.bridge[range].to_vec(),
+        };
+        (part(0..start), part(start..self.len()))
+    }
+}
+
+/// Cents by which `strings` sound sharp against the fundamental of the
+/// first, and so are to be lowered, with its partials starting at
+/// `heard` power as radiated: the period at which the partials correlate
+/// best, averaged over the time the pitch is judged. Periods within 2 %
+/// are searched in steps of 0.1 %, then of 0.01 % around the best.
+///
+/// The harp passes one string.
+// parity: 7
+fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32) -> f64 {
+    let first = &strings[0];
+    let rate = f64::from(sample_rate);
+    let amplitude: Vec<f64> = heard.iter().map(|&p| math::sqrt(p)).collect();
+    let fundamental = 1.0 / first.hz[0];
+    const INSTANTS: i32 = 8;
+    let mut sum = 0.0;
+    let mut weight = vec![0.0; first.len()];
+    for m in 0..INSTANTS {
+        let t = (f64::from(m) + 0.5) / f64::from(INSTANTS) * JUDGED;
+        for (k, weight) in weight.iter_mut().enumerate() {
+            let (mut re, mut im) = (0.0, 0.0);
+            for string in strings.iter().filter(|s| k < s.len()) {
+                let a = amplitude[k] * string.bridge[k] / first.bridge[k]
+                    * math::pow(string.a2[k], t * rate / 2.0);
+                let phase = 2.0 * PI * (string.hz[k] - first.hz[k]) * t;
+                re += a * math::cos(phase);
+                im += a * math::sin(phase);
+            }
+            *weight = re * re + im * im;
+        }
+        let correlation = |period: f64| {
+            let mut c = 0.0;
+            for (k, &w) in weight.iter().enumerate() {
+                c += w * math::cos(2.0 * PI * first.hz[k] * period);
+            }
+            c
+        };
+        let (mut best, mut highest) = (0, correlation(fundamental));
+        for (from, to, stride) in [(-200, 200, 10), (-9, 9, 1)] {
+            let around = if stride == 1 { best } else { 0 };
+            for step in (around + from..=around + to).step_by(stride) {
+                let c = correlation(fundamental * (1.0 + f64::from(step) * 1e-4));
+                if c > highest {
+                    best = step;
+                    highest = c;
+                }
+            }
+        }
+        sum += 1.0 / (1.0 + f64::from(best) * 1e-4) - 1.0;
+    }
+    1200.0 * math::ln(1.0 + sum / f64::from(INSTANTS)) / LN_2
+}
+
+/// Cents by which to retune `strings` onto their note, see
+/// [`sharpness_cents`], as the first is heard through `gain_at`: the
+/// square of each partial's held force through it. The harp passes one
+/// string.
+pub(crate) fn retune(strings: &[Modes], gain_at: impl Fn(f64) -> f64, sample_rate: u32) -> f64 {
+    let first = &strings[0];
+    let heard: Vec<f64> = (0..first.len())
+        .map(|k| math::pow(first.held(k) * gain_at(first.hz[k]), 2.0))
+        .collect();
+    -sharpness_cents(strings, &heard, sample_rate)
+}
+
+/// A body without resonances of its own: Tontreffer's `Soundboard` with
+/// no resonators, a second-order high-pass at `lowest` Hz and low-pass at
+/// `highest` Hz shaping what it radiates.
+pub(crate) struct Body {
+    sample_rate: u32,
+    filters: [Biquad; 2],
+}
+
+impl Body {
+    pub(crate) fn new(sample_rate: u32, lowest: f64, highest: f64) -> Body {
+        Body {
+            sample_rate,
+            filters: [
+                butterworth(lowest, sample_rate, true),
+                butterworth(highest, sample_rate, false),
+            ],
+        }
+    }
+
+    /// Magnitude of the response at `hz`.
+    pub(crate) fn gain_at(&self, hz: f64) -> f64 {
+        let mut gain = 1.0;
+        for &filter in &self.filters {
+            gain *= magnitude_at(filter, hz, self.sample_rate);
+        }
+        gain
+    }
+
+    /// The sound radiated by `force` on the bridge, in place.
+    pub(crate) fn radiate(&self, force: &mut [f64]) {
+        for &filter in &self.filters {
+            filter_in_place(filter, force);
+        }
+    }
+}
+
+/// Adds to `out` the outputs of two-pole resonators y = `b` x − `a1` y₁
+/// − `a2` y₂, weighted by `w`, each driven by `input` `delay` samples
+/// late. Eight run side by side; each four are summed before they are
+/// added, as Tontreffer's `_resonate`.
+///
+/// The harp's strings pass a `delay` of 1.
+// parity: 7
+fn resonate(
+    input: &[f64],
+    out: &mut [f64],
+    a1: &[f64],
+    a2: &[f64],
+    b: &[f64],
+    w: &[f64],
+    delay: usize,
+) {
+    let count = a1.len().div_ceil(8) * 8;
+    let padded = |x: &[f64]| {
+        let mut p = vec![0.0; count];
+        p[..x.len()].copy_from_slice(x);
+        p
+    };
+    let (p, q, c, v) = (padded(a1), padded(a2), padded(b), padded(w));
+    let driven = (input.len() + delay).min(out.len());
+    for k in (0..count).step_by(8) {
+        let (p, q, c, v) = (&p[k..k + 8], &q[k..k + 8], &c[k..k + 8], &v[k..k + 8]);
+        let mut u = [0.0; 8];
+        let mut before = [0.0; 8];
+        for (i, out) in out.iter_mut().enumerate() {
+            let x = if i >= delay && i < driven {
+                input[i - delay]
+            } else {
+                0.0
+            };
+            let mut y = [0.0; 8];
+            for j in 0..8 {
+                y[j] = c[j] * x - p[j] * u[j] - q[j] * before[j];
+            }
+            *out = *out
+                + (v[0] * y[0] + v[1] * y[1] + v[2] * y[2] + v[3] * y[3])
+                + (v[4] * y[4] + v[5] * y[5] + v[6] * y[6] + v[7] * y[7]);
+            before = u;
+            u = y;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn string(frequency: f64, inharmonicity: f64) -> Modes {
+        ModalString {
+            frequency,
+            length: 0.65,
+            inharmonicity,
+            strike: 0.4,
+            decay: 1.0,
+            damping: &|_| 0.0,
+            corner: 3000.0,
+            softening: 10.0,
+            spread_width: 0.1,
+        }
+        .modes(20_000, 120)
+    }
+
+    #[test]
+    fn keeps_the_partials_below_the_band() {
+        let modes = string(1000.0, 1e-3);
+        assert!((modes.hz[0] - 1000.0).abs() < 1e-9);
+        assert_eq!(modes.len(), 8);
+        assert!(modes.hz[7] < 9000.0);
+        assert!(string(9000.0, 0.0).hz.is_empty());
+    }
+
+    #[test]
+    fn lowers_a_stiff_string_only() {
+        let retuned = |modes: Modes| retune(&[modes], |_| 1.0, 20_000);
+        assert_eq!(retuned(string(200.0, 0.0)), 0.0);
+        assert!(retuned(string(200.0, 1e-3)) < 0.0);
+    }
+}

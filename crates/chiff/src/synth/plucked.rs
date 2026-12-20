@@ -1,0 +1,317 @@
+//! Plucked strings, as Tontreffer's `synth/plucked.dart`: the
+//! fingertip's pluck, which the harp takes.
+
+use core::f64::consts::PI;
+
+use super::curve::{Curve, curve_at};
+use super::filters::{butterworth, filter_in_place};
+use super::modal_string::{Body, ModalString, Modes, retune};
+use super::tone_synth::finish_tone;
+use super::{double_rate, render_rate, rise, white_noise};
+use crate::math;
+use crate::random::seed_of;
+use crate::signal::{from_db, rms_of};
+use crate::time::{Micros, samples_for};
+
+/// A fingertip pulls the string aside for `touch` and lets it slip off
+/// over `release`; its touch rustles, rising until the string slips off,
+/// at its loudest `touch_level` dB below the string. `gain` is a factor
+/// on the force with which the string is set going.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct FingerPluck {
+    pub(crate) touch: Micros,
+    pub(crate) release: Micros,
+    pub(crate) touch_level: f64,
+    pub(crate) gain: f64,
+}
+
+/// One string of a plucked tone: sounding at `frequency`, set going at
+/// `start` by `excitation`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PluckedNote {
+    pub(crate) frequency: f64,
+    pub(crate) start: Micros,
+    pub(crate) excitation: FingerPluck,
+}
+
+/// What a family of plucked strings brings to [`synthesize_plucked`], each
+/// by note: how long the fundamental rings (`decays`, in s to 1/e), the
+/// loss per s towards which higher partials decay (`upper_losses`,
+/// partial n getting there by 1 − e^(−(n − 1) / `loss_ramp`)), the
+/// multiple of the fundamental above which a fingertip softens the
+/// partials (`corners`, by `softening` dB per octave), the strike point
+/// as a share of the string (`strikes`, spread from 1 − `spread_width`
+/// to 1 + `spread_width` times it) and the inharmonicity (`stiffness`);
+/// and where the body radiates, from `body_lowest` to `body_highest` Hz.
+/// Partials above `treble_from` Hz lose `treble_losses` per s more per
+/// kHz above it. On a string whose fundamental is at most `scatter` Hz,
+/// the partials above it reach the bridge spread over a period, see
+/// [`Dispersion`]; a string above it is not spread.
+pub(crate) struct PluckedModel {
+    pub(crate) decays: &'static Curve,
+    pub(crate) upper_losses: &'static Curve,
+    pub(crate) corners: &'static Curve,
+    pub(crate) strikes: &'static Curve,
+    pub(crate) stiffness: &'static Curve,
+    pub(crate) body_lowest: f64,
+    pub(crate) body_highest: f64,
+    pub(crate) loss_ramp: f64,
+    pub(crate) spread_width: f64,
+    pub(crate) scatter: f64,
+    pub(crate) treble_losses: &'static Curve,
+    pub(crate) treble_from: f64,
+    pub(crate) softening: f64,
+}
+
+/// The fade at the end of every plucked tone.
+const RELEASE: Micros = Micros(80_000);
+
+/// The peak a plucked tone is normalised to before its loudness is set.
+const PEAK: f64 = 0.8;
+
+/// Appends a tone of plucked `strings` of `model`, `duration` long at
+/// `sample_rate`, to `out`: each string set going by its excitation, all
+/// driving one body without resonances of its own, rendered at
+/// [`render_rate`], faded out over [`RELEASE`] and normalised to
+/// [`PEAK`]. The strings are lowered as tuners do, see [`retune`].
+/// Rendered at half of `sample_rate`, the tone has an even number of
+/// samples: one fewer than `duration` holds where that number is odd.
+pub(crate) fn synthesize_plucked(
+    strings: &[PluckedNote],
+    sample_rate: u32,
+    model: &PluckedModel,
+    duration: Micros,
+    out: &mut Vec<f32>,
+) {
+    let rate = render_rate(sample_rate);
+    let body = Body::new(rate, model.body_lowest, model.body_highest);
+    let mut bridge = vec![0.0; samples_for(duration, rate) as usize];
+    for string in strings {
+        let excitation = string.excitation;
+        let gain = excitation.gain;
+        let modes = tuned_modes(string.frequency, rate, &body, model);
+        let dispersion = Dispersion::over(rate, model.scatter, 1.0 / string.frequency);
+        let start = samples_for(string.start, rate) as usize;
+        let slip = start + samples_for(excitation.touch, rate) as usize;
+        ring(
+            &modes,
+            slip,
+            &mut bridge,
+            samples_for(excitation.release, rate) as usize,
+            gain,
+            &dispersion,
+        );
+        rustle(
+            &mut bridge,
+            start,
+            slip,
+            rate,
+            gain * from_db(-excitation.touch_level) * swing(&modes),
+            // parity: 4
+            seed_of(string.frequency),
+        );
+    }
+    body.radiate(&mut bridge);
+    // parity: 12
+    let mut sound = if rate == sample_rate {
+        bridge
+    } else {
+        double_rate(&bridge)
+    };
+    finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+}
+
+/// Partials of a string of `model` at `frequency` at `rate`, plucked by
+/// a fingertip, lowered until it sounds at `frequency` through `body`.
+fn tuned_modes(frequency: f64, rate: u32, body: &Body, model: &PluckedModel) -> Modes {
+    let treble = curve_at(model.treble_losses, frequency);
+    let decay = curve_at(model.decays, frequency);
+    let extra = math::max(0.0, curve_at(model.upper_losses, frequency) - 1.0 / decay);
+    let ramp = model.loss_ramp;
+    // parity: 7
+    let damping = |f: f64| {
+        (extra + treble * math::max(0.0, f - model.treble_from) / 1000.0)
+            * (1.0 - math::exp(-(f / frequency - 1.0) / ramp))
+    };
+    let string = |cents: f64| ModalString {
+        frequency: frequency * math::pow(2.0, cents / 1200.0),
+        length: 0.65,
+        inharmonicity: curve_at(model.stiffness, frequency),
+        strike: curve_at(model.strikes, frequency),
+        decay,
+        damping: &damping,
+        corner: math::max(0.0, frequency * curve_at(model.corners, frequency)),
+        softening: model.softening,
+        spread_width: model.spread_width,
+    };
+    let tuning = retune(&[string(0.0).modes(rate, 120)], |hz| body.gain_at(hz), rate);
+    string(tuning).modes(rate, 120)
+}
+
+/// Force on the bridge with which the partials of `modes` swing, root
+/// mean square, as a string held aside by a force of 1 is let go.
+fn swing(modes: &Modes) -> f64 {
+    let mut sum = 0.0;
+    for k in 0..modes.len() {
+        sum += math::pow(modes.held(k), 2.0);
+    }
+    math::sqrt(sum / 2.0)
+}
+
+/// Adds the rustle of a fingertip on the string from sample `from` to
+/// `to`: noise from 200 Hz to 1.2 kHz, rising to `level` root mean
+/// square and stopping within 1 ms as the string slips off.
+fn rustle(bridge: &mut [f64], from: usize, to: usize, rate: u32, level: f64, seed: i64) {
+    let end = to.min(bridge.len());
+    if end <= from {
+        return;
+    }
+    let length = end - from;
+    let mut noise = white_noise(length, seed);
+    filter_in_place(butterworth(200.0, rate, true), &mut noise);
+    for _ in 0..2 {
+        filter_in_place(butterworth(1200.0, rate, false), &mut noise);
+    }
+    let gain = level / rms_of(&noise, length);
+    let stop = f64::from(rate / 1000);
+    let whole = length as f64;
+    for (i, &value) in noise.iter().enumerate() {
+        let rise = math::pow(i as f64 / whole, 2.0);
+        let end = math::min(1.0, (length - i) as f64 / stop);
+        bridge[from + i] += gain * value * rise * end;
+    }
+}
+
+/// Adds to `bridge` the force of `modes` let go at sample `start`,
+/// swelling in over `fade_in` samples as the string slips off. The force
+/// that held the string aside goes with it, so the partials swing around
+/// zero. If some partials are at most the dispersion's `from` and some
+/// above it, those above pass `dispersion`; otherwise none do.
+fn ring(
+    modes: &Modes,
+    start: usize,
+    bridge: &mut [f64],
+    fade_in: usize,
+    gain: f64,
+    dispersion: &Dispersion,
+) {
+    if bridge.len() <= start {
+        return;
+    }
+    let length = bridge.len() - start;
+    let split = modes.hz.iter().position(|&hz| hz > dispersion.from);
+    let groups = match split {
+        Some(split) if split > 0 => {
+            let (low, high) = modes.split_at(split);
+            vec![low, high]
+        }
+        _ => vec![modes.clone()],
+    };
+    let force = vec![1.0; length];
+    let mut out = vec![0.0; length];
+    for (i, group) in groups.iter().enumerate() {
+        out.fill(0.0);
+        group.ring(&force, &mut out);
+        let mut held = 0.0;
+        for k in 0..group.len() {
+            held += group.held(k);
+        }
+        for value in out.iter_mut() {
+            *value -= held;
+        }
+        if i == 1 {
+            dispersion.apply(&mut out);
+        }
+        for (j, &value) in out.iter().enumerate() {
+            let swell = if j < fade_in {
+                rise(j as f64 / fade_in as f64)
+            } else {
+                1.0
+            };
+            bridge[start + j] += gain * value * swell;
+        }
+    }
+}
+
+/// A chain of `sections` first-order all-pass filters with coefficient
+/// `a`: it passes every frequency at full strength, but delays the low
+/// ones longer than the high ones, as a stiff string lets its high
+/// partials run ahead. Plucked in phase, the partials from `from` Hz on
+/// met the bridge as one click per period, which recorded strings spread
+/// out.
+struct Dispersion {
+    a: f64,
+    sections: u32,
+    from: f64,
+}
+
+impl Dispersion {
+    /// Delays the partials at `from` Hz about one `period` longer than
+    /// those at four times that, with as few sections as that takes at
+    /// `rate`.
+    // parity: 7
+    fn over(rate: u32, from: f64, period: f64) -> Dispersion {
+        let low = 2.0 * PI * from / f64::from(rate);
+        let high = 4.0 * low;
+        let spread = |a: f64| delay(a, low) - delay(a, high);
+        let mut widest = -0.5;
+        let mut a = -0.5;
+        while a > -0.995 {
+            if spread(a) > spread(widest) {
+                widest = a;
+            }
+            a -= 0.005;
+        }
+        let target = period * f64::from(rate);
+        let sections = (target / spread(widest)).ceil().max(1.0) as u32;
+        let (mut lo, mut hi) = (widest, 0.0);
+        for _ in 0..40 {
+            let mid = (lo + hi) / 2.0;
+            if f64::from(sections) * spread(mid) > target {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        Dispersion {
+            a: (lo + hi) / 2.0,
+            sections,
+            from,
+        }
+    }
+
+    fn apply(&self, x: &mut [f64]) {
+        let a = self.a;
+        for _ in 0..self.sections {
+            let (mut before, mut out) = (0.0, 0.0);
+            for value in x.iter_mut() {
+                let v = *value;
+                out = a * v + before - a * out;
+                before = v;
+                *value = out;
+            }
+        }
+    }
+}
+
+/// Group delay in samples of one all-pass section with coefficient `a` at
+/// `omega`.
+fn delay(a: f64, omega: f64) -> f64 {
+    (1.0 - a * a) / (1.0 + 2.0 * a * math::cos(omega) + a * a)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disperses_by_a_period() {
+        let rate = 22_050;
+        let dispersion = Dispersion::over(rate, 250.0, 1.0 / 110.0);
+        let low = 2.0 * PI * 250.0 / f64::from(rate);
+        let spread = delay(dispersion.a, low) - delay(dispersion.a, 4.0 * low);
+        let target = f64::from(rate) / 110.0;
+        assert!(dispersion.sections >= 1);
+        assert!((f64::from(dispersion.sections) * spread - target).abs() < 1e-6 * target);
+    }
+}

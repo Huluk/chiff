@@ -1,3 +1,9 @@
+//! Filter sections, as Tontreffer's `synth/filters.dart`.
+
+use core::f64::consts::{PI, SQRT_2};
+
+use crate::math;
+
 /// A biquad's coefficients, `a0` = 1.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Biquad {
@@ -6,6 +12,37 @@ pub(crate) struct Biquad {
     pub(crate) b2: f64,
     pub(crate) a1: f64,
     pub(crate) a2: f64,
+}
+
+/// Second-order Butterworth high-pass or low-pass at `cutoff` Hz, by the
+/// bilinear transform.
+pub(crate) fn butterworth(cutoff: f64, sample_rate: u32, high_pass: bool) -> Biquad {
+    let w = 2.0 * PI * cutoff / f64::from(sample_rate);
+    let alpha = math::sin(w) / SQRT_2;
+    let (cos, a0) = (math::cos(w), 1.0 + alpha);
+    let edge = if high_pass { 1.0 + cos } else { 1.0 - cos };
+    Biquad {
+        b0: edge / 2.0 / a0,
+        b1: (if high_pass { -edge } else { edge }) / a0,
+        b2: edge / 2.0 / a0,
+        a1: -2.0 * cos / a0,
+        a2: (1.0 - alpha) / a0,
+    }
+}
+
+/// The magnitude of `filter`'s response at `hz`, as the length of
+/// Tontreffer's complex `responseAt`.
+// parity: 7
+pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
+    let w = 2.0 * PI * hz / f64::from(sample_rate);
+    let (c1, s1) = (math::cos(w), math::sin(w));
+    let (c2, s2) = (math::cos(2.0 * w), math::sin(2.0 * w));
+    let Biquad { b0, b1, b2, a1, a2 } = filter;
+    let (nr, ni) = (b0 + b1 * c1 + b2 * c2, -b1 * s1 - b2 * s2);
+    let (dr, di) = (1.0 + a1 * c1 + a2 * c2, -a1 * s1 - a2 * s2);
+    let d = dr * dr + di * di;
+    let (re, im) = ((nr * dr + ni * di) / d, (ni * dr - nr * di) / d);
+    math::sqrt(re * re + im * im)
 }
 
 /// `values` through `filter`, in place, from rest.
@@ -20,5 +57,28 @@ pub(crate) fn filter_in_place(filter: Biquad, values: &mut [f64]) {
         y2 = y1;
         y1 = y;
         *value = y;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core::f64::consts::FRAC_1_SQRT_2;
+
+    #[test]
+    fn passes_and_stops_as_butterworth() {
+        let rate = 48_000;
+        let high = butterworth(1000.0, rate, true);
+        let low = butterworth(1000.0, rate, false);
+        let near = |got: f64, want: f64| (got - want).abs() < 1e-9;
+        assert!(near(magnitude_at(low, 0.0, rate), 1.0));
+        assert!(near(magnitude_at(high, 0.0, rate), 0.0));
+        assert!(near(magnitude_at(low, 24_000.0, rate), 0.0));
+        assert!(near(magnitude_at(high, 24_000.0, rate), 1.0));
+        assert!(near(magnitude_at(low, 1000.0, rate), FRAC_1_SQRT_2));
+        assert!(near(magnitude_at(high, 1000.0, rate), FRAC_1_SQRT_2));
+        let mut impulse = [1.0, 0.0, 0.0];
+        filter_in_place(low, &mut impulse);
+        assert_eq!(impulse[..2], [low.b0, low.b1 - low.a1 * low.b0]);
     }
 }
