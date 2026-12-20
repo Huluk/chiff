@@ -43,7 +43,7 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let kind = kind(guitar);
-    let string = match attack(guitar, kind) {
+    let string = match guitar.attack.unwrap_or(GuitarAttack::Finger) {
         GuitarAttack::Pick => PluckedNote {
             frequency: hz,
             start: PICK_PUSH,
@@ -76,7 +76,7 @@ pub(crate) fn render_chord(
     out: &mut Vec<f32>,
 ) -> usize {
     let kind = kind(guitar);
-    let attack = attack(guitar, kind);
+    let attack = chord_attack(guitar, kind);
     let mut order = pitch_order(hz);
     // parity: 15
     order.sort_by_key(|&i| starts[i]);
@@ -109,7 +109,7 @@ pub(crate) fn natural_offsets(
     seed: u64,
 ) -> Vec<Micros> {
     let kind = kind(guitar);
-    let attack = attack(guitar, kind);
+    let attack = chord_attack(guitar, kind);
     let order = pitch_order(hz);
     let count = hz.len();
     let mut offsets = vec![Micros(0); count];
@@ -140,9 +140,9 @@ fn kind(guitar: &Guitar) -> &'static Kind {
     }
 }
 
-/// The attack `guitar` plays with: its own, else the strings' chord
-/// attack, on a note alone as in a strum.
-fn attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {
+/// The attack `guitar` strums with: its own, else the strings' chord
+/// attack.
+fn chord_attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {
     guitar.attack.unwrap_or(kind.chord_attack)
 }
 
@@ -481,6 +481,31 @@ mod tests {
             checked += 1;
         }
         assert_eq!(checked, 72);
+    }
+
+    #[test]
+    fn plucks_a_note_with_a_finger_and_strums_as_the_strings_choose() {
+        let mut renderer = Renderer::new(44_100).unwrap();
+        let hz = vec![98.0, 146.83, 196.0];
+        for (strings, strum) in [("steel", "pick"), ("nylon", "finger")] {
+            let note =
+                |attack| Sound::Note(Note::new(guitar(strings, attack), 196.0, Micros(200_000)));
+            let chord = |attack| {
+                Sound::Chord(Chord::new(
+                    guitar(strings, attack),
+                    hz.clone(),
+                    Micros(200_000),
+                ))
+            };
+            for (default, explicit) in [(note("-"), note("finger")), (chord("-"), chord(strum))] {
+                let want = renderer.render(&explicit).unwrap().samples;
+                assert_eq!(
+                    renderer.render(&default).unwrap().samples,
+                    want,
+                    "{strings}"
+                );
+            }
+        }
     }
 
     fn rms(samples: &[f32]) -> f64 {

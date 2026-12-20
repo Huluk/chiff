@@ -9,12 +9,12 @@ on the plucked and modal strings of `synth/`.
   ([articulation](../articulation.md#chords)), each string with its own
   attack. No runs or tonguing.
 - **Options**: `strings`, steel (the default) or nylon; `attack`, pick
-  or finger. With no attack (the default) the strings choose: a pick on
-  steel, a finger on nylon, for a note alone as for a strum. A pick
-  pushes a note alone aside 2 ms before it lets go, so the note does not
-  start on its tick; a note of at most 2 ms with a pick is silent. In a
-  strum the finger is a thumb brushing across the strings, a little
-  softer than a fingertip plucking a note alone.
+  or finger. With no attack (the default) a note alone is plucked with
+  a finger, and the strings choose a strum's: a pick on steel, a finger
+  on nylon. A pick pushes a note alone aside 2 ms before it lets go, so
+  the note does not start on its tick; a note of at most 2 ms with a
+  pick is silent. In a strum the finger is a thumb brushing across the
+  strings, a little softer than a fingertip plucking a note alone.
 - **Length**: ends at the length (one sample short where the sample
   count at half the rate is odd), the ringing strings faded over 80 ms
   within it ([a note's length](../concepts.md#a-notes-length)).
