@@ -25,8 +25,8 @@ pub struct Note {
     /// How long the note is held: its key down, its string left to ring,
     /// its breath blown. The sound rings past it by the instrument's
     /// release where it has one (the flute's breath, 70 ms); the plain
-    /// tone, the piano, the harp and the guitar end at the length, faded
-    /// out within it.
+    /// tone, the piano, the harp, the guitar and the harpsichord end at the
+    /// length, faded out within it.
     pub length: Micros,
     pub seed: u64,
     pub onset: Onset,

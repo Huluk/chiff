@@ -11,9 +11,9 @@ checked against it sample by sample.
 
 ## Status
 
-Early and unreleased. The plain tone, the piano, the harp and the flute
-render; harpsichord, guitar and clarinet are planned for the first
-version, the organ, voices and percussion for later ones
+Early and unreleased. The plain tone, the piano, the harp, the flute,
+the guitar and the harpsichord render; the clarinet is planned for the
+first version, the organ, voices and percussion for later ones
 ([instruments](doc/instruments/), [roadmap](doc/roadmap.md)).
 
 ## Example

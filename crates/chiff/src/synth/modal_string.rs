@@ -185,6 +185,33 @@ impl Modes {
         };
         (part(0..start), part(start..self.len()))
     }
+
+    /// The first `count` partials, all if fewer.
+    pub(crate) fn take(&self, count: usize) -> Modes {
+        let count = count.min(self.len());
+        let mut taken = self.clone();
+        for values in [
+            &mut taken.hz,
+            &mut taken.a1,
+            &mut taken.a2,
+            &mut taken.gain,
+            &mut taken.shape,
+            &mut taken.bridge,
+        ] {
+            values.truncate(count);
+        }
+        taken
+    }
+
+    /// Lets the partials of `other` from the `from`th on ring with
+    /// these, which they nearly match in frequency and decay, saving their
+    /// resonators.
+    pub(crate) fn absorb(&mut self, other: &Modes, from: usize) {
+        for k in from..self.len().min(other.len()) {
+            self.gain[k] = self.gain[k] * self.bridge[k] + other.gain[k] * other.bridge[k];
+            self.bridge[k] = 1.0;
+        }
+    }
 }
 
 /// Cents by which `strings` sound sharp against the fundamental of the
@@ -241,9 +268,26 @@ pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32
 /// [`sharpness_cents`], as the first is heard through `gain_at`: the
 /// square of each partial's held force through it.
 pub(crate) fn retune(strings: &[Modes], gain_at: impl Fn(f64) -> f64, sample_rate: u32) -> f64 {
+    retune_below(strings, gain_at, sample_rate, f64::INFINITY)
+}
+
+/// [`retune`], with the partials of the first string at or above
+/// `below` Hz not heard.
+pub(crate) fn retune_below(
+    strings: &[Modes],
+    gain_at: impl Fn(f64) -> f64,
+    sample_rate: u32,
+    below: f64,
+) -> f64 {
     let first = &strings[0];
     let heard: Vec<f64> = (0..first.len())
-        .map(|k| math::pow(first.held(k) * gain_at(first.hz[k]), 2.0))
+        .map(|k| {
+            if first.hz[k] >= below {
+                0.0
+            } else {
+                math::pow(first.held(k) * gain_at(first.hz[k]), 2.0)
+            }
+        })
         .collect();
     -sharpness_cents(strings, &heard, sample_rate)
 }

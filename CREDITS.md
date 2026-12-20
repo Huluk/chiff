@@ -48,3 +48,8 @@ Recordings that values in chiff were fitted to.
     <https://philharmonia.co.uk/resources/sound-samples/>. The values
     were fitted to these recordings; the recordings themselves are not
     part of chiff.
+- Harpsichord (`crates/chiff/src/instrument/harpsichord/`): where the
+  quill plucks, the decay of the partials, the swell and the thud of key
+  and jack, fitted in Tontreffer to the French, Flemish and an unnamed
+  harpsichord of the Versilian Community Sample Library, Versilian
+  Studios LLC, CC0, <https://github.com/sgossner/VCSL>.

@@ -2,7 +2,7 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument};
-use crate::instrument::{flute, guitar, harp, piano, plain_tone};
+use crate::instrument::{flute, guitar, harp, harpsichord, piano, plain_tone};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
 use crate::time::Micros;
 
@@ -165,6 +165,17 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Harpsichord(_) => {
+                    self.check_note(note)?;
+                    Ok(harpsichord::render_note(
+                        note.hz,
+                        note.length,
+                        note.seed,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 _ => Err(unsupported(&note.instrument, Capability::Note)),
             },
             Sound::Run(run) => match run.instrument {
@@ -272,8 +283,9 @@ impl Renderer {
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
             Instrument::Harp(_) => harp::renders(hz, self.sample_rate),
-            // Below half the sample rate.
-            Instrument::Harpsichord(_) => below(half_rate),
+            // From 1 Hz, with its first string's first partial below 0.45
+            // of the sample rate.
+            Instrument::Harpsichord(_) => harpsichord::renders(hz, self.sample_rate),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
             Instrument::Guitar(guitar) => guitar::renders(guitar, hz, self.sample_rate),
@@ -389,7 +401,7 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Piano, PlainTone};
+    use crate::instrument::{Clarinet, Flute, Harp, InstrumentKind, Piano, PlainTone};
     use crate::sound::{Accent, Direction};
 
     /// The largest f64 below 1.0.
@@ -411,7 +423,6 @@ mod tests {
         let mut renderer = Renderer::new(48_000).unwrap();
         let mut out = vec![0.5];
         let piano = Instrument::Piano(Piano::default());
-        let harpsichord = Instrument::Harpsichord(Harpsichord::default());
         let plain_tone = Instrument::PlainTone(PlainTone::default());
         let note = |hz, micros| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(micros)));
         let unsupported = |instrument, what| Error::Unsupported { instrument, what };
@@ -448,10 +459,6 @@ mod tests {
             at: None,
         };
         let cases = [
-            (
-                Sound::Note(Note::new(harpsichord, 440.0, Micros(1000))),
-                unsupported(InstrumentKind::Harpsichord, Capability::Note),
-            ),
             (
                 Sound::Run(Run::new(piano, vec![Step::note(440.0, Micros(1000))])),
                 unsupported(InstrumentKind::Piano, Capability::Run),
@@ -566,11 +573,7 @@ mod tests {
                 unsupported(InstrumentKind::Harp, Capability::Run),
             ),
         ];
-        let unported = [
-            Instrument::Harpsichord(Harpsichord::default()),
-            Instrument::Clarinet(Clarinet::default()),
-        ]
-        .map(|instrument| {
+        let unported = [Instrument::Clarinet(Clarinet::default())].map(|instrument| {
             let error = unsupported(instrument.kind(), Capability::Note);
             (
                 Sound::Note(Note::new(instrument, 440.0, Micros(1000))),

@@ -25,7 +25,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 - `instrument.rs`: `Instrument` with each instrument's options,
   `InstrumentKind`, `Capability`, `revision`; the parent of the models:
   - `instrument/<name>/`: one folder per model (`plain_tone/`,
-    `piano/`, `harp/`), its fitted constants beside its code.
+    `piano/`, `harp/`, `harpsichord/`), its fitted constants beside its
+    code.
 - `renderer.rs`: `Renderer`, `Data`, `Samples`; checks a sound and
   hands it to its model.
 - `error.rs`: `Error` and `DataSet`.
