@@ -21,5 +21,5 @@ stops measured on CC BY-SA recordings are a separate, optional package,
 
 - `crates/chiff`: the models (MIT and BSD-3-Clause).
 - `crates/chiff-organ`: the Piteå organ stops (optional).
-- `crates/chiff-c`: the C interface (not published yet). Its libraries,
-  once they link chiff, ship with `crates/chiff/NOTICE`.
+- `crates/chiff-c`: the C interface. Its libraries
+  link chiff and ship with `crates/chiff/NOTICE`.
