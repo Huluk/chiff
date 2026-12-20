@@ -4,6 +4,7 @@
 //! rewrite it into another function (`pow(2, x)` into `exp2(x)`): either
 //! could change the last bit against Dart.
 
+// parity: 2
 use core::hint::black_box;
 
 pub(crate) fn sin(x: f64) -> f64 {
@@ -50,6 +51,7 @@ pub(crate) fn pow(x: f64, y: f64) -> f64 {
 /// `hz` as a MIDI note at A4 = 440 Hz, fractions included: where fitted
 /// curves are read. Tontreffer's `noteOf`.
 pub(crate) fn note_of(hz: f64) -> f64 {
+    // parity: 7
     69.0 + 12.0 * ln(hz / 440.0) / core::f64::consts::LN_2
 }
 
@@ -61,6 +63,7 @@ mod tests {
     const MATH: &str = include_str!("../fixtures/math.txt");
     const VALUES: &str = include_str!("../fixtures/values.txt");
 
+    // parity: 2
     /// Constant operands where the fixtures have them, as a model writes
     /// `pow(2.0, x)`: what the compiler would rewrite.
     fn pow_literal(x: f64, y: f64) -> f64 {
