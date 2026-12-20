@@ -12,6 +12,8 @@ pub enum Sound {
     Run(Run),
     /// Notes at once as one gesture (guitar strum, harp roll).
     Chord(Chord),
+    /// One hit of a percussion instrument (claves, metronome).
+    Hit(Hit),
 }
 
 /// One note.
@@ -215,6 +217,61 @@ impl Chord {
     }
 }
 
+/// One hit, rendered whole: as long as the instrument's hit
+/// ([`Hit::length_of`]), at hit loudness: −30 LUFS over the 400 ms from
+/// its start, an accented hit louder by the instrument's accent, peak at
+/// most 0.89 (−1 dBFS).
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Hit {
+    pub instrument: Instrument,
+    pub strength: Strength,
+    pub seed: u64,
+}
+
+impl Hit {
+    /// A plain hit of `instrument`, of seed 0.
+    pub fn new(instrument: Instrument) -> Hit {
+        Hit {
+            instrument,
+            strength: Strength::Plain,
+            seed: 0,
+        }
+    }
+
+    pub fn strength(self, strength: Strength) -> Hit {
+        Hit { strength, ..self }
+    }
+
+    pub fn seed(self, seed: u64) -> Hit {
+        Hit { seed, ..self }
+    }
+
+    /// How long a hit of `instrument` is, whatever its strength and seed;
+    /// `Unsupported { .., Hit }` for an instrument without hits.
+    pub fn length_of(instrument: &Instrument) -> Result<Micros, Error> {
+        match instrument {
+            Instrument::Claves(_) => Ok(crate::instrument::claves::LENGTH),
+            Instrument::Metronome(_) => Ok(crate::instrument::metronome::LENGTH),
+            _ => Err(Error::Unsupported {
+                instrument: instrument.kind(),
+                what: Capability::Hit,
+            }),
+        }
+    }
+}
+
+/// How hard a hit is struck.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Strength {
+    #[default]
+    Plain,
+    /// Struck harder: louder and brighter (the claves), or higher (the
+    /// metronome).
+    Accented,
+}
+
 /// The places of `hz` from the lowest pitch to the highest, equal pitches
 /// in their order in `hz`.
 pub(crate) fn pitch_order(hz: &[f64]) -> Vec<usize> {
@@ -276,7 +333,7 @@ pub enum Spread {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Harp, InstrumentKind, PlainTone};
+    use crate::instrument::{Claves, Harp, InstrumentKind, Metronome, PlainTone};
 
     #[test]
     fn sets_options() {
@@ -312,6 +369,27 @@ mod tests {
                 spread,
                 5
             )
+        );
+    }
+
+    #[test]
+    fn sets_a_hit_and_gives_its_length() {
+        let claves = Instrument::Claves(Claves::default());
+        let hit = Hit::new(claves.clone());
+        assert_eq!((hit.strength, hit.seed), (Strength::Plain, 0));
+        let hit = hit.strength(Strength::Accented).seed(9);
+        assert_eq!((hit.strength, hit.seed), (Strength::Accented, 9));
+        assert_eq!(Hit::length_of(&claves), Ok(Micros(250_000)));
+        assert_eq!(
+            Hit::length_of(&Instrument::Metronome(Metronome::default())),
+            Ok(Micros(30_000))
+        );
+        assert_eq!(
+            Hit::length_of(&Instrument::Harp(Harp::default())),
+            Err(Error::Unsupported {
+                instrument: InstrumentKind::Harp,
+                what: Capability::Hit
+            })
         );
     }
 

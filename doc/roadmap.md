@@ -36,7 +36,12 @@ sounds with cache keys and mixed block by block on demand.
 ## Later versions
 
 - **Organ**, from measured stops in the optional package `chiff-organ`
-  ([organ](instruments/organ.md)); **voices**; **percussion**.
+  ([organ](instruments/organ.md)); **voices**.
+- **Percussion**: hits (`Sound::Hit`) of the
+  [claves](instruments/claves.md) and the
+  [metronome](instruments/metronome.md). Rendered already, but not in
+  the first version. Recorded percussion (a cajón, a finger snap) stays
+  the caller's.
 - **Emphasis** on notes and on each note of a chord: a value from −1 to
   1, 0 the sound as it is, that changes the timbre (brightness,
   sharpness of the attack, tightness of a strum) and never the level. It

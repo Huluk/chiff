@@ -9,6 +9,7 @@ pub(crate) mod additive;
 pub(crate) mod body;
 pub(crate) mod curve;
 pub(crate) mod filters;
+pub(crate) mod hit;
 pub(crate) mod loudness;
 pub(crate) mod modal_string;
 pub(crate) mod plucked;

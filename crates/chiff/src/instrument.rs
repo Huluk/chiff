@@ -1,17 +1,20 @@
 use core::ops::RangeInclusive;
 
+pub(crate) mod claves;
 pub(crate) mod flute;
 pub(crate) mod guitar;
 pub(crate) mod harp;
 pub(crate) mod harpsichord;
+pub(crate) mod metronome;
 pub(crate) mod piano;
 pub(crate) mod plain_tone;
 
 /// What plays a sound, with its options.
 ///
-/// Each instrument renders pitches up to its own limit, listed in
+/// Each pitched instrument renders pitches up to its own limit, listed in
 /// `doc/instruments/README.md`; a pitch beyond it is
-/// [`crate::Error::InvalidPitch`].
+/// [`crate::Error::InvalidPitch`]. The percussion (claves, metronome)
+/// plays hits, without a pitch.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Instrument {
@@ -23,6 +26,10 @@ pub enum Instrument {
     Guitar(Guitar),
     Flute(Flute),
     Clarinet(Clarinet),
+    /// Two hardwood sticks struck together.
+    Claves(Claves),
+    /// A metronome's click.
+    Metronome(Metronome),
 }
 
 /// An [`Instrument`] without its options.
@@ -36,15 +43,16 @@ pub enum InstrumentKind {
     Guitar,
     Flute,
     Clarinet,
+    Claves,
+    Metronome,
 }
 
-/// What a sound may ask of an instrument: a note, or a way of playing
-/// notes.
+/// What a sound may ask of an instrument: a note, a way of playing
+/// notes, or a hit.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Capability {
-    /// A single note, [`crate::Sound::Note`]. Only during the port, while
-    /// some instruments render nothing; removed before the first release.
+    /// A single note, [`crate::Sound::Note`]. The percussion plays none.
     Note,
     /// Notes one after another, [`crate::Sound::Run`].
     Run,
@@ -55,6 +63,8 @@ pub enum Capability {
     /// A step joined to the one before without an attack,
     /// [`crate::Join::Slur`].
     Slur,
+    /// A hit of a percussion instrument, [`crate::Sound::Hit`].
+    Hit,
 }
 
 /// The plain tone. No options yet.
@@ -89,6 +99,19 @@ pub struct Harpsichord {}
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Clarinet {}
+
+/// The claves. No options yet. A hit is 250 ms long. The seed varies
+/// the stick's noise; seed 0, the default, is Tontreffer's hit.
+#[non_exhaustive]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Claves {}
+
+/// The metronome: a 30 ms click of one partial at 1.6 kHz, its accent a
+/// major third higher. No options yet; no random part, so the seed has
+/// no effect.
+#[non_exhaustive]
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Metronome {}
 
 /// The flute: the bass, alto and concert flute and the piccolo, without
 /// vibrato. A note's breath sounds 70 ms past its length; a run ends at
@@ -219,6 +242,8 @@ impl Instrument {
             Instrument::Guitar(_) => InstrumentKind::Guitar,
             Instrument::Flute(_) => InstrumentKind::Flute,
             Instrument::Clarinet(_) => InstrumentKind::Clarinet,
+            Instrument::Claves(_) => InstrumentKind::Claves,
+            Instrument::Metronome(_) => InstrumentKind::Metronome,
         }
     }
 
@@ -236,6 +261,10 @@ impl Instrument {
                 )
                 | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
                 | (InstrumentKind::Harpsichord, Capability::Note)
+                | (
+                    InstrumentKind::Claves | InstrumentKind::Metronome,
+                    Capability::Hit
+                )
         )
     }
 }
@@ -250,7 +279,9 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Harp
         | InstrumentKind::Flute
         | InstrumentKind::Guitar
-        | InstrumentKind::Harpsichord => 1,
+        | InstrumentKind::Harpsichord
+        | InstrumentKind::Claves
+        | InstrumentKind::Metronome => 1,
         InstrumentKind::Clarinet => 0,
     }
 }
@@ -281,6 +312,14 @@ mod tests {
                 Instrument::Clarinet(Clarinet::default()),
                 InstrumentKind::Clarinet,
             ),
+            (
+                Instrument::Claves(Claves::default()),
+                InstrumentKind::Claves,
+            ),
+            (
+                Instrument::Metronome(Metronome::default()),
+                InstrumentKind::Metronome,
+            ),
         ];
         let capabilities = [
             Capability::Note,
@@ -288,9 +327,11 @@ mod tests {
             Capability::Chord,
             Capability::Tongued,
             Capability::Slur,
+            Capability::Hit,
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
+            let percussion = matches!(kind, InstrumentKind::Claves | InstrumentKind::Metronome);
             let (plain_tone, piano, harp, flute, guitar, harpsichord) = (
                 kind == InstrumentKind::PlainTone,
                 kind == InstrumentKind::Piano,
@@ -301,7 +342,9 @@ mod tests {
             );
             assert_eq!(
                 revision(kind),
-                u32::from(plain_tone || piano || harp || flute || guitar || harpsichord),
+                u32::from(
+                    plain_tone || piano || harp || flute || guitar || harpsichord || percussion
+                ),
                 "{kind:?}"
             );
             for what in capabilities {
@@ -311,6 +354,7 @@ mod tests {
                     }
                     Capability::Chord => harp || guitar,
                     Capability::Run | Capability::Tongued | Capability::Slur => flute,
+                    Capability::Hit => percussion,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }
