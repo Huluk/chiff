@@ -7,7 +7,6 @@ mod harp;
 mod instrument;
 #[allow(dead_code)]
 mod math;
-mod plain_tone;
 #[allow(dead_code)]
 mod random;
 mod renderer;

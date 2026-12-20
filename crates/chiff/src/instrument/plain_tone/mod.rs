@@ -3,8 +3,12 @@
 
 use crate::renderer::Scratch;
 use crate::synth::loudness::with_note_loudness;
-use crate::synth::tone_synth::{PLAIN_HARMONICS, synthesize_tone};
+use crate::synth::tone_synth::synthesize_tone;
 use crate::time::Micros;
+
+/// Harmonics at amplitude 1/n, the plain tone.
+pub(crate) const PLAIN_HARMONICS: [f64; 6] =
+    [1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0];
 
 /// The lowest pitch the plain tone cannot render at `rate`: half of it.
 pub(crate) fn pitch_limit(rate: u32) -> f64 {
@@ -41,7 +45,7 @@ mod tests {
     use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
     use crate::{Instrument, Micros, Note, PlainTone, Renderer, Sound};
 
-    const PLAIN_TONE: &str = include_str!("../fixtures/plain_tone.txt");
+    const PLAIN_TONE: &str = include_str!("../../../fixtures/plain_tone.txt");
 
     /// Bit for bit against Tontreffer on the fixtures' platform (named in
     /// their header). Elsewhere each sample of the lines stored in full is

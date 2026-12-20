@@ -16,10 +16,6 @@ const TONE_CONTROL_RATE: u32 = 200;
 /// The plain tone has none.
 const INAUDIBLE: f64 = 3.1622776601683794e-5;
 
-/// Harmonics at amplitude 1/n, the plain tone.
-pub(crate) const PLAIN_HARMONICS: [f64; 6] =
-    [1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0];
-
 /// Samples between control points at `sample_rate`.
 fn control_step(sample_rate: u32) -> usize {
     (f64::from(sample_rate) / f64::from(TONE_CONTROL_RATE)).round() as usize
@@ -261,6 +257,7 @@ fn scaled(values: &[f64], gain: f64, out: &mut Vec<f32>) {
 mod tests {
     use super::*;
     use crate::fixtures::{double, fields, int, libm_matches};
+    use crate::instrument::plain_tone::PLAIN_HARMONICS;
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
