@@ -8,7 +8,7 @@ use super::filters::{butterworth, filter_in_place};
 use super::modal_string::{Body, ModalString, Modes, keeps_first_partial, retune};
 use super::{double_rate, render_rate, rise, white_noise};
 use crate::math;
-use crate::random::seed_of;
+use crate::random::{seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::time::{Micros, samples_for};
 
@@ -120,10 +120,26 @@ pub(crate) fn synthesize_plucked<E: Copy + Into<Excitation>>(
     duration: Micros,
     out: &mut Vec<f32>,
 ) {
+    synthesize_plucked_seeded(strings, sample_rate, model, duration, 0, out);
+}
+
+/// [`synthesize_plucked`], the noise of each fingertip's rustle and
+/// pick's tick drawn for `seed` and the string's pitch; seed 0 draws as
+/// [`synthesize_plucked`] does.
+pub(crate) fn synthesize_plucked_seeded<E: Copy + Into<Excitation>>(
+    strings: &[PluckedNote<E>],
+    sample_rate: u32,
+    model: &PluckedModel,
+    duration: Micros,
+    seed: u64,
+    out: &mut Vec<f32>,
+) {
     let rate = render_rate(sample_rate);
     let body = Body::new(rate, model.body_lowest, model.body_highest);
     let mut bridge = vec![0.0; samples_for(duration, rate) as usize];
     for string in strings {
+        // parity: 4
+        let noise_seed = seed_for(seed_of(string.frequency), seed as i64);
         let excitation: Excitation = string.excitation.into();
         let gain = excitation.gain();
         let modes = tuned_modes(string.frequency, rate, &body, model, &excitation);
@@ -146,8 +162,7 @@ pub(crate) fn synthesize_plucked<E: Copy + Into<Excitation>>(
                     slip,
                     rate,
                     gain * from_db(-finger.touch_level) * swing(&modes),
-                    // parity: 4
-                    seed_of(string.frequency),
+                    noise_seed,
                 );
             }
             Excitation::Pick(pick) => {
@@ -164,8 +179,7 @@ pub(crate) fn synthesize_plucked<E: Copy + Into<Excitation>>(
                     start,
                     rate,
                     gain * from_db(pick.tick) * swing(&modes),
-                    // parity: 4
-                    seed_of(string.frequency),
+                    noise_seed,
                 );
             }
         }

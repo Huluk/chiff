@@ -201,13 +201,11 @@ impl Chord {
         direction: Direction,
         seed: u64,
     ) -> Result<Vec<Micros>, Error> {
-        // parity: 11
-        let _ = seed;
         match instrument {
+            // parity: 11
             Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(hz, direction)),
-            // parity: 14
             Instrument::Guitar(guitar) => Ok(crate::instrument::guitar::natural_offsets(
-                guitar, hz, direction,
+                guitar, hz, direction, seed,
             )),
             _ => Err(Error::Unsupported {
                 instrument: instrument.kind(),
