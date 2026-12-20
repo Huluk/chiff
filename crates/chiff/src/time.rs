@@ -1,3 +1,4 @@
+use core::fmt;
 use core::num::TryFromIntError;
 use core::time::Duration;
 
@@ -12,9 +13,13 @@ impl Micros {
     }
 
     /// `s` seconds, rounded to the nearest microsecond (halves away from
-    /// 0), saturating at the ends of the range; NaN gives 0.
-    pub fn from_secs_f64(s: f64) -> Micros {
-        Micros((s * 1e6).round() as i64)
+    /// 0), saturating at the ends of the range as Dart's `round`; fails for
+    /// NaN and the infinities, where Dart throws.
+    pub fn from_secs_f64(s: f64) -> Result<Micros, NotFinite> {
+        if !s.is_finite() {
+            return Err(NotFinite);
+        }
+        Ok(Micros((s * 1e6).round() as i64))
     }
 
     #[allow(dead_code)]
@@ -27,6 +32,19 @@ impl Micros {
         Micros((self.0 as f64 * factor).round() as i64)
     }
 }
+
+/// A time given as NaN or an infinity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct NotFinite;
+
+impl fmt::Display for NotFinite {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("time is NaN or infinite")
+    }
+}
+
+impl std::error::Error for NotFinite {}
 
 /// Fails for a negative time.
 impl TryFrom<Micros> for Duration {
@@ -83,13 +101,15 @@ mod tests {
         assert_eq!(Micros::from_millis(-3), Micros(-3000));
         assert_eq!(Micros::from_millis(i64::MAX), Micros(i64::MAX));
         assert_eq!(Micros::from_millis(i64::MIN), Micros(i64::MIN));
-        assert_eq!(Micros::from_secs_f64(0.0000005), Micros(1));
-        assert_eq!(Micros::from_secs_f64(-0.0000005), Micros(-1));
-        assert_eq!(Micros::from_secs_f64(0.0000025), Micros(3));
-        assert_eq!(Micros::from_secs_f64(-0.0000025), Micros(-3));
-        assert_eq!(Micros::from_secs_f64(1e300), Micros(i64::MAX));
-        assert_eq!(Micros::from_secs_f64(-1e300), Micros(i64::MIN));
-        assert_eq!(Micros::from_secs_f64(f64::NAN), Micros(0));
+        assert_eq!(Micros::from_secs_f64(0.0000005), Ok(Micros(1)));
+        assert_eq!(Micros::from_secs_f64(-0.0000005), Ok(Micros(-1)));
+        assert_eq!(Micros::from_secs_f64(0.0000025), Ok(Micros(3)));
+        assert_eq!(Micros::from_secs_f64(-0.0000025), Ok(Micros(-3)));
+        assert_eq!(Micros::from_secs_f64(1e300), Ok(Micros(i64::MAX)));
+        assert_eq!(Micros::from_secs_f64(-1e300), Ok(Micros(i64::MIN)));
+        assert_eq!(Micros::from_secs_f64(f64::NAN), Err(NotFinite));
+        assert_eq!(Micros::from_secs_f64(f64::INFINITY), Err(NotFinite));
+        assert_eq!(Micros::from_secs_f64(f64::NEG_INFINITY), Err(NotFinite));
         assert_eq!(
             Duration::try_from(Micros(1_500_000)),
             Ok(Duration::from_millis(1500))

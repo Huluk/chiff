@@ -58,7 +58,8 @@ new kind of model; not offered.
 
 ## 2. Public API (level 1)
 
-Conventions, for every public type: `#[non_exhaustive]` (enums: new
+Conventions, for every public type but `Micros` (a plain newtype whose
+field is the value): `#[non_exhaustive]` (enums: new
 variants; structs: new fields), so nothing is built by a struct literal
 outside chiff; structs are built by a constructor taking what is
 required plus chained setters for the rest, their fields public for
@@ -68,10 +69,14 @@ reading. All derive `Debug`, `Clone`, `PartialEq`. Version 0.x.
 /// A time in whole microseconds. Copy, Eq, Ord, Hash, Debug.
 pub struct Micros(pub i64);
 impl Micros {
-    pub fn from_millis(ms: i64) -> Micros;
-    pub fn from_secs_f64(s: f64) -> Micros;            // rounded to the nearest µs
+    pub fn from_millis(ms: i64) -> Micros;              // saturating
+    /// Rounded to the nearest µs (halves away from 0), saturating at the
+    /// ends of the range; NaN and the infinities fail, as Dart throws.
+    pub fn from_secs_f64(s: f64) -> Result<Micros, NotFinite>;
 }
-impl From<Micros> for core::time::Duration;            // TryFrom: negative fails
+/// A time given as NaN or an infinity. Error, Display.
+pub struct NotFinite;
+impl TryFrom<Micros> for core::time::Duration;         // negative fails
 impl TryFrom<core::time::Duration> for Micros;         // fails above i64::MAX µs
 
 /// Renders sounds at one sample rate. Holds its work buffers, so
