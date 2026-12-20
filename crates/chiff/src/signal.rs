@@ -1,0 +1,45 @@
+//! Levels, as Tontreffer's `signal/math.dart`.
+
+use crate::math;
+
+/// The level factor for `db` decibels.
+pub(crate) fn from_db(db: f64) -> f64 {
+    math::pow(10.0, db / 20.0)
+}
+
+/// `power` in dB, negative infinity at or below 0.
+pub(crate) fn power_db(power: f64) -> f64 {
+    let p = math::max(power, 0.0);
+    if p <= 0.0 {
+        f64::NEG_INFINITY
+    } else {
+        10.0 * math::ln(p) / core::f64::consts::LN_10
+    }
+}
+
+/// The largest magnitude in `values`, 0 if empty.
+pub(crate) fn peak_of<T: Copy + Into<f64>>(values: &[T]) -> f64 {
+    let mut max = 0.0;
+    for &value in values {
+        let v = value.into().abs();
+        if v > max {
+            max = v;
+        }
+    }
+    max
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converts_levels() {
+        assert_eq!(from_db(20.0), 10.0);
+        assert_eq!(power_db(100.0), 20.0);
+        assert_eq!(power_db(0.0), f64::NEG_INFINITY);
+        assert_eq!(power_db(-1.0), f64::NEG_INFINITY);
+        assert_eq!(peak_of::<f64>(&[]), 0.0);
+        assert_eq!(peak_of(&[0.5f32, -0.75, 0.25]), 0.75);
+    }
+}

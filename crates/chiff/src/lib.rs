@@ -9,8 +9,11 @@ mod math;
 #[allow(dead_code)]
 mod random;
 mod renderer;
+mod signal;
 mod sound;
+mod synth;
 mod time;
+mod tone;
 
 pub use error::{DataSet, Error};
 pub use instrument::{

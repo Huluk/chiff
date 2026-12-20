@@ -147,8 +147,11 @@ impl Instrument {
 
     /// Whether this build renders `what` on this instrument. An
     /// instrument not ported yet supports nothing.
-    pub fn supports(&self, _what: Capability) -> bool {
-        false
+    pub fn supports(&self, what: Capability) -> bool {
+        matches!(
+            (self.kind(), what),
+            (InstrumentKind::Tone, Capability::Note)
+        )
     }
 }
 
@@ -157,8 +160,8 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::Tone
-        | InstrumentKind::Piano
+        InstrumentKind::Tone => 1,
+        InstrumentKind::Piano
         | InstrumentKind::Harp
         | InstrumentKind::Harpsichord
         | InstrumentKind::Guitar
@@ -170,6 +173,44 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn renders_only_the_plain_tone_so_far() {
+        let all = [
+            (Instrument::Tone(Tone::default()), InstrumentKind::Tone),
+            (Instrument::Piano(Piano::default()), InstrumentKind::Piano),
+            (Instrument::Harp(Harp::default()), InstrumentKind::Harp),
+            (
+                Instrument::Harpsichord(Harpsichord::default()),
+                InstrumentKind::Harpsichord,
+            ),
+            (
+                Instrument::Guitar(Guitar::default()),
+                InstrumentKind::Guitar,
+            ),
+            (Instrument::Flute(Flute::default()), InstrumentKind::Flute),
+            (
+                Instrument::Clarinet(Clarinet::default()),
+                InstrumentKind::Clarinet,
+            ),
+        ];
+        let capabilities = [
+            Capability::Note,
+            Capability::Run,
+            Capability::Chord,
+            Capability::Tongued,
+            Capability::Slur,
+        ];
+        for (instrument, kind) in all {
+            assert_eq!(instrument.kind(), kind);
+            let tone = kind == InstrumentKind::Tone;
+            assert_eq!(revision(kind), u32::from(tone), "{kind:?}");
+            for what in capabilities {
+                let note = tone && what == Capability::Note;
+                assert_eq!(instrument.supports(what), note, "{kind:?} {what:?}");
+            }
+        }
+    }
 
     #[test]
     fn sets_options() {
