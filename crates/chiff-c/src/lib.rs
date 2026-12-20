@@ -250,6 +250,44 @@ mod tests {
     use chiff::{Instrument, Micros, Note, PlainTone, Sound};
     use std::collections::BTreeMap;
     use std::ffi::CString;
+    use std::panic::{self, PanicHookInfo};
+    use std::sync::Arc;
+
+    type Hook = Box<dyn Fn(&PanicHookInfo<'_>) + Sync + Send + 'static>;
+
+    thread_local! {
+        static SILENT: Cell<bool> = const { Cell::new(false) };
+    }
+
+    /// Keeps this thread's panics quiet while it lives; other threads'
+    /// panics still reach the hook before it, which it puts back on drop.
+    struct SilentPanics(Option<Arc<Hook>>);
+
+    impl SilentPanics {
+        fn new() -> SilentPanics {
+            let previous = Arc::new(panic::take_hook());
+            let hook = Arc::clone(&previous);
+            panic::set_hook(Box::new(move |info| {
+                if !SILENT.get() {
+                    hook(info);
+                }
+            }));
+            SILENT.set(true);
+            SilentPanics(Some(previous))
+        }
+    }
+
+    impl Drop for SilentPanics {
+        fn drop(&mut self) {
+            SILENT.set(false);
+            drop(panic::take_hook());
+            if let Some(previous) = self.0.take() {
+                let previous = Arc::try_unwrap(previous)
+                    .unwrap_or_else(|previous| Box::new(move |info| previous(info)));
+                panic::set_hook(previous);
+            }
+        }
+    }
 
     fn render_c(json: &CStr, sample_rate: u32) -> (c_int, ChiffSamples) {
         let mut out = ChiffSamples {
@@ -457,10 +495,12 @@ mod tests {
     #[test]
     fn fails_with_the_panic_code_and_message_and_no_samples() {
         PANIC_IN_RENDER.set(true);
+        let silent = SilentPanics::new();
         let (status, out) = render_c(
             c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 440, \"length\": 1000}}",
             48_000,
         );
+        drop(silent);
         assert_eq!(status, CHIFF_ERROR_PANIC);
         assert_eq!(last_error(), "chiff panicked: injected");
         assert!(out.samples.is_null() && out.len == 0);
