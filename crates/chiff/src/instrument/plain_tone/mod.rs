@@ -2,8 +2,8 @@
 //! the plain harmonics with fades of 20 ms, at note loudness.
 
 use crate::renderer::Scratch;
+use crate::synth::additive::synthesize_tone;
 use crate::synth::loudness::with_note_loudness;
-use crate::synth::tone_synth::synthesize_tone;
 use crate::time::Micros;
 
 /// Harmonics at amplitude 1/n, the plain tone.
