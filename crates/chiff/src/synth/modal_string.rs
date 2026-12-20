@@ -59,18 +59,19 @@ impl ModalString<'_> {
     /// Up to `limit` partials below [`HIGHEST_PARTIAL`] times
     /// `sample_rate`.
     pub(crate) fn modes(&self, sample_rate: u32, limit: u32) -> Modes {
-        self.detuned_modes(sample_rate, limit, Detuned::NONE, None)
+        self.detuned_modes(sample_rate, limit, Detuned::NONE, None, None)
     }
 
     /// Up to `limit` partials below [`HIGHEST_PARTIAL`] times
     /// `sample_rate`, those numbered n where `keep` holds, if given, of
-    /// the string `detuned`.
+    /// the string `detuned`, each `shift`(n) Hz higher, if given.
     pub(crate) fn detuned_modes(
         &self,
         sample_rate: u32,
         limit: u32,
         detuned: Detuned,
         keep: Option<&dyn Fn(u32) -> bool>,
+        shift: Option<&dyn Fn(u32) -> f64>,
     ) -> Modes {
         let rate = f64::from(sample_rate);
         let b = self.inharmonicity * detuned.stiffness;
@@ -84,7 +85,7 @@ impl ModalString<'_> {
         let mut modes = Modes::new(numbers.len());
         for (k, &number) in numbers.iter().enumerate() {
             let n = f64::from(number);
-            let f = hz_of(n);
+            let f = hz_of(n) + shift.map_or(0.0, |shift| shift(number));
             let omega = 2.0 * PI * f;
             let loss = (1.0 / self.decay + (self.damping)(f)) / detuned.slower;
             let r = math::exp(-loss * dt);
