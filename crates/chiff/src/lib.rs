@@ -3,7 +3,6 @@
 mod error;
 #[cfg(test)]
 mod fixtures;
-mod harp;
 mod instrument;
 #[allow(dead_code)]
 mod math;

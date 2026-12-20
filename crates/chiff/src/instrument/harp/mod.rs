@@ -252,7 +252,7 @@ mod tests {
         Accent, Chord, Direction, Error, Harp, Instrument, Micros, Note, Renderer, Sound, Spread,
     };
 
-    const HARP: &str = include_str!("../fixtures/harp.txt");
+    const HARP: &str = include_str!("../../../fixtures/harp.txt");
 
     /// The sound of a fixture line and where its samples start.
     fn sound_of(line: &[&str]) -> (u32, Sound, usize) {
