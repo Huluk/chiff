@@ -2,8 +2,7 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
-use crate::signal::from_db;
-use crate::sound::{Chord, Note, Onset, Sound, Spread};
+use crate::sound::{Chord, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::time::Micros;
 use crate::{harp, plain_tone};
 
@@ -159,7 +158,7 @@ impl Renderer {
                     notes,
                 });
             }
-            if !accent.boost_db.is_finite() || !from_db(accent.boost_db).is_finite() {
+            if !accent.boost_db.is_finite() || accent.boost_db > MAX_BOOST_DB {
                 return Err(Error::InvalidBoost {
                     boost_db: accent.boost_db,
                 });
@@ -369,7 +368,12 @@ mod tests {
                 Error::AccentOutOfRange { index: 2, notes: 2 },
             ),
             (boosted(f64::NEG_INFINITY), invalid_boost(f64::NEG_INFINITY)),
-            (boosted(6166.0), invalid_boost(6166.0)),
+            (
+                boosted(f64::next_up(MAX_BOOST_DB)),
+                invalid_boost(f64::next_up(MAX_BOOST_DB)),
+            ),
+            (boosted(MAX_BOOST_DB), Error::InvalidSpread { at: Some(0) }),
+            (boosted(-f64::MAX), Error::InvalidSpread { at: Some(0) }),
             (offsets(&[0]), Error::InvalidSpread { at: None }),
             (offsets(&[0, -1, -2]), Error::InvalidSpread { at: Some(1) }),
             (offsets(&[0, 50, 2]), Error::InvalidSpread { at: Some(1) }),

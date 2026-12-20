@@ -60,8 +60,7 @@ codes! {
     CHIFF_ERROR_UNSUPPORTED = 13,
     /// An error of a newer chiff that this interface has no code for yet.
     CHIFF_ERROR_OTHER = 14,
-    /// An accent's `boost_db` whose gain is not finite (above about 6165
-    /// dB).
+    /// An accent's `boost_db` that is not finite, or above 48 dB.
     CHIFF_ERROR_INVALID_BOOST = 15,
 }
 

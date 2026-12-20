@@ -180,7 +180,7 @@ impl Chord {
 }
 /// One note of the chord brought out: hz[index] (its place in hz as
 /// given), boost_db louder; every note equal in pitch to it gets the
-/// boost too.
+/// boost too. boost_db finite and at most 48 dB; any finite cut allowed.
 pub struct Accent { pub index: usize, pub boost_db: f64 }
 impl Accent {
     pub fn new(index: usize, boost_db: f64) -> Accent;
@@ -250,8 +250,7 @@ pub enum Error {
                                                    // 60 s in all
     InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
     AccentOutOfRange { index: usize, notes: usize },
-    InvalidBoost { boost_db: f64 },                // not finite, or its gain not
-                                                   // (above about 6165 dB)
+    InvalidBoost { boost_db: f64 },                // not finite, or above 48 dB
     InvalidSpread { at: Option<usize> },           // at the first note whose
                                                    // offset (given, or the
                                                    // natural roll's) is negative
@@ -284,7 +283,8 @@ The errors, one example each:
 - `AccentOutOfRange { index: 5, notes: 3 }`: an accent on the sixth note
   of a three-note chord; `{ index: 0, notes: 0 }`: an accent on a chord
   of no pitches.
-- `InvalidBoost { boost_db: f64::NAN }`: `Accent::new(0, f64::NAN)`.
+- `InvalidBoost { boost_db: f64::NAN }`: `Accent::new(0, f64::NAN)`;
+  `{ boost_db: 60.0 }`: `Accent::new(0, 60.0)`.
 - `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms, or 0, 20, 500
   ms in a chord 500 ms long, or a harp chord of 220, 330, 440 Hz rolled
   naturally (rising), 60 ms long: its third string would start at 67 ms;
@@ -336,6 +336,15 @@ Design choices:
   strum and the harp's roll**. Every piano, harp, harpsichord, guitar
   and plain-tone note starts with its own attack; how such notes join
   (overlap, repeats) is when the one before ends: level 2.
+- **Accent boost at most 48 dB** (proposed, for the owner to confirm):
+  four times the largest boost Tontreffer offers, its chord help boost
+  of 2 to 12 dB (default 6); its percussion accents are 3 to 5 dB. The
+  sound comes at note loudness, so a boost only shifts the balance: at
+  48 dB the other notes lie that far below the accented one, inaudible
+  beside it, and a larger value is a caller's mistake rather than a
+  balance. Below, any finite value is allowed: a cut, down to silencing
+  the note (a chord of that pitch alone is then silence). This also
+  keeps the gain finite (it overflowed above about 6165 dB).
 - **No dynamics at level 1**: sounds come at note loudness; a later
   version may add `Note::dynamic(..)` for dynamics that change timbre.
 - **Kept out of the public API**: the organ, voices and percussion

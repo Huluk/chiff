@@ -23,8 +23,7 @@ pub enum Error {
     },
     /// An accent on a note the chord does not have.
     AccentOutOfRange { index: usize, notes: usize },
-    /// An accent's boost that is not finite, or whose gain is not (above
-    /// about 6165 dB).
+    /// An accent's boost that is not finite, or above 48 dB.
     InvalidBoost { boost_db: f64 },
     /// At the first note, in the order of the chord's pitches as given,
     /// whose offset is negative or at or after the chord's length: of

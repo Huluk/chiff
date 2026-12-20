@@ -223,13 +223,19 @@ pub(crate) fn pitch_order(hz: &[f64]) -> Vec<usize> {
 
 /// One note of a chord brought out: `hz[index]` (its place in `hz` as
 /// given), `boost_db` louder; every note equal in pitch to it gets the
-/// boost too.
+/// boost too. `boost_db` is finite and at most 48 dB
+/// ([`Error::InvalidBoost`] otherwise); any finite cut is allowed, down
+/// to silencing the note.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Accent {
     pub index: usize,
     pub boost_db: f64,
 }
+
+/// The largest accent boost in dB: four times the largest Tontreffer
+/// offers (its chord help boost, 2 to 12 dB).
+pub(crate) const MAX_BOOST_DB: f64 = 48.0;
 
 impl Accent {
     pub fn new(index: usize, boost_db: f64) -> Accent {
