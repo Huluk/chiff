@@ -3,10 +3,10 @@
 
 use core::f64::consts::PI;
 
+use super::additive::finish_tone;
 use super::curve::{Curve, curve_at};
 use super::filters::{butterworth, filter_in_place};
 use super::modal_string::{Body, ModalString, Modes, keeps_first_partial, retune};
-use super::tone_synth::finish_tone;
 use super::{double_rate, render_rate, rise, white_noise};
 use crate::math;
 use crate::random::seed_of;

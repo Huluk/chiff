@@ -5,12 +5,12 @@ use core::f64::consts::PI;
 use crate::math;
 use crate::random::Random;
 
+pub(crate) mod additive;
 pub(crate) mod curve;
 pub(crate) mod filters;
 pub(crate) mod loudness;
 pub(crate) mod modal_string;
 pub(crate) mod plucked;
-pub(crate) mod tone_synth;
 
 /// A raised-cosine rise from 0 at `x` = 0 to 1 at `x` = 1.
 pub(crate) fn rise(x: f64) -> f64 {
