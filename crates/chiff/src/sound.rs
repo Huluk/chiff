@@ -243,7 +243,7 @@ impl Accent {
 /// The order [`Spread::Natural`] sounds the notes in, by pitch, on guitar
 /// and harp alike: `Rising` from the lowest note (the guitar's
 /// down-stroke, the harp's usual roll), `Falling` from the highest (an
-/// up-stroke; on the harp the fitted rising roll's timing mirrored).
+/// up-stroke; on the harp the rising roll's timing mirrored).
 /// Under [`Spread::Offsets`] it has no effect.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
