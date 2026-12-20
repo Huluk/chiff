@@ -20,3 +20,4 @@ CC BY-SA recordings are a separate, optional package,
 
 - `crates/chiff`: the models (MIT).
 - `crates/chiff-organ`: the Piteå organ stops (optional).
+- `crates/chiff-c`: the C interface (not published yet).
