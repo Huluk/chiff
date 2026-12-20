@@ -1,0 +1,114 @@
+# Errors
+
+Rendering returns `Result<_, chiff::Error>`: a sound that breaks a rule
+is refused whole, before anything is rendered, never with a panic. This
+page lists every variant: when it occurs, what its fields hold, an
+example, and its code in the [C interface](c-interface.md#error-codes).
+The variants' rustdoc and `Display` text say the same in short; the
+message wording is for people and may change.
+
+`Error` is `#[non_exhaustive]` and implements `std::error::Error` and
+`Display`. Where a variant has `at`, it is the index of the step of a
+run or the note of a chord at fault (its place in `steps` or `hz` as
+given), `None` for a single note.
+
+## Order of checks
+
+A sound is checked in a fixed order, and the first rule it breaks is the
+error returned:
+
+1. The instrument plays this kind of sound (`Unsupported`).
+2. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
+   then its pitch, its length, its attack fraction.
+3. A chord: each pitch in the order of `hz`, then its length, its
+   accent (index, then boost), its spread.
+
+## InvalidSampleRate
+
+`InvalidSampleRate(rate)`: `Renderer::new` with a rate outside 8 000 to
+192 000 Hz. Example: `Renderer::new(4000)`. C:
+`CHIFF_ERROR_INVALID_SAMPLE_RATE` (6).
+
+## InvalidPitch
+
+`InvalidPitch { hz, at }`: a pitch that is not finite, below 1 Hz, or
+not below the highest pitch the instrument renders at the sample rate
+(each instrument states it, at most half the sample rate; see its
+[page](instruments/)). `hz` is the pitch given.
+
+Examples at 48 000 Hz: `{ hz: 30000.0, at: None }`, a plain-tone note of
+30 000 Hz; `{ hz: 10800.0, at: Some(1) }`, a harp chord's second note at
+10 800 Hz. C: `CHIFF_ERROR_INVALID_PITCH` (7).
+
+## InvalidLength
+
+`InvalidLength { length, at }`: a length of 0 or less, a note or chord
+above 20 s, or a run above 60 s in all. `length` is the length given.
+Example: `{ length: Micros(0), at: Some(3) }`, a run's fourth step of
+0 µs. C: `CHIFF_ERROR_INVALID_LENGTH` (8).
+
+## InvalidOnset
+
+`InvalidOnset { attack_fraction, at }`: a tongued onset whose
+`attack_fraction` is not in (0, 1] ([onsets](articulation.md#onsets)).
+Example: `Onset::Tongued { attack_fraction: 0.0 }`. C:
+`CHIFF_ERROR_INVALID_ONSET` (9).
+
+## AccentOutOfRange
+
+`AccentOutOfRange { index, notes }`: an accent on a note the chord does
+not have; `index` is the accent's, `notes` the chord's count. Examples:
+`{ index: 5, notes: 3 }`, an accent on the sixth note of a three-note
+chord; `{ index: 0, notes: 0 }`, an accent on a chord of no pitches. C:
+`CHIFF_ERROR_ACCENT_OUT_OF_RANGE` (10).
+
+## InvalidBoost
+
+`InvalidBoost { boost_db }`: an accent's boost that is not finite, or
+above 48 dB ([accents](articulation.md#accents)). Examples:
+`Accent::new(0, f64::NAN)`, `Accent::new(0, 60.0)`. C:
+`CHIFF_ERROR_INVALID_BOOST` (15).
+
+## InvalidSpread
+
+`InvalidSpread { at }`: a chord whose notes would not all start within
+it ([direction and spread](articulation.md#direction-and-spread)).
+
+- `at: Some(i)`: the first note, in the order of `hz`, whose offset is
+  negative or at or after the chord's length: an offset of
+  `Spread::Offsets`, or of the roll `Spread::Natural` plays (a chord too
+  short for its roll).
+- `at: None`: offsets not one per note, or none of them 0.
+
+Examples of `Some(2)`: offsets 0, 20, −10 ms; offsets 0, 20, 500 ms in a
+chord 500 ms long; a harp chord of 220, 330 and 440 Hz rolled naturally
+(rising), 60 ms long, whose third string would start at 67 ms. Examples
+of `None`: two offsets for a three-note chord; offsets 10, 20, 30 ms
+(none at 0); any offsets on a chord of no pitches. C:
+`CHIFF_ERROR_INVALID_SPREAD` (11).
+
+## MissingData
+
+`MissingData(set)`: the sound needs measured data (`set`, a `DataSet`)
+that the renderer does not hold
+([measured data](concepts.md#measured-data)). `DataSet` has no variants
+in the first version, so this error does not occur there; later, for
+example, an organ stop asked for without the organ's data package. C:
+`CHIFF_ERROR_MISSING_DATA` (12).
+
+## Unsupported
+
+`Unsupported { instrument, what }`: the instrument cannot do this, or
+this build does not render it. `instrument` is the `InstrumentKind`,
+`what` the `Capability` asked for:
+
+- `Note`: a note on an instrument this build does not render;
+- `Run`: a run on an instrument without runs, e.g. the piano;
+- `Chord`: a chord on an instrument without chords, e.g. the flute;
+- `Tongued`: a tongued onset on an instrument without one, e.g. a
+  guitar note;
+- `Slur`: a slur onto the same pitch, after a rest or on the first note
+  of a run ([slurs](articulation.md#slurs-and-attacks)).
+
+`Instrument::supports` tells beforehand. C:
+`CHIFF_ERROR_UNSUPPORTED` (13).
