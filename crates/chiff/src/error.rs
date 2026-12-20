@@ -19,8 +19,6 @@ pub enum Error {
         attack_fraction: f64,
         at: Option<usize>,
     },
-    /// A run of rests only, a chord of no notes.
-    Empty,
     /// An accent on a note the chord does not have.
     AccentOutOfRange { index: usize, notes: usize },
     /// Offsets: at the offset that is negative; `None`: not one per note,
@@ -58,7 +56,6 @@ impl fmt::Display for Error {
                 "attack fraction {attack_fraction} not in (0, 1]{}",
                 At(*at)
             ),
-            Error::Empty => write!(f, "no notes"),
             Error::AccentOutOfRange { index, notes } => {
                 write!(f, "accent on note {index} of a chord of {notes}")
             }

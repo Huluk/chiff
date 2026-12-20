@@ -235,7 +235,6 @@ pub enum Error {
     InvalidLength { length: Micros, at: Option<usize> }, // ≤ 0, a note above 20 s,
                                                    // a run above 60 s in all
     InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
-    Empty,                                         // a run of rests only, a chord of none
     AccentOutOfRange { index: usize, notes: usize },
     InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
                                                    // negative; None: not one per
@@ -261,11 +260,12 @@ The errors, one example each:
 - `InvalidPitch { hz: 30000.0, at: None }`: a note of 30 000 Hz at 48 000.
 - `InvalidLength { length: Micros(0), at: Some(3) }`: a run's fourth step of 0 µs.
 - `InvalidOnset { attack_fraction: 0.0, .. }`: `Tongued { attack_fraction: 0.0 }`.
-- `Empty`: a run whose steps are all rests.
 - `AccentOutOfRange { index: 5, notes: 3 }`: an accent on the sixth note
-  of a three-note chord.
+  of a three-note chord; `{ index: 0, notes: 0 }`: an accent on a chord
+  of no pitches.
 - `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms; `{ at: None }`:
-  two offsets for a three-note chord, or 10, 20, 30 ms (none at 0).
+  two offsets for a three-note chord, or 10, 20, 30 ms (none at 0), or
+  any offsets on a chord of no pitches.
 - `MissingData(..)`: none in the first version; later, e.g., an organ
   stop asked for without the organ's data package.
 - `Unsupported { Piano, Run }`: a run on the piano; `{ Flute, Chord }`: a
@@ -290,6 +290,9 @@ Design choices:
   fractions included, so a sound depends on its Hz alone.
 - **Tongued attack as a fraction of the instrument's own attack time**:
   the quantity the models use and that was measured.
+- **Silence is a sound**: a run of rests only and a chord of no pitches
+  render silence of their length, so a caller needs no case of its own
+  for them; an accent or offsets on a chord of no pitches still fail.
 - **Runs only on flute and clarinet**; **chords only as the guitar's
   strum and the harp's roll**. Every piano, harp, harpsichord, guitar
   and plain-tone note starts with its own attack; how such notes join

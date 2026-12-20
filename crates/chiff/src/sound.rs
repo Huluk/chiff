@@ -59,7 +59,8 @@ pub enum Onset {
     Tongued { attack_fraction: f64 },
 }
 
-/// Notes one after another (flute, clarinet).
+/// Notes one after another (flute, clarinet). A run of rests only is
+/// silence of its length.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {
@@ -129,7 +130,9 @@ pub enum Join {
     Onset(Onset),
 }
 
-/// Notes at once as one gesture: the guitar's strum, the harp's roll.
+/// Notes at once as one gesture: the guitar's strum, the harp's roll. A
+/// chord of no pitches is silence of its length; an accent or offsets on
+/// it are still checked against its (no) notes.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Chord {
