@@ -1,0 +1,19 @@
+# Agent instructions
+
+- Licence of this repository: MIT. Dependencies (also transitive):
+  MIT, Apache-2.0, BSD-2/3, ISC, Zlib, Unicode-3.0, CC0-1.0 only; never
+  GPL, LGPL, AGPL, MPL. Check with `cargo deny check licenses` once
+  configured.
+- Data fitted to recordings: permissive sources only, each credited in
+  `CREDITS.md`. Data derived from CC BY-SA recordings (the Piteå organ)
+  goes only into `crates/chiff-organ`, never into `crates/chiff`;
+  `chiff` never depends on `chiff-organ`.
+- No per-singer parameter set that would rebuild a real singer's voice.
+- Porting from Tontreffer's Dart: port the code as it is (same operation
+  order, same random numbers) so output matches sample by sample
+  (difference at most 2^-20 on the same machine); change models only in
+  a separate, named step.
+- The library does no I/O, starts no threads and keeps no global state;
+  rendering is deterministic for a given seed.
+- Before a commit: `cargo fmt --check`, `cargo clippy --all-targets
+  -- -D warnings`, `cargo test`.

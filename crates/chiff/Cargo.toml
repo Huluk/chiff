@@ -1,0 +1,9 @@
+[package]
+name = "chiff"
+description = "Instrument and voice synthesis"
+license = "MIT"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false

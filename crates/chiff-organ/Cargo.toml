@@ -1,0 +1,9 @@
+[package]
+name = "chiff-organ"
+description = "Organ stops for chiff, measured on the Piteå School of Music organ"
+license = "MIT AND CC-BY-SA-4.0"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false

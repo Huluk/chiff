@@ -1,0 +1,24 @@
+# chiff
+
+Instrument and voice synthesis: physical and additive models of
+instruments and singing voices, rendered note by note, in Rust.
+
+Home: https://chiff.buzz
+
+## Status
+
+Early. The models are being ported from the Dart synthesis of the
+Tontreffer app, one instrument at a time, each checked sample by sample
+against the original.
+
+## Licence
+
+MIT (see `LICENSE`). Data fitted to recordings carries its sources'
+credits (`CREDITS.md`, once data lands). The organ stops measured on
+CC BY-SA recordings are a separate, optional package,
+`crates/chiff-organ`, under its own licence (see its folder).
+
+## Packages
+
+- `crates/chiff`: the models (MIT).
+- `crates/chiff-organ`: the Piteå organ stops (optional).
