@@ -5,5 +5,4 @@ license = "MIT AND CC-BY-SA-4.0"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
-homepage.workspace = true
-publish = false
+readme = "README.md"

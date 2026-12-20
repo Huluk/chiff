@@ -3,8 +3,6 @@
 Instrument and voice synthesis: physical and additive models of
 instruments and singing voices, rendered note by note, in Rust.
 
-Home: https://chiff.buzz
-
 ## Status
 
 Early. The models are being ported from the Dart synthesis of the
