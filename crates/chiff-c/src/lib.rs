@@ -60,6 +60,9 @@ codes! {
     CHIFF_ERROR_UNSUPPORTED = 13,
     /// An error of a newer chiff that this interface has no code for yet.
     CHIFF_ERROR_OTHER = 14,
+    /// An accent's `boost_db` whose gain is not finite (above about 6165
+    /// dB).
+    CHIFF_ERROR_INVALID_BOOST = 15,
 }
 
 /// A failed call: its code and message.
@@ -164,6 +167,7 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidOnset { .. } => CHIFF_ERROR_INVALID_ONSET,
         Error::AccentOutOfRange { .. } => CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
         Error::InvalidSpread { .. } => CHIFF_ERROR_INVALID_SPREAD,
+        Error::InvalidBoost { .. } => CHIFF_ERROR_INVALID_BOOST,
         Error::MissingData(_) => CHIFF_ERROR_MISSING_DATA,
         Error::Unsupported { .. } => CHIFF_ERROR_UNSUPPORTED,
         _ => CHIFF_ERROR_OTHER,
@@ -458,6 +462,12 @@ mod tests {
                 48_000,
                 CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
                 "accent on note 2 of a chord of 2",
+            ),
+            (
+                chord("\"hz\": [220, 330], \"accent\": {\"index\": 1, \"boost_db\": 7000}"),
+                48_000,
+                CHIFF_ERROR_INVALID_BOOST,
+                "invalid accent boost 7000 dB",
             ),
             (
                 chord("\"hz\": [220, 330], \"spread\": {\"offsets\": [0, -1]}"),
