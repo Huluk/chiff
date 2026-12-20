@@ -97,11 +97,12 @@ Under `Spread::Offsets` it has no effect.
 `Spread` says when each note starts:
 
 - `Natural`, the default: the instrument's own timing for the
-  direction. The guitar's down- and up-strokes are fitted to
-  recordings. The harp's roll is a guess, as no recording of rolled
-  chords is at hand to measure: about 35 ms a string, each string a few
-  ms early or late by its place, the falling roll the rising one
-  mirrored ([harp](instruments/harp.md#rolls)).
+  direction. The guitar's strokes with a pick are fitted to
+  recordings, those with the thumb a guess
+  ([guitar](instruments/guitar.md#strums)). The harp's roll is a guess,
+  as no recording of rolled chords is at hand to measure: about 35 ms a
+  string, each string a few ms early or late by its place, the falling
+  roll the rising one mirrored ([harp](instruments/harp.md#rolls)).
 - `Offsets(starts)`: each note's start, one per note in the order of
   `hz` as given; the smallest 0, none negative, each less than the
   chord's length.
