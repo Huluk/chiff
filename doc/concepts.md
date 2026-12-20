@@ -97,7 +97,7 @@ its sound faded out within it:
 |---|---|
 | Plain tone | ends at the length: a 20 ms raised-cosine fade within it |
 | Harp | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
-| Guitar | ends at the length, as the harp: 80 ms fade within it |
+| Guitar | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Piano | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Harpsichord | ends at the length: 80 ms fade within it |
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
