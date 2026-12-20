@@ -340,6 +340,21 @@ mod tests {
     }
 
     #[test]
+    fn renders_a_chord_of_no_pitches_as_silence() {
+        let render = |hz: Vec<f64>| {
+            let chord = Chord::new(Instrument::Harp(Harp::default()), hz, Micros(10_000));
+            Renderer::new(44_100)
+                .unwrap()
+                .render(&Sound::Chord(chord))
+                .unwrap()
+                .samples
+        };
+        let silence = render(vec![]);
+        assert_eq!(silence.len(), render(vec![440.0]).len());
+        assert!(!silence.is_empty() && silence.iter().all(|&s| s == 0.0));
+    }
+
+    #[test]
     fn sounds_any_order_by_pitch() {
         let harp = || Instrument::Harp(Harp::default());
         let ms = |ms: &[i64]| ms.iter().map(|&m| Micros(m * 1000)).collect::<Vec<_>>();
