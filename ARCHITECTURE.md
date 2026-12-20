@@ -445,6 +445,11 @@ pub(crate) trait Model {
   blocked in one place), time (`samples_for` = µs × rate ÷ 10^6,
   truncated), biquad filters, loudness (K-weighted, gated), fades and
   finishing, noise, curves.
+- Layout of `crates/chiff/src`: `instrument.rs` holds the public
+  `Instrument`, `instrument/<name>/` each model with its fitted
+  constants and its tests; `synth/` holds the engines (`additive`, `plucked`,
+  `modal_string`, `filters`, `loudness`, `curve`). Code goes into
+  `synth/` only once a second instrument uses it.
 - Numbers: f64 for arithmetic, f32 at stated rounding points (each
   sound's samples, each mixer output); no fused multiply-add;
   insertion-ordered maps where order reaches the output.
