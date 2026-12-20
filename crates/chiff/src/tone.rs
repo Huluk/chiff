@@ -115,24 +115,4 @@ mod tests {
         assert!(misses.is_empty(), "{}", misses.join("\n"));
         assert_eq!(checked, if BIT_EXACT { 105 } else { 27 });
     }
-
-    /// As Tontreffer: a pitch so low that the peak gain overflows gives
-    /// NaN and infinite samples.
-    #[test]
-    fn overflows_as_dart_below_any_pitch() {
-        let note = Note::new(Instrument::Tone(Tone::default()), 1e-307, Micros(100));
-        let got = Renderer::new(44_100)
-            .unwrap()
-            .render(&Sound::Note(note))
-            .unwrap()
-            .samples;
-        if BIT_EXACT {
-            let bits: Vec<u32> = got.iter().map(|s| s.to_bits()).collect();
-            assert_eq!(bits, [0x7fc0_0000, 0x7f80_0000, 0x7f80_0000, 0x7fc0_0000]);
-        } else {
-            assert_eq!(got.len(), 4);
-            assert!(got[0].is_nan() && got[3].is_nan());
-            assert_eq!(got[1..3], [f32::INFINITY; 2]);
-        }
-    }
 }

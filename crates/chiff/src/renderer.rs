@@ -129,7 +129,7 @@ impl Renderer {
             return Err(unsupported(&note.instrument, Capability::Tongued));
         }
         let hz = note.hz;
-        if !hz.is_finite() || hz <= 0.0 || hz >= f64::from(self.sample_rate) / 2.0 {
+        if !(1.0..f64::from(self.sample_rate) / 2.0).contains(&hz) {
             return Err(Error::InvalidPitch { hz, at: None });
         }
         if note.length.0 <= 0 || note.length > MAX_NOTE {
@@ -164,6 +164,9 @@ mod tests {
         Clarinet, Flute, Guitar, Harp, Harpsichord, InstrumentKind, Piano, Tone,
     };
     use crate::sound::{Chord, Run, Step};
+
+    /// The largest f64 below 1.0.
+    const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
 
     #[test]
     fn checks_the_rate() {
@@ -213,6 +216,7 @@ mod tests {
             (note(0.0, 1000), invalid_pitch(0.0)),
             (note(-0.0, 1000), invalid_pitch(-0.0)),
             (note(-440.0, 1000), invalid_pitch(-440.0)),
+            (note(1e-307, 1000), invalid_pitch(1e-307)),
             (note(f64::INFINITY, 1000), invalid_pitch(f64::INFINITY)),
             (
                 note(f64::NEG_INFINITY, 1000),
@@ -244,6 +248,23 @@ mod tests {
             Err(Error::InvalidPitch { hz, at: None }) if hz.is_nan()
         ));
         assert_eq!(out, [0.5]);
+    }
+
+    #[test]
+    fn renders_from_one_hz() {
+        let tone = Instrument::Tone(Tone::default());
+        let note = |hz| Sound::Note(Note::new(tone.clone(), hz, Micros(1000)));
+        let mut renderer = Renderer::new(48_000).unwrap();
+        let lowest = renderer.render(&note(1.0)).unwrap().samples;
+        assert_eq!(lowest.len(), 48);
+        assert!(lowest.iter().all(|s| s.is_finite()));
+        assert_eq!(
+            renderer.render(&note(BELOW_ONE)),
+            Err(Error::InvalidPitch {
+                hz: BELOW_ONE,
+                at: None
+            })
+        );
     }
 
     #[test]

@@ -224,7 +224,7 @@ impl Instrument {
 /// the note of a chord at fault, None for a single note.
 pub enum Error {
     InvalidSampleRate(u32),                        // outside 8 000..=192 000
-    InvalidPitch { hz: f64, at: Option<usize> },   // not finite, ≤ 0, ≥ half the rate
+    InvalidPitch { hz: f64, at: Option<usize> },   // not finite, < 1 Hz, ≥ half the rate
     InvalidLength { length: Micros, at: Option<usize> }, // ≤ 0, a note above 20 s,
                                                    // a run above 60 s in all
     InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
