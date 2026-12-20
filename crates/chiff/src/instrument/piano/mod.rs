@@ -128,13 +128,13 @@ fn unison_modes(
         cents,
         ..Detuned::NONE
     };
-    let mut modes = vec![string.detuned_modes(rate, 120, struck, keep)];
+    let mut modes = vec![string.detuned_modes(rate, 120, struck, keep, None)];
     for other in unison_at(frequency) {
         let detuned = Detuned {
             cents: cents + other.cents,
             ..other
         };
-        modes.push(string.detuned_modes(rate, 40, detuned, keep));
+        modes.push(string.detuned_modes(rate, 40, detuned, keep, None));
     }
     modes
 }
@@ -153,7 +153,7 @@ fn strike(
         cents,
         ..Detuned::NONE
     };
-    let modes = string.detuned_modes(sample_rate, 120, detuned, None);
+    let modes = string.detuned_modes(sample_rate, 120, detuned, None, None);
     let samples = samples_for(CONTACT, sample_rate) as usize;
     let (force, power) = hammer.strike(&modes, HAMMER_SPEED, sample_rate, samples);
     let step = (sample_rate / rate) as usize;
