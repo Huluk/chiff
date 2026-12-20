@@ -58,7 +58,7 @@ pub(crate) fn note_of(hz: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields};
+    use crate::fixtures::{double, fields, libm_matches};
 
     const MATH: &str = include_str!("../fixtures/math.txt");
     const VALUES: &str = include_str!("../fixtures/values.txt");
@@ -77,9 +77,8 @@ mod tests {
         }
     }
 
-    /// Bit for bit against the libm the fixtures were recorded on (named in
-    /// their header): a gate on that platform only. Another libm may differ
-    /// in the last bit and fail here.
+    /// As the libm the fixtures were recorded on (named in their header):
+    /// bit for bit there, within the cross-target tolerance elsewhere.
     #[test]
     fn calls_as_dart() {
         let mut checked = 0;
@@ -98,19 +97,21 @@ mod tests {
                 "atan2" => (atan2(x, double(line[2])), line[3]),
                 other => panic!("unknown line {other}"),
             };
-            assert_eq!(got.to_bits(), double(want).to_bits(), "{}", line.join(" "));
+            let want = double(want);
+            assert!(libm_matches(got, want), "{}: {got:e}", line.join(" "));
             checked += 1;
         }
         assert_eq!(checked, 300);
     }
 
-    /// Bit for bit, as `calls_as_dart`: a gate on the fixtures' platform only.
+    /// As `calls_as_dart`.
     #[test]
     fn notes_as_dart() {
         let mut checked = 0;
         for line in fields(VALUES).filter(|line| line[0] == "hz") {
             let hz = double(line[1]);
-            assert_eq!(note_of(hz).to_bits(), double(line[3]).to_bits(), "{hz}");
+            let got = note_of(hz);
+            assert!(libm_matches(got, double(line[3])), "{hz}: {got:e}");
             checked += 1;
         }
         assert_eq!(checked, 78 + 8);
