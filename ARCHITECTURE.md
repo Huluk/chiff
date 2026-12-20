@@ -188,7 +188,7 @@ pub enum Direction { Rising, Falling }
 pub enum Spread {
     /// The instrument's own timing for the direction: the guitar's
     /// down- and up-strokes as fitted, the harp's rising roll as fitted
-    /// and its falling roll mirrored; its unevenness drawn from the seed.
+    /// and its falling roll mirrored.
     Natural,
     /// Each note's start, one per note in the order of the chord's
     /// pitches (low to high: offset i is hz[i]'s, as the accent's
@@ -287,7 +287,9 @@ Determinism:
   with a model's output and belongs in any cache key.
 The seed varies a sound's random parts (breath, flutter, noise,
 strum unevenness); they also depend on the pitch, so two pitches with
-one seed still differ; a model without random parts ignores it.
+one seed still differ; a model without random parts ignores it. The
+harp is one: its roll's unevenness is fixed by place, and the rustle of
+its strings depends on the pitch alone.
 
 Highest pitch: each model states, in its instrument's rustdoc, the
 pitch from which it cannot render at a given sample rate, at most half
@@ -406,16 +408,21 @@ pub(crate) trait Model {
 
 ## 6. Fitted numbers
 
-**Data files compiled in by `build.rs`.** Each fitted table
-is a TSV under `crates/<crate>/data/` with shortest round-trip decimal
-digits, headed by source, authors, licence, URL and the tool that wrote
-it; `build.rs` turns it into `const` arrays and collects the headers into
-`chiff::credits()`; a test checks `CREDITS.md` against them. Formulas
-stay code. Why: the licence boundary is a folder (`chiff-organ/data/` is
-CC BY-SA 4.0); credits travel with the numbers; fit tools in any
-language write a file; parsing is correctly rounded. Rejected:
-constants in Rust source (credits drift, tools must emit Rust);
-reading files at run time (I/O).
+**Small tables as Rust constants, large data as files read by
+`build.rs`.** A model's few fitted curves (the harp's strings: a dozen
+points each) are `const` items in its source, each doc comment naming
+the recordings it was fitted to. Large measured data (the organ's
+stops) is a TSV under `crates/<crate>/data/` with shortest round-trip
+decimal digits, headed by source, authors, licence, URL and the tool
+that wrote it; `build.rs` turns it into `const` arrays. Formulas stay
+code. Credits: every source of either kind has an entry in its crate's
+`CREDITS.md`, naming the file it went into; `chiff::credits()`
+(planned) returns them, the data files' headers collected by
+`build.rs`, and a test checks `CREDITS.md` against them. Why: a dozen
+points read best beside the model that uses them; for large data the
+licence boundary is a folder (`chiff-organ/data/` is CC BY-SA 4.0),
+fit tools in any language write a file and parsing is correctly
+rounded. Rejected: reading files at run time (I/O).
 
 ## 7. Bindings and tests
 
