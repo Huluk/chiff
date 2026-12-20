@@ -1,7 +1,7 @@
 use core::fmt;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument};
+use crate::instrument::{Capability, Flute, Instrument};
 use crate::instrument::{claves, flute, guitar, harp, harpsichord, metronome, piano, plain_tone};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::time::Micros;
@@ -137,6 +137,7 @@ impl Renderer {
                     ))
                 }
                 Instrument::Flute(ref flute) => {
+                    check_flute(flute)?;
                     self.check_note(note)?;
                     let share = match note.onset {
                         Onset::Tongued { attack_fraction } => attack_fraction,
@@ -181,6 +182,7 @@ impl Renderer {
             },
             Sound::Run(run) => match run.instrument {
                 Instrument::Flute(ref flute) => {
+                    check_flute(flute)?;
                     self.check_run(run)?;
                     Ok(flute::run::render(
                         &run.steps,
@@ -405,6 +407,16 @@ impl Renderer {
     }
 }
 
+/// Whether `flute`'s vibrato is a share from 0 to 1.
+fn check_flute(flute: &Flute) -> Result<(), Error> {
+    if !(0.0..=1.0).contains(&flute.vibrato) {
+        return Err(Error::InvalidVibrato {
+            vibrato: flute.vibrato,
+        });
+    }
+    Ok(())
+}
+
 /// Whether `length` is above 0 and at most [`MAX_NOTE`].
 fn check_length(length: Micros) -> Result<(), Error> {
     if length.0 <= 0 || length > MAX_NOTE {
@@ -423,9 +435,7 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{
-        Clarinet, Claves, Flute, Harp, InstrumentKind, Metronome, Piano, PlainTone,
-    };
+    use crate::instrument::{Clarinet, Claves, Harp, InstrumentKind, Metronome, Piano, PlainTone};
     use crate::sound::{Accent, Direction, Hit};
 
     /// The largest f64 below 1.0.
@@ -640,7 +650,21 @@ mod tests {
             at,
         };
         let slur_unsupported = unsupported(InstrumentKind::Flute, Capability::Slur);
+        let vibrating = |vibrato| Instrument::Flute(Flute::default().vibrato(vibrato));
+        let invalid_vibrato = |vibrato| Error::InvalidVibrato { vibrato };
         let runs = [
+            (
+                Sound::Note(Note::new(vibrating(-0.1), -1.0, Micros(0))),
+                invalid_vibrato(-0.1),
+            ),
+            (
+                Sound::Note(Note::new(vibrating(1.1), 440.0, Micros(1000))),
+                invalid_vibrato(1.1),
+            ),
+            (
+                Sound::Run(Run::new(vibrating(f64::INFINITY), vec![step(-1.0, 10)])),
+                invalid_vibrato(f64::INFINITY),
+            ),
             (
                 run(vec![step(440.0, 10), step(24_000.0, 10)]),
                 Error::InvalidPitch {
@@ -693,6 +717,13 @@ mod tests {
         assert!(matches!(
             renderer.render_into(&note(f64::NAN, 1000), &mut out),
             Err(Error::InvalidPitch { hz, at: None }) if hz.is_nan()
+        ));
+        assert!(matches!(
+            renderer.render_into(
+                &Sound::Note(Note::new(vibrating(f64::NAN), 440.0, Micros(1000))),
+                &mut out
+            ),
+            Err(Error::InvalidVibrato { vibrato }) if vibrato.is_nan()
         ));
         assert!(matches!(
             renderer.render_into(&boosted(f64::NAN), &mut out),

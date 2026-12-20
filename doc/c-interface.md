@@ -69,6 +69,7 @@ meaning, new kinds get new numbers.
 | 13 | `CHIFF_ERROR_UNSUPPORTED` | [`Unsupported`](errors.md#unsupported) |
 | 14 | `CHIFF_ERROR_OTHER` | an error of a newer chiff that this interface has no code for |
 | 15 | `CHIFF_ERROR_INVALID_BOOST` | [`InvalidBoost`](errors.md#invalidboost) |
+| 16 | `CHIFF_ERROR_INVALID_VIBRATO` | [`InvalidVibrato`](errors.md#invalidvibrato) |
 
 The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
 `chiff` knows nothing of C.
@@ -125,7 +126,8 @@ instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
            | {"claves": {}} | {"metronome": {}}
            | {"guitar": {"strings"?: strings = "steel",
                          "attack"?: attack | null = null}}
-           | {"flute": {"sound"?: flute_sound = "blend"}}
+           | {"flute": {"sound"?: flute_sound = "blend",
+                        "vibrato"?: number = 1}}
 strings    = "steel" | "nylon"
 attack     = "pick" | "finger"
 flute_sound = "blend" | {"only": flute_kind}
@@ -140,16 +142,21 @@ u64        = an integer from 0 to 2^64 - 1
 - A flute without `"sound"` (`{"flute": {}}`) means `"blend"`. An
   explicit `"sound": null` is refused (`CHIFF_ERROR_BAD_JSON`): the
   field has no "none", so `flute_sound` is not marked `| null`.
+  Likewise a flute without `"vibrato"` plays the vibrato recorded
+  (`1`), and `"vibrato": null` is refused: the straight flute is `0`.
+  A `"vibrato"` outside 0 to 1 is read, and refused when rendering
+  (`CHIFF_ERROR_INVALID_VIBRATO`).
 
 ### Examples
 
 One per kind of sound. A test in `crates/chiff-c/src/request.rs` parses
 every `json` block of this page, so they stay in step with the code.
 
-A tongued flute note:
+A tongued flute note with half the vibrato recorded:
 
 ```json
-{"note": {"instrument": {"flute": {"sound": {"only": "alto"}}}, "hz": 440.0,
+{"note": {"instrument": {"flute": {"sound": {"only": "alto"},
+                                   "vibrato": 0.5}}, "hz": 440.0,
           "length": 500000, "seed": 7,
           "onset": {"tongued": {"attack_fraction": 0.5}}}}
 ```

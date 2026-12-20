@@ -62,6 +62,8 @@ codes! {
     CHIFF_ERROR_OTHER = 14,
     /// An accent's `boost_db` that is not finite, or above 48 dB.
     CHIFF_ERROR_INVALID_BOOST = 15,
+    /// A flute's `vibrato` not in 0..=1.
+    CHIFF_ERROR_INVALID_VIBRATO = 16,
 }
 
 /// A failed call: its code and message.
@@ -167,6 +169,7 @@ fn code_of(error: &Error) -> c_int {
         Error::AccentOutOfRange { .. } => CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
         Error::InvalidSpread { .. } => CHIFF_ERROR_INVALID_SPREAD,
         Error::InvalidBoost { .. } => CHIFF_ERROR_INVALID_BOOST,
+        Error::InvalidVibrato { .. } => CHIFF_ERROR_INVALID_VIBRATO,
         Error::MissingData(_) => CHIFF_ERROR_MISSING_DATA,
         Error::Unsupported { .. } => CHIFF_ERROR_UNSUPPORTED,
         _ => CHIFF_ERROR_OTHER,
@@ -502,6 +505,13 @@ mod tests {
                 48_000,
                 CHIFF_ERROR_INVALID_SPREAD,
                 "offset at 1 negative or not before the end",
+            ),
+            (
+                c"{\"note\": {\"instrument\": {\"flute\": {\"vibrato\": 1.5}}, \"hz\": 440, \"length\": 1000}}"
+                    .to_owned(),
+                48_000,
+                CHIFF_ERROR_INVALID_VIBRATO,
+                "flute vibrato 1.5 not in 0..=1",
             ),
         ];
         for (json, rate, code, message) in failing {

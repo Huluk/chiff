@@ -166,6 +166,12 @@ struct Empty {}
 struct FluteJson {
     #[serde(default)]
     sound: FluteSoundJson,
+    #[serde(default = "full_vibrato")]
+    vibrato: f64,
+}
+
+fn full_vibrato() -> f64 {
+    Flute::default().vibrato
 }
 
 #[derive(Deserialize, Default)]
@@ -317,7 +323,7 @@ impl From<InstrumentJson> for Instrument {
                 Instrument::Guitar(built)
             }
             InstrumentJson::Flute(flute) => {
-                Instrument::Flute(Flute::default().sound(match flute.sound {
+                let sound = match flute.sound {
                     FluteSoundJson::Blend => FluteSound::Blend,
                     FluteSoundJson::Only(kind) => FluteSound::Only(match kind {
                         FluteKindJson::Bass => FluteKind::Bass,
@@ -325,7 +331,8 @@ impl From<InstrumentJson> for Instrument {
                         FluteKindJson::Concert => FluteKind::Concert,
                         FluteKindJson::Piccolo => FluteKind::Piccolo,
                     }),
-                }))
+                };
+                Instrument::Flute(Flute::default().sound(sound).vibrato(flute.vibrato))
             }
             InstrumentJson::Clarinet(Empty {}) => Instrument::Clarinet(Clarinet::default()),
             InstrumentJson::Claves(Empty {}) => Instrument::Claves(Claves::default()),
@@ -500,6 +507,17 @@ mod tests {
         for (json, sound) in cases {
             assert_eq!(parse(json).unwrap(), sound, "{json}");
         }
+        for (number, vibrato) in [("0", 0.0), ("0.25", 0.25), ("1", 1.0)] {
+            let json = format!(
+                r#"{{"note": {{"instrument": {{"flute": {{"vibrato": {number}}}}},
+                    "hz": 440, "length": 1}}}}"#
+            );
+            assert_eq!(
+                parse(&json).unwrap(),
+                note(Instrument::Flute(Flute::default().vibrato(vibrato))),
+                "{json}"
+            );
+        }
         for (name, kind) in [
             ("bass", FluteKind::Bass),
             ("concert", FluteKind::Concert),
@@ -530,7 +548,11 @@ mod tests {
         let expected = [
             Sound::Note(
                 Note::new(
-                    Instrument::Flute(Flute::default().sound(FluteSound::Only(FluteKind::Alto))),
+                    Instrument::Flute(
+                        Flute::default()
+                            .sound(FluteSound::Only(FluteKind::Alto))
+                            .vibrato(0.5),
+                    ),
                     440.0,
                     Micros(500_000),
                 )
@@ -577,7 +599,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_flute_sound_is_blend_and_null_is_refused() {
+    fn a_missing_flute_sound_or_vibrato_is_the_default_and_null_is_refused() {
         let flute = |sound: &str| {
             parse(&format!(
                 r#"{{"note": {{"instrument": {{"flute": {{{sound}}}}}, "hz": 440,
@@ -587,12 +609,13 @@ mod tests {
         assert_eq!(
             flute("").unwrap(),
             Sound::Note(Note::new(
-                Instrument::Flute(Flute::default().sound(FluteSound::Blend)),
+                Instrument::Flute(Flute::default().sound(FluteSound::Blend).vibrato(1.0)),
                 440.0,
                 Micros(1)
             ))
         );
         assert!(flute(r#""sound": null"#).is_err());
+        assert!(flute(r#""vibrato": null"#).is_err());
     }
 
     #[test]
