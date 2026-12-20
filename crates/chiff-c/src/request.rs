@@ -1,11 +1,12 @@
-//! The sound requested through the C interface, read from JSON.
+//! The sound requested through the C interface, read from JSON in the
+//! shape ARCHITECTURE.md §7 gives; keep the two in step (a test reads
+//! the examples there).
 //!
-//! The JSON follows the Rust types of `chiff` in serde's default
-//! representation: enums externally tagged (`{"Note": {..}}`, unit
-//! variants as strings), fields named as in Rust, lengths and offsets in
-//! whole microseconds. Fields a constructor takes are required; fields a
-//! setter sets may be left out and take the setter's default. Unknown
-//! fields are rejected.
+//! The JSON follows the Rust types of `chiff` in serde's externally
+//! tagged representation, every name in snake_case: `{"note": {..}}`,
+//! unit variants as strings, lengths and offsets in whole microseconds.
+//! Fields a constructor takes are required; fields a setter sets may be
+//! left out and take the setter's default. Unknown fields are refused.
 
 use chiff::{
     Accent, Chord, Clarinet, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
@@ -20,6 +21,7 @@ pub(crate) fn parse(json: &str) -> Result<Sound, serde_json::Error> {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum SoundJson {
     Note(NoteJson),
     Run(RunJson),
@@ -40,6 +42,7 @@ struct NoteJson {
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
+#[serde(rename_all = "snake_case")]
 enum OnsetJson {
     #[default]
     Natural,
@@ -58,6 +61,7 @@ struct RunJson {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum StepJson {
     Note(StepNoteJson),
     Rest(i64),
@@ -73,6 +77,7 @@ struct StepNoteJson {
 }
 
 #[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 enum JoinJson {
     #[default]
     Auto,
@@ -104,6 +109,7 @@ struct AccentJson {
 }
 
 #[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 enum DirectionJson {
     #[default]
     Rising,
@@ -111,6 +117,7 @@ enum DirectionJson {
 }
 
 #[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 enum SpreadJson {
     #[default]
     Natural,
@@ -118,6 +125,7 @@ enum SpreadJson {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum InstrumentJson {
     PlainTone(Empty),
     Piano(Empty),
@@ -140,6 +148,7 @@ struct FluteJson {
 }
 
 #[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 enum FluteSoundJson {
     #[default]
     Blend,
@@ -147,6 +156,7 @@ enum FluteSoundJson {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum FluteKindJson {
     Bass,
     Alto,
@@ -164,6 +174,7 @@ struct GuitarJson {
 }
 
 #[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
 enum GuitarStringsJson {
     #[default]
     Steel,
@@ -171,6 +182,7 @@ enum GuitarStringsJson {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
 enum GuitarAttackJson {
     Pick,
     Finger,
@@ -299,7 +311,7 @@ mod tests {
     fn reads_every_field_and_the_setters_defaults() {
         let cases = [
             (
-                r#"{"Note": {"instrument": {"PlainTone": {}}, "hz": 440.5, "length": 250000}}"#,
+                r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440.5, "length": 250000}}"#,
                 Sound::Note(Note::new(
                     Instrument::PlainTone(PlainTone::default()),
                     440.5,
@@ -307,9 +319,9 @@ mod tests {
                 )),
             ),
             (
-                r#"{"Note": {"instrument": {"Flute": {"sound": {"Only": "Alto"}}}, "hz": 0.1,
+                r#"{"note": {"instrument": {"flute": {"sound": {"only": "alto"}}}, "hz": 0.1,
                     "length": 1, "seed": 18446744073709551615,
-                    "onset": {"Tongued": {"attack_fraction": 0.3}}}}"#,
+                    "onset": {"tongued": {"attack_fraction": 0.3}}}}"#,
                 Sound::Note(
                     Note::new(
                         Instrument::Flute(
@@ -325,12 +337,12 @@ mod tests {
                 ),
             ),
             (
-                r#"{"Run": {"instrument": {"Clarinet": {}}, "seed": 7, "steps": [
-                    {"Note": {"hz": 220, "length": 100000}},
-                    {"Rest": 20000},
-                    {"Note": {"hz": 330, "length": 100000, "join": "Slur"}},
-                    {"Note": {"hz": 440, "length": 100000,
-                              "join": {"Onset": "Natural"}}}]}}"#,
+                r#"{"run": {"instrument": {"clarinet": {}}, "seed": 7, "steps": [
+                    {"note": {"hz": 220, "length": 100000}},
+                    {"rest": 20000},
+                    {"note": {"hz": 330, "length": 100000, "join": "slur"}},
+                    {"note": {"hz": 440, "length": 100000,
+                              "join": {"onset": "natural"}}}]}}"#,
                 Sound::Run(
                     Run::new(
                         Instrument::Clarinet(Clarinet::default()),
@@ -345,10 +357,10 @@ mod tests {
                 ),
             ),
             (
-                r#"{"Chord": {"instrument": {"Guitar": {"strings": "Nylon",
-                    "attack": "Pick"}}, "hz": [110, 220], "length": 2000000,
-                    "accent": {"index": 1, "boost_db": 3.5}, "direction": "Falling",
-                    "spread": {"Offsets": [10000, 0]}, "seed": 3}}"#,
+                r#"{"chord": {"instrument": {"guitar": {"strings": "nylon",
+                    "attack": "pick"}}, "hz": [110, 220], "length": 2000000,
+                    "accent": {"index": 1, "boost_db": 3.5}, "direction": "falling",
+                    "spread": {"offsets": [10000, 0]}, "seed": 3}}"#,
                 Sound::Chord(
                     Chord::new(
                         Instrument::Guitar(
@@ -366,7 +378,7 @@ mod tests {
                 ),
             ),
             (
-                r#"{"Chord": {"instrument": {"Harp": {}}, "hz": [], "length": 5}}"#,
+                r#"{"chord": {"instrument": {"harp": {}}, "hz": [], "length": 5}}"#,
                 Sound::Chord(Chord::new(
                     Instrument::Harp(Harp::default()),
                     vec![],
@@ -384,22 +396,22 @@ mod tests {
         let note = |instrument| Sound::Note(Note::new(instrument, 440.0, Micros(1)));
         let cases = [
             (
-                r#"{"Note": {"instrument": {"Piano": {}}, "hz": 440, "length": 1,
-                    "onset": "Natural"}}"#,
+                r#"{"note": {"instrument": {"piano": {}}, "hz": 440, "length": 1,
+                    "onset": "natural"}}"#,
                 note(Instrument::Piano(Piano::default())),
             ),
             (
-                r#"{"Note": {"instrument": {"Harpsichord": {}}, "hz": 440, "length": 1}}"#,
+                r#"{"note": {"instrument": {"harpsichord": {}}, "hz": 440, "length": 1}}"#,
                 note(Instrument::Harpsichord(Harpsichord::default())),
             ),
             (
-                r#"{"Note": {"instrument": {"Flute": {}}, "hz": 440, "length": 1}}"#,
+                r#"{"note": {"instrument": {"flute": {}}, "hz": 440, "length": 1}}"#,
                 note(Instrument::Flute(Flute::default())),
             ),
             (
-                r#"{"Run": {"instrument": {"Flute": {"sound": "Blend"}}, "steps": [
-                    {"Note": {"hz": 440, "length": 1,
-                    "join": {"Onset": {"Tongued": {"attack_fraction": 0.5}}}}}]}}"#,
+                r#"{"run": {"instrument": {"flute": {"sound": "blend"}}, "steps": [
+                    {"note": {"hz": 440, "length": 1,
+                    "join": {"onset": {"tongued": {"attack_fraction": 0.5}}}}}]}}"#,
                 Sound::Run(Run::new(
                     Instrument::Flute(Flute::default()),
                     vec![Step::joined(
@@ -412,9 +424,9 @@ mod tests {
                 )),
             ),
             (
-                r#"{"Chord": {"instrument": {"Guitar": {"strings": "Steel",
-                    "attack": "Finger"}}, "hz": [440], "length": 1, "accent": null,
-                    "direction": "Rising", "spread": "Natural"}}"#,
+                r#"{"chord": {"instrument": {"guitar": {"strings": "steel",
+                    "attack": "finger"}}, "hz": [440], "length": 1, "accent": null,
+                    "direction": "rising", "spread": "natural"}}"#,
                 Sound::Chord(Chord::new(
                     Instrument::Guitar(
                         Guitar::default()
@@ -426,7 +438,7 @@ mod tests {
                 )),
             ),
             (
-                r#"{"Chord": {"instrument": {"Guitar": {"attack": null}}, "hz": [440],
+                r#"{"chord": {"instrument": {"guitar": {"attack": null}}, "hz": [440],
                     "length": 1}}"#,
                 Sound::Chord(Chord::new(
                     Instrument::Guitar(Guitar::default()),
@@ -439,12 +451,12 @@ mod tests {
             assert_eq!(parse(json).unwrap(), sound, "{json}");
         }
         for (name, kind) in [
-            ("Bass", FluteKind::Bass),
-            ("Concert", FluteKind::Concert),
-            ("Piccolo", FluteKind::Piccolo),
+            ("bass", FluteKind::Bass),
+            ("concert", FluteKind::Concert),
+            ("piccolo", FluteKind::Piccolo),
         ] {
             let json = format!(
-                r#"{{"Note": {{"instrument": {{"Flute": {{"sound": {{"Only": "{name}"}}}}}},
+                r#"{{"note": {{"instrument": {{"flute": {{"sound": {{"only": "{name}"}}}}}},
                     "hz": 440, "length": 1}}}}"#
             );
             assert_eq!(
@@ -458,8 +470,63 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_examples_of_the_architecture_note() {
+        let note = include_str!("../../../ARCHITECTURE.md");
+        let section = &note[note.find("\n## 7.").unwrap()..];
+        let examples: Vec<Sound> = section
+            .split("```json\n")
+            .skip(1)
+            .map(|block| parse(&block[..block.find("```").unwrap()]).unwrap())
+            .collect();
+        let expected = [
+            Sound::Note(
+                Note::new(
+                    Instrument::Flute(Flute::default().sound(FluteSound::Only(FluteKind::Alto))),
+                    440.0,
+                    Micros(500_000),
+                )
+                .seed(7)
+                .onset(Onset::Tongued {
+                    attack_fraction: 0.5,
+                }),
+            ),
+            Sound::Run(
+                Run::new(
+                    Instrument::Clarinet(Clarinet::default()),
+                    vec![
+                        Step::note(220.0, Micros(250_000)),
+                        Step::rest(Micros(50_000)),
+                        Step::joined(246.94, Micros(250_000), Join::Slur),
+                        Step::joined(261.63, Micros(500_000), Join::Onset(Onset::Natural)),
+                    ],
+                )
+                .seed(1),
+            ),
+            Sound::Chord(
+                Chord::new(
+                    Instrument::Guitar(
+                        Guitar::default()
+                            .strings(GuitarStrings::Nylon)
+                            .attack(GuitarAttack::Finger),
+                    ),
+                    vec![98.0, 146.83, 196.0],
+                    Micros(2_000_000),
+                )
+                .accent(Accent::new(2, 3.0))
+                .direction(Direction::Falling)
+                .spread(Spread::Offsets(vec![
+                    Micros(40_000),
+                    Micros(20_000),
+                    Micros(0),
+                ])),
+            ),
+        ];
+        assert_eq!(examples, expected);
+    }
+
+    #[test]
     fn reads_hz_bit_exactly() {
-        let json = r#"{"Note": {"instrument": {"PlainTone": {}}, "hz": 1018.7052305878885,
+        let json = r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 1018.7052305878885,
             "length": 1}}"#;
         let Sound::Note(note) = parse(json).unwrap() else {
             panic!("not a note");
@@ -470,17 +537,20 @@ mod tests {
     #[test]
     fn rejects_unknown_and_missing_fields() {
         for json in [
-            r#"{"Note": {"instrument": {"PlainTone": {}}, "hz": 440, "length": 1, "gain": 2}}"#,
-            r#"{"Note": {"instrument": {"PlainTone": {"x": 1}}, "hz": 440, "length": 1}}"#,
-            r#"{"Note": {"instrument": "PlainTone", "hz": 440, "length": 1}}"#,
-            r#"{"Note": {"instrument": {"PlainTone": {}}, "hz": 440}}"#,
-            r#"{"Note": {"instrument": {"PlainTone": {}}, "hz": 440, "length": 1.5}}"#,
-            r#"{"Note": {"instrument": {"Flute": {}}, "hz": 440, "length": 1,
-                "onset": {"Tongued": {"attack_fraction": 0.5, "x": 1}}}}"#,
-            r#"{"Run": {"instrument": {"Flute": {}}, "steps": [{"Note": {"hz": 440,
-                "length": 1, "join": {"Onset": {"Tongued": {"attack_fraction": 0.5,
+            r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440, "length": 1, "gain": 2}}"#,
+            r#"{"note": {"instrument": {"plain_tone": {"x": 1}}, "hz": 440, "length": 1}}"#,
+            r#"{"note": {"instrument": "plain_tone", "hz": 440, "length": 1}}"#,
+            r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440}}"#,
+            r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440, "length": 1.5}}"#,
+            r#"{"note": {"instrument": {"flute": {}}, "hz": 440, "length": 1,
+                "onset": {"tongued": {"attack_fraction": 0.5, "x": 1}}}}"#,
+            r#"{"run": {"instrument": {"flute": {}}, "steps": [{"note": {"hz": 440,
+                "length": 1, "join": {"onset": {"tongued": {"attack_fraction": 0.5,
                 "x": 1}}}}}]}}"#,
-            r#"{"Note": {"instrument": {"Flute": {"sound": null}}, "hz": 440, "length": 1}}"#,
+            r#"{"Note": {"instrument": {"PlainTone": {}}, "hz": 440, "length": 1}}"#,
+            r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440, "length": 1},
+                "run": {"instrument": {"plain_tone": {}}, "steps": []}}"#,
+            r#"{"note": {"instrument": {"flute": {"sound": null}}, "hz": 440, "length": 1}}"#,
             "",
             "{",
         ] {

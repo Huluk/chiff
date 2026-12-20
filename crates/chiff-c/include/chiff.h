@@ -56,9 +56,10 @@ typedef struct ChiffSamples {
 /*
  * Renders the sound described by json at sample_rate into out.
  *
- * json is NUL-terminated UTF-8: the Sound of the Rust API as JSON, as
- * described in crates/chiff-c/src/request.rs (ARCHITECTURE.md, section 7).
- * The shape is not settled yet and may change.
+ * json is NUL-terminated UTF-8: the Sound of the Rust API as JSON, every
+ * name in snake_case, unknown fields refused, in the shape ARCHITECTURE.md,
+ * section 7 ("The C request"), gives with its grammar and examples.
+ * Whether JSON stays is decided before chiff-c is published.
  *
  * Returns CHIFF_OK on success, with out holding the samples (pass it to
  * chiff_free once done); a sound of no samples is held as none

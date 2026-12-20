@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn renders_as_the_rust_api_and_frees() {
         let (status, mut out) = render_c(
-            c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 261.6255653005986,
+            c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 261.6255653005986,
                 \"length\": 300000, \"seed\": 5}}",
             44_100,
         );
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn renders_an_empty_sound_as_no_samples() {
         let (status, mut out) = render_c(
-            c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 440, \"length\": 1}}",
+            c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 440, \"length\": 1}}",
             48_000,
         );
         assert_eq!(status, CHIFF_OK);
@@ -325,11 +325,11 @@ mod tests {
     fn fails_with_its_code_and_message_and_no_samples() {
         let note = |hz: &str, length: &str| {
             CString::new(format!(
-                "{{\"Note\": {{\"instrument\": {{\"PlainTone\": {{}}}}, \"hz\": {hz}, \"length\": {length}}}}}"
+                "{{\"note\": {{\"instrument\": {{\"plain_tone\": {{}}}}, \"hz\": {hz}, \"length\": {length}}}}}"
             ))
             .unwrap()
         };
-        let piano = c"{\"Note\": {\"instrument\": {\"Piano\": {}}, \"hz\": 440, \"length\": 1000}}";
+        let piano = c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440, \"length\": 1000}}";
         let failing = [
             (
                 c"".to_owned(),
@@ -344,7 +344,7 @@ mod tests {
                 "EOF while parsing",
             ),
             (
-                c"{\"Note\": {}}".to_owned(),
+                c"{\"note\": {}}".to_owned(),
                 48_000,
                 CHIFF_ERROR_BAD_JSON,
                 "missing field",
@@ -420,7 +420,7 @@ mod tests {
     #[test]
     fn cuts_the_last_error_at_a_character_and_clears_it_on_success() {
         let (status, _) = render_c(
-            c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 440, \"length\": 0}}",
+            c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 440, \"length\": 0}}",
             48_000,
         );
         assert_eq!(status, CHIFF_ERROR_INVALID_LENGTH);
@@ -433,7 +433,7 @@ mod tests {
         }
         assert_eq!(&buf[..18], b"invalid length 0 \0");
         let (status, mut out) = render_c(
-            c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 440, \"length\": 1000}}",
+            c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 440, \"length\": 1000}}",
             48_000,
         );
         assert_eq!(status, CHIFF_OK);
