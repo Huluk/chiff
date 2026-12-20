@@ -26,8 +26,11 @@ pub enum Error {
     /// An accent's boost that is not finite, or whose gain is not (above
     /// about 6165 dB).
     InvalidBoost { boost_db: f64 },
-    /// Offsets: at the offset that is negative or at or after the chord's
-    /// length; `None`: not one per note, or none of them 0.
+    /// At the first note, in the order of the chord's pitches as given,
+    /// whose offset is negative or at or after the chord's length: of
+    /// `Spread::Offsets`, or of the roll `Spread::Natural` plays (a chord
+    /// too short for its roll); `None`: offsets not one per note, or none
+    /// of them 0.
     InvalidSpread { at: Option<usize> },
     /// Data the sound needs was not given to the renderer.
     MissingData(DataSet),
