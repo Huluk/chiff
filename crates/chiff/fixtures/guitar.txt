@@ -1,5 +1,5 @@
-# Dart 3.14.3 VM on macos_arm64, Version 27.2.1 (Build 26B131), libm: libsystem_m; written by the chiff fixture script guitar.dart (Tontreffer f99fb482b).
-# Bit-exact on this platform only. seed: chiff's, which the guitar ignores (Tontreffer has none). attack -: none, the strings' chord attack (pick on steel, finger on nylon).
+# Dart 3.14.3 VM on macos_arm64, Version 27.2.1 (Build 26B131), libm: libsystem_m; written by the chiff fixture script guitar.dart (Tontreffer d90a3b618).
+# Bit-exact on this platform only. seed: chiff's (Tontreffer has none); every sound is Tontreffer's, chiff's at seed 0 (other seeds vary). attack -: none, the strings' chord attack (pick on steel, finger on nylon).
 # note rate steel|nylon pick|finger|- hz-bits micros seed full|hashed samples
 # chord rate steel|nylon pick|finger|- micros seed rising|falling accent-index|- boost-bits natural|offset,offset,.. hz-bits,hz-bits,.. full|hashed samples
 # offsets steel|nylon pick|finger|- rising|falling hz-bits,hz-bits,.. offset,offset,.. (natural, in the order of hz)
