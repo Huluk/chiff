@@ -6,7 +6,9 @@ use core::f64::consts::PI;
 use crate::math;
 use crate::random::{Random, seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
-use crate::synth::filters::{Biquad, butterworth, filter_in_place, magnitude_at, response_at};
+use crate::synth::filters::{
+    Biquad, butterworth, filter_in_place, magnitude_at, resonator, response_at,
+};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate};
 use crate::synth::white_noise;
 use crate::time::{Micros, samples_for};
@@ -43,7 +45,7 @@ impl Soundboard {
             let size = RESONANCE * (0.5 + 0.5 * random.next_double());
             let peak = size * if random.next_bool() { 1.0 } else { -1.0 };
             if hz < HIGHEST_PARTIAL * rate {
-                resonators.push(resonator(hz, hz / Q, sample_rate, peak));
+                resonators.push(resonator(hz, hz / Q, sample_rate, Some(peak)));
             }
         }
         let mut filters = vec![butterworth(LOWEST, sample_rate, true)];
@@ -108,22 +110,6 @@ impl Soundboard {
             filter_in_place(filter, &mut out);
         }
         out
-    }
-}
-
-/// A resonance at `hz` with `bandwidth` in Hz and a gain of about
-/// `peak` at `hz`.
-fn resonator(hz: f64, bandwidth: f64, sample_rate: u32, peak: f64) -> Biquad {
-    let rate = f64::from(sample_rate);
-    let r = math::exp(-PI * bandwidth / rate);
-    let theta = 2.0 * PI * hz / rate;
-    let (a1, a2) = (-2.0 * r * math::cos(theta), r * r);
-    Biquad {
-        b0: peak * (1.0 - r) * 2.0 * math::sin(theta),
-        b1: 0.0,
-        b2: 0.0,
-        a1,
-        a2,
     }
 }
 

@@ -30,6 +30,25 @@ pub(crate) fn butterworth(cutoff: f64, sample_rate: u32, high_pass: bool) -> Biq
     }
 }
 
+/// A resonance at `hz` with `bandwidth` in Hz: with a gain of about
+/// `peak` at `hz` if given, else of 1 at 0 Hz.
+pub(crate) fn resonator(hz: f64, bandwidth: f64, sample_rate: u32, peak: Option<f64>) -> Biquad {
+    let rate = f64::from(sample_rate);
+    let r = math::exp(-PI * bandwidth / rate);
+    let theta = 2.0 * PI * hz / rate;
+    let (a1, a2) = (-2.0 * r * math::cos(theta), r * r);
+    Biquad {
+        b0: match peak {
+            None => 1.0 + a1 + a2,
+            Some(peak) => peak * (1.0 - r) * 2.0 * math::sin(theta),
+        },
+        b1: 0.0,
+        b2: 0.0,
+        a1,
+        a2,
+    }
+}
+
 /// One-pole low-pass at `cutoff` Hz.
 pub(crate) fn one_pole_low_pass(cutoff: f64, sample_rate: u32) -> Biquad {
     let k = 1.0 - math::exp(-2.0 * PI * cutoff / f64::from(sample_rate));
