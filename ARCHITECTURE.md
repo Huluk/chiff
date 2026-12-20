@@ -413,9 +413,20 @@ reading files at run time (I/O).
 
 - **C ABI** in `crates/chiff-c` (cdylib + staticlib): `chiff_render(json,
   rate, data*, out*)`, the `Sound` as JSON (serde only in this crate), f32
-  out, header written by hand. `chiff` itself has no dependencies and no
+  out, header written by hand. It returns 0 or an error code, one per
+  kind of `Error` and per failure of the C layer, numbered in `chiff.h`
+  and fixed from the first release; `chiff_last_error(buf, cap)` copies
+  the calling thread's last message into the caller's buffer. `chiff` itself has no dependencies and no
   `unsafe`. Language bindings (Python, JS, a CLI) wrap the Rust API or
   the C ABI later.
 - **Tests**: unit tests per shared piece; golden sounds per instrument
   compared at 2^-20 (−120 dBFS), as libm may differ by an ulp across
   platforms; `cargo fmt --check`, clippy, `cargo deny check licenses`.
+
+The header `crates/chiff-c/include/chiff.h` is written by hand. A test
+checks it against the Rust code: every error code the header defines is
+in the Rust list under the same name and number, and every code in the
+list is defined in the header. When the C surface grows, cbindgen can
+write the header instead: run by hand, a dependency of no crate, with a
+CI step that regenerates the header and fails on any difference from
+the one checked in.

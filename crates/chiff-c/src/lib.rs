@@ -3,11 +3,13 @@
 //! `include/chiff.h` declares these functions for C; it is written by
 //! hand and must be kept in step with this file.
 
+use std::any::Any;
+use std::cell::RefCell;
 use std::ffi::{CStr, c_char, c_int};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
-use chiff::Renderer;
+use chiff::{Error, Renderer};
 
 mod request;
 
@@ -26,18 +28,60 @@ pub struct ChiffSamples {
     pub len: usize,
 }
 
-const OK: c_int = 0;
-const FAILED: c_int = 1;
+macro_rules! codes {
+    ($($(#[$doc:meta])* $name:ident = $value:literal,)*) => {
+        $($(#[$doc])* const $name: c_int = $value;)*
+        /// Every code with its name in `include/chiff.h`.
+        #[cfg(test)]
+        const CODES: &[(&str, c_int)] = &[$((stringify!($name), $name)),*];
+    };
+}
+
+codes! {
+    CHIFF_OK = 0,
+    /// `json` or `out` is null.
+    CHIFF_ERROR_NULL_ARGUMENT = 1,
+    /// `data` is not null; no data exists yet.
+    CHIFF_ERROR_DATA_NOT_NULL = 2,
+    CHIFF_ERROR_INVALID_UTF8 = 3,
+    /// Not JSON, or not a request of the shape ARCHITECTURE.md §7 gives.
+    CHIFF_ERROR_BAD_JSON = 4,
+    /// chiff panicked: a bug.
+    CHIFF_ERROR_PANIC = 5,
+    CHIFF_ERROR_INVALID_SAMPLE_RATE = 6,
+    CHIFF_ERROR_INVALID_PITCH = 7,
+    CHIFF_ERROR_INVALID_LENGTH = 8,
+    CHIFF_ERROR_INVALID_ONSET = 9,
+    CHIFF_ERROR_ACCENT_OUT_OF_RANGE = 10,
+    CHIFF_ERROR_INVALID_SPREAD = 11,
+    CHIFF_ERROR_MISSING_DATA = 12,
+    CHIFF_ERROR_UNSUPPORTED = 13,
+    /// An error of a newer chiff that this interface has no code for yet.
+    CHIFF_ERROR_OTHER = 14,
+}
+
+/// A failed call: its code and message.
+struct Failure(c_int, String);
+
+thread_local! {
+    static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+fn fail(code: c_int, message: String) -> c_int {
+    LAST_ERROR.with_borrow_mut(|last| *last = message);
+    code
+}
 
 /// Renders the sound described by `json` at `sample_rate` into `out`.
 ///
-/// Returns 0 on success, with `out` holding the sound's samples, which
-/// the caller passes to `chiff_free` once done with them; a sound of no
-/// samples is held as none: a null `samples` field and a `len` of 0.
-/// Returns a non-zero value if `json` or `out` is null, if `data` is not
-/// null (it is not read), if the request cannot be read or if the sound
-/// cannot be rendered (an error of `chiff`); `out`, where not null, then
-/// holds no samples.
+/// Returns `CHIFF_OK` (0) on success, with `out` holding the sound's
+/// samples, which the caller passes to `chiff_free` once done with them;
+/// a sound of no samples is held as none: a null `samples` field and a
+/// `len` of 0. Returns one of the error codes above if `json` or `out`
+/// is null, if `data` is not null (it is not read), if the request
+/// cannot be read or if the sound cannot be rendered (an error of
+/// `chiff`); `out`, where not null, then holds no samples. Every call
+/// sets this thread's last error message: empty on success.
 ///
 /// # Safety
 ///
@@ -53,7 +97,7 @@ pub unsafe extern "C" fn chiff_render(
     out: *mut ChiffSamples,
 ) -> c_int {
     if out.is_null() {
-        return FAILED;
+        return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
     }
     // SAFETY: out is not null and writable, by the contract above.
     unsafe {
@@ -62,29 +106,94 @@ pub unsafe extern "C" fn chiff_render(
             len: 0,
         });
     }
-    if json.is_null() || !data.is_null() {
-        return FAILED;
+    if json.is_null() {
+        return fail(CHIFF_ERROR_NULL_ARGUMENT, "json is NULL".into());
+    }
+    if !data.is_null() {
+        return fail(
+            CHIFF_ERROR_DATA_NOT_NULL,
+            "data is not NULL; no data exists yet".into(),
+        );
     }
     // SAFETY: json is not null and NUL-terminated, by the contract above.
     let json = unsafe { CStr::from_ptr(json) };
-    let rendered = catch_unwind(AssertUnwindSafe(|| render(json, sample_rate)));
-    let Ok(Some(samples)) = rendered else {
-        return FAILED;
+    let samples = match catch_unwind(AssertUnwindSafe(|| render(json, sample_rate))) {
+        Ok(Ok(samples)) => samples,
+        Ok(Err(Failure(code, message))) => return fail(code, message),
+        Err(panic) => return fail(CHIFF_ERROR_PANIC, panic_message(panic.as_ref())),
     };
+    LAST_ERROR.with_borrow_mut(String::clear);
     if samples.is_empty() {
-        return OK;
+        return CHIFF_OK;
     }
     let len = samples.len();
     let samples = Box::into_raw(samples.into_boxed_slice()).cast::<f32>();
     // SAFETY: as above.
     unsafe { out.write(ChiffSamples { samples, len }) };
-    OK
+    CHIFF_OK
 }
 
-fn render(json: &CStr, sample_rate: u32) -> Option<Vec<f32>> {
-    let sound = request::parse(json.to_str().ok()?).ok()?;
-    let samples = Renderer::new(sample_rate).ok()?.render(&sound).ok()?;
-    Some(samples.samples)
+fn render(json: &CStr, sample_rate: u32) -> Result<Vec<f32>, Failure> {
+    let json = json
+        .to_str()
+        .map_err(|e| Failure(CHIFF_ERROR_INVALID_UTF8, e.to_string()))?;
+    let sound = request::parse(json).map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, e.to_string()))?;
+    let samples = Renderer::new(sample_rate)
+        .and_then(|mut renderer| renderer.render(&sound))
+        .map_err(|e| Failure(code_of(&e), e.to_string()))?;
+    Ok(samples.samples)
+}
+
+fn code_of(error: &Error) -> c_int {
+    match error {
+        Error::InvalidSampleRate(_) => CHIFF_ERROR_INVALID_SAMPLE_RATE,
+        Error::InvalidPitch { .. } => CHIFF_ERROR_INVALID_PITCH,
+        Error::InvalidLength { .. } => CHIFF_ERROR_INVALID_LENGTH,
+        Error::InvalidOnset { .. } => CHIFF_ERROR_INVALID_ONSET,
+        Error::AccentOutOfRange { .. } => CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
+        Error::InvalidSpread { .. } => CHIFF_ERROR_INVALID_SPREAD,
+        Error::MissingData(_) => CHIFF_ERROR_MISSING_DATA,
+        Error::Unsupported { .. } => CHIFF_ERROR_UNSUPPORTED,
+        _ => CHIFF_ERROR_OTHER,
+    }
+}
+
+fn panic_message(panic: &(dyn Any + Send)) -> String {
+    let what = panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("no message");
+    format!("chiff panicked: {what}")
+}
+
+/// Copies this thread's last error message into `buf`, NUL-terminated,
+/// cut to at most `cap - 1` bytes at a character boundary; writes
+/// nothing if `buf` is null or `cap` is 0. Returns the message's whole
+/// length in bytes, without the NUL (saturating at `c_int::MAX`): the
+/// message was cut if that is `cap` or more. The message is UTF-8, empty
+/// if the thread's last `chiff_render` succeeded or none ran.
+///
+/// # Safety
+///
+/// `buf` is null or points to `cap` bytes writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_last_error(buf: *mut c_char, cap: usize) -> c_int {
+    LAST_ERROR.with_borrow(|message| {
+        if !buf.is_null() && cap > 0 {
+            let mut len = message.len().min(cap - 1);
+            while !message.is_char_boundary(len) {
+                len -= 1;
+            }
+            // SAFETY: buf holds cap > len bytes, by the contract above, and
+            // does not overlap the thread's own message.
+            unsafe {
+                ptr::copy_nonoverlapping(message.as_ptr().cast::<c_char>(), buf, len);
+                buf.add(len).write(0);
+            }
+        }
+        c_int::try_from(message.len()).unwrap_or(c_int::MAX)
+    })
 }
 
 /// Frees the samples `chiff_render` put into `samples` and sets it to
@@ -127,6 +236,8 @@ pub unsafe extern "C" fn chiff_free(samples: *mut ChiffSamples) {
 mod tests {
     use super::*;
     use chiff::{Instrument, Micros, Note, PlainTone, Sound};
+    use std::collections::BTreeMap;
+    use std::ffi::CString;
 
     fn render_c(json: &CStr, sample_rate: u32) -> (c_int, ChiffSamples) {
         let mut out = ChiffSamples {
@@ -157,7 +268,7 @@ mod tests {
             ))
             .unwrap()
             .samples;
-        assert_eq!(status, OK);
+        assert_eq!(status, CHIFF_OK);
         assert!(!expected.is_empty());
         // SAFETY: a successful render's samples and length.
         let got = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
@@ -179,7 +290,7 @@ mod tests {
             c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 440, \"length\": 1}}",
             48_000,
         );
-        assert_eq!(status, OK);
+        assert_eq!(status, CHIFF_OK);
         assert!(out.samples.is_null() && out.len == 0);
         // SAFETY: what the render put there.
         unsafe { chiff_free(&mut out) };
@@ -197,49 +308,196 @@ mod tests {
         assert_eq!(held.len, 7);
     }
 
+    fn last_error() -> String {
+        // SAFETY: a null buffer, so nothing is written.
+        let len = unsafe { chiff_last_error(ptr::null_mut(), 5) };
+        let mut buf = vec![1_u8; usize::try_from(len).unwrap() + 1];
+        // SAFETY: a local of buf.len() bytes.
+        assert_eq!(
+            unsafe { chiff_last_error(buf.as_mut_ptr().cast(), buf.len()) },
+            len
+        );
+        let message = CStr::from_bytes_with_nul(&buf).unwrap();
+        message.to_str().unwrap().to_owned()
+    }
+
     #[test]
-    fn fails_with_no_samples() {
-        let tone =
-            c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 440, \"length\": 1000}}";
+    fn fails_with_its_code_and_message_and_no_samples() {
+        let note = |hz: &str, length: &str| {
+            CString::new(format!(
+                "{{\"Note\": {{\"instrument\": {{\"PlainTone\": {{}}}}, \"hz\": {hz}, \"length\": {length}}}}}"
+            ))
+            .unwrap()
+        };
+        let piano = c"{\"Note\": {\"instrument\": {\"Piano\": {}}, \"hz\": 440, \"length\": 1000}}";
         let failing = [
-            (c"", 48_000),
-            (c"{", 48_000),
-            (c"{\"Note\": {}}", 48_000),
             (
-                c"{\"Note\": {\"instrument\": {\"Piano\": {}}, \"hz\": 440, \"length\": 1000}}",
+                c"".to_owned(),
                 48_000,
+                CHIFF_ERROR_BAD_JSON,
+                "EOF while parsing",
             ),
-            (c"\xff", 48_000),
-            (tone, 4_000),
             (
-                c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 30000, \"length\": 1000}}",
+                c"{".to_owned(),
                 48_000,
+                CHIFF_ERROR_BAD_JSON,
+                "EOF while parsing",
+            ),
+            (
+                c"{\"Note\": {}}".to_owned(),
+                48_000,
+                CHIFF_ERROR_BAD_JSON,
+                "missing field",
+            ),
+            (
+                c"\xff".to_owned(),
+                48_000,
+                CHIFF_ERROR_INVALID_UTF8,
+                "invalid utf-8",
+            ),
+            (
+                note("440", "1000"),
+                4_000,
+                CHIFF_ERROR_INVALID_SAMPLE_RATE,
+                "sample rate 4000 Hz outside 8000..=192000",
+            ),
+            (
+                note("30000", "1000"),
+                48_000,
+                CHIFF_ERROR_INVALID_PITCH,
+                "invalid pitch 30000 Hz",
+            ),
+            (
+                note("440", "0"),
+                48_000,
+                CHIFF_ERROR_INVALID_LENGTH,
+                "invalid length 0 µs",
+            ),
+            (
+                piano.to_owned(),
+                48_000,
+                CHIFF_ERROR_UNSUPPORTED,
+                "Note not supported on Piano",
             ),
         ];
-        for (json, rate) in failing {
-            let (status, out) = render_c(json, rate);
-            assert_ne!(status, OK, "{json:?}");
+        for (json, rate, code, message) in failing {
+            let (status, out) = render_c(&json, rate);
+            assert_eq!(status, code, "{json:?}");
+            assert!(last_error().contains(message), "{json:?}: {}", last_error());
             assert!(out.samples.is_null() && out.len == 0, "{json:?}");
         }
         let sentinel = || ChiffSamples {
             samples: ptr::dangling_mut(),
             len: 7,
         };
-        let mut out = sentinel();
+        let tone = note("440", "1000");
         let data = ptr::dangling::<ChiffData>();
+        let mut out = sentinel();
         // SAFETY: null json or a non-null data pointer are rejected before
         // either is read; out is a local; a null out is rejected.
         unsafe {
-            assert_ne!(chiff_render(ptr::null(), 48_000, ptr::null(), &mut out), OK);
+            assert_eq!(
+                chiff_render(ptr::null(), 48_000, ptr::null(), &mut out),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            assert_eq!(last_error(), "json is NULL");
             assert!(out.samples.is_null() && out.len == 0);
             out = sentinel();
-            assert_ne!(chiff_render(tone.as_ptr(), 48_000, data, &mut out), OK);
+            assert_eq!(
+                chiff_render(tone.as_ptr(), 48_000, data, &mut out),
+                CHIFF_ERROR_DATA_NOT_NULL
+            );
+            assert_eq!(last_error(), "data is not NULL; no data exists yet");
             assert!(out.samples.is_null() && out.len == 0);
-            assert_ne!(
+            assert_eq!(
                 chiff_render(tone.as_ptr(), 48_000, ptr::null(), ptr::null_mut()),
-                OK
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            assert_eq!(last_error(), "out is NULL");
+        }
+    }
+
+    #[test]
+    fn cuts_the_last_error_at_a_character_and_clears_it_on_success() {
+        let (status, _) = render_c(
+            c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 440, \"length\": 0}}",
+            48_000,
+        );
+        assert_eq!(status, CHIFF_ERROR_INVALID_LENGTH);
+        let mut buf = [1_u8; 19];
+        // SAFETY: locals of the given sizes.
+        unsafe {
+            assert_eq!(chiff_last_error(buf.as_mut_ptr().cast(), 0), 20);
+            assert_eq!(buf, [1; 19]);
+            assert_eq!(chiff_last_error(buf.as_mut_ptr().cast(), 19), 20);
+        }
+        assert_eq!(&buf[..18], b"invalid length 0 \0");
+        let (status, mut out) = render_c(
+            c"{\"Note\": {\"instrument\": {\"PlainTone\": {}}, \"hz\": 440, \"length\": 1000}}",
+            48_000,
+        );
+        assert_eq!(status, CHIFF_OK);
+        assert_eq!(last_error(), "");
+        // SAFETY: what the render put there.
+        unsafe { chiff_free(&mut out) };
+    }
+
+    #[test]
+    fn codes_the_errors_not_reachable_yet() {
+        let cases = [
+            (
+                Error::InvalidOnset {
+                    attack_fraction: 2.0,
+                    at: None,
+                },
+                CHIFF_ERROR_INVALID_ONSET,
+            ),
+            (
+                Error::AccentOutOfRange { index: 2, notes: 2 },
+                CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
+            ),
+            (
+                Error::InvalidSpread { at: None },
+                CHIFF_ERROR_INVALID_SPREAD,
+            ),
+        ];
+        for (error, code) in cases {
+            assert_eq!(code_of(&error), code, "{error:?}");
+        }
+    }
+
+    #[test]
+    fn the_header_defines_the_codes() {
+        let is_code = |word: &str| {
+            word == "CHIFF_OK"
+                || word
+                    .strip_prefix("CHIFF_ERROR_")
+                    .is_some_and(|s| !s.is_empty())
+        };
+        let header = include_str!("../include/chiff.h");
+        let mut defined = BTreeMap::new();
+        for line in header.lines() {
+            let Some(definition) = line.strip_prefix("#define ") else {
+                continue;
+            };
+            let words: Vec<_> = definition.split_whitespace().collect();
+            if !is_code(words[0]) {
+                continue;
+            }
+            let [name, value] = words[..] else {
+                panic!("not a code's definition: {line}");
+            };
+            let value: c_int = value.parse().expect(line);
+            assert_eq!(defined.insert(name, value), None, "{name} twice");
+        }
+        for word in header.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')) {
+            assert!(
+                !is_code(word) || defined.contains_key(word),
+                "{word} undefined"
             );
         }
+        let table: BTreeMap<_, _> = CODES.iter().copied().collect();
+        assert_eq!(defined, table);
     }
 
     #[test]
