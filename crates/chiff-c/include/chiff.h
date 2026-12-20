@@ -25,8 +25,8 @@ extern "C" {
 #define CHIFF_ERROR_DATA_NOT_NULL 2
 /* json is not UTF-8. */
 #define CHIFF_ERROR_INVALID_UTF8 3
-/* json is not JSON, or not a request of the shape ARCHITECTURE.md,
- * section 7, gives. */
+/* json is not JSON, or not a request of the shape doc/c-interface.md
+ * gives. */
 #define CHIFF_ERROR_BAD_JSON 4
 /* chiff panicked: a bug. */
 #define CHIFF_ERROR_PANIC 5
@@ -59,8 +59,8 @@ typedef struct ChiffSamples {
  * Renders the sound described by json at sample_rate into out.
  *
  * json is NUL-terminated UTF-8: the Sound of the Rust API as JSON, every
- * name in snake_case, unknown fields refused, in the shape ARCHITECTURE.md,
- * section 7 ("The C request"), gives with its grammar and examples.
+ * name in snake_case, unknown fields refused, in the shape
+ * doc/c-interface.md ("The request") gives with its grammar and examples.
  * Whether JSON stays is decided before chiff-c is published.
  *
  * Returns CHIFF_OK on success, with out holding the samples (pass it to

@@ -1,7 +1,8 @@
 # chiff-c
 
 The C interface to chiff: `include/chiff.h`, built as a static and a
-dynamic library.
+dynamic library. The functions, error codes and the JSON request are
+described in [doc/c-interface.md](../../doc/c-interface.md).
 
 ## Licence
 
