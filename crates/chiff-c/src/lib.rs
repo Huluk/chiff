@@ -250,7 +250,7 @@ pub unsafe extern "C" fn chiff_free(samples: *mut ChiffSamples) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chiff::{Accent, Chord, Harp, Instrument, Micros, Note, PlainTone, Sound};
+    use chiff::{Accent, Chord, Harp, Instrument, Micros, Note, Piano, PlainTone, Sound};
     use std::collections::BTreeMap;
     use std::ffi::CString;
     use std::panic::{self, PanicHookInfo};
@@ -321,6 +321,14 @@ mod tests {
             (
                 c"{\"note\": {\"instrument\": {\"harp\": {}}, \"hz\": 440, \"length\": 30000}}",
                 Sound::Note(Note::new(harp(), 440.0, Micros(30_000))),
+            ),
+            (
+                c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 220, \"length\": 30000}}",
+                Sound::Note(Note::new(
+                    Instrument::Piano(Piano::default()),
+                    220.0,
+                    Micros(30_000),
+                )),
             ),
             (
                 c"{\"chord\": {\"instrument\": {\"harp\": {}}, \"hz\": [220, 330],
@@ -400,7 +408,8 @@ mod tests {
             ))
             .unwrap()
         };
-        let piano = c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440, \"length\": 1000}}";
+        let harpsichord =
+            c"{\"note\": {\"instrument\": {\"harpsichord\": {}}, \"hz\": 440, \"length\": 1000}}";
         let chord = |rest: &str| {
             CString::new(format!(
                 "{{\"chord\": {{\"instrument\": {{\"harp\": {{}}}}, \"length\": 1000, {rest}}}}}"
@@ -451,10 +460,10 @@ mod tests {
                 "invalid length 0 µs",
             ),
             (
-                piano.to_owned(),
+                harpsichord.to_owned(),
                 48_000,
                 CHIFF_ERROR_UNSUPPORTED,
-                "Note not supported on Piano",
+                "Note not supported on Harpsichord",
             ),
             (
                 chord("\"hz\": [220, 330], \"accent\": {\"index\": 2, \"boost_db\": 0}"),

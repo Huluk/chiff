@@ -2,7 +2,7 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
-use crate::instrument::{flute, harp, plain_tone};
+use crate::instrument::{flute, harp, piano, plain_tone};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
 use crate::time::Micros;
 
@@ -109,6 +109,17 @@ impl Renderer {
                     Ok(plain_tone::render(
                         note.hz,
                         note.length,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
+                Instrument::Piano(_) => {
+                    self.check_note(note)?;
+                    Ok(piano::render_note(
+                        note.hz,
+                        note.length,
+                        note.seed,
                         self.sample_rate,
                         &mut self.scratch,
                         out,
@@ -229,8 +240,9 @@ impl Renderer {
         let renders = match instrument.kind() {
             // Below half the sample rate.
             InstrumentKind::PlainTone => below(plain_tone::pitch_limit(self.sample_rate)),
-            // Below half the sample rate.
-            InstrumentKind::Piano => below(half_rate),
+            // From 1 Hz, below 0.45 of the rate it renders at, with its
+            // struck string's first partial kept.
+            InstrumentKind::Piano => piano::renders(hz, self.sample_rate),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
             InstrumentKind::Harp => harp::renders(hz, self.sample_rate),
@@ -374,6 +386,7 @@ mod tests {
         let mut renderer = Renderer::new(48_000).unwrap();
         let mut out = vec![0.5];
         let piano = Instrument::Piano(Piano::default());
+        let harpsichord = Instrument::Harpsichord(Harpsichord::default());
         let plain_tone = Instrument::PlainTone(PlainTone::default());
         let note = |hz, micros| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(micros)));
         let unsupported = |instrument, what| Error::Unsupported { instrument, what };
@@ -411,8 +424,8 @@ mod tests {
         };
         let cases = [
             (
-                Sound::Note(Note::new(piano.clone(), 440.0, Micros(1000))),
-                unsupported(InstrumentKind::Piano, Capability::Note),
+                Sound::Note(Note::new(harpsichord, 440.0, Micros(1000))),
+                unsupported(InstrumentKind::Harpsichord, Capability::Note),
             ),
             (
                 Sound::Run(Run::new(piano, vec![Step::note(440.0, Micros(1000))])),

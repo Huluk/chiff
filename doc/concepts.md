@@ -98,7 +98,7 @@ its sound faded out within it:
 | Plain tone | ends at the length: a 20 ms raised-cosine fade within it |
 | Harp | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Guitar | ends at the length, as the harp: 80 ms fade within it |
-| Piano | ends at the length: the ringing strings faded over 80 ms within it |
+| Piano | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Harpsichord | ends at the length: 80 ms fade within it |
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
 | Flute | the tone ends at the length, faded over 80 ms within it; its breath fades from there to 70 ms past the length, so its samples are 70 ms longer |
@@ -118,7 +118,9 @@ chord of no pitches still fail, as they name notes it does not have.
 The seed varies a sound's random parts (breath, flutter, noise, strum
 unevenness). They also depend on the pitch, so two pitches with one
 seed still differ; a model without random parts ignores the seed (the
-plain tone, the [harp](instruments/harp.md#seed)). The default seed is 0.
+plain tone, the [harp](instruments/harp.md#seed)); the piano's seed
+varies only the knock of its action ([piano](instruments/piano.md#seed)).
+The default seed is 0.
 
 - The same chiff build, target and input give the same samples, bit for
   bit.

@@ -42,10 +42,9 @@ pub(crate) fn one_pole_low_pass(cutoff: f64, sample_rate: u32) -> Biquad {
     }
 }
 
-/// The magnitude of `filter`'s response at `hz`: the length of its
-/// complex response.
+/// The complex response of `filter` at `hz`, real and imaginary part.
 // parity: 7
-pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
+pub(crate) fn response_at(filter: Biquad, hz: f64, sample_rate: u32) -> (f64, f64) {
     let w = 2.0 * PI * hz / f64::from(sample_rate);
     let (c1, s1) = (math::cos(w), math::sin(w));
     let (c2, s2) = (math::cos(2.0 * w), math::sin(2.0 * w));
@@ -53,7 +52,14 @@ pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
     let (nr, ni) = (b0 + b1 * c1 + b2 * c2, -b1 * s1 - b2 * s2);
     let (dr, di) = (1.0 + a1 * c1 + a2 * c2, -a1 * s1 - a2 * s2);
     let d = dr * dr + di * di;
-    let (re, im) = ((nr * dr + ni * di) / d, (ni * dr - nr * di) / d);
+    ((nr * dr + ni * di) / d, (ni * dr - nr * di) / d)
+}
+
+/// The magnitude of `filter`'s response at `hz`, the length of
+/// [`response_at`].
+// parity: 7
+pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
+    let (re, im) = response_at(filter, hz, sample_rate);
     math::sqrt(re * re + im * im)
 }
 

@@ -19,3 +19,9 @@ Recordings that values in chiff were fitted to.
   the crossfades of slurred ones in a run to URMP (CC0) and the AMT
   flute set, J. Agullo Cantos, Zenodo doi 10.5281/zenodo.1408985,
   CC BY 4.0.
+- Piano (`crates/chiff/src/instrument/piano/`): the radiation of the
+  soundboard, the decay times, the voicing, the unison, the swell and
+  the knock of the action, fitted in Tontreffer to the Steinway B of the
+  University of Iowa Musical Instrument Samples, Lawrence Fritts,
+  Electronic Music Studios, University of Iowa, free to use without
+  restrictions, <https://theremin.music.uiowa.edu/MIS.html>.

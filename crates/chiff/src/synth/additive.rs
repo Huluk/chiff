@@ -24,7 +24,7 @@ const TONE_CONTROL_RATE: u32 = 200;
 const FAST_CONTROL_RATE: f64 = 1000.0;
 
 /// Partials more than 90 dB below the loudest are left out, as inaudible.
-const INAUDIBLE: f64 = 3.1622776601683794e-5;
+pub(crate) const INAUDIBLE: f64 = 3.1622776601683794e-5;
 
 /// How much longer than its reference a tone is rendered at least, so
 /// that its levels between control points near the reference's end are
