@@ -12,7 +12,7 @@ use crate::math::{self, note_of};
 use crate::renderer::Scratch;
 use crate::signal::{amplitude_db, from_db};
 use crate::synth::additive::{
-    BreathOnset, FastFlutter, GatedBreath, PartialPulsing, Swing, Tone, bloom_band,
+    Breath, BreathOnset, FastFlutter, GatedBreath, PartialPulsing, Swing, Tone, bloom_band,
     bloom_envelopes, synthesize_tone,
 };
 use crate::synth::curve::{Curve, HarmonicCurve, SILENT, curve_at, harmonic_curve_at};
@@ -600,7 +600,7 @@ pub(crate) fn render_note(
         fast_flutter: Some(fast_flutter_at(hz)),
         pulsing: Some(pulsing_at(hz, cents)),
         envelopes: Some(envelopes),
-        breath: Some(breath_at(hz, cents, alone)),
+        breath: Some(Breath::Gated(breath_at(hz, cents, alone))),
         vibrato: Some(vibrato_at(hz, cents, alone)),
         seed,
         reference: Some(REFERENCE),

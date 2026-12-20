@@ -12,7 +12,7 @@ the highest pitches are in [one table](#highest-pitch).
 | [Harpsichord](harpsichord.md) | notes | rendered |
 | [Guitar](guitar.md) | notes, strummed chords | rendered |
 | [Flute](flute.md) | notes, runs | rendered |
-| [Clarinet](clarinet.md) | notes, runs | first version |
+| [Clarinet](clarinet.md) | notes, runs | rendered |
 | [Organ](organ.md) | | later version |
 | [Claves](claves.md) | hits | rendered, not in the first version |
 | [Metronome](metronome.md) | hits | rendered, not in the first version |

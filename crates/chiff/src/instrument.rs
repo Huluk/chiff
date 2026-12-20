@@ -1,5 +1,6 @@
 use core::ops::RangeInclusive;
 
+pub(crate) mod clarinet;
 pub(crate) mod claves;
 pub(crate) mod flute;
 pub(crate) mod guitar;
@@ -95,7 +96,12 @@ pub struct Harp {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Harpsichord {}
 
-/// The clarinet. No options yet.
+/// The clarinet: a B♭ clarinet, a bass clarinet below D3, its breath
+/// heard with it. No options. A note ends at its length, its tone and
+/// breath faded out over the last 60 ms of it; a run ends at its length,
+/// each note fading out over 50 ms where the next step begins, or, before
+/// a slurred note, over the slur's crossfade of 20 ms below A4 and 50 ms
+/// from A4, which ends after that note starts.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Clarinet {}
@@ -294,7 +300,7 @@ impl Instrument {
                 | (InstrumentKind::Piano, Capability::Note)
                 | (InstrumentKind::Harp, Capability::Note | Capability::Chord)
                 | (
-                    InstrumentKind::Flute,
+                    InstrumentKind::Flute | InstrumentKind::Clarinet,
                     Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
                 )
                 | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
@@ -318,9 +324,9 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Guitar
         | InstrumentKind::Harpsichord
         | InstrumentKind::Claves
-        | InstrumentKind::Metronome => 1,
+        | InstrumentKind::Metronome
+        | InstrumentKind::Clarinet => 1,
         InstrumentKind::Flute => 2,
-        InstrumentKind::Clarinet => 0,
     }
 }
 
@@ -329,7 +335,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_all_but_the_clarinet_so_far() {
+    fn renders_every_instrument() {
         let all = [
             (
                 Instrument::PlainTone(PlainTone::default()),
@@ -370,27 +376,18 @@ mod tests {
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
             let percussion = matches!(kind, InstrumentKind::Claves | InstrumentKind::Metronome);
-            let (plain_tone, piano, harp, flute, guitar, harpsichord) = (
-                kind == InstrumentKind::PlainTone,
-                kind == InstrumentKind::Piano,
-                kind == InstrumentKind::Harp,
-                kind == InstrumentKind::Flute,
-                kind == InstrumentKind::Guitar,
-                kind == InstrumentKind::Harpsichord,
-            );
+            let wind = matches!(kind, InstrumentKind::Flute | InstrumentKind::Clarinet);
+            let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
             assert_eq!(
                 revision(kind),
-                u32::from(plain_tone || piano || harp || guitar || harpsichord || percussion)
-                    + 2 * u32::from(flute),
+                1 + u32::from(kind == InstrumentKind::Flute),
                 "{kind:?}"
             );
             for what in capabilities {
                 let supported = match what {
-                    Capability::Note => {
-                        plain_tone || piano || harp || flute || guitar || harpsichord
-                    }
+                    Capability::Note => !percussion,
                     Capability::Chord => harp || guitar,
-                    Capability::Run | Capability::Tongued | Capability::Slur => flute,
+                    Capability::Run | Capability::Tongued | Capability::Slur => wind,
                     Capability::Hit => percussion,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");

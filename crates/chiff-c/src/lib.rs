@@ -432,7 +432,7 @@ mod tests {
             .unwrap()
         };
         let clarinet =
-            c"{\"note\": {\"instrument\": {\"clarinet\": {}}, \"hz\": 440, \"length\": 1000}}";
+            c"{\"chord\": {\"instrument\": {\"clarinet\": {}}, \"hz\": [440], \"length\": 1000}}";
         let chord = |rest: &str| {
             CString::new(format!(
                 "{{\"chord\": {{\"instrument\": {{\"harp\": {{}}}}, \"length\": 1000, {rest}}}}}"
@@ -486,7 +486,7 @@ mod tests {
                 clarinet.to_owned(),
                 48_000,
                 CHIFF_ERROR_UNSUPPORTED,
-                "Note not supported on Clarinet",
+                "Chord not supported on Clarinet",
             ),
             (
                 chord("\"hz\": [220, 330], \"accent\": {\"index\": 2, \"boost_db\": 0}"),

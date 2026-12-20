@@ -1,14 +1,101 @@
-//! Breath: noise in two bands that follow the tone.
+//! Breath: noise through formants, or in two bands that follow the tone.
 
 use core::f64::consts::{PI, SQRT_2};
 
 use super::{FAST_CONTROL_RATE, Swing, smooth_noise, sway_at};
 use super::{LN10_PER_20, PULSE_HIGH, PULSE_LOW, band_noise, held_points, of_unit_power};
 use crate::math;
+use crate::random::seed_for;
 use crate::signal::{from_db, rms_of};
-use crate::synth::filters::{butterworth, filter_in_place, one_pole_low_pass};
+use crate::synth::filters::{butterworth, filter_in_place, one_pole_low_pass, resonator};
 use crate::synth::{rise, white_noise};
 use crate::time::{Micros, samples_for};
+
+/// Breath through `formants` in cascade, each a resonance at its Hz with
+/// its bandwidth, at `level` times the RMS of the tone's harmonics. So it
+/// blends with the tone, it pulses with the fundamental by `pulse`. It
+/// starts `puff` dB stronger, fading with a time constant of 50 ms.
+/// Below `lowest` Hz, if given, it fades.
+pub(crate) struct FormantBreath {
+    pub(crate) level: f64,
+    pub(crate) formants: &'static [(f64, f64)],
+    pub(crate) pulse: f64,
+    pub(crate) puff: f64,
+    pub(crate) lowest: Option<f64>,
+}
+
+/// Adds `breath` to `values`, a tone at `frequency` and `sample_rate`
+/// measured over its first `measured` samples: white noise drawn from
+/// `seed`, pulsing once per period, through the formants, scaled to the
+/// breath's level against the tone. With `until`, it is added only to
+/// the first `until` samples, its level over `measured` estimated from
+/// there, see [`steady_mean_square`].
+pub(super) fn add_formant_breath(
+    values: &mut [f64],
+    sample_rate: u32,
+    frequency: f64,
+    breath: &FormantBreath,
+    measured: usize,
+    seed: i64,
+    until: Option<usize>,
+) {
+    let rate = f64::from(sample_rate);
+    let length = until.map_or(values.len(), |until| values.len().min(until));
+    // parity: 4
+    let white = white_noise(length, seed_for(2, seed));
+    let pulse = breath.pulse;
+    let mut boost = from_db(breath.puff) - 1.0;
+    let fading = math::exp(-1.0 / (0.05 * rate));
+    let omega = 2.0 * PI * frequency / rate;
+    let mut phase: f64 = 0.0;
+    let mut noise: Vec<f64> = white
+        .iter()
+        .map(|&white| {
+            let cycle = 0.5 - 0.5 * math::cos(phase);
+            phase += omega;
+            // parity: 7
+            let value = white * (1.0 - pulse + pulse * cycle) * (1.0 + boost);
+            boost *= fading;
+            value
+        })
+        .collect();
+    // parity: 63
+    for &(hz, bandwidth) in breath.formants {
+        filter_in_place(resonator(hz, bandwidth, sample_rate, None), &mut noise);
+    }
+    if let Some(lowest) = breath.lowest {
+        filter_in_place(butterworth(lowest, sample_rate, true), &mut noise);
+    }
+    let noise_rms = if length < measured {
+        math::sqrt(steady_mean_square(&noise, measured))
+    } else {
+        rms_of(&noise, measured)
+    };
+    if noise_rms == 0.0 {
+        return;
+    }
+    let gain = breath.level * rms_of(values, measured) / noise_rms;
+    for (value, &noise) in values.iter_mut().zip(&noise) {
+        *value += gain * noise;
+    }
+}
+
+/// The mean square of the first `measured` samples of `noise`, made only
+/// as far as it is long: where made as it is, beyond as over its second
+/// half, taken as steady.
+fn steady_mean_square(noise: &[f64], measured: usize) -> f64 {
+    let (made, half) = (noise.len(), noise.len() / 2);
+    let (mut sum, mut late) = (0.0, 0.0);
+    for (i, &value) in noise.iter().enumerate() {
+        let square = value * value;
+        sum += square;
+        if i >= half {
+            late += square;
+        }
+    }
+    // parity: 7
+    (sum + (measured - made) as f64 * late / (made - half) as f64) / measured as f64
+}
 
 /// Breath in two bands that follow the tone. The low band,
 /// from `low_cut` to about 3 kHz, pulses with the fundamental by `pulse`.

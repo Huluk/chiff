@@ -21,6 +21,28 @@ Recordings that values in chiff were fitted to.
   the crossfades of slurred ones in a run to URMP (CC0) and the AMT
   flute set, J. Agullo Cantos, Zenodo doi 10.5281/zenodo.1408985,
   CC BY 4.0.
+- Clarinet (`crates/chiff/src/instrument/clarinet/`), fitted in
+  Tontreffer:
+  - the harmonics, attacks, the build-up of the partials and the breath
+    of the B♭ and the bass clarinet to the University of Iowa Musical
+    Instrument Samples, Lawrence Fritts, Electronic Music Studios,
+    University of Iowa, free to use without restrictions,
+    <https://theremin.music.uiowa.edu/MIS.html>;
+  - the attacks of tongued notes in a run to TinySOL, Carmine-Emanuele
+    Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua
+    Fineberg, Yan Maresz, IRCAM (2020), CC BY 4.0,
+    <https://zenodo.org/records/3632193>, and to VSCO 2 Community
+    Edition, clarinet, Versilian Studios LLC, CC0,
+    <https://github.com/sgossner/VSCO-2-CE>;
+  - the attacks of tongued notes and the crossfades of slurred ones in a
+    run to ChoraleBricks: A Modular Multitrack Dataset for Wind Music
+    Research, Stefan Balke, Axel Berndt, Meinard Müller (2026), CC BY
+    4.0, <https://zenodo.org/records/20849469>, and to URMP, the
+    University of Rochester Multi-Modal Music Performance Dataset,
+    Bochen Li, Xinzhao Liu, Karthik Dinesh, Zhiyao Duan, Gaurav Sharma
+    (2019), CC0, <https://zenodo.org/records/5034983>.
+  The values were fitted to these recordings; the recordings themselves
+  are not part of chiff.
 - Piano (`crates/chiff/src/instrument/piano/`): the radiation of the
   soundboard, the decay times, the voicing, the unison, the swell and
   the knock of the action, fitted in Tontreffer to the Steinway B of the
