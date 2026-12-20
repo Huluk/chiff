@@ -1,0 +1,73 @@
+# Testing
+
+How chiff is checked: unit tests per piece, reference sounds per
+instrument, and the checks every change passes.
+
+## Checks
+
+Every commit passes:
+
+- `cargo fmt --check`;
+- `cargo clippy --workspace --all-targets -- -D warnings`;
+- `cargo test --workspace`, in debug and in release (`--release`);
+- `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`;
+- `cargo package`, which builds the crate as published;
+- the header compiles as C and as C++, warnings as errors (e.g.
+  `cc -std=c99 -Werror` and `c++ -Werror` on a file including
+  `crates/chiff-c/include/chiff.h`).
+
+Dependencies, transitive ones included, are under permissive licences
+only; [AGENTS.md](../AGENTS.md) lists those allowed.
+
+## What the tests cover
+
+- **Shared pieces**: the random generator, the math wrappers, times and
+  sample counts, levels, filters, loudness, curves, the additive and
+  plucked synthesis, against reference values where the reference
+  implementation has them.
+- **Instruments**: each rendered instrument against reference sounds
+  ([below](#reference-sounds)), plus rules such as pitches up to its
+  limit and refused beyond it, its end at the length, chords in any
+  order of pitches, silence for a chord of no pitches.
+- **API**: setters and defaults, the renderer's checks and their order,
+  `render_into` leaving the buffer as it is on error, error messages.
+- **C interface**: rendering as the Rust API does and freeing, error
+  codes and messages, the message cut at a character, panics caught,
+  the JSON request (every field, defaults, nulls, unknown fields
+  refused, Hz read bit for bit), and the [examples of the C
+  interface page](c-interface.md#examples) parsed as written.
+- **Sync**: the header's error codes against the Rust list, both ways
+  ([the header](c-interface.md#the-header)); `crates/chiff-c/NOTICE`
+  the same as `crates/chiff/NOTICE`.
+
+## Reference sounds
+
+The models come from an existing Dart implementation (see the
+[README](../README.md)), and each is checked against it sample by
+sample. The reference values are fixtures in `crates/chiff/fixtures/`,
+plain text, one case a line, doubles and samples as IEEE 754 bits in
+hex. A line holds either every sample of a sound (`full`) or, for long
+sounds, its count, an FNV-1a 64 hash and the samples at its start,
+middle and end (`hashed`). Each file's header names the Dart version,
+the platform and libm it is recorded on, the script that wrote it and
+the source revision, and the fields of each kind of line.
+
+- **On the fixtures' platform** (macOS on arm64, where libm's results
+  match those the fixtures hold), every line matches bit for bit.
+- **Elsewhere**, each sample of the `full` lines is within 2^-20
+  (−120 dBFS) of the fixture's, chiff's promise across targets
+  ([seeds and determinism](concepts.md#seeds-and-determinism)); libm
+  results are within 2^-20, relative. The `hashed` lines are skipped
+  there: they keep too few samples to check that promise.
+
+Each test counts the lines it checked, so a fixture that loses lines
+fails.
+
+### Regenerating fixtures
+
+The fixture scripts are not part of this repository: they run in the
+Dart implementation's checkout. To regenerate a file, run the script its
+header names on macOS arm64 against the revision of the Dart
+implementation to match, and replace the file whole; its header then
+records that revision. A change of a model's output raises its
+`revision`.
