@@ -162,16 +162,18 @@ impl Chord {
     pub fn spread(self, spread: Spread) -> Chord;      // default Spread::Natural
     pub fn seed(self, seed: u64) -> Chord;
     /// The offsets Spread::Natural plays for these notes, direction and
-    /// seed, exactly: a start for a caller's own Spread::Offsets.
+    /// seed, exactly, one per note in the order of hz: a start for a
+    /// caller's own Spread::Offsets.
     pub fn natural_offsets(instrument: &Instrument, hz: &[f64], direction: Direction,
                            seed: u64) -> Result<Vec<Micros>, Error>;
 }
 /// One note of the chord brought out: hz[index], boost_db louder.
 pub struct Accent { pub index: usize, pub boost_db: f64 }
-/// The order the notes sound in, by pitch, on guitar and harp alike:
-/// Rising from the lowest note (the guitar's down-stroke, the harp's
-/// usual roll), Falling from the highest (an up-stroke; on the harp the
-/// fitted rising roll's timing mirrored).
+/// The order Spread::Natural sounds the notes in, by pitch, on guitar
+/// and harp alike: Rising from the lowest note (the guitar's
+/// down-stroke, the harp's usual roll), Falling from the highest (an
+/// up-stroke; on the harp the fitted rising roll's timing mirrored).
+/// Under Spread::Offsets it has no effect.
 pub enum Direction { Rising, Falling }
 /// When each note of a chord starts.
 pub enum Spread {
@@ -179,8 +181,9 @@ pub enum Spread {
     /// down- and up-strokes as fitted, the harp's rising roll as fitted
     /// and its falling roll mirrored; its unevenness drawn from the seed.
     Natural,
-    /// Each note's start after the first, in the order the direction
-    /// sounds them: one per note, the first 0, none below the one before.
+    /// Each note's start, one per note in the order of the chord's
+    /// pitches (low to high: offset i is hz[i]'s, as the accent's
+    /// index); the smallest 0, none negative.
     Offsets(Vec<Micros>),
 }
 
@@ -216,8 +219,8 @@ pub enum Error {
     Empty,                                         // a run of rests only, a chord of none
     AccentOutOfRange { index: usize, notes: usize },
     InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
-                                                   // negative or below the one before;
-                                                   // None: not one per note
+                                                   // negative; None: not one per
+                                                   // note, or none of them 0
     MissingData(DataSet),
     Unsupported { instrument: InstrumentKind, what: Capability },
 }
@@ -237,8 +240,8 @@ The errors, one example each:
 - `Empty`: a run whose steps are all rests.
 - `AccentOutOfRange { index: 5, notes: 3 }`: an accent on the sixth note
   of a three-note chord.
-- `InvalidSpread { at: Some(2) }`: offsets 0, 20, 10 ms; `{ at: None }`:
-  two offsets for a three-note chord.
+- `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms; `{ at: None }`:
+  two offsets for a three-note chord, or 10, 20, 30 ms (none at 0).
 - `MissingData(..)`: none in the first version; later, e.g., an organ
   stop asked for without the organ's data package.
 - `Unsupported { Piano, Run }`: a run on the piano; `{ Flute, Chord }`: a
