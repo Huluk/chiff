@@ -3,7 +3,7 @@
 //! note loudness.
 
 use crate::instrument::{Guitar, GuitarAttack, GuitarStrings};
-use crate::random::Random;
+use crate::random::{Random, seed_for};
 use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::sound::{Direction, pitch_order};
@@ -12,7 +12,7 @@ use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::plucked::{
     Excitation, FingerPluck, PickPluck, PluckedModel, PluckedNote, keeps_a_partial,
-    synthesize_plucked,
+    synthesize_plucked_seeded,
 };
 use crate::synth::render_rate;
 use crate::time::Micros;
@@ -30,13 +30,14 @@ pub(crate) fn renders(guitar: &Guitar, hz: f64, rate: u32) -> bool {
     (1.0..pitch_limit(rate)).contains(&hz) && keeps_a_partial(hz, rate, kind(guitar).strings)
 }
 
-/// Appends the note at `hz` played alone on `guitar`, `length` long, to
-/// `out` at `rate`; returns how many samples it appended. A pick pushes
-/// the string aside for [`PICK_PUSH`] before it lets go.
+/// Appends the note at `hz` played alone on `guitar`, `length` long, of
+/// `seed`, to `out` at `rate`; returns how many samples it appended. A
+/// pick pushes the string aside for [`PICK_PUSH`] before it lets go.
 pub(crate) fn render_note(
     guitar: &Guitar,
     hz: f64,
     length: Micros,
+    seed: u64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
@@ -54,14 +55,14 @@ pub(crate) fn render_note(
             excitation: Excitation::Finger(FINGER),
         },
     };
-    render(kind, &[string], length, rate, scratch, out)
+    render(kind, &[string], length, seed, rate, scratch, out)
 }
 
 /// Appends the strum of the strings at `hz` on `guitar`, each starting
-/// at its offset in `starts`, `length` long from the first, to `out` at
-/// `rate`; the strings equal in pitch to the one at `accent`'s index, if
-/// given, set going `boost_db` stronger. Returns how many samples it
-/// appended.
+/// at its offset in `starts`, `length` long from the first, of `seed`,
+/// to `out` at `rate`; the strings equal in pitch to the one at
+/// `accent`'s index, if given, set going `boost_db` stronger. Returns
+/// how many samples it appended.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_chord(
     guitar: &Guitar,
@@ -69,6 +70,7 @@ pub(crate) fn render_chord(
     starts: &[Micros],
     accent: Option<(usize, f64)>,
     length: Micros,
+    seed: u64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
@@ -93,14 +95,19 @@ pub(crate) fn render_chord(
             }
         })
         .collect();
-    render(kind, &strings, length, rate, scratch, out)
+    render(kind, &strings, length, seed, rate, scratch, out)
 }
 
 /// When each string at `hz` starts as `guitar` strums them in
-/// `direction`, one per string in the order of `hz`: rising from the
-/// lowest, falling from the highest, each after the one before by
-/// [`gap_after`] it.
-pub(crate) fn natural_offsets(guitar: &Guitar, hz: &[f64], direction: Direction) -> Vec<Micros> {
+/// `direction` with `seed`, one per string in the order of `hz`: rising
+/// from the lowest, falling from the highest, each after the one before
+/// by [`gap_after`] it.
+pub(crate) fn natural_offsets(
+    guitar: &Guitar,
+    hz: &[f64],
+    direction: Direction,
+    seed: u64,
+) -> Vec<Micros> {
     let kind = kind(guitar);
     let attack = attack(guitar, kind);
     let order = pitch_order(hz);
@@ -113,7 +120,7 @@ pub(crate) fn natural_offsets(guitar: &Guitar, hz: &[f64], direction: Direction)
             Direction::Falling => count - 1 - i,
         };
         offsets[order[string]] = Micros((1000.0 * ms).round() as i64);
-        ms += gap_after(attack, i + 1, string);
+        ms += gap_after(attack, i + 1, string, seed);
     }
     offsets
 }
@@ -143,12 +150,13 @@ fn render(
     kind: &Kind,
     strings: &[PluckedNote<Excitation>],
     length: Micros,
+    seed: u64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    synthesize_plucked(strings, rate, kind.strings, length, out);
+    synthesize_plucked_seeded(strings, rate, kind.strings, length, seed, out);
     with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }
@@ -169,13 +177,14 @@ fn strummed(kind: &Kind, attack: GuitarAttack, gain: f64) -> Excitation {
 }
 
 /// The time in ms from the `string`th string, low to high, to the next in
-/// a strum with `attack`, the `count`th string so far.
-fn gap_after(attack: GuitarAttack, count: usize, string: usize) -> f64 {
+/// a strum with `attack` and `seed`, the `count`th string so far: a
+/// pick's fixed, a thumb's drawn for the seed and the string's place.
+fn gap_after(attack: GuitarAttack, count: usize, string: usize, seed: u64) -> f64 {
     match attack {
         GuitarAttack::Pick => STRUM_GAPS[count.min(STRUM_GAPS.len()) - 1],
         // parity: 14
         GuitarAttack::Finger => {
-            let drawn = Random::new(string as i64).next_double();
+            let drawn = Random::new(seed_for(string as i64, seed as i64)).next_double();
             THUMB_GAP * (1.0 + THUMB_UNEVENNESS * (2.0 * drawn - 1.0))
         }
     }
@@ -405,7 +414,8 @@ mod tests {
         field.split(',').map(item).collect()
     }
 
-    /// The sound of a fixture line and where its samples start.
+    /// The sound of a fixture line and where its samples start, of seed 0:
+    /// Tontreffer's guitar has no seed, whatever seed the line names.
     fn sound_of(line: &[&str]) -> Option<(u32, Sound, usize)> {
         if line[0] == "offsets" {
             return None;
@@ -418,12 +428,11 @@ mod tests {
                     double(line[4]),
                     Micros(int(line[5])),
                 );
-                return Some((rate, Sound::Note(note.seed(int(line[6]) as u64)), 7));
+                return Some((rate, Sound::Note(note), 7));
             }
             "chord" => {
                 let hz = list(line[10], double);
                 let mut chord = Chord::new(guitar(line[2], line[3]), hz, Micros(int(line[4])))
-                    .seed(int(line[5]) as u64)
                     .direction(direction(line[6]));
                 if line[7] != "-" {
                     chord = chord.accent(Accent::new(int(line[7]) as usize, double(line[8])));
@@ -467,18 +476,60 @@ mod tests {
         for line in fields(GUITAR).filter(|line| line[0] == "offsets") {
             let hz = list(line[4], double);
             let want = list(line[5], |o| Micros(int(o)));
-            for seed in [0, 1, u64::MAX] {
-                let got = Chord::natural_offsets(
-                    &guitar(line[1], line[2]),
-                    &hz,
-                    direction(line[3]),
-                    seed,
-                );
-                assert_eq!(got, Ok(want.clone()), "{}", line.join(" "));
-            }
+            let got = Chord::natural_offsets(&guitar(line[1], line[2]), &hz, direction(line[3]), 0);
+            assert_eq!(got, Ok(want), "{}", line.join(" "));
             checked += 1;
         }
         assert_eq!(checked, 72);
+    }
+
+    fn rms(samples: &[f32]) -> f64 {
+        let sum: f64 = samples.iter().map(|&s| f64::from(s) * f64::from(s)).sum();
+        (sum / samples.len() as f64).sqrt()
+    }
+
+    #[test]
+    fn varies_with_the_seed_within_the_same_bounds() {
+        let mut renderer = Renderer::new(44_100).unwrap();
+        let hz = vec![82.41, 110.0, 146.83, 196.0, 246.94, 329.63];
+        for (strings, attack) in [("steel", "pick"), ("nylon", "finger")] {
+            let instrument = guitar(strings, attack);
+            let note = Note::new(instrument.clone(), 196.0, Micros(300_000));
+            let chord = Chord::new(instrument.clone(), hz.clone(), Micros(400_000));
+            let offsets =
+                |seed| Chord::natural_offsets(&instrument, &hz, Direction::Rising, seed).unwrap();
+            for seed in [7, u64::MAX] {
+                for (zero, other) in [
+                    (
+                        Sound::Note(note.clone()),
+                        Sound::Note(note.clone().seed(seed)),
+                    ),
+                    (
+                        Sound::Chord(chord.clone()),
+                        Sound::Chord(chord.clone().seed(seed)),
+                    ),
+                ] {
+                    let zero = renderer.render(&zero).unwrap().samples;
+                    let got = renderer.render(&other).unwrap().samples;
+                    assert_eq!(renderer.render(&other).unwrap().samples, got);
+                    assert_eq!(got.len(), zero.len());
+                    assert_ne!(got, zero);
+                    let db = 20.0 * (rms(&got) / rms(&zero)).log10();
+                    assert!(db.abs() < 0.1, "{strings} {attack} {seed}: {db} dB");
+                }
+                let (zero, got) = (offsets(0), offsets(seed));
+                assert_eq!(got, offsets(seed));
+                if attack == "pick" {
+                    assert_eq!(got, zero);
+                    continue;
+                }
+                assert_ne!(got, zero);
+                for pair in got.windows(2) {
+                    let gap = pair[1].0 - pair[0].0;
+                    assert!((15_999..=24_001).contains(&gap), "{seed}: {got:?}");
+                }
+            }
+        }
     }
 
     #[test]
