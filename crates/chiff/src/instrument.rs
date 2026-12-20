@@ -1,6 +1,7 @@
 use core::ops::RangeInclusive;
 
 pub(crate) mod flute;
+pub(crate) mod guitar;
 pub(crate) mod harp;
 pub(crate) mod piano;
 pub(crate) mod plain_tone;
@@ -149,7 +150,23 @@ impl FluteKind {
     }
 }
 
-/// The guitar.
+/// The guitar, of steel strings (the default) or nylon, plucked by a
+/// pick or a finger: by default (no `attack`) a pick on steel and a
+/// finger on nylon. A pick pushes a note
+/// alone aside 2 ms before it lets go, so a note of at most 2 ms with a
+/// pick is silent. Renders pitches from 1 Hz to below about 0.225 of the
+/// sample rate at even rates from 32 kHz (9 922.5 Hz at 44.1 kHz, 10 800
+/// Hz at 48 kHz), 0.45 of it at other rates; any other pitch is
+/// [`crate::Error::InvalidPitch`].
+///
+/// The steel strings are fitted to Shinyguitar (Karoryfer, CC0) and the
+/// pick to chords strummed with a metal pick on a steel-string guitar
+/// (NoiseCollector, Freesound, CC BY 3.0); the fingertip to the guitar
+/// of the University of Iowa Musical Instrument Samples; the nylon
+/// strings to the classical guitar of the Philharmonia Orchestra's sound
+/// samples (free to use, not to be sold or made available as they are),
+/// checked against the Iowa guitar. The values are fitted to those
+/// recordings; the recordings are not part of chiff. See CREDITS.md.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Guitar {
@@ -213,6 +230,7 @@ impl Instrument {
                     InstrumentKind::Flute,
                     Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
                 )
+                | (InstrumentKind::Guitar, Capability::Note)
         )
     }
 }
@@ -225,8 +243,9 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         InstrumentKind::PlainTone
         | InstrumentKind::Piano
         | InstrumentKind::Harp
-        | InstrumentKind::Flute => 1,
-        InstrumentKind::Harpsichord | InstrumentKind::Guitar | InstrumentKind::Clarinet => 0,
+        | InstrumentKind::Flute
+        | InstrumentKind::Guitar => 1,
+        InstrumentKind::Harpsichord | InstrumentKind::Clarinet => 0,
     }
 }
 
@@ -235,7 +254,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_only_the_plain_tone_the_piano_the_harp_and_the_flute_so_far() {
+    fn renders_only_the_plain_tone_the_piano_the_harp_the_flute_and_the_guitar_so_far() {
         let all = [
             (
                 Instrument::PlainTone(PlainTone::default()),
@@ -266,20 +285,21 @@ mod tests {
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
-            let (plain_tone, piano, harp, flute) = (
+            let (plain_tone, piano, harp, flute, guitar) = (
                 kind == InstrumentKind::PlainTone,
                 kind == InstrumentKind::Piano,
                 kind == InstrumentKind::Harp,
                 kind == InstrumentKind::Flute,
+                kind == InstrumentKind::Guitar,
             );
             assert_eq!(
                 revision(kind),
-                u32::from(plain_tone || piano || harp || flute),
+                u32::from(plain_tone || piano || harp || flute || guitar),
                 "{kind:?}"
             );
             for what in capabilities {
                 let supported = match what {
-                    Capability::Note => plain_tone || piano || harp || flute,
+                    Capability::Note => plain_tone || piano || harp || flute || guitar,
                     Capability::Chord => harp,
                     Capability::Run | Capability::Tongued | Capability::Slur => flute,
                 };
