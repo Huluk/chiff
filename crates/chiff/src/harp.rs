@@ -40,7 +40,8 @@ pub(crate) fn render_note(
 
 /// Appends the chord of the strings at `hz`, each starting at its offset
 /// in `starts`, `length` long from the first, to `out` at `rate`; the
-/// string at `accent`'s index, if given, plucked `boost_db` stronger.
+/// strings equal in pitch to the one at `accent`'s index, if given,
+/// plucked `boost_db` stronger.
 /// The strings sound in pitch order, whatever the order of `hz`.
 /// Returns how many samples it appended.
 pub(crate) fn render_chord(
@@ -57,7 +58,8 @@ pub(crate) fn render_chord(
         .filter(|&i| starts[i] < length)
         .map(|i| {
             let gain = match accent {
-                Some((index, boost_db)) if index == i => from_db(boost_db),
+                // parity: 13
+                Some((index, boost_db)) if hz[i] == hz[index] => from_db(boost_db),
                 _ => 1.0,
             };
             string(hz[i], starts[i], gain)
@@ -407,6 +409,6 @@ mod tests {
             checked += 1;
         }
         assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 120 } else { 41 });
+        assert_eq!(checked, if BIT_EXACT { 122 } else { 42 });
     }
 }
