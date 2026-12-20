@@ -5,7 +5,7 @@
 
 mod body;
 
-use self::body::{Soundboard, shape_body};
+use self::body::{shape_body, soundboard};
 use crate::math::{self, note_of};
 use crate::renderer::Scratch;
 use crate::synth::additive::{INAUDIBLE, finish_tone};
@@ -80,7 +80,7 @@ fn synthesize_piano(
     let damping = |hz: f64| 4e-8 * hz * hz;
     let string = piano_string(frequency, &damping);
     let hammer = Hammer::at(frequency);
-    let soundboard = Soundboard::new(rate);
+    let soundboard = soundboard(rate);
     let untuned = unison_modes(&string, frequency, rate, 0.0, None);
     let (_, power) = strike(&string, &hammer, sample_rate, rate, 0.0);
     let first = &untuned[0];
