@@ -151,17 +151,14 @@ impl FluteKind {
 }
 
 /// The guitar, of steel strings (the default) or nylon, plucked by a
-/// pick or a finger: by default (no `attack`) a pick on steel and a
-/// finger on nylon, on a note alone as in a strum. A pick pushes a note
-/// alone aside 2 ms before it lets go, so a note of at most 2 ms with a
-/// pick is silent. Renders pitches from 1 Hz to below about 0.225 of the
-/// sample rate at even rates from 32 kHz (9 922.5 Hz at 44.1 kHz, 10 800
-/// Hz at 48 kHz), 0.45 of it at other rates; any other pitch is
-/// [`crate::Error::InvalidPitch`]. A strum with a pick sweeps the strings
-/// 13 ms apart at first, 7 ms in the end (the sixth string 48 ms after
-/// the first); a strum with the thumb about 20 ms apart, give or take 4
-/// ms (the sixth string about 100 ms after the first); leave room for the
-/// strum in the chord's length.
+/// pick or a finger: by default (no `attack`) a note alone with a
+/// finger, a strum with a pick on steel and a finger on nylon. A pick
+/// pushes a note alone aside 2 ms before it lets go, so a note of at
+/// most 2 ms with a pick is silent. A strum with a pick
+/// sweeps the strings 13 ms apart at first, 7 ms in the end (the sixth
+/// string 48 ms after the first); a strum with the thumb about 20 ms
+/// apart, give or take 4 ms (the sixth string about 100 ms after the
+/// first); leave room for the strum in the chord's length.
 ///
 /// The steel strings are fitted to Shinyguitar (Karoryfer, CC0) and the
 /// pick to chords strummed with a metal pick on a steel-string guitar
@@ -175,8 +172,8 @@ impl FluteKind {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Guitar {
     pub strings: GuitarStrings,
-    /// How the strings are struck; by default none: a pick on steel, a
-    /// finger on nylon.
+    /// How the strings are struck; by default none: a note alone with a
+    /// finger, a strum with a pick on steel, a finger on nylon.
     pub attack: Option<GuitarAttack>,
 }
 
