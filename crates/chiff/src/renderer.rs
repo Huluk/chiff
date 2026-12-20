@@ -2,6 +2,7 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
+use crate::signal::from_db;
 use crate::sound::{Chord, Note, Onset, Sound, Spread};
 use crate::time::Micros;
 use crate::{harp, plain_tone};
@@ -143,20 +144,26 @@ impl Renderer {
     }
 
     /// When each note of `chord` starts, if it can be rendered: its
-    /// pitches, its length, accent and spread checked in that order.
+    /// pitches, its length, accent (index, then boost) and spread checked
+    /// in that order.
     fn check_chord(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
         let notes = chord.hz.len();
         for (i, &hz) in chord.hz.iter().enumerate() {
             self.check_pitch(&chord.instrument, hz, Some(i))?;
         }
         check_length(chord.length)?;
-        if let Some(accent) = &chord.accent
-            && accent.index >= notes
-        {
-            return Err(Error::AccentOutOfRange {
-                index: accent.index,
-                notes,
-            });
+        if let Some(accent) = &chord.accent {
+            if accent.index >= notes {
+                return Err(Error::AccentOutOfRange {
+                    index: accent.index,
+                    notes,
+                });
+            }
+            if !accent.boost_db.is_finite() || !from_db(accent.boost_db).is_finite() {
+                return Err(Error::InvalidBoost {
+                    boost_db: accent.boost_db,
+                });
+            }
         }
         match &chord.spread {
             Spread::Natural => {
@@ -295,6 +302,14 @@ mod tests {
                     .spread(Spread::Offsets(vec![Micros(-1)])),
             )
         };
+        let boosted = |boost_db| {
+            Sound::Chord(
+                Chord::new(harp(), vec![220.0], Micros(1000))
+                    .accent(Accent::new(0, boost_db))
+                    .spread(Spread::Offsets(vec![Micros(-1)])),
+            )
+        };
+        let invalid_boost = |boost_db| Error::InvalidBoost { boost_db };
         let invalid_pitch = |hz| Error::InvalidPitch { hz, at: None };
         let invalid_length = |micros| Error::InvalidLength {
             length: Micros(micros),
@@ -351,6 +366,8 @@ mod tests {
                 ),
                 Error::AccentOutOfRange { index: 2, notes: 2 },
             ),
+            (boosted(f64::NEG_INFINITY), invalid_boost(f64::NEG_INFINITY)),
+            (boosted(6166.0), invalid_boost(6166.0)),
             (offsets(&[0]), Error::InvalidSpread { at: None }),
             (offsets(&[0, -1, -2]), Error::InvalidSpread { at: Some(1) }),
             (offsets(&[10, 20, 30]), Error::InvalidSpread { at: None }),
@@ -399,6 +416,10 @@ mod tests {
         assert!(matches!(
             renderer.render_into(&note(f64::NAN, 1000), &mut out),
             Err(Error::InvalidPitch { hz, at: None }) if hz.is_nan()
+        ));
+        assert!(matches!(
+            renderer.render_into(&boosted(f64::NAN), &mut out),
+            Err(Error::InvalidBoost { boost_db }) if boost_db.is_nan()
         ));
         assert!(matches!(
             renderer.render_into(&chord(&[220.0, f64::NAN], Micros(1000)), &mut out),

@@ -41,6 +41,8 @@ extern "C" {
 #define CHIFF_ERROR_UNSUPPORTED 13
 /* An error of a newer chiff that this interface has no code for yet. */
 #define CHIFF_ERROR_OTHER 14
+/* An accent's boost_db whose gain is not finite (above about 6165 dB). */
+#define CHIFF_ERROR_INVALID_BOOST 15
 
 /* Measured data for the renderer. None exists yet: pass NULL. */
 typedef struct ChiffData ChiffData;

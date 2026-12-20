@@ -240,6 +240,8 @@ pub enum Error {
                                                    // 60 s in all
     InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
     AccentOutOfRange { index: usize, notes: usize },
+    InvalidBoost { boost_db: f64 },                // not finite, or its gain not
+                                                   // (above about 6165 dB)
     InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
                                                    // negative; None: not one per
                                                    // note, or none of them 0
@@ -269,6 +271,7 @@ The errors, one example each:
 - `AccentOutOfRange { index: 5, notes: 3 }`: an accent on the sixth note
   of a three-note chord; `{ index: 0, notes: 0 }`: an accent on a chord
   of no pitches.
+- `InvalidBoost { boost_db: f64::NAN }`: `Accent::new(0, f64::NAN)`.
 - `InvalidSpread { at: Some(2) }`: offsets 0, 20, −10 ms; `{ at: None }`:
   two offsets for a three-note chord, or 10, 20, 30 ms (none at 0), or
   any offsets on a chord of no pitches.
