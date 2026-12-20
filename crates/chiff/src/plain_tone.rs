@@ -34,9 +34,9 @@ pub(crate) fn render(
 #[cfg(test)]
 mod tests {
     use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches};
-    use crate::{Instrument, Micros, Note, Renderer, Sound, Tone};
+    use crate::{Instrument, Micros, Note, PlainTone, Renderer, Sound};
 
-    const TONE: &str = include_str!("../fixtures/tone.txt");
+    const PLAIN_TONE: &str = include_str!("../fixtures/plain_tone.txt");
 
     /// FNV-1a 64 of the samples' bits, little-endian, as the fixture
     /// script hashes them.
@@ -73,11 +73,11 @@ mod tests {
     fn sounds_as_dart() {
         let mut checked = 0;
         let mut misses = Vec::new();
-        for line in fields(TONE).filter(|line| BIT_EXACT || line[0] == "full") {
+        for line in fields(PLAIN_TONE).filter(|line| BIT_EXACT || line[0] == "full") {
             let rate = int(line[1]) as u32;
             let hz = double(line[2]);
             let length = Micros(int(line[3]));
-            let note = Note::new(Instrument::Tone(Tone::default()), hz, length);
+            let note = Note::new(Instrument::PlainTone(PlainTone::default()), hz, length);
             let got = Renderer::new(rate)
                 .unwrap()
                 .render(&Sound::Note(note))

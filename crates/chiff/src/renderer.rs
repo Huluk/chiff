@@ -2,9 +2,9 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument};
+use crate::plain_tone;
 use crate::sound::{Note, Onset, Sound};
 use crate::time::Micros;
-use crate::tone;
 
 /// Measured data from data packages, compiled into them, so `'static`.
 /// Empty in the first version.
@@ -101,9 +101,9 @@ impl Renderer {
     pub fn render_into(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
         match sound {
             Sound::Note(note) => match note.instrument {
-                Instrument::Tone(_) => {
+                Instrument::PlainTone(_) => {
                     self.check_note(note)?;
-                    Ok(tone::render(
+                    Ok(plain_tone::render(
                         note.hz,
                         note.length,
                         self.sample_rate,
@@ -161,7 +161,7 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 mod tests {
     use super::*;
     use crate::instrument::{
-        Clarinet, Flute, Guitar, Harp, Harpsichord, InstrumentKind, Piano, Tone,
+        Clarinet, Flute, Guitar, Harp, Harpsichord, InstrumentKind, Piano, PlainTone,
     };
     use crate::sound::{Chord, Run, Step};
 
@@ -184,8 +184,8 @@ mod tests {
         let mut renderer = Renderer::new(48_000).unwrap();
         let mut out = vec![0.5];
         let piano = Instrument::Piano(Piano::default());
-        let tone = Instrument::Tone(Tone::default());
-        let note = |hz, micros| Sound::Note(Note::new(tone.clone(), hz, Micros(micros)));
+        let plain_tone = Instrument::PlainTone(PlainTone::default());
+        let note = |hz, micros| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(micros)));
         let unsupported = |instrument, what| Error::Unsupported { instrument, what };
         let invalid_pitch = |hz| Error::InvalidPitch { hz, at: None };
         let invalid_length = |micros| Error::InvalidLength {
@@ -202,16 +202,16 @@ mod tests {
                 unsupported(InstrumentKind::Piano, Capability::Run),
             ),
             (
-                Sound::Chord(Chord::new(tone.clone(), vec![440.0], Micros(1000))),
-                unsupported(InstrumentKind::Tone, Capability::Chord),
+                Sound::Chord(Chord::new(plain_tone.clone(), vec![440.0], Micros(1000))),
+                unsupported(InstrumentKind::PlainTone, Capability::Chord),
             ),
             (
                 Sound::Note(
-                    Note::new(tone.clone(), -1.0, Micros(0)).onset(Onset::Tongued {
+                    Note::new(plain_tone.clone(), -1.0, Micros(0)).onset(Onset::Tongued {
                         attack_fraction: 1.0,
                     }),
                 ),
-                unsupported(InstrumentKind::Tone, Capability::Tongued),
+                unsupported(InstrumentKind::PlainTone, Capability::Tongued),
             ),
             (note(0.0, 1000), invalid_pitch(0.0)),
             (note(-0.0, 1000), invalid_pitch(-0.0)),
@@ -252,8 +252,8 @@ mod tests {
 
     #[test]
     fn renders_from_one_hz() {
-        let tone = Instrument::Tone(Tone::default());
-        let note = |hz| Sound::Note(Note::new(tone.clone(), hz, Micros(1000)));
+        let plain_tone = Instrument::PlainTone(PlainTone::default());
+        let note = |hz| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(1000)));
         let mut renderer = Renderer::new(48_000).unwrap();
         let lowest = renderer.render(&note(1.0)).unwrap().samples;
         assert_eq!(lowest.len(), 48);
@@ -271,7 +271,7 @@ mod tests {
     fn appends() {
         let mut renderer = Renderer::new(48_000).unwrap();
         let note = Sound::Note(Note::new(
-            Instrument::Tone(Tone::default()),
+            Instrument::PlainTone(PlainTone::default()),
             23_999.0,
             Micros(20_000_000),
         ));
@@ -286,15 +286,15 @@ mod tests {
 
     #[test]
     fn renders_again_as_new() {
-        let tone = || Instrument::Tone(Tone::default());
-        let long = Sound::Note(Note::new(tone(), 220.0, Micros(500_000)));
-        let short = Sound::Note(Note::new(tone(), 440.0, Micros(30_000)).seed(7));
+        let plain_tone = || Instrument::PlainTone(PlainTone::default());
+        let long = Sound::Note(Note::new(plain_tone(), 220.0, Micros(500_000)));
+        let short = Sound::Note(Note::new(plain_tone(), 440.0, Micros(30_000)).seed(7));
         let fresh = |sound| Renderer::new(44_100).unwrap().render(sound).unwrap();
         let mut renderer = Renderer::new(44_100).unwrap();
         assert_eq!(renderer.render(&long).unwrap(), fresh(&long));
         assert_eq!(renderer.render(&short).unwrap(), fresh(&short));
         assert_eq!(renderer.render(&long).unwrap(), fresh(&long));
-        let unseeded = Sound::Note(Note::new(tone(), 440.0, Micros(30_000)));
+        let unseeded = Sound::Note(Note::new(plain_tone(), 440.0, Micros(30_000)));
         assert_eq!(fresh(&short), fresh(&unseeded));
     }
 
@@ -302,7 +302,7 @@ mod tests {
     fn compares_and_shows_without_its_buffers() {
         let mut used = Renderer::new(44_100).unwrap().with_data(Data::default());
         used.render(&Sound::Note(Note::new(
-            Instrument::Tone(Tone::default()),
+            Instrument::PlainTone(PlainTone::default()),
             440.0,
             Micros(1000),
         )))

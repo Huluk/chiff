@@ -3,7 +3,7 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum Instrument {
     /// A plain tone: six harmonics falling as 1/n.
-    Tone(Tone),
+    PlainTone(PlainTone),
     Piano(Piano),
     Harp(Harp),
     Harpsichord(Harpsichord),
@@ -16,7 +16,7 @@ pub enum Instrument {
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InstrumentKind {
-    Tone,
+    PlainTone,
     Piano,
     Harp,
     Harpsichord,
@@ -47,7 +47,7 @@ pub enum Capability {
 /// The plain tone. No options yet.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Tone {}
+pub struct PlainTone {}
 
 /// The piano. No options yet.
 #[non_exhaustive]
@@ -136,7 +136,7 @@ impl Instrument {
     /// This instrument without its options.
     pub fn kind(&self) -> InstrumentKind {
         match self {
-            Instrument::Tone(_) => InstrumentKind::Tone,
+            Instrument::PlainTone(_) => InstrumentKind::PlainTone,
             Instrument::Piano(_) => InstrumentKind::Piano,
             Instrument::Harp(_) => InstrumentKind::Harp,
             Instrument::Harpsichord(_) => InstrumentKind::Harpsichord,
@@ -151,7 +151,7 @@ impl Instrument {
     pub fn supports(&self, what: Capability) -> bool {
         matches!(
             (self.kind(), what),
-            (InstrumentKind::Tone, Capability::Note)
+            (InstrumentKind::PlainTone, Capability::Note)
         )
     }
 }
@@ -161,7 +161,7 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::Tone => 1,
+        InstrumentKind::PlainTone => 1,
         InstrumentKind::Piano
         | InstrumentKind::Harp
         | InstrumentKind::Harpsichord
@@ -178,7 +178,10 @@ mod tests {
     #[test]
     fn renders_only_the_plain_tone_so_far() {
         let all = [
-            (Instrument::Tone(Tone::default()), InstrumentKind::Tone),
+            (
+                Instrument::PlainTone(PlainTone::default()),
+                InstrumentKind::PlainTone,
+            ),
             (Instrument::Piano(Piano::default()), InstrumentKind::Piano),
             (Instrument::Harp(Harp::default()), InstrumentKind::Harp),
             (
@@ -204,10 +207,10 @@ mod tests {
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
-            let tone = kind == InstrumentKind::Tone;
-            assert_eq!(revision(kind), u32::from(tone), "{kind:?}");
+            let plain_tone = kind == InstrumentKind::PlainTone;
+            assert_eq!(revision(kind), u32::from(plain_tone), "{kind:?}");
             for what in capabilities {
-                let note = tone && what == Capability::Note;
+                let note = plain_tone && what == Capability::Note;
                 assert_eq!(instrument.supports(what), note, "{kind:?} {what:?}");
             }
         }

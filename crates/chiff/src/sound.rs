@@ -235,13 +235,16 @@ pub enum Spread {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Harp, InstrumentKind, Tone};
+    use crate::instrument::{Harp, InstrumentKind, PlainTone};
 
     #[test]
     fn sets_options() {
-        let tone = Instrument::Tone(Tone::default());
-        assert_eq!(Note::new(tone.clone(), 440.0, Micros(1)).seed(3).seed, 3);
-        assert_eq!(Run::new(tone.clone(), vec![]).seed(4).seed, 4);
+        let plain_tone = Instrument::PlainTone(PlainTone::default());
+        assert_eq!(
+            Note::new(plain_tone.clone(), 440.0, Micros(1)).seed(3).seed,
+            3
+        );
+        assert_eq!(Run::new(plain_tone.clone(), vec![]).seed(4).seed, 4);
         assert_eq!(
             Step::joined(440.0, Micros(1), Join::Slur),
             Step::Note(StepNote {
@@ -252,7 +255,7 @@ mod tests {
         );
         assert_eq!(Step::rest(Micros(2)), Step::Rest(Micros(2)));
         let spread = Spread::Offsets(vec![Micros(0), Micros(5)]);
-        let chord = Chord::new(tone, vec![220.0, 330.0], Micros(1))
+        let chord = Chord::new(plain_tone, vec![220.0, 330.0], Micros(1))
             .accent(Accent::new(1, 3.0))
             .direction(Direction::Falling)
             .spread(spread.clone())

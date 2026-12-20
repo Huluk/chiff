@@ -14,7 +14,7 @@ released yet; this describes what it is being built to.
   planned into level-1 sounds with cache keys and mixed block by block
   on demand. Level 1 comes first; level 2 is built on top of it later.
 - **First version**: strings and winds, plus the plain tone: piano,
-  harp, harpsichord, guitar, flute, clarinet, tone. Organ, voices and
+  harp, harpsichord, guitar, flute, clarinet, plain tone. Organ, voices and
   percussion come in later versions.
 - **Onsets are explicit**: every step of a run says whether it starts
   with a new attack or joins the one before without one; the default
@@ -197,7 +197,7 @@ pub enum Spread {
 }
 
 pub enum Instrument {
-    Tone(Tone),                 // a plain tone: six harmonics falling as 1/n
+    PlainTone(PlainTone),       // a plain tone: six harmonics falling as 1/n
     Piano(Piano),
     Harp(Harp),
     Harpsichord(Harpsichord),
@@ -205,7 +205,7 @@ pub enum Instrument {
     Flute(Flute),
     Clarinet(Clarinet),
 }
-// Tone, Piano, Harp, Harpsichord, Clarinet: no options yet; Default.
+// PlainTone, Piano, Harp, Harpsichord, Clarinet: no options yet; Default.
 pub struct Flute { pub kind: Option<FluteKind> }   // Default: None, kinds blended by pitch
 impl Flute {
     pub fn kind(self, kind: FluteKind) -> Flute;       // every note played by kind
