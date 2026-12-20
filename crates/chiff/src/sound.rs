@@ -1,0 +1,285 @@
+use crate::error::Error;
+use crate::instrument::{Capability, Instrument};
+use crate::time::Micros;
+
+/// What a [`crate::Renderer`] renders.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Sound {
+    /// One note.
+    Note(Note),
+    /// Notes one after another, joined or not (flute, clarinet).
+    Run(Run),
+    /// Notes at once as one gesture (guitar strum, harp roll).
+    Chord(Chord),
+}
+
+/// One note.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Note {
+    pub instrument: Instrument,
+    pub hz: f64,
+    pub length: Micros,
+    pub seed: u64,
+    pub onset: Onset,
+}
+
+impl Note {
+    /// A note of `instrument` at `hz`, `length` long, of seed 0 and the
+    /// instrument's own attack.
+    pub fn new(instrument: Instrument, hz: f64, length: Micros) -> Note {
+        Note {
+            instrument,
+            hz,
+            length,
+            seed: 0,
+            onset: Onset::Natural,
+        }
+    }
+
+    pub fn seed(self, seed: u64) -> Note {
+        Note { seed, ..self }
+    }
+
+    pub fn onset(self, onset: Onset) -> Note {
+        Note { onset, ..self }
+    }
+}
+
+/// How a note starts.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Onset {
+    /// The instrument's own attack, as an isolated note starts.
+    Natural,
+    /// A tongued, lighter attack (flute, clarinet): it rises in this
+    /// fraction of the instrument's own attack time, 0 < fraction ≤ 1.
+    /// Smaller is quicker; 1 is the same as `Natural`.
+    Tongued { attack_fraction: f64 },
+}
+
+/// Notes one after another (flute, clarinet).
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Run {
+    pub instrument: Instrument,
+    pub steps: Vec<Step>,
+    pub seed: u64,
+}
+
+impl Run {
+    /// A run of `steps` on `instrument`, of seed 0.
+    pub fn new(instrument: Instrument, steps: Vec<Step>) -> Run {
+        Run {
+            instrument,
+            steps,
+            seed: 0,
+        }
+    }
+
+    pub fn seed(self, seed: u64) -> Run {
+        Run { seed, ..self }
+    }
+}
+
+/// A step of a run.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    Note(StepNote),
+    /// Silence; the only way a gap between notes is written.
+    Rest(Micros),
+}
+
+/// A note of a run, sounding from its start to the next step's start.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct StepNote {
+    pub hz: f64,
+    pub length: Micros,
+    pub join: Join,
+}
+
+impl Step {
+    /// A note joined as [`Join::Auto`] chooses.
+    pub fn note(hz: f64, length: Micros) -> Step {
+        Step::joined(hz, length, Join::Auto)
+    }
+
+    pub fn joined(hz: f64, length: Micros, join: Join) -> Step {
+        Step::Note(StepNote { hz, length, join })
+    }
+
+    pub fn rest(length: Micros) -> Step {
+        Step::Rest(length)
+    }
+}
+
+/// How a note of a run starts after the step before.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Join {
+    /// Chosen from the pitches, lengths and rests.
+    Auto,
+    /// No new attack: crossfades from the note right before (another
+    /// pitch, no rest between).
+    Slur,
+    /// A new attack of this kind.
+    Onset(Onset),
+}
+
+/// Notes at once as one gesture: the guitar's strum, the harp's roll.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Chord {
+    pub instrument: Instrument,
+    pub hz: Vec<f64>,
+    pub length: Micros,
+    pub accent: Option<Accent>,
+    pub direction: Direction,
+    pub spread: Spread,
+    pub seed: u64,
+}
+
+impl Chord {
+    /// Guitar (strummed) or harp (rolled); `hz` low to high; the length
+    /// runs from the first string's start.
+    pub fn new(instrument: Instrument, hz: Vec<f64>, length: Micros) -> Chord {
+        Chord {
+            instrument,
+            hz,
+            length,
+            accent: None,
+            direction: Direction::Rising,
+            spread: Spread::Natural,
+            seed: 0,
+        }
+    }
+
+    pub fn accent(self, accent: Accent) -> Chord {
+        Chord {
+            accent: Some(accent),
+            ..self
+        }
+    }
+
+    pub fn direction(self, direction: Direction) -> Chord {
+        Chord { direction, ..self }
+    }
+
+    pub fn spread(self, spread: Spread) -> Chord {
+        Chord { spread, ..self }
+    }
+
+    pub fn seed(self, seed: u64) -> Chord {
+        Chord { seed, ..self }
+    }
+
+    /// The offsets [`Spread::Natural`] plays for these notes, direction and
+    /// seed, exactly, one per note in the order of `hz`: a start for a
+    /// caller's own [`Spread::Offsets`].
+    pub fn natural_offsets(
+        instrument: &Instrument,
+        hz: &[f64],
+        direction: Direction,
+        seed: u64,
+    ) -> Result<Vec<Micros>, Error> {
+        let _ = (hz, direction, seed);
+        Err(Error::Unsupported {
+            instrument: instrument.kind(),
+            what: Capability::Chord,
+        })
+    }
+}
+
+/// One note of a chord brought out: `hz[index]`, `boost_db` louder.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Accent {
+    pub index: usize,
+    pub boost_db: f64,
+}
+
+impl Accent {
+    pub fn new(index: usize, boost_db: f64) -> Accent {
+        Accent { index, boost_db }
+    }
+}
+
+/// The order [`Spread::Natural`] sounds the notes in, by pitch, on guitar
+/// and harp alike: `Rising` from the lowest note (the guitar's
+/// down-stroke, the harp's usual roll), `Falling` from the highest (an
+/// up-stroke; on the harp the fitted rising roll's timing mirrored).
+/// Under [`Spread::Offsets`] it has no effect.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Direction {
+    Rising,
+    Falling,
+}
+
+/// When each note of a chord starts.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Spread {
+    /// The instrument's own timing for the direction, its unevenness
+    /// drawn from the seed.
+    Natural,
+    /// Each note's start, one per note in the order of the chord's
+    /// pitches (low to high: offset i is `hz[i]`'s, as the accent's
+    /// index); the smallest 0, none negative.
+    Offsets(Vec<Micros>),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::instrument::{Harp, InstrumentKind, Tone};
+
+    #[test]
+    fn sets_options() {
+        let tone = Instrument::Tone(Tone::default());
+        assert_eq!(Note::new(tone.clone(), 440.0, Micros(1)).seed(3).seed, 3);
+        assert_eq!(Run::new(tone.clone(), vec![]).seed(4).seed, 4);
+        assert_eq!(
+            Step::joined(440.0, Micros(1), Join::Slur),
+            Step::Note(StepNote {
+                hz: 440.0,
+                length: Micros(1),
+                join: Join::Slur
+            })
+        );
+        assert_eq!(Step::rest(Micros(2)), Step::Rest(Micros(2)));
+        let spread = Spread::Offsets(vec![Micros(0), Micros(5)]);
+        let chord = Chord::new(tone, vec![220.0, 330.0], Micros(1))
+            .accent(Accent::new(1, 3.0))
+            .direction(Direction::Falling)
+            .spread(spread.clone())
+            .seed(5);
+        assert_eq!(
+            (chord.accent, chord.direction, chord.spread, chord.seed),
+            (
+                Some(Accent {
+                    index: 1,
+                    boost_db: 3.0
+                }),
+                Direction::Falling,
+                spread,
+                5
+            )
+        );
+    }
+
+    #[test]
+    fn has_no_natural_offsets_yet() {
+        let harp = Instrument::Harp(Harp::default());
+        assert_eq!(
+            Chord::natural_offsets(&harp, &[220.0], Direction::Rising, 0),
+            Err(Error::Unsupported {
+                instrument: InstrumentKind::Harp,
+                what: Capability::Chord
+            })
+        );
+    }
+}

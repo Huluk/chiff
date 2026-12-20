@@ -1,11 +1,22 @@
 //! Instrument and voice synthesis. In development.
 
+mod error;
 #[cfg(test)]
 mod fixtures;
+mod instrument;
 #[allow(dead_code)]
 mod math;
 #[allow(dead_code)]
 mod random;
+mod renderer;
+mod sound;
 mod time;
 
+pub use error::{DataSet, Error};
+pub use instrument::{
+    Capability, Clarinet, Flute, FluteKind, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord,
+    Instrument, InstrumentKind, Piano, Tone, revision,
+};
+pub use renderer::{Data, Renderer, Samples};
+pub use sound::{Accent, Chord, Direction, Join, Note, Onset, Run, Sound, Spread, Step, StepNote};
 pub use time::{Micros, NotFinite};
