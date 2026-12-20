@@ -137,7 +137,7 @@ fn k_weighting(rate: u32) -> [Biquad; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, int};
+    use crate::fixtures::{double, fields, int, libm_matches};
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
@@ -146,7 +146,8 @@ mod tests {
         (0..count).map(|i| (((i * 7919) % 2001) as f64 - 1000.0) / 1000.0)
     }
 
-    /// Bit for bit, on the fixtures' platform only.
+    /// Bit for bit on the fixtures' platform, elsewhere within 2^-20,
+    /// relative.
     #[test]
     fn weights_as_dart() {
         let mut checked = 0;
@@ -155,26 +156,27 @@ mod tests {
             for filter in k_weighting(int(line[1]) as u32) {
                 filter_in_place(filter, &mut x);
             }
-            let want: Vec<u64> = line[3..].iter().map(|w| double(w).to_bits()).collect();
-            let got: Vec<u64> = x.iter().map(|v| v.to_bits()).collect();
-            assert_eq!(got, want, "{} {}", line[1], line[2]);
+            let case = line[1..3].join(" ");
+            assert_eq!(x.len(), line.len() - 3, "{case}");
+            for (k, (&got, want)) in x.iter().zip(&line[3..]).enumerate() {
+                assert!(libm_matches(got, double(want)), "{case}, {k}: {got:e}");
+            }
             checked += 1;
         }
         assert_eq!(checked, 1);
     }
 
-    /// Bit for bit, on the fixtures' platform only: in four slices of
-    /// 100 ms at 44.1 kHz, in blocks of 400 ms at 11.025 kHz.
+    /// As `weights_as_dart`: in four slices of 100 ms at 44.1 kHz, in
+    /// blocks of 400 ms at 11.025 kHz.
     #[test]
     fn finds_the_loudest_as_dart() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "loudest") {
             let x: Vec<f32> = rough(int(line[2]) as usize).map(|v| v as f32).collect();
             let got = loudest_of(&x, int(line[1]) as u32, &mut Vec::new());
-            assert_eq!(
-                got.to_bits(),
-                double(line[3]).to_bits(),
-                "{}",
+            assert!(
+                libm_matches(got, double(line[3])),
+                "{}: {got:e}",
                 line.join(" ")
             );
             checked += 1;

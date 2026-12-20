@@ -240,12 +240,12 @@ fn scaled(values: &[f64], gain: f64, out: &mut Vec<f32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, int};
+    use crate::fixtures::{double, fields, int, libm_matches};
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
-    /// Bit for bit, on the fixtures' platform only: the tone before its
-    /// gain.
+    /// The tone before its gain: bit for bit on the fixtures' platform,
+    /// elsewhere within 2^-20, relative.
     #[test]
     fn fades_as_dart() {
         let mut checked = 0;
@@ -262,9 +262,11 @@ mod tests {
                 &mut values,
                 &mut Vec::new(),
             );
-            let want: Vec<u64> = line[4..].iter().map(|w| double(w).to_bits()).collect();
-            let got: Vec<u64> = values.iter().map(|v| v.to_bits()).collect();
-            assert_eq!(got, want, "{}", line[..4].join(" "));
+            let case = line[..4].join(" ");
+            assert_eq!(values.len(), line.len() - 4, "{case}");
+            for (k, (&got, want)) in values.iter().zip(&line[4..]).enumerate() {
+                assert!(libm_matches(got, double(want)), "{case}, {k}: {got:e}");
+            }
             checked += 1;
         }
         assert_eq!(checked, 1);

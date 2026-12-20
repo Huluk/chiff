@@ -33,7 +33,7 @@ pub(crate) fn render(
 
 #[cfg(test)]
 mod tests {
-    use crate::fixtures::{double, fields, int};
+    use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches};
     use crate::{Instrument, Micros, Note, Renderer, Sound, Tone};
 
     const TONE: &str = include_str!("../fixtures/tone.txt");
@@ -49,33 +49,31 @@ mod tests {
         hash
     }
 
-    fn sample(field: &str) -> u32 {
-        u32::from_str_radix(field, 16).unwrap_or_else(|_| panic!("not hex: {field}"))
+    fn sample(field: &str) -> f32 {
+        f32::from_bits(
+            u32::from_str_radix(field, 16).unwrap_or_else(|_| panic!("not hex: {field}")),
+        )
     }
 
     /// The first sample of `got` from `from` that differs from `want`.
     fn first_miss(got: &[f32], from: usize, want: &[&str]) -> Option<String> {
         want.iter().enumerate().find_map(|(k, w)| {
             let g = got[from + k];
-            (g.to_bits() != sample(w)).then(|| {
-                format!(
-                    "sample {}: {g} against {}",
-                    from + k,
-                    f32::from_bits(sample(w))
-                )
-            })
+            let w = sample(w);
+            (!libm_matches(f64::from(g), f64::from(w)))
+                .then(|| format!("sample {}: {g} against {w}", from + k))
         })
     }
 
     /// Bit for bit against Tontreffer on the fixtures' platform (named in
-    /// their header): a gate on that platform only. Across platforms the
-    /// promise is 2^-20, which this test does not check (hashed lines keep
-    /// too few samples for it).
+    /// their header). Elsewhere each sample of the lines stored in full is
+    /// within 2^-20 of Tontreffer's, relative, and the hashed lines are
+    /// skipped: they keep too few samples to check that promise.
     #[test]
     fn sounds_as_dart() {
         let mut checked = 0;
         let mut misses = Vec::new();
-        for line in fields(TONE) {
+        for line in fields(TONE).filter(|line| BIT_EXACT || line[0] == "full") {
             let rate = int(line[1]) as u32;
             let hz = double(line[2]);
             let length = Micros(int(line[3]));
@@ -115,7 +113,7 @@ mod tests {
             checked += 1;
         }
         assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, 105);
+        assert_eq!(checked, if BIT_EXACT { 105 } else { 27 });
     }
 
     /// As Tontreffer: a pitch so low that the peak gain overflows gives
