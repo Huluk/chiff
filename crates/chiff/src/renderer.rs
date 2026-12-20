@@ -397,6 +397,21 @@ mod tests {
                 broken(&[220.0], 1000),
                 Error::AccentOutOfRange { index: 5, notes: 1 },
             ),
+            (broken(&[], 0), invalid_length(0)),
+            (
+                broken(&[], 1000),
+                Error::AccentOutOfRange { index: 5, notes: 0 },
+            ),
+            (
+                Sound::Chord(
+                    Chord::new(harp(), vec![], Micros(1000)).spread(Spread::Offsets(vec![])),
+                ),
+                Error::InvalidSpread { at: None },
+            ),
+            (
+                Sound::Run(Run::new(harp(), vec![Step::rest(Micros(1000))])),
+                unsupported(InstrumentKind::Harp, Capability::Run),
+            ),
         ];
         let unported = [
             Instrument::Harpsichord(Harpsichord::default()),
