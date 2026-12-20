@@ -8,4 +8,4 @@ mod math;
 mod random;
 mod time;
 
-pub use time::Micros;
+pub use time::{Micros, NotFinite};
