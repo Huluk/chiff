@@ -205,6 +205,10 @@ impl Chord {
         let _ = seed;
         match instrument {
             Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(hz, direction)),
+            // parity: 14
+            Instrument::Guitar(guitar) => Ok(crate::instrument::guitar::natural_offsets(
+                guitar, hz, direction,
+            )),
             _ => Err(Error::Unsupported {
                 instrument: instrument.kind(),
                 what: Capability::Chord,

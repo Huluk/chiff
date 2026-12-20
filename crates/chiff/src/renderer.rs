@@ -193,6 +193,19 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Guitar(ref instrument) => {
+                    let starts = self.check_chord(chord)?;
+                    Ok(guitar::render_chord(
+                        instrument,
+                        &chord.hz,
+                        &starts,
+                        chord.accent.as_ref().map(|a| (a.index, a.boost_db)),
+                        chord.length,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 _ => Err(unsupported(&chord.instrument, Capability::Chord)),
             },
         }
