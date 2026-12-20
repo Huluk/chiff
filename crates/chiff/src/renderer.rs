@@ -2,9 +2,9 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
-use crate::plain_tone;
-use crate::sound::{Note, Onset, Sound};
+use crate::sound::{Chord, Note, Onset, Sound, Spread};
 use crate::time::Micros;
+use crate::{harp, plain_tone};
 
 /// Measured data from data packages, compiled into them, so `'static`.
 /// Empty in the first version.
@@ -111,10 +111,69 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Harp(_) => {
+                    self.check_note(note)?;
+                    Ok(harp::render_note(
+                        note.hz,
+                        note.length,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 _ => Err(unsupported(&note.instrument, Capability::Note)),
             },
             Sound::Run(run) => Err(unsupported(&run.instrument, Capability::Run)),
-            Sound::Chord(chord) => Err(unsupported(&chord.instrument, Capability::Chord)),
+            Sound::Chord(chord) => match chord.instrument {
+                Instrument::Harp(_) => {
+                    let starts = self.check_chord(chord)?;
+                    Ok(harp::render_chord(
+                        &chord.hz,
+                        &starts,
+                        chord.accent.as_ref().map(|a| (a.index, a.boost_db)),
+                        chord.length,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
+                _ => Err(unsupported(&chord.instrument, Capability::Chord)),
+            },
+        }
+    }
+
+    /// When each note of `chord` starts, if it can be rendered: its
+    /// pitches, its length, accent and spread checked in that order.
+    fn check_chord(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
+        let notes = chord.hz.len();
+        for (i, &hz) in chord.hz.iter().enumerate() {
+            self.check_pitch(&chord.instrument, hz, Some(i))?;
+        }
+        check_length(chord.length)?;
+        if let Some(accent) = &chord.accent
+            && accent.index >= notes
+        {
+            return Err(Error::AccentOutOfRange {
+                index: accent.index,
+                notes,
+            });
+        }
+        match &chord.spread {
+            Spread::Natural => {
+                Chord::natural_offsets(&chord.instrument, &chord.hz, chord.direction, chord.seed)
+            }
+            Spread::Offsets(offsets) if offsets.len() != notes => {
+                Err(Error::InvalidSpread { at: None })
+            }
+            Spread::Offsets(offsets) => {
+                if let Some(at) = offsets.iter().position(|o| o.0 < 0) {
+                    return Err(Error::InvalidSpread { at: Some(at) });
+                }
+                if !offsets.contains(&Micros(0)) {
+                    return Err(Error::InvalidSpread { at: None });
+                }
+                Ok(offsets.clone())
+            }
         }
     }
 
@@ -133,8 +192,9 @@ impl Renderer {
             InstrumentKind::PlainTone => below(plain_tone::pitch_limit(self.sample_rate)),
             // Below half the sample rate.
             InstrumentKind::Piano => below(half_rate),
-            // Below half the sample rate.
-            InstrumentKind::Harp => below(half_rate),
+            // From 1 Hz, below 0.45 of the rate it renders at, with its
+            // string's first partial kept.
+            InstrumentKind::Harp => harp::renders(hz, self.sample_rate),
             // Below half the sample rate.
             InstrumentKind::Harpsichord => below(half_rate),
             // Below half the sample rate.
@@ -161,12 +221,7 @@ impl Renderer {
             return Err(unsupported(&note.instrument, Capability::Tongued));
         }
         self.check_pitch(&note.instrument, note.hz, None)?;
-        if note.length.0 <= 0 || note.length > MAX_NOTE {
-            return Err(Error::InvalidLength {
-                length: note.length,
-                at: None,
-            });
-        }
+        check_length(note.length)?;
         match tongued {
             Some(attack_fraction) if !(attack_fraction > 0.0 && attack_fraction <= 1.0) => {
                 Err(Error::InvalidOnset {
@@ -177,6 +232,14 @@ impl Renderer {
             _ => Ok(()),
         }
     }
+}
+
+/// Whether `length` is above 0 and at most [`MAX_NOTE`].
+fn check_length(length: Micros) -> Result<(), Error> {
+    if length.0 <= 0 || length > MAX_NOTE {
+        return Err(Error::InvalidLength { length, at: None });
+    }
+    Ok(())
 }
 
 fn unsupported(instrument: &Instrument, what: Capability) -> Error {
@@ -192,7 +255,7 @@ mod tests {
     use crate::instrument::{
         Clarinet, Flute, Guitar, Harp, Harpsichord, InstrumentKind, Piano, PlainTone,
     };
-    use crate::sound::{Chord, Run, Step};
+    use crate::sound::{Accent, Run, Step};
 
     /// The largest f64 below 1.0.
     const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
@@ -216,6 +279,22 @@ mod tests {
         let plain_tone = Instrument::PlainTone(PlainTone::default());
         let note = |hz, micros| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(micros)));
         let unsupported = |instrument, what| Error::Unsupported { instrument, what };
+        let harp = || Instrument::Harp(Harp::default());
+        let chord = |hz: &[f64], length| Sound::Chord(Chord::new(harp(), hz.to_vec(), length));
+        let offsets = |ms: &[i64]| {
+            let offsets = ms.iter().map(|&m| Micros(m * 1000)).collect();
+            Sound::Chord(
+                Chord::new(harp(), vec![220.0, 330.0, 440.0], Micros(1000))
+                    .spread(Spread::Offsets(offsets)),
+            )
+        };
+        let broken = |hz: &[f64], micros| {
+            Sound::Chord(
+                Chord::new(harp(), hz.to_vec(), Micros(micros))
+                    .accent(Accent::new(5, 0.0))
+                    .spread(Spread::Offsets(vec![Micros(-1)])),
+            )
+        };
         let invalid_pitch = |hz| Error::InvalidPitch { hz, at: None };
         let invalid_length = |micros| Error::InvalidLength {
             length: Micros(micros),
@@ -254,9 +333,54 @@ mod tests {
             (note(24_000.0, 1000), invalid_pitch(24_000.0)),
             (note(440.0, 0), invalid_length(0)),
             (note(440.0, 20_000_001), invalid_length(20_000_001)),
+            (
+                chord(&[220.0, 24_000.0, 0.0], Micros(1000)),
+                Error::InvalidPitch {
+                    hz: 24_000.0,
+                    at: Some(1),
+                },
+            ),
+            (
+                chord(&[220.0], Micros(20_000_001)),
+                invalid_length(20_000_001),
+            ),
+            (
+                Sound::Chord(
+                    Chord::new(harp(), vec![220.0, 330.0], Micros(1000))
+                        .accent(Accent::new(2, 0.0)),
+                ),
+                Error::AccentOutOfRange { index: 2, notes: 2 },
+            ),
+            (offsets(&[0]), Error::InvalidSpread { at: None }),
+            (offsets(&[0, -1, -2]), Error::InvalidSpread { at: Some(1) }),
+            (offsets(&[10, 20, 30]), Error::InvalidSpread { at: None }),
+            (
+                Sound::Note(
+                    Note::new(harp(), 440.0, Micros(1000)).onset(Onset::Tongued {
+                        attack_fraction: 0.5,
+                    }),
+                ),
+                unsupported(InstrumentKind::Harp, Capability::Tongued),
+            ),
+            (
+                Sound::Run(Run::new(harp(), vec![Step::note(440.0, Micros(1000))])),
+                unsupported(InstrumentKind::Harp, Capability::Run),
+            ),
+            (
+                broken(&[220.0, -1.0], 0),
+                Error::InvalidPitch {
+                    hz: -1.0,
+                    at: Some(1),
+                },
+            ),
+            (broken(&[220.0], 0), invalid_length(0)),
+            (broken(&[220.0], -1), invalid_length(-1)),
+            (
+                broken(&[220.0], 1000),
+                Error::AccentOutOfRange { index: 5, notes: 1 },
+            ),
         ];
         let unported = [
-            Instrument::Harp(Harp::default()),
             Instrument::Harpsichord(Harpsichord::default()),
             Instrument::Guitar(Guitar::default()),
             Instrument::Flute(Flute::default()),
@@ -275,6 +399,10 @@ mod tests {
         assert!(matches!(
             renderer.render_into(&note(f64::NAN, 1000), &mut out),
             Err(Error::InvalidPitch { hz, at: None }) if hz.is_nan()
+        ));
+        assert!(matches!(
+            renderer.render_into(&chord(&[220.0, f64::NAN], Micros(1000)), &mut out),
+            Err(Error::InvalidPitch { hz, at: Some(1) }) if hz.is_nan()
         ));
         assert_eq!(out, [0.5]);
     }
@@ -316,13 +444,22 @@ mod tests {
     #[test]
     fn renders_again_as_new() {
         let plain_tone = || Instrument::PlainTone(PlainTone::default());
+        let harp = || Instrument::Harp(Harp::default());
         let long = Sound::Note(Note::new(plain_tone(), 220.0, Micros(500_000)));
         let short = Sound::Note(Note::new(plain_tone(), 440.0, Micros(30_000)).seed(7));
+        let chord = Sound::Chord(
+            Chord::new(harp(), vec![220.0, 330.0], Micros(450_000)).accent(Accent::new(1, 3.0)),
+        );
+        let plucked = Sound::Note(Note::new(harp(), 440.0, Micros(30_000)));
         let fresh = |sound| Renderer::new(44_100).unwrap().render(sound).unwrap();
         let mut renderer = Renderer::new(44_100).unwrap();
-        assert_eq!(renderer.render(&long).unwrap(), fresh(&long));
-        assert_eq!(renderer.render(&short).unwrap(), fresh(&short));
-        assert_eq!(renderer.render(&long).unwrap(), fresh(&long));
+        for sound in [&long, &short, &chord, &plucked, &long, &chord] {
+            assert_eq!(renderer.render(sound).unwrap(), fresh(sound));
+        }
+        let mut out = vec![0.5];
+        let appended = renderer.render_into(&chord, &mut out).unwrap();
+        assert_eq!((out[0], appended), (0.5, out.len() - 1));
+        assert_eq!(out[1..], fresh(&chord).samples);
         let unseeded = Sound::Note(Note::new(plain_tone(), 440.0, Micros(30_000)));
         assert_eq!(fresh(&short), fresh(&unseeded));
     }

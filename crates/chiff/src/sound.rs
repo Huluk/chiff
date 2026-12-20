@@ -189,11 +189,15 @@ impl Chord {
         direction: Direction,
         seed: u64,
     ) -> Result<Vec<Micros>, Error> {
-        let _ = (hz, direction, seed);
-        Err(Error::Unsupported {
-            instrument: instrument.kind(),
-            what: Capability::Chord,
-        })
+        // parity: 11
+        let _ = seed;
+        match instrument {
+            Instrument::Harp(_) => Ok(crate::harp::natural_offsets(hz.len(), direction)),
+            _ => Err(Error::Unsupported {
+                instrument: instrument.kind(),
+                what: Capability::Chord,
+            }),
+        }
     }
 }
 
@@ -279,12 +283,36 @@ mod tests {
     }
 
     #[test]
-    fn has_no_natural_offsets_yet() {
+    fn rolls_the_harp_naturally() {
         let harp = Instrument::Harp(Harp::default());
+        let hz = [
+            110.0, 220.0, 330.0, 440.0, 550.0, 660.0, 770.0, 880.0, 990.0,
+        ];
+        let ms = |ms: &[i64]| ms.iter().map(|&m| Micros(m * 1000)).collect::<Vec<_>>();
+        let rising = ms(&[0, 39, 67, 110, 138, 178, 206, 247, 280]);
+        for seed in [0, 1, u64::MAX] {
+            let offsets =
+                |hz: &[f64], direction| Chord::natural_offsets(&harp, hz, direction, seed).unwrap();
+            assert_eq!(offsets(&hz, Direction::Rising), rising);
+            let falling: Vec<Micros> = rising.iter().rev().copied().collect();
+            assert_eq!(offsets(&hz, Direction::Falling), falling);
+            assert_eq!(offsets(&hz[..3], Direction::Falling), ms(&[67, 39, 0]));
+            assert_eq!(offsets(&hz[..1], Direction::Rising), ms(&[0]));
+            assert_eq!(offsets(&hz[..1], Direction::Falling), ms(&[0]));
+        }
         assert_eq!(
-            Chord::natural_offsets(&harp, &[220.0], Direction::Rising, 0),
+            Chord::natural_offsets(&harp, &[], Direction::Rising, 0),
+            Ok(vec![])
+        );
+        assert_eq!(
+            Chord::natural_offsets(
+                &Instrument::PlainTone(PlainTone::default()),
+                &hz,
+                Direction::Rising,
+                0
+            ),
             Err(Error::Unsupported {
-                instrument: InstrumentKind::Harp,
+                instrument: InstrumentKind::PlainTone,
                 what: Capability::Chord
             })
         );

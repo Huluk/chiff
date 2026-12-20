@@ -3,6 +3,7 @@
 mod error;
 #[cfg(test)]
 mod fixtures;
+mod harp;
 mod instrument;
 #[allow(dead_code)]
 mod math;
@@ -12,7 +13,6 @@ mod random;
 mod renderer;
 mod signal;
 mod sound;
-#[allow(dead_code)]
 mod synth;
 mod time;
 

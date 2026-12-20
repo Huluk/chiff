@@ -235,8 +235,9 @@ pub enum Error {
     InvalidPitch { hz: f64, at: Option<usize> },   // not finite, < 1 Hz, ≥ the
                                                    // model's limit (≤ half
                                                    // the rate)
-    InvalidLength { length: Micros, at: Option<usize> }, // ≤ 0, a note above 20 s,
-                                                   // a run above 60 s in all
+    InvalidLength { length: Micros, at: Option<usize> }, // ≤ 0, a note or chord
+                                                   // above 20 s, a run above
+                                                   // 60 s in all
     InvalidOnset { attack_fraction: f64, at: Option<usize> }, // not in (0, 1]
     AccentOutOfRange { index: usize, notes: usize },
     InvalidSpread { at: Option<usize> },           // Offsets: at the offset that is
@@ -260,7 +261,9 @@ pub fn revision(instrument: InstrumentKind) -> u32;
 
 The errors, one example each:
 - `InvalidSampleRate(4000)`: `Renderer::new(4000)`.
-- `InvalidPitch { hz: 30000.0, at: None }`: a note of 30 000 Hz at 48 000.
+- `InvalidPitch { hz: 30000.0, at: None }`: a note of 30 000 Hz at 48 000;
+  `{ hz: 10800.0, at: Some(1) }`: a harp chord's second note at 10 800 Hz
+  at 48 000.
 - `InvalidLength { length: Micros(0), at: Some(3) }`: a run's fourth step of 0 µs.
 - `InvalidOnset { attack_fraction: 0.0, .. }`: `Tongued { attack_fraction: 0.0 }`.
 - `AccentOutOfRange { index: 5, notes: 3 }`: an accent on the sixth note
@@ -291,8 +294,11 @@ pitch from which it cannot render at a given sample rate, at most half
 the sample rate; a pitch at or above it is `InvalidPitch`, never a
 panic. The renderer's pitch check has one arm per instrument, each
 giving its model's limit. The plain tone renders below half the sample
-rate. An instrument not ported yet is held to half the sample rate
-until its model states its limit.
+rate. The harp renders below 0.45 of the rate it renders at (half the
+sample rate for even rates from 32 kHz, else the sample rate), as its
+strings keep no partial above that: below 9 922.5 Hz at 44.1 kHz,
+10 800 Hz at 48 kHz. Tontreffer throws there. An instrument not ported
+yet is held to half the sample rate until its model states its limit.
 
 Design choices:
 - **Hz, not MIDI**; where a model's fitted values depend on the note

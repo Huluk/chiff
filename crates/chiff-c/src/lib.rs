@@ -247,7 +247,7 @@ pub unsafe extern "C" fn chiff_free(samples: *mut ChiffSamples) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chiff::{Instrument, Micros, Note, PlainTone, Sound};
+    use chiff::{Accent, Chord, Harp, Instrument, Micros, Note, PlainTone, Sound};
     use std::collections::BTreeMap;
     use std::ffi::CString;
     use std::panic::{self, PanicHookInfo};
@@ -301,36 +301,54 @@ mod tests {
 
     #[test]
     fn renders_as_the_rust_api_and_frees() {
-        let (status, mut out) = render_c(
-            c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 261.6255653005986,
-                \"length\": 300000, \"seed\": 5}}",
-            44_100,
-        );
-        let expected = Renderer::new(44_100)
-            .unwrap()
-            .render(&Sound::Note(
-                Note::new(
-                    Instrument::PlainTone(PlainTone::default()),
-                    261.625_565_300_598_6,
-                    Micros(300_000),
-                )
-                .seed(5),
-            ))
-            .unwrap()
-            .samples;
-        assert_eq!(status, CHIFF_OK);
-        assert!(!expected.is_empty());
-        // SAFETY: a successful render's samples and length.
-        let got = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
-        let bits = |s: &[f32]| s.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
-        assert_eq!(bits(got), bits(&expected));
-        // SAFETY: what the render put there, then nothing; then null.
-        unsafe {
-            chiff_free(&mut out);
-            assert!(out.samples.is_null());
-            assert_eq!(out.len, 0);
-            chiff_free(&mut out);
-            chiff_free(ptr::null_mut());
+        let harp = || Instrument::Harp(Harp::default());
+        let cases = [
+            (
+                c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 261.6255653005986,
+                    \"length\": 300000, \"seed\": 5}}",
+                Sound::Note(
+                    Note::new(
+                        Instrument::PlainTone(PlainTone::default()),
+                        261.625_565_300_598_6,
+                        Micros(300_000),
+                    )
+                    .seed(5),
+                ),
+            ),
+            (
+                c"{\"note\": {\"instrument\": {\"harp\": {}}, \"hz\": 440, \"length\": 30000}}",
+                Sound::Note(Note::new(harp(), 440.0, Micros(30_000))),
+            ),
+            (
+                c"{\"chord\": {\"instrument\": {\"harp\": {}}, \"hz\": [220, 330],
+                    \"length\": 100000, \"accent\": {\"index\": 1, \"boost_db\": 3}}}",
+                Sound::Chord(
+                    Chord::new(harp(), vec![220.0, 330.0], Micros(100_000))
+                        .accent(Accent::new(1, 3.0)),
+                ),
+            ),
+        ];
+        for (json, sound) in cases {
+            let (status, mut out) = render_c(json, 44_100);
+            let expected = Renderer::new(44_100)
+                .unwrap()
+                .render(&sound)
+                .unwrap()
+                .samples;
+            assert_eq!(status, CHIFF_OK, "{json:?}");
+            assert!(!expected.is_empty());
+            // SAFETY: a successful render's samples and length.
+            let got = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
+            let bits = |s: &[f32]| s.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+            assert_eq!(bits(got), bits(&expected), "{json:?}");
+            // SAFETY: what the render put there, then nothing; then null.
+            unsafe {
+                chiff_free(&mut out);
+                assert!(out.samples.is_null());
+                assert_eq!(out.len, 0);
+                chiff_free(&mut out);
+                chiff_free(ptr::null_mut());
+            }
         }
     }
 
@@ -380,6 +398,12 @@ mod tests {
             .unwrap()
         };
         let piano = c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440, \"length\": 1000}}";
+        let chord = |rest: &str| {
+            CString::new(format!(
+                "{{\"chord\": {{\"instrument\": {{\"harp\": {{}}}}, \"length\": 1000, {rest}}}}}"
+            ))
+            .unwrap()
+        };
         let failing = [
             (
                 c"".to_owned(),
@@ -428,6 +452,18 @@ mod tests {
                 48_000,
                 CHIFF_ERROR_UNSUPPORTED,
                 "Note not supported on Piano",
+            ),
+            (
+                chord("\"hz\": [220, 330], \"accent\": {\"index\": 2, \"boost_db\": 0}"),
+                48_000,
+                CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
+                "accent on note 2 of a chord of 2",
+            ),
+            (
+                chord("\"hz\": [220, 330], \"spread\": {\"offsets\": [0, -1]}"),
+                48_000,
+                CHIFF_ERROR_INVALID_SPREAD,
+                "negative offset at 1",
             ),
         ];
         for (json, rate, code, message) in failing {
@@ -507,27 +543,12 @@ mod tests {
     }
 
     #[test]
-    fn codes_the_errors_not_reachable_yet() {
-        let cases = [
-            (
-                Error::InvalidOnset {
-                    attack_fraction: 2.0,
-                    at: None,
-                },
-                CHIFF_ERROR_INVALID_ONSET,
-            ),
-            (
-                Error::AccentOutOfRange { index: 2, notes: 2 },
-                CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
-            ),
-            (
-                Error::InvalidSpread { at: None },
-                CHIFF_ERROR_INVALID_SPREAD,
-            ),
-        ];
-        for (error, code) in cases {
-            assert_eq!(code_of(&error), code, "{error:?}");
-        }
+    fn codes_the_onset_error_not_reachable_yet() {
+        let error = Error::InvalidOnset {
+            attack_fraction: 2.0,
+            at: None,
+        };
+        assert_eq!(code_of(&error), CHIFF_ERROR_INVALID_ONSET);
     }
 
     #[test]

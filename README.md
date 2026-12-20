@@ -13,7 +13,7 @@ against the original.
 
 MIT (see `LICENSE`); code ported from the Dart SDK into `crates/chiff`
 is BSD-3-Clause (see `crates/chiff/NOTICE`). Data fitted to recordings
-carries its sources' credits (`CREDITS.md`, once data lands). The organ
+carries its sources' credits (`CREDITS.md`). The organ
 stops measured on CC BY-SA recordings are a separate, optional package,
 `crates/chiff-organ`, under its own licence (see its folder).
 
