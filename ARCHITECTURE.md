@@ -33,8 +33,9 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),
-    `modal_string.rs` (strings as banks of resonators), `filters.rs`,
-    `loudness.rs` (ITU-R BS.1770), `curve.rs` (values fitted by note);
+    `modal_string.rs` (strings as banks of resonators), `body.rs`
+    (soundboard, swell, noise burst), `filters.rs`, `loudness.rs`
+    (ITU-R BS.1770), `curve.rs` (values fitted by note);
     `mod.rs`: fades, noise, the render rate.
 - `time.rs`: `Micros` and sample counts.
 - `math.rs`: one wrapper per libm call; `random.rs`: the seeded

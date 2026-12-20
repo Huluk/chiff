@@ -4,7 +4,7 @@
 
 mod body;
 
-use self::body::{Soundboard, add_thud, swell_in};
+use self::body::{add_thud, direct, soundboard, swell_in};
 use crate::math;
 use crate::random::Random;
 use crate::renderer::Scratch;
@@ -81,7 +81,7 @@ fn synthesize_harpsichord(
     out: &mut Vec<f32>,
 ) {
     let rate = render_rate(sample_rate);
-    let soundboard = Soundboard::new(rate);
+    let soundboard = soundboard(rate);
     let damping = |f: f64| 4.5e-4 * f;
     let string =
         |pluck: &PluckedString, cents: f64| harpsichord_string(frequency, pluck, cents, &damping);
@@ -145,7 +145,7 @@ fn synthesize_harpsichord(
     if rate != sample_rate {
         sound = double_rate(&sound);
     }
-    let above = Soundboard::direct(sample_rate).radiate(&rung(&high, sample_rate));
+    let above = direct(sample_rate).radiate(&rung(&high, sample_rate));
     for (value, &high) in sound.iter_mut().zip(&above) {
         *value += high;
     }

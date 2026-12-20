@@ -6,6 +6,7 @@ use crate::math;
 use crate::random::Random;
 
 pub(crate) mod additive;
+pub(crate) mod body;
 pub(crate) mod curve;
 pub(crate) mod filters;
 pub(crate) mod loudness;
