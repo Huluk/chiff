@@ -2,7 +2,9 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Flute, Instrument};
-use crate::instrument::{claves, flute, guitar, harp, harpsichord, metronome, piano, plain_tone};
+use crate::instrument::{
+    clarinet, claves, flute, guitar, harp, harpsichord, metronome, piano, plain_tone,
+};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::time::Micros;
 
@@ -155,6 +157,23 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Clarinet(_) => {
+                    self.check_note(note)?;
+                    let share = match note.onset {
+                        Onset::Tongued { attack_fraction } => attack_fraction,
+                        _ => 1.0,
+                    };
+                    Ok(clarinet::render_note(
+                        note.hz,
+                        note.length,
+                        share,
+                        false,
+                        note.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Guitar(ref instrument) => {
                     self.check_note(note)?;
                     Ok(guitar::render_note(
@@ -178,7 +197,9 @@ impl Renderer {
                         out,
                     ))
                 }
-                _ => Err(unsupported(&note.instrument, Capability::Note)),
+                Instrument::Claves(_) | Instrument::Metronome(_) => {
+                    Err(unsupported(&note.instrument, Capability::Note))
+                }
             },
             Sound::Run(run) => match run.instrument {
                 Instrument::Flute(ref flute) => {
@@ -187,6 +208,16 @@ impl Renderer {
                     Ok(flute::run::render(
                         &run.steps,
                         flute,
+                        run.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
+                Instrument::Clarinet(_) => {
+                    self.check_run(run)?;
+                    Ok(clarinet::run::render(
+                        &run.steps,
                         run.seed as i64,
                         self.sample_rate,
                         &mut self.scratch,
@@ -435,7 +466,7 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Clarinet, Claves, Harp, InstrumentKind, Metronome, Piano, PlainTone};
+    use crate::instrument::{Claves, Harp, InstrumentKind, Metronome, Piano, PlainTone};
     use crate::sound::{Accent, Direction, Hit};
 
     /// The largest f64 below 1.0.
@@ -627,13 +658,6 @@ mod tests {
                 unsupported(InstrumentKind::Metronome, Capability::Run),
             ),
         ];
-        let unported = [Instrument::Clarinet(Clarinet::default())].map(|instrument| {
-            let error = unsupported(instrument.kind(), Capability::Note);
-            (
-                Sound::Note(Note::new(instrument, 440.0, Micros(1000))),
-                error,
-            )
-        });
         let run =
             |steps: Vec<Step>| Sound::Run(Run::new(Instrument::Flute(Flute::default()), steps));
         let step = |hz, ms| Step::note(hz, Micros::from_millis(ms));
@@ -711,7 +735,7 @@ mod tests {
                 at(60_000_001, None),
             ),
         ];
-        for (sound, error) in cases.into_iter().chain(unported).chain(runs) {
+        for (sound, error) in cases.into_iter().chain(runs) {
             assert_eq!(renderer.render_into(&sound, &mut out), Err(error));
         }
         assert!(matches!(

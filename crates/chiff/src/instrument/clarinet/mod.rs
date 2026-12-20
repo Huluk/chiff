@@ -1,0 +1,252 @@
+//! The clarinet: Tontreffer's `synth/clarinet.dart` as
+//! `Instrument.clarinet` plays it (`tone/instrument_sound.dart`), an
+//! additive tone of a B♭ clarinet, a bass clarinet's below D3, with its
+//! breath, at note loudness. Its runs are in [`run`].
+
+use crate::math::note_of;
+use crate::renderer::Scratch;
+use crate::signal::from_db;
+use crate::synth::additive::{
+    Breath, FormantBreath, Tone, bloom_band, bloom_envelopes, synthesize_tone,
+};
+use crate::synth::curve::{Curve, HarmonicCurve, curve_at, duration_at, harmonic_curve_at};
+use crate::synth::loudness::with_note_loudness;
+use crate::time::Micros;
+
+pub(crate) mod run;
+
+/// Harmonics of a B♭ clarinet, fitted to the University of Iowa
+/// recordings (mf): up to A4 the odd ones strong and the even ones
+/// 20–40 dB below, as in a cylindrical bore, with partials up to the
+/// twenty-eighth in the lowest notes; above, the second and fourth catch
+/// up and ever fewer sound, until from G6 on the second nearly matches
+/// the first and the upper ones return, 20–40 dB below. Below D3, the B♭
+/// clarinet's lowest note, a bass clarinet's (Iowa, mf), whose low notes
+/// keep the odd harmonics strong and buzz up to the fortieth at D2,
+/// 12–33 dB below, and up to the seventieth at G♯2, 7 kHz, 13–55 dB
+/// below: fully from G♯2 down and held below C2, blending into the B♭
+/// clarinet up to D3. Each the median of the recorded notes within about
+/// two semitones, in dB against the loudest, of those that found the
+/// partial if at least half of them did, from 0.4 to 1 s after the onset,
+/// where the tone has built up; held above A♯6 up to C7, as recorded to
+/// B6.
+const HARMONICS: &HarmonicCurve = &[
+    (
+        38,
+        &[
+            -4.0, -39.0, 0.0, -33.0, -6.0, -32.0, -5.0, -28.0, -8.0, -25.0, -13.0, -17.0, -14.0,
+            -20.0, -17.0, -23.0, -15.0, -19.0, -12.0, -13.0, -14.0, -13.0, -16.0, -15.0, -19.0,
+            -16.0, -22.0, -14.0, -26.0, -15.0, -22.0, -16.0, -23.0, -20.0, -22.0, -26.0, -25.0,
+            -31.0, -30.0, -33.0, -34.0, -35.0, -35.0, -32.0, -36.0, -35.0, -35.0, -37.0, -34.0,
+            -41.0, -38.0, -40.0, -40.0, -40.0, -40.0, -42.0, -44.0, -38.0, -44.0, -39.0, -49.0,
+            -40.0, -43.0, -40.0, -44.0, -42.0, -40.0, -46.0, -42.0, -47.0, -42.0, -39.0, -44.0,
+            -50.0, -47.0, -48.0, -48.0, -50.0, -50.0, -50.0, -54.0, -51.0, -49.0,
+        ],
+    ),
+    (
+        44,
+        &[
+            -3.0, -34.0, 0.0, -35.0, -7.0, -39.0, -9.0, -36.0, -14.0, -24.0, -16.0, -19.0, -13.0,
+            -16.0, -13.0, -17.0, -15.0, -22.0, -21.0, -16.0, -24.0, -16.0, -27.0, -16.0, -24.0,
+            -20.0, -24.0, -35.0, -31.0, -33.0, -37.0, -38.0, -38.0, -43.0, -38.0, -40.0, -39.0,
+            -43.0, -40.0, -47.0, -44.0, -44.0, -44.0, -45.0, -47.0, -46.0, -41.0, -41.0, -38.0,
+            -44.0, -41.0, -45.0, -40.0, -40.0, -42.0, -42.0, -43.0, -50.0, -52.0, -45.0, -52.0,
+            -52.0, -50.0, -53.0, -57.0, -57.0, -56.0, -56.0, -55.0, -55.0, -54.0,
+        ],
+    ),
+    (
+        50,
+        &[
+            0.0, -30.0, -6.0, -24.0, -6.0, -24.0, -7.0, -21.0, -28.0, -30.0, -29.0, -36.0, -40.0,
+            -32.0, -23.0, -26.0, -24.0, -34.0, -27.0, -35.0, -36.0, -39.0, -38.0, -47.0, -41.0,
+            -40.0, -47.0, -48.0, -49.0,
+        ],
+    ),
+    (
+        55,
+        &[
+            0.0, -38.0, -1.0, -27.0, -5.0, -24.0, -22.0, -29.0, -26.0, -28.0, -30.0, -29.0, -36.0,
+            -33.0, -41.0, -41.0, -41.0, -39.0, -40.0, -42.0, -47.0, -51.0, -47.0, -55.0, -51.0,
+            -52.0, -58.0, -51.0,
+        ],
+    ),
+    (
+        60,
+        &[
+            0.0, -40.0, -2.0, -24.0, -15.0, -23.0, -27.0, -35.0, -33.0, -31.0, -31.0, -41.0, -39.0,
+            -41.0, -47.0, -49.0, -53.0, -59.0, -53.0, -59.0, -54.0, -54.0,
+        ],
+    ),
+    (
+        65,
+        &[
+            0.0, -31.0, -3.0, -22.0, -22.0, -47.0, -28.0, -34.0, -40.0, -48.0, -47.0, -53.0,
+        ],
+    ),
+    (
+        69,
+        &[
+            0.0, -16.0, -10.0, -25.0, -26.0, -28.0, -31.0, -48.0, -53.0, -54.0, -51.0,
+        ],
+    ),
+    (
+        74,
+        &[0.0, -20.0, -18.0, -30.0, -28.0, -34.0, -43.0, -47.0, -53.0],
+    ),
+    (79, &[0.0, -15.0, -16.0, -25.0, -37.0, -45.0, -47.0, -50.0]),
+    (
+        84,
+        &[
+            0.0, -15.0, -17.0, -28.0, -40.0, -44.0, -48.0, -46.0, -51.0, -54.0, -52.0,
+        ],
+    ),
+    (
+        89,
+        &[
+            0.0, -8.0, -34.0, -40.0, -42.0, -43.0, -49.0, -54.0, -49.0, -49.0, -54.0,
+        ],
+    ),
+    (
+        94,
+        &[
+            0.0, -6.0, -19.0, -21.0, -32.0, -28.0, -35.0, -35.0, -41.0, -38.0, -42.0,
+        ],
+    ),
+];
+
+/// The clarinet's attack in ms by note: raised-cosine fades that rise
+/// from 10 to 90 % as the Iowa recordings (mf) do, in the median of each
+/// fourth, about 200 ms at C2–F2, 130 at F♯2–B2 (bass clarinet), 110–130
+/// at D3–B3, 60–100 at C4–B5 and 25 from C6 on (B♭ clarinet).
+const SPEECH: &Curve = &[
+    (36, 330.0),
+    (46, 220.0),
+    (57, 190.0),
+    (64, 130.0),
+    (76, 110.0),
+    (82, 90.0),
+    (88, 45.0),
+];
+
+/// Delay of the clarinet's middle partials in ms by note, see [`bloom`].
+const BLOOM_DELAY: &Curve = &[
+    (36, 170.0),
+    (46, 85.0),
+    (53, 60.0),
+    (59, 50.0),
+    (66, 40.0),
+    (75, 25.0),
+    (88, 12.0),
+];
+
+/// How much the harmonics waver in level a few times a second.
+const FLUTTER: f64 = 0.06;
+
+/// How long the clarinet's tone fades out, its breath with it.
+const RELEASE: Micros = Micros(60_000);
+
+/// The one formant of the breath: 2.5 kHz, 3 kHz wide.
+const FORMANTS: &[(f64, f64)] = &[(2500.0, 3000.0)];
+
+/// The breath starts 12 dB stronger as the tongue releases the reed.
+const PUFF: f64 = 12.0;
+
+/// How long the start of a longer note is measured for its level, so that
+/// it begins as a note this long does: Tontreffer's default note length.
+const START_REFERENCE: Micros = Micros(1_500_000);
+
+/// The harmonics of the clarinet at `hz`.
+fn harmonics_at(hz: f64) -> Vec<f64> {
+    harmonic_curve_at(HARMONICS, hz)
+}
+
+/// Breath of the clarinet at `hz`, 50 dB below the tone and steady, a
+/// little stronger as the tongue releases the reed. The recordings breathe
+/// 35–55 dB below, the more the lower; louder, it would rustle over the
+/// thin high notes. From F6 to A♯6 it grows by 8 dB, as the recorded notes
+/// there breathe 36–50 dB below, between their fuller partials, and above
+/// F6 only from below the note up, as there.
+fn breath_at(hz: f64) -> FormantBreath {
+    let note = note_of(hz);
+    FormantBreath {
+        level: 0.003 * from_db(8.0 * ((note - 89.0) / 5.0).clamp(0.0, 1.0)),
+        formants: FORMANTS,
+        pulse: 0.0,
+        puff: PUFF,
+        lowest: (note > 89.0).then_some(0.7 * hz),
+    }
+}
+
+/// The clarinet's own attack at `hz`: a raised-cosine fade.
+pub(crate) fn attack_at(hz: f64) -> Micros {
+    duration_at(SPEECH, hz)
+}
+
+/// How the clarinet's tone builds up, the delay in seconds of the partial
+/// at `partial_hz` of a note at `hz`: the fundamental, the second partial
+/// and those above about 3 kHz first, those from 500 Hz to 2.2 kHz later,
+/// and those between in part. In the Iowa recordings (mf), the middle
+/// partials reach a tenth of their level 50–95 ms after the fundamental in
+/// the bass, 35–45 around F3, 25 around F4 and 15 around F5, in the median
+/// by register and band; these delays, before each partial rises over as
+/// long again, give about the same.
+fn bloom(partial_hz: f64, hz: f64) -> f64 {
+    if partial_hz < 2.5 * hz {
+        return 0.0;
+    }
+    curve_at(BLOOM_DELAY, hz) / 1000.0 * bloom_band(partial_hz, 500.0, 2200.0, 1.2, 0.5)
+}
+
+/// Appends the clarinet's note at `hz`, `length` long, to `out` at
+/// `rate`, its attack and the delay of its partials `share` of its own;
+/// with `start_only` the start of a longer note, cut at `length` with no
+/// release. Returns how many samples it appended.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_note(
+    hz: f64,
+    length: Micros,
+    share: f64,
+    start_only: bool,
+    seed: i64,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let start = out.len();
+    let partials = harmonics_at(hz);
+    let own = attack_at(hz);
+    let envelopes = bloom_envelopes(
+        |partial, f| {
+            if share == 1.0 {
+                bloom(partial, f)
+            } else {
+                bloom(partial, f) * share
+            }
+        },
+        hz,
+        partials.len(),
+        rate,
+    );
+    let tone = Tone {
+        attack: if share == 1.0 { own } else { own.times(share) },
+        release: RELEASE,
+        flutter: FLUTTER,
+        envelopes: Some(envelopes),
+        breath: Some(Breath::Formant(breath_at(hz))),
+        seed,
+        // parity: 60
+        reference: start_only.then_some(START_REFERENCE),
+        at_note_loudness: start_only,
+        start_only,
+        ..Tone::new(hz, rate, length, &partials)
+    };
+    synthesize_tone(&tone, &mut scratch.values, out);
+    if !start_only {
+        // parity: 60
+        with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+    }
+    out.len() - start
+}
+
+#[cfg(test)]
+mod tests;

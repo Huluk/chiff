@@ -33,6 +33,7 @@ const ARTICULATION: Articulation = Articulation {
         (72, Micros(80_000), Micros(100_000), Micros(70_000)),
         (84, Micros(110_000), Micros(120_000), Micros(60_000)),
     ],
+    // parity: 40
     shortest_layer: Micros(1_600_000),
 };
 

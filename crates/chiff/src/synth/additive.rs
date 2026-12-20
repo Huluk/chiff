@@ -13,7 +13,7 @@ use crate::time::{Micros, samples_for};
 
 mod breath;
 
-pub(crate) use breath::{BreathOnset, GatedBreath};
+pub(crate) use breath::{BreathOnset, FormantBreath, GatedBreath};
 
 /// A vibrato: the pitch swings by up to `cents` at `rate` Hz from the
 /// tone's start, fading in over `fade_in` after `delay`.
@@ -108,6 +108,12 @@ pub(crate) struct FastFlutter {
     pub(crate) high: f64,
 }
 
+/// Noise of the breath at a level against the RMS of a tone's harmonics.
+pub(crate) enum Breath {
+    Formant(FormantBreath),
+    Gated(GatedBreath),
+}
+
 /// The arguments of an additive tone: at `frequency`, `duration` long
 /// at `sample_rate`, harmonic n at `harmonics[n - 1]`, with
 /// raised-cosine fades of `attack` and `release`.
@@ -115,8 +121,8 @@ pub(crate) struct FastFlutter {
 /// Each harmonic wavers in level by up to `flutter` a few times a second;
 /// `fast_flutter` roughens each, `pulsing` moves each slowly and
 /// `envelopes` shape each. The pitch swings with `vibrato`, if given.
-/// `breath` adds noise and makes the tone longer by its tail. `seed` gives
-/// all that is random another course.
+/// `breath` adds noise; a [`GatedBreath`] makes the tone longer by its
+/// tail. `seed` gives all that is random another course.
 ///
 /// The tone is normalised to `peak`, or with `at_note_loudness` set to
 /// note loudness, its peak at most −1 dBFS. With `reference`, it is
@@ -136,7 +142,7 @@ pub(crate) struct Tone<'a> {
     pub(crate) fast_flutter: Option<FastFlutter>,
     pub(crate) pulsing: Option<PartialPulsing>,
     pub(crate) envelopes: Option<Envelopes>,
-    pub(crate) breath: Option<GatedBreath>,
+    pub(crate) breath: Option<Breath>,
     pub(crate) vibrato: Option<Swing>,
     pub(crate) seed: i64,
     pub(crate) reference: Option<Micros>,
@@ -181,7 +187,10 @@ impl<'a> Tone<'a> {
 pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<f32>) {
     let rate = tone.sample_rate;
     let frequency = tone.frequency;
-    let gated = tone.breath.as_ref().filter(|breath| breath.level > 0.0);
+    let gated = match &tone.breath {
+        Some(Breath::Gated(breath)) if breath.level > 0.0 => Some(breath),
+        _ => None,
+    };
     let length = samples_for(tone.duration, rate) as usize;
     let measured = tone
         .reference
@@ -316,6 +325,19 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 step,
             );
         }
+    }
+    if let Some(Breath::Formant(breath)) = &tone.breath
+        && breath.level > 0.0
+    {
+        breath::add_formant_breath(
+            values,
+            rate,
+            frequency,
+            breath,
+            measured,
+            tone.seed,
+            short.then_some(length),
+        );
     }
     let open = gated.map(|breath| {
         let swell = tone

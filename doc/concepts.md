@@ -111,9 +111,6 @@ its sound faded out within it:
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
 | Flute | the tone ends at the length, faded over 80 ms within it; its breath fades from there to 70 ms past the length, so its samples are 70 ms longer |
 
-The rows of the instruments planned for the first version give the
-behaviour they are built to.
-
 ### Silence is a sound
 
 A run of rests only and a chord of no pitches render silence of their
