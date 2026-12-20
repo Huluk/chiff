@@ -67,22 +67,29 @@ pub(crate) fn render_chord(
     render(&strings, length, rate, scratch, out)
 }
 
-/// When each of `count` strings starts as a harpist rolls them in
-/// `direction`, in the order of their pitches: one finger after another,
-/// [`ROLL_GAP`] apart, each early or late by [`ROLL_UNEVENNESS`] at its
-/// place in the roll. Falling, the highest string takes the first place.
-pub(crate) fn natural_offsets(count: usize, direction: Direction) -> Vec<Micros> {
+/// When each string at `hz` starts as a harpist rolls them in
+/// `direction`, one per string in the order of `hz`, each timed by its
+/// place in pitch order: one finger after another, [`ROLL_GAP`] apart,
+/// each early or late by [`ROLL_UNEVENNESS`] at its place in the roll.
+/// Falling, the highest string takes the first place.
+pub(crate) fn natural_offsets(hz: &[f64], direction: Direction) -> Vec<Micros> {
     // parity: 11
+    let count = hz.len();
     let at = |place: usize| {
         let uneven = ROLL_UNEVENNESS[place % ROLL_UNEVENNESS.len()];
         Micros(place as i64 * ROLL_GAP.0 + uneven * 1000)
     };
-    (0..count)
+    let places: Vec<Micros> = (0..count)
         .map(|i| match direction {
             Direction::Rising => at(i),
             Direction::Falling => at(count - 1 - i),
         })
-        .collect()
+        .collect();
+    let mut offsets = vec![Micros(0); count];
+    for (place, i) in pitch_order(hz).into_iter().enumerate() {
+        offsets[i] = places[place];
+    }
+    offsets
 }
 
 fn render(
