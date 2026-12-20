@@ -1,8 +1,8 @@
 use core::fmt;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument, InstrumentKind};
-use crate::instrument::{flute, harp, piano, plain_tone};
+use crate::instrument::{Capability, Instrument};
+use crate::instrument::{flute, guitar, harp, piano, plain_tone};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
 use crate::time::Micros;
 
@@ -153,6 +153,17 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Guitar(ref instrument) => {
+                    self.check_note(note)?;
+                    Ok(guitar::render_note(
+                        instrument,
+                        note.hz,
+                        note.length,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 _ => Err(unsupported(&note.instrument, Capability::Note)),
             },
             Sound::Run(run) => match run.instrument {
@@ -237,23 +248,24 @@ impl Renderer {
     ) -> Result<(), Error> {
         let below = |limit: f64| (1.0..limit).contains(&hz);
         let half_rate = f64::from(self.sample_rate) / 2.0;
-        let renders = match instrument.kind() {
+        let renders = match instrument {
             // Below half the sample rate.
-            InstrumentKind::PlainTone => below(plain_tone::pitch_limit(self.sample_rate)),
+            Instrument::PlainTone(_) => below(plain_tone::pitch_limit(self.sample_rate)),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // struck string's first partial kept.
-            InstrumentKind::Piano => piano::renders(hz, self.sample_rate),
+            Instrument::Piano(_) => piano::renders(hz, self.sample_rate),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
-            InstrumentKind::Harp => harp::renders(hz, self.sample_rate),
+            Instrument::Harp(_) => harp::renders(hz, self.sample_rate),
             // Below half the sample rate.
-            InstrumentKind::Harpsichord => below(half_rate),
+            Instrument::Harpsichord(_) => below(half_rate),
+            // From 1 Hz, below 0.45 of the rate it renders at, with its
+            // string's first partial kept.
+            Instrument::Guitar(guitar) => guitar::renders(guitar, hz, self.sample_rate),
             // Below half the sample rate.
-            InstrumentKind::Guitar => below(half_rate),
+            Instrument::Flute(_) => below(half_rate),
             // Below half the sample rate.
-            InstrumentKind::Flute => below(half_rate),
-            // Below half the sample rate.
-            InstrumentKind::Clarinet => below(half_rate),
+            Instrument::Clarinet(_) => below(half_rate),
         };
         if !renders {
             return Err(Error::InvalidPitch { hz, at });
@@ -362,9 +374,7 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{
-        Clarinet, Flute, Guitar, Harp, Harpsichord, InstrumentKind, Piano, PlainTone,
-    };
+    use crate::instrument::{Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Piano, PlainTone};
     use crate::sound::{Accent, Direction};
 
     /// The largest f64 below 1.0.
@@ -543,7 +553,6 @@ mod tests {
         ];
         let unported = [
             Instrument::Harpsichord(Harpsichord::default()),
-            Instrument::Guitar(Guitar::default()),
             Instrument::Clarinet(Clarinet::default()),
         ]
         .map(|instrument| {

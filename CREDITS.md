@@ -25,3 +25,26 @@ Recordings that values in chiff were fitted to.
   University of Iowa Musical Instrument Samples, Lawrence Fritts,
   Electronic Music Studios, University of Iowa, free to use without
   restrictions, <https://theremin.music.uiowa.edu/MIS.html>.
+- Guitar (`crates/chiff/src/instrument/guitar/mod.rs`), fitted in
+  Tontreffer:
+  - the steel strings' decays, losses, softening, strike points and
+    inharmonicity to Shinyguitar, Karoryfer Samples, CC0,
+    <https://github.com/sfzinstruments/karoryfer.shinyguitar>;
+  - the pick (its release, corner, softening and tick) and the pick's
+    strum gaps to chords strummed with a metal pick on a Yamaha
+    steel-string guitar: Acoustic Guitar and Acoustic Guitar 2 by
+    NoiseCollector, Freesound, CC BY 3.0,
+    <https://freesound.org/people/NoiseCollector/packs/647/>,
+    <https://freesound.org/people/NoiseCollector/packs/3715/>;
+  - the fingertip's release and rustle, and the nylon strings checked
+    against, the guitar of the University of Iowa Musical Instrument
+    Samples, Lawrence Fritts, Electronic Music Studios, University of
+    Iowa, free to use without restrictions,
+    <https://theremin.music.uiowa.edu/MIS.html>;
+  - the nylon strings' decays, losses, softening, strike points and
+    inharmonicity to the classical guitar of the Philharmonia
+    Orchestra's sound samples, free to use, not to be sold or made
+    available as they are,
+    <https://philharmonia.co.uk/resources/sound-samples/>. The values
+    were fitted to these recordings; the recordings themselves are not
+    part of chiff.
