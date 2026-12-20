@@ -78,13 +78,13 @@ int chiff_render(const char *json, uint32_t sample_rate, const ChiffData *data,
  * buffer of cap bytes the caller owns: NUL-terminated, cut to at most
  * cap - 1 bytes at a character boundary. Writes nothing if buf is NULL
  * or cap is 0. Returns the message's whole length in bytes without the
- * NUL (at most INT_MAX), so the message was cut if the result is cap or
- * more: call with NULL and 0 to learn the size to allocate (result + 1).
+ * NUL, so the message was cut if the result is cap or more: call with
+ * NULL and 0 to learn the size to allocate (result + 1).
  * The message is empty if the thread's last chiff_render succeeded or
  * none ran. Its wording is for people and may change; the codes are the
  * contract.
  */
-int chiff_last_error(char *buf, size_t cap);
+size_t chiff_last_error(char *buf, size_t cap);
 
 /*
  * Frees the samples chiff_render put into samples and sets it to hold

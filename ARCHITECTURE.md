@@ -416,8 +416,9 @@ reading files at run time (I/O).
   out, header written by hand. It returns 0 or an error code, one per
   kind of `Error` and per failure of the C layer, numbered in `chiff.h`
   and fixed from the first release; `chiff_last_error(buf, cap)` copies
-  the calling thread's last message into the caller's buffer. The JSON is
-  described below.
+  the calling thread's last message into the caller's buffer and returns
+  its whole length as `size_t` (a successful call leaves the message
+  empty). The JSON is described below.
   `chiff` itself has no dependencies and no `unsafe`. Language bindings
   (Python, JS, a CLI) wrap the Rust API or the C ABI later.
 - **Tests**: unit tests per shared piece; golden sounds per instrument

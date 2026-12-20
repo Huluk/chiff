@@ -170,15 +170,15 @@ fn panic_message(panic: &(dyn Any + Send)) -> String {
 /// Copies this thread's last error message into `buf`, NUL-terminated,
 /// cut to at most `cap - 1` bytes at a character boundary; writes
 /// nothing if `buf` is null or `cap` is 0. Returns the message's whole
-/// length in bytes, without the NUL (saturating at `c_int::MAX`): the
-/// message was cut if that is `cap` or more. The message is UTF-8, empty
+/// length in bytes, without the NUL: the message was cut if that is
+/// `cap` or more. The message is UTF-8, empty
 /// if the thread's last `chiff_render` succeeded or none ran.
 ///
 /// # Safety
 ///
 /// `buf` is null or points to `cap` bytes writable during the call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn chiff_last_error(buf: *mut c_char, cap: usize) -> c_int {
+pub unsafe extern "C" fn chiff_last_error(buf: *mut c_char, cap: usize) -> usize {
     LAST_ERROR.with_borrow(|message| {
         if !buf.is_null() && cap > 0 {
             let mut len = message.len().min(cap - 1);
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn chiff_last_error(buf: *mut c_char, cap: usize) -> c_int
                 buf.add(len).write(0);
             }
         }
-        c_int::try_from(message.len()).unwrap_or(c_int::MAX)
+        message.len()
     })
 }
 
@@ -311,7 +311,7 @@ mod tests {
     fn last_error() -> String {
         // SAFETY: a null buffer, so nothing is written.
         let len = unsafe { chiff_last_error(ptr::null_mut(), 5) };
-        let mut buf = vec![1_u8; usize::try_from(len).unwrap() + 1];
+        let mut buf = vec![1_u8; len + 1];
         // SAFETY: a local of buf.len() bytes.
         assert_eq!(
             unsafe { chiff_last_error(buf.as_mut_ptr().cast(), buf.len()) },
