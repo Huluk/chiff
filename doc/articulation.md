@@ -34,8 +34,10 @@ A single `Note` takes an onset too.
 
 A run is a list of steps, each a note (`Step::note`, `Step::joined`)
 or a rest (`Step::rest`). A note sounds from its start to the next
-step's start; gaps exist only as rests. Each note says how it joins the
-step before (`Join`):
+step's start; gaps exist only as rests. A run ends at its last note, as
+long as its steps together, with no tail after it: the flute's breath
+tail belongs to a single note. Each note says how it joins the step
+before (`Join`):
 
 - `Auto`: chosen by the rule below from the pitches, lengths and rests;
   the default.
@@ -51,7 +53,7 @@ decide.
 | | Attack (`Onset`) | No attack (`Slur`) |
 |---|---|---|
 | What it sounds like | the note speaks anew; tongued, it rises quicker and lighter than an isolated note | the note before fades out as this one fades in, crossfades fitted per register, at most 0.4 of either note |
-| `Join::Auto` chooses it | the first note; after a rest longer than 15 ms; a repeated pitch; where neither note is shorter than 120 ms | another pitch, no rest or one of at most 15 ms between, and one of the two notes shorter than 120 ms |
+| `Join::Auto` chooses it | the first note; after a rest, however short; a repeated pitch; where neither note is shorter than 120 ms | another pitch, no rest between, and one of the two notes shorter than 120 ms |
 
 A slur needs a note right before it of another pitch: a slur onto the
 same pitch, after a rest or on the first note is

@@ -1,6 +1,7 @@
-//! Values fitted by note, as Tontreffer's `synth/curve.dart`.
+//! Values fitted by note.
 
 use crate::math::{self, note_of};
+use crate::signal::from_db;
 use crate::time::Micros;
 
 /// Values by MIDI note, interpolated geometrically between them.
@@ -11,19 +12,44 @@ pub(crate) type Curve = [(i32, f64)];
 /// Hz scale: an axis, not a tuning, so a caller's A4 does not enter, as
 /// pitches arrive in Hz.
 pub(crate) fn curve_at(curve: &Curve, hz: f64) -> f64 {
-    let note = note_of(hz);
-    let ((_, a), (_, b), t) = if curve.len() == 1 {
-        (curve[0], curve[0], 0.0)
-    } else {
-        let mut i = 1;
-        while i < curve.len() - 1 && f64::from(curve[i].0) < note {
-            i += 1;
-        }
-        let (a, b) = (curve[i - 1], curve[i]);
-        let t = (note - f64::from(a.0)) / f64::from(b.0 - a.0);
-        (a, b, t.clamp(0.0, 1.0))
-    };
+    let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, hz);
     a * math::pow(b / a, t)
+}
+
+/// Levels of harmonics in dB by MIDI note, harmonic n at `db[n - 1]`.
+/// Harmonics missing from a row count as [`SILENT`] dB.
+pub(crate) type HarmonicCurve = [(i32, &'static [f64])];
+
+/// Harmonics at or below this level in dB are left out.
+pub(crate) const SILENT: f64 = -60.0;
+
+/// Amplitudes of the harmonics of `curve` at `hz`, interpolated in dB and
+/// held beyond its ends.
+pub(crate) fn harmonic_curve_at(curve: &HarmonicCurve, hz: f64) -> Vec<f64> {
+    let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, hz);
+    let at = |db: &[f64], n: usize| db.get(n).copied().unwrap_or(SILENT);
+    (0..a.len().max(b.len()))
+        .map(|n| {
+            let db = at(a, n) + (at(b, n) - at(a, n)) * t;
+            if db <= SILENT { 0.0 } else { from_db(db) }
+        })
+        .collect()
+}
+
+/// The points of `curve` around `hz` and how far it lies from the first
+/// towards the second, from 0 to 1.
+fn around<T>(curve: &[T], note_at: impl Fn(&T) -> i32, hz: f64) -> (&T, &T, f64) {
+    let note = note_of(hz);
+    if curve.len() == 1 {
+        return (&curve[0], &curve[0], 0.0);
+    }
+    let mut i = 1;
+    while i < curve.len() - 1 && f64::from(note_at(&curve[i])) < note {
+        i += 1;
+    }
+    let (a, b) = (&curve[i - 1], &curve[i]);
+    let t = (note - f64::from(note_at(a))) / f64::from(note_at(b) - note_at(a));
+    (a, b, t.clamp(0.0, 1.0))
 }
 
 /// `curve` of milliseconds at `hz`, as a time.

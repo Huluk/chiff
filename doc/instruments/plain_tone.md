@@ -8,5 +8,4 @@ synthesis of `synth/additive.rs`.
 - **Options**: none.
 - **Length**: ends at the length, with raised-cosine fades of 20 ms
   within it ([a note's length](../concepts.md#a-notes-length)).
-- **Highest pitch**: below half the sample rate.
 - **Seed**: no random parts; the seed changes nothing.

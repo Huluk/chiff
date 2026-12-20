@@ -2,8 +2,8 @@ use core::fmt;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
-use crate::instrument::{harp, plain_tone};
-use crate::sound::{Chord, MAX_BOOST_DB, Note, Onset, Sound, Spread};
+use crate::instrument::{flute, harp, plain_tone};
+use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
 use crate::time::Micros;
 
 /// Measured data from data packages, compiled into them, so `'static`.
@@ -24,6 +24,9 @@ pub struct Samples {
 
 /// The longest note.
 const MAX_NOTE: Micros = Micros(20_000_000);
+
+/// The longest run, all its steps together.
+const MAX_RUN: Micros = Micros(60_000_000);
 
 /// Renders sounds at one sample rate. Holds its work buffers, so rendering
 /// takes `&mut self`; clone one per thread (cheap: the buffers are not
@@ -121,9 +124,40 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Flute(ref flute) => {
+                    self.check_note(note)?;
+                    let share = match note.onset {
+                        Onset::Tongued { attack_fraction } => attack_fraction,
+                        _ => 1.0,
+                    };
+                    Ok(flute::render_note(
+                        note.hz,
+                        note.length,
+                        flute.sound,
+                        share,
+                        false,
+                        note.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 _ => Err(unsupported(&note.instrument, Capability::Note)),
             },
-            Sound::Run(run) => Err(unsupported(&run.instrument, Capability::Run)),
+            Sound::Run(run) => match run.instrument {
+                Instrument::Flute(ref flute) => {
+                    self.check_run(run)?;
+                    Ok(flute::run::render(
+                        &run.steps,
+                        flute.sound,
+                        run.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
+                _ => Err(unsupported(&run.instrument, Capability::Run)),
+            },
             Sound::Chord(chord) => match chord.instrument {
                 Instrument::Harp(_) => {
                     let starts = self.check_chord(chord)?;
@@ -215,6 +249,65 @@ impl Renderer {
         Ok(())
     }
 
+    /// Whether `run` can be rendered: each step in turn, a note's pitch,
+    /// length and join, a rest's length, then the whole run's length. A
+    /// slur needs a note of another pitch right before it.
+    fn check_run(&self, run: &Run) -> Result<(), Error> {
+        let mut total = Micros(0);
+        for (i, step) in run.steps.iter().enumerate() {
+            let at = Some(i);
+            let length = match step {
+                Step::Note(note) => {
+                    self.check_pitch(&run.instrument, note.hz, at)?;
+                    check_length(note.length).map_err(|_| Error::InvalidLength {
+                        length: note.length,
+                        at,
+                    })?;
+                    match note.join {
+                        Join::Onset(Onset::Tongued { attack_fraction })
+                            if !(attack_fraction > 0.0 && attack_fraction <= 1.0) =>
+                        {
+                            return Err(Error::InvalidOnset {
+                                attack_fraction,
+                                at,
+                            });
+                        }
+                        Join::Slur => {
+                            let after =
+                                i.checked_sub(1)
+                                    .and_then(|before| match &run.steps[before] {
+                                        Step::Note(before) => Some(before.hz),
+                                        Step::Rest(_) => None,
+                                    });
+                            if after.is_none_or(|hz| hz == note.hz) {
+                                return Err(unsupported(&run.instrument, Capability::Slur));
+                            }
+                        }
+                        _ => {}
+                    }
+                    note.length
+                }
+                Step::Rest(length) => {
+                    if length.0 <= 0 {
+                        return Err(Error::InvalidLength {
+                            length: *length,
+                            at,
+                        });
+                    }
+                    *length
+                }
+            };
+            total = Micros(total.0.saturating_add(length.0));
+        }
+        if total > MAX_RUN {
+            return Err(Error::InvalidLength {
+                length: total,
+                at: None,
+            });
+        }
+        Ok(())
+    }
+
     /// Whether `note` can be rendered: its onset supported first, then its
     /// pitch, length and onset in that order.
     fn check_note(&self, note: &Note) -> Result<(), Error> {
@@ -260,7 +353,7 @@ mod tests {
     use crate::instrument::{
         Clarinet, Flute, Guitar, Harp, Harpsichord, InstrumentKind, Piano, PlainTone,
     };
-    use crate::sound::{Accent, Direction, Run, Step};
+    use crate::sound::{Accent, Direction};
 
     /// The largest f64 below 1.0.
     const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
@@ -438,7 +531,6 @@ mod tests {
         let unported = [
             Instrument::Harpsichord(Harpsichord::default()),
             Instrument::Guitar(Guitar::default()),
-            Instrument::Flute(Flute::default()),
             Instrument::Clarinet(Clarinet::default()),
         ]
         .map(|instrument| {
@@ -448,7 +540,70 @@ mod tests {
                 error,
             )
         });
-        for (sound, error) in cases.into_iter().chain(unported) {
+        let run =
+            |steps: Vec<Step>| Sound::Run(Run::new(Instrument::Flute(Flute::default()), steps));
+        let step = |hz, ms| Step::note(hz, Micros::from_millis(ms));
+        let slur = |hz, ms| Step::joined(hz, Micros::from_millis(ms), Join::Slur);
+        let tongued = |attack_fraction| {
+            Step::joined(
+                440.0,
+                Micros(1000),
+                Join::Onset(Onset::Tongued { attack_fraction }),
+            )
+        };
+        let at = |micros, at| Error::InvalidLength {
+            length: Micros(micros),
+            at,
+        };
+        let slur_unsupported = unsupported(InstrumentKind::Flute, Capability::Slur);
+        let runs = [
+            (
+                run(vec![step(440.0, 10), step(24_000.0, 10)]),
+                Error::InvalidPitch {
+                    hz: 24_000.0,
+                    at: Some(1),
+                },
+            ),
+            (run(vec![step(440.0, 10), step(330.0, 0)]), at(0, Some(1))),
+            (
+                run(vec![step(440.0, 20_001), step(330.0, 0)]),
+                at(20_001_000, Some(0)),
+            ),
+            (
+                run(vec![step(440.0, 10), Step::rest(Micros(-1))]),
+                at(-1, Some(1)),
+            ),
+            (
+                run(vec![step(440.0, 10), tongued(0.0)]),
+                Error::InvalidOnset {
+                    attack_fraction: 0.0,
+                    at: Some(1),
+                },
+            ),
+            (run(vec![slur(440.0, 10)]), slur_unsupported.clone()),
+            (
+                run(vec![
+                    step(440.0, 10),
+                    Step::rest(Micros(1)),
+                    slur(330.0, 10),
+                ]),
+                slur_unsupported.clone(),
+            ),
+            (
+                run(vec![step(440.0, 10), slur(440.0, 10)]),
+                slur_unsupported,
+            ),
+            (
+                run(vec![
+                    step(440.0, 20_000),
+                    step(330.0, 20_000),
+                    step(440.0, 20_000),
+                    Step::rest(Micros(1)),
+                ]),
+                at(60_000_001, None),
+            ),
+        ];
+        for (sound, error) in cases.into_iter().chain(unported).chain(runs) {
             assert_eq!(renderer.render_into(&sound, &mut out), Err(error));
         }
         assert!(matches!(
@@ -510,9 +665,19 @@ mod tests {
             Chord::new(harp(), vec![220.0, 330.0], Micros(450_000)).accent(Accent::new(1, 3.0)),
         );
         let plucked = Sound::Note(Note::new(harp(), 440.0, Micros(30_000)));
+        let run = Sound::Run(
+            Run::new(
+                Instrument::Flute(Flute::default()),
+                vec![
+                    Step::note(440.0, Micros(100_000)),
+                    Step::note(494.0, Micros(100_000)),
+                ],
+            )
+            .seed(3),
+        );
         let fresh = |sound| Renderer::new(44_100).unwrap().render(sound).unwrap();
         let mut renderer = Renderer::new(44_100).unwrap();
-        for sound in [&long, &short, &chord, &plucked, &long, &chord] {
+        for sound in [&long, &short, &chord, &plucked, &run, &long, &run] {
             assert_eq!(renderer.render(sound).unwrap(), fresh(sound));
         }
         let mut out = vec![0.5];

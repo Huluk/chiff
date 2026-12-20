@@ -1,4 +1,4 @@
-//! Shared pieces of the models, ported from Tontreffer's `lib/synth`.
+//! Shared pieces of the models.
 
 use core::f64::consts::PI;
 

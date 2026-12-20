@@ -10,7 +10,8 @@ message wording is for people and may change.
 `Error` is `#[non_exhaustive]` and implements `std::error::Error` and
 `Display`. Where a variant has `at`, it is the index of the step of a
 run or the note of a chord at fault (its place in `steps` or `hz` as
-given), `None` for a single note.
+given), `None` for a single note and for a run too long in all
+(`InvalidSpread` also gives `None` for a chord's offsets as a whole).
 
 ## Order of checks
 
@@ -22,6 +23,10 @@ error returned:
    then its pitch, its length, its attack fraction.
 3. A chord: each pitch in the order of `hz`, then its length, its
    accent (index, then boost), its spread.
+4. A run: each step in turn, a note's pitch, its length, then its onset
+   (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
+   length; then the whole run's length, above 60 s an `InvalidLength`
+   with `at: None`.
 
 ## InvalidSampleRate
 
@@ -33,8 +38,8 @@ error returned:
 
 `InvalidPitch { hz, at }`: a pitch that is not finite, below 1 Hz, or
 not below the highest pitch the instrument renders at the sample rate
-(each instrument states it, at most half the sample rate; see its
-[page](instruments/)). `hz` is the pitch given.
+(at most half the sample rate; see
+[the table](instruments/README.md#highest-pitch)). `hz` is the pitch given.
 
 Examples at 48 000 Hz: `{ hz: 30000.0, at: None }`, a plain-tone note of
 30 000 Hz; `{ hz: 10800.0, at: Some(1) }`, a harp chord's second note at

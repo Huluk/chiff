@@ -1,5 +1,4 @@
-//! Plucked strings, as Tontreffer's `synth/plucked.dart`: the
-//! fingertip's pluck, which the harp takes.
+//! Plucked strings: a fingertip's pluck.
 
 use core::f64::consts::PI;
 

@@ -1,9 +1,14 @@
 use core::ops::RangeInclusive;
 
+pub(crate) mod flute;
 pub(crate) mod harp;
 pub(crate) mod plain_tone;
 
 /// What plays a sound, with its options.
+///
+/// Each instrument renders pitches up to its own limit, listed in
+/// `doc/instruments/README.md`; a pitch beyond it is
+/// [`crate::Error::InvalidPitch`].
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Instrument {
@@ -49,8 +54,7 @@ pub enum Capability {
     Slur,
 }
 
-/// The plain tone. No options yet. Renders pitches below half the sample
-/// rate.
+/// The plain tone. No options yet.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}
@@ -60,10 +64,7 @@ pub struct PlainTone {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Piano {}
 
-/// The harp. No options yet. Renders pitches from 1 Hz to below about
-/// 0.225 of the sample rate at even rates from 32 kHz (9 922.5 Hz at
-/// 44.1 kHz, 10 800 Hz at 48 kHz), 0.45 of it at other rates; any other
-/// pitch is [`crate::Error::InvalidPitch`]. Its rolls can be long, about
+/// The harp. No options yet. Its rolls can be long, about
 /// 35 ms a string: the last of n starts (n − 1) × 35 ms after the first,
 /// give or take 5 ms (280 ms for 9 notes); leave room for the roll in the
 /// chord's length.
@@ -81,7 +82,11 @@ pub struct Harpsichord {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Clarinet {}
 
-/// The flute.
+/// The flute: the bass, alto and concert flute and the piccolo, without
+/// vibrato. A note's breath sounds 70 ms past its length; a run ends at
+/// its length, each note fading out over 50 ms where the next step
+/// begins, or, before a slurred note, over the slur's crossfade of 70 to
+/// 110 ms, which ends after that note starts.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Flute {
@@ -199,6 +204,10 @@ impl Instrument {
             (self.kind(), what),
             (InstrumentKind::PlainTone, Capability::Note)
                 | (InstrumentKind::Harp, Capability::Note | Capability::Chord)
+                | (
+                    InstrumentKind::Flute,
+                    Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
+                )
         )
     }
 }
@@ -208,11 +217,10 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::PlainTone | InstrumentKind::Harp => 1,
+        InstrumentKind::PlainTone | InstrumentKind::Harp | InstrumentKind::Flute => 1,
         InstrumentKind::Piano
         | InstrumentKind::Harpsichord
         | InstrumentKind::Guitar
-        | InstrumentKind::Flute
         | InstrumentKind::Clarinet => 0,
     }
 }
@@ -222,7 +230,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_only_the_plain_tone_and_the_harp_so_far() {
+    fn renders_only_the_plain_tone_the_harp_and_the_flute_so_far() {
         let all = [
             (
                 Instrument::PlainTone(PlainTone::default()),
@@ -253,16 +261,21 @@ mod tests {
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
-            let (plain_tone, harp) = (
+            let (plain_tone, harp, flute) = (
                 kind == InstrumentKind::PlainTone,
                 kind == InstrumentKind::Harp,
+                kind == InstrumentKind::Flute,
             );
-            assert_eq!(revision(kind), u32::from(plain_tone || harp), "{kind:?}");
+            assert_eq!(
+                revision(kind),
+                u32::from(plain_tone || harp || flute),
+                "{kind:?}"
+            );
             for what in capabilities {
                 let supported = match what {
-                    Capability::Note => plain_tone || harp,
+                    Capability::Note => plain_tone || harp || flute,
                     Capability::Chord => harp,
-                    _ => false,
+                    Capability::Run | Capability::Tongued | Capability::Slur => flute,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }

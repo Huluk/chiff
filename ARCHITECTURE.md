@@ -61,7 +61,9 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 - Times in whole microseconds
   ([time and length](doc/concepts.md#time-and-length)).
 - A note's length is how long it is held; only the flute's breath rings
-  past it ([a note's length](doc/concepts.md#a-notes-length)).
+  past it, on a single note: a run ends at its last note
+  ([a note's length](doc/concepts.md#a-notes-length),
+  [steps of a run](doc/articulation.md#steps-of-a-run)).
 - Every step of a run says whether it starts anew or joins the one before
   ([articulation](doc/articulation.md#steps-of-a-run)).
 - Runs only on flute and clarinet, chords only as the guitar's strum and

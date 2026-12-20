@@ -72,9 +72,9 @@ the strings' fitted curves), they are read at the Hz's place on an
 equal-tempered axis with A4 = 440 Hz, fractions included. That axis
 only indexes the fitted tables, so a sound depends on its Hz alone.
 
-A pitch must be finite and at least 1 Hz. Each model states, in its
-instrument's rustdoc and [page](instruments/), the pitch from which it
-cannot render at a given sample rate, at most half the sample rate; a
+A pitch must be finite and at least 1 Hz. Each instrument has a pitch
+from which it cannot render at a given sample rate, at most half the
+sample rate ([the table](instruments/README.md#highest-pitch)); a
 pitch at or above it is [`InvalidPitch`](errors.md#invalidpitch), never
 a panic.
 

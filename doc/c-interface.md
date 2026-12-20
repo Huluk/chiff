@@ -150,14 +150,14 @@ A tongued flute note:
           "onset": {"tongued": {"attack_fraction": 0.5}}}}
 ```
 
-A clarinet run: a note, a rest, a slurred note, a note with a new
+A clarinet run: a note, a slurred note, a rest, a note with a new
 attack:
 
 ```json
 {"run": {"instrument": {"clarinet": {}}, "seed": 1, "steps": [
   {"note": {"hz": 220.0, "length": 250000}},
-  {"rest": 50000},
   {"note": {"hz": 246.94, "length": 250000, "join": "slur"}},
+  {"rest": 50000},
   {"note": {"hz": 261.63, "length": 500000,
             "join": {"onset": "natural"}}}]}}
 ```

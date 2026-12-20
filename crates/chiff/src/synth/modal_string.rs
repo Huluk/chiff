@@ -1,13 +1,11 @@
-//! Strings as banks of resonators, one per partial, driving a body: the
-//! parts of Tontreffer's `synth/modal_string.dart` the harp takes.
+//! Strings as banks of resonators, one per partial, driving a body.
 
 use core::f64::consts::{LN_2, PI};
 
 use super::filters::{Biquad, butterworth, filter_in_place, magnitude_at};
 use crate::math;
 
-/// Seconds over which the pitch of a note is judged, as by Tontreffer's
-/// quality check of the sounds.
+/// Seconds over which the pitch of a note is judged.
 const JUDGED: f64 = 0.8;
 
 /// The share of the sample rate below which a string keeps its partials.
@@ -147,8 +145,6 @@ impl Modes {
 /// `heard` power as radiated: the period at which the partials correlate
 /// best, averaged over the time the pitch is judged. Periods within 2 %
 /// are searched in steps of 0.1 %, then of 0.01 % around the best.
-///
-/// The harp passes one string.
 // parity: 7
 fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32) -> f64 {
     let first = &strings[0];
@@ -196,8 +192,7 @@ fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32) -> f64 {
 
 /// Cents by which to retune `strings` onto their note, see
 /// [`sharpness_cents`], as the first is heard through `gain_at`: the
-/// square of each partial's held force through it. The harp passes one
-/// string.
+/// square of each partial's held force through it.
 pub(crate) fn retune(strings: &[Modes], gain_at: impl Fn(f64) -> f64, sample_rate: u32) -> f64 {
     let first = &strings[0];
     let heard: Vec<f64> = (0..first.len())
@@ -206,8 +201,7 @@ pub(crate) fn retune(strings: &[Modes], gain_at: impl Fn(f64) -> f64, sample_rat
     -sharpness_cents(strings, &heard, sample_rate)
 }
 
-/// A body without resonances of its own: Tontreffer's `Soundboard` with
-/// no resonators, a second-order high-pass at `lowest` Hz and low-pass at
+/// A body without resonances of its own: a second-order high-pass at `lowest` Hz and low-pass at
 /// `highest` Hz shaping what it radiates.
 pub(crate) struct Body {
     sample_rate: u32,
@@ -245,9 +239,7 @@ impl Body {
 /// Adds to `out` the outputs of two-pole resonators y = `b` x − `a1` y₁
 /// − `a2` y₂, weighted by `w`, each driven by `input` `delay` samples
 /// late. Eight run side by side; each four are summed before they are
-/// added, as Tontreffer's `_resonate`.
-///
-/// The harp's strings pass a `delay` of 1.
+/// added.
 // parity: 7
 fn resonate(
     input: &[f64],
