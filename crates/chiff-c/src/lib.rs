@@ -241,4 +241,12 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn ships_the_notice_of_chiff() {
+        assert_eq!(
+            include_bytes!("../NOTICE").as_slice(),
+            include_bytes!("../../chiff/NOTICE").as_slice(),
+        );
+    }
 }
