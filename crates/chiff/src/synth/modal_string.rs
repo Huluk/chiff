@@ -10,6 +10,9 @@ use crate::math;
 /// quality check of the sounds.
 const JUDGED: f64 = 0.8;
 
+/// The share of the sample rate below which a string keeps its partials.
+pub(crate) const HIGHEST_PARTIAL: f64 = 0.45;
+
 /// Tension of every string in N.
 const TENSION: f64 = 750.0;
 
@@ -33,15 +36,13 @@ pub(crate) struct ModalString<'a> {
 }
 
 impl ModalString<'_> {
-    /// Up to `limit` partials below 0.45 times `sample_rate`.
+    /// Up to `limit` partials below [`HIGHEST_PARTIAL`] times
+    /// `sample_rate`.
     pub(crate) fn modes(&self, sample_rate: u32, limit: u32) -> Modes {
         let rate = f64::from(sample_rate);
-        let b = self.inharmonicity;
-        let tuned = self.frequency / math::sqrt(1.0 + b);
-        // parity: 7
-        let hz_of = |n: f64| n * tuned * math::sqrt(1.0 + b * n * n);
+        let hz_of = partials(self.frequency, self.inharmonicity);
         let count = (1..=limit)
-            .take_while(|&n| hz_of(f64::from(n)) < 0.45 * rate)
+            .take_while(|&n| hz_of(f64::from(n)) < HIGHEST_PARTIAL * rate)
             .count();
         let modal_mass = TENSION / (8.0 * self.length * self.frequency * self.frequency);
         let dt = 1.0 / rate;
@@ -65,6 +66,20 @@ impl ModalString<'_> {
         }
         modes
     }
+}
+
+/// The frequency of partial n of a string sounding at `frequency` with
+/// `inharmonicity` b.
+fn partials(frequency: f64, b: f64) -> impl Fn(f64) -> f64 {
+    let tuned = frequency / math::sqrt(1.0 + b);
+    // parity: 7
+    move |n: f64| n * tuned * math::sqrt(1.0 + b * n * n)
+}
+
+/// Whether a string at `frequency` with `inharmonicity` keeps its
+/// first partial at `sample_rate`, as [`ModalString::modes`] counts it.
+pub(crate) fn keeps_first_partial(frequency: f64, inharmonicity: f64, sample_rate: u32) -> bool {
+    partials(frequency, inharmonicity)(1.0) < HIGHEST_PARTIAL * f64::from(sample_rate)
 }
 
 /// Root mean square of sin(π `n` p) over strike points p from

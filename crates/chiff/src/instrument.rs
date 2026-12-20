@@ -57,7 +57,10 @@ pub struct PlainTone {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Piano {}
 
-/// The harp. No options yet.
+/// The harp. No options yet. Renders pitches from 1 Hz to below about
+/// 0.225 of the sample rate at even rates from 32 kHz (9 922.5 Hz at
+/// 44.1 kHz, 10 800 Hz at 48 kHz), 0.45 of it at other rates; any other
+/// pitch is [`crate::Error::InvalidPitch`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Harp {}
@@ -189,6 +192,7 @@ impl Instrument {
         matches!(
             (self.kind(), what),
             (InstrumentKind::PlainTone, Capability::Note)
+                | (InstrumentKind::Harp, Capability::Note | Capability::Chord)
         )
     }
 }
@@ -198,9 +202,8 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::PlainTone => 1,
+        InstrumentKind::PlainTone | InstrumentKind::Harp => 1,
         InstrumentKind::Piano
-        | InstrumentKind::Harp
         | InstrumentKind::Harpsichord
         | InstrumentKind::Guitar
         | InstrumentKind::Flute
@@ -213,7 +216,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_only_the_plain_tone_so_far() {
+    fn renders_only_the_plain_tone_and_the_harp_so_far() {
         let all = [
             (
                 Instrument::PlainTone(PlainTone::default()),
@@ -244,11 +247,18 @@ mod tests {
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
-            let plain_tone = kind == InstrumentKind::PlainTone;
-            assert_eq!(revision(kind), u32::from(plain_tone), "{kind:?}");
+            let (plain_tone, harp) = (
+                kind == InstrumentKind::PlainTone,
+                kind == InstrumentKind::Harp,
+            );
+            assert_eq!(revision(kind), u32::from(plain_tone || harp), "{kind:?}");
             for what in capabilities {
-                let note = plain_tone && what == Capability::Note;
-                assert_eq!(instrument.supports(what), note, "{kind:?} {what:?}");
+                let supported = match what {
+                    Capability::Note => plain_tone || harp,
+                    Capability::Chord => harp,
+                    _ => false,
+                };
+                assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }
         }
     }

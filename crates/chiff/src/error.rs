@@ -10,9 +10,11 @@ use crate::time::Micros;
 pub enum Error {
     /// Outside 8 000..=192 000 Hz.
     InvalidSampleRate(u32),
-    /// Not finite, below 1 Hz, or at least half the sample rate.
+    /// Not finite, below 1 Hz, or not below the highest pitch the
+    /// instrument renders at the sample rate (each instrument states it;
+    /// at most half the sample rate).
     InvalidPitch { hz: f64, at: Option<usize> },
-    /// At most 0, a note above 20 s, a run above 60 s in all.
+    /// At most 0, a note or chord above 20 s, a run above 60 s in all.
     InvalidLength { length: Micros, at: Option<usize> },
     /// A tongued attack fraction not in (0, 1].
     InvalidOnset {

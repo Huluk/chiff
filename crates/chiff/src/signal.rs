@@ -19,8 +19,7 @@ pub(crate) fn power_db(power: f64) -> f64 {
 }
 
 /// Root mean square of the first `count` of `values` (all if fewer),
-/// NaN for none.
-#[allow(dead_code)]
+/// NaN for none. The harp passes all of `values`.
 pub(crate) fn rms_of(values: &[f64], count: usize) -> f64 {
     let n = count.min(values.len());
     let mut sum = 0.0;
@@ -54,5 +53,12 @@ mod tests {
         assert_eq!(power_db(-1.0), f64::NEG_INFINITY);
         assert_eq!(peak_of::<f64>(&[]), 0.0);
         assert_eq!(peak_of(&[0.5f32, -0.75, 0.25]), 0.75);
+    }
+
+    #[test]
+    fn takes_the_rms_of_the_first_values() {
+        assert_eq!(rms_of(&[3.0, 4.0, 100.0], 2), 12.5f64.sqrt());
+        assert_eq!(rms_of(&[3.0, 4.0], 5), 12.5f64.sqrt());
+        assert!(rms_of(&[1.0], 0).is_nan());
     }
 }

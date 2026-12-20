@@ -5,7 +5,7 @@ use core::f64::consts::PI;
 
 use super::curve::{Curve, curve_at};
 use super::filters::{butterworth, filter_in_place};
-use super::modal_string::{Body, ModalString, Modes, retune};
+use super::modal_string::{Body, ModalString, Modes, keeps_first_partial, retune};
 use super::tone_synth::finish_tone;
 use super::{double_rate, render_rate, rise, white_noise};
 use crate::math;
@@ -119,6 +119,14 @@ pub(crate) fn synthesize_plucked(
         double_rate(&bridge)
     };
     finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+}
+
+/// Whether a string of `model` at `frequency` keeps a partial at
+/// `sample_rate`, as [`tuned_modes`] counts them before it lowers the
+/// string.
+pub(crate) fn keeps_a_partial(frequency: f64, sample_rate: u32, model: &PluckedModel) -> bool {
+    let inharmonicity = curve_at(model.stiffness, frequency);
+    keeps_first_partial(frequency, inharmonicity, render_rate(sample_rate))
 }
 
 /// Partials of a string of `model` at `frequency` at `rate`, plucked by
