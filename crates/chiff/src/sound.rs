@@ -231,8 +231,7 @@ pub enum Direction {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Spread {
-    /// The instrument's own timing for the direction, its unevenness
-    /// drawn from the seed.
+    /// The instrument's own timing for the direction.
     Natural,
     /// Each note's start, one per note in the order of the chord's
     /// pitches (low to high: offset i is `hz[i]`'s, as the accent's
