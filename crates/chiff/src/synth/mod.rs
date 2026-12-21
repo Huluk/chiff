@@ -29,6 +29,23 @@ pub(crate) fn white_noise(length: usize, seed: i64) -> Vec<f64> {
         .collect()
 }
 
+/// `length` values from −1 to 1 of a 32-bit xorshift from `seed`'s low
+/// 32 bits (1 where they are 0), the same on every platform.
+pub(crate) fn steady_noise(length: usize, seed: i64) -> Vec<f64> {
+    let mut state = seed as u32;
+    if state == 0 {
+        state = 1;
+    }
+    (0..length)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            f64::from(state) / 2_147_483_648.0 - 1.0
+        })
+        .collect()
+}
+
 /// The rate to render a tone at for `sample_rate`: half of it where that
 /// is even and at least 32 kHz, which halves the work.
 pub(crate) fn render_rate(sample_rate: u32) -> u32 {
@@ -91,6 +108,16 @@ mod tests {
         let noise = white_noise(1000, 44_000);
         assert_eq!(noise, white_noise(1000, 44_000));
         assert_ne!(noise, white_noise(1000, 44_001));
+        assert!(noise.iter().all(|x| (-1.0..1.0).contains(x)));
+    }
+
+    #[test]
+    fn draws_steady_noise() {
+        let noise = steady_noise(1000, 1);
+        assert_eq!(noise, steady_noise(1000, 1 + (1 << 32)));
+        assert_eq!(steady_noise(3, 0), steady_noise(3, 1));
+        assert_ne!(noise, steady_noise(1000, 2));
+        assert_eq!(noise[0], f64::from(270_369u32) / 2_147_483_648.0 - 1.0);
         assert!(noise.iter().all(|x| (-1.0..1.0).contains(x)));
     }
 

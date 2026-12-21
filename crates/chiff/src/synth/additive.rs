@@ -7,7 +7,7 @@ use super::filters::{butterworth, filter_in_place};
 use super::loudness::{MAX_PEAK, note_loudness_gain_of};
 use super::{rise, white_noise};
 use crate::math;
-use crate::random::{Random, seed_for, seed_of};
+use crate::random::{Random, seed_for, seed_of, shuffle};
 use crate::signal::{peak_of, rms_of};
 use crate::time::{Micros, samples_for};
 
@@ -130,6 +130,13 @@ pub(crate) enum Breath {
 /// a longer tone begins as a shorter one does. With `start_only`, a tone
 /// shorter than its reference is made as the start of one that long, cut
 /// off at its end with no release and no tail.
+///
+/// Harmonic n starts at `phases[n - 1]`, if given, else at 0. `ratios`,
+/// if given, sets entry n of `harmonics` to sound at `ratios[n]` times
+/// `frequency` instead of n + 1 times, within [`MAX_TURN`] Hz of a whole
+/// harmonic, which it then shares with others near it. `added`, if
+/// given, is added to the tone from its start, before its fades and
+/// normalisation.
 pub(crate) struct Tone<'a> {
     pub(crate) frequency: f64,
     pub(crate) sample_rate: u32,
@@ -148,6 +155,9 @@ pub(crate) struct Tone<'a> {
     pub(crate) reference: Option<Micros>,
     pub(crate) at_note_loudness: bool,
     pub(crate) start_only: bool,
+    pub(crate) phases: Option<&'a [f64]>,
+    pub(crate) ratios: Option<&'a [f64]>,
+    pub(crate) added: Option<&'a [f64]>,
 }
 
 impl<'a> Tone<'a> {
@@ -177,6 +187,9 @@ impl<'a> Tone<'a> {
             reference: None,
             at_note_loudness: false,
             start_only: false,
+            phases: None,
+            ratios: None,
+            added: None,
         }
     }
 }
@@ -214,10 +227,8 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let bend = vibrato
         .zip(sway.as_deref())
         .map(|(vibrato, sway)| bend_of(vibrato.cents, sway));
-    let fine = tone
-        .fast_flutter
-        .as_ref()
-        .map(|_| (f64::from(rate) / FAST_CONTROL_RATE).round() as usize);
+    let fine = (tone.fast_flutter.is_some() || tone.ratios.is_some())
+        .then(|| (f64::from(rate) / FAST_CONTROL_RATE).round() as usize);
     let restepped = match (fine, &tone.envelopes) {
         (Some(fine), Some(envelopes)) => Some(restep(envelopes, fine)),
         _ => None,
@@ -290,8 +301,47 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             )
         })
         .collect();
-    match &tone.fast_flutter {
-        None => {
+    match (&tone.fast_flutter, tone.ratios) {
+        (_, Some(ratios)) => {
+            let heard: Vec<f64> = audible
+                .iter()
+                .enumerate()
+                .map(|(n, &amplitude)| {
+                    if ratios
+                        .get(n)
+                        .is_some_and(|&ratio| ratio * frequency < f64::from(rate) / 2.0)
+                    {
+                        amplitude
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            let (sines, cosines) = match &tone.fast_flutter {
+                None => quadrature(&heard, &gains, tone.phases, points),
+                Some(fast) => flickered(
+                    &heard,
+                    fast,
+                    &gains,
+                    tone.phases,
+                    points,
+                    measured_points,
+                    control_rate,
+                    noted,
+                ),
+            };
+            let (sines, cosines) = on_harmonics(&sines, &cosines, ratios, frequency, rate, step);
+            add_quadrature_partials(
+                values,
+                rate,
+                frequency,
+                bend.as_deref(),
+                &sines,
+                &cosines,
+                step,
+            );
+        }
+        (None, None) => {
             let gains: Vec<Option<&[f64]>> = gains.iter().map(Option::as_deref).collect();
             add_partials(
                 values,
@@ -299,16 +349,17 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 frequency,
                 &audible,
                 bend.as_deref(),
-                None,
+                tone.phases,
                 &gains,
                 step,
             );
         }
-        Some(fast) => {
+        (Some(fast), None) => {
             let (sines, cosines) = flutter_fast(
                 &audible,
                 fast,
                 &gains,
+                tone.phases,
                 f64::from(rate) / 2.0 / frequency,
                 points,
                 measured_points,
@@ -338,6 +389,11 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             tone.seed,
             short.then_some(length),
         );
+    }
+    if let Some(added) = tone.added {
+        for (value, &more) in values.iter_mut().zip(added).take(length) {
+            *value += more;
+        }
     }
     let open = gated.map(|breath| {
         let swell = tone
@@ -423,7 +479,7 @@ fn with_breath(mut tone: Vec<f64>, breath: &[f64]) -> Vec<f64> {
 
 /// Smooth random values between −1 and 1 at `sample_rate`, heading for a
 /// new one about `rate` times a second.
-fn smooth_noise(length: usize, sample_rate: u32, seed: i64, rate: f64) -> Vec<f64> {
+pub(crate) fn smooth_noise(length: usize, sample_rate: u32, seed: i64, rate: f64) -> Vec<f64> {
     // parity: 3
     let mut random = Random::new(seed);
     let step = (f64::from(sample_rate) / rate).round() as usize;
@@ -687,6 +743,7 @@ fn flutter_fast(
     amplitudes: &[f64],
     flutter: &FastFlutter,
     gains: &[Option<Vec<f64>>],
+    phases: Option<&[f64]>,
     below: f64,
     points: usize,
     measured: usize,
@@ -702,7 +759,7 @@ fn flutter_fast(
             n += 1;
             continue;
         }
-        let phase = 0.0;
+        let phase = phases.map_or(0.0, |phases| phases[n]);
         let a = amplitudes[n] * math::cos(phase);
         let b = amplitudes[n] * math::sin(phase);
         let depth = if depths.is_empty() {
@@ -735,6 +792,187 @@ fn flutter_fast(
         n += 1;
     }
     (sines, cosines)
+}
+
+/// How far apart in seconds the courses of [`flickered`] start in its
+/// noise.
+const COURSE_SPACING: f64 = 0.05;
+
+/// How far in Hz a ratio of a [`Tone`] may set a partial from a whole
+/// harmonic, so that its phase, turning against the harmonic, turns by
+/// less than a 20th of a cycle between control points.
+const MAX_TURN: f64 = FAST_CONTROL_RATE / 20.0;
+
+/// Sine and cosine parts of partials, per partial, `None` where silent.
+type Quadrature = (Vec<Option<Vec<f64>>>, Vec<Option<Vec<f64>>>);
+
+/// The partials of `amplitudes`, starting at `phases` if given, as
+/// [`add_quadrature_partials`] takes them: their `gains`, if any, at
+/// `points` control points.
+fn quadrature(
+    amplitudes: &[f64],
+    gains: &[Option<Vec<f64>>],
+    phases: Option<&[f64]>,
+    points: usize,
+) -> Quadrature {
+    let mut sines = vec![None; amplitudes.len()];
+    let mut cosines = vec![None; amplitudes.len()];
+    for (n, &amplitude) in amplitudes.iter().enumerate() {
+        if amplitude == 0.0 {
+            continue;
+        }
+        let phase = phases.map_or(0.0, |phases| phases[n]);
+        let (a, b) = (amplitude * math::cos(phase), amplitude * math::sin(phase));
+        let (sine, cosine) = match &gains[n] {
+            None => (vec![a; points], vec![b; points]),
+            Some(level) => (
+                level[..points].iter().map(|&g| g * a).collect(),
+                level[..points].iter().map(|&g| g * b).collect(),
+            ),
+        };
+        sines[n] = Some(sine);
+        cosines[n] = Some(cosine);
+    }
+    (sines, cosines)
+}
+
+/// The partials of `amplitudes` with `flutter` as [`flutter_fast`] makes
+/// them, but their courses windows of one noise in its band, at offsets at
+/// least [`COURSE_SPACING`] apart in a random order, each scaled to an RMS
+/// of 1 over its first `measured` points: one noise for the tone instead
+/// of two for each partial.
+#[allow(clippy::too_many_arguments)]
+fn flickered(
+    amplitudes: &[f64],
+    flutter: &FastFlutter,
+    gains: &[Option<Vec<f64>>],
+    phases: Option<&[f64]>,
+    points: usize,
+    measured: usize,
+    control_rate: u32,
+    seed: i64,
+) -> Quadrature {
+    let FastFlutter { depths, low, high } = flutter;
+    let depth_of = |n: usize| {
+        if depths.is_empty() {
+            0.0
+        } else {
+            depths[n.min(depths.len() - 1)]
+        }
+    };
+    let steady: Vec<f64> = amplitudes
+        .iter()
+        .enumerate()
+        .map(|(n, &amplitude)| if depth_of(n) == 0.0 { amplitude } else { 0.0 })
+        .collect();
+    let (mut sines, mut cosines) = quadrature(&steady, gains, phases, points);
+    let flickering: Vec<usize> = (0..amplitudes.len())
+        .filter(|&n| amplitudes[n] != 0.0 && depth_of(n) != 0.0)
+        .collect();
+    if flickering.is_empty() {
+        return (sines, cosines);
+    }
+    let spacing = (COURSE_SPACING * f64::from(control_rate)).round() as usize;
+    let courses = 2 * flickering.len();
+    let length = points + courses * spacing;
+    let noise = band_noise(length, control_rate, seed, *low, *high, length);
+    let mut offsets: Vec<usize> = (0..courses).map(|k| k * spacing).collect();
+    // parity: 3
+    shuffle(&mut offsets, &mut Random::new(seed));
+    let span = measured.min(points);
+    let scale_at = |offset: usize| {
+        let mut sum = 0.0;
+        for value in &noise[offset..offset + span] {
+            sum += value * value;
+        }
+        if sum == 0.0 {
+            0.0
+        } else {
+            math::sqrt(span as f64 / sum)
+        }
+    };
+    for (k, &n) in flickering.iter().enumerate() {
+        let phase = phases.map_or(0.0, |phases| phases[n]);
+        let a = amplitudes[n] * math::cos(phase);
+        let b = amplitudes[n] * math::sin(phase);
+        let (m, p) = (offsets[2 * k], offsets[2 * k + 1]);
+        let (along, across) = (depth_of(n) * scale_at(m), depth_of(n) * scale_at(p));
+        let level = gains[n].as_deref();
+        let mut sine = vec![0.0; points];
+        let mut cosine = vec![0.0; points];
+        for j in 0..points {
+            let g = level.map_or(1.0, |level| level[j]);
+            let (x, y) = (g * (1.0 + along * noise[m + j]), g * across * noise[p + j]);
+            sine[j] = x * a - y * b;
+            cosine[j] = x * b + y * a;
+        }
+        sines[n] = Some(sine);
+        cosines[n] = Some(cosine);
+    }
+    (sines, cosines)
+}
+
+/// The partials of `sines` and `cosines`, partial n at `ratios[n]` times
+/// `hz`, as [`add_quadrature_partials`] takes them at `hz`: each on the
+/// harmonic nearest its ratio, its phase turning steadily by the rest, at
+/// control points `step` samples apart at `sample_rate`; those on one
+/// harmonic summed, those at or above Nyquist left out. A ratio further
+/// from a whole harmonic than [`MAX_TURN`] Hz, or below the first, is
+/// held there.
+fn on_harmonics(
+    sines: &[Option<Vec<f64>>],
+    cosines: &[Option<Vec<f64>>],
+    ratios: &[f64],
+    hz: f64,
+    sample_rate: u32,
+    step: usize,
+) -> Quadrature {
+    let half = f64::from(sample_rate) / 2.0;
+    let count = ratios.len().min(sines.len());
+    let (mut highest, mut stride) = (0, 0);
+    for n in 0..count {
+        if let Some(sine) = &sines[n]
+            && ratios[n] * hz < half
+        {
+            highest = highest.max((ratios[n].round() as usize).max(1));
+            stride = stride.max(sine.len());
+        }
+    }
+    let mut widths: Vec<Option<usize>> = vec![None; highest];
+    let mut flat_sine = vec![0.0; highest * stride];
+    let mut flat_cosine = vec![0.0; highest * stride];
+    for n in 0..count {
+        let ratio = ratios[n];
+        let (Some(sine), Some(cosine)) = (&sines[n], &cosines[n]) else {
+            continue;
+        };
+        if ratio * hz >= half {
+            continue;
+        }
+        let whole = (ratio.round() as usize).max(1);
+        let rest = (ratio - whole as f64) * hz;
+        let turn =
+            2.0 * PI * rest.clamp(-MAX_TURN, MAX_TURN) * step as f64 / f64::from(sample_rate);
+        let points = sine.len();
+        widths[whole - 1].get_or_insert(points);
+        let base = (whole - 1) * stride;
+        let (along, across) = (math::cos(turn), math::sin(turn));
+        let (mut c, mut s) = (1.0, 0.0);
+        for j in 0..points {
+            flat_sine[base + j] += sine[j] * c - cosine[j] * s;
+            flat_cosine[base + j] += sine[j] * s + cosine[j] * c;
+            let next = c * along - s * across;
+            s = s * along + c * across;
+            c = next;
+        }
+    }
+    let cut = |flat: &[f64], h: usize| {
+        widths[h].map(|width| flat[h * stride..h * stride + width].to_vec())
+    };
+    (
+        (0..highest).map(|h| cut(&flat_sine, h)).collect(),
+        (0..highest).map(|h| cut(&flat_cosine, h)).collect(),
+    )
 }
 
 /// Adds partials n + 1 of `hz` given by their sine and cosine parts,
