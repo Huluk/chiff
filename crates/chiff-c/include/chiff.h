@@ -21,7 +21,7 @@ extern "C" {
 #define CHIFF_OK 0
 /* json or out is NULL. */
 #define CHIFF_ERROR_NULL_ARGUMENT 1
-/* data is not NULL; no data exists yet. */
+/* data is neither NULL nor chiff_organ_data(). */
 #define CHIFF_ERROR_DATA_NOT_NULL 2
 /* json is not UTF-8. */
 #define CHIFF_ERROR_INVALID_UTF8 3
@@ -45,8 +45,10 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_BOOST 15
 /* A flute's vibrato not in 0..=1 (NaN included). */
 #define CHIFF_ERROR_INVALID_VIBRATO 16
+/* An organ drawing no stops. */
+#define CHIFF_ERROR_INVALID_REGISTRATION 17
 
-/* Measured data for the renderer. None exists yet: pass NULL. */
+/* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
 
 /* Samples rendered by chiff_render, owned by chiff until passed to
@@ -68,8 +70,8 @@ typedef struct ChiffSamples {
  * Returns CHIFF_OK on success, with out holding the samples (pass it to
  * chiff_free once done); a sound of no samples is held as none
  * (samples NULL, len 0). Returns one of the CHIFF_ERROR_ codes above if
- * json or out is NULL, if data is not NULL (no data exists yet; it is not
- * read), if the request cannot be read or the sound cannot be rendered;
+ * json or out is NULL, if data is neither NULL nor chiff_organ_data() (it
+ * is not read), if the request cannot be read or the sound cannot be rendered;
  * out, where not NULL, then holds no samples. What out held before is
  * overwritten, not freed. Every call sets the calling thread's last
  * error message (see chiff_last_error): empty on success.
@@ -89,6 +91,14 @@ int chiff_render(const char *json, uint32_t sample_rate, const ChiffData *data,
  * contract.
  */
 size_t chiff_last_error(char *buf, size_t cap);
+
+/*
+ * The organ's stops as data for chiff_render; NULL in a chiff built
+ * without the organ (the cargo feature organ of chiff-c). Static: never
+ * freed. Using it means crediting its sources and sharing the data under
+ * CC BY-SA 4.0 (chiff-organ; see its CREDITS.md).
+ */
+const ChiffData *chiff_organ_data(void);
 
 /*
  * Frees the samples chiff_render put into samples and sets it to hold

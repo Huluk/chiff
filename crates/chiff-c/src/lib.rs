@@ -11,12 +11,12 @@ use std::ffi::{CStr, c_char, c_int};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
-use chiff::{Error, Renderer};
+use chiff::{Data, Error, Renderer};
 
 mod request;
 
-/// Measured data for the renderer. No data exists yet: only a null
-/// pointer is accepted where it is asked for.
+/// Measured data for the renderer: null, or what `chiff_organ_data`
+/// returns.
 #[repr(C)]
 pub struct ChiffData {
     _private: [u8; 0],
@@ -43,7 +43,7 @@ codes! {
     CHIFF_OK = 0,
     /// `json` or `out` is null.
     CHIFF_ERROR_NULL_ARGUMENT = 1,
-    /// `data` is not null; no data exists yet.
+    /// `data` is neither null nor `chiff_organ_data()`.
     CHIFF_ERROR_DATA_NOT_NULL = 2,
     CHIFF_ERROR_INVALID_UTF8 = 3,
     /// Not JSON, or not a request of the shape doc/c-interface.md gives.
@@ -64,6 +64,8 @@ codes! {
     CHIFF_ERROR_INVALID_BOOST = 15,
     /// A flute's `vibrato` not in 0..=1 (NaN included).
     CHIFF_ERROR_INVALID_VIBRATO = 16,
+    /// An organ drawing no stops.
+    CHIFF_ERROR_INVALID_REGISTRATION = 17,
 }
 
 /// A failed call: its code and message.
@@ -90,7 +92,8 @@ fn fail(code: c_int, message: String) -> c_int {
 /// samples, which the caller passes to `chiff_free` once done with them;
 /// a sound of no samples is held as none: a null `samples` field and a
 /// `len` of 0. Returns one of the error codes above if `json` or `out`
-/// is null, if `data` is not null (it is not read), if the request
+/// is null, if `data` is neither null nor `chiff_organ_data()` (it is
+/// not read), if the request
 /// cannot be read or if the sound cannot be rendered (an error of
 /// `chiff`); `out`, where not null, then holds no samples. Every call
 /// sets this thread's last error message: empty on success.
@@ -121,15 +124,15 @@ pub unsafe extern "C" fn chiff_render(
     if json.is_null() {
         return fail(CHIFF_ERROR_NULL_ARGUMENT, "json is NULL".into());
     }
-    if !data.is_null() {
+    let Some(data) = data_of(data) else {
         return fail(
             CHIFF_ERROR_DATA_NOT_NULL,
-            "data is not NULL; no data exists yet".into(),
+            "data is neither NULL nor chiff_organ_data()".into(),
         );
-    }
+    };
     // SAFETY: json is not null and NUL-terminated, by the contract above.
     let json = unsafe { CStr::from_ptr(json) };
-    let samples = match catch_unwind(AssertUnwindSafe(|| render(json, sample_rate))) {
+    let samples = match catch_unwind(AssertUnwindSafe(|| render(json, sample_rate, data))) {
         Ok(Ok(samples)) => samples,
         Ok(Err(Failure(code, message))) => return fail(code, message),
         Err(panic) => return fail(CHIFF_ERROR_PANIC, panic_message(panic.as_ref())),
@@ -145,7 +148,30 @@ pub unsafe extern "C" fn chiff_render(
     CHIFF_OK
 }
 
-fn render(json: &CStr, sample_rate: u32) -> Result<Vec<f32>, Failure> {
+/// The organ's stops as data for `chiff_render`, or null in a build
+/// without the `organ` feature. Static: never freed. Using it means
+/// crediting the sources of chiff-organ and sharing its data under
+/// CC BY-SA 4.0.
+#[unsafe(no_mangle)]
+pub extern "C" fn chiff_organ_data() -> *const ChiffData {
+    #[cfg(feature = "organ")]
+    return ptr::from_ref(&chiff_organ::STOPS).cast();
+    #[cfg(not(feature = "organ"))]
+    ptr::null()
+}
+
+fn data_of(data: *const ChiffData) -> Option<Data> {
+    if data.is_null() {
+        return Some(Data::default());
+    }
+    #[cfg(feature = "organ")]
+    if data == chiff_organ_data() {
+        return Some(chiff_organ::data());
+    }
+    None
+}
+
+fn render(json: &CStr, sample_rate: u32, data: Data) -> Result<Vec<f32>, Failure> {
     #[cfg(test)]
     if PANIC_IN_RENDER.take() {
         panic!("injected");
@@ -155,7 +181,7 @@ fn render(json: &CStr, sample_rate: u32) -> Result<Vec<f32>, Failure> {
         .map_err(|e| Failure(CHIFF_ERROR_INVALID_UTF8, e.to_string()))?;
     let sound = request::parse(json).map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, e.to_string()))?;
     let samples = Renderer::new(sample_rate)
-        .and_then(|mut renderer| renderer.render(&sound))
+        .and_then(|renderer| renderer.with_data(data).render(&sound))
         .map_err(|e| Failure(code_of(&e), e.to_string()))?;
     Ok(samples.samples)
 }
@@ -172,6 +198,7 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidVibrato { .. } => CHIFF_ERROR_INVALID_VIBRATO,
         Error::MissingData(_) => CHIFF_ERROR_MISSING_DATA,
         Error::Unsupported { .. } => CHIFF_ERROR_UNSUPPORTED,
+        Error::InvalidRegistration => CHIFF_ERROR_INVALID_REGISTRATION,
         _ => CHIFF_ERROR_OTHER,
     }
 }
@@ -299,13 +326,78 @@ mod tests {
     }
 
     fn render_c(json: &CStr, sample_rate: u32) -> (c_int, ChiffSamples) {
+        render_with(json, sample_rate, ptr::null())
+    }
+
+    fn render_with(json: &CStr, sample_rate: u32, data: *const ChiffData) -> (c_int, ChiffSamples) {
         let mut out = ChiffSamples {
             samples: ptr::dangling_mut(),
             len: 7,
         };
-        // SAFETY: json is a C string, data null, out a local.
-        let status = unsafe { chiff_render(json.as_ptr(), sample_rate, ptr::null(), &mut out) };
+        // SAFETY: json is a C string, data null or chiff_organ_data(), out a
+        // local.
+        let status = unsafe { chiff_render(json.as_ptr(), sample_rate, data, &mut out) };
         (status, out)
+    }
+
+    #[test]
+    fn renders_the_organ_with_its_data_only() {
+        let c4 = c"{\"note\": {\"instrument\": {\"organ\": {}}, \"hz\": 261.63,
+            \"length\": 30000}}";
+        assert_eq!(render_c(c4, 48_000).0, CHIFF_ERROR_MISSING_DATA);
+        let data = chiff_organ_data();
+        assert_eq!(data.is_null(), cfg!(not(feature = "organ")));
+        #[cfg(feature = "organ")]
+        {
+            let run = c"{\"run\": {\"instrument\": {\"organ\": {\"touch\": \"detached\"}},
+                \"seed\": 3, \"steps\": [{\"note\": {\"hz\": 261.63, \"length\": 30000}},
+                {\"note\": {\"hz\": 329.63, \"length\": 30000}}]}}";
+            let cases = [
+                (
+                    c4,
+                    Sound::Note(Note::new(
+                        Instrument::Organ(chiff::Organ::default()),
+                        261.63,
+                        Micros(30_000),
+                    )),
+                ),
+                (
+                    run,
+                    Sound::Run(
+                        chiff::Run::new(
+                            Instrument::Organ(
+                                chiff::Organ::default().touch(chiff::OrganTouch::Detached),
+                            ),
+                            vec![
+                                chiff::Step::note(261.63, Micros(30_000)),
+                                chiff::Step::note(329.63, Micros(30_000)),
+                            ],
+                        )
+                        .seed(3),
+                    ),
+                ),
+            ];
+            for (json, sound) in cases {
+                let (status, mut out) = render_with(json, 48_000, data);
+                assert_eq!(status, CHIFF_OK);
+                let expected = Renderer::new(48_000)
+                    .unwrap()
+                    .with_data(chiff_organ::data())
+                    .render(&sound)
+                    .unwrap();
+                // SAFETY: out holds what chiff_render put there.
+                let samples = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
+                assert_eq!(samples, expected.samples.as_slice());
+                // SAFETY: as above, not freed since.
+                unsafe { chiff_free(&mut out) };
+            }
+            let none = c"{\"note\": {\"instrument\": {\"organ\": {\"registration\": []}},
+                \"hz\": 261.63, \"length\": 30000}}";
+            assert_eq!(
+                render_with(none, 48_000, data).0,
+                CHIFF_ERROR_INVALID_REGISTRATION
+            );
+        }
     }
 
     #[test]
@@ -541,7 +633,7 @@ mod tests {
                 chiff_render(tone.as_ptr(), 48_000, data, &mut out),
                 CHIFF_ERROR_DATA_NOT_NULL
             );
-            assert_eq!(last_error(), "data is not NULL; no data exists yet");
+            assert_eq!(last_error(), "data is neither NULL nor chiff_organ_data()");
             assert!(out.samples.is_null() && out.len == 0);
             assert_eq!(
                 chiff_render(tone.as_ptr(), 48_000, ptr::null(), ptr::null_mut()),
