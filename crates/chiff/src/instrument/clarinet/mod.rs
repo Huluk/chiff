@@ -10,6 +10,7 @@ use crate::synth::additive::{
     Breath, FormantBreath, Tone, bloom_band, bloom_envelopes, synthesize_tone,
 };
 use crate::synth::curve::{Curve, HarmonicCurve, curve_at, duration_at, harmonic_curve_at};
+use crate::synth::formant::Formant;
 use crate::synth::loudness::with_note_loudness;
 use crate::time::Micros;
 
@@ -146,7 +147,10 @@ const FLUTTER: f64 = 0.06;
 const RELEASE: Micros = Micros(60_000);
 
 /// The one formant of the breath: 2.5 kHz, 3 kHz wide.
-const FORMANTS: &[(f64, f64)] = &[(2500.0, 3000.0)];
+const FORMANTS: &[Formant] = &[Formant {
+    hz: 2500.0,
+    bandwidth: 3000.0,
+}];
 
 /// The breath starts 12 dB stronger as the tongue releases the reed.
 const PUFF: f64 = 12.0;
@@ -166,7 +170,7 @@ fn harmonics_at(hz: f64) -> Vec<f64> {
 /// thin high notes. From F6 to A♯6 it grows by 8 dB, as the recorded notes
 /// there breathe 36–50 dB below, between their fuller partials, and above
 /// F6 only from below the note up, as there.
-fn breath_at(hz: f64) -> FormantBreath {
+fn breath_at(hz: f64) -> FormantBreath<'static> {
     let note = note_of(hz);
     FormantBreath {
         level: 0.003 * from_db(8.0 * ((note - 89.0) / 5.0).clamp(0.0, 1.0)),

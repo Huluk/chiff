@@ -109,8 +109,8 @@ pub(crate) struct FastFlutter {
 }
 
 /// Noise of the breath at a level against the RMS of a tone's harmonics.
-pub(crate) enum Breath {
-    Formant(FormantBreath),
+pub(crate) enum Breath<'a> {
+    Formant(FormantBreath<'a>),
     Gated(GatedBreath),
 }
 
@@ -149,7 +149,7 @@ pub(crate) struct Tone<'a> {
     pub(crate) fast_flutter: Option<FastFlutter>,
     pub(crate) pulsing: Option<PartialPulsing>,
     pub(crate) envelopes: Option<Envelopes>,
-    pub(crate) breath: Option<Breath>,
+    pub(crate) breath: Option<Breath<'a>>,
     pub(crate) vibrato: Option<Swing>,
     pub(crate) seed: i64,
     pub(crate) reference: Option<Micros>,
