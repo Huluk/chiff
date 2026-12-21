@@ -10,7 +10,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | Crate | What | Licence |
 |---|---|---|
 | `crates/chiff` | the models and the level-1 API | MIT, with BSD-3-Clause parts ([NOTICE](crates/chiff/NOTICE)) |
-| `crates/chiff-organ` | measured organ stops, optional | code MIT, data CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
+| `crates/chiff-organ` | measured organ stops, optional | code MIT, data and its reference renders CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 
 `chiff` has no dependencies and no `unsafe`, and never depends on
@@ -49,8 +49,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 
 `crates/chiff-c/`:
 
-- `src/lib.rs`: `chiff_render`, `chiff_last_error`, `chiff_free`; the
-  error codes.
+- `src/lib.rs`: `chiff_render`, `chiff_last_error`, `chiff_free`,
+  `chiff_organ_data`; the error codes.
 - `src/request.rs`: the JSON request read into a `Sound`.
 - `include/chiff.h`: the header, written by hand.
 
@@ -71,7 +71,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
   [steps of a run](doc/articulation.md#steps-of-a-run)).
 - Every step of a run says whether it starts anew or joins the one before
   ([articulation](doc/articulation.md#steps-of-a-run)).
-- Runs only on flute and clarinet, chords only as the guitar's strum and
+- Runs only on flute, clarinet and organ, chords only as the guitar's strum and
   the harp's roll ([articulation](doc/articulation.md#which-instruments)).
 - Accent boost at most 48 dB ([accents](doc/articulation.md#accents)).
 - Silence is a sound ([concepts](doc/concepts.md#silence-is-a-sound)).

@@ -1,0 +1,9 @@
+# Measured on the Piteå School of Music organ sample set by Lars Palo, Graham Goode and Panos Ghekas,
+# CC BY-SA 2.5 SE, https://familjenpalo.se/vpo/download/.
+# Data: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0). How much louder in dB a pipe's chiff is over its first 30 ms than steadily, by the MIDI note it sounds.
+# Written from Tontreffer fd7cc925a by the chiff-organ data script organ_data.dart.
+# note<TAB>dB
+36	11.3
+42	17.2
+48	8.4
+54	0.0

@@ -13,7 +13,7 @@ the highest pitches are in [one table](#highest-pitch).
 | [Guitar](guitar.md) | notes, strummed chords | rendered |
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | rendered |
-| [Organ](organ.md) | | later version |
+| [Organ](organ.md) | notes, runs | rendered, with `chiff-organ` |
 | [Claves](claves.md) | hits | rendered, not in the first version |
 | [Metronome](metronome.md) | hits | rendered, not in the first version |
 
@@ -40,4 +40,5 @@ fails.
 | Guitar | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Organ | its compass: keys F1 to C7 (MIDI 29 to 96), from 42.41 Hz, at any rate | 2 154.33 Hz | 2 154.33 Hz |
 | Claves, metronome | no pitch | no pitch | no pitch |

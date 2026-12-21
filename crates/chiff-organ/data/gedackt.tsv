@@ -1,0 +1,38 @@
+# Pooled from the pipe organ (quiet) and Renaissance 8ft sets of the Versilian Community Sample Library
+# by Simon Dalzell and Versilian Studios, CC0, https://github.com/sgossner/VCSL, and the Gedackt of the
+# Silbermann Brüstungspositiv and of the Cuntz Positiv by Dominik Ukolov and the Musikinstrumentenmuseum
+# der Universität Leipzig, CC BY-SA 4.0, https://zenodo.org/records/22151507 and
+# https://zenodo.org/records/22151203.
+# Data: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0). A Gedackt 8', pooled from four stopped stops.
+# Written from Tontreffer fd7cc925a by the chiff-organ data script organ_data.dart.
+# harmonics<TAB>note<TAB>dB,..; broad<TAB>note<TAB>ms; leads<TAB>note<TAB>times,..
+harmonics	36	0.0,-35.8,-16.9,-37.2,-27.8,-43.3,-43.1,-45.1,-48.9,-51.2,-53.9,-53.9,-56.6,-58.1,-59.6,-59.9
+harmonics	42	0.0,-37.3,-21.7,-45.0,-41.9,-50.2,-52.7,-52.0,-57.3,-56.1,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	48	0.0,-40.1,-16.3,-45.0,-36.0,-51.2,-52.5,-55.7,-60.0,-59.0,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	54	0.0,-38.9,-20.2,-41.1,-40.8,-51.2,-55.6,-59.8,-60.0,-59.0,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	60	0.0,-38.0,-15.7,-40.2,-40.4,-44.5,-53.1,-50.7,-60.0,-56.2,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	66	0.0,-37.1,-18.8,-39.2,-45.1,-43.8,-54.6,-47.1,-60.0,-59.9,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	72	0.0,-36.4,-20.2,-39.4,-51.6,-42.0,-51.2,-51.0,-57.6,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	78	0.0,-36.2,-34.6,-36.6,-48.7,-42.2,-50.5,-52.8,-55.5,-55.6,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	84	0.0,-31.3,-39.2,-33.4,-38.6,-43.2,-45.8,-52.8,-56.7,-57.2,-58.9,-60.0,-60.0,-60.0,-60.0,-60.0
+harmonics	90	0.0,-20.7,-35.8,-44.6,-42.0,-52.5,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0,-60.0
+broad	36	321.0
+broad	42	266.0
+broad	48	218.0
+broad	54	193.0
+broad	60	149.0
+broad	66	108.0
+broad	72	83.0
+broad	78	83.0
+broad	84	83.0
+broad	90	83.0
+leads	36	0.15,0.58,0.15,0.15,0.15,0.15,0.15,0.15
+leads	42	0.15,0.67,0.15,0.15,0.15,0.15,0.15,0.15
+leads	48	0.21,0.83,0.15,0.2,0.15,0.15,0.15,0.15
+leads	54	0.34,0.86,0.31,0.35,0.2,0.15,0.19,0.24
+leads	60	0.43,0.85,0.41,0.37,0.24,0.22,0.21,0.29
+leads	66	0.53,0.79,0.41,0.24,0.25,0.2,0.15,0.25
+leads	72	0.64,0.71,0.51,0.21,0.42,0.27,0.27,0.33
+leads	78	0.65,0.61,0.66,0.37,0.57,0.41,0.4,0.48
+leads	84	0.78,0.67,0.74,0.75,0.77,0.36,0.46,0.62
+leads	90	0.87,0.82,0.79,0.94,0.87,0.28,0.51,0.68

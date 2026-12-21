@@ -12,9 +12,10 @@ checked against it sample by sample.
 ## Status
 
 Early and unreleased. The plain tone, the piano, the harp, the flute,
-the clarinet, the guitar and the harpsichord render; the organ, voices
-and percussion are planned for later versions; the hits of the claves
-and the metronome render already
+the clarinet, the guitar, the harpsichord and, with the optional
+package `chiff-organ`, the organ render; voices and percussion are
+planned for later versions; the hits of the claves and the metronome
+render already
 ([instruments](doc/instruments/), [roadmap](doc/roadmap.md)).
 
 ## Example
@@ -35,8 +36,7 @@ assert_eq!(sound.sample_rate, 48_000);
 ## Packages
 
 - `crates/chiff`: the models and the Rust API.
-- `crates/chiff-organ`: the Piteå organ stops for the organ of a later
-  version, optional.
+- `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
   a dynamic library ([C interface](doc/c-interface.md)).
 

@@ -1,10 +1,79 @@
 # Organ
 
-Planned for a later version; not an `Instrument` of the first.
+`Instrument::Organ`: a pipe organ of eight stops, each note the ranks of
+the drawn stops in one additive tone, at note loudness. Model:
+`crates/chiff/src/instrument/organ/`, on the additive tone of `synth/`.
+Its stops are measured data: the voices of the pipes and the levels of
+the ranks come from the optional package
+[`chiff-organ`](../../crates/chiff-organ/README.md) (data CC BY-SA 4.0),
+handed to the renderer through `Data`
+([measured data](../concepts.md#measured-data)). Without it there is no
+organ: a note or run is [`MissingData`](../errors.md#missingdata),
+checked before the rest of the sound but whether the organ plays it; a
+chord or a hit, which the organ does not play, is
+[`Unsupported`](../errors.md#unsupported) whether the stops are given
+or not.
 
-The organ's model goes into `chiff` (MIT). Its stops, measured on CC
-BY-SA recordings, come from the optional package
-[`chiff-organ`](../../crates/chiff-organ/README.md) as a value of a type
-defined in `chiff`, handed to the renderer through `Data`
-([measured data](../concepts.md#measured-data)); a stop asked for without
-it is [`MissingData`](../errors.md#missingdata).
+- **Plays**: notes and runs. No chords, no tongued onsets, no slurs.
+- **Options**: `registration`, the stops drawn (`Registration::LIGHT` by
+  default); `touch`, how a run joins its notes (`OrganTouch::Legato` by
+  default).
+- **Stops**: Gedackt 8′, Principal 8′, Octave 4′, Quint 2⅔′,
+  Superoctave 2′, Mixture IV, Trumpet 8′ and Oboe 8′ (`OrganStop::ALL`,
+  with `footage()` and `is_reed()`). Any set of them but none plays:
+  a 4′ alone sounds an octave up; an empty registration is
+  [`InvalidRegistration`](../errors.md#invalidregistration). Six presets:
+  `SOFT` (the Gedackt), `LIGHT` (Principal 8′ and Octave 4′), `BRIGHT`
+  (with the Quint and the Superoctave), `PLENUM` (with the Mixture),
+  `TRUMPET`, `OBOE`; the rank levels are set against them.
+- **Compass**: the written keys F1 to C7 (MIDI 29 to 96,
+  `Organ::COMPASS`), a pitch's key the nearest MIDI note on the
+  A4 = 440 Hz scale: a pitch from key 28.5 up to, not including, key
+  96.5, about 42.41 Hz to below 2 154.33 Hz (at the two edges, the
+  rounding of the key decides). Any other pitch is
+  [`InvalidPitch`](../errors.md#invalidpitch), whatever is drawn. At every
+  key every drawn stop sounds: the Superoctave breaks back an octave from
+  C♯5, the Mixture's ranks from C6, C5, G5 and G4; the Quint never does.
+  The flue stops' voices are measured from C2 (MIDI 36); below it, F1
+  to B1 sound with C2's partials. The Trumpet's and the Oboe's have
+  harmonic rows from F1 (MIDI 29), the rows of 29 to 31 (Trumpet) and
+  29 to 34 (Oboe) equal. A partial at or above half the sample rate is
+  left out.
+- **Length**: a note is held for its length and ends there, faded over
+  the pipes' 60 ms release within it
+  ([a note's length](../concepts.md#a-notes-length)).
+
+## Runs
+
+A run is as long as its steps together. Each note is held as the touch
+has it: legato into the next note of another pitch, sounding on 80 ms
+past where it starts, as a pipe speaks on after its key; before a rest
+a legato note ends at its length, the last with the run; detached for
+0.8 of its length wherever it stands, at most as long as legato. A note
+sounds at most 20 s, so a legato note of the longest length is not held
+on into the next. Wherever a note stops, it fades out over its last
+80 ms. A repeated pitch stops before the repeat by half the length of
+the note before, at most the run's unit of value (its most common note
+length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
+Where notes overlap, the peak is held to −1 dBFS.
+
+## Seed
+
+The seed varies what changes from one key press to the next: each
+rank's waver in level (±2.5 %, about 5 Hz), the noise of the flue
+pipes' chiff and the reeds' noise and flicker. Each pipe's detune (1 to
+2 cents, a unison 0.25 to 0.5 cents off its partner) and start phase stay
+fixed by key and rank. A run draws all its notes from its seed.
+
+## Fitted to
+
+The Principal 8′ (and the ranks voiced as it), the Trumpet 8′ and the
+Oboe 8′, the reeds' levels against the Principal and the chiff's puff
+are measured on the Piteå School of Music organ sample set (CC BY-SA 2.5
+SE); the Gedackt 8′ is pooled from the Versilian Community Sample
+Library (CC0) and the Silbermann and Cuntz positives of the
+Musikinstrumentenmuseum der Universität Leipzig (CC BY-SA 4.0). The
+measured values live in `chiff-organ` alone, which says what using
+them asks of a caller (`OrganStops::credits`,
+[its credits](../../crates/chiff-organ/CREDITS.md)); `chiff` holds the
+model and the stops' layout, ours and MIT.

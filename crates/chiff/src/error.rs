@@ -12,7 +12,8 @@ pub enum Error {
     InvalidSampleRate(u32),
     /// Not finite, below 1 Hz, or not below the highest pitch the
     /// instrument renders at the sample rate (see [`crate::Instrument`];
-    /// at most half the sample rate).
+    /// at most half the sample rate); on the organ, of a key outside its
+    /// compass ([`crate::Organ::COMPASS`]).
     InvalidPitch { hz: f64, at: Option<usize> },
     /// At most 0, a note or chord above 20 s, a run above 60 s in all.
     InvalidLength { length: Micros, at: Option<usize> },
@@ -34,6 +35,8 @@ pub enum Error {
     /// too short for its roll); `None`: offsets not one per note, or none
     /// of them 0.
     InvalidSpread { at: Option<usize> },
+    /// An organ registration of no stops.
+    InvalidRegistration,
     /// Data the sound needs was not given to the renderer.
     MissingData(DataSet),
     /// The instrument cannot do this, or this build does not render it yet.
@@ -43,10 +46,13 @@ pub enum Error {
     },
 }
 
-/// A set of measured data from a data package. None yet.
+/// A set of measured data from a data package.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum DataSet {}
+pub enum DataSet {
+    /// The organ's stops, from `chiff-organ`.
+    Organ,
+}
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -79,7 +85,10 @@ impl fmt::Display for Error {
             Error::InvalidSpread { at: None } => {
                 write!(f, "offsets not one per note, or none of them 0")
             }
-            Error::MissingData(set) => match *set {},
+            Error::InvalidRegistration => write!(f, "organ registration of no stops"),
+            Error::MissingData(DataSet::Organ) => {
+                write!(f, "missing data: the organ's stops (chiff-organ)")
+            }
             Error::Unsupported { instrument, what } => {
                 write!(f, "{what:?} not supported on {instrument:?}")
             }

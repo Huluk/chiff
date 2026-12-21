@@ -81,3 +81,7 @@ Recordings that values in chiff were fitted to.
   and jack, fitted in Tontreffer to the French, Flemish and an unnamed
   harpsichord of the Versilian Community Sample Library, Versilian
   Studios LLC, CC0, <https://github.com/sgossner/VCSL>.
+- Organ: the measured voices of its pipes and levels of its ranks are
+  not in `chiff` but in `crates/chiff-organ` (data CC BY-SA 4.0); see
+  its [credits](crates/chiff-organ/CREDITS.md). `chiff`'s organ model
+  and its stops' layout are tuned by hand, not fitted to recordings.

@@ -16,10 +16,16 @@ mod time;
 
 pub use error::{DataSet, Error};
 pub use instrument::{
-    Capability, Clarinet, Claves, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarStrings, Harp, Harpsichord, Instrument, InstrumentKind, Metronome, Piano, PlainTone,
-    revision,
+    Capability, Clarinet, Claves, Credit, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
+    GuitarStrings, Harp, Harpsichord, Instrument, InstrumentKind, Metronome, Organ, OrganStop,
+    OrganStops, OrganTouch, Piano, PlainTone, Registration, revision,
 };
+
+/// The organ's data types, built by a data package; not for callers.
+#[doc(hidden)]
+pub mod organ_data {
+    pub use crate::instrument::organ::data::{FlueVoice, ReedOnsetRow, ReedVoice};
+}
 pub use renderer::{Data, Renderer, Samples};
 pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
