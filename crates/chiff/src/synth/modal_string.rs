@@ -214,6 +214,18 @@ impl Modes {
     }
 }
 
+/// Steps of 0.01 % from the fundamental's period that
+/// [`sharpness_cents`] searches coarsely, either way.
+const COARSE: i32 = 200;
+
+/// Steps of 0.01 % around the best coarse period that
+/// [`sharpness_cents`] then searches, either way.
+const FINE: i32 = 9;
+
+/// The most steps of 0.01 % [`sharpness_cents`] searches from the
+/// fundamental's period.
+const STEPS: usize = (COARSE + FINE) as usize;
+
 /// Cents by which `strings` sound sharp against the fundamental of the
 /// first, and so are to be lowered, with its partials starting at
 /// `heard` power as radiated: the period at which the partials correlate
@@ -228,6 +240,7 @@ pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32
     const INSTANTS: i32 = 8;
     let mut sum = 0.0;
     let mut weight = vec![0.0; first.len()];
+    let mut cosines = vec![Vec::new(); 2 * STEPS + 1];
     for m in 0..INSTANTS {
         let t = (f64::from(m) + 0.5) / f64::from(INSTANTS) * JUDGED;
         for (k, weight) in weight.iter_mut().enumerate() {
@@ -241,18 +254,23 @@ pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32
             }
             *weight = re * re + im * im;
         }
-        let correlation = |period: f64| {
+        let mut correlation = |step: i32| {
+            let cosines = &mut cosines[(step + STEPS as i32) as usize];
+            if cosines.is_empty() {
+                let period = fundamental * (1.0 + f64::from(step) * 1e-4);
+                cosines.extend(first.hz.iter().map(|&hz| math::cos(2.0 * PI * hz * period)));
+            }
             let mut c = 0.0;
-            for (k, &w) in weight.iter().enumerate() {
-                c += w * math::cos(2.0 * PI * first.hz[k] * period);
+            for (&w, &cos) in weight.iter().zip(cosines.iter()) {
+                c += w * cos;
             }
             c
         };
-        let (mut best, mut highest) = (0, correlation(fundamental));
-        for (from, to, stride) in [(-200, 200, 10), (-9, 9, 1)] {
+        let (mut best, mut highest) = (0, correlation(0));
+        for (from, to, stride) in [(-COARSE, COARSE, 10), (-FINE, FINE, 1)] {
             let around = if stride == 1 { best } else { 0 };
             for step in (around + from..=around + to).step_by(stride) {
-                let c = correlation(fundamental * (1.0 + f64::from(step) * 1e-4));
+                let c = correlation(step);
                 if c > highest {
                     best = step;
                     highest = c;
