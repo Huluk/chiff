@@ -443,4 +443,33 @@ mod tests {
         assert!(dispersion.sections >= 1);
         assert!((f64::from(dispersion.sections) * spread - target).abs() < 1e-6 * target);
     }
+
+    #[test]
+    fn batches_as_one_section_at_a_time() {
+        use super::super::filters::filter_all_in_place;
+        let input: Vec<f64> = (0..64).map(|i| math::sin(f64::from(i) * 0.7)).collect();
+        let bits = |x: &[f64]| x.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        for n in 1..=9 {
+            let filters: Vec<_> = (1..=n)
+                .map(|k| butterworth(f64::from(k) * 900.0, 22_050, k % 2 == 0))
+                .collect();
+            let (mut batched, mut single) = (input.clone(), input.clone());
+            filter_all_in_place(&filters, &mut batched);
+            for &filter in &filters {
+                filter_in_place(filter, &mut single);
+            }
+            assert_eq!(bits(&batched), bits(&single), "{n} filters");
+            let dispersion = Dispersion {
+                a: -0.6,
+                sections: n,
+                from: 0.0,
+            };
+            let (mut batched, mut single) = (input.clone(), input.clone());
+            dispersion.apply(&mut batched);
+            for _ in 0..n {
+                all_pass_sections::<1>(dispersion.a, &mut single);
+            }
+            assert_eq!(bits(&batched), bits(&single), "{n} sections");
+        }
+    }
 }

@@ -6,7 +6,7 @@ use crate::math;
 use crate::random::Random;
 use crate::synth::body::{Burst, Soundboard, swell_in};
 use crate::synth::curve::{Curve, curve_at, duration_at};
-use crate::synth::filters::{Biquad, filter_in_place};
+use crate::synth::filters::{Biquad, filter_all_in_place};
 use crate::time::Micros;
 
 /// The soundboard with [`RESONATORS`] resonators and a second-order
@@ -60,10 +60,13 @@ fn diffuse(sound: &mut [f64], frequency: f64, rate: u32) {
     let q = curve_at(DIFFUSIONS, frequency);
     // parity: 3
     let mut random = Random::new(7);
-    for j in 0..DIFFUSERS {
-        let t = (f64::from(j) + random.next_double()) / f64::from(DIFFUSERS);
-        filter_in_place(all_pass(250.0 * math::pow(16.0, t), q, rate), sound);
-    }
+    let diffusers: Vec<Biquad> = (0..DIFFUSERS)
+        .map(|j| {
+            let t = (f64::from(j) + random.next_double()) / f64::from(DIFFUSERS);
+            all_pass(250.0 * math::pow(16.0, t), q, rate)
+        })
+        .collect();
+    filter_all_in_place(&diffusers, sound);
 }
 
 const DIFFUSERS: u32 = 24;
