@@ -8,6 +8,7 @@ mod instrument;
 mod math;
 #[allow(dead_code)]
 mod pitch;
+mod plan;
 #[allow(dead_code)]
 mod random;
 mod renderer;
@@ -23,6 +24,7 @@ pub use instrument::{
     OrganStops, OrganTouch, Phone, Piano, PlainTone, Registration, Singer, Voice, VoiceBlend,
     VoicePreview, Vowel, VowelFormants, VowelSet, revision,
 };
+pub use plan::{Tuning, TuningTable};
 
 /// The organ's data types, built by a data package; not for callers.
 #[doc(hidden)]
