@@ -34,11 +34,11 @@ feature `tuning`: off by default, unstable and outside semver.
 - `renderer.rs`: `Renderer`, `Data`, `Samples`; checks a sound and
   hands it to its model.
 - `error.rs`: `Error` and `DataSet`.
-- `plan/`: level 2, the planner: `Session` (`session.rs`), `Part` and
-  its events (`part.rs`), `Tuning` and `TuningTable` with Scala
-  (`tuning.rs`), `Layer` and `LayerId` (`layer.rs`), `Placement`,
-  `Skip`, `Glide`, `PartFade` (`placement.rs`), the textures' rules
-  (`rules.rs`), a line's notes one after another (`line.rs`); `Plan`
+- `plan/`: level 2, the planner: `Session` (`session.rs`), `Track` and
+  its events (`track.rs`), `Tuning` and `TuningTable` with Scala
+  (`tuning.rs`), `Clip` and `ClipId` (`clip.rs`), `Placement`,
+  `Skip`, `Glide`, `TrackFade` (`placement.rs`), the styles' rules
+  (`rules.rs`), a melody's notes one after another (`melody.rs`); `Plan`
   in `mod.rs`; the mix formula as a reference
   (`mix.rs`, tests only).
 - `synth/`: the synthesis the models share (code moves here only once a
@@ -82,7 +82,7 @@ feature `tuning`: off by default, unstable and outside semver.
 
 ## Decisions
 
-- Two levels: sounds first, parts and timeline later
+- Two levels: sounds first, tracks and timeline later
   ([concepts](doc/concepts.md#two-levels), [roadmap](doc/roadmap.md)).
 - Sounds are rendered whole, at note loudness (hits at hit loudness),
   without dynamics

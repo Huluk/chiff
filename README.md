@@ -53,7 +53,7 @@ assert_eq!(sound.sample_rate, 48_000);
 - [Articulation](doc/articulation.md): runs, slurs, tonguing, chords,
   accents.
 - [Instruments](doc/instruments/): one page each.
-- [The planner](doc/planner.md): level 2, parts planned into layers
+- [The planner](doc/planner.md): level 2, tracks planned into clips
   and placements.
 - [Errors](doc/errors.md) and the [C interface](doc/c-interface.md).
 - [Testing](doc/testing.md).
