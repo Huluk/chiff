@@ -41,16 +41,25 @@ pub(super) fn add_formant_breath(
 ) {
     let rate = f64::from(sample_rate);
     let length = until.map_or(values.len(), |until| values.len().min(until));
-    // parity: 4
-    let white = white_noise(length, seed_for(2, seed));
     let pulse = breath.pulse;
     let mut boost = from_db(breath.puff) - 1.0;
     let fading = math::exp(-1.0 / (0.05 * rate));
     let omega = 2.0 * PI * frequency / rate;
     let mut phase: f64 = 0.0;
-    let mut noise: Vec<f64> = white
+    // parity: 63
+    let formants = breath
+        .formants
         .iter()
-        .map(|&white| {
+        .map(|&(hz, bandwidth)| resonator(hz, bandwidth, sample_rate, None));
+    let lowest = breath
+        .lowest
+        .map(|lowest| butterworth(lowest, sample_rate, true));
+    let mut sections: Vec<Section> = formants.chain(lowest).map(Section::from).collect();
+    // parity: 4
+    let mut random = Random::new(seed_for(2, seed));
+    let noise: Vec<f64> = (0..length)
+        .map(|_| {
+            let white = random.next_double() * 2.0 - 1.0;
             let cycle = if pulse == 0.0 {
                 0.0
             } else {
@@ -60,16 +69,11 @@ pub(super) fn add_formant_breath(
             // parity: 7
             let value = white * (1.0 - pulse + pulse * cycle) * (1.0 + boost);
             boost *= fading;
-            value
+            sections
+                .iter_mut()
+                .fold(value, |value, section| section.pass(value))
         })
         .collect();
-    // parity: 63
-    for &(hz, bandwidth) in breath.formants {
-        filter_in_place(resonator(hz, bandwidth, sample_rate, None), &mut noise);
-    }
-    if let Some(lowest) = breath.lowest {
-        filter_in_place(butterworth(lowest, sample_rate, true), &mut noise);
-    }
     let noise_rms = if length < measured {
         math::sqrt(steady_mean_square(&noise, measured))
     } else {
