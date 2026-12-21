@@ -1,17 +1,17 @@
-//! Lines: a part's notes one after another.
+//! Melodies: a track's notes one after another.
 
 use crate::error::Error;
 use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
-use crate::plan::layer::Layer;
+use crate::plan::clip::Clip;
 use crate::plan::placement::{Glide, Placement, Skip};
-use crate::plan::rules::{MAX_LAYER, coda, release, render_length};
+use crate::plan::rules::{MAX_CLIP, coda, release, render_length};
 use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
-/// A note of a line, checked: its place in the part's events, its Hz,
+/// A note of a melody, checked: its place in the track's events, its Hz,
 /// times, join, seed and linear gain.
-pub(crate) struct LineEvent {
+pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
     pub(crate) start: Micros,
@@ -21,17 +21,17 @@ pub(crate) struct LineEvent {
     pub(crate) gain: f64,
 }
 
-impl LineEvent {
+impl MelodyEvent {
     fn end(&self) -> Micros {
         Micros(self.start.0.saturating_add(self.length.0))
     }
 }
 
 /// `notes` in the order they start, events with equal starts in their
-/// order in the part; [`Error::InvalidEvent`] at the first, by start,
-/// that starts before the one before it ends: a line plays one note at a
+/// order in the track; [`Error::InvalidEvent`] at the first, by start,
+/// that starts before the one before it ends: a melody plays one note at a
 /// time.
-pub(crate) fn in_order(mut notes: Vec<LineEvent>) -> Result<Vec<LineEvent>, Error> {
+pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, Error> {
     notes.sort_by_key(|note| note.start);
     for pair in notes.windows(2) {
         if pair[1].start.0 - pair[0].start.0 < pair[0].length.0 {
@@ -41,18 +41,18 @@ pub(crate) fn in_order(mut notes: Vec<LineEvent>) -> Result<Vec<LineEvent>, Erro
     Ok(notes)
 }
 
-/// The layers and placements of `notes`, in order, on `instrument` at
-/// `rate`, each placement's gain times `part_gain`, none sounding past
-/// `ends` where the part ends there; its `layer` 0, the caller finding
-/// its index when it gathers the layers. A note that sounds no sample has
+/// The clips and placements of `notes`, in order, on `instrument` at
+/// `rate`, each placement's gain times `track_gain`, none sounding past
+/// `ends` where the track ends there; its `clip` 0, the caller finding
+/// its index when it gathers the clips. A note that sounds no sample has
 /// no placement.
 pub(crate) fn plan(
     instrument: &Instrument,
-    notes: &[LineEvent],
-    part_gain: f64,
+    notes: &[MelodyEvent],
+    track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
-) -> Vec<(Layer, Placement)> {
+) -> Vec<(Clip, Placement)> {
     let mut placed = match instrument {
         Instrument::Flute(f) => {
             let alone = flute::alone(f.sound);
@@ -61,7 +61,7 @@ pub(crate) fn plan(
                 flute::run::ARTICULATION,
                 |hz| flute::attack_at(hz, alone),
                 notes,
-                part_gain,
+                track_gain,
                 rate,
                 ends,
             )
@@ -71,14 +71,14 @@ pub(crate) fn plan(
             clarinet::run::ARTICULATION,
             clarinet::attack_at,
             notes,
-            part_gain,
+            track_gain,
             rate,
             ends,
         ),
         _ => notes
             .iter()
             .enumerate()
-            .map(|(k, _)| one_by_one(instrument, notes, k, part_gain, rate, ends))
+            .map(|(k, _)| one_by_one(instrument, notes, k, track_gain, rate, ends))
             .collect(),
     };
     placed.retain(|(_, p)| p.count > 0);
@@ -114,12 +114,12 @@ fn rings_on(kind: InstrumentKind) -> bool {
 /// where it stops, at `ends` at the latest.
 fn one_by_one(
     instrument: &Instrument,
-    notes: &[LineEvent],
+    notes: &[MelodyEvent],
     k: usize,
-    part_gain: f64,
+    track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
-) -> (Layer, Placement) {
+) -> (Clip, Placement) {
     let note = &notes[k];
     let kind = instrument.kind();
     let several = rings_on(kind);
@@ -149,11 +149,11 @@ fn one_by_one(
             }
         }
     };
-    let last = notes.last().map_or(end, LineEvent::end);
+    let last = notes.last().map_or(end, MelodyEvent::end);
     let last = ends.map_or(last, |(_, ends)| last.min(ends));
     let held = Micros(stops.0.min(last.0).max(note.start.0) - note.start.0);
     let at = sample_at(note.start, rate);
-    let capped = held.0.saturating_add(coda(kind).0) > MAX_LAYER.0;
+    let capped = held.0.saturating_add(coda(kind).0) > MAX_CLIP.0;
     let count = if capped {
         usize::MAX
     } else {
@@ -166,13 +166,13 @@ fn one_by_one(
     };
     let sound = Note::new(instrument.clone(), note.hz, render_length(kind, held)).seed(note.seed);
     (
-        Layer::new(Sound::Note(sound), rate),
+        Clip::new(Sound::Note(sound), rate),
         Placement {
-            layer: 0,
+            clip: 0,
             at,
             skip: Skip::At(0),
             count,
-            gain: note.gain * part_gain,
+            gain: note.gain * track_gain,
             level: 1.0,
             glides: Vec::new(),
             fade_out: fade_out.min(count),
@@ -180,7 +180,7 @@ fn one_by_one(
     )
 }
 
-/// A line of a wind by the rules of its runs (`articulation`), each
+/// A melody of a wind by the rules of its runs (`articulation`), each
 /// note a placement of its pitch at the attack it speaks with: a tongued
 /// one quicker than the instrument's own as its start alone, going on as
 /// the note of its own attack in a second placement where it sounds into
@@ -194,11 +194,11 @@ fn winds(
     instrument: &Instrument,
     articulation: &Articulation,
     attack_at: impl Fn(f64) -> Micros,
-    notes: &[LineEvent],
-    part_gain: f64,
+    notes: &[MelodyEvent],
+    track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
-) -> Vec<(Layer, Placement)> {
+) -> Vec<(Clip, Placement)> {
     let line: Vec<LineNote> = notes
         .iter()
         .map(|note| LineNote {
@@ -209,13 +209,13 @@ fn winds(
             seed: note.seed,
         })
         .collect();
-    let end = notes.last().map_or(Micros(0), LineEvent::end);
+    let end = notes.last().map_or(Micros(0), MelodyEvent::end);
     let total = sample_at(end, rate);
     let (total, until) = ends.map_or((total, end), |(at, ends)| (total.min(at), end.min(ends)));
     let total = i64::try_from(total).unwrap_or(i64::MAX);
     let planned = run::plan(&line, total, until, articulation, rate, attack_at);
     let kind = instrument.kind();
-    let layers: Vec<Layer> = planned
+    let clips: Vec<Clip> = planned
         .layers
         .iter()
         .map(|layer| {
@@ -225,19 +225,19 @@ fn winds(
                     InstrumentKind::Clarinet => run::own_length(articulation, layer.sounds),
                     _ => render_length(kind, layer.sounds),
                 };
-                Layer::new(Sound::Note(note(length)), rate)
+                Clip::new(Sound::Note(note(length)), rate)
             } else {
                 let length = run::tongued_length(articulation);
                 let onset = Onset::Tongued {
                     attack_fraction: layer.share,
                 };
-                Layer::start(note(length).onset(onset), rate)
+                Clip::start(note(length).onset(onset), rate)
             }
         })
         .collect();
     let mut placed = Vec::new();
     for (note, event) in planned.notes.iter().zip(notes) {
-        let capped = note.sounds.0.saturating_add(coda(kind).0) > MAX_LAYER.0;
+        let capped = note.sounds.0.saturating_add(coda(kind).0) > MAX_CLIP.0;
         let count = if capped {
             usize::MAX
         } else {
@@ -257,11 +257,11 @@ fn winds(
             },
         };
         let placement = Placement {
-            layer: 0,
+            clip: 0,
             at: note.from.max(0) as u64,
             skip,
             count,
-            gain: event.gain * part_gain,
+            gain: event.gain * track_gain,
             level: if note.glide.is_some() { 0.0 } else { 1.0 },
             glides: note
                 .glide
@@ -274,7 +274,7 @@ fn winds(
                 .collect(),
             fade_out,
         };
-        let start = &layers[note.layer];
+        let start = &clips[note.layer];
         let read = note.entry.map_or(0, |(from, _)| from);
         let from = samples_for(articulation.tongued_start, rate);
         let Some(own) = note
@@ -309,7 +309,7 @@ fn winds(
             },
         ));
         placed.push((
-            layers[own].clone(),
+            clips[own].clone(),
             Placement {
                 level: 0.0,
                 glides: vec![crossfade(1.0)],

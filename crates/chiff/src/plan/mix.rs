@@ -1,23 +1,23 @@
 //! The mix formula of [`Plan`], as a reference the tests check plans
 //! and fixtures against; callers mix by it themselves.
 
-use crate::plan::{PartFade, Placement};
+use crate::plan::{Placement, TrackFade};
 use crate::synth::rise;
 
-/// Samples `from..to` of the mix of `placements` of `layers` (by
-/// [`Placement::layer`]), faded by `fade`, by the formula of [`Plan`].
+/// Samples `from..to` of the mix of `placements` of `clips` (by
+/// [`Placement::clip`]), faded by `fade`, by the formula of [`Plan`].
 pub(crate) fn span(
     placements: &[Placement],
-    fade: Option<PartFade>,
-    layers: &[&[f32]],
+    fade: Option<TrackFade>,
+    clips: &[&[f32]],
     from: u64,
     to: u64,
 ) -> Vec<f32> {
     let mut out = vec![0.0f32; (to - from) as usize];
     for p in placements {
-        let layer = layers[p.layer];
-        let skip = p.skip.resolve(layer);
-        let n = p.count.min(layer.len().saturating_sub(skip));
+        let clip = clips[p.clip];
+        let skip = p.skip.resolve(clip);
+        let n = p.count.min(clip.len().saturating_sub(skip));
         let last = (n as u64).min(to.saturating_sub(p.at));
         for j in from.saturating_sub(p.at)..last {
             let j = j as usize;
@@ -28,7 +28,7 @@ pub(crate) fn span(
                 1.0
             };
             let i = (p.at + j as u64 - from) as usize;
-            let add = f64::from(layer[skip + j]) * p.gain * level_at(p, j) * fading;
+            let add = f64::from(clip[skip + j]) * p.gain * level_at(p, j) * fading;
             out[i] = (f64::from(out[i]) + add) as f32;
         }
     }
@@ -103,7 +103,7 @@ mod tests {
                 .collect(),
         };
         Placement {
-            layer: int(line[1]) as usize,
+            clip: int(line[1]) as usize,
             at: int(line[2]) as u64,
             skip,
             count: int(line[4]) as usize,
@@ -125,26 +125,26 @@ mod tests {
             assert_eq!(case[0], "case");
             let fade = match case[3] {
                 "-" => None,
-                from => Some(PartFade {
+                from => Some(TrackFade {
                     from: int(from) as u64,
                     over: int(case[4]) as u64,
                 }),
             };
-            let (mut layers, mut placements, mut spans) = (vec![], vec![], vec![]);
+            let (mut clips, mut placements, mut spans) = (vec![], vec![], vec![]);
             while let Some(line) = lines.next_if(|line| line[0] != "case") {
                 match line[0] {
-                    "layer" => layers.push(f32s(&line[1..])),
+                    "layer" => clips.push(f32s(&line[1..])),
                     "place" => placements.push(placement(&line)),
                     "span" => spans.push(line),
                     other => panic!("unknown line {other}"),
                 }
             }
-            let layers: Vec<&[f32]> = layers.iter().map(Vec::as_slice).collect();
+            let clips: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
             let plan = Plan::new(48_000, vec![], placements.clone(), fade);
             for line in spans {
                 let (from, to) = (int(line[1]) as u64, int(line[2]) as u64);
-                let whole = span(&placements, fade, &layers, from, to);
-                let stretch = span(plan.placements_in(from..to), fade, &layers, from, to);
+                let whole = span(&placements, fade, &clips, from, to);
+                let stretch = span(plan.placements_in(from..to), fade, &clips, from, to);
                 for got in [whole, stretch] {
                     let miss = sound_miss(&got, "full", &line[3..]);
                     assert_eq!(miss, None, "{} {from}..{to}", case[1]);

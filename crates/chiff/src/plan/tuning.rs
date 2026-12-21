@@ -5,7 +5,7 @@ use core::f64::consts::LN_2;
 use crate::error::Error;
 use crate::math;
 
-/// How keys get their Hz. Parts planned together are tuned together.
+/// How keys get their Hz. Tracks planned together are tuned together.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tuning {

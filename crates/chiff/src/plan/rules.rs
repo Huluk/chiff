@@ -1,13 +1,13 @@
-//! The performance rules: a part's events into layers and placements.
+//! The performance rules: a track's events into clips and placements.
 
 use std::collections::BTreeMap;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
-use crate::plan::layer::{Layer, LayerId, uses_seed};
-use crate::plan::line::{self, LineEvent};
-use crate::plan::part::{Event, Part, PartChord, Pitch, Texture, Variation};
-use crate::plan::placement::{PartFade, Placement, Skip};
+use crate::plan::clip::{Clip, ClipId, uses_seed};
+use crate::plan::melody::{self, MelodyEvent};
+use crate::plan::placement::{Placement, Skip, TrackFade};
+use crate::plan::track::{Event, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
 use crate::renderer::check_flute;
 use crate::renderer::{Renderer, check_length};
@@ -17,7 +17,7 @@ use crate::time::{Micros, sample_at};
 
 /// How long a note held for its length fades out where it ends: as a key
 /// let go on an instrument of several notes at once (Tontreffer's
-/// `legatoRelease`), else as a note of a line ends (`sequenceRelease`).
+/// `legatoRelease`), else as a note of a melody ends (`sequenceRelease`).
 pub(crate) fn release(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::Piano
@@ -32,13 +32,13 @@ pub(crate) fn release(kind: InstrumentKind) -> Micros {
 /// stroke's attack, so that attacks never stack (Tontreffer's strums).
 const STROKE_FADE: Micros = Micros(40_000);
 
-/// How long the part's fade-out takes (Tontreffer's `trackFadeOut`).
-const PART_FADE: Micros = Micros(2_000_000);
+/// How long the track's fade-out takes (Tontreffer's `trackFadeOut`).
+const TRACK_FADE: Micros = Micros(2_000_000);
 
-/// The longest a layer is rendered for: level 1's longest note.
-pub(crate) const MAX_LAYER: Micros = Micros(20_000_000);
+/// The longest a clip is rendered for: level 1's longest note.
+pub(crate) const MAX_CLIP: Micros = Micros(20_000_000);
 
-/// How long past a note's end a layer is rendered: as long as the
+/// How long past a note's end a clip is rendered: as long as the
 /// instrument's own fade-out at the end of a render, or longer.
 pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
@@ -47,25 +47,25 @@ pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     }
 }
 
-/// The shortest a layer is rendered for: from this length on, renders of
+/// The shortest a clip is rendered for: from this length on, renders of
 /// one id agree up to the shorter one's coda (the harp's measured
 /// length; the others' is shorter).
-pub(crate) const MIN_LAYER: Micros = Micros(580_000);
+pub(crate) const MIN_CLIP: Micros = Micros(580_000);
 
-/// How long a layer is rendered for a note held `held`: past it by the
-/// coda, so that the layer sounds unfaded to where the note is cut, at
-/// least [`MIN_LAYER`] (but on the plain tone and the clarinet, whose
-/// level is measured over their whole render), at most [`MAX_LAYER`].
+/// How long a clip is rendered for a note held `held`: past it by the
+/// coda, so that the clip sounds unfaded to where the note is cut, at
+/// least [`MIN_CLIP`] (but on the plain tone and the clarinet, whose
+/// level is measured over their whole render), at most [`MAX_CLIP`].
 pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
     let length = held.0.saturating_add(coda(kind).0);
     let length = match kind {
         InstrumentKind::PlainTone | InstrumentKind::Clarinet => length,
-        _ => length.max(MIN_LAYER.0),
+        _ => length.max(MIN_CLIP.0),
     };
-    Micros(length.min(MAX_LAYER.0))
+    Micros(length.min(MAX_CLIP.0))
 }
 
-/// One sound of a part as planned, before its layer is found.
+/// One sound of a track as planned, before its clip is found.
 struct Sounding {
     sound: Sound,
     start: Micros,
@@ -74,13 +74,13 @@ struct Sounding {
     fade: Micros,
 }
 
-pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
-    let instrument = &part.instrument;
-    let needs = match part.texture {
-        Texture::Alone => Capability::Note,
-        Texture::Line => Capability::Line,
-        Texture::Harmony(_) => Capability::Harmony,
-        Texture::Strums => Capability::Strums,
+pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
+    let instrument = &track.instrument;
+    let needs = match track.style {
+        Style::Single => Capability::Note,
+        Style::Melody => Capability::Melody,
+        Style::Harmony(_) => Capability::Harmony,
+        Style::Strums => Capability::Strums,
     };
     let planned = !matches!(
         instrument.kind(),
@@ -91,14 +91,14 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
     }
     let checker = session.renderer();
     let mut sounding = Vec::new();
-    let mut line = Vec::new();
-    for (at, event) in part.events.iter().enumerate() {
-        if part.texture == Texture::Alone && at > 0 {
+    let mut melody = Vec::new();
+    for (at, event) in track.events.iter().enumerate() {
+        if track.style == Style::Single && at > 0 {
             return Err(Error::InvalidEvent { at });
         }
         let (start, gain_db, weight) = match event {
             Event::Note(note) => (note.start, note.gain_db, note.weight),
-            Event::Chord(_) if part.texture == Texture::Line => {
+            Event::Chord(_) if track.style == Style::Melody => {
                 return Err(Error::InvalidEvent { at });
             }
             Event::Chord(chord) => (chord.start, chord.gain_db, chord.weight),
@@ -110,14 +110,14 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
         if !(0.0..=1.0).contains(&weight) {
             return Err(Error::InvalidWeight { weight, at });
         }
-        let seed = |pitches: &[Pitch]| match part.variation {
+        let seed = |pitches: &[Pitch]| match track.variation {
             _ if !uses_seed(instrument.kind()) => 0,
-            Variation::Same => part.seed,
-            Variation::PerSound => sound_seed(part.seed, start, pitches),
+            Variation::Same => track.seed,
+            Variation::PerSound => sound_seed(track.seed, start, pitches),
         };
         let gain = from_db(gain_db);
-        let fade = match part.texture {
-            Texture::Strums => STROKE_FADE,
+        let fade = match track.style {
+            Style::Strums => STROKE_FADE,
             _ => release(instrument.kind()),
         };
         match event {
@@ -125,10 +125,10 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
                 let onset = onset(instrument, note.join)?;
                 let hz = session.hz(note.pitch, at)?;
                 let seed = seed(&[note.pitch]);
-                let sound = if part.texture == Texture::Strums {
+                let sound = if track.style == Style::Strums {
                     stroke(
                         instrument,
-                        &PartChord::new(vec![note.pitch], start, note.length),
+                        &TrackChord::new(vec![note.pitch], start, note.length),
                         vec![hz],
                         seed,
                     )
@@ -140,8 +140,8 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
                     )
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
-                if part.texture == Texture::Line {
-                    line.push(LineEvent {
+                if track.style == Style::Melody {
+                    melody.push(MelodyEvent {
                         at,
                         hz,
                         start,
@@ -193,29 +193,29 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
             }
         }
     }
-    let line = line::in_order(line)?;
+    let melody = melody::in_order(melody)?;
     if let Instrument::Flute(flute) = instrument {
         check_flute(flute)?;
     }
-    check_gain(part.gain_db, None)?;
-    let part_gain = from_db(part.gain_db);
+    check_gain(track.gain_db, None)?;
+    let track_gain = from_db(track.gain_db);
     sounding.sort_by_key(|s| s.start);
     let rate = session.sample_rate();
-    let fade_out = part.fade_out_at.map(|at| PartFade {
+    let fade_out = track.fade_out_at.map(|at| TrackFade {
         from: sample_at(at, rate),
-        over: sample_at(PART_FADE, rate),
+        over: sample_at(TRACK_FADE, rate),
     });
-    // Where the part ends, in samples and in time.
-    let cut = part.fade_out_at.zip(fade_out).map(|(at, fade)| {
+    // Where the track ends, in samples and in time.
+    let cut = track.fade_out_at.zip(fade_out).map(|(at, fade)| {
         (
             fade.from + fade.over,
-            Micros(at.0.max(0).saturating_add(PART_FADE.0)),
+            Micros(at.0.max(0).saturating_add(TRACK_FADE.0)),
         )
     });
     let kind = instrument.kind();
     let mut placed = Vec::new();
-    if part.texture == Texture::Line {
-        for (layer, mut p) in line::plan(instrument, &line, part_gain, rate, cut) {
+    if track.style == Style::Melody {
+        for (clip, mut p) in melody::plan(instrument, &melody, track_gain, rate, cut) {
             if let Some((end, _)) = cut {
                 if p.at >= end {
                     continue;
@@ -225,7 +225,7 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
                     .min(usize::try_from(end - p.at).unwrap_or(usize::MAX));
                 p.fade_out = p.fade_out.min(p.count);
             }
-            placed.push((layer, p));
+            placed.push((clip, p));
         }
         placed.sort_by_key(|(_, p)| p.at);
     }
@@ -236,9 +236,9 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
             Some((_, ends)) => s.held.min(Micros(ends.0 - s.start.0)),
             None => s.held,
         };
-        // A note held into the longest layer's coda sounds to the layer's
+        // A note held into the longest clip's coda sounds to the clip's
         // end, faded by its coda alone.
-        let capped = held.0.saturating_add(coda(kind).0) > MAX_LAYER.0;
+        let capped = held.0.saturating_add(coda(kind).0) > MAX_CLIP.0;
         let mut count = if capped {
             u64::MAX
         } else {
@@ -247,7 +247,7 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
         if let Some((end, _)) = cut {
             count = count.min(end - at);
         }
-        let layer = Layer::new(with_length(s.sound, render_length(kind, held)), rate);
+        let clip = Clip::new(with_length(s.sound, render_length(kind, held)), rate);
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         let fade_out = if capped {
             0
@@ -255,13 +255,13 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
             usize::try_from(sample_at(s.fade, rate)).unwrap_or(usize::MAX)
         };
         placed.push((
-            layer,
+            clip,
             Placement {
-                layer: 0,
+                clip: 0,
                 at,
                 skip: Skip::At(0),
                 count,
-                gain: s.gain * part_gain,
+                gain: s.gain * track_gain,
                 level: 1.0,
                 glides: Vec::new(),
                 fade_out: fade_out.min(count),
@@ -271,43 +271,43 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
     Ok(gather(rate, placed, fade_out))
 }
 
-/// The plan of `placed`, each a layer and a placement of it (its `layer`
-/// field aside), in order: each id one layer, in the order of its first
+/// The plan of `placed`, each a clip and a placement of it (its `clip`
+/// field aside), in order: each id one clip, in the order of its first
 /// use, rendered as long as its longest use needs.
-fn gather(rate: u32, placed: Vec<(Layer, Placement)>, fade_out: Option<PartFade>) -> Plan {
-    let mut layers: Vec<Layer> = Vec::new();
-    let mut found: BTreeMap<LayerId, usize> = BTreeMap::new();
+fn gather(rate: u32, placed: Vec<(Clip, Placement)>, fade_out: Option<TrackFade>) -> Plan {
+    let mut clips: Vec<Clip> = Vec::new();
+    let mut found: BTreeMap<ClipId, usize> = BTreeMap::new();
     let mut placements = Vec::new();
-    for (layer, placement) in placed {
-        let index = match found.get(layer.id()) {
+    for (clip, placement) in placed {
+        let index = match found.get(clip.id()) {
             Some(&index) => {
-                let length = sound_length(layers[index].sound()).max(sound_length(layer.sound()));
-                layers[index] = layers[index].clone().lengthened(length);
+                let length = sound_length(clips[index].sound()).max(sound_length(clip.sound()));
+                clips[index] = clips[index].clone().lengthened(length);
                 index
             }
             None => {
-                found.insert(layer.id().clone(), layers.len());
-                layers.push(layer);
-                layers.len() - 1
+                found.insert(clip.id().clone(), clips.len());
+                clips.push(clip);
+                clips.len() - 1
             }
         };
         placements.push(Placement {
-            layer: index,
+            clip: index,
             ..placement
         });
     }
     for p in &mut placements {
-        p.count = p.count.min(layers[p.layer].samples());
+        p.count = p.count.min(clips[p.clip].samples());
         p.fade_out = p.fade_out.min(p.count);
     }
-    Plan::new(rate, layers, placements, fade_out)
+    Plan::new(rate, clips, placements, fade_out)
 }
 
 fn sound_length(sound: &Sound) -> Micros {
     match sound {
         Sound::Note(note) => note.length,
         Sound::Chord(chord) => chord.length,
-        _ => unreachable!("a layer is a note or a chord"),
+        _ => unreachable!("a clip is a note or a chord"),
     }
 }
 
@@ -333,12 +333,12 @@ fn with_length(sound: Sound, length: Micros) -> Sound {
                 ..chord
             })
         }
-        _ => unreachable!("a layer is a note or a chord"),
+        _ => unreachable!("a clip is a note or a chord"),
     }
 }
 
 /// A chord of `instrument` at `hz` as level 1 plays it, held `chord.length`.
-fn stroke(instrument: &Instrument, chord: &PartChord, hz: Vec<f64>, seed: u64) -> Sound {
+fn stroke(instrument: &Instrument, chord: &TrackChord, hz: Vec<f64>, seed: u64) -> Sound {
     let mut sound = Chord::new(instrument.clone(), hz, chord.length)
         .direction(chord.direction)
         .spread(chord.spread.clone())
@@ -357,7 +357,7 @@ fn stroke(instrument: &Instrument, chord: &PartChord, hz: Vec<f64>, seed: u64) -
 fn block(
     checker: &Renderer,
     instrument: &Instrument,
-    chord: &PartChord,
+    chord: &TrackChord,
     hz: &[f64],
     seed: u64,
     at: usize,
@@ -456,7 +456,7 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
     }
 }
 
-/// The seed of a sound of [`Variation::PerSound`]: the part's seed, the
+/// The seed of a sound of [`Variation::PerSound`]: the track's seed, the
 /// sound's start and its pitches, mixed by SplitMix64.
 fn sound_seed(seed: u64, start: Micros, pitches: &[Pitch]) -> u64 {
     let mut hash = mix(seed ^ start.0 as u64);

@@ -1,4 +1,4 @@
-//! The level-1 sounds a plan needs, and their ids.
+//! The clips a plan needs (rendered level-1 sounds), and their ids.
 
 use core::fmt::{self, Write};
 
@@ -12,41 +12,42 @@ use crate::sound::{Direction, Note, Onset, Sound, Spread};
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
-/// One level-1 sound a plan needs, rendered whole at note loudness, as
-/// long as the plan's longest use of it needs: its placements cut and fade
-/// it where each note ends. `Clone + Send + Sync`: layers go to render
-/// threads, each with its own [`Renderer`].
+/// A clip is a rendered sound (not clipping, the distortion): one level-1
+/// sound a plan needs, rendered whole at note loudness, as long as the
+/// plan's longest use of it needs: its placements cut and fade it where
+/// each note ends. `Clone + Send + Sync`: clips go to render threads, each
+/// with its own [`Renderer`].
 #[derive(Debug, Clone, PartialEq)]
-pub struct Layer {
-    id: LayerId,
+pub struct Clip {
+    id: ClipId,
     sound: Sound,
     start_only: bool,
     sample_rate: u32,
     samples: usize,
 }
 
-impl Layer {
+impl Clip {
     /// `sound` at `sample_rate`, its length the one to render.
-    pub(crate) fn new(sound: Sound, sample_rate: u32) -> Layer {
-        Layer::of(sound, false, sample_rate)
+    pub(crate) fn new(sound: Sound, sample_rate: u32) -> Clip {
+        Clip::of(sound, false, sample_rate)
     }
 
     /// The start alone of `note`, a tongued note of the flute or the
     /// clarinet, rendered for its length with no release, to go on as the
     /// note of its own attack.
-    pub(crate) fn start(note: Note, sample_rate: u32) -> Layer {
-        Layer::of(Sound::Note(note), true, sample_rate)
+    pub(crate) fn start(note: Note, sample_rate: u32) -> Clip {
+        Clip::of(Sound::Note(note), true, sample_rate)
     }
 
-    fn of(sound: Sound, start_only: bool, sample_rate: u32) -> Layer {
+    fn of(sound: Sound, start_only: bool, sample_rate: u32) -> Clip {
         let samples = match &sound {
             Sound::Note(note) if start_only => {
                 samples_for(note.length, sample_rate).max(0) as usize
             }
             sound => rendered_samples(sound, sample_rate),
         };
-        Layer {
-            id: LayerId::of(&sound, start_only, sample_rate),
+        Clip {
+            id: ClipId::of(&sound, start_only, sample_rate),
             sound,
             start_only,
             sample_rate,
@@ -55,7 +56,7 @@ impl Layer {
     }
 
     /// What its samples depend on, its length aside.
-    pub fn id(&self) -> &LayerId {
+    pub fn id(&self) -> &ClipId {
         &self.id
     }
 
@@ -86,8 +87,8 @@ impl Layer {
         &self.sound
     }
 
-    /// This layer at least `length` long, rendered for that.
-    pub(crate) fn lengthened(self, length: Micros) -> Layer {
+    /// This clip at least `length` long, rendered for that.
+    pub(crate) fn lengthened(self, length: Micros) -> Clip {
         let sound = match self.sound {
             Sound::Note(note) if note.length < length => {
                 Sound::Note(crate::Note { length, ..note })
@@ -97,28 +98,28 @@ impl Layer {
             }
             sound => sound,
         };
-        Layer::of(sound, self.start_only, self.sample_rate)
+        Clip::of(sound, self.start_only, self.sample_rate)
     }
 }
 
-/// What a layer's samples depend on, and nothing else, but its length:
+/// What a clip's samples depend on, and nothing else, but its length:
 /// equal ids, equal samples, bit for bit, within one chiff build and
-/// target, up to where the shorter of two layers of an id fades out (see
+/// target, up to where the shorter of two clips of an id fades out (see
 /// [`crate::Session`]). In ASCII, of letters, digits, `-` and `_`, two
 /// ids never alike. A chord's id grows with its notes and may be longer
 /// than the 255 bytes many file systems take for a file's name: a caller
 /// naming files by ids shortens long ones, by a hash, say.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct LayerId(String);
+pub struct ClipId(String);
 
-impl LayerId {
+impl ClipId {
     /// The id as text, as `Display` gives it.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
-impl fmt::Display for LayerId {
+impl fmt::Display for ClipId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
@@ -127,18 +128,18 @@ impl fmt::Display for LayerId {
 /// The mark of the id's format, raised when it changes.
 const ID_FORMAT: &str = "k1";
 
-impl LayerId {
+impl ClipId {
     /// The id of `sound` at `sample_rate`: the format, the instrument and its
     /// options, its revision, the rate, the kind of sound, the Hz's bits,
     /// a note's tongued onset (none at a fraction of 1, as `Natural`) and
     /// whether it is the start alone, a chord's accent, direction and
     /// spread, and the seed where the model uses it; fields apart by `-`,
     /// which no field holds.
-    fn of(sound: &Sound, start_only: bool, sample_rate: u32) -> LayerId {
+    fn of(sound: &Sound, start_only: bool, sample_rate: u32) -> ClipId {
         let instrument = match sound {
             Sound::Note(note) => &note.instrument,
             Sound::Chord(chord) => &chord.instrument,
-            _ => unreachable!("a layer is a note or a chord"),
+            _ => unreachable!("a clip is a note or a chord"),
         };
         let mut id = format!(
             "{ID_FORMAT}-{}-r{}-{sample_rate}",
@@ -182,12 +183,12 @@ impl LayerId {
                 }
                 chord.seed
             }
-            _ => unreachable!("a layer is a note or a chord"),
+            _ => unreachable!("a clip is a note or a chord"),
         };
         if uses_seed(instrument.kind()) {
             let _ = write!(id, "-s{seed}");
         }
-        LayerId(id)
+        ClipId(id)
     }
 }
 
@@ -251,7 +252,7 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
     let (kind, length) = match sound {
         Sound::Note(note) => (note.instrument.kind(), note.length),
         Sound::Chord(chord) => (chord.instrument.kind(), chord.length),
-        _ => unreachable!("a layer is a note or a chord"),
+        _ => unreachable!("a clip is a note or a chord"),
     };
     let samples = match kind {
         InstrumentKind::Piano
@@ -271,15 +272,15 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
 }
 
 impl Renderer {
-    /// `layer` rendered, `layer.samples()` long;
+    /// `clip` rendered, `clip.samples()` long;
     /// [`Error::InvalidSampleRate`] (of this renderer) if its rate is not the
     /// plan's.
-    pub fn render_layer(&mut self, layer: &Layer) -> Result<Samples, Error> {
-        if layer.sample_rate != self.sample_rate() {
+    pub fn render_clip(&mut self, clip: &Clip) -> Result<Samples, Error> {
+        if clip.sample_rate != self.sample_rate() {
             return Err(Error::InvalidSampleRate(self.sample_rate()));
         }
-        match &layer.sound {
-            Sound::Note(note) if layer.start_only => self.render_start(note),
+        match &clip.sound {
+            Sound::Note(note) if clip.start_only => self.render_start(note),
             sound => self.render(sound),
         }
     }

@@ -1,11 +1,11 @@
 //! The planner against Tontreffer's requests (fixtures/planner.txt): the
-//! layers it plans and their mix by the formula of [`crate::Plan`].
+//! clips it plans and their mix by the formula of [`crate::Plan`].
 
 use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
 use crate::plan::mix::span;
 use crate::{
     Direction, Event, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Instrument, Micros,
-    Part, PartChord, PartNote, Piano, Pitch, Plan, Session, Sound, Texture, Tuning, TuningTable,
+    Piano, Pitch, Plan, Session, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -27,11 +27,11 @@ fn keys(field: &str) -> Vec<Pitch> {
         .collect()
 }
 
-/// The Hz of each layer of `plan`.
-fn layer_hz(plan: &Plan) -> Vec<Vec<f64>> {
-    plan.layers()
+/// The Hz of each clip of `plan`.
+fn clip_hz(plan: &Plan) -> Vec<Vec<f64>> {
+    plan.clips()
         .iter()
-        .map(|layer| match layer.sound() {
+        .map(|clip| match clip.sound() {
             Sound::Note(note) => vec![note.hz],
             Sound::Chord(chord) => chord.hz.clone(),
             _ => unreachable!(),
@@ -54,15 +54,15 @@ fn hz_of(field: &str) -> Vec<f64> {
 fn mix(session: &Session, plan: &Plan) -> Vec<f32> {
     let mut renderer = session.renderer();
     let rendered: Vec<Vec<f32>> = plan
-        .layers()
+        .clips()
         .iter()
-        .map(|layer| renderer.render_layer(layer).unwrap().samples)
+        .map(|clip| renderer.render_clip(clip).unwrap().samples)
         .collect();
-    let layers: Vec<&[f32]> = rendered.iter().map(Vec::as_slice).collect();
+    let clips: Vec<&[f32]> = rendered.iter().map(Vec::as_slice).collect();
     span(
         plan.placements(),
         plan.fade_out(),
-        &layers,
+        &clips,
         0,
         plan.samples(),
     )
@@ -84,9 +84,9 @@ fn plans_and_mixes_as_tontreffer() {
         {
             body.push(line);
         }
-        let layers: Vec<_> = body.iter().filter(|l| l[0] == "layer").collect();
+        let clips: Vec<_> = body.iter().filter(|l| l[0] == "layer").collect();
         let last = body.last().unwrap();
-        let (session, part) = match head[0] {
+        let (session, track) = match head[0] {
             "strum" => {
                 let strings = match head[4] {
                     "steel" => GuitarStrings::Steel,
@@ -112,15 +112,15 @@ fn plans_and_mixes_as_tontreffer() {
                     .filter(|l| l[0] == "event")
                     .map(|l| {
                         Event::Chord(
-                            PartChord::new(keys(l[5]), Micros(int(l[1])), Micros(int(l[2])))
+                            TrackChord::new(keys(l[5]), Micros(int(l[1])), Micros(int(l[2])))
                                 .direction(direction(l[3]))
                                 .gain_db(double(l[4])),
                         )
                     })
                     .collect();
-                let part = Part::new(Instrument::Guitar(guitar), Texture::Strums, events)
+                let track = Track::new(Instrument::Guitar(guitar), Style::Strums, events)
                     .gain_db(double(head[7]));
-                (session, part)
+                (session, track)
             }
             "note" => {
                 let (key, cents) = (int(head[5]) as u8, double(head[6]));
@@ -129,25 +129,25 @@ fn plans_and_mixes_as_tontreffer() {
                 } else {
                     Pitch::Exact { key, cents }
                 };
-                let note = PartNote::new(pitch, Micros(0), Micros(int(head[7])));
+                let note = TrackNote::new(pitch, Micros(0), Micros(int(head[7])));
                 let events = vec![Event::Note(note)];
                 (
                     session,
-                    Part::new(instrument(head[4]), Texture::Alone, events),
+                    Track::new(instrument(head[4]), Style::Single, events),
                 )
             }
             _ => {
-                let chord = PartChord::new(keys(head[6]), Micros(0), Micros(int(head[5])));
+                let chord = TrackChord::new(keys(head[6]), Micros(0), Micros(int(head[5])));
                 let events = vec![Event::Chord(chord)];
                 (
                     session,
-                    Part::new(instrument(head[4]), Texture::Alone, events),
+                    Track::new(instrument(head[4]), Style::Single, events),
                 )
             }
         };
-        let plan = session.plan(&part).unwrap();
-        let want: Vec<Vec<f64>> = layers.iter().map(|l| hz_of(l[1])).collect();
-        let got = layer_hz(&plan);
+        let plan = session.plan(&track).unwrap();
+        let want: Vec<Vec<f64>> = clips.iter().map(|l| hz_of(l[1])).collect();
+        let got = clip_hz(&plan);
         assert_eq!(got.len(), want.len(), "{name}");
         for (got, want) in got.iter().zip(&want) {
             assert_eq!(got.len(), want.len(), "{name}");
@@ -157,16 +157,16 @@ fn plans_and_mixes_as_tontreffer() {
             );
         }
         if head[0] == "strum" {
-            let directions = plan.layers().iter().map(|layer| match layer.sound() {
+            let directions = plan.clips().iter().map(|clip| match clip.sound() {
                 Sound::Chord(chord) => chord.direction,
                 _ => unreachable!(),
             });
-            let want = layers.iter().map(|l| direction(l[2]));
+            let want = clips.iter().map(|l| direction(l[2]));
             assert!(directions.eq(want), "{name}");
         } else {
-            assert_eq!(plan.placements().len(), layers.len(), "{name}");
+            assert_eq!(plan.placements().len(), clips.len(), "{name}");
             let gains = plan.placements().iter().map(|p| p.gain);
-            let want = layers.iter().map(|l| double(l[2]));
+            let want = clips.iter().map(|l| double(l[2]));
             assert!(gains.zip(want).all(|(g, w)| libm_matches(g, w)), "{name}");
         }
         cases += 1;

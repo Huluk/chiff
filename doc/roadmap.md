@@ -5,32 +5,32 @@ What comes after the first version. The first version is level 1
 plain tone: piano, harp, harpsichord, guitar, flute, clarinet and the
 plain tone ([instruments](instruments/)).
 
-## Level 2: parts and timeline
+## Level 2: tracks and timeline
 
 Performers' notes over time, tuned by a table, planned into level-1
 sounds with ids and mixed block by block on demand.
 
 - `Session`: sample rate, A4 and the current tuning table; `retune`
-  between parts. Pitches as MIDI keys, or an exact MIDI number and cents
+  between tracks. Pitches as MIDI keys, or an exact MIDI number and cents
   for a pitch off the table.
-- `Part`: one performer's events (start and length in µs, metric weight,
-  strum stroke, emphasis) in one of four textures with their own rules
-  for when notes start and end: one note or chord alone; a line (one
+- `Track`: one performer's events (start and length in µs, metric weight,
+  strum stroke, emphasis) in one of four styles with their own rules
+  for when notes start and end: one note or chord alone; a melody (one
   note after another: repeats, overlaps, organ touch, rests, accents);
   voices (overlapping notes grouped into chords, melody over harmony,
   two hands); strums.
-- `Part::layers()` lists the distinct level-1 sounds with stable ids;
-  the caller renders or fetches them; `Part::mixer(layers)` is pulled by
-  `fill(&mut [f32])` and never allocates. A `Timeline` adds parts at
+- `Track::clips()` lists the distinct level-1 sounds with stable ids;
+  the caller renders or fetches them; `Track::mixer(clips)` is pulled by
+  `fill(&mut [f32])` and never allocates. A `Timeline` adds tracks at
   offsets and holds peaks to −1 dBFS by a 1 ms look-ahead rule, the same
   to the bit from any start.
 - Mid-stream changes: sample rate or A4, a new session; tuning,
-  `retune`; instrument or style, a new part; tempo stays with the caller
-  (events in µs); dynamics per event, per part and per timeline entry.
+  `retune`; instrument or style, a new track; tempo stays with the caller
+  (events in µs); dynamics per event, per track and per timeline entry.
 - How piano, harp, harpsichord, guitar and plain-tone notes join
   (overlaps, repeats) is decided here, by when the note before ends.
 - Rejected: times as f64 seconds (sample positions would depend on
-  rounding); a cache inside chiff (state and I/O; callers keep layers
+  rounding); a cache inside chiff (state and I/O; callers keep clips
   by id).
 
 ## Later versions

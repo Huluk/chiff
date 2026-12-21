@@ -6,12 +6,12 @@ here are documented one by one in the crate's rustdoc (`cargo doc
 
 ## Two levels
 
-| | Level 1: sounds | Level 2: parts and timeline |
+| | Level 1: sounds | Level 2: tracks and timeline |
 |---|---|---|
 | Takes | an instrument configuration, Hz, length, seed; steps of a run or notes of a chord | performers, events in µs with MIDI keys, a tuning table, A4 |
-| Gives | one sound at note loudness, f32, whole | the distinct sounds a part needs, each with an id; a mixer pulled block by block |
-| State | a `Renderer` holds the sample rate, data references and work buffers | `Session` (sample rate, A4, tuning), immutable `Part`s, `Timeline` |
-| When | first version | later ([roadmap](roadmap.md#level-2-parts-and-timeline)) |
+| Gives | one sound at note loudness, f32, whole | the distinct sounds a track needs, each with an id; a mixer pulled block by block |
+| State | a `Renderer` holds the sample rate, data references and work buffers | `Session` (sample rate, A4, tuning), immutable `Track`s, `Timeline` |
+| When | first version | later ([roadmap](roadmap.md#level-2-tracks-and-timeline)) |
 
 - *Level 1 first*: it holds the costly, instrument-specific synthesis,
   and each sound can be checked on its own. Level 2 holds the rules of
@@ -141,7 +141,7 @@ seed is 0.
 - Across targets (another OS or CPU), within 2^-20 (−120 dBFS) at every
   sample, as libm may differ by an ulp.
 - Across chiff versions nothing is promised. `revision(kind)` is raised
-  whenever a model's output changes and belongs in the id of any layer
+  whenever a model's output changes and belongs in the id of any clip
   a caller keeps; it is 0 for a model a build does not render.
 
 Numbers are f64 for arithmetic and f32 at stated rounding points (each

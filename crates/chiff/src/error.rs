@@ -3,14 +3,14 @@ use core::fmt;
 use crate::instrument::{Capability, InstrumentKind};
 use crate::time::Micros;
 
-/// Why a sound was not rendered or a part not planned. `at`: the step of
+/// Why a sound was not rendered or a track not planned. `at`: the step of
 /// a run or the note of a chord at fault, `None` for a single note; in a
-/// part, the event at fault (its place in `Part::events`).
+/// track, the event at fault (its place in `Track::events`).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
     /// Outside 8 000..=192 000 Hz; within it, from
-    /// `Renderer::render_layer`: the renderer's rate, not the layer's.
+    /// `Renderer::render_clip`: the renderer's rate, not the clip's.
     InvalidSampleRate(u32),
     /// Not finite, below 1 Hz, or not below the highest pitch the
     /// instrument renders at the sample rate (see [`crate::Instrument`];
@@ -67,7 +67,7 @@ pub enum Error {
     /// whose offset is negative or at or after the chord's length: of
     /// `Spread::Offsets`, or of the roll `Spread::Natural` plays (a chord
     /// too short for its roll); `None`: offsets not one per note, or none
-    /// of them 0. In a part, at the event, whichever of these it is.
+    /// of them 0. In a track, at the event, whichever of these it is.
     InvalidSpread { at: Option<usize> },
     /// An organ registration of no stops.
     InvalidRegistration,
@@ -91,16 +91,16 @@ pub enum Error {
     InvalidTuning { line: usize, what: &'static str },
     /// An event starting before 0.
     InvalidStart { start: Micros, at: usize },
-    /// From `Session::plan_all`: the error of the part at `part`.
-    InPart { part: usize, error: Box<Error> },
+    /// From `Session::plan_all`: the error of the track at `track`.
+    InTrack { track: usize, error: Box<Error> },
     /// A gain not finite or above 48 dB: of the event at `at`, `None`
-    /// for the part's own.
+    /// for the track's own.
     InvalidGain { gain_db: f64, at: Option<usize> },
     /// A metric weight outside 0 to 1.
     InvalidWeight { weight: f64, at: usize },
-    /// An event the part's texture does not take: more than one event
-    /// alone; a chord in a line, or a note there that starts before the
-    /// one before it ends.
+    /// An event the track's style does not take: more than one event
+    /// in [`crate::Style::Single`]; a chord in a melody, or a note there
+    /// that starts before the one before it ends.
     InvalidEvent { at: usize },
 }
 
@@ -116,7 +116,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::InvalidSampleRate(rate) if (8_000..=192_000).contains(rate) => {
-                write!(f, "sample rate {rate} Hz not the layer's")
+                write!(f, "sample rate {rate} Hz not the clip's")
             }
             Error::InvalidSampleRate(rate) => {
                 write!(f, "sample rate {rate} Hz outside 8000..=192000")
@@ -165,14 +165,14 @@ impl fmt::Display for Error {
             Error::InvalidStart { start, at } => {
                 write!(f, "start {} µs before 0 at {at}", start.0)
             }
-            Error::InPart { part, error } => write!(f, "part {part}: {error}"),
+            Error::InTrack { track, error } => write!(f, "track {track}: {error}"),
             Error::InvalidGain { gain_db, at } => {
                 write!(f, "invalid gain {gain_db} dB{}", At(*at))
             }
             Error::InvalidWeight { weight, at } => {
                 write!(f, "weight {weight} not in 0..=1 at {at}")
             }
-            Error::InvalidEvent { at } => write!(f, "event at {at} not taken by the texture"),
+            Error::InvalidEvent { at } => write!(f, "event at {at} not taken by the style"),
         }
     }
 }
@@ -203,7 +203,7 @@ mod tests {
             ),
             (
                 Error::InvalidSampleRate(44_100),
-                "sample rate 44100 Hz not the layer's",
+                "sample rate 44100 Hz not the clip's",
             ),
             (Error::InvalidSpread { at: Some(0) }, "invalid spread at 0"),
             (
@@ -249,14 +249,14 @@ mod tests {
                 "approach sized for -1 µs, below 0",
             ),
             (
-                Error::InPart {
-                    part: 1,
+                Error::InTrack {
+                    track: 1,
                     error: Box::new(Error::InvalidKey {
                         key: 128,
                         at: Some(0),
                     }),
                 },
-                "part 1: key 128 not tuned at 0",
+                "track 1: key 128 not tuned at 0",
             ),
         ];
         for (error, text) in cases {
