@@ -195,9 +195,7 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
         )
     });
     let kind = instrument.kind();
-    let mut layers: Vec<Layer> = Vec::new();
-    let mut found: BTreeMap<LayerId, usize> = BTreeMap::new();
-    let mut placements = Vec::new();
+    let mut placed = Vec::new();
     for s in sounding {
         let at = sample_at(s.start, rate);
         let held = match cut {
@@ -217,6 +215,37 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
             count = count.min(end - at);
         }
         let layer = Layer::new(with_length(s.sound, render_length(kind, held)), rate);
+        let count = usize::try_from(count).unwrap_or(usize::MAX);
+        let fade_out = if capped {
+            0
+        } else {
+            usize::try_from(sample_at(s.fade, rate)).unwrap_or(usize::MAX)
+        };
+        placed.push((
+            layer,
+            Placement {
+                layer: 0,
+                at,
+                skip: Skip::At(0),
+                count,
+                gain: s.gain * part_gain,
+                level: 1.0,
+                glides: Vec::new(),
+                fade_out: fade_out.min(count),
+            },
+        ));
+    }
+    Ok(gather(rate, placed, fade_out))
+}
+
+/// The plan of `placed`, each a layer and a placement of it (its `layer`
+/// field aside), in order: each id one layer, in the order of its first
+/// use, rendered as long as its longest use needs.
+fn gather(rate: u32, placed: Vec<(Layer, Placement)>, fade_out: Option<PartFade>) -> Plan {
+    let mut layers: Vec<Layer> = Vec::new();
+    let mut found: BTreeMap<LayerId, usize> = BTreeMap::new();
+    let mut placements = Vec::new();
+    for (layer, placement) in placed {
         let index = match found.get(layer.id()) {
             Some(&index) => {
                 let length = sound_length(layers[index].sound()).max(sound_length(layer.sound()));
@@ -229,28 +258,16 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
                 layers.len() - 1
             }
         };
-        let count = usize::try_from(count).unwrap_or(usize::MAX);
-        let fade_out = if capped {
-            0
-        } else {
-            usize::try_from(sample_at(s.fade, rate)).unwrap_or(usize::MAX)
-        };
         placements.push(Placement {
             layer: index,
-            at,
-            skip: Skip::At(0),
-            count,
-            gain: s.gain * part_gain,
-            level: 1.0,
-            glides: Vec::new(),
-            fade_out: fade_out.min(count),
+            ..placement
         });
     }
     for p in &mut placements {
         p.count = p.count.min(layers[p.layer].samples());
         p.fade_out = p.fade_out.min(p.count);
     }
-    Ok(Plan::new(rate, layers, placements, fade_out))
+    Plan::new(rate, layers, placements, fade_out)
 }
 
 fn sound_length(sound: &Sound) -> Micros {
