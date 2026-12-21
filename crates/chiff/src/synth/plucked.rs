@@ -392,16 +392,34 @@ impl Dispersion {
     }
 
     fn apply(&self, x: &mut [f64]) {
-        let a = self.a;
-        for _ in 0..self.sections {
-            let (mut before, mut out) = (0.0, 0.0);
-            for value in x.iter_mut() {
-                let v = *value;
-                out = a * v + before - a * out;
-                before = v;
-                *value = out;
+        let mut left = self.sections;
+        while left > 0 {
+            let fused = if left >= 8 { 8 } else { left.min(4) };
+            match fused {
+                8 => all_pass_sections::<8>(self.a, x),
+                4 => all_pass_sections::<4>(self.a, x),
+                3 => all_pass_sections::<3>(self.a, x),
+                2 => all_pass_sections::<2>(self.a, x),
+                _ => all_pass_sections::<1>(self.a, x),
             }
+            left -= fused;
         }
+    }
+}
+
+/// `S` first-order all-pass sections of coefficient `a` in one pass
+/// over `x`, each sample through them in turn, as a pass per section
+/// would.
+fn all_pass_sections<const S: usize>(a: f64, x: &mut [f64]) {
+    let (mut before, mut out) = ([0.0; S], [0.0; S]);
+    for value in x.iter_mut() {
+        let mut v = *value;
+        for s in 0..S {
+            out[s] = a * v + before[s] - a * out[s];
+            before[s] = v;
+            v = out[s];
+        }
+        *value = v;
     }
 }
 
