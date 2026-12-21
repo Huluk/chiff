@@ -7,7 +7,7 @@ use crate::math;
 use crate::random::{Random, seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::filters::{
-    Biquad, butterworth, filter_in_place, magnitude_at, resonator, response_at,
+    Angle, Biquad, butterworth, filter_in_place, magnitude_at, resonator, response_on,
 };
 use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate};
 use crate::synth::white_noise;
@@ -70,8 +70,9 @@ impl Soundboard {
     /// the filters.
     fn resonance_at(&self, hz: f64) -> f64 {
         let (mut re, mut im) = (1.0, 0.0);
+        let angle = Angle::at(hz, self.sample_rate);
         for &r in &self.resonators {
-            let (r_re, r_im) = response_at(r, hz, self.sample_rate);
+            let (r_re, r_im) = response_on(r, angle);
             re += r_re;
             im += r_im;
         }

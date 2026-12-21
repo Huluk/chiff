@@ -62,11 +62,34 @@ pub(crate) fn one_pole_low_pass(cutoff: f64, sample_rate: u32) -> Biquad {
 }
 
 /// The complex response of `filter` at `hz`, real and imaginary part.
-// parity: 7
 pub(crate) fn response_at(filter: Biquad, hz: f64, sample_rate: u32) -> (f64, f64) {
-    let w = 2.0 * PI * hz / f64::from(sample_rate);
-    let (c1, s1) = (math::cos(w), math::sin(w));
-    let (c2, s2) = (math::cos(2.0 * w), math::sin(2.0 * w));
+    response_on(filter, Angle::at(hz, sample_rate))
+}
+
+/// The angle of `hz` at a sample rate, and twice it, by cosine and sine:
+/// what [`response_on`] evaluates a filter at.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Angle {
+    c1: f64,
+    s1: f64,
+    c2: f64,
+    s2: f64,
+}
+
+impl Angle {
+    // parity: 7
+    pub(crate) fn at(hz: f64, sample_rate: u32) -> Angle {
+        let w = 2.0 * PI * hz / f64::from(sample_rate);
+        let (c1, s1) = (math::cos(w), math::sin(w));
+        let (c2, s2) = (math::cos(2.0 * w), math::sin(2.0 * w));
+        Angle { c1, s1, c2, s2 }
+    }
+}
+
+/// [`response_at`] at `angle`.
+// parity: 7
+pub(crate) fn response_on(filter: Biquad, angle: Angle) -> (f64, f64) {
+    let Angle { c1, s1, c2, s2 } = angle;
     let Biquad { b0, b1, b2, a1, a2 } = filter;
     let (nr, ni) = (b0 + b1 * c1 + b2 * c2, -b1 * s1 - b2 * s2);
     let (dr, di) = (1.0 + a1 * c1 + a2 * c2, -a1 * s1 - a2 * s2);
