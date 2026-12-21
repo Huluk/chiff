@@ -27,6 +27,11 @@ against its sha256 before a stage reads it. Nothing downloaded is run.
 
 ## The licence gate
 
+The gate guards against accidents (a slip in a manifest, a recipe that
+uses the wrong rows), not against a manifest or recipe written to get
+around it: the manifest's licence and category, and the recipe's code,
+are trusted to be honest.
+
 - Categories: `permissive` (CC0, public domain, MIT, CC BY),
   `share-alike` (CC BY-SA), `owner-accepted` (with the decision's date
   and a one-line quote of the terms), `non-commercial`. A manifest whose
@@ -56,3 +61,10 @@ cargo run -p tune-<x> --release -- fetch | measure | fit | emit --refit | check 
 
 Its choices (limits, adjustments by ear, fixed values, tolerances, data) are
 in `tuning/<x>/inputs.toml`, each with who set it and when.
+
+## Known limits
+
+- Files are checked by path, then opened again by path to be used
+  (hashed, hard-linked, measured): a process changing the cache in
+  between is not noticed. The cache is one person's or one machine's;
+  run one command on a corpus at a time.

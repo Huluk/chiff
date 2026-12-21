@@ -14,6 +14,9 @@
 //!   `private/`. The types guard against a slip, not against a recipe that
 //!   takes one person's value out ([`PerPerson::iter`], [`Fitted::value`])
 //!   and wraps it with a group's provenance ([`Selection::fitted`]).
+//!
+//! The gate as a whole guards against accidents, not against a manifest
+//! or recipe written to get around it.
 
 use crate::licence::{Category, Target};
 use crate::manifest::{Manifest, Row, Split};

@@ -25,3 +25,7 @@
   (bit-identical or not), interface, error codes, `chiff.h`,
   compatibility; "Nothing" where so. Tontreffer only where it is the
   reference or starts using the change.
+- Tuning data (`chiff-tune`): agents on this machine set
+  `CHIFF_TUNE_DATA=$HOME/Documents/chiff/data`, a cache shared
+  by all worktrees, so each corpus is downloaded once; without it the
+  cache is `data/` in the worktree.

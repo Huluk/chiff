@@ -12,9 +12,12 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `crates/chiff` | the models and the level-1 API | MIT, with BSD-3-Clause parts ([NOTICE](crates/chiff/NOTICE)) |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and its reference renders CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
+| `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 
 `chiff` has no dependencies and no `unsafe`, and never depends on
 `chiff-organ`. `chiff-c` adds serde for the JSON request.
+`chiff-tune` reaches chiff's fitted constants through `chiff`'s cargo
+feature `tuning`: off by default, unstable and outside semver.
 
 ## Modules of `chiff`
 
@@ -54,6 +57,21 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
   `chiff_organ_data`; the error codes.
 - `src/request.rs`: the JSON request read into a `Sound`.
 - `include/chiff.h`: the header, written by hand.
+
+## Modules of `chiff-tune`
+
+`crates/chiff-tune/src/`:
+
+- `manifest.rs`: one TSV per corpus: source, licence, files with their
+  checksums, singers and splits.
+- `cache.rs` and `fetch.rs`: the local copy of the data, outside the
+  repository, checked file by file.
+- `licence.rs` and `provenance.rs`: the licence gate, against accidents:
+  what each licence may feed, which rows a stage sees, what may be
+  written.
+- `inputs.rs`: a recipe's written-down choices (`inputs.toml`).
+- `recipe.rs`: the stages fetch, measure, fit, emit, check and report.
+- `main.rs`: the `data` commands.
 
 ## Decisions
 
