@@ -8,17 +8,17 @@ use crate::math;
 use crate::random::{Random, seed_for};
 use crate::signal::{from_db, rms_of};
 use crate::synth::filters::{butterworth, filter_in_place, one_pole_low_pass, resonator};
+use crate::synth::formant::Formant;
 use crate::synth::{rise, white_noise};
 use crate::time::{Micros, samples_for};
 
-/// Breath through `formants` in cascade, each a resonance at its Hz with
-/// its bandwidth, at `level` times the RMS of the tone's harmonics. So it
+/// Breath through `formants` in cascade, at `level` times the RMS of the tone's harmonics. So it
 /// blends with the tone, it pulses with the fundamental by `pulse`. It
 /// starts `puff` dB stronger, fading with a time constant of 50 ms.
 /// Below `lowest` Hz, if given, it fades.
-pub(crate) struct FormantBreath {
+pub(crate) struct FormantBreath<'a> {
     pub(crate) level: f64,
-    pub(crate) formants: &'static [(f64, f64)],
+    pub(crate) formants: &'a [Formant],
     pub(crate) pulse: f64,
     pub(crate) puff: f64,
     pub(crate) lowest: Option<f64>,
@@ -34,7 +34,7 @@ pub(super) fn add_formant_breath(
     values: &mut [f64],
     sample_rate: u32,
     frequency: f64,
-    breath: &FormantBreath,
+    breath: &FormantBreath<'_>,
     measured: usize,
     seed: i64,
     until: Option<usize>,
@@ -50,7 +50,7 @@ pub(super) fn add_formant_breath(
     let formants = breath
         .formants
         .iter()
-        .map(|&(hz, bandwidth)| resonator(hz, bandwidth, sample_rate, None));
+        .map(|formant| resonator(formant.hz, formant.bandwidth, sample_rate, None));
     let lowest = breath
         .lowest
         .map(|lowest| butterworth(lowest, sample_rate, true));
