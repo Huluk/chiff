@@ -40,8 +40,9 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
     (ITU-R BS.1770), `curve.rs` (values fitted by note);
     `mod.rs`: fades, noise, the render rate.
 - `time.rs`: `Micros` and sample counts.
-- `math.rs`: one wrapper per libm call; `random.rs`: the seeded
-  random generator; `signal.rs`: levels.
+- `math.rs`: one wrapper per libm call; `pitch.rs`: keys (MIDI notes)
+  and their pitches at A4 = 440 Hz; `random.rs`: the seeded random
+  generator; `signal.rs`: levels.
 - `fixtures.rs` (tests only), with `crates/chiff/fixtures/`: the
   reference sounds and values.
 

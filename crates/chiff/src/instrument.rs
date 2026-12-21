@@ -1,5 +1,7 @@
 use core::ops::RangeInclusive;
 
+use crate::pitch::Key;
+
 pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
 
 pub(crate) mod clarinet;
@@ -218,10 +220,10 @@ impl FluteKind {
     /// pitch against these.
     pub fn range(self) -> RangeInclusive<u8> {
         match self {
-            FluteKind::Bass => 48..=71,
-            FluteKind::Alto => 55..=71,
-            FluteKind::Concert => 59..=95,
-            FluteKind::Piccolo => 74..=106,
+            FluteKind::Bass => Key::C3.midi()..=Key::B4.midi(),
+            FluteKind::Alto => Key::G3.midi()..=Key::B4.midi(),
+            FluteKind::Concert => Key::B3.midi()..=Key::B6.midi(),
+            FluteKind::Piccolo => Key::D5.midi()..=Key::As7.midi(),
         }
     }
 }

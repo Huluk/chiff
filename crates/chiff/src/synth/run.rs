@@ -6,6 +6,7 @@
 //! crossfading from the one before.
 
 use crate::math::{self, note_of};
+use crate::pitch;
 use crate::signal::peak_of;
 use crate::sound::{Join, Onset, Step};
 use crate::synth::loudness::MAX_PEAK;
@@ -32,10 +33,10 @@ pub(crate) struct Articulation {
     /// Longest a note is slurred rather than tongued.
     pub(crate) slur_limit: Micros,
     /// How a slurred note takes over from the one before, by the lowest
-    /// MIDI note it applies from: the one before fades out over the
+    /// key it applies from: the one before fades out over the
     /// first, the next fades in over the second, the next setting in the
     /// third before the one before has gone.
-    pub(crate) slur_crossfades: &'static [(i64, Micros, Micros, Micros)],
+    pub(crate) slur_crossfades: &'static [(pitch::Key, Micros, Micros, Micros)],
     /// How long a note of its own attack is rendered at least; a longer
     /// one in whole seconds.
     // parity: 40
@@ -341,12 +342,12 @@ fn tongued_share(
 /// `articulation` into its pitch, shortened where it would take more than
 /// [`SLUR_CROSSFADE_SHARE`] of either note.
 fn slur_join(before: &LineNote, next: &LineNote, articulation: &Articulation) -> SlurJoin {
-    let midi = note_of(next.hz).round() as i64;
+    let key = note_of(next.hz).round() as i64;
     let crossfades = articulation.slur_crossfades;
     let &(_, fade_out, fade_in, overlap) = crossfades
         .iter()
         .rev()
-        .find(|&&(lowest, ..)| lowest <= midi)
+        .find(|&&(lowest, ..)| i64::from(lowest.midi()) <= key)
         .unwrap_or(&crossfades[0]);
     let out = fade_out.0 as f64;
     let into = fade_in.0 as f64;

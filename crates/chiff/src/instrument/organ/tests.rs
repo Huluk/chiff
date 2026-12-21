@@ -2,6 +2,7 @@ use super::*;
 use crate::error::{DataSet, Error};
 use crate::instrument::Instrument;
 use crate::instrument::{Capability, InstrumentKind};
+use crate::pitch::hz_of as hz;
 use crate::renderer::Renderer;
 use crate::sound::{Chord, Hit, Note, Onset, Run, Sound, Step};
 
@@ -75,7 +76,6 @@ fn needs_the_stops_first() {
 
 #[test]
 fn keys_its_compass_by_the_nearest_note() {
-    let hz = |note: f64| 440.0 * 2f64.powf((note - 69.0) / 12.0);
     assert!(in_compass(hz(28.5)) && in_compass(hz(96.49)));
     assert!(!in_compass(hz(28.49)) && !in_compass(hz(96.5)) && !in_compass(f64::NAN));
 }
