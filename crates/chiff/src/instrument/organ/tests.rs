@@ -1,7 +1,6 @@
 use super::*;
 use crate::error::{DataSet, Error};
 use crate::instrument::Instrument;
-use crate::instrument::{Capability, InstrumentKind};
 use crate::pitch::hz_of as hz;
 use crate::renderer::Renderer;
 use crate::sound::{Chord, Hit, Note, Onset, Run, Sound, Step};
@@ -50,6 +49,8 @@ fn needs_the_stops_first() {
         Sound::Note(Note::new(empty.clone(), f64::NAN, Micros(0))),
         Sound::Note(Note::new(empty.clone(), 440.0, Micros(1000)).onset(tongued)),
         Sound::Run(Run::new(empty.clone(), vec![Step::note(1.0, Micros(-1))])),
+        Sound::Chord(Chord::new(empty.clone(), vec![f64::NAN], Micros(0))),
+        Sound::Hit(Hit::new(empty)),
     ];
     for sound in sounds {
         assert_eq!(
@@ -57,21 +58,6 @@ fn needs_the_stops_first() {
             Err(Error::MissingData(DataSet::Organ))
         );
     }
-    let unsupported = |what| {
-        Err(Error::Unsupported {
-            instrument: InstrumentKind::Organ,
-            what,
-        })
-    };
-    let chord = Chord::new(empty.clone(), vec![440.0], Micros(1000));
-    assert_eq!(
-        renderer.render(&Sound::Chord(chord)),
-        unsupported(Capability::Chord)
-    );
-    assert_eq!(
-        renderer.render(&Sound::Hit(Hit::new(empty))),
-        unsupported(Capability::Hit)
-    );
 }
 
 #[test]

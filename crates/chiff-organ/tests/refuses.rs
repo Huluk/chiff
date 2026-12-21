@@ -1,7 +1,7 @@
 //! What the organ refuses, with its stops given.
 
 use chiff::{
-    Capability, Chord, Error, Instrument, InstrumentKind, Join, Micros, Note, Onset, Organ,
+    Capability, Chord, Error, Hit, Instrument, InstrumentKind, Join, Micros, Note, Onset, Organ,
     Registration, Renderer, Run, Sound, Step,
 };
 
@@ -25,6 +25,8 @@ fn refuses_no_stops_then_keys_outside_its_compass() {
             organ(empty),
             vec![Step::note(f64::NAN, Micros(0))],
         )),
+        Sound::Chord(Chord::new(organ(empty), vec![f64::NAN], Micros(0))),
+        Sound::Hit(Hit::new(organ(empty))),
     ];
     for sound in refused {
         assert_eq!(renderer.render(&sound), Err(Error::InvalidRegistration));
@@ -83,6 +85,10 @@ fn plays_notes_and_runs_only() {
     assert_eq!(
         renderer.render(&Sound::Chord(chord)),
         unsupported(Capability::Chord)
+    );
+    assert_eq!(
+        renderer.render(&Sound::Hit(Hit::new(organ.clone()))),
+        unsupported(Capability::Hit)
     );
     for (join, what) in [
         (Join::Slur, Capability::Slur),

@@ -26,9 +26,10 @@ use pipes::Gain;
 /// The organ: a note sounds the stops of its registration, each rank of
 /// pipes at its own pitch, in one tone. Needs the organ's stops,
 /// published in `chiff-organ` (data CC BY-SA 4.0), in the renderer's
-/// [`crate::Data`]; without them a note or run is
-/// [`crate::Error::MissingData`], a chord or hit (not played) is
-/// [`crate::Error::Unsupported`]. Plays the written keys of its compass,
+/// [`crate::Data`]; without them every organ sound is
+/// [`crate::Error::MissingData`]; with them an empty registration is
+/// [`crate::Error::InvalidRegistration`], then a chord or hit (not played)
+/// is [`crate::Error::Unsupported`]. Plays the written keys of its compass,
 /// [`Organ::COMPASS`]; every drawn stop sounds at each of them, its ranks
 /// breaking back an octave where their pipes would grow too small. A note
 /// ends at its length, faded over the pipes' 60 ms release within it; a
