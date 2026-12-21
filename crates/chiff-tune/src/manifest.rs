@@ -1,7 +1,8 @@
 //! A corpus's manifest: where it comes from, its licence and its files.
 //!
 //! Plain TSV. Head lines `#key<TAB>value`, then the column line
-//! `path sha256 bytes url singer split note` and one line per file:
+//! `path sha256 bytes url singer split note` and one line per file, at
+//! least one:
 //!
 //! - `path`: inside the corpus, `/`-separated, no `..`;
 //! - `sha256`: of the file, lowercase hex; `bytes`: its size;
@@ -17,8 +18,9 @@
 //! (`https://`), `licence`, `category`, `credit` and `speakers` (`yes`
 //! where the singers are people, else `no`) always; `decision` for
 //! owner-accepted terms (`YYYY-MM-DD: terms`); `archive` (`https://`) with its
-//! `archive_sha256` and optional `archive_prefix` (the corpus's folder
-//! in the archive) where the corpus comes as one zip; and the optional
+//! `archive_sha256`, its size `archive_bytes` (a download stops past it)
+//! and optional `archive_prefix` (the corpus's folder in the archive)
+//! where the corpus comes as one zip; and the optional
 //! `authors`, `year`, `version`, `licence_url` and `archive_md5` (the
 //! publisher's sum, for a person to compare).
 
@@ -92,6 +94,8 @@ pub struct Archive {
     pub url: String,
     /// Of the archive, lowercase hex.
     pub sha256: String,
+    /// The archive's size.
+    pub bytes: u64,
     /// The corpus's folder inside the archive, if any.
     pub prefix: Option<String>,
 }
@@ -138,6 +142,7 @@ const KEYS: &[&str] = &[
     "speakers",
     "archive",
     "archive_sha256",
+    "archive_bytes",
     "archive_md5",
     "archive_prefix",
 ];
@@ -202,6 +207,9 @@ impl Manifest {
             }
             rows.push(row);
         }
+        if rows.is_empty() {
+            return fail("no rows: a manifest lists at least one file");
+        }
         for path in &paths {
             let folder = format!("{path}/");
             if paths
@@ -255,6 +263,10 @@ impl Manifest {
                 check_url(url)?;
                 let sha256 = get("archive_sha256")?;
                 check_sha256(&sha256)?;
+                let bytes = get("archive_bytes")?;
+                let bytes = bytes
+                    .parse()
+                    .map_err(|_| crate::Error::new(format!("archive_bytes {bytes:?}")))?;
                 if let Some(md5) = head.get("archive_md5") {
                     check_hex(md5, 32, "md5")?;
                 }
@@ -265,16 +277,24 @@ impl Manifest {
                 Some(Archive {
                     url: url.clone(),
                     sha256,
+                    bytes,
                     prefix,
                 })
             }
         };
         if archive.is_none()
-            && ["archive_sha256", "archive_md5", "archive_prefix"]
-                .iter()
-                .any(|k| head.contains_key(*k))
+            && [
+                "archive_sha256",
+                "archive_bytes",
+                "archive_md5",
+                "archive_prefix",
+            ]
+            .iter()
+            .any(|k| head.contains_key(*k))
         {
-            return fail("archive_sha256, archive_md5 or archive_prefix without archive");
+            return fail(
+                "archive_sha256, archive_bytes, archive_md5 or archive_prefix without archive",
+            );
         }
         Ok(Manifest {
             title: get("title")?,
@@ -417,9 +437,16 @@ pub(crate) mod tests {
             &[("x.wav", "-", "-"), ("x.wav", "-", "-")],
         );
         assert!(Manifest::parse(&twice).is_err());
-        assert!(Manifest::parse(&text("permissive", "CC BY-NC 4.0", &[])).is_err());
+        let one = [("x.wav", "-", "-")];
+        assert!(Manifest::parse(&text("permissive", "CC0", &one)).is_ok());
+        assert!(Manifest::parse(&text("permissive", "CC0", &[])).is_err());
+        assert!(Manifest::parse(&text("permissive", "CC BY-NC 4.0", &one)).is_err());
         assert!(
-            Manifest::parse(&format!("#colour\tred\n{}", text("permissive", "CC0", &[]))).is_err()
+            Manifest::parse(&format!(
+                "#colour\tred\n{}",
+                text("permissive", "CC0", &one)
+            ))
+            .is_err()
         );
         for singer in ["s1", "-"] {
             let no_speakers = text("permissive", "CC0", &[("x.wav", singer, "-")])
@@ -436,7 +463,7 @@ pub(crate) mod tests {
         assert!(Manifest::parse(&text("permissive", "CC0", &unsplit)).is_ok());
         let score = [("a.wav", "s1", "train"), ("b.wav", "-", "-")];
         assert!(Manifest::parse(&text("permissive", "CC0", &score)).is_ok());
-        let toy = text("permissive", "CC0", &[]);
+        let toy = text("permissive", "CC0", &one);
         for bad in ["#corpus\t..", "#corpus\t.", "#source\tCC0"] {
             let key = &bad[..bad.find('\t').unwrap()];
             let line = toy.lines().find(|l| l.starts_with(key)).unwrap();
@@ -459,11 +486,17 @@ pub(crate) mod tests {
             let line = toy.lines().find(|l| l.starts_with(key)).unwrap();
             assert!(Manifest::parse(&toy.replace(line, bad)).is_err(), "{bad:?}");
         }
-        let archive = format!("#archive\thttps://example.org/toy.zip\n#archive_sha256\t{ZEROS}\n");
+        let archive = format!(
+            "#archive\thttps://example.org/toy.zip\n#archive_sha256\t{ZEROS}\n#archive_bytes\t10\n"
+        );
         let md5 = "#archive_md5\t0123456789abcdef0123456789abcdef\n";
-        assert!(Manifest::parse(&format!("{archive}{md5}{toy}")).is_ok());
+        let parsed = Manifest::parse(&format!("{archive}{md5}{toy}")).unwrap();
+        assert_eq!(parsed.archive.unwrap().bytes, 10);
         for bad in [
             md5.to_string(),
+            "#archive_bytes\t10\n".to_string(),
+            archive.replace("#archive_bytes\t10\n", ""),
+            archive.replace("#archive_bytes\t10", "#archive_bytes\tten"),
             format!("{archive}#archive_md5\t0123\n"),
             "#licence_url\thttp://example.org/licence\n".to_string(),
         ] {
@@ -474,7 +507,7 @@ pub(crate) mod tests {
     #[test]
     fn loads_a_file_named_as_its_corpus() {
         let dir = crate::cache::tests::scratch("load");
-        let toy = text("permissive", "CC0", &[]);
+        let toy = text("permissive", "CC0", &[("x.wav", "-", "-")]);
         std::fs::write(dir.join("toy.tsv"), &toy).unwrap();
         std::fs::write(dir.join("other.tsv"), &toy).unwrap();
         assert_eq!(Manifest::load(&dir.join("toy.tsv")).unwrap().corpus, "toy");

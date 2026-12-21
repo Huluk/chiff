@@ -1,15 +1,16 @@
 //! Downloading a corpus into the cache.
 //!
 //! Downloads go by `curl` over https only into `incoming/<corpus>/`,
-//! emptied first; each file is checked against its row, and only when every
-//! one is in place do they move into `raw/<corpus>/`. From an archive only
+//! emptied first, and stop past the manifest's size; each file is checked
+//! against its row, and only when every one is in place do they move into
+//! `raw/<corpus>/`. From an archive only
 //! the files the manifest lists are written, by their listed paths, so no
 //! entry can land outside the corpus's folder; nothing downloaded is run.
 
 use crate::cache::{self, Cache, State, Status};
 use crate::manifest::{Archive, Manifest, Row};
 use crate::{Result, fail, io_at};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -59,7 +60,7 @@ pub fn fetch(cache: &Cache, manifest: &Manifest) -> Result<Status> {
     }
     if let Some(archive) = archive {
         let zip = incoming.join("archive.zip");
-        download(&archive.url, &zip, None)?;
+        download(&archive.url, &zip, Some(archive.bytes))?;
         unpack(&zip, archive, &from_archive, &files)?;
     }
     install(cache, manifest, &needed, &files)?;
@@ -68,6 +69,13 @@ pub fn fetch(cache: &Cache, manifest: &Manifest) -> Result<Status> {
 }
 
 fn unpack(zip: &Path, archive: &Archive, wanted: &BTreeMap<&str, &Row>, to: &Path) -> Result<()> {
+    let bytes = fs::metadata(zip).map_err(io_at(zip))?.len();
+    if bytes != archive.bytes {
+        return fail(format!(
+            "{}: archive of {bytes} bytes, the manifest says {}",
+            archive.url, archive.bytes
+        ));
+    }
     if cache::sha256_file(zip)? != archive.sha256 {
         return fail(format!(
             "{}: archive sha256 differs from the manifest's",
@@ -152,8 +160,9 @@ fn curl(url: &str, to: &Path, bytes: Option<u64>) -> Command {
 }
 
 /// Writes the entries of the zip at `zip` that are `wanted` (by path
-/// inside `prefix`) under `to`, each at most its row's size plus one
-/// byte, so a size check catches a larger one.
+/// inside `prefix`, a leading `./` dropped) under `to`, each at most its
+/// row's size plus one byte, so a size check catches a larger one;
+/// refused where two entries name one file.
 pub(crate) fn extract(
     zip: &Path,
     prefix: Option<&str>,
@@ -163,14 +172,16 @@ pub(crate) fn extract(
     let file = fs::File::open(zip).map_err(io_at(zip))?;
     let bad = |e: zip::result::ZipError| crate::Error::new(format!("{}: {e}", zip.display()));
     let mut archive = zip::ZipArchive::new(file).map_err(bad)?;
+    let mut written = BTreeSet::new();
     for i in 0..archive.len() {
         let Some(name) = archive.name_for_index(i) else {
             continue;
         };
         let name = name.map_err(bad)?.into_owned();
+        let plain = name.strip_prefix("./").unwrap_or(&name);
         let inside = match prefix {
-            Some(p) => name.strip_prefix(p).and_then(|n| n.strip_prefix('/')),
-            None => Some(name.as_str()),
+            Some(p) => plain.strip_prefix(p).and_then(|n| n.strip_prefix('/')),
+            None => Some(plain),
         };
         let Some(row) = inside.and_then(|n| wanted.get(n)) else {
             continue;
@@ -181,6 +192,9 @@ pub(crate) fn extract(
         }
         if entry.is_symlink() {
             return fail(format!("{name}: a link in the archive"));
+        }
+        if !written.insert(row.path.as_str()) {
+            return fail(format!("{}: twice in the archive", row.path));
         }
         let out = to.join(&row.path);
         if let Some(parent) = out.parent() {
@@ -211,6 +225,7 @@ mod tests {
             ("set/a/x.wav", "x"),
             ("set/../../evil", "e"),
             ("set/y.wav", "yyyy"),
+            ("./set/z.wav", "z"),
             ("other.txt", "o"),
         ] {
             w.start_file(name, SimpleFileOptions::default()).unwrap();
@@ -222,7 +237,11 @@ mod tests {
         w.start_file("set/locked.bin", locked).unwrap();
         w.write_all(b"unwanted").unwrap();
         w.finish().unwrap();
-        let m = manifest_of(&[("a/x.wav", b"x", "-", "-"), ("y.wav", b"y", "-", "-")]);
+        let m = manifest_of(&[
+            ("a/x.wav", b"x", "-", "-"),
+            ("y.wav", b"y", "-", "-"),
+            ("z.wav", b"z", "-", "-"),
+        ]);
         let wanted: BTreeMap<&str, &Row> = m.rows.iter().map(|r| (r.path.as_str(), r)).collect();
         let to = dir.join("files");
         extract(&zip_path, Some("set"), &wanted, &to).unwrap();
@@ -236,7 +255,8 @@ mod tests {
             found,
             [
                 ("files/a/x.wav".to_string(), 1),
-                ("files/y.wav".to_string(), 2)
+                ("files/y.wav".to_string(), 2),
+                ("files/z.wav".to_string(), 1)
             ]
         );
         assert_eq!(
@@ -257,10 +277,26 @@ mod tests {
         let wrong = Archive {
             url: "https://example.org/a.zip".to_string(),
             sha256: ZEROS.to_string(),
+            bytes: fs::metadata(&zip_path).unwrap().len(),
             prefix: Some("set".to_string()),
         };
         let err = unpack(&zip_path, &wrong, &wanted, &dir.join("wrong")).unwrap_err();
         assert!(err.to_string().contains("sha256 differs"), "{err}");
+        let larger = Archive {
+            bytes: wrong.bytes - 1,
+            ..wrong.clone()
+        };
+        let err = unpack(&zip_path, &larger, &wanted, &dir.join("wrong")).unwrap_err();
+        assert!(err.to_string().contains("bytes"), "{err}");
+        let twice_path = dir.join("twice.zip");
+        let mut w = zip::ZipWriter::new(fs::File::create(&twice_path).unwrap());
+        for name in ["set/y.wav", "./set/y.wav"] {
+            w.start_file(name, SimpleFileOptions::default()).unwrap();
+            w.write_all(b"y").unwrap();
+        }
+        w.finish().unwrap();
+        let err = extract(&twice_path, Some("set"), &wanted, &dir.join("twice")).unwrap_err();
+        assert!(err.to_string().contains("twice"), "{err}");
         let link_path = dir.join("link.zip");
         let mut w = zip::ZipWriter::new(fs::File::create(&link_path).unwrap());
         w.add_symlink("set/y.wav", "/etc/passwd", SimpleFileOptions::default())

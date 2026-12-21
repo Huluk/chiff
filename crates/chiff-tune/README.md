@@ -21,9 +21,11 @@ cargo run -p chiff-tune -- data adopt <corpus> <folder>   # hard links, checked
 cargo run -p chiff-tune -- data scan <folder>             # rows for a manifest
 ```
 
-Downloads use `curl` over https only; from an archive (zip) only the files
-the manifest lists are written, by their listed paths. Every file is checked
-against its sha256 before a stage reads it. Nothing downloaded is run.
+Downloads use `curl` over https only and stop past the size the manifest
+gives (`archive_bytes` for an archive); from an archive (zip) only the
+files the manifest lists are written, by their listed paths, each once.
+Every file is checked against its sha256 before a stage reads it. Nothing
+downloaded is run.
 
 ## The licence gate
 
@@ -80,3 +82,6 @@ in `tuning/<x>/inputs.toml`, each with who set it and when.
   (hashed, hard-linked, measured): a process changing the cache in
   between is not noticed. The cache is one person's or one machine's;
   run one command on a corpus at a time.
+- `curl` before 8.4 stops at `--max-filesize` only where the server
+  announces the size; a download without one runs to its end. The size
+  and sha256 checks after it still refuse the file.
