@@ -3,7 +3,9 @@
 //!
 //! - `fetch`: the corpora the recipe uses into the cache;
 //! - `measure`: each file to what the recipe measures on it, kept in the
-//!   cache (`measured/<recipe>/measured.json`) for the stages below;
+//!   cache (`measured/<recipe>/measured.json`) for the stages below, and
+//!   as a table for a person or a script (`measured.tsv`) where the
+//!   recipe gives its columns;
 //! - `fit`: the tunable fields fitted to training rows, shown against the
 //!   shipped values and kept as `fit.tsv`;
 //! - `emit --refit`: the fit written into the repository with a header
@@ -63,6 +65,24 @@ pub trait Recipe {
         row: &Row,
         corpus: &Corpus<'_>,
     ) -> Result<Option<Self::Measured>>;
+
+    /// The columns of the measure stage's table after `corpus path singer
+    /// split`; none for no table.
+    fn columns(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The table's lines of `row`'s measurement, each its cells; a line
+    /// shorter than [`Self::columns`] is padded with empty cells.
+    fn lines(&self, _value: &Self::Measured, _row: &Row) -> Vec<Vec<String>> {
+        Vec::new()
+    }
+
+    /// What the measure stage's line of a corpus adds after its count of
+    /// files, from the corpus's measurements; nothing by default.
+    fn summary(&self, _measured: &[&Self::Measured]) -> String {
+        String::new()
+    }
 
     /// Fits the tunable fields to `data`; the value is to come from
     /// `data.fitted` or a [`PerPerson::aggregate`].
@@ -327,6 +347,8 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
         key: key(manifests),
         rows: Vec::new(),
     };
+    let columns = recipe.columns();
+    let mut table = format!("corpus\tpath\tsinger\tsplit\t{}\n", columns.join("\t"));
     let mut text = String::new();
     for m in manifests {
         let corpus = Corpus {
@@ -338,6 +360,26 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
             cache::verify(&ws.cache, m, [row])?;
             let file = ws.cache.file(&m.corpus, row);
             if let Some(value) = recipe.measure(&file, row, &corpus)? {
+                for mut line in recipe.lines(&value, row) {
+                    if line.len() > columns.len() {
+                        return fail(format!(
+                            "{}: a line of {} cells for {} columns",
+                            row.path,
+                            line.len(),
+                            columns.len()
+                        ));
+                    }
+                    line.resize(columns.len(), String::new());
+                    let singer = row.singer.as_deref().unwrap_or("-").to_string();
+                    let mut cells = vec![m.corpus.clone(), row.path.clone(), singer];
+                    cells.push(row.split.to_string());
+                    cells.extend(line);
+                    if cells.iter().any(|c| c.contains(['\t', '\n', '\r'])) {
+                        return fail(format!("{}: a cell with a tab or line break", row.path));
+                    }
+                    table += &cells.join("\t");
+                    table.push('\n');
+                }
                 stored.rows.push(StoredRow {
                     corpus: m.corpus.clone(),
                     path: row.path.clone(),
@@ -345,12 +387,15 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
                 });
             }
         }
+        let values: Vec<_> = stored.rows[before..].iter().map(|r| &r.value).collect();
+        let summary = recipe.summary(&values);
         let _ = writeln!(
             text,
-            "{}: {} of {} files measured",
+            "{}: {} of {} files measured{}{summary}",
             m.corpus,
-            stored.rows.len() - before,
-            m.rows.len()
+            values.len(),
+            m.rows.len(),
+            if summary.is_empty() { "" } else { ", " }
         );
     }
     let dir = ws.cache.measured(R::NAME);
@@ -358,6 +403,10 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
     let path = dir.join("measured.json");
     let json = serde_json::to_vec(&stored).map_err(|e| crate::Error::new(e.to_string()))?;
     fs::write(&path, json).map_err(io_at(&path))?;
+    if !columns.is_empty() {
+        let path = dir.join("measured.tsv");
+        fs::write(&path, table).map_err(io_at(&path))?;
+    }
     Ok(text)
 }
 
@@ -572,6 +621,18 @@ mod tests {
             Ok(fs::read_to_string(file)?.parse().ok())
         }
 
+        fn columns(&self) -> Vec<String> {
+            vec!["level".to_string(), "note".to_string()]
+        }
+
+        fn lines(&self, value: &f64, _: &Row) -> Vec<Vec<String>> {
+            vec![vec![value.to_string()]]
+        }
+
+        fn summary(&self, measured: &[&f64]) -> String {
+            format!("sum {}", measured.iter().copied().sum::<f64>())
+        }
+
         fn fit(&self, data: &Selection<'_, f64>, _: &Context<'_>) -> Result<Fitted<Level>> {
             let values: Vec<f64> = data.items().iter().map(|m| m.value).collect();
             Ok(data.fitted(Level(values.iter().sum::<f64>() / values.len() as f64)))
@@ -633,7 +694,13 @@ mod tests {
             run(&toy, &ws, Stage::Measure)
                 .unwrap()
                 .text
-                .contains("4 of 5")
+                .contains("toy: 4 of 5 files measured, sum 16\n")
+        );
+        let table = fs::read_to_string(ws.cache.measured("toy").join("measured.tsv")).unwrap();
+        assert!(table.starts_with("corpus\tpath\tsinger\tsplit\tlevel\tnote\n"));
+        assert!(
+            table.contains("\ntoy\ts4.txt\ts4\tvalidation\t10\t\n"),
+            "{table}"
         );
         assert!(
             run(&toy, &ws, Stage::Fit)
