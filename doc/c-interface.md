@@ -61,7 +61,7 @@ meaning, new kinds get new numbers.
 |---|---|---|
 | 0 | `CHIFF_OK` | success |
 | 1 | `CHIFF_ERROR_NULL_ARGUMENT` | `json` or `out` is `NULL` |
-| 2 | `CHIFF_ERROR_DATA_NOT_NULL` | `data` is neither `NULL` nor `chiff_organ_data()` (it is not read) |
+| 2 | `CHIFF_ERROR_INVALID_DATA` | `data` is neither `NULL` nor `chiff_organ_data()` (it is not read) |
 | 3 | `CHIFF_ERROR_INVALID_UTF8` | `json` is not UTF-8 |
 | 4 | `CHIFF_ERROR_BAD_JSON` | not JSON, or not a request of the [shape below](#the-request) |
 | 5 | `CHIFF_ERROR_PANIC` | chiff panicked: a bug |

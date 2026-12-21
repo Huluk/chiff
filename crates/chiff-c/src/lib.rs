@@ -44,7 +44,7 @@ codes! {
     /// `json` or `out` is null.
     CHIFF_ERROR_NULL_ARGUMENT = 1,
     /// `data` is neither null nor `chiff_organ_data()`.
-    CHIFF_ERROR_DATA_NOT_NULL = 2,
+    CHIFF_ERROR_INVALID_DATA = 2,
     CHIFF_ERROR_INVALID_UTF8 = 3,
     /// Not JSON, or not a request of the shape doc/c-interface.md gives.
     CHIFF_ERROR_BAD_JSON = 4,
@@ -126,7 +126,7 @@ pub unsafe extern "C" fn chiff_render(
     }
     let Some(data) = data_of(data) else {
         return fail(
-            CHIFF_ERROR_DATA_NOT_NULL,
+            CHIFF_ERROR_INVALID_DATA,
             "data is neither NULL nor chiff_organ_data()".into(),
         );
     };
@@ -631,7 +631,7 @@ mod tests {
             out = sentinel();
             assert_eq!(
                 chiff_render(tone.as_ptr(), 48_000, data, &mut out),
-                CHIFF_ERROR_DATA_NOT_NULL
+                CHIFF_ERROR_INVALID_DATA
             );
             assert_eq!(last_error(), "data is neither NULL nor chiff_organ_data()");
             assert!(out.samples.is_null() && out.len == 0);
