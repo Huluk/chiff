@@ -6,12 +6,13 @@ use crate::pitch::hz_of;
 use crate::time::samples_for;
 use crate::{
     Capability, Chord, Error, Flute, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
-    Renderer, Run, Singer, Sound, Step, Voice, VoicePreview, Vowel, VowelFormants, VowelSet,
-    revision,
+    Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoicePreview, Vowel, VowelFormants,
+    VowelSet, revision,
 };
 
 const VOICE: &str = include_str!("fixtures.txt");
 const RUNS: &str = include_str!("runs.txt");
+const BLENDS: &str = include_str!("blends.txt");
 
 /// A singer written as its fields, `name=value,..`, or `-`.
 fn singer_of(base: &str, spec: &str) -> Singer {
@@ -168,6 +169,66 @@ fn sings_runs_as_dart() {
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
     assert_eq!(checked, if BIT_EXACT { 29 } else { 5 });
+}
+
+/// Blended notes against Tontreffer's `singInChoir` at 9c4d57a1d, as
+/// [`sings_as_dart`].
+#[test]
+fn sings_blends_as_dart() {
+    let mut checked = 0;
+    let mut misses = Vec::new();
+    for line in fields(BLENDS) {
+        let kind = line[13];
+        if !BIT_EXACT && kind != "full" {
+            continue;
+        }
+        let (rate, mut note) = note_of(&line);
+        let Instrument::Voice(voice) = note.instrument else {
+            unreachable!()
+        };
+        note.instrument = Instrument::Voice(voice.blend(match line[12] {
+            "lead" => VoiceBlend::Lead,
+            _ => VoiceBlend::Among,
+        }));
+        let got = Renderer::new(rate)
+            .unwrap()
+            .render(&Sound::Note(note))
+            .unwrap()
+            .samples;
+        if let Some(miss) = sound_miss(&got, kind, &line[14..]) {
+            misses.push(format!("{}: {miss}", line[..13].join(" ")));
+        }
+        checked += 1;
+    }
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_eq!(checked, if BIT_EXACT { 28 } else { 1 });
+}
+
+/// A blended run is 50 ms longer than its steps, sung otherwise than
+/// alone; rests only stay silence of their length.
+#[test]
+fn blends_runs_as_notes() {
+    let ms = Micros::from_millis;
+    let among = Instrument::Voice(Voice::new(Singer::male()).blend(VoiceBlend::Among));
+    let one = sing_run(among.clone(), vec![Step::note(220.0, ms(300))]).unwrap();
+    assert_eq!(one.len(), samples_for(ms(350), 8000) as usize);
+    let steps = vec![
+        Step::note(220.0, ms(200)),
+        Step::rest(ms(100)),
+        Step::note(246.94, ms(200)),
+    ];
+    let blended = sing_run(among.clone(), steps.clone()).unwrap();
+    let alone = sing_run(Instrument::Voice(Voice::new(Singer::male())), steps).unwrap();
+    assert_eq!(
+        blended.len(),
+        alone.len() + samples_for(ms(50), 8000) as usize
+    );
+    assert!(blended.iter().all(|s| s.is_finite()));
+    assert_ne!(blended[..alone.len()], alone[..]);
+    assert_eq!(
+        sing_run(among, vec![Step::rest(ms(10))]).unwrap(),
+        vec![0.0; 80]
+    );
 }
 
 fn render(note: Note, rate: u32) -> Result<Vec<f32>, Error> {
@@ -517,7 +578,8 @@ fn sings_the_box() {
 
 /// Seed 0 starts at once; another seed's take starts up to 40 ms late,
 /// sounding otherwise, still ending at the note's length (within a
-/// sample at 8 kHz), and is silent if the note ends first.
+/// sample at 8 kHz), and is silent if the note ends first (50 ms longer
+/// among others).
 #[test]
 fn starts_each_take_as_drawn() {
     let voice = Voice::new(Singer::female());
@@ -534,8 +596,11 @@ fn starts_each_take_as_drawn() {
         assert_ne!(taken, alone);
     }
     let seed = (1..).find(|&seed| Take::of(seed).late.0 > 20_000).unwrap();
-    let silent = render(sung(voice, 440.0, 20).seed(seed as u64), 8000).unwrap();
+    let silent = render(sung(voice.clone(), 440.0, 20).seed(seed as u64), 8000).unwrap();
     assert_eq!(silent, vec![0.0; 160]);
+    let among = voice.blend(VoiceBlend::Among);
+    let silent = render(sung(among, 440.0, 20).seed(seed as u64), 8000).unwrap();
+    assert_eq!(silent, vec![0.0; 160 + 400]);
 }
 
 /// The take's vibrato rate: 5.5 Hz alone, else drawn within 5.2–6.2 Hz;
@@ -598,6 +663,7 @@ const HASHES: &str = include_str!("hashes.txt");
 /// The sounds [`HASHES`] keeps, by name, with their rate.
 fn guarded() -> Vec<(&'static str, u32, Sound)> {
     let (male, female) = (Voice::new(Singer::male()), Voice::new(Singer::female()));
+    let male_among = male.clone().blend(VoiceBlend::Among);
     let own = VowelFormants::new(600.0, 1600.0);
     let notes = vec![
         ("male-a", 22_050, sung(male.clone(), 130.81, 300)),
@@ -658,7 +724,21 @@ fn guarded() -> Vec<(&'static str, u32, Sound)> {
         (
             "female-a-vibrato-half",
             22_050,
-            sung(female.vibrato(0.5), 523.25, 400),
+            sung(female.clone().vibrato(0.5), 523.25, 400),
+        ),
+        (
+            "female-o-lead",
+            22_050,
+            sung(
+                female.clone().phone(Vowel::O).blend(VoiceBlend::Lead),
+                587.33,
+                300,
+            ),
+        ),
+        (
+            "male-a-among-seed",
+            22_050,
+            sung(male_among.clone(), 146.83, 300).seed(14_683),
         ),
     ];
     let ms = Micros::from_millis;
@@ -691,6 +771,20 @@ fn guarded() -> Vec<(&'static str, u32, Sound)> {
                 ],
             )
             .seed(7),
+        ),
+        (
+            "male-run-among-seed-3",
+            22_050,
+            Run::new(
+                Instrument::Voice(male_among),
+                vec![
+                    Step::note(130.81, ms(250)),
+                    Step::sung(146.83, ms(250), Join::Auto, Vowel::E),
+                    Step::rest(ms(100)),
+                    Step::note(146.83, ms(200)),
+                ],
+            )
+            .seed(3),
         ),
     ];
     notes

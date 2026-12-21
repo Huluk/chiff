@@ -10,5 +10,8 @@
 1 female-u-seed-max 1d94bc4783a6ee33
 1 male-i-approach-200ms 20df6a3389616b5d
 1 female-a-vibrato-half 2a7bde7ec15577c9
+1 female-o-lead b9f8dc809b3a9aae
+1 male-a-among-seed 58ab5db013d75921
 1 male-run-vowels-rest-repeat 033853406de53c3c
 1 female-run-high-band-seed-7 f12c224ea6b8d95d
+1 male-run-among-seed-3 65067a06be29518d

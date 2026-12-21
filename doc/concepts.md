@@ -101,8 +101,8 @@ samples, truncated. A note or chord is at most 20 s long, a run at most
 A note's length is how long it is held: its key down, its string left
 to ring, its breath blown. The sound rings past it by the instrument's
 release where it has one, and the samples are longer by that tail. Only
-the flute's breath has one; every other instrument ends at the length,
-its sound faded out within it:
+the flute's breath and a voice's room among others have one; every
+other instrument ends at the length, its sound faded out within it:
 
 | Instrument | At the end of its length |
 |---|---|
@@ -113,7 +113,7 @@ its sound faded out within it:
 | Harpsichord | ends at the length (one sample short where the count at half the rate is odd): 80 ms fade within it |
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
 | Organ | ends at the length: the pipes' 60 ms release within it |
-| Voice | ends at the length (up to 2 samples short: every even rate from 32 kHz loses 1 where the count at the full rate is odd, and a seed other than 0 can lose 1 more; 600 ms at 44.1 kHz, nonzero seed: 26458, not 26460): faded over 100 ms within it; a run ends at its length exactly, each legato line faded over 80 ms within it |
+| Voice | ends at the length (up to 2 samples short: every even rate from 32 kHz loses 1 where the count at the full rate is odd, and a seed other than 0 can lose 1 more; 600 ms at 44.1 kHz, nonzero seed: 26458, not 26460): faded over 100 ms within it; a run ends at its length exactly, each legato line faded over 80 ms within it. Among others (`VoiceBlend::Lead`, `Among`), its room rings 50 ms past the length of a note or a run (not of a run of rests only), so its samples are 50 ms longer |
 | Flute | the tone ends at the length, faded over 80 ms within it; its breath fades from there to 70 ms past the length, so its samples are 70 ms longer |
 
 ### Silence is a sound
