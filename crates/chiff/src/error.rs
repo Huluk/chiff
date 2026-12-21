@@ -3,12 +3,14 @@ use core::fmt;
 use crate::instrument::{Capability, InstrumentKind};
 use crate::time::Micros;
 
-/// Why a sound was not rendered. `at`: the step of a run or the note of a
-/// chord at fault, `None` for a single note.
+/// Why a sound was not rendered or a part not planned. `at`: the step of
+/// a run or the note of a chord at fault, `None` for a single note; in a
+/// part, the event at fault (its place in `Part::events`).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
-    /// Outside 8 000..=192 000 Hz.
+    /// Outside 8 000..=192 000 Hz; within it, from
+    /// `Renderer::render_layer`: the renderer's rate, not the layer's.
     InvalidSampleRate(u32),
     /// Not finite, below 1 Hz, or not below the highest pitch the
     /// instrument renders at the sample rate (see [`crate::Instrument`];
@@ -65,7 +67,7 @@ pub enum Error {
     /// whose offset is negative or at or after the chord's length: of
     /// `Spread::Offsets`, or of the roll `Spread::Natural` plays (a chord
     /// too short for its roll); `None`: offsets not one per note, or none
-    /// of them 0.
+    /// of them 0. In a part, at the event, whichever of these it is.
     InvalidSpread { at: Option<usize> },
     /// An organ registration of no stops.
     InvalidRegistration,
@@ -76,6 +78,29 @@ pub enum Error {
         instrument: InstrumentKind,
         what: Capability,
     },
+    /// A4 outside 220 to 880 Hz, a range that holds historical pitches.
+    InvalidA4(f64),
+    /// A key above 127, one the tuning table's keyboard map leaves out, or
+    /// one it tunes to no finite Hz above 0; `None` from `TuningTable`
+    /// itself.
+    InvalidKey { key: u8, at: Option<usize> },
+    /// A tuning table that cannot tune: a Scala text it cannot read, at
+    /// its `line` (from 1), or an offset of `TuningTable::twelve` not
+    /// finite, at its place (1 for C); `what` says what is wrong, for
+    /// people.
+    InvalidTuning { line: usize, what: &'static str },
+    /// An event starting before 0.
+    InvalidStart { start: Micros, at: usize },
+    /// From `Session::plan_all`: the error of the part at `part`.
+    InPart { part: usize, error: Box<Error> },
+    /// A gain not finite or above 48 dB: of the event at `at`, `None`
+    /// for the part's own.
+    InvalidGain { gain_db: f64, at: Option<usize> },
+    /// A metric weight outside 0 to 1.
+    InvalidWeight { weight: f64, at: usize },
+    /// An event the part's texture does not take: more than one event
+    /// alone.
+    InvalidEvent { at: usize },
 }
 
 /// A set of measured data from a data package.
@@ -89,6 +114,9 @@ pub enum DataSet {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Error::InvalidSampleRate(rate) if (8_000..=192_000).contains(rate) => {
+                write!(f, "sample rate {rate} Hz not the layer's")
+            }
             Error::InvalidSampleRate(rate) => {
                 write!(f, "sample rate {rate} Hz outside 8000..=192000")
             }
@@ -116,9 +144,7 @@ impl fmt::Display for Error {
             Error::InvalidApproach { approach } => {
                 write!(f, "approach sized for {} µs, below 0", approach.0)
             }
-            Error::InvalidSpread { at: Some(at) } => {
-                write!(f, "offset at {at} negative or not before the end")
-            }
+            Error::InvalidSpread { at: Some(at) } => write!(f, "invalid spread at {at}"),
             Error::InvalidSpread { at: None } => {
                 write!(f, "offsets not one per note, or none of them 0")
             }
@@ -129,6 +155,23 @@ impl fmt::Display for Error {
             Error::Unsupported { instrument, what } => {
                 write!(f, "{what:?} not supported on {instrument:?}")
             }
+            Error::InvalidA4(hz) => write!(f, "invalid A4 {hz} Hz"),
+            Error::InvalidKey { key, at } => write!(f, "key {key} not tuned{}", At(*at)),
+            Error::InvalidTuning { line, what } => match what.split_once(':') {
+                Some(("scl" | "kbm", _)) => write!(f, "{what} at line {line}"),
+                _ => write!(f, "{what} at place {line}"),
+            },
+            Error::InvalidStart { start, at } => {
+                write!(f, "start {} µs before 0 at {at}", start.0)
+            }
+            Error::InPart { part, error } => write!(f, "part {part}: {error}"),
+            Error::InvalidGain { gain_db, at } => {
+                write!(f, "invalid gain {gain_db} dB{}", At(*at))
+            }
+            Error::InvalidWeight { weight, at } => {
+                write!(f, "weight {weight} not in 0..=1 at {at}")
+            }
+            Error::InvalidEvent { at } => write!(f, "event at {at} not taken by the texture"),
         }
     }
 }
@@ -158,6 +201,25 @@ mod tests {
                 "sample rate 7 Hz outside 8000..=192000",
             ),
             (
+                Error::InvalidSampleRate(44_100),
+                "sample rate 44100 Hz not the layer's",
+            ),
+            (Error::InvalidSpread { at: Some(0) }, "invalid spread at 0"),
+            (
+                Error::InvalidTuning {
+                    line: 3,
+                    what: "offset not finite",
+                },
+                "offset not finite at place 3",
+            ),
+            (
+                Error::InvalidTuning {
+                    line: 3,
+                    what: "scl: not a pitch",
+                },
+                "scl: not a pitch at line 3",
+            ),
+            (
                 Error::InvalidPitch { hz: -1.0, at: None },
                 "invalid pitch -1 Hz",
             ),
@@ -184,6 +246,16 @@ mod tests {
                     approach: Micros(-1),
                 },
                 "approach sized for -1 µs, below 0",
+            ),
+            (
+                Error::InPart {
+                    part: 1,
+                    error: Box::new(Error::InvalidKey {
+                        key: 128,
+                        at: Some(0),
+                    }),
+                },
+                "part 1: key 128 not tuned at 0",
             ),
         ];
         for (error, text) in cases {
