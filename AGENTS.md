@@ -15,5 +15,6 @@
 - The library does no I/O, starts no threads and keeps no global state;
   rendering is deterministic for a given seed.
 - Before a commit: `cargo fmt --check`, `cargo clippy --workspace
-  --all-targets --all-features -- -D warnings`, `cargo test --workspace
-  --all-features` (the organ of `chiff-c` is a feature).
+  --all-targets -- -D warnings` with the default features and again with
+  `--all-features`, `cargo test --workspace --all-features` (the organ
+  of `chiff-c` is a feature).
