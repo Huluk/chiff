@@ -4,6 +4,8 @@
 mod layer;
 #[cfg(test)]
 pub(crate) mod mix;
+#[cfg(test)]
+mod parity;
 mod part;
 mod placement;
 mod rules;
