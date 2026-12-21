@@ -62,10 +62,20 @@ codes! {
     CHIFF_ERROR_OTHER = 14,
     /// An accent's `boost_db` that is not finite, or above 48 dB.
     CHIFF_ERROR_INVALID_BOOST = 15,
-    /// A flute's `vibrato` not in 0..=1 (NaN included).
+    /// A flute's or a voice's `vibrato` not in 0..=1 (NaN included).
     CHIFF_ERROR_INVALID_VIBRATO = 16,
     /// An organ drawing no stops.
     CHIFF_ERROR_INVALID_REGISTRATION = 17,
+    // Unstable, as the voice: what 18 to 20 refuse may change in any
+    // release; their numbers are reserved.
+    /// A voice's singer with a field outside the box the voice is tested
+    /// over.
+    CHIFF_ERROR_INVALID_SINGER = 18,
+    /// A voice's vowel whose formants lie outside 50 Hz to 10 kHz or do
+    /// not rise as its singer sings them.
+    CHIFF_ERROR_INVALID_VOWEL = 19,
+    /// A voice's `approach_for` below 0.
+    CHIFF_ERROR_INVALID_APPROACH = 20,
 }
 
 /// A failed call: its code and message.
@@ -199,6 +209,9 @@ fn code_of(error: &Error) -> c_int {
         Error::MissingData(_) => CHIFF_ERROR_MISSING_DATA,
         Error::Unsupported { .. } => CHIFF_ERROR_UNSUPPORTED,
         Error::InvalidRegistration => CHIFF_ERROR_INVALID_REGISTRATION,
+        Error::InvalidSinger { .. } => CHIFF_ERROR_INVALID_SINGER,
+        Error::InvalidVowel { .. } => CHIFF_ERROR_INVALID_VOWEL,
+        Error::InvalidApproach { .. } => CHIFF_ERROR_INVALID_APPROACH,
         _ => CHIFF_ERROR_OTHER,
     }
 }
@@ -445,6 +458,30 @@ mod tests {
                 ),
             ),
             (
+                c"{\"run\": {\"instrument\": {\"voice\": {\"singer\": {\"base\": \"female\",
+                    \"breath\": 0.5}, \"blend\": \"among\"}}, \"seed\": 4, \"steps\": [
+                    {\"note\": {\"hz\": 440, \"length\": 60000}},
+                    {\"note\": {\"hz\": 494, \"length\": 60000, \"phone\": {\"vowel\": \"o\"}}}]}}",
+                Sound::Run(
+                    chiff::Run::new(
+                        Instrument::Voice(
+                            chiff::Voice::new(chiff::Singer::female().breath(0.5))
+                                .blend(chiff::VoiceBlend::Among),
+                        ),
+                        vec![
+                            chiff::Step::note(440.0, Micros(60_000)),
+                            chiff::Step::sung(
+                                494.0,
+                                Micros(60_000),
+                                chiff::Join::Auto,
+                                chiff::Vowel::O,
+                            ),
+                        ],
+                    )
+                    .seed(4),
+                ),
+            ),
+            (
                 c"{\"hit\": {\"instrument\": {\"claves\": {}}, \"strength\": \"accented\",
                     \"seed\": 2}}",
                 Sound::Hit(
@@ -531,6 +568,12 @@ mod tests {
             ))
             .unwrap()
         };
+        let voice = |fields: &str| {
+            CString::new(format!(
+                "{{\"note\": {{\"instrument\": {{\"voice\": {{{fields}}}}}, \"hz\": 220, \"length\": 1000}}}}"
+            ))
+            .unwrap()
+        };
         let failing = [
             (
                 c"".to_owned(),
@@ -604,6 +647,27 @@ mod tests {
                 48_000,
                 CHIFF_ERROR_INVALID_VIBRATO,
                 "vibrato 1.5 not in 0..=1",
+            ),
+            (
+                voice("\"singer\": {\"base\": \"male\", \"breath\": 4}"),
+                48_000,
+                CHIFF_ERROR_INVALID_SINGER,
+                "singer's breath outside its range",
+            ),
+            (
+                voice(
+                    "\"singer\": {\"base\": \"male\"}, \"phone\": {\"vowel\": {\"formants\":
+                    {\"f1\": 500, \"f2\": 20000}}}",
+                ),
+                48_000,
+                CHIFF_ERROR_INVALID_VOWEL,
+                "invalid vowel formants",
+            ),
+            (
+                voice("\"singer\": {\"base\": \"male\"}, \"approach_for\": -1"),
+                48_000,
+                CHIFF_ERROR_INVALID_APPROACH,
+                "approach sized for -1 µs, below 0",
             ),
         ];
         for (json, rate, code, message) in failing {

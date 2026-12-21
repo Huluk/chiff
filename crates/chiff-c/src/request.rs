@@ -11,9 +11,10 @@
 use chiff::{
     Accent, Chord, Clarinet, Claves, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
     GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Organ,
-    OrganStop, OrganTouch, Piano, PlainTone, Registration, Run, Sound, Spread, Step, Strength,
+    OrganStop, OrganTouch, Phone, Piano, PlainTone, Registration, Run, Singer, Sound, Spread, Step,
+    Strength, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 /// Reads a sound from its JSON request.
 pub(crate) fn parse(json: &str) -> Result<Sound, serde_json::Error> {
@@ -75,6 +76,8 @@ struct StepNoteJson {
     length: i64,
     #[serde(default)]
     join: JoinJson,
+    #[serde(default)]
+    phone: Option<PhoneJson>,
 }
 
 #[derive(Deserialize, Default)]
@@ -156,6 +159,7 @@ enum InstrumentJson {
     Organ(OrganJson),
     Claves(Empty),
     Metronome(Empty),
+    Voice(VoiceJson),
 }
 
 #[derive(Deserialize)]
@@ -262,6 +266,110 @@ enum GuitarAttackJson {
     Finger,
 }
 
+/// Reads a field that may be left out, taking the Rust default, but is
+/// refused as `null`: the field has no "none".
+fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(field: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(field).map(Some)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VoiceJson {
+    singer: SingerJson,
+    #[serde(default, deserialize_with = "given")]
+    phone: Option<PhoneJson>,
+    #[serde(default, deserialize_with = "given")]
+    vowel_set: Option<VowelSetJson>,
+    #[serde(default, deserialize_with = "given")]
+    vibrato: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    blend: Option<VoiceBlendJson>,
+    #[serde(default)]
+    approach_for: Option<i64>,
+    #[serde(default, deserialize_with = "given")]
+    preview: Option<VoicePreviewJson>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SingerJson {
+    base: SingerBaseJson,
+    #[serde(default, deserialize_with = "given")]
+    formant_scale: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    f2_scale: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    closing: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    tilt_db: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    h1_boost_db: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    breath: Option<f64>,
+    #[serde(default)]
+    vibrato_rate: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    vibrato_depth: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    attack: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SingerBaseJson {
+    Male,
+    Female,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum PhoneJson {
+    Vowel(VowelJson),
+    Hum,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum VowelJson {
+    A,
+    E,
+    I,
+    O,
+    U,
+    Formants(FormantsJson),
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+struct FormantsJson {
+    f1: f64,
+    f2: f64,
+    #[serde(default)]
+    f3: Option<f64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum VowelSetJson {
+    Classical,
+    Contemporary,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum VoiceBlendJson {
+    Alone,
+    Lead,
+    Among,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VoicePreviewJson {
+    #[serde(default, deserialize_with = "given")]
+    high_band: Option<bool>,
+}
+
 impl From<SoundJson> for Sound {
     fn from(sound: SoundJson) -> Sound {
         match sound {
@@ -311,7 +419,15 @@ impl From<OnsetJson> for Onset {
 impl From<StepJson> for Step {
     fn from(step: StepJson) -> Step {
         match step {
-            StepJson::Note(note) => Step::joined(note.hz, Micros(note.length), note.join.into()),
+            StepJson::Note(note) => match note.phone {
+                Some(phone) => Step::sung(
+                    note.hz,
+                    Micros(note.length),
+                    note.join.into(),
+                    Phone::from(phone),
+                ),
+                None => Step::joined(note.hz, Micros(note.length), note.join.into()),
+            },
             StepJson::Rest(length) => Step::rest(Micros(length)),
         }
     }
@@ -409,6 +525,88 @@ impl From<InstrumentJson> for Instrument {
             }
             InstrumentJson::Claves(Empty {}) => Instrument::Claves(Claves::default()),
             InstrumentJson::Metronome(Empty {}) => Instrument::Metronome(Metronome::default()),
+            InstrumentJson::Voice(voice) => Instrument::Voice(voice.into()),
+        }
+    }
+}
+
+impl From<VoiceJson> for Voice {
+    fn from(json: VoiceJson) -> Voice {
+        let mut voice = Voice::new(json.singer.into());
+        if let Some(phone) = json.phone {
+            voice.phone = phone.into();
+        }
+        if let Some(vowel_set) = json.vowel_set {
+            voice.vowel_set = match vowel_set {
+                VowelSetJson::Classical => VowelSet::Classical,
+                VowelSetJson::Contemporary => VowelSet::Contemporary,
+            };
+        }
+        if let Some(vibrato) = json.vibrato {
+            voice.vibrato = vibrato;
+        }
+        if let Some(blend) = json.blend {
+            voice.blend = match blend {
+                VoiceBlendJson::Alone => VoiceBlend::Alone,
+                VoiceBlendJson::Lead => VoiceBlend::Lead,
+                VoiceBlendJson::Among => VoiceBlend::Among,
+            };
+        }
+        voice.approach_for = json.approach_for.map(Micros);
+        if let Some(VoicePreviewJson {
+            high_band: Some(high_band),
+        }) = json.preview
+        {
+            voice.preview = voice.preview.high_band(high_band);
+        }
+        voice
+    }
+}
+
+impl From<SingerJson> for Singer {
+    fn from(json: SingerJson) -> Singer {
+        let mut singer = match json.base {
+            SingerBaseJson::Male => Singer::male(),
+            SingerBaseJson::Female => Singer::female(),
+        };
+        let fields = [
+            (json.formant_scale, &mut singer.formant_scale),
+            (json.f2_scale, &mut singer.f2_scale),
+            (json.closing, &mut singer.closing),
+            (json.tilt_db, &mut singer.tilt_db),
+            (json.h1_boost_db, &mut singer.h1_boost_db),
+            (json.breath, &mut singer.breath),
+            (json.vibrato_depth, &mut singer.vibrato_depth),
+        ];
+        for (given, field) in fields {
+            if let Some(value) = given {
+                *field = value;
+            }
+        }
+        singer.vibrato_rate = json.vibrato_rate;
+        if let Some(attack) = json.attack {
+            singer.attack = Micros(attack);
+        }
+        singer
+    }
+}
+
+impl From<PhoneJson> for Phone {
+    fn from(phone: PhoneJson) -> Phone {
+        match phone {
+            PhoneJson::Hum => Phone::Hum,
+            PhoneJson::Vowel(vowel) => Phone::Vowel(match vowel {
+                VowelJson::A => Vowel::A,
+                VowelJson::E => Vowel::E,
+                VowelJson::I => Vowel::I,
+                VowelJson::O => Vowel::O,
+                VowelJson::U => Vowel::U,
+                VowelJson::Formants(formants) => {
+                    let mut built = VowelFormants::new(formants.f1, formants.f2);
+                    built.f3 = formants.f3;
+                    Vowel::Formants(built)
+                }
+            }),
         }
     }
 }
@@ -663,6 +861,20 @@ mod tests {
                     Micros(0),
                 ])),
             ),
+            Sound::Run(
+                Run::new(
+                    Instrument::Voice(
+                        Voice::new(Singer::female().breath(1.5))
+                            .phone(Vowel::O)
+                            .blend(VoiceBlend::Among),
+                    ),
+                    vec![
+                        Step::note(392.0, Micros(400_000)),
+                        Step::sung(440.0, Micros(600_000), Join::Auto, Vowel::A),
+                    ],
+                )
+                .seed(69),
+            ),
             Sound::Hit(
                 Hit::new(Instrument::Claves(Claves::default())).strength(Strength::Accented),
             ),
@@ -718,6 +930,138 @@ mod tests {
         assert_eq!(
             organ(r#""registration": [], "touch": "legato""#),
             Instrument::Organ(Organ::default().registration(Registration::new(&[])))
+        );
+    }
+
+    #[test]
+    fn reads_a_voice_and_leaves_out_what_is_its_default() {
+        let instrument = |voice: &str| {
+            let json = format!(
+                r#"{{"note": {{"instrument": {{"voice": {voice}}}, "hz": 220, "length": 1}}}}"#
+            );
+            match parse(&json) {
+                Ok(Sound::Note(note)) => Ok(note.instrument),
+                Ok(sound) => panic!("{sound:?}"),
+                Err(error) => Err(error),
+            }
+        };
+        let read = |voice: &str| instrument(voice).unwrap_or_else(|e| panic!("{voice}: {e}"));
+        assert_eq!(
+            read(r#"{"singer": {"base": "male"}}"#),
+            Instrument::Voice(Voice::new(Singer::male()))
+        );
+        assert_eq!(
+            read(
+                r#"{"singer": {"base": "female", "formant_scale": 1.1, "f2_scale": 0.9,
+                    "closing": 0.2, "tilt_db": -3, "h1_boost_db": 2, "breath": 1.5,
+                    "vibrato_rate": 5, "vibrato_depth": 40, "attack": 100000},
+                    "phone": {"vowel": {"formants": {"f1": 400, "f2": 1800, "f3": 2600}}},
+                    "vowel_set": "classical", "vibrato": 0.5, "blend": "among",
+                    "approach_for": 300000, "preview": {"high_band": true}}"#
+            ),
+            Instrument::Voice(
+                Voice::new(
+                    Singer::female()
+                        .formant_scale(1.1)
+                        .f2_scale(0.9)
+                        .closing(0.2)
+                        .tilt_db(-3.0)
+                        .h1_boost_db(2.0)
+                        .breath(1.5)
+                        .vibrato_rate(5.0)
+                        .vibrato_depth(40.0)
+                        .attack(Micros(100_000))
+                )
+                .phone(Vowel::Formants(
+                    VowelFormants::new(400.0, 1800.0).f3(2600.0)
+                ))
+                .vowel_set(VowelSet::Classical)
+                .vibrato(0.5)
+                .blend(VoiceBlend::Among)
+                .approach_for(Micros(300_000))
+                .preview(chiff::VoicePreview::default().high_band(true))
+            )
+        );
+        let male = || Voice::new(Singer::male());
+        for (voice, expected) in [
+            (r#""phone": "hum""#, male().phone(Phone::Hum)),
+            (
+                r#""phone": {"vowel": "o"}, "vowel_set": "contemporary", "blend": "lead""#,
+                male().phone(Vowel::O).blend(VoiceBlend::Lead),
+            ),
+            (
+                r#""phone": {"vowel": {"formants": {"f1": 300, "f2": 900, "f3": null}}}"#,
+                male().phone(Vowel::Formants(VowelFormants::new(300.0, 900.0))),
+            ),
+            (
+                r#""phone": {"vowel": "e"}, "preview": {"high_band": false}"#,
+                male()
+                    .phone(Vowel::E)
+                    .preview(chiff::VoicePreview::default().high_band(false)),
+            ),
+            (r#""phone": {"vowel": "u"}"#, male().phone(Vowel::U)),
+            (
+                r#""phone": {"vowel": {"formants": {"f1": 300, "f2": 900}}}"#,
+                male().phone(Vowel::Formants(VowelFormants::new(300.0, 900.0))),
+            ),
+            (
+                r#""approach_for": null, "preview": {}, "blend": "alone""#,
+                male(),
+            ),
+        ] {
+            let json =
+                format!(r#"{{"singer": {{"base": "male", "vibrato_rate": null}}, {voice}}}"#);
+            assert_eq!(read(&json), Instrument::Voice(expected), "{json}");
+        }
+        for voice in [
+            "{}",
+            r#"{"singer": {}}"#,
+            r#"{"singer": {"base": "male", "kind": "male"}}"#,
+            r#"{"singer": {"base": "male"}, "phone": null}"#,
+            r#"{"singer": {"base": "male"}, "phone": "a"}"#,
+            r#"{"singer": {"base": "male"}, "phone": {"vowel": {"formants":
+                {"f1": 300, "f2": 900, "f4": 3000}}}}"#,
+            r#"{"singer": {"base": "male"}, "vowel_set": null}"#,
+            r#"{"singer": {"base": "male"}, "vibrato": null}"#,
+            r#"{"singer": {"base": "male"}, "blend": null}"#,
+            r#"{"singer": {"base": "male"}, "preview": null}"#,
+            r#"{"singer": {"base": "male"}, "preview": {"high_band": null}}"#,
+            r#"{"singer": {"base": "male"}, "preview": {"wide": true}}"#,
+            r#"{"singer": {"base": "male"}, "vowel": "a"}"#,
+        ] {
+            assert!(instrument(voice).is_err(), "{voice}");
+        }
+        for field in [
+            "formant_scale",
+            "f2_scale",
+            "closing",
+            "tilt_db",
+            "h1_boost_db",
+            "breath",
+            "vibrato_depth",
+            "attack",
+        ] {
+            let voice = format!(r#"{{"singer": {{"base": "male", "{field}": null}}}}"#);
+            assert!(instrument(&voice).is_err(), "{voice}");
+        }
+    }
+
+    #[test]
+    fn reads_a_phone_on_a_step_and_null_as_none() {
+        let json = r#"{"run": {"instrument": {"voice": {"singer": {"base": "male"}}},
+            "steps": [{"note": {"hz": 220, "length": 1, "phone": {"vowel": "i"}}},
+                      {"note": {"hz": 247, "length": 1, "join": "slur", "phone": "hum"}},
+                      {"note": {"hz": 262, "length": 1, "phone": null}}]}}"#;
+        assert_eq!(
+            parse(json).unwrap(),
+            Sound::Run(Run::new(
+                Instrument::Voice(Voice::new(Singer::male())),
+                vec![
+                    Step::sung(220.0, Micros(1), Join::Auto, Vowel::I),
+                    Step::sung(247.0, Micros(1), Join::Slur, Phone::Hum),
+                    Step::note(262.0, Micros(1)),
+                ],
+            ))
         );
     }
 

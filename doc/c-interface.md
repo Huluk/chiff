@@ -79,6 +79,9 @@ numbers are reserved, but what they refuse may change in any release.
 | 15 | `CHIFF_ERROR_INVALID_BOOST` | [`InvalidBoost`](errors.md#invalidboost) |
 | 16 | `CHIFF_ERROR_INVALID_VIBRATO` | [`InvalidVibrato`](errors.md#invalidvibrato) |
 | 17 | `CHIFF_ERROR_INVALID_REGISTRATION` | [`InvalidRegistration`](errors.md#invalidregistration) |
+| 18 | `CHIFF_ERROR_INVALID_SINGER` | [`InvalidSinger`](errors.md#invalidsinger) |
+| 19 | `CHIFF_ERROR_INVALID_VOWEL` | [`InvalidVowel`](errors.md#invalidvowel) |
+| 20 | `CHIFF_ERROR_INVALID_APPROACH` | [`InvalidApproach`](errors.md#invalidapproach) |
 
 The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
 `chiff` knows nothing of C.
@@ -117,7 +120,8 @@ note       = {"instrument": instrument, "hz": number, "length": micros,
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
 run        = {"instrument": instrument, "steps": [step, ...],
               "seed"?: u64 = 0}
-step       = {"note": {"hz": number, "length": micros, "join"?: join = "auto"}}
+step       = {"note": {"hz": number, "length": micros, "join"?: join = "auto",
+                      "phone"?: phone | null = null}}
            | {"rest": micros}
 join       = "auto" | "slur" | {"onset": onset}
 chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
@@ -139,6 +143,11 @@ instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
                         "vibrato"?: number = 1}}
            | {"organ": {"registration"?: [stop, ...] = ["principal_8", "octave_4"],
                         "touch"?: touch = "legato"}}
+           | {"voice": {"singer": singer, "phone"?: phone = {"vowel": "a"},
+                        "vowel_set"?: vowel_set = "contemporary",
+                        "vibrato"?: number = 1, "blend"?: blend = "alone",
+                        "approach_for"?: micros | null = null,
+                        "preview"?: {"high_band"?: bool = false} = {}}}
 strings    = "steel" | "nylon"
 attack     = "pick" | "finger"
 flute_sound = "blend" | {"only": flute_kind}
@@ -146,6 +155,19 @@ flute_kind = "bass" | "alto" | "concert" | "piccolo"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
 touch      = "legato" | "detached"
+singer     = {"base": "male" | "female",
+              "formant_scale"?: number = 1, "f2_scale"?: number = 1,
+              "closing"?: number = the base's, "tilt_db"?: number = 0,
+              "h1_boost_db"?: number = 0, "breath"?: number = 1,
+              "vibrato_rate"?: number | null = null,
+              "vibrato_depth"?: number = 70, "attack"?: micros = 60000}
+phone      = {"vowel": vowel} | "hum"
+vowel      = "a" | "e" | "i" | "o" | "u"
+           | {"formants": {"f1": number, "f2": number,
+                           "f3"?: number | null = null}}
+vowel_set  = "classical" | "contemporary"
+blend      = "alone" | "lead" | "among"
+bool       = true | false
 micros     = an integer: whole microseconds (i64)
 number     = a JSON number, read to the nearest f64 (exact round trip)
 u64        = an integer from 0 to 2^64 - 1
@@ -163,10 +185,23 @@ u64        = an integer from 0 to 2^64 - 1
 - An organ's registration is the set of its stops: a stop listed twice
   counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
+- A voice ([its page](instruments/voice.md); unstable) needs its
+  `singer`, and the singer its `base`, the fitted voice it starts
+  from (`Singer::male()` or `Singer::female()`); each field left out
+  is the base's, as `closing`, which differs between the two. Only the
+  fields that are `Option` in Rust take `null`, for none:
+  `approach_for` (the note's own length), `vibrato_rate` (the
+  take's), `f3` (from the vowel set) and a step's `phone` (the
+  voice's own). A phone is `{"vowel": "o"}` or `"hum"`, as the Rust
+  `Phone` is. Values outside a singer's box, formants that do not rise
+  as sung and an `approach_for` below 0 are read, and refused when
+  rendering (`CHIFF_ERROR_INVALID_SINGER`, `CHIFF_ERROR_INVALID_VOWEL`,
+  `CHIFF_ERROR_INVALID_APPROACH`); a vibrato outside 0 to 1 as the
+  flute's.
 
 ### Examples
 
-One per kind of sound. A test in `crates/chiff-c/src/request.rs` parses
+One per kind of sound, and a voice. A test in `crates/chiff-c/src/request.rs` parses
 every `json` block of this page, so they stay in step with the code.
 
 A tongued flute note with half the vibrato recorded:
@@ -198,6 +233,17 @@ string's start given:
            "hz": [98.0, 146.83, 196.0], "length": 2000000,
            "accent": {"index": 2, "boost_db": 3.0}, "direction": "falling",
            "spread": {"offsets": [40000, 20000, 0]}}}
+```
+
+A woman's voice among others, a little breathier, singing a run on
+two vowels:
+
+```json
+{"run": {"instrument": {"voice": {"singer": {"base": "female", "breath": 1.5},
+                                  "phone": {"vowel": "o"}, "blend": "among"}},
+         "seed": 69, "steps": [
+  {"note": {"hz": 392.0, "length": 400000}},
+  {"note": {"hz": 440.0, "length": 600000, "phone": {"vowel": "a"}}}]}}
 ```
 
 An accented hit of the claves:

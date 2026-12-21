@@ -195,7 +195,9 @@ a chord or a hit is `Unsupported`; then the vibrato
 (`InvalidVowel`, `at: None`), `approach_for` (`InvalidApproach`);
 then a note's tongued onset (`Unsupported { .., Tongued }`), its pitch
 and length, or each step's phone in a run (`Unsupported { .., Phone }`,
-`InvalidVowel` with `at`) before the run's steps.
+`InvalidVowel` with `at`) before the run's steps. In the C interface:
+`CHIFF_ERROR_INVALID_SINGER` (18), `CHIFF_ERROR_INVALID_VOWEL` (19),
+`CHIFF_ERROR_INVALID_APPROACH` (20) ([C interface](../c-interface.md)).
 
 ## Limits
 
