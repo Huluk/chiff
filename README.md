@@ -14,8 +14,8 @@ checked against it sample by sample.
 Early and unreleased. The plain tone, the piano, the harp, the flute,
 the clarinet, the guitar, the harpsichord and, with the optional
 package `chiff-organ`, the organ render; voices and percussion are
-planned for later versions; the hits of the claves and the metronome
-render already
+planned for later versions, but the voice (its interface unstable)
+and the hits of the claves and the metronome render already
 ([instruments](doc/instruments/), [roadmap](doc/roadmap.md)).
 
 ## Example

@@ -55,7 +55,9 @@ first release; the licences its libraries carry are in its
 0 is success; every other value names one kind of failure: one per
 variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
-meaning, new kinds get new numbers.
+meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
+([unstable](instruments/voice.md) while it is still being tuned); their
+numbers are reserved, but what they refuse may change in any release.
 
 | Code | Name | Meaning |
 |---|---|---|
