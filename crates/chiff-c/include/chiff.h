@@ -16,7 +16,9 @@ extern "C" {
 /*
  * Results of chiff_render. 0 is success; every other value names one kind
  * of failure. The numbers are fixed from the first release: a value keeps
- * its meaning, new kinds get new numbers.
+ * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
+ * (the voice is still being tuned); their numbers are reserved, but what
+ * they refuse may change in any release.
  */
 #define CHIFF_OK 0
 /* json or out is NULL. */
@@ -43,10 +45,18 @@ extern "C" {
 #define CHIFF_ERROR_OTHER 14
 /* An accent's boost_db that is not finite, or above 48 dB. */
 #define CHIFF_ERROR_INVALID_BOOST 15
-/* A flute's vibrato not in 0..=1 (NaN included). */
+/* A flute's or a voice's vibrato not in 0..=1 (NaN included). */
 #define CHIFF_ERROR_INVALID_VIBRATO 16
 /* An organ drawing no stops. */
 #define CHIFF_ERROR_INVALID_REGISTRATION 17
+/* A voice's singer with a field outside the box the voice is tested
+ * over. */
+#define CHIFF_ERROR_INVALID_SINGER 18
+/* A voice's vowel whose formants lie outside 50 Hz to 10 kHz or do not
+ * rise as its singer sings them. */
+#define CHIFF_ERROR_INVALID_VOWEL 19
+/* A voice's approach_for below 0. */
+#define CHIFF_ERROR_INVALID_APPROACH 20
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;

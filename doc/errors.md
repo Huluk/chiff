@@ -112,7 +112,7 @@ Examples: `Flute::default().vibrato(1.5)`, `.vibrato(-0.1)`,
 box the voice is tested over (given with each field of `Singer`);
 `field` names the first such field. Example:
 `{ field: "breath" }`, `Voice::new(Singer::male().breath(4.0))`. C:
-`CHIFF_ERROR_OTHER` (14).
+`CHIFF_ERROR_INVALID_SINGER` (18).
 
 ## InvalidVowel
 
@@ -123,7 +123,7 @@ at the singer's formant and F2 scales do not rise by more than the
 the voice's own vowel, `Some(i)` for the vowel of a run's step
 (`StepNote::phone`). Examples: `VowelFormants::new(500.0, 20_000.0)`;
 `VowelFormants::new(500.0, 1500.0).f3(1500.0)`; a woman's classical
-`Vowel::I` at `f2_scale` 1.2. C: `CHIFF_ERROR_OTHER` (14).
+`Vowel::I` at `f2_scale` 1.2. C: `CHIFF_ERROR_INVALID_VOWEL` (19).
 
 What is refused depends on the singer, as every phone is judged as the
 singer sings it, before F1 is raised to follow a high note, so a vowel
@@ -135,7 +135,7 @@ classical `Vowel::U` and `Vowel::O` at `f2_scale` 0.7 from about C5).
 `InvalidApproach { approach }`: a voice's `approach_for` below 0;
 `approach` is the length given. Example: `{ approach: Micros(-1) }`,
 `Voice::new(Singer::male()).approach_for(Micros(-1))`. C:
-`CHIFF_ERROR_OTHER` (14).
+`CHIFF_ERROR_INVALID_APPROACH` (20).
 
 ## InvalidSpread
 
