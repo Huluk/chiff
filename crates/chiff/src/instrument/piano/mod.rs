@@ -15,7 +15,7 @@ use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::{
     Detuned, HIGHEST_PARTIAL, ModalString, Modes, keeps_first_partial, sharpness_cents,
 };
-use crate::synth::render_rate;
+use crate::synth::{lerp, render_rate};
 use crate::time::{Micros, samples_for};
 
 /// The lowest pitch the piano cannot render at `rate`: its string keeps
@@ -252,10 +252,6 @@ fn unison_at(frequency: f64) -> Unison {
             ((note - 56.0) / 4.0).clamp(0.0, 1.0),
         )
     }
-}
-
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
-    a + (b - a) * t
 }
 
 fn between(low: &Unison, high: &Unison, t: f64) -> Unison {
