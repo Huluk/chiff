@@ -32,11 +32,18 @@ uses the wrong rows), not against a manifest or recipe written to get
 around it: the manifest's licence and category, and the recipe's code,
 are trusted to be honest.
 
-- Categories: `permissive` (CC0, public domain, MIT, CC BY),
-  `share-alike` (CC BY-SA), `owner-accepted` (with the decision's date
-  and a one-line quote of the terms), `non-commercial`. A manifest whose
-  category contradicts its licence (NC, SA, also spelled out) is refused,
-  ND is refused, and so are copyleft licences (GPL, MPL, GFDL, ODbL, …).
+- Licences are allowed by a list, by name or SPDX id, with the version
+  where a licence has several: `permissive` (CC0, public domain and its
+  mark, MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, zlib, CC BY 3.0
+  and 4.0, ODC-By), `share-alike` (CC BY-SA 3.0 and 4.0; only into a
+  share-alike data package), `non-commercial` (CC BY-NC and CC BY-NC-SA
+  3.0 and 4.0; tests and reports only); the CC 3.0 licences also in their
+  country versions (3.0 DE, US, IGO and the others CC published; the
+  jurisdiction by code or English name). Terms not on the list pass only
+  as `owner-accepted`, with the owner's decision: its date and a one-line
+  quote of the terms; without one they are refused. Refused always: ND,
+  copyleft (ODbL, CeCILL, SSPL and the like), a Commons Clause, and a
+  category that contradicts its licence.
 - Fits use train rows and rows without a split, only of corpora whose
   licence the recipe's target admits. Checks may also use the people listed as
   `legacy_check_singers` in the recipe's inputs. Reports use validation
