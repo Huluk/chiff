@@ -20,15 +20,20 @@ error returned:
 
 1. The instrument plays this kind of sound (`Unsupported`).
 2. The instrument's options: a flute's vibrato (`InvalidVibrato`).
-3. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
+3. The organ: its stops given (`MissingData`), then its registration
+   (`InvalidRegistration`), then the note or run as below: a note's
+   tongued onset (`Unsupported { .., Tongued }`) before its pitch, a
+   run's slur or tongued step after that step's pitch and length
+   (`Unsupported { .., Slur }` or `{ .., Tongued }`).
+4. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
    then its pitch, its length, its attack fraction.
-4. A chord: each pitch in the order of `hz`, then its length, its
+5. A chord: each pitch in the order of `hz`, then its length, its
    accent (index, then boost), its spread.
-5. A run: each step in turn, a note's pitch, its length, then its onset
+6. A run: each step in turn, a note's pitch, its length, then its onset
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
    length; then the whole run's length, above 60 s an `InvalidLength`
    with `at: None`.
-6. A hit: nothing more; it has no pitch or length to check.
+7. A hit: nothing more; it has no pitch or length to check.
 
 ## InvalidSampleRate
 
@@ -41,7 +46,9 @@ error returned:
 `InvalidPitch { hz, at }`: a pitch that is not finite, below 1 Hz, or
 not below the highest pitch the instrument renders at the sample rate
 (at most half the sample rate; see
-[the table](instruments/README.md#highest-pitch)). `hz` is the pitch given.
+[the table](instruments/README.md#highest-pitch)); on the organ, a pitch
+whose key lies outside its compass, F1 to C7 (MIDI 29 to 96)
+([organ](instruments/organ.md)). `hz` is the pitch given.
 
 Examples at 48 000 Hz: `{ hz: 30000.0, at: None }`, a plain-tone note of
 30 000 Hz; `{ hz: 10800.0, at: Some(1) }`, a harp chord's second note at
@@ -101,14 +108,20 @@ of `None`: two offsets for a three-note chord; offsets 10, 20, 30 ms
 (none at 0); any offsets on a chord of no pitches. C:
 `CHIFF_ERROR_INVALID_SPREAD` (11).
 
+## InvalidRegistration
+
+`InvalidRegistration`: an organ drawing no stops
+([organ](instruments/organ.md)). Example:
+`Organ::default().registration(Registration::new(&[]))`. C:
+`CHIFF_ERROR_INVALID_REGISTRATION` (17).
+
 ## MissingData
 
 `MissingData(set)`: the sound needs measured data (`set`, a `DataSet`)
 that the renderer does not hold
-([measured data](concepts.md#measured-data)). `DataSet` has no variants
-in the first version, so this error does not occur there; later, for
-example, an organ stop asked for without the organ's data package. C:
-`CHIFF_ERROR_MISSING_DATA` (12).
+([measured data](concepts.md#measured-data)). `DataSet::Organ`: an
+organ sound on a renderer without the organ's stops of `chiff-organ`
+(`Data::organ`). C: `CHIFF_ERROR_MISSING_DATA` (12).
 
 ## Unsupported
 
@@ -121,9 +134,10 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - `Run`: a run on an instrument without runs, e.g. the piano;
 - `Chord`: a chord on an instrument without chords, e.g. the flute;
 - `Tongued`: a tongued onset on an instrument without one, e.g. a
-  guitar note;
-- `Slur`: a slur onto the same pitch, after a rest or on the first note
-  of a run ([slurs](articulation.md#slurs-and-attacks));
+  guitar or an organ note;
+- `Slur`: a slur on an instrument without slurs, e.g. the organ, or onto
+  the same pitch, after a rest or on the first note of a run
+  ([slurs](articulation.md#slurs-and-attacks));
 - `Hit`: a hit on a pitched instrument, e.g. the piano, and
   `Hit::length_of` of one.
 

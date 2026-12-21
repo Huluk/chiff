@@ -9,10 +9,12 @@ of level 2 ([roadmap](roadmap.md#level-2-parts-and-timeline)).
 
 - **Runs** (`Sound::Run`), with slurs and tonguing: the
   [flute](instruments/flute.md) and the [clarinet](instruments/clarinet.md).
+- **Runs** without slurs and tonguing, joined by the touch: the
+  [organ](instruments/organ.md#runs).
 - **Chords** (`Sound::Chord`): the [guitar](instruments/guitar.md)'s
   strum and the [harp](instruments/harp.md)'s roll.
-- Every piano, harp, harpsichord, guitar and plain-tone note starts with
-  its own attack.
+- Every piano, harp, harpsichord, guitar, organ and plain-tone note starts
+  with its own attack.
 
 Anything else is [`Unsupported`](errors.md#unsupported).
 

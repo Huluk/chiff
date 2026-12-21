@@ -1,0 +1,14 @@
+# Set by ear against the presets; the reeds as loud against the Principal 8' as on the Piteå School of
+# Music organ sample set by Lars Palo, Graham Goode and Panos Ghekas, CC BY-SA 2.5 SE,
+# https://familjenpalo.se/vpo/download/.
+# Data: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0). The level in dB of each rank of each stop.
+# Written from Tontreffer fd7cc925a by the chiff-organ data script organ_data.dart.
+# stop<TAB>dB,.. (one per rank)
+gedackt_8	0.0
+principal_8	0.0
+octave_4	-9.0
+quint_2_2_3	-13.0
+superoctave_2	-15.0
+mixture_iv	-12.0,-9.0,-16.0,-14.0
+trumpet_8	-14.4
+oboe_8	-28.0

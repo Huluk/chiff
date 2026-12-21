@@ -35,8 +35,7 @@ sounds with cache keys and mixed block by block on demand.
 
 ## Later versions
 
-- **Organ**, from measured stops in the optional package `chiff-organ`
-  ([organ](instruments/organ.md)); **voices**.
+- **Voices**.
 - **Percussion**: hits (`Sound::Hit`) of the
   [claves](instruments/claves.md) and the
   [metronome](instruments/metronome.md). Rendered already, but not in

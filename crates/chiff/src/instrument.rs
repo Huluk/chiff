@@ -1,5 +1,7 @@
 use core::ops::RangeInclusive;
 
+pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
+
 pub(crate) mod clarinet;
 pub(crate) mod claves;
 pub(crate) mod flute;
@@ -7,6 +9,7 @@ pub(crate) mod guitar;
 pub(crate) mod harp;
 pub(crate) mod harpsichord;
 pub(crate) mod metronome;
+pub(crate) mod organ;
 pub(crate) mod piano;
 pub(crate) mod plain_tone;
 
@@ -27,6 +30,8 @@ pub enum Instrument {
     Guitar(Guitar),
     Flute(Flute),
     Clarinet(Clarinet),
+    /// The organ, from the stops of a data package.
+    Organ(Organ),
     /// Two hardwood sticks struck together.
     Claves(Claves),
     /// A metronome's click.
@@ -44,6 +49,7 @@ pub enum InstrumentKind {
     Guitar,
     Flute,
     Clarinet,
+    Organ,
     Claves,
     Metronome,
 }
@@ -286,6 +292,7 @@ impl Instrument {
             Instrument::Guitar(_) => InstrumentKind::Guitar,
             Instrument::Flute(_) => InstrumentKind::Flute,
             Instrument::Clarinet(_) => InstrumentKind::Clarinet,
+            Instrument::Organ(_) => InstrumentKind::Organ,
             Instrument::Claves(_) => InstrumentKind::Claves,
             Instrument::Metronome(_) => InstrumentKind::Metronome,
         }
@@ -305,6 +312,7 @@ impl Instrument {
                 )
                 | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
                 | (InstrumentKind::Harpsichord, Capability::Note)
+                | (InstrumentKind::Organ, Capability::Note | Capability::Run)
                 | (
                     InstrumentKind::Claves | InstrumentKind::Metronome,
                     Capability::Hit
@@ -323,6 +331,7 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Harp
         | InstrumentKind::Guitar
         | InstrumentKind::Harpsichord
+        | InstrumentKind::Organ
         | InstrumentKind::Claves
         | InstrumentKind::Metronome
         | InstrumentKind::Clarinet => 1,
@@ -356,6 +365,7 @@ mod tests {
                 Instrument::Clarinet(Clarinet::default()),
                 InstrumentKind::Clarinet,
             ),
+            (Instrument::Organ(Organ::default()), InstrumentKind::Organ),
             (
                 Instrument::Claves(Claves::default()),
                 InstrumentKind::Claves,
@@ -378,6 +388,7 @@ mod tests {
             let percussion = matches!(kind, InstrumentKind::Claves | InstrumentKind::Metronome);
             let wind = matches!(kind, InstrumentKind::Flute | InstrumentKind::Clarinet);
             let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
+            let organ = kind == InstrumentKind::Organ;
             assert_eq!(
                 revision(kind),
                 1 + u32::from(kind == InstrumentKind::Flute),
@@ -387,7 +398,8 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord => harp || guitar,
-                    Capability::Run | Capability::Tongued | Capability::Slur => wind,
+                    Capability::Run => wind || organ,
+                    Capability::Tongued | Capability::Slur => wind,
                     Capability::Hit => percussion,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");

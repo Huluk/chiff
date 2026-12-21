@@ -8,8 +8,9 @@ instrument, and the checks every change passes.
 Every commit passes:
 
 - `cargo fmt --check`;
-- `cargo clippy --workspace --all-targets -- -D warnings`;
-- `cargo test --workspace`, in debug and in release (`--release`);
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings`;
+- `cargo test --workspace --all-features`, in debug and in release
+  (`--release`), the organ of `chiff-c` being a feature;
 - `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`;
 - `cargo package`, which builds the crate as published;
 - the header compiles as C and as C++, warnings as errors (e.g.
@@ -44,13 +45,15 @@ only; [AGENTS.md](../AGENTS.md) lists those allowed.
 
 The models come from an existing Dart implementation (see the
 [README](../README.md)), and each is checked against it sample by
-sample. The reference values are fixtures in `crates/chiff/fixtures/`,
-plain text, one case a line, doubles and samples as IEEE 754 bits in
-hex. A line holds either every sample of a sound (`full`) or, for long
-sounds, its count, an FNV-1a 64 hash and the samples at its start,
-middle and end (`hashed`). Each file's header names the Dart version,
-the platform and libm it is recorded on, the script that wrote it and
-the source revision, and the fields of each kind of line.
+sample. The reference values are fixtures in `crates/chiff/fixtures/`
+(the organ's in `crates/chiff-organ/tests/fixtures.txt`, CC BY-SA 4.0
+like its data), plain text, one case a line, doubles and samples as
+IEEE 754 bits in hex. A line holds either every sample of a sound
+(`full`) or, for long sounds, its count, an FNV-1a 64 hash and the
+samples at its start, middle and end (`hashed`). Each file's header
+names the Dart version, the platform and libm it is recorded on, the
+script that wrote it and the source revision, and the fields of each
+kind of line.
 
 - **On the fixtures' platform** (macOS on arm64, where libm's results
   match those the fixtures hold), every line matches bit for bit.

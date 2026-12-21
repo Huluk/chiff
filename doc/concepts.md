@@ -31,7 +31,7 @@ A `Sound` is one of four:
 
 - `Note`: one note, with its own attack or a tongued one.
 - `Run`: notes one after another, each joined to the one before or
-  started anew; flute and clarinet.
+  started anew; flute, clarinet and organ.
 - `Chord`: notes at once as one gesture: the guitar's strum, the harp's
   roll.
 - `Hit`: one hit of a percussion instrument (claves, metronome),
@@ -109,6 +109,7 @@ its sound faded out within it:
 | Piano | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Harpsichord | ends at the length (one sample short where the count at half the rate is odd): 80 ms fade within it |
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
+| Organ | ends at the length: the pipes' 60 ms release within it |
 | Flute | the tone ends at the length, faded over 80 ms within it; its breath fades from there to 70 ms past the length, so its samples are 70 ms longer |
 
 ### Silence is a sound
@@ -161,7 +162,8 @@ of a type defined in `chiff`, which the caller hands to the renderer
 through `Data` (`Renderer::with_data`). Asking for a sound whose data
 is missing is [`MissingData`](errors.md#missingdata). `chiff` never
 depends on a data package; the licence boundary is the package's folder
-(`chiff-organ/data/` is CC BY-SA 4.0).
+(`chiff-organ/data/` and its reference renders in
+`chiff-organ/tests/fixtures.txt` are CC BY-SA 4.0).
 
 ## API conventions
 

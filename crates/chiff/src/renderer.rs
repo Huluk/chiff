@@ -1,18 +1,28 @@
 use core::fmt;
 
+use crate::error::DataSet;
 use crate::error::Error;
 use crate::instrument::{Capability, Flute, Instrument};
 use crate::instrument::{
-    clarinet, claves, flute, guitar, harp, harpsichord, metronome, piano, plain_tone,
+    OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
+    plain_tone,
 };
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::time::Micros;
 
 /// Measured data from data packages, compiled into them, so `'static`.
-/// Empty in the first version.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Data {}
+pub struct Data {
+    /// The organ's stops, from `chiff-organ`; `None`: no organ.
+    pub organ: Option<&'static OrganStops>,
+}
+
+impl Data {
+    pub fn organ(self, stops: &'static OrganStops) -> Data {
+        Data { organ: Some(stops) }
+    }
+}
 
 /// One mono sound at note loudness: −16 LUFS over its loudest 400 ms, peak
 /// at most 0.89 (−1 dBFS). As long as asked, longer by the instrument's
@@ -197,11 +207,39 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Organ(organ) => {
+                    let stops = self.organ_stops(organ)?;
+                    self.check_note(note)?;
+                    Ok(organ::render_note(
+                        stops,
+                        organ.registration,
+                        note.hz,
+                        note.length,
+                        note.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Claves(_) | Instrument::Metronome(_) => {
                     Err(unsupported(&note.instrument, Capability::Note))
                 }
             },
             Sound::Run(run) => match run.instrument {
+                Instrument::Organ(organ) => {
+                    let stops = self.organ_stops(organ)?;
+                    self.check_run(run)?;
+                    Ok(organ::run::render(
+                        stops,
+                        organ.registration,
+                        organ.touch,
+                        &run.steps,
+                        run.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Flute(ref flute) => {
                     check_flute(flute)?;
                     self.check_run(run)?;
@@ -277,6 +315,15 @@ impl Renderer {
         }
     }
 
+    /// The organ's stops, if given, for a registration of any stops.
+    fn organ_stops(&self, organ: crate::instrument::Organ) -> Result<&'static OrganStops, Error> {
+        let stops = self.data.organ.ok_or(Error::MissingData(DataSet::Organ))?;
+        if organ.registration.is_empty() {
+            return Err(Error::InvalidRegistration);
+        }
+        Ok(stops)
+    }
+
     /// When each note of `chord` starts, if it can be rendered: its
     /// pitches, its length, accent (index, then boost) and spread checked
     /// in that order.
@@ -346,6 +393,8 @@ impl Renderer {
             Instrument::Flute(_) => below(half_rate),
             // Below half the sample rate.
             Instrument::Clarinet(_) => below(half_rate),
+            // Its key in the compass.
+            Instrument::Organ(_) => organ::in_compass(hz),
             // No pitch.
             Instrument::Claves(_) | Instrument::Metronome(_) => false,
         };
@@ -370,6 +419,14 @@ impl Renderer {
                         at,
                     })?;
                     match note.join {
+                        Join::Slur if !run.instrument.supports(Capability::Slur) => {
+                            return Err(unsupported(&run.instrument, Capability::Slur));
+                        }
+                        Join::Onset(Onset::Tongued { .. })
+                            if !run.instrument.supports(Capability::Tongued) =>
+                        {
+                            return Err(unsupported(&run.instrument, Capability::Tongued));
+                        }
                         Join::Onset(Onset::Tongued { attack_fraction })
                             if !(attack_fraction > 0.0 && attack_fraction <= 1.0) =>
                         {
@@ -841,7 +898,7 @@ mod tests {
         assert_ne!(used, Renderer::new(48_000).unwrap());
         assert_eq!(
             format!("{used:?}"),
-            "Renderer { sample_rate: 44100, data: Data, .. }"
+            "Renderer { sample_rate: 44100, data: Data { organ: None }, .. }"
         );
     }
 }

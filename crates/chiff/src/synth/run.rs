@@ -275,6 +275,12 @@ pub(crate) fn render(
         };
         place(mix, samples, skip, from, count, fade, accent, glide);
     }
+    hold_peak(mix);
+    total
+}
+
+/// Scales `mix` down to a peak of [`MAX_PEAK`] where it goes above.
+pub(crate) fn hold_peak(mix: &mut [f32]) {
     let peak = peak_of(mix);
     if peak > MAX_PEAK {
         let gain = MAX_PEAK / peak;
@@ -283,7 +289,6 @@ pub(crate) fn render(
             *sample = (f64::from(*sample) * gain) as f32;
         }
     }
-    total
 }
 
 /// Whether `next` joins `before` in a slur where neither says: of
@@ -368,7 +373,7 @@ fn slur_join(before: &LineNote, next: &LineNote, articulation: &Articulation) ->
 }
 
 /// `sounds` in whole seconds, at most [`MAX_NOTE_LENGTH`].
-fn whole_seconds(sounds: Micros) -> Micros {
+pub(crate) fn whole_seconds(sounds: Micros) -> Micros {
     let seconds = (sounds.0 as f64 / 1e6).ceil() as i64;
     Micros((seconds * 1_000_000).min(MAX_NOTE_LENGTH.0))
 }
@@ -427,7 +432,7 @@ fn rising_from(samples: &[f32], from: i64, within: i64) -> usize {
 /// times `accent`, rising to 1 over `glide` samples if given, the last
 /// `fade` of them faded out.
 #[allow(clippy::too_many_arguments)]
-fn place(
+pub(crate) fn place(
     mix: &mut [f32],
     samples: &[f32],
     skip: usize,

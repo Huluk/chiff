@@ -1,8 +1,12 @@
 [package]
 name = "chiff-organ"
-description = "Organ stops for chiff, measured on the Piteå School of Music organ"
+description = "Organ stops for chiff, measured on the Piteå School of Music organ (Principal, Trumpet, Oboe) and on four stopped stops (Gedackt: VCSL, Silbermann and Cuntz positives)"
+# MIT: the code. CC-BY-SA-4.0: data/ and tests/fixtures.txt (README.md).
 license = "MIT AND CC-BY-SA-4.0"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 readme = "README.md"
+
+[dependencies]
+chiff = { path = "../chiff", version = "=0.0.1" }
