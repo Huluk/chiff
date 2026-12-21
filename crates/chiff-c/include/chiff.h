@@ -22,7 +22,7 @@ extern "C" {
 /* json or out is NULL. */
 #define CHIFF_ERROR_NULL_ARGUMENT 1
 /* data is neither NULL nor chiff_organ_data(). */
-#define CHIFF_ERROR_DATA_NOT_NULL 2
+#define CHIFF_ERROR_INVALID_DATA 2
 /* json is not UTF-8. */
 #define CHIFF_ERROR_INVALID_UTF8 3
 /* json is not JSON, or not a request of the shape doc/c-interface.md
