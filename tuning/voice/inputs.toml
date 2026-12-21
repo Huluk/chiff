@@ -1,0 +1,57 @@
+# The voice's choices by ear and by hand, from the second fit (Tontreffer's
+# doc/instrument/instrument-voice.md, "Changed, chosen by ear"); read by
+# the fit once it is built. Shares are of the value, 0.25 for 25 %.
+
+[limits.men_formants]
+value = 0.25
+by = "owner"
+date = "2026-11-12"
+why = "men's F1 and F2 per vowel at most 25 % from the first fit"
+
+[limits.men_u_formants]
+value = 0.15
+by = "owner"
+date = "2026-11-12"
+why = "men's u at most 15 % from the first fit: higher, it sounded like ü"
+
+[limits.women_formants]
+value = 0.15
+by = "owner"
+date = "2026-11-12"
+why = "beyond, the fit followed the widely spaced harmonics without predicting better"
+
+[adjust.tilt_step_db]
+value = 1.0
+by = "owner"
+date = "2026-11-12"
+why = "tilt rounded to whole dB per octave of harmonic number (men -2, women -3)"
+
+[fixed.men_f3_bandwidth_hz]
+value = 260.0
+by = "owner"
+date = "2026-11-12"
+why = "130 Hz let the brightness jump by 30 % from note to note above C5; the error does not care"
+
+[fixed.men_fundamental_share]
+value = 0.1
+by = "owner"
+date = "2026-11-12"
+why = "the detector read up to 77 % of frames an octave high where H2 meets F1 (a at F4)"
+
+[fixed.women_f1_bandwidth_hz]
+value = 170.0
+by = "owner"
+date = "2026-11-12"
+why = "at a on A#4, H2 lay 7 dB above H1 in the model, 0.7 dB in the recordings"
+
+[fixed.women_fundamental_share]
+value = 0.0
+by = "owner"
+date = "2026-11-12"
+why = "no floor for the women's fundamental"
+
+[data.legacy_check_singers]
+value = ["vocalset/female2", "vocalset/male1", "vocalset/male5"]
+by = "owner"
+date = "2026-12-21"
+why = "VocalSet's test singers were in the second fit; check only, never a fit"

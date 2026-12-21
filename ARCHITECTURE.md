@@ -13,6 +13,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and its reference renders CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
+| `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
 
 `chiff` has no dependencies and no `unsafe`, and never depends on
 `chiff-organ`. `chiff-c` adds serde for the JSON request.
