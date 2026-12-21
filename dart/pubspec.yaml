@@ -1,0 +1,15 @@
+name: chiff
+description: Dart bindings to chiff's C interface, built from source.
+publish_to: none
+repository: https://github.com/Huluk/chiff
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  code_assets: ^2.2.0
+  ffi: ^2.1.0
+  hooks: ^2.2.0
+
+dev_dependencies:
+  test: ^1.26.0
