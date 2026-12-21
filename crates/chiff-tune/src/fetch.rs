@@ -1,11 +1,11 @@
 //! Downloading a corpus into the cache.
 //!
 //! Downloads go by `curl` over https only into `incoming/<corpus>/`,
-//! emptied first, and stop past the manifest's size; each file is checked
-//! against its row, and only when every one is in place do they move into
-//! `raw/<corpus>/`. From an archive only
-//! the files the manifest lists are written, by their listed paths, so no
-//! entry can land outside the corpus's folder; nothing downloaded is run.
+//! emptied first; each file is checked against its row, and only when
+//! every one is in place do they move into `raw/<corpus>/`. From an
+//! archive only the files the manifest lists are written, by their listed
+//! paths, so no entry can land outside the corpus's folder; nothing
+//! downloaded is run.
 
 use crate::cache::{self, Cache, State, Status};
 use crate::manifest::{Archive, Manifest, Row};
@@ -55,12 +55,12 @@ pub fn fetch(cache: &Cache, manifest: &Manifest) -> Result<Status> {
     fs::create_dir_all(&files).map_err(io_at(&files))?;
     for row in &needed {
         if let Some(url) = &row.url {
-            download(url, &files.join(&row.path), Some(row.bytes))?;
+            download(url, &files.join(&row.path))?;
         }
     }
     if let Some(archive) = archive {
         let zip = incoming.join("archive.zip");
-        download(&archive.url, &zip, Some(archive.bytes))?;
+        download(&archive.url, &zip)?;
         unpack(&zip, archive, &from_archive, &files)?;
     }
     install(cache, manifest, &needed, &files)?;
@@ -69,13 +69,6 @@ pub fn fetch(cache: &Cache, manifest: &Manifest) -> Result<Status> {
 }
 
 fn unpack(zip: &Path, archive: &Archive, wanted: &BTreeMap<&str, &Row>, to: &Path) -> Result<()> {
-    let bytes = fs::metadata(zip).map_err(io_at(zip))?.len();
-    if bytes != archive.bytes {
-        return fail(format!(
-            "{}: archive of {bytes} bytes, the manifest says {}",
-            archive.url, archive.bytes
-        ));
-    }
     if cache::sha256_file(zip)? != archive.sha256 {
         return fail(format!(
             "{}: archive sha256 differs from the manifest's",
@@ -109,14 +102,14 @@ fn install(cache: &Cache, manifest: &Manifest, rows: &[&Row], files: &Path) -> R
     Ok(())
 }
 
-fn download(url: &str, to: &Path, bytes: Option<u64>) -> Result<()> {
+fn download(url: &str, to: &Path) -> Result<()> {
     if !url.starts_with("https://") {
         return fail(format!("{url}: not https"));
     }
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(io_at(parent))?;
     }
-    let status = curl(url, to, bytes)
+    let status = curl(url, to)
         .status()
         .map_err(|e| crate::Error::new(format!("curl: {e}")))?;
     if !status.success() {
@@ -125,9 +118,8 @@ fn download(url: &str, to: &Path, bytes: Option<u64>) -> Result<()> {
     Ok(())
 }
 
-/// `curl` fetching `url` to `to`, refusing more than `bytes` plus one
-/// where the size is known.
-fn curl(url: &str, to: &Path, bytes: Option<u64>) -> Command {
+/// `curl` fetching `url` to `to`.
+fn curl(url: &str, to: &Path) -> Command {
     let mut command = Command::new("curl");
     command
         .args([
@@ -151,11 +143,6 @@ fn curl(url: &str, to: &Path, bytes: Option<u64>) -> Command {
         .arg("--output")
         .arg(to)
         .arg(url);
-    if let Some(bytes) = bytes {
-        command
-            .arg("--max-filesize")
-            .arg(bytes.saturating_add(1).to_string());
-    }
     command
 }
 
@@ -277,17 +264,10 @@ mod tests {
         let wrong = Archive {
             url: "https://example.org/a.zip".to_string(),
             sha256: ZEROS.to_string(),
-            bytes: fs::metadata(&zip_path).unwrap().len(),
             prefix: Some("set".to_string()),
         };
         let err = unpack(&zip_path, &wrong, &wanted, &dir.join("wrong")).unwrap_err();
         assert!(err.to_string().contains("sha256 differs"), "{err}");
-        let larger = Archive {
-            bytes: wrong.bytes - 1,
-            ..wrong.clone()
-        };
-        let err = unpack(&zip_path, &larger, &wanted, &dir.join("wrong")).unwrap_err();
-        assert!(err.to_string().contains("bytes"), "{err}");
         let twice_path = dir.join("twice.zip");
         let mut w = zip::ZipWriter::new(fs::File::create(&twice_path).unwrap());
         for name in ["set/y.wav", "./set/y.wav"] {
@@ -309,12 +289,11 @@ mod tests {
 
     #[test]
     fn curl_is_bounded() {
-        let command = curl("https://example.org/[1-2].wav", Path::new("x"), Some(5));
+        let command = curl("https://example.org/[1-2].wav", Path::new("x"));
         let args: Vec<&str> = command.get_args().map(|a| a.to_str().unwrap()).collect();
         for flag in ["--globoff", "--connect-timeout", "--max-time"] {
             assert!(args.contains(&flag), "{flag}");
         }
-        assert!(args.windows(2).any(|w| w == ["--max-filesize", "6"]));
     }
 
     #[test]
@@ -346,7 +325,7 @@ mod tests {
                     .is_dir()
             );
         }
-        let err = download("http://example.org/a.wav", &dir.join("a"), None).unwrap_err();
+        let err = download("http://example.org/a.wav", &dir.join("a")).unwrap_err();
         assert!(err.to_string().contains("not https"), "{err}");
         fs::remove_dir_all(&dir).unwrap();
     }

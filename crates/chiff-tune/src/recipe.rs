@@ -7,8 +7,8 @@
 //! - `fit`: the tunable fields fitted to training rows, shown against the
 //!   shipped values and kept as `fit.tsv`;
 //! - `emit --refit`: the fit written into the repository with a header
-//!   naming its data, a deliberate step; refused where the licence gate
-//!   refuses;
+//!   naming its data, a deliberate step; refused where the gate refuses
+//!   (see [`crate::provenance`]) or the credits do not link a source;
 //! - `check`: fit again, the legacy check singers' validation rows
 //!   included, and compare field by field with the shipped values within
 //!   the inputs' tolerances; exits 1 outside;
@@ -17,7 +17,6 @@
 
 use crate::cache::{self, Cache};
 use crate::inputs::Inputs;
-use crate::licence::Target;
 use crate::manifest::{Manifest, Row};
 use crate::provenance::{self, Fitted, Measured, PerPerson, Provenance, Purpose, Selection};
 use crate::{Result, Workspace, fail, io_at};
@@ -44,8 +43,8 @@ pub trait Recipe {
     const NAME: &'static str;
     /// The instrument tuned, for its `revision` in the generated header.
     const INSTRUMENT: InstrumentKind;
-    /// Where its values are written, by licence.
-    const TARGET: Target;
+    /// The credits file of the values written, from the repository's root.
+    const CREDITS: &'static str;
     /// The generated file, from the repository's root.
     const OUTPUT: &'static str;
     /// What is measured on one file.
@@ -244,15 +243,9 @@ pub fn run<R: Recipe>(recipe: &R, ws: &Workspace, stage: Stage) -> Result<Outcom
             let none = BTreeSet::new();
             let fitted = if stage == Stage::Check {
                 let legacy = inputs.legacy_check_singers()?;
-                recipe.fit(
-                    &provenance::select(&all, R::TARGET, Purpose::Check, &legacy)?,
-                    &cx,
-                )?
+                recipe.fit(&provenance::select(&all, Purpose::Check, &legacy)?, &cx)?
             } else {
-                recipe.fit(
-                    &provenance::select(&all, R::TARGET, Purpose::Fit, &none)?,
-                    &cx,
-                )?
+                recipe.fit(&provenance::select(&all, Purpose::Fit, &none)?, &cx)?
             };
             match stage {
                 Stage::Fit => {
@@ -270,7 +263,7 @@ pub fn run<R: Recipe>(recipe: &R, ws: &Workspace, stage: Stage) -> Result<Outcom
                     Ok(Outcome { text, passed: ok })
                 }
                 Stage::Report => {
-                    let validation = provenance::select(&all, R::TARGET, Purpose::Report, &none)?;
+                    let validation = provenance::select(&all, Purpose::Report, &none)?;
                     let mut text = recipe.report(&fitted, &validation)?;
                     text += "\n## Data\n\nFit:\n\n";
                     text += &data_lines(fitted.provenance());
@@ -324,11 +317,7 @@ fn key(manifests: &[Arc<Manifest>]) -> String {
                 m.corpus, row.path, row.sha256, row.bytes, row.singer, row.split, row.note
             );
         }
-        let _ = writeln!(
-            text,
-            "{}\t{}\t{}\t{}",
-            m.corpus, m.licence, m.category, m.speakers
-        );
+        let _ = writeln!(text, "{}\t{}\t{}", m.corpus, m.licence, m.speakers);
     }
     cache::sha256_bytes(text.as_bytes())
 }
@@ -452,10 +441,9 @@ fn data_lines(p: &Provenance) -> String {
         let splits: Vec<String> = used.splits.iter().map(|s| s.to_string()).collect();
         let _ = writeln!(
             text,
-            "- {name}: {} ({}, {}); {} rows, {} people, splits {}; {}",
+            "- {name}: {} ({}); {} rows, {} people, splits {}; {}",
             used.title,
             used.licence,
-            used.category,
             used.rows.len(),
             used.people.len(),
             splits.join(" "),
@@ -471,8 +459,8 @@ fn emit<R: Recipe>(
     inputs: &Inputs,
     fitted: &Fitted<R::Tuned>,
 ) -> Result<String> {
-    fitted.provenance().admit(R::TARGET)?;
-    let credits_path = ws.root.join(R::TARGET.credits());
+    fitted.provenance().admit()?;
+    let credits_path = ws.root.join(R::CREDITS);
     let credits = fs::read_to_string(&credits_path).map_err(io_at(&credits_path))?;
     let mut data = Vec::new();
     for (name, used) in fitted.provenance().corpora() {
@@ -571,7 +559,7 @@ mod tests {
     impl Recipe for Toy {
         const NAME: &'static str = "toy";
         const INSTRUMENT: InstrumentKind = InstrumentKind::PlainTone;
-        const TARGET: Target = Target::Chiff;
+        const CREDITS: &'static str = "CREDITS.md";
         const OUTPUT: &'static str = "out/tuned.rs";
         type Measured = f64;
         type Tuned = Level;
@@ -730,14 +718,11 @@ mod tests {
             ("b", "s2", "train"),
             ("c", "s3", "train"),
         ];
-        let all = measured("permissive", "CC0", &rows);
-        let fit = provenance::select(&all, Target::Chiff, Purpose::Fit, &none).unwrap();
-        let two = provenance::select(&all[..2], Target::Chiff, Purpose::Fit, &none).unwrap();
-        let sa = measured("share-alike", "CC BY-SA 4.0", &rows);
-        let sa = provenance::select(&sa, Target::ShareAlikeData, Purpose::Fit, &none).unwrap();
+        let all = measured(&rows);
+        let fit = provenance::select(&all, Purpose::Fit, &none).unwrap();
+        let two = provenance::select(&all[..2], Purpose::Fit, &none).unwrap();
         let toy = Toy { shipped: 1.0 };
         assert!(emit(&toy, &ws, &inputs, &two.fitted(Level(1.0))).is_err());
-        assert!(emit(&toy, &ws, &inputs, &sa.fitted(Level(1.0))).is_err());
         assert!(emit(&toy, &ws, &inputs, &fit.fitted(Level(1.0))).is_ok());
 
         let cx = Context {

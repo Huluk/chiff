@@ -66,9 +66,8 @@ feature `tuning`: off by default, unstable and outside semver.
   checksums, singers and splits.
 - `cache.rs` and `fetch.rs`: the local copy of the data, outside the
   repository, checked file by file.
-- `licence.rs` and `provenance.rs`: the licence gate, against accidents:
-  what each licence may feed, which rows a stage sees, what may be
-  written.
+- `provenance.rs`: against accidents: which rows a stage sees, what may
+  be written.
 - `inputs.rs`: a recipe's written-down choices (`inputs.toml`).
 - `recipe.rs`: the stages fetch, measure, fit, emit, check and report.
 - `main.rs`: the `data` commands.

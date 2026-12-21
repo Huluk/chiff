@@ -4,14 +4,13 @@
 //!   splits);
 //! - [`cache`] and [`fetch`]: the local copy of the data, outside the
 //!   repository's history, checked file by file;
-//! - [`licence`] and [`provenance`]: the licence gate, in the types;
+//! - [`provenance`]: which rows each stage sees and what may be written;
 //! - [`inputs`]: a recipe's written-down choices;
 //! - [`recipe`]: the stages measure, fit, emit, check and report.
 
 pub mod cache;
 pub mod fetch;
 pub mod inputs;
-pub mod licence;
 pub mod manifest;
 pub mod provenance;
 pub mod recipe;

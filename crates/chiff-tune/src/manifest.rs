@@ -15,16 +15,14 @@
 //! - `note`: free text, may be empty.
 //!
 //! Head keys: `corpus` (as the file's name), `title`, `source`
-//! (`https://`), `licence`, `category`, `credit` and `speakers` (`yes`
-//! where the singers are people, else `no`) always; `decision` for
-//! owner-accepted terms (`YYYY-MM-DD: terms`); `archive` (`https://`) with its
-//! `archive_sha256`, its size `archive_bytes` (a download stops past it)
+//! (`https://`), `licence` (free text, for the record; nothing checks
+//! it), `credit` and `speakers` (`yes` where the singers are people,
+//! else `no`) always; `archive` (`https://`) with its `archive_sha256`
 //! and optional `archive_prefix` (the corpus's folder in the archive)
-//! where the corpus comes as one zip; and the optional
-//! `authors`, `year`, `version`, `licence_url` and `archive_md5` (the
-//! publisher's sum, for a person to compare).
+//! where the corpus comes as one zip; and the optional `authors`, `year`,
+//! `version` and `archive_md5` (the publisher's sum, for a person to
+//! compare).
 
-use crate::licence::Category;
 use crate::{Result, fail, io_at};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -94,8 +92,6 @@ pub struct Archive {
     pub url: String,
     /// Of the archive, lowercase hex.
     pub sha256: String,
-    /// The archive's size.
-    pub bytes: u64,
     /// The corpus's folder inside the archive, if any.
     pub prefix: Option<String>,
 }
@@ -109,10 +105,8 @@ pub struct Manifest {
     pub title: String,
     /// Where it is published.
     pub source: String,
-    /// Its licence as published.
+    /// Its licence as published, for the record.
     pub licence: String,
-    /// What it may feed.
-    pub category: Category,
     /// The line a credit gives where a value from it is used.
     pub credit: String,
     /// Whether the singers are people (per-person rules apply).
@@ -135,14 +129,10 @@ const KEYS: &[&str] = &[
     "source",
     "version",
     "licence",
-    "licence_url",
-    "category",
-    "decision",
     "credit",
     "speakers",
     "archive",
     "archive_sha256",
-    "archive_bytes",
     "archive_md5",
     "archive_prefix",
 ];
@@ -231,14 +221,6 @@ impl Manifest {
         let source = get("source")?;
         check_url(&source)?;
         let licence = get("licence")?;
-        if let Some(url) = head.get("licence_url") {
-            check_url(url)?;
-        }
-        let category = Category::parse(
-            &get("category")?,
-            &licence,
-            head.get("decision").map(String::as_str),
-        )?;
         let speakers = match head.get("speakers").map(String::as_str) {
             Some("yes") => true,
             Some("no") => false,
@@ -263,10 +245,6 @@ impl Manifest {
                 check_url(url)?;
                 let sha256 = get("archive_sha256")?;
                 check_sha256(&sha256)?;
-                let bytes = get("archive_bytes")?;
-                let bytes = bytes
-                    .parse()
-                    .map_err(|_| crate::Error::new(format!("archive_bytes {bytes:?}")))?;
                 if let Some(md5) = head.get("archive_md5") {
                     check_hex(md5, 32, "md5")?;
                 }
@@ -277,24 +255,16 @@ impl Manifest {
                 Some(Archive {
                     url: url.clone(),
                     sha256,
-                    bytes,
                     prefix,
                 })
             }
         };
         if archive.is_none()
-            && [
-                "archive_sha256",
-                "archive_bytes",
-                "archive_md5",
-                "archive_prefix",
-            ]
-            .iter()
-            .any(|k| head.contains_key(*k))
+            && ["archive_sha256", "archive_md5", "archive_prefix"]
+                .iter()
+                .any(|k| head.contains_key(*k))
         {
-            return fail(
-                "archive_sha256, archive_bytes, archive_md5 or archive_prefix without archive",
-            );
+            return fail("archive_sha256, archive_md5 or archive_prefix without archive");
         }
         Ok(Manifest {
             title: get("title")?,
@@ -302,7 +272,6 @@ impl Manifest {
             credit: get("credit")?,
             corpus,
             licence,
-            category,
             speakers,
             archive,
             head,
@@ -406,10 +375,10 @@ pub(crate) mod tests {
     pub(crate) const ZEROS: &str =
         "0000000000000000000000000000000000000000000000000000000000000000";
 
-    pub(crate) fn text(category: &str, licence: &str, rows: &[(&str, &str, &str)]) -> String {
+    pub(crate) fn text(rows: &[(&str, &str, &str)]) -> String {
         let mut t = format!(
             "#corpus\ttoy\n#title\tToy\n#source\thttps://example.org/toy\n\
-             #licence\t{licence}\n#category\t{category}\n#credit\tToy, CC0\n\
+             #licence\tCC0\n#credit\tToy, CC0\n\
              #speakers\tyes\n{COLUMNS}\n"
         );
         for (path, singer, split) in rows {
@@ -420,61 +389,41 @@ pub(crate) mod tests {
 
     #[test]
     fn parses_and_refuses() {
-        let m = Manifest::parse(&text("permissive", "CC0", &[("a/x.wav", "s1", "train")])).unwrap();
+        let m = Manifest::parse(&text(&[("a/x.wav", "s1", "train")])).unwrap();
         assert_eq!(m.corpus, "toy");
         assert!(m.speakers);
         assert_eq!(m.rows[0].singer.as_deref(), Some("s1"));
         assert_eq!(m.rows[0].split, Split::Train);
         for bad in ["../x.wav", "/x.wav", "a//x.wav", "a/./x.wav", "c:x.wav"] {
-            assert!(
-                Manifest::parse(&text("permissive", "CC0", &[(bad, "-", "-")])).is_err(),
-                "{bad}"
-            );
+            assert!(Manifest::parse(&text(&[(bad, "-", "-")])).is_err(), "{bad}");
         }
-        let twice = text(
-            "permissive",
-            "CC0",
-            &[("x.wav", "-", "-"), ("x.wav", "-", "-")],
-        );
+        let twice = text(&[("x.wav", "-", "-"), ("x.wav", "-", "-")]);
         assert!(Manifest::parse(&twice).is_err());
         let one = [("x.wav", "-", "-")];
-        assert!(Manifest::parse(&text("permissive", "CC0", &one)).is_ok());
-        assert!(Manifest::parse(&text("permissive", "CC0", &[])).is_err());
-        assert!(Manifest::parse(&text("permissive", "CC BY-NC 4.0", &one)).is_err());
-        assert!(
-            Manifest::parse(&format!(
-                "#colour\tred\n{}",
-                text("permissive", "CC0", &one)
-            ))
-            .is_err()
-        );
+        assert!(Manifest::parse(&text(&one)).is_ok());
+        assert!(Manifest::parse(&text(&[])).is_err());
+        assert!(Manifest::parse(&format!("#colour\tred\n{}", text(&one))).is_err());
         for singer in ["s1", "-"] {
-            let no_speakers = text("permissive", "CC0", &[("x.wav", singer, "-")])
-                .replace("#speakers\tyes\n", "");
+            let no_speakers = text(&[("x.wav", singer, "-")]).replace("#speakers\tyes\n", "");
             assert!(Manifest::parse(&no_speakers).is_err(), "{singer}");
         }
         let extra = [("a.wav", "s1", "train"), ("b.wav", "s2", "-")];
-        let err = Manifest::parse(&text("permissive", "CC0", &extra)).unwrap_err();
+        let err = Manifest::parse(&text(&extra)).unwrap_err();
         assert!(err.to_string().contains("b.wav"), "{err}");
-        let instruments =
-            text("permissive", "CC0", &extra).replace("#speakers\tyes", "#speakers\tno");
+        let instruments = text(&extra).replace("#speakers\tyes", "#speakers\tno");
         assert!(Manifest::parse(&instruments).is_ok());
         let unsplit = [("a.wav", "s1", "-"), ("b.wav", "-", "-")];
-        assert!(Manifest::parse(&text("permissive", "CC0", &unsplit)).is_ok());
+        assert!(Manifest::parse(&text(&unsplit)).is_ok());
         let score = [("a.wav", "s1", "train"), ("b.wav", "-", "-")];
-        assert!(Manifest::parse(&text("permissive", "CC0", &score)).is_ok());
-        let toy = text("permissive", "CC0", &one);
+        assert!(Manifest::parse(&text(&score)).is_ok());
+        let toy = text(&one);
         for bad in ["#corpus\t..", "#corpus\t.", "#source\tCC0"] {
             let key = &bad[..bad.find('\t').unwrap()];
             let line = toy.lines().find(|l| l.starts_with(key)).unwrap();
             assert!(Manifest::parse(&toy.replace(line, bad)).is_err(), "{bad}");
         }
-        assert!(Manifest::parse(&text("permissive", "CC0", &[("x.wav", "", "-")])).is_err());
-        let inside = text(
-            "permissive",
-            "CC0",
-            &[("a", "-", "-"), ("a/x.wav", "-", "-")],
-        );
+        assert!(Manifest::parse(&text(&[("x.wav", "", "-")])).is_err());
+        let inside = text(&[("a", "-", "-"), ("a/x.wav", "-", "-")]);
         assert!(Manifest::parse(&inside).is_err());
         for bad in [
             "#source\thttps://",
@@ -486,19 +435,14 @@ pub(crate) mod tests {
             let line = toy.lines().find(|l| l.starts_with(key)).unwrap();
             assert!(Manifest::parse(&toy.replace(line, bad)).is_err(), "{bad:?}");
         }
-        let archive = format!(
-            "#archive\thttps://example.org/toy.zip\n#archive_sha256\t{ZEROS}\n#archive_bytes\t10\n"
-        );
+        let archive = format!("#archive\thttps://example.org/toy.zip\n#archive_sha256\t{ZEROS}\n");
         let md5 = "#archive_md5\t0123456789abcdef0123456789abcdef\n";
         let parsed = Manifest::parse(&format!("{archive}{md5}{toy}")).unwrap();
-        assert_eq!(parsed.archive.unwrap().bytes, 10);
+        assert_eq!(parsed.archive.unwrap().sha256, ZEROS);
         for bad in [
             md5.to_string(),
-            "#archive_bytes\t10\n".to_string(),
-            archive.replace("#archive_bytes\t10\n", ""),
-            archive.replace("#archive_bytes\t10", "#archive_bytes\tten"),
+            format!("#archive_sha256\t{ZEROS}\n"),
             format!("{archive}#archive_md5\t0123\n"),
-            "#licence_url\thttp://example.org/licence\n".to_string(),
         ] {
             assert!(Manifest::parse(&format!("{bad}{toy}")).is_err(), "{bad:?}");
         }
@@ -507,7 +451,7 @@ pub(crate) mod tests {
     #[test]
     fn loads_a_file_named_as_its_corpus() {
         let dir = crate::cache::tests::scratch("load");
-        let toy = text("permissive", "CC0", &[("x.wav", "-", "-")]);
+        let toy = text(&[("x.wav", "-", "-")]);
         std::fs::write(dir.join("toy.tsv"), &toy).unwrap();
         std::fs::write(dir.join("other.tsv"), &toy).unwrap();
         assert_eq!(Manifest::load(&dir.join("toy.tsv")).unwrap().corpus, "toy");

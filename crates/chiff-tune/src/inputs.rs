@@ -13,7 +13,6 @@
 //! date = "2026-12-21"
 //! ```
 
-use crate::licence::is_date;
 use crate::{Result, fail, io_at};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -212,6 +211,30 @@ impl Inputs {
     }
 }
 
+/// Whether `text` is a day of the calendar as `YYYY-MM-DD`.
+fn is_date(text: &str) -> bool {
+    let b = text.as_bytes();
+    let digits = b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| match i {
+            4 | 7 => *c == b'-',
+            _ => c.is_ascii_digit(),
+        });
+    if !digits {
+        return false;
+    }
+    let number = |at: std::ops::Range<usize>| text[at].parse::<u32>().unwrap_or(0);
+    let (year, month, day) = (number(0..4), number(5..7), number(8..10));
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => 0,
+    };
+    (1..=days).contains(&day)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,10 +277,13 @@ date = "2026-12-21"
         let why = "by = \"owner\"\ndate = \"2026-12-21\"\nwhy";
         for bad in [
             "by = \"owner\"\ndate = \"2026-13-01\"\nwhy",
+            "by = \"owner\"\ndate = \"2026-02-29\"\nwhy",
             "by = \" \"\ndate = \"2026-12-21\"\nwhy",
         ] {
             assert!(Inputs::parse(&TEXT.replace(why, bad)).is_err(), "{bad:?}");
         }
+        let leap = "by = \"owner\"\ndate = \"2024-02-29\"\nwhy";
+        assert!(Inputs::parse(&TEXT.replace(why, leap)).is_ok());
         for bad in ["\"3\"", "\"inf %\"", "inf", "nan"] {
             assert!(
                 Inputs::parse(&TEXT.replace("\"3 %\"", bad)).is_err(),

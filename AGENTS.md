@@ -7,6 +7,8 @@
   `CREDITS.md`. Data derived from CC BY-SA recordings (the Piteå organ)
   goes only into `crates/chiff-organ`, never into `crates/chiff`;
   `chiff` never depends on `chiff-organ`.
+- A pull request that adds or changes fitted values names the data they
+  were fitted on and each dataset's licence.
 - No per-singer parameter set that would rebuild a real singer's voice.
 - Porting from Tontreffer's Dart: port the code as it is (same operation
   order, same random numbers) so output matches sample by sample

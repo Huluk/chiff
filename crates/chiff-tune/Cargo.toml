@@ -1,6 +1,6 @@
 [package]
 name = "chiff-tune"
-description = "Tuning chiff's constants to recordings: data manifests, the licence gate and the recipe stages"
+description = "Tuning chiff's constants to recordings: data manifests, splits and the recipe stages"
 license = "MIT"
 publish = false
 version.workspace = true

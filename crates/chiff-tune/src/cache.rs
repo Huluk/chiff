@@ -259,7 +259,7 @@ pub(crate) mod tests {
     /// The manifest of corpus `toy` listing `files` (path, content,
     /// singer, split).
     pub(crate) fn manifest_text(files: &[(&str, &[u8], &str, &str)]) -> String {
-        let mut text = crate::manifest::tests::text("permissive", "CC0", &[]);
+        let mut text = crate::manifest::tests::text(&[]);
         for (path, bytes, singer, split) in files {
             text += &format!(
                 "{path}\t{}\t{}\t-\t{singer}\t{split}\t\n",
