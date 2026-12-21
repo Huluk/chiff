@@ -196,14 +196,15 @@ fn name(instrument: &Instrument) -> String {
             }
         ),
         Instrument::Flute(flute) => format!(
-            "flute_{}",
+            "flute_{}_v{:016x}",
             match flute.sound {
                 FluteSound::Blend => "blend",
                 FluteSound::Only(FluteKind::Bass) => "bass",
                 FluteSound::Only(FluteKind::Alto) => "alto",
                 FluteSound::Only(FluteKind::Concert) => "concert",
                 FluteSound::Only(FluteKind::Piccolo) => "piccolo",
-            }
+            },
+            flute.vibrato.to_bits()
         ),
         Instrument::Clarinet(_) => "clarinet".into(),
         Instrument::Organ(_) | Instrument::Voice(_) => {

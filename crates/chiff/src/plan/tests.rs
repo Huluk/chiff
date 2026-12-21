@@ -2,10 +2,10 @@ use crate::plan::rules::MIN_LAYER;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Claves, Direction, Error, Event, Flute, Guitar, Harp, Harpsichord,
-    Instrument, InstrumentKind, Join, Lead, Micros, Note, Onset, Organ, Part, PartChord, PartNote,
-    Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound, Spread, Texture, Tuning,
-    TuningTable, Variation, Voice,
+    Accent, Capability, Claves, Direction, Error, Event, Flute, FluteKind, FluteSound, Guitar,
+    Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note, Onset, Organ, Part,
+    PartChord, PartNote, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound, Spread,
+    Texture, Tuning, TuningTable, Variation, Voice,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -96,6 +96,28 @@ fn plans_a_note_alone() {
             empty.samples()
         ),
         (0, 0, 0)
+    );
+}
+
+#[test]
+fn keys_the_flute_by_its_kind_and_vibrato() {
+    let key = |flute: Flute| {
+        let part = Part::new(
+            Instrument::Flute(flute),
+            Texture::Alone,
+            vec![note(69, 0, 100)],
+        );
+        session().plan(&part).unwrap().layers()[0].key().to_string()
+    };
+    assert_eq!(
+        key(Flute::default()),
+        "k1-flute_blend_v3ff0000000000000-r2-48000-n-407b800000000000-s0"
+    );
+    assert_eq!(
+        key(Flute::default()
+            .sound(FluteSound::Only(FluteKind::Piccolo))
+            .vibrato(0.25)),
+        "k1-flute_piccolo_v3fd0000000000000-r2-48000-n-407b800000000000-s0"
     );
 }
 
