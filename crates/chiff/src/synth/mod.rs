@@ -64,13 +64,21 @@ pub(crate) fn double_rate(values: &[f64]) -> Vec<f64> {
             .unwrap_or(0.0)
     };
     let mut out = vec![0.0; 2 * values.len()];
+    let inner = (TAPS - 1)..values.len().saturating_sub(TAPS);
     for (n, &value) in values.iter().enumerate() {
         out[2 * n] = value;
-        let at_n = n as isize;
         let mut y = 0.0;
-        for (k, &weight) in weights.iter().enumerate() {
-            let k = k as isize;
-            y += weight * (at(at_n - k) + at(at_n + 1 + k));
+        if inner.contains(&n) {
+            let (before, after) = (&values[n + 1 - TAPS..=n], &values[n + 1..n + 1 + TAPS]);
+            for (k, &weight) in weights.iter().enumerate() {
+                y += weight * (before[TAPS - 1 - k] + after[k]);
+            }
+        } else {
+            let at_n = n as isize;
+            for (k, &weight) in weights.iter().enumerate() {
+                let k = k as isize;
+                y += weight * (at(at_n - k) + at(at_n + 1 + k));
+            }
         }
         out[2 * n + 1] = y / sum;
     }
