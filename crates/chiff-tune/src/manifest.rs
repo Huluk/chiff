@@ -8,7 +8,9 @@
 //! - `url`: `https://` where the file is fetched alone, else `-`;
 //! - `singer`: who sings in it, or `-`; a person where the head says
 //!   `speakers yes`;
-//! - `split`: `train`, `validation`, `test` or `-` (none);
+//! - `split`: `train`, `validation`, `test` or `-` (none); where the
+//!   singers are people and any row has a split, every row with a singer
+//!   has one (so a test singer's extra file cannot reach a fit);
 //! - `note`: free text, may be empty.
 //!
 //! Head keys: `corpus` (as the file's name), `title`, `source`
@@ -35,7 +37,9 @@ pub enum Split {
     Validation,
     /// Left untouched; never fitted to.
     Test,
-    /// The corpus has no split for this file; fits may use it.
+    /// No split: a corpus without splits, or, in one with splits, a file
+    /// no person sings in (a person's file there always has a split).
+    /// Fits may use it.
     None,
 }
 
@@ -233,6 +237,18 @@ impl Manifest {
             None => return fail("head key \"speakers\" (yes or no) missing"),
             Some(other) => return fail(format!("speakers {other:?} is not yes or no")),
         };
+        if speakers && rows.iter().any(|r| r.split != Split::None) {
+            let unsplit = rows
+                .iter()
+                .find(|r| r.singer.is_some() && r.split == Split::None);
+            if let Some(r) = unsplit {
+                return fail(format!(
+                    "{}: singer {} has no split, but the corpus has splits",
+                    r.path,
+                    r.singer.as_deref().unwrap_or_default()
+                ));
+            }
+        }
         let archive = match head.get("archive") {
             None => None,
             Some(url) => {
@@ -410,6 +426,16 @@ pub(crate) mod tests {
                 .replace("#speakers\tyes\n", "");
             assert!(Manifest::parse(&no_speakers).is_err(), "{singer}");
         }
+        let extra = [("a.wav", "s1", "train"), ("b.wav", "s2", "-")];
+        let err = Manifest::parse(&text("permissive", "CC0", &extra)).unwrap_err();
+        assert!(err.to_string().contains("b.wav"), "{err}");
+        let instruments =
+            text("permissive", "CC0", &extra).replace("#speakers\tyes", "#speakers\tno");
+        assert!(Manifest::parse(&instruments).is_ok());
+        let unsplit = [("a.wav", "s1", "-"), ("b.wav", "-", "-")];
+        assert!(Manifest::parse(&text("permissive", "CC0", &unsplit)).is_ok());
+        let score = [("a.wav", "s1", "train"), ("b.wav", "-", "-")];
+        assert!(Manifest::parse(&text("permissive", "CC0", &score)).is_ok());
         let toy = text("permissive", "CC0", &[]);
         for bad in ["#corpus\t..", "#corpus\t.", "#source\tCC0"] {
             let key = &bad[..bad.find('\t').unwrap()];

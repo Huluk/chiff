@@ -188,7 +188,7 @@ impl Inputs {
         }
     }
 
-    /// The people (`corpus/singer`) whose rows of any split the check
+    /// The people (`corpus/singer`) whose validation rows the check
     /// may use (`[data.legacy_check_singers]`, a list); never a fit.
     pub fn legacy_check_singers(&self) -> Result<BTreeSet<String>> {
         let Some(entry) = self.file.data.get("legacy_check_singers") else {

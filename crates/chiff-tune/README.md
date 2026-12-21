@@ -45,13 +45,18 @@ are trusted to be honest.
   copyleft (ODbL, CeCILL, SSPL and the like), a Commons Clause, and a
   category that contradicts its licence.
 - Fits use train rows and rows without a split, only of corpora whose
-  licence the recipe's target admits. Checks may also use the people listed as
+  licence the recipe's target admits. Where a corpus's singers are people
+  and it has splits, a manifest row of a person without a split is
+  refused, so a test singer's extra file cannot reach a fit. Checks may
+  also use the validation rows of the people listed as
   `legacy_check_singers` in the recipe's inputs. Reports use validation
-  rows.
+  rows. No stage uses test rows.
 - Writing a value (`emit`) is refused for licences the target does not
   admit (share-alike only into a share-alike data package, non-commercial
-  nowhere), for test rows, for fewer than 3 people, and where the target's
-  `CREDITS.md` does not link a corpus's source exactly.
+  nowhere), for validation and test rows, for fewer than 3 people where a
+  corpus's singers are people (`speakers yes`; corpora of instruments
+  alone are exempt), and where the target's `CREDITS.md` does not link a
+  corpus's source exactly.
 - Fits per person stay in the cache's `private/`; `PerPerson::aggregate`
   makes a group value of them from at least 3 people. The types guard
   against a slip only: a recipe can still take one person's value out

@@ -9,9 +9,9 @@
 //! - `emit --refit`: the fit written into the repository with a header
 //!   naming its data, a deliberate step; refused where the licence gate
 //!   refuses;
-//! - `check`: fit again, the legacy check singers included, and compare
-//!   field by field with the shipped values within the inputs' tolerances;
-//!   exits 1 outside;
+//! - `check`: fit again, the legacy check singers' validation rows
+//!   included, and compare field by field with the shipped values within
+//!   the inputs' tolerances; exits 1 outside;
 //! - `report`: Markdown in the cache (`report.md`): the recipe's errors
 //!   on validation rows, then the data behind them.
 
@@ -613,7 +613,7 @@ mod tests {
             ("s1.txt", b"1", "s1", "train"),
             ("s2.txt", b"2", "s2", "train"),
             ("s3.txt", b"3", "s3", "train"),
-            ("s4.txt", b"10", "s4", "test"),
+            ("s4.txt", b"10", "s4", "validation"),
             ("score.mid", b"MThd", "-", "-"),
         ];
         fs::create_dir_all(root.join("copy")).unwrap();
