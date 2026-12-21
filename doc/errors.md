@@ -61,7 +61,9 @@ not below the highest pitch the instrument renders at the sample rate
 (at most half the sample rate; see
 [the table](instruments/README.md#highest-pitch)); on the organ, a pitch
 whose key lies outside its compass, F1 to C7 (MIDI 29 to 96)
-([organ](instruments/organ.md)). `hz` is the pitch given.
+([organ](instruments/organ.md)); on the voice, a pitch whose key lies
+outside its singer's compass (`Singer::compass`;
+[voice](instruments/voice.md)). `hz` is the pitch given.
 
 Examples at 48 000 Hz: `{ hz: 30000.0, at: None }`, a plain-tone note of
 30 000 Hz; `{ hz: 10800.0, at: Some(1) }`, a harp chord's second note at

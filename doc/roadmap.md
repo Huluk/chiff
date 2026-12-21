@@ -35,7 +35,8 @@ sounds with cache keys and mixed block by block on demand.
 
 ## Later versions
 
-- **Voices**.
+- **Voices**: the [voice](instruments/voice.md) renders already, its
+  interface unstable while it is tuned; not in the first version.
 - **Percussion**: hits (`Sound::Hit`) of the
   [claves](instruments/claves.md) and the
   [metronome](instruments/metronome.md). Rendered already, but not in

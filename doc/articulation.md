@@ -11,8 +11,8 @@ of level 2 ([roadmap](roadmap.md#level-2-parts-and-timeline)).
   [flute](instruments/flute.md) and the [clarinet](instruments/clarinet.md).
 - **Runs** without slurs and tonguing, joined by the touch: the
   [organ](instruments/organ.md#runs).
-- **Runs** as legato lines, with slurs, without tonguing: the voice
-  (`Voice`'s rustdoc). `Auto` and `Slur` glide to another pitch;
+- **Runs** as legato lines, with slurs, without tonguing: the
+  [voice](instruments/voice.md#runs). `Auto` and `Slur` glide to another pitch;
   a rest, a repeated pitch or `Onset(Natural)` starts a new line.
 - **Chords** (`Sound::Chord`): the [guitar](instruments/guitar.md)'s
   strum and the [harp](instruments/harp.md)'s roll.
@@ -41,8 +41,10 @@ A run is a list of steps, each a note (`Step::note`, `Step::joined`)
 or a rest (`Step::rest`). A note sounds from its start to the next
 step's start; gaps exist only as rests. A run ends at its last note, as
 long as its steps together, with no tail after it: the flute's breath
-tail belongs to a single note. Each note says how it joins the step
-before (`Join`):
+tail belongs to a single note. A voice among others (`Lead`, `Among`)
+is the exception: its room rings 50 ms after the last note
+([blend](instruments/voice.md#blend)). Each note says how it joins the
+step before (`Join`):
 
 - `Auto`: chosen by the rule below from the pitches, lengths and rests;
   the default.
@@ -63,7 +65,8 @@ decide.
 The voice differs: `Auto` always glides to a note of another pitch with
 no rest between, whatever the notes' lengths, and `Slur` glides as
 `Auto` does; a new line starts on the first note, after a rest, on a
-repeated pitch and on `Onset(Natural)` (`Voice`'s rustdoc).
+repeated pitch and on `Onset(Natural)`
+([voice](instruments/voice.md#runs)).
 
 A slur needs a note right before it of another pitch: a slur onto the
 same pitch, after a rest or on the first note is

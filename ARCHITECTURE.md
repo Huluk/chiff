@@ -84,13 +84,14 @@ feature `tuning`: off by default, unstable and outside semver.
 - Times in whole microseconds
   ([time and length](doc/concepts.md#time-and-length)).
 - A note's length is how long it is held; only the flute's breath rings
-  past it, on a single note: a run ends at its last note
+  past it, on a single note, and a voice's room among others, on a note
+  or a run: else a run ends at its last note
   ([a note's length](doc/concepts.md#a-notes-length),
   [steps of a run](doc/articulation.md#steps-of-a-run)).
 - Every step of a run says whether it starts anew or joins the one before
   ([articulation](doc/articulation.md#steps-of-a-run)).
-- Runs only on flute, clarinet and organ, chords only as the guitar's strum and
-  the harp's roll ([articulation](doc/articulation.md#which-instruments)).
+- Runs only on flute, clarinet, organ and voice, chords only as the guitar's
+  strum and the harp's roll ([articulation](doc/articulation.md#which-instruments)).
 - Accent boost at most 48 dB ([accents](doc/articulation.md#accents)).
 - Silence is a sound ([concepts](doc/concepts.md#silence-is-a-sound)).
 - Deterministic: bit for bit within a build and target, within 2^-20

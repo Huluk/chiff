@@ -14,6 +14,7 @@ the highest pitches are in [one table](#highest-pitch).
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | rendered |
 | [Organ](organ.md) | notes, runs | rendered, with `chiff-organ` |
+| [Voice](voice.md) | notes, runs | rendered, unstable, not in the first version |
 | [Claves](claves.md) | hits | rendered, not in the first version |
 | [Metronome](metronome.md) | hits | rendered, not in the first version |
 
@@ -41,4 +42,5 @@ fails.
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Organ | its compass: keys F1 to C7 (MIDI 29 to 96), from 42.41 Hz, at any rate | 2 154.33 Hz | 2 154.33 Hz |
+| Voice | its singer's compass: keys up to F6 (MIDI 89), from C1 (31.77 Hz) for a man, F2 (84.82 Hz) for a woman, at any rate (the nearest key decides: at the edges, the rounding) | 1 437.85 Hz | 1 437.85 Hz |
 | Claves, metronome | no pitch | no pitch | no pitch |
