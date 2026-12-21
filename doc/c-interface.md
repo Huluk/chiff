@@ -20,6 +20,12 @@ first release; the licences its libraries carry are in its
   length.
 - `void chiff_free(ChiffSamples *samples)`: frees what `chiff_render`
   put into `samples`.
+- `uint32_t chiff_revision(const char *kind)`: the revision of the
+  model of the instrument named `kind` as in a request (`"flute"`),
+  `chiff::revision`, raised whenever its sound changes, for keys of
+  sounds a caller keeps; 0 for `NULL`, a name of no instrument, and
+  the organ unless `chiff-c` is built with its feature `organ`. `kind`
+  is NUL-terminated; the call leaves the last error as it is.
 - `const ChiffData *chiff_organ_data(void)`: the organ's stops of
   [`chiff-organ`](../crates/chiff-organ/README.md), static, never freed;
   `NULL` unless `chiff-c` is built with its cargo feature `organ`, off
