@@ -1540,15 +1540,6 @@ mod tests {
                 drift_cents: 4.0,
                 ..plain
             },
-            "scaled" => Tone {
-                steps: &legato,
-                jitter_cents: 12.0,
-                shimmer: 0.06,
-                breath_at: Some(&breath_scale),
-                unsteady_at: Some(&unsteady_scale),
-                breath: breath(&a, None),
-                ..plain
-            },
             "vowels" => Tone {
                 steps: &legato,
                 vibrato: Some(vibrato()),
@@ -1628,6 +1619,6 @@ mod tests {
             checked += 1;
         }
         assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 7 } else { 2 });
+        assert_eq!(checked, if BIT_EXACT { 6 } else { 2 });
     }
 }

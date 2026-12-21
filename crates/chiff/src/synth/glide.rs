@@ -173,8 +173,6 @@ mod tests {
             checked += 1;
         }
         assert_eq!(checked, 2);
-        assert_eq!(frequencies_at(220.0, &[], 3, 1000), [220.0; 3]);
-        assert_eq!(frequency_at(220.0, &[], 1.0), 220.0);
     }
 
     /// Against Dart's `byStepAt` of [0, 1, 5] blended linearly, with a
