@@ -603,7 +603,7 @@ mod tests {
                     .to_owned(),
                 48_000,
                 CHIFF_ERROR_INVALID_VIBRATO,
-                "flute vibrato 1.5 not in 0..=1",
+                "vibrato 1.5 not in 0..=1",
             ),
         ];
         for (json, rate, code, message) in failing {

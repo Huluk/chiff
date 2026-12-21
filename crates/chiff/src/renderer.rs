@@ -5,7 +5,7 @@ use crate::error::Error;
 use crate::instrument::{Capability, Flute, Instrument};
 use crate::instrument::{
     OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
-    plain_tone,
+    plain_tone, voice,
 };
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::time::Micros;
@@ -221,6 +221,19 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Voice(ref sung) => {
+                    voice::check(sung)?;
+                    self.check_note(note)?;
+                    Ok(voice::render_note(
+                        note.hz,
+                        note.length,
+                        sung,
+                        note.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Claves(_) | Instrument::Metronome(_) => {
                     Err(unsupported(&note.instrument, Capability::Note))
                 }
@@ -403,6 +416,8 @@ impl Renderer {
             Instrument::Clarinet(_) => below(half_rate),
             // Its key in the compass.
             Instrument::Organ(_) => organ::in_compass(hz),
+            // Its key in the singer's compass, below half the sample rate.
+            Instrument::Voice(sung) => voice::in_compass(&sung.singer, hz) && below(half_rate),
             // No pitch.
             Instrument::Claves(_) | Instrument::Metronome(_) => false,
         };

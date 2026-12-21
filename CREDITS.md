@@ -81,6 +81,25 @@ Recordings that values in chiff were fitted to.
   and jack, fitted in Tontreffer to the French, Flemish and an unnamed
   harpsichord of the Versilian Community Sample Library, Versilian
   Studios LLC, CC0, <https://github.com/sgossner/VCSL>.
+- Voice (`crates/chiff/src/instrument/voice/`), fitted in Tontreffer to
+  groups of singers, none to one alone:
+  - the formants, bandwidths, vocal-fold pulse, tilt and breath of the
+    man's and the woman's voice, their high notes and high band, and the
+    sung onset's approach to VocalSet, Julia Wilkins, Prem Seetharaman,
+    Alison Wahl, Bryan Pardo (2018), CC BY 4.0,
+    <https://zenodo.org/records/1442513>;
+  - the pulse and tilt also to the Choral Singing Dataset, version 3,
+    Helena Cuesta, Emilia Gómez, Agustín Martorell, Felipe Loáiciga
+    (2018), CC BY 4.0, <https://zenodo.org/records/1286570>, and the
+    Cantoría Dataset, Helena Cuesta, Emilia Gómez (2022), CC BY 4.0,
+    <https://zenodo.org/records/5851070>;
+  - the classical vowels also to the Voice quality database: VQS –
+    classical singers (KUG-VQS), Manuel Brandner, Institute of Electronic
+    Music and Acoustics, University of Music and Performing Arts Graz
+    (2023), Public Domain Mark 1.0, <https://phaidra.kug.ac.at/o:126552>.
+  The hum's antiformant follows Fujimura (1962), the nasal murmur
+  measured on men. The values were fitted to these recordings; the
+  recordings themselves are not part of chiff.
 - Organ: the measured voices of its pipes and levels of its ranks are
   not in `chiff` but in `crates/chiff-organ` (data CC BY-SA 4.0); see
   its [credits](crates/chiff-organ/CREDITS.md). `chiff`'s organ model

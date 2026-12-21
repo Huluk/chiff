@@ -20,22 +20,29 @@ error returned:
 
 1. The instrument plays this kind of sound (`Unsupported`); on the
    organ, after its stops and registration (step 3).
-2. The instrument's options: a flute's vibrato (`InvalidVibrato`).
+2. The instrument's options: a flute's vibrato (`InvalidVibrato`); a
+   voice's, as in step 4.
 3. The organ: its stops given (`MissingData`), then its registration
    (`InvalidRegistration`), then whether it plays the sound (a chord or
    hit is `Unsupported`), then the note or run as below: a note's
    tongued onset (`Unsupported { .., Tongued }`) before its pitch, a
    run's slur or tongued step after that step's pitch and length
    (`Unsupported { .., Slur }` or `{ .., Tongued }`).
-4. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
+4. The voice: a run, chord or hit is `Unsupported` (step 1); a note's
+   vibrato (`InvalidVibrato`), its singer (`InvalidSinger`), its
+   vowel (`InvalidVowel`: formants given outside the box, then formants
+   not rising as sung), its `approach_for` below 0
+   (`InvalidApproach`), then the note as below: a tongued onset
+   (`Unsupported { .., Tongued }`), its pitch, its length.
+5. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
    then its pitch, its length, its attack fraction.
-5. A chord: each pitch in the order of `hz`, then its length, its
+6. A chord: each pitch in the order of `hz`, then its length, its
    accent (index, then boost), its spread.
-6. A run: each step in turn, a note's pitch, its length, then its onset
+7. A run: each step in turn, a note's pitch, its length, then its onset
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
    length; then the whole run's length, above 60 s an `InvalidLength`
    with `at: None`.
-7. A hit: nothing more; it has no pitch or length to check.
+8. A hit: nothing more; it has no pitch or length to check.
 
 ## InvalidSampleRate
 
@@ -88,9 +95,40 @@ above 48 dB ([accents](articulation.md#accents)). Examples:
 ## InvalidVibrato
 
 `InvalidVibrato { vibrato }`: a flute's vibrato, a share of the one
-recorded (`Flute::vibrato`), that is not from 0 to 1, NaN included.
+recorded (`Flute::vibrato`), or a voice's, a share of its singer's
+depth (`Voice::vibrato`), that is not from 0 to 1, NaN included.
 Examples: `Flute::default().vibrato(1.5)`, `.vibrato(-0.1)`,
 `.vibrato(f64::NAN)`. C: `CHIFF_ERROR_INVALID_VIBRATO` (16).
+
+## InvalidSinger
+
+`InvalidSinger { field }`: a voice's singer with a field outside the
+box the voice is tested over (given with each field of `Singer`);
+`field` names the first such field. Example:
+`{ field: "breath" }`, `Voice::new(Singer::male().breath(4.0))`. C:
+`CHIFF_ERROR_OTHER` (14).
+
+## InvalidVowel
+
+`InvalidVowel { at }`: a voice's vowel whose formants given
+(`VowelFormants`) lie outside 50 Hz to 10 kHz, or whose F1, F2 and F3
+at the singer's formant and F2 scales do not rise by more than the
+±3 % they wander by as sung (see `Singer::f2_scale`); `at: None` for
+a single note. Examples: `VowelFormants::new(500.0, 20_000.0)`;
+`VowelFormants::new(500.0, 1500.0).f3(1500.0)`; a woman's classical
+`Vowel::I` at `f2_scale` 1.2. C: `CHIFF_ERROR_OTHER` (14).
+
+What is refused depends on the singer, as every phone is judged as the
+singer sings it, before F1 is raised to follow a high note, so a vowel
+let through can still end with F1 above F2 on high notes (a woman's
+classical `Vowel::U` and `Vowel::O` at `f2_scale` 0.7 from about C5).
+
+## InvalidApproach
+
+`InvalidApproach { approach }`: a voice's `approach_for` below 0;
+`approach` is the length given. Example: `{ approach: Micros(-1) }`,
+`Voice::new(Singer::male()).approach_for(Micros(-1))`. C:
+`CHIFF_ERROR_OTHER` (14).
 
 ## InvalidSpread
 

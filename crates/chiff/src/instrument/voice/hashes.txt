@@ -1,0 +1,12 @@
+# The revision guard (tests.rs, keeps_its_sound_within_a_revision): per
+# guarded note, revision(Voice) and the FNV-1a 64 of chiff's own samples
+# (f32 bits, little-endian bytes) on macOS arm64. Written anew whenever
+# the revision rises.
+1 male-a 2b4076c267792c81
+1 female-hum-classical 23525b70d9693d2e
+1 male-formants-own-f3 32d496ca15d0f7a3
+1 female-e-high-band c0db01b7688885c7
+1 male-box-high 4967a689b03b2aef
+1 female-u-seed-max 1d94bc4783a6ee33
+1 male-i-approach-200ms 20df6a3389616b5d
+1 female-a-vibrato-half 2a7bde7ec15577c9

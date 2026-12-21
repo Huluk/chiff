@@ -1,0 +1,482 @@
+use super::kind::{FEMALE, MALE};
+use super::model::third_formant;
+use super::onset::{BUDGET, JUDGED, SHORTEST, Take, onset_for};
+use crate::fixtures::{BIT_EXACT, double, fields, fnv, int, sound_miss};
+use crate::pitch::hz_of;
+use crate::time::samples_for;
+use crate::{
+    Capability, Chord, Error, Instrument, InstrumentKind, Micros, Note, Onset, Phone, Renderer,
+    Run, Singer, Sound, Step, Voice, VoicePreview, Vowel, VowelFormants, VowelSet, revision,
+};
+
+const VOICE: &str = include_str!("fixtures.txt");
+
+/// A singer written as its fields, `name=value,..`, or `-`.
+fn singer_of(base: &str, spec: &str) -> Singer {
+    let mut singer = match base {
+        "male" => Singer::male(),
+        "female" => Singer::female(),
+        other => panic!("unknown singer {other}"),
+    };
+    if spec == "-" {
+        return singer;
+    }
+    for pair in spec.split(',') {
+        let (name, value) = pair.split_once('=').unwrap();
+        let value: f64 = value.parse().unwrap();
+        singer = match name {
+            "formant_scale" => singer.formant_scale(value),
+            "f2_scale" => singer.f2_scale(value),
+            "closing" => singer.closing(value),
+            "tilt_db" => singer.tilt_db(value),
+            "h1_boost_db" => singer.h1_boost_db(value),
+            "breath" => singer.breath(value),
+            "vibrato_rate" => singer.vibrato_rate(value),
+            "vibrato_depth" => singer.vibrato_depth(value),
+            "attack_ms" => singer.attack(Micros::from_millis(value as i64)),
+            other => panic!("unknown field {other}"),
+        };
+    }
+    singer
+}
+
+fn phone_of(field: &str) -> Phone {
+    match field {
+        "a" => Vowel::A.into(),
+        "e" => Vowel::E.into(),
+        "i" => Vowel::I.into(),
+        "o" => Vowel::O.into(),
+        "u" => Vowel::U.into(),
+        "hum" => Phone::Hum,
+        formants => {
+            let hz: Vec<f64> = formants[2..]
+                .split(':')
+                .map(|f| f.parse().unwrap())
+                .collect();
+            Vowel::Formants(VowelFormants::new(hz[0], hz[1]).f3(hz[2])).into()
+        }
+    }
+}
+
+/// The rate and note of a fixture line.
+fn note_of(line: &[&str]) -> (u32, Note) {
+    let mut voice = Voice::new(singer_of(line[5], line[11]))
+        .phone(phone_of(line[6]))
+        .vowel_set(match line[7] {
+            "classical" => VowelSet::Classical,
+            _ => VowelSet::Contemporary,
+        })
+        .vibrato(double(line[8]))
+        .preview(VoicePreview::default().high_band(line[10] == "1"));
+    if line[9] != "-" {
+        voice = voice.approach_for(Micros(int(line[9])));
+    }
+    let note = Note::new(
+        Instrument::Voice(voice),
+        double(line[2]),
+        Micros(int(line[3])),
+    )
+    .seed(line[4].parse().unwrap());
+    (int(line[1]) as u32, note)
+}
+
+/// Bit for bit against Tontreffer at 9c4d57a1d on the fixtures' platform
+/// (named in their header). Elsewhere each sample of the lines stored in
+/// full is within 2^-20 of Tontreffer's, and the hashed lines are skipped.
+#[test]
+fn sings_as_dart() {
+    let mut checked = 0;
+    let mut misses = Vec::new();
+    for line in fields(VOICE) {
+        let kind = line[12];
+        if !BIT_EXACT && kind != "full" {
+            continue;
+        }
+        let (rate, note) = note_of(&line);
+        let got = Renderer::new(rate)
+            .unwrap()
+            .render(&Sound::Note(note))
+            .unwrap()
+            .samples;
+        if let Some(miss) = sound_miss(&got, kind, &line[13..]) {
+            misses.push(format!("{}: {miss}", line[..12].join(" ")));
+        }
+        checked += 1;
+    }
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_eq!(checked, if BIT_EXACT { 57 } else { 5 });
+}
+
+fn render(note: Note, rate: u32) -> Result<Vec<f32>, Error> {
+    Renderer::new(rate)
+        .unwrap()
+        .render(&Sound::Note(note))
+        .map(|samples| samples.samples)
+}
+
+fn sung(voice: Voice, hz: f64, ms: i64) -> Note {
+    Note::new(Instrument::Voice(voice), hz, Micros::from_millis(ms))
+}
+
+/// The singer at each low or each high end of the box it is tested over.
+fn cornered(singer: Singer, high: bool) -> Singer {
+    let ends = |low: f64, top: f64| if high { top } else { low };
+    singer
+        .formant_scale(ends(0.8, 1.25))
+        .f2_scale(ends(0.7, 1.2))
+        .closing(ends(0.05, 0.375))
+        .tilt_db(ends(-12.0, 12.0))
+        .h1_boost_db(ends(-12.0, 12.0))
+        .breath(ends(0.0, 3.0))
+        .vibrato_rate(ends(3.0, 8.0))
+        .vibrato_depth(ends(0.0, 140.0))
+        .attack(Micros::from_millis(ends(5.0, 300.0) as i64))
+}
+
+/// Refuses what it does not sing, then a bad vibrato, singer, vowel,
+/// approach, a tongued onset, pitch and length, each before those after
+/// it.
+#[test]
+fn refuses_in_order() {
+    let unsupported = |what| Error::Unsupported {
+        instrument: InstrumentKind::Voice,
+        what,
+    };
+    let bad_vowel = Phone::Vowel(Vowel::Formants(VowelFormants::new(900.0, 800.0)));
+    let worst = Voice::new(Singer::male().breath(4.0))
+        .vibrato(1.5)
+        .phone(bad_vowel)
+        .approach_for(Micros(-1));
+    let tongued = |voice: &Voice| {
+        let note = sung(voice.clone(), 10.0, 0).onset(Onset::Tongued {
+            attack_fraction: 2.0,
+        });
+        render(note, 8000)
+    };
+    let instrument = Instrument::Voice(worst.clone());
+    let mut renderer = Renderer::new(8000).unwrap();
+    let chord = Chord::new(instrument.clone(), vec![220.0], Micros(0));
+    let run = Run::new(instrument, vec![Step::note(220.0, Micros(0))]);
+    assert_eq!(
+        renderer.render(&Sound::Chord(chord)),
+        Err(unsupported(Capability::Chord))
+    );
+    assert_eq!(
+        renderer.render(&Sound::Run(run)),
+        Err(unsupported(Capability::Run))
+    );
+    let note = |voice: &Voice| render(sung(voice.clone(), 10.0, 0), 8000);
+    assert_eq!(note(&worst), Err(Error::InvalidVibrato { vibrato: 1.5 }));
+    assert_eq!(tongued(&worst), Err(Error::InvalidVibrato { vibrato: 1.5 }));
+    let worst = worst.vibrato(f64::NAN);
+    assert!(matches!(note(&worst), Err(Error::InvalidVibrato { .. })));
+    let worst = worst.vibrato(0.0);
+    assert_eq!(note(&worst), Err(Error::InvalidSinger { field: "breath" }));
+    let worst = worst.singer(Singer::male());
+    assert_eq!(note(&worst), Err(Error::InvalidVowel { at: None }));
+    let worst = worst.phone(Vowel::A);
+    assert_eq!(
+        note(&worst),
+        Err(Error::InvalidApproach {
+            approach: Micros(-1)
+        })
+    );
+    let worst = worst.approach_for(Micros(0));
+    assert_eq!(tongued(&worst), Err(unsupported(Capability::Tongued)));
+    assert_eq!(
+        note(&worst),
+        Err(Error::InvalidPitch { hz: 10.0, at: None })
+    );
+    let length = render(sung(worst, 220.0, 0), 8000);
+    assert_eq!(
+        length,
+        Err(Error::InvalidLength {
+            length: Micros(0),
+            at: None
+        })
+    );
+}
+
+/// Names the first field of a singer outside its box, NaN outside too.
+#[test]
+fn refuses_singers_outside_the_box() {
+    type Change = fn(Singer) -> Singer;
+    let outside: [(&str, Change); 10] = [
+        ("formant_scale", |s| s.formant_scale(1.26)),
+        ("f2_scale", |s| s.f2_scale(0.69)),
+        ("closing", |s| s.closing(0.4)),
+        ("tilt_db", |s| s.tilt_db(-12.5)),
+        ("h1_boost_db", |s| s.h1_boost_db(f64::NAN)),
+        ("breath", |s| s.breath(-0.1)),
+        ("vibrato_rate", |s| s.vibrato_rate(8.5)),
+        ("vibrato_depth", |s| s.vibrato_depth(141.0)),
+        ("attack", |s| s.attack(Micros::from_millis(4))),
+        ("attack", |s| s.attack(Micros::from_millis(301))),
+    ];
+    for (field, change) in outside {
+        let voice = Voice::new(change(Singer::female()));
+        assert_eq!(
+            render(sung(voice, 440.0, 100), 8000),
+            Err(Error::InvalidSinger { field }),
+            "{field}"
+        );
+    }
+}
+
+/// Formants outside 50 Hz to 10 kHz, not rising (to the F3 given or the
+/// singer's) or NaN are refused.
+#[test]
+fn refuses_vowels_outside_the_box() {
+    let bad = [
+        VowelFormants::new(49.0, 800.0),
+        VowelFormants::new(500.0, 500.0),
+        VowelFormants::new(500.0, 10_001.0),
+        VowelFormants::new(f64::NAN, 800.0),
+        VowelFormants::new(500.0, 1500.0).f3(1500.0),
+        VowelFormants::new(500.0, 1500.0).f3(f64::INFINITY),
+        VowelFormants::new(500.0, 3500.0),
+    ];
+    for formants in bad {
+        let voice = Voice::new(Singer::male()).phone(Vowel::Formants(formants));
+        assert_eq!(
+            render(sung(voice, 220.0, 100), 8000),
+            Err(Error::InvalidVowel { at: None }),
+            "{formants:?}"
+        );
+    }
+    let scaled = [
+        Voice::new(Singer::female().f2_scale(1.2))
+            .phone(Vowel::I)
+            .vowel_set(VowelSet::Classical),
+        Voice::new(Singer::male().f2_scale(0.7))
+            .phone(Vowel::Formants(VowelFormants::new(500.0, 600.0).f3(2500.0))),
+    ];
+    for voice in scaled {
+        assert_eq!(
+            render(sung(voice.clone(), 220.0, 100), 8000).err(),
+            Some(Error::InvalidVowel { at: None }),
+            "{voice:?}"
+        );
+    }
+}
+
+/// Sings the keys of the singer's compass, none beyond.
+#[test]
+fn sings_its_compass() {
+    for (singer, low, high) in [(Singer::male(), 24, 89), (Singer::female(), 41, 89)] {
+        assert_eq!(singer.compass(), low..=high);
+        let voice = Voice::new(singer.clone());
+        for (key, sings) in [
+            (low - 1, false),
+            (low, true),
+            (high, true),
+            (high + 1, false),
+        ] {
+            let hz = hz_of(f64::from(key));
+            let got = render(sung(voice.clone(), hz, 20), 8000);
+            assert_eq!(got.is_ok(), sings, "{singer:?} {key:?}");
+            if !sings {
+                assert_eq!(got, Err(Error::InvalidPitch { hz, at: None }));
+            }
+        }
+    }
+}
+
+/// At the ends of the singer's box and of its compass, with the hum and
+/// with the high band: finite, at most −1 dBFS, as long as asked within a
+/// sample (the half rate's doubling).
+#[test]
+fn sings_the_box() {
+    for base in [Singer::male(), Singer::female()] {
+        let compass = base.compass();
+        for high in [false, true] {
+            let singer = cornered(base.clone(), high);
+            for key in [*compass.start(), *compass.end()] {
+                for phone in [Vowel::E.into(), Phone::Hum] {
+                    let voice = Voice::new(singer.clone())
+                        .phone(phone)
+                        .preview(VoicePreview::default().high_band(true));
+                    let hz = hz_of(f64::from(key));
+                    let samples = render(sung(voice, hz, 300), 32_000).unwrap();
+                    let length = samples_for(Micros::from_millis(300), 32_000) as usize;
+                    assert!(samples.len().abs_diff(length) <= 1, "{singer:?} {key}");
+                    assert!(
+                        samples.iter().all(|s| s.is_finite() && s.abs() <= 0.89),
+                        "{singer:?} {key} {phone:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Seed 0 starts at once; another seed's take starts up to 40 ms late,
+/// sounding otherwise, still ending at the note's length (within a
+/// sample at 8 kHz), and is silent if the note ends first.
+#[test]
+fn starts_each_take_as_drawn() {
+    let voice = Voice::new(Singer::female());
+    let first_sound = |samples: &[f32]| samples.iter().position(|&s| s != 0.0).unwrap();
+    let alone = render(sung(voice.clone(), 440.0, 300), 8000).unwrap();
+    assert!(first_sound(&alone) <= 1);
+    for seed in [1_u64, u64::MAX] {
+        let late = Take::of(seed as i64).late;
+        assert!((1..=40_000).contains(&late.0), "{seed}");
+        let lead = samples_for(late, 8000) as usize;
+        let taken = render(sung(voice.clone(), 440.0, 300).seed(seed), 8000).unwrap();
+        assert!((lead..=lead + 1).contains(&first_sound(&taken)), "{seed}");
+        assert!(taken.len().abs_diff(alone.len()) <= 1, "{seed}");
+        assert_ne!(taken, alone);
+    }
+    let seed = (1..).find(|&seed| Take::of(seed).late.0 > 20_000).unwrap();
+    let silent = render(sung(voice, 440.0, 20).seed(seed as u64), 8000).unwrap();
+    assert_eq!(silent, vec![0.0; 160]);
+}
+
+/// The take's vibrato rate: 5.5 Hz alone, else drawn within 5.2–6.2 Hz;
+/// a singer's own rate moved by at most 0.3 Hz.
+#[test]
+fn swings_at_the_take_rate() {
+    let own = Singer::male().vibrato_rate(5.0);
+    assert_eq!(Take::of(0).vibrato_rate_of(&Singer::male()), 5.5);
+    assert_eq!(Take::of(0).vibrato_rate_of(&own), 5.0);
+    for seed in [1, 2, -1] {
+        let take = Take::of(seed);
+        assert!((5.2..=6.2).contains(&take.vibrato_rate_of(&Singer::male())));
+        assert!((take.vibrato_rate_of(&own) - 5.0).abs() <= 0.3 + 1e-12);
+    }
+}
+
+/// The approach moves the mean pitch over the judged note by at most 1
+/// cent, and none comes on a note shorter than 150 ms.
+#[test]
+fn keeps_the_approach_within_its_budget() {
+    for ms in [149, 150, 300, 800, 5000] {
+        let note = Micros::from_millis(ms);
+        for seed in 0..4 {
+            let onset = onset_for(261.63, note, seed);
+            let (cents, glide) = (onset.approach.cents.abs(), onset.approach.glide.0 as f64);
+            assert!((50_000.0..=80_000.0).contains(&glide));
+            assert!((0..=100_000).contains(&onset.vibrato_delay.0));
+            if note < SHORTEST {
+                assert_eq!(cents, 0.0);
+                continue;
+            }
+            let judged = note.min(JUDGED).0 as f64;
+            assert!(cents <= 30.0 && cents * glide / 2.0 <= judged * BUDGET / 2.0 + 1e-9);
+            assert!(cents >= 15.0f64.min(BUDGET * judged / glide) - 1e-9);
+        }
+    }
+}
+
+/// A vowel's own F1 and F2 give its own F3; between vowels, one between
+/// theirs.
+#[test]
+fn takes_the_third_formant_from_the_singer() {
+    for kind in [&MALE, &FEMALE] {
+        for set in [VowelSet::Classical, VowelSet::Contemporary] {
+            let thirds: Vec<f64> = (0..5).map(|v| kind.formants_in(set, v)[2]).collect();
+            for (vowel, &third) in thirds.iter().enumerate() {
+                let own = kind.formants_in(set, vowel);
+                assert_eq!(third_formant(kind, set, own[0], own[1]), third);
+            }
+            let between = third_formant(kind, set, 600.0, 1600.0);
+            let low = thirds.iter().copied().fold(f64::INFINITY, f64::min);
+            let high = thirds.iter().copied().fold(0.0, f64::max);
+            assert!((low..=high).contains(&between), "{between}");
+        }
+    }
+}
+
+const HASHES: &str = include_str!("hashes.txt");
+
+/// The notes whose sound [`HASHES`] keeps, by name, with their rate.
+fn guarded() -> Vec<(&'static str, u32, Note)> {
+    let (male, female) = (Voice::new(Singer::male()), Voice::new(Singer::female()));
+    let own = VowelFormants::new(600.0, 1600.0);
+    vec![
+        ("male-a", 22_050, sung(male.clone(), 130.81, 300)),
+        (
+            "female-hum-classical",
+            22_050,
+            sung(
+                female
+                    .clone()
+                    .phone(Phone::Hum)
+                    .vowel_set(VowelSet::Classical),
+                440.0,
+                300,
+            ),
+        ),
+        (
+            "male-formants-own-f3",
+            22_050,
+            sung(male.clone().phone(Vowel::Formants(own)), 200.0, 300),
+        ),
+        (
+            "female-e-high-band",
+            44_100,
+            sung(
+                female
+                    .clone()
+                    .phone(Vowel::E)
+                    .preview(VoicePreview::default().high_band(true)),
+                659.26,
+                300,
+            ),
+        ),
+        (
+            "male-box-high",
+            22_050,
+            sung(
+                male.clone()
+                    .singer(cornered(Singer::male(), true))
+                    .phone(Vowel::O),
+                300.0,
+                300,
+            ),
+        ),
+        (
+            "female-u-seed-max",
+            22_050,
+            sung(female.clone().phone(Vowel::U), 392.0, 300).seed(u64::MAX),
+        ),
+        (
+            "male-i-approach-200ms",
+            22_050,
+            sung(
+                male.phone(Vowel::I).approach_for(Micros::from_millis(200)),
+                164.81,
+                400,
+            ),
+        ),
+        (
+            "female-a-vibrato-half",
+            22_050,
+            sung(female.vibrato(0.5), 523.25, 400),
+        ),
+    ]
+}
+
+/// The revision guard: chiff's own sound of each guarded note, hashed on
+/// the fixtures' platform, changes only with [`revision`] of the voice,
+/// and with it the file is written anew.
+#[test]
+fn keeps_its_sound_within_a_revision() {
+    if !BIT_EXACT {
+        return;
+    }
+    let now = revision(InstrumentKind::Voice);
+    let written: String = guarded()
+        .into_iter()
+        .map(|(name, rate, note)| {
+            format!("{now} {name} {:016x}\n", fnv(&render(note, rate).unwrap()))
+        })
+        .collect();
+    let kept: String = fields(HASHES).map(|line| line.join(" ") + "\n").collect();
+    assert!(
+        kept == written,
+        "the voice sounds otherwise or its revision changed: raise revision(Voice) \
+         with its sound and write hashes.txt anew, its lines:\n{written}"
+    );
+}

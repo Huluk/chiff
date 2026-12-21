@@ -58,10 +58,6 @@ fn glide_at(span: &Span, ratio: f64, seconds: f64) -> f64 {
 
 /// The frequency at `seconds` into a tone at `frequency` that glides
 /// through `steps`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for moving formants, not yet ported")
-)]
 pub(crate) fn frequency_at(frequency: f64, steps: &[PitchStep], seconds: f64) -> f64 {
     let Some(last) = steps.last() else {
         return frequency;
