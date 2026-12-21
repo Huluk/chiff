@@ -102,6 +102,17 @@ fn harmonics_are_read_about_the_held_middle_of_a_note() {
     assert_eq!(found.len(), 1, "{found:#?}");
     let second = found[0].harmonics[1];
     assert!(second.is_none_or(|l| l < -70.0), "{second:?}");
+
+    assert_eq!(notes::at_pitch(&x, RATE, &found[0], found[0].f0), found[0]);
+    let low = notes::at_pitch(&x, RATE, &found[0], 110.0);
+    assert_eq!(low.f0, 110.0);
+    assert_eq!(low.harmonics[1], Some(0.0));
+    assert!(
+        low.harmonics[0].is_none_or(|l| l < -40.0),
+        "{:?}",
+        low.harmonics
+    );
+    assert_eq!(low.start, found[0].start);
 }
 
 #[test]

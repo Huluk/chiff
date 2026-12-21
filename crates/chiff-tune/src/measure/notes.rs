@@ -5,6 +5,8 @@
 
 use std::f64::consts::SQRT_2;
 
+use serde::{Deserialize, Serialize};
+
 use super::pitch::{SearchRange, Track};
 use super::spectrum::Harmonics;
 use super::{cents, median, parabolic_offset};
@@ -28,7 +30,7 @@ pub const RANGE: SearchRange = SearchRange {
 };
 
 /// A held note and its measures.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Note {
     /// Where it starts, in seconds.
     pub start: f64,
@@ -113,13 +115,10 @@ pub fn notes(x: &[f64], rate: u32) -> Vec<Note> {
 
 fn measure(x: &[f64], track: &Track, begin: usize, end: usize, phrase_start: bool) -> Option<Note> {
     let (hz, hop, rate) = (&track.hz, track.hop, track.rate);
-    const TRIM: usize = 6;
     let (a, b) = (begin + TRIM, end - TRIM);
     let raw: Vec<f64> = hz[a..b].iter().flatten().copied().collect();
     let f0 = median(&raw)?;
-    let span = ((b - a) * hop).min((0.6 * f64::from(rate)).round() as usize);
-    let mid = ((a + b) / 2 * hop + 1024) as isize - (span / 2) as isize;
-    let spectrum = Harmonics::at(x, rate, mid, span, f0, TOP_HZ);
+    let spectrum = spectrum(x, rate, hop, a, b, f0);
     let (vibrato_cents, vibrato_rate, vibrato_delay_ms) = vibrato(hz, begin, a, b, f0);
     let (mut attack_ms, mut attack_slope_ms) = (None, None);
     if phrase_start {
@@ -142,6 +141,32 @@ fn measure(x: &[f64], track: &Track, begin: usize, end: usize, phrase_start: boo
         phrase_start,
         harmonics: spectrum.levels,
     })
+}
+
+/// `note` of `x` at `rate` Hz measured again as at `f0` (an octave
+/// corrected): its pitch, harmonic levels and noise; the rest as it was.
+pub fn at_pitch(x: &[f64], rate: u32, note: &Note, f0: f64) -> Note {
+    let hop = (HOP_S * f64::from(rate)).round() as usize;
+    let frames = |seconds: f64| (seconds * f64::from(rate) / hop as f64).round() as usize;
+    let begin = frames(note.start);
+    let end = begin + frames(note.length);
+    let a = begin + TRIM;
+    let spectrum = spectrum(x, rate, hop, a, end.saturating_sub(TRIM).max(a), f0);
+    Note {
+        f0,
+        noise_db: spectrum.noise_db,
+        harmonics: spectrum.levels,
+        ..note.clone()
+    }
+}
+
+const TRIM: usize = 6;
+
+/// The harmonics of frames `a` to `b` about their middle, at most 0.6 s.
+fn spectrum(x: &[f64], rate: u32, hop: usize, a: usize, b: usize, f0: f64) -> Harmonics {
+    let span = ((b - a) * hop).min((0.6 * f64::from(rate)).round() as usize);
+    let mid = ((a + b) / 2 * hop + 1024) as isize - (span / 2) as isize;
+    Harmonics::at(x, rate, mid, span, f0, TOP_HZ)
 }
 
 /// The first frame of the voiced run that holds `begin`.
