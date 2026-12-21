@@ -2,7 +2,7 @@
 
 use core::f64::consts::{PI, SQRT_2};
 
-use super::{FAST_CONTROL_RATE, Swing, smooth_noise, sway_at};
+use super::{FAST_CONTROL_RATE, Section, Swing, smooth_noise, sway_at};
 use super::{LN10_PER_20, PULSE_HIGH, PULSE_LOW, band_noise, held_points, of_unit_power};
 use crate::math;
 use crate::random::{Random, seed_for};
@@ -325,32 +325,6 @@ pub(super) fn gated_breath(
         );
     }
     out
-}
-
-/// A biquad's state as [`filter_in_place`] runs it, one sample at a time.
-struct Section {
-    filter: Biquad,
-    state: [f64; 4],
-}
-
-impl From<Biquad> for Section {
-    fn from(filter: Biquad) -> Section {
-        Section {
-            filter,
-            state: [0.0; 4],
-        }
-    }
-}
-
-impl Section {
-    /// The filter's output for `x`, the next sample.
-    fn pass(&mut self, x: f64) -> f64 {
-        let Biquad { b0, b1, b2, a1, a2 } = self.filter;
-        let [x1, x2, y1, y2] = self.state;
-        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-        self.state = [x, x1, y, y1];
-        y
-    }
 }
 
 /// The phase of a fundamental at `frequency`, bent by `bend` at each

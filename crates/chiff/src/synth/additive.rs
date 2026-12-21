@@ -3,7 +3,7 @@
 
 use core::f64::consts::{LN_2, LN_10, PI, SQRT_2};
 
-use super::filters::{butterworth, filter_in_place};
+use super::filters::{Biquad, butterworth};
 use super::loudness::{MAX_PEAK, note_loudness_gain_of};
 use super::{rise, white_noise};
 use crate::math;
@@ -421,6 +421,33 @@ fn with_breath(mut tone: Vec<f64>, breath: &[f64]) -> Vec<f64> {
     tone
 }
 
+/// A biquad's state as [`filter_in_place`](super::filters::filter_in_place)
+/// runs it, one sample at a time.
+pub(super) struct Section {
+    filter: Biquad,
+    state: [f64; 4],
+}
+
+impl From<Biquad> for Section {
+    fn from(filter: Biquad) -> Section {
+        Section {
+            filter,
+            state: [0.0; 4],
+        }
+    }
+}
+
+impl Section {
+    /// The filter's output for `x`, the next sample.
+    pub(super) fn pass(&mut self, x: f64) -> f64 {
+        let Biquad { b0, b1, b2, a1, a2 } = self.filter;
+        let [x1, x2, y1, y2] = self.state;
+        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        self.state = [x, x1, y, y1];
+        y
+    }
+}
+
 /// Smooth random values between −1 and 1 at `sample_rate`, heading for a
 /// new one about `rate` times a second.
 fn smooth_noise(length: usize, sample_rate: u32, seed: i64, rate: f64) -> Vec<f64> {
@@ -462,8 +489,11 @@ fn band_noise(
         sample_rate,
         false,
     );
-    for filter in [high_pass, high_pass, low_pass, low_pass] {
-        filter_in_place(filter, &mut noise);
+    let mut sections = [high_pass, high_pass, low_pass, low_pass].map(Section::from);
+    for value in &mut noise {
+        *value = sections
+            .iter_mut()
+            .fold(*value, |x, section| section.pass(x));
     }
     let rms = rms_of(&noise, measured.min(length));
     if rms == 0.0 {
