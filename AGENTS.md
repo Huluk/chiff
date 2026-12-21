@@ -18,3 +18,8 @@
   --all-targets -- -D warnings` with the default features and again with
   `--all-features`, `cargo test --workspace --all-features` (the organ
   of `chiff-c` is a feature).
+- Pull request descriptions start with "What a library user notices":
+  what someone calling chiff (Rust or C) meets differently: sound
+  (bit-identical or not), interface, error codes, `chiff.h`,
+  compatibility; "Nothing" where so. Tontreffer only where it is the
+  reference or starts using the change.
