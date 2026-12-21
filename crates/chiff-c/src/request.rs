@@ -16,9 +16,21 @@ use chiff::{
 };
 use serde::{Deserialize, Deserializer};
 
+/// A sound to render; with `start_only`, a note of which only the start
+/// is rendered.
+pub(crate) struct Request {
+    pub(crate) sound: Sound,
+    pub(crate) start_only: bool,
+}
+
 /// Reads a sound from its JSON request.
-pub(crate) fn parse(json: &str) -> Result<Sound, serde_json::Error> {
-    serde_json::from_str::<SoundJson>(json).map(Sound::from)
+pub(crate) fn parse(json: &str) -> Result<Request, serde_json::Error> {
+    let sound = serde_json::from_str::<SoundJson>(json)?;
+    let start_only = matches!(&sound, SoundJson::Note(note) if note.start_only);
+    Ok(Request {
+        sound: sound.into(),
+        start_only,
+    })
 }
 
 #[derive(Deserialize)]
@@ -40,6 +52,11 @@ struct NoteJson {
     seed: u64,
     #[serde(default)]
     onset: OnsetJson,
+    /// Undocumented, outside the promises of the interface: renders only
+    /// the start of a flute's or a clarinet's note, as Tontreffer caches
+    /// it (`chiff::Renderer::__render_start`).
+    #[serde(default)]
+    start_only: bool,
 }
 
 #[derive(Deserialize, Default)]
@@ -614,6 +631,11 @@ impl From<PhoneJson> for Phone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sound of a request; `start_only` is checked in `lib.rs`.
+    fn parse(json: &str) -> Result<Sound, serde_json::Error> {
+        super::parse(json).map(|request| request.sound)
+    }
 
     #[test]
     fn reads_every_field_and_the_setters_defaults() {

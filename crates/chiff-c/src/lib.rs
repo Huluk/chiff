@@ -11,7 +11,7 @@ use std::ffi::{CStr, c_char, c_int};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
-use chiff::{Data, Error, Renderer};
+use chiff::{Data, Error, Renderer, Sound};
 
 mod request;
 
@@ -189,9 +189,13 @@ fn render(json: &CStr, sample_rate: u32, data: Data) -> Result<Vec<f32>, Failure
     let json = json
         .to_str()
         .map_err(|e| Failure(CHIFF_ERROR_INVALID_UTF8, e.to_string()))?;
-    let sound = request::parse(json).map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, e.to_string()))?;
+    let request = request::parse(json).map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, e.to_string()))?;
     let samples = Renderer::new(sample_rate)
-        .and_then(|renderer| renderer.with_data(data).render(&sound))
+        .map(|renderer| renderer.with_data(data))
+        .and_then(|mut renderer| match &request.sound {
+            Sound::Note(note) if request.start_only => renderer.__render_start(note),
+            sound => renderer.render(sound),
+        })
         .map_err(|e| Failure(code_of(&e), e.to_string()))?;
     Ok(samples.samples)
 }
@@ -513,6 +517,47 @@ mod tests {
                 chiff_free(ptr::null_mut());
             }
         }
+    }
+
+    #[test]
+    fn renders_only_the_start_of_a_wind_note_if_asked() {
+        let bits = |s: &[f32]| s.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        let mut renderer = Renderer::new(24_000).unwrap();
+        for (name, instrument) in [
+            ("clarinet", Instrument::Clarinet(chiff::Clarinet::default())),
+            ("flute", Instrument::Flute(chiff::Flute::default())),
+        ] {
+            let note = Note::new(instrument, 440.0, Micros(600_000)).onset(chiff::Onset::Tongued {
+                attack_fraction: 0.5,
+            });
+            let start = renderer.__render_start(&note).unwrap().samples;
+            let whole = renderer.render(&Sound::Note(note)).unwrap().samples;
+            assert_ne!(bits(&start), bits(&whole), "{name}");
+            for (start_only, expected) in [("true", &start), ("false", &whole)] {
+                let json = format!(
+                    "{{\"note\": {{\"instrument\": {{\"{name}\": {{}}}}, \"hz\": 440,
+                        \"length\": 600000, \"onset\": {{\"tongued\": {{\"attack_fraction\": 0.5}}}},
+                        \"start_only\": {start_only}}}}}"
+                );
+                let (status, mut out) = render_c(&CString::new(json).unwrap(), 24_000);
+                assert_eq!(status, CHIFF_OK);
+                // SAFETY: a successful render's samples and length.
+                let got = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
+                assert_eq!(bits(got), bits(expected), "{name} {start_only}");
+                // SAFETY: what the render put there.
+                unsafe { chiff_free(&mut out) };
+            }
+        }
+        let none = c"{\"note\": {\"instrument\": {\"flute\": {}}, \"hz\": 440,
+            \"length\": 1, \"start_only\": true}}";
+        let (status, mut out) = render_c(none, 24_000);
+        assert_eq!(status, CHIFF_OK);
+        assert!(out.samples.is_null() && out.len == 0);
+        // SAFETY: what the render put there.
+        unsafe { chiff_free(&mut out) };
+        let piano = c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440,
+            \"length\": 30000, \"start_only\": true}}";
+        assert_eq!(render_c(piano, 24_000).0, CHIFF_ERROR_UNSUPPORTED);
     }
 
     #[test]

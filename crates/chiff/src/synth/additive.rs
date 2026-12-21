@@ -139,8 +139,10 @@ pub(crate) enum Breath<'a> {
 /// note loudness, its peak at most −1 dBFS. With `reference`, it is
 /// measured as if it were that long, and rendered that long at least, so
 /// a longer tone begins as a shorter one does. With `start_only`, a tone
-/// shorter than its reference is made as the start of one that long, cut
-/// off at its end with no release and no tail.
+/// is made as the start of a longer one, cut off at its end with no
+/// release and no tail, and measured as that longer one is; one shorter
+/// than its reference is made only as long as it is, its levels over the
+/// reference estimated from there.
 ///
 /// Harmonic n starts at `phases[n - 1]`, if given, else at 0. `ratios`,
 /// if given, sets entry n of `harmonics` to sound at `ratios[n]` times
@@ -254,6 +256,10 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         None => length,
         Some(_) => length.max(measured + samples_for(PAST_REFERENCE, rate) as usize),
     };
+    debug_assert!(
+        !tone.start_only || tone.reference.is_some(),
+        "the start of a tone is measured over its reference"
+    );
     let short = tone.start_only && length < measured;
     values.clear();
     values.resize(total, 0.0);
@@ -521,11 +527,11 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         both
     };
     let output = match tone.reference {
-        None => ended(core::mem::take(values), length, short),
-        Some(_) => ended(values[..length].to_vec(), length, short),
+        None => ended(core::mem::take(values), length, tone.start_only),
+        Some(_) => ended(values[..length].to_vec(), length, tone.start_only),
     };
     let measured_tone;
-    let heard = if length == measured {
+    let heard = if length == measured && !tone.start_only {
         &output
     } else {
         measured_tone = ended(values[..measured].to_vec(), measured, false);

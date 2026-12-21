@@ -316,6 +316,22 @@ impl Renderer {
         }
     }
 
+    /// Renders only the start of `note`, a flute's or a clarinet's, as a
+    /// run keeps a tongued note that goes on: made as the start of a
+    /// longer note and cut at its length, with no release and no tail;
+    /// other instruments are `Unsupported` as tongued. For Tontreffer's
+    /// cache of such starts; outside semver, it may change in any
+    /// release.
+    #[doc(hidden)]
+    pub fn __render_start(&mut self, note: &Note) -> Result<Samples, Error> {
+        let mut samples = Vec::new();
+        self.render_wind_note(note, true, &mut samples)?;
+        Ok(Samples {
+            sample_rate: self.sample_rate,
+            samples,
+        })
+    }
+
     /// The organ's stops, if given, for a registration of any stops.
     fn organ_stops(&self, organ: crate::instrument::Organ) -> Result<&'static OrganStops, Error> {
         let stops = self.data.organ.ok_or(Error::MissingData(DataSet::Organ))?;
@@ -907,6 +923,54 @@ mod tests {
             Err(Error::InvalidPitch { hz, at: Some(1) }) if hz.is_nan()
         ));
         assert_eq!(out, [0.5]);
+    }
+
+    #[test]
+    fn renders_the_start_of_a_wind_note_only() {
+        let mut renderer = Renderer::new(24_000).unwrap();
+        let tongued = Onset::Tongued {
+            attack_fraction: 0.5,
+        };
+        let rms = |samples: &[f32]| {
+            let power: f64 = samples.iter().map(|&x| f64::from(x) * f64::from(x)).sum();
+            (power / samples.len() as f64).sqrt()
+        };
+        let flute = Instrument::Flute(Flute::default());
+        let clarinet = Instrument::Clarinet(crate::instrument::Clarinet::default());
+        for (instrument, millis) in [
+            (&flute, 600),
+            (&clarinet, 600),
+            (&flute, 1500),
+            (&clarinet, 2000),
+        ] {
+            let note = Note::new(instrument.clone(), 440.0, Micros::from_millis(millis))
+                .seed(3)
+                .onset(tongued);
+            let start = renderer.__render_start(&note).unwrap().samples;
+            let whole = renderer.render(&Sound::Note(note.clone())).unwrap().samples;
+            let length = 24 * millis as usize;
+            assert_eq!(start.len(), length, "{note:?}");
+            assert_ne!(start[..], whole[..length], "{note:?}");
+            let (before, end) = (&start[length - 2400..length - 2160], &start[length - 240..]);
+            assert!(rms(end) > 0.5 * rms(before), "{note:?}");
+            let none = Note {
+                length: Micros(1),
+                ..note
+            };
+            assert_eq!(
+                renderer.__render_start(&none).unwrap().samples,
+                [],
+                "{none:?}"
+            );
+        }
+        let piano = Note::new(Instrument::Piano(Piano::default()), 440.0, Micros(1));
+        assert_eq!(
+            renderer.__render_start(&piano),
+            Err(Error::Unsupported {
+                instrument: InstrumentKind::Piano,
+                what: Capability::Tongued,
+            })
+        );
     }
 
     #[test]
