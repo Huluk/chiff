@@ -148,41 +148,8 @@ impl Renderer {
                         out,
                     ))
                 }
-                Instrument::Flute(ref flute) => {
-                    check_flute(flute)?;
-                    self.check_note(note)?;
-                    let share = match note.onset {
-                        Onset::Tongued { attack_fraction } => attack_fraction,
-                        _ => 1.0,
-                    };
-                    Ok(flute::render_note(
-                        note.hz,
-                        note.length,
-                        flute,
-                        share,
-                        false,
-                        note.seed as i64,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
-                }
-                Instrument::Clarinet(_) => {
-                    self.check_note(note)?;
-                    let share = match note.onset {
-                        Onset::Tongued { attack_fraction } => attack_fraction,
-                        _ => 1.0,
-                    };
-                    Ok(clarinet::render_note(
-                        note.hz,
-                        note.length,
-                        share,
-                        false,
-                        note.seed as i64,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
+                Instrument::Flute(_) | Instrument::Clarinet(_) => {
+                    self.render_wind_note(note, false, out)
                 }
                 Instrument::Guitar(ref instrument) => {
                     self.check_note(note)?;
@@ -356,6 +323,52 @@ impl Renderer {
             return Err(Error::InvalidRegistration);
         }
         Ok(stops)
+    }
+
+    /// Appends the flute's or the clarinet's `note`, with `start_only` as
+    /// the start of a longer note, cut at its length with no release or
+    /// tail; other instruments are `Unsupported` as tongued.
+    fn render_wind_note(
+        &mut self,
+        note: &Note,
+        start_only: bool,
+        out: &mut Vec<f32>,
+    ) -> Result<usize, Error> {
+        let share = match note.onset {
+            Onset::Tongued { attack_fraction } => attack_fraction,
+            _ => 1.0,
+        };
+        match note.instrument {
+            Instrument::Flute(ref flute) => {
+                check_flute(flute)?;
+                self.check_note(note)?;
+                Ok(flute::render_note(
+                    note.hz,
+                    note.length,
+                    flute,
+                    share,
+                    start_only,
+                    note.seed as i64,
+                    self.sample_rate,
+                    &mut self.scratch,
+                    out,
+                ))
+            }
+            Instrument::Clarinet(_) => {
+                self.check_note(note)?;
+                Ok(clarinet::render_note(
+                    note.hz,
+                    note.length,
+                    share,
+                    start_only,
+                    note.seed as i64,
+                    self.sample_rate,
+                    &mut self.scratch,
+                    out,
+                ))
+            }
+            _ => Err(unsupported(&note.instrument, Capability::Tongued)),
+        }
     }
 
     /// Whether `sound`, a note or a chord, can be rendered, as
