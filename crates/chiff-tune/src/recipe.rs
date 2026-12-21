@@ -31,6 +31,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// A table of tuned values as named numbers, for comparing and keeping.
 pub trait Fields {
@@ -39,8 +40,8 @@ pub trait Fields {
     fn fields(&self) -> Vec<(String, f64)>;
 }
 
-/// One instrument's recipe.
-pub trait Recipe {
+/// One instrument's recipe; its files are measured on several threads.
+pub trait Recipe: Sync {
     /// Its name: its folder in `tuning/` and in the cache.
     const NAME: &'static str;
     /// The instrument tuned, for its `revision` in the generated header.
@@ -50,7 +51,7 @@ pub trait Recipe {
     /// The generated file, from the repository's root.
     const OUTPUT: &'static str;
     /// What is measured on one file.
-    type Measured: Serialize + DeserializeOwned;
+    type Measured: Serialize + DeserializeOwned + Send;
     /// The tunable fields.
     type Tuned: Fields;
 
@@ -356,10 +357,13 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
             cache: &ws.cache,
         };
         let before = stored.rows.len();
-        for row in &m.rows {
+        let measured = each(&m.rows, |row| {
             cache::verify(&ws.cache, m, [row])?;
             let file = ws.cache.file(&m.corpus, row);
-            if let Some(value) = recipe.measure(&file, row, &corpus)? {
+            recipe.measure(&file, row, &corpus)
+        });
+        for (row, value) in m.rows.iter().zip(measured) {
+            if let Some(value) = value? {
                 for mut line in recipe.lines(&value, row) {
                     if line.len() > columns.len() {
                         return fail(format!(
@@ -408,6 +412,45 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
         fs::write(&path, table).map_err(io_at(&path))?;
     }
     Ok(text)
+}
+
+/// `f` of each of `items`, in their order, on as many threads as the
+/// machine runs at once. After an error no item is started: the results
+/// then stop short, and an error is among them.
+fn each<T: Sync, U: Send, E: Send>(
+    items: &[T],
+    f: impl Fn(&T) -> std::result::Result<U, E> + Sync,
+) -> Vec<std::result::Result<U, E>> {
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let next = AtomicUsize::new(0);
+    let failed = AtomicBool::new(false);
+    let mut done: Vec<_> = std::thread::scope(|s| {
+        let threads: Vec<_> = (0..workers.min(items.len()))
+            .map(|_| {
+                s.spawn(|| {
+                    let mut mine = Vec::new();
+                    while !failed.load(Ordering::Relaxed) {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(item) = items.get(i) else {
+                            break;
+                        };
+                        let result = f(item);
+                        if result.is_err() {
+                            failed.store(true, Ordering::Relaxed);
+                        }
+                        mine.push((i, result));
+                    }
+                    mine
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .flat_map(|t| t.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    });
+    done.sort_by_key(|(i, _)| *i);
+    done.into_iter().map(|(_, u)| u).collect()
 }
 
 fn load_measured<M: DeserializeOwned>(
@@ -750,6 +793,24 @@ mod tests {
             "measured before the note"
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn each_stops_after_an_error() {
+        let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let names: Vec<String> = (0..8 * workers + 8).map(|i| format!("f{i}")).collect();
+        let started = AtomicUsize::new(0);
+        let results = each(&names, |name| {
+            started.fetch_add(1, Ordering::Relaxed);
+            if name == "f3" || name == "f6" {
+                return Err(name.clone());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            Ok(())
+        });
+        assert_eq!(results.iter().find_map(|r| r.clone().err()).unwrap(), "f3");
+        assert_eq!(results.len(), started.load(Ordering::Relaxed));
+        assert!(results.len() < names.len());
     }
 
     struct Table(Vec<(&'static str, f64)>);
