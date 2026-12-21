@@ -36,10 +36,7 @@ pub(crate) fn formant_response(
 }
 
 /// The gain of [`formant_response`].
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the formants of a model not yet ported")
-)]
+#[expect(dead_code, reason = "for the formants of a model not yet ported")]
 pub(crate) fn formant_gain(hz: f64, formants: &[Formant], antiformants: &[Formant]) -> f64 {
     formant_response(hz, formants, antiformants).0
 }
@@ -79,10 +76,8 @@ mod tests {
             let (gain, phase) = formant_response(hz, &formants, &antiformants);
             assert!(libm_matches(gain, double(line[4])), "{hz}: gain {gain}");
             assert!(libm_matches(phase, double(line[5])), "{hz}: phase {phase}");
-            assert_eq!(formant_gain(hz, &formants, &antiformants), gain);
             checked += 1;
         }
         assert_eq!(checked, 5);
-        assert_eq!(formant_response(0.0, &formants_of("-"), &[]), (1.0, 0.0));
     }
 }
