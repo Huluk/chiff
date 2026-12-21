@@ -4,8 +4,9 @@ use crate::{
 };
 
 const FLUTE: &str = include_str!("fixtures.txt");
+const VIBRATO: &str = include_str!("vibrato.txt");
 
-fn flute(sound: &str) -> Instrument {
+fn flute(sound: &str, vibrato: Option<f64>) -> Instrument {
     let sound = match sound {
         "blend" => FluteSound::Blend,
         "bass" => FluteSound::Only(FluteKind::Bass),
@@ -14,11 +15,16 @@ fn flute(sound: &str) -> Instrument {
         "piccolo" => FluteSound::Only(FluteKind::Piccolo),
         other => panic!("unknown sound {other}"),
     };
-    Instrument::Flute(Flute::default().sound(sound))
+    let flute = Flute::default().sound(sound);
+    Instrument::Flute(match vibrato {
+        Some(share) => flute.vibrato(share),
+        None => flute,
+    })
 }
 
-/// The sound of a fixture line and where its samples start.
-fn sound_of(line: &[&str]) -> (u32, Sound, usize) {
+/// The sound of a fixture line played with `vibrato`, the default if
+/// none, and where its samples start.
+fn sound_of(line: &[&str], vibrato: Option<f64>) -> (u32, Sound, usize) {
     let rate = int(line[1]) as u32;
     match line[0] {
         "note" => {
@@ -30,9 +36,13 @@ fn sound_of(line: &[&str]) -> (u32, Sound, usize) {
                     attack_fraction: share,
                 }
             };
-            let note = Note::new(flute(line[5]), double(line[2]), Micros(int(line[3])))
-                .seed(line[4].parse().unwrap())
-                .onset(onset);
+            let note = Note::new(
+                flute(line[5], vibrato),
+                double(line[2]),
+                Micros(int(line[3])),
+            )
+            .seed(line[4].parse().unwrap())
+            .onset(onset);
             (rate, Sound::Note(note), 7)
         }
         "run" => {
@@ -47,34 +57,57 @@ fn sound_of(line: &[&str]) -> (u32, Sound, usize) {
                     }
                 })
                 .collect();
-            let run = Run::new(flute(line[3]), steps).seed(line[2].parse().unwrap());
+            let run = Run::new(flute(line[3], vibrato), steps).seed(line[2].parse().unwrap());
             (rate, Sound::Run(run), 5)
         }
         other => panic!("unknown line {other}"),
     }
 }
 
-/// Bit for bit against Tontreffer on the fixtures' platform (named in
-/// their header). Elsewhere each sample of the lines stored in full is
-/// within 2^-20 of Tontreffer's, and the hashed lines are skipped.
-#[test]
-fn sounds_as_dart() {
+/// Renders the lines of `fixtures`, each led by its vibrato's share if
+/// `led`, else at the default, and returns how many it checked and
+/// where they missed: bit for bit
+/// against Tontreffer on the fixtures' platform (named in their header).
+/// Elsewhere each sample of the lines stored in full is within 2^-20 of
+/// Tontreffer's, and the hashed lines are skipped.
+fn check(fixtures: &str, led: bool) -> (usize, Vec<String>) {
     let mut checked = 0;
     let mut misses = Vec::new();
-    for line in fields(FLUTE) {
-        let (rate, sound, from) = sound_of(&line);
+    for fields in fields(fixtures) {
+        let (vibrato, line) = match led {
+            false => (None, &fields[..]),
+            true => (Some(double(fields[0])), &fields[1..]),
+        };
+        let (rate, sound, from) = sound_of(line, vibrato);
         let kind = line[from];
         if !BIT_EXACT && kind != "full" {
             continue;
         }
         let got = Renderer::new(rate).unwrap().render(&sound).unwrap().samples;
         if let Some(miss) = sound_miss(&got, kind, &line[from + 1..]) {
-            misses.push(format!("{}: {miss}", line[..from].join(" ")));
+            misses.push(format!("{}: {miss}", fields[..from + 1].join(" ")));
         }
         checked += 1;
     }
+    (checked, misses)
+}
+
+#[test]
+fn sounds_as_dart() {
+    let (checked, misses) = check(FLUTE, false);
     assert!(misses.is_empty(), "{}", misses.join("\n"));
     assert_eq!(checked, if BIT_EXACT { 76 } else { 8 });
+}
+
+/// Notes and runs at shares of the strong vibrato, Tontreffer's levels
+/// and one between, blended and alone, tongued, short and long, as
+/// Tontreffer plays them; the strong one, the default, is in
+/// `fixtures.txt`.
+#[test]
+fn vibrates_as_dart() {
+    let (checked, misses) = check(VIBRATO, true);
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_eq!(checked, if BIT_EXACT { 69 } else { 0 });
 }
 
 /// Joins beyond Tontreffer's runs: an explicit join stands for what Auto

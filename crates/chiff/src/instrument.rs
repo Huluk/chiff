@@ -315,11 +315,11 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         InstrumentKind::PlainTone
         | InstrumentKind::Piano
         | InstrumentKind::Harp
-        | InstrumentKind::Flute
         | InstrumentKind::Guitar
         | InstrumentKind::Harpsichord
         | InstrumentKind::Claves
         | InstrumentKind::Metronome => 1,
+        InstrumentKind::Flute => 2,
         InstrumentKind::Clarinet => 0,
     }
 }
@@ -380,9 +380,8 @@ mod tests {
             );
             assert_eq!(
                 revision(kind),
-                u32::from(
-                    plain_tone || piano || harp || flute || guitar || harpsichord || percussion
-                ),
+                u32::from(plain_tone || piano || harp || guitar || harpsichord || percussion)
+                    + 2 * u32::from(flute),
                 "{kind:?}"
             );
             for what in capabilities {

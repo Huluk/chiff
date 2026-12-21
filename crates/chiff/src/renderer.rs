@@ -146,7 +146,7 @@ impl Renderer {
                     Ok(flute::render_note(
                         note.hz,
                         note.length,
-                        flute.sound,
+                        flute,
                         share,
                         false,
                         note.seed as i64,
@@ -186,7 +186,7 @@ impl Renderer {
                     self.check_run(run)?;
                     Ok(flute::run::render(
                         &run.steps,
-                        flute.sound,
+                        flute,
                         run.seed as i64,
                         self.sample_rate,
                         &mut self.scratch,

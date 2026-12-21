@@ -43,7 +43,7 @@ extern "C" {
 #define CHIFF_ERROR_OTHER 14
 /* An accent's boost_db that is not finite, or above 48 dB. */
 #define CHIFF_ERROR_INVALID_BOOST 15
-/* A flute's vibrato not in 0..=1. */
+/* A flute's vibrato not in 0..=1 (NaN included). */
 #define CHIFF_ERROR_INVALID_VIBRATO 16
 
 /* Measured data for the renderer. None exists yet: pass NULL. */

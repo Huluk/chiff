@@ -6,7 +6,7 @@
 //! attack as its start going on as the note of its own attack, a slurred
 //! note crossfading from the one before.
 
-use crate::instrument::FluteSound;
+use crate::instrument::Flute;
 use crate::math::{self, note_of};
 use crate::renderer::Scratch;
 use crate::signal::peak_of;
@@ -100,17 +100,17 @@ fn key(hz: f64, share: f64) -> Key {
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, as
-/// `sound` plays it, its random parts drawn from `seed`; returns how
+/// `flute` plays it, its random parts drawn from `seed`; returns how
 /// many samples it appended.
 pub(crate) fn render(
     steps: &[Step],
-    sound: FluteSound,
+    flute: &Flute,
     seed: i64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    let alone = alone(sound);
+    let alone = alone(flute.sound);
     let mut notes = Vec::new();
     let mut at = Micros(0);
     for step in steps {
@@ -224,10 +224,11 @@ pub(crate) fn render(
         };
         let mut samples = Vec::new();
         // parity: 42
+        // parity: 44
         render_note(
             hz,
             length,
-            sound,
+            flute,
             share,
             start_only,
             seed,

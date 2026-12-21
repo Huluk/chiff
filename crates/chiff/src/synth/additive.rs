@@ -1,7 +1,7 @@
 //! Additive tones. A tone may flutter, its partials pulse and set in
 //! one after another, and its breath ([`breath`]) follow it.
 
-use core::f64::consts::{LN_10, PI, SQRT_2};
+use core::f64::consts::{LN_2, LN_10, PI, SQRT_2};
 
 use super::filters::{butterworth, filter_in_place};
 use super::loudness::{MAX_PEAK, note_loudness_gain_of};
@@ -14,6 +14,39 @@ use crate::time::{Micros, samples_for};
 mod breath;
 
 pub(crate) use breath::{BreathOnset, GatedBreath};
+
+/// A vibrato: the pitch swings by up to `cents` at `rate` Hz from the
+/// tone's start, fading in over `fade_in` after `delay`.
+pub(crate) struct Swing {
+    pub(crate) cents: f64,
+    pub(crate) rate: f64,
+    pub(crate) delay: Micros,
+    pub(crate) fade_in: Micros,
+}
+
+/// Where `swing` is from −1 to 1 at `seconds` into the tone, fading in
+/// after its delay.
+pub(super) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
+    let since = seconds - swing.delay.0 as f64 / 1e6;
+    if since < 0.0 {
+        return 0.0;
+    }
+    let fade_in = swing.fade_in.0 as f64 / 1e6;
+    let depth = if since < fade_in {
+        rise(since / fade_in)
+    } else {
+        1.0
+    };
+    depth * math::sin(2.0 * PI * swing.rate * seconds)
+}
+
+/// The pitch of a tone swinging by up to `cents` as `sway` goes, as
+/// shifts of its frequency by that fraction per sample.
+fn bend_of(cents: f64, sway: &[f64]) -> Vec<f64> {
+    sway.iter()
+        .map(|&at| math::exp(cents * at * LN2_PER_CENT) - 1.0)
+        .collect()
+}
 
 /// Rate in Hz of the control points of a partial's level without
 /// envelopes.
@@ -39,6 +72,9 @@ const PULSE_HIGH: f64 = 8.0;
 /// Natural log of 10 over 20: dB to a natural exponent.
 const LN10_PER_20: f64 = LN_10 / 20.0;
 
+/// Natural log of 2 over 1200: cents to a natural exponent.
+const LN2_PER_CENT: f64 = LN_2 / 1200.0;
+
 /// Samples between control points at `sample_rate`.
 fn control_step(sample_rate: u32) -> usize {
     (f64::from(sample_rate) / f64::from(TONE_CONTROL_RATE)).round() as usize
@@ -53,10 +89,10 @@ pub(crate) struct Envelopes {
 }
 
 /// How the harmonics of a tone move slowly: harmonic n swells by
-/// `db_per_cent[n - 1]` dB per cent of a vibrato's pitch (none is played)
-/// and wanders at random from 1.5 to 8 Hz by `wander[n - 1]` dB peak to
-/// peak, each on its own course, those beyond a list as its last. Each
-/// keeps its mean power while the note is held.
+/// `db_per_cent[n - 1]` dB per cent of a vibrato's pitch and wanders at
+/// random from 1.5 to 8 Hz by `wander[n - 1]` dB peak to peak, each on its
+/// own course, those beyond a list as its last. Each keeps its mean power
+/// while the note is held.
 pub(crate) struct PartialPulsing {
     pub(crate) db_per_cent: Vec<f64>,
     pub(crate) wander: Vec<f64>,
@@ -78,8 +114,9 @@ pub(crate) struct FastFlutter {
 ///
 /// Each harmonic wavers in level by up to `flutter` a few times a second;
 /// `fast_flutter` roughens each, `pulsing` moves each slowly and
-/// `envelopes` shape each. `breath` adds noise and makes the tone longer
-/// by its tail. `seed` gives all that is random another course.
+/// `envelopes` shape each. The pitch swings with `vibrato`, if given.
+/// `breath` adds noise and makes the tone longer by its tail. `seed` gives
+/// all that is random another course.
 ///
 /// The tone is normalised to `peak`, or with `at_note_loudness` set to
 /// note loudness, its peak at most −1 dBFS. With `reference`, it is
@@ -100,6 +137,7 @@ pub(crate) struct Tone<'a> {
     pub(crate) pulsing: Option<PartialPulsing>,
     pub(crate) envelopes: Option<Envelopes>,
     pub(crate) breath: Option<GatedBreath>,
+    pub(crate) vibrato: Option<Swing>,
     pub(crate) seed: i64,
     pub(crate) reference: Option<Micros>,
     pub(crate) at_note_loudness: bool,
@@ -128,6 +166,7 @@ impl<'a> Tone<'a> {
             pulsing: None,
             envelopes: None,
             breath: None,
+            vibrato: None,
             seed: 0,
             reference: None,
             at_note_loudness: false,
@@ -154,6 +193,18 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let short = tone.start_only && length < measured;
     values.clear();
     values.resize(total, 0.0);
+    let vibrato = tone
+        .vibrato
+        .as_ref()
+        .filter(|vibrato| vibrato.cents != 0.0 && total > 0);
+    let sway: Option<Vec<f64>> = vibrato.map(|vibrato| {
+        (0..total)
+            .map(|i| sway_at(vibrato, i as f64 / f64::from(rate)))
+            .collect()
+    });
+    let bend = vibrato
+        .zip(sway.as_deref())
+        .map(|(vibrato, sway)| bend_of(vibrato.cents, sway));
     let fine = tone
         .fast_flutter
         .as_ref()
@@ -169,6 +220,15 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let points = total / step + 2;
     let measured_points = measured / step + 2;
     let control_rate = (f64::from(rate) / step as f64).round() as u32;
+    // parity: 45
+    let control_cents: Option<Vec<f64>> = match (vibrato, &sway, &tone.pulsing) {
+        (Some(vibrato), Some(sway), Some(_)) => Some(
+            (0..points)
+                .map(|j| vibrato.cents * sway[(j * step).min(total - 1)])
+                .collect(),
+        ),
+        _ => None,
+    };
     let loudest = tone
         .harmonics
         .iter()
@@ -194,6 +254,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             Some(pulsing) if amplitude != 0.0 => Some(pulsed_level(
                 pulsing,
                 index,
+                control_cents.as_deref(),
                 points,
                 measured_points,
                 control_rate,
@@ -223,7 +284,16 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     match &tone.fast_flutter {
         None => {
             let gains: Vec<Option<&[f64]>> = gains.iter().map(Option::as_deref).collect();
-            add_partials(values, rate, frequency, &audible, None, None, &gains, step);
+            add_partials(
+                values,
+                rate,
+                frequency,
+                &audible,
+                bend.as_deref(),
+                None,
+                &gains,
+                step,
+            );
         }
         Some(fast) => {
             let (sines, cosines) = flutter_fast(
@@ -236,7 +306,15 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 control_rate,
                 noted,
             );
-            add_quadrature_partials(values, rate, frequency, &sines, &cosines, step);
+            add_quadrature_partials(
+                values,
+                rate,
+                frequency,
+                bend.as_deref(),
+                &sines,
+                &cosines,
+                step,
+            );
         }
     }
     let open = gated.map(|breath| {
@@ -251,6 +329,8 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             breath,
             measured,
             tone.attack,
+            bend.as_deref(),
+            tone.vibrato.as_ref(),
             swell
                 .as_ref()
                 .map(|(power, step)| (power.as_slice(), *step)),
@@ -411,11 +491,13 @@ fn partial_gains(
 /// The level of harmonic `index` + 1 as `pulsing` moves it, at `points`
 /// control points at `control_rate`: its wander drawn from `seed`, as
 /// loud over the first `measured` points as anywhere, at a mean power of
-/// 1 over the points of `held`. No vibrato: the swell has no pitch to
-/// follow.
+/// 1 over the points of `held`, swelling with `cents`, the vibrato's
+/// offset at each point, if given.
+#[allow(clippy::too_many_arguments)]
 fn pulsed_level(
     pulsing: &PartialPulsing,
     index: usize,
+    cents: Option<&[f64]>,
     points: usize,
     measured: usize,
     control_rate: u32,
@@ -435,8 +517,8 @@ fn pulsed_level(
         .then(|| band_noise(points, control_rate, seed, PULSE_LOW, PULSE_HIGH, measured));
     let mut level: Vec<f64> = (0..points)
         .map(|j| {
-            // parity: 7
-            let db = swell * 0.0 + spread * random.as_ref().map_or(0.0, |r| r[j]);
+            let db = swell * cents.map_or(0.0, |cents| cents[j])
+                + spread * random.as_ref().map_or(0.0, |r| r[j]);
             math::exp(db * LN10_PER_20)
         })
         .collect();
@@ -636,12 +718,14 @@ fn flutter_fast(
 /// Adds partials n + 1 of `hz` given by their sine and cosine parts,
 /// `sines[n]` and `cosines[n]`, one per `step` samples, linearly
 /// interpolated in between, to `into`; those at or above Nyquist left
-/// out. As [`add_partials`], four samples side by side.
+/// out. `bend` shifts the frequency by that fraction per sample. As
+/// [`add_partials`], four samples side by side.
 // parity: 7
 fn add_quadrature_partials(
     into: &mut [f64],
     sample_rate: u32,
     hz: f64,
+    bend: Option<&[f64]>,
     sines: &[Option<Vec<f64>>],
     cosines: &[Option<Vec<f64>>],
     step: usize,
@@ -665,8 +749,11 @@ fn add_quadrature_partials(
     let mut cosine_slope = vec![0.0; count];
     let omega = 2.0 * PI * hz / rate;
     let length = into.len();
-    let after = |phase: f64| {
-        let next = phase + omega;
+    let after = |phase: f64, i: usize| {
+        let next = match bend {
+            None => phase + omega,
+            Some(bend) => phase + omega * (1.0 + bend[i]),
+        };
         if next > PI { next - 2.0 * PI } else { next }
     };
     let mut phase = 0.0;
@@ -686,10 +773,10 @@ fn add_quadrature_partials(
             let width = 4.min(to - i);
             let samples = width as f64;
             let p0 = phase;
-            let p1 = after(p0);
-            let p2 = if width > 1 { after(p1) } else { p1 };
-            let p3 = if width > 2 { after(p2) } else { p2 };
-            phase = if width > 3 { after(p3) } else { p3 };
+            let p1 = after(p0, i);
+            let p2 = if width > 1 { after(p1, i + 1) } else { p1 };
+            let p3 = if width > 2 { after(p2, i + 2) } else { p2 };
+            phase = if width > 3 { after(p3, i + 3) } else { p3 };
             let (k0, k1) = (2.0 * math::cos(p0), 2.0 * math::cos(p1));
             let (k2, k3) = (2.0 * math::cos(p2), 2.0 * math::cos(p3));
             let (mut s0, mut s1) = (math::sin(p0), math::sin(p1));

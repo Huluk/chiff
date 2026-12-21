@@ -1,19 +1,19 @@
 //! The flute: Tontreffer's `synth/flute.dart` (`pulsedFlute`, the flute
 //! the app plays), an additive tone of the bass, alto and concert flute
 //! and the piccolo, blended by pitch or one alone, with its breath, at
-//! note loudness; played without vibrato, as Tontreffer's default
-//! `SoundStyle`. Its runs are in [`run`].
+//! note loudness, with the vibrato asked for (Tontreffer's
+//! `SoundStyle.vibrato`). Its runs are in [`run`].
 
 use core::f64::consts::PI;
 
 use crate::FluteKind;
-use crate::instrument::FluteSound;
+use crate::instrument::{Flute, FluteSound};
 use crate::math::{self, note_of};
 use crate::renderer::Scratch;
 use crate::signal::{amplitude_db, from_db};
 use crate::synth::additive::{
-    BreathOnset, FastFlutter, GatedBreath, PartialPulsing, Tone, bloom_band, bloom_envelopes,
-    synthesize_tone,
+    BreathOnset, FastFlutter, GatedBreath, PartialPulsing, Swing, Tone, bloom_band,
+    bloom_envelopes, synthesize_tone,
 };
 use crate::synth::curve::{Curve, HarmonicCurve, SILENT, curve_at, harmonic_curve_at};
 use crate::time::Micros;
@@ -21,13 +21,16 @@ use crate::time::Micros;
 pub(crate) mod run;
 
 /// A kind of flute, as recorded: its harmonics in dB by note, its attack
-/// (`speech`) and the delay of its overtones (`bloom`) in ms by note, and
-/// its breath: the low band's lowest Hz, and the high band's strength and
-/// the depth of its bursts against the concert flute's.
+/// (`speech`) and the delay of its overtones (`bloom`) in ms by note, a
+/// strong vibrato's depth in cents and rate in Hz, and its breath: the
+/// low band's lowest Hz, and the high band's strength and the depth of
+/// its bursts against the concert flute's.
 struct Kind {
     harmonics: &'static HarmonicCurve,
     speech: &'static Curve,
     bloom: &'static Curve,
+    vibrato_cents: f64,
+    vibrato_rate: f64,
     low_cut: f64,
     air: f64,
     ticks: f64,
@@ -169,6 +172,8 @@ const BASS: Kind = Kind {
     harmonics: BASS_HARMONICS,
     speech: BASS_SPEECH,
     bloom: BASS_BLOOM,
+    vibrato_cents: 17.0,
+    vibrato_rate: 4.5,
     low_cut: 400.0,
     air: 0.15,
     ticks: 0.4,
@@ -178,6 +183,8 @@ const ALTO: Kind = Kind {
     harmonics: ALTO_HARMONICS,
     speech: ALTO_SPEECH,
     bloom: ALTO_BLOOM,
+    vibrato_cents: 17.0,
+    vibrato_rate: 4.6,
     low_cut: 700.0,
     air: 0.7,
     ticks: 1.0,
@@ -187,6 +194,8 @@ const CONCERT: Kind = Kind {
     harmonics: CONCERT_HARMONICS,
     speech: CONCERT_SPEECH,
     bloom: CONCERT_BLOOM,
+    vibrato_cents: 12.5,
+    vibrato_rate: 4.7,
     low_cut: 1000.0,
     air: 1.0,
     ticks: 1.0,
@@ -196,6 +205,8 @@ const PICCOLO: Kind = Kind {
     harmonics: PICCOLO_HARMONICS,
     speech: PICCOLO_SPEECH,
     bloom: PICCOLO_BLOOM,
+    vibrato_cents: 5.6,
+    vibrato_rate: 5.3,
     low_cut: 1500.0,
     air: 0.5,
     ticks: 0.3,
@@ -221,10 +232,21 @@ fn kind(kind: FluteKind) -> &'static Kind {
     }
 }
 
-/// The depth of a strong vibrato in cents, and of the vibrato chiff plays:
-/// none.
+/// The depth of a strong vibrato in cents, as Tontreffer's `Vibrato`
+/// gives it for a voice; the flute plays a share of its strong vibrato,
+/// a depth's share of this.
 const STRONG_VIBRATO: f64 = 70.0;
-const VIBRATO: f64 = 0.0;
+
+/// The depth in cents of Tontreffer's `Vibrato` for `share` of the
+/// strong one: its light 15 and medium 40 at 15/70 and 40/70, exactly.
+fn vibrato_cents(share: f64) -> f64 {
+    share * STRONG_VIBRATO
+}
+
+/// A vibrato sets in this long after the note starts, and grows over as
+/// long again.
+const VIBRATO_DELAY: Micros = Micros(300_000);
+const VIBRATO_FADE_IN: Micros = Micros(300_000);
 
 /// How the harmonics swell with a vibrato in dB per cent, see
 /// [`PartialPulsing`]: up to E4 the first by 0.05 dB per cent, the second
@@ -398,10 +420,21 @@ fn rows_at(note: f64, rows: &PartialRows) -> Vec<f64> {
         .collect()
 }
 
-/// `steady` with the vibrato chiff plays a share of the way to `strong`,
-/// the share its depth of a strong one: none, so `steady`.
-fn by_vibrato(steady: f64, strong: f64) -> f64 {
-    steady + VIBRATO / STRONG_VIBRATO * (strong - steady)
+/// `steady` with a vibrato `cents` deep a share of the way to `strong`,
+/// the share its depth of a strong one.
+fn by_vibrato(cents: f64, steady: f64, strong: f64) -> f64 {
+    steady + cents / STRONG_VIBRATO * (strong - steady)
+}
+
+/// The flute's vibrato at `hz` when `cents` deep, a strong one as the
+/// kinds playing there play it, or `alone`.
+fn vibrato_at(hz: f64, cents: f64, alone: Option<FluteKind>) -> Swing {
+    Swing {
+        cents: cents / STRONG_VIBRATO * mean(hz, |k| k.vibrato_cents, alone),
+        rate: mean(hz, |k| k.vibrato_rate, alone),
+        delay: VIBRATO_DELAY,
+        fade_in: VIBRATO_FADE_IN,
+    }
 }
 
 /// Harmonics of the flute at `hz`, those of the kinds playing there
@@ -428,9 +461,9 @@ fn harmonics_at(hz: f64, alone: Option<FluteKind>) -> Vec<f64> {
         .collect()
 }
 
-/// How the flute's harmonics move slowly at `hz`, the same for every
-/// kind.
-fn pulsing_at(hz: f64) -> PartialPulsing {
+/// How the flute's harmonics move slowly at `hz` with a vibrato `cents`
+/// deep, the same for every kind.
+fn pulsing_at(hz: f64, cents: f64) -> PartialPulsing {
     let note = note_of(hz);
     let steady = rows_at(note, STEADY_WANDER);
     let strong = rows_at(note, WANDER);
@@ -439,7 +472,7 @@ fn pulsing_at(hz: f64) -> PartialPulsing {
         wander: steady
             .iter()
             .zip(&strong)
-            .map(|(&steady, &strong)| by_vibrato(steady, strong))
+            .map(|(&steady, &strong)| by_vibrato(cents, steady, strong))
             .collect(),
     }
 }
@@ -467,11 +500,11 @@ fn fast_flutter_at(hz: f64) -> FastFlutter {
 
 /// The breath against the tone at `hz`, as heard fitting: 38 dB below the
 /// tone at C4 with a strong vibrato and 46 dB without, falling by 3 dB per
-/// octave below, growing by up to 16 dB above C6 to B6; never above
-/// [`BREATH_CAP`].
-fn breath_level(hz: f64) -> f64 {
+/// octave below, growing by up to 16 dB above C6 to B6, a vibrato
+/// `cents` deep a share of the way; never above [`BREATH_CAP`].
+fn breath_level(hz: f64, cents: f64) -> f64 {
     let heard = 0.5
-        * (0.01 + 0.015 * VIBRATO / STRONG_VIBRATO)
+        * (0.01 + 0.015 * cents / STRONG_VIBRATO)
         * math::sqrt(math::min(1.0, hz / 261.63))
         * from_db(16.0 * ((note_of(hz) - 84.0) / 11.0).clamp(0.0, 1.0));
     math::min(heard, from_db(BREATH_CAP))
@@ -479,11 +512,12 @@ fn breath_level(hz: f64) -> f64 {
 
 /// Breath of the flute at `hz`: from 1 to 3 kHz as the recorded flutes',
 /// the bass and alto flute's from lower, the piccolo's from higher, with
-/// air up to 10 kHz bursting once per period; of `alone` if given.
-fn breath_at(hz: f64, alone: Option<FluteKind>) -> GatedBreath {
+/// air up to 10 kHz bursting once per period, with a vibrato `cents`
+/// deep; of `alone` if given.
+fn breath_at(hz: f64, cents: f64, alone: Option<FluteKind>) -> GatedBreath {
     let note = note_of(hz);
     GatedBreath {
-        level: breath_level(hz),
+        level: breath_level(hz, cents),
         low_cut: geometric_mean(hz, |k| k.low_cut, alone),
         pulse: LOW_PULSE,
         air: mean(hz, |k| k.air, alone) * along(note, AIR),
@@ -492,7 +526,7 @@ fn breath_at(hz: f64, alone: Option<FluteKind>) -> GatedBreath {
         gate_width: GATE_WIDTH,
         puff: along(note, PUFF),
         high_puff: along(note, HIGH_PUFF),
-        wander: by_vibrato(STEADY_BREATH_WANDER, BREATH_WANDER),
+        wander: by_vibrato(cents, STEADY_BREATH_WANDER, BREATH_WANDER),
         colour: COLOUR,
         db_per_cent: BREATH_DB_PER_CENT.to_vec(),
         tail: TAIL,
@@ -526,7 +560,7 @@ pub(crate) fn alone(sound: FluteSound) -> Option<FluteKind> {
 }
 
 /// Appends the flute's note at `hz`, `length` long and 70 ms longer by
-/// its breath, to `out` at `rate`, played as `sound` says, its attack
+/// its breath, to `out` at `rate`, played as `flute` says, its attack
 /// and the delay of its overtones `share` of its own; with `start_only`
 /// the start of a longer note, cut at `length` with no release or tail.
 /// Returns how many samples it appended.
@@ -534,7 +568,7 @@ pub(crate) fn alone(sound: FluteSound) -> Option<FluteKind> {
 pub(crate) fn render_note(
     hz: f64,
     length: Micros,
-    sound: FluteSound,
+    flute: &Flute,
     share: f64,
     start_only: bool,
     seed: i64,
@@ -543,7 +577,8 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    let alone = alone(sound);
+    let alone = alone(flute.sound);
+    let cents = vibrato_cents(flute.vibrato);
     let partials = harmonics_at(hz, alone);
     let own = attack_at(hz, alone);
     let envelopes = bloom_envelopes(
@@ -563,9 +598,10 @@ pub(crate) fn render_note(
         release: RELEASE,
         flutter: FLUTTER,
         fast_flutter: Some(fast_flutter_at(hz)),
-        pulsing: Some(pulsing_at(hz)),
+        pulsing: Some(pulsing_at(hz, cents)),
         envelopes: Some(envelopes),
-        breath: Some(breath_at(hz, alone)),
+        breath: Some(breath_at(hz, cents, alone)),
+        vibrato: Some(vibrato_at(hz, cents, alone)),
         seed,
         reference: Some(REFERENCE),
         at_note_loudness: true,
