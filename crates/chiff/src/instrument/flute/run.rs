@@ -4,6 +4,7 @@
 //! has it.
 
 use crate::instrument::Flute;
+use crate::pitch::Key;
 use crate::renderer::Scratch;
 use crate::sound::Step;
 use crate::synth::run::{self, Articulation};
@@ -29,9 +30,9 @@ const ARTICULATION: Articulation = Articulation {
     tongued_crossfade: Micros(50_000),
     slur_limit: Micros(120_000),
     slur_crossfades: &[
-        (0, Micros(70_000), Micros(100_000), Micros(70_000)),
-        (72, Micros(80_000), Micros(100_000), Micros(70_000)),
-        (84, Micros(110_000), Micros(120_000), Micros(60_000)),
+        (Key::Cm1, Micros(70_000), Micros(100_000), Micros(70_000)),
+        (Key::C5, Micros(80_000), Micros(100_000), Micros(70_000)),
+        (Key::C6, Micros(110_000), Micros(120_000), Micros(60_000)),
     ],
     // parity: 40
     shortest_layer: Micros(1_600_000),

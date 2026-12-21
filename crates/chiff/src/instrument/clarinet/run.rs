@@ -3,6 +3,7 @@
 //! (`instrument/articulation.dart`), played as [`crate::synth::run`]
 //! has it.
 
+use crate::pitch::Key;
 use crate::renderer::Scratch;
 use crate::sound::Step;
 use crate::synth::run::{self, Articulation};
@@ -31,8 +32,8 @@ const ARTICULATION: Articulation = Articulation {
     tongued_crossfade: Micros(50_000),
     slur_limit: Micros(120_000),
     slur_crossfades: &[
-        (0, Micros(20_000), Micros(30_000), Micros(20_000)),
-        (69, Micros(50_000), Micros(40_000), Micros(40_000)),
+        (Key::Cm1, Micros(20_000), Micros(30_000), Micros(20_000)),
+        (Key::A4, Micros(50_000), Micros(40_000), Micros(40_000)),
     ],
     // parity: 61
     shortest_layer: Micros(1_500_000),

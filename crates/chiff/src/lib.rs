@@ -7,6 +7,8 @@ mod instrument;
 #[allow(dead_code)]
 mod math;
 #[allow(dead_code)]
+mod pitch;
+#[allow(dead_code)]
 mod random;
 mod renderer;
 mod signal;
@@ -31,3 +33,9 @@ pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };
 pub use time::{Micros, NotFinite};
+
+/// The pitch in Hz of the MIDI `note` at A4 = 440 Hz; for tests only.
+#[doc(hidden)]
+pub fn __hz_of_note(note: f64) -> f64 {
+    pitch::hz_of(note)
+}

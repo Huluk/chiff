@@ -5,9 +5,9 @@ use chiff::{
     Registration, Renderer, Run, Sound, Step,
 };
 
-fn hz(note: f64) -> f64 {
-    440.0 * 2f64.powf((note - 69.0) / 12.0)
-}
+use chiff::__hz_of_note as hz;
+
+const IN_COMPASS_HZ: f64 = 440.0;
 
 #[test]
 fn refuses_no_stops_then_keys_outside_its_compass() {
@@ -20,7 +20,7 @@ fn refuses_no_stops_then_keys_outside_its_compass() {
     };
     let refused = [
         note(empty, f64::NAN),
-        Sound::Note(Note::new(organ(empty), 440.0, Micros(1000)).onset(tongued)),
+        Sound::Note(Note::new(organ(empty), IN_COMPASS_HZ, Micros(1000)).onset(tongued)),
         Sound::Run(Run::new(
             organ(empty),
             vec![Step::note(f64::NAN, Micros(0))],
@@ -74,12 +74,12 @@ fn plays_notes_and_runs_only() {
     let tongued = Onset::Tongued {
         attack_fraction: 0.5,
     };
-    let a4 = Note::new(organ.clone(), 440.0, Micros(100_000));
+    let a4 = Note::new(organ.clone(), IN_COMPASS_HZ, Micros(100_000));
     assert_eq!(
         renderer.render(&Sound::Note(a4.onset(tongued))),
         unsupported(Capability::Tongued)
     );
-    let chord = Chord::new(organ.clone(), vec![440.0], Micros(100_000));
+    let chord = Chord::new(organ.clone(), vec![IN_COMPASS_HZ], Micros(100_000));
     assert_eq!(
         renderer.render(&Sound::Chord(chord)),
         unsupported(Capability::Chord)
@@ -89,7 +89,7 @@ fn plays_notes_and_runs_only() {
         (Join::Onset(tongued), Capability::Tongued),
     ] {
         let steps = vec![
-            Step::note(440.0, Micros(100_000)),
+            Step::note(IN_COMPASS_HZ, Micros(100_000)),
             Step::joined(494.0, Micros(100_000), join),
         ];
         assert_eq!(

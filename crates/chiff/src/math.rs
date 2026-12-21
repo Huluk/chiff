@@ -7,6 +7,8 @@
 // parity: 2
 use core::hint::black_box;
 
+use crate::pitch::{A4_HZ, A4_KEY};
+
 pub(crate) fn sin(x: f64) -> f64 {
     black_box(x).sin()
 }
@@ -118,10 +120,11 @@ pub(crate) fn min(a: f64, b: f64) -> f64 {
 }
 
 /// `hz` as a MIDI note at A4 = 440 Hz, fractions included: where fitted
-/// curves are read. Tontreffer's `noteOf`.
+/// curves are read. Tontreffer's `noteOf`; the inverse of
+/// [`crate::pitch::hz_of`].
 pub(crate) fn note_of(hz: f64) -> f64 {
     // parity: 7
-    69.0 + 12.0 * ln(hz / 440.0) / core::f64::consts::LN_2
+    f64::from(A4_KEY) + 12.0 * ln(hz / A4_HZ) / core::f64::consts::LN_2
 }
 
 #[cfg(test)]

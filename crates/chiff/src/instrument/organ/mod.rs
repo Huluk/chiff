@@ -4,6 +4,7 @@
 use core::ops::RangeInclusive;
 
 use crate::math::{self, note_of};
+use crate::pitch::Key;
 use crate::random::{Random, seed_for, seed_of};
 use crate::renderer::Scratch;
 use crate::signal::from_db;
@@ -48,7 +49,7 @@ impl Organ {
     /// F1 to C7. A pitch's key is the nearest MIDI note on the A4 = 440 Hz
     /// scale; a pitch whose key lies outside is
     /// [`crate::Error::InvalidPitch`].
-    pub const COMPASS: RangeInclusive<u8> = 29..=96;
+    pub const COMPASS: RangeInclusive<u8> = Key::F1.midi()..=Key::C7.midi();
 
     pub fn registration(self, registration: Registration) -> Organ {
         Organ {
