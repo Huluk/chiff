@@ -7,7 +7,7 @@ use super::{LN10_PER_20, PULSE_HIGH, PULSE_LOW, band_noise, held_points, of_unit
 use crate::math;
 use crate::random::{Random, seed_for};
 use crate::signal::{from_db, rms_of};
-use crate::synth::filters::{Biquad, butterworth, filter_in_place, one_pole_low_pass, resonator};
+use crate::synth::filters::{butterworth, filter_in_place, one_pole_low_pass, resonator};
 use crate::synth::{rise, white_noise};
 use crate::time::{Micros, samples_for};
 
@@ -236,7 +236,6 @@ pub(super) fn gated_breath(
         seed.wrapping_add(1),
     );
     let low_cut = breath.low_cut;
-    let sections = |filters: &[Biquad]| filters.iter().copied().map(Section::from).collect();
     let bands = Bands {
         gate: Gate {
             frequency,
@@ -244,17 +243,19 @@ pub(super) fn gated_breath(
             bend: bend.map(|bend| &bend[..length]),
             tables: gate_tables(breath),
         },
-        low: sections(&[
+        low: [
             butterworth(low_cut, sample_rate, true),
             butterworth(low_cut, sample_rate, true),
             butterworth(0.8 * low_cut, sample_rate, true),
             butterworth(below(2500.0), sample_rate, false),
             butterworth(below(4000.0), sample_rate, false),
-        ]),
-        high: sections(&[
+        ]
+        .map(Section::from),
+        high: [
             butterworth(below(4000.0), sample_rate, true),
             one_pole_low_pass(below(10_000.0), sample_rate),
-        ]),
+        ]
+        .map(Section::from),
         low_edges: [below(2000.0), below(1000.0)]
             .map(|edge| butterworth(edge, sample_rate, true).into()),
         high_edge: butterworth(below(8000.0), sample_rate, true).into(),
@@ -343,8 +344,8 @@ struct Gate<'a> {
 /// above its lower edge less the parts above, so they add up to the band.
 struct Bands<'a> {
     gate: Gate<'a>,
-    low: Vec<Section>,
-    high: Vec<Section>,
+    low: [Section; 5],
+    high: [Section; 2],
     low_edges: [Section; 2],
     high_edge: Section,
 }
@@ -354,6 +355,9 @@ impl Bands<'_> {
     /// `seed`: the parts of each, from the lowest, times `swells` and added
     /// up, the band times its `levels`, each one gain per `step` samples,
     /// linearly interpolated in between.
+    ///
+    /// Each filter takes its sample one step after the filter before it,
+    /// so that all of them work at once.
     fn render(
         mut self,
         made: usize,
@@ -376,55 +380,108 @@ impl Bands<'_> {
         let mut phase = 0.0;
         let mut low_band = vec![0.0; made];
         let mut high_band = vec![0.0; made];
-        let (mut from, mut j) = (0, 0);
-        while from < made {
-            let to = (from + step).min(made);
-            let slope_of = |gains: &[f64]| (gains[j + 1] - gains[j]) / step as f64;
-            let swell_slopes: [f64; 5] = core::array::from_fn(|b| slope_of(&swells[b]));
-            let mut swell: [f64; 5] = core::array::from_fn(|b| swells[b][j]);
-            let level_slopes = levels.map(slope_of);
-            let mut level = levels.map(|gains| gains[j]);
-            for i in from..to {
+        let mut ramps: Vec<Ramp> = swells.iter().map(|gains| Ramp::new(gains, step)).collect();
+        let (low_swells, high_swells) = ramps.split_at_mut(3);
+        let [mut low_level, mut high_level] = levels.map(|gains| Ramp::new(gains, step));
+        let low_stages = self.low.len();
+        let high_stages = self.high.len();
+        let mut low = [0.0; 5];
+        let mut high = [0.0; 2];
+        let (mut rest, mut top) = (0.0, 0.0);
+        let runs = |stage: usize, t: usize| stage <= t && t < made + stage;
+        for t in 0..made + low_stages + 1 {
+            if runs(low_stages + 1, t) {
+                let middle = self.low_edges[1].pass(rest);
+                let parts = [rest - middle, middle, top];
+                let mut swung = 0.0;
+                for (part, swell) in parts.into_iter().zip(low_swells.iter_mut()) {
+                    swung += part * swell.next();
+                }
+                low_band[t - low_stages - 1] = swung * low_level.next();
+            }
+            if runs(low_stages, t) {
+                let band = low[low_stages - 1];
+                top = self.low_edges[0].pass(band);
+                rest = band - top;
+            }
+            for k in (1..low_stages).rev() {
+                if runs(k, t) {
+                    low[k] = self.low[k].pass(low[k - 1]);
+                }
+            }
+            if runs(high_stages, t) {
+                let band = high[high_stages - 1];
+                let air = self.high_edge.pass(band);
+                let mut swung = 0.0;
+                for (part, swell) in [band - air, air].into_iter().zip(high_swells.iter_mut()) {
+                    swung += part * swell.next();
+                }
+                high_band[t - high_stages] = swung * high_level.next();
+            }
+            for k in (1..high_stages).rev() {
+                if runs(k, t) {
+                    high[k] = self.high[k].pass(high[k - 1]);
+                }
+            }
+            if t < made {
                 let at = (phase + PI) / turn * GATE_SIZE as f64;
                 let k = (at.floor() as usize).min(GATE_SIZE - 1);
                 let within = at - k as f64;
                 let white_low = low_noise.next_double() * 2.0 - 1.0;
                 let white_high = high_noise.next_double() * 2.0 - 1.0;
-                let mut low = white_low * (pulsed[k] + (pulsed[k + 1] - pulsed[k]) * within);
-                let mut high = white_high * (gated[k] + (gated[k + 1] - gated[k]) * within);
+                let gated_low = white_low * (pulsed[k] + (pulsed[k + 1] - pulsed[k]) * within);
+                let gated_high = white_high * (gated[k] + (gated[k + 1] - gated[k]) * within);
                 phase += match bend {
                     None => omega,
-                    Some(bend) => omega * (1.0 + bend[i.min(bend.len() - 1)]),
+                    Some(bend) => omega * (1.0 + bend[t.min(bend.len() - 1)]),
                 };
                 if phase > PI {
                     phase -= turn;
                 }
-                for section in &mut self.low {
-                    low = section.pass(low);
-                }
-                for section in &mut self.high {
-                    high = section.pass(high);
-                }
-                let top = self.low_edges[0].pass(low);
-                let rest = low - top;
-                let middle = self.low_edges[1].pass(rest);
-                let air = self.high_edge.pass(high);
-                let parts = [rest - middle, middle, top, high - air, air];
-                let mut swung = [0.0; 2];
-                for (b, part) in parts.into_iter().enumerate() {
-                    swung[usize::from(b >= 3)] += part * swell[b];
-                    swell[b] += swell_slopes[b];
-                }
-                low_band[i] = swung[0] * level[0];
-                high_band[i] = swung[1] * level[1];
-                for (level, slope) in level.iter_mut().zip(level_slopes) {
-                    *level += slope;
-                }
+                low[0] = self.low[0].pass(gated_low);
+                high[0] = self.high[0].pass(gated_high);
             }
-            from += step;
-            j += 1;
         }
         (low_band, high_band)
+    }
+}
+
+/// Gains one per `step` samples, linearly interpolated in between as
+/// [`ramp_in_place`] steps them, one sample after another.
+struct Ramp<'a> {
+    gains: &'a [f64],
+    step: usize,
+    next_point: usize,
+    left: usize,
+    gain: f64,
+    slope: f64,
+}
+
+impl Ramp<'_> {
+    fn new(gains: &[f64], step: usize) -> Ramp<'_> {
+        Ramp {
+            gains,
+            step,
+            next_point: 0,
+            left: 0,
+            gain: 0.0,
+            slope: 0.0,
+        }
+    }
+
+    /// The gain at the next sample.
+    fn next(&mut self) -> f64 {
+        if self.left == 0 {
+            let j = self.next_point;
+            self.gain = self.gains[j];
+            self.slope = (self.gains[j + 1] - self.gains[j]) / self.step as f64;
+            self.next_point += 1;
+            self.left = self.step;
+        }
+        let gain = self.gain;
+        self.gain += self.slope;
+        self.left -= 1;
+        gain
     }
 }
 
