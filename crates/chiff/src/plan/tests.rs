@@ -730,3 +730,61 @@ fn starts_at_a_rising_zero_crossing() {
         0
     );
 }
+
+/// Two renders of one key agree, bit for bit, up to where the shorter's
+/// coda begins: its last 80 ms, from the shortest a layer is rendered
+/// for on. Not on the plain tone and the clarinet, whose level is
+/// measured over the whole render.
+#[test]
+fn renders_of_a_key_agree_up_to_the_shorter_coda() {
+    let shortest = MIN_LAYER.0 / 1000;
+    let tongued = Onset::Tongued {
+        attack_fraction: 0.5,
+    };
+    let instruments = [
+        (piano(), Onset::Natural),
+        (Instrument::Harp(Harp::default()), Onset::Natural),
+        (guitar(), Onset::Natural),
+        (
+            Instrument::Guitar(Guitar::default().strings(crate::GuitarStrings::Nylon)),
+            Onset::Natural,
+        ),
+        (
+            Instrument::Harpsichord(Harpsichord::default()),
+            Onset::Natural,
+        ),
+        (Instrument::Flute(Flute::default()), Onset::Natural),
+        (Instrument::Flute(Flute::default()), tongued),
+    ];
+    for (rate, hz, chords) in [
+        (48_000, 82.4, false),
+        (48_000, 110.0, true),
+        (44_100, 440.0, true),
+    ] {
+        let mut renderer = Renderer::new(rate).unwrap();
+        for (instrument, onset) in &instruments {
+            let note = |length| {
+                let note = Note::new(instrument.clone(), hz, ms(length));
+                Sound::Note(note.seed(3).onset(*onset))
+            };
+            let chord = |length| {
+                let hz = vec![196.0, 246.9, 293.7, 392.0];
+                Sound::Chord(crate::Chord::new(instrument.clone(), hz, ms(length)))
+            };
+            let mut sounds: Vec<&dyn Fn(i64) -> Sound> = vec![&note];
+            if chords && instrument.supports(Capability::Chord) {
+                sounds.push(&chord);
+            }
+            for sound in sounds {
+                let mut render = |length| renderer.render(&sound(length)).unwrap().samples;
+                let (a, b) = (render(shortest), render(1_600));
+                let shared = samples_for(ms(shortest - 80), rate) as usize;
+                assert_eq!(
+                    a[..shared],
+                    b[..shared],
+                    "{instrument:?} {onset:?} {rate} {hz}"
+                );
+            }
+        }
+    }
+}
