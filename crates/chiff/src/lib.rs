@@ -35,6 +35,15 @@ pub use sound::{
 };
 pub use time::{Micros, NotFinite};
 
+/// Hooks for the tuning recipes of `chiff-tune`: each tuned instrument's
+/// table of constants, the table it ships and a render taking a table.
+///
+/// Unstable and outside semver: only with the feature `tuning`, off by
+/// default, for the tuning crates of this repository; it may change in any
+/// release. Items come with each instrument's recipe.
+#[cfg(feature = "tuning")]
+pub mod tuning {}
+
 /// The pitch in Hz of the MIDI `note` at A4 = 440 Hz; for tests only.
 #[doc(hidden)]
 pub fn __hz_of_note(note: f64) -> f64 {
