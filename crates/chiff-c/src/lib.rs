@@ -11,7 +11,7 @@ use std::ffi::{CStr, c_char, c_int};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
-use chiff::{Data, Error, Renderer, Sound};
+use chiff::{Data, Error, InstrumentKind, Renderer, Sound, revision};
 
 mod request;
 
@@ -156,6 +156,47 @@ pub unsafe extern "C" fn chiff_render(
     // SAFETY: as above.
     unsafe { out.write(ChiffSamples { samples, len }) };
     CHIFF_OK
+}
+
+/// Each instrument by its name in a request.
+const KINDS: [(&str, InstrumentKind); 11] = [
+    ("plain_tone", InstrumentKind::PlainTone),
+    ("piano", InstrumentKind::Piano),
+    ("harp", InstrumentKind::Harp),
+    ("harpsichord", InstrumentKind::Harpsichord),
+    ("guitar", InstrumentKind::Guitar),
+    ("flute", InstrumentKind::Flute),
+    ("clarinet", InstrumentKind::Clarinet),
+    ("organ", InstrumentKind::Organ),
+    ("claves", InstrumentKind::Claves),
+    ("metronome", InstrumentKind::Metronome),
+    ("voice", InstrumentKind::Voice),
+];
+
+/// The revision of the model of the instrument named `kind` as in a
+/// request (`"flute"`), `chiff::revision`: raised whenever its sound
+/// changes, so that sounds a caller keeps can be keyed by it. 0 if
+/// `kind` is null or names no instrument, and for the organ in a build
+/// without the `organ` feature. Leaves the last error as it is.
+///
+/// # Safety
+///
+/// `kind` is null or points to a NUL-terminated string that stays
+/// unchanged during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_revision(kind: *const c_char) -> u32 {
+    if kind.is_null() {
+        return 0;
+    }
+    // SAFETY: not null, and NUL-terminated by the caller's promise.
+    let kind = unsafe { CStr::from_ptr(kind) };
+    KINDS
+        .iter()
+        .find(|(name, _)| name.as_bytes() == kind.to_bytes())
+        .map_or(0, |&(_, kind)| match kind {
+            InstrumentKind::Organ if cfg!(not(feature = "organ")) => 0,
+            kind => revision(kind),
+        })
 }
 
 /// The organ's stops as data for `chiff_render`, or null in a build
@@ -832,6 +873,45 @@ mod tests {
         }
         let table: BTreeMap<_, _> = CODES.iter().copied().collect();
         assert_eq!(defined, table);
+    }
+
+    #[test]
+    fn gives_the_revision_of_each_instrument_by_its_name_in_a_request() {
+        let unknown = c"{\"note\": {\"instrument\": {\"?\": {}}, \"hz\": 1, \"length\": 1}}";
+        render_c(unknown, 48_000);
+        let error = last_error();
+        let named: Vec<String> = KINDS.iter().map(|(name, _)| format!("`{name}`")).collect();
+        let listed = format!("expected one of {} at", named.join(", "));
+        assert!(error.contains(&listed), "{error}");
+        let organ = if cfg!(feature = "organ") { 1 } else { 0 };
+        for (name, expected) in [
+            (c"plain_tone", 1),
+            (c"piano", 1),
+            (c"harp", 1),
+            (c"harpsichord", 1),
+            (c"guitar", 1),
+            (c"flute", 2),
+            (c"clarinet", 1),
+            (c"organ", organ),
+            (c"claves", 1),
+            (c"metronome", 1),
+            (c"voice", 1),
+            (c"", 0),
+            (c"Flute", 0),
+            (c"flute ", 0),
+            (c"?", 0),
+            (c"\xff", 0),
+        ] {
+            // SAFETY: a NUL-terminated string.
+            assert_eq!(
+                unsafe { chiff_revision(name.as_ptr()) },
+                expected,
+                "{name:?}"
+            );
+        }
+        // SAFETY: null.
+        assert_eq!(unsafe { chiff_revision(ptr::null()) }, 0);
+        assert_eq!(last_error(), error);
     }
 
     #[test]

@@ -61,7 +61,7 @@ feature `tuning`: off by default, unstable and outside semver.
 `crates/chiff-c/`:
 
 - `src/lib.rs`: `chiff_render`, `chiff_last_error`, `chiff_free`,
-  `chiff_organ_data`; the error codes.
+  `chiff_organ_data`, `chiff_revision`; the error codes.
 - `src/request.rs`: the JSON request read into a `Sound`.
 - `include/chiff.h`: the header, written by hand.
 

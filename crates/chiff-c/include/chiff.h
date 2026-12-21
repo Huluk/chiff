@@ -111,6 +111,15 @@ size_t chiff_last_error(char *buf, size_t cap);
 const ChiffData *chiff_organ_data(void);
 
 /*
+ * The revision of the model of the instrument named kind as in a request
+ * ("flute", "plain_tone"): raised whenever its sound changes, so that
+ * sounds a caller keeps can be keyed by it. 0 if kind is NULL or names no
+ * instrument, and for the organ in a build without the organ feature.
+ * kind is NUL-terminated. Leaves the last error as it is.
+ */
+uint32_t chiff_revision(const char *kind);
+
+/*
  * Frees the samples chiff_render put into samples and sets it to hold
  * none. Does nothing if samples is NULL or holds none; then only its
  * samples field is read, so len may be left uninitialised.
