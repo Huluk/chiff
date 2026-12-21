@@ -142,6 +142,14 @@ impl TuningTable {
         }
         Ok(cents)
     }
+
+    /// Whether the table can tune: offsets finite.
+    pub(crate) fn check(&self) -> Result<(), Error> {
+        match &self.system {
+            System::Twelve(offsets) => check_offsets(offsets),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// The Hz of `key`, `cents` off equal temperament from A4 at

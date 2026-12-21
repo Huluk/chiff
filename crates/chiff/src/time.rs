@@ -72,6 +72,13 @@ pub(crate) fn samples_for(length: Micros, rate: u32) -> i64 {
     length.0.wrapping_mul(i64::from(rate)) / 1_000_000
 }
 
+/// The sample `time` falls on at `rate`, truncated, 0 for a time before
+/// 0: in wide arithmetic, so that it never wraps (below 2^61 for any
+/// time).
+pub(crate) fn sample_at(time: Micros, rate: u32) -> u64 {
+    (i128::from(time.0.max(0)) * i128::from(rate) / 1_000_000) as u64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -325,12 +325,18 @@ impl Instrument {
             (self.kind(), what),
             (InstrumentKind::PlainTone, Capability::Note)
                 | (InstrumentKind::Piano, Capability::Note)
-                | (InstrumentKind::Harp, Capability::Note | Capability::Chord)
+                | (
+                    InstrumentKind::Harp,
+                    Capability::Note | Capability::Chord | Capability::Strums
+                )
                 | (
                     InstrumentKind::Flute | InstrumentKind::Clarinet,
                     Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
                 )
-                | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
+                | (
+                    InstrumentKind::Guitar,
+                    Capability::Note | Capability::Chord | Capability::Strums
+                )
                 | (InstrumentKind::Harpsichord, Capability::Note)
                 | (
                     InstrumentKind::Voice,
@@ -430,8 +436,8 @@ mod tests {
             for what in capabilities {
                 let supported = match what {
                     Capability::Note => !percussion,
-                    Capability::Chord => harp || guitar,
-                    Capability::Line | Capability::Harmony | Capability::Strums => false,
+                    Capability::Chord | Capability::Strums => harp || guitar,
+                    Capability::Line | Capability::Harmony => false,
                     Capability::Run => wind || organ || voice,
                     Capability::Tongued => wind,
                     Capability::Slur => wind || voice,
