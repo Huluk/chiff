@@ -23,7 +23,7 @@ use super::{alone, attack_at, render_note};
 /// crossfade fitted to the AMT set's legato pairs below C5, C5–B5 and
 /// from C6. A note of its own attack is rendered 1.6 s long at least,
 /// Tontreffer's cache length.
-const ARTICULATION: Articulation = Articulation {
+pub(crate) const ARTICULATION: &Articulation = &Articulation {
     tongued_shares: &[0.3, 0.45],
     phrase_shares: &[0.3, 0.55, 1.0],
     tongued_start: Micros(500_000),
@@ -52,7 +52,7 @@ pub(crate) fn render(
     let alone = alone(flute.sound);
     run::render(
         steps,
-        &ARTICULATION,
+        ARTICULATION,
         rate,
         out,
         |hz| attack_at(hz, alone),

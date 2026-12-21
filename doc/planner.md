@@ -29,7 +29,19 @@ A harp playing C4, D4 and C4 again, each 400 ms, from 0, 0.5 and 1 s:
    samples from its `skip` on, `count` of them, times its gain, level
    and fade. Mix each part apart, then add the parts.
 
-The rustdoc of `Session` holds this example as code, run by
+A flute playing D5, then C5 twice, each 500 ms, one after another from
+0, 0.5 and 1 s, is `Texture::Line` of the same events on
+`Instrument::Flute(Flute::default())`. The flute plays a line as its
+runs: the first note with its own attack, the two that follow closely
+tongued, quicker, each the start of a note alone, so the repeated C5 is
+again one layer placed twice. Two layers: D5 of its own attack,
+rendered 580 ms and 70 ms of the flute's breath after it, 31 200
+samples; the start alone of C5, tongued at 0.45 of the flute's attack,
+550 ms, 26 400 samples, its id ending in `-t3fdccccccccccccd-start-s0`.
+Three placements, at samples 0, 24 000 and 48 000, each 24 000 samples
+(500 ms) at gain 1, its last 2 400 (50 ms) faded out.
+
+The rustdoc of `Session` holds both examples as code, run by
 `cargo test`.
 
 Level 2 of chiff, first stage: a `Session` plans a piece's `Part`s into
@@ -66,7 +78,7 @@ retuned.
 
 A `Part` is one performer's events (`PartNote`s and `PartChord`s,
 times in µs, in any order) on one instrument, in one texture. This
-version plans two:
+version plans three:
 
 - `Texture::Alone`: one note or chord on its own (no event: silence).
   A chord sounds as level 1 plays it on the harp and the guitar, and as
@@ -75,22 +87,28 @@ version plans two:
   of the accented pitch.
 - `Texture::Strums`: chords as strokes, on the harp and the guitar; a
   note is a stroke of one string.
+- `Texture::Line`: notes one after another, in the order they start,
+  on the plain tone, the piano, the harp, the harpsichord, the guitar,
+  the flute and the clarinet (see the rules below). A chord, or a note
+  starting before the one before it ends, is an `InvalidEvent` there.
 
-A note's `join` is `Join::Auto` (its instrument's own attack); on the
+A note's `join` is `Join::Auto` (its instrument's own attack, or in a
+line on the flute and the clarinet the attack their runs choose); on the
 flute and the clarinet `Join::Onset` starts it with that onset, a
 tongued one as level 1's `Onset::Tongued`, its attack fraction in
-its layer's id. `Join::Slur` needs a note before it and is `Unsupported`, as
-is any join but `Auto` elsewhere.
+its layer's id. `Join::Slur` is `Unsupported` in every texture for now
+(a line slurs where `Join::Auto` chooses to), as is any join but
+`Auto` on other instruments.
 
 A part is checked in a fixed order: the session; whether the instrument
 plays the texture (`Unsupported`, before the events, which mean nothing
 without it); each event in its order in `events`; then the part as a
 whole (the flute's vibrato, the part's gain).
 
-`Texture::Line` and `Texture::Harmony` are `Unsupported` on every
-instrument for now, as is any part on the claves or the metronome, and
-on the organ or the voice: their notes depend on their length from the
-start, so a layer rendered longer is not the shorter note.
+`Texture::Harmony` is `Unsupported` on every instrument for now, as is
+any part on the claves or the metronome, and on the organ or the voice:
+their notes depend on their length from the start, so a layer rendered
+longer is not the shorter note.
 `Part::time_scale`, `Part::sections` and the events' weights are kept
 for those textures and do not change a plan yet.
 
@@ -103,7 +121,8 @@ attack, the flute's kind and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, and the seed where the model uses
 one (not on the plain tone or the harp), and a note's tongued onset
-(none at an attack fraction of 1, which sounds as `Onset::Natural`).
+(none at an attack fraction of 1, which sounds as `Onset::Natural`)
+and, for the start alone of a tongued note in a line, `start`.
 Fields are apart by `-`, which none holds: two ids never print
 alike. `LayerId::as_str` gives the id in ASCII letters, digits, `-`
 and `_`; a chord's id grows with its notes and may be longer than the
@@ -116,7 +135,9 @@ that note's held length (up to where `Part::fade_out_at` cuts it) and
 a coda of 80 ms (the plain tone's 20 ms), at least the fade-out at the
 end of every render (80 ms; the plain tone's 20 ms, the clarinet's
 60 ms), and at least 580 ms but on the plain tone and the clarinet,
-which are rendered for their own length; at most 20 s. Its placements
+which are rendered for their own length (a clarinet note of its own
+attack in a line as its runs render it: 1.5 s, a longer one in whole
+seconds); at most 20 s. Its placements
 cut each note where it ends and fade it there, so the coda is not
 heard.
 
@@ -183,8 +204,32 @@ The rules of this version:
   on it are an `InvalidSpread`) and is silence: no layer, no
   placement.
 - Strokes that overlap add.
+- A line on the flute and the clarinet follows the rules of their runs
+  (level 1's `Run`), the same code: a gap between notes is a rest;
+  `Join::Auto` slurs a note of another pitch that starts where the one
+  before ends, either shorter than 120 ms, and tongues the others, with
+  the attack their length and a gap under 250 ms choose. A pitch has a
+  layer for each attack it speaks with: its own attack, or the start
+  alone of a quicker one (550 ms), which, where the note sounds into
+  their crossfade, goes on as the layer of its own attack: two
+  placements crossfading by glides over 50 ms from 500 ms. A slurred
+  note is read from a rising zero crossing within a period of its entry
+  (`Skip::RisingFrom`), rising in by a glide while the note before fades
+  out; one that goes on is read from its entry itself (`Skip::At`), its
+  start and the layer of its own attack from the same sample, so that
+  they crossfade in phase. A note fades out over 50 ms where it ends.
+- A line on the other instruments (Tontreffer's `SequenceRequest`):
+  each note is held to its end, on the piano, the harp, the harpsichord
+  and the guitar 60 ms into the next note (`legatoOverlap`) and through
+  a rest up to the next note; right before a repeat of its pitch it
+  stops 50 ms early, a quarter of its length where that is at most
+  100 ms; through a rest up to a repeat, 50 ms before it, whatever its
+  length; faded out by its release. A note that so sounds no sample
+  has no placement.
 - `Part::fade_out_at`: the part fades out linearly over 2 s and ends
-  there; sounds after it are dropped, those over it cut.
+  there; sounds after it are dropped, those over it cut, their layers
+  rendered only as long as they then sound (a 5 s plain tone faded out
+  from 0: 2.02 s).
 - Gains: the event's and the part's, in dB, at most 48 dB; the
   accent's boost on struck chords.
 - `Variation::Same` gives every sound the part's seed;
@@ -208,6 +253,44 @@ stretches.
 notes and chords, the Hz and gains of their layers and their mix:
 chiff's plans of the same events, mixed by the formula, match the strums
 whole and the notes and chords up to their release fade.
+
+A line on the flute or the clarinet mixed by the formula is level 1's
+`Run` of the same notes, bit for bit, but:
+
+- in the 50 ms where a tongued note crossfades into the layer of its
+  own attack: the run adds the two before rounding to f32, the formula
+  one after the other, at most one f32 ulp apart;
+- on the flute, where a note of its own attack sounds to within 80 ms
+  of the length the run renders it for (1.6 s, a longer one in whole
+  seconds), and below 65 Hz: the planner renders the flute for a note's
+  length (see "Longer renders of an id");
+- where a slurred note goes on: the run reads it from a zero crossing,
+  the plan from its entry, up to a period earlier.
+
+The run holds a loud mix to its peak limit, the plan leaves that to the
+caller.
+
+Known limits of this version:
+
+- `Join::Slur` stays `Unsupported` in a line (the owner's decision); a
+  line slurs where `Join::Auto` chooses to.
+- Notes of a line that overlap or start together are an
+  `InvalidEvent`: chords and voices are `Texture::Harmony`'s.
+- A line ignores the events' weights until accents by weight come.
+- `Part::time_scale` does not scale a line's slur limit (120 ms) or
+  phrase gap (250 ms).
+- Whether a tongued note's start goes on is decided for its pitch,
+  attack and seed together, by the longest of their notes, as the runs
+  do; a note of them that ends before the crossfade has no placement of
+  the layer of its own attack.
+- The 19.92 s cap is tested on what a note reads from its layer, not on
+  how long it is held: a slurred flute note held about 19.9 s may be
+  capped, and so skip its slur's fade-out.
+
+Later steps: `Texture::Harmony`; the C interface's plans; accents by
+weight; level 1's `Run` rendered through a plan and the formula, a step
+of its own, as it changes runs (by an ulp in their crossfades) against
+their parity with Tontreffer.
 
 Known deviations from the app, kept:
 

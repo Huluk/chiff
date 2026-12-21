@@ -60,7 +60,9 @@ A session and its parts are planned in this order
 3. Each event by its place in `events`: whether the texture takes it
    (`InvalidEvent`), its start, gain and weight, a note's join
    (`Unsupported`), its keys (`InvalidKey`), then the level-1 checks
-   of the sound it plays, their `at` naming the event.
+   of the sound it plays, their `at` naming the event; then, in a line,
+   the notes by start, one starting before the one before it ends
+   (`InvalidEvent`).
 4. The part as a whole: the instrument's options (`InvalidVibrato`),
    then the part's own gain (`InvalidGain` with `at: None`).
 
@@ -211,7 +213,7 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   instrument other than the voice, and for now `Phone::Hum` on a
   voice's step, or a vowel on a step of a voice that hums.
 
-- `Line`, `Harmony`: a part of that texture, on any instrument of this
+- `Harmony`: a part of that texture, on any instrument of this
   version;
 - `Strums`: a part of strums on an instrument without chords, e.g. the
   piano;
@@ -249,4 +251,5 @@ The C interface does not plan yet, so these have no code of their own.
   part's (`None`) not finite or above 48 dB.
 - `InvalidWeight { weight, at }`: a metric weight outside 0 to 1.
 - `InvalidEvent { at }`: an event the texture does not take: a second
-  event alone.
+  event alone; a chord in a line, or a note there that starts before the
+  one before it (by start) ends.

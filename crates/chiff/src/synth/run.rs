@@ -71,7 +71,7 @@ pub(crate) struct LineNote {
 
 impl LineNote {
     fn end(&self) -> Micros {
-        Micros(self.start.0 + self.length.0)
+        Micros(self.start.0.saturating_add(self.length.0))
     }
 }
 
@@ -107,7 +107,7 @@ pub(crate) struct RunLayer {
 /// `from` to `to`, going on as the layer `own` if given; read from its
 /// slur's `entry` (where its held level starts, a period to find a rising
 /// zero crossing in) where slurred to, rising from 0 over `glide`; its
-/// last `fade` faded out.
+/// last `fade` faded out; `sounds` the length of its layer it reads.
 pub(crate) struct RunNote {
     pub(crate) layer: usize,
     pub(crate) own: Option<usize>,
@@ -116,11 +116,12 @@ pub(crate) struct RunNote {
     pub(crate) entry: Option<(i64, i64)>,
     pub(crate) glide: Option<i64>,
     pub(crate) fade: i64,
+    pub(crate) sounds: Micros,
 }
 
 /// What a run of `notes` renders and where each sounds, `total` samples
-/// at `rate` long, as `articulation` plays it by an instrument whose own
-/// attack at a pitch is `attack_at`.
+/// at `rate` long, each read at most up to `until`, as `articulation`
+/// plays it by an instrument whose own attack at a pitch is `attack_at`.
 pub(crate) struct RunPlan {
     pub(crate) layers: Vec<RunLayer>,
     pub(crate) notes: Vec<RunNote>,
@@ -129,6 +130,7 @@ pub(crate) struct RunPlan {
 pub(crate) fn plan(
     notes: &[LineNote],
     total: i64,
+    until: Micros,
     articulation: &Articulation,
     rate: u32,
     attack_at: impl Fn(f64) -> Micros,
@@ -164,18 +166,19 @@ pub(crate) fn plan(
         (held, Micros((1e6 / hz).ceil() as i64))
     };
 
-    let mut longest: Vec<(Key, f64, f64, u64, Micros)> = Vec::new();
-    for (k, note) in notes.iter().enumerate() {
+    let sounds = |k: usize| {
         let (into, then) = joined(k);
         let read = into.map_or(0, |_| {
             let (from, within) = entry(k);
             from.0 + within.0
         });
-        let sounds = Micros(
-            then.map_or(note.end(), |join| join.out_to).0
-                - into.map_or(note.start, |join| join.in_from).0
-                + read,
-        );
+        let to = then.map_or(notes[k].end(), |join| join.out_to).min(until);
+        let from = into.map_or(notes[k].start, |join| join.in_from);
+        Micros(to.0.saturating_sub(from.0).max(0) + read)
+    };
+    let mut longest: Vec<(Key, f64, f64, u64, Micros)> = Vec::new();
+    for (k, note) in notes.iter().enumerate() {
+        let sounds = sounds(k);
         let at = key(note.hz, shares[k], note.seed);
         match longest.iter_mut().find(|(k, ..)| *k == at) {
             Some((.., before)) => {
@@ -232,7 +235,8 @@ pub(crate) fn plan(
         by_key.push((at, layer(hz, share, seed, sounds), going));
     }
 
-    let fade = samples_for(SEQUENCE_RELEASE, rate);
+    let samples = |time: Micros| (i128::from(time.0) * i128::from(rate) / 1_000_000) as i64;
+    let fade = samples(SEQUENCE_RELEASE);
     let notes = notes
         .iter()
         .enumerate()
@@ -244,16 +248,14 @@ pub(crate) fn plan(
             RunNote {
                 layer,
                 own,
-                from: samples_for(into.map_or(note.start, |join| join.in_from), rate),
-                to: total.min(samples_for(
-                    then.map_or(note.end(), |join| join.out_to),
-                    rate,
-                )),
-                entry: into.map(|_| (samples_for(held, rate), samples_for(within, rate))),
-                glide: into.map(|join| samples_for(Micros(join.in_to.0 - join.in_from.0), rate)),
+                from: samples(into.map_or(note.start, |join| join.in_from)),
+                to: total.min(samples(then.map_or(note.end(), |join| join.out_to))),
+                entry: into.map(|_| (samples(held), samples(within))),
+                glide: into.map(|join| samples(Micros(join.in_to.0 - join.in_from.0))),
                 fade: then.map_or(fade, |join| {
-                    samples_for(Micros(join.out_to.0 - join.out_from.0), rate)
+                    samples(Micros(join.out_to.0 - join.out_from.0))
                 }),
+                sounds: sounds(k),
             }
         })
         .collect();
@@ -296,18 +298,13 @@ pub(crate) fn render(
     if notes.is_empty() {
         return total;
     }
-    let plan = plan(&notes, total as i64, articulation, rate, attack_at);
+    let plan = plan(&notes, total as i64, at, articulation, rate, attack_at);
     let rendered: Vec<Vec<f32>> = plan
         .layers
         .iter()
         .map(|layer| {
             let (length, start_only) = if layer.share == 1.0 {
-                let length = if layer.sounds > articulation.shortest_layer {
-                    whole_seconds(layer.sounds)
-                } else {
-                    articulation.shortest_layer
-                };
-                (length, false)
+                (own_length(articulation, layer.sounds), false)
             } else {
                 (tongued_length(articulation), true)
             };
@@ -350,6 +347,15 @@ pub(crate) fn render(
     }
     hold_peak(mix);
     total
+}
+
+/// How long a note of its own attack that `sounds` is rendered.
+pub(crate) fn own_length(articulation: &Articulation, sounds: Micros) -> Micros {
+    if sounds > articulation.shortest_layer {
+        whole_seconds(sounds)
+    } else {
+        articulation.shortest_layer
+    }
 }
 
 /// How long the start alone of a tongued note is rendered.
@@ -441,7 +447,7 @@ fn slur_join(before: &LineNote, next: &LineNote, articulation: &Articulation) ->
                 next.length.0 as f64 / math::max(out_to, in_to),
             ),
     );
-    let at = |offset: f64| Micros(next.start.0 + (offset * scale).round() as i64);
+    let at = |offset: f64| Micros(next.start.0.saturating_add((offset * scale).round() as i64));
     SlurJoin {
         out_from: at(out_from),
         out_to: at(out_to),

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
 use crate::plan::layer::{Layer, LayerId, uses_seed};
+use crate::plan::line::{self, LineEvent};
 use crate::plan::part::{Event, Part, PartChord, Pitch, Texture, Variation};
 use crate::plan::placement::{PartFade, Placement, Skip};
 use crate::plan::{Plan, Session};
@@ -17,7 +18,7 @@ use crate::time::{Micros, sample_at};
 /// How long a note held for its length fades out where it ends: as a key
 /// let go on an instrument of several notes at once (Tontreffer's
 /// `legatoRelease`), else as a note of a line ends (`sequenceRelease`).
-fn release(kind: InstrumentKind) -> Micros {
+pub(crate) fn release(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::Piano
         | InstrumentKind::Harp
@@ -35,11 +36,11 @@ const STROKE_FADE: Micros = Micros(40_000);
 const PART_FADE: Micros = Micros(2_000_000);
 
 /// The longest a layer is rendered for: level 1's longest note.
-const MAX_LAYER: Micros = Micros(20_000_000);
+pub(crate) const MAX_LAYER: Micros = Micros(20_000_000);
 
 /// How long past a note's end a layer is rendered: as long as the
 /// instrument's own fade-out at the end of a render, or longer.
-fn coda(kind: InstrumentKind) -> Micros {
+pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::PlainTone => Micros(20_000),
         _ => Micros(80_000),
@@ -55,7 +56,7 @@ pub(crate) const MIN_LAYER: Micros = Micros(580_000);
 /// coda, so that the layer sounds unfaded to where the note is cut, at
 /// least [`MIN_LAYER`] (but on the plain tone and the clarinet, whose
 /// level is measured over their whole render), at most [`MAX_LAYER`].
-fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
+pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
     let length = held.0.saturating_add(coda(kind).0);
     let length = match kind {
         InstrumentKind::PlainTone | InstrumentKind::Clarinet => length,
@@ -90,12 +91,16 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
     }
     let checker = session.renderer();
     let mut sounding = Vec::new();
+    let mut line = Vec::new();
     for (at, event) in part.events.iter().enumerate() {
         if part.texture == Texture::Alone && at > 0 {
             return Err(Error::InvalidEvent { at });
         }
         let (start, gain_db, weight) = match event {
             Event::Note(note) => (note.start, note.gain_db, note.weight),
+            Event::Chord(_) if part.texture == Texture::Line => {
+                return Err(Error::InvalidEvent { at });
+            }
             Event::Chord(chord) => (chord.start, chord.gain_db, chord.weight),
         };
         if start.0 < 0 {
@@ -135,6 +140,18 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
                     )
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
+                if part.texture == Texture::Line {
+                    line.push(LineEvent {
+                        at,
+                        hz,
+                        start,
+                        length: note.length,
+                        join: note.join,
+                        seed,
+                        gain,
+                    });
+                    continue;
+                }
                 sounding.push(Sounding {
                     sound,
                     start,
@@ -176,6 +193,7 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
             }
         }
     }
+    let line = line::in_order(line)?;
     if let Instrument::Flute(flute) = instrument {
         check_flute(flute)?;
     }
@@ -196,6 +214,21 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
     });
     let kind = instrument.kind();
     let mut placed = Vec::new();
+    if part.texture == Texture::Line {
+        for (layer, mut p) in line::plan(instrument, &line, part_gain, rate, cut) {
+            if let Some((end, _)) = cut {
+                if p.at >= end {
+                    continue;
+                }
+                p.count = p
+                    .count
+                    .min(usize::try_from(end - p.at).unwrap_or(usize::MAX));
+                p.fade_out = p.fade_out.min(p.count);
+            }
+            placed.push((layer, p));
+        }
+        placed.sort_by_key(|(_, p)| p.at);
+    }
     for s in sounding {
         let at = sample_at(s.start, rate);
         let held = match cut {

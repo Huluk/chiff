@@ -25,7 +25,7 @@ use super::{attack_at, render_note};
 /// and 20 shared below A4, 50, 40 and 40 from A4, where the clarion
 /// register begins. A note of its own attack is rendered 1.5 s long at
 /// least, Tontreffer's default note length.
-const ARTICULATION: Articulation = Articulation {
+pub(crate) const ARTICULATION: &Articulation = &Articulation {
     tongued_shares: &[0.4],
     phrase_shares: &[0.4, 0.63, 1.0],
     tongued_start: Micros(500_000),
@@ -50,7 +50,7 @@ pub(crate) fn render(
 ) -> usize {
     run::render(
         steps,
-        &ARTICULATION,
+        ARTICULATION,
         rate,
         out,
         attack_at,

@@ -103,6 +103,44 @@ use crate::renderer::{Data, Renderer};
 /// assert!(out.iter().any(|&x| x != 0.0));
 /// # Ok::<(), chiff::Error>(())
 /// ```
+///
+/// A flute line of three notes, D5 and C5 twice, one after another: the
+/// first with the flute's own attack, the two that follow tongued, each
+/// the start alone of a note, so that the repeated C5 is one layer placed
+/// twice; mixed as above:
+///
+/// ```
+/// use chiff::{Event, Flute, Instrument, Micros, Part, PartNote, Pitch, Session, Texture};
+///
+/// let session = Session::new(48_000)?;
+/// let note = |key, start_ms| {
+///     let (start, length) = (Micros::from_millis(start_ms), Micros::from_millis(500));
+///     Event::Note(PartNote::new(Pitch::Key(key), start, length))
+/// };
+/// let part = Part::new(
+///     Instrument::Flute(Flute::default()),
+///     Texture::Line,
+///     vec![note(74, 0), note(72, 500), note(72, 1000)],
+/// );
+/// let plan = session.plan(&part)?;
+///
+/// // D5 of its own attack, 580 ms and the flute's breath of 70 ms after;
+/// // the start alone of C5, tongued at 0.45 of the flute's attack, 550 ms.
+/// let [d5, c5] = plan.layers() else { panic!("two layers") };
+/// assert!(!d5.id().as_str().contains("-start"));
+/// assert!(c5.id().as_str().contains("-t3fdccccccccccccd-start"));
+/// assert_eq!((d5.samples(), c5.samples()), (31_200, 26_400));
+/// let placed: Vec<_> = plan.placements().iter().map(|p| (p.layer, p.at)).collect();
+/// assert_eq!(placed, [(0, 0), (1, 24_000), (1, 48_000)]);
+/// for p in plan.placements() {
+///     assert_eq!((p.count, p.fade_out, p.gain), (24_000, 2_400, 1.0));
+/// }
+/// let mut renderer = session.renderer();
+/// for layer in plan.layers() {
+///     assert_eq!(renderer.render_layer(layer)?.samples.len(), layer.samples());
+/// }
+/// # Ok::<(), chiff::Error>(())
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {
     sample_rate: u32,

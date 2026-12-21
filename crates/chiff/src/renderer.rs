@@ -112,6 +112,51 @@ impl Renderer {
         })
     }
 
+    /// The start alone of `note`, tongued on the flute or the clarinet,
+    /// cut at its length with no release, as a run renders it before it
+    /// goes on as the note of its own attack.
+    pub(crate) fn render_start(&mut self, note: &Note) -> Result<Samples, Error> {
+        self.check_note(note)?;
+        let share = match note.onset {
+            Onset::Tongued { attack_fraction } => attack_fraction,
+            Onset::Natural => 1.0,
+        };
+        let mut samples = Vec::new();
+        match note.instrument {
+            Instrument::Flute(ref flute) => {
+                check_flute(flute)?;
+                flute::render_note(
+                    note.hz,
+                    note.length,
+                    flute,
+                    share,
+                    true,
+                    note.seed as i64,
+                    self.sample_rate,
+                    &mut self.scratch,
+                    &mut samples,
+                );
+            }
+            Instrument::Clarinet(_) => {
+                clarinet::render_note(
+                    note.hz,
+                    note.length,
+                    share,
+                    true,
+                    note.seed as i64,
+                    self.sample_rate,
+                    &mut self.scratch,
+                    &mut samples,
+                );
+            }
+            _ => return Err(unsupported(&note.instrument, Capability::Tongued)),
+        }
+        Ok(Samples {
+            sample_rate: self.sample_rate,
+            samples,
+        })
+    }
+
     /// Appends the sound to `out`; returns how many samples it appended.
     /// On error, `out` is as before.
     pub fn render_into(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
