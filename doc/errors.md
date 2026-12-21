@@ -11,7 +11,8 @@ message wording is for people and may change.
 `Display`. Where a variant has `at`, it is the index of the step of a
 run or the note of a chord at fault (its place in `steps` or `hz` as
 given), `None` for a single note and for a run too long in all
-(`InvalidSpread` also gives `None` for a chord's offsets as a whole).
+(`InvalidSpread` also gives `None` for a chord's offsets as a whole,
+`InvalidVowel` for the voice's own vowel, within a run too).
 
 ## Order of checks
 
@@ -28,17 +29,20 @@ error returned:
    tongued onset (`Unsupported { .., Tongued }`) before its pitch, a
    run's slur or tongued step after that step's pitch and length
    (`Unsupported { .., Slur }` or `{ .., Tongued }`).
-4. The voice: a run, chord or hit is `Unsupported` (step 1); a note's
-   vibrato (`InvalidVibrato`), its singer (`InvalidSinger`), its
-   vowel (`InvalidVowel`: formants given outside the box, then formants
-   not rising as sung), its `approach_for` below 0
-   (`InvalidApproach`), then the note as below: a tongued onset
-   (`Unsupported { .., Tongued }`), its pitch, its length.
+4. The voice: a chord or hit is `Unsupported` (step 1); its vibrato
+   (`InvalidVibrato`), its singer (`InvalidSinger`), its vowel
+   (`InvalidVowel`: formants given outside the box, then formants not
+   rising as sung), its `approach_for` below 0 (`InvalidApproach`);
+   then a note as below: a tongued onset (`Unsupported { .., Tongued }`),
+   its pitch, its length; or a run: each step's phone in turn (for now a
+   hum, or a vowel while the voice hums, is `Unsupported { .., Phone }`,
+   another vowel `InvalidVowel` with `at`), then the run as below.
 5. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
    then its pitch, its length, its attack fraction.
 6. A chord: each pitch in the order of `hz`, then its length, its
    accent (index, then boost), its spread.
-7. A run: each step in turn, a note's pitch, its length, then its onset
+7. A run: each step in turn, a note's pitch, its length, its phone
+   off a voice (`Unsupported { .., Phone }`), then its onset
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
    length; then the whole run's length, above 60 s an `InvalidLength`
    with `at: None`.
@@ -114,7 +118,8 @@ box the voice is tested over (given with each field of `Singer`);
 (`VowelFormants`) lie outside 50 Hz to 10 kHz, or whose F1, F2 and F3
 at the singer's formant and F2 scales do not rise by more than the
 ±3 % they wander by as sung (see `Singer::f2_scale`); `at: None` for
-a single note. Examples: `VowelFormants::new(500.0, 20_000.0)`;
+the voice's own vowel, `Some(i)` for the vowel of a run's step
+(`StepNote::phone`). Examples: `VowelFormants::new(500.0, 20_000.0)`;
 `VowelFormants::new(500.0, 1500.0).f3(1500.0)`; a woman's classical
 `Vowel::I` at `f2_scale` 1.2. C: `CHIFF_ERROR_OTHER` (14).
 
@@ -179,7 +184,11 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   the same pitch, after a rest or on the first note of a run
   ([slurs](articulation.md#slurs-and-attacks));
 - `Hit`: a hit on a pitched instrument, e.g. the piano, and
-  `Hit::length_of` of one.
+  `Hit::length_of` of one;
+- `Phone`: a phone on a run's step (`StepNote::phone`) of an
+  instrument other than the voice, and for now `Phone::Hum` on a
+  voice's step, or a vowel on a step of a voice that hums.
 
-`Instrument::supports` tells beforehand. C:
+`Instrument::supports` tells beforehand, except for these two on a
+voice's step: `supports(Capability::Phone)` is true for the voice. C:
 `CHIFF_ERROR_UNSUPPORTED` (13).

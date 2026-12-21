@@ -11,6 +11,9 @@ of level 2 ([roadmap](roadmap.md#level-2-parts-and-timeline)).
   [flute](instruments/flute.md) and the [clarinet](instruments/clarinet.md).
 - **Runs** without slurs and tonguing, joined by the touch: the
   [organ](instruments/organ.md#runs).
+- **Runs** as legato lines, with slurs, without tonguing: the voice
+  (`Voice`'s rustdoc). `Auto` and `Slur` glide to another pitch;
+  a rest, a repeated pitch or `Onset(Natural)` starts a new line.
 - **Chords** (`Sound::Chord`): the [guitar](instruments/guitar.md)'s
   strum and the [harp](instruments/harp.md)'s roll.
 - Every piano, harp, harpsichord, guitar, organ and plain-tone note starts
@@ -56,6 +59,11 @@ decide.
 |---|---|---|
 | What it sounds like | the note speaks anew; tongued, it rises quicker and lighter than an isolated note | the note before fades out as this one fades in, crossfades fitted per register, at most 0.4 of either note |
 | `Join::Auto` chooses it | the first note; after a rest, however short; a repeated pitch; where neither note is shorter than 120 ms | another pitch, no rest between, and one of the two notes shorter than 120 ms |
+
+The voice differs: `Auto` always glides to a note of another pitch with
+no rest between, whatever the notes' lengths, and `Slur` glides as
+`Auto` does; a new line starts on the first note, after a rest, on a
+repeated pitch and on `Onset(Natural)` (`Voice`'s rustdoc).
 
 A slur needs a note right before it of another pitch: a slur onto the
 same pitch, after a rest or on the first note is

@@ -4,16 +4,20 @@
 
 use core::ops::RangeInclusive;
 
+use super::{Capability, InstrumentKind};
 use crate::error::Error;
 use crate::math::note_of;
 use crate::pitch::Key;
+use crate::sound::{Step, StepNote};
 use crate::time::Micros;
 
 mod kind;
 mod model;
 mod onset;
+mod run;
 
 pub(crate) use model::render_note;
+pub(crate) use run::render_run;
 
 /// A singing voice: a [`Singer`] singing a [`Phone`].
 ///
@@ -32,8 +36,25 @@ pub(crate) use model::render_note;
 /// and gives every random course (drift, jitter, shimmer, flutter, the
 /// formants' wandering, the breath, the onset) another. A note's pitch
 /// is a key of the singer's compass ([`Singer::compass`]); any other is
-/// [`Error::InvalidPitch`]. Single notes only: runs, chords and hits are
-/// [`Error::Unsupported`], as is a tongued onset.
+/// [`Error::InvalidPitch`]. Chords and hits are [`Error::Unsupported`],
+/// as is a tongued onset.
+///
+/// A run is sung as legato lines, as in Tontreffer: a note of another
+/// pitch, joined by [`crate::Join::Auto`] or [`crate::Join::Slur`], is
+/// glided to along a raised cosine over 80 ms, from 20 ms before its start
+/// to 60 ms after, each note at its own level; its vowel
+/// ([`crate::StepNote::phone`]) glides with the pitch. A line ends at a
+/// rest, its notes faded out over the last 80 ms; after a rest, and on a
+/// note started anew (`Join::Onset(Onset::Natural)`), a line starts as a
+/// note does, approaching its pitch. A repeated pitch starts a line
+/// without the approach, as a singer keeps the pitch, the note before
+/// ending 50 ms early (a quarter of it where it is at most 100 ms long).
+/// Each line comes at note loudness, its peak at most 0.89; every
+/// line is sung from the run's seed, so with a seed other than 0 each
+/// starts late by the same take. The approach of a line is sized for its
+/// first note, or as [`Voice::approach_for`] says. For now a line is not
+/// hummed and sung at once: [`Phone::Hum`] on a step, and a vowel on a
+/// step of a voice that hums, are [`Error::Unsupported`] `{ .., Phone }`.
 ///
 /// A note can come out up to 2 samples shorter than its length, as in
 /// Tontreffer: every even rate from 32 kHz renders at half the rate and
@@ -495,6 +516,38 @@ pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
         Some(approach) if approach.0 < 0 => Err(Error::InvalidApproach { approach }),
         _ => Ok(()),
     }
+}
+
+/// Whether `voice` can sing the phones of `steps`, each in turn: no hum
+/// for now, nor a vowel while the voice hums, and a vowel the voice sings
+/// ([`sings`]).
+pub(crate) fn check_steps(voice: &Voice, steps: &[Step]) -> Result<(), Error> {
+    for (at, step) in steps.iter().enumerate() {
+        match step {
+            Step::Note(StepNote {
+                phone: Some(Phone::Hum),
+                ..
+            }) => {
+                return Err(Error::Unsupported {
+                    instrument: InstrumentKind::Voice,
+                    what: Capability::Phone,
+                });
+            }
+            Step::Note(StepNote { phone: Some(_), .. }) if voice.phone == Phone::Hum => {
+                return Err(Error::Unsupported {
+                    instrument: InstrumentKind::Voice,
+                    what: Capability::Phone,
+                });
+            }
+            Step::Note(StepNote {
+                phone: Some(phone), ..
+            }) if !sings(voice, *phone) => {
+                return Err(Error::InvalidVowel { at: Some(at) });
+            }
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Whether `voice` sings `phone`: its formants given in the box, and

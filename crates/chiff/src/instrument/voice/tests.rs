@@ -5,11 +5,13 @@ use crate::fixtures::{BIT_EXACT, double, fields, fnv, int, sound_miss};
 use crate::pitch::hz_of;
 use crate::time::samples_for;
 use crate::{
-    Capability, Chord, Error, Instrument, InstrumentKind, Micros, Note, Onset, Phone, Renderer,
-    Run, Singer, Sound, Step, Voice, VoicePreview, Vowel, VowelFormants, VowelSet, revision,
+    Capability, Chord, Error, Flute, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
+    Renderer, Run, Singer, Sound, Step, Voice, VoicePreview, Vowel, VowelFormants, VowelSet,
+    revision,
 };
 
 const VOICE: &str = include_str!("fixtures.txt");
+const RUNS: &str = include_str!("runs.txt");
 
 /// A singer written as its fields, `name=value,..`, or `-`.
 fn singer_of(base: &str, spec: &str) -> Singer {
@@ -50,7 +52,7 @@ fn phone_of(field: &str) -> Phone {
         "hum" => Phone::Hum,
         formants => {
             let hz: Vec<f64> = formants[2..]
-                .split(':')
+                .split([':', '/'])
                 .map(|f| f.parse().unwrap())
                 .collect();
             Vowel::Formants(VowelFormants::new(hz[0], hz[1]).f3(hz[2])).into()
@@ -58,26 +60,61 @@ fn phone_of(field: &str) -> Phone {
     }
 }
 
-/// The rate and note of a fixture line.
-fn note_of(line: &[&str]) -> (u32, Note) {
-    let mut voice = Voice::new(singer_of(line[5], line[11]))
-        .phone(phone_of(line[6]))
-        .vowel_set(match line[7] {
+/// The voice of a fixture line's fields: base, phone, set, share,
+/// approach, preview, singer.
+fn voice_of(fields: &[&str]) -> Voice {
+    let voice = Voice::new(singer_of(fields[0], fields[6]))
+        .phone(phone_of(fields[1]))
+        .vowel_set(match fields[2] {
             "classical" => VowelSet::Classical,
             _ => VowelSet::Contemporary,
         })
-        .vibrato(double(line[8]))
-        .preview(VoicePreview::default().high_band(line[10] == "1"));
-    if line[9] != "-" {
-        voice = voice.approach_for(Micros(int(line[9])));
+        .vibrato(double(fields[3]))
+        .preview(VoicePreview::default().high_band(fields[5] == "1"));
+    match fields[4] {
+        "-" => voice,
+        approach => voice.approach_for(Micros(int(approach))),
     }
+}
+
+/// The rate and note of a fixture line.
+fn note_of(line: &[&str]) -> (u32, Note) {
+    let fields = [
+        line[5], line[6], line[7], line[8], line[9], line[10], line[11],
+    ];
     let note = Note::new(
-        Instrument::Voice(voice),
+        Instrument::Voice(voice_of(&fields)),
         double(line[2]),
         Micros(int(line[3])),
     )
     .seed(line[4].parse().unwrap());
     (int(line[1]) as u32, note)
+}
+
+/// The rate and run of a run's fixture line.
+fn run_of(line: &[&str]) -> (u32, Run) {
+    let steps = line[10]
+        .split(',')
+        .map(|step| {
+            let parts: Vec<&str> = step.split(':').collect();
+            if parts[0] == "r" {
+                return Step::rest(Micros(int(parts[1])));
+            }
+            let (hz, length) = (double(parts[1]), Micros(int(parts[2])));
+            let join = match parts[3] {
+                "s" => Join::Slur,
+                "o" => Join::Onset(Onset::Natural),
+                _ => Join::Auto,
+            };
+            if parts[4] == "-" {
+                return Step::joined(hz, length, join);
+            }
+            Step::sung(hz, length, join, phone_of(parts[4]))
+        })
+        .collect();
+    let run =
+        Run::new(Instrument::Voice(voice_of(&line[3..10])), steps).seed(line[2].parse().unwrap());
+    (int(line[1]) as u32, run)
 }
 
 /// Bit for bit against Tontreffer at 9c4d57a1d on the fixtures' platform
@@ -105,6 +142,32 @@ fn sings_as_dart() {
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
     assert_eq!(checked, if BIT_EXACT { 57 } else { 5 });
+}
+
+/// Runs bit for bit against Tontreffer's `VoiceMelody` at 9c4d57a1d, as
+/// [`sings_as_dart`].
+#[test]
+fn sings_runs_as_dart() {
+    let mut checked = 0;
+    let mut misses = Vec::new();
+    for line in fields(RUNS) {
+        let kind = line[11];
+        if !BIT_EXACT && kind != "full" {
+            continue;
+        }
+        let (rate, run) = run_of(&line);
+        let got = Renderer::new(rate)
+            .unwrap()
+            .render(&Sound::Run(run))
+            .unwrap()
+            .samples;
+        if let Some(miss) = sound_miss(&got, kind, &line[12..]) {
+            misses.push(format!("{}: {miss}", line[..11].join(" ")));
+        }
+        checked += 1;
+    }
+    assert!(misses.is_empty(), "{}", misses.join("\n"));
+    assert_eq!(checked, if BIT_EXACT { 29 } else { 5 });
 }
 
 fn render(note: Note, rate: u32) -> Result<Vec<f32>, Error> {
@@ -153,17 +216,10 @@ fn refuses_in_order() {
         });
         render(note, 8000)
     };
-    let instrument = Instrument::Voice(worst.clone());
-    let mut renderer = Renderer::new(8000).unwrap();
-    let chord = Chord::new(instrument.clone(), vec![220.0], Micros(0));
-    let run = Run::new(instrument, vec![Step::note(220.0, Micros(0))]);
+    let chord = Chord::new(Instrument::Voice(worst.clone()), vec![220.0], Micros(0));
     assert_eq!(
-        renderer.render(&Sound::Chord(chord)),
+        Renderer::new(8000).unwrap().render(&Sound::Chord(chord)),
         Err(unsupported(Capability::Chord))
-    );
-    assert_eq!(
-        renderer.render(&Sound::Run(run)),
-        Err(unsupported(Capability::Run))
     );
     let note = |voice: &Voice| render(sung(voice.clone(), 10.0, 0), 8000);
     assert_eq!(note(&worst), Err(Error::InvalidVibrato { vibrato: 1.5 }));
@@ -195,6 +251,155 @@ fn refuses_in_order() {
             at: None
         })
     );
+}
+
+fn sing_run(instrument: Instrument, steps: Vec<Step>) -> Result<Vec<f32>, Error> {
+    Renderer::new(8000)
+        .unwrap()
+        .render(&Sound::Run(Run::new(instrument, steps)))
+        .map(|samples| samples.samples)
+}
+
+/// A run is refused for its voice first, then for each step's phone (a
+/// hum, a vowel the voice cannot sing, or any while it hums; the first such
+/// step's error wins), then step by step; a hum on a step, also on a voice
+/// that hums, a tongued step and a phone on another instrument's step are
+/// unsupported.
+#[test]
+fn refuses_runs_in_order() {
+    let unsupported = |instrument, what| Error::Unsupported { instrument, what };
+    let voice = Voice::new(Singer::male());
+    let run = |voice: &Voice, steps| sing_run(Instrument::Voice(voice.clone()), steps);
+    let ms = Micros::from_millis;
+    let bad = Vowel::Formants(VowelFormants::new(900.0, 800.0));
+    let worst = || {
+        vec![
+            Step::joined(
+                10.0,
+                Micros(0),
+                Join::Onset(Onset::Tongued {
+                    attack_fraction: 0.5,
+                }),
+            ),
+            Step::sung(220.0, ms(100), Join::Auto, bad),
+        ]
+    };
+    assert_eq!(
+        run(&voice.clone().vibrato(2.0), worst()),
+        Err(Error::InvalidVibrato { vibrato: 2.0 })
+    );
+    assert_eq!(
+        run(&voice, worst()),
+        Err(Error::InvalidVowel { at: Some(1) })
+    );
+    let mut steps = worst();
+    steps[1] = Step::note(220.0, ms(100));
+    steps[0] = Step::joined(
+        220.0,
+        ms(100),
+        Join::Onset(Onset::Tongued {
+            attack_fraction: 0.5,
+        }),
+    );
+    assert_eq!(
+        run(&voice, steps),
+        Err(unsupported(InstrumentKind::Voice, Capability::Tongued))
+    );
+    let sung = vec![
+        Step::note(220.0, ms(100)),
+        Step::sung(247.0, ms(100), Join::Auto, Vowel::O),
+    ];
+    assert!(run(&voice, sung.clone()).is_ok());
+    assert_eq!(
+        run(&voice.clone().phone(Phone::Hum), sung.clone()),
+        Err(unsupported(InstrumentKind::Voice, Capability::Phone))
+    );
+    let mut hummed = worst();
+    hummed[0] = Step::sung(220.0, ms(100), Join::Auto, Phone::Hum);
+    assert_eq!(
+        run(&voice, hummed.clone()),
+        Err(unsupported(InstrumentKind::Voice, Capability::Phone))
+    );
+    let humming = voice.clone().phone(Phone::Hum);
+    assert_eq!(
+        run(&humming, hummed),
+        Err(unsupported(InstrumentKind::Voice, Capability::Phone))
+    );
+    let hum_after_bad = vec![
+        Step::sung(220.0, ms(100), Join::Auto, bad),
+        Step::sung(247.0, ms(100), Join::Auto, Phone::Hum),
+    ];
+    assert_eq!(
+        run(&voice, hum_after_bad),
+        Err(Error::InvalidVowel { at: Some(0) })
+    );
+    assert_eq!(
+        sing_run(Instrument::Flute(Flute::default()), sung),
+        Err(unsupported(InstrumentKind::Flute, Capability::Phone))
+    );
+}
+
+/// A slur sings as `Auto` does onto another pitch; a run sings a line at
+/// note loudness, as long as its steps, a seed other than 0 another take;
+/// rests only are silence.
+#[test]
+fn sings_runs_as_lines() {
+    let voice = Instrument::Voice(Voice::new(Singer::female()));
+    let ms = Micros::from_millis;
+    let line = |join| {
+        vec![
+            Step::note(440.0, ms(200)),
+            Step::joined(493.88, ms(200), join),
+            Step::rest(ms(100)),
+            Step::note(493.88, ms(150)),
+            Step::note(493.88, ms(150)),
+        ]
+    };
+    let sung = sing_run(voice.clone(), line(Join::Auto)).unwrap();
+    assert_eq!(sing_run(voice.clone(), line(Join::Slur)).unwrap(), sung);
+    assert_eq!(sung.len(), samples_for(ms(800), 8000) as usize);
+    assert!(sung.iter().all(|s| s.is_finite()));
+    let rest = (samples_for(ms(400), 8000) + 1) as usize..samples_for(ms(500), 8000) as usize;
+    assert!(sung[rest].iter().all(|&s| s == 0.0));
+    let taken = Renderer::new(8000)
+        .unwrap()
+        .render(&Sound::Run(
+            Run::new(voice.clone(), line(Join::Auto)).seed(5),
+        ))
+        .unwrap()
+        .samples;
+    assert_eq!(taken.len(), sung.len());
+    assert_ne!(taken, sung);
+    assert_eq!(
+        sing_run(voice, vec![Step::rest(ms(10))]).unwrap(),
+        vec![0.0; 80]
+    );
+}
+
+/// A line mixing named vowels and formants given sings without the high
+/// band, whole.
+#[test]
+fn sings_mixed_vowels_without_the_high_band() {
+    let ms = Micros::from_millis;
+    let sing = |high_band| {
+        let voice =
+            Voice::new(Singer::female()).preview(VoicePreview::default().high_band(high_band));
+        let steps = vec![
+            Step::note(523.25, ms(200)),
+            Step::sung(
+                659.26,
+                ms(200),
+                Join::Auto,
+                Vowel::Formants(VowelFormants::new(600.0, 1600.0)),
+            ),
+        ];
+        Renderer::new(44_100)
+            .unwrap()
+            .render(&Sound::Run(Run::new(Instrument::Voice(voice), steps)))
+            .unwrap()
+            .samples
+    };
+    assert_eq!(sing(true), sing(false));
 }
 
 /// Names the first field of a singer outside its box, NaN outside too.
@@ -390,11 +595,11 @@ fn takes_the_third_formant_from_the_singer() {
 
 const HASHES: &str = include_str!("hashes.txt");
 
-/// The notes whose sound [`HASHES`] keeps, by name, with their rate.
-fn guarded() -> Vec<(&'static str, u32, Note)> {
+/// The sounds [`HASHES`] keeps, by name, with their rate.
+fn guarded() -> Vec<(&'static str, u32, Sound)> {
     let (male, female) = (Voice::new(Singer::male()), Voice::new(Singer::female()));
     let own = VowelFormants::new(600.0, 1600.0);
-    vec![
+    let notes = vec![
         ("male-a", 22_050, sung(male.clone(), 130.81, 300)),
         (
             "female-hum-classical",
@@ -455,10 +660,50 @@ fn guarded() -> Vec<(&'static str, u32, Note)> {
             22_050,
             sung(female.vibrato(0.5), 523.25, 400),
         ),
-    ]
+    ];
+    let ms = Micros::from_millis;
+    let runs = vec![
+        (
+            "male-run-vowels-rest-repeat",
+            22_050,
+            Run::new(
+                Instrument::Voice(Voice::new(Singer::male())),
+                vec![
+                    Step::note(130.81, ms(300)),
+                    Step::sung(164.81, ms(300), Join::Auto, Vowel::O),
+                    Step::rest(ms(100)),
+                    Step::note(164.81, ms(200)),
+                    Step::note(164.81, ms(200)),
+                ],
+            ),
+        ),
+        (
+            "female-run-high-band-seed-7",
+            22_050,
+            Run::new(
+                Instrument::Voice(
+                    Voice::new(Singer::female()).preview(VoicePreview::default().high_band(true)),
+                ),
+                vec![
+                    Step::note(523.25, ms(250)),
+                    Step::sung(698.46, ms(250), Join::Auto, Vowel::E),
+                    Step::sung(587.33, ms(300), Join::Onset(Onset::Natural), Vowel::I),
+                ],
+            )
+            .seed(7),
+        ),
+    ];
+    notes
+        .into_iter()
+        .map(|(name, rate, note)| (name, rate, Sound::Note(note)))
+        .chain(
+            runs.into_iter()
+                .map(|(name, rate, run)| (name, rate, Sound::Run(run))),
+        )
+        .collect()
 }
 
-/// The revision guard: chiff's own sound of each guarded note, hashed on
+/// The revision guard: chiff's own sound of each guarded sound, hashed on
 /// the fixtures' platform, changes only with [`revision`] of the voice,
 /// and with it the file is written anew.
 #[test]
@@ -469,8 +714,9 @@ fn keeps_its_sound_within_a_revision() {
     let now = revision(InstrumentKind::Voice);
     let written: String = guarded()
         .into_iter()
-        .map(|(name, rate, note)| {
-            format!("{now} {name} {:016x}\n", fnv(&render(note, rate).unwrap()))
+        .map(|(name, rate, sound)| {
+            let samples = Renderer::new(rate).unwrap().render(&sound).unwrap().samples;
+            format!("{now} {name} {:016x}\n", fnv(&samples))
         })
         .collect();
     let kept: String = fields(HASHES).map(|line| line.join(" ") + "\n").collect();

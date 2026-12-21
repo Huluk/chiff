@@ -41,11 +41,12 @@ pub enum Error {
     /// A vowel's formants outside 50 Hz to 10 kHz, or not rising as its
     /// singer sings them: the pair of singer and vowel is refused, not the
     /// singer, who sings other vowels (see [`crate::VowelFormants`] and
-    /// [`crate::Singer::f2_scale`]). The order of F1, F2 and F3 is judged
-    /// after the singer's formant and F2 scales, so what is refused depends
-    /// on the singer; and before F1 is raised to follow a high note, so a
-    /// vowel let through can still end with F1 above F2 on high notes (as a
-    /// woman's classical U and O at F2 scale 0.7 from about C5).
+    /// [`crate::Singer::f2_scale`]); `at`: the step of a run whose vowel
+    /// it is, `None` for the voice's own vowel, within a run too. The order of F1, F2 and F3 is
+    /// judged after the singer's formant and F2 scales, so what is refused
+    /// depends on the singer; and before F1 is raised to follow a high note,
+    /// so a vowel let through can still end with F1 above F2 on high notes
+    /// (as a woman's classical U and O at F2 scale 0.7 from about C5).
     ///
     /// **Unstable**: the voice is still being tuned, and its interface will
     /// grow (more of what sets singers apart). Its options and its sound may

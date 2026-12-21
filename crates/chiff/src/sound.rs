@@ -1,5 +1,5 @@
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument};
+use crate::instrument::{Capability, Instrument, Phone};
 use crate::time::Micros;
 
 /// What a [`crate::Renderer`] renders.
@@ -8,7 +8,8 @@ use crate::time::Micros;
 pub enum Sound {
     /// One note.
     Note(Note),
-    /// Notes one after another, joined or not (flute, clarinet).
+    /// Notes one after another, joined or not (flute, clarinet, organ,
+    /// voice).
     Run(Run),
     /// Notes at once as one gesture (guitar strum, harp roll).
     Chord(Chord),
@@ -68,9 +69,9 @@ pub enum Onset {
     Tongued { attack_fraction: f64 },
 }
 
-/// Notes one after another (flute, clarinet), as long as its steps
-/// together. A run of rests only is silence of its length; a run of no
-/// steps is silence of length 0 (no samples).
+/// Notes one after another (flute, clarinet, organ, voice), as long as its
+/// steps together. A run of rests only is silence of its length; a run of
+/// no steps is silence of length 0 (no samples).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Run {
@@ -110,6 +111,12 @@ pub struct StepNote {
     pub hz: f64,
     pub length: Micros,
     pub join: Join,
+    /// A voice's phone on this note, a vowel gliding there from the one
+    /// before as the pitch does; `None`: the voice's own. For now the
+    /// voice takes no hum on a step, nor a vowel while it hums:
+    /// [`Error::Unsupported`] `{ .., Phone }`, as is `Some` on any
+    /// other instrument.
+    pub phone: Option<Phone>,
 }
 
 impl Step {
@@ -119,7 +126,22 @@ impl Step {
     }
 
     pub fn joined(hz: f64, length: Micros, join: Join) -> Step {
-        Step::Note(StepNote { hz, length, join })
+        Step::Note(StepNote {
+            hz,
+            length,
+            join,
+            phone: None,
+        })
+    }
+
+    /// A voice's note sung on `phone`, e.g. a [`crate::Vowel`].
+    pub fn sung(hz: f64, length: Micros, join: Join, phone: impl Into<Phone>) -> Step {
+        Step::Note(StepNote {
+            hz,
+            length,
+            join,
+            phone: Some(phone.into()),
+        })
     }
 
     pub fn rest(length: Micros) -> Step {
@@ -333,7 +355,7 @@ pub enum Spread {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Claves, Harp, InstrumentKind, Metronome, PlainTone};
+    use crate::instrument::{Claves, Harp, InstrumentKind, Metronome, PlainTone, Vowel};
 
     #[test]
     fn sets_options() {
@@ -348,7 +370,17 @@ mod tests {
             Step::Note(StepNote {
                 hz: 440.0,
                 length: Micros(1),
-                join: Join::Slur
+                join: Join::Slur,
+                phone: None
+            })
+        );
+        assert_eq!(
+            Step::sung(440.0, Micros(1), Join::Auto, Vowel::O),
+            Step::Note(StepNote {
+                hz: 440.0,
+                length: Micros(1),
+                join: Join::Auto,
+                phone: Some(Phone::Vowel(Vowel::O))
             })
         );
         assert_eq!(Step::rest(Micros(2)), Step::Rest(Micros(2)));
