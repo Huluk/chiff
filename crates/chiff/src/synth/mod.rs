@@ -22,6 +22,11 @@ pub(crate) fn rise(x: f64) -> f64 {
     0.5 - 0.5 * math::cos(PI * x)
 }
 
+/// `a` and `b` mixed: `a` at `t` = 0, `b` at `t` = 1.
+pub(crate) fn lerp(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
 /// `length` random values from −1 to 1, the same for the same `seed`.
 pub(crate) fn white_noise(length: usize, seed: i64) -> Vec<f64> {
     // parity: 3

@@ -32,7 +32,7 @@ pub(crate) struct Swing {
 
 /// Where `swing` is from −1 to 1 at `seconds` into the tone, fading in
 /// after its delay.
-pub(super) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
+pub(crate) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
     let since = seconds - swing.delay.0 as f64 / 1e6;
     if since < 0.0 {
         return 0.0;
