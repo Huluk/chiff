@@ -1,0 +1,70 @@
+#corpus	csd
+#title	Choral Singing Dataset
+#authors	Helena Cuesta, Emilia Gómez, Agustín Martorell, Felipe Loáiciga
+#year	2018
+#source	https://zenodo.org/records/1286570
+#version	v3 (from v5 on CC BY-NC 4.0, not this one)
+#licence	CC BY 4.0
+#credit	Choral Singing Dataset, version 3, Helena Cuesta, Emilia Gómez, Agustín Martorell, Felipe Loáiciga (2018), CC BY 4.0
+#speakers	yes
+path	sha256	bytes	url	singer	split	note
+El Rossinyol/Individual voices/rossinyol_Bajos_107.wav	b7b16dbdd959c1da79091faca4dee90bad882756ee56f0bcf92300e95e7dde05	26195174	-	B1	-	
+El Rossinyol/Individual voices/rossinyol_Bajos_207.wav	0779606c09b45a441410b694aab9ab888bd3561aea6d920de4fc72cd69165e86	26158798	-	B2	-	
+El Rossinyol/Individual voices/rossinyol_Bajos_307.wav	f6aaed4ab61f8ec34e1d5df07ab007493c36cbc82d728139e0761bb2f4d2b0d5	26158798	-	B3	-	
+El Rossinyol/Individual voices/rossinyol_Bajos_407.wav	3bf5d8c5c6f787ac159894f862340fc7bcda745657ac6b321a3042bb249b6706	26158798	-	B4	-	
+El Rossinyol/Individual voices/rossinyol_ContraAlt_1-06.wav	6f98513c7b00981b7ce6c61b1100f8bd9c35c611c4c0ab462d328634137931e5	25991224	-	A1	-	
+El Rossinyol/Individual voices/rossinyol_ContraAlt_2-06.wav	8f45385acaaf8181713a8cd8ed2e98748ccd0f9e93288348c84e6036cef7f8ca	25991224	-	A2	-	
+El Rossinyol/Individual voices/rossinyol_ContraAlt_3-06.wav	077dd3f0b2e502fc637002ed0419dc8d83cf0642f5e85dfc1431c99dbd14bc71	25991224	-	A3	-	
+El Rossinyol/Individual voices/rossinyol_ContraAlt_4-06.wav	ea7ddc1548bc0c39ecdbf852a62f1f35fb9fab16b1e078db3f927e643ea9ba9c	25991224	-	A4	-	
+El Rossinyol/Individual voices/rossinyol_Soprano_108.wav	87e355b419cf5313a069e23d7a57fba4e685ce6371780cff8cca6e902e579911	26055254	-	S1	-	
+El Rossinyol/Individual voices/rossinyol_Soprano_208.wav	37dc2c4944af93340076e87a6aea2f6659f7c59a3afdd173be0d69c56ab7986a	26055254	-	S2	-	
+El Rossinyol/Individual voices/rossinyol_Soprano_308.wav	9ea9975e3c55ceaf9432fc4c05d5ce5b7889306c28ef91254e6782db09bed6b5	26055254	-	S3	-	
+El Rossinyol/Individual voices/rossinyol_Soprano_408.wav	395062e2d1dc9c1ba3fb35a3995a6c829526e7c281fb088b9841956f857a8bc4	26055254	-	S4	-	
+El Rossinyol/Individual voices/rossinyol_Tenor1-09.wav	cc32b7263b417060b9b635fe139337abbbc7201e9e0e2eae769dd442410600a2	26296362	-	T1	-	
+El Rossinyol/Individual voices/rossinyol_Tenor2-09.wav	b1385f3b3b680c24796066031a3705d70d0b820e9a23a42e56112cec7a1a39c6	26296362	-	T2	-	
+El Rossinyol/Individual voices/rossinyol_Tenor3-09.wav	8ad732fcc261538ef8b866329b70b323b391608be7be984aab96dbee6885f8db	26296362	-	T3	-	
+El Rossinyol/Individual voices/rossinyol_Tenor4-09.wav	774ce9f12dfb579e694a340455313e3d923108bec01b404c1b402aa744c4e89b	26296362	-	T4	-	
+El Rossinyol/midi/rossinyol_alto_midi.mid	6f3836fad1489722309155d1611e7ff5d802440de5397ada1e252a6f8cea6302	1190	-	-	-	
+El Rossinyol/midi/rossinyol_bajo_midi.mid	40ce07a66ebb3e41b468877da8e7295f449a615d49bf4d489b66dfc65b08924f	1097	-	-	-	
+El Rossinyol/midi/rossinyol_soprano_midi.mid	e98028a19cc63c7c3f6366bad36ec8f0fe93a0bdde20da4228f09193c48486c0	1332	-	-	-	
+El Rossinyol/midi/rossinyol_tenor_midi.mid	4fecc6b18b11434728f16ed0b2777aa22a3b4990c5b638b678d9edb3e3f4126b	1249	-	-	-	
+Locus Iste/Individual voices/locus_Bajos_1-02.wav	bbe8b671911c8c8e8655093961cc030c79b4f30fcf45c655dd129bff80fdb532	36639142	-	B1	-	
+Locus Iste/Individual voices/locus_Bajos_2-02.wav	6e51308a3302488c1aec106f3375ffd22d16a43324f6140450cf709870b90991	36639138	-	B2	-	
+Locus Iste/Individual voices/locus_Bajos_3-02.wav	26d90afa88716159c927ac5081179b1bb8e901fcd75775290b4851868f5ab03d	36639138	-	B3	-	
+Locus Iste/Individual voices/locus_Bajos_4-02.wav	cc5b5a90b77a61b2a20f00124e61d9de4c342b73f033a2404ce9e207b8b78619	36639138	-	B4	-	
+Locus Iste/Individual voices/locus_ContraAlt_101.wav	46eac85c8b9cbfc4eed33a47cd786e5653ff7da603551b3fd332042b8de4703e	37408810	-	A1	-	
+Locus Iste/Individual voices/locus_ContraAlt_201.wav	eff61d931d823b3901c4d26dcdb8a7959e6e08e4b5e06e50a2fb69df890cf453	37408810	-	A2	-	
+Locus Iste/Individual voices/locus_ContraAlt_301.wav	0f46fa755cb8c6db56ce06c6acb1fb13602e5daa586fd55148ddbf28aa05be17	37408810	-	A3	-	
+Locus Iste/Individual voices/locus_ContraAlt_401.wav	9d4ac2e4866b7535f416bd0823fdb690587bb2d322146e018c350007dfa01355	37408810	-	A4	-	
+Locus Iste/Individual voices/locus_Soprano_110.wav	0e732aaed5b05278bc1a7ef963d40791eac561aff419ac65246926dba1efa0ae	36858466	-	S1	-	
+Locus Iste/Individual voices/locus_Soprano_210.wav	d041cb69c53ff273f8a6a5b93f6076617e1c32fa329434738de64e27fec0e9fc	36858470	-	S2	-	
+Locus Iste/Individual voices/locus_Soprano_310.wav	333514bad8a5705a01c7b5ac611f48ad1879936db333dc58375d88760bd56aec	36858470	-	S3	-	
+Locus Iste/Individual voices/locus_Soprano_410.wav	6f0d6f7f986768a0de28aec4d5f0da30117dd595a62a3af97a51d9d59d258a37	36858470	-	S4	-	
+Locus Iste/Individual voices/locus_tenor1-01-2.wav	e458bb1e215996e576df5090bb4ff151cb163934ddd9f1c118ed782e703a5233	37171242	-	T1	-	
+Locus Iste/Individual voices/locus_tenor2-01-2.wav	6475e64d77c3c3b514398f48c6669a92477b4d5802b69695e91c3af6ea4474ce	37171242	-	T2	-	
+Locus Iste/Individual voices/locus_tenor3-01-2.wav	1d9a7f27eff8435f96abfef17735e4806d9b433618700d850ebaa53a3d6e3bd1	37171242	-	T3	-	
+Locus Iste/Individual voices/locus_tenor4-01-2.wav	c507906ee78d198cbcaec68a285b5ee39f6d4650dbe7b1e79a0b78a5bd517c41	37171242	-	T4	-	
+Locus Iste/midi/locus_alto_midi.mid	6ed732d4e8d9d6cd08b11cc993a97d88a55c79de5ac9778e68ab867d7eca0f32	1121	-	-	-	
+Locus Iste/midi/locus_bajo_midi.mid	7b246d82f9d675c9451d09d6c39eb232d5224dc3f6ee73ff0febe9bf319aca66	905	-	-	-	
+Locus Iste/midi/locus_soprano_midi.mid	b13b58c1d91dbbc337b09fa91c3bc82b65f49ed48e0dfcb94477b4c8f34f6915	1095	-	-	-	
+Locus Iste/midi/locus_tenor_midi.mid	6b1b38e58b76780294aa8f59d277128e7b32fe48081b8b04054e115f9bef33b4	1145	-	-	-	
+Nino Dios/Individual voices/nino_Bajos_104.wav	29f541ebf3f8f30e81f032e7bd9fc0aa3030f4bfffd6cb7bccc95e1b75ceb8c0	20073606	-	B1	-	
+Nino Dios/Individual voices/nino_Bajos_204.wav	8d3b4fc7cc5606b09fa8de277ef05624dc2fd2cde07387ee42a1c27a3854d477	20063806	-	B2	-	
+Nino Dios/Individual voices/nino_Bajos_304.wav	ac2a630b48a191015d936a0627f0daa863a8258c7bc6470a216b94369e912464	20063806	-	B3	-	
+Nino Dios/Individual voices/nino_Bajos_404.wav	f1010cc149a019e857a067941c402cc206ef0779ca2eb9185ecbbb511113048a	20063806	-	B4	-	
+Nino Dios/Individual voices/nino_ContraAlt_107.wav	0366e01f060252f348a0ffdbc07d41f2723d6f0bccb1b73ec5471bd1ca7c6e3e	20152802	-	A1	-	
+Nino Dios/Individual voices/nino_ContraAlt_207.wav	e6886ef8ce2086c7ca0d27e89b8f0b40c921b2b30ced3d69802b98bd3faef60c	20162602	-	A2	-	
+Nino Dios/Individual voices/nino_ContraAlt_307.wav	49f10c005553439287743bfde90396cfdd7c4e28543943878787f33e72fb487f	20162602	-	A3	-	
+Nino Dios/Individual voices/nino_ContraAlt_407.wav	f1a38ffd40502b7f7c9510f0b1f97ce58583282dc2a230b2260f445f5e699a1d	20162602	-	A4	-	
+Nino Dios/Individual voices/nino_Soprano_105.wav	e3ae70fd4ebada4d5b4b7dc1da19392ccd89aeaca471bc1dcd7a836d490b74a4	19954298	-	S1	-	
+Nino Dios/Individual voices/nino_Soprano_205.wav	8224a080cd33cb5351509c202a941e89d201d0d3a44aa0939cf3d99042f09202	19954300	-	S2	-	
+Nino Dios/Individual voices/nino_Soprano_305.wav	f943dcf5c7df566754f59f0ad68678810e8779d1f3993188a018afd16a84d677	19954300	-	S3	-	
+Nino Dios/Individual voices/nino_Soprano_405.wav	124279eb7ca961271cad0679dcbcc5489fcb55ba9a061b0b522d7aff3cf61226	19954300	-	S4	-	
+Nino Dios/Individual voices/nino_tenor1-06-2.wav	1550cd051d1e0e108d4f0931351ce472b4245cbc5e1396f6664b057c245ec37f	19949680	-	T1	-	
+Nino Dios/Individual voices/nino_tenor2-06-2.wav	735359d16ec79796c70e798728990408db6d4b41093b31d6f6544699c7cd66ad	19949680	-	T2	-	
+Nino Dios/Individual voices/nino_tenor3-06-2.wav	81a076235105599202379070553cfe3f01b422fa693b0324405d659452cf5d11	19949680	-	T3	-	
+Nino Dios/Individual voices/nino_tenor4-06-2.wav	bbcab47407ad05c42f82084f1ba00e74747c321cb845837d7d75f4b569999d22	19954580	-	T4	-	
+Nino Dios/midi/nino-alto-midi.mid	db350fcb559c252bd570a6cd6a1f53d6f796fef84a090074c786a84b0092f6c8	1557	-	-	-	
+Nino Dios/midi/nino_bajo_midi.mid	c047d0be113f93857ec0325a18a821a6178f67a67cceefc8a5852a38eb3d3e87	1505	-	-	-	
+Nino Dios/midi/nino_soprano_midi.mid	aea15227ae329851198c882b0d5e3cae2df61b017785c277642baa3c652f42e1	1579	-	-	-	
+Nino Dios/midi/nino_tenor_midi.mid	26bb2a26ac31165189977668764c1363e804a2ee7ff683dffd535473616b9cfb	1568	-	-	-	
