@@ -1,0 +1,212 @@
+//! Audio in: a WAV file mixed to mono, and halved to a working rate.
+
+use std::path::Path;
+
+use crate::{Error, Result};
+
+/// Mono samples at `rate` Hz, full scale ±1.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Audio {
+    /// The samples.
+    pub samples: Vec<f64>,
+    /// Their rate in Hz.
+    pub rate: u32,
+}
+
+impl Audio {
+    /// The WAV file at `path` (integer of 16, 24 or 32 bits, or 32-bit
+    /// float), its channels mixed to mono by their mean. Refused below
+    /// 1400 Hz, where no pitch is found, and with samples not finite.
+    pub fn read_wav(path: &Path) -> Result<Audio> {
+        let at = |e: hound::Error| Error::new(format!("{}: {e}", path.display()));
+        let mut reader = hound::WavReader::open(path).map_err(at)?;
+        let spec = reader.spec();
+        let channels = usize::from(spec.channels);
+        if spec.sample_rate < 1400 {
+            return Err(Error::new(format!(
+                "{}: {} Hz, below 1400 Hz",
+                path.display(),
+                spec.sample_rate
+            )));
+        }
+        let values: Vec<f64> = match (spec.sample_format, spec.bits_per_sample) {
+            (hound::SampleFormat::Float, 32) => reader
+                .samples::<f32>()
+                .map(|s| s.map(f64::from))
+                .collect::<std::result::Result<_, _>>()
+                .map_err(at)?,
+            (hound::SampleFormat::Int, bits @ (16 | 24 | 32)) => {
+                let scale = f64::from(1u32 << (bits - 1));
+                reader
+                    .samples::<i32>()
+                    .map(|s| s.map(|v| f64::from(v) / scale))
+                    .collect::<std::result::Result<_, _>>()
+                    .map_err(at)?
+            }
+            (format, bits) => {
+                return Err(Error::new(format!(
+                    "{}: {bits}-bit {format:?} samples",
+                    path.display()
+                )));
+            }
+        };
+        if values.iter().any(|v| !v.is_finite()) {
+            return Err(Error::new(format!(
+                "{}: samples not finite",
+                path.display()
+            )));
+        }
+        let samples = values
+            .chunks_exact(channels)
+            .map(|frame| frame.iter().sum::<f64>() / channels as f64)
+            .collect();
+        Ok(Audio {
+            samples,
+            rate: spec.sample_rate,
+        })
+    }
+
+    /// This audio halved, low-passed before each step, while its rate is
+    /// above 1.5 times `rate`: 44.1 kHz to 22.05 kHz, 48 kHz to 24 kHz for
+    /// `rate` 22050.
+    pub fn halved_to(self, rate: u32) -> Audio {
+        let Audio {
+            mut samples,
+            rate: mut at,
+        } = self;
+        while f64::from(at) > f64::from(rate) * 1.5 {
+            let filter = Biquad::butterworth_low_pass(0.4 * f64::from(at) / 2.0, at);
+            filter.run(&mut samples);
+            filter.run(&mut samples);
+            samples = samples.iter().step_by(2).copied().collect();
+            at /= 2;
+        }
+        Audio { samples, rate: at }
+    }
+}
+
+/// A filter section y = b0 x + b1 x₁ + b2 x₂ − a1 y₁ − a2 y₂.
+#[derive(Debug, Clone, Copy)]
+struct Biquad {
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+}
+
+impl Biquad {
+    /// Second-order Butterworth low-pass at `cutoff` Hz, by the bilinear
+    /// transform.
+    fn butterworth_low_pass(cutoff: f64, rate: u32) -> Biquad {
+        let w = 2.0 * std::f64::consts::PI * cutoff / f64::from(rate);
+        let alpha = w.sin() / std::f64::consts::SQRT_2;
+        let cos = w.cos();
+        let a0 = 1.0 + alpha;
+        let edge = 1.0 - cos;
+        Biquad {
+            b0: edge / 2.0 / a0,
+            b1: edge / a0,
+            b2: edge / 2.0 / a0,
+            a1: -2.0 * cos / a0,
+            a2: (1.0 - alpha) / a0,
+        }
+    }
+
+    /// Runs `values` through this filter, from rest, in place.
+    fn run(&self, values: &mut [f64]) {
+        let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
+        for v in values {
+            let x = *v;
+            let y = self.b0 * x + self.b1 * x1 + self.b2 * x2 - self.a1 * y1 - self.a2 * y2;
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = y;
+            *v = y;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cache::tests::scratch;
+
+    #[test]
+    fn reads_a_wav_mixed_to_mono() {
+        let path = scratch("wav").join("stereo.wav");
+        let spec = hound::WavSpec {
+            channels: 2,
+            sample_rate: 48_000,
+            bits_per_sample: 24,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut writer = hound::WavWriter::create(&path, spec).unwrap();
+        for (left, right) in [(4_194_304, 0), (-8_388_608, 4_194_304)] {
+            writer.write_sample(left).unwrap();
+            writer.write_sample(right).unwrap();
+        }
+        writer.finalize().unwrap();
+        let audio = Audio::read_wav(&path).unwrap();
+        assert_eq!(audio.rate, 48_000);
+        assert_eq!(audio.samples, [0.25, -0.25]);
+    }
+
+    #[test]
+    fn refuses_rates_below_1400_hz_and_samples_not_finite() {
+        let dir = scratch("wav-refused");
+        let write = |name: &str, rate: u32, sample: f32| {
+            let path = dir.join(name);
+            let spec = hound::WavSpec {
+                channels: 1,
+                sample_rate: rate,
+                bits_per_sample: 32,
+                sample_format: hound::SampleFormat::Float,
+            };
+            let mut writer = hound::WavWriter::create(&path, spec).unwrap();
+            writer.write_sample(0.5f32).unwrap();
+            writer.write_sample(sample).unwrap();
+            writer.finalize().unwrap();
+            path
+        };
+        assert!(Audio::read_wav(&write("fine.wav", 1400, 0.25)).is_ok());
+        assert!(Audio::read_wav(&write("slow.wav", 1399, 0.25)).is_err());
+        assert!(Audio::read_wav(&write("nan.wav", 48_000, f32::NAN)).is_err());
+        assert!(Audio::read_wav(&write("inf.wav", 48_000, f32::INFINITY)).is_err());
+    }
+
+    #[test]
+    fn halving_keeps_what_lies_below_the_cutoff() {
+        let tone = |rate: u32, hz: f64, n: usize| -> Vec<f64> {
+            (0..n)
+                .map(|i| (2.0 * std::f64::consts::PI * hz * i as f64 / f64::from(rate)).sin())
+                .collect()
+        };
+        let audio = Audio {
+            samples: tone(48_000, 1000.0, 48_000),
+            rate: 48_000,
+        }
+        .halved_to(22_050);
+        assert_eq!(audio.rate, 24_000);
+        assert_eq!(audio.samples.len(), 24_000);
+        let late = &audio.samples[1000..];
+        let peak = late.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        assert!((peak - 1.0).abs() < 0.01, "{peak}");
+        let above = Audio {
+            samples: tone(48_000, 15_000.0, 48_000),
+            rate: 48_000,
+        }
+        .halved_to(22_050);
+        let peak = above.samples[1000..]
+            .iter()
+            .fold(0.0f64, |m, v| m.max(v.abs()));
+        assert!(peak < 0.1, "{peak}");
+        let same = Audio {
+            samples: vec![0.5; 10],
+            rate: 22_050,
+        }
+        .halved_to(22_050);
+        assert_eq!(same.samples, vec![0.5; 10]);
+    }
+}

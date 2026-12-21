@@ -6,12 +6,14 @@
 //!   repository's history, checked file by file;
 //! - [`provenance`]: which rows each stage sees and what may be written;
 //! - [`inputs`]: a recipe's written-down choices;
+//! - [`measure`]: audio in, pitch, harmonics and held notes;
 //! - [`recipe`]: the stages measure, fit, emit, check and report.
 
 pub mod cache;
 pub mod fetch;
 pub mod inputs;
 pub mod manifest;
+pub mod measure;
 pub mod provenance;
 pub mod recipe;
 
