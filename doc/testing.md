@@ -70,6 +70,11 @@ kind of line.
 Each test counts the lines it checked, so a fixture that loses lines
 fails.
 
+The planner's fixtures are of the same kind: `mix.txt` (placements,
+layers and the samples of their mix, from Tontreffer's `NotesMixer`)
+and `planner.txt` (Tontreffer's strums, notes and chords and their
+mix); see [the planner](planner.md#fixtures-for-mixers).
+
 ### Regenerating fixtures
 
 The fixture scripts are not part of this repository: they run in the

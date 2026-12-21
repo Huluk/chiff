@@ -48,11 +48,30 @@ error returned:
    with `at: None`.
 8. A hit: nothing more; it has no pitch or length to check.
 
+A session and its parts are planned in this order
+([the planner](planner.md)):
+
+1. The session: its A4 (`InvalidA4`), its tuning (`InvalidTuning`);
+   its rate is checked by `Session::new` (`InvalidSampleRate`). Then
+   each part in turn, its error wrapped in `InPart` by
+   `Session::plan_all`.
+2. The part's texture on its instrument (`Unsupported`), before the
+   events, which mean nothing without it.
+3. Each event by its place in `events`: whether the texture takes it
+   (`InvalidEvent`), its start, gain and weight, a note's join
+   (`Unsupported`), its keys (`InvalidKey`), then the level-1 checks
+   of the sound it plays, their `at` naming the event.
+4. The part as a whole: the instrument's options (`InvalidVibrato`),
+   then the part's own gain (`InvalidGain` with `at: None`).
+
 ## InvalidSampleRate
 
-`InvalidSampleRate(rate)`: `Renderer::new` with a rate outside 8 000 to
-192 000 Hz. Example: `Renderer::new(4000)`. C:
-`CHIFF_ERROR_INVALID_SAMPLE_RATE` (6).
+`InvalidSampleRate(rate)`: `Renderer::new` or `Session::new` with a
+rate outside 8 000 to 192 000 Hz; or, within it,
+`Renderer::render_layer` of a layer planned at another rate than the
+renderer's, `rate` the renderer's. Examples:
+`Renderer::new(4000)`; a renderer at 44 100 Hz given a layer of a
+48 000 Hz plan. C: `CHIFF_ERROR_INVALID_SAMPLE_RATE` (6).
 
 ## InvalidPitch
 
@@ -150,7 +169,8 @@ Examples of `Some(2)`: offsets 0, 20, −10 ms; offsets 0, 20, 500 ms in a
 chord 500 ms long; a harp chord of 220, 330 and 440 Hz rolled naturally
 (rising), 60 ms long, whose third string would start at 67 ms. Examples
 of `None`: two offsets for a three-note chord; offsets 10, 20, 30 ms
-(none at 0); any offsets on a chord of no pitches. C:
+(none at 0); any offsets on a chord of no pitches. In a part, `at` is
+the event's place, whichever of these it is. C:
 `CHIFF_ERROR_INVALID_SPREAD` (11).
 
 ## InvalidRegistration
@@ -189,6 +209,42 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   instrument other than the voice, and for now `Phone::Hum` on a
   voice's step, or a vowel on a step of a voice that hums.
 
-`Instrument::supports` tells beforehand, except for these two on a
-voice's step: `supports(Capability::Phone)` is true for the voice. C:
+- `Line`, `Harmony`: a part of that texture, on any instrument of this
+  version;
+- `Strums`: a part of strums on an instrument without chords, e.g. the
+  piano;
+- in a part, `Slur`, `Tongued` and `Run` for a note's join other than
+  `Join::Auto` (`Join::Onset(Onset::Natural)` gives `Run`); a part on
+  the claves, the metronome, the organ or the voice gives its texture's:
+  `Note` alone, `Strums`, `Line` or `Harmony`.
+
+`Instrument::supports` tells beforehand, except for these: the two on a
+voice's step (`supports(Capability::Phone)` is true for the voice), and
+a part on the organ or the voice (`supports(Capability::Note)` is true
+for both). C:
 `CHIFF_ERROR_UNSUPPORTED` (13).
+
+## Errors of planning
+
+The C interface does not plan yet, so these have no code of their own.
+
+- `InvalidA4(hz)`: the session's A4, or the one given to
+  `TuningTable::hz` or `TuningTable::cents`, outside 220 to 880 Hz
+  (historical pitches included).
+- `InvalidKey { key, at }`: a key above 127, one a Scala keyboard
+  map leaves out, or one the table tunes to no finite Hz above 0 (a
+  Scala scale of huge cents); `at: None` from `TuningTable::hz` and
+  `TuningTable::cents`.
+- `InvalidTuning { line, what }`: a Scala text `TuningTable::scala`
+  cannot read, at its `line` from 1 (the line after the last where
+  something is missing); an offset of `TuningTable::twelve` not finite,
+  at its place (1 for C). `what` says what is wrong, for people, e.g.
+  `"scl: not a pitch"`, `"kbm: reference key not mapped"`.
+- `InvalidStart { start, at }`: an event starting before 0.
+- `InPart { part, error }`: from `Session::plan_all`, the error of the
+  part at `part`.
+- `InvalidGain { gain_db, at }`: an event's gain (`at: Some`) or the
+  part's (`None`) not finite or above 48 dB.
+- `InvalidWeight { weight, at }`: a metric weight outside 0 to 1.
+- `InvalidEvent { at }`: an event the texture does not take: a second
+  event alone.
