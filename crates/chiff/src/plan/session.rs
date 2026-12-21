@@ -10,19 +10,99 @@ use crate::renderer::{Data, Renderer};
 /// tuning, and the measured data.
 ///
 /// Planning renders nothing: each [`Plan`] lists the layers it needs, which
-/// the caller renders ([`Renderer::render_layer`]) or fetches by key, and
+/// the caller renders ([`Renderer::render_layer`]) or fetches by id, and
 /// where each sounds, which the caller mixes (see [`Plan`]).
 ///
 /// A layer is rendered as long as its plan's longest use of it needs;
 /// placements cut each note where it ends and fade it by the
-/// instrument's release. Two layers of one key are equal, bit for bit, up
+/// instrument's release. Two layers of one id are equal, bit for bit, up
 /// to where the shorter fades out (its last 80 ms; the plain tone's last
 /// 20 ms), so a caller may serve a shorter layer from a longer render of
-/// the same key, and keep one render per key at the length it chooses.
+/// the same id, and keep one render per id at the length it chooses.
 /// Every layer is rendered for at least 580 ms, from where that holds on
 /// every instrument but the plain tone and the clarinet, which are
 /// measured as loud as their own length makes them and rendered for it
 /// (`doc/planner.md`).
+///
+/// # Example
+///
+/// A harp part of three notes, planned, rendered and mixed
+/// (`doc/planner.md`, "How to use"):
+///
+/// ```
+/// use std::collections::HashMap;
+///
+/// use chiff::{Event, Harp, Instrument, Micros, Part, PartNote, Pitch, Session, Texture};
+///
+/// let session = Session::new(48_000)?;
+/// let note = |key, start_ms| {
+///     let (start, length) = (Micros::from_millis(start_ms), Micros::from_millis(400));
+///     Event::Note(PartNote::new(Pitch::Key(key), start, length))
+/// };
+/// // C4, D4, C4: one performer, three notes.
+/// let part = Part::new(
+///     Instrument::Harp(Harp::default()),
+///     Texture::Strums,
+///     vec![note(60, 0), note(62, 500), note(60, 1000)],
+/// );
+///
+/// // Two layers (C4, D4), each 580 ms; three placements, C4 placed twice
+/// // (by default, `Variation::Same`; the harp has no seed anyway).
+/// let plan = session.plan(&part)?;
+/// assert_eq!(plan.layers().len(), 2);
+/// assert!(plan.layers().iter().all(|layer| layer.samples() == 27_840));
+/// let placed: Vec<_> = plan.placements().iter().map(|p| (p.layer, p.at)).collect();
+/// assert_eq!(placed, [(0, 0), (1, 24_000), (0, 48_000)]);
+/// for p in plan.placements() {
+///     assert_eq!((p.count, p.fade_out, p.gain), (19_200, 1_920, 1.0));
+/// }
+///
+/// // Each distinct id rendered once (a caller may keep renders by id).
+/// let mut renderer = session.renderer();
+/// let mut by_id = HashMap::new();
+/// for layer in plan.layers() {
+///     if !by_id.contains_key(layer.id()) {
+///         by_id.insert(layer.id().clone(), renderer.render_layer(layer)?.samples);
+///     }
+/// }
+///
+/// // The placements mixed by the formula of `Plan`: 1.4 s of samples.
+/// let rise = |x: f64| 0.5 - 0.5 * (std::f64::consts::PI * x).cos();
+/// let mut out = vec![0.0f32; plan.samples() as usize];
+/// for p in plan.placements() {
+///     let layer = &by_id[plan.layers()[p.layer].id()];
+///     let s = p.skip.resolve(layer);
+///     let n = p.count.min(layer.len().saturating_sub(s));
+///     for j in 0..n {
+///         let left = n - 1 - j;
+///         let fading = if left < p.fade_out {
+///             rise(left as f64 / p.fade_out as f64)
+///         } else {
+///             1.0
+///         };
+///         let mut level = p.level;
+///         for g in &p.glides {
+///             let j = j as i64;
+///             if j < g.at {
+///                 break;
+///             }
+///             level = if j >= g.at + g.over as i64 {
+///                 g.to
+///             } else {
+///                 level + (g.to - level) * rise((j - g.at) as f64 / g.over as f64)
+///             };
+///         }
+///         let i = p.at as usize + j;
+///         let add = f64::from(layer[s + j]) * p.gain * level * fading;
+///         out[i] = (f64::from(out[i]) + add) as f32;
+///     }
+/// }
+/// // No `Part::fade_out_at`: the part's own fade is not applied.
+/// assert!(plan.fade_out().is_none());
+/// assert_eq!(out.len(), 67_200);
+/// assert!(out.iter().any(|&x| x != 0.0));
+/// # Ok::<(), chiff::Error>(())
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct Session {
     sample_rate: u32,

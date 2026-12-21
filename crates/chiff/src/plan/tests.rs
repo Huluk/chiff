@@ -2,10 +2,10 @@ use crate::plan::rules::MIN_LAYER;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Claves, Direction, Error, Event, Flute, FluteKind, FluteSound, Guitar,
-    Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note, Onset, Organ, Part,
-    PartChord, PartNote, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound, Spread,
-    Texture, Tuning, TuningTable, Variation, Voice,
+    Accent, Capability, Clarinet, Claves, Direction, Error, Event, Flute, FluteKind, FluteSound,
+    Guitar, Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note, Onset, Organ,
+    Part, PartChord, PartNote, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound,
+    Spread, Texture, Tuning, TuningTable, Variation, Voice,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -32,7 +32,7 @@ fn chord(keys: &[u8], start: i64, length: i64) -> PartChord {
     )
 }
 
-/// The bits of `key` in equal temperament at A4 = 440 Hz, as a key holds
+/// The bits of `key` in equal temperament at A4 = 440 Hz, as an id holds
 /// them.
 fn bits(key: u8) -> String {
     format!(
@@ -61,7 +61,7 @@ fn plans_a_note_alone() {
         panic!("one layer")
     };
     assert_eq!(
-        layer.key().to_string(),
+        layer.id().to_string(),
         "k1-piano-r1-48000-n-407b800000000000-s5"
     );
     assert!(layer.keep());
@@ -100,21 +100,21 @@ fn plans_a_note_alone() {
 }
 
 #[test]
-fn keys_the_flute_by_its_kind_and_vibrato() {
-    let key = |flute: Flute| {
+fn ids_the_flute_by_its_kind_and_vibrato() {
+    let id = |flute: Flute| {
         let part = Part::new(
             Instrument::Flute(flute),
             Texture::Alone,
             vec![note(69, 0, 100)],
         );
-        session().plan(&part).unwrap().layers()[0].key().to_string()
+        session().plan(&part).unwrap().layers()[0].id().to_string()
     };
     assert_eq!(
-        key(Flute::default()),
+        id(Flute::default()),
         "k1-flute_blend_v3ff0000000000000-r2-48000-n-407b800000000000-s0"
     );
     assert_eq!(
-        key(Flute::default()
+        id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
         "k1-flute_piccolo_v3fd0000000000000-r2-48000-n-407b800000000000-s0"
@@ -130,6 +130,7 @@ fn counts_the_samples_each_layer_renders() {
         Instrument::Harpsichord(Harpsichord::default()),
         guitar(),
         Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
     ];
     for rate in [31_999, 44_100] {
         let session = Session::new(rate).unwrap();
@@ -163,34 +164,38 @@ fn starts_a_wind_note_tongued_by_its_join() {
     let tongued = Onset::Tongued {
         attack_fraction: 0.5,
     };
-    let instrument = Instrument::Flute(Flute::default());
-    let plan = |join| {
-        let note = PartNote::new(Pitch::Key(72), ms(0), ms(800)).join(join);
-        let part = Part::new(instrument.clone(), Texture::Alone, vec![Event::Note(note)]);
-        session().plan(&part).unwrap()
-    };
-    let (auto, joined) = (plan(Join::Auto), plan(Join::Onset(tongued)));
-    let tongued_key = format!("-t{:016x}-s0", 0.5f64.to_bits());
-    assert_eq!(
-        joined.layers()[0].key().as_str(),
-        auto.layers()[0].key().as_str().replace("-s0", &tongued_key)
-    );
-    let hz = crate::plan::tuning::key_hz(72, 0.0, 440.0);
-    let alone = Note::new(instrument.clone(), hz, ms(880)).onset(tongued);
-    let mut renderer = session().renderer();
-    assert_eq!(
-        renderer.render_layer(&joined.layers()[0]),
-        renderer.render(&Sound::Note(alone))
-    );
-    assert_eq!(plan(Join::Onset(Onset::Natural)), auto);
-    let whole = plan(Join::Onset(Onset::Tongued {
-        attack_fraction: 1.0,
-    }));
-    assert_eq!(whole.layers()[0].key(), auto.layers()[0].key());
-    assert_eq!(
-        renderer.render_layer(&whole.layers()[0]),
-        renderer.render_layer(&auto.layers()[0])
-    );
+    for instrument in [
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+    ] {
+        let plan = |join| {
+            let note = PartNote::new(Pitch::Key(72), ms(0), ms(800)).join(join);
+            let part = Part::new(instrument.clone(), Texture::Alone, vec![Event::Note(note)]);
+            session().plan(&part).unwrap()
+        };
+        let (auto, joined) = (plan(Join::Auto), plan(Join::Onset(tongued)));
+        let tongued_id = format!("-t{:016x}-s0", 0.5f64.to_bits());
+        assert_eq!(
+            joined.layers()[0].id().as_str(),
+            auto.layers()[0].id().as_str().replace("-s0", &tongued_id)
+        );
+        let hz = crate::plan::tuning::key_hz(72, 0.0, 440.0);
+        let alone = Note::new(instrument.clone(), hz, ms(880)).onset(tongued);
+        let mut renderer = session().renderer();
+        assert_eq!(
+            renderer.render_layer(&joined.layers()[0]),
+            renderer.render(&Sound::Note(alone))
+        );
+        assert_eq!(plan(Join::Onset(Onset::Natural)), auto);
+        let whole = plan(Join::Onset(Onset::Tongued {
+            attack_fraction: 1.0,
+        }));
+        assert_eq!(whole.layers()[0].id(), auto.layers()[0].id());
+        assert_eq!(
+            renderer.render_layer(&whole.layers()[0]),
+            renderer.render_layer(&auto.layers()[0])
+        );
+    }
 }
 
 #[test]
@@ -240,8 +245,8 @@ fn keeps_one_layer_per_sound_as_long_as_its_longest_use() {
         vec![notes[2].clone(), notes[0].clone(), notes[1].clone()],
         1,
     );
-    assert_eq!(reordered.layers()[0].key(), varied.layers()[0].key());
-    assert_ne!(strums(notes, 2).layers()[0].key(), varied.layers()[0].key());
+    assert_eq!(reordered.layers()[0].id(), varied.layers()[0].id());
+    assert_ne!(strums(notes, 2).layers()[0].id(), varied.layers()[0].id());
 }
 
 #[test]
@@ -268,7 +273,7 @@ fn plays_chords_as_their_instrument_does() {
     let placed: Vec<_> = plan
         .placements()
         .iter()
-        .map(|p| (plan.layers()[p.layer].key().to_string(), p.at, p.count))
+        .map(|p| (plan.layers()[p.layer].id().to_string(), p.at, p.count))
         .collect();
     assert_eq!(
         placed,
@@ -297,7 +302,7 @@ fn plays_chords_as_their_instrument_does() {
     };
     assert!(!layer.keep());
     assert_eq!(
-        layer.key().to_string(),
+        layer.id().to_string(),
         format!(
             "k1-guitar_steel-r1-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
@@ -364,6 +369,8 @@ fn fades_by_the_instrument_up_to_the_longest_layer() {
     let tone = Instrument::PlainTone(PlainTone::default());
     assert_eq!(placed(tone.clone(), 1000), (48_960, 48_000, 2_400));
     assert_eq!(placed(tone, 100), (5_760, 4_800, 2_400));
+    let clarinet = Instrument::Clarinet(Clarinet::default());
+    assert_eq!(placed(clarinet, 100), (8_640, 4_800, 2_400));
     for held in [19_950, 20_000] {
         assert_eq!(placed(piano(), held), (960_000, 960_000, 0), "{held}");
     }
@@ -753,12 +760,12 @@ fn starts_at_a_rising_zero_crossing() {
     );
 }
 
-/// Two renders of one key agree, bit for bit, up to where the shorter's
+/// Two renders of one id agree, bit for bit, up to where the shorter's
 /// coda begins: its last 80 ms, from the shortest a layer is rendered
 /// for on. Not on the plain tone and the clarinet, whose level is
 /// measured over the whole render.
 #[test]
-fn renders_of_a_key_agree_up_to_the_shorter_coda() {
+fn renders_of_an_id_agree_up_to_the_shorter_coda() {
     let shortest = MIN_LAYER.0 / 1000;
     let tongued = Onset::Tongued {
         attack_fraction: 0.5,

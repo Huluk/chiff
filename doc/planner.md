@@ -1,9 +1,41 @@
 # The planner
 
+## How to use
+
+A part is one performer's notes over time, the planner's input; a layer
+is one distinct sound, rendered once and placed many times, its output.
+Notes that sound alike share a layer: by default (`Variation::Same`),
+or on an instrument without a seed, a part's repeated note is one layer,
+placed twice.
+
+A harp playing C4, D4 and C4 again, each 400 ms, from 0, 0.5 and 1 s:
+
+1. `Session::new(48_000)` gives a session at 48 kHz, A4 at 440 Hz, in
+   equal temperament.
+2. `Part::new(Instrument::Harp(Harp::default()), Texture::Strums,
+   events)`, the events three `Event::Note`s of
+   `PartNote::new(Pitch::Key(60), start, length)` (62 for D4), is the
+   part.
+3. `session.plan(&part)` gives a `Plan` of two layers, C4 and D4, each
+   to be rendered 580 ms long (27 840 samples), and three placements:
+   layer 0 at sample 0, layer 1 at 24 000 and layer 0 again at 48 000,
+   each 19 200 samples (400 ms) at gain 1, its last 1 920 (40 ms) faded
+   out.
+4. Each layer is named by `Layer::id`: render it once with
+   `session.renderer().render_layer(layer)`, or take a kept render of
+   that id.
+5. Mix the placements by the formula of `Plan` into a buffer of
+   `plan.samples()`, 67 200 samples (1.4 s): each adds its layer's
+   samples from its `skip` on, `count` of them, times its gain, level
+   and fade. Mix each part apart, then add the parts.
+
+The rustdoc of `Session` holds this example as code, run by
+`cargo test`.
+
 Level 2 of chiff, first stage: a `Session` plans a piece's `Part`s into
 `Plan`s. A plan lists the level-1 sounds it needs (its layers) and
 where each sounds (its placements); the caller renders or fetches the
-layers by key and mixes the placements by one formula. Planning renders
+layers by id and mixes the placements by one formula. Planning renders
 nothing, and nothing in chiff renders or mixes a whole piece ahead.
 
 ## Sessions and tuning
@@ -46,8 +78,8 @@ version plans two:
 
 A note's `join` is `Join::Auto` (its instrument's own attack); on the
 flute and the clarinet `Join::Onset` starts it with that onset, a
-tongued one as level 1's `Onset::Tongued`, keyed by its attack
-fraction. `Join::Slur` needs a note before it and is `Unsupported`, as
+tongued one as level 1's `Onset::Tongued`, its attack fraction in
+its layer's id. `Join::Slur` needs a note before it and is `Unsupported`, as
 is any join but `Auto` elsewhere.
 
 A part is checked in a fixed order: the session; whether the instrument
@@ -62,21 +94,21 @@ start, so a layer rendered longer is not the shorter note.
 `Part::time_scale`, `Part::sections` and the events' weights are kept
 for those textures and do not change a plan yet.
 
-## Layers and keys
+## Layers and ids
 
-A layer is a level-1 note or chord at note loudness. Its `LayerKey`
-holds what its samples depend on, its length aside: the key's format
+A layer is a level-1 note or chord at note loudness. Its `LayerId`
+holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's strings and
 attack, the flute's kind and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, and the seed where the model uses
 one (not on the plain tone or the harp), and a note's tongued onset
 (none at an attack fraction of 1, which sounds as `Onset::Natural`).
-Fields are apart by `-`, which none holds: two keys never print
-alike. `LayerKey::as_str` gives the key in ASCII letters, digits, `-`
-and `_`; a chord's key grows with its notes and may be longer than the
+Fields are apart by `-`, which none holds: two ids never print
+alike. `LayerId::as_str` gives the id in ASCII letters, digits, `-`
+and `_`; a chord's id grows with its notes and may be longer than the
 255 bytes many file systems take for a file's name, so a caller naming
-files by keys shortens long ones (by a hash, say). A plan lists each key
+files by ids shortens long ones (by a hash, say). A plan lists each id
 once, in the order of its first use.
 
 A layer is rendered as long as its plan's longest use of it needs:
@@ -97,9 +129,9 @@ the release; a note held over 20 s is `InvalidLength` at its event.
 `Layer::keep` marks the layers worth keeping: notes of the piano, the
 harpsichord and the flute.
 
-### Longer renders of a key
+### Longer renders of an id
 
-A layer rendered longer is bit-equal to a shorter one of the same key
+A layer rendered longer is bit-equal to a shorter one of the same id
 up to the shorter one's coda, so a caller may serve a shorter layer
 from a longer render it keeps, and choose the length it keeps. This
 holds, as measured at 44.1 and 48 kHz from 65 Hz to 2 kHz against
@@ -112,6 +144,7 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Piano, guitar (steel and nylon, notes and chords), harpsichord | 480 ms (one nylon chord at 41 Hz: 538 ms) |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
+| Clarinet | never: differences up to −8 dBFS at 200 ms, −15 dBFS at 0.5 s, −37 dBFS at 1 s, −43 dBFS at 1.6 s, −54 dBFS at 5 s, against 20 s |
 
 Below those lengths a render's level is measured over the loudest 400 ms
 it has, so a shorter render comes out louder: a 300 ms strum by 0.27 dB,
@@ -122,7 +155,7 @@ plain tone and the clarinet, whose levels are measured over their
 whole render; they are rendered for their own length. Below its range
 (under 65 Hz) the flute's renders differ at every length measured (up
 to −29 dBFS at 800 ms).
-`renders_of_a_key_agree_up_to_the_shorter_coda` checks 580 ms of each
+`renders_of_an_id_agree_up_to_the_shorter_coda` checks 580 ms of each
 instrument (the flute also tongued) against 1.6 s, at 82.4 and 110 Hz
 at 48 kHz and 440 Hz at 44.1 kHz, not the whole table.
 

@@ -16,7 +16,7 @@ mod tuning;
 
 use core::ops::Range;
 
-pub use layer::{Layer, LayerKey};
+pub use layer::{Layer, LayerId};
 pub use part::{Event, Lead, Part, PartChord, PartNote, Pitch, Texture, Variation};
 pub use placement::{Glide, PartFade, Placement, Skip};
 pub use session::Session;
@@ -28,7 +28,7 @@ const _: () = {
     send_sync::<Part>();
     send_sync::<Plan>();
     send_sync::<Layer>();
-    send_sync::<LayerKey>();
+    send_sync::<LayerId>();
     send_sync::<Placement>();
     send_sync::<Tuning>();
 };

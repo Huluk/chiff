@@ -1,4 +1,4 @@
-//! The level-1 sounds a plan needs, and their keys.
+//! The level-1 sounds a plan needs, and their ids.
 
 use core::fmt::{self, Write};
 
@@ -18,7 +18,7 @@ use crate::time::{Micros, samples_for};
 /// threads, each with its own [`Renderer`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
-    key: LayerKey,
+    id: LayerId,
     sound: Sound,
     sample_rate: u32,
     samples: usize,
@@ -29,7 +29,7 @@ impl Layer {
     pub(crate) fn new(sound: Sound, sample_rate: u32) -> Layer {
         let samples = rendered_samples(&sound, sample_rate);
         Layer {
-            key: LayerKey::of(&sound, sample_rate),
+            id: LayerId::of(&sound, sample_rate),
             sound,
             sample_rate,
             samples,
@@ -37,8 +37,8 @@ impl Layer {
     }
 
     /// What its samples depend on, its length aside.
-    pub fn key(&self) -> &LayerKey {
-        &self.key
+    pub fn id(&self) -> &LayerId {
+        &self.id
     }
 
     /// How many samples it renders to.
@@ -84,78 +84,77 @@ impl Layer {
 }
 
 /// What a layer's samples depend on, and nothing else, but its length:
-/// equal keys, equal samples, bit for bit, within one chiff build and
-/// target, up to where the shorter of two layers of a key fades out (see
+/// equal ids, equal samples, bit for bit, within one chiff build and
+/// target, up to where the shorter of two layers of an id fades out (see
 /// [`crate::Session`]). In ASCII, of letters, digits, `-` and `_`, two
-/// keys never alike. A chord's key grows with its notes and may be longer
+/// ids never alike. A chord's id grows with its notes and may be longer
 /// than the 255 bytes many file systems take for a file's name: a caller
-/// naming files by keys shortens long ones, by a hash, say.
+/// naming files by ids shortens long ones, by a hash, say.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct LayerKey(String);
+pub struct LayerId(String);
 
-impl LayerKey {
-    /// The key as text, as `Display` gives it.
+impl LayerId {
+    /// The id as text, as `Display` gives it.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
 
-impl fmt::Display for LayerKey {
+impl fmt::Display for LayerId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
 
-/// The mark of the key's format, raised when it changes.
-const KEY_FORMAT: &str = "k1";
+/// The mark of the id's format, raised when it changes.
+const ID_FORMAT: &str = "k1";
 
-impl LayerKey {
-    /// The key of `sound` at `sample_rate`: the format, the instrument and its
+impl LayerId {
+    /// The id of `sound` at `sample_rate`: the format, the instrument and its
     /// options, its revision, the rate, the kind of sound, the Hz's bits,
     /// a note's tongued onset (none at a fraction of 1, as `Natural`), a
     /// chord's accent, direction and spread, and the seed where the model
     /// uses it; fields apart by `-`, which no field holds.
-    fn of(sound: &Sound, sample_rate: u32) -> LayerKey {
+    fn of(sound: &Sound, sample_rate: u32) -> LayerId {
         let instrument = match sound {
             Sound::Note(note) => &note.instrument,
             Sound::Chord(chord) => &chord.instrument,
             _ => unreachable!("a layer is a note or a chord"),
         };
-        let mut key = format!(
-            "{KEY_FORMAT}-{}-r{}-{sample_rate}",
+        let mut id = format!(
+            "{ID_FORMAT}-{}-r{}-{sample_rate}",
             name(instrument),
             revision(instrument.kind())
         );
         let seed = match sound {
             Sound::Note(note) => {
-                let _ = write!(key, "-n-{:016x}", note.hz.to_bits());
+                let _ = write!(id, "-n-{:016x}", note.hz.to_bits());
                 if let Onset::Tongued { attack_fraction } = note.onset
                     && attack_fraction != 1.0
                 {
-                    let _ = write!(key, "-t{:016x}", attack_fraction.to_bits());
+                    let _ = write!(id, "-t{:016x}", attack_fraction.to_bits());
                 }
                 note.seed
             }
             Sound::Chord(chord) => {
-                key.push_str("-c-");
-                bits(&mut key, chord.hz.iter().map(|hz| hz.to_bits()));
+                id.push_str("-c-");
+                bits(&mut id, chord.hz.iter().map(|hz| hz.to_bits()));
                 match &chord.accent {
                     Some(accent) => {
-                        let _ =
-                            write!(key, "-a{}_{:016x}", accent.index, accent.boost_db.to_bits());
+                        let _ = write!(id, "-a{}_{:016x}", accent.index, accent.boost_db.to_bits());
                     }
-                    None => key.push_str("-a"),
+                    None => id.push_str("-a"),
                 }
-                key.push_str(match chord.direction {
+                id.push_str(match chord.direction {
                     Direction::Rising => "-up",
                     Direction::Falling => "-down",
                 });
                 match &chord.spread {
-                    Spread::Natural => key.push_str("-nat"),
+                    Spread::Natural => id.push_str("-nat"),
                     Spread::Offsets(offsets) => {
-                        key.push_str("-o");
+                        id.push_str("-o");
                         for (i, offset) in offsets.iter().enumerate() {
-                            let _ = write!(key, "{}{}", if i == 0 { "" } else { "_" }, offset.0);
+                            let _ = write!(id, "{}{}", if i == 0 { "" } else { "_" }, offset.0);
                         }
                     }
                 }
@@ -164,19 +163,19 @@ impl LayerKey {
             _ => unreachable!("a layer is a note or a chord"),
         };
         if uses_seed(instrument.kind()) {
-            let _ = write!(key, "-s{seed}");
+            let _ = write!(id, "-s{seed}");
         }
-        LayerKey(key)
+        LayerId(id)
     }
 }
 
-fn bits(key: &mut String, bits: impl Iterator<Item = u64>) {
+fn bits(id: &mut String, bits: impl Iterator<Item = u64>) {
     for (i, bits) in bits.enumerate() {
-        let _ = write!(key, "{}{bits:016x}", if i == 0 { "" } else { "_" });
+        let _ = write!(id, "{}{bits:016x}", if i == 0 { "" } else { "_" });
     }
 }
 
-/// The instrument and its options as a key's field.
+/// The instrument and its options as an id's field.
 fn name(instrument: &Instrument) -> String {
     match instrument {
         Instrument::PlainTone(_) => "plain_tone".into(),

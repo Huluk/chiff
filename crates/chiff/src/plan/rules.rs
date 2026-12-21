@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind};
-use crate::plan::layer::{Layer, LayerKey, uses_seed};
+use crate::plan::layer::{Layer, LayerId, uses_seed};
 use crate::plan::part::{Event, Part, PartChord, Pitch, Texture, Variation};
 use crate::plan::placement::{PartFade, Placement, Skip};
 use crate::plan::{Plan, Session};
@@ -47,7 +47,7 @@ fn coda(kind: InstrumentKind) -> Micros {
 }
 
 /// The shortest a layer is rendered for: from this length on, renders of
-/// one key agree up to the shorter one's coda (the harp's measured
+/// one id agree up to the shorter one's coda (the harp's measured
 /// length; the others' is shorter).
 pub(crate) const MIN_LAYER: Micros = Micros(580_000);
 
@@ -196,7 +196,7 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
     });
     let kind = instrument.kind();
     let mut layers: Vec<Layer> = Vec::new();
-    let mut found: BTreeMap<LayerKey, usize> = BTreeMap::new();
+    let mut found: BTreeMap<LayerId, usize> = BTreeMap::new();
     let mut placements = Vec::new();
     for s in sounding {
         let at = sample_at(s.start, rate);
@@ -217,14 +217,14 @@ pub(crate) fn plan(session: &Session, part: &Part) -> Result<Plan, Error> {
             count = count.min(end - at);
         }
         let layer = Layer::new(with_length(s.sound, render_length(kind, held)), rate);
-        let index = match found.get(layer.key()) {
+        let index = match found.get(layer.id()) {
             Some(&index) => {
                 let length = sound_length(layers[index].sound()).max(sound_length(layer.sound()));
                 layers[index] = layers[index].clone().lengthened(length);
                 index
             }
             None => {
-                found.insert(layer.key().clone(), layers.len());
+                found.insert(layer.id().clone(), layers.len());
                 layers.push(layer);
                 layers.len() - 1
             }

@@ -25,7 +25,7 @@ pub use instrument::{
     VoicePreview, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Event, Glide, Layer, LayerKey, Lead, Part, PartChord, PartFade, PartNote, Pitch, Placement,
+    Event, Glide, Layer, LayerId, Lead, Part, PartChord, PartFade, PartNote, Pitch, Placement,
     Plan, Session, Skip, Texture, Tuning, TuningTable, Variation,
 };
 

@@ -35,7 +35,7 @@ feature `tuning`: off by default, unstable and outside semver.
 - `error.rs`: `Error` and `DataSet`.
 - `plan/`: level 2, the planner: `Session` (`session.rs`), `Part` and
   its events (`part.rs`), `Tuning` and `TuningTable` with Scala
-  (`tuning.rs`), `Layer` and `LayerKey` (`layer.rs`), `Placement`,
+  (`tuning.rs`), `Layer` and `LayerId` (`layer.rs`), `Placement`,
   `Skip`, `Glide`, `PartFade` (`placement.rs`), the textures' rules
   (`rules.rs`); `Plan` in `mod.rs`; the mix formula as a reference
   (`mix.rs`, tests only).
