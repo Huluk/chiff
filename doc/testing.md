@@ -8,7 +8,8 @@ instrument, and the checks every change passes.
 Every commit passes:
 
 - `cargo fmt --check`;
-- `cargo clippy --workspace --all-targets --all-features -- -D warnings`;
+- `cargo clippy --workspace --all-targets -- -D warnings`, once with the
+  default features and once more with `--all-features`;
 - `cargo test --workspace --all-features`, in debug and in release
   (`--release`), the organ of `chiff-c` being a feature;
 - `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`;
