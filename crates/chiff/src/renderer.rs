@@ -265,6 +265,19 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Voice(ref sung) => {
+                    voice::check(sung)?;
+                    voice::check_steps(sung, &run.steps)?;
+                    self.check_run(run)?;
+                    Ok(voice::render_run(
+                        &run.steps,
+                        sung,
+                        run.seed as i64,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Clarinet(_) => {
                     self.check_run(run)?;
                     Ok(clarinet::run::render(
@@ -428,8 +441,8 @@ impl Renderer {
     }
 
     /// Whether `run` can be rendered: each step in turn, a note's pitch,
-    /// length and join, a rest's length, then the whole run's length. A
-    /// slur needs a note of another pitch right before it.
+    /// length, phone and join, a rest's length, then the whole run's
+    /// length. A slur needs a note of another pitch right before it.
     fn check_run(&self, run: &Run) -> Result<(), Error> {
         let mut total = Micros(0);
         for (i, step) in run.steps.iter().enumerate() {
@@ -441,6 +454,9 @@ impl Renderer {
                         length: note.length,
                         at,
                     })?;
+                    if note.phone.is_some() && !run.instrument.supports(Capability::Phone) {
+                        return Err(unsupported(&run.instrument, Capability::Phone));
+                    }
                     match note.join {
                         Join::Slur if !run.instrument.supports(Capability::Slur) => {
                             return Err(unsupported(&run.instrument, Capability::Slur));

@@ -79,6 +79,11 @@ pub enum Capability {
     Slur,
     /// A hit of a percussion instrument, [`crate::Sound::Hit`].
     Hit,
+    /// A phone of its own on a step of a run, [`crate::StepNote::phone`].
+    /// The voice supports it, but refuses a hum ([`crate::Phone::Hum`])
+    /// on a step for now, and a vowel on a step while it hums, as
+    /// [`crate::Error::Unsupported`] with this capability.
+    Phone,
 }
 
 /// The plain tone. No options yet.
@@ -319,9 +324,10 @@ impl Instrument {
                     Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
                 )
                 | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
+                | (InstrumentKind::Harpsichord, Capability::Note)
                 | (
-                    InstrumentKind::Harpsichord | InstrumentKind::Voice,
-                    Capability::Note
+                    InstrumentKind::Voice,
+                    Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
                 )
                 | (InstrumentKind::Organ, Capability::Note | Capability::Run)
                 | (
@@ -398,13 +404,14 @@ mod tests {
             Capability::Tongued,
             Capability::Slur,
             Capability::Hit,
+            Capability::Phone,
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
             let percussion = matches!(kind, InstrumentKind::Claves | InstrumentKind::Metronome);
             let wind = matches!(kind, InstrumentKind::Flute | InstrumentKind::Clarinet);
             let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
-            let organ = kind == InstrumentKind::Organ;
+            let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             assert_eq!(
                 revision(kind),
                 1 + u32::from(kind == InstrumentKind::Flute),
@@ -414,9 +421,11 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord => harp || guitar,
-                    Capability::Run => wind || organ,
-                    Capability::Tongued | Capability::Slur => wind,
+                    Capability::Run => wind || organ || voice,
+                    Capability::Tongued => wind,
+                    Capability::Slur => wind || voice,
                     Capability::Hit => percussion,
+                    Capability::Phone => voice,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }

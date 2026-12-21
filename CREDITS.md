@@ -96,7 +96,12 @@ Recordings that values in chiff were fitted to.
   - the classical vowels also to the Voice quality database: VQS –
     classical singers (KUG-VQS), Manuel Brandner, Institute of Electronic
     Music and Acoustics, University of Music and Performing Arts Graz
-    (2023), Public Domain Mark 1.0, <https://phaidra.kug.ac.at/o:126552>.
+    (2023), Public Domain Mark 1.0, <https://phaidra.kug.ac.at/o:126552>;
+  - the glides between the notes of a run (80 ms) to Annotated-VocalSet,
+    Behnam Faghih, Joseph Timoney (2022), CC BY 4.0,
+    <https://zenodo.org/records/7061507>, and vocadito, Rachel Bittner,
+    Katherine Pasalo, Juan José Bosch, Gabriel Meseguer-Brocal, David
+    Rubinstein (2021), CC BY 4.0, <https://zenodo.org/records/5578807>.
   The hum's antiformant follows Fujimura (1962), the nasal murmur
   measured on men. The values were fitted to these recordings; the
   recordings themselves are not part of chiff.
