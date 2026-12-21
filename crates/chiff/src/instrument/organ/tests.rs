@@ -28,6 +28,14 @@ fn draws_stops_as_a_set() {
 }
 
 #[test]
+fn debugs_as_its_stops() {
+    use OrganStop::*;
+    let drawn = Registration::new(&[Octave4, Gedackt8]);
+    assert_eq!(format!("{drawn:?}"), "Registration[Gedackt8, Octave4]");
+    assert_eq!(format!("{:?}", Registration::new(&[])), "Registration[]");
+}
+
+#[test]
 fn tells_each_stop_its_footage() {
     let footages: Vec<f64> = OrganStop::ALL.iter().map(|stop| stop.footage()).collect();
     assert_eq!(
