@@ -32,6 +32,9 @@ use pipes::Gain;
 /// breaking back an octave where their pipes would grow too small. A note
 /// ends at its length, faded over the pipes' 60 ms release within it; a
 /// run joins its notes by the touch.
+///
+/// Fields may be added; each will be a small `Copy` value, so `Organ`
+/// stays `Copy`, `Eq` and `Hash`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Organ {
@@ -118,7 +121,7 @@ const fn rank(footage: f64, breaks_from: Option<i32>) -> Rank {
 impl OrganStop {
     /// Every stop, in the order they are drawn (the order of the tone's
     /// ranks).
-    pub const ALL: [OrganStop; 8] = [
+    pub const ALL: &[OrganStop] = &[
         OrganStop::Gedackt8,
         OrganStop::Principal8,
         OrganStop::Octave4,
@@ -211,7 +214,7 @@ impl Registration {
     /// The Oboe 8′ alone: soft, nasal.
     pub const OBOE: Registration = of(&[OrganStop::Oboe8]);
     /// The six above, from `SOFT` to `OBOE`.
-    pub const PRESETS: [Registration; 6] = [
+    pub const PRESETS: &[Registration] = &[
         Registration::SOFT,
         Registration::LIGHT,
         Registration::BRIGHT,
@@ -244,7 +247,8 @@ impl Registration {
     /// The stops drawn, in [`OrganStop::ALL`]'s order.
     pub fn stops(self) -> impl Iterator<Item = OrganStop> {
         OrganStop::ALL
-            .into_iter()
+            .iter()
+            .copied()
             .filter(move |&stop| self.contains(stop))
     }
 
