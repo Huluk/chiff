@@ -2,42 +2,55 @@
 
 use core::f64::consts::{PI, SQRT_2};
 
-use super::{FAST_CONTROL_RATE, Section, Swing, smooth_noise, sway_at};
+use super::{FAST_CONTROL_RATE, Section, Swing, control_step, smooth_noise, sway_at};
 use super::{LN10_PER_20, PULSE_HIGH, PULSE_LOW, band_noise, held_points, of_unit_power};
 use crate::math;
 use crate::random::{Random, seed_for};
 use crate::signal::{from_db, rms_of};
 use crate::synth::filters::{butterworth, filter_in_place, one_pole_low_pass, resonator};
 use crate::synth::formant::Formant;
+use crate::synth::glide::{PitchStep, by_step_at};
 use crate::synth::{rise, white_noise};
 use crate::time::{Micros, samples_for};
 
-/// Breath through `formants` in cascade, at `level` times the RMS of the tone's harmonics. So it
-/// blends with the tone, it pulses with the fundamental by `pulse`. It
-/// starts `puff` dB stronger, fading with a time constant of 50 ms.
-/// Below `lowest` Hz, if given, it fades.
+/// Breath through `formants` in cascade, at `level` times the RMS of
+/// the tone's harmonics. So it blends with the tone, it pulses with the
+/// fundamental by `pulse`. It starts `puff` dB stronger, fading with a
+/// time constant of 50 ms. Below `lowest` Hz, if given, it fades. With
+/// `step_formants`, those of each step of a legato tone, if they differ,
+/// it goes through those of the step sounding instead, crossfading over
+/// the glides, through each set at the breath's level.
 pub(crate) struct FormantBreath<'a> {
     pub(crate) level: f64,
     pub(crate) formants: &'a [Formant],
     pub(crate) pulse: f64,
     pub(crate) puff: f64,
     pub(crate) lowest: Option<f64>,
+    pub(crate) step_formants: Option<&'a [Vec<Formant>]>,
 }
 
 /// Adds `breath` to `values`, a tone at `frequency` and `sample_rate`
 /// measured over its first `measured` samples: white noise drawn from
-/// `seed`, pulsing once per period, through the formants, scaled to the
-/// breath's level against the tone. With `until`, it is added only to
-/// the first `until` samples, its level over `measured` estimated from
-/// there, see [`steady_mean_square`].
+/// `seed`, pulsing once per period, the period bent by `bend` as the
+/// tone is, through the formants of the note of `steps` sounding,
+/// scaled to the breath's level against the tone. Its level swings by a
+/// factor of e ^ (tilt × sway) with `swing`'s sway and tilt, and is
+/// scaled by `scale` at each sample, if given. With `until`, it is
+/// added only to the first `until` samples, its level over `measured`
+/// estimated from there, see [`steady_mean_square`].
+#[allow(clippy::too_many_arguments)]
 pub(super) fn add_formant_breath(
     values: &mut [f64],
     sample_rate: u32,
     frequency: f64,
     breath: &FormantBreath<'_>,
     measured: usize,
+    bend: Option<&[f64]>,
+    swing: Option<(&[f64], f64)>,
+    scale: Option<&[f64]>,
     seed: i64,
     until: Option<usize>,
+    steps: &[PitchStep],
 ) {
     let rate = f64::from(sample_rate);
     let length = until.map_or(values.len(), |until| values.len().min(until));
@@ -46,45 +59,110 @@ pub(super) fn add_formant_breath(
     let fading = math::exp(-1.0 / (0.05 * rate));
     let omega = 2.0 * PI * frequency / rate;
     let mut phase: f64 = 0.0;
-    // parity: 63
-    let formants = breath
-        .formants
-        .iter()
-        .map(|formant| resonator(formant.hz, formant.bandwidth, sample_rate, None));
-    let lowest = breath
-        .lowest
-        .map(|lowest| butterworth(lowest, sample_rate, true));
-    let mut sections: Vec<Section> = formants.chain(lowest).map(Section::from).collect();
     // parity: 4
     let mut random = Random::new(seed_for(2, seed));
+    // parity: 63
     let noise: Vec<f64> = (0..length)
-        .map(|_| {
+        .map(|i| {
             let white = random.next_double() * 2.0 - 1.0;
             let cycle = if pulse == 0.0 {
                 0.0
             } else {
                 0.5 - 0.5 * math::cos(phase)
             };
-            phase += omega;
+            phase += omega * (1.0 + bend.map_or(0.0, |bend| bend[i]));
+            let swung = swing.map_or(1.0, |(sway, tilt)| math::exp(tilt * sway[i]));
             // parity: 7
-            let value = white * (1.0 - pulse + pulse * cycle) * (1.0 + boost);
+            let value = white * (1.0 - pulse + pulse * cycle) * swung * (1.0 + boost);
             boost *= fading;
-            sections
-                .iter_mut()
-                .fold(value, |value, section| section.pass(value))
+            value
         })
         .collect();
-    let noise_rms = if length < measured {
-        math::sqrt(steady_mean_square(&noise, measured))
+    let shaped = |mut noise: Vec<f64>, formants: &[Formant]| {
+        let formants = formants
+            .iter()
+            .map(|formant| resonator(formant.hz, formant.bandwidth, sample_rate, None));
+        let lowest = breath
+            .lowest
+            .map(|lowest| butterworth(lowest, sample_rate, true));
+        let mut sections: Vec<Section> = formants.chain(lowest).map(Section::from).collect();
+        for value in &mut noise {
+            *value = sections
+                .iter_mut()
+                .fold(*value, |value, section| section.pass(value));
+        }
+        noise
+    };
+    let rms_over = |noise: &[f64]| {
+        if length < measured {
+            math::sqrt(steady_mean_square(noise, measured))
+        } else {
+            rms_of(noise, measured)
+        }
+    };
+    let mut kinds: Vec<&[Formant]> = Vec::new();
+    let kind_of: Vec<usize> = breath
+        .step_formants
+        .unwrap_or_default()
+        .iter()
+        .map(|formants| {
+            kinds
+                .iter()
+                .position(|&kind| kind == formants.as_slice())
+                .unwrap_or_else(|| {
+                    kinds.push(formants);
+                    kinds.len() - 1
+                })
+        })
+        .collect();
+    let (noise, noise_rms) = if steps.len() < 2 || kinds.len() < 2 {
+        let noise = shaped(noise, breath.formants);
+        let rms = rms_over(&noise);
+        (noise, rms)
     } else {
-        rms_of(&noise, measured)
+        let step = control_step(sample_rate);
+        let points = length / step + 2;
+        let alone: Vec<Vec<f64>> = kind_of
+            .iter()
+            .map(|&k| {
+                let mut share = vec![0.0; kinds.len()];
+                share[k] = 1.0;
+                share
+            })
+            .collect();
+        let by_point: Vec<Vec<f64>> = (0..points)
+            .map(|j| {
+                by_step_at(&alone, steps, (j * step) as f64 / rate, |from, to, t| {
+                    from.iter()
+                        .zip(to)
+                        .map(|(&from, &to)| from + (to - from) * t)
+                        .collect()
+                })
+            })
+            .collect();
+        let shares: Vec<Vec<f64>> = (0..kinds.len())
+            .map(|k| by_point.iter().map(|share| share[k]).collect())
+            .collect();
+        let mut mixed = vec![0.0; length];
+        for (k, &formants) in kinds.iter().enumerate() {
+            let mut part = shaped(noise.clone(), formants);
+            let rms = rms_over(&part);
+            if rms == 0.0 {
+                continue;
+            }
+            ramp_in_place(&mut part, &shares[k], step);
+            for (sum, &value) in mixed.iter_mut().zip(&part) {
+                *sum += value / rms;
+            }
+        }
+        (mixed, 1.0)
     };
     if noise_rms == 0.0 {
         return;
     }
     let gain = breath.level * rms_of(values, measured) / noise_rms;
-    for (value, &noise) in values.iter_mut().zip(&noise) {
-        *value += gain * noise;
+    for (i, (value, &noise)) in values.iter_mut().zip(&noise).enumerate() {
+        *value += gain * scale.map_or(1.0, |scale| scale[i]) * noise;
     }
 }
 

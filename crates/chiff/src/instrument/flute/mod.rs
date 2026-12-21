@@ -434,6 +434,7 @@ fn vibrato_at(hz: f64, cents: f64, alone: Option<FluteKind>) -> Swing {
         rate: mean(hz, |k| k.vibrato_rate, alone),
         delay: VIBRATO_DELAY,
         fade_in: VIBRATO_FADE_IN,
+        tilt: 0.0,
     }
 }
 

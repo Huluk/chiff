@@ -1,27 +1,33 @@
-//! Additive tones. A tone may flutter, its partials pulse and set in
-//! one after another, and its breath ([`breath`]) follow it.
+//! Additive tones. A tone may flutter, glide, drift and jitter, its
+//! partials pulse and set in one after another, and its breath
+//! ([`breath`]) follow it.
 
 use core::f64::consts::{LN_2, LN_10, PI, SQRT_2};
 
 use super::filters::{Biquad, butterworth};
+use super::glide::{Approach, PitchStep, frequencies_at};
 use super::loudness::{MAX_PEAK, note_loudness_gain_of};
-use super::{rise, white_noise};
+use super::{double_rate, render_rate, rise, white_noise};
 use crate::math;
 use crate::random::{Random, seed_for, seed_of, shuffle};
 use crate::signal::{peak_of, rms_of};
 use crate::time::{Micros, samples_for};
 
 mod breath;
+mod pitch;
 
 pub(crate) use breath::{BreathOnset, FormantBreath, GatedBreath};
 
 /// A vibrato: the pitch swings by up to `cents` at `rate` Hz from the
-/// tone's start, fading in over `fade_in` after `delay`.
+/// tone's start, fading in over `fade_in` after `delay`. Harmonic n
+/// swings in level with it by up to a factor of n ^ `tilt`, brighter as
+/// the pitch rises.
 pub(crate) struct Swing {
     pub(crate) cents: f64,
     pub(crate) rate: f64,
     pub(crate) delay: Micros,
     pub(crate) fade_in: Micros,
+    pub(crate) tilt: f64,
 }
 
 /// Where `swing` is from −1 to 1 at `seconds` into the tone, fading in
@@ -38,14 +44,6 @@ pub(super) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
         1.0
     };
     depth * math::sin(2.0 * PI * swing.rate * seconds)
-}
-
-/// The pitch of a tone swinging by up to `cents` as `sway` goes, as
-/// shifts of its frequency by that fraction per sample.
-fn bend_of(cents: f64, sway: &[f64]) -> Vec<f64> {
-    sway.iter()
-        .map(|&at| math::exp(cents * at * LN2_PER_CENT) - 1.0)
-        .collect()
 }
 
 /// Rate in Hz of the control points of a partial's level without
@@ -120,9 +118,22 @@ pub(crate) enum Breath<'a> {
 ///
 /// Each harmonic wavers in level by up to `flutter` a few times a second;
 /// `fast_flutter` roughens each, `pulsing` moves each slowly and
-/// `envelopes` shape each. The pitch swings with `vibrato`, if given.
-/// `breath` adds noise; a [`GatedBreath`] makes the tone longer by its
-/// tail. `seed` gives all that is random another course.
+/// `envelopes` shape each. `breath` adds noise; a [`GatedBreath`] makes
+/// the tone longer by its tail. `seed` gives all that is random another
+/// course.
+///
+/// The pitch glides through `steps`, if any, starts off the note by
+/// `approach`, if given, and swings with `vibrato`, if given; it wanders
+/// slowly by up to `drift_cents`. `jitter_cents` and `shimmer` vary
+/// each period of the fundamental in length and level by up to that much,
+/// the jitter starting `jitter_puff` times stronger again, fading with a
+/// time constant of 30 ms. `breath_at` and `unsteady_at`, if given,
+/// scale the level of a [`FormantBreath`] and the jitter and shimmer by
+/// their value at the note sounding, each step at its own.
+///
+/// With `half_rate`, a tone without a [`GatedBreath`] is rendered at
+/// [`render_rate`] and its envelopes step at that rate; it then has twice
+/// as many samples as at that rate.
 ///
 /// The tone is normalised to `peak`, or with `at_note_loudness` set to
 /// note loudness, its peak at most −1 dBFS. With `reference`, it is
@@ -158,11 +169,20 @@ pub(crate) struct Tone<'a> {
     pub(crate) phases: Option<&'a [f64]>,
     pub(crate) ratios: Option<&'a [f64]>,
     pub(crate) added: Option<&'a [f64]>,
+    pub(crate) steps: &'a [PitchStep],
+    pub(crate) approach: Option<Approach>,
+    pub(crate) drift_cents: f64,
+    pub(crate) jitter_cents: f64,
+    pub(crate) jitter_puff: f64,
+    pub(crate) shimmer: f64,
+    pub(crate) breath_at: Option<&'a dyn Fn(f64) -> f64>,
+    pub(crate) unsteady_at: Option<&'a dyn Fn(f64) -> f64>,
+    pub(crate) half_rate: bool,
 }
 
 impl<'a> Tone<'a> {
     /// The tone with the defaults: fades of 20 ms, peak 0.8,
-    /// steady harmonics, no breath, seed 0.
+    /// steady harmonics and pitch, no breath, seed 0.
     pub(crate) fn new(
         frequency: f64,
         sample_rate: u32,
@@ -190,6 +210,15 @@ impl<'a> Tone<'a> {
             phases: None,
             ratios: None,
             added: None,
+            steps: &[],
+            approach: None,
+            drift_cents: 0.0,
+            jitter_cents: 0.0,
+            jitter_puff: 0.0,
+            shimmer: 0.0,
+            breath_at: None,
+            unsteady_at: None,
+            half_rate: false,
         }
     }
 }
@@ -198,11 +227,24 @@ impl<'a> Tone<'a> {
 /// harmonics more than [`INAUDIBLE`] below the loudest and those at or
 /// above Nyquist left out. `values` is a work buffer.
 pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<f32>) {
-    let rate = tone.sample_rate;
+    let sample_rate = tone.sample_rate;
     let frequency = tone.frequency;
     let gated = match &tone.breath {
         Some(Breath::Gated(breath)) if breath.level > 0.0 => Some(breath),
         _ => None,
+    };
+    debug_assert!(
+        tone.reference.is_none() || !tone.half_rate,
+        "a reference is measured at the full rate"
+    );
+    debug_assert!(
+        tone.reference.is_none() || tone.steps.is_empty() || tone.drift_cents == 0.0,
+        "a drift is centred on each note of steps over the whole tone"
+    );
+    let rate = if tone.half_rate && gated.is_none() {
+        render_rate(sample_rate)
+    } else {
+        sample_rate
     };
     let length = samples_for(tone.duration, rate) as usize;
     let measured = tone
@@ -224,9 +266,18 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             .map(|i| sway_at(vibrato, i as f64 / f64::from(rate)))
             .collect()
     });
-    let bend = vibrato
-        .zip(sway.as_deref())
-        .map(|(vibrato, sway)| bend_of(vibrato.cents, sway));
+    let tilt = tone.vibrato.as_ref().map_or(0.0, |vibrato| vibrato.tilt);
+    let notes = (tone.breath_at.is_some() || tone.unsteady_at.is_some())
+        .then(|| frequencies_at(frequency, tone.steps, total, rate));
+    let scale_by = |at: &dyn Fn(f64) -> f64| by_note(notes.as_deref().unwrap_or_default(), at);
+    let unsteady = tone.unsteady_at.map(scale_by);
+    let steady = tone.steps.is_empty()
+        && sway.is_none()
+        && tone.drift_cents == 0.0
+        && tone.jitter_cents == 0.0
+        && tone.approach.is_none();
+    let bend = (!steady)
+        .then(|| pitch::pitch_curve(tone, total, rate, sway.as_deref(), unsteady.as_deref()));
     let fine = (tone.fast_flutter.is_some() || tone.ratios.is_some())
         .then(|| (f64::from(rate) / FAST_CONTROL_RATE).round() as usize);
     let restepped = match (fine, &tone.envelopes) {
@@ -241,12 +292,15 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let measured_points = measured / step + 2;
     let control_rate = (f64::from(rate) / step as f64).round() as u32;
     // parity: 45
-    let control_cents: Option<Vec<f64>> = match (vibrato, &sway, &tone.pulsing) {
-        (Some(vibrato), Some(sway), Some(_)) => Some(
-            (0..points)
-                .map(|j| vibrato.cents * sway[(j * step).min(total - 1)])
-                .collect(),
-        ),
+    let control_sway: Option<Vec<f64>> = sway.as_ref().map(|sway| {
+        (0..points)
+            .map(|j| sway[(j * step).min(total - 1)])
+            .collect()
+    });
+    let control_cents: Option<Vec<f64>> = match (vibrato, &control_sway, &tone.pulsing) {
+        (Some(vibrato), Some(sway), Some(_)) => {
+            Some(sway.iter().map(|&at| vibrato.cents * at).collect())
+        }
         _ => None,
     };
     let loudest = tone
@@ -296,6 +350,8 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 control_rate,
                 tone.flutter,
                 seed_for(index as i64, tone.seed),
+                control_sway.as_deref(),
+                tilt * math::ln((index + 1) as f64),
                 pulses[index].as_deref(),
                 curves.map(|curves| curves.gains[index].as_slice()),
             )
@@ -377,6 +433,14 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             );
         }
     }
+    if tone.shimmer > 0.0 {
+        // parity: 100
+        let cycles = smooth_noise(total, rate, seed_for(-3, tone.seed), frequency);
+        for (i, value) in values.iter_mut().enumerate() {
+            let unsteady = unsteady.as_ref().map_or(1.0, |unsteady| unsteady[i]);
+            *value *= 1.0 + tone.shimmer * unsteady * cycles[i];
+        }
+    }
     if let Some(Breath::Formant(breath)) = &tone.breath
         && breath.level > 0.0
     {
@@ -386,11 +450,16 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             frequency,
             breath,
             measured,
+            bend.as_deref(),
+            sway.as_deref().map(|sway| (sway, tilt * math::ln(4.0))),
+            tone.breath_at.map(scale_by).as_deref(),
             tone.seed,
             short.then_some(length),
+            tone.steps,
         );
     }
     if let Some(added) = tone.added {
+        debug_assert!(rate == sample_rate, "added at half the rate");
         for (value, &more) in values.iter_mut().zip(added).take(length) {
             *value += more;
         }
@@ -418,23 +487,34 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     });
     let attack_within = tone
         .reference
-        .map(|reference| samples_for(reference, rate) as usize);
+        .map(|reference| samples_for(reference, sample_rate) as usize);
     let ended = |tone_values: Vec<f64>, at: usize, cut: bool| {
         let ending = if cut { Micros(0) } else { tone.release };
-        let mut faded_tone = tone_values;
-        faded(&mut faded_tone, rate, tone.attack, ending, attack_within);
+        let mut faded_tone = if rate == sample_rate {
+            tone_values
+        } else {
+            // parity: 101
+            double_rate(&tone_values)
+        };
+        faded(
+            &mut faded_tone,
+            sample_rate,
+            tone.attack,
+            ending,
+            attack_within,
+        );
         let (Some(open), Some(breath)) = (&open, gated) else {
             return faded_tone;
         };
         let tail = if cut {
             0
         } else {
-            samples_for(breath.tail, rate) as usize
+            samples_for(breath.tail, sample_rate) as usize
         };
         if open.len() < at + tail {
             return with_breath(faded_tone, open);
         }
-        let mut both = breath::ended_breath(open, at, tail, ending, rate);
+        let mut both = breath::ended_breath(open, at, tail, ending, sample_rate);
         for (sum, &value) in both.iter_mut().zip(&faded_tone) {
             *sum += value;
         }
@@ -453,7 +533,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     };
     let gain = if tone.at_note_loudness {
         // parity: 43
-        note_loudness_gain_of(heard, rate, &mut Vec::new())
+        note_loudness_gain_of(heard, sample_rate, &mut Vec::new())
     } else {
         peak_gain(heard, tone.peak)
     };
@@ -467,6 +547,21 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     if tone.reference.is_none() {
         *values = output;
     }
+}
+
+/// `scale` at each of `notes`, taken once for each stretch of one value.
+fn by_note(notes: &[f64], scale: &dyn Fn(f64) -> f64) -> Vec<f64> {
+    let (mut last, mut value) = (f64::NAN, 1.0);
+    notes
+        .iter()
+        .map(|&note| {
+            if note != last {
+                last = note;
+                value = scale(note);
+            }
+            value
+        })
+        .collect()
 }
 
 /// `tone` with `breath` added from its start, as far as either goes.
@@ -563,17 +658,22 @@ fn band_noise(
 
 /// Gains of one partial at `points` control points at `control_rate`, or
 /// None if it keeps its level: wavering by up to ±`flutter` to a new value
-/// about five times a second with randomness from `seed`, times `pulse`
-/// and following `envelope`, held at its last.
+/// about five times a second with randomness from `seed`, swinging by a
+/// factor of e ^ (`tilt` × `sway`), times `pulse` and following
+/// `envelope`, held at its last.
+#[allow(clippy::too_many_arguments)]
 fn partial_gains(
     points: usize,
     control_rate: u32,
     flutter: f64,
     seed: i64,
+    sway: Option<&[f64]>,
+    tilt: f64,
     pulse: Option<&[f64]>,
     envelope: Option<&[f64]>,
 ) -> Option<Vec<f64>> {
-    if flutter == 0.0 && pulse.is_none() && envelope.is_none() {
+    let swings = sway.filter(|_| tilt != 0.0);
+    if flutter == 0.0 && swings.is_none() && pulse.is_none() && envelope.is_none() {
         return None;
     }
     let mut gains = vec![1.0; points];
@@ -581,6 +681,11 @@ fn partial_gains(
         let wavering = smooth_noise(points, control_rate, seed, 5.0);
         for (gain, &w) in gains.iter_mut().zip(&wavering) {
             *gain *= 1.0 + flutter * w;
+        }
+    }
+    if let Some(sway) = swings {
+        for (gain, &at) in gains.iter_mut().zip(sway) {
+            *gain *= math::exp(tilt * at);
         }
     }
     if let Some(pulse) = pulse {
@@ -1317,8 +1422,9 @@ fn scaled(values: &[f64], gain: f64, out: &mut Vec<f32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, int, libm_matches};
+    use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
     use crate::instrument::plain_tone::PLAIN_HARMONICS;
+    use crate::synth::formant::Formant;
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
@@ -1344,5 +1450,184 @@ mod tests {
             checked += 1;
         }
         assert_eq!(checked, 1);
+    }
+
+    fn step(hz: f64, end_ms: i64, glide_ms: i64) -> PitchStep {
+        PitchStep {
+            frequency: hz,
+            end: Micros::from_millis(end_ms),
+            glide: Micros::from_millis(glide_ms),
+        }
+    }
+
+    fn formants(of: [(f64, f64); 4]) -> Vec<Formant> {
+        of.map(|(hz, bandwidth)| Formant { hz, bandwidth }).into()
+    }
+
+    /// The tone of the fixtures' case `name`, as the fixture script makes
+    /// it.
+    fn toned(name: &str, rate: u32, hz: f64, length: Micros, seed: i64) -> Vec<f32> {
+        let a = formants([
+            (700.0, 80.0),
+            (1220.0, 90.0),
+            (2600.0, 120.0),
+            (3300.0, 150.0),
+        ]);
+        let u = formants([
+            (320.0, 60.0),
+            (800.0, 70.0),
+            (2500.0, 110.0),
+            (3300.0, 150.0),
+        ]);
+        let legato = [
+            step(220.0, 0, 0),
+            step(293.66, 350, 80),
+            step(246.94, 700, 80),
+            step(246.94, 800, 0),
+        ];
+        let gliding = [
+            step(220.0, 0, 0),
+            step(261.63, 150, 60),
+            step(196.0, 220, 40),
+        ];
+        let (on_legato, on_gliding) = (
+            [a.clone(), u.clone(), a.clone(), u.clone()],
+            [a.clone(), u.clone(), a.clone()],
+        );
+        let breath_scale = |hz: f64| 1.0 + (hz - 220.0) / 400.0;
+        let unsteady_scale = |hz: f64| 1.5 - hz / 1000.0;
+        let vibrato = || Swing {
+            cents: 40.0,
+            rate: 5.5,
+            delay: Micros::from_millis(200),
+            fade_in: Micros::from_millis(182),
+            tilt: 0.2,
+        };
+        let breath = |formants, step_formants| {
+            Some(Breath::Formant(FormantBreath {
+                level: 0.05,
+                formants,
+                pulse: 1.0,
+                puff: 6.0,
+                lowest: None,
+                step_formants,
+            }))
+        };
+        let harmonics: Vec<f64> = (1..=8).map(|n| 1.0 / f64::from(n)).collect();
+        let phases: Vec<f64> = (1..=8).map(|n| 0.3 * f64::from(n)).collect();
+        let plain = Tone::new(hz, rate, length, &PLAIN_HARMONICS);
+        let tone = match name {
+            "drift" => Tone {
+                drift_cents: 4.0,
+                jitter_cents: 12.0,
+                ..plain
+            },
+            "onset" => Tone {
+                flutter: 0.04,
+                jitter_cents: 12.0,
+                jitter_puff: 2.0,
+                approach: Some(Approach {
+                    cents: -25.0,
+                    glide: Micros::from_millis(70),
+                }),
+                shimmer: 0.06,
+                ..plain
+            },
+            "legato" => Tone {
+                steps: &legato,
+                flutter: 0.04,
+                vibrato: Some(vibrato()),
+                drift_cents: 4.0,
+                ..plain
+            },
+            "scaled" => Tone {
+                steps: &legato,
+                jitter_cents: 12.0,
+                shimmer: 0.06,
+                breath_at: Some(&breath_scale),
+                unsteady_at: Some(&unsteady_scale),
+                breath: breath(&a, None),
+                ..plain
+            },
+            "vowels" => Tone {
+                steps: &legato,
+                vibrato: Some(vibrato()),
+                jitter_cents: 12.0,
+                breath: breath(&a, Some(&on_legato)),
+                ..plain
+            },
+            "mixed" => Tone {
+                steps: &gliding,
+                vibrato: Some(vibrato()),
+                drift_cents: 4.0,
+                jitter_cents: 12.0,
+                jitter_puff: 1.0,
+                approach: Some(Approach {
+                    cents: 30.0,
+                    glide: Micros::from_millis(50),
+                }),
+                shimmer: 0.06,
+                breath_at: Some(&breath_scale),
+                unsteady_at: Some(&unsteady_scale),
+                breath: breath(&a, Some(&on_gliding)),
+                ..plain
+            },
+            "half" => {
+                let render = render_rate(rate);
+                let step = control_step(render);
+                let points = samples_for(length, render) as usize / step + 2;
+                let gains = (1..=8)
+                    .map(|n| {
+                        (0..points)
+                            .map(|j| 1.0 / (1.0 + 0.01 * f64::from(n) * j as f64))
+                            .collect()
+                    })
+                    .collect();
+                Tone {
+                    phases: Some(&phases),
+                    envelopes: Some(Envelopes { step, gains }),
+                    half_rate: true,
+                    vibrato: Some(vibrato()),
+                    drift_cents: 4.0,
+                    jitter_cents: 12.0,
+                    approach: Some(Approach {
+                        cents: -20.0,
+                        glide: Micros::from_millis(60),
+                    }),
+                    shimmer: 0.06,
+                    breath: breath(&u, None),
+                    attack: Micros::from_millis(60),
+                    release: Micros::from_millis(100),
+                    ..Tone::new(hz, rate, length, &harmonics)
+                }
+            }
+            other => panic!("unknown case {other}"),
+        };
+        let mut out = Vec::new();
+        synthesize_tone(&Tone { seed, ..tone }, &mut Vec::new(), &mut out);
+        out
+    }
+
+    /// Tones that glide, drift, jitter and shimmer, with breath per step
+    /// and at half the rate: bit for bit on the fixtures' platform,
+    /// elsewhere the lines in full within 2^-20.
+    #[test]
+    fn moves_as_dart() {
+        let (mut checked, mut misses) = (0, Vec::new());
+        for line in fields(SYNTH).filter(|line| line[0] == "toned") {
+            let kind = line[6];
+            if !BIT_EXACT && kind != "full" {
+                continue;
+            }
+            let rate = int(line[2]) as u32;
+            let length = Micros(int(line[4]));
+            let got = toned(line[1], rate, double(line[3]), length, int(line[5]));
+            if let Some(miss) = sound_miss(&got, kind, &line[7..]) {
+                misses.push(format!("{}: {miss}", line[1]));
+            }
+            checked += 1;
+        }
+        assert!(misses.is_empty(), "{}", misses.join("\n"));
+        assert_eq!(checked, if BIT_EXACT { 7 } else { 2 });
     }
 }

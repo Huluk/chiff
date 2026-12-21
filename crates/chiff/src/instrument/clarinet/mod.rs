@@ -178,6 +178,7 @@ fn breath_at(hz: f64) -> FormantBreath<'static> {
         pulse: 0.0,
         puff: PUFF,
         lowest: (note > 89.0).then_some(0.7 * hz),
+        step_formants: None,
     }
 }
 

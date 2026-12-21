@@ -1,0 +1,114 @@
+//! The pitch of an additive tone: its steps and approach, vibrato,
+//! drift and jitter.
+
+use super::{LN2_PER_CENT, Tone, smooth_noise};
+use crate::math;
+use crate::random::seed_for;
+use crate::synth::glide::{PitchStep, frequencies_at};
+use crate::synth::rise;
+use crate::time::{Micros, samples_for};
+
+/// The pitch of `tone` over `length` samples at `sample_rate`, as
+/// shifts of its frequency by that fraction per sample: through its steps,
+/// swinging by its vibrato's cents at `sway`, drifting slowly by up to
+/// its drift and jittering once per period by up to its jitter, times
+/// `jitter_scale` at each sample if given, the jitter starting its puff
+/// times stronger again, fading with a time constant of 30 ms; with its
+/// approach, starting off the note. The drift is centred on a single note
+/// over its first 0.8 s, where its pitch is judged, or on the steady part
+/// of each step. The frequencies of `tone` and its steps are above 0 Hz.
+pub(super) fn pitch_curve(
+    tone: &Tone<'_>,
+    length: usize,
+    sample_rate: u32,
+    sway: Option<&[f64]>,
+    jitter_scale: Option<&[f64]>,
+) -> Vec<f64> {
+    let rate = f64::from(sample_rate);
+    let frequency = tone.frequency;
+    let vibrato_cents = tone.vibrato.as_ref().map_or(0.0, |vibrato| vibrato.cents);
+    let (drift_cents, jitter_cents) = (tone.drift_cents, tone.jitter_cents);
+    // parity: 100
+    let drift = (drift_cents != 0.0).then(|| {
+        let mut drift = smooth_noise(length, sample_rate, seed_for(-1, tone.seed), 2.5);
+        centre_drift(&mut drift, sample_rate, tone.steps);
+        drift
+    });
+    let jitter = (jitter_cents != 0.0)
+        .then(|| smooth_noise(length, sample_rate, seed_for(-2, tone.seed), frequency));
+    let notes = frequencies_at(frequency, tone.steps, length, sample_rate);
+    let fading = math::exp(-1.0 / (0.03 * rate));
+    let mut puff = tone.jitter_puff;
+    let gliding = tone
+        .approach
+        .map_or(0, |approach| samples_for(approach.glide, sample_rate));
+    let at = |values: Option<&[f64]>, i: usize, otherwise: f64| values.map_or(otherwise, |v| v[i]);
+    (0..length)
+        .map(|i| {
+            // parity: 7
+            let shake = jitter_cents * at(jitter_scale, i, 1.0) * at(jitter.as_deref(), i, 0.0);
+            let mut cents = vibrato_cents * at(sway, i, 0.0)
+                + drift_cents * at(drift.as_deref(), i, 0.0)
+                + shake;
+            if puff != 0.0 {
+                cents += puff * shake;
+                puff *= fading;
+            }
+            if let Some(approach) = tone.approach
+                && (i as i64) < gliding
+            {
+                cents += approach.cents * (1.0 - rise(i as f64 / gliding as f64));
+            }
+            notes[i] / frequency * math::exp(cents * LN2_PER_CENT) - 1.0
+        })
+        .collect()
+}
+
+/// `drift` less its mean over a single note's first 0.8 s, or over the
+/// steady part of each of `steps`, moving from one mean to the next
+/// along a raised cosine over each glide.
+fn centre_drift(drift: &mut [f64], sample_rate: u32, steps: &[PitchStep]) {
+    let length = drift.len();
+    let mean_in = |drift: &[f64], from: usize, to: usize| {
+        if to <= from {
+            return 0.0;
+        }
+        let sum = drift[from..to].iter().fold(0.0, |sum, &value| sum + value);
+        sum / (to - from) as f64
+    };
+    if steps.is_empty() {
+        let judged = (0.8 * f64::from(sample_rate)).round() as usize;
+        let mean = mean_in(drift, 0, length.min(judged));
+        for value in drift.iter_mut() {
+            *value -= mean;
+        }
+        return;
+    }
+    let at = |time| samples_for(time, sample_rate).clamp(0, length as i64) as usize;
+    let bounds: Vec<(usize, usize)> = steps
+        .iter()
+        .enumerate()
+        .map(|(k, step)| match steps.get(k + 1) {
+            Some(next) => (at(step.end), at(Micros(next.end.0 - next.glide.0))),
+            None => (at(step.end), length),
+        })
+        .collect();
+    let means: Vec<f64> = bounds
+        .iter()
+        .map(|&(from, to)| mean_in(drift, from, to))
+        .collect();
+    for (k, &(from, to)) in bounds.iter().enumerate() {
+        let mean = means[k];
+        for value in drift.iter_mut().take(to).skip(from) {
+            *value -= mean;
+        }
+        if let Some(&(next_from, _)) = bounds.get(k + 1) {
+            let next_mean = means[k + 1];
+            let span = next_from as f64 - to as f64;
+            for (i, value) in drift.iter_mut().enumerate().take(next_from).skip(to) {
+                // parity: 7
+                *value -= mean + (next_mean - mean) * rise((i - to) as f64 / span);
+            }
+        }
+    }
+}
