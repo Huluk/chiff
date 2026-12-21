@@ -63,6 +63,9 @@ impl fmt::Debug for OrganStops {
 }
 
 /// A source of measured data, as its licence asks to credit it.
+///
+/// Fields may be added; each will be a small `Copy` value, so `Credit`
+/// stays `Copy`, `Eq` and `Hash`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Credit {

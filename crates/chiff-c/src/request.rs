@@ -711,7 +711,7 @@ mod tests {
             ),
             Instrument::Organ(
                 Organ::default()
-                    .registration(Registration::new(&OrganStop::ALL))
+                    .registration(Registration::new(OrganStop::ALL))
                     .touch(OrganTouch::Detached)
             )
         );
