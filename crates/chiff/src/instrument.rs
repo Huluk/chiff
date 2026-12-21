@@ -3,6 +3,7 @@ use core::ops::RangeInclusive;
 use crate::pitch::Key;
 
 pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
+pub use voice::{Phone, Singer, Voice, VoiceBlend, VoicePreview, Vowel, VowelFormants, VowelSet};
 
 pub(crate) mod clarinet;
 pub(crate) mod claves;
@@ -14,6 +15,7 @@ pub(crate) mod metronome;
 pub(crate) mod organ;
 pub(crate) mod piano;
 pub(crate) mod plain_tone;
+pub(crate) mod voice;
 
 /// What plays a sound, with its options.
 ///
@@ -38,6 +40,8 @@ pub enum Instrument {
     Claves(Claves),
     /// A metronome's click.
     Metronome(Metronome),
+    /// A singing voice; unstable, see [`Voice`].
+    Voice(Voice),
 }
 
 /// An [`Instrument`] without its options.
@@ -54,6 +58,7 @@ pub enum InstrumentKind {
     Organ,
     Claves,
     Metronome,
+    Voice,
 }
 
 /// What a sound may ask of an instrument: a note, a way of playing
@@ -297,6 +302,7 @@ impl Instrument {
             Instrument::Organ(_) => InstrumentKind::Organ,
             Instrument::Claves(_) => InstrumentKind::Claves,
             Instrument::Metronome(_) => InstrumentKind::Metronome,
+            Instrument::Voice(_) => InstrumentKind::Voice,
         }
     }
 
@@ -313,7 +319,10 @@ impl Instrument {
                     Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
                 )
                 | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
-                | (InstrumentKind::Harpsichord, Capability::Note)
+                | (
+                    InstrumentKind::Harpsichord | InstrumentKind::Voice,
+                    Capability::Note
+                )
                 | (InstrumentKind::Organ, Capability::Note | Capability::Run)
                 | (
                     InstrumentKind::Claves | InstrumentKind::Metronome,
@@ -336,7 +345,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Organ
         | InstrumentKind::Claves
         | InstrumentKind::Metronome
-        | InstrumentKind::Clarinet => 1,
+        | InstrumentKind::Clarinet
+        | InstrumentKind::Voice => 1,
         InstrumentKind::Flute => 2,
     }
 }
@@ -375,6 +385,10 @@ mod tests {
             (
                 Instrument::Metronome(Metronome::default()),
                 InstrumentKind::Metronome,
+            ),
+            (
+                Instrument::Voice(Voice::new(Singer::female())),
+                InstrumentKind::Voice,
             ),
         ];
         let capabilities = [

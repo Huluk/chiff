@@ -71,7 +71,7 @@ const TOLERANCE: f64 = 1.0 / (1u64 << 20) as f64;
 
 /// FNV-1a 64 of the samples' bits, little-endian, as the fixture scripts
 /// hash them.
-fn fnv(samples: &[f32]) -> u64 {
+pub(crate) fn fnv(samples: &[f32]) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in samples.iter().flat_map(|s| s.to_bits().to_le_bytes()) {
         hash ^= u64::from(byte);

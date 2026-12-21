@@ -1,0 +1,515 @@
+//! The singing voice. Its public types are here; the model is in
+//! [`model`], the fitted voices in [`kind`], how a note starts in
+//! [`onset`].
+
+use core::ops::RangeInclusive;
+
+use crate::error::Error;
+use crate::math::note_of;
+use crate::pitch::Key;
+use crate::time::Micros;
+
+mod kind;
+mod model;
+mod onset;
+
+pub(crate) use model::render_note;
+
+/// A singing voice: a [`Singer`] singing a [`Phone`].
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+///
+/// A note starts as trained singers start one, sliding onto its pitch
+/// from a little above or below (none on a note shorter than 150 ms), the
+/// vibrato setting in within 100 ms, and ends at its length, faded out
+/// over the last 100 ms of it. Seed 0 is the voice alone; any other seed
+/// sings another take, which starts up to 40 ms late (the note still
+/// ending at its length; a take that starts later than the note is long
+/// gives silence of the note's length) and swings at a rate of its own,
+/// and gives every random course (drift, jitter, shimmer, flutter, the
+/// formants' wandering, the breath, the onset) another. A note's pitch
+/// is a key of the singer's compass ([`Singer::compass`]); any other is
+/// [`Error::InvalidPitch`]. Single notes only: runs, chords and hits are
+/// [`Error::Unsupported`], as is a tongued onset.
+///
+/// A note can come out up to 2 samples shorter than its length, as in
+/// Tontreffer: every even rate from 32 kHz renders at half the rate and
+/// loses 1 sample where the count at the full rate is odd, as a plucked
+/// tone's, and a seed other than 0 can lose 1 more to the take's late
+/// start (600 ms at 44.1 kHz with a nonzero seed: 26458 samples, not
+/// 26460).
+///
+/// Fitted in Tontreffer to groups of singers in VocalSet, KUG-VQS, the
+/// Choral Singing Dataset and Cantoría, see [`Singer::male`]; the
+/// recordings are not part of chiff. See CREDITS.md.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Voice {
+    /// Who sings.
+    pub singer: Singer,
+    /// What is sung; by default [`Vowel::A`].
+    pub phone: Phone,
+    /// The formants of the named vowels; by default
+    /// [`VowelSet::Contemporary`].
+    pub vowel_set: VowelSet,
+    /// How deep the vibrato swings, as a share of the singer's
+    /// [`Singer::vibrato_depth`], from 0 (straight) to 1 (the default); see
+    /// [`Voice::vibrato`].
+    pub vibrato: f64,
+    /// How the voice sings among others; by default [`VoiceBlend::Alone`].
+    pub blend: VoiceBlend,
+    /// The approach onto the pitch sized as for a note this long; `None`
+    /// (the default): the note's own length; `Some(Micros(0))`: no
+    /// approach. See [`Voice::approach_for`].
+    pub approach_for: Option<Micros>,
+    /// What the voice is trying out; by default nothing.
+    pub preview: VoicePreview,
+}
+
+impl Voice {
+    /// `singer` singing A in the contemporary vowels, with its full
+    /// vibrato, alone.
+    pub fn new(singer: Singer) -> Voice {
+        Voice {
+            singer,
+            phone: Phone::Vowel(Vowel::A),
+            vowel_set: VowelSet::default(),
+            vibrato: 1.0,
+            blend: VoiceBlend::default(),
+            approach_for: None,
+            preview: VoicePreview::default(),
+        }
+    }
+
+    pub fn singer(self, singer: Singer) -> Voice {
+        Voice { singer, ..self }
+    }
+
+    /// What is sung: a vowel (`Vowel::O`) or the hum.
+    pub fn phone(self, phone: impl Into<Phone>) -> Voice {
+        Voice {
+            phone: phone.into(),
+            ..self
+        }
+    }
+
+    pub fn vowel_set(self, vowel_set: VowelSet) -> Voice {
+        Voice { vowel_set, ..self }
+    }
+
+    /// The notes sung with `share` of the singer's vibrato depth, from 0
+    /// to 1: 1, the default, swings by ±[`Singer::vibrato_depth`] cents
+    /// (70 by default); Tontreffer's light and medium vibrato are 15/70
+    /// and 40/70. A share outside 0..=1, or NaN, is refused when rendering
+    /// ([`Error::InvalidVibrato`]). The vibrato sets in with the onset,
+    /// within 100 ms, and deepens over one cycle; the harmonics slide
+    /// along the formants as it swings.
+    pub fn vibrato(self, share: f64) -> Voice {
+        Voice {
+            vibrato: share,
+            ..self
+        }
+    }
+
+    pub fn blend(self, blend: VoiceBlend) -> Voice {
+        Voice { blend, ..self }
+    }
+
+    /// The approach onto the pitch sized as for a note `length` long, so
+    /// a longer note starts as a shorter one does: none below 150 ms,
+    /// smaller below 800 ms, so the mean pitch over the note (at most its
+    /// first 800 ms) moves by at most 1 cent. A `length` of 0 starts the
+    /// note on its pitch; a negative one is refused when rendering
+    /// ([`Error::InvalidApproach`]).
+    pub fn approach_for(self, length: Micros) -> Voice {
+        Voice {
+            approach_for: Some(length),
+            ..self
+        }
+    }
+
+    pub fn preview(self, preview: VoicePreview) -> Voice {
+        Voice { preview, ..self }
+    }
+}
+
+/// The fitted voice a [`Singer`] starts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Base {
+    Male,
+    Female,
+}
+
+/// Who sings: a man's or a woman's voice as fitted to groups of singers
+/// ([`Singer::male`], [`Singer::female`]), and what sets this singer
+/// apart from the others. A value outside the box the voice is tested
+/// over (given with each field) is refused when rendering
+/// ([`Error::InvalidSinger`] naming the field).
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Singer {
+    base: Base,
+    /// Factor on every formant: below 1 for a longer vocal tract, as
+    /// deeper voices have. 1; 0.8..=1.25.
+    pub formant_scale: f64,
+    /// Factor on F2 on top of the formant scale: where the tongue is
+    /// placed, front or back. 1; 0.7..=1.2. The formants wander by up to
+    /// ±3 % as sung: a vowel whose F1, F2 and F3 at the singer's scales do
+    /// not rise by more than that (as F2 of a woman's classical I at
+    /// 1.2) is refused when rendering ([`Error::InvalidVowel`]).
+    pub f2_scale: f64,
+    /// Share of a period in which the folds close: with a softer closure,
+    /// as in falsetto, the fundamental stands out more. The fitted
+    /// voice's (0.13 for men, 0.29 for women); 0.05..=0.375.
+    pub closing: f64,
+    /// dB by which the harmonics fall off more per octave of harmonic
+    /// number, darker; brighter if negative. 0; −12..=12.
+    pub tilt_db: f64,
+    /// dB on the fundamental alone. 0; −12..=12.
+    pub h1_boost_db: f64,
+    /// Factor on the fitted voice's breath. 1; 0..=3.
+    pub breath: f64,
+    /// The vibrato's rate in Hz, which each take of a seed other than 0
+    /// moves by up to 0.3 Hz; `None` (the default): the take's, 5.5 Hz
+    /// alone, 5.2–6.2 Hz drawn by the other seeds. 3..=8.
+    pub vibrato_rate: Option<f64>,
+    /// How far the vibrato swings each way at its full share, in cents.
+    /// 70 (Tontreffer's strong vibrato); 0..=140.
+    pub vibrato_depth: f64,
+    /// How long a note takes to set in. 60 ms; 5..=300 ms.
+    pub attack: Micros,
+}
+
+impl Singer {
+    /// A man's voice, fitted in Tontreffer to sung long tones, arpeggios
+    /// and scales of eleven men in VocalSet (C3–F4), refitted over
+    /// VocalSet, the Choral Singing Dataset and Cantoría; its high notes
+    /// and the high band ([`VoicePreview::high_band`]) to the straight long
+    /// tones of seven of them, its classical vowels to seven classically
+    /// trained men in VocalSet and two in KUG-VQS. It sings C1 to F6.
+    pub fn male() -> Singer {
+        Singer::of(Base::Male)
+    }
+
+    /// A woman's voice, fitted as [`Singer::male`] to nine women in
+    /// VocalSet (C4–F5), its high notes and high band to seven of them,
+    /// its classical vowels to seven women in VocalSet and four in
+    /// KUG-VQS. It sings F2 to F6.
+    pub fn female() -> Singer {
+        Singer::of(Base::Female)
+    }
+
+    fn of(base: Base) -> Singer {
+        let kind = kind_of(base);
+        Singer {
+            base,
+            formant_scale: 1.0,
+            f2_scale: 1.0,
+            closing: kind.closing,
+            tilt_db: 0.0,
+            h1_boost_db: 0.0,
+            breath: 1.0,
+            vibrato_rate: None,
+            vibrato_depth: 70.0,
+            attack: Micros::from_millis(60),
+        }
+    }
+
+    /// The keys the singer sings, as MIDI note numbers (60 is C4, 69 is
+    /// A4 = 440 Hz): a man's C1 to F6 (24..=89), a woman's F2 to F6
+    /// (41..=89). A note's key is its pitch's nearest MIDI note at
+    /// A4 = 440 Hz. A person's own range, narrower, is the caller's to
+    /// keep.
+    pub fn compass(&self) -> RangeInclusive<u8> {
+        match self.base {
+            Base::Male => Key::C1.midi()..=Key::F6.midi(),
+            Base::Female => Key::F2.midi()..=Key::F6.midi(),
+        }
+    }
+
+    pub fn formant_scale(self, formant_scale: f64) -> Singer {
+        Singer {
+            formant_scale,
+            ..self
+        }
+    }
+
+    pub fn f2_scale(self, f2_scale: f64) -> Singer {
+        Singer { f2_scale, ..self }
+    }
+
+    pub fn closing(self, closing: f64) -> Singer {
+        Singer { closing, ..self }
+    }
+
+    pub fn tilt_db(self, tilt_db: f64) -> Singer {
+        Singer { tilt_db, ..self }
+    }
+
+    pub fn h1_boost_db(self, h1_boost_db: f64) -> Singer {
+        Singer {
+            h1_boost_db,
+            ..self
+        }
+    }
+
+    pub fn breath(self, breath: f64) -> Singer {
+        Singer { breath, ..self }
+    }
+
+    pub fn vibrato_rate(self, hz: f64) -> Singer {
+        Singer {
+            vibrato_rate: Some(hz),
+            ..self
+        }
+    }
+
+    pub fn vibrato_depth(self, cents: f64) -> Singer {
+        Singer {
+            vibrato_depth: cents,
+            ..self
+        }
+    }
+
+    pub fn attack(self, attack: Micros) -> Singer {
+        Singer { attack, ..self }
+    }
+
+    fn kind(&self) -> &'static kind::Kind {
+        kind_of(self.base)
+    }
+
+    /// The first field outside the box the voice is tested over, if any.
+    fn outside(&self) -> Option<&'static str> {
+        let within = |value: f64, low: f64, high: f64| (low..=high).contains(&value);
+        let fields = [
+            ("formant_scale", within(self.formant_scale, 0.8, 1.25)),
+            ("f2_scale", within(self.f2_scale, 0.7, 1.2)),
+            ("closing", within(self.closing, 0.05, 0.375)),
+            ("tilt_db", within(self.tilt_db, -12.0, 12.0)),
+            ("h1_boost_db", within(self.h1_boost_db, -12.0, 12.0)),
+            ("breath", within(self.breath, 0.0, 3.0)),
+            (
+                "vibrato_rate",
+                self.vibrato_rate.is_none_or(|hz| within(hz, 3.0, 8.0)),
+            ),
+            ("vibrato_depth", within(self.vibrato_depth, 0.0, 140.0)),
+            (
+                "attack",
+                (Micros::from_millis(5)..=Micros::from_millis(300)).contains(&self.attack),
+            ),
+        ];
+        fields
+            .into_iter()
+            .find_map(|(field, inside)| (!inside).then_some(field))
+    }
+}
+
+fn kind_of(base: Base) -> &'static kind::Kind {
+    match base {
+        Base::Male => &kind::MALE,
+        Base::Female => &kind::FEMALE,
+    }
+}
+
+/// A sound a voice holds: a vowel or the hum; consonants may follow.
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Phone {
+    /// A vowel. Every phone, the named vowels and the hum included, is
+    /// judged as this singer sings it, after the singer's scales (see
+    /// [`VowelFormants`]).
+    Vowel(Vowel),
+    /// Humming: the lips closed, the sound let out through the nose, on
+    /// the formants of U: an antiformant takes out the middle (Fujimura
+    /// 1962), the harmonics darker, setting in within 20 ms and swelling
+    /// over 80 ms.
+    Hum,
+}
+
+impl From<Vowel> for Phone {
+    fn from(vowel: Vowel) -> Phone {
+        Phone::Vowel(vowel)
+    }
+}
+
+/// A vowel: one of five as sung in the voice's [`VowelSet`], or the
+/// caller's own by its formants.
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Vowel {
+    A,
+    E,
+    I,
+    O,
+    U,
+    /// The caller's own vowel by its formants in Hz, before the singer's
+    /// formant and F2 scales; F4 the fitted voice's, the formants above
+    /// shared with the five. Without an F3 given, the voice's vowel set
+    /// gives it (see [`VowelFormants`]).
+    Formants(VowelFormants),
+}
+
+/// The formants of a vowel in Hz: F1, F2 and, if given, F3; without one,
+/// F3 is taken from the singer's five vowels in the voice's vowel set by
+/// how near their F1 and F2 lie (a vowel's own F1 and F2 give its own
+/// F3). F1 and F2, and an F3 given, lie within 50 Hz to 10 kHz; else the
+/// voice is refused when rendering ([`Error::InvalidVowel`]), as it is
+/// for any vowel whose formants do not rise as sung, see
+/// [`Singer::f2_scale`].
+///
+/// Formants given are judged as this singer sings them, after the
+/// singer's formant and F2 scales: the order of F1, F2 and F3 is judged
+/// after scaling, so what is accepted depends on the singer. The check
+/// comes before F1 is raised to follow a high note, so a vowel can still
+/// end with F1 above F2 on high notes (as a woman's classical U and O at
+/// F2 scale 0.7 from about C5).
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VowelFormants {
+    pub f1: f64,
+    pub f2: f64,
+    pub f3: Option<f64>,
+}
+
+impl VowelFormants {
+    pub fn new(f1: f64, f2: f64) -> VowelFormants {
+        VowelFormants { f1, f2, f3: None }
+    }
+
+    pub fn f3(self, hz: f64) -> VowelFormants {
+        VowelFormants {
+            f3: Some(hz),
+            ..self
+        }
+    }
+
+    /// Whether every formant given lies in the box.
+    fn within_box(&self) -> bool {
+        let within = |hz: f64| (LOWEST_FORMANT..=HIGHEST_FORMANT).contains(&hz);
+        within(self.f1) && within(self.f2) && self.f3.is_none_or(within)
+    }
+}
+
+/// The box of a vowel's formants in Hz.
+const LOWEST_FORMANT: f64 = 50.0;
+const HIGHEST_FORMANT: f64 = 10_000.0;
+
+/// The formants a voice sings the five vowels with.
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum VowelSet {
+    /// Fitted to classically trained singers.
+    Classical,
+    /// Halfway, in log frequency, between those first fitted and the
+    /// classical ones.
+    #[default]
+    Contemporary,
+}
+
+/// How a voice sings among others.
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum VoiceBlend {
+    /// By itself.
+    #[default]
+    Alone,
+}
+
+/// Switches for what the voice is trying out: each changes its sound,
+/// and how may change in any release ([`crate::revision`] rises with
+/// it). A switch the voice takes on for good becomes a deprecated field
+/// that does nothing.
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct VoicePreview {
+    /// The harmonics above 4 kHz as fitted, up to 10 kHz or 1 kHz below
+    /// the rendering's Nyquist frequency, whichever is lower, but never
+    /// below 6.5 kHz (so where the rendering's rate is under 15 kHz, up
+    /// to 6.5 kHz): without it, none above 6.5 kHz. Where the rendering's
+    /// rate is under 13 kHz, the partials are cut at its Nyquist frequency
+    /// and 6.5 kHz is only an upper bound. For the five vowels;
+    /// the hum and a vowel by its formants sing without it.
+    pub high_band: bool,
+}
+
+impl VoicePreview {
+    pub fn high_band(self, high_band: bool) -> VoicePreview {
+        VoicePreview { high_band }
+    }
+}
+
+/// Whether `voice` can be sung: its vibrato, its singer, its vowel's
+/// formants, given in the box and rising as sung with room for their
+/// wandering, then the length its approach is sized for.
+pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
+    if !(0.0..=1.0).contains(&voice.vibrato) {
+        return Err(Error::InvalidVibrato {
+            vibrato: voice.vibrato,
+        });
+    }
+    if let Some(field) = voice.singer.outside() {
+        return Err(Error::InvalidSinger { field });
+    }
+    if let Phone::Vowel(Vowel::Formants(formants)) = voice.phone
+        && !formants.within_box()
+    {
+        return Err(Error::InvalidVowel { at: None });
+    }
+    let [f1, f2, f3] = model::sung_formants(voice);
+    let (up, down) = (1.0 + model::WANDER_DEPTH, 1.0 - model::WANDER_DEPTH);
+    if !(f1 * up < f2 * down && f2 * up < f3 * down) {
+        return Err(Error::InvalidVowel { at: None });
+    }
+    match voice.approach_for {
+        Some(approach) if approach.0 < 0 => Err(Error::InvalidApproach { approach }),
+        _ => Ok(()),
+    }
+}
+
+/// Whether the key of `hz` lies in `singer`'s compass.
+pub(crate) fn in_compass(singer: &Singer, hz: f64) -> bool {
+    let compass = singer.compass();
+    (f64::from(*compass.start()) - 0.5..f64::from(*compass.end()) + 0.5).contains(&note_of(hz))
+}
+
+#[cfg(test)]
+mod tests;

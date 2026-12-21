@@ -20,7 +20,8 @@ pub use error::{DataSet, Error};
 pub use instrument::{
     Capability, Clarinet, Claves, Credit, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
     GuitarStrings, Harp, Harpsichord, Instrument, InstrumentKind, Metronome, Organ, OrganStop,
-    OrganStops, OrganTouch, Piano, PlainTone, Registration, revision,
+    OrganStops, OrganTouch, Phone, Piano, PlainTone, Registration, Singer, Voice, VoiceBlend,
+    VoicePreview, Vowel, VowelFormants, VowelSet, revision,
 };
 
 /// The organ's data types, built by a data package; not for callers.

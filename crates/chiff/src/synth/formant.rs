@@ -11,10 +11,6 @@ pub(crate) struct Formant {
 
 /// The gain and phase of `formants` and `antiformants` in cascade at
 /// `hz`, each a second-order resonance or notch with a gain of 1 at 0 Hz.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "for the formants of a model not yet ported")
-)]
 pub(crate) fn formant_response(
     hz: f64,
     formants: &[Formant],
@@ -36,7 +32,6 @@ pub(crate) fn formant_response(
 }
 
 /// The gain of [`formant_response`].
-#[expect(dead_code, reason = "for the formants of a model not yet ported")]
 pub(crate) fn formant_gain(hz: f64, formants: &[Formant], antiformants: &[Formant]) -> f64 {
     formant_response(hz, formants, antiformants).0
 }

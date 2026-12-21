@@ -13,7 +13,8 @@ pub enum Error {
     /// Not finite, below 1 Hz, or not below the highest pitch the
     /// instrument renders at the sample rate (see [`crate::Instrument`];
     /// at most half the sample rate); on the organ, of a key outside its
-    /// compass ([`crate::Organ::COMPASS`]).
+    /// compass ([`crate::Organ::COMPASS`]); on the voice, of a key outside
+    /// the singer's compass ([`crate::Singer::compass`]).
     InvalidPitch { hz: f64, at: Option<usize> },
     /// At most 0, a note or chord above 20 s, a run above 60 s in all.
     InvalidLength { length: Micros, at: Option<usize> },
@@ -26,9 +27,39 @@ pub enum Error {
     AccentOutOfRange { index: usize, notes: usize },
     /// An accent's boost that is not finite, or above 48 dB.
     InvalidBoost { boost_db: f64 },
-    /// A flute's vibrato, a share of the one recorded, not in 0..=1
-    /// (NaN included).
+    /// A vibrato share not in 0..=1 (NaN included): a flute's, of the
+    /// one recorded, or a voice's, of its singer's depth.
     InvalidVibrato { vibrato: f64 },
+    /// A voice's singer with `field` outside the box the voice is tested
+    /// over (see [`crate::Singer`]).
+    ///
+    /// **Unstable**: the voice is still being tuned, and its interface will
+    /// grow (more of what sets singers apart). Its options and its sound may
+    /// change in any release; [`crate::revision`] of
+    /// [`crate::InstrumentKind::Voice`] rises with its sound.
+    InvalidSinger { field: &'static str },
+    /// A vowel's formants outside 50 Hz to 10 kHz, or not rising as its
+    /// singer sings them: the pair of singer and vowel is refused, not the
+    /// singer, who sings other vowels (see [`crate::VowelFormants`] and
+    /// [`crate::Singer::f2_scale`]). The order of F1, F2 and F3 is judged
+    /// after the singer's formant and F2 scales, so what is refused depends
+    /// on the singer; and before F1 is raised to follow a high note, so a
+    /// vowel let through can still end with F1 above F2 on high notes (as a
+    /// woman's classical U and O at F2 scale 0.7 from about C5).
+    ///
+    /// **Unstable**: the voice is still being tuned, and its interface will
+    /// grow (more of what sets singers apart). Its options and its sound may
+    /// change in any release; [`crate::revision`] of
+    /// [`crate::InstrumentKind::Voice`] rises with its sound.
+    InvalidVowel { at: Option<usize> },
+    /// A voice's [`crate::Voice::approach_for`] below 0; `approach` is the
+    /// length given.
+    ///
+    /// **Unstable**: the voice is still being tuned, and its interface will
+    /// grow (more of what sets singers apart). Its options and its sound may
+    /// change in any release; [`crate::revision`] of
+    /// [`crate::InstrumentKind::Voice`] rises with its sound.
+    InvalidApproach { approach: Micros },
     /// At the first note, in the order of the chord's pitches as given,
     /// whose offset is negative or at or after the chord's length: of
     /// `Spread::Offsets`, or of the roll `Spread::Natural` plays (a chord
@@ -77,7 +108,12 @@ impl fmt::Display for Error {
             }
             Error::InvalidBoost { boost_db } => write!(f, "invalid accent boost {boost_db} dB"),
             Error::InvalidVibrato { vibrato } => {
-                write!(f, "flute vibrato {vibrato} not in 0..=1")
+                write!(f, "vibrato {vibrato} not in 0..=1")
+            }
+            Error::InvalidSinger { field } => write!(f, "singer's {field} outside its range"),
+            Error::InvalidVowel { at } => write!(f, "invalid vowel formants{}", At(*at)),
+            Error::InvalidApproach { approach } => {
+                write!(f, "approach sized for {} µs, below 0", approach.0)
             }
             Error::InvalidSpread { at: Some(at) } => {
                 write!(f, "offset at {at} negative or not before the end")
@@ -137,6 +173,16 @@ mod tests {
                     what: Capability::Note,
                 },
                 "Note not supported on Harp",
+            ),
+            (
+                Error::InvalidSinger { field: "breath" },
+                "singer's breath outside its range",
+            ),
+            (
+                Error::InvalidApproach {
+                    approach: Micros(-1),
+                },
+                "approach sized for -1 µs, below 0",
             ),
         ];
         for (error, text) in cases {
