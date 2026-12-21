@@ -175,8 +175,9 @@ impl OrganStop {
 
 /// The stops drawn together: a set, so equal whatever the order they were
 /// drawn in. Any stops but none sound together (a 4′ alone sounds an
-/// octave up); none is [`crate::Error::InvalidRegistration`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// octave up); none is [`crate::Error::InvalidRegistration`]. Its
+/// `Debug` lists the stops, as `Registration[Gedackt8, Octave4]`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Registration {
     stops: u8,
 }
@@ -256,6 +257,13 @@ impl Registration {
 
     pub fn is_empty(self) -> bool {
         self.stops == 0
+    }
+}
+
+impl core::fmt::Debug for Registration {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Registration")?;
+        f.debug_list().entries(self.stops()).finish()
     }
 }
 
