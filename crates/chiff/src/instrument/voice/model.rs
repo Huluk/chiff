@@ -7,6 +7,7 @@
 
 use core::f64::consts::{LN_2, PI};
 
+use super::blend::{Blending, in_room, tail};
 use super::kind::{F1_ABOVE, Kind, PitchLevels, Register, level_at};
 use super::onset::{Take, onset_for};
 use super::{Phone, Singer, Voice, Vowel, VowelFormants, VowelSet};
@@ -137,7 +138,8 @@ pub(crate) fn render_note(
 /// Appends `voice`'s `line`, starting at `hz`, `length` long, to `out`
 /// at `rate`, sung with `seed` at note loudness; returns how many samples
 /// it appended. Tontreffer's `synthesizeVoice` with the sung onset and
-/// high notes, then `withNoteLoudness`.
+/// high notes, blended as `singInChoir` (its `inRoom` among others),
+/// then `withNoteLoudness`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn sing(
     hz: f64,
@@ -153,13 +155,31 @@ pub(super) fn sing(
     let singer = &voice.singer;
     let kind = singer.kind();
     let take = Take::of(seed);
+    let blending = Blending::of(voice, &take);
     // parity: 104
     let span = Micros(length.0 - take.late.0);
     if span.0 <= 0 {
-        out.resize(start + samples_for(length, rate).max(0) as usize, 0.0);
+        out.resize(
+            start + samples_for(length, rate).max(0) as usize + tail(voice, rate),
+            0.0,
+        );
         return out.len() - start;
     }
-    let steps = line.steps;
+    let scattered: Vec<PitchStep>;
+    let (hz, steps) = match blending.ratio {
+        None => (hz, line.steps),
+        Some(ratio) => {
+            scattered = line
+                .steps
+                .iter()
+                .map(|step| PitchStep {
+                    frequency: step.frequency * ratio,
+                    ..*step
+                })
+                .collect();
+            (hz * ratio, &scattered[..])
+        }
+    };
     let held = voice.phone == Phone::Hum;
     let vowels = if held { None } else { line.vowels };
     let low_hz = steps
@@ -264,10 +284,10 @@ pub(super) fn sing(
     let amplitudes: Vec<f64> = harmonics.iter().map(|h| h.amplitude).collect();
     let phases: Vec<f64> = harmonics.iter().map(|h| h.phase).collect();
     let onset_hz = steps.first().map_or(hz, |step| step.frequency);
-    let onset = onset_for(onset_hz, line.first_note, seed, line.slide);
+    let onset = onset_for(onset_hz, line.first_note, seed, line.slide * blending.slide);
     let vibrato_rate = take.vibrato_rate_of(singer);
     let swing = Swing {
-        cents: voice.vibrato * singer.vibrato_depth,
+        cents: voice.vibrato * singer.vibrato_depth * blending.swing,
         tilt: VIBRATO_TILT,
         rate: vibrato_rate,
         delay: onset.vibrato_delay,
@@ -332,6 +352,9 @@ pub(super) fn sing(
     // parity: 103
     out.resize(start + samples_for(take.late, rate) as usize, 0.0);
     synthesize_tone(&tone, &mut scratch.values, out);
+    if blending.room {
+        in_room(out, start, seed, rate, &mut scratch.values);
+    }
     with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }

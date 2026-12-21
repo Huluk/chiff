@@ -3,6 +3,7 @@
 //! repeated pitches, each line at note loudness, the sum held to a peak
 //! of 0.89.
 
+use super::blend::tail;
 use super::model::{Line, sing};
 use super::{Phone, Voice, Vowel};
 use crate::renderer::Scratch;
@@ -50,12 +51,13 @@ pub(crate) fn render_run(
     out: &mut Vec<f32>,
 ) -> usize {
     let (stretches, length) = stretches_of(steps);
-    let total = samples_for(length, rate) as usize;
     let start = out.len();
     if stretches.is_empty() {
+        let total = samples_for(length, rate) as usize;
         out.resize(start + total, 0.0);
         return total;
     }
+    let total = samples_for(length, rate) as usize + tail(voice, rate);
     // parity: 106
     if let [only] = stretches.as_slice()
         && only.start.0 == 0

@@ -11,6 +11,7 @@ use crate::pitch::Key;
 use crate::sound::{Step, StepNote};
 use crate::time::Micros;
 
+mod blend;
 mod kind;
 mod model;
 mod onset;
@@ -29,12 +30,14 @@ pub(crate) use run::render_run;
 /// A note starts as trained singers start one, sliding onto its pitch
 /// from a little above or below (none on a note shorter than 150 ms), the
 /// vibrato setting in within 100 ms, and ends at its length, faded out
-/// over the last 100 ms of it. Seed 0 is the voice alone; any other seed
+/// over the last 100 ms of it (its room ringing 50 ms past it among
+/// others, see [`VoiceBlend`]). Seed 0 is the voice alone; any other seed
 /// sings another take, which starts up to 40 ms late (the note still
 /// ending at its length; a take that starts later than the note is long
-/// gives silence of the note's length) and swings at a rate of its own,
-/// and gives every random course (drift, jitter, shimmer, flutter, the
-/// formants' wandering, the breath, the onset) another. A note's pitch
+/// gives silence of the note's length, 50 ms longer among others) and
+/// swings at a rate of its own, and gives every random course (drift,
+/// jitter, shimmer, flutter, the formants' wandering, the breath, the
+/// onset) another. A note's pitch
 /// is a key of the singer's compass ([`Singer::compass`]); any other is
 /// [`Error::InvalidPitch`]. Chords and hits are [`Error::Unsupported`],
 /// as is a tongued onset.
@@ -135,6 +138,7 @@ impl Voice {
         }
     }
 
+    /// How the voice sings among others; see [`VoiceBlend`].
     pub fn blend(self, blend: VoiceBlend) -> Voice {
         Voice { blend, ..self }
     }
@@ -152,6 +156,7 @@ impl Voice {
         }
     }
 
+    /// What the voice tries out; see [`VoicePreview`].
     pub fn preview(self, preview: VoicePreview) -> Voice {
         Voice { preview, ..self }
     }
@@ -456,7 +461,22 @@ pub enum VowelSet {
     Contemporary,
 }
 
-/// How a voice sings among others.
+/// How a voice sings among others, each voice of a choir a sound of its
+/// own: who sings which note, and the mix, are the caller's. Voices that
+/// sing together keep apart, so harmonics they share beat rather than
+/// cancel: each swings less, sounds through a room of its own, and all
+/// but the one others are measured against sing a little off their
+/// pitch. Give each voice a seed of its own (as Tontreffer, by its pitch),
+/// so each starts, swings and lies off its pitch otherwise.
+///
+/// A blend other than [`VoiceBlend::Alone`] swings 0.6 times as deep,
+/// but never more than half the singer's depth (at a share above 5/6;
+/// ±35 cents of the default 70), and hears the voice through six early
+/// reflections of its own, drawn from the seed: 8–50 ms late, 6–16 dB
+/// quieter the later they come, some inverted, dulled above 5 kHz. Its
+/// sound rings 50 ms past the note's or run's length, so its samples are
+/// that much longer. In a run every line is blended alike, from the
+/// run's seed. The values are Tontreffer's, chosen by ear.
 ///
 /// **Unstable**: the voice is still being tuned, and its interface will
 /// grow (more of what sets singers apart). Its options and its sound may
@@ -468,6 +488,13 @@ pub enum VoiceBlend {
     /// By itself.
     #[default]
     Alone,
+    /// The voice others are measured against: on its pitch, its approach
+    /// as alone. **Unstable**, as the voice.
+    Lead,
+    /// Among others: up to ±8 cents off its pitch, drawn from the seed
+    /// (seed 0 sings on it), and its approach 0.6 of alone. **Unstable**,
+    /// as the voice.
+    Among,
 }
 
 /// Switches for what the voice is trying out: each changes its sound,

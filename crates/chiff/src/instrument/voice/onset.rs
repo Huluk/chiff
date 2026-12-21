@@ -8,14 +8,20 @@ use crate::synth::glide::Approach;
 use crate::time::Micros;
 
 /// How a voice sings one note among others, drawn from a seed: it starts
-/// up to [`Take::LATEST`] late and its vibrato has a rate of its own. Seed
-/// 0 is the voice alone: on time, at 5.5 Hz.
+/// up to [`Take::LATEST`] late, its vibrato has a rate of its own, and
+/// among others it sings `detune` (-1..1) of its scatter off its pitch.
+/// Seed 0 is the voice alone: on time, at 5.5 Hz, on its pitch.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Take {
     pub(super) late: Micros,
     pub(super) vibrato_rate: f64,
+    pub(super) detune: f64,
     alone: bool,
 }
+
+/// The take's own vibrato start in µs, drawn after its rate but not
+/// used: the sung onset sets the vibrato in.
+const VIBRATO_DELAY: (f64, f64) = (250_000.0, 450_000.0);
 
 /// A number from `low` to `high` drawn from `random`.
 fn within(random: &mut Random, low: f64, high: f64) -> f64 {
@@ -38,6 +44,7 @@ impl Take {
             return Take {
                 late: Micros(0),
                 vibrato_rate: 5.5,
+                detune: 0.0,
                 alone: true,
             };
         }
@@ -45,9 +52,13 @@ impl Take {
         let mut random = Random::new(seed);
         let late = Micros(within(&mut random, 0.0, Take::LATEST.0 as f64).round() as i64);
         let vibrato_rate = within(&mut random, Take::RATES.0, Take::RATES.1);
+        // parity: 108
+        within(&mut random, VIBRATO_DELAY.0, VIBRATO_DELAY.1);
+        let detune = within(&mut random, -1.0, 1.0);
         Take {
             late,
             vibrato_rate,
+            detune,
             alone: false,
         }
     }
