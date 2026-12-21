@@ -51,7 +51,11 @@ pub(super) fn add_formant_breath(
     let mut noise: Vec<f64> = white
         .iter()
         .map(|&white| {
-            let cycle = 0.5 - 0.5 * math::cos(phase);
+            let cycle = if pulse == 0.0 {
+                0.0
+            } else {
+                0.5 - 0.5 * math::cos(phase)
+            };
             phase += omega;
             // parity: 7
             let value = white * (1.0 - pulse + pulse * cycle) * (1.0 + boost);
