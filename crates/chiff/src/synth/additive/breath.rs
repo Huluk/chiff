@@ -5,9 +5,9 @@ use core::f64::consts::{PI, SQRT_2};
 use super::{FAST_CONTROL_RATE, Swing, smooth_noise, sway_at};
 use super::{LN10_PER_20, PULSE_HIGH, PULSE_LOW, band_noise, held_points, of_unit_power};
 use crate::math;
-use crate::random::seed_for;
+use crate::random::{Random, seed_for};
 use crate::signal::{from_db, rms_of};
-use crate::synth::filters::{butterworth, filter_in_place, one_pole_low_pass, resonator};
+use crate::synth::filters::{Biquad, butterworth, filter_in_place, one_pole_low_pass, resonator};
 use crate::synth::{rise, white_noise};
 use crate::time::{Micros, samples_for};
 
@@ -197,41 +197,7 @@ pub(super) fn gated_breath(
         return vec![0.0; n];
     }
     let made = until.map_or(n, |until| n.min(until));
-    // parity: 3
-    let mut low = white_noise(made, seed.wrapping_add(4));
-    let mut high = white_noise(made, seed.wrapping_add(5));
-    let (pulsed, gated) = gate_tables(breath);
-    let turn = 2.0 * PI;
-    let omega = turn * frequency / rate;
-    let mut phase = 0.0;
-    for i in 0..made {
-        let at = (phase + PI) / turn * GATE_SIZE as f64;
-        let k = (at.floor() as usize).min(GATE_SIZE - 1);
-        let within = at - k as f64;
-        low[i] *= pulsed[k] + (pulsed[k + 1] - pulsed[k]) * within;
-        high[i] *= gated[k] + (gated[k + 1] - gated[k]) * within;
-        phase += match bend {
-            None => omega,
-            Some(bend) => omega * (1.0 + bend[i.min(length - 1)]),
-        };
-        if phase > PI {
-            phase -= turn;
-        }
-    }
     let below = |hz: f64| math::min(hz, 0.45 * rate);
-    let low_cut = breath.low_cut;
-    for filter in [
-        butterworth(low_cut, sample_rate, true),
-        butterworth(low_cut, sample_rate, true),
-        butterworth(0.8 * low_cut, sample_rate, true),
-        butterworth(below(2500.0), sample_rate, false),
-        butterworth(below(4000.0), sample_rate, false),
-    ] {
-        filter_in_place(filter, &mut low);
-    }
-    filter_in_place(butterworth(below(4000.0), sample_rate, true), &mut high);
-    filter_in_place(one_pole_low_pass(below(10_000.0), sample_rate), &mut high);
-
     let step = (rate / FAST_CONTROL_RATE).round() as usize;
     let control_rate = (rate / step as f64).round() as u32;
     let points = n / step + 2;
@@ -252,9 +218,9 @@ pub(super) fn gated_breath(
         }
     }
     let shade = smooth_noise(points, control_rate, seed.wrapping_add(3), 2.0);
-    let low_level = follow.clone();
+    let low_level = follow;
     let high_level: Vec<f64> = (0..points)
-        .map(|j| follow[j] * breath.air * math::exp(breath.colour * shade[j] * LN10_PER_20))
+        .map(|j| low_level[j] * breath.air * math::exp(breath.colour * shade[j] * LN10_PER_20))
         .collect();
     let swells = band_swells(
         breath,
@@ -265,18 +231,32 @@ pub(super) fn gated_breath(
         held_points(measured, sample_rate, step),
         seed.wrapping_add(1),
     );
-    let mut swung_low = swung(
-        &split(&low, &[below(1000.0), below(2000.0)], sample_rate),
-        &swells[..3],
-        step,
-    );
-    let mut swung_high = swung(
-        &split(&high, &[below(8000.0)], sample_rate),
-        &swells[3..],
-        step,
-    );
-    ramp_in_place(&mut swung_low, &low_level, step);
-    ramp_in_place(&mut swung_high, &high_level, step);
+    let low_cut = breath.low_cut;
+    let sections = |filters: &[Biquad]| filters.iter().copied().map(Section::from).collect();
+    let bands = Bands {
+        gate: Gate {
+            frequency,
+            sample_rate,
+            bend: bend.map(|bend| &bend[..length]),
+            tables: gate_tables(breath),
+        },
+        low: sections(&[
+            butterworth(low_cut, sample_rate, true),
+            butterworth(low_cut, sample_rate, true),
+            butterworth(0.8 * low_cut, sample_rate, true),
+            butterworth(below(2500.0), sample_rate, false),
+            butterworth(below(4000.0), sample_rate, false),
+        ]),
+        high: sections(&[
+            butterworth(below(4000.0), sample_rate, true),
+            one_pole_low_pass(below(10_000.0), sample_rate),
+        ]),
+        low_edges: [below(2000.0), below(1000.0)]
+            .map(|edge| butterworth(edge, sample_rate, true).into()),
+        high_edge: butterworth(below(8000.0), sample_rate, true).into(),
+    };
+    let (mut swung_low, mut swung_high) =
+        bands.render(made, seed, &swells, [&low_level, &high_level], step);
     let mut sum = 0.0;
     if made < measured {
         sum = estimated_power(&swung_low, &swells[..3], &low_level, measured, step)
@@ -341,6 +321,133 @@ pub(super) fn gated_breath(
         );
     }
     out
+}
+
+/// A biquad's state as [`filter_in_place`] runs it, one sample at a time.
+struct Section {
+    filter: Biquad,
+    state: [f64; 4],
+}
+
+impl From<Biquad> for Section {
+    fn from(filter: Biquad) -> Section {
+        Section {
+            filter,
+            state: [0.0; 4],
+        }
+    }
+}
+
+impl Section {
+    /// The filter's output for `x`, the next sample.
+    fn pass(&mut self, x: f64) -> f64 {
+        let Biquad { b0, b1, b2, a1, a2 } = self.filter;
+        let [x1, x2, y1, y2] = self.state;
+        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        self.state = [x, x1, y, y1];
+        y
+    }
+}
+
+/// The phase of a fundamental at `frequency`, bent by `bend` at each
+/// sample of the tone and held at its last beyond, and the pulse and gate
+/// of [`gate_tables`] there.
+struct Gate<'a> {
+    frequency: f64,
+    sample_rate: u32,
+    bend: Option<&'a [f64]>,
+    tables: (Vec<f64>, Vec<f64>),
+}
+
+/// The two bands of a [`GatedBreath`]'s noise: white noise gated by
+/// `gate`, through the filters of `low` and `high` in turn, split at
+/// `low_edges`, from the highest, and at `high_edge`: each part the part
+/// above its lower edge less the parts above, so they add up to the band.
+struct Bands<'a> {
+    gate: Gate<'a>,
+    low: Vec<Section>,
+    high: Vec<Section>,
+    low_edges: [Section; 2],
+    high_edge: Section,
+}
+
+impl Bands<'_> {
+    /// The first `made` samples of the low and the high band, drawn from
+    /// `seed`: the parts of each, from the lowest, times `swells` and added
+    /// up, the band times its `levels`, each one gain per `step` samples,
+    /// linearly interpolated in between.
+    fn render(
+        mut self,
+        made: usize,
+        seed: i64,
+        swells: &[Vec<f64>],
+        levels: [&[f64]; 2],
+        step: usize,
+    ) -> (Vec<f64>, Vec<f64>) {
+        // parity: 3
+        let mut low_noise = Random::new(seed.wrapping_add(4));
+        let mut high_noise = Random::new(seed.wrapping_add(5));
+        let Gate {
+            frequency,
+            sample_rate,
+            bend,
+            tables: (pulsed, gated),
+        } = &self.gate;
+        let turn = 2.0 * PI;
+        let omega = turn * frequency / f64::from(*sample_rate);
+        let mut phase = 0.0;
+        let mut low_band = vec![0.0; made];
+        let mut high_band = vec![0.0; made];
+        let (mut from, mut j) = (0, 0);
+        while from < made {
+            let to = (from + step).min(made);
+            let slope_of = |gains: &[f64]| (gains[j + 1] - gains[j]) / step as f64;
+            let swell_slopes: [f64; 5] = core::array::from_fn(|b| slope_of(&swells[b]));
+            let mut swell: [f64; 5] = core::array::from_fn(|b| swells[b][j]);
+            let level_slopes = levels.map(slope_of);
+            let mut level = levels.map(|gains| gains[j]);
+            for i in from..to {
+                let at = (phase + PI) / turn * GATE_SIZE as f64;
+                let k = (at.floor() as usize).min(GATE_SIZE - 1);
+                let within = at - k as f64;
+                let white_low = low_noise.next_double() * 2.0 - 1.0;
+                let white_high = high_noise.next_double() * 2.0 - 1.0;
+                let mut low = white_low * (pulsed[k] + (pulsed[k + 1] - pulsed[k]) * within);
+                let mut high = white_high * (gated[k] + (gated[k + 1] - gated[k]) * within);
+                phase += match bend {
+                    None => omega,
+                    Some(bend) => omega * (1.0 + bend[i.min(bend.len() - 1)]),
+                };
+                if phase > PI {
+                    phase -= turn;
+                }
+                for section in &mut self.low {
+                    low = section.pass(low);
+                }
+                for section in &mut self.high {
+                    high = section.pass(high);
+                }
+                let top = self.low_edges[0].pass(low);
+                let rest = low - top;
+                let middle = self.low_edges[1].pass(rest);
+                let air = self.high_edge.pass(high);
+                let parts = [rest - middle, middle, top, high - air, air];
+                let mut swung = [0.0; 2];
+                for (b, part) in parts.into_iter().enumerate() {
+                    swung[usize::from(b >= 3)] += part * swell[b];
+                    swell[b] += swell_slopes[b];
+                }
+                low_band[i] = swung[0] * level[0];
+                high_band[i] = swung[1] * level[1];
+                for (level, slope) in level.iter_mut().zip(level_slopes) {
+                    *level += slope;
+                }
+            }
+            from += step;
+            j += 1;
+        }
+        (low_band, high_band)
+    }
 }
 
 /// The sum of the squares of the first `measured` samples of `band`,
@@ -427,43 +534,6 @@ fn band_swells(
             gains
         })
         .collect()
-}
-
-/// `values` in bands split at `edges`, from the lowest: each band the part
-/// above its lower edge less the bands above, so they add up to `values`.
-fn split(values: &[f64], edges: &[f64], sample_rate: u32) -> Vec<Vec<f64>> {
-    let mut bands = Vec::new();
-    let mut rest = values.to_vec();
-    for &edge in edges.iter().rev() {
-        let mut upper = rest.clone();
-        filter_in_place(butterworth(edge, sample_rate, true), &mut upper);
-        let lower: Vec<f64> = rest.iter().zip(&upper).map(|(r, u)| r - u).collect();
-        bands.insert(0, upper);
-        rest = lower;
-    }
-    bands.insert(0, rest);
-    bands
-}
-
-/// `bands` added up, each times its `gains`, one per `step` samples,
-/// linearly interpolated in between.
-fn swung(bands: &[Vec<f64>], gains: &[Vec<f64>], step: usize) -> Vec<f64> {
-    let mut out = vec![0.0; bands[0].len()];
-    for (band, gain) in bands.iter().zip(gains) {
-        let (mut from, mut j) = (0, 0);
-        while from < out.len() {
-            let to = (from + step).min(out.len());
-            let slope = (gain[j + 1] - gain[j]) / step as f64;
-            let mut g = gain[j];
-            for i in from..to {
-                out[i] += band[i] * g;
-                g += slope;
-            }
-            from += step;
-            j += 1;
-        }
-    }
-    out
 }
 
 /// Adds the `burst` to `breath`, held at `held`, for `tone` with
