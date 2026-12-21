@@ -1,8 +1,9 @@
 //! The voice's model: Tontreffer's `synthesizeVoice` (`lib/synth/voice.dart`
-//! at 9c4d57a1d) for a single note, sung with its high notes as fitted and
-//! with the sung onset: the harmonics of a Rosenberg pulse through the
-//! formants of the vowel, moving with the vibrato and wandering, breath
-//! through the formants.
+//! at 9c4d57a1d) for a legato line, its notes gliding into one another,
+//! a vowel per step (a single note a line of no steps), sung with its high
+//! notes as fitted and with the sung onset: the harmonics of a Rosenberg
+//! pulse through the formants of the vowel, moving with the vibrato and
+//! wandering, breath through the formants.
 
 use core::f64::consts::{LN_2, PI};
 
@@ -91,11 +92,24 @@ struct Harmonic {
 
 /// The high band as sung: above `anchor_hz`, harmonics at least the
 /// formants' gain at `anchor_hz`, raised by `slope_db` per octave and by
-/// `offset_db` at the note.
-struct Floor<'a> {
+/// the offset in dB at the note of the vowel sung, one of `offsets_db` for
+/// each step of a legato line in turn, or one for all.
+struct Floor {
     anchor_hz: f64,
     slope_db: f64,
-    offset_db: &'a PitchLevels,
+    offsets_db: Vec<&'static PitchLevels>,
+}
+
+/// How a line of notes is sung: its `steps` gliding into one another
+/// (none for a single note), their `vowels` one per step if given, faded
+/// out over `release`, its approach sized for a first note `first_note`
+/// long, `slide` of it sung.
+pub(super) struct Line<'a> {
+    pub(super) steps: &'a [PitchStep],
+    pub(super) vowels: Option<&'a [Vowel]>,
+    pub(super) release: Micros,
+    pub(super) first_note: Micros,
+    pub(super) slide: f64,
 }
 
 /// Appends `voice`'s note at `hz`, `length` long, to `out` at `rate`,
@@ -105,6 +119,31 @@ pub(crate) fn render_note(
     hz: f64,
     length: Micros,
     voice: &Voice,
+    seed: i64,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let line = Line {
+        steps: &[],
+        vowels: None,
+        release: RELEASE,
+        first_note: voice.approach_for.unwrap_or(length),
+        slide: 1.0,
+    };
+    sing(hz, length, voice, &line, seed, rate, scratch, out)
+}
+
+/// Appends `voice`'s `line`, starting at `hz`, `length` long, to `out`
+/// at `rate`, sung with `seed` at note loudness; returns how many samples
+/// it appended. Tontreffer's `synthesizeVoice` with the sung onset and
+/// high notes, then `withNoteLoudness`.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn sing(
+    hz: f64,
+    length: Micros,
+    voice: &Voice,
+    line: &Line<'_>,
     seed: i64,
     rate: u32,
     scratch: &mut Scratch,
@@ -120,42 +159,28 @@ pub(crate) fn render_note(
         out.resize(start + samples_for(length, rate).max(0) as usize, 0.0);
         return out.len() - start;
     }
+    let steps = line.steps;
     let held = voice.phone == Phone::Hum;
+    let vowels = if held { None } else { line.vowels };
+    let low_hz = steps
+        .iter()
+        .fold(hz, |lowest, step| math::min(lowest, step.frequency));
     let fit = &kind.high_notes;
     let register = &kind.register;
     let lowest_f1 = |at: f64| lerp(F1_ABOVE, fit.head_f1, head_share(register, at)) * at;
-    let f1_floor = lowest_f1(hz);
-    let (vowel_formants, band_vowel) = match voice.phone {
-        Phone::Hum => (
-            formants_from(
-                &kind.formants_in(voice.vowel_set, Hum::VOWEL),
-                f1_floor,
-                kind,
-                singer,
-            ),
-            None,
+    let f1_floor = lowest_f1(low_hz);
+    let first = match voice.phone {
+        Phone::Hum => None,
+        Phone::Vowel(vowel) => Some(vowels.map_or(vowel, |vowels| vowels[0])),
+    };
+    let vowel_formants = match first {
+        None => formants_from(
+            &kind.formants_in(voice.vowel_set, Hum::VOWEL),
+            f1_floor,
+            kind,
+            singer,
         ),
-        Phone::Vowel(Vowel::Formants(target)) => (
-            formants_from(
-                &target_formants(kind, voice, target),
-                f1_floor,
-                kind,
-                singer,
-            ),
-            None,
-        ),
-        Phone::Vowel(vowel) => {
-            let index = vowel_index(vowel);
-            (
-                formants_from(
-                    &kind.formants_in(voice.vowel_set, index),
-                    f1_floor,
-                    kind,
-                    singer,
-                ),
-                Some(index),
-            )
-        }
+        Some(vowel) => sung_vowel(kind, voice, vowel, f1_floor),
     };
     let formants = if held {
         held_formants(&vowel_formants, kind, singer)
@@ -171,13 +196,32 @@ pub(crate) fn render_note(
         Vec::new()
     };
     let held_tilt = if held { Hum::TILT } else { 0.0 };
+    let step_formants: Option<Vec<Vec<Formant>>> = vowels
+        .filter(|vowels| vowels.iter().any(|vowel| *vowel != vowels[0]))
+        .map(|vowels| {
+            vowels
+                .iter()
+                .map(|&vowel| sung_vowel(kind, voice, vowel, f1_floor))
+                .collect()
+        });
     let band = &kind.high_band;
-    let floor = band_vowel
+    let named = |vowel: &Vowel| !matches!(vowel, Vowel::Formants(_));
+    let band_vowels: Option<Vec<usize>> = match (first, &step_formants) {
+        (Some(first), None) if named(&first) => Some(vec![vowel_index(first)]),
+        (Some(_), Some(_)) => vowels
+            .filter(|vowels| vowels.iter().all(named))
+            .map(|vowels| vowels.iter().map(|&vowel| vowel_index(vowel)).collect()),
+        _ => None,
+    };
+    let floor = band_vowels
         .filter(|_| voice.preview.high_band)
-        .map(|index| Floor {
+        .map(|indices| Floor {
             anchor_hz: band.anchor_hz,
             slope_db: band.slope_db,
-            offset_db: kind.band_offsets(voice.vowel_set)[index],
+            offsets_db: indices
+                .iter()
+                .map(|&index| kind.band_offsets(voice.vowel_set)[index])
+                .collect(),
         });
     let top_hz = match floor {
         None => kind.top_hz,
@@ -189,20 +233,20 @@ pub(crate) fn render_note(
             ),
         ),
     };
-    let count = ((top_hz / hz) as usize).max(1);
-    let (closing, tilt, h1_boost_db) = register_source(singer, hz, register);
+    let count = ((top_hz / low_hz) as usize).max(1);
+    let (closing, tilt, h1_boost_db) = register_source(singer, low_hz, register);
     let source = glottal_harmonics(count, kind.opening, closing);
     let anchor_gain = floor.as_ref().map_or(0.0, |floor| {
         formant_gain(floor.anchor_hz, &formants, &antiformants)
     });
     let offset_db = floor
         .as_ref()
-        .map_or(0.0, |floor| level_at(floor.offset_db, hz));
+        .map_or(0.0, |floor| level_at(floor.offsets_db[0], low_hz));
     let mut harmonics: Vec<Harmonic> = source
         .iter()
         .enumerate()
         .map(|(index, harmonic)| {
-            let at = (index + 1) as f64 * hz;
+            let at = (index + 1) as f64 * low_hz;
             // parity: 7
             let darker = -(kind.tilt + tilt + held_tilt) * math::ln((index + 1) as f64) / LN_2;
             let (gain, phase) = formant_response(at, &formants, &antiformants);
@@ -219,7 +263,8 @@ pub(crate) fn render_note(
     }
     let amplitudes: Vec<f64> = harmonics.iter().map(|h| h.amplitude).collect();
     let phases: Vec<f64> = harmonics.iter().map(|h| h.phase).collect();
-    let onset = onset_for(hz, voice.approach_for.unwrap_or(length), seed);
+    let onset_hz = steps.first().map_or(hz, |step| step.frequency);
+    let onset = onset_for(onset_hz, line.first_note, seed, line.slide);
     let vibrato_rate = take.vibrato_rate_of(singer);
     let swing = Swing {
         cents: voice.vibrato * singer.vibrato_depth,
@@ -229,16 +274,27 @@ pub(crate) fn render_note(
         fade_in: Micros((1e6 / vibrato_rate).round() as i64),
     };
     let half = render_rate(rate);
+    let mut colour =
+        (!steps.is_empty()).then(|| Colour::new(kind, singer, count, held_tilt, low_hz));
+    let legato = Legato {
+        steps,
+        top_hz,
+        amplitudes: &amplitudes,
+        fundamental_share: kind.fundamental_share,
+    };
     let mut envelopes = moving_formants(
-        hz,
+        low_hz,
         half,
         span,
         &formants,
         &antiformants,
         count,
         &swing,
+        &legato,
+        step_formants.as_deref(),
         floor.as_ref(),
         &lowest_f1,
+        colour.as_mut(),
         seed,
     );
     if held {
@@ -252,6 +308,7 @@ pub(crate) fn render_note(
         envelopes: Some(envelopes),
         flutter: FLUTTER,
         vibrato: Some(swing),
+        steps,
         drift_cents: DRIFT_CENTS,
         jitter_cents: JITTER_CENTS,
         jitter_puff: onset.jitter_puff,
@@ -263,14 +320,14 @@ pub(crate) fn render_note(
             pulse: 1.0,
             puff: onset.puff_db,
             lowest: None,
-            step_formants: None,
+            step_formants: step_formants.as_deref(),
         })),
         breath_at: Some(&breath_at),
         unsteady_at: (!fit.unsteady_db.is_empty()).then_some(&unsteady_at as &dyn Fn(f64) -> f64),
         attack: if held { Hum::ATTACK } else { singer.attack },
-        release: RELEASE,
+        release: line.release,
         seed,
-        ..Tone::new(hz, rate, span, &amplitudes)
+        ..Tone::new(low_hz, rate, span, &amplitudes)
     };
     // parity: 103
     out.resize(start + samples_for(take.late, rate) as usize, 0.0);
@@ -279,11 +336,103 @@ pub(crate) fn render_note(
     out.len() - start
 }
 
-/// F1–F3 in Hz of what `voice` sings, at its singer's formant and F2
-/// scales, before F1 is raised to the note.
-pub(super) fn sung_formants(voice: &Voice) -> [f64; 3] {
+/// The formants of `vowel` as `voice` sings it, F1 at least `f1_floor`.
+fn sung_vowel(kind: &Kind, voice: &Voice, vowel: Vowel, f1_floor: f64) -> Vec<Formant> {
+    match vowel {
+        Vowel::Formants(target) => formants_from(
+            &target_formants(kind, voice, target),
+            f1_floor,
+            kind,
+            &voice.singer,
+        ),
+        named => formants_from(
+            &kind.formants_in(voice.vowel_set, vowel_index(named)),
+            f1_floor,
+            kind,
+            &voice.singer,
+        ),
+    }
+}
+
+/// The colour of a singer's source at each pitch of a line against its
+/// lowest: the harmonics of its pulse, tilt and H1 boost there, as its
+/// register blends them, over those at the lowest. Each blend's pulse is
+/// computed once.
+struct Colour<'a> {
+    kind: &'a Kind,
+    singer: &'a Singer,
+    count: usize,
+    held_tilt: f64,
+    sources: Vec<([u64; 3], Vec<f64>)>,
+    base: Vec<f64>,
+}
+
+impl<'a> Colour<'a> {
+    fn new(kind: &'a Kind, singer: &'a Singer, count: usize, held_tilt: f64, low_hz: f64) -> Self {
+        let mut colour = Colour {
+            kind,
+            singer,
+            count,
+            held_tilt,
+            sources: Vec::new(),
+            base: Vec::new(),
+        };
+        colour.base = colour.source_at(low_hz);
+        colour
+    }
+
+    /// The harmonics of the source at `hz`.
+    fn source_at(&mut self, hz: f64) -> Vec<f64> {
+        let (closing, tilt, h1_boost_db) = register_source(self.singer, hz, &self.kind.register);
+        let key = [closing.to_bits(), tilt.to_bits(), h1_boost_db.to_bits()];
+        if let Some((_, source)) = self.sources.iter().find(|(at, _)| *at == key) {
+            return source.clone();
+        }
+        let kind = self.kind;
+        let source: Vec<f64> = glottal_harmonics(self.count, kind.opening, closing)
+            .iter()
+            .enumerate()
+            .map(|(index, harmonic)| {
+                // parity: 7
+                let darker =
+                    -(kind.tilt + tilt + self.held_tilt) * math::ln((index + 1) as f64) / LN_2;
+                let boost = if index == 0 {
+                    from_db(h1_boost_db)
+                } else {
+                    1.0
+                };
+                harmonic.amplitude * from_db(darker) * boost
+            })
+            .collect();
+        self.sources.push((key, source.clone()));
+        source
+    }
+
+    /// Each harmonic's factor at `hz`.
+    fn at(&mut self, hz: f64) -> Vec<f64> {
+        self.source_at(hz)
+            .iter()
+            .zip(&self.base)
+            .map(|(value, base)| value / base)
+            .collect()
+    }
+}
+
+/// The notes of a line, `steps`, of a voice whose harmonics, at
+/// `amplitudes`, fade out above `top_hz`, each note keeping its level
+/// and `fundamental_share`.
+struct Legato<'a> {
+    steps: &'a [PitchStep],
+    top_hz: f64,
+    amplitudes: &'a [f64],
+    fundamental_share: f64,
+}
+
+/// F1–F3 in Hz of `phone` as `voice` sings it, at its singer's formant
+/// and F2 scales, before F1 is raised to the note.
+pub(super) fn sung_formants(voice: &Voice, phone: Phone) -> [f64; 3] {
     let (kind, singer) = (voice.singer.kind(), &voice.singer);
-    let [f1, f2, f3, ..] = match voice.phone {
+    let [f1, f2, f3, ..] = match phone {
         Phone::Hum => kind.formants_in(voice.vowel_set, Hum::VOWEL),
         Phone::Vowel(Vowel::Formants(target)) => {
             let [f1, f2, f3, f4] = target_formants(kind, voice, target);
@@ -466,11 +615,16 @@ fn keep_fundamental(harmonics: &mut [Harmonic], share: f64) {
 /// The least fundamental that holds `share` of the power beside
 /// `overtones`.
 fn fundamental_floor(overtones: impl Iterator<Item = f64>, share: f64) -> f64 {
-    let mut power = 0.0;
-    for value in overtones {
-        power += value * value;
+    math::sqrt(share * power(overtones) / (1.0 - share))
+}
+
+/// The sum of the squares of `values`.
+fn power(values: impl Iterator<Item = f64>) -> f64 {
+    let mut sum = 0.0;
+    for value in values {
+        sum += value * value;
     }
-    math::sqrt(share * power / (1.0 - share))
+    sum
 }
 
 /// How far `hz` is into head voice across `register`: 0 at or below its
@@ -517,7 +671,7 @@ fn register_source(singer: &Singer, hz: f64, register: &Register) -> (f64, f64, 
 /// below holds in full above the anchor, a positive one fades in linearly
 /// in dB over [`FADE_OCTAVES`] each side of it. 0 without a floor, and
 /// below where it starts.
-fn least_gain(floor: Option<&Floor<'_>>, hz: f64, anchor_gain: f64, offset_db: f64) -> f64 {
+fn least_gain(floor: Option<&Floor>, hz: f64, anchor_gain: f64, offset_db: f64) -> f64 {
     let Some(floor) = floor else {
         return 0.0;
     };
@@ -536,10 +690,12 @@ fn least_gain(floor: Option<&Floor<'_>>, hz: f64, anchor_gain: f64, offset_db: f
 
 /// Volume curves of `count` harmonics of `frequency`, `duration` long at
 /// `sample_rate`, while each of `formants` wanders and the harmonics
-/// slide along them with the vibrato `swing`, relative to the formants at
-/// rest; F1 at or above `lowest_f1` of the note; the harmonics above the
-/// anchor of `floor`, if given, keeping to it. Tontreffer's
-/// `movingFormants` for a single note.
+/// slide along them with the vibrato `swing` and the glides of `legato`,
+/// relative to the formants at rest; each step of the line through its own
+/// `step_formants` if given, keeping its level; F1 at or above
+/// `lowest_f1` of the note; each harmonic scaled by `colour` at the note
+/// if given; the harmonics above the anchor of `floor`, if given, keeping
+/// to it. Tontreffer's `movingFormants`.
 #[allow(clippy::too_many_arguments)]
 fn moving_formants(
     frequency: f64,
@@ -549,11 +705,14 @@ fn moving_formants(
     antiformants: &[Formant],
     count: usize,
     swing: &Swing,
-    floor: Option<&Floor<'_>>,
+    legato: &Legato<'_>,
+    step_formants: Option<&[Vec<Formant>]>,
+    floor: Option<&Floor>,
     lowest_f1: &dyn Fn(f64) -> f64,
+    mut colour: Option<&mut Colour<'_>>,
     seed: i64,
 ) -> Envelopes {
-    let steps: &[PitchStep] = &[];
+    let steps = legato.steps;
     let step = (sample_rate / CONTROL_RATE) as usize;
     let points = samples_for(duration, CONTROL_RATE) as usize + 2;
     // parity: 102
@@ -577,12 +736,12 @@ fn moving_formants(
     };
     let offset_at = |note_hz: f64, seconds: f64| {
         floor.map_or(0.0, |floor| {
-            by_step_at(
-                &[level_at(floor.offset_db, note_hz)],
-                steps,
-                seconds,
-                |a, b, t| lerp(*a, *b, t),
-            )
+            let levels: Vec<f64> = floor
+                .offsets_db
+                .iter()
+                .map(|levels| level_at(levels, note_hz))
+                .collect();
+            by_step_at(&levels, steps, seconds, |a, b, t| lerp(*a, *b, t))
         })
     };
     let rest_offset = offset_at(frequency, 0.0);
@@ -590,30 +749,121 @@ fn moving_formants(
     let at_rest: Vec<f64> = (1..=count)
         .map(|n| gain_at(n as f64 * frequency, formants, rest_anchor, rest_offset))
         .collect();
+    let top_fade = |hz: f64| {
+        if hz <= legato.top_hz {
+            1.0
+        } else if hz >= legato.top_hz + frequency {
+            0.0
+        } else {
+            1.0 - rise((hz - legato.top_hz) / frequency)
+        }
+    };
+    let share = legato.fundamental_share;
+    let rest_rms = |note_hz: f64, colour: Option<&mut Colour<'_>>| {
+        let rest_formants = moved(formants, &paths, 0, 0.0, lowest_f1(note_hz));
+        let offset_db = offset_at(note_hz, 0.0);
+        let anchor_gain = anchor_gain_of(&rest_formants);
+        let scale = colour.map(|colour| colour.at(note_hz));
+        let mut levels: Vec<f64> = (0..count)
+            .map(|n| {
+                let at = (n + 1) as f64 * note_hz;
+                // parity: 7
+                legato.amplitudes[n]
+                    * scale.as_ref().map_or(1.0, |scale| scale[n])
+                    * top_fade(at)
+                    * gain_at(at, &rest_formants, anchor_gain, offset_db)
+                    / at_rest[n]
+            })
+            .collect();
+        if share > 0.0 && count >= 2 {
+            levels[0] = math::max(
+                levels[0],
+                fundamental_floor(levels[1..].iter().copied(), share),
+            );
+        }
+        math::sqrt(power(levels.iter().copied()))
+    };
+    let base_rms = if steps.is_empty() {
+        1.0
+    } else {
+        rest_rms(frequency, colour.as_deref_mut())
+    };
     let mut gains = vec![vec![0.0; points]; count];
     for j in 0..points {
         let seconds = j as f64 / f64::from(CONTROL_RATE);
         let note_hz = frequency_at(frequency, steps, seconds);
-        let floor_f1 = lowest_f1(note_hz);
-        let moved: Vec<Formant> = formants
-            .iter()
-            .enumerate()
-            .map(|(k, formant)| Formant {
-                hz: math::max(
-                    formant.hz * (1.0 + WANDER_DEPTH * paths[k][j]),
-                    if k == 0 { floor_f1 } else { 0.0 },
-                ),
-                bandwidth: formant.bandwidth,
-            })
-            .collect();
+        let sounding = match step_formants {
+            None => moved(formants, &paths, j, WANDER_DEPTH, lowest_f1(note_hz)),
+            Some(by_step) => moved(
+                &formants_at(by_step, steps, seconds),
+                &paths,
+                j,
+                WANDER_DEPTH,
+                lowest_f1(note_hz),
+            ),
+        };
         // parity: 7
         let hz = note_hz * math::pow(2.0, swing.cents * sway_at(swing, seconds) / 1200.0);
-        let anchor_gain = anchor_gain_of(&moved);
+        let level = if steps.is_empty() {
+            1.0
+        } else {
+            base_rms / rest_rms(note_hz, colour.as_deref_mut())
+        };
+        let scale = colour.as_deref_mut().map(|colour| colour.at(note_hz));
+        let anchor_gain = anchor_gain_of(&sounding);
         let offset_db = offset_at(note_hz, seconds);
         for (n, gains) in gains.iter_mut().enumerate() {
             let harmonic_hz = (n + 1) as f64 * hz;
-            gains[j] = gain_at(harmonic_hz, &moved, anchor_gain, offset_db) / at_rest[n];
+            // parity: 7
+            gains[j] = level
+                * scale.as_ref().map_or(1.0, |scale| scale[n])
+                * top_fade((n + 1) as f64 * note_hz)
+                * gain_at(harmonic_hz, &sounding, anchor_gain, offset_db)
+                / at_rest[n];
+        }
+        if !steps.is_empty() && share > 0.0 && count >= 2 {
+            let amplitudes = legato.amplitudes;
+            let least = fundamental_floor((1..count).map(|n| amplitudes[n] * gains[n][j]), share);
+            if amplitudes[0] * gains[0][j] < least {
+                gains[0][j] = least / amplitudes[0];
+            }
         }
     }
     Envelopes { step, gains }
+}
+
+/// `formants` moved along `paths` at control point `j` by up to
+/// ±`depth`, F1 kept at or above `f1_floor` Hz.
+fn moved(
+    formants: &[Formant],
+    paths: &[Vec<f64>],
+    j: usize,
+    depth: f64,
+    f1_floor: f64,
+) -> Vec<Formant> {
+    formants
+        .iter()
+        .enumerate()
+        .map(|(k, formant)| Formant {
+            hz: math::max(
+                formant.hz * (1.0 + depth * paths[k][j]),
+                if k == 0 { f1_floor } else { 0.0 },
+            ),
+            bandwidth: formant.bandwidth,
+        })
+        .collect()
+}
+
+/// The formants `seconds` into a line whose `steps` each sing those of
+/// `by_step`, moving from one step's to the next as the pitch glides.
+fn formants_at(by_step: &[Vec<Formant>], steps: &[PitchStep], seconds: f64) -> Vec<Formant> {
+    by_step_at(by_step, steps, seconds, |from, to, t| {
+        from.iter()
+            .zip(to)
+            .map(|(formant, next)| Formant {
+                hz: formant.hz + (next.hz - formant.hz) * t,
+                bandwidth: formant.bandwidth,
+            })
+            .collect()
+    })
 }
