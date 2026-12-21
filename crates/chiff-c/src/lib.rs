@@ -639,7 +639,7 @@ mod tests {
                 chord("\"hz\": [220, 330], \"spread\": {\"offsets\": [0, -1]}"),
                 48_000,
                 CHIFF_ERROR_INVALID_SPREAD,
-                "offset at 1 negative or not before the end",
+                "invalid spread at 1",
             ),
             (
                 c"{\"note\": {\"instrument\": {\"flute\": {\"vibrato\": 1.5}}, \"hz\": 440, \"length\": 1000}}"

@@ -84,6 +84,13 @@ pub enum Capability {
     /// on a step for now, and a vowel on a step while it hums, as
     /// [`crate::Error::Unsupported`] with this capability.
     Phone,
+    /// A part of notes one after another, `Texture::Line`.
+    Line,
+    /// A part of notes grouped into chords under a lead,
+    /// `Texture::Harmony`.
+    Harmony,
+    /// A part of chords as strokes, `Texture::Strums`.
+    Strums,
 }
 
 /// The plain tone. No options yet.
@@ -318,12 +325,18 @@ impl Instrument {
             (self.kind(), what),
             (InstrumentKind::PlainTone, Capability::Note)
                 | (InstrumentKind::Piano, Capability::Note)
-                | (InstrumentKind::Harp, Capability::Note | Capability::Chord)
+                | (
+                    InstrumentKind::Harp,
+                    Capability::Note | Capability::Chord | Capability::Strums
+                )
                 | (
                     InstrumentKind::Flute | InstrumentKind::Clarinet,
                     Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
                 )
-                | (InstrumentKind::Guitar, Capability::Note | Capability::Chord)
+                | (
+                    InstrumentKind::Guitar,
+                    Capability::Note | Capability::Chord | Capability::Strums
+                )
                 | (InstrumentKind::Harpsichord, Capability::Note)
                 | (
                     InstrumentKind::Voice,
@@ -405,6 +418,9 @@ mod tests {
             Capability::Slur,
             Capability::Hit,
             Capability::Phone,
+            Capability::Line,
+            Capability::Harmony,
+            Capability::Strums,
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
@@ -420,7 +436,8 @@ mod tests {
             for what in capabilities {
                 let supported = match what {
                     Capability::Note => !percussion,
-                    Capability::Chord => harp || guitar,
+                    Capability::Chord | Capability::Strums => harp || guitar,
+                    Capability::Line | Capability::Harmony => false,
                     Capability::Run => wind || organ || voice,
                     Capability::Tongued => wind,
                     Capability::Slur => wind || voice,

@@ -358,6 +358,46 @@ impl Renderer {
         Ok(stops)
     }
 
+    /// Whether `sound`, a note or a chord, can be rendered, as
+    /// [`Renderer::render`] checks it.
+    pub(crate) fn check(&self, sound: &Sound) -> Result<(), Error> {
+        match sound {
+            Sound::Note(note) if !note.instrument.supports(Capability::Note) => {
+                Err(unsupported(&note.instrument, Capability::Note))
+            }
+            Sound::Note(note) => {
+                match &note.instrument {
+                    Instrument::Flute(flute) => check_flute(flute)?,
+                    Instrument::Organ(organ) => {
+                        self.organ_stops(*organ)?;
+                    }
+                    Instrument::Voice(sung) => voice::check(sung)?,
+                    _ => {}
+                }
+                self.check_note(note)
+            }
+            Sound::Chord(chord) if !chord.instrument.supports(Capability::Chord) => {
+                if let Instrument::Organ(organ) = chord.instrument {
+                    self.organ_stops(organ)?;
+                }
+                Err(unsupported(&chord.instrument, Capability::Chord))
+            }
+            Sound::Chord(chord) => self.check_chord(chord).map(|_| ()),
+            Sound::Run(_) | Sound::Hit(_) => Ok(()),
+        }
+    }
+
+    /// As [`Renderer::check`], but a flute's vibrato left unchecked: a
+    /// part checks it after its events.
+    pub(crate) fn check_event(&self, sound: &Sound) -> Result<(), Error> {
+        match sound {
+            Sound::Note(note) if matches!(note.instrument, Instrument::Flute(_)) => {
+                self.check_note(note)
+            }
+            _ => self.check(sound),
+        }
+    }
+
     /// When each note of `chord` starts, if it can be rendered: its
     /// pitches, its length, accent (index, then boost) and spread checked
     /// in that order.
@@ -535,7 +575,7 @@ impl Renderer {
 }
 
 /// Whether `flute`'s vibrato is a share from 0 to 1.
-fn check_flute(flute: &Flute) -> Result<(), Error> {
+pub(crate) fn check_flute(flute: &Flute) -> Result<(), Error> {
     if !(0.0..=1.0).contains(&flute.vibrato) {
         return Err(Error::InvalidVibrato {
             vibrato: flute.vibrato,
@@ -545,7 +585,7 @@ fn check_flute(flute: &Flute) -> Result<(), Error> {
 }
 
 /// Whether `length` is above 0 and at most [`MAX_NOTE`].
-fn check_length(length: Micros) -> Result<(), Error> {
+pub(crate) fn check_length(length: Micros) -> Result<(), Error> {
     if length.0 <= 0 || length > MAX_NOTE {
         return Err(Error::InvalidLength { length, at: None });
     }

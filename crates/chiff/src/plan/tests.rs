@@ -1,0 +1,819 @@
+use crate::plan::rules::MIN_LAYER;
+use crate::signal::from_db;
+use crate::time::samples_for;
+use crate::{
+    Accent, Capability, Clarinet, Claves, Direction, Error, Event, Flute, FluteKind, FluteSound,
+    Guitar, Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note, Onset, Organ,
+    Part, PartChord, PartNote, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound,
+    Spread, Texture, Tuning, TuningTable, Variation, Voice,
+};
+
+fn ms(ms: i64) -> Micros {
+    Micros::from_millis(ms)
+}
+
+fn piano() -> Instrument {
+    Instrument::Piano(Piano::default())
+}
+
+fn guitar() -> Instrument {
+    Instrument::Guitar(Guitar::default())
+}
+
+fn note(key: u8, start: i64, length: i64) -> Event {
+    Event::Note(PartNote::new(Pitch::Key(key), ms(start), ms(length)))
+}
+
+fn chord(keys: &[u8], start: i64, length: i64) -> PartChord {
+    PartChord::new(
+        keys.iter().map(|&k| Pitch::Key(k)).collect(),
+        ms(start),
+        ms(length),
+    )
+}
+
+/// The bits of `key` in equal temperament at A4 = 440 Hz, as an id holds
+/// them.
+fn bits(key: u8) -> String {
+    format!(
+        "{:016x}",
+        crate::plan::tuning::key_hz(key, 0.0, 440.0).to_bits()
+    )
+}
+
+fn session() -> Session {
+    Session::new(48_000).unwrap()
+}
+
+#[test]
+fn plans_a_note_alone() {
+    let part = Part::new(
+        piano(),
+        Texture::Alone,
+        vec![Event::Note(
+            PartNote::new(Pitch::Key(69), ms(500), ms(1000)).gain_db(-6.0),
+        )],
+    )
+    .gain_db(-3.0)
+    .seed(5);
+    let plan = session().plan(&part).unwrap();
+    let [layer] = plan.layers() else {
+        panic!("one layer")
+    };
+    assert_eq!(
+        layer.id().to_string(),
+        "k1-piano-r1-48000-n-407b800000000000-s5"
+    );
+    assert!(layer.keep());
+    assert_eq!(layer.samples(), samples_for(ms(1080), 48_000) as usize);
+    let [placement] = plan.placements() else {
+        panic!("one placement")
+    };
+    assert_eq!(placement.layer, 0);
+    assert_eq!(placement.at, 24_000);
+    assert_eq!(placement.skip, Skip::At(0));
+    assert_eq!(placement.count, 48_000);
+    assert_eq!(placement.fade_out, 3_840);
+    assert_eq!(placement.gain, from_db(-6.0) * from_db(-3.0));
+    assert_eq!((placement.level, placement.glides.len()), (1.0, 0));
+    assert_eq!(
+        (plan.samples(), plan.sample_rate(), plan.fade_out()),
+        (72_000, 48_000, None)
+    );
+    let rendered = session().renderer().render_layer(layer).unwrap();
+    let alone = Renderer::new(48_000)
+        .unwrap()
+        .render(&Sound::Note(Note::new(piano(), 440.0, ms(1080)).seed(5)))
+        .unwrap();
+    assert_eq!(rendered, alone);
+    let empty = session()
+        .plan(&Part::new(piano(), Texture::Alone, vec![]))
+        .unwrap();
+    assert_eq!(
+        (
+            empty.layers().len(),
+            empty.placements().len(),
+            empty.samples()
+        ),
+        (0, 0, 0)
+    );
+}
+
+#[test]
+fn ids_the_flute_by_its_kind_and_vibrato() {
+    let id = |flute: Flute| {
+        let part = Part::new(
+            Instrument::Flute(flute),
+            Texture::Alone,
+            vec![note(69, 0, 100)],
+        );
+        session().plan(&part).unwrap().layers()[0].id().to_string()
+    };
+    assert_eq!(
+        id(Flute::default()),
+        "k1-flute_blend_v3ff0000000000000-r2-48000-n-407b800000000000-s0"
+    );
+    assert_eq!(
+        id(Flute::default()
+            .sound(FluteSound::Only(FluteKind::Piccolo))
+            .vibrato(0.25)),
+        "k1-flute_piccolo_v3fd0000000000000-r2-48000-n-407b800000000000-s0"
+    );
+}
+
+#[test]
+fn counts_the_samples_each_layer_renders() {
+    let instruments = [
+        Instrument::PlainTone(PlainTone::default()),
+        piano(),
+        Instrument::Harp(Harp::default()),
+        Instrument::Harpsichord(Harpsichord::default()),
+        guitar(),
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+    ];
+    for rate in [31_999, 44_100] {
+        let session = Session::new(rate).unwrap();
+        let mut renderer = session.renderer();
+        for instrument in &instruments {
+            let chords = instrument.supports(Capability::Chord);
+            for length in [10, 101] {
+                let event = if chords {
+                    Event::Chord(
+                        chord(&[57, 64], 3, length).spread(Spread::Offsets(vec![ms(0), ms(0)])),
+                    )
+                } else {
+                    note(57, 3, length)
+                };
+                let part = Part::new(instrument.clone(), Texture::Alone, vec![event]);
+                let plan = session.plan(&part).unwrap();
+                let layer = &plan.layers()[0];
+                let samples = renderer.render_layer(layer).unwrap().samples;
+                assert_eq!(
+                    layer.samples(),
+                    samples.len(),
+                    "{instrument:?} {rate} {length}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn starts_a_wind_note_tongued_by_its_join() {
+    let tongued = Onset::Tongued {
+        attack_fraction: 0.5,
+    };
+    for instrument in [
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+    ] {
+        let plan = |join| {
+            let note = PartNote::new(Pitch::Key(72), ms(0), ms(800)).join(join);
+            let part = Part::new(instrument.clone(), Texture::Alone, vec![Event::Note(note)]);
+            session().plan(&part).unwrap()
+        };
+        let (auto, joined) = (plan(Join::Auto), plan(Join::Onset(tongued)));
+        let tongued_id = format!("-t{:016x}-s0", 0.5f64.to_bits());
+        assert_eq!(
+            joined.layers()[0].id().as_str(),
+            auto.layers()[0].id().as_str().replace("-s0", &tongued_id)
+        );
+        let hz = crate::plan::tuning::key_hz(72, 0.0, 440.0);
+        let alone = Note::new(instrument.clone(), hz, ms(880)).onset(tongued);
+        let mut renderer = session().renderer();
+        assert_eq!(
+            renderer.render_layer(&joined.layers()[0]),
+            renderer.render(&Sound::Note(alone))
+        );
+        assert_eq!(plan(Join::Onset(Onset::Natural)), auto);
+        let whole = plan(Join::Onset(Onset::Tongued {
+            attack_fraction: 1.0,
+        }));
+        assert_eq!(whole.layers()[0].id(), auto.layers()[0].id());
+        assert_eq!(
+            renderer.render_layer(&whole.layers()[0]),
+            renderer.render_layer(&auto.layers()[0])
+        );
+    }
+}
+
+#[test]
+fn keeps_one_layer_per_sound_as_long_as_its_longest_use() {
+    let notes = vec![note(60, 1000, 700), note(60, 0, 300), note(62, 500, 200)];
+    let harp = Instrument::Harp(Harp::default());
+    let plan = session()
+        .plan(&Part::new(harp.clone(), Texture::Strums, notes.clone()))
+        .unwrap();
+    assert_eq!(plan.layers().len(), 2);
+    assert_eq!(
+        plan.layers()[0].samples(),
+        samples_for(ms(780), 24_000) as usize * 2
+    );
+    assert_eq!(
+        plan.layers()[1].samples(),
+        samples_for(MIN_LAYER, 24_000) as usize * 2
+    );
+    let ats: Vec<_> = plan
+        .placements()
+        .iter()
+        .map(|p| (p.layer, p.at, p.count, p.fade_out))
+        .collect();
+    assert_eq!(
+        ats,
+        [
+            (0, 0, 14_400, 1_920),
+            (1, 24_000, 9_600, 1_920),
+            (0, 48_000, 33_600, 1_920)
+        ]
+    );
+    // The harp ignores the seed: every sound alike is one layer still.
+    let varied = Part::new(harp, Texture::Strums, notes.clone()).variation(Variation::PerSound);
+    assert_eq!(session().plan(&varied).unwrap().layers().len(), 2);
+    let strums = |events: Vec<Event>, seed| {
+        session()
+            .plan(
+                &Part::new(guitar(), Texture::Strums, events)
+                    .variation(Variation::PerSound)
+                    .seed(seed),
+            )
+            .unwrap()
+    };
+    let varied = strums(notes.clone(), 1);
+    assert_eq!(varied.layers().len(), 3);
+    let reordered = strums(
+        vec![notes[2].clone(), notes[0].clone(), notes[1].clone()],
+        1,
+    );
+    assert_eq!(reordered.layers()[0].id(), varied.layers()[0].id());
+    assert_ne!(strums(notes, 2).layers()[0].id(), varied.layers()[0].id());
+}
+
+#[test]
+fn plays_chords_as_their_instrument_does() {
+    let accented = chord(&[60, 64, 67, 72], 0, 1000).accent(Accent::new(0, 6.0));
+    let plan = session()
+        .plan(&Part::new(
+            piano(),
+            Texture::Alone,
+            vec![Event::Chord(accented.clone())],
+        ))
+        .unwrap();
+    assert_eq!(plan.layers().len(), 4);
+    let gains: Vec<_> = plan.placements().iter().map(|p| p.gain).collect();
+    assert_eq!(gains, [from_db(6.0), 1.0, 1.0, 1.0]);
+    let spread = chord(&[60, 64], 100, 1000).spread(Spread::Offsets(vec![ms(300), ms(0)]));
+    let plan = session()
+        .plan(&Part::new(
+            piano(),
+            Texture::Alone,
+            vec![Event::Chord(spread)],
+        ))
+        .unwrap();
+    let placed: Vec<_> = plan
+        .placements()
+        .iter()
+        .map(|p| (plan.layers()[p.layer].id().to_string(), p.at, p.count))
+        .collect();
+    assert_eq!(
+        placed,
+        [
+            (
+                format!("k1-piano-r1-48000-n-{}-s0", bits(64)),
+                4_800,
+                48_000
+            ),
+            (
+                format!("k1-piano-r1-48000-n-{}-s0", bits(60)),
+                19_200,
+                33_600
+            ),
+        ]
+    );
+    let plan = session()
+        .plan(&Part::new(
+            guitar(),
+            Texture::Alone,
+            vec![Event::Chord(accented.direction(Direction::Falling))],
+        ))
+        .unwrap();
+    let [layer] = plan.layers() else {
+        panic!("one layer")
+    };
+    assert!(!layer.keep());
+    assert_eq!(
+        layer.id().to_string(),
+        format!(
+            "k1-guitar_steel-r1-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            bits(60),
+            bits(64),
+            bits(67),
+            bits(72),
+            6.0f64.to_bits()
+        )
+    );
+    for instrument in [piano(), guitar()] {
+        let empty = |spread| {
+            let chord = chord(&[], 0, 100).spread(spread);
+            Part::new(
+                instrument.clone(),
+                Texture::Alone,
+                vec![Event::Chord(chord)],
+            )
+        };
+        let plan = session().plan(&empty(Spread::Natural)).unwrap();
+        assert_eq!(
+            (plan.layers().len(), plan.placements().len(), plan.samples()),
+            (0, 0, 0)
+        );
+        assert_eq!(
+            session().plan(&empty(Spread::Offsets(vec![]))),
+            Err(Error::InvalidSpread { at: Some(0) })
+        );
+    }
+}
+
+#[test]
+fn fades_the_part_out() {
+    let part = Part::new(
+        guitar(),
+        Texture::Strums,
+        vec![note(60, 0, 3000), note(62, 2500, 500), note(64, 2600, 100)],
+    )
+    .fade_out_at(ms(500));
+    let plan = session().plan(&part).unwrap();
+    let fade = plan.fade_out().unwrap();
+    assert_eq!((fade.from, fade.over), (24_000, 96_000));
+    let counts: Vec<_> = plan.placements().iter().map(|p| (p.at, p.count)).collect();
+    assert_eq!(counts, [(0, 120_000)]);
+    assert_eq!(plan.layers().len(), 1);
+    assert_eq!(plan.samples(), 120_000);
+    let cut = Part::new(guitar(), Texture::Strums, vec![note(60, 0, 20_000)]).fade_out_at(ms(0));
+    let plan = session().plan(&cut).unwrap();
+    assert_eq!(
+        (plan.placements()[0].count, plan.layers()[0].samples()),
+        (96_000, samples_for(ms(2080), 24_000) as usize * 2)
+    );
+    let before = Part::new(guitar(), Texture::Strums, vec![note(60, 0, 100)]).fade_out_at(ms(-5));
+    assert_eq!(session().plan(&before).unwrap().fade_out().unwrap().from, 0);
+}
+
+#[test]
+fn fades_by_the_instrument_up_to_the_longest_layer() {
+    let placed = |instrument, held| {
+        let part = Part::new(instrument, Texture::Alone, vec![note(69, 0, held)]);
+        let plan = session().plan(&part).unwrap();
+        let p = &plan.placements()[0];
+        (plan.layers()[0].samples(), p.count, p.fade_out)
+    };
+    let tone = Instrument::PlainTone(PlainTone::default());
+    assert_eq!(placed(tone.clone(), 1000), (48_960, 48_000, 2_400));
+    assert_eq!(placed(tone, 100), (5_760, 4_800, 2_400));
+    let clarinet = Instrument::Clarinet(Clarinet::default());
+    assert_eq!(placed(clarinet, 100), (8_640, 4_800, 2_400));
+    for held in [19_950, 20_000] {
+        assert_eq!(placed(piano(), held), (960_000, 960_000, 0), "{held}");
+    }
+}
+
+#[test]
+fn plans_starts_far_out_in_order() {
+    let far = |start| Event::Note(PartNote::new(Pitch::Key(62), Micros(start), ms(1000)));
+    let sample = |start: i64, rate: u32| (i128::from(start) * i128::from(rate) / 1_000_000) as u64;
+    let part = Part::new(
+        guitar(),
+        Texture::Strums,
+        vec![note(60, 1000, 100), far(i64::MAX)],
+    );
+    let ats: Vec<_> = session()
+        .plan(&part)
+        .unwrap()
+        .placements()
+        .iter()
+        .map(|p| p.at)
+        .collect();
+    assert_eq!(ats, [48_000, sample(i64::MAX, 48_000)]);
+    let fast = Session::new(192_000).unwrap();
+    let part = Part::new(piano(), Texture::Alone, vec![far(48_038_396_025_000)]);
+    assert_eq!(fast.plan(&part).unwrap().placements()[0].count, 192_000);
+    let faded = Part::new(piano(), Texture::Alone, vec![]).fade_out_at(Micros(i64::MAX));
+    let fade = fast.plan(&faded).unwrap().fade_out().unwrap();
+    assert_eq!(fade.from, sample(i64::MAX, 192_000));
+}
+
+#[test]
+fn gives_the_placements_of_a_stretch() {
+    let part = Part::new(
+        guitar(),
+        Texture::Strums,
+        vec![
+            note(60, 0, 2000),
+            note(62, 500, 100),
+            note(64, 1000, 100),
+            note(65, 3000, 100),
+        ],
+    );
+    let plan = session().plan(&part).unwrap();
+    let ats = |a: u64, b: u64| {
+        plan.placements_in(a..b)
+            .iter()
+            .map(|p| p.at)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ats(0, 1), [0]);
+    assert_eq!(ats(30_000, 49_000), [0, 24_000, 48_000]);
+    assert_eq!(ats(96_000, 144_001), [144_000]);
+    assert_eq!(ats(100_000, 100_000), Vec::<u64>::new());
+    assert_eq!(ats(50_000, 50_000), Vec::<u64>::new());
+    assert_eq!(ats(60_000, 40_000), Vec::<u64>::new());
+    assert_eq!(ats(200_000, 300_000), Vec::<u64>::new());
+}
+
+#[test]
+fn tunes_by_the_session() {
+    let mut offsets = [0.0; 12];
+    offsets[9] = 10.0;
+    let mut session = session().a4(415.0);
+    session.retune(Tuning::Table(TuningTable::twelve(offsets)));
+    let hz = |session: &Session, pitch| match session
+        .plan(&Part::new(
+            piano(),
+            Texture::Alone,
+            vec![Event::Note(PartNote::new(pitch, ms(0), ms(10)))],
+        ))
+        .unwrap()
+        .layers()[0]
+        .sound()
+    {
+        Sound::Note(note) => note.hz,
+        _ => unreachable!(),
+    };
+    let ten_cents = crate::plan::tuning::key_hz(69, 10.0, 415.0);
+    assert_eq!(hz(&session, Pitch::Key(69)), ten_cents);
+    assert_eq!(
+        hz(&session, Pitch::Key(81)),
+        crate::plan::tuning::key_hz(81, 10.0, 415.0)
+    );
+    assert_eq!(
+        hz(
+            &session,
+            Pitch::Exact {
+                key: 69,
+                cents: 0.0
+            }
+        ),
+        415.0
+    );
+    assert_eq!(
+        hz(
+            &session,
+            Pitch::Exact {
+                key: 69,
+                cents: 10.0
+            }
+        ),
+        ten_cents
+    );
+}
+
+#[test]
+fn refuses_parts_in_order() {
+    let part = |instrument: Instrument, texture, events| Part::new(instrument, texture, events);
+    let alone = |events| part(piano(), Texture::Alone, events);
+    let one = |event: Event| alone(vec![event]);
+    let pn = |n: PartNote| one(Event::Note(n));
+    let pc = |c: PartChord| one(Event::Chord(c));
+    let key = |k| PartNote::new(Pitch::Key(k), ms(0), ms(100));
+    let unsupported = |instrument, what| Error::Unsupported { instrument, what };
+    let wavering = |n: PartNote| {
+        let flute = Instrument::Flute(Flute::default().vibrato(1.5));
+        part(flute, Texture::Alone, vec![Event::Note(n)])
+    };
+    let cases = [
+        (
+            part(piano(), Texture::Line, vec![]),
+            unsupported(InstrumentKind::Piano, Capability::Line),
+        ),
+        (
+            part(guitar(), Texture::Harmony(Lead::Highest), vec![]),
+            unsupported(InstrumentKind::Guitar, Capability::Harmony),
+        ),
+        (
+            part(
+                Instrument::Claves(Claves::default()),
+                Texture::Alone,
+                vec![],
+            ),
+            unsupported(InstrumentKind::Claves, Capability::Note),
+        ),
+        (
+            part(Instrument::Organ(Organ::default()), Texture::Alone, vec![]),
+            unsupported(InstrumentKind::Organ, Capability::Note),
+        ),
+        (
+            part(
+                Instrument::Voice(Voice::new(Singer::female())),
+                Texture::Alone,
+                vec![],
+            ),
+            unsupported(InstrumentKind::Voice, Capability::Note),
+        ),
+        (
+            alone(vec![note(60, 0, 100), note(200, -1, 0)]),
+            Error::InvalidEvent { at: 1 },
+        ),
+        (
+            part(
+                Instrument::Flute(Flute::default().vibrato(1.5)),
+                Texture::Alone,
+                vec![note(200, -1, 0)],
+            ),
+            Error::InvalidStart {
+                start: ms(-1),
+                at: 0,
+            },
+        ),
+        (
+            part(
+                Instrument::Flute(Flute::default().vibrato(1.5)),
+                Texture::Alone,
+                vec![],
+            ),
+            Error::InvalidVibrato { vibrato: 1.5 },
+        ),
+        (
+            pn(PartNote::new(Pitch::Key(200), ms(-1), ms(0))),
+            Error::InvalidStart {
+                start: ms(-1),
+                at: 0,
+            },
+        ),
+        (
+            pn(key(200).gain_db(48.5)),
+            Error::InvalidGain {
+                gain_db: 48.5,
+                at: Some(0),
+            },
+        ),
+        (
+            pn(key(200).weight(1.5)),
+            Error::InvalidWeight { weight: 1.5, at: 0 },
+        ),
+        (
+            pn(key(200).join(Join::Slur)),
+            unsupported(InstrumentKind::Piano, Capability::Slur),
+        ),
+        (
+            pn(key(200).join(Join::Onset(Onset::Tongued {
+                attack_fraction: 0.5,
+            }))),
+            unsupported(InstrumentKind::Piano, Capability::Tongued),
+        ),
+        (
+            pn(key(200).join(Join::Onset(Onset::Natural))),
+            unsupported(InstrumentKind::Piano, Capability::Run),
+        ),
+        (
+            part(
+                Instrument::Flute(Flute::default()),
+                Texture::Alone,
+                vec![Event::Note(key(72).join(Join::Slur))],
+            ),
+            unsupported(InstrumentKind::Flute, Capability::Slur),
+        ),
+        (
+            wavering(key(72).join(Join::Onset(Onset::Tongued {
+                attack_fraction: 0.0,
+            }))),
+            Error::InvalidOnset {
+                attack_fraction: 0.0,
+                at: Some(0),
+            },
+        ),
+        (
+            pn(key(200)),
+            Error::InvalidKey {
+                key: 200,
+                at: Some(0),
+            },
+        ),
+        (
+            pn(PartNote::new(
+                Pitch::Exact {
+                    key: 128,
+                    cents: 0.0,
+                },
+                ms(0),
+                ms(0),
+            )),
+            Error::InvalidKey {
+                key: 128,
+                at: Some(0),
+            },
+        ),
+        (
+            pn(PartNote::new(Pitch::Key(127), ms(0), ms(0))),
+            Error::InvalidPitch {
+                hz: crate::plan::tuning::key_hz(127, 0.0, 440.0),
+                at: Some(0),
+            },
+        ),
+        (
+            wavering(PartNote::new(
+                Pitch::Exact {
+                    key: 0,
+                    cents: -4000.0,
+                },
+                ms(0),
+                ms(0),
+            )),
+            Error::InvalidPitch {
+                hz: crate::plan::tuning::key_hz(0, -4000.0, 440.0),
+                at: Some(0),
+            },
+        ),
+        (
+            wavering(PartNote::new(Pitch::Key(72), ms(0), ms(0))),
+            Error::InvalidLength {
+                length: ms(0),
+                at: Some(0),
+            },
+        ),
+        (
+            pn(PartNote::new(Pitch::Key(60), ms(0), ms(20_001))),
+            Error::InvalidLength {
+                length: ms(20_001),
+                at: Some(0),
+            },
+        ),
+        (
+            pc(chord(&[60, 64], 0, 100).accent(Accent::new(2, 0.0))),
+            Error::AccentOutOfRange { index: 2, notes: 2 },
+        ),
+        (
+            pc(chord(&[60, 64], 0, 100).accent(Accent::new(1, 49.0))),
+            Error::InvalidBoost { boost_db: 49.0 },
+        ),
+        (
+            pc(chord(&[60, 64], 0, 100).spread(Spread::Offsets(vec![ms(0), ms(100)]))),
+            Error::InvalidSpread { at: Some(0) },
+        ),
+        (
+            pc(chord(&[60, 64], 0, 100).spread(Spread::Offsets(vec![ms(10), ms(20)]))),
+            Error::InvalidSpread { at: Some(0) },
+        ),
+        (
+            pc(chord(&[], 0, 0)),
+            Error::InvalidLength {
+                length: ms(0),
+                at: Some(0),
+            },
+        ),
+        (
+            part(
+                guitar(),
+                Texture::Strums,
+                vec![note(60, 0, 100), Event::Chord(chord(&[60, 64], 0, 10))],
+            ),
+            Error::InvalidSpread { at: Some(1) },
+        ),
+        (
+            alone(vec![note(200, 0, 100)]).gain_db(f64::INFINITY),
+            Error::InvalidKey {
+                key: 200,
+                at: Some(0),
+            },
+        ),
+        (
+            alone(vec![note(60, 0, 100)]).gain_db(f64::INFINITY),
+            Error::InvalidGain {
+                gain_db: f64::INFINITY,
+                at: None,
+            },
+        ),
+    ];
+    for (part, error) in cases {
+        assert_eq!(session().plan(&part), Err(error.clone()));
+        let good = alone(vec![]);
+        assert_eq!(
+            session().plan_all(&[good, part]),
+            Err(Error::InPart {
+                part: 1,
+                error: Box::new(error)
+            })
+        );
+    }
+    let good = [alone(vec![note(60, 0, 100)])];
+    assert_eq!(
+        session().a4(0.0).plan_all(&good),
+        Err(Error::InvalidA4(0.0))
+    );
+    let mut offsets = [0.0; 12];
+    offsets[2] = f64::NAN;
+    let table = Tuning::Table(TuningTable::twelve(offsets));
+    assert_eq!(
+        session().tuning(table).plan(&good[0]),
+        Err(Error::InvalidTuning {
+            line: 3,
+            what: "offset not finite"
+        })
+    );
+    assert_eq!(Session::new(7), Err(Error::InvalidSampleRate(7)));
+    let plan = session().plan(&good[0]).unwrap();
+    assert_eq!(
+        Renderer::new(44_100)
+            .unwrap()
+            .render_layer(&plan.layers()[0]),
+        Err(Error::InvalidSampleRate(44_100))
+    );
+    assert_eq!(session().plan_all(&[]), Ok(vec![]));
+    let two = [good[0].clone(), alone(vec![note(62, 0, 100)])];
+    let plans = session().plan_all(&two).unwrap();
+    assert_eq!(
+        plans,
+        [session().plan(&two[0]), session().plan(&two[1])].map(Result::unwrap)
+    );
+}
+
+#[test]
+fn starts_at_a_rising_zero_crossing() {
+    let layer = [0.5, -0.5, -0.1, 0.0, 0.3, -0.2, 0.4];
+    assert_eq!(Skip::At(4).resolve(&layer), 4);
+    assert_eq!(Skip::RisingFrom { from: 0, within: 6 }.resolve(&layer), 3);
+    assert_eq!(Skip::RisingFrom { from: 4, within: 2 }.resolve(&layer), 6);
+    assert_eq!(Skip::RisingFrom { from: 4, within: 1 }.resolve(&layer), 4);
+    assert_eq!(
+        Skip::RisingFrom {
+            from: 5,
+            within: 99
+        }
+        .resolve(&layer),
+        6
+    );
+    assert_eq!(
+        Skip::RisingFrom {
+            from: 0,
+            within: usize::MAX
+        }
+        .resolve(&[]),
+        0
+    );
+}
+
+/// Two renders of one id agree, bit for bit, up to where the shorter's
+/// coda begins: its last 80 ms, from the shortest a layer is rendered
+/// for on. Not on the plain tone and the clarinet, whose level is
+/// measured over the whole render.
+#[test]
+fn renders_of_an_id_agree_up_to_the_shorter_coda() {
+    let shortest = MIN_LAYER.0 / 1000;
+    let tongued = Onset::Tongued {
+        attack_fraction: 0.5,
+    };
+    let instruments = [
+        (piano(), Onset::Natural),
+        (Instrument::Harp(Harp::default()), Onset::Natural),
+        (guitar(), Onset::Natural),
+        (
+            Instrument::Guitar(Guitar::default().strings(crate::GuitarStrings::Nylon)),
+            Onset::Natural,
+        ),
+        (
+            Instrument::Harpsichord(Harpsichord::default()),
+            Onset::Natural,
+        ),
+        (Instrument::Flute(Flute::default()), Onset::Natural),
+        (Instrument::Flute(Flute::default()), tongued),
+    ];
+    for (rate, hz, chords) in [
+        (48_000, 82.4, false),
+        (48_000, 110.0, true),
+        (44_100, 440.0, true),
+    ] {
+        let mut renderer = Renderer::new(rate).unwrap();
+        for (instrument, onset) in &instruments {
+            let note = |length| {
+                let note = Note::new(instrument.clone(), hz, ms(length));
+                Sound::Note(note.seed(3).onset(*onset))
+            };
+            let chord = |length| {
+                let hz = vec![196.0, 246.9, 293.7, 392.0];
+                Sound::Chord(crate::Chord::new(instrument.clone(), hz, ms(length)))
+            };
+            let mut sounds: Vec<&dyn Fn(i64) -> Sound> = vec![&note];
+            if chords && instrument.supports(Capability::Chord) {
+                sounds.push(&chord);
+            }
+            for sound in sounds {
+                let mut render = |length| renderer.render(&sound(length)).unwrap().samples;
+                let (a, b) = (render(shortest), render(1_600));
+                let shared = samples_for(ms(shortest - 80), rate) as usize;
+                assert_eq!(
+                    a[..shared],
+                    b[..shared],
+                    "{instrument:?} {onset:?} {rate} {hz}"
+                );
+            }
+        }
+    }
+}

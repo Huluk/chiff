@@ -34,6 +34,12 @@ feature `tuning`: off by default, unstable and outside semver.
 - `renderer.rs`: `Renderer`, `Data`, `Samples`; checks a sound and
   hands it to its model.
 - `error.rs`: `Error` and `DataSet`.
+- `plan/`: level 2, the planner: `Session` (`session.rs`), `Part` and
+  its events (`part.rs`), `Tuning` and `TuningTable` with Scala
+  (`tuning.rs`), `Layer` and `LayerId` (`layer.rs`), `Placement`,
+  `Skip`, `Glide`, `PartFade` (`placement.rs`), the textures' rules
+  (`rules.rs`); `Plan` in `mod.rs`; the mix formula as a reference
+  (`mix.rs`, tests only).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),
