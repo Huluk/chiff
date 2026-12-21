@@ -2,7 +2,7 @@
 
 use core::f64::consts::{PI, SQRT_2};
 
-use super::{FAST_CONTROL_RATE, smooth_noise};
+use super::{FAST_CONTROL_RATE, Swing, smooth_noise, sway_at};
 use super::{LN10_PER_20, PULSE_HIGH, PULSE_LOW, band_noise, held_points, of_unit_power};
 use crate::math;
 use crate::signal::{from_db, rms_of};
@@ -19,10 +19,10 @@ use crate::time::{Micros, samples_for};
 ///
 /// At `level` times the RMS of the tone's harmonics while the note is
 /// held, its octave bands below 1 kHz, 1–2, 2–4, 4–8 and above 8 kHz
-/// would swell with a vibrato by `db_per_cent` (none is played); all
-/// wander alike at random from 1.5 to 8 Hz by `wander` dB peak to peak,
-/// the high band slowly by up to `colour` dB more. Quick changes of the
-/// tone's level carry over to it while the note is held.
+/// swell with a vibrato by `db_per_cent`; all wander alike at random from
+/// 1.5 to 8 Hz by `wander` dB peak to peak, the high band slowly by up to
+/// `colour` dB more. Quick changes of the tone's level carry over to it
+/// while the note is held.
 ///
 /// It rises over half the tone's attack, puffing `puff` dB stronger about
 /// a fifth into it, the high band `high_puff` of that, and fades from
@@ -82,11 +82,12 @@ const BREATH_ONSET: Micros = Micros(5000);
 /// The noise of `breath` for `tone`, the harmonics of a note at
 /// `frequency` with `attack` still to come, lasting `breath`'s tail
 /// longer, not yet faded out (see [`ended_breath`]). Its levels are taken
-/// over the first `measured` samples of `tone`. `tone_swell` gives the
-/// tone's power as its partials pulse, at control points that many
-/// samples apart: the breath does not follow it. Drawn from `seed`. With
-/// `until`, it is made only that long, with no tail, its levels over
-/// `measured` estimated from there.
+/// over the first `measured` samples of `tone`. Its gate follows the
+/// fundamental as bent by `bend` and its level `vibrato`, if given.
+/// `tone_swell` gives the tone's power as its partials pulse, at control
+/// points that many samples apart: the breath does not follow it. Drawn from
+/// `seed`. With `until`, it is made only that long, with no tail, its levels
+/// over `measured` estimated from there.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn gated_breath(
     tone: &[f64],
@@ -95,6 +96,8 @@ pub(super) fn gated_breath(
     breath: &GatedBreath,
     measured: usize,
     attack: Micros,
+    bend: Option<&[f64]>,
+    vibrato: Option<&Swing>,
     tone_swell: Option<(&[f64], usize)>,
     seed: i64,
     until: Option<usize>,
@@ -120,7 +123,10 @@ pub(super) fn gated_breath(
         let within = at - k as f64;
         low[i] *= pulsed[k] + (pulsed[k + 1] - pulsed[k]) * within;
         high[i] *= gated[k] + (gated[k + 1] - gated[k]) * within;
-        phase += omega;
+        phase += match bend {
+            None => omega,
+            Some(bend) => omega * (1.0 + bend[i.min(length - 1)]),
+        };
         if phase > PI {
             phase -= turn;
         }
@@ -165,6 +171,7 @@ pub(super) fn gated_breath(
         .collect();
     let swells = band_swells(
         breath,
+        vibrato,
         points,
         (measured + tail) / step + 2,
         control_rate,
@@ -288,11 +295,13 @@ fn estimated_power(
 }
 
 /// Gains of the five octave bands of `breath` at `points` control points
-/// at `control_rate`: all wandering alike, drawn from `seed` as loud over
-/// the first `measured` points as anywhere, each at a mean power of 1 over
-/// the points of `held`. No vibrato: they swell with no pitch.
+/// at `control_rate`: each swelling with `vibrato` by its dB per cent,
+/// all wandering alike, drawn from `seed` as loud over the first
+/// `measured` points as anywhere, each at a mean power of 1 over the
+/// points of `held`.
 fn band_swells(
     breath: &GatedBreath,
+    vibrato: Option<&Swing>,
     points: usize,
     measured: usize,
     control_rate: u32,
@@ -302,7 +311,16 @@ fn band_swells(
     let spread = breath.wander / (2.0 * SQRT_2);
     let random = (spread != 0.0)
         .then(|| band_noise(points, control_rate, seed, PULSE_LOW, PULSE_HIGH, measured));
-    let swing = vec![0.0; points];
+    let cents = vibrato.map_or(0.0, |vibrato| vibrato.cents);
+    // parity: 45
+    let swing: Vec<f64> = (0..points)
+        .map(|j| match vibrato {
+            Some(vibrato) if cents != 0.0 => {
+                cents * sway_at(vibrato, j as f64 / f64::from(control_rate))
+            }
+            _ => 0.0,
+        })
+        .collect();
     let swells = &breath.db_per_cent;
     (0..5)
         .map(|b| {

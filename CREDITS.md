@@ -8,14 +8,16 @@ Recordings that values in chiff were fitted to.
   Community Sample Library, Versilian Studios LLC, CC0,
   <https://github.com/sgossner/VCSL>.
 - Flute (`crates/chiff/src/instrument/flute/`): the harmonics, attacks,
-  delays of the overtones, fast flutter and breath of the bass, alto and
-  concert flute, fitted in Tontreffer to the University of Iowa Musical
-  Instrument Samples, Lawrence Fritts, Electronic Music Studios,
+  delays of the overtones, vibrato, fast flutter and breath of the bass,
+  alto and concert flute, fitted in Tontreffer to the University of Iowa
+  Musical Instrument Samples, Lawrence Fritts, Electronic Music Studios,
   University of Iowa, free to use without restrictions,
   <https://theremin.music.uiowa.edu/MIS.html>; the piccolo's harmonics to
   good-sounds, Oriol Romani Picas and others, Music Technology Group,
   Universitat Pompeu Fabra (2015), CC BY 4.0,
-  <https://zenodo.org/records/4588740>; the attacks of tongued notes and
+  <https://zenodo.org/records/4588740>; the piccolo's vibrato depth and
+  rate to VSCO 2 Community Edition, Versilian Studios, Sam Gossner, CC0,
+  <https://github.com/sgossner/VSCO-2-CE>; the attacks of tongued notes and
   the crossfades of slurred ones in a run to URMP (CC0) and the AMT
   flute set, J. Agullo Cantos, Zenodo doi 10.5281/zenodo.1408985,
   CC BY 4.0.
