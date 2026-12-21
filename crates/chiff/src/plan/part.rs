@@ -104,8 +104,9 @@ impl Part {
 pub enum Texture {
     /// One note or chord on its own: one event (none: silence).
     Alone,
-    /// One note after another: repeats, overlaps, joins, organ touch. Not
-    /// planned by this version ([`crate::Capability::Line`]).
+    /// One note after another: repeats, overlaps, joins; on every
+    /// instrument but the organ, the voice and percussion in this version
+    /// ([`crate::Capability::Line`]).
     Line,
     /// Overlapping notes grouped into chords, a lead over the others. Not
     /// planned by this version ([`crate::Capability::Harmony`]).

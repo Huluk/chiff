@@ -99,7 +99,8 @@ pub enum Error {
     /// A metric weight outside 0 to 1.
     InvalidWeight { weight: f64, at: usize },
     /// An event the part's texture does not take: more than one event
-    /// alone.
+    /// alone; a chord in a line, or a note there that starts before the
+    /// one before it ends.
     InvalidEvent { at: usize },
 }
 

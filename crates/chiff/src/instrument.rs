@@ -323,26 +323,23 @@ impl Instrument {
     pub fn supports(&self, what: Capability) -> bool {
         matches!(
             (self.kind(), what),
-            (InstrumentKind::PlainTone, Capability::Note)
-                | (InstrumentKind::Piano, Capability::Note)
-                | (
-                    InstrumentKind::Harp,
-                    Capability::Note | Capability::Chord | Capability::Strums
-                )
-                | (
-                    InstrumentKind::Flute | InstrumentKind::Clarinet,
-                    Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
-                )
-                | (
-                    InstrumentKind::Guitar,
-                    Capability::Note | Capability::Chord | Capability::Strums
-                )
-                | (InstrumentKind::Harpsichord, Capability::Note)
-                | (
-                    InstrumentKind::Voice,
-                    Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
-                )
-                | (InstrumentKind::Organ, Capability::Note | Capability::Run)
+            (
+                InstrumentKind::PlainTone | InstrumentKind::Piano | InstrumentKind::Harpsichord,
+                Capability::Note | Capability::Line
+            ) | (
+                InstrumentKind::Harp | InstrumentKind::Guitar,
+                Capability::Note | Capability::Chord | Capability::Strums | Capability::Line
+            ) | (
+                InstrumentKind::Flute | InstrumentKind::Clarinet,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Tongued
+                    | Capability::Slur
+                    | Capability::Line
+            ) | (
+                InstrumentKind::Voice,
+                Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
+            ) | (InstrumentKind::Organ, Capability::Note | Capability::Run)
                 | (
                     InstrumentKind::Claves | InstrumentKind::Metronome,
                     Capability::Hit
@@ -437,7 +434,8 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord | Capability::Strums => harp || guitar,
-                    Capability::Line | Capability::Harmony => false,
+                    Capability::Line => !percussion && !organ && !voice,
+                    Capability::Harmony => false,
                     Capability::Run => wind || organ || voice,
                     Capability::Tongued => wind,
                     Capability::Slur => wind || voice,

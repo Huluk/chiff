@@ -38,7 +38,8 @@ feature `tuning`: off by default, unstable and outside semver.
   its events (`part.rs`), `Tuning` and `TuningTable` with Scala
   (`tuning.rs`), `Layer` and `LayerId` (`layer.rs`), `Placement`,
   `Skip`, `Glide`, `PartFade` (`placement.rs`), the textures' rules
-  (`rules.rs`); `Plan` in `mod.rs`; the mix formula as a reference
+  (`rules.rs`), a line's notes one after another (`line.rs`); `Plan`
+  in `mod.rs`; the mix formula as a reference
   (`mix.rs`, tests only).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):

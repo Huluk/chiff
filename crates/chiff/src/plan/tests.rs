@@ -354,6 +354,21 @@ fn fades_the_part_out() {
         (plan.placements()[0].count, plan.layers()[0].samples()),
         (96_000, samples_for(ms(2080), 24_000) as usize * 2)
     );
+    let tone = Instrument::PlainTone(PlainTone::default());
+    let long = Part::new(tone, Texture::Line, vec![note(69, 0, 5000)]).fade_out_at(ms(0));
+    let plan = session().plan(&long).unwrap();
+    assert_eq!(
+        (plan.placements()[0].count, plan.layers()[0].samples()),
+        (96_000, samples_for(ms(2020), 48_000) as usize)
+    );
+    // A tongued note cut before it would go on is its start alone.
+    let flute = Instrument::Flute(Flute::default());
+    let events = vec![note(72, 0, 2000), note(74, 2100, 1000)];
+    let cut = Part::new(flute, Texture::Line, events).fade_out_at(ms(400));
+    let plan = session().plan(&cut).unwrap();
+    let ids: Vec<_> = plan.layers().iter().map(|l| l.id().as_str()).collect();
+    assert_eq!((ids.len(), plan.placements().len()), (2, 2), "{ids:?}");
+    assert!(ids[1].ends_with("-start-s0"));
     let before = Part::new(guitar(), Texture::Strums, vec![note(60, 0, 100)]).fade_out_at(ms(-5));
     assert_eq!(session().plan(&before).unwrap().fade_out().unwrap().from, 0);
 }
@@ -374,6 +389,11 @@ fn fades_by_the_instrument_up_to_the_longest_layer() {
     for held in [19_950, 20_000] {
         assert_eq!(placed(piano(), held), (960_000, 960_000, 0), "{held}");
     }
+    let flute = Instrument::Flute(Flute::default());
+    let line = Part::new(flute, Texture::Line, vec![note(69, 0, 19_950)]);
+    let plan = session().plan(&line).unwrap();
+    let p = plan.placements().last().unwrap();
+    assert_eq!((p.count, p.fade_out), (plan.layers()[p.layer].samples(), 0));
 }
 
 #[test]
@@ -399,6 +419,44 @@ fn plans_starts_far_out_in_order() {
     let faded = Part::new(piano(), Texture::Alone, vec![]).fade_out_at(Micros(i64::MAX));
     let fade = fast.plan(&faded).unwrap().fade_out().unwrap();
     assert_eq!(fade.from, sample(i64::MAX, 192_000));
+    let line = |instrument, starts: &[i64]| {
+        let events = starts.iter().map(|&start| far(start)).collect();
+        Part::new(instrument, Texture::Line, events)
+    };
+    let starts = [i64::MAX - 1_300_000, i64::MAX - 50_000];
+    let keyed = |key, start| Event::Note(PartNote::new(Pitch::Key(key), Micros(start), ms(1000)));
+    let events = vec![keyed(60, starts[0]), keyed(62, starts[1])];
+    let piano_line = session()
+        .plan(&Part::new(piano(), Texture::Line, events))
+        .unwrap();
+    let counts: Vec<_> = piano_line.placements().iter().map(|p| p.count).collect();
+    let held = |from: i64| (sample(i64::MAX, 48_000) - sample(from, 48_000)) as usize;
+    assert_eq!(counts, starts.map(held));
+    assert_eq!(
+        session().plan(&line(piano(), &[i64::MAX, i64::MAX])).err(),
+        Some(Error::InvalidEvent { at: 1 })
+    );
+    let flute = || Instrument::Flute(Flute::default());
+    let shifted = |rate: u32, start: i64| {
+        let session = Session::new(rate).unwrap();
+        let near = session.plan(&line(flute(), &[0])).unwrap();
+        let far = session.plan(&line(flute(), &[start])).unwrap();
+        let moved: Vec<_> = near
+            .placements()
+            .iter()
+            .map(|p| (p.at + sample(start, rate), p.count, p.fade_out))
+            .collect();
+        let got: Vec<_> = far
+            .placements()
+            .iter()
+            .map(|p| (p.at, p.count, p.fade_out))
+            .collect();
+        assert_eq!(got, moved, "{rate} {start}");
+    };
+    shifted(192_000, 48_038_396_025_000);
+    shifted(48_000, 192_153_584_102_000);
+    let end = session().plan(&line(flute(), &[i64::MAX])).unwrap();
+    assert!(end.placements().iter().all(|p| p.count == 0));
 }
 
 #[test]
@@ -491,8 +549,20 @@ fn refuses_parts_in_order() {
     };
     let cases = [
         (
-            part(piano(), Texture::Line, vec![]),
-            unsupported(InstrumentKind::Piano, Capability::Line),
+            part(Instrument::Organ(Organ::default()), Texture::Line, vec![]),
+            unsupported(InstrumentKind::Organ, Capability::Line),
+        ),
+        (
+            part(
+                Instrument::Voice(Voice::new(Singer::female())),
+                Texture::Line,
+                vec![],
+            ),
+            unsupported(InstrumentKind::Voice, Capability::Line),
+        ),
+        (
+            part(Instrument::Claves(Claves::default()), Texture::Line, vec![]),
+            unsupported(InstrumentKind::Claves, Capability::Line),
         ),
         (
             part(guitar(), Texture::Harmony(Lead::Highest), vec![]),
@@ -547,6 +617,33 @@ fn refuses_parts_in_order() {
                 start: ms(-1),
                 at: 0,
             },
+        ),
+        (
+            part(
+                piano(),
+                Texture::Line,
+                vec![note(60, 0, 100), Event::Chord(chord(&[60, 64], -1, 100))],
+            ),
+            Error::InvalidEvent { at: 1 },
+        ),
+        (
+            part(
+                Instrument::Flute(Flute::default().vibrato(1.5)),
+                Texture::Line,
+                vec![note(74, 50, 100), note(72, 0, 100)],
+            ),
+            Error::InvalidEvent { at: 0 },
+        ),
+        (
+            part(
+                Instrument::Flute(Flute::default()),
+                Texture::Line,
+                vec![
+                    note(72, 0, 100),
+                    Event::Note(PartNote::new(Pitch::Key(74), ms(100), ms(100)).join(Join::Slur)),
+                ],
+            ),
+            unsupported(InstrumentKind::Flute, Capability::Slur),
         ),
         (
             pn(key(200).gain_db(48.5)),
@@ -815,5 +912,198 @@ fn renders_of_an_id_agree_up_to_the_shorter_coda() {
                 );
             }
         }
+    }
+}
+
+/// A line on the winds mixed by the formula sounds as level 1's run of
+/// its notes, but within the crossfades of tongued notes going on (A13):
+/// a quick note tongued, one going on, a slur of short notes, a repeat, a
+/// rest and a note tongued by its join. Each note of
+/// `Variation::PerSound` has layers of its own.
+#[test]
+fn plans_a_wind_line_as_its_run() {
+    use crate::{Run, Step};
+    let notes = [
+        (72, 0, 300),
+        (74, 300, 900),
+        (76, 1200, 100),
+        (77, 1300, 400),
+        (77, 1700, 300),
+        (72, 2300, 700),
+    ];
+    let tongued = Join::Onset(Onset::Tongued {
+        attack_fraction: 0.5,
+    });
+    for (instrument, counted) in [
+        (Instrument::Flute(Flute::default()), (8, 5, 2)),
+        (Instrument::Clarinet(Clarinet::default()), (7, 4, 2)),
+    ] {
+        let empty = Part::new(instrument.clone(), Texture::Line, vec![]);
+        assert!(session().plan(&empty).unwrap().placements().is_empty());
+        let mut events: Vec<Event> = notes.iter().map(|&(k, s, l)| note(k, s, l)).collect();
+        events[5] = Event::Note(PartNote::new(Pitch::Key(72), ms(2300), ms(700)).join(tongued));
+        let twice = Part::new(
+            instrument.clone(),
+            Texture::Line,
+            vec![note(74, 0, 500), note(74, 1000, 500)],
+        );
+        let layers = |part: Part| session().plan(&part).unwrap().layers().len();
+        assert_eq!(layers(twice.clone()), 1);
+        assert_eq!(layers(twice.variation(Variation::PerSound)), 2);
+        let part = Part::new(instrument.clone(), Texture::Line, events);
+        let plan = session().plan(&part).unwrap();
+        let mut renderer = session().renderer();
+        let rendered: Vec<Vec<f32>> = plan
+            .layers()
+            .iter()
+            .map(|layer| renderer.render_layer(layer).unwrap().samples)
+            .collect();
+        for (layer, samples) in plan.layers().iter().zip(&rendered) {
+            assert_eq!(layer.samples(), samples.len(), "{}", layer.id());
+        }
+        let starts = plan
+            .layers()
+            .iter()
+            .filter(|l| l.id().as_str().contains("-start"));
+        let crossfades: Vec<_> = plan
+            .placements()
+            .iter()
+            .flat_map(|p| {
+                p.glides.iter().filter(|g| g.to == 0.0).map(move |g| {
+                    let from = p.at as i64 + g.at;
+                    from as usize..(from as usize + g.over)
+                })
+            })
+            .collect();
+        assert_eq!(
+            (plan.layers().len(), starts.count(), crossfades.len()),
+            counted,
+            "{instrument:?}"
+        );
+        let layers: Vec<&[f32]> = rendered.iter().map(Vec::as_slice).collect();
+        let mixed = crate::plan::mix::span(plan.placements(), None, &layers, 0, plan.samples());
+        let mut steps = Vec::new();
+        let mut end = 0;
+        for (k, (key, start, length)) in notes.into_iter().enumerate() {
+            if start > end {
+                steps.push(Step::rest(ms(start - end)));
+            }
+            let hz = crate::plan::tuning::key_hz(key, 0.0, 440.0);
+            let join = if k == 5 { tongued } else { Join::Auto };
+            steps.push(Step::joined(hz, ms(length), join));
+            end = start + length;
+        }
+        let run = renderer
+            .render(&Sound::Run(Run::new(instrument, steps)))
+            .unwrap()
+            .samples;
+        let peak = crate::synth::loudness::MAX_PEAK;
+        assert!(
+            run.iter().all(|&s| f64::from(s.abs()) < peak),
+            "held to its peak"
+        );
+        assert_eq!(mixed.len(), run.len());
+        for (i, (&a, &b)) in mixed.iter().zip(&run).enumerate() {
+            if a != b {
+                let ulps = (i64::from(a.to_bits() as i32) - i64::from(b.to_bits() as i32)).abs();
+                assert!(
+                    crossfades.iter().any(|c| c.contains(&i)) && ulps <= 1,
+                    "{i}: {a} {b}"
+                );
+            }
+        }
+    }
+}
+
+/// A slurred note that goes on reads its start and the note of its own
+/// attack from one sample, so that the two crossfade in phase.
+#[test]
+fn reads_a_slurred_note_going_on_from_one_sample() {
+    let flute = Instrument::Flute(Flute::default());
+    let events = vec![note(70, 0, 100), note(68, 100, 400)];
+    let plan = session()
+        .plan(&Part::new(flute, Texture::Line, events))
+        .unwrap();
+    let mut renderer = session().renderer();
+    let read: Vec<_> = plan.placements()[1..]
+        .iter()
+        .map(|p| {
+            let layer = renderer.render_layer(&plan.layers()[p.layer]).unwrap();
+            let crossfade = p.glides.last().map(|g| g.at);
+            (p.at, p.skip.resolve(&layer.samples), crossfade)
+        })
+        .collect();
+    let [start, own] = read[..] else {
+        panic!("{read:?}")
+    };
+    assert_eq!(start, own);
+}
+
+#[test]
+fn plays_a_line_one_note_after_another() {
+    let notes = [
+        (60, 0, 500),
+        (62, 500, 500),
+        (62, 1000, 500),
+        (64, 1700, 300),
+        (64, 2100, 200),
+        (65, 2300, 80),
+        (65, 2380, 100),
+        (65, 2480, 60),
+        (65, 2550, 100),
+    ];
+    let mut events: Vec<Event> = notes.iter().map(|&(k, s, l)| note(k, s, l)).collect();
+    events[0] = Event::Note(PartNote::new(Pitch::Key(60), ms(0), ms(500)).gain_db(-3.0));
+    // Where each note stops, as Tontreffer's SequenceRequest has it: on
+    // the piano and the harp 60 ms into the next and through a rest up to
+    // it; right before a repeat 50 ms early, a quarter of a short note,
+    // after a rest 50 ms early; on the plain tone where it ends before a
+    // rest.
+    let strings = [560, 950, 1760, 2050, 2360, 2360, 2455, 2500, 2650];
+    let cases = [
+        (piano(), strings, 80),
+        (Instrument::Harp(Harp::default()), strings, 80),
+        (
+            Instrument::PlainTone(PlainTone::default()),
+            [500, 950, 1500, 2000, 2300, 2360, 2455, 2540, 2650],
+            50,
+        ),
+    ];
+    for (instrument, stops, release) in cases {
+        let empty = Part::new(instrument.clone(), Texture::Line, vec![]);
+        let plan = session().plan(&empty).unwrap();
+        assert_eq!((plan.layers().len(), plan.placements().len()), (0, 0));
+        let part = Part::new(instrument.clone(), Texture::Line, events.clone()).gain_db(-6.0);
+        let plan = session().plan(&part).unwrap();
+        assert_eq!(plan.layers().len(), 4, "{instrument:?}");
+        let placed: Vec<_> = plan
+            .placements()
+            .iter()
+            .map(|p| (p.at, p.count, p.fade_out, p.gain))
+            .collect();
+        let wanted: Vec<_> = notes
+            .iter()
+            .zip(stops)
+            .map(|(&(_, start, _), stop)| {
+                let count = 48 * (stop - start) as usize;
+                let gain = if start == 0 { from_db(-3.0) } else { 1.0 };
+                (
+                    48 * start as u64,
+                    count,
+                    (48 * release).min(count),
+                    gain * from_db(-6.0),
+                )
+            })
+            .collect();
+        assert_eq!(placed, wanted, "{instrument:?}");
+        let layers: Vec<_> = plan.placements().iter().map(|p| p.layer).collect();
+        assert_eq!(layers, [0, 1, 1, 2, 2, 3, 3, 3, 3]);
+        let faded = session().plan(&part.fade_out_at(ms(0))).unwrap();
+        let counts: Vec<_> = faded.placements().iter().map(|p| p.count).collect();
+        assert_eq!(
+            counts[..3],
+            placed.iter().map(|p| p.1).collect::<Vec<_>>()[..3]
+        );
+        assert_eq!(counts[3..], [48 * 300]);
     }
 }

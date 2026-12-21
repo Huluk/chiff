@@ -8,7 +8,7 @@ use crate::instrument::{
     FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, revision,
 };
 use crate::renderer::{Renderer, Samples};
-use crate::sound::{Direction, Onset, Sound, Spread};
+use crate::sound::{Direction, Note, Onset, Sound, Spread};
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
@@ -20,6 +20,7 @@ use crate::time::{Micros, samples_for};
 pub struct Layer {
     id: LayerId,
     sound: Sound,
+    start_only: bool,
     sample_rate: u32,
     samples: usize,
 }
@@ -27,10 +28,27 @@ pub struct Layer {
 impl Layer {
     /// `sound` at `sample_rate`, its length the one to render.
     pub(crate) fn new(sound: Sound, sample_rate: u32) -> Layer {
-        let samples = rendered_samples(&sound, sample_rate);
+        Layer::of(sound, false, sample_rate)
+    }
+
+    /// The start alone of `note`, a tongued note of the flute or the
+    /// clarinet, rendered for its length with no release, to go on as the
+    /// note of its own attack.
+    pub(crate) fn start(note: Note, sample_rate: u32) -> Layer {
+        Layer::of(Sound::Note(note), true, sample_rate)
+    }
+
+    fn of(sound: Sound, start_only: bool, sample_rate: u32) -> Layer {
+        let samples = match &sound {
+            Sound::Note(note) if start_only => {
+                samples_for(note.length, sample_rate).max(0) as usize
+            }
+            sound => rendered_samples(sound, sample_rate),
+        };
         Layer {
-            id: LayerId::of(&sound, sample_rate),
+            id: LayerId::of(&sound, start_only, sample_rate),
             sound,
+            start_only,
             sample_rate,
             samples,
         }
@@ -79,7 +97,7 @@ impl Layer {
             }
             sound => sound,
         };
-        Layer::new(sound, self.sample_rate)
+        Layer::of(sound, self.start_only, self.sample_rate)
     }
 }
 
@@ -112,10 +130,11 @@ const ID_FORMAT: &str = "k1";
 impl LayerId {
     /// The id of `sound` at `sample_rate`: the format, the instrument and its
     /// options, its revision, the rate, the kind of sound, the Hz's bits,
-    /// a note's tongued onset (none at a fraction of 1, as `Natural`), a
-    /// chord's accent, direction and spread, and the seed where the model
-    /// uses it; fields apart by `-`, which no field holds.
-    fn of(sound: &Sound, sample_rate: u32) -> LayerId {
+    /// a note's tongued onset (none at a fraction of 1, as `Natural`) and
+    /// whether it is the start alone, a chord's accent, direction and
+    /// spread, and the seed where the model uses it; fields apart by `-`,
+    /// which no field holds.
+    fn of(sound: &Sound, start_only: bool, sample_rate: u32) -> LayerId {
         let instrument = match sound {
             Sound::Note(note) => &note.instrument,
             Sound::Chord(chord) => &chord.instrument,
@@ -133,6 +152,9 @@ impl LayerId {
                     && attack_fraction != 1.0
                 {
                     let _ = write!(id, "-t{:016x}", attack_fraction.to_bits());
+                }
+                if start_only {
+                    id.push_str("-start");
                 }
                 note.seed
             }
@@ -256,6 +278,9 @@ impl Renderer {
         if layer.sample_rate != self.sample_rate() {
             return Err(Error::InvalidSampleRate(self.sample_rate()));
         }
-        self.render(&layer.sound)
+        match &layer.sound {
+            Sound::Note(note) if layer.start_only => self.render_start(note),
+            sound => self.render(sound),
+        }
     }
 }
