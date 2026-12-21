@@ -2,6 +2,8 @@
 //! and where each sounds (placements), mixed by the caller.
 
 mod layer;
+#[cfg(test)]
+pub(crate) mod mix;
 mod part;
 mod placement;
 mod rules;
