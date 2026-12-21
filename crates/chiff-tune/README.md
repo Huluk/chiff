@@ -58,9 +58,8 @@ units and windows: WAV in (mono, halved towards 22.05 kHz), the McLeod
 pitch track, harmonic levels and the noise between them, held notes and
 their vibrato and attack (WAV only; the Dart also read AIFF, NSP and
 ffmpeg input). Its tests run on synthetic signals and chiff's renders;
-those on recordings are ignored by default and need the corpus in the
-cache and its manifest in `tuning/data/vocalset.tsv`, which comes with
-the next pull request (without it, they pass with a note):
+those on recordings are ignored by default, need VocalSet in the cache
+(`tuning/data/vocalset.tsv`) and fail where it is not there:
 
 ```sh
 cargo test -p chiff-tune --release -- --ignored

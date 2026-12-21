@@ -1,8 +1,7 @@
 //! The measuring library on recordings: VocalSet's arpeggios with vibrato
-//! and long tones without, of train singers, from the cache. Needs the
-//! corpus there and its manifest in `tuning/data/vocalset.tsv` (it comes
-//! with the next pull request; without it, the test passes with a note);
-//! run with `cargo test -p chiff-tune --release -- --ignored`.
+//! and long tones without, of train singers, from the cache
+//! (`tuning/data/vocalset.tsv`); fails where the corpus is not there. Run
+//! with `cargo test -p chiff-tune --release -- --ignored`.
 
 use chiff_tune::Workspace;
 use chiff_tune::cache;
@@ -15,7 +14,7 @@ use chiff_tune::measure::notes::{self, Note, RATE};
 /// its rows.
 fn notes_in(folder: &str) -> Vec<Note> {
     let ws = Workspace::here();
-    let manifest = ws.manifest("vocalset").expect("the manifest of VocalSet");
+    let manifest = ws.manifest("vocalset").unwrap_or_else(|e| panic!("{e}"));
     let rows: Vec<_> = manifest
         .rows
         .iter()
@@ -27,7 +26,9 @@ fn notes_in(folder: &str) -> Vec<Note> {
         .step_by(rows.len().div_ceil(24))
         .copied()
         .collect();
-    cache::verify(&ws.cache, &manifest, rows.iter().copied()).unwrap();
+    if let Err(e) = cache::verify(&ws.cache, &manifest, rows.iter().copied()) {
+        panic!("{e}");
+    }
     rows.iter()
         .flat_map(|row| {
             let path = ws.cache.file(&manifest.corpus, row);
@@ -38,13 +39,8 @@ fn notes_in(folder: &str) -> Vec<Note> {
 }
 
 #[test]
-#[ignore = "needs VocalSet in the cache and tuning/data/vocalset.tsv"]
+#[ignore = "needs VocalSet in the cache"]
 fn vocalset_vibrato_reads_as_sung() {
-    let manifest = Workspace::here().manifest_path("vocalset");
-    if !manifest.exists() {
-        eprintln!("skipped: no manifest at {}", manifest.display());
-        return;
-    }
     let swung = notes_in("/arpeggios/vibrato/");
     let straight = notes_in("/long_tones/straight/");
     for n in swung.iter().chain(&straight) {
