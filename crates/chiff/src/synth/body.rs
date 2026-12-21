@@ -7,7 +7,8 @@ use crate::math;
 use crate::random::{Random, seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::filters::{
-    Angle, Biquad, butterworth, filter_in_place, magnitude_at, resonator, response_on,
+    Angle, Biquad, butterworth, filter_all_in_place, filter_in_place, magnitude_at, resonator,
+    response_on,
 };
 use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate};
 use crate::synth::white_noise;
@@ -107,9 +108,7 @@ impl Soundboard {
             &direct,
             0,
         );
-        for &filter in &self.filters {
-            filter_in_place(filter, &mut out);
-        }
+        filter_all_in_place(&self.filters, &mut out);
         out
     }
 }

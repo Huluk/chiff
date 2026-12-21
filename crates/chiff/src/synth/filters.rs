@@ -105,6 +105,38 @@ pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
     math::sqrt(re * re + im * im)
 }
 
+/// `values` through each of `filters` in turn, in place, from rest: as
+/// [`filter_in_place`] for each, up to four in one pass.
+pub(crate) fn filter_all_in_place(filters: &[Biquad], values: &mut [f64]) {
+    let (chunks, rest) = filters.as_chunks::<4>();
+    for chunk in chunks {
+        cascade(chunk, values);
+    }
+    match *rest {
+        [] => {}
+        [a] => cascade(&[a], values),
+        [a, b] => cascade(&[a, b], values),
+        [a, b, c] => cascade(&[a, b, c], values),
+        _ => unreachable!(),
+    }
+}
+
+/// `values` through `N` filters in one pass, each sample through them
+/// in turn, as [`filter_in_place`] computes each.
+fn cascade<const N: usize>(filters: &[Biquad; N], values: &mut [f64]) {
+    let mut state = [[0.0; 4]; N];
+    for value in values {
+        let mut x = *value;
+        for (filter, [x1, x2, y1, y2]) in filters.iter().zip(&mut state) {
+            let Biquad { b0, b1, b2, a1, a2 } = *filter;
+            let y = b0 * x + b1 * *x1 + b2 * *x2 - a1 * *y1 - a2 * *y2;
+            (*x2, *x1, *y2, *y1) = (*x1, x, *y1, y);
+            x = y;
+        }
+        *value = x;
+    }
+}
+
 /// `values` through `filter`, in place, from rest.
 pub(crate) fn filter_in_place(filter: Biquad, values: &mut [f64]) {
     let Biquad { b0, b1, b2, a1, a2 } = filter;

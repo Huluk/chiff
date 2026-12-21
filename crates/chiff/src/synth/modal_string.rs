@@ -2,7 +2,7 @@
 
 use core::f64::consts::{LN_2, PI};
 
-use super::filters::{Biquad, butterworth, filter_in_place, magnitude_at};
+use super::filters::{Biquad, butterworth, filter_all_in_place, magnitude_at};
 use crate::math;
 
 /// Seconds over which the pitch of a note is judged.
@@ -339,9 +339,7 @@ impl Body {
 
     /// The sound radiated by `force` on the bridge, in place.
     pub(crate) fn radiate(&self, force: &mut [f64]) {
-        for &filter in &self.filters {
-            filter_in_place(filter, force);
-        }
+        filter_all_in_place(&self.filters, force);
     }
 }
 
