@@ -8,11 +8,11 @@ the ranks come from the optional package
 [`chiff-organ`](../../crates/chiff-organ/README.md) (data CC BY-SA 4.0),
 handed to the renderer through `Data`
 ([measured data](../concepts.md#measured-data)). Without it there is no
-organ: a note or run is [`MissingData`](../errors.md#missingdata),
-checked before the rest of the sound but whether the organ plays it; a
-chord or a hit, which the organ does not play, is
-[`Unsupported`](../errors.md#unsupported) whether the stops are given
-or not.
+organ: every organ sound is [`MissingData`](../errors.md#missingdata),
+checked before the rest of the sound; with the stops given, a chord or
+a hit, which the organ does not play, is
+[`Unsupported`](../errors.md#unsupported) once its registration
+passes.
 
 - **Plays**: notes and runs. No chords, no tongued onsets, no slurs.
 - **Options**: `registration`, the stops drawn (`Registration::LIGHT` by

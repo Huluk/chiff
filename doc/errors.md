@@ -18,10 +18,12 @@ given), `None` for a single note and for a run too long in all
 A sound is checked in a fixed order, and the first rule it breaks is the
 error returned:
 
-1. The instrument plays this kind of sound (`Unsupported`).
+1. The instrument plays this kind of sound (`Unsupported`); on the
+   organ, after its stops and registration (step 3).
 2. The instrument's options: a flute's vibrato (`InvalidVibrato`).
 3. The organ: its stops given (`MissingData`), then its registration
-   (`InvalidRegistration`), then the note or run as below: a note's
+   (`InvalidRegistration`), then whether it plays the sound (a chord or
+   hit is `Unsupported`), then the note or run as below: a note's
    tongued onset (`Unsupported { .., Tongued }`) before its pitch, a
    run's slur or tongued step after that step's pitch and length
    (`Unsupported { .., Slur }` or `{ .., Tongued }`).

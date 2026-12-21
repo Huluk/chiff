@@ -291,6 +291,10 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Organ(organ) => {
+                    self.organ_stops(organ)?;
+                    Err(unsupported(&chord.instrument, Capability::Chord))
+                }
                 _ => Err(unsupported(&chord.instrument, Capability::Chord)),
             },
             Sound::Hit(hit) => {
@@ -309,6 +313,10 @@ impl Renderer {
                         &mut self.scratch,
                         out,
                     )),
+                    Instrument::Organ(organ) => {
+                        self.organ_stops(organ)?;
+                        Err(unsupported(&hit.instrument, Capability::Hit))
+                    }
                     _ => Err(unsupported(&hit.instrument, Capability::Hit)),
                 }
             }
