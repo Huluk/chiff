@@ -477,9 +477,8 @@ impl VoicePreview {
     }
 }
 
-/// Whether `voice` can be sung: its vibrato, its singer, its vowel's
-/// formants, given in the box and rising as sung with room for their
-/// wandering, then the length its approach is sized for.
+/// Whether `voice` can be sung: its vibrato, its singer, its phone
+/// ([`sings`]), then the length its approach is sized for.
 pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
     if !(0.0..=1.0).contains(&voice.vibrato) {
         return Err(Error::InvalidVibrato {
@@ -489,20 +488,26 @@ pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
     if let Some(field) = voice.singer.outside() {
         return Err(Error::InvalidSinger { field });
     }
-    if let Phone::Vowel(Vowel::Formants(formants)) = voice.phone
-        && !formants.within_box()
-    {
-        return Err(Error::InvalidVowel { at: None });
-    }
-    let [f1, f2, f3] = model::sung_formants(voice);
-    let (up, down) = (1.0 + model::WANDER_DEPTH, 1.0 - model::WANDER_DEPTH);
-    if !(f1 * up < f2 * down && f2 * up < f3 * down) {
+    if !sings(voice, voice.phone) {
         return Err(Error::InvalidVowel { at: None });
     }
     match voice.approach_for {
         Some(approach) if approach.0 < 0 => Err(Error::InvalidApproach { approach }),
         _ => Ok(()),
     }
+}
+
+/// Whether `voice` sings `phone`: its formants given in the box, and
+/// rising as sung with room for their wandering.
+fn sings(voice: &Voice, phone: Phone) -> bool {
+    if let Phone::Vowel(Vowel::Formants(formants)) = phone
+        && !formants.within_box()
+    {
+        return false;
+    }
+    let [f1, f2, f3] = model::sung_formants(voice, phone);
+    let (up, down) = (1.0 + model::WANDER_DEPTH, 1.0 - model::WANDER_DEPTH);
+    f1 * up < f2 * down && f2 * up < f3 * down
 }
 
 /// Whether the key of `hz` lies in `singer`'s compass.

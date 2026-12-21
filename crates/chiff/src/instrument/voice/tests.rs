@@ -354,7 +354,7 @@ fn keeps_the_approach_within_its_budget() {
     for ms in [149, 150, 300, 800, 5000] {
         let note = Micros::from_millis(ms);
         for seed in 0..4 {
-            let onset = onset_for(261.63, note, seed);
+            let onset = onset_for(261.63, note, seed, 1.0);
             let (cents, glide) = (onset.approach.cents.abs(), onset.approach.glide.0 as f64);
             assert!((50_000.0..=80_000.0).contains(&glide));
             assert!((0..=100_000).contains(&onset.vibrato_delay.0));

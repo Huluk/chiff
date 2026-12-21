@@ -104,10 +104,11 @@ pub(super) const JUDGED: Micros = Micros(800_000);
 /// raised cosine, the approach moves the mean pitch by at most 1 cent.
 pub(super) const BUDGET: f64 = 2.0;
 
-/// The onset of a note at `hz` with `seed` whose approach is sized for a
-/// note `note` long: none under [`SHORTEST`]; a note judged over less than
-/// [`JUDGED`] gets a smaller approach within [`BUDGET`], not a shorter one.
-pub(super) fn onset_for(hz: f64, note: Micros, seed: i64) -> Onset {
+/// The onset of a note at `hz` with `seed` whose approach, `share` of
+/// the one drawn, is sized for a note `note` long: none under
+/// [`SHORTEST`]; a note judged over less than [`JUDGED`] gets a smaller
+/// approach within [`BUDGET`], not a shorter one.
+pub(super) fn onset_for(hz: f64, note: Micros, seed: i64, share: f64) -> Onset {
     // parity: 102
     let mut random = Random::new(seed_for(53, seed_for(seed_of(hz), seed)));
     let size = within(&mut random, CENTS.0, CENTS.1);
@@ -120,7 +121,7 @@ pub(super) fn onset_for(hz: f64, note: Micros, seed: i64) -> Onset {
     let off = if note < SHORTEST {
         0.0
     } else {
-        crate::math::min(size, most)
+        share * crate::math::min(size, most)
     };
     Onset {
         approach: Approach {
