@@ -21,7 +21,9 @@
   `--all-features`, `cargo clippy -p chiff --all-targets -- -D warnings`
   with and without `--features tuning`, `cargo test --workspace
   --all-features` (the organ of `chiff-c` is a feature) and
-  `cargo test -p chiff` (without `tuning`, which the workspace turns on).
+  `cargo test -p chiff` (without `tuning`, which the workspace turns on);
+  in `dart/`, `dart format --set-exit-if-changed .`, `dart analyze` and
+  `dart test`.
 - Pull request descriptions start with "What a library user notices":
   what someone calling chiff (Rust or C) meets differently: sound
   (bit-identical or not), interface, error codes, `chiff.h`,

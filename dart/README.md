@@ -1,0 +1,52 @@
+# chiff for Dart
+
+Dart bindings to chiff's [C interface](../doc/c-interface.md). Not
+published; used by a git dependency on this folder, pinned to a commit.
+
+```dart
+import 'package:chiff/chiff.dart';
+
+final samples = render(
+  '{"note": {"instrument": {"flute": {}}, "hz": 440.0, "length": 500000}}',
+  48000,
+);
+```
+
+- `render(request, sampleRate, organ: false)`: the samples as a
+  `Float32List` of their own; a refused request throws a
+  `ChiffException` with chiff's code (`ChiffError`) and message.
+  `organ: true` passes the organ's data, which an organ needs.
+- `revision(kind)`: the revision of an instrument's model, for keying
+  sounds a caller keeps.
+
+Each call blocks the isolate it runs in until the sound is rendered; run
+long sounds in an isolate of their own (`Isolate.run`).
+
+## Building
+
+The build hook compiles `crates/chiff-c` (with the organ) from this
+repository's sources with cargo, for the target the app is built for, and
+bundles it as a dynamic library. It needs `rustup` and `cargo` on the
+`PATH`; rustup installs the toolchain `rust-toolchain.toml` pins and
+the hook adds the target's standard library where it is missing. Android
+builds link with the NDK the hook is given. The first build takes a few
+seconds to a minute; later ones only rebuild after a change.
+
+Known limit: the first build may need network, for whichever of these
+is missing locally: the pinned toolchain (`rust-toolchain.toml`), the
+target (the hook runs `rustup target add`), and cargo's download of
+chiff-c's crates (serde, serde_json). With all present it builds
+offline.
+
+## Licences
+
+Every build of the package embeds the chiff-organ data (CC BY-SA 4.0,
+see [chiff-organ](../crates/chiff-organ/README.md)), whether or not
+`organ: true` is passed: every app that ships the package must carry
+the credit (CC BY-SA 4.0), which `LICENSE` holds and Flutter shows on its
+licence page.
+
+`LICENSE` holds the licences of every crate built into the library
+(chiff's MIT and NOTICE, chiff-organ's CC BY-SA 4.0, and the MIT texts of
+serde and the others) in the format Flutter shows on an app's licence
+page. `dart tool/licenses.dart` writes it; a test checks it is current.

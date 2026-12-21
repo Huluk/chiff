@@ -19,7 +19,9 @@ Every commit passes:
 - `cargo package`, which builds the crate as published;
 - the header compiles as C and as C++, warnings as errors (e.g.
   `cc -std=c99 -Werror` and `c++ -Werror` on a file including
-  `crates/chiff-c/include/chiff.h`).
+  `crates/chiff-c/include/chiff.h`);
+- in `dart/`: `dart format --set-exit-if-changed .`, `dart analyze`
+  and `dart test` (which builds chiff-c through the package's hook).
 
 Dependencies, transitive ones included, are under permissive licences
 only; [AGENTS.md](../AGENTS.md) lists those allowed.
@@ -43,7 +45,9 @@ only; [AGENTS.md](../AGENTS.md) lists those allowed.
   interface page](c-interface.md#examples) parsed as written.
 - **Sync**: the header's error codes against the Rust list, both ways
   ([the header](c-interface.md#the-header)); `crates/chiff-c/NOTICE`
-  the same as `crates/chiff/NOTICE`.
+  the same as `crates/chiff/NOTICE`; the Dart package's error codes
+  and functions against the header, both ways; `dart/LICENSE` against
+  the licences of the crates built into the library.
 
 ## Reference sounds
 

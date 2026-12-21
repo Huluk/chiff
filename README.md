@@ -39,6 +39,8 @@ assert_eq!(sound.sample_rate, 48_000);
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
   a dynamic library ([C interface](doc/c-interface.md)).
+- `dart`: the Dart package `chiff`, bindings to the C interface,
+  built from source by its hook ([README](dart/README.md)).
 - `crates/chiff-tune`: tuning chiff's constants to recordings, a tool
   that is never published ([README](crates/chiff-tune/README.md)). It
   reaches chiff's constants through `chiff`'s cargo feature `tuning`,
