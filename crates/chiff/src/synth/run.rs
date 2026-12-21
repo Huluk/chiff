@@ -58,12 +58,15 @@ const SEQUENCE_RELEASE: Micros = Micros(50_000);
 // parity: 40
 const MAX_NOTE_LENGTH: Micros = Micros(20_000_000);
 
-/// A note of a run: at `hz` from `start` for `length`, joined by `join`.
-struct LineNote {
-    hz: f64,
-    start: Micros,
-    length: Micros,
-    join: Join,
+/// A note of a run or a line: at `hz` from `start` for `length`,
+/// joined by `join`, its layers apart from those of another `seed`.
+#[derive(Clone, Copy)]
+pub(crate) struct LineNote {
+    pub(crate) hz: f64,
+    pub(crate) start: Micros,
+    pub(crate) length: Micros,
+    pub(crate) join: Join,
+    pub(crate) seed: u64,
 }
 
 impl LineNote {
@@ -83,48 +86,53 @@ struct SlurJoin {
     in_to: Micros,
 }
 
-/// A rendered note of a pitch and attack share.
-type Key = (u64, u64);
+/// A rendered note of a pitch, attack share and seed.
+type Key = (u64, u64, u64);
 
-fn key(hz: f64, share: f64) -> Key {
-    (hz.to_bits(), share.to_bits())
+fn key(hz: f64, share: f64, seed: u64) -> Key {
+    (hz.to_bits(), share.to_bits(), seed)
 }
 
-/// Appends the run of `steps`, already checked, to `out` at `rate`, as
-/// `articulation` plays it, by an instrument whose own attack at a pitch
-/// is `attack_at` and which renders a note by `render_note`: at a pitch,
-/// that long, its attack that share of its own, with `start_only` the
-/// start of a longer note; returns how many samples it appended.
-pub(crate) fn render(
-    steps: &[Step],
+/// A note a run renders: a pitch of its own attack (`share` 1), sounding
+/// up to `sounds`, or the start alone of a quicker attack, which sounds up
+/// to `sounds` where it goes on as the note of its own attack.
+pub(crate) struct RunLayer {
+    pub(crate) hz: f64,
+    pub(crate) share: f64,
+    pub(crate) seed: u64,
+    pub(crate) sounds: Micros,
+}
+
+/// Where a note of a run sounds, in samples of the run: its `layer` from
+/// `from` to `to`, going on as the layer `own` if given; read from its
+/// slur's `entry` (where its held level starts, a period to find a rising
+/// zero crossing in) where slurred to, rising from 0 over `glide`; its
+/// last `fade` faded out.
+pub(crate) struct RunNote {
+    pub(crate) layer: usize,
+    pub(crate) own: Option<usize>,
+    pub(crate) from: i64,
+    pub(crate) to: i64,
+    pub(crate) entry: Option<(i64, i64)>,
+    pub(crate) glide: Option<i64>,
+    pub(crate) fade: i64,
+}
+
+/// What a run of `notes` renders and where each sounds, `total` samples
+/// at `rate` long, as `articulation` plays it by an instrument whose own
+/// attack at a pitch is `attack_at`.
+pub(crate) struct RunPlan {
+    pub(crate) layers: Vec<RunLayer>,
+    pub(crate) notes: Vec<RunNote>,
+}
+
+pub(crate) fn plan(
+    notes: &[LineNote],
+    total: i64,
     articulation: &Articulation,
     rate: u32,
-    out: &mut Vec<f32>,
     attack_at: impl Fn(f64) -> Micros,
-    mut render_note: impl FnMut(f64, Micros, f64, bool, &mut Vec<f32>),
-) -> usize {
-    let mut notes = Vec::new();
-    let mut at = Micros(0);
-    for step in steps {
-        match step {
-            Step::Note(note) => {
-                notes.push(LineNote {
-                    hz: note.hz,
-                    start: at,
-                    length: note.length,
-                    join: note.join,
-                });
-                at = Micros(at.0 + note.length.0);
-            }
-            Step::Rest(length) => at = Micros(at.0 + length.0),
-        }
-    }
-    let total = samples_for(at, rate) as usize;
-    let start = out.len();
-    out.resize(start + total, 0.0);
-    if notes.is_empty() {
-        return total;
-    }
+) -> RunPlan {
     let slurred: Vec<bool> = (0..notes.len())
         .map(|k| match notes[k].join {
             Join::Slur => true,
@@ -156,7 +164,7 @@ pub(crate) fn render(
         (held, Micros((1e6 / hz).ceil() as i64))
     };
 
-    let mut longest: Vec<(Key, f64, f64, Micros)> = Vec::new();
+    let mut longest: Vec<(Key, f64, f64, u64, Micros)> = Vec::new();
     for (k, note) in notes.iter().enumerate() {
         let (into, then) = joined(k);
         let read = into.map_or(0, |_| {
@@ -168,116 +176,185 @@ pub(crate) fn render(
                 - into.map_or(note.start, |join| join.in_from).0
                 + read,
         );
-        let at = key(note.hz, shares[k]);
+        let at = key(note.hz, shares[k], note.seed);
         match longest.iter_mut().find(|(k, ..)| *k == at) {
             Some((.., before)) => {
                 if sounds > *before {
                     *before = sounds;
                 }
             }
-            None => longest.push((at, note.hz, shares[k], sounds)),
+            None => longest.push((at, note.hz, shares[k], note.seed, sounds)),
         }
     }
     let goes_on = |share: f64, sounds: Micros| {
         share != 1.0 && sounds.0 > articulation.tongued_start.0 + articulation.tongued_crossfade.0
     };
-    let mut own: Vec<(u64, Micros)> = Vec::new();
-    for &(_, hz, share, sounds) in &longest {
+    let mut own: Vec<((u64, u64), Micros)> = Vec::new();
+    for &(_, hz, share, seed, sounds) in &longest {
         if share != 1.0 && !goes_on(share, sounds) {
             continue;
         }
-        match own.iter_mut().find(|(at, _)| *at == hz.to_bits()) {
+        match own.iter_mut().find(|(at, _)| *at == (hz.to_bits(), seed)) {
             Some((_, before)) => {
                 if sounds > *before {
                     *before = sounds;
                 }
             }
-            None => own.push((hz.to_bits(), sounds)),
+            None => own.push(((hz.to_bits(), seed), sounds)),
         }
     }
-    let mut layers: Vec<(Key, Vec<f32>)> = Vec::new();
-    let mut layer = |hz: f64, share: f64| {
-        if layers.iter().any(|(at, _)| *at == key(hz, share)) {
-            return;
+    let mut layers: Vec<RunLayer> = Vec::new();
+    let mut layer = |hz: f64, share: f64, seed: u64, sounds: Micros| {
+        if let Some(at) = layers
+            .iter()
+            .position(|l| key(l.hz, l.share, l.seed) == key(hz, share, seed))
+        {
+            return at;
         }
-        let (length, start_only) = if share == 1.0 {
-            let sounds = own
-                .iter()
-                .find(|(at, _)| *at == hz.to_bits())
-                .map_or(Micros(0), |&(_, sounds)| sounds);
-            let length = if sounds > articulation.shortest_layer {
-                whole_seconds(sounds)
-            } else {
-                articulation.shortest_layer
-            };
-            (length, false)
+        let sounds = if share == 1.0 {
+            own.iter()
+                .find(|(at, _)| *at == (hz.to_bits(), seed))
+                .map_or(Micros(0), |&(_, sounds)| sounds)
         } else {
-            (
-                Micros(articulation.tongued_start.0 + articulation.tongued_crossfade.0),
-                true,
-            )
+            sounds
         };
-        let mut samples = Vec::new();
-        render_note(hz, length, share, start_only, &mut samples);
-        layers.push((key(hz, share), samples));
+        layers.push(RunLayer {
+            hz,
+            share,
+            seed,
+            sounds,
+        });
+        layers.len() - 1
     };
-    for &(_, hz, share, sounds) in &longest {
-        if goes_on(share, sounds) {
-            layer(hz, 1.0);
-        }
-        layer(hz, share);
+    let mut by_key: Vec<(Key, usize, Option<usize>)> = Vec::new();
+    for &(at, hz, share, seed, sounds) in &longest {
+        let going = goes_on(share, sounds).then(|| layer(hz, 1.0, seed, sounds));
+        by_key.push((at, layer(hz, share, seed, sounds), going));
     }
-    let layer_of = |at: Key| &layers.iter().find(|(k, _)| *k == at).expect("rendered").1;
-    let by_note: Vec<(Key, Vec<f32>)> = longest
+
+    let fade = samples_for(SEQUENCE_RELEASE, rate);
+    let notes = notes
         .iter()
-        .map(|&(at, hz, share, sounds)| {
-            let samples = if goes_on(share, sounds) {
-                going_on(
-                    layer_of(at),
-                    layer_of(key(hz, 1.0)),
-                    sounds,
-                    articulation,
+        .enumerate()
+        .map(|(k, note)| {
+            let at = key(note.hz, shares[k], note.seed);
+            let &(_, layer, own) = by_key.iter().find(|(key, ..)| *key == at).expect("keyed");
+            let (into, then) = joined(k);
+            let (held, within) = entry(k);
+            RunNote {
+                layer,
+                own,
+                from: samples_for(into.map_or(note.start, |join| join.in_from), rate),
+                to: total.min(samples_for(
+                    then.map_or(note.end(), |join| join.out_to),
                     rate,
-                )
-            } else {
-                layer_of(at).clone()
-            };
-            (at, samples)
+                )),
+                entry: into.map(|_| (samples_for(held, rate), samples_for(within, rate))),
+                glide: into.map(|join| samples_for(Micros(join.in_to.0 - join.in_from.0), rate)),
+                fade: then.map_or(fade, |join| {
+                    samples_for(Micros(join.out_to.0 - join.out_from.0), rate)
+                }),
+            }
         })
         .collect();
+    RunPlan { layers, notes }
+}
+
+/// Appends the run of `steps`, already checked, to `out` at `rate`, as
+/// `articulation` plays it, by an instrument whose own attack at a pitch
+/// is `attack_at` and which renders a note by `render_note`: at a pitch,
+/// that long, its attack that share of its own, with `start_only` the
+/// start of a longer note; returns how many samples it appended.
+pub(crate) fn render(
+    steps: &[Step],
+    articulation: &Articulation,
+    rate: u32,
+    out: &mut Vec<f32>,
+    attack_at: impl Fn(f64) -> Micros,
+    mut render_note: impl FnMut(f64, Micros, f64, bool, &mut Vec<f32>),
+) -> usize {
+    let mut notes = Vec::new();
+    let mut at = Micros(0);
+    for step in steps {
+        match step {
+            Step::Note(note) => {
+                notes.push(LineNote {
+                    hz: note.hz,
+                    start: at,
+                    length: note.length,
+                    join: note.join,
+                    seed: 0,
+                });
+                at = Micros(at.0 + note.length.0);
+            }
+            Step::Rest(length) => at = Micros(at.0 + length.0),
+        }
+    }
+    let total = samples_for(at, rate) as usize;
+    let start = out.len();
+    out.resize(start + total, 0.0);
+    if notes.is_empty() {
+        return total;
+    }
+    let plan = plan(&notes, total as i64, articulation, rate, attack_at);
+    let rendered: Vec<Vec<f32>> = plan
+        .layers
+        .iter()
+        .map(|layer| {
+            let (length, start_only) = if layer.share == 1.0 {
+                let length = if layer.sounds > articulation.shortest_layer {
+                    whole_seconds(layer.sounds)
+                } else {
+                    articulation.shortest_layer
+                };
+                (length, false)
+            } else {
+                (tongued_length(articulation), true)
+            };
+            let mut samples = Vec::new();
+            render_note(layer.hz, length, layer.share, start_only, &mut samples);
+            samples
+        })
+        .collect();
+    let mut going: Vec<Option<Vec<f32>>> = vec![None; rendered.len()];
+    for note in &plan.notes {
+        if let Some(own) = note.own
+            && going[note.layer].is_none()
+        {
+            going[note.layer] = Some(going_on(
+                &rendered[note.layer],
+                &rendered[own],
+                plan.layers[note.layer].sounds,
+                articulation,
+                rate,
+            ));
+        }
+    }
 
     let mix = &mut out[start..];
-    let fade = samples_for(SEQUENCE_RELEASE, rate);
-    for (k, note) in notes.iter().enumerate() {
-        let at = key(note.hz, shares[k]);
-        let samples = &by_note.iter().find(|(key, _)| *key == at).expect("mixed").1;
-        let (into, then) = joined(k);
-        let from = samples_for(into.map_or(note.start, |join| join.in_from), rate);
-        let to = (total as i64).min(samples_for(
-            then.map_or(note.end(), |join| join.out_to),
-            rate,
-        ));
-        let skip = into.map_or(0, |_| {
-            let (held, within) = entry(k);
-            rising_from(samples, samples_for(held, rate), samples_for(within, rate))
-        });
-        let count = (to - from).max(0).min(samples.len() as i64 - skip as i64);
-        let fade = then
-            .map_or(fade, |join| {
-                samples_for(Micros(join.out_to.0 - join.out_from.0), rate)
-            })
-            .min(count);
-        let (accent, glide) = match into {
-            None => (1.0, None),
-            Some(join) => (
-                0.0,
-                Some(samples_for(Micros(join.in_to.0 - join.in_from.0), rate)),
-            ),
-        };
-        place(mix, samples, skip, from, count, fade, accent, glide);
+    for note in &plan.notes {
+        let samples = going[note.layer]
+            .as_deref()
+            .unwrap_or(&rendered[note.layer]);
+        let skip = note
+            .entry
+            .map_or(0, |(held, within)| rising_from(samples, held, within));
+        let count = (note.to - note.from)
+            .max(0)
+            .min(samples.len() as i64 - skip as i64);
+        let fade = note.fade.min(count);
+        let accent = if note.glide.is_some() { 0.0 } else { 1.0 };
+        place(
+            mix, samples, skip, note.from, count, fade, accent, note.glide,
+        );
     }
     hold_peak(mix);
     total
+}
+
+/// How long the start alone of a tongued note is rendered.
+pub(crate) fn tongued_length(articulation: &Articulation) -> Micros {
+    Micros(articulation.tongued_start.0 + articulation.tongued_crossfade.0)
 }
 
 /// Scales `mix` down to a peak of [`MAX_PEAK`] where it goes above.
