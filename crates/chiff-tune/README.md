@@ -1,0 +1,71 @@
+# chiff-tune
+
+Tuning chiff's constants to recordings. A workspace crate, never published;
+its API is unstable. It reaches chiff's insides through chiff's cargo
+feature `tuning`, off by default and outside semver.
+
+## Data
+
+No data lives in the repository. Each corpus has a manifest,
+`tuning/data/<corpus>.tsv` (format in `src/manifest.rs`): source, licence,
+credit, and every file with its sha256, size, singer and split.
+
+The cache is `data/` at the repository's root (ignored by git), or
+`$CHIFF_TUNE_DATA`:
+
+```sh
+cargo run -p chiff-tune -- data where
+cargo run -p chiff-tune -- data status <corpus>
+cargo run -p chiff-tune -- data fetch <corpus>
+cargo run -p chiff-tune -- data adopt <corpus> <folder>   # hard links, checked
+cargo run -p chiff-tune -- data scan <folder>             # rows for a manifest
+```
+
+Downloads use `curl` over https only; from an archive (zip) only the
+files the manifest lists are written, by their listed paths, each once.
+Every file is checked against its sha256 before a stage reads it. Nothing
+downloaded is run.
+
+A manifest's licence is free text, for the record; nothing checks it. A
+pull request that adds or changes fitted values names the data they were
+fitted on and each dataset's licence.
+
+## Splits and people
+
+These rules guard against accidents (a slip in a manifest, a recipe that
+uses the wrong rows), not against a manifest or recipe written to get
+around them.
+
+- Fits use train rows and rows without a split. Where a corpus's singers
+  are people and it has splits, a manifest row of a person without a
+  split is refused, so a test singer's extra file cannot reach a fit.
+  Checks may also use the validation rows of the people listed as
+  `legacy_check_singers` in the recipe's inputs. Reports use validation
+  rows. No stage uses test rows.
+- Writing a value (`emit`) is refused for validation and test rows, for
+  fewer than 3 people where a corpus's singers are people (`speakers
+  yes`; corpora of instruments alone are exempt), and where the recipe's
+  credits file (`CREDITS.md`) does not link a corpus's source exactly.
+- Fits per person stay in the cache's `private/`; `PerPerson::aggregate`
+  makes a group value of them from at least 3 people. The types guard
+  against a slip only: a recipe can still take one person's value out
+  through the public accessors and write it with the group's provenance.
+
+## Recipes
+
+One small binary per instrument under `tuning/<instrument>/` implements
+`recipe::Recipe` and calls `recipe::main`. Its stages:
+
+```sh
+cargo run -p tune-<x> --release -- fetch | measure | fit | emit --refit | check | report
+```
+
+Its choices (limits, adjustments by ear, fixed values, tolerances, data) are
+in `tuning/<x>/inputs.toml`, each with who set it and when.
+
+## Known limits
+
+- Files are checked by path, then opened again by path to be used
+  (hashed, hard-linked, measured): a process changing the cache in
+  between is not noticed. The cache is one person's or one machine's;
+  run one command on a corpus at a time.

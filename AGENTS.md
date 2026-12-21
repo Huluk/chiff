@@ -7,6 +7,8 @@
   `CREDITS.md`. Data derived from CC BY-SA recordings (the Piteå organ)
   goes only into `crates/chiff-organ`, never into `crates/chiff`;
   `chiff` never depends on `chiff-organ`.
+- A pull request that adds or changes fitted values names the data they
+  were fitted on and each dataset's licence.
 - No per-singer parameter set that would rebuild a real singer's voice.
 - Porting from Tontreffer's Dart: port the code as it is (same operation
   order, same random numbers) so output matches sample by sample
@@ -16,10 +18,16 @@
   rendering is deterministic for a given seed.
 - Before a commit: `cargo fmt --check`, `cargo clippy --workspace
   --all-targets -- -D warnings` with the default features and again with
-  `--all-features`, `cargo test --workspace --all-features` (the organ
-  of `chiff-c` is a feature).
+  `--all-features`, `cargo clippy -p chiff --all-targets -- -D warnings`
+  with and without `--features tuning`, `cargo test --workspace
+  --all-features` (the organ of `chiff-c` is a feature) and
+  `cargo test -p chiff` (without `tuning`, which the workspace turns on).
 - Pull request descriptions start with "What a library user notices":
   what someone calling chiff (Rust or C) meets differently: sound
   (bit-identical or not), interface, error codes, `chiff.h`,
   compatibility; "Nothing" where so. Tontreffer only where it is the
   reference or starts using the change.
+- Tuning data (`chiff-tune`): agents on this machine set
+  `CHIFF_TUNE_DATA=$HOME/Documents/chiff/data`, a cache shared
+  by all worktrees, so each corpus is downloaded once; without it the
+  cache is `data/` in the worktree.

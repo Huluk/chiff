@@ -6,3 +6,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 readme = "../../README.md"
+
+[features]
+# Unstable and outside semver: hooks for the tuning recipes (crates/chiff-tune).
+tuning = []
