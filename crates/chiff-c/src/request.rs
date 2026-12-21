@@ -10,8 +10,8 @@
 
 use chiff::{
     Accent, Chord, Clarinet, Claves, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Piano,
-    PlainTone, Run, Sound, Spread, Step, Strength,
+    GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Organ,
+    OrganStop, OrganTouch, Piano, PlainTone, Registration, Run, Sound, Spread, Step, Strength,
 };
 use serde::Deserialize;
 
@@ -153,6 +153,7 @@ enum InstrumentJson {
     Guitar(GuitarJson),
     Flute(FluteJson),
     Clarinet(Empty),
+    Organ(OrganJson),
     Claves(Empty),
     Metronome(Empty),
 }
@@ -189,6 +190,52 @@ enum FluteKindJson {
     Alto,
     Concert,
     Piccolo,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OrganJson {
+    #[serde(default)]
+    registration: RegistrationJson,
+    #[serde(default)]
+    touch: OrganTouchJson,
+}
+
+#[derive(Deserialize)]
+struct RegistrationJson(Vec<OrganStopJson>);
+
+impl Default for RegistrationJson {
+    fn default() -> RegistrationJson {
+        RegistrationJson(vec![OrganStopJson::Principal8, OrganStopJson::Octave4])
+    }
+}
+
+#[derive(Deserialize, Clone, Copy)]
+enum OrganStopJson {
+    #[serde(rename = "gedackt_8")]
+    Gedackt8,
+    #[serde(rename = "principal_8")]
+    Principal8,
+    #[serde(rename = "octave_4")]
+    Octave4,
+    #[serde(rename = "quint_2_2_3")]
+    Quint2_2_3,
+    #[serde(rename = "superoctave_2")]
+    Superoctave2,
+    #[serde(rename = "mixture_iv")]
+    MixtureIV,
+    #[serde(rename = "trumpet_8")]
+    Trumpet8,
+    #[serde(rename = "oboe_8")]
+    Oboe8,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum OrganTouchJson {
+    #[default]
+    Legato,
+    Detached,
 }
 
 #[derive(Deserialize)]
@@ -335,6 +382,31 @@ impl From<InstrumentJson> for Instrument {
                 Instrument::Flute(Flute::default().sound(sound).vibrato(flute.vibrato))
             }
             InstrumentJson::Clarinet(Empty {}) => Instrument::Clarinet(Clarinet::default()),
+            InstrumentJson::Organ(organ) => {
+                let stops: Vec<OrganStop> = organ
+                    .registration
+                    .0
+                    .iter()
+                    .map(|&stop| match stop {
+                        OrganStopJson::Gedackt8 => OrganStop::Gedackt8,
+                        OrganStopJson::Principal8 => OrganStop::Principal8,
+                        OrganStopJson::Octave4 => OrganStop::Octave4,
+                        OrganStopJson::Quint2_2_3 => OrganStop::Quint2_2_3,
+                        OrganStopJson::Superoctave2 => OrganStop::Superoctave2,
+                        OrganStopJson::MixtureIV => OrganStop::MixtureIV,
+                        OrganStopJson::Trumpet8 => OrganStop::Trumpet8,
+                        OrganStopJson::Oboe8 => OrganStop::Oboe8,
+                    })
+                    .collect();
+                Instrument::Organ(
+                    Organ::default()
+                        .registration(Registration::new(&stops))
+                        .touch(match organ.touch {
+                            OrganTouchJson::Legato => OrganTouch::Legato,
+                            OrganTouchJson::Detached => OrganTouch::Detached,
+                        }),
+                )
+            }
             InstrumentJson::Claves(Empty {}) => Instrument::Claves(Claves::default()),
             InstrumentJson::Metronome(Empty {}) => Instrument::Metronome(Metronome::default()),
         }
@@ -619,6 +691,37 @@ mod tests {
     }
 
     #[test]
+    fn reads_an_organ_by_its_stops_and_touch() {
+        let organ = |fields: &str| {
+            let json = format!(
+                r#"{{"note": {{"instrument": {{"organ": {{{fields}}}}}, "hz": 440,
+                    "length": 1}}}}"#
+            );
+            match parse(&json).unwrap() {
+                Sound::Note(note) => note.instrument,
+                sound => panic!("{sound:?}"),
+            }
+        };
+        assert_eq!(organ(""), Instrument::Organ(Organ::default()));
+        assert_eq!(
+            organ(
+                r#""registration": ["gedackt_8", "principal_8", "octave_4", "quint_2_2_3",
+                    "superoctave_2", "mixture_iv", "trumpet_8", "oboe_8", "oboe_8"],
+                    "touch": "detached""#
+            ),
+            Instrument::Organ(
+                Organ::default()
+                    .registration(Registration::new(&OrganStop::ALL))
+                    .touch(OrganTouch::Detached)
+            )
+        );
+        assert_eq!(
+            organ(r#""registration": [], "touch": "legato""#),
+            Instrument::Organ(Organ::default().registration(Registration::new(&[])))
+        );
+    }
+
+    #[test]
     fn reads_hz_bit_exactly() {
         let json = r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 1018.7052305878885,
             "length": 1}}"#;
@@ -649,6 +752,12 @@ mod tests {
             r#"{"hit": {"instrument": {"claves": {}}, "seed": null}}"#,
             r#"{"hit": {"instrument": {"claves": {}}, "hz": 440}}"#,
             r#"{"hit": {}}"#,
+            r#"{"note": {"instrument": {"organ": {"registration": null}}, "hz": 440,
+                "length": 1}}"#,
+            r#"{"note": {"instrument": {"organ": {"registration": ["principal8"]}},
+                "hz": 440, "length": 1}}"#,
+            r#"{"note": {"instrument": {"organ": {"touch": null}}, "hz": 440, "length": 1}}"#,
+            r#"{"note": {"instrument": {"organ": {"stops": []}}, "hz": 440, "length": 1}}"#,
             "",
             "{",
         ] {

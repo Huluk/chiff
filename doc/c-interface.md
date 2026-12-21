@@ -13,13 +13,19 @@ first release; the licences its libraries carry are in its
 - `int chiff_render(const char *json, uint32_t sample_rate, const
   ChiffData *data, ChiffSamples *out)`: renders the sound described by
   `json` at `sample_rate` into `out`. Returns `CHIFF_OK` (0) or an
-  [error code](#error-codes). `data` must be `NULL`: no data set
-  exists in the first version.
+  [error code](#error-codes). `data` is `NULL` or
+  `chiff_organ_data()`, the organ's stops.
 - `size_t chiff_last_error(char *buf, size_t cap)`: copies the calling
   thread's last error message into `buf` and returns the message's whole
   length.
 - `void chiff_free(ChiffSamples *samples)`: frees what `chiff_render`
   put into `samples`.
+- `const ChiffData *chiff_organ_data(void)`: the organ's stops of
+  [`chiff-organ`](../crates/chiff-organ/README.md), static, never freed;
+  `NULL` unless `chiff-c` is built with its cargo feature `organ`, off
+  by default. The symbol is there in every build. Using it means
+  crediting the sources and sharing the data under CC BY-SA 4.0
+  ([its credits](../crates/chiff-organ/CREDITS.md)).
 
 ## Ownership
 
@@ -55,7 +61,7 @@ meaning, new kinds get new numbers.
 |---|---|---|
 | 0 | `CHIFF_OK` | success |
 | 1 | `CHIFF_ERROR_NULL_ARGUMENT` | `json` or `out` is `NULL` |
-| 2 | `CHIFF_ERROR_DATA_NOT_NULL` | `data` is not `NULL` (it is not read) |
+| 2 | `CHIFF_ERROR_DATA_NOT_NULL` | `data` is neither `NULL` nor `chiff_organ_data()` (it is not read) |
 | 3 | `CHIFF_ERROR_INVALID_UTF8` | `json` is not UTF-8 |
 | 4 | `CHIFF_ERROR_BAD_JSON` | not JSON, or not a request of the [shape below](#the-request) |
 | 5 | `CHIFF_ERROR_PANIC` | chiff panicked: a bug |
@@ -70,6 +76,7 @@ meaning, new kinds get new numbers.
 | 14 | `CHIFF_ERROR_OTHER` | an error of a newer chiff that this interface has no code for |
 | 15 | `CHIFF_ERROR_INVALID_BOOST` | [`InvalidBoost`](errors.md#invalidboost) |
 | 16 | `CHIFF_ERROR_INVALID_VIBRATO` | [`InvalidVibrato`](errors.md#invalidvibrato) |
+| 17 | `CHIFF_ERROR_INVALID_REGISTRATION` | [`InvalidRegistration`](errors.md#invalidregistration) |
 
 The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
 `chiff` knows nothing of C.
@@ -128,10 +135,15 @@ instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
                         "vibrato"?: number = 1}}
+           | {"organ": {"registration"?: [stop, ...] = ["principal_8", "octave_4"],
+                        "touch"?: touch = "legato"}}
 strings    = "steel" | "nylon"
 attack     = "pick" | "finger"
 flute_sound = "blend" | {"only": flute_kind}
 flute_kind = "bass" | "alto" | "concert" | "piccolo"
+stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
+           | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
+touch      = "legato" | "detached"
 micros     = an integer: whole microseconds (i64)
 number     = a JSON number, read to the nearest f64 (exact round trip)
 u64        = an integer from 0 to 2^64 - 1
@@ -146,6 +158,9 @@ u64        = an integer from 0 to 2^64 - 1
   (`1`), and `"vibrato": null` is refused: the straight flute is `0`.
   A `"vibrato"` outside 0 to 1 is read, and refused when rendering
   (`CHIFF_ERROR_INVALID_VIBRATO`).
+- An organ's registration is the set of its stops: a stop listed twice
+  counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
+  field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
 
 ### Examples
 
