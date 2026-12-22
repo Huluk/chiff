@@ -140,7 +140,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             return Err(Error::InvalidStart { start, at });
         }
         check_gain(gain_db, Some(at))?;
-        if !(0.0..=1.0).contains(&weight) {
+        if let Some(weight) = weight.filter(|w| !(0.0..=1.0).contains(w)) {
             return Err(Error::InvalidWeight { weight, at });
         }
         let seed = |pitches: &[Pitch]| match track.variation {
@@ -182,7 +182,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         join: note.join,
                         seed,
                         gain,
-                        accent: accent::gain(instrument.kind(), weight),
+                        accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
                         weight,
                     });
                     continue;

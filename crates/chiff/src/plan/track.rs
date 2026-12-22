@@ -1,7 +1,6 @@
 //! What a caller plans: tracks of events, in styles.
 
 use crate::instrument::Instrument;
-use crate::plan::accent;
 use crate::sound::{Accent, Direction, Join, Spread};
 use crate::time::Micros;
 
@@ -114,7 +113,8 @@ pub enum Style {
     /// accents it as Tontreffer's `accentGain` does: +2 dB at 1, 0 dB at
     /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
     /// on the harpsichord by time: a downbeat late, weak beats held
-    /// short (see `doc/planner.md`); none on the organ.
+    /// short (see `doc/planner.md`); none on the organ. A note without a
+    /// weight is not accented.
     Melody,
     /// One line of notes as written, a part of a song (Tontreffer's
     /// `TrackRequest` of one line), on the flute and the clarinet in this
@@ -168,23 +168,23 @@ pub struct TrackNote {
     pub length: Micros,
     /// Finite and at most 48 dB.
     pub gain_db: f64,
-    /// Metric weight, 0 to 1.
-    pub weight: f64,
+    /// Metric weight, 0 to 1; none: not accented.
+    pub weight: Option<f64>,
     /// How it starts: [`Join::Auto`], or on the flute and the clarinet
     /// an onset of its own ([`Join::Onset`]).
     pub join: Join,
 }
 
 impl TrackNote {
-    /// `pitch` from `start`, held `length`: at 0 dB, of weight 0.3 (a
-    /// beat), joined as [`Join::Auto`] chooses.
+    /// `pitch` from `start`, held `length`: at 0 dB, without a weight (not
+    /// accented), joined as [`Join::Auto`] chooses.
     pub fn new(pitch: Pitch, start: Micros, length: Micros) -> TrackNote {
         TrackNote {
             pitch,
             start,
             length,
             gain_db: 0.0,
-            weight: accent::NEUTRAL,
+            weight: None,
             join: Join::Auto,
         }
     }
@@ -197,7 +197,10 @@ impl TrackNote {
     /// From 0 to 1: in a melody or a part, its accent (0.3, a beat:
     /// none), see [`Style::Melody`]; other styles ignore it.
     pub fn weight(self, weight: f64) -> TrackNote {
-        TrackNote { weight, ..self }
+        TrackNote {
+            weight: Some(weight),
+            ..self
+        }
     }
 
     /// On the flute and the clarinet, [`Join::Onset`] starts the note
@@ -221,15 +224,15 @@ pub struct TrackChord {
     pub length: Micros,
     /// Finite and at most 48 dB.
     pub gain_db: f64,
-    /// Metric weight, 0 to 1.
-    pub weight: f64,
+    /// Metric weight, 0 to 1; none: not accented.
+    pub weight: Option<f64>,
     pub accent: Option<Accent>,
     pub direction: Direction,
     pub spread: Spread,
 }
 
 impl TrackChord {
-    /// `pitches` from `start`, held `length`: at 0 dB, of weight 0.3, without
+    /// `pitches` from `start`, held `length`: at 0 dB, without a weight or
     /// an accent, rising, spread as the instrument plays them.
     pub fn new(pitches: Vec<Pitch>, start: Micros, length: Micros) -> TrackChord {
         TrackChord {
@@ -237,7 +240,7 @@ impl TrackChord {
             start,
             length,
             gain_db: 0.0,
-            weight: accent::NEUTRAL,
+            weight: None,
             accent: None,
             direction: Direction::Rising,
             spread: Spread::Natural,
@@ -251,7 +254,10 @@ impl TrackChord {
 
     /// From 0 to 1. No style of this version uses it.
     pub fn weight(self, weight: f64) -> TrackChord {
-        TrackChord { weight, ..self }
+        TrackChord {
+            weight: Some(weight),
+            ..self
+        }
     }
 
     pub fn accent(self, accent: Accent) -> TrackChord {

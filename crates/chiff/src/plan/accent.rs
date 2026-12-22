@@ -1,7 +1,8 @@
 //! Accents by metric weight in a melody, as Tontreffer's `SequenceRequest`
 //! applies them: louder on strong beats on the instruments that accent by
 //! loudness, held shorter on weak beats and later on the downbeat on the
-//! harpsichord. A beat (weight 0.3) is no accent.
+//! harpsichord. A beat (weight 0.3) is no accent, nor is a note without a
+//! weight.
 
 use crate::instrument::InstrumentKind;
 use crate::math;
@@ -28,9 +29,6 @@ const MIN_HOLD: Micros = Micros(50_000);
 
 /// The longest a downbeat starts late.
 const MAX_DELAY: Micros = Micros(30_000);
-
-/// The weight of a beat: no accent, a note's weight unless given.
-pub(crate) const NEUTRAL: f64 = BEAT;
 
 /// The linear gain of a note of `weight` on `kind` (Tontreffer's
 /// `accentGain`): +2 dB on the downbeat, 0 dB on a beat, −1.5 dB on its

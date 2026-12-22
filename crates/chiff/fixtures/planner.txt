@@ -63,7 +63,7 @@ before 36162 6271f37d8dc367d8 3d0bb610 3d67cb09 3d9222f8 3d96d15a 3d6fcac6 3ca13
 # Melodies: written by the chiff fixture script melodies_test.dart (Tontreffer d375c3baf), as a test.
 # melody name rate a4 instrument tongued-start crossfade (samples; - -: none) vibrato-cents (a phrase as the app sends it)
 # part name rate a4 instrument tongued-start crossfade vibrato-cents time-scale-bits fade-out-at-us|- (a part, as the app sends it)
-# mnote start-us length-us midi weight
+# mnote start-us length-us midi weight|- (-: a melody without weights)
 # mlayer hz attack-share (each layer the app mixes, in order)
 # place at count fade gain level skip midi attack-share glides (at:over:to-bits,..|-) entry-from:within|-
 # ends length (samples of the app's mix, of a part)
@@ -217,6 +217,18 @@ melody cembalo_leading_rest 48000 407b800000000000 cembalo - - 0.0
 mnote 200000 600000 60 3ff0000000000000
 mlayer 40705a0250c2b956 3ff0000000000000
 place 11040 27360 3840 3ff0000000000000 3ff0000000000000 0 60 3ff0000000000000 - -
+melody cembalo_unweighted 48000 407b800000000000 cembalo - - 0.0
+mnote 0 400000 60 -
+mnote 400000 600000 62 -
+mnote 1200000 300000 64 -
+mnote 1500000 600000 64 -
+mlayer 40705a0250c2b956 3ff0000000000000
+mlayer 40725aa2e3af0b21 3ff0000000000000
+mlayer 40749a0a791e127b 3ff0000000000000
+place 0 22080 3840 3ff0000000000000 3ff0000000000000 0 60 3ff0000000000000 - -
+place 19200 41280 3840 3ff0000000000000 3ff0000000000000 0 62 3ff0000000000000 - -
+place 57600 12000 3840 3ff0000000000000 3ff0000000000000 0 64 3ff0000000000000 - -
+place 72000 28800 3840 3ff0000000000000 3ff0000000000000 0 64 3ff0000000000000 - -
 melody flute_frereJacques_slow_1 48000 407b800000000000 flute 24000 2400 15.0
 mnote 0 714286 60 3ff0000000000000
 mnote 714286 714286 62 3fd3333333333333
