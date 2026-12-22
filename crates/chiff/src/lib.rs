@@ -25,8 +25,8 @@ pub use instrument::{
     VoicePreview, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Clip, ClipId, Event, Glide, GoesOn, Lead, Pitch, Placement, Plan, Session, Skip, Style, Track,
-    TrackChord, TrackFade, TrackNote, Tuning, TuningTable, Variation,
+    Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, Pitch, Placement, Plan, Session, Skip, Style,
+    Track, TrackChord, TrackFade, TrackNote, Tuning, TuningTable, Variation,
 };
 
 /// The organ's data types, built by a data package; not for callers.

@@ -6,9 +6,9 @@ use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
 use crate::plan::mix::{self, span};
 use crate::plan::rules::as_timed;
 use crate::{
-    Clarinet, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord,
-    Instrument, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip, Sound, Style, Track,
-    TrackChord, TrackNote, Tuning, TuningTable,
+    Clarinet, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Hand, Harp,
+    Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip,
+    Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -83,12 +83,12 @@ fn plans_and_mixes_as_tontreffer() {
             .unwrap()
             .a4(double(head[3]));
         let mut body = Vec::new();
-        while let Some(line) =
-            lines.next_if(|line| !["strum", "note", "chord", "melody", "part"].contains(&line[0]))
+        while let Some(line) = lines
+            .next_if(|line| !["strum", "note", "chord", "melody", "harmony"].contains(&line[0]))
         {
             body.push(line);
         }
-        if ["melody", "part"].contains(&head[0]) {
+        if ["melody", "harmony"].contains(&head[0]) {
             continue;
         }
         let clips: Vec<_> = body.iter().filter(|l| l[0] == "layer").collect();
@@ -200,16 +200,15 @@ fn melody_instrument(name: &str) -> Instrument {
 }
 
 /// Against Tontreffer's `SequenceRequest` of the built-in songs' phrases,
-/// fast and slow, of notes after a rest and without weights, and its
-/// `TrackRequest` of parts, of the songs and of gaps, repeats, overlaps
-/// and slurs, at three speeds and fading out: each note's layer, by Hz and
+/// fast and slow, and of notes after a rest and without weights: each
+/// note's layer, by Hz and
 /// attack share, and where, how long and how loud it sounds, where it is
 /// read from and its glides.
 #[test]
 fn plans_melodies_as_tontreffer() {
-    let heads = ["melody", "part"];
+    let heads = ["melody", "harmony"];
     let mut lines = fields(PLANNER)
-        .skip_while(|line| !heads.contains(&line[0]))
+        .skip_while(|line| line[0] != "melody")
         .peekable();
     let mut cases = 0;
     while let Some(head) = lines.next() {
@@ -217,6 +216,9 @@ fn plans_melodies_as_tontreffer() {
         let mut body = Vec::new();
         while let Some(line) = lines.next_if(|line| !heads.contains(&line[0])) {
             body.push(line);
+        }
+        if head[0] != "melody" {
+            continue;
         }
         let events = body
             .iter()
@@ -230,60 +232,116 @@ fn plans_melodies_as_tontreffer() {
                 })
             })
             .collect();
-        let instrument = match melody_instrument(head[4]) {
-            Instrument::Flute(flute) => {
-                Instrument::Flute(flute.vibrato(head[7].parse::<f64>().unwrap() / 70.0))
-            }
-            other => other,
-        };
-        let part = head[0] == "part";
-        let style = if part { Style::Part } else { Style::Melody };
-        let mut track = Track::new(instrument, style, events);
-        if part {
-            track = track.tempo_factor(f64::from_bits(u64::from_str_radix(head[8], 16).unwrap()));
-            if head[9] != "-" {
-                track = track.fade_out_at(Micros(int(head[9])));
-            }
-        }
+        let instrument = vibrato(melody_instrument(head[4]), head[7]);
+        let track = Track::new(instrument, Style::Melody, events);
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
             .a4(double(head[3]));
         let plan = session.plan(&track).unwrap();
-        let mut renderer = session.renderer();
-        let placements = plan.placements();
-        if let Some(ends) = body.iter().find(|l| l[0] == "ends") {
-            assert_eq!(plan.samples(), int(ends[1]) as u64, "{name}: length");
-        }
-        let layer = |hz: f64, share: f64| (hz.to_bits(), share.to_bits(), hz);
-        let mut want: Vec<_> = body
-            .iter()
-            .filter(|l| l[0] == "mlayer")
-            .map(|l| layer(double(l[1]), double(l[2])))
-            .collect();
-        let mut got: Vec<_> = plan
-            .clips()
-            .iter()
-            .map(|clip| match clip.sound() {
-                Sound::Note(note) => match note.onset {
-                    Onset::Natural => layer(note.hz, 1.0),
-                    Onset::Tongued { attack_fraction } => layer(note.hz, attack_fraction),
+        let places: Vec<_> = body.iter().filter(|l| l[0] == "place").collect();
+        assert_layers(&name, &plan, &body, "mlayer");
+        for (k, (want, got)) in places.iter().zip(plan.placements()).enumerate() {
+            let skip = match want[10].split_once(':') {
+                Some((from, within)) => Skip::RisingFrom {
+                    from: int(from) as usize,
+                    within: int(within) as usize,
                 },
-                _ => unreachable!(),
-            })
-            .collect();
-        want.sort_unstable_by_key(|l| (l.0, l.1));
-        got.sort_unstable_by_key(|l| (l.0, l.1));
-        assert_eq!(got.len(), want.len(), "{name}: layers");
-        for (got, want) in got.iter().zip(&want) {
+                None => Skip::At(int(want[6]) as usize),
+            };
+            assert_eq!(got.skip, skip, "{name}: note {k} skip");
             assert!(
-                libm_matches(got.2, want.2) && got.1 == want.1,
-                "{name}: layers"
+                libm_matches(got.gain, double(want[4])),
+                "{name}: note {k} gain"
+            );
+            let want = Placed::of(want, 9);
+            assert_placed(
+                &format!("{name}: note {k}"),
+                &session,
+                &plan,
+                &head,
+                got,
+                &want,
             );
         }
-        let places: Vec<_> = body.iter().filter(|l| l[0] == "place").collect();
-        for (k, (want, got)) in places.iter().zip(placements).enumerate() {
-            let level = double(want[5]);
-            let glides: Vec<_> = match want[9] {
+        assert_eq!(plan.placements().len(), places.len(), "{name}");
+        cases += 1;
+    }
+    assert_eq!(cases, 24);
+}
+
+fn vibrato(instrument: Instrument, cents: &str) -> Instrument {
+    match instrument {
+        Instrument::Flute(flute) => {
+            Instrument::Flute(flute.vibrato(cents.parse::<f64>().unwrap() / 70.0))
+        }
+        other => other,
+    }
+}
+
+/// The layers of `plan`'s clips, by Hz and attack share, against the
+/// `kind` lines of `body`.
+fn assert_layers(name: &str, plan: &Plan, body: &[Vec<&str>], kind: &str) {
+    let mut want: Vec<_> = body
+        .iter()
+        .filter(|l| l[0] == kind)
+        .map(|l| layer(double(l[1]), double(l[2])))
+        .collect();
+    let mut got: Vec<_> = plan
+        .clips()
+        .iter()
+        .map(|clip| layer_in(body, kind, clip).unwrap_or(clip_layer(clip)))
+        .collect();
+    want.sort_unstable();
+    got.sort_unstable();
+    assert_eq!(got, want, "{name}: layers");
+}
+
+fn layer(hz: f64, share: f64) -> (u64, u64) {
+    (hz.to_bits(), share.to_bits())
+}
+
+/// The layer of the `kind` lines of `body` that `clip` is, by its Hz as
+/// [`libm_matches`] and its attack share, if any.
+fn layer_in(body: &[Vec<&str>], kind: &str, clip: &crate::Clip) -> Option<(u64, u64)> {
+    let (hz, share) = clip_layer(clip);
+    body.iter()
+        .filter(|l| l[0] == kind)
+        .map(|l| layer(double(l[1]), double(l[2])))
+        .find(|want| want.1 == share && libm_matches(f64::from_bits(hz), f64::from_bits(want.0)))
+}
+
+fn clip_layer(clip: &crate::Clip) -> (u64, u64) {
+    match clip.sound() {
+        Sound::Note(note) => match note.onset {
+            Onset::Natural => layer(note.hz, 1.0),
+            Onset::Tongued { attack_fraction } => layer(note.hz, attack_fraction),
+        },
+        _ => unreachable!(),
+    }
+}
+
+/// A placement as the app wrote it: where, how long and how loud, where it
+/// is read from and its glides.
+#[derive(Debug, PartialEq)]
+struct Placed {
+    at: u64,
+    count: usize,
+    fade: usize,
+    level: f64,
+    skip: usize,
+    glides: Vec<(i64, usize, f64)>,
+}
+
+impl Placed {
+    /// From a `place` line, its glides in field `glides`.
+    fn of(line: &[&str], glides: usize) -> Self {
+        Placed {
+            at: int(line[1]) as u64,
+            count: int(line[2]) as usize,
+            fade: int(line[3]) as usize,
+            level: double(line[5]),
+            skip: int(line[6]) as usize,
+            glides: match line[glides] {
                 "-" => Vec::new(),
                 glides => glides
                     .split(',')
@@ -292,86 +350,213 @@ fn plans_melodies_as_tontreffer() {
                         (int(g[0]), int(g[1]) as usize, double(g[2]))
                     })
                     .collect(),
-            };
-            let skip = match want[10].split_once(':') {
-                Some((from, within)) => Skip::RisingFrom {
-                    from: int(from) as usize,
-                    within: int(within) as usize,
-                },
-                None => Skip::At(int(want[6]) as usize),
-            };
-            // A tongued note going on: the app's one layer of its start
-            // crossfaded into its own attack's, chiff's clip of the start
-            // going on as that of its own attack.
-            if let Some(on) = got.goes_on {
-                let start = plan.clips()[got.clip].samples() as i64;
-                let (from, over) = (int(head[5]), int(head[6]));
-                assert_eq!(
-                    (on.from as i64, on.over as i64),
-                    (from, over.min(start - from)),
-                    "{name}: note {k} goes on"
-                );
-                let hz = |clip: usize| match plan.clips()[clip].sound() {
-                    Sound::Note(note) => (note.hz.to_bits(), note.onset == Onset::Natural),
-                    _ => unreachable!(),
-                };
-                assert_eq!(
-                    (hz(on.clip), hz(got.clip).0),
-                    ((hz(got.clip).0, true), hz(got.clip).0),
-                    "{name}: note {k} goes on as its own attack"
-                );
-            }
-            if let (true, Skip::RisingFrom { .. }) = (BIT_EXACT, got.skip) {
-                let mut render =
-                    |clip: usize| renderer.render_clip(&plan.clips()[clip]).unwrap().samples;
-                let start = render(got.clip);
-                let read = match got.goes_on {
-                    Some(on) => mix::going_on(&start, &render(on.clip), on),
-                    None => start,
-                };
-                assert_eq!(
-                    got.skip.resolve(&read),
-                    int(want[6]) as usize,
-                    "{name}: note {k} read from"
-                );
-            }
-            let got_glides: Vec<_> = got.glides.iter().map(|g| (g.at, g.over)).collect();
-            let want_glides: Vec<_> = glides.iter().map(|g| (g.0, g.1)).collect();
-            assert_eq!(
-                (got.at, got.count, got.fade_out, got.skip, got_glides),
-                (
-                    int(want[1]) as u64,
-                    int(want[2]) as usize,
-                    int(want[3]) as usize,
-                    skip,
-                    want_glides
-                ),
-                "{name}: note {k}"
-            );
-            assert!(
-                libm_matches(got.gain, double(want[4]))
-                    && libm_matches(got.level, level)
-                    && got
-                        .glides
-                        .iter()
-                        .zip(&glides)
-                        .all(|(g, w)| libm_matches(g.to, w.2)),
-                "{name}: note {k} gain, level and glides"
-            );
+            },
         }
-        assert_eq!(placements.len(), places.len(), "{name}");
-        cases += 1;
     }
-    assert_eq!(cases, 34);
 }
 
-/// Against Tontreffer's timing of a part's gaps and chord window
+/// `got` of `plan` against `want`: a tongued note going on is the app's
+/// one layer of its start crossfaded into its own attack's, chiff's clip of
+/// the start going on as that of its own attack; a slurred note's entry
+/// resolved on the clip as read.
+fn assert_placed(
+    name: &str,
+    session: &Session,
+    plan: &Plan,
+    head: &[&str],
+    got: &crate::Placement,
+    want: &Placed,
+) {
+    if let Some(on) = got.goes_on {
+        let start = plan.clips()[got.clip].samples() as i64;
+        let (from, over) = (int(head[5]), int(head[6]));
+        assert_eq!(
+            (on.from as i64, on.over as i64),
+            (from, over.min(start - from)),
+            "{name} goes on"
+        );
+        let hz = |clip: usize| match plan.clips()[clip].sound() {
+            Sound::Note(note) => (note.hz.to_bits(), note.onset == Onset::Natural),
+            _ => unreachable!(),
+        };
+        assert_eq!(
+            (hz(on.clip), hz(got.clip).0),
+            ((hz(got.clip).0, true), hz(got.clip).0),
+            "{name} goes on as its own attack"
+        );
+    }
+    let skip = match got.skip {
+        Skip::At(skip) => skip,
+        Skip::RisingFrom { .. } if !BIT_EXACT => want.skip,
+        Skip::RisingFrom { .. } => {
+            let mut renderer = session.renderer();
+            let mut render =
+                |clip: usize| renderer.render_clip(&plan.clips()[clip]).unwrap().samples;
+            let start = render(got.clip);
+            let read = match got.goes_on {
+                Some(on) => mix::going_on(&start, &render(on.clip), on),
+                None => start,
+            };
+            got.skip.resolve(&read)
+        }
+    };
+    let times = |p: &Placed| {
+        let glides: Vec<_> = p.glides.iter().map(|&(at, over, _)| (at, over)).collect();
+        (p.at, p.count, p.fade, p.skip, glides)
+    };
+    let got = Placed {
+        at: got.at,
+        count: got.count,
+        fade: got.fade_out,
+        level: got.level,
+        skip,
+        glides: got.glides.iter().map(|g| (g.at, g.over, g.to)).collect(),
+    };
+    assert_eq!(times(&got), times(want), "{name}");
+    assert!(
+        libm_matches(got.level, want.level)
+            && got
+                .glides
+                .iter()
+                .zip(&want.glides)
+                .all(|(g, w)| libm_matches(g.2, w.2)),
+        "{name}: level and glides"
+    );
+}
+
+/// The track of a `harmony` head and its `hnote` and `sung` lines.
+fn harmony_track(head: &[&str], body: &[Vec<&str>]) -> Track {
+    let events = body
+        .iter()
+        .filter(|l| l[0] == "hnote")
+        .map(|l| {
+            let (start, length) = (Micros(int(l[1])), Micros(int(l[2])));
+            let note = TrackNote::new(Pitch::Key(int(l[3]) as u8), start, length)
+                .weight(double(l[4]))
+                .hand(if l[5] == "l" {
+                    Hand::Lower
+                } else {
+                    Hand::Upper
+                });
+            Event::Note(note)
+        })
+        .collect();
+    let lead = match head[8] {
+        "none" => Lead::None,
+        "highest" => Lead::Highest,
+        _ => Lead::Given(
+            body.iter()
+                .filter(|l| l[0] == "sung")
+                .map(|l| (Micros(int(l[1])), Pitch::Key(int(l[2]) as u8)))
+                .collect(),
+        ),
+    };
+    let instrument = vibrato(melody_instrument(head[4]), head[7]);
+    let mut track = Track::new(instrument, Style::Harmony(lead), events)
+        .tempo_factor(f64::from_bits(u64::from_str_radix(head[9], 16).unwrap()));
+    if head[10] != "-" {
+        track = track.fade_out_at(Micros(int(head[10])));
+    }
+    if head[13] != "-" {
+        track = track.sections(head[13].split(',').map(|s| Micros(int(s))).collect());
+    }
+    assert_eq!(head[14], "equal");
+    track
+}
+
+/// Against Tontreffer's `TrackRequest` of block chords of a built-in song
+/// on the piano, slow and fast, and the harp, and of its chord reference,
+/// of two hands with a sung line on the piano and the guitar, faster,
+/// faded and with the highest or no lead on the piano, of a line with a
+/// chord on the flute and the plain tone, and of the winds' parts of gaps
+/// and of a song: each layer, by Hz and attack share, where, how long and
+/// how loud each placement sounds, where it is read from and its glides,
+/// and the whole mix of clips as long as chiff renders them.
+#[test]
+fn plans_harmony_as_tontreffer() {
+    let mut lines = fields(PLANNER)
+        .skip_while(|line| line[0] != "harmony")
+        .peekable();
+    let mut cases = 0;
+    while let Some(head) = lines.next() {
+        let name = format!("{} {}", head[0], head[1]);
+        let mut body = Vec::new();
+        while let Some(line) = lines.next_if(|line| line[0] != "harmony") {
+            body.push(line);
+        }
+        let session = Session::new(int(head[2]) as u32)
+            .unwrap()
+            .a4(double(head[3]));
+        let plan = session.plan(&harmony_track(&head, &body)).unwrap();
+        let ends = body.iter().find(|l| l[0] == "ends").unwrap();
+        assert_eq!(plan.samples(), int(ends[1]) as u64, "{name}: length");
+        assert_layers(&name, &plan, &body, "hlayer");
+        for clip in plan.clips() {
+            let want = body
+                .iter()
+                .find(|l| {
+                    l[0] == "hlayer"
+                        && Some(layer(double(l[1]), double(l[2])))
+                            == layer_in(&body, "hlayer", clip)
+                })
+                .unwrap();
+            assert_eq!(clip.samples(), int(want[3]) as usize, "{name}: clip length");
+        }
+        let key = |at: u64, layer: (u64, u64), count: usize| (at, layer, count);
+        let mut want: Vec<_> = body
+            .iter()
+            .filter(|l| l[0] == "place")
+            .map(|l| {
+                let layer = layer(double(l[7]), double(l[8]));
+                (key(int(l[1]) as u64, layer, int(l[2]) as usize), l)
+            })
+            .collect();
+        let mut got: Vec<_> = plan
+            .placements()
+            .iter()
+            .map(|p| {
+                let clip = &plan.clips()[p.clip];
+                let layer = layer_in(&body, "hlayer", clip).unwrap_or(clip_layer(clip));
+                (key(p.at, layer, p.count), p)
+            })
+            .collect();
+        want.sort_by_key(|&(key, _)| key);
+        got.sort_by_key(|&(key, _)| key);
+        assert_eq!(got.len(), want.len(), "{name}: placements");
+        for (k, ((got_key, got), (want_key, want))) in got.iter().zip(&want).enumerate() {
+            assert_eq!(got_key, want_key, "{name}: placement {k}");
+            assert!(
+                libm_matches(got.gain, double(want[4])),
+                "{name}: placement {k} gain"
+            );
+            let want = Placed::of(want, 9);
+            assert_placed(
+                &format!("{name}: placement {k}"),
+                &session,
+                &plan,
+                &head,
+                got,
+                &want,
+            );
+        }
+        cases += 1;
+        if !BIT_EXACT {
+            continue;
+        }
+        let mix_line = body.iter().find(|l| l[0] == "mix").unwrap();
+        let mixed = mix(&session, &plan);
+        assert_eq!(sound_miss(&mixed, "hashed", &mix_line[1..]), None, "{name}");
+    }
+    assert_eq!(cases, 23);
+}
+
+/// Against Tontreffer's timing of a harmony's gaps and chord window
 /// (`TrackRequest`'s `_asTimed`) at tempo factors of songs and runs
 /// where dividing and multiplying by the inverse round apart: at an exact
 /// half (song 120 bpm, run 116, 250 ms), for each of 15, 30 and 250 ms
 /// either way, and at the slowest and fastest tempos.
 #[test]
-fn times_parts_as_tontreffer() {
+fn times_harmonies_as_tontreffer() {
     let mut cases = 0;
     for line in fields(PLANNER).filter(|line| line[0] == "timed") {
         let factor = f64::from_bits(u64::from_str_radix(line[1], 16).unwrap());

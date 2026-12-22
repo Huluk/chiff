@@ -2,7 +2,7 @@
 
 use chiff::{
     Capability, Chord, Error, Hit, Instrument, InstrumentKind, Join, Micros, Note, Onset, Organ,
-    Registration, Renderer, Run, Sound, Step,
+    OrganTouch, Registration, Renderer, Run, Sound, Step,
 };
 
 use chiff::__hz_of_note as hz;
@@ -87,6 +87,12 @@ fn plays_notes_and_runs_only() {
     assert_eq!(
         renderer.render(&Sound::Hit(Hit::new(organ.clone()))),
         unsupported(Capability::Hit)
+    );
+    let articulated = Instrument::Organ(Organ::default().touch(OrganTouch::Articulated));
+    let steps = vec![Step::note(IN_COMPASS_HZ, Micros(100_000))];
+    assert_eq!(
+        renderer.render(&Sound::Run(Run::new(articulated, steps))),
+        unsupported(Capability::Run)
     );
     for (join, what) in [
         (Join::Slur, Capability::Slur),

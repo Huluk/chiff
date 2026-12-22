@@ -101,7 +101,6 @@ fn tempo_factor() -> f64 {
 enum StyleJson {
     Single,
     Melody,
-    Part,
     Harmony(HarmonyJson),
     Strums,
 }
@@ -203,7 +202,6 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
     let style = match json.style {
         StyleJson::Single => Style::Single,
         StyleJson::Melody => Style::Melody,
-        StyleJson::Part => Style::Part,
         StyleJson::Strums => Style::Strums,
         StyleJson::Harmony(harmony) => Style::Harmony(match harmony.lead {
             LeadJson::Highest => Lead::Highest,
@@ -293,7 +291,7 @@ impl EventJson {
 mod tests {
     use super::*;
     use chiff::{
-        Clarinet, Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Piano, PlainTone, Spread,
+        Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Piano, PlainTone, Spread,
     };
 
     fn read(json: &str) -> Track {
@@ -385,14 +383,6 @@ mod tests {
                 Track::new(
                     Instrument::PlainTone(PlainTone::default()),
                     Style::Harmony(Lead::None),
-                    vec![],
-                ),
-            ),
-            (
-                r#"{"instrument": {"clarinet": {}}, "style": "part", "events": []}"#,
-                Track::new(
-                    Instrument::Clarinet(Clarinet::default()),
-                    Style::Part,
                     vec![],
                 ),
             ),

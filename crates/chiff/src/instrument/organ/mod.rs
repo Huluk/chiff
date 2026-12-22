@@ -89,6 +89,12 @@ pub enum OrganTouch {
     /// Each note held for 0.8 of its length, before a rest and as the
     /// last too, at most as long as legato.
     Detached,
+    /// Weak beats detached, the other notes legato: a note of a weight
+    /// below 0.5 held 82 % of its length on a beat (from 0.3), 65 % on its
+    /// first subdivision (from 0.15), 58 % finer, at least 50 ms
+    /// (Tontreffer's `OrganTouch.articulated`). In `Style::Harmony`
+    /// alone; a run or a melody of it is [`crate::Error::Unsupported`].
+    Articulated,
 }
 
 /// A stop: one rank of pipes, four for the mixture.

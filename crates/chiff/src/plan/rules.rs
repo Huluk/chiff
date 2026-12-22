@@ -6,15 +6,16 @@ use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind, organ};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, uses_seed};
+use crate::plan::harmony::{self, HarmonyNote, Leading};
 use crate::plan::melody::{self, MelodyEvent, Placed};
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
-use crate::plan::track::{Event, Pitch, Style, Track, TrackChord, Variation};
+use crate::plan::track::{Event, Hand, Lead, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
 use crate::renderer::check_flute;
 use crate::renderer::{Renderer, check_length};
 use crate::signal::from_db;
-use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
-use crate::synth::run::Phrasing;
+use crate::sound::{Chord, Direction, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
+use crate::synth::run::whole_seconds;
 use crate::time::{Micros, sample_at};
 
 /// How long a note held for its length fades out where it ends: as a key
@@ -34,18 +35,6 @@ pub(crate) fn release(kind: InstrumentKind) -> Micros {
 /// How long a stroke fades out where it ends, right into the next
 /// stroke's attack, so that attacks never stack (Tontreffer's strums).
 const STROKE_FADE: Micros = Micros(40_000);
-
-/// The most a note of a part starts after the end of the one before to be
-/// slurred to it, in written time (Tontreffer's `touchingGap`).
-const TOUCHING_GAP: Micros = Micros(15_000);
-
-/// The least rest before a note of a part for it to start a phrase, in
-/// written time (Tontreffer's `phraseGap`).
-const PHRASE_GAP: Micros = Micros(250_000);
-
-/// The most a note of a part starts after the one before to be of a chord
-/// with it, in written time (Tontreffer's `chordSpread`).
-const CHORD_SPREAD: Micros = Micros(30_000);
 
 /// How long the track's fade-out takes (Tontreffer's `trackFadeOut`).
 const TRACK_FADE: Micros = Micros(2_000_000);
@@ -85,6 +74,24 @@ pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
     Micros(length.min(MAX_CLIP.0))
 }
 
+/// How long Tontreffer renders a note of its own attack that sounds up to
+/// `sounds`: 1.6 s on the instruments it keeps (the piano, the
+/// harpsichord and the flute), 1.5 s on the others, a longer one in whole
+/// seconds, at most [`MAX_CLIP`].
+pub(crate) fn app_length(kind: InstrumentKind, sounds: Micros) -> Micros {
+    let least = match kind {
+        InstrumentKind::Piano | InstrumentKind::Harpsichord | InstrumentKind::Flute => {
+            Micros(1_600_000)
+        }
+        _ => Micros(1_500_000),
+    };
+    if sounds <= least {
+        least
+    } else {
+        whole_seconds(sounds).min(MAX_CLIP)
+    }
+}
+
 /// One sound of a track as planned, before its clip is found.
 struct Sounding {
     sound: Sound,
@@ -105,34 +112,28 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     let needs = match track.style {
         Style::Single => Capability::Note,
         Style::Melody => Capability::Melody,
-        Style::Part => Capability::Part,
         Style::Harmony(_) => Capability::Harmony,
         Style::Strums => Capability::Strums,
     };
+    let articulated = matches!(
+        instrument,
+        Instrument::Organ(organ) if organ.touch == organ::OrganTouch::Articulated
+    );
     if !instrument.supports(needs) || instrument.kind() == InstrumentKind::Voice {
         return Err(unsupported(instrument, needs));
     }
-    let lined = matches!(track.style, Style::Melody | Style::Part);
-    let (phrasing, together) = match track.style {
-        Style::Part => {
-            let factor = track.tempo_factor;
-            if !factor.is_finite() || factor <= 0.0 {
-                return Err(Error::InvalidTempoFactor {
-                    tempo_factor: factor,
-                });
-            }
-            let timed = |own: Micros| as_timed(own, factor);
-            let phrasing = Phrasing::Part {
-                touching: timed(TOUCHING_GAP),
-                gap: timed(PHRASE_GAP),
-            };
-            (phrasing, timed(CHORD_SPREAD))
-        }
-        _ => (Phrasing::Sequence, Micros(0)),
-    };
+    let lined = track.style == Style::Melody;
+    let harmonic = matches!(track.style, Style::Harmony(_));
+    let factor = track.tempo_factor;
+    if harmonic && (!factor.is_finite() || factor <= 0.0) {
+        return Err(Error::InvalidTempoFactor {
+            tempo_factor: factor,
+        });
+    }
     let checker = session.renderer();
     let mut sounding = Vec::new();
     let mut melody = Vec::new();
+    let mut voiced = Vec::new();
     for (at, event) in track.events.iter().enumerate() {
         if track.style == Style::Single && at > 0 {
             return Err(Error::InvalidEvent { at });
@@ -163,8 +164,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         };
         match event {
             Event::Note(note) => {
-                let onset = onset(instrument, note.join)?;
                 let hz = session.hz(note.pitch, at)?;
+                let joined = onset(instrument, note.join);
+                let onset = *joined.as_ref().unwrap_or(&Onset::Natural);
                 let seed = seed(&[note.pitch]);
                 let sound = if track.style == Style::Strums {
                     stroke(
@@ -180,6 +182,21 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     Sound::Note(keyed(played, note.pitch))
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
+                joined?;
+                if harmonic {
+                    voiced.push(HarmonyNote {
+                        hz,
+                        key: key_of(note.pitch),
+                        start,
+                        length: note.length,
+                        weight,
+                        gain,
+                        hand: note.hand,
+                        join: note.join,
+                        seed,
+                    });
+                    continue;
+                }
                 if lined {
                     melody.push(MelodyEvent {
                         at,
@@ -209,6 +226,32 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     .iter()
                     .map(|&pitch| session.hz(pitch, at))
                     .collect::<Result<Vec<_>, _>>()?;
+                if harmonic {
+                    for (&hz, &pitch) in hz.iter().zip(&chord.pitches) {
+                        let seed = seed(&[pitch]);
+                        let played = Note::new(instrument.clone(), hz, chord.length).seed(seed);
+                        let sound = Sound::Note(keyed(played, pitch));
+                        checker.check_event(&sound).map_err(|e| at_event(e, at))?;
+                        voiced.push(HarmonyNote {
+                            hz,
+                            key: key_of(pitch),
+                            start,
+                            length: chord.length,
+                            weight,
+                            gain,
+                            hand: Hand::Upper,
+                            join: Join::Auto,
+                            seed,
+                        });
+                    }
+                    if chord.accent.is_some()
+                        || chord.direction != Direction::Rising
+                        || chord.spread != Spread::Natural
+                    {
+                        return Err(unsupported(instrument, Capability::Harmony));
+                    }
+                    continue;
+                }
                 let seed = seed(&chord.pitches);
                 if instrument.supports(Capability::Chord) {
                     let sound = stroke(instrument, chord, hz, seed);
@@ -236,7 +279,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             }
         }
     }
-    let melody = melody::in_order(melody, phrasing, together)?;
+    if articulated && lined {
+        return Err(unsupported(instrument, needs));
+    }
+    let melody = melody::in_order(melody)?;
     if let Instrument::Flute(flute) = instrument {
         check_flute(flute)?;
     }
@@ -257,10 +303,38 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     });
     let kind = instrument.kind();
     let mut placed = Vec::new();
+    if harmonic {
+        let leading = match &track.style {
+            Style::Harmony(Lead::Given(sung)) => Leading {
+                lead: true,
+                sung: sung
+                    .iter()
+                    .map(|&(at, pitch)| (at, key_of(pitch)))
+                    .collect(),
+            },
+            Style::Harmony(Lead::None) => Leading {
+                lead: false,
+                sung: Vec::new(),
+            },
+            _ => Leading {
+                lead: true,
+                sung: Vec::new(),
+            },
+        };
+        let setting = harmony::Setting {
+            instrument,
+            tempo_factor: track.tempo_factor,
+            sections: &track.sections,
+            leading: &leading,
+            track_gain,
+            rate,
+            cut,
+        };
+        placed = harmony::plan(&voiced, &setting);
+        placed.sort_by_key(|(_, _, p)| p.at);
+    }
     if lined {
-        for (clip, then, mut p) in
-            melody::plan(instrument, &melody, phrasing, track_gain, rate, cut)
-        {
+        for (clip, then, mut p) in melody::plan(instrument, &melody, track_gain, rate, cut) {
             if let Some((end, _)) = cut {
                 if p.at >= end {
                     continue;
