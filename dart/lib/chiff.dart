@@ -6,6 +6,7 @@ export 'src/plan.dart'
     show
         ChiffSession,
         Glide,
+        GoesOn,
         Placement,
         PlanClip,
         Plans,

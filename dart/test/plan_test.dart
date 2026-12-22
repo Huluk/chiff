@@ -51,6 +51,7 @@ List<List<String>> _lines(String path) => [
 
 Placement _placement(List<String> f) {
   final skip = f[3].split(':');
+  final on = f[9].split(':').map(int.tryParse).toList();
   return Placement(
     clip: int.parse(f[1]),
     at: int.parse(f[2]),
@@ -70,6 +71,9 @@ Placement _placement(List<String> f) {
             to: _f64(g.split(':')[2]),
           ),
     ],
+    goesOn: f[9] == '-'
+        ? null
+        : GoesOn(clip: on[0]!, from: on[1]!, over: on[2]!),
   );
 }
 
@@ -161,7 +165,7 @@ void main() {
         }
       }
     }
-    expect(cases, 6);
+    expect(cases, 7);
   });
 
   test('mixes a span reading only the placements that sound in it', () {

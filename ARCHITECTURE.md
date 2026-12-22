@@ -38,8 +38,8 @@ feature `tuning`: off by default, unstable and outside semver.
 - `plan/`: level 2, the planner: `Session` (`session.rs`), `Track` and
   its events (`track.rs`), `Tuning` and `TuningTable` with Scala
   (`tuning.rs`), `Clip` and `ClipId` (`clip.rs`), `Placement`,
-  `Skip`, `Glide`, `TrackFade` (`placement.rs`), the styles' rules
-  (`rules.rs`), a melody's notes one after another (`melody.rs`),
+  `Skip`, `Glide`, `GoesOn`, `TrackFade` (`placement.rs`), the styles'
+  rules (`rules.rs`), a melody's notes one after another (`melody.rs`),
   their accents by weight or by time (`accent.rs`); `Plan`
   in `mod.rs`; the mix formula as a reference
   (`mix.rs`, tests only).
