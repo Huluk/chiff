@@ -303,6 +303,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         )
     });
     let kind = instrument.kind();
+    let lets_go = track.note_end == NoteEnd::Release && instrument.supports(Capability::Release);
     let mut placed = Vec::new();
     if harmonic {
         let leading = match &track.style {
@@ -330,6 +331,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             track_gain,
             rate,
             cut,
+            lets_go,
         };
         placed = harmony::plan(&voiced, &setting);
         placed.sort_by_key(|p| p.placement.at);
@@ -393,7 +395,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             },
         });
     }
-    if track.note_end == NoteEnd::Release && instrument.supports(Capability::Release) {
+    if lets_go {
         placed = release::released(placed, rate, cut.map(|(end, _)| end));
     }
     Ok(gather(rate, placed, fade_out))

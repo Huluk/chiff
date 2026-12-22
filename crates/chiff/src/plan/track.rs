@@ -126,11 +126,12 @@ pub enum NoteEnd {
     /// as [`NoteEnd::Fade`]. The note sounds unfaded up to where it is let
     /// go, and a second placement ([`crate::Placement::release`]) of a clip
     /// of its own ([`crate::Sound::Release`]) follows on the next sample.
-    /// Let go is where the note's sound ends in [`NoteEnd::Fade`], in
-    /// [`Style::Harmony`] its written end. A new stroke on the same key ends
-    /// the release before it; a note without 10 ms between the two keeps
-    /// its fade, as do one held over 19.92 s and one sounding to the end of
-    /// the track's fade-out. The plan may sound up to
+    /// It is let go at its written end, earlier before a repeat or where
+    /// its weight holds it short, never later: it does not ring on into the
+    /// next note. A new stroke on the same key always ends the sound before
+    /// it; a note without 10 ms between the two keeps its fade, as do one
+    /// held over 19.92 s and one sounding to the end of the track's
+    /// fade-out. The plan may sound up to
     /// [`crate::MAX_RELEASE`] past the last note let go.
     Release,
 }

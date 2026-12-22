@@ -91,6 +91,9 @@ pub(crate) struct Setting<'a> {
     pub(crate) track_gain: f64,
     pub(crate) rate: u32,
     pub(crate) cut: Option<(u64, Micros)>,
+    /// Whether its keys are let go with a release: then none sounds on
+    /// under a new stroke of it.
+    pub(crate) lets_go: bool,
 }
 
 /// A pitch as one: its written key and the bits of its Hz.
@@ -531,7 +534,8 @@ impl Rules<'_> {
     fn struck(&self, sounding: Vec<Sounding>, notes: &[Written]) -> Vec<Sounding> {
         let unit_at = self.units(notes);
         let organ = self.touch().is_some();
-        let cuts_repeated = self.setting.leading.lead
+        let cuts_repeated = self.setting.lets_go
+            || self.setting.leading.lead
             || !polyphonic(self.kind)
             || organ
             || self.kind == InstrumentKind::Guitar;

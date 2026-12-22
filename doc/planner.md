@@ -389,14 +389,17 @@ the same gain and level. The release's clip (`Sound::Release`) starts at
 the sample the held clip would have gone on with, so there is no
 crossfade and the mix formula stays as it is.
 
-- A note is let go where its sound ends with `NoteEnd::Fade`: in
-  `Style::Single` and `Style::Melody` where its fade is over, in
-  `Style::Harmony` at its written end, or where a repeat of its pitch
-  cuts it. So its last 80 ms, faded otherwise, sound at full level, in a
-  melody the 60 ms into the next note among them.
-- A new stroke on the same key ends the release before it, by a fade of
-  10 ms to where the stroke starts. A note let go less than 10 ms before
-  that stroke keeps its plain fade, without a release.
+- A note is let go at its written end, or earlier where the player lets
+  go earlier: before a repeat of its pitch, and where its weight holds it
+  short. It never sounds in full past that point: a melody's 60 ms into
+  the next note and its ringing on through a rest are left out, as the
+  release takes their place.
+- A new stroke on a key always ends the sound of that key before it. A
+  repeat of a pitch cuts the note before it by the rules above, also in a
+  harmony without a lead, where with `NoteEnd::Fade` it sounds on. The
+  release fades out over 10 ms to where the stroke starts. A note let go
+  less than 10 ms before that stroke keeps its plain fade, without a
+  release, ending where the stroke starts at the latest.
 - Two more keep it: a note held over 19.92 s, and one sounding to the end
   of the track's fade-out. A release that would sound past that end is
   cut there.
