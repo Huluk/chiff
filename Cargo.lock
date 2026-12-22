@@ -67,6 +67,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chiff-similarity"
+version = "0.0.1"
+dependencies = [
+ "chiff",
+ "chiff-organ",
+ "hound",
+ "rustfft",
+]
+
+[[package]]
 name = "chiff-tune"
 version = "0.0.1"
 dependencies = [

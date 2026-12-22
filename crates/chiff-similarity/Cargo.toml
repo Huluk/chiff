@@ -1,0 +1,20 @@
+[package]
+name = "chiff-similarity"
+description = "How far chiff's renders are from reference sounds: measures, limits, the reference cases and their report"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[features]
+# The organ's cases, rendered with chiff-organ's stops (CC BY-SA 4.0 data);
+# their references live in crates/chiff-organ/tests/similarity.tsv.
+organ = ["dep:chiff-organ"]
+
+[dependencies]
+chiff = { path = "../chiff" }
+chiff-organ = { path = "../chiff-organ", optional = true }
+hound = "3.5.1"
+rustfft = "6.4.1"
