@@ -67,7 +67,7 @@ variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
 ([unstable](instruments/voice.md) while it is still being tuned),
-21, the key's, and 22 to 29, level 2's, until 0.1; their numbers are
+21, the key's, and 22 to 30, level 2's, until 0.1; their numbers are
 reserved, but what they refuse may change in any release.
 
 | Code | Name | Meaning |
@@ -102,6 +102,7 @@ reserved, but what they refuse may change in any release.
 | 27 | `CHIFF_ERROR_INVALID_EVENT` | `InvalidEvent` |
 | 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s track or clip past the plans' |
 | 29 | `CHIFF_ERROR_INVALID_BUFFER` | `chiff_render_clip`'s `len` not the clip's samples |
+| 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
 
 `InTrack` has no code: the planning calls give its inner error's code
 and its track in their place (below).
@@ -330,7 +331,7 @@ tuning     = {"table": "equal" | {"twelve": [number × 12, C to B]}
                      | {"scala": {"scl": string, "kbm"?: string | null = null}}}
 track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "seed"?: u64 = 0, "variation"?: "same" | "per_sound" = "same",
-              "gain_db"?: number = 0, "time_scale"?: number = 1,
+              "gain_db"?: number = 0, "tempo_factor"?: number = 1,
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null}
 style      = "single" | "melody" | "part" | "strums"

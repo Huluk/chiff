@@ -56,15 +56,15 @@ A session and its tracks are planned in this order
    each track in turn, its error wrapped in `InTrack` by
    `Session::plan_all`.
 2. The track's style on its instrument (`Unsupported`), before the
-   events, which mean nothing without it; then a part's time scale
-   (`InvalidTimeScale`).
+   events, which mean nothing without it; then a part's tempo factor
+   (`InvalidTempoFactor`).
 3. Each event by its place in `events`: whether the style takes it
    (`InvalidEvent`), its start, gain and weight, a note's join
    (`Unsupported`), its keys (`InvalidKey`), then the level-1 checks
    of the sound it plays, their `at` naming the event; then, in a melody,
    the notes by start, one starting before the one before it ends
-   (`InvalidEvent`), in a part one starting within 30 ms (scaled) of
-   the one before.
+   (`InvalidEvent`), in a part one starting within 30 ms of the one
+   before, in written time (`tempo_factor`).
 4. The track as a whole: the instrument's options (`InvalidVibrato`),
    then the track's own gain (`InvalidGain` with `at: None`).
 
@@ -240,8 +240,9 @@ key outside 0 to 127 refused when the request is read.
 ## Errors of planning
 
 In the C interface: `CHIFF_ERROR_INVALID_A4` (22) to
-`CHIFF_ERROR_INVALID_EVENT` (27), and `InvalidKey`'s 21; `InTrack` is
-given as its inner error's code and its place.
+`CHIFF_ERROR_INVALID_EVENT` (27), `CHIFF_ERROR_INVALID_TEMPO_FACTOR`
+(30), and `InvalidKey`'s 21; `InTrack` is given as its inner error's
+code and its place.
 
 - `InvalidA4(hz)`: the session's A4, or the one given to
   `TuningTable::hz` or `TuningTable::cents`, outside 220 to 880 Hz
@@ -264,6 +265,7 @@ given as its inner error's code and its place.
 - `InvalidEvent { at }`: an event the style does not take: a second
   event in `Single`; a chord in a melody or a part; a note of a melody
   that starts before the one before it (by start) ends; a note of a part
-  that starts within 30 ms of the one before, times `time_scale`.
-- `InvalidTimeScale { time_scale }`: a part's `time_scale` not finite
-  or not above 0.
+  that starts within 30 ms of the one before, in written time
+  (`tempo_factor`).
+- `InvalidTempoFactor { tempo_factor }`: a part's `tempo_factor` not
+  finite or not above 0.
