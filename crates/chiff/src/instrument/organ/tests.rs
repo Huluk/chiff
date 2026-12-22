@@ -1,7 +1,6 @@
 use super::*;
 use crate::error::{DataSet, Error};
 use crate::instrument::Instrument;
-use crate::pitch::hz_of as hz;
 use crate::renderer::Renderer;
 use crate::sound::{Chord, Hit, Note, Onset, Run, Sound, Step};
 
@@ -70,10 +69,4 @@ fn needs_the_stops_first() {
             Err(Error::MissingData(DataSet::Organ))
         );
     }
-}
-
-#[test]
-fn keys_its_compass_by_the_nearest_note() {
-    assert!(in_compass(hz(28.5)) && in_compass(hz(96.49)));
-    assert!(!in_compass(hz(28.49)) && !in_compass(hz(96.5)) && !in_compass(f64::NAN));
 }

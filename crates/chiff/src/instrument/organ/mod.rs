@@ -29,9 +29,12 @@ use pipes::Gain;
 /// [`crate::Data`]; without them every organ sound is
 /// [`crate::Error::MissingData`]; with them an empty registration is
 /// [`crate::Error::InvalidRegistration`], then a chord or hit (not played)
-/// is [`crate::Error::Unsupported`]. Plays the written keys of its compass,
-/// [`Organ::COMPASS`]; every drawn stop sounds at each of them, its ranks
-/// breaking back an octave where their pipes would grow too small. A note
+/// is [`crate::Error::Unsupported`]. Plays a pitch from 1 Hz while the first
+/// partial of a drawn rank lies below half the sample rate, a pitch whose
+/// key lies outside its compass, [`Organ::COMPASS`], with the data of the
+/// edge key; the ranks break back an octave where their pipes would grow
+/// too small, and a rank whose partials all lie from half the rate drops
+/// out while the others sound. A note
 /// ends at its length, faded over the pipes' 60 ms release within it; a
 /// run joins its notes by the touch.
 ///
@@ -51,8 +54,8 @@ pub struct Organ {
 impl Organ {
     /// The written keys the organ plays, as MIDI note numbers (60 is C4):
     /// F1 to C7. A pitch's key is the nearest MIDI note on the A4 = 440 Hz
-    /// scale; a pitch whose key lies outside is
-    /// [`crate::Error::InvalidPitch`].
+    /// scale; a pitch whose key lies below plays with F1's data, above
+    /// with C7's, at its own pitch.
     pub const COMPASS: RangeInclusive<u8> = Key::F1.midi()..=Key::C7.midi();
 
     pub fn registration(self, registration: Registration) -> Organ {
@@ -273,10 +276,18 @@ impl Default for Registration {
     }
 }
 
-/// Whether `hz`'s key lies in [`Organ::COMPASS`].
-pub(crate) fn in_compass(hz: f64) -> bool {
+/// `hz`'s place on the MIDI axis, a pitch whose key lies outside
+/// [`Organ::COMPASS`] at its edge key.
+fn key_of(hz: f64) -> f64 {
     let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
-    (f64::from(low) - 0.5..f64::from(high) + 0.5).contains(&note_of(hz))
+    let note = note_of(hz);
+    if note < f64::from(low) - 0.5 {
+        f64::from(low)
+    } else if note >= f64::from(high) + 0.5 {
+        f64::from(high)
+    } else {
+        note
+    }
 }
 
 /// How long the organ's notes take to fall silent, within their length.
@@ -300,7 +311,7 @@ fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
     }
 }
 
-/// Appends the note of `registration`, not empty, at `hz` in the compass,
+/// Appends the note of `registration`, not empty, at `hz`,
 /// `length` long, at `rate`, to `out` at note loudness; returns how many
 /// samples it appended. The first rank of the longest footage sounds the
 /// pitch exactly, the others 1 to 2 cents off it, at a phase of their own,
@@ -321,7 +332,7 @@ pub(crate) fn render_note(
 ) -> usize {
     let frequency = hz;
     let rate_hz = f64::from(rate);
-    let key = note_of(frequency);
+    let key = key_of(frequency);
     // parity: 4
     let note = seed_of(frequency);
     // parity: 70
@@ -339,118 +350,91 @@ pub(crate) fn render_note(
     let mut between: Option<Vec<f64>> = None;
     let mut depths = Vec::new();
     let mut noises: Vec<([f64; 5], Gain)> = Vec::new();
-    let mut unisons: Vec<(f64, f64, f64)> = Vec::new();
-    let exact = exact_rank(registration);
     let mut lowest = f64::INFINITY;
-    for stop in registration.stops() {
+    for tuned in tune(registration, key, note) {
+        let Tuned {
+            stop,
+            index,
+            place,
+            ratio,
+            phase,
+        } = tuned;
         let drawn = stops.levels[stop.index()];
-        for (index, rank) in stop.ranks().iter().enumerate() {
-            let first = exact == (stop, index);
-            let place = (8 * stop.index() + index) as i64;
-            // parity: 3
-            let mut random = Random::new(seed_for(place, note));
-            let off = if first {
-                0.0
-            } else {
-                let sign = if random.next_bool() { 1.0 } else { -1.0 };
-                sign * (1.0 + random.next_double())
-            };
-            let turned = if first {
-                0.0
-            } else {
-                random.next_double() * 2.0 * core::f64::consts::PI
-            };
-            let unison = unisons
-                .iter()
-                .find(|(footage, ..)| *footage == rank.footage);
-            let (cents, phase) = match unison {
-                None => (off, turned),
-                Some(&(_, cents, phase)) => (cents + off / 4.0, phase),
-            };
-            if unison.is_none() {
-                unisons.push((rank.footage, cents, phase));
+        let hz = frequency * ratio;
+        let voice = voice_of(stops, stop);
+        let level = from_db(
+            drawn[index]
+                + match voice {
+                    Voice::Reed(reed) => pipes::reed_level_at(reed.levels, key),
+                    Voice::Flue(_) => 0.0,
+                },
+        );
+        let onset = match voice {
+            Voice::Reed(reed) => Some(pipes::onset_at(reed.onset, note_of(hz))),
+            Voice::Flue(_) => None,
+        };
+        let gain_of: Box<dyn Fn(usize) -> Gain> = match (&voice, &onset) {
+            (Voice::Reed(_), Some(onset)) => Box::new(pipes::reed_speech(onset)),
+            (Voice::Flue(flue), _) => Box::new(pipes::flue_speech(flue, hz)),
+            (Voice::Reed(_), None) => unreachable!("a reed has its onset"),
+        };
+        // parity: 3
+        wavers.push(smooth_noise(
+            points,
+            (rate_hz / step as f64).round() as u32,
+            seed_for(64 + place, noted),
+            pipes::WAVER_RATE,
+        ));
+        let waver = wavers.len() - 1;
+        let (reed, curve) = match voice {
+            Voice::Reed(reed) => (Some(reed), reed.harmonics),
+            Voice::Flue(flue) => (None, flue.harmonics),
+        };
+        let depth_of = reed.map(|reed| pipes::flicker_at(reed.flicker, note_of(hz)));
+        let shares = reed.map(|reed| pipes::rows_at(reed.noise, note_of(hz)));
+        let mut noise = [0.0; 5];
+        let mut power = 0.0;
+        let amplitudes = harmonic_curve_at(curve, hz);
+        for (n, &amplitude) in amplitudes.iter().enumerate() {
+            let partial = (n + 1) as f64 * hz;
+            if amplitude == 0.0 || partial >= rate_hz / 2.0 {
+                continue;
             }
-            let footage = match rank.breaks_from {
-                Some(from) if key > f64::from(from) - 0.5 => 2.0 * rank.footage,
-                _ => rank.footage,
-            };
-            let ratio = 8.0 / footage * math::pow(2.0, cents / 1200.0);
-            let hz = frequency * ratio;
-            let voice = voice_of(stops, stop);
-            let level = from_db(
-                drawn[index]
-                    + match voice {
-                        Voice::Reed(reed) => pipes::reed_level_at(reed.levels, key),
-                        Voice::Flue(_) => 0.0,
+            let mut kept = amplitude * level;
+            let share = shares
+                .as_ref()
+                .map_or(0.0, |shares| pipes::share_at(shares, partial));
+            if share > 0.0 {
+                noise[pipes::noise_band(partial)] += share * kept * kept / 2.0;
+                kept *= math::sqrt(1.0 - share);
+            }
+            harmonics.push(kept);
+            ratios.push((n + 1) as f64 * ratio);
+            phases.push(
+                (n + 1) as f64 * phase
+                    + if reed.is_some() {
+                        pipes::scattered(n)
+                    } else {
+                        0.0
                     },
             );
-            let onset = match voice {
-                Voice::Reed(reed) => Some(pipes::onset_at(reed.onset, note_of(hz))),
-                Voice::Flue(_) => None,
-            };
-            let gain_of: Box<dyn Fn(usize) -> Gain> = match (&voice, &onset) {
-                (Voice::Reed(_), Some(onset)) => Box::new(pipes::reed_speech(onset)),
-                (Voice::Flue(flue), _) => Box::new(pipes::flue_speech(flue, hz)),
-                (Voice::Reed(_), None) => unreachable!("a reed has its onset"),
-            };
-            // parity: 3
-            wavers.push(smooth_noise(
-                points,
-                (rate_hz / step as f64).round() as u32,
-                seed_for(64 + place, noted),
-                pipes::WAVER_RATE,
-            ));
-            let waver = wavers.len() - 1;
-            let (reed, curve) = match voice {
-                Voice::Reed(reed) => (Some(reed), reed.harmonics),
-                Voice::Flue(flue) => (None, flue.harmonics),
-            };
-            let depth_of = reed.map(|reed| pipes::flicker_at(reed.flicker, note_of(hz)));
-            let shares = reed.map(|reed| pipes::rows_at(reed.noise, note_of(hz)));
-            let mut noise = [0.0; 5];
-            let mut power = 0.0;
-            let amplitudes = harmonic_curve_at(curve, hz);
-            for (n, &amplitude) in amplitudes.iter().enumerate() {
-                let partial = (n + 1) as f64 * hz;
-                if amplitude == 0.0 || partial >= rate_hz / 2.0 {
-                    continue;
-                }
-                let mut kept = amplitude * level;
-                let share = shares
-                    .as_ref()
-                    .map_or(0.0, |shares| pipes::share_at(shares, partial));
-                if share > 0.0 {
-                    noise[pipes::noise_band(partial)] += share * kept * kept / 2.0;
-                    kept *= math::sqrt(1.0 - share);
-                }
-                harmonics.push(kept);
-                ratios.push((n + 1) as f64 * ratio);
-                phases.push(
-                    (n + 1) as f64 * phase
-                        + if reed.is_some() {
-                            pipes::scattered(n)
-                        } else {
-                            0.0
-                        },
-                );
-                depths.push(depth_of.as_ref().map_or(0.0, |depth| depth(n)));
-                speech.push((gain_of(n), waver));
-                power += math::pow(amplitude * level, 2.0) / 2.0;
-            }
-            if reed.is_some() {
-                noises.push((noise, gain_of(8)));
-            }
-            if let Some(onset) = &onset {
-                let scaled: Vec<f64> = amplitudes.iter().map(|&a| a * level).collect();
-                between = sum(
-                    between,
-                    pipes::between_harmonics(onset, &scaled, hz, phase, gain_of(0), count, rate),
-                );
-            }
-            if let Voice::Flue(_) = voice {
-                chiffs.push((power, pipes::puff_at(stops.puff, note_of(hz))));
-                lowest = math::min(lowest, hz);
-            }
+            depths.push(depth_of.as_ref().map_or(0.0, |depth| depth(n)));
+            speech.push((gain_of(n), waver));
+            power += math::pow(amplitude * level, 2.0) / 2.0;
+        }
+        if reed.is_some() {
+            noises.push((noise, gain_of(8)));
+        }
+        if let Some(onset) = &onset {
+            let scaled: Vec<f64> = amplitudes.iter().map(|&a| a * level).collect();
+            between = sum(
+                between,
+                pipes::between_harmonics(onset, &scaled, hz, phase, gain_of(0), count, rate),
+            );
+        }
+        if let Voice::Flue(_) = voice {
+            chiffs.push((power, pipes::puff_at(stops.puff, note_of(hz))));
+            lowest = math::min(lowest, hz);
         }
     }
     let seconds = step as f64 / rate_hz;
@@ -499,6 +483,74 @@ pub(crate) fn render_note(
     synthesize_tone(&tone, &mut scratch.values, out);
     with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
+}
+
+/// A rank of a registration as tuned for a key: its stop, its index in
+/// the stop, its place among all ranks, the ratio of its pitch to the
+/// key's and its phase.
+struct Tuned {
+    stop: OrganStop,
+    index: usize,
+    place: i64,
+    ratio: f64,
+    phase: f64,
+}
+
+/// The ranks of `registration` at `key` (see [`key_of`]), drawn for
+/// `note`, the pitch's seed, in the order they sound in the tone.
+fn tune(registration: Registration, key: f64, note: i64) -> Vec<Tuned> {
+    let exact = exact_rank(registration);
+    let mut unisons: Vec<(f64, f64, f64)> = Vec::new();
+    let mut ranks = Vec::new();
+    for stop in registration.stops() {
+        for (index, rank) in stop.ranks().iter().enumerate() {
+            let first = exact == (stop, index);
+            let place = (8 * stop.index() + index) as i64;
+            // parity: 3
+            let mut random = Random::new(seed_for(place, note));
+            let off = if first {
+                0.0
+            } else {
+                let sign = if random.next_bool() { 1.0 } else { -1.0 };
+                sign * (1.0 + random.next_double())
+            };
+            let turned = if first {
+                0.0
+            } else {
+                random.next_double() * 2.0 * core::f64::consts::PI
+            };
+            let unison = unisons
+                .iter()
+                .find(|(footage, ..)| *footage == rank.footage);
+            let (cents, phase) = match unison {
+                None => (off, turned),
+                Some(&(_, cents, phase)) => (cents + off / 4.0, phase),
+            };
+            if unison.is_none() {
+                unisons.push((rank.footage, cents, phase));
+            }
+            let footage = match rank.breaks_from {
+                Some(from) if key > f64::from(from) - 0.5 => 2.0 * rank.footage,
+                _ => rank.footage,
+            };
+            ranks.push(Tuned {
+                stop,
+                index,
+                place,
+                ratio: 8.0 / footage * math::pow(2.0, cents / 1200.0),
+                phase,
+            });
+        }
+    }
+    ranks
+}
+
+/// Whether a note of `registration` at `hz`, finite, sounds at `rate`:
+/// whether the first partial of one of its ranks lies below half of it.
+pub(crate) fn sounds(registration: Registration, hz: f64, rate: u32) -> bool {
+    tune(registration, key_of(hz), seed_of(hz))
+        .iter()
+        .any(|tuned| hz * tuned.ratio < f64::from(rate) / 2.0)
 }
 
 /// The rank of `registration` that sounds the pitch exactly: the first of
