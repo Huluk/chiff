@@ -1,5 +1,5 @@
 # chiff-similarity references, set organ (crates/chiff-similarity/README.md).
-# Made: renders of chiff 012b5b2's sound (Dart-equal on macOS arm64), written with --wav by this crate before any parity shim was removed (the first 45 lines were rendered at 7d68720 and are bit-identical at 839d316, the others at 839d316; the sound of 012b5b2), measured with --from; cargo run -p chiff-similarity --release --features organ -- --from DIR --write NOTE
+# Made: renders of chiff 012b5b2's sound (Dart-equal on macOS arm64), written with --wav by this crate before any parity shim was removed (the first 7 case lines were rendered at 7d68720 and are bit-identical at 839d316, the last, organ-light-run-detached, at 839d316; the sound of 012b5b2), measured with --from; cargo run -p chiff-similarity --release --features organ -- --from DIR --write NOTE
 # Each case rendered at its own rate (default 44100 Hz), measured by measure.rs.
 #case	length_ms	peak_db	level_db	onset_ms	centroid_hz	pitches_hz	partials_db	below_db	bands_db	fnv
 organ-light-C4	1500.000000	-10.453180	-15.984563	22.947846	318.286263	261.625565	-0.831228	-134.340904	-80.360089,-65.965373,-0.749480,-8.690692,-17.356915,-23.266933,-36.561961,-52.264483,-105.990632	b2c285acfcc29bbe

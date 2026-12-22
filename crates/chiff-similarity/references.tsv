@@ -1,5 +1,5 @@
 # chiff-similarity references, set chiff (crates/chiff-similarity/README.md).
-# Made: renders of chiff 012b5b2's sound (Dart-equal on macOS arm64), written with --wav by this crate before any parity shim was removed (the first 45 lines were rendered at 7d68720 and are bit-identical at 839d316, the others at 839d316; the sound of 012b5b2), measured with --from; cargo run -p chiff-similarity --release --features organ -- --from DIR --write NOTE
+# Made: renders of chiff 012b5b2's sound (Dart-equal on macOS arm64), written with --wav by this crate before any parity shim was removed (the first 38 case lines were rendered at 7d68720 and are bit-identical at 839d316, the other 14 at 839d316; the sound of 012b5b2), measured with --from; cargo run -p chiff-similarity --release --features organ -- --from DIR --write NOTE
 # Each case rendered at its own rate (default 44100 Hz), measured by measure.rs.
 #case	length_ms	peak_db	level_db	onset_ms	centroid_hz	pitches_hz	partials_db	below_db	bands_db	fnv
 plain-A2	1000.000000	-9.145967	-14.731608	2.993197	180.717524	110.000227	-1.737465	-103.869090	-29.629291,-1.743439,-6.160525,-10.580948,-60.092559,-116.450583,-134.975580,-149.580034,-152.592103	4ec6d10ccd47ec1a
