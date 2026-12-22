@@ -19,17 +19,18 @@ const RESONATORS: u32 = 120;
 const HIGHEST: f64 = 2500.0;
 
 /// Shapes the `sound` radiated at `frequency` at `rate`: diffused, let
-/// swell in, with the knock of the action for `seed` added.
-pub(super) fn shape_body(sound: &mut [f64], frequency: f64, seed: u64, rate: u32) {
+/// swell in, with the knock of the action for `seed` added; returns the
+/// knock's gain.
+pub(super) fn shape_body(sound: &mut [f64], frequency: f64, seed: u64, rate: u32) -> f64 {
     diffuse(sound, frequency, rate);
-    swell_in(
-        sound,
-        rate,
-        duration_at(SWELLS, frequency),
-        SWELL_FROM,
-        None,
-    );
-    add_knock(sound, frequency, seed, rate, curve_at(KNOCKS, frequency));
+    swell(sound, frequency, rate);
+    add_knock(sound, frequency, seed, rate, curve_at(KNOCKS, frequency))
+}
+
+/// Lets the struck tone `sound` at `frequency` swell in.
+pub(super) fn swell(sound: &mut [f64], frequency: f64, rate: u32) {
+    let time = duration_at(SWELLS, frequency);
+    swell_in(sound, rate, time, SWELL_FROM, None);
 }
 
 /// How long in ms the struck tone takes to swell to its full level,
@@ -56,7 +57,7 @@ const KNOCKS: &Curve = &[(36, 22.0), (60, 25.0), (84, 27.0)];
 /// partials otherwise stay in step after the strike, and the bass clicks
 /// once a period, twanging like a rubber band. Their quality falls with
 /// [`DIFFUSIONS`] towards the treble, where they would slow the attack.
-fn diffuse(sound: &mut [f64], frequency: f64, rate: u32) {
+pub(super) fn diffuse(sound: &mut [f64], frequency: f64, rate: u32) {
     let q = curve_at(DIFFUSIONS, frequency);
     // parity: 3
     let mut random = Random::new(7);
@@ -74,7 +75,7 @@ const DIFFUSERS: u32 = 24;
 const DIFFUSIONS: &Curve = &[(28, 5.0), (36, 4.0), (48, 2.0), (60, 0.7)];
 
 /// The knock of key, hammer and action: noise from 120 Hz to 1.5 kHz.
-const KNOCK: Burst = Burst {
+pub(super) const KNOCK: Burst = Burst {
     lowest: 120.0,
     highest: 1500.0,
     fade: Micros(60_000),
@@ -84,13 +85,14 @@ const KNOCK: Burst = Burst {
 /// `frequency` at `rate`: [`KNOCK`], over its first 30 ms `level` dB
 /// below the first 0.3 s of `sound`. The noise differs from pitch to
 /// pitch and from seed to seed; at seed 0 it is Tontreffer's, which has
-/// no seed.
-fn add_knock(sound: &mut [f64], frequency: f64, seed: u64, rate: u32, level: f64) {
+/// no seed. Returns the noise's gain.
+fn add_knock(sound: &mut [f64], frequency: f64, seed: u64, rate: u32, level: f64) -> f64 {
     // parity: 30
     let (noise, gain) = KNOCK.noise(sound, frequency, seed, rate, level);
     for (value, &knock) in sound.iter_mut().zip(&noise) {
         *value += gain * knock;
     }
+    gain
 }
 
 /// Second-order all-pass at `hz` with quality `q`: every frequency

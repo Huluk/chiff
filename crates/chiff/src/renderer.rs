@@ -38,7 +38,7 @@ pub struct Samples {
 /// The longest a [`Sound::Release`] is on any instrument, and so the
 /// longest a plan with [`crate::NoteEnd::Release`] sounds past the last note
 /// let go.
-pub const MAX_RELEASE: Micros = Micros(800_000);
+pub const MAX_RELEASE: Micros = Micros(2_000_000);
 
 /// The longest note.
 const MAX_NOTE: Micros = Micros(20_000_000);
@@ -346,7 +346,11 @@ impl Renderer {
             },
             Sound::Release(note) => {
                 self.check_release(note)?;
-                Ok(harpsichord::release::render(
+                let render = match note.instrument {
+                    Instrument::Piano(_) => piano::release::render,
+                    _ => harpsichord::release::render,
+                };
+                Ok(render(
                     note.hz,
                     note.length,
                     note.seed,

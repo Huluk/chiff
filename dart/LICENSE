@@ -50,7 +50,12 @@ Recordings that values in chiff were fitted to.
   the knock of the action, fitted in Tontreffer to the Steinway B of the
   University of Iowa Musical Instrument Samples, Lawrence Fritts,
   Electronic Music Studios, University of Iowa, free to use without
-  restrictions, <https://theremin.music.uiowa.edu/MIS.html>.
+  restrictions, <https://theremin.music.uiowa.edu/MIS.html>; the damping
+  of the strings let go, the highest key with a damper and the noise of
+  the action falling back, fitted in chiff to the releases of the
+  Steinway B, the Kawai grand and (the noise alone) the Knight upright of
+  the Versilian Community Sample Library, Versilian Studios LLC, CC0,
+  <https://github.com/sgossner/VCSL>.
 - Guitar (`crates/chiff/src/instrument/guitar/mod.rs`), fitted in
   Tontreffer:
   - the steel strings' decays, losses, softening, strike points and

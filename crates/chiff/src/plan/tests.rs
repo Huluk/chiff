@@ -1334,6 +1334,26 @@ fn releases_the_notes_of_a_harmony_and_a_note_alone() {
     );
 }
 
+/// The piano's notes are let go as the harpsichord's, a key without a
+/// damper ringing on up to its next stroke.
+#[test]
+fn releases_the_notes_of_a_piano() {
+    let events = vec![note(60, 0, 300), note(96, 300, 300), note(96, 1300, 300)];
+    let track = Track::new(piano(), Style::Harmony(Lead::Highest), events);
+    let plan = session().plan(&track.note_end(NoteEnd::Release)).unwrap();
+    assert_eq!(
+        sounds(&plan),
+        [
+            (0, 300, 0, false),
+            (300, 300, 0, true),
+            (300, 300, 0, false),
+            (600, 700, 10, true),
+            (1300, 300, 0, false),
+            (1600, 2000, 0, true),
+        ]
+    );
+}
+
 /// A new stroke on a key ends the note before it even where its pitch is
 /// another and there is no time for a release.
 #[test]
@@ -1393,7 +1413,6 @@ fn keeps_releases_within_the_track_and_the_longest_clip() {
 fn keeps_the_fade_where_there_is_no_release() {
     for instrument in [
         Instrument::PlainTone(PlainTone::default()),
-        piano(),
         Instrument::Harp(Harp::default()),
         guitar(),
         Instrument::Flute(Flute::default()),

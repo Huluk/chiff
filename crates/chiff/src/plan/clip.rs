@@ -6,7 +6,7 @@ use crate::error::Error;
 use crate::instrument::{
     FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, revision,
 };
-use crate::instrument::{flute, harpsichord};
+use crate::instrument::{flute, harpsichord, piano};
 use crate::renderer::{Renderer, Samples};
 use crate::sound::{Direction, Note, Onset, Sound, Spread};
 use crate::synth::render_rate;
@@ -272,7 +272,10 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
         Sound::Note(note) => (note.instrument.kind(), note.length),
         Sound::Chord(chord) => (chord.instrument.kind(), chord.length),
         Sound::Release(note) => {
-            let length = harpsichord::release::length(note.hz);
+            let length = match note.instrument {
+                Instrument::Piano(_) => piano::release::length(note.hz),
+                _ => harpsichord::release::length(note.hz),
+            };
             return samples_for(length, sample_rate).max(0) as usize;
         }
         _ => unreachable!("a clip is a note, a release or a chord"),

@@ -40,9 +40,11 @@ A `Sound` is one of five:
   (`Hit::length_of`). Not in the first version
   ([roadmap](roadmap.md#later-versions)).
 - `Release`: what sounds of a note from its length on, when it is let go
-  there: the harpsichord's strings damped, its jacks falling back. It goes
+  there: the harpsichord's or the piano's strings damped, the jacks or the
+  action falling back. It goes
   on from the very sample the same note, held longer, stands at
-  ([harpsichord](instruments/harpsichord.md#release)).
+  ([harpsichord](instruments/harpsichord.md#release),
+  [piano](instruments/piano.md#release)).
 
 How runs are joined and chords spread is in
 [articulation](articulation.md). Each instrument's page in
@@ -110,7 +112,7 @@ to ring, its breath blown. The sound rings past it by the instrument's
 release where it has one, and the samples are longer by that tail. Only
 the flute's breath and a voice's room among others have one; every
 other instrument ends at the length, its sound faded out within it (what
-follows a harpsichord's note let go is a sound of its own,
+follows a harpsichord's or a piano's note let go is a sound of its own,
 `Sound::Release`):
 
 | Instrument | At the end of its length |

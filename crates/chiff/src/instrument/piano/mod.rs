@@ -4,11 +4,13 @@
 //! unison ring along, and the force on the bridge drives a soundboard.
 
 mod body;
+pub(crate) mod release;
 
 use self::body::{shape_body, soundboard};
 use crate::math::{self, note_of};
 use crate::renderer::Scratch;
 use crate::synth::additive::{INAUDIBLE, finish_tone};
+use crate::synth::body::Soundboard;
 use crate::synth::curve::{Curve, curve_at};
 use crate::synth::double_rate;
 use crate::synth::loudness::with_note_loudness;
@@ -76,42 +78,71 @@ fn synthesize_piano(
     seed: u64,
     out: &mut Vec<f32>,
 ) {
-    let rate = render_rate(sample_rate);
-    let damping = |hz: f64| 4e-8 * hz * hz;
-    let string = piano_string(frequency, &damping);
-    let hammer = Hammer::at(frequency);
-    let soundboard = soundboard(rate);
-    let untuned = unison_modes(&string, frequency, rate, 0.0, None);
-    let (_, power) = strike(&string, &hammer, sample_rate, rate, 0.0);
-    let first = &untuned[0];
-    let heard: Vec<f64> = (0..first.len())
-        .map(|k| power[k] * math::pow(soundboard.gain_at(first.hz[k]), 2.0))
-        .collect();
-    let tuning = -sharpness_cents(&untuned, &heard, rate);
-    // parity: 9
-    let loudest = heard[1..].iter().fold(heard[0], |a, &b| math::max(a, b));
-    let keep = |n: u32| {
-        let n = n as usize;
-        n <= heard.len() && heard[n - 1] > loudest * INAUDIBLE * INAUDIBLE
-    };
-    let mut strings = unison_modes(&string, frequency, rate, tuning, Some(&keep));
-    for s in &mut strings {
-        soundboard.even(s);
-    }
-    let (force, _) = strike(&string, &hammer, sample_rate, rate, tuning);
-    let mut bridge = vec![0.0; samples_for(duration, rate) as usize];
-    for s in &strings {
-        s.ring(&force, &mut bridge);
-    }
-    let mut sound = soundboard.radiate(&bridge);
-    shape_body(&mut sound, frequency, seed, rate);
+    let struck = Struck::of(frequency, sample_rate);
+    let (sound, _) = struck.sound(frequency, duration, seed);
     // parity: 12
-    let mut sound = if rate == sample_rate {
+    let mut sound = if struck.rate == sample_rate {
         sound
     } else {
         double_rate(&sound)
     };
     finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+}
+
+/// The strings of a note on their soundboard, rendered at `rate`, and the
+/// force of the hammer on them.
+struct Struck {
+    rate: u32,
+    soundboard: Soundboard,
+    strings: Vec<Modes>,
+    force: Vec<f64>,
+}
+
+impl Struck {
+    /// Those of the note at `frequency`, tuned to it.
+    fn of(frequency: f64, sample_rate: u32) -> Struck {
+        let rate = render_rate(sample_rate);
+        let damping = |hz: f64| 4e-8 * hz * hz;
+        let string = piano_string(frequency, &damping);
+        let hammer = Hammer::at(frequency);
+        let soundboard = soundboard(rate);
+        let untuned = unison_modes(&string, frequency, rate, 0.0, None);
+        let (_, power) = strike(&string, &hammer, sample_rate, rate, 0.0);
+        let first = &untuned[0];
+        let heard: Vec<f64> = (0..first.len())
+            .map(|k| power[k] * math::pow(soundboard.gain_at(first.hz[k]), 2.0))
+            .collect();
+        let tuning = -sharpness_cents(&untuned, &heard, rate);
+        // parity: 9
+        let loudest = heard[1..].iter().fold(heard[0], |a, &b| math::max(a, b));
+        let keep = |n: u32| {
+            let n = n as usize;
+            n <= heard.len() && heard[n - 1] > loudest * INAUDIBLE * INAUDIBLE
+        };
+        let mut strings = unison_modes(&string, frequency, rate, tuning, Some(&keep));
+        for s in &mut strings {
+            soundboard.even(s);
+        }
+        let (force, _) = strike(&string, &hammer, sample_rate, rate, tuning);
+        Struck {
+            rate,
+            soundboard,
+            strings,
+            force,
+        }
+    }
+
+    /// The note held `duration`, at its [`Struck::rate`], before its fade
+    /// and its level, and the gain of its knock.
+    fn sound(&self, frequency: f64, duration: Micros, seed: u64) -> (Vec<f64>, f64) {
+        let mut bridge = vec![0.0; samples_for(duration, self.rate) as usize];
+        for s in &self.strings {
+            s.ring(&self.force, &mut bridge);
+        }
+        let mut sound = self.soundboard.radiate(&bridge);
+        let knock = shape_body(&mut sound, frequency, seed, self.rate);
+        (sound, knock)
+    }
 }
 
 /// The struck string's modes and those of the other strings of its
