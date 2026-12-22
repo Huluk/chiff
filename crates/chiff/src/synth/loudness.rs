@@ -66,40 +66,19 @@ fn lufs(mean_square: f64) -> f64 {
 
 /// [`loudest_of`] of `x`, already weighted.
 fn weighted_loudest(x: &[f64], rate: u32) -> f64 {
-    // parity: 10
     let rate = f64::from(rate);
     let block = x.len().min((0.4 * rate).round() as usize);
     let step = (0.1 * rate).round() as usize;
-    let blocks = if block == 4 * step {
-        sliced(x, step)
-    } else {
-        let mut blocks = Vec::new();
-        let mut from = 0;
-        while from + block <= x.len() {
-            blocks.push(energy(x, from, from + block) / block as f64);
-            from += step;
-        }
-        blocks
-    };
+    let mut blocks = Vec::new();
+    let mut from = 0;
+    while from + block <= x.len() {
+        blocks.push(energy(x, from, from + block) / block as f64);
+        from += step;
+    }
     match blocks.split_first() {
         None => f64::NAN,
         Some((&first, rest)) => lufs(rest.iter().fold(first, |m, &b| math::max(m, b))),
     }
-}
-
-/// Mean squares of the blocks of four slices of `step` samples of `x`, one
-/// block starting at each slice: each slice summed once.
-fn sliced(x: &[f64], step: usize) -> Vec<f64> {
-    let mut slices = Vec::new();
-    let mut from = 0;
-    while from + step <= x.len() {
-        slices.push(energy(x, from, from + step));
-        from += step;
-    }
-    slices
-        .windows(4)
-        .map(|s| (s[0] + s[1] + s[2] + s[3]) / (4 * step) as f64)
-        .collect()
 }
 
 /// The sum of the squares of `x` from `from` to `to`.
@@ -176,8 +155,8 @@ mod tests {
         assert_eq!(checked, 1);
     }
 
-    /// As `weights_as_dart`: in four slices of 100 ms at 44.1 kHz, in
-    /// blocks of 400 ms at 11.025 kHz.
+    /// As `weights_as_dart`, at 44.1 kHz, where Dart sums four slices of
+    /// 100 ms, and at 11.025 kHz, where it sums blocks of 400 ms.
     #[test]
     fn finds_the_loudest_as_dart() {
         let mut checked = 0;
