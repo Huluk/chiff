@@ -240,8 +240,9 @@ The rules of this version:
   their crossfade, goes on as the clip of its own attack (`goes_on`)
   over 50 ms from 500 ms. A slurred note is read from a rising zero
   crossing within a period of its entry (`Skip::RisingFrom`), rising in
-  by a glide while the note before fades out; one that goes on is read
-  from its entry itself (`Skip::At`). A note fades out over 50 ms where it ends.
+  by a glide while the note before fades out, also one that goes on:
+  the crossing is found in its start going on as the clip of its own
+  attack. A note fades out over 50 ms where it ends.
 - A melody on the organ follows the rules of its runs, the same code
   (`organ::run::plan`): a gap between notes is a rest; with
   `OrganTouch::Legato` a note is held 80 ms into the next of another
@@ -358,9 +359,7 @@ A melody on the flute or the clarinet mixed by the formula is level 1's
 - on the flute, where a note of its own attack sounds to within 80 ms
   of the length the run renders it for (1.6 s, a longer one in whole
   seconds), and below 65 Hz: the planner renders the flute for a note's
-  length (see "Longer renders of an id");
-- where a slurred note goes on: the run reads it from a zero crossing,
-  the plan from its entry, up to a period earlier.
+  length (see "Longer renders of an id").
 
 The peak limit of the first deviation above holds here too.
 

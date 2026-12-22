@@ -3,7 +3,7 @@
 //! melodies, the clips and their placements.
 
 use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
-use crate::plan::mix::span;
+use crate::plan::mix::{self, span};
 use crate::{
     Clarinet, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord,
     Instrument, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip, Sound, Style, Track,
@@ -245,6 +245,7 @@ fn plans_melodies_as_tontreffer() {
             .unwrap()
             .a4(double(head[3]));
         let plan = session.plan(&track).unwrap();
+        let mut renderer = session.renderer();
         let placements = plan.placements();
         if let Some(ends) = body.iter().find(|l| l[0] == "ends") {
             assert_eq!(plan.samples(), int(ends[1]) as u64, "{name}: length");
@@ -288,7 +289,7 @@ fn plans_melodies_as_tontreffer() {
                     })
                     .collect(),
             };
-            let mut skip = match want[10].split_once(':') {
+            let skip = match want[10].split_once(':') {
                 Some((from, within)) => Skip::RisingFrom {
                     from: int(from) as usize,
                     within: int(within) as usize,
@@ -315,11 +316,20 @@ fn plans_melodies_as_tontreffer() {
                     ((hz(got.clip).0, true), hz(got.clip).0),
                     "{name}: note {k} goes on as its own attack"
                 );
-                // Open: the app reads a slurred note going on from where its
-                // entry rises through 0, chiff from the entry's `from`.
-                if let Skip::RisingFrom { from, .. } = skip {
-                    skip = Skip::At(from);
-                }
+            }
+            if let (true, Skip::RisingFrom { .. }) = (BIT_EXACT, got.skip) {
+                let mut render =
+                    |clip: usize| renderer.render_clip(&plan.clips()[clip]).unwrap().samples;
+                let start = render(got.clip);
+                let read = match got.goes_on {
+                    Some(on) => mix::going_on(&start, &render(on.clip), on),
+                    None => start,
+                };
+                assert_eq!(
+                    got.skip.resolve(&read),
+                    int(want[6]) as usize,
+                    "{name}: note {k} read from"
+                );
             }
             let got_glides: Vec<_> = got.glides.iter().map(|g| (g.at, g.over)).collect();
             let want_glides: Vec<_> = glides.iter().map(|g| (g.0, g.1)).collect();

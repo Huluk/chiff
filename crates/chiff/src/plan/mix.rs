@@ -53,7 +53,7 @@ pub fn span(
 }
 
 /// `start` going on as `then` by `on`, as long as `then`.
-fn going_on(start: &[f32], then: &[f32], on: GoesOn) -> Vec<f32> {
+pub(crate) fn going_on(start: &[f32], then: &[f32], on: GoesOn) -> Vec<f32> {
     (0..then.len())
         .map(|i| {
             let w = if i < on.from {
