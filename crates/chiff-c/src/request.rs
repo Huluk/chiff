@@ -296,6 +296,7 @@ enum OrganTouchJson {
     #[default]
     Legato,
     Detached,
+    Articulated,
 }
 
 #[derive(Deserialize)]
@@ -590,6 +591,7 @@ impl From<InstrumentJson> for Instrument {
                         .touch(match organ.touch {
                             OrganTouchJson::Legato => OrganTouch::Legato,
                             OrganTouchJson::Detached => OrganTouch::Detached,
+                            OrganTouchJson::Articulated => OrganTouch::Articulated,
                         }),
                 )
             }
@@ -1006,6 +1008,10 @@ mod tests {
         assert_eq!(
             organ(r#""registration": [], "touch": "legato""#),
             Instrument::Organ(Organ::default().registration(Registration::new(&[])))
+        );
+        assert_eq!(
+            organ(r#""touch": "articulated""#),
+            Instrument::Organ(Organ::default().touch(OrganTouch::Articulated))
         );
     }
 

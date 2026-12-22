@@ -181,7 +181,7 @@ flute_sound = "blend" | {"only": flute_kind}
 flute_kind = "bass" | "alto" | "concert" | "piccolo"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
-touch      = "legato" | "detached"
+touch      = "legato" | "detached" | "articulated"
 singer     = {"base": "male" | "female",
               "formant_scale"?: number = 1, "f2_scale"?: number = 1,
               "closing"?: number = the base's, "tilt_db"?: number = 0,
@@ -213,6 +213,9 @@ key        = an integer from 0 to 127
 - An organ's registration is the set of its stops: a stop listed twice
   counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
+  Its touch `"articulated"` is a harmony's: a run of it is
+  `CHIFF_ERROR_UNSUPPORTED`, as is a chord or a hit of an organ of
+  any touch.
 - A note's or a step's `key` (unstable) is the written key pressed, a
   MIDI note number, as `Note::key` in Rust: only the organ reads it
   ([its page](instruments/organ.md#keys)). `null` or left out, the
@@ -334,12 +337,13 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "gain_db"?: number = 0, "tempo_factor"?: number = 1,
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null}
-style      = "single" | "melody" | "part" | "strums"
+style      = "single" | "melody" | "strums"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
 event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                        "gain_db"?: number = 0,
-                       "weight"?: number | null = null, "join"?: join = "auto"}}
+                       "weight"?: number | null = null, "join"?: join = "auto",
+                       "hand"?: "upper" | "lower" = "upper"}}
            | {"chord": {"pitches": [pitch, ...], "start": micros,
                         "length": micros, "gain_db"?: number = 0,
                         "weight"?: number | null = null,
@@ -362,10 +366,11 @@ fade       = {"from": u64, "over": u64}
 ```
 
 `instrument`, `join`, `accent`, `direction`, `spread`, `key` and
-`micros` are the request's. A style the planner does not plan yet
-(`harmony`) and a track on the voice are read, then refused when
-planned (`CHIFF_ERROR_UNSUPPORTED`). Numbers in the plans are written
+`micros` are the request's. A note's `hand` is `TrackNote::hand`,
+read in a harmony alone. A track on the voice is read, then refused
+when planned (`CHIFF_ERROR_UNSUPPORTED`), as a melody on an organ of
+touch `"articulated"`. Numbers in the plans are written
 shortest round-trip, so a reader that rounds correctly reads them back
 exactly. Fields may be added to the plans' objects; one added to a
 placement defaults to what leaves the formula as it is.
-`crates/chiff-c/fixtures/piece.json` is a piece of four tracks.
+`crates/chiff-c/fixtures/piece.json` is a piece of five tracks.

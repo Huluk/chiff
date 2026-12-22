@@ -95,13 +95,13 @@ codes! {
     /// An event's `weight` not in 0..=1.
     CHIFF_ERROR_INVALID_WEIGHT = 26,
     /// An event the track's style does not take: a chord or an overlap in
-    /// a melody or a part, a second event of a single.
+    /// a melody, a second event of a single.
     CHIFF_ERROR_INVALID_EVENT = 27,
     /// A track or a clip past the plans' count.
     CHIFF_ERROR_INVALID_INDEX = 28,
     /// A buffer not of the clip's samples.
     CHIFF_ERROR_INVALID_BUFFER = 29,
-    /// A part's `tempo_factor` not finite, or not above 0.
+    /// A harmony's `tempo_factor` not finite, or not above 0.
     CHIFF_ERROR_INVALID_TEMPO_FACTOR = 30,
 }
 

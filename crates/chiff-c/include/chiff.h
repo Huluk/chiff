@@ -71,13 +71,13 @@ extern "C" {
 /* An event's weight not in 0 to 1. */
 #define CHIFF_ERROR_INVALID_WEIGHT 26
 /* An event the track's style does not take: a chord or an overlap in a
- * melody or a part, a second event of a single. */
+ * melody, a second event of a single. */
 #define CHIFF_ERROR_INVALID_EVENT 27
 /* A track or a clip past the plans' count. */
 #define CHIFF_ERROR_INVALID_INDEX 28
 /* A buffer not of the clip's samples. */
 #define CHIFF_ERROR_INVALID_BUFFER 29
-/* A part's tempo_factor not finite, or not above 0. */
+/* A harmony's tempo_factor not finite, or not above 0. */
 #define CHIFF_ERROR_INVALID_TEMPO_FACTOR 30
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
