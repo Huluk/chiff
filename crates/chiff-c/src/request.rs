@@ -15,6 +15,7 @@ use chiff::{
     Strength, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 use serde::{Deserialize, Deserializer};
+use std::fmt;
 
 /// A sound to render; with `start_only`, a note of which only the start
 /// is rendered.
@@ -23,14 +24,40 @@ pub(crate) struct Request {
     pub(crate) start_only: bool,
 }
 
+/// Why a request could not be read: JSON not of its shape, or a key
+/// beyond what `Note::key` holds, of a note (`None`) or of a run's
+/// step at `at`.
+#[derive(Debug)]
+pub(crate) enum ReadError {
+    Json(serde_json::Error),
+    Key { key: i64, at: Option<usize> },
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadError::Json(error) => error.fmt(f),
+            ReadError::Key { key, at: None } => write!(f, "key {key} outside 0..=127"),
+            ReadError::Key { key, at: Some(at) } => {
+                write!(f, "key {key} outside 0..=127 at {at}")
+            }
+        }
+    }
+}
+
 /// Reads a sound from its JSON request.
-pub(crate) fn parse(json: &str) -> Result<Request, serde_json::Error> {
-    let sound = serde_json::from_str::<SoundJson>(json)?;
+pub(crate) fn parse(json: &str) -> Result<Request, ReadError> {
+    let sound = serde_json::from_str::<SoundJson>(json).map_err(ReadError::Json)?;
     let start_only = matches!(&sound, SoundJson::Note(note) if note.start_only);
     Ok(Request {
-        sound: sound.into(),
+        sound: sound.try_into()?,
         start_only,
     })
+}
+
+fn narrow(key: Option<i64>, at: Option<usize>) -> Result<Option<u8>, ReadError> {
+    key.map(|key| u8::try_from(key).map_err(|_| ReadError::Key { key, at }))
+        .transpose()
 }
 
 #[derive(Deserialize)]
@@ -52,6 +79,8 @@ struct NoteJson {
     seed: u64,
     #[serde(default)]
     onset: OnsetJson,
+    #[serde(default)]
+    key: Option<i64>,
     /// Undocumented, outside the promises of the interface: renders only
     /// the start of a flute's or a clarinet's note, as Tontreffer caches
     /// it (`chiff::Renderer::__render_start`).
@@ -95,6 +124,8 @@ struct StepNoteJson {
     join: JoinJson,
     #[serde(default)]
     phone: Option<PhoneJson>,
+    #[serde(default)]
+    key: Option<i64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -387,18 +418,26 @@ struct VoicePreviewJson {
     high_band: Option<bool>,
 }
 
-impl From<SoundJson> for Sound {
-    fn from(sound: SoundJson) -> Sound {
-        match sound {
-            SoundJson::Note(note) => Sound::Note(
-                Note::new(note.instrument.into(), note.hz, Micros(note.length))
-                    .seed(note.seed)
-                    .onset(note.onset.into()),
-            ),
+impl TryFrom<SoundJson> for Sound {
+    type Error = ReadError;
+
+    fn try_from(sound: SoundJson) -> Result<Sound, ReadError> {
+        Ok(match sound {
+            SoundJson::Note(json) => {
+                let mut note = Note::new(json.instrument.into(), json.hz, Micros(json.length))
+                    .seed(json.seed)
+                    .onset(json.onset.into());
+                note.key = narrow(json.key, None)?;
+                Sound::Note(note)
+            }
             SoundJson::Run(run) => Sound::Run(
                 Run::new(
                     run.instrument.into(),
-                    run.steps.into_iter().map(Step::from).collect(),
+                    run.steps
+                        .into_iter()
+                        .enumerate()
+                        .map(|(at, step)| step.read(at))
+                        .collect::<Result<_, _>>()?,
                 )
                 .seed(run.seed),
             ),
@@ -420,7 +459,7 @@ impl From<SoundJson> for Sound {
                     })
                     .seed(hit.seed),
             ),
-        }
+        })
     }
 }
 
@@ -433,20 +472,26 @@ impl From<OnsetJson> for Onset {
     }
 }
 
-impl From<StepJson> for Step {
-    fn from(step: StepJson) -> Step {
-        match step {
-            StepJson::Note(note) => match note.phone {
-                Some(phone) => Step::sung(
-                    note.hz,
-                    Micros(note.length),
-                    note.join.into(),
-                    Phone::from(phone),
-                ),
-                None => Step::joined(note.hz, Micros(note.length), note.join.into()),
-            },
+impl StepJson {
+    fn read(self, at: usize) -> Result<Step, ReadError> {
+        Ok(match self {
+            StepJson::Note(note) => {
+                let step = match note.phone {
+                    Some(phone) => Step::sung(
+                        note.hz,
+                        Micros(note.length),
+                        note.join.into(),
+                        Phone::from(phone),
+                    ),
+                    None => Step::joined(note.hz, Micros(note.length), note.join.into()),
+                };
+                match narrow(note.key, Some(at))? {
+                    Some(key) => step.key(key),
+                    None => step,
+                }
+            }
             StepJson::Rest(length) => Step::rest(Micros(length)),
-        }
+        })
     }
 }
 
@@ -633,7 +678,7 @@ mod tests {
     use super::*;
 
     /// The sound of a request; `start_only` is checked in `lib.rs`.
-    fn parse(json: &str) -> Result<Sound, serde_json::Error> {
+    fn parse(json: &str) -> Result<Sound, ReadError> {
         super::parse(json).map(|request| request.sound)
     }
 
@@ -651,7 +696,7 @@ mod tests {
             (
                 r#"{"note": {"instrument": {"flute": {"sound": {"only": "alto"}}}, "hz": 0.1,
                     "length": 1, "seed": 18446744073709551615,
-                    "onset": {"tongued": {"attack_fraction": 0.3}}}}"#,
+                    "onset": {"tongued": {"attack_fraction": 0.3}}, "key": 79}}"#,
                 Sound::Note(
                     Note::new(
                         Instrument::Flute(
@@ -663,14 +708,15 @@ mod tests {
                     .seed(u64::MAX)
                     .onset(Onset::Tongued {
                         attack_fraction: 0.3,
-                    }),
+                    })
+                    .key(79),
                 ),
             ),
             (
                 r#"{"run": {"instrument": {"clarinet": {}}, "seed": 7, "steps": [
                     {"note": {"hz": 220, "length": 100000}},
                     {"rest": 20000},
-                    {"note": {"hz": 330, "length": 100000, "join": "slur"}},
+                    {"note": {"hz": 330, "length": 100000, "join": "slur", "key": 127}},
                     {"note": {"hz": 440, "length": 100000,
                               "join": {"onset": "natural"}}}]}}"#,
                 Sound::Run(
@@ -679,7 +725,7 @@ mod tests {
                         vec![
                             Step::note(220.0, Micros(100_000)),
                             Step::rest(Micros(20_000)),
-                            Step::joined(330.0, Micros(100_000), Join::Slur),
+                            Step::joined(330.0, Micros(100_000), Join::Slur).key(127),
                             Step::joined(440.0, Micros(100_000), Join::Onset(Onset::Natural)),
                         ],
                     )

@@ -62,8 +62,9 @@ first release; the licences its libraries carry are in its
 variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
-([unstable](instruments/voice.md) while it is still being tuned); their
-numbers are reserved, but what they refuse may change in any release.
+([unstable](instruments/voice.md) while it is still being tuned), and
+21, the key's; their numbers are reserved, but what they refuse may
+change in any release.
 
 | Code | Name | Meaning |
 |---|---|---|
@@ -88,6 +89,7 @@ numbers are reserved, but what they refuse may change in any release.
 | 18 | `CHIFF_ERROR_INVALID_SINGER` | [`InvalidSinger`](errors.md#invalidsinger) |
 | 19 | `CHIFF_ERROR_INVALID_VOWEL` | [`InvalidVowel`](errors.md#invalidvowel) |
 | 20 | `CHIFF_ERROR_INVALID_APPROACH` | [`InvalidApproach`](errors.md#invalidapproach) |
+| 21 | `CHIFF_ERROR_INVALID_KEY` | [`InvalidKey`](errors.md#invalidkey) |
 
 The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
 `chiff` knows nothing of C.
@@ -122,12 +124,13 @@ marks the fields that also take `null` for none.
 ```text
 sound      = {"note": note} | {"run": run} | {"chord": chord} | {"hit": hit}
 note       = {"instrument": instrument, "hz": number, "length": micros,
-              "seed"?: u64 = 0, "onset"?: onset = "natural"}
+              "seed"?: u64 = 0, "onset"?: onset = "natural",
+              "key"?: key | null = null}
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
 run        = {"instrument": instrument, "steps": [step, ...],
               "seed"?: u64 = 0}
 step       = {"note": {"hz": number, "length": micros, "join"?: join = "auto",
-                      "phone"?: phone | null = null}}
+                      "phone"?: phone | null = null, "key"?: key | null = null}}
            | {"rest": micros}
 join       = "auto" | "slur" | {"onset": onset}
 chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
@@ -177,6 +180,7 @@ bool       = true | false
 micros     = an integer: whole microseconds (i64)
 number     = a JSON number, read to the nearest f64 (exact round trip)
 u64        = an integer from 0 to 2^64 - 1
+key        = an integer from 0 to 255; above 127 refused when rendering
 ```
 
 - The instrument key is `plain_tone`, as the Rust type `PlainTone`
@@ -191,6 +195,15 @@ u64        = an integer from 0 to 2^64 - 1
 - An organ's registration is the set of its stops: a stop listed twice
   counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
+- A note's or a step's `key` (unstable) is the written key pressed, a
+  MIDI note number, as `Note::key` in Rust: only the organ reads it
+  ([its page](instruments/organ.md#keys)). `null` or left out, the
+  compass's edges and the ranks' break-back read the key nearest `hz`
+  at A4 = 440 Hz, the reeds' levels its place on that scale, fractions
+  included. A whole number outside 0 to 127 is `CHIFF_ERROR_INVALID_KEY`:
+  from 128 to 255 it is read, and refused when rendering; below 0 or above
+  255 (down to -2^63, up to 2^63 - 1), refused when read. Any other
+  number is `CHIFF_ERROR_BAD_JSON`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`); each field left out

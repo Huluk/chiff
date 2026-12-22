@@ -71,7 +71,7 @@ pub(crate) fn render(
             Step::Note(note) => (
                 Some(Pressed {
                     hz: note.hz,
-                    key: key_of(note.hz),
+                    key: key_of(note.hz, note.key),
                 }),
                 note.length,
             ),

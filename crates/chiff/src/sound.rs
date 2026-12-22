@@ -33,6 +33,18 @@ pub struct Note {
     pub length: Micros,
     pub seed: u64,
     pub onset: Onset,
+    /// The written key pressed, a MIDI note number (60 is C4), whatever
+    /// pitch it is tuned to, in a Scala tuning too; `None`: the compass's
+    /// edges and the ranks' break-back read the key nearest `hz` on the
+    /// A4 = 440 Hz scale, the reeds' levels its place on that scale,
+    /// fractions included. Only the organ reads it, for what its
+    /// builder chose by key: its compass's edges, its ranks' break-back and
+    /// its reeds' levels ([`crate::Organ`]); its pitch and the rest of its
+    /// voicing follow `hz`, which the key is not checked against. Other
+    /// instruments ignore it. A key above 127 is [`Error::InvalidKey`].
+    /// **Unstable**: what it changes may change in any release until
+    /// Tontreffer sends it.
+    pub key: Option<u8>,
 }
 
 impl Note {
@@ -45,6 +57,7 @@ impl Note {
             length,
             seed: 0,
             onset: Onset::Natural,
+            key: None,
         }
     }
 
@@ -54,6 +67,14 @@ impl Note {
 
     pub fn onset(self, onset: Onset) -> Note {
         Note { onset, ..self }
+    }
+
+    /// The note played on `key`, [`Note::key`].
+    pub fn key(self, key: u8) -> Note {
+        Note {
+            key: Some(key),
+            ..self
+        }
     }
 }
 
@@ -117,6 +138,8 @@ pub struct StepNote {
     /// [`Error::Unsupported`] `{ .., Phone }`, as is `Some` on any
     /// other instrument.
     pub phone: Option<Phone>,
+    /// As [`Note::key`].
+    pub key: Option<u8>,
 }
 
 impl Step {
@@ -131,6 +154,7 @@ impl Step {
             length,
             join,
             phone: None,
+            key: None,
         })
     }
 
@@ -141,11 +165,24 @@ impl Step {
             length,
             join,
             phone: Some(phone.into()),
+            key: None,
         })
     }
 
     pub fn rest(length: Micros) -> Step {
         Step::Rest(length)
+    }
+
+    /// A note played on `key`, [`StepNote::key`]. On a rest it does
+    /// nothing: the rest stays a rest, with no key.
+    pub fn key(self, key: u8) -> Step {
+        match self {
+            Step::Note(note) => Step::Note(StepNote {
+                key: Some(key),
+                ..note
+            }),
+            rest => rest,
+        }
     }
 }
 
@@ -371,7 +408,8 @@ mod tests {
                 hz: 440.0,
                 length: Micros(1),
                 join: Join::Slur,
-                phone: None
+                phone: None,
+                key: None
             })
         );
         assert_eq!(
@@ -380,10 +418,12 @@ mod tests {
                 hz: 440.0,
                 length: Micros(1),
                 join: Join::Auto,
-                phone: Some(Phone::Vowel(Vowel::O))
+                phone: Some(Phone::Vowel(Vowel::O)),
+                key: None
             })
         );
         assert_eq!(Step::rest(Micros(2)), Step::Rest(Micros(2)));
+        assert_eq!(Step::rest(Micros(2)).key(70), Step::Rest(Micros(2)));
         let spread = Spread::Offsets(vec![Micros(0), Micros(5)]);
         let chord = Chord::new(plain_tone, vec![220.0, 330.0], Micros(1))
             .accent(Accent::new(1, 3.0))

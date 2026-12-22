@@ -82,8 +82,8 @@ final class ChiffException implements Exception {
 }
 
 /// The failures `chiff_render` names, by their codes in chiff.h
-/// (`CHIFF_ERROR_` and the name in capitals). 18 to 20, the voice's, are
-/// unstable: what they refuse may change in any release.
+/// (`CHIFF_ERROR_` and the name in capitals). 18 to 20, the voice's, and
+/// 21, the key's, are unstable: what they refuse may change in any release.
 enum ChiffError {
   nullArgument(1),
   invalidData(2),
@@ -104,7 +104,8 @@ enum ChiffError {
   invalidRegistration(17),
   invalidSinger(18),
   invalidVowel(19),
-  invalidApproach(20);
+  invalidApproach(20),
+  invalidKey(21);
 
   final int code;
 
