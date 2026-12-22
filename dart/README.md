@@ -61,8 +61,10 @@ licence page.
 
 `LICENSE` holds the licences of every crate built into the library
 (chiff's MIT and NOTICE, chiff-organ's CC BY-SA 4.0, and the MIT texts of
-serde and the others) in the format Flutter shows on an app's licence
-page. It also names the crates that only run while the library is built
-(serde's derive macro and its dependencies), whose notices copies need
-not carry. `dart tool/licenses.dart` writes it; a test checks it is
-current, so it fails when `cargo tree`'s list of crates changes.
+serde and the others) and the credits of the values fitted to
+recordings (`CREDITS.md` of the workspace and of chiff-organ) in the
+format Flutter shows on an app's licence page. It also names the crates
+that only run while the library is built (serde's derive macro and its
+dependencies), whose notices copies need not carry. `dart tool/licenses.dart`
+writes it; a test checks it is current, so it fails when `cargo tree`'s list
+of crates changes.

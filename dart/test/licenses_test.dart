@@ -13,6 +13,14 @@ void main() {
     );
   });
 
+  test("LICENSE carries the credits of chiff's fitted values", () {
+    final sections = File('LICENSE').readAsStringSync().split('-' * 80);
+    expect(
+      sections.map((section) => section.trim()),
+      contains(allOf(startsWith('chiff\n\n# Credits\n'), contains('VocalSet'))),
+    );
+  });
+
   test('a repeated crate reads without cargo\'s (*) mark', () {
     expect(treeEntries('memchr v2.7.4|Unlicense OR MIT (*)'), [
       ['memchr', 'v2.7.4', 'Unlicense OR MIT'],
