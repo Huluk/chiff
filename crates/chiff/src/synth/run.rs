@@ -151,11 +151,11 @@ impl LineNote {
 /// out from `out_from` to `out_to`, where it stops, and the next sounding
 /// from `in_from`, fading in up to `in_to`.
 #[derive(Clone, Copy)]
-struct SlurJoin {
-    out_from: Micros,
-    out_to: Micros,
-    in_from: Micros,
-    in_to: Micros,
+pub(crate) struct SlurJoin {
+    pub(crate) out_from: Micros,
+    pub(crate) out_to: Micros,
+    pub(crate) in_from: Micros,
+    pub(crate) in_to: Micros,
 }
 
 /// A rendered note of a pitch, attack share and seed.
@@ -237,7 +237,12 @@ pub(crate) fn plan(
         })
         .collect();
     let joins: Vec<Option<SlurJoin>> = (0..notes.len())
-        .map(|k| slurred[k].then(|| slur_join(&notes[k - 1], &notes[k], articulation)))
+        .map(|k| {
+            slurred[k].then(|| {
+                let key = note_of(notes[k].hz).round() as i64;
+                slur_join(&notes[k - 1], &notes[k], key, articulation)
+            })
+        })
         .collect();
     let joined = |k: usize| (joins[k], joins.get(k + 1).copied().flatten());
     let ends = phrasing.ends(notes);
@@ -477,7 +482,7 @@ fn slurs(before: &LineNote, next: &LineNote, limit: Micros, touching: Micros) ->
 /// its length, as the nearest on a log scale of its tongued shares where
 /// it follows another `closely`, else of its phrase shares, as
 /// `articulation` has them.
-fn tongued_share(
+pub(crate) fn tongued_share(
     length: Micros,
     attack: Micros,
     closely: bool,
@@ -510,10 +515,14 @@ fn tongued_share(
 }
 
 /// Where `next` takes over from `before` in a slur, by the crossfade of
-/// `articulation` into its pitch, shortened where it would take more than
+/// `articulation` into the pitch of `key`, shortened where it would take more than
 /// [`SLUR_CROSSFADE_SHARE`] of either note.
-fn slur_join(before: &LineNote, next: &LineNote, articulation: &Articulation) -> SlurJoin {
-    let key = note_of(next.hz).round() as i64;
+pub(crate) fn slur_join(
+    before: &LineNote,
+    next: &LineNote,
+    key: i64,
+    articulation: &Articulation,
+) -> SlurJoin {
     let crossfades = articulation.slur_crossfades;
     let &(_, fade_out, fade_in, overlap) = crossfades
         .iter()

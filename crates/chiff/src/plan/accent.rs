@@ -80,6 +80,14 @@ pub(crate) fn stops(weight: f64, start: Micros, length: Micros, stops: Micros) -
     if weight >= 0.5 {
         return stops.min(end);
     }
+    stops.min(Micros(start.0.saturating_add(hold(weight, length).0)))
+}
+
+/// How long a note `length` long of `weight` below 0.5 is held on an
+/// instrument that accents by time (Tontreffer's `_agogicHold`): 82 % of
+/// its length on a beat, 65 % on its first subdivision, 58 % finer, at
+/// least 50 ms, never longer than it is.
+pub(crate) fn hold(weight: f64, length: Micros) -> Micros {
     let share = if weight >= BEAT {
         0.82
     } else if weight >= OFFBEAT {
@@ -88,12 +96,11 @@ pub(crate) fn stops(weight: f64, start: Micros, length: Micros, stops: Micros) -
         0.58
     };
     let cut = Micros((length.0 as f64 * share).round() as i64);
-    let held = if cut > MIN_HOLD {
+    if cut > MIN_HOLD {
         cut
     } else {
         length.min(MIN_HOLD)
-    };
-    stops.min(Micros(start.0.saturating_add(held.0)))
+    }
 }
 
 #[cfg(test)]
