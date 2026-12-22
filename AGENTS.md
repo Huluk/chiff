@@ -33,3 +33,6 @@
   `CHIFF_TUNE_DATA=$HOME/Documents/chiff/data`, a cache shared
   by all worktrees, so each corpus is downloaded once; without it the
   cache is `data/` in the worktree.
+- A tuning task that hands over listening files attaches the comparison
+  sheet of its reference against them (`chiff-tune compare`, see
+  `crates/chiff-tune/README.md`).

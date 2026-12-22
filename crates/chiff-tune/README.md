@@ -88,6 +88,46 @@ singer and split).
 Its choices (limits, adjustments by ear, fixed values, tolerances, data) are
 in `tuning/<x>/inputs.toml`, each with who set it and when.
 
+## Spectrograms and comparison sheets
+
+Pictures for tuning by eye, written as PNG; nothing is played.
+
+```sh
+cargo run -p chiff-tune --release -- spectrogram take.wav -o take.png --f0 track
+cargo run -p chiff-tune --release -- compare recording.wav render.wav \
+    chiff:female,53:1500 -o sheet.png --tsv bands.tsv --formants 507,1970,2820
+```
+
+An input is a WAV file or `chiff:INSTRUMENT[,NOTE …]`, rendered as chiff's
+example `render_wav` renders it (48 kHz, 100 ms of silence either side).
+Frequency runs from 50 Hz to 12 kHz on a log scale, a line at every C
+(`--a4` moves them); the level from 0 dB down 90 dB (`--range`, 1 to
+300), 0 dB at each input's loudest bin, or with `--absolute` at a
+full-scale sine (the level its bin reads; in the band and difference
+panels and the table, its power). The
+window is a 46.4 ms Hann, the hop 5 ms (`--window`, `--hop`, in ms).
+`--f0 HZ` marks the harmonics of a fixed pitch, `--f0 track` those of the
+pitch tracked in each input (`measure`'s track); `--harmonics N` how many
+(10), `--formants` marks given frequencies. Levels are drawn in
+matplotlib's viridis; `--colours` picks another map (`blue`, `grey`,
+`grey-inverted`, `magma`, `inferno`), the marks recoloured to stay
+readable on it.
+
+`compare` takes the reference first. It stacks a panel per input on the
+same axes and scale, then a panel per render of its level minus the
+reference's per third-octave band (`--bands octave`) over time, ±20 dB
+(`--difference`, 0.2 to 100); there each input's levels are against its
+overall level, so the panels show the spectrum's shape, not the gain
+(with `--absolute`, against a full-scale sine, so they show the gain too).
+It prints the average level per band of each input and each difference
+(`--tsv` writes them too). Inputs longer than the shortest are cropped to
+it from the start before they are analysed (the pitch track too); inputs
+of different rates are each analysed at their own rate with the same
+window and hop in seconds, not resampled. Both are said under the picture
+and in the printout, as is the start of the labels all inputs share,
+which is left out. `spectrogram` refuses `--bands`, `--difference` and
+`--tsv`.
+
 ## Known limits
 
 - A vibrato's depth reads about 0.62 of its true size at 5.5 Hz: the

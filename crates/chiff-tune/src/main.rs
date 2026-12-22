@@ -1,6 +1,7 @@
-//! `chiff-tune data …`: the data cache from the command line.
+//! `chiff-tune data …`: the data cache from the command line;
+//! `chiff-tune spectrogram …` and `compare …`: pictures of sound.
 
-use chiff_tune::{Result, Workspace, cache, fetch};
+use chiff_tune::{Result, Workspace, cache, fetch, spectrogram};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -8,13 +9,17 @@ const USAGE: &str = "usage: chiff-tune data where
        chiff-tune data status <corpus | manifest.tsv>
        chiff-tune data fetch <corpus | manifest.tsv>
        chiff-tune data adopt <corpus | manifest.tsv> <folder>
-       chiff-tune data scan <folder>";
+       chiff-tune data scan <folder>
+";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let ws = Workspace::here();
     let result: Result<bool> = match args[..] {
+        [command @ ("spectrogram" | "compare"), ref rest @ ..] => {
+            spectrogram::cli::run(command == "compare", rest).map(|()| true)
+        }
         ["data", "where"] => {
             println!("{}", ws.cache.root.display());
             Ok(true)
@@ -39,7 +44,7 @@ fn main() -> ExitCode {
             true
         }),
         _ => {
-            eprintln!("{USAGE}");
+            eprintln!("{USAGE}{}", spectrogram::cli::USAGE);
             return ExitCode::from(2);
         }
     };
