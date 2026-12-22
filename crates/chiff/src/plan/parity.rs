@@ -279,14 +279,9 @@ fn plans_melodies_as_tontreffer() {
             );
         }
         let places: Vec<_> = body.iter().filter(|l| l[0] == "place").collect();
-        // A tongued note going on is the app's one layer, its start
-        // crossfaded into its own attack's, and chiff's two placements of
-        // one start: its start fading out, its own fading in.
-        let mut placed = placements.iter().peekable();
-        for (k, want) in places.iter().enumerate() {
-            let mut got = placed.next().unwrap();
-            let mut level = double(want[5]);
-            let mut glides: Vec<_> = match want[9] {
+        for (k, (want, got)) in places.iter().zip(placements).enumerate() {
+            let level = double(want[5]);
+            let glides: Vec<_> = match want[9] {
                 "-" => Vec::new(),
                 glides => glides
                     .split(',')
@@ -303,27 +298,31 @@ fn plans_melodies_as_tontreffer() {
                 },
                 None => Skip::At(int(want[6]) as usize),
             };
-            let start_only = plan.clips()[got.clip].id().as_str().ends_with("-start-s0");
-            if let Some(own) = placed.next_if(|own| start_only && own.at == got.at) {
-                let entry = match skip {
-                    Skip::RisingFrom { from, .. } => from,
-                    Skip::At(_) => 0,
-                };
-                let (from, over) = (int(head[5]) - entry as i64, int(head[6]) as usize);
-                let start: Vec<_> = got.glides.iter().map(|g| (g.at, g.over, g.to)).collect();
-                glides.push((from, over, 0.0));
-                // Open: the app reads a slurred note going on from where its
-                // entry rises through 0, chiff both its placements from the
-                // entry's `from`.
-                if entry > 0 {
-                    skip = Skip::At(entry);
-                }
+            // A tongued note going on: the app's one layer of its start
+            // crossfaded into its own attack's, chiff's clip of the start
+            // going on as that of its own attack.
+            if let Some(on) = got.goes_on {
+                let start = plan.clips()[got.clip].samples() as i64;
+                let (from, over) = (int(head[5]), int(head[6]));
                 assert_eq!(
-                    (got.skip, got.count, got.fade_out, got.level, start),
-                    (skip, from as usize + over, 0, level, glides),
-                    "{name}: note {k} start"
+                    (on.from as i64, on.over as i64),
+                    (from, over.min(start - from)),
+                    "{name}: note {k} goes on"
                 );
-                (got, level, glides) = (own, 0.0, vec![(from, over, 1.0)]);
+                let hz = |clip: usize| match plan.clips()[clip].sound() {
+                    Sound::Note(note) => (note.hz.to_bits(), note.onset == Onset::Natural),
+                    _ => unreachable!(),
+                };
+                assert_eq!(
+                    (hz(on.clip), hz(got.clip).0),
+                    ((hz(got.clip).0, true), hz(got.clip).0),
+                    "{name}: note {k} goes on as its own attack"
+                );
+                // Open: the app reads a slurred note going on from where its
+                // entry rises through 0, chiff from the entry's `from`.
+                if let Skip::RisingFrom { from, .. } = skip {
+                    skip = Skip::At(from);
+                }
             }
             let got_glides: Vec<_> = got.glides.iter().map(|g| (g.at, g.over)).collect();
             let want_glides: Vec<_> = glides.iter().map(|g| (g.0, g.1)).collect();
@@ -349,7 +348,7 @@ fn plans_melodies_as_tontreffer() {
                 "{name}: note {k} gain, level and glides"
             );
         }
-        assert!(placed.next().is_none(), "{name}");
+        assert_eq!(placements.len(), places.len(), "{name}");
         cases += 1;
     }
     assert_eq!(cases, 26);

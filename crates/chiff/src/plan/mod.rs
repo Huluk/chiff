@@ -19,7 +19,7 @@ mod tuning;
 use core::ops::Range;
 
 pub use clip::{Clip, ClipId};
-pub use placement::{Glide, Placement, Skip, TrackFade};
+pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub use session::Session;
 pub use track::{Event, Lead, Pitch, Style, Track, TrackChord, TrackNote, Variation};
 pub use tuning::{Tuning, TuningTable};
@@ -45,8 +45,12 @@ const _: () = {
 ///
 /// ```text
 /// for p in placements, in order:
-///     s = p.skip.resolve(clip)
-///     n = min(p.count, len(clip) − s)
+///     c = clip, or where p.goes_on = g, for i in 0..len(then), then the
+///         clip g.clip, w = i < g.from ? 0
+///                        : i < g.from + g.over ? rise((i − g.from) / g.over) : 1:
+///         c[i] = f32(then[i] × w + (w < 1 ? clip[i] × (1 − w) : 0))
+///     s = p.skip.resolve(c)
+///     n = min(p.count, len(c) − s)
 ///     for j in 0..n:
 ///         left   = n − 1 − j
 ///         fading = left < p.fade_out ? rise(left / p.fade_out) : 1
@@ -55,7 +59,7 @@ const _: () = {
 ///             if j < g.at: break
 ///             level = j >= g.at + g.over ? g.to
 ///                   : level + (g.to − level) × rise((j − g.at) / g.over)
-///         out[p.at + j] = f32(out[p.at + j] + clip[s + j] × p.gain × level × fading)
+///         out[p.at + j] = f32(out[p.at + j] + c[s + j] × p.gain × level × fading)
 /// if fade = the track's fade:
 ///     for i from fade.from on:
 ///         left = fade.from + fade.over − i

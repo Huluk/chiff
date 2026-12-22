@@ -5,11 +5,15 @@ use crate::instrument::organ::{self, Organ};
 use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
 use crate::plan::accent;
 use crate::plan::clip::Clip;
-use crate::plan::placement::{Glide, Placement, Skip};
+use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{MAX_CLIP, coda, release, render_length};
 use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
+
+/// A clip, the clip it goes on as, if any, and a placement of them, their
+/// indices aside.
+pub(crate) type Placed = (Clip, Option<Clip>, Placement);
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
 /// written key, times, join, seed, linear gain (its accent's in it) and
@@ -57,7 +61,7 @@ pub(crate) fn plan(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
-) -> Vec<(Clip, Placement)> {
+) -> Vec<Placed> {
     let mut placed = match instrument {
         Instrument::Flute(f) => {
             let alone = flute::alone(f.sound);
@@ -84,10 +88,13 @@ pub(crate) fn plan(
         _ => notes
             .iter()
             .enumerate()
-            .map(|(k, _)| one_by_one(instrument, notes, k, track_gain, rate, ends))
+            .map(|(k, _)| {
+                let (clip, placement) = one_by_one(instrument, notes, k, track_gain, rate, ends);
+                (clip, None, placement)
+            })
             .collect(),
     };
-    placed.retain(|(_, p)| p.count > 0);
+    placed.retain(|(_, _, p)| p.count > 0);
     placed
 }
 
@@ -103,7 +110,7 @@ fn pipes(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
-) -> Vec<(Clip, Placement)> {
+) -> Vec<Placed> {
     let line: Vec<organ::run::OrganNote> = notes
         .iter()
         .map(|note| organ::run::OrganNote {
@@ -143,6 +150,7 @@ fn pipes(
             let count = usize::try_from(note.count).unwrap_or(0);
             (
                 clips[note.layer].clone(),
+                None,
                 Placement {
                     clip: 0,
                     at: u64::try_from(note.from).unwrap_or(0),
@@ -152,6 +160,7 @@ fn pipes(
                     level: 1.0,
                     glides: Vec::new(),
                     fade_out: usize::try_from(note.fade).unwrap_or(0).min(count),
+                    goes_on: None,
                 },
             )
         })
@@ -262,6 +271,7 @@ fn one_by_one(
             level: 1.0,
             glides: Vec::new(),
             fade_out: fade_out.min(count),
+            goes_on: None,
         },
     )
 }
@@ -269,8 +279,8 @@ fn one_by_one(
 /// A melody of a wind by the rules of its runs (`articulation`), each
 /// note a placement of its pitch at the attack it speaks with: a tongued
 /// one quicker than the instrument's own as its start alone, going on as
-/// the note of its own attack in a second placement where it sounds into
-/// their crossfade, the two crossfading by glides; a slurred one read from
+/// the note of its own attack where it sounds into their crossfade
+/// ([`GoesOn`]); a slurred one read from
 /// its entry, rising in, at a rising zero crossing within a period unless
 /// it goes on, the two then read from the same sample. The clarinet's
 /// notes of their own attack are rendered as long as its runs render
@@ -284,7 +294,7 @@ fn winds(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
-) -> Vec<(Clip, Placement)> {
+) -> Vec<Placed> {
     let line: Vec<LineNote> = notes
         .iter()
         .map(|note| LineNote {
@@ -359,46 +369,30 @@ fn winds(
                 .into_iter()
                 .collect(),
             fade_out,
+            goes_on: None,
         };
         let start = &clips[note.layer];
-        let read = note.entry.map_or(0, |(from, _)| from);
+        let latest = note.entry.map_or(0, |(from, within)| from + within);
         let from = samples_for(articulation.tongued_start, rate);
         let Some(own) = note
             .own
-            .filter(|_| placement.count > (from - read).max(0) as usize)
+            .filter(|_| placement.count > (from - latest).max(0) as usize)
         else {
-            placed.push((start.clone(), placement));
+            placed.push((start.clone(), None, placement));
             continue;
         };
         let over =
             samples_for(articulation.tongued_crossfade, rate).min(start.samples() as i64 - from);
-        let crossfade = |to| Glide {
-            at: from - read,
+        let goes_on = GoesOn {
+            clip: 0,
+            from: from as usize,
             over: over.max(0) as usize,
-            to,
         };
-        let left = start.samples().saturating_sub(read as usize);
-        let (count, fade_out) = if placement.count <= left {
-            (placement.count, placement.fade_out)
-        } else {
-            (left, 0)
-        };
-        let mut glides = placement.glides.clone();
-        glides.push(crossfade(0.0));
         placed.push((
             start.clone(),
+            Some(clips[own].clone()),
             Placement {
-                count,
-                fade_out,
-                glides,
-                ..placement.clone()
-            },
-        ));
-        placed.push((
-            clips[own].clone(),
-            Placement {
-                level: 0.0,
-                glides: vec![crossfade(1.0)],
+                goes_on: Some(goes_on),
                 ..placement
             },
         ));

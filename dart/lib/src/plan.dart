@@ -245,6 +245,10 @@ final class Placement {
   /// How many of its last samples fade out by a raised cosine.
   final int fadeOut;
 
+  /// The clip it goes on as, if any: the start of a tongued note going on
+  /// as the note of its own attack.
+  final GoesOn? goesOn;
+
   const Placement({
     required this.clip,
     required this.at,
@@ -254,11 +258,13 @@ final class Placement {
     required this.level,
     this.glides = const [],
     required this.fadeOut,
+    this.goesOn,
   });
 
   factory Placement._fromJson(Map<String, Object?> json) {
     final skip = json['skip']! as Map<String, Object?>;
     final rising = skip['rising_from'] as Map<String, Object?>?;
+    final on = json['goes_on'] as Map<String, Object?>?;
     return Placement(
       clip: json['clip']! as int,
       at: json['at']! as int,
@@ -276,8 +282,31 @@ final class Placement {
           Glide._fromJson(glide! as Map<String, Object?>),
       ],
       fadeOut: json['fade_out']! as int,
+      goesOn: on == null
+          ? null
+          : GoesOn(
+              clip: on['clip']! as int,
+              from: on['from']! as int,
+              over: on['over']! as int,
+            ),
     );
   }
+}
+
+/// Where a placement's clip goes on as another: from the clip's sample
+/// [from], the two crossfade by raised cosines over [over] samples, and
+/// the placement reads the two so joined, as long as the other is.
+final class GoesOn {
+  /// The clip it goes on as: an index into [TrackPlan.clips].
+  final int clip;
+
+  /// The sample of both clips the crossfade starts on.
+  final int from;
+
+  /// How many samples it takes, within the first clip.
+  final int over;
+
+  const GoesOn({required this.clip, required this.from, required this.over});
 }
 
 /// Where a placement starts reading its clip.
@@ -285,8 +314,17 @@ sealed class Skip {
   const Skip();
 
   /// The sample to start at in [clip], its rendered samples.
-  int resolve(Float32List clip);
+  int resolve(Float32List clip) => _resolveIn(
+    clip.length,
+    (from, to) => Float32List.sublistView(clip, from, to),
+  );
+
+  /// The sample to start at in a clip of [length] samples, [read] giving
+  /// its samples from one to another.
+  int _resolveIn(int length, _Read read);
 }
+
+typedef _Read = Float32List Function(int from, int to);
 
 /// At sample [at].
 final class SkipAt extends Skip {
@@ -295,7 +333,7 @@ final class SkipAt extends Skip {
   const SkipAt(this.at);
 
   @override
-  int resolve(Float32List clip) => at;
+  int _resolveIn(int length, _Read read) => at;
 }
 
 /// At the first sample from [from] on, up to [within] later, where the
@@ -307,11 +345,14 @@ final class SkipRisingFrom extends Skip {
   const SkipRisingFrom({required this.from, required this.within});
 
   @override
-  int resolve(Float32List clip) {
+  int _resolveIn(int length, _Read read) {
     final end = within > _maxInt - from ? _maxInt : from + within;
-    final last = math.min(end, math.max(clip.length - 1, 0));
-    for (var i = math.max(from, 1); i <= last; i++) {
-      if (clip[i - 1] < 0 && clip[i] >= 0) return i;
+    final last = math.min(end, math.max(length - 1, 0));
+    final first = math.max(from, 1);
+    if (first > last) return from;
+    final clip = read(first - 1, last + 1);
+    for (var i = first; i <= last; i++) {
+      if (clip[i - first] < 0 && clip[i - first + 1] >= 0) return i;
     }
     return from;
   }
@@ -366,15 +407,22 @@ void mixSpan(
   ) {
     final p = placements[k];
     if (p.at >= to) break;
-    final clip = clips[p.clip];
-    final skip = p.skip.resolve(clip);
-    final n = math.min(p.count, math.max(clip.length - skip, 0));
+    final (clip, on) = (clips[p.clip], p.goesOn);
+    final length = on == null ? clip.length : clips[on.clip].length;
+    Float32List read(int a, int b) => on == null
+        ? Float32List.sublistView(clip, a, b)
+        : _goingOn(clip, clips[on.clip], on, a, b);
+    final skip = p.skip._resolveIn(length, read);
+    final n = math.min(p.count, math.max(length - skip, 0));
+    final first = math.max(from - p.at, 0);
     final last = math.min(n, to - p.at);
-    for (var j = math.max(from - p.at, 0); j < last; j++) {
+    if (first >= last) continue;
+    final c = read(skip + first, skip + last);
+    for (var j = first; j < last; j++) {
       final left = n - 1 - j;
       final fading = left < p.fadeOut ? _rise(left / p.fadeOut) : 1.0;
       final i = p.at + j - from;
-      out[i] = out[i] + clip[skip + j] * p.gain * _level(p, j) * fading;
+      out[i] = out[i] + c[j - first] * p.gain * _level(p, j) * fading;
     }
   }
   final fade = plan.fade;
@@ -384,6 +432,26 @@ void mixSpan(
     final k = i - from;
     out[k] = out[k] * (left <= 0 ? 0.0 : left / fade.over);
   }
+}
+
+/// Samples [from] to [to] of [start] going on as [then] by [on].
+Float32List _goingOn(
+  Float32List start,
+  Float32List then,
+  GoesOn on,
+  int from,
+  int to,
+) {
+  final out = Float32List(to - from);
+  for (var i = from; i < to; i++) {
+    final w = i < on.from
+        ? 0.0
+        : i < on.from + on.over
+        ? _rise((i - on.from) / on.over)
+        : 1.0;
+    out[i - from] = then[i] * w + (w < 1 ? start[i] * (1 - w) : 0.0);
+  }
+  return out;
 }
 
 List<int> _runningEnds(List<Placement> placements) {

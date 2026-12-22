@@ -203,7 +203,10 @@ at 48 kHz and 440 Hz at 44.1 kHz, not the whole table.
 A `Placement` places one clip once: from the plan's sample `at`, read
 from `skip`, `count` samples at most, at `gain` (event, track and rules
 in one, linear), at `level` gliding by `glides`, its last `fade_out`
-samples faded by a raised cosine. The track's `TrackFade` fades its sum.
+samples faded by a raised cosine. Where it has `goes_on`, it reads its
+clip going on as another: the two crossfade by raised cosines over
+`over` samples from `from`, summed before rounding to f32. The track's
+`TrackFade` fades its sum.
 The formula is in the rustdoc of `Plan`.
 
 Placements are in the order they are mixed, by `at`, events with equal
@@ -229,13 +232,11 @@ The rules of this version:
   the attack their length and a rest before them choose. A pitch has a
   clip for each attack it speaks with: its own attack, or the start
   alone of a quicker one (550 ms), which, where the note sounds into
-  their crossfade, goes on as the clip of its own attack: two
-  placements crossfading by glides over 50 ms from 500 ms. A slurred
-  note is read from a rising zero crossing within a period of its entry
-  (`Skip::RisingFrom`), rising in by a glide while the note before fades
-  out; one that goes on is read from its entry itself (`Skip::At`), its
-  start and the clip of its own attack from the same sample, so that
-  they crossfade in phase. A note fades out over 50 ms where it ends.
+  their crossfade, goes on as the clip of its own attack (`goes_on`)
+  over 50 ms from 500 ms. A slurred note is read from a rising zero
+  crossing within a period of its entry (`Skip::RisingFrom`), rising in
+  by a glide while the note before fades out; one that goes on is read
+  from its entry itself (`Skip::At`). A note fades out over 50 ms where it ends.
 - A melody on the organ follows the rules of its runs, the same code
   (`organ::run::plan`): a gap between notes is a rest; with
   `OrganTouch::Legato` a note is held 80 ms into the next of another
@@ -292,7 +293,8 @@ The rules of this version:
 samples the formula gives, for any caller's mixer to be checked
 against: `case` (name, length, the track's fade), `layer` (f32 bits),
 `place` (clip, at, skip as a sample or `rising:from:within`, count,
-fade-out, gain and level as f64 bits, glides as `at:over:to-bits`),
+fade-out, gain and level as f64 bits, glides as `at:over:to-bits`,
+`goes_on` as `clip:from:over`),
 `span` (from, to and the samples). Tontreffer's `NotesMixer` wrote
 them; chiff's reference mixer (tests only) matches them whole and by
 stretches.
@@ -326,9 +328,6 @@ its last sound, but:
 A melody on the flute or the clarinet mixed by the formula is level 1's
 `Run` of the same notes, bit for bit, but:
 
-- in the 50 ms where a tongued note crossfades into the clip of its
-  own attack: the run adds the two before rounding to f32, the formula
-  one after the other, at most one f32 ulp apart;
 - on the flute, where a note of its own attack sounds to within 80 ms
   of the length the run renders it for (1.6 s, a longer one in whole
   seconds), and below 65 Hz: the planner renders the flute for a note's
@@ -363,8 +362,7 @@ Known limits of this version:
   capped, and so skip its slur's fade-out.
 
 Later steps: `Style::Harmony`; level 1's `Run` rendered through a plan
-and the formula, a step of its own, as it changes runs (by an ulp in
-their crossfades) against their parity with Tontreffer.
+and the formula, a step of its own.
 
 Known deviations from the app, kept:
 

@@ -969,18 +969,9 @@ fn plans_a_wind_melody_as_its_run() {
             .clips()
             .iter()
             .filter(|l| l.id().as_str().contains("-start"));
-        let crossfades: Vec<_> = plan
-            .placements()
-            .iter()
-            .flat_map(|p| {
-                p.glides.iter().filter(|g| g.to == 0.0).map(move |g| {
-                    let from = p.at as i64 + g.at;
-                    from as usize..(from as usize + g.over)
-                })
-            })
-            .collect();
+        let goes_on = plan.placements().iter().filter(|p| p.goes_on.is_some());
         assert_eq!(
-            (plan.clips().len(), starts.count(), crossfades.len()),
+            (plan.clips().len(), starts.count(), goes_on.count()),
             counted,
             "{instrument:?}"
         );
@@ -1006,41 +997,8 @@ fn plans_a_wind_melody_as_its_run() {
             run.iter().all(|&s| f64::from(s.abs()) < peak),
             "held to its peak"
         );
-        assert_eq!(mixed.len(), run.len());
-        for (i, (&a, &b)) in mixed.iter().zip(&run).enumerate() {
-            if a != b {
-                let ulps = (i64::from(a.to_bits() as i32) - i64::from(b.to_bits() as i32)).abs();
-                assert!(
-                    crossfades.iter().any(|c| c.contains(&i)) && ulps <= 1,
-                    "{i}: {a} {b}"
-                );
-            }
-        }
+        assert!(mixed == run, "{counted:?}");
     }
-}
-
-/// A slurred note that goes on reads its start and the note of its own
-/// attack from one sample, so that the two crossfade in phase.
-#[test]
-fn reads_a_slurred_note_going_on_from_one_sample() {
-    let flute = Instrument::Flute(Flute::default());
-    let events = vec![note(70, 0, 100), note(68, 100, 400)];
-    let plan = session()
-        .plan(&Track::new(flute, Style::Melody, events))
-        .unwrap();
-    let mut renderer = session().renderer();
-    let read: Vec<_> = plan.placements()[1..]
-        .iter()
-        .map(|p| {
-            let clip = renderer.render_clip(&plan.clips()[p.clip]).unwrap();
-            let crossfade = p.glides.last().map(|g| g.at);
-            (p.at, p.skip.resolve(&clip.samples), crossfade)
-        })
-        .collect();
-    let [start, own] = read[..] else {
-        panic!("{read:?}")
-    };
-    assert_eq!(start, own);
 }
 
 #[test]

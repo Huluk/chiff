@@ -25,6 +25,23 @@ pub struct Placement {
     pub glides: Vec<Glide>,
     /// How many of its last samples fade out by a raised cosine.
     pub fade_out: usize,
+    /// The clip it goes on as, if any: the start of a tongued note
+    /// going on as the note of its own attack.
+    pub goes_on: Option<GoesOn>,
+}
+
+/// Where a placement's clip goes on as another: from the clip's sample
+/// `from`, the two crossfade by raised cosines over `over` samples, and
+/// the placement reads the two so joined, as long as the other is.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GoesOn {
+    /// The clip it goes on as: an index into [`crate::Plan::clips`].
+    pub clip: usize,
+    /// The sample of both clips the crossfade starts on.
+    pub from: usize,
+    /// How many samples it takes, within the first clip.
+    pub over: usize,
 }
 
 /// Where a placement starts reading its clip.

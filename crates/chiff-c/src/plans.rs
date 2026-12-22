@@ -378,6 +378,7 @@ struct PlacementJson {
     level: f64,
     glides: Vec<GlideJson>,
     fade_out: usize,
+    goes_on: Option<GoesOnJson>,
 }
 
 #[derive(Serialize)]
@@ -392,6 +393,13 @@ struct GlideJson {
     at: i64,
     over: usize,
     to: f64,
+}
+
+#[derive(Serialize)]
+struct GoesOnJson {
+    clip: usize,
+    from: usize,
+    over: usize,
 }
 
 #[derive(Serialize)]
@@ -432,6 +440,11 @@ fn plans_json(plans: &[Plan]) -> Result<CString, Failure> {
                             })
                             .collect(),
                         fade_out: p.fade_out,
+                        goes_on: p.goes_on.map(|on| GoesOnJson {
+                            clip: on.clip,
+                            from: on.from,
+                            over: on.over,
+                        }),
                     })
                 })
                 .collect::<Result<_, _>>()?;
@@ -566,7 +579,7 @@ mod tests {
         assert_eq!(got.len(), expected.len());
         let u = |v: &Value| v.as_u64().unwrap();
         let f = |v: &Value| v.as_f64().unwrap().to_bits();
-        let (mut rising, mut glides) = (0, 0);
+        let (mut rising, mut glides, mut going_on) = (0, 0, 0);
         for (t, (plan, json)) in expected.iter().zip(got).enumerate() {
             assert_eq!(u(&json["sample_rate"]), u64::from(plan.sample_rate()));
             assert_eq!(u(&json["samples"]), plan.samples());
@@ -623,9 +636,21 @@ mod tests {
                     .collect();
                 assert_eq!(json_glides, rust_glides);
                 glides += rust_glides.len();
+                let json_on = (!json["goes_on"].is_null()).then(|| {
+                    let on = &json["goes_on"];
+                    [u(&on["clip"]), u(&on["from"]), u(&on["over"])]
+                });
+                let on = p
+                    .goes_on
+                    .map(|on| [on.clip, on.from, on.over].map(|n| n as u64));
+                assert_eq!(json_on, on);
+                going_on += usize::from(on.is_some());
             }
         }
-        assert!(rising > 0 && glides > 0, "{rising} rising, {glides} glides");
+        assert!(
+            rising > 0 && glides > 0 && going_on > 0,
+            "{rising} rising, {glides} glides, {going_on} going on"
+        );
         assert!(expected.iter().any(|plan| plan.fade_out().is_some()));
         // SAFETY: made above, not freed since.
         unsafe { chiff_plans_free(plans) };

@@ -352,9 +352,10 @@ plan       = {"sample_rate": u32, "samples": u64, "clips": [clip, ...],
 clip       = {"id": string, "samples": u64, "keep": bool}
 placement  = {"clip": u64, "at": u64, "skip": skip, "count": u64,
               "gain": number, "level": number, "glides": [glide, ...],
-              "fade_out": u64}
+              "fade_out": u64, "goes_on": goes_on | null}
 skip       = {"at": u64} | {"rising_from": {"from": u64, "within": u64}}
 glide      = {"at": i64, "over": u64, "to": number}
+goes_on    = {"clip": u64, "from": u64, "over": u64}
 fade       = {"from": u64, "over": u64}
 ```
 

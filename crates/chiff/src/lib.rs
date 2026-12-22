@@ -25,7 +25,7 @@ pub use instrument::{
     VoicePreview, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Clip, ClipId, Event, Glide, Lead, Pitch, Placement, Plan, Session, Skip, Style, Track,
+    Clip, ClipId, Event, Glide, GoesOn, Lead, Pitch, Placement, Plan, Session, Skip, Style, Track,
     TrackChord, TrackFade, TrackNote, Tuning, TuningTable, Variation,
 };
 

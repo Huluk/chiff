@@ -1,7 +1,9 @@
 //! The mix formula of [`Plan`], as a reference the tests check plans
 //! and fixtures against; callers mix by it themselves.
 
-use crate::plan::{Placement, TrackFade};
+use std::borrow::Cow;
+
+use crate::plan::{GoesOn, Placement, TrackFade};
 use crate::synth::rise;
 
 /// Samples `from..to` of the mix of `placements` of `clips` (by
@@ -15,8 +17,11 @@ pub fn span(
 ) -> Vec<f32> {
     let mut out = vec![0.0f32; (to - from) as usize];
     for p in placements {
-        let clip = clips[p.clip];
-        let skip = p.skip.resolve(clip);
+        let clip = match p.goes_on {
+            None => Cow::Borrowed(clips[p.clip]),
+            Some(on) => Cow::Owned(going_on(clips[p.clip], clips[on.clip], on)),
+        };
+        let skip = p.skip.resolve(&clip);
         let n = p.count.min(clip.len().saturating_sub(skip));
         let last = (n as u64).min(to.saturating_sub(p.at));
         for j in from.saturating_sub(p.at)..last {
@@ -45,6 +50,27 @@ pub fn span(
         }
     }
     out
+}
+
+/// `start` going on as `then` by `on`, as long as `then`.
+fn going_on(start: &[f32], then: &[f32], on: GoesOn) -> Vec<f32> {
+    (0..then.len())
+        .map(|i| {
+            let w = if i < on.from {
+                0.0
+            } else if i < on.from + on.over {
+                rise((i - on.from) as f64 / on.over as f64)
+            } else {
+                1.0
+            };
+            let rest = if w < 1.0 {
+                f64::from(start[i]) * (1.0 - w)
+            } else {
+                0.0
+            };
+            (f64::from(then[i]) * w + rest) as f32
+        })
+        .collect()
 }
 
 /// The level of `p` at its sample `j`, its glides taken in turn.
@@ -111,6 +137,15 @@ mod tests {
             gain: double(line[6]),
             level: double(line[7]),
             glides,
+            goes_on: match line[9].split(':').collect::<Vec<_>>()[..] {
+                ["-"] => None,
+                [clip, from, over] => Some(GoesOn {
+                    clip: clip.parse().unwrap(),
+                    from: from.parse().unwrap(),
+                    over: over.parse().unwrap(),
+                }),
+                _ => panic!("not a goes-on: {}", line[9]),
+            },
         }
     }
 
@@ -152,6 +187,6 @@ mod tests {
             }
             cases += 1;
         }
-        assert_eq!(cases, 6);
+        assert_eq!(cases, 7);
     }
 }

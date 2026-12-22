@@ -6,8 +6,8 @@ use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind, organ};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, uses_seed};
-use crate::plan::melody::{self, MelodyEvent};
-use crate::plan::placement::{Placement, Skip, TrackFade};
+use crate::plan::melody::{self, MelodyEvent, Placed};
+use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::track::{Event, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
 use crate::renderer::check_flute;
@@ -219,7 +219,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     let kind = instrument.kind();
     let mut placed = Vec::new();
     if track.style == Style::Melody {
-        for (clip, mut p) in melody::plan(instrument, &melody, track_gain, rate, cut) {
+        for (clip, then, mut p) in melody::plan(instrument, &melody, track_gain, rate, cut) {
             if let Some((end, _)) = cut {
                 if p.at >= end {
                     continue;
@@ -229,9 +229,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     .min(usize::try_from(end - p.at).unwrap_or(usize::MAX));
                 p.fade_out = p.fade_out.min(p.count);
             }
-            placed.push((clip, p));
+            placed.push((clip, then, p));
         }
-        placed.sort_by_key(|(_, p)| p.at);
+        placed.sort_by_key(|(_, _, p)| p.at);
     }
     for s in sounding {
         let at = sample_at(s.start, rate);
@@ -260,6 +260,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         };
         placed.push((
             clip,
+            None,
             Placement {
                 clip: 0,
                 at,
@@ -269,39 +270,48 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 level: 1.0,
                 glides: Vec::new(),
                 fade_out: fade_out.min(count),
+                goes_on: None,
             },
         ));
     }
     Ok(gather(rate, placed, fade_out))
 }
 
-/// The plan of `placed`, each a clip and a placement of it (its `clip`
-/// field aside), in order: each id one clip, in the order of its first
-/// use, rendered as long as its longest use needs.
-fn gather(rate: u32, placed: Vec<(Clip, Placement)>, fade_out: Option<TrackFade>) -> Plan {
+/// The plan of `placed`, each a clip, the clip it goes on as, if any, and
+/// a placement of them (their indices aside), in order: each id one clip,
+/// in the order of its first use, rendered as long as its longest use
+/// needs.
+fn gather(rate: u32, placed: Vec<Placed>, fade_out: Option<TrackFade>) -> Plan {
     let mut clips: Vec<Clip> = Vec::new();
     let mut found: BTreeMap<ClipId, usize> = BTreeMap::new();
+    let mut index = |clip: Clip| match found.get(clip.id()) {
+        Some(&index) => {
+            let length = sound_length(clips[index].sound()).max(sound_length(clip.sound()));
+            clips[index] = clips[index].clone().lengthened(length);
+            index
+        }
+        None => {
+            found.insert(clip.id().clone(), clips.len());
+            clips.push(clip);
+            clips.len() - 1
+        }
+    };
     let mut placements = Vec::new();
-    for (clip, placement) in placed {
-        let index = match found.get(clip.id()) {
-            Some(&index) => {
-                let length = sound_length(clips[index].sound()).max(sound_length(clip.sound()));
-                clips[index] = clips[index].clone().lengthened(length);
-                index
-            }
-            None => {
-                found.insert(clip.id().clone(), clips.len());
-                clips.push(clip);
-                clips.len() - 1
-            }
-        };
+    for (clip, then, placement) in placed {
+        let clip = index(clip);
+        let goes_on = then.zip(placement.goes_on).map(|(then, on)| GoesOn {
+            clip: index(then),
+            ..on
+        });
         placements.push(Placement {
-            clip: index,
+            clip,
+            goes_on,
             ..placement
         });
     }
     for p in &mut placements {
-        p.count = p.count.min(clips[p.clip].samples());
+        let read = p.goes_on.map_or(p.clip, |on| on.clip);
+        p.count = p.count.min(clips[read].samples());
         p.fade_out = p.fade_out.min(p.count);
     }
     Plan::new(rate, clips, placements, fade_out)
