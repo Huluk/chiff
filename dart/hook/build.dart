@@ -147,6 +147,24 @@ Future<void> _ensureTarget(
   await _run('rustup', ['target', 'add', triple], workspace, environment);
 }
 
+/// The first file named [executable] in the PATH of [environment], else
+/// [executable] itself. Dart looks a bare name up in its own PATH, not
+/// the one given to the child.
+String _resolve(String executable, Map<String, String> environment) {
+  final key = environment.keys.firstWhere(
+    (key) => key.toUpperCase() == 'PATH',
+    orElse: () => 'PATH',
+  );
+  final separator = Platform.isWindows ? ';' : ':';
+  final name = Platform.isWindows ? '$executable.exe' : executable;
+  for (final dir in (environment[key] ?? '').split(separator)) {
+    if (dir.isEmpty) continue;
+    final path = '$dir${Platform.pathSeparator}$name';
+    if (File(path).existsSync()) return path;
+  }
+  return executable;
+}
+
 Future<String> _run(
   String executable,
   List<String> arguments,
@@ -156,7 +174,7 @@ Future<String> _run(
   final ProcessResult result;
   try {
     result = await Process.run(
-      executable,
+      _resolve(executable, environment),
       arguments,
       workingDirectory: workingDirectory,
       environment: environment,
