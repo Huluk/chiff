@@ -28,6 +28,11 @@ pub struct Placement {
     /// The clip it goes on as, if any: the start of a tongued note
     /// going on as the note of its own attack.
     pub goes_on: Option<GoesOn>,
+    /// Whether it is the release of a note let go
+    /// ([`crate::NoteEnd::Release`]), not a note: a caller that counts or
+    /// levels notes by their placements passes over it. The formula is the
+    /// same.
+    pub release: bool,
 }
 
 /// Where a placement's clip goes on as another: from the clip's sample

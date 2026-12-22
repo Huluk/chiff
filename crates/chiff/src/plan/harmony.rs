@@ -7,7 +7,7 @@ use crate::instrument::organ::{self, OrganTouch};
 use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
 use crate::plan::accent;
 use crate::plan::clip::Clip;
-use crate::plan::melody::Placed;
+use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{app_length, as_timed, release};
 use crate::plan::track::Hand;
@@ -134,7 +134,8 @@ struct Levelled {
 /// `end` at the level `gain`, held into chords at each of `levels`,
 /// there gliding to its level; fading out over `fade` at its end, in over
 /// `fade_in` at its start; speaking with the share `attack` of its own
-/// attack; read from `entry`, a held level and a period, in a slur.
+/// attack; read from `entry`, a held level and a period, in a slur; its key
+/// let go at `let_go`, its written end or before a repeat.
 #[derive(Clone)]
 struct Sounding {
     note: usize,
@@ -147,6 +148,7 @@ struct Sounding {
     fade_in: Micros,
     attack: f64,
     entry: Option<(Micros, Micros)>,
+    let_go: Micros,
 }
 
 /// The rules of a harmony for one track.
@@ -458,6 +460,7 @@ impl Rules<'_> {
                         fade_in: Micros(0),
                         attack,
                         entry: None,
+                        let_go: n.end(),
                     }
                 },
             )
@@ -549,6 +552,7 @@ impl Rules<'_> {
                         before.fade = n.fade;
                     }
                     before.end = before.end.max(n.end);
+                    before.let_go = before.let_go.max(n.let_go);
                     before.chord_tone = before.chord_tone && n.chord_tone;
                     before.attack = before.attack.max(n.attack);
                     continue;
@@ -570,6 +574,7 @@ impl Rules<'_> {
                 if cuts_repeated && cut <= before.end {
                     let before = &mut out[i];
                     before.end = cut;
+                    before.let_go = before.let_go.min(cut);
                     before.fade = release(self.kind);
                 }
             }
@@ -809,7 +814,12 @@ impl Rules<'_> {
                 glides,
                 fade_out: (samples(n.fade) as usize).min(count),
                 goes_on: None,
+                release: false,
             };
+            let let_go = Some(LetGo {
+                key: self.notes[n.note].key,
+                held: usize::try_from(samples(n.let_go) - at).unwrap_or(0),
+            });
             let latest = n
                 .entry
                 .map_or(0, |(from, within)| samples(from) + samples(within));
@@ -824,16 +834,22 @@ impl Rules<'_> {
                         from: from as usize,
                         over: over.max(0) as usize,
                     };
-                    placed.push((
-                        start,
-                        own_clip,
-                        Placement {
+                    placed.push(Placed {
+                        clip: start,
+                        then: own_clip,
+                        placement: Placement {
                             goes_on: Some(goes_on),
                             ..placement
                         },
-                    ));
+                        let_go,
+                    });
                 }
-                _ => placed.push((start, None, placement)),
+                _ => placed.push(Placed {
+                    clip: start,
+                    then: None,
+                    placement,
+                    let_go,
+                }),
             }
         }
         placed

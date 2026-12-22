@@ -10,7 +10,7 @@ use crate::synth::filters::{
     Angle, Biquad, butterworth, filter_all_in_place, filter_in_place, magnitude_at, resonator,
     response_on,
 };
-use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate};
+use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate_from};
 use crate::synth::white_noise;
 use crate::time::{Micros, samples_for};
 
@@ -23,7 +23,7 @@ use crate::time::{Micros, samples_for};
 /// resonances there.
 pub(crate) struct Soundboard {
     sample_rate: u32,
-    resonators: Vec<Biquad>,
+    pub(crate) resonators: Vec<Biquad>,
     filters: Vec<Biquad>,
 }
 
@@ -95,11 +95,17 @@ impl Soundboard {
 
     /// Sound radiated by `force` on the bridge.
     pub(crate) fn radiate(&self, force: &[f64]) -> Vec<f64> {
+        self.radiate_from(force, &[])
+    }
+
+    /// [`Soundboard::radiate`], its resonators sounding already, each
+    /// from its last two outputs in `states`; its filters silent before.
+    pub(crate) fn radiate_from(&self, force: &[f64], states: &[(f64, f64)]) -> Vec<f64> {
         let column = |of: fn(&Biquad) -> f64| self.resonators.iter().map(of).collect::<Vec<f64>>();
         let mut out = force.to_vec();
         // parity: 7
         let direct = vec![1.0; self.resonators.len()];
-        resonate(
+        resonate_from(
             force,
             &mut out,
             &column(|r| r.a1),
@@ -107,6 +113,7 @@ impl Soundboard {
             &column(|r| r.b0),
             &direct,
             0,
+            states,
         );
         filter_all_in_place(&self.filters, &mut out);
         out
@@ -160,8 +167,24 @@ impl Burst {
         level: f64,
     ) -> (Vec<f64>, f64) {
         let sample_rate = f64::from(rate);
+        let noise = self.unlevelled(sound.len(), frequency, seed, rate);
+        let gain = from_db(-level) * rms_of(sound, (0.3 * sample_rate).round() as usize)
+            / rms_of(&noise, (0.03 * sample_rate).round() as usize);
+        (noise, gain)
+    }
+
+    /// The burst before its gain, as [`Burst::noise`] gives it for a sound
+    /// of `samples`: one for more samples starts the same.
+    pub(crate) fn unlevelled(
+        &self,
+        samples: usize,
+        frequency: f64,
+        seed: u64,
+        rate: u32,
+    ) -> Vec<f64> {
+        let sample_rate = f64::from(rate);
         let time = self.fade.0 as f64 / 1e6;
-        let length = sound.len().min((8.0 * time * sample_rate).round() as usize);
+        let length = samples.min((8.0 * time * sample_rate).round() as usize);
         let rise = sample_rate / 1000.0;
         // parity: 4
         // parity: 7
@@ -174,8 +197,6 @@ impl Burst {
         for _ in 0..2 {
             filter_in_place(butterworth(self.highest, rate, false), &mut noise);
         }
-        let gain = from_db(-level) * rms_of(sound, (0.3 * sample_rate).round() as usize)
-            / rms_of(&noise, (0.03 * sample_rate).round() as usize);
-        (noise, gain)
+        noise
     }
 }

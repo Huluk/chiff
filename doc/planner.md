@@ -229,7 +229,9 @@ samples faded by a raised cosine. Where it has `goes_on`, it reads its
 clip going on as another: the two crossfade by raised cosines over
 `over` samples from `from`, summed before rounding to f32. The track's
 `TrackFade` fades its sum.
-The formula is in the rustdoc of `Plan`.
+The formula is in the rustdoc of `Plan`. `release` says that it is the
+release of a note let go, not a note ([below](#note-ends)): the formula
+does not read it.
 
 Placements are in the order they are mixed, by `at`, events with equal
 starts in their order in the track. `Plan::placements_in(range)` gives
@@ -370,6 +372,44 @@ The rules of this version:
   and its pitches (SplitMix64), so a note inserted elsewhere changes no
   other. The plain tone and the harp ignore the seed:
   their sounds alike stay one clip.
+
+### Note ends
+
+`Track::note_end` chooses how a track's notes end where they are let go:
+
+- `NoteEnd::Fade` (the default): in the plain fades of the rules above.
+- `NoteEnd::Release`: as the instrument lets them go, where it has a
+  release (`Capability::Release`): for now the
+  [harpsichord](instruments/harpsichord.md#release). On any other
+  instrument the plan is the one of `NoteEnd::Fade`.
+
+With `NoteEnd::Release` each note has two placements: the held note, its
+`fade_out` 0, and from the next sample on its release, `release` true, at
+the same gain and level. The release's clip (`Sound::Release`) starts at
+the sample the held clip would have gone on with, so there is no
+crossfade and the mix formula stays as it is.
+
+- A note is let go where its sound ends with `NoteEnd::Fade`: in
+  `Style::Single` and `Style::Melody` where its fade is over, in
+  `Style::Harmony` at its written end, or where a repeat of its pitch
+  cuts it. So its last 80 ms, faded otherwise, sound at full level, in a
+  melody the 60 ms into the next note among them.
+- A new stroke on the same key ends the release before it, by a fade of
+  10 ms to where the stroke starts. A note let go less than 10 ms before
+  that stroke keeps its plain fade, without a release.
+- Two more keep it: a note held over 19.92 s, and one sounding to the end
+  of the track's fade-out. A release that would sound past that end is
+  cut there.
+- A release rings for at most `MAX_RELEASE`, 800 ms (the harpsichord's
+  400 ms, in the bass up to 754 ms), so a plan ends at most 800 ms after
+  its last note is let go.
+- Held clips keep their ids and are shared as before, also with a track
+  of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
+  for its kind and the time held (`-l400000`): notes of one pitch and
+  seed held for as many samples share it. `Clip::keep` is false for it.
+- The placements are in the order they are mixed, by `at`: a release
+  comes after the notes that start before it. One placement a note, as
+  for a song's loudness, are those with `release` false.
 
 ### Fixtures for mixers
 

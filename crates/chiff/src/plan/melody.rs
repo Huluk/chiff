@@ -12,8 +12,21 @@ use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
 /// A clip, the clip it goes on as, if any, and a placement of them, their
-/// indices aside.
-pub(crate) type Placed = (Clip, Option<Clip>, Placement);
+/// indices aside; its key and how many samples it is held, for its release.
+pub(crate) struct Placed {
+    pub(crate) clip: Clip,
+    pub(crate) then: Option<Clip>,
+    pub(crate) placement: Placement,
+    pub(crate) let_go: Option<LetGo>,
+}
+
+/// The written key of a note and how many samples after its start it is let
+/// go.
+#[derive(Clone, Copy)]
+pub(crate) struct LetGo {
+    pub(crate) key: u8,
+    pub(crate) held: usize,
+}
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
 /// written key, times, join, seed, linear gain, its accent's linear gain
@@ -93,11 +106,20 @@ pub(crate) fn plan(
             .enumerate()
             .map(|(k, _)| {
                 let (clip, placement) = one_by_one(instrument, notes, k, track_gain, rate, ends);
-                (clip, None, placement)
+                let let_go = LetGo {
+                    key: notes[k].key,
+                    held: placement.count,
+                };
+                Placed {
+                    clip,
+                    then: None,
+                    placement,
+                    let_go: Some(let_go),
+                }
             })
             .collect(),
     };
-    placed.retain(|(_, _, p)| p.count > 0);
+    placed.retain(|p| p.placement.count > 0);
     placed
 }
 
@@ -171,10 +193,10 @@ fn pipes(
         .zip(notes)
         .map(|(note, event)| {
             let count = usize::try_from(note.count).unwrap_or(0);
-            (
-                clips[note.layer].clone(),
-                None,
-                Placement {
+            Placed {
+                clip: clips[note.layer].clone(),
+                then: None,
+                placement: Placement {
                     clip: 0,
                     at: u64::try_from(note.from).unwrap_or(0),
                     skip: Skip::At(0),
@@ -184,8 +206,10 @@ fn pipes(
                     glides: Vec::new(),
                     fade_out: usize::try_from(note.fade).unwrap_or(0).min(count),
                     goes_on: None,
+                    release: false,
                 },
-            )
+                let_go: None,
+            }
         })
         .collect()
 }
@@ -289,6 +313,7 @@ fn one_by_one(
             glides: Vec::new(),
             fade_out: fade_out.min(count),
             goes_on: None,
+            release: false,
         },
     )
 }
@@ -389,6 +414,7 @@ fn winds(
                 .collect(),
             fade_out,
             goes_on: None,
+            release: false,
         };
         let start = &clips[note.layer];
         let latest = note.entry.map_or(0, |(from, within)| from + within);
@@ -397,7 +423,12 @@ fn winds(
             .own
             .filter(|_| placement.count > (from - latest).max(0) as usize)
         else {
-            placed.push((start.clone(), None, placement));
+            placed.push(Placed {
+                clip: start.clone(),
+                then: None,
+                placement,
+                let_go: None,
+            });
             continue;
         };
         let over =
@@ -407,14 +438,15 @@ fn winds(
             from: from as usize,
             over: over.max(0) as usize,
         };
-        placed.push((
-            start.clone(),
-            Some(clips[own].clone()),
-            Placement {
+        placed.push(Placed {
+            clip: start.clone(),
+            then: Some(clips[own].clone()),
+            placement: Placement {
                 goes_on: Some(goes_on),
                 ..placement
             },
-        ));
+            let_go: None,
+        });
     }
     placed
 }

@@ -27,7 +27,7 @@ here are documented one by one in the crate's rustdoc (`cargo doc
 
 ## Sounds
 
-A `Sound` is one of four:
+A `Sound` is one of five:
 
 - `Note`: one note, with its own attack or a tongued one.
 - `Run`: notes one after another, each joined to the one before or
@@ -39,6 +39,10 @@ A `Sound` is one of four:
   it is rendered whole, as long as the instrument's hit
   (`Hit::length_of`). Not in the first version
   ([roadmap](roadmap.md#later-versions)).
+- `Release`: what sounds of a note from its length on, when it is let go
+  there: the harpsichord's strings damped, its jacks falling back. It goes
+  on from the very sample the same note, held longer, stands at
+  ([harpsichord](instruments/harpsichord.md#release)).
 
 How runs are joined and chords spread is in
 [articulation](articulation.md). Each instrument's page in
@@ -73,7 +77,8 @@ instead: −30 LUFS over the 400 ms from its start (the hit, then
 silence), an accented hit louder by its instrument's accent (claves
 5 dB, metronome 3 dB), peak at most 0.89. Level 1 has no dynamics; the
 caller applies its own gain. A chord's [accent](articulation.md#accents)
-shifts the balance within the chord, not its loudness.
+shifts the balance within the chord, not its loudness. A release comes at
+the level its note has left, not at note loudness.
 
 ## Pitch
 
@@ -104,7 +109,9 @@ A note's length is how long it is held: its key down, its string left
 to ring, its breath blown. The sound rings past it by the instrument's
 release where it has one, and the samples are longer by that tail. Only
 the flute's breath and a voice's room among others have one; every
-other instrument ends at the length, its sound faded out within it:
+other instrument ends at the length, its sound faded out within it (what
+follows a harpsichord's note let go is a sound of its own,
+`Sound::Release`):
 
 | Instrument | At the end of its length |
 |---|---|

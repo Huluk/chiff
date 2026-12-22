@@ -82,7 +82,10 @@ Recordings that values in chiff were fitted to.
   quill plucks, the decay of the partials, the swell and the thud of key
   and jack, fitted in Tontreffer to the French, Flemish and an unnamed
   harpsichord of the Versilian Community Sample Library, Versilian
-  Studios LLC, CC0, <https://github.com/sgossner/VCSL>.
+  Studios LLC, CC0, <https://github.com/sgossner/VCSL>; the damping of
+  the strings let go and the noise of the jacks falling back, fitted in
+  chiff to the releases of its French, unnamed, Italian and English
+  harpsichords, CC0.
 - Voice (`crates/chiff/src/instrument/voice/`), fitted in Tontreffer to
   groups of singers, none to one alone:
   - the formants, bandwidths, vocal-fold pulse, tilt and breath of the

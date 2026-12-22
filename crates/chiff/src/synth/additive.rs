@@ -1414,7 +1414,7 @@ fn envelope(i: usize, length: usize, fade_in: usize, fade_out: usize) -> f64 {
 }
 
 /// The gain that brings the peak of `values` to `peak`, 0 if silent.
-fn peak_gain(values: &[f64], peak: f64) -> f64 {
+pub(crate) fn peak_gain(values: &[f64], peak: f64) -> f64 {
     let max = peak_of(values);
     if max == 0.0 { 0.0 } else { peak / max }
 }

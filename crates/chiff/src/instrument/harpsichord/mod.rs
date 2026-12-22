@@ -3,12 +3,14 @@
 //! soundboard together, at note loudness.
 
 mod body;
+pub(crate) mod release;
 
 use self::body::{add_thud, direct, soundboard, swell_in};
 use crate::math;
 use crate::random::Random;
 use crate::renderer::Scratch;
 use crate::synth::additive::finish_tone;
+use crate::synth::body::Soundboard;
 use crate::synth::curve::{Curve, curve_at, duration_at};
 use crate::synth::double_rate;
 use crate::synth::loudness::with_note_loudness;
@@ -80,84 +82,134 @@ fn synthesize_harpsichord(
     seed: u64,
     out: &mut Vec<f32>,
 ) {
-    let rate = render_rate(sample_rate);
-    let soundboard = soundboard(rate);
-    let damping = |f: f64| 4.5e-4 * f;
-    let string =
-        |pluck: &PluckedString, cents: f64| harpsichord_string(frequency, pluck, cents, &damping);
-    let first = &STRINGS[0];
-    // Only the partials through the soundboard set the pitch; those above
-    // ring for the click and, stretched, would lower it too far.
-    let tuning = retune_below(
-        &[string(first, 0.0).modes(sample_rate, PARTIALS)],
-        |hz| soundboard.gain_at(hz),
-        sample_rate,
-        HIGHEST_PARTIAL * f64::from(rate),
-    );
-    let shifts = across_shifts();
-    let shift = |n: u32| shifts[n as usize - 1];
-    let at = |level: f64| Detuned {
-        level,
-        ..Detuned::NONE
-    };
-    let (mut low, mut high) = (Vec::<Modes>::new(), Vec::<Modes>::new());
-    for pluck in &STRINGS {
-        let tuned = string(pluck, tuning);
-        let unison = !low.is_empty() && (pluck.cents - first.cents).abs() < 50.0;
-        let split = if unison {
-            low[0].len()
-        } else {
-            let half_band = HALF_BAND * f64::from(rate);
-            let modes = tuned.modes(sample_rate, PARTIALS);
-            modes.hz.iter().filter(|&&hz| hz < half_band).count()
-        };
-        let mut below = tuned.detuned_modes(rate, split as u32, at(pluck.level), None, None);
-        for k in 0..below.len().min(BEATING) {
-            below.bridge[k] *= 1.0 - ACROSS;
-        }
-        let keep = |n: u32| n as usize > split;
-        let above = tuned.detuned_modes(sample_rate, PARTIALS, at(pluck.level), Some(&keep), None);
-        if unison {
-            low[0].absorb(&below, BEATING);
-            high[0].absorb(&above, 0);
-            low.push(below.take(BEATING));
-        } else {
-            low.push(below);
-            high.push(above);
-        }
-        let across = split.min(BEATING) as u32;
-        low.push(tuned.detuned_modes(rate, across, at(pluck.level * ACROSS), None, Some(&shift)));
-    }
-    for modes in &mut low {
-        soundboard.even(modes);
-    }
-    let rung = |strings: &[Modes], rate: u32| {
-        let length = samples_for(duration, rate) as usize;
-        let let_go = vec![1.0; length];
-        let mut bridge = vec![0.0; length];
-        for string in strings {
-            string.ring(&let_go, &mut bridge);
-        }
-        bridge
-    };
-    let mut sound = soundboard.radiate(&rung(&low, rate));
-    // parity: 12
-    if rate != sample_rate {
-        sound = double_rate(&sound);
-    }
-    let above = direct(sample_rate).radiate(&rung(&high, sample_rate));
-    for (value, &high) in sound.iter_mut().zip(&above) {
-        *value += high;
-    }
-    swell_in(&mut sound, sample_rate, duration_at(SWELLS, frequency));
-    add_thud(
-        &mut sound,
-        frequency,
-        seed,
-        sample_rate,
-        curve_at(THUDS, frequency),
-    );
+    let strings = Strings::of(frequency, sample_rate);
+    let (mut sound, _) = strings.plucked(frequency, sample_rate, duration, seed);
     finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+}
+
+/// The strings of a key on their soundboard: the partials rendered at
+/// `rate` and those at the full rate.
+struct Strings {
+    rate: u32,
+    soundboard: Soundboard,
+    low: Vec<Modes>,
+    high: Vec<Modes>,
+}
+
+impl Strings {
+    /// Those of the note at `frequency`, tuned to it.
+    fn of(frequency: f64, sample_rate: u32) -> Strings {
+        let rate = render_rate(sample_rate);
+        let soundboard = soundboard(rate);
+        let damping = |f: f64| 4.5e-4 * f;
+        let string = |pluck: &PluckedString, cents: f64| {
+            harpsichord_string(frequency, pluck, cents, &damping)
+        };
+        let first = &STRINGS[0];
+        // Only the partials through the soundboard set the pitch; those above
+        // ring for the click and, stretched, would lower it too far.
+        let tuning = retune_below(
+            &[string(first, 0.0).modes(sample_rate, PARTIALS)],
+            |hz| soundboard.gain_at(hz),
+            sample_rate,
+            HIGHEST_PARTIAL * f64::from(rate),
+        );
+        let shifts = across_shifts();
+        let shift = |n: u32| shifts[n as usize - 1];
+        let at = |level: f64| Detuned {
+            level,
+            ..Detuned::NONE
+        };
+        let (mut low, mut high) = (Vec::<Modes>::new(), Vec::<Modes>::new());
+        for pluck in &STRINGS {
+            let tuned = string(pluck, tuning);
+            let unison = !low.is_empty() && (pluck.cents - first.cents).abs() < 50.0;
+            let split = if unison {
+                low[0].len()
+            } else {
+                let half_band = HALF_BAND * f64::from(rate);
+                let modes = tuned.modes(sample_rate, PARTIALS);
+                modes.hz.iter().filter(|&&hz| hz < half_band).count()
+            };
+            let mut below = tuned.detuned_modes(rate, split as u32, at(pluck.level), None, None);
+            for k in 0..below.len().min(BEATING) {
+                below.bridge[k] *= 1.0 - ACROSS;
+            }
+            let keep = |n: u32| n as usize > split;
+            let above =
+                tuned.detuned_modes(sample_rate, PARTIALS, at(pluck.level), Some(&keep), None);
+            if unison {
+                low[0].absorb(&below, BEATING);
+                high[0].absorb(&above, 0);
+                low.push(below.take(BEATING));
+            } else {
+                low.push(below);
+                high.push(above);
+            }
+            let across = split.min(BEATING) as u32;
+            low.push(tuned.detuned_modes(
+                rate,
+                across,
+                at(pluck.level * ACROSS),
+                None,
+                Some(&shift),
+            ));
+        }
+        for modes in &mut low {
+            soundboard.even(modes);
+        }
+        Strings {
+            rate,
+            soundboard,
+            low,
+            high,
+        }
+    }
+
+    /// The note held `duration`, before its fade and its level, and the
+    /// gain of its thud.
+    fn plucked(
+        &self,
+        frequency: f64,
+        sample_rate: u32,
+        duration: Micros,
+        seed: u64,
+    ) -> (Vec<f64>, f64) {
+        let Strings {
+            rate,
+            soundboard,
+            low,
+            high,
+        } = self;
+        let rate = *rate;
+        let rung = |strings: &[Modes], rate: u32| {
+            let length = samples_for(duration, rate) as usize;
+            let let_go = vec![1.0; length];
+            let mut bridge = vec![0.0; length];
+            for string in strings {
+                string.ring(&let_go, &mut bridge);
+            }
+            bridge
+        };
+        let mut sound = soundboard.radiate(&rung(low, rate));
+        // parity: 12
+        if rate != sample_rate {
+            sound = double_rate(&sound);
+        }
+        let above = direct(sample_rate).radiate(&rung(high, sample_rate));
+        for (value, &high) in sound.iter_mut().zip(&above) {
+            *value += high;
+        }
+        swell_in(&mut sound, sample_rate, duration_at(SWELLS, frequency));
+        let thud = add_thud(
+            &mut sound,
+            frequency,
+            seed,
+            sample_rate,
+            curve_at(THUDS, frequency),
+        );
+        (sound, thud)
+    }
 }
 
 /// One string of a key, tuned `cents` from the note, plucked at `pluck`

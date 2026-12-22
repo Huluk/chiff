@@ -91,6 +91,9 @@ pub enum Capability {
     Harmony,
     /// A track of chords as strokes, `Style::Strums`.
     Strums,
+    /// The release of a note let go, [`crate::Sound::Release`]; a track
+    /// asks for it by [`crate::NoteEnd::Release`].
+    Release,
 }
 
 /// The plain tone. No options yet.
@@ -326,31 +329,36 @@ impl Instrument {
             (
                 InstrumentKind::PlainTone | InstrumentKind::Piano | InstrumentKind::Harpsichord,
                 Capability::Note | Capability::Melody | Capability::Harmony
-            ) | (
-                InstrumentKind::Harp | InstrumentKind::Guitar,
-                Capability::Note
-                    | Capability::Chord
-                    | Capability::Strums
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Flute | InstrumentKind::Clarinet,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Voice,
-                Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
-            ) | (
-                InstrumentKind::Organ,
-                Capability::Note | Capability::Run | Capability::Melody | Capability::Harmony
-            ) | (
-                InstrumentKind::Claves | InstrumentKind::Metronome,
-                Capability::Hit
-            )
+            ) | (InstrumentKind::Harpsichord, Capability::Release)
+                | (
+                    InstrumentKind::Harp | InstrumentKind::Guitar,
+                    Capability::Note
+                        | Capability::Chord
+                        | Capability::Strums
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Flute | InstrumentKind::Clarinet,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Voice,
+                    Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
+                )
+                | (
+                    InstrumentKind::Organ,
+                    Capability::Note | Capability::Run | Capability::Melody | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Claves | InstrumentKind::Metronome,
+                    Capability::Hit
+                )
         )
     }
 }
@@ -425,6 +433,7 @@ mod tests {
             Capability::Melody,
             Capability::Harmony,
             Capability::Strums,
+            Capability::Release,
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
@@ -447,6 +456,7 @@ mod tests {
                     Capability::Slur => wind || voice,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
+                    Capability::Release => kind == InstrumentKind::Harpsichord,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }

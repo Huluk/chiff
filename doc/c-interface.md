@@ -141,6 +141,7 @@ marks the fields that also take `null` for none.
 
 ```text
 sound      = {"note": note} | {"run": run} | {"chord": chord} | {"hit": hit}
+           | {"release": note}
 note       = {"instrument": instrument, "hz": number, "length": micros,
               "seed"?: u64 = 0, "onset"?: onset = "natural",
               "key"?: key | null = null}
@@ -201,6 +202,9 @@ u64        = an integer from 0 to 2^64 - 1
 key        = an integer from 0 to 127
 ```
 
+- A `release` is what sounds of its note from `length` on, when it is let
+  go there (`Sound::Release`); on an instrument without one it is
+  `CHIFF_ERROR_UNSUPPORTED`.
 - The instrument key is `plain_tone`, as the Rust type `PlainTone`
   snake_cased.
 - A flute without `"sound"` (`{"flute": {}}`) means `"blend"`. An
@@ -336,7 +340,8 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "seed"?: u64 = 0, "variation"?: "same" | "per_sound" = "same",
               "gain_db"?: number = 0, "tempo_factor"?: number = 1,
               "sections"?: [micros, ...] = [],
-              "fade_out_at"?: micros | null = null}
+              "fade_out_at"?: micros | null = null,
+              "note_end"?: "fade" | "release" = "fade"}
 style      = "single" | "melody" | "strums"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
@@ -358,7 +363,8 @@ plan       = {"sample_rate": u32, "samples": u64, "clips": [clip, ...],
 clip       = {"id": string, "samples": u64, "keep": bool}
 placement  = {"clip": u64, "at": u64, "skip": skip, "count": u64,
               "gain": number, "level": number, "glides": [glide, ...],
-              "fade_out": u64, "goes_on": goes_on | null}
+              "fade_out": u64, "goes_on": goes_on | null,
+              "release": bool}
 skip       = {"at": u64} | {"rising_from": {"from": u64, "within": u64}}
 glide      = {"at": i64, "over": u64, "to": number}
 goes_on    = {"clip": u64, "from": u64, "over": u64}
@@ -367,7 +373,9 @@ fade       = {"from": u64, "over": u64}
 
 `instrument`, `join`, `accent`, `direction`, `spread`, `key` and
 `micros` are the request's. A note's `hand` is `TrackNote::hand`,
-read in a harmony alone. A track on the voice is read, then refused
+read in a harmony alone. A track's `note_end` is `Track::note_end`, and a
+placement's `release` true on the release of a note
+([note ends](planner.md#note-ends)). A track on the voice is read, then refused
 when planned (`CHIFF_ERROR_UNSUPPORTED`). A note's `weight` and a
 track's `sections` are `TrackNote::weight` and `Track::sections`: on an
 organ, a melody's late downbeats, its weak beats held short with touch

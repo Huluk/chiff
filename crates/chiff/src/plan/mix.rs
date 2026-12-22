@@ -146,6 +146,7 @@ mod tests {
                 }),
                 _ => panic!("not a goes-on: {}", line[9]),
             },
+            release: false,
         }
     }
 

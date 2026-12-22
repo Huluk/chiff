@@ -25,8 +25,8 @@ pub use instrument::{
     VoicePreview, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, Pitch, Placement, Plan, Session, Skip, Style,
-    Track, TrackChord, TrackFade, TrackNote, Tuning, TuningTable, Variation,
+    Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Pitch, Placement, Plan, Session, Skip,
+    Style, Track, TrackChord, TrackFade, TrackNote, Tuning, TuningTable, Variation,
 };
 
 /// The organ's data types, built by a data package; not for callers.
@@ -34,7 +34,7 @@ pub use plan::{
 pub mod organ_data {
     pub use crate::instrument::organ::data::{FlueVoice, ReedOnsetRow, ReedVoice};
 }
-pub use renderer::{Data, Renderer, Samples};
+pub use renderer::{Data, MAX_RELEASE, Renderer, Samples};
 pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };

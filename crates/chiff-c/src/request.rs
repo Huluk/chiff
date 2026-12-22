@@ -75,6 +75,7 @@ enum SoundJson {
     Run(RunJson),
     Chord(ChordJson),
     Hit(HitJson),
+    Release(NoteJson),
 }
 
 #[derive(Deserialize)]
@@ -427,18 +428,23 @@ struct VoicePreviewJson {
     high_band: Option<bool>,
 }
 
+impl NoteJson {
+    fn read(self) -> Result<Note, ReadError> {
+        let mut note = Note::new(self.instrument.into(), self.hz, Micros(self.length))
+            .seed(self.seed)
+            .onset(self.onset.into());
+        note.key = narrow(self.key, None)?;
+        Ok(note)
+    }
+}
+
 impl TryFrom<SoundJson> for Sound {
     type Error = ReadError;
 
     fn try_from(sound: SoundJson) -> Result<Sound, ReadError> {
         Ok(match sound {
-            SoundJson::Note(json) => {
-                let mut note = Note::new(json.instrument.into(), json.hz, Micros(json.length))
-                    .seed(json.seed)
-                    .onset(json.onset.into());
-                note.key = narrow(json.key, None)?;
-                Sound::Note(note)
-            }
+            SoundJson::Note(json) => Sound::Note(json.read()?),
+            SoundJson::Release(json) => Sound::Release(json.read()?),
             SoundJson::Run(run) => Sound::Run(
                 Run::new(
                     run.instrument.into(),
