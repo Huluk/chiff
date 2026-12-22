@@ -17,7 +17,7 @@ pub(crate) type Placed = (Clip, Option<Clip>, Placement);
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
 /// written key, times, join, seed, linear gain, its accent's linear gain
-/// and its metric weight.
+/// and its metric weight, if it has one.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -28,7 +28,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) seed: u64,
     pub(crate) gain: f64,
     pub(crate) accent: f64,
-    pub(crate) weight: f64,
+    pub(crate) weight: Option<f64>,
 }
 
 impl MelodyEvent {
@@ -245,18 +245,19 @@ fn one_by_one(
             }
         }
     };
-    let (start, stops) = if accent::by_time(kind) {
-        let late = if notes.len() > 1 || note.start > Micros(0) {
-            accent::delay(note.weight, note.length)
-        } else {
-            Micros(0)
-        };
-        (
-            Micros(note.start.0 + late.0),
-            accent::stops(note.weight, note.start, note.length, stops),
-        )
-    } else {
-        (note.start, stops)
+    let (start, stops) = match note.weight {
+        Some(weight) if accent::by_time(kind) => {
+            let late = if notes.len() > 1 || note.start > Micros(0) {
+                accent::delay(weight, note.length)
+            } else {
+                Micros(0)
+            };
+            (
+                Micros(note.start.0 + late.0),
+                accent::stops(weight, note.start, note.length, stops),
+            )
+        }
+        _ => (note.start, stops),
     };
     let last = notes.last().map_or(end, MelodyEvent::end);
     let last = ends.map_or(last, |(_, ends)| last.min(ends));

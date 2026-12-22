@@ -337,11 +337,12 @@ style      = "single" | "melody" | "part" | "strums"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
 event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
-                       "gain_db"?: number = 0, "weight"?: number = 0,
-                       "join"?: join = "auto"}}
+                       "gain_db"?: number = 0,
+                       "weight"?: number | null = null, "join"?: join = "auto"}}
            | {"chord": {"pitches": [pitch, ...], "start": micros,
                         "length": micros, "gain_db"?: number = 0,
-                        "weight"?: number = 0, "accent"?: accent | null = null,
+                        "weight"?: number | null = null,
+                        "accent"?: accent | null = null,
                         "direction"?: direction = "rising",
                         "spread"?: spread = "natural"}}
 pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}

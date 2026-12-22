@@ -297,9 +297,10 @@ The rules of this version:
   58 %, at least 50 ms, never longer than it would be. A melody can
   hold no rest after its last note: one note alone at 0 starts on
   time, where the app delays it before a rest.
-  A note's weight is 0.3 unless given: no accent on the instruments
-  that accent by loudness, held 82 % on the harpsichord. Weight 0 is
-  −2 dB, and held 58 % on the harpsichord, as in the app. The organ is
+  A note without a weight is not accented, as the app's melodies
+  without weights: at its gain, and on the harpsichord on time and held
+  as written. Weight 0 is −2 dB, and held 58 % on the harpsichord, as in
+  the app. The organ is
   never accented by loudness.
 - `Variation::Same` gives every sound the track's seed;
   `Variation::PerSound` a seed from the track's seed, the sound's start

@@ -159,7 +159,7 @@ struct NoteEventJson {
     #[serde(default)]
     gain_db: f64,
     #[serde(default)]
-    weight: f64,
+    weight: Option<f64>,
     #[serde(default)]
     join: JoinJson,
 }
@@ -173,7 +173,7 @@ struct ChordEventJson {
     #[serde(default)]
     gain_db: f64,
     #[serde(default)]
-    weight: f64,
+    weight: Option<f64>,
     #[serde(default)]
     accent: Option<AccentJson>,
     #[serde(default)]
@@ -253,16 +253,19 @@ impl PitchJson {
 impl EventJson {
     fn read(self, at: usize) -> Result<Event, ReadError> {
         Ok(match self {
-            EventJson::Note(note) => Event::Note(
-                TrackNote::new(
+            EventJson::Note(note) => {
+                let built = TrackNote::new(
                     note.pitch.read(Some(at))?,
                     Micros(note.start),
                     Micros(note.length),
                 )
                 .gain_db(note.gain_db)
-                .weight(note.weight)
-                .join(note.join.into()),
-            ),
+                .join(note.join.into());
+                Event::Note(match note.weight {
+                    Some(weight) => built.weight(weight),
+                    None => built,
+                })
+            }
             EventJson::Chord(chord) => {
                 let pitches = chord
                     .pitches
@@ -271,9 +274,12 @@ impl EventJson {
                     .collect::<Result<_, _>>()?;
                 let built = TrackChord::new(pitches, Micros(chord.start), Micros(chord.length))
                     .gain_db(chord.gain_db)
-                    .weight(chord.weight)
                     .direction(chord.direction.into())
                     .spread(chord.spread.into());
+                let built = match chord.weight {
+                    Some(weight) => built.weight(weight),
+                    None => built,
+                };
                 Event::Chord(match chord.accent {
                     Some(accent) => built.accent(Accent::new(accent.index, accent.boost_db)),
                     None => built,

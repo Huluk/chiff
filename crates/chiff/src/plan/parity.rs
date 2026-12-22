@@ -199,11 +199,11 @@ fn melody_instrument(name: &str) -> Instrument {
 }
 
 /// Against Tontreffer's `SequenceRequest` of the built-in songs' phrases,
-/// fast and slow, and of notes after a rest, and its `TrackRequest` of
-/// parts, of the songs and of gaps, repeats, overlaps and slurs, at three
-/// speeds and fading out: each note's layer, by Hz and attack share, and
-/// where, how long and how loud it sounds, where it is read from and its
-/// glides.
+/// fast and slow, of notes after a rest and without weights, and its
+/// `TrackRequest` of parts, of the songs and of gaps, repeats, overlaps
+/// and slurs, at three speeds and fading out: each note's layer, by Hz and
+/// attack share, and where, how long and how loud it sounds, where it is
+/// read from and its glides.
 #[test]
 fn plans_melodies_as_tontreffer() {
     let heads = ["melody", "part"];
@@ -223,7 +223,10 @@ fn plans_melodies_as_tontreffer() {
             .map(|l| {
                 let (start, length) = (Micros(int(l[1])), Micros(int(l[2])));
                 let note = TrackNote::new(Pitch::Key(int(l[3]) as u8), start, length);
-                Event::Note(note.weight(double(l[4])))
+                Event::Note(match l[4] {
+                    "-" => note,
+                    weight => note.weight(double(weight)),
+                })
             })
             .collect();
         let instrument = match melody_instrument(head[4]) {
@@ -358,5 +361,5 @@ fn plans_melodies_as_tontreffer() {
         assert_eq!(placements.len(), places.len(), "{name}");
         cases += 1;
     }
-    assert_eq!(cases, 32);
+    assert_eq!(cases, 33);
 }
