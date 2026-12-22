@@ -20,6 +20,11 @@ const _types = {
   'float *': 'Pointer<Float>',
   'ChiffData *': 'Pointer<ChiffData>',
   'ChiffSamples *': 'Pointer<ChiffSamples>',
+  'ChiffSession *': 'Pointer<NativeSession>',
+  'ChiffSession * *': 'Pointer<Pointer<NativeSession>>',
+  'ChiffPlans *': 'Pointer<NativePlans>',
+  'ChiffPlans * *': 'Pointer<Pointer<NativePlans>>',
+  'ChiffErrorPlace *': 'Pointer<ChiffErrorPlace>',
 };
 
 /// The FFI type of the C [type], declarator names left out.
@@ -77,25 +82,29 @@ void main() {
     expect(bound, header);
   });
 
-  test("ChiffSamples is laid out as the header's", () {
-    final header = RegExp(
-      r'typedef struct ChiffSamples \{([^}]*)\}',
-    ).firstMatch(_header)![1]!;
-    final bound = RegExp(
-      r'class ChiffSamples extends Struct \{([^}]*)\}',
-    ).firstMatch(_bindings)![1]!;
-    expect(
-      [
-        for (final m in RegExp(
-          r'(?:@(\w+)\(\)\s*)?external\s+(\S+)\s+(\w+);',
-        ).allMatches(bound))
-          '${m[1] ?? m[2]} ${m[3]}',
-      ],
-      [
-        for (final field in header.split(';'))
-          if (field.trim().isNotEmpty)
-            '${_c(field)} ${RegExp(r'\w+$').firstMatch(field.trim())![0]}',
-      ],
-    );
+  test("the structs are laid out as the header's, both ways", () {
+    final header = {
+      for (final m in RegExp(
+        r'typedef struct (\w+) \{([^}]*)\}',
+      ).allMatches(_header))
+        m[1]!: [
+          for (final field in m[2]!.split(';'))
+            if (field.trim().isNotEmpty)
+              '${_c(field)} ${RegExp(r'\w+$').firstMatch(field.trim())![0]}',
+        ],
+    };
+    final bound = {
+      for (final m in RegExp(
+        r'class (\w+) extends Struct \{([^}]*)\}',
+      ).allMatches(_bindings))
+        m[1]!: [
+          for (final f in RegExp(
+            r'(?:@(\w+)\(\)\s*)?external\s+(\S+)\s+(\w+);',
+          ).allMatches(m[2]!))
+            '${f[1] ?? f[2]} ${f[3]}',
+        ],
+    };
+    expect(header.keys, containsAll(['ChiffSamples', 'ChiffErrorPlace']));
+    expect(bound, header);
   });
 }

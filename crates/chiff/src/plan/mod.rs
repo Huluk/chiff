@@ -3,7 +3,7 @@
 
 mod clip;
 mod melody;
-#[cfg(test)]
+#[cfg(any(test, feature = "testing"))]
 pub(crate) mod mix;
 #[cfg(test)]
 mod parity;

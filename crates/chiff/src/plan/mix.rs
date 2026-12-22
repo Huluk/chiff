@@ -6,7 +6,7 @@ use crate::synth::rise;
 
 /// Samples `from..to` of the mix of `placements` of `clips` (by
 /// [`Placement::clip`]), faded by `fade`, by the formula of [`Plan`].
-pub(crate) fn span(
+pub fn span(
     placements: &[Placement],
     fade: Option<TrackFade>,
     clips: &[&[f32]],

@@ -13,7 +13,10 @@ use std::ptr;
 
 use chiff::{Data, Error, InstrumentKind, Renderer, Sound, revision};
 
+mod plans;
 mod request;
+
+pub use plans::{ChiffErrorPlace, ChiffPlans, ChiffSession};
 
 /// Measured data for the renderer: null, or what `chiff_organ_data`
 /// returns.
@@ -79,6 +82,25 @@ codes! {
     // Unstable, as the key: what 21 refuses may change in any release.
     /// A note's or a run's step's `key` outside 0..=127.
     CHIFF_ERROR_INVALID_KEY = 21,
+    // Unstable, as level 2: what 22 to 29 refuse may change in any
+    // release; their numbers are reserved.
+    /// A session's A4 outside 220 to 880 Hz.
+    CHIFF_ERROR_INVALID_A4 = 22,
+    /// A session's tuning: a Scala text not read, an offset not finite.
+    CHIFF_ERROR_INVALID_TUNING = 23,
+    /// An event's start before 0.
+    CHIFF_ERROR_INVALID_START = 24,
+    /// An event's or a track's `gain_db` not finite, or above 48 dB.
+    CHIFF_ERROR_INVALID_GAIN = 25,
+    /// An event's `weight` not in 0..=1.
+    CHIFF_ERROR_INVALID_WEIGHT = 26,
+    /// An event the track's style does not take: a chord or an overlap in
+    /// a melody, a second event of a single.
+    CHIFF_ERROR_INVALID_EVENT = 27,
+    /// A track or a clip past the plans' count.
+    CHIFF_ERROR_INVALID_INDEX = 28,
+    /// A buffer not of the clip's samples.
+    CHIFF_ERROR_INVALID_BUFFER = 29,
 }
 
 /// A failed call: its code and message.
@@ -262,6 +284,12 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidVowel { .. } => CHIFF_ERROR_INVALID_VOWEL,
         Error::InvalidApproach { .. } => CHIFF_ERROR_INVALID_APPROACH,
         Error::InvalidKey { .. } => CHIFF_ERROR_INVALID_KEY,
+        Error::InvalidA4(_) => CHIFF_ERROR_INVALID_A4,
+        Error::InvalidTuning { .. } => CHIFF_ERROR_INVALID_TUNING,
+        Error::InvalidStart { .. } => CHIFF_ERROR_INVALID_START,
+        Error::InvalidGain { .. } => CHIFF_ERROR_INVALID_GAIN,
+        Error::InvalidWeight { .. } => CHIFF_ERROR_INVALID_WEIGHT,
+        Error::InvalidEvent { .. } => CHIFF_ERROR_INVALID_EVENT,
         _ => CHIFF_ERROR_OTHER,
     }
 }
@@ -681,7 +709,7 @@ mod tests {
         assert_eq!(held.len, 7);
     }
 
-    fn last_error() -> String {
+    pub(crate) fn last_error() -> String {
         // SAFETY: a null buffer, so nothing is written.
         let len = unsafe { chiff_last_error(ptr::null_mut(), 5) };
         let mut buf = vec![1_u8; len + 1];

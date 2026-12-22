@@ -49,6 +49,13 @@ pub use time::{Micros, NotFinite};
 #[cfg(feature = "tuning")]
 pub mod tuning {}
 
+/// The mix of samples `from..to` by the formula of [`Plan`], the reference
+/// tests check plans against; only with the feature `testing`, unstable
+/// and outside semver.
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub use plan::mix::span as __mix_span;
+
 /// The pitch in Hz of the MIDI `note` at A4 = 440 Hz; for tests only.
 #[doc(hidden)]
 pub fn __hz_of_note(note: f64) -> f64 {

@@ -2,4 +2,17 @@
 /// this package's build hook.
 library;
 
+export 'src/plan.dart'
+    show
+        ChiffSession,
+        Glide,
+        Placement,
+        PlanClip,
+        Plans,
+        Skip,
+        SkipAt,
+        SkipRisingFrom,
+        TrackFade,
+        TrackPlan,
+        mixSpan;
 export 'src/render.dart' show ChiffError, ChiffException, render, revision;

@@ -32,6 +32,10 @@ first release; the licences its libraries carry are in its
   by default. The symbol is there in every build. Using it means
   crediting the sources and sharing the data under CC BY-SA 4.0
   ([its credits](../crates/chiff-organ/CREDITS.md)).
+- Level 2, [sessions and plans](#sessions-and-plans):
+  `chiff_session_new`, `chiff_session_free`, `chiff_plan`,
+  `chiff_plan_all`, `chiff_plans_json`, `chiff_render_clip`,
+  `chiff_plans_free`.
 
 ## Ownership
 
@@ -62,9 +66,9 @@ first release; the licences its libraries carry are in its
 variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
-([unstable](instruments/voice.md) while it is still being tuned), and
-21, the key's; their numbers are reserved, but what they refuse may
-change in any release.
+([unstable](instruments/voice.md) while it is still being tuned),
+21, the key's, and 22 to 29, level 2's, until 0.1; their numbers are
+reserved, but what they refuse may change in any release.
 
 | Code | Name | Meaning |
 |---|---|---|
@@ -90,6 +94,17 @@ change in any release.
 | 19 | `CHIFF_ERROR_INVALID_VOWEL` | [`InvalidVowel`](errors.md#invalidvowel) |
 | 20 | `CHIFF_ERROR_INVALID_APPROACH` | [`InvalidApproach`](errors.md#invalidapproach) |
 | 21 | `CHIFF_ERROR_INVALID_KEY` | [`InvalidKey`](errors.md#invalidkey) |
+| 22 | `CHIFF_ERROR_INVALID_A4` | `InvalidA4` ([planning](errors.md#errors-of-planning)) |
+| 23 | `CHIFF_ERROR_INVALID_TUNING` | `InvalidTuning` |
+| 24 | `CHIFF_ERROR_INVALID_START` | `InvalidStart` |
+| 25 | `CHIFF_ERROR_INVALID_GAIN` | `InvalidGain` |
+| 26 | `CHIFF_ERROR_INVALID_WEIGHT` | `InvalidWeight` |
+| 27 | `CHIFF_ERROR_INVALID_EVENT` | `InvalidEvent` |
+| 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s track or clip past the plans' |
+| 29 | `CHIFF_ERROR_INVALID_BUFFER` | `chiff_render_clip`'s `len` not the clip's samples |
+
+`InTrack` has no code: the planning calls give its inner error's code
+and its track in their place (below).
 
 The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
 `chiff` knows nothing of C.
@@ -99,6 +114,8 @@ The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
 `chiff.h` is written by hand. A test checks it against the Rust code:
 every error code the header defines is in the Rust list under the same
 name and number, and every code in the list is defined in the header.
+In `dart/`, a test checks every function the header declares and every
+struct it defines against the Dart bindings, both ways.
 
 When the C surface grows, cbindgen can write the header instead: run by
 hand, a dependency of no crate, with a CI step that regenerates the
@@ -269,3 +286,83 @@ An accented hit of the claves:
 ```json
 {"hit": {"instrument": {"claves": {}}, "strength": "accented"}}
 ```
+
+## Sessions and plans
+
+Level 2 ([the planner](planner.md)) through C: a session and tracks in
+as JSON, in the request's rules; plans out as JSON; clips rendered from
+the plans into the caller's buffers; the mix the caller's, by the
+formula of `chiff::Plan` (`crates/chiff/fixtures/mix.txt` to check a
+mixer against).
+
+- `int chiff_session_new(const char *json, const ChiffData *data,
+  ChiffSession **out)`: the session `json` describes, with `data`
+  (`NULL` or `chiff_organ_data()`). Its A4 and its tuning are checked
+  when planned; a Scala text is read here (`CHIFF_ERROR_INVALID_TUNING`).
+- `int chiff_plan(const ChiffSession *session, const char *json,
+  ChiffPlans **out, ChiffErrorPlace *place)`: plans one track, as a
+  piece of that track alone. `chiff_plan_all` plans a JSON array of
+  tracks, one piece on one time axis (`Session::plan_all`).
+- `const char *chiff_plans_json(const ChiffPlans *plans)`: the plans,
+  a JSON array, one per track in their order; owned by `plans`.
+- `int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t
+  clip, float *buf, size_t len)`: clip `clip` (its index in the track's
+  `clips`) rendered into `buf`, `len` exactly its `samples`, with the
+  session's data, on its own work buffers.
+- `chiff_session_free`, `chiff_plans_free`: free a handle; nothing for
+  `NULL`. A session may be freed while its plans live.
+
+On failure `out` holds `NULL` and `place` (`NULL` or a
+`ChiffErrorPlace`) the error's `track` (`InTrack`'s; 0 from
+`chiff_plan`) and `event` (the index in its `events` the error's `at`
+names), `SIZE_MAX` where not known (malformed JSON, the session's A4);
+on success both are `SIZE_MAX`. Every call but the frees and
+`chiff_plans_json` sets the calling thread's last error. Sessions and
+plans are immutable: calls on them may run on any threads at once; a
+free must not race a call on the same handle. A clip's id holds its
+model's revision and the id's format, so renders kept by id are never
+stale.
+
+```text
+session    = {"sample_rate": u32, "a4_hz"?: number = 440,
+              "tuning"?: tuning | null = {"table": "equal"}}
+tuning     = {"table": "equal" | {"twelve": [number × 12, C to B]}
+                     | {"scala": {"scl": string, "kbm"?: string | null = null}}}
+track      = {"instrument": instrument, "style": style, "events": [event, ...],
+              "seed"?: u64 = 0, "variation"?: "same" | "per_sound" = "same",
+              "gain_db"?: number = 0, "time_scale"?: number = 1,
+              "sections"?: [micros, ...] = [],
+              "fade_out_at"?: micros | null = null}
+style      = "single" | "melody" | "strums"
+           | {"harmony": {"lead": "highest" | "none"
+                                | {"given": [[micros, pitch], ...]}}}
+event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
+                       "gain_db"?: number = 0, "weight"?: number = 0,
+                       "join"?: join = "auto"}}
+           | {"chord": {"pitches": [pitch, ...], "start": micros,
+                        "length": micros, "gain_db"?: number = 0,
+                        "weight"?: number = 0, "accent"?: accent | null = null,
+                        "direction"?: direction = "rising",
+                        "spread"?: spread = "natural"}}
+pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}
+
+plans      = [plan, ...]
+plan       = {"sample_rate": u32, "samples": u64, "clips": [clip, ...],
+              "placements": [placement, ...], "fade_out": fade | null}
+clip       = {"id": string, "samples": u64, "keep": bool}
+placement  = {"clip": u64, "at": u64, "skip": skip, "count": u64,
+              "gain": number, "level": number, "glides": [glide, ...],
+              "fade_out": u64}
+skip       = {"at": u64} | {"rising_from": {"from": u64, "within": u64}}
+glide      = {"at": i64, "over": u64, "to": number}
+fade       = {"from": u64, "over": u64}
+```
+
+`instrument`, `join`, `accent`, `direction`, `spread`, `key` and
+`micros` are the request's. A style the planner does not plan yet
+(`harmony`) and a track on the voice are read, then refused when
+planned (`CHIFF_ERROR_UNSUPPORTED`). Numbers in the plans are written
+shortest round-trip, so a reader that rounds correctly reads them back
+exactly. Fields may be added to the plans' objects; one added to a
+placement defaults to what leaves the formula as it is.
+`crates/chiff-c/fixtures/piece.json` is a piece of four tracks.

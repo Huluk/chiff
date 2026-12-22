@@ -1,0 +1,175 @@
+{
+  "session": {
+    "sample_rate": 24000,
+    "a4_hz": 442
+  },
+  "tracks": [
+    {
+      "instrument": {
+        "harp": {}
+      },
+      "style": "strums",
+      "gain_db": -3,
+      "events": [
+        {
+          "chord": {
+            "pitches": [
+              {
+                "key": 48
+              },
+              {
+                "key": 52
+              },
+              {
+                "key": 55
+              }
+            ],
+            "start": 0,
+            "length": 900000
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 57
+            },
+            "start": 1000000,
+            "length": 400000
+          }
+        }
+      ]
+    },
+    {
+      "instrument": {
+        "flute": {}
+      },
+      "style": "melody",
+      "seed": 3,
+      "events": [
+        {
+          "note": {
+            "pitch": {
+              "key": 74
+            },
+            "start": 0,
+            "length": 500000
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 72
+            },
+            "start": 500000,
+            "length": 500000
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 72
+            },
+            "start": 1000000,
+            "length": 400000,
+            "join": {
+              "onset": {
+                "tongued": {
+                  "attack_fraction": 0.45
+                }
+              }
+            }
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 70
+            },
+            "start": 1400000,
+            "length": 100000,
+            "gain_db": -1.5
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 68
+            },
+            "start": 1500000,
+            "length": 400000
+          }
+        }
+      ]
+    },
+    {
+      "instrument": {
+        "guitar": {}
+      },
+      "style": "strums",
+      "seed": 7,
+      "variation": "per_sound",
+      "fade_out_at": 500000,
+      "events": [
+        {
+          "chord": {
+            "pitches": [
+              {
+                "key": 40
+              },
+              {
+                "key": 47
+              },
+              {
+                "key": 52
+              }
+            ],
+            "start": 0,
+            "length": 1200000,
+            "direction": "falling"
+          }
+        },
+        {
+          "chord": {
+            "pitches": [
+              {
+                "key": 40
+              },
+              {
+                "key": 47
+              },
+              {
+                "key": 52
+              }
+            ],
+            "start": 1200000,
+            "length": 800000,
+            "accent": {
+              "index": 0,
+              "boost_db": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "instrument": {
+        "piano": {}
+      },
+      "style": "single",
+      "events": [
+        {
+          "note": {
+            "pitch": {
+              "exact": {
+                "key": 64,
+                "cents": -14
+              }
+            },
+            "start": 250000,
+            "length": 700000
+          }
+        }
+      ]
+    }
+  ]
+}

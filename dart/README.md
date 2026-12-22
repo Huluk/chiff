@@ -22,6 +22,19 @@ final samples = render(
 Each call blocks the isolate it runs in until the sound is rendered; run
 long sounds in an isolate of their own (`Isolate.run`).
 
+- `ChiffSession(session, organ: false)`: a planning session from its
+  JSON map (`doc/c-interface.md`, "Sessions and plans");
+  `plan(track)` and `planAll(tracks)` give `Plans`: per track its
+  clips (id, samples, keep), placements and fade, read from chiff's
+  JSON. A refused track throws a `ChiffException` with its `track` and
+  `event` where known.
+- `Plans.render(track, clip)`: a clip's samples, rendered in an isolate
+  of its own; `dispose()` frees the plans once no render runs.
+- `mixSpan(plan, clips, from, out)`: adds a track's placements into
+  `out` from sample `from` on by the mix formula of chiff's `Plan`,
+  bit for bit; `dart/test/plan_test.dart` checks it against
+  `crates/chiff/fixtures/mix.txt` and a piece's Rust mix.
+
 ## Building
 
 The build hook compiles `crates/chiff-c` (with the organ) from this

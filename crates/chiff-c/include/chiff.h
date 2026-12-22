@@ -17,8 +17,9 @@ extern "C" {
  * Results of chiff_render. 0 is success; every other value names one kind
  * of failure. The numbers are fixed from the first release: a value keeps
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
- * (the voice is still being tuned), and 21, the key's; their numbers are
- * reserved, but what they refuse may change in any release.
+ * (the voice is still being tuned), 21, the key's, and 22 to 29, level
+ * 2's (sessions, tracks and plans); their numbers are reserved, but what
+ * they refuse may change in any release.
  */
 #define CHIFF_OK 0
 /* json or out is NULL. */
@@ -59,6 +60,23 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_APPROACH 20
 /* A note's or a run's step's key outside 0 to 127. Unstable, as the key. */
 #define CHIFF_ERROR_INVALID_KEY 21
+/* A session's A4 outside 220 to 880 Hz. */
+#define CHIFF_ERROR_INVALID_A4 22
+/* A session's tuning: a Scala text not read, an offset not finite. */
+#define CHIFF_ERROR_INVALID_TUNING 23
+/* An event's start before 0. */
+#define CHIFF_ERROR_INVALID_START 24
+/* An event's or a track's gain_db not finite, or above 48 dB. */
+#define CHIFF_ERROR_INVALID_GAIN 25
+/* An event's weight not in 0 to 1. */
+#define CHIFF_ERROR_INVALID_WEIGHT 26
+/* An event the track's style does not take: a chord or an overlap in a
+ * melody, a second event of a single. */
+#define CHIFF_ERROR_INVALID_EVENT 27
+/* A track or a clip past the plans' count. */
+#define CHIFF_ERROR_INVALID_INDEX 28
+/* A buffer not of the clip's samples. */
+#define CHIFF_ERROR_INVALID_BUFFER 29
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -127,6 +145,70 @@ uint32_t chiff_revision(const char *kind);
  * samples field is read, so len may be left uninitialised.
  */
 void chiff_free(ChiffSamples *samples);
+
+/*
+ * Level 2 (doc/c-interface.md, "Sessions and plans"): tracks planned
+ * under a session into plans, their clips rendered from the plans and
+ * mixed by the caller (doc/planner.md). Every function below but the
+ * frees and chiff_plans_json sets the calling thread's last error.
+ * Sessions and plans are immutable: any call on them may run on any
+ * thread at once, but a free must not race a call on the same handle.
+ */
+
+/* A session: sample rate, A4, tuning and data, for planning. */
+typedef struct ChiffSession ChiffSession;
+
+/* The plans of one planning call, one per track. */
+typedef struct ChiffPlans ChiffPlans;
+
+/* Where a planning error lies; SIZE_MAX where not known. */
+typedef struct ChiffErrorPlace {
+    size_t track;
+    size_t event;
+} ChiffErrorPlace;
+
+/*
+ * Makes the session json describes (NUL-terminated UTF-8), with data
+ * (NULL or chiff_organ_data()), into out: pass it to chiff_session_free
+ * once done. On failure out, where not NULL, holds NULL.
+ */
+int chiff_session_new(const char *json, const ChiffData *data,
+                      ChiffSession **out);
+
+/* Frees a session; nothing for NULL. Plans made under it stay. */
+void chiff_session_free(ChiffSession *session);
+
+/*
+ * Plans the track json describes under session into out: plans of that
+ * one track, as chiff_plan_all plans a piece of it alone (an error's
+ * track is 0). Pass out to chiff_plans_free once done. On failure out,
+ * where not NULL, holds NULL, and place, where not NULL, the error's
+ * track and event; on success place holds SIZE_MAX twice.
+ */
+int chiff_plan(const ChiffSession *session, const char *json,
+               ChiffPlans **out, ChiffErrorPlace *place);
+
+/* As chiff_plan, for json a JSON array of the tracks of one piece, one
+ * plan per track in their order. */
+int chiff_plan_all(const ChiffSession *session, const char *json,
+                   ChiffPlans **out, ChiffErrorPlace *place);
+
+/*
+ * The plans as a JSON array, one per track, NUL-terminated UTF-8, owned
+ * by plans until they are freed; NULL for NULL. Leaves the last error
+ * as it is.
+ */
+const char *chiff_plans_json(const ChiffPlans *plans);
+
+/*
+ * Renders clip clip of track track of plans into buf, len floats the
+ * caller owns, len exactly the clip's samples (buf may be NULL for 0).
+ */
+int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t clip,
+                      float *buf, size_t len);
+
+/* Frees plans; nothing for NULL. */
+void chiff_plans_free(ChiffPlans *plans);
 
 #ifdef __cplusplus
 }
