@@ -1,11 +1,13 @@
 //! The planner against Tontreffer's requests (fixtures/planner.txt): the
-//! clips it plans and their mix by the formula of [`crate::Plan`].
+//! clips it plans and their mix by the formula of [`crate::Plan`]; for
+//! melodies, the clips and their placements.
 
 use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
 use crate::plan::mix::span;
 use crate::{
-    Direction, Event, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Instrument, Micros,
-    Piano, Pitch, Plan, Session, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Clarinet, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord,
+    Instrument, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip, Sound, Style, Track,
+    TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -80,9 +82,13 @@ fn plans_and_mixes_as_tontreffer() {
             .unwrap()
             .a4(double(head[3]));
         let mut body = Vec::new();
-        while let Some(line) = lines.next_if(|line| !["strum", "note", "chord"].contains(&line[0]))
+        while let Some(line) =
+            lines.next_if(|line| !["strum", "note", "chord", "melody", "fade"].contains(&line[0]))
         {
             body.push(line);
+        }
+        if ["melody", "fade"].contains(&head[0]) {
+            continue;
         }
         let clips: Vec<_> = body.iter().filter(|l| l[0] == "layer").collect();
         let last = body.last().unwrap();
@@ -181,4 +187,170 @@ fn plans_and_mixes_as_tontreffer() {
         assert_eq!(sound_miss(got, "hashed", &last[1..]), None, "{name}");
     }
     assert_eq!(cases, 11);
+}
+
+fn melody_instrument(name: &str) -> Instrument {
+    match name {
+        "flute" => Instrument::Flute(Flute::default()),
+        "clarinet" => Instrument::Clarinet(Clarinet::default()),
+        "tone" => Instrument::PlainTone(PlainTone::default()),
+        other => instrument(other),
+    }
+}
+
+/// Against Tontreffer's `SequenceRequest` of the built-in songs' phrases,
+/// fast and slow, and a part fading out: each note's layer, by Hz and
+/// attack share, and where, how long and how loud it sounds, its entry
+/// and its glides.
+#[test]
+fn plans_melodies_as_tontreffer() {
+    let mut lines = fields(PLANNER)
+        .skip_while(|line| !["melody", "fade"].contains(&line[0]))
+        .peekable();
+    let mut cases = 0;
+    while let Some(head) = lines.next() {
+        let name = format!("{} {}", head[0], head[1]);
+        let mut body = Vec::new();
+        while let Some(line) = lines.next_if(|line| !["melody", "fade"].contains(&line[0])) {
+            body.push(line);
+        }
+        let events = body
+            .iter()
+            .filter(|l| l[0] == "mnote")
+            .map(|l| {
+                let (start, length) = (Micros(int(l[1])), Micros(int(l[2])));
+                let note = TrackNote::new(Pitch::Key(int(l[3]) as u8), start, length);
+                Event::Note(note.weight(double(l[4])))
+            })
+            .collect();
+        let mut track = Track::new(melody_instrument(head[4]), Style::Melody, events);
+        if head[0] == "fade" {
+            track = track.fade_out_at(Micros(int(head[5])));
+        }
+        let session = Session::new(int(head[2]) as u32)
+            .unwrap()
+            .a4(double(head[3]));
+        let plan = session.plan(&track).unwrap();
+        let placements = plan.placements();
+        if head[0] == "fade" {
+            let faded = &body.last().unwrap();
+            let fade = plan.fade_out().unwrap();
+            let mut starts: Vec<_> = placements.iter().map(|p| p.at).collect();
+            starts.dedup();
+            let last = placements.iter().map(|p| p.at + p.count as u64).max();
+            assert_eq!(
+                (fade.from, fade.over, plan.samples(), starts.len()),
+                (
+                    int(faded[1]) as u64,
+                    int(faded[2]) as u64,
+                    int(faded[3]) as u64,
+                    int(faded[4]) as usize
+                ),
+                "{name}"
+            );
+            assert_eq!(last, Some(int(faded[5]) as u64), "{name}");
+            cases += 1;
+            continue;
+        }
+        let layer = |hz: f64, share: f64| (hz.to_bits(), share.to_bits(), hz);
+        let mut want: Vec<_> = body
+            .iter()
+            .filter(|l| l[0] == "mlayer")
+            .map(|l| layer(double(l[1]), double(l[2])))
+            .collect();
+        let mut got: Vec<_> = plan
+            .clips()
+            .iter()
+            .map(|clip| match clip.sound() {
+                Sound::Note(note) => match note.onset {
+                    Onset::Natural => layer(note.hz, 1.0),
+                    Onset::Tongued { attack_fraction } => layer(note.hz, attack_fraction),
+                },
+                _ => unreachable!(),
+            })
+            .collect();
+        want.sort_unstable_by_key(|l| (l.0, l.1));
+        got.sort_unstable_by_key(|l| (l.0, l.1));
+        assert_eq!(got.len(), want.len(), "{name}: layers");
+        for (got, want) in got.iter().zip(&want) {
+            assert!(
+                libm_matches(got.2, want.2) && got.1 == want.1,
+                "{name}: layers"
+            );
+        }
+        let places: Vec<_> = body.iter().filter(|l| l[0] == "place").collect();
+        // A tongued note going on is the app's one layer, its start
+        // crossfaded into its own attack's, and chiff's two placements of
+        // one start: its start fading out, its own fading in.
+        let mut placed = placements.iter().peekable();
+        for (k, want) in places.iter().enumerate() {
+            let mut got = placed.next().unwrap();
+            let mut level = double(want[5]);
+            let mut glides: Vec<_> = match want[9] {
+                "-" => Vec::new(),
+                glides => glides
+                    .split(',')
+                    .map(|g| {
+                        let g: Vec<_> = g.split(':').collect();
+                        (int(g[0]), int(g[1]) as usize, double(g[2]))
+                    })
+                    .collect(),
+            };
+            let mut skip = match want[10].split_once(':') {
+                Some((from, within)) => Skip::RisingFrom {
+                    from: int(from) as usize,
+                    within: int(within) as usize,
+                },
+                None => Skip::At(int(want[6]) as usize),
+            };
+            let start_only = plan.clips()[got.clip].id().as_str().ends_with("-start-s0");
+            if let Some(own) = placed.next_if(|own| start_only && own.at == got.at) {
+                let entry = match skip {
+                    Skip::RisingFrom { from, .. } => from,
+                    Skip::At(_) => 0,
+                };
+                let (from, over) = (int(head[5]) - entry as i64, int(head[6]) as usize);
+                let start: Vec<_> = got.glides.iter().map(|g| (g.at, g.over, g.to)).collect();
+                glides.push((from, over, 0.0));
+                // Open: the app reads a slurred note going on from where its
+                // entry rises through 0, chiff both its placements from the
+                // entry's `from`.
+                if entry > 0 {
+                    skip = Skip::At(entry);
+                }
+                assert_eq!(
+                    (got.skip, got.count, got.fade_out, got.level, start),
+                    (skip, from as usize + over, 0, level, glides),
+                    "{name}: note {k} start"
+                );
+                (got, level, glides) = (own, 0.0, vec![(from, over, 1.0)]);
+            }
+            let got_glides: Vec<_> = got.glides.iter().map(|g| (g.at, g.over)).collect();
+            let want_glides: Vec<_> = glides.iter().map(|g| (g.0, g.1)).collect();
+            assert_eq!(
+                (got.at, got.count, got.fade_out, got.skip, got_glides),
+                (
+                    int(want[1]) as u64,
+                    int(want[2]) as usize,
+                    int(want[3]) as usize,
+                    skip,
+                    want_glides
+                ),
+                "{name}: note {k}"
+            );
+            assert!(
+                libm_matches(got.gain, double(want[4]))
+                    && libm_matches(got.level, level)
+                    && got
+                        .glides
+                        .iter()
+                        .zip(&glides)
+                        .all(|(g, w)| libm_matches(g.to, w.2)),
+                "{name}: note {k} gain, level and glides"
+            );
+        }
+        assert!(placed.next().is_none(), "{name}");
+        cases += 1;
+    }
+    assert_eq!(cases, 26);
 }
