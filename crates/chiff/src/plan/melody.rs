@@ -290,13 +290,12 @@ fn one_by_one(
     )
 }
 
-/// A melody of a wind by the rules of its runs (`articulation`), each
-/// note a placement of its pitch at the attack it speaks with: a tongued
-/// one quicker than the instrument's own as its start alone, going on as
-/// the note of its own attack where it sounds into their crossfade
-/// ([`GoesOn`]); a slurred one read from
-/// its entry, rising in, at a rising zero crossing within a period unless
-/// it goes on, the two then read from the same sample. The clarinet's
+/// A melody or a part of a wind (`phrasing`) by the rules of its runs
+/// (`articulation`), each note a placement of its pitch at the attack it
+/// speaks with: a tongued one quicker than the instrument's own as its
+/// start alone, going on as the note of its own attack where it sounds
+/// into their crossfade ([`GoesOn`]); a slurred one read from its entry,
+/// rising in, at a rising zero crossing within a period. The clarinet's
 /// notes of their own attack are rendered as long as its runs render
 /// them. Nothing sounds past `ends`.
 #[allow(clippy::too_many_arguments)]
@@ -367,7 +366,6 @@ fn winds(
         };
         let skip = match note.entry {
             None => Skip::At(0),
-            Some((from, _)) if note.own.is_some() => Skip::At(from as usize),
             Some((from, within)) => Skip::RisingFrom {
                 from: from as usize,
                 within: within as usize,
