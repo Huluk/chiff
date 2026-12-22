@@ -145,12 +145,10 @@ pub unsafe extern "C" fn chiff_render(
     };
     // SAFETY: json is not null and NUL-terminated, by the contract above.
     let json = unsafe { CStr::from_ptr(json) };
-    let samples = match catch_unwind(AssertUnwindSafe(|| render(json, sample_rate, data))) {
-        Ok(Ok(samples)) => samples,
-        Ok(Err(Failure(code, message))) => return fail(code, message),
-        Err(panic) => return fail(CHIFF_ERROR_PANIC, panic_message(panic.as_ref())),
+    let samples = match guarded(|| render(json, sample_rate, data)) {
+        Ok(samples) => samples,
+        Err(code) => return code,
     };
-    LAST_ERROR.with_borrow_mut(String::clear);
     if samples.is_empty() {
         return CHIFF_OK;
     }
@@ -265,6 +263,19 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidApproach { .. } => CHIFF_ERROR_INVALID_APPROACH,
         Error::InvalidKey { .. } => CHIFF_ERROR_INVALID_KEY,
         _ => CHIFF_ERROR_OTHER,
+    }
+}
+
+/// What `f` gives, a panic caught: its value, with this thread's last
+/// error cleared, or the code of its failure, with the message set.
+fn guarded<T>(f: impl FnOnce() -> Result<T, Failure>) -> Result<T, c_int> {
+    match catch_unwind(AssertUnwindSafe(f)) {
+        Ok(Ok(value)) => {
+            LAST_ERROR.with_borrow_mut(String::clear);
+            Ok(value)
+        }
+        Ok(Err(Failure(code, message))) => Err(fail(code, message)),
+        Err(panic) => Err(fail(CHIFF_ERROR_PANIC, panic_message(panic.as_ref()))),
     }
 }
 
