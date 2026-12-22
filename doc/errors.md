@@ -237,8 +237,9 @@ key outside 0 to 127 refused when the request is read.
 
 ## Errors of planning
 
-The C interface does not plan yet, so these have no code of their own,
-except `InvalidKey`.
+In the C interface: `CHIFF_ERROR_INVALID_A4` (22) to
+`CHIFF_ERROR_INVALID_EVENT` (27), and `InvalidKey`'s 21; `InTrack` is
+given as its inner error's code and its place.
 
 - `InvalidA4(hz)`: the session's A4, or the one given to
   `TuningTable::hz` or `TuningTable::cents`, outside 220 to 880 Hz

@@ -344,7 +344,7 @@ Known limits of this version:
   how long it is held: a slurred flute note held about 19.9 s may be
   capped, and so skip its slur's fade-out.
 
-Later steps: `Style::Harmony`; the C interface's plans; accents by
+Later steps: `Style::Harmony`; accents by
 weight; level 1's `Run` rendered through a plan and the formula, a step
 of its own, as it changes runs (by an ulp in their crossfades) against
 their parity with Tontreffer.

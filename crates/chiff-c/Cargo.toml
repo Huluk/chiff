@@ -17,5 +17,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 chiff-organ = { path = "../chiff-organ", version = "0.0.1", optional = true }
 
+[dev-dependencies]
+chiff = { path = "../chiff", version = "0.0.1", features = ["testing"] }
+
 [features]
 organ = ["dep:chiff-organ"]

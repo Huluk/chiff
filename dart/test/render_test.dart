@@ -64,6 +64,8 @@ void main() {
     const unknown = ChiffException(99, 'newer');
     expect(unknown.error, isNull);
     expect('$unknown', 'ChiffException(99: newer)');
+    const placed = ChiffException(22, 'bad', track: 1, event: 0);
+    expect('$placed', 'ChiffException(22: bad, track 1, event 0)');
   });
 
   test('renders a note shorter than a sample into none', () {

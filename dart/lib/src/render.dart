@@ -27,7 +27,7 @@ Float32List render(String request, int sampleRate, {bool organ = false}) {
     final out = arena<ChiffSamples>();
     final data = organ ? chiff_organ_data() : nullptr;
     final code = chiff_render(json, sampleRate, data, out);
-    if (code != 0) throw ChiffException(code, _lastError());
+    if (code != 0) throw ChiffException(code, lastError());
     final samples = out.ref;
     if (samples.samples == nullptr) return Float32List(0);
     try {
@@ -53,7 +53,8 @@ void _checkNul(String text, String name) {
   }
 }
 
-String _lastError() {
+/// This thread's last error message of chiff.
+String lastError() {
   final length = chiff_last_error(nullptr, 0);
   final buf = calloc<Uint8>(length + 1);
   try {
@@ -64,7 +65,8 @@ String _lastError() {
   }
 }
 
-/// A request chiff refused or could not render.
+/// A request, a session or a track chiff refused, or a sound it could
+/// not render.
 final class ChiffException implements Exception {
   /// The code chiff returned, one of [ChiffError]'s or a newer chiff's.
   final int code;
@@ -72,18 +74,30 @@ final class ChiffException implements Exception {
   /// chiff's message, for people: its wording may change.
   final String message;
 
-  const ChiffException(this.code, this.message);
+  /// The track of a planning error (its index in the piece), if known.
+  final int? track;
+
+  /// The event of a planning error (its index in its track's events), if
+  /// known.
+  final int? event;
+
+  const ChiffException(this.code, this.message, {this.track, this.event});
 
   /// The kind of failure, or null for a code this package does not know.
   ChiffError? get error => ChiffError.ofCode(code);
 
   @override
-  String toString() => 'ChiffException($code: $message)';
+  String toString() {
+    final track = this.track == null ? '' : ', track ${this.track}';
+    final event = this.event == null ? '' : ', event ${this.event}';
+    return 'ChiffException($code: $message$track$event)';
+  }
 }
 
-/// The failures `chiff_render` names, by their codes in chiff.h
-/// (`CHIFF_ERROR_` and the name in capitals). 18 to 20, the voice's, and
-/// 21, the key's, are unstable: what they refuse may change in any release.
+/// The failures chiff names, by their codes in chiff.h (`CHIFF_ERROR_`
+/// and the name in capitals). 18 to 20, the voice's, 21, the key's, and
+/// 22 to 29, the planner's, are unstable: what they refuse may change in
+/// any release.
 enum ChiffError {
   nullArgument(1),
   invalidData(2),
@@ -105,7 +119,15 @@ enum ChiffError {
   invalidSinger(18),
   invalidVowel(19),
   invalidApproach(20),
-  invalidKey(21);
+  invalidKey(21),
+  invalidA4(22),
+  invalidTuning(23),
+  invalidStart(24),
+  invalidGain(25),
+  invalidWeight(26),
+  invalidEvent(27),
+  invalidIndex(28),
+  invalidBuffer(29);
 
   final int code;
 
