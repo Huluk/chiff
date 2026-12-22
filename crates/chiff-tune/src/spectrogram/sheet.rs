@@ -1,7 +1,7 @@
 //! Drawing: spectrogram and difference panels stacked on one picture,
 //! all on the same axes and colour scales.
 
-use super::axis::{FreqAxis, bark, note_name, time_ticks};
+use super::axis::{FreqAxis, Scale, bark, note_name, time_ticks};
 use super::bands::{Comparison, Reference, level_db, percentile};
 use super::colours::Colours;
 use super::image::{Image, Rgb, ramp, rgb};
@@ -265,7 +265,7 @@ fn frame(image: &mut Image, style: &Style, top: usize, title: &str, seconds: f64
     }
     match style.mode {
         Mode::Pitch => note_axis(image, style, y0),
-        Mode::Vowel => bark_axis(image, style, y0),
+        Mode::Vowel | Mode::Modes => tick_axis(image, style, y0),
     }
     let (_, ticks) = time_ticks(seconds, 10);
     let label = |t: f64| format!("{}", (t * 1000.0).round() / 1000.0);
@@ -322,8 +322,9 @@ fn note_axis(image: &mut Image, style: &Style, y0: isize) {
     }
 }
 
-/// The mode's ticks in kHz left of the plot, every 5 Bark right.
-fn bark_axis(image: &mut Image, style: &Style, y0: isize) {
+/// The mode's ticks in kHz left of the plot; right of it every 5 Bark
+/// on a Bark scale, else the shaded bands' edges.
+fn tick_axis(image: &mut Image, style: &Style, y0: isize) {
     let x0 = LEFT as isize;
     for &hz in style.mode.ticks() {
         let y = y0 + style.axis.y(hz).round() as isize;
@@ -331,6 +332,14 @@ fn bark_axis(image: &mut Image, style: &Style, y0: isize) {
         let name = format!("{}k", hz / 1000.0);
         let left = x0 - 10 - Image::text_width(&name, SCALE) as isize;
         image.text(left, y - 7, &name, SCALE, TEXT);
+    }
+    if style.axis.scale != Scale::Bark {
+        for &(lo, hi) in style.mode.shaded() {
+            for hz in [lo, hi] {
+                right_label(image, style, y0, hz, &format!("{}k", hz / 1000.0));
+            }
+        }
+        return;
     }
     let (lo, hi) = (bark(style.axis.lo_hz), bark(style.axis.hi_hz));
     for z in (0..).map(|k| f64::from(5 * k)).take_while(|z| *z <= hi) {
@@ -378,7 +387,7 @@ fn grid(image: &mut Image, style: &Style, y0: usize) {
             .filter(|(midi, _)| midi.rem_euclid(12) == 0)
             .map(|(_, hz)| hz)
             .collect(),
-        Mode::Vowel => style.mode.ticks().to_vec(),
+        Mode::Vowel | Mode::Modes => style.mode.ticks().to_vec(),
     };
     for hz in lines {
         let y = (y0 as f64 + style.axis.y(hz).round()) as isize;
@@ -595,7 +604,7 @@ mod tests {
     fn style(height: usize, range_db: f64) -> Style {
         Style {
             axis: FreqAxis {
-                scale: crate::spectrogram::axis::Scale::Log,
+                scale: Scale::Log,
                 lo_hz: 50.0,
                 hi_hz: 12_000.0,
                 height,

@@ -134,6 +134,23 @@ mode's range, window, hop, pitch, bands, colours and 0 dB can be
 overridden by their options; its frequency axis (range and scale), ticks
 and shading cannot.
 
+`--mode modes` draws the vocal-mode view: 0 to 8 kHz on a linear scale,
+a line every kHz, the singer's formant band (2.4 to 3.2 kHz) and the
+twang band (2.8 to 4.5 kHz) shaded (twice where they overlap), their
+edges labelled at the right; otherwise as the vowel view. Its
+difference panels and table use the bands 0-1, 1-2, 2-2.8, 2.8-3.2,
+3.2-4.5, 4.5-5 and 5-8 kHz (`--bands modes`), and the table adds three
+rows from harmonic levels over voiced frames, as `vocal_modes.py` takes
+them: per frame with a tracked pitch, each harmonic's level (its loudest
+bin within a quarter of f0), then per frame in dB the twang ratio (the
+harmonics from 2.8 to 4.5 kHz over those up to 2 kHz), the alpha ratio
+(1 to 5 kHz over below 1 kHz) and the Hammarberg index (the loudest
+harmonic below 2 kHz over that from 2 to 5 kHz), averaged over those
+frames. Frames without a pitch are left out. What still differs from
+the yardstick: the pitch is chiff-tune's track (60 to 1400 Hz), not one
+searched near a known note, and the levels are read from the view's
+window and rate, not from 64 ms frames at 16 kHz.
+
 `compare` takes the reference first. It stacks a panel per input on the
 same axes and scale, then a panel per render of its level minus the
 reference's per third-octave band (`--bands octave`) over time, ±20 dB
