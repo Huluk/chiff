@@ -24,6 +24,7 @@ pub use instrument::{
     OrganStops, OrganTouch, Phone, Piano, PlainTone, Registration, Singer, Voice, VoiceBlend,
     VoicePreview, Vowel, VowelFormants, VowelSet, revision,
 };
+pub use instrument::voice::probe as voice_probe;
 pub use plan::{
     Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, Pitch, Placement, Plan, Session, Skip, Style,
     Track, TrackChord, TrackFade, TrackNote, Tuning, TuningTable, Variation,

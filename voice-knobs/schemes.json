@@ -1,0 +1,139 @@
+{
+ "S1": {
+  "src": "v4",
+  "note": "provisional; revise after the variance split of the 249 v4 fits",
+  "personal": [
+   "fscale",
+   "f2scale",
+   "vdepth",
+   "vrate",
+   "attack",
+   "pvtilt",
+   "ppuff",
+   "pocents",
+   "poglide"
+  ],
+  "sloped": [
+   "tilt",
+   "h1",
+   "closing",
+   "breath",
+   "pflutter",
+   "pshimmer"
+  ],
+  "shared": [
+   "pdrift",
+   "pjitter",
+   "pwander",
+   "popening",
+   "pbw",
+   "pbw1",
+   "pfund",
+   "pjpuff",
+   "phf1"
+  ]
+ },
+ "Snone4": {
+  "src": "v4",
+  "note": "nothing personal: what sex and pitch alone reach",
+  "personal": [],
+  "sloped": [
+   "tilt",
+   "h1",
+   "closing",
+   "breath",
+   "pflutter",
+   "pshimmer",
+   "fscale",
+   "f2scale",
+   "vdepth",
+   "vrate",
+   "attack",
+   "pvtilt",
+   "ppuff",
+   "pocents",
+   "poglide"
+  ],
+  "shared": [
+   "pdrift",
+   "pjitter",
+   "pwander",
+   "popening",
+   "pbw",
+   "pbw1",
+   "pfund",
+   "pjpuff",
+   "phf1"
+  ]
+ },
+ "S1k": {
+  "src": "v4",
+  "note": "S1 with chiff's shipped pitch rules (head voice, breath and unsteadiness by pitch), head F1 shipped",
+  "personal": [
+   "fscale",
+   "f2scale",
+   "vdepth",
+   "vrate",
+   "attack",
+   "pvtilt",
+   "ppuff",
+   "pocents",
+   "poglide"
+  ],
+  "sloped": [
+   "tilt",
+   "h1",
+   "closing",
+   "breath",
+   "pflutter",
+   "pshimmer"
+  ],
+  "shared": [
+   "pdrift",
+   "pjitter",
+   "pwander",
+   "popening",
+   "pbw",
+   "pbw1",
+   "pfund",
+   "pjpuff"
+  ],
+  "rules": {}
+ },
+ "S2": {
+  "src": "v4",
+  "note": "S1 with the personal knobs one per singer, fitted jointly over that singer's notes; only the slide per note",
+  "personal": [
+   "pocents",
+   "poglide"
+  ],
+  "singer": [
+   "fscale",
+   "f2scale",
+   "vdepth",
+   "vrate",
+   "attack",
+   "pvtilt",
+   "ppuff"
+  ],
+  "sloped": [
+   "tilt",
+   "h1",
+   "closing",
+   "breath",
+   "pflutter",
+   "pshimmer"
+  ],
+  "shared": [
+   "pdrift",
+   "pjitter",
+   "pwander",
+   "popening",
+   "pbw",
+   "pbw1",
+   "pfund",
+   "pjpuff",
+   "phf1"
+  ]
+ }
+}

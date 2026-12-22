@@ -15,6 +15,7 @@ mod blend;
 mod kind;
 mod model;
 mod onset;
+pub mod probe;
 mod run;
 
 pub(crate) use model::render_note;
@@ -315,6 +316,19 @@ impl Singer {
 
     /// The first field outside the box the voice is tested over, if any.
     fn outside(&self) -> Option<&'static str> {
+        if probe::get().wide {
+            let w = |value: f64, low: f64, high: f64| (low..=high).contains(&value);
+            let ok = w(self.formant_scale, 0.6, 1.6)
+                && w(self.f2_scale, 0.5, 1.5)
+                && w(self.closing, 0.02, 0.375)
+                && w(self.tilt_db, -24.0, 24.0)
+                && w(self.h1_boost_db, -24.0, 24.0)
+                && w(self.breath, 0.0, 10.0)
+                && self.vibrato_rate.is_none_or(|hz| w(hz, 1.5, 10.0))
+                && w(self.vibrato_depth, 0.0, 300.0)
+                && (Micros::from_millis(5)..=Micros::from_millis(3000)).contains(&self.attack);
+            return if ok { None } else { Some("wide") };
+        }
         let within = |value: f64, low: f64, high: f64| (low..=high).contains(&value);
         let fields = [
             ("formant_scale", within(self.formant_scale, 0.8, 1.25)),

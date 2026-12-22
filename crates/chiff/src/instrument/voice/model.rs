@@ -187,7 +187,8 @@ pub(super) fn sing(
         .fold(hz, |lowest, step| math::min(lowest, step.frequency));
     let fit = &kind.high_notes;
     let register = &kind.register;
-    let lowest_f1 = |at: f64| lerp(F1_ABOVE, fit.head_f1, head_share(register, at)) * at;
+    let head_f1 = if super::probe::get().head_f1 > 0.0 { super::probe::get().head_f1 } else { fit.head_f1 };
+    let lowest_f1 = |at: f64| lerp(F1_ABOVE, head_f1, head_share(register, at)) * at;
     let f1_floor = lowest_f1(low_hz);
     let first = match voice.phone {
         Phone::Hum => None,
@@ -255,7 +256,9 @@ pub(super) fn sing(
     };
     let count = ((top_hz / low_hz) as usize).max(1);
     let (closing, tilt, h1_boost_db) = register_source(singer, low_hz, register);
-    let source = glottal_harmonics(count, kind.opening, closing);
+    let probe = super::probe::get();
+    let opening = if probe.opening >= 0.0 { probe.opening } else { kind.opening };
+    let source = glottal_harmonics(count, opening, closing);
     let anchor_gain = floor.as_ref().map_or(0.0, |floor| {
         formant_gain(floor.anchor_hz, &formants, &antiformants)
     });
@@ -271,13 +274,19 @@ pub(super) fn sing(
             let darker = -(kind.tilt + tilt + held_tilt) * math::ln((index + 1) as f64) / LN_2;
             let (gain, phase) = formant_response(at, &formants, &antiformants);
             let least = least_gain(floor.as_ref(), at, anchor_gain, offset_db);
+            let corner = if probe.source_fc > 0.0 {
+                1.0 / math::sqrt(1.0 + (at / probe.source_fc) * (at / probe.source_fc))
+            } else {
+                1.0
+            };
             Harmonic {
-                amplitude: harmonic.amplitude * from_db(darker) * math::max(gain, least),
+                amplitude: harmonic.amplitude * from_db(darker) * corner * math::max(gain, least),
                 phase: harmonic.phase + phase,
             }
         })
         .collect();
-    keep_fundamental(&mut harmonics, kind.fundamental_share);
+    let fund_share = if probe.fundamental_share >= 0.0 { probe.fundamental_share } else { kind.fundamental_share };
+    keep_fundamental(&mut harmonics, fund_share);
     if h1_boost_db != 0.0 {
         harmonics[0].amplitude *= from_db(h1_boost_db);
     }
@@ -288,7 +297,7 @@ pub(super) fn sing(
     let vibrato_rate = take.vibrato_rate_of(singer);
     let swing = Swing {
         cents: voice.vibrato * singer.vibrato_depth * blending.swing,
-        tilt: VIBRATO_TILT,
+        tilt: probe.vibrato_tilt,
         rate: vibrato_rate,
         delay: onset.vibrato_delay,
         fade_in: Micros((1e6 / vibrato_rate).round() as i64),
@@ -300,7 +309,7 @@ pub(super) fn sing(
         steps,
         top_hz,
         amplitudes: &amplitudes,
-        fundamental_share: kind.fundamental_share,
+        fundamental_share: fund_share,
     };
     let mut envelopes = moving_formants(
         low_hz,
@@ -320,20 +329,20 @@ pub(super) fn sing(
     if held {
         start_held(&mut envelopes, kind, half);
     }
-    let breath_at = |at: f64| from_db(level_at(fit.breath_db, at));
-    let unsteady_at = |at: f64| from_db(level_at(fit.unsteady_db, at));
+    let breath_at = |at: f64| if probe.breath_rule < 0.5 { 1.0 } else { from_db(level_at(fit.breath_db, at)) };
+    let unsteady_at = |at: f64| if probe.unsteady_rule < 0.5 { 1.0 } else { from_db(level_at(fit.unsteady_db, at)) };
     let tone = Tone {
         phases: Some(&phases),
         half_rate: true,
         envelopes: Some(envelopes),
-        flutter: FLUTTER,
+        flutter: probe.flutter,
         vibrato: Some(swing),
         steps,
-        drift_cents: DRIFT_CENTS,
-        jitter_cents: JITTER_CENTS,
+        drift_cents: probe.drift,
+        jitter_cents: probe.jitter,
         jitter_puff: onset.jitter_puff,
         approach: Some(onset.approach),
-        shimmer: SHIMMER,
+        shimmer: probe.shimmer,
         breath: Some(Breath::Formant(FormantBreath {
             level: kind.breath * singer.breath,
             formants: &formants,
@@ -386,7 +395,7 @@ struct Colour<'a> {
     singer: &'a Singer,
     count: usize,
     held_tilt: f64,
-    sources: Vec<([u64; 3], Vec<f64>)>,
+    sources: Vec<([u64; 4], Vec<f64>)>,
     base: Vec<f64>,
 }
 
@@ -407,12 +416,16 @@ impl<'a> Colour<'a> {
     /// The harmonics of the source at `hz`.
     fn source_at(&mut self, hz: f64) -> Vec<f64> {
         let (closing, tilt, h1_boost_db) = register_source(self.singer, hz, &self.kind.register);
-        let key = [closing.to_bits(), tilt.to_bits(), h1_boost_db.to_bits()];
+        let key = [closing.to_bits(), tilt.to_bits(), h1_boost_db.to_bits(), if super::probe::get().source_fc > 0.0 { hz.round().to_bits() } else { 0 }];
         if let Some((_, source)) = self.sources.iter().find(|(at, _)| *at == key) {
             return source.clone();
         }
         let kind = self.kind;
-        let source: Vec<f64> = glottal_harmonics(self.count, kind.opening, closing)
+        let source: Vec<f64> = glottal_harmonics(
+            self.count,
+            if super::probe::get().opening >= 0.0 { super::probe::get().opening } else { kind.opening },
+            closing,
+        )
             .iter()
             .enumerate()
             .map(|(index, harmonic)| {
@@ -424,7 +437,10 @@ impl<'a> Colour<'a> {
                 } else {
                     1.0
                 };
-                harmonic.amplitude * from_db(darker) * boost
+                let fc = super::probe::get().source_fc;
+                let at = (index + 1) as f64 * hz;
+                let corner = if fc > 0.0 { 1.0 / math::sqrt(1.0 + (at / fc) * (at / fc)) } else { 1.0 };
+                harmonic.amplitude * from_db(darker) * boost * corner
             })
             .collect();
         self.sources.push((key, source.clone()));
@@ -555,7 +571,7 @@ fn formants_from(hz_list: &[f64], f1_floor: f64, kind: &Kind, singer: &Singer) -
             1 => scale * singer.f2_scale * hz,
             _ => scale * hz,
         },
-        bandwidth: kind.bandwidths[k],
+        bandwidth: kind.bandwidths[k] * super::probe::get().bandwidth * if k == 0 { super::probe::get().bandwidth1 } else { 1.0 },
     });
     let high = kind.higher.iter().enumerate().map(|(k, formant)| Formant {
         hz: scale * hz_list.get(4 + k).copied().unwrap_or(formant.hz),
@@ -666,10 +682,19 @@ fn head_share(register: &Register, hz: f64) -> f64 {
 /// head voice across `register` without pulling back a singer already
 /// past it.
 fn register_source(singer: &Singer, hz: f64, register: &Register) -> (f64, f64, f64) {
-    if hz <= register.low_hz {
+    let mode = super::probe::get().head_mode;
+    if hz <= register.low_hz || (mode > 0.5 && mode < 1.5) {
         return (singer.closing, singer.tilt_db, singer.h1_boost_db);
     }
     let t = head_share(register, hz);
+    if mode > 1.5 {
+        let chest = super::kind_of(singer.base).closing;
+        return (
+            singer.closing + t * (register.head_closing - chest),
+            singer.tilt_db + t * register.head_tilt,
+            singer.h1_boost_db + t * register.head_h1_boost_db,
+        );
+    }
     (
         lerp(
             singer.closing,
@@ -816,12 +841,12 @@ fn moving_formants(
         let seconds = j as f64 / f64::from(CONTROL_RATE);
         let note_hz = frequency_at(frequency, steps, seconds);
         let sounding = match step_formants {
-            None => moved(formants, &paths, j, WANDER_DEPTH, lowest_f1(note_hz)),
+            None => moved(formants, &paths, j, super::probe::get().wander, lowest_f1(note_hz)),
             Some(by_step) => moved(
                 &formants_at(by_step, steps, seconds),
                 &paths,
                 j,
-                WANDER_DEPTH,
+                super::probe::get().wander,
                 lowest_f1(note_hz),
             ),
         };

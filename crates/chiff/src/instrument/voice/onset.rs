@@ -134,13 +134,17 @@ pub(super) fn onset_for(hz: f64, note: Micros, seed: i64, share: f64) -> Onset {
     } else {
         share * crate::math::min(size, most)
     };
+    let probe = super::probe::get();
+    let (cents, glide) = if probe.onset_cents < 1.0e8 && note >= SHORTEST {
+        let g = if probe.onset_glide_ms >= 0.0 { Micros((probe.onset_glide_ms * 1000.0).round() as i64) } else { glide };
+        (probe.onset_cents, g)
+    } else {
+        (if above { off } else { -off }, glide)
+    };
     Onset {
-        approach: Approach {
-            cents: if above { off } else { -off },
-            glide,
-        },
+        approach: Approach { cents, glide },
         vibrato_delay,
-        puff_db: PUFF_DB,
-        jitter_puff: JITTER_PUFF,
+        puff_db: super::probe::get().puff_db,
+        jitter_puff: super::probe::get().jitter_puff,
     }
 }
