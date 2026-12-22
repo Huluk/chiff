@@ -289,13 +289,15 @@ The rules of this version:
   the next start, and fades out over the release. A repeat of its pitch
   and key cuts a note still sounding: in a track with a lead every
   note, without one on the guitar, the flute, the clarinet, the plain
-  tone and the organ; only block chords on the piano, the harp and the
-  harpsichord sound on under a repeat. The note stops before the repeat
-  (on the flute and the clarinet where it starts, else 50 ms before it
-  where the repeat is over 100 ms after the note's start, else a
-  quarter of the time to it earlier; on the organ, where the repeat
-  starts within the spread of the note's end, as an organ melody's note
-  stops (Dupré), by the unit of value of its section,
+  tone and the organ; only a track without a lead on the piano, the
+  harp and the harpsichord sounds on under a repeat. The note stops
+  before the repeat (on the flute and the clarinet where it starts,
+  else 50 ms before it where the repeat is over 100 ms after the
+  note's start, else a quarter of the time to it earlier; on the
+  organ, where the repeat starts no more than the spread after the
+  note's end (a repeat starting long before it counts too), as an
+  organ melody's note stops (Dupré), by the unit of value of its
+  section,
   `Track::sections`), but never before the middle between the start of
   the last chord it was held into and the repeat. On the organ, legato,
   a note is held into the next chord starting within the spread of its
@@ -303,10 +305,11 @@ The rules of this version:
   its end; detached, it sounds 0.8 of its length; articulated, a note
   of a weight below 0.5 is held as the harpsichord holds it (see
   accents below), the others legato. Legato and articulated, a note is
-  held through a note of its pitch and key starting within the spread
-  of where it stops, where that note is a chord tone (in a chord of two
-  or more, not the chord's lead; in the lower hand, not of the given
-  line), gliding to its new level over the release, for up to 20 s from
+  held through a note of its pitch and key starting no more than the
+  spread after where it stops (earlier counts too), where that note is
+  a chord tone (of a chord of two or more, in both hands; not the
+  chord's lead, in the lower hand not of the given line), gliding to
+  its new level over the release, for up to 20 s from
   its start to that note's end. The upper hand on the flute and the
   clarinet is a line, phrased as in a melody but as written: a note up
   to 15 ms after the end of the one before is slurred to it (taking
@@ -465,14 +468,16 @@ Known deviations from the app, kept:
   415 or 480 Hz, say) a rank of the break keys (67, 72, 73, 79, 84) and
   the compass's edges sounds an octave apart, until the app sends the
   key.
-- Outside a harmony, the app renders a note's clip for 1.6 s, a longer
-  one in whole seconds, and reads a note sounding into the last 80 ms
-  of it from the clip's coda; the planner holds the clip to the note's
-  last sample and renders the coda after it. A piano note of 1.52 to
-  1.6 s differs so at its end: up to −47 dBFS in a song's chords.
+- Outside a harmony, the app renders a note's clip on the piano, the
+  harpsichord and the flute for 1.6 s, on the other instruments for
+  1.5 s, a note sounding longer in whole seconds, and reads a note
+  sounding into the last 80 ms of it from the clip's coda; the planner
+  holds the clip to the note's last sample and renders the coda after
+  it. A piano note of 1.52 to 1.6 s differs so at its end: up to
+  −47 dBFS in a song's chords (measured once, not pinned).
 - Outside a harmony, the app renders the plain tone and the clarinet
-  for 1.5 s whatever a note's length; the planner renders them for
-  their length, so their notes differ from the app's throughout. The table above shows how
-  much against 20 s renders, a stand-in for the app's 1.5 s ones: the
-  clarinet up to −8 dBFS at 200 ms, the plain tone up to −41 dBFS at
-  0.5 s.
+  for 1.5 s, a note sounding longer in whole seconds; the planner
+  renders them for their length, so their notes differ from the app's
+  throughout. The table above shows how much against 20 s renders, a
+  stand-in for the app's 1.5 s ones: the clarinet up to −8 dBFS at
+  200 ms, the plain tone up to −41 dBFS at 0.5 s.
