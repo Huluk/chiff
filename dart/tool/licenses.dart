@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 /// Writes `LICENSE`: the licences of every crate built into chiff-c's
-/// library, in the format Flutter reads into an app's licence page.
+/// library and the credits of the values fitted to recordings, in the
+/// format Flutter reads into an app's licence page.
 void main() {
   File('LICENSE').writeAsStringSync(licenses(Directory.current.parent.uri));
 }
@@ -12,7 +13,8 @@ void main() {
 ///
 /// A crate of the workspace brings its `LICENSE*`, `NOTICE` and
 /// `CREDITS` files; any other must allow MIT, whose text it brings
-/// (`LICENSE-MIT`, or `LICENSE` where MIT is its only licence).
+/// (`LICENSE-MIT`, or `LICENSE` where MIT is its only licence). The
+/// workspace's `CREDITS.md` goes with chiff.
 String licenses(Uri workspace) {
   final root = workspace.toFilePath();
   final real = Directory(root).resolveSymbolicLinksSync();
@@ -38,6 +40,7 @@ String licenses(Uri workspace) {
       names.putIfAbsent(text, () => {}).add(name);
     }
   }
+  names.putIfAbsent(_text(File('${root}CREDITS.md')), () => {}).add('chiff');
   final buildTime = {
     for (final [name, ...] in _tree(root, 'normal'))
       if (!built.contains(name)) name,
