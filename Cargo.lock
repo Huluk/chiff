@@ -71,6 +71,8 @@ name = "chiff-tune"
 version = "0.0.1"
 dependencies = [
  "chiff",
+ "crc32fast",
+ "flate2",
  "hound",
  "rustfft",
  "serde",
