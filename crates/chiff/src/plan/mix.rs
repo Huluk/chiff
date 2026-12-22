@@ -116,7 +116,7 @@ mod tests {
 
     /// Each case of the fixtures mixed whole and by stretches, the
     /// stretches from [`Plan::placements_in`] alone, against Tontreffer's
-    /// `NotesMixer`: bit for bit on the fixtures' platform.
+    /// `NotesMixer`, within 2^-20.
     #[test]
     fn mixes_as_the_reference_mixer() {
         let mut cases = 0;

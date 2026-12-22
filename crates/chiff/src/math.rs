@@ -149,8 +149,8 @@ mod tests {
         }
     }
 
-    /// As the libm the fixtures were recorded on (named in their header):
-    /// bit for bit there, within the cross-target tolerance elsewhere.
+    /// As the libm the fixtures were recorded on (named in their header),
+    /// within the cross-target tolerance.
     #[test]
     fn calls_as_dart() {
         let mut checked = 0;

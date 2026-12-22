@@ -1,8 +1,8 @@
 //! The organ's stops for chiff: the voices of its pipes and the levels of
 //! its ranks, measured on recordings of organs (see `CREDITS.md`). Code
-//! MIT, data (`data/`) and the reference renders of its stops
-//! (`tests/fixtures.txt`) CC BY-SA 4.0: using this package means
-//! crediting [`CREDITS`] and sharing these data files and renders, and
+//! MIT, data (`data/`) and the measures of its stops' renders
+//! (`tests/similarity.tsv`) CC BY-SA 4.0: using this package means
+//! crediting [`CREDITS`] and sharing these data files and measures, and
 //! anything adapted from them, under CC BY-SA 4.0.
 //!
 //! ```

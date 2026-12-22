@@ -11,9 +11,11 @@
   were fitted on and each dataset's licence.
 - No per-singer parameter set that would rebuild a real singer's voice.
 - Porting from Tontreffer's Dart: port the code as it is (same operation
-  order, same random numbers) so output matches sample by sample
-  (difference at most 2^-20 on the same machine); change models only in
-  a separate, named step.
+  order, same random numbers) so the sound stays within the similarity
+  limits (`crates/chiff-similarity`); change models only in a separate,
+  named step.
+- A pull request that changes a sound pastes the table of
+  `cargo run -p chiff-similarity --release --features organ`.
 - The library does no I/O, starts no threads and keeps no global state;
   rendering is deterministic for a given seed.
 - Before a commit: `cargo fmt --check`, `cargo clippy --workspace

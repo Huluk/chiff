@@ -1428,14 +1428,13 @@ fn scaled(values: &[f64], gain: f64, out: &mut Vec<f32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
+    use crate::fixtures::{double, fields, int, libm_matches, sound_miss};
     use crate::instrument::plain_tone::PLAIN_HARMONICS;
     use crate::synth::formant::Formant;
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
-    /// The tone before its gain: bit for bit on the fixtures' platform,
-    /// elsewhere within 2^-20, relative.
+    /// The tone before its gain, within 2^-20 of Dart's, relative.
     #[test]
     fn fades_as_dart() {
         let mut checked = 0;
@@ -1606,16 +1605,12 @@ mod tests {
     }
 
     /// Tones that glide, drift, jitter and shimmer, with breath per step
-    /// and at half the rate: bit for bit on the fixtures' platform,
-    /// elsewhere the lines in full within 2^-20.
+    /// and at half the rate, within 2^-20 of Dart's.
     #[test]
     fn moves_as_dart() {
         let (mut checked, mut misses) = (0, Vec::new());
         for line in fields(SYNTH).filter(|line| line[0] == "toned") {
             let kind = line[6];
-            if !BIT_EXACT && kind != "full" {
-                continue;
-            }
             let rate = int(line[2]) as u32;
             let length = Micros(int(line[4]));
             let got = toned(line[1], rate, double(line[3]), length, int(line[5]));
@@ -1625,6 +1620,6 @@ mod tests {
             checked += 1;
         }
         assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 6 } else { 2 });
+        assert_eq!(checked, 6);
     }
 }

@@ -6,8 +6,9 @@ and a length; it returns the sound as f32 samples at note loudness.
 chiff does no I/O, starts no threads and keeps no global state, and the
 same input renders the same samples.
 
-The models come from the Dart synthesis of the Tontreffer app and are
-checked against it sample by sample.
+The models come from the Dart synthesis of the Tontreffer app, which
+they matched sample by sample; they are checked against reference
+measures of those sounds ([testing](doc/testing.md#reference-sounds)).
 
 ## Status
 
@@ -45,6 +46,9 @@ assert_eq!(sound.sample_rate, 48_000);
   that is never published ([README](crates/chiff-tune/README.md)). It
   reaches chiff's constants through `chiff`'s cargo feature `tuning`,
   off by default and outside semver.
+- `crates/chiff-similarity`: how far chiff's renders are from reference
+  sounds, a test and a report for every change of sound; never
+  published ([README](crates/chiff-similarity/README.md)).
 
 ## Documentation
 

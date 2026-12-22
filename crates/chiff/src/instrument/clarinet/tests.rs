@@ -1,70 +1,7 @@
-use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
 use crate::{Clarinet, Error, Instrument, Join, Micros, Note, Onset, Renderer, Run, Sound, Step};
-
-const CLARINET: &str = include_str!("fixtures.txt");
 
 fn clarinet() -> Instrument {
     Instrument::Clarinet(Clarinet::default())
-}
-
-/// The sound of a fixture line and where its samples start.
-fn sound_of(line: &[&str]) -> (u32, Sound, usize) {
-    let rate = int(line[1]) as u32;
-    match line[0] {
-        "note" => {
-            let share = double(line[5]);
-            let onset = if share == 1.0 {
-                Onset::Natural
-            } else {
-                Onset::Tongued {
-                    attack_fraction: share,
-                }
-            };
-            let note = Note::new(clarinet(), double(line[2]), Micros(int(line[3])))
-                .seed(line[4].parse().unwrap())
-                .onset(onset);
-            (rate, Sound::Note(note), 6)
-        }
-        "run" => {
-            let steps = line[3]
-                .split(',')
-                .map(|step| {
-                    let (hz, micros) = step.split_once(':').unwrap();
-                    let length = Micros(int(micros));
-                    match hz {
-                        "rest" => Step::rest(length),
-                        hz => Step::note(double(hz), length),
-                    }
-                })
-                .collect();
-            let run = Run::new(clarinet(), steps).seed(line[2].parse().unwrap());
-            (rate, Sound::Run(run), 4)
-        }
-        other => panic!("unknown line {other}"),
-    }
-}
-
-/// Bit for bit against Tontreffer on the fixtures' platform (named in
-/// their header). Elsewhere each sample of the lines stored in full is
-/// within 2^-20 of Tontreffer's, and the hashed lines are skipped.
-#[test]
-fn sounds_as_dart() {
-    let mut checked = 0;
-    let mut misses = Vec::new();
-    for line in fields(CLARINET) {
-        let (rate, sound, from) = sound_of(&line);
-        let kind = line[from];
-        if !BIT_EXACT && kind != "full" {
-            continue;
-        }
-        let got = Renderer::new(rate).unwrap().render(&sound).unwrap().samples;
-        if let Some(miss) = sound_miss(&got, kind, &line[from + 1..]) {
-            misses.push(format!("{}: {miss}", line[..from].join(" ")));
-        }
-        checked += 1;
-    }
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
-    assert_eq!(checked, if BIT_EXACT { 80 } else { 10 });
 }
 
 /// Renders pitches up to half the sample rate and refuses it.

@@ -157,8 +157,7 @@ mod tests {
         (0..count).map(|i| (((i * 7919) % 2001) as f64 - 1000.0) / 1000.0)
     }
 
-    /// Bit for bit on the fixtures' platform, elsewhere within 2^-20,
-    /// relative.
+    /// Within 2^-20 of Dart's, relative.
     #[test]
     fn weights_as_dart() {
         let mut checked = 0;

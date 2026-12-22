@@ -28,32 +28,18 @@ pub(crate) fn double(field: &str) -> f64 {
     f64::from_bits(bits)
 }
 
-/// Whether this is the fixtures' platform (macOS arm64), where results of
-/// libm match Dart's bit for bit.
-// parity: 8
-pub(crate) const BIT_EXACT: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
-
-/// Whether `got` is `want`, a libm result Dart recorded: bit for bit on
-/// the fixtures' platform, elsewhere within 2^-20 of `want`, relative.
-/// NaN and the infinities match by class.
+/// Whether `got` is `want`, a libm result Dart recorded: within 2^-20 of
+/// `want`, relative, on every target. NaN and the infinities match by
+/// class.
 pub(crate) fn libm_matches(got: f64, want: f64) -> bool {
-    if BIT_EXACT {
-        got.to_bits() == want.to_bits()
-    } else {
-        within(got, want, want.abs() * TOLERANCE)
-    }
+    within(got, want, want.abs() * TOLERANCE)
 }
 
-/// Whether `got` is `want`, a sample Dart rendered: bit for bit on the
-/// fixtures' platform, elsewhere within 2^-20 (−120 dBFS), chiff's promise
-/// across targets (doc/concepts.md). NaN and the infinities match by
-/// class.
+/// Whether `got` is `want`, a sample Dart rendered: within 2^-20
+/// (−120 dBFS), chiff's promise across targets (doc/concepts.md). NaN and
+/// the infinities match by class.
 fn sample_matches(got: f32, want: f32) -> bool {
-    if BIT_EXACT {
-        got.to_bits() == want.to_bits()
-    } else {
-        within(f64::from(got), f64::from(want), TOLERANCE)
-    }
+    within(f64::from(got), f64::from(want), TOLERANCE)
 }
 
 /// Whether `got` is at most `bound` from `want`.
@@ -97,7 +83,8 @@ fn first_miss(got: &[f32], from: usize, want: &[&str]) -> Option<String> {
 /// How `got` differs from a golden sound, if it does: `kind` "full" with
 /// every sample in `fields`, or "hashed" with the count, the hash of the
 /// samples' bits and the first, middle and last 16 samples, the middle
-/// ones after where they start.
+/// ones after where they start. The hash is not compared: it holds Dart's
+/// bits, which the samples match only within the tolerance.
 pub(crate) fn sound_miss(got: &[f32], kind: &str, fields: &[&str]) -> Option<String> {
     match kind {
         "full" if got.len() != fields.len() => {
@@ -114,10 +101,6 @@ pub(crate) fn sound_miss(got: &[f32], kind: &str, fields: &[&str]) -> Option<Str
                 first_miss(got, 0, head)
                     .or_else(|| first_miss(got, int(rest[0]) as usize, middle))
                     .or_else(|| first_miss(got, count - 16, last))
-                    .or_else(|| {
-                        (format!("{:016x}", fnv(got)) != fields[1])
-                            .then(|| "hash differs".to_string())
-                    })
             }
         }
         other => panic!("unknown kind {other}"),

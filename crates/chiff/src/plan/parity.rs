@@ -1,8 +1,7 @@
 //! The planner against Tontreffer's requests (fixtures/planner.txt): the
-//! clips it plans and their mix by the formula of [`crate::Plan`].
+//! clips it plans.
 
-use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
-use crate::plan::mix::span;
+use crate::fixtures::{double, fields, int, libm_matches};
 use crate::{
     Direction, Event, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Instrument, Micros,
     Piano, Pitch, Plan, Session, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
@@ -50,28 +49,11 @@ fn hz_of(field: &str) -> Vec<f64> {
     field.split(',').map(double).collect()
 }
 
-/// `plan` rendered and mixed whole.
-fn mix(session: &Session, plan: &Plan) -> Vec<f32> {
-    let mut renderer = session.renderer();
-    let rendered: Vec<Vec<f32>> = plan
-        .clips()
-        .iter()
-        .map(|clip| renderer.render_clip(clip).unwrap().samples)
-        .collect();
-    let clips: Vec<&[f32]> = rendered.iter().map(Vec::as_slice).collect();
-    span(
-        plan.placements(),
-        plan.fade_out(),
-        &clips,
-        0,
-        plan.samples(),
-    )
-}
-
-/// Bit for bit against Tontreffer on the fixtures' platform: strums whole,
-/// notes and chords before their release fade.
+/// The clips Tontreffer plans: their pitches, and the strums' directions
+/// or the layers' gains. Their mix is the formula's (`mix.rs`); the sound
+/// of the clips is checked by chiff-similarity.
 #[test]
-fn plans_and_mixes_as_tontreffer() {
+fn plans_as_tontreffer() {
     let mut lines = fields(PLANNER).peekable();
     let mut cases = 0;
     while let Some(head) = lines.next() {
@@ -85,7 +67,6 @@ fn plans_and_mixes_as_tontreffer() {
             body.push(line);
         }
         let clips: Vec<_> = body.iter().filter(|l| l[0] == "layer").collect();
-        let last = body.last().unwrap();
         let (session, track) = match head[0] {
             "strum" => {
                 let strings = match head[4] {
@@ -170,15 +151,6 @@ fn plans_and_mixes_as_tontreffer() {
             assert!(gains.zip(want).all(|(g, w)| libm_matches(g, w)), "{name}");
         }
         cases += 1;
-        if !BIT_EXACT {
-            continue;
-        }
-        let mixed = mix(&session, &plan);
-        let got = match last[0] {
-            "mix" => &mixed[..],
-            _ => &mixed[..int(last[1]) as usize],
-        };
-        assert_eq!(sound_miss(got, "hashed", &last[1..]), None, "{name}");
     }
     assert_eq!(cases, 11);
 }

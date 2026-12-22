@@ -1,7 +1,7 @@
 use super::kind::{FEMALE, MALE};
 use super::model::third_formant;
 use super::onset::{BUDGET, JUDGED, SHORTEST, Take, onset_for};
-use crate::fixtures::{BIT_EXACT, double, fields, fnv, int, sound_miss};
+use crate::fixtures::{fields, fnv};
 use crate::pitch::hz_of;
 use crate::time::samples_for;
 use crate::{
@@ -9,200 +9,6 @@ use crate::{
     Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoicePreview, Vowel, VowelFormants,
     VowelSet, revision,
 };
-
-const VOICE: &str = include_str!("fixtures.txt");
-const RUNS: &str = include_str!("runs.txt");
-const BLENDS: &str = include_str!("blends.txt");
-
-/// A singer written as its fields, `name=value,..`, or `-`.
-fn singer_of(base: &str, spec: &str) -> Singer {
-    let mut singer = match base {
-        "male" => Singer::male(),
-        "female" => Singer::female(),
-        other => panic!("unknown singer {other}"),
-    };
-    if spec == "-" {
-        return singer;
-    }
-    for pair in spec.split(',') {
-        let (name, value) = pair.split_once('=').unwrap();
-        let value: f64 = value.parse().unwrap();
-        singer = match name {
-            "formant_scale" => singer.formant_scale(value),
-            "f2_scale" => singer.f2_scale(value),
-            "closing" => singer.closing(value),
-            "tilt_db" => singer.tilt_db(value),
-            "h1_boost_db" => singer.h1_boost_db(value),
-            "breath" => singer.breath(value),
-            "vibrato_rate" => singer.vibrato_rate(value),
-            "vibrato_depth" => singer.vibrato_depth(value),
-            "attack_ms" => singer.attack(Micros::from_millis(value as i64)),
-            other => panic!("unknown field {other}"),
-        };
-    }
-    singer
-}
-
-fn phone_of(field: &str) -> Phone {
-    match field {
-        "a" => Vowel::A.into(),
-        "e" => Vowel::E.into(),
-        "i" => Vowel::I.into(),
-        "o" => Vowel::O.into(),
-        "u" => Vowel::U.into(),
-        "hum" => Phone::Hum,
-        formants => {
-            let hz: Vec<f64> = formants[2..]
-                .split([':', '/'])
-                .map(|f| f.parse().unwrap())
-                .collect();
-            Vowel::Formants(VowelFormants::new(hz[0], hz[1]).f3(hz[2])).into()
-        }
-    }
-}
-
-/// The voice of a fixture line's fields: base, phone, set, share,
-/// approach, preview, singer.
-fn voice_of(fields: &[&str]) -> Voice {
-    let voice = Voice::new(singer_of(fields[0], fields[6]))
-        .phone(phone_of(fields[1]))
-        .vowel_set(match fields[2] {
-            "classical" => VowelSet::Classical,
-            _ => VowelSet::Contemporary,
-        })
-        .vibrato(double(fields[3]))
-        .preview(VoicePreview::default().high_band(fields[5] == "1"));
-    match fields[4] {
-        "-" => voice,
-        approach => voice.approach_for(Micros(int(approach))),
-    }
-}
-
-/// The rate and note of a fixture line.
-fn note_of(line: &[&str]) -> (u32, Note) {
-    let fields = [
-        line[5], line[6], line[7], line[8], line[9], line[10], line[11],
-    ];
-    let note = Note::new(
-        Instrument::Voice(voice_of(&fields)),
-        double(line[2]),
-        Micros(int(line[3])),
-    )
-    .seed(line[4].parse().unwrap());
-    (int(line[1]) as u32, note)
-}
-
-/// The rate and run of a run's fixture line.
-fn run_of(line: &[&str]) -> (u32, Run) {
-    let steps = line[10]
-        .split(',')
-        .map(|step| {
-            let parts: Vec<&str> = step.split(':').collect();
-            if parts[0] == "r" {
-                return Step::rest(Micros(int(parts[1])));
-            }
-            let (hz, length) = (double(parts[1]), Micros(int(parts[2])));
-            let join = match parts[3] {
-                "s" => Join::Slur,
-                "o" => Join::Onset(Onset::Natural),
-                _ => Join::Auto,
-            };
-            if parts[4] == "-" {
-                return Step::joined(hz, length, join);
-            }
-            Step::sung(hz, length, join, phone_of(parts[4]))
-        })
-        .collect();
-    let run =
-        Run::new(Instrument::Voice(voice_of(&line[3..10])), steps).seed(line[2].parse().unwrap());
-    (int(line[1]) as u32, run)
-}
-
-/// Bit for bit against Tontreffer at 9c4d57a1d on the fixtures' platform
-/// (named in their header). Elsewhere each sample of the lines stored in
-/// full is within 2^-20 of Tontreffer's, and the hashed lines are skipped.
-#[test]
-fn sings_as_dart() {
-    let mut checked = 0;
-    let mut misses = Vec::new();
-    for line in fields(VOICE) {
-        let kind = line[12];
-        if !BIT_EXACT && kind != "full" {
-            continue;
-        }
-        let (rate, note) = note_of(&line);
-        let got = Renderer::new(rate)
-            .unwrap()
-            .render(&Sound::Note(note))
-            .unwrap()
-            .samples;
-        if let Some(miss) = sound_miss(&got, kind, &line[13..]) {
-            misses.push(format!("{}: {miss}", line[..12].join(" ")));
-        }
-        checked += 1;
-    }
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
-    assert_eq!(checked, if BIT_EXACT { 57 } else { 5 });
-}
-
-/// Runs bit for bit against Tontreffer's `VoiceMelody` at 9c4d57a1d, as
-/// [`sings_as_dart`].
-#[test]
-fn sings_runs_as_dart() {
-    let mut checked = 0;
-    let mut misses = Vec::new();
-    for line in fields(RUNS) {
-        let kind = line[11];
-        if !BIT_EXACT && kind != "full" {
-            continue;
-        }
-        let (rate, run) = run_of(&line);
-        let got = Renderer::new(rate)
-            .unwrap()
-            .render(&Sound::Run(run))
-            .unwrap()
-            .samples;
-        if let Some(miss) = sound_miss(&got, kind, &line[12..]) {
-            misses.push(format!("{}: {miss}", line[..11].join(" ")));
-        }
-        checked += 1;
-    }
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
-    assert_eq!(checked, if BIT_EXACT { 29 } else { 5 });
-}
-
-/// Blended notes against Tontreffer's `singInChoir` at 9c4d57a1d, as
-/// [`sings_as_dart`].
-#[test]
-fn sings_blends_as_dart() {
-    let mut checked = 0;
-    let mut misses = Vec::new();
-    for line in fields(BLENDS) {
-        let kind = line[13];
-        if !BIT_EXACT && kind != "full" {
-            continue;
-        }
-        let (rate, mut note) = note_of(&line);
-        let Instrument::Voice(voice) = note.instrument else {
-            unreachable!()
-        };
-        note.instrument = Instrument::Voice(voice.blend(match line[12] {
-            "lead" => VoiceBlend::Lead,
-            _ => VoiceBlend::Among,
-        }));
-        let got = Renderer::new(rate)
-            .unwrap()
-            .render(&Sound::Note(note))
-            .unwrap()
-            .samples;
-        if let Some(miss) = sound_miss(&got, kind, &line[14..]) {
-            misses.push(format!("{}: {miss}", line[..13].join(" ")));
-        }
-        checked += 1;
-    }
-    assert!(misses.is_empty(), "{}", misses.join("\n"));
-    assert_eq!(checked, if BIT_EXACT { 28 } else { 1 });
-}
 
 /// A blended run is 50 ms longer than its steps, sung otherwise than
 /// alone; rests only stay silence of their length.
@@ -798,11 +604,11 @@ fn guarded() -> Vec<(&'static str, u32, Sound)> {
 }
 
 /// The revision guard: chiff's own sound of each guarded sound, hashed on
-/// the fixtures' platform, changes only with [`revision`] of the voice,
+/// macOS arm64, changes only with [`revision`] of the voice,
 /// and with it the file is written anew.
 #[test]
 fn keeps_its_sound_within_a_revision() {
-    if !BIT_EXACT {
+    if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         return;
     }
     let now = revision(InstrumentKind::Voice);

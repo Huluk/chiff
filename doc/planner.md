@@ -250,9 +250,8 @@ them; chiff's reference mixer (tests only) matches them whole and by
 stretches.
 
 `crates/chiff/fixtures/planner.txt` holds Tontreffer's guitar strums,
-notes and chords, the Hz and gains of their clips and their mix:
-chiff's plans of the same events, mixed by the formula, match the strums
-whole and the notes and chords up to their release fade.
+notes and chords and the Hz and gains of their clips: chiff plans the
+same clips for the same events.
 
 A melody on the flute or the clarinet mixed by the formula is level 1's
 `Run` of the same notes, bit for bit, but:

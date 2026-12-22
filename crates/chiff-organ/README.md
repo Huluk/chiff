@@ -20,11 +20,11 @@ organ.
 ## Licence
 
 - Code: MIT (`LICENSE-MIT`).
-- Data (`data/`) and the reference renders of the stops
-  (`tests/fixtures.txt`): CC BY-SA 4.0 (`LICENSE-CC-BY-SA-4.0`), adapted
-  from the source recordings' CC BY-SA 2.5 SE and CC BY-SA 4.0 (and CC0).
+- Data (`data/`) and the measures of the reference renders of the
+  stops (`tests/similarity.tsv`): CC BY-SA 4.0 (`LICENSE-CC-BY-SA-4.0`),
+  adapted from the source recordings' CC BY-SA 2.5 SE and CC BY-SA 4.0 (and CC0).
   Credit: [CREDITS.md](CREDITS.md).
 
 Using this package means crediting the sources and sharing these data
-files and renders, and anything adapted from them, under CC BY-SA 4.0.
+files and measures, and anything adapted from them, under CC BY-SA 4.0.
 The `chiff` package itself stays MIT.

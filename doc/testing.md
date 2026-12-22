@@ -52,32 +52,52 @@ only; [AGENTS.md](../AGENTS.md) lists those allowed.
 ## Reference sounds
 
 The models come from an existing Dart implementation (see the
-[README](../README.md)), and each is checked against it sample by
-sample. The reference values are fixtures in `crates/chiff/fixtures/`
-(the organ's in `crates/chiff-organ/tests/fixtures.txt`, CC BY-SA 4.0
-like its data), plain text, one case a line, doubles and samples as
-IEEE 754 bits in hex. A line holds either every sample of a sound
-(`full`) or, for long sounds, its count, an FNV-1a 64 hash and the
-samples at its start, middle and end (`hashed`). Each file's header
-names the Dart version, the platform and libm it is recorded on, the
-script that wrote it and the source revision, and the fields of each
-kind of line.
+[README](../README.md)), and were checked against it sample by sample
+until chiff took over. Each instrument's sound is now checked against
+reference measures (`crates/chiff-similarity`): a few notes per
+instrument across its range, and a chord, a run or a hit where it plays
+them, rendered at 44.1 kHz and measured for length, level, peak, onset,
+the pitch at each probe with the power at it (partial) and an octave or
+a twelfth below it (below), the spectral centroid and the level per
+octave band. The first references are the measures of chiff's renders
+when they still matched the Dart sample by sample. The test fails only
+beyond limits that catch a gross fault (a wrong pitch, silence,
+clipping, a large jump in brightness); the limits and why are in
+[its README](../crates/chiff-similarity/README.md#limits). The organ's
+references are in `crates/chiff-organ/tests/similarity.tsv` (CC BY-SA
+4.0, as its data).
 
-- **On the fixtures' platform** (macOS on arm64, where libm's results
-  match those the fixtures hold), every line matches bit for bit.
-- **Elsewhere**, each sample of the `full` lines is within 2^-20
-  (−120 dBFS) of the fixture's, chiff's promise across targets
-  ([seeds and determinism](concepts.md#seeds-and-determinism)); libm
-  results are within 2^-20, relative. The `hashed` lines are skipped
-  there: they keep too few samples to check that promise.
+Every pull request that changes a sound runs the report and shows its
+table:
 
-Each test counts the lines it checked, so a fixture that loses lines
-fails.
+```sh
+cargo run -p chiff-similarity --release --features organ
+```
 
-The planner's fixtures are of the same kind: `mix.txt` (placements,
-clips and the samples of their mix, from Tontreffer's `NotesMixer`)
-and `planner.txt` (Tontreffer's strums, notes and chords and their
-mix); see [the planner](planner.md#fixtures-for-mixers).
+A change of sound that is meant and goes beyond a limit writes the
+references anew (`--write`), named in its pull request. Any change of a
+model's output, within the limits or not, raises its `revision`.
+
+## Reference values
+
+The shared pieces (the random generator and seeds, times, the libm
+calls, filters, loudness, curves, glides) and the planner keep reference
+values from the Dart implementation: fixtures in `crates/chiff/fixtures/`,
+plain text, one case a line, doubles and samples as IEEE 754 bits in hex.
+A line holds either every sample of a sound (`full`) or its count, an
+FNV-1a 64 hash and the samples at its start, middle and end (`hashed`).
+Each file's header names the Dart version, the platform and libm it was
+recorded on, the script that wrote it and the source revision, and the
+fields of each kind of line. Each sample is within 2^-20 (−120 dBFS) of
+the fixture's, and each libm result within 2^-20 relative, on every
+target; of a `hashed` line the count and the samples kept are checked,
+not the hash. Each test counts the lines it checked, so a fixture that
+loses lines fails.
+
+`mix.txt` holds placements, clips and the samples of their mix, from
+Tontreffer's `NotesMixer`, and `planner.txt` Tontreffer's strums,
+notes and chords and the clips it plans for them; see [the
+planner](planner.md#fixtures-for-mixers).
 
 ### Regenerating fixtures
 
@@ -85,5 +105,4 @@ The fixture scripts are not part of this repository: they run in the
 Dart implementation's checkout. To regenerate a file, run the script its
 header names on macOS arm64 against the revision of the Dart
 implementation to match, and replace the file whole; its header then
-records that revision. A change of a model's output raises its
-`revision`.
+records that revision.

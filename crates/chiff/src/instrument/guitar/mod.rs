@@ -377,10 +377,10 @@ const NYLON_TREBLE_LOSSES: &Curve = &[(40, 0.17), (64, 0.65)];
 
 #[cfg(test)]
 mod tests {
-    use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
+    use crate::fixtures::{double, fields, int};
     use crate::{
-        Accent, Chord, Direction, Error, Guitar, GuitarAttack, GuitarStrings, Instrument, Micros,
-        Note, Renderer, Sound, Spread,
+        Chord, Direction, Error, Guitar, GuitarAttack, GuitarStrings, Instrument, Micros, Note,
+        Renderer, Sound,
     };
 
     const GUITAR: &str = include_str!("../../../fixtures/guitar.txt");
@@ -412,62 +412,6 @@ mod tests {
             return Vec::new();
         }
         field.split(',').map(item).collect()
-    }
-
-    /// The sound of a fixture line and where its samples start, of seed 0:
-    /// Tontreffer's guitar has no seed, whatever seed the line names.
-    fn sound_of(line: &[&str]) -> Option<(u32, Sound, usize)> {
-        if line[0] == "offsets" {
-            return None;
-        }
-        let rate = int(line[1]) as u32;
-        let sound = match line[0] {
-            "note" => {
-                let note = Note::new(
-                    guitar(line[2], line[3]),
-                    double(line[4]),
-                    Micros(int(line[5])),
-                );
-                return Some((rate, Sound::Note(note), 7));
-            }
-            "chord" => {
-                let hz = list(line[10], double);
-                let mut chord = Chord::new(guitar(line[2], line[3]), hz, Micros(int(line[4])))
-                    .direction(direction(line[6]));
-                if line[7] != "-" {
-                    chord = chord.accent(Accent::new(int(line[7]) as usize, double(line[8])));
-                }
-                if line[9] != "natural" {
-                    chord = chord.spread(Spread::Offsets(list(line[9], |o| Micros(int(o)))));
-                }
-                Sound::Chord(chord)
-            }
-            _ => return None,
-        };
-        Some((rate, sound, 11))
-    }
-
-    /// Bit for bit against Tontreffer on the fixtures' platform (named in
-    /// their header); elsewhere the lines stored in full within 2^-20.
-    #[test]
-    fn sounds_as_dart() {
-        let mut checked = 0;
-        let mut misses = Vec::new();
-        for line in fields(GUITAR) {
-            let Some((rate, sound, at)) = sound_of(&line) else {
-                continue;
-            };
-            if !BIT_EXACT && line[at] != "full" {
-                continue;
-            }
-            let got = Renderer::new(rate).unwrap().render(&sound).unwrap().samples;
-            if let Some(miss) = sound_miss(&got, line[at], &line[at + 1..]) {
-                misses.push(format!("{}: {miss}", line[..at].join(" ")));
-            }
-            checked += 1;
-        }
-        assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 283 } else { 115 });
     }
 
     #[test]

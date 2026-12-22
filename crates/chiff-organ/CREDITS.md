@@ -1,9 +1,9 @@
 # Credits
 
 The data of `chiff-organ` (`data/`) is measured on these recordings, and
-the reference renders of its stops (`tests/fixtures.txt`) are rendered
-from that data; both are CC BY-SA 4.0. None of the recordings is part
-of them.
+the measures of the reference renders of its stops
+(`tests/similarity.tsv`) are taken on sounds rendered from that data;
+both are CC BY-SA 4.0. None of the recordings is part of them.
 `chiff_organ::CREDITS` (`OrganStops::credits`) lists the same.
 
 - Principal 8′ (and the ranks voiced as it: Octave 4′, Quint 2⅔′,
