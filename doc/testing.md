@@ -55,11 +55,13 @@ The models come from an existing Dart implementation (see the
 [README](../README.md)), and were checked against it sample by sample
 until chiff took over. Each instrument's sound is now checked against
 reference measures (`crates/chiff-similarity`): a few notes per
-instrument across its range, and a chord, a run or a hit where it plays
-them, rendered at 44.1 kHz and measured for length, level, peak, onset,
-the pitch at each probe with the power at it (partial) and an octave or
-a twelfth below it (below), the spectral centroid and the level per
-octave band. The first references are the measures of chiff's renders
+instrument across its range, a chord, a run or a hit where it plays
+them, and ways of playing them (a flute kind alone, a pick or a
+finger, a falling roll, an accent, offsets, a tongued note, a detached
+touch, a seed), rendered at 44.1 kHz (one at 48 kHz) and measured for
+length, level, peak, onset, the pitch at each probe with the power at it
+(partial) and an octave or a twelfth below it (below), the spectral
+centroid and the level per octave band. The first references are the measures of chiff's renders
 when they still matched the Dart sample by sample. The test fails only
 beyond limits that catch a gross fault (a wrong pitch, silence,
 clipping, a large jump in brightness); the limits and why are in

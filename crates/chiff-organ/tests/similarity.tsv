@@ -1,6 +1,6 @@
 # chiff-similarity references, set organ (crates/chiff-similarity/README.md).
-# Made: renders of chiff 012b5b2's sound (Dart-equal on macOS arm64), written with --wav by this crate before any parity shim was removed, measured with --from; cargo run -p chiff-similarity --release --features organ -- --from DIR --write NOTE
-# Each case rendered at 44100 Hz, measured by measure.rs.
+# Made: renders of chiff 012b5b2's sound (Dart-equal on macOS arm64), written with --wav by this crate before any parity shim was removed (the first 45 lines were rendered at 7d68720 and are bit-identical at 839d316, the others at 839d316; the sound of 012b5b2), measured with --from; cargo run -p chiff-similarity --release --features organ -- --from DIR --write NOTE
+# Each case rendered at its own rate (default 44100 Hz), measured by measure.rs.
 #case	length_ms	peak_db	level_db	onset_ms	centroid_hz	pitches_hz	partials_db	below_db	bands_db	fnv
 organ-light-C4	1500.000000	-10.453180	-15.984563	22.947846	318.286263	261.625565	-0.831228	-134.340904	-80.360089,-65.965373,-0.749480,-8.690692,-17.356915,-23.266933,-36.561961,-52.264483,-105.990632	b2c285acfcc29bbe
 organ-soft-C3	1500.000000	-12.905210	-15.213543	42.902494	137.088552	130.812783	-0.102342	-118.399707	-53.488932,-0.104287,-39.755076,-16.271213,-47.382392,-86.693249,-93.647383,-102.986804,-110.019026	11c6b16433fa4cb8
@@ -9,3 +9,4 @@ organ-plenum-C2	1500.000000	-6.569219	-15.022488	16.961451	166.373033	65.406447	
 organ-trumpet-C4	1500.000000	-10.303925	-17.188605	57.868481	1003.835367	261.625565	-5.607562	-137.791296	-87.675676,-71.094608,-5.818358,-8.216684,-5.736630,-4.973302,-26.824295,-38.798564,-45.736634	7dfe2ab27f0a0d16
 organ-oboe-G4	1500.000000	-8.131192	-16.521319	34.920635	815.650086	391.995436	-6.472881	-121.628076	-100.396759,-91.261625,-55.088911,-6.387041,-1.587114,-11.189670,-35.417382,-49.299898,-58.433478	c59a3f11dc846e07
 organ-light-run	2100.000000	-10.564033	-16.350449	22.947846	397.904384	261.625589,329.627574,391.995436	-0.281288,-0.583802,-0.370692	-112.591876,-117.718538,-122.145578	-81.254859,-70.355581,-2.959950,-3.637242,-13.096993,-19.319265,-31.845723,-47.382013,-98.765835	b48c355ae6939e3b
+organ-light-run-detached	2100.000000	-10.564033	-17.938453	22.947846	404.049727	261.626260,329.628215,391.995504	-0.285519,-0.574557,-0.372460	-100.645129,-105.338843,-113.212346	-80.146840,-70.562302,-3.313806,-3.340724,-12.376607,-19.282217,-31.499538,-47.085283,-97.177883	10e48fa33832deb7

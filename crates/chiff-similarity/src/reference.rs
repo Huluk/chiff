@@ -64,7 +64,7 @@ pub fn header(set: &str, note: &str, rate: u32) -> Result<String, String> {
     Ok(format!(
         "# chiff-similarity references, set {set} (crates/chiff-similarity/README.md).\n\
          # Made: {note}\n\
-         # Each case rendered at {rate} Hz, measured by measure.rs.\n\
+         # Each case rendered at its own rate (default {rate} Hz), measured by measure.rs.\n\
          {COLUMNS}\n"
     ))
 }

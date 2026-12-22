@@ -3,17 +3,16 @@
 use std::path::Path;
 use std::process::Command;
 
-use chiff_similarity::cases::RATE;
 use chiff_similarity::sets;
 
 fn command() -> Command {
     Command::new(env!("CARGO_BIN_EXE_chiff-similarity"))
 }
 
-fn write_wav(path: &Path, samples: &[f32]) {
+fn write_wav(path: &Path, samples: &[f32], rate: u32) {
     let spec = hound::WavSpec {
         channels: 1,
-        sample_rate: RATE,
+        sample_rate: rate,
         bits_per_sample: 32,
         sample_format: hound::SampleFormat::Float,
     };
@@ -41,7 +40,7 @@ fn writes_no_reference_where_a_case_fails_to_measure() {
         for (c, case) in set.cases.iter().enumerate() {
             let last = s + 1 == sets.len() && c + 1 == set.cases.len();
             let seconds = case.probes.iter().fold(0.2f64, |m, p| m.max(p.to)) + 0.05;
-            let samples: Vec<f32> = (0..(seconds * f64::from(RATE)) as usize)
+            let samples: Vec<f32> = (0..(seconds * f64::from(case.rate)) as usize)
                 .map(|_| {
                     state ^= state << 13;
                     state ^= state >> 17;
@@ -53,7 +52,7 @@ fn writes_no_reference_where_a_case_fails_to_measure() {
                     }
                 })
                 .collect();
-            write_wav(&dir.join(format!("{}.wav", case.name)), &samples);
+            write_wav(&dir.join(format!("{}.wav", case.name)), &samples, case.rate);
         }
     }
     let before: Vec<String> = sets

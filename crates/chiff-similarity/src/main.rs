@@ -20,10 +20,10 @@ use chiff_similarity::measure::{Measures, measure};
 use chiff_similarity::reference;
 use chiff_similarity::{nominal, render, sets};
 
-fn write_wav(path: &PathBuf, samples: &[f32]) -> Result<(), Box<dyn Error>> {
+fn write_wav(path: &PathBuf, samples: &[f32], rate: u32) -> Result<(), Box<dyn Error>> {
     let spec = hound::WavSpec {
         channels: 1,
-        sample_rate: RATE,
+        sample_rate: rate,
         bits_per_sample: 32,
         sample_format: hound::SampleFormat::Float,
     };
@@ -35,10 +35,10 @@ fn write_wav(path: &PathBuf, samples: &[f32]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn read_wav(path: &PathBuf) -> Result<Vec<f32>, Box<dyn Error>> {
+fn read_wav(path: &PathBuf, rate: u32) -> Result<Vec<f32>, Box<dyn Error>> {
     let mut wav = hound::WavReader::open(path)?;
-    if wav.spec().sample_rate != RATE || wav.spec().channels != 1 {
-        return Err(format!("{}: not mono at {RATE} Hz", path.display()).into());
+    if wav.spec().sample_rate != rate || wav.spec().channels != 1 {
+        return Err(format!("{}: not mono at {rate} Hz", path.display()).into());
     }
     Ok(wav.samples::<f32>().collect::<Result<_, _>>()?)
 }
@@ -116,14 +116,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             matched += 1;
             let (samples, got): (Vec<f32>, Measures) = match &from {
                 Some(dir) => {
-                    let samples = read_wav(&dir.join(format!("{}.wav", case.name)))?;
-                    let got = measure(&samples, RATE, &case.probes);
+                    let samples = read_wav(&dir.join(format!("{}.wav", case.name)), case.rate)?;
+                    let got = measure(&samples, case.rate, &case.probes);
                     (samples, got)
                 }
                 None => render(&set, case)?,
             };
             if let Some(dir) = &wav {
-                write_wav(&dir.join(format!("{}.wav", case.name)), &samples)?;
+                write_wav(&dir.join(format!("{}.wav", case.name)), &samples, case.rate)?;
             }
             if note.is_some() {
                 lines.push(reference::line(&case.name, &got)?);

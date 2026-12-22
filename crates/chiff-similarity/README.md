@@ -4,8 +4,12 @@ How far chiff's renders are from reference sounds, measure by measure.
 Not published; a check for every change of sound.
 
 Each case (`src/cases.rs`: per instrument a few notes across its range,
-and a chord, a run or a hit where it plays them) is rendered at 44.1 kHz
-and measured (`src/measure.rs`):
+a chord, a run or a hit where it plays them, and ways of playing them:
+a flute kind alone, a pick or a finger, a falling roll, an accent,
+offsets, a tongued note, a detached touch, a seed) is rendered at its
+rate (a field of the case: 44.1 kHz unless it names another; the
+`-48k` suffix of a name is only a naming convention), and measured
+(`src/measure.rs`):
 
 - **length** in ms;
 - **level**: the RMS over the whole sound, dBFS; **peak**, dBFS;
@@ -58,7 +62,8 @@ finite.
 
 A probe cannot tell a note from a lower note's overtone at the same
 pitch: in `guitar-E-major`, a silent E3 or B3 string passes (the other
-four strings fail when silent).
+four strings fail when silent). In `guitar-Cmaj7` (C3 E3 G3 B3) no
+note is an overtone of another.
 
 ## The report
 
