@@ -27,6 +27,8 @@ pub enum Scale {
     /// Bark, after Traunmüller (1990), with his corrections below 2 and
     /// above 20.1 Bark: see [`bark`].
     Bark,
+    /// Equal steps for equal differences.
+    Linear,
 }
 
 impl Scale {
@@ -35,6 +37,7 @@ impl Scale {
         match self {
             Scale::Log => hz.ln(),
             Scale::Bark => bark(hz),
+            Scale::Linear => hz,
         }
     }
 
@@ -43,6 +46,7 @@ impl Scale {
         match self {
             Scale::Log => at.exp(),
             Scale::Bark => bark_hz(at),
+            Scale::Linear => at,
         }
     }
 }
@@ -193,6 +197,21 @@ mod tests {
         assert_eq!(axis.row(200.0), Some(352));
         assert_eq!(axis.row(2000.0), Some(101));
         assert!((axis.hz(axis.y(1500.0)) - 1500.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn linear_rows_split_the_axis_evenly() {
+        let axis = FreqAxis {
+            scale: Scale::Linear,
+            lo_hz: 0.0,
+            hi_hz: 8000.0,
+            height: 400,
+        };
+        assert_eq!(axis.row(1000.0), Some(350));
+        assert_eq!(axis.row(2400.0), Some(280));
+        assert_eq!(axis.row(7999.0), Some(0));
+        assert_eq!(axis.row(0.0), None);
+        assert!((axis.hz(100.0) - 6000.0).abs() < 1e-9);
     }
 
     #[test]

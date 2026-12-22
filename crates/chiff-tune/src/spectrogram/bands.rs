@@ -16,13 +16,23 @@ pub enum Bands {
     Third,
     /// From k to k + 1 Bark ([`bark`]), from 0 Bark (13 Hz).
     Bark,
+    /// The vocal-mode bands: 0-1, 1-2, 2-2.8, 2.8-3.2, 3.2-4.5, 4.5-5 and
+    /// 5-8 kHz; the table adds the twang ratio, alpha ratio and Hammarberg
+    /// index ([`Comparison::measures`]).
+    Modes,
 }
+
+/// The edges of [`Bands::Modes`] in Hz.
+const MODE_EDGES: [f64; 8] = [0.0, 1000.0, 2000.0, 2800.0, 3200.0, 4500.0, 5000.0, 8000.0];
+
+/// The names of [`Comparison::measures`].
+pub const MEASURES: [&str; 3] = ["twang", "alpha", "hammarberg"];
 
 /// One band: its centre and edges in Hz.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Band {
     /// The centre: the geometric mean of the edges, for Bark bands the
-    /// frequency halfway between them in Bark.
+    /// frequency halfway between them in Bark, for vocal-mode bands in Hz.
     pub centre: f64,
     /// The lower edge.
     pub lo: f64,
@@ -37,14 +47,29 @@ impl Bands {
             Bands::Octave => "octave",
             Bands::Third => "third-octave",
             Bands::Bark => "Bark",
+            Bands::Modes => "vocal-mode",
         }
     }
 
     /// The bands reaching above `lo_hz` with their centre at most
-    /// `hi_hz` (Bark bands: starting below `hi_hz`, the last cut there,
-    /// the 27 up to about 97 kHz), lowest first.
+    /// `hi_hz` (Bark and vocal-mode bands: starting below `hi_hz`, the
+    /// last cut there; Bark the 27 up to about 97 kHz), lowest first.
     pub fn within(self, lo_hz: f64, hi_hz: f64) -> Vec<Band> {
         let n = match self {
+            Bands::Modes => {
+                return MODE_EDGES
+                    .windows(2)
+                    .filter(|e| e[1] > lo_hz && e[0] < hi_hz)
+                    .map(|e| {
+                        let hi = e[1].min(hi_hz);
+                        Band {
+                            centre: 0.5 * (e[0] + hi),
+                            lo: e[0],
+                            hi,
+                        }
+                    })
+                    .collect();
+            }
             Bands::Octave => 1.0,
             Bands::Third => 3.0,
             Bands::Bark => {
@@ -89,8 +114,17 @@ impl Bands {
 
     /// Where the bands are cut at `hi_hz`, the cut band's whole top.
     pub fn cut_top(self, hi_hz: f64) -> Option<f64> {
-        let z = bark(hi_hz);
-        (self == Bands::Bark && z.fract() > 1e-9).then(|| bark_hz(z.floor() + 1.0))
+        match self {
+            Bands::Bark => {
+                let z = bark(hi_hz);
+                (z.fract() > 1e-9).then(|| bark_hz(z.floor() + 1.0))
+            }
+            Bands::Modes => MODE_EDGES
+                .into_iter()
+                .find(|e| *e >= hi_hz)
+                .filter(|e| *e > hi_hz),
+            Bands::Octave | Bands::Third => None,
+        }
     }
 }
 
@@ -156,18 +190,24 @@ impl Comparison {
                 Spectrogram::of(&a.samples, a.rate, analysis, alignment.seconds)
             })
             .collect();
-        let shared = spectra
-            .iter()
-            .map(|s| {
-                let bins = s.frames.iter().flat_map(|f| {
-                    f.iter()
-                        .enumerate()
-                        .filter(|(k, _)| (lo_hz..=hi_hz).contains(&(*k as f64 * s.bin_hz())))
-                        .map(|(_, p)| *p)
-                });
-                percentile(bins.collect(), 99.7)
-            })
-            .fold(0.0, f64::max);
+        let shared = || {
+            spectra
+                .iter()
+                .map(|s| {
+                    let bins = s.frames.iter().flat_map(|f| {
+                        f.iter()
+                            .enumerate()
+                            .filter(|(k, _)| (lo_hz..=hi_hz).contains(&(*k as f64 * s.bin_hz())))
+                            .map(|(_, p)| *p)
+                    });
+                    percentile(bins.collect(), 99.7)
+                })
+                .fold(0.0, f64::max)
+        };
+        let shared = match reference {
+            Reference::Shared => shared(),
+            Reference::Own | Reference::FullScale => 0.0,
+        };
         let zero = spectra
             .iter()
             .map(|s| match reference {
@@ -244,11 +284,83 @@ impl Comparison {
             .collect()
     }
 
+    /// Of input `input`, in dB, as `vocal_modes.py` has them: per frame
+    /// with a pitch in `pitch`, the level of each harmonic below 5 kHz
+    /// (its loudest bin within a quarter of f0), then the mean over those
+    /// frames of the twang ratio, the harmonics from 2.8 to 4.5 kHz over
+    /// those up to 2 kHz; the alpha ratio, from 1 to 5 kHz over below 1
+    /// kHz; the Hammarberg index, the loudest harmonic below 2 kHz over
+    /// that from 2 to 5 kHz. None above its Nyquist frequency or without
+    /// a frame with a pitch.
+    pub fn measures(&self, input: usize, pitch: &[Option<f64>]) -> Vec<Option<f64>> {
+        let s = &self.spectra[input];
+        let width = s.bin_hz();
+        let rows: Vec<[f64; 3]> = pitch
+            .iter()
+            .zip(&s.frames)
+            .filter_map(|(f0, bins)| Some(((*f0)?, bins)))
+            .map(|(f0, bins)| {
+                let harmonics: Vec<(f64, f64)> = (1..)
+                    .map(|k| k as f64 * f0)
+                    .take_while(|hz| *hz < 5000.0)
+                    .map(|hz| {
+                        let first = ((hz - 0.25 * f0) / width).ceil().max(0.0) as usize;
+                        let end = (((hz + 0.25 * f0) / width).ceil() as usize).min(bins.len());
+                        let loudest = bins.get(first..end).unwrap_or(&[]);
+                        (hz, loudest.iter().copied().fold(0.0, f64::max))
+                    })
+                    .collect();
+                let level = |p: f64| db(p.max(1e-20));
+                let total = |within: &dyn Fn(f64) -> bool| {
+                    level(
+                        harmonics
+                            .iter()
+                            .filter(|(hz, _)| within(*hz))
+                            .map(|(_, p)| p)
+                            .sum(),
+                    )
+                };
+                let loudest = |within: &dyn Fn(f64) -> bool| {
+                    level(
+                        harmonics
+                            .iter()
+                            .filter(|(hz, _)| within(*hz))
+                            .map(|(_, p)| *p)
+                            .fold(0.0, f64::max),
+                    )
+                };
+                [
+                    total(&|hz| (2800.0..=4500.0).contains(&hz)) - total(&|hz| hz <= 2000.0),
+                    total(&|hz| (1000.0..5000.0).contains(&hz)) - total(&|hz| hz < 1000.0),
+                    loudest(&|hz| hz < 2000.0) - loudest(&|hz| (2000.0..5000.0).contains(&hz)),
+                ]
+            })
+            .collect();
+        [4500.0, 5000.0, 5000.0]
+            .iter()
+            .enumerate()
+            .map(|(i, top)| {
+                (*top <= s.nyquist() && !rows.is_empty())
+                    .then(|| rows.iter().map(|r| r[i]).sum::<f64>() / rows.len() as f64)
+            })
+            .collect()
+    }
+
     /// The average level of every input per band, then each input's
-    /// minus the reference's (named "LABEL - ref").
-    pub fn table(&self) -> Table {
-        let averages: Vec<Vec<Option<f64>>> =
-            (0..self.labels.len()).map(|i| self.average(i)).collect();
+    /// minus the reference's (named "LABEL - ref"); for vocal-mode bands
+    /// [`Comparison::measures`] below them, of each input's pitch per
+    /// frame in `pitch`.
+    pub fn table(&self, pitch: &[Vec<Option<f64>>]) -> Table {
+        let modes = self.kind == Bands::Modes;
+        let averages: Vec<Vec<Option<f64>>> = (0..self.labels.len())
+            .map(|i| {
+                let mut values = self.average(i);
+                if modes {
+                    values.extend(self.measures(i, pitch.get(i).map_or(&[], Vec::as_slice)));
+                }
+                values
+            })
+            .collect();
         let mut columns: Vec<(String, Vec<Option<f64>>)> = self
             .labels
             .iter()
@@ -260,6 +372,7 @@ impl Comparison {
         }
         Table {
             bands: self.bands.clone(),
+            measures: if modes { MEASURES.to_vec() } else { Vec::new() },
             columns,
         }
     }
@@ -318,7 +431,11 @@ fn minus(a: &[Option<f64>], b: &[Option<f64>]) -> Vec<Option<f64>> {
 pub struct Table {
     /// The rows' bands.
     pub bands: Vec<Band>,
-    /// Each column's name and values, None where missing.
+    /// The names of the rows after the bands', whose lo_hz and hi_hz are
+    /// left empty.
+    pub measures: Vec<&'static str>,
+    /// Each column's name and values, a band's then a measure's per row,
+    /// None where missing.
     pub columns: Vec<(String, Vec<Option<f64>>)>,
 }
 
@@ -331,12 +448,17 @@ impl Table {
                 .chain(self.columns.iter().map(|(name, _)| name.clone()))
                 .collect::<Vec<_>>(),
         ];
-        for (i, b) in self.bands.iter().enumerate() {
-            let mut row = vec![
-                format!("{:.0}", b.centre),
-                format!("{:.0}", b.lo),
-                format!("{:.0}", b.hi),
-            ];
+        let names = self
+            .bands
+            .iter()
+            .map(|b| [b.centre, b.lo, b.hi].map(|v| format!("{v:.0}")))
+            .chain(
+                self.measures
+                    .iter()
+                    .map(|m| [m.to_string(), "-".to_string(), "-".to_string()]),
+            );
+        for (i, name) in names.enumerate() {
+            let mut row = name.to_vec();
             row.extend(
                 self.columns
                     .iter()
@@ -434,7 +556,7 @@ mod tests {
             Bands::Octave,
         );
         let at = |hz: f64| c.bands.iter().position(|b| b.centre == hz).unwrap();
-        let table = c.table();
+        let table = c.table(&[]);
         let gain = |hz: f64| table.columns[2].1[at(hz)].unwrap();
         assert!(gain(1000.0).abs() < 0.05, "{}", gain(1000.0));
         assert!(gain(4000.0).abs() < 1.0, "{}", gain(4000.0));
@@ -450,7 +572,7 @@ mod tests {
             Reference::Own,
             Bands::Octave,
         );
-        let table = c.table();
+        let table = c.table(&[]);
         assert!(table.columns[0].1.iter().all(|l| *l == Some(-120.0)));
         assert!(c.levels(1).iter().flatten().all(|l| *l == Some(-120.0)));
         assert_eq!(level_db(0.0, 0.0, 90.0), -90.0);
@@ -460,6 +582,7 @@ mod tests {
     fn tables_print_as_tab_separated_values_and_lined_up_text() {
         let table = Table {
             bands: Bands::Octave.within(700.0, 1000.0),
+            measures: Vec::new(),
             columns: vec![
                 ("a".to_string(), vec![Some(-3.04), None]),
                 ("a - ref".to_string(), vec![Some(0.0), Some(-12.26)]),
@@ -505,6 +628,23 @@ mod tests {
         let from_f0 = Bands::Bark.within(175.0, 4000.0);
         assert!(from_f0[0].lo <= 175.0 && 175.0 < from_f0[0].hi);
         assert_eq!(Bands::Bark.within(0.0, 1e9).len(), 27);
+        let modes: Vec<(f64, f64)> = Bands::Modes
+            .within(0.0, 4000.0)
+            .iter()
+            .map(|b| (b.lo, b.hi))
+            .collect();
+        assert_eq!(
+            modes,
+            [
+                (0.0, 1000.0),
+                (1000.0, 2000.0),
+                (2000.0, 2800.0),
+                (2800.0, 3200.0),
+                (3200.0, 4000.0)
+            ]
+        );
+        assert_eq!(Bands::Modes.cut_top(4000.0), Some(4500.0));
+        assert_eq!(Bands::Modes.cut_top(8000.0), None);
     }
 
     #[test]
@@ -523,7 +663,7 @@ mod tests {
                 .iter()
                 .position(|b| b.lo <= 1000.0 && 1000.0 < b.hi)
                 .unwrap();
-            let table = full.table();
+            let table = full.table(&[]);
             let level = table.columns[0].1[k].unwrap();
             assert!((level - -6.02).abs() < 0.15, "{bands:?}: {level}");
             assert!((table.columns[2].1[k].unwrap() - -6.02).abs() < 0.01);
@@ -533,18 +673,70 @@ mod tests {
                 }
             }
             let peak = compare(vec![tone(0.5), tone(0.25)], Reference::Own, bands);
-            let difference = peak.table().columns[2].1[k].unwrap();
+            let difference = peak.table(&[]).columns[2].1[k].unwrap();
             assert!(difference.abs() < 0.01, "{difference}");
             let late = &peak.difference(1)[100];
             assert!(late[k].unwrap().abs() < 0.01);
             let shared = compare(vec![tone(0.5), tone(0.25)], Reference::Shared, bands);
             assert_eq!(shared.zero[0], shared.zero[1]);
+            let alone = compare(vec![tone(0.25)], Reference::Shared, bands);
+            let louder = db(shared.zero[0] / alone.zero[0]);
+            assert!((louder - 6.02).abs() < 0.01, "{louder}");
             let quieter = db(shared.spectra[1].peak() / shared.spectra[0].peak());
             assert!((quieter - -6.02).abs() < 0.01, "{quieter}");
             assert_eq!(shared.band_zero, peak.band_zero);
         }
         let ranks: Vec<f64> = (1..=1000).map(f64::from).collect();
         assert_eq!(percentile(ranks, 99.7), 997.0);
+    }
+
+    #[test]
+    fn the_vocal_mode_table_adds_twang_alpha_and_hammarberg() {
+        let bin = f64::from(RATE) / 4096.0;
+        let f0 = 23.0 * bin;
+        let mut seed = 1u64;
+        let mut two = |high: f64, later: f64| -> Vec<f64> {
+            let low = tone(RATE, 2.0 * f0 + bin / 2.0, 0.5, 1.0);
+            let between = tone(RATE, 10.5 * f0, 0.25, 1.0);
+            let upper = tone(RATE, 14.0 * f0, 1.0, 1.0);
+            let half = upper.len() / 2;
+            let mut x: Vec<f64> = (0..upper.len())
+                .map(|i| low[i] + between[i] + upper[i] * if i < half { high } else { later })
+                .collect();
+            x.extend((0..RATE as usize).map(|_| {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                (seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+            }));
+            x
+        };
+        let c = compare(
+            vec![two(0.25, 0.25), two(0.5, 1.0)],
+            Reference::Own,
+            Bands::Modes,
+        );
+        let window = Analysis::default().window_s;
+        let voiced: Vec<Option<f64>> = (0..c.spectra[0].frames.len())
+            .map(|f| {
+                let t = f as f64 * c.spectra[0].hop_s;
+                ((window..1.0 - window).contains(&t) && (t - 0.5).abs() >= window).then_some(f0)
+            })
+            .collect();
+        let table = c.table(&[voiced.clone(), voiced]);
+        let rows = c.bands.len();
+        assert_eq!(table.measures, MEASURES);
+        for (i, want) in [[-5.67, 3.36], [-5.67, 3.36], [5.67, -3.36]]
+            .into_iter()
+            .enumerate()
+        {
+            for (column, want) in want.into_iter().enumerate() {
+                let got = table.columns[column].1[rows + i].unwrap();
+                assert!((got - want).abs() < 0.05, "{} {column}: {got}", MEASURES[i]);
+            }
+        }
+        let tsv = table.tsv();
+        assert!(tsv.contains("\nalpha\t-\t-\t-5.7\t3.4\t9.0\n"), "{tsv}");
     }
 
     #[test]
@@ -572,7 +764,7 @@ mod tests {
         let louder: Vec<f64> = spectrum.iter().map(|c| c.re / n as f64).collect();
 
         let c = compare(vec![noise, louder], Reference::FullScale, Bands::Third);
-        let table = c.table();
+        let table = c.table(&[]);
         let variance = 0.25 / 3.0;
         for (i, b) in c.bands.iter().enumerate() {
             let want = db(variance * (b.hi - b.lo) / (f64::from(RATE) / 2.0) / 0.5);

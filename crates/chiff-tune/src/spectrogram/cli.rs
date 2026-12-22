@@ -18,9 +18,11 @@ pub const USAGE: &str = "       chiff-tune spectrogram INPUT -o OUT.png [OPTION 
            [OPTION ...]   (--tsv, --bands, --difference: compare only)
   INPUT: a WAV file, or chiff:INSTRUMENT[,NOTE ...] rendered as by chiff's
     example render_wav (NOTE midi:ms, midi+midi:ms or hit:ms)
-  OPTION: --mode pitch | vowel (pitch: 50 Hz to 12 kHz, log, note lines;
-    vowel: 0 to 4 kHz on a Bark scale, Bark bands from the pitch's;
-    defaults below as pitch / vowel)
+  OPTION: --mode pitch | vowel | modes (pitch: 50 Hz to 12 kHz, log,
+    note lines; vowel: 0 to 4 kHz on a Bark scale, Bark bands from the
+    pitch's; modes: 0 to 8 kHz linear, singer's formant and twang bands
+    shaded, vocal-mode bands with twang, alpha and Hammarberg; defaults
+    below as pitch / vowel and modes)
     --a4 HZ (440)  --range DB (90 / 65, 1 to 300)  --absolute (0 dB at a
     full-scale sine, in bands and differences too; else in spectrograms
     at each input's peak / at the sheet's 99.7th percentile, in bands at
@@ -28,7 +30,8 @@ pub const USAGE: &str = "       chiff-tune spectrogram INPUT -o OUT.png [OPTION 
     --hop MS (5 / 4)  --width PX (1200)  --height PX (400)
     --f0 HZ | track | none (none / track)  --harmonics N (10)
     --blocks (harmonics as blocks of their level; wants --f0)
-    --formants HZ,HZ,...  --bands third | octave | bark (third / bark)
+    --formants HZ,HZ,...  --bands third | octave | bark | modes
+    (third / bark / modes)
     --colours blue | grey | grey-inverted | viridis | magma | inferno
     (viridis / magma; levels only)";
 
@@ -156,7 +159,12 @@ fn parse(args: &[&str]) -> Result<Request> {
                     "third" => Bands::Third,
                     "octave" => Bands::Octave,
                     "bark" => Bands::Bark,
-                    _ => return fail(format!("--bands {value}: want third, octave or bark")),
+                    "modes" => Bands::Modes,
+                    _ => {
+                        return fail(format!(
+                            "--bands {value}: want third, octave, bark or modes"
+                        ));
+                    }
                 }
             }
             "--difference" => r.style.difference_db = within(0.2, 100.0)?,
@@ -235,17 +243,18 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
         (axis.lo_hz, axis.hi_hz),
     );
     let frames = c.spectra[0].frames.len();
-    let pitch: Vec<Vec<Option<f64>>> = if r.overlay.f0 == Some(F0::Tracked) {
-        inputs
-            .iter()
-            .map(|(_, a)| {
-                let a = cropped(a, c.alignment.seconds);
-                sheet::tracked_pitch(&a, r.analysis.hop_s, frames)
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
+    let pitch: Vec<Vec<Option<f64>>> =
+        if r.overlay.f0 == Some(F0::Tracked) || (compare && c.kind == Bands::Modes) {
+            inputs
+                .iter()
+                .map(|(_, a)| {
+                    let a = cropped(a, c.alignment.seconds);
+                    sheet::tracked_pitch(&a, r.analysis.hop_s, frames)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
     let mut about = Vec::new();
     if !common.is_empty() {
         about.push(format!("labels without their common start {common}"));
@@ -254,17 +263,37 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
         about.push(format!("ref: {}", inputs[0].0));
     }
     about.extend(c.alignment.notes.iter().cloned());
+    let mut from = None;
     if c.kind == Bands::Bark {
-        let (lo, from) = bark_start(r.overlay.f0, &pitch);
+        let (lo, why) = bark_start(r.overlay.f0, &pitch);
         c.bands_from(lo.max(axis.lo_hz));
-        if compare {
-            about.push(bark_note(&c, &from));
+        from = Some(why);
+    }
+    if compare {
+        about.extend(band_note(&c, from.as_deref()));
+        if c.kind == Bands::Modes {
+            about.push(
+                "twang: harmonics 2.8-4.5 kHz over 0-2 kHz; alpha: 1-5 kHz over 0-1 kHz; \
+                 hammarberg: loudest harmonic 0-2 kHz over 2-5 kHz; in dB per frame with a \
+                 tracked pitch, then their mean, as vocal_modes.py (with chiff-tune's pitch \
+                 track and window)"
+                    .to_string(),
+            );
         }
     }
     let blocks = r.style.blocks && r.overlay.f0.is_some();
-    if r.style.mode == Mode::Vowel {
+    let view = match r.style.mode {
+        Mode::Pitch if blocks => Some("frequency on a log scale"),
+        Mode::Pitch => None,
+        Mode::Vowel => Some("frequency on a Bark scale (Traunmueller 1990), 1.4-2.2 kHz shaded"),
+        Mode::Modes => Some(
+            "frequency linear; shaded the singer's formant band, 2.4-3.2 kHz, and twang's, \
+             2.8-4.5 kHz (twice where they overlap)",
+        ),
+    };
+    if let Some(view) = view {
         about.push(format!(
-            "frequency on a Bark scale (Traunmueller 1990), 1.4-2.2 kHz shaded{}",
+            "{view}{}",
             match (r.overlay.f0, blocks) {
                 (Some(F0::Hz(hz)), true) => format!(
                     "; harmonic k of {hz} Hz drawn from (k - 0.5) to (k + 0.5) f0 at its level"
@@ -284,7 +313,7 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
         r.analysis.hop_s * 1000.0,
         match r.style.mode {
             Mode::Pitch => format!("A4 = {} Hz; ", r.style.a4),
-            Mode::Vowel => String::new(),
+            Mode::Vowel | Mode::Modes => String::new(),
         },
         match r.reference {
             Reference::Own if compare && blocks => {
@@ -314,7 +343,7 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
         println!("# {line}");
     }
     if compare {
-        let table = c.table();
+        let table = c.table(&pitch);
         print!("{}", table.text());
         if let Some(path) = &r.tsv {
             std::fs::write(path, table.tsv()).map_err(io_at(path))?;
@@ -344,13 +373,13 @@ fn median(values: &[Option<f64>]) -> Option<f64> {
     (!found.is_empty()).then(|| found[found.len() / 2])
 }
 
-/// Where `c`'s Bark bands start (`from`), where the last is cut at the
+/// Where `c`'s bands start (`from`), where the last is cut at the
 /// picture's top, and which inputs could not have measured it uncut.
-fn bark_note(c: &Comparison, from: &str) -> String {
-    let mut note = format!("Bark bands from {from}");
+fn band_note(c: &Comparison, from: Option<&str>) -> Option<String> {
+    let mut parts: Vec<String> = from.map(|f| format!("from {f}")).into_iter().collect();
     if let (Some(full), Some(last)) = (c.kind.cut_top(c.top_hz), c.bands.last()) {
-        note += &format!(
-            ", the last cut at the top: {:.0}-{:.0} Hz of {:.0}-{full:.0} Hz",
+        let mut cut = format!(
+            "the last cut at the top, {:.0}-{:.0} of {:.0}-{full:.0} Hz",
             last.lo, last.hi, last.lo
         );
         let short: Vec<&str> = c
@@ -361,7 +390,7 @@ fn bark_note(c: &Comparison, from: &str) -> String {
             .map(|(l, _)| l.as_str())
             .collect();
         if !short.is_empty() {
-            note += &format!(
+            cut += &format!(
                 " ({})",
                 short
                     .iter()
@@ -370,8 +399,9 @@ fn bark_note(c: &Comparison, from: &str) -> String {
                     .join(", ")
             );
         }
+        parts.push(cut);
     }
-    note
+    (!parts.is_empty()).then(|| format!("{} bands: {}", c.kind.name(), parts.join("; ")))
 }
 
 /// The start all of `labels` share, up to and with its last `-`, `_`
@@ -406,6 +436,7 @@ fn common_start(labels: &[&str]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::measure::audio::Audio;
 
     #[test]
     fn options_set_the_picture_and_are_checked() {
@@ -445,6 +476,11 @@ mod tests {
         assert_eq!(
             (vowel.reference, vowel.style.blocks),
             (Reference::Shared, false)
+        );
+        let modes = parse(&["a.wav", "-o", "x.png", "--mode", "modes"]).unwrap();
+        assert_eq!(
+            (modes.bands, modes.reference),
+            (Bands::Modes, Reference::Shared)
         );
         let vowel_args = ["a.wav", "-o", "x.png", "--mode", "vowel", "--blocks"];
         assert!(parse(&vowel_args).unwrap().style.blocks);
@@ -497,5 +533,29 @@ mod tests {
         assert_eq!(common_start(&["e-F3-", "e-F3-x"]), "e-");
         assert_eq!(common_start(&["take1", "take2"]), "");
         assert_eq!(common_start(&["e-F3-r1"]), "");
+    }
+
+    #[test]
+    fn the_band_note_names_each_input_too_slow_for_the_cut_band() {
+        let inputs: Vec<(String, Audio)> = [("ref", 44_100), ("low", 8000), ("lower", 6000)]
+            .into_iter()
+            .map(|(label, rate)| {
+                let samples = vec![0.0; rate as usize / 2];
+                (label.to_string(), Audio { samples, rate })
+            })
+            .collect();
+        let c = Comparison::of(
+            &inputs,
+            &Analysis::default(),
+            Reference::Shared,
+            120.0,
+            Bands::Bark,
+            (0.0, 4000.0),
+        );
+        let note = band_note(&c, None).unwrap();
+        assert!(
+            note.ends_with(" (low: rate under 8773 Hz, lower: rate under 8773 Hz)"),
+            "{note}"
+        );
     }
 }
