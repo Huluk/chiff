@@ -106,7 +106,7 @@ if __name__ == '__main__':
     done = {(q['id'], q['variant']) for q in map(json.loads, open(out)) if 'error' not in q}
     srcs = SRC if variant in SRC else (variant,)
     have = {q['id'] for q in map(json.loads, open(out)) if 'error' not in q and q['variant'] in srcs}
-    todo = [r for r in rows_of() if (only is None or r['id'] in only) and (r['id'], variant) not in done and not (variant == 'v4r' and r['id'] in have)]
+    todo = [r for r in rows_of() if r.get('split') != 'excluded' and (only is None or r['id'] in only) and (r['id'], variant) not in done and not (variant == 'v4r' and r['id'] in have)]
     rank = {}
     for r in todo: rank[r['id']] = sum(1 for q in todo[:todo.index(r)] if q['singer'] == r['singer'])
     ids = [r['id'] for r in sorted(todo, key=lambda r: (rank[r['id']], r['singer']))]
