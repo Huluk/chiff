@@ -86,8 +86,8 @@ impl Track {
     }
 
     /// Where the unit of value is counted anew, as where the metre
-    /// changes: in [`Style::Harmony`] on the organ, where a note stops
-    /// before a repeat of its pitch.
+    /// changes: in [`Style::Harmony`] and [`Style::Melody`] on the organ,
+    /// where a note stops before a repeat of its pitch.
     pub fn sections(self, starts: Vec<Micros>) -> Track {
         Track {
             sections: starts,
@@ -117,9 +117,10 @@ pub enum Style {
     /// ([`crate::Capability::Melody`]). A note's [`TrackNote::weight`]
     /// accents it as Tontreffer's `accentGain` does: +2 dB at 1, 0 dB at
     /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
-    /// on the harpsichord by time: a downbeat late, weak beats held
-    /// short (see `doc/planner.md`); none on the organ. A note without a
-    /// weight is not accented.
+    /// on the harpsichord and the organ by time: a downbeat late, weak
+    /// beats held short, on the organ only with
+    /// [`crate::OrganTouch::Articulated`] (see `doc/planner.md`). A note
+    /// without a weight is not accented.
     Melody,
     /// Notes as written, several at once where they overlap, a part or the
     /// chords of a song (Tontreffer's `TrackRequest`), on every instrument

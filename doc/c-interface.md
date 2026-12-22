@@ -213,7 +213,7 @@ key        = an integer from 0 to 127
 - An organ's registration is the set of its stops: a stop listed twice
   counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
-  Its touch `"articulated"` is a harmony's: a run of it is
+  Its touch `"articulated"` is a melody's or a harmony's: a run of it is
   `CHIFF_ERROR_UNSUPPORTED`, as is a chord or a hit of an organ of
   any touch.
 - A note's or a step's `key` (unstable) is the written key pressed, a
@@ -368,8 +368,10 @@ fade       = {"from": u64, "over": u64}
 `instrument`, `join`, `accent`, `direction`, `spread`, `key` and
 `micros` are the request's. A note's `hand` is `TrackNote::hand`,
 read in a harmony alone. A track on the voice is read, then refused
-when planned (`CHIFF_ERROR_UNSUPPORTED`), as a melody on an organ of
-touch `"articulated"`. Numbers in the plans are written
+when planned (`CHIFF_ERROR_UNSUPPORTED`). A note's `weight` and a
+track's `sections` are `TrackNote::weight` and `Track::sections`: on an
+organ, a melody's late downbeats, its weak beats held short with touch
+`"articulated"`, and its unit of value. Numbers in the plans are written
 shortest round-trip, so a reader that rounds correctly reads them back
 exactly. Fields may be added to the plans' objects; one added to a
 placement defaults to what leaves the formula as it is.

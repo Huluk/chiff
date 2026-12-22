@@ -620,14 +620,6 @@ fn refuses_parts_in_order() {
         ),
         (
             track(
-                Instrument::Organ(Organ::default().touch(OrganTouch::Articulated)),
-                Style::Melody,
-                vec![],
-            ),
-            unsupported(InstrumentKind::Organ, Capability::Melody),
-        ),
-        (
-            track(
                 Instrument::Voice(Voice::new(Singer::female())),
                 Style::Melody,
                 vec![],

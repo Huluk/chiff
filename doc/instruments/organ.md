@@ -85,8 +85,8 @@ on into the next. Wherever a note stops, it fades out over its last
 the note before, at most the run's unit of value (its most common note
 length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
 Where notes overlap, the peak is held to −1 dBFS. `OrganTouch::Articulated`
-(weak beats detached) is the planner's harmony's alone; a run of it is
-`Unsupported`.
+(weak beats detached) is for the planner's melodies and harmonies, whose
+notes have weights; a run of it is `Unsupported`.
 
 ## Planner
 
@@ -98,13 +98,17 @@ Tontreffer renders an organ note, 1.5 s, a longer one in whole seconds,
 and cut at its length, faded out over 80 ms. A melody follows the rules
 of the runs, the same code: each pitch, key and seed one clip, rendered
 as the runs render it, each note cut where it stops and faded out over
-80 ms. Mixed by the formula, such a melody is the run's bit for bit,
-but a plan does not hold the peak to −1 dBFS as a run does (a mix
-peaking above that differs), and `Variation::PerSound` is not matched
-by a run of one seed. Every sample of an organ note depends on its
-length, so its clip id holds the length, and the key. A note is refused only where every
-drawn rank would be silent, as level 1 refuses it (`InvalidPitch` at
-its event). See [the planner](../planner.md).
+80 ms. A downbeat (a note of weight 1) starts up to 30 ms late, weak
+beats are held short with `OrganTouch::Articulated`, and
+`Track::sections` count the unit of value anew, as where the metre
+changes. Without weights and sections, a melody mixed by the formula is
+the run's bit for bit, but a plan does not hold the peak to −1 dBFS as a
+run does (a mix peaking above that differs), and `Variation::PerSound`
+is not matched by a run of one seed. Every sample of an organ note
+depends on its length, so its clip id holds the length, and the key. A
+note is refused only where every drawn rank would be silent, as level 1
+refuses it (`InvalidPitch` at its event). See
+[the planner](../planner.md).
 
 ## Seed
 

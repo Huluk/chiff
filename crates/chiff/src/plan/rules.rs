@@ -115,10 +115,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         Style::Harmony(_) => Capability::Harmony,
         Style::Strums => Capability::Strums,
     };
-    let articulated = matches!(
-        instrument,
-        Instrument::Organ(organ) if organ.touch == organ::OrganTouch::Articulated
-    );
     if !instrument.supports(needs) || instrument.kind() == InstrumentKind::Voice {
         return Err(unsupported(instrument, needs));
     }
@@ -279,9 +275,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             }
         }
     }
-    if articulated && lined {
-        return Err(unsupported(instrument, needs));
-    }
     let melody = melody::in_order(melody)?;
     if let Instrument::Flute(flute) = instrument {
         check_flute(flute)?;
@@ -334,7 +327,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed.sort_by_key(|(_, _, p)| p.at);
     }
     if lined {
-        for (clip, then, mut p) in melody::plan(instrument, &melody, track_gain, rate, cut) {
+        for (clip, then, mut p) in
+            melody::plan(instrument, &melody, &track.sections, track_gain, rate, cut)
+        {
             if let Some((end, _)) = cut {
                 if p.at >= end {
                     continue;

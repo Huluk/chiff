@@ -92,8 +92,8 @@ pub enum OrganTouch {
     /// Weak beats detached, the other notes legato: a note of a weight
     /// below 0.5 held 82 % of its length on a beat (from 0.3), 65 % on its
     /// first subdivision (from 0.15), 58 % finer, at least 50 ms
-    /// (Tontreffer's `OrganTouch.articulated`). In `Style::Harmony`
-    /// alone; a run or a melody of it is [`crate::Error::Unsupported`].
+    /// (Tontreffer's `OrganTouch.articulated`). In `Style::Melody` and
+    /// `Style::Harmony`; a run of it is [`crate::Error::Unsupported`].
     Articulated,
 }
 

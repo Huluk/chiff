@@ -1,8 +1,8 @@
 //! Accents by metric weight in a melody, as Tontreffer's `SequenceRequest`
 //! applies them: louder on strong beats on the instruments that accent by
-//! loudness, held shorter on weak beats and later on the downbeat on the
-//! harpsichord. A beat (weight 0.3) is no accent, nor is a note without a
-//! weight.
+//! loudness, later on the downbeat on the harpsichord and the organ, held
+//! shorter on weak beats on the harpsichord and the articulated organ. A
+//! beat (weight 0.3) is no accent, nor is a note without a weight.
 
 use crate::instrument::InstrumentKind;
 use crate::math;
@@ -35,7 +35,7 @@ const MAX_DELAY: Micros = Micros(30_000);
 /// first subdivision, down to −2 dB (at 0 too), by the log of the weight
 /// between; 1 on the harpsichord and the organ, which accent by time.
 pub(crate) fn gain(kind: InstrumentKind, weight: f64) -> f64 {
-    if matches!(kind, InstrumentKind::Harpsichord | InstrumentKind::Organ) {
+    if by_time(kind) {
         return 1.0;
     }
     if weight <= 0.0 {
@@ -52,7 +52,7 @@ pub(crate) fn gain(kind: InstrumentKind, weight: f64) -> f64 {
 /// Whether `kind` accents a melody by time rather than loudness
 /// (Tontreffer's `AccentStyle.agogic`).
 pub(crate) fn by_time(kind: InstrumentKind) -> bool {
-    kind == InstrumentKind::Harpsichord
+    matches!(kind, InstrumentKind::Harpsichord | InstrumentKind::Organ)
 }
 
 /// How late a note `length` long of `weight` starts on an instrument
@@ -66,10 +66,10 @@ pub(crate) fn delay(weight: f64, length: Micros) -> Micros {
     Micros((length.0 / 6).min(MAX_DELAY.0))
 }
 
-/// Where a note from `start`, `length` long, of `weight` stops on an
-/// instrument that accents by time, where it would stop at `stops`
-/// (Tontreffer's `_agogicEnd`): the downbeat there; from weight 0.5 at
-/// its end at the latest; below, held 82 % of its length on a beat, 65 %
+/// Where a note from `start`, `length` long, of `weight` stops on the
+/// harpsichord, where it would stop at `stops` (Tontreffer's
+/// `_agogicEnd`): the downbeat there; from weight 0.5 at its end at the
+/// latest; below, held 82 % of its length on a beat, 65 %
 /// on its first subdivision, 58 % finer, at least 50 ms; never past
 /// `stops`.
 pub(crate) fn stops(weight: f64, start: Micros, length: Micros, stops: Micros) -> Micros {
