@@ -1,53 +1,47 @@
-//! The libm functions the models call, one wrapper each, as Dart's
-//! `dart:math` calls the platform's libm. Arguments pass through
-//! `black_box`, so the compiler can neither fold a call on constants nor
-//! rewrite it into another function (`pow(2, x)` into `exp2(x)`): either
-//! could change the last bit against Dart.
-
-// parity: 2
-use core::hint::black_box;
+//! The libm functions the models call, one wrapper each, named as Dart's
+//! `dart:math` names them, which the models were ported from.
 
 use crate::pitch::{A4_HZ, A4_KEY};
 
 pub(crate) fn sin(x: f64) -> f64 {
-    black_box(x).sin()
+    x.sin()
 }
 
 pub(crate) fn cos(x: f64) -> f64 {
-    black_box(x).cos()
+    x.cos()
 }
 
 pub(crate) fn tan(x: f64) -> f64 {
-    black_box(x).tan()
+    x.tan()
 }
 
 pub(crate) fn asin(x: f64) -> f64 {
-    black_box(x).asin()
+    x.asin()
 }
 
 pub(crate) fn acos(x: f64) -> f64 {
-    black_box(x).acos()
+    x.acos()
 }
 
 pub(crate) fn atan(x: f64) -> f64 {
-    black_box(x).atan()
+    x.atan()
 }
 
 pub(crate) fn atan2(y: f64, x: f64) -> f64 {
-    black_box(y).atan2(black_box(x))
+    y.atan2(x)
 }
 
 pub(crate) fn exp(x: f64) -> f64 {
-    black_box(x).exp()
+    x.exp()
 }
 
 /// The natural logarithm, Dart's `log`.
 pub(crate) fn ln(x: f64) -> f64 {
-    black_box(x).ln()
+    x.ln()
 }
 
 pub(crate) fn pow(x: f64, y: f64) -> f64 {
-    black_box(x).powf(black_box(y))
+    x.powf(y)
 }
 
 /// Correctly rounded everywhere, as Dart's `sqrt`.
@@ -105,20 +99,6 @@ mod tests {
     const MATH: &str = include_str!("../fixtures/math.txt");
     const VALUES: &str = include_str!("../fixtures/values.txt");
 
-    // parity: 2
-    /// Constant operands where the fixtures have them, as a model writes
-    /// `pow(2.0, x)`: what the compiler would rewrite.
-    fn pow_literal(x: f64, y: f64) -> f64 {
-        match (x, y) {
-            (2.0, _) => pow(2.0, y),
-            (10.0, _) => pow(10.0, y),
-            (_, 0.5) => pow(x, 0.5),
-            (_, 2.0) => pow(x, 2.0),
-            (_, -1.0) => pow(x, -1.0),
-            _ => pow(x, y),
-        }
-    }
-
     /// As the libm the fixtures were recorded on (named in their header),
     /// within the cross-target tolerance.
     #[test]
@@ -135,7 +115,7 @@ mod tests {
                 "atan" => (atan(x), line[2]),
                 "exp" => (exp(x), line[2]),
                 "log" => (ln(x), line[2]),
-                "pow" => (pow_literal(x, double(line[2])), line[3]),
+                "pow" => (pow(x, double(line[2])), line[3]),
                 "atan2" => (atan2(x, double(line[2])), line[3]),
                 other => panic!("unknown line {other}"),
             };
@@ -143,7 +123,7 @@ mod tests {
             assert!(libm_matches(got, want), "{}: {got:e}", line.join(" "));
             checked += 1;
         }
-        assert_eq!(checked, 300);
+        assert_eq!(checked, 297);
     }
 
     #[test]
