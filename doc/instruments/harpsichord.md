@@ -23,7 +23,8 @@ C4 and 18 ms at C6, and the jacks fall back with a short noise. It starts
 from the state of the strings, the soundboard and the filters at that
 sample, computed, not searched for in a render, at the level of the note
 rendered for 580 ms or more: put on the sample after the held note, it
-goes on without a step. It lasts 400 ms, below G2 longer, up to 754 ms.
+goes on without a step. It lasts 400 ms, whatever the note's length;
+below B♭2 longer the lower the note, 539 ms at F2, 754 ms from C2 down.
 The planner places it with
 [`NoteEnd::Release`](../planner.md#note-ends).
 
