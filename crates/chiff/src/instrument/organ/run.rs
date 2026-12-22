@@ -267,7 +267,7 @@ fn legato_end(notes: &[OrganNote], k: usize, unit: Micros) -> Micros {
 /// How long before a repeat of itself, `apart` after its start, a note
 /// stops: half of `apart`, at most `unit` and [`MAX_REPEAT_GAP`], the
 /// note sounding at least [`MIN_HOLD`] (Dupré).
-fn repeat_gap(apart: Micros, unit: Micros) -> Micros {
+pub(crate) fn repeat_gap(apart: Micros, unit: Micros) -> Micros {
     let gap = Micros(apart.0 / 2).min(unit).min(MAX_REPEAT_GAP);
     let most = Micros(apart.0 - MIN_HOLD.0);
     if gap < most {
@@ -281,7 +281,7 @@ fn repeat_gap(apart: Micros, unit: Micros) -> Micros {
 
 /// The unit of value of notes of `lengths` (Dupré): the length with the
 /// most others within [`SAME_VALUE`] of it, the shortest of those tied.
-fn unit_of_value(lengths: impl Iterator<Item = Micros>) -> Micros {
+pub(crate) fn unit_of_value(lengths: impl Iterator<Item = Micros>) -> Micros {
     let mut sorted: Vec<Micros> = lengths.filter(|length| length.0 > 0).collect();
     sorted.sort();
     let (mut unit, mut most) = (Micros(0), 0);
