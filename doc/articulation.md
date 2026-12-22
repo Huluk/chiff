@@ -78,10 +78,9 @@ same pitch, after a rest or on the first note is
 Where `Auto` chooses an attack, it tongues it, with a fraction chosen
 by where the note stands:
 
-- following another note closely (no rest, or rests shorter than 250 ms
-  in all, and not slurred): 0.3 or 0.45 of the flute's own attack time;
-  the clarinet's 0.4;
-- starting a phrase (the first note, or after rests of 250 ms or more):
+- following another note closely (no rest between, and not slurred):
+  0.3 or 0.45 of the flute's own attack time; the clarinet's 0.4;
+- starting a phrase (the first note, or after a rest, however short):
   0.3, 0.55 or the whole of the flute's; the clarinet's 0.4, 0.63 or 1.
 
 Of these, it takes the one nearest half the note's length divided by

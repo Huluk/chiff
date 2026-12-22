@@ -43,10 +43,6 @@ pub(crate) struct Articulation {
     pub(crate) shortest_layer: Micros,
 }
 
-/// Shortest gap from the end of one note to the start of the next for the
-/// next to start a phrase.
-const PHRASE_GAP: Micros = Micros(250_000);
-
 /// Most of either note a slur's crossfade takes before or after the start
 /// of the next.
 const SLUR_CROSSFADE_SHARE: f64 = 0.4;
@@ -149,8 +145,7 @@ pub(crate) fn plan(
                 Join::Onset(Onset::Tongued { attack_fraction }) => attack_fraction,
                 Join::Onset(_) => 1.0,
                 _ => {
-                    let closely =
-                        k > 0 && note.start.0 - notes[k - 1].end().0 < PHRASE_GAP.0 && !slurred[k];
+                    let closely = k > 0 && note.start == notes[k - 1].end() && !slurred[k];
                     tongued_share(note.length, attack_at(note.hz), closely, articulation)
                 }
             }

@@ -96,7 +96,7 @@ fn check(fixtures: &str, led: bool) -> (usize, Vec<String>) {
 fn sounds_as_dart() {
     let (checked, misses) = check(FLUTE, false);
     assert!(misses.is_empty(), "{}", misses.join("\n"));
-    assert_eq!(checked, if BIT_EXACT { 76 } else { 8 });
+    assert_eq!(checked, if BIT_EXACT { 77 } else { 8 });
 }
 
 /// Notes and runs at shares of the strong vibrato, Tontreffer's levels

@@ -64,7 +64,7 @@ fn sounds_as_dart() {
         checked += 1;
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
-    assert_eq!(checked, if BIT_EXACT { 80 } else { 10 });
+    assert_eq!(checked, if BIT_EXACT { 81 } else { 10 });
 }
 
 /// Renders pitches up to half the sample rate and refuses it.

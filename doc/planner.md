@@ -226,7 +226,7 @@ The rules of this version:
   (level 1's `Run`), the same code: a gap between notes is a rest;
   `Join::Auto` slurs a note of another pitch that starts where the one
   before ends, either shorter than 120 ms, and tongues the others, with
-  the attack their length and a gap under 250 ms choose. A pitch has a
+  the attack their length and a rest before them choose. A pitch has a
   clip for each attack it speaks with: its own attack, or the start
   alone of a quicker one (550 ms), which, where the note sounds into
   their crossfade, goes on as the clip of its own attack: two
