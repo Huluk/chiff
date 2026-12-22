@@ -31,7 +31,7 @@ pub struct Track {
     pub gain_db: f64,
     /// How many times faster than written the track is played, for the
     /// rules that count in written time (Tontreffer's `tempoFactor`; 1: as
-    /// written, 2: twice as fast); used by [`Style::Part`] alone.
+    /// written, 2: twice as fast); used by [`Style::Harmony`] alone.
     pub tempo_factor: f64,
     /// Where the unit of value is counted anew.
     pub sections: Vec<Micros>,
@@ -72,12 +72,12 @@ impl Track {
         Track { gain_db, ..self }
     }
 
-    /// How many times faster than written the track is played, for the
-    /// rules that count in written time (Tontreffer's `tempoFactor`; 1: as
-    /// written, 2: twice as fast): in [`Style::Part`], its gaps and chord
-    /// window are divided by it and rounded to the µs, as the app does, its
-    /// slur limit and release are not. Finite and above 0 there
-    /// ([`crate::Error::InvalidTempoFactor`] otherwise).
+    /// How many times faster than written the track is played
+    /// (Tontreffer's `tempoFactor`; 1: as written, 2: twice as fast): in
+    /// [`Style::Harmony`], its chord window and a line's gaps are written
+    /// times divided by it, rounded to the µs; its releases and slur limit
+    /// are not. Finite and above 0 there ([`crate::Error::InvalidTempoFactor`]
+    /// otherwise).
     pub fn tempo_factor(self, tempo_factor: f64) -> Track {
         Track {
             tempo_factor,
@@ -86,7 +86,8 @@ impl Track {
     }
 
     /// Where the unit of value is counted anew, as where the metre
-    /// changes. No style of this version uses it.
+    /// changes: in [`Style::Harmony`] on the organ, where a note stops
+    /// before a repeat of its pitch.
     pub fn sections(self, starts: Vec<Micros>) -> Track {
         Track {
             sections: starts,
@@ -120,37 +121,51 @@ pub enum Style {
     /// short (see `doc/planner.md`); none on the organ. A note without a
     /// weight is not accented.
     Melody,
-    /// One line of notes as written, a part of a song (Tontreffer's
-    /// `TrackRequest` of one line), on the flute and the clarinet in this
-    /// version ([`crate::Capability::Part`]): a note sounds its release
-    /// (50 ms) past its end, up to the next start, there fading out over
-    /// the time to it, at least 10 ms; it is slurred as in a melody also
-    /// across a gap of up to 15 ms, and follows the one before closely
-    /// across a rest under 250 ms. Notes may overlap; one starting within
-    /// 30 ms of the one before is an [`crate::Error::InvalidEvent`] (a
-    /// chord, `Style::Harmony`'s). The gaps and that window count in
-    /// written time ([`Track::tempo_factor`]); weights accent as in a
-    /// melody (see `doc/planner.md`).
-    Part,
-    /// Overlapping notes grouped into chords, a lead over the others. Not
-    /// planned by this version ([`crate::Capability::Harmony`]).
+    /// Notes as written, several at once where they overlap, a part or the
+    /// chords of a song (Tontreffer's `TrackRequest`), on every instrument
+    /// that plays a melody ([`crate::Capability::Harmony`]). Notes
+    /// starting within 30 ms of the one before, up to 150 ms after the
+    /// first, are a chord (in written time, [`Track::tempo_factor`]); its lead
+    /// plays as a note alone, the others under it; each hand
+    /// ([`TrackNote::hand`]) is levelled apart. A note sounds its release
+    /// past its end, on an instrument of one note at a time up to the next
+    /// start; on the organ a note the next chord shares is held through
+    /// it. A chord event is its notes, each on its own; one with an accent,
+    /// a falling direction or offsets is [`crate::Error::Unsupported`].
+    /// See `doc/planner.md`.
     Harmony(Lead),
     /// Chords as strokes: the guitar's strum, the harp's roll; a note is a
     /// stroke of one string.
     Strums,
 }
 
-/// Which note of a chord in [`Style::Harmony`] leads.
+/// Which note of a chord in [`Style::Harmony`] leads: plays as a note
+/// alone, the others of the chord under it.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Lead {
     /// The highest note of each chord.
     Highest,
-    /// The note of each chord on this given melody, else the
+    /// The highest note of each chord on this given melody, a note of its
+    /// written key starting within 30 ms of it (in written time), else the
     /// highest.
     Given(Vec<(Micros, Pitch)>),
     /// None: block chords, every note at the harmony's level.
     None,
+}
+
+/// Which hand of a keyboard player a note of [`Style::Harmony`] is
+/// played by: each hand's chords are levelled apart, so that a melody
+/// keeps its level over a chord of the other; a pitch both strike at once
+/// sounds once. Other styles ignore it.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Hand {
+    /// The hand of the lead.
+    #[default]
+    Upper,
+    /// Under it: its notes but those of a given lead are chord tones.
+    Lower,
 }
 
 /// One event of a track.
@@ -177,11 +192,13 @@ pub struct TrackNote {
     /// How it starts: [`Join::Auto`], or on the flute and the clarinet
     /// an onset of its own ([`Join::Onset`]).
     pub join: Join,
+    /// The hand playing it, in [`Style::Harmony`].
+    pub hand: Hand,
 }
 
 impl TrackNote {
     /// `pitch` from `start`, held `length`: at 0 dB, without a weight (not
-    /// accented), joined as [`Join::Auto`] chooses.
+    /// accented), joined as [`Join::Auto`] chooses, by the upper hand.
     pub fn new(pitch: Pitch, start: Micros, length: Micros) -> TrackNote {
         TrackNote {
             pitch,
@@ -190,6 +207,7 @@ impl TrackNote {
             gain_db: 0.0,
             weight: None,
             join: Join::Auto,
+            hand: Hand::Upper,
         }
     }
 
@@ -198,7 +216,7 @@ impl TrackNote {
         TrackNote { gain_db, ..self }
     }
 
-    /// From 0 to 1: in a melody or a part, its accent (0.3, a beat:
+    /// From 0 to 1: in a melody or a harmony, its accent (0.3, a beat:
     /// none), see [`Style::Melody`]; other styles ignore it.
     pub fn weight(self, weight: f64) -> TrackNote {
         TrackNote {
@@ -212,6 +230,11 @@ impl TrackNote {
     /// elsewhere, is [`crate::Error::Unsupported`] in this version.
     pub fn join(self, join: Join) -> TrackNote {
         TrackNote { join, ..self }
+    }
+
+    /// The hand playing it in [`Style::Harmony`].
+    pub fn hand(self, hand: Hand) -> TrackNote {
+        TrackNote { hand, ..self }
     }
 }
 
@@ -256,7 +279,8 @@ impl TrackChord {
         TrackChord { gain_db, ..self }
     }
 
-    /// From 0 to 1. No style of this version uses it.
+    /// From 0 to 1: in [`Style::Harmony`], the weight of each of its
+    /// notes; other styles ignore it.
     pub fn weight(self, weight: f64) -> TrackChord {
         TrackChord {
             weight: Some(weight),

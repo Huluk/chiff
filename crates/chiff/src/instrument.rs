@@ -86,8 +86,6 @@ pub enum Capability {
     Phone,
     /// A track of notes one after another, `Style::Melody`.
     Melody,
-    /// A track of one line of notes as written, `Style::Part`.
-    Part,
     /// A track of notes grouped into chords under a lead,
     /// `Style::Harmony`.
     Harmony,
@@ -327,10 +325,14 @@ impl Instrument {
             (self.kind(), what),
             (
                 InstrumentKind::PlainTone | InstrumentKind::Piano | InstrumentKind::Harpsichord,
-                Capability::Note | Capability::Melody
+                Capability::Note | Capability::Melody | Capability::Harmony
             ) | (
                 InstrumentKind::Harp | InstrumentKind::Guitar,
-                Capability::Note | Capability::Chord | Capability::Strums | Capability::Melody
+                Capability::Note
+                    | Capability::Chord
+                    | Capability::Strums
+                    | Capability::Melody
+                    | Capability::Harmony
             ) | (
                 InstrumentKind::Flute | InstrumentKind::Clarinet,
                 Capability::Note
@@ -338,13 +340,13 @@ impl Instrument {
                     | Capability::Tongued
                     | Capability::Slur
                     | Capability::Melody
-                    | Capability::Part
+                    | Capability::Harmony
             ) | (
                 InstrumentKind::Voice,
                 Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
             ) | (
                 InstrumentKind::Organ,
-                Capability::Note | Capability::Run | Capability::Melody
+                Capability::Note | Capability::Run | Capability::Melody | Capability::Harmony
             ) | (
                 InstrumentKind::Claves | InstrumentKind::Metronome,
                 Capability::Hit
@@ -421,7 +423,6 @@ mod tests {
             Capability::Hit,
             Capability::Phone,
             Capability::Melody,
-            Capability::Part,
             Capability::Harmony,
             Capability::Strums,
         ];
@@ -440,9 +441,7 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord | Capability::Strums => harp || guitar,
-                    Capability::Melody => !percussion && !voice,
-                    Capability::Part => wind,
-                    Capability::Harmony => false,
+                    Capability::Melody | Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,
                     Capability::Tongued => wind,
                     Capability::Slur => wind || voice,

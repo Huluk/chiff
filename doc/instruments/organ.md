@@ -84,7 +84,9 @@ on into the next. Wherever a note stops, it fades out over its last
 80 ms. A repeated pitch stops before the repeat by half the length of
 the note before, at most the run's unit of value (its most common note
 length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
-Where notes overlap, the peak is held to −1 dBFS.
+Where notes overlap, the peak is held to −1 dBFS. `OrganTouch::Articulated`
+(weak beats detached) is the planner's harmony's alone; a run of it is
+`Unsupported`.
 
 ## Planner
 

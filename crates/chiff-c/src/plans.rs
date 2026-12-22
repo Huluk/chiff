@@ -818,13 +818,20 @@ mod tests {
                 (1, 1),
             ),
             (
-                note("").replace(r#""melody","#, r#""part", "tempo_factor": 0,"#),
+                note("").replace(
+                    r#""melody","#,
+                    r#"{"harmony": {"lead": "none"}}, "tempo_factor": 0,"#,
+                ),
                 CHIFF_ERROR_INVALID_TEMPO_FACTOR,
                 "invalid tempo factor 0",
                 (1, none),
             ),
             (
-                note("").replace(r#""melody""#, r#"{"harmony": {"lead": "highest"}}"#),
+                with(
+                    r#"{"chord": {"pitches": [{"key": 62}], "start": 200000, "length": 100000,
+                    "accent": {"index": 0, "boost_db": 1}}}"#,
+                )
+                .replace(r#""melody""#, r#"{"harmony": {"lead": "highest"}}"#),
                 CHIFF_ERROR_UNSUPPORTED,
                 "not supported",
                 (1, none),

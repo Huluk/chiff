@@ -24,10 +24,11 @@ error returned:
 2. The instrument's options: a flute's vibrato (`InvalidVibrato`); a
    voice's, as in step 4.
 3. The organ: its stops given (`MissingData`), then its registration
-   (`InvalidRegistration`), then whether it plays the sound (a chord or
-   hit is `Unsupported`), then the note or run as below: a note's
-   tongued onset (`Unsupported { .., Tongued }`) before its pitch, a
-   run's slur or tongued step after that step's pitch and length
+   (`InvalidRegistration`), then whether it plays the sound (a chord,
+   a hit or a run of `OrganTouch::Articulated` is `Unsupported`),
+   then the note or run as below: a note's tongued onset
+   (`Unsupported { .., Tongued }`) before its pitch, a run's slur or
+   tongued step after that step's pitch and length
    (`Unsupported { .., Slur }` or `{ .., Tongued }`).
 4. The voice: a chord or hit is `Unsupported` (step 1); its vibrato
    (`InvalidVibrato`), its singer (`InvalidSinger`), its vowel
@@ -56,15 +57,20 @@ A session and its tracks are planned in this order
    each track in turn, its error wrapped in `InTrack` by
    `Session::plan_all`.
 2. The track's style on its instrument (`Unsupported`), before the
-   events, which mean nothing without it; then a part's tempo factor
-   (`InvalidTempoFactor`).
+   events, which mean nothing without it; then a harmony's tempo
+   factor (`InvalidTempoFactor`).
 3. Each event by its place in `events`: whether the style takes it
-   (`InvalidEvent`), its start, gain and weight, a note's join
-   (`Unsupported`), its keys (`InvalidKey`), then the level-1 checks
-   of the sound it plays, their `at` naming the event; then, in a melody,
-   the notes by start, one starting before the one before it ends
-   (`InvalidEvent`), in a part one starting within 30 ms of the one
-   before, in written time (`tempo_factor`).
+   (`InvalidEvent`), its start, gain and weight, its keys
+   (`InvalidKey`), the level-1 checks of the sound it plays (of a
+   natural onset where its join is not supported), their `at` naming
+   the event, then what the planner cannot do with it
+   (`Unsupported`): a note's join, a harmony's chord with an accent,
+   a falling direction or offsets.
+   What is wrong in the input comes first, then the data missing, then
+   what is not supported. Then a melody on an organ of
+   `OrganTouch::Articulated` (`Unsupported`), and in a melody the
+   notes by start, one starting before the one before it ends
+   (`InvalidEvent`).
 4. The track as a whole: the instrument's options (`InvalidVibrato`),
    then the track's own gain (`InvalidGain` with `at: None`).
 
@@ -213,8 +219,11 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   instrument other than the voice, and for now `Phone::Hum` on a
   voice's step, or a vowel on a step of a voice that hums.
 
-- `Harmony`: a track of that style, on any instrument of this
-  version;
+- `Harmony`: a track of that style on the claves, the metronome or
+  the voice; a chord event in it with an accent, a falling direction or
+  explicit offsets;
+- `Melody` and `Run`: an organ of `OrganTouch::Articulated` in a
+  melody or a run;
 - `Strums`: a track of strums on an instrument without chords, e.g. the
   piano;
 - in a track, `Slur`, `Tongued` and `Run` for a note's join other than
@@ -263,9 +272,7 @@ code and its place.
   track's (`None`) not finite or above 48 dB.
 - `InvalidWeight { weight, at }`: a metric weight outside 0 to 1.
 - `InvalidEvent { at }`: an event the style does not take: a second
-  event in `Single`; a chord in a melody or a part; a note of a melody
-  that starts before the one before it (by start) ends; a note of a part
-  that starts within 30 ms of the one before, in written time
-  (`tempo_factor`).
-- `InvalidTempoFactor { tempo_factor }`: a part's `tempo_factor` not
-  finite or not above 0.
+  event in `Single`; a chord in a melody; a note of a melody that
+  starts before the one before it (by start) ends.
+- `InvalidTempoFactor { tempo_factor }`: a harmony's
+  `Track::tempo_factor` not finite or not above 0.

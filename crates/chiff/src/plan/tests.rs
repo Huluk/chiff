@@ -4,8 +4,8 @@ use crate::time::samples_for;
 use crate::{
     Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Flute, FluteKind,
     FluteSound, Guitar, Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note,
-    Onset, Organ, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound, Spread, Style,
-    Track, TrackChord, TrackNote, Tuning, TuningTable, Variation, Voice,
+    Onset, Organ, OrganTouch, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound,
+    Spread, Style, Track, TrackChord, TrackNote, Tuning, TuningTable, Variation, Voice,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -201,16 +201,31 @@ fn starts_a_wind_note_tongued_by_its_join() {
 /// Song 100 bpm, run 143: 15 ms written is 10490 µs, 10489 multiplied by
 /// the inverse.
 #[test]
-fn slurs_a_part_within_its_touching_gap_as_timed() {
+fn slurs_a_wind_line_within_its_touching_gap_as_timed() {
     let slurred = |gap: i64| {
         let next = TrackNote::new(Pitch::Key(74), Micros(100_000 + gap), ms(100));
         let events = vec![note(72, 0, 100), Event::Note(next)];
-        let track = Track::new(Instrument::Flute(Flute::default()), Style::Part, events)
+        let flute = Instrument::Flute(Flute::default());
+        let track = Track::new(flute, Style::Harmony(Lead::None), events)
             .tempo_factor(f64::from_bits(0x3ff6_e149_2df1_6e15));
         let plan = session().plan(&track).unwrap();
         matches!(plan.placements()[1].skip, Skip::RisingFrom { .. })
     };
     assert_eq!((slurred(10_490), slurred(10_491)), (true, false));
+}
+
+/// 30 ms written is 45802 µs at this factor.
+#[test]
+fn chords_harmony_notes_within_the_spread_as_timed() {
+    let chorded = |start: i64| {
+        let next = TrackNote::new(Pitch::Key(74), Micros(start), ms(100));
+        let events = vec![note(72, 0, 100), Event::Note(next)];
+        let track = Track::new(piano(), Style::Harmony(Lead::Highest), events)
+            .tempo_factor(f64::from_bits(0x3fe4_f5c3_5c7d_52f9));
+        let plan = session().plan(&track).unwrap();
+        plan.placements()[0].level < 1.0
+    };
+    assert_eq!((chorded(45_802), chorded(45_803)), (true, false));
 }
 
 #[test]
@@ -342,6 +357,28 @@ fn plays_chords_as_their_instrument_does() {
             Err(Error::InvalidSpread { at: Some(0) })
         );
     }
+}
+
+#[test]
+fn plans_a_harmony_chord_as_its_notes() {
+    let harmony = |events| {
+        let track = Track::new(piano(), Style::Harmony(Lead::Highest), events);
+        session()
+            .plan(&track.variation(Variation::PerSound))
+            .unwrap()
+    };
+    assert_eq!(
+        harmony(vec![
+            Event::Chord(chord(&[60, 64, 67], 100, 500)),
+            note(72, 600, 400)
+        ]),
+        harmony(vec![
+            note(60, 100, 500),
+            note(64, 100, 500),
+            note(67, 100, 500),
+            note(72, 600, 400)
+        ]),
+    );
 }
 
 #[test]
@@ -571,7 +608,23 @@ fn refuses_parts_in_order() {
                 Style::Harmony(Lead::None),
                 vec![note(60, 0, 100)],
             ),
-            unsupported(InstrumentKind::Organ, Capability::Harmony),
+            Error::MissingData(DataSet::Organ),
+        ),
+        (
+            track(
+                Instrument::Organ(Organ::default().touch(OrganTouch::Articulated)),
+                Style::Melody,
+                vec![note(60, 0, 100)],
+            ),
+            Error::MissingData(DataSet::Organ),
+        ),
+        (
+            track(
+                Instrument::Organ(Organ::default().touch(OrganTouch::Articulated)),
+                Style::Melody,
+                vec![],
+            ),
+            unsupported(InstrumentKind::Organ, Capability::Melody),
         ),
         (
             track(
@@ -586,8 +639,27 @@ fn refuses_parts_in_order() {
             unsupported(InstrumentKind::Claves, Capability::Melody),
         ),
         (
-            track(guitar(), Style::Harmony(Lead::Highest), vec![]),
-            unsupported(InstrumentKind::Guitar, Capability::Harmony),
+            track(
+                piano(),
+                Style::Harmony(Lead::Highest),
+                vec![Event::Chord(
+                    chord(&[60, 64], 0, 100).direction(Direction::Falling),
+                )],
+            ),
+            unsupported(InstrumentKind::Piano, Capability::Harmony),
+        ),
+        (
+            track(
+                piano(),
+                Style::Harmony(Lead::Highest),
+                vec![Event::Chord(
+                    chord(&[60, 200], 0, 100).direction(Direction::Falling),
+                )],
+            ),
+            Error::InvalidKey {
+                key: 200,
+                at: Some(0),
+            },
         ),
         (
             track(Instrument::Claves(Claves::default()), Style::Single, vec![]),
@@ -667,38 +739,13 @@ fn refuses_parts_in_order() {
             unsupported(InstrumentKind::Flute, Capability::Slur),
         ),
         (
-            track(piano(), Style::Part, vec![]),
-            unsupported(InstrumentKind::Piano, Capability::Part),
-        ),
-        (
             track(
                 Instrument::Clarinet(Clarinet::default()),
-                Style::Part,
-                vec![note(72, 0, 100), note(74, 40, 100)],
-            )
-            .tempo_factor(0.5),
-            Error::InvalidEvent { at: 1 },
-        ),
-        (
-            track(
-                Instrument::Clarinet(Clarinet::default()),
-                Style::Part,
+                Style::Harmony(Lead::Highest),
                 vec![],
             )
             .tempo_factor(0.0),
             Error::InvalidTempoFactor { tempo_factor: 0.0 },
-        ),
-        (
-            track(
-                Instrument::Clarinet(Clarinet::default()),
-                Style::Part,
-                vec![
-                    note(72, 0, 100),
-                    Event::Note(TrackNote::new(Pitch::Key(74), Micros(45_802), ms(100))),
-                ],
-            )
-            .tempo_factor(f64::from_bits(0x3fe4_f5c3_5c7d_52f9)),
-            Error::InvalidEvent { at: 1 },
         ),
         (
             pn(key(200).gain_db(48.5)),
@@ -712,17 +759,17 @@ fn refuses_parts_in_order() {
             Error::InvalidWeight { weight: 1.5, at: 0 },
         ),
         (
-            pn(key(200).join(Join::Slur)),
+            pn(key(60).join(Join::Slur)),
             unsupported(InstrumentKind::Piano, Capability::Slur),
         ),
         (
-            pn(key(200).join(Join::Onset(Onset::Tongued {
+            pn(key(60).join(Join::Onset(Onset::Tongued {
                 attack_fraction: 0.5,
             }))),
             unsupported(InstrumentKind::Piano, Capability::Tongued),
         ),
         (
-            pn(key(200).join(Join::Onset(Onset::Natural))),
+            pn(key(60).join(Join::Onset(Onset::Natural))),
             unsupported(InstrumentKind::Piano, Capability::Run),
         ),
         (
@@ -743,7 +790,7 @@ fn refuses_parts_in_order() {
             },
         ),
         (
-            pn(key(200)),
+            pn(key(200).join(Join::Slur)),
             Error::InvalidKey {
                 key: 200,
                 at: Some(0),

@@ -8,7 +8,7 @@ use crate::plan::clip::Clip;
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{MAX_CLIP, coda, release, render_length};
 use crate::sound::{Join, Note, Onset, Sound};
-use crate::synth::run::{self, Articulation, LineNote, Phrasing};
+use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
 /// A clip, the clip it goes on as, if any, and a placement of them, their
@@ -39,22 +39,12 @@ impl MelodyEvent {
 
 /// `notes` in the order they start, events with equal starts in their
 /// order in the track; [`Error::InvalidEvent`] at the first, by start,
-/// that starts before the one before it ends, in a part within `together`
-/// of its start: a melody plays one note at a time, a part one line (notes
-/// that close are a chord, `Style::Harmony`'s).
-pub(crate) fn in_order(
-    mut notes: Vec<MelodyEvent>,
-    phrasing: Phrasing,
-    together: Micros,
-) -> Result<Vec<MelodyEvent>, Error> {
+/// that starts before the one before it ends: a melody plays one note at a
+/// time (notes together are `Style::Harmony`'s).
+pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, Error> {
     notes.sort_by_key(|note| note.start);
     for pair in notes.windows(2) {
-        let apart = pair[1].start.0 - pair[0].start.0;
-        let overlaps = match phrasing {
-            Phrasing::Sequence => apart < pair[0].length.0,
-            Phrasing::Part { .. } => apart <= together.0,
-        };
-        if overlaps {
+        if pair[1].start.0 - pair[0].start.0 < pair[0].length.0 {
             return Err(Error::InvalidEvent { at: pair[1].at });
         }
     }
@@ -69,7 +59,6 @@ pub(crate) fn in_order(
 pub(crate) fn plan(
     instrument: &Instrument,
     notes: &[MelodyEvent],
-    phrasing: Phrasing,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -82,7 +71,6 @@ pub(crate) fn plan(
                 flute::run::ARTICULATION,
                 |hz| flute::attack_at(hz, alone),
                 notes,
-                phrasing,
                 track_gain,
                 rate,
                 ends,
@@ -93,7 +81,6 @@ pub(crate) fn plan(
             clarinet::run::ARTICULATION,
             clarinet::attack_at,
             notes,
-            phrasing,
             track_gain,
             rate,
             ends,
@@ -291,21 +278,20 @@ fn one_by_one(
     )
 }
 
-/// A melody or a part of a wind (`phrasing`) by the rules of its runs
-/// (`articulation`), each note a placement of its pitch at the attack it
-/// speaks with: a tongued one quicker than the instrument's own as its
-/// start alone, going on as the note of its own attack where it sounds
-/// into their crossfade ([`GoesOn`]); a slurred one read from its entry,
-/// rising in, at a rising zero crossing within a period. The clarinet's
-/// notes of their own attack are rendered as long as its runs render
-/// them. Nothing sounds past `ends`.
+/// A melody of a wind by the rules of its runs (`articulation`), each
+/// note a placement of its pitch at the attack it speaks with: a tongued
+/// one quicker than the instrument's own as its start alone, going on as
+/// the note of its own attack where it sounds into their crossfade
+/// ([`GoesOn`]); a slurred one read from its entry, rising in, at a
+/// rising zero crossing within a period. The clarinet's notes of their own
+/// attack are rendered as long as its runs render them. Nothing sounds
+/// past `ends`.
 #[allow(clippy::too_many_arguments)]
 fn winds(
     instrument: &Instrument,
     articulation: &Articulation,
     attack_at: impl Fn(f64) -> Micros,
     notes: &[MelodyEvent],
-    phrasing: Phrasing,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -320,17 +306,15 @@ fn winds(
             seed: note.seed,
         })
         .collect();
-    let end = phrasing.length(
-        notes
-            .iter()
-            .map(MelodyEvent::end)
-            .max()
-            .unwrap_or(Micros(0)),
-    );
+    let end = notes
+        .iter()
+        .map(MelodyEvent::end)
+        .max()
+        .unwrap_or(Micros(0));
     let total = sample_at(end, rate);
     let (total, until) = ends.map_or((total, end), |(at, ends)| (total.min(at), end.min(ends)));
     let total = i64::try_from(total).unwrap_or(i64::MAX);
-    let planned = run::plan(&line, phrasing, total, until, articulation, rate, attack_at);
+    let planned = run::plan(&line, total, until, articulation, rate, attack_at);
     let kind = instrument.kind();
     let clips: Vec<Clip> = planned
         .layers
@@ -372,23 +356,19 @@ fn winds(
                 within: within as usize,
             },
         };
-        let (gain, level) = match phrasing {
-            Phrasing::Sequence => (event.gain * event.accent, 1.0),
-            Phrasing::Part { .. } => (event.gain, event.accent),
-        };
         let placement = Placement {
             clip: 0,
             at: note.from.max(0) as u64,
             skip,
             count,
-            gain: gain * track_gain,
-            level: if note.glide.is_some() { 0.0 } else { level },
+            gain: event.gain * event.accent * track_gain,
+            level: if note.glide.is_some() { 0.0 } else { 1.0 },
             glides: note
                 .glide
                 .map(|over| Glide {
                     at: 0,
                     over: over as usize,
-                    to: level,
+                    to: 1.0,
                 })
                 .into_iter()
                 .collect(),

@@ -99,12 +99,11 @@ pub enum Error {
     /// A metric weight outside 0 to 1.
     InvalidWeight { weight: f64, at: usize },
     /// An event the track's style does not take: more than one event
-    /// in [`crate::Style::Single`]; a chord in a melody or a part, a note
-    /// of a melody that starts before the one before it ends, or a note of
-    /// a part that starts within 30 ms (in written time) of the one before.
+    /// in [`crate::Style::Single`]; a chord in a melody, or a note of a
+    /// melody that starts before the one before it ends.
     InvalidEvent { at: usize },
     /// A track's tempo factor not finite or not above 0, in a style that
-    /// uses it ([`crate::Style::Part`]).
+    /// uses it ([`crate::Style::Harmony`]).
     InvalidTempoFactor { tempo_factor: f64 },
 }
 

@@ -3,9 +3,9 @@
 //! written key, and Tontreffer's notes and melodies (`planner.txt`).
 
 use chiff::{
-    Error, Event, Instrument, Join, Micros, Note, Onset, Organ, OrganTouch, Pitch, Plan,
-    Registration, Run, Session, Sound, Step, Style, Track, TrackChord, TrackNote, Tuning,
-    TuningTable,
+    Error, Event, Hand, Instrument, Join, Lead, Micros, Note, Onset, Organ, OrganTouch, Pitch,
+    Plan, Registration, Run, Session, Skip, Sound, Step, Style, Track, TrackChord, TrackNote,
+    Tuning, TuningTable,
 };
 
 mod common;
@@ -45,7 +45,6 @@ fn hz(session: &Session, pitch: Pitch) -> f64 {
 
 /// `plan` rendered and mixed whole by the formula of `Plan`.
 fn mix(session: &Session, plan: &Plan) -> Vec<f32> {
-    assert!(plan.fade_out().is_none());
     let mut renderer = session.renderer();
     let clips: Vec<Vec<f32>> = plan
         .clips()
@@ -55,7 +54,6 @@ fn mix(session: &Session, plan: &Plan) -> Vec<f32> {
     let rise = |x: f64| 0.5 - 0.5 * (core::f64::consts::PI * x).cos();
     let mut out = vec![0.0f32; plan.samples() as usize];
     for p in plan.placements() {
-        assert!(p.glides.is_empty() && p.level == 1.0);
         let clip = &clips[p.clip];
         let s = p.skip.resolve(clip);
         let n = p.count.min(clip.len().saturating_sub(s));
@@ -67,8 +65,31 @@ fn mix(session: &Session, plan: &Plan) -> Vec<f32> {
                 1.0
             };
             let i = p.at as usize + j;
-            let add = f64::from(clip[s + j]) * p.gain * p.level * fading;
+            let mut level = p.level;
+            for g in &p.glides {
+                let j = j as i64;
+                if j < g.at {
+                    break;
+                }
+                level = if j >= g.at + g.over as i64 {
+                    g.to
+                } else {
+                    level + (g.to - level) * rise((j - g.at) as f64 / g.over as f64)
+                };
+            }
+            let add = f64::from(clip[s + j]) * p.gain * level * fading;
             out[i] = (f64::from(out[i]) + add) as f32;
+        }
+    }
+    if let Some(fade) = plan.fade_out() {
+        for (i, out) in out.iter_mut().enumerate().skip(fade.from as usize) {
+            let left = (fade.from + fade.over) as i64 - i as i64;
+            let scale = if left <= 0 {
+                0.0
+            } else {
+                left as f64 / fade.over as f64
+            };
+            *out = (f64::from(*out) * scale) as f32;
         }
     }
     out
@@ -321,9 +342,12 @@ fn plans_and_mixes_as_tontreffer() {
         let head = &lines[at];
         let body: Vec<&Vec<&str>> = lines[at + 1..]
             .iter()
-            .take_while(|l| !["note", "melody"].contains(&l[0]))
+            .take_while(|l| !["note", "melody", "harmony"].contains(&l[0]))
             .collect();
         at += 1 + body.len();
+        if head[0] == "harmony" {
+            continue;
+        }
         let name = format!("{} {}", head[0], head[1]);
         let mut session = session(head[2].parse().unwrap(), bits(head[3]));
         let (style, touch, events) = match head[0] {
@@ -400,4 +424,175 @@ fn plans_and_mixes_as_tontreffer() {
         assert!(hashes_as(got, &last[1..]), "{name}");
     }
     assert_eq!(cases, 11);
+}
+
+/// Tontreffer's organ parts (`TrackRequest`, `planner.txt`): block chords
+/// of a built-in song, legato, articulated and detached, its
+/// chord reference, and two hands with a sung line, a metre change and
+/// shared notes held, in each touch and faster, and one hand alone: the Hz
+/// of each clip, each placement and the whole mix, bit for bit on the
+/// fixtures' platform.
+#[test]
+fn plans_harmony_as_tontreffer() {
+    let lines: Vec<Vec<&str>> = PLANNER
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.split(' ').collect())
+        .skip_while(|l: &Vec<&str>| l[0] != "harmony")
+        .collect();
+    let mut cases = 0;
+    let mut at = 0;
+    while at < lines.len() {
+        let head = &lines[at];
+        let body: Vec<&Vec<&str>> = lines[at + 1..]
+            .iter()
+            .take_while(|l| l[0] != "harmony")
+            .collect();
+        at += 1 + body.len();
+        let name = head[1];
+        let session = session(head[2].parse().unwrap(), bits(head[3]));
+        let int = |field: &str| field.parse::<i64>().unwrap();
+        let events = body
+            .iter()
+            .filter(|l| l[0] == "hnote")
+            .map(|l| {
+                let note = TrackNote::new(
+                    Pitch::Key(l[3].parse().unwrap()),
+                    Micros(int(l[1])),
+                    Micros(int(l[2])),
+                )
+                .weight(bits(l[4]))
+                .hand(if l[5] == "l" {
+                    Hand::Lower
+                } else {
+                    Hand::Upper
+                });
+                Event::Note(note)
+            })
+            .collect();
+        let lead = match head[8] {
+            "none" => Lead::None,
+            "highest" => Lead::Highest,
+            _ => Lead::Given(
+                body.iter()
+                    .filter(|l| l[0] == "sung")
+                    .map(|l| (Micros(int(l[1])), Pitch::Key(l[2].parse().unwrap())))
+                    .collect(),
+            ),
+        };
+        let touch = match head[11] {
+            "legato" => OrganTouch::Legato,
+            "articulated" => OrganTouch::Articulated,
+            _ => OrganTouch::Detached,
+        };
+        let mut track = Track::new(
+            organ(registration(head[12]), touch),
+            Style::Harmony(lead),
+            events,
+        )
+        .tempo_factor(f64::from_bits(u64::from_str_radix(head[9], 16).unwrap()));
+        if head[10] != "-" {
+            track = track.fade_out_at(Micros(int(head[10])));
+        }
+        if head[13] != "-" {
+            track = track.sections(head[13].split(',').map(|s| Micros(int(s))).collect());
+        }
+        assert_eq!(head[14], "equal");
+        let plan = session.plan(&track).unwrap();
+        if name == "organ_hands_legato" {
+            let mut shuffled = track.events.clone();
+            shuffled.sort_by_key(|event| match event {
+                Event::Note(note) => std::cmp::Reverse(note.start),
+                _ => unreachable!(),
+            });
+            let sectioned = |events, sections: [i64; 2]| {
+                let mut track = track.clone().sections(sections.map(ms).to_vec());
+                track.events = events;
+                session.plan(&track).unwrap()
+            };
+            assert_eq!(
+                sectioned(shuffled, [1800, 900]),
+                sectioned(track.events.clone(), [900, 1800]),
+                "{name}: in any order"
+            );
+        }
+        let ends = body.iter().find(|l| l[0] == "ends").unwrap();
+        // A plan ends with its last sound, the app's part with its last
+        // note: a detached one sounds 0.8 of it, an articulated weak one
+        // less.
+        let ends = int(ends[1]) as usize;
+        match touch {
+            OrganTouch::Legato => assert_eq!(plan.samples() as usize, ends, "{name}: length"),
+            _ => assert!(plan.samples() as usize <= ends, "{name}: length"),
+        }
+        let mut want: Vec<u64> = body
+            .iter()
+            .filter(|l| l[0] == "hlayer")
+            .map(|l| bits(l[1]).to_bits())
+            .collect();
+        let hz = |clip: usize| clip_hz(plan.clips()[clip].id().as_str()).to_bits();
+        let mut got: Vec<u64> = (0..plan.clips().len()).map(hz).collect();
+        want.sort_unstable();
+        got.sort_unstable();
+        assert_eq!(got, want, "{name}: layers");
+        type Placed = (u64, u64, usize, usize, u64, usize, Vec<(i64, usize, u64)>);
+        let mut want: Vec<Placed> = body
+            .iter()
+            .filter(|l| l[0] == "place")
+            .map(|l| {
+                assert_eq!(bits(l[4]), 1.0, "{name}: gain");
+                let glides = match l[9] {
+                    "-" => Vec::new(),
+                    glides => glides
+                        .split(',')
+                        .map(|g| {
+                            let g: Vec<_> = g.split(':').collect();
+                            (int(g[0]), int(g[1]) as usize, bits(g[2]).to_bits())
+                        })
+                        .collect(),
+                };
+                let at = int(l[1]) as u64;
+                let (count, fade) = (int(l[2]) as usize, int(l[3]) as usize);
+                let skip = int(l[6]) as usize;
+                (
+                    at,
+                    bits(l[7]).to_bits(),
+                    count,
+                    fade,
+                    bits(l[5]).to_bits(),
+                    skip,
+                    glides,
+                )
+            })
+            .collect();
+        let mut got: Vec<Placed> = plan
+            .placements()
+            .iter()
+            .map(|p| {
+                assert_eq!(p.gain, 1.0, "{name}: gain");
+                let Skip::At(skip) = p.skip else {
+                    panic!("{name}: a slurred organ note")
+                };
+                let glides = p
+                    .glides
+                    .iter()
+                    .map(|g| (g.at, g.over, g.to.to_bits()))
+                    .collect();
+                let level = p.level.to_bits();
+                (p.at, hz(p.clip), p.count, p.fade_out, level, skip, glides)
+            })
+            .collect();
+        want.sort();
+        got.sort();
+        assert_eq!(got, want, "{name}: placements");
+        cases += 1;
+        if !BIT_EXACT {
+            continue;
+        }
+        let last = body.iter().find(|l| l[0] == "mix").unwrap();
+        let mut mixed = mix(&session, &plan);
+        mixed.resize(ends, 0.0);
+        assert!(hashes_as(&mixed, &last[1..]), "{name}");
+    }
+    assert_eq!(cases, 9);
 }

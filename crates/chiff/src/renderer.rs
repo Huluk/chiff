@@ -2,7 +2,7 @@ use core::fmt;
 
 use crate::error::DataSet;
 use crate::error::Error;
-use crate::instrument::{Capability, Flute, Instrument};
+use crate::instrument::{Capability, Flute, Instrument, OrganTouch};
 use crate::instrument::{
     OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
     plain_tone, voice,
@@ -254,6 +254,9 @@ impl Renderer {
             Sound::Run(run) => match run.instrument {
                 Instrument::Organ(organ) => {
                     let stops = self.organ_stops(organ)?;
+                    if organ.touch == OrganTouch::Articulated {
+                        return Err(unsupported(&run.instrument, Capability::Run));
+                    }
                     self.check_run(run)?;
                     Ok(organ::run::render(
                         stops,
@@ -463,7 +466,7 @@ impl Renderer {
     }
 
     /// As [`Renderer::check`], but a flute's vibrato left unchecked: a
-    /// part checks it after its events.
+    /// track checks it after its events.
     pub(crate) fn check_event(&self, sound: &Sound) -> Result<(), Error> {
         match sound {
             Sound::Note(note) if matches!(note.instrument, Instrument::Flute(_)) => {
@@ -758,6 +761,13 @@ mod tests {
             (
                 Sound::Run(Run::new(piano, vec![Step::note(440.0, Micros(1000))])),
                 unsupported(InstrumentKind::Piano, Capability::Run),
+            ),
+            (
+                Sound::Run(Run::new(
+                    Instrument::Organ(crate::Organ::default().touch(OrganTouch::Articulated)),
+                    vec![Step::note(440.0, Micros(1000))],
+                )),
+                Error::MissingData(DataSet::Organ),
             ),
             (
                 Sound::Chord(Chord::new(plain_tone.clone(), vec![440.0], Micros(1000))),

@@ -78,7 +78,7 @@ retuned.
 
 A `Track` is one performer's events (`TrackNote`s and `TrackChord`s,
 times in µs, in any order) on one instrument, in one style. This
-version plans three:
+version plans four:
 
 - `Style::Single`: one note or chord on its own (no event: silence).
   A chord sounds as level 1 plays it on the harp and the guitar, and as
@@ -92,10 +92,14 @@ version plans three:
   the flute, the clarinet and the organ (see the rules below). A chord, or
   a note starting before the one before it ends, is an `InvalidEvent`
   there.
-- `Style::Part`: one line of notes as written, a part of a song, on
-  the flute and the clarinet (see the rules below). Notes may overlap;
-  a chord, or a note starting within 30 ms of the one before (written
-  time, see `tempo_factor`), is an `InvalidEvent` there.
+- `Style::Harmony`: a part of a song as written, chords, voices and two
+  hands (`TrackNote::hand`) together, led by the highest line, a given
+  line or nothing (`Lead`), on the plain tone, the piano, the harp, the
+  harpsichord, the guitar, the flute, the clarinet and the organ (see
+  the rules below). Notes may overlap and start together; a chord event
+  is its notes one by one, each with its own seed; an accent, a falling
+  direction or explicit offsets on it are `Unsupported`
+  (`Capability::Harmony`).
 
 A note's `join` is `Join::Auto` (its instrument's own attack, or in a
 melody on the flute and the clarinet the attack their runs choose); on the
@@ -116,16 +120,20 @@ event, as level 1 refuses it, not for a key outside F1 to C7.
 
 A track is checked in a fixed order: the session; whether the instrument
 plays the style (`Unsupported`, before the events, which mean nothing
-without it); a part's tempo factor; each event in its order in `events`;
+without it); a harmony's tempo factor; each event in its order in `events`;
 then the track as a whole (the flute's vibrato, the track's gain).
 
-`Style::Harmony` is `Unsupported` on every instrument for now, as is
-any track on the claves or the metronome, and on the voice, as is
-`Style::Strums` on every instrument but the harp and the guitar.
-`Track::sections` and the weights of chords are kept for those styles
-and do not change a plan yet; a note's weight accents it in a melody
-and a part. `Track::tempo_factor` counts a part's gaps and chord window
-in written time; other styles ignore it.
+Any track on the claves or the metronome, and on the voice, is
+`Unsupported`, as is `Style::Strums` on every instrument but the harp
+and the guitar, and `Style::Melody` on an organ of
+`OrganTouch::Articulated` (a `Sound::Run` of it is `Unsupported` too);
+`Style::Single` plans such an organ's note as a plain note.
+`Track::sections` and the weights of chords change a harmony alone; a
+note's weight accents it in a melody and a harmony. `Track::tempo_factor`
+is Tontreffer's `tempoFactor`: a harmony's chord window and gaps, in written
+time, are divided by it and rounded to the µs as the app does
+(`InvalidTempoFactor` where it is not finite and above 0); other styles
+ignore it, as they do `TrackNote::hand`.
 
 ## Clips and ids
 
@@ -162,6 +170,14 @@ cut each note where it ends and fade it there, so the coda is not
 heard. The organ is rendered as Tontreffer and its runs render it: 1.5 s,
 a note sounding longer in whole seconds, at most 20 s; a clip of one id
 is never lengthened.
+
+In a harmony every clip of a note of its own attack is rendered as
+Tontreffer renders it: 1.6 s on the piano, the harpsichord and the
+flute, 1.5 s on the others, a note sounding longer in whole seconds, at
+most 20 s; a note sounding into its clip's last 80 ms (the plain tone's
+20 ms) is read into the clip's own fade-out, as in the app. This rule
+keeps the harmonies equal to the app's while chiff is checked against
+them, and may change once Tontreffer's Dart is removed.
 
 A clip is never longer than level 1's longest note, 20 s. A note held
 into the coda before it (held over 19.92 s; the plain tone, whose coda
@@ -253,21 +269,52 @@ The rules of this version:
   1 s, sounding at least 50 ms (Dupré). Each pitch, key and seed is one
   clip, rendered as long as its longest note sounds, as the runs render
   it; each note is cut where it stops and faded out over its last 80 ms.
-- A part (Tontreffer's `TrackRequest` of one line) phrases its notes
-  as written, where a melody phrases them as the app's phrases: in a
-  melody a note sounds to its end, a gap is a rest, a note is slurred
-  only where it starts right at the end of the one before and tongued
-  closely only without a rest before it; in a part a note sounds 50 ms
-  past its end, up to the next start, fading out over the time to it,
-  at least 10 ms, over 50 ms before a rest and where a repeat of its
-  pitch cuts it (at the repeat's start); a note up to 15 ms after the
-  end of the one before is slurred as in a melody (either shorter than
-  120 ms), and one under 250 ms after it, overlaps too, is tongued
-  closely. The 15 and 250 ms are written times, divided by
-  `tempo_factor` and rounded to the µs, as the app does, to the bit;
-  the slur limit and the 50 ms are not. Its accent is the placement's
-  `level`, which a slurred note glides to, where a melody's is in its
-  `gain`.
+- A harmony is Tontreffer's `TrackRequest`, rule for rule, its times
+  of written time (the 30 ms chord spread, the 150 ms chord span, the
+  15 ms touching gap, the 250 ms phrase gap) divided by
+  `Track::tempo_factor` and rounded to the µs, as the app does, to the
+  bit. Each hand's notes, in order of start, make
+  chords of the notes starting within 30 ms of the one before, at most
+  150 ms after the first; a pitch twice in a chord sounds once, from
+  its first start to its last end, at its strongest weight. A chord's
+  lead is its highest note of the given line (a note of its key there
+  starting within the spread), else its highest; with a lead, a chord's
+  lead sounds as a note alone and every other note at 0.355 / √(k − 1)
+  of it, at least 0.178 (k pitches in the chord); without a lead every
+  note so, a note alone at 0.355, block chords on the piano and the
+  organ twice that. A chord is accented by its strongest weight, as a
+  melody's note. Each note sounds to its end plus the release (80 ms on
+  the piano, the harp, the harpsichord, the guitar and the organ; 50 ms
+  on the others), on the flute, the clarinet and the plain tone up to
+  the next start, and fades out over the release. A repeat of its pitch
+  and key cuts a note still sounding: in a track with a lead every
+  note, without one on the guitar, the flute, the clarinet, the plain
+  tone and the organ; only block chords on the piano, the harp and the
+  harpsichord sound on under a repeat. The note stops before the repeat
+  (on the flute and the clarinet where it starts, else 50 ms before it
+  where the repeat is over 100 ms after the note's start, else a
+  quarter of the time to it earlier; on the organ, where the repeat
+  starts within the spread of the note's end, as an organ melody's note
+  stops (Dupré), by the unit of value of its section,
+  `Track::sections`), but never before the middle between the start of
+  the last chord it was held into and the repeat. On the organ, legato,
+  a note is held into the next chord starting within the spread of its
+  end, to that start (or its end, the later) plus the release, else to
+  its end; detached, it sounds 0.8 of its length; articulated, a note
+  of a weight below 0.5 is held as the harpsichord holds it (see
+  accents below), the others legato. Legato and articulated, a note is
+  held through a note of its pitch and key starting within the spread
+  of where it stops, where that note is a chord tone (in a chord of two
+  or more, not the chord's lead; in the lower hand, not of the given
+  line), gliding to its new level over the release, for up to 20 s from
+  its start to that note's end. The upper hand on the flute and the
+  clarinet is a line, phrased as in a melody but as written: a note up
+  to 15 ms after the end of the one before is slurred to it (taking
+  over by a glide in over the 10 ms crossfade and read from a rising
+  zero crossing), one under 250 ms after it tongued closely. Each pitch,
+  seed and attack is one clip, rendered as long as its longest note
+  sounds; a note's level is the placement's `level`, its gain and the
+  track's its `gain`.
 - A melody on the other instruments (Tontreffer's `SequenceRequest`):
   each note is held to its end, on the piano, the harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
@@ -285,24 +332,23 @@ The rules of this version:
   id holds.
 - Gains: the event's and the track's, in dB, at most 48 dB; the
   accent's boost on struck chords.
-- Accents by weight, in a melody (Tontreffer's `accentGain`): a note's
-  gain times +2 dB at weight 1 (a downbeat), +0.85 dB at 0.5, 0 dB at
-  0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by the log of the
-  weight between; on the plain tone, the piano, the harp, the guitar,
-  the flute and the clarinet. The harpsichord accents by time instead
-  (Tontreffer's agogic accents): in a melody of more than one note, or
-  of one starting after 0 (a rest before it), a note of weight 1
-  starts a sixth of its length late, at most 30 ms; from 0.5 to below
-  1 it stops at its end at the latest (no ring into the next); below
-  0.5 it is held 82 % of its length (from 0.3), 65 % (from 0.15) or
-  58 %, at least 50 ms, never longer than it would be. A melody can
-  hold no rest after its last note: one note alone at 0 starts on
-  time, where the app delays it before a rest.
-  A note without a weight is not accented, as the app's melodies
-  without weights: at its gain, and on the harpsichord on time and held
-  as written. Weight 0 is −2 dB, and held 58 % on the harpsichord, as in
-  the app. The organ is
-  never accented by loudness.
+- Accents by weight, in a melody and a harmony (Tontreffer's
+  `accentGain`): a note's gain times +2 dB at weight 1 (a downbeat),
+  +0.85 dB at 0.5, 0 dB at 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB,
+  by the log of the weight between; on the plain tone, the piano, the
+  harp, the guitar, the flute and the clarinet. The harpsichord accents
+  by time instead (Tontreffer's agogic accents): in a melody of more
+  than one note, or of one starting after 0 (a rest before it), a note
+  of weight 1 starts a sixth of its length late, at most 30 ms; from 0.5
+  to below 1 it stops at its end at the latest (no ring into the next);
+  below 0.5 it is held 82 % of its length (from 0.3), 65 % (from 0.15)
+  or 58 %, at least 50 ms, never longer than it would be. A melody can
+  hold no rest after its last note: one note alone at 0 starts on time,
+  where the app delays it before a rest. A note without a weight is not
+  accented, as the app's melodies without weights: at its gain, and on
+  the harpsichord on time and held as written. Weight 0 is −2 dB, and
+  held 58 % on the harpsichord, as in the app. The organ is never
+  accented by loudness.
 - `Variation::Same` gives every sound the track's seed;
   `Variation::PerSound` a seed from the track's seed, the sound's start
   and its pitches (SplitMix64), so a note inserted elsewhere changes no
@@ -326,13 +372,23 @@ notes and chords, the Hz and gains of their clips and their mix:
 chiff's plans of the same events, mixed by the formula, match the strums
 whole and the notes and chords up to their release fade. It also holds
 melodies as the app sends them (`SequenceRequest`: phrases of the
-built-in songs, fast and slow, one with chords, and notes after a rest)
-on the flute, the clarinet and the other melody instruments, and parts
-(`TrackRequest`) on the flute and the clarinet: of a song at two
-speeds and fading out, and of gaps, repeats, overlaps and slurs, on the
-flute at three speeds. For each note they hold its layer, by Hz and
-attack share, and its placement: where, how long and how loud it
-sounds, where it is read from and its glides; chiff's plans match them.
+built-in songs, fast and slow, one with chords, and notes after a rest
+and without weights) on the flute, the clarinet and the other melody
+instruments: for each note its layer, by Hz and attack share, and its
+placement: where, how long and how loud it sounds, where it is read
+from and its glides; chiff's plans match them. Its harmonies
+(the app's `TrackRequest`s: a built-in song's block chords on the
+piano, slow and fast, and on the harp, its chord reference on the
+piano, and 12 chords of another, 50 notes, on the piano; two hands
+with a sung line (leading an inner voice once, a lower-hand note sung
+once) on the piano and the guitar, on the piano faster and faded, and
+with the highest or no lead; a line with a chord on the flute and the
+plain tone; the winds' parts of gaps, the flute's at three speeds, and a
+line of a 120 bpm song played at 116, whose rest of 258 620 µs sits just
+under the timed gap of 258 621 µs, and of a song at two speeds, the
+flute's faded) match each clip, by Hz and attack share, each placement
+and the plan's length, and the whole mix bit for bit, each clip rendered as
+long as the app renders it.
 
 `crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0, renders of its
 stops) holds Tontreffer's organ notes alone and melodies at A4 = 440 Hz,
@@ -341,7 +397,12 @@ and C7, a meantone table: chiff's plans of the same events, mixed by
 the formula, match the melodies whole and the notes up to their
 release fade, bit for bit. A plan ends with its last sound, the app's
 melody with its last note, so after a detached last note the app's mix
-is longer by silence.
+is longer by silence. Its harmonies (block chords of a built-in song,
+legato, articulated and detached, and its chord reference; two
+hands with a sung line (leading an inner voice once, a lower-hand note
+sung once) and a metre change in each touch and faster; one hand
+alone) match each clip, each placement and the whole mix, bit for
+bit.
 
 A melody on the organ mixed by the formula is level 1's `Run` of the
 same notes, each step on its key, bit for bit (legato and detached,
@@ -372,16 +433,14 @@ Known limits of this version:
 - Notes of a melody that overlap or start together are an
   `InvalidEvent`: chords and voices are `Style::Harmony`'s.
 - An organ melody ignores the events' weights: its accents are the
-  lean of downbeats and `OrganTouch::Articulated`, which chiff does not
-  have.
+  lean of downbeats; `OrganTouch::Articulated` is a harmony's alone.
 - `Track::sections` do not change a melody: the organ's unit of value
   is that of the whole melody, the app's that of each section of a
   metre.
-- The organ's song parts with chords (shared notes held, glides) wait
-  for `Style::Harmony`.
-- A part on the plain tone, the piano, the harp, the harpsichord, the
-  guitar and the organ is `Unsupported` (`Capability::Part`), as are
-  chords in a part (`Style::Harmony`).
+- In a harmony, `Join::Slur` is `Unsupported`; `Join::Onset` on the
+  flute and the clarinet sets a note's attack, and such a note is never
+  slurred into. Notes of one pitch and start merged into one keep the
+  first one's gain and seed.
 - Whether a tongued note's start goes on is decided for its pitch,
   attack and seed together, by the longest of their notes, as the runs
   do; a note of them that ends before the crossfade has no placement of
@@ -390,8 +449,8 @@ Known limits of this version:
   how long it is held: a slurred flute note held about 19.9 s may be
   capped, and so skip its slur's fade-out.
 
-Later steps: `Style::Harmony`; level 1's `Run` rendered through a plan
-and the formula, a step of its own.
+Later steps: level 1's `Run` rendered through a plan and the formula,
+a step of its own.
 
 Known deviations from the app, kept:
 
@@ -406,9 +465,14 @@ Known deviations from the app, kept:
   415 or 480 Hz, say) a rank of the break keys (67, 72, 73, 79, 84) and
   the compass's edges sounds an octave apart, until the app sends the
   key.
-- The app renders the plain tone and the clarinet for 1.5 s whatever
-  a note's length; the planner renders them for their length, so their
-  notes differ from the app's throughout. The table above shows how
+- Outside a harmony, the app renders a note's clip for 1.6 s, a longer
+  one in whole seconds, and reads a note sounding into the last 80 ms
+  of it from the clip's coda; the planner holds the clip to the note's
+  last sample and renders the coda after it. A piano note of 1.52 to
+  1.6 s differs so at its end: up to −47 dBFS in a song's chords.
+- Outside a harmony, the app renders the plain tone and the clarinet
+  for 1.5 s whatever a note's length; the planner renders them for
+  their length, so their notes differ from the app's throughout. The table above shows how
   much against 20 s renders, a stand-in for the app's 1.5 s ones: the
   clarinet up to −8 dBFS at 200 ms, the plain tone up to −41 dBFS at
   0.5 s.

@@ -3,6 +3,7 @@
 
 mod accent;
 mod clip;
+mod harmony;
 mod melody;
 #[cfg(any(test, feature = "testing"))]
 pub(crate) mod mix;
@@ -21,7 +22,7 @@ use core::ops::Range;
 pub use clip::{Clip, ClipId};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub use session::Session;
-pub use track::{Event, Lead, Pitch, Style, Track, TrackChord, TrackNote, Variation};
+pub use track::{Event, Hand, Lead, Pitch, Style, Track, TrackChord, TrackNote, Variation};
 pub use tuning::{Tuning, TuningTable};
 
 const _: () = {
