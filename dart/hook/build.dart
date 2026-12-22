@@ -165,7 +165,9 @@ Future<String> _run(
   } on ProcessException catch (e) {
     throw StateError(
       'chiff: $executable not found (${e.message}); chiff builds from '
-      'source and needs rustup on the PATH',
+      'source and needs rustup on the PATH\n'
+      'HOME=${environment['HOME']} CARGO_HOME=${environment['CARGO_HOME']}\n'
+      'PATH=${environment['PATH']}',
     );
   }
   if (result.exitCode != 0) {
