@@ -216,14 +216,14 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - `Strums`: a track of strums on an instrument without chords, e.g. the
   piano;
 - in a track, `Slur`, `Tongued` and `Run` for a note's join other than
-  `Join::Auto` (`Join::Onset(Onset::Natural)` gives `Run`); a track on
-  the claves, the metronome, the organ or the voice gives its style's:
-  `Note` (for `Single`), `Strums`, `Melody` or `Harmony`.
+  `Join::Auto` (`Join::Onset(Onset::Natural)` gives `Run`, but on the
+  organ, which plays it as `Auto`); a track on the claves, the
+  metronome or the voice gives its style's: `Note` (for `Single`),
+  `Strums`, `Melody` or `Harmony`.
 
 `Instrument::supports` tells beforehand, except for these: the two on a
 voice's step (`supports(Capability::Phone)` is true for the voice), and
-a track on the organ or the voice (`supports(Capability::Note)` is true
-for both). C:
+a track on the voice (`supports(Capability::Note)` is true for it). C:
 `CHIFF_ERROR_UNSUPPORTED` (13).
 
 ## InvalidKey

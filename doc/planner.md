@@ -89,8 +89,9 @@ version plans three:
   note is a stroke of one string.
 - `Style::Melody`: notes one after another, in the order they start,
   on the plain tone, the piano, the harp, the harpsichord, the guitar,
-  the flute and the clarinet (see the rules below). A chord, or a note
-  starting before the one before it ends, is an `InvalidEvent` there.
+  the flute, the clarinet and the organ (see the rules below). A chord, or
+  a note starting before the one before it ends, is an `InvalidEvent`
+  there.
 
 A note's `join` is `Join::Auto` (its instrument's own attack, or in a
 melody on the flute and the clarinet the attack their runs choose); on the
@@ -98,7 +99,16 @@ flute and the clarinet `Join::Onset` starts it with that onset, a
 tongued one as level 1's `Onset::Tongued`, its attack fraction in
 its clip's id. `Join::Slur` is `Unsupported` in every style for now
 (a melody slurs where `Join::Auto` chooses to), as is any join but
-`Auto` on other instruments.
+`Auto` on other instruments but the organ, which plays
+`Join::Onset(Onset::Natural)` as `Auto`, as its runs do.
+
+On the organ, each note is played on its written key (`Note::key`):
+`Pitch::Key(k)` on k, `Pitch::Exact` on its key whatever its cents.
+The key decides the compass's edges, the ranks' break-back and the
+reeds' levels; the Hz, the session's, everything else
+([organ](instruments/organ.md#keys)). A note is refused only where
+every drawn rank would be silent at the rate: `InvalidPitch` at its
+event, as level 1 refuses it, not for a key outside F1 to C7.
 
 A track is checked in a fixed order: the session; whether the instrument
 plays the style (`Unsupported`, before the events, which mean nothing
@@ -106,9 +116,8 @@ without it); each event in its order in `events`; then the track as a
 whole (the flute's vibrato, the track's gain).
 
 `Style::Harmony` is `Unsupported` on every instrument for now, as is
-any track on the claves or the metronome, and on the organ or the voice:
-their notes depend on their length from the start, so a clip rendered
-longer is not the shorter note.
+any track on the claves or the metronome, and on the voice, as is
+`Style::Strums` on every instrument but the harp and the guitar.
 `Track::time_scale`, `Track::sections` and the events' weights are kept
 for those styles and do not change a plan yet.
 
@@ -122,7 +131,12 @@ attack, the flute's kind and the bits of its vibrato), the model's
 chord's accent, direction and spread, and the seed where the model uses
 one (not on the plain tone or the harp), and a note's tongued onset
 (none at an attack fraction of 1, which sounds as `Onset::Natural`)
-and, for the start alone of a tongued note in a melody, `start`.
+and, for the start alone of a tongued note in a melody, `start`. On the
+organ, whose every sample depends on its length from the start, the id
+also holds the registration (its stops as bits), the note's key
+(clamped to F1 to C7, as the organ reads it) and its length to render
+(`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
+the same length; `touch` changes no note and is not in it.
 Fields are apart by `-`, which none holds: two ids never print
 alike. `ClipId::as_str` gives the id in ASCII letters, digits, `-`
 and `_`; a chord's id grows with its notes and may be longer than the
@@ -139,7 +153,9 @@ which are rendered for their own length (a clarinet note of its own
 attack in a melody as its runs render it: 1.5 s, a longer one in whole
 seconds); at most 20 s. Its placements
 cut each note where it ends and fade it there, so the coda is not
-heard.
+heard. The organ is rendered as Tontreffer and its runs render it: 1.5 s,
+a note sounding longer in whole seconds, at most 20 s; a clip of one id
+is never lengthened.
 
 A clip is never longer than level 1's longest note, 20 s. A note held
 into the coda before it (held over 19.92 s; the plain tone, whose coda
@@ -165,6 +181,7 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Piano, guitar (steel and nylon, notes and chords), harpsichord | 480 ms (one nylon chord at 41 Hz: 538 ms) |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
+| Organ | not applicable: the id holds the length |
 | Clarinet | never: differences up to −8 dBFS at 200 ms, −15 dBFS at 0.5 s, −37 dBFS at 1 s, −43 dBFS at 1.6 s, −54 dBFS at 5 s, against 20 s |
 
 Below those lengths a render's level is measured over the loudest 400 ms
@@ -197,8 +214,8 @@ the stretch bit for bit as the whole does.
 The rules of this version:
 
 - A note or chord alone fades out over the last 80 ms of its length on
-  the piano, the harp, the harpsichord and the guitar, else the last
-  50 ms (Tontreffer's `legatoRelease`, `sequenceRelease`).
+  the piano, the harp, the harpsichord, the guitar and the organ, else
+  the last 50 ms (Tontreffer's `legatoRelease`, `sequenceRelease`).
 - A stroke fades out over its last 40 ms, right into the next stroke.
 - A chord of no pitches is checked as level 1 checks a chord (offsets
   on it are an `InvalidSpread`) and is silence: no clip, no
@@ -218,6 +235,16 @@ The rules of this version:
   out; one that goes on is read from its entry itself (`Skip::At`), its
   start and the clip of its own attack from the same sample, so that
   they crossfade in phase. A note fades out over 50 ms where it ends.
+- A melody on the organ follows the rules of its runs, the same code
+  (`organ::run::plan`): a gap between notes is a rest; with
+  `OrganTouch::Legato` a note is held 80 ms into the next of another
+  pitch, as a pipe speaks on, and to its end before a rest and as the
+  last; with `OrganTouch::Detached` for 0.8 of its length, at most as
+  long as legato; before a repeat of its pitch and key (right after it)
+  it stops by half its length, at most the melody's unit of value and
+  1 s, sounding at least 50 ms (Dupré). Each pitch, key and seed is one
+  clip, rendered as long as its longest note sounds, as the runs render
+  it; each note is cut where it stops and faded out over its last 80 ms.
 - A melody on the other instruments (Tontreffer's `SequenceRequest`):
   each note is held to its end, on the piano, the harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
@@ -229,7 +256,10 @@ The rules of this version:
 - `Track::fade_out_at`: the track fades out linearly over 2 s and ends
   there; sounds after it are dropped, those over it cut, their clips
   rendered only as long as they then sound (a 5 s plain tone faded out
-  from 0: 2.02 s).
+  from 0: 2.02 s; an organ note by its own rule, 1.5 s at least). An
+  organ note so cut sounds unlike the same note without the fade, as
+  the organ's samples depend on the length rendered, which its clip's
+  id holds.
 - Gains: the event's and the track's, in dB, at most 48 dB; the
   accent's boost on struck chords.
 - `Variation::Same` gives every sound the track's seed;
@@ -254,6 +284,27 @@ notes and chords, the Hz and gains of their clips and their mix:
 chiff's plans of the same events, mixed by the formula, match the strums
 whole and the notes and chords up to their release fade.
 
+`crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0, renders of its
+stops) holds Tontreffer's organ notes alone and melodies at A4 = 440 Hz,
+five registrations, legato and detached, a repeat, rests, the keys F1
+and C7, a meantone table: chiff's plans of the same events, mixed by
+the formula, match the melodies whole and the notes up to their
+release fade, bit for bit. A plan ends with its last sound, the app's
+melody with its last note, so after a detached last note the app's mix
+is longer by silence.
+
+A melody on the organ mixed by the formula is level 1's `Run` of the
+same notes, each step on its key, bit for bit (legato and detached,
+repeats, rests, keys past the compass, A4 = 415 Hz, a twelve-offset
+table, a note held to the 20 s render), up to where the plan ends with
+its last sound, but:
+
+- the run holds a loud mix to its peak limit (−1 dBFS), the plan leaves
+  that to the caller: a mix peaking above it differs;
+- `Variation::PerSound` gives each sound its own seed, which a `Run`,
+  drawing all its notes from one seed, does not match: only
+  `Variation::Same` does.
+
 A melody on the flute or the clarinet mixed by the formula is level 1's
 `Run` of the same notes, bit for bit, but:
 
@@ -267,8 +318,7 @@ A melody on the flute or the clarinet mixed by the formula is level 1's
 - where a slurred note goes on: the run reads it from a zero crossing,
   the plan from its entry, up to a period earlier.
 
-The run holds a loud mix to its peak limit, the plan leaves that to the
-caller.
+The peak limit of the first deviation above holds here too.
 
 Known limits of this version:
 
@@ -276,7 +326,14 @@ Known limits of this version:
   melody slurs where `Join::Auto` chooses to.
 - Notes of a melody that overlap or start together are an
   `InvalidEvent`: chords and voices are `Style::Harmony`'s.
-- A melody ignores the events' weights until accents by weight come.
+- A melody ignores the events' weights until accents by weight come:
+  on the organ, the lean of downbeats and `OrganTouch::Articulated`,
+  which chiff does not have.
+- `Track::sections` do not change a melody: the organ's unit of value
+  is that of the whole melody, the app's that of each section of a
+  metre.
+- The organ's song parts with chords (shared notes held, glides) wait
+  for `Style::Harmony`.
 - `Track::time_scale` does not scale a melody's slur limit (120 ms) or
   phrase gap (250 ms).
 - Whether a tongued note's start goes on is decided for its pitch,
@@ -299,6 +356,12 @@ Known deviations from the app, kept:
 - The app's `LayersMixer` rounds each clip times its gain to f32
   before adding it; the formula rounds each sum only: 1 ulp apart
   (−138.5 dBFS) on a piano chord with help.
+- The app reads an organ note's break-back and reeds' levels at the key
+  nearest its pitch at A4 = 440 Hz, the planner at its written key: the
+  same within 50 cents of equal temperament at 440 Hz; elsewhere (A4 =
+  415 or 480 Hz, say) a rank of the break keys (67, 72, 73, 79, 84) and
+  the compass's edges sounds an octave apart, until the app sends the
+  key.
 - The app renders the plain tone and the clarinet for 1.5 s whatever
   a note's length; the planner renders them for their length, so their
   notes differ from the app's throughout. The table above shows how

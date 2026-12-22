@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument, InstrumentKind};
+use crate::instrument::{Capability, Instrument, InstrumentKind, organ};
 use crate::plan::clip::{Clip, ClipId, uses_seed};
 use crate::plan::melody::{self, MelodyEvent};
 use crate::plan::placement::{Placement, Skip, TrackFade};
@@ -23,7 +23,8 @@ pub(crate) fn release(kind: InstrumentKind) -> Micros {
         InstrumentKind::Piano
         | InstrumentKind::Harp
         | InstrumentKind::Harpsichord
-        | InstrumentKind::Guitar => Micros(80_000),
+        | InstrumentKind::Guitar
+        | InstrumentKind::Organ => Micros(80_000),
         _ => Micros(50_000),
     }
 }
@@ -55,8 +56,13 @@ pub(crate) const MIN_CLIP: Micros = Micros(580_000);
 /// How long a clip is rendered for a note held `held`: past it by the
 /// coda, so that the clip sounds unfaded to where the note is cut, at
 /// least [`MIN_CLIP`] (but on the plain tone and the clarinet, whose
-/// level is measured over their whole render), at most [`MAX_CLIP`].
+/// level is measured over their whole render), at most [`MAX_CLIP`]; on
+/// the organ, whose every sample depends on its length, as its runs render
+/// a note: 1.5 s, a longer one in whole seconds.
 pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
+    if kind == InstrumentKind::Organ {
+        return organ::run::render_length(held);
+    }
     let length = held.0.saturating_add(coda(kind).0);
     let length = match kind {
         InstrumentKind::PlainTone | InstrumentKind::Clarinet => length,
@@ -82,11 +88,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         Style::Harmony(_) => Capability::Harmony,
         Style::Strums => Capability::Strums,
     };
-    let planned = !matches!(
-        instrument.kind(),
-        InstrumentKind::Organ | InstrumentKind::Voice
-    );
-    if !instrument.supports(needs) || !planned {
+    if !instrument.supports(needs) || instrument.kind() == InstrumentKind::Voice {
         return Err(unsupported(instrument, needs));
     }
     let checker = session.renderer();
@@ -133,17 +135,17 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         seed,
                     )
                 } else {
-                    Sound::Note(
-                        Note::new(instrument.clone(), hz, note.length)
-                            .seed(seed)
-                            .onset(onset),
-                    )
+                    let played = Note::new(instrument.clone(), hz, note.length)
+                        .seed(seed)
+                        .onset(onset);
+                    Sound::Note(keyed(played, note.pitch))
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
                 if track.style == Style::Melody {
                     melody.push(MelodyEvent {
                         at,
                         hz,
+                        key: key_of(note.pitch),
                         start,
                         length: note.length,
                         join: note.join,
@@ -362,11 +364,15 @@ fn block(
     seed: u64,
     at: usize,
 ) -> Result<Vec<(Micros, f64, Sound)>, Error> {
-    let note =
-        |hz: f64, length: Micros| Sound::Note(Note::new(instrument.clone(), hz, length).seed(seed));
-    for &hz in hz {
+    let note = |hz: f64, pitch: Pitch, length: Micros| {
+        Sound::Note(keyed(
+            Note::new(instrument.clone(), hz, length).seed(seed),
+            pitch,
+        ))
+    };
+    for (&hz, &pitch) in hz.iter().zip(&chord.pitches) {
         checker
-            .check_event(&note(hz, Micros(1)))
+            .check_event(&note(hz, pitch, Micros(1)))
             .map_err(|e| at_event(e, at))?;
     }
     check_length(chord.length).map_err(|e| at_event(e, at))?;
@@ -400,24 +406,46 @@ fn block(
     };
     Ok(hz
         .iter()
+        .zip(&chord.pitches)
         .zip(offsets)
-        .map(|(&hz, offset)| {
+        .map(|((&hz, &pitch), offset)| {
             let share = match boosted {
                 Some((exact, boost)) if exact == hz => boost,
                 _ => 1.0,
             };
-            (offset, share, note(hz, Micros(chord.length.0 - offset.0)))
+            let length = Micros(chord.length.0 - offset.0);
+            (offset, share, note(hz, pitch, length))
         })
         .collect())
 }
 
+/// The written key of `pitch`: its key, whatever its cents.
+fn key_of(pitch: Pitch) -> u8 {
+    match pitch {
+        Pitch::Key(key) | Pitch::Exact { key, .. } => key,
+    }
+}
+
+/// `note` played on the written key of `pitch` on the organ, which
+/// reads it ([`Note::key`]); on another instrument as it is.
+fn keyed(note: Note, pitch: Pitch) -> Note {
+    match note.instrument {
+        Instrument::Organ(_) => note.key(key_of(pitch)),
+        _ => note,
+    }
+}
+
 /// The onset a note alone starts with by `join`: its own for
-/// [`Join::Auto`], the join's onset on an instrument of tongued onsets
-/// (the flute, the clarinet); a slur, which needs a note before it, on none.
+/// [`Join::Auto`], and for [`Onset::Natural`] on an instrument of runs (the
+/// organ); the join's onset on an instrument of tongued onsets (the flute,
+/// the clarinet); a slur, which needs a note before it, on none.
 fn onset(instrument: &Instrument, join: Join) -> Result<Onset, Error> {
     let what = match join {
         Join::Auto => return Ok(Onset::Natural),
         Join::Onset(onset) if instrument.supports(Capability::Tongued) => return Ok(onset),
+        Join::Onset(Onset::Natural) if instrument.supports(Capability::Run) => {
+            return Ok(Onset::Natural);
+        }
         Join::Slur => Capability::Slur,
         Join::Onset(Onset::Tongued { .. }) => Capability::Tongued,
         Join::Onset(Onset::Natural) => Capability::Run,

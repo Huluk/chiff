@@ -339,11 +339,13 @@ impl Instrument {
             ) | (
                 InstrumentKind::Voice,
                 Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
-            ) | (InstrumentKind::Organ, Capability::Note | Capability::Run)
-                | (
-                    InstrumentKind::Claves | InstrumentKind::Metronome,
-                    Capability::Hit
-                )
+            ) | (
+                InstrumentKind::Organ,
+                Capability::Note | Capability::Run | Capability::Melody
+            ) | (
+                InstrumentKind::Claves | InstrumentKind::Metronome,
+                Capability::Hit
+            )
         )
     }
 }
@@ -434,7 +436,7 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord | Capability::Strums => harp || guitar,
-                    Capability::Melody => !percussion && !organ && !voice,
+                    Capability::Melody => !percussion && !voice,
                     Capability::Harmony => false,
                     Capability::Run => wind || organ || voice,
                     Capability::Tongued => wind,

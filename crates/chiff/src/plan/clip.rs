@@ -5,7 +5,7 @@ use core::fmt::{self, Write};
 use crate::error::Error;
 use crate::instrument::flute;
 use crate::instrument::{
-    FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, revision,
+    FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, revision,
 };
 use crate::renderer::{Renderer, Samples};
 use crate::sound::{Direction, Note, Onset, Sound, Spread};
@@ -55,7 +55,7 @@ impl Clip {
         }
     }
 
-    /// What its samples depend on, its length aside.
+    /// What its samples depend on, its length aside but on the organ.
     pub fn id(&self) -> &ClipId {
         &self.id
     }
@@ -72,7 +72,7 @@ impl Clip {
 
     /// Whether it is worth keeping: false for sounds quick to render and
     /// seldom repeated (chords, strokes, notes of the plain tone, the harp,
-    /// the guitar and the clarinet).
+    /// the guitar, the clarinet and the organ).
     pub fn keep(&self) -> bool {
         matches!(
             &self.sound,
@@ -102,13 +102,18 @@ impl Clip {
     }
 }
 
-/// What a clip's samples depend on, and nothing else, but its length:
-/// equal ids, equal samples, bit for bit, within one chiff build and
-/// target, up to where the shorter of two clips of an id fades out (see
-/// [`crate::Session`]). In ASCII, of letters, digits, `-` and `_`, two
+/// What a clip's samples depend on, and nothing else, but its length
+/// (on the organ, whose every sample depends on its length, its length
+/// too) and, on the organ, its data: for the same data given to one
+/// session, equal ids give equal samples, bit for bit, within one chiff
+/// build and target, up to where the shorter of two clips of an id fades
+/// out (see [`crate::Session`]). In ASCII, of letters, digits, `-` and `_`, two
 /// ids never alike. A chord's id grows with its notes and may be longer
 /// than the 255 bytes many file systems take for a file's name: a caller
-/// naming files by ids shortens long ones, by a hash, say.
+/// naming files by ids shortens long ones, by a hash, say. An organ's id
+/// does not hold the organ data its session was given
+/// ([`crate::Session::with_data`]): clips of one id rendered with other
+/// data differ.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ClipId(String);
 
@@ -132,9 +137,10 @@ impl ClipId {
     /// The id of `sound` at `sample_rate`: the format, the instrument and its
     /// options, its revision, the rate, the kind of sound, the Hz's bits,
     /// a note's tongued onset (none at a fraction of 1, as `Natural`) and
-    /// whether it is the start alone, a chord's accent, direction and
-    /// spread, and the seed where the model uses it; fields apart by `-`,
-    /// which no field holds.
+    /// whether it is the start alone, an organ note's key (clamped to the
+    /// compass, as the organ reads it) and length, a chord's accent,
+    /// direction and spread, and the seed where the model uses it; fields
+    /// apart by `-`, which no field holds.
     fn of(sound: &Sound, start_only: bool, sample_rate: u32) -> ClipId {
         let instrument = match sound {
             Sound::Note(note) => &note.instrument,
@@ -156,6 +162,13 @@ impl ClipId {
                 }
                 if start_only {
                     id.push_str("-start");
+                }
+                if instrument.kind() == InstrumentKind::Organ {
+                    if let Some(key) = note.key {
+                        let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
+                        let _ = write!(id, "-k{}", key.clamp(low, high));
+                    }
+                    let _ = write!(id, "-l{}", note.length.0);
                 }
                 note.seed
             }
@@ -229,9 +242,8 @@ fn name(instrument: &Instrument) -> String {
             flute.vibrato.to_bits()
         ),
         Instrument::Clarinet(_) => "clarinet".into(),
-        Instrument::Organ(_) | Instrument::Voice(_) => {
-            unreachable!("the planner refuses the organ and the voice")
-        }
+        Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),
+        Instrument::Voice(_) => unreachable!("the planner refuses the voice"),
         Instrument::Claves(_) => "claves".into(),
         Instrument::Metronome(_) => "metronome".into(),
     }

@@ -21,8 +21,9 @@ organ.
 
 - Code: MIT (`LICENSE-MIT`).
 - Data (`data/`) and the reference renders of the stops
-  (`tests/fixtures.txt`): CC BY-SA 4.0 (`LICENSE-CC-BY-SA-4.0`), adapted
-  from the source recordings' CC BY-SA 2.5 SE and CC BY-SA 4.0 (and CC0).
+  (`tests/fixtures.txt`, `tests/planner.txt`): CC BY-SA 4.0
+  (`LICENSE-CC-BY-SA-4.0`), adapted from the source recordings' CC BY-SA
+  2.5 SE and CC BY-SA 4.0 (and CC0).
   Credit: [CREDITS.md](CREDITS.md).
 
 Using this package means crediting the sources and sharing these data

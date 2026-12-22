@@ -264,6 +264,12 @@ impl Registration {
     pub fn is_empty(self) -> bool {
         self.stops == 0
     }
+
+    /// The stops as a bit set, bit `n` for the stop at `n` in
+    /// [`OrganStop::ALL`].
+    pub(crate) fn bits(self) -> u8 {
+        self.stops
+    }
 }
 
 impl core::fmt::Debug for Registration {

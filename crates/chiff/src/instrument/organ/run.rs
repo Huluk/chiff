@@ -11,7 +11,7 @@ use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
 
 /// How long a note sounds on past where the next, of another pitch, starts,
 /// fading out over that time, as a pipe speaks on after its key.
-pub(crate) const RINGS_ON: Micros = Micros(80_000);
+const RINGS_ON: Micros = Micros(80_000);
 
 /// Shortest time a note sounds before it stops for a repeat of its pitch.
 const MIN_HOLD: Micros = Micros(50_000);
