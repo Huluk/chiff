@@ -3,10 +3,11 @@
 use std::path::PathBuf;
 
 use super::analysis::Analysis;
-use super::axis::{FreqAxis, Scale};
+use super::axis::bark_hz;
 use super::bands::{Bands, Comparison, Reference, cropped};
 use super::colours::Colours;
 use super::input;
+use super::mode::Mode;
 use super::sheet::{self, F0, Overlay, Style};
 use crate::{Error, Result, fail, io_at};
 
@@ -17,16 +18,24 @@ pub const USAGE: &str = "       chiff-tune spectrogram INPUT -o OUT.png [OPTION 
            [OPTION ...]   (--tsv, --bands, --difference: compare only)
   INPUT: a WAV file, or chiff:INSTRUMENT[,NOTE ...] rendered as by chiff's
     example render_wav (NOTE midi:ms, midi+midi:ms or hit:ms)
-  OPTION: --a4 HZ (440)  --range DB (90, 1 to 300)  --absolute (0 dB at a
-    full-scale sine, in bands and differences too; else at each input's
-    peak, in bands at its overall level)  --window MS (46.4)  --hop MS (5)
-    --width PX (1200)  --height PX (400)  --f0 HZ | track
-    --harmonics N (10)  --formants HZ,HZ,...  --colours blue | grey |
-    grey-inverted | viridis | magma | inferno (viridis; levels only)";
+  OPTION: --mode pitch | vowel (pitch: 50 Hz to 12 kHz, log, note lines;
+    vowel: 0 to 4 kHz on a Bark scale, Bark bands from the pitch's;
+    defaults below as pitch / vowel)
+    --a4 HZ (440)  --range DB (90 / 65, 1 to 300)  --absolute (0 dB at a
+    full-scale sine, in bands and differences too; else in spectrograms
+    at each input's peak / at the sheet's 99.7th percentile, in bands at
+    each input's overall level)  --window MS (46.4 / 42.7)
+    --hop MS (5 / 4)  --width PX (1200)  --height PX (400)
+    --f0 HZ | track | none (none / track)  --harmonics N (10)
+    --blocks (harmonics as blocks of their level; wants --f0)
+    --formants HZ,HZ,...  --bands third | octave | bark (third / bark)
+    --colours blue | grey | grey-inverted | viridis | magma | inferno
+    (viridis / magma; levels only)";
 
 /// The options followed by a value.
-const VALUED: [&str; 14] = [
+const VALUED: [&str; 15] = [
     "-o",
+    "--mode",
     "--tsv",
     "--bands",
     "--difference",
@@ -59,29 +68,38 @@ struct Request {
     overlay: Overlay,
 }
 
+fn named_mode(value: &str) -> Result<Mode> {
+    Mode::named(value).ok_or_else(|| {
+        let names: Vec<&str> = Mode::ALL.iter().map(|m| m.name()).collect();
+        Error::new(format!("--mode {value}: want {}", names.join(" or ")))
+    })
+}
+
 fn parse(args: &[&str]) -> Result<Request> {
+    let mode = match args.iter().rposition(|a| *a == "--mode") {
+        None => Mode::Pitch,
+        Some(at) => named_mode(args.get(at + 1).copied().unwrap_or_default())?,
+    };
     let mut r = Request {
         inputs: Vec::new(),
         out: PathBuf::new(),
         tsv: None,
         compare_only: None,
-        bands: Bands::Third,
+        bands: mode.bands(),
         style: Style {
-            axis: FreqAxis {
-                scale: Scale::Log,
-                lo_hz: 50.0,
-                hi_hz: 12_000.0,
-                height: 400,
-            },
+            axis: mode.axis(400),
             width: 1200,
             a4: 440.0,
-            range_db: 90.0,
+            range_db: mode.range_db(),
             difference_db: 20.0,
-            colours: Colours::Viridis,
+            colours: mode.colours(),
+            mode,
+            blocks: false,
         },
-        analysis: Analysis::default(),
-        reference: Reference::Own,
+        analysis: mode.analysis(),
+        reference: mode.reference(),
         overlay: Overlay {
+            f0: mode.f0(),
             harmonics: 10,
             ..Overlay::default()
         },
@@ -94,6 +112,10 @@ fn parse(args: &[&str]) -> Result<Request> {
         }
         if arg == "--absolute" {
             r.reference = Reference::FullScale;
+            continue;
+        }
+        if arg == "--blocks" {
+            r.style.blocks = true;
             continue;
         }
         if !VALUED.contains(&arg) {
@@ -125,12 +147,16 @@ fn parse(args: &[&str]) -> Result<Request> {
         };
         match arg {
             "-o" => r.out = PathBuf::from(value),
+            "--mode" => {
+                named_mode(value)?;
+            }
             "--tsv" => r.tsv = Some(PathBuf::from(value)),
             "--bands" => {
                 r.bands = match value {
                     "third" => Bands::Third,
                     "octave" => Bands::Octave,
-                    _ => return fail(format!("--bands {value}: want third or octave")),
+                    "bark" => Bands::Bark,
+                    _ => return fail(format!("--bands {value}: want third, octave or bark")),
                 }
             }
             "--difference" => r.style.difference_db = within(0.2, 100.0)?,
@@ -142,10 +168,11 @@ fn parse(args: &[&str]) -> Result<Request> {
             "--height" => r.style.axis.height = count()?,
             "--harmonics" => r.overlay.harmonics = count()?,
             "--f0" => {
-                r.overlay.f0 = Some(match value {
-                    "track" => F0::Tracked,
-                    _ => F0::Hz(number()?),
-                })
+                r.overlay.f0 = match value {
+                    "track" => Some(F0::Tracked),
+                    "none" => None,
+                    _ => Some(F0::Hz(number()?)),
+                }
             }
             "--formants" => {
                 r.overlay.formants = value
@@ -168,6 +195,9 @@ fn parse(args: &[&str]) -> Result<Request> {
     }
     if r.out.as_os_str().is_empty() {
         return fail("no -o OUT.png");
+    }
+    if r.style.blocks && r.overlay.f0.is_none() {
+        return fail("--blocks: wants a pitch, --f0 HZ or track");
     }
     Ok(r)
 }
@@ -196,7 +226,7 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
         label.drain(..common.len());
     }
     let axis = r.style.axis;
-    let c = Comparison::of(
+    let mut c = Comparison::of(
         &inputs,
         &r.analysis,
         r.reference,
@@ -224,16 +254,57 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
         about.push(format!("ref: {}", inputs[0].0));
     }
     about.extend(c.alignment.notes.iter().cloned());
+    if c.kind == Bands::Bark {
+        let (lo, from) = bark_start(r.overlay.f0, &pitch);
+        c.bands_from(lo.max(axis.lo_hz));
+        if compare {
+            about.push(bark_note(&c, &from));
+        }
+    }
+    let blocks = r.style.blocks && r.overlay.f0.is_some();
+    if r.style.mode == Mode::Vowel {
+        about.push(format!(
+            "frequency on a Bark scale (Traunmueller 1990), 1.4-2.2 kHz shaded{}",
+            match (r.overlay.f0, blocks) {
+                (Some(F0::Hz(hz)), true) => format!(
+                    "; harmonic k of {hz} Hz drawn from (k - 0.5) to (k + 0.5) f0 at its level"
+                ),
+                (Some(F0::Tracked), true) => "; harmonic k of the tracked pitch drawn from \
+                     (k - 0.5) to (k + 0.5) f0 at its level, grey where no pitch was found"
+                    .to_string(),
+                (Some(F0::Hz(hz)), false) => format!("; harmonics of {hz} Hz dashed"),
+                (Some(F0::Tracked), false) => "; harmonics of the tracked pitch dotted".to_string(),
+                (None, _) => String::new(),
+            }
+        ));
+    }
     about.push(format!(
-        "Hann window {:.1} ms, hop {:.1} ms; A4 = {} Hz; 0 dB {}",
+        "Hann window {:.1} ms, hop {:.1} ms; {}0 dB {}",
         r.analysis.window_s * 1000.0,
         r.analysis.hop_s * 1000.0,
-        r.style.a4,
+        match r.style.mode {
+            Mode::Pitch => format!("A4 = {} Hz; ", r.style.a4),
+            Mode::Vowel => String::new(),
+        },
         match r.reference {
+            Reference::Own if compare && blocks => {
+                "at each input's loudest harmonic, in bands at its overall level"
+            }
             Reference::Own if compare => {
                 "at each input's loudest bin, in bands at its overall level"
             }
+            Reference::Own if blocks => "at the loudest harmonic",
             Reference::Own => "at the loudest bin",
+            Reference::Shared if compare && blocks => {
+                "at the 99.7th percentile of the harmonics of the input where it is \
+                 highest, for all panels; in bands at each input's overall level"
+            }
+            Reference::Shared if compare => {
+                "at the 99.7th percentile of the bins shown of the input where it is \
+                 highest, for all panels; in bands at each input's overall level"
+            }
+            Reference::Shared if blocks => "at the 99.7th percentile of the harmonics",
+            Reference::Shared => "at the 99.7th percentile of the bins shown",
             Reference::FullScale => "at a full-scale sine",
         }
     ));
@@ -251,6 +322,56 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
     }
     println!("# wrote {}", r.out.display());
     Ok(())
+}
+
+/// Where Bark bands start, and why: at the band holding the pitch `f0`,
+/// of the tracked one the lowest input's median (`pitch`), else 1 Bark.
+fn bark_start(f0: Option<F0>, pitch: &[Vec<Option<f64>>]) -> (f64, String) {
+    match f0 {
+        Some(F0::Hz(hz)) => (hz, format!("the one holding {hz} Hz")),
+        Some(F0::Tracked) => match pitch.iter().filter_map(|p| median(p)).reduce(f64::min) {
+            Some(hz) => (hz, format!("the one holding the lowest pitch, {hz:.0} Hz")),
+            None => (bark_hz(1.5), "1 Bark (no pitch found)".to_string()),
+        },
+        None => (bark_hz(1.5), "1 Bark".to_string()),
+    }
+}
+
+/// The median of the frames' values where there are any.
+fn median(values: &[Option<f64>]) -> Option<f64> {
+    let mut found: Vec<f64> = values.iter().flatten().copied().collect();
+    found.sort_by(f64::total_cmp);
+    (!found.is_empty()).then(|| found[found.len() / 2])
+}
+
+/// Where `c`'s Bark bands start (`from`), where the last is cut at the
+/// picture's top, and which inputs could not have measured it uncut.
+fn bark_note(c: &Comparison, from: &str) -> String {
+    let mut note = format!("Bark bands from {from}");
+    if let (Some(full), Some(last)) = (c.kind.cut_top(c.top_hz), c.bands.last()) {
+        note += &format!(
+            ", the last cut at the top: {:.0}-{:.0} Hz of {:.0}-{full:.0} Hz",
+            last.lo, last.hi, last.lo
+        );
+        let short: Vec<&str> = c
+            .labels
+            .iter()
+            .zip(&c.spectra)
+            .filter(|(_, s)| s.nyquist() < full)
+            .map(|(l, _)| l.as_str())
+            .collect();
+        if !short.is_empty() {
+            note += &format!(
+                " ({})",
+                short
+                    .iter()
+                    .map(|l| format!("{l}: rate under {:.0} Hz", 2.0 * full))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+    }
+    note
 }
 
 /// The start all of `labels` share, up to and with its last `-`, `_`
@@ -316,6 +437,22 @@ mod tests {
         assert!(parse(&["a.wav", "-o", "x.png", "--colours", "jet"]).is_err());
         let plain = parse(&["a.wav", "-o", "x.png"]).unwrap();
         assert_eq!(plain.style.colours, Colours::Viridis);
+        assert_eq!((plain.style.mode, plain.bands), (Mode::Pitch, Bands::Third));
+        assert_eq!(plain.reference, Reference::Own);
+        let vowel = parse(&["a.wav", "--range", "50", "--mode", "vowel", "-o", "x.png"]).unwrap();
+        assert_eq!((vowel.bands, vowel.style.range_db), (Bands::Bark, 50.0));
+        assert_eq!(vowel.overlay.f0, Some(F0::Tracked));
+        assert_eq!(
+            (vowel.reference, vowel.style.blocks),
+            (Reference::Shared, false)
+        );
+        let vowel_args = ["a.wav", "-o", "x.png", "--mode", "vowel", "--blocks"];
+        assert!(parse(&vowel_args).unwrap().style.blocks);
+        assert!(parse(&[&vowel_args[..], &["--f0", "none"]].concat()).is_err());
+        let last = parse(&["a.wav", "-o", "x.png", "--mode", "vowel", "--mode", "pitch"]);
+        assert_eq!(last.unwrap().style.mode, Mode::Pitch);
+        assert!(parse(&["a.wav", "-o", "x.png", "--mode", "bad", "--mode", "vowel"]).is_err());
+        assert!(parse(&["a.wav", "-o", "x.png", "--mode"]).is_err());
         assert!(parse(&["a.wav"]).is_err());
         assert!(parse(&["a.wav", "-o", "x.png", "--hop", "0"]).is_err());
         assert!(parse(&["a.wav", "-o", "x.png", "--bands", "half"]).is_err());
@@ -342,6 +479,13 @@ mod tests {
             ])
             .is_ok()
         );
+        let tracked = [
+            vec![Some(200.0), Some(210.0), None],
+            vec![None, Some(175.0)],
+        ];
+        assert_eq!(bark_start(Some(F0::Tracked), &tracked).0, 175.0);
+        assert_eq!(bark_start(Some(F0::Tracked), &[vec![None]]).0, bark_hz(1.5));
+        assert_eq!(bark_start(None, &[]).0, bark_hz(1.5));
         let ignored = run(false, &["a.wav", "-o", "x.png", "--bands", "octave"]);
         assert!(ignored.is_err_and(|e| e.to_string().contains("compare only")));
         assert_eq!(common_start(&["piteå", "piteå"]), "");

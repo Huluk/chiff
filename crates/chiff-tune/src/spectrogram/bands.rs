@@ -2,22 +2,27 @@
 //! and the table of average levels.
 
 use super::analysis::{Alignment, Analysis, Spectrogram};
+use super::axis::{bark, bark_hz};
 use crate::measure::audio::Audio;
 use crate::measure::db;
 
-/// Bands of an octave or a third of one, centred on 1000 × 2^(k/n) Hz.
+/// Bands of an octave or a third of one, centred on 1000 × 2^(k/n) Hz,
+/// or one Bark wide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Bands {
     /// Whole octaves.
     Octave,
     /// Thirds of an octave.
     Third,
+    /// From k to k + 1 Bark ([`bark`]), from 0 Bark (13 Hz).
+    Bark,
 }
 
 /// One band: its centre and edges in Hz.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Band {
-    /// The centre, the geometric mean of the edges.
+    /// The centre: the geometric mean of the edges, for Bark bands the
+    /// frequency halfway between them in Bark.
     pub centre: f64,
     /// The lower edge.
     pub lo: f64,
@@ -31,15 +36,39 @@ impl Bands {
         match self {
             Bands::Octave => "octave",
             Bands::Third => "third-octave",
+            Bands::Bark => "Bark",
         }
     }
 
     /// The bands reaching above `lo_hz` with their centre at most
-    /// `hi_hz`, lowest first.
+    /// `hi_hz` (Bark bands: starting below `hi_hz`, the last cut there,
+    /// the 27 up to about 97 kHz), lowest first.
     pub fn within(self, lo_hz: f64, hi_hz: f64) -> Vec<Band> {
         let n = match self {
             Bands::Octave => 1.0,
             Bands::Third => 3.0,
+            Bands::Bark => {
+                let band = |k: i32| Band {
+                    centre: bark_hz(f64::from(k) + 0.5),
+                    lo: bark_hz(f64::from(k)),
+                    hi: bark_hz(f64::from(k) + 1.0),
+                };
+                return (bark(lo_hz).floor().max(0.0) as i32..27)
+                    .map(band)
+                    .skip_while(|b| b.hi <= lo_hz)
+                    .take_while(|b| b.lo < hi_hz)
+                    .map(|b| {
+                        if b.hi <= hi_hz {
+                            return b;
+                        }
+                        Band {
+                            centre: bark_hz(0.5 * (bark(b.lo) + bark(hi_hz))),
+                            hi: hi_hz,
+                            ..b
+                        }
+                    })
+                    .collect();
+            }
         };
         let half = 2f64.powf(0.5 / n);
         let band = |k: i32| {
@@ -57,6 +86,12 @@ impl Bands {
             .take_while(|b| b.centre <= hi_hz)
             .collect()
     }
+
+    /// Where the bands are cut at `hi_hz`, the cut band's whole top.
+    pub fn cut_top(self, hi_hz: f64) -> Option<f64> {
+        let z = bark(hi_hz);
+        (self == Bands::Bark && z.fract() > 1e-9).then(|| bark_hz(z.floor() + 1.0))
+    }
 }
 
 /// What 0 dB is.
@@ -66,6 +101,10 @@ pub enum Reference {
     /// overall level (its mean power summed over all bands), so that
     /// differences show the spectrum's shape, not the gain.
     Own,
+    /// In spectrograms one for all inputs, so that their levels compare:
+    /// the 99.7th percentile of the bins shown, of the input where it is
+    /// highest; in bands as [`Reference::Own`].
+    Shared,
     /// A full-scale sine.
     FullScale,
 }
@@ -89,6 +128,8 @@ pub struct Comparison {
     pub kind: Bands,
     /// The bands compared.
     pub bands: Vec<Band>,
+    /// The frequency the bands stop at.
+    pub top_hz: f64,
     /// Levels at or below this many dB under 0 dB count as this.
     pub range_db: f64,
 }
@@ -106,7 +147,6 @@ impl Comparison {
         kind: Bands,
         (lo_hz, hi_hz): (f64, f64),
     ) -> Comparison {
-        let bands = kind.within(lo_hz, hi_hz);
         let labelled: Vec<(&str, &Audio)> = inputs.iter().map(|(l, a)| (l.as_str(), a)).collect();
         let alignment = Alignment::of(&labelled, hi_hz);
         let spectra: Vec<Spectrogram> = inputs
@@ -116,31 +156,55 @@ impl Comparison {
                 Spectrogram::of(&a.samples, a.rate, analysis, alignment.seconds)
             })
             .collect();
+        let shared = spectra
+            .iter()
+            .map(|s| {
+                let bins = s.frames.iter().flat_map(|f| {
+                    f.iter()
+                        .enumerate()
+                        .filter(|(k, _)| (lo_hz..=hi_hz).contains(&(*k as f64 * s.bin_hz())))
+                        .map(|(_, p)| *p)
+                });
+                percentile(bins.collect(), 99.7)
+            })
+            .fold(0.0, f64::max);
         let zero = spectra
             .iter()
             .map(|s| match reference {
                 Reference::Own => s.peak(),
+                Reference::Shared => shared,
                 Reference::FullScale => s.full_scale,
             })
             .collect();
-        let band_zero = spectra
-            .iter()
-            .map(|s| match reference {
-                Reference::Own => mean_powers(s, &bands).iter().flatten().sum(),
-                Reference::FullScale => 0.5,
-            })
-            .collect();
-        Comparison {
+        let mut c = Comparison {
             labels: inputs.iter().map(|(l, _)| l.clone()).collect(),
             spectra,
             reference,
             zero,
-            band_zero,
+            band_zero: Vec::new(),
             alignment,
             kind,
-            bands,
+            bands: Vec::new(),
+            top_hz: hi_hz,
             range_db,
-        }
+        };
+        c.bands_from(lo_hz);
+        c
+    }
+
+    /// Compares over the bands reaching above `lo_hz` instead.
+    pub fn bands_from(&mut self, lo_hz: f64) {
+        self.bands = self.kind.within(lo_hz, self.top_hz);
+        self.band_zero = self
+            .spectra
+            .iter()
+            .map(|s| match self.reference {
+                Reference::Own | Reference::Shared => {
+                    mean_powers(s, &self.bands).iter().flatten().sum()
+                }
+                Reference::FullScale => 0.5,
+            })
+            .collect();
     }
 
     fn level(&self, input: usize, power: f64) -> f64 {
@@ -218,6 +282,16 @@ pub fn level_db(power: f64, zero: f64, range_db: f64) -> f64 {
     } else {
         -range_db
     }
+}
+
+/// The `p`th percentile of `values` (0 where empty), the nearest
+/// rank.
+pub fn percentile(mut values: Vec<f64>, p: f64) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let at = ((p / 100.0 * (values.len() - 1) as f64).round() as usize).min(values.len() - 1);
+    *values.select_nth_unstable_by(at, f64::total_cmp).1
 }
 
 /// The mean power of `s` per band over its frames, None above its
@@ -419,6 +493,18 @@ mod tests {
             centres,
             [62.5, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0]
         );
+        let bark = Bands::Bark.within(0.0, 4000.0);
+        assert_eq!(bark.len(), 18);
+        assert!((bark[0].lo - 13.0).abs() < 0.1, "{}", bark[0].lo);
+        assert!((bark[8].lo - 914.6).abs() < 0.1, "{}", bark[8].lo);
+        assert!((bark[8].centre - 995.4).abs() < 0.1, "{}", bark[8].centre);
+        assert_eq!(bark[17].hi, 4000.0);
+        assert!((Bands::Bark.cut_top(4000.0).unwrap() - 4386.3).abs() < 0.1);
+        assert_eq!(Bands::Third.cut_top(4000.0), None);
+        assert!(bark.windows(2).all(|w| (w[0].hi - w[1].lo).abs() < 1e-9));
+        let from_f0 = Bands::Bark.within(175.0, 4000.0);
+        assert!(from_f0[0].lo <= 175.0 && 175.0 < from_f0[0].hi);
+        assert_eq!(Bands::Bark.within(0.0, 1e9).len(), 27);
     }
 
     #[test]
@@ -430,26 +516,35 @@ mod tests {
                 })
                 .collect()
         };
-        let full = compare(
-            vec![tone(0.5), tone(0.25)],
-            Reference::FullScale,
-            Bands::Third,
-        );
-        let k = full.bands.iter().position(|b| b.centre == 1000.0).unwrap();
-        let table = full.table();
-        let level = table.columns[0].1[k].unwrap();
-        assert!((level - -6.02).abs() < 0.15, "{level}");
-        assert!((table.columns[2].1[k].unwrap() - -6.02).abs() < 0.01);
-        for (i, l) in table.columns[0].1.iter().enumerate() {
-            if i.abs_diff(k) > 1 {
-                assert!(l.unwrap() < level - 30.0, "band {i}: {l:?}");
+        for bands in [Bands::Third, Bands::Bark] {
+            let full = compare(vec![tone(0.5), tone(0.25)], Reference::FullScale, bands);
+            let k = full
+                .bands
+                .iter()
+                .position(|b| b.lo <= 1000.0 && 1000.0 < b.hi)
+                .unwrap();
+            let table = full.table();
+            let level = table.columns[0].1[k].unwrap();
+            assert!((level - -6.02).abs() < 0.15, "{bands:?}: {level}");
+            assert!((table.columns[2].1[k].unwrap() - -6.02).abs() < 0.01);
+            for (i, l) in table.columns[0].1.iter().enumerate() {
+                if i.abs_diff(k) > 1 {
+                    assert!(l.unwrap() < level - 30.0, "{bands:?} {i}: {l:?}");
+                }
             }
+            let peak = compare(vec![tone(0.5), tone(0.25)], Reference::Own, bands);
+            let difference = peak.table().columns[2].1[k].unwrap();
+            assert!(difference.abs() < 0.01, "{difference}");
+            let late = &peak.difference(1)[100];
+            assert!(late[k].unwrap().abs() < 0.01);
+            let shared = compare(vec![tone(0.5), tone(0.25)], Reference::Shared, bands);
+            assert_eq!(shared.zero[0], shared.zero[1]);
+            let quieter = db(shared.spectra[1].peak() / shared.spectra[0].peak());
+            assert!((quieter - -6.02).abs() < 0.01, "{quieter}");
+            assert_eq!(shared.band_zero, peak.band_zero);
         }
-        let peak = compare(vec![tone(0.5), tone(0.25)], Reference::Own, Bands::Third);
-        let difference = peak.table().columns[2].1[k].unwrap();
-        assert!(difference.abs() < 0.01, "{difference}");
-        let late = &peak.difference(1)[100];
-        assert!(late[k].unwrap().abs() < 0.01);
+        let ranks: Vec<f64> = (1..=1000).map(f64::from).collect();
+        assert_eq!(percentile(ranks, 99.7), 997.0);
     }
 
     #[test]
