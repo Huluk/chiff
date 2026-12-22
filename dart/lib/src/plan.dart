@@ -249,6 +249,10 @@ final class Placement {
   /// as the note of its own attack.
   final GoesOn? goesOn;
 
+  /// Whether it is the release of a note let go (a track's `"note_end":
+  /// "release"`), not a note.
+  final bool release;
+
   const Placement({
     required this.clip,
     required this.at,
@@ -259,6 +263,7 @@ final class Placement {
     this.glides = const [],
     required this.fadeOut,
     this.goesOn,
+    this.release = false,
   });
 
   factory Placement._fromJson(Map<String, Object?> json) {
@@ -289,6 +294,7 @@ final class Placement {
               from: on['from']! as int,
               over: on['over']! as int,
             ),
+      release: json['release']! as bool,
     );
   }
 }

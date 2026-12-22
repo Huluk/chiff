@@ -38,6 +38,8 @@ pub struct Track {
     /// Where the track's fade-out of 2 s starts, if it has one; one before
     /// 0 starts at 0 ([`Track::fade_out_at`]).
     pub fade_out_at: Option<Micros>,
+    /// How its notes end where they are let go.
+    pub note_end: NoteEnd,
 }
 
 impl Track {
@@ -55,6 +57,7 @@ impl Track {
             tempo_factor: 1.0,
             sections: Vec::new(),
             fade_out_at: None,
+            note_end: NoteEnd::Fade,
         }
     }
 
@@ -104,6 +107,32 @@ impl Track {
             ..self
         }
     }
+
+    /// How its notes end: in a fade, or as the instrument lets them go.
+    pub fn note_end(self, note_end: NoteEnd) -> Track {
+        Track { note_end, ..self }
+    }
+}
+
+/// How the notes of a track end where they are let go.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum NoteEnd {
+    /// In a plain fade, the same on every instrument.
+    #[default]
+    Fade,
+    /// As the instrument ends them, where it has a release
+    /// ([`crate::Capability::Release`]; for now the harpsichord), elsewhere
+    /// as [`NoteEnd::Fade`]. The note sounds unfaded up to where it is let
+    /// go, and a second placement ([`crate::Placement::release`]) of a clip
+    /// of its own ([`crate::Sound::Release`]) follows on the next sample.
+    /// Let go is where the note's sound ends in [`NoteEnd::Fade`], in
+    /// [`Style::Harmony`] its written end. A new stroke on the same key ends
+    /// the release before it; a note without 10 ms between the two keeps
+    /// its fade, as do one held over 19.92 s and one sounding to the end of
+    /// the track's fade-out. The plan may sound up to
+    /// [`crate::MAX_RELEASE`] past the last note let go.
+    Release,
 }
 
 /// The rules for when a track's notes start and end.

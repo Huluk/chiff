@@ -1,0 +1,120 @@
+//! Notes ending as their instrument lets them go: each cut unfaded where
+//! its key is let go, its release placed on the next sample.
+
+use std::collections::BTreeMap;
+
+use crate::plan::clip::Clip;
+use crate::plan::melody::Placed;
+use crate::plan::placement::{Placement, Skip};
+use crate::plan::rules::{MAX_CLIP, coda};
+use crate::sound::{Note, Sound};
+use crate::time::{Micros, sample_at, samples_for};
+
+/// How long a release fades out where a new stroke on its key ends it; a
+/// note without as long between the two keeps its own fade.
+const RESTRUCK_FADE: Micros = Micros(10_000);
+
+/// `placed`, in order of their start, with the release of each note of an
+/// instrument that has one, in order of theirs; none past sample `end`,
+/// where the track ends there.
+pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<Placed> {
+    let again = struck_again(&placed);
+    let mut out = Vec::with_capacity(2 * placed.len());
+    for (note, again) in placed.into_iter().zip(again) {
+        let until = again.into_iter().chain(end).min().unwrap_or(u64::MAX);
+        match release(&note, until, rate) {
+            Some((held, release)) => out.extend([held, release]),
+            None => out.push(note),
+        }
+    }
+    out.sort_by_key(|p| p.placement.at);
+    out
+}
+
+/// Where the key of each of `placed`, in order of their start, is struck
+/// next after it, if it is.
+fn struck_again(placed: &[Placed]) -> Vec<Option<u64>> {
+    // The start of each key's stroke met last, and where it is struck next.
+    let mut met: BTreeMap<u8, (u64, Option<u64>)> = BTreeMap::new();
+    let mut again: Vec<Option<u64>> = placed
+        .iter()
+        .rev()
+        .map(|note| {
+            let (key, at) = (note.let_go?.key, note.placement.at);
+            let next = match met.get(&key) {
+                Some(&(met, next)) if met == at => next,
+                Some(&(met, _)) => Some(met),
+                None => None,
+            };
+            met.insert(key, (at, next));
+            next
+        })
+        .collect();
+    again.reverse();
+    again
+}
+
+/// `note` held unfaded to where it is let go and its release from there,
+/// ending at sample `until` at the latest; none where it keeps its fade.
+fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
+    let let_go = note.let_go?;
+    let Sound::Note(played) = note.clip.sound() else {
+        return None;
+    };
+    let p = &note.placement;
+    let held = let_go.held;
+    let at = p.at.checked_add(held as u64)?;
+    let fade = sample_at(RESTRUCK_FADE, rate);
+    if held == 0 || until < at.saturating_add(fade) {
+        return None;
+    }
+    let length = shortest_of(held, rate)?;
+    let rendered = Micros(length.0.saturating_add(coda(played.instrument.kind()).0));
+    if rendered > MAX_CLIP {
+        return None;
+    }
+    let clip = Clip::new(
+        Sound::Release(Note {
+            length,
+            ..played.clone()
+        }),
+        rate,
+    );
+    let room = usize::try_from(until - at).unwrap_or(usize::MAX);
+    let restruck = room < clip.samples();
+    let placement = Placement {
+        clip: 0,
+        at,
+        skip: Skip::At(0),
+        count: clip.samples().min(room),
+        fade_out: if restruck { fade as usize } else { 0 },
+        release: true,
+        ..p.clone()
+    };
+    let held = Placed {
+        clip: note.clip.clone().lengthened(rendered),
+        then: None,
+        placement: Placement {
+            count: held,
+            fade_out: 0,
+            ..p.clone()
+        },
+        let_go: note.let_go,
+    };
+    let release = Placed {
+        clip,
+        then: None,
+        placement,
+        let_go: None,
+    };
+    Some((held, release))
+}
+
+/// The shortest time of `samples` at `rate`, so that notes held for as
+/// many samples share a release; none past the range of times.
+fn shortest_of(samples: usize, rate: u32) -> Option<Micros> {
+    let micros = (samples as u128 * 1_000_000).div_ceil(u128::from(rate));
+    let time = Micros(i64::try_from(micros).ok()?);
+    // Beyond any clip's length the multiplication could wrap.
+    (time <= MAX_CLIP && samples_for(time, rate) == samples as i64).then_some(time)
+}

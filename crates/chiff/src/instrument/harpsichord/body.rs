@@ -32,7 +32,7 @@ pub(super) fn swell_in(sound: &mut [f64], rate: u32, time: Micros) {
 }
 
 /// The thud of key and jack: noise from 25 to 500 Hz.
-const THUD: Burst = Burst {
+pub(super) const THUD: Burst = Burst {
     lowest: 25.0,
     highest: 500.0,
     fade: Micros(100_000),
@@ -42,15 +42,17 @@ const THUD: Burst = Burst {
 /// `frequency` at `rate`: [`THUD`], over its first 30 ms `level` dB
 /// below the first 0.3 s of `sound`. The noise differs from pitch to
 /// pitch and from seed to seed; at seed 0 it is Tontreffer's, which has
-/// no seed. A note of one sample has no thud.
-pub(super) fn add_thud(sound: &mut [f64], frequency: f64, seed: u64, rate: u32, level: f64) {
+/// no seed. A note of one sample has no thud. Returns the noise's gain, 0
+/// without one.
+pub(super) fn add_thud(sound: &mut [f64], frequency: f64, seed: u64, rate: u32, level: f64) -> f64 {
     // parity: 50
     let (noise, gain) = THUD.noise(sound, frequency, seed, rate, level);
     // parity: 54
     if !gain.is_finite() {
-        return;
+        return 0.0;
     }
     for (value, &thud) in sound.iter_mut().zip(&noise) {
         *value += gain * thud;
     }
+    gain
 }

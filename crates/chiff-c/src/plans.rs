@@ -379,6 +379,7 @@ struct PlacementJson {
     glides: Vec<GlideJson>,
     fade_out: usize,
     goes_on: Option<GoesOnJson>,
+    release: bool,
 }
 
 #[derive(Serialize)]
@@ -445,6 +446,7 @@ fn plans_json(plans: &[Plan]) -> Result<CString, Failure> {
                             from: on.from,
                             over: on.over,
                         }),
+                        release: p.release,
                     })
                 })
                 .collect::<Result<_, _>>()?;
@@ -610,6 +612,7 @@ mod tests {
                     _ => unreachable!(),
                 };
                 assert_eq!(json["skip"], skip);
+                assert_eq!(json["release"], p.release);
                 let fields = [
                     &json["clip"],
                     &json["at"],
@@ -655,6 +658,45 @@ mod tests {
         assert!(expected.iter().any(|plan| plan.fade_out().is_some()));
         // SAFETY: made above, not freed since.
         unsafe { chiff_plans_free(plans) };
+    }
+
+    /// A track's notes ending as its instrument lets them go: a placement
+    /// marked for each, its clip rendered from the plans as by the request
+    /// for the release alone.
+    #[test]
+    fn plans_and_renders_releases() {
+        let session = new_session(r#"{"sample_rate": 48000}"#);
+        let (code, plans, _) = plan(
+            session,
+            r#"{"instrument": {"harpsichord": {}}, "style": "melody", "note_end": "release",
+                "events": [{"note": {"pitch": {"key": 69}, "start": 0, "length": 250000}}]}"#,
+            true,
+        );
+        assert_eq!(code, CHIFF_OK, "{}", last_error());
+        let json = &json_of(plans)[0];
+        let field = |name: &str| {
+            let placements = json["placements"].as_array().unwrap();
+            placements
+                .iter()
+                .map(|p| p[name].clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(field("release"), [false, true]);
+        assert_eq!(field("at"), [0, 12_000]);
+        let samples = json["clips"][1]["samples"].as_u64().unwrap() as usize;
+        let (code, got) = render(plans, 0, 1, samples);
+        assert_eq!(code, CHIFF_OK, "{}", last_error());
+        let request = crate::request::parse(
+            r#"{"release": {"instrument": {"harpsichord": {}}, "hz": 440, "length": 250000}}"#,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let alone = Renderer::new(48_000).unwrap().render(&request.sound);
+        assert_eq!(bits(&got), bits(&alone.unwrap().samples));
+        // SAFETY: made above, not freed since.
+        unsafe {
+            chiff_plans_free(plans);
+            chiff_session_free(session);
+        }
     }
 
     /// The mix of `plan` by the formula of `chiff::Plan`.

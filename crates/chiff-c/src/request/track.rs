@@ -5,8 +5,8 @@
 //! as the setter does.
 
 use chiff::{
-    Accent, Data, Error, Event, Hand, Lead, Micros, Pitch, Session, Style, Track, TrackChord,
-    TrackNote, Tuning, TuningTable, Variation,
+    Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Pitch, Session, Style, Track,
+    TrackChord, TrackNote, Tuning, TuningTable, Variation,
 };
 use serde::Deserialize;
 
@@ -90,6 +90,16 @@ pub(crate) struct TrackJson {
     sections: Vec<i64>,
     #[serde(default)]
     fade_out_at: Option<i64>,
+    #[serde(default)]
+    note_end: NoteEndJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum NoteEndJson {
+    #[default]
+    Fade,
+    Release,
 }
 
 fn tempo_factor() -> f64 {
@@ -238,7 +248,11 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         })
         .gain_db(json.gain_db)
         .tempo_factor(json.tempo_factor)
-        .sections(json.sections.into_iter().map(Micros).collect());
+        .sections(json.sections.into_iter().map(Micros).collect())
+        .note_end(match json.note_end {
+            NoteEndJson::Fade => NoteEnd::Fade,
+            NoteEndJson::Release => NoteEnd::Release,
+        });
     Ok(match json.fade_out_at {
         Some(at) => track.fade_out_at(Micros(at)),
         None => track,
@@ -334,7 +348,8 @@ mod tests {
             (
                 r#"{"instrument": {"flute": {}}, "style": "melody", "seed": 18446744073709551615,
                     "variation": "per_sound", "gain_db": -6.5, "tempo_factor": 0.5,
-                    "sections": [0, 2000000], "fade_out_at": -1, "events": [
+                    "sections": [0, 2000000], "fade_out_at": -1,
+                    "note_end": "release", "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
                     "length": 8, "gain_db": 1.5, "weight": 0.25,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
@@ -362,7 +377,8 @@ mod tests {
                 .gain_db(-6.5)
                 .tempo_factor(0.5)
                 .sections(vec![Micros(0), Micros(2_000_000)])
-                .fade_out_at(Micros(-1)),
+                .fade_out_at(Micros(-1))
+                .note_end(NoteEnd::Release),
             ),
             (
                 r#"{"instrument": {"guitar": {"strings": "nylon"}}, "style": "single", "events": [
@@ -443,6 +459,7 @@ mod tests {
             (r#"{"instrument": {"harp": {}}, "style": "strums"}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "arpeggio", "events": []}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "tempo": 1}"#.to_owned(), None),
+            (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "note_end": null}"#.to_owned(), None),
             (track(r#"{"note": {"pitch": {"key": 60}, "start": 0}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 1.5}, "start": 0, "length": 1}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 60}, "start": 0, "length": 1, "hand": "left"}}"#), None),

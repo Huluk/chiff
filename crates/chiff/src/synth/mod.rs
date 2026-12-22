@@ -12,6 +12,7 @@ pub(crate) mod filters;
 pub(crate) mod formant;
 pub(crate) mod glide;
 pub(crate) mod hit;
+pub(crate) mod let_go;
 pub(crate) mod loudness;
 pub(crate) mod modal_string;
 pub(crate) mod plucked;
@@ -64,7 +65,7 @@ pub(crate) fn render_rate(sample_rate: u32) -> u32 {
 }
 
 /// Taps on each side of [`double_rate`]'s half-band filter.
-const TAPS: usize = 16;
+pub(crate) const TAPS: usize = 16;
 
 /// `values` at twice their rate: every other sample kept, those between
 /// interpolated by a half-band filter, a sinc with [`TAPS`] on each side

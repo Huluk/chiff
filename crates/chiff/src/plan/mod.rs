@@ -10,6 +10,7 @@ pub(crate) mod mix;
 #[cfg(test)]
 mod parity;
 mod placement;
+mod release;
 mod rules;
 mod session;
 #[cfg(test)]
@@ -22,7 +23,9 @@ use core::ops::Range;
 pub use clip::{Clip, ClipId};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub use session::Session;
-pub use track::{Event, Hand, Lead, Pitch, Style, Track, TrackChord, TrackNote, Variation};
+pub use track::{
+    Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackNote, Variation,
+};
 pub use tuning::{Tuning, TuningTable};
 
 const _: () = {

@@ -35,6 +35,11 @@ pub struct Samples {
     pub samples: Vec<f32>,
 }
 
+/// The longest a [`Sound::Release`] is on any instrument, and so the
+/// longest a plan with [`crate::NoteEnd::Release`] sounds past the last note
+/// let go.
+pub const MAX_RELEASE: Micros = Micros(800_000);
+
 /// The longest note.
 const MAX_NOTE: Micros = Micros(20_000_000);
 
@@ -339,6 +344,17 @@ impl Renderer {
                 }
                 _ => Err(unsupported(&chord.instrument, Capability::Chord)),
             },
+            Sound::Release(note) => {
+                self.check_release(note)?;
+                Ok(harpsichord::release::render(
+                    note.hz,
+                    note.length,
+                    note.seed,
+                    self.sample_rate,
+                    &mut self.scratch,
+                    out,
+                ))
+            }
             Sound::Hit(hit) => {
                 let accented = hit.strength == Strength::Accented;
                 match hit.instrument {
@@ -461,6 +477,7 @@ impl Renderer {
                 Err(unsupported(&chord.instrument, Capability::Chord))
             }
             Sound::Chord(chord) => self.check_chord(chord).map(|_| ()),
+            Sound::Release(note) => self.check_release(note),
             Sound::Run(_) | Sound::Hit(_) => Ok(()),
         }
     }
@@ -632,6 +649,15 @@ impl Renderer {
             });
         }
         Ok(())
+    }
+
+    /// Whether the release of `note` can be rendered: its instrument has
+    /// one, then the note as such.
+    fn check_release(&self, note: &Note) -> Result<(), Error> {
+        if !note.instrument.supports(Capability::Release) {
+            return Err(unsupported(&note.instrument, Capability::Release));
+        }
+        self.check_note(note)
     }
 
     /// Whether `note` can be rendered: its onset supported first, then its

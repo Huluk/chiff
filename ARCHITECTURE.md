@@ -26,7 +26,7 @@ feature `tuning`: off by default, unstable and outside semver.
 `crates/chiff/src/`:
 
 - `sound.rs`: what is rendered: `Sound`, `Note`, `Run` and its
-  steps, `Chord`, `Hit`, onsets, joins, accents, spreads, strengths.
+  steps, `Chord`, `Hit`, a note's release, onsets, joins, accents, spreads, strengths.
 - `instrument.rs`: `Instrument` with each instrument's options,
   `InstrumentKind`, `Capability`, `revision`; the parent of the models:
   - `instrument/<name>/`: one folder per model (`plain_tone/`,
@@ -40,13 +40,15 @@ feature `tuning`: off by default, unstable and outside semver.
   (`tuning.rs`), `Clip` and `ClipId` (`clip.rs`), `Placement`,
   `Skip`, `Glide`, `GoesOn`, `TrackFade` (`placement.rs`), the styles'
   rules (`rules.rs`), a melody's notes one after another (`melody.rs`),
-  their accents by weight or by time (`accent.rs`); `Plan`
+  their accents by weight or by time (`accent.rs`), notes ending as
+  their instrument lets them go (`release.rs`); `Plan`
   in `mod.rs`; the mix formula as a reference
   (`mix.rs`, tests only).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),
-    `modal_string.rs` (strings as banks of resonators), `body.rs`
+    `modal_string.rs` (strings as banks of resonators), `let_go.rs`
+    (their state at any sample, for a note let go there), `body.rs`
     (soundboard, swell, noise burst), `hit.rs` (hits of damped
     partials and noise), `run.rs` (runs of an instrument of one note
     at a time), `filters.rs`, `loudness.rs`

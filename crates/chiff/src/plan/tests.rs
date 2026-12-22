@@ -1,11 +1,12 @@
+use crate::instrument::harpsichord;
 use crate::plan::rules::MIN_CLIP;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
     Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Flute, FluteKind,
     FluteSound, Guitar, Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note,
-    Onset, Organ, OrganTouch, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound,
-    Spread, Style, Track, TrackChord, TrackNote, Tuning, TuningTable, Variation, Voice,
+    NoteEnd, Onset, Organ, OrganTouch, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip,
+    Sound, Spread, Style, Track, TrackChord, TrackNote, Tuning, TuningTable, Variation, Voice,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -1155,5 +1156,270 @@ fn plays_a_melody_one_note_after_another() {
             placed.iter().map(|p| p.1).collect::<Vec<_>>()[..3]
         );
         assert_eq!(counts[3..], [48 * 300]);
+    }
+}
+
+fn harpsichord() -> Instrument {
+    Instrument::Harpsichord(Harpsichord::default())
+}
+
+/// `track`'s plan mixed by the formula, from its rendered clips.
+fn mixed(track: &Track) -> (crate::Plan, Vec<f32>) {
+    let session = session();
+    let plan = session.plan(track).unwrap();
+    let mut renderer = session.renderer();
+    let clips: Vec<Vec<f32>> = plan
+        .clips()
+        .iter()
+        .map(|clip| {
+            let samples = renderer.render_clip(clip).unwrap().samples;
+            assert_eq!(samples.len(), clip.samples(), "{}", clip.id());
+            samples
+        })
+        .collect();
+    let clips: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let out = crate::plan::mix::span(
+        plan.placements(),
+        plan.fade_out(),
+        &clips,
+        0,
+        plan.samples(),
+    );
+    (plan, out)
+}
+
+/// Where each placement starts, how long it sounds, its fade and whether
+/// it is a release, in ms.
+fn sounds(plan: &crate::Plan) -> Vec<(u64, u64, u64, bool)> {
+    plan.placements()
+        .iter()
+        .map(|p| {
+            (
+                p.at / 48,
+                p.count as u64 / 48,
+                p.fade_out as u64 / 48,
+                p.release,
+            )
+        })
+        .collect()
+}
+
+/// A melody's notes: each held unfaded to where its fade ended, its
+/// release after it, up to a new stroke of its key; the held clips keep
+/// their ids and lengths.
+#[test]
+fn releases_the_notes_of_a_melody() {
+    let events = vec![
+        note(60, 0, 500),
+        note(62, 500, 500),
+        note(62, 1000, 500),
+        note(62, 1500, 30),
+        note(62, 1530, 500),
+        note(60, 2030, 500),
+    ];
+    let track = Track::new(harpsichord(), Style::Melody, events);
+    let faded = session().plan(&track).unwrap();
+    let track = track.note_end(NoteEnd::Release);
+    let released = session().plan(&track).unwrap();
+    assert_eq!(
+        sounds(&faded),
+        [
+            (0, 560, 80, false),
+            (500, 450, 80, false),
+            (1000, 450, 80, false),
+            (1500, 22, 22, false),
+            (1530, 560, 80, false),
+            (2030, 500, 80, false),
+        ]
+    );
+    let length = |key: u8| {
+        let hz = crate::plan::tuning::key_hz(key, 0.0, 440.0);
+        harpsichord::release::length(hz).0 as u64 / 1000
+    };
+    assert_eq!((length(60), length(62)), (400, 400));
+    assert_eq!(
+        sounds(&released),
+        [
+            (0, 560, 0, false),
+            (500, 450, 0, false),
+            (560, 400, 0, true),
+            (950, 50, 10, true),
+            (1000, 450, 0, false),
+            (1450, 50, 10, true),
+            // Struck again too soon: its fade stays.
+            (1500, 22, 22, false),
+            (1530, 560, 0, false),
+            (2030, 500, 0, false),
+            (2090, 400, 0, true),
+            (2530, 400, 0, true),
+        ]
+    );
+    let held: Vec<_> = released
+        .clips()
+        .iter()
+        .filter(|clip| !clip.id().as_str().contains("-rel-"))
+        .collect();
+    assert_eq!(held, faded.clips().iter().collect::<Vec<_>>());
+    // Two notes held as long share a release; none is worth keeping.
+    assert_eq!(released.clips().len(), 2 + 4);
+    for p in released.placements() {
+        let clip = &released.clips()[p.clip];
+        assert_eq!(clip.id().as_str().contains("-rel-"), p.release);
+        assert_eq!(clip.keep(), !p.release);
+    }
+    let without: Vec<_> = released
+        .placements()
+        .iter()
+        .filter(|p| !p.release)
+        .collect();
+    for (p, faded) in without.into_iter().zip(faded.placements()) {
+        assert_eq!((p.at, p.count, p.gain), (faded.at, faded.count, faded.gain));
+    }
+}
+
+/// A harmony's notes are let go at their written ends, its block chords
+/// struck again right there keeping their fade.
+#[test]
+fn releases_the_notes_of_a_harmony_and_a_note_alone() {
+    let plan = |style, events| {
+        let track = Track::new(harpsichord(), style, events).note_end(NoteEnd::Release);
+        session().plan(&track).unwrap()
+    };
+    let chord = |start| Event::Chord(chord(&[60, 64], start, 500));
+    let blocks = plan(Style::Harmony(Lead::None), vec![chord(0), chord(500)]);
+    assert_eq!(
+        sounds(&blocks),
+        [
+            (0, 580, 80, false),
+            (0, 580, 80, false),
+            (500, 500, 0, false),
+            (500, 500, 0, false),
+            (1000, 400, 0, true),
+            (1000, 400, 0, true),
+        ]
+    );
+    let led = plan(Style::Harmony(Lead::Highest), vec![chord(0), chord(500)]);
+    assert_eq!(
+        sounds(&led)[..4],
+        [
+            (0, 450, 0, false),
+            (0, 450, 0, false),
+            (450, 50, 10, true),
+            (450, 50, 10, true),
+        ]
+    );
+    for p in led.placements().iter().filter(|p| p.release) {
+        let held = led.placements().iter().find(|held| {
+            held.at + held.count as u64 == p.at && (held.gain, held.level) == (p.gain, p.level)
+        });
+        assert!(held.is_some(), "as loud as its note");
+    }
+    let alone = plan(Style::Single, vec![chord(100)]);
+    assert_eq!(
+        sounds(&alone),
+        [
+            (100, 500, 0, false),
+            (100, 500, 0, false),
+            (600, 400, 0, true),
+            (600, 400, 0, true),
+        ]
+    );
+}
+
+/// Where the track fades out, no release sounds past its end; a note held
+/// into the longest clip's coda keeps its end.
+#[test]
+fn keeps_releases_within_the_track_and_the_longest_clip() {
+    let track = Track::new(
+        harpsichord(),
+        Style::Melody,
+        vec![note(60, 0, 1800), note(62, 1800, 5000)],
+    )
+    .note_end(NoteEnd::Release)
+    .fade_out_at(ms(0));
+    let plan = session().plan(&track).unwrap();
+    assert_eq!(
+        sounds(&plan),
+        [
+            (0, 1860, 0, false),
+            (1800, 200, 80, false),
+            (1860, 140, 10, true)
+        ]
+    );
+    assert_eq!(plan.samples(), 96_000);
+    for (held, releases) in [(19_900, 1), (19_950, 0)] {
+        let track = Track::new(harpsichord(), Style::Single, vec![note(60, 0, held)]);
+        let track = track.note_end(NoteEnd::Release);
+        let plan = session().plan(&track).unwrap();
+        assert_eq!(
+            plan.placements().iter().filter(|p| p.release).count(),
+            releases
+        );
+    }
+}
+
+/// The option changes nothing on an instrument without a release.
+#[test]
+fn keeps_the_fade_where_there_is_no_release() {
+    for instrument in [
+        Instrument::PlainTone(PlainTone::default()),
+        piano(),
+        Instrument::Harp(Harp::default()),
+        guitar(),
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+        Instrument::Organ(Organ::default()),
+    ] {
+        if instrument.kind() == InstrumentKind::Organ {
+            assert!(!instrument.supports(Capability::Release));
+            continue;
+        }
+        let events = vec![note(72, 0, 300), note(74, 300, 300), note(74, 700, 300)];
+        for style in [Style::Melody, Style::Harmony(Lead::Highest)] {
+            let track = Track::new(instrument.clone(), style, events.clone());
+            let faded = session().plan(&track).unwrap();
+            assert!(faded.placements().iter().all(|p| !p.release));
+            let track = track.note_end(NoteEnd::Release);
+            assert_eq!(session().plan(&track).unwrap(), faded);
+        }
+    }
+}
+
+/// Mixed, a note let go goes on without a step: up to there it is the note
+/// held on, and nowhere around it does the sound jump further from sample
+/// to sample than the held note itself does, or
+/// the jacks' noise.
+#[test]
+fn lets_go_without_a_click() {
+    for (key, length) in [
+        (36, 40),
+        (36, 700),
+        (60, 15),
+        (60, 150),
+        (60, 3000),
+        (84, 100),
+        (84, 900),
+    ] {
+        let track = Track::new(harpsichord(), Style::Single, vec![note(key, 0, length)]);
+        let (plan, out) = mixed(&track.note_end(NoteEnd::Release));
+        let at = plan.placements()[1].at as usize;
+        let longer = Track::new(
+            harpsichord(),
+            Style::Single,
+            vec![note(key, 0, length + 200)],
+        );
+        let (_, held) = mixed(&longer);
+        assert!(out[..at] == held[..at], "{key} {length}");
+        // The second difference shows a step or a corner.
+        let bend = |s: &[f32], i: usize| (s[i + 1] - 2.0 * s[i] + s[i - 1]).abs();
+        let around = at - 480..at + 480;
+        let most = |s: &[f32], range: std::ops::Range<usize>| {
+            range.map(|i| bend(s, i)).fold(0.0, f32::max)
+        };
+        // The jacks' noise once it has risen.
+        let noise = most(&out, at + 480..at + 1440);
+        let allowed = 1.3 * most(&held, around.clone()).max(noise);
+        let bend = most(&out, around);
+        assert!(bend <= allowed, "{key} {length}: {bend} {allowed}");
     }
 }

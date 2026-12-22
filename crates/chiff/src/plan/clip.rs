@@ -3,10 +3,10 @@
 use core::fmt::{self, Write};
 
 use crate::error::Error;
-use crate::instrument::flute;
 use crate::instrument::{
     FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, revision,
 };
+use crate::instrument::{flute, harpsichord};
 use crate::renderer::{Renderer, Samples};
 use crate::sound::{Direction, Note, Onset, Sound, Spread};
 use crate::synth::render_rate;
@@ -71,8 +71,8 @@ impl Clip {
     }
 
     /// Whether it is worth keeping: false for sounds quick to render and
-    /// seldom repeated (chords, strokes, notes of the plain tone, the harp,
-    /// the guitar, the clarinet and the organ).
+    /// seldom repeated (chords, strokes, releases, notes of the plain tone,
+    /// the harp, the guitar, the clarinet and the organ).
     pub fn keep(&self) -> bool {
         matches!(
             &self.sound,
@@ -96,6 +96,7 @@ impl Clip {
             Sound::Chord(chord) if chord.length < length => {
                 Sound::Chord(crate::Chord { length, ..chord })
             }
+            // A release is as long as its instrument's.
             sound => sound,
         };
         Clip::of(sound, self.start_only, self.sample_rate)
@@ -104,7 +105,8 @@ impl Clip {
 
 /// What a clip's samples depend on, and nothing else, but its length
 /// (on the organ, whose every sample depends on its length, its length
-/// too) and, on the organ, its data: for the same data given to one
+/// too; for a release, how long its note was held) and, on the organ, its
+/// data: for the same data given to one
 /// session, equal ids give equal samples, bit for bit, within one chiff
 /// build and target, up to where the shorter of two clips of an id fades
 /// out (see [`crate::Session`]). In ASCII, of letters, digits, `-` and `_`, two
@@ -136,16 +138,17 @@ const ID_FORMAT: &str = "k1";
 impl ClipId {
     /// The id of `sound` at `sample_rate`: the format, the instrument and its
     /// options, its revision, the rate, the kind of sound, the Hz's bits,
-    /// a note's tongued onset (none at a fraction of 1, as `Natural`) and
-    /// whether it is the start alone, an organ note's key (clamped to the
+    /// how long a note let go was held, a note's tongued onset (none at a
+    /// fraction of 1, as `Natural`) and whether it is the start alone, an organ note's key (clamped to the
     /// compass, as the organ reads it) and length, a chord's accent,
     /// direction and spread, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, start_only: bool, sample_rate: u32) -> ClipId {
         let instrument = match sound {
             Sound::Note(note) => &note.instrument,
+            Sound::Release(note) => &note.instrument,
             Sound::Chord(chord) => &chord.instrument,
-            _ => unreachable!("a clip is a note or a chord"),
+            _ => unreachable!("a clip is a note, a release or a chord"),
         };
         let mut id = format!(
             "{ID_FORMAT}-{}-r{}-{sample_rate}",
@@ -172,6 +175,10 @@ impl ClipId {
                 }
                 note.seed
             }
+            Sound::Release(note) => {
+                let _ = write!(id, "-rel-{:016x}-l{}", note.hz.to_bits(), note.length.0);
+                note.seed
+            }
             Sound::Chord(chord) => {
                 id.push_str("-c-");
                 bits(&mut id, chord.hz.iter().map(|hz| hz.to_bits()));
@@ -196,7 +203,7 @@ impl ClipId {
                 }
                 chord.seed
             }
-            _ => unreachable!("a clip is a note or a chord"),
+            _ => unreachable!("a clip is a note, a release or a chord"),
         };
         if uses_seed(instrument.kind()) {
             let _ = write!(id, "-s{seed}");
@@ -264,7 +271,11 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
     let (kind, length) = match sound {
         Sound::Note(note) => (note.instrument.kind(), note.length),
         Sound::Chord(chord) => (chord.instrument.kind(), chord.length),
-        _ => unreachable!("a clip is a note or a chord"),
+        Sound::Release(note) => {
+            let length = harpsichord::release::length(note.hz);
+            return samples_for(length, sample_rate).max(0) as usize;
+        }
+        _ => unreachable!("a clip is a note, a release or a chord"),
     };
     let samples = match kind {
         InstrumentKind::Piano
