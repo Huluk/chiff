@@ -83,14 +83,18 @@ sound's, no longer the old one's.
 
 ## The references
 
-The first references (2026-12-22) are the renders of chiff at
-`012b5b2`, which matched Tontreffer's Dart synthesis sample by sample
-on macOS arm64, written by
+The first references (2026-12-22) are the measures of chiff's renders at
+`012b5b2`'s sound, which matched Tontreffer's Dart synthesis sample by
+sample on macOS arm64. They were rendered with `--wav` at the commit
+that adds them (its sound still `012b5b2`'s, before any parity shim
+was removed) and measured from those renders with `--from`; where a
+measure changes, the same renders are measured anew:
 
 ```sh
+cargo run -p chiff-similarity --release --features organ -- --wav DIR
 cargo run -p chiff-similarity --release --features organ -- \
-  --write "chiff 012b5b2, Dart-equal (macOS arm64)"
+  --from DIR --write "NOTE"
 ```
 
-The renders themselves are not kept here (several MB); `--wav DIR` at
-that revision writes them again.
+The renders (about 10 MB) are not kept here; `--wav` at that commit
+writes them again.
