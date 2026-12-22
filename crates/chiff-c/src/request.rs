@@ -25,8 +25,7 @@ pub(crate) struct Request {
 }
 
 /// Why a request could not be read: JSON not of its shape, or a key
-/// beyond what `Note::key` holds, of a note (`None`) or of a run's
-/// step at `at`.
+/// outside 0..=127, of a note (`None`) or of a run's step at `at`.
 #[derive(Debug)]
 pub(crate) enum ReadError {
     Json(serde_json::Error),
@@ -37,9 +36,11 @@ impl fmt::Display for ReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ReadError::Json(error) => error.fmt(f),
-            ReadError::Key { key, at: None } => write!(f, "key {key} outside 0..=127"),
+            ReadError::Key { key, at: None } => {
+                write!(f, "key {key} outside 0..=127 or not tuned")
+            }
             ReadError::Key { key, at: Some(at) } => {
-                write!(f, "key {key} outside 0..=127 at {at}")
+                write!(f, "key {key} outside 0..=127 or not tuned at {at}")
             }
         }
     }
@@ -56,8 +57,13 @@ pub(crate) fn parse(json: &str) -> Result<Request, ReadError> {
 }
 
 fn narrow(key: Option<i64>, at: Option<usize>) -> Result<Option<u8>, ReadError> {
-    key.map(|key| u8::try_from(key).map_err(|_| ReadError::Key { key, at }))
-        .transpose()
+    key.map(|key| {
+        u8::try_from(key)
+            .ok()
+            .filter(|key| *key <= 127)
+            .ok_or(ReadError::Key { key, at })
+    })
+    .transpose()
 }
 
 #[derive(Deserialize)]

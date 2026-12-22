@@ -232,8 +232,8 @@ for both). C:
 `StepNote::key`; unstable): `at: None` for a note, `Some(i)` for the
 run's step at `i`. In planning, also a key no tuning tunes (below).
 Example: `Note::new(Instrument::Organ(Organ::default()), 440.0,
-Micros(1000)).key(128)`. C: `CHIFF_ERROR_INVALID_KEY` (21), also for a
-JSON key below 0 or above 255, refused when the request is read.
+Micros(1000)).key(128)`. C: `CHIFF_ERROR_INVALID_KEY` (21), for a JSON
+key outside 0 to 127 refused when the request is read.
 
 ## Errors of planning
 
