@@ -113,6 +113,27 @@ matplotlib's viridis; `--colours` picks another map (`blue`, `grey`,
 `grey-inverted`, `magma`, `inferno`), the marks recoloured to stay
 readable on it.
 
+`--mode vowel` draws the vowel view instead: 0 to 4 kHz on a Bark scale
+(Traunmüller 1990, with his corrections below 2 and above 20.1 Bark),
+ticks at 0.5, 1, 1.5, 2, 3 and 4 kHz (Bark every 5 at the right), the
+1.4 to 2.2 kHz band shaded lightly, magma colours over 65 dB, a 42.7 ms
+window every 4 ms (1024 samples at 24 kHz, as the vowel spectrograms of
+2026-12-09). All panels share one level scale, 0 dB at the 99.7th
+percentile of the bins shown of the input where it is highest (as those
+spectrograms), so that level differences show; `--absolute` puts it at a
+full-scale sine instead. The harmonics of the tracked pitch are dotted
+over the spectrogram (`--f0 HZ` dashes those of a fixed pitch, `--f0
+none` leaves them out). `--blocks` draws each harmonic k instead as a
+block from (k - 0.5) to (k + 0.5) f0 at its level (the power within),
+grey where no pitch was found and below half of it, 0 dB at the 99.7th
+percentile of the harmonics. Its difference panels and table use bands
+one Bark wide (`--bands bark`, also in the pitch view), from the band
+holding the pitch (with `--f0 track`, the lowest input's median) or
+else from 1 Bark, the last cut at the picture's top (said under it). A
+mode's range, window, hop, pitch, bands, colours and 0 dB can be
+overridden by their options; its frequency axis (range and scale), ticks
+and shading cannot.
+
 `compare` takes the reference first. It stacks a panel per input on the
 same axes and scale, then a panel per render of its level minus the
 reference's per third-octave band (`--bands octave`) over time, ±20 dB

@@ -24,6 +24,9 @@ pub fn note_hz(midi: i32, a4: f64) -> f64 {
 pub enum Scale {
     /// Equal steps for equal ratios.
     Log,
+    /// Bark, after Traunmüller (1990), with his corrections below 2 and
+    /// above 20.1 Bark: see [`bark`].
+    Bark,
 }
 
 impl Scale {
@@ -31,6 +34,7 @@ impl Scale {
     pub fn warp(self, hz: f64) -> f64 {
         match self {
             Scale::Log => hz.ln(),
+            Scale::Bark => bark(hz),
         }
     }
 
@@ -38,8 +42,34 @@ impl Scale {
     pub fn unwarp(self, at: f64) -> f64 {
         match self {
             Scale::Log => at.exp(),
+            Scale::Bark => bark_hz(at),
         }
     }
+}
+
+/// `hz` in Bark after Traunmüller (1990): z = 26.81 f / (1960 + f) - 0.53,
+/// plus 0.15 (2 - z) below 2 and 0.22 (z - 20.1) above 20.1.
+pub fn bark(hz: f64) -> f64 {
+    let z = 26.81 * hz / (1960.0 + hz) - 0.53;
+    if z < 2.0 {
+        z + 0.15 * (2.0 - z)
+    } else if z > 20.1 {
+        z + 0.22 * (z - 20.1)
+    } else {
+        z
+    }
+}
+
+/// The frequency at `z` Bark, the inverse of [`bark`].
+pub fn bark_hz(z: f64) -> f64 {
+    let z = if z < 2.0 {
+        (z - 0.3) / 0.85
+    } else if z > 20.1 {
+        (z + 4.422) / 1.22
+    } else {
+        z
+    };
+    1960.0 * (z + 0.53) / (26.28 - z)
 }
 
 /// Frequency from `lo_hz` at the bottom to `hi_hz` at the top, on
@@ -141,6 +171,28 @@ mod tests {
         assert!((shift - octave * (440f64 / 415.0).log2()).abs() < 1e-9);
         assert!(notes.last().unwrap().1 <= 12_000.0);
         assert_eq!(note_name(notes.last().unwrap().0), "F#9");
+    }
+
+    #[test]
+    fn bark_rows_follow_traunmueller_with_both_corrections() {
+        for (hz, z) in [(0.0, -0.1505), (1000.0, 8.5274), (10_000.0, 22.2794)] {
+            assert!((bark(hz) - z).abs() < 1e-4, "{hz} Hz: {}", bark(hz));
+        }
+        for hz in [100.0, 1000.0, 10_000.0] {
+            assert!((bark_hz(bark(hz)) - hz).abs() < 1e-6, "{hz} Hz");
+        }
+        let axis = FreqAxis {
+            scale: Scale::Bark,
+            lo_hz: 0.0,
+            hi_hz: 4000.0,
+            height: 400,
+        };
+        assert!((axis.y(0.0) - 400.0).abs() < 1e-9);
+        assert!(axis.y(4000.0).abs() < 1e-9);
+        assert_eq!(axis.row(1000.0), Some(202));
+        assert_eq!(axis.row(200.0), Some(352));
+        assert_eq!(axis.row(2000.0), Some(101));
+        assert!((axis.hz(axis.y(1500.0)) - 1500.0).abs() < 1e-9);
     }
 
     #[test]

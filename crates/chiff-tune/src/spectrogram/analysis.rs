@@ -124,6 +124,17 @@ impl Spectrogram {
         )
     }
 
+    /// The power of each harmonic of `f0` in frame `frame`, harmonic k
+    /// summed from (k - 0.5) to (k + 0.5) `f0`, from the first up to the
+    /// last starting below `top_hz`; None above the Nyquist frequency.
+    pub fn harmonics(&self, frame: usize, f0: f64, top_hz: f64) -> Vec<Option<f64>> {
+        (1..)
+            .map(|k| k as f64 * f0)
+            .take_while(|hz| hz - 0.5 * f0 < top_hz)
+            .map(|hz| self.band(frame, hz - 0.5 * f0, hz + 0.5 * f0))
+            .collect()
+    }
+
     /// What a pixel from `lo` to `hi` Hz shows of frame `frame`: the
     /// loudest bin within, or where none lies within, the power between
     /// the two bins around the middle, interpolated; None above the
@@ -248,5 +259,26 @@ mod tests {
         let sc = Spectrogram::of(&c.samples, c.rate, &analysis, alignment.seconds);
         assert_eq!(sc.band(100, 10_000.0, 12_000.0), None);
         assert_eq!(sc.pixel(100, 11_000.0, 11_100.0), None);
+    }
+
+    #[test]
+    fn harmonics_read_the_power_of_their_block() {
+        let (low, high) = (
+            sine(44_100, 200.0, 0.5, 0.5),
+            sine(44_100, 600.0, 0.25, 0.5),
+        );
+        let x: Vec<f64> = low
+            .samples
+            .iter()
+            .zip(&high.samples)
+            .map(|(a, b)| a + b)
+            .collect();
+        let s = Spectrogram::of(&x, 44_100, &Analysis::default(), 0.5);
+        let h = s.harmonics(50, 200.0, 1000.0);
+        assert_eq!(h.len(), 5);
+        assert!((db(h[0].unwrap()) - db(0.125)).abs() < 0.01);
+        assert!((db(h[2].unwrap()) - db(0.031_25)).abs() < 0.01);
+        assert!(db(h[1].unwrap()) < -60.0);
+        assert_eq!(s.harmonics(50, 10_000.0, 30_000.0)[2], None);
     }
 }

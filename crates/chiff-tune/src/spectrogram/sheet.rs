@@ -1,10 +1,11 @@
 //! Drawing: spectrogram and difference panels stacked on one picture,
 //! all on the same axes and colour scales.
 
-use super::axis::{FreqAxis, note_name, time_ticks};
-use super::bands::{Comparison, Reference, level_db};
+use super::axis::{FreqAxis, bark, note_name, time_ticks};
+use super::bands::{Comparison, Reference, level_db, percentile};
 use super::colours::Colours;
 use super::image::{Image, Rgb, ramp, rgb};
+use super::mode::Mode;
 use crate::measure::audio::Audio;
 use crate::measure::pitch::{SearchRange, Track};
 
@@ -44,6 +45,11 @@ pub struct Style {
     pub difference_db: f64,
     /// The level colour map.
     pub colours: Colours,
+    /// The view: axis marks and shading.
+    pub mode: Mode,
+    /// Whether harmonics of the pitch are drawn as blocks of their level
+    /// instead of the spectrogram.
+    pub blocks: bool,
 }
 
 /// Where a panel marks harmonics.
@@ -112,16 +118,57 @@ pub fn draw(
     let panel = TITLE + style.axis.height + BELOW;
     let height = GAP + panels * (panel + GAP) + notes.len() * LINE + GAP;
     let mut image = Image::new(width, height, PAPER);
+    let harmonics: Vec<Option<Harmonics>> = (0..c.labels.len())
+        .map(|i| {
+            let frames = c.spectra[i].frames.len();
+            let f0 = block_pitch(style, overlay, pitch.get(i), frames)?;
+            let top = style.axis.hi_hz;
+            let powers = (0..frames)
+                .map(|f| {
+                    f0.get(f)
+                        .copied()
+                        .flatten()
+                        .map_or_else(Vec::new, |f0| c.spectra[i].harmonics(f, f0, top))
+                })
+                .collect();
+            Some(Harmonics { f0, powers })
+        })
+        .collect();
+    let shared = harmonics
+        .iter()
+        .flatten()
+        .map(|h| percentile(h.all().collect(), 99.7))
+        .fold(0.0, f64::max);
     let mut top = GAP;
-    let unit = match c.reference {
-        Reference::FullScale => "dB re full scale",
-        Reference::Own => "dB re its peak",
-    };
     for (i, label) in c.labels.iter().enumerate() {
+        let unit = match (c.reference, &harmonics[i]) {
+            (Reference::FullScale, _) => "dB re full scale",
+            (Reference::Shared, _) => "dB re the sheet's 99.7th percentile",
+            (Reference::Own, Some(_)) => "dB re its loudest harmonic",
+            (Reference::Own, None) => "dB re its peak",
+        };
         let title = format!("{label} ({unit})");
         frame(&mut image, style, top, &title, c.alignment.seconds);
-        spectrogram(&mut image, style, top + TITLE, c, i);
-        marks(&mut image, style, top + TITLE, c, overlay, pitch.get(i));
+        match &harmonics[i] {
+            Some(h) => {
+                let zero = match c.reference {
+                    Reference::Own => h.all().fold(0.0, f64::max),
+                    Reference::Shared => shared,
+                    Reference::FullScale => 0.5,
+                };
+                blocks(&mut image, style, top + TITLE, c, i, h, zero);
+            }
+            None => spectrogram(&mut image, style, top + TITLE, c, i),
+        }
+        let marked = Overlay {
+            f0: if harmonics[i].is_some() {
+                None
+            } else {
+                overlay.f0
+            },
+            ..overlay.clone()
+        };
+        marks(&mut image, style, top + TITLE, c, &marked, pitch.get(i));
         legend(
             &mut image,
             style,
@@ -140,7 +187,7 @@ pub fn draw(
                 c.labels[i],
                 c.labels[0],
                 match c.reference {
-                    Reference::Own => ", each re its overall level",
+                    Reference::Own | Reference::Shared => ", each re its overall level",
                     Reference::FullScale => "",
                 }
             );
@@ -216,6 +263,36 @@ fn frame(image: &mut Image, style: &Style, top: usize, title: &str, seconds: f64
     for y in [y0 - 1, y0 + h] {
         image.fill(x0 - 1, y, style.width + 2, 1, MUTED);
     }
+    match style.mode {
+        Mode::Pitch => note_axis(image, style, y0),
+        Mode::Vowel => bark_axis(image, style, y0),
+    }
+    let (_, ticks) = time_ticks(seconds, 10);
+    let label = |t: f64| format!("{}", (t * 1000.0).round() / 1000.0);
+    for &t in &ticks {
+        let x = x0 + (t / seconds * style.width as f64).round() as isize;
+        image.fill(x, y0 + h, 1, 5, MUTED);
+        let label = label(t);
+        let half = Image::text_width(&label, SCALE) as isize / 2;
+        image.text(x - half, y0 + h + 8, &label, SCALE, TEXT);
+    }
+    let last = ticks
+        .last()
+        .map_or(0, |t| Image::text_width(&label(*t), SCALE));
+    image.text(x0 + w + 8 + last as isize / 2, y0 + h + 8, "s", SCALE, TEXT);
+}
+
+/// A label right of the plot at `hz`.
+fn right_label(image: &mut Image, style: &Style, y0: isize, hz: f64, label: &str) {
+    let x = (LEFT + style.width) as isize;
+    let y = y0 + style.axis.y(hz).round() as isize;
+    image.fill(x, y, 5, 1, MUTED);
+    image.text(x + 8, y - 7, label, SCALE, MUTED);
+}
+
+/// Notes left of the plot (named at every C), round frequencies right.
+fn note_axis(image: &mut Image, style: &Style, y0: isize) {
+    let x0 = LEFT as isize;
     for (midi, hz) in style.axis.notes(style.a4) {
         let y = y0 + style.axis.y(hz).round() as isize;
         let c = midi.rem_euclid(12) == 0;
@@ -236,28 +313,32 @@ fn frame(image: &mut Image, style: &Style, top: usize, title: &str, seconds: f64
         if hz < style.axis.lo_hz || hz > style.axis.hi_hz {
             continue;
         }
-        let y = y0 + style.axis.y(hz).round() as isize;
-        image.fill(x0 + w, y, 5, 1, MUTED);
         let label = if hz >= 1000.0 {
             format!("{}k", hz / 1000.0)
         } else {
             format!("{hz}")
         };
-        image.text(x0 + w + 8, y - 7, &label, SCALE, MUTED);
+        right_label(image, style, y0, hz, &label);
     }
-    let (_, ticks) = time_ticks(seconds, 10);
-    let label = |t: f64| format!("{}", (t * 1000.0).round() / 1000.0);
-    for &t in &ticks {
-        let x = x0 + (t / seconds * style.width as f64).round() as isize;
-        image.fill(x, y0 + h, 1, 5, MUTED);
-        let label = label(t);
-        let half = Image::text_width(&label, SCALE) as isize / 2;
-        image.text(x - half, y0 + h + 8, &label, SCALE, TEXT);
+}
+
+/// The mode's ticks in kHz left of the plot, every 5 Bark right.
+fn bark_axis(image: &mut Image, style: &Style, y0: isize) {
+    let x0 = LEFT as isize;
+    for &hz in style.mode.ticks() {
+        let y = y0 + style.axis.y(hz).round() as isize;
+        image.fill(x0 - 8, y, 8, 1, MUTED);
+        let name = format!("{}k", hz / 1000.0);
+        let left = x0 - 10 - Image::text_width(&name, SCALE) as isize;
+        image.text(left, y - 7, &name, SCALE, TEXT);
     }
-    let last = ticks
-        .last()
-        .map_or(0, |t| Image::text_width(&label(*t), SCALE));
-    image.text(x0 + w + 8 + last as isize / 2, y0 + h + 8, "s", SCALE, TEXT);
+    let (lo, hi) = (bark(style.axis.lo_hz), bark(style.axis.hi_hz));
+    for z in (0..).map(|k| f64::from(5 * k)).take_while(|z| *z <= hi) {
+        if z >= lo {
+            let hz = style.axis.scale.unwarp(z);
+            right_label(image, style, y0, hz, &format!("{z}"));
+        }
+    }
 }
 
 /// The frame shown in column `x`.
@@ -283,19 +364,105 @@ fn spectrogram(image: &mut Image, style: &Style, y0: usize, c: &Comparison, inpu
             image.set((LEFT + x) as isize, (y0 + r) as isize, colour);
         }
     }
+    shade(image, style, y0);
     grid(image, style, y0);
 }
 
-/// Faint lines across the plot at every C.
+/// Faint lines across the plot at every C, or at the mode's ticks.
 fn grid(image: &mut Image, style: &Style, y0: usize) {
-    for (midi, hz) in style.axis.notes(style.a4) {
-        if midi.rem_euclid(12) == 0 {
-            let y = (y0 as f64 + style.axis.y(hz).round()) as isize;
-            for x in 0..style.width {
-                image.blend((LEFT + x) as isize, y, MUTED, 0.35);
+    let lines: Vec<f64> = match style.mode {
+        Mode::Pitch => style
+            .axis
+            .notes(style.a4)
+            .into_iter()
+            .filter(|(midi, _)| midi.rem_euclid(12) == 0)
+            .map(|(_, hz)| hz)
+            .collect(),
+        Mode::Vowel => style.mode.ticks().to_vec(),
+    };
+    for hz in lines {
+        let y = (y0 as f64 + style.axis.y(hz).round()) as isize;
+        for x in 0..style.width {
+            image.blend((LEFT + x) as isize, y, MUTED, 0.35);
+        }
+    }
+}
+
+/// The mode's bands shaded lightly across the plot.
+fn shade(image: &mut Image, style: &Style, y0: usize) {
+    for &(lo, hi) in style.mode.shaded() {
+        for r in 0..style.axis.height {
+            let hz = style.axis.hz(r as f64 + 0.5);
+            if lo <= hz && hz < hi {
+                for x in 0..style.width {
+                    image.blend((LEFT + x) as isize, (y0 + r) as isize, PAPER, 0.13);
+                }
             }
         }
     }
+}
+
+/// Each frame's pitch where harmonics are drawn as blocks: the style
+/// asks for them and `overlay` names a pitch.
+fn block_pitch(
+    style: &Style,
+    overlay: &Overlay,
+    tracked: Option<&Vec<Option<f64>>>,
+    frames: usize,
+) -> Option<Vec<Option<f64>>> {
+    if !style.blocks {
+        return None;
+    }
+    match overlay.f0? {
+        F0::Hz(hz) => Some(vec![Some(hz); frames]),
+        F0::Tracked => tracked.cloned(),
+    }
+}
+
+/// An input's pitch per frame and the power of each harmonic of it.
+struct Harmonics {
+    f0: Vec<Option<f64>>,
+    powers: Vec<Vec<Option<f64>>>,
+}
+
+impl Harmonics {
+    fn all(&self) -> impl Iterator<Item = f64> + '_ {
+        self.powers.iter().flatten().flatten().copied()
+    }
+}
+
+/// The level of each harmonic as a block from (k - 0.5) to (k + 0.5)
+/// f0, 0 dB at the power `zero`; grey where there is no pitch or below
+/// half of it.
+fn blocks(
+    image: &mut Image,
+    style: &Style,
+    y0: usize,
+    c: &Comparison,
+    input: usize,
+    h: &Harmonics,
+    zero: f64,
+) {
+    if c.spectra[input].frames.is_empty() {
+        return;
+    }
+    for x in 0..style.width {
+        let f = frame_at(c, style, input, x);
+        let pitch = h.f0.get(f).copied().flatten();
+        for r in 0..style.axis.height {
+            let power = pitch.and_then(|f0| {
+                let k = (style.axis.hz(r as f64 + 0.5) / f0 + 0.5).floor() as usize;
+                h.powers[f].get(k.checked_sub(1)?).copied().flatten()
+            });
+            let colour = power.map_or(NO_DATA, |p| {
+                let level = level_db(p, zero, style.range_db);
+                style.colours.level(1.0 + level / style.range_db)
+            });
+            image.set((LEFT + x) as isize, (y0 + r) as isize, colour);
+        }
+    }
+    shade(image, style, y0);
+    grid(image, style, y0);
 }
 
 fn marks(
@@ -325,6 +492,9 @@ fn marks(
                 let Some(Some(f0)) = pitch.and_then(|p| p.get(f)) else {
                     continue;
                 };
+                if style.mode != Mode::Pitch && x % 4 >= 2 {
+                    continue;
+                }
                 for n in 1..=overlay.harmonics {
                     if let Some(y) = row(n as f64 * f0) {
                         image.fill(x0 + x as isize, y - 1, 1, 2, harmonics);
@@ -435,6 +605,8 @@ mod tests {
             range_db,
             difference_db: 20.0,
             colours: Colours::Blue,
+            mode: Mode::Pitch,
+            blocks: false,
         }
     }
 
@@ -482,6 +654,32 @@ mod tests {
                 assert_ne!(image.get(x, y), Colours::Blue.formants(), "({x}, {y})");
             }
         }
+    }
+
+    #[test]
+    fn the_vowel_view_draws_each_harmonic_as_a_block() {
+        let c = comparison();
+        let hz = 0.1 * 44_100.0 / std::f64::consts::TAU;
+        let vowel = |height: usize| Style {
+            axis: Mode::Vowel.axis(height),
+            mode: Mode::Vowel,
+            blocks: true,
+            ..style(height, 65.0)
+        };
+        let overlay = Overlay {
+            f0: Some(F0::Hz(hz)),
+            ..Overlay::default()
+        };
+        for height in [1, 13] {
+            draw(&c, &vowel(height), &overlay, &[], true, &[]);
+        }
+        let style = vowel(400);
+        let image = draw(&c, &style, &overlay, &[], false, &[]);
+        let at = |hz: f64| image.get(LEFT + 100, GAP + TITLE + style.axis.row(hz).unwrap());
+        assert_eq!(at(1.4 * hz), Colours::Blue.level(1.0));
+        assert_eq!(at(0.6 * hz), Colours::Blue.level(1.0));
+        assert_eq!(at(0.4 * hz), NO_DATA);
+        assert_ne!(at(2.0 * hz), Colours::Blue.level(1.0));
     }
 
     #[test]
