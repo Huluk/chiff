@@ -12,4 +12,10 @@ void main() {
       reason: 'run dart tool/licenses.dart',
     );
   });
+
+  test('a repeated crate reads without cargo\'s (*) mark', () {
+    expect(treeEntries('memchr v2.7.4|Unlicense OR MIT (*)'), [
+      ['memchr', 'v2.7.4', 'Unlicense OR MIT'],
+    ]);
+  });
 }
