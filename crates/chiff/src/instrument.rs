@@ -362,8 +362,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Claves
         | InstrumentKind::Metronome
         | InstrumentKind::Clarinet
-        | InstrumentKind::Voice => 1,
-        InstrumentKind::Flute => 2,
+        | InstrumentKind::Voice => 2,
+        InstrumentKind::Flute => 3,
     }
 }
 
@@ -427,7 +427,7 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             assert_eq!(
                 revision(kind),
-                1 + u32::from(kind == InstrumentKind::Flute),
+                2 + u32::from(kind == InstrumentKind::Flute),
                 "{kind:?}"
             );
             for what in capabilities {

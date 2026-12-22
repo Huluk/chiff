@@ -62,7 +62,7 @@ fn plans_a_note_alone() {
     };
     assert_eq!(
         clip.id().to_string(),
-        "k1-piano-r1-48000-n-407b800000000000-s5"
+        "k1-piano-r2-48000-n-407b800000000000-s5"
     );
     assert!(clip.keep());
     assert_eq!(clip.samples(), samples_for(ms(1080), 48_000) as usize);
@@ -111,13 +111,13 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     };
     assert_eq!(
         id(Flute::default()),
-        "k1-flute_blend_v3ff0000000000000-r2-48000-n-407b800000000000-s0"
+        "k1-flute_blend_v3ff0000000000000-r3-48000-n-407b800000000000-s0"
     );
     assert_eq!(
         id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
-        "k1-flute_piccolo_v3fd0000000000000-r2-48000-n-407b800000000000-s0"
+        "k1-flute_piccolo_v3fd0000000000000-r3-48000-n-407b800000000000-s0"
     );
 }
 
@@ -279,12 +279,12 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-piano-r1-48000-n-{}-s0", bits(64)),
+                format!("k1-piano-r2-48000-n-{}-s0", bits(64)),
                 4_800,
                 48_000
             ),
             (
-                format!("k1-piano-r1-48000-n-{}-s0", bits(60)),
+                format!("k1-piano-r2-48000-n-{}-s0", bits(60)),
                 19_200,
                 33_600
             ),
@@ -304,7 +304,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-guitar_steel-r1-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_steel-r2-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),

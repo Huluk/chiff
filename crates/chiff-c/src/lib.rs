@@ -883,19 +883,19 @@ mod tests {
         let named: Vec<String> = KINDS.iter().map(|(name, _)| format!("`{name}`")).collect();
         let listed = format!("expected one of {} at", named.join(", "));
         assert!(error.contains(&listed), "{error}");
-        let organ = if cfg!(feature = "organ") { 1 } else { 0 };
+        let organ = if cfg!(feature = "organ") { 2 } else { 0 };
         for (name, expected) in [
-            (c"plain_tone", 1),
-            (c"piano", 1),
-            (c"harp", 1),
-            (c"harpsichord", 1),
-            (c"guitar", 1),
-            (c"flute", 2),
-            (c"clarinet", 1),
+            (c"plain_tone", 2),
+            (c"piano", 2),
+            (c"harp", 2),
+            (c"harpsichord", 2),
+            (c"guitar", 2),
+            (c"flute", 3),
+            (c"clarinet", 2),
             (c"organ", organ),
-            (c"claves", 1),
-            (c"metronome", 1),
-            (c"voice", 1),
+            (c"claves", 2),
+            (c"metronome", 2),
+            (c"voice", 2),
             (c"", 0),
             (c"Flute", 0),
             (c"flute ", 0),
