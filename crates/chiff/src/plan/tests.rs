@@ -359,7 +359,7 @@ fn fades_the_part_out() {
     );
     // A tongued note cut before it would go on is its start alone.
     let flute = Instrument::Flute(Flute::default());
-    let events = vec![note(72, 0, 2000), note(74, 2100, 1000)];
+    let events = vec![note(72, 0, 2000), note(74, 2000, 1000)];
     let cut = Track::new(flute, Style::Melody, events).fade_out_at(ms(400));
     let plan = session().plan(&cut).unwrap();
     let ids: Vec<_> = plan.clips().iter().map(|l| l.id().as_str()).collect();
