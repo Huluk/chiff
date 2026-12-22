@@ -125,11 +125,12 @@ then the track as a whole (the flute's vibrato, the track's gain).
 
 Any track on the claves or the metronome, and on the voice, is
 `Unsupported`, as is `Style::Strums` on every instrument but the harp
-and the guitar, and `Style::Melody` on an organ of
-`OrganTouch::Articulated` (a `Sound::Run` of it is `Unsupported` too);
+and the guitar. On an organ of `OrganTouch::Articulated` a level-1
+`Sound::Run` is `Unsupported`, a melody and a harmony are not;
 `Style::Single` plans such an organ's note as a plain note.
-`Track::sections` and the weights of chords change a harmony alone; a
-note's weight accents it in a melody and a harmony. `Track::tempo_factor`
+`Track::sections` change a harmony and a melody on the organ; the
+weights of chords a harmony alone; a note's weight accents it in a
+melody and a harmony. `Track::tempo_factor`
 is Tontreffer's `tempoFactor`: a harmony's chord window and gaps, in written
 time, are divided by it and rounded to the µs as the app does
 (`InvalidTempoFactor` where it is not finite and above 0); other styles
@@ -264,11 +265,20 @@ The rules of this version:
   `OrganTouch::Legato` a note is held 80 ms into the next of another
   pitch, as a pipe speaks on, and to its end before a rest and as the
   last; with `OrganTouch::Detached` for 0.8 of its length, at most as
-  long as legato; before a repeat of its pitch and key (right after it)
-  it stops by half its length, at most the melody's unit of value and
-  1 s, sounding at least 50 ms (Dupré). Each pitch, key and seed is one
-  clip, rendered as long as its longest note sounds, as the runs render
-  it; each note is cut where it stops and faded out over its last 80 ms.
+  long as legato; with `OrganTouch::Articulated` a note of a weight
+  below 0.5 as the harpsichord holds it (see accents below), at most as
+  long as legato, the others, those without a weight too, legato; before
+  a repeat of its pitch and key (right after it) it stops by half its
+  length, at most the unit of value of its section and 1 s, sounding at
+  least 50 ms (Dupré). A note's section is given by how many of
+  `Track::sections` are at or before its start; without any, the whole
+  melody is one. In every touch a note of weight 1 starts late (see
+  accents below): its end is still counted from its written start, but
+  the note before it, of another pitch, sounds on to 80 ms past the late
+  start, and its own 50 ms before a repeat count from there. Each pitch,
+  key and seed is one clip, rendered as long as its longest note sounds,
+  as the runs render it; each note is cut where it stops and faded out
+  over its last 80 ms.
 - A harmony is Tontreffer's `TrackRequest`, rule for rule, its times
   of written time (the 30 ms chord spread, the 150 ms chord span, the
   15 ms touching gap, the 250 ms phrase gap) divided by
@@ -339,19 +349,22 @@ The rules of this version:
   `accentGain`): a note's gain times +2 dB at weight 1 (a downbeat),
   +0.85 dB at 0.5, 0 dB at 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB,
   by the log of the weight between; on the plain tone, the piano, the
-  harp, the guitar, the flute and the clarinet. The harpsichord accents
-  by time instead (Tontreffer's agogic accents): in a melody of more
-  than one note, or of one starting after 0 (a rest before it), a note
-  of weight 1 starts a sixth of its length late, at most 30 ms; from 0.5
-  to below 1 it stops at its end at the latest (no ring into the next);
-  below 0.5 it is held 82 % of its length (from 0.3), 65 % (from 0.15)
-  or 58 %, at least 50 ms, never longer than it would be. A melody can
-  hold no rest after its last note: one note alone at 0 starts on time,
-  where the app delays it before a rest. A note without a weight is not
-  accented, as the app's melodies without weights: at its gain, and on
-  the harpsichord on time and held as written. Weight 0 is −2 dB, and
-  held 58 % on the harpsichord, as in the app. The organ is never
-  accented by loudness.
+  harp, the guitar, the flute and the clarinet. The harpsichord and the
+  organ accent by time instead (Tontreffer's agogic accents): in a
+  melody of more than one note, or of one starting after 0 (a rest
+  before it), a note of weight 1 starts a sixth of its length late, at
+  most 30 ms. On the harpsichord a note from 0.5 to below 1 stops at its
+  end at the latest (no ring into the next; the organ's rings on); below
+  0.5, on the organ only where articulated, it is held 82 % of its
+  length (from 0.3), 65 % (from 0.15) or 58 %, at least 50 ms, never
+  longer than it would be. A melody can hold no rest after its last
+  note: one note alone at 0 starts on time, where the app delays it
+  before a rest. A note without a weight is not accented, as the app's
+  melodies without weights: at its gain, and on the harpsichord and the
+  organ on time and held as written. Weight 0 is −2 dB, and held 58 % on
+  the harpsichord and the articulated organ, as in the app. Neither is
+  ever accented by loudness, and in a harmony neither starts a downbeat
+  late.
 - `Variation::Same` gives every sound the track's seed;
   `Variation::PerSound` a seed from the track's seed, the sound's start
   and its pitches (SplitMix64), so a note inserted elsewhere changes no
@@ -396,22 +409,23 @@ long as the app renders it.
 `crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0, renders of its
 stops) holds Tontreffer's organ notes alone and melodies at A4 = 440 Hz,
 five registrations, legato and detached, a repeat, rests, the keys F1
-and C7, a meantone table: chiff's plans of the same events, mixed by
-the formula, match the melodies whole and the notes up to their
-release fade, bit for bit. A plan ends with its last sound, the app's
-melody with its last note, so after a detached last note the app's mix
-is longer by silence. Its harmonies (block chords of a built-in song,
-legato, articulated and detached, and its chord reference; two
-hands with a sung line (leading an inner voice once, a lower-hand note
-sung once) and a metre change in each touch and faster; one hand
-alone) match each clip, each placement and the whole mix, bit for
-bit.
+and C7, a meantone table: chiff's plans of the same events, mixed by the
+formula, match the melodies whole and the notes up to their release
+fade, bit for bit. A plan ends with its last sound, the app's melody
+with its last note, so after a detached last note the app's mix is
+longer by silence. Its melodies with weights (late downbeats and repeats
+after them, a metre change, weak beats held short, in each touch) match
+each clip, each placement and the whole mix, bit for bit; so do its
+harmonies (block chords of a built-in song, legato, articulated and
+detached, and its chord reference; two hands with a sung line (leading
+an inner voice once, a lower-hand note sung once) and a metre change in
+each touch and faster; one hand alone).
 
-A melody on the organ mixed by the formula is level 1's `Run` of the
-same notes, each step on its key, bit for bit (legato and detached,
-repeats, rests, keys past the compass, A4 = 415 Hz, a twelve-offset
-table, a note held to the 20 s render), up to where the plan ends with
-its last sound, but:
+A melody on the organ without weights or sections, mixed by the formula,
+is level 1's `Run` of the same notes, each step on its key, bit for bit
+(legato and detached, repeats, rests, keys past the compass, A4 =
+415 Hz, a twelve-offset table, a note held to the 20 s render), up to where
+the plan ends with its last sound, but:
 
 - the run holds a loud mix to its peak limit (−1 dBFS), the plan leaves
   that to the caller: a mix peaking above it differs;
@@ -435,11 +449,6 @@ Known limits of this version:
   melody slurs where `Join::Auto` chooses to.
 - Notes of a melody that overlap or start together are an
   `InvalidEvent`: chords and voices are `Style::Harmony`'s.
-- An organ melody ignores the events' weights: its accents are the
-  lean of downbeats; `OrganTouch::Articulated` is a harmony's alone.
-- `Track::sections` do not change a melody: the organ's unit of value
-  is that of the whole melody, the app's that of each section of a
-  metre.
 - In a harmony, `Join::Slur` is `Unsupported`; `Join::Onset` on the
   flute and the clarinet sets a note's attack, and such a note is never
   slurred into. Notes of one pitch and start merged into one keep the

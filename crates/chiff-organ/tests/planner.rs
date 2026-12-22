@@ -342,10 +342,10 @@ fn plans_and_mixes_as_tontreffer() {
         let head = &lines[at];
         let body: Vec<&Vec<&str>> = lines[at + 1..]
             .iter()
-            .take_while(|l| !["note", "melody", "harmony"].contains(&l[0]))
+            .take_while(|l| !["note", "melody", "accented", "harmony"].contains(&l[0]))
             .collect();
         at += 1 + body.len();
-        if head[0] == "harmony" {
+        if ["accented", "harmony"].contains(&head[0]) {
             continue;
         }
         let name = format!("{} {}", head[0], head[1]);
@@ -424,6 +424,119 @@ fn plans_and_mixes_as_tontreffer() {
         assert!(hashes_as(got, &last[1..]), "{name}");
     }
     assert_eq!(cases, 11);
+}
+
+/// Tontreffer's organ melodies with weights (`planner.txt`): late
+/// downbeats, a unit of value for each section and weak beats held short,
+/// in each touch: the Hz of each clip, each placement and the whole mix,
+/// bit for bit on the fixtures' platform.
+#[test]
+fn accents_melodies_as_tontreffer() {
+    let lines: Vec<Vec<&str>> = PLANNER
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.split(' ').collect())
+        .collect();
+    let int = |field: &str| field.parse::<i64>().unwrap();
+    let mut cases = 0;
+    for (at, head) in lines.iter().enumerate() {
+        if head[0] != "accented" {
+            continue;
+        }
+        let body: Vec<&Vec<&str>> = lines[at + 1..]
+            .iter()
+            .take_while(|l| !["accented", "harmony"].contains(&l[0]))
+            .collect();
+        let of = |kind: &'static str| body.iter().filter(move |l| l[0] == kind);
+        let name = head[1];
+        let session = session(head[2].parse().unwrap(), bits(head[3]));
+        let touch = match head[5] {
+            "legato" => OrganTouch::Legato,
+            "articulated" => OrganTouch::Articulated,
+            _ => OrganTouch::Detached,
+        };
+        let events = of("event")
+            .map(|l| {
+                let pitch = Pitch::Key(l[3].parse().unwrap());
+                let note = TrackNote::new(pitch, Micros(int(l[1])), Micros(int(l[2])));
+                Event::Note(note.weight(bits(l[4])))
+            })
+            .collect();
+        let mut track = Track::new(organ(registration(head[4]), touch), Style::Melody, events);
+        if head[6] != "-" {
+            track = track.sections(head[6].split(',').map(|s| Micros(int(s))).collect());
+        }
+        let plan = session.plan(&track).unwrap();
+        let hz = |clip: usize| clip_hz(plan.clips()[clip].id().as_str());
+        let near = |got: f64, want: f64| {
+            if BIT_EXACT {
+                got == want
+            } else {
+                (got - want).abs() <= want * 1e-12
+            }
+        };
+        assert_eq!(plan.clips().len(), of("layer").count(), "{name}");
+        for (k, l) in of("layer").enumerate() {
+            assert!(near(hz(k), bits(l[1])), "{name}: {} of {l:?}", hz(k));
+        }
+        assert_eq!(plan.placements().len(), of("place").count(), "{name}");
+        for (p, l) in plan.placements().iter().zip(of("place")) {
+            let got = (p.at as i64, p.count as i64, p.fade_out as i64);
+            assert_eq!(got, (int(l[1]), int(l[2]), int(l[3])), "{name}: {l:?}");
+            assert!(near(hz(p.clip), bits(l[4])), "{name}: {l:?}");
+            assert_eq!((p.gain, p.level, p.skip), (1.0, 1.0, Skip::At(0)), "{name}");
+            assert!(p.glides.is_empty() && p.goes_on.is_none(), "{name}");
+        }
+        cases += 1;
+        if !BIT_EXACT {
+            continue;
+        }
+        let want = of("mix").next().unwrap();
+        let mut mixed = mix(&session, &plan);
+        mixed.resize(int(want[1]) as usize, 0.0);
+        assert!(hashes_as(&mixed, &want[1..]), "{name}");
+    }
+    assert_eq!(cases, 11);
+}
+
+/// What the app's fixtures cannot show: a note without a weight is on time
+/// and legato where articulated, a note alone late only after a rest, the
+/// sections taken in any order.
+#[test]
+fn accents_melodies_by_their_weights_alone() {
+    let session = session(48_000, 440.0);
+    let note = |key, start, length| TrackNote::new(Pitch::Key(key), ms(start), ms(length));
+    let plan = |touch, notes: &[TrackNote], sections: &[i64]| {
+        let events = notes.iter().cloned().map(Event::Note).collect();
+        let track = Track::new(organ(Registration::LIGHT, touch), Style::Melody, events)
+            .sections(sections.iter().map(|&at| ms(at)).collect());
+        session.plan(&track).unwrap()
+    };
+    let plain = [note(60, 0, 400), note(62, 400, 200), note(62, 600, 200)];
+    assert_eq!(
+        plan(OrganTouch::Articulated, &plain, &[]).placements(),
+        plan(OrganTouch::Legato, &plain, &[]).placements()
+    );
+    let alone = |start| {
+        let notes = [note(60, start, 600).weight(1.0)];
+        let plan = plan(OrganTouch::Legato, &notes, &[]);
+        let p = &plan.placements()[0];
+        (p.at, p.count)
+    };
+    assert_eq!(alone(0), (0, 28_800));
+    assert_eq!(alone(100), (6_240, 27_360));
+    let repeats = [
+        note(60, 0, 1000),
+        note(60, 1000, 1000),
+        note(60, 2000, 200),
+        note(60, 2200, 200),
+        note(60, 2400, 800),
+        note(60, 3200, 800),
+    ];
+    let sectioned = plan(OrganTouch::Legato, &repeats, &[2000, 2400]);
+    assert_eq!(plan(OrganTouch::Legato, &repeats, &[2400, 2000]), sectioned);
+    let counts: Vec<_> = sectioned.placements().iter().map(|p| p.count).collect();
+    assert_eq!(counts, [24_000, 24_000, 4_800, 4_800, 19_200, 38_400]);
 }
 
 /// Tontreffer's organ parts (`TrackRequest`, `planner.txt`): block chords

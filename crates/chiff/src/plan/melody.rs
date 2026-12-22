@@ -52,13 +52,15 @@ pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, 
 }
 
 /// The clips and placements of `notes`, in order, on `instrument` at
-/// `rate`, each placement's gain times `track_gain`, none sounding past
+/// `rate`, the organ's unit of value counted anew at each of `sections`,
+/// each placement's gain times `track_gain`, none sounding past
 /// `ends` where the track ends there; its `clip` 0, the caller finding
 /// its index when it gathers the clips. A note that sounds no sample has
 /// no placement.
 pub(crate) fn plan(
     instrument: &Instrument,
     notes: &[MelodyEvent],
+    sections: &[Micros],
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -85,7 +87,7 @@ pub(crate) fn plan(
             rate,
             ends,
         ),
-        Instrument::Organ(o) => pipes(o, notes, track_gain, rate, ends),
+        Instrument::Organ(o) => pipes(o, notes, sections, track_gain, rate, ends),
         _ => notes
             .iter()
             .enumerate()
@@ -99,7 +101,20 @@ pub(crate) fn plan(
     placed
 }
 
-/// A melody of the organ by the rules of its runs (`organ::run::plan`):
+/// How late the note at `k` of `notes` starts on `kind`, by its weight: on
+/// time where it is all the melody, no rest before it.
+fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
+    let note = &notes[k];
+    match note.weight {
+        Some(weight) if accent::by_time(kind) && (notes.len() > 1 || note.start > Micros(0)) => {
+            accent::delay(weight, note.length)
+        }
+        _ => Micros(0),
+    }
+}
+
+/// A melody of the organ by the rules of its runs (`organ::run::plan`),
+/// its downbeats late, its weak beats held short where articulated:
 /// each pitch, written key and seed one clip, rendered as long as the runs
 /// render it (1.5 s, a longer one in whole seconds, as long as its longest
 /// note sounds up to `ends`); each note placed as the runs place it,
@@ -108,13 +123,15 @@ pub(crate) fn plan(
 fn pipes(
     organ: &Organ,
     notes: &[MelodyEvent],
+    sections: &[Micros],
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
 ) -> Vec<Placed> {
     let line: Vec<organ::run::OrganNote> = notes
         .iter()
-        .map(|note| organ::run::OrganNote {
+        .enumerate()
+        .map(|(k, note)| organ::run::OrganNote {
             pressed: organ::run::Pressed {
                 hz: note.hz,
                 key: organ::key_of(note.hz, Some(note.key)),
@@ -122,11 +139,16 @@ fn pipes(
             seed: note.seed as i64,
             start: note.start,
             length: note.length,
+            late: late(InstrumentKind::Organ, notes, k),
+            held: note
+                .weight
+                .filter(|&weight| weight < 0.5)
+                .map(|weight| accent::hold(weight, note.length)),
         })
         .collect();
     let end = notes.last().map_or(Micros(0), MelodyEvent::end);
     let until = ends.map_or(Micros(i64::MAX), |(_, ends)| ends);
-    let planned = organ::run::plan(&line, end, until, organ.touch, rate);
+    let planned = organ::run::plan(&line, sections, end, until, organ.touch, rate);
     let clips: Vec<Clip> = planned
         .layers
         .iter()
@@ -233,17 +255,10 @@ fn one_by_one(
         }
     };
     let (start, stops) = match note.weight {
-        Some(weight) if accent::by_time(kind) => {
-            let late = if notes.len() > 1 || note.start > Micros(0) {
-                accent::delay(weight, note.length)
-            } else {
-                Micros(0)
-            };
-            (
-                Micros(note.start.0 + late.0),
-                accent::stops(weight, note.start, note.length, stops),
-            )
-        }
+        Some(weight) if accent::by_time(kind) => (
+            Micros(note.start.0 + late(kind, notes, k).0),
+            accent::stops(weight, note.start, note.length, stops),
+        ),
         _ => (note.start, stops),
     };
     let last = notes.last().map_or(end, MelodyEvent::end);

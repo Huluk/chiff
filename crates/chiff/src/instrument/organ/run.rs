@@ -45,13 +45,23 @@ impl Pressed {
 
 /// A note of a run: its pitch, drawn from `seed`, from `start` for
 /// `length`. Notes of a run follow one another; a gap between two is a
-/// rest.
+/// rest. It begins to sound `late` after its start; `held`, if given, is
+/// how long [`OrganTouch::Articulated`] holds it at most, from its start.
 #[derive(Clone, Copy)]
 pub(crate) struct OrganNote {
     pub(crate) pressed: Pressed,
     pub(crate) seed: i64,
     pub(crate) start: Micros,
     pub(crate) length: Micros,
+    pub(crate) late: Micros,
+    pub(crate) held: Option<Micros>,
+}
+
+impl OrganNote {
+    /// When it begins to sound.
+    fn sounds_from(&self) -> Micros {
+        Micros(self.start.0.saturating_add(self.late.0))
+    }
 }
 
 /// A pitch of a run and its seed, rendered once for `length`.
@@ -88,19 +98,22 @@ pub(crate) fn render_length(sounds: Micros) -> Micros {
 }
 
 /// The rules of a run of `notes`, in order, joined by `touch`, at
-/// `rate`: when each stops; each pitch and seed rendered once, as long as
-/// its longest note sounds up to `until`; each note placed up to the
-/// run's `length`.
+/// `rate`: when each stops, by the unit of value of its section, a new one
+/// from each of `sections` on; each pitch and seed rendered once, as long
+/// as its longest note sounds up to `until`, counted from its start,
+/// however late it sounds; each note placed up to the run's `length`.
 pub(crate) fn plan(
     notes: &[OrganNote],
+    sections: &[Micros],
     length: Micros,
     until: Micros,
     touch: OrganTouch,
     rate: u32,
 ) -> OrganPlan {
-    let unit = unit_of_value(notes.iter().map(|note| note.length));
-    let ends: Vec<Micros> = (0..notes.len())
-        .map(|k| end_of(notes, k, unit, touch))
+    let ends: Vec<Micros> = units(notes, sections)
+        .into_iter()
+        .enumerate()
+        .map(|(k, unit)| end_of(notes, k, unit, touch))
         .collect();
     let mut layers: Vec<OrganLayer> = Vec::new();
     let mut of_note = Vec::with_capacity(notes.len());
@@ -137,7 +150,7 @@ pub(crate) fn plan(
         .enumerate()
         .map(|(k, note)| {
             let layer = of_note[k];
-            let from = samples_for(note.start, rate);
+            let from = samples_for(note.sounds_from(), rate);
             let to = total.min(samples_for(ends[k], rate));
             let count = (to - from)
                 .max(0)
@@ -180,6 +193,8 @@ pub(crate) fn render(
                     seed,
                     start: at,
                     length: note.length,
+                    late: Micros(0),
+                    held: None,
                 });
                 note.length
             }
@@ -193,7 +208,7 @@ pub(crate) fn render(
     if notes.is_empty() {
         return total;
     }
-    let planned = plan(&notes, at, Micros(i64::MAX), touch, rate);
+    let planned = plan(&notes, &[], at, Micros(i64::MAX), touch, rate);
     let layers: Vec<Vec<f32>> = planned
         .layers
         .iter()
@@ -233,43 +248,57 @@ pub(crate) fn render(
     total
 }
 
+/// The unit of value of each of `notes`, in order: that of the notes of
+/// its section, the number of `sections` at or before its start
+/// (Tontreffer's `_unitAt`).
+fn units(notes: &[OrganNote], sections: &[Micros]) -> Vec<Micros> {
+    let section = |note: &OrganNote| sections.iter().filter(|&&at| at <= note.start).count();
+    notes
+        .chunk_by(|a, b| section(a) == section(b))
+        .flat_map(|notes| {
+            let unit = unit_of_value(notes.iter().map(|note| note.length));
+            notes.iter().map(move |_| unit)
+        })
+        .collect()
+}
+
 /// When the note at `k` of `notes`, of the unit of value `unit`, stops
 /// with `touch`.
 fn end_of(notes: &[OrganNote], k: usize, unit: Micros, touch: OrganTouch) -> Micros {
     let legato = legato_end(notes, k, unit);
-    match touch {
-        OrganTouch::Detached => {
-            let note = &notes[k];
-            // parity: 6
-            let held = Micros(note.start.0 + note.length.times(DETACHED_SHARE).0);
-            held.min(legato)
-        }
-        _ => legato,
-    }
+    let note = &notes[k];
+    let held = match touch {
+        OrganTouch::Legato => None,
+        // parity: 6
+        OrganTouch::Detached => Some(note.length.times(DETACHED_SHARE)),
+        OrganTouch::Articulated => note.held,
+    };
+    held.map_or(legato, |held| Micros(note.start.0 + held.0).min(legato))
 }
 
 /// When the note at `k` of `notes` stops legato: before a repeat of its
-/// pitch right after it by [`repeat_gap`]; [`RINGS_ON`] into a note of
-/// another pitch right after it; else, before a rest and as the last, at
-/// its end.
+/// pitch right after it by [`repeat_gap`]; [`RINGS_ON`] past where a note
+/// of another pitch right after it begins to sound; else, before a rest
+/// and as the last, at its end.
 fn legato_end(notes: &[OrganNote], k: usize, unit: Micros) -> Micros {
     let note = &notes[k];
     let end = Micros(note.start.0 + note.length.0);
     match notes.get(k + 1) {
         Some(next) if next.start == end && next.pressed == note.pressed => {
-            Micros(end.0 - repeat_gap(note.length, unit).0)
+            Micros(end.0 - repeat_gap(note.length, unit, note.late).0)
         }
-        Some(next) if next.start == end => Micros(end.0 + RINGS_ON.0),
+        Some(next) if next.start == end => Micros(next.sounds_from().0 + RINGS_ON.0),
         _ => end,
     }
 }
 
 /// How long before a repeat of itself, `apart` after its start, a note
 /// stops: half of `apart`, at most `unit` and [`MAX_REPEAT_GAP`], the
-/// note sounding at least [`MIN_HOLD`] (Dupré).
-pub(crate) fn repeat_gap(apart: Micros, unit: Micros) -> Micros {
+/// note sounding at least [`MIN_HOLD`] from `late` after its start on
+/// (Dupré).
+pub(crate) fn repeat_gap(apart: Micros, unit: Micros, late: Micros) -> Micros {
     let gap = Micros(apart.0 / 2).min(unit).min(MAX_REPEAT_GAP);
-    let most = Micros(apart.0 - MIN_HOLD.0);
+    let most = Micros(apart.0 - late.0 - MIN_HOLD.0);
     if gap < most {
         gap
     } else if most.0 > 0 {

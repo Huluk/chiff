@@ -559,7 +559,7 @@ impl Rules<'_> {
                     self.attack_gap(apart)
                 } else {
                     let at = before.levels.last().map_or(before.start, |&(at, _)| at);
-                    organ::run::repeat_gap(apart, unit_at(at))
+                    organ::run::repeat_gap(apart, unit_at(at), Micros(0))
                 };
                 let rule = Micros(n.start.0 - gap.0);
                 let middle = match before.levels.last() {

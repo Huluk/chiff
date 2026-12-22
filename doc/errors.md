@@ -67,10 +67,8 @@ A session and its tracks are planned in this order
    (`Unsupported`): a note's join, a harmony's chord with an accent,
    a falling direction or offsets.
    What is wrong in the input comes first, then the data missing, then
-   what is not supported. Then a melody on an organ of
-   `OrganTouch::Articulated` (`Unsupported`), and in a melody the
-   notes by start, one starting before the one before it ends
-   (`InvalidEvent`).
+   what is not supported. Then in a melody the notes by start, one
+   starting before the one before it ends (`InvalidEvent`).
 4. The track as a whole: the instrument's options (`InvalidVibrato`),
    then the track's own gain (`InvalidGain` with `at: None`).
 
@@ -222,8 +220,7 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - `Harmony`: a track of that style on the claves, the metronome or
   the voice; a chord event in it with an accent, a falling direction or
   explicit offsets;
-- `Melody` and `Run`: an organ of `OrganTouch::Articulated` in a
-  melody or a run;
+- `Run`: also a run on an organ of `OrganTouch::Articulated`;
 - `Strums`: a track of strums on an instrument without chords, e.g. the
   piano;
 - in a track, `Slur`, `Tongued` and `Run` for a note's join other than
