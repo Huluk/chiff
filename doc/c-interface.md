@@ -180,7 +180,7 @@ bool       = true | false
 micros     = an integer: whole microseconds (i64)
 number     = a JSON number, read to the nearest f64 (exact round trip)
 u64        = an integer from 0 to 2^64 - 1
-key        = an integer from 0 to 255; above 127 refused when rendering
+key        = an integer from 0 to 127
 ```
 
 - The instrument key is `plain_tone`, as the Rust type `PlainTone`
@@ -200,10 +200,9 @@ key        = an integer from 0 to 255; above 127 refused when rendering
   ([its page](instruments/organ.md#keys)). `null` or left out, the
   compass's edges and the ranks' break-back read the key nearest `hz`
   at A4 = 440 Hz, the reeds' levels its place on that scale, fractions
-  included. A whole number outside 0 to 127 is `CHIFF_ERROR_INVALID_KEY`:
-  from 128 to 255 it is read, and refused when rendering; below 0 or above
-  255 (down to -2^63, up to 2^63 - 1), refused when read. Any other
-  number is `CHIFF_ERROR_BAD_JSON`.
+  included. A whole number outside 0 to 127 (down to -2^63, up to
+  2^63 - 1) is `CHIFF_ERROR_INVALID_KEY`, refused when the request is
+  read. Any other number is `CHIFF_ERROR_BAD_JSON`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`); each field left out
