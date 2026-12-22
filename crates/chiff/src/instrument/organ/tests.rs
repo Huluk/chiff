@@ -70,3 +70,9 @@ fn needs_the_stops_first() {
         );
     }
 }
+
+#[test]
+fn reads_a_key_past_its_compass_at_the_edge_key() {
+    let keyed = [0, 28, 29, 73, 96, 97, 255].map(|key| key_of(440.0, Some(key)));
+    assert_eq!(keyed, [29.0, 29.0, 29.0, 73.0, 96.0, 96.0, 96.0]);
+}

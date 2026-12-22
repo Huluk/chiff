@@ -27,7 +27,8 @@ passes.
   (with the Quint and the Superoctave), `PLENUM` (with the Mixture),
   `TRUMPET`, `OBOE`; the rank levels are set against them.
 - **Compass**: the written keys F1 to C7 (MIDI 29 to 96,
-  `Organ::COMPASS`), a pitch's key the nearest MIDI note on the
+  `Organ::COMPASS`), a note's key the one it is played on
+  ([keys](#keys)), else the nearest MIDI note to its pitch on the
   A4 = 440 Hz scale: a pitch from key 28.5 up to, not including, key
   96.5, about 42.41 Hz to below 2 154.33 Hz (at the two edges, the
   rounding of the key decides). A pitch below plays at its own pitch
@@ -48,6 +49,26 @@ passes.
 - **Length**: a note is held for its length and ends there, faded over
   the pipes' 60 ms release within it
   ([a note's length](../concepts.md#a-notes-length)).
+
+## Keys
+
+A note or a run's step may name the key it is played on, `key`: the
+written key pressed, a MIDI note number (`Note::key`, `Step::key`;
+`"key"` in JSON). **Unstable**: what it changes may change in any
+release until Tontreffer sends it. The key decides what the organ
+builder chose by key: the compass's edges (a key below F1 plays with
+F1's data, above C7 with C7's), the break-back of the ranks (the
+Superoctave from key 73, C♯5, whatever its pitch) and the reeds'
+levels, read at the key. Everything else follows the pipe's own pitch:
+the pitches of the ranks, their speech, harmonics, flicker and noise,
+the chiff, and the seeds. So at A4 = 415 Hz, the key C♯5 breaks the
+Superoctave back at about 523 Hz, where a note without a key, read as
+the key nearest at 440 (C5), does not. The key and the pitch are not
+checked against each other. In a Scala tuning the key is the key
+number, whatever pitch it is tuned to. Without a key, a note is read at
+the key nearest its pitch at A4 = 440 Hz, fractions included, as
+before. In a run, notes of one pitch and key are one pitch: rendered
+once, a repeat of it stops before it.
 
 ## Runs
 

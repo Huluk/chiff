@@ -76,6 +76,9 @@ codes! {
     CHIFF_ERROR_INVALID_VOWEL = 19,
     /// A voice's `approach_for` below 0.
     CHIFF_ERROR_INVALID_APPROACH = 20,
+    // Unstable, as the key: what 21 refuses may change in any release.
+    /// A note's or a run's step's `key` above 127.
+    CHIFF_ERROR_INVALID_KEY = 21,
 }
 
 /// A failed call: its code and message.
@@ -230,7 +233,10 @@ fn render(json: &CStr, sample_rate: u32, data: Data) -> Result<Vec<f32>, Failure
     let json = json
         .to_str()
         .map_err(|e| Failure(CHIFF_ERROR_INVALID_UTF8, e.to_string()))?;
-    let request = request::parse(json).map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, e.to_string()))?;
+    let request = request::parse(json).map_err(|e| match e {
+        request::ReadError::Json(_) => Failure(CHIFF_ERROR_BAD_JSON, e.to_string()),
+        request::ReadError::Key { .. } => Failure(CHIFF_ERROR_INVALID_KEY, e.to_string()),
+    })?;
     let samples = Renderer::new(sample_rate)
         .map(|renderer| renderer.with_data(data))
         .and_then(|mut renderer| match &request.sound {
@@ -257,6 +263,7 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidSinger { .. } => CHIFF_ERROR_INVALID_SINGER,
         Error::InvalidVowel { .. } => CHIFF_ERROR_INVALID_VOWEL,
         Error::InvalidApproach { .. } => CHIFF_ERROR_INVALID_APPROACH,
+        Error::InvalidKey { .. } => CHIFF_ERROR_INVALID_KEY,
         _ => CHIFF_ERROR_OTHER,
     }
 }
@@ -455,6 +462,43 @@ mod tests {
                 render_with(none, 48_000, data).0,
                 CHIFF_ERROR_INVALID_REGISTRATION
             );
+        }
+    }
+
+    #[test]
+    fn refuses_a_key_outside_0_to_127_and_plays_its_ends() {
+        let cases = [
+            ("128", CHIFF_ERROR_INVALID_KEY),
+            ("255", CHIFF_ERROR_INVALID_KEY),
+            ("256", CHIFF_ERROR_INVALID_KEY),
+            ("-1", CHIFF_ERROR_INVALID_KEY),
+            ("0", CHIFF_OK),
+            ("127", CHIFF_OK),
+            ("1.5", CHIFF_ERROR_BAD_JSON),
+        ];
+        for (key, code) in cases {
+            for json in [
+                format!(
+                    "{{\"note\": {{\"instrument\": {{\"clarinet\": {{}}}}, \"hz\": 440,
+                    \"length\": 1000, \"key\": {key}}}}}"
+                ),
+                format!(
+                    "{{\"run\": {{\"instrument\": {{\"clarinet\": {{}}}}, \"steps\": [{{\"note\":
+                    {{\"hz\": 440, \"length\": 1000, \"key\": {key}}}}}]}}}}"
+                ),
+            ] {
+                let (status, mut out) = render_c(&CString::new(json).unwrap(), 48_000);
+                assert_eq!(status, code, "key {key}");
+                if code == CHIFF_ERROR_INVALID_KEY {
+                    assert!(
+                        last_error().starts_with(&format!("key {key} ")),
+                        "{}",
+                        last_error()
+                    );
+                }
+                // SAFETY: out holds what chiff_render put there.
+                unsafe { chiff_free(&mut out) };
+            }
         }
     }
 

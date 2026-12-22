@@ -34,9 +34,11 @@ use pipes::Gain;
 /// key lies outside its compass, [`Organ::COMPASS`], with the data of the
 /// edge key; the ranks break back an octave where their pipes would grow
 /// too small, and a rank whose partials all lie from half the rate drops
-/// out while the others sound. A note
-/// ends at its length, faded over the pipes' 60 ms release within it; a
-/// run joins its notes by the touch.
+/// out while the others sound. The key a note is played on
+/// ([`crate::Note::key`], unstable) decides its compass's edges, its
+/// ranks' break-back and its reeds' levels; everything else follows its
+/// pitch. A note ends at its length, faded over the pipes' 60 ms release
+/// within it; a run joins its notes by the touch.
 ///
 /// Fields may be added; each will be a small `Copy` value, so `Organ`
 /// stays `Copy`, `Eq` and `Hash`.
@@ -53,9 +55,10 @@ pub struct Organ {
 
 impl Organ {
     /// The written keys the organ plays, as MIDI note numbers (60 is C4):
-    /// F1 to C7. A pitch's key is the nearest MIDI note on the A4 = 440 Hz
-    /// scale; a pitch whose key lies below plays with F1's data, above
-    /// with C7's, at its own pitch.
+    /// F1 to C7. A note's key is the one it is played on
+    /// ([`crate::Note::key`]), else the nearest MIDI note to its pitch on
+    /// the A4 = 440 Hz scale; a note whose key lies below plays with F1's
+    /// data, above with C7's, at its own pitch.
     pub const COMPASS: RangeInclusive<u8> = Key::F1.midi()..=Key::C7.midi();
 
     pub fn registration(self, registration: Registration) -> Organ {
@@ -276,10 +279,14 @@ impl Default for Registration {
     }
 }
 
-/// `hz`'s place on the MIDI axis, a pitch whose key lies outside
-/// [`Organ::COMPASS`] at its edge key.
-pub(crate) fn key_of(hz: f64) -> f64 {
+/// The place on the MIDI axis the organ's data by key is read at, for a
+/// note at `hz` played on `key`: the key; without one, `hz`'s place.
+/// A key outside [`Organ::COMPASS`] is read at its edge key.
+pub(crate) fn key_of(hz: f64, key: Option<u8>) -> f64 {
     let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
+    if let Some(key) = key {
+        return f64::from(key.clamp(low, high));
+    }
     let note = note_of(hz);
     if note < f64::from(low) - 0.5 {
         f64::from(low)
@@ -546,10 +553,11 @@ fn tune(registration: Registration, key: f64, note: i64) -> Vec<Tuned> {
     ranks
 }
 
-/// Whether a note of `registration` at `hz`, finite, sounds at `rate`:
-/// whether the first partial of one of its ranks lies below half of it.
-pub(crate) fn sounds(registration: Registration, hz: f64, rate: u32) -> bool {
-    tune(registration, key_of(hz), seed_of(hz))
+/// Whether a note of `registration` at `hz`, finite, played on `key`
+/// (see [`key_of`]), sounds at `rate`: whether the first partial of one
+/// of its ranks lies below half of it.
+pub(crate) fn sounds(registration: Registration, hz: f64, key: Option<u8>, rate: u32) -> bool {
+    tune(registration, key_of(hz, key), seed_of(hz))
         .iter()
         .any(|tuned| hz * tuned.ratio < f64::from(rate) / 2.0)
 }

@@ -1,7 +1,8 @@
 //! The organ at the edges of what it renders, with its stops given.
 
 use chiff::{
-    Error, Instrument, Micros, Note, Organ, OrganStop, Registration, Renderer, Run, Sound, Step,
+    Error, Flute, Instrument, Micros, Note, Organ, OrganStop, Registration, Renderer, Run, Sound,
+    Step,
 };
 
 use chiff::__hz_of_note as hz;
@@ -103,6 +104,99 @@ fn falls_silent_where_no_drawn_rank_lies_below_half_the_rate() {
             })
         );
     }
+    let two = Instrument::Organ(
+        Organ::default().registration(Registration::new(&[OrganStop::Superoctave2])),
+    );
+    let on = |key| Sound::Note(Note::new(two.clone(), 6_000.0, Micros(100_000)).key(key));
+    assert!(renderer.render(&on(73)).is_ok());
+    assert_eq!(
+        renderer.render(&on(72)),
+        Err(Error::InvalidPitch {
+            hz: 6_000.0,
+            at: None
+        })
+    );
+}
+
+#[test]
+fn reads_the_key_pressed_for_the_break_back_the_reeds_and_the_edges() {
+    let mut renderer = Renderer::new(24_000)
+        .unwrap()
+        .with_data(chiff_organ::data());
+    let mut render = |stops: &[OrganStop], hz: f64, key: Option<u8>| {
+        let organ = Instrument::Organ(Organ::default().registration(Registration::new(stops)));
+        let mut note = Note::new(organ, hz, Micros(100_000));
+        note.key = key;
+        renderer.render(&Sound::Note(note)).unwrap().samples
+    };
+    let bright = Registration::BRIGHT.stops().collect::<Vec<_>>();
+    let plenum = Registration::PLENUM.stops().collect::<Vec<_>>();
+    // A key at A4 = 415 Hz lies near the key below at 440: without a key,
+    // its ranks break back as on the key below.
+    let at_415 = |key: u8| hz(f64::from(key)) * (415.0 / 440.0);
+    for (stops, from) in [
+        (&bright, 73),
+        (&plenum, 67),
+        (&plenum, 72),
+        (&plenum, 79),
+        (&plenum, 84),
+    ] {
+        let below = render(stops, at_415(from - 1), None);
+        assert_eq!(render(stops, at_415(from - 1), Some(from - 1)), below);
+        let today = render(stops, at_415(from), None);
+        assert_eq!(render(stops, at_415(from), Some(from - 1)), today);
+        assert_ne!(render(stops, at_415(from), Some(from)), today, "{from}");
+    }
+    let reeds = [OrganStop::Principal8, OrganStop::Trumpet8, OrganStop::Oboe8];
+    let a4 = render(&reeds, 440.0, None);
+    assert_eq!(render(&reeds, 440.0, Some(69)), a4);
+    for key in [68, 70] {
+        assert_ne!(render(&reeds, 440.0, Some(key)), a4, "{key}");
+    }
+    for (edge, past) in [(29, 28), (96, 97)] {
+        let hz = at_415(edge);
+        assert_eq!(
+            render(&reeds, hz, Some(past)),
+            render(&reeds, hz, Some(edge)),
+            "{past}"
+        );
+    }
+}
+
+#[test]
+fn renders_a_runs_notes_once_per_pitch_and_key() {
+    let mut renderer = Renderer::new(24_000)
+        .unwrap()
+        .with_data(chiff_organ::data());
+    let organ = Instrument::Organ(Organ::default().registration(Registration::BRIGHT));
+    // C♯5 at A4 = 415 Hz, near C5 at 440: BRIGHT's ranks break back
+    // between keys 72 and 73.
+    let at_415 = hz(73.0) * (415.0 / 440.0);
+    let mut run = |keys: [Option<u8>; 2]| {
+        let [first, second] = keys.map(|key| {
+            let step = Step::note(at_415, Micros(100_000));
+            key.map_or(step.clone(), |key| step.key(key))
+        });
+        let run = Run::new(
+            organ.clone(),
+            vec![first, Step::rest(Micros(50_000)), second],
+        );
+        renderer.render(&Sound::Run(run)).unwrap().samples
+    };
+    let lower = run([Some(72), Some(72)]);
+    assert_eq!(lower, run([None, None]));
+    let upper = run([Some(73), Some(73)]);
+    assert_ne!(upper, lower);
+    let mixed = run([Some(72), Some(73)]);
+    assert_ne!(mixed, lower);
+    let second = 150 * 24;
+    assert_eq!(mixed[..second], lower[..second]);
+    assert_eq!(mixed[second..], upper[second..]);
+
+    let flute = Instrument::Flute(Flute::default());
+    let note = Note::new(flute, 440.0, Micros(100_000));
+    let mut render = |note: Note| renderer.render(&Sound::Note(note)).unwrap().samples;
+    assert_eq!(render(note.clone().key(60)), render(note));
 }
 
 #[test]

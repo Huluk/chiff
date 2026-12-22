@@ -226,7 +226,7 @@ impl Renderer {
                         stops,
                         organ.registration,
                         note.hz,
-                        organ::key_of(note.hz),
+                        organ::key_of(note.hz, note.key),
                         note.length,
                         note.seed as i64,
                         self.sample_rate,
@@ -479,7 +479,7 @@ impl Renderer {
     fn check_chord(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
         let notes = chord.hz.len();
         for (i, &hz) in chord.hz.iter().enumerate() {
-            self.check_pitch(&chord.instrument, hz, Some(i))?;
+            self.check_pitch(&chord.instrument, hz, None, Some(i))?;
         }
         check_length(chord.length)?;
         if let Some(accent) = &chord.accent {
@@ -513,12 +513,14 @@ impl Renderer {
         Ok(offsets)
     }
 
-    /// Whether `hz` is a pitch from 1 Hz that `instrument` renders at the
-    /// sample rate: below the highest its model states.
+    /// Whether `hz`, played on `key` if given, is a pitch from 1 Hz that
+    /// `instrument` renders at the sample rate: below the highest its model
+    /// states.
     fn check_pitch(
         &self,
         instrument: &Instrument,
         hz: f64,
+        key: Option<u8>,
         at: Option<usize>,
     ) -> Result<(), Error> {
         let below = |limit: f64| (1.0..limit).contains(&hz);
@@ -545,7 +547,7 @@ impl Renderer {
             // From 1 Hz, finite, with a drawn rank's first partial below half
             // the sample rate.
             Instrument::Organ(organ) => {
-                below(f64::INFINITY) && organ::sounds(organ.registration, hz, self.sample_rate)
+                below(f64::INFINITY) && organ::sounds(organ.registration, hz, key, self.sample_rate)
             }
             // Its key in the singer's compass, below half the sample rate.
             Instrument::Voice(sung) => voice::in_compass(&sung.singer, hz) && below(half_rate),
@@ -559,7 +561,7 @@ impl Renderer {
     }
 
     /// Whether `run` can be rendered: each step in turn, a note's pitch,
-    /// length, phone and join, a rest's length, then the whole run's
+    /// key, length, phone and join, a rest's length, then the whole run's
     /// length. A slur needs a note of another pitch right before it.
     fn check_run(&self, run: &Run) -> Result<(), Error> {
         let mut total = Micros(0);
@@ -567,7 +569,8 @@ impl Renderer {
             let at = Some(i);
             let length = match step {
                 Step::Note(note) => {
-                    self.check_pitch(&run.instrument, note.hz, at)?;
+                    self.check_pitch(&run.instrument, note.hz, note.key, at)?;
+                    check_key(note.key, at)?;
                     check_length(note.length).map_err(|_| Error::InvalidLength {
                         length: note.length,
                         at,
@@ -629,7 +632,7 @@ impl Renderer {
     }
 
     /// Whether `note` can be rendered: its onset supported first, then its
-    /// pitch, length and onset in that order.
+    /// pitch, key, length and onset in that order.
     fn check_note(&self, note: &Note) -> Result<(), Error> {
         let tongued = match note.onset {
             Onset::Natural => None,
@@ -638,7 +641,8 @@ impl Renderer {
         if tongued.is_some() && !note.instrument.supports(Capability::Tongued) {
             return Err(unsupported(&note.instrument, Capability::Tongued));
         }
-        self.check_pitch(&note.instrument, note.hz, None)?;
+        self.check_pitch(&note.instrument, note.hz, note.key, None)?;
+        check_key(note.key, None)?;
         check_length(note.length)?;
         match tongued {
             Some(attack_fraction) if !(attack_fraction > 0.0 && attack_fraction <= 1.0) => {
@@ -649,6 +653,14 @@ impl Renderer {
             }
             _ => Ok(()),
         }
+    }
+}
+
+/// Whether `key`, of the note or the run's step at `at`, is a MIDI note.
+fn check_key(key: Option<u8>, at: Option<usize>) -> Result<(), Error> {
+    match key {
+        Some(key) if key > 127 => Err(Error::InvalidKey { key, at }),
+        _ => Ok(()),
     }
 }
 
@@ -739,6 +751,10 @@ mod tests {
             at: None,
         };
         let cases = [
+            (
+                Sound::Note(Note::new(plain_tone.clone(), 440.0, Micros(0)).key(255)),
+                Error::InvalidKey { key: 255, at: None },
+            ),
             (
                 Sound::Run(Run::new(piano, vec![Step::note(440.0, Micros(1000))])),
                 unsupported(InstrumentKind::Piano, Capability::Run),
@@ -911,6 +927,13 @@ mod tests {
                 },
             ),
             (run(vec![step(440.0, 10), step(330.0, 0)]), at(0, Some(1))),
+            (
+                run(vec![step(440.0, 10), step(330.0, 0).key(128)]),
+                Error::InvalidKey {
+                    key: 128,
+                    at: Some(1),
+                },
+            ),
             (
                 run(vec![step(440.0, 20_001), step(330.0, 0)]),
                 at(20_001_000, Some(0)),

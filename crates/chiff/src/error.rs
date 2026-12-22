@@ -79,9 +79,10 @@ pub enum Error {
     },
     /// A4 outside 220 to 880 Hz, a range that holds historical pitches.
     InvalidA4(f64),
-    /// A key above 127, one the tuning table's keyboard map leaves out, or
-    /// one it tunes to no finite Hz above 0; `None` from `TuningTable`
-    /// itself.
+    /// A key above 127, of a note (`None`) or of a run's step at `at`
+    /// ([`crate::Note::key`]); one the tuning table's keyboard map leaves
+    /// out, or one it tunes to no finite Hz above 0; `None` from
+    /// `TuningTable` itself.
     InvalidKey { key: u8, at: Option<usize> },
     /// A tuning table that cannot tune: a Scala text it cannot read, at
     /// its `line` (from 1), or an offset of `TuningTable::twelve` not
@@ -156,7 +157,9 @@ impl fmt::Display for Error {
                 write!(f, "{what:?} not supported on {instrument:?}")
             }
             Error::InvalidA4(hz) => write!(f, "invalid A4 {hz} Hz"),
-            Error::InvalidKey { key, at } => write!(f, "key {key} not tuned{}", At(*at)),
+            Error::InvalidKey { key, at } => {
+                write!(f, "key {key} outside 0..=127 or not tuned{}", At(*at))
+            }
             Error::InvalidTuning { line, what } => match what.split_once(':') {
                 Some(("scl" | "kbm", _)) => write!(f, "{what} at line {line}"),
                 _ => write!(f, "{what} at place {line}"),
@@ -255,7 +258,7 @@ mod tests {
                         at: Some(0),
                     }),
                 },
-                "track 1: key 128 not tuned at 0",
+                "track 1: key 128 outside 0..=127 or not tuned at 0",
             ),
         ];
         for (error, text) in cases {

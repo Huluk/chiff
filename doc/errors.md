@@ -38,10 +38,10 @@ error returned:
    hum, or a vowel while the voice hums, is `Unsupported { .., Phone }`,
    another vowel `InvalidVowel` with `at`), then the run as below.
 5. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
-   then its pitch, its length, its attack fraction.
+   then its pitch, its key, its length, its attack fraction.
 6. A chord: each pitch in the order of `hz`, then its length, its
    accent (index, then boost), its spread.
-7. A run: each step in turn, a note's pitch, its length, its phone
+7. A run: each step in turn, a note's pitch, its key, its length, its phone
    off a voice (`Unsupported { .., Phone }`), then its onset
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
    length; then the whole run's length, above 60 s an `InvalidLength`
@@ -226,9 +226,19 @@ a track on the organ or the voice (`supports(Capability::Note)` is true
 for both). C:
 `CHIFF_ERROR_UNSUPPORTED` (13).
 
+## InvalidKey
+
+`InvalidKey { key, at }`: a note's key above 127 (`Note::key`,
+`StepNote::key`; unstable): `at: None` for a note, `Some(i)` for the
+run's step at `i`. In planning, also a key no tuning tunes (below).
+Example: `Note::new(Instrument::Organ(Organ::default()), 440.0,
+Micros(1000)).key(128)`. C: `CHIFF_ERROR_INVALID_KEY` (21), also for a
+JSON key below 0 or above 255, refused when the request is read.
+
 ## Errors of planning
 
-The C interface does not plan yet, so these have no code of their own.
+The C interface does not plan yet, so these have no code of their own,
+except `InvalidKey`.
 
 - `InvalidA4(hz)`: the session's A4, or the one given to
   `TuningTable::hz` or `TuningTable::cents`, outside 220 to 880 Hz

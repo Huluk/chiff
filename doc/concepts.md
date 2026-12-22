@@ -77,11 +77,13 @@ shifts the balance within the chord, not its loudness.
 
 ## Pitch
 
-Pitches are Hz; level 1 knows no tuning, A4 or MIDI numbers. Where a
-model's fitted values depend on the note (the flute's blend of kinds,
-the strings' fitted curves), they are read at the Hz's place on an
+Pitches are Hz; a pitch is never given as a note name or a MIDI
+number. Where a model's fitted values depend on the note (the flute's
+blend of kinds, the strings' fitted curves), they are read at the Hz's place on an
 equal-tempered axis with A4 = 440 Hz, fractions included. That axis
-only indexes the fitted tables, so a sound depends on its Hz alone.
+only indexes the fitted tables, so a sound depends on its Hz alone, but
+for a note's optional key (`Note::key`, unstable), the written key
+pressed, which only the organ reads ([keys](instruments/organ.md#keys)).
 
 A pitch must be finite and at least 1 Hz. Each instrument has a pitch
 from which it cannot render at a given sample rate, at most half the
