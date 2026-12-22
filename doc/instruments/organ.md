@@ -30,10 +30,16 @@ passes.
   `Organ::COMPASS`), a pitch's key the nearest MIDI note on the
   A4 = 440 Hz scale: a pitch from key 28.5 up to, not including, key
   96.5, about 42.41 Hz to below 2 154.33 Hz (at the two edges, the
-  rounding of the key decides). Any other pitch is
-  [`InvalidPitch`](../errors.md#invalidpitch), whatever is drawn. At every
-  key every drawn stop sounds: the Superoctave breaks back an octave from
-  C♯5, the Mixture's ranks from C6, C5, G5 and G4; the Quint never does.
+  rounding of the key decides). A pitch below plays at its own pitch
+  with F1's data, one above with C7's. The ranks break back: the
+  Superoctave an octave from C♯5, the Mixture's ranks from C6, C5, G5
+  and G4; the Quint never does. A rank whose first partial lies at or
+  above half the sample rate drops out while the others sound; a pitch
+  at which every drawn rank would (or below 1 Hz) is
+  [`InvalidPitch`](../errors.md#invalidpitch): from half the rate with
+  an 8′ stop drawn, else from about a quarter of it with the Octave or a
+  broken-back Superoctave as the lowest rank, a sixth with the Quint or
+  the Mixture.
   The flue stops' voices are measured from C2 (MIDI 36); below it, F1
   to B1 sound with C2's partials. The Trumpet's and the Oboe's have
   harmonic rows from F1 (MIDI 29), the rows of 29 to 31 (Trumpet) and

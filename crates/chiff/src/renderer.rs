@@ -541,8 +541,11 @@ impl Renderer {
             Instrument::Flute(_) => below(half_rate),
             // Below half the sample rate.
             Instrument::Clarinet(_) => below(half_rate),
-            // Its key in the compass.
-            Instrument::Organ(_) => organ::in_compass(hz),
+            // From 1 Hz, finite, with a drawn rank's first partial below half
+            // the sample rate.
+            Instrument::Organ(organ) => {
+                below(f64::INFINITY) && organ::sounds(organ.registration, hz, self.sample_rate)
+            }
             // Its key in the singer's compass, below half the sample rate.
             Instrument::Voice(sung) => voice::in_compass(&sung.singer, hz) && below(half_rate),
             // No pitch.

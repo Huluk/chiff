@@ -10,7 +10,7 @@ use chiff::__hz_of_note as hz;
 const IN_COMPASS_HZ: f64 = 440.0;
 
 #[test]
-fn refuses_no_stops_then_keys_outside_its_compass() {
+fn refuses_no_stops_then_pitches_from_half_the_rate() {
     let mut renderer = Renderer::new(8_000).unwrap().with_data(chiff_organ::data());
     let organ = |registration| Instrument::Organ(Organ::default().registration(registration));
     let note = |registration, hz| Sound::Note(Note::new(organ(registration), hz, Micros(100_000)));
@@ -32,30 +32,28 @@ fn refuses_no_stops_then_keys_outside_its_compass() {
         assert_eq!(renderer.render(&sound), Err(Error::InvalidRegistration));
     }
     for stops in [Registration::SOFT, Registration::TRUMPET] {
-        for key in [28.49, 96.5] {
+        for hz in [0.99, 4000.0, f64::INFINITY] {
             assert_eq!(
-                renderer.render(&note(stops, hz(key))),
-                Err(Error::InvalidPitch {
-                    hz: hz(key),
-                    at: None
-                })
+                renderer.render(&note(stops, hz)),
+                Err(Error::InvalidPitch { hz, at: None })
             );
         }
-        for key in [28.5, 96.49] {
-            assert!(renderer.render(&note(stops, hz(key))).is_ok(), "{key}");
+        for hz in [1.0, 3999.99] {
+            let out = renderer.render(&note(stops, hz)).unwrap().samples;
+            assert!(out.iter().all(|s| s.is_finite()), "{hz}");
         }
     }
     let run = Run::new(
         organ(Registration::LIGHT),
         vec![
             Step::note(hz(60.0), Micros(1)),
-            Step::note(hz(20.0), Micros(1)),
+            Step::note(4000.0, Micros(1)),
         ],
     );
     assert_eq!(
         renderer.render(&Sound::Run(run)),
         Err(Error::InvalidPitch {
-            hz: hz(20.0),
+            hz: 4000.0,
             at: Some(1)
         })
     );

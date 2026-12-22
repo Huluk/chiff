@@ -30,7 +30,11 @@ piano and the guitar render at half the sample rate for even rates from
 32 kHz, else at the sample rate, and the first partial of their string
 must lie below the limit too. The harpsichord renders at half the rate as
 well, but its limit is counted at the sample rate, where its synthesis
-fails.
+fails. The organ plays a pitch whose key lies outside its compass, F1 to
+C7, with the data of the edge key, and leaves out each partial at or
+above half the sample rate; its limit is where its lowest drawn rank
+falls silent, half the rate with an 8′ stop drawn, less without
+([organ](organ.md)).
 
 | Instrument | Below | At 44.1 kHz | At 48 kHz |
 |---|---|---|---|
@@ -41,6 +45,6 @@ fails.
 | Guitar | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |
-| Organ | its compass: keys F1 to C7 (MIDI 29 to 96), from 42.41 Hz, at any rate | 2 154.33 Hz | 2 154.33 Hz |
+| Organ | half the sample rate, with an 8′ stop drawn | 22 050 Hz | 24 000 Hz |
 | Voice | its singer's compass: keys up to F6 (MIDI 89), from C1 (31.77 Hz) for a man, F2 (84.82 Hz) for a woman, at any rate (the nearest key decides: at the edges, the rounding) | 1 437.85 Hz | 1 437.85 Hz |
 | Claves, metronome | no pitch | no pitch | no pitch |
