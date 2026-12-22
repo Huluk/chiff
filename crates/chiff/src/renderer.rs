@@ -226,6 +226,7 @@ impl Renderer {
                         stops,
                         organ.registration,
                         note.hz,
+                        organ::key_of(note.hz),
                         note.length,
                         note.seed as i64,
                         self.sample_rate,
