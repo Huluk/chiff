@@ -133,11 +133,7 @@ pub fn draw(
         top += panel + GAP;
     }
     if differences {
-        let band = if c.bands.len() > 1 && c.bands[1].centre / c.bands[0].centre > 1.5 {
-            "octave"
-        } else {
-            "third-octave"
-        };
+        let band = c.kind.name();
         for i in 1..c.labels.len() {
             let title = format!(
                 "{} minus {}, dB per {band} band{}",
@@ -429,6 +425,7 @@ mod tests {
     fn style(height: usize, range_db: f64) -> Style {
         Style {
             axis: FreqAxis {
+                scale: crate::spectrogram::axis::Scale::Log,
                 lo_hz: 50.0,
                 hi_hz: 12_000.0,
                 height,
@@ -457,8 +454,8 @@ mod tests {
             &Analysis::default(),
             Reference::Own,
             90.0,
-            Bands::Third.within(50.0, 12_000.0),
-            12_000.0,
+            Bands::Third,
+            (50.0, 12_000.0),
         )
     }
 

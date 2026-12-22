@@ -26,6 +26,14 @@ pub struct Band {
 }
 
 impl Bands {
+    /// What a band is called in a title.
+    pub fn name(self) -> &'static str {
+        match self {
+            Bands::Octave => "octave",
+            Bands::Third => "third-octave",
+        }
+    }
+
     /// The bands reaching above `lo_hz` with their centre at most
     /// `hi_hz`, lowest first.
     pub fn within(self, lo_hz: f64, hi_hz: f64) -> Vec<Band> {
@@ -77,6 +85,8 @@ pub struct Comparison {
     pub band_zero: Vec<f64>,
     /// How the inputs were brought to one length.
     pub alignment: Alignment,
+    /// Of what kind the bands are.
+    pub kind: Bands,
     /// The bands compared.
     pub bands: Vec<Band>,
     /// Levels at or below this many dB under 0 dB count as this.
@@ -85,19 +95,20 @@ pub struct Comparison {
 
 impl Comparison {
     /// Compares `inputs` (label and audio, the reference first) over
-    /// `bands`, each cropped to the shortest, noting rates whose Nyquist
-    /// frequency is below `top_hz`; levels below `range_db` under
-    /// `reference` are taken as that floor.
+    /// the bands of `kind` from `lo_hz` to `hi_hz`, each cropped to the
+    /// shortest, noting rates whose Nyquist frequency is below `hi_hz`;
+    /// levels below `range_db` under `reference` are taken as that floor.
     pub fn of(
         inputs: &[(String, Audio)],
         analysis: &Analysis,
         reference: Reference,
         range_db: f64,
-        bands: Vec<Band>,
-        top_hz: f64,
+        kind: Bands,
+        (lo_hz, hi_hz): (f64, f64),
     ) -> Comparison {
+        let bands = kind.within(lo_hz, hi_hz);
         let labelled: Vec<(&str, &Audio)> = inputs.iter().map(|(l, a)| (l.as_str(), a)).collect();
-        let alignment = Alignment::of(&labelled, top_hz);
+        let alignment = Alignment::of(&labelled, hi_hz);
         let spectra: Vec<Spectrogram> = inputs
             .iter()
             .map(|(_, a)| {
@@ -126,6 +137,7 @@ impl Comparison {
             zero,
             band_zero,
             alignment,
+            kind,
             bands,
             range_db,
         }
@@ -313,8 +325,8 @@ mod tests {
             &Analysis::default(),
             reference,
             120.0,
-            bands.within(50.0, 12_000.0),
-            12_000.0,
+            bands,
+            (50.0, 12_000.0),
         )
     }
 

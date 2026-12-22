@@ -19,11 +19,36 @@ pub fn note_hz(midi: i32, a4: f64) -> f64 {
     a4 * 2f64.powf(f64::from(midi - 69) / 12.0)
 }
 
-/// Frequency from `lo_hz` at the bottom to `hi_hz` at the top, on a log
-/// scale over `height` pixels: y = 0 is the top edge, y = `height` the
-/// bottom edge, row r spans y from r to r + 1.
+/// How frequency is spread over an axis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scale {
+    /// Equal steps for equal ratios.
+    Log,
+}
+
+impl Scale {
+    /// `hz` on the scale: positions differ as the axis spaces them.
+    pub fn warp(self, hz: f64) -> f64 {
+        match self {
+            Scale::Log => hz.ln(),
+        }
+    }
+
+    /// The frequency at `at` on the scale.
+    pub fn unwarp(self, at: f64) -> f64 {
+        match self {
+            Scale::Log => at.exp(),
+        }
+    }
+}
+
+/// Frequency from `lo_hz` at the bottom to `hi_hz` at the top, on
+/// `scale` over `height` pixels: y = 0 is the top edge, y = `height`
+/// the bottom edge, row r spans y from r to r + 1.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FreqAxis {
+    /// How frequency is spread.
+    pub scale: Scale,
     /// The frequency at the bottom edge.
     pub lo_hz: f64,
     /// The frequency at the top edge.
@@ -35,12 +60,19 @@ pub struct FreqAxis {
 impl FreqAxis {
     /// The y of `hz`.
     pub fn y(&self, hz: f64) -> f64 {
-        self.height as f64 * (self.hi_hz / hz).ln() / (self.hi_hz / self.lo_hz).ln()
+        let (top, span) = self.span();
+        self.height as f64 * (top - self.scale.warp(hz)) / span
     }
 
     /// The frequency at `y`.
     pub fn hz(&self, y: f64) -> f64 {
-        self.hi_hz * (self.lo_hz / self.hi_hz).powf(y / self.height as f64)
+        let (top, span) = self.span();
+        self.scale.unwarp(top - span * y / self.height as f64)
+    }
+
+    fn span(&self) -> (f64, f64) {
+        let top = self.scale.warp(self.hi_hz);
+        (top, top - self.scale.warp(self.lo_hz))
     }
 
     /// The row `hz` falls in, None outside the axis.
@@ -81,6 +113,7 @@ mod tests {
     #[test]
     fn notes_sit_where_their_frequency_does_and_follow_a4() {
         let axis = FreqAxis {
+            scale: Scale::Log,
             lo_hz: 50.0,
             hi_hz: 12_000.0,
             height: 790,
