@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind, organ};
+use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, uses_seed};
 use crate::plan::melody::{self, MelodyEvent};
 use crate::plan::placement::{Placement, Skip, TrackFade};
@@ -150,7 +151,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         length: note.length,
                         join: note.join,
                         seed,
-                        gain,
+                        gain: gain * accent::gain(instrument.kind(), weight),
+                        weight,
                     });
                     continue;
                 }

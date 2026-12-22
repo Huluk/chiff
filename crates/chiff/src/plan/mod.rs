@@ -1,6 +1,7 @@
 //! Level 2: tracks planned into the level-1 sounds they need (clips)
 //! and where each sounds (placements), mixed by the caller.
 
+mod accent;
 mod clip;
 mod melody;
 #[cfg(any(test, feature = "testing"))]

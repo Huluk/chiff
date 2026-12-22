@@ -3,6 +3,7 @@
 use crate::error::Error;
 use crate::instrument::organ::{self, Organ};
 use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
+use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::placement::{Glide, Placement, Skip};
 use crate::plan::rules::{MAX_CLIP, coda, release, render_length};
@@ -11,7 +12,8 @@ use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, seed and linear gain.
+/// written key, times, join, seed, linear gain (its accent's in it) and
+/// metric weight.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -21,6 +23,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) join: Join,
     pub(crate) seed: u64,
     pub(crate) gain: f64,
+    pub(crate) weight: f64,
 }
 
 impl MelodyEvent {
@@ -219,15 +222,28 @@ fn one_by_one(
             }
         }
     };
+    let (start, stops) = if accent::by_time(kind) {
+        let late = if notes.len() > 1 || note.start > Micros(0) {
+            accent::delay(note.weight, note.length)
+        } else {
+            Micros(0)
+        };
+        (
+            Micros(note.start.0 + late.0),
+            accent::stops(note.weight, note.start, note.length, stops),
+        )
+    } else {
+        (note.start, stops)
+    };
     let last = notes.last().map_or(end, MelodyEvent::end);
     let last = ends.map_or(last, |(_, ends)| last.min(ends));
-    let held = Micros(stops.0.min(last.0).max(note.start.0) - note.start.0);
-    let at = sample_at(note.start, rate);
+    let held = Micros(stops.0.min(last.0).max(start.0) - start.0);
+    let at = sample_at(start, rate);
     let capped = held.0.saturating_add(coda(kind).0) > MAX_CLIP.0;
     let count = if capped {
         usize::MAX
     } else {
-        usize::try_from(sample_at(Micros(note.start.0 + held.0), rate) - at).unwrap_or(usize::MAX)
+        usize::try_from(sample_at(Micros(start.0 + held.0), rate) - at).unwrap_or(usize::MAX)
     };
     let fade_out = if capped {
         0

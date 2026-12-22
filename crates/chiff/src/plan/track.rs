@@ -1,6 +1,7 @@
 //! What a caller plans: tracks of events, in styles.
 
 use crate::instrument::Instrument;
+use crate::plan::accent;
 use crate::sound::{Accent, Direction, Join, Spread};
 use crate::time::Micros;
 
@@ -106,7 +107,11 @@ pub enum Style {
     Single,
     /// One note after another: repeats, overlaps, joins; on every
     /// instrument but the voice and percussion in this version
-    /// ([`crate::Capability::Melody`]).
+    /// ([`crate::Capability::Melody`]). A note's [`TrackNote::weight`]
+    /// accents it as Tontreffer's `accentGain` does: +2 dB at 1, 0 dB at
+    /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
+    /// on the harpsichord by time: a downbeat late, weak beats held
+    /// short (see `doc/planner.md`); none on the organ.
     Melody,
     /// Overlapping notes grouped into chords, a lead over the others. Not
     /// planned by this version ([`crate::Capability::Harmony`]).
@@ -156,15 +161,15 @@ pub struct TrackNote {
 }
 
 impl TrackNote {
-    /// `pitch` from `start`, held `length`: at 0 dB, of weight 0, joined
-    /// as [`Join::Auto`] chooses.
+    /// `pitch` from `start`, held `length`: at 0 dB, of weight 0.3 (a
+    /// beat), joined as [`Join::Auto`] chooses.
     pub fn new(pitch: Pitch, start: Micros, length: Micros) -> TrackNote {
         TrackNote {
             pitch,
             start,
             length,
             gain_db: 0.0,
-            weight: 0.0,
+            weight: accent::NEUTRAL,
             join: Join::Auto,
         }
     }
@@ -174,7 +179,8 @@ impl TrackNote {
         TrackNote { gain_db, ..self }
     }
 
-    /// From 0 to 1. No style of this version uses it.
+    /// From 0 to 1: in a melody, its accent (0.3, a beat: none), see
+    /// [`Style::Melody`]; other styles ignore it.
     pub fn weight(self, weight: f64) -> TrackNote {
         TrackNote { weight, ..self }
     }
@@ -208,7 +214,7 @@ pub struct TrackChord {
 }
 
 impl TrackChord {
-    /// `pitches` from `start`, held `length`: at 0 dB, of weight 0, without
+    /// `pitches` from `start`, held `length`: at 0 dB, of weight 0.3, without
     /// an accent, rising, spread as the instrument plays them.
     pub fn new(pitches: Vec<Pitch>, start: Micros, length: Micros) -> TrackChord {
         TrackChord {
@@ -216,7 +222,7 @@ impl TrackChord {
             start,
             length,
             gain_db: 0.0,
-            weight: 0.0,
+            weight: accent::NEUTRAL,
             accent: None,
             direction: Direction::Rising,
             spread: Spread::Natural,
