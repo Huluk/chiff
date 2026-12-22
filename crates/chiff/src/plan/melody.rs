@@ -8,7 +8,7 @@ use crate::plan::clip::Clip;
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{MAX_CLIP, coda, release, render_length};
 use crate::sound::{Join, Note, Onset, Sound};
-use crate::synth::run::{self, Articulation, LineNote};
+use crate::synth::run::{self, Articulation, LineNote, Phrasing};
 use crate::time::{Micros, sample_at, samples_for};
 
 /// A clip, the clip it goes on as, if any, and a placement of them, their
@@ -16,8 +16,8 @@ use crate::time::{Micros, sample_at, samples_for};
 pub(crate) type Placed = (Clip, Option<Clip>, Placement);
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, seed, linear gain (its accent's in it) and
-/// metric weight.
+/// written key, times, join, seed, linear gain, its accent's linear gain
+/// and its metric weight.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -27,6 +27,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) join: Join,
     pub(crate) seed: u64,
     pub(crate) gain: f64,
+    pub(crate) accent: f64,
     pub(crate) weight: f64,
 }
 
@@ -38,12 +39,22 @@ impl MelodyEvent {
 
 /// `notes` in the order they start, events with equal starts in their
 /// order in the track; [`Error::InvalidEvent`] at the first, by start,
-/// that starts before the one before it ends: a melody plays one note at a
-/// time.
-pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, Error> {
+/// that starts before the one before it ends, in a part within `together`
+/// of its start: a melody plays one note at a time, a part one line (notes
+/// that close are a chord, `Style::Harmony`'s).
+pub(crate) fn in_order(
+    mut notes: Vec<MelodyEvent>,
+    phrasing: Phrasing,
+    together: Micros,
+) -> Result<Vec<MelodyEvent>, Error> {
     notes.sort_by_key(|note| note.start);
     for pair in notes.windows(2) {
-        if pair[1].start.0 - pair[0].start.0 < pair[0].length.0 {
+        let apart = pair[1].start.0 - pair[0].start.0;
+        let overlaps = match phrasing {
+            Phrasing::Sequence => apart < pair[0].length.0,
+            Phrasing::Part { .. } => apart <= together.0,
+        };
+        if overlaps {
             return Err(Error::InvalidEvent { at: pair[1].at });
         }
     }
@@ -58,6 +69,7 @@ pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, 
 pub(crate) fn plan(
     instrument: &Instrument,
     notes: &[MelodyEvent],
+    phrasing: Phrasing,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -70,6 +82,7 @@ pub(crate) fn plan(
                 flute::run::ARTICULATION,
                 |hz| flute::attack_at(hz, alone),
                 notes,
+                phrasing,
                 track_gain,
                 rate,
                 ends,
@@ -80,6 +93,7 @@ pub(crate) fn plan(
             clarinet::run::ARTICULATION,
             clarinet::attack_at,
             notes,
+            phrasing,
             track_gain,
             rate,
             ends,
@@ -267,7 +281,7 @@ fn one_by_one(
             at,
             skip: Skip::At(0),
             count,
-            gain: note.gain * track_gain,
+            gain: note.gain * note.accent * track_gain,
             level: 1.0,
             glides: Vec::new(),
             fade_out: fade_out.min(count),
@@ -291,6 +305,7 @@ fn winds(
     articulation: &Articulation,
     attack_at: impl Fn(f64) -> Micros,
     notes: &[MelodyEvent],
+    phrasing: Phrasing,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -305,11 +320,17 @@ fn winds(
             seed: note.seed,
         })
         .collect();
-    let end = notes.last().map_or(Micros(0), MelodyEvent::end);
+    let end = phrasing.length(
+        notes
+            .iter()
+            .map(MelodyEvent::end)
+            .max()
+            .unwrap_or(Micros(0)),
+    );
     let total = sample_at(end, rate);
     let (total, until) = ends.map_or((total, end), |(at, ends)| (total.min(at), end.min(ends)));
     let total = i64::try_from(total).unwrap_or(i64::MAX);
-    let planned = run::plan(&line, total, until, articulation, rate, attack_at);
+    let planned = run::plan(&line, phrasing, total, until, articulation, rate, attack_at);
     let kind = instrument.kind();
     let clips: Vec<Clip> = planned
         .layers
@@ -352,19 +373,23 @@ fn winds(
                 within: within as usize,
             },
         };
+        let (gain, level) = match phrasing {
+            Phrasing::Sequence => (event.gain * event.accent, 1.0),
+            Phrasing::Part { .. } => (event.gain, event.accent),
+        };
         let placement = Placement {
             clip: 0,
             at: note.from.max(0) as u64,
             skip,
             count,
-            gain: event.gain * track_gain,
-            level: if note.glide.is_some() { 0.0 } else { 1.0 },
+            gain: gain * track_gain,
+            level: if note.glide.is_some() { 0.0 } else { level },
             glides: note
                 .glide
                 .map(|over| Glide {
                     at: 0,
                     over: over as usize,
-                    to: 1.0,
+                    to: level,
                 })
                 .into_iter()
                 .collect(),

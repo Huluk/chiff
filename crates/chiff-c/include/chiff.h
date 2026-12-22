@@ -71,7 +71,7 @@ extern "C" {
 /* An event's weight not in 0 to 1. */
 #define CHIFF_ERROR_INVALID_WEIGHT 26
 /* An event the track's style does not take: a chord or an overlap in a
- * melody, a second event of a single. */
+ * melody or a part, a second event of a single. */
 #define CHIFF_ERROR_INVALID_EVENT 27
 /* A track or a clip past the plans' count. */
 #define CHIFF_ERROR_INVALID_INDEX 28

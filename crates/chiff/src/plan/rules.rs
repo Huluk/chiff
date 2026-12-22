@@ -14,6 +14,7 @@ use crate::renderer::check_flute;
 use crate::renderer::{Renderer, check_length};
 use crate::signal::from_db;
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
+use crate::synth::run::Phrasing;
 use crate::time::{Micros, sample_at};
 
 /// How long a note held for its length fades out where it ends: as a key
@@ -33,6 +34,18 @@ pub(crate) fn release(kind: InstrumentKind) -> Micros {
 /// How long a stroke fades out where it ends, right into the next
 /// stroke's attack, so that attacks never stack (Tontreffer's strums).
 const STROKE_FADE: Micros = Micros(40_000);
+
+/// The most a note of a part starts after the end of the one before to be
+/// slurred to it, in written time (Tontreffer's `touchingGap`).
+const TOUCHING_GAP: Micros = Micros(15_000);
+
+/// The least rest before a note of a part for it to start a phrase, in
+/// written time (Tontreffer's `phraseGap`).
+const PHRASE_GAP: Micros = Micros(250_000);
+
+/// The most a note of a part starts after the one before to be of a chord
+/// with it, in written time (Tontreffer's `chordSpread`).
+const CHORD_SPREAD: Micros = Micros(30_000);
 
 /// How long the track's fade-out takes (Tontreffer's `trackFadeOut`).
 const TRACK_FADE: Micros = Micros(2_000_000);
@@ -86,12 +99,29 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     let needs = match track.style {
         Style::Single => Capability::Note,
         Style::Melody => Capability::Melody,
+        Style::Part => Capability::Part,
         Style::Harmony(_) => Capability::Harmony,
         Style::Strums => Capability::Strums,
     };
     if !instrument.supports(needs) || instrument.kind() == InstrumentKind::Voice {
         return Err(unsupported(instrument, needs));
     }
+    let lined = matches!(track.style, Style::Melody | Style::Part);
+    let (phrasing, together) = match track.style {
+        Style::Part => {
+            let scale = track.time_scale;
+            if !scale.is_finite() || scale <= 0.0 {
+                return Err(Error::InvalidTimeScale { time_scale: scale });
+            }
+            let timed = |own: Micros| Micros((own.0 as f64 * scale).round() as i64);
+            let phrasing = Phrasing::Part {
+                touching: timed(TOUCHING_GAP),
+                gap: timed(PHRASE_GAP),
+            };
+            (phrasing, timed(CHORD_SPREAD))
+        }
+        _ => (Phrasing::Sequence, Micros(0)),
+    };
     let checker = session.renderer();
     let mut sounding = Vec::new();
     let mut melody = Vec::new();
@@ -101,7 +131,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         }
         let (start, gain_db, weight) = match event {
             Event::Note(note) => (note.start, note.gain_db, note.weight),
-            Event::Chord(_) if track.style == Style::Melody => {
+            Event::Chord(_) if lined => {
                 return Err(Error::InvalidEvent { at });
             }
             Event::Chord(chord) => (chord.start, chord.gain_db, chord.weight),
@@ -142,7 +172,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     Sound::Note(keyed(played, note.pitch))
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
-                if track.style == Style::Melody {
+                if lined {
                     melody.push(MelodyEvent {
                         at,
                         hz,
@@ -151,7 +181,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         length: note.length,
                         join: note.join,
                         seed,
-                        gain: gain * accent::gain(instrument.kind(), weight),
+                        gain,
+                        accent: accent::gain(instrument.kind(), weight),
                         weight,
                     });
                     continue;
@@ -197,7 +228,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             }
         }
     }
-    let melody = melody::in_order(melody)?;
+    let melody = melody::in_order(melody, phrasing, together)?;
     if let Instrument::Flute(flute) = instrument {
         check_flute(flute)?;
     }
@@ -218,8 +249,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     });
     let kind = instrument.kind();
     let mut placed = Vec::new();
-    if track.style == Style::Melody {
-        for (clip, then, mut p) in melody::plan(instrument, &melody, track_gain, rate, cut) {
+    if lined {
+        for (clip, then, mut p) in
+            melody::plan(instrument, &melody, phrasing, track_gain, rate, cut)
+        {
             if let Some((end, _)) = cut {
                 if p.at >= end {
                     continue;

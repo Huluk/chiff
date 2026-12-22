@@ -56,13 +56,15 @@ A session and its tracks are planned in this order
    each track in turn, its error wrapped in `InTrack` by
    `Session::plan_all`.
 2. The track's style on its instrument (`Unsupported`), before the
-   events, which mean nothing without it.
+   events, which mean nothing without it; then a part's time scale
+   (`InvalidTimeScale`).
 3. Each event by its place in `events`: whether the style takes it
    (`InvalidEvent`), its start, gain and weight, a note's join
    (`Unsupported`), its keys (`InvalidKey`), then the level-1 checks
    of the sound it plays, their `at` naming the event; then, in a melody,
    the notes by start, one starting before the one before it ends
-   (`InvalidEvent`).
+   (`InvalidEvent`), in a part one starting within 30 ms (scaled) of
+   the one before.
 4. The track as a whole: the instrument's options (`InvalidVibrato`),
    then the track's own gain (`InvalidGain` with `at: None`).
 
@@ -260,5 +262,8 @@ given as its inner error's code and its place.
   track's (`None`) not finite or above 48 dB.
 - `InvalidWeight { weight, at }`: a metric weight outside 0 to 1.
 - `InvalidEvent { at }`: an event the style does not take: a second
-  event in `Single`; a chord in a melody, or a note there that starts before the
-  one before it (by start) ends.
+  event in `Single`; a chord in a melody or a part; a note of a melody
+  that starts before the one before it (by start) ends; a note of a part
+  that starts within 30 ms of the one before, times `time_scale`.
+- `InvalidTimeScale { time_scale }`: a part's `time_scale` not finite
+  or not above 0.

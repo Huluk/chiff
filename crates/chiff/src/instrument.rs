@@ -86,6 +86,8 @@ pub enum Capability {
     Phone,
     /// A track of notes one after another, `Style::Melody`.
     Melody,
+    /// A track of one line of notes as written, `Style::Part`.
+    Part,
     /// A track of notes grouped into chords under a lead,
     /// `Style::Harmony`.
     Harmony,
@@ -336,6 +338,7 @@ impl Instrument {
                     | Capability::Tongued
                     | Capability::Slur
                     | Capability::Melody
+                    | Capability::Part
             ) | (
                 InstrumentKind::Voice,
                 Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
@@ -418,6 +421,7 @@ mod tests {
             Capability::Hit,
             Capability::Phone,
             Capability::Melody,
+            Capability::Part,
             Capability::Harmony,
             Capability::Strums,
         ];
@@ -437,6 +441,7 @@ mod tests {
                     Capability::Note => !percussion,
                     Capability::Chord | Capability::Strums => harp || guitar,
                     Capability::Melody => !percussion && !voice,
+                    Capability::Part => wind,
                     Capability::Harmony => false,
                     Capability::Run => wind || organ || voice,
                     Capability::Tongued => wind,

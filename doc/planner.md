@@ -92,6 +92,10 @@ version plans three:
   the flute, the clarinet and the organ (see the rules below). A chord, or
   a note starting before the one before it ends, is an `InvalidEvent`
   there.
+- `Style::Part`: one line of notes as written, a part of a song, on
+  the flute and the clarinet (see the rules below). Notes may overlap;
+  a chord, or a note starting within 30 ms of the one before (scaled by
+  `time_scale`), is an `InvalidEvent` there.
 
 A note's `join` is `Join::Auto` (its instrument's own attack, or in a
 melody on the flute and the clarinet the attack their runs choose); on the
@@ -112,15 +116,16 @@ event, as level 1 refuses it, not for a key outside F1 to C7.
 
 A track is checked in a fixed order: the session; whether the instrument
 plays the style (`Unsupported`, before the events, which mean nothing
-without it); each event in its order in `events`; then the track as a
-whole (the flute's vibrato, the track's gain).
+without it); a part's time scale; each event in its order in `events`;
+then the track as a whole (the flute's vibrato, the track's gain).
 
 `Style::Harmony` is `Unsupported` on every instrument for now, as is
 any track on the claves or the metronome, and on the voice, as is
 `Style::Strums` on every instrument but the harp and the guitar.
-`Track::time_scale`, `Track::sections` and the weights of chords are
-kept for those styles and do not change a plan yet; a note's weight
-accents it in a melody.
+`Track::sections` and the weights of chords are kept for those styles
+and do not change a plan yet; a note's weight accents it in a melody
+and a part. `Track::time_scale` counts a part's gaps and chord window
+in written time; other styles ignore it.
 
 ## Clips and ids
 
@@ -247,6 +252,20 @@ The rules of this version:
   1 s, sounding at least 50 ms (Dupré). Each pitch, key and seed is one
   clip, rendered as long as its longest note sounds, as the runs render
   it; each note is cut where it stops and faded out over its last 80 ms.
+- A part (Tontreffer's `TrackRequest` of one line) phrases its notes
+  as written, where a melody phrases them as the app's phrases: in a
+  melody a note sounds to its end, a gap is a rest, a note is slurred
+  only where it starts right at the end of the one before and tongued
+  closely only without a rest before it; in a part a note sounds 50 ms
+  past its end, up to the next start, fading out over the time to it,
+  at least 10 ms, over 50 ms before a rest and where a repeat of its
+  pitch cuts it (at the repeat's start); a note up to 15 ms after the
+  end of the one before is slurred as in a melody (either shorter than
+  120 ms), and one under 250 ms after it, overlaps too, is tongued
+  closely. The 15 and 250 ms are written times, multiplied by
+  `time_scale` and rounded to the µs; the slur limit and the 50 ms are
+  not. Its accent is the placement's `level`, which a slurred note
+  glides to, where a melody's is in its `gain`.
 - A melody on the other instruments (Tontreffer's `SequenceRequest`):
   each note is held to its end, on the piano, the harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
@@ -302,7 +321,15 @@ stretches.
 `crates/chiff/fixtures/planner.txt` holds Tontreffer's guitar strums,
 notes and chords, the Hz and gains of their clips and their mix:
 chiff's plans of the same events, mixed by the formula, match the strums
-whole and the notes and chords up to their release fade.
+whole and the notes and chords up to their release fade. It also holds
+melodies as the app sends them (`SequenceRequest`: phrases of the
+built-in songs, fast and slow, one with chords, and notes after a rest)
+on the flute, the clarinet and the other melody instruments, and parts
+(`TrackRequest`) on the flute and the clarinet: of a song at two
+speeds and fading out, and of gaps, repeats, overlaps and slurs, on the
+flute at three speeds. For each note they hold its layer, by Hz and
+attack share, and its placement: where, how long and how loud it
+sounds, where it is read from and its glides; chiff's plans match them.
 
 `crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0, renders of its
 stops) holds Tontreffer's organ notes alone and melodies at A4 = 440 Hz,
@@ -351,8 +378,12 @@ Known limits of this version:
   metre.
 - The organ's song parts with chords (shared notes held, glides) wait
   for `Style::Harmony`.
-- `Track::time_scale` does not scale a melody's slur limit (120 ms) or
-  phrase gap (250 ms).
+- `Track::time_scale` scales a part's gaps by multiplying, the app by
+  dividing by its `tempoFactor` (1 / `time_scale`): where the two
+  round to the µs on either side of a half, they are 1 µs apart.
+- A part on the plain tone, the piano, the harp, the harpsichord, the
+  guitar and the organ is `Unsupported` (`Capability::Part`), as are
+  chords in a part (`Style::Harmony`).
 - Whether a tongued note's start goes on is decided for its pitch,
   attack and seed together, by the longest of their notes, as the runs
   do; a note of them that ends before the crossfade has no placement of
