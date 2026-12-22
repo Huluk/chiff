@@ -135,5 +135,41 @@
    "pjpuff",
    "phf1"
   ]
+ },
+ "S3": {
+  "src": "v4",
+  "note": "onset, slide, puff and vibrato depth per note; formants, vibrato rate and vibrato tilt per singer",
+  "personal": [
+   "attack",
+   "pocents",
+   "poglide",
+   "ppuff",
+   "vdepth"
+  ],
+  "singer": [
+   "fscale",
+   "f2scale",
+   "vrate",
+   "pvtilt"
+  ],
+  "sloped": [
+   "tilt",
+   "h1",
+   "closing",
+   "breath",
+   "pflutter",
+   "pshimmer"
+  ],
+  "shared": [
+   "pdrift",
+   "pjitter",
+   "pwander",
+   "popening",
+   "pbw",
+   "pbw1",
+   "pfund",
+   "pjpuff",
+   "phf1"
+  ]
  }
 }
