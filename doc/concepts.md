@@ -169,7 +169,8 @@ through `Data` (`Renderer::with_data`). Asking for a sound whose data
 is missing is [`MissingData`](errors.md#missingdata). `chiff` never
 depends on a data package; the licence boundary is the package's folder
 (`chiff-organ/data/` and its reference renders in
-`chiff-organ/tests/fixtures.txt` are CC BY-SA 4.0).
+`chiff-organ/tests/fixtures.txt` and `planner.txt` are CC BY-SA
+4.0).
 
 ## API conventions
 

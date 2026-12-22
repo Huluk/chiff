@@ -7,6 +7,9 @@ use chiff::{
 
 use chiff::__hz_of_note as hz;
 
+mod common;
+use common::fnv;
+
 const BIT_EXACT: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
 
 const PRESETS: [Registration; 6] = [
@@ -37,15 +40,6 @@ fn renders_notes_of_no_and_one_sample_finite() {
             }
         }
     }
-}
-
-fn fnv(samples: &[f32]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in samples.iter().flat_map(|s| s.to_bits().to_le_bytes()) {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
 }
 
 #[test]

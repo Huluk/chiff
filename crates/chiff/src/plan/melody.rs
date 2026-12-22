@@ -1,6 +1,7 @@
 //! Melodies: a track's notes one after another.
 
 use crate::error::Error;
+use crate::instrument::organ::{self, Organ};
 use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
 use crate::plan::clip::Clip;
 use crate::plan::placement::{Glide, Placement, Skip};
@@ -10,10 +11,11 @@ use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// times, join, seed and linear gain.
+/// written key, times, join, seed and linear gain.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
+    pub(crate) key: u8,
     pub(crate) start: Micros,
     pub(crate) length: Micros,
     pub(crate) join: Join,
@@ -75,6 +77,7 @@ pub(crate) fn plan(
             rate,
             ends,
         ),
+        Instrument::Organ(o) => pipes(o, notes, track_gain, rate, ends),
         _ => notes
             .iter()
             .enumerate()
@@ -83,6 +86,73 @@ pub(crate) fn plan(
     };
     placed.retain(|(_, p)| p.count > 0);
     placed
+}
+
+/// A melody of the organ by the rules of its runs (`organ::run::plan`):
+/// each pitch, written key and seed one clip, rendered as long as the runs
+/// render it (1.5 s, a longer one in whole seconds, as long as its longest
+/// note sounds up to `ends`); each note placed as the runs place it,
+/// cut where it stops and faded out there over the time a pipe speaks on
+/// (`RINGS_ON` of `organ::run`).
+fn pipes(
+    organ: &Organ,
+    notes: &[MelodyEvent],
+    track_gain: f64,
+    rate: u32,
+    ends: Option<(u64, Micros)>,
+) -> Vec<(Clip, Placement)> {
+    let line: Vec<organ::run::OrganNote> = notes
+        .iter()
+        .map(|note| organ::run::OrganNote {
+            pressed: organ::run::Pressed {
+                hz: note.hz,
+                key: organ::key_of(note.hz, Some(note.key)),
+            },
+            seed: note.seed as i64,
+            start: note.start,
+            length: note.length,
+        })
+        .collect();
+    let end = notes.last().map_or(Micros(0), MelodyEvent::end);
+    let until = ends.map_or(Micros(i64::MAX), |(_, ends)| ends);
+    let planned = organ::run::plan(&line, end, until, organ.touch, rate);
+    let clips: Vec<Clip> = planned
+        .layers
+        .iter()
+        .enumerate()
+        .map(|(i, layer)| {
+            let first = planned
+                .notes
+                .iter()
+                .position(|note| note.layer == i)
+                .expect("a layer of a note");
+            let note = Note::new(Instrument::Organ(*organ), layer.pressed.hz, layer.length)
+                .seed(layer.seed as u64)
+                .key(notes[first].key);
+            Clip::new(Sound::Note(note), rate)
+        })
+        .collect();
+    planned
+        .notes
+        .iter()
+        .zip(notes)
+        .map(|(note, event)| {
+            let count = usize::try_from(note.count).unwrap_or(0);
+            (
+                clips[note.layer].clone(),
+                Placement {
+                    clip: 0,
+                    at: u64::try_from(note.from).unwrap_or(0),
+                    skip: Skip::At(0),
+                    count,
+                    gain: event.gain * track_gain,
+                    level: 1.0,
+                    glides: Vec::new(),
+                    fade_out: usize::try_from(note.fade).unwrap_or(0).min(count),
+                },
+            )
+        })
+        .collect()
 }
 
 /// How long a note rings on past the start of the next on an instrument

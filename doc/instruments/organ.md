@@ -14,7 +14,9 @@ a hit, which the organ does not play, is
 [`Unsupported`](../errors.md#unsupported) once its registration
 passes.
 
-- **Plays**: notes and runs. No chords, no tongued onsets, no slurs.
+- **Plays**: notes and runs; in the planner, `Style::Single` (a chord
+  as notes struck together) and `Style::Melody` ([planner](#planner)).
+  No chords, no tongued onsets, no slurs.
 - **Options**: `registration`, the stops drawn (`Registration::LIGHT` by
   default); `touch`, how a run joins its notes (`OrganTouch::Legato` by
   default).
@@ -83,6 +85,24 @@ on into the next. Wherever a note stops, it fades out over its last
 the note before, at most the run's unit of value (its most common note
 length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
 Where notes overlap, the peak is held to −1 dBFS.
+
+## Planner
+
+The planner plays the organ alone (`Style::Single`) and in melodies
+(`Style::Melody`), each note on its written key: `Pitch::Key(k)`, and
+`Pitch::Exact`'s key whatever its cents, as `Note::key` (see
+[keys](#keys)); its Hz is the session's. A note alone is rendered as
+Tontreffer renders an organ note, 1.5 s, a longer one in whole seconds,
+and cut at its length, faded out over 80 ms. A melody follows the rules
+of the runs, the same code: each pitch, key and seed one clip, rendered
+as the runs render it, each note cut where it stops and faded out over
+80 ms. Mixed by the formula, such a melody is the run's bit for bit,
+but a plan does not hold the peak to −1 dBFS as a run does (a mix
+peaking above that differs), and `Variation::PerSound` is not matched
+by a run of one seed. Every sample of an organ note depends on its
+length, so its clip id holds the length, and the key. A note is refused only where every
+drawn rank would be silent, as level 1 refuses it (`InvalidPitch` at
+its event). See [the planner](../planner.md).
 
 ## Seed
 

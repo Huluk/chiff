@@ -17,7 +17,7 @@ pub enum Pitch {
 }
 
 /// One performer's events on one instrument, in one style. A track on the
-/// organ or the voice is [`crate::Error::Unsupported`] in this version.
+/// voice is [`crate::Error::Unsupported`] in this version.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Track {
@@ -105,7 +105,7 @@ pub enum Style {
     /// One note or chord on its own: one event (none: silence).
     Single,
     /// One note after another: repeats, overlaps, joins; on every
-    /// instrument but the organ, the voice and percussion in this version
+    /// instrument but the voice and percussion in this version
     /// ([`crate::Capability::Melody`]).
     Melody,
     /// Overlapping notes grouped into chords, a lead over the others. Not

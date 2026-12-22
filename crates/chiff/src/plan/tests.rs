@@ -2,10 +2,10 @@ use crate::plan::rules::MIN_CLIP;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Clarinet, Claves, Direction, Error, Event, Flute, FluteKind, FluteSound,
-    Guitar, Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note, Onset, Organ,
-    Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound, Spread, Style, Track,
-    TrackChord, TrackNote, Tuning, TuningTable, Variation, Voice,
+    Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Flute, FluteKind,
+    FluteSound, Guitar, Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note,
+    Onset, Organ, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip, Sound, Spread, Style,
+    Track, TrackChord, TrackNote, Tuning, TuningTable, Variation, Voice,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -547,8 +547,16 @@ fn refuses_parts_in_order() {
     };
     let cases = [
         (
-            track(Instrument::Organ(Organ::default()), Style::Melody, vec![]),
-            unsupported(InstrumentKind::Organ, Capability::Melody),
+            track(Instrument::Organ(Organ::default()), Style::Strums, vec![]),
+            unsupported(InstrumentKind::Organ, Capability::Strums),
+        ),
+        (
+            track(
+                Instrument::Organ(Organ::default()),
+                Style::Harmony(Lead::None),
+                vec![note(60, 0, 100)],
+            ),
+            unsupported(InstrumentKind::Organ, Capability::Harmony),
         ),
         (
             track(
@@ -571,8 +579,12 @@ fn refuses_parts_in_order() {
             unsupported(InstrumentKind::Claves, Capability::Note),
         ),
         (
-            track(Instrument::Organ(Organ::default()), Style::Single, vec![]),
-            unsupported(InstrumentKind::Organ, Capability::Note),
+            track(
+                Instrument::Organ(Organ::default()),
+                Style::Melody,
+                vec![note(60, 0, 100)],
+            ),
+            Error::MissingData(DataSet::Organ),
         ),
         (
             track(

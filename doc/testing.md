@@ -77,7 +77,9 @@ fails.
 The planner's fixtures are of the same kind: `mix.txt` (placements,
 clips and the samples of their mix, from Tontreffer's `NotesMixer`)
 and `planner.txt` (Tontreffer's strums, notes and chords and their
-mix); see [the planner](planner.md#fixtures-for-mixers).
+mix; the organ's notes and melodies in
+`crates/chiff-organ/tests/planner.txt`); see
+[the planner](planner.md#fixtures-for-mixers).
 
 ### Regenerating fixtures
 

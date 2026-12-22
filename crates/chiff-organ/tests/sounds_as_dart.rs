@@ -4,9 +4,11 @@
 //! skipped.
 
 use chiff::{
-    Instrument, Micros, Note, Organ, OrganStop, OrganTouch, Registration, Renderer, Run, Sound,
-    Step,
+    Instrument, Micros, Note, Organ, OrganTouch, Registration, Renderer, Run, Sound, Step,
 };
+
+mod common;
+use common::fnv;
 
 const FIXTURES: &str = include_str!("fixtures.txt");
 
@@ -26,11 +28,7 @@ const NAMES: [&str; 8] = [
 ];
 
 fn registration(field: &str) -> Registration {
-    let stops: Vec<OrganStop> = field
-        .split('+')
-        .map(|name| OrganStop::ALL[NAMES.iter().position(|&n| n == name).expect(name)])
-        .collect();
-    Registration::new(&stops)
+    common::registration(field, &NAMES)
 }
 
 fn double(field: &str) -> f64 {
@@ -39,15 +37,6 @@ fn double(field: &str) -> f64 {
 
 fn sample(field: &str) -> f32 {
     f32::from_bits(u32::from_str_radix(field, 16).expect("hex"))
-}
-
-fn fnv(samples: &[f32]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in samples.iter().flat_map(|s| s.to_bits().to_le_bytes()) {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0100_0000_01b3);
-    }
-    hash
 }
 
 fn matches(got: f32, want: f32) -> bool {
