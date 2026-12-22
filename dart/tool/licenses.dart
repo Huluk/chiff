@@ -16,21 +16,7 @@ void main() {
 String licenses(Uri workspace) {
   final root = workspace.toFilePath();
   final real = Directory(root).resolveSymbolicLinksSync();
-  final tree = _cargo(root, [
-    'tree',
-    '--package',
-    'chiff-c',
-    '--features',
-    'organ',
-    '--edges',
-    'normal,no-proc-macro',
-    '--target',
-    'all',
-    '--prefix',
-    'none',
-    '--format',
-    '{p}|{l}',
-  ]);
+  final tree = _tree(root, 'normal,no-proc-macro');
   final metadata =
       jsonDecode(_cargo(root, ['metadata', '--format-version', '1']))
           as Map<String, Object?>;
@@ -44,20 +30,60 @@ String licenses(Uri workspace) {
         '$name v$version': File(manifest).parent,
   };
   final names = <String, Set<String>>{};
-  for (final line in tree.split('\n').where((line) => line.isNotEmpty)) {
-    final [package, licence] = line.replaceFirst(' (*)', '').split('|');
-    final [name, version, ...] = package.split(' ');
+  final built = <String>{};
+  for (final [name, version, licence] in tree) {
+    built.add(name);
     final dir = dirs['$name $version']!;
     for (final text in _texts(name, licence, dir, real)) {
       names.putIfAbsent(text, () => {}).add(name);
     }
   }
+  final buildTime = {
+    for (final [name, ...] in _tree(root, 'normal'))
+      if (!built.contains(name)) name,
+  }.toList()..sort();
   final sections = [
     for (final MapEntry(key: text, value: crates) in names.entries)
       '${(crates.toList()..sort()).join('\n')}\n\n$text',
+    if (buildTime.isNotEmpty)
+      'chiff-c\n\nThese crates run only while chiff-c is compiled (procedural '
+          'macros and their\ndependencies) and are not part of the library, '
+          'so copies of it need not carry\ntheir notices: '
+          '${buildTime.join(', ')}.',
   ]..sort();
   return '${sections.join('\n${'-' * 80}\n')}\n';
 }
+
+/// The crates chiff-c with the organ is built from over [edges], each as
+/// name, version and licence.
+List<List<String>> _tree(String workspace, String edges) => treeEntries(
+  _cargo(workspace, [
+    'tree',
+    '--package',
+    'chiff-c',
+    '--features',
+    'organ',
+    '--edges',
+    edges,
+    '--target',
+    'all',
+    '--prefix',
+    'none',
+    '--format',
+    '{p}|{l}',
+  ]),
+);
+
+/// The name, version and licence of each crate in [tree], the output of
+/// `cargo tree --prefix none --format '{p}|{l}'`.
+List<List<String>> treeEntries(String tree) => [
+  for (final line in tree.split('\n'))
+    if (line.replaceFirst(' (*)', '').split('|') case [
+      final package,
+      final licence,
+    ])
+      [...package.split(' ').take(2), licence],
+];
 
 Iterable<String> _texts(
   String name,

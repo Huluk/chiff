@@ -68,6 +68,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 --------------------------------------------------------------------------------
+chiff-c
+
+These crates run only while chiff-c is compiled (procedural macros and their
+dependencies) and are not part of the library, so copies of it need not carry
+their notices: proc-macro2, quote, serde_derive, syn, unicode-ident.
+--------------------------------------------------------------------------------
 chiff-organ
 
 # Credits
