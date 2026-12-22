@@ -11,7 +11,7 @@ use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
 
 /// How long a note sounds on past where the next, of another pitch, starts,
 /// fading out over that time, as a pipe speaks on after its key.
-const RINGS_ON: Micros = Micros(80_000);
+pub(crate) const RINGS_ON: Micros = Micros(80_000);
 
 /// Shortest time a note sounds before it stops for a repeat of its pitch.
 const MIN_HOLD: Micros = Micros(50_000);
@@ -29,25 +29,128 @@ const SAME_VALUE: Micros = Micros(1000);
 // parity: 72
 const NOTE_LENGTH: Micros = Micros(1_500_000);
 
-/// A step of a run: a note pressed, or a rest, from `start` for `length`.
-struct Event {
-    pressed: Option<Pressed>,
-    start: Micros,
-    length: Micros,
-}
-
 /// A note's pitch, `hz`, and the place its data by key is read at,
 /// `key`; notes equal in both are one pitch, rendered once.
 #[derive(Clone, Copy, PartialEq)]
-struct Pressed {
-    hz: f64,
-    key: f64,
+pub(crate) struct Pressed {
+    pub(crate) hz: f64,
+    pub(crate) key: f64,
 }
 
 impl Pressed {
     fn bits(self) -> (u64, u64) {
         (self.hz.to_bits(), self.key.to_bits())
     }
+}
+
+/// A note of a run: its pitch, drawn from `seed`, from `start` for
+/// `length`. Notes of a run follow one another; a gap between two is a
+/// rest.
+#[derive(Clone, Copy)]
+pub(crate) struct OrganNote {
+    pub(crate) pressed: Pressed,
+    pub(crate) seed: i64,
+    pub(crate) start: Micros,
+    pub(crate) length: Micros,
+}
+
+/// A pitch of a run and its seed, rendered once for `length`.
+pub(crate) struct OrganLayer {
+    pub(crate) pressed: Pressed,
+    pub(crate) seed: i64,
+    pub(crate) length: Micros,
+}
+
+/// A note of a run as placed: `count` samples of its `layer` from the
+/// run's sample `from` on, the last `fade` of them faded out.
+pub(crate) struct PlacedNote {
+    pub(crate) layer: usize,
+    pub(crate) from: i64,
+    pub(crate) count: i64,
+    pub(crate) fade: i64,
+}
+
+/// The rules of a run applied: what is rendered, and where each note is
+/// placed, in the notes' order.
+pub(crate) struct OrganPlan {
+    pub(crate) layers: Vec<OrganLayer>,
+    pub(crate) notes: Vec<PlacedNote>,
+}
+
+/// How long a note that sounds for `sounds` is rendered: at least
+/// [`NOTE_LENGTH`], a longer one in whole seconds, at most 20 s.
+pub(crate) fn render_length(sounds: Micros) -> Micros {
+    if sounds <= NOTE_LENGTH {
+        NOTE_LENGTH
+    } else {
+        whole_seconds(sounds)
+    }
+}
+
+/// The rules of a run of `notes`, in order, joined by `touch`, at
+/// `rate`: when each stops; each pitch and seed rendered once, as long as
+/// its longest note sounds up to `until`; each note placed up to the
+/// run's `length`.
+pub(crate) fn plan(
+    notes: &[OrganNote],
+    length: Micros,
+    until: Micros,
+    touch: OrganTouch,
+    rate: u32,
+) -> OrganPlan {
+    let unit = unit_of_value(notes.iter().map(|note| note.length));
+    let ends: Vec<Micros> = (0..notes.len())
+        .map(|k| end_of(notes, k, unit, touch))
+        .collect();
+    let mut layers: Vec<OrganLayer> = Vec::new();
+    let mut of_note = Vec::with_capacity(notes.len());
+    for (k, note) in notes.iter().enumerate() {
+        let sounds = Micros(ends[k].min(until).0 - note.start.0);
+        let found = layers
+            .iter()
+            .position(|l| l.pressed.bits() == note.pressed.bits() && l.seed == note.seed);
+        let index = match found {
+            Some(index) => {
+                if sounds > layers[index].length {
+                    layers[index].length = sounds;
+                }
+                index
+            }
+            None => {
+                layers.push(OrganLayer {
+                    pressed: note.pressed,
+                    seed: note.seed,
+                    length: sounds,
+                });
+                layers.len() - 1
+            }
+        };
+        of_note.push(index);
+    }
+    for layer in &mut layers {
+        layer.length = render_length(layer.length);
+    }
+    let total = samples_for(length, rate);
+    let fade = samples_for(RINGS_ON, rate);
+    let notes = notes
+        .iter()
+        .enumerate()
+        .map(|(k, note)| {
+            let layer = of_note[k];
+            let from = samples_for(note.start, rate);
+            let to = total.min(samples_for(ends[k], rate));
+            let count = (to - from)
+                .max(0)
+                .min(samples_for(layers[layer].length, rate));
+            PlacedNote {
+                layer,
+                from,
+                count,
+                fade: fade.min(count),
+            }
+        })
+        .collect();
+    OrganPlan { layers, notes }
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, its
@@ -64,133 +167,100 @@ pub(crate) fn render(
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    let mut events = Vec::new();
+    let mut notes = Vec::new();
     let mut at = Micros(0);
     for step in steps {
-        let (pressed, length) = match step {
-            Step::Note(note) => (
-                Some(Pressed {
-                    hz: note.hz,
-                    key: key_of(note.hz, note.key),
-                }),
-                note.length,
-            ),
-            Step::Rest(length) => (None, *length),
+        let length = match step {
+            Step::Note(note) => {
+                notes.push(OrganNote {
+                    pressed: Pressed {
+                        hz: note.hz,
+                        key: key_of(note.hz, note.key),
+                    },
+                    seed,
+                    start: at,
+                    length: note.length,
+                });
+                note.length
+            }
+            Step::Rest(length) => *length,
         };
-        events.push(Event {
-            pressed,
-            start: at,
-            length,
-        });
         at = Micros(at.0 + length.0);
     }
     let total = samples_for(at, rate) as usize;
     let start = out.len();
     out.resize(start + total, 0.0);
-    if events.iter().all(|event| event.pressed.is_none()) {
+    if notes.is_empty() {
         return total;
     }
-    let unit = unit_of_value(
-        events
-            .iter()
-            .filter(|event| event.pressed.is_some())
-            .map(|event| event.length),
-    );
-    let ends: Vec<Micros> = (0..events.len())
-        .map(|k| end_of(&events, k, at, unit, touch))
-        .collect();
-    let mut longest: Vec<(Pressed, Micros)> = Vec::new();
-    for (k, event) in events.iter().enumerate() {
-        let Some(pressed) = event.pressed else {
-            continue;
-        };
-        let sounds = Micros(ends[k].0 - event.start.0);
-        match longest
-            .iter_mut()
-            .find(|(at, _)| at.bits() == pressed.bits())
-        {
-            Some((_, before)) => {
-                if sounds > *before {
-                    *before = sounds;
-                }
-            }
-            None => longest.push((pressed, sounds)),
-        }
-    }
-    let layers: Vec<(Pressed, Vec<f32>)> = longest
+    let planned = plan(&notes, at, Micros(i64::MAX), touch, rate);
+    let layers: Vec<Vec<f32>> = planned
+        .layers
         .iter()
-        .map(|&(pressed, sounds)| {
-            let length = if sounds <= NOTE_LENGTH {
-                NOTE_LENGTH
-            } else {
-                whole_seconds(sounds)
-            };
+        .map(|layer| {
             let mut samples = Vec::new();
             // parity: 42
             render_note(
                 stops,
                 registration,
-                pressed.hz,
-                pressed.key,
-                length,
-                seed,
+                layer.pressed.hz,
+                layer.pressed.key,
+                layer.length,
+                layer.seed,
                 rate,
                 scratch,
                 &mut samples,
             );
-            (pressed, samples)
+            samples
         })
         .collect();
     let mix = &mut out[start..];
-    let fade = samples_for(RINGS_ON, rate);
-    for (k, event) in events.iter().enumerate() {
-        let Some(pressed) = event.pressed else {
-            continue;
-        };
-        let samples = &layers
-            .iter()
-            .find(|(at, _)| at.bits() == pressed.bits())
-            .expect("rendered")
-            .1;
-        let from = samples_for(event.start, rate);
-        let to = (total as i64).min(samples_for(ends[k], rate));
-        let count = (to - from).max(0).min(samples.len() as i64);
-        place(mix, samples, 0, from, count, fade.min(count), 1.0, None);
+    for note in &planned.notes {
+        let samples = &layers[note.layer];
+        let count = note.count.min(samples.len() as i64);
+        place(
+            mix,
+            samples,
+            0,
+            note.from,
+            count,
+            note.fade.min(count),
+            1.0,
+            None,
+        );
     }
     hold_peak(mix);
     total
 }
 
-/// When the note at `k` of `events`, a run `length` long of the unit of
-/// value `unit`, stops with `touch`.
-fn end_of(events: &[Event], k: usize, length: Micros, unit: Micros, touch: OrganTouch) -> Micros {
-    let legato = legato_end(events, k, length, unit);
+/// When the note at `k` of `notes`, of the unit of value `unit`, stops
+/// with `touch`.
+fn end_of(notes: &[OrganNote], k: usize, unit: Micros, touch: OrganTouch) -> Micros {
+    let legato = legato_end(notes, k, unit);
     match touch {
         OrganTouch::Detached => {
-            let event = &events[k];
+            let note = &notes[k];
             // parity: 6
-            let held = Micros(event.start.0 + event.length.times(DETACHED_SHARE).0);
+            let held = Micros(note.start.0 + note.length.times(DETACHED_SHARE).0);
             held.min(legato)
         }
         _ => legato,
     }
 }
 
-/// When the note at `k` of `events` stops legato: at the run's end if
-/// last; before a repeat of its pitch by [`repeat_gap`]; [`RINGS_ON`] into
-/// a note of another pitch; at its end before a rest.
-fn legato_end(events: &[Event], k: usize, length: Micros, unit: Micros) -> Micros {
-    if k == events.len() - 1 {
-        return length;
-    }
-    let event = &events[k];
-    let end = Micros(event.start.0 + event.length.0);
-    match events[k + 1].pressed {
-        Some(next) if Some(next) == event.pressed => {
-            Micros(end.0 - repeat_gap(event.length, unit).0)
+/// When the note at `k` of `notes` stops legato: before a repeat of its
+/// pitch right after it by [`repeat_gap`]; [`RINGS_ON`] into a note of
+/// another pitch right after it; else, before a rest and as the last, at
+/// its end.
+fn legato_end(notes: &[OrganNote], k: usize, unit: Micros) -> Micros {
+    let note = &notes[k];
+    let end = Micros(note.start.0 + note.length.0);
+    match notes.get(k + 1) {
+        Some(next) if next.start == end && next.pressed == note.pressed => {
+            Micros(end.0 - repeat_gap(note.length, unit).0)
         }
-        Some(_) => Micros(end.0 + RINGS_ON.0),
-        None => end,
+        Some(next) if next.start == end => Micros(end.0 + RINGS_ON.0),
+        _ => end,
     }
 }
 
