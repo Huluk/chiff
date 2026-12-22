@@ -217,7 +217,7 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   instrument other than the voice, and for now `Phone::Hum` on a
   voice's step, or a vowel on a step of a voice that hums;
 - `Release`: a `Sound::Release` on an instrument without one, for now
-  any but the harpsichord (a track of `NoteEnd::Release` is not refused:
+  any but the harpsichord and the piano (a track of `NoteEnd::Release` is not refused:
   its notes fade there).
 
 - `Harmony`: a track of that style on the claves, the metronome or

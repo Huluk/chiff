@@ -3,14 +3,11 @@
 
 use super::body::{THUD, direct, swell_in};
 use super::{PEAK, RELEASE, SWELLS, Strings};
-use crate::math;
 use crate::renderer::Scratch;
-use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::body::Burst;
 use crate::synth::curve::{Curve, curve_at, duration_at};
-use crate::synth::let_go::Ringing;
-use crate::synth::loudness::note_loudness_gain_of;
-use crate::synth::{TAPS, double_rate, rise};
+use crate::synth::let_go::{Level, Ringing, damping};
+use crate::synth::{TAPS, double_rate};
 use crate::time::{Micros, samples_for};
 
 /// Seconds in which the damped strings fall by 1/e: the medians by region
@@ -114,15 +111,12 @@ fn sound_from(
     out: &mut Vec<f32>,
 ) -> usize {
     let strings = Strings::of(hz, sample_rate);
-    let (mut note, thud) = strings.plucked(hz, sample_rate, LEVELLED, seed);
+    let (note, thud) = strings.plucked(hz, sample_rate, LEVELLED, seed);
     let jacks = JACKS.map(|(burst, level)| {
         let seed = seed ^ JACK_SEED ^ burst.lowest.to_bits();
         burst.noise(&note, hz, seed, sample_rate, level)
     });
-    let mut levelled = Vec::new();
-    finish_tone(&mut note, sample_rate, RELEASE, PEAK, &mut levelled);
-    let to_peak = peak_gain(&note, PEAK);
-    let to_loudness = note_loudness_gain_of(&levelled, sample_rate, &mut scratch.values);
+    let level = Level::of(note, sample_rate, RELEASE, PEAK, scratch);
 
     let count = samples_for(length(hz), sample_rate) as usize;
     let at = samples_for(held, sample_rate) as usize;
@@ -142,17 +136,7 @@ fn sound_from(
         }
     }
     let fade = samples_for(FADE, sample_rate) as usize;
-    out.extend(sound.iter().enumerate().map(|(i, &value)| {
-        let left = count - 1 - i;
-        let fading = if left < fade {
-            rise(left as f64 / fade as f64)
-        } else {
-            1.0
-        };
-        // Rounded as the note is.
-        let peaked = (value * fading * to_peak) as f32;
-        (f64::from(peaked) * to_loudness) as f32
-    }));
+    level.finish(&sound, fade, out);
     count
 }
 
@@ -173,10 +157,9 @@ fn ringing_on(
     let damped = at.div_ceil(times) + TAPS;
     let from = (at / times).saturating_sub(samples_for(BEFORE, rate) as usize);
     let length = (at + count).div_ceil(times) + TAPS - from;
-    let damping = |rate: u32| math::exp(-1.0 / (seconds * f64::from(rate)));
 
     let low = Ringing::of(&strings.low, rate);
-    let force = low.force(from, length, damped, damping(rate));
+    let force = low.force(from, length, damped, damping(seconds, rate));
     let states = if from == 0 {
         Vec::new()
     } else {
@@ -190,7 +173,7 @@ fn ringing_on(
         times * from,
         times * length,
         times * damped,
-        damping(sample_rate),
+        damping(seconds, sample_rate),
     );
     for (value, &high) in sound.iter_mut().zip(&direct(sample_rate).radiate(&high)) {
         *value += high;

@@ -16,7 +16,8 @@ pub enum Sound {
     /// One hit of a percussion instrument (claves, metronome).
     Hit(Hit),
     /// What sounds of a note from its length on, when it is let go there:
-    /// its strings damped, its jacks falling back (harpsichord). It goes
+    /// its strings damped, its jacks or its action falling back (harpsichord,
+    /// piano). It goes
     /// on from the very sample at which the same note, held longer, stands
     /// at that length, at that note's level (rendered for 580 ms or more),
     /// so the two follow each other without a crossfade. At most

@@ -380,7 +380,8 @@ The rules of this version:
 - `NoteEnd::Fade` (the default): in the plain fades of the rules above.
 - `NoteEnd::Release`: as the instrument lets them go, where it has a
   release (`Capability::Release`): for now the
-  [harpsichord](instruments/harpsichord.md#release). On any other
+  [harpsichord](instruments/harpsichord.md#release) and the
+  [piano](instruments/piano.md#release). On any other
   instrument the plan is the one of `NoteEnd::Fade`.
 
 With `NoteEnd::Release` each note has two placements: the held note, its
@@ -403,9 +404,10 @@ crossfade and the mix formula stays as it is.
 - Two more keep it: a note held over 19.92 s, and one sounding to the end
   of the track's fade-out. A release that would sound past that end is
   cut there.
-- A release rings for at most `MAX_RELEASE`, 800 ms (the harpsichord's
-  400 ms, in the bass up to 754 ms), so a plan ends at most 800 ms after
-  its last note is let go.
+- A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
+  2 s after its last note is let go. Only the piano's keys above D♯6,
+  which have no damper, ring that long; its others 300 ms, in the bass up
+  to 406 ms, the harpsichord's 400 ms, in the bass up to 754 ms.
 - Held clips keep their ids and are shared as before, also with a track
   of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
   for its kind and the time held (`-l400000`): notes of one pitch and
