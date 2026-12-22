@@ -7,7 +7,7 @@ use crate::sound::Step;
 use crate::synth::run::{hold_peak, place, whole_seconds};
 use crate::time::{Micros, samples_for};
 
-use super::{OrganStops, OrganTouch, Registration, render_note};
+use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
 
 /// How long a note sounds on past where the next, of another pitch, starts,
 /// fading out over that time, as a pipe speaks on after its key.
@@ -29,11 +29,25 @@ const SAME_VALUE: Micros = Micros(1000);
 // parity: 72
 const NOTE_LENGTH: Micros = Micros(1_500_000);
 
-/// A step of a run: a note at `hz`, or a rest, from `start` for `length`.
+/// A step of a run: a note pressed, or a rest, from `start` for `length`.
 struct Event {
-    hz: Option<f64>,
+    pressed: Option<Pressed>,
     start: Micros,
     length: Micros,
+}
+
+/// A note's pitch, `hz`, and the place its data by key is read at,
+/// `key`; notes equal in both are one pitch, rendered once.
+#[derive(Clone, Copy, PartialEq)]
+struct Pressed {
+    hz: f64,
+    key: f64,
+}
+
+impl Pressed {
+    fn bits(self) -> (u64, u64) {
+        (self.hz.to_bits(), self.key.to_bits())
+    }
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, its
@@ -53,12 +67,18 @@ pub(crate) fn render(
     let mut events = Vec::new();
     let mut at = Micros(0);
     for step in steps {
-        let (hz, length) = match step {
-            Step::Note(note) => (Some(note.hz), note.length),
+        let (pressed, length) = match step {
+            Step::Note(note) => (
+                Some(Pressed {
+                    hz: note.hz,
+                    key: key_of(note.hz),
+                }),
+                note.length,
+            ),
             Step::Rest(length) => (None, *length),
         };
         events.push(Event {
-            hz,
+            pressed,
             start: at,
             length,
         });
@@ -67,34 +87,39 @@ pub(crate) fn render(
     let total = samples_for(at, rate) as usize;
     let start = out.len();
     out.resize(start + total, 0.0);
-    if events.iter().all(|event| event.hz.is_none()) {
+    if events.iter().all(|event| event.pressed.is_none()) {
         return total;
     }
     let unit = unit_of_value(
         events
             .iter()
-            .filter(|event| event.hz.is_some())
+            .filter(|event| event.pressed.is_some())
             .map(|event| event.length),
     );
     let ends: Vec<Micros> = (0..events.len())
         .map(|k| end_of(&events, k, at, unit, touch))
         .collect();
-    let mut longest: Vec<(u64, Micros)> = Vec::new();
+    let mut longest: Vec<(Pressed, Micros)> = Vec::new();
     for (k, event) in events.iter().enumerate() {
-        let Some(hz) = event.hz else { continue };
+        let Some(pressed) = event.pressed else {
+            continue;
+        };
         let sounds = Micros(ends[k].0 - event.start.0);
-        match longest.iter_mut().find(|(at, _)| *at == hz.to_bits()) {
+        match longest
+            .iter_mut()
+            .find(|(at, _)| at.bits() == pressed.bits())
+        {
             Some((_, before)) => {
                 if sounds > *before {
                     *before = sounds;
                 }
             }
-            None => longest.push((hz.to_bits(), sounds)),
+            None => longest.push((pressed, sounds)),
         }
     }
-    let layers: Vec<(u64, Vec<f32>)> = longest
+    let layers: Vec<(Pressed, Vec<f32>)> = longest
         .iter()
-        .map(|&(bits, sounds)| {
+        .map(|&(pressed, sounds)| {
             let length = if sounds <= NOTE_LENGTH {
                 NOTE_LENGTH
             } else {
@@ -105,23 +130,26 @@ pub(crate) fn render(
             render_note(
                 stops,
                 registration,
-                f64::from_bits(bits),
+                pressed.hz,
+                pressed.key,
                 length,
                 seed,
                 rate,
                 scratch,
                 &mut samples,
             );
-            (bits, samples)
+            (pressed, samples)
         })
         .collect();
     let mix = &mut out[start..];
     let fade = samples_for(RINGS_ON, rate);
     for (k, event) in events.iter().enumerate() {
-        let Some(hz) = event.hz else { continue };
+        let Some(pressed) = event.pressed else {
+            continue;
+        };
         let samples = &layers
             .iter()
-            .find(|(bits, _)| *bits == hz.to_bits())
+            .find(|(at, _)| at.bits() == pressed.bits())
             .expect("rendered")
             .1;
         let from = samples_for(event.start, rate);
@@ -157,8 +185,10 @@ fn legato_end(events: &[Event], k: usize, length: Micros, unit: Micros) -> Micro
     }
     let event = &events[k];
     let end = Micros(event.start.0 + event.length.0);
-    match events[k + 1].hz {
-        Some(next) if Some(next) == event.hz => Micros(end.0 - repeat_gap(event.length, unit).0),
+    match events[k + 1].pressed {
+        Some(next) if Some(next) == event.pressed => {
+            Micros(end.0 - repeat_gap(event.length, unit).0)
+        }
         Some(_) => Micros(end.0 + RINGS_ON.0),
         None => end,
     }

@@ -278,7 +278,7 @@ impl Default for Registration {
 
 /// `hz`'s place on the MIDI axis, a pitch whose key lies outside
 /// [`Organ::COMPASS`] at its edge key.
-fn key_of(hz: f64) -> f64 {
+pub(crate) fn key_of(hz: f64) -> f64 {
     let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
     let note = note_of(hz);
     if note < f64::from(low) - 0.5 {
@@ -311,7 +311,8 @@ fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
     }
 }
 
-/// Appends the note of `registration`, not empty, at `hz`,
+/// Appends the note of `registration`, not empty, at `hz`, its data by
+/// key read at `key`, a place on the MIDI axis in [`Organ::COMPASS`],
 /// `length` long, at `rate`, to `out` at note loudness; returns how many
 /// samples it appended. The first rank of the longest footage sounds the
 /// pitch exactly, the others 1 to 2 cents off it, at a phase of their own,
@@ -324,6 +325,7 @@ pub(crate) fn render_note(
     stops: &OrganStops,
     registration: Registration,
     hz: f64,
+    key: f64,
     length: Micros,
     seed: i64,
     rate: u32,
@@ -332,7 +334,6 @@ pub(crate) fn render_note(
 ) -> usize {
     let frequency = hz;
     let rate_hz = f64::from(rate);
-    let key = key_of(frequency);
     // parity: 4
     let note = seed_of(frequency);
     // parity: 70
