@@ -99,9 +99,13 @@ pub enum Error {
     /// A metric weight outside 0 to 1.
     InvalidWeight { weight: f64, at: usize },
     /// An event the track's style does not take: more than one event
-    /// in [`crate::Style::Single`]; a chord in a melody, or a note there
-    /// that starts before the one before it ends.
+    /// in [`crate::Style::Single`]; a chord in a melody or a part, a note
+    /// of a melody that starts before the one before it ends, or a note of
+    /// a part that starts within 30 ms (scaled) of the one before.
     InvalidEvent { at: usize },
+    /// A track's time scale not finite or not above 0, in a style that
+    /// uses it ([`crate::Style::Part`]).
+    InvalidTimeScale { time_scale: f64 },
 }
 
 /// A set of measured data from a data package.
@@ -175,6 +179,7 @@ impl fmt::Display for Error {
                 write!(f, "weight {weight} not in 0..=1 at {at}")
             }
             Error::InvalidEvent { at } => write!(f, "event at {at} not taken by the style"),
+            Error::InvalidTimeScale { time_scale } => write!(f, "invalid time scale {time_scale}"),
         }
     }
 }

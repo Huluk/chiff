@@ -5,6 +5,8 @@
 //! its start going on as the note of its own attack, a slurred note
 //! crossfading from the one before.
 
+use std::collections::BTreeMap;
+
 use crate::math::{self, note_of};
 use crate::pitch;
 use crate::signal::peak_of;
@@ -49,6 +51,80 @@ const SLUR_CROSSFADE_SHARE: f64 = 0.4;
 
 /// How long a note fades out where the next begins.
 const SEQUENCE_RELEASE: Micros = Micros(50_000);
+
+/// How long a note of a part fades out at least where its release ends
+/// at the start of the next (Tontreffer's `lineCrossfade`).
+const LINE_CROSSFADE: Micros = Micros(10_000);
+
+/// How a line's notes are parted and joined: as a run or a melody, one
+/// after another, a rest parting them; or as a part, as written
+/// (Tontreffer's `TrackRequest`), each sounding its release past its end
+/// up to the next start, a note at most `touching` after the one before
+/// slurred to it and one less than `gap` after it following it closely.
+#[derive(Clone, Copy)]
+pub(crate) enum Phrasing {
+    Sequence,
+    Part { touching: Micros, gap: Micros },
+}
+
+impl Phrasing {
+    fn touching(self) -> Micros {
+        match self {
+            Phrasing::Sequence => Micros(0),
+            Phrasing::Part { touching, .. } => touching,
+        }
+    }
+
+    fn closely(self, before: &LineNote, next: &LineNote) -> bool {
+        match self {
+            Phrasing::Sequence => next.start == before.end(),
+            Phrasing::Part { gap, .. } => next.start.0 - before.end().0 < gap.0,
+        }
+    }
+
+    /// Where each of `notes` stops and how long it fades out there, but for
+    /// slurs.
+    fn ends(self, notes: &[LineNote]) -> Vec<(Micros, Micros)> {
+        let Phrasing::Part { .. } = self else {
+            return notes.iter().map(|n| (n.end(), SEQUENCE_RELEASE)).collect();
+        };
+        let mut starts: Vec<Micros> = notes.iter().map(|n| n.start).collect();
+        starts.sort();
+        let mut ends: Vec<(Micros, Micros)> = notes
+            .iter()
+            .map(|n| {
+                let written = n.end();
+                let released = Micros(written.0.saturating_add(SEQUENCE_RELEASE.0));
+                let next = starts.get(starts.partition_point(|&s| s < written));
+                let end = next.filter(|&&s| s < released).map_or(released, |&s| s);
+                let sounds = Micros(end.0 - written.0);
+                let fade = if sounds >= SEQUENCE_RELEASE {
+                    SEQUENCE_RELEASE
+                } else {
+                    sounds.max(LINE_CROSSFADE)
+                };
+                (end, fade)
+            })
+            .collect();
+        let mut last = BTreeMap::new();
+        for (k, note) in notes.iter().enumerate() {
+            if let Some(before) = last.insert(note.hz.to_bits(), k)
+                && note.start <= ends[before].0
+            {
+                ends[before] = (note.start, SEQUENCE_RELEASE);
+            }
+        }
+        ends
+    }
+
+    /// How long a line of notes ending at `end` sounds.
+    pub(crate) fn length(self, end: Micros) -> Micros {
+        match self {
+            Phrasing::Sequence => end,
+            Phrasing::Part { .. } => Micros(end.0.saturating_add(SEQUENCE_RELEASE.0)),
+        }
+    }
+}
 
 /// The longest a note of its own attack is rendered.
 // parity: 40
@@ -125,6 +201,7 @@ pub(crate) struct RunPlan {
 
 pub(crate) fn plan(
     notes: &[LineNote],
+    phrasing: Phrasing,
     total: i64,
     until: Micros,
     articulation: &Articulation,
@@ -135,7 +212,15 @@ pub(crate) fn plan(
         .map(|k| match notes[k].join {
             Join::Slur => true,
             Join::Onset(_) => false,
-            _ => k > 0 && slurs(&notes[k - 1], &notes[k], articulation.slur_limit),
+            _ => {
+                k > 0
+                    && slurs(
+                        &notes[k - 1],
+                        &notes[k],
+                        articulation.slur_limit,
+                        phrasing.touching(),
+                    )
+            }
         })
         .collect();
     let shares: Vec<f64> = (0..notes.len())
@@ -145,7 +230,7 @@ pub(crate) fn plan(
                 Join::Onset(Onset::Tongued { attack_fraction }) => attack_fraction,
                 Join::Onset(_) => 1.0,
                 _ => {
-                    let closely = k > 0 && note.start == notes[k - 1].end() && !slurred[k];
+                    let closely = k > 0 && phrasing.closely(&notes[k - 1], note) && !slurred[k];
                     tongued_share(note.length, attack_at(note.hz), closely, articulation)
                 }
             }
@@ -155,6 +240,7 @@ pub(crate) fn plan(
         .map(|k| slurred[k].then(|| slur_join(&notes[k - 1], &notes[k], articulation)))
         .collect();
     let joined = |k: usize| (joins[k], joins.get(k + 1).copied().flatten());
+    let ends = phrasing.ends(notes);
     let entry = |k: usize| {
         let (hz, share) = (notes[k].hz, shares[k]);
         let held = attack_at(hz).times(share);
@@ -167,7 +253,7 @@ pub(crate) fn plan(
             let (from, within) = entry(k);
             from.0 + within.0
         });
-        let to = then.map_or(notes[k].end(), |join| join.out_to).min(until);
+        let to = then.map_or(ends[k].0, |join| join.out_to).min(until);
         let from = into.map_or(notes[k].start, |join| join.in_from);
         Micros(to.0.saturating_sub(from.0).max(0) + read)
     };
@@ -231,7 +317,6 @@ pub(crate) fn plan(
     }
 
     let samples = |time: Micros| (i128::from(time.0) * i128::from(rate) / 1_000_000) as i64;
-    let fade = samples(SEQUENCE_RELEASE);
     let notes = notes
         .iter()
         .enumerate()
@@ -244,10 +329,10 @@ pub(crate) fn plan(
                 layer,
                 own,
                 from: samples(into.map_or(note.start, |join| join.in_from)),
-                to: total.min(samples(then.map_or(note.end(), |join| join.out_to))),
+                to: total.min(samples(then.map_or(ends[k].0, |join| join.out_to))),
                 entry: into.map(|_| (samples(held), samples(within))),
                 glide: into.map(|join| samples(Micros(join.in_to.0 - join.in_from.0))),
-                fade: then.map_or(fade, |join| {
+                fade: then.map_or(samples(ends[k].1), |join| {
                     samples(Micros(join.out_to.0 - join.out_from.0))
                 }),
                 sounds: sounds(k),
@@ -293,7 +378,15 @@ pub(crate) fn render(
     if notes.is_empty() {
         return total;
     }
-    let plan = plan(&notes, total as i64, at, articulation, rate, attack_at);
+    let plan = plan(
+        &notes,
+        Phrasing::Sequence,
+        total as i64,
+        at,
+        articulation,
+        rate,
+        attack_at,
+    );
     let rendered: Vec<Vec<f32>> = plan
         .layers
         .iter()
@@ -371,12 +464,12 @@ pub(crate) fn hold_peak(mix: &mut [f32]) {
 }
 
 /// Whether `next` joins `before` in a slur where neither says: of
-/// another pitch, starting where `before` ends (no rest between), and
-/// either shorter than `limit`.
-fn slurs(before: &LineNote, next: &LineNote, limit: Micros) -> bool {
+/// another pitch, starting after its start and at most `touching` after
+/// its end, and either shorter than `limit`.
+fn slurs(before: &LineNote, next: &LineNote, limit: Micros, touching: Micros) -> bool {
     before.hz != next.hz
         && next.start > before.start
-        && next.start == before.end()
+        && next.start.0 - before.end().0 <= touching.0
         && (before.length < limit || next.length < limit)
 }
 

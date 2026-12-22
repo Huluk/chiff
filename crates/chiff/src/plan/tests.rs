@@ -652,6 +652,28 @@ fn refuses_parts_in_order() {
             unsupported(InstrumentKind::Flute, Capability::Slur),
         ),
         (
+            track(piano(), Style::Part, vec![]),
+            unsupported(InstrumentKind::Piano, Capability::Part),
+        ),
+        (
+            track(
+                Instrument::Clarinet(Clarinet::default()),
+                Style::Part,
+                vec![note(72, 0, 100), note(74, 40, 100)],
+            )
+            .time_scale(2.0),
+            Error::InvalidEvent { at: 1 },
+        ),
+        (
+            track(
+                Instrument::Clarinet(Clarinet::default()),
+                Style::Part,
+                vec![],
+            )
+            .time_scale(0.0),
+            Error::InvalidTimeScale { time_scale: 0.0 },
+        ),
+        (
             pn(key(200).gain_db(48.5)),
             Error::InvalidGain {
                 gain_db: 48.5,

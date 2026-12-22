@@ -30,8 +30,9 @@ pub struct Track {
     pub variation: Variation,
     /// Finite and at most 48 dB.
     pub gain_db: f64,
-    /// How fast the track is played against its written times; unused in
-    /// this version.
+    /// How fast the track is played against its written times, for the
+    /// rules that count in written time (1: as written, 0.5: twice as
+    /// fast); used by [`Style::Part`] alone.
     pub time_scale: f64,
     /// Where the unit of value is counted anew.
     pub sections: Vec<Micros>,
@@ -74,7 +75,9 @@ impl Track {
 
     /// How fast the track is played against its written times, for the
     /// rules that count in written time (1: as written, 0.5: twice as
-    /// fast). No style of this version uses it.
+    /// fast): in [`Style::Part`], its gaps and chord window are
+    /// multiplied by it, its slur limit and release are not. Finite and
+    /// above 0 there ([`crate::Error::InvalidTimeScale`] otherwise).
     pub fn time_scale(self, time_scale: f64) -> Track {
         Track { time_scale, ..self }
     }
@@ -113,6 +116,18 @@ pub enum Style {
     /// on the harpsichord by time: a downbeat late, weak beats held
     /// short (see `doc/planner.md`); none on the organ.
     Melody,
+    /// One line of notes as written, a part of a song (Tontreffer's
+    /// `TrackRequest` of one line), on the flute and the clarinet in this
+    /// version ([`crate::Capability::Part`]): a note sounds its release
+    /// (50 ms) past its end, up to the next start, there fading out over
+    /// the time to it, at least 10 ms; it is slurred as in a melody also
+    /// across a gap of up to 15 ms, and follows the one before closely
+    /// across a rest under 250 ms. Notes may overlap; one starting within
+    /// 30 ms of the one before is an [`crate::Error::InvalidEvent`] (a
+    /// chord, `Style::Harmony`'s). The gaps and that window count in
+    /// written time ([`Track::time_scale`]); weights accent as in a
+    /// melody (see `doc/planner.md`).
+    Part,
     /// Overlapping notes grouped into chords, a lead over the others. Not
     /// planned by this version ([`crate::Capability::Harmony`]).
     Harmony(Lead),
@@ -179,8 +194,8 @@ impl TrackNote {
         TrackNote { gain_db, ..self }
     }
 
-    /// From 0 to 1: in a melody, its accent (0.3, a beat: none), see
-    /// [`Style::Melody`]; other styles ignore it.
+    /// From 0 to 1: in a melody or a part, its accent (0.3, a beat:
+    /// none), see [`Style::Melody`]; other styles ignore it.
     pub fn weight(self, weight: f64) -> TrackNote {
         TrackNote { weight, ..self }
     }

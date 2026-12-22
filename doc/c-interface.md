@@ -333,7 +333,7 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "gain_db"?: number = 0, "time_scale"?: number = 1,
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null}
-style      = "single" | "melody" | "strums"
+style      = "single" | "melody" | "part" | "strums"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
 event      = {"note": {"pitch": pitch, "start": micros, "length": micros,

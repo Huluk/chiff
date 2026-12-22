@@ -83,11 +83,11 @@ fn plans_and_mixes_as_tontreffer() {
             .a4(double(head[3]));
         let mut body = Vec::new();
         while let Some(line) =
-            lines.next_if(|line| !["strum", "note", "chord", "melody", "fade"].contains(&line[0]))
+            lines.next_if(|line| !["strum", "note", "chord", "melody", "part"].contains(&line[0]))
         {
             body.push(line);
         }
-        if ["melody", "fade"].contains(&head[0]) {
+        if ["melody", "part"].contains(&head[0]) {
             continue;
         }
         let clips: Vec<_> = body.iter().filter(|l| l[0] == "layer").collect();
@@ -199,19 +199,22 @@ fn melody_instrument(name: &str) -> Instrument {
 }
 
 /// Against Tontreffer's `SequenceRequest` of the built-in songs' phrases,
-/// fast and slow, and a part fading out: each note's layer, by Hz and
-/// attack share, and where, how long and how loud it sounds, its entry
-/// and its glides.
+/// fast and slow, and of notes after a rest, and its `TrackRequest` of
+/// parts, of the songs and of gaps, repeats, overlaps and slurs, at three
+/// speeds and fading out: each note's layer, by Hz and attack share, and
+/// where, how long and how loud it sounds, where it is read from and its
+/// glides.
 #[test]
 fn plans_melodies_as_tontreffer() {
+    let heads = ["melody", "part"];
     let mut lines = fields(PLANNER)
-        .skip_while(|line| !["melody", "fade"].contains(&line[0]))
+        .skip_while(|line| !heads.contains(&line[0]))
         .peekable();
     let mut cases = 0;
     while let Some(head) = lines.next() {
         let name = format!("{} {}", head[0], head[1]);
         let mut body = Vec::new();
-        while let Some(line) = lines.next_if(|line| !["melody", "fade"].contains(&line[0])) {
+        while let Some(line) = lines.next_if(|line| !heads.contains(&line[0])) {
             body.push(line);
         }
         let events = body
@@ -223,34 +226,28 @@ fn plans_melodies_as_tontreffer() {
                 Event::Note(note.weight(double(l[4])))
             })
             .collect();
-        let mut track = Track::new(melody_instrument(head[4]), Style::Melody, events);
-        if head[0] == "fade" {
-            track = track.fade_out_at(Micros(int(head[5])));
+        let instrument = match melody_instrument(head[4]) {
+            Instrument::Flute(flute) => {
+                Instrument::Flute(flute.vibrato(head[7].parse::<f64>().unwrap() / 70.0))
+            }
+            other => other,
+        };
+        let part = head[0] == "part";
+        let style = if part { Style::Part } else { Style::Melody };
+        let mut track = Track::new(instrument, style, events);
+        if part {
+            track = track.time_scale(f64::from_bits(u64::from_str_radix(head[8], 16).unwrap()));
+            if head[9] != "-" {
+                track = track.fade_out_at(Micros(int(head[9])));
+            }
         }
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
             .a4(double(head[3]));
         let plan = session.plan(&track).unwrap();
         let placements = plan.placements();
-        if head[0] == "fade" {
-            let faded = &body.last().unwrap();
-            let fade = plan.fade_out().unwrap();
-            let mut starts: Vec<_> = placements.iter().map(|p| p.at).collect();
-            starts.dedup();
-            let last = placements.iter().map(|p| p.at + p.count as u64).max();
-            assert_eq!(
-                (fade.from, fade.over, plan.samples(), starts.len()),
-                (
-                    int(faded[1]) as u64,
-                    int(faded[2]) as u64,
-                    int(faded[3]) as u64,
-                    int(faded[4]) as usize
-                ),
-                "{name}"
-            );
-            assert_eq!(last, Some(int(faded[5]) as u64), "{name}");
-            cases += 1;
-            continue;
+        if let Some(ends) = body.iter().find(|l| l[0] == "ends") {
+            assert_eq!(plan.samples(), int(ends[1]) as u64, "{name}: length");
         }
         let layer = |hz: f64, share: f64| (hz.to_bits(), share.to_bits(), hz);
         let mut want: Vec<_> = body
@@ -351,5 +348,5 @@ fn plans_melodies_as_tontreffer() {
         assert_eq!(placements.len(), places.len(), "{name}");
         cases += 1;
     }
-    assert_eq!(cases, 26);
+    assert_eq!(cases, 32);
 }
