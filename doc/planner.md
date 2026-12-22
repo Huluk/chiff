@@ -118,8 +118,9 @@ whole (the flute's vibrato, the track's gain).
 `Style::Harmony` is `Unsupported` on every instrument for now, as is
 any track on the claves or the metronome, and on the voice, as is
 `Style::Strums` on every instrument but the harp and the guitar.
-`Track::time_scale`, `Track::sections` and the events' weights are kept
-for those styles and do not change a plan yet.
+`Track::time_scale`, `Track::sections` and the weights of chords are
+kept for those styles and do not change a plan yet; a note's weight
+accents it in a melody.
 
 ## Clips and ids
 
@@ -262,6 +263,23 @@ The rules of this version:
   id holds.
 - Gains: the event's and the track's, in dB, at most 48 dB; the
   accent's boost on struck chords.
+- Accents by weight, in a melody (Tontreffer's `accentGain`): a note's
+  gain times +2 dB at weight 1 (a downbeat), +0.85 dB at 0.5, 0 dB at
+  0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by the log of the
+  weight between; on the plain tone, the piano, the harp, the guitar,
+  the flute and the clarinet. The harpsichord accents by time instead
+  (Tontreffer's agogic accents): in a melody of more than one note, or
+  of one starting after 0 (a rest before it), a note of weight 1
+  starts a sixth of its length late, at most 30 ms; from 0.5 to below
+  1 it stops at its end at the latest (no ring into the next); below
+  0.5 it is held 82 % of its length (from 0.3), 65 % (from 0.15) or
+  58 %, at least 50 ms, never longer than it would be. A melody can
+  hold no rest after its last note: one note alone at 0 starts on
+  time, where the app delays it before a rest.
+  A note's weight is 0.3 unless given: no accent on the instruments
+  that accent by loudness, held 82 % on the harpsichord. Weight 0 is
+  −2 dB, and held 58 % on the harpsichord, as in the app. The organ is
+  never accented by loudness.
 - `Variation::Same` gives every sound the track's seed;
   `Variation::PerSound` a seed from the track's seed, the sound's start
   and its pitches (SplitMix64), so a note inserted elsewhere changes no
@@ -326,9 +344,9 @@ Known limits of this version:
   melody slurs where `Join::Auto` chooses to.
 - Notes of a melody that overlap or start together are an
   `InvalidEvent`: chords and voices are `Style::Harmony`'s.
-- A melody ignores the events' weights until accents by weight come:
-  on the organ, the lean of downbeats and `OrganTouch::Articulated`,
-  which chiff does not have.
+- An organ melody ignores the events' weights: its accents are the
+  lean of downbeats and `OrganTouch::Articulated`, which chiff does not
+  have.
 - `Track::sections` do not change a melody: the organ's unit of value
   is that of the whole melody, the app's that of each section of a
   metre.
@@ -344,10 +362,9 @@ Known limits of this version:
   how long it is held: a slurred flute note held about 19.9 s may be
   capped, and so skip its slur's fade-out.
 
-Later steps: `Style::Harmony`; accents by
-weight; level 1's `Run` rendered through a plan and the formula, a step
-of its own, as it changes runs (by an ulp in their crossfades) against
-their parity with Tontreffer.
+Later steps: `Style::Harmony`; level 1's `Run` rendered through a plan
+and the formula, a step of its own, as it changes runs (by an ulp in
+their crossfades) against their parity with Tontreffer.
 
 Known deviations from the app, kept:
 

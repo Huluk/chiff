@@ -39,7 +39,8 @@ feature `tuning`: off by default, unstable and outside semver.
   its events (`track.rs`), `Tuning` and `TuningTable` with Scala
   (`tuning.rs`), `Clip` and `ClipId` (`clip.rs`), `Placement`,
   `Skip`, `Glide`, `TrackFade` (`placement.rs`), the styles' rules
-  (`rules.rs`), a melody's notes one after another (`melody.rs`); `Plan`
+  (`rules.rs`), a melody's notes one after another (`melody.rs`),
+  their accents by weight or by time (`accent.rs`); `Plan`
   in `mod.rs`; the mix formula as a reference
   (`mix.rs`, tests only).
 - `synth/`: the synthesis the models share (code moves here only once a
