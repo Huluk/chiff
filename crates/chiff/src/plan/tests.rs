@@ -1204,9 +1204,10 @@ fn sounds(plan: &crate::Plan) -> Vec<(u64, u64, u64, bool)> {
         .collect()
 }
 
-/// A melody's notes: each held unfaded to where its fade ended, its
-/// release after it, up to a new stroke of its key; the held clips keep
-/// their ids and lengths.
+/// A melody's notes: each held unfaded to its written end or to before a
+/// repeat, not into the next note nor through a rest, its release after it,
+/// up to a new stroke of its key; the held clips keep their ids and
+/// lengths.
 #[test]
 fn releases_the_notes_of_a_melody() {
     let events = vec![
@@ -1216,6 +1217,7 @@ fn releases_the_notes_of_a_melody() {
         note(62, 1500, 30),
         note(62, 1530, 500),
         note(60, 2030, 500),
+        note(64, 3000, 500),
     ];
     let track = Track::new(harpsichord(), Style::Melody, events);
     let faded = session().plan(&track).unwrap();
@@ -1229,7 +1231,8 @@ fn releases_the_notes_of_a_melody() {
             (1000, 450, 80, false),
             (1500, 22, 22, false),
             (1530, 560, 80, false),
-            (2030, 500, 80, false),
+            (2030, 1030, 80, false),
+            (3000, 500, 80, false),
         ]
     );
     let length = |key: u8| {
@@ -1240,18 +1243,20 @@ fn releases_the_notes_of_a_melody() {
     assert_eq!(
         sounds(&released),
         [
-            (0, 560, 0, false),
+            (0, 500, 0, false),
+            (500, 400, 0, true),
             (500, 450, 0, false),
-            (560, 400, 0, true),
             (950, 50, 10, true),
             (1000, 450, 0, false),
             (1450, 50, 10, true),
             // Struck again too soon: its fade stays.
             (1500, 22, 22, false),
-            (1530, 560, 0, false),
+            (1530, 500, 0, false),
+            (2030, 400, 0, true),
             (2030, 500, 0, false),
-            (2090, 400, 0, true),
             (2530, 400, 0, true),
+            (3000, 500, 0, false),
+            (3500, 400, 0, true),
         ]
     );
     let held: Vec<_> = released
@@ -1261,7 +1266,7 @@ fn releases_the_notes_of_a_melody() {
         .collect();
     assert_eq!(held, faded.clips().iter().collect::<Vec<_>>());
     // Two notes held as long share a release; none is worth keeping.
-    assert_eq!(released.clips().len(), 2 + 4);
+    assert_eq!(released.clips().len(), 3 + 4);
     for p in released.placements() {
         let clip = &released.clips()[p.clip];
         assert_eq!(clip.id().as_str().contains("-rel-"), p.release);
@@ -1273,12 +1278,13 @@ fn releases_the_notes_of_a_melody() {
         .filter(|p| !p.release)
         .collect();
     for (p, faded) in without.into_iter().zip(faded.placements()) {
-        assert_eq!((p.at, p.count, p.gain), (faded.at, faded.count, faded.gain));
+        assert_eq!((p.at, p.gain), (faded.at, faded.gain));
+        assert!(p.count <= faded.count);
     }
 }
 
-/// A harmony's notes are let go at their written ends, its block chords
-/// struck again right there keeping their fade.
+/// A harmony's notes are let go at their written ends, before a new stroke
+/// of their key earlier, also where no line leads.
 #[test]
 fn releases_the_notes_of_a_harmony_and_a_note_alone() {
     let plan = |style, events| {
@@ -1290,8 +1296,10 @@ fn releases_the_notes_of_a_harmony_and_a_note_alone() {
     assert_eq!(
         sounds(&blocks),
         [
-            (0, 580, 80, false),
-            (0, 580, 80, false),
+            (0, 450, 0, false),
+            (0, 450, 0, false),
+            (450, 50, 10, true),
+            (450, 50, 10, true),
             (500, 500, 0, false),
             (500, 500, 0, false),
             (1000, 400, 0, true),
@@ -1326,6 +1334,28 @@ fn releases_the_notes_of_a_harmony_and_a_note_alone() {
     );
 }
 
+/// A new stroke on a key ends the note before it even where its pitch is
+/// another and there is no time for a release.
+#[test]
+fn ends_a_key_struck_again_at_another_pitch() {
+    let at = |cents, start| {
+        let pitch = Pitch::Exact { key: 60, cents };
+        Event::Note(TrackNote::new(pitch, ms(start), ms(300)))
+    };
+    for style in [Style::Melody, Style::Harmony(Lead::None)] {
+        let track = Track::new(harpsichord(), style, vec![at(0.0, 0), at(20.0, 300)]);
+        let plan = session().plan(&track.note_end(NoteEnd::Release)).unwrap();
+        assert_eq!(
+            sounds(&plan),
+            [
+                (0, 300, 80, false),
+                (300, 300, 0, false),
+                (600, 400, 0, true)
+            ]
+        );
+    }
+}
+
 /// Where the track fades out, no release sounds past its end; a note held
 /// into the longest clip's coda keeps its end.
 #[test]
@@ -1341,9 +1371,9 @@ fn keeps_releases_within_the_track_and_the_longest_clip() {
     assert_eq!(
         sounds(&plan),
         [
-            (0, 1860, 0, false),
-            (1800, 200, 80, false),
-            (1860, 140, 10, true)
+            (0, 1800, 0, false),
+            (1800, 200, 10, true),
+            (1800, 200, 80, false)
         ]
     );
     assert_eq!(plan.samples(), 96_000);

@@ -106,9 +106,13 @@ pub(crate) fn plan(
             .enumerate()
             .map(|(k, _)| {
                 let (clip, placement) = one_by_one(instrument, notes, k, track_gain, rate, ends);
+                // Its key let go at its written end, not where it rings on
+                // into the next note.
+                let written = sample_at(notes[k].end(), rate).saturating_sub(placement.at);
+                let written = usize::try_from(written).unwrap_or(usize::MAX);
                 let let_go = LetGo {
                     key: notes[k].key,
-                    held: placement.count,
+                    held: placement.count.min(written),
                 };
                 Placed {
                     clip,

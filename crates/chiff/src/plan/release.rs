@@ -21,6 +21,10 @@ pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<
     let again = struck_again(&placed);
     let mut out = Vec::with_capacity(2 * placed.len());
     for (note, again) in placed.into_iter().zip(again) {
+        let note = match again {
+            Some(again) => stopped(note, again, rate),
+            None => note,
+        };
         let until = again.into_iter().chain(end).min().unwrap_or(u64::MAX);
         match release(&note, until, rate) {
             Some((held, release)) => out.extend([held, release]),
@@ -29,6 +33,18 @@ pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<
     }
     out.sort_by_key(|p| p.placement.at);
     out
+}
+
+/// `note` sounding to sample `again` at the latest, where its key is struck
+/// anew, faded out there.
+fn stopped(mut note: Placed, again: u64, rate: u32) -> Placed {
+    let p = &mut note.placement;
+    let room = usize::try_from(again.saturating_sub(p.at)).unwrap_or(usize::MAX);
+    if room < p.count {
+        let least = sample_at(RESTRUCK_FADE, rate) as usize;
+        (p.count, p.fade_out) = (room, p.fade_out.max(least).min(room));
+    }
+    note
 }
 
 /// Where the key of each of `placed`, in order of their start, is struck
