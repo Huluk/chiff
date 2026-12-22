@@ -4,6 +4,7 @@
 
 use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
 use crate::plan::mix::{self, span};
+use crate::plan::rules::as_timed;
 use crate::{
     Clarinet, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord,
     Instrument, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip, Sound, Style, Track,
@@ -239,7 +240,7 @@ fn plans_melodies_as_tontreffer() {
         let style = if part { Style::Part } else { Style::Melody };
         let mut track = Track::new(instrument, style, events);
         if part {
-            track = track.time_scale(f64::from_bits(u64::from_str_radix(head[8], 16).unwrap()));
+            track = track.tempo_factor(f64::from_bits(u64::from_str_radix(head[8], 16).unwrap()));
             if head[9] != "-" {
                 track = track.fade_out_at(Micros(int(head[9])));
             }
@@ -361,5 +362,25 @@ fn plans_melodies_as_tontreffer() {
         assert_eq!(placements.len(), places.len(), "{name}");
         cases += 1;
     }
-    assert_eq!(cases, 33);
+    assert_eq!(cases, 34);
+}
+
+/// Against Tontreffer's timing of a part's gaps and chord window
+/// (`TrackRequest`'s `_asTimed`) at tempo factors of songs and runs
+/// where dividing and multiplying by the inverse round apart: at an exact
+/// half (song 120 bpm, run 116, 250 ms), for each of 15, 30 and 250 ms
+/// either way, and at the slowest and fastest tempos.
+#[test]
+fn times_parts_as_tontreffer() {
+    let mut cases = 0;
+    for line in fields(PLANNER).filter(|line| line[0] == "timed") {
+        let factor = f64::from_bits(u64::from_str_radix(line[1], 16).unwrap());
+        assert_eq!(
+            as_timed(Micros(int(line[2])), factor),
+            Micros(int(line[3])),
+            "{line:?}"
+        );
+        cases += 1;
+    }
+    assert_eq!(cases, 8);
 }

@@ -479,7 +479,8 @@ mod tests {
     use crate::{
         CHIFF_ERROR_INVALID_A4, CHIFF_ERROR_INVALID_EVENT, CHIFF_ERROR_INVALID_GAIN,
         CHIFF_ERROR_INVALID_LENGTH, CHIFF_ERROR_INVALID_SAMPLE_RATE, CHIFF_ERROR_INVALID_START,
-        CHIFF_ERROR_INVALID_TUNING, CHIFF_ERROR_INVALID_WEIGHT, CHIFF_ERROR_UNSUPPORTED,
+        CHIFF_ERROR_INVALID_TEMPO_FACTOR, CHIFF_ERROR_INVALID_TUNING, CHIFF_ERROR_INVALID_WEIGHT,
+        CHIFF_ERROR_UNSUPPORTED,
     };
     use serde_json::Value;
 
@@ -815,6 +816,12 @@ mod tests {
                 CHIFF_ERROR_INVALID_EVENT,
                 "event at 1",
                 (1, 1),
+            ),
+            (
+                note("").replace(r#""melody","#, r#""part", "tempo_factor": 0,"#),
+                CHIFF_ERROR_INVALID_TEMPO_FACTOR,
+                "invalid tempo factor 0",
+                (1, none),
             ),
             (
                 note("").replace(r#""melody""#, r#"{"harmony": {"lead": "highest"}}"#),

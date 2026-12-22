@@ -17,7 +17,7 @@ extern "C" {
  * Results of chiff_render. 0 is success; every other value names one kind
  * of failure. The numbers are fixed from the first release: a value keeps
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
- * (the voice is still being tuned), 21, the key's, and 22 to 29, level
+ * (the voice is still being tuned), 21, the key's, and 22 to 30, level
  * 2's (sessions, tracks and plans); their numbers are reserved, but what
  * they refuse may change in any release.
  */
@@ -77,6 +77,8 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_INDEX 28
 /* A buffer not of the clip's samples. */
 #define CHIFF_ERROR_INVALID_BUFFER 29
+/* A part's tempo_factor not finite, or not above 0. */
+#define CHIFF_ERROR_INVALID_TEMPO_FACTOR 30
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;

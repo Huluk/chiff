@@ -82,7 +82,7 @@ codes! {
     // Unstable, as the key: what 21 refuses may change in any release.
     /// A note's or a run's step's `key` outside 0..=127.
     CHIFF_ERROR_INVALID_KEY = 21,
-    // Unstable, as level 2: what 22 to 29 refuse may change in any
+    // Unstable, as level 2: what 22 to 30 refuse may change in any
     // release; their numbers are reserved.
     /// A session's A4 outside 220 to 880 Hz.
     CHIFF_ERROR_INVALID_A4 = 22,
@@ -101,6 +101,8 @@ codes! {
     CHIFF_ERROR_INVALID_INDEX = 28,
     /// A buffer not of the clip's samples.
     CHIFF_ERROR_INVALID_BUFFER = 29,
+    /// A part's `tempo_factor` not finite, or not above 0.
+    CHIFF_ERROR_INVALID_TEMPO_FACTOR = 30,
 }
 
 /// A failed call: its code and message.
@@ -290,6 +292,7 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidGain { .. } => CHIFF_ERROR_INVALID_GAIN,
         Error::InvalidWeight { .. } => CHIFF_ERROR_INVALID_WEIGHT,
         Error::InvalidEvent { .. } => CHIFF_ERROR_INVALID_EVENT,
+        Error::InvalidTempoFactor { .. } => CHIFF_ERROR_INVALID_TEMPO_FACTOR,
         _ => CHIFF_ERROR_OTHER,
     }
 }

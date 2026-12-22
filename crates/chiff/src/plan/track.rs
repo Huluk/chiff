@@ -29,10 +29,10 @@ pub struct Track {
     pub variation: Variation,
     /// Finite and at most 48 dB.
     pub gain_db: f64,
-    /// How fast the track is played against its written times, for the
-    /// rules that count in written time (1: as written, 0.5: twice as
-    /// fast); used by [`Style::Part`] alone.
-    pub time_scale: f64,
+    /// How many times faster than written the track is played, for the
+    /// rules that count in written time (Tontreffer's `tempoFactor`; 1: as
+    /// written, 2: twice as fast); used by [`Style::Part`] alone.
+    pub tempo_factor: f64,
     /// Where the unit of value is counted anew.
     pub sections: Vec<Micros>,
     /// Where the track's fade-out of 2 s starts, if it has one; one before
@@ -42,7 +42,7 @@ pub struct Track {
 
 impl Track {
     /// `events` of `instrument` in `style`: of seed 0, the same seed for
-    /// every sound ([`Variation::Same`]), at 0 dB, as written (time scale
+    /// every sound ([`Variation::Same`]), at 0 dB, as written (tempo factor
     /// 1), in one section, without a fade-out.
     pub fn new(instrument: Instrument, style: Style, events: Vec<Event>) -> Track {
         Track {
@@ -52,7 +52,7 @@ impl Track {
             seed: 0,
             variation: Variation::Same,
             gain_db: 0.0,
-            time_scale: 1.0,
+            tempo_factor: 1.0,
             sections: Vec::new(),
             fade_out_at: None,
         }
@@ -72,13 +72,17 @@ impl Track {
         Track { gain_db, ..self }
     }
 
-    /// How fast the track is played against its written times, for the
-    /// rules that count in written time (1: as written, 0.5: twice as
-    /// fast): in [`Style::Part`], its gaps and chord window are
-    /// multiplied by it, its slur limit and release are not. Finite and
-    /// above 0 there ([`crate::Error::InvalidTimeScale`] otherwise).
-    pub fn time_scale(self, time_scale: f64) -> Track {
-        Track { time_scale, ..self }
+    /// How many times faster than written the track is played, for the
+    /// rules that count in written time (Tontreffer's `tempoFactor`; 1: as
+    /// written, 2: twice as fast): in [`Style::Part`], its gaps and chord
+    /// window are divided by it and rounded to the µs, as the app does, its
+    /// slur limit and release are not. Finite and above 0 there
+    /// ([`crate::Error::InvalidTempoFactor`] otherwise).
+    pub fn tempo_factor(self, tempo_factor: f64) -> Track {
+        Track {
+            tempo_factor,
+            ..self
+        }
     }
 
     /// Where the unit of value is counted anew, as where the metre
@@ -125,7 +129,7 @@ pub enum Style {
     /// across a rest under 250 ms. Notes may overlap; one starting within
     /// 30 ms of the one before is an [`crate::Error::InvalidEvent`] (a
     /// chord, `Style::Harmony`'s). The gaps and that window count in
-    /// written time ([`Track::time_scale`]); weights accent as in a
+    /// written time ([`Track::tempo_factor`]); weights accent as in a
     /// melody (see `doc/planner.md`).
     Part,
     /// Overlapping notes grouped into chords, a lead over the others. Not

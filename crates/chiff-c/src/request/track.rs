@@ -84,15 +84,15 @@ pub(crate) struct TrackJson {
     variation: VariationJson,
     #[serde(default)]
     gain_db: f64,
-    #[serde(default = "time_scale")]
-    time_scale: f64,
+    #[serde(default = "tempo_factor")]
+    tempo_factor: f64,
     #[serde(default)]
     sections: Vec<i64>,
     #[serde(default)]
     fade_out_at: Option<i64>,
 }
 
-fn time_scale() -> f64 {
+fn tempo_factor() -> f64 {
     1.0
 }
 
@@ -229,7 +229,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
             VariationJson::PerSound => Variation::PerSound,
         })
         .gain_db(json.gain_db)
-        .time_scale(json.time_scale)
+        .tempo_factor(json.tempo_factor)
         .sections(json.sections.into_iter().map(Micros).collect());
     Ok(match json.fade_out_at {
         Some(at) => track.fade_out_at(Micros(at)),
@@ -321,7 +321,7 @@ mod tests {
             ),
             (
                 r#"{"instrument": {"flute": {}}, "style": "melody", "seed": 18446744073709551615,
-                    "variation": "per_sound", "gain_db": -6.5, "time_scale": 0.5,
+                    "variation": "per_sound", "gain_db": -6.5, "tempo_factor": 0.5,
                     "sections": [0, 2000000], "fade_out_at": -1, "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
                     "length": 8, "gain_db": 1.5, "weight": 0.25,
@@ -348,7 +348,7 @@ mod tests {
                 .seed(u64::MAX)
                 .variation(Variation::PerSound)
                 .gain_db(-6.5)
-                .time_scale(0.5)
+                .tempo_factor(0.5)
                 .sections(vec![Micros(0), Micros(2_000_000)])
                 .fade_out_at(Micros(-1)),
             ),

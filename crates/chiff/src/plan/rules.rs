@@ -94,6 +94,12 @@ struct Sounding {
     fade: Micros,
 }
 
+/// `own`, a time written, as played at `tempo_factor`: as Tontreffer's
+/// `TrackRequest` times it, to the same bit.
+pub(crate) fn as_timed(own: Micros, tempo_factor: f64) -> Micros {
+    Micros((own.0 as f64 / tempo_factor).round() as i64)
+}
+
 pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     let instrument = &track.instrument;
     let needs = match track.style {
@@ -109,11 +115,13 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     let lined = matches!(track.style, Style::Melody | Style::Part);
     let (phrasing, together) = match track.style {
         Style::Part => {
-            let scale = track.time_scale;
-            if !scale.is_finite() || scale <= 0.0 {
-                return Err(Error::InvalidTimeScale { time_scale: scale });
+            let factor = track.tempo_factor;
+            if !factor.is_finite() || factor <= 0.0 {
+                return Err(Error::InvalidTempoFactor {
+                    tempo_factor: factor,
+                });
             }
-            let timed = |own: Micros| Micros((own.0 as f64 * scale).round() as i64);
+            let timed = |own: Micros| as_timed(own, factor);
             let phrasing = Phrasing::Part {
                 touching: timed(TOUCHING_GAP),
                 gap: timed(PHRASE_GAP),

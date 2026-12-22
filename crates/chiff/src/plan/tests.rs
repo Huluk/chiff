@@ -198,6 +198,21 @@ fn starts_a_wind_note_tongued_by_its_join() {
     }
 }
 
+/// Song 100 bpm, run 143: 15 ms written is 10490 µs, 10489 multiplied by
+/// the inverse.
+#[test]
+fn slurs_a_part_within_its_touching_gap_as_timed() {
+    let slurred = |gap: i64| {
+        let next = TrackNote::new(Pitch::Key(74), Micros(100_000 + gap), ms(100));
+        let events = vec![note(72, 0, 100), Event::Note(next)];
+        let track = Track::new(Instrument::Flute(Flute::default()), Style::Part, events)
+            .tempo_factor(f64::from_bits(0x3ff6_e149_2df1_6e15));
+        let plan = session().plan(&track).unwrap();
+        matches!(plan.placements()[1].skip, Skip::RisingFrom { .. })
+    };
+    assert_eq!((slurred(10_490), slurred(10_491)), (true, false));
+}
+
 #[test]
 fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
     let notes = vec![note(60, 1000, 700), note(60, 0, 300), note(62, 500, 200)];
@@ -661,7 +676,7 @@ fn refuses_parts_in_order() {
                 Style::Part,
                 vec![note(72, 0, 100), note(74, 40, 100)],
             )
-            .time_scale(2.0),
+            .tempo_factor(0.5),
             Error::InvalidEvent { at: 1 },
         ),
         (
@@ -670,8 +685,20 @@ fn refuses_parts_in_order() {
                 Style::Part,
                 vec![],
             )
-            .time_scale(0.0),
-            Error::InvalidTimeScale { time_scale: 0.0 },
+            .tempo_factor(0.0),
+            Error::InvalidTempoFactor { tempo_factor: 0.0 },
+        ),
+        (
+            track(
+                Instrument::Clarinet(Clarinet::default()),
+                Style::Part,
+                vec![
+                    note(72, 0, 100),
+                    Event::Note(TrackNote::new(Pitch::Key(74), Micros(45_802), ms(100))),
+                ],
+            )
+            .tempo_factor(f64::from_bits(0x3fe4_f5c3_5c7d_52f9)),
+            Error::InvalidEvent { at: 1 },
         ),
         (
             pn(key(200).gain_db(48.5)),
