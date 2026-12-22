@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use super::analysis::Analysis;
-use super::axis::FreqAxis;
+use super::axis::{FreqAxis, Scale};
 use super::bands::{Bands, Comparison, Reference, cropped};
 use super::colours::Colours;
 use super::input;
@@ -68,6 +68,7 @@ fn parse(args: &[&str]) -> Result<Request> {
         bands: Bands::Third,
         style: Style {
             axis: FreqAxis {
+                scale: Scale::Log,
                 lo_hz: 50.0,
                 hi_hz: 12_000.0,
                 height: 400,
@@ -200,8 +201,8 @@ pub fn run(compare: bool, args: &[&str]) -> Result<()> {
         &r.analysis,
         r.reference,
         r.style.range_db,
-        r.bands.within(axis.lo_hz, axis.hi_hz),
-        axis.hi_hz,
+        r.bands,
+        (axis.lo_hz, axis.hi_hz),
     );
     let frames = c.spectra[0].frames.len();
     let pitch: Vec<Vec<Option<f64>>> = if r.overlay.f0 == Some(F0::Tracked) {
