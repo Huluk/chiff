@@ -5,8 +5,8 @@
 //! as the setter does.
 
 use chiff::{
-    Accent, Data, Error, Event, Lead, Micros, Pitch, Session, Style, Track, TrackChord, TrackNote,
-    Tuning, TuningTable, Variation,
+    Accent, Data, Error, Event, Hand, Lead, Micros, Pitch, Session, Style, Track, TrackChord,
+    TrackNote, Tuning, TuningTable, Variation,
 };
 use serde::Deserialize;
 
@@ -161,6 +161,16 @@ struct NoteEventJson {
     weight: Option<f64>,
     #[serde(default)]
     join: JoinJson,
+    #[serde(default)]
+    hand: HandJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum HandJson {
+    #[default]
+    Upper,
+    Lower,
 }
 
 #[derive(Deserialize)]
@@ -258,7 +268,11 @@ impl EventJson {
                     Micros(note.length),
                 )
                 .gain_db(note.gain_db)
-                .join(note.join.into());
+                .join(note.join.into())
+                .hand(match note.hand {
+                    HandJson::Upper => Hand::Upper,
+                    HandJson::Lower => Hand::Lower,
+                });
                 Event::Note(match note.weight {
                     Some(weight) => built.weight(weight),
                     None => built,
@@ -370,11 +384,19 @@ mod tests {
             ),
             (
                 r#"{"instrument": {"piano": {}}, "style": {"harmony": {"lead": "highest"}},
-                    "events": [{"chord": {"pitches": [], "start": 0, "length": 1}}]}"#,
+                    "events": [{"chord": {"pitches": [], "start": 0, "length": 1}},
+                    {"note": {"pitch": {"key": 48}, "start": 0, "length": 1, "hand": "lower"}},
+                    {"note": {"pitch": {"key": 72}, "start": 0, "length": 1, "hand": "upper"}}]}"#,
                 Track::new(
                     Instrument::Piano(Piano::default()),
                     Style::Harmony(Lead::Highest),
-                    vec![Event::Chord(TrackChord::new(vec![], Micros(0), Micros(1)))],
+                    vec![
+                        Event::Chord(TrackChord::new(vec![], Micros(0), Micros(1))),
+                        Event::Note(
+                            TrackNote::new(Pitch::Key(48), Micros(0), Micros(1)).hand(Hand::Lower),
+                        ),
+                        Event::Note(TrackNote::new(Pitch::Key(72), Micros(0), Micros(1))),
+                    ],
                 ),
             ),
             (
@@ -423,6 +445,7 @@ mod tests {
             (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "tempo": 1}"#.to_owned(), None),
             (track(r#"{"note": {"pitch": {"key": 60}, "start": 0}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 1.5}, "start": 0, "length": 1}}"#), None),
+            (track(r#"{"note": {"pitch": {"key": 60}, "start": 0, "length": 1, "hand": "left"}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 128}, "start": 0, "length": 1}}"#), Some((128, Some(1)))),
             (track(r#"{"chord": {"pitches": [{"key": 60}, {"exact": {"key": -1, "cents": 0}}], "start": 0, "length": 1}}"#), Some((-1, Some(1)))),
             (r#"{"instrument": {"harp": {}}, "style": {"harmony": {"lead": {"given": [[0, {"key": 300}]]}}}, "events": []}"#.to_owned(), Some((300, None))),

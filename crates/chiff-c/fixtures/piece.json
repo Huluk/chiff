@@ -170,6 +170,81 @@
           }
         }
       ]
+    },
+    {
+      "instrument": {
+        "piano": {}
+      },
+      "style": {
+        "harmony": {
+          "lead": "highest"
+        }
+      },
+      "tempo_factor": 1.25,
+      "events": [
+        {
+          "note": {
+            "pitch": {
+              "key": 48
+            },
+            "start": 0,
+            "length": 900000,
+            "weight": 1,
+            "hand": "lower"
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 64
+            },
+            "start": 0,
+            "length": 450000,
+            "weight": 1
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 67
+            },
+            "start": 10000,
+            "length": 450000,
+            "weight": 1
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 72
+            },
+            "start": 500000,
+            "length": 400000,
+            "weight": 0.3
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 43
+            },
+            "start": 1000000,
+            "length": 400000,
+            "weight": 1,
+            "hand": "lower"
+          }
+        },
+        {
+          "note": {
+            "pitch": {
+              "key": 71
+            },
+            "start": 1000000,
+            "length": 400000,
+            "weight": 1
+          }
+        }
+      ]
     }
   ]
 }
