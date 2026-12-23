@@ -6,14 +6,11 @@ use crate::error::Error;
 use crate::instrument::{Capability, Instrument, InstrumentKind, Phone, organ, voice};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
-use crate::plan::expression::{self, PHRASE_GAP};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
 use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
-use crate::plan::track::{
-    Event, Expression, Hand, Lead, NoteEnd, Pedal, Pitch, Style, Track, TrackChord, Variation,
-};
+use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
 use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_flute, check_length};
 use crate::signal::from_db;
@@ -219,7 +216,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         join: note.join,
                         seed,
                         emphasis: note.emphasis,
-                        chance: sound_seed(track.seed, start, &[note.pitch]),
                     });
                     continue;
                 }
@@ -237,8 +233,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         gain,
                         accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
                         weight,
-                        chance: sound_seed(track.seed, start, &[note.pitch]),
-                        rings: None,
                     });
                     continue;
                 }
@@ -279,7 +273,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             join: Join::Auto,
                             seed,
                             emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
-                            chance: sound_seed(track.seed, start, &[pitch]),
                         });
                     }
                     if chord.accent.is_some()
@@ -321,7 +314,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             }
         }
     }
-    let mut melody = melody::in_order(melody)?;
+    let melody = melody::in_order(melody)?;
     if let Instrument::Flute(flute) = instrument {
         check_flute(flute)?;
     }
@@ -341,9 +334,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         )
     });
     let kind = instrument.kind();
-    let struck = kind == InstrumentKind::Piano;
-    let expressive = struck && track.expression == Expression::Improvised;
-    let pedalled = struck && track.pedal == Pedal::Improvised;
     let lets_go = track.note_end == NoteEnd::Release && instrument.supports(Capability::Release);
     let mut placed = Vec::new();
     if harmonic {
@@ -373,22 +363,11 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             rate,
             cut,
             lets_go,
-            expressive,
-            pedalled,
         };
         placed = harmony::plan(&voiced, &setting);
         placed.sort_by_key(|p| p.placement.at);
     }
     if lined {
-        if expressive {
-            melody::shape(&mut melody);
-        }
-        if pedalled {
-            let rings = expression::pedalled(&melody::line_of(&melody), Micros(0), PHRASE_GAP);
-            for (note, rings) in melody.iter_mut().zip(rings) {
-                note.rings = Some(rings);
-            }
-        }
         let notes = match instrument {
             Instrument::Voice(voice) => melody::sung(voice, &melody, track_gain, rate)?,
             _ => melody::plan(instrument, &melody, &track.sections, track_gain, rate, cut),

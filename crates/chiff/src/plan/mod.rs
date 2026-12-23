@@ -4,7 +4,6 @@
 
 mod accent;
 mod clip;
-mod expression;
 mod harmony;
 mod melody;
 pub(crate) mod mix;
@@ -28,8 +27,7 @@ pub(crate) use release::shortest_of;
 pub(crate) use rules::{MIN_CLIP, check_gain};
 pub use session::Session;
 pub use track::{
-    Event, Expression, Hand, Lead, NoteEnd, Pedal, Pitch, Style, Track, TrackChord, TrackHit,
-    TrackNote, Variation,
+    Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackHit, TrackNote, Variation,
 };
 pub use tuning::{Tuning, TuningTable};
 

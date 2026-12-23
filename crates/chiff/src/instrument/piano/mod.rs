@@ -47,8 +47,8 @@ const MEZZO_FORTE: f64 = 3.0;
 
 /// How many times as fast it strikes one of emphasis -1, and of 1: 1 m/s
 /// and 6 m/s, about a pianist's softest and hardest strokes.
-pub(crate) const SLOWEST: f64 = 1.0 / 3.0;
-pub(crate) const FASTEST: f64 = 2.0;
+const SLOWEST: f64 = 1.0 / 3.0;
+const FASTEST: f64 = 2.0;
 
 /// How fast the hammer strikes a note of `emphasis`, -1 to 1, in m/s.
 pub(crate) fn hammer_speed(emphasis: f64) -> f64 {
@@ -58,7 +58,7 @@ pub(crate) fn hammer_speed(emphasis: f64) -> f64 {
 
 /// How much further up partials ring unsoftened, the harder the hammer
 /// strikes: [`VOICING`] times the speed against [`MEZZO_FORTE`] to
-/// this power, as felt pressed harder is stiffer. Set by ear and eye, not
+/// this power, as felt pressed harder is stiffer. Set by judgement, not
 /// fitted: the strike alone hardly brightens above mezzo-forte, where the
 /// voicing covers it.
 const BRIGHTENING: f64 = 0.5;
@@ -89,7 +89,8 @@ pub(crate) fn render_note(
     out.len() - start
 }
 
-/// Tontreffer's `synthesizePiano` at its default release and peak, appended to `out`; `seed` varies the knock of the action.
+/// Tontreffer's `synthesizePiano` at its default release and peak, appended
+/// to `out`; `seed` varies the knock of the action.
 fn synthesize_piano(
     frequency: f64,
     speed: f64,

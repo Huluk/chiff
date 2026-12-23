@@ -37,8 +37,7 @@ Keys above D♯6 have no damper: their strings ring on as if held, for 2 s
 at most, fading out over the last second. The planner places a release
 with [`NoteEnd::Release`](../planner.md#note-ends).
 
-Known limits: there is no pedal but the planner's, which holds the
-struck strings on ([expression](../planner.md#expression)); the dampers of the bass, which take
+Known limits: there is no pedal; the dampers of the bass, which take
 about 0.1 s to land in the recordings of one grand, land at once.
 
 ## Seed

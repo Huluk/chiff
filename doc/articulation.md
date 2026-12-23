@@ -190,8 +190,6 @@ instrument has none, and **for now only the piano has it**
 
 - The piano, by how fast its hammer strikes: 1 m/s at −1, 3 m/s at 0,
   6 m/s at 1 ([piano](instruments/piano.md)). A judgement, not yet fitted.
-  The planner can make up a piano's emphases from the notes
-  ([expression](planner.md#expression)).
 - To come, each fitted on its own ([roadmap](roadmap.md#later-versions)):
   the guitar, the harp, the flute, the clarinet and the voice.
 - Never: the harpsichord and the organ, whose sound hardly depends on how

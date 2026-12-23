@@ -5,11 +5,9 @@ use crate::instrument::organ::{self, Organ};
 use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flute, voice};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
-use crate::plan::expression::{self, PHRASE_GAP, Part, Phrasing};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{coda, release, render_length};
 use crate::renderer::{MAX_NOTE, MAX_RUN};
-use crate::signal::{from_db, power_db};
 use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
 use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
@@ -32,10 +30,8 @@ pub(crate) struct LetGo {
 }
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, phone if not its voice's own, seed, emphasis,
-/// linear gain, its accent's linear gain and its metric weight, if it has
-/// one; the number its chance variation is drawn from, and to when the
-/// pedal holds it, if it does.
+/// written key, times, join, phone if not its voice's own, seed, emphasis, linear
+/// gain, its accent's linear gain and its metric weight, if it has one.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -49,8 +45,6 @@ pub(crate) struct MelodyEvent {
     pub(crate) gain: f64,
     pub(crate) accent: f64,
     pub(crate) weight: Option<f64>,
-    pub(crate) chance: u64,
-    pub(crate) rings: Option<Micros>,
 }
 
 impl MelodyEvent {
@@ -71,30 +65,6 @@ pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, 
         }
     }
     Ok(notes)
-}
-
-/// `notes` as a melody line.
-pub(crate) fn line_of(notes: &[MelodyEvent]) -> Vec<expression::LineNote> {
-    notes
-        .iter()
-        .map(|note| expression::LineNote {
-            start: note.start,
-            end: note.end(),
-            key: note.key,
-        })
-        .collect()
-}
-
-/// Gives each of `notes`, in order, on the piano the level and the emphasis
-/// of an improvised expression.
-pub(crate) fn shape(notes: &mut [MelodyEvent]) {
-    let phrasing = Phrasing::of(line_of(notes), PHRASE_GAP);
-    for note in notes {
-        let db = phrasing.level_db(note.start, note.key, Part::Melody, note.chance);
-        note.accent *= from_db(db);
-        let level = note.gain * note.accent;
-        note.emphasis = expression::emphasis(power_db(level * level), note.emphasis);
-    }
 }
 
 /// The clips and placements of `notes`, in order, on `instrument` at
@@ -141,8 +111,7 @@ pub(crate) fn plan(
                 let (clip, placement) = one_by_one(instrument, notes, k, track_gain, rate, ends);
                 // Its key let go at its written end, not where it rings on
                 // into the next note.
-                let up = notes[k].rings.unwrap_or(Micros(0)).max(notes[k].end());
-                let written = sample_at(up, rate).saturating_sub(placement.at);
+                let written = sample_at(notes[k].end(), rate).saturating_sub(placement.at);
                 let written = usize::try_from(written).unwrap_or(usize::MAX);
                 let let_go = LetGo {
                     key: notes[k].key,
@@ -392,7 +361,6 @@ fn one_by_one(
             }
         }
     };
-    let stops = note.rings.map_or(stops, |rings| rings.max(stops));
     let (start, stops) = match note.weight {
         Some(weight) if accent::by_time(kind) => (
             Micros(note.start.0 + late(kind, notes, k).0),
