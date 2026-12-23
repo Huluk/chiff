@@ -29,6 +29,7 @@
 //! any release. Guides are in the
 //! [repository](https://github.com/Huluk/chiff/tree/main/doc).
 
+mod chord;
 mod error;
 #[cfg(test)]
 mod fixtures;

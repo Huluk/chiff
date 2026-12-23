@@ -11,7 +11,8 @@ pub enum Sound {
     /// Notes one after another, joined or not (flute, clarinet, organ,
     /// voice).
     Run(Run),
-    /// Notes at once as one gesture (guitar strum, harp roll).
+    /// Notes at once as one gesture (guitar strum, harp roll, keys struck
+    /// together on the piano, the harpsichord and the organ).
     Chord(Chord),
     /// One hit of a percussion instrument (claves, metronome).
     Hit(Hit),
@@ -208,8 +209,9 @@ pub enum Join {
     Onset(Onset),
 }
 
-/// Notes at once as one gesture: the guitar's strum, the harp's roll. A
-/// chord of no pitches is silence of its length; an accent or offsets on
+/// Notes at once as one gesture: the guitar's strum, the harp's roll, the
+/// keys of the piano, the harpsichord or the organ struck together. As loud
+/// as one note, however many it has. A chord of no pitches is silence of its length; an accent or offsets on
 /// it are still checked against its (no) notes.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -221,11 +223,14 @@ pub struct Chord {
     pub direction: Direction,
     pub spread: Spread,
     pub seed: u64,
+    /// The written key of each of `hz`, as [`Note::key`], given by the
+    /// planner; empty: none.
+    pub(crate) keys: Vec<u8>,
 }
 
 impl Chord {
-    /// Guitar (strummed) or harp (rolled); the length runs from the first
-    /// string's start. `hz` in any order: the notes sound by pitch, equal
+    /// Guitar (strummed), harp (rolled), or piano, harpsichord or organ
+    /// (struck together); the length runs from the first note's start. `hz` in any order: the notes sound by pitch, equal
     /// pitches in their order in `hz` in a rising roll, in reverse in a
     /// falling one; the accent's index and the offsets of
     /// [`Spread::Offsets`] name notes by their place in `hz` and travel
@@ -239,6 +244,7 @@ impl Chord {
             direction: Direction::Rising,
             spread: Spread::Natural,
             seed: 0,
+            keys: Vec::new(),
         }
     }
 
@@ -277,6 +283,9 @@ impl Chord {
             Instrument::Guitar(guitar) => Ok(crate::instrument::guitar::natural_offsets(
                 guitar, hz, direction, seed,
             )),
+            Instrument::Piano(_) | Instrument::Harpsichord(_) | Instrument::Organ(_) => {
+                Ok(vec![Micros(0); hz.len()])
+            }
             _ => Err(Error::Unsupported {
                 instrument: instrument.kind(),
                 what: Capability::Chord,

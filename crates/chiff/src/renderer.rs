@@ -108,6 +108,11 @@ impl Renderer {
         self.sample_rate
     }
 
+    /// The work buffer loudness is measured in.
+    pub(crate) fn weighted(&mut self) -> &mut Vec<f64> {
+        &mut self.scratch.values
+    }
+
     pub fn render(&mut self, sound: &Sound) -> Result<Samples, Error> {
         let mut samples = Vec::new();
         self.render_into(sound, &mut samples)?;
@@ -338,9 +343,14 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Piano(_) | Instrument::Harpsichord(_) => {
+                    let starts = self.check_chord(chord)?;
+                    self.render_keys(chord, &starts, out)
+                }
                 Instrument::Organ(organ) => {
                     self.organ_stops(organ)?;
-                    Err(unsupported(&chord.instrument, Capability::Chord))
+                    let starts = self.check_chord(chord)?;
+                    self.render_keys(chord, &starts, out)
                 }
                 _ => Err(unsupported(&chord.instrument, Capability::Chord)),
             },
@@ -475,12 +485,14 @@ impl Renderer {
                 self.check_note(note)
             }
             Sound::Chord(chord) if !chord.instrument.supports(Capability::Chord) => {
+                Err(unsupported(&chord.instrument, Capability::Chord))
+            }
+            Sound::Chord(chord) => {
                 if let Instrument::Organ(organ) = chord.instrument {
                     self.organ_stops(organ)?;
                 }
-                Err(unsupported(&chord.instrument, Capability::Chord))
+                self.check_chord(chord).map(|_| ())
             }
-            Sound::Chord(chord) => self.check_chord(chord).map(|_| ()),
             Sound::Release(note) => self.check_release(note),
             Sound::Run(_) | Sound::Hit(_) => Ok(()),
         }
@@ -500,10 +512,10 @@ impl Renderer {
     /// When each note of `chord` starts, if it can be rendered: its
     /// pitches, its length, accent (index, then boost) and spread checked
     /// in that order.
-    fn check_chord(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
+    pub(crate) fn check_chord(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
         let notes = chord.hz.len();
         for (i, &hz) in chord.hz.iter().enumerate() {
-            self.check_pitch(&chord.instrument, hz, None, Some(i))?;
+            self.check_pitch(&chord.instrument, hz, chord.keys.get(i).copied(), Some(i))?;
         }
         check_length(chord.length)?;
         if let Some(accent) = &chord.accent {
