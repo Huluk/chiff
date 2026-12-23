@@ -97,8 +97,8 @@ pub enum Capability {
     /// asks for it by [`crate::NoteEnd::Release`].
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
-    /// and each note of a chord, [`crate::Chord::emphasis`]; for now on the
-    /// piano alone.
+    /// and each note of a chord, [`crate::Chord::emphasis`]. No instrument
+    /// has it yet.
     Emphasis,
 }
 
@@ -393,44 +393,39 @@ impl Instrument {
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Harpsichord,
                 Capability::Chord | Capability::Release
-            ) | (InstrumentKind::Piano, Capability::Emphasis)
-                | (
-                    InstrumentKind::Harp | InstrumentKind::Guitar,
-                    Capability::Note
-                        | Capability::Chord
-                        | Capability::Strums
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Flute | InstrumentKind::Clarinet,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Tongued
-                        | Capability::Slur
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Voice,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Slur
-                        | Capability::Phone
-                        | Capability::Melody
-                )
-                | (
-                    InstrumentKind::Organ,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Chord
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Claves | InstrumentKind::Metronome,
-                    Capability::Hit
-                )
+            ) | (
+                InstrumentKind::Harp | InstrumentKind::Guitar,
+                Capability::Note
+                    | Capability::Chord
+                    | Capability::Strums
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Flute | InstrumentKind::Clarinet,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Tongued
+                    | Capability::Slur
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Voice,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Slur
+                    | Capability::Phone
+                    | Capability::Melody
+            ) | (
+                InstrumentKind::Organ,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Chord
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Claves | InstrumentKind::Metronome,
+                Capability::Hit
+            )
         )
     }
 }
@@ -526,7 +521,7 @@ mod tests {
                     Capability::Note => !percussion,
                     Capability::Chord => harp || guitar || organ || keyboard,
                     Capability::Strums => harp || guitar,
-                    Capability::Emphasis => kind == InstrumentKind::Piano,
+                    Capability::Emphasis => false,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,

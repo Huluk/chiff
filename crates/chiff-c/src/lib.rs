@@ -832,11 +832,11 @@ mod tests {
                 "emphasis not in -1..=1, or not one per note at 1",
             ),
             (
-                c"{\"note\": {\"instrument\": {\"harp\": {}}, \"hz\": 440, \"length\": 1000, \"emphasis\": 0.5}}"
+                c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440, \"length\": 1000, \"emphasis\": 0.5}}"
                     .to_owned(),
                 48_000,
                 CHIFF_ERROR_UNSUPPORTED,
-                "Emphasis not supported on Harp",
+                "Emphasis not supported on Piano",
             ),
             (
                 c"{\"note\": {\"instrument\": {\"flute\": {\"vibrato\": 1.5}}, \"hz\": 440, \"length\": 1000}}"

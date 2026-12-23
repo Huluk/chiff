@@ -136,8 +136,7 @@ note, is how strongly a note is played, heard in its timbre alone
 ([emphasis](articulation.md#emphasis)): level 1's, carried in every style
 but `Style::Hits`, in a harmony with each note of a chord. It changes
 neither gain nor timing, and is apart from the weight. Notes of other
-emphases are other clips. For now every instrument but the
-piano refuses any but 0.
+emphases are other clips. For now every instrument refuses any but 0.
 
 On the organ, each note is played on its written key (`Note::key`):
 `Pitch::Key(k)` on k, `Pitch::Exact` on its key whatever its cents.
@@ -471,6 +470,58 @@ crossfade and the mix formula stays as it is.
 - The placements are in the order they are mixed, by `at`: a release
   comes after the notes that start before it. One placement a note, as
   for a song's loudness, are those with `release` false.
+
+### Expression
+
+`improvise_expression(track)` is a step of its own before the planner: it
+takes a track and returns it with an expression a player might add unasked,
+as the gains and, where the instrument has one, the emphases of its notes
+and chords. Nothing else changes, and the planner treats the result as any
+other track, so a caller can look at it, change it or leave it out:
+
+```rust
+let track = improvise_expression(track);
+let plan = session.plan(&track)?;
+```
+
+It reads the notes alone, so a song without a single dynamic mark gets it
+too; on a track with dynamics it comes on top, and applied twice it is added
+twice. The same track and seed give the same result. It shapes a melody and a
+harmony, on every instrument, though an organist or a harpsichordist could not
+play such dynamics; tracks of other styles come back as they are. The amounts
+are set by judgement, not fitted to recordings.
+
+Each event's `gain_db` changes by the sum of these, held to -8 to +5 dB:
+
+- **Phrases.** The melody line (in a harmony the given line, else the
+  highest note of the upper hand) is cut at rests of 250 ms or more. A
+  part that lasts over 9 s is cut again where time, pitch and rests change
+  most (Cambouropoulos 2001), rather near its middle, never into fewer than
+  4 notes. Each phrase of 4 notes or more is an arch for all notes under
+  it: from -1.5 dB up to +2 dB at its highest note (at 40 to 75 % of its
+  time) and down to -3.5 dB.
+- **Echo.** A phrase of the notes and rhythm of the one before is 2.5 dB
+  softer, unless that was an echo itself.
+- **Melody notes** gain 3 dB for each octave above their phrase's mean key,
+  at most 2 dB, and 1 dB for each doubling of their length against its
+  median, at most 1.5 dB; lower and shorter ones lose as much.
+- **The lower hand** is 3 dB softer where the track has a lead, but for
+  notes of the given line.
+- **Chance**: up to 0.6 dB either way, drawn from the track's seed, the
+  start and the pitch, whatever the track's `Variation`.
+
+An event's [emphasis](articulation.md#emphasis) follows the gain it ends up
+with, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above, in steps of 0.25, its
+own added and the sum held to −1 to 1: louder notes are also played more
+strongly. The track's gain, the accents and the levels in a chord, which the
+planner adds later, do not count. This is only for an instrument that has an
+emphasis; for now none has, and emphases stay as they are.
+
+A chord event counts as its highest note, by the upper hand. In a harmony,
+times here are written times, divided by `Track::tempo_factor`, but the 9 s.
+
+`cargo run --release -p chiff --example piano_expression -- DIR` renders
+four short pieces with and without it.
 
 ### Fixtures for mixers
 

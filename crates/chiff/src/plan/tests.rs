@@ -2010,47 +2010,6 @@ fn ids_an_emphasis_only_where_there_is_one() {
     assert!(release(0.5).contains("-e3fe0000000000000-"));
 }
 
-/// The clips' sounds of `track`, the emphasis of each note or chord, in the
-/// order of the placements.
-fn emphases(track: &Track) -> Vec<Vec<f64>> {
-    let plan = session().plan(track).unwrap();
-    plan.placements()
-        .iter()
-        .map(|p| match plan.clips()[p.clip].sound() {
-            Sound::Note(note) => vec![note.emphasis],
-            Sound::Chord(chord) => chord.emphasis.clone(),
-            other => panic!("{other:?}"),
-        })
-        .collect()
-}
-
-#[test]
-fn carries_the_emphasis_of_each_note_in_every_style() {
-    let played = |key, start, emphasis| {
-        Event::Note(TrackNote::new(Pitch::Key(key), ms(start), ms(200)).emphasis(emphasis))
-    };
-    // The same key at two emphases: two clips; a third time as before: one
-    // of them again.
-    let line = vec![
-        played(60, 0, -0.5),
-        played(60, 300, 1.0),
-        played(60, 600, -0.5),
-    ];
-    for style in [Style::Melody, Style::Harmony(Lead::Highest)] {
-        let track = Track::new(piano(), style.clone(), line.clone());
-        let carried = [vec![-0.5], vec![1.0], vec![-0.5]];
-        assert_eq!(emphases(&track), carried, "{style:?}");
-        assert_eq!(session().plan(&track).unwrap().clips().len(), 2);
-    }
-    let track = Track::new(piano(), Style::Single, vec![played(60, 0, 0.5)]);
-    assert_eq!(emphases(&track), [vec![0.5]]);
-    let struck = Event::Chord(chord(&[60, 64], 0, 500).emphasis(vec![0.25, -1.0]));
-    let track = Track::new(piano(), Style::Single, vec![struck.clone()]);
-    assert_eq!(emphases(&track).concat(), [0.25, -1.0]);
-    let track = Track::new(piano(), Style::Harmony(Lead::Highest), vec![struck]);
-    assert_eq!(emphases(&track), [vec![0.25], vec![-1.0]]);
-}
-
 #[test]
 fn refuses_an_emphasis_at_its_event() {
     let refused = |instrument, style, event| {
@@ -2096,8 +2055,8 @@ fn refuses_an_emphasis_at_its_event() {
         );
     }
     assert_eq!(
-        refused(guitar(), Style::Harmony(Lead::None), bad(vec![0.5, 0.0])),
-        unsupported(InstrumentKind::Guitar)
+        refused(piano(), Style::Harmony(Lead::None), bad(vec![0.5, 0.0])),
+        unsupported(InstrumentKind::Piano)
     );
     // A chord struck as notes, on an instrument without level-1 chords.
     let track = |emphasis| {

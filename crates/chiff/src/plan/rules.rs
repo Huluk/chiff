@@ -668,7 +668,7 @@ fn with_phone(
 }
 
 /// The written key of `pitch`: its key, whatever its cents.
-fn key_of(pitch: Pitch) -> u8 {
+pub(crate) fn key_of(pitch: Pitch) -> u8 {
     match pitch {
         Pitch::Key(key) | Pitch::Exact { key, .. } => key,
     }
@@ -735,7 +735,7 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 
 /// The seed of a sound of [`Variation::PerSound`]: the track's seed, the
 /// sound's start and its pitches, mixed by SplitMix64.
-fn sound_seed(seed: u64, start: Micros, pitches: &[Pitch]) -> u64 {
+pub(crate) fn sound_seed(seed: u64, start: Micros, pitches: &[Pitch]) -> u64 {
     let mut hash = mix(seed ^ start.0 as u64);
     for pitch in pitches {
         let (key, cents) = match *pitch {

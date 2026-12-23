@@ -110,9 +110,7 @@ pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
 fn key(chord: &Chord, i: usize, length: Micros) -> Note {
     Note {
         key: chord.keys.get(i).copied(),
-        ..Note::new(chord.instrument.clone(), chord.hz[i], length)
-            .seed(chord.seed)
-            .emphasis(chord.emphasis.get(i).copied().unwrap_or(0.0))
+        ..Note::new(chord.instrument.clone(), chord.hz[i], length).seed(chord.seed)
     }
 }
 

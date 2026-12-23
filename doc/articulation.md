@@ -174,6 +174,7 @@ value.
 
 It never changes the level: a note still comes at note loudness, and a
 caller that wants a stressed note louder too adds gain.
+[`improvise_expression`](planner.md#expression) sets both on a track.
 
 `Chord::emphasis` holds one value per note, in the order of `hz` as
 given; empty, the default, is 0 for all. A note keeps its level against
@@ -185,13 +186,11 @@ A value outside −1 to 1, NaN, or a chord's values not one per note are
 [`InvalidEmphasis`](errors.md#invalidemphasis) on every instrument. A
 valid one other than 0 is
 [`Unsupported { .., Emphasis }`](errors.md#unsupported) where the
-instrument has none, and **for now only the piano has it**
+instrument has none, and **for now none has it**
 (`Instrument::supports(Capability::Emphasis)` tells):
 
-- The piano, by how fast its hammer strikes: 1 m/s at −1, 3 m/s at 0,
-  6 m/s at 1 ([piano](instruments/piano.md)). A judgement, not yet fitted.
 - To come, each fitted on its own ([roadmap](roadmap.md#later-versions)):
-  the guitar, the harp, the flute, the clarinet and the voice.
+  the piano, the guitar, the harp, the flute, the clarinet and the voice.
 - Never: the harpsichord and the organ, whose sound hardly depends on how
   hard a key is pressed; the plain tone, which has no player; and the
   claves and the metronome, whose hits have a

@@ -29,6 +29,7 @@ pub use instrument::{
 pub use plan::{
     Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Pitch, Placement, Plan, Session, Skip,
     Style, Track, TrackChord, TrackFade, TrackHit, TrackNote, Tuning, TuningTable, Variation,
+    improvise_expression,
 };
 
 /// The organ's data types, built by a data package; not for callers.

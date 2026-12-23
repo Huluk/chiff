@@ -57,9 +57,9 @@ sounds with ids and mixed block by block on demand.
   the caller's.
 - **Emphasis** on notes and on each note of a chord, from −1 to 1, that
   changes the timbre and never the level: the interface is there
-  ([articulation](articulation.md#emphasis)), the piano answers it
-  by the speed of its hammer, unfitted. To do, each fitted to recordings of
-  its notes played softly and loudly: the piano; the guitar and the harp;
+  ([articulation](articulation.md#emphasis)), no instrument answers it
+  yet. To do, each fitted to recordings of its notes played softly and
+  loudly: the piano, by the speed of its hammer; the guitar and the harp;
   the flute, the clarinet and the voice. Open: runs, and the tightness of
   a strum. It stays separate from the chord's
   [accent](articulation.md#accents) in dB, which is gain alone; a caller

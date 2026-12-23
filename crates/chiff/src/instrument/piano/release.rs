@@ -2,7 +2,7 @@
 //! they ring and its action falling back.
 
 use super::body::{KNOCK, diffuse, swell};
-use super::{PEAK, RELEASE, Struck, hammer_speed};
+use super::{PEAK, RELEASE, Struck};
 use crate::math::note_of;
 use crate::renderer::Scratch;
 use crate::synth::body::Burst;
@@ -97,8 +97,8 @@ pub(crate) fn length(hz: f64) -> Micros {
     falls.max(SHORTEST)
 }
 
-/// Appends what sounds of the piano's note at `hz`, struck with `emphasis`,
-/// with `seed` from `held` on, its key let go there, to `out` at `sample_rate`; returns how many
+/// Appends what sounds of the piano's note at `hz` with `seed` from `held`
+/// on, its key let go there, to `out` at `sample_rate`; returns how many
 /// samples it appended.
 ///
 /// The strings, the soundboard and the filters stand at `held` as in the
@@ -107,31 +107,19 @@ pub(crate) fn length(hz: f64) -> Micros {
 /// falls back. Levelled as the note rendered for [`LEVELLED`] or longer.
 pub(crate) fn render(
     hz: f64,
-    emphasis: f64,
     held: Micros,
     seed: u64,
     sample_rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    sound_from(
-        hz,
-        hammer_speed(emphasis),
-        held,
-        seed,
-        sample_rate,
-        true,
-        scratch,
-        out,
-    )
+    sound_from(hz, held, seed, sample_rate, true, scratch, out)
 }
 
 /// [`render`] where `let_go`; otherwise the note held on, its end faded as
 /// a release's.
-#[allow(clippy::too_many_arguments)]
 fn sound_from(
     hz: f64,
-    speed: f64,
     held: Micros,
     seed: u64,
     sample_rate: u32,
@@ -139,7 +127,7 @@ fn sound_from(
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    let struck = Struck::of(hz, speed, sample_rate);
+    let struck = Struck::of(hz, sample_rate);
     let rate = struck.rate;
     let times = (sample_rate / rate) as usize;
     let full = |sound: Vec<f64>| {
@@ -224,12 +212,7 @@ mod tests {
     use crate::{Instrument, MAX_RELEASE, Note, Piano, Renderer, Sound};
 
     fn note(hz: f64, length: Micros, seed: u64) -> Note {
-        struck(0.0, hz, length, seed)
-    }
-
-    fn struck(emphasis: f64, hz: f64, length: Micros, seed: u64) -> Note {
-        let note = Note::new(Instrument::Piano(Piano::default()), hz, length);
-        note.seed(seed).emphasis(emphasis)
+        Note::new(Instrument::Piano(Piano::default()), hz, length).seed(seed)
     }
 
     /// The release starts as the note, held on, goes on: at every pitch,
@@ -237,20 +220,18 @@ mod tests {
     /// but died away.
     #[test]
     fn goes_on_from_the_note() {
-        for (rate, hz, seed, emphasis) in [
-            (48_000, 27.5, 0, 0.0),
-            (48_000, 65.406, 3, 0.0),
-            (48_000, 65.406, 3, -1.0),
-            (44_100, 261.626, 0, 0.0),
-            (44_101, 440.0, 1, 0.0),
-            (44_101, 440.0, 1, 1.0),
-            (22_050, 440.0, 0, 0.0),
-            (48_000, 1046.502, 0, 0.0),
-            (48_000, 3520.0, 0, 0.0),
-            (96_000, 180.0, 9, 0.0),
+        for (rate, hz, seed) in [
+            (48_000, 27.5, 0),
+            (48_000, 65.406, 3),
+            (44_100, 261.626, 0),
+            (44_101, 440.0, 1),
+            (22_050, 440.0, 0),
+            (48_000, 1046.502, 0),
+            (48_000, 3520.0, 0),
+            (96_000, 180.0, 9),
         ] {
             let mut renderer = Renderer::new(rate).unwrap();
-            let long = struck(emphasis, hz, Micros(7_700_000), seed);
+            let long = note(hz, Micros(7_700_000), seed);
             let long = renderer.render(&Sound::Note(long)).unwrap().samples;
             let mut scratch = Scratch::default();
             for held in [
@@ -259,16 +240,7 @@ mod tests {
                 let held = Micros(held);
                 let at = samples_for(held, rate) as usize;
                 let mut on = Vec::new();
-                sound_from(
-                    hz,
-                    hammer_speed(emphasis),
-                    held,
-                    seed,
-                    rate,
-                    false,
-                    &mut scratch,
-                    &mut on,
-                );
+                sound_from(hz, held, seed, rate, false, &mut scratch, &mut on);
                 let fade = if has_damper(hz) { FADE } else { UNDAMPED_FADE };
                 let unfaded = on.len() - samples_for(fade, rate) as usize;
                 for (i, (&on, &long)) in on.iter().zip(&long[at..]).take(unfaded).enumerate() {
@@ -277,7 +249,7 @@ mod tests {
                         "{hz} Hz at {rate}, {held:?}: {on} for {long} at {i}"
                     );
                 }
-                let release = renderer.render(&Sound::Release(struck(emphasis, hz, held, seed)));
+                let release = renderer.render(&Sound::Release(note(hz, held, seed)));
                 let release = release.unwrap().samples;
                 assert_eq!(release.len(), on.len());
                 // The action's noise rises within 1 ms.

@@ -187,7 +187,6 @@ impl Renderer {
                     self.check_note(note)?;
                     Ok(piano::render_note(
                         note.hz,
-                        note.emphasis,
                         note.length,
                         note.seed,
                         self.sample_rate,
@@ -359,18 +358,11 @@ impl Renderer {
             },
             Sound::Release(note) => {
                 self.check_release(note)?;
-                if let Instrument::Piano(_) = note.instrument {
-                    return Ok(piano::release::render(
-                        note.hz,
-                        note.emphasis,
-                        note.length,
-                        note.seed,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ));
-                }
-                Ok(harpsichord::release::render(
+                let render = match note.instrument {
+                    Instrument::Piano(_) => piano::release::render,
+                    _ => harpsichord::release::render,
+                };
+                Ok(render(
                     note.hz,
                     note.length,
                     note.seed,
@@ -1267,33 +1259,6 @@ mod tests {
         ]
     }
 
-    /// Emphasis changes how bright a note sounds, not how loud it is.
-    #[test]
-    fn plays_the_piano_brighter_with_emphasis_at_the_same_loudness() {
-        let mut renderer = Renderer::new(48_000).unwrap();
-        // The energy of the differences between samples against that of the
-        // samples: the larger, the brighter.
-        let brightness = |x: &[f32]| {
-            let energy = |x: &mut dyn Iterator<Item = f32>| {
-                x.map(|v| f64::from(v) * f64::from(v)).sum::<f64>()
-            };
-            energy(&mut x.windows(2).map(|w| w[1] - w[0])) / energy(&mut x.iter().copied())
-        };
-        for hz in [82.41, 164.81, 329.63, 659.26] {
-            let mut before = 0.0;
-            for emphasis in [-1.0, -0.5, 0.0, 0.5, 1.0] {
-                let piano = Instrument::Piano(Piano::default());
-                let note = Note::new(piano, hz, Micros(600_000)).emphasis(emphasis);
-                let sound = renderer.render(&Sound::Note(note)).unwrap().samples;
-                let bright = brightness(&sound[..19_200]);
-                assert!(bright > before, "{hz} {emphasis}");
-                before = bright;
-                let loudness = crate::synth::loudness::loudest_of(&sound, 48_000, &mut Vec::new());
-                assert!((loudness + 16.0).abs() < 0.5, "{hz} {emphasis}: {loudness}");
-            }
-        }
-    }
-
     #[test]
     fn checks_the_emphasis_of_a_note() {
         let mut renderer = Renderer::new(48_000).unwrap();
@@ -1311,11 +1276,7 @@ mod tests {
                     "{instrument:?} {emphasis}"
                 );
             }
-            let answers = matches!(instrument, Instrument::Piano(_));
-            assert_eq!(instrument.supports(Capability::Emphasis), answers);
-            if answers {
-                continue;
-            }
+            assert!(!instrument.supports(Capability::Emphasis));
             for emphasis in [-1.0, 0.5, 1.0] {
                 assert_eq!(
                     renderer.render(&Sound::Note(note.clone().emphasis(emphasis))),
@@ -1351,12 +1312,6 @@ mod tests {
                     Err(Error::InvalidEmphasis { at }),
                     "{instrument:?} {emphasis:?}"
                 );
-            }
-            if instrument.supports(Capability::Emphasis) {
-                let first = render(&[1.0, 0.0, 0.0]).unwrap();
-                let last = render(&[0.0, 0.0, 1.0]).unwrap();
-                assert!(first != plain && last != plain && first != last);
-                continue;
             }
             assert_eq!(
                 render(&[0.0, 0.0, 0.5]),

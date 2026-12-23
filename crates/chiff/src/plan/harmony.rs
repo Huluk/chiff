@@ -18,7 +18,7 @@ use crate::time::{Micros, samples_for};
 
 /// Longest time from the start of one note to the next for the two to
 /// start together, in written time (Tontreffer's `chordSpread`).
-const CHORD_SPREAD: Micros = Micros(30_000);
+pub(crate) const CHORD_SPREAD: Micros = Micros(30_000);
 
 /// Longest time from the first note of a chord to the start of its last, in
 /// written time (Tontreffer's `chordSpan`).
@@ -30,7 +30,7 @@ const TOUCHING_GAP: Micros = Micros(15_000);
 
 /// The least rest before a note of a line for it to start a phrase, in
 /// written time (Tontreffer's `phraseGap`).
-const PHRASE_GAP: Micros = Micros(250_000);
+pub(crate) const PHRASE_GAP: Micros = Micros(250_000);
 
 /// How long a note of an instrument of one note at a time fades out at
 /// least where its release ends at the start of the next (Tontreffer's
