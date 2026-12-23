@@ -60,53 +60,16 @@ impl Excitation {
             Excitation::Pick(pick) => pick.gain,
         }
     }
-
-    /// This excitation as played with `emphasis`, from −1 to 1: the string
-    /// slips off quicker the larger it is, and a pick ticks louder. At 0 as
-    /// it is, to the bit.
-    fn emphasised(self, emphasis: f64) -> Excitation {
-        if emphasis == 0.0 {
-            return self;
-        }
-        let release = |time: Micros| time.times(math::pow(2.0, -QUICKER * emphasis));
-        match self {
-            Excitation::Finger(finger) => Excitation::Finger(FingerPluck {
-                release: release(finger.release),
-                ..finger
-            }),
-            Excitation::Pick(pick) => Excitation::Pick(PickPluck {
-                release: release(pick.release),
-                tick: pick.tick + TICKS * emphasis,
-                ..pick
-            }),
-        }
-    }
 }
 
 /// One string of a plucked tone: sounding at `frequency`, set going at
-/// `start` by `excitation`, a fingertip's pluck unless said otherwise,
-/// played with `emphasis` ([`Excitation::emphasised`]).
+/// `start` by `excitation`, a fingertip's pluck unless said otherwise.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PluckedNote<E = FingerPluck> {
     pub(crate) frequency: f64,
     pub(crate) start: Micros,
     pub(crate) excitation: E,
-    pub(crate) emphasis: f64,
 }
-
-/// By how many octaves the partials of a string are softened later at
-/// emphasis 1, and earlier at −1: a string pulled further snaps off a firmer
-/// finger or pick. A guess, not fitted: no recordings of one string plucked
-/// at several strengths were measured.
-const BRIGHTER: f64 = 1.0;
-
-/// By how many octaves a string slips off quicker at emphasis 1, and slower
-/// at −1. A guess, as [`BRIGHTER`].
-const QUICKER: f64 = 1.0;
-
-/// How many dB louder a pick's tick is against the string at emphasis 1,
-/// and softer at −1. A guess, as [`BRIGHTER`].
-const TICKS: f64 = 3.0;
 
 /// What a family of plucked strings brings to [`synthesize_plucked`], each
 /// by note: how long the fundamental rings (`decays`, in s to 1/e), the
@@ -177,28 +140,9 @@ pub(crate) fn synthesize_plucked_seeded<E: Copy + Into<Excitation>>(
     for string in strings {
         // parity: 4
         let noise_seed = seed_for(seed_of(string.frequency), seed as i64);
-        let excitation = string.excitation.into().emphasised(string.emphasis);
-        let modes = |brightness: f64| {
-            tuned_modes(
-                string.frequency,
-                rate,
-                &body,
-                model,
-                &excitation,
-                brightness,
-            )
-        };
-        let (modes, gain) = if string.emphasis == 0.0 {
-            (modes(1.0), excitation.gain())
-        } else {
-            // As loud as without emphasis, so that a chord keeps its balance.
-            let (plain, played) = (
-                modes(1.0),
-                modes(math::pow(2.0, BRIGHTER * string.emphasis)),
-            );
-            let level = radiated(&plain, &body) / radiated(&played, &body);
-            (played, excitation.gain() * level)
-        };
+        let excitation: Excitation = string.excitation.into();
+        let gain = excitation.gain();
+        let modes = tuned_modes(string.frequency, rate, &body, model, &excitation);
         let dispersion = Dispersion::over(rate, model.scatter, 1.0 / string.frequency);
         let start = samples_for(string.start, rate) as usize;
         match excitation {
@@ -259,15 +203,14 @@ pub(crate) fn keeps_a_partial(frequency: f64, sample_rate: u32, model: &PluckedM
 }
 
 /// Partials of a string of `model` at `frequency` at `rate`, set going
-/// by `excitation`, softened from `brightness` times as high on, lowered
-/// until it sounds at `frequency` through `body`.
+/// by `excitation`, lowered until it sounds at `frequency` through
+/// `body`.
 fn tuned_modes(
     frequency: f64,
     rate: u32,
     body: &Body,
     model: &PluckedModel,
     excitation: &Excitation,
-    brightness: f64,
 ) -> Modes {
     let (min_corner, softening, treble) = match excitation {
         Excitation::Finger(_) => (
@@ -292,7 +235,7 @@ fn tuned_modes(
         strike: curve_at(model.strikes, frequency),
         decay,
         damping: &damping,
-        corner: brightness * math::max(min_corner, frequency * curve_at(model.corners, frequency)),
+        corner: math::max(min_corner, frequency * curve_at(model.corners, frequency)),
         softening,
         spread: Some(model.spread_width),
     };
@@ -306,16 +249,6 @@ fn swing(modes: &Modes) -> f64 {
     let mut sum = 0.0;
     for k in 0..modes.len() {
         sum += math::pow(modes.held(k), 2.0);
-    }
-    math::sqrt(sum / 2.0)
-}
-
-/// Level at which `body` radiates the partials of `modes`, root mean
-/// square, as a string held aside by a force of 1 is let go.
-fn radiated(modes: &Modes, body: &Body) -> f64 {
-    let mut sum = 0.0;
-    for k in 0..modes.len() {
-        sum += math::pow(modes.held(k) * body.gain_at(modes.hz[k]), 2.0);
     }
     math::sqrt(sum / 2.0)
 }

@@ -1,0 +1,14 @@
+[package]
+name = "tune-clarinet"
+description = "The clarinet's recipe: chiff's kinds of clarinet tuned to recordings"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-tune = { path = "../../crates/chiff-tune" }
+serde = { version = "1", features = ["derive"] }

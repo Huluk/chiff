@@ -832,6 +832,13 @@ mod tests {
                 "emphasis not in -1..=1, or not one per note at 1",
             ),
             (
+                c"{\"note\": {\"instrument\": {\"harp\": {}}, \"hz\": 440, \"length\": 1000, \"emphasis\": 0.5}}"
+                    .to_owned(),
+                48_000,
+                CHIFF_ERROR_UNSUPPORTED,
+                "Emphasis not supported on Harp",
+            ),
+            (
                 c"{\"note\": {\"instrument\": {\"flute\": {\"vibrato\": 1.5}}, \"hz\": 440, \"length\": 1000}}"
                     .to_owned(),
                 48_000,
@@ -995,7 +1002,7 @@ mod tests {
             (c"harpsichord", 1),
             (c"guitar", 1),
             (c"flute", 3),
-            (c"clarinet", 2),
+            (c"clarinet", 3),
             (c"organ", organ),
             (c"claves", 1),
             (c"metronome", 1),

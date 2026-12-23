@@ -31,12 +31,6 @@ chord too short for it is [`InvalidSpread`](../errors.md#invalidspread).
 The accented string and every string of the same pitch are plucked
 `boost_db` stronger ([accents](../articulation.md#accents)).
 
-## Emphasis
-
-A string played with [emphasis](../articulation.md#emphasis) is brighter
-and slips off the finger quicker, a gentle one duller and slower. A
-guess, not fitted.
-
 ## Seed
 
 The harp has no random parts, so the seed changes nothing: its roll's

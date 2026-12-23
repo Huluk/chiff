@@ -30,15 +30,13 @@ pub(crate) fn renders(guitar: &Guitar, hz: f64, rate: u32) -> bool {
     (1.0..pitch_limit(rate)).contains(&hz) && keeps_a_partial(hz, rate, kind(guitar).strings)
 }
 
-/// Appends the note at `hz` played alone on `guitar`, `length` long, with
-/// `emphasis`, of `seed`, to `out` at `rate`; returns how many samples it appended. A
+/// Appends the note at `hz` played alone on `guitar`, `length` long, of
+/// `seed`, to `out` at `rate`; returns how many samples it appended. A
 /// pick pushes the string aside for [`PICK_PUSH`] before it lets go.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_note(
     guitar: &Guitar,
     hz: f64,
     length: Micros,
-    emphasis: f64,
     seed: u64,
     rate: u32,
     scratch: &mut Scratch,
@@ -50,13 +48,11 @@ pub(crate) fn render_note(
             frequency: hz,
             start: PICK_PUSH,
             excitation: Excitation::Pick(kind.pick),
-            emphasis,
         },
         GuitarAttack::Finger => PluckedNote {
             frequency: hz,
             start: Micros(0),
             excitation: Excitation::Finger(FINGER),
-            emphasis,
         },
     };
     render(kind, &[string], length, seed, rate, scratch, out)
@@ -65,16 +61,14 @@ pub(crate) fn render_note(
 /// Appends the strum of the strings at `hz` on `guitar`, each starting
 /// at its offset in `starts`, `length` long from the first, of `seed`,
 /// to `out` at `rate`; the strings equal in pitch to the one at
-/// `accent`'s index, if given, set going `boost_db` stronger, each string
-/// with its `emphasis`, 0 where none is given. Returns how many samples it
-/// appended.
+/// `accent`'s index, if given, set going `boost_db` stronger. Returns
+/// how many samples it appended.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_chord(
     guitar: &Guitar,
     hz: &[f64],
     starts: &[Micros],
     accent: Option<(usize, f64)>,
-    emphasis: &[f64],
     length: Micros,
     seed: u64,
     rate: u32,
@@ -98,7 +92,6 @@ pub(crate) fn render_chord(
                 frequency: hz[i],
                 start: starts[i],
                 excitation: strummed(kind, attack, gain),
-                emphasis: emphasis.get(i).copied().unwrap_or(0.0),
             }
         })
         .collect();

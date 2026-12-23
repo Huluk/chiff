@@ -1,0 +1,25 @@
+# How far chiff's clarinets may lie from the recordings' medians.
+
+[tolerance.level_db]
+value = 6.0
+by = "claude"
+date = "2026-12-23"
+why = "neighbouring notes of one clarinet differ by 4 to 8 dB per partial"
+
+[tolerance.rise_ms]
+value = "100 %"
+by = "claude"
+date = "2026-12-23"
+why = "single notes rise in half to twice the median; chiff's curve is smooth"
+
+[tolerance.delay_ms]
+value = 40.0
+by = "claude"
+date = "2026-12-23"
+why = "measured in steps of 5 ms on windows of 20 to 45 ms"
+
+[tolerance.noise_db]
+value = 12.0
+by = "claude"
+date = "2026-12-23"
+why = "chiff's breath is some 7 dB quieter by ear"

@@ -147,10 +147,11 @@ impl Renderer {
                     &mut samples,
                 );
             }
-            Instrument::Clarinet(_) => {
+            Instrument::Clarinet(ref clarinet) => {
                 clarinet::render_note(
                     note.hz,
                     note.length,
+                    clarinet.sound,
                     share,
                     true,
                     note.seed as i64,
@@ -199,7 +200,6 @@ impl Renderer {
                     Ok(harp::render_note(
                         note.hz,
                         note.length,
-                        note.emphasis,
                         self.sample_rate,
                         &mut self.scratch,
                         out,
@@ -214,7 +214,6 @@ impl Renderer {
                         instrument,
                         note.hz,
                         note.length,
-                        note.emphasis,
                         note.seed,
                         self.sample_rate,
                         &mut self.scratch,
@@ -307,10 +306,11 @@ impl Renderer {
                         out,
                     ))
                 }
-                Instrument::Clarinet(_) => {
+                Instrument::Clarinet(ref clarinet) => {
                     self.check_run(run)?;
                     Ok(clarinet::run::render(
                         &run.steps,
+                        clarinet.sound,
                         run.seed as i64,
                         self.sample_rate,
                         &mut self.scratch,
@@ -326,7 +326,6 @@ impl Renderer {
                         &chord.hz,
                         &starts,
                         chord.accent.as_ref().map(|a| (a.index, a.boost_db)),
-                        &chord.emphasis,
                         chord.length,
                         self.sample_rate,
                         &mut self.scratch,
@@ -340,7 +339,6 @@ impl Renderer {
                         &chord.hz,
                         &starts,
                         chord.accent.as_ref().map(|a| (a.index, a.boost_db)),
-                        &chord.emphasis,
                         chord.length,
                         chord.seed,
                         self.sample_rate,
@@ -461,11 +459,12 @@ impl Renderer {
                     out,
                 ))
             }
-            Instrument::Clarinet(_) => {
+            Instrument::Clarinet(ref clarinet) => {
                 self.check_note(note)?;
                 Ok(clarinet::render_note(
                     note.hz,
                     note.length,
+                    clarinet.sound,
                     share,
                     start_only,
                     note.seed as i64,
@@ -689,8 +688,8 @@ impl Renderer {
         self.check_note(note)
     }
 
-    /// Whether `note` can be rendered: its onset and emphasis supported
-    /// first, then its pitch, key, length, onset and emphasis in that order.
+    /// Whether `note` can be rendered: its onset supported first, then its
+    /// pitch, key, length, onset and emphasis checked in that order.
     fn check_note(&self, note: &Note) -> Result<(), Error> {
         let tongued = match note.onset {
             Onset::Natural => None,
@@ -698,9 +697,6 @@ impl Renderer {
         };
         if tongued.is_some() && !note.instrument.supports(Capability::Tongued) {
             return Err(unsupported(&note.instrument, Capability::Tongued));
-        }
-        if note.emphasis != 0.0 && !note.instrument.supports(Capability::Emphasis) {
-            return Err(unsupported(&note.instrument, Capability::Emphasis));
         }
         self.check_pitch(&note.instrument, note.hz, note.key, None)?;
         check_key(note.key, None)?;
@@ -712,36 +708,36 @@ impl Renderer {
                     at: None,
                 })
             }
-            _ => check_emphasis(note.emphasis, None),
+            _ => check_emphasis(&note.instrument, note.emphasis),
         }
     }
 }
 
-/// Whether `emphasis`, of the note at `at` of a chord or a note alone, is
-/// from −1 to 1.
-fn check_emphasis(emphasis: f64, at: Option<usize>) -> Result<(), Error> {
-    if !(-1.0..=1.0).contains(&emphasis) {
-        return Err(Error::InvalidEmphasis { at });
-    }
-    Ok(())
+/// Whether a note alone on `instrument` can be played with `emphasis`: from
+/// −1 to 1, and 0 on an instrument without it.
+fn check_emphasis(instrument: &Instrument, emphasis: f64) -> Result<(), Error> {
+    check_emphases(instrument, &[emphasis], 1).map_err(|error| match error {
+        Error::InvalidEmphasis { .. } => Error::InvalidEmphasis { at: None },
+        error => error,
+    })
 }
 
 /// Whether `emphases` are those of a chord of `notes` notes on
-/// `instrument`: none, or one per note, each from −1 to 1; any but 0 on an
-/// instrument without them unsupported.
+/// `instrument`: none, or one per note, each from −1 to 1; then whether the
+/// instrument has them, if any is not 0.
 pub(crate) fn check_emphases(
     instrument: &Instrument,
     emphases: &[f64],
     notes: usize,
 ) -> Result<(), Error> {
-    if emphases.iter().any(|&e| e != 0.0) && !instrument.supports(Capability::Emphasis) {
-        return Err(unsupported(instrument, Capability::Emphasis));
-    }
     if !emphases.is_empty() && emphases.len() != notes {
         return Err(Error::InvalidEmphasis { at: None });
     }
-    for (i, &emphasis) in emphases.iter().enumerate() {
-        check_emphasis(emphasis, Some(i))?;
+    if let Some(at) = emphases.iter().position(|e| !(-1.0..=1.0).contains(e)) {
+        return Err(Error::InvalidEmphasis { at: Some(at) });
+    }
+    if emphases.iter().any(|&e| e != 0.0) && !instrument.supports(Capability::Emphasis) {
+        return Err(unsupported(instrument, Capability::Emphasis));
     }
     Ok(())
 }
@@ -783,7 +779,8 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 mod tests {
     use super::*;
     use crate::instrument::{
-        Clarinet, Claves, Harp, InstrumentKind, Metronome, Piano, PlainTone, Singer, Voice,
+        Clarinet, Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, Piano, PlainTone,
+        Singer, Voice,
     };
     use crate::sound::{Accent, Direction, Hit};
 
@@ -1256,13 +1253,24 @@ mod tests {
         );
     }
 
-    /// Emphasis changes how bright a string sounds, not how loud it is.
+    /// Every instrument, the organ aside, whose stops are not here.
+    fn instruments() -> Vec<Instrument> {
+        vec![
+            Instrument::PlainTone(PlainTone::default()),
+            Instrument::Piano(Piano::default()),
+            Instrument::Harp(Harp::default()),
+            Instrument::Harpsichord(Harpsichord::default()),
+            Instrument::Guitar(Guitar::default()),
+            Instrument::Flute(Flute::default()),
+            Instrument::Clarinet(Clarinet::default()),
+            Instrument::Voice(Voice::new(Singer::female())),
+        ]
+    }
+
+    /// Emphasis changes how bright a note sounds, not how loud it is.
     #[test]
-    fn plays_strings_brighter_with_emphasis_at_the_same_loudness() {
-        use crate::instrument::{Guitar, GuitarAttack, GuitarStrings};
+    fn plays_the_piano_brighter_with_emphasis_at_the_same_loudness() {
         let mut renderer = Renderer::new(48_000).unwrap();
-        let guitar =
-            |strings, attack| Instrument::Guitar(Guitar::default().strings(strings).attack(attack));
         // The energy of the differences between samples against that of the
         // samples: the larger, the brighter.
         let brightness = |x: &[f32]| {
@@ -1271,101 +1279,88 @@ mod tests {
             };
             energy(&mut x.windows(2).map(|w| w[1] - w[0])) / energy(&mut x.iter().copied())
         };
-        let lufs = |x: &[f32]| crate::synth::loudness::loudest_of(x, 48_000, &mut Vec::new());
-        for instrument in [
-            Instrument::Harp(Harp::default()),
-            Instrument::Piano(Piano::default()),
-            guitar(GuitarStrings::Steel, GuitarAttack::Finger),
-            guitar(GuitarStrings::Steel, GuitarAttack::Pick),
-            guitar(GuitarStrings::Nylon, GuitarAttack::Finger),
-            guitar(GuitarStrings::Nylon, GuitarAttack::Pick),
-        ] {
-            for hz in [82.41, 164.81, 329.63, 659.26] {
-                let note = Note::new(instrument.clone(), hz, Micros(600_000));
-                let plain = renderer.render(&Sound::Note(note.clone())).unwrap();
-                let mut before = 0.0;
-                for emphasis in [-1.0, -0.5, 0.0, 0.5, 1.0] {
-                    let what = format!("{instrument:?} {hz} {emphasis}");
-                    let note = note.clone().emphasis(emphasis);
-                    let sound = renderer.render(&Sound::Note(note)).unwrap().samples;
-                    let bright = brightness(&sound[..19_200]);
-                    assert!(bright > before, "{what}");
-                    before = bright;
-                    let loudness = lufs(&sound);
-                    assert!((loudness + 16.0).abs() < 0.5, "{what}: {loudness}");
-                    if emphasis == 0.0 {
-                        assert_eq!(sound, plain.samples, "{what}");
-                    }
-                }
+        for hz in [82.41, 164.81, 329.63, 659.26] {
+            let mut before = 0.0;
+            for emphasis in [-1.0, -0.5, 0.0, 0.5, 1.0] {
+                let piano = Instrument::Piano(Piano::default());
+                let note = Note::new(piano, hz, Micros(600_000)).emphasis(emphasis);
+                let sound = renderer.render(&Sound::Note(note)).unwrap().samples;
+                let bright = brightness(&sound[..19_200]);
+                assert!(bright > before, "{hz} {emphasis}");
+                before = bright;
+                let loudness = crate::synth::loudness::loudest_of(&sound, 48_000, &mut Vec::new());
+                assert!((loudness + 16.0).abs() < 0.5, "{hz} {emphasis}: {loudness}");
             }
         }
     }
 
     #[test]
-    fn gives_each_note_of_a_chord_its_emphasis() {
+    fn checks_the_emphasis_of_a_note() {
         let mut renderer = Renderer::new(48_000).unwrap();
-        let hz = vec![220.0, 330.0, 440.0];
-        for instrument in [
-            Instrument::Harp(Harp::default()),
-            Instrument::Piano(Piano::default()),
-            Instrument::Guitar(crate::instrument::Guitar::default()),
-        ] {
-            let chord = |emphasis: &[f64]| {
-                Sound::Chord(
-                    Chord::new(instrument.clone(), hz.clone(), Micros(500_000))
-                        .emphasis(emphasis.to_vec()),
-                )
+        for instrument in instruments() {
+            let note = Note::new(instrument.clone(), 440.0, Micros(100_000));
+            let plain = renderer.render(&Sound::Note(note.clone())).unwrap();
+            for zero in [0.0, -0.0] {
+                let sound = Sound::Note(note.clone().emphasis(zero));
+                assert_eq!(renderer.render(&sound).unwrap(), plain, "{instrument:?}");
+            }
+            for emphasis in [-1.01, 1.01, f64::NAN, f64::INFINITY] {
+                assert_eq!(
+                    renderer.render(&Sound::Note(note.clone().emphasis(emphasis))),
+                    Err(Error::InvalidEmphasis { at: None }),
+                    "{instrument:?} {emphasis}"
+                );
+            }
+            let answers = matches!(instrument, Instrument::Piano(_));
+            assert_eq!(instrument.supports(Capability::Emphasis), answers);
+            if answers {
+                continue;
+            }
+            for emphasis in [-1.0, 0.5, 1.0] {
+                assert_eq!(
+                    renderer.render(&Sound::Note(note.clone().emphasis(emphasis))),
+                    Err(unsupported(&instrument, Capability::Emphasis)),
+                    "{instrument:?} {emphasis}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn checks_the_emphasis_of_each_note_of_a_chord() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        for instrument in instruments() {
+            if !instrument.supports(Capability::Chord) {
+                continue;
+            }
+            let mut render = |emphasis: &[f64]| {
+                let hz = vec![220.0, 330.0, 440.0];
+                let chord = Chord::new(instrument.clone(), hz, Micros(200_000));
+                renderer.render(&Sound::Chord(chord.emphasis(emphasis.to_vec())))
             };
-            let mut samples = |emphasis: &[f64]| renderer.render(&chord(emphasis)).unwrap();
-            let plain = samples(&[]);
-            assert_eq!(samples(&[0.0; 3]), plain);
-            assert_eq!(samples(&[0.0, -0.0, 0.0]), plain);
-            let (first, last) = (samples(&[1.0, 0.0, 0.0]), samples(&[0.0, 0.0, 1.0]));
-            assert!(first != plain && last != plain && first != last);
-            let bad = [
+            let plain = render(&[]).unwrap();
+            assert_eq!(render(&[0.0, -0.0, 0.0]).unwrap(), plain);
+            for (emphasis, at) in [
                 (&[0.0, 0.0][..], None),
                 (&[0.5; 4], None),
-                (&[0.0, 1.5, 2.0], Some(1)),
+                (&[0.5, 1.5, 2.0], Some(1)),
                 (&[0.0, 0.0, f64::NAN], Some(2)),
-            ];
-            for (emphasis, at) in bad {
-                let error = renderer.render(&chord(emphasis)).unwrap_err();
-                assert_eq!(error, Error::InvalidEmphasis { at }, "{emphasis:?}");
+            ] {
+                assert_eq!(
+                    render(emphasis),
+                    Err(Error::InvalidEmphasis { at }),
+                    "{instrument:?} {emphasis:?}"
+                );
             }
-        }
-    }
-
-    #[test]
-    fn refuses_an_emphasis_out_of_range_or_not_supported() {
-        let mut renderer = Renderer::new(48_000).unwrap();
-        let mut error = |instrument, emphasis| {
-            let note = Note::new(instrument, 440.0, Micros(1_000)).emphasis(emphasis);
-            renderer.render(&Sound::Note(note)).err()
-        };
-        for emphasis in [-1.01, 1.01, f64::NAN, f64::INFINITY] {
+            if instrument.supports(Capability::Emphasis) {
+                let first = render(&[1.0, 0.0, 0.0]).unwrap();
+                let last = render(&[0.0, 0.0, 1.0]).unwrap();
+                assert!(first != plain && last != plain && first != last);
+                continue;
+            }
             assert_eq!(
-                error(Instrument::Harp(Harp::default()), emphasis),
-                Some(Error::InvalidEmphasis { at: None }),
-                "{emphasis}"
-            );
-        }
-        for (instrument, kind) in [
-            (
-                Instrument::Clarinet(Clarinet::default()),
-                InstrumentKind::Clarinet,
-            ),
-            (
-                Instrument::PlainTone(PlainTone::default()),
-                InstrumentKind::PlainTone,
-            ),
-        ] {
-            assert_eq!(error(instrument.clone(), 0.0), None);
-            assert_eq!(
-                error(instrument, 0.5),
-                Some(Error::Unsupported {
-                    instrument: kind,
-                    what: Capability::Emphasis
-                })
+                render(&[0.0, 0.0, 0.5]),
+                Err(unsupported(&instrument, Capability::Emphasis))
             );
         }
     }
