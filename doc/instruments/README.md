@@ -46,5 +46,5 @@ falls silent, half the rate with an 8′ stop drawn, less without
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Organ | half the sample rate, with an 8′ stop drawn | 22 050 Hz | 24 000 Hz |
-| Voice | its singer's compass: keys up to F6 (MIDI 89), from C1 (31.77 Hz) for a man, F2 (84.82 Hz) for a woman, at any rate (the nearest key decides: at the edges, the rounding) | 1 437.85 Hz | 1 437.85 Hz |
+| Voice | 6 kHz, and 0.45 of the rate it renders at | 6 000 Hz | 6 000 Hz |
 | Claves, metronome | no pitch | no pitch | no pitch |

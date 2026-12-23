@@ -1490,6 +1490,26 @@ fn sung(key: u8, start: i64, length: i64) -> TrackNote {
     TrackNote::new(Pitch::Key(key), ms(start), ms(length))
 }
 
+/// The ends of a singer's compass are sung at any A4.
+#[test]
+fn plans_the_compass_at_any_a4() {
+    for a4 in [220.0, 390.0, 415.0, 480.0, 880.0] {
+        for singer in [Singer::male(), Singer::female()] {
+            let compass = singer.compass();
+            let notes = [
+                sung(*compass.start(), 0, 200),
+                sung(*compass.end(), 200, 200),
+            ];
+            let track = Track::new(
+                Instrument::Voice(Voice::new(singer)),
+                Style::Melody,
+                notes.map(Event::Note).to_vec(),
+            );
+            assert!(session().a4(a4).plan(&track).is_ok(), "{a4}");
+        }
+    }
+}
+
 /// A melody of a glide, a vowel of its own, a repeat, a short repeat, a
 /// rest and a note started anew, and the run of the same notes.
 fn song(voice: Voice, seed: u64) -> (Track, Run) {
@@ -1657,7 +1677,7 @@ fn ids_voices_apart() {
         of(he.clone()).blend(VoiceBlend::Lead),
         of(he.clone()).blend(VoiceBlend::Among),
         of(he.clone()).approach_for(ms(0)),
-        of(he.clone()).preview(crate::VoicePreview::default().high_band(true)),
+        of(he.clone()).__high_band(true),
         of(he.clone()).phone(Phone::Hum),
         of(he.clone()).phone(Vowel::E),
         of(he.clone()).phone(own(None)),
@@ -1756,9 +1776,9 @@ fn refuses_what_a_voice_cannot_sing() {
         (
             voice.clone(),
             melody.clone(),
-            then(sung(20, 100, 100)),
+            then(sung(127, 100, 100)),
             Error::InvalidPitch {
-                hz: crate::plan::tuning::key_hz(20, 0.0, 440.0),
+                hz: crate::plan::tuning::key_hz(127, 0.0, 440.0),
                 at: Some(1),
             },
         ),

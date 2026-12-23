@@ -573,8 +573,8 @@ impl Renderer {
             Instrument::Organ(organ) => {
                 below(f64::INFINITY) && organ::sounds(organ.registration, hz, key, self.sample_rate)
             }
-            // Its key in the singer's compass, below half the sample rate.
-            Instrument::Voice(sung) => voice::in_compass(&sung.singer, hz) && below(half_rate),
+            // From 1 Hz, below 6 kHz and 0.45 of the rate it renders at.
+            Instrument::Voice(_) => below(voice::pitch_limit(self.sample_rate)),
             // No pitch.
             Instrument::Claves(_) | Instrument::Metronome(_) => false,
         };

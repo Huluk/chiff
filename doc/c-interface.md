@@ -183,8 +183,7 @@ instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
            | {"voice": {"singer": singer, "phone"?: phone = {"vowel": "a"},
                         "vowel_set"?: vowel_set = "contemporary",
                         "vibrato"?: number = 1, "blend"?: blend = "alone",
-                        "approach_for"?: micros | null = null,
-                        "preview"?: {"high_band"?: bool = false} = {}}}
+                        "approach_for"?: micros | null = null}}
 strings    = "steel" | "nylon"
 attack     = "pick" | "finger"
 flute_sound = "blend" | {"only": flute_kind}

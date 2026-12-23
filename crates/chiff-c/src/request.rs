@@ -344,8 +344,6 @@ struct VoiceJson {
     blend: Option<VoiceBlendJson>,
     #[serde(default)]
     approach_for: Option<i64>,
-    #[serde(default, deserialize_with = "given")]
-    preview: Option<VoicePreviewJson>,
 }
 
 #[derive(Deserialize)]
@@ -423,13 +421,6 @@ enum VoiceBlendJson {
     Alone,
     Lead,
     Among,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct VoicePreviewJson {
-    #[serde(default, deserialize_with = "given")]
-    high_band: Option<bool>,
 }
 
 impl NoteJson {
@@ -641,12 +632,6 @@ impl From<VoiceJson> for Voice {
             };
         }
         voice.approach_for = json.approach_for.map(Micros);
-        if let Some(VoicePreviewJson {
-            high_band: Some(high_band),
-        }) = json.preview
-        {
-            voice.preview = voice.preview.high_band(high_band);
-        }
         voice
     }
 }
@@ -1062,7 +1047,7 @@ mod tests {
                     "vibrato_rate": 5, "vibrato_depth": 40, "attack": 100000},
                     "phone": {"vowel": {"formants": {"f1": 400, "f2": 1800, "f3": 2600}}},
                     "vowel_set": "classical", "vibrato": 0.5, "blend": "among",
-                    "approach_for": 300000, "preview": {"high_band": true}}"#
+                    "approach_for": 300000}"#
             ),
             Instrument::Voice(
                 Voice::new(
@@ -1082,7 +1067,6 @@ mod tests {
                 .vibrato(0.5)
                 .blend(VoiceBlend::Among)
                 .approach_for(Micros(300_000))
-                .preview(chiff::VoicePreview::default().high_band(true))
             )
         );
         assert_eq!(
@@ -1117,21 +1101,13 @@ mod tests {
                 r#""phone": {"vowel": {"formants": {"f1": 300, "f2": 900, "f3": null}}}"#,
                 male().phone(Vowel::Formants(VowelFormants::new(300.0, 900.0))),
             ),
-            (
-                r#""phone": {"vowel": "e"}, "preview": {"high_band": false}"#,
-                male()
-                    .phone(Vowel::E)
-                    .preview(chiff::VoicePreview::default().high_band(false)),
-            ),
+            (r#""phone": {"vowel": "e"}"#, male().phone(Vowel::E)),
             (r#""phone": {"vowel": "u"}"#, male().phone(Vowel::U)),
             (
                 r#""phone": {"vowel": {"formants": {"f1": 300, "f2": 900}}}"#,
                 male().phone(Vowel::Formants(VowelFormants::new(300.0, 900.0))),
             ),
-            (
-                r#""approach_for": null, "preview": {}, "blend": "alone""#,
-                male(),
-            ),
+            (r#""approach_for": null, "blend": "alone""#, male()),
         ] {
             let json = format!(r#"{{"singer": {{"base": "male"}}, {voice}}}"#);
             assert_eq!(read(&json), Instrument::Voice(expected), "{json}");
@@ -1151,9 +1127,7 @@ mod tests {
             r#"{"singer": {"base": "male"}, "vowel_set": null}"#,
             r#"{"singer": {"base": "male"}, "vibrato": null}"#,
             r#"{"singer": {"base": "male"}, "blend": null}"#,
-            r#"{"singer": {"base": "male"}, "preview": null}"#,
-            r#"{"singer": {"base": "male"}, "preview": {"high_band": null}}"#,
-            r#"{"singer": {"base": "male"}, "preview": {"wide": true}}"#,
+            r#"{"singer": {"base": "male"}, "preview": {"high_band": true}}"#,
             r#"{"singer": {"base": "male"}, "vowel": "a"}"#,
         ] {
             assert!(instrument(voice).is_err(), "{voice}");

@@ -22,16 +22,13 @@ in any release; `revision(InstrumentKind::Voice)` rises with its sound
   to 1, the default ([vibrato](#vibrato)); `blend`, how the voice sings
   among others ([blend](#blend), `VoiceBlend::Alone` by default);
   `approach_for`, the length the approach onto the pitch is sized for
-  ([onset](#onset)); `preview`, switches for what the voice is trying
-  out ([preview](#preview)).
+  ([onset](#onset)).
 - **Compass**: the singer's, `Singer::compass()`, as MIDI note numbers (60 is
-  C4, 69 is A4 = 440 Hz): a man's C1 to F6 (24 to 89), a woman's F2 to F6 (41 to
-  89), a pitch's key the nearest MIDI note on the A4 = 440 Hz scale (so from
-  31.7722 Hz for a man's C1, 84.8216 Hz for a woman's F2, up to, not including,
-  1 437.8456 Hz; at the edges the rounding of the key decides), and below half
-  the sample rate. Any other pitch is
-  [`InvalidPitch`](../errors.md#invalidpitch). A person's own range, narrower,
-  is the caller's to keep.
+  C4): a man's C1 to F6 (24 to 89), a woman's F2 to F6 (41 to 89). It is what
+  the singer is made for, not a limit: the voice sings any pitch from 1 Hz to
+  below its [highest](#limits), so its compass at any A4. Beyond the compass
+  nothing is fitted, and very high notes come close to a plain tone. A person's
+  own range, narrower, is the caller's to keep.
 - **Length**: a note ends at its length, faded out over the last 100 ms
   of it ([a note's length](../concepts.md#a-notes-length)); it can come
   out up to 2 samples short ([limits](#limits)). Among others its room
@@ -86,7 +83,8 @@ come out that much too low.
 `Singer::female()` with the type's formants, from which `persona(seed)`
 draws people of that type.
 `VoiceType::range()` is where the type is comfortable, a guide to who
-sings what: its singers sing the whole compass of a man or a woman.
+sings what: its singers are made for the whole compass of a man or a
+woman.
 
 | Type | Formants | Range |
 |---|---|---|
@@ -241,21 +239,6 @@ past the length of a note or a run (not of a run of rests only), so its
 samples are 50 ms longer. In a run every line is blended alike. The
 values are Tontreffer's, chosen by ear.
 
-## Preview
-
-`VoicePreview` holds switches for what the voice is trying out, each
-off by default; each changes the sound, and how may change in any
-release. A switch the voice takes on for good becomes a deprecated field
-that does nothing.
-
-- `high_band`: the harmonics above 4 kHz as fitted, up to 10 kHz or
-  1 kHz below the rendering's Nyquist frequency, whichever is lower, but
-  never below 6.5 kHz (below a rendering rate of 13 kHz the partials
-  above Nyquist are left out all the same); without it, none above
-  6.5 kHz. For the five vowels; the hum and a vowel by its formants
-  sing without it, and so does a whole line that mixes a vowel by its
-  formants with named vowels.
-
 ## Seed
 
 Seed 0 is the voice alone. Any other seed sings another take: it starts
@@ -295,11 +278,12 @@ and length, or each step's phone in a run (`Unsupported { .., Phone }`,
   A run ends at its length exactly.
 - **Blend tail**: among others (`Lead`, `Among`) the samples are
   50 ms longer than the note or run, for its room.
-- **Highest pitch**: F6 (MIDI 89), below 1 437.85 Hz, at any rate from
-  8 kHz; the lowest, a man's C1 from 31.77 Hz, a woman's F2 from
-  84.82 Hz (the compass is by the nearest key: a man's C1 from 31.7722 Hz,
-  a woman's F2 from 84.8216 Hz, F6 up to, not including, 1 437.8456 Hz;
-  at the edges the rounding decides).
+- **Highest pitch**: below 6 kHz, and below 0.45 of the rate it renders
+  at (3 600 Hz at 8 kHz; half the sample rate for even rates from
+  32 kHz); any other, or below 1 Hz, is
+  [`InvalidPitch`](../errors.md#invalidpitch).
+- **Highest harmonic**: 6.5 kHz; real singers reach further
+  ([roadmap](../roadmap.md#later-versions)).
 - No consonants yet, no hum on a run's step, no casting of a choir.
 
 ## Unlike Tontreffer
@@ -319,7 +303,7 @@ for sample.
 The man's voice is fitted in Tontreffer to sung long tones, arpeggios and scales
 of eleven men in VocalSet (C3–F4), the woman's to nine women (C4–F5), both
 refitted over VocalSet, the Choral Singing Dataset and Cantoría; their high
-notes and high band to the straight long tones of seven of each; the bandwidths,
+notes to the straight long tones of seven of each; the bandwidths,
 how the voice wavers and how far personas differ to the straight long tones, the
 vibrato to the scales and arpeggios, of the same fourteen (the spread of
 personas also to three singers more); the voice types' formants to the sections

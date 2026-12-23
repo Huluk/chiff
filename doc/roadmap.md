@@ -41,6 +41,15 @@ sounds with ids and mixed block by block on demand.
 
 - **Voices**: the [voice](instruments/voice.md) renders already, its
   interface unstable while it is tuned; not in the first version.
+- **The voice's high band**: harmonics up to 10 kHz, fitted to VocalSet and
+  still in the model, but not in the interface. Recorded singers have some
+  40 dB below the total from 5 to 10 kHz, the voice next to nothing above
+  6.5 kHz, which dulls it (a man's E and I most). It buzzes on a phone's
+  speaker, heard 2026-12-19 and again 2026-12-23. To try: a quieter band;
+  harmonics looser in phase, as singers' are. To do before it is public:
+  the men's classical offsets fitted anew (12 to 19 dB too weak since their
+  formants are 0.93 as high), and the band for the hum and for vowels given
+  by their formants.
 - **Percussion**: hits (`Sound::Hit`) of the
   [claves](instruments/claves.md) and the
   [metronome](instruments/metronome.md). Rendered already, but not in

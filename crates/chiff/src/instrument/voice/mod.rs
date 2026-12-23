@@ -7,10 +7,12 @@ use core::ops::RangeInclusive;
 
 use super::{Capability, InstrumentKind};
 use crate::error::Error;
-use crate::math::note_of;
+use crate::math;
 use crate::pitch::Key;
 use crate::random::{Random, seed_for};
 use crate::sound::{Step, StepNote};
+use crate::synth::modal_string::HIGHEST_PARTIAL;
+use crate::synth::render_rate;
 use crate::time::Micros;
 
 mod blend;
@@ -41,10 +43,10 @@ pub(crate) use run::{GLIDE, GLIDE_REACHED, lines, render_run};
 /// swings at a rate, from a point of the cycle and, alone, to a depth of
 /// its own, and gives every random course (drift,
 /// jitter, shimmer, flutter, the formants' wandering, the breath, the
-/// onset) another. A note's pitch
-/// is a key of the singer's compass ([`Singer::compass`]); any other is
-/// [`Error::InvalidPitch`]. Chords and hits are [`Error::Unsupported`],
-/// as is a tongued onset.
+/// onset) another. A note's pitch is from 1 Hz to below 6 kHz, and below
+/// 0.45 of the rate it renders at; any other is [`Error::InvalidPitch`].
+/// [`Singer::compass`] is what the singer is made for. Chords and hits are
+/// [`Error::Unsupported`], as is a tongued onset.
 ///
 /// A run is sung as legato lines, as in Tontreffer: a note of another
 /// pitch, joined by [`crate::Join::Auto`] or [`crate::Join::Slur`], is
@@ -93,8 +95,10 @@ pub struct Voice {
     /// (the default): the note's own length; `Some(Micros(0))`: no
     /// approach. See [`Voice::approach_for`].
     pub approach_for: Option<Micros>,
-    /// What the voice is trying out; by default nothing.
-    pub preview: VoicePreview,
+    /// The harmonics above 4 kHz as fitted, up to 10 kHz or 1 kHz below the
+    /// rendering's Nyquist frequency, but never below 6.5 kHz: else none
+    /// above 6.5 kHz. For the five vowels alone. Not public: it buzzes.
+    high_band: bool,
 }
 
 impl Voice {
@@ -108,7 +112,7 @@ impl Voice {
             vibrato: 1.0,
             blend: VoiceBlend::default(),
             approach_for: None,
-            preview: VoicePreview::default(),
+            high_band: false,
         }
     }
 
@@ -159,9 +163,11 @@ impl Voice {
         }
     }
 
-    /// What the voice tries out; see [`VoicePreview`].
-    pub fn preview(self, preview: VoicePreview) -> Voice {
-        Voice { preview, ..self }
+    /// The voice with its high band, for tuning it.
+    #[cfg(any(test, feature = "tuning"))]
+    #[doc(hidden)]
+    pub fn __high_band(self, high_band: bool) -> Voice {
+        Voice { high_band, ..self }
     }
 }
 
@@ -226,10 +232,10 @@ impl Singer {
     /// The average man's voice, fitted in Tontreffer to sung long tones,
     /// arpeggios and scales of eleven men in VocalSet (C3–F4), refitted over
     /// VocalSet, the Choral Singing Dataset and Cantoría; its high notes and
-    /// the high band ([`VoicePreview::high_band`]) to the straight long tones
-    /// of seven of them, its classical vowels to seven classically trained
-    /// men in VocalSet and two in KUG-VQS, its formants 0.93 of those, where
-    /// the men of VocalSet lie. It sings C1 to F6.
+    /// high band (not sung yet) to the straight long tones of seven of them,
+    /// its classical vowels to seven classically trained men in VocalSet and
+    /// two in KUG-VQS, its formants 0.93 of those, where the men of VocalSet
+    /// lie. Made for C1 to F6.
     pub fn male() -> Singer {
         Singer::of(Base::Male)
     }
@@ -237,7 +243,7 @@ impl Singer {
     /// The average woman's voice, fitted as [`Singer::male`] to nine women in
     /// VocalSet (C4–F5), its high notes and high band to seven of them, its
     /// classical vowels to seven women in VocalSet and four in KUG-VQS. It
-    /// sings F2 to F6.
+    /// is made for F2 to F6.
     pub fn female() -> Singer {
         Singer::of(Base::Female)
     }
@@ -307,11 +313,12 @@ impl Singer {
         }
     }
 
-    /// The keys the singer sings, as MIDI note numbers (60 is C4, 69 is
-    /// A4 = 440 Hz): a man's C1 to F6 (24..=89), a woman's F2 to F6
-    /// (41..=89). A note's key is its pitch's nearest MIDI note at
-    /// A4 = 440 Hz. A person's own range, narrower, is the caller's to
-    /// keep; [`VoiceType::range`] gives a type's.
+    /// The keys the singer is made for, as MIDI note numbers (60 is C4):
+    /// a man's C1 to F6 (24..=89), a woman's F2 to F6 (41..=89). A guide:
+    /// pitches beyond are sung too, up to the voice's limit
+    /// ([`crate::Instrument`]), further from any singer the further out. A
+    /// person's own range, narrower, is the caller's to keep;
+    /// [`VoiceType::range`] gives a type's.
     pub fn compass(&self) -> RangeInclusive<u8> {
         if self.kind().female_weight == 0.0 {
             Key::C1.midi()..=Key::F6.midi()
@@ -446,7 +453,7 @@ impl VoiceType {
     /// The keys the type is comfortable on, as MIDI note numbers (60 is
     /// C4), by convention: bass C2 to E4, baritone G2 to G4, tenor C3 to
     /// C5, alto F3 to F5, mezzo A3 to A5, soprano C4 to C6. A guide to who
-    /// sings what: its singers sing all of [`Singer::compass`].
+    /// sings what: its singers are made for all of [`Singer::compass`].
     pub fn range(self) -> RangeInclusive<u8> {
         match self {
             VoiceType::Bass => 36..=64,
@@ -637,34 +644,6 @@ pub enum VoiceBlend {
     Among,
 }
 
-/// Switches for what the voice is trying out: each changes its sound,
-/// and how may change in any release ([`crate::revision`] rises with
-/// it). A switch the voice takes on for good becomes a deprecated field
-/// that does nothing.
-///
-/// **Unstable**: the voice is still being tuned, and its interface will
-/// grow (more of what sets singers apart). Its options and its sound may
-/// change in any release; [`crate::revision`] of
-/// [`crate::InstrumentKind::Voice`] rises with its sound.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct VoicePreview {
-    /// The harmonics above 4 kHz as fitted, up to 10 kHz or 1 kHz below
-    /// the rendering's Nyquist frequency, whichever is lower, but never
-    /// below 6.5 kHz (so where the rendering's rate is under 15 kHz, up
-    /// to 6.5 kHz): without it, none above 6.5 kHz. Where the rendering's
-    /// rate is under 13 kHz, the partials are cut at its Nyquist frequency
-    /// and 6.5 kHz is only an upper bound. For the five vowels;
-    /// the hum and a vowel by its formants sing without it.
-    pub high_band: bool,
-}
-
-impl VoicePreview {
-    pub fn high_band(self, high_band: bool) -> VoicePreview {
-        VoicePreview { high_band }
-    }
-}
-
 /// Whether `voice` can be sung: its vibrato, its singer, its phone
 /// ([`sings`]), then the length its approach is sized for.
 pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
@@ -761,7 +740,7 @@ pub(crate) fn id_of(voice: &Voice) -> String {
     if let Some(length) = voice.approach_for {
         let _ = write!(id, "_ap{}", length.0);
     }
-    if voice.preview.high_band {
+    if voice.high_band {
         id.push_str("_high");
     }
     let _ = write!(id, "_p{}", phone_id(voice.phone));
@@ -801,10 +780,14 @@ pub(crate) fn sings(voice: &Voice, phone: Phone) -> bool {
     f1 * up < f2 * down && f2 * up < f3 * down
 }
 
-/// Whether the key of `hz` lies in `singer`'s compass.
-pub(crate) fn in_compass(singer: &Singer, hz: f64) -> bool {
-    let compass = singer.compass();
-    (f64::from(*compass.start()) - 0.5..f64::from(*compass.end()) + 0.5).contains(&note_of(hz))
+/// The lowest pitch a voice cannot sing at any rate, short of its highest
+/// harmonic, above which a line fades to nothing.
+const HIGHEST_HZ: f64 = 6000.0;
+
+/// The lowest pitch a voice cannot sing at `rate`: [`HIGHEST_HZ`], or
+/// [`HIGHEST_PARTIAL`] of the rate it renders at ([`render_rate`]) if lower.
+pub(crate) fn pitch_limit(rate: u32) -> f64 {
+    math::min(HIGHEST_HZ, HIGHEST_PARTIAL * f64::from(render_rate(rate)))
 }
 
 #[cfg(test)]

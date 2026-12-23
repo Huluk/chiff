@@ -239,7 +239,7 @@ pub(super) fn sing(
         _ => None,
     };
     let floor = band_vowels
-        .filter(|_| voice.preview.high_band)
+        .filter(|_| voice.high_band)
         .map(|indices| Floor {
             anchor_hz: band.anchor_hz,
             slope_db: band.slope_db,

@@ -8,8 +8,8 @@ use crate::random::Random;
 use crate::time::samples_for;
 use crate::{
     Capability, Chord, Error, Flute, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
-    Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoicePreview, VoiceType, Vowel,
-    VowelFormants, VowelSet, revision,
+    Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
+    VowelSet, revision,
 };
 
 const VOICE: &str = include_str!("fixtures.txt");
@@ -96,7 +96,7 @@ fn phone_of(field: &str) -> Phone {
 }
 
 /// The voice of a fixture line's fields: base, phone, set, share,
-/// approach, preview, singer; singing with `seed`.
+/// approach, high band, singer; singing with `seed`.
 fn voice_of(fields: &[&str], seed: i64) -> Voice {
     let voice = Voice::new(singer_of(fields[0], fields[6], seed))
         .phone(phone_of(fields[1]))
@@ -105,7 +105,7 @@ fn voice_of(fields: &[&str], seed: i64) -> Voice {
             _ => VowelSet::Contemporary,
         })
         .vibrato(double(fields[3]))
-        .preview(VoicePreview::default().high_band(fields[5] == "1"));
+        .__high_band(fields[5] == "1");
     match fields[4] {
         "-" => voice,
         approach => voice.approach_for(Micros(int(approach))),
@@ -311,7 +311,7 @@ fn refuses_in_order() {
         .phone(bad_vowel)
         .approach_for(Micros(-1));
     let tongued = |voice: &Voice| {
-        let note = sung(voice.clone(), 10.0, 0).onset(Onset::Tongued {
+        let note = sung(voice.clone(), 0.5, 0).onset(Onset::Tongued {
             attack_fraction: 2.0,
         });
         render(note, 8000)
@@ -321,7 +321,7 @@ fn refuses_in_order() {
         Renderer::new(8000).unwrap().render(&Sound::Chord(chord)),
         Err(unsupported(Capability::Chord))
     );
-    let note = |voice: &Voice| render(sung(voice.clone(), 10.0, 0), 8000);
+    let note = |voice: &Voice| render(sung(voice.clone(), 0.5, 0), 8000);
     assert_eq!(note(&worst), Err(Error::InvalidVibrato { vibrato: 1.5 }));
     assert_eq!(tongued(&worst), Err(Error::InvalidVibrato { vibrato: 1.5 }));
     let worst = worst.vibrato(f64::NAN);
@@ -339,10 +339,7 @@ fn refuses_in_order() {
     );
     let worst = worst.approach_for(Micros(0));
     assert_eq!(tongued(&worst), Err(unsupported(Capability::Tongued)));
-    assert_eq!(
-        note(&worst),
-        Err(Error::InvalidPitch { hz: 10.0, at: None })
-    );
+    assert_eq!(note(&worst), Err(Error::InvalidPitch { hz: 0.5, at: None }));
     let length = render(sung(worst, 220.0, 0), 8000);
     assert_eq!(
         length,
@@ -482,8 +479,7 @@ fn sings_runs_as_lines() {
 fn sings_mixed_vowels_without_the_high_band() {
     let ms = Micros::from_millis;
     let sing = |high_band| {
-        let voice =
-            Voice::new(Singer::female()).preview(VoicePreview::default().high_band(high_band));
+        let voice = Voice::new(Singer::female()).__high_band(high_band);
         let steps = vec![
             Step::note(523.25, ms(200)),
             Step::sung(
@@ -563,23 +559,54 @@ fn refuses_vowels_outside_the_box() {
     }
 }
 
-/// Sings the keys of the singer's compass, none beyond.
+/// Sings from 1 Hz to below 6 kHz, or 0.45 of the rate it renders at.
 #[test]
-fn sings_its_compass() {
-    for (singer, low, high) in [(Singer::male(), 24, 89), (Singer::female(), 41, 89)] {
-        assert_eq!(singer.compass(), low..=high);
-        let voice = Voice::new(singer.clone());
-        for (key, sings) in [
-            (low - 1, false),
-            (low, true),
-            (high, true),
-            (high + 1, false),
-        ] {
-            let hz = hz_of(f64::from(key));
-            let got = render(sung(voice.clone(), hz, 20), 8000);
-            assert_eq!(got.is_ok(), sings, "{singer:?} {key:?}");
-            if !sings {
+fn sings_up_to_its_limit() {
+    for (singer, low) in [(Singer::male(), 24), (Singer::female(), 41)] {
+        assert_eq!(singer.compass(), low..=89);
+        let voice = Voice::new(singer);
+        for (rate, limit) in [(8000, 3600.0), (16_000, 6000.0), (48_000, 6000.0)] {
+            for hz in [1.0, 28.98, 75.0, 1523.9, f64::next_down(limit)] {
+                let samples = render(sung(voice.clone(), hz, 200), rate).unwrap();
+                assert!(sounds(&samples), "{rate} {hz}");
+            }
+            for hz in [f64::next_down(1.0), limit] {
+                let got = render(sung(voice.clone(), hz, 200), rate);
                 assert_eq!(got, Err(Error::InvalidPitch { hz, at: None }));
+            }
+        }
+    }
+}
+
+/// Whether `samples` are finite, at most −1 dBFS and not silent.
+fn sounds(samples: &[f32]) -> bool {
+    samples.iter().all(|s| s.is_finite() && s.abs() <= 0.8913)
+        && samples.iter().any(|s| s.abs() > 0.05)
+}
+
+/// Lines leap between the ends of what a voice sings and stay finite.
+#[test]
+fn sings_the_widest_leaps() {
+    let ms = Micros::from_millis;
+    for (rate, limit) in [(8000, 3600.0), (44_100, 6000.0)] {
+        let top = f64::next_down(limit);
+        for singer in [Singer::male(), Singer::female()] {
+            for blend in [VoiceBlend::Alone, VoiceBlend::Among] {
+                for phone in [Vowel::I.into(), Phone::Hum] {
+                    for seed in [0, 3] {
+                        let voice = Voice::new(singer.clone()).phone(phone).blend(blend);
+                        let steps = [1.0, top, 30.0, top, top]
+                            .map(|hz| Step::note(hz, ms(150)))
+                            .to_vec();
+                        let run = Run::new(Instrument::Voice(voice), steps).seed(seed);
+                        let samples = Renderer::new(rate)
+                            .unwrap()
+                            .render(&Sound::Run(run))
+                            .unwrap()
+                            .samples;
+                        assert!(sounds(&samples), "{rate} {blend:?} {phone:?} {seed}");
+                    }
+                }
             }
         }
     }
@@ -596,9 +623,7 @@ fn sings_the_box() {
             let singer = cornered(base.clone(), high);
             for key in [*compass.start(), *compass.end()] {
                 for phone in [Vowel::E.into(), Phone::Hum] {
-                    let voice = Voice::new(singer.clone())
-                        .phone(phone)
-                        .preview(VoicePreview::default().high_band(true));
+                    let voice = Voice::new(singer.clone()).phone(phone).__high_band(true);
                     let hz = hz_of(f64::from(key));
                     let samples = render(sung(voice, hz, 300), 32_000).unwrap();
                     let length = samples_for(Micros::from_millis(300), 32_000) as usize;
@@ -909,10 +934,7 @@ fn guarded() -> Vec<(&'static str, u32, Sound)> {
             "female-e-high-band",
             44_100,
             sung(
-                female
-                    .clone()
-                    .phone(Vowel::E)
-                    .preview(VoicePreview::default().high_band(true)),
+                female.clone().phone(Vowel::E).__high_band(true),
                 659.26,
                 300,
             ),
@@ -982,9 +1004,7 @@ fn guarded() -> Vec<(&'static str, u32, Sound)> {
             "female-run-high-band-seed-7",
             22_050,
             Run::new(
-                Instrument::Voice(
-                    Voice::new(Singer::female()).preview(VoicePreview::default().high_band(true)),
-                ),
+                Instrument::Voice(Voice::new(Singer::female()).__high_band(true)),
                 vec![
                     Step::note(523.25, ms(250)),
                     Step::sung(698.46, ms(250), Join::Auto, Vowel::E),
