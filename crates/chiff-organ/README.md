@@ -10,12 +10,16 @@ Silbermann Brüstungspositiv and the Cuntz Positiv of the
 Musikinstrumentenmuseum der Universität Leipzig (CC BY-SA 4.0). See
 [CREDITS.md](CREDITS.md).
 
+```sh
+cargo add chiff chiff-organ
+```
+
 ```rust
 let renderer = chiff::Renderer::new(48_000)?.with_data(chiff_organ::data());
 ```
 
 This package stays optional: chiff builds without it, and then has no
-organ.
+organ. Its version always equals the version of chiff it works with.
 
 ## Licence
 

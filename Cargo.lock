@@ -43,14 +43,14 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "chiff"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "hound",
 ]
 
 [[package]]
 name = "chiff-c"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-organ",
@@ -60,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-organ"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chiff",
  "hound",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-tune"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chiff",
  "crc32fast",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "tune-clarinet"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "tune-harpsichord"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -473,7 +473,7 @@ dependencies = [
 
 [[package]]
 name = "tune-piano"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -481,7 +481,7 @@ dependencies = [
 
 [[package]]
 name = "tune-voice"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-tune",

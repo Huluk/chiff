@@ -3,7 +3,9 @@
 What comes after the first version. The first version is level 1
 ([concepts](concepts.md#two-levels)) with strings and winds plus the
 plain tone: piano, harp, harpsichord, guitar, flute, clarinet and the
-plain tone ([instruments](instruments/)).
+plain tone ([instruments](instruments/)). Version 0.1 also holds the
+organ (with `chiff-organ`), level 2, the hits of the claves and the
+metronome, and the voice, still unstable.
 
 ## Level 2: tracks and timeline
 
@@ -40,7 +42,7 @@ sounds with ids and mixed block by block on demand.
 ## Later versions
 
 - **Voices**: the [voice](instruments/voice.md) renders already, its
-  interface unstable while it is tuned; not in the first version.
+  interface unstable while it is tuned.
 - **The voice's high band**: harmonics up to 10 kHz, fitted to VocalSet and
   still in the model, but not in the interface. Recorded singers have some
   40 dB below the total from 5 to 10 kHz, the voice next to nothing above
@@ -52,8 +54,7 @@ sounds with ids and mixed block by block on demand.
   by their formants.
 - **Percussion**: hits (`Sound::Hit`) of the
   [claves](instruments/claves.md) and the
-  [metronome](instruments/metronome.md). Rendered already, but not in
-  the first version. Recorded percussion (a cajón, a finger snap) stays
+  [metronome](instruments/metronome.md) render already. Recorded percussion (a cajón, a finger snap) stays
   the caller's.
 - **Emphasis** on notes and on each note of a chord, from −1 to 1, that
   changes the timbre and never the level: the interface is there

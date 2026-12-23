@@ -1,4 +1,33 @@
-//! Instrument and voice synthesis. In development.
+//! Instrument and voice synthesis: physical and additive models of
+//! instruments, rendered note by note. Give a [`Renderer`] an
+//! [`Instrument`], a pitch in Hz and a length; it returns the sound as f32
+//! samples at note loudness. chiff does no I/O, starts no threads and keeps
+//! no global state, and the same input renders the same samples.
+//!
+//! ```
+//! use chiff::{Chord, Harp, Instrument, Micros, Renderer, Sound};
+//!
+//! let mut renderer = Renderer::new(48_000)?;
+//! let chord = Chord::new(
+//!     Instrument::Harp(Harp::default()),
+//!     vec![220.0, 277.18, 329.63],
+//!     Micros::from_millis(2_000),
+//! );
+//! let sound = renderer.render(&Sound::Chord(chord))?;
+//! assert_eq!(sound.sample_rate, 48_000);
+//! # Ok::<(), chiff::Error>(())
+//! ```
+//!
+//! - One sound at a time: a [`Sound`] (a [`Note`], [`Run`], [`Chord`] or
+//!   [`Hit`]) given to [`Renderer::render`].
+//! - Whole tracks: a [`Session`] plans a [`Track`] into clips and
+//!   placements ([`Plan`]), which a [`Timeline`] mixes block by block.
+//! - The [`Organ`] needs the data of the package `chiff-organ`, passed to
+//!   [`Renderer::with_data`].
+//!
+//! The [`Voice`] is **unstable**: its options and its sound may change in
+//! any release. Guides are in the
+//! [repository](https://github.com/Huluk/chiff/tree/main/doc).
 
 mod chord;
 mod error;

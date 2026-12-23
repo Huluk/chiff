@@ -38,8 +38,7 @@ A `Sound` is one of five:
 - `Hit`: one hit of a percussion instrument (claves, metronome),
   plain or accented. It has no pitch and no length of its own choosing:
   it is rendered whole, as long as the instrument's hit
-  (`Hit::length_of`). Not in the first version
-  ([roadmap](roadmap.md#later-versions)).
+  (`Hit::length_of`).
 - `Release`: what sounds of a note from its length on, when it is let go
   there: the harpsichord's or the piano's strings damped, the jacks or the
   action falling back. It goes

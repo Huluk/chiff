@@ -11,12 +11,21 @@ checked against it sample by sample.
 
 ## Status
 
-Early and unreleased. The plain tone, the piano, the harp, the flute,
-the clarinet, the guitar, the harpsichord and, with the optional
-package `chiff-organ`, the organ render; voices and percussion are
-planned for later versions, but the voice (its interface unstable)
-and the hits of the claves and the metronome render already
-([instruments](doc/instruments/), [roadmap](doc/roadmap.md)).
+Early: versions are 0.x, and a minor one (0.2) may break the interface.
+The plain tone, the piano, the harp, the flute, the clarinet, the
+guitar, the harpsichord and, with the optional package `chiff-organ`,
+the organ render, as do the hits of the claves and the metronome. The
+voice renders too, but is **unstable**: its options and its sound may
+change in any release
+([instruments][instruments],
+[roadmap][roadmap]).
+
+## Install
+
+```sh
+cargo add chiff
+cargo add chiff-organ   # optional: the organ's stops, data CC BY-SA 4.0
+```
 
 ## Example
 
@@ -38,38 +47,59 @@ assert_eq!(sound.sample_rate, 48_000);
 - `crates/chiff`: the models and the Rust API.
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
-  a dynamic library ([C interface](doc/c-interface.md)).
+  a dynamic library ([C interface][c-interface]).
 - `dart`: the Dart package `chiff`, bindings to the C interface,
-  built from source by its hook ([README](dart/README.md)).
+  built from source by its hook ([README][dart-readme]).
 - `crates/chiff-tune`: tuning chiff's constants to recordings, a tool
-  that is never published ([README](crates/chiff-tune/README.md)). It
+  that is never published ([README][chiff-tune-readme]). It
   reaches chiff's constants through `chiff`'s cargo feature `tuning`,
   off by default and outside semver.
 
 ## Documentation
 
-- [Architecture](ARCHITECTURE.md): the crates, modules and main
+- [Architecture][architecture]: the crates, modules and main
   decisions.
-- [Concepts](doc/concepts.md): sounds, pitch, length, loudness, seeds,
+- [Concepts][concepts]: sounds, pitch, length, loudness, seeds,
   measured data.
-- [Articulation](doc/articulation.md): runs, slurs, tonguing, chords,
+- [Articulation][articulation]: runs, slurs, tonguing, chords,
   accents.
-- [Instruments](doc/instruments/): one page each.
-- [The planner](doc/planner.md): level 2, tracks planned into clips
+- [Instruments][instruments]: one page each.
+- [The planner][planner]: level 2, tracks planned into clips
   and placements.
-- [The timeline](doc/timeline.md): plans and finished audio mixed
+- [The timeline][timeline]: plans and finished audio mixed
   block by block.
-- [Errors](doc/errors.md) and the [C interface](doc/c-interface.md).
-- [Testing](doc/testing.md).
-- The API reference: `cargo doc --open`.
+- [Errors][errors] and the [C interface][c-interface].
+- [Testing][testing] and
+  [releasing][releasing].
+- The API reference: [docs.rs/chiff](https://docs.rs/chiff), or
+  `cargo doc --open`.
 
 ## Licence
 
-MIT (see [LICENSE](LICENSE)); code ported from the Dart SDK into
-`crates/chiff` is BSD-3-Clause (see [NOTICE](crates/chiff/NOTICE)). Data
+MIT (see [LICENSE][license]); code ported from the Dart SDK into
+`crates/chiff` is BSD-3-Clause (see [NOTICE][notice]). Data
 fitted to recordings carries its sources' credits
-([CREDITS.md](CREDITS.md)). The organ stops measured on CC BY-SA
+([CREDITS.md][credits]). The organ stops measured on CC BY-SA
 recordings are a separate, optional package, `crates/chiff-organ`,
-under its own licence (see its [README](crates/chiff-organ/README.md)).
+under its own licence (see its [README][chiff-organ-readme]).
 The C libraries link chiff and serde and carry their notices (see the
-[chiff-c README](crates/chiff-c/README.md)).
+[chiff-c README][chiff-c-readme]).
+
+[instruments]: https://github.com/Huluk/chiff/tree/main/doc/instruments/
+[roadmap]: https://github.com/Huluk/chiff/blob/main/doc/roadmap.md
+[c-interface]: https://github.com/Huluk/chiff/blob/main/doc/c-interface.md
+[dart-readme]: https://github.com/Huluk/chiff/blob/main/dart/README.md
+[chiff-tune-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-tune/README.md
+[architecture]: https://github.com/Huluk/chiff/blob/main/ARCHITECTURE.md
+[concepts]: https://github.com/Huluk/chiff/blob/main/doc/concepts.md
+[articulation]: https://github.com/Huluk/chiff/blob/main/doc/articulation.md
+[planner]: https://github.com/Huluk/chiff/blob/main/doc/planner.md
+[timeline]: https://github.com/Huluk/chiff/blob/main/doc/timeline.md
+[errors]: https://github.com/Huluk/chiff/blob/main/doc/errors.md
+[testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
+[releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
+[license]: https://github.com/Huluk/chiff/blob/main/LICENSE
+[notice]: https://github.com/Huluk/chiff/blob/main/crates/chiff/NOTICE
+[credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md
+[chiff-organ-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-organ/README.md
+[chiff-c-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-c/README.md
