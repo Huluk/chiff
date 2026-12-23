@@ -3,10 +3,10 @@
 //! change for one of the model.
 
 use chiff::{
-    Accent, Chord, Clarinet, Claves, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Organ,
-    OrganTouch, Phone, Piano, PlainTone, Registration, Run, Singer, Sound, Spread, Step, Strength,
-    Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
+    Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
+    FluteSound, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join,
+    Metronome, Micros, Note, Onset, Organ, OrganTouch, Phone, Piano, PlainTone, Registration, Run,
+    Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 /// A sound to render at `rate`.
@@ -133,6 +133,14 @@ pub fn cases() -> Vec<Case> {
     }
     let pick = guitar(GuitarStrings::Steel, GuitarAttack::Pick);
     cases.push(case("steel-pick", Sound::Note(note(pick, 57, 1000))));
+    for (name, instrument) in [
+        ("piano", piano.clone()),
+        ("harpsichord", harpsichord.clone()),
+        ("organ", organ(Registration::LIGHT)),
+    ] {
+        let struck = chord(instrument, &[48, 55, 64, 71]).seed(3);
+        cases.push(case(format!("{name}-chord"), Sound::Chord(struck)));
+    }
     for (name, instrument) in [("steel", &steel), ("harp", &harp)] {
         let four = || chord(instrument.clone(), &[48, 52, 55, 59]).seed(3);
         let offsets = [0, 90, 30, 60].map(ms).to_vec();
@@ -157,6 +165,14 @@ pub fn cases() -> Vec<Case> {
             format!("flute-{name}"),
             Sound::Note(note(only, midi, 1000)),
         ));
+    }
+    for (name, kind, midi) in [
+        ("bass", ClarinetKind::Bass, 45),
+        ("b-flat", ClarinetKind::BFlat, 69),
+    ] {
+        let only = Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
+        let note = note(only, midi, 1000);
+        cases.push(case(format!("clarinet-{name}"), Sound::Note(note)));
     }
     let straight = Instrument::Flute(Flute::default().vibrato(0.0));
     cases.push(case(
