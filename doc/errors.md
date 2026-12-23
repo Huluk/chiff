@@ -78,7 +78,8 @@ A session and its tracks are planned in this order
 `InvalidSampleRate(rate)`: `Renderer::new` or `Session::new` with a
 rate outside 8 000 to 192 000 Hz; or, within it,
 `Renderer::render_clip` of a clip planned at another rate than the
-renderer's, `rate` the renderer's. Examples:
+renderer's, `rate` the renderer's; or `Timeline::add` of a part at
+another rate than the timeline's, `rate` the part's. Examples:
 `Renderer::new(4000)`; a renderer at 44 100 Hz given a clip of a
 48 000 Hz plan. C: `CHIFF_ERROR_INVALID_SAMPLE_RATE` (6).
 
@@ -281,3 +282,16 @@ code and its place.
   `Hits`, or anything else in that one.
 - `InvalidTempoFactor { tempo_factor }`: a harmony's
   `Track::tempo_factor` not finite or not above 0.
+
+## Errors of the timeline
+
+In Rust only: the C interface has no timeline yet.
+
+- `InvalidClip { at, samples }`: from `Part::plan`, fewer `samples`
+  given than the plan's clip at `at` has, 0 for none given.
+- `InvalidAudio { at }`: from `Part::audio`, the sample at `at` is NaN or
+  an infinity.
+- From `Timeline::add`, `at` the number of parts added before:
+  `InvalidSampleRate` ([above](#invalidsamplerate)), `InvalidStart` for a
+  part starting before 0, `InvalidGain` for a gain not finite or above
+  48 dB.

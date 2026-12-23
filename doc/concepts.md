@@ -11,7 +11,7 @@ here are documented one by one in the crate's rustdoc (`cargo doc
 | Takes | an instrument configuration, Hz, length, seed; steps of a run or notes of a chord | performers, events in µs with MIDI keys, a tuning table, A4 |
 | Gives | one sound at note loudness, f32, whole | the distinct sounds a track needs, each with an id; a mixer pulled block by block |
 | State | a `Renderer` holds the sample rate, data references and work buffers | `Session` (sample rate, A4, tuning), immutable `Track`s, `Timeline` |
-| When | first version | later ([roadmap](roadmap.md#level-2-tracks-and-timeline)) |
+| Pages | this one | [the planner](planner.md), [the timeline](timeline.md) |
 
 - *Level 1 first*: it holds the costly, instrument-specific synthesis,
   and each sound can be checked on its own. Level 2 holds the rules of

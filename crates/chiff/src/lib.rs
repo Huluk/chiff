@@ -16,6 +16,7 @@ mod signal;
 mod sound;
 mod synth;
 mod time;
+mod timeline;
 
 pub use error::{DataSet, Error};
 pub use instrument::{
@@ -39,6 +40,7 @@ pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };
 pub use time::{Micros, NotFinite};
+pub use timeline::{Mixer, Part, Timeline};
 
 /// Hooks for the tuning recipes of `chiff-tune`: each tuned instrument's
 /// table of constants, the table it ships and a render taking a table.

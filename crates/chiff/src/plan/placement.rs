@@ -64,14 +64,17 @@ pub enum Skip {
 impl Skip {
     /// The sample to start at in `clip`, its rendered samples.
     pub fn resolve(&self, clip: &[f32]) -> usize {
+        self.find(clip.len(), |i| clip[i])
+    }
+
+    /// The sample to start at in a clip of `len` samples, each given by `at`.
+    pub(crate) fn find(&self, len: usize, at: impl Fn(usize) -> f32) -> usize {
         match *self {
             Skip::At(at) => at,
             Skip::RisingFrom { from, within } => {
-                let last = from
-                    .saturating_add(within)
-                    .min(clip.len().saturating_sub(1));
+                let last = from.saturating_add(within).min(len.saturating_sub(1));
                 (from.max(1)..=last)
-                    .find(|&i| clip[i - 1] < 0.0 && clip[i] >= 0.0)
+                    .find(|&i| at(i - 1) < 0.0 && at(i) >= 0.0)
                     .unwrap_or(from)
             }
         }

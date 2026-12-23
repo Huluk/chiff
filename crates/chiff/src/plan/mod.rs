@@ -1,11 +1,11 @@
 //! Level 2: tracks planned into the level-1 sounds they need (clips)
-//! and where each sounds (placements), mixed by the caller.
+//! and where each sounds (placements), mixed by the caller or by a
+//! [`crate::Timeline`].
 
 mod accent;
 mod clip;
 mod harmony;
 mod melody;
-#[cfg(any(test, feature = "testing"))]
 pub(crate) mod mix;
 #[cfg(test)]
 mod parity;
@@ -22,6 +22,7 @@ use core::ops::Range;
 
 pub use clip::{Clip, ClipId};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
+pub(crate) use rules::check_gain;
 pub use session::Session;
 pub use track::{
     Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackHit, TrackNote, Variation,
@@ -44,7 +45,7 @@ const _: () = {
 ///
 /// # The mix
 ///
-/// The contract every caller's mixer keeps. `out` is the track's own buffer
+/// The contract every mixer keeps, the caller's and [`crate::Mixer`]. `out` is the track's own buffer
 /// of f32, zero at first; arithmetic in f64; `rise(x) = 0.5 − 0.5 cos(π x)`:
 ///
 /// ```text
@@ -136,12 +137,17 @@ impl Plan {
     /// the last that starts before its end, so some of them may end
     /// before it; what a caller mixing a stretch needs.
     pub fn placements_in(&self, range: Range<u64>) -> &[Placement] {
+        self.placements.get(self.sounding(range)).unwrap_or(&[])
+    }
+
+    /// Where in [`Plan::placements`] those of [`Plan::placements_in`] are.
+    pub(crate) fn sounding(&self, range: Range<u64>) -> Range<usize> {
         if range.is_empty() {
-            return &[];
+            return 0..0;
         }
         let first = self.ends.partition_point(|&end| end <= range.start);
         let last = self.placements.partition_point(|p| p.at < range.end);
-        self.placements.get(first..last).unwrap_or(&[])
+        first..last.max(first)
     }
 
     /// The track's own fade-out ([`Track::fade_out_at`]), if any.

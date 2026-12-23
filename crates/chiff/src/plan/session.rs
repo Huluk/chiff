@@ -11,7 +11,8 @@ use crate::renderer::{Data, Renderer};
 ///
 /// Planning renders nothing: each [`Plan`] lists the clips it needs, which
 /// the caller renders ([`Renderer::render_clip`]) or fetches by id, and
-/// where each sounds, which the caller mixes (see [`Plan`]).
+/// where each sounds, which the caller mixes (see [`Plan`]) or a
+/// [`crate::Timeline`] does.
 ///
 /// A clip is rendered as long as its plan's longest use of it needs;
 /// placements cut each note where it ends and fade it by the

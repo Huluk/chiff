@@ -1,13 +1,112 @@
-//! The mix formula of [`Plan`], as a reference the tests check plans
-//! and fixtures against; callers mix by it themselves.
-
-use std::borrow::Cow;
+//! The mix formula of [`Plan`](crate::Plan), checked against Tontreffer's
+//! mixer; nothing here but [`span`] allocates.
 
 use crate::plan::{GoesOn, Placement, TrackFade};
 use crate::synth::rise;
 
-/// Samples `from..to` of the mix of `placements` of `clips` (by
-/// [`Placement::clip`]), faded by `fade`, by the formula of [`Plan`].
+/// What a placement reads: its clip, going on as another where it does.
+struct Reading<'a> {
+    clip: &'a [f32],
+    then: Option<(&'a [f32], GoesOn)>,
+}
+
+impl<'a> Reading<'a> {
+    fn of<C: AsRef<[f32]>>(p: &Placement, clips: &'a [C]) -> Reading<'a> {
+        Reading {
+            clip: clips[p.clip].as_ref(),
+            then: p.goes_on.map(|on| (clips[on.clip].as_ref(), on)),
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.then.map_or(self.clip.len(), |(then, _)| then.len())
+    }
+
+    fn at(&self, i: usize) -> f32 {
+        let Some((then, on)) = self.then else {
+            return self.clip[i];
+        };
+        let w = if i < on.from {
+            0.0
+        } else if i < on.from + on.over {
+            rise((i - on.from) as f64 / on.over as f64)
+        } else {
+            1.0
+        };
+        let rest = if w < 1.0 {
+            f64::from(self.clip[i]) * (1.0 - w)
+        } else {
+            0.0
+        };
+        (f64::from(then[i]) * w + rest) as f32
+    }
+}
+
+/// The stretch of its clip a placement sounds.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Extent {
+    skip: usize,
+    count: usize,
+}
+
+/// The stretch of its clip, of `clips` (by [`Placement::clip`]), that `p`
+/// sounds.
+pub(crate) fn extent<C: AsRef<[f32]>>(p: &Placement, clips: &[C]) -> Extent {
+    let read = Reading::of(p, clips);
+    let skip = p.skip.find(read.len(), |i| read.at(i));
+    Extent {
+        skip,
+        count: p.count.min(read.len().saturating_sub(skip)),
+    }
+}
+
+/// Adds `p`, sounding `extent` of its clip, to `out`, the plan's samples
+/// from `from` on.
+pub(crate) fn add<C: AsRef<[f32]>>(
+    p: &Placement,
+    extent: Extent,
+    clips: &[C],
+    from: u64,
+    out: &mut [f32],
+) {
+    let read = Reading::of(p, clips);
+    let Extent { skip, count: n } = extent;
+    let to = from + out.len() as u64;
+    let last = (n as u64).min(to.saturating_sub(p.at));
+    for j in from.saturating_sub(p.at)..last {
+        let i = (p.at + j - from) as usize;
+        let j = j as usize;
+        let left = n - 1 - j;
+        let fading = if left < p.fade_out {
+            rise(left as f64 / p.fade_out as f64)
+        } else {
+            1.0
+        };
+        let add = f64::from(read.at(skip + j)) * p.gain * level_at(p, j) * fading;
+        out[i] = (f64::from(out[i]) + add) as f32;
+    }
+}
+
+/// Fades `out`, the plan's samples from `from` on, by `fade`.
+pub(crate) fn fade_out(fade: TrackFade, from: u64, out: &mut [f32]) {
+    let first = fade.from.saturating_sub(from);
+    if first >= out.len() as u64 {
+        return;
+    }
+    let end = fade.from + fade.over;
+    for (i, sample) in (from + first..).zip(&mut out[first as usize..]) {
+        let scale = if i >= end {
+            0.0
+        } else {
+            (end - i) as f64 / fade.over as f64
+        };
+        *sample = (f64::from(*sample) * scale) as f32;
+    }
+}
+
+/// Samples `from..to` of the mix of `placements` of `clips`, faded by
+/// `fade`, by the formula of [`Plan`](crate::Plan).
+#[cfg(any(test, feature = "testing"))]
 pub fn span(
     placements: &[Placement],
     fade: Option<TrackFade>,
@@ -17,60 +116,22 @@ pub fn span(
 ) -> Vec<f32> {
     let mut out = vec![0.0f32; (to - from) as usize];
     for p in placements {
-        let clip = match p.goes_on {
-            None => Cow::Borrowed(clips[p.clip]),
-            Some(on) => Cow::Owned(going_on(clips[p.clip], clips[on.clip], on)),
-        };
-        let skip = p.skip.resolve(&clip);
-        let n = p.count.min(clip.len().saturating_sub(skip));
-        let last = (n as u64).min(to.saturating_sub(p.at));
-        for j in from.saturating_sub(p.at)..last {
-            let j = j as usize;
-            let left = n - 1 - j;
-            let fading = if left < p.fade_out {
-                rise(left as f64 / p.fade_out as f64)
-            } else {
-                1.0
-            };
-            let i = (p.at + j as u64 - from) as usize;
-            let add = f64::from(clip[skip + j]) * p.gain * level_at(p, j) * fading;
-            out[i] = (f64::from(out[i]) + add) as f32;
-        }
+        add(p, extent(p, clips), clips, from, &mut out);
     }
     if let Some(fade) = fade {
-        for i in fade.from.max(from)..to {
-            let left = (fade.from + fade.over) as i64 - i as i64;
-            let k = (i - from) as usize;
-            let scale = if left <= 0 {
-                0.0
-            } else {
-                left as f64 / fade.over as f64
-            };
-            out[k] = (f64::from(out[k]) * scale) as f32;
-        }
+        fade_out(fade, from, &mut out);
     }
     out
 }
 
 /// `start` going on as `then` by `on`, as long as `then`.
+#[cfg(test)]
 pub(crate) fn going_on(start: &[f32], then: &[f32], on: GoesOn) -> Vec<f32> {
-    (0..then.len())
-        .map(|i| {
-            let w = if i < on.from {
-                0.0
-            } else if i < on.from + on.over {
-                rise((i - on.from) as f64 / on.over as f64)
-            } else {
-                1.0
-            };
-            let rest = if w < 1.0 {
-                f64::from(start[i]) * (1.0 - w)
-            } else {
-                0.0
-            };
-            (f64::from(then[i]) * w + rest) as f32
-        })
-        .collect()
+    let read = Reading {
+        clip: start,
+        then: Some((then, on)),
+    };
+    (0..read.len()).map(|i| read.at(i)).collect()
 }
 
 /// The level of `p` at its sample `j`, its glides taken in turn.

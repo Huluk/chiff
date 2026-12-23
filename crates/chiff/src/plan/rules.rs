@@ -688,7 +688,7 @@ fn onset(instrument: &Instrument, join: Join) -> Result<Onset, Error> {
     Err(unsupported(instrument, what))
 }
 
-fn check_gain(gain_db: f64, at: Option<usize>) -> Result<(), Error> {
+pub(crate) fn check_gain(gain_db: f64, at: Option<usize>) -> Result<(), Error> {
     if !gain_db.is_finite() || gain_db > MAX_BOOST_DB {
         return Err(Error::InvalidGain { gain_db, at });
     }

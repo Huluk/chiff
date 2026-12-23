@@ -44,8 +44,9 @@ feature `tuning`: off by default, unstable and outside semver.
   rules (`rules.rs`), a melody's notes one after another (`melody.rs`),
   their accents by weight or by time (`accent.rs`), notes ending as
   their instrument lets them go (`release.rs`); `Plan`
-  in `mod.rs`; the mix formula as a reference
-  (`mix.rs`, tests only).
+  in `mod.rs`; the mix formula (`mix.rs`).
+- `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
+  (`mixer.rs`), the peak limit (`limiter.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),

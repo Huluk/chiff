@@ -9,8 +9,9 @@ use crate::time::Micros;
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
-    /// Outside 8 000..=192 000 Hz; within it, from
-    /// `Renderer::render_clip`: the renderer's rate, not the clip's.
+    /// Outside 8 000..=192 000 Hz; within it, two rates that differ: from
+    /// `Renderer::render_clip` the renderer's, not the clip's; from
+    /// `Timeline::add` the part's, not the timeline's.
     InvalidSampleRate(u32),
     /// Not finite, below 1 Hz, or not below the highest pitch the
     /// instrument renders at the sample rate (see [`crate::Instrument`];
@@ -89,12 +90,14 @@ pub enum Error {
     /// finite, at its place (1 for C); `what` says what is wrong, for
     /// people.
     InvalidTuning { line: usize, what: &'static str },
-    /// An event starting before 0.
+    /// An event starting before 0; from `Timeline::add`, a part, `at` the
+    /// parts before it.
     InvalidStart { start: Micros, at: usize },
     /// From `Session::plan_all`: the error of the track at `track`.
     InTrack { track: usize, error: Box<Error> },
     /// A gain not finite or above 48 dB: of the event at `at`, `None`
-    /// for the track's own.
+    /// for the track's own; from `Timeline::add`, of a part, `at` the
+    /// parts before it.
     InvalidGain { gain_db: f64, at: Option<usize> },
     /// A metric weight outside 0 to 1.
     InvalidWeight { weight: f64, at: usize },
@@ -106,6 +109,11 @@ pub enum Error {
     /// A track's tempo factor not finite or not above 0, in a style that
     /// uses it ([`crate::Style::Harmony`]).
     InvalidTempoFactor { tempo_factor: f64 },
+    /// From `Part::plan`: fewer `samples` given than the plan's clip at
+    /// `at` has, 0 for none given.
+    InvalidClip { at: usize, samples: usize },
+    /// From `Part::audio`: the sample at `at` is NaN or an infinity.
+    InvalidAudio { at: usize },
 }
 
 /// A set of measured data from a data package.
@@ -120,7 +128,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::InvalidSampleRate(rate) if (8_000..=192_000).contains(rate) => {
-                write!(f, "sample rate {rate} Hz not the clip's")
+                write!(f, "sample rate {rate} Hz does not match")
             }
             Error::InvalidSampleRate(rate) => {
                 write!(f, "sample rate {rate} Hz outside 8000..=192000")
@@ -182,6 +190,10 @@ impl fmt::Display for Error {
             Error::InvalidTempoFactor { tempo_factor } => {
                 write!(f, "invalid tempo factor {tempo_factor}")
             }
+            Error::InvalidClip { at, samples } => {
+                write!(f, "too few samples for clip {at}: {samples}")
+            }
+            Error::InvalidAudio { at } => write!(f, "audio not finite at {at}"),
         }
     }
 }
@@ -212,7 +224,7 @@ mod tests {
             ),
             (
                 Error::InvalidSampleRate(44_100),
-                "sample rate 44100 Hz not the clip's",
+                "sample rate 44100 Hz does not match",
             ),
             (Error::InvalidSpread { at: Some(0) }, "invalid spread at 0"),
             (

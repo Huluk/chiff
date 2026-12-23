@@ -57,6 +57,8 @@ assert_eq!(sound.sample_rate, 48_000);
 - [Instruments](doc/instruments/): one page each.
 - [The planner](doc/planner.md): level 2, tracks planned into clips
   and placements.
+- [The timeline](doc/timeline.md): plans and finished audio mixed
+  block by block.
 - [Errors](doc/errors.md) and the [C interface](doc/c-interface.md).
 - [Testing](doc/testing.md).
 - The API reference: `cargo doc --open`.

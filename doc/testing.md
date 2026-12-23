@@ -38,6 +38,9 @@ only; [AGENTS.md](../AGENTS.md) lists those allowed.
   order of pitches, silence for a chord of no pitches.
 - **API**: setters and defaults, the renderer's checks and their order,
   `render_into` leaving the buffer as it is on error, error messages.
+- **Timeline**: a plan's mix against its formula, any blocks and any
+  start against the whole, no allocation while mixing
+  (`tests/mixer_allocates_nothing.rs`).
 - **C interface**: rendering as the Rust API does and freeing, error
   codes and messages, the message cut at a character, panics caught,
   the JSON request (every field, defaults, nulls, unknown fields
@@ -79,7 +82,8 @@ clips and the samples of their mix, from Tontreffer's `NotesMixer`)
 and `planner.txt` (Tontreffer's strums, notes and chords and their
 mix; the organ's notes and melodies in
 `crates/chiff-organ/tests/planner.txt`); see
-[the planner](planner.md#fixtures-for-mixers).
+[the planner](planner.md#fixtures-for-mixers). `timeline.txt` holds
+pieces added and held to the peak limit by Tontreffer's `SongMix`.
 
 ### Regenerating fixtures
 
