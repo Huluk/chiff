@@ -8,11 +8,14 @@
 //! - [`audio`]: WAV in, mixed to mono, halved to a working rate;
 //! - [`pitch`]: the McLeod detector and a pitch track at a fixed hop;
 //! - [`spectrum`]: harmonic levels and the noise between harmonics;
-//! - [`notes`]: held notes cut from singing, each measured.
+//! - [`notes`]: held notes cut from singing, each measured;
+//! - [`release`]: strings let go, how fast they are damped and the noise of
+//!   the mechanism (not from the Dart).
 
 pub mod audio;
 pub mod notes;
 pub mod pitch;
+pub mod release;
 pub mod spectrum;
 
 use std::f64::consts::LN_2;

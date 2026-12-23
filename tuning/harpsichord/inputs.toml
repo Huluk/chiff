@@ -1,0 +1,19 @@
+# How far chiff's release may lie from the recordings' medians.
+
+[tolerance.fall_ms]
+value = "20 %"
+by = "claude"
+date = "2026-12-23"
+why = "the four instruments differ by far more"
+
+[tolerance."fall_ms.72"]
+value = "50 %"
+by = "claude"
+date = "2026-12-23"
+why = "the instruments' medians there run from 16 to 47 ms; chiff's 30 ms keeps the curve falling from C4 to C6"
+
+[tolerance.noise_db]
+value = 4.0
+by = "claude"
+date = "2026-12-23"
+why = "as harpsichord/release.rs says of its jacks"

@@ -70,10 +70,14 @@ halved to, where the Dart assumed 22050 Hz. It read 48 kHz files (CSD)
 147 cents flat and their times 1.088 times too late; tables of 44.1 kHz
 corpora (VocalSet, Cantoría) are comparable.
 
+`measure::release` is not from the Dart: strings let go, how fast each
+partial falls and the noise of the mechanism between them, on recordings
+and on chiff's own releases.
+
 ## Recipes
 
-One small binary per instrument under `tuning/<instrument>/` (the voice's:
-`tuning/voice/`) implements
+One small binary per instrument under `tuning/<instrument>/`
+(`tuning/voice/`, `tuning/harpsichord/`, `tuning/piano/`) implements
 `recipe::Recipe` and calls `recipe::main`. Its stages:
 
 ```sh
