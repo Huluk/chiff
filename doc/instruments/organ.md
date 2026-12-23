@@ -9,14 +9,15 @@ the ranks come from the optional package
 handed to the renderer through `Data`
 ([measured data](../concepts.md#measured-data)). Without it there is no
 organ: every organ sound is [`MissingData`](../errors.md#missingdata),
-checked before the rest of the sound; with the stops given, a chord or
-a hit, which the organ does not play, is
+checked before the rest of the sound; with the stops given, a hit,
+which the organ does not play, is
 [`Unsupported`](../errors.md#unsupported) once its registration
 passes.
 
-- **Plays**: notes and runs; in the planner, `Style::Single` (a chord
-  as notes struck together) and `Style::Melody` ([planner](#planner)).
-  No chords, no tongued onsets, no slurs.
+- **Plays**: notes, [chords](../articulation.md#chords), their keys
+  struck together, and runs; in the planner, `Style::Single`,
+  `Style::Melody` and `Style::Harmony` ([planner](#planner)).
+  No tongued onsets, no slurs.
 - **Options**: `registration`, the stops drawn (`Registration::LIGHT` by
   default); `touch`, how a run joins its notes (`OrganTouch::Legato` by
   default).
@@ -69,7 +70,8 @@ the key nearest at 440 (C5), does not. The key and the pitch are not
 checked against each other. In a Scala tuning the key is the key
 number, whatever pitch it is tuned to. Without a key, a note is read at
 the key nearest its pitch at A4 = 440 Hz, fractions included, as
-before. In a run, notes of one pitch and key are one pitch: rendered
+before; so is each note of a level-1 `Chord`, which takes no keys (a
+track's chord is played on its written ones). In a run, notes of one pitch and key are one pitch: rendered
 once, a repeat of it stops before it.
 
 ## Runs
@@ -95,7 +97,8 @@ The planner plays the organ alone (`Style::Single`) and in melodies
 `Pitch::Exact`'s key whatever its cents, as `Note::key` (see
 [keys](#keys)); its Hz is the session's. A note alone is rendered as
 Tontreffer renders an organ note, 1.5 s, a longer one in whole seconds,
-and cut at its length, faded out over 80 ms. A melody follows the rules
+and cut at its length, faded out over 80 ms; a chord alone likewise, as
+one clip. A melody follows the rules
 of the runs, the same code: each pitch, key and seed one clip, rendered
 as the runs render it, each note cut where it stops and faded out over
 80 ms. A downbeat (a note of weight 1) starts up to 30 ms late, weak

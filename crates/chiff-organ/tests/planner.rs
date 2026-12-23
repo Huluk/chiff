@@ -109,7 +109,7 @@ fn plans_the_organ_alone_and_in_melodies() {
     // past C7, not C9 (120), where no rank sounds.
     let cases = [
         (Style::Single, vec![note(60, 0, 500)], Ok((1, 1))),
-        (Style::Single, vec![chord.clone()], Ok((2, 2))),
+        (Style::Single, vec![chord.clone()], Ok((1, 1))),
         (Style::Single, vec![note(119, 0, 500)], Ok((1, 1))),
         (
             Style::Melody,
@@ -718,4 +718,42 @@ fn plans_harmony_as_tontreffer() {
         assert!(hashes_as(&mixed, &last[1..]), "{name}");
     }
     assert_eq!(cases, 9);
+}
+
+/// A chord is one sound at note loudness: its notes, each on its written
+/// key at the session's A4, mixed and scaled as a whole.
+#[test]
+fn plays_a_chord_as_its_notes_on_their_keys() {
+    let session = session(44_100, 415.0);
+    let light = organ(Registration::PLENUM, OrganTouch::Legato);
+    let keys = [60, 67, 72].map(Pitch::Key);
+    let rendered = |event| {
+        let track = Track::new(light.clone(), Style::Single, vec![event]);
+        let plan = session.plan(&track).unwrap();
+        let [clip] = plan.clips() else {
+            panic!("one clip")
+        };
+        let samples = session.renderer().render_clip(clip).unwrap().samples;
+        assert_eq!(samples.len(), clip.samples());
+        (clip.id().to_string(), samples)
+    };
+    let (id, chord) = rendered(Event::Chord(TrackChord::new(
+        keys.to_vec(),
+        Micros(0),
+        ms(900),
+    )));
+    assert!(id.ends_with("-up-nat-k60_67_72-l1500000-s0"), "{id}");
+    let mut sum = vec![0.0f32; chord.len()];
+    for key in keys {
+        let (_, note) = rendered(Event::Note(TrackNote::new(key, Micros(0), ms(900))));
+        for (to, s) in sum.iter_mut().zip(note) {
+            *to += s;
+        }
+    }
+    let power = |x: &[f32]| x.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>();
+    let gain = (power(&chord) / power(&sum)).sqrt();
+    assert!((0.3..0.9).contains(&gain), "{gain}");
+    for (a, b) in chord.iter().zip(&sum) {
+        assert!((f64::from(*a) - gain * f64::from(*b)).abs() < 1e-6);
+    }
 }

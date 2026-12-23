@@ -1,8 +1,8 @@
-//! Audio in: a WAV file mixed to mono, and halved to a working rate.
+//! Audio in: a WAV or AIFF file mixed to mono, and halved to a working rate.
 
 use std::path::Path;
 
-use crate::{Error, Result};
+use crate::{Error, Result, fail};
 
 /// Mono samples at `rate` Hz, full scale ±1.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,6 +66,13 @@ impl Audio {
         })
     }
 
+    /// The uncompressed AIFF file at `path` (8 to 32 bits), its channels
+    /// mixed to mono by their mean. Refused below 1400 Hz.
+    pub fn read_aiff(path: &Path) -> Result<Audio> {
+        let bytes = std::fs::read(path).map_err(crate::io_at(path))?;
+        aiff(&bytes).map_err(|e| Error::new(format!("{}: {e}", path.display())))
+    }
+
     /// This audio halved, low-passed before each step, while its rate is
     /// above 1.5 times `rate`: 44.1 kHz to 22.05 kHz, 48 kHz to 24 kHz for
     /// `rate` 22050.
@@ -83,6 +90,63 @@ impl Audio {
         }
         Audio { samples, rate: at }
     }
+}
+
+fn aiff(bytes: &[u8]) -> Result<Audio> {
+    let form = bytes.get(..4) == Some(b"FORM") && bytes.get(8..12) == Some(b"AIFF");
+    if !form {
+        return fail("not an uncompressed AIFF file");
+    }
+    let (mut common, mut sound) = (None, None);
+    let mut at = 12;
+    while let Some(head) = bytes.get(at..at + 8) {
+        let size = u32::from_be_bytes([head[4], head[5], head[6], head[7]]) as usize;
+        let body = &bytes[at + 8..bytes.len().min((at + 8).saturating_add(size))];
+        match &head[..4] {
+            b"COMM" => common = Some(body),
+            b"SSND" => sound = Some(body),
+            _ => {}
+        }
+        at = (at + 8).saturating_add(size).saturating_add(size % 2);
+    }
+    let (Some(common), Some(sound)) = (common, sound) else {
+        return fail("an AIFF file without format or samples");
+    };
+    if common.len() < 18 || sound.len() < 8 {
+        return fail("an AIFF file cut short");
+    }
+    let channels = usize::from(u16::from_be_bytes([common[0], common[1]]));
+    let bits = u32::from(u16::from_be_bytes([common[6], common[7]]));
+    let exponent = i32::from(u16::from_be_bytes([common[8], common[9]]) & 0x7fff) - 16_383;
+    let mantissa = common[10..18]
+        .iter()
+        .fold(0u64, |m, &b| m << 8 | u64::from(b));
+    let rate = mantissa as f64 * 2f64.powi(exponent - 63);
+    if channels == 0 || !(1..=32).contains(&bits) || !(1400.0..=1e6).contains(&rate) {
+        return fail(format!("{channels} channels of {bits} bits at {rate} Hz"));
+    }
+    let offset = u32::from_be_bytes([sound[0], sound[1], sound[2], sound[3]]) as usize;
+    let width = bits.div_ceil(8) as usize;
+    let samples = sound
+        .get(8usize.saturating_add(offset)..)
+        .unwrap_or_default()
+        .chunks_exact(width * channels)
+        .map(|frame| {
+            let sum: f64 = frame
+                .chunks_exact(width)
+                .map(|s| {
+                    let mut word = [0; 4];
+                    word[..width].copy_from_slice(s);
+                    f64::from(i32::from_be_bytes(word)) / f64::from(1u32 << 31)
+                })
+                .sum();
+            sum / channels as f64
+        })
+        .collect();
+    Ok(Audio {
+        samples,
+        rate: rate.round() as u32,
+    })
 }
 
 /// A filter section y = b0 x + b1 x₁ + b2 x₂ − a1 y₁ − a2 y₂.
@@ -168,6 +232,20 @@ mod tests {
         let audio = Audio::read_wav(&path).unwrap();
         assert_eq!(audio.rate, 48_000);
         assert_eq!(audio.samples, [0.25, -0.25]);
+    }
+
+    #[test]
+    fn reads_an_aiff_mixed_to_mono() {
+        let mut file = b"FORM\0\0\0\0AIFFCOMM\0\0\0\x12".to_vec();
+        file.extend([0, 2, 0, 0, 0, 2, 0, 16]);
+        file.extend([0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]);
+        file.extend(b"SSND\0\0\0\x10\0\0\0\0\0\0\0\0");
+        file.extend([0x40, 0, 0, 0, 0x80, 0, 0x40, 0]);
+        let audio = aiff(&file).unwrap();
+        assert_eq!(audio.rate, 44_100);
+        assert_eq!(audio.samples, [0.25, -0.25]);
+        assert!(aiff(&file[..30]).is_err());
+        assert!(aiff(b"RIFF").is_err());
     }
 
     #[test]

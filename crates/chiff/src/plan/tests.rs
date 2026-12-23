@@ -3,11 +3,12 @@ use crate::plan::rules::MIN_CLIP;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Flute, FluteKind,
-    FluteSound, Guitar, Harp, Harpsichord, Hit, Instrument, InstrumentKind, Join, Lead, Metronome,
-    Micros, Note, NoteEnd, Onset, Organ, OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run,
-    Session, Singer, Skip, Sound, Spread, Step, Strength, Style, Track, TrackChord, TrackHit,
-    TrackNote, Tuning, TuningTable, Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
+    Accent, Capability, Clarinet, ClarinetKind, ClarinetSound, Claves, DataSet, Direction, Error,
+    Event, Flute, FluteKind, FluteSound, Guitar, Harp, Harpsichord, Hit, Instrument,
+    InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ, OrganTouch, Phone,
+    Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Skip, Sound, Spread, Step, Strength,
+    Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation, Voice,
+    VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -121,6 +122,25 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
             .vibrato(0.25)),
         "k1-flute_piccolo_v3fd0000000000000-r3-48000-n-407b800000000000-s0"
     );
+}
+
+#[test]
+fn ids_the_clarinet_by_its_kind() {
+    let id = |sound| {
+        let track = Track::new(
+            Instrument::Clarinet(Clarinet::default().sound(sound)),
+            Style::Single,
+            vec![note(69, 0, 100)],
+        );
+        session().plan(&track).unwrap().clips()[0].id().to_string()
+    };
+    for (sound, name) in [
+        (ClarinetSound::Blend, "clarinet"),
+        (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
+        (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
+    ] {
+        assert!(id(sound).starts_with(&format!("k1-{name}-r3-")), "{name}");
+    }
 }
 
 /// A voice's take of seed `LATE` starts after 10 ms, before 101 ms.
@@ -303,13 +323,35 @@ fn plays_chords_as_their_instrument_does() {
             vec![Event::Chord(accented.clone())],
         ))
         .unwrap();
+    let [clip] = plan.clips() else {
+        panic!("one clip")
+    };
+    assert_eq!(
+        clip.id().to_string(),
+        format!(
+            "k1-piano-r1-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
+            bits(60),
+            bits(64),
+            bits(67),
+            bits(72),
+            6.0f64.to_bits()
+        )
+    );
+    let clarinet = || Instrument::Clarinet(Clarinet::default());
+    let plan = session()
+        .plan(&Track::new(
+            clarinet(),
+            Style::Single,
+            vec![Event::Chord(accented.clone())],
+        ))
+        .unwrap();
     assert_eq!(plan.clips().len(), 4);
     let gains: Vec<_> = plan.placements().iter().map(|p| p.gain).collect();
     assert_eq!(gains, [from_db(6.0), 1.0, 1.0, 1.0]);
     let spread = chord(&[60, 64], 100, 1000).spread(Spread::Offsets(vec![ms(300), ms(0)]));
     let plan = session()
         .plan(&Track::new(
-            piano(),
+            clarinet(),
             Style::Single,
             vec![Event::Chord(spread)],
         ))
@@ -323,12 +365,12 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-piano-r1-48000-n-{}-s0", bits(64)),
+                format!("k1-clarinet-r2-48000-n-{}-s0", bits(64)),
                 4_800,
                 48_000
             ),
             (
-                format!("k1-piano-r1-48000-n-{}-s0", bits(60)),
+                format!("k1-clarinet-r2-48000-n-{}-s0", bits(60)),
                 19_200,
                 33_600
             ),
@@ -356,7 +398,7 @@ fn plays_chords_as_their_instrument_does() {
             6.0f64.to_bits()
         )
     );
-    for instrument in [piano(), guitar()] {
+    for instrument in [piano(), guitar(), clarinet()] {
         let empty = |spread| {
             let chord = chord(&[], 0, 100).spread(spread);
             Track::new(instrument.clone(), Style::Single, vec![Event::Chord(chord)])
@@ -1336,15 +1378,7 @@ fn releases_the_notes_of_a_harmony_and_a_note_alone() {
         assert!(held.is_some(), "as loud as its note");
     }
     let alone = plan(Style::Single, vec![chord(100)]);
-    assert_eq!(
-        sounds(&alone),
-        [
-            (100, 500, 0, false),
-            (100, 500, 0, false),
-            (600, 400, 0, true),
-            (600, 400, 0, true),
-        ]
-    );
+    assert_eq!(sounds(&alone), [(100, 500, 0, false), (600, 400, 0, true)]);
 }
 
 /// The piano's notes are let go as the harpsichord's, a key without a

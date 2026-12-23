@@ -172,8 +172,8 @@ hit        = {"instrument": instrument, "strength"?: strength = "plain",
               "seed"?: u64 = 0}
 strength   = "plain" | "accented"
 instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
-           | {"harpsichord": {}} | {"clarinet": {}}
-           | {"claves": {}} | {"metronome": {}}
+           | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
+           | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
            | {"guitar": {"strings"?: strings = "steel",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
@@ -186,6 +186,8 @@ instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
                         "approach_for"?: micros | null = null}}
 strings    = "steel" | "nylon"
 attack     = "pick" | "finger"
+clarinet_sound = "blend" | {"only": clarinet_kind}
+clarinet_kind = "bass" | "b_flat"
 flute_sound = "blend" | {"only": flute_kind}
 flute_kind = "bass" | "alto" | "concert" | "piccolo"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
@@ -227,8 +229,10 @@ key        = an integer from 0 to 127
   counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
   Its touch `"articulated"` is a melody's or a harmony's: a run of it is
-  `CHIFF_ERROR_UNSUPPORTED`, as is a chord or a hit of an organ of
-  any touch.
+  `CHIFF_ERROR_UNSUPPORTED`, as is a hit of an organ of any touch.
+- A `chord` is played by the guitar, the harp, the piano, the harpsichord
+  and the organ ([chords](articulation.md#chords)); on any other
+  instrument it is `CHIFF_ERROR_UNSUPPORTED`.
 - A note's or a step's `key` (unstable) is the written key pressed, a
   MIDI note number, as `Note::key` in Rust: only the organ reads it
   ([its page](instruments/organ.md#keys)). `null` or left out, the

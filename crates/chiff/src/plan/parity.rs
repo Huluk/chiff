@@ -6,9 +6,9 @@ use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
 use crate::plan::mix::{self, span};
 use crate::plan::rules::as_timed;
 use crate::{
-    Clarinet, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Hand, Harp,
-    Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip,
-    Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Hand,
+    Harp, Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session,
+    Skip, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -153,7 +153,13 @@ fn plans_and_mixes_as_tontreffer() {
             }
         };
         let plan = session.plan(&track).unwrap();
-        let want: Vec<Vec<f64>> = clips.iter().map(|l| hz_of(l[1])).collect();
+        // The app's layers of a keyboard's chord are its notes; chiff's clip
+        // is the chord, levelled as one sound.
+        let keyboard = head[0] == "chord" && ["piano", "cembalo"].contains(&head[4]);
+        let want: Vec<Vec<f64>> = match keyboard {
+            true => vec![clips.iter().flat_map(|l| hz_of(l[1])).collect()],
+            false => clips.iter().map(|l| hz_of(l[1])).collect(),
+        };
         let got = clip_hz(&plan);
         assert_eq!(got.len(), want.len(), "{name}");
         for (got, want) in got.iter().zip(&want) {
@@ -170,7 +176,7 @@ fn plans_and_mixes_as_tontreffer() {
             });
             let want = clips.iter().map(|l| direction(l[2]));
             assert!(directions.eq(want), "{name}");
-        } else {
+        } else if !keyboard {
             assert_eq!(plan.placements().len(), clips.len(), "{name}");
             let gains = plan.placements().iter().map(|p| p.gain);
             let want = clips.iter().map(|l| double(l[2]));
@@ -180,7 +186,13 @@ fn plans_and_mixes_as_tontreffer() {
         if !BIT_EXACT {
             continue;
         }
-        let mixed = mix(&session, &plan);
+        let mixed = match plan.clips()[0].sound() {
+            Sound::Chord(chord) if keyboard => session
+                .renderer()
+                .keys_together(chord, &vec![Micros(0); chord.hz.len()])
+                .unwrap(),
+            _ => mix(&session, &plan),
+        };
         let got = match last[0] {
             "mix" => &mixed[..],
             _ => &mixed[..int(last[1]) as usize],
@@ -193,7 +205,7 @@ fn plans_and_mixes_as_tontreffer() {
 fn melody_instrument(name: &str) -> Instrument {
     match name {
         "flute" => Instrument::Flute(Flute::default()),
-        "clarinet" => Instrument::Clarinet(Clarinet::default()),
+        "clarinet" => Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Tontreffer)),
         "tone" => Instrument::PlainTone(PlainTone::default()),
         other => instrument(other),
     }

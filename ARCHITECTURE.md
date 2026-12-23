@@ -15,6 +15,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
+| `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
 | `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
 | `tuning/piano` | the piano's recipe (`tune-piano`), its release so far; never published | MIT ([README](tuning/piano/README.md)) |
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
@@ -37,6 +38,8 @@ feature `tuning`: off by default, unstable and outside semver.
     code.
 - `renderer.rs`: `Renderer`, `Data`, `Samples`; checks a sound and
   hands it to its model.
+- `chord.rs`: chords of the piano, the harpsichord and the organ, their
+  notes mixed and levelled as one, and their release.
 - `error.rs`: `Error` and `DataSet`.
 - `plan/`: level 2, the planner: `Session` (`session.rs`), `Track` and
   its events (`track.rs`), `Tuning` and `TuningTable` with Scala
@@ -111,7 +114,8 @@ feature `tuning`: off by default, unstable and outside semver.
 - Every step of a run says whether it starts anew or joins the one before
   ([articulation](doc/articulation.md#steps-of-a-run)).
 - Runs only on flute, clarinet, organ and voice, chords only as the guitar's
-  strum and the harp's roll ([articulation](doc/articulation.md#which-instruments)).
+  strum, the harp's roll and keys struck together on piano, harpsichord
+  and organ ([articulation](doc/articulation.md#which-instruments)).
 - Accent boost at most 48 dB ([accents](doc/articulation.md#accents)).
 - Silence is a sound ([concepts](doc/concepts.md#silence-is-a-sound)).
 - Deterministic: bit for bit within a build and target, within 2^-20
