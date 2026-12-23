@@ -1,0 +1,54 @@
+#corpus	iowa-guitar
+#title	University of Iowa Musical Instrument Samples, guitar
+#authors	Lawrence Fritts, Electronic Music Studios, University of Iowa
+#year	2011
+#source	https://theremin.music.uiowa.edu/MIS.html
+#licence	free to use without restrictions
+#credit	University of Iowa Musical Instrument Samples, guitar, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+Guitar.ff.sulA.A2B2.mono.aif	f750e2f42758ad946e630b74eb127e000dbdaf46dddec5b33d3664122bb21df2	11435348	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulA.A2B2.mono.aif	iowa-guitar	-	notes 5 45-47 3
+Guitar.ff.sulA.C3B3.mono.aif	39904825e7dff5570cb19157f345e0af3be9bad0741cc60cf35cd2b7763731ba	37609006	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulA.C3B3.mono.aif	iowa-guitar	-	notes 5 48-59 3
+Guitar.ff.sulA.C4E4.mono.aif	c3df83b1ba27597645b1fa2d2d0d902b5a8696194d2564268fc56b66646496ef	11007806	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulA.C4E4.mono.aif	iowa-guitar	-	notes 5 60-64 3
+Guitar.ff.sulB.B3.mono.aif	7f015af411e0f3efbb6d2ab83f4a03721d1fb05947a8cb7140ae94b8ee39c309	2593106	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulB.B3.mono.aif	iowa-guitar	-	notes 2 59-59 3
+Guitar.ff.sulB.C4B4.mono.aif	0eb6e6da6a963e1b59a3136bf0db625a9501baf412112d37d89844fc4e1ff555	24467178	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulB.C4B4.mono.aif	iowa-guitar	-	notes 2 60-71 3
+Guitar.ff.sulB.C5Gb5.mono.aif	543c7d859aa6fb9421cb8803d77e65898c8cb8725f608cf9acc31987732ea6f9	10830852	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulB.C5Gb5.mono.aif	iowa-guitar	-	notes 2 72-78 3
+Guitar.ff.sulD.C4Ab4.mono.aif	df864bfa8c6bd19d0d1b50ade72f1448929b591907b1d22b2cfb88f0ae5a0221	20542670	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulD.C4Ab4.mono.aif	iowa-guitar	-	notes 4 60-68 3
+Guitar.ff.sulD.D3B3.mono.aif	b4dad827de4dd7a10c40df709b3695c3b51b12a4cc8f8c05a6ce01d7f896362c	32439030	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulD.D3B3.mono.aif	iowa-guitar	-	notes 4 50-59 3
+Guitar.ff.sulE.C3B3.mono.aif	2148beb8b2b77e483e622309a88447f8179d53ebe04446b157eae0a59f6215da	30976390	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulE.C3B3.mono.aif	iowa-guitar	-	notes 6 48-59 3
+Guitar.ff.sulE.E2B2.mono.aif	3c1af9a8162241461d3b17cb7b36e17c151a74ab15cc0af69e623a31e91e47ee	30192880	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulE.E2B2.mono.aif	iowa-guitar	-	notes 6 40-47 3
+Guitar.ff.sulG.C4B4.mono.aif	a324b4ac05ddf07d66572afd6ae0a12eae88d6d4384ca8b23e3dd417fad6c2a5	30236998	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulG.C4B4.mono.aif	iowa-guitar	-	notes 3 60-71 3
+Guitar.ff.sulG.C5Db5.mono.aif	9267bfc53182a9531cbf051db5f8d00c8f23a7c1d10e8b2b93c3a128daa82b3c	4287920	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulG.C5Db5.mono.aif	iowa-guitar	-	notes 3 72-73 3
+Guitar.ff.sulG.G3B3.mono.aif	9b25aea96d4f268067de6dec0f63802ed3878a52ab67ea6c7eb1d6c477cc1d24	11550946	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sulG.G3B3.mono.aif	iowa-guitar	-	notes 3 55-59 3
+Guitar.ff.sul_E.C5Bb5.mono.aif	e0923e5919ab44414831027a51cc63d12f859e37bc70b6307e2140caa79664bd	20383030	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sul_E.C5Bb5.mono.aif	iowa-guitar	-	notes 1 72-82 3
+Guitar.ff.sul_E.E4B4.mono.aif	8e2acd05d89e3d9e784f4e2846de89af915b6daa566bf6e9302bab40aacb0b6b	16226830	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.ff.sul_E.E4B4.mono.aif	iowa-guitar	-	notes 1 64-71 3
+Guitar.mf.sulA.A2B2.mono.aif	a298fddd7cc2d5e83eb63852360040dc87b63caa1638cf82589f8614e158525c	9866986	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulA.A2B2.mono.aif	iowa-guitar	-	notes 5 45-47 2
+Guitar.mf.sulA.C3B3.mono.aif	df38afee2f363a8a4262384e496e7de0720318be10851f10b18f7285464ae985	32876958	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulA.C3B3.mono.aif	iowa-guitar	-	notes 5 48-59 2
+Guitar.mf.sulA.C4E4.mono.aif	251cd9af1c391f886a3beadef9177d38f8ff46e14027deb15eed81318bfdb2f4	11403356	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulA.C4E4.mono.aif	iowa-guitar	-	notes 5 60-64 2
+Guitar.mf.sulB.B3.mono.aif	5afbcddce7bb8a2135232872984a6d2403ff3da1c1daaf03dacb17f29b454489	3462968	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulB.B3.mono.aif	iowa-guitar	-	notes 2 59-59 2
+Guitar.mf.sulB.C4B4.mono.aif	2a78d4e9e2126ac802d1382d9fe8b90cb98a200f7c4d39d7f69b3f12a6fc7879	27247554	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulB.C4B4.mono.aif	iowa-guitar	-	notes 2 60-71 2
+Guitar.mf.sulB.C5Gb5.mono.aif	c7f355b80f5c5c66e8c7dda34bac0cc0f48f080c368ac85d3ce4169a1c921b05	12325502	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulB.C5Gb5.mono.aif	iowa-guitar	-	notes 2 72-78 2
+Guitar.mf.sulD.C4Ab4.mono.aif	0d57284a40691bd79582694d0b0234cd89356e8cbaf3b5efb3b7aef001d02932	18122950	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulD.C4Ab4.mono.aif	iowa-guitar	-	notes 4 60-68 2
+Guitar.mf.sulD.D3B3.mono.aif	464a66a5fbd4c8f835bcddfeb9c875ee2d75e81e156cfe80a362473681c9ffa7	31178804	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulD.D3B3.mono.aif	iowa-guitar	-	notes 4 50-59 2
+Guitar.mf.sulE.C3B3.mono.aif	1d379b581a6cc899c36d436fd776dee5ff634c7e11ba237e2bed0ec1e43b79c3	31069924	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulE.C3B3.mono.aif	iowa-guitar	-	notes 6 48-59 2
+Guitar.mf.sulE.E2B2.mono.aif	faef0e44dff6fcf99b2bd1cb50ab1ed519980e6c70951069cdbce38597c58b23	23977478	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulE.E2B2.mono.aif	iowa-guitar	-	notes 6 40-47 2
+Guitar.mf.sulG.C4B4.mono.aif	fcf0e48ce128c8703219cea324a33842bdf5100aa35429100834fe67f8930704	25661246	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulG.C4B4.mono.aif	iowa-guitar	-	notes 3 60-71 2
+Guitar.mf.sulG.C5Db5.mono.aif	c7e3585853f4ba97db6bac0d50f1a1246cd0154bf6d40a8d0da1d9077c6f7e3d	3788544	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulG.C5Db5.mono.aif	iowa-guitar	-	notes 3 72-73 2
+Guitar.mf.sulG.G3B3.mono.aif	6e9bcd0b29470ba131aa43d08e51f94b9daaf00a16fff07f52be95196d48bece	12625590	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sulG.G3B3.mono.aif	iowa-guitar	-	notes 3 55-59 2
+Guitar.mf.sul_E.C5B5.mono.aif	eb107a42ac344d186c52ab82d4d668697045a23c48972728d3fd31f0f85ed1ec	20033538	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sul_E.C5B5.mono.aif	iowa-guitar	-	notes 1 72-83 2
+Guitar.mf.sul_E.E4B4.mono.aif	3c04d367aa3cdf9fa4c9cd6ba3591704de6da5917a714057b307699d1ed6128b	17010446	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.mf.sul_E.E4B4.mono.aif	iowa-guitar	-	notes 1 64-71 2
+Guitar.pp.sulA.A2B2.mono.aif	363638190f9ee854256182d07960d53f2704c2bf7206737b3e9a3d62a89b76d8	9251892	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulA.A2B2.mono.aif	iowa-guitar	-	notes 5 45-47 1
+Guitar.pp.sulA.C3B3.mono.aif	7006845a2feac262c6591e36e70d1b920898caf335e63a709d9f55a25a62c916	32562606	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulA.C3B3.mono.aif	iowa-guitar	-	notes 5 48-59 1
+Guitar.pp.sulA.C4E4.mono.aif	5e133a69d6d3b186a0d65083fe5193f4f5d56387c3b60e094eef933102f3dc34	8909952	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulA.C4E4.mono.aif	iowa-guitar	-	notes 5 60-64 1
+Guitar.pp.sulB.B3.mono.aif	98bdd14f91bc0e1bb9ee12337ca6576376c5d3626ee3e103d1f202951530abfb	1955530	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulB.B3.mono.aif	iowa-guitar	-	notes 2 59-59 1
+Guitar.pp.sulB.C4B4.mono.aif	3f38f083277fe38ad5020a2caca881305d441c161914aea919021c9be7bccf99	29421152	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulB.C4B4.mono.aif	iowa-guitar	-	notes 2 60-71 1
+Guitar.pp.sulB.C5Gb5.mono.aif	f0b274ad31d208866b27df57474b47d3252eadf2c3e9db7e57397a369be69217	13233406	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulB.C5Gb5.mono.aif	iowa-guitar	-	notes 2 72-78 1
+Guitar.pp.sulD.C4Ab4.mono.aif	4c616eda212a68a14f40d205d7e0b2935e7cd690bb531cd70a1fdaa0e6c51431	17204840	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulD.C4Ab4.mono.aif	iowa-guitar	-	notes 4 60-68 1
+Guitar.pp.sulD.D3B3.mono.aif	9db09f85d4714eff0018061d3d7db5b0258206c8d5211e06ab6015de4a01f183	25661666	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulD.D3B3.mono.aif	iowa-guitar	-	notes 4 50-59 1
+Guitar.pp.sulE.C3B3.mono.aif	39fad1ff398cfd29f76e8117490afc3acc33548dbe537b04204397fed85e75e9	22259658	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulE.C3B3.mono.aif	iowa-guitar	-	notes 6 48-59 1
+Guitar.pp.sulE.E2B2.mono.aif	8523d89b6a8e6c29d1f3c81502343ff6fb5e13280c2c5d2ccbf5d1315add9350	21920754	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulE.E2B2.mono.aif	iowa-guitar	-	notes 6 40-47 1
+Guitar.pp.sulG.C4B4.mono.aif	d28b5039b451b6f91014bd577aa103ecd59c14ab6a88b1af15960ddbbe1c1e04	21748560	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulG.C4B4.mono.aif	iowa-guitar	-	notes 3 60-71 1
+Guitar.pp.sulG.C5Db5.mono.aif	22e6dac3f6e838395ef2cf74ea7c688eda526d2d8e5f0ecd17df4702322672b2	3665878	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulG.C5Db5.mono.aif	iowa-guitar	-	notes 3 72-73 1
+Guitar.pp.sulG.G3B3.mono.aif	8bbb85733df9471f0ad1a2a323b9f4b9cd1893ae2012c16470ded006582056bf	12149088	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sulG.G3B3.mono.aif	iowa-guitar	-	notes 3 55-59 1
+Guitar.pp.sul_E.C5B5.mono.aif	e8f9d49881794cc321332d07a3dff3779ac06ecb748a85ff481166b00afbff94	18580450	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sul_E.C5B5.mono.aif	iowa-guitar	-	notes 1 72-83 1
+Guitar.pp.sul_E.E4B4.mono.aif	ea9093ad964d99874da5caf300ef6ba15ab85cddf0d644824a63c7e9c4911f09	13819602	https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/guitar/Guitar.pp.sul_E.E4B4.mono.aif	iowa-guitar	-	notes 1 64-71 1

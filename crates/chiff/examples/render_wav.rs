@@ -17,7 +17,7 @@
 //! together, each at 1/√n. 100 ms of silence on either side.
 
 use chiff::{
-    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarStrings,
+    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarKind,
     Harp, Harpsichord, Hit, Instrument, Metronome, Micros, Note, Piano, PlainTone, Renderer, Run,
     Singer, Sound, Step, Voice,
 };
@@ -34,7 +34,8 @@ fn instrument(name: &str) -> Res<Instrument> {
         "harp" => Instrument::Harp(Harp::default()),
         "harpsichord" => Instrument::Harpsichord(Harpsichord::default()),
         "guitar" => Instrument::Guitar(Guitar::default()),
-        "nylon" => Instrument::Guitar(Guitar::default().strings(GuitarStrings::Nylon)),
+        "arch_top" => Instrument::Guitar(Guitar::default().kind(GuitarKind::ArchTop)),
+        "classical" => Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),
         "flute" => Instrument::Flute(Flute::default()),
         "clarinet" => Instrument::Clarinet(Clarinet::default()),
         "bass_clarinet" => only(ClarinetKind::Bass),

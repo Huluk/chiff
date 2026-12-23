@@ -8,7 +8,7 @@
 use std::time::Instant;
 
 use chiff::{
-    Chord, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Instrument, Micros, Note, Piano,
+    Chord, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Instrument, Micros, Note, Piano,
     Renderer, Sound,
 };
 
@@ -35,7 +35,7 @@ fn cases() -> Vec<(String, Sound)> {
     let keys = [("C2", 65.406), ("C4", 261.626), ("C6", 1046.502)];
     let guitar = [("E2", 82.407), ("E3", 164.814), ("E5", 659.255)];
     let steel = Instrument::Guitar(Guitar::default());
-    let nylon = Instrument::Guitar(Guitar::default().strings(GuitarStrings::Nylon));
+    let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
     let pick = Instrument::Guitar(Guitar::default().attack(GuitarAttack::Pick));
     let open = vec![82.407, 110.0, 146.832, 195.998, 246.942, 329.628];
     let roll = vec![

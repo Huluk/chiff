@@ -44,6 +44,7 @@ const TRACK_FADE: Micros = Micros(2_000_000);
 pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::PlainTone => Micros(20_000),
+        InstrumentKind::Guitar => Micros(200_000),
         _ => Micros(80_000),
     }
 }
@@ -242,7 +243,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     held: note.length,
                     gain,
                     fade,
-                    key: Some(key_of(note.pitch)),
+                    key: match track.style {
+                        Style::Strums => Some(0),
+                        _ => Some(key_of(note.pitch)),
+                    },
                 });
             }
             Event::Chord(_) if instrument.kind() == InstrumentKind::Voice => {
@@ -296,7 +300,11 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         held: chord.length,
                         gain,
                         fade,
-                        key: chord.pitches.first().map(|&pitch| key_of(pitch)),
+                        key: match track.style {
+                            // A new stroke stops all strings.
+                            Style::Strums => Some(0),
+                            _ => chord.pitches.first().map(|&pitch| key_of(pitch)),
+                        },
                     });
                 } else {
                     let notes = block(&checker, instrument, chord, &hz, seed, at)?;
@@ -532,6 +540,7 @@ fn with_length(sound: Sound, length: Micros) -> Sound {
                     &chord.instrument,
                     &chord.hz,
                     chord.direction,
+                    &chord.emphasis,
                     chord.seed,
                 )
                 .unwrap_or_default(),

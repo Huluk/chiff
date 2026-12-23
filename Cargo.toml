@@ -6,6 +6,7 @@ members = [
     "crates/chiff-c",
     "crates/chiff-tune",
     "tuning/clarinet",
+    "tuning/guitar",
     "tuning/harpsichord",
     "tuning/piano",
     "tuning/voice",
@@ -15,3 +16,6 @@ members = [
 version = "0.1.0"
 edition = "2024"
 repository = "https://github.com/Huluk/chiff"
+
+[profile.dev]
+debug = "line-tables-only"

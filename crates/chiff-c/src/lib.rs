@@ -1000,7 +1000,7 @@ mod tests {
             (c"piano", 1),
             (c"harp", 1),
             (c"harpsichord", 1),
-            (c"guitar", 1),
+            (c"guitar", 2),
             (c"flute", 3),
             (c"clarinet", 3),
             (c"organ", organ),

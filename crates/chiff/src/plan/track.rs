@@ -123,7 +123,8 @@ pub enum NoteEnd {
     #[default]
     Fade,
     /// As the instrument ends them, where it has a release
-    /// ([`crate::Capability::Release`]; for now the harpsichord and the piano), elsewhere
+    /// ([`crate::Capability::Release`]; for now the harpsichord, the piano
+    /// and the guitar), elsewhere
     /// as [`NoteEnd::Fade`]. The note sounds unfaded up to where it is let
     /// go, and a second placement ([`crate::Placement::release`]) of a clip
     /// of its own ([`crate::Sound::Release`], a chord's all its notes')

@@ -416,12 +416,12 @@ mod tests {
                 .note_end(NoteEnd::Release),
             ),
             (
-                r#"{"instrument": {"guitar": {"strings": "nylon"}}, "style": "single", "events": [
+                r#"{"instrument": {"guitar": {"kind": "classical"}}, "style": "single", "events": [
                     {"chord": {"pitches": [{"key": 52}, {"key": 59}], "start": 0, "length": 9,
                     "gain_db": -3, "weight": 1, "accent": {"index": 1, "boost_db": 2.5},
                     "direction": "falling", "spread": {"offsets": [0, 4000]}, "emphasis": [0.5, -1]}}]}"#,
                 Track::new(
-                    Instrument::Guitar(Guitar::default().strings(chiff::GuitarStrings::Nylon)),
+                    Instrument::Guitar(Guitar::default().kind(chiff::GuitarKind::Classical)),
                     Style::Single,
                     vec![Event::Chord(
                         TrackChord::new(vec![Pitch::Key(52), Pitch::Key(59)], Micros(0), Micros(9))

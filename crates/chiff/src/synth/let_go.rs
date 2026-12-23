@@ -50,7 +50,7 @@ impl C {
 
 /// The force on the bridge of one partial of a string left alone from
 /// sample 0 on: `rest` − Im(`start` × `pole`ⁿ) at sample n.
-struct Swing {
+pub(crate) struct Swing {
     rest: f64,
     start: C,
     pole: C,
@@ -59,6 +59,70 @@ struct Swing {
 }
 
 impl Swing {
+    /// A partial at `hz` of a string let go at sample 0: a cosine from
+    /// `phase` on of `size`, falling by `loss` per s.
+    pub(crate) fn new(size: f64, phase: f64, hz: f64, loss: f64, rate: u32) -> Swing {
+        let rate = f64::from(rate);
+        let (radius, angle) = (math::exp(-loss / rate), 2.0 * PI * hz / rate);
+        Swing {
+            rest: 0.0,
+            start: C::polar(size, phase - PI / 2.0),
+            pole: C::polar(radius, angle),
+            radius,
+            angle,
+        }
+    }
+
+    /// How far it swings at sample 0.
+    pub(crate) fn size(&self) -> f64 {
+        math::sqrt(self.start.re * self.start.re + self.start.im * self.start.im)
+    }
+
+    /// The same partial, sample 0 its `n`th.
+    pub(crate) fn later(&self, n: usize) -> Swing {
+        Swing {
+            start: self.at(n),
+            ..*self
+        }
+    }
+
+    /// Adds `swings` to `out` from sample 0 on, swinging down `damping`
+    /// times faster per sample (a factor) from sample `damped` on, each
+    /// eight until all of them are below `inaudible`.
+    pub(crate) fn add_all(
+        swings: &[Swing],
+        out: &mut [f64],
+        damped: usize,
+        damping: f64,
+        inaudible: f64,
+    ) {
+        const BLOCK: usize = 256;
+        let (free, after) = out.split_at_mut(damped.min(out.len()));
+        for swings in swings.chunks(8) {
+            let of = |f: &dyn Fn(&Swing) -> f64| -> [f64; 8] {
+                core::array::from_fn(|j| swings.get(j).map_or(0.0, f))
+            };
+            let (mut re, mut im) = (of(&|s| s.start.re), of(&|s| s.start.im));
+            let (mut p, mut q) = (of(&|s| s.pole.re), of(&|s| s.pole.im));
+            for part in [&mut *free, &mut *after] {
+                for block in part.chunks_mut(BLOCK) {
+                    if (0..8).all(|j| re[j].abs().max(im[j].abs()) < inaudible) {
+                        break;
+                    }
+                    for out in block {
+                        *out -= (im[0] + im[1] + im[2] + im[3]) + (im[4] + im[5] + im[6] + im[7]);
+                        for j in 0..8 {
+                            (re[j], im[j]) =
+                                (re[j] * p[j] - im[j] * q[j], re[j] * q[j] + im[j] * p[j]);
+                        }
+                    }
+                }
+                p = p.map(|p| p * damping);
+                q = q.map(|q| q * damping);
+            }
+        }
+    }
+
     /// `start` × `pole`ⁿ.
     fn at(&self, n: usize) -> C {
         let n = n as f64;
@@ -75,6 +139,12 @@ pub(crate) struct Ringing {
 }
 
 impl Ringing {
+    /// `swings`, ringing freely since sample 0, where each resonator of the
+    /// soundboard had last put out `board`.
+    pub(crate) fn free(swings: Vec<Swing>, board: Vec<(f64, f64)>) -> Ringing {
+        Ringing { swings, board }
+    }
+
     /// Those of `strings` at `rate`, let go of the quill at sample 0: what
     /// [`Modes::ring`] gives driven by a force of 1 throughout.
     pub(crate) fn of(strings: &[Modes], rate: u32) -> Ringing {
@@ -149,12 +219,7 @@ impl Ringing {
                 });
             }
         }
-        let states = board.resonators.iter().map(|r| {
-            bridge.iter().fold((0.0, 0.0), |(last, before), &x| {
-                (r.b0 * x - r.a1 * last - r.a2 * before, last)
-            })
-        });
-        let board = states.collect();
+        let board = board.states_after(&bridge);
         (Ringing { swings, board }, bridge)
     }
 

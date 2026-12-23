@@ -5,10 +5,10 @@ use core::fmt::{self, Write};
 use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
-    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument,
+    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, Instrument,
     InstrumentKind, Organ, revision,
 };
-use crate::instrument::{flute, harpsichord, piano, voice};
+use crate::instrument::{flute, guitar, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
 use crate::sound::{Chord, Direction, Hit, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::synth::render_rate;
@@ -301,9 +301,10 @@ fn name(instrument: &Instrument) -> String {
         Instrument::Harpsichord(_) => "harpsichord".into(),
         Instrument::Guitar(guitar) => format!(
             "guitar_{}{}",
-            match guitar.strings {
-                GuitarStrings::Steel => "steel",
-                GuitarStrings::Nylon => "nylon",
+            match guitar.kind {
+                GuitarKind::ArchTop => "arch_top",
+                GuitarKind::FlatTop => "flat_top",
+                GuitarKind::Classical => "classical",
             },
             match guitar.attack {
                 None => "",
@@ -361,6 +362,7 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
         Sound::Chord(chord) => (chord.instrument.kind(), chord.length),
         Sound::Release(note) => {
             let length = match note.instrument {
+                Instrument::Guitar(_) => guitar::RELEASE,
                 Instrument::Piano(_) => piano::release::length(note.hz),
                 _ => harpsichord::release::length(note.hz),
             };

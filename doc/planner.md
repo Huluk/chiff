@@ -170,7 +170,7 @@ ignore it, as they do `TrackNote::hand`.
 A clip is a level-1 note, chord or hit, or a voice's legato line, at its
 level-1 loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
-(`k1`), the instrument and its options (the guitar's strings and
+(`k1`), the instrument and its options (the guitar's kind and
 attack, the flute's kind and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, the bits of an emphasis other than
@@ -239,7 +239,8 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Instrument | Holds for renders from |
 |---|---|
 | Flute | every length within its range |
-| Piano, guitar (steel and nylon), harpsichord, notes and chords | 480 ms (one nylon chord at 41 Hz: 538 ms) |
+| Piano, harpsichord, notes and chords | 480 ms |
+| Guitar, notes and chords | 580 ms (its coda 200 ms), as checked at 82.4 to 440 Hz against 1.6 s |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
 | Organ, voice | not applicable: the id holds the length |
@@ -432,8 +433,9 @@ The rules of this version:
 - `NoteEnd::Fade` (the default): in the plain fades of the rules above.
 - `NoteEnd::Release`: as the instrument lets them go, where it has a
   release (`Capability::Release`): for now the
-  [harpsichord](instruments/harpsichord.md#release) and the
-  [piano](instruments/piano.md#release). On any other
+  [harpsichord](instruments/harpsichord.md#release), the
+  [piano](instruments/piano.md#release) and the
+  [guitar](instruments/guitar.md#note-ends). On any other
   instrument the plan is the one of `NoteEnd::Fade`.
 
 With `NoteEnd::Release` each note has two placements: the held note, its
@@ -452,8 +454,9 @@ crossfade and the mix formula stays as it is.
   harmony without a lead, where with `NoteEnd::Fade` it sounds on. The
   release fades out over 10 ms to where the stroke starts. A note let go
   less than 10 ms before that stroke keeps its plain fade, without a
-  release, ending where the stroke starts at the latest.
-- Two more keep it: a note held over 59.92 s, and one sounding to the end
+  release, ending where the stroke starts at the latest. A strum
+  (`Style::Strums`) on the guitar stops all strings of the one before.
+- Two more keep it: a note held over 59.92 s (59.8 s on the guitar), and one sounding to the end
   of the track's fade-out. A release that would sound past that end is
   cut there.
 - A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
@@ -485,8 +488,9 @@ stretches.
 
 `crates/chiff/fixtures/planner.txt` holds Tontreffer's guitar strums,
 notes and chords, the Hz and gains of their clips and their mix:
-chiff's plans of the same events, mixed by the formula, match the strums
-whole and the notes and chords up to their release fade. It also holds
+chiff's plans of the same events, mixed by the formula, match the
+notes and chords up to their release fade; the guitar, whose sound is
+chiff's own, matches in the plan alone. It also holds
 melodies as the app sends them (`SequenceRequest`: phrases of the
 built-in songs, fast and slow, one with chords, and notes after a rest
 and without weights) on the flute, the clarinet and the other melody

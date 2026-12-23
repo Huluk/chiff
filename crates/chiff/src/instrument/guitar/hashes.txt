@@ -1,0 +1,22 @@
+# The revision guard (tests.rs, keeps_its_sound_within_a_revision): per
+# guarded sound, revision(Guitar) and the FNV-1a 64 of chiff's own samples
+# (f32 bits, little-endian bytes) on macOS arm64. Written anew whenever the
+# revision rises.
+2 arch_top-40 456c3475d0545e42
+2 arch_top-57 db8e900d4fe6d3a1
+2 arch_top-76 594487094166ebee
+2 arch_top-strong 671f6639a6fdfd7d
+2 arch_top-strum 7ea6e4f749ed71b1
+2 arch_top-release 05069f09b833bae9
+2 flat_top-40 603aada8f4603819
+2 flat_top-57 ebbaf9d2372564be
+2 flat_top-76 a575299ba4222f87
+2 flat_top-strong 0850bd350dbb4f51
+2 flat_top-strum 4ab4d484c5bd5f87
+2 flat_top-release 939e6c7cdf114216
+2 classical-40 209faa070773167c
+2 classical-57 5204f6811758ffe7
+2 classical-76 6f0514ba3fe9ed0e
+2 classical-strong 18d23bddd2633b15
+2 classical-strum cf2b662a436ffbaf
+2 classical-release 70698062d460f7b0

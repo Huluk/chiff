@@ -112,14 +112,14 @@ to ring, its breath blown. The sound rings past it by the instrument's
 release where it has one, and the samples are longer by that tail. Only
 the flute's breath and a voice's room among others have one; every
 other instrument ends at the length, its sound faded out within it (what
-follows a harpsichord's or a piano's note let go is a sound of its own,
+follows a harpsichord's, a piano's or a guitar's note let go is a sound of its own,
 `Sound::Release`):
 
 | Instrument | At the end of its length |
 |---|---|
 | Plain tone | ends at the length: a 20 ms raised-cosine fade within it |
 | Harp | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
-| Guitar | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
+| Guitar | ends at the length (one sample short where the count at half the rate is odd): the strings damped 160 ms before it, the body ringing out |
 | Piano | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Harpsichord | ends at the length (one sample short where the count at half the rate is odd): 80 ms fade within it |
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
