@@ -131,6 +131,13 @@ own phone. In a melody a hum by a voice that sings a vowel, or the other
 way round, is `Unsupported` (`Capability::Phone`), as is any phone on
 another instrument. `Join::Onset(Onset::Natural)` starts a new line.
 
+A `TrackNote::emphasis`, and a `TrackChord::emphasis` of one value per
+note, is how strongly a note is played, heard in its timbre alone
+([emphasis](articulation.md#emphasis)): level 1's, carried in every style
+but `Style::Hits`, in a harmony with each note of a chord. It changes
+neither gain nor timing, and is apart from the weight. Notes of other
+emphases are other clips. For now every instrument refuses any but 0.
+
 On the organ, each note is played on its written key (`Note::key`):
 `Pitch::Key(k)` on k, `Pitch::Exact` on its key whatever its cents.
 The key decides the compass's edges, the ranks' break-back and the
@@ -166,7 +173,8 @@ holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's strings and
 attack, the flute's kind and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
-chord's accent, direction and spread, a hit's strength (`hit`,
+chord's accent, direction and spread, the bits of an emphasis other than
+0 (`-e`, of a chord's notes apart by `_`), a hit's strength (`hit`,
 `hit-acc`), and the seed where the model uses one (not on the plain tone,
 the harp or the metronome), and a note's tongued onset
 (none at an attack fraction of 1, which sounds as `Onset::Natural`)

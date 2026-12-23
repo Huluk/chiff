@@ -204,7 +204,7 @@ fn sings_runs_as_dart() {
         checked += 1;
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
-    assert_eq!(checked, if BIT_EXACT { 29 } else { 5 });
+    assert_eq!(checked, if BIT_EXACT { 29 } else { 3 });
 }
 
 /// Blended notes against Tontreffer's `singInChoir` at 9c4d57a1d, as

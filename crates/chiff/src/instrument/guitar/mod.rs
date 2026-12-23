@@ -467,7 +467,7 @@ mod tests {
             checked += 1;
         }
         assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 283 } else { 115 });
+        assert_eq!(checked, if BIT_EXACT { 283 } else { 117 });
     }
 
     #[test]

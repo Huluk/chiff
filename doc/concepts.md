@@ -38,8 +38,7 @@ A `Sound` is one of five:
 - `Hit`: one hit of a percussion instrument (claves, metronome),
   plain or accented. It has no pitch and no length of its own choosing:
   it is rendered whole, as long as the instrument's hit
-  (`Hit::length_of`). Not in the first version
-  ([roadmap](roadmap.md#later-versions)).
+  (`Hit::length_of`).
 - `Release`: what sounds of a note from its length on, when it is let go
   there: the harpsichord's or the piano's strings damped, the jacks or the
   action falling back. It goes
@@ -47,8 +46,8 @@ A `Sound` is one of five:
   ([harpsichord](instruments/harpsichord.md#release),
   [piano](instruments/piano.md#release)).
 
-How runs are joined and chords spread is in
-[articulation](articulation.md). Each instrument's page in
+How runs are joined, chords spread and notes played strongly or gently is
+in [articulation](articulation.md). Each instrument's page in
 [instruments](instruments/) says which of these it plays;
 `Instrument::supports` answers the same at run time, and asking for
 anything else is [`Unsupported`](errors.md#unsupported). One exception
