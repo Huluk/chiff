@@ -6,9 +6,9 @@ use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
 use crate::plan::mix::{self, span};
 use crate::plan::rules::as_timed;
 use crate::{
-    Clarinet, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Hand, Harp,
-    Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip,
-    Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Hand,
+    Harp, Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session,
+    Skip, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -193,7 +193,7 @@ fn plans_and_mixes_as_tontreffer() {
 fn melody_instrument(name: &str) -> Instrument {
     match name {
         "flute" => Instrument::Flute(Flute::default()),
-        "clarinet" => Instrument::Clarinet(Clarinet::default()),
+        "clarinet" => Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Tontreffer)),
         "tone" => Instrument::PlainTone(PlainTone::default()),
         other => instrument(other),
     }

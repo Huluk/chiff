@@ -58,6 +58,13 @@ the cache) has a line per note.
 - delay: when a partial first reaches a tenth of its level, against the
   fundamental.
 
+The breath is set by ear against `noise_db`: 14 dB above Tontreffer's on
+the bass clarinet, 7 dB on the B♭ clarinet, still some 7 dB below the
+recordings but for the B♭ clarinet's from B4 up. What lies between the
+recorded harmonics is the player's: from 500 Hz up 20 to 35 dB above the
+room's noise between the notes. It starts no stronger than it goes on, from
+3 to 10 kHz over the first 0.1 s, nor does it in TinySOL.
+
 ## How far the kinds differ
 
 At the same pitch, by permuting the labels of the notes in groups of six

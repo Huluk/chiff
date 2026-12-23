@@ -20,25 +20,44 @@ pub(crate) mod run;
 
 /// How a clarinet sounds: its harmonics in dB by note, its attack
 /// (`speech`) and the delay of its middle partials (`bloom`) in ms by
-/// note, and the highest Hz by note of the partials fully delayed.
+/// note, the highest Hz by note of the partials fully delayed, how many
+/// times Tontreffer's its breath is by note, by how many dB more it starts,
+/// and the note above which it breathes only from below the note up.
 struct Kind {
     harmonics: &'static HarmonicCurve,
     speech: &'static Curve,
     bloom: &'static Curve,
     bloom_top: &'static Curve,
+    breath: &'static Curve,
+    puff: f64,
+    breath_cut_above: f64,
 }
 
-/// Tontreffer's clarinet.
+/// The B♭ clarinet, a bass clarinet's below D3: Tontreffer's clarinet but
+/// for its breath.
 const BLEND: Kind = Kind {
     harmonics: HARMONICS,
     speech: SPEECH,
     bloom: BLOOM_DELAY,
     bloom_top: BLOOM_TOP,
+    breath: &[(44, BASS_BREATH), (50, B_FLAT_BREATH)],
+    puff: 3.0,
+    breath_cut_above: f64::NEG_INFINITY,
+};
+
+/// Tontreffer's clarinet, as its fixtures have it.
+#[cfg(test)]
+const TONTREFFER: Kind = Kind {
+    breath: &[(69, 1.0)],
+    puff: 12.0,
+    breath_cut_above: 89.0,
+    ..BLEND
 };
 
 /// The B♭ clarinet alone, held below D3.
 const B_FLAT: Kind = Kind {
     harmonics: HARMONICS.split_at(2).1,
+    breath: &[(50, B_FLAT_BREATH)],
     ..BLEND
 };
 
@@ -48,6 +67,8 @@ const BASS: Kind = Kind {
     speech: BASS_SPEECH,
     bloom: BASS_BLOOM_DELAY,
     bloom_top: BASS_BLOOM_TOP,
+    breath: &[(44, BASS_BREATH)],
+    ..BLEND
 };
 
 fn kind(sound: ClarinetSound) -> &'static Kind {
@@ -55,6 +76,8 @@ fn kind(sound: ClarinetSound) -> &'static Kind {
         ClarinetSound::Blend => &BLEND,
         ClarinetSound::Only(ClarinetKind::Bass) => &BASS,
         ClarinetSound::Only(ClarinetKind::BFlat) => &B_FLAT,
+        #[cfg(test)]
+        ClarinetSound::Tontreffer => &TONTREFFER,
     }
 }
 
@@ -298,27 +321,31 @@ const FORMANTS: &[Formant] = &[Formant {
     bandwidth: 3000.0,
 }];
 
-/// The breath starts 12 dB stronger as the tongue releases the reed.
-const PUFF: f64 = 12.0;
-
 /// How long the start of a longer note is measured for its level, so that
 /// it begins as a note this long does: Tontreffer's default note length.
 const START_REFERENCE: Micros = Micros(1_500_000);
 
-/// Breath of the clarinet at `hz`, 50 dB below the tone and steady, a
-/// little stronger as the tongue releases the reed. The recordings breathe
-/// 35–55 dB below, the more the lower; louder, it would rustle over the
-/// thin high notes. From F6 to A♯6 it grows by 8 dB, as the recorded notes
-/// there breathe 36–50 dB below, between their fuller partials, and above
-/// F6 only from below the note up, as there.
-fn breath_at(hz: f64) -> FormantBreath<'static> {
+/// The breath of the B♭ clarinet, 7 dB above Tontreffer's, and of the bass
+/// clarinet, 14 dB above: as recorded from B4 up on the B♭ clarinet, 8 dB
+/// below the recordings on its lower notes and on the bass clarinet, where
+/// all of it hisses.
+const B_FLAT_BREATH: f64 = 2.24;
+const BASS_BREATH: f64 = 5.01;
+
+/// Breath of `kind` at `hz`, steady, a little stronger as the tongue
+/// releases the reed, and only from below the note up: Tontreffer's, 50 dB
+/// below the tone and from F6 to A♯6 growing by 8 dB, as the recorded notes
+/// do there between their fuller partials, times the kind's.
+fn breath_at(hz: f64, kind: &Kind) -> FormantBreath<'static> {
     let note = note_of(hz);
     FormantBreath {
-        level: 0.003 * from_db(8.0 * ((note - 89.0) / 5.0).clamp(0.0, 1.0)),
+        level: 0.003
+            * from_db(8.0 * ((note - 89.0) / 5.0).clamp(0.0, 1.0))
+            * curve_at(kind.breath, hz),
         formants: FORMANTS,
         pulse: 0.0,
-        puff: PUFF,
-        lowest: (note > 89.0).then_some(0.7 * hz),
+        puff: kind.puff,
+        lowest: (note > kind.breath_cut_above).then_some(0.7 * hz),
         step_formants: None,
     }
 }
@@ -383,7 +410,7 @@ pub(crate) fn render_note(
         release: RELEASE,
         flutter: FLUTTER,
         envelopes: Some(envelopes),
-        breath: Some(Breath::Formant(breath_at(hz))),
+        breath: Some(Breath::Formant(breath_at(hz, kind))),
         seed,
         // parity: 60
         reference: start_only.then_some(START_REFERENCE),

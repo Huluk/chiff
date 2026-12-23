@@ -36,8 +36,9 @@ over, alone from G♯2 down, its low notes buzzing up to the seventieth
 harmonic. The attack rises (10–90 %) in about 200 ms in the bass,
 110–130 ms at D3–B3, 60–100 ms at C4–B5 and 25 ms from C6; the middle partials, from
 500 Hz to 2.2 kHz, set in after the fundamental. The breath is steady,
-50 dB below the tone, a little stronger as the note starts, and rising
-by 8 dB from F6 to A♯6.
+43 dB below the tone from D3 up and 36 dB below it up to G♯2, a little
+stronger as the note starts, rising by 8 dB from F6 to A♯6, and only from
+below the note up.
 
 ## Kinds
 
@@ -48,9 +49,9 @@ by 8 dB from F6 to A♯6.
 - **B♭**: the blend's from D3 up; below, its D3 held.
 
 The bass clarinet's slurs are the B♭ clarinet's, changing at A3, where its
-clarion register begins; none of its own were recorded. The breath is the
-same for both: the recorded bass clarinet has more between its harmonics
-than the B♭ clarinet from A4 up, by 7 to 14 dB.
+clarion register begins; none of its own were recorded. Its breath is 7 dB
+louder than the B♭ clarinet's; recorded, by 6 to 14 dB. Both breathe some
+7 dB less than recorded, the B♭ clarinet from B4 up as much.
 
 ## Runs
 
@@ -65,6 +66,14 @@ clarinet's own attack, so a long note sounds the same however it began.
 The seed draws the breath's noise and the wavering of the harmonics'
 levels; notes of the same pitch, length and seed sound the same. A run
 draws all its notes from its seed.
+
+## Unlike Tontreffer
+
+From revision 3 on the clarinet's breath differs from Tontreffer's in
+values, not in code: 7 dB louder on the B♭ clarinet and 14 dB on the bass,
+starting 3 dB stronger than it goes on (was 12), and on every note only
+from below the note up (was above F6 alone). The tests play Tontreffer's
+breath too, sample for sample. The kinds alone are chiff's own.
 
 ## Fitted to
 

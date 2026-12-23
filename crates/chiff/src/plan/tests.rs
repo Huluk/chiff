@@ -139,7 +139,7 @@ fn ids_the_clarinet_by_its_kind() {
         (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
         (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
     ] {
-        assert!(id(sound).starts_with(&format!("k1-{name}-r2-")), "{name}");
+        assert!(id(sound).starts_with(&format!("k1-{name}-r3-")), "{name}");
     }
 }
 
