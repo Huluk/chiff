@@ -4,9 +4,9 @@
 use std::path::Path;
 
 use chiff::{
-    Capability, Chord, Clarinet, Claves, Flute, Guitar, GuitarStrings, Harp, Harpsichord, Hit,
-    Instrument, Metronome, Micros, Note, Piano, PlainTone, Renderer, Run, Singer, Sound, Step,
-    Voice,
+    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarStrings,
+    Harp, Harpsichord, Hit, Instrument, Metronome, Micros, Note, Piano, PlainTone, Renderer, Run,
+    Singer, Sound, Step, Voice,
 };
 
 use crate::measure::audio::Audio;
@@ -104,6 +104,7 @@ pub fn render(sound: &str) -> Result<Audio> {
 }
 
 fn instrument(name: &str) -> Result<Instrument> {
+    let only = |kind| Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
     Ok(match name {
         "plain" => Instrument::PlainTone(PlainTone::default()),
         "piano" => Instrument::Piano(Piano::default()),
@@ -113,6 +114,8 @@ fn instrument(name: &str) -> Result<Instrument> {
         "nylon" => Instrument::Guitar(Guitar::default().strings(GuitarStrings::Nylon)),
         "flute" => Instrument::Flute(Flute::default()),
         "clarinet" => Instrument::Clarinet(Clarinet::default()),
+        "bass_clarinet" => only(ClarinetKind::Bass),
+        "b_flat_clarinet" => only(ClarinetKind::BFlat),
         "male" => Instrument::Voice(Voice::new(Singer::male())),
         "female" => Instrument::Voice(Voice::new(Singer::female())),
         "claves" => Instrument::Claves(Claves::default()),

@@ -3,6 +3,7 @@
 //! (`instrument/articulation.dart`), played as [`crate::synth::run`]
 //! has it.
 
+use crate::instrument::{ClarinetKind, ClarinetSound};
 use crate::pitch::Key;
 use crate::renderer::Scratch;
 use crate::sound::Step;
@@ -25,7 +26,7 @@ use super::{attack_at, render_note};
 /// and 20 shared below A4, 50, 40 and 40 from A4, where the clarion
 /// register begins. A note of its own attack is rendered 1.5 s long at
 /// least, Tontreffer's default note length.
-pub(crate) const ARTICULATION: &Articulation = &Articulation {
+const ARTICULATION: &Articulation = &Articulation {
     tongued_shares: &[0.4],
     phrase_shares: &[0.4, 0.63, 1.0],
     tongued_start: Micros(500_000),
@@ -39,10 +40,33 @@ pub(crate) const ARTICULATION: &Articulation = &Articulation {
     shortest_layer: Micros(1_500_000),
 };
 
-/// Appends the run of `steps`, already checked, to `out` at `rate`, its
-/// random parts drawn from `seed`; returns how many samples it appended.
+/// The bass clarinet's: the B♭ clarinet's crossfades from A3 instead of A4,
+/// where its clarion register begins; not fitted, as no slurs of its own
+/// were recorded.
+const BASS: &Articulation = &Articulation {
+    slur_crossfades: &[
+        (Key::Cm1, Micros(20_000), Micros(30_000), Micros(20_000)),
+        (Key::A3, Micros(50_000), Micros(40_000), Micros(40_000)),
+    ],
+    ..*ARTICULATION
+};
+
+/// How the clarinet `sound` says parts and joins notes.
+pub(crate) fn articulation(sound: ClarinetSound) -> &'static Articulation {
+    match sound {
+        ClarinetSound::Only(ClarinetKind::Bass) => BASS,
+        ClarinetSound::Blend | ClarinetSound::Only(ClarinetKind::BFlat) => ARTICULATION,
+        #[cfg(test)]
+        ClarinetSound::Tontreffer => ARTICULATION,
+    }
+}
+
+/// Appends the run of `steps`, already checked, to `out` at `rate`, by the
+/// kinds of clarinet `sound` says, its random parts drawn from `seed`;
+/// returns how many samples it appended.
 pub(crate) fn render(
     steps: &[Step],
+    sound: ClarinetSound,
     seed: i64,
     rate: u32,
     scratch: &mut Scratch,
@@ -50,13 +74,15 @@ pub(crate) fn render(
 ) -> usize {
     run::render(
         steps,
-        ARTICULATION,
+        articulation(sound),
         rate,
         out,
-        attack_at,
+        |hz| attack_at(hz, sound),
         |hz, length, share, start_only, samples| {
             // parity: 42
-            render_note(hz, length, share, start_only, seed, rate, scratch, samples);
+            render_note(
+                hz, length, sound, share, start_only, seed, rate, scratch, samples,
+            );
         },
     )
 }
