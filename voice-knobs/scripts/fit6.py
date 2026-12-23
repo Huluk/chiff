@@ -2,7 +2,8 @@
 # fitted jointly over that singer's samples; the other values one per sex (shared) or one
 # per sex plus a slope per octave of f0 (sloped), fitted jointly over all samples of that
 # sex. Alternates: (A) personal knobs per sample, (S) singer knobs per singer, (B) the
-# sex's shared and sloped values.
+# sex's shared and sloped values. "fitsex": false skips (B): the sex values stay at the
+# median (shared) and pitch line (sloped) of the per-sample fits.
 # usage: fit6.py OUT SCHEMES.json name nproc rounds gensA popA gensB popB subsetB [ids|all]
 #   rounds 0: no fitting of shared values; reads OUT-dir/<name>-theta.json and fits only the
 #   personal knobs (for validation singers), writing variant <name>-apply.
@@ -212,7 +213,7 @@ if __name__ == '__main__':
             starts = {i: q['params'] for i, q in got.items()}
             print('round', k, 'A median %.3f' % np.median([q['score'] for q in got.values()]), flush=True)
             singers = fit_singers(theta, singers, got, starts, 'round %d' % k)
-            for sex in ('female', 'male'):
+            for sex in ('female', 'male') if sch.get('fitsex', True) else ():
                 ids = sorted(i for i in got if rows[i]['sex'] == sex)
                 rng = np.random.default_rng(11 + k)
                 if len(ids) > subB: ids = sorted(rng.choice(ids, subB, replace=False).tolist())

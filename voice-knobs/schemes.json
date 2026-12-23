@@ -171,5 +171,42 @@
    "pjpuff",
    "phf1"
   ]
+ },
+ "S3f": {
+  "src": "v4",
+  "note": "S3 with fscale per note; sex values fixed at the per-sample medians and pitch lines (never moved in S1-S3)",
+  "fitsex": false,
+  "personal": [
+   "attack",
+   "pocents",
+   "poglide",
+   "ppuff",
+   "vdepth",
+   "fscale"
+  ],
+  "singer": [
+   "f2scale",
+   "vrate",
+   "pvtilt"
+  ],
+  "sloped": [
+   "tilt",
+   "h1",
+   "closing",
+   "breath",
+   "pflutter",
+   "pshimmer"
+  ],
+  "shared": [
+   "pdrift",
+   "pjitter",
+   "pwander",
+   "popening",
+   "pbw",
+   "pbw1",
+   "pfund",
+   "pjpuff",
+   "phf1"
+  ]
  }
 }
