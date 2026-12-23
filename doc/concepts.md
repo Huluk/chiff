@@ -151,9 +151,11 @@ seed is 0.
   bit.
 - Across targets (another OS or CPU), within 2^-20 (−120 dBFS) at every
   sample, as libm may differ by an ulp.
-- Across chiff versions nothing is promised. `revision(kind)` is raised
-  whenever a model's output changes and belongs in the id of any clip
-  a caller keeps; it is 0 for a model a build does not render.
+- Across chiff versions nothing is promised but the character of a
+  voice's [personas](instruments/voice.md#what-a-seed-promises).
+  `revision(kind)` is raised whenever a model's output changes and
+  belongs in the id of any clip a caller keeps; it is 0 for a model a
+  build does not render.
 
 Numbers are f64 for arithmetic and f32 at stated rounding points (each
 sound's samples); no fused multiply-add; maps whose order reaches the

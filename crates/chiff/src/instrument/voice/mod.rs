@@ -189,10 +189,9 @@ enum Base {
 /// over (given with each field) is refused when rendering
 /// ([`Error::InvalidSinger`] naming the field).
 ///
-/// **Unstable**: the voice is still being tuned, and its interface will
-/// grow (more of what sets singers apart). Its options and its sound may
-/// change in any release; [`crate::revision`] of
-/// [`crate::InstrumentKind::Voice`] rises with its sound.
+/// The fields and what they stand for stay, and new ones may come; how a
+/// singer sounds may change with [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`].
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Singer {
@@ -269,9 +268,18 @@ impl Singer {
     /// other: the formant scales, the tilt, how softly the folds close and
     /// how strong the fundamental is moved from this singer's by about as
     /// much as singers differ in VocalSet, and a vibrato of 4.8–6.5 Hz and
-    /// 30–140 cents. Each is drawn by itself, so nobody recorded is rebuilt;
-    /// every value stays in its box. The breath and the attack stay this
-    /// singer's.
+    /// 30–140 cents, or as much around this singer's own where it is set
+    /// (none for a singer without). Each is drawn by itself, so nobody
+    /// recorded is rebuilt; every value stays in its box. The breath and the
+    /// attack stay this singer's.
+    ///
+    /// Within a [`crate::revision`] of [`crate::InstrumentKind::Voice`] a
+    /// seed gives the same singer. In a later one they keep their character:
+    /// to which side of this singer each trait lies, and about how far for
+    /// its spread. The spreads and the sound may change, and personas may
+    /// come to differ in more, the breath and the attack among it. To keep a
+    /// persona, keep the singer it was drawn from, its seed and what was set
+    /// after, not the fields.
     ///
     /// ```
     /// use chiff::Singer;
@@ -283,12 +291,13 @@ impl Singer {
     pub fn persona(self, seed: u64) -> Singer {
         let base = PERSONAS[usize::from(self.kind().female_weight > 0.0)];
         let mut random = Random::new(seed_for(base, seed as i64));
-        // Draws past a limit are drawn again from here, the others as ever.
-        let mut again = Random::new(seed_for(base + 1, seed as i64));
-        let mut near = |middle: f64, spread: f64, low: f64, high: f64| {
+        let first: [f64; 7] = core::array::from_fn(|_| deviate(&mut random));
+        // Each trait is drawn again from a sequence of its own, so that none
+        // moves another. A new trait comes last, else seeds change people.
+        let near = |of: usize, middle: f64, spread: f64, low: f64, high: f64| {
             let middle = middle.clamp(low, high);
-            let first = deviate(&mut random);
-            core::iter::once(first)
+            let mut again = Random::new(seed_for(base + 1 + of as i64, seed as i64));
+            core::iter::once(first[of])
                 .chain((0..64).map(|_| deviate(&mut again)))
                 .filter(|off| off.abs() <= 2.0)
                 .map(|off| middle + spread * off)
@@ -297,18 +306,35 @@ impl Singer {
         };
         let spread = &self.kind().spread;
         let middle = self.formant_scale.clamp(0.8, 1.25);
-        let formant_scale = near(middle, spread.formant_scale, 0.8, 1.25);
-        let f2_scale = near(self.f2_scale, spread.f2_scale, 0.7, 1.2);
+        let formant_scale = near(0, middle, spread.formant_scale, 0.8, 1.25);
+        let f2_scale = near(1, self.f2_scale, spread.f2_scale, 0.7, 1.2);
         let excess = crate::math::max(1.0, formant_scale / middle);
         let yielded = f2_scale / crate::math::pow(excess, spread.f2_yields);
+        let (rate, depth) = (
+            self.vibrato_rate.clamp(3.0, 8.0),
+            self.vibrato_depth.clamp(0.0, 140.0),
+        );
+        let (faster, deeper) = (rate / VIBRATO_RATE, depth / VIBRATO_DEPTH);
         Singer {
             formant_scale,
             f2_scale: crate::math::max(0.7, yielded),
-            closing: near(self.closing, spread.closing, 0.05, 0.375),
-            tilt_db: near(self.tilt_db, spread.tilt_db, -12.0, 12.0),
-            h1_boost_db: near(self.h1_boost_db, spread.h1_boost_db, -12.0, 12.0),
-            vibrato_rate: near(VIBRATO_RATE, 0.5, 4.8, 6.5),
-            vibrato_depth: near(VIBRATO_DEPTH, 28.0, 30.0, 140.0),
+            closing: near(2, self.closing, spread.closing, 0.05, 0.375),
+            tilt_db: near(3, self.tilt_db, spread.tilt_db, -12.0, 12.0),
+            h1_boost_db: near(4, self.h1_boost_db, spread.h1_boost_db, -12.0, 12.0),
+            vibrato_rate: near(
+                5,
+                rate,
+                0.5 * faster,
+                (4.8 * faster).max(3.0),
+                (6.5 * faster).min(8.0),
+            ),
+            vibrato_depth: near(
+                6,
+                depth,
+                28.0 * deeper,
+                (30.0 * deeper).max(0.0),
+                (140.0 * deeper).min(140.0),
+            ),
             ..self
         }
     }
@@ -406,10 +432,9 @@ impl Singer {
 /// # let _ = alto;
 /// ```
 ///
-/// **Unstable**: the voice is still being tuned, and its interface will
-/// grow (more of what sets singers apart). Its options and its sound may
-/// change in any release; [`crate::revision`] of
-/// [`crate::InstrumentKind::Voice`] rises with its sound.
+/// The types and what they stand for stay; their formants may be measured
+/// anew, and [`crate::revision`] of [`crate::InstrumentKind::Voice`] then
+/// rises.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum VoiceType {

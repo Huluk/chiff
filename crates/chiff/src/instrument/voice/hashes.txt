@@ -2,18 +2,21 @@
 # guarded sound, revision(Voice) and the FNV-1a 64 of chiff's own samples
 # (f32 bits, little-endian bytes) on macOS arm64. Written anew whenever
 # the revision rises.
-5 male-a 19e3f0dca6092fb3
-5 female-hum-classical 3947507dcb2dbb5a
-5 male-formants-own-f3 a0c491f0595ec384
-5 female-e-high-band 32c0cbe51dd13b6b
-5 male-box-high 3cfed83d8cd2c5a9
-5 female-u-seed-max 252dbdce7962a83c
-5 male-i-approach-200ms 3957840764099cba
-5 female-a-vibrato-half 187be18b9a6d89e1
-5 female-o-lead d4bd478a58c03e24
-5 female-a-held 7b0f9125deda1320
-5 female-a-lead-room-redrawn 9ce6a05302513ded
-5 male-a-among-seed b05804bbfc0b40d3
-5 male-run-vowels-rest-repeat f00e85567da34fc4
-5 female-run-high-band-seed-7 546ba4ab0e317006
-5 male-run-among-seed-3 ceeb1e8acffc55a9
+6 male-a 19e3f0dca6092fb3
+6 female-hum-classical 3947507dcb2dbb5a
+6 male-formants-own-f3 a0c491f0595ec384
+6 female-e-high-band 32c0cbe51dd13b6b
+6 male-box-high 3cfed83d8cd2c5a9
+6 female-u-seed-max 252dbdce7962a83c
+6 male-i-approach-200ms 3957840764099cba
+6 female-a-vibrato-half 187be18b9a6d89e1
+6 female-o-lead d4bd478a58c03e24
+6 female-a-held 7b0f9125deda1320
+6 female-a-lead-room-redrawn 9ce6a05302513ded
+6 male-a-among-seed b05804bbfc0b40d3
+6 male-persona-1 9e35d387476da667
+6 female-persona-2-e 5b075ae956a18d74
+6 tenor-little-vibrato-persona-4-breathy 2930fef6d4f769e0
+6 male-run-vowels-rest-repeat f00e85567da34fc4
+6 female-run-high-band-seed-7 546ba4ab0e317006
+6 male-run-among-seed-3 ceeb1e8acffc55a9

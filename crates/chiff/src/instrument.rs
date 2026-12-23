@@ -381,7 +381,7 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Metronome => 1,
         InstrumentKind::Organ | InstrumentKind::Clarinet => 2,
         InstrumentKind::Flute => 3,
-        InstrumentKind::Voice => 5,
+        InstrumentKind::Voice => 6,
     }
 }
 
@@ -447,7 +447,7 @@ mod tests {
             let raised = match kind {
                 InstrumentKind::Organ | InstrumentKind::Clarinet => 2,
                 InstrumentKind::Flute => 3,
-                InstrumentKind::Voice => 5,
+                InstrumentKind::Voice => 6,
                 _ => 1,
             };
             assert_eq!(revision(kind), raised, "{kind:?}");

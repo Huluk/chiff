@@ -6,10 +6,13 @@ pulse through the formants of the vowel, moving with the vibrato and
 wandering, with breath through the same formants. Model:
 `crates/chiff/src/instrument/voice/`, on the additive tone of `synth/`.
 
-**Unstable**: the voice is still being tuned, and its interface will grow
-(more of what sets singers apart). Its options and its sound may change
-in any release; `revision(InstrumentKind::Voice)` rises with its sound
-([seeds and determinism](../concepts.md#seeds-and-determinism)).
+**Unstable**: the voice is still being tuned, and its interface will grow.
+Its options and its sound may change in any release;
+`revision(InstrumentKind::Voice)` rises with its sound
+([seeds and determinism](../concepts.md#seeds-and-determinism)). Settled are
+who sings, `Singer` and `VoiceType`, and what a persona's seed
+[promises](#what-a-seed-promises): their names and what they stand for stay,
+new fields may come.
 
 - **Plays**: notes and runs, sung as legato lines, slurred or started
   anew ([runs](#runs)). No chords, no hits, no tongued onsets
@@ -111,8 +114,10 @@ woman.
 `Singer::persona(seed)` draws somebody else with the same kind of voice,
 the same for the same seed; a man and a woman of one seed are drawn apart.
 Setters called before it move the middle it
-draws around (not the vibrato's), setters after it have the last word:
-`Singer::female().persona(3).breath(1.2)`. A seed has no voice type of its
+draws around, setters after it have the last word:
+`Singer::female().persona(3).breath(1.2)`. A vibrato set before it is
+varied by as much for its size: at half the depth personas differ by half as
+many cents, and at depth 0 they all sing straight. A seed has no voice type of its
 own: the [type](#voice-types) is the caller's,
 `VoiceType::Tenor.singer().persona(7)`.
 
@@ -136,6 +141,20 @@ between the singers of VocalSet, less the scatter within one, a man's tilt and
 fundamental narrower, as further off he sounded like none of them: few singers,
 so their middle is surer than their ends. The breath, in which they could not be
 told apart, and the attack stay as they are.
+
+#### What a seed promises
+
+- **Within a revision** of the voice, the same singer and seed give the same
+  persona.
+- **In a later revision** a persona keeps their character: to which side of
+  the middle each trait lies, and about how far for its spread. Seed 1 stays
+  a man with lower formants and a deep vibrato.
+- **Not promised**: by how much a trait lies off, as the spreads may be
+  measured anew; how the voice sounds; that personas will not differ in more,
+  the breath and the attack among it.
+- **To keep a persona**, keep the type or sex it was drawn from, its seed and
+  what was set before and after, not the fields: how softly the folds close
+  and how strong the fundamental is cannot be read or set.
 
 ## Phones
 
@@ -302,7 +321,8 @@ and starts elsewhere in its cycle. From revision 3 on the man's formants are
 by 0.3 Hz (was 5.2 to 6.2 Hz). From revision 4 on a room that takes too much
 of the fundamental is drawn anew ([blend](#blend)). From revision 5 on a
 single note drifts around its own pitch from 1.6 s on; before, all of it
-stayed as far off as it had drifted over its first 0.8 s. The tests sing as
+stayed as far off as it had drifted over its first 0.8 s. Revision 6 draws
+some personas otherwise, about three in ten, mostly in one trait. The tests sing as
 Tontreffer does too, sample for sample.
 
 ## Fitted to

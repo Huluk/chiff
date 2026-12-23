@@ -833,6 +833,110 @@ fn draws_personas_of_a_type() {
     assert_eq!(VoiceType::Soprano.singer(), Singer::female());
 }
 
+/// What sets a persona apart, in the order it is drawn.
+fn traits(singer: &Singer) -> [f64; 7] {
+    [
+        singer.formant_scale,
+        singer.f2_scale,
+        singer.closing,
+        singer.tilt_db,
+        singer.h1_boost_db,
+        singer.vibrato_rate,
+        singer.vibrato_depth,
+    ]
+}
+
+/// A seed gives the same singer as long as the voice's revision stays.
+#[test]
+fn keeps_its_personas_within_a_revision() {
+    let now = revision(InstrumentKind::Voice);
+    let drawn: Vec<(&str, u64, [f64; 7])> =
+        [("male", Singer::male()), ("female", Singer::female())]
+            .into_iter()
+            .flat_map(|(name, base)| {
+                (0..10)
+                    .chain([u64::MAX])
+                    .map(move |seed| (name, seed, traits(&base.clone().persona(seed))))
+            })
+            .collect();
+    let same = fields(DRAWN).count() == drawn.len()
+        && fields(DRAWN)
+            .zip(&drawn)
+            .all(|(line, (name, seed, traits))| {
+                line[0] == now.to_string()
+                    && line[1] == *name
+                    && line[2] == seed.to_string()
+                    && line[3..].len() == traits.len()
+                    && line[3..]
+                        .iter()
+                        .zip(traits)
+                        .all(|(kept, now)| (kept.parse::<f64>().unwrap() - now).abs() < 1e-9)
+            });
+    let written: String = drawn
+        .iter()
+        .map(|(name, seed, traits)| {
+            let traits: Vec<String> = traits.iter().map(f64::to_string).collect();
+            format!("{now} {name} {seed} {}\n", traits.join(" "))
+        })
+        .collect();
+    assert!(
+        same,
+        "personas are drawn otherwise or the voice's revision changed: raise \
+         revision(Voice) with them and write personas.txt anew, its \
+         lines:\n{written}"
+    );
+}
+
+/// Where one trait lies, or how often it is drawn again, moves no other.
+#[test]
+fn draws_each_trait_by_itself() {
+    for base in [Singer::male(), Singer::female()] {
+        let moved: [(Singer, &[usize]); 4] = [
+            (base.clone().formant_scale(0.8), &[0, 1]),
+            (base.clone().tilt_db(-12.0), &[3]),
+            (base.clone().vibrato_rate(8.0), &[5]),
+            (base.clone().vibrato_depth(140.0), &[6]),
+        ];
+        for seed in 0..500 {
+            let plain = traits(&base.clone().persona(seed));
+            for (singer, own) in &moved {
+                let other = traits(&singer.clone().persona(seed));
+                for k in (0..7).filter(|k| !own.contains(k)) {
+                    assert_eq!(plain[k], other[k], "{seed} {own:?} {k}");
+                }
+            }
+        }
+    }
+}
+
+/// Personas swing around the vibrato set before them, as much for its size
+/// as around the average one, and a singer without vibrato stays so.
+#[test]
+fn draws_personas_around_the_vibrato_set() {
+    let man = Singer::male();
+    for seed in 0..500 {
+        let plain = man.clone().persona(seed);
+        let small = man.clone().vibrato_depth(42.5).persona(seed);
+        assert!((small.vibrato_depth - plain.vibrato_depth / 2.0).abs() < 1e-9);
+        let slow = man.clone().vibrato_rate(5.0).persona(seed);
+        assert!((slow.vibrato_rate - plain.vibrato_rate * 5.0 / 5.5).abs() < 1e-9);
+        assert_eq!(
+            man.clone().vibrato_depth(0.0).persona(seed).vibrato_depth,
+            0.0
+        );
+        for (rate, depth) in [(3.0, 140.0), (8.0, 1.0), (0.0, -1.0), (99.0, 999.0)] {
+            let edge = man.clone().vibrato_rate(rate).vibrato_depth(depth);
+            assert_eq!(edge.persona(seed).outside(), None, "{rate} {depth} {seed}");
+        }
+    }
+    for (field, odd) in [
+        ("vibrato_rate", man.clone().vibrato_rate(f64::NAN)),
+        ("vibrato_depth", man.vibrato_depth(f64::NAN)),
+    ] {
+        assert_eq!(odd.persona(1).outside(), Some(field));
+    }
+}
+
 /// A man and a woman of one seed share no draws.
 #[test]
 fn draws_men_and_women_apart() {
@@ -905,6 +1009,8 @@ fn sings_the_average_singer_at_scale_1() {
 }
 
 const HASHES: &str = include_str!("hashes.txt");
+
+const DRAWN: &str = include_str!("personas.txt");
 
 /// The sounds [`HASHES`] keeps, by name, with their rate.
 fn guarded() -> Vec<(&'static str, u32, Sound)> {
@@ -992,6 +1098,35 @@ fn guarded() -> Vec<(&'static str, u32, Sound)> {
             "male-a-among-seed",
             22_050,
             sung(male_among.clone(), 146.83, 300).seed(14_683),
+        ),
+        (
+            "male-persona-1",
+            22_050,
+            sung(Voice::new(Singer::male().persona(1)), 146.83, 300),
+        ),
+        (
+            "female-persona-2-e",
+            22_050,
+            sung(
+                Voice::new(Singer::female().persona(2)).phone(Vowel::E),
+                440.0,
+                300,
+            ),
+        ),
+        (
+            "tenor-little-vibrato-persona-4-breathy",
+            22_050,
+            sung(
+                Voice::new(
+                    VoiceType::Tenor
+                        .singer()
+                        .vibrato_depth(40.0)
+                        .persona(4)
+                        .breath(1.5),
+                ),
+                261.63,
+                400,
+            ),
         ),
     ];
     let ms = Micros::from_millis;
