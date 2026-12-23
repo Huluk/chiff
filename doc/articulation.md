@@ -152,5 +152,45 @@ balance. The bound also keeps the gain finite. An index the chord lacks
 is [`AccentOutOfRange`](errors.md#accentoutofrange), a boost outside the
 bound [`InvalidBoost`](errors.md#invalidboost).
 
-The accent is gain alone; timbre-changing emphasis is planned apart from
-it ([roadmap](roadmap.md#later-versions)).
+The accent is gain alone; what a stronger or gentler pluck changes in
+the timbre is the [emphasis](#emphasis)'s.
+
+## Emphasis
+
+`Note::emphasis` is how strongly a note is played, heard in its timbre
+alone:
+
+- **0**, the default: the sound as it is, to the bit, taken as
+  mezzo-forte.
+- **1**: the instrument's own fortissimo, the strongest it is played in
+  ordinary music with the note still sounding as it should.
+- **−1**: its own pianissimo.
+
+So 1 is as far as each instrument goes, not an equal change on all of
+them: a flute's low notes jump an octave when blown much harder, while a
+piano's hammer goes from about 1 to 6 m/s. What lies past fortissimo, a
+string rattling or a note cracking, is another sound and not a larger
+value.
+
+It never changes the level: a note still comes at note loudness, and a
+caller that wants a stressed note louder too adds gain.
+
+`Chord::emphasis` holds one value per note, in the order of `hz` as
+given; empty, the default, is 0 for all. A note keeps its level against
+the others, which is the [accent](#accents)'s to shift, and its start,
+which is the [spread](#direction-and-spread)'s. The steps of a run take
+none.
+
+A value outside −1 to 1, NaN, or a chord's values not one per note are
+[`InvalidEmphasis`](errors.md#invalidemphasis) on every instrument. A
+valid one other than 0 is
+[`Unsupported { .., Emphasis }`](errors.md#unsupported) where the
+instrument has none, and **for now none has it**
+(`Instrument::supports(Capability::Emphasis)` tells):
+
+- To come, each fitted on its own ([roadmap](roadmap.md#later-versions)):
+  the piano, the guitar, the harp, the flute, the clarinet and the voice.
+- Never: the harpsichord and the organ, whose sound hardly depends on how
+  hard a key is pressed; the plain tone, which has no player; and the
+  claves and the metronome, whose hits have a
+  [strength](instruments/claves.md) instead.

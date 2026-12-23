@@ -190,6 +190,8 @@ struct NoteEventJson {
     phone: Option<PhoneJson>,
     #[serde(default)]
     hand: HandJson,
+    #[serde(default)]
+    emphasis: f64,
 }
 
 #[derive(Deserialize, Default)]
@@ -216,6 +218,8 @@ struct ChordEventJson {
     direction: DirectionJson,
     #[serde(default)]
     spread: SpreadJson,
+    #[serde(default)]
+    emphasis: Vec<f64>,
 }
 
 /// Reads one track from its JSON.
@@ -300,6 +304,7 @@ impl EventJson {
                     Micros(note.length),
                 )
                 .gain_db(note.gain_db)
+                .emphasis(note.emphasis)
                 .join(note.join.into())
                 .hand(match note.hand {
                     HandJson::Upper => Hand::Upper,
@@ -328,7 +333,8 @@ impl EventJson {
                 let built = TrackChord::new(pitches, Micros(chord.start), Micros(chord.length))
                     .gain_db(chord.gain_db)
                     .direction(chord.direction.into())
-                    .spread(chord.spread.into());
+                    .spread(chord.spread.into())
+                    .emphasis(chord.emphasis);
                 let built = match chord.weight {
                     Some(weight) => built.weight(weight),
                     None => built,
@@ -379,7 +385,7 @@ mod tests {
                     "sections": [0, 2000000], "fade_out_at": -1,
                     "note_end": "release", "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
-                    "length": 8, "gain_db": 1.5, "weight": 0.25,
+                    "length": 8, "gain_db": 1.5, "weight": 0.25, "emphasis": -0.5,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
                 Track::new(
                     Instrument::Flute(Flute::default()),
@@ -395,6 +401,7 @@ mod tests {
                         )
                         .gain_db(1.5)
                         .weight(0.25)
+                        .emphasis(-0.5)
                         .join(Join::Onset(Onset::Tongued {
                             attack_fraction: 0.45,
                         })),
@@ -412,7 +419,7 @@ mod tests {
                 r#"{"instrument": {"guitar": {"strings": "nylon"}}, "style": "single", "events": [
                     {"chord": {"pitches": [{"key": 52}, {"key": 59}], "start": 0, "length": 9,
                     "gain_db": -3, "weight": 1, "accent": {"index": 1, "boost_db": 2.5},
-                    "direction": "falling", "spread": {"offsets": [0, 4000]}}}]}"#,
+                    "direction": "falling", "spread": {"offsets": [0, 4000]}, "emphasis": [0.5, -1]}}]}"#,
                 Track::new(
                     Instrument::Guitar(Guitar::default().strings(chiff::GuitarStrings::Nylon)),
                     Style::Single,
@@ -422,7 +429,8 @@ mod tests {
                             .weight(1.0)
                             .accent(Accent::new(1, 2.5))
                             .direction(Direction::Falling)
-                            .spread(Spread::Offsets(vec![Micros(0), Micros(4_000)])),
+                            .spread(Spread::Offsets(vec![Micros(0), Micros(4_000)]))
+                            .emphasis(vec![0.5, -1.0]),
                     )],
                 ),
             ),

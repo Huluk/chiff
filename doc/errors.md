@@ -12,7 +12,8 @@ message wording is for people and may change.
 run or the note of a chord at fault (its place in `steps` or `hz` as
 given), `None` for a single note and for a run too long in all
 (`InvalidSpread` also gives `None` for a chord's offsets as a whole,
-`InvalidVowel` for the voice's own vowel, within a run too).
+`InvalidEmphasis` for a chord's values not one per note, `InvalidVowel`
+for the voice's own vowel, within a run too).
 
 ## Order of checks
 
@@ -39,9 +40,11 @@ error returned:
    hum, or a vowel while the voice hums, is `Unsupported { .., Phone }`,
    another vowel `InvalidVowel` with `at`), then the run as below.
 5. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
-   then its pitch, its key, its length, its attack fraction.
+   then its pitch, its key, its length, its attack fraction, its emphasis
+   (`InvalidEmphasis`, then `Unsupported { .., Emphasis }`).
 6. A chord: each pitch in the order of `hz`, then its length, its
-   accent (index, then boost), its spread.
+   accent (index, then boost), its emphasis (one per note, each in
+   range, then supported), its spread.
 7. A run: each step in turn, a note's pitch, its key, its length, its phone
    off a voice (`Unsupported { .., Phone }`), then its onset
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
@@ -182,6 +185,20 @@ of `None`: two offsets for a three-note chord; offsets 10, 20, 30 ms
 the event's place, whichever of these it is. C:
 `CHIFF_ERROR_INVALID_SPREAD` (11).
 
+## InvalidEmphasis
+
+`InvalidEmphasis { at }`: an [emphasis](articulation.md#emphasis) not
+from −1 to 1, NaN included, or a chord's not one per note.
+
+- `at: Some(i)`: the first note of a chord, in the order of `hz`, whose
+  emphasis is out of range.
+- `at: None`: a single note's; or a chord's values not one per note.
+
+Examples: `None` for `Note::emphasis(1.5)` and for two values on a
+three-note chord; `Some(2)` for 0, 0.5, 2 on one. In a track, `at` is the
+event's place, whichever of these it is. C:
+`CHIFF_ERROR_INVALID_EMPHASIS` (33).
+
 ## InvalidRegistration
 
 `InvalidRegistration`: an organ drawing no stops
@@ -219,6 +236,8 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   for now `Phone::Hum` on a voice's step, or a vowel on a step of a
   voice that hums; in a melody the same but for a phone that is the
   voice's own;
+- `Emphasis`: a valid emphasis other than 0 on an instrument without one,
+  for now every instrument ([emphasis](articulation.md#emphasis));
 - `Release`: a `Sound::Release` on an instrument without one, for now
   any but the harpsichord and the piano (a track of `NoteEnd::Release` is not refused:
   its notes fade there).

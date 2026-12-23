@@ -46,8 +46,8 @@ A `Sound` is one of five:
   ([harpsichord](instruments/harpsichord.md#release),
   [piano](instruments/piano.md#release)).
 
-How runs are joined and chords spread is in
-[articulation](articulation.md). Each instrument's page in
+How runs are joined, chords spread and notes played strongly or gently is
+in [articulation](articulation.md). Each instrument's page in
 [instruments](instruments/) says which of these it plays;
 `Instrument::supports` answers the same at run time, and asking for
 anything else is [`Unsupported`](errors.md#unsupported). One exception

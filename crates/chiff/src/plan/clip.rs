@@ -164,7 +164,8 @@ impl ClipId {
     /// how long a note let go was held, a note's tongued onset (none at a
     /// fraction of 1, as `Natural`) and whether it is the start alone, an organ note's key (clamped to the
     /// compass, as the organ reads it) and length, a chord's accent,
-    /// direction and spread, on the organ its keys and length, let go how
+    /// direction and spread, the emphasis of a note or of each of a chord's
+    /// where any is not 0, on the organ its keys and length, let go how
     /// many samples it was held, a hit's strength, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
@@ -188,6 +189,7 @@ impl ClipId {
                 {
                     let _ = write!(id, "-t{:016x}", attack_fraction.to_bits());
                 }
+                emphasis(&mut id, &[note.emphasis]);
                 if part == Part::Start {
                     id.push_str("-start");
                 }
@@ -218,6 +220,7 @@ impl ClipId {
             }
             Sound::Release(note) => {
                 let _ = write!(id, "-rel-{:016x}-l{}", note.hz.to_bits(), note.length.0);
+                emphasis(&mut id, &[note.emphasis]);
                 note.seed
             }
             Sound::Chord(chord) => {
@@ -247,6 +250,7 @@ impl ClipId {
                         }
                     }
                 }
+                emphasis(&mut id, &chord.emphasis);
                 if instrument.kind() == InstrumentKind::Organ {
                     let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
                     for (i, key) in chord.keys.iter().enumerate() {
@@ -269,6 +273,16 @@ impl ClipId {
             let _ = write!(id, "-s{seed}");
         }
         ClipId(id)
+    }
+}
+
+/// The field of `emphases`, none where all are 0, so that sounds without
+/// emphasis keep the ids they had before there was one.
+fn emphasis(id: &mut String, emphases: &[f64]) {
+    if emphases.iter().any(|&e| e != 0.0) {
+        id.push_str("-e");
+        // 0 and −0 are one emphasis.
+        bits(id, emphases.iter().map(|e| (e + 0.0).to_bits()));
     }
 }
 
