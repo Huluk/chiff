@@ -352,7 +352,9 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "gain_db"?: number = 0, "tempo_factor"?: number = 1,
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null,
-              "note_end"?: "fade" | "release" = "fade"}
+              "note_end"?: "fade" | "release" = "fade",
+              "expression"?: "plain" | "improvised" = "plain",
+              "pedal"?: "none" | "improvised" = "none"}
 style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
@@ -390,7 +392,9 @@ and `micros` are the request's. A note's `phone` is `TrackNote::phone`,
 what a voice sings on it. A note's `hand` is `TrackNote::hand`,
 read in a harmony alone. A track's `note_end` is `Track::note_end`, and a
 placement's `release` true on the release of a note
-([note ends](planner.md#note-ends)). A track on the voice is one singer,
+([note ends](planner.md#note-ends)); its `expression` and `pedal` are
+`Track::expression` and `Track::pedal`, heard on the piano alone
+([expression](planner.md#expression)). A track on the voice is one singer,
 `"single"` or `"melody"`, notes only. A note's `weight` and a
 track's `sections` are `TrackNote::weight` and `Track::sections`: on an
 organ, a melody's late downbeats, its weak beats held short with touch

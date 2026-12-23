@@ -3,11 +3,12 @@ use crate::plan::rules::MIN_CLIP;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Flute, FluteKind,
-    FluteSound, Guitar, Harp, Harpsichord, Hit, Instrument, InstrumentKind, Join, Lead, Metronome,
-    Micros, Note, NoteEnd, Onset, Organ, OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run,
-    Session, Singer, Skip, Sound, Spread, Step, Strength, Style, Track, TrackChord, TrackHit,
-    TrackNote, Tuning, TuningTable, Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
+    Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Expression, Flute,
+    FluteKind, FluteSound, Guitar, Hand, Harp, Harpsichord, Hit, Instrument, InstrumentKind, Join,
+    Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ, OrganTouch, Pedal, Phone, Piano, Pitch,
+    PlainTone, Renderer, Run, Session, Singer, Skip, Sound, Spread, Step, Strength, Style, Track,
+    TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation, Voice, VoiceBlend, Vowel,
+    VowelFormants, VowelSet,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -1815,6 +1816,100 @@ fn refuses_what_a_voice_cannot_sing() {
         session().plan(&Track::new(piano(), melody, events)),
         Err(error)
     );
+}
+
+/// A broken chord under a melody, both hands of a piano.
+fn two_hands() -> Track {
+    let upper = [
+        (76, 0, 1000),
+        (79, 1000, 500),
+        (77, 1500, 500),
+        (76, 2000, 1000),
+    ];
+    let lower = [48, 55, 60, 55, 48, 55, 60, 55].into_iter().zip(0..);
+    let play = |key, start, length, hand| {
+        let note = TrackNote::new(Pitch::Key(key), ms(start), ms(length));
+        Event::Note(note.hand(hand))
+    };
+    let upper = upper.map(|(key, start, length)| play(key, start, length, Hand::Upper));
+    let lower = lower.map(|(key, i)| play(key, i * 250, 250, Hand::Lower));
+    let events = upper.into_iter().chain(lower).collect();
+    Track::new(piano(), Style::Harmony(Lead::Highest), events)
+}
+
+/// Expression changes levels, tone and the starts under the melody, never
+/// the melody's; the same each time.
+#[test]
+fn improvises_expression_on_the_piano() {
+    let plain = session().plan(&two_hands()).unwrap();
+    let track = two_hands().expression(Expression::Improvised);
+    let shaped = session().plan(&track).unwrap();
+    assert_eq!(session().plan(&track).unwrap(), shaped);
+    assert_eq!(plain.placements().len(), shaped.placements().len());
+    assert!(shaped.clips().len() > plain.clips().len());
+    assert_eq!(plain.samples(), shaped.samples());
+    for start in [0, 48_000, 72_000, 96_000] {
+        assert!(shaped.placements().iter().any(|p| p.at == start));
+    }
+    let late = |p: &crate::Placement| p.at % 12_000;
+    assert!(plain.placements().iter().all(|p| late(p) == 0));
+    assert!(shaped.placements().iter().all(|p| late(p) <= 1_200));
+    assert!(shaped.placements().iter().any(|p| late(p) > 0));
+}
+
+/// A melody's notes too, and a loud one is another clip than a soft one.
+#[test]
+fn strikes_loud_notes_harder() {
+    let note = |gain, start| {
+        let note = TrackNote::new(Pitch::Key(60), ms(start), ms(400));
+        Event::Note(note.gain_db(gain))
+    };
+    let track = Track::new(piano(), Style::Melody, vec![note(-9.0, 0), note(6.0, 500)]);
+    assert_eq!(session().plan(&track).unwrap().clips().len(), 1);
+    let track = track.expression(Expression::Improvised);
+    assert_eq!(session().plan(&track).unwrap().clips().len(), 2);
+}
+
+/// Under the pedal the broken chord rings on, but no key under its own
+/// next stroke; each note ends in its release or before that stroke.
+#[test]
+fn improvises_the_pedal_on_the_piano() {
+    for note_end in [NoteEnd::Fade, NoteEnd::Release] {
+        let plan = |pedal| {
+            let track = two_hands().note_end(note_end).pedal(pedal);
+            session().plan(&track).unwrap()
+        };
+        let held = |plan: &crate::Plan| {
+            let notes = plan.placements().iter().filter(|p| !p.release);
+            notes.map(|p| (p.at, p.count)).collect::<Vec<_>>()
+        };
+        let (dry, wet) = (held(&plan(Pedal::None)), held(&plan(Pedal::Improvised)));
+        assert_eq!(dry.len(), wet.len());
+        assert!(dry.iter().zip(&wet).all(|(d, w)| d.0 == w.0 && d.1 <= w.1));
+        // C3, struck again a second later.
+        assert!(wet[1].1 > 3 * 12_000 && wet[1].1 < 48_000, "{wet:?}");
+    }
+    let melody = [note(60, 0, 300), note(64, 300, 300), note(67, 600, 300)];
+    let track = Track::new(piano(), Style::Melody, melody.to_vec()).note_end(NoteEnd::Release);
+    let plan = session().plan(&track.pedal(Pedal::Improvised)).unwrap();
+    let ends = plan.placements().iter().filter(|p| !p.release);
+    assert!(ends.map(|p| p.at + p.count as u64).all(|end| end == 43_200));
+}
+
+/// Elsewhere both are ignored.
+#[test]
+fn improvises_on_the_piano_alone() {
+    for instrument in [guitar(), Instrument::Harpsichord(Harpsichord::default())] {
+        let plain = Track {
+            instrument,
+            ..two_hands()
+        };
+        let asked = plain
+            .clone()
+            .expression(Expression::Improvised)
+            .pedal(Pedal::Improvised);
+        assert_eq!(session().plan(&plain), session().plan(&asked));
+    }
 }
 
 fn claves() -> Instrument {

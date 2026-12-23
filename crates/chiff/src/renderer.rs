@@ -177,10 +177,11 @@ impl Renderer {
                         out,
                     ))
                 }
-                Instrument::Piano(_) => {
+                Instrument::Piano(ref piano) => {
                     self.check_note(note)?;
                     Ok(piano::render_note(
                         note.hz,
+                        piano.speed(),
                         note.length,
                         note.seed,
                         self.sample_rate,
@@ -346,11 +347,18 @@ impl Renderer {
             },
             Sound::Release(note) => {
                 self.check_release(note)?;
-                let render = match note.instrument {
-                    Instrument::Piano(_) => piano::release::render,
-                    _ => harpsichord::release::render,
-                };
-                Ok(render(
+                if let Instrument::Piano(ref piano) = note.instrument {
+                    return Ok(piano::release::render(
+                        note.hz,
+                        piano.speed(),
+                        note.length,
+                        note.seed,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ));
+                }
+                Ok(harpsichord::release::render(
                     note.hz,
                     note.length,
                     note.seed,

@@ -4,14 +4,16 @@
 use std::collections::BTreeMap;
 
 use crate::instrument::organ::{self, OrganTouch};
-use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
+use crate::instrument::{Instrument, InstrumentKind, Piano, clarinet, flute};
 use crate::plan::accent;
 use crate::plan::clip::Clip;
+use crate::plan::expression::{self, PHRASE_GAP, Part, Phrasing};
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{app_length, as_timed, release};
 use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
+use crate::signal::{from_db, power_db};
 use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote, SlurJoin};
 use crate::time::{Micros, samples_for};
@@ -27,10 +29,6 @@ const CHORD_SPAN: Micros = Micros(150_000);
 /// The most a note of a line starts after the end of the one before to be
 /// slurred to it, in written time (Tontreffer's `touchingGap`).
 const TOUCHING_GAP: Micros = Micros(15_000);
-
-/// The least rest before a note of a line for it to start a phrase, in
-/// written time (Tontreffer's `phraseGap`).
-const PHRASE_GAP: Micros = Micros(250_000);
 
 /// How long a note of an instrument of one note at a time fades out at
 /// least where its release ends at the start of the next (Tontreffer's
@@ -57,7 +55,9 @@ const REPEAT_GAP: Micros = Micros(50_000);
 const DETACHED_SHARE: f64 = 0.8;
 
 /// A note of a harmony, checked: its Hz, written key, times, metric
-/// weight, if any, linear gain, hand, join and seed.
+/// weight, if any, linear gain, hand, join, seed and the number its chance
+/// variation is drawn from.
+#[derive(Clone)]
 pub(crate) struct HarmonyNote {
     pub(crate) hz: f64,
     pub(crate) key: u8,
@@ -68,6 +68,7 @@ pub(crate) struct HarmonyNote {
     pub(crate) hand: Hand,
     pub(crate) join: Join,
     pub(crate) seed: u64,
+    pub(crate) chance: u64,
 }
 
 /// How a harmony's chords are led: with a lead or as block chords, its
@@ -91,6 +92,11 @@ pub(crate) struct Setting<'a> {
     /// Whether its keys are let go with a release: then none sounds on
     /// under a new stroke of it.
     pub(crate) lets_go: bool,
+    /// Whether the piano plays with an improvised expression.
+    pub(crate) expressive: bool,
+    /// Whether the piano's pedal is improvised: then none sounds on under a
+    /// new stroke of its key either.
+    pub(crate) pedalled: bool,
 }
 
 /// A pitch as one: its written key and the bits of its Hz.
@@ -135,7 +141,8 @@ struct Levelled {
 /// there gliding to its level; fading out over `fade` at its end, in over
 /// `fade_in` at its start; speaking with the share `attack` of its own
 /// attack; read from `entry`, a held level and a period, in a slur; its key
-/// let go at `let_go`, its written end or before a repeat.
+/// let go at `let_go`, its written end or before a repeat; of the melody
+/// where `leads`, struck as hard as `emphasis` on the piano, if set.
 #[derive(Clone)]
 struct Sounding {
     note: usize,
@@ -149,6 +156,8 @@ struct Sounding {
     attack: f64,
     entry: Option<(Micros, Micros)>,
     let_go: Micros,
+    leads: bool,
+    emphasis: Option<f64>,
 }
 
 /// The rules of a harmony for one track.
@@ -164,6 +173,20 @@ struct Rules<'a> {
 pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
     let kind = setting.instrument.kind();
     let timed = |own: Micros| as_timed(own, setting.tempo_factor);
+    // As written, before the pedal holds them.
+    let phrasing = setting.expressive.then(|| {
+        Phrasing::of(
+            top_line(notes, setting, timed(CHORD_SPREAD)),
+            timed(PHRASE_GAP),
+        )
+    });
+    let held;
+    let notes = if setting.pedalled {
+        held = pedalled(notes, timed(CHORD_SPREAD), timed(PHRASE_GAP));
+        &held
+    } else {
+        notes
+    };
     let rules = Rules {
         notes,
         setting,
@@ -200,6 +223,10 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
     let all: Vec<Written> = upper.iter().chain(&lower).copied().collect();
     let sounding = rules.struck(sounding, &all);
     let sounding = rules.slurred(sounding, &line, timed(TOUCHING_GAP));
+    let sounding = match &phrasing {
+        Some(phrasing) => rules.shaped(sounding, phrasing),
+        None => sounding,
+    };
     let faded = setting.cut.map(|(_, ends)| ends);
     let sounding: Vec<Sounding> = match faded {
         None => sounding,
@@ -225,6 +252,60 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
     };
     let length = faded.map_or(sounds, |faded| sounds.min(faded));
     rules.placed(&sounding, samples_for(length, setting.rate))
+}
+
+/// `notes` held as the improvised pedal holds them.
+fn pedalled(notes: &[HarmonyNote], spread: Micros, gap: Micros) -> Vec<HarmonyNote> {
+    let mut order: Vec<usize> = (0..notes.len()).collect();
+    order.sort_by_key(|&i| notes[i].start);
+    let line: Vec<expression::LineNote> = order.iter().map(|&i| line_note(&notes[i])).collect();
+    let mut held = notes.to_vec();
+    for (&i, up) in order.iter().zip(expression::pedalled(&line, spread, gap)) {
+        held[i].length = Micros(up.0 - held[i].start.0);
+    }
+    held
+}
+
+fn line_note(note: &HarmonyNote) -> expression::LineNote {
+    expression::LineNote {
+        start: note.start,
+        end: Micros(note.start.0.saturating_add(note.length.0)),
+        key: note.key,
+    }
+}
+
+/// The line that shapes the phrases of `notes`: of the notes starting
+/// within `spread` one, the highest of the given line, else the highest of
+/// the upper hand; of both hands where the upper plays none.
+fn top_line(notes: &[HarmonyNote], setting: &Setting, spread: Micros) -> Vec<expression::LineNote> {
+    let upper = notes.iter().any(|n| n.hand == Hand::Upper);
+    let sung = |n: &HarmonyNote| {
+        let mut sung = setting.leading.sung.iter();
+        sung.any(|&(at, key)| key == n.key && (at.0 - n.start.0).abs() <= spread.0)
+    };
+    let mut candidates: Vec<(bool, &HarmonyNote)> = notes
+        .iter()
+        .map(|n| (sung(n), n))
+        .filter(|&(sung, n)| sung || !upper || n.hand == Hand::Upper)
+        .collect();
+    candidates.sort_by_key(|(_, n)| n.start);
+    let mut line: Vec<(bool, expression::LineNote)> = Vec::new();
+    let mut from = Micros(0);
+    for (sung, n) in candidates {
+        let note = line_note(n);
+        match line.last_mut() {
+            Some(top) if n.start.0 - from.0 <= spread.0 => {
+                if (sung, note.key) > (top.0, top.1.key) {
+                    *top = (sung, note);
+                }
+            }
+            _ => {
+                from = n.start;
+                line.push((sung, note));
+            }
+        }
+    }
+    line.into_iter().map(|(_, note)| note).collect()
 }
 
 /// The articulation of an instrument of tongued and slurred notes.
@@ -461,6 +542,12 @@ impl Rules<'_> {
                         attack,
                         entry: None,
                         let_go: n.end(),
+                        leads: if line {
+                            Some(played.key) == top
+                        } else {
+                            self.is_sung(&n)
+                        },
+                        emphasis: None,
                     }
                 },
             )
@@ -532,6 +619,7 @@ impl Rules<'_> {
         let unit_at = self.units(notes);
         let organ = self.touch().is_some();
         let cuts_repeated = self.setting.lets_go
+            || self.setting.pedalled
             || self.setting.leading.lead
             || !polyphonic(self.kind)
             || organ
@@ -583,6 +671,41 @@ impl Rules<'_> {
             out.push(n);
         }
         out
+    }
+
+    /// `sounding` with the levels, the emphases and, under the melody,
+    /// the delays of an improvised expression, its phrases `phrasing`.
+    fn shaped(&self, sounding: Vec<Sounding>, phrasing: &Phrasing) -> Vec<Sounding> {
+        let lead = self.setting.leading.lead;
+        let mut sounding = sounding;
+        for n in &mut sounding {
+            let note = &self.notes[n.note];
+            let part = match note.hand {
+                _ if n.leads => Part::Melody,
+                Hand::Lower if lead => Part::Lower,
+                _ => Part::Chord,
+            };
+            n.gain *= from_db(phrasing.level_db(n.start, note.key, part, note.chance));
+            let level = n.gain * note.gain;
+            n.emphasis = Some(expression::emphasis(power_db(level * level)));
+        }
+        let leads: Vec<(Micros, f64)> = sounding
+            .iter()
+            .filter(|n| n.leads)
+            .filter_map(|n| Some((n.start, n.emphasis?)))
+            .collect();
+        for n in sounding.iter_mut().filter(|n| !n.leads) {
+            let from = leads.partition_point(|&(at, _)| at.0 < n.start.0 - self.spread.0);
+            let under = leads
+                .get(from)
+                .filter(|&&(at, _)| at.0 <= n.start.0 + self.spread.0);
+            if let (Some(&(_, lead)), Some(emphasis)) = (under, n.emphasis) {
+                let late = expression::late(emphasis, lead, Micros(n.end.0 - n.start.0));
+                n.start = Micros(n.start.0 + late.0).min(n.let_go);
+            }
+        }
+        sounding.sort_by_key(|n| n.start);
+        sounding
     }
 
     /// The upper hand's `notes`, in order, as a line: none for a note of no
@@ -713,8 +836,11 @@ impl Rules<'_> {
         let rate = self.setting.rate;
         let samples = |time: Micros| samples_for(time, rate);
         // Each pitch, seed and attack and how long it sounds at most.
-        let mut longest: Vec<((Id, u64, u64), Micros)> = Vec::new();
-        let layer = |n: &Sounding| (self.id(n.note), self.notes[n.note].seed, n.attack.to_bits());
+        // The seed goes with the bits of the emphasis, 0 where unset.
+        type Seed = (u64, u64);
+        let mut longest: Vec<((Id, Seed, u64), Micros)> = Vec::new();
+        let seed = |n: &Sounding| (self.notes[n.note].seed, n.emphasis.map_or(0, f64::to_bits));
+        let layer = |n: &Sounding| (self.id(n.note), seed(n), n.attack.to_bits());
         for n in sounding {
             let (from, within) = n.entry.unwrap_or((Micros(0), Micros(0)));
             let sounds = Micros(n.end.0 - n.start.0 + from.0 + within.0);
@@ -725,7 +851,7 @@ impl Rules<'_> {
         }
         // How long a note of a pitch and seed of its own attack sounds at
         // most.
-        let own = |id: Id, seed: u64| {
+        let own = |id: Id, seed: Seed| {
             longest
                 .iter()
                 .filter(|&&((i, s, attack), sounds)| {
@@ -741,8 +867,11 @@ impl Rules<'_> {
         let clip = |n: &Sounding, attack: f64| {
             let played = &self.notes[n.note];
             let note = |length| {
-                let note =
-                    Note::new(self.setting.instrument.clone(), played.hz, length).seed(played.seed);
+                let player = match n.emphasis {
+                    Some(emphasis) => Instrument::Piano(Piano::default().emphasis(emphasis)),
+                    None => self.setting.instrument.clone(),
+                };
+                let note = Note::new(player, played.hz, length).seed(played.seed);
                 match self.setting.instrument {
                     Instrument::Organ(_) => note.key(played.key),
                     _ => note,
@@ -756,7 +885,7 @@ impl Rules<'_> {
                     Clip::start(note(run::tongued_length(a)).onset(onset), rate)
                 }
                 _ => {
-                    let length = app_length(self.kind, own(self.id(n.note), played.seed));
+                    let length = app_length(self.kind, own(self.id(n.note), seed(n)));
                     Clip::new(Sound::Note(note(length)), rate)
                 }
             }

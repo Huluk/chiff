@@ -41,6 +41,10 @@ pub struct Track {
     pub fade_out_at: Option<Micros>,
     /// How its notes end where they are let go.
     pub note_end: NoteEnd,
+    /// What its player adds to the notes, on the piano.
+    pub expression: Expression,
+    /// Whether its player pedals, on the piano.
+    pub pedal: Pedal,
 }
 
 impl Track {
@@ -59,6 +63,8 @@ impl Track {
             sections: Vec::new(),
             fade_out_at: None,
             note_end: NoteEnd::Fade,
+            expression: Expression::Plain,
+            pedal: Pedal::None,
         }
     }
 
@@ -113,6 +119,53 @@ impl Track {
     pub fn note_end(self, note_end: NoteEnd) -> Track {
         Track { note_end, ..self }
     }
+
+    /// How its player shapes the notes: plain, or with an expression made
+    /// up from them.
+    pub fn expression(self, expression: Expression) -> Track {
+        Track { expression, ..self }
+    }
+
+    /// Whether its player pedals.
+    pub fn pedal(self, pedal: Pedal) -> Track {
+        Track { pedal, ..self }
+    }
+}
+
+/// What the player of a track adds to its notes, in [`Style::Melody`] and
+/// [`Style::Harmony`] on the piano; elsewhere ignored.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Expression {
+    /// Nothing: each note at the level its style gives it, struck equally
+    /// hard.
+    #[default]
+    Plain,
+    /// An expression made up from the notes alone. Phrases are found from
+    /// rests, long notes and leaps; each grows to a peak and falls away, one
+    /// that repeats the one before is an echo; high and long notes of the
+    /// melody stand out, the lower hand stays under it, notes under a melody
+    /// note sound up to 25 ms after it. Each note is struck as hard as its
+    /// level, the event's gain included, asks for: quiet notes are mellow,
+    /// loud ones bright. No note starts early, and the beat stays where it is.
+    /// The same track and seed give the same expression. See
+    /// `doc/planner.md`.
+    Improvised,
+}
+
+/// The sustain pedal of a track, in [`Style::Melody`] and
+/// [`Style::Harmony`] on the piano; elsewhere ignored.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Pedal {
+    /// None: a note ends as its key goes up.
+    #[default]
+    None,
+    /// Pressed and changed as the notes ask for: chords and broken chords
+    /// ring together, until a note a step away, a new bass or 4 s; written
+    /// rests of 250 ms or more stay silent. It holds the strings that were
+    /// struck; the others do not ring along.
+    Improvised,
 }
 
 /// How the notes of a track end where they are let go.

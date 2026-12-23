@@ -452,6 +452,58 @@ crossfade and the mix formula stays as it is.
   comes after the notes that start before it. One placement a note, as
   for a song's loudness, are those with `release` false.
 
+### Expression
+
+`Track::expression` and `Track::pedal` let the piano's player add what the
+notes do not say, in a melody and a harmony. Both are off by default; on
+other instruments and in other styles they are ignored. They read the
+notes alone, so a song without a single dynamic mark gets them too, and the
+same track and seed give the same plan. The amounts are set by judgement,
+not fitted to recordings.
+
+With `Expression::Improvised` each note's level changes by the sum of these,
+held to -8 to +5 dB, on top of its gain, its accent and its level in a
+chord:
+
+- **Phrases.** The melody line (in a harmony the given line, else the
+  highest note of the upper hand) is cut at rests of 250 ms or more. A
+  part that lasts over 9 s is cut again where time, pitch and rests change
+  most (Cambouropoulos 2001), rather near its middle, never into fewer than
+  4 notes. Each phrase of 4 notes or more is an arch for all notes under
+  it: from -1.5 dB up to +2 dB at its highest note (at 40 to 75 % of its
+  time) and down to -3.5 dB.
+- **Echo.** A phrase of the notes and rhythm of the one before is 2.5 dB
+  softer, unless that was an echo itself.
+- **Melody notes** gain 3 dB for each octave above their phrase's mean key,
+  at most 2 dB, and 1 dB for each doubling of their length against its
+  median, at most 1.5 dB; lower and shorter ones lose as much.
+- **The lower hand** is 3 dB softer where the track has a lead, but for
+  notes of the given line.
+- **Chance**: up to 0.6 dB either way, drawn from the track's seed, the
+  start and the pitch, whatever the track's `Variation`.
+
+How hard a note is struck follows from its level, the event's gain
+included and the track's left out: the hammer is as many times faster as
+the note is louder than one at 0 dB, in nine steps from 1 to 6 m/s. Quiet
+notes are mellow, loud ones bright; each step of a key is a clip of its
+own. In a harmony a note struck with a melody note, but softer, sounds up to
+25 ms after it, as a slower key takes longer; its end stays, and the
+melody and the beat stay on time.
+
+With `Pedal::Improvised` a note rings on after its key goes up, until the
+pedal is changed: at a new note a semitone or a whole tone from one ringing
+on, or a semitone in another octave; at a new lowest note of another pitch
+class; at the first note 4 s after the last change; before a repeat of its
+own key. A rest of 250 ms or more in all parts stays silent, and the last
+notes end as written. It takes `NoteEnd::Release` to end as the dampers end
+it. The strings not struck do not ring along.
+
+In a harmony, times here are written times, divided by
+`Track::tempo_factor`, but the 9 s, the 4 s and the 25 ms.
+
+`cargo run --release -p chiff --example piano_expression -- DIR` renders
+four short pieces each way.
+
 ### Fixtures for mixers
 
 `crates/chiff/fixtures/mix.txt` holds placements, clips and the

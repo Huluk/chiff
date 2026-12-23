@@ -103,13 +103,25 @@ pub enum Capability {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}
 
-/// The piano. No options yet. A note is held for its length, the key
+/// The piano. A note is held for its length, the key
 /// down, and ends there: its strings are faded out over the last 80 ms
 /// of it, and nothing rings on past it. The seed varies the knock of
 /// its action; seed 0, the default, is Tontreffer's knock.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Piano {}
+pub struct Piano {
+    emphasis: f64,
+}
+
+impl Piano {
+    pub(crate) fn emphasis(self, emphasis: f64) -> Piano {
+        Piano { emphasis }
+    }
+
+    pub(crate) fn speed(&self) -> f64 {
+        piano::hammer_speed(self.emphasis)
+    }
+}
 
 /// The harp. No options yet. Its rolls can be long, about
 /// 35 ms a string: the last of n starts (n − 1) × 35 ms after the first,

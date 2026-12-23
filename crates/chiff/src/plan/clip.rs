@@ -4,7 +4,8 @@ use core::fmt::{self, Write};
 
 use crate::error::Error;
 use crate::instrument::{
-    FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, revision,
+    FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, Piano,
+    revision,
 };
 use crate::instrument::{flute, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
@@ -251,7 +252,8 @@ fn bits(id: &mut String, bits: impl Iterator<Item = u64>) {
 fn name(instrument: &Instrument) -> String {
     match instrument {
         Instrument::PlainTone(_) => "plain_tone".into(),
-        Instrument::Piano(_) => "piano".into(),
+        Instrument::Piano(piano) if *piano == Piano::default() => "piano".into(),
+        Instrument::Piano(piano) => format!("piano_h{:016x}", piano.speed().to_bits()),
         Instrument::Harp(_) => "harp".into(),
         Instrument::Harpsichord(_) => "harpsichord".into(),
         Instrument::Guitar(guitar) => format!(

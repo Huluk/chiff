@@ -5,8 +5,8 @@
 //! as the setter does.
 
 use chiff::{
-    Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Pitch, Session, Style, Track,
-    TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
+    Accent, Data, Error, Event, Expression, Hand, Lead, Micros, NoteEnd, Pedal, Pitch, Session,
+    Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
 };
 use serde::Deserialize;
 
@@ -95,6 +95,26 @@ pub(crate) struct TrackJson {
     fade_out_at: Option<i64>,
     #[serde(default)]
     note_end: NoteEndJson,
+    #[serde(default)]
+    expression: ExpressionJson,
+    #[serde(default)]
+    pedal: PedalJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum ExpressionJson {
+    #[default]
+    Plain,
+    Improvised,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum PedalJson {
+    #[default]
+    None,
+    Improvised,
 }
 
 #[derive(Deserialize, Default)]
@@ -270,6 +290,14 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         .note_end(match json.note_end {
             NoteEndJson::Fade => NoteEnd::Fade,
             NoteEndJson::Release => NoteEnd::Release,
+        })
+        .expression(match json.expression {
+            ExpressionJson::Plain => Expression::Plain,
+            ExpressionJson::Improvised => Expression::Improvised,
+        })
+        .pedal(match json.pedal {
+            PedalJson::None => Pedal::None,
+            PedalJson::Improvised => Pedal::Improvised,
         });
     Ok(match json.fade_out_at {
         Some(at) => track.fade_out_at(Micros(at)),
@@ -377,7 +405,8 @@ mod tests {
                 r#"{"instrument": {"flute": {}}, "style": "melody", "seed": 18446744073709551615,
                     "variation": "per_sound", "gain_db": -6.5, "tempo_factor": 0.5,
                     "sections": [0, 2000000], "fade_out_at": -1,
-                    "note_end": "release", "events": [
+                    "note_end": "release", "expression": "improvised",
+                    "pedal": "improvised", "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
                     "length": 8, "gain_db": 1.5, "weight": 0.25,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
@@ -406,7 +435,9 @@ mod tests {
                 .tempo_factor(0.5)
                 .sections(vec![Micros(0), Micros(2_000_000)])
                 .fade_out_at(Micros(-1))
-                .note_end(NoteEnd::Release),
+                .note_end(NoteEnd::Release)
+                .expression(Expression::Improvised)
+                .pedal(Pedal::Improvised),
             ),
             (
                 r#"{"instrument": {"guitar": {"strings": "nylon"}}, "style": "single", "events": [

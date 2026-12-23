@@ -41,11 +41,30 @@ const RELEASE: Micros = Micros(80_000);
 /// The peak the tone is normalised to before its loudness is set.
 const PEAK: f64 = 0.8;
 
-/// How fast the hammer strikes, in m/s: Tontreffer's default.
-const HAMMER_SPEED: f64 = 3.0;
+/// How fast the hammer strikes a note of no emphasis, in m/s: Tontreffer's
+/// default.
+const MEZZO_FORTE: f64 = 3.0;
 
-/// Appends the piano's note at `hz`, `length` long, with `seed`, to
-/// `out` at `rate`; returns how many samples it appended.
+/// How many times as fast it strikes one of emphasis -1, and of 1: 1 m/s
+/// and 6 m/s, about a pianist's softest and hardest strokes.
+pub(crate) const SLOWEST: f64 = 1.0 / 3.0;
+pub(crate) const FASTEST: f64 = 2.0;
+
+/// How fast the hammer strikes a note of `emphasis`, -1 to 1, in m/s.
+pub(crate) fn hammer_speed(emphasis: f64) -> f64 {
+    let times = if emphasis < 0.0 { SLOWEST } else { FASTEST };
+    MEZZO_FORTE * math::pow(times, emphasis.abs())
+}
+
+/// How much further up partials ring unsoftened, the harder the hammer
+/// strikes: [`VOICING`] times the speed against [`MEZZO_FORTE`] to
+/// this power, as felt pressed harder is stiffer. Set by ear and eye, not
+/// fitted: the strike alone hardly brightens above mezzo-forte, where the
+/// voicing covers it.
+const BRIGHTENING: f64 = 0.5;
+
+/// Appends the piano's note at `hz`, `length` long, with `seed`, its hammer
+/// striking at `speed` m/s, to `out` at `rate`; returns how many samples it appended.
 ///
 /// The hammer strikes the struck string, at full rate, as it touches it
 /// only briefly; the strings and the soundboard are rendered at
@@ -57,6 +76,7 @@ const HAMMER_SPEED: f64 = 3.0;
 /// normalised to [`PEAK`] before its loudness is set.
 pub(crate) fn render_note(
     hz: f64,
+    speed: f64,
     length: Micros,
     seed: u64,
     rate: u32,
@@ -64,21 +84,21 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    synthesize_piano(hz, rate, length, seed, out);
+    synthesize_piano(hz, speed, rate, length, seed, out);
     with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }
 
-/// Tontreffer's `synthesizePiano` at its default hammer speed, release
-/// and peak, appended to `out`; `seed` varies the knock of the action.
+/// Tontreffer's `synthesizePiano` at its default release and peak, appended to `out`; `seed` varies the knock of the action.
 fn synthesize_piano(
     frequency: f64,
+    speed: f64,
     sample_rate: u32,
     duration: Micros,
     seed: u64,
     out: &mut Vec<f32>,
 ) {
-    let struck = Struck::of(frequency, sample_rate);
+    let struck = Struck::of(frequency, speed, sample_rate);
     let (sound, _) = struck.sound(frequency, duration, seed);
     // parity: 12
     let mut sound = if struck.rate == sample_rate {
@@ -99,20 +119,33 @@ struct Struck {
 }
 
 impl Struck {
-    /// Those of the note at `frequency`, tuned to it.
-    fn of(frequency: f64, sample_rate: u32) -> Struck {
+    /// Those of the note at `frequency`, tuned to it, struck at `speed`
+    /// m/s. A string is tuned once, as it sounds at
+    /// [`MEZZO_FORTE`], and keeps its pitch however hard it is
+    /// struck.
+    fn of(frequency: f64, speed: f64, sample_rate: u32) -> Struck {
         let rate = render_rate(sample_rate);
         let damping = |hz: f64| 4e-8 * hz * hz;
-        let string = piano_string(frequency, &damping);
+        let string = piano_string(frequency, speed, &damping);
         let hammer = Hammer::at(frequency);
         let soundboard = soundboard(rate);
-        let untuned = unison_modes(&string, frequency, rate, 0.0, None);
-        let (_, power) = strike(&string, &hammer, sample_rate, rate, 0.0);
-        let first = &untuned[0];
-        let heard: Vec<f64> = (0..first.len())
-            .map(|k| power[k] * math::pow(soundboard.gain_at(first.hz[k]), 2.0))
-            .collect();
-        let tuning = -sharpness_cents(&untuned, &heard, rate);
+        let heard_of = |string: &ModalString<'_>, speed: f64| {
+            let untuned = unison_modes(string, frequency, rate, 0.0, None);
+            let (_, power) = strike(string, &hammer, speed, sample_rate, rate, 0.0);
+            let first = &untuned[0];
+            let heard: Vec<f64> = (0..first.len())
+                .map(|k| power[k] * math::pow(soundboard.gain_at(first.hz[k]), 2.0))
+                .collect();
+            (untuned, heard)
+        };
+        let (untuned, heard) = heard_of(&string, speed);
+        let tuning = if speed == MEZZO_FORTE {
+            -sharpness_cents(&untuned, &heard, rate)
+        } else {
+            let string = piano_string(frequency, MEZZO_FORTE, &damping);
+            let (untuned, heard) = heard_of(&string, MEZZO_FORTE);
+            -sharpness_cents(&untuned, &heard, rate)
+        };
         // parity: 9
         let loudest = heard[1..].iter().fold(heard[0], |a, &b| math::max(a, b));
         let keep = |n: u32| {
@@ -123,7 +156,7 @@ impl Struck {
         for s in &mut strings {
             soundboard.even(s);
         }
-        let (force, _) = strike(&string, &hammer, sample_rate, rate, tuning);
+        let (force, _) = strike(&string, &hammer, speed, sample_rate, rate, tuning);
         Struck {
             rate,
             soundboard,
@@ -170,12 +203,13 @@ fn unison_modes(
     modes
 }
 
-/// The force of the hammer on the string tuned `cents` off, struck at
-/// `sample_rate` for [`CONTACT`] and averaged down to `rate`, and the
+/// The force of the hammer at `speed` m/s on the string tuned `cents` off,
+/// struck at `sample_rate` for [`CONTACT`] and averaged down to `rate`, and the
 /// power of each partial at the bridge afterwards.
 fn strike(
     string: &ModalString<'_>,
     hammer: &Hammer,
+    speed: f64,
     sample_rate: u32,
     rate: u32,
     cents: f64,
@@ -186,7 +220,7 @@ fn strike(
     };
     let modes = string.detuned_modes(sample_rate, 120, detuned, None, None);
     let samples = samples_for(CONTACT, sample_rate) as usize;
-    let (force, power) = hammer.strike(&modes, HAMMER_SPEED, sample_rate, samples);
+    let (force, power) = hammer.strike(&modes, speed, sample_rate, samples);
     let step = (sample_rate / rate) as usize;
     // parity: 7
     let averaged = force
@@ -207,8 +241,14 @@ fn inharmonicity(frequency: f64) -> f64 {
 
 /// A string of a concert grand, with inharmonicity fitted to a Steinway D
 /// (Jaatinen and Pätynen 2022), struck an eighth along up to C5, nearer
-/// the end above. Higher partials decay a little faster, by `damping`.
-fn piano_string<'a>(frequency: f64, damping: &'a dyn Fn(f64) -> f64) -> ModalString<'a> {
+/// the end above, by a hammer at `speed` m/s. Higher partials decay a
+/// little faster, by `damping`.
+fn piano_string<'a>(
+    frequency: f64,
+    speed: f64,
+    damping: &'a dyn Fn(f64) -> f64,
+) -> ModalString<'a> {
+    let brighter = math::pow(speed / MEZZO_FORTE, BRIGHTENING);
     ModalString {
         frequency,
         // parity: 9
@@ -217,7 +257,7 @@ fn piano_string<'a>(frequency: f64, damping: &'a dyn Fn(f64) -> f64) -> ModalStr
         strike: 0.12 * math::min(1.0, math::pow(523.25 / frequency, 0.33)),
         decay: curve_at(DECAYS, frequency),
         damping,
-        corner: frequency * curve_at(VOICING, frequency),
+        corner: frequency * curve_at(VOICING, frequency) * brighter,
         softening: 18.0,
         spread: None,
     }
