@@ -96,6 +96,10 @@ pub enum Capability {
     /// The release of a note let go, [`crate::Sound::Release`]; a track
     /// asks for it by [`crate::NoteEnd::Release`].
     Release,
+    /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
+    /// and each note of a chord, [`crate::Chord::emphasis`], where the
+    /// instrument plays chords.
+    Emphasis,
 }
 
 /// The plain tone. No options yet.
@@ -341,6 +345,7 @@ impl Instrument {
                     | Capability::Strums
                     | Capability::Melody
                     | Capability::Harmony
+                    | Capability::Emphasis
             ) | (
                 InstrumentKind::Flute | InstrumentKind::Clarinet,
                 Capability::Note
@@ -437,6 +442,7 @@ mod tests {
             Capability::Harmony,
             Capability::Strums,
             Capability::Release,
+            Capability::Emphasis,
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
@@ -454,7 +460,7 @@ mod tests {
             for what in capabilities {
                 let supported = match what {
                     Capability::Note => !percussion,
-                    Capability::Chord | Capability::Strums => harp || guitar,
+                    Capability::Chord | Capability::Strums | Capability::Emphasis => harp || guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,

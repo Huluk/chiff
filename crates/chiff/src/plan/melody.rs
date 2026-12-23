@@ -30,7 +30,7 @@ pub(crate) struct LetGo {
 }
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, phone if not its voice's own, seed, linear
+/// written key, times, join, phone if not its voice's own, seed, emphasis, linear
 /// gain, its accent's linear gain and its metric weight, if it has one.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
@@ -41,6 +41,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) join: Join,
     pub(crate) phone: Option<Phone>,
     pub(crate) seed: u64,
+    pub(crate) emphasis: f64,
     pub(crate) gain: f64,
     pub(crate) accent: f64,
     pub(crate) weight: Option<f64>,
@@ -382,7 +383,9 @@ fn one_by_one(
     } else {
         usize::try_from(sample_at(release(kind), rate)).unwrap_or(usize::MAX)
     };
-    let sound = Note::new(instrument.clone(), note.hz, render_length(kind, held)).seed(note.seed);
+    let sound = Note::new(instrument.clone(), note.hz, render_length(kind, held))
+        .seed(note.seed)
+        .emphasis(note.emphasis);
     (
         Clip::new(Sound::Note(sound), rate),
         Placement {

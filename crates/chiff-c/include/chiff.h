@@ -18,9 +18,9 @@ extern "C" {
  * Results of chiff_render. 0 is success; every other value names one kind
  * of failure. The numbers are fixed from the first release: a value keeps
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
- * (the voice is still being tuned), 21, the key's, and 22 to 32, level
- * 2's (sessions, tracks, plans and timelines); their numbers are reserved, but what
- * they refuse may change in any release.
+ * (the voice is still being tuned), 21, the key's, 22 to 32, level 2's
+ * (sessions, tracks, plans and timelines), and 33, the emphasis's; their
+ * numbers are reserved, but what they refuse may change in any release.
  */
 #define CHIFF_OK 0
 /* json or out is NULL. */
@@ -85,6 +85,8 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_CLIP 31
 /* Audio with a sample that is NaN or an infinity. */
 #define CHIFF_ERROR_INVALID_AUDIO 32
+/* The emphasis of a note not in -1 to 1, or a chord's not one per note. */
+#define CHIFF_ERROR_INVALID_EMPHASIS 33
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;

@@ -12,7 +12,7 @@ use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
 use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
-use crate::renderer::{MAX_NOTE, Renderer, check_flute, check_length};
+use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_flute, check_length};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::synth::run::whole_seconds;
@@ -189,14 +189,16 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 let sound = if track.style == Style::Strums {
                     stroke(
                         instrument,
-                        &TrackChord::new(vec![note.pitch], start, note.length),
+                        &TrackChord::new(vec![note.pitch], start, note.length)
+                            .emphasis(vec![note.emphasis]),
                         vec![hz],
                         seed,
                     )
                 } else {
                     let played = Note::new(player.clone(), hz, note.length)
                         .seed(seed)
-                        .onset(onset);
+                        .onset(onset)
+                        .emphasis(note.emphasis);
                     Sound::Note(keyed(played, note.pitch))
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
@@ -213,6 +215,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         hand: note.hand,
                         join: note.join,
                         seed,
+                        emphasis: note.emphasis,
                     });
                     continue;
                 }
@@ -226,6 +229,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         join: note.join,
                         phone,
                         seed,
+                        emphasis: note.emphasis,
                         gain,
                         accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
                         weight,
@@ -251,7 +255,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     .map(|&pitch| session.hz(pitch, at))
                     .collect::<Result<Vec<_>, _>>()?;
                 if harmonic {
-                    for (&hz, &pitch) in hz.iter().zip(&chord.pitches) {
+                    check_emphases(instrument, &chord.emphasis, hz.len())
+                        .map_err(|e| at_event(e, at))?;
+                    for (i, (&hz, &pitch)) in hz.iter().zip(&chord.pitches).enumerate() {
                         let seed = seed(&[pitch]);
                         let played = Note::new(instrument.clone(), hz, chord.length).seed(seed);
                         let sound = Sound::Note(keyed(played, pitch));
@@ -266,6 +272,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             hand: Hand::Upper,
                             join: Join::Auto,
                             seed,
+                            emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
                         });
                     }
                     if chord.accent.is_some()
@@ -544,6 +551,7 @@ fn stroke(instrument: &Instrument, chord: &TrackChord, hz: Vec<f64>, seed: u64) 
     let mut sound = Chord::new(instrument.clone(), hz, chord.length)
         .direction(chord.direction)
         .spread(chord.spread.clone())
+        .emphasis(chord.emphasis.clone())
         .seed(seed);
     if let Some(accent) = &chord.accent {
         sound = sound.accent(accent.clone());
@@ -555,7 +563,7 @@ fn stroke(instrument: &Instrument, chord: &TrackChord, hz: Vec<f64>, seed: u64) 
 /// once (or at the offsets of [`Spread::Offsets`]), each held to the chord's
 /// end; the accent's boost on every note equal in pitch to the accented
 /// one. Checked as a level-1 chord is: its pitches, its length, its
-/// accent, its spread.
+/// accent, its emphases, its spread.
 fn block(
     checker: &Renderer,
     instrument: &Instrument,
@@ -564,15 +572,17 @@ fn block(
     seed: u64,
     at: usize,
 ) -> Result<Vec<(Micros, f64, Sound)>, Error> {
-    let note = |hz: f64, pitch: Pitch, length: Micros| {
+    let note = |hz: f64, pitch: Pitch, length: Micros, emphasis: f64| {
         Sound::Note(keyed(
-            Note::new(instrument.clone(), hz, length).seed(seed),
+            Note::new(instrument.clone(), hz, length)
+                .seed(seed)
+                .emphasis(emphasis),
             pitch,
         ))
     };
     for (&hz, &pitch) in hz.iter().zip(&chord.pitches) {
         checker
-            .check_event(&note(hz, pitch, Micros(1)))
+            .check_event(&note(hz, pitch, Micros(1), 0.0))
             .map_err(|e| at_event(e, at))?;
     }
     check_length(chord.length).map_err(|e| at_event(e, at))?;
@@ -591,6 +601,7 @@ fn block(
         Some(accent) => Some((hz[accent.index], from_db(accent.boost_db))),
         None => None,
     };
+    check_emphases(instrument, &chord.emphasis, hz.len()).map_err(|e| at_event(e, at))?;
     let offsets = match &chord.spread {
         Spread::Natural => vec![Micros(0); hz.len()],
         Spread::Offsets(offsets) => {
@@ -608,13 +619,15 @@ fn block(
         .iter()
         .zip(&chord.pitches)
         .zip(offsets)
-        .map(|((&hz, &pitch), offset)| {
+        .enumerate()
+        .map(|(i, ((&hz, &pitch), offset))| {
             let share = match boosted {
                 Some((exact, boost)) if exact == hz => boost,
                 _ => 1.0,
             };
             let length = Micros(chord.length.0 - offset.0);
-            (offset, share, note(hz, pitch, length))
+            let emphasis = chord.emphasis.get(i).copied().unwrap_or(0.0);
+            (offset, share, note(hz, pitch, length, emphasis))
         })
         .collect())
 }
@@ -704,6 +717,7 @@ fn at_event(error: Error, at: usize) -> Error {
             at,
         },
         Error::InvalidSpread { .. } => Error::InvalidSpread { at },
+        Error::InvalidEmphasis { .. } => Error::InvalidEmphasis { at },
         error => error,
     }
 }

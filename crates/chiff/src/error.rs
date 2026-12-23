@@ -70,6 +70,10 @@ pub enum Error {
     InvalidSpread { at: Option<usize> },
     /// An organ registration of no stops.
     InvalidRegistration,
+    /// An emphasis not in −1..=1 (NaN included): of a chord's note at `at`;
+    /// `None`: of a single note, or a chord's not one per note. In a track,
+    /// at the event, whichever of these it is.
+    InvalidEmphasis { at: Option<usize> },
     /// Data the sound needs was not given to the renderer.
     MissingData(DataSet),
     /// The instrument cannot do this, or this build does not render it yet.
@@ -161,6 +165,9 @@ impl fmt::Display for Error {
                 write!(f, "offsets not one per note, or none of them 0")
             }
             Error::InvalidRegistration => write!(f, "organ registration of no stops"),
+            Error::InvalidEmphasis { at } => {
+                write!(f, "emphasis not in -1..=1, or not one per note{}", At(*at))
+            }
             Error::MissingData(DataSet::Organ) => {
                 write!(f, "missing data: the organ's stops (chiff-organ)")
             }
@@ -226,6 +233,10 @@ mod tests {
                 "sample rate 44100 Hz does not match",
             ),
             (Error::InvalidSpread { at: Some(0) }, "invalid spread at 0"),
+            (
+                Error::InvalidEmphasis { at: Some(1) },
+                "emphasis not in -1..=1, or not one per note at 1",
+            ),
             (
                 Error::InvalidTuning {
                     line: 3,

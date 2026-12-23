@@ -69,8 +69,8 @@ variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
 ([unstable](instruments/voice.md) while it is still being tuned),
-21, the key's, and 22 to 32, level 2's, until 0.1; their numbers are
-reserved, but what they refuse may change in any release.
+21, the key's, 22 to 32, level 2's, and 33, the emphasis's, until 0.1;
+their numbers are reserved, but what they refuse may change in any release.
 
 | Code | Name | Meaning |
 |---|---|---|
@@ -107,6 +107,7 @@ reserved, but what they refuse may change in any release.
 | 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
 | 31 | `CHIFF_ERROR_INVALID_CLIP` | `InvalidClip` ([timeline](errors.md#errors-of-the-timeline)), or clips not one per clip of the plan |
 | 32 | `CHIFF_ERROR_INVALID_AUDIO` | `InvalidAudio` |
+| 33 | `CHIFF_ERROR_INVALID_EMPHASIS` | [`InvalidEmphasis`](errors.md#invalidemphasis) |
 
 `InTrack` has no code: the planning calls give its inner error's code
 and its track in their place (below).
@@ -153,7 +154,7 @@ sound      = {"note": note} | {"run": run} | {"chord": chord} | {"hit": hit}
            | {"release": note}
 note       = {"instrument": instrument, "hz": number, "length": micros,
               "seed"?: u64 = 0, "onset"?: onset = "natural",
-              "key"?: key | null = null}
+              "key"?: key | null = null, "emphasis"?: number = 0}
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
 run        = {"instrument": instrument, "steps": [step, ...],
               "seed"?: u64 = 0}
@@ -164,7 +165,8 @@ join       = "auto" | "slur" | {"onset": onset}
 chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
               "accent"?: accent | null = null,
               "direction"?: direction = "rising",
-              "spread"?: spread = "natural", "seed"?: u64 = 0}
+              "spread"?: spread = "natural", "seed"?: u64 = 0,
+              "emphasis"?: [number, ...] = []}
 accent     = {"index": u64, "boost_db": number}
 direction  = "rising" | "falling"
 spread     = "natural" | {"offsets": [micros, ...]}
@@ -237,6 +239,11 @@ key        = an integer from 0 to 127
   included. A whole number outside 0 to 127 (down to -2^63, up to
   2^63 - 1) is `CHIFF_ERROR_INVALID_KEY`, refused when the request is
   read. Any other number is `CHIFF_ERROR_BAD_JSON`.
+- A note's `emphasis` is `Note::emphasis`, a chord's `Chord::emphasis`,
+  one per note or none ([emphasis](articulation.md#emphasis)). Outside −1
+  to 1, or not one per note, it is read, and refused when rendering
+  (`CHIFF_ERROR_INVALID_EMPHASIS`); any but 0 on an instrument without it
+  is `CHIFF_ERROR_UNSUPPORTED`. It does not take `null`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a
@@ -360,13 +367,15 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                        "gain_db"?: number = 0,
                        "weight"?: number | null = null, "join"?: join = "auto",
                        "phone"?: phone | null = null,
-                       "hand"?: "upper" | "lower" = "upper"}}
+                       "hand"?: "upper" | "lower" = "upper",
+                       "emphasis"?: number = 0}}
            | {"chord": {"pitches": [pitch, ...], "start": micros,
                         "length": micros, "gain_db"?: number = 0,
                         "weight"?: number | null = null,
                         "accent"?: accent | null = null,
                         "direction"?: direction = "rising",
-                        "spread"?: spread = "natural"}}
+                        "spread"?: spread = "natural",
+                        "emphasis"?: [number, ...] = []}}
            | {"hit": {"start": micros, "strength"?: strength = "plain",
                       "gain_db"?: number = 0}}
 pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}

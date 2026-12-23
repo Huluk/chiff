@@ -54,6 +54,15 @@ pub struct Note {
     /// **Unstable**: what it changes may change in any release until
     /// Tontreffer sends it.
     pub key: Option<u8>,
+    /// How strongly the note is played, heard in its timbre alone: from −1,
+    /// gentle, over 0, the sound as it is, to 1, strong. It changes how
+    /// bright the note is and how sharp it starts, never its loudness: a
+    /// caller that wants a stressed note louder too adds gain of its own.
+    /// On an instrument without it ([`Capability::Emphasis`]) any but 0 is
+    /// [`Error::Unsupported`]; outside −1 to 1, or NaN, it is
+    /// [`Error::InvalidEmphasis`]. How an instrument answers it is not
+    /// fitted to recordings yet and may change.
+    pub emphasis: f64,
 }
 
 impl Note {
@@ -67,6 +76,7 @@ impl Note {
             seed: 0,
             onset: Onset::Natural,
             key: None,
+            emphasis: 0.0,
         }
     }
 
@@ -76,6 +86,11 @@ impl Note {
 
     pub fn onset(self, onset: Onset) -> Note {
         Note { onset, ..self }
+    }
+
+    /// From −1 to 1, [`Note::emphasis`].
+    pub fn emphasis(self, emphasis: f64) -> Note {
+        Note { emphasis, ..self }
     }
 
     /// The note played on `key`, [`Note::key`].
@@ -221,6 +236,11 @@ pub struct Chord {
     pub direction: Direction,
     pub spread: Spread,
     pub seed: u64,
+    /// The emphasis of each note ([`Note::emphasis`]), one per note in the
+    /// order of `hz` as given; empty: 0 for every note. It changes a note's
+    /// timbre, and neither its balance against the others, which is the
+    /// accent's, nor when it starts.
+    pub emphasis: Vec<f64>,
 }
 
 impl Chord {
@@ -239,6 +259,7 @@ impl Chord {
             direction: Direction::Rising,
             spread: Spread::Natural,
             seed: 0,
+            emphasis: Vec::new(),
         }
     }
 
@@ -259,6 +280,11 @@ impl Chord {
 
     pub fn seed(self, seed: u64) -> Chord {
         Chord { seed, ..self }
+    }
+
+    /// One per note, or none, [`Chord::emphasis`].
+    pub fn emphasis(self, emphasis: Vec<f64>) -> Chord {
+        Chord { emphasis, ..self }
     }
 
     /// The offsets [`Spread::Natural`] plays for these notes, direction and

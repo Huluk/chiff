@@ -144,5 +144,37 @@ balance. The bound also keeps the gain finite. An index the chord lacks
 is [`AccentOutOfRange`](errors.md#accentoutofrange), a boost outside the
 bound [`InvalidBoost`](errors.md#invalidboost).
 
-The accent is gain alone; timbre-changing emphasis is planned apart from
-it ([roadmap](roadmap.md#later-versions)).
+The accent is gain alone; what a stronger or gentler pluck changes in
+the timbre is the [emphasis](#emphasis).
+
+## Emphasis
+
+`Note::emphasis` is how strongly a note is played, from −1, gentle, over
+0, the sound as it is and the default, to 1, strong. It changes the
+timbre and never the level: every note still comes at note loudness, so
+a caller that wants a stressed note louder too adds gain. A note limited
+by its peak (−1 dBFS) can come out a little softer.
+
+`Chord::emphasis` holds one value per note, in the order of `hz` as
+given; empty, the default, is 0 for all. Each string keeps its level
+against the others, which is the [accent](#accents)'s to shift, and its
+start, which is the [spread](#direction-and-spread)'s.
+
+The guitar and the harp answer it, single notes and chords alike:
+
+| | −1 | 0 | 1 |
+|---|---|---|---|
+| Brightness: where the partials of a string start to weaken | an octave lower | as fitted | an octave higher |
+| Attack: the time the string takes to slip off | twice as long | as fitted | half as long |
+| A pick's tick against the string | 3 dB softer | as fitted | 3 dB louder |
+
+Values between go evenly in octaves and dB. This is a guess, not a fit:
+no recordings of one string plucked at several strengths were measured,
+so it may change. A finger's notes change the most; a pick's, bright
+already, and high notes less.
+
+At 0 a sound is the one without emphasis, to the bit. On any other
+instrument, any other value is
+[`Unsupported { .., Emphasis }`](errors.md#unsupported); outside −1 to 1,
+or not one per note, it is [`InvalidEmphasis`](errors.md#invalidemphasis).
+Runs take none.

@@ -109,6 +109,8 @@ codes! {
     CHIFF_ERROR_INVALID_CLIP = 31,
     /// Audio with a sample that is NaN or an infinity.
     CHIFF_ERROR_INVALID_AUDIO = 32,
+    /// An `emphasis` not in -1..=1, or a chord's not one per note.
+    CHIFF_ERROR_INVALID_EMPHASIS = 33,
 }
 
 /// A failed call: its code and message.
@@ -301,6 +303,7 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidTempoFactor { .. } => CHIFF_ERROR_INVALID_TEMPO_FACTOR,
         Error::InvalidClip { .. } => CHIFF_ERROR_INVALID_CLIP,
         Error::InvalidAudio { .. } => CHIFF_ERROR_INVALID_AUDIO,
+        Error::InvalidEmphasis { .. } => CHIFF_ERROR_INVALID_EMPHASIS,
         _ => CHIFF_ERROR_OTHER,
     }
 }
@@ -821,6 +824,12 @@ mod tests {
                 48_000,
                 CHIFF_ERROR_INVALID_SPREAD,
                 "invalid spread at 1",
+            ),
+            (
+                chord("\"hz\": [220, 330], \"emphasis\": [0, 1.5]"),
+                48_000,
+                CHIFF_ERROR_INVALID_EMPHASIS,
+                "emphasis not in -1..=1, or not one per note at 1",
             ),
             (
                 c"{\"note\": {\"instrument\": {\"flute\": {\"vibrato\": 1.5}}, \"hz\": 440, \"length\": 1000}}"

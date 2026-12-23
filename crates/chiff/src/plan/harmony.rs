@@ -57,7 +57,7 @@ const REPEAT_GAP: Micros = Micros(50_000);
 const DETACHED_SHARE: f64 = 0.8;
 
 /// A note of a harmony, checked: its Hz, written key, times, metric
-/// weight, if any, linear gain, hand, join and seed.
+/// weight, if any, linear gain, hand, join, seed and emphasis.
 pub(crate) struct HarmonyNote {
     pub(crate) hz: f64,
     pub(crate) key: u8,
@@ -68,6 +68,7 @@ pub(crate) struct HarmonyNote {
     pub(crate) hand: Hand,
     pub(crate) join: Join,
     pub(crate) seed: u64,
+    pub(crate) emphasis: f64,
 }
 
 /// How a harmony's chords are led: with a lead or as block chords, its
@@ -97,7 +98,7 @@ pub(crate) struct Setting<'a> {
 type Id = (u8, u64);
 
 /// A note as written, or several of one pitch in a chord as one: the
-/// note of `notes` it is (its pitch, gain, join and seed), from `start`
+/// note of `notes` it is (its pitch, gain, join, seed and emphasis), from `start`
 /// for `length`, of `weight`, if any.
 #[derive(Clone, Copy)]
 struct Written {
@@ -707,14 +708,19 @@ impl Rules<'_> {
     }
 
     /// The clips and placements of `sounding`, up to `total` samples: each
-    /// pitch, seed and attack one clip, as long as its longest note sounds
+    /// pitch, seed, emphasis and attack one clip, as long as its longest note sounds
     /// (Tontreffer's `_notesMixer`).
     fn placed(&self, sounding: &[Sounding], total: i64) -> Vec<Placed> {
         let rate = self.setting.rate;
         let samples = |time: Micros| samples_for(time, rate);
-        // Each pitch, seed and attack and how long it sounds at most.
-        let mut longest: Vec<((Id, u64, u64), Micros)> = Vec::new();
-        let layer = |n: &Sounding| (self.id(n.note), self.notes[n.note].seed, n.attack.to_bits());
+        // Each pitch, seed, emphasis and attack and how long it sounds at most.
+        let mut longest: Vec<((Id, u64, u64, u64), Micros)> = Vec::new();
+        // 0 and −0 are one emphasis.
+        let emphasis = |note: usize| (self.notes[note].emphasis + 0.0).to_bits();
+        let layer = |n: &Sounding| {
+            let seed = self.notes[n.note].seed;
+            (self.id(n.note), seed, emphasis(n.note), n.attack.to_bits())
+        };
         for n in sounding {
             let (from, within) = n.entry.unwrap_or((Micros(0), Micros(0)));
             let sounds = Micros(n.end.0 - n.start.0 + from.0 + within.0);
@@ -723,14 +729,16 @@ impl Rules<'_> {
                 None => longest.push((layer(n), sounds)),
             }
         }
-        // How long a note of a pitch and seed of its own attack sounds at
-        // most.
-        let own = |id: Id, seed: u64| {
+        // How long a note of the pitch, seed and emphasis of `note`, of its
+        // own attack, sounds at most.
+        let own = |note: usize| {
+            let (id, seed) = (self.id(note), self.notes[note].seed);
             longest
                 .iter()
-                .filter(|&&((i, s, attack), sounds)| {
+                .filter(|&&((i, s, e, attack), sounds)| {
                     i == id
                         && s == seed
+                        && e == emphasis(note)
                         && (attack == 1f64.to_bits()
                             || self.goes_on(f64::from_bits(attack), sounds))
                 })
@@ -741,8 +749,9 @@ impl Rules<'_> {
         let clip = |n: &Sounding, attack: f64| {
             let played = &self.notes[n.note];
             let note = |length| {
-                let note =
-                    Note::new(self.setting.instrument.clone(), played.hz, length).seed(played.seed);
+                let note = Note::new(self.setting.instrument.clone(), played.hz, length)
+                    .seed(played.seed)
+                    .emphasis(played.emphasis);
                 match self.setting.instrument {
                     Instrument::Organ(_) => note.key(played.key),
                     _ => note,
@@ -756,7 +765,7 @@ impl Rules<'_> {
                     Clip::start(note(run::tongued_length(a)).onset(onset), rate)
                 }
                 _ => {
-                    let length = app_length(self.kind, own(self.id(n.note), played.seed));
+                    let length = app_length(self.kind, own(n.note));
                     Clip::new(Sound::Note(note(length)), rate)
                 }
             }
