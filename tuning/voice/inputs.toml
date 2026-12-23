@@ -27,10 +27,10 @@ date = "2026-11-12"
 why = "tilt rounded to whole dB per octave of harmonic number (men -2, women -3)"
 
 [fixed.men_f3_bandwidth_hz]
-value = 260.0
+value = 156.0
 by = "owner"
-date = "2026-11-12"
-why = "130 Hz let the brightness jump by 30 % from note to note above C5; the error does not care"
+date = "2026-12-23"
+why = "0.6 of 260 Hz fits the long tones better, as F1, F2 and F4; its larger jumps in brightness from note to note hardly heard (was 260, by ear, over a worse fit)"
 
 [fixed.men_fundamental_share]
 value = 0.1
@@ -39,10 +39,10 @@ date = "2026-11-12"
 why = "the detector read up to 77 % of frames an octave high where H2 meets F1 (a at F4)"
 
 [fixed.women_f1_bandwidth_hz]
-value = 170.0
+value = 102.0
 by = "owner"
-date = "2026-11-12"
-why = "at a on A#4, H2 lay 7 dB above H1 in the model, 0.7 dB in the recordings"
+date = "2026-12-23"
+why = "0.6 of 170 Hz, as F2 to F4; its larger jumps in brightness from note to note hardly heard (was 170, by ear, over a worse fit)"
 
 [fixed.women_fundamental_share]
 value = 0.0

@@ -8,6 +8,7 @@ use super::{Capability, InstrumentKind};
 use crate::error::Error;
 use crate::math::note_of;
 use crate::pitch::Key;
+use crate::random::{Random, seed_for};
 use crate::sound::{Step, StepNote};
 use crate::time::Micros;
 
@@ -35,7 +36,8 @@ pub(crate) use run::render_run;
 /// sings another take, which starts up to 40 ms late (the note still
 /// ending at its length; a take that starts later than the note is long
 /// gives silence of the note's length, 50 ms longer among others) and
-/// swings at a rate of its own, and gives every random course (drift,
+/// swings at a rate, from a point of the cycle and, alone, to a depth of
+/// its own, and gives every random course (drift,
 /// jitter, shimmer, flutter, the formants' wandering, the breath, the
 /// onset) another. A note's pitch
 /// is a key of the singer's compass ([`Singer::compass`]); any other is
@@ -167,6 +169,10 @@ impl Voice {
 enum Base {
     Male,
     Female,
+    #[cfg(test)]
+    TontrefferMale,
+    #[cfg(test)]
+    TontrefferFemale,
 }
 
 /// Who sings: a man's or a woman's voice as fitted to groups of singers
@@ -208,7 +214,8 @@ pub struct Singer {
     /// alone, 5.2–6.2 Hz drawn by the other seeds. 3..=8.
     pub vibrato_rate: Option<f64>,
     /// How far the vibrato swings each way at its full share, in cents.
-    /// 70 (Tontreffer's strong vibrato); 0..=140.
+    /// 70 (Tontreffer's strong vibrato); 0..=140. Alone, a take of a seed
+    /// other than 0 moves it by up to 0.35 of itself, to 140 at most.
     pub vibrato_depth: f64,
     /// How long a note takes to set in. 60 ms; 5..=300 ms.
     pub attack: Micros,
@@ -249,15 +256,88 @@ impl Singer {
         }
     }
 
+    /// Somebody else with this singer's kind of voice, drawn from `seed`,
+    /// the same whenever asked, a man's and a woman's of one seed unlike
+    /// each other: the formant scales, closing, tilt and H1
+    /// boost moved from this singer's by about as much as singers differ
+    /// in VocalSet, a man's formants around 0.93 of this singer's, as the
+    /// men's there, and a vibrato of 4.8–6.5 Hz and 30–140 cents. Each is
+    /// drawn by itself, so nobody recorded is rebuilt; every value stays
+    /// in its box. The breath and the attack stay this singer's.
+    ///
+    /// ```
+    /// use chiff::Singer;
+    ///
+    /// let alto = Singer::female().persona(3).breath(1.2);
+    /// assert_eq!(alto, Singer::female().persona(3).breath(1.2));
+    /// assert_ne!(alto, Singer::female().persona(4).breath(1.2));
+    /// ```
+    pub fn persona(self, seed: u64) -> Singer {
+        let base = PERSONAS[usize::from(self.kind().female_weight > 0.0)];
+        let mut random = Random::new(seed_for(base, seed as i64));
+        // Draws past a limit are drawn again from here, the others as ever.
+        let mut again = Random::new(seed_for(base + 1, seed as i64));
+        let mut near = |middle: f64, spread: f64, low: f64, high: f64| {
+            let middle = middle.clamp(low, high);
+            let first = deviate(&mut random);
+            core::iter::once(first)
+                .chain((0..64).map(|_| deviate(&mut again)))
+                .filter(|off| off.abs() <= 2.0)
+                .map(|off| middle + spread * off)
+                .find(|value| (low..=high).contains(value))
+                .unwrap_or(middle)
+        };
+        let spread = &self.kind().spread;
+        let middle = self.formant_middle();
+        let formant_scale = near(middle, spread.formant_scale, 0.8, 1.25);
+        let f2_scale = near(self.f2_scale, spread.f2_scale, 0.7, 1.2);
+        let excess = crate::math::max(1.0, formant_scale / middle);
+        let yielded = f2_scale / crate::math::pow(excess, spread.f2_yields);
+        Singer {
+            formant_scale,
+            f2_scale: crate::math::max(0.7, yielded),
+            closing: near(self.closing, spread.closing, 0.05, 0.375),
+            tilt_db: near(self.tilt_db, spread.tilt_db, -12.0, 12.0),
+            h1_boost_db: near(self.h1_boost_db, spread.h1_boost_db, -12.0, 12.0),
+            vibrato_rate: Some(near(TYPICAL_RATE, 0.5, 4.8, 6.5)),
+            vibrato_depth: near(TYPICAL_DEPTH, 28.0, 30.0, 140.0),
+            ..self
+        }
+    }
+
+    /// The middle of the voices [`Singer::persona`] draws from this
+    /// singer: a man's formants at 0.93 of this singer's, the vibrato at
+    /// 5.5 Hz and 85 cents, the rest this singer's.
+    ///
+    /// ```
+    /// use chiff::Singer;
+    ///
+    /// assert_eq!(Singer::male().typical().formant_scale, 0.93);
+    /// ```
+    pub fn typical(self) -> Singer {
+        Singer {
+            formant_scale: self.formant_middle(),
+            vibrato_rate: Some(TYPICAL_RATE),
+            vibrato_depth: TYPICAL_DEPTH,
+            ..self
+        }
+    }
+
+    /// The formant scale personas are drawn around, in its box.
+    fn formant_middle(&self) -> f64 {
+        (self.formant_scale * self.kind().spread.formant_middle).clamp(0.8, 1.25)
+    }
+
     /// The keys the singer sings, as MIDI note numbers (60 is C4, 69 is
     /// A4 = 440 Hz): a man's C1 to F6 (24..=89), a woman's F2 to F6
     /// (41..=89). A note's key is its pitch's nearest MIDI note at
     /// A4 = 440 Hz. A person's own range, narrower, is the caller's to
     /// keep.
     pub fn compass(&self) -> RangeInclusive<u8> {
-        match self.base {
-            Base::Male => Key::C1.midi()..=Key::F6.midi(),
-            Base::Female => Key::F2.midi()..=Key::F6.midi(),
+        if self.kind().female_weight == 0.0 {
+            Key::C1.midi()..=Key::F6.midi()
+        } else {
+            Key::F2.midi()..=Key::F6.midi()
         }
     }
 
@@ -339,10 +419,29 @@ impl Singer {
     }
 }
 
+/// The vibrato in Hz and cents that personas are drawn around.
+const TYPICAL_RATE: f64 = 5.5;
+const TYPICAL_DEPTH: f64 = 85.0;
+
+/// Where the seeds of a man's and a woman's personas start, apart from
+/// each other and from those of takes.
+const PERSONAS: [i64; 2] = [0x7065_7273, 0x776f_6d65];
+
+/// A number around 0, nearly normal, with a standard deviation of 1: four
+/// even draws added up.
+fn deviate(random: &mut Random) -> f64 {
+    let sum: f64 = (0..4).map(|_| random.next_double() - 0.5).sum();
+    sum * crate::math::sqrt(3.0)
+}
+
 fn kind_of(base: Base) -> &'static kind::Kind {
     match base {
         Base::Male => &kind::MALE,
         Base::Female => &kind::FEMALE,
+        #[cfg(test)]
+        Base::TontrefferMale => &kind::TONTREFFER_MALE,
+        #[cfg(test)]
+        Base::TontrefferFemale => &kind::TONTREFFER_FEMALE,
     }
 }
 

@@ -430,6 +430,7 @@ fn by_vibrato(cents: f64, steady: f64, strong: f64) -> f64 {
 /// kinds playing there play it, or `alone`.
 fn vibrato_at(hz: f64, cents: f64, alone: Option<FluteKind>) -> Swing {
     Swing {
+        from: 0.0,
         cents: cents / STRONG_VIBRATO * mean(hz, |k| k.vibrato_cents, alone),
         rate: mean(hz, |k| k.vibrato_rate, alone),
         delay: VIBRATO_DELAY,

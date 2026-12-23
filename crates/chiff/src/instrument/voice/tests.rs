@@ -1,3 +1,4 @@
+use super::Base;
 use super::kind::{FEMALE, MALE};
 use super::model::third_formant;
 use super::onset::{BUDGET, JUDGED, SHORTEST, Take, onset_for};
@@ -14,11 +15,12 @@ const VOICE: &str = include_str!("fixtures.txt");
 const RUNS: &str = include_str!("runs.txt");
 const BLENDS: &str = include_str!("blends.txt");
 
-/// A singer written as its fields, `name=value,..`, or `-`.
+/// A singer written as its fields, `name=value,..`, or `-`, of
+/// Tontreffer's voices.
 fn singer_of(base: &str, spec: &str) -> Singer {
     let mut singer = match base {
-        "male" => Singer::male(),
-        "female" => Singer::female(),
+        "male" => Singer::of(Base::TontrefferMale),
+        "female" => Singer::of(Base::TontrefferFemale),
         other => panic!("unknown singer {other}"),
     };
     if spec == "-" {
@@ -614,6 +616,139 @@ fn swings_at_the_take_rate() {
         let take = Take::of(seed);
         assert!((5.2..=6.2).contains(&take.vibrato_rate_of(&Singer::male())));
         assert!((take.vibrato_rate_of(&own) - 5.0).abs() <= 0.3 + 1e-12);
+    }
+}
+
+/// Takes start their vibrato all over its cycle, seed 0 on the pitch.
+#[test]
+fn starts_the_swing_anywhere() {
+    assert_eq!(Take::of(0).swing_from, 0.0);
+    let from: Vec<f64> = (1..400).map(|seed| Take::of(seed).swing_from).collect();
+    for quarter in 0..4 {
+        let low = f64::from(quarter) / 4.0;
+        let here = from
+            .iter()
+            .filter(|&&at| (low..low + 0.25).contains(&at))
+            .count();
+        assert!((60..140).contains(&here), "{quarter} {here}");
+    }
+}
+
+/// Alone a take moves the singer's depth by at most its spread, up to 140
+/// cents; seed 0 and voices among others keep it.
+#[test]
+fn swings_as_deep_as_the_take() {
+    let voice = |cents| Voice::new(Singer::male().vibrato_depth(cents));
+    let depth = |seed, voice: &Voice| Take::of(seed).vibrato_depth_of(voice, 0.35);
+    assert_eq!(depth(0, &voice(80.0)), 80.0);
+    let taken: Vec<f64> = (1..50).map(|seed| depth(seed, &voice(80.0))).collect();
+    assert!(taken.iter().all(|cents| (52.0..=108.0).contains(cents)));
+    assert!(taken.iter().any(|&cents| cents < 70.0) && taken.iter().any(|&cents| cents > 90.0));
+    assert!((1..50).all(|seed| depth(seed, &voice(140.0)) <= 140.0));
+    for blend in [VoiceBlend::Lead, VoiceBlend::Among] {
+        assert_eq!(depth(1, &voice(80.0).blend(blend)), 80.0);
+    }
+}
+
+/// Personas stay in the box, around the singer they start from, keep its
+/// breath and attack, and sing every vowel over their compass.
+#[test]
+fn draws_personas_in_the_box() {
+    for base in [Singer::male(), Singer::female()] {
+        let base = base.breath(1.5).attack(Micros::from_millis(90));
+        let all: Vec<Singer> = (0..500).map(|seed| base.clone().persona(seed)).collect();
+        let mean = |of: fn(&Singer) -> f64| all.iter().map(of).sum::<f64>() / 500.0;
+        let spread = &base.kind().spread;
+        let (middle, spread) = (spread.formant_middle, spread.formant_scale);
+        assert!((mean(|s| s.formant_scale) - middle).abs() < 0.02);
+        assert!(
+            all.iter()
+                .all(|s| (s.formant_scale - middle).abs() <= 2.0 * spread + 1e-12)
+        );
+        assert!((mean(|s| s.tilt_db)).abs() < 0.5);
+        assert!((mean(|s| s.vibrato_rate.unwrap()) - 5.5).abs() < 0.1);
+        assert!((mean(|s| s.vibrato_depth) - 85.0).abs() < 5.0);
+        for (seed, singer) in all.iter().enumerate() {
+            assert_eq!(singer.outside(), None, "{singer:?}");
+            assert_eq!(singer, &base.clone().persona(seed as u64));
+            assert_eq!(
+                (singer.breath, singer.attack),
+                (1.5, Micros::from_millis(90))
+            );
+        }
+        assert_ne!(all[0], all[1]);
+        for singer in &all[..60] {
+            for set in [VowelSet::Classical, VowelSet::Contemporary] {
+                for vowel in [Vowel::A, Vowel::E, Vowel::I, Vowel::O, Vowel::U] {
+                    for key in [*singer.compass().start(), 69, *singer.compass().end()] {
+                        let voice = Voice::new(singer.clone()).phone(vowel).vowel_set(set);
+                        let note = sung(voice, hz_of(f64::from(key)), 30);
+                        assert!(render(note, 8000).is_ok(), "{singer:?} {vowel:?} {key}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Personas do not gather at the limits, and a singer at the edge of the
+/// box, or out of it, still gives one.
+#[test]
+fn draws_past_the_limits_again() {
+    for base in [Singer::male(), Singer::female()] {
+        let all: Vec<Singer> = (0..2000).map(|seed| base.clone().persona(seed)).collect();
+        let at = |of: fn(&Singer) -> f64, limit: f64| all.iter().filter(|s| of(s) == limit).count();
+        assert_eq!(at(|s| s.vibrato_rate.unwrap(), 4.8), 0);
+        assert_eq!(
+            at(|s| s.vibrato_depth, 30.0) + at(|s| s.vibrato_depth, 140.0),
+            0
+        );
+        assert_eq!(at(|s| s.closing, 0.05) + at(|s| s.closing, 0.375), 0);
+        let edge = base.formant_scale(0.8).closing(0.375).tilt_db(-12.0);
+        assert!((0..200).all(|seed| edge.clone().persona(seed).outside().is_none()));
+        assert_eq!(edge.clone().typical().outside(), None);
+        for (field, odd) in [
+            ("formant_scale", edge.clone().formant_scale(f64::NAN)),
+            ("f2_scale", edge.clone().f2_scale(f64::NAN)),
+            ("tilt_db", edge.clone().tilt_db(f64::NAN)),
+        ] {
+            assert_eq!(odd.persona(1).outside(), Some(field));
+        }
+    }
+}
+
+/// Where the formants' middle lies below the box, the F2 scale is lowered
+/// from the box's end on, not for every draw.
+#[test]
+fn keeps_the_f2_of_the_lowest_formants() {
+    for scale in [0.8, 0.0] {
+        let man = Singer::male().formant_scale(scale);
+        let mean = (0..500)
+            .map(|seed| man.clone().persona(seed).f2_scale)
+            .sum::<f64>()
+            / 500.0;
+        assert!((0.96..1.0).contains(&mean), "{scale} {mean}");
+    }
+}
+
+/// The higher a man's formants above their middle, the lower his F2 scale,
+/// so F2 rises half as far; a woman's stays.
+#[test]
+fn lowers_the_f2_of_high_formants() {
+    let mean = |men: &[Singer]| men.iter().map(|s| s.f2_scale).sum::<f64>() / men.len() as f64;
+    let all = (0..2000).map(|seed| Singer::male().persona(seed));
+    let (high, low): (Vec<_>, Vec<_>) = all.partition(|s| s.formant_scale > 0.93);
+    assert!((mean(&low) - 1.0).abs() < 0.005);
+    assert!((0.965..0.985).contains(&mean(&high)), "{}", mean(&high));
+    assert!((0..200).all(|seed| Singer::female().persona(seed).f2_scale == 1.0));
+}
+
+/// A man and a woman of one seed share no draws.
+#[test]
+fn draws_men_and_women_apart() {
+    for seed in 0..100 {
+        let (man, woman) = (Singer::male().persona(seed), Singer::female().persona(seed));
+        assert_ne!(man.vibrato_depth, woman.vibrato_depth, "{seed}");
     }
 }
 

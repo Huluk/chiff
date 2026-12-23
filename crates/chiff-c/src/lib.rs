@@ -982,7 +982,7 @@ mod tests {
             (c"organ", organ),
             (c"claves", 1),
             (c"metronome", 1),
-            (c"voice", 1),
+            (c"voice", 2),
             (c"", 0),
             (c"Flute", 0),
             (c"flute ", 0),

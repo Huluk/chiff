@@ -75,15 +75,6 @@ const CONTROL_RATE: u32 = 100;
 /// Points of one period of the vocal-fold pulse.
 const PULSE_POINTS: usize = 1024;
 
-/// The harmonics' levels waver by up to 4 %; the pitch drifts by up to 4
-/// cents, each period varies in length by up to 12 cents and in level by
-/// up to 6 %; the harmonics brighten with the vibrato by n ^ 0.2.
-const FLUTTER: f64 = 0.04;
-const DRIFT_CENTS: f64 = 4.0;
-const JITTER_CENTS: f64 = 12.0;
-const SHIMMER: f64 = 0.06;
-const VIBRATO_TILT: f64 = 0.2;
-
 /// A harmonic: its amplitude and the phase of its sine.
 #[derive(Clone, Copy)]
 struct Harmonic {
@@ -286,10 +277,12 @@ pub(super) fn sing(
     let onset_hz = steps.first().map_or(hz, |step| step.frequency);
     let onset = onset_for(onset_hz, line.first_note, seed, line.slide * blending.slide);
     let vibrato_rate = take.vibrato_rate_of(singer);
+    let waver = &kind.waver;
     let swing = Swing {
-        cents: voice.vibrato * singer.vibrato_depth * blending.swing,
-        tilt: VIBRATO_TILT,
+        cents: voice.vibrato * take.vibrato_depth_of(voice, waver.depth_spread) * blending.swing,
+        tilt: waver.vibrato_tilt,
         rate: vibrato_rate,
+        from: waver.swing_from * take.swing_from,
         delay: onset.vibrato_delay,
         fade_in: Micros((1e6 / vibrato_rate).round() as i64),
     };
@@ -326,14 +319,14 @@ pub(super) fn sing(
         phases: Some(&phases),
         half_rate: true,
         envelopes: Some(envelopes),
-        flutter: FLUTTER,
+        flutter: waver.flutter,
         vibrato: Some(swing),
         steps,
-        drift_cents: DRIFT_CENTS,
-        jitter_cents: JITTER_CENTS,
+        drift_cents: waver.drift_cents,
+        jitter_cents: waver.jitter_cents,
         jitter_puff: onset.jitter_puff,
         approach: Some(onset.approach),
-        shimmer: SHIMMER,
+        shimmer: waver.shimmer,
         breath: Some(Breath::Formant(FormantBreath {
             level: kind.breath * singer.breath,
             formants: &formants,

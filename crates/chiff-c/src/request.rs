@@ -216,7 +216,7 @@ enum InstrumentJson {
     Organ(OrganJson),
     Claves(Empty),
     Metronome(Empty),
-    Voice(VoiceJson),
+    Voice(Box<VoiceJson>),
 }
 
 #[derive(Deserialize)]
@@ -353,6 +353,8 @@ struct VoiceJson {
 struct SingerJson {
     base: SingerBaseJson,
     #[serde(default, deserialize_with = "given")]
+    persona: Option<PersonaJson>,
+    #[serde(default, deserialize_with = "given")]
     formant_scale: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     f2_scale: Option<f64>,
@@ -364,12 +366,25 @@ struct SingerJson {
     h1_boost_db: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     breath: Option<f64>,
-    #[serde(default)]
-    vibrato_rate: Option<f64>,
+    #[serde(default, deserialize_with = "given")]
+    vibrato_rate: Option<Option<f64>>,
     #[serde(default, deserialize_with = "given")]
     vibrato_depth: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     attack: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PersonaJson {
+    Drawn(u64),
+    Named(PersonaNameJson),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PersonaNameJson {
+    Typical,
 }
 
 #[derive(Deserialize)]
@@ -603,7 +618,7 @@ impl From<InstrumentJson> for Instrument {
             }
             InstrumentJson::Claves(Empty {}) => Instrument::Claves(Claves::default()),
             InstrumentJson::Metronome(Empty {}) => Instrument::Metronome(Metronome::default()),
-            InstrumentJson::Voice(voice) => Instrument::Voice(voice.into()),
+            InstrumentJson::Voice(voice) => Instrument::Voice((*voice).into()),
         }
     }
 }
@@ -647,6 +662,11 @@ impl From<SingerJson> for Singer {
             SingerBaseJson::Male => Singer::male(),
             SingerBaseJson::Female => Singer::female(),
         };
+        singer = match json.persona {
+            None => singer,
+            Some(PersonaJson::Drawn(seed)) => singer.persona(seed),
+            Some(PersonaJson::Named(PersonaNameJson::Typical)) => singer.typical(),
+        };
         let fields = [
             (json.formant_scale, &mut singer.formant_scale),
             (json.f2_scale, &mut singer.f2_scale),
@@ -661,7 +681,9 @@ impl From<SingerJson> for Singer {
                 *field = value;
             }
         }
-        singer.vibrato_rate = json.vibrato_rate;
+        if let Some(vibrato_rate) = json.vibrato_rate {
+            singer.vibrato_rate = vibrato_rate;
+        }
         if let Some(attack) = json.attack {
             singer.attack = Micros(attack);
         }
@@ -1070,6 +1092,27 @@ mod tests {
                 .preview(chiff::VoicePreview::default().high_band(true))
             )
         );
+        assert_eq!(
+            read(r#"{"singer": {"base": "male", "persona": 7, "tilt_db": 1}}"#),
+            Instrument::Voice(Voice::new(Singer::male().persona(7).tilt_db(1.0)))
+        );
+        assert_eq!(
+            read(r#"{"singer": {"base": "male", "persona": "typical"}}"#),
+            Instrument::Voice(Voice::new(Singer::male().typical()))
+        );
+        for persona in ["7", "\"typical\""] {
+            let given = |rate: &str| {
+                let voice =
+                    format!(r#"{{"singer": {{"base": "male", "persona": {persona}{rate}}}}}"#);
+                match read(&voice) {
+                    Instrument::Voice(voice) => voice.singer.vibrato_rate,
+                    other => panic!("{other:?}"),
+                }
+            };
+            assert!(given("").is_some(), "{persona}");
+            assert_eq!(given(r#", "vibrato_rate": null"#), None, "{persona}");
+            assert_eq!(given(r#", "vibrato_rate": 5"#), Some(5.0), "{persona}");
+        }
         let male = || Voice::new(Singer::male());
         for (voice, expected) in [
             (r#""phone": "hum""#, male().phone(Phone::Hum)),
@@ -1105,6 +1148,8 @@ mod tests {
             "{}",
             r#"{"singer": {}}"#,
             r#"{"singer": {"base": "male", "kind": "male"}}"#,
+            r#"{"singer": {"base": "male", "persona": "odd"}}"#,
+            r#"{"singer": {"base": "male", "persona": -1}}"#,
             r#"{"singer": {"base": "male"}, "phone": null}"#,
             r#"{"singer": {"base": "male"}, "phone": "a"}"#,
             r#"{"singer": {"base": "male"}, "phone": {"vowel": {"formants":
@@ -1120,6 +1165,7 @@ mod tests {
             assert!(instrument(voice).is_err(), "{voice}");
         }
         for field in [
+            "persona",
             "formant_scale",
             "f2_scale",
             "closing",

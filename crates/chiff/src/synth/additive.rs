@@ -19,12 +19,14 @@ mod pitch;
 pub(crate) use breath::{BreathOnset, FormantBreath, GatedBreath};
 
 /// A vibrato: the pitch swings by up to `cents` at `rate` Hz from the
-/// tone's start, fading in over `fade_in` after `delay`. Harmonic n
+/// tone's start, there `from` of a cycle on (0: rising from the pitch),
+/// fading in over `fade_in` after `delay`. Harmonic n
 /// swings in level with it by up to a factor of n ^ `tilt`, brighter as
 /// the pitch rises.
 pub(crate) struct Swing {
     pub(crate) cents: f64,
     pub(crate) rate: f64,
+    pub(crate) from: f64,
     pub(crate) delay: Micros,
     pub(crate) fade_in: Micros,
     pub(crate) tilt: f64,
@@ -43,7 +45,7 @@ pub(crate) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
     } else {
         1.0
     };
-    depth * math::sin(2.0 * PI * swing.rate * seconds)
+    depth * math::sin(2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from)
 }
 
 /// Rate in Hz of the control points of a partial's level without
@@ -1503,6 +1505,7 @@ mod tests {
         let breath_scale = |hz: f64| 1.0 + (hz - 220.0) / 400.0;
         let unsteady_scale = |hz: f64| 1.5 - hz / 1000.0;
         let vibrato = || Swing {
+            from: 0.0,
             cents: 40.0,
             rate: 5.5,
             delay: Micros::from_millis(200),

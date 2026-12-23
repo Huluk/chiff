@@ -183,7 +183,7 @@ flute_kind = "bass" | "alto" | "concert" | "piccolo"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
 touch      = "legato" | "detached" | "articulated"
-singer     = {"base": "male" | "female",
+singer     = {"base": "male" | "female", "persona"?: u64 | "typical",
               "formant_scale"?: number = 1, "f2_scale"?: number = 1,
               "closing"?: number = the base's, "tilt_db"?: number = 0,
               "h1_boost_db"?: number = 0, "breath"?: number = 1,
@@ -231,7 +231,10 @@ key        = an integer from 0 to 127
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`); each field left out
-  is the base's, as `closing`, which differs between the two. Only the
+  is the base's, as `closing`, which differs between the two, or with
+  `persona` that of the persona drawn from this seed
+  (`Singer::persona`) or with `"typical"` that
+  of their middle (`Singer::typical`). Only the
   fields that are `Option` in Rust take `null`, for none:
   `approach_for` (the note's own length), `vibrato_rate` (the
   take's), `f3` (from the vowel set) and a step's `phone` (the

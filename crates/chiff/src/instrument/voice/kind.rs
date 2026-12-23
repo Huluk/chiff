@@ -52,6 +52,37 @@ pub(super) struct HighNotes {
     pub(super) unsteady_db: &'static PitchLevels,
 }
 
+/// How a voice wavers as it holds a note: the harmonics' levels by up to
+/// `flutter`, the pitch by up to `drift_cents` slowly and each period's
+/// length by up to `jitter_cents` and level by up to `shimmer`; in the
+/// vibrato the harmonics brighten by n ^ `vibrato_tilt`, and a take
+/// swings up to `depth_spread` of the depth deeper or shallower, starting
+/// anywhere within `swing_from` of a cycle.
+pub(super) struct Waver {
+    pub(super) flutter: f64,
+    pub(super) drift_cents: f64,
+    pub(super) jitter_cents: f64,
+    pub(super) shimmer: f64,
+    pub(super) vibrato_tilt: f64,
+    pub(super) depth_spread: f64,
+    pub(super) swing_from: f64,
+}
+
+/// The standard deviations singers of a voice differ by around it, less
+/// the scatter within one singer, see [`super::Singer::persona`]; their
+/// formants lie around `formant_middle` times the voice's.
+pub(super) struct Spread {
+    pub(super) formant_middle: f64,
+    pub(super) formant_scale: f64,
+    pub(super) f2_scale: f64,
+    /// The power of the formants' excess over their middle by which the F2
+    /// scale is lowered, chosen by ear: 0 for not at all.
+    pub(super) f2_yields: f64,
+    pub(super) closing: f64,
+    pub(super) tilt_db: f64,
+    pub(super) h1_boost_db: f64,
+}
+
 /// The harmonics above `anchor_hz` up to `top_hz`: each at least the
 /// formants' gain at `anchor_hz`, raised by `slope_db` per octave above
 /// it and by the offset of its vowel (A, E, I, O, U) in each set, in dB at
@@ -67,7 +98,8 @@ pub(super) struct HighBand {
 /// A fitted voice: the formants F1–F4 of its vowels A, E, I, O, U, their
 /// bandwidths, three higher formants shared by all vowels, the shape of
 /// its vocal-fold pulse, its breath, its register, its high notes, its
-/// classical vowels (F1–F5) and its high band.
+/// classical vowels (F1–F5), its high band, how it wavers and how far its
+/// singers differ.
 pub(super) struct Kind {
     pub(super) formants: [[f64; 4]; 5],
     pub(super) bandwidths: [f64; 4],
@@ -86,6 +118,8 @@ pub(super) struct Kind {
     pub(super) high_notes: HighNotes,
     pub(super) classical: [[f64; 5]; 5],
     pub(super) high_band: HighBand,
+    pub(super) waver: Waver,
+    pub(super) spread: Spread,
 }
 
 impl Kind {
@@ -125,9 +159,10 @@ const fn formant(hz: f64, bandwidth: f64) -> Formant {
 /// VocalSet (C3–F4), refitted with the formants from VocalSet only (the
 /// Choral Singing Dataset and Cantoría fed the pulse and tilt) and chosen
 /// by ear: F1 and F2 per vowel within 25 % of the first fit (U within
-/// 15 %), a firmer closure, 2 dB per octave brighter, F3 twice as wide as
-/// fitted. Its high notes fitted to the straight long
-/// tones of seven men in VocalSet: breath 15 dB lower from D♯4 up, less
+/// 15 %), a firmer closure, 2 dB per octave brighter. The
+/// bandwidths of F1 to F4 (0.6 of Tontreffer's) and how it wavers fitted to the straight long tones of seven men in
+/// VocalSet, its vibrato to their scales and arpeggios. Its high notes
+/// fitted to the same long tones: breath 15 dB lower from D♯4 up, less
 /// from C3 on. Its high band fitted to the same seven men at C3, C4 and
 /// F4: the level of each 1-Bark band at 4.4–10 kHz as their median, one
 /// offset per vowel and set. Its classical vowels fitted to seven
@@ -140,7 +175,7 @@ pub(super) const MALE: Kind = Kind {
         [530.0, 1060.0, 2590.0, 3210.0],
         [260.0, 920.0, 2370.0, 3040.0],
     ],
-    bandwidths: [80.0, 220.0, 260.0, 230.0],
+    bandwidths: [48.0, 132.0, 156.0, 138.0],
     higher: [
         formant(4720.0, 230.0),
         formant(4900.0, 600.0),
@@ -194,18 +229,36 @@ pub(super) const MALE: Kind = Kind {
             &[(0.0, 13.0)],
         ],
     },
+    waver: Waver {
+        flutter: 0.09,
+        drift_cents: 11.0,
+        jitter_cents: 12.0,
+        shimmer: 0.035,
+        vibrato_tilt: 0.05,
+        depth_spread: 0.35,
+        swing_from: 1.0,
+    },
+    spread: Spread {
+        formant_middle: 0.93,
+        formant_scale: 0.06,
+        f2_scale: 0.04,
+        f2_yields: 0.5,
+        closing: 0.045,
+        tilt_db: 1.5,
+        h1_boost_db: 2.5,
+    },
 };
 
 /// Fitted to sung long tones, arpeggios and scales of nine women in
 /// VocalSet (C4–F5), refitted as the men's, with the formants from
 /// VocalSet only: F1 and F2 per vowel within
-/// 15 % of the first fit, 3 dB per octave brighter, F1 twice as wide as
-/// fitted. Its high notes fitted to the straight long tones of seven women
+/// 15 % of the first fit, 3 dB per octave brighter. The
+/// bandwidths of F1 to F4, how it wavers and its vibrato fitted as the men's to seven
+/// women in VocalSet. Its high notes fitted to the straight long tones of seven women
 /// in VocalSet at C5 and F5: F1 at least 1.45 times the note, the
 /// fundamental 3 dB stronger and the harmonics falling off 6 dB per
-/// octave more in head voice, breath 25 dB and jitter and shimmer 14 dB
-/// lower at F5 than up to C5. Its high band fitted as the men's to the
-/// same seven women at C4, C5 and F5, E's offset rising from C4 to F5.
+/// octave more in head voice, breath 25 dB lower at F5 than up to C5. Its
+/// high band fitted as the men's to the same seven women at C4, C5 and F5, E's offset rising from C4 to F5.
 /// Its classical vowels fitted to seven women in VocalSet and four in
 /// KUG-VQS at C4–D4.
 pub(super) const FEMALE: Kind = Kind {
@@ -216,7 +269,7 @@ pub(super) const FEMALE: Kind = Kind {
         [550.0, 1090.0, 3090.0, 3820.0],
         [350.0, 1030.0, 2810.0, 3750.0],
     ],
-    bandwidths: [170.0, 220.0, 260.0, 240.0],
+    bandwidths: [102.0, 132.0, 156.0, 144.0],
     higher: [
         formant(4820.0, 440.0),
         formant(5600.0, 700.0),
@@ -242,7 +295,7 @@ pub(super) const FEMALE: Kind = Kind {
         head_f1: 1.45,
         // C5, F5.
         breath_db: &[(523.25, 0.0), (698.46, -25.0)],
-        unsteady_db: &[(523.25, 0.0), (698.46, -14.0)],
+        unsteady_db: &[],
     },
     classical: [
         [710.0, 1236.0, 3108.0, 3841.0, 4211.0],
@@ -271,4 +324,52 @@ pub(super) const FEMALE: Kind = Kind {
             &[(0.0, -2.0)],
         ],
     },
+    waver: Waver {
+        flutter: 0.12,
+        drift_cents: 11.0,
+        jitter_cents: 12.0,
+        shimmer: 0.012,
+        vibrato_tilt: 0.05,
+        depth_spread: 0.35,
+        swing_from: 1.0,
+    },
+    spread: Spread {
+        formant_middle: 1.0,
+        formant_scale: 0.045,
+        f2_scale: 0.0,
+        f2_yields: 0.0,
+        closing: 0.03,
+        tilt_db: 1.0,
+        h1_boost_db: 1.5,
+    },
+};
+
+/// The voices as Tontreffer's at 9c4d57a1d, which the fixtures hold.
+#[cfg(test)]
+pub(super) const TONTREFFER_MALE: Kind = Kind {
+    bandwidths: [80.0, 220.0, 260.0, 230.0],
+    waver: TONTREFFER_WAVER,
+    ..MALE
+};
+
+#[cfg(test)]
+pub(super) const TONTREFFER_FEMALE: Kind = Kind {
+    bandwidths: [170.0, 220.0, 260.0, 240.0],
+    high_notes: HighNotes {
+        unsteady_db: &[(523.25, 0.0), (698.46, -14.0)],
+        ..FEMALE.high_notes
+    },
+    waver: TONTREFFER_WAVER,
+    ..FEMALE
+};
+
+#[cfg(test)]
+const TONTREFFER_WAVER: Waver = Waver {
+    flutter: 0.04,
+    drift_cents: 4.0,
+    jitter_cents: 12.0,
+    shimmer: 0.06,
+    vibrato_tilt: 0.2,
+    depth_spread: 0.0,
+    swing_from: 0.0,
 };

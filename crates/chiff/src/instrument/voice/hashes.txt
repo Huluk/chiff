@@ -2,16 +2,16 @@
 # guarded sound, revision(Voice) and the FNV-1a 64 of chiff's own samples
 # (f32 bits, little-endian bytes) on macOS arm64. Written anew whenever
 # the revision rises.
-1 male-a 2b4076c267792c81
-1 female-hum-classical 23525b70d9693d2e
-1 male-formants-own-f3 32d496ca15d0f7a3
-1 female-e-high-band c0db01b7688885c7
-1 male-box-high 4967a689b03b2aef
-1 female-u-seed-max 1d94bc4783a6ee33
-1 male-i-approach-200ms 20df6a3389616b5d
-1 female-a-vibrato-half 2a7bde7ec15577c9
-1 female-o-lead b9f8dc809b3a9aae
-1 male-a-among-seed 58ab5db013d75921
-1 male-run-vowels-rest-repeat 033853406de53c3c
-1 female-run-high-band-seed-7 f12c224ea6b8d95d
-1 male-run-among-seed-3 65067a06be29518d
+2 male-a 5519ab5f600c3c5e
+2 female-hum-classical adbde8f80c9fd587
+2 male-formants-own-f3 c9525ca8749a672b
+2 female-e-high-band 3d25d76aee44f24e
+2 male-box-high 298eabe7fc6cefc0
+2 female-u-seed-max f7802cd58b818c8a
+2 male-i-approach-200ms 8c38de2b27e1a79b
+2 female-a-vibrato-half 38391b35a48c66c4
+2 female-o-lead 8bb4642ef2fcf552
+2 male-a-among-seed f6ebf22993380603
+2 male-run-vowels-rest-repeat 0922e0fe8843dc65
+2 female-run-high-band-seed-7 0866f74d0a818835
+2 male-run-among-seed-3 875b7778fdcbe806

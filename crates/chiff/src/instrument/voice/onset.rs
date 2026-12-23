@@ -2,26 +2,26 @@
 //! `VoiceTake`), and its sung onset, drawn from the pitch and the seed
 //! (`VoiceOnset.drawFor`), `lib/synth/voice_type.dart` at 9c4d57a1d.
 
-use super::Singer;
+use super::{Singer, Voice, VoiceBlend};
 use crate::random::{Random, seed_for, seed_of};
 use crate::synth::glide::Approach;
 use crate::time::Micros;
 
 /// How a voice sings one note among others, drawn from a seed: it starts
-/// up to [`Take::LATEST`] late, its vibrato has a rate of its own, and
-/// among others it sings `detune` (-1..1) of its scatter off its pitch.
+/// up to [`Take::LATEST`] late, its vibrato has a rate, a start in its
+/// cycle (`swing_from`) and, alone, a depth (`deeper`, -1..1 of the
+/// voice's spread) of its own, and among others it sings `detune` (-1..1) of its scatter off its pitch.
 /// Seed 0 is the voice alone: on time, at 5.5 Hz, on its pitch.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Take {
     pub(super) late: Micros,
     pub(super) vibrato_rate: f64,
     pub(super) detune: f64,
+    /// Where in its cycle the vibrato starts, from 0 to 1.
+    pub(super) swing_from: f64,
+    deeper: f64,
     alone: bool,
 }
-
-/// The take's own vibrato start in µs, drawn after its rate but not
-/// used: the sung onset sets the vibrato in.
-const VIBRATO_DELAY: (f64, f64) = (250_000.0, 450_000.0);
 
 /// A number from `low` to `high` drawn from `random`.
 fn within(random: &mut Random, low: f64, high: f64) -> f64 {
@@ -35,6 +35,9 @@ impl Take {
     /// The rates in Hz a take's vibrato is drawn from.
     pub(super) const RATES: (f64, f64) = (5.2, 6.2);
 
+    /// The deepest a take swings, in cents: the end of the singer's box.
+    const DEEPEST: f64 = 140.0;
+
     /// Hz by which a take moves a singer's own vibrato rate at most.
     const OWN_RATE_SPREAD: f64 = 0.3;
 
@@ -45,6 +48,8 @@ impl Take {
                 late: Micros(0),
                 vibrato_rate: 5.5,
                 detune: 0.0,
+                swing_from: 0.0,
+                deeper: 0.0,
                 alone: true,
             };
         }
@@ -52,13 +57,15 @@ impl Take {
         let mut random = Random::new(seed);
         let late = Micros(within(&mut random, 0.0, Take::LATEST.0 as f64).round() as i64);
         let vibrato_rate = within(&mut random, Take::RATES.0, Take::RATES.1);
-        // parity: 108
-        within(&mut random, VIBRATO_DELAY.0, VIBRATO_DELAY.1);
+        // Tontreffer draws a vibrato start here that it does not use.
+        let deeper = within(&mut random, -1.0, 1.0);
         let detune = within(&mut random, -1.0, 1.0);
         Take {
             late,
             vibrato_rate,
             detune,
+            swing_from: random.next_double(),
+            deeper,
             alone: false,
         }
     }
@@ -79,6 +86,17 @@ impl Take {
                 own + Take::OWN_RATE_SPREAD * (self.vibrato_rate - middle) / half
             }
         }
+    }
+
+    /// The vibrato depth of `voice`'s singer in this take, in cents:
+    /// moved by up to `spread` of itself, at most to [`Take::DEEPEST`];
+    /// among others the singer's own.
+    pub(super) fn vibrato_depth_of(&self, voice: &Voice, spread: f64) -> f64 {
+        let own = voice.singer.vibrato_depth;
+        if voice.blend != VoiceBlend::Alone {
+            return own;
+        }
+        crate::math::min(own * (1.0 + spread * self.deeper), Take::DEEPEST)
     }
 }
 
