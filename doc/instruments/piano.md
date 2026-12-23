@@ -9,8 +9,13 @@ force on the bridge drives a soundboard. Model:
 - **Plays**: notes, each with its own attack, and their
   [releases](#release). No runs, chords or
   tonguing.
-- **Options**: none. The hammer always strikes at 3 m/s, Tontreffer's
-  default; there is no option for how hard a key is played.
+- **Options**: none. How hard a key is played is the note's
+  [emphasis](../articulation.md#emphasis): the hammer strikes at 3 m/s at
+  0, Tontreffer's default, 1 m/s at -1 and 6 m/s at 1, by equal ratios
+  between. A harder stroke is brighter, at the same loudness: the felt
+  model gives that below 3 m/s, above it and in the treble the voicing
+  opens with the square root of the speed, by judgement, not fitted. The
+  string keeps its pitch.
 - **Length**: ends at the length (one sample short where the sample
   count at half the rate is odd), the ringing strings faded over 80 ms
   within it ([a note's length](../concepts.md#a-notes-length)). Nothing

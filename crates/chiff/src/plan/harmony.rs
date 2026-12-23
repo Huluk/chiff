@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::instrument::organ::{self, OrganTouch};
-use crate::instrument::{Instrument, InstrumentKind, Piano, clarinet, flute};
+use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
 use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::expression::{self, PHRASE_GAP, Part, Phrasing};
@@ -55,8 +55,8 @@ const REPEAT_GAP: Micros = Micros(50_000);
 const DETACHED_SHARE: f64 = 0.8;
 
 /// A note of a harmony, checked: its Hz, written key, times, metric
-/// weight, if any, linear gain, hand, join, seed and the number its chance
-/// variation is drawn from.
+/// weight, if any, linear gain, hand, join, seed, emphasis and the number
+/// its chance variation is drawn from.
 #[derive(Clone)]
 pub(crate) struct HarmonyNote {
     pub(crate) hz: f64,
@@ -68,6 +68,7 @@ pub(crate) struct HarmonyNote {
     pub(crate) hand: Hand,
     pub(crate) join: Join,
     pub(crate) seed: u64,
+    pub(crate) emphasis: f64,
     pub(crate) chance: u64,
 }
 
@@ -103,7 +104,7 @@ pub(crate) struct Setting<'a> {
 type Id = (u8, u64);
 
 /// A note as written, or several of one pitch in a chord as one: the
-/// note of `notes` it is (its pitch, gain, join and seed), from `start`
+/// note of `notes` it is (its pitch, gain, join, seed and emphasis), from `start`
 /// for `length`, of `weight`, if any.
 #[derive(Clone, Copy)]
 struct Written {
@@ -142,7 +143,7 @@ struct Levelled {
 /// `fade_in` at its start; speaking with the share `attack` of its own
 /// attack; read from `entry`, a held level and a period, in a slur; its key
 /// let go at `let_go`, its written end or before a repeat; of the melody
-/// where `leads`, struck as hard as `emphasis` on the piano, if set.
+/// where `leads`; its emphasis, its own or that of an expression.
 #[derive(Clone)]
 struct Sounding {
     note: usize,
@@ -157,7 +158,7 @@ struct Sounding {
     entry: Option<(Micros, Micros)>,
     let_go: Micros,
     leads: bool,
-    emphasis: Option<f64>,
+    emphasis: f64,
 }
 
 /// The rules of a harmony for one track.
@@ -547,7 +548,7 @@ impl Rules<'_> {
                         } else {
                             self.is_sung(&n)
                         },
-                        emphasis: None,
+                        emphasis: played.emphasis,
                     }
                 },
             )
@@ -687,20 +688,20 @@ impl Rules<'_> {
             };
             n.gain *= from_db(phrasing.level_db(n.start, note.key, part, note.chance));
             let level = n.gain * note.gain;
-            n.emphasis = Some(expression::emphasis(power_db(level * level)));
+            n.emphasis = expression::emphasis(power_db(level * level), note.emphasis);
         }
         let leads: Vec<(Micros, f64)> = sounding
             .iter()
             .filter(|n| n.leads)
-            .filter_map(|n| Some((n.start, n.emphasis?)))
+            .map(|n| (n.start, n.emphasis))
             .collect();
         for n in sounding.iter_mut().filter(|n| !n.leads) {
             let from = leads.partition_point(|&(at, _)| at.0 < n.start.0 - self.spread.0);
             let under = leads
                 .get(from)
                 .filter(|&&(at, _)| at.0 <= n.start.0 + self.spread.0);
-            if let (Some(&(_, lead)), Some(emphasis)) = (under, n.emphasis) {
-                let late = expression::late(emphasis, lead, Micros(n.end.0 - n.start.0));
+            if let Some(&(_, lead)) = under {
+                let late = expression::late(n.emphasis, lead, Micros(n.end.0 - n.start.0));
                 n.start = Micros(n.start.0 + late.0).min(n.let_go);
             }
         }
@@ -830,17 +831,19 @@ impl Rules<'_> {
     }
 
     /// The clips and placements of `sounding`, up to `total` samples: each
-    /// pitch, seed and attack one clip, as long as its longest note sounds
+    /// pitch, seed, emphasis and attack one clip, as long as its longest note sounds
     /// (Tontreffer's `_notesMixer`).
     fn placed(&self, sounding: &[Sounding], total: i64) -> Vec<Placed> {
         let rate = self.setting.rate;
         let samples = |time: Micros| samples_for(time, rate);
-        // Each pitch, seed and attack and how long it sounds at most.
-        // The seed goes with the bits of the emphasis, 0 where unset.
-        type Seed = (u64, u64);
-        let mut longest: Vec<((Id, Seed, u64), Micros)> = Vec::new();
-        let seed = |n: &Sounding| (self.notes[n.note].seed, n.emphasis.map_or(0, f64::to_bits));
-        let layer = |n: &Sounding| (self.id(n.note), seed(n), n.attack.to_bits());
+        // Each pitch, seed, emphasis and attack and how long it sounds at most.
+        let mut longest: Vec<((Id, u64, u64, u64), Micros)> = Vec::new();
+        // 0 and −0 are one emphasis.
+        let emphasis = |n: &Sounding| (n.emphasis + 0.0).to_bits();
+        let layer = |n: &Sounding| {
+            let seed = self.notes[n.note].seed;
+            (self.id(n.note), seed, emphasis(n), n.attack.to_bits())
+        };
         for n in sounding {
             let (from, within) = n.entry.unwrap_or((Micros(0), Micros(0)));
             let sounds = Micros(n.end.0 - n.start.0 + from.0 + within.0);
@@ -849,14 +852,16 @@ impl Rules<'_> {
                 None => longest.push((layer(n), sounds)),
             }
         }
-        // How long a note of a pitch and seed of its own attack sounds at
-        // most.
-        let own = |id: Id, seed: Seed| {
+        // How long a note of the pitch, seed and emphasis of `n`, of its own
+        // attack, sounds at most.
+        let own = |n: &Sounding| {
+            let (id, seed) = (self.id(n.note), self.notes[n.note].seed);
             longest
                 .iter()
-                .filter(|&&((i, s, attack), sounds)| {
+                .filter(|&&((i, s, e, attack), sounds)| {
                     i == id
                         && s == seed
+                        && e == emphasis(n)
                         && (attack == 1f64.to_bits()
                             || self.goes_on(f64::from_bits(attack), sounds))
                 })
@@ -867,11 +872,9 @@ impl Rules<'_> {
         let clip = |n: &Sounding, attack: f64| {
             let played = &self.notes[n.note];
             let note = |length| {
-                let player = match n.emphasis {
-                    Some(emphasis) => Instrument::Piano(Piano::default().emphasis(emphasis)),
-                    None => self.setting.instrument.clone(),
-                };
-                let note = Note::new(player, played.hz, length).seed(played.seed);
+                let note = Note::new(self.setting.instrument.clone(), played.hz, length)
+                    .seed(played.seed)
+                    .emphasis(n.emphasis);
                 match self.setting.instrument {
                     Instrument::Organ(_) => note.key(played.key),
                     _ => note,
@@ -885,7 +888,7 @@ impl Rules<'_> {
                     Clip::start(note(run::tongued_length(a)).onset(onset), rate)
                 }
                 _ => {
-                    let length = app_length(self.kind, own(self.id(n.note), seed(n)));
+                    let length = app_length(self.kind, own(n));
                     Clip::new(Sound::Note(note(length)), rate)
                 }
             }

@@ -2,7 +2,7 @@
 //! they ring and its action falling back.
 
 use super::body::{KNOCK, diffuse, swell};
-use super::{PEAK, RELEASE, Struck};
+use super::{PEAK, RELEASE, Struck, hammer_speed};
 use crate::math::note_of;
 use crate::renderer::Scratch;
 use crate::synth::body::Burst;
@@ -97,7 +97,7 @@ pub(crate) fn length(hz: f64) -> Micros {
     falls.max(SHORTEST)
 }
 
-/// Appends what sounds of the piano's note at `hz`, struck at `speed` m/s,
+/// Appends what sounds of the piano's note at `hz`, struck with `emphasis`,
 /// with `seed` from `held` on, its key let go there, to `out` at `sample_rate`; returns how many
 /// samples it appended.
 ///
@@ -107,14 +107,23 @@ pub(crate) fn length(hz: f64) -> Micros {
 /// falls back. Levelled as the note rendered for [`LEVELLED`] or longer.
 pub(crate) fn render(
     hz: f64,
-    speed: f64,
+    emphasis: f64,
     held: Micros,
     seed: u64,
     sample_rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    sound_from(hz, speed, held, seed, sample_rate, true, scratch, out)
+    sound_from(
+        hz,
+        hammer_speed(emphasis),
+        held,
+        seed,
+        sample_rate,
+        true,
+        scratch,
+        out,
+    )
 }
 
 /// [`render`] where `let_go`; otherwise the note held on, its end faded as
@@ -212,7 +221,6 @@ fn ringing_on(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::piano::hammer_speed;
     use crate::{Instrument, MAX_RELEASE, Note, Piano, Renderer, Sound};
 
     fn note(hz: f64, length: Micros, seed: u64) -> Note {
@@ -220,8 +228,8 @@ mod tests {
     }
 
     fn struck(emphasis: f64, hz: f64, length: Micros, seed: u64) -> Note {
-        let piano = Piano::default().emphasis(emphasis);
-        Note::new(Instrument::Piano(piano), hz, length).seed(seed)
+        let note = Note::new(Instrument::Piano(Piano::default()), hz, length);
+        note.seed(seed).emphasis(emphasis)
     }
 
     /// The release starts as the note, held on, goes on: at every pitch,

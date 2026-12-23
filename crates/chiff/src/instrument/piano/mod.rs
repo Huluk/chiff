@@ -63,8 +63,8 @@ pub(crate) fn hammer_speed(emphasis: f64) -> f64 {
 /// voicing covers it.
 const BRIGHTENING: f64 = 0.5;
 
-/// Appends the piano's note at `hz`, `length` long, with `seed`, its hammer
-/// striking at `speed` m/s, to `out` at `rate`; returns how many samples it appended.
+/// Appends the piano's note at `hz`, `length` long, with `seed`, struck with
+/// `emphasis`, to `out` at `rate`; returns how many samples it appended.
 ///
 /// The hammer strikes the struck string, at full rate, as it touches it
 /// only briefly; the strings and the soundboard are rendered at
@@ -76,7 +76,7 @@ const BRIGHTENING: f64 = 0.5;
 /// normalised to [`PEAK`] before its loudness is set.
 pub(crate) fn render_note(
     hz: f64,
-    speed: f64,
+    emphasis: f64,
     length: Micros,
     seed: u64,
     rate: u32,
@@ -84,7 +84,7 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    synthesize_piano(hz, speed, rate, length, seed, out);
+    synthesize_piano(hz, hammer_speed(emphasis), rate, length, seed, out);
     with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }

@@ -48,6 +48,13 @@ it is [`InvalidSpread`](../errors.md#invalidspread).
 The accented string and every string of the same pitch are set going
 `boost_db` stronger ([accents](../articulation.md#accents)).
 
+## Emphasis
+
+A string played with [emphasis](../articulation.md#emphasis) is brighter
+and slips off the finger or pick quicker, a gentle one duller and slower;
+a pick ticks up to 3 dB louder or softer. A guess, not fitted. The pick
+on steel, bright already, changes least.
+
 ## Seed
 
 Seed 0, the default, is the guitar of Tontreffer, the app chiff comes

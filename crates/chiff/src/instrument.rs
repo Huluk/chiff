@@ -96,6 +96,10 @@ pub enum Capability {
     /// The release of a note let go, [`crate::Sound::Release`]; a track
     /// asks for it by [`crate::NoteEnd::Release`].
     Release,
+    /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
+    /// and each note of a chord, [`crate::Chord::emphasis`], where the
+    /// instrument plays chords.
+    Emphasis,
 }
 
 /// The plain tone. No options yet.
@@ -103,25 +107,13 @@ pub enum Capability {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}
 
-/// The piano. A note is held for its length, the key
+/// The piano. No options yet. A note is held for its length, the key
 /// down, and ends there: its strings are faded out over the last 80 ms
 /// of it, and nothing rings on past it. The seed varies the knock of
 /// its action; seed 0, the default, is Tontreffer's knock.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Piano {
-    emphasis: f64,
-}
-
-impl Piano {
-    pub(crate) fn emphasis(self, emphasis: f64) -> Piano {
-        Piano { emphasis }
-    }
-
-    pub(crate) fn speed(&self) -> f64 {
-        piano::hammer_speed(self.emphasis)
-    }
-}
+pub struct Piano {}
 
 /// The harp. No options yet. Its rolls can be long, about
 /// 35 ms a string: the last of n starts (n − 1) × 35 ms after the first,
@@ -346,35 +338,41 @@ impl Instrument {
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Harpsichord,
                 Capability::Release
-            ) | (
-                InstrumentKind::Harp | InstrumentKind::Guitar,
-                Capability::Note
-                    | Capability::Chord
-                    | Capability::Strums
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Flute | InstrumentKind::Clarinet,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Voice,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Slur
-                    | Capability::Phone
-                    | Capability::Melody
-            ) | (
-                InstrumentKind::Organ,
-                Capability::Note | Capability::Run | Capability::Melody | Capability::Harmony
-            ) | (
-                InstrumentKind::Claves | InstrumentKind::Metronome,
-                Capability::Hit
-            )
+            ) | (InstrumentKind::Piano, Capability::Emphasis)
+                | (
+                    InstrumentKind::Harp | InstrumentKind::Guitar,
+                    Capability::Note
+                        | Capability::Chord
+                        | Capability::Strums
+                        | Capability::Melody
+                        | Capability::Harmony
+                        | Capability::Emphasis
+                )
+                | (
+                    InstrumentKind::Flute | InstrumentKind::Clarinet,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Voice,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Slur
+                        | Capability::Phone
+                        | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Organ,
+                    Capability::Note | Capability::Run | Capability::Melody | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Claves | InstrumentKind::Metronome,
+                    Capability::Hit
+                )
         )
     }
 }
@@ -449,6 +447,7 @@ mod tests {
             Capability::Harmony,
             Capability::Strums,
             Capability::Release,
+            Capability::Emphasis,
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
@@ -467,6 +466,7 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord | Capability::Strums => harp || guitar,
+                    Capability::Emphasis => harp || guitar || kind == InstrumentKind::Piano,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,

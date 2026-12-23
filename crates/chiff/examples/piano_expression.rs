@@ -4,11 +4,11 @@
 //! cargo run --release -p chiff --example piano_expression -- DIR
 //!
 //! Writes PIECE-VERSION.wav (48 kHz, 32-bit float, mono) into DIR and
-//! prints each version's clips and strengths. The notes are written
+//! prints how many clips each version holds. The notes are written
 //! here from music in the public domain: Beethoven's Ode to Joy and Für
 //! Elise, Mozart's sonata K. 545 and Greensleeves.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use chiff::{
@@ -212,16 +212,8 @@ fn main() -> Res<()> {
                     kept.insert(clip.id().clone(), samples.into());
                 }
             }
-            let notes = plan.placements().iter().filter(|p| !p.release);
-            let mut strengths: BTreeMap<&str, usize> = BTreeMap::new();
-            for p in notes {
-                let id = plan.clips()[p.clip].id().as_str();
-                *strengths
-                    .entry(id.split('-').nth(1).unwrap_or(""))
-                    .or_default() += 1;
-            }
             let held = plan.clips().iter().filter(|c| c.keep()).count();
-            println!("{} {version}: {held} held clips, {strengths:?}", piece.name);
+            println!("{} {version}: {held} held clips", piece.name);
             let mut timeline = Timeline::new(RATE)?;
             timeline.add(Part::plan(plan, |clip| kept.get(clip.id()).cloned())?)?;
             let mut mixer = timeline.mixer();

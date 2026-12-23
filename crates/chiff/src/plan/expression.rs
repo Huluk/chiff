@@ -287,23 +287,19 @@ fn boundaries(notes: &[LineNote]) -> Vec<f64> {
         .collect()
 }
 
-/// How hard a note `db` louder than one struck at emphasis 0 is struck, -1
-/// to 1 in steps of [`EMPHASIS_STEP`]: the hammer as many times faster as
-/// the note is louder, within the piano's range.
-pub(crate) fn emphasis(db: f64) -> f64 {
+/// The emphasis of a note `db` louder than one struck at 0, -1 to 1 in steps
+/// of [`EMPHASIS_STEP`]: the hammer as many times faster as the note is
+/// louder, within the piano's range, on top of the note's `own`.
+pub(crate) fn emphasis(db: f64, own: f64) -> f64 {
     let (end, sign) = if db < 0.0 {
         (piano::SLOWEST, -1.0)
     } else {
         (piano::FASTEST, 1.0)
     };
     let share = math::ln(from_db(db)) / math::ln(end);
-    let steps = (share.min(1.0) / EMPHASIS_STEP).round();
-    // Not -0, which would be another clip.
-    if steps == 0.0 {
-        0.0
-    } else {
-        sign * steps * EMPHASIS_STEP
-    }
+    let sum = sign * share.min(1.0) + own;
+    // Not -0.
+    (sum.clamp(-1.0, 1.0) / EMPHASIS_STEP).round() * EMPHASIS_STEP + 0.0
 }
 
 /// How late a note `length` long of `emphasis` sounds under a melody note of
@@ -479,17 +475,20 @@ mod tests {
 
     #[test]
     fn strikes_harder_the_louder_in_few_steps() {
-        assert_eq!(emphasis(0.0).to_bits(), 0f64.to_bits());
-        assert_eq!(emphasis(-0.9).to_bits(), 0f64.to_bits());
-        assert_eq!(emphasis(-48.0), -1.0);
-        assert_eq!(emphasis(f64::NEG_INFINITY), -1.0);
-        assert_eq!(emphasis(20.0), 1.0);
+        assert_eq!(emphasis(0.0, 0.0).to_bits(), 0f64.to_bits());
+        assert_eq!(emphasis(-0.9, 0.0).to_bits(), 0f64.to_bits());
+        assert_eq!(emphasis(-48.0, 0.0), -1.0);
+        assert_eq!(emphasis(f64::NEG_INFINITY, 0.0), -1.0);
+        assert_eq!(emphasis(20.0, 0.0), 1.0);
         let mut steps: Vec<f64> = (-400..=400)
-            .map(|db| emphasis(f64::from(db) / 10.0))
+            .map(|db| emphasis(f64::from(db) / 10.0, 0.0))
             .collect();
         assert!(steps.windows(2).all(|w| w[0] <= w[1]));
         steps.dedup();
         assert_eq!(steps.len(), 9);
+        assert_eq!(emphasis(0.0, 0.5), 0.5);
+        assert_eq!(emphasis(-20.0, 0.25), -0.75);
+        assert_eq!(emphasis(6.1, 1.0), 1.0);
     }
 
     #[test]

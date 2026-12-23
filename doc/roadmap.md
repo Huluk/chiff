@@ -55,9 +55,11 @@ sounds with ids and mixed block by block on demand.
   [metronome](instruments/metronome.md). Rendered already, but not in
   the first version. Recorded percussion (a cajón, a finger snap) stays
   the caller's.
-- **Emphasis** on notes and on each note of a chord: a value from −1 to
-  1, 0 the sound as it is, that changes the timbre (brightness,
-  sharpness of the attack, tightness of a strum) and never the level. It
+- **Emphasis** on notes and on each note of a chord, from −1 to 1, that
+  changes the timbre and never the level: built, for the guitar, the
+  harp and the piano ([articulation](articulation.md#emphasis)), their response a
+  guess. Open: fitting it to recordings of one string plucked at several
+  strengths; the other instruments; runs; the tightness of a strum. It
   stays separate from the chord's [accent](articulation.md#accents) in
   dB, which is gain alone; a caller that wants a stressed beat combines
   the two.

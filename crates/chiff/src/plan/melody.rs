@@ -2,7 +2,7 @@
 
 use crate::error::Error;
 use crate::instrument::organ::{self, Organ};
-use crate::instrument::{Instrument, InstrumentKind, Phone, Piano, Voice, clarinet, flute, voice};
+use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flute, voice};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
 use crate::plan::expression::{self, PHRASE_GAP, Part, Phrasing};
@@ -32,10 +32,10 @@ pub(crate) struct LetGo {
 }
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, phone if not its voice's own, seed, linear
-/// gain, its accent's linear gain and its metric weight, if it has one; the
-/// number its chance variation is drawn from, how hard it is struck and
-/// to when the pedal holds it, where they are set.
+/// written key, times, join, phone if not its voice's own, seed, emphasis,
+/// linear gain, its accent's linear gain and its metric weight, if it has
+/// one; the number its chance variation is drawn from, and to when the
+/// pedal holds it, if it does.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -45,11 +45,11 @@ pub(crate) struct MelodyEvent {
     pub(crate) join: Join,
     pub(crate) phone: Option<Phone>,
     pub(crate) seed: u64,
+    pub(crate) emphasis: f64,
     pub(crate) gain: f64,
     pub(crate) accent: f64,
     pub(crate) weight: Option<f64>,
     pub(crate) chance: u64,
-    pub(crate) emphasis: Option<f64>,
     pub(crate) rings: Option<Micros>,
 }
 
@@ -93,7 +93,7 @@ pub(crate) fn shape(notes: &mut [MelodyEvent]) {
         let db = phrasing.level_db(note.start, note.key, Part::Melody, note.chance);
         note.accent *= from_db(db);
         let level = note.gain * note.accent;
-        note.emphasis = Some(expression::emphasis(power_db(level * level)));
+        note.emphasis = expression::emphasis(power_db(level * level), note.emphasis);
     }
 }
 
@@ -415,11 +415,9 @@ fn one_by_one(
     } else {
         usize::try_from(sample_at(release(kind), rate)).unwrap_or(usize::MAX)
     };
-    let player = match note.emphasis {
-        Some(emphasis) => Instrument::Piano(Piano::default().emphasis(emphasis)),
-        None => instrument.clone(),
-    };
-    let sound = Note::new(player, note.hz, render_length(kind, held)).seed(note.seed);
+    let sound = Note::new(instrument.clone(), note.hz, render_length(kind, held))
+        .seed(note.seed)
+        .emphasis(note.emphasis);
     (
         Clip::new(Sound::Note(sound), rate),
         Placement {
