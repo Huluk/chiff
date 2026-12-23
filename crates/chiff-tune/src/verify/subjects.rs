@@ -3,9 +3,9 @@
 use std::ops::RangeInclusive;
 
 use chiff::{
-    Clarinet, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord,
-    Instrument, Micros, Phone, Piano, PlainTone, Singer, Voice, VoiceBlend, VoiceType, Vowel,
-    VowelSet,
+    Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
+    GuitarStrings, Harp, Harpsichord, Instrument, Micros, Phone, Piano, PlainTone, Singer, Voice,
+    VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 use super::Settings;
@@ -214,12 +214,7 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
         })
         .into(),
         "flute" => flutes(step),
-        "clarinet" => vec![played(
-            name,
-            Instrument::Clarinet(Clarinet::default()),
-            CHECKED,
-            step,
-        )],
+        "clarinet" => clarinets(step),
         "long" => long(),
         "male" => phones("male", Singer::male(), step),
         "female" => phones("female", Singer::female(), step),
@@ -385,6 +380,20 @@ fn flutes(step: u8) -> Vec<Group> {
         alone("alto flute", FluteKind::Alto, 89),
         alone("concert flute", FluteKind::Concert, 89),
         alone("piccolo", FluteKind::Piccolo, 88),
+    ]
+}
+
+/// The clarinet as fitted, then each kind alone over its range.
+fn clarinets(step: u8) -> Vec<Group> {
+    let clarinet = |name: &str, sound, range| {
+        let clarinet = Clarinet::default().sound(sound);
+        played(name, Instrument::Clarinet(clarinet), range, step)
+    };
+    let alone = |name, kind: ClarinetKind| clarinet(name, ClarinetSound::Only(kind), kind.range());
+    vec![
+        clarinet("clarinet", ClarinetSound::Blend, CHECKED),
+        alone("bass clarinet", ClarinetKind::Bass),
+        alone("B♭ clarinet", ClarinetKind::BFlat),
     ]
 }
 

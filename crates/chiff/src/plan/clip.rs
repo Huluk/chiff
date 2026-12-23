@@ -5,7 +5,8 @@ use core::fmt::{self, Write};
 use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
-    FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, revision,
+    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument,
+    InstrumentKind, Organ, revision,
 };
 use crate::instrument::{flute, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
@@ -307,7 +308,12 @@ fn name(instrument: &Instrument) -> String {
             },
             flute.vibrato.to_bits()
         ),
-        Instrument::Clarinet(_) => "clarinet".into(),
+        Instrument::Clarinet(clarinet) => match clarinet.sound {
+            ClarinetSound::Blend => "clarinet",
+            ClarinetSound::Only(ClarinetKind::Bass) => "clarinet_bass",
+            ClarinetSound::Only(ClarinetKind::BFlat) => "clarinet_b_flat",
+        }
+        .into(),
         Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),
         Instrument::Voice(voice) => voice::id_of(voice),
         Instrument::Claves(_) => "claves".into(),

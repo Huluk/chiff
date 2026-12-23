@@ -1,0 +1,17 @@
+#corpus	iowa-clarinet
+#title	University of Iowa Musical Instrument Samples, clarinets
+#authors	Lawrence Fritts, Electronic Music Studios, University of Iowa
+#year	1998
+#source	https://theremin.music.uiowa.edu/MIS.html
+#licence	free to use without restrictions
+#credit	University of Iowa Musical Instrument Samples, clarinets, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+bassclarinet/BassClarinet.mf.Db2Bb2.aiff	06ae86eb85e7fc8d9a27476f20fadab4bd3dcca86e2b3d5166684911ba9a7a11	4501222	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/bassclarinet/BassClarinet.mf.Db2Bb2.aiff	bass	-	mf 37-46
+bassclarinet/BassClarinet.mf.B2Bb3.aiff	ceae5e94c6794879007fbe367918162ec5ca3f523ea9d6d680f296bfcec75be9	5139830	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/bassclarinet/BassClarinet.mf.B2Bb3.aiff	bass	-	mf 47-58
+bassclarinet/BassClarinet.mf.B3Bb4.aiff	f1a7915b470f909b4df7846fe072abf12e93b518934d903e57229ffeebad91a9	5317124	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/bassclarinet/BassClarinet.mf.B3Bb4.aiff	bass	-	mf 59-70
+bassclarinet/BassClarinet.mf.B4Bb5.aiff	ba206c88ff3175f7ee681d814b15ec7dff420f8d137cbee0be1eeb6d20639dc7	5444388	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/bassclarinet/BassClarinet.mf.B4Bb5.aiff	bass	-	mf 71-82
+Bbclarinet/BbClar.mf.D3B3.aiff	0721e71dc09a96d1bec91f3fac96b6ff128695fa2b2e88f9672ffb7aa262280d	4466206	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.mf.D3B3.aiff	b_flat	-	mf 50-59
+Bbclarinet/BbClar.mf.C4B4.aiff	8067fcdd3270b4f14f3b47f2580967d80bea936eefb72a4821bad575bfa10829	5361928	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.mf.C4B4.aiff	b_flat	-	mf 60-71
+Bbclarinet/BbClar.mf.C5B5.aiff	62980b85c250db3dde3b6786b09efc1c4c3373e36130478c6e01471a6a1640a6	5318512	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.mf.C5B5.aiff	b_flat	-	mf 72-83
+Bbclarinet/BbClar.mf.C6B6.aiff	f6a58f3d1ff17624a27cf8d9706cb8e8aa50abffe6caa6e9bb92b283529c257c	5399438	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.mf.C6B6.aiff	b_flat	-	mf 84-95

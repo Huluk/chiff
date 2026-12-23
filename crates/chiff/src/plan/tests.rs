@@ -3,11 +3,12 @@ use crate::plan::rules::MIN_CLIP;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Flute, FluteKind,
-    FluteSound, Guitar, Harp, Harpsichord, Hit, Instrument, InstrumentKind, Join, Lead, Metronome,
-    Micros, Note, NoteEnd, Onset, Organ, OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run,
-    Session, Singer, Skip, Sound, Spread, Step, Strength, Style, Track, TrackChord, TrackHit,
-    TrackNote, Tuning, TuningTable, Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
+    Accent, Capability, Clarinet, ClarinetKind, ClarinetSound, Claves, DataSet, Direction, Error,
+    Event, Flute, FluteKind, FluteSound, Guitar, Harp, Harpsichord, Hit, Instrument,
+    InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ, OrganTouch, Phone,
+    Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Skip, Sound, Spread, Step, Strength,
+    Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation, Voice,
+    VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -121,6 +122,25 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
             .vibrato(0.25)),
         "k1-flute_piccolo_v3fd0000000000000-r3-48000-n-407b800000000000-s0"
     );
+}
+
+#[test]
+fn ids_the_clarinet_by_its_kind() {
+    let id = |sound| {
+        let track = Track::new(
+            Instrument::Clarinet(Clarinet::default().sound(sound)),
+            Style::Single,
+            vec![note(69, 0, 100)],
+        );
+        session().plan(&track).unwrap().clips()[0].id().to_string()
+    };
+    for (sound, name) in [
+        (ClarinetSound::Blend, "clarinet"),
+        (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
+        (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
+    ] {
+        assert!(id(sound).starts_with(&format!("k1-{name}-r2-")), "{name}");
+    }
 }
 
 /// A voice's take of seed `LATE` starts after 10 ms, before 101 ms.
