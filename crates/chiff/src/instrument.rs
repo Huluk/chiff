@@ -79,7 +79,8 @@ pub enum Capability {
     /// A step joined to the one before without an attack,
     /// [`crate::Join::Slur`].
     Slur,
-    /// A hit of a percussion instrument, [`crate::Sound::Hit`].
+    /// A hit of a percussion instrument, [`crate::Sound::Hit`], or a
+    /// track of them, `Style::Hits`.
     Hit,
     /// A phone of its own on a step of a run, [`crate::StepNote::phone`],
     /// or a note of a track, [`crate::TrackNote::phone`].

@@ -15,7 +15,7 @@ use crate::plan::{Plan, Session};
 use crate::renderer::check_flute;
 use crate::renderer::{Renderer, check_length};
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
+use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::synth::run::whole_seconds;
 use crate::time::{Micros, sample_at};
 
@@ -117,6 +117,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         Style::Melody => Capability::Melody,
         Style::Harmony(_) => Capability::Harmony,
         Style::Strums => Capability::Strums,
+        Style::Hits => Capability::Hit,
     };
     if !instrument.supports(needs) {
         return Err(unsupported(instrument, needs));
@@ -140,7 +141,11 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         if track.style == Style::Single && at > 0 {
             return Err(Error::InvalidEvent { at });
         }
+        if matches!(event, Event::Hit(_)) != (track.style == Style::Hits) {
+            return Err(Error::InvalidEvent { at });
+        }
         let (start, gain_db, weight) = match event {
+            Event::Hit(hit) => (hit.start, hit.gain_db, None),
             Event::Note(note) => (note.start, note.gain_db, note.weight),
             Event::Chord(_) if lined => {
                 return Err(Error::InvalidEvent { at });
@@ -165,6 +170,18 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             _ => release(instrument.kind()),
         };
         match event {
+            Event::Hit(hit) => sounding.push(Sounding {
+                sound: Sound::Hit(
+                    Hit::new(instrument.clone())
+                        .strength(hit.strength)
+                        .seed(seed(&[])),
+                ),
+                start,
+                held: Hit::length_of(instrument)?,
+                gain,
+                fade,
+                key: None,
+            }),
             Event::Note(note) => {
                 let hz = session.hz(note.pitch, at)?;
                 let joined = onset(instrument, note.join);
@@ -370,8 +387,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     }
     for s in sounding {
         let at = sample_at(s.start, rate);
-        // A voice's note is sung for its length and fades itself out.
-        if kind == InstrumentKind::Voice {
+        // A voice's note and a hit are as long as they sound, and fade
+        // themselves out.
+        if kind == InstrumentKind::Voice || matches!(s.sound, Sound::Hit(_)) {
             let left = match cut {
                 Some((end, _)) if at >= end => continue,
                 Some((end, _)) => usize::try_from(end - at).unwrap_or(usize::MAX),
@@ -495,7 +513,7 @@ fn sound_length(sound: &Sound) -> Micros {
         Sound::Note(note) | Sound::Release(note) => note.length,
         Sound::Chord(chord) => chord.length,
         Sound::Run(run) => run_length(run),
-        Sound::Hit(_) => unreachable!("no clip is a hit"),
+        Sound::Hit(hit) => Hit::length_of(&hit.instrument).unwrap_or(Micros(0)),
     }
 }
 

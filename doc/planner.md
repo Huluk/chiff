@@ -76,9 +76,9 @@ retuned.
 
 ## Tracks and styles
 
-A `Track` is one performer's events (`TrackNote`s and `TrackChord`s,
-times in µs, in any order) on one instrument, in one style. This
-version plans four:
+A `Track` is one performer's events (`TrackNote`s, `TrackChord`s and
+`TrackHit`s, times in µs, in any order) on one instrument, in one style.
+This version plans five:
 
 - `Style::Single`: one note or chord on its own (no event: silence).
   A chord sounds as level 1 plays it on the harp and the guitar, and as
@@ -87,6 +87,12 @@ version plans four:
   of the accented pitch.
 - `Style::Strums`: chords as strokes, on the harp and the guitar; a
   note is a stroke of one string.
+- `Style::Hits`: hits of the claves and the metronome (`TrackHit`), plain
+  or accented, each a clip of its own strength, sounding whole over the
+  next; only the track's fade-out cuts one short. A hit in any other
+  style, and a note or a chord in this one, is an `InvalidEvent`. Hits
+  sound at hit loudness ([loudness](concepts.md#loudness)), the track's
+  gain sets them against the notes.
 - `Style::Melody`: notes one after another, in the order they start,
   on the plain tone, the piano, the harp, the harpsichord, the guitar,
   the flute, the clarinet, the organ and the voice (see the rules below).
@@ -134,13 +140,14 @@ without it); a voice's options (its vibrato, singer, phone and
 approach); a harmony's tempo factor; each event in its order in `events`;
 then the track as a whole (the flute's vibrato, the track's gain).
 
-Any track on the claves or the metronome is `Unsupported`, as is
-`Style::Strums` on every instrument but the harp and the guitar. On an organ of `OrganTouch::Articulated` a level-1
-`Sound::Run` is `Unsupported`, a melody and a harmony are not;
-`Style::Single` plans such an organ's note as a plain note.
-`Track::sections` change a harmony and a melody on the organ; the
-weights of chords a harmony alone; a note's weight accents it in a
-melody and a harmony. `Track::tempo_factor`
+Any track on the claves or the metronome but one of `Style::Hits` is
+`Unsupported`, as is one of hits on any other instrument and
+`Style::Strums` on every instrument but the harp and the guitar. On an
+organ of `OrganTouch::Articulated` a level-1 `Sound::Run` is
+`Unsupported`, a melody and a harmony are not; `Style::Single` plans such
+an organ's note as a plain note. `Track::sections` change a harmony and
+a melody on the organ; the weights of chords a harmony alone; a note's
+weight accents it in a melody and a harmony. `Track::tempo_factor`
 is Tontreffer's `tempoFactor`: a harmony's chord window and gaps, in written
 time, are divided by it and rounded to the µs as the app does
 (`InvalidTempoFactor` where it is not finite and above 0); other styles
@@ -148,14 +155,15 @@ ignore it, as they do `TrackNote::hand`.
 
 ## Clips and ids
 
-A clip is a level-1 note or chord, or a voice's legato line, at note
-loudness. Its `ClipId`
+A clip is a level-1 note, chord or hit, or a voice's legato line, at its
+level-1 loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's strings and
 attack, the flute's kind and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
-chord's accent, direction and spread, and the seed where the model uses
-one (not on the plain tone or the harp), and a note's tongued onset
+chord's accent, direction and spread, a hit's strength (`hit`,
+`hit-acc`), and the seed where the model uses one (not on the plain tone,
+the harp or the metronome), and a note's tongued onset
 (none at an attack fraction of 1, which sounds as `Onset::Natural`)
 and, for the start alone of a tongued note in a melody, `start`. On the
 organ, whose every sample depends on its length from the start, the id
@@ -203,7 +211,7 @@ coda longer than held, faded by the clip's own fade-out alone, not by
 the release; a note held over 20 s is `InvalidLength` at its event.
 
 `Clip::keep` marks the clips worth keeping: notes of the piano, the
-harpsichord and the flute, and a voice's note alone, not its lines.
+harpsichord and the flute, hits, and a voice's note alone, not its lines.
 
 ### Longer renders of an id
 

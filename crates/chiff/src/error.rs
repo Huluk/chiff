@@ -100,7 +100,8 @@ pub enum Error {
     InvalidWeight { weight: f64, at: usize },
     /// An event the track's style does not take: more than one event
     /// in [`crate::Style::Single`]; a chord in a melody, or a note of a
-    /// melody that starts before the one before it ends.
+    /// melody that starts before the one before it ends; a hit in any
+    /// style but [`crate::Style::Hits`], or anything else in that one.
     InvalidEvent { at: usize },
     /// A track's tempo factor not finite or not above 0, in a style that
     /// uses it ([`crate::Style::Harmony`]).

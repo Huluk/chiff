@@ -6,12 +6,13 @@
 
 use chiff::{
     Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Pitch, Session, Style, Track,
-    TrackChord, TrackNote, Tuning, TuningTable, Variation,
+    TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
 };
 use serde::Deserialize;
 
 use super::{
-    AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson, narrow,
+    AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
+    StrengthJson, narrow,
 };
 
 #[derive(Deserialize)]
@@ -115,6 +116,7 @@ enum StyleJson {
     Melody,
     Harmony(HarmonyJson),
     Strums,
+    Hits,
 }
 
 #[derive(Deserialize)]
@@ -159,6 +161,17 @@ struct ExactJson {
 enum EventJson {
     Note(NoteEventJson),
     Chord(ChordEventJson),
+    Hit(HitEventJson),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HitEventJson {
+    start: i64,
+    #[serde(default)]
+    strength: StrengthJson,
+    #[serde(default)]
+    gain_db: f64,
 }
 
 #[derive(Deserialize)]
@@ -227,6 +240,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         StyleJson::Single => Style::Single,
         StyleJson::Melody => Style::Melody,
         StyleJson::Strums => Style::Strums,
+        StyleJson::Hits => Style::Hits,
         StyleJson::Harmony(harmony) => Style::Harmony(match harmony.lead {
             LeadJson::Highest => Lead::Highest,
             LeadJson::NoLead => Lead::None,
@@ -300,6 +314,11 @@ impl EventJson {
                     None => built,
                 })
             }
+            EventJson::Hit(hit) => Event::Hit(
+                TrackHit::new(Micros(hit.start))
+                    .strength(hit.strength.into())
+                    .gain_db(hit.gain_db),
+            ),
             EventJson::Chord(chord) => {
                 let pitches = chord
                     .pitches
@@ -446,6 +465,23 @@ mod tests {
                 ),
             ),
             (
+                r#"{"instrument": {"claves": {}}, "style": "hits", "events": [
+                    {"hit": {"start": 0, "strength": "accented", "gain_db": -3}},
+                    {"hit": {"start": 500000}}]}"#,
+                Track::new(
+                    Instrument::Claves(chiff::Claves::default()),
+                    Style::Hits,
+                    vec![
+                        Event::Hit(
+                            TrackHit::new(Micros(0))
+                                .strength(chiff::Strength::Accented)
+                                .gain_db(-3.0),
+                        ),
+                        Event::Hit(TrackHit::new(Micros(500_000))),
+                    ],
+                ),
+            ),
+            (
                 r#"{"instrument": {"plain_tone": {}}, "style": {"harmony": {"lead": "none"}},
                     "events": []}"#,
                 Track::new(
@@ -490,6 +526,8 @@ mod tests {
             (r#"{"instrument": {"harp": {}}, "style": "arpeggio", "events": []}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "tempo": 1}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "note_end": null}"#.to_owned(), None),
+            (track(r#"{"hit": {"start": 0, "length": 1}}"#), None),
+            (track(r#"{"hit": {"start": 0, "strength": null}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 60}, "start": 0}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 1.5}, "start": 0, "length": 1}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 60}, "start": 0, "length": 1, "hand": "left"}}"#), None),

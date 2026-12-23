@@ -349,7 +349,7 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null,
               "note_end"?: "fade" | "release" = "fade"}
-style      = "single" | "melody" | "strums"
+style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
 event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
@@ -363,6 +363,8 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                         "accent"?: accent | null = null,
                         "direction"?: direction = "rising",
                         "spread"?: spread = "natural"}}
+           | {"hit": {"start": micros, "strength"?: strength = "plain",
+                      "gain_db"?: number = 0}}
 pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}
 
 plans      = [plan, ...]

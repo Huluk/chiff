@@ -24,7 +24,7 @@ pub use clip::{Clip, ClipId};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub use session::Session;
 pub use track::{
-    Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackNote, Variation,
+    Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackHit, TrackNote, Variation,
 };
 pub use tuning::{Tuning, TuningTable};
 

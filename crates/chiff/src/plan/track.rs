@@ -1,7 +1,7 @@
 //! What a caller plans: tracks of events, in styles.
 
 use crate::instrument::{Instrument, Phone};
-use crate::sound::{Accent, Direction, Join, Spread};
+use crate::sound::{Accent, Direction, Join, Spread, Strength};
 use crate::time::Micros;
 
 /// A pitch at level 2.
@@ -171,6 +171,10 @@ pub enum Style {
     /// Chords as strokes: the guitar's strum, the harp's roll; a note is a
     /// stroke of one string.
     Strums,
+    /// Hits of the percussion ([`crate::Capability::Hit`]), each
+    /// ([`TrackHit`]) sounding whole, over the next where they overlap;
+    /// only the track's fade-out cuts one short.
+    Hits,
 }
 
 /// Which note of a chord in [`Style::Harmony`] leads: plays as a note
@@ -208,6 +212,8 @@ pub enum Hand {
 pub enum Event {
     Note(TrackNote),
     Chord(TrackChord),
+    /// Of [`Style::Hits`], which takes no other.
+    Hit(TrackHit),
 }
 
 /// A note of a track.
@@ -353,6 +359,38 @@ impl TrackChord {
     }
 }
 
+/// A hit of a track, as level 1's [`crate::Hit`]: at hit loudness, as long
+/// as the instrument's hit.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrackHit {
+    /// At least 0.
+    pub start: Micros,
+    pub strength: Strength,
+    /// Finite and at most 48 dB.
+    pub gain_db: f64,
+}
+
+impl TrackHit {
+    /// A plain hit at `start`, at 0 dB.
+    pub fn new(start: Micros) -> TrackHit {
+        TrackHit {
+            start,
+            strength: Strength::Plain,
+            gain_db: 0.0,
+        }
+    }
+
+    pub fn strength(self, strength: Strength) -> TrackHit {
+        TrackHit { strength, ..self }
+    }
+
+    /// Finite and at most 48 dB.
+    pub fn gain_db(self, gain_db: f64) -> TrackHit {
+        TrackHit { gain_db, ..self }
+    }
+}
+
 /// Which seed each sound of a track gets.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -363,6 +401,6 @@ pub enum Variation {
     /// Each sound its own seed, from the track's seed, its start and its
     /// pitch alone (not its place in `events`): every note differs, and
     /// each is a clip of its own, except on the instruments that ignore the
-    /// seed (the plain tone, the harp).
+    /// seed (the plain tone, the harp, the metronome).
     PerSound,
 }

@@ -8,15 +8,15 @@ use crate::instrument::{
 };
 use crate::instrument::{flute, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
-use crate::sound::{Direction, Note, Onset, Run, Sound, Spread, Step};
+use crate::sound::{Direction, Hit, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
 /// A clip is a rendered sound (not clipping, the distortion): one level-1
-/// sound a plan needs, rendered whole at note loudness, as long as the
-/// plan's longest use of it needs: its placements cut and fade it where
-/// each note ends. `Clone + Send + Sync`: clips go to render threads, each
-/// with its own [`Renderer`].
+/// sound a plan needs, rendered whole at its level-1 loudness, as long as
+/// the plan's longest use of it needs: its placements cut and fade it
+/// where each note ends. `Clone + Send + Sync`: clips go to render
+/// threads, each with its own [`Renderer`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clip {
     id: ClipId,
@@ -74,16 +74,17 @@ impl Clip {
     /// seldom repeated (chords, strokes, releases, a voice's lines, notes of
     /// the plain tone, the harp, the guitar, the clarinet and the organ).
     pub fn keep(&self) -> bool {
-        matches!(
-            &self.sound,
-            Sound::Note(note) if matches!(
+        match &self.sound {
+            Sound::Hit(_) => true,
+            Sound::Note(note) => matches!(
                 note.instrument.kind(),
                 InstrumentKind::Piano
                     | InstrumentKind::Harpsichord
                     | InstrumentKind::Flute
                     | InstrumentKind::Voice
-            )
-        )
+            ),
+            _ => false,
+        }
     }
 
     pub(crate) fn sound(&self) -> &Sound {
@@ -99,8 +100,8 @@ impl Clip {
             Sound::Chord(chord) if chord.length < length => {
                 Sound::Chord(crate::Chord { length, ..chord })
             }
-            // A release is as long as its instrument's, a voice's line as
-            // its id says.
+            // A release and a hit are as long as their instrument's, a
+            // voice's line as its id says.
             sound => sound,
         };
         Clip::of(sound, self.start_only, self.sample_rate)
@@ -146,7 +147,7 @@ impl ClipId {
     /// how long a note let go was held, a note's tongued onset (none at a
     /// fraction of 1, as `Natural`) and whether it is the start alone, an organ note's key (clamped to the
     /// compass, as the organ reads it) and length, a chord's accent,
-    /// direction and spread, and the seed where the model uses it; fields
+    /// direction and spread, a hit's strength, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, start_only: bool, sample_rate: u32) -> ClipId {
         let instrument = match sound {
@@ -154,7 +155,7 @@ impl ClipId {
             Sound::Release(note) => &note.instrument,
             Sound::Chord(chord) => &chord.instrument,
             Sound::Run(run) => &run.instrument,
-            Sound::Hit(_) => unreachable!("no clip is a hit"),
+            Sound::Hit(hit) => &hit.instrument,
         };
         let mut id = format!(
             "{ID_FORMAT}-{}-r{}-{sample_rate}",
@@ -225,7 +226,13 @@ impl ClipId {
                 }
                 chord.seed
             }
-            Sound::Hit(_) => unreachable!("no clip is a hit"),
+            Sound::Hit(hit) => {
+                id.push_str(match hit.strength {
+                    Strength::Plain => "-hit",
+                    Strength::Accented => "-hit-acc",
+                });
+                hit.seed
+            }
         };
         if uses_seed(instrument.kind()) {
             let _ = write!(id, "-s{seed}");
@@ -307,7 +314,10 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
             };
             return samples_for(length, sample_rate).max(0) as usize;
         }
-        Sound::Hit(_) => unreachable!("no clip is a hit"),
+        Sound::Hit(hit) => (
+            hit.instrument.kind(),
+            Hit::length_of(&hit.instrument).unwrap_or(Micros(0)),
+        ),
     };
     let samples = match kind {
         InstrumentKind::Piano

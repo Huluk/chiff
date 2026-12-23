@@ -5,8 +5,8 @@
 `crates/chiff/src/instrument/metronome/`, on the hits of `synth/`. Not
 in the first version ([roadmap](../roadmap.md#later-versions)).
 
-- **Plays**: hits (`Sound::Hit`), plain or accented. No notes, runs or
-  chords.
+- **Plays**: hits (`Sound::Hit`), plain or accented, and tracks of them
+  (`Style::Hits`). No notes, runs or chords.
 - **Options**: none.
 - **Length**: 30 ms, whatever the strength (`Hit::length_of`), faded
   out over its last 10 ms.

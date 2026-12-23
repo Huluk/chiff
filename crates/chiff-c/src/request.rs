@@ -489,10 +489,7 @@ impl TryFrom<SoundJson> for Sound {
             }
             SoundJson::Hit(hit) => Sound::Hit(
                 Hit::new(hit.instrument.into())
-                    .strength(match hit.strength {
-                        StrengthJson::Plain => Strength::Plain,
-                        StrengthJson::Accented => Strength::Accented,
-                    })
+                    .strength(hit.strength.into())
                     .seed(hit.seed),
             ),
         })
@@ -537,6 +534,15 @@ impl From<JoinJson> for Join {
             JoinJson::Auto => Join::Auto,
             JoinJson::Slur => Join::Slur,
             JoinJson::Onset(onset) => Join::Onset(onset.into()),
+        }
+    }
+}
+
+impl From<StrengthJson> for Strength {
+    fn from(strength: StrengthJson) -> Strength {
+        match strength {
+            StrengthJson::Plain => Strength::Plain,
+            StrengthJson::Accented => Strength::Accented,
         }
     }
 }

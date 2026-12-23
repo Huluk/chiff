@@ -212,8 +212,8 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - `Slur`: a slur on an instrument without slurs, e.g. the organ, or onto
   the same pitch, after a rest or on the first note of a run
   ([slurs](articulation.md#slurs-and-attacks));
-- `Hit`: a hit on a pitched instrument, e.g. the piano, and
-  `Hit::length_of` of one;
+- `Hit`: a hit or a track of `Style::Hits` on a pitched instrument, e.g.
+  the piano, and `Hit::length_of` of one;
 - `Phone`: a phone on a run's step (`StepNote::phone`) or a track's
   note (`TrackNote::phone`) of an instrument other than the voice, and
   for now `Phone::Hum` on a voice's step, or a vowel on a step of a
@@ -234,7 +234,7 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - in a track, `Slur`, `Tongued` and `Run` for a note's join other than
   `Join::Auto` (`Join::Onset(Onset::Natural)` gives `Run`, but on the
   organ, which plays it as `Auto`); a track on the claves or
-  the metronome gives its style's: `Note` (for `Single`),
+  the metronome of a style but `Hits` gives its style's: `Note` (for `Single`),
   `Strums`, `Melody` or `Harmony`.
 
 `Instrument::supports` tells beforehand, except for the two on a voice's
@@ -277,6 +277,7 @@ code and its place.
 - `InvalidWeight { weight, at }`: a metric weight outside 0 to 1.
 - `InvalidEvent { at }`: an event the style does not take: a second
   event in `Single`; a chord in a melody; a note of a melody that
-  starts before the one before it (by start) ends.
+  starts before the one before it (by start) ends; a hit in any style but
+  `Hits`, or anything else in that one.
 - `InvalidTempoFactor { tempo_factor }`: a harmony's
   `Track::tempo_factor` not finite or not above 0.
