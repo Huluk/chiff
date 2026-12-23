@@ -303,7 +303,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         held: chord.length,
                         gain,
                         fade,
-                        key: None,
+                        key: chord.pitches.first().map(|&pitch| key_of(pitch)),
                     });
                 } else {
                     let notes = block(&checker, instrument, chord, &hz, seed, at)?;
@@ -567,7 +567,8 @@ fn with_length(sound: Sound, length: Micros) -> Sound {
     }
 }
 
-/// A chord of `instrument` at `hz` as level 1 plays it, held `chord.length`.
+/// A chord of `instrument` at `hz` as level 1 plays it, held
+/// `chord.length`, the organ's on its written keys.
 fn stroke(instrument: &Instrument, chord: &TrackChord, hz: Vec<f64>, seed: u64) -> Sound {
     let mut sound = Chord::new(instrument.clone(), hz, chord.length)
         .direction(chord.direction)
@@ -576,6 +577,9 @@ fn stroke(instrument: &Instrument, chord: &TrackChord, hz: Vec<f64>, seed: u64) 
         .seed(seed);
     if let Some(accent) = &chord.accent {
         sound = sound.accent(accent.clone());
+    }
+    if instrument.kind() == InstrumentKind::Organ {
+        sound.keys = chord.pitches.iter().map(|&pitch| key_of(pitch)).collect();
     }
     Sound::Chord(sound)
 }

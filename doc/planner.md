@@ -83,10 +83,13 @@ A `Track` is one performer's events (`TrackNote`s, `TrackChord`s and
 This version plans five:
 
 - `Style::Single`: one note or chord on its own (no event: silence).
-  A chord sounds as level 1 plays it on the harp and the guitar, and as
+  A chord sounds as level 1 plays it where the instrument has chords (the
+  harp, the guitar, the piano, the harpsichord, the organ): one clip, as
+  loud as one note. On the plain tone, the flute and the clarinet it is
   notes struck together (or at the offsets of `Spread::Offsets`, each
-  held to the chord's end) elsewhere, an accent's boost on every note
-  of the accented pitch.
+  held to the chord's end), each as loud as alone, so the chord is louder
+  the more notes it has; an accent's boost is on every note of the
+  accented pitch.
 - `Style::Strums`: chords as strokes, on the harp and the guitar; a
   note is a stroke of one string.
 - `Style::Hits`: hits of the claves and the metronome (`TrackHit`), plain
@@ -178,7 +181,8 @@ the harp or the metronome), and a note's tongued onset
 and, for the start alone of a tongued note in a melody, `start`. On the
 organ, whose every sample depends on its length from the start, the id
 also holds the registration (its stops as bits), the note's key
-(clamped to F1 to C7, as the organ reads it) and its length to render
+(clamped to F1 to C7, as the organ reads it) or those of a chord
+(`-k60_67`) and its length to render
 (`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
 the same length; `touch` changes no note and is not in it. So does a
 voice's: its base, what its singer and its options change of the
@@ -235,7 +239,7 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Instrument | Holds for renders from |
 |---|---|
 | Flute | every length within its range |
-| Piano, guitar (steel and nylon, notes and chords), harpsichord | 480 ms (one nylon chord at 41 Hz: 538 ms) |
+| Piano, guitar (steel and nylon), harpsichord, notes and chords | 480 ms (one nylon chord at 41 Hz: 538 ms) |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
 | Organ, voice | not applicable: the id holds the length |
@@ -250,8 +254,12 @@ plain tone and the clarinet, whose levels are measured over their
 whole render; they are rendered for their own length. Below its range
 (under 65 Hz) the flute's renders differ at every length measured (up
 to −29 dBFS at 800 ms).
+A chord with offsets of its own whose last note starts late (measured
+with 150 ms between notes) can differ too, up to −18 dBFS, as its loudest
+400 ms may end past the shorter render.
 `renders_of_an_id_agree_up_to_the_shorter_coda` checks 580 ms of each
-instrument (the flute also tongued) against 1.6 s, at 82.4 and 110 Hz
+instrument (the flute also tongued, and a chord where it has them)
+against 1.6 s, at 82.4 and 110 Hz
 at 48 kHz and 440 Hz at 44.1 kHz, not the whole table.
 
 ## Placements and the mix
@@ -456,6 +464,9 @@ crossfade and the mix formula stays as it is.
   of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
   for its kind and the time held (`-l400000`): notes of one pitch and
   seed held for as many samples share it. `Clip::keep` is false for it.
+- A chord alone is let go as a whole: one held clip and one release, all
+  its notes' releases at the chord's level, with `crel` and the samples
+  held (`-crel24000`) for its kind.
 - The placements are in the order they are mixed, by `at`: a release
   comes after the notes that start before it. One placement a note, as
   for a song's loudness, are those with `release` false.

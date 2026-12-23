@@ -7,8 +7,8 @@ force on the bridge drives a soundboard. Model:
 `crates/chiff/src/instrument/piano/`, on the modal string of `synth/`.
 
 - **Plays**: notes, each with its own attack, and their
-  [releases](#release). No runs, chords or
-  tonguing.
+  [releases](#release); [chords](../articulation.md#chords), their keys
+  struck together. No runs or tonguing.
 - **Options**: none. How hard a key is played is the note's
   [emphasis](../articulation.md#emphasis): the hammer strikes at 3 m/s at
   0, Tontreffer's default, 1 m/s at -1 and 6 m/s at 1, by equal ratios

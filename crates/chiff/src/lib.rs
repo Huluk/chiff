@@ -1,5 +1,6 @@
 //! Instrument and voice synthesis. In development.
 
+mod chord;
 mod error;
 #[cfg(test)]
 mod fixtures;
