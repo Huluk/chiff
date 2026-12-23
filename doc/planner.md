@@ -136,7 +136,7 @@ note, is how strongly a note is played, heard in its timbre alone
 ([emphasis](articulation.md#emphasis)): level 1's, carried in every style
 but `Style::Hits`, in a harmony with each note of a chord. It changes
 neither gain nor timing, and is apart from the weight. Notes of other
-emphases are other clips.
+emphases are other clips. For now every instrument refuses any but 0.
 
 On the organ, each note is played on its written key (`Note::key`):
 `Pitch::Key(k)` on k, `Pitch::Exact` on its key whatever its cents.

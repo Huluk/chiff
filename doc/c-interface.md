@@ -246,8 +246,9 @@ key        = an integer from 0 to 127
 - A note's `emphasis` is `Note::emphasis`, a chord's `Chord::emphasis`,
   one per note or none ([emphasis](articulation.md#emphasis)). Outside −1
   to 1, or not one per note, it is read, and refused when rendering
-  (`CHIFF_ERROR_INVALID_EMPHASIS`); any but 0 on an instrument without it
-  is `CHIFF_ERROR_UNSUPPORTED`. It does not take `null`.
+  (`CHIFF_ERROR_INVALID_EMPHASIS`); any other but 0 is
+  `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now every
+  one. It does not take `null`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a

@@ -97,8 +97,8 @@ pub enum Capability {
     /// asks for it by [`crate::NoteEnd::Release`].
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
-    /// and each note of a chord, [`crate::Chord::emphasis`], where the
-    /// instrument plays chords.
+    /// and each note of a chord, [`crate::Chord::emphasis`]. No instrument
+    /// has it yet.
     Emphasis,
 }
 
@@ -400,7 +400,6 @@ impl Instrument {
                     | Capability::Strums
                     | Capability::Melody
                     | Capability::Harmony
-                    | Capability::Emphasis
             ) | (
                 InstrumentKind::Flute | InstrumentKind::Clarinet,
                 Capability::Note
@@ -521,7 +520,8 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord => harp || guitar || organ || keyboard,
-                    Capability::Strums | Capability::Emphasis => harp || guitar,
+                    Capability::Strums => harp || guitar,
+                    Capability::Emphasis => false,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,

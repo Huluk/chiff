@@ -40,12 +40,11 @@ error returned:
    hum, or a vowel while the voice hums, is `Unsupported { .., Phone }`,
    another vowel `InvalidVowel` with `at`), then the run as below.
 5. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
-   then an emphasis other than 0 (`Unsupported { .., Emphasis }`), then
-   its pitch, its key, its length, its attack fraction, its emphasis
-   (`InvalidEmphasis`).
+   then its pitch, its key, its length, its attack fraction, its emphasis
+   (`InvalidEmphasis`, then `Unsupported { .., Emphasis }`).
 6. A chord: each pitch in the order of `hz`, then its length, its
-   accent (index, then boost), its emphasis (supported, one per note,
-   each in range), its spread.
+   accent (index, then boost), its emphasis (one per note, each in
+   range, then supported), its spread.
 7. A run: each step in turn, a note's pitch, its key, its length, its phone
    off a voice (`Unsupported { .., Phone }`), then its onset
    (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
@@ -237,8 +236,8 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   for now `Phone::Hum` on a voice's step, or a vowel on a step of a
   voice that hums; in a melody the same but for a phone that is the
   voice's own;
-- `Emphasis`: an emphasis other than 0 on an instrument without one, for
-  now any but the guitar and the harp;
+- `Emphasis`: a valid emphasis other than 0 on an instrument without one,
+  for now every instrument ([emphasis](articulation.md#emphasis));
 - `Release`: a `Sound::Release` on an instrument without one, for now
   any but the harpsichord and the piano (a track of `NoteEnd::Release` is not refused:
   its notes fade there).

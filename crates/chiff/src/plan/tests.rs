@@ -3,12 +3,12 @@ use crate::plan::rules::MIN_CLIP;
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Clarinet, ClarinetKind, ClarinetSound, Claves, DataSet, Direction, Error,
-    Event, Flute, FluteKind, FluteSound, Guitar, Harp, Harpsichord, Hit, Instrument,
-    InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ, OrganTouch, Phone,
-    Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Skip, Sound, Spread, Step, Strength,
-    Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation, Voice,
-    VoiceBlend, Vowel, VowelFormants, VowelSet,
+    Accent, Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Clip, DataSet,
+    Direction, Error, Event, Flute, FluteKind, FluteSound, Guitar, Harp, Harpsichord, Hit,
+    Instrument, InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ,
+    OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Skip, Sound,
+    Spread, Step, Strength, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable,
+    Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -365,12 +365,12 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-clarinet-r2-48000-n-{}-s0", bits(64)),
+                format!("k1-clarinet-r3-48000-n-{}-s0", bits(64)),
                 4_800,
                 48_000
             ),
             (
-                format!("k1-clarinet-r2-48000-n-{}-s0", bits(60)),
+                format!("k1-clarinet-r3-48000-n-{}-s0", bits(60)),
                 19_200,
                 33_600
             ),
@@ -1984,104 +1984,92 @@ fn takes_hits_in_their_style_alone() {
     );
 }
 
-/// The clips' sounds of `track`, the emphasis of each note or chord, in the
-/// order of the placements.
-fn emphases(track: &Track) -> Vec<Vec<f64>> {
-    let plan = session().plan(track).unwrap();
-    plan.placements()
-        .iter()
-        .map(|p| match plan.clips()[p.clip].sound() {
-            Sound::Note(note) => vec![note.emphasis],
-            Sound::Chord(chord) => chord.emphasis.clone(),
-            other => panic!("{other:?}"),
-        })
-        .collect()
-}
-
-#[test]
-fn carries_the_emphasis_of_each_note_in_every_style() {
-    let played = |key, start, emphasis| {
-        Event::Note(TrackNote::new(Pitch::Key(key), ms(start), ms(200)).emphasis(emphasis))
-    };
-    // The same key at two emphases: two clips; a third time as before: one
-    // of them again.
-    let line = vec![
-        played(60, 0, -0.5),
-        played(60, 300, 1.0),
-        played(60, 600, -0.5),
-    ];
-    for (style, clips) in [
-        (Style::Melody, 2),
-        (Style::Harmony(Lead::Highest), 2),
-        (Style::Strums, 2),
-    ] {
-        let track = Track::new(guitar(), style.clone(), line.clone());
-        assert_eq!(
-            emphases(&track),
-            [vec![-0.5], vec![1.0], vec![-0.5]],
-            "{style:?}"
-        );
-        let plan = session().plan(&track).unwrap();
-        assert_eq!(plan.clips().len(), clips, "{style:?}");
-    }
-    let strum = Event::Chord(chord(&[60, 64], 0, 500).emphasis(vec![0.25, -1.0]));
-    for style in [Style::Single, Style::Strums] {
-        let track = Track::new(guitar(), style, vec![strum.clone()]);
-        assert_eq!(emphases(&track), [vec![0.25, -1.0]]);
-    }
-    let track = Track::new(guitar(), Style::Harmony(Lead::Highest), vec![strum]);
-    assert_eq!(emphases(&track), [vec![0.25], vec![-1.0]]);
-}
-
 #[test]
 fn ids_an_emphasis_only_where_there_is_one() {
-    let id = |emphasis: f64| {
-        let event =
-            Event::Note(TrackNote::new(Pitch::Key(60), Micros(0), ms(500)).emphasis(emphasis));
-        let track = Track::new(guitar(), Style::Single, vec![event]);
-        let plan = session().plan(&track).unwrap();
-        plan.clips()[0].id().to_string()
-    };
-    let plain = format!("k1-guitar_steel-r1-48000-n-{}-s0", bits(60));
-    assert_eq!(id(0.0), plain);
-    assert_eq!(id(-0.0), plain);
-    let strong = format!(
-        "k1-guitar_steel-r1-48000-n-{}-e3fe0000000000000-s0",
-        bits(60)
+    let hz = vec![220.0, 440.0];
+    let id = |sound| Clip::new(sound, 48_000).id().to_string();
+    let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
+    let plain = "k1-guitar_steel-r1-48000-n-407b800000000000-s0";
+    assert_eq!(id(Sound::Note(note(0.0))), plain);
+    assert_eq!(id(Sound::Note(note(-0.0))), plain);
+    assert_eq!(
+        id(Sound::Note(note(0.5))),
+        "k1-guitar_steel-r1-48000-n-407b800000000000-e3fe0000000000000-s0"
     );
-    assert_eq!(id(0.5), strong);
+    let chord = |emphasis| {
+        let chord = Chord::new(guitar(), hz.clone(), ms(500));
+        id(Sound::Chord(chord.emphasis(emphasis)))
+    };
+    assert_eq!(chord(vec![0.0, -0.0]), chord(vec![]));
+    assert!(chord(vec![0.0, 0.5]).contains("-e0000000000000000_3fe0000000000000-"));
+    let release = |emphasis| {
+        let note = Note::new(piano(), 440.0, ms(500)).emphasis(emphasis);
+        id(Sound::Release(note))
+    };
+    assert_eq!(release(-0.0), release(0.0));
+    assert!(release(0.5).contains("-e3fe0000000000000-"));
 }
 
 #[test]
 fn refuses_an_emphasis_at_its_event() {
-    let bad = |emphasis: Vec<f64>| Event::Chord(chord(&[60, 64], 400, 100).emphasis(emphasis));
     let refused = |instrument, style, event| {
         let track = Track::new(instrument, style, vec![note(60, 0, 100), event]);
         session().plan(&track).unwrap_err()
     };
-    for style in [Style::Strums, Style::Harmony(Lead::None)] {
-        for emphasis in [vec![0.0, 1.5], vec![0.5], vec![0.0, f64::NAN]] {
+    let single = |event| {
+        let track = Track::new(guitar(), Style::Single, vec![event]);
+        session().plan(&track).unwrap_err()
+    };
+    let unsupported = |instrument| Error::Unsupported {
+        instrument,
+        what: Capability::Emphasis,
+    };
+    let bad = |emphasis: Vec<f64>| Event::Chord(chord(&[60, 64], 400, 100).emphasis(emphasis));
+    let played =
+        |emphasis| Event::Note(TrackNote::new(Pitch::Key(60), ms(100), ms(100)).emphasis(emphasis));
+    // Out of range or not one per note, before what is not supported.
+    for emphasis in [vec![0.5, 1.5], vec![0.5], vec![0.0, f64::NAN]] {
+        for style in [Style::Strums, Style::Harmony(Lead::None)] {
             assert_eq!(
-                refused(guitar(), style.clone(), bad(emphasis)),
+                refused(guitar(), style, bad(emphasis.clone())),
                 Error::InvalidEmphasis { at: Some(1) }
             );
         }
+        assert_eq!(
+            single(bad(emphasis)),
+            Error::InvalidEmphasis { at: Some(0) }
+        );
     }
-    let harpsichord_chord = refused(
-        harpsichord(),
-        Style::Harmony(Lead::None),
-        bad(vec![0.5, 0.0]),
+    assert_eq!(
+        single(bad(vec![0.0, 0.5])),
+        unsupported(InstrumentKind::Guitar)
+    );
+    for style in [Style::Melody, Style::Strums, Style::Harmony(Lead::Highest)] {
+        assert_eq!(
+            refused(guitar(), style.clone(), played(-2.0)),
+            Error::InvalidEmphasis { at: Some(1) }
+        );
+        assert_eq!(
+            refused(guitar(), style, played(1.0)),
+            unsupported(InstrumentKind::Guitar)
+        );
+    }
+    assert_eq!(
+        refused(piano(), Style::Harmony(Lead::None), bad(vec![0.5, 0.0])),
+        unsupported(InstrumentKind::Piano)
+    );
+    // A chord struck as notes, on an instrument without level-1 chords.
+    let track = |emphasis| {
+        let flute = Instrument::Flute(Flute::default());
+        session().plan(&Track::new(flute, Style::Single, vec![bad(emphasis)]))
+    };
+    assert_eq!(
+        track(vec![0.5, 2.0]),
+        Err(Error::InvalidEmphasis { at: Some(0) })
     );
     assert_eq!(
-        harpsichord_chord,
-        Error::Unsupported {
-            instrument: InstrumentKind::Harpsichord,
-            what: Capability::Emphasis
-        }
+        track(vec![0.5, 0.0]),
+        Err(unsupported(InstrumentKind::Flute))
     );
-    let line = TrackNote::new(Pitch::Key(60), ms(100), ms(100)).emphasis(-2.0);
-    assert_eq!(
-        refused(guitar(), Style::Melody, Event::Note(line)),
-        Error::InvalidEmphasis { at: Some(1) }
-    );
+    assert_eq!(track(vec![0.0, 0.0]), track(vec![]));
 }

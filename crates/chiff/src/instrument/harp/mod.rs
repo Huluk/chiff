@@ -26,38 +26,28 @@ pub(crate) fn renders(hz: f64, rate: u32) -> bool {
     (1.0..pitch_limit(rate)).contains(&hz) && keeps_a_partial(hz, rate, &HARP_STRINGS)
 }
 
-/// Appends the harp's string at `hz`, `length` long, plucked with
-/// `emphasis`, to `out` at `rate`; returns how many samples it appended.
+/// Appends the harp's string at `hz`, `length` long, to `out` at
+/// `rate`; returns how many samples it appended.
 pub(crate) fn render_note(
     hz: f64,
     length: Micros,
-    emphasis: f64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    render(
-        &[string(hz, Micros(0), 1.0, emphasis)],
-        length,
-        rate,
-        scratch,
-        out,
-    )
+    render(&[string(hz, Micros(0), 1.0)], length, rate, scratch, out)
 }
 
 /// Appends the chord of the strings at `hz`, each starting at its offset
 /// in `starts`, `length` long from the first, to `out` at `rate`; the
 /// strings equal in pitch to the one at `accent`'s index, if given,
-/// plucked `boost_db` stronger, each string with its `emphasis`, 0 where
-/// none is given.
+/// plucked `boost_db` stronger.
 /// The strings sound in pitch order, whatever the order of `hz`.
 /// Returns how many samples it appended.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_chord(
     hz: &[f64],
     starts: &[Micros],
     accent: Option<(usize, f64)>,
-    emphasis: &[f64],
     length: Micros,
     rate: u32,
     scratch: &mut Scratch,
@@ -71,8 +61,7 @@ pub(crate) fn render_chord(
                 Some((index, boost_db)) if hz[i] == hz[index] => from_db(boost_db),
                 _ => 1.0,
             };
-            let emphasis = emphasis.get(i).copied().unwrap_or(0.0);
-            string(hz[i], starts[i], gain, emphasis)
+            string(hz[i], starts[i], gain)
         })
         .collect();
     render(&strings, length, rate, scratch, out)
@@ -120,7 +109,7 @@ fn render(
 /// slips off the finger over [`HARP_RELEASES`], after its touch rustles
 /// 30 dB below it, as the recordings rustle 25–30 dB below their loudest
 /// before the note sets in.
-fn string(hz: f64, start: Micros, gain: f64, emphasis: f64) -> PluckedNote {
+fn string(hz: f64, start: Micros, gain: f64) -> PluckedNote {
     PluckedNote {
         frequency: hz,
         start,
@@ -130,7 +119,6 @@ fn string(hz: f64, start: Micros, gain: f64, emphasis: f64) -> PluckedNote {
             touch_level: 30.0,
             gain,
         },
-        emphasis,
     }
 }
 

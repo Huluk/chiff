@@ -56,13 +56,13 @@ pub struct Note {
     /// Tontreffer sends it.
     pub key: Option<u8>,
     /// How strongly the note is played, heard in its timbre alone: from −1,
-    /// gentle, over 0, the sound as it is, to 1, strong. It changes how
-    /// bright the note is and how sharp it starts, never its loudness: a
-    /// caller that wants a stressed note louder too adds gain of its own.
-    /// On an instrument without it ([`Capability::Emphasis`]) any but 0 is
-    /// [`Error::Unsupported`]; outside −1 to 1, or NaN, it is
-    /// [`Error::InvalidEmphasis`]. How an instrument answers it is not
-    /// fitted to recordings yet and may change.
+    /// the instrument's own pianissimo, over 0, the sound as it is, taken
+    /// as mezzo-forte, to 1, its own fortissimo. It never changes the
+    /// loudness: a caller that wants a stressed note louder too adds gain
+    /// of its own. Outside −1 to 1, or NaN, it is
+    /// [`Error::InvalidEmphasis`]; any but 0 on an instrument without it
+    /// ([`Capability::Emphasis`]), for now every one, is
+    /// [`Error::Unsupported`]. **Unstable** until an instrument has it.
     pub emphasis: f64,
 }
 
