@@ -231,7 +231,7 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
 fn articulation(instrument: &Instrument) -> Option<&'static Articulation> {
     match instrument {
         Instrument::Flute(_) => Some(flute::run::ARTICULATION),
-        Instrument::Clarinet(_) => Some(clarinet::run::ARTICULATION),
+        Instrument::Clarinet(c) => Some(clarinet::run::articulation(c.sound)),
         _ => None,
     }
 }
@@ -266,7 +266,8 @@ impl Rules<'_> {
     fn attack_at(&self, hz: f64) -> Micros {
         match self.setting.instrument {
             Instrument::Flute(f) => flute::attack_at(hz, flute::alone(f.sound)),
-            _ => clarinet::attack_at(hz),
+            Instrument::Clarinet(c) => clarinet::attack_at(hz, c.sound),
+            _ => Micros(0),
         }
     }
 

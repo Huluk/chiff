@@ -126,15 +126,66 @@ pub struct Harp {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Harpsichord {}
 
-/// The clarinet: a B♭ clarinet, a bass clarinet below D3, its breath
-/// heard with it. No options. A note ends at its length, its tone and
-/// breath faded out over the last 60 ms of it; a run ends at its length,
-/// each note fading out over 50 ms where the next step begins, or, before
-/// a slurred note, over the slur's crossfade of 20 ms below A4 and 50 ms
-/// from A4, which ends after that note starts.
+/// The clarinet, its breath heard with it: by default a B♭ clarinet, a
+/// bass clarinet below D3; or the bass or the B♭ clarinet alone. A note
+/// ends at its length, its tone and breath faded out over the last 60 ms
+/// of it; a run ends at its length, each note fading out over 50 ms where
+/// the next step begins, or, before a slurred note, over the slur's
+/// crossfade, which ends after that note starts: 20 ms below A4 and 50 ms
+/// from A4, on the bass clarinet alone from A3.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Clarinet {}
+pub struct Clarinet {
+    /// Which kinds play the notes: by default [`ClarinetSound::Blend`],
+    /// the B♭ clarinet and below D3 the bass clarinet;
+    /// [`ClarinetSound::Only`] plays every note by one kind, whatever its
+    /// pitch. [`ClarinetKind::range`] gives each kind's range as fitted.
+    pub sound: ClarinetSound,
+}
+
+impl Clarinet {
+    /// The notes played as `sound` says: [`ClarinetSound::Blend`], the
+    /// default, by the B♭ clarinet and below D3 the bass clarinet;
+    /// `ClarinetSound::Only(kind)` plays every note by `kind` alone, also
+    /// outside its range as fitted ([`ClarinetKind::range`]).
+    pub fn sound(self, sound: ClarinetSound) -> Clarinet {
+        Clarinet { sound }
+    }
+}
+
+/// Which kinds of clarinet play the notes.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum ClarinetSound {
+    /// The B♭ clarinet from D3 up, the bass clarinet up to G♯2, blended
+    /// between.
+    #[default]
+    Blend,
+    /// Every note played by this kind alone, whatever its pitch.
+    Only(ClarinetKind),
+}
+
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ClarinetKind {
+    Bass,
+    BFlat,
+}
+
+impl ClarinetKind {
+    /// The kind's playing range as fitted, from its lowest to its highest
+    /// note as it sounds, as MIDI note numbers (60 is C4, 69 is A4 =
+    /// 440 Hz): the range of the recordings it was fitted to (University
+    /// of Iowa, mf): the bass clarinet C♯2 to A♯5, the B♭ clarinet D3 to
+    /// B6. A caller choosing a kind per note can test its pitch against
+    /// these.
+    pub fn range(self) -> RangeInclusive<u8> {
+        match self {
+            ClarinetKind::Bass => Key::Cs2.midi()..=Key::As5.midi(),
+            ClarinetKind::BFlat => Key::D3.midi()..=Key::B6.midi(),
+        }
+    }
+}
 
 /// The claves. No options yet. A hit is 250 ms long. The seed varies
 /// the stick's noise; seed 0, the default, is Tontreffer's hit.
@@ -480,7 +531,16 @@ mod tests {
     }
 
     #[test]
+    fn gives_the_clarinet_kinds_ranges_as_fitted() {
+        assert_eq!(ClarinetKind::Bass.range(), 37..=82);
+        assert_eq!(ClarinetKind::BFlat.range(), 50..=95);
+    }
+
+    #[test]
     fn sets_options() {
+        assert_eq!(Clarinet::default().sound, ClarinetSound::Blend);
+        let bass = ClarinetSound::Only(ClarinetKind::Bass);
+        assert_eq!(Clarinet::default().sound(bass).sound, bass);
         assert_eq!(
             (Flute::default().sound, Flute::default().vibrato),
             (FluteSound::Blend, 1.0)

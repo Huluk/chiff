@@ -4,8 +4,9 @@
 //! cargo run -p chiff --example render_wav -- OUT.wav INSTRUMENT [NOTE ...]
 //!
 //! INSTRUMENT: plain, piano, harp, harpsichord, guitar, nylon, flute,
-//! clarinet, male, female (voices), claves, metronome. The organ needs its
-//! data package: see chiff-organ's render_wav example.
+//! clarinet, bass_clarinet, b_flat_clarinet, male, female (voices),
+//! claves, metronome. The organ needs its data package: see
+//! chiff-organ's render_wav example.
 //!
 //! NOTE is `midi:ms`, a chord `midi+midi+...:ms`; on the claves and the
 //! metronome `hit:ms`, a hit and the time to the next. By default C4 E4
@@ -16,9 +17,9 @@
 //! together, each at 1/√n. 100 ms of silence on either side.
 
 use chiff::{
-    Capability, Chord, Clarinet, Claves, Flute, Guitar, GuitarStrings, Harp, Harpsichord, Hit,
-    Instrument, Metronome, Micros, Note, Piano, PlainTone, Renderer, Run, Singer, Sound, Step,
-    Voice,
+    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarStrings,
+    Harp, Harpsichord, Hit, Instrument, Metronome, Micros, Note, Piano, PlainTone, Renderer, Run,
+    Singer, Sound, Step, Voice,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -26,6 +27,7 @@ type Res<T> = Result<T, Box<dyn std::error::Error>>;
 const RATE: u32 = 48_000;
 
 fn instrument(name: &str) -> Res<Instrument> {
+    let only = |kind| Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
     Ok(match name {
         "plain" => Instrument::PlainTone(PlainTone::default()),
         "piano" => Instrument::Piano(Piano::default()),
@@ -35,6 +37,8 @@ fn instrument(name: &str) -> Res<Instrument> {
         "nylon" => Instrument::Guitar(Guitar::default().strings(GuitarStrings::Nylon)),
         "flute" => Instrument::Flute(Flute::default()),
         "clarinet" => Instrument::Clarinet(Clarinet::default()),
+        "bass_clarinet" => only(ClarinetKind::Bass),
+        "b_flat_clarinet" => only(ClarinetKind::BFlat),
         "male" => Instrument::Voice(Voice::new(Singer::male())),
         "female" => Instrument::Voice(Voice::new(Singer::female())),
         "claves" => Instrument::Claves(Claves::default()),

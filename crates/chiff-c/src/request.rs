@@ -9,10 +9,11 @@
 //! left out and take the setter's default. Unknown fields are refused.
 
 use chiff::{
-    Accent, Chord, Clarinet, Claves, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Organ,
-    OrganStop, OrganTouch, Phone, Piano, PlainTone, Registration, Run, Singer, Sound, Spread, Step,
-    Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
+    Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
+    FluteSound, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join,
+    Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PlainTone,
+    Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel,
+    VowelFormants, VowelSet,
 };
 use serde::{Deserialize, Deserializer};
 use std::fmt;
@@ -212,7 +213,7 @@ enum InstrumentJson {
     Harpsichord(Empty),
     Guitar(GuitarJson),
     Flute(FluteJson),
-    Clarinet(Empty),
+    Clarinet(ClarinetJson),
     Organ(OrganJson),
     Claves(Empty),
     Metronome(Empty),
@@ -234,6 +235,28 @@ struct FluteJson {
 
 fn full_vibrato() -> f64 {
     Flute::default().vibrato
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClarinetJson {
+    #[serde(default)]
+    sound: ClarinetSoundJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum ClarinetSoundJson {
+    #[default]
+    Blend,
+    Only(ClarinetKindJson),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ClarinetKindJson {
+    Bass,
+    BFlat,
 }
 
 #[derive(Deserialize, Default)]
@@ -575,7 +598,16 @@ impl From<InstrumentJson> for Instrument {
                 };
                 Instrument::Flute(Flute::default().sound(sound).vibrato(flute.vibrato))
             }
-            InstrumentJson::Clarinet(Empty {}) => Instrument::Clarinet(Clarinet::default()),
+            InstrumentJson::Clarinet(clarinet) => {
+                let sound = match clarinet.sound {
+                    ClarinetSoundJson::Blend => ClarinetSound::Blend,
+                    ClarinetSoundJson::Only(kind) => ClarinetSound::Only(match kind {
+                        ClarinetKindJson::Bass => ClarinetKind::Bass,
+                        ClarinetKindJson::BFlat => ClarinetKind::BFlat,
+                    }),
+                };
+                Instrument::Clarinet(Clarinet::default().sound(sound))
+            }
             InstrumentJson::Organ(organ) => {
                 let stops: Vec<OrganStop> = organ
                     .registration
@@ -871,6 +903,21 @@ mod tests {
             assert_eq!(
                 parse(&json).unwrap(),
                 note(Instrument::Flute(Flute::default().vibrato(vibrato))),
+                "{json}"
+            );
+        }
+        for (name, kind) in [
+            ("bass", ClarinetKind::Bass),
+            ("b_flat", ClarinetKind::BFlat),
+        ] {
+            let json = format!(
+                r#"{{"note": {{"instrument": {{"clarinet": {{"sound": {{"only": "{name}"}}}}}},
+                    "hz": 440, "length": 1}}}}"#
+            );
+            let sound = ClarinetSound::Only(kind);
+            assert_eq!(
+                parse(&json).unwrap(),
+                note(Instrument::Clarinet(Clarinet::default().sound(sound))),
                 "{json}"
             );
         }

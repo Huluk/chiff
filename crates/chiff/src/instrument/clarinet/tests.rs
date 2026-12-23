@@ -1,5 +1,8 @@
 use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
-use crate::{Clarinet, Error, Instrument, Join, Micros, Note, Onset, Renderer, Run, Sound, Step};
+use crate::{
+    Clarinet, ClarinetKind, ClarinetSound, Error, Instrument, Join, Micros, Note, Onset, Renderer,
+    Run, Sound, Step,
+};
 
 const CLARINET: &str = include_str!("fixtures.txt");
 
@@ -65,6 +68,35 @@ fn sounds_as_dart() {
     }
     assert!(misses.is_empty(), "{}", misses.join("\n"));
     assert_eq!(checked, if BIT_EXACT { 81 } else { 10 });
+}
+
+/// The blend is the bass clarinet up to G♯2 and the B♭ clarinet above D3,
+/// notes and runs alike; between, and where the kinds overlap, each sounds
+/// its own way.
+#[test]
+fn a_kind_alone_is_the_blend_where_it_plays_alone() {
+    let mut renderer = Renderer::new(8000).unwrap();
+    let mut both = |midi: f64, sound| {
+        let hz = crate::pitch::hz_of(midi);
+        let played = Instrument::Clarinet(Clarinet::default().sound(sound));
+        let length = Micros::from_millis(200);
+        let note = Note::new(played.clone(), hz, length);
+        let run = Run::new(played, vec![Step::note(hz, length), Step::note(hz, length)]);
+        [Sound::Note(note), Sound::Run(run)].map(|s| renderer.render(&s).unwrap().samples)
+    };
+    let only = ClarinetSound::Only;
+    for midi in [36.0, 40.0, 43.9] {
+        let blend = both(midi, ClarinetSound::Blend);
+        assert_eq!(blend, both(midi, only(ClarinetKind::Bass)), "{midi}");
+    }
+    for midi in [51.0, 60.0, 72.5, 90.0] {
+        let blend = both(midi, ClarinetSound::Blend);
+        assert_eq!(blend, both(midi, only(ClarinetKind::BFlat)), "{midi}");
+        assert_ne!(blend, both(midi, only(ClarinetKind::Bass)), "{midi}");
+    }
+    let between = both(47.0, ClarinetSound::Blend);
+    assert_ne!(between, both(47.0, only(ClarinetKind::Bass)));
+    assert_ne!(between, both(47.0, only(ClarinetKind::BFlat)));
 }
 
 /// Renders pitches up to half the sample rate and refuses it.
