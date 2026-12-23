@@ -53,7 +53,7 @@ pub fn start_of(x: &[f32], rate: u32, seconds: f64) -> &[f32] {
 }
 
 /// How a sound's pitch is listened to.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Listening {
     /// From how many seconds after its first sample that is not 0.
     pub from: f64,
@@ -61,11 +61,24 @@ pub struct Listening {
     /// so much louder than the others that the detector takes it for the
     /// pitch.
     pub by_fundamental: bool,
+    /// Up to how many seconds after its start.
+    pub until: f64,
+}
+
+impl Default for Listening {
+    fn default() -> Listening {
+        Listening {
+            from: 0.0,
+            by_fundamental: false,
+            until: 0.8,
+        }
+    }
 }
 
 impl Listening {
     /// How `x` is heard, meant to sound at `hz`.
     pub fn hears(&self, x: &[f32], rate: u32, hz: f64) -> Heard {
+        let x = start_of(x, rate, self.until);
         let silent = x.iter().take_while(|s| **s == 0.0).count();
         let from = silent + (self.from * f64::from(rate)).round() as usize;
         let x = &x[from.min(x.len())..];
@@ -97,7 +110,7 @@ impl Measured {
         Measured {
             loudness,
             peak_db,
-            heard: listening.hears(start_of(steady, rate, 0.8), rate, hz),
+            heard: listening.hears(steady, rate, hz),
             fundamental_db: db(partials.first().copied().unwrap_or(0.0) / loudest),
             brightness: weighted / total,
             edges,

@@ -126,7 +126,8 @@ pub(crate) enum Breath<'a> {
 ///
 /// The pitch glides through `steps`, if any, starts off the note by
 /// `approach`, if given, and swings with `vibrato`, if given; it wanders
-/// slowly by up to `drift_cents`. `jitter_cents` and `shimmer` vary
+/// slowly by up to `drift_cents`, around the note itself from 1.6 s on if
+/// it settles (`drift_settles`). `jitter_cents` and `shimmer` vary
 /// each period of the fundamental in length and level by up to that much,
 /// the jitter starting `jitter_puff` times stronger again, fading with a
 /// time constant of 30 ms. `breath_at` and `unsteady_at`, if given,
@@ -176,6 +177,7 @@ pub(crate) struct Tone<'a> {
     pub(crate) steps: &'a [PitchStep],
     pub(crate) approach: Option<Approach>,
     pub(crate) drift_cents: f64,
+    pub(crate) drift_settles: bool,
     pub(crate) jitter_cents: f64,
     pub(crate) jitter_puff: f64,
     pub(crate) shimmer: f64,
@@ -217,6 +219,7 @@ impl<'a> Tone<'a> {
             steps: &[],
             approach: None,
             drift_cents: 0.0,
+            drift_settles: false,
             jitter_cents: 0.0,
             jitter_puff: 0.0,
             shimmer: 0.0,

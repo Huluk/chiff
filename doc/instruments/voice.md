@@ -291,7 +291,8 @@ and length, or each step's phone in a run (`Unsupported { .., Phone }`,
 
 ## Unlike Tontreffer
 
-From revision 2 on the voice differs from Tontreffer's in values, not in code:
+From revision 2 on the voice differs from Tontreffer's in values, from
+revision 4 on also in code:
 F1 to F4 0.6 as wide, harmonics that waver more (9 % for a man, 12 % for a
 woman, was 4 %), more drift (11 cents, was 4), less shimmer (3.5 % and 1.2 %,
 was 6 %), a woman's jitter and shimmer no longer lower at high notes, a vibrato
@@ -299,8 +300,10 @@ that hardly brightens (n ^ 0.05, was 0.2) and is of another depth in each take
 and starts elsewhere in its cycle. From revision 3 on the man's formants are
 0.93 as high, and the vibrato swings 85 cents (was 70) at a rate the seed moves
 by 0.3 Hz (was 5.2 to 6.2 Hz). From revision 4 on a room that takes too much
-of the fundamental is drawn anew ([blend](#blend)). The tests sing Tontreffer's
-values too, sample for sample.
+of the fundamental is drawn anew ([blend](#blend)). From revision 5 on a
+single note drifts around its own pitch from 1.6 s on; before, all of it
+stayed as far off as it had drifted over its first 0.8 s. The tests sing as
+Tontreffer does too, sample for sample.
 
 ## Fitted to
 

@@ -102,8 +102,8 @@ a panic.
 
 Times are whole microseconds (`Micros`), so sample positions do not
 depend on rounding; a length of `n` µs at rate `r` is `n × r ÷ 10^6`
-samples, truncated. A note or chord is at most 20 s long, a run at most
-60 s in all.
+samples, truncated. A note, a chord and a run (all its steps
+together) are each at most 60 s long.
 
 ### A note's length
 

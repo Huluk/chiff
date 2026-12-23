@@ -337,6 +337,7 @@ pub(super) fn sing(
         vibrato: Some(swing),
         steps,
         drift_cents: waver.drift_cents,
+        drift_settles: waver.drift_settles,
         jitter_cents: waver.jitter_cents,
         jitter_puff: onset.jitter_puff,
         approach: Some(onset.approach),

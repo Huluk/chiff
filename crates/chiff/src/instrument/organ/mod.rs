@@ -83,7 +83,7 @@ pub enum OrganTouch {
     /// Each note held into the next of another pitch, sounding on 80 ms
     /// past where it starts, as a pipe speaks on after its key; before a
     /// rest a note ends at its length, the last with the run. A note
-    /// sounds at most 20 s: one of the longest length is not held on.
+    /// sounds at most 60 s: one of the longest length is not held on.
     #[default]
     Legato,
     /// Each note held for 0.8 of its length, before a rest and as the

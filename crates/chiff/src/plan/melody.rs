@@ -6,8 +6,8 @@ use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flut
 use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{MAX_CLIP, coda, release, render_length};
-use crate::renderer::MAX_RUN;
+use crate::plan::rules::{coda, release, render_length};
+use crate::renderer::{MAX_NOTE, MAX_RUN};
 use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
 use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
@@ -371,7 +371,7 @@ fn one_by_one(
     let last = ends.map_or(last, |(_, ends)| last.min(ends));
     let held = Micros(stops.0.min(last.0).max(start.0) - start.0);
     let at = sample_at(start, rate);
-    let capped = held.0.saturating_add(coda(kind).0) > MAX_CLIP.0;
+    let capped = held.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
     let count = if capped {
         usize::MAX
     } else {
@@ -460,7 +460,7 @@ fn winds(
         .collect();
     let mut placed = Vec::new();
     for (note, event) in planned.notes.iter().zip(notes) {
-        let capped = note.sounds.0.saturating_add(coda(kind).0) > MAX_CLIP.0;
+        let capped = note.sounds.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
         let count = if capped {
             usize::MAX
         } else {

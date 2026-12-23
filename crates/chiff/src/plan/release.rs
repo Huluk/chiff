@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use crate::plan::clip::Clip;
 use crate::plan::melody::Placed;
 use crate::plan::placement::{Placement, Skip};
-use crate::plan::rules::{MAX_CLIP, coda};
+use crate::plan::rules::coda;
+use crate::renderer::MAX_NOTE;
 use crate::sound::{Note, Sound};
 use crate::time::{Micros, sample_at, samples_for};
 
@@ -86,7 +87,7 @@ fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
     }
     let length = shortest_of(held, rate)?;
     let rendered = Micros(length.0.saturating_add(coda(played.instrument.kind()).0));
-    if rendered > MAX_CLIP {
+    if rendered > MAX_NOTE {
         return None;
     }
     let clip = Clip::new(
@@ -132,5 +133,5 @@ fn shortest_of(samples: usize, rate: u32) -> Option<Micros> {
     let micros = (samples as u128 * 1_000_000).div_ceil(u128::from(rate));
     let time = Micros(i64::try_from(micros).ok()?);
     // Beyond any clip's length the multiplication could wrap.
-    (time <= MAX_CLIP && samples_for(time, rate) == samples as i64).then_some(time)
+    (time <= MAX_NOTE && samples_for(time, rate) == samples as i64).then_some(time)
 }

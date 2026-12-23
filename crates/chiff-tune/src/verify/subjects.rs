@@ -33,6 +33,8 @@ pub struct Group {
     pub steady: Instrument,
     /// The notes, as MIDI note numbers.
     pub keys: Vec<u8>,
+    /// How long each is.
+    pub length: Micros,
     /// Their A4 in Hz.
     pub a4: f64,
     /// Their seed.
@@ -45,6 +47,8 @@ pub struct Group {
     pub scatter: f64,
     /// How much weaker than the limit their fundamental may be, in dB.
     pub weaker: f64,
+    /// How much louder than the limit they may be, in LU.
+    pub louder: f64,
     /// How those a semitone apart relate.
     pub neighbours: Neighbours,
 }
@@ -57,7 +61,7 @@ impl Group {
 }
 
 /// The names `verify` takes, in the order it checks them.
-pub const NAMES: [&str; 14] = [
+pub const NAMES: [&str; 15] = [
     "plain",
     "piano",
     "harp",
@@ -65,6 +69,7 @@ pub const NAMES: [&str; 14] = [
     "guitar",
     "flute",
     "clarinet",
+    "long",
     "male",
     "female",
     "types",
@@ -76,11 +81,20 @@ pub const NAMES: [&str; 14] = [
 
 const VOWELS: [Vowel; 5] = [Vowel::A, Vowel::E, Vowel::I, Vowel::O, Vowel::U];
 
+/// How long a checked note is, and a long one, the longest chiff renders.
+const NOTE: Micros = Micros(1_500_000);
+const LONG: Micros = Micros(60_000_000);
+
+/// How much louder than note loudness a long flute note may get, in LU: its
+/// level is set by its first moments.
+const HELD_LOUDER: f64 = 1.0;
+
 /// How a voice is listened to: once it speaks, as until then the detector
 /// hears its breath.
 pub const SUNG: Listening = Listening {
     from: 0.03,
     by_fundamental: false,
+    until: 0.8,
 };
 
 /// How a voice in a room of its own is listened to: once all of the room's
@@ -88,6 +102,7 @@ pub const SUNG: Listening = Listening {
 const IN_ROOM: Listening = Listening {
     from: SUNG.from + 0.05,
     by_fundamental: true,
+    ..SUNG
 };
 
 /// How far off its pitch a voice among others sings on purpose, in cents,
@@ -112,12 +127,14 @@ fn played(name: &str, instrument: Instrument, range: RangeInclusive<u8>, step: u
         steady: instrument.clone(),
         instrument,
         keys: keys(low..=high, step),
+        length: NOTE,
         a4: 440.0,
         seed: 0,
         timed: true,
         listening: Listening::default(),
         scatter: 0.0,
         weaker: 0.0,
+        louder: 0.0,
         neighbours: Neighbours::Alike,
     }
 }
@@ -128,12 +145,14 @@ fn sung(name: String, voice: Voice, keys: Vec<u8>) -> Group {
         steady: Instrument::Voice(voice.clone().vibrato(0.0)),
         instrument: Instrument::Voice(voice),
         keys,
+        length: NOTE,
         a4: 440.0,
         seed: 0,
         timed: false,
         listening: SUNG,
         scatter: 0.0,
         weaker: 0.0,
+        louder: 0.0,
         neighbours: Neighbours::Crossing,
     }
 }
@@ -201,6 +220,7 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
             CHECKED,
             step,
         )],
+        "long" => long(),
         "male" => phones("male", Singer::male(), step),
         "female" => phones("female", Singer::female(), step),
         "types" => VoiceType::ALL
@@ -297,6 +317,48 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
             .collect(),
         _ => Vec::new(),
     }
+}
+
+/// Notes held for a minute, low, in the middle and high, listened to from
+/// start to end.
+fn long() -> Vec<Group> {
+    let sung = |name: &str, singer| {
+        let voice = Voice::new(singer);
+        self::sung(name.to_string(), voice, Vec::new())
+    };
+    let flute = Flute::default();
+    let steady_flute = Instrument::Flute(flute.clone().vibrato(0.0));
+    let plain = Instrument::PlainTone(PlainTone::default());
+    let clarinet = Instrument::Clarinet(Clarinet::default());
+    [
+        (played("plain", plain, CHECKED, 1), [36, 57, 84]),
+        (
+            Group {
+                steady: steady_flute,
+                ..played("flute", Instrument::Flute(flute), 48..=89, 1)
+            },
+            [48, 69, 86],
+        ),
+        (played("clarinet", clarinet, CHECKED, 1), [50, 62, 82]),
+        (sung("male", Singer::male()), [40, 52, 65]),
+        (sung("female", Singer::female()), [57, 69, 81]),
+    ]
+    .map(|(group, keys)| Group {
+        name: format!("{}, held for a minute", group.name),
+        keys: keys.to_vec(),
+        length: LONG,
+        listening: Listening {
+            until: LONG.0 as f64 / 1e6,
+            ..group.listening
+        },
+        timed: false,
+        louder: match group.instrument {
+            Instrument::Flute(_) => HELD_LOUDER,
+            _ => 0.0,
+        },
+        ..group
+    })
+    .into()
 }
 
 /// The flute as fitted, then each kind alone over its range, the piccolo to

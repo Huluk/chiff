@@ -131,7 +131,7 @@ pub enum NoteEnd {
     /// its weight holds it short, never later: it does not ring on into the
     /// next note. A new stroke on the same key always ends the sound before
     /// it; a note without 10 ms between the two keeps its fade, as do one
-    /// held over 19.92 s and one sounding to the end of the track's
+    /// held over 59.92 s and one sounding to the end of the track's
     /// fade-out. The plan may sound up to
     /// [`crate::MAX_RELEASE`] past the last note let go.
     Release,

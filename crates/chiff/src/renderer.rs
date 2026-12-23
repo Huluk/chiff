@@ -41,7 +41,7 @@ pub struct Samples {
 pub const MAX_RELEASE: Micros = Micros(2_000_000);
 
 /// The longest note.
-const MAX_NOTE: Micros = Micros(20_000_000);
+pub(crate) const MAX_NOTE: Micros = Micros(60_000_000);
 
 /// The longest run, all its steps together.
 pub(crate) const MAX_RUN: Micros = Micros(60_000_000);
@@ -725,7 +725,9 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Claves, Harp, InstrumentKind, Metronome, Piano, PlainTone};
+    use crate::instrument::{
+        Clarinet, Claves, Harp, InstrumentKind, Metronome, Piano, PlainTone, Singer, Voice,
+    };
     use crate::sound::{Accent, Direction, Hit};
 
     /// The largest f64 below 1.0.
@@ -822,7 +824,7 @@ mod tests {
             ),
             (note(24_000.0, 1000), invalid_pitch(24_000.0)),
             (note(440.0, 0), invalid_length(0)),
-            (note(440.0, 20_000_001), invalid_length(20_000_001)),
+            (note(440.0, 60_000_001), invalid_length(60_000_001)),
             (
                 chord(&[220.0, 24_000.0, 0.0], Micros(1000)),
                 Error::InvalidPitch {
@@ -831,8 +833,8 @@ mod tests {
                 },
             ),
             (
-                chord(&[220.0], Micros(20_000_001)),
-                invalid_length(20_000_001),
+                chord(&[220.0], Micros(60_000_001)),
+                invalid_length(60_000_001),
             ),
             (
                 Sound::Chord(
@@ -975,8 +977,8 @@ mod tests {
                 },
             ),
             (
-                run(vec![step(440.0, 20_001), step(330.0, 0)]),
-                at(20_001_000, Some(0)),
+                run(vec![step(440.0, 60_001), step(330.0, 0)]),
+                at(60_001_000, Some(0)),
             ),
             (
                 run(vec![step(440.0, 10), Step::rest(Micros(-1))]),
@@ -1117,6 +1119,33 @@ mod tests {
         assert_eq!(renderer.clone().render_into(&note, &mut out), Ok(960_000));
         assert_eq!(out[0], 0.5);
         assert_eq!(out[1..], alone.samples);
+    }
+
+    #[test]
+    fn holds_a_note_for_a_minute() {
+        let mut renderer = Renderer::new(8000).unwrap();
+        let minute = Micros(60_000_000);
+        for instrument in [
+            Instrument::PlainTone(PlainTone::default()),
+            Instrument::Flute(Flute::default()),
+            Instrument::Clarinet(Clarinet::default()),
+            Instrument::Voice(Voice::new(Singer::male())),
+        ] {
+            let kind = instrument.kind();
+            let note = Sound::Note(Note::new(instrument.clone(), 220.0, minute));
+            let samples = renderer.render(&note).unwrap().samples;
+            assert!(samples.len() >= 480_000, "{kind:?}");
+            let level = |second: usize| {
+                let of = &samples[second * 8000..(second + 2) * 8000];
+                (of.iter().map(|s| s * s).sum::<f32>() / 16_000.0).sqrt()
+            };
+            let share = level(56) / level(4);
+            assert!((0.8..1.25).contains(&share), "{kind:?} {share}");
+            if instrument.supports(Capability::Run) {
+                let run = Run::new(instrument, vec![Step::note(220.0, minute)]);
+                assert!(renderer.render(&Sound::Run(run)).is_ok(), "{kind:?}");
+            }
+        }
     }
 
     #[test]

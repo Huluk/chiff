@@ -113,13 +113,13 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     };
     assert_eq!(
         id(Flute::default()),
-        "k1-flute_blend_v3ff0000000000000-r2-48000-n-407b800000000000-s0"
+        "k1-flute_blend_v3ff0000000000000-r3-48000-n-407b800000000000-s0"
     );
     assert_eq!(
         id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
-        "k1-flute_piccolo_v3fd0000000000000-r2-48000-n-407b800000000000-s0"
+        "k1-flute_piccolo_v3fd0000000000000-r3-48000-n-407b800000000000-s0"
     );
 }
 
@@ -448,11 +448,11 @@ fn fades_by_the_instrument_up_to_the_longest_clip() {
     assert_eq!(placed(tone, 100), (5_760, 4_800, 2_400));
     let clarinet = Instrument::Clarinet(Clarinet::default());
     assert_eq!(placed(clarinet, 100), (8_640, 4_800, 2_400));
-    for held in [19_950, 20_000] {
-        assert_eq!(placed(piano(), held), (960_000, 960_000, 0), "{held}");
+    for held in [59_950, 60_000] {
+        assert_eq!(placed(piano(), held), (2_880_000, 2_880_000, 0), "{held}");
     }
     let flute = Instrument::Flute(Flute::default());
-    let melody = Track::new(flute, Style::Melody, vec![note(69, 0, 19_950)]);
+    let melody = Track::new(flute, Style::Melody, vec![note(69, 0, 59_950)]);
     let plan = session().plan(&melody).unwrap();
     let p = plan.placements().last().unwrap();
     assert_eq!((p.count, p.fade_out), (plan.clips()[p.clip].samples(), 0));
@@ -845,9 +845,9 @@ fn refuses_parts_in_order() {
             },
         ),
         (
-            pn(TrackNote::new(Pitch::Key(60), ms(0), ms(20_001))),
+            pn(TrackNote::new(Pitch::Key(60), ms(0), ms(60_001))),
             Error::InvalidLength {
-                length: ms(20_001),
+                length: ms(60_001),
                 at: Some(0),
             },
         ),
@@ -1410,7 +1410,7 @@ fn keeps_releases_within_the_track_and_the_longest_clip() {
         ]
     );
     assert_eq!(plan.samples(), 96_000);
-    for (held, releases) in [(19_900, 1), (19_950, 0)] {
+    for (held, releases) in [(59_900, 1), (59_950, 0)] {
         let track = Track::new(harpsichord(), Style::Single, vec![note(60, 0, held)]);
         let track = track.note_end(NoteEnd::Release);
         let plan = session().plan(&track).unwrap();
@@ -1717,7 +1717,7 @@ fn ids_voices_apart() {
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(
         id(sung(69, 0, 300)),
-        "k1-voice_male_pa-r4-48000-line-407b800000000000_300000-s0"
+        "k1-voice_male_pa-r5-48000-line-407b800000000000_300000-s0"
     );
 }
 

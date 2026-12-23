@@ -61,6 +61,9 @@ pub(super) struct HighNotes {
 pub(super) struct Waver {
     pub(super) flutter: f64,
     pub(super) drift_cents: f64,
+    /// Whether a long note comes back to its pitch, or stays as far off it
+    /// as it drifted over its first 0.8 s.
+    pub(super) drift_settles: bool,
     pub(super) jitter_cents: f64,
     pub(super) shimmer: f64,
     pub(super) vibrato_tilt: f64,
@@ -255,6 +258,7 @@ pub(super) const MALE: Kind = Kind {
     waver: Waver {
         flutter: 0.09,
         drift_cents: 11.0,
+        drift_settles: true,
         jitter_cents: 12.0,
         shimmer: 0.035,
         vibrato_tilt: 0.05,
@@ -351,6 +355,7 @@ pub(super) const FEMALE: Kind = Kind {
     waver: Waver {
         flutter: 0.12,
         drift_cents: 11.0,
+        drift_settles: true,
         jitter_cents: 12.0,
         shimmer: 0.012,
         vibrato_tilt: 0.05,
@@ -394,6 +399,7 @@ pub(super) const TONTREFFER_FEMALE: Kind = Kind {
 const TONTREFFER_WAVER: Waver = Waver {
     flutter: 0.04,
     drift_cents: 4.0,
+    drift_settles: false,
     jitter_cents: 12.0,
     shimmer: 0.06,
     vibrato_tilt: 0.2,

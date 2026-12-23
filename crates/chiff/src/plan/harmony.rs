@@ -11,6 +11,7 @@ use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{app_length, as_timed, release};
 use crate::plan::track::Hand;
+use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote, SlurJoin};
 use crate::time::{Micros, samples_for};
@@ -51,10 +52,6 @@ const BLOCK_CHORD_GAIN: f64 = 2.0;
 /// How long before a repeat of its pitch a note stops but on the organ
 /// (Tontreffer's `repeatAttackGap`).
 const REPEAT_GAP: Micros = Micros(50_000);
-
-/// The longest a note is held through the chords after it on the organ
-/// (Tontreffer's `maxNoteLength`).
-const MAX_HELD: Micros = Micros(20_000_000);
 
 /// Share of its length a note sounds with [`OrganTouch::Detached`].
 const DETACHED_SHARE: f64 = 0.8;
@@ -525,7 +522,7 @@ impl Rules<'_> {
         matches!(self.touch(), Some(touch) if touch != OrganTouch::Detached)
             && next.chord_tone
             && next.start.0 - before.end.0 <= self.spread.0
-            && next.end.0 - before.start.0 <= MAX_HELD.0
+            && next.end.0 - before.start.0 <= MAX_NOTE.0
     }
 
     /// `sounding`, in order of start, each note struck again while it

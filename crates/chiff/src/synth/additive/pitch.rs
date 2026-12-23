@@ -31,7 +31,7 @@ pub(super) fn pitch_curve(
     // parity: 100
     let drift = (drift_cents != 0.0).then(|| {
         let mut drift = smooth_noise(length, sample_rate, seed_for(-1, tone.seed), 2.5);
-        centre_drift(&mut drift, sample_rate, tone.steps);
+        centre_drift(&mut drift, sample_rate, tone.steps, tone.drift_settles);
         drift
     });
     let jitter = (jitter_cents != 0.0)
@@ -66,8 +66,10 @@ pub(super) fn pitch_curve(
 
 /// `drift` less its mean over a single note's first 0.8 s, or over the
 /// steady part of each of `steps`, moving from one mean to the next
-/// along a raised cosine over each glide.
-fn centre_drift(drift: &mut [f64], sample_rate: u32, steps: &[PitchStep]) {
+/// along a raised cosine over each glide. A single note's that `settles`
+/// gives its mean back over the next 0.8 s, so that a long note is not
+/// held off its pitch by how it began.
+fn centre_drift(drift: &mut [f64], sample_rate: u32, steps: &[PitchStep], settles: bool) {
     let length = drift.len();
     let mean_in = |drift: &[f64], from: usize, to: usize| {
         if to <= from {
@@ -79,8 +81,13 @@ fn centre_drift(drift: &mut [f64], sample_rate: u32, steps: &[PitchStep]) {
     if steps.is_empty() {
         let judged = (0.8 * f64::from(sample_rate)).round() as usize;
         let mean = mean_in(drift, 0, length.min(judged));
-        for value in drift.iter_mut() {
-            *value -= mean;
+        for (i, value) in drift.iter_mut().enumerate() {
+            let left = if settles && i > judged {
+                1.0 - rise(math::min(i as f64 / judged as f64 - 1.0, 1.0))
+            } else {
+                1.0
+            };
+            *value -= mean * left;
         }
         return;
     }
@@ -109,6 +116,33 @@ fn centre_drift(drift: &mut [f64], sample_rate: u32, steps: &[PitchStep]) {
                 // parity: 7
                 *value -= mean + (next_mean - mean) * rise((i - to) as f64 / span);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_note_comes_back_to_its_pitch() {
+        const RATE: u32 = 1000;
+        let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
+        for seed in 0..20 {
+            let drawn = smooth_noise(60_000, RATE, seed_for(-1, seed), 2.5);
+            let centred = |length: usize, settles| {
+                let mut drift = drawn[..length].to_vec();
+                centre_drift(&mut drift, RATE, &[], settles);
+                drift
+            };
+            let long = centred(60_000, true);
+            assert!(mean(&long[..800]).abs() < 1e-9, "{seed}");
+            assert!(mean(&long[1600..]).abs() < 0.25, "{seed}");
+            assert_eq!(long[..800], centred(60_000, false)[..800]);
+            assert_eq!(long[..3000], centred(3000, true));
+            assert_eq!(long[1600..], drawn[1600..]);
+            let step = long.windows(2).map(|w| (w[1] - w[0]).abs());
+            assert!(step.fold(0.0, f64::max) < 0.02, "{seed}");
         }
     }
 }

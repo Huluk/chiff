@@ -79,7 +79,7 @@ has it: legato into the next note of another pitch, sounding on 80 ms
 past where it starts, as a pipe speaks on after its key; before a rest
 a legato note ends at its length, the last with the run; detached for
 0.8 of its length wherever it stands, at most as long as legato. A note
-sounds at most 20 s, so a legato note of the longest length is not held
+sounds at most 60 s, so a legato note of the longest length is not held
 on into the next. Wherever a note stops, it fades out over its last
 80 ms. A repeated pitch stops before the repeat by half the length of
 the note before, at most the run's unit of value (its most common note

@@ -7,6 +7,7 @@
 
 use crate::math::{self, note_of};
 use crate::pitch;
+use crate::renderer::MAX_NOTE;
 use crate::signal::peak_of;
 use crate::sound::{Join, Onset, Step};
 use crate::synth::loudness::MAX_PEAK;
@@ -49,10 +50,6 @@ const SLUR_CROSSFADE_SHARE: f64 = 0.4;
 
 /// How long a note fades out where the next begins.
 const SEQUENCE_RELEASE: Micros = Micros(50_000);
-
-/// The longest a note of its own attack is rendered.
-// parity: 40
-const MAX_NOTE_LENGTH: Micros = Micros(20_000_000);
 
 /// A note of a run or a line: at `hz` from `start` for `length`,
 /// joined by `join`, its layers apart from those of another `seed`.
@@ -460,10 +457,10 @@ pub(crate) fn slur_join(
     }
 }
 
-/// `sounds` in whole seconds, at most [`MAX_NOTE_LENGTH`].
+/// `sounds` in whole seconds, at most [`MAX_NOTE`].
 pub(crate) fn whole_seconds(sounds: Micros) -> Micros {
     let seconds = (sounds.0 as f64 / 1e6).ceil() as i64;
-    Micros((seconds * 1_000_000).min(MAX_NOTE_LENGTH.0))
+    Micros((seconds * 1_000_000).min(MAX_NOTE.0))
 }
 
 /// `start`, the start of a tongued note, going on as `own`, the note of

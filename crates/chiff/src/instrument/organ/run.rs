@@ -88,7 +88,7 @@ pub(crate) struct OrganPlan {
 }
 
 /// How long a note that sounds for `sounds` is rendered: at least
-/// [`NOTE_LENGTH`], a longer one in whole seconds, at most 20 s.
+/// [`NOTE_LENGTH`], a longer one in whole seconds, at most 60 s.
 pub(crate) fn render_length(sounds: Micros) -> Micros {
     if sounds <= NOTE_LENGTH {
         NOTE_LENGTH

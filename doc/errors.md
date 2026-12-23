@@ -97,8 +97,8 @@ Examples at 48 000 Hz: `{ hz: 30000.0, at: None }`, a plain-tone note of
 
 ## InvalidLength
 
-`InvalidLength { length, at }`: a length of 0 or less, a note or chord
-above 20 s, or a run above 60 s in all. `length` is the length given.
+`InvalidLength { length, at }`: a length of 0 or less, or a note, a chord
+or a run in all above 60 s. `length` is the length given.
 Example: `{ length: Micros(0), at: Some(3) }`, a run's fourth step of
 0 µs. C: `CHIFF_ERROR_INVALID_LENGTH` (8).
 

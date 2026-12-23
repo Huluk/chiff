@@ -190,10 +190,10 @@ end of every render (80 ms; the plain tone's 20 ms, the clarinet's
 60 ms), and at least 580 ms but on the plain tone and the clarinet,
 which are rendered for their own length (a clarinet note of its own
 attack in a melody as its runs render it: 1.5 s, a longer one in whole
-seconds); at most 20 s. Its placements
+seconds); at most 60 s. Its placements
 cut each note where it ends and fade it there, so the coda is not
 heard. The organ is rendered as Tontreffer and its runs render it: 1.5 s,
-a note sounding longer in whole seconds, at most 20 s; a clip of one id
+a note sounding longer in whole seconds, at most 60 s; a clip of one id
 is never lengthened. The voice is rendered for the length of its note or
 line and fades itself out; where the track's fade-out ends within one, it
 is still rendered whole and cut there.
@@ -201,16 +201,16 @@ is still rendered whole and cut there.
 In a harmony every clip of a note of its own attack is rendered as
 Tontreffer renders it: 1.6 s on the piano, the harpsichord and the
 flute, 1.5 s on the others, a note sounding longer in whole seconds, at
-most 20 s; a note sounding into its clip's last 80 ms (the plain tone's
+most 60 s; a note sounding into its clip's last 80 ms (the plain tone's
 20 ms) is read into the clip's own fade-out, as in the app. This rule
 keeps the harmonies equal to the app's while chiff is checked against
 them, and may change once Tontreffer's Dart is removed.
 
-A clip is never longer than level 1's longest note, 20 s. A note held
-into the coda before it (held over 19.92 s; the plain tone, whose coda
-is 20 ms, over 19.98 s) sounds to the clip's end instead, up to its
+A clip is never longer than level 1's longest note, 60 s. A note held
+into the coda before it (held over 59.92 s; the plain tone, whose coda
+is 20 ms, over 59.98 s) sounds to the clip's end instead, up to its
 coda longer than held, faded by the clip's own fade-out alone, not by
-the release; a note held over 20 s is `InvalidLength` at its event.
+the release; a note held over 60 s is `InvalidLength` at its event.
 
 `Clip::keep` marks the clips worth keeping: notes of the piano, the
 harpsichord and the flute, hits, and a voice's note alone, not its lines.
@@ -357,7 +357,7 @@ The rules of this version:
   spread after where it stops (earlier counts too), where that note is
   a chord tone (of a chord of two or more, in both hands; not the
   chord's lead, in the lower hand not of the given line), gliding to
-  its new level over the release, for up to 20 s from
+  its new level over the release, for up to 60 s from
   its start to that note's end. The upper hand on the flute and the
   clarinet is a line, phrased as in a melody but as written: a note up
   to 15 ms after the end of the one before is slurred to it (taking
@@ -437,7 +437,7 @@ crossfade and the mix formula stays as it is.
   release fades out over 10 ms to where the stroke starts. A note let go
   less than 10 ms before that stroke keeps its plain fade, without a
   release, ending where the stroke starts at the latest.
-- Two more keep it: a note held over 19.92 s, and one sounding to the end
+- Two more keep it: a note held over 59.92 s, and one sounding to the end
   of the track's fade-out. A release that would sound past that end is
   cut there.
 - A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
@@ -500,12 +500,14 @@ each clip, each placement and the whole mix, bit for bit; so do its
 harmonies (block chords of a built-in song, legato, articulated and
 detached, and its chord reference; two hands with a sung line (leading
 an inner voice once, a lower-hand note sung once) and a metre change in
-each touch and faster; one hand alone).
+each touch and faster; one hand alone), but for two: the block chords,
+legato and articulated, are held for 23 s, where Tontreffer, holding a
+note for 20 s at most, strikes them again.
 
 A melody on the organ without weights or sections, mixed by the formula,
 is level 1's `Run` of the same notes, each step on its key, bit for bit
 (legato and detached, repeats, rests, keys past the compass, A4 =
-415 Hz, a twelve-offset table, a note held to the 20 s render), up to where
+415 Hz, a twelve-offset table, a note held to the 60 s render), up to where
 the plan ends with its last sound, but:
 
 - the run holds a loud mix to its peak limit (−1 dBFS), the plan leaves
@@ -540,8 +542,8 @@ Known limits of this version:
   attack and seed together, by the longest of their notes, as the runs
   do; a note of them that ends before the crossfade has no placement of
   the clip of its own attack.
-- The 19.92 s cap is tested on what a note reads from its clip, not on
-  how long it is held: a slurred flute note held about 19.9 s may be
+- The 59.92 s cap is tested on what a note reads from its clip, not on
+  how long it is held: a slurred flute note held about 59.9 s may be
   capped, and so skip its slur's fade-out.
 
 Later steps: level 1's `Run` rendered through a plan and the formula,

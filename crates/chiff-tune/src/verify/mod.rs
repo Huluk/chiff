@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use chiff::{Instrument, Join, Micros, Note, PlainTone, Renderer, Run, Sound, Step};
+use chiff::{Instrument, Join, Note, PlainTone, Renderer, Run, Sound, Step};
 
 use crate::{Error, Result, fail, io_at};
 use note::{Limits, Listening, Measured, level_problems, levels, pitch_problem};
@@ -26,16 +26,13 @@ use subjects::{Group, LINE_NOTE, Line, NAMES, Neighbours, SUNG};
 pub const USAGE: &str =
     "       chiff-tune verify [NAME ...] [--step SEMITONES (1)] [--personas N (8)]
            [--limit TIMES (12)] [--cap MS (45)] [--tsv FILE]
-  NAME: plain, piano, harp, harpsichord, guitar, flute, clarinet, male,
-    female, types, personas, takes, blends, tunings, or voices for the last
-    seven; all by default. Run it with --release: it times the sounds.
+  NAME: plain, piano, harp, harpsichord, guitar, flute, clarinet, long,
+    male, female, types, personas, takes, blends, tunings, or voices for
+    the last seven; all by default. Run it with --release: it times the sounds.
     Exits with 1 if any sound fails";
 
 /// The rate the sounds are rendered at, in Hz.
 const RATE: u32 = 48_000;
-
-/// How long a checked note is.
-const NOTE: Micros = Micros(1_500_000);
 
 /// What the sounds may measure, Tontreffer's limits.
 pub const LIMITS: Limits = Limits {
@@ -75,7 +72,7 @@ fn parse(args: &[&str]) -> Result<Settings> {
             match arg {
                 "voices" => settings
                     .names
-                    .extend(NAMES[7..].iter().map(|n| n.to_string())),
+                    .extend(NAMES[8..].iter().map(|n| n.to_string())),
                 _ if NAMES.contains(&arg) => settings.names.push(arg.to_string()),
                 _ => return fail(format!("unknown sound {arg}")),
             }
@@ -137,7 +134,7 @@ fn measure(renderer: &mut Renderer, group: &Group, key: u8) -> Result<Measured> 
 fn measure_at(renderer: &mut Renderer, group: &Group, hz: f64) -> Result<Measured> {
     let listening = group.listening;
     let mut play = |instrument: &Instrument| {
-        let note = Note::new(instrument.clone(), hz, NOTE).seed(group.seed);
+        let note = Note::new(instrument.clone(), hz, group.length).seed(group.seed);
         render(renderer, &Sound::Note(note))
     };
     let sound = play(&group.instrument)?;
@@ -179,9 +176,13 @@ fn jumps(
 /// How long a note of `group` takes: in ms, and in times the plain tone at
 /// C4, each the fastest of three taken in turns.
 fn timed(renderer: &mut Renderer, group: &Group, key: u8) -> Result<(f64, f64)> {
-    let note = Sound::Note(Note::new(group.instrument.clone(), group.hz(key), NOTE));
+    let note = Sound::Note(Note::new(
+        group.instrument.clone(),
+        group.hz(key),
+        group.length,
+    ));
     let plain = Instrument::PlainTone(PlainTone::default());
-    let plain = Sound::Note(Note::new(plain, 261.625_565_300_598_6, NOTE));
+    let plain = Sound::Note(Note::new(plain, 261.625_565_300_598_6, group.length));
     let (mut own, mut base) = (f64::INFINITY, f64::INFINITY);
     for round in 0..4 {
         for (sound, fastest) in [(&note, &mut own), (&plain, &mut base)] {
@@ -239,6 +240,7 @@ struct Checked {
 
 fn check(group: &Group, results: Vec<Result<Measured>>, settings: &Settings) -> Result<Checked> {
     let limits = &Limits {
+        loudness: settings.limits.loudness + group.louder,
         cents: settings.limits.cents + group.scatter,
         fundamental_db: settings.limits.fundamental_db + group.weaker,
         ..settings.limits

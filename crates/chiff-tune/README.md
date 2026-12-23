@@ -175,7 +175,7 @@ which is left out. `spectrogram` refuses `--bands`, `--difference` and
 Checks chiff's own sounds note by note, against nothing but limits:
 
 ```sh
-cargo run -p chiff-tune --release -- verify            # all, about a minute
+cargo run -p chiff-tune --release -- verify            # all, a minute or two
 cargo run -p chiff-tune --release -- verify voices
 cargo run -p chiff-tune --release -- verify piano male --step 3 --tsv notes.tsv
 ```
@@ -187,9 +187,10 @@ Checked are the plain tone, piano, harp, harpsichord, guitar, flute and
 clarinet from C2 to F6 where they play, and the voices over their whole
 compass: every vowel in both sets and humming, the voice types, personas
 (`--personas`, 8 per type), takes, blends, and the ends of the compass at
-A4 = 390, 415 and 480 Hz; also lines: a melody, and for the voices leaps,
-their vowels changing. Not checked: the organ, claves and metronome,
-chords, plans and timelines.
+A4 = 390, 415 and 480 Hz; notes held for a minute, the longest chiff
+renders (`long`: plain tone, flute, clarinet, voices); also lines: a
+melody, and for the voices leaps, their vowels changing. Not checked: the
+organ, claves and metronome, chords, plans and timelines.
 
 | Measured | Limit |
 |---|---|
@@ -219,6 +220,8 @@ instruments both have, they give the same figures. What differs:
   the detector takes it for the pitch. The fundamental may be 6 dB weaker,
   as much as a room may take, the pitch 1 cent further off, and among
   others 8 more, sung on purpose.
+- A note held for a minute is listened to from start to end. The flute may
+  get 1 LU louder, as its level is set by the note's start.
 - How a sound comes through a phone's speaker is printed, not limited.
 
 ## Known limits

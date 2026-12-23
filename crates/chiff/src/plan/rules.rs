@@ -12,8 +12,7 @@ use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
 use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
-use crate::renderer::check_flute;
-use crate::renderer::{Renderer, check_length};
+use crate::renderer::{MAX_NOTE, Renderer, check_flute, check_length};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::synth::run::whole_seconds;
@@ -40,9 +39,6 @@ const STROKE_FADE: Micros = Micros(40_000);
 /// How long the track's fade-out takes (Tontreffer's `trackFadeOut`).
 const TRACK_FADE: Micros = Micros(2_000_000);
 
-/// The longest a clip is rendered for: level 1's longest note.
-pub(crate) const MAX_CLIP: Micros = Micros(20_000_000);
-
 /// How long past a note's end a clip is rendered: as long as the
 /// instrument's own fade-out at the end of a render, or longer.
 pub(crate) fn coda(kind: InstrumentKind) -> Micros {
@@ -60,7 +56,7 @@ pub(crate) const MIN_CLIP: Micros = Micros(580_000);
 /// How long a clip is rendered for a note held `held`: past it by the
 /// coda, so that the clip sounds unfaded to where the note is cut, at
 /// least [`MIN_CLIP`] (but on the plain tone and the clarinet, whose
-/// level is measured over their whole render), at most [`MAX_CLIP`]; on
+/// level is measured over their whole render), at most [`MAX_NOTE`]; on
 /// the organ, whose every sample depends on its length, as its runs render
 /// a note: 1.5 s, a longer one in whole seconds.
 pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
@@ -72,13 +68,13 @@ pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
         InstrumentKind::PlainTone | InstrumentKind::Clarinet => length,
         _ => length.max(MIN_CLIP.0),
     };
-    Micros(length.min(MAX_CLIP.0))
+    Micros(length.min(MAX_NOTE.0))
 }
 
 /// How long Tontreffer renders a note of its own attack that sounds up to
 /// `sounds`: 1.6 s on the instruments it keeps (the piano, the
 /// harpsichord and the flute), 1.5 s on the others, a longer one in whole
-/// seconds, at most [`MAX_CLIP`].
+/// seconds, at most [`MAX_NOTE`].
 pub(crate) fn app_length(kind: InstrumentKind, sounds: Micros) -> Micros {
     let least = match kind {
         InstrumentKind::Piano | InstrumentKind::Harpsichord | InstrumentKind::Flute => {
@@ -89,7 +85,7 @@ pub(crate) fn app_length(kind: InstrumentKind, sounds: Micros) -> Micros {
     if sounds <= least {
         least
     } else {
-        whole_seconds(sounds).min(MAX_CLIP)
+        whole_seconds(sounds).min(MAX_NOTE)
     }
 }
 
@@ -422,7 +418,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         };
         // A note held into the longest clip's coda sounds to the clip's
         // end, faded by its coda alone.
-        let capped = held.0.saturating_add(coda(kind).0) > MAX_CLIP.0;
+        let capped = held.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
         let mut count = if capped {
             u64::MAX
         } else {
