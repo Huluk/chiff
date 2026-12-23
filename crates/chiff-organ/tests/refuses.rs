@@ -75,6 +75,13 @@ fn plays_notes_chords_and_runs_only() {
         attack_fraction: 0.5,
     };
     let a4 = Note::new(organ.clone(), IN_COMPASS_HZ, Micros(100_000));
+    for (emphasis, refused) in [
+        (0.5, unsupported(Capability::Emphasis)),
+        (1.5, Err(Error::InvalidEmphasis { at: None })),
+    ] {
+        let note = a4.clone().emphasis(emphasis);
+        assert_eq!(renderer.render(&Sound::Note(note)), refused);
+    }
     assert_eq!(
         renderer.render(&Sound::Note(a4.onset(tongued))),
         unsupported(Capability::Tongued)

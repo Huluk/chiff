@@ -243,6 +243,10 @@ pub struct TrackNote {
     pub phone: Option<Phone>,
     /// The hand playing it, in [`Style::Harmony`].
     pub hand: Hand,
+    /// How strongly it is played, heard in its timbre alone, from −1 to 1,
+    /// 0 as it is ([`crate::Note::emphasis`]); apart from its gain and its
+    /// weight, which change its level or its time.
+    pub emphasis: f64,
 }
 
 impl TrackNote {
@@ -258,6 +262,7 @@ impl TrackNote {
             join: Join::Auto,
             phone: None,
             hand: Hand::Upper,
+            emphasis: 0.0,
         }
     }
 
@@ -294,6 +299,13 @@ impl TrackNote {
     pub fn hand(self, hand: Hand) -> TrackNote {
         TrackNote { hand, ..self }
     }
+
+    /// From −1 to 1, [`TrackNote::emphasis`]. Each value of a pitch is a
+    /// clip of its own: a caller deriving it from the music keeps the
+    /// clips few by using a few steps.
+    pub fn emphasis(self, emphasis: f64) -> TrackNote {
+        TrackNote { emphasis, ..self }
+    }
 }
 
 /// A chord of a track: notes at once as one gesture, as level 1's
@@ -314,6 +326,9 @@ pub struct TrackChord {
     pub accent: Option<Accent>,
     pub direction: Direction,
     pub spread: Spread,
+    /// The emphasis of each of its notes, one per pitch in their order, or
+    /// none: 0 for every note ([`crate::Chord::emphasis`]).
+    pub emphasis: Vec<f64>,
 }
 
 impl TrackChord {
@@ -329,6 +344,7 @@ impl TrackChord {
             accent: None,
             direction: Direction::Rising,
             spread: Spread::Natural,
+            emphasis: Vec::new(),
         }
     }
 
@@ -359,6 +375,11 @@ impl TrackChord {
 
     pub fn spread(self, spread: Spread) -> TrackChord {
         TrackChord { spread, ..self }
+    }
+
+    /// One per pitch, or none, [`TrackChord::emphasis`].
+    pub fn emphasis(self, emphasis: Vec<f64>) -> TrackChord {
+        TrackChord { emphasis, ..self }
     }
 }
 

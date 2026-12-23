@@ -91,6 +91,8 @@ struct NoteJson {
     onset: OnsetJson,
     #[serde(default)]
     key: Option<i64>,
+    #[serde(default)]
+    emphasis: f64,
     /// Undocumented, outside the promises of the interface: renders only
     /// the start of a flute's or a clarinet's note, as Tontreffer caches
     /// it (`chiff::Renderer::__render_start`).
@@ -161,6 +163,8 @@ struct ChordJson {
     spread: SpreadJson,
     #[serde(default)]
     seed: u64,
+    #[serde(default)]
+    emphasis: Vec<f64>,
 }
 
 #[derive(Deserialize)]
@@ -450,7 +454,8 @@ impl NoteJson {
     fn read(self) -> Result<Note, ReadError> {
         let mut note = Note::new(self.instrument.into(), self.hz, Micros(self.length))
             .seed(self.seed)
-            .onset(self.onset.into());
+            .onset(self.onset.into())
+            .emphasis(self.emphasis);
         note.key = narrow(self.key, None)?;
         Ok(note)
     }
@@ -478,6 +483,7 @@ impl TryFrom<SoundJson> for Sound {
                 let mut built = Chord::new(chord.instrument.into(), chord.hz, Micros(chord.length))
                     .direction(chord.direction.into())
                     .spread(chord.spread.into())
+                    .emphasis(chord.emphasis)
                     .seed(chord.seed);
                 if let Some(accent) = chord.accent {
                     built = built.accent(Accent::new(accent.index, accent.boost_db));
@@ -786,7 +792,7 @@ mod tests {
                 r#"{"chord": {"instrument": {"guitar": {"strings": "nylon",
                     "attack": "pick"}}, "hz": [110, 220], "length": 2000000,
                     "accent": {"index": 1, "boost_db": 3.5}, "direction": "falling",
-                    "spread": {"offsets": [10000, 0]}, "seed": 3}}"#,
+                    "spread": {"offsets": [10000, 0]}, "emphasis": [-0.25, 1], "seed": 3}}"#,
                 Sound::Chord(
                     Chord::new(
                         Instrument::Guitar(
@@ -800,7 +806,15 @@ mod tests {
                     .accent(Accent::new(1, 3.5))
                     .direction(Direction::Falling)
                     .spread(Spread::Offsets(vec![Micros(10_000), Micros(0)]))
+                    .emphasis(vec![-0.25, 1.0])
                     .seed(3),
+                ),
+            ),
+            (
+                r#"{"note": {"instrument": {"harp": {}}, "hz": 440, "length": 1,
+                    "emphasis": 0.75}}"#,
+                Sound::Note(
+                    Note::new(Instrument::Harp(Harp::default()), 440.0, Micros(1)).emphasis(0.75),
                 ),
             ),
             (
