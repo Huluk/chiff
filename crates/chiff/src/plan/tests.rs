@@ -365,12 +365,12 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-clarinet-r2-48000-n-{}-s0", bits(64)),
+                format!("k1-clarinet-r3-48000-n-{}-s0", bits(64)),
                 4_800,
                 48_000
             ),
             (
-                format!("k1-clarinet-r2-48000-n-{}-s0", bits(60)),
+                format!("k1-clarinet-r3-48000-n-{}-s0", bits(60)),
                 19_200,
                 33_600
             ),
