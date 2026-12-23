@@ -58,13 +58,61 @@ field).
 | `vibrato_depth` | how far the vibrato swings each way at its full share, in cents | 70 | 0 to 140 |
 | `attack` | how long a note takes to set in | 60 ms | 5 to 300 ms |
 
+### Target and singer
+
+Two things set a voice's formants, multiplied with each other:
+
+- **The target** is the vowel: its formants in the man's or the woman's
+  table, chosen by the [vowel set](#vowel-sets). It says how A differs
+  from E, for everybody of that sex.
+- **The singer** is the person: `formant_scale` moves every vowel alike,
+  `f2_scale` every F2. Voice types, personas and `typical()` set only
+  these, never a vowel, so a singer keeps with either vowel set.
+
+The steps between voice types and the spread of personas compare singers
+on like vowels, so they do not depend on the target. The man's middle of
+0.93 does: it was fitted to classically trained singers against the
+contemporary targets. The classical ones lie about 2.5 % lower on average,
+so some of the 0.93 may be theirs, and a man sung with
+`VowelSet::Classical` may come out that much too low.
+
+### Voice types
+
+`VoiceType::Bass.singer()` is a singer of a type: `Singer::male()` or
+`Singer::female()` with the type's formants, from which `persona(seed)`
+draws people of that type and `typical()` gives their middle.
+`VoiceType::range()` is where the type is comfortable, a guide to who
+sings what: its singers sing the whole compass of a man or a woman.
+
+| Type | Formants of its middle | Range |
+|---|---|---|
+| `Bass` | 0.90 | C2 to E4 (36 to 64) |
+| `Baritone` | 0.93, `Singer::male()` | G2 to G4 (43 to 67) |
+| `Tenor` | 0.96 | C3 to C5 (48 to 72) |
+| `Alto` | 0.965 | F3 to F5 (53 to 77) |
+| `Mezzo` | 0.98 | A3 to A5 (57 to 81) |
+| `Soprano` | 1, `Singer::female()` | C4 to C6 (60 to 84) |
+
+- **Measured:** the step from bass to tenor (7 %) and from alto to soprano
+  (3.5 %), rounded from what the sections of the Choral Singing Dataset
+  differ by on like vowels and pitches, Cantoría's quartet and singers of
+  VocalSet. The recordings agree on the direction, less on the size (bass
+  to tenor 1 to 12 %).
+- **By convention:** baritone and mezzo in between, and the ranges.
+- **Overlap:** personas spread around each middle as far as around a
+  man's or a woman's, so some tenors are darker than some basses.
+- **Seeds:** one seed draws alike for the types of one sex. Singers who
+  sing together need seeds of their own.
+
 ### Personas
 
 `Singer::persona(seed)` draws somebody else with the same kind of voice,
 the same for the same seed; a man and a woman of one seed are drawn apart.
 Setters called before it move the middle it
 draws around (not the vibrato's), setters after it have the last word:
-`Singer::female().persona(3).breath(1.2)`.
+`Singer::female().persona(3).breath(1.2)`. A seed has no voice type of its
+own: the [type](#voice-types) is the caller's,
+`VoiceType::Tenor.singer().persona(7)`.
 
 `Singer::typical()` is their middle: a man's formants at 0.93 of the
 singer's, a vibrato of 5.5 Hz and 85 cents. Take one or the other: a
@@ -275,7 +323,9 @@ scales of eleven men in VocalSet (C3–F4), the woman's to nine women
 Cantoría; their high notes and high band to the straight long tones of
 seven of each; the bandwidths, how the voice wavers and how far personas differ to the
 straight long tones, the vibrato to the scales and arpeggios, of the same
-fourteen (the spread of personas also to three singers more); their
+fourteen (the spread of personas also to three singers more); the voice
+types' formants to the sections of the Choral Singing Dataset, checked
+against Cantoría and the same fourteen; their
 classical vowels to classically trained singers in VocalSet and KUG-VQS; the sung onset's approach to VocalSet; the glides
 of a run to Annotated-VocalSet and vocadito. The hum's antiformant
 follows Fujimura (1962). Every value is fitted to a group of singers,

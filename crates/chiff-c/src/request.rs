@@ -12,7 +12,7 @@ use chiff::{
     Accent, Chord, Clarinet, Claves, Direction, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
     GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Organ,
     OrganStop, OrganTouch, Phone, Piano, PlainTone, Registration, Run, Singer, Sound, Spread, Step,
-    Strength, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
+    Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
 };
 use serde::{Deserialize, Deserializer};
 use std::fmt;
@@ -392,6 +392,12 @@ enum PersonaNameJson {
 enum SingerBaseJson {
     Male,
     Female,
+    Bass,
+    Baritone,
+    Tenor,
+    Alto,
+    Mezzo,
+    Soprano,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -661,6 +667,12 @@ impl From<SingerJson> for Singer {
         let mut singer = match json.base {
             SingerBaseJson::Male => Singer::male(),
             SingerBaseJson::Female => Singer::female(),
+            SingerBaseJson::Bass => VoiceType::Bass.singer(),
+            SingerBaseJson::Baritone => VoiceType::Baritone.singer(),
+            SingerBaseJson::Tenor => VoiceType::Tenor.singer(),
+            SingerBaseJson::Alto => VoiceType::Alto.singer(),
+            SingerBaseJson::Mezzo => VoiceType::Mezzo.singer(),
+            SingerBaseJson::Soprano => VoiceType::Soprano.singer(),
         };
         singer = match json.persona {
             None => singer,
@@ -1100,6 +1112,21 @@ mod tests {
             read(r#"{"singer": {"base": "male", "persona": "typical"}}"#),
             Instrument::Voice(Voice::new(Singer::male().typical()))
         );
+        for (base, voice_type) in [
+            ("bass", VoiceType::Bass),
+            ("baritone", VoiceType::Baritone),
+            ("tenor", VoiceType::Tenor),
+            ("alto", VoiceType::Alto),
+            ("mezzo", VoiceType::Mezzo),
+            ("soprano", VoiceType::Soprano),
+        ] {
+            assert_eq!(
+                read(&format!(
+                    r#"{{"singer": {{"base": "{base}", "persona": 7}}}}"#
+                )),
+                Instrument::Voice(Voice::new(voice_type.singer().persona(7)))
+            );
+        }
         for persona in ["7", "\"typical\""] {
             let given = |rate: &str| {
                 let voice =

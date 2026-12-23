@@ -123,8 +123,10 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     );
 }
 
+/// A voice's take of seed `LATE` starts after 10 ms, before 101 ms.
 #[test]
 fn counts_the_samples_each_clip_renders() {
+    const LATE: u64 = 1;
     let instruments = [
         Instrument::PlainTone(PlainTone::default()),
         piano(),
@@ -141,7 +143,7 @@ fn counts_the_samples_each_clip_renders() {
         let mut renderer = session.renderer();
         for instrument in &instruments {
             let chords = instrument.supports(Capability::Chord);
-            for length in [10, 101] {
+            for (length, seed) in [(10, 0), (101, 0), (10, LATE), (101, LATE)] {
                 let event = if chords {
                     Event::Chord(
                         chord(&[57, 64], 3, length).spread(Spread::Offsets(vec![ms(0), ms(0)])),
@@ -149,15 +151,23 @@ fn counts_the_samples_each_clip_renders() {
                 } else {
                     note(57, 3, length)
                 };
-                let track = Track::new(instrument.clone(), Style::Single, vec![event]);
+                let track = Track::new(instrument.clone(), Style::Single, vec![event]).seed(seed);
                 let plan = session.plan(&track).unwrap();
                 let clip = &plan.clips()[0];
                 let samples = renderer.render_clip(clip).unwrap().samples;
                 assert_eq!(
                     clip.samples(),
                     samples.len(),
-                    "{instrument:?} {rate} {length}"
+                    "{instrument:?} {rate} {length} {seed}"
                 );
+                if instrument.kind() == InstrumentKind::Voice {
+                    let silent = samples.iter().all(|&s| s == 0.0);
+                    assert_eq!(
+                        silent,
+                        (length, seed) == (10, LATE),
+                        "{rate} {length} {seed}"
+                    );
+                }
             }
         }
     }
@@ -1586,6 +1596,39 @@ fn sings_a_line_again_and_glides_to_its_gains() {
         let track = Track::new(voice.clone(), style, far);
         assert_eq!(session().plan(&track).unwrap().placements().len(), 1);
     }
+}
+
+#[test]
+fn keeps_no_glide_past_a_cut_line() {
+    let events = vec![
+        Event::Note(sung(57, 0, 1000)),
+        Event::Note(sung(60, 1000, 900).gain_db(-3.0)),
+        Event::Note(sung(62, 1900, 400).gain_db(-6.0)),
+        Event::Note(sung(64, 2300, 400)),
+    ];
+    let voice = Instrument::Voice(Voice::new(Singer::male()));
+    let track = Track::new(voice, Style::Melody, events);
+    let glides = |track: &Track| {
+        let plan = session().plan(track).unwrap();
+        plan.placements()[0].glides.clone()
+    };
+    let whole = glides(&track);
+    assert_eq!(whole.len(), 3);
+    assert_eq!(glides(&track.fade_out_at(ms(0))), whole[..2]);
+}
+
+#[test]
+fn places_no_line_of_no_samples() {
+    let plan = |blend| {
+        let voice = Voice::new(Singer::male()).blend(blend);
+        let note = TrackNote::new(Pitch::Key(57), ms(0), Micros(1));
+        let events = vec![Event::Note(note)];
+        let track = Track::new(Instrument::Voice(voice), Style::Melody, events);
+        session().plan(&track).unwrap()
+    };
+    let alone = plan(VoiceBlend::Alone);
+    assert_eq!((alone.clips().len(), alone.placements().len()), (0, 0));
+    assert_eq!(plan(VoiceBlend::Among).placements().len(), 1);
 }
 
 /// Each option of a voice, each phone and each length has an id of its

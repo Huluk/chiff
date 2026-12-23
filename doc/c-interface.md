@@ -183,12 +183,14 @@ flute_kind = "bass" | "alto" | "concert" | "piccolo"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
 touch      = "legato" | "detached" | "articulated"
-singer     = {"base": "male" | "female", "persona"?: u64 | "typical",
+singer     = {"base": "male" | "female" | voice_type,
+              "persona"?: u64 | "typical",
               "formant_scale"?: number = 1, "f2_scale"?: number = 1,
               "closing"?: number = the base's, "tilt_db"?: number = 0,
               "h1_boost_db"?: number = 0, "breath"?: number = 1,
               "vibrato_rate"?: number | null = null,
               "vibrato_depth"?: number = 70, "attack"?: micros = 60000}
+voice_type = "bass" | "baritone" | "tenor" | "alto" | "mezzo" | "soprano"
 phone      = {"vowel": vowel} | "hum"
 vowel      = "a" | "e" | "i" | "o" | "u"
            | {"formants": {"f1": number, "f2": number,
@@ -230,7 +232,9 @@ key        = an integer from 0 to 127
   read. Any other number is `CHIFF_ERROR_BAD_JSON`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
-  from (`Singer::male()` or `Singer::female()`); each field left out
+  from (`Singer::male()` or `Singer::female()`) or a
+  [type](instruments/voice.md#voice-types)'s (`VoiceType::singer`; its
+  range is in the table there); each field left out
   is the base's, as `closing`, which differs between the two, or with
   `persona` that of the persona drawn from this seed
   (`Singer::persona`) or with `"typical"` that

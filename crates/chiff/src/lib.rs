@@ -22,7 +22,7 @@ pub use instrument::{
     Capability, Clarinet, Claves, Credit, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
     GuitarStrings, Harp, Harpsichord, Instrument, InstrumentKind, Metronome, Organ, OrganStop,
     OrganStops, OrganTouch, Phone, Piano, PlainTone, Registration, Singer, Voice, VoiceBlend,
-    VoicePreview, Vowel, VowelFormants, VowelSet, revision,
+    VoicePreview, VoiceType, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
     Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Pitch, Placement, Plan, Session, Skip,

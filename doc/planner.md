@@ -114,7 +114,8 @@ A track on the voice is one singer, who sings `Style::Single` and
 `Style::Melody`; `Style::Harmony` and chords are `Unsupported`. A choir
 is a track for each singer, with a persona and a seed of its own
 ([blend](instruments/voice.md#blend)); who sings which note is the
-caller's. `TrackNote::phone` is what is sung on a note, else the voice's
+caller's, with [`VoiceType::range`](instruments/voice.md#voice-types) as a
+guide. `TrackNote::phone` is what is sung on a note, else the voice's
 own phone. In a melody a hum by a voice that sings a vowel, or the other
 way round, is `Unsupported` (`Capability::Phone`), as is any phone on
 another instrument. `Join::Onset(Onset::Natural)` starts a new line.
@@ -304,7 +305,8 @@ The rules of this version:
   its pitch. Weights are not read, as in the app, whose sung melodies have
   no accents. A line over 60 s, the longest run, is an `InvalidLength` at
   its first note. A voice's note alone is level 1's note. Among others the
-  room of a note or a line rings 50 ms past it.
+  room of a note or a line rings 50 ms past it. A line that sounds no
+  sample has no placement.
 - A harmony is Tontreffer's `TrackRequest`, rule for rule, its times
   of written time (the 30 ms chord spread, the 150 ms chord span, the
   15 ms touching gap, the 250 ms phrase gap) divided by

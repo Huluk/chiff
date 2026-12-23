@@ -178,8 +178,9 @@ enum Base {
 }
 
 /// Who sings: a man's or a woman's voice as fitted to groups of singers
-/// ([`Singer::male`], [`Singer::female`]), and what sets this singer
-/// apart from the others. A value outside the box the voice is tested
+/// ([`Singer::male`], [`Singer::female`]), or that of a voice type
+/// ([`VoiceType::singer`]), and what sets this singer apart from the
+/// others. A value outside the box the voice is tested
 /// over (given with each field) is refused when rendering
 /// ([`Error::InvalidSinger`] naming the field).
 ///
@@ -334,7 +335,7 @@ impl Singer {
     /// A4 = 440 Hz): a man's C1 to F6 (24..=89), a woman's F2 to F6
     /// (41..=89). A note's key is its pitch's nearest MIDI note at
     /// A4 = 440 Hz. A person's own range, narrower, is the caller's to
-    /// keep.
+    /// keep; [`VoiceType::range`] gives a type's.
     pub fn compass(&self) -> RangeInclusive<u8> {
         if self.kind().female_weight == 0.0 {
             Key::C1.midi()..=Key::F6.midi()
@@ -418,6 +419,84 @@ impl Singer {
         fields
             .into_iter()
             .find_map(|(field, inside)| (!inside).then_some(field))
+    }
+}
+
+/// A type of voice as choirs divide them: where its singers' formants lie,
+/// and the notes it is comfortable on.
+///
+/// The step from bass to tenor (7 %) and from alto to soprano (3.5 %) was
+/// measured between the sections of the Choral Singing Dataset, checked
+/// against Cantoría and singers of VocalSet, and rounded; baritone and
+/// mezzo lie between by convention. The types overlap: some tenors are
+/// darker than some basses.
+///
+/// ```
+/// use chiff::VoiceType;
+///
+/// let alto = VoiceType::Alto.singer().persona(3);
+/// assert!(VoiceType::Alto.range().contains(&60));
+/// # let _ = alto;
+/// ```
+///
+/// **Unstable**: the voice is still being tuned, and its interface will
+/// grow (more of what sets singers apart). Its options and its sound may
+/// change in any release; [`crate::revision`] of
+/// [`crate::InstrumentKind::Voice`] rises with its sound.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum VoiceType {
+    Bass,
+    Baritone,
+    Tenor,
+    Alto,
+    Mezzo,
+    Soprano,
+}
+
+impl VoiceType {
+    /// Every type, from the lowest to the highest.
+    pub const ALL: [VoiceType; 6] = [
+        VoiceType::Bass,
+        VoiceType::Baritone,
+        VoiceType::Tenor,
+        VoiceType::Alto,
+        VoiceType::Mezzo,
+        VoiceType::Soprano,
+    ];
+
+    /// A singer of this type: [`Singer::male`] or [`Singer::female`] with
+    /// the type's formants. [`Singer::persona`] draws people of the type
+    /// from it and [`Singer::typical`] is their middle, a bass's formants
+    /// at 0.90, a baritone's at 0.93, a tenor's at 0.96, an alto's at
+    /// 0.965, a mezzo's at 0.98 and a soprano's at 1. A baritone is
+    /// [`Singer::male`], a soprano [`Singer::female`]. One seed draws alike
+    /// for the types of one sex, so singers who sing together need seeds of
+    /// their own.
+    pub fn singer(self) -> Singer {
+        match self {
+            VoiceType::Bass => Singer::male().formant_scale(0.90 / 0.93),
+            VoiceType::Baritone => Singer::male(),
+            VoiceType::Tenor => Singer::male().formant_scale(0.96 / 0.93),
+            VoiceType::Alto => Singer::female().formant_scale(0.965),
+            VoiceType::Mezzo => Singer::female().formant_scale(0.98),
+            VoiceType::Soprano => Singer::female(),
+        }
+    }
+
+    /// The keys the type is comfortable on, as MIDI note numbers (60 is
+    /// C4), by convention: bass C2 to E4, baritone G2 to G4, tenor C3 to
+    /// C5, alto F3 to F5, mezzo A3 to A5, soprano C4 to C6. A guide to who
+    /// sings what: its singers sing all of [`Singer::compass`].
+    pub fn range(self) -> RangeInclusive<u8> {
+        match self {
+            VoiceType::Bass => 36..=64,
+            VoiceType::Baritone => 43..=67,
+            VoiceType::Tenor => 48..=72,
+            VoiceType::Alto => 53..=77,
+            VoiceType::Mezzo => 57..=81,
+            VoiceType::Soprano => 60..=84,
+        }
     }
 }
 

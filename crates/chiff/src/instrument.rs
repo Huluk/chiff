@@ -3,7 +3,9 @@ use core::ops::RangeInclusive;
 use crate::pitch::Key;
 
 pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
-pub use voice::{Phone, Singer, Voice, VoiceBlend, VoicePreview, Vowel, VowelFormants, VowelSet};
+pub use voice::{
+    Phone, Singer, Voice, VoiceBlend, VoicePreview, VoiceType, Vowel, VowelFormants, VowelSet,
+};
 
 pub(crate) mod clarinet;
 pub(crate) mod claves;

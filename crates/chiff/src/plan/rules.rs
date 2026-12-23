@@ -362,6 +362,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     .count
                     .min(usize::try_from(end - p.at).unwrap_or(usize::MAX));
                 p.fade_out = p.fade_out.min(p.count);
+                p.glides.retain(|g| g.at < p.count as i64);
             }
             placed.push(note);
         }

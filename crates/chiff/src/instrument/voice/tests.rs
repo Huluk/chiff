@@ -7,8 +7,8 @@ use crate::pitch::hz_of;
 use crate::time::samples_for;
 use crate::{
     Capability, Chord, Error, Flute, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
-    Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoicePreview, Vowel, VowelFormants,
-    VowelSet, revision,
+    Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoicePreview, VoiceType, Vowel,
+    VowelFormants, VowelSet, revision,
 };
 
 const VOICE: &str = include_str!("fixtures.txt");
@@ -741,6 +741,39 @@ fn lowers_the_f2_of_high_formants() {
     assert!((mean(&low) - 1.0).abs() < 0.005);
     assert!((0.965..0.985).contains(&mean(&high)), "{}", mean(&high));
     assert!((0..200).all(|seed| Singer::female().persona(seed).f2_scale == 1.0));
+}
+
+/// The types' middles and ranges rise from bass to tenor and from alto to
+/// soprano; their personas lie around them, in the box, and sing every
+/// vowel over the type's range.
+#[test]
+fn draws_personas_of_a_type() {
+    let middles = [0.90, 0.93, 0.96, 0.965, 0.98, 1.0];
+    for (voice_type, middle) in VoiceType::ALL.into_iter().zip(middles) {
+        let singer = voice_type.singer();
+        assert!((singer.clone().typical().formant_scale - middle).abs() < 1e-12);
+        let (range, compass) = (voice_type.range(), singer.compass());
+        assert!(compass.contains(range.start()) && compass.contains(range.end()));
+        let all: Vec<Singer> = (0..500).map(|seed| singer.clone().persona(seed)).collect();
+        let mean = all.iter().map(|s| s.formant_scale).sum::<f64>() / 500.0;
+        assert!((mean - middle).abs() < 0.01, "{voice_type:?} {mean}");
+        assert!(all.iter().all(|s| s.outside().is_none()));
+        for singer in &all[..60] {
+            for vowel in [Vowel::A, Vowel::E, Vowel::I, Vowel::O, Vowel::U] {
+                for key in [*range.start(), *range.end()] {
+                    let voice = Voice::new(singer.clone()).phone(vowel);
+                    let note = sung(voice, hz_of(f64::from(key)), 30);
+                    assert!(render(note, 8000).is_ok(), "{singer:?} {vowel:?} {key}");
+                }
+            }
+        }
+    }
+    for types in VoiceType::ALL.windows(2) {
+        assert!(types[0].range().start() < types[1].range().start());
+        assert!(types[0].range().end() < types[1].range().end());
+    }
+    assert_eq!(VoiceType::Baritone.singer(), Singer::male());
+    assert_eq!(VoiceType::Soprano.singer(), Singer::female());
 }
 
 /// A man and a woman of one seed share no draws.

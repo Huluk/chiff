@@ -133,7 +133,8 @@ pub(crate) fn plan(
 /// its first note's seed as the voice's runs sing it, placed whole: it
 /// fades itself out. A note of another gain than the one before is reached
 /// as its pitch is, in the same glide. [`Error::InvalidLength`] at a line's
-/// first note where the line is longer than the longest run.
+/// first note where the line is longer than the longest run. A line that
+/// sounds no sample has no placement.
 pub(crate) fn sung(
     voice: &Voice,
     notes: &[MelodyEvent],
@@ -168,6 +169,9 @@ pub(crate) fn sung(
             });
         }
         let clip = Clip::new(Sound::Run(line.run.seed(own[0].seed)), rate);
+        if clip.samples() == 0 {
+            continue;
+        }
         let glides = own
             .windows(2)
             .filter(|pair| pair[1].gain != pair[0].gain)
