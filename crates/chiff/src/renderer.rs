@@ -44,7 +44,7 @@ pub const MAX_RELEASE: Micros = Micros(2_000_000);
 const MAX_NOTE: Micros = Micros(20_000_000);
 
 /// The longest run, all its steps together.
-const MAX_RUN: Micros = Micros(60_000_000);
+pub(crate) const MAX_RUN: Micros = Micros(60_000_000);
 
 /// Renders sounds at one sample rate. Holds its work buffers, so rendering
 /// takes `&mut self`; clone one per thread (cheap: the buffers are not

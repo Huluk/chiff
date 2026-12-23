@@ -84,7 +84,7 @@ fn swing_for(share: f64) -> f64 {
 }
 
 /// How many samples longer at `rate` the room makes a sound of `voice`.
-pub(super) fn tail(voice: &Voice, rate: u32) -> usize {
+pub(crate) fn tail(voice: &Voice, rate: u32) -> usize {
     match voice.blend {
         VoiceBlend::Alone => 0,
         VoiceBlend::Lead | VoiceBlend::Among => samples_for(LATEST, rate) as usize,

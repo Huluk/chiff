@@ -2,12 +2,13 @@
 
 use crate::error::Error;
 use crate::instrument::organ::{self, Organ};
-use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
+use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flute, voice};
 use crate::plan::accent;
-use crate::plan::clip::Clip;
+use crate::plan::clip::{Clip, run_length};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{MAX_CLIP, coda, release, render_length};
-use crate::sound::{Join, Note, Onset, Sound};
+use crate::renderer::MAX_RUN;
+use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
 use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
@@ -29,8 +30,8 @@ pub(crate) struct LetGo {
 }
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, seed, linear gain, its accent's linear gain
-/// and its metric weight, if it has one.
+/// written key, times, join, phone if not its voice's own, seed, linear
+/// gain, its accent's linear gain and its metric weight, if it has one.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -38,6 +39,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) start: Micros,
     pub(crate) length: Micros,
     pub(crate) join: Join,
+    pub(crate) phone: Option<Phone>,
     pub(crate) seed: u64,
     pub(crate) gain: f64,
     pub(crate) accent: f64,
@@ -125,6 +127,78 @@ pub(crate) fn plan(
     };
     placed.retain(|p| p.placement.count > 0);
     placed
+}
+
+/// A melody sung by `voice`, each of its legato lines one clip, sung from
+/// its first note's seed as the voice's runs sing it, placed whole: it
+/// fades itself out. A note of another gain than the one before is reached
+/// as its pitch is, in the same glide. [`Error::InvalidLength`] at a line's
+/// first note where the line is longer than the longest run.
+pub(crate) fn sung(
+    voice: &Voice,
+    notes: &[MelodyEvent],
+    track_gain: f64,
+    rate: u32,
+) -> Result<Vec<Placed>, Error> {
+    let mut steps = Vec::with_capacity(notes.len());
+    let mut end = Micros(0);
+    for note in notes {
+        if note.start > end {
+            steps.push(Step::Rest(Micros(note.start.0 - end.0)));
+        }
+        steps.push(Step::Note(StepNote {
+            hz: note.hz,
+            length: note.length,
+            join: note.join,
+            phone: note.phone,
+            key: None,
+        }));
+        end = note.end();
+    }
+    let mut notes = notes;
+    let mut placed = Vec::new();
+    for line in voice::lines(voice, &steps) {
+        let (own, rest) = notes.split_at(line.notes);
+        notes = rest;
+        let length = run_length(&line.run);
+        if length > MAX_RUN {
+            return Err(Error::InvalidLength {
+                length,
+                at: Some(own[0].at),
+            });
+        }
+        let clip = Clip::new(Sound::Run(line.run.seed(own[0].seed)), rate);
+        let glides = own
+            .windows(2)
+            .filter(|pair| pair[1].gain != pair[0].gain)
+            .map(|pair| {
+                let reached = pair[1].start.0 - line.start.0 + voice::GLIDE_REACHED.0;
+                Glide {
+                    at: samples_for(Micros(reached - voice::GLIDE.0), rate),
+                    over: samples_for(voice::GLIDE, rate) as usize,
+                    to: pair[1].gain,
+                }
+            })
+            .collect();
+        placed.push(Placed {
+            placement: Placement {
+                clip: 0,
+                at: sample_at(line.start, rate),
+                skip: Skip::At(0),
+                count: clip.samples(),
+                gain: track_gain,
+                level: own[0].gain,
+                glides,
+                fade_out: 0,
+                goes_on: None,
+                release: false,
+            },
+            clip,
+            then: None,
+            let_go: None,
+        });
+    }
+    Ok(placed)
 }
 
 /// How late the note at `k` of `notes` starts on `kind`, by its weight: on

@@ -5,8 +5,9 @@ use crate::time::samples_for;
 use crate::{
     Accent, Capability, Clarinet, Claves, DataSet, Direction, Error, Event, Flute, FluteKind,
     FluteSound, Guitar, Harp, Harpsichord, Instrument, InstrumentKind, Join, Lead, Micros, Note,
-    NoteEnd, Onset, Organ, OrganTouch, Piano, Pitch, PlainTone, Renderer, Session, Singer, Skip,
-    Sound, Spread, Style, Track, TrackChord, TrackNote, Tuning, TuningTable, Variation, Voice,
+    NoteEnd, Onset, Organ, OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run, Session,
+    Singer, Skip, Sound, Spread, Step, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -132,6 +133,8 @@ fn counts_the_samples_each_clip_renders() {
         guitar(),
         Instrument::Flute(Flute::default()),
         Instrument::Clarinet(Clarinet::default()),
+        Instrument::Voice(Voice::new(Singer::male())),
+        Instrument::Voice(Voice::new(Singer::male()).blend(VoiceBlend::Among)),
     ];
     for rate in [31_999, 44_100] {
         let session = Session::new(rate).unwrap();
@@ -622,10 +625,10 @@ fn refuses_parts_in_order() {
         (
             track(
                 Instrument::Voice(Voice::new(Singer::female())),
-                Style::Melody,
+                Style::Harmony(Lead::Highest),
                 vec![],
             ),
-            unsupported(InstrumentKind::Voice, Capability::Melody),
+            unsupported(InstrumentKind::Voice, Capability::Harmony),
         ),
         (
             track(Instrument::Claves(Claves::default()), Style::Melody, vec![]),
@@ -670,9 +673,9 @@ fn refuses_parts_in_order() {
             track(
                 Instrument::Voice(Voice::new(Singer::female())),
                 Style::Single,
-                vec![],
+                vec![Event::Chord(chord(&[60, 64], 0, 100))],
             ),
-            unsupported(InstrumentKind::Voice, Capability::Note),
+            unsupported(InstrumentKind::Voice, Capability::Chord),
         ),
         (
             alone(vec![note(60, 0, 100), note(200, -1, 0)]),
@@ -1471,4 +1474,283 @@ fn lets_go_without_a_click() {
         let bend = most(&out, around);
         assert!(bend <= allowed, "{key} {length}: {bend} {allowed}");
     }
+}
+
+fn sung(key: u8, start: i64, length: i64) -> TrackNote {
+    TrackNote::new(Pitch::Key(key), ms(start), ms(length))
+}
+
+/// A melody of a glide, a vowel of its own, a repeat, a short repeat, a
+/// rest and a note started anew, and the run of the same notes.
+fn song(voice: Voice, seed: u64) -> (Track, Run) {
+    let notes = [
+        sung(57, 0, 300),
+        sung(60, 300, 200).phone(Vowel::O),
+        sung(60, 500, 80),
+        sung(60, 580, 250),
+        sung(62, 1000, 300),
+        sung(64, 1300, 301).join(Join::Onset(Onset::Natural)),
+    ];
+    let hz = |key| crate::plan::tuning::key_hz(key, 0.0, 440.0);
+    let anew = Join::Onset(Onset::Natural);
+    let steps = vec![
+        Step::note(hz(57), ms(300)),
+        Step::sung(hz(60), ms(200), Join::Auto, Vowel::O),
+        Step::note(hz(60), ms(80)),
+        Step::note(hz(60), ms(250)),
+        Step::rest(ms(170)),
+        Step::note(hz(62), ms(300)),
+        Step::joined(hz(64), ms(301), anew),
+    ];
+    let voice = Instrument::Voice(voice);
+    let events = notes.into_iter().map(Event::Note).collect();
+    (
+        Track::new(voice.clone(), Style::Melody, events).seed(seed),
+        Run::new(voice, steps).seed(seed),
+    )
+}
+
+/// Bit for bit level 1's run of the same notes, held to its peak limit.
+#[test]
+fn sings_a_melody_as_its_run() {
+    let man = Voice::new(Singer::male().persona(3));
+    let cases = [
+        (Voice::new(Singer::female()), 0),
+        (man.clone().blend(VoiceBlend::Among).vibrato(0.5), 9),
+        (man.blend(VoiceBlend::Lead).approach_for(ms(200)), 2),
+    ];
+    for (voice, seed) in cases {
+        let (track, run) = song(voice, seed);
+        let (plan, mut mix) = mixed(&track);
+        crate::synth::run::hold_peak(&mut mix);
+        let starts: Vec<u64> = plan.placements().iter().map(|p| p.at).collect();
+        assert_eq!(starts, [0, 24_000, 27_840, 48_000, 62_400]);
+        assert!(plan.clips().iter().all(|clip| !clip.keep()));
+        let whole = session().renderer().render(&Sound::Run(run)).unwrap();
+        assert_eq!(mix.len(), whole.samples.len());
+        assert!(mix == whole.samples);
+    }
+}
+
+#[test]
+fn sings_a_note_alone_as_level_1() {
+    let voice = Voice::new(Singer::female()).blend(VoiceBlend::Lead);
+    let track = Track::new(
+        Instrument::Voice(voice.clone()),
+        Style::Single,
+        vec![Event::Note(sung(69, 0, 700).phone(Phone::Hum))],
+    )
+    .seed(4);
+    let (plan, mix) = mixed(&track);
+    assert!(plan.clips()[0].keep());
+    let note = Note::new(Instrument::Voice(voice.phone(Phone::Hum)), 440.0, ms(700)).seed(4);
+    let alone = session().renderer().render(&Sound::Note(note)).unwrap();
+    assert!(mix == alone.samples);
+}
+
+/// A line sung twice is one clip; within a line a note's gain is reached
+/// as its pitch is.
+#[test]
+fn sings_a_line_again_and_glides_to_its_gains() {
+    let voice = Instrument::Voice(Voice::new(Singer::male()));
+    let line = |start| {
+        [
+            Event::Note(sung(57, start, 400).gain_db(-6.0)),
+            Event::Note(sung(60, start + 400, 400)),
+        ]
+    };
+    let events = [line(0), line(1000)].concat();
+    let track = Track::new(voice, Style::Melody, events).gain_db(-3.0);
+    let plan = session().plan(&track).unwrap();
+    assert_eq!(plan.clips().len(), 1);
+    assert_eq!(plan.placements().len(), 2);
+    let p = &plan.placements()[1];
+    assert_eq!((p.at, p.count, p.fade_out), (48_000, 38_400, 0));
+    assert_eq!((p.gain, p.level), (from_db(-3.0), from_db(-6.0)));
+    let [glide] = p.glides[..] else {
+        panic!("one glide")
+    };
+    assert_eq!((glide.at, glide.over, glide.to), (18_240, 3_840, 1.0));
+    let plan = session().plan(&track.fade_out_at(ms(-1))).unwrap();
+    assert_eq!(plan.samples(), 86_400);
+    let voice = Instrument::Voice(Voice::new(Singer::male()));
+    for style in [Style::Melody, Style::Single] {
+        let track = Track::new(voice.clone(), style.clone(), vec![note(57, 1900, 400)]);
+        let plan = session().plan(&track.fade_out_at(ms(0))).unwrap();
+        assert_eq!(plan.samples(), 96_000);
+        let far = vec![Event::Note(TrackNote::new(
+            Pitch::Key(57),
+            Micros(i64::MAX - 1),
+            ms(400),
+        ))];
+        let track = Track::new(voice.clone(), style, far);
+        assert_eq!(session().plan(&track).unwrap().placements().len(), 1);
+    }
+}
+
+/// Each option of a voice, each phone and each length has an id of its
+/// own.
+#[test]
+fn ids_voices_apart() {
+    let he = Singer::male();
+    let of = |singer: Singer| Voice::new(singer);
+    let own = |f3: Option<f64>| {
+        let vowel = VowelFormants::new(400.0, 1800.0);
+        Vowel::Formants(f3.map_or(vowel, |hz| vowel.f3(hz)))
+    };
+    let voices = [
+        of(he.clone()),
+        of(Singer::female()),
+        of(he.clone().formant_scale(1.1)),
+        of(he.clone().f2_scale(1.1)),
+        of(he.clone().closing(0.2)),
+        of(he.clone().tilt_db(1.1)),
+        of(he.clone().h1_boost_db(1.1)),
+        of(he.clone().breath(1.1)),
+        of(he.clone().vibrato_rate(5.5)),
+        of(he.clone().vibrato_depth(80.0)),
+        of(he.clone().attack(ms(80))),
+        of(he.clone()).vibrato(0.5),
+        of(he.clone()).vowel_set(VowelSet::Classical),
+        of(he.clone()).blend(VoiceBlend::Lead),
+        of(he.clone()).blend(VoiceBlend::Among),
+        of(he.clone()).approach_for(ms(0)),
+        of(he.clone()).preview(crate::VoicePreview::default().high_band(true)),
+        of(he.clone()).phone(Phone::Hum),
+        of(he.clone()).phone(Vowel::E),
+        of(he.clone()).phone(own(None)),
+        of(he.clone()).phone(own(Some(2600.0))),
+    ];
+    let mut ids = std::collections::BTreeSet::new();
+    let mut count = 0;
+    let mut add = |voice: &Voice, note: TrackNote, style, seed| {
+        let track = Track::new(
+            Instrument::Voice(voice.clone()),
+            style,
+            vec![Event::Note(note)],
+        );
+        let plan = session().plan(&track.seed(seed)).unwrap();
+        let id = plan.clips()[0].id().to_string();
+        let allowed = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c);
+        assert!(id.chars().all(allowed), "{id}");
+        assert!(ids.insert(id.clone()), "{id}");
+        count += 1;
+    };
+    for voice in &voices {
+        for style in [Style::Single, Style::Melody] {
+            add(voice, sung(60, 0, 300), style, 0);
+        }
+    }
+    let voice = &voices[0];
+    add(voice, sung(60, 0, 301), Style::Single, 0);
+    add(voice, sung(60, 0, 301), Style::Melody, 0);
+    add(voice, sung(60, 0, 300), Style::Melody, 1);
+    add(voice, sung(60, 0, 300).phone(Vowel::O), Style::Melody, 0);
+    assert_eq!(ids.len(), count);
+    let id = |note| {
+        let events = vec![Event::Note(note)];
+        let track = Track::new(Instrument::Voice(voice.clone()), Style::Melody, events);
+        session().plan(&track).unwrap().clips()[0].id().to_string()
+    };
+    assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
+    assert_eq!(
+        id(sung(69, 0, 300)),
+        "k1-voice_male_pa-r2-48000-line-407b800000000000_300000-s0"
+    );
+}
+
+#[test]
+fn refuses_what_a_voice_cannot_sing() {
+    let voice = Voice::new(Singer::female());
+    let hums = voice.clone().phone(Phone::Hum);
+    let odd = Vowel::Formants(VowelFormants::new(900.0, 400.0));
+    let unsupported = |what| Error::Unsupported {
+        instrument: InstrumentKind::Voice,
+        what,
+    };
+    let first = sung(60, 0, 100);
+    let then = |note: TrackNote| vec![first.clone(), note];
+    let melody = Style::Melody;
+    let long: Vec<TrackNote> = (0..4)
+        .map(|i| sung(60 + i, i64::from(i) * 16_000, 16_000))
+        .collect();
+    let cases = [
+        (
+            Voice::new(Singer::male().breath(4.0)),
+            melody.clone(),
+            vec![],
+            Error::InvalidSinger { field: "breath" },
+        ),
+        (
+            voice.clone().phone(odd),
+            Style::Single,
+            then(first.clone()),
+            Error::InvalidVowel { at: None },
+        ),
+        (
+            voice.clone(),
+            melody.clone(),
+            then(sung(62, 100, 100).phone(odd)),
+            Error::InvalidVowel { at: Some(1) },
+        ),
+        (
+            voice.clone(),
+            melody.clone(),
+            then(sung(62, 100, 100).phone(Phone::Hum)),
+            unsupported(Capability::Phone),
+        ),
+        (
+            hums.clone(),
+            melody.clone(),
+            then(sung(62, 100, 100).phone(Vowel::A)),
+            unsupported(Capability::Phone),
+        ),
+        (
+            voice.clone(),
+            melody.clone(),
+            then(sung(62, 100, 100).join(Join::Slur)),
+            unsupported(Capability::Slur),
+        ),
+        (
+            voice.clone(),
+            melody.clone(),
+            then(sung(20, 100, 100)),
+            Error::InvalidPitch {
+                hz: crate::plan::tuning::key_hz(20, 0.0, 440.0),
+                at: Some(1),
+            },
+        ),
+        (
+            voice.clone(),
+            melody.clone(),
+            then(sung(62, 50, 100)),
+            Error::InvalidEvent { at: 1 },
+        ),
+        (
+            voice,
+            melody.clone(),
+            long,
+            Error::InvalidLength {
+                length: ms(64_000),
+                at: Some(0),
+            },
+        ),
+    ];
+    for (voice, style, notes, error) in cases {
+        let events = notes.into_iter().map(Event::Note).collect();
+        let track = Track::new(Instrument::Voice(voice), style, events);
+        assert_eq!(session().plan(&track), Err(error), "{track:?}");
+    }
+    let events = vec![Event::Note(first.clone().phone(Phone::Hum))];
+    let track = Track::new(Instrument::Voice(hums), melody.clone(), events);
+    assert!(session().plan(&track).is_ok());
+    let events = vec![Event::Note(first.phone(Vowel::A))];
+    let error = Error::Unsupported {
+        instrument: InstrumentKind::Piano,
+        what: Capability::Phone,
+    };
+    assert_eq!(
+        session().plan(&Track::new(piano(), melody, events)),
+        Err(error)
+    );
 }

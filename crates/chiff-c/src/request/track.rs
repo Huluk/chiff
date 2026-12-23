@@ -10,7 +10,9 @@ use chiff::{
 };
 use serde::Deserialize;
 
-use super::{AccentJson, DirectionJson, InstrumentJson, JoinJson, ReadError, SpreadJson, narrow};
+use super::{
+    AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson, narrow,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -172,6 +174,8 @@ struct NoteEventJson {
     #[serde(default)]
     join: JoinJson,
     #[serde(default)]
+    phone: Option<PhoneJson>,
+    #[serde(default)]
     hand: HandJson,
 }
 
@@ -287,6 +291,10 @@ impl EventJson {
                     HandJson::Upper => Hand::Upper,
                     HandJson::Lower => Hand::Lower,
                 });
+                let built = match note.phone {
+                    Some(phone) => built.phone(phone),
+                    None => built,
+                };
                 Event::Note(match note.weight {
                     Some(weight) => built.weight(weight),
                     None => built,
@@ -319,7 +327,8 @@ impl EventJson {
 mod tests {
     use super::*;
     use chiff::{
-        Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Piano, PlainTone, Spread,
+        Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Phone, Piano, PlainTone, Singer,
+        Spread, Voice, Vowel,
     };
 
     fn read(json: &str) -> Track {
@@ -412,6 +421,27 @@ mod tests {
                             TrackNote::new(Pitch::Key(48), Micros(0), Micros(1)).hand(Hand::Lower),
                         ),
                         Event::Note(TrackNote::new(Pitch::Key(72), Micros(0), Micros(1))),
+                    ],
+                ),
+            ),
+            (
+                r#"{"instrument": {"voice": {"singer": {"base": "male"}}}, "style": "melody",
+                    "events": [
+                    {"note": {"pitch": {"key": 60}, "start": 0, "length": 1,
+                    "phone": {"vowel": "o"}}},
+                    {"note": {"pitch": {"key": 60}, "start": 1, "length": 1, "phone": "hum"}},
+                    {"note": {"pitch": {"key": 60}, "start": 2, "length": 1, "phone": null}}]}"#,
+                Track::new(
+                    Instrument::Voice(Voice::new(Singer::male())),
+                    Style::Melody,
+                    vec![
+                        Event::Note(
+                            TrackNote::new(Pitch::Key(60), Micros(0), Micros(1)).phone(Vowel::O),
+                        ),
+                        Event::Note(
+                            TrackNote::new(Pitch::Key(60), Micros(1), Micros(1)).phone(Phone::Hum),
+                        ),
+                        c4(2, 1),
                     ],
                 ),
             ),

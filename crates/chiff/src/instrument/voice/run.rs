@@ -6,8 +6,9 @@
 use super::blend::tail;
 use super::model::{Line, sing};
 use super::{Phone, Voice, Vowel};
+use crate::instrument::Instrument;
 use crate::renderer::Scratch;
-use crate::sound::{Join, Onset, Step};
+use crate::sound::{Join, Onset, Run, Step};
 use crate::synth::glide::PitchStep;
 use crate::synth::run::hold_peak;
 use crate::time::{Micros, samples_for};
@@ -16,8 +17,8 @@ use crate::time::{Micros, samples_for};
 /// median in Annotated-VocalSet, 87 ms in vocadito), and how long after
 /// the note's start it reaches it; a line's notes fade out over the first
 /// at its end.
-const GLIDE: Micros = Micros(80_000);
-const GLIDE_REACHED: Micros = Micros(60_000);
+pub(crate) const GLIDE: Micros = Micros(80_000);
+pub(crate) const GLIDE_REACHED: Micros = Micros(60_000);
 
 /// How much earlier a note ends before a repeat of its pitch, so the
 /// repeat starts anew: this, or a quarter of the note if it is at most
@@ -83,6 +84,44 @@ pub(crate) fn render_run(
     total
 }
 
+/// A legato line of a melody, for the planner: the `notes` of it, from
+/// `start`, as a run of its own that sounds as the line does in the run
+/// of the whole.
+pub(crate) struct SungLine {
+    pub(crate) start: Micros,
+    pub(crate) notes: usize,
+    pub(crate) run: Run,
+}
+
+/// The legato lines of `steps` as `voice` sings them, each a run of its
+/// own.
+pub(crate) fn lines(voice: &Voice, steps: &[Step]) -> Vec<SungLine> {
+    let (stretches, _) = stretches_of(steps);
+    stretches
+        .into_iter()
+        .map(|stretch| {
+            let voice = if stretch.repeat {
+                voice.clone().approach_for(Micros(0))
+            } else {
+                voice.clone()
+            };
+            let steps: Vec<Step> = stretch
+                .notes
+                .iter()
+                .map(|note| match note.vowel {
+                    Some(vowel) => Step::sung(note.hz, note.length, Join::Auto, vowel),
+                    None => Step::note(note.hz, note.length),
+                })
+                .collect();
+            SungLine {
+                start: stretch.start,
+                notes: steps.len(),
+                run: Run::new(Instrument::Voice(voice), steps),
+            }
+        })
+        .collect()
+}
+
 /// The legato lines of `steps` and the run's length: a line ends at a
 /// rest; a new one starts after it, and on a note started anew, its pitch
 /// approached, and on a repeat of the pitch before, not approached, the
@@ -95,7 +134,7 @@ fn stretches_of(steps: &[Step]) -> (Vec<Stretch>, Micros) {
         match step {
             Step::Rest(length) => {
                 stretches.extend(current.take());
-                at = Micros(at.0 + length.0);
+                at = Micros(at.0.saturating_add(length.0));
             }
             Step::Note(note) => {
                 let new = LineNote {
@@ -133,7 +172,7 @@ fn stretches_of(steps: &[Step]) -> (Vec<Stretch>, Micros) {
                         }));
                     }
                 }
-                at = Micros(at.0 + note.length.0);
+                at = Micros(at.0.saturating_add(note.length.0));
             }
         }
     }

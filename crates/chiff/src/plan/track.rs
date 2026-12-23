@@ -1,6 +1,6 @@
 //! What a caller plans: tracks of events, in styles.
 
-use crate::instrument::Instrument;
+use crate::instrument::{Instrument, Phone};
 use crate::sound::{Accent, Direction, Join, Spread};
 use crate::time::Micros;
 
@@ -16,8 +16,9 @@ pub enum Pitch {
     Exact { key: u8, cents: f64 },
 }
 
-/// One performer's events on one instrument, in one style. A track on the
-/// voice is [`crate::Error::Unsupported`] in this version.
+/// One performer's events on one instrument, in one style. A voice is one
+/// singer: it takes [`Style::Single`] and [`Style::Melody`], notes only,
+/// and a choir is a track for each.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Track {
@@ -143,8 +144,10 @@ pub enum Style {
     /// One note or chord on its own: one event (none: silence).
     Single,
     /// One note after another: repeats, overlaps, joins; on every
-    /// instrument but the voice and percussion in this version
-    /// ([`crate::Capability::Melody`]). A note's [`TrackNote::weight`]
+    /// instrument but percussion in this version
+    /// ([`crate::Capability::Melody`]). The voice sings it as legato lines,
+    /// each a clip of its own, up to a rest, a repeat of the pitch or a note
+    /// started anew (`Join::Onset(Onset::Natural)`), and reads no weight. A note's [`TrackNote::weight`]
     /// accents it as Tontreffer's `accentGain` does: +2 dB at 1, 0 dB at
     /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
     /// on the harpsichord and the organ by time: a downbeat late, weak
@@ -221,8 +224,14 @@ pub struct TrackNote {
     /// Metric weight, 0 to 1; none: not accented.
     pub weight: Option<f64>,
     /// How it starts: [`Join::Auto`], or on the flute and the clarinet
-    /// an onset of its own ([`Join::Onset`]).
+    /// an onset of its own ([`Join::Onset`]), on the voice
+    /// [`crate::Onset::Natural`], a new line.
     pub join: Join,
+    /// What a voice sings on it; `None`: the voice's own phone. On any
+    /// other instrument, and in a melody a hum by a voice that sings a vowel
+    /// or the other way round, [`crate::Error::Unsupported`]. **Unstable**,
+    /// as the voice.
+    pub phone: Option<Phone>,
     /// The hand playing it, in [`Style::Harmony`].
     pub hand: Hand,
 }
@@ -238,6 +247,7 @@ impl TrackNote {
             gain_db: 0.0,
             weight: None,
             join: Join::Auto,
+            phone: None,
             hand: Hand::Upper,
         }
     }
@@ -261,6 +271,14 @@ impl TrackNote {
     /// elsewhere, is [`crate::Error::Unsupported`] in this version.
     pub fn join(self, join: Join) -> TrackNote {
         TrackNote { join, ..self }
+    }
+
+    /// What a voice sings on it, e.g. a [`crate::Vowel`].
+    pub fn phone(self, phone: impl Into<Phone>) -> TrackNote {
+        TrackNote {
+            phone: Some(phone.into()),
+            ..self
+        }
     }
 
     /// The hand playing it in [`Style::Harmony`].

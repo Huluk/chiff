@@ -254,6 +254,7 @@ fn place_of(error: &Error) -> ChiffErrorPlace {
         | Error::InvalidLength { at, .. }
         | Error::InvalidOnset { at, .. }
         | Error::InvalidSpread { at }
+        | Error::InvalidVowel { at }
         | Error::InvalidKey { at, .. }
         | Error::InvalidGain { at, .. } => *at,
         Error::InvalidStart { at, .. }
@@ -852,6 +853,21 @@ mod tests {
                 CHIFF_ERROR_INVALID_LENGTH,
                 "invalid length 0",
                 (1, 1),
+            ),
+            (
+                note(r#", "phone": {"vowel": {"formants": {"f1": 900, "f2": 400}}}"#).replace(
+                    r#"{"flute": {}}"#,
+                    r#"{"voice": {"singer": {"base": "female", "persona": 3}}}"#,
+                ),
+                crate::CHIFF_ERROR_INVALID_VOWEL,
+                "vowel",
+                (1, 1),
+            ),
+            (
+                note(r#", "phone": "hum""#),
+                CHIFF_ERROR_UNSUPPORTED,
+                "not supported",
+                (1, none),
             ),
             (
                 with(r#"{"chord": {"pitches": [{"key": 62}], "start": 200000, "length": 100000}}"#),

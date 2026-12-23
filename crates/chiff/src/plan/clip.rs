@@ -6,9 +6,9 @@ use crate::error::Error;
 use crate::instrument::{
     FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, revision,
 };
-use crate::instrument::{flute, harpsichord, piano};
+use crate::instrument::{flute, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
-use crate::sound::{Direction, Note, Onset, Sound, Spread};
+use crate::sound::{Direction, Note, Onset, Run, Sound, Spread, Step};
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
@@ -71,14 +71,17 @@ impl Clip {
     }
 
     /// Whether it is worth keeping: false for sounds quick to render and
-    /// seldom repeated (chords, strokes, releases, notes of the plain tone,
-    /// the harp, the guitar, the clarinet and the organ).
+    /// seldom repeated (chords, strokes, releases, a voice's lines, notes of
+    /// the plain tone, the harp, the guitar, the clarinet and the organ).
     pub fn keep(&self) -> bool {
         matches!(
             &self.sound,
             Sound::Note(note) if matches!(
                 note.instrument.kind(),
-                InstrumentKind::Piano | InstrumentKind::Harpsichord | InstrumentKind::Flute
+                InstrumentKind::Piano
+                    | InstrumentKind::Harpsichord
+                    | InstrumentKind::Flute
+                    | InstrumentKind::Voice
             )
         )
     }
@@ -96,7 +99,8 @@ impl Clip {
             Sound::Chord(chord) if chord.length < length => {
                 Sound::Chord(crate::Chord { length, ..chord })
             }
-            // A release is as long as its instrument's.
+            // A release is as long as its instrument's, a voice's line as
+            // its id says.
             sound => sound,
         };
         Clip::of(sound, self.start_only, self.sample_rate)
@@ -104,13 +108,14 @@ impl Clip {
 }
 
 /// What a clip's samples depend on, and nothing else, but its length
-/// (on the organ, whose every sample depends on its length, its length
-/// too; for a release, how long its note was held) and, on the organ, its
+/// (on the organ and the voice, whose every sample depends on its length,
+/// its length too; for a release, how long its note was held) and, on the organ, its
 /// data: for the same data given to one
 /// session, equal ids give equal samples, bit for bit, within one chiff
 /// build and target, up to where the shorter of two clips of an id fades
 /// out (see [`crate::Session`]). In ASCII, of letters, digits, `-` and `_`, two
-/// ids never alike. A chord's id grows with its notes and may be longer
+/// ids never alike. The id of a chord or a voice's line grows with its
+/// notes, a voice's with what sets its singer apart, and may be longer
 /// than the 255 bytes many file systems take for a file's name: a caller
 /// naming files by ids shortens long ones, by a hash, say. An organ's id
 /// does not hold the organ data its session was given
@@ -148,7 +153,8 @@ impl ClipId {
             Sound::Note(note) => &note.instrument,
             Sound::Release(note) => &note.instrument,
             Sound::Chord(chord) => &chord.instrument,
-            _ => unreachable!("a clip is a note, a release or a chord"),
+            Sound::Run(run) => &run.instrument,
+            Sound::Hit(_) => unreachable!("no clip is a hit"),
         };
         let mut id = format!(
             "{ID_FORMAT}-{}-r{}-{sample_rate}",
@@ -173,7 +179,23 @@ impl ClipId {
                     }
                     let _ = write!(id, "-l{}", note.length.0);
                 }
+                if instrument.kind() == InstrumentKind::Voice {
+                    let _ = write!(id, "-l{}", note.length.0);
+                }
                 note.seed
+            }
+            Sound::Run(run) => {
+                id.push_str("-line");
+                for step in &run.steps {
+                    let Step::Note(note) = step else {
+                        unreachable!("a line has no rests")
+                    };
+                    let _ = write!(id, "-{:016x}_{}", note.hz.to_bits(), note.length.0);
+                    if let Some(phone) = note.phone {
+                        let _ = write!(id, "_{}", voice::phone_id(phone));
+                    }
+                }
+                run.seed
             }
             Sound::Release(note) => {
                 let _ = write!(id, "-rel-{:016x}-l{}", note.hz.to_bits(), note.length.0);
@@ -203,7 +225,7 @@ impl ClipId {
                 }
                 chord.seed
             }
-            _ => unreachable!("a clip is a note, a release or a chord"),
+            Sound::Hit(_) => unreachable!("no clip is a hit"),
         };
         if uses_seed(instrument.kind()) {
             let _ = write!(id, "-s{seed}");
@@ -250,7 +272,7 @@ fn name(instrument: &Instrument) -> String {
         ),
         Instrument::Clarinet(_) => "clarinet".into(),
         Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),
-        Instrument::Voice(_) => unreachable!("the planner refuses the voice"),
+        Instrument::Voice(voice) => voice::id_of(voice),
         Instrument::Claves(_) => "claves".into(),
         Instrument::Metronome(_) => "metronome".into(),
     }
@@ -269,6 +291,13 @@ pub(crate) fn uses_seed(kind: InstrumentKind) -> bool {
 /// the samples of their length there; the flute's breath sounds past it.
 fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
     let (kind, length) = match sound {
+        Sound::Note(Note {
+            instrument: Instrument::Voice(voice),
+            length,
+            seed,
+            ..
+        }) => return voice::note_samples(voice, *length, *seed as i64, sample_rate),
+        Sound::Run(run) => return line_samples(run, sample_rate),
         Sound::Note(note) => (note.instrument.kind(), note.length),
         Sound::Chord(chord) => (chord.instrument.kind(), chord.length),
         Sound::Release(note) => {
@@ -278,7 +307,7 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
             };
             return samples_for(length, sample_rate).max(0) as usize;
         }
-        _ => unreachable!("a clip is a note, a release or a chord"),
+        Sound::Hit(_) => unreachable!("no clip is a hit"),
     };
     let samples = match kind {
         InstrumentKind::Piano
@@ -295,6 +324,24 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
         _ => samples_for(length, sample_rate),
     };
     samples.max(0) as usize
+}
+
+/// How many samples `run`, a voice's line, renders to at `sample_rate`.
+fn line_samples(run: &Run, sample_rate: u32) -> usize {
+    let Instrument::Voice(voice) = &run.instrument else {
+        unreachable!("only a voice's lines are clips")
+    };
+    samples_for(run_length(run), sample_rate).max(0) as usize + voice::tail(voice, sample_rate)
+}
+
+/// All steps of `run` together.
+pub(crate) fn run_length(run: &Run) -> Micros {
+    Micros(run.steps.iter().fold(0, |total: i64, step| {
+        total.saturating_add(match step {
+            Step::Note(note) => note.length.0,
+            Step::Rest(length) => length.0,
+        })
+    }))
 }
 
 impl Renderer {

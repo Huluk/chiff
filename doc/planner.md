@@ -89,9 +89,9 @@ version plans four:
   note is a stroke of one string.
 - `Style::Melody`: notes one after another, in the order they start,
   on the plain tone, the piano, the harp, the harpsichord, the guitar,
-  the flute, the clarinet and the organ (see the rules below). A chord, or
-  a note starting before the one before it ends, is an `InvalidEvent`
-  there.
+  the flute, the clarinet, the organ and the voice (see the rules below).
+  A chord, or a note starting before the one before it ends, is an
+  `InvalidEvent` there.
 - `Style::Harmony`: a part of a song as written, chords, voices and two
   hands (`TrackNote::hand`) together, led by the highest line, a given
   line or nothing (`Lead`), on the plain tone, the piano, the harp, the
@@ -110,6 +110,15 @@ its clip's id. `Join::Slur` is `Unsupported` in every style for now
 `Auto` on other instruments but the organ, which plays
 `Join::Onset(Onset::Natural)` as `Auto`, as its runs do.
 
+A track on the voice is one singer, who sings `Style::Single` and
+`Style::Melody`; `Style::Harmony` and chords are `Unsupported`. A choir
+is a track for each singer, with a persona and a seed of its own
+([blend](instruments/voice.md#blend)); who sings which note is the
+caller's. `TrackNote::phone` is what is sung on a note, else the voice's
+own phone. In a melody a hum by a voice that sings a vowel, or the other
+way round, is `Unsupported` (`Capability::Phone`), as is any phone on
+another instrument. `Join::Onset(Onset::Natural)` starts a new line.
+
 On the organ, each note is played on its written key (`Note::key`):
 `Pitch::Key(k)` on k, `Pitch::Exact` on its key whatever its cents.
 The key decides the compass's edges, the ranks' break-back and the
@@ -120,12 +129,12 @@ event, as level 1 refuses it, not for a key outside F1 to C7.
 
 A track is checked in a fixed order: the session; whether the instrument
 plays the style (`Unsupported`, before the events, which mean nothing
-without it); a harmony's tempo factor; each event in its order in `events`;
+without it); a voice's options (its vibrato, singer, phone and
+approach); a harmony's tempo factor; each event in its order in `events`;
 then the track as a whole (the flute's vibrato, the track's gain).
 
-Any track on the claves or the metronome, and on the voice, is
-`Unsupported`, as is `Style::Strums` on every instrument but the harp
-and the guitar. On an organ of `OrganTouch::Articulated` a level-1
+Any track on the claves or the metronome is `Unsupported`, as is
+`Style::Strums` on every instrument but the harp and the guitar. On an organ of `OrganTouch::Articulated` a level-1
 `Sound::Run` is `Unsupported`, a melody and a harmony are not;
 `Style::Single` plans such an organ's note as a plain note.
 `Track::sections` change a harmony and a melody on the organ; the
@@ -138,7 +147,8 @@ ignore it, as they do `TrackNote::hand`.
 
 ## Clips and ids
 
-A clip is a level-1 note or chord at note loudness. Its `ClipId`
+A clip is a level-1 note or chord, or a voice's legato line, at note
+loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's strings and
 attack, the flute's kind and the bits of its vibrato), the model's
@@ -151,12 +161,15 @@ organ, whose every sample depends on its length from the start, the id
 also holds the registration (its stops as bits), the note's key
 (clamped to F1 to C7, as the organ reads it) and its length to render
 (`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
-the same length; `touch` changes no note and is not in it.
+the same length; `touch` changes no note and is not in it. So does a
+voice's: its base, what its singer and its options change of the
+defaults, its phone, and the length of its note, or of each note of its
+line with the note's Hz and phone.
 Fields are apart by `-`, which none holds: two ids never print
 alike. `ClipId::as_str` gives the id in ASCII letters, digits, `-`
-and `_`; a chord's id grows with its notes and may be longer than the
-255 bytes many file systems take for a file's name, so a caller naming
-files by ids shortens long ones (by a hash, say). A plan lists each id
+and `_`; the id of a chord or a line grows with its notes and may be longer
+than the 255 bytes many file systems take for a file's name, so a caller
+naming files by ids shortens long ones (by a hash, say). A plan lists each id
 once, in the order of its first use.
 
 A clip is rendered as long as its plan's longest use of it needs:
@@ -170,7 +183,9 @@ seconds); at most 20 s. Its placements
 cut each note where it ends and fade it there, so the coda is not
 heard. The organ is rendered as Tontreffer and its runs render it: 1.5 s,
 a note sounding longer in whole seconds, at most 20 s; a clip of one id
-is never lengthened.
+is never lengthened. The voice is rendered for the length of its note or
+line and fades itself out; where the track's fade-out ends within one, it
+is still rendered whole and cut there.
 
 In a harmony every clip of a note of its own attack is rendered as
 Tontreffer renders it: 1.6 s on the piano, the harpsichord and the
@@ -187,7 +202,7 @@ coda longer than held, faded by the clip's own fade-out alone, not by
 the release; a note held over 20 s is `InvalidLength` at its event.
 
 `Clip::keep` marks the clips worth keeping: notes of the piano, the
-harpsichord and the flute.
+harpsichord and the flute, and a voice's note alone, not its lines.
 
 ### Longer renders of an id
 
@@ -204,7 +219,7 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Piano, guitar (steel and nylon, notes and chords), harpsichord | 480 ms (one nylon chord at 41 Hz: 538 ms) |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
-| Organ | not applicable: the id holds the length |
+| Organ, voice | not applicable: the id holds the length |
 | Clarinet | never: differences up to −8 dBFS at 200 ms, −15 dBFS at 0.5 s, −37 dBFS at 1 s, −43 dBFS at 1.6 s, −54 dBFS at 5 s, against 20 s |
 
 Below those lengths a render's level is measured over the loudest 400 ms
@@ -281,6 +296,15 @@ The rules of this version:
   key and seed is one clip, rendered as long as its longest note sounds,
   as the runs render it; each note is cut where it stops and faded out
   over its last 80 ms.
+- A melody on the voice is sung as its runs are, the same code
+  ([runs](instruments/voice.md#runs)): each legato line, up to a rest, a
+  repeat of the pitch or a note started anew, is one clip, placed whole,
+  sung from its first note's seed; a line sung again is the same clip. A
+  note of another gain than the one before is reached in the same 80 ms as
+  its pitch. Weights are not read, as in the app, whose sung melodies have
+  no accents. A line over 60 s, the longest run, is an `InvalidLength` at
+  its first note. A voice's note alone is level 1's note. Among others the
+  room of a note or a line rings 50 ms past it.
 - A harmony is Tontreffer's `TrackRequest`, rule for rule, its times
   of written time (the 30 ms chord spread, the 150 ms chord span, the
   15 ms touching gap, the 250 ms phrase gap) divided by
@@ -486,7 +510,9 @@ A melody on the flute or the clarinet mixed by the formula is level 1's
   seconds), and below 65 Hz: the planner renders the flute for a note's
   length (see "Longer renders of an id").
 
-The peak limit of the first deviation above holds here too.
+The peak limit of the first deviation above holds here too, and for a
+melody on the voice, which is else level 1's `Run` of the same notes, bit
+for bit.
 
 Known limits of this version:
 

@@ -126,6 +126,20 @@ pub(crate) fn render_note(
     sing(hz, length, voice, &line, seed, rate, scratch, out)
 }
 
+/// How many samples a note of `voice`, `length` long, sung with `seed`
+/// comes to at `rate` ([`sing`]).
+pub(crate) fn note_samples(voice: &Voice, length: Micros, seed: i64, rate: u32) -> usize {
+    let late = Take::of(seed).late;
+    let span = Micros(length.0 - late.0);
+    let sung = if span.0 <= 0 {
+        samples_for(length, rate)
+    } else {
+        let half = render_rate(rate);
+        samples_for(late, rate) + samples_for(span, half) * i64::from(rate / half)
+    };
+    sung.max(0) as usize + tail(voice, rate)
+}
+
 /// Appends `voice`'s `line`, starting at `hz`, `length` long, to `out`
 /// at `rate`, sung with `seed` at note loudness; returns how many samples
 /// it appended. Tontreffer's `synthesizeVoice` with the sung onset and

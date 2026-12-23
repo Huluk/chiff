@@ -351,6 +351,7 @@ style      = "single" | "melody" | "strums"
 event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                        "gain_db"?: number = 0,
                        "weight"?: number | null = null, "join"?: join = "auto",
+                       "phone"?: phone | null = null,
                        "hand"?: "upper" | "lower" = "upper"}}
            | {"chord": {"pitches": [pitch, ...], "start": micros,
                         "length": micros, "gain_db"?: number = 0,
@@ -374,12 +375,13 @@ goes_on    = {"clip": u64, "from": u64, "over": u64}
 fade       = {"from": u64, "over": u64}
 ```
 
-`instrument`, `join`, `accent`, `direction`, `spread`, `key` and
-`micros` are the request's. A note's `hand` is `TrackNote::hand`,
+`instrument`, `join`, `phone`, `accent`, `direction`, `spread`, `key`
+and `micros` are the request's. A note's `phone` is `TrackNote::phone`,
+what a voice sings on it. A note's `hand` is `TrackNote::hand`,
 read in a harmony alone. A track's `note_end` is `Track::note_end`, and a
 placement's `release` true on the release of a note
-([note ends](planner.md#note-ends)). A track on the voice is read, then refused
-when planned (`CHIFF_ERROR_UNSUPPORTED`). A note's `weight` and a
+([note ends](planner.md#note-ends)). A track on the voice is one singer,
+`"single"` or `"melody"`, notes only. A note's `weight` and a
 track's `sections` are `TrackNote::weight` and `Track::sections`: on an
 organ, a melody's late downbeats, its weak beats held short with touch
 `"articulated"`, and its unit of value. Numbers in the plans are written

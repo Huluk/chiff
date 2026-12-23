@@ -79,7 +79,8 @@ pub enum Capability {
     Slur,
     /// A hit of a percussion instrument, [`crate::Sound::Hit`].
     Hit,
-    /// A phone of its own on a step of a run, [`crate::StepNote::phone`].
+    /// A phone of its own on a step of a run, [`crate::StepNote::phone`],
+    /// or a note of a track, [`crate::TrackNote::phone`].
     /// The voice supports it, but refuses a hum ([`crate::Phone::Hum`])
     /// on a step for now, and a vowel on a step while it hums, as
     /// [`crate::Error::Unsupported`] with this capability.
@@ -349,7 +350,11 @@ impl Instrument {
                     | Capability::Harmony
             ) | (
                 InstrumentKind::Voice,
-                Capability::Note | Capability::Run | Capability::Slur | Capability::Phone
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Slur
+                    | Capability::Phone
+                    | Capability::Melody
             ) | (
                 InstrumentKind::Organ,
                 Capability::Note | Capability::Run | Capability::Melody | Capability::Harmony
@@ -447,7 +452,8 @@ mod tests {
                 let supported = match what {
                     Capability::Note => !percussion,
                     Capability::Chord | Capability::Strums => harp || guitar,
-                    Capability::Melody | Capability::Harmony => !percussion && !voice,
+                    Capability::Melody => !percussion,
+                    Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,
                     Capability::Tongued => wind,
                     Capability::Slur => wind || voice,

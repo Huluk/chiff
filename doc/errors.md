@@ -57,7 +57,8 @@ A session and its tracks are planned in this order
    each track in turn, its error wrapped in `InTrack` by
    `Session::plan_all`.
 2. The track's style on its instrument (`Unsupported`), before the
-   events, which mean nothing without it; then a harmony's tempo
+   events, which mean nothing without it; then a voice's options, as
+   in step 4 above; then a harmony's tempo
    factor (`InvalidTempoFactor`).
 3. Each event by its place in `events`: whether the style takes it
    (`InvalidEvent`), its start, gain and weight, its keys
@@ -213,9 +214,11 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   ([slurs](articulation.md#slurs-and-attacks));
 - `Hit`: a hit on a pitched instrument, e.g. the piano, and
   `Hit::length_of` of one;
-- `Phone`: a phone on a run's step (`StepNote::phone`) of an
-  instrument other than the voice, and for now `Phone::Hum` on a
-  voice's step, or a vowel on a step of a voice that hums;
+- `Phone`: a phone on a run's step (`StepNote::phone`) or a track's
+  note (`TrackNote::phone`) of an instrument other than the voice, and
+  for now `Phone::Hum` on a voice's step, or a vowel on a step of a
+  voice that hums; in a melody the same but for a phone that is the
+  voice's own;
 - `Release`: a `Sound::Release` on an instrument without one, for now
   any but the harpsichord and the piano (a track of `NoteEnd::Release` is not refused:
   its notes fade there).
@@ -223,18 +226,19 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - `Harmony`: a track of that style on the claves, the metronome or
   the voice; a chord event in it with an accent, a falling direction or
   explicit offsets;
+- `Chord`: also a chord event in a track of `Style::Single` on the
+  voice;
 - `Run`: also a run on an organ of `OrganTouch::Articulated`;
 - `Strums`: a track of strums on an instrument without chords, e.g. the
   piano;
 - in a track, `Slur`, `Tongued` and `Run` for a note's join other than
   `Join::Auto` (`Join::Onset(Onset::Natural)` gives `Run`, but on the
-  organ, which plays it as `Auto`); a track on the claves, the
-  metronome or the voice gives its style's: `Note` (for `Single`),
+  organ, which plays it as `Auto`); a track on the claves or
+  the metronome gives its style's: `Note` (for `Single`),
   `Strums`, `Melody` or `Harmony`.
 
-`Instrument::supports` tells beforehand, except for these: the two on a
-voice's step (`supports(Capability::Phone)` is true for the voice), and
-a track on the voice (`supports(Capability::Note)` is true for it). C:
+`Instrument::supports` tells beforehand, except for the two on a voice's
+step or note (`supports(Capability::Phone)` is true for the voice). C:
 `CHIFF_ERROR_UNSUPPORTED` (13).
 
 ## InvalidKey

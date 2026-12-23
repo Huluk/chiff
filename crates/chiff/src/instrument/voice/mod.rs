@@ -2,6 +2,7 @@
 //! [`model`], the fitted voices in [`kind`], how a note starts in
 //! [`onset`].
 
+use core::fmt::Write;
 use core::ops::RangeInclusive;
 
 use super::{Capability, InstrumentKind};
@@ -18,8 +19,9 @@ mod model;
 mod onset;
 mod run;
 
-pub(crate) use model::render_note;
-pub(crate) use run::render_run;
+pub(crate) use blend::tail;
+pub(crate) use model::{note_samples, render_note};
+pub(crate) use run::{GLIDE, GLIDE_REACHED, lines, render_run};
 
 /// A singing voice: a [`Singer`] singing a [`Phone`].
 ///
@@ -676,9 +678,82 @@ pub(crate) fn check_steps(voice: &Voice, steps: &[Step]) -> Result<(), Error> {
     Ok(())
 }
 
+/// `voice` as a field of a clip's id: its base, then what differs from
+/// the base's or the default, each marked by its letters, numbers as their
+/// bits.
+pub(crate) fn id_of(voice: &Voice) -> String {
+    let singer = &voice.singer;
+    let own = Singer::of(singer.base);
+    let mut id = String::from(match singer.base {
+        Base::Male => "voice_male",
+        Base::Female => "voice_female",
+        #[cfg(test)]
+        Base::TontrefferMale => "voice_tmale",
+        #[cfg(test)]
+        Base::TontrefferFemale => "voice_tfemale",
+    });
+    let numbers = [
+        ("fs", singer.formant_scale, own.formant_scale),
+        ("f2", singer.f2_scale, own.f2_scale),
+        ("cl", singer.closing, own.closing),
+        ("ti", singer.tilt_db, own.tilt_db),
+        ("h1", singer.h1_boost_db, own.h1_boost_db),
+        ("br", singer.breath, own.breath),
+        ("vd", singer.vibrato_depth, own.vibrato_depth),
+        ("v", voice.vibrato, 1.0),
+    ];
+    for (mark, value, default) in numbers {
+        if value.to_bits() != default.to_bits() {
+            let _ = write!(id, "_{mark}{:016x}", value.to_bits());
+        }
+    }
+    if let Some(rate) = singer.vibrato_rate {
+        let _ = write!(id, "_vr{:016x}", rate.to_bits());
+    }
+    if singer.attack != own.attack {
+        let _ = write!(id, "_at{}", singer.attack.0);
+    }
+    if voice.vowel_set == VowelSet::Classical {
+        id.push_str("_classical");
+    }
+    match voice.blend {
+        VoiceBlend::Alone => {}
+        VoiceBlend::Lead => id.push_str("_lead"),
+        VoiceBlend::Among => id.push_str("_among"),
+    }
+    if let Some(length) = voice.approach_for {
+        let _ = write!(id, "_ap{}", length.0);
+    }
+    if voice.preview.high_band {
+        id.push_str("_high");
+    }
+    let _ = write!(id, "_p{}", phone_id(voice.phone));
+    id
+}
+
+/// `phone` as part of a clip's id: its letter, `hum`, or its formants'
+/// bits.
+pub(crate) fn phone_id(phone: Phone) -> String {
+    match phone {
+        Phone::Hum => "hum".into(),
+        Phone::Vowel(Vowel::A) => "a".into(),
+        Phone::Vowel(Vowel::E) => "e".into(),
+        Phone::Vowel(Vowel::I) => "i".into(),
+        Phone::Vowel(Vowel::O) => "o".into(),
+        Phone::Vowel(Vowel::U) => "u".into(),
+        Phone::Vowel(Vowel::Formants(VowelFormants { f1, f2, f3 })) => {
+            let mut id = format!("{:016x}_{:016x}", f1.to_bits(), f2.to_bits());
+            if let Some(f3) = f3 {
+                let _ = write!(id, "_{:016x}", f3.to_bits());
+            }
+            id
+        }
+    }
+}
+
 /// Whether `voice` sings `phone`: its formants given in the box, and
 /// rising as sung with room for their wandering.
-fn sings(voice: &Voice, phone: Phone) -> bool {
+pub(crate) fn sings(voice: &Voice, phone: Phone) -> bool {
     if let Phone::Vowel(Vowel::Formants(formants)) = phone
         && !formants.within_box()
     {

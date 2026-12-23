@@ -170,6 +170,13 @@ and a vowel on a step of a voice that hums, are
 `Instrument::supports(Capability::Phone)` is true for the voice all the
 same.
 
+## Tracks
+
+[The planner](../planner.md) takes a voice in `Style::Single` and
+`Style::Melody`: one singer a track, each legato line one clip, the
+melody bit for bit the run of the same notes below its peak limit.
+`TrackNote::phone` is a step's phone.
+
 ## Blend
 
 Who sings which note of a choir, and the mix, are the caller's; each

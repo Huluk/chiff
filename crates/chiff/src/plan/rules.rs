@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument, InstrumentKind, organ};
+use crate::instrument::{Capability, Instrument, InstrumentKind, Phone, organ, voice};
 use crate::plan::accent;
-use crate::plan::clip::{Clip, ClipId, uses_seed};
+use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
 use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
@@ -118,8 +118,11 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         Style::Harmony(_) => Capability::Harmony,
         Style::Strums => Capability::Strums,
     };
-    if !instrument.supports(needs) || instrument.kind() == InstrumentKind::Voice {
+    if !instrument.supports(needs) {
         return Err(unsupported(instrument, needs));
+    }
+    if let Instrument::Voice(sung) = instrument {
+        voice::check(sung)?;
     }
     let lined = track.style == Style::Melody;
     let harmonic = matches!(track.style, Style::Harmony(_));
@@ -167,6 +170,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 let joined = onset(instrument, note.join);
                 let onset = *joined.as_ref().unwrap_or(&Onset::Natural);
                 let seed = seed(&[note.pitch]);
+                let phone = own_phone(instrument, note.phone);
+                let singing = with_phone(instrument, phone, lined, at);
+                let player = singing.as_ref().unwrap_or(instrument);
                 let sound = if track.style == Style::Strums {
                     stroke(
                         instrument,
@@ -175,12 +181,13 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         seed,
                     )
                 } else {
-                    let played = Note::new(instrument.clone(), hz, note.length)
+                    let played = Note::new(player.clone(), hz, note.length)
                         .seed(seed)
                         .onset(onset);
                     Sound::Note(keyed(played, note.pitch))
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
+                singing?;
                 joined?;
                 if harmonic {
                     voiced.push(HarmonyNote {
@@ -204,6 +211,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         start,
                         length: note.length,
                         join: note.join,
+                        phone,
                         seed,
                         gain,
                         accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
@@ -219,6 +227,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     fade,
                     key: Some(key_of(note.pitch)),
                 });
+            }
+            Event::Chord(_) if instrument.kind() == InstrumentKind::Voice => {
+                return Err(unsupported(instrument, Capability::Chord));
             }
             Event::Chord(chord) => {
                 let hz = chord
@@ -337,7 +348,11 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed.sort_by_key(|p| p.placement.at);
     }
     if lined {
-        for mut note in melody::plan(instrument, &melody, &track.sections, track_gain, rate, cut) {
+        let notes = match instrument {
+            Instrument::Voice(voice) => melody::sung(voice, &melody, track_gain, rate)?,
+            _ => melody::plan(instrument, &melody, &track.sections, track_gain, rate, cut),
+        };
+        for mut note in notes {
             let p = &mut note.placement;
             if let Some((end, _)) = cut {
                 if p.at >= end {
@@ -354,6 +369,33 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     }
     for s in sounding {
         let at = sample_at(s.start, rate);
+        // A voice's note is sung for its length and fades itself out.
+        if kind == InstrumentKind::Voice {
+            let left = match cut {
+                Some((end, _)) if at >= end => continue,
+                Some((end, _)) => usize::try_from(end - at).unwrap_or(usize::MAX),
+                None => usize::MAX,
+            };
+            let clip = Clip::new(s.sound, rate);
+            placed.push(Placed {
+                then: None,
+                let_go: None,
+                placement: Placement {
+                    clip: 0,
+                    at,
+                    skip: Skip::At(0),
+                    count: clip.samples().min(left),
+                    gain: s.gain * track_gain,
+                    level: 1.0,
+                    glides: Vec::new(),
+                    fade_out: 0,
+                    goes_on: None,
+                    release: false,
+                },
+                clip,
+            });
+            continue;
+        }
         let held = match cut {
             Some((end, _)) if at >= end => continue,
             Some((_, ends)) => s.held.min(Micros(ends.0 - s.start.0)),
@@ -451,7 +493,8 @@ fn sound_length(sound: &Sound) -> Micros {
     match sound {
         Sound::Note(note) | Sound::Release(note) => note.length,
         Sound::Chord(chord) => chord.length,
-        _ => unreachable!("a clip is a note, a release or a chord"),
+        Sound::Run(run) => run_length(run),
+        Sound::Hit(_) => unreachable!("no clip is a hit"),
     }
 }
 
@@ -559,6 +602,37 @@ fn block(
             (offset, share, note(hz, pitch, length))
         })
         .collect())
+}
+
+/// `phone` of a note on `instrument`, none where it is the voice's own.
+fn own_phone(instrument: &Instrument, phone: Option<Phone>) -> Option<Phone> {
+    match instrument {
+        Instrument::Voice(voice) => phone.filter(|phone| *phone != voice.phone),
+        _ => phone,
+    }
+}
+
+/// `instrument` as it plays the note at `at` on `phone`: a voice singing
+/// it; in a melody (`lined`) it cannot change between humming and singing.
+fn with_phone(
+    instrument: &Instrument,
+    phone: Option<Phone>,
+    lined: bool,
+    at: usize,
+) -> Result<Instrument, Error> {
+    let Some(phone) = phone else {
+        return Ok(instrument.clone());
+    };
+    let Instrument::Voice(sung) = instrument else {
+        return Err(unsupported(instrument, Capability::Phone));
+    };
+    if lined && (phone == Phone::Hum || sung.phone == Phone::Hum) {
+        return Err(unsupported(instrument, Capability::Phone));
+    }
+    if !voice::sings(sung, phone) {
+        return Err(Error::InvalidVowel { at: Some(at) });
+    }
+    Ok(Instrument::Voice(sung.clone().phone(phone)))
 }
 
 /// The written key of `pitch`: its key, whatever its cents.
