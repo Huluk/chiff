@@ -8,8 +8,8 @@ sample rate. Model: `crates/chiff/src/instrument/harpsichord/`, on the
 modal string of `synth/`.
 
 - **Plays**: notes, each with its own attack, and their
-  [releases](#release). No runs, chords or
-  tonguing.
+  [releases](#release); [chords](../articulation.md#chords), their keys
+  struck together. No runs or tonguing.
 - **Options**: none.
 - **Length**: ends at the length (one sample short where the sample
   count at half the rate is odd), faded over 80 ms within it

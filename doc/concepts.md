@@ -32,8 +32,9 @@ A `Sound` is one of five:
 - `Note`: one note, with its own attack or a tongued one.
 - `Run`: notes one after another, each joined to the one before or
   started anew; flute, clarinet, organ and voice.
-- `Chord`: notes at once as one gesture: the guitar's strum, the harp's
-  roll.
+- `Chord`: notes at once as one gesture, as loud as one note: the
+  guitar's strum, the harp's roll, keys of the piano, the harpsichord or
+  the organ struck together.
 - `Hit`: one hit of a percussion instrument (claves, metronome),
   plain or accented. It has no pitch and no length of its own choosing:
   it is rendered whole, as long as the instrument's hit

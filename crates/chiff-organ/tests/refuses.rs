@@ -60,7 +60,7 @@ fn refuses_no_stops_then_pitches_from_half_the_rate() {
 }
 
 #[test]
-fn plays_notes_and_runs_only() {
+fn plays_notes_chords_and_runs_only() {
     let mut renderer = Renderer::new(44_100)
         .unwrap()
         .with_data(chiff_organ::data());
@@ -80,10 +80,7 @@ fn plays_notes_and_runs_only() {
         unsupported(Capability::Tongued)
     );
     let chord = Chord::new(organ.clone(), vec![IN_COMPASS_HZ], Micros(100_000));
-    assert_eq!(
-        renderer.render(&Sound::Chord(chord)),
-        unsupported(Capability::Chord)
-    );
+    assert!(renderer.render(&Sound::Chord(chord)).is_ok());
     assert_eq!(
         renderer.render(&Sound::Hit(Hit::new(organ.clone()))),
         unsupported(Capability::Hit)

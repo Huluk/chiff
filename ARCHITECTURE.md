@@ -36,6 +36,8 @@ feature `tuning`: off by default, unstable and outside semver.
     code.
 - `renderer.rs`: `Renderer`, `Data`, `Samples`; checks a sound and
   hands it to its model.
+- `chord.rs`: chords of the piano, the harpsichord and the organ, their
+  notes mixed and levelled as one, and their release.
 - `error.rs`: `Error` and `DataSet`.
 - `plan/`: level 2, the planner: `Session` (`session.rs`), `Track` and
   its events (`track.rs`), `Tuning` and `TuningTable` with Scala
@@ -110,7 +112,8 @@ feature `tuning`: off by default, unstable and outside semver.
 - Every step of a run says whether it starts anew or joins the one before
   ([articulation](doc/articulation.md#steps-of-a-run)).
 - Runs only on flute, clarinet, organ and voice, chords only as the guitar's
-  strum and the harp's roll ([articulation](doc/articulation.md#which-instruments)).
+  strum, the harp's roll and keys struck together on piano, harpsichord
+  and organ ([articulation](doc/articulation.md#which-instruments)).
 - Accent boost at most 48 dB ([accents](doc/articulation.md#accents)).
 - Silence is a sound ([concepts](doc/concepts.md#silence-is-a-sound)).
 - Deterministic: bit for bit within a build and target, within 2^-20
