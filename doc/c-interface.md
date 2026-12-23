@@ -174,8 +174,8 @@ hit        = {"instrument": instrument, "strength"?: strength = "plain",
               "seed"?: u64 = 0}
 strength   = "plain" | "accented"
 instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
-           | {"harpsichord": {}} | {"clarinet": {}}
-           | {"claves": {}} | {"metronome": {}}
+           | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
+           | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
            | {"guitar": {"strings"?: strings = "steel",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
@@ -188,6 +188,8 @@ instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
                         "approach_for"?: micros | null = null}}
 strings    = "steel" | "nylon"
 attack     = "pick" | "finger"
+clarinet_sound = "blend" | {"only": clarinet_kind}
+clarinet_kind = "bass" | "b_flat"
 flute_sound = "blend" | {"only": flute_kind}
 flute_kind = "bass" | "alto" | "concert" | "piccolo"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"

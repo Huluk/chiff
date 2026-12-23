@@ -147,10 +147,11 @@ impl Renderer {
                     &mut samples,
                 );
             }
-            Instrument::Clarinet(_) => {
+            Instrument::Clarinet(ref clarinet) => {
                 clarinet::render_note(
                     note.hz,
                     note.length,
+                    clarinet.sound,
                     share,
                     true,
                     note.seed as i64,
@@ -306,10 +307,11 @@ impl Renderer {
                         out,
                     ))
                 }
-                Instrument::Clarinet(_) => {
+                Instrument::Clarinet(ref clarinet) => {
                     self.check_run(run)?;
                     Ok(clarinet::run::render(
                         &run.steps,
+                        clarinet.sound,
                         run.seed as i64,
                         self.sample_rate,
                         &mut self.scratch,
@@ -453,11 +455,12 @@ impl Renderer {
                     out,
                 ))
             }
-            Instrument::Clarinet(_) => {
+            Instrument::Clarinet(ref clarinet) => {
                 self.check_note(note)?;
                 Ok(clarinet::render_note(
                     note.hz,
                     note.length,
+                    clarinet.sound,
                     share,
                     start_only,
                     note.seed as i64,

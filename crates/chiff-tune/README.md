@@ -70,6 +70,10 @@ halved to, where the Dart assumed 22050 Hz. It read 48 kHz files (CSD)
 147 cents flat and their times 1.088 times too late; tables of 44.1 kHz
 corpora (VocalSet, Cantoría) are comparable.
 
+`measure::held` measures single notes at known pitches, after Tontreffer's
+`tool/sound/measure.dart`: the harmonics once built up, the attack and
+when each harmonic sets in; from WAV or uncompressed AIFF.
+
 `measure::release` is not from the Dart: strings let go, how fast each
 partial falls and the noise of the mechanism between them, on recordings
 and on chiff's own releases.
@@ -77,8 +81,9 @@ and on chiff's own releases.
 ## Recipes
 
 One small binary per instrument under `tuning/<instrument>/`
-(`tuning/voice/`, `tuning/harpsichord/`, `tuning/piano/`) implements
-`recipe::Recipe` and calls `recipe::main`. Its stages:
+(`tuning/voice/`, `tuning/clarinet/`, `tuning/harpsichord/`,
+`tuning/piano/`) implements `recipe::Recipe` and calls `recipe::main`.
+Its stages:
 
 ```sh
 cargo run -p tune-<x> --release -- fetch | measure | fit | emit --refit | check | report
@@ -184,10 +189,11 @@ It renders 1.5 s notes at 48 kHz on half the cores, prints a summary per
 group and a `FAIL` line per problem, and exits with 1 if there is one.
 
 Checked are the plain tone, piano, harp, harpsichord, guitar, flute and
-clarinet from C2 to F6 where they play, and the voices over their whole
-compass: every vowel in both sets and humming, the voice types, personas
-(`--personas`, 8 per type), takes, blends, and the ends of the compass at
-A4 = 390, 415 and 480 Hz; notes held for a minute, the longest chiff
+clarinet from C2 to F6 where they play, the kinds of the last two each
+alone too, and the voices over their whole compass: every vowel in both
+sets and humming, the voice types, personas (`--personas`, 8 per type),
+takes, blends, and the ends of the compass at A4 = 390, 415 and 480 Hz;
+notes held for a minute, the longest chiff
 renders (`long`: plain tone, flute, clarinet, voices); also lines: a
 melody, and for the voices leaps, their vowels changing. Not checked: the
 organ, claves and metronome, chords, plans and timelines.

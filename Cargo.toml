@@ -5,6 +5,7 @@ members = [
     "crates/chiff-organ",
     "crates/chiff-c",
     "crates/chiff-tune",
+    "tuning/clarinet",
     "tuning/harpsichord",
     "tuning/piano",
     "tuning/voice",

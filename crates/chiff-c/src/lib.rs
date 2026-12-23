@@ -995,7 +995,7 @@ mod tests {
             (c"harpsichord", 1),
             (c"guitar", 1),
             (c"flute", 3),
-            (c"clarinet", 2),
+            (c"clarinet", 3),
             (c"organ", organ),
             (c"claves", 1),
             (c"metronome", 1),

@@ -94,10 +94,10 @@ pub(crate) fn plan(
                 ends,
             )
         }
-        Instrument::Clarinet(_) => winds(
+        Instrument::Clarinet(c) => winds(
             instrument,
-            clarinet::run::ARTICULATION,
-            clarinet::attack_at,
+            clarinet::run::articulation(c.sound),
+            |hz| clarinet::attack_at(hz, c.sound),
             notes,
             track_gain,
             rate,
