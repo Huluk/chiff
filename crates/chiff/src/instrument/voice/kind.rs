@@ -69,10 +69,8 @@ pub(super) struct Waver {
 }
 
 /// The standard deviations singers of a voice differ by around it, less
-/// the scatter within one singer, see [`super::Singer::persona`]; their
-/// formants lie around `formant_middle` times the voice's.
+/// the scatter within one singer, see [`super::Singer::persona`].
 pub(super) struct Spread {
-    pub(super) formant_middle: f64,
     pub(super) formant_scale: f64,
     pub(super) f2_scale: f64,
     /// The power of the formants' excess over their middle by which the F2
@@ -95,17 +93,20 @@ pub(super) struct HighBand {
     pub(super) contemporary: [&'static PitchLevels; 5],
 }
 
-/// A fitted voice: the formants F1–F4 of its vowels A, E, I, O, U, their
-/// bandwidths, three higher formants shared by all vowels, the shape of
-/// its vocal-fold pulse, its breath, its register, its high notes, its
-/// classical vowels (F1–F5), its high band, how it wavers and how far its
-/// singers differ.
+/// A fitted voice: the formants F1–F4 of its vowels A, E, I, O, U as fitted,
+/// where the middle of its singers lies as a factor on every formant here
+/// (read them by [`Kind::formants_in`], [`Kind::fourth`] and
+/// [`Kind::higher`]), their bandwidths, three higher formants shared by all
+/// vowels, the shape of its vocal-fold pulse, its breath, its register, its
+/// high notes, its classical vowels (F1–F5), its high band, how it wavers and
+/// how far its singers differ.
 pub(super) struct Kind {
-    pub(super) formants: [[f64; 4]; 5],
+    formants: [[f64; 4]; 5],
+    pub(super) middle: f64,
     pub(super) bandwidths: [f64; 4],
-    pub(super) higher: [Formant; 3],
+    higher: [Formant; 3],
     /// F4 of a vowel given by its formants.
-    pub(super) f4: f64,
+    f4: f64,
     /// 0 for men, 1 for women: where the hum's numbers lie between theirs.
     pub(super) female_weight: f64,
     pub(super) opening: f64,
@@ -116,7 +117,7 @@ pub(super) struct Kind {
     pub(super) fundamental_share: f64,
     pub(super) register: Register,
     pub(super) high_notes: HighNotes,
-    pub(super) classical: [[f64; 5]; 5],
+    classical: [[f64; 5]; 5],
     pub(super) high_band: HighBand,
     pub(super) waver: Waver,
     pub(super) spread: Spread,
@@ -124,18 +125,34 @@ pub(super) struct Kind {
 
 impl Kind {
     /// The formants F1–F5 in Hz of vowel `vowel` (0 for A to 4 for U) in
-    /// `set`: the classical ones as fitted, the contemporary ones their
-    /// geometric mean with those first fitted (F5 the first higher one).
+    /// `set` for the middle singer: from the classical ones as fitted, or
+    /// for the contemporary ones their geometric mean with those first
+    /// fitted (F5 the first higher one).
     pub(super) fn formants_in(&self, set: VowelSet, vowel: usize) -> [f64; 5] {
         let fitted = self.classical[vowel];
-        match set {
+        let formants = match set {
             VowelSet::Classical => fitted,
             VowelSet::Contemporary => {
                 let first = self.formants[vowel];
                 let today = [first[0], first[1], first[2], first[3], self.higher[0].hz];
                 core::array::from_fn(|k| math::sqrt(today[k] * fitted[k]))
             }
-        }
+        };
+        formants.map(|hz| self.middle * hz)
+    }
+
+    /// F4 in Hz of a vowel given by its formants, for the middle singer.
+    pub(super) fn fourth(&self) -> f64 {
+        self.middle * self.f4
+    }
+
+    /// The three formants above F4 shared by all vowels, for the middle
+    /// singer.
+    pub(super) fn higher(&self) -> [Formant; 3] {
+        self.higher.map(|formant| Formant {
+            hz: self.middle * formant.hz,
+            bandwidth: formant.bandwidth,
+        })
     }
 
     /// The high band's offsets in `set`.
@@ -166,7 +183,9 @@ const fn formant(hz: f64, bandwidth: f64) -> Formant {
 /// from C3 on. Its high band fitted to the same seven men at C3, C4 and
 /// F4: the level of each 1-Bark band at 4.4–10 kHz as their median, one
 /// offset per vowel and set. Its classical vowels fitted to seven
-/// classically trained men in VocalSet and two in KUG-VQS at C3–D4.
+/// classically trained men in VocalSet and two in KUG-VQS at C3–D4. The
+/// middle of its singers lies below the tables: eight of nine men in
+/// VocalSet were fitted at 0.77 to 0.93 of them.
 pub(super) const MALE: Kind = Kind {
     formants: [
         [710.0, 1410.0, 2710.0, 3430.0],
@@ -175,6 +194,7 @@ pub(super) const MALE: Kind = Kind {
         [530.0, 1060.0, 2590.0, 3210.0],
         [260.0, 920.0, 2370.0, 3040.0],
     ],
+    middle: 0.93,
     bandwidths: [48.0, 132.0, 156.0, 138.0],
     higher: [
         formant(4720.0, 230.0),
@@ -239,8 +259,7 @@ pub(super) const MALE: Kind = Kind {
         swing_from: 1.0,
     },
     spread: Spread {
-        formant_middle: 0.93,
-        formant_scale: 0.06,
+        formant_scale: 0.06 / 0.93,
         f2_scale: 0.04,
         f2_yields: 0.5,
         closing: 0.045,
@@ -269,6 +288,7 @@ pub(super) const FEMALE: Kind = Kind {
         [550.0, 1090.0, 3090.0, 3820.0],
         [350.0, 1030.0, 2810.0, 3750.0],
     ],
+    middle: 1.0,
     bandwidths: [102.0, 132.0, 156.0, 144.0],
     higher: [
         formant(4820.0, 440.0),
@@ -334,7 +354,6 @@ pub(super) const FEMALE: Kind = Kind {
         swing_from: 1.0,
     },
     spread: Spread {
-        formant_middle: 1.0,
         formant_scale: 0.045,
         f2_scale: 0.0,
         f2_yields: 0.0,
@@ -347,6 +366,7 @@ pub(super) const FEMALE: Kind = Kind {
 /// The voices as Tontreffer's at 9c4d57a1d, which the fixtures hold.
 #[cfg(test)]
 pub(super) const TONTREFFER_MALE: Kind = Kind {
+    middle: 1.0,
     bandwidths: [80.0, 220.0, 260.0, 230.0],
     waver: TONTREFFER_WAVER,
     ..MALE

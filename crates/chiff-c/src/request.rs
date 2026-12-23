@@ -353,38 +353,21 @@ struct VoiceJson {
 struct SingerJson {
     base: SingerBaseJson,
     #[serde(default, deserialize_with = "given")]
-    persona: Option<PersonaJson>,
+    persona: Option<u64>,
     #[serde(default, deserialize_with = "given")]
     formant_scale: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     f2_scale: Option<f64>,
     #[serde(default, deserialize_with = "given")]
-    closing: Option<f64>,
-    #[serde(default, deserialize_with = "given")]
     tilt_db: Option<f64>,
-    #[serde(default, deserialize_with = "given")]
-    h1_boost_db: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     breath: Option<f64>,
     #[serde(default, deserialize_with = "given")]
-    vibrato_rate: Option<Option<f64>>,
+    vibrato_rate: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     vibrato_depth: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     attack: Option<i64>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum PersonaJson {
-    Drawn(u64),
-    Named(PersonaNameJson),
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum PersonaNameJson {
-    Typical,
 }
 
 #[derive(Deserialize)]
@@ -680,27 +663,21 @@ impl From<SingerJson> for Singer {
             SingerBaseJson::Mezzo => VoiceType::Mezzo.singer(),
             SingerBaseJson::Soprano => VoiceType::Soprano.singer(),
         };
-        singer = match json.persona {
-            None => singer,
-            Some(PersonaJson::Drawn(seed)) => singer.persona(seed),
-            Some(PersonaJson::Named(PersonaNameJson::Typical)) => singer.typical(),
-        };
+        if let Some(seed) = json.persona {
+            singer = singer.persona(seed);
+        }
         let fields = [
             (json.formant_scale, &mut singer.formant_scale),
             (json.f2_scale, &mut singer.f2_scale),
-            (json.closing, &mut singer.closing),
             (json.tilt_db, &mut singer.tilt_db),
-            (json.h1_boost_db, &mut singer.h1_boost_db),
             (json.breath, &mut singer.breath),
+            (json.vibrato_rate, &mut singer.vibrato_rate),
             (json.vibrato_depth, &mut singer.vibrato_depth),
         ];
         for (given, field) in fields {
             if let Some(value) = given {
                 *field = value;
             }
-        }
-        if let Some(vibrato_rate) = json.vibrato_rate {
-            singer.vibrato_rate = vibrato_rate;
         }
         if let Some(attack) = json.attack {
             singer.attack = Micros(attack);
@@ -1081,7 +1058,7 @@ mod tests {
         assert_eq!(
             read(
                 r#"{"singer": {"base": "female", "formant_scale": 1.1, "f2_scale": 0.9,
-                    "closing": 0.2, "tilt_db": -3, "h1_boost_db": 2, "breath": 1.5,
+                    "tilt_db": -3, "breath": 1.5,
                     "vibrato_rate": 5, "vibrato_depth": 40, "attack": 100000},
                     "phone": {"vowel": {"formants": {"f1": 400, "f2": 1800, "f3": 2600}}},
                     "vowel_set": "classical", "vibrato": 0.5, "blend": "among",
@@ -1092,9 +1069,7 @@ mod tests {
                     Singer::female()
                         .formant_scale(1.1)
                         .f2_scale(0.9)
-                        .closing(0.2)
                         .tilt_db(-3.0)
-                        .h1_boost_db(2.0)
                         .breath(1.5)
                         .vibrato_rate(5.0)
                         .vibrato_depth(40.0)
@@ -1111,12 +1086,10 @@ mod tests {
             )
         );
         assert_eq!(
-            read(r#"{"singer": {"base": "male", "persona": 7, "tilt_db": 1}}"#),
-            Instrument::Voice(Voice::new(Singer::male().persona(7).tilt_db(1.0)))
-        );
-        assert_eq!(
-            read(r#"{"singer": {"base": "male", "persona": "typical"}}"#),
-            Instrument::Voice(Voice::new(Singer::male().typical()))
+            read(r#"{"singer": {"base": "male", "persona": 7, "tilt_db": 1, "vibrato_rate": 5}}"#),
+            Instrument::Voice(Voice::new(
+                Singer::male().persona(7).tilt_db(1.0).vibrato_rate(5.0)
+            ))
         );
         for (base, voice_type) in [
             ("bass", VoiceType::Bass),
@@ -1132,19 +1105,6 @@ mod tests {
                 )),
                 Instrument::Voice(Voice::new(voice_type.singer().persona(7)))
             );
-        }
-        for persona in ["7", "\"typical\""] {
-            let given = |rate: &str| {
-                let voice =
-                    format!(r#"{{"singer": {{"base": "male", "persona": {persona}{rate}}}}}"#);
-                match read(&voice) {
-                    Instrument::Voice(voice) => voice.singer.vibrato_rate,
-                    other => panic!("{other:?}"),
-                }
-            };
-            assert!(given("").is_some(), "{persona}");
-            assert_eq!(given(r#", "vibrato_rate": null"#), None, "{persona}");
-            assert_eq!(given(r#", "vibrato_rate": 5"#), Some(5.0), "{persona}");
         }
         let male = || Voice::new(Singer::male());
         for (voice, expected) in [
@@ -1173,15 +1133,16 @@ mod tests {
                 male(),
             ),
         ] {
-            let json =
-                format!(r#"{{"singer": {{"base": "male", "vibrato_rate": null}}, {voice}}}"#);
+            let json = format!(r#"{{"singer": {{"base": "male"}}, {voice}}}"#);
             assert_eq!(read(&json), Instrument::Voice(expected), "{json}");
         }
         for voice in [
             "{}",
             r#"{"singer": {}}"#,
             r#"{"singer": {"base": "male", "kind": "male"}}"#,
-            r#"{"singer": {"base": "male", "persona": "odd"}}"#,
+            r#"{"singer": {"base": "male", "persona": "typical"}}"#,
+            r#"{"singer": {"base": "male", "closing": 0.2}}"#,
+            r#"{"singer": {"base": "male", "h1_boost_db": 1}}"#,
             r#"{"singer": {"base": "male", "persona": -1}}"#,
             r#"{"singer": {"base": "male"}, "phone": null}"#,
             r#"{"singer": {"base": "male"}, "phone": "a"}"#,
@@ -1201,9 +1162,8 @@ mod tests {
             "persona",
             "formant_scale",
             "f2_scale",
-            "closing",
             "tilt_db",
-            "h1_boost_db",
+            "vibrato_rate",
             "breath",
             "vibrato_depth",
             "attack",

@@ -133,9 +133,10 @@ external int chiff_audio_new(
 @Native<Void Function(Pointer<NativeAudio>)>()
 external void chiff_audio_free(Pointer<NativeAudio> audio);
 
-@Native<Int Function(Pointer<Utf8>, Pointer<Pointer<NativeTimeline>>)>()
+@Native<Int Function(Uint32, Bool, Pointer<Pointer<NativeTimeline>>)>()
 external int chiff_timeline_new(
-  Pointer<Utf8> json,
+  int sampleRate,
+  bool unlimited,
   Pointer<Pointer<NativeTimeline>> out,
 );
 

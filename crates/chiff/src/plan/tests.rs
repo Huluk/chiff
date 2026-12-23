@@ -1646,11 +1646,10 @@ fn ids_voices_apart() {
         of(Singer::female()),
         of(he.clone().formant_scale(1.1)),
         of(he.clone().f2_scale(1.1)),
-        of(he.clone().closing(0.2)),
         of(he.clone().tilt_db(1.1)),
-        of(he.clone().h1_boost_db(1.1)),
+        of(he.clone().persona(1)),
         of(he.clone().breath(1.1)),
-        of(he.clone().vibrato_rate(5.5)),
+        of(he.clone().vibrato_rate(5.0)),
         of(he.clone().vibrato_depth(80.0)),
         of(he.clone().attack(ms(80))),
         of(he.clone()).vibrato(0.5),
@@ -1698,7 +1697,7 @@ fn ids_voices_apart() {
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(
         id(sung(69, 0, 300)),
-        "k1-voice_male_pa-r2-48000-line-407b800000000000_300000-s0"
+        "k1-voice_male_pa-r3-48000-line-407b800000000000_300000-s0"
     );
 }
 

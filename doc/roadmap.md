@@ -59,6 +59,10 @@ sounds with ids and mixed block by block on demand.
   them.
 - **Bindings**: Python, JS and a CLI, wrapping the Rust API or the C
   interface.
+- **JSON Schema** of the C interface's [requests](c-interface.md#the-request),
+  for editors to check them and other languages to generate types from:
+  written by hand and tested against the examples there. Undecided; adding
+  it breaks no caller.
 - **Compile features per instrument** are left out: one small library,
   and a feature matrix to test for little size gain. Additive,
   default-on features can be added later without breaking anyone.

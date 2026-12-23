@@ -7,20 +7,20 @@ use crate::random::{Random, seed_for, seed_of};
 use crate::synth::glide::Approach;
 use crate::time::Micros;
 
-/// How a voice sings one note among others, drawn from a seed: it starts
-/// up to [`Take::LATEST`] late, its vibrato has a rate, a start in its
-/// cycle (`swing_from`) and, alone, a depth (`deeper`, -1..1 of the
-/// voice's spread) of its own, and among others it sings `detune` (-1..1) of its scatter off its pitch.
-/// Seed 0 is the voice alone: on time, at 5.5 Hz, on its pitch.
+/// How a voice sings one note among others, drawn from a seed: it starts up
+/// to [`Take::LATEST`] late, its vibrato is `faster` by some Hz than the
+/// singer's, has a start in its cycle (`swing_from`) and, alone, a depth
+/// (`deeper`, -1..1 of the voice's spread) of its own, and among others it
+/// sings `detune` (-1..1) of its scatter off its pitch. Seed 0 is the voice
+/// alone: on time, at the singer's rate, on its pitch.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Take {
     pub(super) late: Micros,
-    pub(super) vibrato_rate: f64,
+    faster: f64,
     pub(super) detune: f64,
     /// Where in its cycle the vibrato starts, from 0 to 1.
     pub(super) swing_from: f64,
     deeper: f64,
-    alone: bool,
 }
 
 /// A number from `low` to `high` drawn from `random`.
@@ -32,60 +32,51 @@ impl Take {
     /// The longest a voice starts late.
     pub(super) const LATEST: Micros = Micros(40_000);
 
-    /// The rates in Hz a take's vibrato is drawn from.
+    /// The rates in Hz Tontreffer draws a take's vibrato from.
     pub(super) const RATES: (f64, f64) = (5.2, 6.2);
 
     /// The deepest a take swings, in cents: the end of the singer's box.
     const DEEPEST: f64 = 140.0;
 
-    /// Hz by which a take moves a singer's own vibrato rate at most.
-    const OWN_RATE_SPREAD: f64 = 0.3;
+    /// Hz by which a take moves the singer's vibrato rate at most, as its
+    /// own lies among [`Take::RATES`].
+    const RATE_SPREAD: f64 = 0.3;
 
     /// The take for `seed`, the same whenever asked.
     pub(super) fn of(seed: i64) -> Take {
         if seed == 0 {
             return Take {
                 late: Micros(0),
-                vibrato_rate: 5.5,
+                faster: 0.0,
                 detune: 0.0,
                 swing_from: 0.0,
                 deeper: 0.0,
-                alone: true,
             };
         }
         // parity: 102
         let mut random = Random::new(seed);
         let late = Micros(within(&mut random, 0.0, Take::LATEST.0 as f64).round() as i64);
-        let vibrato_rate = within(&mut random, Take::RATES.0, Take::RATES.1);
+        let (low, high) = Take::RATES;
+        let rate = within(&mut random, low, high);
+        let (middle, half) = ((low + high) / 2.0, (high - low) / 2.0);
         // Tontreffer draws a vibrato start here that it does not use.
         let deeper = within(&mut random, -1.0, 1.0);
         let detune = within(&mut random, -1.0, 1.0);
         Take {
             late,
-            vibrato_rate,
+            // parity: 7
+            faster: Take::RATE_SPREAD * (rate - middle) / half,
             detune,
             swing_from: random.next_double(),
             deeper,
-            alone: false,
         }
     }
 
-    /// The vibrato rate of `singer` in this take: its own, moved by up to
-    /// [`Take::OWN_RATE_SPREAD`] as this take's lies among the rates drawn,
-    /// so that one singer twice in a chord does not swing in step; else the
-    /// take's.
+    /// The vibrato rate of `singer` in this take: moved by up to
+    /// [`Take::RATE_SPREAD`], so that one singer twice in a chord does not
+    /// swing in step.
     pub(super) fn vibrato_rate_of(&self, singer: &Singer) -> f64 {
-        match singer.vibrato_rate {
-            None => self.vibrato_rate,
-            Some(own) if self.alone => own,
-            Some(own) => {
-                let (low, high) = Take::RATES;
-                let middle = (low + high) / 2.0;
-                let half = (high - low) / 2.0;
-                // parity: 7
-                own + Take::OWN_RATE_SPREAD * (self.vibrato_rate - middle) / half
-            }
-        }
+        singer.vibrato_rate + self.faster
     }
 
     /// The vibrato depth of `voice`'s singer in this take, in cents:

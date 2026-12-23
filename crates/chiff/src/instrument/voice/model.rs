@@ -491,7 +491,7 @@ fn target_formants(kind: &Kind, voice: &Voice, target: VowelFormants) -> [f64; 4
     let f3 = target
         .f3
         .unwrap_or_else(|| third_formant(kind, voice.vowel_set, target.f1, target.f2));
-    [target.f1, target.f2, f3, kind.f4]
+    [target.f1, target.f2, f3, kind.fourth()]
 }
 
 /// F3 for a vowel of `f1` and `f2` Hz from the five of `kind` in `set`:
@@ -564,10 +564,14 @@ fn formants_from(hz_list: &[f64], f1_floor: f64, kind: &Kind, singer: &Singer) -
         },
         bandwidth: kind.bandwidths[k],
     });
-    let high = kind.higher.iter().enumerate().map(|(k, formant)| Formant {
-        hz: scale * hz_list.get(4 + k).copied().unwrap_or(formant.hz),
-        bandwidth: formant.bandwidth,
-    });
+    let high = kind
+        .higher()
+        .into_iter()
+        .enumerate()
+        .map(|(k, formant)| Formant {
+            hz: scale * hz_list.get(4 + k).copied().unwrap_or(formant.hz),
+            bandwidth: formant.bandwidth,
+        });
     low.chain(high).collect()
 }
 
@@ -599,6 +603,7 @@ fn held_formants(formants: &[Formant], kind: &Kind, singer: &Singer) -> Vec<Form
 /// The hum's antiformant in Hz for `singer` of `kind`.
 fn antiformant_hz(kind: &Kind, singer: &Singer) -> f64 {
     singer.formant_scale
+        * kind.middle
         * lerp(
             Hum::ANTIFORMANT_MALE,
             Hum::ANTIFORMANT_FEMALE,

@@ -383,7 +383,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Claves
         | InstrumentKind::Metronome
         | InstrumentKind::Clarinet => 1,
-        InstrumentKind::Flute | InstrumentKind::Voice => 2,
+        InstrumentKind::Flute => 2,
+        InstrumentKind::Voice => 3,
     }
 }
 
@@ -446,11 +447,12 @@ mod tests {
             let wind = matches!(kind, InstrumentKind::Flute | InstrumentKind::Clarinet);
             let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
-            assert_eq!(
-                revision(kind),
-                1 + u32::from(kind == InstrumentKind::Flute || voice),
-                "{kind:?}"
-            );
+            let raised = match kind {
+                InstrumentKind::Flute => 2,
+                InstrumentKind::Voice => 3,
+                _ => 1,
+            };
+            assert_eq!(revision(kind), raised, "{kind:?}");
             for what in capabilities {
                 let supported = match what {
                     Capability::Note => !percussion,

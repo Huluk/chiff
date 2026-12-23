@@ -13,6 +13,7 @@ String _headerName(ChiffError error) =>
 
 const _types = {
   'int': 'Int',
+  'bool': 'Bool',
   'uint32_t': 'Uint32',
   'uint64_t': 'Uint64',
   'int64_t': 'Int64',

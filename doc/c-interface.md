@@ -134,9 +134,14 @@ enum variants alike). An enum value is an object of one key, the
 variant, holding its content (`{"note": {...}}`); a variant without
 content is a string (`"rising"`). Unknown fields, unknown variants and
 duplicate fields are refused (`CHIFF_ERROR_BAD_JSON`); fields may come
-in any order. Whether the C interface keeps JSON or moves to builder
-functions (`chiff_note_new`, setters) is decided before `chiff-c` is
-first released, and fixed from then on.
+in any order.
+
+JSON is the interface's format for good, for what describes music:
+sounds, sessions, tracks and plans. Any language that calls C and writes
+JSON reaches all of chiff, and a new optional field breaks no caller,
+where structs would fix their memory layout in every binding. Samples
+and the calls on the timeline are plain C. Reading a request takes well
+under a hundredth of the time of rendering it.
 
 ### Grammar
 
@@ -188,12 +193,11 @@ stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
 touch      = "legato" | "detached" | "articulated"
 singer     = {"base": "male" | "female" | voice_type,
-              "persona"?: u64 | "typical",
+              "persona"?: u64,
               "formant_scale"?: number = 1, "f2_scale"?: number = 1,
-              "closing"?: number = the base's, "tilt_db"?: number = 0,
-              "h1_boost_db"?: number = 0, "breath"?: number = 1,
-              "vibrato_rate"?: number | null = null,
-              "vibrato_depth"?: number = 70, "attack"?: micros = 60000}
+              "tilt_db"?: number = 0, "breath"?: number = 1,
+              "vibrato_rate"?: number = 5.5,
+              "vibrato_depth"?: number = 85, "attack"?: micros = 60000}
 voice_type = "bass" | "baritone" | "tenor" | "alto" | "mezzo" | "soprano"
 phone      = {"vowel": vowel} | "hum"
 vowel      = "a" | "e" | "i" | "o" | "u"
@@ -239,14 +243,11 @@ key        = an integer from 0 to 127
   from (`Singer::male()` or `Singer::female()`) or a
   [type](instruments/voice.md#voice-types)'s (`VoiceType::singer`; its
   range is in the table there); each field left out
-  is the base's, as `closing`, which differs between the two, or with
-  `persona` that of the persona drawn from this seed
-  (`Singer::persona`) or with `"typical"` that
-  of their middle (`Singer::typical`). Only the
+  is the base's, or with `persona` that of the persona drawn from this
+  seed (`Singer::persona`). Only the
   fields that are `Option` in Rust take `null`, for none:
-  `approach_for` (the note's own length), `vibrato_rate` (the
-  take's), `f3` (from the vowel set) and a step's `phone` (the
-  voice's own). A phone is `{"vowel": "o"}` or `"hum"`, as the Rust
+  `approach_for` (the note's own length), `f3` (from the vowel set) and a
+  step's `phone` (the voice's own). A phone is `{"vowel": "o"}` or `"hum"`, as the Rust
   `Phone` is. Values outside a singer's box, formants that do not rise
   as sung and an `approach_for` below 0 are read, and refused when
   rendering (`CHIFF_ERROR_INVALID_SINGER`, `CHIFF_ERROR_INVALID_VOWEL`,
@@ -409,8 +410,8 @@ time axis, mixed block by block. Three handles:
   `chiff_audio_new` and shared by all they sound in: a plan's rendered
   clips as well as any finished audio. A caller may keep its clips as
   these, by id, instead of as buffers.
-- `ChiffTimeline`: the piece. `chiff_timeline_new` reads
-  `{"sample_rate": u32, "unlimited"?: bool = false}`;
+- `ChiffTimeline`: the piece. `chiff_timeline_new` takes its
+  sample rate and whether its peaks go `unlimited`;
   `chiff_timeline_add_plan` adds one track of plans with its clips,
   `chiff_timeline_add_audio` audio, each at its start in µs and its gain
   in dB. There is no handle for Rust's `Part`: start and gain are given
@@ -422,7 +423,7 @@ time axis, mixed block by block. Three handles:
 /* rendered: a buffer per clip of track 0, by chiff_render_clip */
 for (i = 0; i < count; i++)
     chiff_audio_new(rendered[i], samples[i], 48000, &clips[i]);
-chiff_timeline_new("{\"sample_rate\": 48000}", &timeline);
+chiff_timeline_new(48000, false, &timeline);
 chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
 chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
 chiff_mixer_new(timeline, &mixer);

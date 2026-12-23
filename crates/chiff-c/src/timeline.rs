@@ -1,20 +1,18 @@
 //! The timeline through C: plans and finished audio on one time axis, read
 //! block by block.
 
-use std::ffi::{c_char, c_int};
+use std::ffi::c_int;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 use std::slice;
 use std::sync::Arc;
 
 use chiff::{Micros, Mixer, Part, Timeline};
-use serde::Deserialize;
 
-use crate::plans::{ChiffPlans, text};
+use crate::plans::ChiffPlans;
 use crate::{
-    CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_CLIP, CHIFF_ERROR_INVALID_INDEX,
-    CHIFF_ERROR_INVALID_SAMPLE_RATE, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, code_of, fail,
-    guarded,
+    CHIFF_ERROR_INVALID_CLIP, CHIFF_ERROR_INVALID_INDEX, CHIFF_ERROR_INVALID_SAMPLE_RATE,
+    CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, code_of, fail, guarded,
 };
 
 /// Mono samples at their rate, shared by the timelines and mixers they
@@ -37,14 +35,6 @@ const _: () = {
     send_sync::<ChiffTimeline>();
     send_sync::<ChiffMixer>();
 };
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TimelineJson {
-    sample_rate: u32,
-    #[serde(default)]
-    unlimited: bool,
-}
 
 fn refused(error: &chiff::Error) -> Failure {
     Failure(code_of(error), error.to_string())
@@ -135,26 +125,24 @@ pub unsafe extern "C" fn chiff_audio_free(audio: *mut ChiffAudio) {
     unsafe { free(audio) };
 }
 
-/// Makes the empty timeline `json` describes into `out`.
+/// Makes an empty timeline at `sample_rate` into `out`, its peaks held
+/// unless `unlimited`.
 ///
 /// # Safety
 ///
-/// - `json` is null or points to a NUL-terminated string that stays
-///   unchanged during the call.
-/// - `out` is null or points to a `ChiffTimeline *` writable during the
-///   call.
+/// `out` is null or points to a `ChiffTimeline *` writable during the
+/// call.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn chiff_timeline_new(
-    json: *const c_char,
+    sample_rate: u32,
+    unlimited: bool,
     out: *mut *mut ChiffTimeline,
 ) -> c_int {
     // SAFETY: by the contract above.
     unsafe {
         make(out, || {
-            let json: TimelineJson = serde_json::from_str(text(json, "json")?)
-                .map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, e.to_string()))?;
-            let timeline = Timeline::new(json.sample_rate).map_err(|e| refused(&e))?;
-            Ok(ChiffTimeline(if json.unlimited {
+            let timeline = Timeline::new(sample_rate).map_err(|e| refused(&e))?;
+            Ok(ChiffTimeline(if unlimited {
                 timeline.unlimited()
             } else {
                 timeline
@@ -457,10 +445,10 @@ mod tests {
         audio
     }
 
-    fn new_timeline(json: &str) -> *mut ChiffTimeline {
+    fn new_timeline(unlimited: bool) -> *mut ChiffTimeline {
         let mut timeline = ptr::dangling_mut();
-        // SAFETY: a C string and a local.
-        let code = unsafe { chiff_timeline_new(c(json).as_ptr(), &mut timeline) };
+        // SAFETY: a local.
+        let code = unsafe { chiff_timeline_new(RATE, unlimited, &mut timeline) };
         assert_eq!(code, CHIFF_OK, "{}", last_error());
         timeline
     }
@@ -474,9 +462,7 @@ mod tests {
             if unlimited {
                 want = want.unlimited();
             }
-            let timeline = new_timeline(&format!(
-                "{{\"sample_rate\": {RATE}, \"unlimited\": {unlimited}}}"
-            ));
+            let timeline = new_timeline(unlimited);
             for (t, (plan, clips)) in rust.into_iter().zip(&clips).enumerate() {
                 let (at, gain) = (t as i64 * 100_001, 9.0 - t as f64);
                 let handles: Vec<_> = clips.iter().map(|clip| audio(clip, RATE)).collect();
@@ -546,7 +532,7 @@ mod tests {
     #[test]
     fn refuses_what_does_not_fit() {
         let (plans, _, clips) = piece();
-        let timeline = new_timeline("{\"sample_rate\": 24000}");
+        let timeline = new_timeline(false);
         let handles: Vec<_> = clips[0].iter().map(|clip| audio(clip, RATE)).collect();
         let good = handles.clone();
         assert!(good.len() > 1);
@@ -654,24 +640,22 @@ mod tests {
             chiff_audio_free(audio);
 
             let mut timeline = ptr::dangling_mut();
-            for (json, code) in [
-                ("{", CHIFF_ERROR_BAD_JSON),
-                (
-                    "{\"sample_rate\": 24000, \"limit\": 1}",
-                    CHIFF_ERROR_BAD_JSON,
-                ),
-                ("{\"sample_rate\": 4000}", CHIFF_ERROR_INVALID_SAMPLE_RATE),
-            ] {
-                assert_eq!(chiff_timeline_new(c(json).as_ptr(), &mut timeline), code);
-                assert!(timeline.is_null());
-            }
+            assert_eq!(
+                chiff_timeline_new(4_000, false, &mut timeline),
+                CHIFF_ERROR_INVALID_SAMPLE_RATE
+            );
+            assert!(timeline.is_null());
+            assert_eq!(
+                chiff_timeline_new(RATE, false, ptr::null_mut()),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
         }
     }
 
     #[test]
     fn adds_a_plan_of_no_clips_from_null() {
         let track = c("{\"instrument\": {\"harp\": {}}, \"style\": \"melody\", \"events\": []}");
-        let timeline = new_timeline("{\"sample_rate\": 24000}");
+        let timeline = new_timeline(false);
         let (mut session, mut plans) = (ptr::null_mut(), ptr::null_mut());
         // SAFETY: C strings, live handles and locals; each handle freed once.
         unsafe {
@@ -691,7 +675,7 @@ mod tests {
 
     #[test]
     fn takes_null_and_leaves_the_last_error_while_mixing() {
-        let timeline = new_timeline("{\"sample_rate\": 24000}");
+        let timeline = new_timeline(false);
         let sound = audio(&[0.5; 3], RATE);
         let mut mixer = ptr::null_mut();
         let mut buf = [f32::NAN; 4];

@@ -24,14 +24,14 @@ in any release; `revision(InstrumentKind::Voice)` rises with its sound
   `approach_for`, the length the approach onto the pitch is sized for
   ([onset](#onset)); `preview`, switches for what the voice is trying
   out ([preview](#preview)).
-- **Compass**: the singer's, `Singer::compass()`, as MIDI note numbers
-  (60 is C4, 69 is A4 = 440 Hz): a man's C1 to F6 (24 to 89), a woman's
-  F2 to F6 (41 to 89), a pitch's key the nearest MIDI note on the
-  A4 = 440 Hz scale (so from 31.7722 Hz for a man's C1, 84.8216 Hz for a
-  woman's F2, up to, not including, 1 437.8456 Hz; at the edges the
-  rounding of the key decides), and below half the sample rate. Any other pitch is
-  [`InvalidPitch`](../errors.md#invalidpitch). A person's own range,
-  narrower, is the caller's to keep.
+- **Compass**: the singer's, `Singer::compass()`, as MIDI note numbers (60 is
+  C4, 69 is A4 = 440 Hz): a man's C1 to F6 (24 to 89), a woman's F2 to F6 (41 to
+  89), a pitch's key the nearest MIDI note on the A4 = 440 Hz scale (so from
+  31.7722 Hz for a man's C1, 84.8216 Hz for a woman's F2, up to, not including,
+  1 437.8456 Hz; at the edges the rounding of the key decides), and below half
+  the sample rate. Any other pitch is
+  [`InvalidPitch`](../errors.md#invalidpitch). A person's own range, narrower,
+  is the caller's to keep.
 - **Length**: a note ends at its length, faded out over the last 100 ms
   of it ([a note's length](../concepts.md#a-notes-length)); it can come
   out up to 2 samples short ([limits](#limits)). Among others its room
@@ -39,24 +39,24 @@ in any release; `revision(InstrumentKind::Voice)` rises with its sound
 
 ## Singer
 
-`Singer::male()` and `Singer::female()` are the two voices fitted to
-groups of singers ([fitted to](#fitted-to)); the setters move a singer
-from there. Each field has a box the voice is tested over; a value
+`Singer::male()` and `Singer::female()` are the average man and woman of the
+groups of singers they are fitted to ([fitted to](#fitted-to)); the setters move
+a singer from there. Each field has a box the voice is tested over; a value
 outside it is refused when rendering
-([`InvalidSinger`](../errors.md#invalidsinger), naming the first such
-field).
+([`InvalidSinger`](../errors.md#invalidsinger), naming the first such field).
 
 | Field | What it sets | Default | Box |
 |---|---|---|---|
 | `formant_scale` | factor on every formant: below 1 for a longer vocal tract | 1 | 0.8 to 1.25 |
 | `f2_scale` | factor on F2 on top of it: the tongue front or back | 1 | 0.7 to 1.2 |
-| `closing` | share of a period in which the folds close; softer, the fundamental stands out more | 0.13 (man), 0.29 (woman) | 0.05 to 0.375 |
 | `tilt_db` | dB the harmonics fall off more per octave of harmonic number | 0 | −12 to 12 |
-| `h1_boost_db` | dB on the fundamental alone | 0 | −12 to 12 |
 | `breath` | factor on the fitted breath | 1 | 0 to 3 |
-| `vibrato_rate` | the vibrato's rate in Hz, moved by up to ±0.3 Hz with a seed other than 0 ([vibrato](#vibrato)); `None`: the take's | `None` | 3 to 8 Hz |
-| `vibrato_depth` | how far the vibrato swings each way at its full share, in cents | 70 | 0 to 140 |
+| `vibrato_rate` | the vibrato's rate in Hz, moved by up to ±0.3 Hz with a seed other than 0 ([vibrato](#vibrato)) | 5.5 | 3 to 8 Hz |
+| `vibrato_depth` | how far the vibrato swings each way at its full share, in cents | 85 | 0 to 140 |
 | `attack` | how long a note takes to set in | 60 ms | 5 to 300 ms |
+
+How softly the folds close and how strong the fundamental is belong to the
+model: [personas](#personas) differ in them, but no setter reaches them.
 
 ### Target and singer
 
@@ -66,29 +66,33 @@ Two things set a voice's formants, multiplied with each other:
   table, chosen by the [vowel set](#vowel-sets). It says how A differs
   from E, for everybody of that sex.
 - **The singer** is the person: `formant_scale` moves every vowel alike,
-  `f2_scale` every F2. Voice types, personas and `typical()` set only
-  these, never a vowel, so a singer keeps with either vowel set.
+  `f2_scale` every F2. Voice types and personas set only these, never a
+  vowel, so a singer keeps with either vowel set.
 
-The steps between voice types and the spread of personas compare singers
-on like vowels, so they do not depend on the target. The man's middle of
-0.93 does: it was fitted to classically trained singers against the
-contemporary targets. The classical ones lie about 2.5 % lower on average,
-so some of the 0.93 may be theirs, and a man sung with
-`VowelSet::Classical` may come out that much too low.
+At scale 1 a singer is the average man or woman, and a vowel given by its
+formants is sung just as given.
+
+The steps between voice types and the spread of personas compare singers on like
+vowels, so they do not depend on the target. How the average man lies to the
+fitted tables does: he sings them 0.93 as high, as eight of nine men in VocalSet
+were fitted at 0.77 to 0.93 of them, classically trained singers against the
+contemporary targets. The classical ones lie about 2.5 % lower on average, so
+some of the 0.93 may be theirs, and a man sung with `VowelSet::Classical` may
+come out that much too low.
 
 ### Voice types
 
 `VoiceType::Bass.singer()` is a singer of a type: `Singer::male()` or
 `Singer::female()` with the type's formants, from which `persona(seed)`
-draws people of that type and `typical()` gives their middle.
+draws people of that type.
 `VoiceType::range()` is where the type is comfortable, a guide to who
 sings what: its singers sing the whole compass of a man or a woman.
 
-| Type | Formants of its middle | Range |
+| Type | Formants | Range |
 |---|---|---|
-| `Bass` | 0.90 | C2 to E4 (36 to 64) |
-| `Baritone` | 0.93, `Singer::male()` | G2 to G4 (43 to 67) |
-| `Tenor` | 0.96 | C3 to C5 (48 to 72) |
+| `Bass` | 0.97 | C2 to E4 (36 to 64) |
+| `Baritone` | 1, `Singer::male()` | G2 to G4 (43 to 67) |
+| `Tenor` | 1.03 | C3 to C5 (48 to 72) |
 | `Alto` | 0.965 | F3 to F5 (53 to 77) |
 | `Mezzo` | 0.98 | A3 to A5 (57 to 81) |
 | `Soprano` | 1, `Singer::female()` | C4 to C6 (60 to 84) |
@@ -114,29 +118,26 @@ draws around (not the vibrato's), setters after it have the last word:
 own: the [type](#voice-types) is the caller's,
 `VoiceType::Tenor.singer().persona(7)`.
 
-`Singer::typical()` is their middle: a man's formants at 0.93 of the
-singer's, a vibrato of 5.5 Hz and 85 cents. Take one or the other: a
-persona of a typical man has his formants lowered twice.
+Without a persona a singer is their middle.
 
 | Field | Man, standard deviation | Woman, standard deviation |
 |---|---|---|
-| `formant_scale` | 0.06, around 0.93 of it | 0.045 |
+| `formant_scale` | 0.065 | 0.045 |
 | `f2_scale` | 0.04 | none |
-| `closing` | 0.045 | 0.03 |
+| share of a period in which the folds close | 0.045, around 0.13 | 0.03, around 0.29 |
 | `tilt_db` | 1.5 dB | 1 dB |
-| `h1_boost_db` | 2.5 dB | 1.5 dB |
+| the fundamental alone | 2.5 dB | 1.5 dB |
 | `vibrato_rate` | 5.5 ± 0.5 Hz, 4.8 to 6.5 | the same |
 | `vibrato_depth` | 85 ± 28 cents, 30 to 140 | the same |
 
-A man's formants are drawn around 0.93 of the singer's, as eight of nine
-men in VocalSet were fitted at 0.77 to 0.93; where they come out higher,
-his F2 scale is lowered by the square root of the excess, by ear. Each value is drawn by itself, nearly normally, at most two standard deviations off and
-in its box (again where it falls outside), so no singer recorded is rebuilt. The spreads are at most
-those between the singers of VocalSet, less the scatter within one, a
-man's tilt and H1 boost narrower, as further off he sounded like none
-of them: few singers, so their middle is surer than their ends. The
-breath, in which they could not be told apart, and the attack stay as
-they are.
+Where a man's formants come out above the singer's, his F2 scale is lowered by
+the square root of the excess, by ear. Each value is drawn by itself, nearly
+normally, at most two standard deviations off and in its box (again where it
+falls outside), so no singer recorded is rebuilt. The spreads are at most those
+between the singers of VocalSet, less the scatter within one, a man's tilt and
+fundamental narrower, as further off he sounded like none of them: few singers,
+so their middle is surer than their ends. The breath, in which they could not be
+told apart, and the attack stay as they are.
 
 ## Phones
 
@@ -170,18 +171,15 @@ is given.
 
 ## Vibrato
 
-The vibrato swings by `vibrato` × `Singer::vibrato_depth` cents each
-way (±70 cents at the defaults; Tontreffer's light and medium vibrato
-are the shares 15/70 and 40/70), at the singer's `vibrato_rate` or the
-take's: 5.5 Hz for seed 0, 5.2 to 6.2 Hz drawn by the other seeds. A
-`vibrato_rate` set is kept exactly for seed 0; with another seed it is
-moved by up to ±0.3 Hz, by where the take's rate lies in 5.2 to 6.2 Hz,
-and it starts anywhere in its cycle, so that voices that start together
-do not swing in step. Alone, such a seed
-also swings up to 0.35 of the depth deeper or shallower, 140 cents at
-most. It sets in with the onset, within 100 ms, and deepens over one
-cycle; the harmonics slide along the formants as it swings. A share outside 0 to 1,
-or NaN, is refused ([`InvalidVibrato`](../errors.md#invalidvibrato)).
+The vibrato swings by `vibrato` × `Singer::vibrato_depth` cents each way (±85
+cents at the defaults; Tontreffer's light, medium and strong vibrato are 15, 40
+and 70 cents), at the singer's `vibrato_rate`. Seed 0 keeps the rate exactly;
+another seed moves it by up to ±0.3 Hz, and it starts anywhere in its cycle, so
+that voices that start together do not swing in step. Alone, such a seed also
+swings up to 0.35 of the depth deeper or shallower, 140 cents at most. It sets
+in with the onset, within 100 ms, and deepens over one cycle; the harmonics
+slide along the formants as it swings. A share outside 0 to 1, or NaN, is
+refused ([`InvalidVibrato`](../errors.md#invalidvibrato)).
 
 ## Onset
 
@@ -195,22 +193,20 @@ refused ([`InvalidApproach`](../errors.md#invalidapproach)).
 
 ## Runs
 
-A run is sung as legato lines, as in Tontreffer: a note of another
-pitch, joined by `Join::Auto` or `Join::Slur`, is glided to along a
-raised cosine over 80 ms, from 20 ms before its start to 60 ms after,
-each note at its own level. Each step may carry its own phone
-(`Step::sung`, `StepNote::phone`), which glides with the pitch; a
-step without one sings the voice's. Every line is faded out over its last 80 ms, wherever it ends: at a
-rest, before a repeated pitch or a note started anew, at the run's end;
-after a rest and on a note started anew
-(`Join::Onset(Onset::Natural)`), a line starts as a note does,
-approaching its pitch. A repeated pitch starts a line without the
-approach, the note before ending 50 ms early (a quarter of it where it
-is at most 100 ms long). Each line comes at note loudness, the run's
-peak at most 0.89; the run ends at its length exactly, with the
-50 ms of the room added among others ([blend](#blend);
-[articulation](../articulation.md)). The approach of a line is sized for
-its first note, or as `approach_for` says.
+A run is sung as legato lines, as in Tontreffer: a note of another pitch, joined
+by `Join::Auto` or `Join::Slur`, is glided to along a raised cosine over 80 ms,
+from 20 ms before its start to 60 ms after, each note at its own level. Each
+step may carry its own phone (`Step::sung`, `StepNote::phone`), which glides
+with the pitch; a step without one sings the voice's. Every line is faded out
+over its last 80 ms, wherever it ends: at a rest, before a repeated pitch or a
+note started anew, at the run's end; after a rest and on a note started anew
+(`Join::Onset(Onset::Natural)`), a line starts as a note does, approaching its
+pitch. A repeated pitch starts a line without the approach, the note before
+ending 50 ms early (a quarter of it where it is at most 100 ms long). Each line
+comes at note loudness, the run's peak at most 0.89; the run ends at its length
+exactly, with the 50 ms of the room added among others ([blend](#blend);
+[articulation](../articulation.md)). The approach of a line is sized for its
+first note, or as `approach_for` says.
 
 For now a line is not hummed and sung at once: `Phone::Hum` on a step,
 and a vowel on a step of a voice that hums, are
@@ -308,26 +304,28 @@ and length, or each step's phone in a run (`Unsupported { .., Phone }`,
 
 ## Unlike Tontreffer
 
-From revision 2 on the voice differs from Tontreffer's in values, not in
-code: F1 to F4 0.6 as wide, harmonics that waver more (9 % for a man, 12 % for a woman, was
-4 %), more drift (11 cents, was 4), less shimmer (3.5 % and 1.2 %, was
-6 %), a woman's jitter and shimmer no longer lower at high notes, a
-vibrato that hardly brightens (n ^ 0.05, was 0.2) and is of another depth
-in each take and starts elsewhere in its cycle. The tests sing Tontreffer's values too, sample for sample.
+From revision 2 on the voice differs from Tontreffer's in values, not in code:
+F1 to F4 0.6 as wide, harmonics that waver more (9 % for a man, 12 % for a
+woman, was 4 %), more drift (11 cents, was 4), less shimmer (3.5 % and 1.2 %,
+was 6 %), a woman's jitter and shimmer no longer lower at high notes, a vibrato
+that hardly brightens (n ^ 0.05, was 0.2) and is of another depth in each take
+and starts elsewhere in its cycle. From revision 3 on the man's formants are
+0.93 as high, and the vibrato swings 85 cents (was 70) at a rate the seed moves
+by 0.3 Hz (was 5.2 to 6.2 Hz). The tests sing Tontreffer's values too, sample
+for sample.
 
 ## Fitted to
 
-The man's voice is fitted in Tontreffer to sung long tones, arpeggios and
-scales of eleven men in VocalSet (C3–F4), the woman's to nine women
-(C4–F5), both refitted over VocalSet, the Choral Singing Dataset and
-Cantoría; their high notes and high band to the straight long tones of
-seven of each; the bandwidths, how the voice wavers and how far personas differ to the
-straight long tones, the vibrato to the scales and arpeggios, of the same
-fourteen (the spread of personas also to three singers more); the voice
-types' formants to the sections of the Choral Singing Dataset, checked
-against Cantoría and the same fourteen; their
-classical vowels to classically trained singers in VocalSet and KUG-VQS; the sung onset's approach to VocalSet; the glides
-of a run to Annotated-VocalSet and vocadito. The hum's antiformant
-follows Fujimura (1962). Every value is fitted to a group of singers,
-none to one alone; the recordings are not part of chiff. See
-[credits](../../CREDITS.md).
+The man's voice is fitted in Tontreffer to sung long tones, arpeggios and scales
+of eleven men in VocalSet (C3–F4), the woman's to nine women (C4–F5), both
+refitted over VocalSet, the Choral Singing Dataset and Cantoría; their high
+notes and high band to the straight long tones of seven of each; the bandwidths,
+how the voice wavers and how far personas differ to the straight long tones, the
+vibrato to the scales and arpeggios, of the same fourteen (the spread of
+personas also to three singers more); the voice types' formants to the sections
+of the Choral Singing Dataset, checked against Cantoría and the same fourteen;
+their classical vowels to classically trained singers in VocalSet and KUG-VQS;
+the sung onset's approach to VocalSet; the glides of a run to Annotated-VocalSet
+and vocadito. The hum's antiformant follows Fujimura (1962). Every value is
+fitted to a group of singers, none to one alone; the recordings are not part of
+chiff. See [credits](../../CREDITS.md).

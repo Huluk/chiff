@@ -121,7 +121,8 @@ feature `tuning`: off by default, unstable and outside semver.
   stay internal ([API conventions](doc/concepts.md#api-conventions)).
 - Errors, never panics, for a sound that breaks a rule
   ([errors](doc/errors.md)).
-- C interface: the sound as JSON, a hand-written header checked by a
-  test ([C interface](doc/c-interface.md)).
+- C interface: what describes music as JSON, samples and the timeline as
+  plain C, a hand-written header checked by a test
+  ([C interface](doc/c-interface.md#the-request)).
 - Checked against reference sounds sample by sample
   ([testing](doc/testing.md)).

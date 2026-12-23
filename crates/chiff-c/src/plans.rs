@@ -58,7 +58,7 @@ const UNKNOWN: ChiffErrorPlace = ChiffErrorPlace {
 ///
 /// `json` is null or points to a NUL-terminated string that stays
 /// unchanged while the result is used.
-pub(crate) unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str, Failure> {
+unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str, Failure> {
     if json.is_null() {
         return Err(Failure(
             CHIFF_ERROR_NULL_ARGUMENT,

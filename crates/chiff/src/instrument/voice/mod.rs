@@ -128,13 +128,12 @@ impl Voice {
         Voice { vowel_set, ..self }
     }
 
-    /// The notes sung with `share` of the singer's vibrato depth, from 0
-    /// to 1: 1, the default, swings by ±[`Singer::vibrato_depth`] cents
-    /// (70 by default); Tontreffer's light and medium vibrato are 15/70
-    /// and 40/70. A share outside 0..=1, or NaN, is refused when rendering
+    /// The notes sung with `share` of the singer's vibrato depth, from 0 to
+    /// 1: 1, the default, swings by ±[`Singer::vibrato_depth`] cents (85 by
+    /// default). A share outside 0..=1, or NaN, is refused when rendering
     /// ([`Error::InvalidVibrato`]). The vibrato sets in with the onset,
-    /// within 100 ms, and deepens over one cycle; the harmonics slide
-    /// along the formants as it swings.
+    /// within 100 ms, and deepens over one cycle; the harmonics slide along
+    /// the formants as it swings.
     pub fn vibrato(self, share: f64) -> Voice {
         Voice {
             vibrato: share,
@@ -192,8 +191,8 @@ enum Base {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Singer {
     base: Base,
-    /// Factor on every formant: below 1 for a longer vocal tract, as
-    /// deeper voices have. 1; 0.8..=1.25.
+    /// Factor on every formant of the average man or woman: below 1 for a
+    /// longer vocal tract, as deeper voices have. 1; 0.8..=1.25.
     pub formant_scale: f64,
     /// Factor on F2 on top of the formant scale: where the tongue is
     /// placed, front or back. 1; 0.7..=1.2. The formants wander by up to
@@ -203,42 +202,42 @@ pub struct Singer {
     pub f2_scale: f64,
     /// Share of a period in which the folds close: with a softer closure,
     /// as in falsetto, the fundamental stands out more. The fitted
-    /// voice's (0.13 for men, 0.29 for women); 0.05..=0.375.
-    pub closing: f64,
+    /// voice's; drawn within 0.05..=0.375.
+    closing: f64,
     /// dB by which the harmonics fall off more per octave of harmonic
     /// number, darker; brighter if negative. 0; −12..=12.
     pub tilt_db: f64,
-    /// dB on the fundamental alone. 0; −12..=12.
-    pub h1_boost_db: f64,
+    /// dB on the fundamental alone. 0; drawn within −12..=12.
+    h1_boost_db: f64,
     /// Factor on the fitted voice's breath. 1; 0..=3.
     pub breath: f64,
     /// The vibrato's rate in Hz, which each take of a seed other than 0
-    /// moves by up to 0.3 Hz; `None` (the default): the take's, 5.5 Hz
-    /// alone, 5.2–6.2 Hz drawn by the other seeds. 3..=8.
-    pub vibrato_rate: Option<f64>,
-    /// How far the vibrato swings each way at its full share, in cents.
-    /// 70 (Tontreffer's strong vibrato); 0..=140. Alone, a take of a seed
-    /// other than 0 moves it by up to 0.35 of itself, to 140 at most.
+    /// moves by up to 0.3 Hz. 5.5; 3..=8.
+    pub vibrato_rate: f64,
+    /// How far the vibrato swings each way at its full share, in cents. 85;
+    /// 0..=140. Alone, a take of a seed other than 0 moves it by up to 0.35
+    /// of itself, to 140 at most.
     pub vibrato_depth: f64,
     /// How long a note takes to set in. 60 ms; 5..=300 ms.
     pub attack: Micros,
 }
 
 impl Singer {
-    /// A man's voice, fitted in Tontreffer to sung long tones, arpeggios
-    /// and scales of eleven men in VocalSet (C3–F4), refitted over
-    /// VocalSet, the Choral Singing Dataset and Cantoría; its high notes
-    /// and the high band ([`VoicePreview::high_band`]) to the straight long
-    /// tones of seven of them, its classical vowels to seven classically
-    /// trained men in VocalSet and two in KUG-VQS. It sings C1 to F6.
+    /// The average man's voice, fitted in Tontreffer to sung long tones,
+    /// arpeggios and scales of eleven men in VocalSet (C3–F4), refitted over
+    /// VocalSet, the Choral Singing Dataset and Cantoría; its high notes and
+    /// the high band ([`VoicePreview::high_band`]) to the straight long tones
+    /// of seven of them, its classical vowels to seven classically trained
+    /// men in VocalSet and two in KUG-VQS, its formants 0.93 of those, where
+    /// the men of VocalSet lie. It sings C1 to F6.
     pub fn male() -> Singer {
         Singer::of(Base::Male)
     }
 
-    /// A woman's voice, fitted as [`Singer::male`] to nine women in
-    /// VocalSet (C4–F5), its high notes and high band to seven of them,
-    /// its classical vowels to seven women in VocalSet and four in
-    /// KUG-VQS. It sings F2 to F6.
+    /// The average woman's voice, fitted as [`Singer::male`] to nine women in
+    /// VocalSet (C4–F5), its high notes and high band to seven of them, its
+    /// classical vowels to seven women in VocalSet and four in KUG-VQS. It
+    /// sings F2 to F6.
     pub fn female() -> Singer {
         Singer::of(Base::Female)
     }
@@ -253,20 +252,20 @@ impl Singer {
             tilt_db: 0.0,
             h1_boost_db: 0.0,
             breath: 1.0,
-            vibrato_rate: None,
-            vibrato_depth: 70.0,
+            vibrato_rate: VIBRATO_RATE,
+            vibrato_depth: VIBRATO_DEPTH,
             attack: Micros::from_millis(60),
         }
     }
 
-    /// Somebody else with this singer's kind of voice, drawn from `seed`,
-    /// the same whenever asked, a man's and a woman's of one seed unlike
-    /// each other: the formant scales, closing, tilt and H1
-    /// boost moved from this singer's by about as much as singers differ
-    /// in VocalSet, a man's formants around 0.93 of this singer's, as the
-    /// men's there, and a vibrato of 4.8–6.5 Hz and 30–140 cents. Each is
-    /// drawn by itself, so nobody recorded is rebuilt; every value stays
-    /// in its box. The breath and the attack stay this singer's.
+    /// Somebody else with this singer's kind of voice, drawn from `seed`, the
+    /// same whenever asked, a man's and a woman's of one seed unlike each
+    /// other: the formant scales, the tilt, how softly the folds close and
+    /// how strong the fundamental is moved from this singer's by about as
+    /// much as singers differ in VocalSet, and a vibrato of 4.8–6.5 Hz and
+    /// 30–140 cents. Each is drawn by itself, so nobody recorded is rebuilt;
+    /// every value stays in its box. The breath and the attack stay this
+    /// singer's.
     ///
     /// ```
     /// use chiff::Singer;
@@ -291,7 +290,7 @@ impl Singer {
                 .unwrap_or(middle)
         };
         let spread = &self.kind().spread;
-        let middle = self.formant_middle();
+        let middle = self.formant_scale.clamp(0.8, 1.25);
         let formant_scale = near(middle, spread.formant_scale, 0.8, 1.25);
         let f2_scale = near(self.f2_scale, spread.f2_scale, 0.7, 1.2);
         let excess = crate::math::max(1.0, formant_scale / middle);
@@ -302,33 +301,10 @@ impl Singer {
             closing: near(self.closing, spread.closing, 0.05, 0.375),
             tilt_db: near(self.tilt_db, spread.tilt_db, -12.0, 12.0),
             h1_boost_db: near(self.h1_boost_db, spread.h1_boost_db, -12.0, 12.0),
-            vibrato_rate: Some(near(TYPICAL_RATE, 0.5, 4.8, 6.5)),
-            vibrato_depth: near(TYPICAL_DEPTH, 28.0, 30.0, 140.0),
+            vibrato_rate: near(VIBRATO_RATE, 0.5, 4.8, 6.5),
+            vibrato_depth: near(VIBRATO_DEPTH, 28.0, 30.0, 140.0),
             ..self
         }
-    }
-
-    /// The middle of the voices [`Singer::persona`] draws from this
-    /// singer: a man's formants at 0.93 of this singer's, the vibrato at
-    /// 5.5 Hz and 85 cents, the rest this singer's.
-    ///
-    /// ```
-    /// use chiff::Singer;
-    ///
-    /// assert_eq!(Singer::male().typical().formant_scale, 0.93);
-    /// ```
-    pub fn typical(self) -> Singer {
-        Singer {
-            formant_scale: self.formant_middle(),
-            vibrato_rate: Some(TYPICAL_RATE),
-            vibrato_depth: TYPICAL_DEPTH,
-            ..self
-        }
-    }
-
-    /// The formant scale personas are drawn around, in its box.
-    fn formant_middle(&self) -> f64 {
-        (self.formant_scale * self.kind().spread.formant_middle).clamp(0.8, 1.25)
     }
 
     /// The keys the singer sings, as MIDI note numbers (60 is C4, 69 is
@@ -355,19 +331,8 @@ impl Singer {
         Singer { f2_scale, ..self }
     }
 
-    pub fn closing(self, closing: f64) -> Singer {
-        Singer { closing, ..self }
-    }
-
     pub fn tilt_db(self, tilt_db: f64) -> Singer {
         Singer { tilt_db, ..self }
-    }
-
-    pub fn h1_boost_db(self, h1_boost_db: f64) -> Singer {
-        Singer {
-            h1_boost_db,
-            ..self
-        }
     }
 
     pub fn breath(self, breath: f64) -> Singer {
@@ -376,7 +341,7 @@ impl Singer {
 
     pub fn vibrato_rate(self, hz: f64) -> Singer {
         Singer {
-            vibrato_rate: Some(hz),
+            vibrato_rate: hz,
             ..self
         }
     }
@@ -402,14 +367,9 @@ impl Singer {
         let fields = [
             ("formant_scale", within(self.formant_scale, 0.8, 1.25)),
             ("f2_scale", within(self.f2_scale, 0.7, 1.2)),
-            ("closing", within(self.closing, 0.05, 0.375)),
             ("tilt_db", within(self.tilt_db, -12.0, 12.0)),
-            ("h1_boost_db", within(self.h1_boost_db, -12.0, 12.0)),
             ("breath", within(self.breath, 0.0, 3.0)),
-            (
-                "vibrato_rate",
-                self.vibrato_rate.is_none_or(|hz| within(hz, 3.0, 8.0)),
-            ),
+            ("vibrato_rate", within(self.vibrato_rate, 3.0, 8.0)),
             ("vibrato_depth", within(self.vibrato_depth, 0.0, 140.0)),
             (
                 "attack",
@@ -465,11 +425,10 @@ impl VoiceType {
         VoiceType::Soprano,
     ];
 
-    /// A singer of this type: [`Singer::male`] or [`Singer::female`] with
-    /// the type's formants. [`Singer::persona`] draws people of the type
-    /// from it and [`Singer::typical`] is their middle, a bass's formants
-    /// at 0.90, a baritone's at 0.93, a tenor's at 0.96, an alto's at
-    /// 0.965, a mezzo's at 0.98 and a soprano's at 1. A baritone is
+    /// A singer of this type: [`Singer::male`] or [`Singer::female`] with the
+    /// type's formants. [`Singer::persona`] draws people of the type around
+    /// it, a bass's formants at 0.97 of a baritone's, a tenor's at 1.03, an
+    /// alto's at 0.965 of a soprano's and a mezzo's at 0.98. A baritone is
     /// [`Singer::male`], a soprano [`Singer::female`]. One seed draws alike
     /// for the types of one sex, so singers who sing together need seeds of
     /// their own.
@@ -500,9 +459,10 @@ impl VoiceType {
     }
 }
 
-/// The vibrato in Hz and cents that personas are drawn around.
-const TYPICAL_RATE: f64 = 5.5;
-const TYPICAL_DEPTH: f64 = 85.0;
+/// A singer's vibrato in Hz and cents, which personas are drawn around: the
+/// middle of the singers of VocalSet.
+const VIBRATO_RATE: f64 = 5.5;
+const VIBRATO_DEPTH: f64 = 85.0;
 
 /// Where the seeds of a man's and a woman's personas start, apart from
 /// each other and from those of takes.
@@ -651,7 +611,7 @@ pub enum VowelSet {
 ///
 /// A blend other than [`VoiceBlend::Alone`] swings 0.6 times as deep,
 /// but never more than half the singer's depth (at a share above 5/6;
-/// ±35 cents of the default 70), and hears the voice through six early
+/// ±42.5 cents of the default 85), and hears the voice through six early
 /// reflections of its own, drawn from the seed: 8–50 ms late, 6–16 dB
 /// quieter the later they come, some inverted, dulled above 5 kHz. Its
 /// sound rings 50 ms past the note's or run's length, so its samples are
@@ -778,6 +738,7 @@ pub(crate) fn id_of(voice: &Voice) -> String {
         ("ti", singer.tilt_db, own.tilt_db),
         ("h1", singer.h1_boost_db, own.h1_boost_db),
         ("br", singer.breath, own.breath),
+        ("vr", singer.vibrato_rate, own.vibrato_rate),
         ("vd", singer.vibrato_depth, own.vibrato_depth),
         ("v", voice.vibrato, 1.0),
     ];
@@ -785,9 +746,6 @@ pub(crate) fn id_of(voice: &Voice) -> String {
         if value.to_bits() != default.to_bits() {
             let _ = write!(id, "_{mark}{:016x}", value.to_bits());
         }
-    }
-    if let Some(rate) = singer.vibrato_rate {
-        let _ = write!(id, "_vr{:016x}", rate.to_bits());
     }
     if singer.attack != own.attack {
         let _ = write!(id, "_at{}", singer.attack.0);

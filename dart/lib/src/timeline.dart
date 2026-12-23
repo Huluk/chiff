@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -51,11 +50,7 @@ final class ChiffTimeline {
     RangeError.checkValueInInterval(sampleRate, 0, 0xFFFFFFFF, 'sampleRate');
     return using((arena) {
       final out = arena<Pointer<NativeTimeline>>();
-      final json = jsonEncode({
-        'sample_rate': sampleRate,
-        'unlimited': unlimited,
-      });
-      _check(chiff_timeline_new(json.toNativeUtf8(allocator: arena), out));
+      _check(chiff_timeline_new(sampleRate, unlimited, out));
       return ChiffTimeline._(out.value);
     });
   }

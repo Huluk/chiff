@@ -17,8 +17,8 @@ const SWING: f64 = 0.6;
 /// [`SETTING`]: further, a chord of women's voices wavers.
 const SWING_CAP: f64 = 35.0;
 
-/// The cents a vibrato share is judged in against [`SWING_CAP`]: the
-/// default depth, whatever the singer's own (Tontreffer's setting).
+/// The cents a vibrato share is judged in against [`SWING_CAP`], whatever
+/// the singer's depth (Tontreffer's strong vibrato).
 const SETTING: f64 = 70.0;
 
 /// Cents by which a voice among others sings off its pitch at most.

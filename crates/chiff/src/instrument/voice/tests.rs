@@ -1,9 +1,10 @@
 use super::Base;
 use super::kind::{FEMALE, MALE};
-use super::model::third_formant;
+use super::model::{sung_formants, third_formant};
 use super::onset::{BUDGET, JUDGED, SHORTEST, Take, onset_for};
 use crate::fixtures::{BIT_EXACT, double, fields, fnv, int, sound_miss};
 use crate::pitch::hz_of;
+use crate::random::Random;
 use crate::time::samples_for;
 use crate::{
     Capability, Chord, Error, Flute, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
@@ -15,14 +16,39 @@ const VOICE: &str = include_str!("fixtures.txt");
 const RUNS: &str = include_str!("runs.txt");
 const BLENDS: &str = include_str!("blends.txt");
 
+/// The rate Tontreffer's vibrato swings at in the take for `seed`: 5.5 Hz
+/// alone, else drawn.
+fn dart_rate(seed: i64) -> f64 {
+    if seed == 0 {
+        return 5.5;
+    }
+    let mut random = Random::new(seed);
+    random.next_double();
+    let (low, high) = Take::RATES;
+    low + (high - low) * random.next_double()
+}
+
+/// The singer's rate that a take moves to exactly `rate`.
+fn rate_before(take: &Take, singer: &Singer, rate: f64) -> f64 {
+    let moved = |own| take.vibrato_rate_of(&singer.clone().vibrato_rate(own));
+    let own = rate - (moved(rate) - rate);
+    [own, own.next_down(), own.next_up()]
+        .into_iter()
+        .find(|&own| moved(own) == rate)
+        .unwrap()
+}
+
 /// A singer written as its fields, `name=value,..`, or `-`, of
-/// Tontreffer's voices.
-fn singer_of(base: &str, spec: &str) -> Singer {
-    let mut singer = match base {
+/// Tontreffer's voices, singing with `seed`: at Tontreffer's rate and
+/// strong vibrato but for the fields.
+fn singer_of(base: &str, spec: &str, seed: i64) -> Singer {
+    let singer = match base {
         "male" => Singer::of(Base::TontrefferMale),
         "female" => Singer::of(Base::TontrefferFemale),
         other => panic!("unknown singer {other}"),
     };
+    let rate = rate_before(&Take::of(seed), &singer, dart_rate(seed));
+    let mut singer = singer.vibrato_rate(rate).vibrato_depth(70.0);
     if spec == "-" {
         return singer;
     }
@@ -32,9 +58,15 @@ fn singer_of(base: &str, spec: &str) -> Singer {
         singer = match name {
             "formant_scale" => singer.formant_scale(value),
             "f2_scale" => singer.f2_scale(value),
-            "closing" => singer.closing(value),
+            "closing" => Singer {
+                closing: value,
+                ..singer
+            },
             "tilt_db" => singer.tilt_db(value),
-            "h1_boost_db" => singer.h1_boost_db(value),
+            "h1_boost_db" => Singer {
+                h1_boost_db: value,
+                ..singer
+            },
             "breath" => singer.breath(value),
             "vibrato_rate" => singer.vibrato_rate(value),
             "vibrato_depth" => singer.vibrato_depth(value),
@@ -64,9 +96,9 @@ fn phone_of(field: &str) -> Phone {
 }
 
 /// The voice of a fixture line's fields: base, phone, set, share,
-/// approach, preview, singer.
-fn voice_of(fields: &[&str]) -> Voice {
-    let voice = Voice::new(singer_of(fields[0], fields[6]))
+/// approach, preview, singer; singing with `seed`.
+fn voice_of(fields: &[&str], seed: i64) -> Voice {
+    let voice = Voice::new(singer_of(fields[0], fields[6], seed))
         .phone(phone_of(fields[1]))
         .vowel_set(match fields[2] {
             "classical" => VowelSet::Classical,
@@ -85,12 +117,13 @@ fn note_of(line: &[&str]) -> (u32, Note) {
     let fields = [
         line[5], line[6], line[7], line[8], line[9], line[10], line[11],
     ];
+    let seed: u64 = line[4].parse().unwrap();
     let note = Note::new(
-        Instrument::Voice(voice_of(&fields)),
+        Instrument::Voice(voice_of(&fields, seed as i64)),
         double(line[2]),
         Micros(int(line[3])),
     )
-    .seed(line[4].parse().unwrap());
+    .seed(seed);
     (int(line[1]) as u32, note)
 }
 
@@ -115,8 +148,9 @@ fn run_of(line: &[&str]) -> (u32, Run) {
             Step::sung(hz, length, join, phone_of(parts[4]))
         })
         .collect();
-    let run =
-        Run::new(Instrument::Voice(voice_of(&line[3..10])), steps).seed(line[2].parse().unwrap());
+    let seed: u64 = line[2].parse().unwrap();
+    let voice = voice_of(&line[3..10], seed as i64);
+    let run = Run::new(Instrument::Voice(voice), steps).seed(seed);
     (int(line[1]) as u32, run)
 }
 
@@ -247,12 +281,15 @@ fn sung(voice: Voice, hz: f64, ms: i64) -> Note {
 /// The singer at each low or each high end of the box it is tested over.
 fn cornered(singer: Singer, high: bool) -> Singer {
     let ends = |low: f64, top: f64| if high { top } else { low };
+    let singer = Singer {
+        closing: ends(0.05, 0.375),
+        h1_boost_db: ends(-12.0, 12.0),
+        ..singer
+    };
     singer
         .formant_scale(ends(0.8, 1.25))
         .f2_scale(ends(0.7, 1.2))
-        .closing(ends(0.05, 0.375))
         .tilt_db(ends(-12.0, 12.0))
-        .h1_boost_db(ends(-12.0, 12.0))
         .breath(ends(0.0, 3.0))
         .vibrato_rate(ends(3.0, 8.0))
         .vibrato_depth(ends(0.0, 140.0))
@@ -469,12 +506,10 @@ fn sings_mixed_vowels_without_the_high_band() {
 #[test]
 fn refuses_singers_outside_the_box() {
     type Change = fn(Singer) -> Singer;
-    let outside: [(&str, Change); 10] = [
+    let outside: [(&str, Change); 8] = [
         ("formant_scale", |s| s.formant_scale(1.26)),
         ("f2_scale", |s| s.f2_scale(0.69)),
-        ("closing", |s| s.closing(0.4)),
-        ("tilt_db", |s| s.tilt_db(-12.5)),
-        ("h1_boost_db", |s| s.h1_boost_db(f64::NAN)),
+        ("tilt_db", |s| s.tilt_db(f64::NAN)),
         ("breath", |s| s.breath(-0.1)),
         ("vibrato_rate", |s| s.vibrato_rate(8.5)),
         ("vibrato_depth", |s| s.vibrato_depth(141.0)),
@@ -605,17 +640,16 @@ fn starts_each_take_as_drawn() {
     assert_eq!(silent, vec![0.0; 160 + 400]);
 }
 
-/// The take's vibrato rate: 5.5 Hz alone, else drawn within 5.2–6.2 Hz;
-/// a singer's own rate moved by at most 0.3 Hz.
+/// The singer's vibrato rate alone, else moved by at most 0.3 Hz.
 #[test]
 fn swings_at_the_take_rate() {
-    let own = Singer::male().vibrato_rate(5.0);
-    assert_eq!(Take::of(0).vibrato_rate_of(&Singer::male()), 5.5);
-    assert_eq!(Take::of(0).vibrato_rate_of(&own), 5.0);
-    for seed in [1, 2, -1] {
-        let take = Take::of(seed);
-        assert!((5.2..=6.2).contains(&take.vibrato_rate_of(&Singer::male())));
-        assert!((take.vibrato_rate_of(&own) - 5.0).abs() <= 0.3 + 1e-12);
+    for own in [5.0, 5.5] {
+        let singer = Singer::male().vibrato_rate(own);
+        assert_eq!(Take::of(0).vibrato_rate_of(&singer), own);
+        for seed in [1, 2, -1] {
+            let rate = Take::of(seed).vibrato_rate_of(&singer);
+            assert!(rate != own && (rate - own).abs() <= 0.3 + 1e-12);
+        }
     }
 }
 
@@ -658,15 +692,14 @@ fn draws_personas_in_the_box() {
         let base = base.breath(1.5).attack(Micros::from_millis(90));
         let all: Vec<Singer> = (0..500).map(|seed| base.clone().persona(seed)).collect();
         let mean = |of: fn(&Singer) -> f64| all.iter().map(of).sum::<f64>() / 500.0;
-        let spread = &base.kind().spread;
-        let (middle, spread) = (spread.formant_middle, spread.formant_scale);
-        assert!((mean(|s| s.formant_scale) - middle).abs() < 0.02);
+        let spread = base.kind().spread.formant_scale;
+        assert!((mean(|s| s.formant_scale) - 1.0).abs() < 0.02);
         assert!(
             all.iter()
-                .all(|s| (s.formant_scale - middle).abs() <= 2.0 * spread + 1e-12)
+                .all(|s| (s.formant_scale - 1.0).abs() <= 2.0 * spread + 1e-12)
         );
         assert!((mean(|s| s.tilt_db)).abs() < 0.5);
-        assert!((mean(|s| s.vibrato_rate.unwrap()) - 5.5).abs() < 0.1);
+        assert!((mean(|s| s.vibrato_rate) - 5.5).abs() < 0.1);
         assert!((mean(|s| s.vibrato_depth) - 85.0).abs() < 5.0);
         for (seed, singer) in all.iter().enumerate() {
             assert_eq!(singer.outside(), None, "{singer:?}");
@@ -698,15 +731,14 @@ fn draws_past_the_limits_again() {
     for base in [Singer::male(), Singer::female()] {
         let all: Vec<Singer> = (0..2000).map(|seed| base.clone().persona(seed)).collect();
         let at = |of: fn(&Singer) -> f64, limit: f64| all.iter().filter(|s| of(s) == limit).count();
-        assert_eq!(at(|s| s.vibrato_rate.unwrap(), 4.8), 0);
+        assert_eq!(at(|s| s.vibrato_rate, 4.8), 0);
         assert_eq!(
             at(|s| s.vibrato_depth, 30.0) + at(|s| s.vibrato_depth, 140.0),
             0
         );
         assert_eq!(at(|s| s.closing, 0.05) + at(|s| s.closing, 0.375), 0);
-        let edge = base.formant_scale(0.8).closing(0.375).tilt_db(-12.0);
+        let edge = base.formant_scale(0.8).tilt_db(-12.0);
         assert!((0..200).all(|seed| edge.clone().persona(seed).outside().is_none()));
-        assert_eq!(edge.clone().typical().outside(), None);
         for (field, odd) in [
             ("formant_scale", edge.clone().formant_scale(f64::NAN)),
             ("f2_scale", edge.clone().f2_scale(f64::NAN)),
@@ -717,8 +749,8 @@ fn draws_past_the_limits_again() {
     }
 }
 
-/// Where the formants' middle lies below the box, the F2 scale is lowered
-/// from the box's end on, not for every draw.
+/// Where the formants lie at the end of the box or below it, the F2 scale is
+/// lowered from the box's end on, not for every draw.
 #[test]
 fn keeps_the_f2_of_the_lowest_formants() {
     for scale in [0.8, 0.0] {
@@ -737,7 +769,7 @@ fn keeps_the_f2_of_the_lowest_formants() {
 fn lowers_the_f2_of_high_formants() {
     let mean = |men: &[Singer]| men.iter().map(|s| s.f2_scale).sum::<f64>() / men.len() as f64;
     let all = (0..2000).map(|seed| Singer::male().persona(seed));
-    let (high, low): (Vec<_>, Vec<_>) = all.partition(|s| s.formant_scale > 0.93);
+    let (high, low): (Vec<_>, Vec<_>) = all.partition(|s| s.formant_scale > 1.0);
     assert!((mean(&low) - 1.0).abs() < 0.005);
     assert!((0.965..0.985).contains(&mean(&high)), "{}", mean(&high));
     assert!((0..200).all(|seed| Singer::female().persona(seed).f2_scale == 1.0));
@@ -748,10 +780,10 @@ fn lowers_the_f2_of_high_formants() {
 /// vowel over the type's range.
 #[test]
 fn draws_personas_of_a_type() {
-    let middles = [0.90, 0.93, 0.96, 0.965, 0.98, 1.0];
+    let middles = [0.90 / 0.93, 1.0, 0.96 / 0.93, 0.965, 0.98, 1.0];
     for (voice_type, middle) in VoiceType::ALL.into_iter().zip(middles) {
         let singer = voice_type.singer();
-        assert!((singer.clone().typical().formant_scale - middle).abs() < 1e-12);
+        assert_eq!(singer.formant_scale, middle);
         let (range, compass) = (voice_type.range(), singer.compass());
         assert!(compass.contains(range.start()) && compass.contains(range.end()));
         let all: Vec<Singer> = (0..500).map(|seed| singer.clone().persona(seed)).collect();
@@ -822,6 +854,27 @@ fn takes_the_third_formant_from_the_singer() {
             let low = thirds.iter().copied().fold(f64::INFINITY, f64::min);
             let high = thirds.iter().copied().fold(0.0, f64::max);
             assert!((low..=high).contains(&between), "{between}");
+        }
+    }
+}
+
+/// The average man sings the named vowels at 0.93 of the tables fitted, and
+/// a vowel given by its formants as given; the average woman both as they
+/// are.
+#[test]
+fn sings_the_average_singer_at_scale_1() {
+    let first = |voice: Voice| sung_formants(&voice, voice.phone);
+    let own = VowelFormants::new(500.0, 1500.0).f3(2500.0);
+    for (singer, dart, middle) in [
+        (Singer::male(), Base::TontrefferMale, 0.93),
+        (Singer::female(), Base::TontrefferFemale, 1.0),
+    ] {
+        let given = Voice::new(singer.clone()).phone(Vowel::Formants(own));
+        assert_eq!(first(given), [500.0, 1500.0, 2500.0]);
+        for vowel in [Vowel::A, Vowel::E, Vowel::I, Vowel::O, Vowel::U] {
+            let now = first(Voice::new(singer.clone()).phone(vowel));
+            let table = first(Voice::new(Singer::of(dart)).phone(vowel));
+            assert_eq!(now, table.map(|hz| middle * hz), "{vowel:?}");
         }
     }
 }

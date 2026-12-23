@@ -6,6 +6,7 @@
 #ifndef CHIFF_H
 #define CHIFF_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -252,11 +253,12 @@ int chiff_audio_new(const float *samples, size_t len, uint32_t sample_rate,
 void chiff_audio_free(ChiffAudio *audio);
 
 /*
- * Makes an empty timeline into out: pass it to chiff_timeline_free once
- * done. json is {"sample_rate": 48000, "unlimited"?: false}. On failure
- * out, where not NULL, holds NULL.
+ * Makes an empty timeline at sample_rate into out: pass it to
+ * chiff_timeline_free once done. Its peaks are held unless unlimited. On
+ * failure out, where not NULL, holds NULL.
  */
-int chiff_timeline_new(const char *json, ChiffTimeline **out);
+int chiff_timeline_new(uint32_t sample_rate, bool unlimited,
+                       ChiffTimeline **out);
 
 /*
  * Adds track track of plans, its 0 at at (microseconds, not below 0),
