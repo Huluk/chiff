@@ -32,6 +32,13 @@ pitch, evenness and time against limits
 ([README](../crates/chiff-tune/README.md#verify)). It is not part of the
 tests, as it takes about a minute and times the sounds.
 
+Two more checks run on GitHub for every pull request
+([chiff-check](../crates/chiff-check/README.md)):
+
+- no sound differs from main's in any bit, unless its instrument's
+  `revision` rose; also `crates/chiff-check/against.sh` on any machine;
+- Linux, macOS and Windows render every sound within 2^-20 of each other.
+
 ## What the tests cover
 
 - **Shared pieces**: the random generator, the math wrappers, times and

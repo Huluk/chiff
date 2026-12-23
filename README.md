@@ -45,6 +45,9 @@ assert_eq!(sound.sample_rate, 48_000);
   that is never published ([README](crates/chiff-tune/README.md)). It
   reaches chiff's constants through `chiff`'s cargo feature `tuning`,
   off by default and outside semver.
+- `crates/chiff-check`: compares chiff's sounds with another version's
+  and between platforms, never published
+  ([README](crates/chiff-check/README.md)).
 
 ## Documentation
 
