@@ -163,6 +163,10 @@ pub enum ClarinetSound {
     Blend,
     /// Every note played by this kind alone, whatever its pitch.
     Only(ClarinetKind),
+    /// Tontreffer's blend, with its breath.
+    #[cfg(test)]
+    #[doc(hidden)]
+    Tontreffer,
 }
 
 #[non_exhaustive]
@@ -434,8 +438,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         | InstrumentKind::Harpsichord
         | InstrumentKind::Claves
         | InstrumentKind::Metronome => 1,
-        InstrumentKind::Organ | InstrumentKind::Clarinet => 2,
-        InstrumentKind::Flute => 3,
+        InstrumentKind::Organ => 2,
+        InstrumentKind::Flute | InstrumentKind::Clarinet => 3,
         InstrumentKind::Voice => 6,
     }
 }
@@ -501,8 +505,8 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::Organ | InstrumentKind::Clarinet => 2,
-                InstrumentKind::Flute => 3,
+                InstrumentKind::Organ => 2,
+                InstrumentKind::Flute | InstrumentKind::Clarinet => 3,
                 InstrumentKind::Voice => 6,
                 _ => 1,
             };

@@ -19,7 +19,7 @@ date = "2026-12-23"
 why = "measured in steps of 5 ms on windows of 20 to 45 ms"
 
 [tolerance.noise_db]
-value = 25.0
+value = 12.0
 by = "claude"
 date = "2026-12-23"
-why = "chiff's breath is quieter by ear"
+why = "chiff's breath is some 7 dB quieter by ear"
