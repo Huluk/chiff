@@ -2,16 +2,17 @@
 # guarded sound, revision(Voice) and the FNV-1a 64 of chiff's own samples
 # (f32 bits, little-endian bytes) on macOS arm64. Written anew whenever
 # the revision rises.
-3 male-a 19e3f0dca6092fb3
-3 female-hum-classical 3947507dcb2dbb5a
-3 male-formants-own-f3 a0c491f0595ec384
-3 female-e-high-band 32c0cbe51dd13b6b
-3 male-box-high 3cfed83d8cd2c5a9
-3 female-u-seed-max 252dbdce7962a83c
-3 male-i-approach-200ms 3957840764099cba
-3 female-a-vibrato-half 187be18b9a6d89e1
-3 female-o-lead d4bd478a58c03e24
-3 male-a-among-seed b05804bbfc0b40d3
-3 male-run-vowels-rest-repeat f00e85567da34fc4
-3 female-run-high-band-seed-7 546ba4ab0e317006
-3 male-run-among-seed-3 ceeb1e8acffc55a9
+4 male-a 19e3f0dca6092fb3
+4 female-hum-classical 3947507dcb2dbb5a
+4 male-formants-own-f3 a0c491f0595ec384
+4 female-e-high-band 32c0cbe51dd13b6b
+4 male-box-high 3cfed83d8cd2c5a9
+4 female-u-seed-max 252dbdce7962a83c
+4 male-i-approach-200ms 3957840764099cba
+4 female-a-vibrato-half 187be18b9a6d89e1
+4 female-o-lead d4bd478a58c03e24
+4 female-a-lead-room-redrawn 9ce6a05302513ded
+4 male-a-among-seed b05804bbfc0b40d3
+4 male-run-vowels-rest-repeat f00e85567da34fc4
+4 female-run-high-band-seed-7 546ba4ab0e317006
+4 male-run-among-seed-3 ceeb1e8acffc55a9

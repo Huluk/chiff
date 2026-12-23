@@ -8,7 +8,8 @@
 //! - [`inputs`]: a recipe's written-down choices;
 //! - [`measure`]: audio in, pitch, harmonics and held notes;
 //! - [`recipe`]: the stages measure, fit, emit, check and report;
-//! - [`spectrogram`]: spectrograms and comparison sheets as PNG.
+//! - [`spectrogram`]: spectrograms and comparison sheets as PNG;
+//! - [`verify`]: chiff's sounds checked note by note.
 
 pub mod cache;
 pub mod fetch;
@@ -18,6 +19,7 @@ pub mod measure;
 pub mod provenance;
 pub mod recipe;
 pub mod spectrogram;
+pub mod verify;
 
 use std::fmt;
 use std::path::{Path, PathBuf};

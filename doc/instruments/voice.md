@@ -234,7 +234,10 @@ harmonics they share beat rather than cancel:
 `Lead` and `Among` swing 0.6 times as deep, but never more than half
 the singer's depth, and hear the voice through six early reflections of
 its own, drawn from the seed: 8 to 50 ms late, 6 to 16 dB quieter the
-later they come, some inverted, dulled above 5 kHz. The room rings 50 ms
+later they come, some inverted, dulled above 5 kHz. A room that would take
+more than 6 dB off the fundamental of a note (of any note of a run) is
+drawn anew, up to 64 times, then the best of them is kept: else a voice
+could lose its pitch. The room rings 50 ms
 past the length of a note or a run (not of a run of rests only), so its
 samples are 50 ms longer. In a run every line is blended alike. The
 values are Tontreffer's, chosen by ear.
@@ -295,8 +298,9 @@ was 6 %), a woman's jitter and shimmer no longer lower at high notes, a vibrato
 that hardly brightens (n ^ 0.05, was 0.2) and is of another depth in each take
 and starts elsewhere in its cycle. From revision 3 on the man's formants are
 0.93 as high, and the vibrato swings 85 cents (was 70) at a rate the seed moves
-by 0.3 Hz (was 5.2 to 6.2 Hz). The tests sing Tontreffer's values too, sample
-for sample.
+by 0.3 Hz (was 5.2 to 6.2 Hz). From revision 4 on a room that takes too much
+of the fundamental is drawn anew ([blend](#blend)). The tests sing Tontreffer's
+values too, sample for sample.
 
 ## Fitted to
 

@@ -87,18 +87,18 @@ impl Audio {
 
 /// A filter section y = b0 x + b1 x₁ + b2 x₂ − a1 y₁ − a2 y₂.
 #[derive(Debug, Clone, Copy)]
-struct Biquad {
-    b0: f64,
-    b1: f64,
-    b2: f64,
-    a1: f64,
-    a2: f64,
+pub(crate) struct Biquad {
+    pub(crate) b0: f64,
+    pub(crate) b1: f64,
+    pub(crate) b2: f64,
+    pub(crate) a1: f64,
+    pub(crate) a2: f64,
 }
 
 impl Biquad {
     /// Second-order Butterworth low-pass at `cutoff` Hz, by the bilinear
     /// transform.
-    fn butterworth_low_pass(cutoff: f64, rate: u32) -> Biquad {
+    pub(crate) fn butterworth_low_pass(cutoff: f64, rate: u32) -> Biquad {
         let w = 2.0 * std::f64::consts::PI * cutoff / f64::from(rate);
         let alpha = w.sin() / std::f64::consts::SQRT_2;
         let cos = w.cos();
@@ -113,8 +113,25 @@ impl Biquad {
         }
     }
 
+    /// Second-order Butterworth high-pass at `cutoff` Hz, by the bilinear
+    /// transform.
+    pub(crate) fn butterworth_high_pass(cutoff: f64, rate: u32) -> Biquad {
+        let w = 2.0 * std::f64::consts::PI * cutoff / f64::from(rate);
+        let alpha = w.sin() / std::f64::consts::SQRT_2;
+        let cos = w.cos();
+        let a0 = 1.0 + alpha;
+        let edge = 1.0 + cos;
+        Biquad {
+            b0: edge / 2.0 / a0,
+            b1: -edge / a0,
+            b2: edge / 2.0 / a0,
+            a1: -2.0 * cos / a0,
+            a2: (1.0 - alpha) / a0,
+        }
+    }
+
     /// Runs `values` through this filter, from rest, in place.
-    fn run(&self, values: &mut [f64]) {
+    pub(crate) fn run(&self, values: &mut [f64]) {
         let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
         for v in values {
             let x = *v;

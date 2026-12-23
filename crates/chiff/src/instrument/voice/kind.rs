@@ -120,6 +120,9 @@ pub(super) struct Kind {
     classical: [[f64; 5]; 5],
     pub(super) high_band: HighBand,
     pub(super) waver: Waver,
+    /// How much of its level alone, in dB, a room of its own leaves the
+    /// fundamental at least, where a room can.
+    pub(super) room_keeps_db: f64,
     pub(super) spread: Spread,
 }
 
@@ -258,6 +261,7 @@ pub(super) const MALE: Kind = Kind {
         depth_spread: 0.35,
         swing_from: 1.0,
     },
+    room_keeps_db: -6.0,
     spread: Spread {
         formant_scale: 0.06 / 0.93,
         f2_scale: 0.04,
@@ -353,6 +357,7 @@ pub(super) const FEMALE: Kind = Kind {
         depth_spread: 0.35,
         swing_from: 1.0,
     },
+    room_keeps_db: -6.0,
     spread: Spread {
         formant_scale: 0.045,
         f2_scale: 0.0,
@@ -369,6 +374,7 @@ pub(super) const TONTREFFER_MALE: Kind = Kind {
     middle: 1.0,
     bandwidths: [80.0, 220.0, 260.0, 230.0],
     waver: TONTREFFER_WAVER,
+    room_keeps_db: f64::NEG_INFINITY,
     ..MALE
 };
 
@@ -380,6 +386,7 @@ pub(super) const TONTREFFER_FEMALE: Kind = Kind {
         ..FEMALE.high_notes
     },
     waver: TONTREFFER_WAVER,
+    room_keeps_db: f64::NEG_INFINITY,
     ..FEMALE
 };
 

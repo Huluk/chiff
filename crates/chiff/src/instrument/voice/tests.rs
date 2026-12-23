@@ -979,6 +979,11 @@ fn guarded() -> Vec<(&'static str, u32, Sound)> {
             ),
         ),
         (
+            "female-a-lead-room-redrawn",
+            22_050,
+            sung(female.clone().blend(VoiceBlend::Lead), 493.88, 300),
+        ),
+        (
             "male-a-among-seed",
             22_050,
             sung(male_among.clone(), 146.83, 300).seed(14_683),

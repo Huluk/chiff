@@ -170,6 +170,57 @@ and in the printout, as is the start of the labels all inputs share,
 which is left out. `spectrogram` refuses `--bands`, `--difference` and
 `--tsv`.
 
+## Verify
+
+Checks chiff's own sounds note by note, against nothing but limits:
+
+```sh
+cargo run -p chiff-tune --release -- verify            # all, about a minute
+cargo run -p chiff-tune --release -- verify voices
+cargo run -p chiff-tune --release -- verify piano male --step 3 --tsv notes.tsv
+```
+
+It renders 1.5 s notes at 48 kHz on half the cores, prints a summary per
+group and a `FAIL` line per problem, and exits with 1 if there is one.
+
+Checked are the plain tone, piano, harp, harpsichord, guitar, flute and
+clarinet from C2 to F6 where they play, and the voices over their whole
+compass: every vowel in both sets and humming, the voice types, personas
+(`--personas`, 8 per type), takes, blends, and the ends of the compass at
+A4 = 390, 415 and 480 Hz; also lines: a melody, and for the voices leaps,
+their vowels changing. Not checked: the organ, claves and metronome,
+chords, plans and timelines.
+
+| Measured | Limit |
+|---|---|
+| Loudness (loudest 400 ms) | -16 ± 0.5 LUFS |
+| Peak | -1 dBFS |
+| Samples | finite, start and end within 1e-3, DC below -50 dB |
+| Pitch without vibrato, first 0.8 s | ≤ 2 % of frames off by over 50 cents, the rest ≤ 3 cents on average |
+| Fundamental against the loudest of partials 1 to 8 | ≥ -20 dB |
+| From one semitone to the next | brightness ≤ 25 %, fundamental ≤ 8 dB |
+| Time | ≤ 12 times the plain tone at C4 (`--limit`), ≤ 45 ms (`--cap`) |
+
+The limits and the measures are those of Tontreffer's `make verify`; on the
+instruments both have, they give the same figures. What differs:
+
+- Below C3 the pitch detector listens to frames twice as long, below C2
+  four times, as a frame must hold a few periods.
+- A voice's pitch counts from 30 ms after it starts to sound: until then
+  the detector hears its breath.
+- A voice's harmonics cross formants narrow enough to change its
+  brightness by up to 52 % in a semitone (a woman's I, F#5 to G5). Where a
+  voice goes over a limit from one semitone to the next, it is measured
+  every quarter of a semitone, and each of these steps must keep the limit:
+  a crossing does, a jump does not.
+- A blend's notes are each heard in a room of their own, so neighbours are
+  not compared. Their pitch is read from the fundamental alone, from 80 ms
+  after they start, as a room can leave one harmonic so much louder that
+  the detector takes it for the pitch. The fundamental may be 6 dB weaker,
+  as much as a room may take, the pitch 1 cent further off, and among
+  others 8 more, sung on purpose.
+- How a sound comes through a phone's speaker is printed, not limited.
+
 ## Known limits
 
 - A vibrato's depth reads about 0.62 of its true size at 5.5 Hz: the

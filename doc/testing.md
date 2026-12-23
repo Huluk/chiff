@@ -26,6 +26,12 @@ Every commit passes:
 Dependencies, transitive ones included, are under permissive licences
 only; [AGENTS.md](../AGENTS.md) lists those allowed.
 
+Before a change of a model's sound, and before a release, also
+`cargo run -p chiff-tune --release -- verify`: every note's loudness,
+pitch, evenness and time against limits
+([README](../crates/chiff-tune/README.md#verify)). It is not part of the
+tests, as it takes about a minute and times the sounds.
+
 ## What the tests cover
 
 - **Shared pieces**: the random generator, the math wrappers, times and

@@ -87,7 +87,9 @@ feature `tuning`: off by default, unstable and outside semver.
   be written.
 - `inputs.rs`: a recipe's written-down choices (`inputs.toml`).
 - `recipe.rs`: the stages fetch, measure, fit, emit, check and report.
-- `main.rs`: the `data` commands.
+- `verify/`: `chiff-tune verify`, chiff's sounds checked note by note
+  ([README](crates/chiff-tune/README.md#verify)).
+- `main.rs`: the commands.
 
 ## Decisions
 

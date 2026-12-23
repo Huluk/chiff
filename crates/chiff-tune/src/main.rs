@@ -1,7 +1,8 @@
 //! `chiff-tune data …`: the data cache from the command line;
-//! `chiff-tune spectrogram …` and `compare …`: pictures of sound.
+//! `chiff-tune spectrogram …` and `compare …`: pictures of sound;
+//! `chiff-tune verify …`: chiff's sounds checked.
 
-use chiff_tune::{Result, Workspace, cache, fetch, spectrogram};
+use chiff_tune::{Result, Workspace, cache, fetch, spectrogram, verify};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -20,6 +21,7 @@ fn main() -> ExitCode {
         [command @ ("spectrogram" | "compare"), ref rest @ ..] => {
             spectrogram::cli::run(command == "compare", rest).map(|()| true)
         }
+        ["verify", ref rest @ ..] => verify::run(rest),
         ["data", "where"] => {
             println!("{}", ws.cache.root.display());
             Ok(true)
@@ -44,7 +46,7 @@ fn main() -> ExitCode {
             true
         }),
         _ => {
-            eprintln!("{USAGE}{}", spectrogram::cli::USAGE);
+            eprintln!("{USAGE}{}\n{}", spectrogram::cli::USAGE, verify::USAGE);
             return ExitCode::from(2);
         }
     };

@@ -360,7 +360,22 @@ pub(super) fn sing(
     out.resize(start + samples_for(take.late, rate) as usize, 0.0);
     synthesize_tone(&tone, &mut scratch.values, out);
     if blending.room {
-        in_room(out, start, seed, rate, &mut scratch.values);
+        let mut pitches = vec![hz];
+        for step in steps {
+            if !pitches.contains(&step.frequency) {
+                pitches.push(step.frequency);
+            }
+        }
+        let least_db = kind.room_keeps_db;
+        in_room(
+            out,
+            start,
+            &pitches,
+            least_db,
+            seed,
+            rate,
+            &mut scratch.values,
+        );
     }
     with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
