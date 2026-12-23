@@ -14,6 +14,9 @@ String _headerName(ChiffError error) =>
 const _types = {
   'int': 'Int',
   'uint32_t': 'Uint32',
+  'uint64_t': 'Uint64',
+  'int64_t': 'Int64',
+  'double': 'Double',
   'size_t': 'Size',
   'void': 'Void',
   'char *': 'Pointer<Utf8>',
@@ -25,6 +28,12 @@ const _types = {
   'ChiffPlans *': 'Pointer<NativePlans>',
   'ChiffPlans * *': 'Pointer<Pointer<NativePlans>>',
   'ChiffErrorPlace *': 'Pointer<ChiffErrorPlace>',
+  'ChiffAudio *': 'Pointer<NativeAudio>',
+  'ChiffAudio * *': 'Pointer<Pointer<NativeAudio>>',
+  'ChiffTimeline *': 'Pointer<NativeTimeline>',
+  'ChiffTimeline * *': 'Pointer<Pointer<NativeTimeline>>',
+  'ChiffMixer *': 'Pointer<NativeMixer>',
+  'ChiffMixer * *': 'Pointer<Pointer<NativeMixer>>',
 };
 
 /// The FFI type of the C [type], declarator names left out.
@@ -75,7 +84,7 @@ void main() {
     };
     final bound = {
       for (final m in RegExp(
-        r'@Native<\s*([\s\S]+?)\s*>\(\)\s*external\s+\S+\s+(chiff_\w+)\(',
+        r'@Native<\s*([\s\S]+?)\s*>\((?:isLeaf: true)?\)\s*external\s+\S+\s+(chiff_\w+)\(',
       ).allMatches(_bindings))
         m[2]!: _dart(m[1]!),
     };

@@ -26,7 +26,7 @@ pub struct ChiffSession {
 /// The plans of one planning call, one per track, with the data their
 /// clips render with and their JSON.
 pub struct ChiffPlans {
-    plans: Vec<Plan>,
+    pub(crate) plans: Vec<Plan>,
     data: Data,
     json: CString,
 }
@@ -58,7 +58,7 @@ const UNKNOWN: ChiffErrorPlace = ChiffErrorPlace {
 ///
 /// `json` is null or points to a NUL-terminated string that stays
 /// unchanged while the result is used.
-unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str, Failure> {
+pub(crate) unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str, Failure> {
     if json.is_null() {
         return Err(Failure(
             CHIFF_ERROR_NULL_ARGUMENT,

@@ -110,3 +110,99 @@ external int chiff_render_clip(
 
 @Native<Void Function(Pointer<NativePlans>)>()
 external void chiff_plans_free(Pointer<NativePlans> plans);
+
+/// Samples shared by all they sound in (`ChiffAudio` in chiff.h).
+final class NativeAudio extends Opaque {}
+
+/// A piece (`ChiffTimeline` in chiff.h).
+final class NativeTimeline extends Opaque {}
+
+/// A play head on a piece (`ChiffMixer` in chiff.h).
+final class NativeMixer extends Opaque {}
+
+@Native<
+  Int Function(Pointer<Float>, Size, Uint32, Pointer<Pointer<NativeAudio>>)
+>(isLeaf: true)
+external int chiff_audio_new(
+  Pointer<Float> samples,
+  int len,
+  int sampleRate,
+  Pointer<Pointer<NativeAudio>> out,
+);
+
+@Native<Void Function(Pointer<NativeAudio>)>()
+external void chiff_audio_free(Pointer<NativeAudio> audio);
+
+@Native<Int Function(Pointer<Utf8>, Pointer<Pointer<NativeTimeline>>)>()
+external int chiff_timeline_new(
+  Pointer<Utf8> json,
+  Pointer<Pointer<NativeTimeline>> out,
+);
+
+@Native<
+  Int Function(
+    Pointer<NativeTimeline>,
+    Pointer<NativePlans>,
+    Size,
+    Pointer<Pointer<NativeAudio>>,
+    Size,
+    Int64,
+    Double,
+  )
+>()
+external int chiff_timeline_add_plan(
+  Pointer<NativeTimeline> timeline,
+  Pointer<NativePlans> plans,
+  int track,
+  Pointer<Pointer<NativeAudio>> clips,
+  int count,
+  int at,
+  double gainDb,
+);
+
+@Native<
+  Int Function(Pointer<NativeTimeline>, Pointer<NativeAudio>, Int64, Double)
+>()
+external int chiff_timeline_add_audio(
+  Pointer<NativeTimeline> timeline,
+  Pointer<NativeAudio> audio,
+  int at,
+  double gainDb,
+);
+
+@Native<Uint64 Function(Pointer<NativeTimeline>)>()
+external int chiff_timeline_samples(Pointer<NativeTimeline> timeline);
+
+@Native<Uint64 Function(Pointer<NativeTimeline>, Int64)>()
+external int chiff_timeline_sample_at(Pointer<NativeTimeline> timeline, int at);
+
+@Native<Void Function(Pointer<NativeTimeline>)>()
+external void chiff_timeline_free(Pointer<NativeTimeline> timeline);
+
+@Native<Int Function(Pointer<NativeTimeline>, Pointer<Pointer<NativeMixer>>)>()
+external int chiff_mixer_new(
+  Pointer<NativeTimeline> timeline,
+  Pointer<Pointer<NativeMixer>> out,
+);
+
+@Native<Size Function(Pointer<NativeMixer>, Pointer<Float>, Size)>(isLeaf: true)
+external int chiff_mixer_fill(
+  Pointer<NativeMixer> mixer,
+  Pointer<Float> buf,
+  int len,
+);
+
+@Native<Void Function(Pointer<NativeMixer>, Uint64)>()
+external void chiff_mixer_seek(Pointer<NativeMixer> mixer, int sample);
+
+@Native<Uint64 Function(Pointer<NativeMixer>)>()
+external int chiff_mixer_position(Pointer<NativeMixer> mixer);
+
+@Native<Uint64 Function(Pointer<NativeMixer>)>()
+external int chiff_mixer_samples(Pointer<NativeMixer> mixer);
+
+@Native<Uint32 Function(Pointer<NativeMixer>)>()
+external int chiff_mixer_sample_rate(Pointer<NativeMixer> mixer);
+
+@Native<Void Function(Pointer<NativeMixer>)>()
+external void chiff_mixer_free(Pointer<NativeMixer> mixer);

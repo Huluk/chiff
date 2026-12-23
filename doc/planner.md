@@ -27,8 +27,8 @@ A harp playing C4, D4 and C4 again, each 400 ms, from 0, 0.5 and 1 s:
 5. Mix the placements by the formula of `Plan` into a buffer of
    `plan.samples()`, 67 200 samples (1.4 s): each adds its clip's
    samples from its `skip` on, `count` of them, times its gain, level
-   and fade. Mix each track apart, then add the tracks. In Rust
-   [the timeline](timeline.md) does this step.
+   and fade. Mix each track apart, then add the tracks. [The
+   timeline](timeline.md) does this step.
 
 A flute playing D5, then C5 twice, each 500 ms, one after another from
 0, 0.5 and 1 s, is `Style::Melody` of the same events on

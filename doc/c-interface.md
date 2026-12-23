@@ -36,6 +36,8 @@ first release; the licences its libraries carry are in its
   `chiff_session_new`, `chiff_session_free`, `chiff_plan`,
   `chiff_plan_all`, `chiff_plans_json`, `chiff_render_clip`,
   `chiff_plans_free`.
+- [The timeline](#the-timeline): `chiff_audio_…`, `chiff_timeline_…` and
+  `chiff_mixer_…`.
 
 ## Ownership
 
@@ -67,7 +69,7 @@ variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
 ([unstable](instruments/voice.md) while it is still being tuned),
-21, the key's, and 22 to 30, level 2's, until 0.1; their numbers are
+21, the key's, and 22 to 32, level 2's, until 0.1; their numbers are
 reserved, but what they refuse may change in any release.
 
 | Code | Name | Meaning |
@@ -100,9 +102,11 @@ reserved, but what they refuse may change in any release.
 | 25 | `CHIFF_ERROR_INVALID_GAIN` | `InvalidGain` |
 | 26 | `CHIFF_ERROR_INVALID_WEIGHT` | `InvalidWeight` |
 | 27 | `CHIFF_ERROR_INVALID_EVENT` | `InvalidEvent` |
-| 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s track or clip past the plans' |
+| 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s track or clip, or `chiff_timeline_add_plan`'s track, past the plans' |
 | 29 | `CHIFF_ERROR_INVALID_BUFFER` | `chiff_render_clip`'s `len` not the clip's samples |
 | 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
+| 31 | `CHIFF_ERROR_INVALID_CLIP` | `InvalidClip` ([timeline](errors.md#errors-of-the-timeline)), or clips not one per clip of the plan |
+| 32 | `CHIFF_ERROR_INVALID_AUDIO` | `InvalidAudio` |
 
 `InTrack` has no code: the planning calls give its inner error's code
 and its track in their place (below).
@@ -306,9 +310,9 @@ An accented hit of the claves:
 
 Level 2 ([the planner](planner.md)) through C: a session and tracks in
 as JSON, in the request's rules; plans out as JSON; clips rendered from
-the plans into the caller's buffers; the mix the caller's, by the
-formula of `chiff::Plan` (`crates/chiff/fixtures/mix.txt` to check a
-mixer against).
+the plans into the caller's buffers; the mix [the timeline's](#the-timeline),
+or the caller's by the formula of `chiff::Plan`
+(`crates/chiff/fixtures/mix.txt` to check a mixer against).
 
 - `int chiff_session_new(const char *json, const ChiffData *data,
   ChiffSession **out)`: the session `json` describes, with `data`
@@ -395,3 +399,47 @@ shortest round-trip, so a reader that rounds correctly reads them back
 exactly. Fields may be added to the plans' objects; one added to a
 placement defaults to what leaves the formula as it is.
 `crates/chiff-c/fixtures/piece.json` is a piece of five tracks.
+
+## The timeline
+
+[The timeline](timeline.md) through C: plans and finished audio on one
+time axis, mixed block by block. Three handles:
+
+- `ChiffAudio`: mono samples at their rate, copied once by
+  `chiff_audio_new` and shared by all they sound in: a plan's rendered
+  clips as well as any finished audio. A caller may keep its clips as
+  these, by id, instead of as buffers.
+- `ChiffTimeline`: the piece. `chiff_timeline_new` reads
+  `{"sample_rate": u32, "unlimited"?: bool = false}`;
+  `chiff_timeline_add_plan` adds one track of plans with its clips,
+  `chiff_timeline_add_audio` audio, each at its start in µs and its gain
+  in dB. There is no handle for Rust's `Part`: start and gain are given
+  when adding, and one audio may be added many times.
+- `ChiffMixer`: a play head, of what the timeline held when
+  `chiff_mixer_new` made it.
+
+```c
+/* rendered: a buffer per clip of track 0, by chiff_render_clip */
+for (i = 0; i < count; i++)
+    chiff_audio_new(rendered[i], samples[i], 48000, &clips[i]);
+chiff_timeline_new("{\"sample_rate\": 48000}", &timeline);
+chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
+chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
+chiff_mixer_new(timeline, &mixer);
+
+/* in the audio callback */
+chiff_mixer_fill(mixer, buf, frames);
+```
+
+- **Freeing**: each handle once, by its `_free`, in any order: a timeline
+  keeps the samples of the audio and the plans added to it, a mixer those
+  of its timeline.
+- **Threads**: audio is immutable. While something is added to a timeline
+  no other call on it may run; a mixer takes one call at a time, on any
+  thread.
+- **In an audio callback**: `chiff_mixer_fill` and `chiff_mixer_seek`
+  neither allocate nor lock, and leave the last error as it is. Making and
+  freeing a mixer does not belong there.
+- **Errors**: the functions returning a code set the calling thread's last
+  error; the others cannot fail, and take `NULL` for nothing. On failure
+  a timeline is as it was.

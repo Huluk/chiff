@@ -43,6 +43,9 @@ What comes out is mono f32 samples, full scale at ±1, at the timeline's
 rate: for an audio output as they are, or for a file in a format of the
 caller's. chiff reads and writes no files.
 
+In C see [the C interface](c-interface.md#the-timeline), in Dart the
+[package's README](../dart/README.md).
+
 ## Parts
 
 - A part is fixed in time. Another tempo is another plan: the caller
@@ -91,5 +94,5 @@ wins. Everywhere else the samples are the sum's, bit for bit.
 
 ## Not here
 
-Rust only for now, not in the C interface yet. Stereo, live faders, a
-store of clips, effects and tempo are left to the caller.
+Stereo, live faders, a store of clips, effects and tempo are left to the
+caller.

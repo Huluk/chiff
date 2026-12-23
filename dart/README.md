@@ -34,6 +34,15 @@ long sounds in an isolate of their own (`Isolate.run`).
   `out` from sample `from` on by the mix formula of chiff's `Plan`,
   bit for bit; `dart/test/plan_test.dart` checks it against
   `crates/chiff/fixtures/mix.txt` and a piece's Rust mix.
+- `ChiffTimeline(sampleRate, unlimited: false)`: a piece
+  ([the timeline](../doc/timeline.md)): `addPlan(plans, track, clips)`
+  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. Clips and
+  audio are `ChiffAudio(samples, sampleRate)`, copied once and shared.
+- `ChiffTimeline.mixer()`: a `ChiffMixer`: `fill(out)` writes the next
+  samples into a `Float32List`, `seek(sample)` goes elsewhere
+  (`ChiffTimeline.sampleAt` for a `Duration`). It does not run in an
+  isolate of its own: fill in blocks.
+- Free each of the three by `dispose()`, in any order.
 
 ## Building
 

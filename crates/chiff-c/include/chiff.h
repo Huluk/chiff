@@ -17,8 +17,8 @@ extern "C" {
  * Results of chiff_render. 0 is success; every other value names one kind
  * of failure. The numbers are fixed from the first release: a value keeps
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
- * (the voice is still being tuned), 21, the key's, and 22 to 30, level
- * 2's (sessions, tracks and plans); their numbers are reserved, but what
+ * (the voice is still being tuned), 21, the key's, and 22 to 32, level
+ * 2's (sessions, tracks, plans and timelines); their numbers are reserved, but what
  * they refuse may change in any release.
  */
 #define CHIFF_OK 0
@@ -64,9 +64,10 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_A4 22
 /* A session's tuning: a Scala text not read, an offset not finite. */
 #define CHIFF_ERROR_INVALID_TUNING 23
-/* An event's start before 0. */
+/* The start of an event, or of a plan or audio on a timeline, before 0. */
 #define CHIFF_ERROR_INVALID_START 24
-/* An event's or a track's gain_db not finite, or above 48 dB. */
+/* The gain_db of an event or a track, or of a plan or audio on a
+ * timeline, not finite or above 48 dB. */
 #define CHIFF_ERROR_INVALID_GAIN 25
 /* An event's weight not in 0 to 1. */
 #define CHIFF_ERROR_INVALID_WEIGHT 26
@@ -79,6 +80,10 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_BUFFER 29
 /* A harmony's tempo_factor not finite, or not above 0. */
 #define CHIFF_ERROR_INVALID_TEMPO_FACTOR 30
+/* Clips not one per clip of the plan, or one NULL or too short. */
+#define CHIFF_ERROR_INVALID_CLIP 31
+/* Audio with a sample that is NaN or an infinity. */
+#define CHIFF_ERROR_INVALID_AUDIO 32
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -211,6 +216,104 @@ int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t clip,
 
 /* Frees plans; nothing for NULL. */
 void chiff_plans_free(ChiffPlans *plans);
+
+/*
+ * The timeline (doc/c-interface.md, "The timeline"): plans and finished
+ * audio on one time axis, mixed block by block: mono, full scale at 1,
+ * held to 0.89 (-1 dBFS) unless unlimited. What a handle was made of or
+ * given may be freed before it, in any order.
+ *
+ * Audio is immutable, for any threads at once. While something is added
+ * to a timeline no other call on it may run, and only one call at a time
+ * on a mixer. The functions that return a code set the calling thread's
+ * last error; the others leave it as it is.
+ */
+
+/* Mono samples at their rate, copied once and shared by all they sound
+ * in: a plan's rendered clips, or any finished audio. */
+typedef struct ChiffAudio ChiffAudio;
+
+/* A piece: plans and audio, each at its start and gain. */
+typedef struct ChiffTimeline ChiffTimeline;
+
+/* A play head on a piece. */
+typedef struct ChiffMixer ChiffMixer;
+
+/*
+ * Copies the len floats at samples (may be NULL for 0), mono at
+ * sample_rate, into out: pass it to chiff_audio_free once done. A sample
+ * that is NaN or an infinity is refused. On failure out, where not NULL,
+ * holds NULL.
+ */
+int chiff_audio_new(const float *samples, size_t len, uint32_t sample_rate,
+                    ChiffAudio **out);
+
+/* Frees audio; nothing for NULL. What it was added to keeps it. */
+void chiff_audio_free(ChiffAudio *audio);
+
+/*
+ * Makes an empty timeline into out: pass it to chiff_timeline_free once
+ * done. json is {"sample_rate": 48000, "unlimited"?: false}. On failure
+ * out, where not NULL, holds NULL.
+ */
+int chiff_timeline_new(const char *json, ChiffTimeline **out);
+
+/*
+ * Adds track track of plans, its 0 at at (microseconds, not below 0),
+ * louder by gain_db (at most 48). clips holds count audios (may be NULL
+ * for 0), one for each of the track's clips in their order, each at the
+ * plan's rate and at least as long as its clip. On failure the timeline
+ * is as it was.
+ */
+int chiff_timeline_add_plan(ChiffTimeline *timeline, const ChiffPlans *plans,
+                            size_t track, ChiffAudio *const *clips,
+                            size_t count, int64_t at, double gain_db);
+
+/* Adds audio, whole, from at on, louder by gain_db, as
+ * chiff_timeline_add_plan. */
+int chiff_timeline_add_audio(ChiffTimeline *timeline, const ChiffAudio *audio,
+                             int64_t at, double gain_db);
+
+/* Samples from 0 to the end of what ends last; 0 for NULL. */
+uint64_t chiff_timeline_samples(const ChiffTimeline *timeline);
+
+/* The sample that something added at at (microseconds) starts on, to seek
+ * to; 0 for a time before 0 and for NULL. */
+uint64_t chiff_timeline_sample_at(const ChiffTimeline *timeline, int64_t at);
+
+/* Frees a timeline; nothing for NULL. Its mixers stay. */
+void chiff_timeline_free(ChiffTimeline *timeline);
+
+/*
+ * Makes a mixer at the start of timeline into out, of what the timeline
+ * holds now: pass it to chiff_mixer_free once done. On failure out, where
+ * not NULL, holds NULL.
+ */
+int chiff_mixer_new(const ChiffTimeline *timeline, ChiffMixer **out);
+
+/*
+ * Fills buf with the next len samples and goes on after them. Returns how
+ * many were the piece's: past its end buf is silence. Only silence and 0
+ * for a NULL mixer; 0 and nothing done for a NULL buf. Neither this nor
+ * chiff_mixer_seek allocates or locks, so an audio callback may call them.
+ */
+size_t chiff_mixer_fill(ChiffMixer *mixer, float *buf, size_t len);
+
+/* Goes to sample sample; the next fill of a limited piece also mixes the
+ * 0.2 s before it. Nothing for NULL. */
+void chiff_mixer_seek(ChiffMixer *mixer, uint64_t sample);
+
+/* The sample the next fill starts with; 0 for NULL. */
+uint64_t chiff_mixer_position(const ChiffMixer *mixer);
+
+/* The timeline's samples when the mixer was made; 0 for NULL. */
+uint64_t chiff_mixer_samples(const ChiffMixer *mixer);
+
+/* The timeline's sample rate; 0 for NULL. */
+uint32_t chiff_mixer_sample_rate(const ChiffMixer *mixer);
+
+/* Frees a mixer; nothing for NULL. Not in an audio callback. */
+void chiff_mixer_free(ChiffMixer *mixer);
 
 #ifdef __cplusplus
 }

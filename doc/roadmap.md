@@ -7,10 +7,9 @@ plain tone ([instruments](instruments/)).
 
 ## Level 2: tracks and timeline
 
-Built in Rust: [the planner](planner.md) and
-[the timeline](timeline.md). Still to come: the timeline in the C
-interface and the Dart package. The design as first written, where the
-two pages differ from it they hold:
+Built, in Rust, C and Dart: [the planner](planner.md) and
+[the timeline](timeline.md). The design as first written; where the two
+pages differ from it, they hold:
 
 Performers' notes over time, tuned by a table, planned into level-1
 sounds with ids and mixed block by block on demand.

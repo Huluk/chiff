@@ -15,8 +15,10 @@ use chiff::{Data, Error, InstrumentKind, Renderer, Sound, revision};
 
 mod plans;
 mod request;
+mod timeline;
 
 pub use plans::{ChiffErrorPlace, ChiffPlans, ChiffSession};
+pub use timeline::{ChiffAudio, ChiffMixer, ChiffTimeline};
 
 /// Measured data for the renderer: null, or what `chiff_organ_data`
 /// returns.
@@ -82,7 +84,7 @@ codes! {
     // Unstable, as the key: what 21 refuses may change in any release.
     /// A note's or a run's step's `key` outside 0..=127.
     CHIFF_ERROR_INVALID_KEY = 21,
-    // Unstable, as level 2: what 22 to 30 refuse may change in any
+    // Unstable, as level 2: what 22 to 32 refuse may change in any
     // release; their numbers are reserved.
     /// A session's A4 outside 220 to 880 Hz.
     CHIFF_ERROR_INVALID_A4 = 22,
@@ -103,6 +105,10 @@ codes! {
     CHIFF_ERROR_INVALID_BUFFER = 29,
     /// A harmony's `tempo_factor` not finite, or not above 0.
     CHIFF_ERROR_INVALID_TEMPO_FACTOR = 30,
+    /// Clips not one per clip of the plan, or one null or too short.
+    CHIFF_ERROR_INVALID_CLIP = 31,
+    /// Audio with a sample that is NaN or an infinity.
+    CHIFF_ERROR_INVALID_AUDIO = 32,
 }
 
 /// A failed call: its code and message.
@@ -293,6 +299,8 @@ fn code_of(error: &Error) -> c_int {
         Error::InvalidWeight { .. } => CHIFF_ERROR_INVALID_WEIGHT,
         Error::InvalidEvent { .. } => CHIFF_ERROR_INVALID_EVENT,
         Error::InvalidTempoFactor { .. } => CHIFF_ERROR_INVALID_TEMPO_FACTOR,
+        Error::InvalidClip { .. } => CHIFF_ERROR_INVALID_CLIP,
+        Error::InvalidAudio { .. } => CHIFF_ERROR_INVALID_AUDIO,
         _ => CHIFF_ERROR_OTHER,
     }
 }

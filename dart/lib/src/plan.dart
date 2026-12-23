@@ -127,6 +127,11 @@ final class Plans {
   }
 }
 
+/// The handle of [plans], for the timeline; throws a [StateError] once
+/// disposed.
+Pointer<NativePlans> handleOf(Plans plans) =>
+    plans._disposed ? throw StateError('plans disposed') : plans._handle;
+
 Future<Float32List> _inIsolate(int plans, int track, int clip, int samples) =>
     Isolate.run(() => _renderClip(plans, track, clip, samples));
 

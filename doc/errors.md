@@ -285,7 +285,8 @@ code and its place.
 
 ## Errors of the timeline
 
-In Rust only: the C interface has no timeline yet.
+In the C interface `CHIFF_ERROR_INVALID_CLIP` (31),
+`CHIFF_ERROR_INVALID_AUDIO` (32) and the codes of the others.
 
 - `InvalidClip { at, samples }`: from `Part::plan`, fewer `samples`
   given than the plan's clip at `at` has, 0 for none given.
