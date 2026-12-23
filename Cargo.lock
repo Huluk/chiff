@@ -455,6 +455,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-harpsichord"
+version = "0.0.1"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+]
+
+[[package]]
+name = "tune-piano"
+version = "0.0.1"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+]
+
+[[package]]
 name = "tune-voice"
 version = "0.0.1"
 dependencies = [

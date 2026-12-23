@@ -14,6 +14,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
+| `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
+| `tuning/piano` | the piano's recipe (`tune-piano`), its release so far; never published | MIT ([README](tuning/piano/README.md)) |
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
 
 `chiff` has no dependencies and no `unsafe`, and never depends on

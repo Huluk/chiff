@@ -15,7 +15,7 @@ use crate::time::{Micros, samples_for};
 /// harpsichords of VCSL (Versilian Studios, CC0), each partial's fall by
 /// 15 dB once it is damped, alike from the first partials to those at
 /// 6 kHz. The Flemish one, recorded from afar, decays with its room and is
-/// left out.
+/// left out. Measured again in `tuning/harpsichord`.
 const DAMPED: &Curve = &[
     (36, 0.13),
     (48, 0.058),

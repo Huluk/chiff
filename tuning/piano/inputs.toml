@@ -1,0 +1,25 @@
+# How far chiff's release may lie from the recordings' medians.
+
+[tolerance.fall_ms]
+value = "20 %"
+by = "claude"
+date = "2026-12-23"
+why = "the two grands differ by more"
+
+[tolerance."fall_ms.24"]
+value = "35 %"
+by = "claude"
+date = "2026-12-23"
+why = "the Steinway falls in about 75 ms there, the Kawai in about 105: chiff follows the Steinway"
+
+[tolerance.noise_db]
+value = 5.0
+by = "claude"
+date = "2026-12-23"
+why = "as piano/release.rs says of its action"
+
+[tolerance."noise_db.4000"]
+value = 13.0
+by = "claude"
+date = "2026-12-23"
+why = "chiff's action has no noise above 2 kHz; the recordings' is some 80 dB below the note"

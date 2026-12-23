@@ -14,7 +14,8 @@ use crate::time::{Micros, samples_for};
 /// Seconds in which the damped strings fall by 1/e: the medians by region
 /// of the keyboard over the Steinway B and the Kawai grand of VCSL
 /// (Versilian Studios, CC0), each partial's fall from 3 to 13 dB below its
-/// peak; alike from the first partials to those at 7 kHz.
+/// peak; alike from the first partials to those at 7 kHz. Measured again in
+/// `tuning/piano`.
 const DAMPED: &Curve = &[
     (24, 0.07),
     (36, 0.062),
