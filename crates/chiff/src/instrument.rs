@@ -333,7 +333,7 @@ impl Instrument {
                 Capability::Note | Capability::Melody | Capability::Harmony
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Harpsichord,
-                Capability::Release
+                Capability::Chord | Capability::Release
             ) | (
                 InstrumentKind::Harp | InstrumentKind::Guitar,
                 Capability::Note
@@ -358,7 +358,11 @@ impl Instrument {
                     | Capability::Melody
             ) | (
                 InstrumentKind::Organ,
-                Capability::Note | Capability::Run | Capability::Melody | Capability::Harmony
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Chord
+                    | Capability::Melody
+                    | Capability::Harmony
             ) | (
                 InstrumentKind::Claves | InstrumentKind::Metronome,
                 Capability::Hit
@@ -444,6 +448,7 @@ mod tests {
             let wind = matches!(kind, InstrumentKind::Flute | InstrumentKind::Clarinet);
             let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
+            let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
                 InstrumentKind::Organ | InstrumentKind::Clarinet => 2,
                 InstrumentKind::Flute => 3,
@@ -454,7 +459,8 @@ mod tests {
             for what in capabilities {
                 let supported = match what {
                     Capability::Note => !percussion,
-                    Capability::Chord | Capability::Strums => harp || guitar,
+                    Capability::Chord => harp || guitar || organ || keyboard,
+                    Capability::Strums => harp || guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,
@@ -462,9 +468,7 @@ mod tests {
                     Capability::Slur => wind || voice,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
-                    Capability::Release => {
-                        matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord)
-                    }
+                    Capability::Release => keyboard,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }

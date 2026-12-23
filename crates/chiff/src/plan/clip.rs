@@ -2,13 +2,14 @@
 
 use core::fmt::{self, Write};
 
+use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
     FluteKind, FluteSound, GuitarAttack, GuitarStrings, Instrument, InstrumentKind, Organ, revision,
 };
 use crate::instrument::{flute, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
-use crate::sound::{Direction, Hit, Note, Onset, Run, Sound, Spread, Step, Strength};
+use crate::sound::{Chord, Direction, Hit, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
@@ -21,35 +22,52 @@ use crate::time::{Micros, samples_for};
 pub struct Clip {
     id: ClipId,
     sound: Sound,
-    start_only: bool,
+    part: Part,
     sample_rate: u32,
     samples: usize,
+}
+
+/// What a clip holds of its sound.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Part {
+    Whole,
+    /// The start alone of a tongued note.
+    Start,
+    /// What sounds of a chord let go after so many samples.
+    LetGo(usize),
 }
 
 impl Clip {
     /// `sound` at `sample_rate`, its length the one to render.
     pub(crate) fn new(sound: Sound, sample_rate: u32) -> Clip {
-        Clip::of(sound, false, sample_rate)
+        Clip::of(sound, Part::Whole, sample_rate)
     }
 
     /// The start alone of `note`, a tongued note of the flute or the
     /// clarinet, rendered for its length with no release, to go on as the
     /// note of its own attack.
     pub(crate) fn start(note: Note, sample_rate: u32) -> Clip {
-        Clip::of(Sound::Note(note), true, sample_rate)
+        Clip::of(Sound::Note(note), Part::Start, sample_rate)
     }
 
-    fn of(sound: Sound, start_only: bool, sample_rate: u32) -> Clip {
-        let samples = match &sound {
-            Sound::Note(note) if start_only => {
+    /// The release of `chord`, a piano's or a harpsichord's, let go after
+    /// `held` samples, as loud as the chord rendered for its length.
+    pub(crate) fn let_go(chord: Chord, held: usize, sample_rate: u32) -> Clip {
+        Clip::of(Sound::Chord(chord), Part::LetGo(held), sample_rate)
+    }
+
+    fn of(sound: Sound, part: Part, sample_rate: u32) -> Clip {
+        let samples = match (&sound, part) {
+            (Sound::Note(note), Part::Start) => {
                 samples_for(note.length, sample_rate).max(0) as usize
             }
-            sound => rendered_samples(sound, sample_rate),
+            (Sound::Chord(chord), Part::LetGo(_)) => let_go_samples(chord, sample_rate),
+            (sound, _) => rendered_samples(sound, sample_rate),
         };
         Clip {
-            id: ClipId::of(&sound, start_only, sample_rate),
+            id: ClipId::of(&sound, part, sample_rate),
             sound,
-            start_only,
+            part,
             sample_rate,
             samples,
         }
@@ -97,14 +115,12 @@ impl Clip {
             Sound::Note(note) if note.length < length => {
                 Sound::Note(crate::Note { length, ..note })
             }
-            Sound::Chord(chord) if chord.length < length => {
-                Sound::Chord(crate::Chord { length, ..chord })
-            }
+            Sound::Chord(chord) if chord.length < length => Sound::Chord(Chord { length, ..chord }),
             // A release and a hit are as long as their instrument's, a
             // voice's line as its id says.
             sound => sound,
         };
-        Clip::of(sound, self.start_only, self.sample_rate)
+        Clip::of(sound, self.part, self.sample_rate)
     }
 }
 
@@ -147,9 +163,10 @@ impl ClipId {
     /// how long a note let go was held, a note's tongued onset (none at a
     /// fraction of 1, as `Natural`) and whether it is the start alone, an organ note's key (clamped to the
     /// compass, as the organ reads it) and length, a chord's accent,
-    /// direction and spread, a hit's strength, and the seed where the model uses it; fields
+    /// direction and spread, on the organ its keys and length, let go how
+    /// many samples it was held, a hit's strength, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
-    fn of(sound: &Sound, start_only: bool, sample_rate: u32) -> ClipId {
+    fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
         let instrument = match sound {
             Sound::Note(note) => &note.instrument,
             Sound::Release(note) => &note.instrument,
@@ -170,7 +187,7 @@ impl ClipId {
                 {
                     let _ = write!(id, "-t{:016x}", attack_fraction.to_bits());
                 }
-                if start_only {
+                if part == Part::Start {
                     id.push_str("-start");
                 }
                 if instrument.kind() == InstrumentKind::Organ {
@@ -203,7 +220,12 @@ impl ClipId {
                 note.seed
             }
             Sound::Chord(chord) => {
-                id.push_str("-c-");
+                match part {
+                    Part::LetGo(held) => {
+                        let _ = write!(id, "-crel{held}-");
+                    }
+                    _ => id.push_str("-c-"),
+                }
                 bits(&mut id, chord.hz.iter().map(|hz| hz.to_bits()));
                 match &chord.accent {
                     Some(accent) => {
@@ -223,6 +245,14 @@ impl ClipId {
                             let _ = write!(id, "{}{}", if i == 0 { "" } else { "_" }, offset.0);
                         }
                     }
+                }
+                if instrument.kind() == InstrumentKind::Organ {
+                    let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
+                    for (i, key) in chord.keys.iter().enumerate() {
+                        let mark = if i == 0 { "-k" } else { "_" };
+                        let _ = write!(id, "{mark}{}", (*key).clamp(low, high));
+                    }
+                    let _ = write!(id, "-l{}", chord.length.0);
                 }
                 chord.seed
             }
@@ -319,6 +349,12 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
             Hit::length_of(&hit.instrument).unwrap_or(Micros(0)),
         ),
     };
+    held_samples(kind, length, sample_rate)
+}
+
+/// How many samples a note or a chord of `kind` held `length` renders to at
+/// `sample_rate`.
+pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u32) -> usize {
     let samples = match kind {
         InstrumentKind::Piano
         | InstrumentKind::Harp
@@ -362,9 +398,13 @@ impl Renderer {
         if clip.sample_rate != self.sample_rate() {
             return Err(Error::InvalidSampleRate(self.sample_rate()));
         }
-        match &clip.sound {
-            Sound::Note(note) if clip.start_only => self.render_start(note),
-            sound => self.render(sound),
+        match (&clip.sound, clip.part) {
+            (Sound::Note(note), Part::Start) => self.render_start(note),
+            (Sound::Chord(chord), Part::LetGo(held)) => Ok(Samples {
+                sample_rate: clip.sample_rate,
+                samples: self.render_keys_let_go(chord, held)?,
+            }),
+            (sound, _) => self.render(sound),
         }
     }
 }

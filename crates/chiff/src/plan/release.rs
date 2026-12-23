@@ -75,8 +75,10 @@ fn struck_again(placed: &[Placed]) -> Vec<Option<u64>> {
 /// ending at sample `until` at the latest; none where it keeps its fade.
 fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
     let let_go = note.let_go?;
-    let Sound::Note(played) = note.clip.sound() else {
-        return None;
+    let kind = match note.clip.sound() {
+        Sound::Note(played) => played.instrument.kind(),
+        Sound::Chord(played) => played.instrument.kind(),
+        _ => return None,
     };
     let p = &note.placement;
     let held = let_go.held;
@@ -86,17 +88,22 @@ fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
         return None;
     }
     let length = shortest_of(held, rate)?;
-    let rendered = Micros(length.0.saturating_add(coda(played.instrument.kind()).0));
+    let rendered = Micros(length.0.saturating_add(coda(kind).0));
     if rendered > MAX_NOTE {
         return None;
     }
-    let clip = Clip::new(
-        Sound::Release(Note {
-            length,
-            ..played.clone()
-        }),
-        rate,
-    );
+    let sounding = note.clip.clone().lengthened(rendered);
+    let clip = match sounding.sound() {
+        Sound::Chord(chord) => Clip::let_go(chord.clone(), held, rate),
+        Sound::Note(played) => Clip::new(
+            Sound::Release(Note {
+                length,
+                ..played.clone()
+            }),
+            rate,
+        ),
+        _ => return None,
+    };
     let room = usize::try_from(until - at).unwrap_or(usize::MAX);
     let restruck = room < clip.samples();
     let placement = Placement {
@@ -109,7 +116,7 @@ fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
         ..p.clone()
     };
     let held = Placed {
-        clip: note.clip.clone().lengthened(rendered),
+        clip: sounding,
         then: None,
         placement: Placement {
             count: held,
@@ -129,7 +136,7 @@ fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
 
 /// The shortest time of `samples` at `rate`, so that notes held for as
 /// many samples share a release; none past the range of times.
-fn shortest_of(samples: usize, rate: u32) -> Option<Micros> {
+pub(crate) fn shortest_of(samples: usize, rate: u32) -> Option<Micros> {
     let micros = (samples as u128 * 1_000_000).div_ceil(u128::from(rate));
     let time = Micros(i64::try_from(micros).ok()?);
     // Beyond any clip's length the multiplication could wrap.

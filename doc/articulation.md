@@ -1,8 +1,8 @@
 # Articulation
 
 How notes start, join and spread at level 1: the steps of a run, slurs
-and tonguing on the winds, and the strum or roll of a chord with its
-accent. How notes of separate sounds overlap or repeat is the business
+and tonguing on the winds, and the strum, roll or stroke of a chord with
+its accent. How notes of separate sounds overlap or repeat is the business
 of level 2 ([roadmap](roadmap.md#level-2-tracks-and-timeline)).
 
 ## Which instruments
@@ -15,7 +15,11 @@ of level 2 ([roadmap](roadmap.md#level-2-tracks-and-timeline)).
   [voice](instruments/voice.md#runs). `Auto` and `Slur` glide to another pitch;
   a rest, a repeated pitch or `Onset(Natural)` starts a new line.
 - **Chords** (`Sound::Chord`): the [guitar](instruments/guitar.md)'s
-  strum and the [harp](instruments/harp.md)'s roll.
+  strum, the [harp](instruments/harp.md)'s roll, and keys struck together
+  on the [piano](instruments/piano.md), the
+  [harpsichord](instruments/harpsichord.md) and the
+  [organ](instruments/organ.md). An instrument of one note at a time (the
+  flute, the clarinet, the voice) plays none, nor does the plain tone.
 - Every piano, harp, harpsichord, guitar, organ and plain-tone note starts
   with its own attack.
 
@@ -88,8 +92,10 @@ the attack time, on a log scale.
 
 ## Chords
 
-A chord is notes at once as one gesture. Its length runs from the first
-string's start.
+A chord is notes at once as one gesture, at note loudness as a whole: as
+loud as one note, however many it has. Its length runs from the first
+note's start. On the piano, the harpsichord and the organ it is its notes
+as each sounds alone, mixed and levelled together.
 
 ### Pitch order
 
@@ -114,7 +120,9 @@ Under `Spread::Offsets` it has no effect.
   ([guitar](instruments/guitar.md#strums)). The harp's roll is a guess,
   as no recording of rolled chords is at hand to measure: about 35 ms a
   string, each string a few ms early or late by its place, the falling
-  roll the rising one mirrored ([harp](instruments/harp.md#rolls)).
+  roll the rising one mirrored ([harp](instruments/harp.md#rolls)). The
+  keys of the piano, the harpsichord and the organ are struck at once, in
+  either direction.
 - `Offsets(starts)`: each note's start, one per note in the order of
   `hz` as given; the smallest 0, none negative, each less than the
   chord's length.

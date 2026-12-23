@@ -8,12 +8,12 @@ the highest pitches are in [one table](#highest-pitch).
 |---|---|---|
 | [Plain tone](plain_tone.md) | notes | rendered |
 | [Harp](harp.md) | notes, rolled chords | rendered |
-| [Piano](piano.md) | notes | rendered |
-| [Harpsichord](harpsichord.md) | notes | rendered |
+| [Piano](piano.md) | notes, chords | rendered |
+| [Harpsichord](harpsichord.md) | notes, chords | rendered |
 | [Guitar](guitar.md) | notes, strummed chords | rendered |
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | rendered |
-| [Organ](organ.md) | notes, runs | rendered, with `chiff-organ` |
+| [Organ](organ.md) | notes, chords, runs | rendered, with `chiff-organ` |
 | [Voice](voice.md) | notes, runs | rendered, unstable, not in the first version |
 | [Claves](claves.md) | hits | rendered, not in the first version |
 | [Metronome](metronome.md) | hits | rendered, not in the first version |

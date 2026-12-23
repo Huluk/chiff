@@ -126,7 +126,8 @@ pub enum NoteEnd {
     /// ([`crate::Capability::Release`]; for now the harpsichord and the piano), elsewhere
     /// as [`NoteEnd::Fade`]. The note sounds unfaded up to where it is let
     /// go, and a second placement ([`crate::Placement::release`]) of a clip
-    /// of its own ([`crate::Sound::Release`]) follows on the next sample.
+    /// of its own ([`crate::Sound::Release`], a chord's all its notes')
+    /// follows on the next sample.
     /// It is let go at its written end, earlier before a repeat or where
     /// its weight holds it short, never later: it does not ring on into the
     /// next note. A new stroke on the same key always ends the sound before
@@ -141,7 +142,9 @@ pub enum NoteEnd {
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Style {
-    /// One note or chord on its own: one event (none: silence).
+    /// One note or chord on its own: one event (none: silence). A chord is
+    /// as loud as one note on an instrument with [`crate::Capability::Chord`];
+    /// elsewhere each of its notes is as loud as alone.
     Single,
     /// One note after another: repeats, overlaps, joins; on every
     /// instrument but percussion in this version

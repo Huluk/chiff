@@ -227,8 +227,10 @@ key        = an integer from 0 to 127
   counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
   Its touch `"articulated"` is a melody's or a harmony's: a run of it is
-  `CHIFF_ERROR_UNSUPPORTED`, as is a chord or a hit of an organ of
-  any touch.
+  `CHIFF_ERROR_UNSUPPORTED`, as is a hit of an organ of any touch.
+- A `chord` is played by the guitar, the harp, the piano, the harpsichord
+  and the organ ([chords](articulation.md#chords)); on any other
+  instrument it is `CHIFF_ERROR_UNSUPPORTED`.
 - A note's or a step's `key` (unstable) is the written key pressed, a
   MIDI note number, as `Note::key` in Rust: only the organ reads it
   ([its page](instruments/organ.md#keys)). `null` or left out, the

@@ -20,9 +20,11 @@ mod tuning;
 
 use core::ops::Range;
 
+pub(crate) use clip::held_samples;
 pub use clip::{Clip, ClipId};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
-pub(crate) use rules::check_gain;
+pub(crate) use release::shortest_of;
+pub(crate) use rules::{MIN_CLIP, check_gain};
 pub use session::Session;
 pub use track::{
     Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackHit, TrackNote, Variation,

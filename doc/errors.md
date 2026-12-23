@@ -24,9 +24,9 @@ error returned:
 2. The instrument's options: a flute's vibrato (`InvalidVibrato`); a
    voice's, as in step 4.
 3. The organ: its stops given (`MissingData`), then its registration
-   (`InvalidRegistration`), then whether it plays the sound (a chord,
-   a hit or a run of `OrganTouch::Articulated` is `Unsupported`),
-   then the note or run as below: a note's tongued onset
+   (`InvalidRegistration`), then whether it plays the sound (a hit or a
+   run of `OrganTouch::Articulated` is `Unsupported`),
+   then the note, chord or run as below: a note's tongued onset
    (`Unsupported { .., Tongued }`) before its pitch, a run's slur or
    tongued step after that step's pitch and length
    (`Unsupported { .., Slur }` or `{ .., Tongued }`).
@@ -229,8 +229,8 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - `Chord`: also a chord event in a track of `Style::Single` on the
   voice;
 - `Run`: also a run on an organ of `OrganTouch::Articulated`;
-- `Strums`: a track of strums on an instrument without chords, e.g. the
-  piano;
+- `Strums`: a track of strums on any instrument but the harp and the
+  guitar, e.g. the piano;
 - in a track, `Slur`, `Tongued` and `Run` for a note's join other than
   `Join::Auto` (`Join::Onset(Onset::Natural)` gives `Run`, but on the
   organ, which plays it as `Auto`); a track on the claves or
