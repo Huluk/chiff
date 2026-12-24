@@ -61,7 +61,7 @@ pub struct Note {
     /// loudness: a caller that wants a stressed note louder too adds gain
     /// of its own. Outside −1 to 1, or NaN, it is
     /// [`Error::InvalidEmphasis`]; any but 0 on an instrument without it
-    /// ([`Capability::Emphasis`]), for now every one, is
+    /// ([`Capability::Emphasis`]), for now all but the guitar, is
     /// [`Error::Unsupported`]. **Unstable** until an instrument has it.
     pub emphasis: f64,
 }
@@ -293,22 +293,27 @@ impl Chord {
         Chord { emphasis, ..self }
     }
 
-    /// The offsets [`Spread::Natural`] plays for these notes, direction and
-    /// seed, exactly: one per note in the order of `hz` as given, each
+    /// The offsets [`Spread::Natural`] plays for these notes, direction,
+    /// emphases (one per note, or none, [`Chord::emphasis`]) and seed,
+    /// exactly: one per note in the order of `hz` as given, each
     /// timed by its note's place in pitch order; a start for a caller's
     /// own [`Spread::Offsets`].
     pub fn natural_offsets(
         instrument: &Instrument,
         hz: &[f64],
         direction: Direction,
+        emphasis: &[f64],
         seed: u64,
     ) -> Result<Vec<Micros>, Error> {
         match instrument {
             // parity: 11
             Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(hz, direction)),
-            Instrument::Guitar(guitar) => Ok(crate::instrument::guitar::natural_offsets(
-                guitar, hz, direction, seed,
-            )),
+            Instrument::Guitar(guitar) => {
+                let mean = emphasis.iter().sum::<f64>() / emphasis.len().max(1) as f64;
+                Ok(crate::instrument::guitar::natural_offsets(
+                    guitar, hz, direction, mean, seed,
+                ))
+            }
             Instrument::Piano(_) | Instrument::Harpsichord(_) | Instrument::Organ(_) => {
                 Ok(vec![Micros(0); hz.len()])
             }
@@ -518,8 +523,9 @@ mod tests {
         let ms = |ms: &[i64]| ms.iter().map(|&m| Micros(m * 1000)).collect::<Vec<_>>();
         let rising = ms(&[0, 39, 67, 110, 138, 178, 206, 247, 280]);
         for seed in [0, 1, u64::MAX] {
-            let offsets =
-                |hz: &[f64], direction| Chord::natural_offsets(&harp, hz, direction, seed).unwrap();
+            let offsets = |hz: &[f64], direction| {
+                Chord::natural_offsets(&harp, hz, direction, &[], seed).unwrap()
+            };
             assert_eq!(offsets(&hz, Direction::Rising), rising);
             let falling: Vec<Micros> = rising.iter().rev().copied().collect();
             assert_eq!(offsets(&hz, Direction::Falling), falling);
@@ -536,7 +542,7 @@ mod tests {
             );
         }
         assert_eq!(
-            Chord::natural_offsets(&harp, &[], Direction::Rising, 0),
+            Chord::natural_offsets(&harp, &[], Direction::Rising, &[], 0),
             Ok(vec![])
         );
         assert_eq!(
@@ -544,6 +550,7 @@ mod tests {
                 &Instrument::PlainTone(PlainTone::default()),
                 &hz,
                 Direction::Rising,
+                &[],
                 0
             ),
             Err(Error::Unsupported {

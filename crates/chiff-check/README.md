@@ -13,7 +13,7 @@ among them: plans and timelines, which the tests cover.
 
 ```sh
 crates/chiff-check/against.sh            # against origin/main
-crates/chiff-check/against.sh v0.1.0     # against any revision
+crates/chiff-check/against.sh REVISION   # against any other
 ```
 
 renders the sounds of that revision and of this checkout on this machine

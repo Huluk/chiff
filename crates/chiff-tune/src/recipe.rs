@@ -414,14 +414,18 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
     Ok(text)
 }
 
-/// `f` of each of `items`, in their order, on as many threads as the
-/// machine runs at once. After an error no item is started: the results
+/// `f` of each of `items`, in their order, on `$CHIFF_TUNE_THREADS`
+/// threads or else as many as the machine runs at once. After an error no item is started: the results
 /// then stop short, and an error is among them.
 fn each<T: Sync, U: Send, E: Send>(
     items: &[T],
     f: impl Fn(&T) -> std::result::Result<U, E> + Sync,
 ) -> Vec<std::result::Result<U, E>> {
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let most = std::env::var("CHIFF_TUNE_THREADS").ok();
+    let workers = most
+        .and_then(|n| n.parse().ok())
+        .filter(|&n: &usize| n > 0)
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
     let next = AtomicUsize::new(0);
     let failed = AtomicBool::new(false);
     let mut done: Vec<_> = std::thread::scope(|s| {

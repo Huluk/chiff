@@ -97,8 +97,8 @@ pub enum Capability {
     /// asks for it by [`crate::NoteEnd::Release`].
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
-    /// and each note of a chord, [`crate::Chord::emphasis`]. No instrument
-    /// has it yet.
+    /// and each note of a chord, [`crate::Chord::emphasis`]. Only the
+    /// guitar has it yet.
     Emphasis,
 }
 
@@ -305,36 +305,33 @@ impl FluteKind {
     }
 }
 
-/// The guitar, of steel strings (the default) or nylon, plucked by a
-/// pick or a finger: by default (no `attack`) a note alone with a
-/// finger, a strum with a pick on steel and a finger on nylon. A pick
-/// pushes a note alone aside 2 ms before it lets go, so a note of at
-/// most 2 ms with a pick is silent. A strum with a pick
-/// sweeps the strings 13 ms apart at first, 7 ms in the end (the sixth
-/// string 48 ms after the first); a strum with the thumb about 20 ms
-/// apart, give or take 4 ms (the sixth string about 100 ms after the
-/// first); leave room for the strum in the chord's length.
+/// The guitar: a western flat-top (the default), an archtop or a classical
+/// one, plucked by a pick or a finger: by default (no `attack`) a note
+/// alone with a finger, a strum with a pick on steel strings and a finger
+/// on nylon. The string slips off the finger 8 ms into a note, off the pick
+/// 2 ms, so a note shorter than that is silent. A strum with a pick crosses
+/// six strings in 44 ms, with the thumb in 100 ms, an up-stroke a fifth
+/// faster; seeds other than 0 vary each stroke. Leave room for it in the
+/// chord's length.
 ///
-/// The steel strings are fitted to Shinyguitar (Karoryfer, CC0) and the
-/// pick to chords strummed with a metal pick on a steel-string guitar
-/// (NoiseCollector, Freesound, CC BY 3.0); the fingertip to the guitar
-/// of the University of Iowa Musical Instrument Samples; the nylon
-/// strings to the classical guitar of the Philharmonia Orchestra's sound
-/// samples (free to use, not to be sold or made available as they are),
-/// checked against the Iowa guitar. The values are fitted to those
-/// recordings; the recordings are not part of chiff. See CREDITS.md.
+/// Fitted to recordings, which are not part of chiff: the flat-top and the
+/// classical guitar to Meta's steel and nylon guitar (CC0), the latter with
+/// the guitar of the University of Iowa Musical Instrument Samples and
+/// Mores' measurements of 65 bodies (CC BY 4.0); the archtop to Shinyguitar
+/// (Karoryfer, CC0); the strums to GuitarSet (CC BY 4.0) and NoiseCollector
+/// (Freesound, CC BY 3.0). See CREDITS.md.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Guitar {
-    pub strings: GuitarStrings,
+    pub kind: GuitarKind,
     /// How the strings are struck; by default none: a note alone with a
     /// finger, a strum with a pick on steel, a finger on nylon.
     pub attack: Option<GuitarAttack>,
 }
 
 impl Guitar {
-    pub fn strings(self, strings: GuitarStrings) -> Guitar {
-        Guitar { strings, ..self }
+    pub fn kind(self, kind: GuitarKind) -> Guitar {
+        Guitar { kind, ..self }
     }
 
     pub fn attack(self, attack: GuitarAttack) -> Guitar {
@@ -345,12 +342,18 @@ impl Guitar {
     }
 }
 
+/// The guitar's build and strings.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum GuitarStrings {
+pub enum GuitarKind {
+    /// Steel strings, the lower ones dull, on an arched top: short of
+    /// depth, its middle strong.
+    ArchTop,
+    /// Steel strings on a flat top, the western guitar.
     #[default]
-    Steel,
-    Nylon,
+    FlatTop,
+    /// Nylon strings on a flat top.
+    Classical,
 }
 
 #[non_exhaustive]
@@ -389,6 +392,9 @@ impl Instrument {
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Harpsichord,
                 Capability::Chord | Capability::Release
+            ) | (
+                InstrumentKind::Guitar,
+                Capability::Release | Capability::Emphasis
             ) | (
                 InstrumentKind::Harp | InstrumentKind::Guitar,
                 Capability::Note
@@ -434,11 +440,10 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         InstrumentKind::PlainTone
         | InstrumentKind::Piano
         | InstrumentKind::Harp
-        | InstrumentKind::Guitar
         | InstrumentKind::Harpsichord
         | InstrumentKind::Claves
         | InstrumentKind::Metronome => 1,
-        InstrumentKind::Organ => 2,
+        InstrumentKind::Organ | InstrumentKind::Guitar => 2,
         InstrumentKind::Flute | InstrumentKind::Clarinet => 3,
         InstrumentKind::Voice => 6,
     }
@@ -506,7 +511,7 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::Organ => 2,
+                InstrumentKind::Organ | InstrumentKind::Guitar => 2,
                 InstrumentKind::Flute | InstrumentKind::Clarinet => 3,
                 InstrumentKind::Voice => 6,
                 _ => 1,
@@ -517,7 +522,7 @@ mod tests {
                     Capability::Note => !percussion,
                     Capability::Chord => harp || guitar || organ || keyboard,
                     Capability::Strums => harp || guitar,
-                    Capability::Emphasis => false,
+                    Capability::Emphasis => guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,
@@ -525,7 +530,7 @@ mod tests {
                     Capability::Slur => wind || voice,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
-                    Capability::Release => keyboard,
+                    Capability::Release => keyboard || guitar,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }
@@ -564,10 +569,10 @@ mod tests {
         );
         let guitar = Guitar::default()
             .attack(GuitarAttack::Finger)
-            .strings(GuitarStrings::Nylon);
+            .kind(GuitarKind::Classical);
         assert_eq!(
-            (guitar.strings, guitar.attack),
-            (GuitarStrings::Nylon, Some(GuitarAttack::Finger))
+            (guitar.kind, guitar.attack),
+            (GuitarKind::Classical, Some(GuitarAttack::Finger))
         );
     }
 }

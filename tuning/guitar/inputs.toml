@@ -1,0 +1,19 @@
+# How far chiff's notes may lie from the recordings' medians.
+
+[tolerance.level_db]
+value = 9.0
+by = "claude"
+date = "2026-12-24"
+why = "each kind is one guitar on one microphone; chiff's bodies are milder on purpose"
+
+[tolerance."level_db.arch_top"]
+value = 20.0
+by = "claude"
+date = "2026-12-24"
+why = "chiff keeps the fundamentals the recorded archtop hardly has, so all above lies lower against them; its top strings are duller too, by some 5 to 10 dB above 4 kHz"
+
+[tolerance.loss]
+value = "80 %"
+by = "claude"
+date = "2026-12-24"
+why = "guitars of a kind differ by about as much: Iowa's nylon strings against Meta's"

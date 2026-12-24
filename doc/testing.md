@@ -99,8 +99,7 @@ loses lines fails.
 
 - `random.txt`, `shuffle.txt`, `values.txt`: what seeds draw. The
   generator is that of Dart's `Random`; another would change every sound.
-- `time.txt`, `synth.txt`, `strums.txt`: sample counts, pieces of the
-  synthesis, the guitar's natural strums.
+- `time.txt`, `synth.txt`: sample counts, pieces of the synthesis.
 - `planner.txt`: tracks, and the clips and placements planned for them;
   `mix.txt`: placements, clips and the samples of their mix
   ([the planner](planner.md#fixtures-for-mixers)).

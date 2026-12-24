@@ -4,7 +4,7 @@
 
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
     Metronome, Micros, Note, Onset, Organ, OrganTouch, Phone, Piano, PlainTone, Registration, Run,
     Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
@@ -81,10 +81,10 @@ pub fn cases() -> Vec<Case> {
     let piano = Instrument::Piano(Piano::default());
     let harpsichord = Instrument::Harpsichord(Harpsichord::default());
     let harp = Instrument::Harp(Harp::default());
-    let guitar =
-        |strings, attack| Instrument::Guitar(Guitar::default().strings(strings).attack(attack));
+    let guitar = |kind, attack| Instrument::Guitar(Guitar::default().kind(kind).attack(attack));
     let steel = Instrument::Guitar(Guitar::default());
-    let nylon = Instrument::Guitar(Guitar::default().strings(GuitarStrings::Nylon));
+    let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
+    let arch_top = Instrument::Guitar(Guitar::default().kind(GuitarKind::ArchTop));
     let flute = Instrument::Flute(Flute::default());
     let clarinet = Instrument::Clarinet(Clarinet::default());
     let organ = |registration| Instrument::Organ(Organ::default().registration(registration));
@@ -98,6 +98,7 @@ pub fn cases() -> Vec<Case> {
     compass(&mut cases, "harp", &harp, 28, 96);
     compass(&mut cases, "steel", &steel, 40, 80);
     compass(&mut cases, "nylon", &nylon, 40, 80);
+    compass(&mut cases, "arch-top", &arch_top, 40, 80);
     compass(&mut cases, "flute", &flute, 48, 96);
     compass(&mut cases, "clarinet", &clarinet, 38, 90);
     compass(
@@ -109,7 +110,13 @@ pub fn cases() -> Vec<Case> {
     );
 
     // What a key let go leaves.
-    for (name, instrument) in [("harpsichord", &harpsichord), ("piano", &piano)] {
+    for (name, instrument) in [
+        ("harpsichord", &harpsichord),
+        ("piano", &piano),
+        ("steel", &steel),
+        ("nylon", &nylon),
+        ("arch-top", &arch_top),
+    ] {
         for midi in [36, 60, 76] {
             let held = note(instrument.clone(), midi, 400);
             cases.push(case(format!("{name}-release-{midi}"), Sound::Release(held)));
@@ -119,20 +126,31 @@ pub fn cases() -> Vec<Case> {
     for (name, instrument) in [
         ("steel", steel.clone()),
         ("nylon", nylon.clone()),
+        ("arch-top", arch_top.clone()),
         (
             "steel-finger",
-            guitar(GuitarStrings::Steel, GuitarAttack::Finger),
+            guitar(GuitarKind::FlatTop, GuitarAttack::Finger),
         ),
         (
             "nylon-pick",
-            guitar(GuitarStrings::Nylon, GuitarAttack::Pick),
+            guitar(GuitarKind::Classical, GuitarAttack::Pick),
         ),
     ] {
         let strum = chord(instrument, &[40, 47, 52, 56, 59, 64]);
         cases.push(case(format!("{name}-chord"), Sound::Chord(strum)));
     }
-    let pick = guitar(GuitarStrings::Steel, GuitarAttack::Pick);
+    let pick = guitar(GuitarKind::FlatTop, GuitarAttack::Pick);
     cases.push(case("steel-pick", Sound::Note(note(pick, 57, 1000))));
+    for (name, instrument) in [
+        ("steel", &steel),
+        ("nylon", &nylon),
+        ("arch-top", &arch_top),
+    ] {
+        for (how, emphasis) in [("gentle", -1.0), ("strong", 1.0)] {
+            let plucked = note(instrument.clone(), 52, 800).emphasis(emphasis).seed(4);
+            cases.push(case(format!("{name}-{how}"), Sound::Note(plucked)));
+        }
+    }
     for (name, instrument) in [
         ("piano", piano.clone()),
         ("harpsichord", harpsichord.clone()),

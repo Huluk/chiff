@@ -1,4 +1,4 @@
-//! Plucked strings: a fingertip's pluck and a pick's.
+//! Strings plucked by a fingertip.
 
 use core::f64::consts::PI;
 
@@ -24,51 +24,13 @@ pub(crate) struct FingerPluck {
     pub(crate) gain: f64,
 }
 
-/// A pick catches the string and snaps off it over `release`: narrower
-/// than a fingertip, so more of the high partials sound, softened above
-/// `corner` Hz by `softening` dB per octave instead of the strings' own
-/// softening and treble losses, and with a tick as it lets go, at its
-/// loudest `tick` dB above the force of the string on the bridge. `gain`
-/// is a factor on the force with which the string is set going.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct PickPluck {
-    pub(crate) release: Micros,
-    pub(crate) corner: f64,
-    pub(crate) softening: f64,
-    pub(crate) tick: f64,
-    pub(crate) gain: f64,
-}
-
-/// How a plucked string is set going.
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Excitation {
-    Finger(FingerPluck),
-    Pick(PickPluck),
-}
-
-impl From<FingerPluck> for Excitation {
-    fn from(finger: FingerPluck) -> Excitation {
-        Excitation::Finger(finger)
-    }
-}
-
-impl Excitation {
-    /// The factor on the force with which the string is set going.
-    fn gain(&self) -> f64 {
-        match self {
-            Excitation::Finger(finger) => finger.gain,
-            Excitation::Pick(pick) => pick.gain,
-        }
-    }
-}
-
 /// One string of a plucked tone: sounding at `frequency`, set going at
-/// `start` by `excitation`, a fingertip's pluck unless said otherwise.
+/// `start` by `excitation`.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct PluckedNote<E = FingerPluck> {
+pub(crate) struct PluckedNote {
     pub(crate) frequency: f64,
     pub(crate) start: Micros,
-    pub(crate) excitation: E,
+    pub(crate) excitation: FingerPluck,
 }
 
 /// What a family of plucked strings brings to [`synthesize_plucked`], each
@@ -113,8 +75,8 @@ const PEAK: f64 = 0.8;
 /// [`PEAK`]. The strings are lowered as tuners do, see [`retune`].
 /// Rendered at half of `sample_rate`, the tone has an even number of
 /// samples: one fewer than `duration` holds where that number is odd.
-pub(crate) fn synthesize_plucked<E: Copy + Into<Excitation>>(
-    strings: &[PluckedNote<E>],
+pub(crate) fn synthesize_plucked(
+    strings: &[PluckedNote],
     sample_rate: u32,
     model: &PluckedModel,
     duration: Micros,
@@ -123,11 +85,11 @@ pub(crate) fn synthesize_plucked<E: Copy + Into<Excitation>>(
     synthesize_plucked_seeded(strings, sample_rate, model, duration, 0, out);
 }
 
-/// [`synthesize_plucked`], the noise of each fingertip's rustle and
-/// pick's tick drawn for `seed` and the string's pitch; seed 0 draws as
+/// [`synthesize_plucked`], the noise of each fingertip's rustle
+/// drawn for `seed` and the string's pitch; seed 0 draws as
 /// [`synthesize_plucked`] does.
-pub(crate) fn synthesize_plucked_seeded<E: Copy + Into<Excitation>>(
-    strings: &[PluckedNote<E>],
+pub(crate) fn synthesize_plucked_seeded(
+    strings: &[PluckedNote],
     sample_rate: u32,
     model: &PluckedModel,
     duration: Micros,
@@ -140,49 +102,28 @@ pub(crate) fn synthesize_plucked_seeded<E: Copy + Into<Excitation>>(
     for string in strings {
         // parity: 4
         let noise_seed = seed_for(seed_of(string.frequency), seed as i64);
-        let excitation: Excitation = string.excitation.into();
-        let gain = excitation.gain();
-        let modes = tuned_modes(string.frequency, rate, &body, model, &excitation);
+        let finger = string.excitation;
+        let gain = finger.gain;
+        let modes = tuned_modes(string.frequency, rate, &body, model);
         let dispersion = Dispersion::over(rate, model.scatter, 1.0 / string.frequency);
         let start = samples_for(string.start, rate) as usize;
-        match excitation {
-            Excitation::Finger(finger) => {
-                let slip = start + samples_for(finger.touch, rate) as usize;
-                ring(
-                    &modes,
-                    slip,
-                    &mut bridge,
-                    samples_for(finger.release, rate) as usize,
-                    gain,
-                    &dispersion,
-                );
-                rustle(
-                    &mut bridge,
-                    start,
-                    slip,
-                    rate,
-                    gain * from_db(-finger.touch_level) * swing(&modes),
-                    noise_seed,
-                );
-            }
-            Excitation::Pick(pick) => {
-                ring(
-                    &modes,
-                    start,
-                    &mut bridge,
-                    samples_for(pick.release, rate) as usize,
-                    gain,
-                    &dispersion,
-                );
-                tick(
-                    &mut bridge,
-                    start,
-                    rate,
-                    gain * from_db(pick.tick) * swing(&modes),
-                    noise_seed,
-                );
-            }
-        }
+        let slip = start + samples_for(finger.touch, rate) as usize;
+        ring(
+            &modes,
+            slip,
+            &mut bridge,
+            samples_for(finger.release, rate) as usize,
+            gain,
+            &dispersion,
+        );
+        rustle(
+            &mut bridge,
+            start,
+            slip,
+            rate,
+            gain * from_db(-finger.touch_level) * swing(&modes),
+            noise_seed,
+        );
     }
     body.radiate(&mut bridge);
     // parity: 12
@@ -202,24 +143,10 @@ pub(crate) fn keeps_a_partial(frequency: f64, sample_rate: u32, model: &PluckedM
     keeps_first_partial(frequency, inharmonicity, render_rate(sample_rate))
 }
 
-/// Partials of a string of `model` at `frequency` at `rate`, set going
-/// by `excitation`, lowered until it sounds at `frequency` through
+/// Partials of a string of `model` at `frequency` at `rate`, lowered until it sounds at `frequency` through
 /// `body`.
-fn tuned_modes(
-    frequency: f64,
-    rate: u32,
-    body: &Body,
-    model: &PluckedModel,
-    excitation: &Excitation,
-) -> Modes {
-    let (min_corner, softening, treble) = match excitation {
-        Excitation::Finger(_) => (
-            0.0,
-            model.softening,
-            curve_at(model.treble_losses, frequency),
-        ),
-        Excitation::Pick(pick) => (pick.corner, pick.softening, 0.0),
-    };
+fn tuned_modes(frequency: f64, rate: u32, body: &Body, model: &PluckedModel) -> Modes {
+    let treble = curve_at(model.treble_losses, frequency);
     let decay = curve_at(model.decays, frequency);
     let extra = math::max(0.0, curve_at(model.upper_losses, frequency) - 1.0 / decay);
     let ramp = model.loss_ramp;
@@ -235,8 +162,8 @@ fn tuned_modes(
         strike: curve_at(model.strikes, frequency),
         decay,
         damping: &damping,
-        corner: math::max(min_corner, frequency * curve_at(model.corners, frequency)),
-        softening,
+        corner: frequency * curve_at(model.corners, frequency),
+        softening: model.softening,
         spread: Some(model.spread_width),
     };
     let tuning = retune(&[string(0.0).modes(rate, 120)], |hz| body.gain_at(hz), rate);
@@ -274,22 +201,6 @@ fn rustle(bridge: &mut [f64], from: usize, to: usize, rate: u32, level: f64, see
         let rise = math::pow(i as f64 / whole, 2.0);
         let end = math::min(1.0, (length - i) as f64 / stop);
         bridge[from + i] += gain * value * rise * end;
-    }
-}
-
-/// Adds the tick of a pick letting go of a string at sample `at`: noise
-/// above 2 kHz at `level` root mean square, fading within 3 ms.
-fn tick(bridge: &mut [f64], at: usize, rate: u32, level: f64, seed: i64) {
-    let length = (3 * rate as usize / 1000).min(bridge.len().saturating_sub(at));
-    if length == 0 {
-        return;
-    }
-    let mut noise = white_noise(length, seed);
-    filter_in_place(butterworth(2000.0, rate, true), &mut noise);
-    let gain = level / rms_of(&noise, length);
-    let whole = length as f64;
-    for (i, &value) in noise.iter().enumerate() {
-        bridge[at + i] += gain * value * math::pow(1.0 - i as f64 / whole, 2.0);
     }
 }
 

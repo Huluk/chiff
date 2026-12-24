@@ -18,6 +18,19 @@ impl Audio {
     /// float), its channels mixed to mono by their mean. Refused below
     /// 1400 Hz, where no pitch is found, and with samples not finite.
     pub fn read_wav(path: &Path) -> Result<Audio> {
+        let channels = Audio::read_wav_channels(path)?;
+        let count = channels.len() as f64;
+        Ok(Audio {
+            samples: (0..channels[0].samples.len())
+                .map(|i| channels.iter().map(|c| c.samples[i]).sum::<f64>() / count)
+                .collect(),
+            rate: channels[0].rate,
+        })
+    }
+
+    /// The channels of the WAV file at `path`, each alone, of the formats
+    /// [`Audio::read_wav`] reads.
+    pub fn read_wav_channels(path: &Path) -> Result<Vec<Audio>> {
         let at = |e: hound::Error| Error::new(format!("{}: {e}", path.display()));
         let mut reader = hound::WavReader::open(path).map_err(at)?;
         let spec = reader.spec();
@@ -56,14 +69,15 @@ impl Audio {
                 path.display()
             )));
         }
-        let samples = values
-            .chunks_exact(channels)
-            .map(|frame| frame.iter().sum::<f64>() / channels as f64)
-            .collect();
-        Ok(Audio {
-            samples,
-            rate: spec.sample_rate,
-        })
+        Ok((0..channels)
+            .map(|c| Audio {
+                samples: values
+                    .chunks_exact(channels)
+                    .map(|frame| frame[c])
+                    .collect(),
+                rate: spec.sample_rate,
+            })
+            .collect())
     }
 
     /// The uncompressed AIFF file at `path` (8 to 32 bits), its channels

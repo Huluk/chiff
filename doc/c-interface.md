@@ -176,7 +176,7 @@ strength   = "plain" | "accented"
 instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
            | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
            | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
-           | {"guitar": {"strings"?: strings = "steel",
+           | {"guitar": {"kind"?: guitar_kind = "flat_top",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
                         "vibrato"?: number = 1}}
@@ -186,7 +186,7 @@ instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
                         "vowel_set"?: vowel_set = "contemporary",
                         "vibrato"?: number = 1, "blend"?: blend = "alone",
                         "approach_for"?: micros | null = null}}
-strings    = "steel" | "nylon"
+guitar_kind = "arch_top" | "flat_top" | "classical"
 attack     = "pick" | "finger"
 clarinet_sound = "blend" | {"only": clarinet_kind}
 clarinet_kind = "bass" | "b_flat"
@@ -247,8 +247,8 @@ key        = an integer from 0 to 127
   one per note or none ([emphasis](articulation.md#emphasis)). Outside −1
   to 1, or not one per note, it is read, and refused when rendering
   (`CHIFF_ERROR_INVALID_EMPHASIS`); any other but 0 is
-  `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now every
-  one. It does not take `null`.
+  `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now all but
+  the guitar. It does not take `null`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a
@@ -291,11 +291,11 @@ attack:
             "join": {"onset": "natural"}}}]}}
 ```
 
-A falling strum on nylon strings, the top note brought out, each
+A falling strum on a classical guitar, the top note brought out, each
 string's start given:
 
 ```json
-{"chord": {"instrument": {"guitar": {"strings": "nylon", "attack": "finger"}},
+{"chord": {"instrument": {"guitar": {"kind": "classical", "attack": "finger"}},
            "hz": [98.0, 146.83, 196.0], "length": 2000000,
            "accent": {"index": 2, "boost_db": 3.0}, "direction": "falling",
            "spread": {"offsets": [40000, 20000, 0]}}}

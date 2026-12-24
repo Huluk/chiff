@@ -472,6 +472,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-guitar"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "hound",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "tune-harpsichord"
 version = "0.1.0"
 dependencies = [

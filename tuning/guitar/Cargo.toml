@@ -1,0 +1,16 @@
+[package]
+name = "tune-guitar"
+description = "The guitar's recipe: chiff's guitars tuned to recordings"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-tune = { path = "../../crates/chiff-tune" }
+hound = "3.5.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

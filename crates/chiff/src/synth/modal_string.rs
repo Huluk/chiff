@@ -125,7 +125,7 @@ pub(crate) fn keeps_first_partial(frequency: f64, inharmonicity: f64, sample_rat
 
 /// Root mean square of sin(π `n` p) over strike points p from
 /// 1 − `width` to 1 + `width` times `strike`.
-fn spread_shape(n: f64, strike: f64, width: f64) -> f64 {
+pub(crate) fn spread_shape(n: f64, strike: f64, width: f64) -> f64 {
     let (from, to) = ((1.0 - width) * strike, (1.0 + width) * strike);
     let w = 2.0 * PI * n;
     let mean = 0.5 - (math::sin(w * to) - math::sin(w * from)) / (2.0 * w * (to - from));

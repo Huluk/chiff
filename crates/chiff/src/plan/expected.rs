@@ -4,9 +4,9 @@
 use crate::fixtures::{double, fields, int, near};
 use crate::plan::rules::as_timed;
 use crate::{
-    Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Hand,
-    Harp, Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session,
-    Skip, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarKind, Hand, Harp,
+    Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip,
+    Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -73,11 +73,11 @@ fn plans_as_expected() {
         let clips: Vec<_> = body.iter().filter(|l| l[0] == "layer").collect();
         let (session, track) = match head[0] {
             "strum" => {
-                let strings = match head[4] {
-                    "steel" => GuitarStrings::Steel,
-                    _ => GuitarStrings::Nylon,
+                let kind = match head[4] {
+                    "steel" => GuitarKind::FlatTop,
+                    _ => GuitarKind::Classical,
                 };
-                let mut guitar = Guitar::default().strings(strings);
+                let mut guitar = Guitar::default().kind(kind);
                 match head[5] {
                     "pick" => guitar = guitar.attack(GuitarAttack::Pick),
                     "finger" => guitar = guitar.attack(GuitarAttack::Finger),
@@ -430,7 +430,8 @@ fn plans_harmony_as_expected() {
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
             .a4(double(head[3]));
-        let plan = session.plan(&harmony_track(&head, &body)).unwrap();
+        let track = harmony_track(&head, &body);
+        let plan = session.plan(&track).unwrap();
         let ends = body.iter().find(|l| l[0] == "ends").unwrap();
         assert_eq!(plan.samples(), int(ends[1]) as u64, "{name}: length");
         assert_layers(&name, &plan, &body, "hlayer");

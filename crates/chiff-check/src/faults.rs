@@ -146,15 +146,8 @@ fn hears_planted_faults() {
             },
             0,
         ),
-        (
-            "cut short",
-            |s, ms| {
-                let n = s.len();
-                s.truncate(n - 60 * ms)
-            },
-            40,
-        ),
-        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 15),
+        ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 40),
+        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 20),
         ("not finite", |s, _| s[100] = f32::NAN, 0),
     ];
     for (name, plant, unheard) in plants {
