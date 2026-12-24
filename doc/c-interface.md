@@ -173,7 +173,8 @@ spread     = "natural" | {"offsets": [micros, ...]}
 hit        = {"instrument": instrument, "strength"?: strength = "plain",
               "seed"?: u64 = 0}
 strength   = "plain" | "accented"
-instrument = {"plain_tone": {}} | {"harp": {}}
+instrument = {"plain_tone": {}}
+           | {"harp": {"kind"?: "concert" | "folk" = "concert"}}
            | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
            | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
            | {"piano": {"kind"?: "grand" | "upright" = "grand",

@@ -5,8 +5,8 @@ use core::fmt::{self, Write};
 use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
-    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, Instrument,
-    InstrumentKind, Organ, PianoKind, PianoPedal, revision,
+    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
+    Instrument, InstrumentKind, Organ, PianoKind, PianoPedal, revision,
 };
 use crate::instrument::{flute, guitar, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
@@ -320,7 +320,11 @@ fn name(instrument: &Instrument) -> String {
                 PianoPedal::Down => "_pedal",
             }
         ),
-        Instrument::Harp(_) => "harp".into(),
+        Instrument::Harp(harp) => match harp.kind {
+            HarpKind::Concert => "harp",
+            HarpKind::Folk => "harp_folk",
+        }
+        .into(),
         Instrument::Harpsichord(_) => "harpsichord".into(),
         Instrument::Guitar(guitar) => format!(
             "guitar_{}{}",

@@ -1,16 +1,32 @@
 # Harp
 
-`Instrument::Harp`: a concert harp, each string plucked by a fingertip,
-alone or rolled in a chord, at note loudness. Model:
+`Instrument::Harp`: a concert harp or a [folk harp](#folk-harp), each
+string plucked by a fingertip, alone or rolled in a chord, at note loudness. Model:
 `crates/chiff/src/instrument/harp/`, on the plucked and modal strings of
 `synth/`.
 
 - **Plays**: notes and chords ([articulation](../articulation.md#chords)),
   each string with its own attack. No runs or tonguing.
-- **Options**: none.
+- **Options**: `kind`, `Concert` (the default) or `Folk`
+  ([below](#folk-harp)).
 - **Length**: ends at the length (one sample short where the sample
   count at half the rate is odd), the ringing strings faded over 80 ms
   within it ([a note's length](../concepts.md#a-notes-length)).
+
+## Folk harp
+
+`HarpKind::Folk` has strings and a body of its own, fitted to one folk harp,
+C2 to G♯6; outside that range its values are held. Against the concert harp:
+
+- its small body hardly radiates the fundamentals below C3 and is strongest
+  around 250 Hz, so low notes have less depth;
+- the partials above 2 kHz are stronger, by some 5 to 13 dB in the bass and
+  9 to 20 dB from 4 kHz on in the treble, and so are the even ones in the bass;
+- the body knocks as a string slips off the finger: 14 resonances from 170 Hz to
+  1 kHz, the same for every string, 22 dB below it and falling by 1/e in 90 ms.
+
+Rolls, accents and the seed are as on the concert harp. Its fundamentals below
+C3 are some 10 dB stronger than recorded, to keep the pitch of low notes clear.
 
 ## Rolls
 
@@ -41,4 +57,6 @@ the pitch alone.
 
 The strings' decays, losses, softening, strike points and inharmonicity
 and the fingertip's release are fitted to the concert harp of the
-Versilian Community Sample Library (CC0); see [credits](../../CREDITS.md).
+Versilian Community Sample Library (CC0). The folk harp is fitted to that
+library's folk harp (CC0) by its [recipe](../../tuning/harp/README.md). See
+[credits](../../CREDITS.md).

@@ -2,11 +2,17 @@
 
 Recordings and scores that values in chiff were fitted to.
 
-- Harp (`crates/chiff/src/instrument/harp/mod.rs`): the strings' decays,
+- Harp (`crates/chiff/src/instrument/harp/concert.rs`): the strings' decays,
   losses, softening, strike points and inharmonicity and the fingertip's
   release, fitted in Tontreffer to the concert harp of the Versilian
   Community Sample Library, Versilian Studios LLC, CC0,
   <https://github.com/sgossner/VCSL>.
+- Folk harp (`crates/chiff/src/instrument/harp/folk.rs`): the strings'
+  decays, losses, softening, strike points and inharmonicity, the
+  fingertip's release and the body, fitted in chiff to the folk harp of the
+  Versilian Community Sample Library, Versilian Studios LLC, CC0,
+  <https://github.com/sgossner/VCSL>. The values were fitted to these
+  recordings; the recordings themselves are not part of chiff.
 - Flute (`crates/chiff/src/instrument/flute/`): the harmonics, attacks,
   delays of the overtones, vibrato, fast flutter and breath of the bass,
   alto and concert flute, fitted in Tontreffer to the University of Iowa

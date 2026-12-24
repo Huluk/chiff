@@ -153,13 +153,32 @@ pub enum PianoPedal {
     Down,
 }
 
-/// The harp. No options yet. Its rolls can be long, about
-/// 35 ms a string: the last of n starts (n − 1) × 35 ms after the first,
-/// give or take 5 ms (280 ms for 9 notes); leave room for the roll in the
-/// chord's length.
+/// The harp, by default a concert harp, or a folk harp. Its rolls can be
+/// long, about 35 ms a string: the last of n starts (n − 1) × 35 ms after
+/// the first, give or take 5 ms (280 ms for 9 notes); leave room for the
+/// roll in the chord's length.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Harp {}
+pub struct Harp {
+    pub kind: HarpKind,
+}
+
+impl Harp {
+    pub fn kind(self, kind: HarpKind) -> Harp {
+        Harp { kind }
+    }
+}
+
+/// The harp's build.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum HarpKind {
+    #[default]
+    Concert,
+    /// A small harp: less depth in the bass, a brighter pluck, and its wooden
+    /// body heard knocking as a string is plucked.
+    Folk,
+}
 
 /// The harpsichord. No options yet. A note ends at its length, faded out
 /// over the last 80 ms of it. The seed varies the thud of key and jack;
