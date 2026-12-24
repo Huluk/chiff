@@ -520,6 +520,20 @@ mod tests {
         assert_ne!(usual, read(r#", "figure": "broken""#));
     }
 
+    /// The track of the doc's example has both hands and an expression.
+    #[test]
+    fn reads_the_track_of_the_c_interface_doc() {
+        let doc = include_str!("../../../../doc/c-interface.md");
+        let (_, tracks) = doc.split_once("\n## Sessions and plans\n").unwrap();
+        let (_, json) = tracks.split_once("```json\n").unwrap();
+        let track = read(json.split_once("```").unwrap().0);
+        let is_lower = |event: &&Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
+        assert!(track.events.iter().filter(is_lower).count() > 3);
+        assert_eq!(track.events.iter().filter(|e| !is_lower(e)).count(), 3);
+        assert_eq!(track.style, Style::Harmony(Lead::Highest));
+        Session::new(48_000).unwrap().plan(&track).unwrap();
+    }
+
     /// The left hand without the melody, for a track of its own; silence
     /// where none can be made up.
     #[test]

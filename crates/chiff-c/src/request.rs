@@ -959,7 +959,8 @@ mod tests {
     #[test]
     fn reads_the_examples_of_the_c_interface_doc() {
         let doc = include_str!("../../../doc/c-interface.md");
-        let examples: Vec<Sound> = doc
+        let (requests, _) = doc.split_once("\n## Sessions and plans\n").unwrap();
+        let examples: Vec<Sound> = requests
             .split("```json\n")
             .skip(1)
             .map(|block| parse(&block[..block.find("```").unwrap()]).unwrap())
