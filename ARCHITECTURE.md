@@ -49,7 +49,7 @@ feature `tuning`: off by default, unstable and outside semver.
   their accents by weight or by time (`accent.rs`), a track given an
   expression before it is planned (`expression.rs`), its notes
   divided between a pianist's hands (`hands.rs`), a left hand made up
-  under a melody (`left_hand.rs`), notes ending as
+  under a melody (`left_hand.rs`, `voices.rs`), notes ending as
   their instrument lets them go (`release.rs`); `Plan`
   in `mod.rs`; the mix formula (`mix.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`

@@ -20,6 +20,7 @@ mod session;
 mod tests;
 mod track;
 mod tuning;
+mod voices;
 
 use core::ops::Range;
 

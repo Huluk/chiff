@@ -63,6 +63,10 @@ Recordings and scores that values in chiff were fitted to.
   go with a melody and follow each other, counted in chiff in the songs of
   the OpenScore Lieder Corpus, Mark Gotham, Peter Jonas and the OpenScore
   volunteers, CC0, <https://github.com/OpenScore/Lieder>.
+- Voices of a hymn (`crates/chiff/src/plan/voices.rs`): how the bass, the
+  tenor and the alto move, fitted in chiff to the hymns of the Open Hymnal
+  Project, Brian J. Dumont, public domain, <http://openhymnal.org/>, as
+  copied at <https://github.com/mzealey/openhymnal>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
   louder a melody's high notes are, the rise and fall of its phrases and the
   level of the lower hand, set in chiff after the key strengths of the

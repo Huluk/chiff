@@ -535,9 +535,29 @@ It does not follow a change of key.
 fifth, octave (or seventh) and tenth and back, a note for each part of a
 beat, ringing on until the chord changes, as under a pedal; `BassAndChords`,
 the root on the first beat and the chord on the others; `Held`, a triad
-struck at once. The last chord is always held. The lowest roots lie from D2
+struck at once. `Hymn` is described below. The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
+
+`Figure::usual(&instrument)` is `Hymn` for the organ, `Broken` for the others.
+The instruments play the figures in their own ways, by judgement too: on the
+organ, whose notes do not fade, a broken chord does not ring on and the bass
+of `BassAndChords` lasts one beat; the harp rolls its chords, 28 ms from one
+note to the next, and the harpsichord, 18 ms.
+
+**Hymns.** `Hymn` spreads each chord over a bass, a tenor and an alto, each led
+to the next by small steps. An organist plays the bass with the feet, so the
+three may lie more than a hand apart. Each voice pays for each semitone it
+moves, and the voices for lying low, high or far apart, for a chord without
+its fifth or not over its root, and for parallel fifths and octaves; the
+cheapest way through the piece is played. The costs are fitted to 172 hymns of
+the [Open Hymnal Project](../CREDITS.md) (public domain). In 110 others, given
+the chord, the soprano and the voices before, it picks the same three notes
+as the hymn in 50 of 100 chords, of 16 ways on average; taking the nearest
+notes over the root would in 13. As many chords as in the hymns, 7 of 10, are
+over their roots, the first and the last nearly always. On the organ a tenor
+or an alto that stays is held on. The voices sound alike, each 8 dB under the
+melody.
 
 ### Expression
 
