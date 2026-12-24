@@ -59,6 +59,10 @@ Recordings and scores that values in chiff were fitted to.
   staves of the piano parts of the OpenScore Lieder Corpus, Mark Gotham,
   Peter Jonas and the OpenScore volunteers, CC0,
   <https://github.com/OpenScore/Lieder>.
+- Improvised left hand (`crates/chiff/src/plan/left_hand.rs`): which chords
+  go with a melody and follow each other, counted in chiff in the songs of
+  the OpenScore Lieder Corpus, Mark Gotham, Peter Jonas and the OpenScore
+  volunteers, CC0, <https://github.com/OpenScore/Lieder>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
   louder a melody's high notes are, the rise and fall of its phrases and the
   level of the lower hand, set in chiff after the key strengths of the

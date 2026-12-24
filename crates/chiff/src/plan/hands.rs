@@ -66,12 +66,33 @@ pub fn split_hands(track: Track) -> Track {
     }
 }
 
-/// A note struck: when and to when, in seconds, and its key.
+/// A note struck: when and to when, and its key.
 #[derive(Clone, Copy)]
-struct Strike {
-    start: Micros,
-    end: Micros,
-    key: f64,
+pub(crate) struct Strike {
+    pub(crate) start: Micros,
+    pub(crate) end: Micros,
+    pub(crate) key: u8,
+}
+
+/// The notes of `event`, if none is of the lower hand and the planner takes
+/// its times.
+pub(crate) fn strikes_of(event: &Event) -> Option<Vec<Strike>> {
+    let (start, length, pitches) = match event {
+        Event::Note(note) if note.hand == Hand::Lower => return None,
+        Event::Note(note) => (note.start, note.length, core::slice::from_ref(&note.pitch)),
+        Event::Chord(chord) => (chord.start, chord.length, &chord.pitches[..]),
+        Event::Hit(_) => return None,
+    };
+    if start.0 < 0 || length.0 <= 0 {
+        return None;
+    }
+    let end = Micros(start.0.saturating_add(length.0));
+    let strike = |&pitch| Strike {
+        start,
+        end,
+        key: key_of(pitch),
+    };
+    Some(pitches.iter().map(strike).collect())
 }
 
 /// Whether the lower hand plays each note of `track`, a chord's one after
@@ -83,28 +104,7 @@ fn lower_notes(track: &Track) -> Option<Vec<bool>> {
     }
     let mut strikes = Vec::new();
     for event in &track.events {
-        let (start, length) = match event {
-            Event::Note(note) if note.hand == Hand::Lower => return None,
-            Event::Note(note) => (note.start, note.length),
-            Event::Chord(chord) => (chord.start, chord.length),
-            Event::Hit(_) => return None,
-        };
-        if start.0 < 0 || length.0 <= 0 {
-            return None;
-        }
-        let end = Micros(start.0.saturating_add(length.0));
-        let strike = |key: u8| Strike {
-            start,
-            end,
-            key: f64::from(key),
-        };
-        match event {
-            Event::Note(note) => strikes.push(strike(key_of(note.pitch))),
-            Event::Chord(chord) => {
-                strikes.extend(chord.pitches.iter().map(|&pitch| strike(key_of(pitch))));
-            }
-            Event::Hit(_) => {}
-        }
+        strikes.extend(strikes_of(event)?);
     }
     let spread = as_timed(CHORD_SPREAD, factor);
     let mut order: Vec<usize> = (0..strikes.len()).collect();
@@ -165,18 +165,19 @@ impl Place {
         let (Some(first), Some(last)) = (notes.first(), notes.last()) else {
             return (self, IDLE);
         };
-        let middle = (first.key + last.key) / 2.0;
+        let (low, high) = (f64::from(first.key), f64::from(last.key));
+        let middle = (low + high) / 2.0;
         let rested = ((at.0 - self.struck.0) as f64 / 1e6).min(READIEST);
         let mut cost = MOVE * (middle - self.middle).abs() / (READY + rested).sqrt();
         cost += notes
             .iter()
-            .map(|n| BEYOND * beyond(n.key).max(0.0))
+            .map(|n| BEYOND * beyond(f64::from(n.key)).max(0.0))
             .sum::<f64>();
         let mut place = Place {
             middle,
             struck: at,
-            lowest: first.key,
-            highest: last.key,
+            lowest: low,
+            highest: high,
             holds: notes.iter().map(|n| n.end).fold(at, Micros::max),
         };
         if self.holds.0.saturating_sub(at.0) > spread.0 {
@@ -222,7 +223,7 @@ fn search(strikes: &[Strike], mut order: Vec<usize>, spread: Micros) -> Vec<usiz
             .take_while(|&&i| strikes[i].start.0 - at.0 <= spread.0)
             .count();
         let to = from + size;
-        order[from..to].sort_by(|&a, &b| strikes[a].key.total_cmp(&strikes[b].key));
+        order[from..to].sort_by(|&a, &b| strikes[a].key.cmp(&strikes[b].key));
         let chord: Vec<Strike> = order[from..to].iter().map(|&i| strikes[i]).collect();
         let divisions = if size > 2 * UNEVEN {
             size / 2 - UNEVEN..=size / 2 + UNEVEN

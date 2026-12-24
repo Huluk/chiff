@@ -502,6 +502,43 @@ event is all of the upper hand; a note's place in the events, which errors
 name, moves with it. A track comes back as it is in another style, where a
 note is already of the lower hand, and where no two notes sound together.
 
+### Left hand
+
+`improvise_left_hand(track, &bars, figure)` makes up a left hand under a
+melody that has none, on the piano, the harpsichord, the organ and the harp.
+It takes a track in a melody or a harmony, all of the upper hand, and
+returns it with the notes of a lower hand added at the end of its events:
+
+```rust
+// 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
+let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
+let track = improvise_left_hand(track, &bars, Figure::Broken);
+let plan = session.plan(&improvise_expression(track))?;
+```
+
+`Bars` says where each bar starts, and how many beats it has; in 6/8 two,
+with `.division(3)`. An upbeat before the first is allowed.
+
+**Chords.** Each bar gets one chord, bars of four beats and of 6/8 one for
+each half. The key and the chords are the likeliest of a hidden Markov
+model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and of vi) and
+seven in minor (i, III, iv, V7, VI, VII7, ii°): how well the notes sung fit
+each chord, and how often one follows another. Its tables are counted from
+547 songs of the OpenScore Lieder Corpus (CC0; see
+[credits](../CREDITS.md)). In 253 songs by other composers, given the voice
+alone, it finds the composer's chord in 44 % of the bars or halves (always the
+tonic: 32 %). Much of the rest is taste, as many chords go with a melody: its
+own hold as much of the melody's time, 83 %, as the composers' do.
+It does not follow a change of key.
+
+**Figures**, among the common ones of the left hands there: `Broken`, root,
+fifth, octave (or seventh) and tenth and back, a note for each part of a
+beat, ringing on until the chord changes, as under a pedal; `BassAndChords`,
+the root on the first beat and the chord on the others; `Held`, a triad
+struck at once. The last chord is always held. The lowest roots lie from D2
+to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
+under the melody is left out. These choices are by judgement.
+
 ### Expression
 
 `improvise_expression(track)` is a step of its own before the planner: it
