@@ -474,6 +474,35 @@ crossfade and the mix formula stays as it is.
   comes after the notes that start before it. One placement a note, as
   for a song's loudness, are those with `release` false.
 
+### Hands
+
+`split_hands(track)` guesses which hand of a pianist plays each note of a
+harmony, for a track that does not say: it takes the track and returns it
+with `TrackNote::hand` set. It comes first, as the expression and the
+planner level each hand apart:
+
+```rust
+let track = improvise_expression(split_hands(track));
+let plan = session.plan(&track)?;
+```
+
+It searches the most comfortable way to play the notes. Chord by chord (notes
+within 30 ms) the lowest go to the lower hand and the others to the upper; a
+hand pays for each jump, less the longer it had for it, for stretching over
+about an octave, notes it still holds included, for notes on the other side
+of B3, for playing while it holds a note, and for idling. The amounts are
+fitted to piano parts of the OpenScore Lieder Corpus (CC0; see
+[credits](../CREDITS.md)), taking the staff a note is written on for its
+hand. In 495 songs by 42 composers it was not fitted to, 91 % of the notes
+go to their staff, against 84 % for a split at middle C. It errs most where
+the hands share a register, as with broken chords above middle C close under
+the melody.
+
+A chord event with notes for the lower hand becomes its notes, as a chord
+event is all of the upper hand; a note's place in the events, which errors
+name, moves with it. A track comes back as it is in another style, where a
+note is already of the lower hand, and where no two notes sound together.
+
 ### Expression
 
 `improvise_expression(track)` is a step of its own before the planner: it
