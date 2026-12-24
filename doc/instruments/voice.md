@@ -322,8 +322,7 @@ by 0.3 Hz (was 5.2 to 6.2 Hz). From revision 4 on a room that takes too much
 of the fundamental is drawn anew ([blend](#blend)). From revision 5 on a
 single note drifts around its own pitch from 1.6 s on; before, all of it
 stayed as far off as it had drifted over its first 0.8 s. Revision 6 draws
-some personas otherwise, about three in ten, mostly in one trait. The tests sing as
-Tontreffer does too, sample for sample.
+some personas otherwise, about three in ten, mostly in one trait.
 
 ## Fitted to
 

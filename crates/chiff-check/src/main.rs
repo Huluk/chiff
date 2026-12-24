@@ -2,6 +2,8 @@
 
 mod cases;
 mod compare;
+#[cfg(test)]
+mod faults;
 mod renders;
 
 use std::path::Path;
@@ -67,14 +69,10 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn renders_every_case_and_reads_it_back() {
+    fn writes_and_reads_every_case() {
         let rendered = crate::renders::render().expect("cases chiff renders");
         let names: HashSet<&str> = rendered.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names.len(), rendered.len(), "two cases of one name");
-        for r in &rendered {
-            assert!(r.samples.iter().any(|&s| s != 0.0), "{} is silent", r.name);
-            assert!(r.samples.iter().all(|s| s.is_finite()), "{}", r.name);
-        }
         let folder = std::env::temp_dir().join(format!("chiff-check-{}", std::process::id()));
         crate::renders::write(&folder, &rendered).expect("a folder to write");
         let read = crate::renders::read(&folder).expect("the folder written");

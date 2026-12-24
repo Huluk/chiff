@@ -39,6 +39,15 @@ compares every pair: each sample within 2^-20 (−120 dBFS), what chiff
 promises across targets
 ([seeds and determinism](../../doc/concepts.md#seeds-and-determinism)).
 
-Both run on GitHub for every pull request (`.github/workflows/sounds.yml`),
+## Is every sound sound?
+
+`cargo test -p chiff-check` listens to each sound by itself, whatever it
+sounded like before: no click, gap, sudden end, silence or peak above
+−1 dBFS (`src/faults.rs`). Pitch, loudness and evenness, note by note, are
+for [`chiff-tune verify`](../chiff-tune/README.md#verify).
+
+## On GitHub
+
+Both comparisons run on GitHub for every pull request (`.github/workflows/checks.yml`),
 the platforms being Linux on x64 and arm64, macOS on arm64 and Windows on
 x64; each run's summary shows the tables.

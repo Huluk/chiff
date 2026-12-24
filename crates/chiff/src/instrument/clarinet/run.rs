@@ -56,8 +56,6 @@ pub(crate) fn articulation(sound: ClarinetSound) -> &'static Articulation {
     match sound {
         ClarinetSound::Only(ClarinetKind::Bass) => BASS,
         ClarinetSound::Blend | ClarinetSound::Only(ClarinetKind::BFlat) => ARTICULATION,
-        #[cfg(test)]
-        ClarinetSound::Tontreffer => ARTICULATION,
     }
 }
 

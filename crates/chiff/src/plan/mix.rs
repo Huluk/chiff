@@ -124,16 +124,6 @@ pub fn span(
     out
 }
 
-/// `start` going on as `then` by `on`, as long as `then`.
-#[cfg(test)]
-pub(crate) fn going_on(start: &[f32], then: &[f32], on: GoesOn) -> Vec<f32> {
-    let read = Reading {
-        clip: start,
-        then: Some((then, on)),
-    };
-    (0..read.len()).map(|i| read.at(i)).collect()
-}
-
 /// The level of `p` at its sample `j`, its glides taken in turn.
 fn level_at(p: &Placement, j: usize) -> f64 {
     let j = j as i64;
@@ -212,10 +202,9 @@ mod tests {
     }
 
     /// Each case of the fixtures mixed whole and by stretches, the
-    /// stretches from [`Plan::placements_in`] alone, against Tontreffer's
-    /// `NotesMixer`: bit for bit on the fixtures' platform.
+    /// stretches from [`Plan::placements_in`] alone.
     #[test]
-    fn mixes_as_the_reference_mixer() {
+    fn mixes_by_the_formula() {
         let mut cases = 0;
         let mut lines = fields(MIX).peekable();
         while let Some(case) = lines.next() {
@@ -243,7 +232,7 @@ mod tests {
                 let whole = span(&placements, fade, &clips, from, to);
                 let stretch = span(plan.placements_in(from..to), fade, &clips, from, to);
                 for got in [whole, stretch] {
-                    let miss = sound_miss(&got, "full", &line[3..]);
+                    let miss = sound_miss(&got, &line[3..]);
                     assert_eq!(miss, None, "{} {from}..{to}", case[1]);
                 }
             }

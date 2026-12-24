@@ -45,15 +45,6 @@ const BLEND: Kind = Kind {
     breath_cut_above: f64::NEG_INFINITY,
 };
 
-/// Tontreffer's clarinet, as its fixtures have it.
-#[cfg(test)]
-const TONTREFFER: Kind = Kind {
-    breath: &[(69, 1.0)],
-    puff: 12.0,
-    breath_cut_above: 89.0,
-    ..BLEND
-};
-
 /// The B♭ clarinet alone, held below D3.
 const B_FLAT: Kind = Kind {
     harmonics: HARMONICS.split_at(2).1,
@@ -76,8 +67,6 @@ fn kind(sound: ClarinetSound) -> &'static Kind {
         ClarinetSound::Blend => &BLEND,
         ClarinetSound::Only(ClarinetKind::Bass) => &BASS,
         ClarinetSound::Only(ClarinetKind::BFlat) => &B_FLAT,
-        #[cfg(test)]
-        ClarinetSound::Tontreffer => &TONTREFFER,
     }
 }
 

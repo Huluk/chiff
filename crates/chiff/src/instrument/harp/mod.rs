@@ -254,44 +254,9 @@ const HARP_STIFFNESS: &Curve = &[
 
 #[cfg(test)]
 mod tests {
-    use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
     use crate::{
         Accent, Chord, Direction, Error, Harp, Instrument, Micros, Note, Renderer, Sound, Spread,
     };
-
-    const HARP: &str = include_str!("../../../fixtures/harp.txt");
-
-    /// The sound of a fixture line and where its samples start.
-    fn sound_of(line: &[&str]) -> (u32, Sound, usize) {
-        let harp = Instrument::Harp(Harp::default());
-        let rate = int(line[1]) as u32;
-        let sound = match line[0] {
-            "note" => {
-                let note = Note::new(harp, double(line[2]), Micros(int(line[3])));
-                return (rate, Sound::Note(note.seed(int(line[4]) as u64)), 5);
-            }
-            "chord" => {
-                let hz = line[8].split(',').map(double).collect();
-                let mut chord = Chord::new(harp, hz, Micros(int(line[2])))
-                    .seed(int(line[3]) as u64)
-                    .direction(match line[4] {
-                        "rising" => Direction::Rising,
-                        "falling" => Direction::Falling,
-                        other => panic!("unknown direction {other}"),
-                    });
-                if line[5] != "-" {
-                    chord = chord.accent(Accent::new(int(line[5]) as usize, double(line[6])));
-                }
-                if line[7] != "natural" {
-                    let offsets = line[7].split(',').map(|o| Micros(int(o))).collect();
-                    chord = chord.spread(Spread::Offsets(offsets));
-                }
-                Sound::Chord(chord)
-            }
-            other => panic!("unknown sound {other}"),
-        };
-        (rate, sound, 9)
-    }
 
     #[test]
     fn renders_pitches_up_to_its_limit() {
@@ -426,26 +391,5 @@ mod tests {
                 Direction::Rising
             ),
         );
-    }
-
-    /// Bit for bit against Tontreffer on the fixtures' platform (named in
-    /// their header); elsewhere the lines stored in full within 2^-20.
-    #[test]
-    fn sounds_as_dart() {
-        let mut checked = 0;
-        let mut misses = Vec::new();
-        for line in fields(HARP) {
-            let (rate, sound, at) = sound_of(&line);
-            if !BIT_EXACT && line[at] != "full" {
-                continue;
-            }
-            let got = Renderer::new(rate).unwrap().render(&sound).unwrap().samples;
-            if let Some(miss) = sound_miss(&got, line[at], &line[at + 1..]) {
-                misses.push(format!("{}: {miss}", line[..at].join(" ")));
-            }
-            checked += 1;
-        }
-        assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 122 } else { 41 });
     }
 }

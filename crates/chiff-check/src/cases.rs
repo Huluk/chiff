@@ -171,6 +171,8 @@ pub fn cases() -> Vec<Case> {
         ("b-flat", ClarinetKind::BFlat, 69),
     ] {
         let only = Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
+        let run = line(only.clone(), midi);
+        cases.push(case(format!("clarinet-{name}-run"), Sound::Run(run)));
         let note = note(only, midi, 1000);
         cases.push(case(format!("clarinet-{name}"), Sound::Note(note)));
     }

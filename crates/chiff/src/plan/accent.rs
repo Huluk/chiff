@@ -107,10 +107,10 @@ pub(crate) fn hold(weight: f64, length: Micros) -> Micros {
 mod tests {
     use super::*;
 
-    /// Tontreffer's values of `accentGain` at each weight of its grid, and
-    /// with chords, where the app draws them towards a beat.
+    /// At each weight of the grid, and with chords, where the caller draws
+    /// them towards a beat.
     #[test]
-    fn accents_by_weight_as_tontreffer() {
+    fn accents_by_weight() {
         let cases = [
             (1.0, 2.0),
             (0.5, 0.848_566_715_013_11),

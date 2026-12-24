@@ -6,8 +6,8 @@ and a length; it returns the sound as f32 samples at note loudness.
 chiff does no I/O, starts no threads and keeps no global state, and the
 same input renders the same samples.
 
-The models come from the Dart synthesis of the Tontreffer app and are
-checked against it sample by sample.
+The models come from the Dart synthesis of the Tontreffer app; version
+0.1 matched it sample by sample.
 
 ## Status
 

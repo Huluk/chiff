@@ -326,8 +326,6 @@ fn name(instrument: &Instrument) -> String {
             ClarinetSound::Blend => "clarinet",
             ClarinetSound::Only(ClarinetKind::Bass) => "clarinet_bass",
             ClarinetSound::Only(ClarinetKind::BFlat) => "clarinet_b_flat",
-            #[cfg(test)]
-            ClarinetSound::Tontreffer => "clarinet_tontreffer",
         }
         .into(),
         Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),

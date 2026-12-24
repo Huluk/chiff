@@ -4,11 +4,11 @@
 
 mod accent;
 mod clip;
+#[cfg(test)]
+mod expected;
 mod harmony;
 mod melody;
 pub(crate) mod mix;
-#[cfg(test)]
-mod parity;
 mod placement;
 mod release;
 mod rules;

@@ -724,9 +724,8 @@ mod tests {
 
     /// The piece's Rust plans mixed, as `fixtures/piece.txt` holds them for
     /// the Dart test (`dart/test/plan_test.dart`) to mix its plans of the
-    /// same JSON against: on macOS arm64 bit for bit; elsewhere the samples
-    /// listed within 2^-20, the hash not compared. `CHIFF_WRITE_FIXTURES=1`
-    /// writes the file.
+    /// same JSON against: the samples listed within 2^-20. After a change of
+    /// sound that is meant, `CHIFF_WRITE_FIXTURES=1` writes the file anew.
     #[test]
     fn mixes_the_piece_as_its_fixture() {
         let (plans, clips) = rust_plans();
@@ -761,7 +760,6 @@ mod tests {
             std::fs::write(path, &text).unwrap();
             return;
         }
-        let exact = cfg!(all(target_os = "macos", target_arch = "aarch64"));
         let fields = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
         let lines = |text: &str| {
             text.lines()
@@ -773,17 +771,12 @@ mod tests {
         assert_eq!(got.len(), want.len());
         for (got, want) in got.iter().zip(&want) {
             assert_eq!(got[..5], want[..5]);
-            if exact {
-                assert_eq!(got, want);
-            } else {
-                for (g, w) in got.iter().zip(want).skip(6) {
-                    let f =
-                        |s: &str| f64::from(f32::from_bits(u32::from_str_radix(s, 16).unwrap()));
-                    assert!(
-                        (f(g) - f(w)).abs() <= 1.0 / f64::from(1 << 20),
-                        "{g} against {w}"
-                    );
-                }
+            for (g, w) in got.iter().zip(want).skip(6) {
+                let f = |s: &str| f64::from(f32::from_bits(u32::from_str_radix(s, 16).unwrap()));
+                assert!(
+                    (f(g) - f(w)).abs() <= 1.0 / f64::from(1 << 20),
+                    "{g} against {w}"
+                );
             }
         }
     }
