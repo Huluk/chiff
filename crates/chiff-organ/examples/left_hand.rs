@@ -1,6 +1,6 @@
 //! Renders melodies alone, and with a left hand made up under them in each
-//! figure, on the piano, the organ, the harp and the harpsichord, the piano
-//! and the harp with an improvised expression, for listening.
+//! figure, on the piano, the organ, both harps and the harpsichord, the piano
+//! and the harps with an improvised expression, for listening.
 //!
 //! cargo run --release -p chiff-organ --example left_hand -- DIR
 //!
@@ -12,8 +12,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chiff::{
-    Bars, Event, Figure, Harp, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
-    Session, Style, Timeline, Track, TrackNote, improvise_expression, improvise_left_hand,
+    Bars, Event, Figure, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part,
+    Piano, Pitch, Session, Style, Timeline, Track, TrackNote, improvise_expression,
+    improvise_left_hand,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -78,11 +79,15 @@ fn melodies() -> Vec<Melody> {
     ]
 }
 
-fn instruments() -> [(&'static str, Instrument); 4] {
+fn instruments() -> [(&'static str, Instrument); 5] {
     [
         ("piano", Instrument::Piano(Piano::default())),
         ("organ", Instrument::Organ(Organ::default())),
         ("harp", Instrument::Harp(Harp::default())),
+        (
+            "folk-harp",
+            Instrument::Harp(Harp::default().kind(HarpKind::Folk)),
+        ),
         (
             "harpsichord",
             Instrument::Harpsichord(Harpsichord::default()),
@@ -124,6 +129,7 @@ fn main() -> Res<()> {
             ("held", Some(Figure::Held)),
             ("hymn", Some(Figure::Hymn)),
             ("moving-bass", Some(Figure::MovingBass)),
+            ("open-fifths", Some(Figure::OpenFifths)),
         ]
         .into_iter()
         .flat_map(|version| instruments().map(|on| (on, version)))

@@ -543,13 +543,14 @@ each key as a track of its own, with its bars; each then ends on a held chord.
 fifth, octave (or seventh) and tenth and back, a note for each part of a
 beat, ringing on until the chord changes, as under a pedal; `BassAndChords`,
 the root on the first beat and the chord on the others; `Held`, a triad
-struck at once. `Hymn` and
-`MovingBass` are described below. The last chord is always held. The lowest roots lie from D2
+struck at once. `Hymn`,
+`MovingBass` and `OpenFifths` are described below. The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
 
 `Figure::usual(&instrument)` is `Hymn` for the organ, `MovingBass` for the
-harpsichord and `Broken` for the piano and the harp.
+harpsichord, `OpenFifths` for the [folk harp](instruments/harp.md#folk-harp)
+and `Broken` for the piano and the concert harp.
 The instruments play the figures in their own ways, by judgement too: on the
 organ, whose notes do not fade, a broken chord does not ring on and the bass
 of `BassAndChords` lasts one beat; the harp rolls its chords, 28 ms from one
@@ -581,6 +582,23 @@ pieces of the [Mutopia Project](../CREDITS.md) (CC0, no fugues). In the other
 and for stepping on, are set lower than fitted, as the likeliest line of all
 otherwise steps twice as often as the pieces do. It rests where the melody goes
 too low for it.
+
+**Open fifths.** `OpenFifths` plays the root, the fifth and the octave one after
+another and leaves the third out, the last chord included; a diminished chord
+has its third instead of a fifth. The notes rise at the start of a chord, an
+eighth apart, in a bar of three beats a beat apart; then a fifth or an octave
+follows on each beat left. Both halves of a bar are one where the chord stays.
+All ring on until the chord changes. The roots lie from D2 to C♯3, an octave
+lower only where that stays on the folk harp's strings, from C2 on.
+Folk harpists call the figure 1-5-8, and harp guides name it as the most common
+accompaniment. It suits the instrument and its tunes: without a third it goes
+with a tune in Dorian or Mixolydian, for which the chords here have no tables,
+and nearly every fifth lies on strings tuned to one key, so no lever is moved.
+No openly licensed folk harp arrangements were found to fit it to: the figure and its
+rhythm are by judgement. In the 13 harp pieces and studies of
+[HARPSET](https://doi.org/10.5281/zenodo.18282225) (Lucía Mena García, 2026, CC BY
+4.0), looked at but not fitted to, the left hand never strikes two notes at once,
+and in 73 of the 91 bars it plays in it starts on its lowest note.
 
 ### The piano's pedal
 
@@ -677,6 +695,64 @@ stay as they are.
 
 A chord event counts as its highest note, by the upper hand. In a harmony,
 times here are written times, divided by `Track::tempo_factor`, but the 9 s.
+
+### Ornaments
+
+`play_ornaments(track, &ornaments)` plays ornaments on notes of a melody or a
+harmony, each given with its event's place in the track.
+`improvise_ornaments(&track, &bars, style, amount)` returns such a list of its
+own for the melody, which a caller can also change or print as signs:
+
+```rust
+let rubato = improvise_rubato(&track, 0.5);
+let style = OrnamentStyle::usual(&track.instrument);
+let ornaments = improvise_ornaments(&track, &bars, style, 0.5);
+let track = play_ornaments(improvise_expression(track, 0.5), &ornaments);
+let plan = session.plan(&rubato.apply(track))?;
+```
+
+They come after the left hand and the expression, and a rubato is made up
+before, as the short notes would be taken for the melody's own.
+
+| `Ornament` | Played | Shortest note |
+|---|---|---|
+| `Trill` | above and note in turn for up to half its length, at most 12, then held; on a note under 350 ms note, above, note | 210 ms |
+| `Mordent` | note, below, note | 210 ms |
+| `Turn` | above, note, below, note | 350 ms |
+| `Cut` | above, note | 135 ms |
+| `Strike` | below, note | 135 ms |
+| `Roll` | note, above, note, below, note, in thirds; under 405 ms from the first above on, under 270 ms a cut | 135 ms |
+
+They fill the time of the note, from its start on. A short note of a cut, a
+strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the voice,
+which glides from note to note, and at least 5 ms more than the notes of a chord
+of a harmony may lie apart. The notes added are 3 dB softer, but for the first of a trill and a turn.
+The note above or below is a semitone or a tone away, whichever the
+track sounds more, so it fits any mode; for a note the tune leaves out its
+fifths decide. An ornament that finds its note too short leaves it as it is.
+
+`improvise_ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
+in a row, each drawn from the track's seed, the note's start and its pitch, so a
+repeat of a tune is ornamented a little differently.
+
+- **`Classical`**, trills and mordents. How likely each is depends on the note's
+  length in beats, its place in the bar and how the melody comes to it and goes
+  on, fitted to 1016 trill and 118 mordent signs among 160 883 notes of 18th-century
+  scores of the [Mutopia Project](../CREDITS.md) (CC0). A trill is likeliest on a
+  dotted note on a beat with a step down after it. Fitted to half of the
+  composers and tried on the others, it ranks a note with a trill above one
+  without in 83 of 100 pairs. At an amount of 0.5 the odds are 4.5 times those
+  of the scores, which count the notes of every part: by judgement.
+- **`Folk`**, cuts, strikes and rolls, the style of the folk harp. At 0.5 a dance
+  tune has about as many as Irish flute players add, by counts published on the
+  recordings of ITM-Flute-99: in 79 of them, of 15 310 notes, 15 % were cut and
+  4 % struck; those of six players had about 6 % rolled; most of the short notes
+  last 30 to 70 ms (Köküer, Ali-MacLachlan, Jančovič and others, among them
+  *Curating and annotating a collection of traditional Irish flute recordings to
+  facilitate stylistic analysis*). The recordings themselves, without a
+  licence, were not used. Where they go is by judgement: cuts on beats and between
+  notes of one pitch, strikes after a note above, rolls on beats held for a beat
+  or more. No measurements of harpists were found.
 
 ### Rubato
 

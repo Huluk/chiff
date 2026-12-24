@@ -25,7 +25,8 @@ C2 to G♯6; outside that range its values are held. Against the concert harp:
 - the body knocks as a string slips off the finger: 14 resonances from 170 Hz to
   1 kHz, the same for every string, 22 dB below it and falling by 1/e in 90 ms.
 
-Rolls, accents and the seed are as on the concert harp. Its fundamentals below
+A left hand made up for it plays [open fifths](../planner.md#left-hand) unless
+told otherwise. Rolls, accents and the seed are as on the concert harp. Its fundamentals below
 C3 are some 10 dB stronger than recorded, to keep the pitch of low notes clear.
 
 ## Rolls

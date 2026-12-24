@@ -58,10 +58,10 @@ pub use instrument::{
     VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Bars, Clip, ClipId, Event, Figure, Glide, GoesOn, Hand, Lead, NoteEnd, Pitch, Placement, Plan,
-    Rubato, RubatoStyle, Session, Skip, Style, Track, TrackChord, TrackFade, TrackHit, TrackNote,
-    Tuning, TuningTable, Variation, improvise_expression, improvise_left_hand, improvise_rubato,
-    split_hands,
+    Bars, Clip, ClipId, Event, Figure, Glide, GoesOn, Hand, Lead, NoteEnd, Ornament, OrnamentStyle,
+    Pitch, Placement, Plan, Rubato, RubatoStyle, Session, Skip, Style, Track, TrackChord,
+    TrackFade, TrackHit, TrackNote, Tuning, TuningTable, Variation, improvise_expression,
+    improvise_left_hand, improvise_ornaments, improvise_rubato, play_ornaments, split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.

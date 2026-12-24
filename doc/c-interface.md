@@ -373,11 +373,17 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "pedal"?: [[micros, micros], ...] = [],
               "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
                             = "as_written",
-              "expression"?: "as_written" | "improvised" = "as_written"}
+              "expression"?: "as_written" | "improvised" = "as_written",
+              "ornaments"?: "as_written" | {"given": [[u64, ornament], ...]}
+                            | {"improvised": ornaments} = "as_written"}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
-                         | "moving_bass" | null = null,
+                         | "moving_bass" | "open_fifths" | null = null,
               "alone"?: bool = false}
+ornament   = "trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
+ornaments  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "style"?: "classical" | "folk" | null = null,
+              "amount"?: number = 0.5}
 style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
@@ -433,6 +439,12 @@ as with other stops of an organ; without a left hand that track is silent.
 `"expression": "improvised"` plans the track, with that left hand, as
 `improvise_expression` returns it at a strength of 0.5
 ([expression](planner.md#expression)).
+`"ornaments"` come after both ([ornaments](planner.md#ornaments)): `{"given": ...}`
+plays each of them, as `play_ornaments` does, on the event at its place, counted
+from 0 as for an error's `event`; `{"improvised": ...}` those that
+`improvise_ornaments` adds, without a `style` in the instrument's
+`OrnamentStyle::usual`. One that cannot be played is no error; its note then
+stays as written.
 The `event` of an error counts the events as `split_hands` returns them,
 with a chord that both hands share as its notes. A track on the voice is one singer,
 `"single"` or `"melody"`, notes only. A note's `weight` and a

@@ -95,6 +95,10 @@ Recordings and scores that values in chiff were fitted to.
   harpsichord, fitted in chiff to pieces by C. P. E. and J. S. Bach, Froberger,
   Handel, Haydn, Rameau and D. Scarlatti as typeset by the volunteers of the
   Mutopia Project, CC0, <https://www.mutopiaproject.org>.
+- Improvised ornaments (`crates/chiff/src/plan/ornaments.rs`): on which notes
+  trills and mordents are written, fitted in chiff to 18th-century pieces, most
+  of them by J. S. Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the
+  volunteers of the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
   louder a melody's high notes are, the rise and fall of its phrases and the
   level of the lower hand, set in chiff after the key strengths of the
