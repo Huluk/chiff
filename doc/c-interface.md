@@ -176,7 +176,8 @@ strength   = "plain" | "accented"
 instrument = {"plain_tone": {}} | {"harp": {}}
            | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
            | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
-           | {"piano": {"pedal"?: "up" | "down" = "up"}}
+           | {"piano": {"kind"?: "grand" | "upright" = "grand",
+                        "pedal"?: "up" | "down" = "up"}}
            | {"guitar": {"kind"?: guitar_kind = "flat_top",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",

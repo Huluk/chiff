@@ -10,6 +10,7 @@ members = [
     "tuning/guitar",
     "tuning/harpsichord",
     "tuning/piano",
+    "tuning/upright",
     "tuning/voice",
 ]
 

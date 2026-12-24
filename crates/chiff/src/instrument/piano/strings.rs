@@ -14,8 +14,9 @@ use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise};
 use crate::time::{Micros, samples_for};
 
-use super::body::{HITS, KNOCK, diffuse, hit, knock_level, soundboard, swell};
-use super::tables::{FAST, GENTLE, LEVEL, REST, SLOW, STRONG, at};
+use super::body::{HITS, diffuse, hit, knock_level, soundboard, swell};
+use super::kinds::Kind;
+use super::tables::{GENTLE, STRONG, at};
 
 /// The most partials a string has.
 const PARTIALS: u32 = 120;
@@ -123,12 +124,6 @@ const HALO: &[(f64, f64)] = &[
 const KIN: f64 = 8.0;
 const HALO_RISE: Micros = Micros(60_000);
 
-/// The inharmonicity of the piano's string at `frequency`, fitted to a
-/// Steinway D (Jaatinen and Pätynen 2022).
-pub(super) fn inharmonicity(frequency: f64) -> f64 {
-    7e-4 * math::pow(frequency / 440.0, 1.7) + 2e-4 * math::pow(27.5 / frequency, 2.0)
-}
-
 /// Whether the strings of the note at `hz` have a damper.
 pub(super) fn has_damper(hz: f64) -> bool {
     note_of(hz) < LAST_DAMPER + 0.5
@@ -170,6 +165,7 @@ struct Gains {
 
 /// A note's strings, struck at sample 0, on the soundboard.
 pub(super) struct Struck {
+    kind: &'static Kind,
     hz: f64,
     emphasis: f64,
     seed: u64,
@@ -180,19 +176,27 @@ pub(super) struct Struck {
 }
 
 impl Struck {
-    pub(super) fn new(hz: f64, emphasis: f64, pedal: bool, seed: u64, sample_rate: u32) -> Struck {
+    pub(super) fn new(
+        kind: &'static Kind,
+        hz: f64,
+        emphasis: f64,
+        pedal: bool,
+        seed: u64,
+        sample_rate: u32,
+    ) -> Struck {
         let rate = render_rate(sample_rate);
         let board = soundboard(rate);
         let contact = contact(hz, emphasis);
         let mut strings = vec![Strings {
-            swings: struck_swings(hz, emphasis, pedal, &board, rate),
+            swings: struck_swings(kind, hz, emphasis, pedal, &board, rate),
             rise: (contact * f64::from(rate) / 1000.0) as usize + 1,
             damping: damping_at(hz, rate),
         }];
         if pedal {
-            strings.extend(halo(hz, emphasis, &board, rate));
+            strings.extend(halo(kind, hz, emphasis, &board, rate));
         }
         Struck {
+            kind,
             hz,
             emphasis,
             seed,
@@ -266,8 +270,11 @@ impl Struck {
         let mut sound = self.board.radiate(&self.force(count, damped));
         diffuse(&mut sound, self.hz, self.rate);
         swell(&mut sound, self.hz, self.emphasis, self.rate);
-        let level = knock_level(self.hz, self.emphasis);
-        let (_, knock) = KNOCK.noise(&sound, self.hz, self.seed, self.rate, level);
+        let level = knock_level(self.kind, self.hz, self.emphasis);
+        let (_, knock) = self
+            .kind
+            .knock
+            .noise(&sound, self.hz, self.seed, self.rate, level);
         let gains = Gains {
             knock,
             loud: rms_of(&sound, self.loud()),
@@ -278,7 +285,10 @@ impl Struck {
     /// Adds the knock and the hit of the note's start to `sound`, which
     /// starts at sample `from`.
     fn add_knock(&self, sound: &mut [f64], from: usize, gains: &Gains) {
-        let knock = KNOCK.unlevelled(from + sound.len(), self.hz, self.seed, self.rate);
+        let knock = self
+            .kind
+            .knock
+            .unlevelled(from + sound.len(), self.hz, self.seed, self.rate);
         for (value, noise) in sound.iter_mut().zip(knock.iter().skip(from)) {
             *value += gains.knock * noise;
         }
@@ -385,22 +395,23 @@ const FARTHER: f64 = 1.6;
 const HARDER: f64 = 1.25;
 
 /// The level in dB partial `n` of `key` starts at, struck at `emphasis`.
-fn level(key: f64, n: f64, emphasis: f64) -> f64 {
+fn level(kind: &Kind, key: f64, n: f64, emphasis: f64) -> f64 {
     let (pressed, farther) = if emphasis < 0.0 {
         (&GENTLE, FARTHER)
     } else {
         (&STRONG, HARDER)
     };
-    let held = at(&LEVEL, key, n.min(64.0));
-    math::min(at(&LEVEL, key, n), held) + farther * at(pressed, key, n.min(64.0)) * emphasis.abs()
+    let held = at(kind.level, key, n.min(64.0));
+    math::min(at(kind.level, key, n), held)
+        + farther * at(pressed, key, n.min(64.0)) * emphasis.abs()
 }
 
 fn stretched(n: f64, b: f64) -> f64 {
     n * math::sqrt((1.0 + b * n * n) / (1.0 + b))
 }
 
-fn partials(hz: f64, emphasis: f64, pedal: bool, rate: u32) -> Vec<Partial> {
-    let (key, b) = (note_of(hz), inharmonicity(hz));
+fn partials(kind: &Kind, hz: f64, emphasis: f64, pedal: bool, rate: u32) -> Vec<Partial> {
+    let (key, b) = (note_of(hz), kind.stiffness.at(hz));
     // The gaps of the hammer's place tell up to E3 and are gone at E4.
     let gaps = ((64.0 - key) / 12.0).clamp(0.0, 1.0);
     let mut partials = Vec::new();
@@ -424,10 +435,10 @@ fn partials(hz: f64, emphasis: f64, pedal: bool, rate: u32) -> Vec<Partial> {
         partials.push(Partial {
             n,
             ratio,
-            level: level(key, n, emphasis) + gaps * gap,
-            fast: math::exp(at(&FAST, key, held)) * eased,
-            slow: math::exp(at(&SLOW, key, held)) * eased,
-            rest: from_db(2.0 * at(&REST, key, held)),
+            level: level(kind, key, n, emphasis) + gaps * gap,
+            fast: math::exp(at(kind.fast, key, held)) * eased,
+            slow: math::exp(at(kind.slow, key, held)) * eased,
+            rest: from_db(2.0 * at(kind.rest, key, held)),
         });
     }
     let strongest = partials
@@ -439,15 +450,22 @@ fn partials(hz: f64, emphasis: f64, pedal: bool, rate: u32) -> Vec<Partial> {
 
 /// The struck note's partials as they swing: each in its fast part, of two
 /// strings, and its slower part.
-fn struck_swings(hz: f64, emphasis: f64, pedal: bool, board: &Soundboard, rate: u32) -> Vec<Swing> {
-    let partials = partials(hz, emphasis, pedal, rate);
+fn struck_swings(
+    kind: &Kind,
+    hz: f64,
+    emphasis: f64,
+    pedal: bool,
+    board: &Soundboard,
+    rate: u32,
+) -> Vec<Swing> {
+    let partials = partials(kind, hz, emphasis, pedal, rate);
     let heard = partials.iter().take(30).map(|p| {
         let fall = 2.0 * 0.8 * p.fast;
         let power = from_db(2.0 * p.level) * (1.0 - math::exp(-fall)) / fall;
         (p.n, p.ratio / p.n - 1.0, power)
     });
     let tuned = hz * (1.0 - sharpness_of(&heard.collect::<Vec<_>>()));
-    let b = inharmonicity(hz);
+    let b = kind.stiffness.at(hz);
     let second = SECOND * ((note_of(hz) - 33.0) / 5.0).clamp(0.2, 1.0);
     let off = |n: f64, (cents, stiffer): (f64, f64)| {
         tuned * stretched(n, b * stiffer) * math::pow(2.0, cents / 1200.0)
@@ -497,7 +515,7 @@ pub(super) fn region_of(key: f64) -> f64 {
 
 /// The other strings ringing along with the note at `hz`, all undamped by the
 /// pedal: by region of the keyboard, as their dampers will fall.
-fn halo(hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> Vec<Strings> {
+fn halo(kind: &Kind, hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> Vec<Strings> {
     let key = note_of(hz);
     let below = HALO
         .partition_point(|&(k, _)| k <= key)
@@ -522,12 +540,13 @@ fn halo(hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> Vec<Strings> {
         // Below the note only its knock moves them, but for their own
         // partials.
         let near = if ratio < 1.0 {
-            level(key, 1.0, emphasis).max(level(key, 2.0, emphasis)) + 6.0 * apart / 12.0
+            level(kind, key, 1.0, emphasis).max(level(kind, key, 2.0, emphasis))
+                + 6.0 * apart / 12.0
         } else {
-            level(key, ratio, emphasis)
+            level(kind, key, ratio, emphasis)
         };
         let db = near - under + size + if kin { KIN } else { 0.0 };
-        let loss = 1.5 * math::exp(at(&SLOW, other, 1.0));
+        let loss = 1.5 * math::exp(at(kind.slow, other, 1.0));
         let force = from_db(db) / math::sqrt(board.gain_at(at_hz));
         let swing = Swing::new(force, phase, at_hz, loss, rate);
         let place = damping_at(hz_of(region_of(other)), rate);

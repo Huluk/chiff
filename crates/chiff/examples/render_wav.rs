@@ -3,7 +3,7 @@
 //!
 //! cargo run -p chiff --example render_wav -- OUT.wav INSTRUMENT [NOTE ...]
 //!
-//! INSTRUMENT: plain, piano, piano_pedal, harp, harpsichord, guitar, nylon, flute,
+//! INSTRUMENT: plain, piano, piano_pedal, upright, harp, harpsichord, guitar, nylon, flute,
 //! clarinet, bass_clarinet, b_flat_clarinet, male, female (voices),
 //! claves, metronome. The organ needs its data package: see
 //! chiff-organ's render_wav example.
@@ -18,8 +18,8 @@
 
 use chiff::{
     Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarKind,
-    Harp, Harpsichord, Hit, Instrument, Metronome, Micros, Note, Piano, PianoPedal, PlainTone,
-    Renderer, Run, Singer, Sound, Step, Voice,
+    Harp, Harpsichord, Hit, Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal,
+    PlainTone, Renderer, Run, Singer, Sound, Step, Voice,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -32,6 +32,7 @@ fn instrument(name: &str) -> Res<Instrument> {
         "plain" => Instrument::PlainTone(PlainTone::default()),
         "piano" => Instrument::Piano(Piano::default()),
         "piano_pedal" => Instrument::Piano(Piano::default().pedal(PianoPedal::Down)),
+        "upright" => Instrument::Piano(Piano::default().kind(PianoKind::Upright)),
         "harp" => Instrument::Harp(Harp::default()),
         "harpsichord" => Instrument::Harpsichord(Harpsichord::default()),
         "guitar" => Instrument::Guitar(Guitar::default()),

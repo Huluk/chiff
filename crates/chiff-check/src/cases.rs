@@ -5,9 +5,9 @@
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
-    Metronome, Micros, Note, Onset, Organ, OrganTouch, Phone, Piano, PianoPedal, PlainTone,
-    Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel,
-    VowelSet,
+    Metronome, Micros, Note, Onset, Organ, OrganTouch, Phone, Piano, PianoKind, PianoPedal,
+    PlainTone, Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend,
+    VoiceType, Vowel, VowelSet,
 };
 
 /// A sound to render at `rate`.
@@ -81,6 +81,7 @@ pub fn cases() -> Vec<Case> {
     let plain = Instrument::PlainTone(PlainTone::default());
     let piano = Instrument::Piano(Piano::default());
     let pedalled = Instrument::Piano(Piano::default().pedal(PianoPedal::Down));
+    let upright = Instrument::Piano(Piano::default().kind(PianoKind::Upright));
     let harpsichord = Instrument::Harpsichord(Harpsichord::default());
     let harp = Instrument::Harp(Harp::default());
     let guitar = |kind, attack| Instrument::Guitar(Guitar::default().kind(kind).attack(attack));
@@ -96,6 +97,7 @@ pub fn cases() -> Vec<Case> {
 
     compass(&mut cases, "plain", &plain, 36, 88);
     compass(&mut cases, "piano", &piano, 24, 104);
+    compass(&mut cases, "upright", &upright, 24, 104);
     compass(&mut cases, "harpsichord", &harpsichord, 32, 88);
     compass(&mut cases, "harp", &harp, 28, 96);
     compass(&mut cases, "steel", &steel, 40, 80);
@@ -116,6 +118,7 @@ pub fn cases() -> Vec<Case> {
         ("harpsichord", &harpsichord),
         ("piano", &piano),
         ("piano-pedal", &pedalled),
+        ("upright", &upright),
         ("steel", &steel),
         ("nylon", &nylon),
         ("arch-top", &arch_top),

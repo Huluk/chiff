@@ -24,15 +24,20 @@ const BANDS: [f64; 7] = [87.5, 175.0, 350.0, 700.0, 1400.0, 2800.0, 5600.0];
 const AT: usize = 2;
 const LATER: usize = 5;
 
-/// Each piano and which of its layers are taken as chiff's emphasis −1, 0
-/// and 1.
-const LAYERS: [(&str, [u8; 3]); 5] = [
+/// Pianos and which of the layers of each are taken as chiff's emphasis −1,
+/// 0 and 1.
+pub type Layers = [(&'static str, [u8; 3])];
+
+/// Those of the grands.
+pub(crate) const GRANDS: &Layers = &[
     ("iowa", [1, 2, 3]),
     ("steinway", [2, 3, 4]),
     ("kawai", [1, 2, 3]),
     ("yamaha", [1, 8, 16]),
-    ("chiff", [1, 2, 3]),
 ];
+
+/// Those of chiff's own notes.
+pub const CHIFF: &Layers = &[("chiff", [1, 2, 3])];
 
 /// A note measured, and whether the pedal was down.
 pub type Held = (Plucked, bool);
@@ -69,9 +74,9 @@ pub fn of_row(file: &Path, row: &Row) -> Result<Option<Held>> {
     Ok(Some((note, pedal)))
 }
 
-/// chiff's note on `key`, measured as a recording.
-fn of_chiff(key: u8, emphasis: i8, pedal: bool) -> Result<Held> {
-    let piano = Piano::default().pedal(match pedal {
+/// The note of chiff's `piano` on `key`, measured as a recording.
+fn of_chiff(piano: &Piano, key: u8, emphasis: i8, pedal: bool) -> Result<Held> {
+    let piano = piano.clone().pedal(match pedal {
         true => PianoPedal::Down,
         false => PianoPedal::Up,
     });
@@ -90,15 +95,24 @@ fn of_chiff(key: u8, emphasis: i8, pedal: bool) -> Result<Held> {
     Ok((note, pedal))
 }
 
-/// chiff's notes every 3 semitones, at the emphases and with the pedal.
-pub fn all_of_chiff() -> Result<Vec<Held>> {
-    let mut notes = Vec::new();
-    for key in (21..=96).step_by(3) {
-        for (emphasis, pedal) in [(-1, false), (0, false), (1, false), (0, true)] {
-            notes.push(of_chiff(key, emphasis, pedal)?);
+/// The notes of chiff's `piano` every 3 semitones, at the emphases and with
+/// the pedal.
+pub fn all_of_chiff(piano: &Piano) -> Result<Vec<Held>> {
+    let ways = [(-1, false), (0, false), (1, false), (0, true)];
+    std::thread::scope(|scope| {
+        let of = |(emphasis, pedal)| {
+            let keys = (21..=96).step_by(3);
+            scope.spawn(move || -> Result<Vec<Held>> {
+                keys.map(|key| of_chiff(piano, key, emphasis, pedal))
+                    .collect()
+            })
+        };
+        let mut notes = Vec::new();
+        for played in ways.map(of) {
+            notes.extend(played.join().expect("measuring does not panic")?);
         }
-    }
-    Ok(notes)
+        Ok(notes)
+    })
 }
 
 fn power(db: f64) -> f64 {
@@ -172,15 +186,18 @@ fn of_piano(notes: &[&Held], [gentle, plain, strong]: [u8; 3]) -> Vec<(String, f
 }
 
 /// The means over the pianos of each one's medians, `notes` each with its
-/// piano's name.
-pub fn fields<'a>(notes: impl Iterator<Item = (&'a str, &'a Held)>) -> Vec<(String, f64)> {
+/// piano's name; of the pianos in `layers`.
+pub fn fields<'a>(
+    notes: impl Iterator<Item = (&'a str, &'a Held)>,
+    layers: &Layers,
+) -> Vec<(String, f64)> {
     let notes: Vec<_> = notes.collect();
     let mut pianos = Vec::new();
-    for (name, layers) in LAYERS {
-        let own = notes.iter().filter(|(piano, _)| *piano == name);
+    for (name, layers) in layers {
+        let own = notes.iter().filter(|(piano, _)| piano == name);
         let own: Vec<&Held> = own.map(|(_, note)| *note).collect();
         if !own.is_empty() {
-            pianos.push(of_piano(&own, layers));
+            pianos.push(of_piano(&own, *layers));
         }
     }
     let count = pianos.first().map_or(0, Vec::len);

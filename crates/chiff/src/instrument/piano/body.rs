@@ -4,11 +4,13 @@ use core::f64::consts::PI;
 
 use crate::math;
 use crate::random::Random;
-use crate::synth::body::{Burst, Soundboard, swell_in};
+use crate::synth::body::{Soundboard, swell_in};
 use crate::synth::curve::{Curve, curve_at, duration_at};
 use crate::synth::filters::{Biquad, butterworth, filter_all_in_place, filter_in_place};
 use crate::synth::rise;
 use crate::time::{Micros, samples_for};
+
+use super::kinds::Kind;
 
 /// The soundboard with [`RESONATORS`] resonances next to a direct path: the
 /// recorded levels of the partials hold what else it does to them.
@@ -60,15 +62,6 @@ const HARD_FROM: f64 = 0.45;
 /// Above these Hz a hard strike starts at once.
 const AT_ONCE: f64 = 1200.0;
 
-/// Knock of key, hammer and action against the note in dB, the first 30
-/// ms of 120 Hz–1.5 kHz noise against the first 0.3 s of the note, after
-/// the Steinway B: hardly heard in the bass. Its treble knocks nearly as
-/// loud as the note, which sounded like a snare drum from about E4, as
-/// the nearly sinusoidal treble masks little of it. Here it stays as
-/// quiet as in the bass or quieter, its peaks about 20 dB below the
-/// note's.
-const KNOCKS: &Curve = &[(36, 22.0), (60, 25.0), (84, 27.0)];
-
 /// All-passes from 250 Hz to 4 kHz that delay each partial differently,
 /// by up to a few ms, as the many modes of a real soundboard do. Its
 /// partials otherwise stay in step after the strike, and the bass clicks
@@ -91,17 +84,10 @@ const DIFFUSERS: u32 = 24;
 
 const DIFFUSIONS: &Curve = &[(28, 5.0), (36, 4.0), (48, 2.0), (60, 0.7)];
 
-/// The knock of key, hammer and action: noise from 120 Hz to 1.5 kHz.
-pub(super) const KNOCK: Burst = Burst {
-    lowest: 120.0,
-    highest: 1500.0,
-    fade: Micros(60_000),
-};
-
 /// How far the knock of the note at `hz` lies below it, in dB: the harder it
 /// is struck, the louder the knock.
-pub(super) fn knock_level(hz: f64, emphasis: f64) -> f64 {
-    curve_at(KNOCKS, hz) - LOUDER * emphasis
+pub(super) fn knock_level(kind: &Kind, hz: f64, emphasis: f64) -> f64 {
+    curve_at(kind.knocks, hz) - LOUDER * emphasis
 }
 
 /// How much louder the knock is against the note per unit of emphasis, in dB.

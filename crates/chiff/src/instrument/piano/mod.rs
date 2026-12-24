@@ -1,10 +1,13 @@
-//! The piano: a grand, its strings struck by felt hammers, their partials
-//! starting and dying away as measured on four grands, on a soundboard; held,
-//! let go by its dampers, with the pedal up or down; at note loudness.
+//! The piano, a grand or an upright: its strings struck by felt hammers, their
+//! partials starting and dying away as measured on four grands or three
+//! uprights, on a soundboard; held, let go by its dampers, with the pedal up
+//! or down; at note loudness.
 
 mod body;
+mod kinds;
 mod strings;
 mod tables;
+mod upright;
 
 use crate::instrument::{Piano, PianoPedal};
 use crate::renderer::Scratch;
@@ -52,7 +55,14 @@ pub(crate) struct Key<'a> {
 impl Key<'_> {
     fn struck(&self, rate: u32) -> Struck {
         let pedal = self.piano.pedal == PianoPedal::Down;
-        Struck::new(self.hz, self.emphasis, pedal, self.seed, rate)
+        Struck::new(
+            kinds::kind(self.piano.kind),
+            self.hz,
+            self.emphasis,
+            pedal,
+            self.seed,
+            rate,
+        )
     }
 
     fn fade(&self) -> Micros {

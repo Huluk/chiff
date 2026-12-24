@@ -25,12 +25,12 @@ const REGIONS: Regions<'static> = Regions {
 
 /// The inharmonicity of a piano string at `hz`, near enough to find its
 /// partials: least in the tenor.
-pub(crate) fn stiffness(hz: f64) -> f64 {
+pub fn stiffness(hz: f64) -> f64 {
     7e-4 * (hz / 440.0).powf(1.7) + 2e-4 * (27.5 / hz).powi(2)
 }
 
 /// Read to 13 dB only, before the strings the damper leaves ringing show.
-const STRINGS: Strings = Strings {
+pub const STRINGS: Strings = Strings {
     stiffness,
     depth: 13.0,
     clear: Clear::OfMedian(12.0),
@@ -50,8 +50,8 @@ pub enum Measured {
 
 /// The notes' fields, see [`notes::fields`], and the release.
 pub struct Tuned {
-    notes: Vec<(String, f64)>,
-    release: Released,
+    pub notes: Vec<(String, f64)>,
+    pub release: Released,
 }
 
 impl Fields for Tuned {
@@ -62,12 +62,42 @@ impl Fields for Tuned {
 }
 
 impl Tuned {
-    fn table(&self) -> String {
+    /// All fields, one to a line.
+    pub fn table(&self) -> String {
         let lines = self.fields().into_iter();
         let lines = lines.map(|(field, value)| format!("{field}\t{value}\n"));
         std::iter::once("field\tvalue\n".to_string())
             .chain(lines)
             .collect()
+    }
+}
+
+/// The columns of the table of all measured.
+pub fn columns() -> Vec<String> {
+    let release = release::columns()
+        .into_iter()
+        .map(|c| format!("release_{c}"));
+    std::iter::once("pedal".to_string())
+        .chain(plucked::columns())
+        .chain(release)
+        .collect()
+}
+
+/// The lines of `value` in it.
+pub fn lines(value: &Measured) -> Vec<Vec<String>> {
+    match value {
+        Measured::Release(release) => {
+            let mut line = vec![String::new(); 1 + plucked::columns().len()];
+            line.extend(release::cells(release));
+            vec![line]
+        }
+        Measured::Note((note, pedal)) => {
+            let pedal = u8::from(*pedal).to_string();
+            let lines = plucked::lines(std::slice::from_ref(note)).into_iter();
+            lines
+                .map(|line| [vec![pedal.clone()], line].concat())
+                .collect()
+        }
     }
 }
 
@@ -94,30 +124,11 @@ impl Recipe for PianoRecipe {
     }
 
     fn columns(&self) -> Vec<String> {
-        let release = release::columns()
-            .into_iter()
-            .map(|c| format!("release_{c}"));
-        std::iter::once("pedal".to_string())
-            .chain(plucked::columns())
-            .chain(release)
-            .collect()
+        columns()
     }
 
     fn lines(&self, value: &Measured, _row: &Row) -> Vec<Vec<String>> {
-        match value {
-            Measured::Release(release) => {
-                let mut line = vec![String::new(); 1 + plucked::columns().len()];
-                line.extend(release::cells(release));
-                vec![line]
-            }
-            Measured::Note((note, pedal)) => {
-                let pedal = u8::from(*pedal).to_string();
-                let lines = plucked::lines(std::slice::from_ref(note)).into_iter();
-                lines
-                    .map(|line| [vec![pedal.clone()], line].concat())
-                    .collect()
-            }
-        }
+        lines(value)
     }
 
     fn fit(&self, data: &Selection<'_, Measured>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
@@ -131,7 +142,7 @@ impl Recipe for PianoRecipe {
             }
         }
         Ok(data.fitted(Tuned {
-            notes: notes::fields(held.into_iter()),
+            notes: notes::fields(held.into_iter(), notes::GRANDS),
             // The damping of the grands: the upright is there for the noise.
             release: Released::of(releases, REGIONS, |name| name != "knight")?,
         }))
@@ -140,9 +151,9 @@ impl Recipe for PianoRecipe {
     /// chiff's own notes and releases, measured as the recordings are.
     fn shipped(&self) -> Tuned {
         let instrument = Instrument::Piano(Piano::default());
-        let own = notes::all_of_chiff().expect("chiff's own notes measure");
+        let own = notes::all_of_chiff(&Piano::default()).expect("chiff's own notes measure");
         Tuned {
-            notes: notes::fields(own.iter().map(|note| ("chiff", note))),
+            notes: notes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF),
             release: Released::of_chiff(&instrument, REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
         }
