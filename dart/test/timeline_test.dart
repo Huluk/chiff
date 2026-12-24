@@ -16,6 +16,9 @@ Float32List _read(ChiffMixer mixer, int size) {
   return out;
 }
 
+double _peak(Float32List samples) =>
+    samples.fold(0, (p, s) => s.abs() > p ? s.abs() : p);
+
 Matcher _refused(ChiffError error) =>
     throwsA(isA<ChiffException>().having((e) => e.error, 'error', error));
 
@@ -77,12 +80,10 @@ void main() {
   test('holds the peak, the same from any start, silent past its end', () {
     final loud = piece(unlimited: true, gainDb: 9);
     final held = piece(unlimited: false, gainDb: 9);
-    double peak(Float32List samples) =>
-        samples.fold(0, (p, s) => s.abs() > p ? s.abs() : p);
     final (free, limited) = (loud.mixer(), held.mixer());
-    expect(peak(_read(free, 1024)), greaterThan(0.89));
+    expect(_peak(_read(free, 1024)), greaterThan(0.89));
     final whole = _read(limited, 1024);
-    expect(peak(whole), lessThanOrEqualTo(0.89));
+    expect(_peak(whole), lessThanOrEqualTo(0.89));
     expect(limited.position, whole.length);
 
     limited.seek(20001);
@@ -101,6 +102,48 @@ void main() {
     ]) {
       free();
     }
+  });
+
+  test('measures the peak a mixer gives', () async {
+    for (final unlimited in [false, true]) {
+      final timeline = piece(unlimited: unlimited, gainDb: 9);
+      final mixer = timeline.mixer();
+      final peak = await timeline.peak();
+      expect(peak, _peak(_read(mixer, 4801)));
+      expect(peak, unlimited ? greaterThan(0.89) : lessThanOrEqualTo(0.89));
+      mixer.dispose();
+      timeline.dispose();
+    }
+    final empty = ChiffTimeline(rate);
+    expect(await empty.peak(), 0);
+    empty.dispose();
+  });
+
+  test('adds nothing while it measures, and is freed after', () async {
+    final timeline = piece(unlimited: true);
+    final audio = ChiffAudio(Float32List.fromList([-4]), rate);
+    final peaks = [timeline.peak(), timeline.peak()];
+    expect(() => timeline.addAudio(audio), throwsStateError);
+    expect(
+      () => timeline.addPlan(plans, 0, [for (final _ in clips[0]) audio]),
+      throwsStateError,
+    );
+    final [peak, again] = await Future.wait(peaks);
+    expect(again, peak);
+    expect(peak, lessThan(3));
+    timeline.addAudio(audio);
+    expect(await timeline.peak(), greaterThan(3));
+
+    final measuring = timeline.peak();
+    timeline
+      ..dispose()
+      ..dispose();
+    expect(timeline.peak(), throwsStateError);
+    expect(() => timeline.addAudio(audio), throwsStateError);
+    expect(() => timeline.samples, throwsStateError);
+    expect(await measuring, greaterThan(3));
+    timeline.dispose();
+    audio.dispose();
   });
 
   test('adds audio at its start and gain, shared and freed early', () {

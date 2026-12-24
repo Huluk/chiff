@@ -75,7 +75,7 @@ their numbers are reserved, but what they refuse may change in any release.
 | Code | Name | Meaning |
 |---|---|---|
 | 0 | `CHIFF_OK` | success |
-| 1 | `CHIFF_ERROR_NULL_ARGUMENT` | `json` or `out` is `NULL` |
+| 1 | `CHIFF_ERROR_NULL_ARGUMENT` | `json`, `out` or another pointer a call needs is `NULL`: a handle, `buf`, `samples`, `clips`, `chiff_timeline_peak`'s `peak` |
 | 2 | `CHIFF_ERROR_INVALID_DATA` | `data` is neither `NULL` nor `chiff_organ_data()` (it is not read) |
 | 3 | `CHIFF_ERROR_INVALID_UTF8` | `json` is not UTF-8 |
 | 4 | `CHIFF_ERROR_BAD_JSON` | not JSON, or not a request of the [shape below](#the-request) |
@@ -510,6 +510,9 @@ time axis, mixed block by block. Three handles:
   `chiff_timeline_add_audio` audio, each at its start in µs and its gain
   in dB. There is no handle for Rust's `Part`: start and gain are given
   when adding, and one audio may be added many times.
+  `int chiff_timeline_peak(const ChiffTimeline *timeline, float *peak)`
+  puts the piece's [peak](timeline.md#the-peak) into `peak`, which it
+  leaves as it is on failure.
 - `ChiffMixer`: a play head, of what the timeline held when
   `chiff_mixer_new` made it.
 
@@ -520,6 +523,7 @@ for (i = 0; i < count; i++)
 chiff_timeline_new(48000, false, &timeline);
 chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
 chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
+chiff_timeline_peak(timeline, &peak); /* mixes the whole piece */
 chiff_mixer_new(timeline, &mixer);
 
 /* in the audio callback */

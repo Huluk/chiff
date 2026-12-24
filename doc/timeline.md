@@ -76,6 +76,20 @@ reached over 5 cells and left over 200; where pulls overlap, the deepest
 wins. Everywhere else the samples are the sum's, bit for bit.
 `Timeline::unlimited` gives the plain sum, which may go above full scale.
 
+## The peak
+
+`Timeline::peak` gives the largest absolute sample of the whole piece as a
+mixer gives it, 0 for a timeline without samples. On an unlimited timeline
+that is the peak of the plain sum, above 1 where the sum goes there; on a
+limited one it is taken after the limit, so at most 0.89. It mixes the
+piece once, in blocks, which takes as long as filling it, and allocates no
+more than a mixer.
+
+chiff only measures. A target level, headroom, the most gain to give and
+what counts towards the peak are the caller's: to bring a piece to full
+scale, measure an unlimited timeline of what counts and give every part the
+gain that follows.
+
 ## Mixers
 
 - The same samples, bit for bit, in blocks of any size and from any

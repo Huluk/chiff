@@ -258,6 +258,36 @@ pub unsafe extern "C" fn chiff_timeline_sample_at(timeline: *const ChiffTimeline
     unsafe { timeline.as_ref() }.map_or(0, |timeline| timeline.0.sample_at(Micros(at)))
 }
 
+/// Puts the largest absolute sample a mixer of `timeline` gives, from 0 to
+/// its end, into `peak`; nothing on failure.
+///
+/// # Safety
+///
+/// - `timeline` is null or live, and nothing is being added to it.
+/// - `peak` is null or points to a float writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_timeline_peak(
+    timeline: *const ChiffTimeline,
+    peak: *mut f32,
+) -> c_int {
+    let measured = guarded(|| {
+        // SAFETY: null or live, by the contract above.
+        let timeline = unsafe { timeline.as_ref() }.ok_or_else(|| null("timeline"))?;
+        if peak.is_null() {
+            return Err(null("peak"));
+        }
+        Ok(timeline.0.peak())
+    });
+    match measured {
+        Ok(measured) => {
+            // SAFETY: not null and writable, by the contract above.
+            unsafe { peak.write(measured) };
+            CHIFF_OK
+        }
+        Err(code) => code,
+    }
+}
+
 /// Frees a timeline; nothing for null. Its mixers stay.
 ///
 /// # Safety
@@ -493,8 +523,10 @@ mod tests {
                 want.add(part.at(Micros(at)).gain_db(-1.5)).unwrap();
             }
             let mut mixer = ptr::null_mut();
+            let mut peak = f32::NAN;
             // SAFETY: live handles, each freed once, before the mixer is read.
             unsafe {
+                assert_eq!(chiff_timeline_peak(timeline, &mut peak), CHIFF_OK);
                 assert_eq!(chiff_mixer_new(timeline, &mut mixer), CHIFF_OK);
                 assert_eq!(chiff_timeline_samples(timeline), want.samples());
                 assert_eq!(chiff_timeline_sample_at(timeline, 700_000), 16_800);
@@ -508,6 +540,7 @@ mod tests {
             assert_eq!(want.mixer().fill(&mut whole), samples);
             let loud = whole.iter().any(|s| s.abs() > 0.89);
             assert_eq!(loud, unlimited);
+            assert_eq!(peak, whole.iter().fold(0.0, |p, s| s.abs().max(p)));
 
             let mut got = vec![f32::NAN; whole.len()];
             // SAFETY: a live mixer, buffers of their lengths.
@@ -649,6 +682,35 @@ mod tests {
                 chiff_timeline_new(RATE, false, ptr::null_mut()),
                 CHIFF_ERROR_NULL_ARGUMENT
             );
+        }
+    }
+
+    #[test]
+    fn measures_a_peak_or_says_what_is_null() {
+        let timeline = new_timeline(true);
+        let sound = audio(&[0.5, -0.75], RATE);
+        let mut peak = f32::NAN;
+        // SAFETY: live handles, nulls and locals; each handle freed once.
+        unsafe {
+            assert_eq!(chiff_timeline_peak(timeline, &mut peak), CHIFF_OK);
+            assert_eq!(peak, 0.0);
+            for _ in 0..2 {
+                assert_eq!(chiff_timeline_add_audio(timeline, sound, 0, 0.0), CHIFF_OK);
+            }
+            assert_eq!(chiff_timeline_peak(timeline, &mut peak), CHIFF_OK);
+            assert_eq!((peak, last_error().as_str()), (1.5, ""));
+            assert_eq!(
+                chiff_timeline_peak(ptr::null(), &mut peak),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            assert_eq!((peak, last_error().as_str()), (1.5, "timeline is NULL"));
+            assert_eq!(
+                chiff_timeline_peak(timeline, ptr::null_mut()),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            assert_eq!(last_error(), "peak is NULL");
+            chiff_audio_free(sound);
+            chiff_timeline_free(timeline);
         }
     }
 
