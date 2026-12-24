@@ -433,6 +433,62 @@ exactly. Fields may be added to the plans' objects; one added to a
 placement defaults to what leaves the formula as it is.
 `crates/chiff-c/fixtures/piece.json` is a piece of five tracks.
 
+### Example: a left hand made up
+
+A melody of two bars in 4/4 at 120 beats a minute, for the piano:
+
+```json
+{"instrument": {"piano": {}}, "style": "melody", "gain_db": -9,
+ "events": [
+   {"note": {"pitch": {"key": 76}, "start": 0, "length": 1000000}},
+   {"note": {"pitch": {"key": 74}, "start": 1000000, "length": 1000000}},
+   {"note": {"pitch": {"key": 72}, "start": 2000000, "length": 2000000}}],
+ "left_hand": {"improvised": {"bars": [0, 2000000, 4000000], "beats": 4}},
+ "expression": "improvised"}
+```
+
+`chiff_plan` returns the plan of both hands; there is no call that returns the
+notes made up. The plan is used like any other: render its clips, then mix them,
+here with [the timeline](#the-timeline). `json` is the track above:
+
+```c
+ChiffSession *session;
+ChiffPlans *plans;
+ChiffErrorPlace place;
+
+if (chiff_session_new("{\"sample_rate\": 48000}", NULL, &session) != CHIFF_OK
+    || chiff_plan(session, json, &plans, &place) != CHIFF_OK) {
+    char message[256];
+    chiff_last_error(message, sizeof message); /* place.event: which event */
+    return fail(message);
+}
+
+/* Read chiff_plans_json(plans) with your JSON parser: count is the number of
+ * "clips" of plan 0, samples[i] the "samples" of clip i. */
+for (size_t i = 0; i < count; i++) {
+    float *buf = malloc(samples[i] * sizeof *buf);
+    chiff_render_clip(plans, 0, i, buf, samples[i]);
+    chiff_audio_new(buf, samples[i], 48000, &clips[i]); /* copies buf */
+    free(buf);
+}
+
+ChiffTimeline *timeline;
+ChiffMixer *mixer;
+chiff_timeline_new(48000, false, &timeline);
+chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
+chiff_mixer_new(timeline, &mixer);
+chiff_mixer_fill(mixer, out, frames); /* mono, from the start on */
+```
+
+The calls in the middle return an error code too, left out here. Afterwards free
+the mixer, the timeline, the clips, the plans and the session, each once.
+
+For a left hand with a sound of its own, such as other stops of an organ, plan
+two tracks with `chiff_plan_all`: the melody without `left_hand`, and the same
+melody again with the other `instrument` and `"alone": true` in `improvised`.
+Its notes then sound without the melody, and each plan is added to the timeline
+as above, with its index as the track.
+
 ## The timeline
 
 [The timeline](timeline.md) through C: plans and finished audio on one
