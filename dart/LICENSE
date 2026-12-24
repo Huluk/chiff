@@ -206,8 +206,7 @@ chiff-organ
 # Credits
 
 The data of `chiff-organ` (`data/`) is measured on these recordings, and
-the reference renders of its stops (`tests/fixtures.txt`,
-`tests/planner.txt`) are rendered from that data; both are CC BY-SA 4.0.
+`tests/planner.txt` was made with that data; both are CC BY-SA 4.0.
 None of the recordings is part of them.
 `chiff_organ::CREDITS` (`OrganStops::credits`) lists the same.
 

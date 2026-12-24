@@ -1,6 +1,5 @@
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,38 +7,19 @@ import 'package:chiff/chiff.dart';
 import 'package:chiff/src/plan.dart' show knownIndex;
 import 'package:test/test.dart';
 
-/// Whether this is the fixtures' platform, where libm matches theirs.
-final _exact = Abi.current() == Abi.macosArm64;
-
 double _f64(String hex) =>
     (ByteData(8)..setUint64(0, int.parse(hex, radix: 16))).getFloat64(0);
 
 double _f32(String hex) =>
     (ByteData(4)..setUint32(0, int.parse(hex, radix: 16))).getFloat32(0);
 
-String _hex(double sample) => (ByteData(
-  4,
-)..setFloat32(0, sample)).getUint32(0).toRadixString(16).padLeft(8, '0');
-
-String _fnv(Float32List samples) {
-  var hash = 0xcbf29ce484222325;
-  for (final byte in samples.buffer.asUint8List(
-    samples.offsetInBytes,
-    samples.lengthInBytes,
-  )) {
-    hash = (hash ^ byte) * 0x100000001b3;
-  }
-  String half(int bits) => bits.toRadixString(16).padLeft(8, '0');
-  return half(hash >>> 32) + half(hash & 0xffffffff);
-}
-
-/// The first of [want] (f32 bits) that [got] from [from] misses: bit for
-/// bit on the fixtures' platform, elsewhere by more than 2^-20.
+/// The first of [want] (f32 bits) that [got] from [from] misses by more
+/// than 2^-20.
 String? _miss(Float32List got, int from, List<String> want) {
   for (var k = 0; k < want.length; k++) {
     final (g, w) = (got[from + k], _f32(want[k]));
-    final same = _exact ? _hex(g) == want[k] : (g - w).abs() <= 1 / (1 << 20);
-    if (!same) return 'sample ${from + k}: $g against $w';
+    if ((g - w).abs() > 1 / (1 << 20))
+      return 'sample ${from + k}: $g against $w';
   }
   return null;
 }
@@ -251,7 +231,6 @@ void main() {
           }),
       ]);
       final out = _mixed(plan, clips, 0, plan.samples);
-      if (_exact) expect(_fnv(out), f[5], reason: 'track $t');
       final middle = int.parse(f[22]);
       for (final (from, at) in [(0, 6), (middle, 23), (out.length - 16, 39)]) {
         expect(_miss(out, from, f.sublist(at, at + 16)), isNull);

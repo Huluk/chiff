@@ -176,10 +176,6 @@ impl Voice {
 enum Base {
     Male,
     Female,
-    #[cfg(test)]
-    TontrefferMale,
-    #[cfg(test)]
-    TontrefferFemale,
 }
 
 /// Who sings: a man's or a woman's voice as fitted to groups of singers
@@ -511,10 +507,6 @@ fn kind_of(base: Base) -> &'static kind::Kind {
     match base {
         Base::Male => &kind::MALE,
         Base::Female => &kind::FEMALE,
-        #[cfg(test)]
-        Base::TontrefferMale => &kind::TONTREFFER_MALE,
-        #[cfg(test)]
-        Base::TontrefferFemale => &kind::TONTREFFER_FEMALE,
     }
 }
 
@@ -730,10 +722,6 @@ pub(crate) fn id_of(voice: &Voice) -> String {
     let mut id = String::from(match singer.base {
         Base::Male => "voice_male",
         Base::Female => "voice_female",
-        #[cfg(test)]
-        Base::TontrefferMale => "voice_tmale",
-        #[cfg(test)]
-        Base::TontrefferFemale => "voice_tfemale",
     });
     let numbers = [
         ("fs", singer.formant_scale, own.formant_scale),

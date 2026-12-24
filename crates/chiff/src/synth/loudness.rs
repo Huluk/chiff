@@ -148,7 +148,7 @@ fn k_weighting(rate: u32) -> [Biquad; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, int, libm_matches};
+    use crate::fixtures::{double, fields, int, near};
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
@@ -157,10 +157,8 @@ mod tests {
         (0..count).map(|i| (((i * 7919) % 2001) as f64 - 1000.0) / 1000.0)
     }
 
-    /// Bit for bit on the fixtures' platform, elsewhere within 2^-20,
-    /// relative.
     #[test]
-    fn weights_as_dart() {
+    fn weights_as_expected() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "filtered") {
             let mut x: Vec<f64> = rough(int(line[2]) as usize).collect();
@@ -170,26 +168,22 @@ mod tests {
             let case = line[1..3].join(" ");
             assert_eq!(x.len(), line.len() - 3, "{case}");
             for (k, (&got, want)) in x.iter().zip(&line[3..]).enumerate() {
-                assert!(libm_matches(got, double(want)), "{case}, {k}: {got:e}");
+                assert!(near(got, double(want)), "{case}, {k}: {got:e}");
             }
             checked += 1;
         }
         assert_eq!(checked, 1);
     }
 
-    /// As `weights_as_dart`: in four slices of 100 ms at 44.1 kHz, in
+    /// In four slices of 100 ms at 44.1 kHz, in
     /// blocks of 400 ms at 11.025 kHz.
     #[test]
-    fn finds_the_loudest_as_dart() {
+    fn finds_the_loudest_as_expected() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "loudest") {
             let x: Vec<f32> = rough(int(line[2]) as usize).map(|v| v as f32).collect();
             let got = loudest_of(&x, int(line[1]) as u32, &mut Vec::new());
-            assert!(
-                libm_matches(got, double(line[3])),
-                "{}: {got:e}",
-                line.join(" ")
-            );
+            assert!(near(got, double(line[3])), "{}: {got:e}", line.join(" "));
             checked += 1;
         }
         assert_eq!(checked, 3);

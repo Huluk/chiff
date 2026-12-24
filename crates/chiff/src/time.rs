@@ -87,7 +87,7 @@ mod tests {
     const TIME: &str = include_str!("../fixtures/time.txt");
 
     #[test]
-    fn counts_and_scales_as_dart() {
+    fn counts_and_scales_as_expected() {
         let mut checked = 0;
         for line in fields(TIME) {
             let micros = Micros(int(line[1]));

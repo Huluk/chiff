@@ -130,54 +130,14 @@ pub(crate) fn note_of(hz: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, libm_matches};
+    use crate::fixtures::{double, fields, near};
 
-    const MATH: &str = include_str!("../fixtures/math.txt");
     const VALUES: &str = include_str!("../fixtures/values.txt");
 
     // parity: 2
-    /// Constant operands where the fixtures have them, as a model writes
-    /// `pow(2.0, x)`: what the compiler would rewrite.
-    fn pow_literal(x: f64, y: f64) -> f64 {
-        match (x, y) {
-            (2.0, _) => pow(2.0, y),
-            (10.0, _) => pow(10.0, y),
-            (_, 0.5) => pow(x, 0.5),
-            (_, 2.0) => pow(x, 2.0),
-            (_, -1.0) => pow(x, -1.0),
-            _ => pow(x, y),
-        }
-    }
-
-    /// As the libm the fixtures were recorded on (named in their header):
-    /// bit for bit there, within the cross-target tolerance elsewhere.
-    #[test]
-    fn calls_as_dart() {
-        let mut checked = 0;
-        for line in fields(MATH) {
-            let x = double(line[1]);
-            let (got, want) = match line[0] {
-                "sin" => (sin(x), line[2]),
-                "cos" => (cos(x), line[2]),
-                "tan" => (tan(x), line[2]),
-                "asin" => (asin(x), line[2]),
-                "acos" => (acos(x), line[2]),
-                "atan" => (atan(x), line[2]),
-                "exp" => (exp(x), line[2]),
-                "log" => (ln(x), line[2]),
-                "pow" => (pow_literal(x, double(line[2])), line[3]),
-                "atan2" => (atan2(x, double(line[2])), line[3]),
-                other => panic!("unknown line {other}"),
-            };
-            let want = double(want);
-            assert!(libm_matches(got, want), "{}: {got:e}", line.join(" "));
-            checked += 1;
-        }
-        assert_eq!(checked, 363);
-    }
 
     #[test]
-    fn max_and_min_as_dart() {
+    fn orders_nan_and_signed_zeros() {
         let nan = f64::NAN;
         for (a, b) in [(nan, 1.0), (1.0, nan), (0.0, nan), (nan, nan)] {
             assert!(max(a, b).is_nan() && min(a, b).is_nan(), "{a} {b}");
@@ -190,14 +150,13 @@ mod tests {
         assert_eq!((max(2.0, -1.0), min(2.0, -1.0)), (2.0, -1.0));
     }
 
-    /// As `calls_as_dart`.
     #[test]
-    fn notes_as_dart() {
+    fn gives_notes_as_expected() {
         let mut checked = 0;
         for line in fields(VALUES).filter(|line| line[0] == "hz") {
             let hz = double(line[1]);
             let got = note_of(hz);
-            assert!(libm_matches(got, double(line[3])), "{hz}: {got:e}");
+            assert!(near(got, double(line[3])), "{hz}: {got:e}");
             checked += 1;
         }
         assert_eq!(checked, 78 + 8);

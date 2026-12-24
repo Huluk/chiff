@@ -138,7 +138,7 @@ mod tests {
     const VALUES: &str = include_str!("../fixtures/values.txt");
 
     #[test]
-    fn draws_as_dart() {
+    fn draws_as_expected() {
         let mut seed = 0;
         let mut checked = 0;
         for line in fields(RANDOM) {
@@ -188,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn shuffles_and_picks_as_dart() {
+    fn shuffles_and_picks_as_expected() {
         let mut checked = 0;
         for line in fields(SHUFFLE) {
             let mut random = Random::new(int(line[1]));
@@ -216,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn seeds_as_dart() {
+    fn seeds_as_expected() {
         let mut checked = 0;
         for line in fields(VALUES) {
             match line[0] {
