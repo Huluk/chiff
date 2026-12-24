@@ -1,12 +1,10 @@
-use crate::fixtures::{BIT_EXACT, fields};
 use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
-    Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, InstrumentKind,
-    Micros, Note, Renderer, Sound, revision,
+    Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Micros, Note,
+    Renderer, Sound,
 };
 
-const HASHES: &str = include_str!("hashes.txt");
 const RATE: u32 = 48_000;
 const KINDS: [(&str, GuitarKind); 3] = [
     ("arch_top", GuitarKind::ArchTop),
@@ -23,51 +21,9 @@ fn note(kind: GuitarKind, key: f64, ms: i64) -> Note {
     Note::new(guitar(kind), hz_of(key), Micros::from_millis(ms))
 }
 
-fn strum(kind: GuitarKind, ms: i64) -> Chord {
-    let hz = E_MINOR.iter().map(|&key| hz_of(key)).collect();
-    Chord::new(guitar(kind), hz, Micros::from_millis(ms))
-}
-
 fn render(sound: Sound) -> Vec<f32> {
     let mut renderer = Renderer::new(RATE).unwrap();
     renderer.render(&sound).unwrap().samples
-}
-
-fn fnv(samples: &[f32]) -> u64 {
-    samples
-        .iter()
-        .flat_map(|s| s.to_bits().to_le_bytes())
-        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-        })
-}
-
-#[test]
-fn keeps_its_sound_within_a_revision() {
-    if !BIT_EXACT {
-        return;
-    }
-    let now = revision(InstrumentKind::Guitar);
-    let mut written = String::new();
-    for (name, kind) in KINDS {
-        for key in [40.0, 57.0, 76.0] {
-            let line = fnv(&render(Sound::Note(note(kind, key, 600))));
-            written += &format!("{now} {name}-{key} {line:016x}\n");
-        }
-        let strong = note(kind, 52.0, 600).emphasis(0.7).seed(5);
-        let line = fnv(&render(Sound::Note(strong)));
-        written += &format!("{now} {name}-strong {line:016x}\n");
-        let line = fnv(&render(Sound::Chord(strum(kind, 800))));
-        written += &format!("{now} {name}-strum {line:016x}\n");
-        let line = fnv(&render(Sound::Release(note(kind, 52.0, 600))));
-        written += &format!("{now} {name}-release {line:016x}\n");
-    }
-    let kept: String = fields(HASHES).map(|line| line.join(" ") + "\n").collect();
-    assert!(
-        kept == written,
-        "the guitar sounds otherwise or its revision changed: raise \
-         revision(Guitar) with its sound and write hashes.txt anew, its lines:\n{written}"
-    );
 }
 
 /// A release goes on from the very sample the note is held to.
@@ -103,6 +59,29 @@ fn emphasis_brightens() {
             .map(|e| bright(&render(Sound::Note(note(kind, 52.0, 1_000).emphasis(e)))));
         assert!(gentle < plain && plain < strong, "{name}");
     }
+}
+
+/// Without a seed, a hand crosses the strings in the middle of its times.
+#[test]
+fn strums_in_the_order_of_pitch() {
+    let offsets = |attack, direction| {
+        let hz = [57.0, 40.0, 64.0, 52.0, 47.0, 59.0].map(hz_of);
+        let guitar = Instrument::Guitar(Guitar::default().attack(attack));
+        let offsets = Chord::natural_offsets(&guitar, &hz, direction, &[], 0).unwrap();
+        offsets.iter().map(|at| at.0).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        offsets(GuitarAttack::Pick, Direction::Rising),
+        [29_000, 0, 44_000, 20_500, 11_500, 37_500]
+    );
+    assert_eq!(
+        offsets(GuitarAttack::Pick, Direction::Falling),
+        [16_400, 35_200, 0, 23_200, 30_000, 9_200]
+    );
+    assert_eq!(
+        offsets(GuitarAttack::Finger, Direction::Rising),
+        [60_000, 0, 100_000, 40_000, 20_000, 80_000]
+    );
 }
 
 /// Seeds vary the pluck and the strum, each its own way every time.

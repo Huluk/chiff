@@ -1,7 +1,7 @@
 # Testing
 
-How chiff is checked: unit tests per piece, reference sounds per
-instrument, and the checks every change passes.
+How chiff is checked: unit tests per piece, every sound against the
+version before, and the checks every change passes.
 
 ## Checks
 
@@ -32,19 +32,31 @@ pitch, evenness and time against limits
 ([README](../crates/chiff-tune/README.md#verify)). It is not part of the
 tests, as it takes about a minute and times the sounds.
 
+More checks run on GitHub for every pull request
+([chiff-check](../crates/chiff-check/README.md)):
+
+- no sound differs from main's in any bit, unless its instrument's
+  `revision` rose; also `crates/chiff-check/against.sh` on any machine;
+- Linux, macOS and Windows render every sound within 2^-20 of each other.
+
+The tests of the Rust crates run there too, on each platform, and
+`chiff-tune verify` but for its times.
+
 ## What the tests cover
 
-- **Shared pieces**: the random generator, the math wrappers, times and
-  sample counts, levels, filters, loudness, curves, the additive and
-  plucked synthesis, against reference values where the reference
-  implementation has them.
-- **Instruments**: each rendered instrument against reference sounds
-  ([below](#reference-sounds)), plus rules such as pitches up to its
-  limit and refused beyond it, its end at the length, chords in any
-  order of pitches, silence for a chord of no pitches.
+- **Shared pieces**: the random generator, times and sample counts,
+  levels, filters, loudness, curves, glides and formants, against
+  [expected values](#expected-values).
+- **Instruments**: rules such as pitches up to its limit and refused
+  beyond it, its end at the length, chords in any order of pitches,
+  silence for a chord of no pitches, what a seed varies.
+- **Every sound by itself** (`crates/chiff-check/src/faults.rs`): no
+  click, gap, sudden end, silence or peak above −1 dBFS in any of
+  chiff-check's sounds, and that such faults are heard when planted.
 - **API**: setters and defaults, the renderer's checks and their order,
   `render_into` leaving the buffer as it is on error, error messages.
-- **Timeline**: a plan's mix against its formula, any blocks and any
+- **Timeline**: a plan's mix against its formula, the peak limit against
+  its rule, any blocks and any
   start against the whole, no allocation while mixing
   (`tests/mixer_allocates_nothing.rs`).
 - **C interface**: rendering as the Rust API does and freeing, error
@@ -58,44 +70,44 @@ tests, as it takes about a minute and times the sounds.
   and functions against the header, both ways; `dart/LICENSE` against
   the licences of the crates built into the library.
 
-## Reference sounds
+## Sounds
 
-The models come from an existing Dart implementation (see the
-[README](../README.md)), and each is checked against it sample by
-sample. The reference values are fixtures in `crates/chiff/fixtures/`
-(the organ's in `crates/chiff-organ/tests/fixtures.txt`, CC BY-SA 4.0
-like its data), plain text, one case a line, doubles and samples as
-IEEE 754 bits in hex. A line holds either every sample of a sound
-(`full`) or, for long sounds, its count, an FNV-1a 64 hash and the
-samples at its start, middle and end (`hashed`). Each file's header
-names the Dart version, the platform and libm it is recorded on, the
-script that wrote it and the source revision, and the fields of each
-kind of line.
+No sounds are stored. Whether one changed is told by rendering it twice,
+now and as main has it, on one machine
+([chiff-check](../crates/chiff-check/README.md)):
 
-- **On the fixtures' platform** (macOS on arm64, where libm's results
-  match those the fixtures hold), every line matches bit for bit.
-- **Elsewhere**, each sample of the `full` lines is within 2^-20
-  (−120 dBFS) of the fixture's, chiff's promise across targets
-  ([seeds and determinism](concepts.md#seeds-and-determinism)); libm
-  results are within 2^-20, relative. The `hashed` lines are skipped
-  there: they keep too few samples to check that promise.
+- A change that is not meant to alter a sound alters no bit.
+- A change that is meant raises the instrument's `revision`, and its pull
+  request says what sounds different. Whether it sounds better is for
+  `chiff-tune verify`, `chiff-tune compare` and ears.
 
-Each test counts the lines it checked, so a fixture that loses lines
-fails.
+Up to version 0.1 every sound was checked against the Dart implementation
+the models come from (see the [README](../README.md)), sample by sample.
+Sounds may differ from it since. Comments `parity: N` in the code mark what
+was written to match it to the last bit; it may be simplified, as a change
+of sound.
 
-The planner's fixtures are of the same kind: `mix.txt` (placements,
-clips and the samples of their mix, from Tontreffer's `NotesMixer`)
-and `planner.txt` (Tontreffer's strums, notes and chords and their
-mix; the organ's notes and melodies in
-`crates/chiff-organ/tests/planner.txt`); see
-[the planner](planner.md#fixtures-for-mixers). `timeline.txt` holds
-pieces added and held to the peak limit by Tontreffer's `SongMix`.
+## Expected values
 
-### Regenerating fixtures
+The fixtures in `crates/chiff/fixtures/` (the organ's in
+`crates/chiff-organ/tests/planner.txt`, CC BY-SA 4.0 like its data) hold
+values too many to write into the tests: plain text, one case a line,
+doubles and samples as IEEE 754 bits in hex, the fields of each kind of
+line in the header. Whole numbers match exactly, others within 2^-20 on
+every platform. Each test counts the lines it checked, so a fixture that
+loses lines fails.
 
-The fixture scripts are not part of this repository: they run in the
-Dart implementation's checkout. To regenerate a file, run the script its
-header names on macOS arm64 against the revision of the Dart
-implementation to match, and replace the file whole; its header then
-records that revision. A change of a model's output raises its
-`revision`.
+- `random.txt`, `shuffle.txt`, `values.txt`: what seeds draw. The
+  generator is that of Dart's `Random`; another would change every sound.
+- `time.txt`, `synth.txt`: sample counts, pieces of the synthesis.
+- `planner.txt`: tracks, and the clips and placements planned for them;
+  `mix.txt`: placements, clips and the samples of their mix
+  ([the planner](planner.md#fixtures-for-mixers)).
+
+The Dart implementation wrote them first; they are chiff's own now. A
+rule changed on purpose changes its lines, by hand or by replacing the
+case, and the pull request says so.
+`crates/chiff-c/fixtures/piece.txt`, a piece's mix for the Dart package to
+compare with, is written anew by
+`CHIFF_WRITE_FIXTURES=1 cargo test -p chiff-c mixes_the_piece`; it changes
+with the sounds in it.

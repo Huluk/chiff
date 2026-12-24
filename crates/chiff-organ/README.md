@@ -24,8 +24,7 @@ organ. Its version always equals the version of chiff it works with.
 ## Licence
 
 - Code: MIT (`LICENSE-MIT`).
-- Data (`data/`) and the reference renders of the stops
-  (`tests/fixtures.txt`, `tests/planner.txt`): CC BY-SA 4.0
+- Data (`data/`) and the tests' `tests/planner.txt`: CC BY-SA 4.0
   (`LICENSE-CC-BY-SA-4.0`), adapted from the source recordings' CC BY-SA
   2.5 SE and CC BY-SA 4.0 (and CC0).
   Credit: [CREDITS.md](CREDITS.md).

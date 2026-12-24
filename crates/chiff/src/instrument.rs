@@ -167,10 +167,6 @@ pub enum ClarinetSound {
     Blend,
     /// Every note played by this kind alone, whatever its pitch.
     Only(ClarinetKind),
-    /// Tontreffer's blend, with its breath.
-    #[cfg(test)]
-    #[doc(hidden)]
-    Tontreffer,
 }
 
 #[non_exhaustive]

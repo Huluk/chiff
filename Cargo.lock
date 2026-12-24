@@ -59,6 +59,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chiff-check"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-organ",
+]
+
+[[package]]
 name = "chiff-organ"
 version = "0.1.0"
 dependencies = [

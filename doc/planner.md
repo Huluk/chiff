@@ -214,9 +214,8 @@ In a harmony every clip of a note of its own attack is rendered as
 Tontreffer renders it: 1.6 s on the piano, the harpsichord and the
 flute, 1.5 s on the others, a note sounding longer in whole seconds, at
 most 60 s; a note sounding into its clip's last 80 ms (the plain tone's
-20 ms) is read into the clip's own fade-out, as in the app. This rule
-keeps the harmonies equal to the app's while chiff is checked against
-them, and may change once Tontreffer's Dart is removed.
+20 ms) is read into the clip's own fade-out, as in the app. The rule comes
+from Tontreffer and may change.
 
 A clip is never longer than level 1's longest note, 60 s. A note held
 into the coda before it (held over 59.92 s; the plain tone, whose coda
@@ -567,50 +566,17 @@ against: `case` (name, length, the track's fade), `layer` (f32 bits),
 `place` (clip, at, skip as a sample or `rising:from:within`, count,
 fade-out, gain and level as f64 bits, glides as `at:over:to-bits`,
 `goes_on` as `clip:from:over`),
-`span` (from, to and the samples). Tontreffer's `NotesMixer` wrote
-them; chiff's reference mixer (tests only) matches them whole and by
-stretches.
+`span` (from, to and the samples). chiff's reference mixer (tests only)
+and the Dart package's match them whole and by stretches.
 
-`crates/chiff/fixtures/planner.txt` holds Tontreffer's guitar strums,
-notes and chords, the Hz and gains of their clips and their mix:
-chiff's plans of the same events, mixed by the formula, match the
-notes and chords up to their release fade; the guitar, whose sound is
-chiff's own, matches in the plan alone. It also holds
-melodies as the app sends them (`SequenceRequest`: phrases of the
-built-in songs, fast and slow, one with chords, and notes after a rest
-and without weights) on the flute, the clarinet and the other melody
-instruments: for each note its layer, by Hz and attack share, and its
-placement: where, how long and how loud it sounds, where it is read
-from and its glides; chiff's plans match them. Its harmonies
-(the app's `TrackRequest`s: a built-in song's block chords on the
-piano, slow and fast, and on the harp, its chord reference on the
-piano, and 12 chords of another, 50 notes, on the piano; two hands
-with a sung line (leading an inner voice once, a lower-hand note sung
-once) on the piano and the guitar, on the piano faster and faded, and
-with the highest or no lead; a line with a chord on the flute and the
-plain tone; the winds' parts of gaps, the flute's at three speeds, and a
-line of a 120 bpm song played at 116, whose rest of 258 620 µs sits just
-under the timed gap of 258 621 µs, and of a song at two speeds, the
-flute's faded) match each clip, by Hz and attack share, each placement
-and the plan's length, and the whole mix bit for bit, each clip rendered as
-long as the app renders it.
-
-`crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0, renders of its
-stops) holds Tontreffer's organ notes alone and melodies at A4 = 440 Hz,
-five registrations, legato and detached, a repeat, rests, the keys F1
-and C7, a meantone table: chiff's plans of the same events, mixed by the
-formula, match the melodies whole and the notes up to their release
-fade, bit for bit. A plan ends with its last sound, the app's melody
-with its last note, so after a detached last note the app's mix is
-longer by silence. Its melodies with weights (late downbeats and repeats
-after them, a metre change, weak beats held short, in each touch) match
-each clip, each placement and the whole mix, bit for bit; so do its
-harmonies (block chords of a built-in song, legato, articulated and
-detached, and its chord reference; two hands with a sung line (leading
-an inner voice once, a lower-hand note sung once) and a metre change in
-each touch and faster; one hand alone), but for two: the block chords,
-legato and articulated, are held for 23 s, where Tontreffer, holding a
-note for 20 s at most, strikes them again.
+`crates/chiff/fixtures/planner.txt` holds tracks and what is planned for
+them: guitar strums, notes and chords with the Hz and gains of their clips;
+melodies and harmonies on the flute, the clarinet and the other melody
+instruments with each clip, by Hz and attack share, and each placement:
+where, how long and how loud it sounds, where it is read from and its
+glides. `crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0) holds the
+organ's: notes, melodies with and without weights in each touch, a meantone
+table, harmonies of one hand and of two.
 
 A melody on the organ without weights or sections, mixed by the formula,
 is level 1's `Run` of the same notes, each step on its key, bit for bit

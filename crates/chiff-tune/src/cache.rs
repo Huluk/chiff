@@ -314,8 +314,13 @@ pub(crate) mod tests {
         fs::write(copy.join("a/x.wav"), b"changed").unwrap();
         assert!(verify(&cache, &m, &m.rows[..1]).is_err());
         assert_eq!(scan(&copy).unwrap()[0].0, "a/x.wav");
-        fs::write(copy.join("a/t\tb.wav"), b"t").unwrap();
-        assert!(scan(&copy).is_err());
+        assert!(crate::manifest::check_path("a/t\tb.wav").is_err());
+        // Windows has no files of such names.
+        #[cfg(unix)]
+        {
+            fs::write(copy.join("a/t\tb.wav"), b"t").unwrap();
+            assert!(scan(&copy).is_err());
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 }

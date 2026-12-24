@@ -322,10 +322,7 @@ const STIFFNESS: &Curve = &[
 
 #[cfg(test)]
 mod tests {
-    use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
     use crate::{Error, Harpsichord, Instrument, Micros, Note, Renderer, Sound};
-
-    const HARPSICHORD: &str = include_str!("../../../fixtures/harpsichord.txt");
 
     fn note(hz: f64, length: Micros) -> Sound {
         Sound::Note(Note::new(
@@ -407,33 +404,5 @@ mod tests {
                 "{seed}"
             );
         }
-    }
-
-    /// Bit for bit against Tontreffer on the fixtures' platform (named in
-    /// their header); elsewhere the lines stored in full within 2^-20.
-    /// Tontreffer's harpsichord has no seed: every line renders at seed 0.
-    #[test]
-    fn sounds_as_dart() {
-        let mut checked = 0;
-        let mut misses = Vec::new();
-        for line in fields(HARPSICHORD) {
-            if !BIT_EXACT && line[5] != "full" {
-                continue;
-            }
-            let sound = Note::new(
-                Instrument::Harpsichord(Harpsichord::default()),
-                double(line[2]),
-                Micros(int(line[3])),
-            );
-            let sound = Sound::Note(sound);
-            let mut renderer = Renderer::new(int(line[1]) as u32).unwrap();
-            let got = renderer.render(&sound).unwrap().samples;
-            if let Some(miss) = sound_miss(&got, line[5], &line[6..]) {
-                misses.push(format!("{}: {miss}", line[..5].join(" ")));
-            }
-            checked += 1;
-        }
-        assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 136 } else { 48 });
     }
 }

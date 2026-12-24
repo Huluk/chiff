@@ -382,10 +382,7 @@ impl Hammer {
 
 #[cfg(test)]
 mod tests {
-    use crate::fixtures::{BIT_EXACT, double, fields, int, sound_miss};
     use crate::{Error, Instrument, Micros, Note, Piano, Renderer, Sound};
-
-    const PIANO: &str = include_str!("../../../fixtures/piano.txt");
 
     fn note(hz: f64, length: Micros) -> Sound {
         Sound::Note(Note::new(Instrument::Piano(Piano::default()), hz, length))
@@ -469,32 +466,5 @@ mod tests {
                 "{seed}"
             );
         }
-    }
-
-    /// Bit for bit against Tontreffer on the fixtures' platform (named in
-    /// their header); elsewhere the lines stored in full within 2^-20.
-    /// Tontreffer's piano has no seed: every line renders at seed 0.
-    #[test]
-    fn sounds_as_dart() {
-        let mut checked = 0;
-        let mut misses = Vec::new();
-        for line in fields(PIANO) {
-            if !BIT_EXACT && line[5] != "full" {
-                continue;
-            }
-            let sound = Note::new(
-                Instrument::Piano(Piano::default()),
-                double(line[2]),
-                Micros(int(line[3])),
-            );
-            let mut renderer = Renderer::new(int(line[1]) as u32).unwrap();
-            let got = renderer.render(&Sound::Note(sound)).unwrap().samples;
-            if let Some(miss) = sound_miss(&got, line[5], &line[6..]) {
-                misses.push(format!("{}: {miss}", line[..5].join(" ")));
-            }
-            checked += 1;
-        }
-        assert!(misses.is_empty(), "{}", misses.join("\n"));
-        assert_eq!(checked, if BIT_EXACT { 110 } else { 39 });
     }
 }

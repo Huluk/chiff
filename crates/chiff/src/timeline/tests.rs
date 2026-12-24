@@ -1,19 +1,16 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::fixtures::{double, fields, int, sound_miss};
 use crate::plan::mix::span;
 use crate::{
     Clarinet, Claves, Event, Flute, Harp, Instrument, Micros, Pitch, Plan, Session, Strength,
     Style, Track, TrackHit, TrackNote,
 };
 
-const TIMELINE: &str = include_str!("../../fixtures/timeline.txt");
-
 const RATE: u32 = 48_000;
 
 /// A triangle wave of `period` samples at `base`, at another level over
-/// each of `spans`, as Tontreffer's tests of its level rule make it.
+/// each of `spans`.
 fn wave(length: usize, period: usize, base: f64, spans: &[(usize, usize, f64)]) -> Arc<[f32]> {
     (0..length)
         .map(|j| {
@@ -40,62 +37,84 @@ fn bits(samples: &[f32]) -> Vec<u32> {
     samples.iter().map(|s| s.to_bits()).collect()
 }
 
-/// The fingerprints of Tontreffer's `level_rule_test.dart`.
+/// `sum` held at the peak limit by the rule of doc/timeline.md, written the
+/// long way: every cell of 1 ms over the limit pulls the gain at the start
+/// of the cells around it, and the deepest pull holds.
+fn held_by_the_rule(sum: &[f32], cell: usize) -> Vec<f32> {
+    let limit = crate::synth::loudness::MAX_PEAK;
+    let mut gains = vec![1.0f64; sum.len() / cell + 2];
+    for (b, samples) in sum.chunks(cell).enumerate() {
+        let need = limit / peak(samples);
+        if need >= 1.0 {
+            continue;
+        }
+        for (q, gain) in gains.iter_mut().enumerate() {
+            let before = (b as f64 - 1.0 - q as f64) / 5.0;
+            let after = (q as f64 - b as f64 - 1.0) / 200.0;
+            let share = before.max(after).clamp(0.0, 1.0);
+            *gain = gain.min(need + (1.0 - need) * share);
+        }
+    }
+    sum.iter()
+        .enumerate()
+        .map(|(i, &s)| {
+            let (q, t) = (i / cell, (i % cell) as f64 / cell as f64);
+            (f64::from(s) * (gains[q] + (gains[q + 1] - gains[q]) * t)) as f32
+        })
+        .collect()
+}
+
+fn near(got: &[f32], want: &[f32]) -> bool {
+    got.len() == want.len() && got.iter().zip(want).all(|(g, w)| (g - w).abs() <= 1e-6)
+}
+
+/// One loud cell, two whose pulls overlap, one at the very end, and a loud
+/// piece throughout.
 #[test]
-fn holds_the_peak_as_the_reference_rule() {
+fn holds_the_peak_by_its_rule() {
     let cases = [
-        (
-            wave(24_000, 109, 0.5, &[(12_010, 12_150, 1.2)]),
-            3_438_581_868,
-        ),
-        (
-            wave(24_000, 109, 0.5, &[(6000, 6100, 1.0), (9000, 9050, 1.6)]),
-            3_728_033_597,
-        ),
-        (
-            wave(20_017, 7, 0.6, &[(20_000, 20_017, 1.1)]),
-            2_861_323_817,
-        ),
-        (
-            wave(48_000, 97, 2.0, &[(0, 16_000, 1.05), (16_000, 32_000, 1.4)]),
-            1_497_948_268,
-        ),
+        wave(24_000, 109, 0.5, &[(12_010, 12_150, 1.2)]),
+        wave(24_000, 109, 0.5, &[(6000, 6100, 1.0), (9000, 9050, 1.6)]),
+        wave(20_017, 7, 0.6, &[(20_000, 20_017, 1.1)]),
+        wave(48_000, 97, 2.0, &[(0, 16_000, 1.05), (16_000, 32_000, 1.4)]),
     ];
-    for (i, (samples, fingerprint)) in cases.into_iter().enumerate() {
+    for (i, samples) in cases.into_iter().enumerate() {
+        let want = held_by_the_rule(&samples, 48);
         let mut timeline = Timeline::new(RATE).unwrap();
-        timeline.add(Part::audio(samples, RATE).unwrap()).unwrap();
+        timeline
+            .add(Part::audio(samples.clone(), RATE).unwrap())
+            .unwrap();
         let held = whole(&timeline);
-        let hash = held.iter().fold(0x811c_9dc5_u32, |hash, s| {
-            (hash ^ s.to_bits()).wrapping_mul(0x0100_0193)
-        });
-        assert_eq!(hash, fingerprint, "case {i}");
+        assert!(near(&held, &want), "case {i}");
         assert!(peak(&held) <= 0.89, "case {i}");
+        assert_ne!(held, samples.to_vec(), "case {i}: nothing to hold");
     }
 }
 
+/// Parts at their starts and gains, silence between them, held where their
+/// sum is too loud.
 #[test]
-fn sums_and_holds_as_the_reference_mix() {
-    let mut cases = 0;
-    let mut lines = fields(TIMELINE).peekable();
-    while let Some(case) = lines.next() {
-        assert_eq!(case[0], "case");
-        let rate = int(case[2]) as u32;
-        let mut timeline = Timeline::new(rate).unwrap();
-        while let Some(p) = lines.next_if(|line| line[0] == "part") {
-            let samples = wave(int(p[3]) as usize, int(p[4]) as usize, double(p[5]), &[]);
-            let part = Part::audio(samples, rate)
-                .unwrap()
-                .at(Micros(int(p[1])))
-                .gain_db(double(p[2]));
-            timeline.add(part).unwrap();
+fn sums_the_parts_and_holds_the_sum() {
+    let parts = [
+        (0, 0.0, wave(9_000, 109, 0.5, &[])),
+        (50_000, -3.0, wave(12_000, 61, 0.8, &[])),
+        (50_010, 2.0, wave(4_000, 47, 0.6, &[])),
+        (900_000, 0.0, wave(2_000, 83, 0.3, &[])),
+    ];
+    let mut timeline = Timeline::new(RATE).unwrap();
+    let mut sum = vec![0f32; 43_200 + 2_000];
+    for (at, gain_db, samples) in &parts {
+        let from = (at * 48 + 500) / 1000;
+        for (to, &s) in sum[from..].iter_mut().zip(samples.iter()) {
+            *to += (f64::from(s) * 10f64.powf(gain_db / 20.0)) as f32;
         }
-        let held = lines.next().unwrap();
-        assert_eq!(held[0], "held");
-        let miss = sound_miss(&whole(&timeline), held[1], &held[2..]);
-        assert_eq!(miss, None, "{}", case[1]);
-        cases += 1;
+        let part = Part::audio(samples.clone(), RATE).unwrap();
+        timeline
+            .add(part.at(Micros(*at as i64)).gain_db(*gain_db))
+            .unwrap();
     }
-    assert_eq!(cases, 4);
+    assert!(peak(&sum) > 0.89);
+    assert!(near(&whole(&timeline), &held_by_the_rule(&sum, 48)));
 }
 
 /// A flute melody that slurs and goes on, a clarinet's, a harp cut by its

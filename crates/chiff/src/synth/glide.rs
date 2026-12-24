@@ -130,7 +130,7 @@ pub(crate) fn by_step_at<T: Clone>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, int, libm_matches};
+    use crate::fixtures::{double, fields, int, near};
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
@@ -149,10 +149,9 @@ mod tests {
             .collect()
     }
 
-    /// Each sample, and the same at each sample's time, against Dart's
-    /// `frequenciesAt`.
+    /// Each sample, and the same at each sample's time.
     #[test]
-    fn glides_as_dart() {
+    fn glides_as_expected() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "glided") {
             let rate = int(line[1]) as u32;
@@ -163,7 +162,7 @@ mod tests {
             for (i, (&got, want)) in got.iter().zip(&line[5..]).enumerate() {
                 let want = double(want);
                 let at = frequency_at(hz, &steps, i as f64 / f64::from(rate));
-                assert!(libm_matches(got, want), "{i}: {got} against {want}");
+                assert!(near(got, want), "{i}: {got} against {want}");
                 assert_eq!(at.to_bits(), got.to_bits(), "{i}");
             }
             checked += 1;
@@ -171,10 +170,9 @@ mod tests {
         assert_eq!(checked, 2);
     }
 
-    /// Against Dart's `byStepAt` of [0, 1, 5] blended linearly, with a
-    /// step more than values.
+    /// [0, 1, 5] blended linearly, with a step more than values.
     #[test]
-    fn steps_as_dart() {
+    fn steps_as_expected() {
         let line = fields(SYNTH).find(|line| line[0] == "stepped").unwrap();
         let steps = steps_of(line[1]);
         for pair in &line[2..] {
@@ -182,7 +180,7 @@ mod tests {
             let got = by_step_at(&[0.0, 1.0, 5.0], &steps, double(at), |a, b, t| {
                 a + (b - a) * t
             });
-            assert!(libm_matches(got, double(want)), "{at}: {got}");
+            assert!(near(got, double(want)), "{at}: {got}");
         }
         assert_eq!(line.len(), 35);
     }

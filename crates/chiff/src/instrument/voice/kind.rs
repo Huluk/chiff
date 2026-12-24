@@ -373,36 +373,13 @@ pub(super) const FEMALE: Kind = Kind {
     },
 };
 
-/// The voices as Tontreffer's at 9c4d57a1d, which the fixtures hold.
 #[cfg(test)]
-pub(super) const TONTREFFER_MALE: Kind = Kind {
-    middle: 1.0,
-    bandwidths: [80.0, 220.0, 260.0, 230.0],
-    waver: TONTREFFER_WAVER,
-    room_keeps_db: f64::NEG_INFINITY,
-    ..MALE
-};
-
-#[cfg(test)]
-pub(super) const TONTREFFER_FEMALE: Kind = Kind {
-    bandwidths: [170.0, 220.0, 260.0, 240.0],
-    high_notes: HighNotes {
-        unsteady_db: &[(523.25, 0.0), (698.46, -14.0)],
-        ..FEMALE.high_notes
-    },
-    waver: TONTREFFER_WAVER,
-    room_keeps_db: f64::NEG_INFINITY,
-    ..FEMALE
-};
-
-#[cfg(test)]
-const TONTREFFER_WAVER: Waver = Waver {
-    flutter: 0.04,
-    drift_cents: 4.0,
-    drift_settles: false,
-    jitter_cents: 12.0,
-    shimmer: 0.06,
-    vibrato_tilt: 0.2,
-    depth_spread: 0.0,
-    swing_from: 0.0,
-};
+impl Kind {
+    /// This voice with its formants as the tables were fitted.
+    pub(super) fn unscaled(self) -> Kind {
+        Kind {
+            middle: 1.0,
+            ..self
+        }
+    }
+}
