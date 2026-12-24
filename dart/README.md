@@ -38,14 +38,14 @@ long sounds in an isolate of their own (`Isolate.run`).
   ([the timeline](../doc/timeline.md)): `addPlan(plans, track, clips)`
   and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. Clips and
   audio are `ChiffAudio(samples, sampleRate)`, copied once and shared.
-- `ChiffTimeline.peak()`: the largest absolute sample of the whole piece,
-  above 1 where an unlimited timeline goes there, measured in an isolate
-  of its own. Until it ends nothing can be added; `dispose()` then frees
-  the timeline after it.
 - `ChiffTimeline.mixer()`: a `ChiffMixer`: `fill(out)` writes the next
   samples into a `Float32List`, `seek(sample)` goes elsewhere
   (`ChiffTimeline.sampleAt` for a `Duration`). It does not run in an
   isolate of its own: fill in blocks.
+- `ChiffTimeline.peak()`: the largest absolute sample of the whole piece,
+  above 1 where an unlimited timeline goes there, measured in an isolate
+  of its own. Until it ends nothing can be added; `dispose()` then frees
+  the timeline after it.
 - Free each of the three by `dispose()`, in any order.
 
 ## Building
