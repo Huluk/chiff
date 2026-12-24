@@ -9,7 +9,7 @@ use crate::signal::{from_db, rms_of};
 use crate::synth::body::Burst;
 use crate::synth::curve::{Curve, curve_at};
 use crate::synth::filters::{butterworth, filter_in_place};
-use crate::synth::let_go::{Ringing, Swing, damping};
+use crate::synth::let_go::{Ringing, Start, Swing, damping};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise, white_noise};
 use crate::time::{Micros, samples_for};
@@ -179,20 +179,36 @@ impl Played {
         }
     }
 
-    /// The sound for `length`, the strings damped `end` before that.
-    pub(super) fn sound(&self, length: Micros, end: Micros, seed: u64) -> Vec<f64> {
+    /// The sound for `length`, the strings damped `end` before that, and what
+    /// it starts with, none if damped sooner than after 0.3 s.
+    pub(super) fn sound(
+        &self,
+        length: Micros,
+        end: Micros,
+        seed: u64,
+    ) -> (Vec<f64>, Option<Start>) {
         let count = samples_for(length, self.rate) as usize;
         let end = (samples_for(end, self.rate) as usize).min(count / 2);
         let damped = count - end;
         let mut sound = self.body.board.radiate(&self.force(count, damped, count));
-        self.add_hand(&mut sound, damped, seed);
-        self.at_full_rate(sound)
+        let note = damped.min(self.loud());
+        let loud = rms_of(&sound, note);
+        self.add_hand(&mut sound[damped..], loud, note, seed);
+        let start = (note == self.loud()).then_some(Start { loud, noise: 0.0 });
+        (self.at_full_rate(sound), start)
     }
 
     /// `count` samples at the full rate from sample `at` on, where the
     /// strings are damped, those not plucked by then left silent; `seed`
-    /// is the hand's.
-    pub(super) fn let_go(&self, at: usize, count: usize, seed: u64) -> Vec<f64> {
+    /// is the hand's, `start` what the sound held on starts with, found by
+    /// rendering that much of it where not known.
+    pub(super) fn let_go(
+        &self,
+        at: usize,
+        count: usize,
+        seed: u64,
+        start: Option<Start>,
+    ) -> Vec<f64> {
         let times = self.times();
         // Damped a little after `at`, where the interpolation to the full
         // rate no longer reaches back before it.
@@ -208,11 +224,16 @@ impl Played {
         } else {
             (from, self.ringing_on(settled, from, until, damped))
         };
-        let level = self
-            .body
-            .board
-            .radiate(&self.force(self.loud(), usize::MAX, damped));
-        self.add_hand_against(&mut sound[damped - from..], &level, seed);
+        // Another start where some strings are not plucked by then.
+        let start = start.filter(|_| self.strings.iter().all(|s| s.start < damped));
+        let loud = start.map_or_else(
+            || {
+                let force = self.force(self.loud(), usize::MAX, damped);
+                rms_of(&self.body.board.radiate(&force), self.loud())
+            },
+            |start| start.loud,
+        );
+        self.add_hand(&mut sound[damped - from..], loud, self.loud(), seed);
         let start = at - times * from;
         self.at_full_rate(sound)[start..start + count].to_vec()
     }
@@ -231,13 +252,9 @@ impl Played {
         samples_for(Micros(300_000), self.rate) as usize
     }
 
-    fn add_hand(&self, sound: &mut [f64], damped: usize, seed: u64) {
-        let (note, end) = sound.split_at_mut(damped);
-        self.add_hand_against(end, &note[..note.len().min(self.loud())], seed);
-    }
-
-    /// Adds the hand's noise to `end`, its level that of a hand on `note`.
-    fn add_hand_against(&self, end: &mut [f64], note: &[f64], seed: u64) {
+    /// Adds the hand's noise to `end`, its level that of a hand on a note of
+    /// `note` samples as loud as `loud`.
+    fn add_hand(&self, end: &mut [f64], loud: f64, note: usize, seed: u64) {
         let Some(string) = self.strings.first() else {
             return;
         };
@@ -245,8 +262,9 @@ impl Played {
         let emphases = self.strings.iter().map(|s| s.emphasis);
         let emphasis = emphases.sum::<f64>() / self.strings.len() as f64;
         let level = HAND_LEVEL + HAND_SOFTER * math::max(-emphasis, 0.0);
-        let (_, gain) = HAND.noise(note, string.hz, seed, self.rate, level);
-        let mut noise = HAND.unlevelled(end.len(), string.hz, seed, self.rate);
+        let mut noise = HAND.unlevelled(end.len().max(note), string.hz, seed, self.rate);
+        let gain = Burst::gain(&noise[..note.min(noise.len())], loud, self.rate, level);
+        noise.truncate(end.len());
         let lands = samples_for(HAND_LANDS, self.rate) as usize;
         for (i, value) in noise.iter_mut().take(lands).enumerate() {
             *value *= rise(i as f64 / lands as f64);

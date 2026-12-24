@@ -97,9 +97,8 @@ const SOONER: f64 = 0.6;
 /// `contact` ms, as of felt, moves in the resonances of `board`, without the
 /// push itself, dying away with them and by 1/e in [`HIT_FADE`].
 pub(super) fn hit(board: &Soundboard, contact: f64, rate: u32) -> Vec<f64> {
-    let samples = |ms: f64| (ms * f64::from(rate) / 1000.0) as usize + 1;
-    let mut push = vec![0.0; samples(HIT_LENGTH)];
-    let width = samples(contact);
+    let mut push = vec![0.0; hit_samples(rate)];
+    let width = (contact * f64::from(rate) / 1000.0) as usize + 1;
     for (i, value) in push.iter_mut().take(width).enumerate() {
         *value = rise(2.0 * i as f64 / width as f64);
     }
@@ -109,6 +108,11 @@ pub(super) fn hit(board: &Soundboard, contact: f64, rate: u32) -> Vec<f64> {
         *value = (*value - push) * math::exp(-(i as f64) / fade);
     }
     sound
+}
+
+/// How many samples a [`hit`] lasts at `rate`.
+pub(super) fn hit_samples(rate: u32) -> usize {
+    (HIT_LENGTH * f64::from(rate) / 1000.0) as usize + 1
 }
 
 /// In ms.

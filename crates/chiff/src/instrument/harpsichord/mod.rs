@@ -10,10 +10,10 @@ use crate::math;
 use crate::random::Random;
 use crate::renderer::Scratch;
 use crate::synth::additive::{finish_tone, peak_gain};
-use crate::synth::body::Soundboard;
+use crate::synth::body::{Soundboard, loud_of};
 use crate::synth::curve::{Curve, curve_at, duration_at};
 use crate::synth::double_rate;
-use crate::synth::let_go::Level;
+use crate::synth::let_go::{Level, Start};
 use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::{
     Detuned, HIGHEST_PARTIAL, ModalString, Modes, keeps_first_partial, retune_below,
@@ -45,10 +45,11 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    let to_peak = synthesize_harpsichord(hz, rate, length, seed, out);
+    let (to_peak, begun) = synthesize_harpsichord(hz, rate, length, seed, out);
     scratch.level = Some(Level {
         to_peak,
         to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+        start: Some(begun),
     });
     out.len() - start
 }
@@ -78,19 +79,19 @@ const PARTIALS: u32 = 200;
 /// in unison beat in their first [`BEATING`] partials and ring as one
 /// above, and each string also swings across the soundboard, see
 /// [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
-/// and normalised to [`PEAK`], by the gain returned. `seed` varies the
-/// thud of key and jack.
+/// and normalised to [`PEAK`], by the gain returned, with what the tone
+/// starts with. `seed` varies the thud of key and jack.
 fn synthesize_harpsichord(
     frequency: f64,
     sample_rate: u32,
     duration: Micros,
     seed: u64,
     out: &mut Vec<f32>,
-) -> f64 {
+) -> (f64, Start) {
     let strings = Strings::of(frequency, sample_rate);
-    let (mut sound, _) = strings.plucked(frequency, sample_rate, duration, seed);
+    let (mut sound, start) = strings.plucked(frequency, sample_rate, duration, seed);
     finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
-    peak_gain(&sound, PEAK)
+    (peak_gain(&sound, PEAK), start)
 }
 
 /// The strings of a key on their soundboard: the partials rendered at
@@ -172,15 +173,15 @@ impl Strings {
         }
     }
 
-    /// The note held `duration`, before its fade and its level, and the
-    /// gain of its thud.
+    /// The note held `duration`, before its fade and its level, and what it
+    /// starts with, its thud.
     fn plucked(
         &self,
         frequency: f64,
         sample_rate: u32,
         duration: Micros,
         seed: u64,
-    ) -> (Vec<f64>, f64) {
+    ) -> (Vec<f64>, Start) {
         let Strings {
             rate,
             soundboard,
@@ -207,14 +208,15 @@ impl Strings {
             *value += high;
         }
         swell_in(&mut sound, sample_rate, duration_at(SWELLS, frequency));
-        let thud = add_thud(
+        let noise = add_thud(
             &mut sound,
             frequency,
             seed,
             sample_rate,
             curve_at(THUDS, frequency),
         );
-        (sound, thud)
+        let loud = loud_of(&sound, sample_rate);
+        (sound, Start { loud, noise })
     }
 }
 

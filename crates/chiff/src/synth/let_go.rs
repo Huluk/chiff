@@ -133,6 +133,10 @@ impl Swing {
     }
 }
 
+/// Partials this far below the strongest are left out of a force: far less
+/// than the rounding of its sum.
+const LOST: f64 = 1e-30;
+
 /// The partials of strings ringing freely since sample 0, and the last two
 /// outputs of each resonator of their soundboard before it (none: silent).
 pub(crate) struct Ringing {
@@ -208,19 +212,30 @@ impl Ringing {
     /// partials swinging down `damping` times faster per sample (a factor)
     /// from sample `damped` on.
     pub(crate) fn force(&self, from: usize, count: usize, damped: usize, damping: f64) -> Vec<f64> {
+        const BLOCK: usize = 256;
         let mut out = vec![self.swings.iter().map(|s| s.rest).sum(); count];
         let free = damped.saturating_sub(from).min(count);
-        for swings in self.swings.chunks(8) {
-            let of = |f: &dyn Fn(&Swing) -> f64| -> [f64; 8] {
+        let now: Vec<C> = self.swings.iter().map(|s| s.at(from)).collect();
+        let size = |c: &C| c.re.abs().max(c.im.abs());
+        let lost = LOST * now.iter().map(size).fold(0.0, f64::max);
+        for (swings, now) in self.swings.chunks(8).zip(now.chunks(8)) {
+            let of = |f: fn(&Swing) -> f64| -> [f64; 8] {
                 core::array::from_fn(|j| swings.get(j).map_or(0.0, f))
             };
-            let (mut re, mut im) = (of(&|s| s.at(from).re), of(&|s| s.at(from).im));
-            let (mut p, mut q) = (of(&|s| s.pole.re), of(&|s| s.pole.im));
+            let mut re: [f64; 8] = core::array::from_fn(|j| now.get(j).map_or(0.0, |c| c.re));
+            let mut im: [f64; 8] = core::array::from_fn(|j| now.get(j).map_or(0.0, |c| c.im));
+            let (mut p, mut q) = (of(|s| s.pole.re), of(|s| s.pole.im));
             for part in [0..free, free..count] {
-                for out in &mut out[part] {
-                    *out -= im.iter().sum::<f64>();
-                    for j in 0..8 {
-                        (re[j], im[j]) = (re[j] * p[j] - im[j] * q[j], re[j] * q[j] + im[j] * p[j]);
+                for block in out[part].chunks_mut(BLOCK) {
+                    if (0..8).all(|j| re[j].abs().max(im[j].abs()) <= lost) {
+                        break;
+                    }
+                    for out in block {
+                        *out -= im.iter().sum::<f64>();
+                        for j in 0..8 {
+                            (re[j], im[j]) =
+                                (re[j] * p[j] - im[j] * q[j], re[j] * q[j] + im[j] * p[j]);
+                        }
                     }
                 }
                 p = p.map(|p| p * damping);
@@ -234,39 +249,52 @@ impl Ringing {
     /// partials since sample 0, before sample `n`.
     pub(crate) fn board_before(&self, board: &Soundboard, n: usize) -> Vec<(f64, f64)> {
         let rest: f64 = self.swings.iter().map(|s| s.rest).sum();
-        let now: Vec<C> = self.swings.iter().map(|s| s.at(n)).collect();
-        board
+        // Driven for ever, each would swing with the partials alone: its
+        // last two outputs then before sample 0, and before sample `n`.
+        let mut driven: Vec<[f64; 4]> = board
             .resonators
             .iter()
-            .enumerate()
-            .map(|(i, &resonator)| {
-                // Driven for ever, it would swing with the partials alone;
-                // as it stands otherwise at sample 0, it also rings down from
-                // there.
+            .map(|&resonator| [rest * response(resonator, C::ONE).re; 4])
+            .collect();
+        for swing in &self.swings {
+            let (start, now, pole) = (swing.start, swing.at(n), swing.pole);
+            for (driven, &resonator) in driven.iter_mut().zip(&board.resonators) {
+                let once = response(resonator, pole).over(pole);
+                let twice = once.over(pole);
+                driven[0] -= start.times(once).im;
+                driven[1] -= start.times(twice).im;
+                driven[2] -= now.times(once).im;
+                driven[3] -= now.times(twice).im;
+            }
+        }
+        // As it stands otherwise at sample 0, it also rings down from there.
+        let states = driven.iter().zip(&board.resonators).enumerate();
+        states
+            .map(|(i, (&[first, second, last, before], &resonator))| {
                 let stood = self.board.get(i).copied().unwrap_or((0.0, 0.0));
-                let still = rest * response(resonator, C::ONE).re;
-                let (mut first, mut last) = ([still; 2], [still; 2]);
-                for (swing, &now) in self.swings.iter().zip(&now) {
-                    let once = response(resonator, swing.pole).over(swing.pole);
-                    let twice = once.over(swing.pole);
-                    for (k, back) in [once, twice].into_iter().enumerate() {
-                        first[k] -= swing.start.times(back).im;
-                        last[k] -= now.times(back).im;
-                    }
-                }
-                let ring = |n| ring_down(resonator, stood.0 - first[0], stood.1 - first[1], n);
-                (last[0] + ring(n + 1), last[1] + ring(n))
+                let ring = |n| ring_down(resonator, stood.0 - first, stood.1 - second, n);
+                (last + ring(n + 1), before + ring(n))
             })
             .collect()
     }
 }
 
 /// The gains that set a note to its level: to its peak, then to note
-/// loudness.
+/// loudness; and what the noises of its release are levelled by, none for a
+/// chord on a keyboard, whose notes each have their own.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Level {
     pub(crate) to_peak: f64,
     pub(crate) to_loudness: f64,
+    pub(crate) start: Option<Start>,
+}
+
+/// What the noises of a note are levelled by: the root mean square of its
+/// first 0.3 s, and the gain of the noise it starts with, 0 without one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Start {
+    pub(crate) loud: f64,
+    pub(crate) noise: f64,
 }
 
 /// The levels of the notes and chords rendered so far, by
@@ -296,10 +324,11 @@ impl Level {
         level
     }
 
-    /// Those [`finish_tone`] and note loudness give the note `sound`,
-    /// `release` its fade and `peak` its peak.
+    /// Those [`finish_tone`] and note loudness give the note `sound`, which
+    /// starts as `start` says, `release` its fade and `peak` its peak.
     pub(crate) fn of(
         mut sound: Vec<f64>,
+        start: Option<Start>,
         sample_rate: u32,
         release: Micros,
         peak: f64,
@@ -310,6 +339,7 @@ impl Level {
         Level {
             to_peak: peak_gain(&sound, peak),
             to_loudness: note_loudness_gain_of(&levelled, sample_rate, &mut scratch.values),
+            start,
         }
     }
 

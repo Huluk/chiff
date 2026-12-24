@@ -10,7 +10,7 @@ use crate::synth::filters::{
     Angle, Biquad, butterworth, filter_all_in_place, filter_in_place, magnitude_at, resonator,
     response_on,
 };
-use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate_from};
+use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes};
 use crate::synth::white_noise;
 use crate::time::{Micros, samples_for};
 
@@ -71,12 +71,15 @@ impl Soundboard {
     /// The last two outputs of each resonator driven by `force` from
     /// silence.
     pub(crate) fn states_after(&self, force: &[f64]) -> Vec<(f64, f64)> {
-        let state = |r: &Biquad| {
-            force.iter().fold((0.0, 0.0), |(last, before), &x| {
-                (r.b0 * x - r.a1 * last - r.a2 * before, last)
-            })
+        let after = |resonators: &[Biquad]| {
+            let mut eight = Eight::new(resonators, &[]);
+            for &x in force {
+                eight.next(x);
+            }
+            let states: [_; 8] = core::array::from_fn(|j| (eight.last[j], eight.before[j]));
+            states.into_iter().take(resonators.len())
         };
-        self.resonators.iter().map(state).collect()
+        self.resonators.chunks(8).flat_map(after).collect()
     }
 
     /// Magnitude of the response at `hz`.
@@ -122,22 +125,56 @@ impl Soundboard {
     /// [`Soundboard::radiate`], its resonators sounding already, each
     /// from its last two outputs in `states`; its filters silent before.
     pub(crate) fn radiate_from(&self, force: &[f64], states: &[(f64, f64)]) -> Vec<f64> {
-        let column = |of: fn(&Biquad) -> f64| self.resonators.iter().map(of).collect::<Vec<f64>>();
         let mut out = force.to_vec();
         // parity: 7
-        let direct = vec![1.0; self.resonators.len()];
-        resonate_from(
-            force,
-            &mut out,
-            &column(|r| r.a1),
-            &column(|r| r.a2),
-            &column(|r| r.b0),
-            &direct,
-            0,
-            states,
-        );
+        for (k, resonators) in self.resonators.chunks(8).enumerate() {
+            let mut eight = Eight::new(resonators, states.get(8 * k..).unwrap_or(&[]));
+            for (out, &x) in out.iter_mut().zip(force) {
+                let y = eight.next(x);
+                *out = *out + (y[0] + y[1] + y[2] + y[3]) + (y[4] + y[5] + y[6] + y[7]);
+            }
+        }
         filter_all_in_place(&self.filters, &mut out);
         out
+    }
+}
+
+/// Up to eight resonators without zeros, side by side, and the last two
+/// outputs of each; those missing are silent.
+struct Eight {
+    a1: [f64; 8],
+    a2: [f64; 8],
+    b0: [f64; 8],
+    last: [f64; 8],
+    before: [f64; 8],
+}
+
+impl Eight {
+    /// `resonators`, which had last put out `states`, the last output of
+    /// each first; none: silent.
+    fn new(resonators: &[Biquad], states: &[(f64, f64)]) -> Eight {
+        let of = |f: fn(&Biquad) -> f64| -> [f64; 8] {
+            core::array::from_fn(|j| resonators.get(j).map_or(0.0, f))
+        };
+        let state = |j: usize| states.get(j).copied().unwrap_or((0.0, 0.0));
+        Eight {
+            a1: of(|r| r.a1),
+            a2: of(|r| r.a2),
+            b0: of(|r| r.b0),
+            last: core::array::from_fn(|j| state(j).0),
+            before: core::array::from_fn(|j| state(j).1),
+        }
+    }
+
+    /// Their outputs, all driven by `x`.
+    #[inline(always)]
+    fn next(&mut self, x: f64) -> [f64; 8] {
+        let y = core::array::from_fn(|j| {
+            self.b0[j] * x - self.a1[j] * self.last[j] - self.a2[j] * self.before[j]
+        });
+        self.before = self.last;
+        self.last = y;
+        y
     }
 }
 
@@ -165,6 +202,11 @@ pub(crate) fn swell_in(sound: &mut [f64], rate: u32, time: Micros, from: f64, ab
     }
 }
 
+/// The root mean square of the first 0.3 s of `sound` at `rate`.
+pub(crate) fn loud_of(sound: &[f64], rate: u32) -> f64 {
+    rms_of(sound, (0.3 * f64::from(rate)).round() as usize)
+}
+
 /// A burst of noise at the start of a note: from [`Burst::lowest`] to
 /// [`Burst::highest`] Hz, falling by 24 dB per octave above, rising
 /// within 1 ms and fading with a time constant of [`Burst::fade`].
@@ -187,30 +229,26 @@ impl Burst {
         rate: u32,
         level: f64,
     ) -> (Vec<f64>, f64) {
-        self.noise_over(sound.len(), sound, frequency, seed, rate, level)
+        let noise = self.unlevelled(sound.len(), frequency, seed, rate);
+        let gain = Burst::gain(&noise, loud_of(sound, rate), rate, level);
+        (noise, gain)
     }
 
-    /// As [`Burst::noise`] for a sound of `samples` that starts as
-    /// `sound`, at least 0.3 s of it.
-    pub(crate) fn noise_over(
-        &self,
-        samples: usize,
-        sound: &[f64],
-        frequency: f64,
-        seed: u64,
-        rate: u32,
-        level: f64,
-    ) -> (Vec<f64>, f64) {
-        let sample_rate = f64::from(rate);
-        let noise = self.unlevelled(samples, frequency, seed, rate);
-        let loud = rms_of(&noise, (0.03 * sample_rate).round() as usize);
+    /// The gain that puts the first 30 ms of `noise`, a burst before its
+    /// gain, `level` dB below a note of `loud` ([`loud_of`]).
+    pub(crate) fn gain(noise: &[f64], loud: f64, rate: u32, level: f64) -> f64 {
+        let first = rms_of(noise, (0.03 * f64::from(rate)).round() as usize);
         // A burst of a sample or two is silent.
-        let gain = if loud > 0.0 {
-            from_db(-level) * rms_of(sound, (0.3 * sample_rate).round() as usize) / loud
+        if first > 0.0 {
+            from_db(-level) * loud / first
         } else {
             0.0
-        };
-        (noise, gain)
+        }
+    }
+
+    /// How many samples it lasts at `rate`.
+    pub(crate) fn samples(&self, rate: u32) -> usize {
+        (8.0 * (self.fade.0 as f64 / 1e6) * f64::from(rate)).round() as usize
     }
 
     /// The burst before its gain, as [`Burst::noise`] gives it for a sound
@@ -224,7 +262,7 @@ impl Burst {
     ) -> Vec<f64> {
         let sample_rate = f64::from(rate);
         let time = self.fade.0 as f64 / 1e6;
-        let length = samples.min((8.0 * time * sample_rate).round() as usize);
+        let length = samples.min(self.samples(rate));
         let rise = sample_rate / 1000.0;
         // parity: 4
         // parity: 7
@@ -233,10 +271,11 @@ impl Burst {
             let i = i as f64;
             *value *= math::exp(-i / (time * sample_rate)) * if i < rise { i / rise } else { 1.0 };
         }
-        filter_in_place(butterworth(self.lowest, rate, true), &mut noise);
-        for _ in 0..2 {
-            filter_in_place(butterworth(self.highest, rate, false), &mut noise);
-        }
+        let dull = butterworth(self.highest, rate, false);
+        filter_all_in_place(
+            &[butterworth(self.lowest, rate, true), dull, dull],
+            &mut noise,
+        );
         noise
     }
 }

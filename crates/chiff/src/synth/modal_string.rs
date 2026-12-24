@@ -388,22 +388,6 @@ pub(crate) fn resonate(
     w: &[f64],
     delay: usize,
 ) {
-    resonate_from(input, out, a1, a2, b, w, delay, &[]);
-}
-
-/// [`resonate`], the resonators sounding already: `states` holds the last
-/// two outputs of each, y₁ and y₂; none: silent before.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn resonate_from(
-    input: &[f64],
-    out: &mut [f64],
-    a1: &[f64],
-    a2: &[f64],
-    b: &[f64],
-    w: &[f64],
-    delay: usize,
-    states: &[(f64, f64)],
-) {
     let count = a1.len().div_ceil(8) * 8;
     let padded = |x: &[f64]| {
         let mut p = vec![0.0; count];
@@ -414,9 +398,7 @@ pub(crate) fn resonate_from(
     let driven = (input.len() + delay).min(out.len());
     for k in (0..count).step_by(8) {
         let (p, q, c, v) = (&p[k..k + 8], &q[k..k + 8], &c[k..k + 8], &v[k..k + 8]);
-        let state = |j: usize| states.get(k + j).copied().unwrap_or((0.0, 0.0));
-        let mut u: [f64; 8] = core::array::from_fn(|j| state(j).0);
-        let mut before: [f64; 8] = core::array::from_fn(|j| state(j).1);
+        let (mut u, mut before) = ([0.0; 8], [0.0; 8]);
         for (i, out) in out.iter_mut().enumerate() {
             let x = if i >= delay && i < driven {
                 input[i - delay]
