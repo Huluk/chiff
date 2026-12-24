@@ -213,6 +213,7 @@ const char *chiff_plans_json(const ChiffPlans *plans);
 /*
  * Renders clip clip of track track of plans into buf, len floats the
  * caller owns, len exactly the clip's samples (buf may be NULL for 0).
+ * chiff_render_clip_audio, below, renders it for a timeline.
  */
 int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t clip,
                       float *buf, size_t len);
@@ -232,8 +233,8 @@ void chiff_plans_free(ChiffPlans *plans);
  * last error; the others leave it as it is.
  */
 
-/* Mono samples at their rate, copied once and shared by all they sound
- * in: a plan's rendered clips, or any finished audio. */
+/* Mono samples at their rate, held once and shared by all they sound in:
+ * a plan's rendered clips, or any finished audio. */
 typedef struct ChiffAudio ChiffAudio;
 
 /* A piece: plans and audio, each at its start and gain. */
@@ -250,6 +251,15 @@ typedef struct ChiffMixer ChiffMixer;
  */
 int chiff_audio_new(const float *samples, size_t len, uint32_t sample_rate,
                     ChiffAudio **out);
+
+/*
+ * Renders clip clip of track track of plans into out, at the plan's rate:
+ * the samples chiff_render_clip gives, held by chiff. Pass out to
+ * chiff_audio_free once done; plans may be freed before. On failure out,
+ * where not NULL, holds NULL.
+ */
+int chiff_render_clip_audio(const ChiffPlans *plans, size_t track,
+                            size_t clip, ChiffAudio **out);
 
 /* Frees audio; nothing for NULL. What it was added to keeps it. */
 void chiff_audio_free(ChiffAudio *audio);
