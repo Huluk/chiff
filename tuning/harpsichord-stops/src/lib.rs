@@ -23,11 +23,15 @@ const RATE: u32 = 44_100;
 const STIFFNESS: f64 = 3e-5;
 
 /// The choirs recorded alone, by the manifest's name of each: the stop of
-/// chiff it stands for, and by how many semitones it sounds above the key.
-const CHOIRS: &[(&str, HarpsichordStop, u8)] = &[
+/// chiff it stands for, and by how many semitones it sounds above the key
+/// at A4 = 440 Hz: the 4′ an octave, those tuned to 415 Hz one below.
+const CHOIRS: &[(&str, HarpsichordStop, i8)] = &[
     ("flemish", HarpsichordStop::Back8, 0),
     ("english", HarpsichordStop::Back8, 0),
     ("italian", HarpsichordStop::Back8, 0),
+    ("barton-left", HarpsichordStop::Back8, -1),
+    ("barton-right", HarpsichordStop::Front8, -1),
+    ("baillon-upper", HarpsichordStop::Front8, -1),
     ("flemish-4", HarpsichordStop::Choir4, 12),
 ];
 
@@ -77,7 +81,7 @@ fn hz_of(key: u8) -> f64 {
 }
 
 /// How far the sound of `singer`'s keys lies above them, in semitones.
-fn above(singer: &str) -> u8 {
+fn above(singer: &str) -> i8 {
     CHOIRS
         .iter()
         .find(|(name, _, _)| *name == singer)
@@ -220,7 +224,7 @@ fn tuned(notes: &[(&str, &Plucked)]) -> Tuned {
 }
 
 /// chiff's note of `stop` alone on `key`, measured as a recording.
-fn of_chiff(stop: HarpsichordStop, key: u8, up: u8) -> Result<Plucked> {
+fn of_chiff(stop: HarpsichordStop, key: u8, up: i8) -> Result<Plucked> {
     let registration = HarpsichordRegistration::new(&[stop]);
     let harpsichord = Instrument::Harpsichord(Harpsichord::default().registration(registration));
     let note = Note::new(harpsichord, hz_of(key), Micros(6_000_000));
@@ -232,8 +236,9 @@ fn of_chiff(stop: HarpsichordStop, key: u8, up: u8) -> Result<Plucked> {
         rate: sound.sample_rate,
     };
     let audio = audio.halved_to(RATE);
-    let mut note = plucked::measure_stiff(&[audio], hz_of(key + up), STIFFNESS)?;
-    note.key = key + up;
+    let mut note =
+        plucked::measure_stiff(&[audio], hz_of(key.saturating_add_signed(up)), STIFFNESS)?;
+    note.key = key.saturating_add_signed(up);
     Ok(note)
 }
 
@@ -246,7 +251,7 @@ impl Recipe for StopsRecipe {
     type Tuned = Tuned;
 
     fn corpora(&self) -> Vec<&'static str> {
-        vec!["vcsl-harpsichord"]
+        vec!["vcsl-harpsichord", "edinburgh-barton", "edinburgh-baillon"]
     }
 
     fn measure(&self, file: &Path, row: &Row, _corpus: &Corpus<'_>) -> Result<Option<Plucked>> {
@@ -258,7 +263,7 @@ impl Recipe for StopsRecipe {
         let key: u8 = key
             .parse()
             .map_err(|_| Error::new(format!("{}: note {:?}", row.path, row.note)))?;
-        let key = key + above(singer);
+        let key = key.saturating_add_signed(above(singer));
         let channels: Vec<Audio> = Audio::read_channels(file)?
             .into_iter()
             .map(|c| c.halved_to(RATE))
@@ -303,6 +308,7 @@ impl Recipe for StopsRecipe {
         // The lute stop's strings are the back choir's.
         let named = [
             ("flemish", HarpsichordStop::Back8, 0),
+            ("barton-right", HarpsichordStop::Front8, 0),
             ("flemish-4", HarpsichordStop::Choir4, 12),
             (OPEN, HarpsichordStop::Back8, 0),
             (MUTED, HarpsichordStop::Lute8, 0),

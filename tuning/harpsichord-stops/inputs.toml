@@ -7,7 +7,7 @@ date = "2026-12-24"
 why = "the instruments differ by as much"
 
 [tolerance.pads]
-value = "40 %"
+value = 4.0
 by = "claude"
-date = "2026-12-24"
-why = "one instrument only, and its notes differ from each other by more"
+date = "2026-12-25"
+why = "one instrument only; chiff's pads are set so that the sound above 2 and 5 kHz falls as recorded over the first 0.8 s, in two parts, not by the first 15 dB alone"

@@ -41,7 +41,7 @@ falls silent, half the rate with an 8′ stop drawn, less without
 | Plain tone | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Harp | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Piano | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
-| Harpsichord | a little above 0.45 of the sample rate | 19 848 Hz | 21 604 Hz |
+| Harpsichord | a little above 0.45 of the sample rate, with an 8′ stop drawn, half that with the 4′ alone | 19 848 Hz | 21 604 Hz |
 | Guitar | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |

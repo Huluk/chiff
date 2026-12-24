@@ -5,7 +5,7 @@ use crate::synth::curve::Curve;
 
 /// The harpsichord. A note ends at its length, faded out over the last
 /// 80 ms of it. The seed varies the thud of key and jack; seed 0, the
-/// default, is Tontreffer's thud.
+/// default, thuds by the pitch alone.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Harpsichord {
@@ -165,7 +165,7 @@ impl Default for HarpsichordRegistration {
 
 /// Where the quills pluck the back 8′, as a share of the string: the
 /// strings of the treble are short, but the jacks stand in one row.
-const BACK_PLUCKED: &Curve = &[(36, 0.11), (48, 0.13), (60, 0.18), (72, 0.29), (84, 0.45)];
+const BACK_PLUCKED: &Curve = &[(36, 0.1), (48, 0.13), (60, 0.18), (72, 0.29), (84, 0.45)];
 
 const BACK: PluckedString = PluckedString {
     cents: -0.3,
@@ -175,8 +175,8 @@ const BACK: PluckedString = PluckedString {
 };
 
 const FRONT: PluckedString = PluckedString {
-    cents: 0.3,
-    pluck: &[(36, 0.09), (48, 0.11), (60, 0.14), (72, 0.23), (84, 0.28)],
+    cents: -0.3,
+    pluck: &[(36, 0.08), (48, 0.105), (60, 0.165), (72, 0.25), (84, 0.4)],
     level: 0.8,
     muted: false,
 };

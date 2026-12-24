@@ -187,7 +187,9 @@ also holds the registration (its stops as bits), the note's key
 (clamped to F1 to C7, as the organ reads it) or those of a chord
 (`-k60_67`) and its length to render
 (`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
-the same length; `touch` changes no note and is not in it. So does a
+the same length; `touch` changes no note and is not in it. A
+harpsichord's holds its stops as bits too where they are not the default
+(`harpsichord_01`). So does a
 voice's: its base, what its singer and its options change of the
 defaults, its phone, and the length of its note, or of each note of its
 line with the note's Hz and phone.

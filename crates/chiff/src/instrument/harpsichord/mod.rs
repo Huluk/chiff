@@ -1,6 +1,6 @@
-//! The harpsichord: Tontreffer's `synth/harpsichord.dart`, the strings of
-//! a key that a quill pulls aside and lets go at once, driving the
-//! soundboard together, at note loudness.
+//! The harpsichord: after Tontreffer's `synth/harpsichord.dart`, the
+//! strings of a key that the quills of the stops drawn pull aside and let
+//! go at once, driving the soundboard together, at note loudness.
 
 mod body;
 pub(crate) mod release;
@@ -66,21 +66,19 @@ const PEAK: f64 = 0.8;
 /// The most partials of a string.
 const PARTIALS: u32 = 200;
 
-/// Tontreffer's `synthesizeHarpsichord` with its `cembaloStrings`, release
-/// and peak, appended to `out`: the [`STRINGS`] of a key, each a string
-/// that a quill pulls aside and lets go at once, driving the soundboard
-/// together. Fitted to the French, Flemish and an unnamed harpsichord of
-/// VCSL (Versilian Studios, CC0): above C4 the quill plucks relatively
-/// further in, as treble strings are shorter; high partials decay in
-/// proportion to their frequency. The strings are stretched a little and
-/// lowered until the note sounds at `frequency`.
+/// The strings of a key that `registration` sounds, each pulled aside by a
+/// quill and let go at once, driving the soundboard together, appended to
+/// `out`. Higher up the quill plucks relatively further in, as treble
+/// strings are shorter; high partials decay in proportion to their
+/// frequency. The strings are stretched a little and lowered until the note
+/// sounds at `frequency`.
 ///
 /// Rendered at [`render_rate`], except for the partials above
 /// [`HALF_BAND`] of it, which ring up to 20 kHz in the first tenths of a
 /// second. They are rendered at the full `sample_rate` and radiated by the
 /// soundboard without its resonances, which end at 10 kHz. Strings tuned
-/// in unison beat in their first [`BEATING`] partials and ring as one
-/// above, and each string also swings across the soundboard, see
+/// in unison beat in their first [`BEATING`] partials, see
+/// [`apart_shifts`], and ring as one above, and each string also swings across the soundboard, see
 /// [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
 /// and normalised to [`PEAK`]. `seed` varies the thud of key and jack.
 fn synthesize_harpsichord(
@@ -112,6 +110,7 @@ impl Strings {
         let soundboard = soundboard(rate);
         let free = |f: f64| LOSS * f;
         let muted = |f: f64| LOSS * f + padded(frequency, f);
+        let grazed = |f: f64| LOSS * f + PADS_ACROSS * padded(frequency, f);
         let string = |pluck: &PluckedString, cents: f64| {
             let damping: &dyn Fn(f64) -> f64 = if pluck.muted { &muted } else { &free };
             harpsichord_string(frequency, pluck, cents, damping)
@@ -128,6 +127,7 @@ impl Strings {
         );
         let shifts = across_shifts();
         let shift = |n: u32| shifts[n as usize - 1];
+        let apart = apart_shifts();
         let at = |level: f64| Detuned {
             level,
             ..Detuned::NONE
@@ -145,7 +145,13 @@ impl Strings {
                 let modes = tuned.modes(sample_rate, PARTIALS);
                 modes.hz.iter().filter(|&&hz| hz < half_band).count()
             };
-            let mut below = tuned.detuned_modes(rate, split as u32, at(pluck.level), None, None);
+            // How far a string in unison with the first drifts off it.
+            let drift = |n: u32| match apart.get(n as usize - 1) {
+                Some(hz) if unison => *hz,
+                _ => 0.0,
+            };
+            let mut below =
+                tuned.detuned_modes(rate, split as u32, at(pluck.level), None, Some(&drift));
             for k in 0..below.len().min(BEATING) {
                 below.bridge[k] *= 1.0 - ACROSS;
             }
@@ -161,16 +167,25 @@ impl Strings {
                 high.push(above);
             }
             let across = split.min(BEATING) as u32;
+            let tuned = ModalString {
+                damping: if pluck.muted { &grazed } else { &free },
+                ..tuned
+            };
             low.push(tuned.detuned_modes(
                 rate,
                 across,
                 at(pluck.level * ACROSS),
                 None,
-                Some(&shift),
+                Some(&|n| shift(n) + drift(n)),
             ));
         }
         for modes in &mut low {
-            soundboard.even(modes);
+            soundboard.even_fundamental(modes);
+        }
+        for modes in low.iter_mut().chain(&mut high) {
+            for (bridge, &hz) in modes.bridge.iter_mut().zip(&modes.hz) {
+                *bridge *= brilliance(hz);
+            }
         }
         Strings {
             rate,
@@ -246,8 +261,12 @@ fn padded(frequency: f64, f: f64) -> f64 {
     curve_at(PADS, frequency) * f / ((1.0 + 400.0 / f) * (1.0 + f / 8000.0))
 }
 
+/// Share of the pads' damping of a string's swing across the soundboard,
+/// which slides along them: what is left of the overtones after 0.4 s.
+const PADS_ACROSS: f64 = 0.25;
+
 /// By how much per s and Hz the pads damp the higher partials.
-const PADS: &Curve = &[(36, 5.5e-3), (60, 5e-3), (72, 5.5e-3), (84, 6.5e-3)];
+const PADS: &Curve = &[(36, 7e-3), (60, 6.5e-3), (72, 6e-3), (84, 4.5e-3)];
 
 /// The frequency of `pluck`'s string of the note at `frequency`, tuned
 /// `cents` more.
@@ -309,6 +328,32 @@ fn across_shifts() -> [f64; BEATING] {
         sign * (0.2 + 0.4 * random.next_double())
     })
 }
+
+/// How far in Hz each of the first [`BEATING`] partials of the front string
+/// lies from the back one's: 0.1 to 0.5 Hz either way at random, less in the
+/// first two. Recorded, two strings together sound as strong at every
+/// partial as their powers add up to, from the attack on; detuned evenly,
+/// their overtones would all fade out against each other in turn, half a
+/// second into the note, and dull it.
+fn apart_shifts() -> [f64; BEATING] {
+    let mut random = Random::new(3);
+    core::array::from_fn(|k| {
+        let sign = if random.next_bool() { 1.0 } else { -1.0 };
+        let hz = 0.1 + 0.4 * random.next_double();
+        sign * hz * f64::min(1.0, (k + 1) as f64 / 3.0)
+    })
+}
+
+/// By what factor the board radiates a partial at `hz` better than the
+/// soundboard's filters say, up to 4 dB.
+fn brilliance(hz: f64) -> f64 {
+    let share = hz / BRILLIANT;
+    f64::min(1.6, math::sqrt(1.0 + share * share))
+}
+
+/// Hz at which the strings sound 3 dB stronger, fitted to the share of the
+/// sound above 2 and 5 kHz in the choirs recorded alone.
+const BRILLIANT: f64 = 5000.0;
 
 /// Share of the [`render_rate`] up to which partials are rendered at it,
 /// below where the interpolation to the full rate starts to dull and
@@ -411,7 +456,7 @@ mod tests {
             level(2400) - level(24_000)
         };
         let (open, muted) = (HarpsichordStop::Back8, HarpsichordStop::Lute8);
-        assert!(fall(muted, 7.0) > fall(open, 7.0) + 15.0);
+        assert!(fall(muted, 7.0) > fall(open, 7.0) + 10.0);
         assert!((fall(muted, 1.0) - fall(open, 1.0)).abs() < 6.0);
     }
 
