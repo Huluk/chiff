@@ -14,9 +14,9 @@ the highest pitches are in [one table](#highest-pitch).
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | rendered |
 | [Organ](organ.md) | notes, chords, runs | rendered, with `chiff-organ` |
-| [Voice](voice.md) | notes, runs | rendered, unstable, not in the first version |
-| [Claves](claves.md) | hits | rendered, not in the first version |
-| [Metronome](metronome.md) | hits | rendered, not in the first version |
+| [Voice](voice.md) | notes, runs | rendered, unstable |
+| [Claves](claves.md) | hits | rendered |
+| [Metronome](metronome.md) | hits | rendered |
 
 An instrument that a build does not render answers a note with
 [`Unsupported { .., Note }`](../errors.md#unsupported), and `revision`

@@ -4,7 +4,7 @@ use std::ops::RangeInclusive;
 
 use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarStrings, Harp, Harpsichord, Instrument, Micros, Phone, Piano, PlainTone, Singer, Voice,
+    GuitarKind, Harp, Harpsichord, Instrument, Micros, Phone, Piano, PlainTone, Singer, Voice,
     VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
@@ -93,6 +93,14 @@ const HELD_LOUDER: f64 = 1.0;
 /// hears its breath.
 pub const SUNG: Listening = Listening {
     from: 0.03,
+    by_fundamental: false,
+    until: 0.8,
+};
+
+/// How a guitar is listened to: once the thump of its body has died away,
+/// as strong as recorded, which the detector hears as another pitch.
+const PLUCKED: Listening = Listening {
+    from: 0.05,
     by_fundamental: false,
     until: 0.8,
 };
@@ -198,21 +206,30 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
             step,
         )],
         "guitar" => [
-            ("steel, pick", GuitarStrings::Steel, GuitarAttack::Pick),
-            ("steel, finger", GuitarStrings::Steel, GuitarAttack::Finger),
-            ("nylon, pick", GuitarStrings::Nylon, GuitarAttack::Pick),
-            ("nylon, finger", GuitarStrings::Nylon, GuitarAttack::Finger),
+            ("archtop", GuitarKind::ArchTop),
+            ("flat-top", GuitarKind::FlatTop),
+            ("classical", GuitarKind::Classical),
         ]
-        .map(|(what, strings, attack)| {
-            let guitar = Guitar::default().strings(strings).attack(attack);
-            played(
-                &format!("guitar, {what}"),
-                Instrument::Guitar(guitar),
-                37..=88,
-                step,
-            )
+        .into_iter()
+        .flat_map(|(what, kind)| {
+            [
+                ("pick", GuitarAttack::Pick),
+                ("finger", GuitarAttack::Finger),
+            ]
+            .map(|(how, attack)| {
+                let guitar = Guitar::default().kind(kind).attack(attack);
+                Group {
+                    listening: PLUCKED,
+                    ..played(
+                        &format!("guitar, {what}, {how}"),
+                        Instrument::Guitar(guitar),
+                        37..=88,
+                        step,
+                    )
+                }
+            })
         })
-        .into(),
+        .collect(),
         "flute" => flutes(step),
         "clarinet" => clarinets(step),
         "long" => long(),

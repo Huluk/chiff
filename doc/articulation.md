@@ -128,7 +128,8 @@ Under `Spread::Offsets` it has no effect.
   chord's length.
 
 `Chord::natural_offsets` returns exactly the offsets `Natural` plays
-for given notes, direction and seed, one per note in the order of `hz`:
+for given notes, direction, emphases and seed, one per note in the order
+of `hz`:
 a start for a caller's own `Offsets`.
 
 Every note must start before the chord's length, under either spread. A
@@ -179,18 +180,19 @@ caller that wants a stressed note louder too adds gain.
 `Chord::emphasis` holds one value per note, in the order of `hz` as
 given; empty, the default, is 0 for all. A note keeps its level against
 the others, which is the [accent](#accents)'s to shift, and its start,
-which is the [spread](#direction-and-spread)'s. The steps of a run take
+which is the [spread](#direction-and-spread)'s; only a guitar's natural
+strum is a little faster the higher the mean of its values. The steps of a run take
 none.
 
 A value outside −1 to 1, NaN, or a chord's values not one per note are
 [`InvalidEmphasis`](errors.md#invalidemphasis) on every instrument. A
 valid one other than 0 is
 [`Unsupported { .., Emphasis }`](errors.md#unsupported) where the
-instrument has none, and **for now none has it**
-(`Instrument::supports(Capability::Emphasis)` tells):
+instrument has none (`Instrument::supports(Capability::Emphasis)` tells):
 
+- The [guitar](instruments/guitar.md#emphasis) has it.
 - To come, each fitted on its own ([roadmap](roadmap.md#later-versions)):
-  the piano, the guitar, the harp, the flute, the clarinet and the voice.
+  the piano, the harp, the flute, the clarinet and the voice.
 - Never: the harpsichord and the organ, whose sound hardly depends on how
   hard a key is pressed; the plain tone, which has no player; and the
   claves and the metronome, whose hits have a

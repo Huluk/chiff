@@ -1,0 +1,74 @@
+# tune-guitar
+
+The guitar's recipe: chiff's archtop, flat-top and classical guitar tuned to
+recordings.
+
+Level: **fitted with throwaway scripts, then smoothed and rounded by hand.**
+The constants in `crates/chiff/src/instrument/guitar/kinds.rs` come from
+the notes this recipe measures; it measures chiff's own notes in the same
+way and compares the two. It writes nothing into chiff.
+
+## Data
+
+| corpus | used for | licence |
+|---|---|---|
+| `meta-steel-guitar` | flat-top; emphasis | CC0 |
+| `shinyguitar` | archtop; how strings are let go | CC0 |
+| `meta-nylon-guitar` | classical | CC0 |
+| `iowa-guitar` | classical: losses, body | free, no restrictions |
+
+Read off by hand, without a manifest: the lowest resonances of 63 classical
+guitars (Robert Mores' archive, CC BY 4.0), the timing of strums (GuitarSet,
+CC BY 4.0; NoiseCollector, CC BY 3.0). See `CREDITS.md`.
+
+## Stages
+
+```sh
+cargo run -p tune-guitar --release -- fetch     # into the cache
+cargo run -p tune-guitar --release -- measure
+cargo run -p tune-guitar --release -- check     # chiff against the recordings
+cargo run -p tune-guitar --release -- emit --refit   # notes.tsv
+```
+
+For listening, and for a table of chiff's own partials:
+
+```sh
+cargo run -p tune-guitar --release -- play out.wav arch_top 52:1500 \
+    40+47+52+55+59+64:3000:0.5:7 52:800/2000
+cargo run -p tune-guitar --release -- chiff flat_top pick 0
+```
+
+A stroke is `keys:ms[:emphasis[:seed[:up]]]`; `800/2000` lets go after
+800 of 2000 ms.
+
+## Method
+
+- `chiff_tune::measure::plucked` takes each note's partials: level at twelve
+  times, and a fall in two parts.
+- Levels are explained as pluck place, string and body together, robustly,
+  with one gain per note; partials below the noise count as "at most".
+- Losses are one curve over frequency per string, rising by 3 % a fret.
+- The body's lowest resonances are then set by hand, less prominent than
+  measured, so that neighbouring notes stay alike (`chiff-tune verify
+  guitar`).
+
+## How close it comes
+
+Mean error on notes held back from the fit of strings and body, each note
+levelled first; the bodies' lowest resonances and the emphasis were set
+with all notes in sight. "Before" is chiff's guitar of revision 1.
+
+| kind | levels, before | now | losses, before | now |
+|---|---|---|---|---|
+| flat-top | 9.3 dB | 7.5 dB | 0.96 octaves | 0.62 octaves |
+| archtop | 17.2 dB | 11.0 dB | 1.05 octaves | 0.69 octaves |
+| classical | 8.6 dB | 7.5 dB | 1.29 octaves | 0.49 octaves |
+
+## Where chiff differs
+
+- The archtop's fundamentals below 140 Hz are far stronger than recorded:
+  without them low notes are heard an octave high. Its top strings are
+  duller than recorded above 4 kHz.
+- Emphasis is milder than from the softest to the loudest layer of the
+  steel-string guitar, and taken over for nylon.
+- The thumb's strum is a guess.

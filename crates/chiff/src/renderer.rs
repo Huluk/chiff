@@ -2,7 +2,7 @@ use core::fmt;
 
 use crate::error::DataSet;
 use crate::error::Error;
-use crate::instrument::{Capability, Flute, Instrument, OrganTouch};
+use crate::instrument::{Capability, Flute, Guitar, Instrument, OrganTouch};
 use crate::instrument::{
     OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
     plain_tone, voice,
@@ -108,6 +108,10 @@ impl Renderer {
         self.sample_rate
     }
 
+    pub(crate) fn scratch(&mut self) -> &mut Scratch {
+        &mut self.scratch
+    }
+
     /// The work buffer loudness is measured in.
     pub(crate) fn weighted(&mut self) -> &mut Vec<f64> {
         &mut self.scratch.values
@@ -209,15 +213,8 @@ impl Renderer {
                 }
                 Instrument::Guitar(ref instrument) => {
                     self.check_note(note)?;
-                    Ok(guitar::render_note(
-                        instrument,
-                        note.hz,
-                        note.length,
-                        note.seed,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
+                    let alone = guitar_note(instrument, note);
+                    Ok(alone.render(note.length, self.sample_rate, &mut self.scratch, out))
                 }
                 Instrument::Harpsichord(_) => {
                     self.check_note(note)?;
@@ -335,11 +332,8 @@ impl Renderer {
                     let starts = self.check_chord(chord)?;
                     Ok(guitar::render_chord(
                         instrument,
-                        &chord.hz,
+                        chord,
                         &starts,
-                        chord.accent.as_ref().map(|a| (a.index, a.boost_db)),
-                        chord.length,
-                        chord.seed,
                         self.sample_rate,
                         &mut self.scratch,
                         out,
@@ -359,6 +353,11 @@ impl Renderer {
             Sound::Release(note) => {
                 self.check_release(note)?;
                 let render = match note.instrument {
+                    Instrument::Guitar(ref instrument) => {
+                        let alone = guitar_note(instrument, note);
+                        let rate = self.sample_rate;
+                        return Ok(alone.let_go(note.length, rate, &mut self.scratch, out));
+                    }
                     Instrument::Piano(_) => piano::release::render,
                     _ => harpsichord::release::render,
                 };
@@ -536,9 +535,13 @@ impl Renderer {
         }
         check_emphases(&chord.instrument, &chord.emphasis, notes)?;
         let offsets = match &chord.spread {
-            Spread::Natural => {
-                Chord::natural_offsets(&chord.instrument, &chord.hz, chord.direction, chord.seed)?
-            }
+            Spread::Natural => Chord::natural_offsets(
+                &chord.instrument,
+                &chord.hz,
+                chord.direction,
+                &chord.emphasis,
+                chord.seed,
+            )?,
             Spread::Offsets(offsets) if offsets.len() != notes => {
                 return Err(Error::InvalidSpread { at: None });
             }
@@ -577,9 +580,8 @@ impl Renderer {
             // From 1 Hz, with its first string's first partial below 0.45
             // of the sample rate.
             Instrument::Harpsichord(_) => harpsichord::renders(hz, self.sample_rate),
-            // From 1 Hz, below 0.45 of the rate it renders at, with its
-            // string's first partial kept.
-            Instrument::Guitar(guitar) => guitar::renders(guitar, hz, self.sample_rate),
+            // From 1 Hz, below 0.45 of the rate it renders at.
+            Instrument::Guitar(_) => below(guitar::pitch_limit(self.sample_rate)),
             // Below half the sample rate.
             Instrument::Flute(_) => below(half_rate),
             // Below half the sample rate.
@@ -702,6 +704,15 @@ impl Renderer {
             }
             _ => check_emphasis(&note.instrument, note.emphasis),
         }
+    }
+}
+
+fn guitar_note<'a>(guitar: &'a Guitar, note: &Note) -> guitar::Alone<'a> {
+    guitar::Alone {
+        guitar,
+        hz: note.hz,
+        emphasis: note.emphasis,
+        seed: note.seed,
     }
 }
 
@@ -1276,8 +1287,12 @@ mod tests {
                     "{instrument:?} {emphasis}"
                 );
             }
-            assert!(!instrument.supports(Capability::Emphasis));
             for emphasis in [-1.0, 0.5, 1.0] {
+                if instrument.supports(Capability::Emphasis) {
+                    let sound = Sound::Note(note.clone().emphasis(emphasis));
+                    assert_ne!(renderer.render(&sound).unwrap(), plain, "{instrument:?}");
+                    continue;
+                }
                 assert_eq!(
                     renderer.render(&Sound::Note(note.clone().emphasis(emphasis))),
                     Err(unsupported(&instrument, Capability::Emphasis)),
@@ -1313,10 +1328,12 @@ mod tests {
                     "{instrument:?} {emphasis:?}"
                 );
             }
-            assert_eq!(
-                render(&[0.0, 0.0, 0.5]),
-                Err(unsupported(&instrument, Capability::Emphasis))
-            );
+            let one = render(&[0.0, 0.0, 0.5]);
+            if instrument.supports(Capability::Emphasis) {
+                assert_ne!(one.unwrap(), plain, "{instrument:?}");
+            } else {
+                assert_eq!(one, Err(unsupported(&instrument, Capability::Emphasis)));
+            }
         }
     }
 }

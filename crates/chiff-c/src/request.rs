@@ -10,7 +10,7 @@
 
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarStrings, Harp, Harpsichord, Hit, Instrument, Join,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
     Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PlainTone,
     Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel,
     VowelFormants, VowelSet,
@@ -331,17 +331,18 @@ enum OrganTouchJson {
 #[serde(deny_unknown_fields)]
 struct GuitarJson {
     #[serde(default)]
-    strings: GuitarStringsJson,
+    kind: GuitarKindJson,
     #[serde(default)]
     attack: Option<GuitarAttackJson>,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
-enum GuitarStringsJson {
+enum GuitarKindJson {
+    ArchTop,
     #[default]
-    Steel,
-    Nylon,
+    FlatTop,
+    Classical,
 }
 
 #[derive(Deserialize)]
@@ -580,9 +581,10 @@ impl From<InstrumentJson> for Instrument {
                 Instrument::Harpsichord(Harpsichord::default())
             }
             InstrumentJson::Guitar(guitar) => {
-                let mut built = Guitar::default().strings(match guitar.strings {
-                    GuitarStringsJson::Steel => GuitarStrings::Steel,
-                    GuitarStringsJson::Nylon => GuitarStrings::Nylon,
+                let mut built = Guitar::default().kind(match guitar.kind {
+                    GuitarKindJson::ArchTop => GuitarKind::ArchTop,
+                    GuitarKindJson::FlatTop => GuitarKind::FlatTop,
+                    GuitarKindJson::Classical => GuitarKind::Classical,
                 });
                 if let Some(attack) = guitar.attack {
                     built = built.attack(match attack {
@@ -789,7 +791,7 @@ mod tests {
                 ),
             ),
             (
-                r#"{"chord": {"instrument": {"guitar": {"strings": "nylon",
+                r#"{"chord": {"instrument": {"guitar": {"kind": "classical",
                     "attack": "pick"}}, "hz": [110, 220], "length": 2000000,
                     "accent": {"index": 1, "boost_db": 3.5}, "direction": "falling",
                     "spread": {"offsets": [10000, 0]}, "emphasis": [-0.25, 1], "seed": 3}}"#,
@@ -797,7 +799,7 @@ mod tests {
                     Chord::new(
                         Instrument::Guitar(
                             Guitar::default()
-                                .strings(GuitarStrings::Nylon)
+                                .kind(GuitarKind::Classical)
                                 .attack(GuitarAttack::Pick),
                         ),
                         vec![110.0, 220.0],
@@ -883,13 +885,13 @@ mod tests {
                 )),
             ),
             (
-                r#"{"chord": {"instrument": {"guitar": {"strings": "steel",
+                r#"{"chord": {"instrument": {"guitar": {"kind": "arch_top",
                     "attack": "finger"}}, "hz": [440], "length": 1, "accent": null,
                     "direction": "rising", "spread": "natural"}}"#,
                 Sound::Chord(Chord::new(
                     Instrument::Guitar(
                         Guitar::default()
-                            .strings(GuitarStrings::Steel)
+                            .kind(GuitarKind::ArchTop)
                             .attack(GuitarAttack::Finger),
                     ),
                     vec![440.0],
@@ -994,7 +996,7 @@ mod tests {
                 Chord::new(
                     Instrument::Guitar(
                         Guitar::default()
-                            .strings(GuitarStrings::Nylon)
+                            .kind(GuitarKind::Classical)
                             .attack(GuitarAttack::Finger),
                     ),
                     vec![98.0, 146.83, 196.0],

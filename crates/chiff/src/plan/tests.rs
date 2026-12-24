@@ -1,5 +1,5 @@
 use crate::instrument::harpsichord;
-use crate::plan::rules::MIN_CLIP;
+use crate::plan::rules::{MIN_CLIP, coda};
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
@@ -390,7 +390,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-guitar_steel-r1-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_flat_top-r2-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -456,7 +456,7 @@ fn fades_the_part_out() {
     let plan = session().plan(&cut).unwrap();
     assert_eq!(
         (plan.placements()[0].count, plan.clips()[0].samples()),
-        (96_000, samples_for(ms(2080), 24_000) as usize * 2)
+        (96_000, samples_for(ms(2200), 48_000) as usize)
     );
     let tone = Instrument::PlainTone(PlainTone::default());
     let long = Track::new(tone, Style::Melody, vec![note(69, 0, 5000)]).fade_out_at(ms(0));
@@ -1006,8 +1006,7 @@ fn starts_at_a_rising_zero_crossing() {
 }
 
 /// Two renders of one id agree, bit for bit, up to where the shorter's
-/// coda begins: its last 80 ms, from the shortest a clip is rendered
-/// for on. Not on the plain tone and the clarinet, whose level is
+/// coda begins, from the shortest a clip is rendered for on. Not on the plain tone and the clarinet, whose level is
 /// measured over the whole render.
 #[test]
 fn renders_of_an_id_agree_up_to_the_shorter_coda() {
@@ -1020,7 +1019,7 @@ fn renders_of_an_id_agree_up_to_the_shorter_coda() {
         (Instrument::Harp(Harp::default()), Onset::Natural),
         (guitar(), Onset::Natural),
         (
-            Instrument::Guitar(Guitar::default().strings(crate::GuitarStrings::Nylon)),
+            Instrument::Guitar(Guitar::default().kind(crate::GuitarKind::Classical)),
             Onset::Natural,
         ),
         (
@@ -1052,7 +1051,8 @@ fn renders_of_an_id_agree_up_to_the_shorter_coda() {
             for sound in sounds {
                 let mut render = |length| renderer.render(&sound(length)).unwrap().samples;
                 let (a, b) = (render(shortest), render(1_600));
-                let shared = samples_for(ms(shortest - 80), rate) as usize;
+                let coda = coda(instrument.kind()).0 / 1000;
+                let shared = samples_for(ms(shortest - coda), rate) as usize;
                 assert_eq!(
                     a[..shared],
                     b[..shared],
@@ -1455,13 +1455,32 @@ fn keeps_releases_within_the_track_and_the_longest_clip() {
     }
 }
 
+/// A strum rings out by its release; one struck into it ends it, whatever
+/// its notes.
+#[test]
+fn releases_a_strum_unless_the_next_follows() {
+    let events = vec![
+        Event::Chord(chord(&[60, 64, 67], 0, 500)),
+        Event::Chord(chord(&[59, 62, 67], 500, 500)),
+        Event::Chord(chord(&[60, 64, 67], 1200, 500)),
+    ];
+    let track = Track::new(guitar(), Style::Strums, events).note_end(NoteEnd::Release);
+    let plan = session().plan(&track).unwrap();
+    let releases: Vec<_> = plan
+        .placements()
+        .iter()
+        .filter(|p| p.release)
+        .map(|p| (p.at, p.count))
+        .collect();
+    assert_eq!(releases, [(48_000, 9_600), (81_600, 19_200)]);
+}
+
 /// The option changes nothing on an instrument without a release.
 #[test]
 fn keeps_the_fade_where_there_is_no_release() {
     for instrument in [
         Instrument::PlainTone(PlainTone::default()),
         Instrument::Harp(Harp::default()),
-        guitar(),
         Instrument::Flute(Flute::default()),
         Instrument::Clarinet(Clarinet::default()),
         Instrument::Organ(Organ::default()),
@@ -1989,12 +2008,12 @@ fn ids_an_emphasis_only_where_there_is_one() {
     let hz = vec![220.0, 440.0];
     let id = |sound| Clip::new(sound, 48_000).id().to_string();
     let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
-    let plain = "k1-guitar_steel-r1-48000-n-407b800000000000-s0";
+    let plain = "k1-guitar_flat_top-r2-48000-n-407b800000000000-s0";
     assert_eq!(id(Sound::Note(note(0.0))), plain);
     assert_eq!(id(Sound::Note(note(-0.0))), plain);
     assert_eq!(
         id(Sound::Note(note(0.5))),
-        "k1-guitar_steel-r1-48000-n-407b800000000000-e3fe0000000000000-s0"
+        "k1-guitar_flat_top-r2-48000-n-407b800000000000-e3fe0000000000000-s0"
     );
     let chord = |emphasis| {
         let chord = Chord::new(guitar(), hz.clone(), ms(500));
@@ -2040,18 +2059,14 @@ fn refuses_an_emphasis_at_its_event() {
             Error::InvalidEmphasis { at: Some(0) }
         );
     }
-    assert_eq!(
-        single(bad(vec![0.0, 0.5])),
-        unsupported(InstrumentKind::Guitar)
-    );
     for style in [Style::Melody, Style::Strums, Style::Harmony(Lead::Highest)] {
         assert_eq!(
             refused(guitar(), style.clone(), played(-2.0)),
             Error::InvalidEmphasis { at: Some(1) }
         );
         assert_eq!(
-            refused(guitar(), style, played(1.0)),
-            unsupported(InstrumentKind::Guitar)
+            refused(Instrument::Harp(Harp::default()), style, played(1.0)),
+            unsupported(InstrumentKind::Harp)
         );
     }
     assert_eq!(

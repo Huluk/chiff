@@ -13,6 +13,8 @@
 //!   harmonics, attack and build-up (from Tontreffer's
 //!   `tool/sound/measure.dart`);
 //! - [`notes`]: held notes cut from singing, each measured;
+//! - [`plucked`]: plucked strings left to ring: where their partials lie and
+//!   how each dies away (not from the Dart);
 //! - [`release`]: strings let go, how fast they are damped and the noise of
 //!   the mechanism (not from the Dart).
 
@@ -20,6 +22,7 @@ pub mod audio;
 pub mod held;
 pub mod notes;
 pub mod pitch;
+pub mod plucked;
 pub mod release;
 pub mod spectrum;
 

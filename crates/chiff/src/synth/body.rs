@@ -58,6 +58,27 @@ impl Soundboard {
         }
     }
 
+    /// A board of `resonators` next to the direct path, with nothing to shape
+    /// what it radiates.
+    pub(crate) fn of(sample_rate: u32, resonators: Vec<Biquad>) -> Soundboard {
+        Soundboard {
+            sample_rate,
+            resonators,
+            filters: Vec::new(),
+        }
+    }
+
+    /// The last two outputs of each resonator driven by `force` from
+    /// silence.
+    pub(crate) fn states_after(&self, force: &[f64]) -> Vec<(f64, f64)> {
+        let state = |r: &Biquad| {
+            force.iter().fold((0.0, 0.0), |(last, before), &x| {
+                (r.b0 * x - r.a1 * last - r.a2 * before, last)
+            })
+        };
+        self.resonators.iter().map(state).collect()
+    }
+
     /// Magnitude of the response at `hz`.
     pub(crate) fn gain_at(&self, hz: f64) -> f64 {
         let mut gain = self.resonance_at(hz);

@@ -6,9 +6,9 @@ use crate::fixtures::{BIT_EXACT, double, fields, int, libm_matches, sound_miss};
 use crate::plan::mix::{self, span};
 use crate::plan::rules::as_timed;
 use crate::{
-    Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarStrings, Hand,
-    Harp, Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session,
-    Skip, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarKind, Hand, Harp,
+    Harpsichord, Instrument, InstrumentKind, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan,
+    Session, Skip, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -71,8 +71,9 @@ fn mix(session: &Session, plan: &Plan) -> Vec<f32> {
     )
 }
 
-/// Bit for bit against Tontreffer on the fixtures' platform: strums whole,
-/// notes and chords before their release fade.
+/// Bit for bit against Tontreffer on the fixtures' platform: notes and
+/// chords before their release fade; on the guitar, whose sound is
+/// chiff's own, the plan alone.
 #[test]
 fn plans_and_mixes_as_tontreffer() {
     let mut lines = fields(PLANNER).peekable();
@@ -95,11 +96,11 @@ fn plans_and_mixes_as_tontreffer() {
         let last = body.last().unwrap();
         let (session, track) = match head[0] {
             "strum" => {
-                let strings = match head[4] {
-                    "steel" => GuitarStrings::Steel,
-                    _ => GuitarStrings::Nylon,
+                let kind = match head[4] {
+                    "steel" => GuitarKind::FlatTop,
+                    _ => GuitarKind::Classical,
                 };
-                let mut guitar = Guitar::default().strings(strings);
+                let mut guitar = Guitar::default().kind(kind);
                 match head[5] {
                     "pick" => guitar = guitar.attack(GuitarAttack::Pick),
                     "finger" => guitar = guitar.attack(GuitarAttack::Finger),
@@ -183,7 +184,7 @@ fn plans_and_mixes_as_tontreffer() {
             assert!(gains.zip(want).all(|(g, w)| libm_matches(g, w)), "{name}");
         }
         cases += 1;
-        if !BIT_EXACT {
+        if !BIT_EXACT || track.instrument.kind() == InstrumentKind::Guitar {
             continue;
         }
         let mixed = match plan.clips()[0].sound() {
@@ -499,7 +500,9 @@ fn plans_harmony_as_tontreffer() {
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
             .a4(double(head[3]));
-        let plan = session.plan(&harmony_track(&head, &body)).unwrap();
+        let track = harmony_track(&head, &body);
+        let own = track.instrument.kind() == InstrumentKind::Guitar;
+        let plan = session.plan(&track).unwrap();
         let ends = body.iter().find(|l| l[0] == "ends").unwrap();
         assert_eq!(plan.samples(), int(ends[1]) as u64, "{name}: length");
         assert_layers(&name, &plan, &body, "hlayer");
@@ -512,7 +515,9 @@ fn plans_harmony_as_tontreffer() {
                             == layer_in(&body, "hlayer", clip)
                 })
                 .unwrap();
-            assert_eq!(clip.samples(), int(want[3]) as usize, "{name}: clip length");
+            if !own {
+                assert_eq!(clip.samples(), int(want[3]) as usize, "{name}: clip length");
+            }
         }
         let key = |at: u64, layer: (u64, u64), count: usize| (at, layer, count);
         let mut want: Vec<_> = body
@@ -552,7 +557,7 @@ fn plans_harmony_as_tontreffer() {
             );
         }
         cases += 1;
-        if !BIT_EXACT {
+        if !BIT_EXACT || own {
             continue;
         }
         let mix_line = body.iter().find(|l| l[0] == "mix").unwrap();
