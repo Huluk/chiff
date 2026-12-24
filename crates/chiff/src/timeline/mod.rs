@@ -15,7 +15,7 @@ use part::Source;
 use crate::error::Error;
 use crate::plan::check_gain;
 use crate::renderer::Renderer;
-use crate::signal::from_db;
+use crate::signal::{from_db, peak_of};
 use crate::time::{Micros, sample_at};
 
 const _: () = {
@@ -25,9 +25,12 @@ const _: () = {
     send_sync::<Mixer>();
 };
 
+/// Samples [`Timeline::peak`] mixes at once.
+const PEAK_BLOCK: usize = 4096;
+
 /// A whole piece: its [`Part`]s on one time axis from 0, at one sample
-/// rate, mono. It holds no samples of its own and mixes nothing; a
-/// [`Mixer`] reads it, a block at a time.
+/// rate, mono. It holds no samples of its own; a [`Mixer`] reads it, a
+/// block at a time.
 ///
 /// Where its sum goes above 0.89 (−1 dBFS) it is held there, unless
 /// [`Timeline::unlimited`]: the gain falls to what the loudest sample of
@@ -184,5 +187,22 @@ impl Timeline {
     /// threads at once.
     pub fn mixer(&self) -> Mixer {
         Mixer::new(self)
+    }
+
+    /// The largest absolute sample a [`Timeline::mixer`] gives from 0 to the
+    /// end, 0 without samples: after the peak limit, or for an
+    /// [`Timeline::unlimited`] timeline of the plain sum, which may be above
+    /// 1. It mixes the whole piece, block by block, and keeps none of it.
+    pub fn peak(&self) -> f32 {
+        let mut mixer = self.mixer();
+        let mut block = [0.0f32; PEAK_BLOCK];
+        let mut peak = 0f64;
+        loop {
+            let count = mixer.fill(&mut block);
+            if count == 0 {
+                return peak as f32;
+            }
+            peak = peak.max(peak_of(&block[..count]));
+        }
     }
 }

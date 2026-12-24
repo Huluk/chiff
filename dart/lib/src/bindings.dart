@@ -177,6 +177,12 @@ external int chiff_timeline_samples(Pointer<NativeTimeline> timeline);
 @Native<Uint64 Function(Pointer<NativeTimeline>, Int64)>()
 external int chiff_timeline_sample_at(Pointer<NativeTimeline> timeline, int at);
 
+@Native<Int Function(Pointer<NativeTimeline>, Pointer<Float>)>()
+external int chiff_timeline_peak(
+  Pointer<NativeTimeline> timeline,
+  Pointer<Float> peak,
+);
+
 @Native<Void Function(Pointer<NativeTimeline>)>()
 external void chiff_timeline_free(Pointer<NativeTimeline> timeline);
 

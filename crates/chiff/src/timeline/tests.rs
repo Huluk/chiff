@@ -240,6 +240,41 @@ fn gives_the_same_in_any_blocks_from_any_start() {
 }
 
 #[test]
+fn measures_the_peak_a_mixer_gives() {
+    let limited = piece();
+    let free = limited.clone().unlimited();
+    for timeline in [&limited, &free] {
+        assert_eq!(f64::from(timeline.peak()), peak(&whole(timeline)));
+    }
+    assert!(limited.peak() <= 0.89 && free.peak() > 0.89);
+}
+
+#[test]
+fn measures_the_peak_of_any_sum() {
+    let of = |parts: &[(usize, &[f32])]| {
+        let mut timeline = Timeline::new(RATE).unwrap().unlimited();
+        for (at, samples) in parts {
+            let start = Micros((at * 1_000_000 / RATE as usize) as i64);
+            assert_eq!(timeline.sample_at(start), *at as u64);
+            let part = Part::audio(*samples, RATE).unwrap();
+            timeline.add(part.at(start)).unwrap();
+        }
+        timeline.peak()
+    };
+    assert_eq!(of(&[]), 0.0);
+    assert_eq!(of(&[(0, &[])]), 0.0);
+    assert_eq!(of(&[(0, &[0.75, 0.5]), (0, &[0.75, -0.5])]), 1.5);
+    assert_eq!(of(&[(0, &[0.25, -0.75, 0.5])]), 0.75);
+    // The last sample, of a block filled in part and of one just full.
+    for samples in [PEAK_BLOCK + 48, 2 * PEAK_BLOCK] {
+        let mut late = vec![0.125; samples];
+        late[samples - 1] = -0.5;
+        assert_eq!(of(&[(0, &late)]), 0.5);
+    }
+    assert_eq!(of(&[(0, &[0.125]), (2 * 48_000, &[0.25])]), 0.25);
+}
+
+#[test]
 fn is_silent_past_its_end() {
     let mut timeline = Timeline::new(RATE).unwrap();
     assert_eq!(timeline.samples(), 0);

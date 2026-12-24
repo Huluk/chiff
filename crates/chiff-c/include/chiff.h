@@ -285,6 +285,14 @@ uint64_t chiff_timeline_samples(const ChiffTimeline *timeline);
  * to; 0 for a time before 0 and for NULL. */
 uint64_t chiff_timeline_sample_at(const ChiffTimeline *timeline, int64_t at);
 
+/*
+ * Puts the largest absolute sample a mixer of timeline gives, from 0 to
+ * its end, into peak: 0 for an empty timeline, and above 1 where an
+ * unlimited one goes there. Mixes the whole piece, block by block, in the
+ * calling thread. On failure peak is left as it is.
+ */
+int chiff_timeline_peak(const ChiffTimeline *timeline, float *peak);
+
 /* Frees a timeline; nothing for NULL. Its mixers stay. */
 void chiff_timeline_free(ChiffTimeline *timeline);
 
