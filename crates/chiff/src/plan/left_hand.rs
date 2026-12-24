@@ -112,6 +112,9 @@ impl Figure {
 /// bars give the same left hand. A harp and a harpsichord roll their chords,
 /// from the lowest note on.
 ///
+/// One key is taken for the whole track. Where a song changes key, pass the
+/// part in each key as a track of its own, with its bars.
+///
 /// A track comes back as it is on another instrument, in another style,
 /// where a note is already of the lower hand, where the planner refuses its
 /// times, and where the bars are not as [`Bars`] says or hold no note.

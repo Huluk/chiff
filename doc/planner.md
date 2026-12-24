@@ -529,7 +529,8 @@ each chord, and how often one follows another. Its tables are counted from
 alone, it finds the composer's chord in 44 % of the bars or halves (always the
 tonic: 32 %). Much of the rest is taste, as many chords go with a melody: its
 own hold as much of the melody's time, 83 %, as the composers' do.
-It does not follow a change of key.
+One key is taken for the whole track. Where a song changes key, pass the part in
+each key as a track of its own, with its bars; each then ends on a held chord.
 
 **Figures**, among the common ones of the left hands there: `Broken`, root,
 fifth, octave (or seventh) and tenth and back, a note for each part of a

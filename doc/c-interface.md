@@ -418,6 +418,8 @@ track as `split_hands` returns it ([hands](planner.md#hands)),
 last where the last one ends, `beats` and `division` are those of `Bars`, and
 without a `figure` it is the instrument's `Figure::usual`.
 Bars it cannot use are no error; the track then stays as written.
+One key is taken for the whole track: where a song changes key, pass the part in
+each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a left hand that track is silent.
 `"expression": "improvised"` plans the track, with that left hand, as
