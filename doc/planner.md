@@ -535,11 +535,13 @@ It does not follow a change of key.
 fifth, octave (or seventh) and tenth and back, a note for each part of a
 beat, ringing on until the chord changes, as under a pedal; `BassAndChords`,
 the root on the first beat and the chord on the others; `Held`, a triad
-struck at once. `Hymn` is described below. The last chord is always held. The lowest roots lie from D2
+struck at once. `Hymn` and
+`MovingBass` are described below. The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
 
-`Figure::usual(&instrument)` is `Hymn` for the organ, `Broken` for the others.
+`Figure::usual(&instrument)` is `Hymn` for the organ, `MovingBass` for the
+harpsichord and `Broken` for the piano and the harp.
 The instruments play the figures in their own ways, by judgement too: on the
 organ, whose notes do not fade, a broken chord does not ring on and the bass
 of `BassAndChords` lasts one beat; the harp rolls its chords, 28 ms from one
@@ -558,6 +560,19 @@ notes over the root would in 13. As many chords as in the hymns, 7 of 10, are
 over their roots, the first and the last nearly always. On the organ a tenor
 or an alto that stays is held on. The voices sound alike, each 8 dB under the
 melody.
+
+**Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of
+100 places in nine harpsichord pieces looked at: a note a beat, two on the last
+beat of a bar and before the last chord, in a compound metre one for each
+division. The likeliest line is searched: how likely a note is depends on its
+place in the chord, the key and the register, and on how the line comes to it,
+by step or leap, onward or back. The amounts are fitted to 23 of 52 harpsichord
+pieces of the [Mutopia Project](../CREDITS.md) (CC0, no fugues). In the other
+29, given the chord and the line before, the likeliest key is the composer's in
+36 of 100 notes, of 32 keys; the nearest root in 24. Two amounts, for going back
+and for stepping on, are set lower than fitted, as the likeliest line of all
+otherwise steps twice as often as the pieces do. It rests where the melody goes
+too low for it.
 
 ### Expression
 

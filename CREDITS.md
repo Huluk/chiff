@@ -67,6 +67,10 @@ Recordings and scores that values in chiff were fitted to.
   tenor and the alto move, fitted in chiff to the hymns of the Open Hymnal
   Project, Brian J. Dumont, public domain, <http://openhymnal.org/>, as
   copied at <https://github.com/mzealey/openhymnal>.
+- Moving bass (`crates/chiff/src/plan/bass.rs`): how a left hand moves on the
+  harpsichord, fitted in chiff to pieces by C. P. E. and J. S. Bach, Froberger,
+  Handel, Haydn, Rameau and D. Scarlatti as typeset by the volunteers of the
+  Mutopia Project, CC0, <https://www.mutopiaproject.org>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
   louder a melody's high notes are, the rise and fall of its phrases and the
   level of the lower hand, set in chiff after the key strengths of the

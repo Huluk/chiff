@@ -5,9 +5,11 @@
 //! counted from the songs of the OpenScore Lieder Corpus (see `CREDITS.md`):
 //! which notes singers sing over which chord, and which chord follows
 //! which. The figures are common ones of the left hands there, but for that
-//! of a hymn, whose voices are led in `voices.rs`.
+//! of a hymn, whose voices are led in `voices.rs`, and the bass line that moves, of
+//! `bass.rs`.
 
 use crate::instrument::{Instrument, InstrumentKind};
+use crate::plan::bass::{Place, Tonality, line};
 use crate::plan::hands::{Strike, strikes_of};
 use crate::plan::harmony::level_under_lead;
 use crate::plan::track::{Event, Hand, Lead, Pitch, Style, Track, TrackNote};
@@ -78,14 +80,18 @@ pub enum Figure {
     /// chord changes and led to the next by small steps. An organ's bass is
     /// the pedal's.
     Hymn,
+    /// A bass line alone, a note a beat and two on the last beat of a bar
+    /// and before the last chord, in a compound metre one for each division.
+    MovingBass,
 }
 
 impl Figure {
     /// The figure that suits `instrument`: a hymn on the organ, whose notes
-    /// do not fade, else a broken chord.
+    /// do not fade, a moving bass on the harpsichord, else a broken chord.
     pub fn usual(instrument: &Instrument) -> Figure {
         match instrument.kind() {
             InstrumentKind::Organ => Figure::Hymn,
+            InstrumentKind::Harpsichord => Figure::MovingBass,
             _ => Figure::Broken,
         }
     }
@@ -332,9 +338,13 @@ fn left_hand(track: &Track, bars: &Bars, figure: Figure) -> Option<Vec<TrackNote
         melody.extend(strikes_of(event)?);
     }
     let spans = spans(&melody, bars)?;
-    let chords = chords(&spans);
+    let (tonality, chords) = chords(&spans);
     let touch = Touch::of(track);
     let mut notes = Vec::new();
+    if figure == Figure::MovingBass {
+        let played = &spans[..spans.len() - 1];
+        move_bass(played, &chords, tonality, bars, &mut notes);
+    }
     let voices = match figure {
         Figure::Hymn => lead(&chords, &lowest_melody(&spans)),
         _ => vec![None; spans.len()],
@@ -346,7 +356,11 @@ fn left_hand(track: &Track, bars: &Bars, figure: Figure) -> Option<Vec<TrackNote
             continue;
         }
         // The last chord is struck and held.
-        let figure = if i == last { Figure::Held } else { figure };
+        let figure = match figure {
+            _ if i == last => Figure::Held,
+            Figure::MovingBass => continue,
+            figure => figure,
+        };
         play(
             span,
             root,
@@ -412,6 +426,50 @@ fn lowest_melody(spans: &[Span]) -> Vec<u8> {
         lowest.push(key);
     }
     lowest
+}
+
+/// Moves a bass line through `chords` over `spans`, each note until the next.
+/// Where the melody leaves it no room anywhere, it rests.
+fn move_bass(
+    spans: &[Span],
+    chords: &[(u8, Quality)],
+    tonality: Tonality,
+    bars: &Bars,
+    notes: &mut Vec<TrackNote>,
+) {
+    let mut places = Vec::new();
+    let mut times = Vec::new();
+    let lowest = lowest_melody(spans);
+    for (i, (span, &chord)) in spans.iter().zip(chords).enumerate() {
+        let closes_bar = spans.get(i + 1).is_none_or(|next| next.first);
+        let lasts = span.end.0 - span.start.0;
+        let parts = span.beats * u32::from(bars.division);
+        for part in 0..parts {
+            let on_beat = part.is_multiple_of(u32::from(bars.division));
+            let last_beat = part + u32::from(bars.division) >= parts;
+            if !on_beat && bars.division != 3 && !(closes_bar && last_beat) {
+                continue;
+            }
+            let at = i128::from(lasts) * i128::from(part) / i128::from(parts);
+            times.push(Micros(span.start.0 + at as i64));
+            places.push(Place {
+                chord,
+                first: part == 0,
+                ceiling: lowest[i].saturating_sub(UNDER_MELODY),
+            });
+        }
+    }
+    let Some(keys) = line(&places, tonality) else {
+        return;
+    };
+    let ends = times.iter().skip(1).copied();
+    let ends = ends.chain(spans.last().map(|span| span.end));
+    for ((&start, end), key) in times.iter().zip(ends).zip(keys) {
+        if start < end {
+            let length = Micros(end.0 - start.0);
+            notes.push(TrackNote::new(Pitch::Key(key), start, length).hand(Hand::Lower));
+        }
+    }
 }
 
 /// Plays `voices` over `span`. On an instrument that sustains, a tenor or an
@@ -496,26 +554,25 @@ fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
     (!spans.is_empty()).then_some(spans)
 }
 
-/// The chord of each of `spans`, its root's pitch class and its quality: in
-/// the likeliest key, the likeliest chords.
-fn chords(spans: &[Span]) -> Vec<(u8, Quality)> {
-    let mut best = (f64::NEG_INFINITY, &MAJOR, 0);
-    for mode in [&MAJOR, &MINOR] {
+/// The likeliest key, and in it the likeliest chord of each of `spans`, its
+/// root's pitch class and its quality.
+fn chords(spans: &[Span]) -> (Tonality, Vec<(u8, Quality)>) {
+    let mut best = (f64::NEG_INFINITY, (&MAJOR, false), 0);
+    for mode in [(&MAJOR, false), (&MINOR, true)] {
         for tonic in 0..12 {
-            let (score, _) = likeliest(spans, mode, tonic, MELODY_FOR_KEY);
-            if score + mode.share > best.0 {
-                best = (score + mode.share, mode, tonic);
+            let (score, _) = likeliest(spans, mode.0, tonic, MELODY_FOR_KEY);
+            if score + mode.0.share > best.0 {
+                best = (score + mode.0.share, mode, tonic);
             }
         }
     }
-    let (_, mode, tonic) = best;
+    let (_, (mode, minor), tonic) = best;
     let (_, path) = likeliest(spans, mode, tonic, MELODY_FOR_CHORDS);
-    path.into_iter()
-        .map(|i| {
-            let (root, quality) = mode.chords[i];
-            ((root + tonic) % 12, quality)
-        })
-        .collect()
+    let chord = |i: usize| {
+        let (root, quality) = mode.chords[i];
+        ((root + tonic) % 12, quality)
+    };
+    ((tonic, minor), path.into_iter().map(chord).collect())
 }
 
 /// The likeliest chords of `mode` on `tonic` under the melody of `spans`,
@@ -577,7 +634,7 @@ fn play(
     notes: &mut Vec<TrackNote>,
 ) {
     let lowest = match figure {
-        Figure::Held | Figure::Hymn => LOWEST_CLOSE_ROOT,
+        Figure::Held | Figure::Hymn | Figure::MovingBass => LOWEST_CLOSE_ROOT,
         _ => LOWEST_ROOT,
     };
     let mut bass = lowest + (root + 12 - lowest % 12) % 12;
@@ -601,7 +658,9 @@ fn play(
         Micros(span.start.0 + share as i64)
     };
     match figure {
-        Figure::Held | Figure::Hymn => strike(span.start, span.end, &[0, third, fifth]),
+        Figure::Held | Figure::Hymn | Figure::MovingBass => {
+            strike(span.start, span.end, &[0, third, fifth]);
+        }
         Figure::BassAndChords => {
             // A single beat has its bass on its first part.
             let parts = if span.beats > 1 {
@@ -642,7 +701,7 @@ fn play(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Flute, Harp, Instrument, Organ, Piano, Session, TrackChord};
+    use crate::{Flute, Harp, Harpsichord, Instrument, Organ, Piano, Session, TrackChord};
 
     /// Notes of `keys` (0: a rest) and lengths in beats of 500 ms.
     fn melody(notes: &[(u8, i64)]) -> Track {
@@ -703,7 +762,7 @@ mod tests {
         let bars = bars(count, beats);
         let heard = track.events.iter().flat_map(|e| strikes_of(e).unwrap());
         let spans = spans(&heard.collect::<Vec<_>>(), &bars).unwrap();
-        let chords = chords(&spans).into_iter();
+        let chords = chords(&spans).1.into_iter();
         chords.map(|(root, quality)| (root, quality[1])).collect()
     }
 
@@ -833,6 +892,30 @@ mod tests {
     }
 
     #[test]
+    fn moves_the_bass_of_a_harpsichord() {
+        let harpsichord = Instrument::Harpsichord(Harpsichord::default());
+        assert_eq!(Figure::usual(&harpsichord), Figure::MovingBass);
+        let song = Track {
+            instrument: harpsichord,
+            ..twinkle()
+        };
+        let played = lower(&improvise_left_hand(song, &bars(4, 4), Figure::MovingBass));
+        // A note a beat, five in a bar, then the last chord, rolled.
+        let (line, chord) = played.split_at(played.len() - 3);
+        let in_bar: Vec<i64> = line[..5].iter().map(|n| n.1).collect();
+        assert_eq!(in_bar, [0, 500, 1000, 1500, 1750]);
+        assert_eq!(line.len(), 3 * 5 + 3);
+        assert!(line.windows(2).all(|n| n[0].1 + n[0].2 == n[1].1));
+        assert_eq!(line[0].0 % 12, 0);
+        assert_eq!([chord[0].1, chord[1].1, chord[2].1], [7000, 7018, 7036]);
+        // Three to a beat in 6/8.
+        let jig = melody(&[(76, 3), (79, 3), (72, 6)]);
+        let six = Bars::new(vec![Micros(0), Micros(3_000_000), Micros(6_000_000)], 2).division(3);
+        let played = lower(&improvise_left_hand(jig, &six, Figure::MovingBass));
+        assert_eq!(played[3].1, 1500);
+    }
+
+    #[test]
     fn rolls_the_chords_of_a_harp() {
         let harp = Instrument::Harp(Harp::default());
         assert_eq!(Figure::usual(&harp), Figure::Broken);
@@ -884,6 +967,7 @@ mod tests {
             Figure::BassAndChords,
             Figure::Held,
             Figure::Hymn,
+            Figure::MovingBass,
         ] {
             let played = improvise_left_hand(low.clone(), &bars(6, 4), figure);
             let added = lower(&played);

@@ -3,6 +3,7 @@
 //! [`crate::Timeline`].
 
 mod accent;
+mod bass;
 mod clip;
 #[cfg(test)]
 mod expected;

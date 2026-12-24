@@ -123,6 +123,7 @@ fn main() -> Res<()> {
             ("bass-and-chords", Some(Figure::BassAndChords)),
             ("held", Some(Figure::Held)),
             ("hymn", Some(Figure::Hymn)),
+            ("moving-bass", Some(Figure::MovingBass)),
         ]
         .into_iter()
         .flat_map(|version| instruments().map(|on| (on, version)))
