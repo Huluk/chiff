@@ -45,6 +45,14 @@ const HARMONY_LEVEL: f64 = 0.355;
 /// `harmonyFloor`).
 const HARMONY_FLOOR: f64 = 0.178;
 
+/// The level of a note of a chord of `count` notes that is not its lead.
+pub(crate) fn level_under_lead(count: usize) -> f64 {
+    match count {
+        0 | 1 => HARMONY_LEVEL,
+        k => HARMONY_FLOOR.max(HARMONY_LEVEL / ((k - 1) as f64).sqrt()),
+    }
+}
+
 /// The gain of block chords without a lead on the piano and the organ
 /// (Tontreffer's `blockChordGain`).
 const BLOCK_CHORD_GAIN: f64 = 2.0;
@@ -344,8 +352,7 @@ impl Rules<'_> {
         block
             * match count {
                 1 if lead => 1.0,
-                1 => HARMONY_LEVEL,
-                k => HARMONY_FLOOR.max(HARMONY_LEVEL / ((k - 1) as f64).sqrt()),
+                k => level_under_lead(k),
             }
     }
 

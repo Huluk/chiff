@@ -1,9 +1,10 @@
-//! Renders melodies on the piano alone, and with a left hand made up under
-//! them in each figure, all with an improvised expression, for listening.
+//! Renders melodies alone, and with a left hand made up under them in each
+//! figure, on the piano, the organ, the harp and the harpsichord, the piano
+//! and the harp with an improvised expression, for listening.
 //!
-//! cargo run --release -p chiff --example left_hand -- DIR
+//! cargo run --release -p chiff-organ --example left_hand -- DIR
 //!
-//! Writes MELODY-VERSION.wav (48 kHz, 32-bit float, mono) into DIR. The
+//! Writes MELODY-INSTRUMENT-VERSION.wav (48 kHz, 32-bit float, mono) into DIR. The
 //! melodies are in the public domain: Beethoven's Ode to Joy, Greensleeves
 //! and Brahms's lullaby, written here without any chord.
 
@@ -11,8 +12,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chiff::{
-    Bars, Event, Figure, Instrument, Micros, NoteEnd, Part, Piano, Pitch, Session, Style, Timeline,
-    Track, TrackNote, improvise_expression, improvise_left_hand,
+    Bars, Event, Figure, Harp, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
+    Session, Style, Timeline, Track, TrackNote, improvise_expression, improvise_left_hand,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -77,9 +78,21 @@ fn melodies() -> Vec<Melody> {
     ]
 }
 
+fn instruments() -> [(&'static str, Instrument); 4] {
+    [
+        ("piano", Instrument::Piano(Piano::default())),
+        ("organ", Instrument::Organ(Organ::default())),
+        ("harp", Instrument::Harp(Harp::default())),
+        (
+            "harpsichord",
+            Instrument::Harpsichord(Harpsichord::default()),
+        ),
+    ]
+}
+
 fn main() -> Res<()> {
     let dir = std::env::args().nth(1).ok_or("usage: left_hand DIR")?;
-    let session = Session::new(RATE)?;
+    let session = Session::new(RATE)?.with_data(chiff_organ::data());
     let mut renderer = session.renderer();
     let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
     for melody in melodies() {
@@ -104,14 +117,18 @@ fn main() -> Res<()> {
             bar += melody.bar;
         }
         let bars = Bars::new(starts, melody.beats).division(melody.division);
-        for (version, figure) in [
+        for ((name, instrument), (version, figure)) in [
             ("alone", None),
             ("broken", Some(Figure::Broken)),
             ("bass-and-chords", Some(Figure::BassAndChords)),
             ("held", Some(Figure::Held)),
-        ] {
-            let piano = Instrument::Piano(Piano::default());
-            let track = Track::new(piano, Style::Melody, events.clone())
+            ("hymn", Some(Figure::Hymn)),
+            ("moving-bass", Some(Figure::MovingBass)),
+        ]
+        .into_iter()
+        .flat_map(|version| instruments().map(|on| (on, version)))
+        {
+            let track = Track::new(instrument, Style::Melody, events.clone())
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
@@ -137,7 +154,7 @@ fn main() -> Res<()> {
                 bits_per_sample: 32,
                 sample_format: hound::SampleFormat::Float,
             };
-            let path = format!("{dir}/{}-{version}.wav", melody.name);
+            let path = format!("{dir}/{}-{name}-{version}.wav", melody.name);
             let mut wav = hound::WavWriter::create(path, spec)?;
             for sample in out {
                 wav.write_sample(sample)?;

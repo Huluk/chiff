@@ -3,6 +3,7 @@
 //! [`crate::Timeline`].
 
 mod accent;
+mod bass;
 mod clip;
 #[cfg(test)]
 mod expected;
@@ -20,6 +21,7 @@ mod session;
 mod tests;
 mod track;
 mod tuning;
+mod voices;
 
 use core::ops::Range;
 

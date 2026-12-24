@@ -13,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::instrument::Capability;
+use crate::instrument::{Capability, InstrumentKind};
 use crate::plan::harmony::{CHORD_SPREAD, PHRASE_GAP};
 use crate::plan::rules::{as_timed, key_of, sound_seed};
 use crate::plan::track::{Event, Hand, Lead, Pitch, Style, Track};
@@ -299,16 +299,22 @@ fn emphasis(db: f64, own: f64) -> f64 {
 ///
 /// The same track gives the same result; its [`Track::seed`] varies the
 /// levels a little. Applied twice, it is added twice. Tracks of other
-/// styles come back as they are, as do those with a start, a length or a
-/// tempo factor the planner refuses; other fields it refuses are left for
-/// it to refuse. An organ or a harpsichord gets the gains too, though its
-/// player could not play them. See `doc/planner.md`.
+/// styles come back as they are, as do those of an organ or a harpsichord,
+/// whose keys sound as loud however they are struck, and those with a start,
+/// a length or a tempo factor the planner refuses; other fields it refuses
+/// are left for it to refuse. See `doc/planner.md`.
 pub fn improvise_expression(track: Track) -> Track {
     express(&track).unwrap_or(track)
 }
 
 /// `track` with an expression, if it is one to have it.
 fn express(track: &Track) -> Option<Track> {
+    if matches!(
+        track.instrument.kind(),
+        InstrumentKind::Organ | InstrumentKind::Harpsichord
+    ) {
+        return None;
+    }
     let emphasised = track.instrument.supports(Capability::Emphasis);
     let (lead, timed): (bool, &dyn Fn(Micros) -> Micros) = match &track.style {
         Style::Melody => (true, &|own| own),
@@ -460,7 +466,8 @@ mod tests {
     use super::*;
 
     use crate::{
-        Flute, Harpsichord, Instrument, Piano, Session, Singer, TrackChord, TrackNote, Voice,
+        Flute, Harp, Harpsichord, Instrument, Organ, Piano, Session, Singer, TrackChord, TrackNote,
+        Voice,
     };
 
     const GAP: Micros = PHRASE_GAP;
@@ -694,7 +701,7 @@ mod tests {
         for instrument in [
             Instrument::Voice(Voice::new(Singer::female())),
             Instrument::Flute(Flute::default()),
-            Instrument::Harpsichord(Harpsichord::default()),
+            Instrument::Harp(Harp::default()),
         ] {
             let notes = [69, 71, 72, 71].into_iter().zip(0..);
             let notes = notes.map(|(key, i)| TrackNote::new(Pitch::Key(key), ms(i * 400), ms(400)));
@@ -726,6 +733,15 @@ mod tests {
             of(harmony.clone(), vec![note(0, 100).gain_db(48.1)]),
             of(harmony.clone(), vec![note(0, 100).gain_db(f64::INFINITY)]),
         ] {
+            assert_eq!(improvise_expression(track.clone()), track);
+        }
+        for instrument in [
+            Instrument::Organ(Organ::default()),
+            Instrument::Harpsichord(Harpsichord::default()),
+        ] {
+            let mut track = of(Style::Melody, vec![note(0, 100), note(100, 100)]);
+            assert_ne!(improvise_expression(track.clone()), track);
+            track.instrument = instrument;
             assert_eq!(improvise_expression(track.clone()), track);
         }
         let last = of(harmony, vec![note(0, i64::MAX), note(i64::MAX, i64::MAX)]);

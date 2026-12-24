@@ -535,9 +535,44 @@ It does not follow a change of key.
 fifth, octave (or seventh) and tenth and back, a note for each part of a
 beat, ringing on until the chord changes, as under a pedal; `BassAndChords`,
 the root on the first beat and the chord on the others; `Held`, a triad
-struck at once. The last chord is always held. The lowest roots lie from D2
+struck at once. `Hymn` and
+`MovingBass` are described below. The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
+
+`Figure::usual(&instrument)` is `Hymn` for the organ, `MovingBass` for the
+harpsichord and `Broken` for the piano and the harp.
+The instruments play the figures in their own ways, by judgement too: on the
+organ, whose notes do not fade, a broken chord does not ring on and the bass
+of `BassAndChords` lasts one beat; the harp rolls its chords, 28 ms from one
+note to the next, and the harpsichord, 18 ms.
+
+**Hymns.** `Hymn` spreads each chord over a bass, a tenor and an alto, each led
+to the next by small steps. An organist plays the bass with the feet, so the
+three may lie more than a hand apart. Each voice pays for each semitone it
+moves, and the voices for lying low, high or far apart, for a chord without
+its fifth or not over its root, and for parallel fifths and octaves; the
+cheapest way through the piece is played. The costs are fitted to 172 hymns of
+the [Open Hymnal Project](../CREDITS.md) (public domain). In 110 others, given
+the chord, the soprano and the voices before, it picks the same three notes
+as the hymn in 50 of 100 chords, of 16 ways on average; taking the nearest
+notes over the root would in 13. As many chords as in the hymns, 7 of 10, are
+over their roots, the first and the last nearly always. On the organ a tenor
+or an alto that stays is held on. The voices sound alike, each 8 dB under the
+melody.
+
+**Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of
+100 places in nine harpsichord pieces looked at: a note a beat, two on the last
+beat of a bar and before the last chord, in a compound metre one for each
+division. The likeliest line is searched: how likely a note is depends on its
+place in the chord, the key and the register, and on how the line comes to it,
+by step or leap, onward or back. The amounts are fitted to 23 of 52 harpsichord
+pieces of the [Mutopia Project](../CREDITS.md) (CC0, no fugues). In the other
+29, given the chord and the line before, the likeliest key is the composer's in
+36 of 100 notes, of 32 keys; the nearest root in 24. Two amounts, for going back
+and for stepping on, are set lower than fitted, as the likeliest line of all
+otherwise steps twice as often as the pieces do. It rests where the melody goes
+too low for it.
 
 ### Expression
 
@@ -552,11 +587,16 @@ let track = improvise_expression(track);
 let plan = session.plan(&track)?;
 ```
 
+Through C, a track's `"expression": "improvised"` does both at once, and its
+`"left_hand"` finds or makes up the left hand before
+([sessions and plans](c-interface.md#sessions-and-plans)).
+
 It reads the notes alone, so a song without a single dynamic mark gets it
 too; on a track with dynamics it comes on top, and applied twice it is added
 twice. The same track and seed give the same result. It shapes a melody and a
-harmony, on every instrument, though an organist or a harpsichordist could not
-play such dynamics; tracks of other styles come back as they are.
+harmony on every instrument but the organ and the harpsichord, whose keys sound
+as loud however they are struck; their tracks, and those of other styles, come
+back as they are.
 
 The amounts of the phrases, the pitch and the lower hand are set after how
 strongly 22 pianists struck the notes of four excerpts by Chopin, Mozart and
