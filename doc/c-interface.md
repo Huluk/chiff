@@ -173,9 +173,10 @@ spread     = "natural" | {"offsets": [micros, ...]}
 hit        = {"instrument": instrument, "strength"?: strength = "plain",
               "seed"?: u64 = 0}
 strength   = "plain" | "accented"
-instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
+instrument = {"plain_tone": {}} | {"harp": {}}
            | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
            | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
+           | {"piano": {"pedal"?: "up" | "down" = "up"}}
            | {"guitar": {"kind"?: guitar_kind = "flat_top",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
@@ -248,7 +249,7 @@ key        = an integer from 0 to 127
   to 1, or not one per note, it is read, and refused when rendering
   (`CHIFF_ERROR_INVALID_EMPHASIS`); any other but 0 is
   `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now all but
-  the guitar. It does not take `null`.
+  the piano and the guitar. It does not take `null`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a
@@ -365,6 +366,7 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null,
               "note_end"?: "fade" | "release" = "fade",
+              "pedal"?: [[micros, micros], ...] = [],
               "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
                             = "as_written",
               "expression"?: "as_written" | "improvised" = "as_written"}
@@ -411,8 +413,9 @@ and `micros` are the request's. A note's `phone` is `TrackNote::phone`,
 what a voice sings on it. A note's `hand` is `TrackNote::hand`,
 read in a harmony alone. A track's `note_end` is `Track::note_end`, and a
 placement's `release` true on the release of a note
-([note ends](planner.md#note-ends)). `"left_hand": "split"` plans the
-track as `split_hands` returns it ([hands](planner.md#hands)),
+([note ends](planner.md#note-ends)); its `pedal` is `Track::pedal`, when
+[the piano's pedal](planner.md#the-pianos-pedal) is down, each from and to.
+`"left_hand": "split"` plans the track as `split_hands` returns it ([hands](planner.md#hands)),
 `{"improvised": ...}` as `improvise_left_hand` does
 ([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
 last where the last one ends, `beats` and `division` are those of `Bars`, and

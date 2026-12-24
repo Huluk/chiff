@@ -294,7 +294,7 @@ fn emphasis(db: f64, own: f64) -> f64 {
 ///   hand stays under it.
 ///   By −8 to 5 dB, on top of the event's own gain, at most 48 dB in all.
 /// - `emphasis`, only on an instrument that has one
-///   ([`Capability::Emphasis`]; for now none): it follows that gain, on top
+///   ([`Capability::Emphasis`]): it follows that gain, on top
 ///   of the event's own, in steps of 0.25.
 ///
 /// The same track gives the same result; its [`Track::seed`] varies the
@@ -614,11 +614,14 @@ mod tests {
         track.events.iter().map(gain).collect()
     }
 
-    /// The gains change and nothing else; so its plan holds the same clips
-    /// at the same places.
+    /// Without an emphasis the gains change and nothing else; so its plan
+    /// holds the same clips at the same places.
     #[test]
     fn changes_the_gains_alone() {
-        let track = two_hands();
+        let track = Track {
+            instrument: Instrument::Harp(Harp::default()),
+            ..two_hands()
+        };
         let shaped = improvise_expression(track.clone());
         assert_eq!(improvise_expression(track.clone()), shaped);
         assert_ne!(

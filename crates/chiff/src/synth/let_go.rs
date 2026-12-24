@@ -176,51 +176,30 @@ impl Ringing {
         }
     }
 
-    /// Those of `strings` at `rate` on `board`, struck by `force` and
-    /// ringing freely after it, their sample 0 the first that it no longer
-    /// drives; and the force on the bridge up to there: what
-    /// [`Modes::ring`] gives.
-    pub(crate) fn struck(
-        strings: &[Modes],
-        force: &[f64],
+    /// What `board` radiates over the samples `span` of `strings`, each its
+    /// swings, ringing freely since sample 0, and the factor per sample by
+    /// which it falls faster from sample `damped` on; the resonators had last
+    /// put out `states` before sample 0.
+    pub(crate) fn on(
         board: &Soundboard,
-        rate: u32,
-    ) -> (Ringing, Vec<f64>) {
-        // A string moves one sample after it is pushed.
-        let mut bridge = vec![0.0; force.len() + 1];
-        let mut swings = Vec::new();
-        for modes in strings {
-            for k in 0..modes.len() {
-                let (mut last, mut before) = (0.0, 0.0);
-                let pushes = core::iter::once(0.0).chain(force.iter().copied());
-                for (out, push) in bridge.iter_mut().zip(pushes) {
-                    let y = modes.gain[k] * push - modes.a1[k] * last - modes.a2[k] * before;
-                    (last, before) = (y, last);
-                    *out += modes.bridge[k] * y;
-                }
-                let (radius, angle) = (
-                    math::sqrt(modes.a2[k]),
-                    2.0 * PI * modes.hz[k] / f64::from(rate),
-                );
-                // One sample before sample 0 it stands at −Im(back).
-                let im = -last;
-                let re = (im * math::cos(angle) + before * radius) / math::sin(angle);
-                let pole = C::polar(radius, angle);
-                let start = C { re, im }.times(pole);
-                swings.push(Swing {
-                    rest: 0.0,
-                    start: C {
-                        re: modes.bridge[k] * start.re,
-                        im: modes.bridge[k] * start.im,
-                    },
-                    pole,
-                    radius,
-                    angle,
-                });
+        mut states: Vec<(f64, f64)>,
+        strings: impl Iterator<Item = (Vec<Swing>, f64)>,
+        span: core::ops::Range<usize>,
+        damped: usize,
+    ) -> Vec<f64> {
+        let mut force = vec![0.0; span.len()];
+        let mut sum = vec![(0.0, 0.0); states.len()];
+        for (swings, damping) in strings {
+            let free = Ringing::free(swings, core::mem::take(&mut states));
+            let ringing = free.force(span.start, span.len(), damped, damping);
+            for (value, more) in force.iter_mut().zip(ringing) {
+                *value += more;
+            }
+            for (state, more) in sum.iter_mut().zip(free.board_before(board, span.start)) {
+                *state = (state.0 + more.0, state.1 + more.1);
             }
         }
-        let board = board.states_after(&bridge);
-        (Ringing { swings, board }, bridge)
+        board.radiate_from(&force, &sum)
     }
 
     /// The force on the bridge from sample `from` on, `count` samples, all

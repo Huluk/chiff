@@ -282,6 +282,26 @@ pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32
     1200.0 * math::ln(1.0 + sum / f64::from(INSTANTS)) / LN_2
 }
 
+/// By which share of its pitch a string sounds sharp against its
+/// fundamental, its partials `heard` each as its number n, how far it lies
+/// off n times the pitch, as a share, and its power over the time the pitch
+/// is judged: where they best repeat. Silent ones are not off.
+pub(crate) fn sharpness_of(heard: &[(f64, f64, f64)]) -> f64 {
+    let curve: f64 = heard.iter().map(|&(n, _, power)| power * n * n).sum();
+    if curve == 0.0 {
+        return 0.0;
+    }
+    let mut sharp = 0.0;
+    for _ in 0..8 {
+        let slope: f64 = heard
+            .iter()
+            .map(|&(n, off, power)| power * n * math::sin(2.0 * PI * n * (off - sharp)))
+            .sum();
+        sharp += slope / (2.0 * PI * curve);
+    }
+    sharp
+}
+
 /// Cents by which to retune `strings` onto their note, see
 /// [`sharpness_cents`], as the first is heard through `gain_at`: the
 /// square of each partial's held force through it.

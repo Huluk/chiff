@@ -56,8 +56,21 @@ it is [`InvalidSpread`](../errors.md#invalidspread).
 ## Emphasis
 
 [Emphasis](../articulation.md#emphasis) changes the tone, not the level: a
-gentle pluck (−1) is duller, by 8 to 12 dB from 1 kHz up, a strong one
-(1) brighter, by 2 dB at 1 kHz and 9 dB at 6.5 kHz.
+gentle pluck (−1) is duller, by 11 dB at 600 Hz and 16 to 20 dB from
+1 kHz up, a strong one (1) brighter, by 7 dB at 1 kHz and 16 dB at
+6.5 kHz. The faint rustle of the finger follows, 6 dB louder at 1 against
+the string and 16 dB softer at −1, and a string plucked gently slips off more
+slowly.
+
+## Attack
+
+The attack is the string's own, with the pick as with the finger, as in
+Meta's recordings of both; on the archtop too, whose own recording was not
+followed there. The body takes some 10 ms to sound in full: up to 1.5 kHz a
+partial starts at 0.4 of its level, above 6 kHz at 0.7. The partials above
+1.5 kHz start brighter than they go on, by 5 dB at 5.6 kHz, for some 50 ms.
+A pick makes no noise of its own; it is brighter than a finger, by 5 dB at
+600 Hz and 8 to 10 dB from 1 kHz up.
 
 ## Accents
 
@@ -67,28 +80,29 @@ The accented string and every string of the same pitch are set going
 ## Note ends
 
 `Sound::Release` is what sounds of a note let go: a hand stops the
-string, which falls by 20 dB within about 80 ms, the body rings out and
-the hand is faintly heard. In a track of `Style::Strums` with
-`NoteEnd::Release` the next stroke stops all strings of the one before.
+string, which falls by 20 dB within about 80 ms, and the body rings out.
+The hand itself is barely heard ([to do](../roadmap.md#later-versions)). In a
+track of `Style::Strums` with `NoteEnd::Release` the next stroke stops
+all strings of the one before.
 
 ## Seed
 
 Seed 0, the default, is the middle of all that varies. Any other seed
 draws a stroke's own: its speed, each gap, each string's level, where the
-hand plucks, the noise of finger or pick. The same seed always gives the
-same sound, at the same loudness and length. For strums that differ from
-one another give each its own seed, or let a track do so
-(`Variation::PerSound`).
+hand plucks, how the high partials start, the noise of a finger. The same
+seed always gives the same sound, at the same loudness and length. For
+strums that differ from one another give each its own seed, or let a track
+do so (`Variation::PerSound`).
 
 ## Fitted to
 
 - The flat-top's strings, body, attack and emphasis: Meta Open Sound's
   steel-string guitar (CC0), 375 notes on known strings at three
   strengths.
-- The archtop's: Shinyguitar (Karoryfer Samples, CC0). Its fundamentals
-  below 140 Hz are far weaker than chiff's, which are kept so that low
-  notes are heard at their pitch. How strings let go is from its releases,
-  for all three kinds.
+- The archtop's strings and body: Shinyguitar (Karoryfer Samples, CC0). Its
+  fundamentals below 140 Hz are far weaker than chiff's, which are kept so
+  that low notes are heard at their pitch. How strings let go is from its
+  releases, for all three kinds.
 - The classical guitar's strings and attack: Meta Open Sound's nylon-string
   guitar (CC0), its strings' losses also from the guitar of the University
   of Iowa Musical Instrument Samples (free to use without restrictions);

@@ -1,20 +1,73 @@
 # Piano
 
-`Instrument::Piano`: a grand piano, a felt hammer striking a string of
-each note's unison, at note loudness. The struck string's partials
-ring as resonators, the other strings of the unison ring along, and the
-force on the bridge drives a soundboard. Model:
-`crates/chiff/src/instrument/piano/`, on the modal string of `synth/`.
+`Instrument::Piano`: a grand piano, each key struck softly to loudly, with
+the pedal up or down, at note loudness. Model:
+`crates/chiff/src/instrument/piano/`, on the soundboard and the ringing
+strings of `synth/`.
 
 - **Plays**: notes, each with its own attack, and their
   [releases](#release); [chords](../articulation.md#chords), their keys
   struck together. No runs or tonguing.
-- **Options**: none. The hammer always strikes at 3 m/s, Tontreffer's
-  default; there is no option for how hard a key is played.
+- **Options**: `pedal`, `Up` (the default) or `Down` ([below](#pedal)).
+- **Emphasis**: how hard a key is struck ([below](#emphasis)).
 - **Length**: ends at the length (one sample short where the sample
-  count at half the rate is odd), the ringing strings faded over 80 ms
-  within it ([a note's length](../concepts.md#a-notes-length)). Nothing
-  rings on past the length: the piano has no tail.
+  count at half the rate is odd): the dampers fall 160 ms before it, with
+  the quiet noise of the action. Keys above D♯6 have none and fade out
+  over those 160 ms ([a note's length](../concepts.md#a-notes-length)).
+
+## Strings
+
+How loud each partial of a note starts and how fast it falls are tables,
+over the keyboard and the partial's number, fitted to four grands. Each
+partial falls in two parts, a fast one and a softer one that rings on, and
+beats a little, as the two or three strings of a key are never quite in
+tune.
+
+The hammer strikes at about an eighth of the string: in the bass, every
+eighth partial or so is weak.
+
+## Emphasis
+
+[Emphasis](../articulation.md#emphasis) changes the tone, not the level. At
+1 the partials are those of a fortissimo, at −1 those of a pianissimo,
+and softer still, against the fundamental:
+
+| Key | near | at 1 | at −1 |
+|---|---|---|---|
+| C2 | 1 kHz | +8 dB | −29 dB |
+| | 2 kHz | +18 dB | −34 dB |
+| C4 | 1 kHz | +4 dB | −14 dB |
+| | 2 kHz | +13 dB | −29 dB |
+| | 4 kHz | +23 dB | −29 dB |
+| C6 | 2 kHz | +6 dB | −5 dB |
+| | 4 kHz | +13 dB | −10 dB |
+
+The harder the hammer strikes, the sooner it leaves the string and the
+sooner the note is there: at 0 and below it swells in over 12 to 24 ms, at 1
+its partials above 1.2 kHz sound at once, through the soundboard as the rest
+of it. The knock of the action is 4 dB louder at 1, 4 dB quieter at −1.
+
+Above 0 the hammer is heard hitting too: a push as long as it stays on the
+string, ringing in the resonances of the soundboard. At 1 it lies 12 dB below
+the note in the bass, 9 to 10 dB from C4 up; at 0 there is none.
+
+## Pedal
+
+With `PianoPedal::Down` all dampers are raised:
+
+- the note's first partials lose their force more slowly, by a quarter to
+  a half;
+- the other strings ring along, softly: about 22 dB below the note in the
+  bass, 40 dB around C4, 50 dB in the treble, those most that share a
+  partial with it.
+
+The note still ends at its length, where the pedal comes up and all dampers
+fall. A caller holds it for as long as the pedal is down, or leaves that to
+the planner: [`Track::pedal`](../planner.md#the-pianos-pedal) takes the
+times at which it is.
+
+Each note brings the strings that ring along with itself: in a chord they
+add up, and a key already held is not taken out.
 
 ## Release
 
@@ -28,29 +81,49 @@ the held note, it goes on without a step. It lasts 300 ms, whatever the
 note's length; below F♯2 longer the lower the note, 360 ms at C2, 406 ms
 from C1 down.
 
+With the pedal down it is the pedal that comes up: the other strings are
+damped too, each region of the keyboard as fast as its dampers.
+
 Keys above D♯6 have no damper: their strings ring on as if held, for 2 s
 at most, fading out over the last second. The planner places a release
 with [`NoteEnd::Release`](../planner.md#note-ends).
 
-Known limits: there is no pedal; the dampers of the bass, which take
-about 0.1 s to land in the recordings of one grand, land at once.
+## Known limits
+
+- The pedal is up or down for a whole note: no half pedal, none pressed or
+  lifted while a note sounds, and no noise of its own. No soft pedal.
+- The dampers of the bass, which take about 0.1 s to land in the recordings
+  of one grand, land at once.
+- The knock of the hammer is 10 dB quieter in the treble than recorded: as
+  loud, it sounded like a snare drum.
 
 ## Seed
 
 The seed varies the knock of the action, a short noise at the start of
-the note; the strings and the soundboard are the same whatever the
-seed. Seed 0, the default, gives Tontreffer's knock, which depends on
-the pitch alone; any other seed gives a knock of its own, so repeated
-notes of one pitch can knock differently. It varies the noise of the
-action in a release too.
+the note, and its noise where a note is let go; the strings and the
+soundboard are the same whatever the seed. Seed 0, the default, depends
+on the pitch alone; any other seed gives a knock of its own, so repeated
+notes of one pitch can knock differently.
+
+## Against Tontreffer
+
+Up to revision 1 the piano was Tontreffer's to the bit, a hammer simulated
+on a string. It was 10 to 20 dB duller above 3 kHz than recorded pianos, its
+bass fell twice as fast and its treble several times too slowly, and it had
+no emphasis. From revision 2 it is chiff's own.
 
 ## Fitted to
 
-The radiation of the soundboard, the decay times, the voicing, the
-unison, the swell and the knock of the action are fitted to the
-Steinway B of the University of Iowa Musical Instrument Samples; the
-strings' inharmonicity follows a Steinway D (Jaatinen and Pätynen
-2022). How fast the dampers damp the strings and which keys have one are
-fitted to the releases of the Steinway B and the Kawai grand of the
-Versilian Community Sample Library (CC0), the noise of the action to
-these and its Knight upright. See [credits](../../CREDITS.md).
+- Levels, decay and emphasis: the Steinway B of the University of Iowa
+  Musical Instrument Samples, the Steinway B and the Kawai of the
+  Versilian Community Sample Library (CC0) and the Yamaha C5 of the
+  Salamander Grand Piano (Alexander Holm, CC BY 3.0).
+- The pedal: that library's Steinway B, recorded with it up and down.
+- How fast the dampers damp the strings and which keys have one: the
+  releases of its Steinway B and Kawai; the noise of the action these and
+  its Knight upright.
+- The strings' inharmonicity follows a Steinway D (Jaatinen and Pätynen
+  2022).
+
+See the [recipe](../../tuning/piano/README.md) and the
+[credits](../../CREDITS.md).

@@ -1,4 +1,4 @@
-//! Audio in: a WAV or AIFF file mixed to mono, and halved to a working rate.
+//! Audio in: a WAV, AIFF or FLAC file, and halved to a working rate.
 
 use std::path::Path;
 
@@ -76,6 +76,36 @@ impl Audio {
                     .map(|frame| frame[c])
                     .collect(),
                 rate: spec.sample_rate,
+            })
+            .collect())
+    }
+
+    /// The channels of the file at `path`, by its name a WAV or FLAC file,
+    /// or an AIFF file, mixed to one.
+    pub fn read_channels(path: &Path) -> Result<Vec<Audio>> {
+        match path.extension().and_then(|e| e.to_str()) {
+            Some("aif" | "aiff") => Ok(vec![Audio::read_aiff(path)?]),
+            Some("flac") => Audio::read_flac_channels(path),
+            _ => Audio::read_wav_channels(path),
+        }
+    }
+
+    /// The channels of the FLAC file at `path`, each alone.
+    pub fn read_flac_channels(path: &Path) -> Result<Vec<Audio>> {
+        let at = |e: claxon::Error| Error::new(format!("{}: {e}", path.display()));
+        let mut reader = claxon::FlacReader::open(path).map_err(at)?;
+        let info = reader.streaminfo();
+        let scale = f64::from(1u32 << (info.bits_per_sample - 1));
+        let mut channels = vec![Vec::new(); info.channels as usize];
+        for (i, value) in reader.samples().enumerate() {
+            let value = f64::from(value.map_err(at)?) / scale;
+            channels[i % info.channels as usize].push(value);
+        }
+        Ok(channels
+            .into_iter()
+            .map(|samples| Audio {
+                samples,
+                rate: info.sample_rate,
             })
             .collect())
     }

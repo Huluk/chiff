@@ -5,8 +5,9 @@
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
-    Metronome, Micros, Note, Onset, Organ, OrganTouch, Phone, Piano, PlainTone, Registration, Run,
-    Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
+    Metronome, Micros, Note, Onset, Organ, OrganTouch, Phone, Piano, PianoPedal, PlainTone,
+    Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel,
+    VowelSet,
 };
 
 /// A sound to render at `rate`.
@@ -79,6 +80,7 @@ fn line(instrument: Instrument, midi: u8) -> Run {
 pub fn cases() -> Vec<Case> {
     let plain = Instrument::PlainTone(PlainTone::default());
     let piano = Instrument::Piano(Piano::default());
+    let pedalled = Instrument::Piano(Piano::default().pedal(PianoPedal::Down));
     let harpsichord = Instrument::Harpsichord(Harpsichord::default());
     let harp = Instrument::Harp(Harp::default());
     let guitar = |kind, attack| Instrument::Guitar(Guitar::default().kind(kind).attack(attack));
@@ -113,6 +115,7 @@ pub fn cases() -> Vec<Case> {
     for (name, instrument) in [
         ("harpsichord", &harpsichord),
         ("piano", &piano),
+        ("piano-pedal", &pedalled),
         ("steel", &steel),
         ("nylon", &nylon),
         ("arch-top", &arch_top),
@@ -141,7 +144,12 @@ pub fn cases() -> Vec<Case> {
     }
     let pick = guitar(GuitarKind::FlatTop, GuitarAttack::Pick);
     cases.push(case("steel-pick", Sound::Note(note(pick, 57, 1000))));
+    for midi in [28, 60, 84] {
+        let ringing = note(pedalled.clone(), midi, 1000);
+        cases.push(case(format!("piano-pedal-{midi}"), Sound::Note(ringing)));
+    }
     for (name, instrument) in [
+        ("piano", &piano),
         ("steel", &steel),
         ("nylon", &nylon),
         ("arch-top", &arch_top),

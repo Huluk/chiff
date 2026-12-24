@@ -13,7 +13,7 @@ use crate::time::{Micros, sample_at, samples_for};
 
 /// How long a release fades out where a new stroke on its key ends it; a
 /// note without as long between the two keeps its own fade.
-const RESTRUCK_FADE: Micros = Micros(10_000);
+pub(crate) const RESTRUCK_FADE: Micros = Micros(10_000);
 
 /// `placed`, in order of their start, with the release of each note of an
 /// instrument that has one, in order of theirs; none past sample `end`,
@@ -50,7 +50,7 @@ fn stopped(mut note: Placed, again: u64, rate: u32) -> Placed {
 
 /// Where the key of each of `placed`, in order of their start, is struck
 /// next after it, if it is.
-fn struck_again(placed: &[Placed]) -> Vec<Option<u64>> {
+pub(crate) fn struck_again(placed: &[Placed]) -> Vec<Option<u64>> {
     // The start of each key's stroke met last, and where it is struck next.
     let mut met: BTreeMap<u8, (u64, Option<u64>)> = BTreeMap::new();
     let mut again: Vec<Option<u64>> = placed

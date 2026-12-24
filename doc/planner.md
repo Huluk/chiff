@@ -136,7 +136,8 @@ note, is how strongly a note is played, heard in its timbre alone
 ([emphasis](articulation.md#emphasis)): level 1's, carried in every style
 but `Style::Hits`, in a harmony with each note of a chord. It changes
 neither gain nor timing, and is apart from the weight. Notes of other
-emphases are other clips. For now every instrument refuses any but 0.
+emphases are other clips. The piano and the guitar have an emphasis; every
+other instrument refuses any but 0.
 
 On the organ, each note is played on its written key (`Note::key`):
 `Pitch::Key(k)` on k, `Pitch::Exact` on its key whatever its cents.
@@ -171,7 +172,8 @@ A clip is a level-1 note, chord or hit, or a voice's legato line, at its
 level-1 loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's kind and
-attack, the flute's kind and the bits of its vibrato), the model's
+attack, `piano_pedal` for the piano with its pedal down, the flute's kind
+and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, the bits of an emphasis other than
 0 (`-e`, of a chord's notes apart by `_`), a hit's strength (`hit`,
@@ -197,7 +199,8 @@ once, in the order of its first use.
 
 A clip is rendered as long as its plan's longest use of it needs:
 that note's held length (up to where `Track::fade_out_at` cuts it) and
-a coda of 80 ms (the plain tone's 20 ms), at least the fade-out at the
+a coda of 80 ms (the plain tone's 20 ms, the piano's and the guitar's
+200 ms), at least the fade-out at the
 end of every render (80 ms; the plain tone's 20 ms, the clarinet's
 60 ms), and at least 580 ms but on the plain tone and the clarinet,
 which are rendered for their own length (a clarinet note of its own
@@ -211,11 +214,11 @@ line and fades itself out; where the track's fade-out ends within one, it
 is still rendered whole and cut there.
 
 In a harmony every clip of a note of its own attack is rendered as
-Tontreffer renders it: 1.6 s on the piano, the harpsichord and the
-flute, 1.5 s on the others, a note sounding longer in whole seconds, at
-most 60 s; a note sounding into its clip's last 80 ms (the plain tone's
-20 ms) is read into the clip's own fade-out, as in the app. The rule comes
-from Tontreffer and may change.
+Tontreffer renders it: 1.6 s on the harpsichord and the flute, 1.5 s on
+the others but the piano and the guitar, which keep the rule above, a
+note sounding longer in whole seconds, at most 60 s; a note sounding into
+its clip's last 80 ms (the plain tone's 20 ms) is read into the clip's own
+fade-out, as in the app. The rule comes from Tontreffer and may change.
 
 A clip is never longer than level 1's longest note, 60 s. A note held
 into the coda before it (held over 59.92 s; the plain tone, whose coda
@@ -238,8 +241,9 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Instrument | Holds for renders from |
 |---|---|
 | Flute | every length within its range |
-| Piano, harpsichord, notes and chords | 480 ms |
+| Harpsichord, notes and chords | 480 ms |
 | Guitar, notes and chords | 580 ms (its coda 200 ms), as checked at 82.4 to 440 Hz against 1.6 s |
+| Piano, notes and chords | 580 ms (its coda 200 ms), as checked at 27.5 Hz to 2.6 kHz against 3 s |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
 | Organ, voice | not applicable: the id holds the length |
@@ -247,7 +251,8 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 
 Below those lengths a render's level is measured over the loudest 400 ms
 it has, so a shorter render comes out louder: a 300 ms strum by 0.27 dB,
-a 300 ms piano note by 0.13 dB, up to −17 dBFS in difference at 100 ms.
+a 300 ms piano note by up to 1.6 dB in the bass (in the treble it comes
+out up to 1.1 dB quieter, held back by its peak).
 So the planner renders every clip for at least 580 ms, the harp's
 length: from there the guarantee holds on every instrument but the
 plain tone and the clarinet, whose levels are measured over their
@@ -455,9 +460,9 @@ crossfade and the mix formula stays as it is.
   less than 10 ms before that stroke keeps its plain fade, without a
   release, ending where the stroke starts at the latest. A strum
   (`Style::Strums`) on the guitar stops all strings of the one before.
-- Two more keep it: a note held over 59.92 s (59.8 s on the guitar), and one sounding to the end
-  of the track's fade-out. A release that would sound past that end is
-  cut there.
+- Two more keep it: a note held over 59.92 s (59.8 s on the piano and the
+  guitar), and one sounding to the end of the track's fade-out. A release that
+  would sound past that end is cut there.
 - A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
   2 s after its last note is let go. Only the piano's keys above D♯6,
   which have no damper, ring that long; its others 300 ms, in the bass up
@@ -575,6 +580,25 @@ and for stepping on, are set lower than fitted, as the likeliest line of all
 otherwise steps twice as often as the pieces do. It rests where the melody goes
 too low for it.
 
+### The piano's pedal
+
+`Track::pedal` says when the sustaining pedal is down, each span from and
+to; only the piano has one, on other instruments it changes nothing.
+
+- A note let go while the pedal is down is held to where it comes up, at
+  most to the next stroke of its key and to the end of the track's
+  fade-out. It ends there as any note, by `Track::note_end`.
+- A note that sounds with the pedal down for at least half its time is
+  played with `PianoPedal::Down`, a clip of its own; the others as they
+  are.
+- The pedal comes up between two spans that touch: give `(0, 2)` and
+  `(2, 4)` seconds to change it at 2 s with the harmony. Overlapping ones
+  are one, one that ends before it starts is none.
+- A note whose written end is where a span starts is let go before it.
+
+What lies between, a pedal pressed or lifted halfway, is
+[to do](roadmap.md#later-versions).
+
 ### Expression
 
 `improvise_expression(track)` is a step of its own before the planner: it
@@ -628,7 +652,7 @@ with, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above, in steps of 0.25, its
 own added and the sum held to −1 to 1: louder notes are also played more
 strongly. The track's gain, the accents and the levels in a chord, which the
 planner adds later, do not count. This is only for an instrument that has an
-emphasis; for now none has, and emphases stay as they are.
+emphasis, the piano and the guitar; on others emphases stay as they are.
 
 A chord event counts as its highest note, by the upper hand. In a harmony,
 times here are written times, divided by `Track::tempo_factor`, but the 9 s.
@@ -714,13 +738,12 @@ Known deviations from the app, kept:
   415 or 480 Hz, say) a rank of the break keys (67, 72, 73, 79, 84) and
   the compass's edges sounds an octave apart, until the app sends the
   key.
-- Outside a harmony, the app renders a note's clip on the piano, the
+- Outside a harmony, the app renders a note's clip on the
   harpsichord and the flute for 1.6 s, on the other instruments for
   1.5 s, a note sounding longer in whole seconds, and reads a note
   sounding into the last 80 ms of it from the clip's coda; the planner
   holds the clip to the note's last sample and renders the coda after
-  it. A piano note of 1.52 to 1.6 s differs so at its end: up to
-  −47 dBFS in a song's chords (measured once, not pinned).
+  it.
 - Outside a harmony, the app renders the plain tone and the clarinet
   for 1.5 s, a note sounding longer in whole seconds; the planner
   renders them for their length, so their notes differ from the app's

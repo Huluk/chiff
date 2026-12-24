@@ -189,8 +189,13 @@ impl Burst {
     ) -> (Vec<f64>, f64) {
         let sample_rate = f64::from(rate);
         let noise = self.unlevelled(sound.len(), frequency, seed, rate);
-        let gain = from_db(-level) * rms_of(sound, (0.3 * sample_rate).round() as usize)
-            / rms_of(&noise, (0.03 * sample_rate).round() as usize);
+        let loud = rms_of(&noise, (0.03 * sample_rate).round() as usize);
+        // A burst of a sample or two is silent.
+        let gain = if loud > 0.0 {
+            from_db(-level) * rms_of(sound, (0.3 * sample_rate).round() as usize) / loud
+        } else {
+            0.0
+        };
         (noise, gain)
     }
 

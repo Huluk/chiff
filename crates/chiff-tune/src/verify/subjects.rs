@@ -4,8 +4,8 @@ use std::ops::RangeInclusive;
 
 use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarKind, Harp, Harpsichord, Instrument, Micros, Phone, Piano, PlainTone, Singer, Voice,
-    VoiceBlend, VoiceType, Vowel, VowelSet,
+    GuitarKind, Harp, Harpsichord, Instrument, Micros, Phone, Piano, PianoPedal, PlainTone, Singer,
+    Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 use super::Settings;
@@ -187,12 +187,15 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
             CHECKED,
             step,
         )],
-        "piano" => vec![played(
-            name,
-            Instrument::Piano(Piano::default()),
-            CHECKED,
-            step,
-        )],
+        "piano" => [
+            ("piano, pedal up", PianoPedal::Up),
+            ("piano, pedal down", PianoPedal::Down),
+        ]
+        .map(|(name, pedal)| {
+            let piano = Piano::default().pedal(pedal);
+            played(name, Instrument::Piano(piano), CHECKED, step)
+        })
+        .into(),
         "harp" => vec![played(
             name,
             Instrument::Harp(Harp::default()),

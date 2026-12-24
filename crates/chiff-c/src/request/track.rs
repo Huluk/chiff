@@ -97,6 +97,8 @@ pub(crate) struct TrackJson {
     #[serde(default)]
     note_end: NoteEndJson,
     #[serde(default)]
+    pedal: Vec<(i64, i64)>,
+    #[serde(default)]
     left_hand: LeftHandJson,
     #[serde(default)]
     expression: ExpressionJson,
@@ -327,7 +329,13 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         .note_end(match json.note_end {
             NoteEndJson::Fade => NoteEnd::Fade,
             NoteEndJson::Release => NoteEnd::Release,
-        });
+        })
+        .pedal(
+            json.pedal
+                .into_iter()
+                .map(|(from, to)| (Micros(from), Micros(to)))
+                .collect(),
+        );
     let track = match json.fade_out_at {
         Some(at) => track.fade_out_at(Micros(at)),
         None => track,
@@ -580,7 +588,7 @@ mod tests {
                 r#"{"instrument": {"flute": {}}, "style": "melody", "seed": 18446744073709551615,
                     "variation": "per_sound", "gain_db": -6.5, "tempo_factor": 0.5,
                     "sections": [0, 2000000], "fade_out_at": -1,
-                    "note_end": "release", "events": [
+                    "note_end": "release", "pedal": [[0, 5], [5, 90]], "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
                     "length": 8, "gain_db": 1.5, "weight": 0.25, "emphasis": -0.5,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
@@ -610,7 +618,8 @@ mod tests {
                 .tempo_factor(0.5)
                 .sections(vec![Micros(0), Micros(2_000_000)])
                 .fade_out_at(Micros(-1))
-                .note_end(NoteEnd::Release),
+                .note_end(NoteEnd::Release)
+                .pedal(vec![(Micros(0), Micros(5)), (Micros(5), Micros(90))]),
             ),
             (
                 r#"{"instrument": {"guitar": {"kind": "classical"}}, "style": "single", "events": [

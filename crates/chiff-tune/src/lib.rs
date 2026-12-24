@@ -16,6 +16,7 @@ pub mod fetch;
 pub mod inputs;
 pub mod manifest;
 pub mod measure;
+pub mod play;
 pub mod provenance;
 pub mod recipe;
 pub mod spectrogram;

@@ -3,7 +3,7 @@
 // Data: Meta Open Sound, Nylon Guitar, Meta Platforms, CC0 (CC0 1.0, https://github.com/facebookincubator/Meta-open-sound).
 // Data: Meta Open Sound, Steel Guitar, Meta Platforms, CC0 (CC0 1.0, https://github.com/facebookincubator/Meta-open-sound).
 // Data: Shinyguitar, Karoryfer Samples, CC0 (CC0 1.0, https://github.com/sfzinstruments/karoryfer.shinyguitar).
-// Inputs: tuning/guitar/inputs.toml sha256 3b6aba2a7a3bd3ed4a2e0704bb592c72ea6ad21c04f5ce45b0c570af7a2b06b5; chiff 4e3d88e, revision(Guitar) 2.
+// Inputs: tuning/guitar/inputs.toml sha256 3b6aba2a7a3bd3ed4a2e0704bb592c72ea6ad21c04f5ce45b0c570af7a2b06b5; chiff c4149e5, revision(Guitar) 3.
 
 field	value
 level_db.flat_top.low.350	-10.4

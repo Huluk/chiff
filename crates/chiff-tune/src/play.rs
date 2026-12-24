@@ -1,33 +1,14 @@
-//! chiff's guitars played into a WAV file, for listening.
+//! chiff's notes and chords played into a WAV file, for listening.
 
-use crate::notes::hz_of;
-use chiff::{
-    Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Micros, Note, Renderer, Sound,
-};
-use chiff_tune::{Error, Result};
+use crate::{Error, Result};
+use chiff::{Chord, Direction, Instrument, Micros, Note, Renderer, Sound};
 
 const RATE: u32 = 48_000;
 
-/// `kind` or `kind:attack`, the flat-top where unknown.
-pub fn guitar(name: &str) -> Guitar {
-    let (kind, attack) = name.split_once(':').unwrap_or((name, ""));
-    let guitar = Guitar::default().kind(match kind {
-        "arch_top" => GuitarKind::ArchTop,
-        "classical" => GuitarKind::Classical,
-        _ => GuitarKind::FlatTop,
-    });
-    match attack {
-        "pick" => guitar.attack(GuitarAttack::Pick),
-        "finger" => guitar.attack(GuitarAttack::Finger),
-        _ => guitar,
-    }
-}
-
-/// Plays `strokes` one after another, each a note or a chord as
+/// Plays `strokes` of `instrument` one after another, each a note or a chord as
 /// `keys:ms`, keys joined by `+`, then as wanted `:emphasis:seed:up`; with
 /// `ms` as `held/ms` let go after `held`.
-pub fn play(out: &str, name: &str, strokes: &[&str]) -> Result<()> {
-    let instrument = Instrument::Guitar(guitar(name));
+pub fn play(out: &str, instrument: &Instrument, strokes: &[&str]) -> Result<()> {
     let failed = |e: chiff::Error| Error::new(e.to_string());
     let mut renderer = Renderer::new(RATE).map_err(failed)?;
     let mut mix: Vec<f32> = vec![0.0; RATE as usize / 10];
@@ -85,6 +66,10 @@ pub fn play(out: &str, name: &str, strokes: &[&str]) -> Result<()> {
     }
     mix.extend(vec![0.0; RATE as usize / 10]);
     write(out, &mix).map_err(|e| Error::new(format!("{out}: {e}")))
+}
+
+fn hz_of(key: u8) -> f64 {
+    440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0)
 }
 
 fn write(out: &str, samples: &[f32]) -> std::result::Result<(), hound::Error> {

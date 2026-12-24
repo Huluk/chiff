@@ -55,8 +55,6 @@ pub(super) struct Touch {
     /// How it shapes the partials' starting levels, in dB over Hz, against
     /// what the strings and the body were fitted with.
     pub(super) tone: &'static Response,
-    /// How far its rustle or tick lies below the string's force, in dB.
-    pub(super) noise: f64,
 }
 
 impl GuitarString {
@@ -293,11 +291,9 @@ static FLAT_TOP: Kind = Kind {
             (4000.0, -7.0),
             (6500.0, -6.0),
         ],
-        noise: 42.0,
     },
     pick: Touch {
         tone: &[(300.0, 0.0), (1000.0, 0.0)],
-        noise: 9.0,
     },
     strum: GuitarAttack::Pick,
 };
@@ -492,7 +488,6 @@ static CLASSICAL: Kind = Kind {
     ],
     finger: Touch {
         tone: &[(300.0, 0.0), (1000.0, 0.0)],
-        noise: 42.0,
     },
     pick: Touch {
         tone: &[
@@ -504,7 +499,6 @@ static CLASSICAL: Kind = Kind {
             (4000.0, 9.0),
             (6500.0, 8.5),
         ],
-        noise: 14.0,
     },
     strum: GuitarAttack::Finger,
 };
@@ -712,11 +706,9 @@ static ARCH_TOP: Kind = Kind {
             (4000.0, -7.0),
             (6500.0, -6.0),
         ],
-        noise: 42.0,
     },
     pick: Touch {
         tone: &[(300.0, 0.0), (1000.0, 0.0)],
-        noise: 9.0,
     },
     strum: GuitarAttack::Pick,
 };

@@ -10,6 +10,7 @@ readme = "README.md"
 
 [dependencies]
 chiff = { path = "../chiff", features = ["tuning"] }
+claxon = "0.4.3"
 crc32fast = "1.5"
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 hound = "3.5.1"

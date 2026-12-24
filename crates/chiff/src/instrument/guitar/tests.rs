@@ -1,8 +1,8 @@
 use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
-    Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Micros, Note,
-    Renderer, Sound,
+    Accent, Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Micros,
+    Note, Renderer, Sound, Spread,
 };
 
 const RATE: u32 = 48_000;
@@ -19,6 +19,11 @@ fn guitar(kind: GuitarKind) -> Instrument {
 
 fn note(kind: GuitarKind, key: f64, ms: i64) -> Note {
     Note::new(guitar(kind), hz_of(key), Micros::from_millis(ms))
+}
+
+fn strum(kind: GuitarKind, ms: i64) -> Chord {
+    let hz = E_MINOR.iter().map(|&key| hz_of(key)).collect();
+    Chord::new(guitar(kind), hz, Micros::from_millis(ms))
 }
 
 fn render(sound: Sound) -> Vec<f32> {
@@ -115,5 +120,82 @@ fn plays_with_a_pick_or_a_finger() {
             render(Sound::Note(note))
         });
         assert_ne!(pick, finger, "{name}");
+    }
+}
+
+#[test]
+fn an_accent_silences_a_note() {
+    for (name, kind) in KINDS {
+        let cut = |chord: Chord| render(Sound::Chord(chord.accent(Accent::new(0, -10_000.0))));
+        let strum = cut(strum(kind, 800));
+        assert!(
+            strum.iter().all(|s| s.is_finite()) && peak_of(&strum) > 0.1,
+            "{name}"
+        );
+        let alone = Chord::new(guitar(kind), vec![220.0], Micros(800_000));
+        assert!(cut(alone).iter().all(|&s| s == 0.0), "{name}");
+    }
+}
+
+/// A string let go before it slips off finger or pick is not plucked.
+#[test]
+fn is_silent_before_the_string_slips_off() {
+    for (attack, ms) in [(GuitarAttack::Finger, 7), (GuitarAttack::Pick, 1)] {
+        let guitar = Instrument::Guitar(Guitar::default().attack(attack));
+        let note = Note::new(guitar, 220.0, Micros::from_millis(ms));
+        for sound in [Sound::Note(note.clone()), Sound::Release(note)] {
+            assert_eq!(peak_of(&render(sound)), 0.0, "{attack:?}");
+        }
+    }
+}
+
+#[test]
+fn strums_alike_in_any_order_of_pitches() {
+    let emphases = [-1.0, 0.0, 0.5, 1.0, 0.0, -0.5];
+    let chord = |order: [usize; 6]| {
+        let mut chord = strum(GuitarKind::FlatTop, 800).emphasis(order.map(|i| emphases[i]).into());
+        chord.hz = order.map(|i| hz_of(E_MINOR[i])).into();
+        render(Sound::Chord(chord))
+    };
+    assert_eq!(chord([0, 1, 2, 3, 4, 5]), chord([3, 5, 0, 4, 2, 1]));
+}
+
+/// Of a strum as short as the planner renders one, too.
+#[test]
+fn a_strum_is_let_go_without_a_step() {
+    for (name, kind) in KINDS {
+        for direction in [Direction::Rising, Direction::Falling] {
+            for last in [120, 250] {
+                let offsets = (0..6).map(|i| Micros(last * 200 * i)).collect();
+                let chord = strum(kind, 580)
+                    .direction(direction)
+                    .spread(Spread::Offsets(offsets))
+                    .accent(Accent::new(5, 12.0));
+                let mut renderer = Renderer::new(RATE).unwrap();
+                let held = 18_000;
+                let strum = renderer
+                    .render(&Sound::Chord(chord.clone()))
+                    .unwrap()
+                    .samples;
+                let release = renderer.render_keys_let_go(&chord, held).unwrap();
+                let long = Chord {
+                    length: Micros(2_000_000),
+                    ..chord
+                };
+                let long = renderer.render(&Sound::Chord(long)).unwrap().samples;
+                let off = |a: &[f32], b: &[f32]| {
+                    let steps = a.iter().zip(b).take(12).map(|(a, b)| (a - b).abs());
+                    steps.fold(0.0, f32::max) / peak_of(&strum) as f32
+                };
+                let (step, longer) = (
+                    off(&release, &strum[held..]),
+                    off(&strum[held..], &long[held..]),
+                );
+                assert!(
+                    step < 0.02 && longer < 0.02,
+                    "{name} {last}: {step} {longer}"
+                );
+            }
+        }
     }
 }

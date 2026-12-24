@@ -13,6 +13,7 @@ mod harmony;
 mod left_hand;
 mod melody;
 pub(crate) mod mix;
+mod pedal;
 mod placement;
 mod release;
 mod rules;

@@ -237,7 +237,8 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   voice that hums; in a melody the same but for a phone that is the
   voice's own;
 - `Emphasis`: a valid emphasis other than 0 on an instrument without one,
-  for now any but the guitar ([emphasis](articulation.md#emphasis));
+  for now any but the piano and the guitar
+  ([emphasis](articulation.md#emphasis));
 - `Release`: a `Sound::Release` on an instrument without one, for now
   any but the harpsichord, the piano and the guitar (a track of
   `NoteEnd::Release` is not refused: its notes fade there).

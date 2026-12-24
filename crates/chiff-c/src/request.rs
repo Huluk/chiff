@@ -11,9 +11,9 @@
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
-    Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PlainTone,
-    Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel,
-    VowelFormants, VowelSet,
+    Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PianoPedal,
+    PlainTone, Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend,
+    VoiceType, Vowel, VowelFormants, VowelSet,
 };
 use serde::{Deserialize, Deserializer};
 use std::fmt;
@@ -212,7 +212,7 @@ enum SpreadJson {
 #[serde(rename_all = "snake_case")]
 enum InstrumentJson {
     PlainTone(Empty),
-    Piano(Empty),
+    Piano(PianoJson),
     Harp(Empty),
     Harpsichord(Empty),
     Guitar(GuitarJson),
@@ -227,6 +227,21 @@ enum InstrumentJson {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PianoJson {
+    #[serde(default)]
+    pedal: PianoPedalJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum PianoPedalJson {
+    #[default]
+    Up,
+    Down,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -575,7 +590,12 @@ impl From<InstrumentJson> for Instrument {
     fn from(instrument: InstrumentJson) -> Instrument {
         match instrument {
             InstrumentJson::PlainTone(Empty {}) => Instrument::PlainTone(PlainTone::default()),
-            InstrumentJson::Piano(Empty {}) => Instrument::Piano(Piano::default()),
+            InstrumentJson::Piano(piano) => {
+                Instrument::Piano(Piano::default().pedal(match piano.pedal {
+                    PianoPedalJson::Up => PianoPedal::Up,
+                    PianoPedalJson::Down => PianoPedal::Down,
+                }))
+            }
             InstrumentJson::Harp(Empty {}) => Instrument::Harp(Harp::default()),
             InstrumentJson::Harpsichord(Empty {}) => {
                 Instrument::Harpsichord(Harpsichord::default())

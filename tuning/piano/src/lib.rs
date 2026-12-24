@@ -1,19 +1,22 @@
-//! The piano's recipe: chiff's piano tuned to recordings. Its release so
-//! far: how fast the dampers damp the strings, and the noise of the action
-//! falling back.
+//! The piano's recipe: chiff's piano tuned to recordings: its notes, struck
+//! softly to loudly, with the pedal up and down, and its release, how fast
+//! the dampers damp the strings and the noise of the action falling back.
 
-use chiff::{Instrument, InstrumentKind, Piano};
-use chiff_tune::Result;
+use chiff::{Instrument, InstrumentKind, Piano, PianoPedal};
 use chiff_tune::manifest::Row;
-use chiff_tune::measure::release::{self, Clear, Regions, Release, Strings, Tuned};
+use chiff_tune::measure::plucked;
+use chiff_tune::measure::release::{self, Clear, Regions, Release, Strings, Tuned as Released};
+use chiff_tune::play::play;
 use chiff_tune::provenance::{Fitted, Selection};
-use chiff_tune::recipe::{Context, Corpus, Recipe};
+use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
+use chiff_tune::{Error, Result};
+use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::process::ExitCode;
 
-/// The manifest of the recordings, in `tuning/data/`.
-pub const CORPUS: &str = "vcsl-piano";
+pub mod notes;
 
-/// The keys of `DAMPED` in chiff's `piano/release.rs`, and the regions the
+/// The keys of `DAMPED` in chiff's `piano/strings.rs`, and the regions the
 /// action's noise is taken over: from C4 up, where the action was fitted.
 const REGIONS: Regions<'static> = Regions {
     falls: &[24, 36, 48, 60, 72, 84],
@@ -22,7 +25,7 @@ const REGIONS: Regions<'static> = Regions {
 
 /// The inharmonicity of a piano string at `hz`, near enough to find its
 /// partials: least in the tenor.
-fn stiffness(hz: f64) -> f64 {
+pub(crate) fn stiffness(hz: f64) -> f64 {
     7e-4 * (hz / 440.0).powf(1.7) + 2e-4 * (27.5 / hz).powi(2)
 }
 
@@ -36,52 +39,152 @@ const STRINGS: Strings = Strings {
 /// The piano's recipe.
 pub struct PianoRecipe;
 
+/// What one file holds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Measured {
+    /// A key let go.
+    Release(Release),
+    /// A note held.
+    Note(notes::Held),
+}
+
+/// The notes' fields, see [`notes::fields`], and the release.
+pub struct Tuned {
+    notes: Vec<(String, f64)>,
+    release: Released,
+}
+
+impl Fields for Tuned {
+    fn fields(&self) -> Vec<(String, f64)> {
+        let notes = self.notes.iter().cloned();
+        notes.chain(self.release.fields()).collect()
+    }
+}
+
+impl Tuned {
+    fn table(&self) -> String {
+        let lines = self.fields().into_iter();
+        let lines = lines.map(|(field, value)| format!("{field}\t{value}\n"));
+        std::iter::once("field\tvalue\n".to_string())
+            .chain(lines)
+            .collect()
+    }
+}
+
 impl Recipe for PianoRecipe {
     const NAME: &'static str = "piano";
     const INSTRUMENT: InstrumentKind = InstrumentKind::Piano;
     const CREDITS: &'static str = "CREDITS.md";
-    const OUTPUT: &'static str = "tuning/piano/release.tsv";
-    type Measured = Release;
+    const OUTPUT: &'static str = "tuning/piano/piano.tsv";
+    type Measured = Measured;
     type Tuned = Tuned;
 
     fn corpora(&self) -> Vec<&'static str> {
-        vec![CORPUS]
+        vec!["vcsl-piano", "iowa-piano", "salamander"]
     }
 
-    fn measure(&self, file: &Path, row: &Row, corpus: &Corpus<'_>) -> Result<Option<Release>> {
-        release::of_row(file, row, corpus, &STRINGS, 0.0)
+    fn measure(&self, file: &Path, row: &Row, corpus: &Corpus<'_>) -> Result<Option<Measured>> {
+        if let Some(release) = release::of_row(file, row, corpus, &STRINGS, 0.0)? {
+            return Ok(Some(Measured::Release(release)));
+        }
+        if row.singer.as_deref() == Some("knight") {
+            return Ok(None);
+        }
+        Ok(notes::of_row(file, row)?.map(Measured::Note))
     }
 
     fn columns(&self) -> Vec<String> {
-        release::columns()
+        let release = release::columns()
+            .into_iter()
+            .map(|c| format!("release_{c}"));
+        std::iter::once("pedal".to_string())
+            .chain(plucked::columns())
+            .chain(release)
+            .collect()
     }
 
-    fn lines(&self, value: &Release, _row: &Row) -> Vec<Vec<String>> {
-        vec![release::cells(value)]
+    fn lines(&self, value: &Measured, _row: &Row) -> Vec<Vec<String>> {
+        match value {
+            Measured::Release(release) => {
+                let mut line = vec![String::new(); 1 + plucked::columns().len()];
+                line.extend(release::cells(release));
+                vec![line]
+            }
+            Measured::Note((note, pedal)) => {
+                let pedal = u8::from(*pedal).to_string();
+                let lines = plucked::lines(std::slice::from_ref(note)).into_iter();
+                lines
+                    .map(|line| [vec![pedal.clone()], line].concat())
+                    .collect()
+            }
+        }
     }
 
-    fn fit(&self, data: &Selection<'_, Release>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
-        // The damping of the grands: the upright is there for the noise.
-        Ok(data.fitted(Tuned::of_selection(data, REGIONS, |name| name != "knight")?))
+    fn fit(&self, data: &Selection<'_, Measured>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+        let items = data.items().iter();
+        let named = items.map(|m| (m.row.singer.as_deref().unwrap_or("-"), &m.value));
+        let (mut releases, mut held) = (Vec::new(), Vec::new());
+        for (piano, value) in named {
+            match value {
+                Measured::Release(release) => releases.push((piano, release)),
+                Measured::Note(note) => held.push((piano, note)),
+            }
+        }
+        Ok(data.fitted(Tuned {
+            notes: notes::fields(held.into_iter()),
+            // The damping of the grands: the upright is there for the noise.
+            release: Released::of(releases, REGIONS, |name| name != "knight")?,
+        }))
     }
 
-    /// chiff's own releases, rendered and measured as the recordings are.
+    /// chiff's own notes and releases, measured as the recordings are.
     fn shipped(&self) -> Tuned {
         let instrument = Instrument::Piano(Piano::default());
-        Tuned::of_chiff(&instrument, REGIONS, &STRINGS).expect("chiff's own releases measure")
+        let own = notes::all_of_chiff().expect("chiff's own notes measure");
+        Tuned {
+            notes: notes::fields(own.iter().map(|note| ("chiff", note))),
+            release: Released::of_chiff(&instrument, REGIONS, &STRINGS)
+                .expect("chiff's own releases measure"),
+        }
     }
 
-    /// The recordings' medians, which the constants in chiff's
-    /// `piano/release.rs` are set from by hand.
+    /// The recordings' means. The tables in chiff's `piano/tables.rs` were
+    /// fitted partial by partial, the release's constants set by hand.
     fn emit(&self, tuned: &Tuned) -> String {
         tuned.table()
     }
 
-    fn report(&self, fit: &Fitted<Tuned>, _validation: &Selection<'_, Release>) -> Result<String> {
+    fn report(&self, fit: &Fitted<Tuned>, _validation: &Selection<'_, Measured>) -> Result<String> {
         Ok(format!(
-            "# The piano's release\n\nRecordings:\n\n```\n{}```\n\nchiff:\n\n```\n{}```\n",
+            "# The piano\n\nRecordings:\n\n```\n{}```\n\nchiff:\n\n```\n{}```\n",
             fit.value().table(),
             self.shipped().table()
         ))
+    }
+}
+
+/// Runs the tool from the command line: a stage of the recipe, or `play`.
+pub fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["play", out, pedal @ ("up" | "down"), ref strokes @ ..] => {
+            let pedal = match pedal {
+                "down" => PianoPedal::Down,
+                _ => PianoPedal::Up,
+            };
+            let piano = Instrument::Piano(Piano::default().pedal(pedal));
+            play(out, &piano, strokes)
+        }
+        ["play", ..] => Err(Error::new(
+            "usage: tune-piano play <out.wav> <up|down> <keys:ms[:emphasis[:seed]]>...",
+        )),
+        _ => return recipe::main(PianoRecipe),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::from(2)
+        }
     }
 }

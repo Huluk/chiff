@@ -65,10 +65,10 @@ fn plans_a_note_alone() {
     };
     assert_eq!(
         clip.id().to_string(),
-        "k1-piano-r1-48000-n-407b800000000000-s5"
+        "k1-piano-r2-48000-n-407b800000000000-s5"
     );
     assert!(clip.keep());
-    assert_eq!(clip.samples(), samples_for(ms(1080), 48_000) as usize);
+    assert_eq!(clip.samples(), samples_for(ms(1200), 48_000) as usize);
     let [placement] = plan.placements() else {
         panic!("one placement")
     };
@@ -86,7 +86,7 @@ fn plans_a_note_alone() {
     let rendered = session().renderer().render_clip(clip).unwrap();
     let alone = Renderer::new(48_000)
         .unwrap()
-        .render(&Sound::Note(Note::new(piano(), 440.0, ms(1080)).seed(5)))
+        .render(&Sound::Note(Note::new(piano(), 440.0, ms(1200)).seed(5)))
         .unwrap();
     assert_eq!(rendered, alone);
     let empty = session()
@@ -329,7 +329,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-piano-r1-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
+            "k1-piano-r2-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -390,7 +390,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-guitar_flat_top-r2-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_flat_top-r3-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -1401,6 +1401,73 @@ fn releases_the_notes_of_a_piano() {
     );
 }
 
+/// With the pedal down a note is held to where it comes up or its key is
+/// struck again, and sounds so where it is down for at least half of it.
+#[test]
+fn holds_the_notes_of_a_piano_by_its_pedal() {
+    let events = vec![
+        note(48, 0, 300),
+        note(60, 200, 200),
+        note(60, 600, 400),
+        note(64, 1000, 500),
+        note(65, 1500, 500),
+        note(67, 1900, 500),
+    ];
+    let track =
+        |instrument, style, pedal| Track::new(instrument, style, events.clone()).pedal(pedal);
+    let spans = vec![
+        (ms(1000), ms(1500)),
+        (ms(100), ms(700)),
+        (ms(500), ms(1000)),
+        (ms(2100), ms(2100)),
+        (ms(2300), ms(3000)),
+    ];
+    let ids = |plan: &crate::Plan| -> Vec<bool> {
+        let down =
+            |p: &crate::Placement| plan.clips()[p.clip].id().as_str().contains("piano_pedal");
+        plan.placements().iter().map(down).collect()
+    };
+    let style = Style::Harmony(Lead::None);
+    let plan = track(piano(), style.clone(), spans.clone()).note_end(NoteEnd::Release);
+    let plan = session().plan(&plan).unwrap();
+    let held: Vec<_> = plan.placements().iter().zip(ids(&plan)).collect();
+    let held: Vec<_> = held
+        .iter()
+        .filter(|(p, _)| !p.release)
+        .map(|(p, down)| (p.at / 48, p.count / 48, *down))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            (0, 1000, true),
+            (200, 400, true),
+            (600, 400, true),
+            (1000, 500, true),
+            (1500, 500, false),
+            (1900, 1100, true),
+        ]
+    );
+    let faded = track(piano(), Style::Harmony(Lead::Highest), spans.clone());
+    let faded = session().plan(&faded).unwrap();
+    assert_eq!(ids(&faded), [true, true, true, true, false, true]);
+    assert!(faded.placements().iter().all(|p| p.fade_out > 0));
+    let plain = track(piano(), style.clone(), Vec::new());
+    let empty = track(piano(), style.clone(), vec![(ms(5), ms(5)), (ms(9), ms(1))]);
+    assert_eq!(session().plan(&plain), session().plan(&empty));
+    let without = |instrument: Instrument| {
+        let pedalled = track(instrument.clone(), style.clone(), spans.clone());
+        let plain = track(instrument, style.clone(), Vec::new());
+        assert_eq!(session().plan(&pedalled), session().plan(&plain));
+    };
+    without(harpsichord());
+    without(guitar());
+    let long = Track::new(piano(), Style::Single, vec![note(60, 0, 500)]);
+    let long = session()
+        .plan(&long.pedal(vec![(ms(0), ms(90_000))]))
+        .unwrap();
+    assert_eq!(long.samples(), 60 * 48_000);
+}
+
 /// A new stroke on a key ends the note before it even where its pitch is
 /// another and there is no time for a release.
 #[test]
@@ -2008,12 +2075,12 @@ fn ids_an_emphasis_only_where_there_is_one() {
     let hz = vec![220.0, 440.0];
     let id = |sound| Clip::new(sound, 48_000).id().to_string();
     let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
-    let plain = "k1-guitar_flat_top-r2-48000-n-407b800000000000-s0";
+    let plain = "k1-guitar_flat_top-r3-48000-n-407b800000000000-s0";
     assert_eq!(id(Sound::Note(note(0.0))), plain);
     assert_eq!(id(Sound::Note(note(-0.0))), plain);
     assert_eq!(
         id(Sound::Note(note(0.5))),
-        "k1-guitar_flat_top-r2-48000-n-407b800000000000-e3fe0000000000000-s0"
+        "k1-guitar_flat_top-r3-48000-n-407b800000000000-e3fe0000000000000-s0"
     );
     let chord = |emphasis| {
         let chord = Chord::new(guitar(), hz.clone(), ms(500));
@@ -2070,8 +2137,12 @@ fn refuses_an_emphasis_at_its_event() {
         );
     }
     assert_eq!(
-        refused(piano(), Style::Harmony(Lead::None), bad(vec![0.5, 0.0])),
-        unsupported(InstrumentKind::Piano)
+        refused(
+            Instrument::Harp(Harp::default()),
+            Style::Harmony(Lead::None),
+            bad(vec![0.5, 0.0])
+        ),
+        unsupported(InstrumentKind::Harp)
     );
     // A chord struck as notes, on an instrument without level-1 chords.
     let track = |emphasis| {

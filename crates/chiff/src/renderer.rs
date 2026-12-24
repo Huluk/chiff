@@ -2,7 +2,7 @@ use core::fmt;
 
 use crate::error::DataSet;
 use crate::error::Error;
-use crate::instrument::{Capability, Flute, Guitar, Instrument, OrganTouch};
+use crate::instrument::{Capability, Flute, Guitar, Instrument, OrganTouch, Piano};
 use crate::instrument::{
     OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
     plain_tone, voice,
@@ -187,16 +187,10 @@ impl Renderer {
                         out,
                     ))
                 }
-                Instrument::Piano(_) => {
+                Instrument::Piano(ref instrument) => {
                     self.check_note(note)?;
-                    Ok(piano::render_note(
-                        note.hz,
-                        note.length,
-                        note.seed,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
+                    let key = piano_key(instrument, note);
+                    Ok(key.render(note.length, self.sample_rate, &mut self.scratch, out))
                 }
                 Instrument::Harp(_) => {
                     self.check_note(note)?;
@@ -358,7 +352,11 @@ impl Renderer {
                         let rate = self.sample_rate;
                         return Ok(alone.let_go(note.length, rate, &mut self.scratch, out));
                     }
-                    Instrument::Piano(_) => piano::release::render,
+                    Instrument::Piano(ref instrument) => {
+                        let key = piano_key(instrument, note);
+                        let rate = self.sample_rate;
+                        return Ok(key.let_go(note.length, rate, &mut self.scratch, out));
+                    }
                     _ => harpsichord::release::render,
                 };
                 Ok(render(
@@ -571,9 +569,8 @@ impl Renderer {
         let renders = match instrument {
             // Below half the sample rate.
             Instrument::PlainTone(_) => below(plain_tone::pitch_limit(self.sample_rate)),
-            // From 1 Hz, below 0.45 of the rate it renders at, with its
-            // struck string's first partial kept.
-            Instrument::Piano(_) => piano::renders(hz, self.sample_rate),
+            // Below 0.45 of the rate it renders at.
+            Instrument::Piano(_) => below(piano::pitch_limit(self.sample_rate)),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
             Instrument::Harp(_) => harp::renders(hz, self.sample_rate),
@@ -716,6 +713,15 @@ fn guitar_note<'a>(guitar: &'a Guitar, note: &Note) -> guitar::Alone<'a> {
     }
 }
 
+fn piano_key<'a>(piano: &'a Piano, note: &Note) -> piano::Key<'a> {
+    piano::Key {
+        piano,
+        hz: note.hz,
+        emphasis: note.emphasis,
+        seed: note.seed,
+    }
+}
+
 /// Whether a note alone on `instrument` can be played with `emphasis`: from
 /// −1 to 1, and 0 on an instrument without it.
 fn check_emphasis(instrument: &Instrument, emphasis: f64) -> Result<(), Error> {
@@ -782,8 +788,8 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 mod tests {
     use super::*;
     use crate::instrument::{
-        Clarinet, Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, Piano, PlainTone,
-        Singer, Voice,
+        Clarinet, Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, PlainTone, Singer,
+        Voice,
     };
     use crate::sound::{Accent, Direction, Hit};
 

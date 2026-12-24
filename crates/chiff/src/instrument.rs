@@ -97,8 +97,8 @@ pub enum Capability {
     /// asks for it by [`crate::NoteEnd::Release`].
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
-    /// and each note of a chord, [`crate::Chord::emphasis`]. Only the
-    /// guitar has it yet.
+    /// and each note of a chord, [`crate::Chord::emphasis`]. The piano and the
+    /// guitar have it.
     Emphasis,
 }
 
@@ -107,13 +107,34 @@ pub enum Capability {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}
 
-/// The piano. No options yet. A note is held for its length, the key
-/// down, and ends there: its strings are faded out over the last 80 ms
-/// of it, and nothing rings on past it. The seed varies the knock of
-/// its action; seed 0, the default, is Tontreffer's knock.
+/// The piano, a grand. A note is held for its length, the key down, and ends
+/// there: its dampers fall 160 ms before (keys above D♯6 have none: they fade
+/// out instead), and nothing rings on past it. The seed varies the knock of
+/// its action.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Piano {}
+pub struct Piano {
+    pub pedal: PianoPedal,
+}
+
+impl Piano {
+    pub fn pedal(self, pedal: PianoPedal) -> Piano {
+        Piano { pedal }
+    }
+}
+
+/// The sustaining pedal while a note sounds.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum PianoPedal {
+    /// The other strings stay damped.
+    #[default]
+    Up,
+    /// All dampers are raised: the other strings ring along softly, and the
+    /// note's low partials last longer. The note still ends at its length,
+    /// where the pedal comes up; hold it for as long as it is down.
+    Down,
+}
 
 /// The harp. No options yet. Its rolls can be long, about
 /// 35 ms a string: the last of n starts (n − 1) × 35 ms after the first,
@@ -392,42 +413,48 @@ impl Instrument {
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Harpsichord,
                 Capability::Chord | Capability::Release
-            ) | (
-                InstrumentKind::Guitar,
-                Capability::Release | Capability::Emphasis
-            ) | (
-                InstrumentKind::Harp | InstrumentKind::Guitar,
-                Capability::Note
-                    | Capability::Chord
-                    | Capability::Strums
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Flute | InstrumentKind::Clarinet,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Voice,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Slur
-                    | Capability::Phone
-                    | Capability::Melody
-            ) | (
-                InstrumentKind::Organ,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Chord
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Claves | InstrumentKind::Metronome,
-                Capability::Hit
-            )
+            ) | (InstrumentKind::Guitar, Capability::Release)
+                | (
+                    InstrumentKind::Piano | InstrumentKind::Guitar,
+                    Capability::Emphasis
+                )
+                | (
+                    InstrumentKind::Harp | InstrumentKind::Guitar,
+                    Capability::Note
+                        | Capability::Chord
+                        | Capability::Strums
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Flute | InstrumentKind::Clarinet,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Voice,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Slur
+                        | Capability::Phone
+                        | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Organ,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Chord
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Claves | InstrumentKind::Metronome,
+                    Capability::Hit
+                )
         )
     }
 }
@@ -438,13 +465,12 @@ impl Instrument {
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
         InstrumentKind::PlainTone
-        | InstrumentKind::Piano
         | InstrumentKind::Harp
         | InstrumentKind::Harpsichord
         | InstrumentKind::Claves
         | InstrumentKind::Metronome => 1,
-        InstrumentKind::Organ | InstrumentKind::Guitar => 2,
-        InstrumentKind::Flute | InstrumentKind::Clarinet => 3,
+        InstrumentKind::Piano | InstrumentKind::Organ => 2,
+        InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Guitar => 3,
         InstrumentKind::Voice => 6,
     }
 }
@@ -508,11 +534,12 @@ mod tests {
             let percussion = matches!(kind, InstrumentKind::Claves | InstrumentKind::Metronome);
             let wind = matches!(kind, InstrumentKind::Flute | InstrumentKind::Clarinet);
             let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
+            let piano = kind == InstrumentKind::Piano;
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::Organ | InstrumentKind::Guitar => 2,
-                InstrumentKind::Flute | InstrumentKind::Clarinet => 3,
+                InstrumentKind::Piano | InstrumentKind::Organ => 2,
+                InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Guitar => 3,
                 InstrumentKind::Voice => 6,
                 _ => 1,
             };
@@ -522,7 +549,7 @@ mod tests {
                     Capability::Note => !percussion,
                     Capability::Chord => harp || guitar || organ || keyboard,
                     Capability::Strums => harp || guitar,
-                    Capability::Emphasis => guitar,
+                    Capability::Emphasis => piano || guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice,
                     Capability::Run => wind || organ || voice,

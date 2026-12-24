@@ -6,31 +6,42 @@ use crate::math;
 use crate::random::Random;
 use crate::synth::body::{Burst, Soundboard, swell_in};
 use crate::synth::curve::{Curve, curve_at, duration_at};
-use crate::synth::filters::{Biquad, filter_all_in_place};
-use crate::time::Micros;
+use crate::synth::filters::{Biquad, butterworth, filter_all_in_place, filter_in_place};
+use crate::synth::rise;
+use crate::time::{Micros, samples_for};
 
-/// The soundboard with [`RESONATORS`] resonators and a second-order
-/// low-pass at [`HIGHEST`] Hz, fitted to a Steinway B.
+/// The soundboard with [`RESONATORS`] resonances next to a direct path: the
+/// recorded levels of the partials hold what else it does to them.
 pub(super) fn soundboard(sample_rate: u32) -> Soundboard {
-    Soundboard::new(sample_rate, RESONATORS, Some(HIGHEST))
+    let board = Soundboard::new(sample_rate, RESONATORS, None);
+    Soundboard::of(sample_rate, board.resonators)
 }
 
 const RESONATORS: u32 = 120;
-const HIGHEST: f64 = 2500.0;
 
-/// Shapes the `sound` radiated at `frequency` at `rate`: diffused, let
-/// swell in, with the knock of the action for `seed` added; returns the
-/// knock's gain.
-pub(super) fn shape_body(sound: &mut [f64], frequency: f64, seed: u64, rate: u32) -> f64 {
-    diffuse(sound, frequency, rate);
-    swell(sound, frequency, rate);
-    add_knock(sound, frequency, seed, rate, curve_at(KNOCKS, frequency))
-}
-
-/// Lets the struck tone `sound` at `frequency` swell in.
-pub(super) fn swell(sound: &mut [f64], frequency: f64, rate: u32) {
+/// Lets the struck tone `sound` at `frequency` swell in, sooner the harder
+/// it is struck.
+///
+/// Struck harder than mezzo-forte it is there sooner still: it starts louder,
+/// and above [`AT_ONCE`] Hz nearly in full, as the first milliseconds of the
+/// four grands' fortissimo do. What the strike moves in the soundboard is
+/// heard with it.
+pub(super) fn swell(sound: &mut [f64], frequency: f64, emphasis: f64, rate: u32) {
     let time = duration_at(SWELLS, frequency);
-    swell_in(sound, rate, time, SWELL_FROM, None);
+    let time = Micros((time.0 as f64 * math::pow(2.0, -SOONER * emphasis)).round() as i64);
+    let hard = math::max(emphasis, 0.0);
+    let from = SWELL_FROM + (HARD_FROM - SWELL_FROM) * hard;
+    if hard == 0.0 {
+        return swell_in(sound, rate, time, from, None);
+    }
+    let count = sound.len().min(samples_for(time, rate) as usize);
+    let mut high = sound[..count].to_vec();
+    filter_in_place(butterworth(AT_ONCE, rate, true), &mut high);
+    swell_in(sound, rate, time, from, None);
+    for (i, (value, high)) in sound.iter_mut().zip(high).enumerate() {
+        let missing = (1.0 - from) * (1.0 - rise(i as f64 / count as f64));
+        *value += hard * missing * high;
+    }
 }
 
 /// How long in ms the struck tone takes to swell to its full level,
@@ -42,6 +53,12 @@ const SWELLS: &Curve = &[(36, 14.0), (48, 24.0), (60, 16.0), (72, 13.0), (84, 12
 
 /// Share of its level at which the struck tone starts, −16 dB.
 const SWELL_FROM: f64 = 0.15;
+
+/// The same struck at an emphasis of 1.
+const HARD_FROM: f64 = 0.45;
+
+/// Above these Hz a hard strike starts at once.
+const AT_ONCE: f64 = 1200.0;
 
 /// Knock of key, hammer and action against the note in dB, the first 30
 /// ms of 120 Hz–1.5 kHz noise against the first 0.3 s of the note, after
@@ -81,19 +98,45 @@ pub(super) const KNOCK: Burst = Burst {
     fade: Micros(60_000),
 };
 
-/// Adds a knock of the action to the start of `sound`, a note at
-/// `frequency` at `rate`: [`KNOCK`], over its first 30 ms `level` dB
-/// below the first 0.3 s of `sound`. The noise differs from pitch to
-/// pitch and from seed to seed; at seed 0 it is Tontreffer's, which has
-/// no seed. Returns the noise's gain.
-fn add_knock(sound: &mut [f64], frequency: f64, seed: u64, rate: u32, level: f64) -> f64 {
-    // parity: 30
-    let (noise, gain) = KNOCK.noise(sound, frequency, seed, rate, level);
-    for (value, &knock) in sound.iter_mut().zip(&noise) {
-        *value += gain * knock;
-    }
-    gain
+/// How far the knock of the note at `hz` lies below it, in dB: the harder it
+/// is struck, the louder the knock.
+pub(super) fn knock_level(hz: f64, emphasis: f64) -> f64 {
+    curve_at(KNOCKS, hz) - LOUDER * emphasis
 }
+
+/// How much louder the knock is against the note per unit of emphasis, in dB.
+/// Recorded, that part of the knock keeps its place below the note at any
+/// strength; as that was barely heard, it is louder here.
+const LOUDER: f64 = 4.0;
+
+/// By how many octaves the swell is shorter per unit of emphasis.
+const SOONER: f64 = 0.6;
+
+/// The hammer's hit, struck harder than mezzo-forte: what a push of
+/// `contact` ms, as of felt, moves in the resonances of `board`, without the
+/// push itself, dying away with them and by 1/e in [`HIT_FADE`].
+pub(super) fn hit(board: &Soundboard, contact: f64, rate: u32) -> Vec<f64> {
+    let samples = |ms: f64| (ms * f64::from(rate) / 1000.0) as usize + 1;
+    let mut push = vec![0.0; samples(HIT_LENGTH)];
+    let width = samples(contact);
+    for (i, value) in push.iter_mut().take(width).enumerate() {
+        *value = rise(2.0 * i as f64 / width as f64);
+    }
+    let mut sound = board.radiate(&push);
+    let fade = HIT_FADE * f64::from(rate) / 1000.0;
+    for (i, (value, push)) in sound.iter_mut().zip(push).enumerate() {
+        *value = (*value - push) * math::exp(-(i as f64) / fade);
+    }
+    sound
+}
+
+/// In ms.
+const HIT_FADE: f64 = 35.0;
+const HIT_LENGTH: f64 = 300.0;
+
+/// How far the hit lies below the note in dB at an emphasis of 1, its first
+/// 30 ms against the note's first 0.3 s, near the four grands' fortissimo.
+pub(super) const HITS: &Curve = &[(36, 12.0), (60, 9.0), (84, 10.0)];
 
 /// Second-order all-pass at `hz` with quality `q`: every frequency
 /// passes at full level, those near `hz` delayed by about 2 `q` / (π

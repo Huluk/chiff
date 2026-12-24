@@ -56,6 +56,36 @@ pub struct Fall {
     pub beats: f64,
 }
 
+impl Partial {
+    /// Its level at `TIMES[at]`, that of the noise around it where it does
+    /// not stand out: left out instead, a recording would seem brighter than
+    /// it is.
+    pub fn level(&self, at: usize) -> Option<f64> {
+        self.levels[at].or(self.between[at])
+    }
+}
+
+impl Fall {
+    /// The loss per second at which it falls by its first 15 dB.
+    pub fn loss(&self) -> f64 {
+        let slow = 10f64.powf(self.rest.min(0.0) / 10.0);
+        let level = |t: f64| {
+            let fast = (1.0 - slow) * (-2.0 * self.fast * t).exp();
+            10.0 * (fast + slow * (-2.0 * self.slow * t).exp() + 1e-30).log10()
+        };
+        let (mut low, mut high) = (0.0, 60.0);
+        for _ in 0..40 {
+            let middle = (low + high) / 2.0;
+            if level(middle) > -15.0 {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        15.0 / 8.686 / low
+    }
+}
+
 /// One note measured.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Plucked {
@@ -85,6 +115,11 @@ pub fn onset(x: &[f64]) -> usize {
 /// The note near `hz` in `channels`, recordings of one note at once, their
 /// powers averaged.
 pub fn measure(channels: &[Audio], hz: f64) -> Result<Plucked> {
+    measure_stiff(channels, hz, 5e-5)
+}
+
+/// [`measure`], the string's inharmonicity expected near `stiffness`.
+pub fn measure_stiff(channels: &[Audio], hz: f64, stiffness: f64) -> Result<Plucked> {
     let Some(first) = channels.first() else {
         return fail("no channels");
     };
@@ -98,7 +133,7 @@ pub fn measure(channels: &[Audio], hz: f64) -> Result<Plucked> {
     if (xs[0].len() as f64) < 0.35 * rate {
         return fail(format!("a note near {hz:.0} Hz shorter than 0.35 s"));
     }
-    let (hz, stiffness) = tuning(&xs, first.rate, hz);
+    let (hz, stiffness) = tuning(&xs, first.rate, hz, stiffness);
     let window = hann((f64::max(0.02, 3.5 / hz) * rate) as usize);
     // The power of a full-scale sine under the window.
     let full = (window.iter().sum::<f64>() / 2.0).powi(2);
@@ -174,7 +209,8 @@ pub fn measure(channels: &[Audio], hz: f64) -> Result<Plucked> {
 
 /// The pitch near `hz` and the stiffness that place the partials best, from
 /// the spectrum's peaks over the first second.
-fn tuning(xs: &[&[f64]], rate: u32, hz: f64) -> (f64, f64) {
+fn tuning(xs: &[&[f64]], rate: u32, hz: f64, stiffness: f64) -> (f64, f64) {
+    let most = f64::max(2e-3, 3.0 * stiffness);
     let from = (0.04 * f64::from(rate)) as isize;
     let size = (xs[0].len() - from as usize).min(rate as usize);
     let padded = (4 * size).next_power_of_two();
@@ -196,7 +232,7 @@ fn tuning(xs: &[&[f64]], rate: u32, hz: f64) -> (f64, f64) {
         (k > low && k < high && power[k] > 30.0 * level)
             .then(|| ((k as f64 + offset.clamp(-0.5, 0.5)) * bin_hz, power[k]))
     };
-    let (mut f0, mut b) = (hz, 5e-5);
+    let (mut f0, mut b) = (hz, stiffness);
     // (f / n)² = f0² + f0² B n²: a line over n².
     let (mut s, mut sx, mut sy, mut sxx, mut sxy) = (0.0, 0.0, 0.0, 0.0, 0.0);
     for n in (1..=40).map(f64::from) {
@@ -226,7 +262,7 @@ fn tuning(xs: &[&[f64]], rate: u32, hz: f64) -> (f64, f64) {
             let base = (sy - slope * sx) / s;
             if base > 0.0 {
                 f0 = base.sqrt();
-                b = (slope / base).clamp(0.0, 2e-3);
+                b = (slope / base).clamp(0.0, most);
             }
         }
     }
@@ -334,6 +370,48 @@ fn fall(power: &[f64], between: &[f64], lead: f64) -> Option<Fall> {
         rest,
         beats,
     })
+}
+
+/// The columns of a table of partials.
+pub fn columns() -> Vec<String> {
+    let mut columns: Vec<String> = "string key layer hz stiffness seconds n partial_hz fall_from \
+         fall_fast fall_slow fall_rest beats"
+        .split_whitespace()
+        .map(String::from)
+        .collect();
+    for kind in ["level", "between"] {
+        columns.extend(TIMES.iter().map(|t| format!("{kind}_{t}")));
+    }
+    columns
+}
+
+/// The table's lines of `notes`, one per partial.
+pub fn lines(notes: &[Plucked]) -> Vec<Vec<String>> {
+    let cell = |v: &Option<f64>| v.map_or(String::new(), |v| format!("{v:.2}"));
+    notes
+        .iter()
+        .flat_map(|note| {
+            note.partials.iter().enumerate().map(move |(i, p)| {
+                let mut line = vec![
+                    note.string.to_string(),
+                    note.key.to_string(),
+                    note.layer.to_string(),
+                    format!("{:.3}", note.hz),
+                    format!("{:.3e}", note.stiffness),
+                    format!("{:.2}", note.seconds),
+                    (i + 1).to_string(),
+                    format!("{:.1}", p.hz),
+                ];
+                line.extend(match &p.fall {
+                    Some(f) => [f.from, f.fast, f.slow, f.rest, f.beats].map(|v| format!("{v:.3}")),
+                    None => [const { String::new() }; 5],
+                });
+                line.extend(p.levels.iter().map(cell));
+                line.extend(p.between.iter().map(cell));
+                line
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

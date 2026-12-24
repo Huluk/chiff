@@ -8,6 +8,7 @@ use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
 use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
+use crate::plan::pedal;
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
 use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
@@ -44,7 +45,7 @@ const TRACK_FADE: Micros = Micros(2_000_000);
 pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::PlainTone => Micros(20_000),
-        InstrumentKind::Guitar => Micros(200_000),
+        InstrumentKind::Piano | InstrumentKind::Guitar => Micros(200_000),
         _ => Micros(80_000),
     }
 }
@@ -72,15 +73,15 @@ pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
     Micros(length.min(MAX_NOTE.0))
 }
 
-/// How long Tontreffer renders a note of its own attack that sounds up to
-/// `sounds`: 1.6 s on the instruments it keeps (the piano, the
-/// harpsichord and the flute), 1.5 s on the others, a longer one in whole
-/// seconds, at most [`MAX_NOTE`].
+/// How long a note of its own attack in a harmony is rendered that sounds up
+/// to `sounds`: as Tontreffer renders it, 1.6 s on the harpsichord and the
+/// flute, 1.5 s on the others, a longer one in whole seconds, at most
+/// [`MAX_NOTE`]; the piano and the guitar, chiff's own, by
+/// [`render_length`].
 pub(crate) fn app_length(kind: InstrumentKind, sounds: Micros) -> Micros {
     let least = match kind {
-        InstrumentKind::Piano | InstrumentKind::Harpsichord | InstrumentKind::Flute => {
-            Micros(1_600_000)
-        }
+        InstrumentKind::Piano | InstrumentKind::Guitar => return render_length(kind, sounds),
+        InstrumentKind::Harpsichord | InstrumentKind::Flute => Micros(1_600_000),
         _ => Micros(1_500_000),
     };
     if sounds <= least {
@@ -466,6 +467,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 release: false,
             },
         });
+    }
+    if !track.pedal.is_empty() {
+        placed.sort_by_key(|p| p.placement.at);
+        placed = pedal::held_on(placed, &track.pedal, rate, cut.map(|(end, _)| end));
     }
     if lets_go {
         placed = release::released(placed, rate, cut.map(|(end, _)| end));

@@ -1,0 +1,548 @@
+//! A note's strings on the soundboard: struck, ringing with the pedal up or
+//! down, and damped.
+
+use core::f64::consts::PI;
+
+use crate::math::{self, note_of};
+use crate::pitch::hz_of;
+use crate::random::{Random, seed_of};
+use crate::signal::{from_db, rms_of};
+use crate::synth::body::{Burst, Soundboard};
+use crate::synth::curve::{Curve, curve_at};
+use crate::synth::let_go::{Ringing, Swing, damping};
+use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
+use crate::synth::{TAPS, double_rate, render_rate, rise};
+use crate::time::{Micros, samples_for};
+
+use super::body::{HITS, KNOCK, diffuse, hit, knock_level, soundboard, swell};
+use super::tables::{FAST, GENTLE, LEVEL, REST, SLOW, STRONG, at};
+
+/// The most partials a string has.
+const PARTIALS: u32 = 120;
+
+/// Partials this far below the strongest, in dB, are left out.
+const INAUDIBLE: f64 = 90.0;
+
+/// Where the hammer strikes, as a share of the string: the recorded bass
+/// lacks its 8th, 17th and 25th partial. The gap is not complete, as if the
+/// hammer struck over [`WIDTH`] of that either way; towards the treble the
+/// levels hold it already.
+const STRIKE: f64 = 0.119;
+const WIDTH: f64 = 0.1;
+
+/// Seconds in which the damped strings fall by 1/e: the medians by region
+/// of the keyboard over the Steinway B and the Kawai grand of VCSL
+/// (Versilian Studios, CC0), each partial's fall from 3 to 13 dB below its
+/// peak; alike from the first partials to those at 7 kHz. Measured again in
+/// `tuning/piano`.
+const DAMPED: &Curve = &[
+    (24, 0.07),
+    (36, 0.062),
+    (48, 0.042),
+    (60, 0.032),
+    (72, 0.026),
+    (84, 0.018),
+];
+
+/// The highest key with a damper, D♯6: the highest let go in the
+/// recordings of both grands is D6 and D♯6, the next ones recorded, E6 and
+/// F♯6, have no release. Above it the strings ring on.
+const LAST_DAMPER: f64 = 87.0;
+
+/// The action falling back and the damper landing, as two bands of noise and
+/// each one's level in dB below the note's first 0.3 s, over its first
+/// 30 ms: so that the noise between the partials of a release lies in each
+/// octave from 60 Hz to 4 kHz within 5 dB of the medians over both grands
+/// and the Knight upright of VCSL from C4 up. In the tenor theirs is up to
+/// 12 dB quieter above 500 Hz; above 4 kHz they are louder, some 80 dB below
+/// the note.
+const ACTION: [(Burst, f64); 2] = [
+    (
+        Burst {
+            lowest: 60.0,
+            highest: 500.0,
+            fade: Micros(80_000),
+        },
+        36.0,
+    ),
+    (
+        Burst {
+            lowest: 500.0,
+            highest: 2000.0,
+            fade: Micros(60_000),
+        },
+        46.0,
+    ),
+];
+
+/// Sets the noise of the action apart from the knock of the note's start.
+const ACTION_SEED: u64 = 0x6461_6d70;
+
+/// The shortest a release is, for the noise of the action to fade.
+const SHORTEST: Micros = Micros(300_000);
+
+/// How many times [`DAMPED`] a release lasts: the strings fall by 50 dB.
+const FALLS: f64 = 5.8;
+
+/// How long strings without a damper ring on at most.
+const UNDAMPED: Micros = Micros(2_000_000);
+
+/// How long before the key is let go the synthesis starts: longer than
+/// the swell, and than the all-passes take to forget that it starts there.
+const BEFORE: Micros = Micros(150_000);
+
+/// How long the hammer stays on the string, in ms.
+const CONTACT: &Curve = &[(24, 4.0), (48, 3.0), (72, 1.5), (96, 0.6)];
+
+/// How much of the faster part the second string of a unison holds, and how
+/// far it and the slower part lie off the first, in cents and by their
+/// inharmonicity: the recorded partials beat by 1 to 3 dB. The notes up to
+/// A1 have a single string.
+const SECOND: f64 = 0.28;
+const SECOND_OFF: (f64, f64) = (1.2, 1.04);
+const SLOWER_OFF: (f64, f64) = (-0.9, 0.98);
+
+/// With the pedal down the first partials lose their force more slowly, as
+/// the strings tuned to them give some back: their losses against those with
+/// it up, by the number of the partial (Steinway B, VCSL).
+const EASED: [f64; 5] = [0.55, 0.62, 0.75, 0.85, 0.93];
+
+/// The other strings with the pedal down, one to a key in this range: each
+/// sounds at its pitch, [`HALO`] dB below the struck string's partials there,
+/// closer by [`KIN`] dB where it shares one of its first partials, and rises
+/// over [`HALO_RISE`].
+const HALO_KEYS: core::ops::RangeInclusive<u32> = 28..=100;
+const HALO: &[(f64, f64)] = &[
+    (27.0, 25.0),
+    (40.0, 31.0),
+    (52.0, 33.0),
+    (64.0, 45.0),
+    (76.0, 51.0),
+    (90.0, 55.0),
+];
+const KIN: f64 = 8.0;
+const HALO_RISE: Micros = Micros(60_000);
+
+/// The inharmonicity of the piano's string at `frequency`, fitted to a
+/// Steinway D (Jaatinen and Pätynen 2022).
+pub(super) fn inharmonicity(frequency: f64) -> f64 {
+    7e-4 * math::pow(frequency / 440.0, 1.7) + 2e-4 * math::pow(27.5 / frequency, 2.0)
+}
+
+/// Whether the strings of the note at `hz` have a damper.
+pub(super) fn has_damper(hz: f64) -> bool {
+    note_of(hz) < LAST_DAMPER + 0.5
+}
+
+/// How long the release of the note at `hz` sounds: 300 ms, in the bass up
+/// to 406 ms; without a damper 2 s.
+pub(crate) fn release_length(hz: f64) -> Micros {
+    if !has_damper(hz) {
+        return UNDAMPED;
+    }
+    let falls = Micros((FALLS * curve_at(DAMPED, hz) * 1e6).round() as i64);
+    falls.max(SHORTEST)
+}
+
+/// How long the end of a release fades out.
+pub(super) fn release_fade(hz: f64) -> Micros {
+    if has_damper(hz) {
+        Micros(100_000)
+    } else {
+        Micros(1_000_000)
+    }
+}
+
+/// Strings ringing since sample 0, rising over `rise` samples; damped, they
+/// fall by the factor `damping` per sample faster.
+struct Strings {
+    swings: Vec<Swing>,
+    rise: usize,
+    damping: f64,
+}
+
+/// What the start of a note is levelled by: the gain of its knock and the
+/// root mean square of its first 0.3 s.
+struct Gains {
+    knock: f64,
+    loud: f64,
+}
+
+/// A note's strings, struck at sample 0, on the soundboard.
+pub(super) struct Struck {
+    hz: f64,
+    emphasis: f64,
+    seed: u64,
+    sample_rate: u32,
+    rate: u32,
+    board: Soundboard,
+    strings: Vec<Strings>,
+}
+
+impl Struck {
+    pub(super) fn new(hz: f64, emphasis: f64, pedal: bool, seed: u64, sample_rate: u32) -> Struck {
+        let rate = render_rate(sample_rate);
+        let board = soundboard(rate);
+        let contact = contact(hz, emphasis);
+        let mut strings = vec![Strings {
+            swings: struck_swings(hz, emphasis, pedal, &board, rate),
+            rise: (contact * f64::from(rate) / 1000.0) as usize + 1,
+            damping: damping_at(hz, rate),
+        }];
+        if pedal {
+            strings.extend(halo(hz, emphasis, &board, rate));
+        }
+        Struck {
+            hz,
+            emphasis,
+            seed,
+            sample_rate,
+            rate,
+            board,
+            strings,
+        }
+    }
+
+    fn times(&self) -> usize {
+        (self.sample_rate / self.rate) as usize
+    }
+
+    fn at_full_rate(&self, sound: Vec<f64>) -> Vec<f64> {
+        if self.times() == 2 {
+            double_rate(&sound)
+        } else {
+            sound
+        }
+    }
+
+    /// The note for `length`, its dampers falling `end` before that.
+    pub(super) fn sound(&self, length: Micros, end: Micros) -> Vec<f64> {
+        let count = samples_for(length, self.rate) as usize;
+        let end = (samples_for(end, self.rate) as usize).min(count / 2);
+        let damped = count - end;
+        let (mut sound, gains) = self.held(count, damped);
+        if has_damper(self.hz) {
+            let note = sound[..damped.min(self.loud())].to_vec();
+            self.add_action(&mut sound[damped..], &note);
+        }
+        self.add_knock(&mut sound, 0, &gains);
+        self.at_full_rate(sound)
+    }
+
+    /// `count` samples at the full rate from sample `at` on, where the
+    /// dampers fall.
+    pub(super) fn let_go(&self, at: usize, count: usize) -> Vec<f64> {
+        let times = self.times();
+        // Damped a little after `at`, where the interpolation to the full
+        // rate no longer reaches back before it.
+        let damped = at.div_ceil(times) + TAPS;
+        let until = (at + count).div_ceil(times) + TAPS;
+        let from = (at / times).saturating_sub(samples_for(BEFORE, self.rate) as usize);
+        let settled = self.strings.iter().map(|s| s.rise).max().unwrap_or(0);
+        let (note, gains) = self.held(self.loud(), usize::MAX);
+        let (from, mut sound) = if from < settled {
+            (0, self.held(until, damped).0)
+        } else {
+            let mut sound = self.ringing_on(settled, from, until, damped);
+            diffuse(&mut sound, self.hz, self.rate);
+            (from, sound)
+        };
+        if has_damper(self.hz) {
+            self.add_action(&mut sound[damped - from..], &note);
+        }
+        self.add_knock(&mut sound, from, &gains);
+        let start = at - times * from;
+        self.at_full_rate(sound)[start..start + count].to_vec()
+    }
+
+    /// The samples of a note's first 0.3 s.
+    fn loud(&self) -> usize {
+        samples_for(Micros(300_000), self.rate) as usize
+    }
+
+    /// `count` samples of the note, damped from sample `damped` on, and what
+    /// its knock and its hit are levelled by.
+    fn held(&self, count: usize, damped: usize) -> (Vec<f64>, Gains) {
+        let mut sound = self.board.radiate(&self.force(count, damped));
+        diffuse(&mut sound, self.hz, self.rate);
+        swell(&mut sound, self.hz, self.emphasis, self.rate);
+        let level = knock_level(self.hz, self.emphasis);
+        let (_, knock) = KNOCK.noise(&sound, self.hz, self.seed, self.rate, level);
+        let gains = Gains {
+            knock,
+            loud: rms_of(&sound, self.loud()),
+        };
+        (sound, gains)
+    }
+
+    /// Adds the knock and the hit of the note's start to `sound`, which
+    /// starts at sample `from`.
+    fn add_knock(&self, sound: &mut [f64], from: usize, gains: &Gains) {
+        let knock = KNOCK.unlevelled(from + sound.len(), self.hz, self.seed, self.rate);
+        for (value, noise) in sound.iter_mut().zip(knock.iter().skip(from)) {
+            *value += gains.knock * noise;
+        }
+        if self.emphasis <= 0.0 {
+            return;
+        }
+        let hit = hit(&self.board, contact(self.hz, self.emphasis), self.rate);
+        let level = self.emphasis * from_db(-curve_at(HITS, self.hz));
+        let first = samples_for(Micros(30_000), self.rate) as usize;
+        let gain = level * gains.loud / rms_of(&hit, first);
+        for (value, hit) in sound.iter_mut().zip(hit.iter().skip(from)) {
+            *value += gain * hit;
+        }
+    }
+
+    /// Adds the action falling back to `end`, its level against `note`.
+    fn add_action(&self, end: &mut [f64], note: &[f64]) {
+        for (burst, level) in ACTION {
+            let seed = self.seed ^ ACTION_SEED ^ burst.lowest.to_bits();
+            let (_, gain) = burst.noise(note, self.hz, seed, self.rate, level);
+            let noise = burst.unlevelled(end.len(), self.hz, seed, self.rate);
+            for (value, noise) in end.iter_mut().zip(noise) {
+                *value += gain * noise;
+            }
+        }
+    }
+
+    /// The force on the bridge for `count` samples, damped from sample
+    /// `damped` on.
+    fn force(&self, count: usize, damped: usize) -> Vec<f64> {
+        let mut bridge = vec![0.0; count];
+        for strings in &self.strings {
+            let mut force = vec![0.0; count];
+            strings.pull(&mut force, damped);
+            for (value, force) in bridge.iter_mut().zip(force) {
+                *value += force;
+            }
+        }
+        bridge
+    }
+
+    /// The sound from sample `from` to `until`, the strings, free since
+    /// `settled`, damped from `damped` on: found without rendering up to it.
+    fn ringing_on(&self, settled: usize, from: usize, until: usize, damped: usize) -> Vec<f64> {
+        let states = self.board.states_after(&self.force(settled, usize::MAX));
+        let strings = self.strings.iter().map(|s| {
+            let swings = s.swings.iter().map(|swing| swing.later(settled));
+            (swings.collect(), s.damping)
+        });
+        Ringing::on(
+            &self.board,
+            states,
+            strings,
+            from - settled..until - settled,
+            damped - settled,
+        )
+    }
+}
+
+impl Strings {
+    /// Their force on the bridge, damped from sample `damped` on.
+    fn pull(&self, force: &mut [f64], damped: usize) {
+        let whole = self.swings.iter().map(|s| s.size() * s.size()).sum::<f64>();
+        let inaudible = 1e-6 * math::sqrt(whole);
+        Swing::add_all(&self.swings, force, damped, self.damping, inaudible);
+        for (i, value) in force.iter_mut().take(self.rise).enumerate() {
+            *value *= rise(i as f64 / self.rise as f64);
+        }
+    }
+}
+
+/// How long the hammer of the note at `hz` stays on the string, in ms.
+fn contact(hz: f64, emphasis: f64) -> f64 {
+    curve_at(CONTACT, hz) * math::pow(2.0, -emphasis)
+}
+
+fn damping_at(hz: f64, rate: u32) -> f64 {
+    let seconds = if has_damper(hz) {
+        curve_at(DAMPED, hz)
+    } else {
+        f64::INFINITY
+    };
+    damping(seconds, rate)
+}
+
+/// A partial of the struck string: its number, its frequency against the
+/// string's pitch, its level in dB, the losses of its two parts per second
+/// and the slower one's share of its power.
+struct Partial {
+    n: f64,
+    ratio: f64,
+    level: f64,
+    fast: f64,
+    slow: f64,
+    rest: f64,
+}
+
+/// How many times farther than [`GENTLE`] the emphasis −1 changes the
+/// partials: that is a mean over four grands, two of them recorded over a
+/// part of their range alone; by ear too small.
+const FARTHER: f64 = 1.6;
+
+/// The same for [`STRONG`] and the emphasis 1.
+const HARDER: f64 = 1.25;
+
+/// The level in dB partial `n` of `key` starts at, struck at `emphasis`.
+fn level(key: f64, n: f64, emphasis: f64) -> f64 {
+    let (pressed, farther) = if emphasis < 0.0 {
+        (&GENTLE, FARTHER)
+    } else {
+        (&STRONG, HARDER)
+    };
+    let held = at(&LEVEL, key, n.min(64.0));
+    math::min(at(&LEVEL, key, n), held) + farther * at(pressed, key, n.min(64.0)) * emphasis.abs()
+}
+
+fn stretched(n: f64, b: f64) -> f64 {
+    n * math::sqrt((1.0 + b * n * n) / (1.0 + b))
+}
+
+fn partials(hz: f64, emphasis: f64, pedal: bool, rate: u32) -> Vec<Partial> {
+    let (key, b) = (note_of(hz), inharmonicity(hz));
+    // The gaps of the hammer's place tell up to E3 and are gone at E4.
+    let gaps = ((64.0 - key) / 12.0).clamp(0.0, 1.0);
+    let mut partials = Vec::new();
+    for number in 1..=PARTIALS {
+        let n = f64::from(number);
+        let ratio = stretched(n, b);
+        if number > 1 && hz * ratio >= HIGHEST_PARTIAL * f64::from(rate) {
+            break;
+        }
+        let shape = spread_shape(n, STRIKE, WIDTH) * core::f64::consts::SQRT_2;
+        let gap = if number < 4 {
+            0.0
+        } else {
+            20.0 * math::ln(shape) / core::f64::consts::LN_10
+        };
+        let eased = match EASED.get(number as usize - 1) {
+            Some(&eased) if pedal => eased,
+            _ => 1.0,
+        };
+        let held = n.min(64.0);
+        partials.push(Partial {
+            n,
+            ratio,
+            level: level(key, n, emphasis) + gaps * gap,
+            fast: math::exp(at(&FAST, key, held)) * eased,
+            slow: math::exp(at(&SLOW, key, held)) * eased,
+            rest: from_db(2.0 * at(&REST, key, held)),
+        });
+    }
+    let strongest = partials
+        .iter()
+        .fold(f64::NEG_INFINITY, |m, p| math::max(m, p.level));
+    partials.retain(|p| p.n == 1.0 || p.level > strongest - INAUDIBLE);
+    partials
+}
+
+/// The struck note's partials as they swing: each in its fast part, of two
+/// strings, and its slower part.
+fn struck_swings(hz: f64, emphasis: f64, pedal: bool, board: &Soundboard, rate: u32) -> Vec<Swing> {
+    let partials = partials(hz, emphasis, pedal, rate);
+    let heard = partials.iter().take(30).map(|p| {
+        let fall = 2.0 * 0.8 * p.fast;
+        let power = from_db(2.0 * p.level) * (1.0 - math::exp(-fall)) / fall;
+        (p.n, p.ratio / p.n - 1.0, power)
+    });
+    let tuned = hz * (1.0 - sharpness_of(&heard.collect::<Vec<_>>()));
+    let b = inharmonicity(hz);
+    let second = SECOND * ((note_of(hz) - 33.0) / 5.0).clamp(0.2, 1.0);
+    let off = |n: f64, (cents, stiffer): (f64, f64)| {
+        tuned * stretched(n, b * stiffer) * math::pow(2.0, cents / 1200.0)
+    };
+    let mut swings = Vec::new();
+    for p in &partials {
+        let turned = math::sin(PI * p.n * STRIKE) < 0.0;
+        let phase = if turned == (p.n % 2.0 == 0.0) {
+            0.0
+        } else {
+            PI
+        } - PI / 2.0;
+        let mut add = |part: f64, phase: f64, at: f64, loss: f64| {
+            let force = part * from_db(p.level) / math::sqrt(board.gain_at(at));
+            swings.push((loss, Swing::new(force, phase, at, loss, rate)));
+        };
+        let fast = math::sqrt(1.0 - p.rest);
+        add(fast * (1.0 - second), phase, tuned * p.ratio, p.fast);
+        add(fast * second, phase, off(p.n, SECOND_OFF), p.fast);
+        add(
+            math::sqrt(p.rest),
+            phase + PI / 2.0,
+            off(p.n, SLOWER_OFF),
+            p.slow,
+        );
+    }
+    slowest_first(swings)
+}
+
+/// Those that lose their force the slowest first, so that the others can be
+/// left off early.
+fn slowest_first(mut swings: Vec<(f64, Swing)>) -> Vec<Swing> {
+    swings.sort_by(|a, b| a.0.total_cmp(&b.0));
+    swings.into_iter().map(|(_, swing)| swing).collect()
+}
+
+/// The key whose damping all strings of the region of `key` share, an octave
+/// to a region, the last damper between two.
+pub(super) fn region_of(key: f64) -> f64 {
+    let middle = (key / 12.0).floor() * 12.0 + 6.0;
+    if key > LAST_DAMPER {
+        middle.max(LAST_DAMPER + 1.0)
+    } else {
+        middle.min(LAST_DAMPER)
+    }
+}
+
+/// The other strings ringing along with the note at `hz`, all undamped by the
+/// pedal: by region of the keyboard, as their dampers will fall.
+fn halo(hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> Vec<Strings> {
+    let key = note_of(hz);
+    let below = HALO
+        .partition_point(|&(k, _)| k <= key)
+        .clamp(1, HALO.len() - 1);
+    let ((k0, a), (k1, b)) = (HALO[below - 1], HALO[below]);
+    let under = a + (b - a) * ((key - k0) / (k1 - k0)).clamp(0.0, 1.0);
+    let mut random = Random::new(seed_of(hz));
+    let mut regions: Vec<(f64, Vec<(f64, Swing)>)> = Vec::new();
+    for other in HALO_KEYS {
+        let cents = 6.0 * random.next_double() - 3.0;
+        let phase = 2.0 * PI * random.next_double();
+        let size = 6.0 * random.next_double() - 3.0;
+        let other = f64::from(other);
+        let at_hz = hz_of(other + cents / 100.0);
+        let apart = other - key;
+        if apart.abs() < 0.5 || at_hz >= HIGHEST_PARTIAL * f64::from(rate) {
+            continue;
+        }
+        let kin = [12.0, 19.0, 24.0, 28.0, 31.0, 34.0, 36.0];
+        let kin = kin.iter().any(|&k: &f64| (apart.abs() - k).abs() < 0.5);
+        let ratio = at_hz / hz;
+        // Below the note only its knock moves them, but for their own
+        // partials.
+        let near = if ratio < 1.0 {
+            level(key, 1.0, emphasis).max(level(key, 2.0, emphasis)) + 6.0 * apart / 12.0
+        } else {
+            level(key, ratio, emphasis)
+        };
+        let db = near - under + size + if kin { KIN } else { 0.0 };
+        let loss = 1.5 * math::exp(at(&SLOW, other, 1.0));
+        let force = from_db(db) / math::sqrt(board.gain_at(at_hz));
+        let swing = Swing::new(force, phase, at_hz, loss, rate);
+        let place = damping_at(hz_of(region_of(other)), rate);
+        match regions.last_mut() {
+            Some((damping, swings)) if *damping == place => swings.push((loss, swing)),
+            _ => regions.push((place, vec![(loss, swing)])),
+        }
+    }
+    let rise = samples_for(HALO_RISE, rate) as usize;
+    regions
+        .into_iter()
+        .map(|(damping, swings)| Strings {
+            swings: slowest_first(swings),
+            rise,
+            damping,
+        })
+        .collect()
+}

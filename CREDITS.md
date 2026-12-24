@@ -43,17 +43,26 @@ Recordings and scores that values in chiff were fitted to.
     (2019), CC0, <https://zenodo.org/records/5034983>.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
-- Piano (`crates/chiff/src/instrument/piano/`): the radiation of the
-  soundboard, the decay times, the voicing, the unison, the swell and
-  the knock of the action, fitted in Tontreffer to the Steinway B of the
-  University of Iowa Musical Instrument Samples, Lawrence Fritts,
-  Electronic Music Studios, University of Iowa, free to use without
-  restrictions, <https://theremin.music.uiowa.edu/MIS.html>; the damping
-  of the strings let go, the highest key with a damper and the noise of
-  the action falling back, fitted in chiff to the releases of the
-  Steinway B, the Kawai grand and (the noise alone) the Knight upright of
-  the Versilian Community Sample Library, Versilian Studios LLC, CC0,
-  <https://github.com/sgossner/VCSL>.
+- Piano (`crates/chiff/src/instrument/piano/`):
+  - the levels and the decay of the partials, and what emphasis changes,
+    fitted in chiff to four grands: the Steinway B of the University of
+    Iowa Musical Instrument Samples, Lawrence Fritts, Electronic Music
+    Studios, University of Iowa, free to use without restrictions,
+    <https://theremin.music.uiowa.edu/MISpiano.html>; the Steinway B and
+    the Kawai of the Versilian Community Sample Library, Versilian
+    Studios LLC, CC0, <https://github.com/sgossner/VCSL>; the Yamaha C5
+    of the Salamander Grand Piano, version 3, Alexander Holm, CC BY 3.0,
+    <https://github.com/sfzinstruments/SalamanderGrandPiano>;
+  - the pedal, fitted in chiff to the Steinway B of the Versilian
+    Community Sample Library, as above;
+  - the damping of the strings let go, the highest key with a damper and
+    the noise of the action falling back, fitted in chiff to the releases
+    of its Steinway B, its Kawai grand and (the noise alone) its Knight
+    upright;
+  - the swell and the knock of the action, fitted in Tontreffer to the
+    Steinway B of the University of Iowa, as above.
+  The values were fitted to these recordings; the recordings themselves
+  are not part of chiff.
 - Hands (`crates/chiff/src/plan/hands.rs`): what a pianist's hands pay for
   jumps, stretches, registers, holding and idling, fitted in chiff to the
   staves of the piano parts of the OpenScore Lieder Corpus, Mark Gotham,
@@ -81,7 +90,7 @@ Recordings and scores that values in chiff were fitted to.
   - the flat-top's strings, body and attack, and what emphasis changes,
     to the Meta Steel Guitar of Meta Open Sound, Meta Platforms (2026),
     CC0, <https://github.com/facebookincubator/Meta-open-sound>;
-  - the archtop's strings, body and attack, and how strings are let go,
+  - the archtop's strings and body, and how strings are let go,
     to Shinyguitar, Karoryfer Samples, CC0,
     <https://github.com/sfzinstruments/karoryfer.shinyguitar>;
   - the classical guitar's strings, body and attack to the Meta Nylon

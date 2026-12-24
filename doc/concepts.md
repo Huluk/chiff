@@ -120,7 +120,7 @@ follows a harpsichord's, a piano's or a guitar's note let go is a sound of its o
 | Plain tone | ends at the length: a 20 ms raised-cosine fade within it |
 | Harp | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Guitar | ends at the length (one sample short where the count at half the rate is odd): the strings damped 160 ms before it, the body ringing out |
-| Piano | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
+| Piano | ends at the length (one sample short where the count at half the rate is odd): the dampers fall 160 ms before it; keys above D♯6 fade over those |
 | Harpsichord | ends at the length (one sample short where the count at half the rate is odd): 80 ms fade within it |
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
 | Organ | ends at the length: the pipes' 60 ms release within it |

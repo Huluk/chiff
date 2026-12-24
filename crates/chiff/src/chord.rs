@@ -106,7 +106,7 @@ impl Renderer {
 pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
     let length = match chord.instrument {
         Instrument::Guitar(_) => |_| guitar::RELEASE,
-        Instrument::Piano(_) => piano::release::length,
+        Instrument::Piano(_) => piano::release_length,
         _ => harpsichord::release::length,
     };
     let longest = chord.hz.iter().map(|&hz| length(hz)).max();
@@ -117,7 +117,9 @@ pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
 fn key(chord: &Chord, i: usize, length: Micros) -> Note {
     Note {
         key: chord.keys.get(i).copied(),
-        ..Note::new(chord.instrument.clone(), chord.hz[i], length).seed(chord.seed)
+        ..Note::new(chord.instrument.clone(), chord.hz[i], length)
+            .seed(chord.seed)
+            .emphasis(chord.emphasis.get(i).copied().unwrap_or(0.0))
     }
 }
 

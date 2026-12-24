@@ -1,5 +1,6 @@
 use crate::error::Error;
 use crate::instrument::{Capability, Instrument, Phone};
+use crate::renderer::check_emphases;
 use crate::time::Micros;
 
 /// What a [`crate::Renderer`] renders.
@@ -18,8 +19,7 @@ pub enum Sound {
     Hit(Hit),
     /// What sounds of a note from its length on, when it is let go there:
     /// its strings damped, its jacks or its action falling back (harpsichord,
-    /// piano). It goes
-    /// on from the very sample at which the same note, held longer, stands
+    /// piano, guitar). It goes on from the very sample at which the same note, held longer, stands
     /// at that length, at that note's level (rendered for 580 ms or more),
     /// so the two follow each other without a crossfade. At most
     /// [`crate::MAX_RELEASE`] long; its loudness is what is left of the
@@ -61,8 +61,8 @@ pub struct Note {
     /// loudness: a caller that wants a stressed note louder too adds gain
     /// of its own. Outside −1 to 1, or NaN, it is
     /// [`Error::InvalidEmphasis`]; any but 0 on an instrument without it
-    /// ([`Capability::Emphasis`]), for now all but the guitar, is
-    /// [`Error::Unsupported`]. **Unstable** until an instrument has it.
+    /// ([`Capability::Emphasis`]), for now all but the piano and
+    /// the guitar, is [`Error::Unsupported`].
     pub emphasis: f64,
 }
 
@@ -250,9 +250,10 @@ pub struct Chord {
 
 impl Chord {
     /// Guitar (strummed), harp (rolled), or piano, harpsichord or organ
-    /// (struck together); the length runs from the first note's start. `hz` in any order: the notes sound by pitch, equal
-    /// pitches in their order in `hz` in a rising roll, in reverse in a
-    /// falling one; the accent's index and the offsets of
+    /// (struck together); the length runs from the first note's start.
+    /// `hz` in any order: the notes sound by pitch, equal pitches in their
+    /// order in `hz` in a rising roll, in reverse in a falling one; the
+    /// accent's index and the offsets of
     /// [`Spread::Offsets`] name notes by their place in `hz` and travel
     /// with their pitch.
     pub fn new(instrument: Instrument, hz: Vec<f64>, length: Micros) -> Chord {
@@ -297,7 +298,8 @@ impl Chord {
     /// emphases (one per note, or none, [`Chord::emphasis`]) and seed,
     /// exactly: one per note in the order of `hz` as given, each
     /// timed by its note's place in pitch order; a start for a caller's
-    /// own [`Spread::Offsets`].
+    /// own [`Spread::Offsets`]. Emphases are refused as those of a chord
+    /// are.
     pub fn natural_offsets(
         instrument: &Instrument,
         hz: &[f64],
@@ -305,6 +307,9 @@ impl Chord {
         emphasis: &[f64],
         seed: u64,
     ) -> Result<Vec<Micros>, Error> {
+        if instrument.supports(Capability::Chord) {
+            check_emphases(instrument, emphasis, hz.len())?;
+        }
         match instrument {
             // parity: 11
             Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(hz, direction)),
@@ -441,7 +446,7 @@ pub enum Spread {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Claves, Harp, InstrumentKind, Metronome, PlainTone, Vowel};
+    use crate::instrument::{Claves, Guitar, Harp, InstrumentKind, Metronome, PlainTone, Vowel};
 
     #[test]
     fn sets_options() {
@@ -556,6 +561,31 @@ mod tests {
             Err(Error::Unsupported {
                 instrument: InstrumentKind::PlainTone,
                 what: Capability::Chord
+            })
+        );
+    }
+
+    #[test]
+    fn refuses_offsets_for_emphases_no_chord_takes() {
+        let offsets = |instrument: Instrument, emphasis: &[f64]| {
+            let hz = [110.0, 220.0];
+            Chord::natural_offsets(&instrument, &hz, Direction::Rising, emphasis, 0)
+        };
+        let guitar = || Instrument::Guitar(Guitar::default());
+        assert!(offsets(guitar(), &[1.0, -1.0]).is_ok());
+        for (emphasis, at) in [
+            (&[0.5][..], None),
+            (&[0.0, f64::NAN], Some(1)),
+            (&[1.5, 0.0], Some(0)),
+        ] {
+            let error = Err(Error::InvalidEmphasis { at });
+            assert_eq!(offsets(guitar(), emphasis), error);
+        }
+        assert_eq!(
+            offsets(Instrument::Harp(Harp::default()), &[0.5, 0.0]),
+            Err(Error::Unsupported {
+                instrument: InstrumentKind::Harp,
+                what: Capability::Emphasis
             })
         );
     }

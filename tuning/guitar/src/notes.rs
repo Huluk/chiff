@@ -3,7 +3,7 @@
 
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
-use chiff_tune::measure::plucked::{self, Plucked, TIMES};
+use chiff_tune::measure::plucked::{self, Plucked};
 use chiff_tune::{Error, Result};
 use std::path::Path;
 
@@ -67,14 +67,10 @@ pub fn of_row(file: &Path, row: &Row) -> Result<Option<Vec<Plucked>>> {
         }
         _ => return Ok(None),
     };
-    let channels: Vec<Audio> = if row.path.ends_with(".aif") {
-        vec![Audio::read_aiff(file)?.halved_to(RATE)]
-    } else {
-        Audio::read_wav_channels(file)?
-            .into_iter()
-            .map(|c| c.halved_to(RATE))
-            .collect()
-    };
+    let channels: Vec<Audio> = Audio::read_channels(file)?
+        .into_iter()
+        .map(|c| c.halved_to(RATE))
+        .collect();
     let named = |mut note: Plucked, key: u8| {
         note.string = string;
         note.key = key;
@@ -164,46 +160,4 @@ fn nearest(note: &Audio, low: u8, high: u8) -> Option<u8> {
             .sum()
     };
     (low..=high).max_by(|&a, &b| score(a).total_cmp(&score(b)))
-}
-
-/// The columns of a table of partials.
-pub fn columns() -> Vec<String> {
-    let mut columns: Vec<String> = "string key layer hz stiffness seconds n partial_hz fall_from \
-         fall_fast fall_slow fall_rest beats"
-        .split_whitespace()
-        .map(String::from)
-        .collect();
-    for kind in ["level", "between"] {
-        columns.extend(TIMES.iter().map(|t| format!("{kind}_{t}")));
-    }
-    columns
-}
-
-/// The table's lines of `notes`, one per partial.
-pub fn lines(notes: &[Plucked]) -> Vec<Vec<String>> {
-    let cell = |v: &Option<f64>| v.map_or(String::new(), |v| format!("{v:.2}"));
-    notes
-        .iter()
-        .flat_map(|note| {
-            note.partials.iter().enumerate().map(move |(i, p)| {
-                let mut line = vec![
-                    note.string.to_string(),
-                    note.key.to_string(),
-                    note.layer.to_string(),
-                    format!("{:.3}", note.hz),
-                    format!("{:.3e}", note.stiffness),
-                    format!("{:.2}", note.seconds),
-                    (i + 1).to_string(),
-                    format!("{:.1}", p.hz),
-                ];
-                line.extend(match &p.fall {
-                    Some(f) => [f.from, f.fast, f.slow, f.rest, f.beats].map(|v| format!("{v:.3}")),
-                    None => [const { String::new() }; 5],
-                });
-                line.extend(p.levels.iter().map(cell));
-                line.extend(p.between.iter().map(cell));
-                line
-            })
-        })
-        .collect()
 }

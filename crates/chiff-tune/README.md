@@ -78,11 +78,16 @@ when each harmonic sets in; from WAV or uncompressed AIFF.
 partial falls and the noise of the mechanism between them, on recordings
 and on chiff's own releases.
 
+`measure::plucked` measures notes struck or plucked and left to ring: the
+level of each partial at twelve times, its fall in two parts and what
+sounds between the partials.
+
 ## Recipes
 
 One small binary per instrument under `tuning/<instrument>/`
 (`tuning/voice/`, `tuning/clarinet/`, `tuning/harpsichord/`,
-`tuning/piano/`) implements `recipe::Recipe` and calls `recipe::main`.
+`tuning/piano/`,
+`tuning/guitar/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
 ```sh

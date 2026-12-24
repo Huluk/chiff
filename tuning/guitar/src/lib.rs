@@ -2,9 +2,11 @@
 //! partials of low and high notes lie against each other, and how fast they
 //! fall.
 
-use chiff::{Guitar, InstrumentKind};
+use chiff::{Guitar, GuitarAttack, GuitarKind, Instrument, InstrumentKind};
 use chiff_tune::manifest::Row;
-use chiff_tune::measure::plucked::{Fall, Partial, Plucked};
+use chiff_tune::measure::median;
+use chiff_tune::measure::plucked::{self, Fall, Plucked};
+use chiff_tune::play::play;
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
 use chiff_tune::{Error, Result};
@@ -12,7 +14,6 @@ use std::path::Path;
 use std::process::ExitCode;
 
 pub mod notes;
-pub mod play;
 
 /// Each guitar's name and attack, the corpus it is compared with and the
 /// layer of it played as chiff's emphasis 0.
@@ -56,20 +57,24 @@ impl Tuned {
                     let within = note.partials.iter();
                     within.filter(move |p| p.hz >= low && p.hz < high)
                 };
-                let bass = median(found(0.0, 500.0).filter_map(level).collect());
+                let bass = median(
+                    &found(0.0, 500.0)
+                        .filter_map(|p| p.level(AT))
+                        .collect::<Vec<_>>(),
+                );
                 for (i, hz) in BANDS.iter().enumerate() {
                     let edge = 2f64.sqrt();
                     for partial in found(hz / edge, hz * edge) {
-                        if let (Some(level), Some(bass)) = (level(partial), bass) {
+                        if let (Some(level), Some(bass)) = (partial.level(AT), bass) {
                             levels[i].push(level - bass);
                         }
-                        losses[i].extend(partial.fall.as_ref().map(loss));
+                        losses[i].extend(partial.fall.as_ref().map(Fall::loss));
                     }
                 }
             }
             for (name, values) in [("level_db", levels), ("loss", losses)] {
                 for (hz, values) in BANDS.iter().zip(values) {
-                    let value = median(values).unwrap_or(f64::NAN);
+                    let value = median(&values).unwrap_or(f64::NAN);
                     let value = (10.0 * value).round() / 10.0;
                     fields.push((format!("{name}.{guitar}.{register}.{hz}"), value));
                 }
@@ -85,36 +90,6 @@ impl Tuned {
             .chain(lines)
             .collect()
     }
-}
-
-/// A partial's level, that of the noise around it where it does not stand
-/// out: left out instead, a recording would seem brighter than it is.
-fn level(partial: &Partial) -> Option<f64> {
-    partial.levels[AT].or(partial.between[AT])
-}
-
-/// The loss per second at which a partial falls by its first 15 dB.
-fn loss(fall: &Fall) -> f64 {
-    let slow = 10f64.powf(fall.rest.min(0.0) / 10.0);
-    let level = |t: f64| {
-        let fast = (1.0 - slow) * (-2.0 * fall.fast * t).exp();
-        10.0 * (fast + slow * (-2.0 * fall.slow * t).exp() + 1e-30).log10()
-    };
-    let (mut low, mut high) = (0.0, 60.0);
-    for _ in 0..40 {
-        let middle = (low + high) / 2.0;
-        if level(middle) > -15.0 {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-    15.0 / 8.686 / low
-}
-
-fn median(mut values: Vec<f64>) -> Option<f64> {
-    values.sort_by(f64::total_cmp);
-    values.get(values.len() / 2).copied()
 }
 
 impl Recipe for GuitarRecipe {
@@ -139,11 +114,11 @@ impl Recipe for GuitarRecipe {
     }
 
     fn columns(&self) -> Vec<String> {
-        notes::columns()
+        plucked::columns()
     }
 
     fn lines(&self, value: &Vec<Plucked>, _row: &Row) -> Vec<Vec<String>> {
-        notes::lines(value)
+        plucked::lines(value)
     }
 
     fn fit(&self, data: &Selection<'_, Vec<Plucked>>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
@@ -163,7 +138,7 @@ impl Recipe for GuitarRecipe {
     fn shipped(&self) -> Tuned {
         let mut fields = Vec::new();
         for (name, attack, ..) in GUITARS {
-            let guitar = play::guitar(&format!("{name}:{attack}"));
+            let guitar = guitar(&format!("{name}:{attack}"));
             let notes: Vec<Plucked> = (40..=84)
                 .map(|key| notes::of_chiff(&guitar, key, 0.0).expect("chiff's own notes measure"))
                 .collect();
@@ -193,12 +168,29 @@ impl Recipe for GuitarRecipe {
     }
 }
 
+/// `kind` or `kind:attack`, the flat-top where unknown.
+pub fn guitar(name: &str) -> Guitar {
+    let (kind, attack) = name.split_once(':').unwrap_or((name, ""));
+    let guitar = Guitar::default().kind(match kind {
+        "arch_top" => GuitarKind::ArchTop,
+        "classical" => GuitarKind::Classical,
+        _ => GuitarKind::FlatTop,
+    });
+    match attack {
+        "pick" => guitar.attack(GuitarAttack::Pick),
+        "finger" => guitar.attack(GuitarAttack::Finger),
+        _ => guitar,
+    }
+}
+
 /// Runs the tool from the command line: a stage of the recipe, or `play`
 /// or `chiff`.
 pub fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["play", out, guitar, ref strokes @ ..] => play::play(out, guitar, strokes),
+        ["play", out, name, ref strokes @ ..] => {
+            play(out, &Instrument::Guitar(guitar(name)), strokes)
+        }
         ["chiff", kind, attack, emphasis] => own(&format!("{kind}:{attack}"), emphasis),
         ["play" | "chiff", ..] => Err(Error::new(
             "usage: tune-guitar play <out.wav> <kind[:attack]> <keys:ms[:emphasis[:seed[:up]]]>...\n       \
@@ -216,14 +208,14 @@ pub fn main() -> ExitCode {
 }
 
 /// Prints chiff's notes from E2 to C6, measured, as the recordings' table.
-fn own(guitar: &str, emphasis: &str) -> Result<()> {
-    let guitar: Guitar = play::guitar(guitar);
+fn own(name: &str, emphasis: &str) -> Result<()> {
+    let guitar = guitar(name);
     let emphasis = emphasis
         .parse()
         .map_err(|_| Error::new(format!("emphasis {emphasis:?}")))?;
-    println!("path\tsplit\ttake\t{}", notes::columns().join("\t"));
+    println!("path\tsplit\ttake\t{}", plucked::columns().join("\t"));
     for key in 40..=84 {
-        for line in notes::lines(&[notes::of_chiff(&guitar, key, emphasis)?]) {
+        for line in plucked::lines(&[notes::of_chiff(&guitar, key, emphasis)?]) {
             println!("chiff\t-\t1\t{}", line.join("\t"));
         }
     }

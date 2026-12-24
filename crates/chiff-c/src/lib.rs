@@ -832,11 +832,11 @@ mod tests {
                 "emphasis not in -1..=1, or not one per note at 1",
             ),
             (
-                c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440, \"length\": 1000, \"emphasis\": 0.5}}"
+                c"{\"note\": {\"instrument\": {\"harp\": {}}, \"hz\": 440, \"length\": 1000, \"emphasis\": 0.5}}"
                     .to_owned(),
                 48_000,
                 CHIFF_ERROR_UNSUPPORTED,
-                "Emphasis not supported on Piano",
+                "Emphasis not supported on Harp",
             ),
             (
                 c"{\"note\": {\"instrument\": {\"flute\": {\"vibrato\": 1.5}}, \"hz\": 440, \"length\": 1000}}"
@@ -997,10 +997,10 @@ mod tests {
         let organ = if cfg!(feature = "organ") { 2 } else { 0 };
         for (name, expected) in [
             (c"plain_tone", 1),
-            (c"piano", 1),
+            (c"piano", 2),
             (c"harp", 1),
             (c"harpsichord", 1),
-            (c"guitar", 2),
+            (c"guitar", 3),
             (c"flute", 3),
             (c"clarinet", 3),
             (c"organ", organ),

@@ -9,9 +9,10 @@ mod strum;
 
 use crate::instrument::{Guitar, GuitarAttack};
 use crate::math::note_of;
+use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction};
+use crate::sound::{Chord, Direction, pitch_order};
 use crate::synth::additive::finish_tone;
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_note_loudness;
@@ -40,6 +41,10 @@ const RELEASE_FADE: Micros = Micros(100_000);
 /// How long a note is rendered to find its level: any note rendered as
 /// long or longer has the same.
 const LEVELLED: Micros = Micros(1_000_000);
+
+/// How long after its last string starts a strum is rendered at least to
+/// find its level: past its loudest 400 ms, and [`END`].
+const STRUMMED: Micros = Micros(600_000);
 
 /// The lowest pitch the guitar cannot render at `rate`: its string keeps
 /// no partial at or above [`HIGHEST_PARTIAL`] of the rate it renders at
@@ -106,7 +111,8 @@ fn strummed(guitar: &Guitar, chord: &Chord, starts: &[Micros], rate: u32) -> Pla
     let kind = kind(guitar.kind);
     let keys: Vec<f64> = chord.hz.iter().map(|&hz| note_of(hz)).collect();
     let on = strings_of(&keys, &kind.strings);
-    let strokes: Vec<Stroke> = (0..chord.hz.len())
+    let strokes: Vec<Stroke> = pitch_order(&chord.hz)
+        .into_iter()
         .map(|i| {
             let drawn = drawn(on[i], chord.seed);
             let accent = match &chord.accent {
@@ -139,7 +145,26 @@ pub(crate) fn render_chord(
     out: &mut Vec<f32>,
 ) -> usize {
     let played = strummed(guitar, chord, starts, rate);
-    hold(&played, chord.length, chord.seed, rate, scratch, out)
+    let levelled = levelled(chord, starts);
+    if levelled == chord.length {
+        return hold(&played, levelled, chord.seed, rate, scratch, out);
+    }
+    let whole = played.sound(levelled, END, chord.seed);
+    let level = Level::of(whole, rate, FADE, PEAK, scratch);
+    let sound = played.sound(chord.length, END, chord.seed);
+    level.finish(&sound, samples_for(FADE, rate) as usize, out);
+    sound.len()
+}
+
+/// How long the strum of `chord` is rendered to find its level: from
+/// [`MIN_CLIP`] on, any length has the same.
+fn levelled(chord: &Chord, starts: &[Micros]) -> Micros {
+    if chord.length < MIN_CLIP {
+        return chord.length;
+    }
+    let last = starts.iter().max().map_or(0, |start| start.0);
+    let strummed = Micros(last.saturating_add(STRUMMED.0));
+    chord.length.max(LEVELLED).max(strummed)
 }
 
 /// Appends what sounds of [`render_chord`]'s strum from sample `held` on,
@@ -154,7 +179,7 @@ pub(crate) fn let_go_chord(
     out: &mut Vec<f32>,
 ) -> usize {
     let played = strummed(guitar, chord, starts, rate);
-    let levelled = chord.length.max(LEVELLED);
+    let levelled = levelled(chord, starts);
     let_go(&played, levelled, held, chord.seed, rate, scratch, out)
 }
 
