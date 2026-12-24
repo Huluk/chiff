@@ -4,6 +4,9 @@
 
 mod body;
 pub(crate) mod release;
+mod stops;
+
+pub use self::stops::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 
 use self::body::{add_thud, direct, soundboard, swell_in};
 use crate::math;
@@ -25,17 +28,22 @@ use crate::time::{Micros, samples_for};
 /// [`HIGHEST_PARTIAL`] of the full rate, as the string counts it. That
 /// string is tuned a little flat, so the highest pitch lies a little above
 /// that share of the rate.
-pub(crate) fn renders(hz: f64, rate: u32) -> bool {
+pub(crate) fn renders(registration: HarpsichordRegistration, hz: f64, rate: u32) -> bool {
+    let Some(stop) = registration.stops().next() else {
+        return false;
+    };
     // parity: 52
     hz >= 1.0 && {
-        let first = string_hz(hz, &STRINGS[0], 0.0);
+        let first = string_hz(hz, stop.string(), 0.0);
         keeps_first_partial(first, curve_at(STIFFNESS, first), rate)
     }
 }
 
-/// Appends the harpsichord's note at `hz`, `length` long, with `seed`,
-/// to `out` at `rate`; returns how many samples it appended.
+/// Appends the harpsichord's note of `registration` at `hz`, `length`
+/// long, with `seed`, to `out` at `rate`; returns how many samples it
+/// appended.
 pub(crate) fn render_note(
+    registration: HarpsichordRegistration,
     hz: f64,
     length: Micros,
     seed: u64,
@@ -44,7 +52,7 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    synthesize_harpsichord(hz, rate, length, seed, out);
+    synthesize_harpsichord(registration, hz, rate, length, seed, out);
     with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }
@@ -76,13 +84,14 @@ const PARTIALS: u32 = 200;
 /// [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
 /// and normalised to [`PEAK`]. `seed` varies the thud of key and jack.
 fn synthesize_harpsichord(
+    registration: HarpsichordRegistration,
     frequency: f64,
     sample_rate: u32,
     duration: Micros,
     seed: u64,
     out: &mut Vec<f32>,
 ) {
-    let strings = Strings::of(frequency, sample_rate);
+    let strings = Strings::of(registration, frequency, sample_rate);
     let (mut sound, _) = strings.plucked(frequency, sample_rate, duration, seed);
     finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
 }
@@ -97,15 +106,18 @@ struct Strings {
 }
 
 impl Strings {
-    /// Those of the note at `frequency`, tuned to it.
-    fn of(frequency: f64, sample_rate: u32) -> Strings {
+    /// Those `registration` sounds of the note at `frequency`, tuned to it.
+    fn of(registration: HarpsichordRegistration, frequency: f64, sample_rate: u32) -> Strings {
         let rate = render_rate(sample_rate);
         let soundboard = soundboard(rate);
-        let damping = |f: f64| 4.5e-4 * f;
+        let free = |f: f64| LOSS * f;
+        let muted = |f: f64| LOSS * f + padded(frequency, f);
         let string = |pluck: &PluckedString, cents: f64| {
-            harpsichord_string(frequency, pluck, cents, &damping)
+            let damping: &dyn Fn(f64) -> f64 = if pluck.muted { &muted } else { &free };
+            harpsichord_string(frequency, pluck, cents, damping)
         };
-        let first = &STRINGS[0];
+        let plucks = registration.strings();
+        let first = plucks[0];
         // Only the partials through the soundboard set the pitch; those above
         // ring for the click and, stretched, would lower it too far.
         let tuning = retune_below(
@@ -121,9 +133,11 @@ impl Strings {
             ..Detuned::NONE
         };
         let (mut low, mut high) = (Vec::<Modes>::new(), Vec::<Modes>::new());
-        for pluck in &STRINGS {
+        for pluck in plucks {
             let tuned = string(pluck, tuning);
-            let unison = !low.is_empty() && (pluck.cents - first.cents).abs() < 50.0;
+            let unison = !low.is_empty()
+                && (pluck.cents - first.cents).abs() < 50.0
+                && pluck.muted == first.muted;
             let split = if unison {
                 low[0].len()
             } else {
@@ -213,33 +227,27 @@ impl Strings {
 }
 
 /// One string of a key, tuned `cents` from the note, plucked at `pluck`
-/// of its length up to C4 and mixed in at `level`.
+/// of its length by the pitch it sounds at and mixed in at `level`;
+/// `muted` by the pads of the lute stop.
 struct PluckedString {
     cents: f64,
-    pluck: f64,
+    pluck: &'static Curve,
     level: f64,
+    muted: bool,
 }
 
-/// Two unison strings, slightly detuned and plucked at different points,
-/// and one an octave higher, as on a harpsichord with two 8' and one 4'
-/// choir.
-const STRINGS: [PluckedString; 3] = [
-    PluckedString {
-        cents: -0.3,
-        pluck: 0.1,
-        level: 1.0,
-    },
-    PluckedString {
-        cents: 0.3,
-        pluck: 0.16,
-        level: 0.8,
-    },
-    PluckedString {
-        cents: 1200.0,
-        pluck: 0.12,
-        level: 0.35,
-    },
-];
+/// By how much per s and Hz a string's higher partials decay faster.
+const LOSS: f64 = 4.5e-4;
+
+/// By how much per s the pads of the lute stop damp a partial at `f` Hz of
+/// the note at `frequency`: by [`PADS`] of its frequency, less below 400 Hz
+/// and towards 8 kHz, as measured on the same strings with and without.
+fn padded(frequency: f64, f: f64) -> f64 {
+    curve_at(PADS, frequency) * f / ((1.0 + 400.0 / f) * (1.0 + f / 8000.0))
+}
+
+/// By how much per s and Hz the pads damp the higher partials.
+const PADS: &Curve = &[(36, 5.5e-3), (60, 5e-3), (72, 5.5e-3), (84, 6.5e-3)];
 
 /// The frequency of `pluck`'s string of the note at `frequency`, tuned
 /// `cents` more.
@@ -261,8 +269,7 @@ fn harpsichord_string<'a>(
         frequency: hz,
         length: 1.0,
         inharmonicity: curve_at(STIFFNESS, hz),
-        // parity: 9
-        strike: pluck.pluck * math::max(1.0, math::sqrt(hz / 261.63)),
+        strike: curve_at(pluck.pluck, hz),
         decay: curve_at(DECAYS, hz),
         damping,
         corner: f64::INFINITY,
@@ -322,7 +329,110 @@ const STIFFNESS: &Curve = &[
 
 #[cfg(test)]
 mod tests {
-    use crate::{Error, Harpsichord, Instrument, Micros, Note, Renderer, Sound};
+    use crate::{
+        Chord, Error, Harpsichord, HarpsichordRegistration, HarpsichordStop, Instrument, Micros,
+        Note, Renderer, Sound,
+    };
+
+    fn drawn(stops: &[HarpsichordStop]) -> Instrument {
+        let registration = HarpsichordRegistration::new(stops);
+        Instrument::Harpsichord(Harpsichord::default().registration(registration))
+    }
+
+    /// The power of `samples` at `hz`.
+    fn power_at(samples: &[f32], hz: f64) -> f64 {
+        let turn = core::f64::consts::TAU * hz / 48_000.0;
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, &s) in samples.iter().enumerate() {
+            re += f64::from(s) * (turn * i as f64).cos();
+            im += f64::from(s) * (turn * i as f64).sin();
+        }
+        re * re + im * im
+    }
+
+    /// Every set of stops but none sounds, each differently, as a note, a
+    /// chord and a release; none is refused.
+    #[test]
+    fn sounds_any_stops_but_none() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        let mut heard: Vec<Vec<f32>> = Vec::new();
+        for bits in 0..16 {
+            let stops: Vec<_> = HarpsichordStop::ALL
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| bits >> i & 1 == 1)
+                .map(|(_, &stop)| stop)
+                .collect();
+            let note = Note::new(drawn(&stops), 261.63, Micros(300_000));
+            let chord = Chord::new(drawn(&stops), vec![220.0, 330.0], Micros(300_000));
+            let sounds = [
+                Sound::Note(note.clone()),
+                Sound::Release(note),
+                Sound::Chord(chord),
+            ];
+            if stops.is_empty() {
+                for sound in &sounds {
+                    assert_eq!(renderer.render(sound), Err(Error::InvalidRegistration));
+                }
+                continue;
+            }
+            for sound in &sounds {
+                let samples = renderer.render(sound).unwrap().samples;
+                assert!(samples.iter().all(|s| s.is_finite()), "{stops:?}");
+                assert!(samples.iter().any(|&s| s.abs() > 1e-3), "{stops:?}");
+                assert!(!heard.contains(&samples), "{stops:?}");
+                heard.push(samples);
+            }
+        }
+    }
+
+    /// The 4′ alone sounds an octave up, and its limit lies an octave lower.
+    #[test]
+    fn sounds_the_four_foot_an_octave_up() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        let four = drawn(&[HarpsichordStop::Choir4]);
+        let note = Note::new(four.clone(), 220.0, Micros(500_000));
+        let samples = renderer.render(&Sound::Note(note)).unwrap().samples;
+        assert!(power_at(&samples, 440.0) > 1e2 * power_at(&samples, 220.0));
+        let high = Note::new(four, 12_000.0, Micros(20_000));
+        assert!(renderer.render(&Sound::Note(high)).is_err());
+    }
+
+    /// The lute stop's overtones die away far sooner than those of the 8′,
+    /// its fundamental about as slowly.
+    #[test]
+    fn mutes_the_overtones_of_the_lute_stop() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        let mut fall = |stop, partial: f64| {
+            let note = Note::new(drawn(&[stop]), 261.63, Micros(700_000));
+            let samples = renderer.render(&Sound::Note(note)).unwrap().samples;
+            let hz = 261.63 * partial;
+            let level = |from: usize| 10.0 * power_at(&samples[from..from + 4800], hz).log10();
+            level(2400) - level(24_000)
+        };
+        let (open, muted) = (HarpsichordStop::Back8, HarpsichordStop::Lute8);
+        assert!(fall(muted, 7.0) > fall(open, 7.0) + 15.0);
+        assert!((fall(muted, 1.0) - fall(open, 1.0)).abs() < 6.0);
+    }
+
+    #[test]
+    fn draws_stops() {
+        let double = HarpsichordRegistration::DOUBLE;
+        assert_eq!(
+            double.with(HarpsichordStop::Choir4),
+            HarpsichordRegistration::default()
+        );
+        assert_eq!(
+            double.without(HarpsichordStop::Front8),
+            HarpsichordRegistration::SINGLE
+        );
+        assert!(!double.contains(HarpsichordStop::Lute8));
+        assert_eq!(
+            format!("{double:?}"),
+            "HarpsichordRegistration[Back8, Front8]"
+        );
+        assert_eq!(HarpsichordStop::Choir4.footage(), 4.0);
+    }
 
     fn note(hz: f64, length: Micros) -> Sound {
         Sound::Note(Note::new(

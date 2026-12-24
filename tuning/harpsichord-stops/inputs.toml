@@ -1,0 +1,13 @@
+# How far chiff's stops may lie from the recordings.
+
+[tolerance.pluck]
+value = "25 %"
+by = "claude"
+date = "2026-12-24"
+why = "the instruments differ by as much"
+
+[tolerance.pads]
+value = "40 %"
+by = "claude"
+date = "2026-12-24"
+why = "one instrument only, and its notes differ from each other by more"

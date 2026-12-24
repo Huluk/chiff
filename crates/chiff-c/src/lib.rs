@@ -999,7 +999,7 @@ mod tests {
             (c"plain_tone", 1),
             (c"piano", 2),
             (c"harp", 1),
-            (c"harpsichord", 1),
+            (c"harpsichord", 2),
             (c"guitar", 3),
             (c"flute", 3),
             (c"clarinet", 3),

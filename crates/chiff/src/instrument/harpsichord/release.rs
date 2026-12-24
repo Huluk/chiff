@@ -2,7 +2,7 @@
 //! cloths damping the strings as they ring.
 
 use super::body::{THUD, direct, swell_in};
-use super::{PEAK, RELEASE, SWELLS, Strings};
+use super::{HarpsichordRegistration, PEAK, RELEASE, SWELLS, Strings};
 use crate::renderer::Scratch;
 use crate::synth::body::Burst;
 use crate::synth::curve::{Curve, curve_at, duration_at};
@@ -84,11 +84,12 @@ pub(crate) fn length(hz: f64) -> Micros {
     falls.max(SHORTEST)
 }
 
-/// Appends what sounds of the harpsichord's note at `hz` with `seed` from
-/// `held` on, when its key is let go: from the very sample the note,
+/// Appends what sounds of the harpsichord's note of `registration` at `hz`
+/// with `seed` from `held` on, when its key is let go: from the very sample the note,
 /// rendered for longer than `held`, would go on with, at its level.
 /// Returns how many samples it appended.
 pub(crate) fn render(
+    registration: HarpsichordRegistration,
     hz: f64,
     held: Micros,
     seed: u64,
@@ -96,12 +97,15 @@ pub(crate) fn render(
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    sound_from(hz, held, seed, sample_rate, true, scratch, out)
+    let strings = Strings::of(registration, hz, sample_rate);
+    sound_from(&strings, hz, held, seed, sample_rate, true, scratch, out)
 }
 
-/// [`render`] where `let_go`; otherwise the note held on, its end faded as
-/// a release's.
+/// [`render`] of `strings` where `let_go`; otherwise the note held on, its
+/// end faded as a release's.
+#[allow(clippy::too_many_arguments)]
 fn sound_from(
+    strings: &Strings,
     hz: f64,
     held: Micros,
     seed: u64,
@@ -110,7 +114,6 @@ fn sound_from(
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    let strings = Strings::of(hz, sample_rate);
     let (note, thud) = strings.plucked(hz, sample_rate, LEVELLED, seed);
     let jacks = JACKS.map(|(burst, level)| {
         let seed = seed ^ JACK_SEED ^ burst.lowest.to_bits();
@@ -125,7 +128,7 @@ fn sound_from(
     } else {
         f64::INFINITY
     };
-    let mut sound = ringing_on(&strings, hz, seconds, sample_rate, at, count);
+    let mut sound = ringing_on(strings, hz, seconds, sample_rate, at, count);
     let thumps = THUD.unlevelled(at + count, hz, seed, sample_rate);
     for (value, &noise) in sound.iter_mut().zip(thumps.iter().skip(at)) {
         *value += thud * noise;
@@ -219,7 +222,8 @@ mod tests {
                 let held = Micros(held);
                 let at = samples_for(held, rate) as usize;
                 let mut on = Vec::new();
-                sound_from(hz, held, seed, rate, false, &mut scratch, &mut on);
+                let strings = Strings::of(HarpsichordRegistration::FULL, hz, rate);
+                sound_from(&strings, hz, held, seed, rate, false, &mut scratch, &mut on);
                 let unfaded = on.len() - samples_for(FADE, rate) as usize;
                 for (i, (&a, &b)) in long[at..].iter().zip(&on).take(unfaded).enumerate() {
                     assert!((a - b).abs() < 2e-7, "{rate} {hz} {held:?} {i}: {a} {b}");
