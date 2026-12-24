@@ -107,20 +107,36 @@ pub enum Capability {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}
 
-/// The piano, a grand. A note is held for its length, the key down, and ends
+/// The piano, by default a grand, or an upright. A note is held for its length, the key down, and ends
 /// there: its dampers fall 160 ms before (keys above D♯6 have none: they fade
 /// out instead), and nothing rings on past it. The seed varies the knock of
 /// its action.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Piano {
+    pub kind: PianoKind,
     pub pedal: PianoPedal,
 }
 
 impl Piano {
-    pub fn pedal(self, pedal: PianoPedal) -> Piano {
-        Piano { pedal }
+    pub fn kind(self, kind: PianoKind) -> Piano {
+        Piano { kind, ..self }
     }
+
+    pub fn pedal(self, pedal: PianoPedal) -> Piano {
+        Piano { pedal, ..self }
+    }
+}
+
+/// The piano's build.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum PianoKind {
+    #[default]
+    Grand,
+    /// Shorter strings, those of the bass stiffer: less depth and a duller
+    /// bass and middle, its overtones gone sooner, and more of a wooden knock.
+    Upright,
 }
 
 /// The sustaining pedal while a note sounds.

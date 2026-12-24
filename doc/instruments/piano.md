@@ -1,14 +1,15 @@
 # Piano
 
-`Instrument::Piano`: a grand piano, each key struck softly to loudly, with
-the pedal up or down, at note loudness. Model:
+`Instrument::Piano`: a grand piano or an [upright](#upright), each key struck
+softly to loudly, with the pedal up or down, at note loudness. Model:
 `crates/chiff/src/instrument/piano/`, on the soundboard and the ringing
 strings of `synth/`.
 
 - **Plays**: notes, each with its own attack, and their
   [releases](#release); [chords](../articulation.md#chords), their keys
   struck together. No runs or tonguing.
-- **Options**: `pedal`, `Up` (the default) or `Down` ([below](#pedal)).
+- **Options**: `kind`, `Grand` (the default) or `Upright`
+  ([below](#upright)); `pedal`, `Up` (the default) or `Down` ([below](#pedal)).
 - **Emphasis**: how hard a key is struck ([below](#emphasis)).
 - **Length**: ends at the length (one sample short where the sample
   count at half the rate is odd): the dampers fall 160 ms before it, with
@@ -25,6 +26,22 @@ tune.
 
 The hammer strikes at about an eighth of the string: in the bass, every
 eighth partial or so is weak.
+
+## Upright
+
+`PianoKind::Upright` has tables of its own for how loud its partials start and
+how fast they fall, fitted to three uprights. Against the grand:
+
+- its bass and tenor are duller, by some 3 to 10 dB from the sixth partial up;
+  its treble, above C5, is brighter;
+- its overtones fall about twice as fast at first, but more of each is left
+  in the softer part that rings on;
+- its bass strings are about twice as stiff, so their overtones lie sharper;
+- the knock of its action is lower, 80 to 600 Hz, and louder: 20 dB below the
+  note at C4 and 17 at C6, the grand's 25 and 27.
+
+The hammer's place, emphasis, the pedal, the dampers and the noise of a
+release are the grand's.
 
 ## Emphasis
 
@@ -97,6 +114,9 @@ with [`NoteEnd::Release`](../planner.md#note-ends).
 - The knock of the hammer is 10 dB quieter in the treble than recorded: as
   loud, it sounded like a snare drum.
 
+- The upright is a first fit: its emphasis, pedal and dampers are those of the
+  grand, as only one of its recordings has usable releases and none a pedal.
+
 ## Seed
 
 The seed varies the knock of the action, a short noise at the start of
@@ -118,6 +138,8 @@ no emphasis. From revision 2 it is chiff's own.
   Musical Instrument Samples, the Steinway B and the Kawai of the
   Versilian Community Sample Library (CC0) and the Yamaha C5 of the
   Salamander Grand Piano (Alexander Holm, CC BY 3.0).
+- The upright: the Meta Piano of Meta Open Sound, the Knight and the Yamaha
+  upright of the Versilian Community Sample Library (all CC0).
 - The pedal: that library's Steinway B, recorded with it up and down.
 - How fast the dampers damp the strings and which keys have one: the
   releases of its Steinway B and Kawai; the noise of the action these and
@@ -125,5 +147,6 @@ no emphasis. From revision 2 it is chiff's own.
 - The strings' inharmonicity follows a Steinway D (Jaatinen and Pätynen
   2022).
 
-See the [recipe](../../tuning/piano/README.md) and the
+See the recipes of the [grand](../../tuning/piano/README.md) and the
+[upright](../../tuning/upright/README.md) and the
 [credits](../../CREDITS.md).

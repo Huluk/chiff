@@ -6,7 +6,7 @@ use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
     ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, Instrument,
-    InstrumentKind, Organ, PianoPedal, revision,
+    InstrumentKind, Organ, PianoKind, PianoPedal, revision,
 };
 use crate::instrument::{flute, guitar, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
@@ -296,11 +296,17 @@ fn bits(id: &mut String, bits: impl Iterator<Item = u64>) {
 fn name(instrument: &Instrument) -> String {
     match instrument {
         Instrument::PlainTone(_) => "plain_tone".into(),
-        Instrument::Piano(piano) => match piano.pedal {
-            PianoPedal::Up => "piano",
-            PianoPedal::Down => "piano_pedal",
-        }
-        .into(),
+        Instrument::Piano(piano) => format!(
+            "piano{}{}",
+            match piano.kind {
+                PianoKind::Grand => "",
+                PianoKind::Upright => "_upright",
+            },
+            match piano.pedal {
+                PianoPedal::Up => "",
+                PianoPedal::Down => "_pedal",
+            }
+        ),
         Instrument::Harp(_) => "harp".into(),
         Instrument::Harpsichord(_) => "harpsichord".into(),
         Instrument::Guitar(guitar) => format!(

@@ -172,7 +172,8 @@ A clip is a level-1 note, chord or hit, or a voice's legato line, at its
 level-1 loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's kind and
-attack, `piano_pedal` for the piano with its pedal down, the flute's kind
+attack, `piano_pedal` for the piano with its pedal down (`piano_upright` and
+`piano_upright_pedal` for the upright), the flute's kind
 and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, the bits of an emphasis other than

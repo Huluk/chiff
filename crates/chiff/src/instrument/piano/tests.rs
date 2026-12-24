@@ -2,8 +2,8 @@ use super::strings::{has_damper, region_of, release_length};
 use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
-    Capability, Chord, Error, Instrument, MAX_RELEASE, Micros, Note, Piano, PianoPedal, Renderer,
-    Sound,
+    Capability, Chord, Error, Instrument, MAX_RELEASE, Micros, Note, Piano, PianoKind, PianoPedal,
+    Renderer, Sound,
 };
 
 const RATE: u32 = 48_000;
@@ -184,5 +184,27 @@ fn every_string_ringing_along_has_its_own_damper_or_none() {
     for key in 21..=108 {
         let region = region_of(f64::from(key));
         assert_eq!(has_damper(hz_of(region)), key <= 87, "{key}");
+    }
+}
+
+/// The upright is another sound, as loud, held and let go without a step.
+#[test]
+fn the_upright_is_another_piano() {
+    let of = |kind, key, pedal, ms| {
+        let piano = Instrument::Piano(Piano::default().kind(kind).pedal(pedal));
+        Note::new(piano, hz_of(key), Micros::from_millis(ms))
+    };
+    for key in [28.0, 48.0, 60.0, 76.0, 96.0] {
+        for (name, pedal) in PEDALS {
+            let grand = render(Sound::Note(of(PianoKind::Grand, key, pedal, 900)));
+            let upright = render(Sound::Note(of(PianoKind::Upright, key, pedal, 900)));
+            assert_eq!(grand.len(), upright.len());
+            assert_ne!(grand, upright, "{name} {key}");
+            let long = render(Sound::Note(of(PianoKind::Upright, key, pedal, 1_500)));
+            let release = render(Sound::Release(of(PianoKind::Upright, key, pedal, 700)));
+            for (i, (a, b)) in long[33_600..].iter().zip(&release).take(8).enumerate() {
+                assert!((a - b).abs() < 2e-3, "{name} {key} {i}: {a} {b}");
+            }
+        }
     }
 }

@@ -11,9 +11,9 @@
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
-    Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PianoPedal,
-    PlainTone, Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend,
-    VoiceType, Vowel, VowelFormants, VowelSet,
+    Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PianoKind,
+    PianoPedal, PlainTone, Registration, Run, Singer, Sound, Spread, Step, Strength, Voice,
+    VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
 };
 use serde::{Deserialize, Deserializer};
 use std::fmt;
@@ -232,7 +232,17 @@ struct Empty {}
 #[serde(deny_unknown_fields)]
 struct PianoJson {
     #[serde(default)]
+    kind: PianoKindJson,
+    #[serde(default)]
     pedal: PianoPedalJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum PianoKindJson {
+    #[default]
+    Grand,
+    Upright,
 }
 
 #[derive(Deserialize, Default)]
@@ -591,10 +601,15 @@ impl From<InstrumentJson> for Instrument {
         match instrument {
             InstrumentJson::PlainTone(Empty {}) => Instrument::PlainTone(PlainTone::default()),
             InstrumentJson::Piano(piano) => {
-                Instrument::Piano(Piano::default().pedal(match piano.pedal {
+                let kind = match piano.kind {
+                    PianoKindJson::Grand => PianoKind::Grand,
+                    PianoKindJson::Upright => PianoKind::Upright,
+                };
+                let pedal = match piano.pedal {
                     PianoPedalJson::Up => PianoPedal::Up,
                     PianoPedalJson::Down => PianoPedal::Down,
-                }))
+                };
+                Instrument::Piano(Piano::default().kind(kind).pedal(pedal))
             }
             InstrumentJson::Harp(Empty {}) => Instrument::Harp(Harp::default()),
             InstrumentJson::Harpsichord(Empty {}) => {
@@ -880,6 +895,15 @@ mod tests {
                 r#"{"note": {"instrument": {"piano": {}}, "hz": 440, "length": 1,
                     "onset": "natural"}}"#,
                 note(Instrument::Piano(Piano::default())),
+            ),
+            (
+                r#"{"note": {"instrument": {"piano": {"kind": "upright", "pedal": "down"}},
+                    "hz": 440, "length": 1}}"#,
+                note(Instrument::Piano(
+                    Piano::default()
+                        .kind(PianoKind::Upright)
+                        .pedal(PianoPedal::Down),
+                )),
             ),
             (
                 r#"{"note": {"instrument": {"harpsichord": {}}, "hz": 440, "length": 1}}"#,

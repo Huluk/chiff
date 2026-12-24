@@ -506,6 +506,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-upright"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "tune-piano",
+]
+
+[[package]]
 name = "tune-voice"
 version = "0.1.0"
 dependencies = [
