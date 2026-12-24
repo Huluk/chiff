@@ -364,7 +364,14 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "gain_db"?: number = 0, "tempo_factor"?: number = 1,
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null,
-              "note_end"?: "fade" | "release" = "fade"}
+              "note_end"?: "fade" | "release" = "fade",
+              "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
+                            = "as_written",
+              "expression"?: "as_written" | "improvised" = "as_written"}
+left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
+                         | "moving_bass" | null = null,
+              "alone"?: bool = false}
 style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
@@ -404,7 +411,19 @@ and `micros` are the request's. A note's `phone` is `TrackNote::phone`,
 what a voice sings on it. A note's `hand` is `TrackNote::hand`,
 read in a harmony alone. A track's `note_end` is `Track::note_end`, and a
 placement's `release` true on the release of a note
-([note ends](planner.md#note-ends)). A track on the voice is one singer,
+([note ends](planner.md#note-ends)). `"left_hand": "split"` plans the
+track as `split_hands` returns it ([hands](planner.md#hands)),
+`{"improvised": ...}` as `improvise_left_hand` does
+([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
+last where the last one ends, `beats` and `division` are those of `Bars`, and
+without a `figure` it is the instrument's `Figure::usual`.
+Bars it cannot use are no error; the track then stays as written.
+`"alone": true` leaves the melody out, for a left hand on a track of its own,
+as with other stops of an organ; without a left hand that track is silent.
+`"expression": "improvised"` plans the track, with that left hand, as
+`improvise_expression` returns it ([expression](planner.md#expression)).
+The `event` of an error counts the events as `split_hands` returns them,
+with a chord that both hands share as its notes. A track on the voice is one singer,
 `"single"` or `"melody"`, notes only. A note's `weight` and a
 track's `sections` are `TrackNote::weight` and `Track::sections`: on an
 organ, a melody's late downbeats, its weak beats held short with touch

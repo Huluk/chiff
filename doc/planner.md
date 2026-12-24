@@ -587,6 +587,10 @@ let track = improvise_expression(track);
 let plan = session.plan(&track)?;
 ```
 
+Through C, a track's `"expression": "improvised"` does both at once, and its
+`"left_hand"` finds or makes up the left hand before
+([sessions and plans](c-interface.md#sessions-and-plans)).
+
 It reads the notes alone, so a song without a single dynamic mark gets it
 too; on a track with dynamics it comes on top, and applied twice it is added
 twice. The same track and seed give the same result. It shapes a melody and a
