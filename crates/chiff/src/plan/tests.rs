@@ -4,8 +4,8 @@ use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
     Accent, Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Clip, DataSet,
-    Direction, Error, Event, Flute, FluteKind, FluteSound, Guitar, Harp, Harpsichord, Hit,
-    Instrument, InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ,
+    Direction, Error, Event, Flute, FluteKind, FluteSound, Guitar, Harp, HarpKind, Harpsichord,
+    Hit, Instrument, InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ,
     OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Skip, Sound,
     Spread, Step, Strength, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable,
     Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
@@ -110,7 +110,10 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
             Style::Single,
             vec![note(69, 0, 100)],
         );
-        session().plan(&track).unwrap().clips()[0].id().to_string()
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
     };
     assert_eq!(
         id(Flute::default()),
@@ -132,7 +135,10 @@ fn ids_the_clarinet_by_its_kind() {
             Style::Single,
             vec![note(69, 0, 100)],
         );
-        session().plan(&track).unwrap().clips()[0].id().to_string()
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
     };
     for (sound, name) in [
         (ClarinetSound::Blend, "clarinet"),
@@ -1542,6 +1548,22 @@ fn releases_a_strum_unless_the_next_follows() {
     assert_eq!(releases, [(48_000, 9_600), (81_600, 19_200)]);
 }
 
+/// The kinds of harp sound apart, so their clips are kept apart.
+#[test]
+fn tells_the_harps_apart() {
+    let id = |kind| {
+        let harp = Instrument::Harp(Harp::default().kind(kind));
+        let track = Track::new(harp, Style::Melody, vec![note(60, 0, 500)]);
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
+    };
+    let (concert, folk) = (id(HarpKind::Concert), id(HarpKind::Folk));
+    assert!(concert.contains("-harp-"), "{concert}");
+    assert!(folk.contains("-harp_folk-"), "{folk}");
+}
+
 /// The option changes nothing on an instrument without a release.
 #[test]
 fn keeps_the_fade_where_there_is_no_release() {
@@ -1832,7 +1854,10 @@ fn ids_voices_apart() {
     let id = |note| {
         let events = vec![Event::Note(note)];
         let track = Track::new(Instrument::Voice(voice.clone()), Style::Melody, events);
-        session().plan(&track).unwrap().clips()[0].id().to_string()
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
     };
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(

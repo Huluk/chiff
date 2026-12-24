@@ -211,6 +211,14 @@ int chiff_plan_all(const ChiffSession *session, const char *json,
 const char *chiff_plans_json(const ChiffPlans *plans);
 
 /*
+ * Estimates into out how loud track track of plans is, in LUFS over its
+ * loudest 400 ms, from its plan alone, about 1 dB off for a single line and
+ * 2 dB for chords; negative infinity where nothing sounds. The plans' JSON
+ * has it as loudness. On failure out is as it was.
+ */
+int chiff_plan_loudness(const ChiffPlans *plans, size_t track, double *out);
+
+/*
  * Renders clip clip of track track of plans into buf, len floats the
  * caller owns, len exactly the clip's samples (buf may be NULL for 0).
  * chiff_render_clip_audio, below, renders it for a timeline.
@@ -222,22 +230,26 @@ int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t clip,
 void chiff_plans_free(ChiffPlans *plans);
 
 /*
- * The timeline (doc/c-interface.md, "The timeline"): plans and finished
- * audio on one time axis, mixed block by block: mono, full scale at 1,
- * held to 0.89 (-1 dBFS) unless unlimited. What a handle was made of or
- * given may be freed before it, in any order.
+ * The timeline (doc/c-interface.md, "The timeline"): tracks, plans and
+ * finished audio on one time axis, mixed block by block: mono, full scale
+ * at 1, held to 0.89 (-1 dBFS) unless unlimited. What a handle was made of
+ * or given may be freed before it, in any order.
  *
- * Audio is immutable, for any threads at once. While something is added
- * to a timeline no other call on it may run, and only one call at a time
- * on a mixer. The functions that return a code set the calling thread's
- * last error; the others leave it as it is.
+ * Tracks are rendered by chiff_timeline_render_next, on threads of the
+ * caller's; the piece can be played meanwhile, from what is ready on.
+ *
+ * Audio is immutable, for any threads at once. While something is added to
+ * a timeline no other call on it may run, its other calls may run on any
+ * threads at once, and only one call at a time on a mixer. The functions
+ * that return a code set the calling thread's last error; the others leave
+ * it as it is.
  */
 
 /* Mono samples at their rate, held once and shared by all they sound in:
  * a plan's rendered clips, or any finished audio. */
 typedef struct ChiffAudio ChiffAudio;
 
-/* A piece: plans and audio, each at its start and gain. */
+/* A piece: tracks, plans and audio, each at its start and gain. */
 typedef struct ChiffTimeline ChiffTimeline;
 
 /* A play head on a piece. */
@@ -273,6 +285,55 @@ int chiff_timeline_new(uint32_t sample_rate, bool unlimited,
                        ChiffTimeline **out);
 
 /*
+ * Makes an empty timeline into out, at the rate of other and unlimited or
+ * not as it is: tracks added to it take the sounds they have in common
+ * with those of other from there, rendered or not. For a piece built anew
+ * with little changed: a track muted or at another gain, other bars. Pass
+ * it to chiff_timeline_free once done. On failure out, where not NULL,
+ * holds NULL.
+ */
+int chiff_timeline_sharing(const ChiffTimeline *other, ChiffTimeline **out);
+
+/*
+ * Adds the track json describes (as chiff_plan takes it), its 0 at at
+ * (microseconds, not below 0), louder by gain_db (at most 48). It is
+ * planned under session, at the timeline's rate, and not rendered yet. On
+ * failure the timeline is as it was, and *place, where not NULL, tells
+ * where the error lies in the track, its track 0.
+ */
+int chiff_timeline_add_track(ChiffTimeline *timeline,
+                             const ChiffSession *session, const char *json,
+                             int64_t at, double gain_db,
+                             ChiffErrorPlace *place);
+
+/*
+ * Renders one sound of the added tracks: of those not rendered nor being
+ * rendered on another thread, the one needed first when playing from
+ * sample from on. *rendered tells whether there was one: where not, all
+ * that sounds from there on is rendered or, on other threads, about to be.
+ * To be called in a loop, on one thread or several, never in an audio
+ * callback: a sound takes some milliseconds.
+ */
+int chiff_timeline_render_next(const ChiffTimeline *timeline, uint64_t from,
+                               bool *rendered);
+
+/* The sample up to which a mixer that starts at from can be read now
+ * without stopping short, at most chiff_timeline_samples; from where it
+ * cannot start yet; 0 for NULL. */
+uint64_t chiff_timeline_ready(const ChiffTimeline *timeline, uint64_t from);
+
+/*
+ * Gives the loudness of the piece's loudest 400 ms in LUFS (ITU-R
+ * BS.1770) and its peak in dB, 0 at full scale, both negative infinity
+ * for silence; either may be NULL. Returns false, and gives neither,
+ * before all of it is rendered and for NULL. It mixes the whole piece: not
+ * in an audio callback. Before it is rendered chiff_plan_loudness
+ * estimates it.
+ */
+bool chiff_timeline_measure(const ChiffTimeline *timeline, double *loudest,
+                            double *peak);
+
+/*
  * Adds track track of plans, its 0 at at (microseconds, not below 0),
  * louder by gain_db (at most 48). clips holds count audios (may be NULL
  * for 0), one for each of the track's clips in their order, each at the
@@ -299,7 +360,8 @@ uint64_t chiff_timeline_sample_at(const ChiffTimeline *timeline, int64_t at);
  * Puts the largest absolute sample a mixer of timeline gives, from 0 to
  * its end, into peak: 0 for an empty timeline, and above 1 where an
  * unlimited one goes there. Mixes the whole piece, block by block, in the
- * calling thread. On failure peak is left as it is.
+ * calling thread, but only up to the first sound not rendered yet
+ * (chiff_timeline_ready). On failure peak is left as it is.
  */
 int chiff_timeline_peak(const ChiffTimeline *timeline, float *peak);
 
@@ -315,7 +377,9 @@ int chiff_mixer_new(const ChiffTimeline *timeline, ChiffMixer **out);
 
 /*
  * Fills buf with the next len samples and goes on after them. Returns how
- * many were the piece's: past its end buf is silence. Only silence and 0
+ * many were the piece's: past its end, and from a sound not rendered yet
+ * on, buf is silence; the next fill goes on where the piece stopped. The
+ * end is where position is chiff_mixer_samples. Only silence and 0
  * for a NULL mixer; 0 and nothing done for a NULL buf. Neither this nor
  * chiff_mixer_seek allocates or locks, so an audio callback may call them.
  */

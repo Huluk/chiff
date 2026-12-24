@@ -12,10 +12,11 @@ use self::body::{add_thud, direct, soundboard, swell_in};
 use crate::math;
 use crate::random::Random;
 use crate::renderer::Scratch;
-use crate::synth::additive::finish_tone;
+use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::body::Soundboard;
 use crate::synth::curve::{Curve, curve_at, duration_at};
 use crate::synth::double_rate;
+use crate::synth::let_go::Level;
 use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::{
     Detuned, HIGHEST_PARTIAL, ModalString, Modes, keeps_first_partial, retune_below,
@@ -52,8 +53,11 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    synthesize_harpsichord(registration, hz, rate, length, seed, out);
-    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+    let to_peak = synthesize_harpsichord(registration, hz, rate, length, seed, out);
+    scratch.level = Some(Level {
+        to_peak,
+        to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+    });
     out.len() - start
 }
 
@@ -78,9 +82,10 @@ const PARTIALS: u32 = 200;
 /// second. They are rendered at the full `sample_rate` and radiated by the
 /// soundboard without its resonances, which end at 10 kHz. Strings tuned
 /// in unison beat in their first [`BEATING`] partials, see
-/// [`apart_shifts`], and ring as one above, and each string also swings across the soundboard, see
-/// [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
-/// and normalised to [`PEAK`]. `seed` varies the thud of key and jack.
+/// [`apart_shifts`], and ring as one above, and each string also swings
+/// across the soundboard, see [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
+/// and normalised to [`PEAK`], by the gain returned. `seed` varies the
+/// thud of key and jack.
 fn synthesize_harpsichord(
     registration: HarpsichordRegistration,
     frequency: f64,
@@ -88,10 +93,11 @@ fn synthesize_harpsichord(
     duration: Micros,
     seed: u64,
     out: &mut Vec<f32>,
-) {
+) -> f64 {
     let strings = Strings::of(registration, frequency, sample_rate);
     let (mut sound, _) = strings.plucked(frequency, sample_rate, duration, seed);
     finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+    peak_gain(&sound, PEAK)
 }
 
 /// The strings of a key on their soundboard: the partials rendered at

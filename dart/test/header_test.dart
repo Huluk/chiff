@@ -14,10 +14,12 @@ String _headerName(ChiffError error) =>
 const _types = {
   'int': 'Int',
   'bool': 'Bool',
+  'bool *': 'Pointer<Bool>',
   'uint32_t': 'Uint32',
   'uint64_t': 'Uint64',
   'int64_t': 'Int64',
   'double': 'Double',
+  'double *': 'Pointer<Double>',
   'size_t': 'Size',
   'void': 'Void',
   'char *': 'Pointer<Utf8>',

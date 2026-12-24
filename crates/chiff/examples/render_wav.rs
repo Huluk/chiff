@@ -19,9 +19,9 @@
 
 use chiff::{
     Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarKind,
-    Harp, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Metronome,
-    Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run, Singer, Sound, Step,
-    Voice,
+    Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit, Instrument,
+    Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run, Singer, Sound,
+    Step, Voice,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -40,6 +40,7 @@ fn instrument(name: &str) -> Res<Instrument> {
         "piano_pedal" => Instrument::Piano(Piano::default().pedal(PianoPedal::Down)),
         "upright" => Instrument::Piano(Piano::default().kind(PianoKind::Upright)),
         "harp" => Instrument::Harp(Harp::default()),
+        "folk_harp" => Instrument::Harp(Harp::default().kind(HarpKind::Folk)),
         "harpsichord" => Instrument::Harpsichord(Harpsichord::default()),
         "harpsichord_back" => drawn(&[HarpsichordStop::Back8]),
         "harpsichord_front" => drawn(&[HarpsichordStop::Front8]),

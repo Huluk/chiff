@@ -5,7 +5,7 @@ use core::fmt::{self, Write};
 use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
-    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind,
+    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
     HarpsichordRegistration, Instrument, InstrumentKind, Organ, PianoKind, PianoPedal, revision,
 };
 use crate::instrument::{flute, guitar, harpsichord, piano, voice};
@@ -110,6 +110,25 @@ impl Clip {
         &self.sound
     }
 
+    /// Whether a longer render of its id starts as it, up to its coda
+    /// (`doc/planner.md`, "Longer renders of an id").
+    pub(crate) fn starts_alike(&self) -> bool {
+        let kind = match &self.sound {
+            Sound::Note(note) if note.hz >= 65.0 => note.instrument.kind(),
+            Sound::Chord(chord) if chord.spread == Spread::Natural => chord.instrument.kind(),
+            _ => return false,
+        };
+        self.part == Part::Whole
+            && matches!(
+                kind,
+                InstrumentKind::Piano
+                    | InstrumentKind::Harpsichord
+                    | InstrumentKind::Harp
+                    | InstrumentKind::Guitar
+                    | InstrumentKind::Flute
+            )
+    }
+
     /// This clip at least `length` long, rendered for that.
     pub(crate) fn lengthened(self, length: Micros) -> Clip {
         let sound = match self.sound {
@@ -169,13 +188,7 @@ impl ClipId {
     /// many samples it was held, a hit's strength, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
-        let instrument = match sound {
-            Sound::Note(note) => &note.instrument,
-            Sound::Release(note) => &note.instrument,
-            Sound::Chord(chord) => &chord.instrument,
-            Sound::Run(run) => &run.instrument,
-            Sound::Hit(hit) => &hit.instrument,
-        };
+        let instrument = sound.instrument();
         let mut id = format!(
             "{ID_FORMAT}-{}-r{}-{sample_rate}",
             name(instrument),
@@ -307,7 +320,11 @@ fn name(instrument: &Instrument) -> String {
                 PianoPedal::Down => "_pedal",
             }
         ),
-        Instrument::Harp(_) => "harp".into(),
+        Instrument::Harp(harp) => match harp.kind {
+            HarpKind::Concert => "harp",
+            HarpKind::Folk => "harp_folk",
+        }
+        .into(),
         Instrument::Harpsichord(harpsichord) => {
             if harpsichord.registration == HarpsichordRegistration::default() {
                 "harpsichord".into()
@@ -426,6 +443,20 @@ pub(crate) fn run_length(run: &Run) -> Micros {
             Step::Rest(length) => length.0,
         })
     }))
+}
+
+/// What the level of `sound` depends on: a note of at least
+/// [`crate::plan::MIN_CLIP`], the release of one, or a chord. A note and its
+/// release have the same.
+pub(crate) fn level_key(sound: &Sound, sample_rate: u32) -> String {
+    match sound {
+        Sound::Release(note) => ClipId::of(&Sound::Note(note.clone()), Part::Whole, sample_rate).0,
+        Sound::Chord(chord) => {
+            let id = ClipId::of(sound, Part::Whole, sample_rate);
+            format!("{id}-l{}", chord.length.0)
+        }
+        _ => ClipId::of(sound, Part::Whole, sample_rate).0,
+    }
 }
 
 impl Renderer {

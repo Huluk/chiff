@@ -489,6 +489,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-harp"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+]
+
+[[package]]
 name = "tune-harpsichord"
 version = "0.1.0"
 dependencies = [

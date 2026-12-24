@@ -3,6 +3,8 @@
 //! and how a release is levelled as its note.
 
 use core::f64::consts::PI;
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 
 use crate::math;
 use crate::renderer::Scratch;
@@ -261,12 +263,39 @@ impl Ringing {
 
 /// The gains that set a note to its level: to its peak, then to note
 /// loudness.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Level {
-    to_peak: f64,
-    to_loudness: f64,
+    pub(crate) to_peak: f64,
+    pub(crate) to_loudness: f64,
+}
+
+/// The levels of the notes and chords rendered so far, by
+/// [`crate::plan::level_key`]: a release takes its note's from here, which
+/// is found by rendering the note anew otherwise.
+#[derive(Debug, Default)]
+pub(crate) struct Levels(Mutex<HashMap<String, Level>>);
+
+impl Levels {
+    pub(crate) fn get(&self, key: &str) -> Option<Level> {
+        let levels = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        levels.get(key).copied()
+    }
+
+    pub(crate) fn keep(&self, key: String, level: Level) {
+        let mut levels = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        levels.insert(key, level);
+    }
 }
 
 impl Level {
+    /// The one `scratch` holds, else the one `find` gives, held from then
+    /// on.
+    pub(crate) fn held(scratch: &mut Scratch, find: impl FnOnce(&mut Scratch) -> Level) -> Level {
+        let level = scratch.level.unwrap_or_else(|| find(scratch));
+        scratch.level = Some(level);
+        level
+    }
+
     /// Those [`finish_tone`] and note loudness give the note `sound`,
     /// `release` its fade and `peak` its peak.
     pub(crate) fn of(

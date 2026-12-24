@@ -9,7 +9,7 @@ use crate::time::Micros;
 /// highest fundamental sung (C6), decaying to 1/e every 4 ms, without
 /// noise or room and without DC; its accent a major third higher (2 kHz)
 /// and 3 dB louder.
-const METRONOME: HitTable = HitTable {
+pub(crate) const METRONOME: HitTable = HitTable {
     partials: &[HitPartial {
         hz: 1600.0,
         amplitude: 1.0,

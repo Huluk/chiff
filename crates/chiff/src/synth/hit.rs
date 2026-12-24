@@ -14,7 +14,7 @@ use crate::time::{Micros, samples_for};
 
 /// Loudness in LUFS a plain hit is set to over [`HIT_WINDOW`] from its
 /// start; an accented one lies [`HitTable::accent_db`] above.
-const HIT_LOUDNESS: f64 = -30.0;
+pub(crate) const HIT_LOUDNESS: f64 = -30.0;
 
 /// The window a hit's loudness is measured over: the hit, then silence.
 const HIT_WINDOW: Micros = Micros(400_000);

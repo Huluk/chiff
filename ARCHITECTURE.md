@@ -16,6 +16,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
+| `tuning/harp` | the harp's recipe (`tune-harp`), its folk kind so far; never published | MIT ([README](tuning/harp/README.md)) |
 | `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
 | `tuning/harpsichord-stops` | the recipe of the harpsichord's stops (`tune-harpsichord-stops`); never published | MIT ([README](tuning/harpsichord-stops/README.md)) |
 | `tuning/upright` | the upright piano's recipe (`tune-upright`); never published | MIT ([README](tuning/upright/README.md)) |
@@ -55,9 +56,11 @@ feature `tuning`: off by default, unstable and outside semver.
   under a melody (`left_hand.rs`, `voices.rs`,
   `bass.rs`), notes ending as
   their instrument lets them go (`release.rs`); `Plan`
-  in `mod.rs`; the mix formula (`mix.rs`).
+  in `mod.rs`; the mix formula (`mix.rs`); how loud a plan is
+  (`loudness.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
-  (`mixer.rs`), the peak limit (`limiter.rs`).
+  (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
+  demand (`slot.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),

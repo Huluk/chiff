@@ -1,27 +1,27 @@
 //! Loudness after ITU-R BS.1770.
 
-use super::filters::{Biquad, filter_in_place};
+use super::filters::{Biquad, filter_in_place, filter_on};
 use crate::math;
-use crate::signal::{from_db, peak_of, power_db};
+use crate::signal::{amplitude_db, from_db, peak_of, power_db};
 
 /// Loudness in LUFS that every note is set to, over its loudest 400 ms.
-const NOTE_LOUDNESS: f64 = -16.0;
+pub(crate) const NOTE_LOUDNESS: f64 = -16.0;
 
 /// Highest sample magnitude of a note, −1 dBFS.
 pub(crate) const MAX_PEAK: f64 = 0.89;
 
 /// `samples` at `rate` set to note loudness, in place: −16 LUFS over the
 /// loudest 400 ms, the peak at most [`MAX_PEAK`]. `weighted` is a work
-/// buffer.
-pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut Vec<f64>) {
+/// buffer. Gives the gain that took.
+pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut Vec<f64>) -> f64 {
     let gain = note_loudness_gain_of(samples, rate, weighted);
-    if gain == 1.0 {
-        return;
+    if gain != 1.0 {
+        for sample in samples {
+            // parity: 5
+            *sample = (f64::from(*sample) * gain) as f32;
+        }
     }
-    for sample in samples {
-        // parity: 5
-        *sample = (f64::from(*sample) * gain) as f32;
-    }
+    gain
 }
 
 /// The gain [`with_note_loudness`] scales `samples` at `rate` by: of
@@ -60,8 +60,13 @@ pub(crate) fn loudest_of<T: Copy + Into<f64>>(
 }
 
 /// Loudness in LUFS of a K-weighted signal of `mean_square`.
-fn lufs(mean_square: f64) -> f64 {
+pub(crate) fn lufs(mean_square: f64) -> f64 {
     -0.691 + power_db(mean_square)
+}
+
+/// The mean square of a K-weighted signal of `lufs`.
+pub(crate) fn mean_square_of(lufs: f64) -> f64 {
+    math::pow(10.0, (lufs + 0.691) / 10.0)
 }
 
 /// [`loudest_of`] of `x`, already weighted.
@@ -109,6 +114,70 @@ fn energy(x: &[f64], from: usize, to: usize) -> f64 {
         sum += v * v;
     }
     sum
+}
+
+/// The loudness of a sound given in stretches: that of its loudest 400 ms,
+/// in steps of 100 ms, as [`loudest_of`] finds it, and its peak.
+pub(crate) struct Meter {
+    filters: [(Biquad, [f64; 4]); 2],
+    step: usize,
+    /// The energy of the last steps, the one under way last.
+    steps: [f64; 4],
+    /// Samples in the step under way.
+    under_way: usize,
+    samples: u64,
+    all: f64,
+    loudest: f64,
+    peak: f64,
+}
+
+impl Meter {
+    pub(crate) fn new(rate: u32) -> Meter {
+        Meter {
+            filters: k_weighting(rate).map(|filter| (filter, [0.0; 4])),
+            step: (0.1 * f64::from(rate)).round() as usize,
+            steps: [0.0; 4],
+            under_way: 0,
+            samples: 0,
+            all: 0.0,
+            loudest: 0.0,
+            peak: 0.0,
+        }
+    }
+
+    pub(crate) fn add(&mut self, samples: &[f32]) {
+        self.peak = math::max(self.peak, peak_of(samples));
+        let mut weighted: Vec<f64> = samples.iter().map(|&s| s.into()).collect();
+        for (filter, state) in &mut self.filters {
+            filter_on(*filter, state, &mut weighted);
+        }
+        for value in weighted {
+            let energy = value * value;
+            self.all += energy;
+            self.steps[3] += energy;
+            self.samples += 1;
+            self.under_way += 1;
+            if self.under_way == self.step {
+                if self.samples >= 4 * self.step as u64 {
+                    self.loudest = math::max(self.loudest, self.steps.iter().sum());
+                }
+                self.steps = [self.steps[1], self.steps[2], self.steps[3], 0.0];
+                self.under_way = 0;
+            }
+        }
+    }
+
+    /// The loudness in LUFS and the peak in dBFS, negative infinity for
+    /// silence.
+    pub(crate) fn read(&self) -> (f64, f64) {
+        let block = 4 * self.step as u64;
+        let mean = if self.samples >= block {
+            self.loudest / block as f64
+        } else {
+            self.all / self.samples.max(1) as f64
+        };
+        (lufs(mean), amplitude_db(self.peak))
+    }
 }
 
 /// The K-weighting of ITU-R BS.1770 at `rate`: a shelf of +4 dB above

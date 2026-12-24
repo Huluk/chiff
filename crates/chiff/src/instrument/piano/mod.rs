@@ -12,7 +12,7 @@ mod upright;
 
 use crate::instrument::{Piano, PianoPedal};
 use crate::renderer::Scratch;
-use crate::synth::additive::finish_tone;
+use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
@@ -86,7 +86,10 @@ impl Key<'_> {
         let start = out.len();
         let mut sound = self.struck(rate).sound(length, END);
         finish_tone(&mut sound, rate, self.fade(), PEAK, out);
-        with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+        scratch.level = Some(Level {
+            to_peak: peak_gain(&sound, PEAK),
+            to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+        });
         out.len() - start
     }
 
@@ -101,8 +104,10 @@ impl Key<'_> {
         out: &mut Vec<f32>,
     ) -> usize {
         let struck = self.struck(rate);
-        let whole = struck.sound(LEVELLED, END);
-        let level = Level::of(whole, rate, self.fade(), PEAK, scratch);
+        let level = Level::held(scratch, |scratch| {
+            let whole = struck.sound(LEVELLED, END);
+            Level::of(whole, rate, self.fade(), PEAK, scratch)
+        });
         let count = samples_for(release_length(self.hz), rate) as usize;
         let sound = struck.let_go(samples_for(held, rate) as usize, count);
         let fade = strings::release_fade(self.hz);

@@ -4,10 +4,10 @@
 
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, HarpsichordRegistration,
-    HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Organ, OrganTouch,
-    Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration, Run, Singer, Sound, Spread, Step,
-    Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note,
+    Onset, Organ, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration, Run,
+    Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 /// A sound to render at `rate`.
@@ -88,6 +88,7 @@ pub fn cases() -> Vec<Case> {
         Instrument::Harpsichord(Harpsichord::default().registration(registration))
     };
     let harp = Instrument::Harp(Harp::default());
+    let folk_harp = Instrument::Harp(Harp::default().kind(HarpKind::Folk));
     let guitar = |kind, attack| Instrument::Guitar(Guitar::default().kind(kind).attack(attack));
     let steel = Instrument::Guitar(Guitar::default());
     let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
@@ -104,6 +105,7 @@ pub fn cases() -> Vec<Case> {
     compass(&mut cases, "upright", &upright, 24, 104);
     compass(&mut cases, "harpsichord", &harpsichord, 32, 88);
     compass(&mut cases, "harp", &harp, 28, 96);
+    compass(&mut cases, "folk-harp", &folk_harp, 36, 92);
     compass(&mut cases, "steel", &steel, 40, 80);
     compass(&mut cases, "nylon", &nylon, 40, 80);
     compass(&mut cases, "arch-top", &arch_top, 40, 80);
@@ -189,7 +191,11 @@ pub fn cases() -> Vec<Case> {
         let struck = chord(instrument, &[48, 55, 64, 71]).seed(3);
         cases.push(case(format!("{name}-chord"), Sound::Chord(struck)));
     }
-    for (name, instrument) in [("steel", &steel), ("harp", &harp)] {
+    for (name, instrument) in [
+        ("steel", &steel),
+        ("harp", &harp),
+        ("folk-harp", &folk_harp),
+    ] {
         let four = || chord(instrument.clone(), &[48, 52, 55, 59]).seed(3);
         let offsets = [0, 90, 30, 60].map(ms).to_vec();
         for (how, chord) in [

@@ -11,7 +11,7 @@ use crate::time::Micros;
 /// 4.5 kHz decaying fast; the stick noise's band and decay from its first
 /// 3 ms. Its level against the partials, the accent and the reflections
 /// by ear. 250 ms long, as the hit reaches −60 dB at about 230 ms.
-const CLAVES: HitTable = HitTable {
+pub(crate) const CLAVES: HitTable = HitTable {
     partials: &[
         HitPartial {
             hz: 1996.0,

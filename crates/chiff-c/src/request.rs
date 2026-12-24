@@ -10,10 +10,11 @@
 
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, HarpsichordRegistration,
-    HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note, Onset, Organ, OrganStop,
-    OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration, Run, Singer, Sound,
-    Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note,
+    Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
+    Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel,
+    VowelFormants, VowelSet,
 };
 use serde::{Deserialize, Deserializer};
 use std::fmt;
@@ -213,7 +214,7 @@ enum SpreadJson {
 enum InstrumentJson {
     PlainTone(Empty),
     Piano(PianoJson),
-    Harp(Empty),
+    Harp(HarpJson),
     Harpsichord(HarpsichordJson),
     Guitar(GuitarJson),
     Flute(FluteJson),
@@ -227,6 +228,21 @@ enum InstrumentJson {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HarpJson {
+    #[serde(default)]
+    kind: HarpKindJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum HarpKindJson {
+    #[default]
+    Concert,
+    Folk,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -645,7 +661,10 @@ impl From<InstrumentJson> for Instrument {
                 };
                 Instrument::Piano(Piano::default().kind(kind).pedal(pedal))
             }
-            InstrumentJson::Harp(Empty {}) => Instrument::Harp(Harp::default()),
+            InstrumentJson::Harp(harp) => Instrument::Harp(Harp::default().kind(match harp.kind {
+                HarpKindJson::Concert => HarpKind::Concert,
+                HarpKindJson::Folk => HarpKind::Folk,
+            })),
             InstrumentJson::Harpsichord(harpsichord) => {
                 let stops = harpsichord.registration.0.iter();
                 let stops: Vec<HarpsichordStop> = stops
@@ -948,6 +967,10 @@ mod tests {
                         .kind(PianoKind::Upright)
                         .pedal(PianoPedal::Down),
                 )),
+            ),
+            (
+                r#"{"note": {"instrument": {"harp": {"kind": "folk"}}, "hz": 440, "length": 1}}"#,
+                note(Instrument::Harp(Harp::default().kind(HarpKind::Folk))),
             ),
             (
                 r#"{"note": {"instrument": {"harpsichord": {}}, "hz": 440, "length": 1}}"#,

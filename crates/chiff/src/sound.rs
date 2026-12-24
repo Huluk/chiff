@@ -27,6 +27,17 @@ pub enum Sound {
     Release(Note),
 }
 
+impl Sound {
+    pub(crate) fn instrument(&self) -> &Instrument {
+        match self {
+            Sound::Note(note) | Sound::Release(note) => &note.instrument,
+            Sound::Chord(chord) => &chord.instrument,
+            Sound::Run(run) => &run.instrument,
+            Sound::Hit(hit) => &hit.instrument,
+        }
+    }
+}
+
 /// One note.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]

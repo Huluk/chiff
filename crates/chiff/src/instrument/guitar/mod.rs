@@ -13,7 +13,7 @@ use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, pitch_order};
-use crate::synth::additive::finish_tone;
+use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
@@ -151,6 +151,7 @@ pub(crate) fn render_chord(
     }
     let whole = played.sound(levelled, END, chord.seed);
     let level = Level::of(whole, rate, FADE, PEAK, scratch);
+    scratch.level = Some(level);
     let sound = played.sound(chord.length, END, chord.seed);
     level.finish(&sound, samples_for(FADE, rate) as usize, out);
     sound.len()
@@ -211,7 +212,10 @@ fn hold(
     let start = out.len();
     let mut sound = played.sound(length, END, seed);
     finish_tone(&mut sound, rate, FADE, PEAK, out);
-    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+    scratch.level = Some(Level {
+        to_peak: peak_gain(&sound, PEAK),
+        to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+    });
     out.len() - start
 }
 
@@ -224,8 +228,10 @@ fn let_go(
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    let whole = played.sound(levelled, END, seed);
-    let level = Level::of(whole, rate, FADE, PEAK, scratch);
+    let level = Level::held(scratch, |scratch| {
+        let whole = played.sound(levelled, END, seed);
+        Level::of(whole, rate, FADE, PEAK, scratch)
+    });
     let count = samples_for(RELEASE, rate) as usize;
     let sound = played.let_go(held, count, seed);
     level.finish(&sound, samples_for(RELEASE_FADE, rate) as usize, out);

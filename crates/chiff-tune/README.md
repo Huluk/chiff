@@ -85,8 +85,9 @@ sounds between the partials.
 ## Recipes
 
 One small binary per instrument under `tuning/<instrument>/`
-(`tuning/voice/`, `tuning/clarinet/`, `tuning/harpsichord/`,
-`tuning/harpsichord-stops/`, `tuning/piano/`, `tuning/guitar/`) implements `recipe::Recipe` and calls `recipe::main`.
+(`tuning/voice/`, `tuning/clarinet/`, `tuning/harp/`,
+`tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
+`tuning/guitar/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
 ```sh

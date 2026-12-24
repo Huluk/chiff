@@ -49,6 +49,23 @@ pub(crate) fn resonator(hz: f64, bandwidth: f64, sample_rate: u32, peak: Option<
     }
 }
 
+/// A hill (or, below 1, a dip) in the response around `hz`: a gain of
+/// `peak` there, falling back to 1 on both sides, the faster the higher
+/// `quality`.
+pub(crate) fn peaking(hz: f64, peak: f64, quality: f64, sample_rate: u32) -> Biquad {
+    let w = 2.0 * PI * hz / f64::from(sample_rate);
+    let alpha = math::sin(w) / (2.0 * quality);
+    let root = math::sqrt(peak);
+    let (cos, a0) = (math::cos(w), 1.0 + alpha / root);
+    Biquad {
+        b0: (1.0 + alpha * root) / a0,
+        b1: -2.0 * cos / a0,
+        b2: (1.0 - alpha * root) / a0,
+        a1: -2.0 * cos / a0,
+        a2: (1.0 - alpha / root) / a0,
+    }
+}
+
 /// One-pole low-pass at `cutoff` Hz.
 pub(crate) fn one_pole_low_pass(cutoff: f64, sample_rate: u32) -> Biquad {
     let k = 1.0 - math::exp(-2.0 * PI * cutoff / f64::from(sample_rate));
@@ -139,8 +156,14 @@ fn cascade<const N: usize>(filters: &[Biquad; N], values: &mut [f64]) {
 
 /// `values` through `filter`, in place, from rest.
 pub(crate) fn filter_in_place(filter: Biquad, values: &mut [f64]) {
+    filter_on(filter, &mut [0.0; 4], values);
+}
+
+/// `values` through `filter`, in place, from `state`, which is left where
+/// the next values go on.
+pub(crate) fn filter_on(filter: Biquad, state: &mut [f64; 4], values: &mut [f64]) {
     let Biquad { b0, b1, b2, a1, a2 } = filter;
-    let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
+    let [mut x1, mut x2, mut y1, mut y2] = *state;
     for value in values {
         let x = *value;
         let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
@@ -150,6 +173,7 @@ pub(crate) fn filter_in_place(filter: Biquad, values: &mut [f64]) {
         y1 = y;
         *value = y;
     }
+    *state = [x1, x2, y1, y2];
 }
 
 #[cfg(test)]
