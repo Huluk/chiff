@@ -79,6 +79,13 @@ pub(crate) fn sample_at(time: Micros, rate: u32) -> u64 {
     (i128::from(time.0.max(0)) * i128::from(rate) / 1_000_000) as u64
 }
 
+/// As [`sample_at`], before 0 too for a time before 0: what
+/// [`samples_for`] gives where that does not wrap, `i64::MAX` at most.
+pub(crate) fn signed_sample_at(time: Micros, rate: u32) -> i64 {
+    let sample = i128::from(time.0) * i128::from(rate) / 1_000_000;
+    sample.clamp(i64::MIN.into(), i64::MAX.into()) as i64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -567,6 +567,22 @@ fn plans_starts_far_out_in_order() {
     };
     shifted(192_000, 48_038_396_025_000);
     shifted(48_000, 192_153_584_102_000);
+    // Microseconds since 1970.
+    let start = 1_766_000_000_000_000;
+    let harmony = |start| {
+        let track = melody(piano(), &[start, start + 1_000_000]);
+        let plan = session().plan(&Track {
+            style: Style::Harmony(Lead::Highest),
+            ..track
+        });
+        let plan = plan.unwrap().placements().to_vec();
+        plan.iter().map(|p| (p.at, p.count)).collect::<Vec<_>>()
+    };
+    let near = harmony(0).into_iter();
+    let moved: Vec<_> = near
+        .map(|(at, n)| (at + sample(start, 48_000), n))
+        .collect();
+    assert_eq!((harmony(start), moved.len()), (moved, 2));
     let end = session().plan(&melody(flute(), &[i64::MAX])).unwrap();
     assert!(end.placements().iter().all(|p| p.count == 0));
 }
@@ -1162,22 +1178,22 @@ fn plays_a_melody_one_note_after_another() {
         (65, 2300, 80),
         (65, 2380, 100),
         (65, 2480, 60),
-        (65, 2550, 100),
+        (65, 2560, 100),
     ];
     let mut events: Vec<Event> = notes.iter().map(|&(k, s, l)| note(k, s, l)).collect();
     events[0] = Event::Note(TrackNote::new(Pitch::Key(60), ms(0), ms(500)).gain_db(-3.0));
     // Where each note stops, as Tontreffer's SequenceRequest has it: on
     // the piano and the harp 60 ms into the next and through a rest up to
-    // it; right before a repeat 50 ms early, a quarter of a short note,
-    // after a rest 50 ms early; on the plain tone where it ends before a
-    // rest.
-    let strings = [560, 950, 1760, 2050, 2360, 2360, 2455, 2500, 2650];
+    // it; before a repeat 50 ms early, or a quarter of the time between
+    // two starts close together; on the plain tone where it ends before
+    // a rest.
+    let strings = [560, 950, 1760, 2050, 2360, 2360, 2455, 2540, 2660];
     let cases = [
         (piano(), strings, 80),
         (Instrument::Harp(Harp::default()), strings, 80),
         (
             Instrument::PlainTone(PlainTone::default()),
-            [500, 950, 1500, 2000, 2300, 2360, 2455, 2540, 2650],
+            [500, 950, 1500, 2000, 2300, 2360, 2455, 2540, 2660],
             50,
         ),
     ];
@@ -1472,6 +1488,24 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
         .plan(&long.pedal(vec![(ms(0), ms(90_000))]))
         .unwrap();
     assert_eq!(long.samples(), 60 * 48_000);
+    // As long as a clip, written: the pedal is heard all the same.
+    for length in [59_000, 60_000] {
+        let long = Track::new(piano(), Style::Single, vec![note(60, 0, length)]);
+        let long = session().plan(&long.pedal(vec![(ms(0), ms(length))]));
+        assert_eq!(ids(&long.unwrap()), [true], "{length}");
+    }
+}
+
+/// However soon after a short note its pitch is struck again, both sound.
+#[test]
+fn plays_a_short_note_before_its_repeat() {
+    for (length, apart, sounds) in [(20, 40, 30), (20, 80, 60), (20, 100, 75), (20, 101, 51)] {
+        let events = vec![note(60, 0, length), note(60, apart, length)];
+        let track = Track::new(harpsichord(), Style::Melody, events);
+        let plan = session().plan(&track).unwrap();
+        let counts: Vec<_> = plan.placements().iter().map(|p| p.count / 48).collect();
+        assert_eq!(counts, [sounds, 20], "{length} ms, {apart} ms apart");
+    }
 }
 
 /// A new stroke on a key ends the note before it even where its pitch is
