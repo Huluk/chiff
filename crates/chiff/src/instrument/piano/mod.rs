@@ -4,6 +4,7 @@
 //! or down; at note loudness.
 
 mod body;
+mod case;
 mod kinds;
 mod strings;
 mod tables;

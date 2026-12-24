@@ -37,11 +37,19 @@ how fast they fall, fitted to three uprights. Against the grand:
 - its overtones fall about twice as fast at first, but more of each is left
   in the softer part that rings on;
 - its bass strings are about twice as stiff, so their overtones lie sharper;
-- the knock of its action is lower, 80 to 600 Hz, and louder: 20 dB below the
-  note at C4 and 17 at C6, the grand's 25 and 27.
+- its case rings along: 72 resonances from 48 to 480 Hz, the same for every
+  key, swell for some 20 to 80 ms, the lower the longer, and die away over
+  half a second, 19 dB below the note at C4 and 14 at C6. Each key moves them
+  a little differently, each seed by about 1 dB;
+- the knock of its action is lower and shorter, 80 to 600 Hz, falling by 1/e
+  in 20 ms, 24 dB below the note at C4;
+- emphasis changes more of its upper partials when struck softly, see below.
+  Case and knock keep their place below the note; the harder the strike, the
+  sooner the case swells. Its hammer hits more softly, 20 dB below the note at
+  an emphasis of 1, and no overtone starts at once.
 
-The hammer's place, emphasis, the pedal, the dampers and the noise of a
-release are the grand's.
+The hammer's place, the pedal, the dampers and the noise of a release are the
+grand's.
 
 ## Emphasis
 
@@ -67,6 +75,21 @@ of it. The knock of the action is 4 dB louder at 1, 4 dB quieter at −1.
 Above 0 the hammer is heard hitting too: a push as long as it stays on the
 string, ringing in the resonances of the soundboard. At 1 it lies 12 dB below
 the note in the bass, 9 to 10 dB from C4 up; at 0 there is none.
+
+The upright's own, fitted to three uprights:
+
+| Key | near | at 1 | at −1 |
+|---|---|---|---|
+| C2 | 1 kHz | +8 dB | −14 dB |
+| | 2 kHz | +16 dB | −24 dB |
+| C4 | 1 kHz | +4 dB | −8 dB |
+| | 2 kHz | +9 dB | −20 dB |
+| | 4 kHz | +15 dB | −24 dB |
+| C6 | 2 kHz | +4 dB | −5 dB |
+| | 4 kHz | +11 dB | −15 dB |
+
+What else the paragraphs above say of the attack, the knock and the hit is the
+grand's.
 
 ## Pedal
 
@@ -113,9 +136,8 @@ with [`NoteEnd::Release`](../planner.md#note-ends).
   of one grand, land at once.
 - The knock of the hammer is 10 dB quieter in the treble than recorded: as
   loud, it sounded like a snare drum.
-
-- The upright is a first fit: its emphasis, pedal and dampers are those of the
-  grand, as only one of its recordings has usable releases and none a pedal.
+- The upright's pedal and dampers are those of the grand, as only one of its
+  recordings has usable releases and none a pedal.
 
 ## Seed
 

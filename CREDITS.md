@@ -63,17 +63,19 @@ Recordings and scores that values in chiff were fitted to.
     Steinway B of the University of Iowa, as above.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
-- Upright piano (`crates/chiff/src/instrument/piano/upright.rs`, `kinds.rs`):
-  the levels and the decay of the partials, the strings' inharmonicity and
-  the knock of the action, fitted in chiff to three uprights: the Meta Piano
+- Upright piano (`crates/chiff/src/instrument/piano/upright.rs`, `kinds.rs`,
+  `case.rs`): the levels and the decay of the partials, how they change with
+  emphasis, the strings' inharmonicity, the resonances of the case and the
+  knock of the action, fitted in chiff to three uprights: the Meta Piano
   of Meta Open Sound, Meta Platforms (2026), CC0,
   <https://github.com/facebookincubator/Meta-open-sound>; the Knight and the
   Yamaha of the Versilian Community Sample Library, Versilian Studios LLC,
   CC0, <https://github.com/sgossner/VCSL>. The values were fitted to these
   recordings; the recordings themselves are not part of chiff.
-- Upright piano (`crates/chiff/src/instrument/piano/upright.rs`, `kinds.rs`):
-  the levels and the decay of the partials, the strings' inharmonicity and
-  the knock of the action, fitted in chiff to three uprights: the Meta Piano
+- Upright piano (`crates/chiff/src/instrument/piano/upright.rs`, `kinds.rs`,
+  `case.rs`): the levels and the decay of the partials, how they change with
+  emphasis, the strings' inharmonicity, the resonances of the case and the
+  knock of the action, fitted in chiff to three uprights: the Meta Piano
   of Meta Open Sound, Meta Platforms (2026), CC0,
   <https://github.com/facebookincubator/Meta-open-sound>; the Knight and the
   Yamaha of the Versilian Community Sample Library, Versilian Studios LLC,

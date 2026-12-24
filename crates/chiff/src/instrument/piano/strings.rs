@@ -14,9 +14,10 @@ use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise};
 use crate::time::{Micros, samples_for};
 
-use super::body::{HITS, diffuse, hit, knock_level, soundboard, swell};
+use super::body::{diffuse, hit, knock_level, soundboard, swell};
+use super::case;
 use super::kinds::Kind;
-use super::tables::{GENTLE, STRONG, at};
+use super::tables::at;
 
 /// The most partials a string has.
 const PARTIALS: u32 = 120;
@@ -269,7 +270,13 @@ impl Struck {
     fn held(&self, count: usize, damped: usize) -> (Vec<f64>, Gains) {
         let mut sound = self.board.radiate(&self.force(count, damped));
         diffuse(&mut sound, self.hz, self.rate);
-        swell(&mut sound, self.hz, self.emphasis, self.rate);
+        swell(
+            &mut sound,
+            self.hz,
+            self.emphasis,
+            self.kind.at_once,
+            self.rate,
+        );
         let level = knock_level(self.kind, self.hz, self.emphasis);
         let (_, knock) = self
             .kind
@@ -282,7 +289,7 @@ impl Struck {
         (sound, gains)
     }
 
-    /// Adds the knock and the hit of the note's start to `sound`, which
+    /// Adds the knock, the case and the hit of the note's start to `sound`, which
     /// starts at sample `from`.
     fn add_knock(&self, sound: &mut [f64], from: usize, gains: &Gains) {
         let knock = self
@@ -292,11 +299,20 @@ impl Struck {
         for (value, noise) in sound.iter_mut().zip(knock.iter().skip(from)) {
             *value += gains.knock * noise;
         }
+        if let Some(levels) = self.kind.case {
+            let swings = case::struck(levels, self.hz, self.emphasis, self.seed, self.rate);
+            let swings: Vec<Swing> = swings.iter().map(|s| s.later(from)).collect();
+            let mut case = vec![0.0; sound.len()];
+            Swing::add_all(&swings, &mut case, usize::MAX, 1.0, 1e-6);
+            for (value, case) in sound.iter_mut().zip(case) {
+                *value += gains.loud * case;
+            }
+        }
         if self.emphasis <= 0.0 {
             return;
         }
         let hit = hit(&self.board, contact(self.hz, self.emphasis), self.rate);
-        let level = self.emphasis * from_db(-curve_at(HITS, self.hz));
+        let level = self.emphasis * from_db(-curve_at(self.kind.hits, self.hz));
         let first = samples_for(Micros(30_000), self.rate) as usize;
         let gain = level * gains.loud / rms_of(&hit, first);
         for (value, hit) in sound.iter_mut().zip(hit.iter().skip(from)) {
@@ -386,20 +402,12 @@ struct Partial {
     rest: f64,
 }
 
-/// How many times farther than [`GENTLE`] the emphasis −1 changes the
-/// partials: that is a mean over four grands, two of them recorded over a
-/// part of their range alone; by ear too small.
-const FARTHER: f64 = 1.6;
-
-/// The same for [`STRONG`] and the emphasis 1.
-const HARDER: f64 = 1.25;
-
 /// The level in dB partial `n` of `key` starts at, struck at `emphasis`.
 fn level(kind: &Kind, key: f64, n: f64, emphasis: f64) -> f64 {
     let (pressed, farther) = if emphasis < 0.0 {
-        (&GENTLE, FARTHER)
+        (kind.gentle, kind.farther)
     } else {
-        (&STRONG, HARDER)
+        (kind.strong, kind.harder)
     };
     let held = at(kind.level, key, n.min(64.0));
     math::min(at(kind.level, key, n), held)
