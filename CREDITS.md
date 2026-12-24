@@ -1,6 +1,6 @@
 # Credits
 
-Recordings that values in chiff were fitted to.
+Recordings and scores that values in chiff were fitted to.
 
 - Harp (`crates/chiff/src/instrument/harp/mod.rs`): the strings' decays,
   losses, softening, strike points and inharmonicity and the fingertip's
@@ -54,6 +54,11 @@ Recordings that values in chiff were fitted to.
   Steinway B, the Kawai grand and (the noise alone) the Knight upright of
   the Versilian Community Sample Library, Versilian Studios LLC, CC0,
   <https://github.com/sgossner/VCSL>.
+- Hands (`crates/chiff/src/plan/hands.rs`): what a pianist's hands pay for
+  jumps, stretches, registers, holding and idling, fitted in chiff to the
+  staves of the piano parts of the OpenScore Lieder Corpus, Mark Gotham,
+  Peter Jonas and the OpenScore volunteers, CC0,
+  <https://github.com/OpenScore/Lieder>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
   louder a melody's high notes are, the rise and fall of its phrases and the
   level of the lower hand, set in chiff after the key strengths of the

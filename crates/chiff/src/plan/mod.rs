@@ -7,6 +7,7 @@ mod clip;
 #[cfg(test)]
 mod expected;
 mod expression;
+mod hands;
 mod harmony;
 mod melody;
 pub(crate) mod mix;
@@ -24,6 +25,7 @@ use core::ops::Range;
 pub(crate) use clip::held_samples;
 pub use clip::{Clip, ClipId};
 pub use expression::improvise_expression;
+pub use hands::split_hands;
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub(crate) use release::shortest_of;
 pub(crate) use rules::{MIN_CLIP, check_gain};

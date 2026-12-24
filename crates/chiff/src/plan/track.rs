@@ -199,7 +199,8 @@ pub enum Lead {
 /// Which hand of a keyboard player a note of [`Style::Harmony`] is
 /// played by: each hand's chords are levelled apart, so that a melody
 /// keeps its level over a chord of the other; a pitch both strike at once
-/// sounds once. Other styles ignore it.
+/// sounds once. Other styles ignore it. [`crate::split_hands`] guesses it
+/// for a track that does not say.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Hand {
