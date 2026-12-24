@@ -175,6 +175,7 @@ value.
 
 It never changes the level: a note still comes at note loudness, and a
 caller that wants a stressed note louder too adds gain.
+[`improvise_expression`](planner.md#expression) sets both on a track.
 
 `Chord::emphasis` holds one value per note, in the order of `hz` as
 given; empty, the default, is 0 for all. A note keeps its level against
