@@ -4,7 +4,7 @@
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::ptr;
 
-use chiff::{Data, Error, Plan, Renderer, Session, Skip, Track};
+use chiff::{Clip, Data, Error, Plan, Renderer, Session, Skip, Track};
 use serde::Serialize;
 
 use crate::request::ReadError;
@@ -281,22 +281,22 @@ pub unsafe extern "C" fn chiff_plans_json(plans: *const ChiffPlans) -> *const c_
     unsafe { plans.as_ref() }.map_or(ptr::null(), |plans| plans.json.as_ptr())
 }
 
-/// Renders clip `clip` of track `track` of `plans` into `buf`, exactly
-/// its `samples` floats long (`len`).
-///
-/// # Safety
-///
-/// - `plans` is null or a live plans handle.
-/// - `buf` is null or points to `len` floats writable during the call.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn chiff_render_clip(
-    plans: *const ChiffPlans,
-    track: usize,
-    clip: usize,
-    buf: *mut f32,
-    len: usize,
-) -> c_int {
-    let rendered = guarded(|| {
+/// Clip `clip` of track `track` of plans, and what it renders with.
+pub(crate) struct PlannedClip<'a> {
+    clip: &'a Clip,
+    pub(crate) sample_rate: u32,
+    data: &'a Data,
+}
+
+impl PlannedClip<'_> {
+    /// # Safety
+    ///
+    /// `plans` is null or a live plans handle while the result is used.
+    pub(crate) unsafe fn of<'a>(
+        plans: *const ChiffPlans,
+        track: usize,
+        clip: usize,
+    ) -> Result<PlannedClip<'a>, Failure> {
         // SAFETY: null or live, by the contract above.
         let Some(plans) = (unsafe { plans.as_ref() }) else {
             return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "plans is NULL".into()));
@@ -315,21 +315,58 @@ pub unsafe extern "C" fn chiff_render_clip(
                 format!("clip {clip} of {clips} in track {track}"),
             )
         })?;
-        if len != clip.samples() {
+        Ok(PlannedClip {
+            clip,
+            sample_rate: plan.sample_rate(),
+            data: &plans.data,
+        })
+    }
+
+    /// Its samples, as many as planned.
+    pub(crate) fn render(&self) -> Result<Vec<f32>, Failure> {
+        let samples = Renderer::new(self.sample_rate)
+            .map(|renderer| renderer.with_data(self.data.clone()))
+            .and_then(|mut renderer| renderer.render_clip(self.clip))
+            .map_err(|e| Failure(code_of(&e), e.to_string()))?
+            .samples;
+        assert_eq!(
+            samples.len(),
+            self.clip.samples(),
+            "a clip renders to its samples"
+        );
+        Ok(samples)
+    }
+}
+
+/// Renders clip `clip` of track `track` of `plans` into `buf`, exactly
+/// its `samples` floats long (`len`).
+///
+/// # Safety
+///
+/// - `plans` is null or a live plans handle.
+/// - `buf` is null or points to `len` floats writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_render_clip(
+    plans: *const ChiffPlans,
+    track: usize,
+    clip: usize,
+    buf: *mut f32,
+    len: usize,
+) -> c_int {
+    let rendered = guarded(|| {
+        // SAFETY: null or live, by the contract above.
+        let planned = unsafe { PlannedClip::of(plans, track, clip) }?;
+        let count = planned.clip.samples();
+        if len != count {
             return Err(Failure(
                 CHIFF_ERROR_INVALID_BUFFER,
-                format!("buffer of {len} for a clip of {} samples", clip.samples()),
+                format!("buffer of {len} for a clip of {count} samples"),
             ));
         }
         if buf.is_null() && len > 0 {
             return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "buf is NULL".into()));
         }
-        let samples = Renderer::new(plan.sample_rate())
-            .map(|renderer| renderer.with_data(plans.data.clone()))
-            .and_then(|mut renderer| renderer.render_clip(clip))
-            .map_err(|e| Failure(code_of(&e), e.to_string()))?
-            .samples;
-        assert_eq!(samples.len(), len, "a clip renders to its samples");
+        let samples = planned.render()?;
         if len > 0 {
             // SAFETY: buf holds len floats, by the contract above.
             unsafe { ptr::copy_nonoverlapping(samples.as_ptr(), buf, len) };

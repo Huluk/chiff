@@ -8,6 +8,7 @@ import 'package:ffi/ffi.dart';
 
 import 'bindings.dart';
 import 'render.dart';
+import 'timeline.dart';
 
 /// What tracks are planned under: the sample rate, A4, the tuning and the
 /// organ's data, as chiff's `Session`.
@@ -79,8 +80,9 @@ final class ChiffSession {
 }
 
 /// The plans of one planning call, one per track: where each clip sounds,
-/// mixed by [mixSpan]. Its clips are rendered by [render]; it is freed
-/// once disposed and no render runs.
+/// mixed by [mixSpan]. Its clips are rendered by [render], or for a
+/// [ChiffTimeline] by [renderAudio]; it is freed once disposed and no render
+/// runs.
 final class Plans {
   final Pointer<NativePlans> _handle;
   int _running = 0;
@@ -100,19 +102,38 @@ final class Plans {
   /// Clip [clip] of track [track], rendered in another isolate. Throws a
   /// [StateError] once disposed, a [RangeError] for an index past the
   /// plans, and a [ChiffException] if chiff cannot render it.
-  Future<Float32List> render(int track, int clip) async {
+  Future<Float32List> render(int track, int clip) => _rendering(
+    track,
+    clip,
+    (plans) =>
+        _inIsolate(plans, track, clip, tracks[track].clips[clip].samples),
+  );
+
+  /// Clip [clip] of track [track] as audio for a [ChiffTimeline]: the
+  /// samples of [render], bit for bit, never copied into Dart. Rendered in
+  /// another isolate; the audio is the caller's to dispose of, and stays
+  /// when the plans are disposed. Throws as [render].
+  Future<ChiffAudio> renderAudio(int track, int clip) async => audioAt(
+    await _rendering(
+      track,
+      clip,
+      (plans) => _audioInIsolate(plans, track, clip),
+    ),
+  );
+
+  /// What [render] gives for the address of the plans, which stay until it
+  /// ends.
+  Future<T> _rendering<T>(
+    int track,
+    int clip,
+    Future<T> Function(int plans) render,
+  ) async {
     if (_disposed) throw StateError('plans disposed');
     RangeError.checkValidIndex(track, tracks, 'track');
-    final clips = tracks[track].clips;
-    RangeError.checkValidIndex(clip, clips, 'clip');
+    RangeError.checkValidIndex(clip, tracks[track].clips, 'clip');
     _running++;
     try {
-      return await _inIsolate(
-        _handle.address,
-        track,
-        clip,
-        clips[clip].samples,
-      );
+      return await render(_handle.address);
     } finally {
       _running--;
       if (_disposed && _running == 0) chiff_plans_free(_handle);
@@ -153,6 +174,22 @@ Float32List _renderClip(int plans, int track, int clip, int samples) {
     if (buf != nullptr) malloc.free(buf);
   }
 }
+
+Future<int> _audioInIsolate(int plans, int track, int clip) =>
+    Isolate.run(() => _renderClipAudio(plans, track, clip));
+
+/// The address of the audio made.
+int _renderClipAudio(int plans, int track, int clip) => using((arena) {
+  final out = arena<Pointer<NativeAudio>>();
+  final code = chiff_render_clip_audio(
+    Pointer.fromAddress(plans),
+    track,
+    clip,
+    out,
+  );
+  if (code != 0) throw ChiffException(code, lastError());
+  return out.value.address;
+});
 
 /// [index], a C `size_t` of [bytes] bytes as Dart reads it, or null for
 /// `SIZE_MAX`, an index not known.

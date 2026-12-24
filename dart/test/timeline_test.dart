@@ -122,6 +122,69 @@ void main() {
     timeline.dispose();
   });
 
+  test('mixes clips rendered to audio as those rendered to lists', () async {
+    final session = ChiffSession({'sample_rate': rate});
+    final own = session.planAll([
+      for (final (key, instrument) in [(60, 'harp'), (64, 'flute')])
+        {
+          'instrument': {instrument: <String, Object?>{}},
+          'style': 'melody',
+          'events': [
+            for (final i in [0, 1])
+              {
+                'note': {
+                  'pitch': {'key': key + i},
+                  'start': i * 200000,
+                  'length': 200000,
+                },
+              },
+          ],
+        },
+    ]);
+    session.dispose();
+    final [byList, byAudio] = [
+      for (var i = 0; i < 2; i++) ChiffTimeline(rate, unlimited: true),
+    ];
+    for (final (t, track) in own.tracks.indexed) {
+      final lists = [
+        for (var c = 0; c < track.clips.length; c++)
+          ChiffAudio(await own.render(t, c), rate),
+      ];
+      final audios = await Future.wait([
+        for (var c = 0; c < track.clips.length; c++) own.renderAudio(t, c),
+      ]);
+      byList.addPlan(own, t, lists);
+      byAudio.addPlan(own, t, audios);
+      for (final audio in [...lists, ...audios]) {
+        audio.dispose();
+      }
+    }
+    expect(own.renderAudio(2, 0), throwsRangeError);
+    expect(own.renderAudio(0, 99), throwsRangeError);
+    final list = ChiffAudio(await own.render(0, 0), rate);
+    final rendering = own.renderAudio(0, 0);
+    own.dispose();
+    expect(own.renderAudio(0, 0), throwsStateError);
+    final audio = await rendering;
+    byList.addAudio(list, at: const Duration(milliseconds: 300));
+    byAudio.addAudio(audio, at: const Duration(milliseconds: 300));
+    list.dispose();
+    audio.dispose();
+
+    final (want, got) = (byList.mixer(), byAudio.mixer());
+    final whole = _read(want, 4801);
+    expect(whole.any((sample) => sample != 0), isTrue);
+    expect(_bits(_read(got, 4801)), _bits(whole));
+    for (final free in [
+      byList.dispose,
+      byAudio.dispose,
+      want.dispose,
+      got.dispose,
+    ]) {
+      free();
+    }
+  });
+
   test('adds a plan of no clips and audio of no samples', () {
     final session = ChiffSession({'sample_rate': rate});
     final empty = session.plan({

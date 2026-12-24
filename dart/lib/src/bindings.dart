@@ -130,6 +130,16 @@ external int chiff_audio_new(
   Pointer<Pointer<NativeAudio>> out,
 );
 
+@Native<
+  Int Function(Pointer<NativePlans>, Size, Size, Pointer<Pointer<NativeAudio>>)
+>()
+external int chiff_render_clip_audio(
+  Pointer<NativePlans> plans,
+  int track,
+  int clip,
+  Pointer<Pointer<NativeAudio>> out,
+);
+
 @Native<Void Function(Pointer<NativeAudio>)>()
 external void chiff_audio_free(Pointer<NativeAudio> audio);
 

@@ -30,14 +30,17 @@ long sounds in an isolate of their own (`Isolate.run`).
   `event` where known.
 - `Plans.render(track, clip)`: a clip's samples, rendered in an isolate
   of its own; `dispose()` frees the plans once no render runs.
+- `Plans.renderAudio(track, clip)`: the same samples as a `ChiffAudio`
+  for a `ChiffTimeline`, never copied into Dart.
 - `mixSpan(plan, clips, from, out)`: adds a track's placements into
   `out` from sample `from` on by the mix formula of chiff's `Plan`,
   bit for bit; `dart/test/plan_test.dart` checks it against
   `crates/chiff/fixtures/mix.txt` and a piece's Rust mix.
 - `ChiffTimeline(sampleRate, unlimited: false)`: a piece
   ([the timeline](../doc/timeline.md)): `addPlan(plans, track, clips)`
-  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. Clips and
-  audio are `ChiffAudio(samples, sampleRate)`, copied once and shared.
+  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. Clips are
+  `ChiffAudio`s of `Plans.renderAudio`, other audio
+  `ChiffAudio(samples, sampleRate)`, copied once; both are shared.
 - `ChiffTimeline.mixer()`: a `ChiffMixer`: `fill(out)` writes the next
   samples into a `Float32List`, `seek(sample)` goes elsewhere
   (`ChiffTimeline.sampleAt` for a `Duration`). It does not run in an

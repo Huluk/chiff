@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use chiff::{Micros, Mixer, Part, Timeline};
 
-use crate::plans::ChiffPlans;
+use crate::plans::{ChiffPlans, PlannedClip};
 use crate::{
     CHIFF_ERROR_INVALID_CLIP, CHIFF_ERROR_INVALID_INDEX, CHIFF_ERROR_INVALID_SAMPLE_RATE,
     CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, code_of, fail, guarded,
@@ -21,6 +21,17 @@ pub struct ChiffAudio {
     samples: Arc<[f32]>,
     sample_rate: u32,
     part: Part,
+}
+
+impl ChiffAudio {
+    fn new(samples: Arc<[f32]>, sample_rate: u32) -> Result<ChiffAudio, Failure> {
+        let part = Part::audio(samples.clone(), sample_rate).map_err(|e| refused(&e))?;
+        Ok(ChiffAudio {
+            samples,
+            sample_rate,
+            part,
+        })
+    }
 }
 
 /// A piece: `chiff::Timeline`.
@@ -102,12 +113,31 @@ pub unsafe extern "C" fn chiff_audio_new(
             } else {
                 slice::from_raw_parts(samples, len).into()
             };
-            let part = Part::audio(samples.clone(), sample_rate).map_err(|e| refused(&e))?;
-            Ok(ChiffAudio {
-                samples,
-                sample_rate,
-                part,
-            })
+            ChiffAudio::new(samples, sample_rate)
+        })
+    }
+}
+
+/// Renders clip `clip` of track `track` of `plans` into `out`: the samples
+/// of `chiff_render_clip`, at the plan's rate.
+///
+/// # Safety
+///
+/// - `plans` is null or a live plans handle.
+/// - `out` is null or points to a `ChiffAudio *` writable during the
+///   call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_render_clip_audio(
+    plans: *const ChiffPlans,
+    track: usize,
+    clip: usize,
+    out: *mut *mut ChiffAudio,
+) -> c_int {
+    // SAFETY: by the contract above.
+    unsafe {
+        make(out, || {
+            let planned = PlannedClip::of(plans, track, clip)?;
+            ChiffAudio::new(planned.render()?.into(), planned.sample_rate)
         })
     }
 }
@@ -117,8 +147,8 @@ pub unsafe extern "C" fn chiff_audio_new(
 ///
 /// # Safety
 ///
-/// `audio` is null or what `chiff_audio_new` put into its `out`, not
-/// freed since, and no call on it runs.
+/// `audio` is null or what `chiff_audio_new` or `chiff_render_clip_audio`
+/// put into its `out`, not freed since, and no call on it runs.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn chiff_audio_free(audio: *mut ChiffAudio) {
     // SAFETY: by the contract above.
@@ -386,7 +416,8 @@ pub unsafe extern "C" fn chiff_mixer_free(mixer: *mut ChiffMixer) {
 mod tests {
     use super::*;
     use crate::plans::{
-        chiff_plan, chiff_plan_all, chiff_plans_free, chiff_session_free, chiff_session_new,
+        chiff_plan, chiff_plan_all, chiff_plans_free, chiff_render_clip, chiff_session_free,
+        chiff_session_new,
     };
     use crate::tests::last_error;
     use crate::{CHIFF_ERROR_INVALID_AUDIO, CHIFF_ERROR_INVALID_GAIN, CHIFF_ERROR_INVALID_START};
@@ -526,6 +557,101 @@ mod tests {
                 assert_eq!(bits(&got[..1000]), bits(&whole[16_000..17_000]));
                 chiff_mixer_free(mixer);
             }
+        }
+    }
+
+    /// Both timelines are read once the plans are freed.
+    #[test]
+    fn renders_clips_to_audio_as_into_buffers() {
+        let (plans, rust, _) = piece();
+        let timelines = [new_timeline(true), new_timeline(true)];
+        for (t, plan) in rust.iter().enumerate() {
+            let mut handles = [Vec::new(), Vec::new()];
+            for (i, clip) in plan.clips().iter().enumerate() {
+                let mut buf = vec![f32::NAN; clip.samples()];
+                let mut rendered = ptr::dangling_mut();
+                // SAFETY: live plans, a buffer of its length, a local.
+                unsafe {
+                    let code = chiff_render_clip(plans, t, i, buf.as_mut_ptr(), buf.len());
+                    assert_eq!(code, CHIFF_OK, "{}", last_error());
+                    let code = chiff_render_clip_audio(plans, t, i, &mut rendered);
+                    assert_eq!(code, CHIFF_OK, "{}", last_error());
+                    assert_eq!((*rendered).sample_rate, RATE);
+                    assert_eq!(bits(&(*rendered).samples), bits(&buf), "track {t} clip {i}");
+                }
+                handles[0].push(audio(&buf, RATE));
+                handles[1].push(rendered);
+            }
+            for (timeline, handles) in timelines.into_iter().zip(handles) {
+                let (clips, count) = (handles.as_ptr(), handles.len());
+                // SAFETY: live handles; the clips are freed once added.
+                unsafe {
+                    let code = chiff_timeline_add_plan(timeline, plans, t, clips, count, 0, 0.0);
+                    assert_eq!(code, CHIFF_OK, "{}", last_error());
+                    handles.into_iter().for_each(|h| chiff_audio_free(h));
+                }
+            }
+        }
+        let mut sound = ptr::null_mut();
+        // SAFETY: live handles, each freed once, the audio used after its
+        // plans.
+        unsafe {
+            assert_eq!(chiff_render_clip_audio(plans, 0, 0, &mut sound), CHIFF_OK);
+            chiff_plans_free(plans);
+            for timeline in timelines {
+                let code = chiff_timeline_add_audio(timeline, sound, 500_000, -3.0);
+                assert_eq!(code, CHIFF_OK, "{}", last_error());
+            }
+            chiff_audio_free(sound);
+        }
+        let [want, got] = timelines.map(|timeline| {
+            let mut mixer = ptr::null_mut();
+            // SAFETY: live handles, each freed once, a buffer of its length.
+            unsafe {
+                assert_eq!(chiff_mixer_new(timeline, &mut mixer), CHIFF_OK);
+                chiff_timeline_free(timeline);
+                let mut out = vec![f32::NAN; chiff_mixer_samples(mixer) as usize];
+                let count = chiff_mixer_fill(mixer, out.as_mut_ptr(), out.len());
+                assert_eq!(count, out.len());
+                chiff_mixer_free(mixer);
+                out
+            }
+        });
+        assert!(want.iter().any(|s| *s != 0.0));
+        assert_eq!(bits(&got), bits(&want));
+    }
+
+    #[test]
+    fn refuses_a_clip_to_audio_past_the_plans() {
+        let (plans, rust, _) = piece();
+        let count = rust[1].clips().len();
+        let past = format!("clip {count} of {count} in track 1");
+        let tracks = format!("track 99 of {}", rust.len());
+        for (from, track, clip, code, message) in [
+            (
+                ptr::null_mut(),
+                0,
+                0,
+                CHIFF_ERROR_NULL_ARGUMENT,
+                "plans is NULL",
+            ),
+            (plans, 99, 0, CHIFF_ERROR_INVALID_INDEX, &tracks),
+            (plans, 1, count, CHIFF_ERROR_INVALID_INDEX, &past),
+        ] {
+            let mut out = ptr::dangling_mut();
+            // SAFETY: null or live plans, a local.
+            let got = unsafe { chiff_render_clip_audio(from, track, clip, &mut out) };
+            assert_eq!((got, last_error().as_str()), (code, message));
+            assert!(out.is_null());
+        }
+        // SAFETY: live plans, a null out; the plans freed once.
+        unsafe {
+            assert_eq!(
+                chiff_render_clip_audio(plans, 0, 0, ptr::null_mut()),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            assert_eq!(last_error(), "out is NULL");
+            chiff_plans_free(plans);
         }
     }
 

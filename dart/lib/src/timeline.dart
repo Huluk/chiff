@@ -9,7 +9,7 @@ import 'render.dart';
 
 /// Mono samples at their rate, held once by chiff and shared by every
 /// [ChiffTimeline] and [ChiffMixer] they sound in: a rendered clip
-/// ([Plans.render]), or any finished audio. Free it by [dispose]; what it
+/// ([Plans.renderAudio]), or any finished audio. Free it by [dispose]; what it
 /// was added to keeps it.
 final class ChiffAudio {
   Pointer<NativeAudio> _handle;
@@ -36,6 +36,10 @@ final class ChiffAudio {
     _handle = nullptr;
   }
 }
+
+/// The audio at [address], made by chiff in another isolate: the caller's
+/// from here on.
+ChiffAudio audioAt(int address) => ChiffAudio._(Pointer.fromAddress(address));
 
 /// A piece: plans and finished audio on one time axis from 0, at one
 /// sample rate, mono, as chiff's `Timeline`. Read by a [ChiffMixer]

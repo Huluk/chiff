@@ -36,8 +36,8 @@ first release; the licences its libraries carry are in its
   `chiff_session_new`, `chiff_session_free`, `chiff_plan`,
   `chiff_plan_all`, `chiff_plans_json`, `chiff_render_clip`,
   `chiff_plans_free`.
-- [The timeline](#the-timeline): `chiff_audio_…`, `chiff_timeline_…` and
-  `chiff_mixer_…`.
+- [The timeline](#the-timeline): `chiff_render_clip_audio`,
+  `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
 
 ## Ownership
 
@@ -102,7 +102,7 @@ their numbers are reserved, but what they refuse may change in any release.
 | 25 | `CHIFF_ERROR_INVALID_GAIN` | `InvalidGain` |
 | 26 | `CHIFF_ERROR_INVALID_WEIGHT` | `InvalidWeight` |
 | 27 | `CHIFF_ERROR_INVALID_EVENT` | `InvalidEvent` |
-| 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s track or clip, or `chiff_timeline_add_plan`'s track, past the plans' |
+| 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s or `chiff_render_clip_audio`'s track or clip, or `chiff_timeline_add_plan`'s track, past the plans' |
 | 29 | `CHIFF_ERROR_INVALID_BUFFER` | `chiff_render_clip`'s `len` not the clip's samples |
 | 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
 | 31 | `CHIFF_ERROR_INVALID_CLIP` | `InvalidClip` ([timeline](errors.md#errors-of-the-timeline)), or clips not one per clip of the plan |
@@ -323,7 +323,8 @@ An accented hit of the claves:
 
 Level 2 ([the planner](planner.md)) through C: a session and tracks in
 as JSON, in the request's rules; plans out as JSON; clips rendered from
-the plans into the caller's buffers; the mix [the timeline's](#the-timeline),
+the plans into the caller's buffers or, for a timeline, into
+[audio chiff holds](#the-timeline); the mix [the timeline's](#the-timeline),
 or the caller's by the formula of `chiff::Plan`
 (`crates/chiff/fixtures/mix.txt` to check a mixer against).
 
@@ -340,7 +341,8 @@ or the caller's by the formula of `chiff::Plan`
 - `int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t
   clip, float *buf, size_t len)`: clip `clip` (its index in the track's
   `clips`) rendered into `buf`, `len` exactly its `samples`, with the
-  session's data, on its own work buffers.
+  session's data, on its own work buffers. `chiff_render_clip_audio`
+  renders the same samples into a `ChiffAudio`.
 - `chiff_session_free`, `chiff_plans_free`: free a handle; nothing for
   `NULL`. A session may be freed while its plans live.
 
@@ -469,13 +471,9 @@ if (chiff_session_new("{\"sample_rate\": 48000}", NULL, &session) != CHIFF_OK
 }
 
 /* Read chiff_plans_json(plans) with your JSON parser: count is the number of
- * "clips" of plan 0, samples[i] the "samples" of clip i. */
-for (size_t i = 0; i < count; i++) {
-    float *buf = malloc(samples[i] * sizeof *buf);
-    chiff_render_clip(plans, 0, i, buf, samples[i]);
-    chiff_audio_new(buf, samples[i], 48000, &clips[i]); /* copies buf */
-    free(buf);
-}
+ * "clips" of plan 0. */
+for (size_t i = 0; i < count; i++)
+    chiff_render_clip_audio(plans, 0, i, &clips[i]);
 
 ChiffTimeline *timeline;
 ChiffMixer *mixer;
@@ -499,10 +497,13 @@ as above, with its index as the track.
 [The timeline](timeline.md) through C: plans and finished audio on one
 time axis, mixed block by block. Three handles:
 
-- `ChiffAudio`: mono samples at their rate, copied once by
-  `chiff_audio_new` and shared by all they sound in: a plan's rendered
-  clips as well as any finished audio. A caller may keep its clips as
-  these, by id, instead of as buffers.
+- `ChiffAudio`: mono samples at their rate, held once by chiff and shared
+  by all they sound in. `int chiff_render_clip_audio(const ChiffPlans
+  *plans, size_t track, size_t clip, ChiffAudio **out)` renders a plan's
+  clip into one, at the plan's rate: the samples of `chiff_render_clip`,
+  bit for bit, and its errors but for `CHIFF_ERROR_INVALID_BUFFER`.
+  `chiff_audio_new` copies any finished audio into one. A caller may keep
+  its clips as these, by id, instead of as buffers.
 - `ChiffTimeline`: the piece. `chiff_timeline_new` takes its
   sample rate and whether its peaks go `unlimited`;
   `chiff_timeline_add_plan` adds one track of plans with its clips,
@@ -513,9 +514,10 @@ time axis, mixed block by block. Three handles:
   `chiff_mixer_new` made it.
 
 ```c
-/* rendered: a buffer per clip of track 0, by chiff_render_clip */
+/* the clips of track 0, and a sound from elsewhere */
 for (i = 0; i < count; i++)
-    chiff_audio_new(rendered[i], samples[i], 48000, &clips[i]);
+    chiff_render_clip_audio(plans, 0, i, &clips[i]);
+chiff_audio_new(samples, len, 48000, &cajon);
 chiff_timeline_new(48000, false, &timeline);
 chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
 chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
