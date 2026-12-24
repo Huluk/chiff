@@ -1,6 +1,6 @@
 //! Renders melodies alone, and with a left hand made up under them in each
-//! figure, on the piano, the organ, the harp and the harpsichord, all with
-//! an improvised expression, for listening.
+//! figure, on the piano, the organ, the harp and the harpsichord, the piano
+//! and the harp with an improvised expression, for listening.
 //!
 //! cargo run --release -p chiff-organ --example left_hand -- DIR
 //!

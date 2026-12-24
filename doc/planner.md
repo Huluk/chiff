@@ -590,8 +590,9 @@ let plan = session.plan(&track)?;
 It reads the notes alone, so a song without a single dynamic mark gets it
 too; on a track with dynamics it comes on top, and applied twice it is added
 twice. The same track and seed give the same result. It shapes a melody and a
-harmony, on every instrument, though an organist or a harpsichordist could not
-play such dynamics; tracks of other styles come back as they are.
+harmony on every instrument but the organ and the harpsichord, whose keys sound
+as loud however they are struck; their tracks, and those of other styles, come
+back as they are.
 
 The amounts of the phrases, the pitch and the lower hand are set after how
 strongly 22 pianists struck the notes of four excerpts by Chopin, Mozart and
