@@ -348,7 +348,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
     };
     let mut track = match json.expression {
         ExpressionJson::AsWritten => track,
-        ExpressionJson::Improvised => improvise_expression(track),
+        ExpressionJson::Improvised => improvise_expression(track, 0.5),
     };
     if alone {
         let is_lower = |event: &Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(read(r#", "expression": "as_written""#), written);
         let improvised = read(r#", "expression": "improvised""#);
         assert_ne!(improvised, written);
-        assert_eq!(improvised, improvise_expression(written));
+        assert_eq!(improvised, improvise_expression(written, 0.5));
     }
 
     /// The track as [`split_hands`] or [`improvise_left_hand`] returns it,
@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(read(r#", "left_hand": "split""#), split);
         assert_eq!(
             read(r#", "expression": "improvised", "left_hand": "split""#),
-            improvise_expression(split)
+            improvise_expression(split, 0.5)
         );
         let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 3);
         let under = |bars: &Bars, figure| improvise_left_hand(written.clone(), bars, figure);

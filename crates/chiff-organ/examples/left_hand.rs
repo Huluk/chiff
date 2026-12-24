@@ -136,7 +136,7 @@ fn main() -> Res<()> {
                 Some(figure) => improvise_left_hand(track, &bars, figure),
                 None => track,
             };
-            let plan = session.plan(&improvise_expression(track))?;
+            let plan = session.plan(&improvise_expression(track, 0.5))?;
             for clip in plan.clips() {
                 let long_enough = |samples: &Arc<[f32]>| samples.len() >= clip.samples();
                 if !kept.get(clip.id()).is_some_and(long_enough) {

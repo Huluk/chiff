@@ -1,5 +1,5 @@
-//! Renders short pieces on the piano as written and with an improvised
-//! expression, for listening.
+//! Renders short pieces on the piano as written, with an improvised
+//! expression, with an improvised rubato and with both, for listening.
 //!
 //! cargo run --release -p chiff --example piano_expression -- DIR
 //!
@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use chiff::{
     Event, Hand, Instrument, Lead, Micros, NoteEnd, Part, Piano, Pitch, Session, Style, Timeline,
-    Track, TrackNote, improvise_expression,
+    Track, TrackNote, improvise_expression, improvise_rubato,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -192,16 +192,21 @@ fn main() -> Res<()> {
     let mut renderer = session.renderer();
     let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
     for piece in pieces() {
-        for version in ["plain", "expression"] {
+        for (version, expression, rubato) in [
+            ("0-plain", 0.0, 0.0),
+            ("1-loudness-strong", 1.0, 0.0),
+            ("2-timing-normal", 0.0, 0.5),
+            ("3-timing-strong", 0.0, 1.0),
+            ("4-both-normal", 0.5, 0.5),
+            ("5-both-strong", 1.0, 1.0),
+        ] {
             let piano = Instrument::Piano(Piano::default());
             let track = Track::new(piano, piece.style.clone(), events(&piece)?)
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
-                .gain_db(-9.0);
-            let track = match version {
-                "plain" => track,
-                _ => improvise_expression(track),
-            };
+                .gain_db(-14.0);
+            let rubato = improvise_rubato(&track, rubato);
+            let track = rubato.apply(improvise_expression(track, expression));
             let plan = session.plan(&track)?;
             for clip in plan.clips() {
                 let long_enough = |samples: &Arc<[f32]>| samples.len() >= clip.samples();

@@ -486,7 +486,7 @@ with `TrackNote::hand` set. It comes first, as the expression and the
 planner level each hand apart:
 
 ```rust
-let track = improvise_expression(split_hands(track));
+let track = improvise_expression(split_hands(track), 0.5);
 let plan = session.plan(&track)?;
 ```
 
@@ -518,7 +518,7 @@ returns it with the notes of a lower hand added at the end of its events:
 // 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
 let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
 let track = improvise_left_hand(track, &bars, Figure::Broken);
-let plan = session.plan(&improvise_expression(track))?;
+let plan = session.plan(&improvise_expression(track, 0.5))?;
 ```
 
 `Bars` says where each bar starts, and how many beats it has; in 6/8 two,
@@ -601,14 +601,14 @@ What lies between, a pedal pressed or lifted halfway, is
 
 ### Expression
 
-`improvise_expression(track)` is a step of its own before the planner: it
-takes a track and returns it with an expression a player might add unasked,
-as the gains and, where the instrument has one, the emphases of its notes
-and chords. Nothing else changes, and the planner treats the result as any
-other track, so a caller can look at it, change it or leave it out:
+`improvise_expression(track, strength)` is a step of its own before the
+planner: it takes a track and returns it with an expression a player might
+add unasked, as the gains and, where the instrument has one, the emphases of
+its notes and chords. Nothing else changes, and the planner treats the result
+as any other track, so a caller can look at it, change it or leave it out:
 
 ```rust
-let track = improvise_expression(track);
+let track = improvise_expression(track, 0.5);
 let plan = session.plan(&track)?;
 ```
 
@@ -623,42 +623,117 @@ harmony on every instrument but the organ and the harpsichord, whose keys sound
 as loud however they are struck; their tracks, and those of other styles, come
 back as they are.
 
-The amounts of the phrases, the pitch and the lower hand are set after how
-strongly 22 pianists struck the notes of four excerpts by Chopin, Mozart and
-Schubert, the Vienna 4x22 Piano Corpus (CC BY 4.0; see
-[credits](../CREDITS.md)), a MIDI velocity counted as 0.24 dB. The echo and
-the chance are set by judgement.
+`strength` is the share of the amounts below, from 0, the track as it is, to
+1, plain to hear. The amounts are set by judgement; at 0.5 a piano's high
+notes stand out about as much as pianists have them, the phrases more. More
+than 1 counts as 1, less than 0 and NaN as 0.
 
-Each event's `gain_db` changes by the sum of these, held to -8 to +5 dB:
+Each event's `gain_db` changes by the sum of these times the strength, here
+for the piano:
 
 - **Phrases.** The melody line (in a harmony the given line, else the
   highest note of the upper hand) is cut at rests of 250 ms or more. A
   part that lasts over 9 s is cut again where time, pitch and rests change
   most (Cambouropoulos 2001), rather near its middle, never into fewer than
-  4 notes. Each phrase of 4 notes or more is an arch for all notes under
-  it: from -0.5 dB up to +0.67 dB at its highest note (at 40 to 75 % of its
-  time) and down to -1.17 dB.
-- **Echo.** A phrase of the notes and rhythm of the one before is 2.5 dB
-  softer, unless that was an echo itself.
-- **Melody notes** gain 4.5 dB for each octave above the mean key of the
-  whole line, at most 4.5 dB; lower ones lose as much.
-- **The lower hand** is 1.5 dB softer where the track has a lead, but for
-  notes of the given line.
-- **Chance**: up to 0.6 dB either way, drawn from the track's seed, the
+  4 notes; each phrase in the same way into parts of 4.5 s or less. A phrase
+  of 4 notes or more is an arch for all notes under it: from -1 dB up to
+  +0.5 dB at its highest note (at 40 to 75 % of its time) and down to
+  -1.5 dB. So is each part, on top: from -2.5 dB up to +1 dB and down to
+  -2 dB.
+- **Melody notes** gain 4 dB for each octave above the notes around them, the
+  mean of the whole line's mean key and that of the part, at most 3 dB; lower
+  ones lose as much.
+- **The lower hand** is 4.5 dB softer where the track has a lead, but for
+  notes of the given line, and gains 2.5 dB for each octave above the mean of
+  its notes within 2 s, at most 2.5 dB; lower ones lose as much.
+- **Following**: notes not of the melody swell with it, by the mean of what
+  its notes within 1.5 s gain for their pitch.
+- **Accents**: 85 % of what the planner adds for an event's weight is taken
+  back, as pianists play a downbeat hardly louder.
+- **Chance**: up to 1 dB either way, drawn from the track's seed, the
   start and the pitch, whatever the track's `Variation`.
 
+Players of other instruments do more or less of it. The boosts of high notes,
+the lower hand's too, are times the share below, and phrases have other
+levels at their start, their peak and their end, their parts' on top:
+
+| Instrument | High notes | Phrases, dB | Parts, dB |
+|---|---|---|---|
+| Piano, plain tone | 1 | -1, 0.5, -1.5 | -2.5, 1, -2 |
+| Voice | 2 | -0.5, 0.25, -0.75 | -1.25, 0.5, -1 |
+| Flute | 0.5 | 0, 0, -1 | 0, 0, -2 |
+| Clarinet | 0.3 | 0, 0, -1 | 0, 0, -2 |
+| Guitar, harp | 0 | 0, 0, -1 | 0, 0, -2 |
+
 An event's [emphasis](articulation.md#emphasis) follows the gain it ends up
-with, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above, in steps of 0.25, its
-own added and the sum held to −1 to 1: louder notes are also played more
-strongly. The track's gain, the accents and the levels in a chord, which the
-planner adds later, do not count. This is only for an instrument that has an
-emphasis, the piano and the guitar; on others emphases stay as they are.
+with, but for the accents, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above,
+in steps of 0.25, its own added and the sum held to −1 to 1: louder notes are
+also played more strongly. The track's gain, the accents and the levels in a
+chord, which the planner adds later, do not count. This is only for an
+instrument that has an emphasis, the piano and the guitar; on others emphases
+stay as they are.
 
 A chord event counts as its highest note, by the upper hand. In a harmony,
 times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 
+### Rubato
+
+`improvise_rubato(&track, style)` is the timing that goes with it, with a
+strength of its own, so that either can be had without the other. It returns
+a `Rubato`, a map from written to played times: made from one track, applied
+to every track that shares its beat.
+
+```rust
+let rubato = improvise_rubato(&piano, 0.5);
+let piano = rubato.apply(improvise_expression(piano, 0.5));
+let claves = rubato.apply(claves);
+let cursor = rubato.at(time);
+```
+
+`Rubato::apply` moves the starts and ends of events, a given lead, the pedal,
+the sections and the fade-out. Notes starting together as a chord of a harmony
+keep their distances. Expression comes first, as it reads the written times.
+
+`strength` goes from 0, none, to 1, much, as a pianist takes who takes a
+lot. At 1:
+
+- **Arrivals.** Where a note of the melody is over 1.4 times as long as the
+  one before, from start to start, up to 300 ms before it are longer by up to
+  49 %, up to 250 ms after it by up to 13 %. In full after 2.5 s since the
+  last arrival, a tenth right after it; in full on a metric weight of 1, a
+  fifth on one of 0.3 or less, and at three fifths each in a track without
+  weights; by chance a fifth more or less, drawn from the track's seed and
+  the start. A downbeat the melody runs over is not held back.
+- **Phrases**, those of the expression, slow down by up to 13 % within the
+  last second.
+- **The start** is slower by up to 42 % within the first 500 ms, **the end**
+  by up to another 49 % within the last second.
+- **Melody first.** Where notes of a harmony with a lead are struck
+  together, that of the melody comes 16 ms before the others.
+
+A phrase makes up for its stretches evenly, so that the next starts at its
+written time and nothing drifts; only the end comes late. The amounts are set
+by judgement.
+
+`style` is the strength alone or a `RubatoStyle` with more to choose:
+
+```rust
+let style = RubatoStyle::new(0.5)
+    .slow_ending(false)
+    .melody_lead(Micros(20_000));
+let rubato = improvise_rubato(&piano, style);
+```
+
+- `slow_ending(false)` is for a part of a piece or one that is repeated: it
+  ends at its written time.
+- `melody_lead` is how much earlier the melody comes, whatever the strength,
+  from 0, none, to 30 ms, in a harmony played faster than written
+  (`Track::tempo_factor`) that much less; without it, 16 ms times the
+  strength. `Rubato::apply` finds the melody of each track it plays;
+  `Rubato::at` knows nothing of it.
+
 `cargo run --release -p chiff --example piano_expression -- DIR` renders
-four short pieces with and without it.
+four short pieces without either, with each and with both.
 
 ### Fixtures for mixers
 

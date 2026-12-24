@@ -22,7 +22,7 @@ pub(crate) const CHORD_SPREAD: Micros = Micros(30_000);
 
 /// Longest time from the first note of a chord to the start of its last, in
 /// written time (Tontreffer's `chordSpan`).
-const CHORD_SPAN: Micros = Micros(150_000);
+pub(crate) const CHORD_SPAN: Micros = Micros(150_000);
 
 /// The most a note of a line starts after the end of the one before to be
 /// slurred to it, in written time (Tontreffer's `touchingGap`).

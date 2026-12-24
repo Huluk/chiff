@@ -47,7 +47,8 @@ feature `tuning`: off by default, unstable and outside semver.
   `Skip`, `Glide`, `GoesOn`, `TrackFade` (`placement.rs`), the styles'
   rules (`rules.rs`), a melody's notes one after another (`melody.rs`),
   their accents by weight or by time (`accent.rs`), a track given an
-  expression before it is planned (`expression.rs`), its notes
+  expression before it is planned (`expression.rs`) or a rubato
+  shared by several (`rubato.rs`), its notes
   divided between a pianist's hands (`hands.rs`), a left hand made up
   under a melody (`left_hand.rs`, `voices.rs`,
   `bass.rs`), notes ending as

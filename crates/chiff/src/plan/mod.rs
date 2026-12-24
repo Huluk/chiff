@@ -16,6 +16,7 @@ pub(crate) mod mix;
 mod pedal;
 mod placement;
 mod release;
+mod rubato;
 mod rules;
 mod session;
 #[cfg(test)]
@@ -33,6 +34,7 @@ pub use hands::split_hands;
 pub use left_hand::{Bars, Figure, improvise_left_hand};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub(crate) use release::shortest_of;
+pub use rubato::{Rubato, RubatoStyle, improvise_rubato};
 pub(crate) use rules::{MIN_CLIP, check_gain};
 pub use session::Session;
 pub use track::{

@@ -426,7 +426,8 @@ each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a left hand that track is silent.
 `"expression": "improvised"` plans the track, with that left hand, as
-`improvise_expression` returns it ([expression](planner.md#expression)).
+`improvise_expression` returns it at a strength of 0.5
+([expression](planner.md#expression)).
 The `event` of an error counts the events as `split_hands` returns them,
 with a chord that both hands share as its notes. A track on the voice is one singer,
 `"single"` or `"melody"`, notes only. A note's `weight` and a
