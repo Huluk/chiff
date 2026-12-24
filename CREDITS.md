@@ -54,6 +54,12 @@ Recordings that values in chiff were fitted to.
   Steinway B, the Kawai grand and (the noise alone) the Knight upright of
   the Versilian Community Sample Library, Versilian Studios LLC, CC0,
   <https://github.com/sgossner/VCSL>.
+- Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
+  louder a melody's high notes are, the rise and fall of its phrases and the
+  level of the lower hand, set in chiff after the key strengths of the
+  Vienna 4x22 Piano Corpus, Werner Goebl (1999), doi 10.21939/4X22, CC BY
+  4.0, in the version of the Institute of Computational Perception, JKU
+  Linz, CC BY 4.0, <https://github.com/CPJKU/vienna4x22>.
 - Guitar (`crates/chiff/src/instrument/guitar/`), fitted in chiff:
   - the flat-top's strings, body and attack, and what emphasis changes,
     to the Meta Steel Guitar of Meta Open Sound, Meta Platforms (2026),

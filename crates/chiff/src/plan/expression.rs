@@ -3,15 +3,17 @@
 //! is played.
 //!
 //! The rules are of the kind of the KTH rules for musical performance
-//! (Friberg, Bresin and Sundberg 2006: phrase arches, high notes louder,
-//! long notes louder), phrases found by the boundary strengths of
-//! Cambouropoulos (2001). Their amounts are set by judgement, not fitted
-//! to recordings. No note is moved: other tracks share the beat.
+//! (Friberg, Bresin and Sundberg 2006: phrase arches, high notes louder),
+//! phrases found by the boundary strengths of Cambouropoulos (2001). The
+//! amounts of the arch, the pitch and the lower hand are set after how
+//! strongly 22 pianists struck the notes of four excerpts, the Vienna 4x22
+//! Piano Corpus (Goebl 1999, see `CREDITS.md`); its long notes were not
+//! louder. The echo and the chance are set by judgement. No note is moved:
+//! other tracks share the beat.
 
 use std::collections::BTreeSet;
 
 use crate::instrument::Capability;
-use crate::math;
 use crate::plan::harmony::{CHORD_SPREAD, PHRASE_GAP};
 use crate::plan::rules::{as_timed, key_of, sound_seed};
 use crate::plan::track::{Event, Hand, Lead, Pitch, Style, Track};
@@ -25,22 +27,18 @@ const LONGEST_PHRASE: Micros = Micros(9_000_000);
 /// The least notes of a phrase split off, and of one that has an arch.
 const PHRASE_NOTES: usize = 4;
 
-/// The level of a phrase's start, peak and end, in dB.
-const ARCH: (f64, f64, f64) = (-1.5, 2.0, -3.5);
+/// The level of a phrase's start, peak and end, in dB. The pianists' were
+/// flatter still, by phrases found as here: 0.2 to 0.8 times this.
+const ARCH: (f64, f64, f64) = (-0.5, 0.67, -1.17);
 
 /// Where in a phrase its peak lies, as a share of its time: at its highest
 /// note, held to this.
 const PEAK_AT: (f64, f64) = (0.4, 0.75);
 
-/// The boost of a melody note an octave above its phrase's mean pitch,
-/// in dB, and the most a note is raised or lowered so.
-const HIGH_DB: f64 = 3.0;
-const MOST_HIGH_DB: f64 = 2.0;
-
-/// The boost of a melody note twice as long as its phrase's median, which
-/// has to last longer, in dB, and the most a note is raised or lowered so.
-const LONG_DB: f64 = 1.0;
-const MOST_LONG_DB: f64 = 1.5;
+/// The boost of a melody note an octave above the mean pitch of the whole
+/// line, in dB, and the most a note is raised or lowered so.
+const HIGH_DB: f64 = 4.5;
+const MOST_HIGH_DB: f64 = 4.5;
 
 /// The level of a phrase that repeats the one before, in dB: an echo.
 const ECHO_DB: f64 = -2.5;
@@ -50,7 +48,7 @@ const CHANCE_DB: f64 = 0.6;
 
 /// The level of the lower hand under a melody, besides the levels the
 /// planner gives its chords, in dB.
-const LOWER_HAND_DB: f64 = -3.0;
+const LOWER_HAND_DB: f64 = -1.5;
 
 /// The range of a note's change of level, in dB.
 const RANGE_DB: (f64, f64) = (-8.0, 5.0);
@@ -86,6 +84,8 @@ enum Part {
 /// How a melody line is phrased.
 struct Phrasing {
     line: Vec<LineNote>,
+    /// The mean key of the line.
+    mean_key: f64,
     phrases: Vec<Phrase>,
 }
 
@@ -96,8 +96,6 @@ struct Phrase {
     /// Where it peaks, as a share of the time from its first note's start
     /// to its last's; none of a phrase too short for an arch.
     peak: Option<f64>,
-    mean_key: f64,
-    median_length: f64,
     echo: bool,
 }
 
@@ -120,7 +118,12 @@ impl Phrasing {
                 .is_some_and(|before| !before.echo && repeats(&line, before, from, to));
             phrases.push(phrase(&line, from, to, echo));
         }
-        Phrasing { line, phrases }
+        let keys: f64 = line.iter().map(|n| f64::from(n.key)).sum();
+        Phrasing {
+            mean_key: keys / line.len().max(1) as f64,
+            line,
+            phrases,
+        }
     }
 
     /// The change of level in dB of a note of `part` from `start`, on
@@ -133,16 +136,8 @@ impl Phrasing {
                 db += ECHO_DB;
             }
             if part == Part::Melody {
-                let high = HIGH_DB * (f64::from(key) - phrase.mean_key) / 12.0;
+                let high = HIGH_DB * (f64::from(key) - self.mean_key) / 12.0;
                 db += high.clamp(-MOST_HIGH_DB, MOST_HIGH_DB);
-                if let Some(note) = self.line[phrase.from..phrase.to]
-                    .iter()
-                    .find(|n| n.start == start && n.key == key)
-                {
-                    let times = (note.end.0 - note.start.0) as f64 / phrase.median_length;
-                    let long = LONG_DB * math::ln(times) / core::f64::consts::LN_2;
-                    db += long.clamp(-MOST_LONG_DB, MOST_LONG_DB);
-                }
             }
         }
         if part == Part::Lower {
@@ -194,15 +189,11 @@ fn phrase(line: &[LineNote], from: usize, to: usize, echo: bool) -> Phrase {
     let highest = notes
         .iter()
         .fold(notes[0], |top, &n| if n.key > top.key { n } else { top });
-    let mut lengths: Vec<i64> = notes.iter().map(|n| n.end.0 - n.start.0).collect();
-    lengths.sort_unstable();
     Phrase {
         from,
         to,
         peak: (notes.len() >= PHRASE_NOTES)
             .then(|| share(line, from, to, highest.start).clamp(PEAK_AT.0, PEAK_AT.1)),
-        mean_key: notes.iter().map(|n| f64::from(n.key)).sum::<f64>() / notes.len() as f64,
-        median_length: lengths[lengths.len() / 2].max(1) as f64,
         echo,
     }
 }
@@ -298,8 +289,9 @@ fn emphasis(db: f64, own: f64) -> f64 {
 /// a [`Style::Harmony`], and nothing else:
 ///
 /// - `gain_db`: phrases, found from rests, long notes and leaps, grow to a
-///   peak and fall away; one that repeats the one before is an echo; high
-///   and long notes of the melody stand out, the lower hand stays under it.
+///   peak and fall away a little; one that repeats the one before is an
+///   echo; the higher a note of the melody, the louder it is; the lower
+///   hand stays under it.
 ///   By −8 to 5 dB, on top of the event's own gain, at most 48 dB in all.
 /// - `emphasis`, only on an instrument that has one
 ///   ([`Capability::Emphasis`]; for now none): it follows that gain, on top

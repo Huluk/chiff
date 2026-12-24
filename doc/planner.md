@@ -491,8 +491,13 @@ It reads the notes alone, so a song without a single dynamic mark gets it
 too; on a track with dynamics it comes on top, and applied twice it is added
 twice. The same track and seed give the same result. It shapes a melody and a
 harmony, on every instrument, though an organist or a harpsichordist could not
-play such dynamics; tracks of other styles come back as they are. The amounts
-are set by judgement, not fitted to recordings.
+play such dynamics; tracks of other styles come back as they are.
+
+The amounts of the phrases, the pitch and the lower hand are set after how
+strongly 22 pianists struck the notes of four excerpts by Chopin, Mozart and
+Schubert, the Vienna 4x22 Piano Corpus (CC BY 4.0; see
+[credits](../CREDITS.md)), a MIDI velocity counted as 0.24 dB. The echo and
+the chance are set by judgement.
 
 Each event's `gain_db` changes by the sum of these, held to -8 to +5 dB:
 
@@ -501,14 +506,13 @@ Each event's `gain_db` changes by the sum of these, held to -8 to +5 dB:
   part that lasts over 9 s is cut again where time, pitch and rests change
   most (Cambouropoulos 2001), rather near its middle, never into fewer than
   4 notes. Each phrase of 4 notes or more is an arch for all notes under
-  it: from -1.5 dB up to +2 dB at its highest note (at 40 to 75 % of its
-  time) and down to -3.5 dB.
+  it: from -0.5 dB up to +0.67 dB at its highest note (at 40 to 75 % of its
+  time) and down to -1.17 dB.
 - **Echo.** A phrase of the notes and rhythm of the one before is 2.5 dB
   softer, unless that was an echo itself.
-- **Melody notes** gain 3 dB for each octave above their phrase's mean key,
-  at most 2 dB, and 1 dB for each doubling of their length against its
-  median, at most 1.5 dB; lower and shorter ones lose as much.
-- **The lower hand** is 3 dB softer where the track has a lead, but for
+- **Melody notes** gain 4.5 dB for each octave above the mean key of the
+  whole line, at most 4.5 dB; lower ones lose as much.
+- **The lower hand** is 1.5 dB softer where the track has a lead, but for
   notes of the given line.
 - **Chance**: up to 0.6 dB either way, drawn from the track's seed, the
   start and the pitch, whatever the track's `Variation`.
