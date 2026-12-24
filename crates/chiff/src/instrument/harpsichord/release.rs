@@ -73,6 +73,10 @@ const FADE: Micros = Micros(100_000);
 /// long or longer has the same, as the planner's clips are.
 const LEVELLED: Micros = Micros(580_000);
 
+/// How long a note of known level is rendered: its thud and its jacks are
+/// set by its first 0.3 s, and resampling looks a little ahead.
+const HEARD: Micros = Micros(350_000);
+
 /// How long before the key is let go the synthesis starts: longer than
 /// the swell, and than the filters take to forget that it starts there.
 const BEFORE: Micros = Micros(40_000);
@@ -111,12 +115,21 @@ fn sound_from(
     out: &mut Vec<f32>,
 ) -> usize {
     let strings = Strings::of(hz, sample_rate);
-    let (note, thud) = strings.plucked(hz, sample_rate, LEVELLED, seed);
+    let rendered = if scratch.level.is_some() {
+        HEARD
+    } else {
+        LEVELLED
+    };
+    let (note, thud) = strings.plucked(hz, sample_rate, rendered, seed);
+    let rate = strings.rate;
+    let levelled = samples_for(LEVELLED, rate) as usize * (sample_rate / rate) as usize;
     let jacks = JACKS.map(|(burst, level)| {
         let seed = seed ^ JACK_SEED ^ burst.lowest.to_bits();
-        burst.noise(&note, hz, seed, sample_rate, level)
+        burst.noise_over(levelled, &note, hz, seed, sample_rate, level)
     });
-    let level = Level::of(note, sample_rate, RELEASE, PEAK, scratch);
+    let level = Level::held(scratch, |scratch| {
+        Level::of(note, sample_rate, RELEASE, PEAK, scratch)
+    });
 
     let count = samples_for(length(hz), sample_rate) as usize;
     let at = samples_for(held, sample_rate) as usize;

@@ -1,4 +1,5 @@
 use core::fmt;
+use std::sync::Arc;
 
 use crate::error::DataSet;
 use crate::error::Error;
@@ -7,7 +8,9 @@ use crate::instrument::{
     OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
     plain_tone, voice,
 };
+use crate::plan::{MIN_CLIP, level_key};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
+use crate::synth::let_go::{Level, Levels};
 use crate::time::Micros;
 
 /// Measured data from data packages, compiled into them, so `'static`.
@@ -53,12 +56,16 @@ pub struct Renderer {
     sample_rate: u32,
     data: Data,
     scratch: Scratch,
+    levels: Option<Arc<Levels>>,
 }
 
 /// The work buffers of a [`Renderer`].
 #[derive(Default)]
 pub(crate) struct Scratch {
     pub(crate) values: Vec<f64>,
+    /// The level of the note rendered last; before a release, that of its
+    /// note, where known.
+    pub(crate) level: Option<Level>,
 }
 
 impl Clone for Renderer {
@@ -67,6 +74,7 @@ impl Clone for Renderer {
             sample_rate: self.sample_rate,
             data: self.data.clone(),
             scratch: Scratch::default(),
+            levels: self.levels.clone(),
         }
     }
 }
@@ -97,6 +105,7 @@ impl Renderer {
             sample_rate,
             data: Data::default(),
             scratch: Scratch::default(),
+            levels: None,
         })
     }
 
@@ -104,8 +113,36 @@ impl Renderer {
         Renderer { data, ..self }
     }
 
+    /// Takes the levels of releases from `levels` where they are there,
+    /// and keeps there those it finds: the samples are the same.
+    pub(crate) fn with_levels(self, levels: Arc<Levels>) -> Renderer {
+        Renderer {
+            levels: Some(levels),
+            ..self
+        }
+    }
+
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// What `render` gives, the level of `sound` in the scratch before
+    /// where known, and kept after.
+    pub(crate) fn levelled<T>(
+        &mut self,
+        sound: &Sound,
+        render: impl FnOnce(&mut Renderer) -> T,
+    ) -> T {
+        let known = self
+            .levels
+            .clone()
+            .map(|levels| (level_key(sound, self.sample_rate), levels));
+        self.scratch.level = known.as_ref().and_then(|(key, levels)| levels.get(key));
+        let rendered = render(self);
+        if let (Some((key, levels)), Some(level)) = (known, self.scratch.level.take()) {
+            levels.keep(key, level);
+        }
+        rendered
     }
 
     pub(crate) fn scratch(&mut self) -> &mut Scratch {
@@ -175,6 +212,23 @@ impl Renderer {
     /// Appends the sound to `out`; returns how many samples it appended.
     /// On error, `out` is as before.
     pub fn render_into(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
+        let levelled = match sound {
+            Sound::Release(_) => true,
+            // Shorter, its level is its own.
+            Sound::Note(note) => {
+                note.length >= MIN_CLIP && note.instrument.supports(Capability::Release)
+            }
+            Sound::Chord(chord) => chord.instrument.supports(Capability::Release),
+            _ => false,
+        };
+        if levelled {
+            self.levelled(sound, |renderer| renderer.render_sound(sound, out))
+        } else {
+            self.render_sound(sound, out)
+        }
+    }
+
+    fn render_sound(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
         match sound {
             Sound::Note(note) => match note.instrument {
                 Instrument::PlainTone(_) => {

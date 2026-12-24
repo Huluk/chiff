@@ -139,8 +139,14 @@ fn cascade<const N: usize>(filters: &[Biquad; N], values: &mut [f64]) {
 
 /// `values` through `filter`, in place, from rest.
 pub(crate) fn filter_in_place(filter: Biquad, values: &mut [f64]) {
+    filter_on(filter, &mut [0.0; 4], values);
+}
+
+/// `values` through `filter`, in place, from `state`, which is left where
+/// the next values go on.
+pub(crate) fn filter_on(filter: Biquad, state: &mut [f64; 4], values: &mut [f64]) {
     let Biquad { b0, b1, b2, a1, a2 } = filter;
-    let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
+    let [mut x1, mut x2, mut y1, mut y2] = *state;
     for value in values {
         let x = *value;
         let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
@@ -150,6 +156,7 @@ pub(crate) fn filter_in_place(filter: Biquad, values: &mut [f64]) {
         y1 = y;
         *value = y;
     }
+    *state = [x1, x2, y1, y2];
 }
 
 #[cfg(test)]

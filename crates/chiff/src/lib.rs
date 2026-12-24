@@ -20,8 +20,9 @@
 //!
 //! - One sound at a time: a [`Sound`] (a [`Note`], [`Run`], [`Chord`] or
 //!   [`Hit`]) given to [`Renderer::render`].
-//! - Whole tracks: a [`Session`] plans a [`Track`] into clips and
-//!   placements ([`Plan`]), which a [`Timeline`] mixes block by block.
+//! - Whole tracks: a [`Timeline`] renders [`Track`]s while it plays
+//!   ([`Part::track`]) and mixes them block by block, each planned under a
+//!   [`Session`] into clips and placements ([`Plan`]).
 //! - The [`Organ`] needs the data of the package `chiff-organ`, passed to
 //!   [`Renderer::with_data`].
 //!
@@ -73,7 +74,7 @@ pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };
 pub use time::{Micros, NotFinite};
-pub use timeline::{Mixer, Part, Timeline};
+pub use timeline::{Loudness, Mixer, Part, Timeline};
 
 /// Hooks for the tuning recipes of `chiff-tune`: each tuned instrument's
 /// table of constants, the table it ships and a render taking a table.

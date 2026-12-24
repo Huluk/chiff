@@ -99,6 +99,13 @@ external int chiff_plan_all(
 @Native<Pointer<Utf8> Function(Pointer<NativePlans>)>()
 external Pointer<Utf8> chiff_plans_json(Pointer<NativePlans> plans);
 
+@Native<Int Function(Pointer<NativePlans>, Size, Pointer<Double>)>()
+external int chiff_plan_loudness(
+  Pointer<NativePlans> plans,
+  int track,
+  Pointer<Double> out,
+);
+
 @Native<Int Function(Pointer<NativePlans>, Size, Size, Pointer<Float>, Size)>()
 external int chiff_render_clip(
   Pointer<NativePlans> plans,
@@ -179,6 +186,52 @@ external int chiff_timeline_add_audio(
   Pointer<NativeAudio> audio,
   int at,
   double gainDb,
+);
+
+@Native<
+  Int Function(
+    Pointer<NativeTimeline>,
+    Pointer<NativeSession>,
+    Pointer<Utf8>,
+    Int64,
+    Double,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_timeline_add_track(
+  Pointer<NativeTimeline> timeline,
+  Pointer<NativeSession> session,
+  Pointer<Utf8> json,
+  int at,
+  double gainDb,
+  Pointer<ChiffErrorPlace> place,
+);
+
+@Native<
+  Int Function(Pointer<NativeTimeline>, Pointer<Pointer<NativeTimeline>>)
+>()
+external int chiff_timeline_sharing(
+  Pointer<NativeTimeline> other,
+  Pointer<Pointer<NativeTimeline>> out,
+);
+
+@Native<Int Function(Pointer<NativeTimeline>, Uint64, Pointer<Bool>)>()
+external int chiff_timeline_render_next(
+  Pointer<NativeTimeline> timeline,
+  int from,
+  Pointer<Bool> rendered,
+);
+
+@Native<Uint64 Function(Pointer<NativeTimeline>, Uint64)>()
+external int chiff_timeline_ready(Pointer<NativeTimeline> timeline, int from);
+
+@Native<
+  Bool Function(Pointer<NativeTimeline>, Pointer<Double>, Pointer<Double>)
+>()
+external bool chiff_timeline_measure(
+  Pointer<NativeTimeline> timeline,
+  Pointer<Double> loudest,
+  Pointer<Double> peak,
 );
 
 @Native<Uint64 Function(Pointer<NativeTimeline>)>()

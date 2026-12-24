@@ -125,7 +125,7 @@ pub fn span(
 }
 
 /// The level of `p` at its sample `j`, its glides taken in turn.
-fn level_at(p: &Placement, j: usize) -> f64 {
+pub(super) fn level_at(p: &Placement, j: usize) -> f64 {
     let j = j as i64;
     let mut level = p.level;
     for g in &p.glides {

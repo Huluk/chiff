@@ -37,10 +37,18 @@ long sounds in an isolate of their own (`Isolate.run`).
   bit for bit; `dart/test/plan_test.dart` checks it against
   `crates/chiff/fixtures/mix.txt` and a piece's Rust mix.
 - `ChiffTimeline(sampleRate, unlimited: false)`: a piece
-  ([the timeline](../doc/timeline.md)): `addPlan(plans, track, clips)`
-  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. Clips are
-  `ChiffAudio`s of `Plans.renderAudio`, other audio
-  `ChiffAudio(samples, sampleRate)`, copied once; both are shared.
+  ([the timeline](../doc/timeline.md)): `addTrack(session, track)`,
+  `addPlan(plans, track, clips)` and `addAudio(audio)`, each `at` a
+  `Duration` with a `gainDb`. Clips are `ChiffAudio`s of
+  `Plans.renderAudio`, other audio `ChiffAudio(samples, sampleRate)`,
+  copied once; both are shared.
+- `ChiffTimeline.render(from: 0, workers: 2)` renders its tracks in other
+  isolates, what is needed first from sample `from` on; call it again to
+  go on from elsewhere. `ready(ahead)` completes once so much can be
+  read. `ChiffTimeline.sharing(other)` takes the sounds `other` has.
+- `TrackPlan.loudness`: about how loud a track is, from its plan;
+  `ChiffTimeline.measure()` tells it of a whole piece once rendered
+  ([how loud a piece is](../doc/timeline.md#how-loud-a-piece-is)).
 - `ChiffTimeline.mixer()`: a `ChiffMixer`: `fill(out)` writes the next
   samples into a `Float32List`, `seek(sample)` goes elsewhere
   (`ChiffTimeline.sampleAt` for a `Duration`). It does not run in an

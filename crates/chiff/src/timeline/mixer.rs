@@ -3,14 +3,16 @@
 use core::fmt;
 use std::sync::Arc;
 
-use crate::time::{Micros, samples_for};
 use crate::timeline::limiter::{BLOCK, Limiter};
 use crate::timeline::part::Source;
-use crate::timeline::{Placed, Timeline};
+use crate::timeline::{Placed, Timeline, limiter_cell, readable};
 
 /// A play head on a [`Timeline`], from [`Timeline::mixer`]. It owns what it
 /// needs, so it can move to an audio thread, and gives the same samples,
 /// bit for bit, in blocks of any size and from any start.
+///
+/// It never waits for a sound: where one is not rendered yet
+/// ([`Timeline::render_next`]) it stops short.
 ///
 /// Neither [`Mixer::fill`] nor [`Mixer::seek`] allocates, locks or fails.
 /// Cloning one allocates, and dropping one frees its buffers and perhaps
@@ -21,6 +23,10 @@ pub struct Mixer {
     parts: Arc<[Placed]>,
     samples: u64,
     position: u64,
+    /// The sample up to which it can be read from `position` on, as last
+    /// looked up: it may be further by now.
+    readable: u64,
+    cell: Option<u64>,
     limiter: Option<Limiter>,
     /// One plan's own sum.
     own: Vec<f32>,
@@ -28,12 +34,14 @@ pub struct Mixer {
 
 impl Mixer {
     pub(super) fn new(timeline: &Timeline) -> Mixer {
-        let cell = samples_for(Micros(1000), timeline.sample_rate) as usize;
+        let cell = limiter_cell(timeline.sample_rate);
         Mixer {
             sample_rate: timeline.sample_rate,
             parts: timeline.parts.as_slice().into(),
             samples: timeline.samples(),
             position: 0,
+            readable: 0,
+            cell: timeline.cell(),
             limiter: timeline.limited.then(|| Limiter::new(cell)),
             own: vec![0.0; BLOCK * cell],
         }
@@ -45,6 +53,7 @@ impl Mixer {
     pub fn seek(&mut self, sample: u64) {
         if sample != self.position {
             self.position = sample;
+            self.readable = 0;
             if let Some(limiter) = &mut self.limiter {
                 limiter.seek(sample);
             }
@@ -68,11 +77,18 @@ impl Mixer {
     }
 
     /// Fills `out` with the timeline's next samples and goes on after them.
-    /// Gives how many there were: past the timeline's end, `out` is filled
-    /// with silence, which does not count.
+    /// Gives how many there were: past the timeline's end, and from a sound
+    /// on that is not rendered yet, `out` is filled with silence, which does
+    /// not count; the next call goes on from there. It is at its end where
+    /// [`Mixer::position`] is [`Mixer::samples`].
     pub fn fill(&mut self, out: &mut [f32]) -> usize {
-        let left = self.samples.saturating_sub(self.position);
-        let count = usize::try_from(left).map_or(out.len(), |left| left.min(out.len()));
+        let end = self
+            .samples
+            .min(self.position.saturating_add(out.len() as u64));
+        if self.readable < end {
+            self.readable = readable(&self.parts, self.cell, self.position);
+        }
+        let count = end.min(self.readable).saturating_sub(self.position) as usize;
         let (sound, silence) = out.split_at_mut(count);
         silence.fill(0.0);
         let Mixer {

@@ -53,15 +53,7 @@ final class ChiffSession {
       final code = all
           ? chiff_plan_all(_handle, json, out, place)
           : chiff_plan(_handle, json, out, place);
-      if (code != 0) {
-        final bytes = sizeOf<Size>();
-        throw ChiffException(
-          code,
-          lastError(),
-          track: knownIndex(place.ref.track, bytes),
-          event: knownIndex(place.ref.event, bytes),
-        );
-      }
+      checkPlaced(code, place);
       final handle = out.value;
       try {
         return Plans._(handle);
@@ -148,6 +140,25 @@ final class Plans {
   }
 }
 
+/// Throws a [ChiffException] with its [place] if [code] is an error.
+void checkPlaced(int code, Pointer<ChiffErrorPlace> place) {
+  if (code == 0) return;
+  final bytes = sizeOf<Size>();
+  throw ChiffException(
+    code,
+    lastError(),
+    track: knownIndex(place.ref.track, bytes),
+    event: knownIndex(place.ref.event, bytes),
+  );
+}
+
+/// The handle of [session], for the timeline; throws a [StateError] once
+/// disposed.
+Pointer<NativeSession> handleOfSession(ChiffSession session) =>
+    session._handle == nullptr
+    ? throw StateError('session disposed')
+    : session._handle;
+
 /// The handle of [plans], for the timeline; throws a [StateError] once
 /// disposed.
 Pointer<NativePlans> handleOf(Plans plans) =>
@@ -203,6 +214,11 @@ final class TrackPlan {
 
   /// From 0 to the end of the last sound at most.
   final int samples;
+
+  /// About how loud the track is, in LUFS over its loudest 400 ms, from its
+  /// plan alone: some 1 dB off for a single line, 2 dB for chords. Negative
+  /// infinity where nothing sounds, or not given.
+  final double loudness;
   final List<PlanClip> clips;
 
   /// By [Placement.at]. Read once at construction; do not change it
@@ -220,6 +236,7 @@ final class TrackPlan {
     required this.samples,
     required this.clips,
     required this.placements,
+    this.loudness = double.negativeInfinity,
     this.fade,
   }) : _ends = _runningEnds(placements);
 
@@ -229,6 +246,8 @@ final class TrackPlan {
     return TrackPlan(
       sampleRate: json['sample_rate']! as int,
       samples: json['samples']! as int,
+      loudness:
+          (json['loudness'] as num?)?.toDouble() ?? double.negativeInfinity,
       clips: [
         for (final clip in json['clips']! as List<Object?>)
           PlanClip._fromJson(clip! as Map<String, Object?>),

@@ -399,7 +399,8 @@ pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}
 
 plans      = [plan, ...]
 plan       = {"sample_rate": u32, "samples": u64, "clips": [clip, ...],
-              "placements": [placement, ...], "fade_out": fade | null}
+              "placements": [placement, ...], "fade_out": fade | null,
+              "loudness": number | null}
 clip       = {"id": string, "samples": u64, "keep": bool}
 placement  = {"clip": u64, "at": u64, "skip": skip, "count": u64,
               "gain": number, "level": number, "glides": [glide, ...],
@@ -496,8 +497,9 @@ as above, with its index as the track.
 
 ## The timeline
 
-[The timeline](timeline.md) through C: plans and finished audio on one
-time axis, mixed block by block. Three handles:
+[The timeline](timeline.md) through C: tracks, plans and finished audio on
+one time axis, rendered while it plays and mixed block by block. Three
+handles:
 
 - `ChiffAudio`: mono samples at their rate, held once by chiff and shared
   by all they sound in. `int chiff_render_clip_audio(const ChiffPlans
@@ -508,15 +510,38 @@ time axis, mixed block by block. Three handles:
   its clips as these, by id, instead of as buffers.
 - `ChiffTimeline`: the piece. `chiff_timeline_new` takes its
   sample rate and whether its peaks go `unlimited`;
-  `chiff_timeline_add_plan` adds one track of plans with its clips,
-  `chiff_timeline_add_audio` audio, each at its start in µs and its gain
-  in dB. There is no handle for Rust's `Part`: start and gain are given
+  `chiff_timeline_add_track` adds a track as JSON, rendered by
+  `chiff_timeline_render_next`, `chiff_timeline_add_plan` one track of
+  plans with its clips, `chiff_timeline_add_audio` audio, each at its
+  start in µs and its gain in dB. There is no handle for Rust's `Part`: start and gain are given
   when adding, and one audio may be added many times.
   `int chiff_timeline_peak(const ChiffTimeline *timeline, float *peak)`
   puts the piece's [peak](timeline.md#the-peak) into `peak`, which it
   leaves as it is on failure.
 - `ChiffMixer`: a play head, of what the timeline held when
   `chiff_mixer_new` made it.
+
+```c
+chiff_timeline_new(48000, false, &timeline);
+chiff_timeline_add_track(timeline, session, track, 0, 0.0, NULL);
+chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
+chiff_mixer_new(timeline, &mixer);
+
+/* on a thread of its own, or several */
+do {
+    code = chiff_timeline_render_next(timeline, playing_from, &more);
+} while (code == CHIFF_OK && more);
+
+/* in the audio callback, once chiff_timeline_ready is far enough */
+chiff_mixer_fill(mixer, buf, frames);
+```
+
+`chiff_timeline_sharing` and `chiff_timeline_measure` are Rust's
+`Timeline::sharing` and `measure`; `chiff_plan_loudness`, and
+`loudness` in the plans' JSON (`null` where nothing sounds),
+`Plan::loudness` ([how loud a piece is](timeline.md#how-loud-a-piece-is)).
+
+With clips of the caller's own:
 
 ```c
 /* the clips of track 0, and a sound from elsewhere */
@@ -537,8 +562,9 @@ chiff_mixer_fill(mixer, buf, frames);
   keeps the samples of the audio and the plans added to it, a mixer those
   of its timeline.
 - **Threads**: audio is immutable. While something is added to a timeline
-  no other call on it may run; a mixer takes one call at a time, on any
-  thread.
+  no other call on it may run; its other calls may run on any threads at
+  once, `chiff_timeline_render_next` too. A mixer takes one call at a
+  time, on any thread.
 - **In an audio callback**: `chiff_mixer_fill` and `chiff_mixer_seek`
   neither allocate nor lock, and leave the last error as it is. Making and
   freeing a mixer does not belong there.

@@ -187,8 +187,22 @@ impl Burst {
         rate: u32,
         level: f64,
     ) -> (Vec<f64>, f64) {
+        self.noise_over(sound.len(), sound, frequency, seed, rate, level)
+    }
+
+    /// As [`Burst::noise`] for a sound of `samples` that starts as
+    /// `sound`, at least 0.3 s of it.
+    pub(crate) fn noise_over(
+        &self,
+        samples: usize,
+        sound: &[f64],
+        frequency: f64,
+        seed: u64,
+        rate: u32,
+        level: f64,
+    ) -> (Vec<f64>, f64) {
         let sample_rate = f64::from(rate);
-        let noise = self.unlevelled(sound.len(), frequency, seed, rate);
+        let noise = self.unlevelled(samples, frequency, seed, rate);
         let loud = rms_of(&noise, (0.03 * sample_rate).round() as usize);
         // A burst of a sample or two is silent.
         let gain = if loud > 0.0 {

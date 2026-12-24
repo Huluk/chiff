@@ -69,8 +69,8 @@ assert_eq!(sound.sample_rate, 48_000);
 - [Instruments][instruments]: one page each.
 - [The planner][planner]: level 2, tracks planned into clips
   and placements.
-- [The timeline][timeline]: plans and finished audio mixed
-  block by block.
+- [The timeline][timeline]: tracks and finished audio, rendered
+  while they play and mixed block by block.
 - [Errors][errors] and the [C interface][c-interface].
 - [Testing][testing] and
   [releasing][releasing].

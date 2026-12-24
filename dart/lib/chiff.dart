@@ -17,4 +17,4 @@ export 'src/plan.dart'
         TrackPlan,
         mixSpan;
 export 'src/render.dart' show ChiffError, ChiffException, render, revision;
-export 'src/timeline.dart' show ChiffAudio, ChiffMixer, ChiffTimeline;
+export 'src/timeline.dart' show ChiffAudio, ChiffMixer, ChiffTimeline, Loudness;

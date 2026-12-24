@@ -11,6 +11,7 @@ mod expression;
 mod hands;
 mod harmony;
 mod left_hand;
+mod loudness;
 mod melody;
 pub(crate) mod mix;
 mod pedal;
@@ -27,8 +28,8 @@ mod voices;
 
 use core::ops::Range;
 
-pub(crate) use clip::held_samples;
 pub use clip::{Clip, ClipId};
+pub(crate) use clip::{held_samples, level_key};
 pub use expression::improvise_expression;
 pub use hands::split_hands;
 pub use left_hand::{Bars, Figure, improvise_left_hand};
@@ -122,6 +123,15 @@ impl Plan {
             ends,
             fade_out,
         }
+    }
+
+    /// About how loud the track is, in LUFS over its loudest 400 ms, before
+    /// anything is rendered; negative infinity where nothing sounds. A
+    /// single line comes within about 1 dB, chords and two hands within
+    /// about 2 dB: what notes with partials in common add or take away is
+    /// not known here. [`crate::Timeline::measure`] gives it once rendered.
+    pub fn loudness(&self) -> f64 {
+        loudness::of(self)
     }
 
     /// The distinct clips, in the order of their first use.

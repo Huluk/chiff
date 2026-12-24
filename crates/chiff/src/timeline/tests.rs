@@ -3,8 +3,8 @@ use std::sync::Arc;
 use super::*;
 use crate::plan::mix::span;
 use crate::{
-    Clarinet, Claves, Event, Flute, Harp, Instrument, Micros, Pitch, Plan, Session, Strength,
-    Style, Track, TrackHit, TrackNote,
+    Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument, Lead, Micros, Piano,
+    Pitch, Plan, Session, Strength, Style, Track, TrackHit, TrackNote,
 };
 
 const RATE: u32 = 48_000;
@@ -119,7 +119,7 @@ fn sums_the_parts_and_holds_the_sum() {
 
 /// A flute melody that slurs and goes on, a clarinet's, a harp cut by its
 /// track's fade, and claves.
-fn plans(session: &Session) -> Vec<Plan> {
+fn tracks() -> [Track; 4] {
     let note = |key, start, length| {
         let (start, length) = (Micros::from_millis(start), Micros::from_millis(length));
         Event::Note(TrackNote::new(Pitch::Key(key), start, length))
@@ -133,7 +133,7 @@ fn plans(session: &Session) -> Vec<Plan> {
     let hits = [0, 300, 600]
         .map(|at| Event::Hit(TrackHit::new(Micros::from_millis(at)).strength(Strength::Accented)));
     let strums = vec![note(48, 0, 900), note(55, 200, 900), note(60, 400, 1500)];
-    let tracks = [
+    [
         Track::new(
             Instrument::Flute(Flute::default()),
             Style::Melody,
@@ -151,8 +151,11 @@ fn plans(session: &Session) -> Vec<Plan> {
             Style::Hits,
             hits.to_vec(),
         ),
-    ];
-    session.plan_all(&tracks).unwrap()
+    ]
+}
+
+fn plans(session: &Session) -> Vec<Plan> {
+    session.plan_all(&tracks()).unwrap()
 }
 
 fn rendered(session: &Session, plan: &Plan) -> Vec<Arc<[f32]>> {
@@ -383,4 +386,237 @@ fn tells_what_it_holds() {
     let mut out = [1.0; 2];
     mixer.fill(&mut out);
     assert!(out[0] == 0.0 && out[1] > 0.0);
+}
+
+/// Two voices with repeats and chords on each instrument whose releases
+/// take their notes' levels.
+fn keyed_tracks() -> Vec<Track> {
+    let note = |key, start, length| {
+        let (start, length) = (Micros::from_millis(start), Micros::from_millis(length));
+        Event::Note(TrackNote::new(Pitch::Key(key), start, length))
+    };
+    let upper = [
+        note(64, 0, 200),
+        note(67, 0, 200),
+        note(64, 200, 200),
+        note(67, 200, 200),
+        note(72, 400, 500),
+    ];
+    let lower = [note(48, 0, 400), note(64, 400, 1500)];
+    [
+        Instrument::Piano(Piano::default()),
+        Instrument::Harpsichord(Harpsichord::default()),
+        Instrument::Guitar(Guitar::default()),
+    ]
+    .into_iter()
+    .flat_map(|instrument| {
+        [&upper[..], &lower[..]].map(|events| {
+            Track::new(
+                instrument.clone(),
+                Style::Harmony(Lead::None),
+                events.to_vec(),
+            )
+        })
+    })
+    .collect()
+}
+
+fn on_demand(session: &Session, tracks: &[Track]) -> Timeline {
+    let mut timeline = Timeline::new(session.sample_rate()).unwrap();
+    for (i, track) in tracks.iter().enumerate() {
+        let start = Micros(i as i64 * 12_345);
+        let part = Part::track(session, track).unwrap();
+        timeline.add(part.at(start).gain_db(3.0)).unwrap();
+    }
+    timeline
+}
+
+fn render(timeline: &Timeline) -> usize {
+    let mut rendered = 0;
+    while timeline.render_next(0).unwrap() {
+        rendered += 1;
+    }
+    rendered
+}
+
+#[test]
+fn renders_tracks_as_their_plans_sound() {
+    let session = Session::new(RATE).unwrap();
+    for tracks in [tracks().to_vec(), keyed_tracks()] {
+        let mut want = Timeline::new(RATE).unwrap();
+        for (i, track) in tracks.iter().enumerate() {
+            let plan = session.plan(track).unwrap();
+            let mut clips = rendered(&session, &plan).into_iter();
+            let part = Part::plan(plan, |_| clips.next()).unwrap();
+            let start = Micros(i as i64 * 12_345);
+            want.add(part.at(start).gain_db(3.0)).unwrap();
+        }
+        let timeline = on_demand(&session, &tracks);
+        assert_eq!(timeline.samples(), want.samples());
+        render(&timeline);
+        assert_eq!(bits(&whole(&timeline)), bits(&whole(&want)));
+    }
+}
+
+#[test]
+fn plays_while_it_renders() {
+    let session = Session::new(RATE).unwrap();
+    let done = on_demand(&session, &tracks());
+    render(&done);
+    for free in [false, true] {
+        let done = if free {
+            done.clone().unlimited()
+        } else {
+            done.clone()
+        };
+        let want = whole(&done);
+        let timeline = on_demand(&session, &tracks());
+        let timeline = if free { timeline.unlimited() } else { timeline };
+        assert_eq!((timeline.ready(0), timeline.ready(70_000)), (0, 70_000));
+        assert_eq!(timeline.measure(), None);
+
+        let mut mixer = timeline.mixer();
+        let mut out = Vec::new();
+        let mut block = [1.0; 700];
+        let mut short = 0;
+        loop {
+            let ready = timeline.ready(0);
+            loop {
+                let count = mixer.fill(&mut block);
+                assert!(block[count..].iter().all(|&s| s == 0.0));
+                out.extend_from_slice(&block[..count]);
+                if count == 0 {
+                    break;
+                }
+            }
+            assert_eq!((out.len() as u64, mixer.position()), (ready, ready));
+            short += usize::from(ready < timeline.samples());
+            if !timeline.render_next(mixer.position()).unwrap() {
+                break;
+            }
+        }
+        assert!(short > 5);
+        assert_eq!(bits(&out), bits(&want));
+        assert!(timeline.measure().is_some());
+    }
+}
+
+#[test]
+fn renders_from_where_it_is_played() {
+    let session = Session::new(RATE).unwrap();
+    let all = on_demand(&session, &tracks());
+    let count = render(&all);
+    let want = whole(&all);
+
+    let timeline = on_demand(&session, &tracks());
+    let from = 70_000;
+    let mut rendered = 0;
+    while timeline.render_next(from).unwrap() {
+        rendered += 1;
+    }
+    assert!(0 < rendered && rendered < count);
+    assert_eq!(timeline.ready(from), timeline.samples());
+    assert!(timeline.ready(0) < from);
+    let mut mixer = timeline.mixer();
+    mixer.seek(from);
+    let mut out = vec![0.0; want.len() - from as usize];
+    assert_eq!(mixer.fill(&mut out), out.len());
+    assert_eq!(bits(&out), bits(&want[from as usize..]));
+    mixer.seek(0);
+    assert!((mixer.fill(&mut out) as u64) < from);
+    assert_eq!(render(&timeline), count - rendered);
+    mixer.seek(0);
+    assert_eq!(mixer.fill(&mut out), out.len());
+    assert!(!timeline.render_next(u64::MAX).unwrap());
+}
+
+#[test]
+fn renders_on_several_threads_each_sound_once() {
+    let session = Session::new(RATE).unwrap();
+    let one = on_demand(&session, &keyed_tracks());
+    let count = render(&one);
+    let timeline = on_demand(&session, &keyed_tracks());
+    let rendered: usize = std::thread::scope(|scope| {
+        let threads = [(); 3].map(|()| scope.spawn(|| render(&timeline)));
+        threads.map(|thread| thread.join().unwrap()).iter().sum()
+    });
+    assert_eq!(rendered, count);
+    assert_eq!(bits(&whole(&timeline)), bits(&whole(&one)));
+}
+
+#[test]
+fn shares_sounds_between_tracks_and_timelines() {
+    let session = Session::new(RATE).unwrap();
+    let hold = |length| {
+        let (start, length) = (Micros(0), Micros::from_millis(length));
+        Track::new(
+            Instrument::Harp(Harp::default()),
+            Style::Harmony(Lead::None),
+            vec![Event::Note(TrackNote::new(Pitch::Key(60), start, length))],
+        )
+    };
+    let (short, long) = (hold(700), hold(2000));
+    for tracks in [[&short, &long], [&long, &short]] {
+        let timeline = on_demand(&session, &tracks.map(Track::clone));
+        assert_eq!(render(&timeline), 1);
+        let mut alone = Timeline::new(RATE).unwrap();
+        for (i, track) in tracks.into_iter().enumerate() {
+            let lone = Timeline::new(RATE).unwrap();
+            let mut lone = lone.unlimited();
+            lone.add(Part::track(&session, track).unwrap()).unwrap();
+            render(&lone);
+            let part = Part::audio(whole(&lone), RATE).unwrap();
+            let start = Micros(i as i64 * 12_345);
+            alone.add(part.at(start).gain_db(3.0)).unwrap();
+        }
+        assert_eq!(bits(&whole(&timeline)), bits(&whole(&alone)));
+    }
+
+    // One a mixer waits for stays.
+    let mut timeline = on_demand(&session, std::slice::from_ref(&short));
+    let mut mixer = timeline.mixer();
+    timeline.add(Part::track(&session, &long).unwrap()).unwrap();
+    assert_eq!(render(&timeline), 2);
+    assert_eq!(mixer.fill(&mut vec![0.0; 40_000]), mixer.samples() as usize);
+
+    let all = on_demand(&session, &tracks());
+    render(&all);
+    let mut fewer = Timeline::sharing(&all);
+    assert_eq!((fewer.samples(), fewer.sample_rate()), (0, RATE));
+    for track in &tracks()[..2] {
+        let part = Part::track(&session, track).unwrap();
+        fewer.add(part.gain_db(-6.0)).unwrap();
+    }
+    assert_eq!(render(&fewer), 0);
+    assert_eq!(fewer.ready(0), fewer.samples());
+    let next = Timeline::sharing(&Timeline::sharing(&all));
+    assert!(next.sounds.is_empty());
+}
+
+#[test]
+fn measures_how_loud_it_is() {
+    let sine: Vec<f32> = (0..RATE)
+        .map(|i| (0.5 * (f64::from(i) * 0.13).sin()) as f32)
+        .collect();
+    let mut timeline = Timeline::new(RATE).unwrap();
+    let silent = timeline.measure().unwrap();
+    assert_eq!(
+        (silent.loudest, silent.peak),
+        (f64::NEG_INFINITY, f64::NEG_INFINITY)
+    );
+    timeline
+        .add(Part::audio(sine.clone(), RATE).unwrap())
+        .unwrap();
+    let measured = timeline.measure().unwrap();
+    let mut work = Vec::new();
+    let want = crate::synth::loudness::loudest_of(&sine, RATE, &mut work);
+    assert!((measured.loudest - want).abs() < 1e-9, "{measured:?}");
+    assert!((measured.peak - 20.0 * 0.5f64.log10()).abs() < 1e-3);
+
+    let session = Session::new(RATE).unwrap();
+    let timeline = on_demand(&session, &tracks());
+    assert_eq!(timeline.measure(), None);
+    render(&timeline);
+    assert!(timeline.measure().unwrap().peak <= -1.0);
+    assert!(timeline.unlimited().measure().unwrap().peak > -1.0);
 }

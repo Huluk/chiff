@@ -19,7 +19,7 @@ use crate::{
 /// What tracks are planned under: `chiff::Session`, and the data it was
 /// given, which its plans keep.
 pub struct ChiffSession {
-    session: Session,
+    pub(crate) session: Session,
     data: Data,
 }
 
@@ -46,7 +46,7 @@ pub struct ChiffErrorPlace {
     pub event: usize,
 }
 
-const UNKNOWN: ChiffErrorPlace = ChiffErrorPlace {
+pub(crate) const UNKNOWN: ChiffErrorPlace = ChiffErrorPlace {
     track: usize::MAX,
     event: usize::MAX,
 };
@@ -58,7 +58,7 @@ const UNKNOWN: ChiffErrorPlace = ChiffErrorPlace {
 ///
 /// `json` is null or points to a NUL-terminated string that stays
 /// unchanged while the result is used.
-unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str, Failure> {
+pub(crate) unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str, Failure> {
     if json.is_null() {
         return Err(Failure(
             CHIFF_ERROR_NULL_ARGUMENT,
@@ -197,16 +197,7 @@ unsafe fn plan_with(
             let Some(ChiffSession { session, data }) = (unsafe { session.as_ref() }) else {
                 return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "session is NULL".into()));
             };
-            let tracks = read(json).map_err(|(track, e)| match e {
-                ReadError::Json(_) => Failure(CHIFF_ERROR_BAD_JSON, e.to_string()),
-                ReadError::Key { at: event, .. } => {
-                    at = ChiffErrorPlace {
-                        track: track.unwrap_or(usize::MAX),
-                        event: event.unwrap_or(usize::MAX),
-                    };
-                    Failure(CHIFF_ERROR_INVALID_KEY, e.to_string())
-                }
-            })?;
+            let tracks = read(json).map_err(|(track, e)| unread(track, &e, &mut at))?;
             let plans = session.plan_all(&tracks).map_err(|e| {
                 at = place_of(&e);
                 Failure(code_of(inner(&e)), e.to_string())
@@ -234,6 +225,21 @@ unsafe fn plan_with(
     code
 }
 
+/// The failure of `e`, reading track `track`, its place put into `at` where
+/// known.
+pub(crate) fn unread(track: Option<usize>, e: &ReadError, at: &mut ChiffErrorPlace) -> Failure {
+    match e {
+        ReadError::Json(_) => Failure(CHIFF_ERROR_BAD_JSON, e.to_string()),
+        ReadError::Key { at: event, .. } => {
+            *at = ChiffErrorPlace {
+                track: track.unwrap_or(usize::MAX),
+                event: event.unwrap_or(usize::MAX),
+            };
+            Failure(CHIFF_ERROR_INVALID_KEY, e.to_string())
+        }
+    }
+}
+
 /// The error `InTrack` wraps, or `error` itself.
 fn inner(error: &Error) -> &Error {
     match error {
@@ -244,7 +250,7 @@ fn inner(error: &Error) -> &Error {
 
 /// Where `error` of planning lies: `InTrack`'s track, the event its
 /// `at` names.
-fn place_of(error: &Error) -> ChiffErrorPlace {
+pub(crate) fn place_of(error: &Error) -> ChiffErrorPlace {
     let track = match error {
         Error::InTrack { track, .. } => *track,
         _ => usize::MAX,
@@ -338,6 +344,46 @@ impl PlannedClip<'_> {
     }
 }
 
+/// Estimates into `out` how loud track `track` of `plans` is, in LUFS over
+/// its loudest 400 ms.
+///
+/// # Safety
+///
+/// `plans` is null or a live plans handle; `out` is null or points to a
+/// `double` writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_plan_loudness(
+    plans: *const ChiffPlans,
+    track: usize,
+    out: *mut f64,
+) -> c_int {
+    let loudness = guarded(|| {
+        // SAFETY: null or live, by the contract above.
+        let Some(plans) = (unsafe { plans.as_ref() }) else {
+            return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "plans is NULL".into()));
+        };
+        if out.is_null() {
+            return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into()));
+        }
+        let count = plans.plans.len();
+        let plan = plans.plans.get(track).ok_or_else(|| {
+            Failure(
+                CHIFF_ERROR_INVALID_INDEX,
+                format!("track {track} of {count}"),
+            )
+        })?;
+        Ok(plan.loudness())
+    });
+    match loudness {
+        Ok(loudness) => {
+            // SAFETY: not null and writable, by the contract above.
+            unsafe { out.write(loudness) };
+            CHIFF_OK
+        }
+        Err(code) => code,
+    }
+}
+
 /// Renders clip `clip` of track `track` of `plans` into `buf`, exactly
 /// its `samples` floats long (`len`).
 ///
@@ -397,6 +443,8 @@ struct PlanJson<'a> {
     clips: Vec<ClipJson<'a>>,
     placements: Vec<PlacementJson>,
     fade_out: Option<FadeJson>,
+    /// Null where nothing sounds.
+    loudness: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -505,6 +553,7 @@ fn plans_json(plans: &[Plan]) -> Result<CString, Failure> {
                     from: fade.from,
                     over: fade.over,
                 }),
+                loudness: Some(plan.loudness()).filter(|loudness| loudness.is_finite()),
             })
         })
         .collect::<Result<Vec<_>, Failure>>()?;
@@ -607,6 +656,36 @@ mod tests {
     }
 
     #[test]
+    fn estimates_nothing_for_silence_and_refuses_what_is_not_there() {
+        let session = new_session("{\"sample_rate\": 48000}");
+        let track = "{\"instrument\": {\"harp\": {}}, \"style\": \"melody\", \"events\": []}";
+        let (code, plans, _) = plan(session, track, true);
+        assert_eq!(code, CHIFF_OK, "{}", last_error());
+        assert!(json_of(plans)[0]["loudness"].is_null());
+        let mut out = 1.0;
+        // SAFETY: live handles, nulls and a local; each handle freed once.
+        unsafe {
+            for (plans, track, out, want) in [
+                (
+                    plans.cast_const(),
+                    1,
+                    &raw mut out,
+                    CHIFF_ERROR_INVALID_INDEX,
+                ),
+                (plans, 0, ptr::null_mut(), CHIFF_ERROR_NULL_ARGUMENT),
+                (ptr::null(), 0, &raw mut out, CHIFF_ERROR_NULL_ARGUMENT),
+            ] {
+                assert_eq!(chiff_plan_loudness(plans, track, out), want);
+            }
+            assert_eq!(out, 1.0);
+            assert_eq!(chiff_plan_loudness(plans, 0, &mut out), CHIFF_OK);
+            chiff_plans_free(plans);
+            chiff_session_free(session);
+        }
+        assert_eq!(out, f64::NEG_INFINITY);
+    }
+
+    #[test]
     fn plans_a_piece_through_json_as_the_rust_api_bit_for_bit() {
         let (session_json, tracks) = piece();
         let session = new_session(&session_json);
@@ -624,6 +703,11 @@ mod tests {
         for (t, (plan, json)) in expected.iter().zip(got).enumerate() {
             assert_eq!(u(&json["sample_rate"]), u64::from(plan.sample_rate()));
             assert_eq!(u(&json["samples"]), plan.samples());
+            assert_eq!(f(&json["loudness"]), plan.loudness().to_bits());
+            let mut loudness = 0.0;
+            // SAFETY: live plans and a local.
+            let code = unsafe { chiff_plan_loudness(plans, t, &mut loudness) };
+            assert_eq!((code, loudness), (CHIFF_OK, plan.loudness()));
             let fade = plan.fade_out().map(|fade| (fade.from, fade.over));
             let json_fade = (!json["fade_out"].is_null())
                 .then(|| (u(&json["fade_out"]["from"]), u(&json["fade_out"]["over"])));

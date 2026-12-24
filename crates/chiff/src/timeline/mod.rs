@@ -1,22 +1,31 @@
-//! Level 2's last step: plans and finished audio on one time axis
-//! ([`Timeline`]), read block by block ([`Mixer`]).
+//! Level 2's last step: tracks and finished audio on one time axis
+//! ([`Timeline`]), rendered while it plays and read block by block
+//! ([`Mixer`]).
 
 mod limiter;
 mod mixer;
 mod part;
+mod slot;
 #[cfg(test)]
 mod tests;
 
 pub use mixer::Mixer;
 pub use part::Part;
 
-use part::Source;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use limiter::REACH;
+use part::{Planned, Source};
+use slot::{Shared, Slot};
 
 use crate::error::Error;
-use crate::plan::check_gain;
+use crate::plan::{ClipId, check_gain};
 use crate::renderer::Renderer;
 use crate::signal::{from_db, peak_of};
-use crate::time::{Micros, sample_at};
+use crate::synth::let_go::Levels;
+use crate::synth::loudness::Meter;
+use crate::time::{Micros, sample_at, samples_for};
 
 const _: () = {
     const fn send_sync<T: Send + Sync>() {}
@@ -29,8 +38,15 @@ const _: () = {
 const PEAK_BLOCK: usize = 4096;
 
 /// A whole piece: its [`Part`]s on one time axis from 0, at one sample
-/// rate, mono. It holds no samples of its own; a [`Mixer`] reads it, a
-/// block at a time.
+/// rate, mono. It mixes nothing itself; a [`Mixer`] reads it, a block at
+/// a time.
+///
+/// Tracks ([`Part::track`]) are rendered by [`Timeline::render_next`], a
+/// sound at a time and the one needed soonest first, so that a piece can
+/// start long before all of it is there: call it in a loop on threads of
+/// your own, and start playing once [`Timeline::ready`] is far enough
+/// ahead. A sound that several notes or tracks have in common is rendered
+/// once.
 ///
 /// Where its sum goes above 0.89 (−1 dBFS) it is held there, unless
 /// [`Timeline::unlimited`]: the gain falls to what the loudest sample of
@@ -42,9 +58,6 @@ const PEAK_BLOCK: usize = 4096;
 /// A harp's C4 and E4 against an accented click, one second in all:
 ///
 /// ```
-/// use std::collections::HashMap;
-/// use std::sync::Arc;
-///
 /// use chiff::{
 ///     Event, Harp, Hit, Instrument, Metronome, Micros, Part, Pitch, Session, Sound, Strength,
 ///     Style, Timeline, Track, TrackNote,
@@ -60,25 +73,18 @@ const PEAK_BLOCK: usize = 4096;
 ///         Event::Note(TrackNote::new(Pitch::Key(64), half, half)),
 ///     ],
 /// );
-/// // Its clips rendered, then looked up by their ids.
-/// let plan = session.plan(&track)?;
-/// let mut renderer = session.renderer();
-/// let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
-/// for clip in plan.clips() {
-///     let samples = renderer.render_clip(clip)?.samples;
-///     kept.insert(clip.id().clone(), samples.into());
-/// }
-/// let harp = Part::plan(plan, |clip| kept.get(clip.id()).cloned())?;
+/// let harp = Part::track(&session, &track)?;
 ///
 /// // Any finished audio is a part too.
 /// let click = Hit::new(Instrument::Metronome(Metronome::default()));
-/// let click = renderer.render(&Sound::Hit(click.strength(Strength::Accented)))?;
+/// let click = session.renderer().render(&Sound::Hit(click.strength(Strength::Accented)))?;
 /// let click = Part::audio(click.samples, 48_000)?;
 ///
 /// let mut timeline = Timeline::new(48_000)?;
 /// timeline.add(harp)?;
 /// timeline.add(click.at(half).gain_db(-3.0))?;
 /// assert_eq!(timeline.samples(), 48_000);
+/// while timeline.render_next(0)? {}
 ///
 /// let mut mixer = timeline.mixer();
 /// let mut block = [0.0; 512];
@@ -98,6 +104,20 @@ pub struct Timeline {
     sample_rate: u32,
     limited: bool,
     parts: Vec<Placed>,
+    /// The sounds to render, those of its parts and of a timeline it was
+    /// made from ([`Timeline::sharing`]).
+    sounds: HashMap<ClipId, Vec<Shared>>,
+    levels: Arc<Levels>,
+}
+
+/// How loud a timeline is ([`Timeline::measure`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Loudness {
+    /// Of its loudest 400 ms, in LUFS (ITU-R BS.1770, ungated), negative
+    /// infinity for silence. Every note of chiff's is at −16 by itself.
+    pub loudest: f64,
+    /// Its highest sample in dB, 0 at full scale.
+    pub peak: f64,
 }
 
 /// A part where it sounds.
@@ -109,6 +129,16 @@ struct Placed {
 }
 
 impl Placed {
+    /// [`Planned::soonest`], in the timeline's samples.
+    fn soonest(&self, from: u64, wanted: impl Fn(&Slot) -> bool) -> Option<(u64, &Slot)> {
+        let Source::Plan(planned) = &self.source else {
+            return None;
+        };
+        planned
+            .soonest(from.saturating_sub(self.at), wanted)
+            .map(|(at, slot)| (self.at + at, slot))
+    }
+
     /// The sample after its last; 0 for one of no samples.
     fn end(&self) -> u64 {
         match self.source.samples() {
@@ -126,7 +156,33 @@ impl Timeline {
             sample_rate,
             limited: true,
             parts: Vec::new(),
+            sounds: HashMap::new(),
+            levels: Arc::default(),
         })
+    }
+
+    /// Without parts, at the rate of `other` and limited or not as it is;
+    /// tracks added to it take the sounds they have in common with those of
+    /// `other` from there, rendered or not. For what is built anew with
+    /// little changed: a track muted or at another gain, another range of
+    /// bars.
+    pub fn sharing(other: &Timeline) -> Timeline {
+        let mut sounds: HashMap<ClipId, Vec<Shared>> = HashMap::new();
+        for sound in other.parts.iter().flat_map(|part| part.source.sounds()) {
+            if let Some(clip) = sound.0.clip() {
+                let known = sounds.entry(clip.id().clone()).or_default();
+                if !known.iter().any(|known| known.is(sound)) {
+                    known.push(sound.clone());
+                }
+            }
+        }
+        Timeline {
+            sample_rate: other.sample_rate,
+            limited: other.limited,
+            parts: Vec::new(),
+            sounds,
+            levels: other.levels.clone(),
+        }
     }
 
     /// The plain sum of its parts, which may go above full scale: for a
@@ -146,7 +202,7 @@ impl Timeline {
     pub fn add(&mut self, part: Part) -> Result<(), Error> {
         let at = self.parts.len();
         let Part {
-            source,
+            mut source,
             start,
             gain_db,
         } = part;
@@ -157,12 +213,103 @@ impl Timeline {
             return Err(Error::InvalidStart { start, at });
         }
         check_gain(gain_db, Some(at))?;
+        if let Source::Plan(planned) = &mut source {
+            self.share(planned);
+        }
         self.parts.push(Placed {
             source,
             at: self.sample_at(start),
             gain: from_db(gain_db),
         });
         Ok(())
+    }
+
+    /// Puts sounds it has in place of those of `planned` they serve for.
+    fn share(&mut self, planned: &mut Arc<Planned>) {
+        let to_render = |sound: &Shared| sound.0.clip().is_some();
+        if !planned.sounds.iter().any(to_render) {
+            return;
+        }
+        let mut sounds = planned.sounds.clone();
+        for sound in &mut sounds {
+            let Some(clip) = sound.0.clip() else {
+                continue;
+            };
+            let id = clip.id().clone();
+            let known = self.sounds.entry(id.clone()).or_default();
+            if let Some(serves) = known.iter().find(|known| known.0.serves(&sound.0)) {
+                *sound = serves.clone();
+                continue;
+            }
+            let shorter = known
+                .iter()
+                .position(|known| !known.0.is_taken() && sound.0.serves(&known.0));
+            match shorter {
+                Some(i) if replace(&mut self.parts, &known[i], sound) => {
+                    known[i] = sound.clone();
+                }
+                _ => known.push(sound.clone()),
+            }
+        }
+        Arc::make_mut(planned).sounds = sounds;
+    }
+
+    /// Renders one sound: of those not rendered yet, nor being rendered on
+    /// another thread, the one needed first when playing from sample `from`
+    /// on. Gives false where there is none, though other threads may still
+    /// be at theirs. What sounds only before `from` is left out.
+    ///
+    /// Meant to be called in a loop, on one thread or on several at once,
+    /// but not on the audio thread: a sound takes some milliseconds. After
+    /// an error, or a panic, the sound is there to be rendered again.
+    pub fn render_next(&self, from: u64) -> Result<bool, Error> {
+        let from = needed_from(self.cell(), from);
+        loop {
+            let next = self
+                .parts
+                .iter()
+                .filter_map(|part| part.soonest(from, |slot| !slot.is_taken()))
+                .min_by_key(|(at, _)| *at);
+            match next {
+                None => return Ok(false),
+                Some((_, slot)) if slot.render(&self.levels)? => return Ok(true),
+                Some(_) => {}
+            }
+        }
+    }
+
+    /// The sample up to which a [`Mixer`] that starts at `from` can be read
+    /// now without stopping short, at most [`Timeline::samples`]; `from`
+    /// where it cannot start yet.
+    pub fn ready(&self, from: u64) -> u64 {
+        readable(&self.parts, self.cell(), from)
+            .min(self.samples())
+            .max(from)
+    }
+
+    /// How loud it is, as a mixer gives it; none before all of it is
+    /// rendered. It mixes the whole, so not on the audio thread.
+    pub fn measure(&self) -> Option<Loudness> {
+        if readable(&self.parts, self.cell(), 0) < self.samples() {
+            return None;
+        }
+        let mut meter = Meter::new(self.sample_rate);
+        let mut mixer = self.mixer();
+        let mut block = vec![0.0; self.sample_rate as usize];
+        loop {
+            let count = mixer.fill(&mut block);
+            if count == 0 {
+                break;
+            }
+            meter.add(&block[..count]);
+        }
+        let (loudest, peak) = meter.read();
+        Some(Loudness { loudest, peak })
+    }
+
+    /// Samples in a cell of its limiter, none where it has none.
+    fn cell(&self) -> Option<u64> {
+        self.limited.then(|| limiter_cell(self.sample_rate) as u64)
     }
 
     /// Its rate, that of its parts.
@@ -183,8 +330,8 @@ impl Timeline {
     }
 
     /// A mixer at its start, of the parts it has now: parts added later are
-    /// not heard in it. Mixers share the samples and may be read on any
-    /// threads at once.
+    /// not heard in it, but sounds rendered later are. Mixers share the
+    /// samples and may be read on any threads at once.
     pub fn mixer(&self) -> Mixer {
         Mixer::new(self)
     }
@@ -193,6 +340,9 @@ impl Timeline {
     /// end, 0 without samples: after the peak limit, or for an
     /// [`Timeline::unlimited`] timeline of the plain sum, which may be above
     /// 1. It mixes the whole piece, block by block, and keeps none of it.
+    ///
+    /// Where a sound is not rendered yet it stops as the mixer does, so
+    /// that it tells of the piece only once all is ([`Timeline::ready`]).
     pub fn peak(&self) -> f32 {
         let mut mixer = self.mixer();
         let mut block = [0.0f32; PEAK_BLOCK];
@@ -204,5 +354,59 @@ impl Timeline {
             }
             peak = peak.max(peak_of(&block[..count]));
         }
+    }
+}
+
+/// Puts `new` in place of `old` in `parts`; not, giving false, where
+/// something else holds a part of them, a mixer perhaps, which waits for
+/// `old`.
+fn replace(parts: &mut [Placed], old: &Shared, new: &Shared) -> bool {
+    let mut holders = Vec::new();
+    for part in parts {
+        let Source::Plan(planned) = &mut part.source else {
+            continue;
+        };
+        if planned.sounds.iter().any(|sound| sound.is(old)) {
+            match Arc::get_mut(planned) {
+                Some(planned) => holders.push(planned),
+                None => return false,
+            }
+        }
+    }
+    for sound in holders.into_iter().flat_map(|held| &mut held.sounds) {
+        if sound.is(old) {
+            *sound = new.clone();
+        }
+    }
+    true
+}
+
+/// Samples in a cell of the limiter, 1 ms.
+fn limiter_cell(sample_rate: u32) -> usize {
+    samples_for(Micros(1000), sample_rate) as usize
+}
+
+/// The first sample mixed to read from `from` on, through a limiter of
+/// `cell`s if any.
+fn needed_from(cell: Option<u64>, from: u64) -> u64 {
+    cell.map_or(from, |cell| {
+        (from / cell).saturating_sub(REACH.0 as u64) * cell
+    })
+}
+
+/// The sample up to which `parts` can be read from `from` on, through a
+/// limiter of `cell`s if any, before one needs a sound not rendered yet;
+/// the highest number where none does.
+fn readable(parts: &[Placed], cell: Option<u64>, from: u64) -> u64 {
+    let from = needed_from(cell, from);
+    let missing = parts
+        .iter()
+        .filter_map(|part| part.soonest(from, |slot| !slot.is_rendered()))
+        .map(|(at, _)| at)
+        .min();
+    match (missing, cell) {
+        (None, _) => u64::MAX,
+        (Some(at), None) => at,
+        (Some(at), Some(cell)) => (at / cell + 1).saturating_sub(REACH.1 as u64) * cell,
     }
 }
