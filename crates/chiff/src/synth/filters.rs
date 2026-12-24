@@ -49,6 +49,23 @@ pub(crate) fn resonator(hz: f64, bandwidth: f64, sample_rate: u32, peak: Option<
     }
 }
 
+/// A hill (or, below 1, a dip) in the response around `hz`: a gain of
+/// `peak` there, falling back to 1 on both sides, the faster the higher
+/// `quality`.
+pub(crate) fn peaking(hz: f64, peak: f64, quality: f64, sample_rate: u32) -> Biquad {
+    let w = 2.0 * PI * hz / f64::from(sample_rate);
+    let alpha = math::sin(w) / (2.0 * quality);
+    let root = math::sqrt(peak);
+    let (cos, a0) = (math::cos(w), 1.0 + alpha / root);
+    Biquad {
+        b0: (1.0 + alpha * root) / a0,
+        b1: -2.0 * cos / a0,
+        b2: (1.0 - alpha * root) / a0,
+        a1: -2.0 * cos / a0,
+        a2: (1.0 - alpha / root) / a0,
+    }
+}
+
 /// One-pole low-pass at `cutoff` Hz.
 pub(crate) fn one_pole_low_pass(cutoff: f64, sample_rate: u32) -> Biquad {
     let k = 1.0 - math::exp(-2.0 * PI * cutoff / f64::from(sample_rate));

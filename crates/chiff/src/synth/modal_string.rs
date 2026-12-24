@@ -2,7 +2,7 @@
 
 use core::f64::consts::{LN_2, PI};
 
-use super::filters::{Biquad, butterworth, filter_all_in_place, magnitude_at};
+use super::filters::{Biquad, butterworth, filter_all_in_place, magnitude_at, peaking};
 use crate::math;
 
 /// Seconds over which the pitch of a note is judged.
@@ -330,21 +330,32 @@ pub(crate) fn retune_below(
     -sharpness_cents(strings, &heard, sample_rate)
 }
 
-/// A body without resonances of its own: a second-order high-pass at `lowest` Hz and low-pass at
-/// `highest` Hz shaping what it radiates.
+/// A broad hill in what a body radiates: `gain` times as much at `hz`, the
+/// narrower the higher `quality`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Hill {
+    pub(crate) hz: f64,
+    pub(crate) gain: f64,
+    pub(crate) quality: f64,
+}
+
+/// A body shaping what it radiates by a second-order high-pass at `lowest`
+/// Hz, a low-pass at `highest` Hz and, if given, a [`Hill`].
 pub(crate) struct Body {
     sample_rate: u32,
-    filters: [Biquad; 2],
+    filters: Vec<Biquad>,
 }
 
 impl Body {
-    pub(crate) fn new(sample_rate: u32, lowest: f64, highest: f64) -> Body {
+    pub(crate) fn new(sample_rate: u32, lowest: f64, highest: f64, hill: Option<Hill>) -> Body {
+        let mut filters = vec![
+            butterworth(lowest, sample_rate, true),
+            butterworth(highest, sample_rate, false),
+        ];
+        filters.extend(hill.map(|h| peaking(h.hz, h.gain, h.quality, sample_rate)));
         Body {
             sample_rate,
-            filters: [
-                butterworth(lowest, sample_rate, true),
-                butterworth(highest, sample_rate, false),
-            ],
+            filters,
         }
     }
 

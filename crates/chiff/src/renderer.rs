@@ -246,9 +246,10 @@ impl Renderer {
                     let key = piano_key(instrument, note);
                     Ok(key.render(note.length, self.sample_rate, &mut self.scratch, out))
                 }
-                Instrument::Harp(_) => {
+                Instrument::Harp(ref instrument) => {
                     self.check_note(note)?;
                     Ok(harp::render_note(
+                        instrument,
                         note.hz,
                         note.length,
                         self.sample_rate,
@@ -364,13 +365,12 @@ impl Renderer {
                 _ => Err(unsupported(&run.instrument, Capability::Run)),
             },
             Sound::Chord(chord) => match chord.instrument {
-                Instrument::Harp(_) => {
+                Instrument::Harp(ref instrument) => {
                     let starts = self.check_chord(chord)?;
                     Ok(harp::render_chord(
-                        &chord.hz,
+                        instrument,
+                        chord,
                         &starts,
-                        chord.accent.as_ref().map(|a| (a.index, a.boost_db)),
-                        chord.length,
                         self.sample_rate,
                         &mut self.scratch,
                         out,
@@ -627,7 +627,7 @@ impl Renderer {
             Instrument::Piano(_) => below(piano::pitch_limit(self.sample_rate)),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
-            Instrument::Harp(_) => harp::renders(hz, self.sample_rate),
+            Instrument::Harp(harp) => harp::renders(harp, hz, self.sample_rate),
             // From 1 Hz, with its first string's first partial below 0.45
             // of the sample rate.
             Instrument::Harpsichord(_) => harpsichord::renders(hz, self.sample_rate),

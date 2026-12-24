@@ -10,8 +10,8 @@
 
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
-    Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PianoKind,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, Hit, Instrument,
+    Join, Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PianoKind,
     PianoPedal, PlainTone, Registration, Run, Singer, Sound, Spread, Step, Strength, Voice,
     VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
 };
@@ -213,7 +213,7 @@ enum SpreadJson {
 enum InstrumentJson {
     PlainTone(Empty),
     Piano(PianoJson),
-    Harp(Empty),
+    Harp(HarpJson),
     Harpsichord(Empty),
     Guitar(GuitarJson),
     Flute(FluteJson),
@@ -227,6 +227,21 @@ enum InstrumentJson {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HarpJson {
+    #[serde(default)]
+    kind: HarpKindJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum HarpKindJson {
+    #[default]
+    Concert,
+    Folk,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -611,7 +626,10 @@ impl From<InstrumentJson> for Instrument {
                 };
                 Instrument::Piano(Piano::default().kind(kind).pedal(pedal))
             }
-            InstrumentJson::Harp(Empty {}) => Instrument::Harp(Harp::default()),
+            InstrumentJson::Harp(harp) => Instrument::Harp(Harp::default().kind(match harp.kind {
+                HarpKindJson::Concert => HarpKind::Concert,
+                HarpKindJson::Folk => HarpKind::Folk,
+            })),
             InstrumentJson::Harpsichord(Empty {}) => {
                 Instrument::Harpsichord(Harpsichord::default())
             }
@@ -904,6 +922,10 @@ mod tests {
                         .kind(PianoKind::Upright)
                         .pedal(PianoPedal::Down),
                 )),
+            ),
+            (
+                r#"{"note": {"instrument": {"harp": {"kind": "folk"}}, "hz": 440, "length": 1}}"#,
+                note(Instrument::Harp(Harp::default().kind(HarpKind::Folk))),
             ),
             (
                 r#"{"note": {"instrument": {"harpsichord": {}}, "hz": 440, "length": 1}}"#,
