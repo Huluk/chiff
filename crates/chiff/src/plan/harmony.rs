@@ -14,7 +14,7 @@ use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote, SlurJoin};
-use crate::time::{Micros, samples_for};
+use crate::time::{Micros, signed_sample_at};
 
 /// Longest time from the start of one note to the next for the two to
 /// start together, in written time (Tontreffer's `chordSpread`).
@@ -233,7 +233,7 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
         Micros(end.0.saturating_add(release(kind).0))
     };
     let length = faded.map_or(sounds, |faded| sounds.min(faded));
-    rules.placed(&sounding, samples_for(length, setting.rate))
+    rules.placed(&sounding, signed_sample_at(length, setting.rate))
 }
 
 /// The articulation of an instrument of tongued and slurred notes.
@@ -407,7 +407,9 @@ impl Rules<'_> {
         let spread = self.spread.0;
         let low = starts.partition_point(|&s| s.0 < end.0 - spread || s <= n.start);
         match starts.get(low) {
-            Some(&next) if next.0 <= end.0 + spread => Micros(next.max(end).0 + release.0),
+            Some(&next) if next.0 <= end.0.saturating_add(spread) => {
+                Micros(next.max(end).0.saturating_add(release.0))
+            }
             _ => end,
         }
     }
@@ -720,7 +722,7 @@ impl Rules<'_> {
     /// (Tontreffer's `_notesMixer`).
     fn placed(&self, sounding: &[Sounding], total: i64) -> Vec<Placed> {
         let rate = self.setting.rate;
-        let samples = |time: Micros| samples_for(time, rate);
+        let samples = |time: Micros| signed_sample_at(time, rate);
         // Each pitch, seed, emphasis and attack and how long it sounds at most.
         let mut longest: Vec<((Id, u64, u64, u64), Micros)> = Vec::new();
         // 0 and −0 are one emphasis.

@@ -259,6 +259,7 @@ pub(crate) fn place_of(error: &Error) -> ChiffErrorPlace {
         Error::InvalidPitch { at, .. }
         | Error::InvalidLength { at, .. }
         | Error::InvalidOnset { at, .. }
+        | Error::InvalidEmphasis { at }
         | Error::InvalidSpread { at }
         | Error::InvalidVowel { at }
         | Error::InvalidKey { at, .. }
@@ -955,6 +956,12 @@ mod tests {
                 CHIFF_ERROR_INVALID_GAIN,
                 "invalid gain 49",
                 (1, none),
+            ),
+            (
+                note(r#", "emphasis": 2"#),
+                crate::CHIFF_ERROR_INVALID_EMPHASIS,
+                "emphasis",
+                (1, 1),
             ),
             (
                 note(r#", "weight": 2"#),

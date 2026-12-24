@@ -321,5 +321,14 @@ pub fn cases() -> Vec<Case> {
         let sound = Sound::Note(note(instrument.clone(), midi, 20_000));
         cases.push(at(22_050, case(format!("{name}-long"), sound)));
     }
+
+    // Rates below twice what a body or a jack sounds up to.
+    for rate in [8_000, 11_025] {
+        let sound = Sound::Note(note(folk_harp.clone(), 60, 800));
+        cases.push(at(rate, case(format!("folk-harp-60-at-{rate}"), sound)));
+        let sound = Sound::Release(note(harpsichord.clone(), 60, 800));
+        let name = format!("harpsichord-60-release-at-{rate}");
+        cases.push(at(rate, case(name, sound)));
+    }
     cases
 }

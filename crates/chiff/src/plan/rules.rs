@@ -435,14 +435,13 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         // A note held into the longest clip's coda sounds to the clip's
         // end, faded by its coda alone.
         let capped = held.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
-        let mut count = if capped {
-            u64::MAX
-        } else {
-            sample_at(Micros(s.start.0.saturating_add(held.0)), rate) - at
-        };
+        let written = sample_at(Micros(s.start.0.saturating_add(held.0)), rate) - at;
+        let mut count = if capped { u64::MAX } else { written };
         if let Some((end, _)) = cut {
             count = count.min(end - at);
         }
+        // Its key is let go at its end even where it sounds past it.
+        let let_go = usize::try_from(count.min(written)).unwrap_or(usize::MAX);
         let clip = Clip::new(with_length(s.sound, render_length(kind, held)), rate);
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         let fade_out = if capped {
@@ -453,7 +452,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed.push(Placed {
             clip,
             then: None,
-            let_go: s.key.map(|key| LetGo { key, held: count }),
+            let_go: s.key.map(|key| LetGo { key, held: let_go }),
             placement: Placement {
                 clip: 0,
                 at,

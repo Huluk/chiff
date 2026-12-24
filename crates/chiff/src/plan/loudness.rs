@@ -1,5 +1,7 @@
 //! How loud a plan is, estimated without rendering it.
 
+use std::collections::BTreeMap;
+
 use crate::instrument::{GuitarKind, Instrument, PianoPedal, claves, metronome};
 use crate::math;
 use crate::math::note_of;
@@ -127,7 +129,8 @@ pub(super) fn of(plan: &Plan) -> f64 {
     let rate = f64::from(plan.sample_rate());
     let step = u64::from(plan.sample_rate()) / 10;
     let courses: Vec<Course> = plan.clips().iter().map(|c| Course::of(c.sound())).collect();
-    let mut steps = vec![0.0; (plan.samples().div_ceil(step) as usize).max(4)];
+    // Only the steps that sound: a plan may start at any time.
+    let mut steps: BTreeMap<u64, f64> = BTreeMap::new();
     for p in plan.placements().iter().filter(|p| !p.release) {
         let skip = match p.skip {
             Skip::At(at) | Skip::RisingFrom { from: at, .. } => at as u64,
@@ -143,15 +146,18 @@ pub(super) fn of(plan: &Plan) -> f64 {
             });
             let level = p.gain * level_at(p, (middle - p.at) as usize) * faded;
             let seconds = |at: u64| (at - p.at + skip) as f64 / rate;
-            steps[(from / step) as usize] +=
+            *steps.entry(from / step).or_default() +=
                 courses[p.clip].energy(seconds(from), seconds(to)) * level * level;
             from = to;
         }
     }
     let sounding = plan.samples().min(4 * step) as f64 / rate;
     let loudest = steps
-        .windows(4)
-        .map(|w| w.iter().sum::<f64>())
+        .keys()
+        .map(|&last| {
+            let window = steps.range(last.saturating_sub(3)..=last);
+            window.map(|(_, energy)| energy).sum::<f64>()
+        })
         .fold(0.0, math::max);
     if loudest > 0.0 {
         lufs(loudest / sounding)
@@ -226,6 +232,22 @@ mod tests {
                 assert!((got - measured(&session, &track)).abs() < 1.0);
             }
         }
+    }
+
+    #[test]
+    fn is_the_same_wherever_the_track_starts() {
+        let session = Session::new(48_000).unwrap();
+        let loudness = |start: i64| {
+            let note = |key, at| {
+                let start = Micros(start + at);
+                Event::Note(TrackNote::new(Pitch::Key(key), start, Micros(400_000)))
+            };
+            let notes = vec![note(60, 0), note(64, 400_000), note(60, 2_000_000)];
+            let track = Track::new(Instrument::Harp(Harp::default()), Style::Melody, notes);
+            session.plan(&track).unwrap().loudness()
+        };
+        // Microseconds since 1970: no memory is taken for the time before.
+        assert_eq!(loudness(1_766_000_000_000_000), loudness(0));
     }
 
     #[test]

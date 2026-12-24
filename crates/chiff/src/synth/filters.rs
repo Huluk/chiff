@@ -15,8 +15,19 @@ pub(crate) struct Biquad {
 }
 
 /// Second-order Butterworth high-pass or low-pass at `cutoff` Hz, by the
-/// bilinear transform.
+/// bilinear transform. Above half the rate, where the transform would give
+/// a filter that rings up without end, the low-pass lets all through and
+/// the high-pass nothing.
 pub(crate) fn butterworth(cutoff: f64, sample_rate: u32, high_pass: bool) -> Biquad {
+    if 2.0 * cutoff > f64::from(sample_rate) {
+        return Biquad {
+            b0: if high_pass { 0.0 } else { 1.0 },
+            b1: 0.0,
+            b2: 0.0,
+            a1: 0.0,
+            a2: 0.0,
+        };
+    }
     let w = 2.0 * PI * cutoff / f64::from(sample_rate);
     let alpha = math::sin(w) / SQRT_2;
     let (cos, a0) = (math::cos(w), 1.0 + alpha);
@@ -180,6 +191,17 @@ pub(crate) fn filter_on(filter: Biquad, state: &mut [f64; 4], values: &mut [f64]
 mod tests {
     use super::*;
     use core::f64::consts::FRAC_1_SQRT_2;
+
+    #[test]
+    fn passes_all_or_nothing_at_a_cutoff_above_half_the_rate() {
+        let through = |high_pass| {
+            let mut values = [1.0, -0.5, 0.25];
+            filter_in_place(butterworth(6500.0, 11_025, high_pass), &mut values);
+            values
+        };
+        assert_eq!(through(false), [1.0, -0.5, 0.25]);
+        assert_eq!(through(true), [0.0; 3]);
+    }
 
     #[test]
     fn passes_and_stops_as_butterworth() {

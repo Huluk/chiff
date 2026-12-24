@@ -321,8 +321,8 @@ fn rings_on(kind: InstrumentKind) -> bool {
 /// Tontreffer's `SequenceRequest` plays it: held to where the next starts,
 /// on an instrument of several notes at once [`LEGATO_OVERLAP`] past it
 /// and through a rest up to the next; before a repeat of its pitch
-/// stopping [`REPEAT_GAP`] early, right before it a quarter of its
-/// length where that is at most twice the gap; faded out by its release
+/// stopping [`REPEAT_GAP`] early, or a quarter of the time between the two
+/// starts where that is at most twice the gap; faded out by its release
 /// where it stops, at `ends` at the latest.
 fn one_by_one(
     instrument: &Instrument,
@@ -337,25 +337,17 @@ fn one_by_one(
     let several = rings_on(kind);
     let overlap = if several { LEGATO_OVERLAP.0 } else { 0 };
     let end = note.end();
-    let gap = if note.length.0 > 2 * REPEAT_GAP.0 {
-        REPEAT_GAP.0
-    } else {
-        note.length.0 / 4
-    };
     let stops = match notes.get(k + 1) {
         None => end,
         Some(next) => {
             let repeat = next.hz.to_bits() == note.hz.to_bits();
-            if next.start == end {
-                if repeat {
-                    Micros(end.0 - gap)
-                } else {
-                    Micros(end.0.saturating_add(overlap))
-                }
-            } else if !several {
+            let apart = next.start.0 - note.start.0;
+            if next.start != end && !several {
                 end
-            } else if repeat {
+            } else if repeat && apart > 2 * REPEAT_GAP.0 {
                 Micros(next.start.0 - REPEAT_GAP.0)
+            } else if repeat {
+                Micros(next.start.0 - apart / 4)
             } else {
                 Micros(next.start.0.saturating_add(overlap))
             }
