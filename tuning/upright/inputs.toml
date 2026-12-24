@@ -13,43 +13,43 @@ date = "2026-12-24"
 why = "the Yamaha is recorded without its lowest partials, some 20 dB below the others: chiff follows the other two there"
 
 [tolerance.strong_db]
-value = 8.0
+value = 8.5
 by = "claude"
 date = "2026-12-24"
-why = "the emphasis is the grand's"
+why = "chiff's emphasis of 1 is a note 11 dB louder; the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
 
 [tolerance."strong_db.mid.2800"]
-value = 14.0
+value = 11.0
 by = "claude"
 date = "2026-12-24"
-why = "as above; the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
+why = "the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
 
 [tolerance."strong_db.mid.5600"]
-value = 14.0
+value = 11.0
 by = "claude"
 date = "2026-12-24"
-why = "as above; the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
+why = "the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
 
 [tolerance."strong_db.high.5600"]
-value = 14.0
+value = 11.0
 by = "claude"
 date = "2026-12-24"
-why = "as above; the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
+why = "the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
 
 [tolerance.gentle_db]
-value = 16.0
+value = 6.0
 by = "claude"
 date = "2026-12-24"
-why = "the emphasis is the grand's, 1.6 times as far as recorded"
+why = "the three uprights differ by more"
 
 [tolerance."gentle_db.low.5600"]
-value = 43.0
+value = 55.0
 by = "claude"
 date = "2026-12-24"
 why = "the softest recordings sink into their noise there"
 
 [tolerance."gentle_db.mid.5600"]
-value = 43.0
+value = 8.0
 by = "claude"
 date = "2026-12-24"
 why = "the softest recordings sink into their noise there"

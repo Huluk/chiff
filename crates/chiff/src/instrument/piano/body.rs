@@ -26,12 +26,12 @@ const RESONATORS: u32 = 120;
 ///
 /// Struck harder than mezzo-forte it is there sooner still: it starts louder,
 /// and above [`AT_ONCE`] Hz nearly in full, as the first milliseconds of the
-/// four grands' fortissimo do. What the strike moves in the soundboard is
-/// heard with it.
-pub(super) fn swell(sound: &mut [f64], frequency: f64, emphasis: f64, rate: u32) {
+/// four grands' fortissimo do, as far as `at_once` says. What the strike moves
+/// in the soundboard is heard with it.
+pub(super) fn swell(sound: &mut [f64], frequency: f64, emphasis: f64, at_once: f64, rate: u32) {
     let time = duration_at(SWELLS, frequency);
     let time = Micros((time.0 as f64 * math::pow(2.0, -SOONER * emphasis)).round() as i64);
-    let hard = math::max(emphasis, 0.0);
+    let hard = at_once * math::max(emphasis, 0.0);
     let from = SWELL_FROM + (HARD_FROM - SWELL_FROM) * hard;
     if hard == 0.0 {
         return swell_in(sound, rate, time, from, None);
@@ -85,15 +85,10 @@ const DIFFUSERS: u32 = 24;
 const DIFFUSIONS: &Curve = &[(28, 5.0), (36, 4.0), (48, 2.0), (60, 0.7)];
 
 /// How far the knock of the note at `hz` lies below it, in dB: the harder it
-/// is struck, the louder the knock.
+/// is struck, the louder the knock, if it follows the emphasis.
 pub(super) fn knock_level(kind: &Kind, hz: f64, emphasis: f64) -> f64 {
-    curve_at(kind.knocks, hz) - LOUDER * emphasis
+    curve_at(kind.knocks, hz) - kind.louder * emphasis
 }
-
-/// How much louder the knock is against the note per unit of emphasis, in dB.
-/// Recorded, that part of the knock keeps its place below the note at any
-/// strength; as that was barely heard, it is louder here.
-const LOUDER: f64 = 4.0;
 
 /// By how many octaves the swell is shorter per unit of emphasis.
 const SOONER: f64 = 0.6;
@@ -119,10 +114,6 @@ pub(super) fn hit(board: &Soundboard, contact: f64, rate: u32) -> Vec<f64> {
 /// In ms.
 const HIT_FADE: f64 = 35.0;
 const HIT_LENGTH: f64 = 300.0;
-
-/// How far the hit lies below the note in dB at an emphasis of 1, its first
-/// 30 ms against the note's first 0.3 s, near the four grands' fortissimo.
-pub(super) const HITS: &Curve = &[(36, 12.0), (60, 9.0), (84, 10.0)];
 
 /// Second-order all-pass at `hz` with quality `q`: every frequency
 /// passes at full level, those near `hz` delayed by about 2 `q` / (π

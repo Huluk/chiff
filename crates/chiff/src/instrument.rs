@@ -107,10 +107,10 @@ pub enum Capability {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PlainTone {}
 
-/// The piano, by default a grand, or an upright. A note is held for its length, the key down, and ends
-/// there: its dampers fall 160 ms before (keys above D♯6 have none: they fade
-/// out instead), and nothing rings on past it. The seed varies the knock of
-/// its action.
+/// The piano, by default a grand, or an upright. A note is held for its
+/// length, the key down, and ends there: its dampers fall 160 ms before (keys
+/// above D♯6 have none: they fade out instead), and nothing rings on past it.
+/// The seed varies the knock of its action.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Piano {
@@ -135,7 +135,8 @@ pub enum PianoKind {
     #[default]
     Grand,
     /// Shorter strings, those of the bass stiffer: less depth and a duller
-    /// bass and middle, its overtones gone sooner, and more of a wooden knock.
+    /// bass and middle, its overtones gone sooner, and a wooden case that rings
+    /// along with every strike.
     Upright,
 }
 
