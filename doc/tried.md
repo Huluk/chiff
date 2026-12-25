@@ -11,6 +11,7 @@ models of then. The recordings named here are in the
 - [Voice: the fit to singers](#voice-the-fit-to-singers)
 - [Voices together](#voices-together)
 - [Harp](#harp)
+- [Flute](#flute)
 - [Clarinet: slurs](#clarinet-slurs)
 - [Organ](#organ)
 
@@ -195,6 +196,13 @@ The concert harp, fitted to VCSL's (CC0).
   spreading over half a period (dips deeper again).
 - **Decays** of high notes are fitted over the first 0.8 s. Over 1.5 s the
   upper partials had sunk into the noise, and the top rang shrill.
+
+## Flute
+
+- **Breath** as broadband noise sounded like a layer of its own; as tonal
+  breath in narrow bands around the overtones it was set aside too.
+- **Overtones that set in late** come sooner below C3, where no flute
+  plays: a fundamental alone for 45 ms misled a pitch detector at C2.
 
 ## Clarinet: slurs
 
