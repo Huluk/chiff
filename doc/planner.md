@@ -83,6 +83,12 @@ A `Track` is one performer's events (`TrackNote`s, `TrackChord`s and
 This version plans five:
 
 - `Style::Single`: one note or chord on its own (no event: silence).
+  A note alone on the flute or the clarinet is planned as a melody of
+  that note, so under `Join::Auto` it starts as a phrase does: tongued
+  where it is short against the instrument's attack
+  ([tonguing](articulation.md#tonguing-under-auto)), or a tap of 150 ms
+  would end before the flute has spoken. `Join::Onset(Onset::Natural)`
+  keeps the instrument's own attack.
   A chord sounds as level 1 plays it where the instrument has chords (the
   harp, the guitar, the piano, the harpsichord, the organ): one clip, as
   loud as one note. On the plain tone, the flute and the clarinet it is

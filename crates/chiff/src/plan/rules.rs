@@ -103,6 +103,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         voice::check(sung)?;
     }
     let lined = track.style == Style::Melody;
+    // A note alone on a wind starts as a phrase of a melody does: tongued
+    // where it is short against its attack, or it would hardly be heard.
+    let alone = track.style == Style::Single && instrument.supports(Capability::Tongued);
     let harmonic = matches!(track.style, Style::Harmony(_));
     let factor = track.tempo_factor;
     if harmonic && (!factor.is_finite() || factor <= 0.0) {
@@ -200,7 +203,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     });
                     continue;
                 }
-                if lined {
+                if lined || (alone && note.join == Join::Auto) {
                     melody.push(MelodyEvent {
                         at,
                         hz,
@@ -362,7 +365,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed = harmony::plan(&voiced, &setting);
         placed.sort_by_key(|p| p.placement.at);
     }
-    if lined {
+    if lined || alone {
         let notes = match instrument {
             Instrument::Voice(voice) => {
                 melody::sung(voice, &melody, closing.0 > 0, track_gain, rate)?
