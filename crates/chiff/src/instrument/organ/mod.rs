@@ -10,7 +10,7 @@ use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::synth::additive::{Envelopes, FastFlutter, Tone, smooth_noise, synthesize_tone};
 use crate::synth::curve::harmonic_curve_at;
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::{Micros, samples_for};
 
 pub(crate) mod data;
@@ -355,10 +355,11 @@ pub(crate) fn render_note(
     let rate_hz = f64::from(rate);
     let note = seed_of(frequency);
     let noted = seed_for(note, seed);
-    let samples = samples_for(length, rate);
-    let count = samples as usize;
+    let count = samples_for(length, rate) as usize;
     let step = samples_for(SPEECH_STEP, rate) as usize;
-    let points = count / step + 2;
+    // Its level is worked out over the reference, however short it is.
+    let reference = samples_for(LEVEL_REFERENCE, rate) as usize;
+    let points = count.max(reference) / step + 3;
     let mut harmonics = Vec::new();
     let mut ratios = Vec::new();
     let mut phases = Vec::new();
@@ -472,7 +473,6 @@ pub(crate) fn render_note(
         &chiffs,
         lowest,
         pipes::CHIFF_LEVEL,
-        samples - samples_for(RELEASE, rate),
         rate,
         seed_for(29, noted),
     );
@@ -496,9 +496,10 @@ pub(crate) fn render_note(
     tone.ratios = Some(&ratios);
     tone.added = added.as_deref();
     tone.seed = seed;
+    tone.reference = Some(LEVEL_REFERENCE);
+    tone.at_note_loudness = true;
     let start = out.len();
     synthesize_tone(&tone, &mut scratch.values, out);
-    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }
 

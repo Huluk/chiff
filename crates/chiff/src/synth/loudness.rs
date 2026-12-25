@@ -1,6 +1,6 @@
 //! Loudness after ITU-R BS.1770.
 
-use super::filters::{Biquad, filter_on};
+use super::filters::{Biquad, filter_on, magnitude_at};
 use crate::math;
 use crate::signal::{amplitude_db, from_db, peak_of, power_db};
 use crate::time::Micros;
@@ -108,6 +108,26 @@ pub(crate) fn lufs(mean_square: f64) -> f64 {
 /// The mean square of a K-weighted signal of `lufs`.
 pub(crate) fn mean_square_of(lufs: f64) -> f64 {
     10f64.powf((lufs + 0.691) / 10.0)
+}
+
+/// By what factor K-weighting raises the power of a partial at `hz`.
+pub(crate) fn weight_at(hz: f64, rate: u32) -> f64 {
+    k_weighting(rate)
+        .iter()
+        .map(|&filter| magnitude_at(filter, hz, rate).powi(2))
+        .product()
+}
+
+/// The loudness in LUFS of the loudest 400 ms of a sound of K-weighted
+/// `powers`, taken `rate` times a second.
+pub(crate) fn loudest_of_powers(powers: &[f64], rate: f64) -> f64 {
+    let step = (0.1 * rate).round() as usize;
+    let slices: Vec<f64> = powers.chunks_exact(step).map(|s| s.iter().sum()).collect();
+    let loudest = slices
+        .windows(4)
+        .map(|block| block.iter().sum())
+        .fold(0.0, math::max);
+    lufs(loudest / (4 * step) as f64)
 }
 
 /// [`loudest_of`] of `x`, already weighted.

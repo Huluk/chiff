@@ -231,9 +231,8 @@ fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
 
 /// A melody of the organ by the rules of its runs (`organ::run::plan`),
 /// its downbeats late, its weak beats held short where articulated:
-/// each pitch, written key and seed one clip, rendered as long as the runs
-/// render it (1.5 s, a longer one in whole seconds, as long as its longest
-/// note sounds up to `ends`); each note placed as the runs place it,
+/// each pitch, written key and seed one clip, rendered as long as its
+/// longest note sounds up to `ends`; each note placed as the runs place it,
 /// cut where it stops and faded out there over the time a pipe speaks on
 /// (`RINGS_ON` of `organ::run`), over `closing` after its end where none
 /// follows on it.
@@ -471,10 +470,7 @@ fn winds(
         .map(|layer| {
             let note = |length| Note::new(instrument.clone(), layer.hz, length).seed(layer.seed);
             if layer.share == 1.0 {
-                let length = match kind {
-                    InstrumentKind::Clarinet => run::own_length(articulation, layer.sounds),
-                    _ => render_length(kind, layer.sounds),
-                };
+                let length = render_length(kind, layer.sounds);
                 Clip::new(Sound::Note(note(length)), rate)
             } else {
                 let length = run::tongued_length(articulation);

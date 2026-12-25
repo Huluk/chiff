@@ -24,8 +24,7 @@ use super::{RELEASE, attack_at, render_note};
 /// than 120 ms is slurred, by a crossfade fitted to the slurred pairs of
 /// the ChoraleBricks chorales and the URMP pieces (CC0): 20 ms out, 30 in
 /// and 20 shared below A4, 50, 40 and 40 from A4, where the clarion
-/// register begins. A note of its own attack is rendered 1.5 s long at
-/// least, Tontreffer's default note length.
+/// register begins.
 const ARTICULATION: &Articulation = &Articulation {
     tongued_shares: &[0.4],
     phrase_shares: &[0.4, 0.63, 1.0],
@@ -36,7 +35,6 @@ const ARTICULATION: &Articulation = &Articulation {
         (Key::Cm1, Micros(20_000), Micros(30_000), Micros(20_000)),
         (Key::A4, Micros(50_000), Micros(40_000), Micros(40_000)),
     ],
-    shortest_layer: Micros(1_500_000),
 };
 
 /// The bass clarinet's: the B♭ clarinet's crossfades from A3 instead of A4,

@@ -74,7 +74,7 @@ impl Clip {
         }
     }
 
-    /// What its samples depend on, its length aside but on the organ.
+    /// What its samples depend on, its length aside but on the voice.
     pub fn id(&self) -> &ClipId {
         &self.id
     }
@@ -145,7 +145,7 @@ impl Clip {
 }
 
 /// What a clip's samples depend on, and nothing else, but its length
-/// (on the organ and the voice, whose every sample depends on its length,
+/// (on the voice, whose every sample depends on its length,
 /// its length too; for a release, how long its note was held) and, on the organ, its
 /// data: for the same data given to one
 /// session, equal ids give equal samples, bit for bit, within one chiff
@@ -182,9 +182,9 @@ impl ClipId {
     /// options, its revision, the rate, the kind of sound, the Hz's bits,
     /// how long a note let go was held, a note's tongued onset (none at a
     /// fraction of 1, as `Natural`) and whether it is the start alone, an organ note's key (clamped to the
-    /// compass, as the organ reads it) and length, a chord's accent,
+    /// compass, as the organ reads it), a chord's accent,
     /// direction and spread, the emphasis of a note or of each of a chord's
-    /// where any is not 0, on the organ its keys and length, let go how
+    /// where any is not 0, on the organ its keys, let go how
     /// many samples it was held, a hit's strength, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
@@ -206,12 +206,11 @@ impl ClipId {
                 if part == Part::Start {
                     id.push_str("-start");
                 }
-                if instrument.kind() == InstrumentKind::Organ {
-                    if let Some(key) = note.key {
-                        let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
-                        let _ = write!(id, "-k{}", key.clamp(low, high));
-                    }
-                    let _ = write!(id, "-l{}", note.length.0);
+                if instrument.kind() == InstrumentKind::Organ
+                    && let Some(key) = note.key
+                {
+                    let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
+                    let _ = write!(id, "-k{}", key.clamp(low, high));
                 }
                 if instrument.kind() == InstrumentKind::Voice {
                     let _ = write!(id, "-l{}", note.length.0);
@@ -270,7 +269,6 @@ impl ClipId {
                         let mark = if i == 0 { "-k" } else { "_" };
                         let _ = write!(id, "{mark}{}", (*key).clamp(low, high));
                     }
-                    let _ = write!(id, "-l{}", chord.length.0);
                 }
                 chord.seed
             }

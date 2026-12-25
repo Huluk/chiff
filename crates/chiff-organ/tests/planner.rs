@@ -238,29 +238,41 @@ fn plans_a_melody_as_its_run() {
     }
 }
 
+/// Clips of one id are one sound, up to where the shorter fades out,
+/// however short.
 #[test]
-fn renders_a_note_cut_by_the_fade_out_for_its_cut_length() {
+fn begins_a_longer_clip_as_a_shorter_one() {
     let session = session(44_100, 440.0);
-    let note = Event::Note(TrackNote::new(Pitch::Key(60), Micros(0), ms(4000)));
-    let track = Track::new(
-        organ(Registration::SOFT, OrganTouch::Legato),
-        Style::Single,
-        vec![note],
-    )
-    .note_end(NoteEnd::Fade);
     let mut renderer = session.renderer();
-    let mut clip = |track: &Track| {
-        let plan = session.plan(track).unwrap();
+    let mut clip = |stops, keys: &[u8], length| {
+        let organ = organ(stops, OrganTouch::Legato);
+        let pitches: Vec<Pitch> = keys.iter().map(|&key| Pitch::Key(key)).collect();
+        let event = match pitches[..] {
+            [pitch] => Event::Note(TrackNote::new(pitch, Micros(0), ms(length))),
+            _ => Event::Chord(TrackChord::new(pitches, Micros(0), ms(length))),
+        };
+        let track = Track::new(organ, Style::Single, vec![event]).note_end(NoteEnd::Fade);
+        let plan = session.plan(&track).unwrap();
         let clip = &plan.clips()[0];
         let samples = renderer.render_clip(clip).unwrap().samples;
-        (clip.id().as_str().to_owned(), samples)
+        (clip.id().clone(), samples)
     };
-    let (whole_id, whole) = clip(&track);
-    let (cut_id, cut) = clip(&track.clone().fade_out_at(Micros(0)));
-    assert!(whole_id.contains("-l4000000"), "{whole_id}");
-    assert!(cut_id.contains("-l2000000"), "{cut_id}");
-    assert!(cut.len() < whole.len());
-    assert_ne!(cut[..], whole[..cut.len()]);
+    for stops in [
+        Registration::LIGHT,
+        Registration::PLENUM,
+        Registration::TRUMPET,
+    ] {
+        for keys in [&[36][..], &[60], &[84], &[60, 64, 67]] {
+            let (id, long) = clip(stops, keys, 4000);
+            for length in [20, 150, 600, 1480, 2100] {
+                let (short_id, short) = clip(stops, keys, length);
+                assert_eq!(short_id, id);
+                assert!(short.len() < long.len());
+                let held = short.len() - 44_100 * 80 / 1000;
+                assert!(short[..held] == long[..held], "{id} {length}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -277,15 +289,14 @@ fn plays_each_note_on_its_written_key() {
         .unwrap();
     let mut renderer = session.renderer();
     let clip = renderer.render_clip(&plan.clips()[0]).unwrap().samples;
-    // Level 1 cuts a note of 1.3 s from the same render as the clip's.
     let mut note = |key: Option<u8>| {
-        let note = Note::new(bright.clone(), hz, ms(1300));
+        let note = Note::new(bright.clone(), hz, ms(400));
         let note = key.map_or(note.clone(), |key| note.key(key));
         let note = renderer.render(&Sound::Note(note)).unwrap();
         note.samples[..note.held].to_vec()
     };
     let held = note(Some(73));
-    assert!(plan.clips()[0].id().as_str().contains("-k73-l1500000-"));
+    assert!(plan.clips()[0].id().as_str().contains("-k73-"));
     assert_eq!(clip[..held.len()], held);
     assert_ne!(clip[..held.len()], note(None));
 }
@@ -691,7 +702,9 @@ fn plays_a_chord_as_its_notes_on_their_keys() {
         Micros(0),
         ms(900),
     )));
-    assert!(id.ends_with("-up-nat-k60_67_72-l1500000-s0"), "{id}");
+    assert!(id.ends_with("-up-nat-k60_67_72-s0"), "{id}");
+    // Up to where both fade out.
+    let chord = &chord[..chord.len() - 44_100 * 80 / 1000];
     let mut sum = vec![0.0f32; chord.len()];
     for key in keys {
         let (_, note) = rendered(Event::Note(TrackNote::new(key, Micros(0), ms(900))));
@@ -700,7 +713,7 @@ fn plays_a_chord_as_its_notes_on_their_keys() {
         }
     }
     let power = |x: &[f32]| x.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>();
-    let gain = (power(&chord) / power(&sum)).sqrt();
+    let gain = (power(chord) / power(&sum)).sqrt();
     assert!((0.3..0.9).contains(&gain), "{gain}");
     for (a, b) in chord.iter().zip(&sum) {
         assert!((f64::from(*a) - gain * f64::from(*b)).abs() < 1e-6);

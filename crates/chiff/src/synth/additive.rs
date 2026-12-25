@@ -6,7 +6,9 @@ use core::f64::consts::{LN_2, LN_10, PI, SQRT_2};
 
 use super::filters::{Biquad, butterworth};
 use super::glide::{Approach, PitchStep, frequencies_at};
-use super::loudness::{MAX_PEAK, note_loudness_gain_of};
+use super::loudness::{
+    MAX_PEAK, loudest_of_powers, note_loudness_gain, note_loudness_gain_of, weight_at,
+};
 use super::{double_rate, render_rate, rise, white_noise};
 use crate::math;
 use crate::random::{Random, seed_for, seed_of, shuffle};
@@ -145,7 +147,10 @@ pub(crate) enum Breath<'a> {
 /// is made as the start of a longer one, cut off at its end with no
 /// release and no tail, and measured as that longer one is; one shorter
 /// than its reference is made only as long as it is, its levels over the
-/// reference estimated from there.
+/// reference estimated from there. With both `reference` and `ratios`, a
+/// tone is made only as long as it is, whatever its reference: its loudness
+/// over that is worked out from the levels of its partials
+/// ([`loudest_partials`]), without what is `added`.
 ///
 /// Harmonic n starts at `phases[n - 1]`, if given, else at 0. `ratios`,
 /// if given, sets entry n of `harmonics` to sound at `ratios[n]` times
@@ -257,9 +262,15 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let measured = tone
         .reference
         .map_or(length, |reference| samples_for(reference, rate) as usize);
+    let past = measured + samples_for(PAST_REFERENCE, rate) as usize;
+    let worked_out = tone.reference.is_some() && tone.ratios.is_some();
+    debug_assert!(
+        !worked_out || (tone.at_note_loudness && gated.is_none()),
+        "worked out is the loudness of partials"
+    );
     let total = match tone.reference {
-        None => length,
-        Some(_) => length.max(measured + samples_for(PAST_REFERENCE, rate) as usize),
+        Some(_) if !worked_out => length.max(past),
+        _ => length,
     };
     debug_assert!(
         !tone.start_only || tone.reference.is_some(),
@@ -299,7 +310,11 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let step = fine
         .or(tone.envelopes.as_ref().map(|envelopes| envelopes.step))
         .unwrap_or_else(|| control_step(rate));
-    let points = total / step + 2;
+    let points = match tone.reference {
+        None => total,
+        Some(_) => total.max(past),
+    } / step
+        + 2;
     let measured_points = measured / step + 2;
     let control_rate = (f64::from(rate) / step as f64).round() as u32;
     let control_sway: Option<Vec<f64>> = sway.as_ref().map(|sway| {
@@ -366,6 +381,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             )
         })
         .collect();
+    let mut loudest_worked_out = None;
     match (&tone.fast_flutter, tone.ratios) {
         (_, Some(ratios)) => {
             let heard: Vec<f64> = audible
@@ -396,6 +412,8 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 ),
             };
             let (sines, cosines) = on_harmonics(&sines, &cosines, ratios, frequency, rate, step);
+            loudest_worked_out = worked_out
+                .then(|| loudest_partials(&sines, &cosines, frequency, rate, step, measured));
             add_quadrature_partials(
                 values,
                 rate,
@@ -531,17 +549,21 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         None => ended(core::mem::take(values), length, tone.start_only),
         Some(_) => ended(values[..length].to_vec(), length, tone.start_only),
     };
-    let measured_tone;
-    let heard = if length == measured && !tone.start_only {
-        &output
+    let gain = if let Some(loudest) = loudest_worked_out {
+        note_loudness_gain(loudest, peak_of(&output))
     } else {
-        measured_tone = ended(values[..measured].to_vec(), measured, false);
-        &measured_tone
-    };
-    let gain = if tone.at_note_loudness {
-        note_loudness_gain_of(heard, sample_rate, &mut Vec::new())
-    } else {
-        peak_gain(heard, tone.peak)
+        let measured_tone;
+        let heard = if length == measured && !tone.start_only {
+            &output
+        } else {
+            measured_tone = ended(values[..measured].to_vec(), measured, false);
+            &measured_tone
+        };
+        if tone.at_note_loudness {
+            note_loudness_gain_of(heard, sample_rate, &mut Vec::new())
+        } else {
+            peak_gain(heard, tone.peak)
+        }
     };
     let most = if tone.at_note_loudness {
         MAX_PEAK
@@ -1110,6 +1132,35 @@ fn on_harmonics(
         (0..highest).map(|h| cut(&flat_sine, h)).collect(),
         (0..highest).map(|h| cut(&flat_cosine, h)).collect(),
     )
+}
+
+/// The loudness in LUFS of the loudest 400 ms in the first `measured`
+/// samples of the partials that [`add_quadrature_partials`] adds, worked
+/// out from their powers at the control points.
+fn loudest_partials(
+    sines: &[Option<Vec<f64>>],
+    cosines: &[Option<Vec<f64>>],
+    hz: f64,
+    sample_rate: u32,
+    step: usize,
+    measured: usize,
+) -> f64 {
+    let rate = f64::from(sample_rate);
+    let mut powers = vec![0.0; measured / step];
+    for (n, (sine, cosine)) in sines.iter().zip(cosines).enumerate() {
+        let partial = (n + 1) as f64 * hz;
+        let (Some(sine), Some(cosine)) = (sine, cosine) else {
+            continue;
+        };
+        if partial >= rate / 2.0 {
+            break;
+        }
+        let weight = weight_at(partial, sample_rate) / 2.0;
+        for (power, (&s, &c)) in powers.iter_mut().zip(sine.iter().zip(cosine)) {
+            *power += weight * (s * s + c * c);
+        }
+    }
+    loudest_of_powers(&powers, rate / step as f64)
 }
 
 /// Adds partials n + 1 of `hz` given by their sine and cosine parts,
