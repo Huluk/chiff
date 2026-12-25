@@ -84,13 +84,16 @@ pub use timeline::{Loudness, Mixer, Part, Timeline};
 /// release. Items come with each instrument's recipe.
 #[cfg(feature = "tuning")]
 pub mod tuning {
-    pub use crate::instrument::piano::tuning::{
-        PIANO_KEYS, PIANO_NUMBERS, PianoTable, PianoTables, piano_note, piano_tables,
-    };
-
     /// The harp's strings, body and release.
     pub mod harp {
         pub use crate::instrument::harp::tuning::{constants, times, without_first_fall};
+    }
+
+    /// The pianos' tables.
+    pub mod piano {
+        pub use crate::instrument::piano::tuning::{
+            KEYS, NUMBERS, STRIKE, Table, Tables, note, tables,
+        };
     }
 }
 

@@ -99,6 +99,10 @@ they give.
 - The first 5 ms above 1 kHz are some 7 to 19 dB quieter than recorded at an
   emphasis of 0.
 - The Knight's treble knocks some 10 dB louder in the first 5 ms.
+- Over the first 50 ms what sounds between the partials lies within 2 dB of
+  the recordings up to 1 kHz, from G5 up to 500 Hz. Above that it is 8 to
+  21 dB quieter: the knock ends at 600 Hz. How much of the recorded sound there
+  is knock and how much the strings' abrupt start is open.
 - Against the Kawai, which it was not fitted to, the levels of chiff's upright
   lie 2.8 dB off on average, those of its grand 3.0 dB; its decay from A4 up is
   nearer than the grand's.

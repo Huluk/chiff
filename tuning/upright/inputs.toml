@@ -78,6 +78,60 @@ by = "claude"
 date = "2026-12-24"
 why = "chiff's action has no noise above 2 kHz; the recordings' is some 75 dB below the note"
 
+[tolerance.knock_db]
+value = 3.0
+by = "claude"
+date = "2026-12-26"
+why = "the case and the knock were fitted there"
+
+[tolerance."knock_db.700.79"]
+value = 22.0
+by = "claude"
+date = "2026-12-26"
+why = "to be looked at: chiff's knock ends at 600 Hz, the recorded one does not; part of it may be the strings' abrupt start"
+
+[tolerance."knock_db.1400"]
+value = 13.5
+by = "claude"
+date = "2026-12-26"
+why = "as above"
+
+[tolerance."knock_db.2800"]
+value = 17.5
+by = "claude"
+date = "2026-12-26"
+why = "as above"
+
+[tolerance."knock_db.5600"]
+value = 21.5
+by = "claude"
+date = "2026-12-26"
+why = "as above"
+
+[tolerance.knock_strong_db]
+value = 6.0
+by = "claude"
+date = "2026-12-26"
+why = "the loudest layers differ between the uprights"
+
+[tolerance."knock_strong_db.5600"]
+value = 11.0
+by = "claude"
+date = "2026-12-26"
+why = "only the partials, some 50 dB below the note"
+
+[tolerance.knock_gentle_db]
+value = 7.5
+by = "claude"
+date = "2026-12-26"
+why = "few notes to a region, the softest near their noise"
+
+[tolerance."knock_gentle_db.5600"]
+value = 15.0
+by = "claude"
+date = "2026-12-26"
+why = "only the partials, some 50 dB below the note"
+
 [tolerance.body_db]
 value = 6.0
 by = "claude"

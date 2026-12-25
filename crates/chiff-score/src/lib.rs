@@ -2,8 +2,8 @@
 //! this package makes up the score.
 //!
 //! It writes a left hand under a melody ([`left_hand()`]), in the key and the
-//! chords the caller knows ([`Harmony`]) or in those it guesses, and says
-//! which notes get an ornament ([`ornaments()`]), as signs that
+//! chords the caller knows ([`Harmony`]) or in those it guesses, notes under
+//! the melody for a piano's right hand ([`right_hand()`]), and says which notes get an ornament ([`ornaments()`]), as signs that
 //! [`chiff::play_ornaments`] plays:
 //!
 //! ```
@@ -35,7 +35,7 @@
 //! let track = play_ornaments(track, &signs, Some(key.scale()));
 //! ```
 //!
-//! The left hand comes before what [`chiff::improvise`] adds, the ornaments
+//! The right hand comes before the left, the left before what [`chiff::improvise`] adds, the ornaments
 //! are played after its expression. The same track gives the same notes every
 //! time. See `doc/planner.md`.
 
@@ -45,9 +45,11 @@ mod harmony;
 mod left_hand;
 mod ornaments;
 mod random;
+mod right_hand;
 mod voices;
 
 pub use bars::Bars;
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
 pub use left_hand::{Figure, left_hand};
 pub use ornaments::{OrnamentStyle, ornaments};
+pub use right_hand::right_hand;

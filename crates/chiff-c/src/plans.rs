@@ -4,16 +4,13 @@
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::ptr;
 
-use chiff::{Clip, Data, Error, Plan, Renderer, Session, Skip, Track};
-use serde::Serialize;
+use chiff::{Clip, Data, Plan, Renderer, Session, Track};
+use chiff_json::Place;
 
-use crate::request::ReadError;
-use crate::request::track::{SessionError, parse_track, parse_tracks};
 use crate::{
-    CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_BUFFER, CHIFF_ERROR_INVALID_DATA,
-    CHIFF_ERROR_INVALID_INDEX, CHIFF_ERROR_INVALID_KEY, CHIFF_ERROR_INVALID_UTF8,
-    CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, ChiffData, Failure, code_of, data_of,
-    fail, guarded,
+    CHIFF_ERROR_INVALID_BUFFER, CHIFF_ERROR_INVALID_DATA, CHIFF_ERROR_INVALID_INDEX,
+    CHIFF_ERROR_INVALID_UTF8, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, ChiffData,
+    Failure, data_of, fail, guarded,
 };
 
 /// What tracks are planned under: `chiff::Session`, and the data it was
@@ -51,6 +48,24 @@ pub(crate) const UNKNOWN: ChiffErrorPlace = ChiffErrorPlace {
     event: usize::MAX,
 };
 
+impl From<Place> for ChiffErrorPlace {
+    fn from(place: Place) -> ChiffErrorPlace {
+        ChiffErrorPlace {
+            track: place.track.unwrap_or(usize::MAX),
+            event: place.event.unwrap_or(usize::MAX),
+        }
+    }
+}
+
+/// What `f` gives as [`guarded`] does, the place of its failure put into
+/// `at`.
+pub(crate) fn guarded_at<T>(
+    at: &mut ChiffErrorPlace,
+    f: impl FnOnce() -> Result<T, Failure>,
+) -> Result<T, c_int> {
+    guarded(|| f().inspect_err(|failure| *at = failure.place.into()))
+}
+
 /// The NUL-terminated UTF-8 string at `json`, or the failure of a null
 /// pointer (named `name`) or of bytes not UTF-8.
 ///
@@ -60,7 +75,7 @@ pub(crate) const UNKNOWN: ChiffErrorPlace = ChiffErrorPlace {
 /// unchanged while the result is used.
 pub(crate) unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str, Failure> {
     if json.is_null() {
-        return Err(Failure(
+        return Err(Failure::new(
             CHIFF_ERROR_NULL_ARGUMENT,
             format!("{name} is NULL"),
         ));
@@ -68,7 +83,7 @@ pub(crate) unsafe fn text<'a>(json: *const c_char, name: &str) -> Result<&'a str
     // SAFETY: not null, NUL-terminated by the caller's promise.
     unsafe { CStr::from_ptr(json) }
         .to_str()
-        .map_err(|e| Failure(CHIFF_ERROR_INVALID_UTF8, e.to_string()))
+        .map_err(|e| Failure::new(CHIFF_ERROR_INVALID_UTF8, e.to_string()))
 }
 
 /// Makes the session `json` describes, with `data`, into `out`.
@@ -94,15 +109,12 @@ pub unsafe extern "C" fn chiff_session_new(
         // SAFETY: by the contract above.
         let json = unsafe { text(json, "json") }?;
         let data = data_of(data).ok_or_else(|| {
-            Failure(
+            Failure::new(
                 CHIFF_ERROR_INVALID_DATA,
-                "data is neither NULL nor chiff_organ_data()".into(),
+                "data is neither NULL nor chiff_organ_data()",
             )
         })?;
-        let session = crate::request::track::session(json, data.clone()).map_err(|e| match e {
-            SessionError::Json(e) => Failure(CHIFF_ERROR_BAD_JSON, e.to_string()),
-            SessionError::Chiff(e) => Failure(code_of(&e), e.to_string()),
-        })?;
+        let session = chiff_json::session(json, data.clone())?;
         Ok(ChiffSession { session, data })
     });
     match made {
@@ -150,9 +162,7 @@ pub unsafe extern "C" fn chiff_plan(
     // SAFETY: by the contract above.
     unsafe {
         plan_with(session, json, out, place, |json| {
-            parse_track(json)
-                .map(|track| vec![track])
-                .map_err(|e| (Some(0), e))
+            Ok(vec![chiff_json::track(json)?])
         })
     }
 }
@@ -171,7 +181,7 @@ pub unsafe extern "C" fn chiff_plan_all(
     place: *mut ChiffErrorPlace,
 ) -> c_int {
     // SAFETY: by the contract above.
-    unsafe { plan_with(session, json, out, place, parse_tracks) }
+    unsafe { plan_with(session, json, out, place, chiff_json::tracks) }
 }
 
 /// # Safety
@@ -182,7 +192,7 @@ unsafe fn plan_with(
     json: *const c_char,
     out: *mut *mut ChiffPlans,
     place: *mut ChiffErrorPlace,
-    read: impl FnOnce(&str) -> Result<Vec<Track>, (Option<usize>, ReadError)>,
+    read: impl FnOnce(&str) -> Result<Vec<Track>, Failure>,
 ) -> c_int {
     let mut at = UNKNOWN;
     let code = if out.is_null() {
@@ -190,19 +200,16 @@ unsafe fn plan_with(
     } else {
         // SAFETY: out is not null and writable, by the contract.
         unsafe { out.write(ptr::null_mut()) };
-        let planned = guarded(|| {
+        let planned = guarded_at(&mut at, || {
             // SAFETY: by the contract.
             let json = unsafe { text(json, "json") }?;
             // SAFETY: null or live, by the contract.
             let Some(ChiffSession { session, data }) = (unsafe { session.as_ref() }) else {
-                return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "session is NULL".into()));
+                return Err(Failure::new(CHIFF_ERROR_NULL_ARGUMENT, "session is NULL"));
             };
-            let tracks = read(json).map_err(|(track, e)| unread(track, &e, &mut at))?;
-            let plans = session.plan_all(&tracks).map_err(|e| {
-                at = place_of(&e);
-                Failure(code_of(inner(&e)), e.to_string())
-            })?;
-            let json = plans_json(&plans)?;
+            let plans = chiff_json::plan(session, &read(json)?)?;
+            let json = CString::new(chiff_json::plans_json(&plans)?)
+                .map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))?;
             Ok(ChiffPlans {
                 plans,
                 data: data.clone(),
@@ -223,56 +230,6 @@ unsafe fn plan_with(
         unsafe { place.write(if code == CHIFF_OK { UNKNOWN } else { at }) };
     }
     code
-}
-
-/// The failure of `e`, reading track `track`, its place put into `at` where
-/// known.
-pub(crate) fn unread(track: Option<usize>, e: &ReadError, at: &mut ChiffErrorPlace) -> Failure {
-    match e {
-        ReadError::Json(_) => Failure(CHIFF_ERROR_BAD_JSON, e.to_string()),
-        ReadError::Key { at: event, .. } => {
-            *at = ChiffErrorPlace {
-                track: track.unwrap_or(usize::MAX),
-                event: event.unwrap_or(usize::MAX),
-            };
-            Failure(CHIFF_ERROR_INVALID_KEY, e.to_string())
-        }
-    }
-}
-
-/// The error `InTrack` wraps, or `error` itself.
-fn inner(error: &Error) -> &Error {
-    match error {
-        Error::InTrack { error, .. } => inner(error),
-        error => error,
-    }
-}
-
-/// Where `error` of planning lies: `InTrack`'s track, the event its
-/// `at` names.
-pub(crate) fn place_of(error: &Error) -> ChiffErrorPlace {
-    let track = match error {
-        Error::InTrack { track, .. } => *track,
-        _ => usize::MAX,
-    };
-    let event = match inner(error) {
-        Error::InvalidPitch { at, .. }
-        | Error::InvalidLength { at, .. }
-        | Error::InvalidOnset { at, .. }
-        | Error::InvalidEmphasis { at }
-        | Error::InvalidSpread { at }
-        | Error::InvalidVowel { at }
-        | Error::InvalidKey { at, .. }
-        | Error::InvalidGain { at, .. } => *at,
-        Error::InvalidStart { at, .. }
-        | Error::InvalidWeight { at, .. }
-        | Error::InvalidEvent { at } => Some(*at),
-        _ => None,
-    };
-    ChiffErrorPlace {
-        track,
-        event: event.unwrap_or(usize::MAX),
-    }
 }
 
 /// The plans as JSON, NUL-terminated UTF-8, owned by `plans`; null for
@@ -306,18 +263,18 @@ impl PlannedClip<'_> {
     ) -> Result<PlannedClip<'a>, Failure> {
         // SAFETY: null or live, by the contract above.
         let Some(plans) = (unsafe { plans.as_ref() }) else {
-            return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "plans is NULL".into()));
+            return Err(Failure::new(CHIFF_ERROR_NULL_ARGUMENT, "plans is NULL"));
         };
         let count = plans.plans.len();
         let plan = plans.plans.get(track).ok_or_else(|| {
-            Failure(
+            Failure::new(
                 CHIFF_ERROR_INVALID_INDEX,
                 format!("track {track} of {count}"),
             )
         })?;
         let clips = plan.clips().len();
         let clip = plan.clips().get(clip).ok_or_else(|| {
-            Failure(
+            Failure::new(
                 CHIFF_ERROR_INVALID_INDEX,
                 format!("clip {clip} of {clips} in track {track}"),
             )
@@ -334,7 +291,7 @@ impl PlannedClip<'_> {
         let samples = Renderer::new(self.sample_rate)
             .map(|renderer| renderer.with_data(self.data.clone()))
             .and_then(|mut renderer| renderer.render_clip(self.clip))
-            .map_err(|e| Failure(code_of(&e), e.to_string()))?
+            .map_err(|e| Failure::from(&e))?
             .samples;
         assert_eq!(
             samples.len(),
@@ -361,14 +318,14 @@ pub unsafe extern "C" fn chiff_plan_loudness(
     let loudness = guarded(|| {
         // SAFETY: null or live, by the contract above.
         let Some(plans) = (unsafe { plans.as_ref() }) else {
-            return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "plans is NULL".into()));
+            return Err(Failure::new(CHIFF_ERROR_NULL_ARGUMENT, "plans is NULL"));
         };
         if out.is_null() {
-            return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into()));
+            return Err(Failure::new(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL"));
         }
         let count = plans.plans.len();
         let plan = plans.plans.get(track).ok_or_else(|| {
-            Failure(
+            Failure::new(
                 CHIFF_ERROR_INVALID_INDEX,
                 format!("track {track} of {count}"),
             )
@@ -405,13 +362,13 @@ pub unsafe extern "C" fn chiff_render_clip(
         let planned = unsafe { PlannedClip::of(plans, track, clip) }?;
         let count = planned.clip.samples();
         if len != count {
-            return Err(Failure(
+            return Err(Failure::new(
                 CHIFF_ERROR_INVALID_BUFFER,
                 format!("buffer of {len} for a clip of {count} samples"),
             ));
         }
         if buf.is_null() && len > 0 {
-            return Err(Failure(CHIFF_ERROR_NULL_ARGUMENT, "buf is NULL".into()));
+            return Err(Failure::new(CHIFF_ERROR_NULL_ARGUMENT, "buf is NULL"));
         }
         let samples = planned.render()?;
         if len > 0 {
@@ -437,143 +394,18 @@ pub unsafe extern "C" fn chiff_plans_free(plans: *mut ChiffPlans) {
     }
 }
 
-#[derive(Serialize)]
-struct PlanJson<'a> {
-    sample_rate: u32,
-    samples: u64,
-    held: u64,
-    clips: Vec<ClipJson<'a>>,
-    placements: Vec<PlacementJson>,
-    fade_out: Option<FadeJson>,
-    /// Null where nothing sounds.
-    loudness: Option<f64>,
-}
-
-#[derive(Serialize)]
-struct ClipJson<'a> {
-    id: &'a str,
-    samples: usize,
-    keep: bool,
-}
-
-#[derive(Serialize)]
-struct PlacementJson {
-    clip: usize,
-    at: u64,
-    skip: SkipJson,
-    count: usize,
-    gain: f64,
-    level: f64,
-    glides: Vec<GlideJson>,
-    fade_out: usize,
-    goes_on: Option<GoesOnJson>,
-    release: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "snake_case")]
-enum SkipJson {
-    At(usize),
-    RisingFrom { from: usize, within: usize },
-}
-
-#[derive(Serialize)]
-struct GlideJson {
-    at: i64,
-    over: usize,
-    to: f64,
-}
-
-#[derive(Serialize)]
-struct GoesOnJson {
-    clip: usize,
-    from: usize,
-    over: usize,
-}
-
-#[derive(Serialize)]
-struct FadeJson {
-    from: u64,
-    over: u64,
-}
-
-/// `plans` as a JSON array, numbers shortest round-trip.
-fn plans_json(plans: &[Plan]) -> Result<CString, Failure> {
-    let other = |what: &str| Failure(CHIFF_ERROR_OTHER, format!("{what} not written as JSON"));
-    let plans = plans
-        .iter()
-        .map(|plan| {
-            let placements = plan
-                .placements()
-                .iter()
-                .map(|p| {
-                    let skip = match p.skip {
-                        Skip::At(at) => SkipJson::At(at),
-                        Skip::RisingFrom { from, within } => SkipJson::RisingFrom { from, within },
-                        _ => return Err(other("a skip")),
-                    };
-                    Ok(PlacementJson {
-                        clip: p.clip,
-                        at: p.at,
-                        skip,
-                        count: p.count,
-                        gain: p.gain,
-                        level: p.level,
-                        glides: p
-                            .glides
-                            .iter()
-                            .map(|g| GlideJson {
-                                at: g.at,
-                                over: g.over,
-                                to: g.to,
-                            })
-                            .collect(),
-                        fade_out: p.fade_out,
-                        goes_on: p.goes_on.map(|on| GoesOnJson {
-                            clip: on.clip,
-                            from: on.from,
-                            over: on.over,
-                        }),
-                        release: p.release,
-                    })
-                })
-                .collect::<Result<_, _>>()?;
-            Ok(PlanJson {
-                sample_rate: plan.sample_rate(),
-                samples: plan.samples(),
-                held: plan.held(),
-                clips: plan
-                    .clips()
-                    .iter()
-                    .map(|clip| ClipJson {
-                        id: clip.id().as_str(),
-                        samples: clip.samples(),
-                        keep: clip.keep(),
-                    })
-                    .collect(),
-                placements,
-                fade_out: plan.fade_out().map(|fade| FadeJson {
-                    from: fade.from,
-                    over: fade.over,
-                }),
-                loudness: Some(plan.loudness()).filter(|loudness| loudness.is_finite()),
-            })
-        })
-        .collect::<Result<Vec<_>, Failure>>()?;
-    let json = serde_json::to_string(&plans).map_err(|e| other(&e.to_string()))?;
-    CString::new(json).map_err(|_| other("a NUL"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tests::last_error;
     use crate::{
-        CHIFF_ERROR_INVALID_A4, CHIFF_ERROR_INVALID_EVENT, CHIFF_ERROR_INVALID_GAIN,
-        CHIFF_ERROR_INVALID_LENGTH, CHIFF_ERROR_INVALID_SAMPLE_RATE, CHIFF_ERROR_INVALID_START,
+        CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_A4, CHIFF_ERROR_INVALID_EVENT,
+        CHIFF_ERROR_INVALID_GAIN, CHIFF_ERROR_INVALID_KEY, CHIFF_ERROR_INVALID_LENGTH,
+        CHIFF_ERROR_INVALID_SAMPLE_RATE, CHIFF_ERROR_INVALID_START,
         CHIFF_ERROR_INVALID_TEMPO_FACTOR, CHIFF_ERROR_INVALID_TUNING, CHIFF_ERROR_INVALID_WEIGHT,
         CHIFF_ERROR_UNSUPPORTED,
     };
+    use chiff::Skip;
     use serde_json::Value;
 
     const PIECE: &str = include_str!("../fixtures/piece.json");
@@ -642,9 +474,10 @@ mod tests {
     /// The Rust API's plans of the piece, and their clips rendered.
     fn rust_plans() -> (Vec<Plan>, Vec<Vec<Vec<f32>>>) {
         let (session_json, tracks) = piece();
-        let session = crate::request::track::session(&session_json, Data::default())
-            .unwrap_or_else(|_| panic!("the piece's session"));
-        let plans = session.plan_all(&parse_tracks(&tracks).unwrap()).unwrap();
+        let session = chiff_json::session(&session_json, Data::default()).unwrap();
+        let plans = session
+            .plan_all(&chiff_json::tracks(&tracks).unwrap())
+            .unwrap();
         let mut renderer = session.renderer();
         let clips = plans
             .iter()
@@ -812,7 +645,7 @@ mod tests {
         let samples = json["clips"][1]["samples"].as_u64().unwrap() as usize;
         let (code, got) = render(plans, 0, 1, samples);
         assert_eq!(code, CHIFF_OK, "{}", last_error());
-        let request = crate::request::parse(
+        let request = chiff_json::sound(
             r#"{"release": {"instrument": {"harpsichord": {}}, "hz": 440, "length": 250000}}"#,
         )
         .unwrap_or_else(|e| panic!("{e}"));

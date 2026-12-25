@@ -3,27 +3,25 @@
 
 use crate::notes::{Held, Layers, REGISTERS};
 use chiff_tune::measure::median;
-use chiff_tune::measure::strike::{self, ATTACK, ATTACK_MS, BODY, BODY_MS, Strike};
+use chiff_tune::measure::strike::{self, ATTACK, ATTACK_MS, BODY, BODY_MS};
 
-/// A piano's name, a note of it and its start.
-pub type Named<'a> = (&'a str, &'a Held, &'a Strike);
-
-/// The fields of the strikes of the pianos in `layers`, the means over them of
+/// The fields of the strikes of `notes`, each with its piano's name, over the
+/// pianos in `layers`, the means over them of
 /// each one's medians: the body below the fundamental by band and time at an
 /// emphasis of 0, how it changes with the emphasis and how alike it is from
 /// key to key; the attack by time, register and band, and how it changes.
 /// `from` gives the Hz below which a piano's recordings lack what sounds.
 pub fn fields<'a>(
-    strikes: impl Iterator<Item = Named<'a>>,
+    notes: impl Iterator<Item = (&'a str, &'a Held)>,
     layers: &Layers,
     from: impl Fn(&str) -> f64,
 ) -> Vec<(String, f64)> {
-    let strikes: Vec<_> = strikes.filter(|(_, (_, pedal), _)| !pedal).collect();
+    let notes: Vec<_> = notes.filter(|(_, held)| !held.pedal).collect();
     let pianos: Vec<_> = layers
         .iter()
         .map(|&(name, layers)| {
-            let own = strikes.iter().filter(|(piano, _, _)| *piano == name);
-            let own: Vec<_> = own.map(|&(_, note, strike)| (note, strike)).collect();
+            let own = notes.iter().filter(|(piano, _)| *piano == name);
+            let own: Vec<_> = own.map(|&(_, held)| held).collect();
             of_piano(&own, layers, from(name))
         })
         .collect();
@@ -38,15 +36,12 @@ pub fn fields<'a>(
     (0..count).filter_map(mean).collect()
 }
 
-fn of_piano(
-    notes: &[(&Held, &Strike)],
-    [gentle, plain, strong]: [u8; 3],
-    from: f64,
-) -> Vec<(String, f64)> {
+fn of_piano(notes: &[&Held], [gentle, plain, strong]: [u8; 3], from: f64) -> Vec<(String, f64)> {
     let of = |layer: u8, low: u8, high: u8| {
-        notes.iter().filter_map(move |((note, _), strike)| {
+        notes.iter().filter_map(move |held| {
+            let note = &held.note;
             let own = note.layer == layer && (low..=high).contains(&note.key);
-            own.then_some(*strike)
+            own.then_some(&held.strike)
         })
     };
     let middle = |values: Vec<f64>| median(&values).unwrap_or(f64::NAN);

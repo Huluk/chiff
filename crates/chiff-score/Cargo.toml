@@ -1,6 +1,6 @@
 [package]
 name = "chiff-score"
-description = "Writes notes for chiff to play: a left hand under a melody, in a given key and chords or its own, and ornaments"
+description = "Writes notes for chiff to play: a left hand under a melody, in a given key and chords or its own, a fuller right hand, and ornaments"
 license = "MIT"
 version.workspace = true
 edition.workspace = true

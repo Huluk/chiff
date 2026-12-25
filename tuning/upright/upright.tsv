@@ -2,7 +2,7 @@
 // Values: refit 2026-12-25.
 // Data: Meta Open Sound, Meta Piano, Meta Platforms, CC0 (CC0 1.0, https://github.com/facebookincubator/Meta-open-sound).
 // Data: Versilian Community Sample Library, upright pianos, Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/upright/inputs.toml sha256 a9d0c0343fad9c98206e0f394305601dd9c383e5a23d31dcf492be15c53f6a7c; chiff a8eef0d, revision(Piano) 5.
+// Inputs: tuning/upright/inputs.toml sha256 4a791652f9f32e87df407a3fc228075094cbd091c59bf64b06248fc53984bca8; chiff cdb4c7c, revision(Piano) 5.
 
 field	value
 level_db.low.87.5	-19.36
@@ -81,6 +81,69 @@ level_db.high.5600	-55.47
 strong_db.high.5600	8.22
 gentle_db.high.5600	-22.77
 loss.high.5600	10.77
+knock_db.87.5.55	-25.7
+knock_strong_db.87.5.55	2.74
+knock_gentle_db.87.5.55	-0.69
+knock_db.175.55	-17.32
+knock_strong_db.175.55	0.07
+knock_gentle_db.175.55	-0.38
+knock_db.350.55	-13.28
+knock_strong_db.350.55	-0.05
+knock_gentle_db.350.55	0.43
+knock_db.700.55	-21.44
+knock_strong_db.700.55	0.91
+knock_gentle_db.700.55	-0.93
+knock_db.1400.55	-25.92
+knock_strong_db.1400.55	2.08
+knock_gentle_db.1400.55	-11.21
+knock_db.2800.55	-36.27
+knock_strong_db.2800.55	7.96
+knock_gentle_db.2800.55	-14.56
+knock_db.5600.55	-49.12
+knock_strong_db.5600.55	7.98
+knock_gentle_db.5600.55	-17.67
+knock_db.87.5.67	-26.93
+knock_strong_db.87.5.67	0.96
+knock_gentle_db.87.5.67	-6.23
+knock_db.175.67	-20.02
+knock_strong_db.175.67	3.37
+knock_gentle_db.175.67	-0.04
+knock_db.350.67	-13.36
+knock_strong_db.350.67	0.04
+knock_gentle_db.350.67	1.36
+knock_db.700.67	-14.75
+knock_strong_db.700.67	0.43
+knock_gentle_db.700.67	-0.52
+knock_db.1400.67	-23.72
+knock_strong_db.1400.67	1.88
+knock_gentle_db.1400.67	-8.58
+knock_db.2800.67	-32.64
+knock_strong_db.2800.67	4.9
+knock_gentle_db.2800.67	-10.79
+knock_db.5600.67	-44.92
+knock_strong_db.5600.67	10.39
+knock_gentle_db.5600.67	-10.75
+knock_db.87.5.79	-24.07
+knock_strong_db.87.5.79	0.53
+knock_gentle_db.87.5.79	-1.87
+knock_db.175.79	-16.5
+knock_strong_db.175.79	2.39
+knock_gentle_db.175.79	3.63
+knock_db.350.79	-12.84
+knock_strong_db.350.79	0.28
+knock_gentle_db.350.79	5.33
+knock_db.700.79	-7.31
+knock_strong_db.700.79	-1.31
+knock_gentle_db.700.79	4.92
+knock_db.1400.79	-9.05
+knock_strong_db.1400.79	0.81
+knock_gentle_db.1400.79	-1.08
+knock_db.2800.79	-23.76
+knock_strong_db.2800.79	2.84
+knock_gentle_db.2800.79	-7.03
+knock_db.5600.79	-38.62
+knock_strong_db.5600.79	8.11
+knock_gentle_db.5600.79	-8.94
 fall_ms.24	78.5
 fall_ms.36	46.8
 fall_ms.48	32.1

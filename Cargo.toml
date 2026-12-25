@@ -4,7 +4,9 @@ members = [
     "crates/chiff",
     "crates/chiff-organ",
     "crates/chiff-score",
+    "crates/chiff-json",
     "crates/chiff-c",
+    "crates/chiff-wasm",
     "crates/chiff-check",
     "crates/chiff-tune",
     "tuning/clarinet",
@@ -24,4 +26,6 @@ repository = "https://github.com/Huluk/chiff"
 
 [profile.dev]
 debug = "line-tables-only"
-incremental = false
+
+[profile.test]
+opt-level = 3

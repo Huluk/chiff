@@ -279,13 +279,13 @@ const HARPSICHORD_ROLL: Micros = Micros(18_000);
 const VOICE_DB: f64 = -8.0;
 
 /// A bar, or half of one, with one chord.
-struct Span {
-    start: Micros,
-    end: Micros,
+pub(crate) struct Span {
+    pub(crate) start: Micros,
+    pub(crate) end: Micros,
     /// Whether it starts a bar.
-    first: bool,
+    pub(crate) first: bool,
     /// The beats it lasts.
-    beats: u32,
+    pub(crate) beats: u32,
     /// The time each pitch class sounds in the melody, as a share of the
     /// span.
     sung: [f64; 12],
@@ -295,15 +295,15 @@ struct Span {
 
 /// A note struck: when and to when, and its key.
 #[derive(Clone, Copy)]
-struct Strike {
-    start: Micros,
+pub(crate) struct Strike {
+    pub(crate) start: Micros,
     end: Micros,
     key: u8,
 }
 
 /// The notes of `event`, if none is of the lower hand and the planner takes
 /// its times.
-fn strikes_of(event: &Event) -> Option<Vec<Strike>> {
+pub(crate) fn strikes_of(event: &Event) -> Option<Vec<Strike>> {
     let (start, length, pitches) = match event {
         Event::Note(note) if note.hand == Hand::Lower => return None,
         Event::Note(note) => (note.start, note.length, core::slice::from_ref(&note.pitch)),
@@ -591,7 +591,7 @@ fn sing(span: &Span, voices: Voices, touch: Touch, notes: &mut Vec<TrackNote>) {
 
 /// The spans of `bars` from the first note of `melody` to its end; none
 /// without a note.
-fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
+pub(crate) fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
     let first = melody.iter().map(|n| n.start).min()?;
     let last = melody.iter().map(|n| n.end).max()?;
     let mut spans = Vec::new();
@@ -647,12 +647,15 @@ fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
 }
 
 /// The chord of each span, its root's pitch class and its quality.
-type SpanChords = Vec<(u8, Quality)>;
+pub(crate) type SpanChords = Vec<(u8, Quality)>;
 
 /// Those of `spans` that have a chord, the key, and the chord of each: as
 /// `given`, or else guessed. None where no span has a chord, and where there
 /// are no tables to guess them by.
-fn harmonized(mut spans: Vec<Span>, given: &Harmony) -> Option<(Vec<Span>, Key, SpanChords)> {
+pub(crate) fn harmonized(
+    mut spans: Vec<Span>,
+    given: &Harmony,
+) -> Option<(Vec<Span>, Key, SpanChords)> {
     let key = given.key.map(|key| Key {
         tonic: key.tonic % 12,
         ..key

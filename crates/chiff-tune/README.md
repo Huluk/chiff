@@ -107,13 +107,14 @@ in `tuning/<x>/inputs.toml`, each with who set it and when.
 On 2026-12-25 every recipe but the voice's was run again from the recordings:
 `emit` gave each value of its table (`piano.tsv`, `notes.tsv` and so on) as
 committed. These hold what the recordings measure. Only the recipes of the harp
-and of the two pianos also fit chiff's constants from them. What is known, and
-guesses why it differs:
+and of the two pianos also fit chiff's constants from them. For the others, what
+is known, and guesses why it differs:
 
 | constants | reproduced | why not, a guess where so marked |
 |---|---|---|
-| grand, `piano/tables.rs` | from the scripts' stored steps, all 720 | the scripts are not in the repository; their rounds of correction were not run again. Its recipe fits the tables by a method of its own: the levels 2.3 dB off in the median, see [its recipe](../../tuning/piano/README.md#the-tables) |
-| upright, `piano/upright.rs` | nearly: the levels 0.3 dB off in the median, emphasis within 0.04 dB | its recipe fits the tables again; body and attack were set by hand, see [its recipe](../../tuning/upright/README.md) |
+| grand, `piano/tables.rs` | nearly: by the median within 0.3 dB and 2 % | its recipe fits them again; the Kawai is measured better now, and chiff has changed since, see [its recipe](../../tuning/piano/README.md) |
+| grand's pedal, knock and release | no | set by hand, the knock by ear; the recipe compares them with the recordings |
+| upright, `piano/upright.rs` | nearly: the levels within 0.3 dB by the median, emphasis within 0.04 dB | its recipe fits the tables again; body and attack were set by hand, the recipe compares them with the recordings, see [its recipe](../../tuning/upright/README.md) |
 | guitar, `kinds.rs` | no | smoothed and rounded by hand after the scripts |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
 | folk harp's strings, body and knock | nearly | its recipe fits them again; smoothed, rounded and partly chosen by hand, see [its recipe](../../tuning/harp/README.md) |

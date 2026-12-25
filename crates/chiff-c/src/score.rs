@@ -4,16 +4,8 @@
 use std::ffi::{CString, c_char, c_int};
 use std::ptr;
 
-use chiff::{Event, Pitch, TrackNote};
-use serde::Serialize;
-
-use crate::plans::{ChiffErrorPlace, UNKNOWN, text, unread};
-use crate::request::score::parse_scored;
-use crate::request::track::parse_track;
-use crate::{
-    CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, Failure, fail,
-    guarded,
-};
+use crate::plans::{ChiffErrorPlace, UNKNOWN, guarded_at, text};
+use crate::{CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, Failure, fail};
 
 /// Writes a left hand under the track `json` describes, as `left_hand` says,
 /// and puts its notes into `out`: a JSON array of events, in order of start,
@@ -38,10 +30,11 @@ pub unsafe extern "C" fn chiff_score_left_hand(
     } else {
         // SAFETY: not null and writable, by the contract above.
         unsafe { out.write(ptr::null_mut()) };
-        let written = guarded(|| {
+        let written = guarded_at(&mut wrong, || {
             // SAFETY: by the contract above.
             let (json, left_hand) = unsafe { (text(json, "json")?, text(left_hand, "left_hand")?) };
-            left_hand_json(json, left_hand, &mut wrong)
+            let notes = chiff_json::left_hand_json(json, left_hand)?;
+            CString::new(notes).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
         });
         match written {
             Ok(notes) => {
@@ -74,79 +67,17 @@ pub unsafe extern "C" fn chiff_score_free(notes: *mut c_char) {
     }
 }
 
-fn left_hand_json(
-    json: &str,
-    left_hand: &str,
-    place: &mut ChiffErrorPlace,
-) -> Result<CString, Failure> {
-    let left_hand = parse_scored(left_hand)
-        .map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, format!("left_hand: {e}")))?;
-    let track = parse_track(json).map_err(|e| unread(Some(0), &e, place))?;
-    let written = track.events.len();
-    let added = left_hand.play_under(track).events.split_off(written);
-    let mut notes: Vec<NoteOut> = added.iter().map(NoteOut::of).collect();
-    notes.sort_by_key(|note| (note.start, note.pitch));
-    let events: Vec<EventOut> = notes.into_iter().map(EventOut::Note).collect();
-    let other = |e: String| Failure(CHIFF_ERROR_OTHER, e);
-    let json = serde_json::to_string(&events).map_err(|e| other(e.to_string()))?;
-    CString::new(json).map_err(|e| other(e.to_string()))
-}
-
-/// An event of a track, as `request::track` reads it.
-#[derive(Serialize)]
-#[serde(rename_all = "snake_case")]
-enum EventOut {
-    Note(NoteOut),
-}
-
-#[derive(Serialize)]
-struct NoteOut {
-    pitch: PitchOut,
-    start: i64,
-    length: i64,
-    gain_db: f64,
-    hand: &'static str,
-}
-
-#[derive(Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "snake_case")]
-enum PitchOut {
-    Key(u8),
-}
-
-impl NoteOut {
-    fn of(event: &Event) -> NoteOut {
-        let Event::Note(TrackNote {
-            pitch: Pitch::Key(key),
-            start,
-            length,
-            gain_db,
-            ..
-        }) = *event
-        else {
-            unreachable!("a left hand is written as notes on keys");
-        };
-        NoteOut {
-            pitch: PitchOut::Key(key),
-            start: start.0,
-            length: length.0,
-            gain_db,
-            hand: "lower",
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::ffi::CStr;
 
-    use chiff::{Micros, Track};
+    use chiff::{Event, Micros, Pitch, Track, TrackNote};
     use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::CHIFF_ERROR_INVALID_KEY;
     use crate::tests::last_error;
+    use crate::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_KEY};
 
     /// Two bars of 4/4, for `instrument`, with `more` fields.
     fn melody(instrument: &str, more: &str) -> String {
@@ -230,7 +161,7 @@ mod tests {
         ];
         for instrument in ["piano", "organ", "harp", "harpsichord"] {
             let json = melody(instrument, "");
-            let track = || parse_track(&json).ok().unwrap();
+            let track = || chiff_json::track(&json).unwrap();
             let usual = Figure::usual(&track().instrument);
             let check = |more: &str, figure, given: &Harmony| {
                 let request = format!(r#"{{"bars": [0, 2000000, 4000000], "beats": 4{more}}}"#);
@@ -274,14 +205,14 @@ mod tests {
             "piano",
             &format!(r#", "left_hand": {{"improvised": {request}}}"#),
         );
-        let asked = parse_track(&asked).ok().unwrap();
+        let asked = chiff_json::track(&asked).unwrap();
         let plain = melody("piano", "");
         let mut both: Value = serde_json::from_str(&plain).unwrap();
         both["style"] = json!({"harmony": {"lead": "highest"}});
         let notes: Value = serde_json::from_str(&written(&plain, request)).unwrap();
         let events = both["events"].as_array_mut().unwrap();
         events.extend(notes.as_array().unwrap().iter().cloned());
-        assert_eq!(parse_track(&both.to_string()).ok().unwrap(), asked);
+        assert_eq!(chiff_json::track(&both.to_string()).unwrap(), asked);
         assert!(asked.events.len() > 3);
     }
 

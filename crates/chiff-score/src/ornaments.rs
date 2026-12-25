@@ -382,7 +382,7 @@ fn folk(place: &Place, length: Micros, amount: f64) -> [(Ornament, f64); 3] {
 }
 
 /// The written key of `pitch`, whatever its cents.
-fn key_of(pitch: Pitch) -> u8 {
+pub(crate) fn key_of(pitch: Pitch) -> u8 {
     match pitch {
         Pitch::Key(key) | Pitch::Exact { key, .. } => key,
         other => unreachable!("a pitch without a key: {other:?}"),

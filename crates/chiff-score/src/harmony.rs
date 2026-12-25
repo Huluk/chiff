@@ -34,9 +34,9 @@ impl Key {
         scale
     }
 
-    /// Whether a bass in the key takes `class`, a pitch class, without paying
-    /// for it: a note of [`Key::scale`], in minor the major seventh too.
-    pub(crate) fn has_in_bass(self, class: u8) -> bool {
+    /// Whether a note made up in the key may be of `class`, a pitch class,
+    /// without paying for it: a note of [`Key::scale`], in minor the major seventh too.
+    pub(crate) fn allows(self, class: u8) -> bool {
         let leading = self.mode == Mode::Minor && class == (self.tonic % 12 + 11) % 12;
         leading || self.scale()[usize::from(class)]
     }
@@ -166,6 +166,6 @@ mod tests {
         }
         assert_eq!(of(7, Mode::Major), [0, 2, 4, 6, 7, 9, 11]);
         let minor = Key::new(9, Mode::Minor);
-        assert!(minor.has_in_bass(8) && minor.has_in_bass(7) && !minor.has_in_bass(6));
+        assert!(minor.allows(8) && minor.allows(7) && !minor.allows(6));
     }
 }

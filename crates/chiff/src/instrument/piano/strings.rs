@@ -29,7 +29,7 @@ const INAUDIBLE: f64 = 90.0;
 /// lacks its 8th, 17th and 25th partial. The gap is not complete, as if the
 /// hammer struck over [`WIDTH`] of that either way; towards the treble the
 /// levels hold it already.
-const STRIKE: f64 = 0.119;
+pub(super) const STRIKE: f64 = 0.119;
 const WIDTH: f64 = 0.1;
 
 /// Seconds in which the damped strings fall by 1/e: the medians by region

@@ -9,9 +9,10 @@ use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Recipe};
 use std::path::Path;
 use std::process::ExitCode;
-use tune_piano::fit::{self, Plan, Source};
 use tune_piano::notes::{self, Layers};
-use tune_piano::{Measured, STRINGS, Tuned, strikes};
+use tune_piano::{Ear, Measured, STRINGS, Tuned, strikes};
+
+pub mod fit;
 
 /// Which layers of each upright are taken as chiff's emphasis −1, 0 and 1.
 const UPRIGHTS: &Layers = &[
@@ -51,7 +52,7 @@ impl Recipe for UprightRecipe {
         if let Some(release) = release::of_row(file, row, corpus, &STRINGS, 0.0)? {
             return Ok(Some(Measured::Release(release)));
         }
-        Ok(notes::of_row(file, row)?.map(|(note, strike)| Measured::Note(note, strike)))
+        Ok(notes::of_row(file, row)?.map(Measured::Note))
     }
 
     fn columns(&self) -> Vec<String> {
@@ -72,14 +73,15 @@ impl Recipe for UprightRecipe {
                 // silence.
                 Measured::Release(_) if piano == "yamaha-upright" => {}
                 Measured::Release(release) => releases.push((piano, release)),
-                Measured::Note(note, strike) => held.push((piano, note, strike)),
+                Measured::Note(note) => held.push((piano, note)),
             }
         }
         Ok(data.fitted(Tuned {
-            notes: notes::fields(held.iter().map(|&(piano, note, _)| (piano, note)), UPRIGHTS),
-            strikes: strikes::fields(held.iter().copied(), UPRIGHTS, from_hz),
+            strikes: strikes::fields(held.iter().copied(), UPRIGHTS, fit::from_hz),
+            notes: notes::fields(held.into_iter(), UPRIGHTS),
             release: Released::of(releases, REGIONS, |_| true)?,
-            gentle: 1.0,
+            ear: Ear::NONE,
+            tables: Vec::new(),
         }))
     }
 
@@ -87,14 +89,16 @@ impl Recipe for UprightRecipe {
     fn shipped(&self) -> Tuned {
         let mut own = notes::all_of_chiff(&upright()).expect("chiff's own notes measure");
         // None of the recordings has the pedal down.
-        own.retain(|((_, pedal), _)| !pedal);
-        let starts = own.iter().map(|(note, strike)| ("chiff", note, strike));
+        own.retain(|held| !held.pedal);
         Tuned {
-            notes: notes::fields(own.iter().map(|(note, _)| ("chiff", note)), notes::CHIFF),
-            strikes: strikes::fields(starts, notes::CHIFF, |_| 0.0),
+            notes: notes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF),
+            strikes: strikes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF, |_| {
+                0.0
+            }),
             release: Released::of_chiff(&Instrument::Piano(upright()), REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
-            gentle: 1.0,
+            ear: Ear::NONE,
+            tables: Vec::new(),
         }
     }
 
@@ -111,53 +115,10 @@ impl Recipe for UprightRecipe {
     }
 }
 
-/// Below these Hz the recordings of a piano lack what sounds.
-fn from_hz(piano: &str) -> f64 {
-    let source = PLAN.sources.iter().find(|s| s.name == piano);
-    source.map_or(0.0, |s| s.from_hz)
-}
-
-/// How they are read. The Yamaha is recorded without its lowest partials.
-const PLAN: Plan = Plan {
-    kind: PianoKind::Upright,
-    sources: &[
-        Source {
-            name: "meta",
-            plain: 3,
-            falls_from: 2,
-            strong: &[(2, 4)],
-            gentle: &[(1, 3)],
-            share: 1.0,
-            from_hz: 0.0,
-        },
-        Source {
-            name: "knight",
-            plain: 2,
-            falls_from: 2,
-            strong: &[],
-            gentle: &[(1, 2)],
-            share: 1.0,
-            from_hz: 0.0,
-        },
-        Source {
-            name: "yamaha-upright",
-            plain: 2,
-            falls_from: 2,
-            strong: &[(2, 3)],
-            gentle: &[(1, 2)],
-            share: 1.0,
-            from_hz: 170.0,
-        },
-    ],
-    start: Some(PianoKind::Grand),
-    scaled: true,
-    most: [22.0, 24.0],
-};
-
 /// Runs a stage of the recipe from the command line, or `tables`.
 pub fn main() -> ExitCode {
     if std::env::args().skip(1).eq(["tables"]) {
-        return match fit::run(&UprightRecipe, &PLAN, tune_piano::note_of) {
+        return match fit::run() {
             Ok(text) => {
                 println!("{text}");
                 ExitCode::SUCCESS

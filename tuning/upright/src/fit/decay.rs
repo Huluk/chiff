@@ -3,7 +3,7 @@
 
 use super::grid::{COLUMNS, POINTS, ROWS, Squares, point, smooth, table};
 use super::{Note, Source, median_of};
-use chiff::tuning::{PIANO_KEYS as KEYS, PIANO_NUMBERS as NUMBERS, PianoTable};
+use chiff::tuning::piano::{KEYS, NUMBERS, Table};
 use chiff_tune::measure::plucked::TIMES;
 use std::f64::consts::LN_10;
 
@@ -90,12 +90,12 @@ pub(super) fn mean(pianos: &[Curves]) -> Curves {
 pub(super) struct Falls(Vec<f64>);
 
 impl Falls {
-    pub(super) fn new(fast: &PianoTable, slow: &PianoTable, rest: &PianoTable) -> Falls {
+    pub(super) fn new(fast: &Table, slow: &Table, rest: &Table) -> Falls {
         let tables = [fast, slow, rest].into_iter().flatten().flatten();
         Falls(tables.copied().collect())
     }
 
-    pub(super) fn tables(&self) -> [PianoTable; 3] {
+    pub(super) fn tables(&self) -> [Table; 3] {
         std::array::from_fn(|i| table(&self.0[i * POINTS..][..POINTS]))
     }
 
@@ -221,7 +221,7 @@ impl Falls {
 mod tests {
     use super::*;
 
-    fn even(value: f64) -> PianoTable {
+    fn even(value: f64) -> Table {
         [[value; COLUMNS]; ROWS]
     }
 

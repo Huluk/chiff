@@ -31,7 +31,7 @@ const SOFTEST: f64 = -60.0;
 /// The deviation in dB from which on more counts little.
 const OFF: f64 = 6.0;
 
-/// The level of a note's fundamental at each of [`AT`], in dB.
+/// The level of a note's fundamental at each of `AT`, in dB.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Fundamental {
     /// Its MIDI key.

@@ -3,7 +3,7 @@
 
 use super::grid::{COLUMNS, ROWS, Reading, between, dot, follow, hz_of, smooth, table};
 use super::{AT, Note, Source, whole};
-use chiff::tuning::{PIANO_KEYS as KEYS, PIANO_NUMBERS as NUMBERS, PianoTable};
+use chiff::tuning::piano::{KEYS, NUMBERS, Table};
 
 /// How much louder than mezzo-forte the note of an emphasis of 1 is taken to
 /// be, and how much softer that of -1, in dB.
@@ -13,28 +13,26 @@ const SOFTER: f64 = 13.0;
 /// Two strokes tell where the notes are at least this many dB apart.
 const APART: f64 = 2.5;
 
-/// The tables of an emphasis of 1 and of -1 of `pianos`, each with its notes.
-/// `scaled` scales each stroke's change to a note as much louder or softer;
-/// else it counts as recorded. `most` holds how far each of them may go, in dB: beyond, the softer strokes
-/// sink into the noise.
-pub(super) fn strengths(
-    pianos: &[(&Source, Vec<&Note>)],
-    scaled: bool,
-    most: [f64; 2],
-) -> [PianoTable; 2] {
+/// How far an emphasis of 1 and of -1 may change a partial, in dB: beyond, the
+/// softer strokes sink into the noise.
+const MOST: [f64; 2] = [22.0, 24.0];
+
+/// The tables of an emphasis of 1 and of -1 of `pianos`, each with its notes:
+/// each stroke's change, scaled to a note as much louder or softer.
+pub(super) fn strengths(pianos: &[(&Source, Vec<&Note>)]) -> [Table; 2] {
     let of = |strokes: fn(&Source) -> &[(u8, u8)], db: f64, most: f64| {
         let readings: Vec<_> = pianos
             .iter()
             .enumerate()
             .flat_map(|(i, (source, notes))| {
                 let strokes = strokes(source).iter();
-                strokes.flat_map(move |&pair| changes(i, source, notes, pair, scaled.then_some(db)))
+                strokes.flat_map(move |&pair| changes(i, source, notes, pair, db))
             })
             .collect();
-        fit(&readings, scaled).map(|row| row.map(|v| v.min(most)))
+        fit(&readings).map(|row| row.map(|v| v.min(most)))
     };
-    let strong = of(|s| s.strong, LOUDER, most[0]);
-    let gentle = of(|s| s.gentle, SOFTER, most[1]);
+    let strong = of(|s| s.strong, LOUDER, MOST[0]);
+    let gentle = of(|s| s.gentle, SOFTER, MOST[1]);
     [strong, gentle.map(|row| row.map(|v| 0.0 - v))]
 }
 
@@ -43,13 +41,13 @@ pub(super) fn strengths(
 type Change = (Reading, bool);
 
 /// How the partials of the piano `at` change from its layer `softer` to
-/// `harder`, for a note `db` louder as a whole, or as recorded.
+/// `harder`, for a note `db` louder as a whole.
 fn changes(
     at: usize,
     source: &Source,
     notes: &[&Note],
     (softer, harder): (u8, u8),
-    db: Option<f64>,
+    db: f64,
 ) -> Vec<Change> {
     let mut changes = Vec::new();
     let of = |key: u8, layer: u8| -> Vec<&Note> {
@@ -64,7 +62,7 @@ fn changes(
         for i in 0..soft.len().max(hard.len()) {
             let (soft, hard) = (soft[i % soft.len()], hard[i % hard.len()]);
             let louder = whole(hard) - whole(soft);
-            if db.is_some() && louder < APART {
+            if louder < APART {
                 continue;
             }
             for (n, (s, h)) in soft.partials.iter().zip(&hard.partials).enumerate() {
@@ -82,11 +80,10 @@ fn changes(
                 let change = level - before - louder;
                 let reading = Reading {
                     piano: at,
-                    share: 1.0,
                     key: f64::from(key),
                     n: (n + 1) as f64,
-                    value: db.map_or(change, |db| change / louder * db),
-                    weight: if clear || db.is_none() { 1.0 } else { 0.5 },
+                    value: change / louder * db,
+                    weight: if clear { 1.0 } else { 0.5 },
                 };
                 changes.push((reading, clear));
             }
@@ -96,14 +93,14 @@ fn changes(
 }
 
 /// The table that follows `changes`, against the fundamental, never falling
-/// from partial to partial. `scaled`, partials that sank into the noise count
-/// only where they changed more than the others tell.
-fn fit(changes: &[Change], scaled: bool) -> PianoTable {
+/// from partial to partial. Partials that sank into the noise count only where
+/// they changed more than the others tell.
+fn fit(changes: &[Change]) -> Table {
     let even = smooth(1.5, 1.0);
-    let first = changes.iter().filter(|(_, clear)| *clear || !scaled);
+    let first = changes.iter().filter(|(_, clear)| *clear);
     let first: Vec<Reading> = first.map(|c| c.0).collect();
     let mut values = follow(&first, &even, 1e-6);
-    for _ in 0..if scaled { 4 } else { 0 } {
+    for _ in 0..4 {
         let telling: Vec<Reading> = changes
             .iter()
             .filter(|(r, clear)| *clear || r.value > dot(&between(r.key, r.n), &values))

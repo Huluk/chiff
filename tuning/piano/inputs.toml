@@ -8,6 +8,18 @@ by = "claude"
 date = "2026-12-24"
 why = "times the recorded change at an emphasis of -1, `farther` in kinds.rs: the owner heard the recorded pianissimo as too mild"
 
+[adjust.knock_quieter_db]
+value = 14.0
+by = "claude"
+date = "2026-12-26"
+why = "how far the knock lies below the recorded one from G5 up, over all bands, by `knocks` in kinds.rs: as loud as recorded the owner heard it as a snare drum. Below 1 kHz it is 18 dB"
+
+[adjust.knock_db_per_emphasis]
+value = 4.0
+by = "claude"
+date = "2026-12-24"
+why = "`louder` in kinds.rs, on top of the recorded change below 2 kHz: recorded, the knock hardly changes against the note, which was barely heard"
+
 [fixed.strong_factor]
 value = 1.25
 by = "claude"
@@ -18,13 +30,7 @@ why = "`harder` in kinds.rs, on the table of an emphasis of 1: the owner heard i
 value = [[36, 22.0], [60, 25.0], [84, 27.0]]
 by = "claude"
 date = "2026-12-24"
-why = "`knocks` in kinds.rs, by key, in dB below the note: some 10 dB quieter in the treble than recorded, where it sounded like a snare drum"
-
-[fixed.knock_db_per_emphasis]
-value = 4.0
-by = "claude"
-date = "2026-12-24"
-why = "`louder` in kinds.rs: recorded, the knock hardly changes against the note, which was barely heard"
+why = "`knocks` in kinds.rs, by key, in dB below the note; `knock_quieter_db` above is what this comes to against the recordings"
 
 [tolerance.level_db]
 value = 6.0
@@ -97,6 +103,102 @@ value = 6.0
 by = "claude"
 date = "2026-12-24"
 why = "one piano; with its room and noise"
+
+[tolerance."table.level"]
+value = 2.0
+by = "claude"
+date = "2026-12-25"
+why = "in dB; chiff's come from the same fit before it was in the recipe: the Kawai's partials were then measured an octave off, every other one kept, and chiff has changed since"
+
+[tolerance."table.level.24.24"]
+value = 3.5
+by = "claude"
+date = "2026-12-25"
+why = "as above, some 30 dB below the note"
+
+[tolerance."table.level.40.48"]
+value = 3.0
+by = "claude"
+date = "2026-12-25"
+why = "as above, some 70 dB below the note"
+
+[tolerance."table.fast"]
+value = 0.3
+by = "claude"
+date = "2026-12-25"
+why = "logarithms: 35 %; as for the levels"
+
+[tolerance."table.fast.24"]
+value = 0.45
+by = "claude"
+date = "2026-12-25"
+why = "as above; the lowest strings fall in two parts hardly told apart"
+
+[tolerance."table.fast.32.8"]
+value = 0.65
+by = "claude"
+date = "2026-12-25"
+why = "the hammer's place leaves the 8th partial out: few notes tell its fall"
+
+[tolerance."table.slow"]
+value = 0.2
+by = "claude"
+date = "2026-12-25"
+why = "logarithms: 22 %; as for the levels"
+
+[tolerance."table.rest"]
+value = 2.0
+by = "claude"
+date = "2026-12-25"
+why = "in dB; as for the levels"
+
+[tolerance."table.strong"]
+value = 2.5
+by = "claude"
+date = "2026-12-25"
+why = "in dB; as for the levels. Before the `harder` of kinds.rs"
+
+[tolerance."table.gentle"]
+value = 2.0
+by = "claude"
+date = "2026-12-25"
+why = "in dB; as for the levels. Before the `farther` of kinds.rs"
+
+[tolerance.knock_db]
+value = 7.0
+by = "claude"
+date = "2026-12-26"
+why = "quieter than recorded nearly everywhere: the recorded strings start more abruptly and spill between their partials"
+
+[tolerance."knock_db.87.5.55"]
+value = 9.5
+by = "claude"
+date = "2026-12-26"
+why = "chiff's knock starts at 120 Hz"
+
+[tolerance."knock_db.5600.67"]
+value = 10.5
+by = "claude"
+date = "2026-12-26"
+why = "over 55 dB below the note"
+
+[tolerance.knock_strong_db]
+value = 8.5
+by = "claude"
+date = "2026-12-26"
+why = "few notes to a region; chiff adds its hit too"
+
+[tolerance.knock_gentle_db]
+value = 8.5
+by = "claude"
+date = "2026-12-26"
+why = "few notes to a region, the softest near their noise"
+
+[tolerance."knock_gentle_db.350.79"]
+value = 10.0
+by = "claude"
+date = "2026-12-26"
+why = "as above; there the recorded knock grows against the softest notes"
 
 [tolerance.fall_ms]
 value = "20 %"

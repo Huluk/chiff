@@ -1,24 +1,29 @@
 //! The piano's recipe: chiff's piano tuned to recordings: its notes, struck
 //! softly to loudly, with the pedal up and down, and its release, how fast
 //! the dampers damp the strings and the noise of the action falling back.
+//!
+//! - [`tables`]: chiff's tables of its partials, fitted;
+//! - [`notes`]: the notes by register and band, the recordings' and chiff's;
+//! - [`knock`]: what sounds between their partials at first;
+//! - [`strikes`]: how soon they are there, and what rings on below them.
 
+use chiff::tuning::piano as tuning;
 use chiff::{Instrument, InstrumentKind, Piano, PianoKind, PianoPedal};
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::plucked;
 use chiff_tune::measure::release::{self, Clear, Regions, Release, Strings, Tuned as Released};
-use chiff_tune::measure::strike::Strike;
 use chiff_tune::play::play;
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
-use chiff_tune::{Error, Result};
-use fit::Source;
+use chiff_tune::{Error, Result, Workspace};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::ExitCode;
 
-pub mod fit;
+pub mod knock;
 pub mod notes;
 pub mod strikes;
+pub mod tables;
 
 /// The keys of `DAMPED` in chiff's `piano/strings.rs`, and the regions the
 /// action's noise is taken over: from C4 up, where the action was fitted.
@@ -48,30 +53,68 @@ pub struct PianoRecipe;
 pub enum Measured {
     /// A key let go.
     Release(Release),
-    /// A note held, and its start.
-    Note(notes::Held, Strike),
+    /// A note held.
+    Note(notes::Held),
 }
 
-/// The notes' fields, see [`notes::fields`], and the release.
+/// The notes' fields, see [`notes::fields`], the release and chiff's tables.
 pub struct Tuned {
     pub notes: Vec<(String, f64)>,
     pub release: Released,
-    /// See [`strikes::fields`].
+    /// Those of [`strikes::fields`].
     pub strikes: Vec<(String, f64)>,
-    /// How many times as far as in `notes` an emphasis of −1 is to go.
+    /// How chiff is to differ from `notes`.
+    pub ear: Ear,
+    /// Those of [`tables::fields`]; none of the upright.
+    pub tables: Vec<(String, f64)>,
+}
+
+/// What was chosen by ear instead of what the recordings measure.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ear {
+    /// How many times as far as recorded an emphasis of −1 goes.
     pub gentle: f64,
+    /// How much quieter the knock is in the highest region, in dB.
+    pub quieter: f64,
+    /// How much louder it gets per unit of emphasis, in dB, as far up as it
+    /// reaches.
+    pub louder: f64,
+}
+
+impl Ear {
+    /// As recorded.
+    pub const NONE: Ear = Ear {
+        gentle: 1.0,
+        quieter: 0.0,
+        louder: 0.0,
+    };
+
+    /// What `value`, recorded for `field`, is to be.
+    fn of(&self, field: &str, value: f64) -> f64 {
+        let (name, place) = field.split_once('.').unwrap_or((field, ""));
+        let (band, region) = place.rsplit_once('.').unwrap_or((place, ""));
+        let knocks = band.parse().is_ok_and(|hz: f64| hz < knock::HIGHEST);
+        let top = region.parse() == Ok(knock::REGIONS[2].0);
+        match name {
+            "gentle_db" => self.gentle * value,
+            "knock_db" if top => value - self.quieter,
+            "knock_strong_db" if knocks => value + self.louder,
+            "knock_gentle_db" if knocks => value - self.louder,
+            _ => value,
+        }
+    }
 }
 
 impl Fields for Tuned {
-    /// As chiff is to be: `gentle_db` taken [`Tuned::gentle`] times.
+    /// As chiff is to be: by [`Tuned::ear`].
     fn fields(&self) -> Vec<(String, f64)> {
         let notes = self.notes.iter().map(|(field, value)| {
-            let gentle = field.starts_with("gentle_db.");
-            let times = if gentle { self.gentle } else { 1.0 };
-            (field.clone(), (100.0 * times * value).round() / 100.0)
+            let value = self.ear.of(field, *value);
+            (field.clone(), (100.0 * value).round() / 100.0)
         });
-        let strikes = self.strikes.iter().cloned();
-        notes.chain(self.release.fields()).chain(strikes).collect()
+        let notes = notes.chain(self.release.fields());
+        let notes = notes.chain(self.strikes.iter().cloned());
+        notes.chain(self.tables.iter().cloned()).collect()
     }
 }
 
@@ -80,6 +123,7 @@ impl Tuned {
     pub fn table(&self) -> String {
         let lines = self.notes.iter().cloned().chain(self.release.fields());
         let lines = lines.chain(self.strikes.iter().cloned());
+        let lines = lines.chain(self.tables.iter().cloned());
         let lines = lines.map(|(field, value)| format!("{field}\t{value}\n"));
         std::iter::once("field\tvalue\n".to_string())
             .chain(lines)
@@ -106,7 +150,7 @@ pub fn lines(value: &Measured) -> Vec<Vec<String>> {
             line.extend(release::cells(release));
             vec![line]
         }
-        Measured::Note((note, pedal), _) => {
+        Measured::Note(notes::Held { note, pedal, .. }) => {
             let pedal = u8::from(*pedal).to_string();
             let lines = plucked::lines(std::slice::from_ref(note)).into_iter();
             lines
@@ -135,7 +179,7 @@ impl Recipe for PianoRecipe {
         if row.singer.as_deref() == Some("knight") {
             return Ok(None);
         }
-        Ok(notes::of_row(file, row)?.map(|(note, strike)| Measured::Note(note, strike)))
+        Ok(notes::of_row(file, row)?.map(Measured::Note))
     }
 
     fn columns(&self) -> Vec<String> {
@@ -153,37 +197,44 @@ impl Recipe for PianoRecipe {
         for (piano, value) in named {
             match value {
                 Measured::Release(release) => releases.push((piano, release)),
-                Measured::Note(note, strike) => held.push((piano, note, strike)),
+                Measured::Note(note) => held.push((piano, note)),
             }
         }
+        let up = held.iter().filter(|(_, held)| !held.pedal);
+        let up: Vec<_> = up.map(|(piano, held)| (*piano, &held.note)).collect();
         Ok(data.fitted(Tuned {
-            notes: notes::fields(
-                held.iter().map(|&(piano, note, _)| (piano, note)),
-                notes::GRANDS,
-            ),
+            tables: tables::fields(&tables::fitted(&up)?),
             strikes: strikes::fields(held.iter().copied(), notes::GRANDS, |_| 0.0),
+            notes: notes::fields(held.into_iter(), notes::GRANDS),
             // The damping of the grands: the upright is there for the noise.
             release: Released::of(releases, REGIONS, |name| name != "knight")?,
-            gentle: cx.inputs.adjust("gentle_db")?.number()?,
+            ear: Ear {
+                gentle: cx.inputs.adjust("gentle_db")?.number()?,
+                quieter: cx.inputs.adjust("knock_quieter_db")?.number()?,
+                louder: cx.inputs.adjust("knock_db_per_emphasis")?.number()?,
+            },
         }))
     }
 
-    /// chiff's own notes and releases, measured as the recordings are.
+    /// chiff's own notes and releases, measured as the recordings are, and its
+    /// tables.
     fn shipped(&self) -> Tuned {
         let instrument = Instrument::Piano(Piano::default());
         let own = notes::all_of_chiff(&Piano::default()).expect("chiff's own notes measure");
-        let starts = own.iter().map(|(note, strike)| ("chiff", note, strike));
         Tuned {
-            notes: notes::fields(own.iter().map(|(note, _)| ("chiff", note)), notes::CHIFF),
-            strikes: strikes::fields(starts, notes::CHIFF, |_| 0.0),
+            notes: notes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF),
+            strikes: strikes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF, |_| {
+                0.0
+            }),
             release: Released::of_chiff(&instrument, REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
-            gentle: 1.0,
+            ear: Ear::NONE,
+            tables: tables::fields(&tuning::tables(PianoKind::Grand)),
         }
     }
 
-    /// The recordings' means. The tables in chiff's `piano/tables.rs` were
-    /// fitted partial by partial, the release's constants set by hand.
+    /// The recordings' means and the tables fitted; `tables` prints these for
+    /// chiff's `piano/tables.rs`. The release's constants were set by hand.
     fn emit(&self, tuned: &Tuned) -> String {
         tuned.table()
     }
@@ -197,64 +248,8 @@ impl Recipe for PianoRecipe {
     }
 }
 
-/// How the four grands are read: the two Steinways B count twice in the
-/// levels.
-const GRANDS: fit::Plan = fit::Plan {
-    kind: PianoKind::Grand,
-    sources: &[
-        Source {
-            name: "iowa",
-            plain: 2,
-            falls_from: 2,
-            strong: &[(2, 3)],
-            gentle: &[(1, 2)],
-            share: 2.0,
-            from_hz: 0.0,
-        },
-        Source {
-            name: "steinway",
-            plain: 3,
-            falls_from: 3,
-            strong: &[(3, 4)],
-            gentle: &[(2, 3)],
-            share: 2.0,
-            from_hz: 0.0,
-        },
-        Source {
-            name: "kawai",
-            plain: 2,
-            falls_from: 2,
-            strong: &[(2, 3)],
-            gentle: &[(1, 2)],
-            share: 1.0,
-            from_hz: 0.0,
-        },
-        Source {
-            name: "yamaha",
-            plain: 8,
-            falls_from: 8,
-            strong: &[(8, 16)],
-            gentle: &[(1, 8)],
-            share: 1.0,
-            from_hz: 0.0,
-        },
-    ],
-    start: None,
-    // The Steinway of VCSL is levelled: its strokes are 0.5 dB apart.
-    scaled: false,
-    most: [f64::INFINITY; 2],
-};
-
-/// The note a file holds, if any.
-pub fn note_of(value: &Measured) -> Option<&notes::Held> {
-    match value {
-        Measured::Note(note, _) => Some(note),
-        Measured::Release(_) => None,
-    }
-}
-
-/// Runs the tool from the command line: a stage of the recipe, `tables` or
-/// `play`.
+/// Runs the tool from the command line: a stage of the recipe, `play` or
+/// `tables`.
 pub fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
@@ -266,7 +261,7 @@ pub fn main() -> ExitCode {
             let piano = Instrument::Piano(Piano::default().pedal(pedal));
             play(out, &piano, strokes)
         }
-        ["tables"] => fit::run(&PianoRecipe, &GRANDS, note_of).map(|text| println!("{text}")),
+        ["tables"] => source(),
         ["play", ..] => Err(Error::new(
             "usage: tune-piano play <out.wav> <up|down> <keys:ms[:emphasis[:seed]]>...",
         )),
@@ -281,12 +276,21 @@ pub fn main() -> ExitCode {
     }
 }
 
+/// Prints the tables last written as chiff's source has them.
+fn source() -> Result<()> {
+    let path = Workspace::here().root.join(PianoRecipe::OUTPUT);
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| Error::new(format!("{}: {e}", path.display())))?;
+    print!("{}", tables::source(&text)?);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn only_the_fields_go_farther_than_recorded() {
+    fn only_the_fields_are_as_chosen_by_ear() {
         let field = |name: &str, value| (name.to_string(), value);
         let nowhere = Regions {
             falls: &[],
@@ -296,14 +300,23 @@ mod tests {
             notes: vec![
                 field("strong_db.low.700", 2.0),
                 field("gentle_db.low.700", -10.0),
+                field("knock_db.700.67", -14.0),
+                field("knock_db.87.5.79", -9.0),
+                field("knock_strong_db.700.55", 1.0),
+                field("knock_strong_db.2800.55", 13.0),
+                field("knock_gentle_db.87.5.79", 1.0),
             ],
             release: Released::of(Vec::new(), nowhere, |_| true).unwrap(),
             strikes: Vec::new(),
-            gentle: 1.6,
+            ear: Ear {
+                gentle: 1.6,
+                quieter: 14.0,
+                louder: 4.0,
+            },
+            tables: Vec::new(),
         };
-        let fields = tuned.fields();
-        assert_eq!(fields[0].1, 2.0);
-        assert_eq!(fields[1].1, -16.0);
+        let values: Vec<f64> = tuned.fields().iter().map(|f| f.1).collect();
+        assert_eq!(values, [2.0, -16.0, -14.0, -23.0, 5.0, 13.0, -3.0]);
         assert!(tuned.table().contains("gentle_db.low.700\t-10\n"));
     }
 }

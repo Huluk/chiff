@@ -1,6 +1,6 @@
 //! Smooth tables over keys and partials that follow scattered values.
 
-use chiff::tuning::{PIANO_KEYS as KEYS, PIANO_NUMBERS as NUMBERS, PianoTable};
+use chiff::tuning::piano::{KEYS, NUMBERS, Table};
 
 pub(super) const ROWS: usize = KEYS.len();
 pub(super) const COLUMNS: usize = NUMBERS.len();
@@ -14,7 +14,7 @@ pub(super) fn point(row: usize, column: usize) -> usize {
     row * COLUMNS + column
 }
 
-pub(super) fn table(values: &[f64]) -> PianoTable {
+pub(super) fn table(values: &[f64]) -> Table {
     std::array::from_fn(|row| std::array::from_fn(|column| values[point(row, column)]))
 }
 
@@ -140,9 +140,8 @@ pub(super) fn bend(before: usize, at: usize, after: usize, weight: f64) -> Line 
 /// A value read off a piano for partial `n` of `key`.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Reading {
-    /// Which of the pianos, and how much it counts among them.
+    /// Which of the pianos: each counts alike.
     pub piano: usize,
-    pub share: f64,
     pub key: f64,
     pub n: f64,
     pub value: f64,
@@ -159,7 +158,7 @@ pub(super) fn follow(readings: &[Reading], smooth: &[Line], ridge: f64) -> Vec<f
     for r in readings {
         counts[r.piano] += r.weight;
     }
-    let weigh = |r: &Reading| r.share * r.weight / counts[r.piano];
+    let weigh = |r: &Reading| r.weight / counts[r.piano];
     let all: f64 = readings.iter().map(weigh).sum();
     let lines: Vec<Line> = readings.iter().map(|r| between(r.key, r.n)).collect();
     let mut trust = vec![1.0; readings.len()];
@@ -206,7 +205,6 @@ mod tests {
                 let odd = if key == 60.0 && n == 5.0 { 60.0 } else { 0.0 };
                 readings.push(Reading {
                     piano: 0,
-                    share: 1.0,
                     key,
                     n,
                     value: -0.1 * key - 6.0 * n.log2() + odd,

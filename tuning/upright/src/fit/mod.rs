@@ -1,65 +1,79 @@
-//! The fit of the tables of partials to recordings: how loud each partial
-//! starts, how its two parts fall and what emphasis adds. chiff's own notes
-//! are rendered with the tables found so far, measured as the recordings are,
-//! and the tables corrected by what they are off, in rounds. It writes only
-//! into the cache: a table goes into chiff by hand.
+//! The fit of the upright's tables of partials to recordings: how loud each
+//! partial starts, how its two parts fall and what emphasis adds. It starts
+//! from the grand's; chiff's own notes are rendered with the tables found so
+//! far, measured as the recordings are, and the tables corrected by what they
+//! are off, in rounds. It writes only into the cache: a table goes into chiff
+//! by hand.
 
 mod decay;
 mod grid;
 mod strength;
 
 use self::decay::{Curves, Falls};
-use self::grid::{COLUMNS, Line, POINTS, ROWS, Reading, bend, follow, hz_of, point, smooth};
-use crate::notes::{Held, RATE};
-use chiff::tuning::{
-    PIANO_KEYS as KEYS, PIANO_NUMBERS as NUMBERS, PianoTable, PianoTables, piano_note, piano_tables,
-};
-use chiff::{Micros, PianoKind};
-use chiff_tune::measure::audio::Audio;
-use chiff_tune::measure::plucked::{self, Plucked, TIMES};
+use self::grid::{COLUMNS, Line, POINTS, ROWS, Reading, bend, follow, hz_of, point};
+use crate::UprightRecipe;
+use chiff::PianoKind;
+use chiff::tuning::piano::{self as tuning, KEYS, NUMBERS, Table, Tables};
+use chiff_tune::measure::plucked::{Plucked, TIMES};
 use chiff_tune::provenance::{self, Purpose};
 use chiff_tune::recipe::{self, Recipe};
 use chiff_tune::{Error, Result, Workspace};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
-
-/// The time levels are compared at, 0.1 s after the strike.
-const AT: usize = 2;
+use tune_piano::Measured;
+use tune_piano::notes::{self, AT, Held, LENGTH, OWN_RATE, whole};
 
 type Note = Plucked;
 
 /// One piano recorded, and how its strokes are read.
 #[derive(Debug, Clone, Copy)]
-pub struct Source {
+struct Source {
     /// Its name in the corpus.
-    pub name: &'static str,
+    name: &'static str,
     /// Its layer at an emphasis of 0.
-    pub plain: u8,
+    plain: u8,
     /// Its decay is read from this layer up.
-    pub falls_from: u8,
+    falls_from: u8,
     /// Pairs of layers, a softer and a harder one, that show an emphasis of
     /// 1, and of -1.
-    pub strong: &'static [(u8, u8)],
-    pub gentle: &'static [(u8, u8)],
-    /// How much its levels count among the pianos'.
-    pub share: f64,
+    strong: &'static [(u8, u8)],
+    gentle: &'static [(u8, u8)],
     /// Its partials below these Hz are left out.
-    pub from_hz: f64,
+    from_hz: f64,
 }
 
-/// What to fit.
-#[derive(Debug, Clone, Copy)]
-pub struct Plan {
-    /// The kind of piano, whose stiffness, body and action chiff keeps.
-    pub kind: PianoKind,
-    pub sources: &'static [Source],
-    /// Tables to start from; else the recordings' own levels and falls.
-    pub start: Option<PianoKind>,
-    /// Whether the strokes' loudness is as played, so that their change can be
-    /// scaled to a given one: not where files are levelled.
-    pub scaled: bool,
-    /// How far an emphasis of 1 and of -1 may change a partial, in dB.
-    pub most: [f64; 2],
+/// The three uprights. The Yamaha is recorded without its lowest partials.
+const SOURCES: [Source; 3] = [
+    Source {
+        name: "meta",
+        plain: 3,
+        falls_from: 2,
+        strong: &[(2, 4)],
+        gentle: &[(1, 3)],
+        from_hz: 0.0,
+    },
+    Source {
+        name: "knight",
+        plain: 2,
+        falls_from: 2,
+        strong: &[],
+        gentle: &[(1, 2)],
+        from_hz: 0.0,
+    },
+    Source {
+        name: "yamaha-upright",
+        plain: 2,
+        falls_from: 2,
+        strong: &[(2, 3)],
+        gentle: &[(1, 2)],
+        from_hz: 170.0,
+    },
+];
+
+/// Below these Hz the recordings of `piano` lack what sounds.
+pub fn from_hz(piano: &str) -> f64 {
+    let source = SOURCES.iter().find(|s| s.name == piano);
+    source.map_or(0.0, |s| s.from_hz)
 }
 
 /// How often the tables are corrected.
@@ -73,15 +87,12 @@ struct Recorded<'a> {
 
 /// The tables fitted to `held`, notes each with its piano's name, and a text
 /// for a person: how they and the shipped ones follow the recordings.
-pub fn fit<'a>(
-    plan: &'a Plan,
-    held: impl Iterator<Item = (&'a str, &'a Held)>,
-) -> Result<(PianoTables, String)> {
+fn fit<'a>(held: impl Iterator<Item = (&'a str, &'a Held)>) -> Result<(Tables, String)> {
     let mut by_piano: BTreeMap<&str, Vec<&Note>> = BTreeMap::new();
-    for (name, (note, _)) in held.filter(|(_, (_, pedal))| !pedal) {
+    for (name, Held { note, .. }) in held.filter(|(_, held)| !held.pedal) {
         by_piano.entry(name).or_default().push(note);
     }
-    let pianos = plan.sources.iter().map(|source| {
+    let pianos = SOURCES.iter().map(|source| {
         let notes = by_piano.remove(source.name).unwrap_or_default();
         (source, notes)
     });
@@ -94,13 +105,10 @@ pub fn fit<'a>(
         .map(|(source, notes)| decay::curves(notes, source));
     let curves = decay::mean(&each.collect::<Vec<_>>());
     let recorded = Recorded { pianos, curves };
-    let shipped = piano_tables(plan.kind);
+    let shipped = tuning::tables(PianoKind::Upright);
 
-    let mut tables = match plan.start {
-        Some(kind) => piano_tables(kind),
-        None => recorded.start(&shipped),
-    };
-    [tables.strong, tables.gentle] = strength::strengths(&recorded.pianos, plan.scaled, plan.most);
+    let mut tables = tuning::tables(PianoKind::Grand);
+    [tables.strong, tables.gentle] = strength::strengths(&recorded.pianos);
     let falls = Falls::new(&tables.fast, &tables.slow, &tables.rest);
     let mut falls = falls.follow(&recorded.curves, 1.5).held();
     [tables.fast, tables.slow, tables.rest] = falls.tables();
@@ -110,9 +118,9 @@ pub fn fit<'a>(
         let (levels, falls) = recorded.off(own);
         let _ = writeln!(text, "| {what} | {levels:.2} dB | {falls:.2} dB |");
     };
-    say("shipped", &rendered(plan.kind, &shipped)?);
+    say("shipped", &rendered(&shipped)?);
     for round in 0..=ROUNDS {
-        let own = rendered(plan.kind, &tables)?;
+        let own = rendered(&tables)?;
         say(&format!("round {round}"), &own);
         if round == ROUNDS {
             break;
@@ -137,7 +145,7 @@ pub fn fit<'a>(
 }
 
 /// chiff's notes every 3 semitones at an emphasis of 0, with `tables`.
-fn rendered(kind: PianoKind, tables: &PianoTables) -> Result<Vec<Note>> {
+fn rendered(tables: &Tables) -> Result<Vec<Note>> {
     let keys: Vec<u8> = (21..=102).step_by(3).collect();
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
     std::thread::scope(|scope| {
@@ -146,15 +154,9 @@ fn rendered(kind: PianoKind, tables: &PianoTables) -> Result<Vec<Note>> {
             scope.spawn(move || -> Result<Vec<Note>> {
                 keys.map(|&key| {
                     let hz = hz_of(f64::from(key));
-                    let sound = piano_note(kind, tables, hz, 0.0, Micros(8_000_000), 48_000);
-                    let audio = Audio {
-                        samples: sound.iter().map(|&v| f64::from(v)).collect(),
-                        rate: 48_000,
-                    };
-                    let channels = [audio.halved_to(RATE)];
-                    let mut note = plucked::measure_stiff(&channels, hz, crate::stiffness(hz))?;
-                    (note.key, note.layer) = (key, 0);
-                    Ok(note)
+                    let kind = PianoKind::Upright;
+                    let sound = tuning::note(kind, tables, hz, 0.0, LENGTH, OWN_RATE);
+                    notes::measured(&notes::own_audio(&sound, OWN_RATE), key)
                 })
                 .collect()
             })
@@ -176,16 +178,8 @@ const OWN: Source = Source {
     falls_from: 0,
     strong: &[],
     gentle: &[],
-    share: 1.0,
     from_hz: 0.0,
 };
-
-/// The level of all partials of `note` together at [`AT`], in dB.
-fn whole(note: &Note) -> f64 {
-    let levels = note.partials.iter().filter_map(|p| p.levels[AT]);
-    let power: f64 = levels.map(|level| 10f64.powf(level / 10.0)).sum();
-    10.0 * power.max(1e-30).log10()
-}
 
 /// The number, level against the whole note and clearness of each partial.
 fn levels(note: &Note) -> impl Iterator<Item = (usize, f64, bool)> + '_ {
@@ -208,7 +202,6 @@ impl Recorded<'_> {
                     .map(move |(n, value, clear)| {
                         let reading = Reading {
                             piano,
-                            share: source.share,
                             key: f64::from(note.key),
                             n: n as f64,
                             value,
@@ -218,47 +211,6 @@ impl Recorded<'_> {
                     })
             })
         })
-    }
-
-    /// Tables read off the recordings, without chiff's: what it adds to a
-    /// partial between the string and the ear is found in the rounds.
-    fn start(&self, shipped: &PianoTables) -> PianoTables {
-        let even = smooth(1.2, 0.6);
-        let levels: Vec<Reading> = self
-            .plain()
-            .filter(|(_, clear)| *clear)
-            .map(|(r, _)| r)
-            .collect();
-        let fall = |of: fn(&plucked::Fall) -> f64| {
-            let mut readings = Vec::new();
-            for (piano, (source, notes)) in self.pianos.iter().enumerate() {
-                for note in notes.iter().filter(|n| n.layer >= source.falls_from) {
-                    for (i, partial) in note.partials.iter().enumerate() {
-                        let two = partial.fall.filter(|f| f.rest < -0.5);
-                        let Some(fall) = two.filter(|_| partial.hz >= source.from_hz) else {
-                            continue;
-                        };
-                        readings.push(Reading {
-                            piano,
-                            share: 1.0,
-                            key: f64::from(note.key),
-                            n: (i + 1) as f64,
-                            value: of(&fall),
-                            weight: 1.0,
-                        });
-                    }
-                }
-            }
-            grid::table(&follow(&readings, &even, 1e-6))
-        };
-        PianoTables {
-            level: grid::table(&follow(&levels, &even, 1e-6)),
-            fast: fall(|f| f.fast.max(0.05).ln()),
-            slow: fall(|f| f.slow.max(0.05).ln()),
-            rest: fall(|f| f.rest),
-            strong: shipped.strong,
-            gentle: shipped.gentle,
-        }
     }
 
     /// What the recorded partials lie above those of `own`, chiff's.
@@ -366,7 +318,7 @@ fn median_of(mut values: Vec<(f64, f64)>) -> f64 {
 
 const NAMES: [&str; 6] = ["LEVEL", "FAST", "SLOW", "REST", "STRONG", "GENTLE"];
 
-fn all(tables: &PianoTables) -> [&PianoTable; 6] {
+fn all(tables: &Tables) -> [&Table; 6] {
     [
         &tables.level,
         &tables.fast,
@@ -380,7 +332,7 @@ fn all(tables: &PianoTables) -> [&PianoTable; 6] {
 /// How far `fitted` lies from `shipped`, table by table, up to 9 kHz; of the
 /// levels, without what all partials of a key differ by, as every note is set
 /// to the same loudness.
-fn differences(shipped: &PianoTables, fitted: &PianoTables) -> String {
+fn differences(shipped: &Tables, fitted: &Tables) -> String {
     let mut text = String::from(
         "\n| table | off the shipped one, median | nine in ten within |\n|---|---|---|\n",
     );
@@ -403,25 +355,22 @@ fn differences(shipped: &PianoTables, fitted: &PianoTables) -> String {
     text
 }
 
-/// Fits the tables to what `recipe` measured, `note` giving the note a file
-/// holds, and keeps them as `tables.rs` in the cache; gives a text for a
-/// person.
-pub fn run<R: Recipe>(
-    recipe: &R,
-    plan: &Plan,
-    note: fn(&R::Measured) -> Option<&Held>,
-) -> Result<String> {
+/// Fits the tables to what the recipe measured and keeps them as `tables.rs`
+/// in the cache; gives a text for a person.
+pub fn run() -> Result<String> {
     let ws = Workspace::here();
-    let measured = recipe::measured(recipe, &ws)?;
+    let measured = recipe::measured(&UprightRecipe, &ws)?;
     let data = provenance::select(&measured, Purpose::Fit, &BTreeSet::new())?;
     let held = data.items().iter().filter_map(|m| {
-        let piano = m.row.singer.as_deref()?;
-        Some((piano, note(&m.value)?))
+        let Measured::Note(note) = &m.value else {
+            return None;
+        };
+        Some((m.row.singer.as_deref()?, note))
     });
-    let (tables, mut text) = fit(plan, held)?;
+    let (tables, mut text) = fit(held)?;
     let fitted = data.fitted(tables);
     fitted.provenance().admit()?;
-    let mut file = format!("// Fitted by tuning/{} (tables).\n", R::NAME);
+    let mut file = format!("// Fitted by tuning/{} (tables).\n", UprightRecipe::NAME);
     for (_, used) in fitted.provenance().corpora() {
         let _ = writeln!(
             file,
@@ -431,14 +380,14 @@ pub fn run<R: Recipe>(
     }
     file.push('\n');
     file += &source(fitted.value());
-    let path = ws.cache.measured(R::NAME).join("tables.rs");
+    let path = ws.cache.measured(UprightRecipe::NAME).join("tables.rs");
     std::fs::write(&path, file)?;
     let _ = writeln!(text, "\nThe tables: {}", path.display());
     Ok(text)
 }
 
 /// The tables as chiff's source holds them.
-pub fn source(tables: &PianoTables) -> String {
+fn source(tables: &Tables) -> String {
     let mut text = String::new();
     for (name, table) in NAMES.iter().zip(all(tables)) {
         let digits = if matches!(*name, "FAST" | "SLOW") {
@@ -469,7 +418,7 @@ mod tests {
 
     #[test]
     fn the_tables_read_as_source() {
-        let text = source(&piano_tables(PianoKind::Upright));
+        let text = source(&tuning::tables(PianoKind::Upright));
         assert_eq!(text.matches("const").count(), 6);
         assert!(!text.contains("-0.0,") && !text.contains("NaN"));
     }
