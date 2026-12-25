@@ -730,13 +730,17 @@ before, as the short notes would be taken for the melody's own.
 | `Roll` | note, above, note, below, note, in thirds; under 405 ms from the first above on, under 270 ms a cut | 135 ms |
 
 They fill the time of the note, from its start on. A short note of a cut, a
-strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the voice,
-which glides from note to note, and at least 5 ms more than the notes of a chord
-of a harmony may lie apart. The notes added are 3 dB softer, but for the first of a trill and a turn.
-The note above or below is a semitone or a tone away, whichever the
-track sounds more, so it fits any mode; for a note the tune leaves out its
-fifths decide. A cut on a note that the melody steps down to takes the next
-higher instead, as the note above has just sounded. An ornament that finds its note too short leaves it as it is.
+strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the
+voice, which glides from note to note, and at least 5 ms more than the notes
+of a chord of a harmony may lie apart. On the harp their strings ring on over
+the note, for 150 ms at most (a guess), up to its end or a new stroke on the
+string: stopped at once, they left a gap before the next string spoke. The
+notes added are 3 dB softer, but for the first of a trill and a turn. The note
+above or below is a semitone or a tone away, whichever the track sounds more,
+so it fits any mode; for a note the tune leaves out its fifths decide. A cut
+on a note that the melody steps down to takes the next higher instead, as the
+note above has just sounded. An ornament that finds its note too short leaves
+it as it is.
 
 `improvise_ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row, each drawn from the track's seed, the note's start and its pitch, so a

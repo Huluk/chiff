@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use crate::plan::clip::Clip;
 use crate::plan::melody::Placed;
 use crate::plan::placement::{Placement, Skip};
-use crate::plan::rules::coda;
+use crate::plan::rules::{coda, render_length};
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Note, Sound};
 use crate::time::{Micros, sample_at, samples_for};
@@ -14,6 +14,59 @@ use crate::time::{Micros, sample_at, samples_for};
 /// How long a release fades out where a new stroke on its key ends it; a
 /// note without as long between the two keeps its own fade.
 pub(crate) const RESTRUCK_FADE: Micros = Micros(10_000);
+
+/// How long before a new stroke on its string one ringing on is stopped, by
+/// the finger that comes to pluck it.
+const RETAKEN: Micros = Micros(50_000);
+
+/// `placed`, in order of their start, those of strings that ring on past
+/// their note's end held for that long too, up to a new stroke on theirs and
+/// to sample `end`, where the track ends there.
+pub(crate) fn ringing(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<Placed> {
+    if !placed.iter().any(|p| p.let_go.is_some_and(|l| l.rings > 0)) {
+        return placed;
+    }
+    let again = struck_again(&placed);
+    placed
+        .into_iter()
+        .zip(again)
+        .map(|(note, again)| ringing_on(note, again, end, rate))
+        .collect()
+}
+
+fn ringing_on(mut note: Placed, again: Option<u64>, end: Option<u64>, rate: u32) -> Placed {
+    let Some(mut let_go) = note.let_go.filter(|let_go| let_go.rings > 0) else {
+        return note;
+    };
+    let kind = match note.clip.sound() {
+        Sound::Note(played) => played.instrument.kind(),
+        _ => return note,
+    };
+    let p = &mut note.placement;
+    let room = |until: u64| usize::try_from(until.saturating_sub(p.at)).unwrap_or(usize::MAX);
+    let retaken = again.map_or(usize::MAX, |again| {
+        room(again.saturating_sub(sample_at(RETAKEN, rate)))
+    });
+    let most = retaken.min(end.map_or(usize::MAX, room));
+    let held = let_go.held.saturating_add(let_go.rings).min(most);
+    if held <= let_go.held {
+        return note;
+    }
+    let count = p.count.saturating_add(held - let_go.held);
+    p.count = count.min(
+        again
+            .into_iter()
+            .chain(end)
+            .map(room)
+            .min()
+            .unwrap_or(usize::MAX),
+    );
+    let_go.held = held;
+    let sounds = shortest_of(p.count, rate).unwrap_or(MAX_NOTE);
+    note.clip = note.clip.lengthened(render_length(kind, sounds));
+    note.let_go = Some(let_go);
+    note
+}
 
 /// `placed`, in order of their start, with the release of each note of an
 /// instrument that has one, in order of theirs; none past sample `end`,

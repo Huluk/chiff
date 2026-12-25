@@ -77,6 +77,7 @@ pub(crate) struct HarmonyNote {
     pub(crate) join: Join,
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
+    pub(crate) rings: Micros,
 }
 
 /// How a harmony's chords are led: with a lead or as block chords, its
@@ -839,6 +840,7 @@ impl Rules<'_> {
             let let_go = Some(LetGo {
                 key: self.notes[n.note].key,
                 held: usize::try_from(samples(n.let_go) - at).unwrap_or(0),
+                rings: usize::try_from(samples(self.notes[n.note].rings)).unwrap_or(0),
             });
             let latest = n
                 .entry

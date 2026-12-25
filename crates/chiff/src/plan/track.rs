@@ -143,8 +143,9 @@ pub enum NoteEnd {
     /// of its own ([`crate::Sound::Release`], a chord's all its notes')
     /// follows on the next sample.
     /// It is let go at its written end, earlier before a repeat or where
-    /// its weight holds it short, never later: it does not ring on into the
-    /// next note. A new stroke on the same key always ends the sound before
+    /// its weight holds it short, never later, but for the short notes of an
+    /// ornament on the harp ([`crate::play_ornaments`]): it does not ring on
+    /// into the next note. A new stroke on the same key always ends the sound before
     /// it; a note without 10 ms between the two keeps its fade, as do one
     /// held over 59.92 s and one sounding to the end of the track's
     /// fade-out. The plan may sound up to
@@ -262,6 +263,10 @@ pub struct TrackNote {
     /// 0 as it is ([`crate::Note::emphasis`]); apart from its gain and its
     /// weight, which change its level or its time.
     pub emphasis: f64,
+    /// How long its string rings on past its end in a melody or a harmony,
+    /// up to a new stroke on it: for the short notes of an ornament on the
+    /// harp ([`crate::play_ornaments`]).
+    pub(crate) rings: Micros,
 }
 
 impl TrackNote {
@@ -278,6 +283,7 @@ impl TrackNote {
             phone: None,
             hand: Hand::Upper,
             emphasis: 0.0,
+            rings: Micros(0),
         }
     }
 
