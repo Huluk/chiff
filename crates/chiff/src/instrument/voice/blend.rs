@@ -69,7 +69,7 @@ impl Blending {
                 room: true,
             },
             VoiceBlend::Among => Blending {
-                ratio: Some(math::pow(2.0, SCATTER * take.detune / 1200.0)),
+                ratio: Some(2f64.powf(SCATTER * take.detune / 1200.0)),
                 swing,
                 slide: SWING,
                 room: true,
@@ -113,7 +113,7 @@ fn room_for(seed: i64, pitches: &[f64], least_db: f64) -> [Reflection; REFLECTIO
             (EARLIEST + SPREAD * share, gain)
         })
     };
-    let least = math::pow(10.0, least_db / 10.0);
+    let least = 10f64.powf(least_db / 10.0);
     let mut best = draw();
     let mut kept = kept_of(&best, pitches, 0.0);
     for _ in 1..ROOMS {
@@ -137,11 +137,11 @@ fn kept_of(room: &[Reflection], pitches: &[f64], enough: f64) -> f64 {
     for &hz in pitches {
         let mut power = 0.0;
         for cents in AROUND {
-            let turn = 2.0 * PI * hz * math::pow(2.0, cents / 1200.0);
+            let turn = 2.0 * PI * hz * 2f64.powf(cents / 1200.0);
             let (mut re, mut im) = (1.0, 0.0);
             for &(late, gain) in room {
-                re += gain * math::cos(turn * late);
-                im += gain * math::sin(turn * late);
+                re += gain * (turn * late).cos();
+                im += gain * (turn * late).sin();
             }
             power += re * re + im * im;
         }
@@ -189,12 +189,12 @@ mod tests {
     use super::*;
 
     fn hz(key: i32) -> f64 {
-        440.0 * math::pow(2.0, f64::from(key - 69) / 12.0)
+        440.0 * 2f64.powf(f64::from(key - 69) / 12.0)
     }
 
     #[test]
     fn a_room_keeps_the_fundamental_of_every_note() {
-        let least = math::pow(10.0, -6.0 / 10.0);
+        let least = 10f64.powf(-6.0 / 10.0);
         let mut redrawn = 0;
         for seed in 0..50 {
             for key in 36..=84 {

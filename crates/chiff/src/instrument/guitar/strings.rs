@@ -311,7 +311,7 @@ impl Plucked {
     fn new(kind: &Kind, body: &Body, stroke: &Stroke, seed: u64, rate: u32) -> Plucked {
         let seed = seed_for(seed_of(stroke.hz), seed as i64);
         let swings = swings(kind, body, stroke, seed, rate);
-        let force = math::sqrt(swings.iter().map(|s| s.size() * s.size()).sum::<f64>() / 2.0);
+        let force = (swings.iter().map(|s| s.size() * s.size()).sum::<f64>() / 2.0).sqrt();
         let samples = |time: i64| samples_for(Micros(time), rate) as usize;
         let start = samples(stroke.start.0);
         let noisier = if stroke.emphasis < 0.0 {
@@ -329,7 +329,7 @@ impl Plucked {
             (GuitarAttack::Finger, true) => (6000, 2000),
         };
         // Plucked gently, the string slips off more slowly.
-        let slower = math::pow(2.0, SLOWER * math::max(-stroke.emphasis, 0.0));
+        let slower = 2f64.powf(SLOWER * math::max(-stroke.emphasis, 0.0));
         let (noise_at, noise) = match stroke.attack {
             GuitarAttack::Pick => (start, Vec::new()),
             GuitarAttack::Finger => (start, rustle(samples(rest), rate, level, seed)),
@@ -398,7 +398,7 @@ struct Partial {
 fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Vec<Swing> {
     let string = &kind.strings[stroke.string];
     let fret = math::max(0.0, note_of(stroke.hz) - string.open);
-    let share = kind.reach * stroke.place / (0.65 * math::pow(2.0, -fret / 12.0));
+    let share = kind.reach * stroke.place / (0.65 * 2f64.powf(-fret / 12.0));
     let share = math::min(share, 0.45);
     let partials = partials(kind, string, stroke, fret, share, rate);
     let heard: Vec<(f64, f64, f64)> = partials
@@ -407,7 +407,7 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
         .map(|p| {
             let level = p.force * body.gains_at(stroke.hz * p.ratio).0;
             let fall = 2.0 * 0.8 * p.loss;
-            let power = level * level * (1.0 - math::exp(-fall)) / fall;
+            let power = level * level * (1.0 - (-fall).exp()) / fall;
             let n = f64::from(p.n);
             (n, p.ratio / n - 1.0, power)
         })
@@ -432,14 +432,14 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
             let loss = loss + BUILD_UP;
             swings.push((loss, Swing::new(-missing * force, phase, hz, loss, rate)));
         };
-        let late = 2.0 * PI * LATE * LATE_AT * math::atan(hz / LATE_AT);
-        let turned = math::sin(PI * f64::from(n) * share) < 0.0;
+        let late = 2.0 * PI * LATE * LATE_AT * (hz / LATE_AT).atan();
+        let turned = (PI * f64::from(n) * share).sin() < 0.0;
         let phase = if turned { PI - late } else { -late };
-        let scattered = (math::ln(hz / SCATTERED) / LN_2).clamp(0.0, 1.0);
+        let scattered = ((hz / SCATTERED).ln() / LN_2).clamp(0.0, 1.0);
         let phase = phase + SCATTER * scattered * PI * (2.0 * hand.next_double() - 1.0);
         let early = from_db(db_at(EARLY, hz));
         if early > 1.0 {
-            let early = force * math::sqrt(early * early - 1.0);
+            let early = force * (early * early - 1.0).sqrt();
             let across = phase + PI * (hand.next_double() - 0.5);
             let loss = loss + EARLY_LOSS;
             add(early, across, hz, loss);
@@ -447,7 +447,7 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
         let apart = APART * (0.5 + 0.5 * random.next_double());
         let apart = if random.next_bool() { apart } else { -apart };
         if n <= TWO_UP_TO && hz < TWO_BELOW {
-            let along = hz * math::pow(2.0, apart / 1200.0);
+            let along = hz * 2f64.powf(apart / 1200.0);
             // A quarter of a turn either way: neither adds to the other as
             // they start.
             let across = if random.next_bool() {
@@ -475,7 +475,7 @@ fn partials(
     share: f64,
     rate: u32,
 ) -> Vec<Partial> {
-    let b = string.stiffness * math::pow(2.0, math::min(fret, 24.0) / 6.0);
+    let b = string.stiffness * 2f64.powf(math::min(fret, 24.0) / 6.0);
     let tone = touch(kind, stroke.attack).tone;
     let pressed = if stroke.emphasis < 0.0 {
         GENTLE
@@ -486,7 +486,7 @@ fn partials(
     let mut partials = Vec::new();
     for n in 1..=PARTIALS {
         let whole = f64::from(n);
-        let ratio = whole * math::sqrt((1.0 + b * whole * whole) / (1.0 + b));
+        let ratio = whole * ((1.0 + b * whole * whole) / (1.0 + b)).sqrt();
         let hz = stroke.hz * ratio;
         if n > 1 && hz >= below {
             break;
@@ -519,7 +519,7 @@ fn rustle(length: usize, rate: u32, level: f64, seed: i64) -> Vec<f64> {
     let gain = level / rms_of(&noise, length);
     let stop = f64::from(rate) / 1000.0;
     for (i, value) in noise.iter_mut().enumerate() {
-        let come = math::pow(i as f64 / length as f64, 2.0);
+        let come = (i as f64 / length as f64).powf(2.0);
         *value *= gain * come * math::min(1.0, (length - i) as f64 / stop);
     }
     noise

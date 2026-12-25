@@ -56,7 +56,7 @@ pub(super) fn add_formant_breath(
     let length = until.map_or(values.len(), |until| values.len().min(until));
     let pulse = breath.pulse;
     let mut boost = from_db(breath.puff) - 1.0;
-    let fading = math::exp(-1.0 / (0.05 * rate));
+    let fading = (-1.0 / (0.05 * rate)).exp();
     let omega = 2.0 * PI * frequency / rate;
     let mut phase: f64 = 0.0;
     let mut random = Random::new(seed_for(2, seed));
@@ -66,10 +66,10 @@ pub(super) fn add_formant_breath(
             let cycle = if pulse == 0.0 {
                 0.0
             } else {
-                0.5 - 0.5 * math::cos(phase)
+                0.5 - 0.5 * phase.cos()
             };
             phase += omega * (1.0 + bend.map_or(0.0, |bend| bend[i]));
-            let swung = swing.map_or(1.0, |(sway, tilt)| math::exp(tilt * sway[i]));
+            let swung = swing.map_or(1.0, |(sway, tilt)| (tilt * sway[i]).exp());
             let value = white * (1.0 - pulse + pulse * cycle) * swung * (1.0 + boost);
             boost *= fading;
             value
@@ -92,7 +92,7 @@ pub(super) fn add_formant_breath(
     };
     let rms_over = |noise: &[f64]| {
         if length < measured {
-            math::sqrt(steady_mean_square(noise, measured))
+            steady_mean_square(noise, measured).sqrt()
         } else {
             rms_of(noise, measured)
         }
@@ -284,8 +284,8 @@ pub(super) fn gated_breath(
     let control_rate = (rate / step as f64).round() as u32;
     let points = n / step + 2;
     let mut follow = vec![1.0; points];
-    let quick = math::exp(-1.0 / (0.03 * rate));
-    let slow = math::exp(-1.0 / (0.3 * rate));
+    let quick = (-1.0 / (0.03 * rate)).exp();
+    let slow = (-1.0 / (0.3 * rate)).exp();
     let held_from = (0.4 * rate).round() as usize;
     let (mut fast, mut steady) = (0.0, 0.0);
     for (i, &value) in tone.iter().enumerate() {
@@ -296,13 +296,13 @@ pub(super) fn gated_breath(
         fast = quick * fast + (1.0 - quick) * x;
         steady = slow * steady + (1.0 - slow) * x;
         if i >= held_from && i % step == 0 && steady > 0.0 {
-            follow[i / step] = math::sqrt(fast / steady).clamp(0.5, 2.0);
+            follow[i / step] = (fast / steady).sqrt().clamp(0.5, 2.0);
         }
     }
     let shade = smooth_noise(points, control_rate, seed.wrapping_add(3), 2.0);
     let low_level = follow;
     let high_level: Vec<f64> = (0..points)
-        .map(|j| low_level[j] * breath.air * math::exp(breath.colour * shade[j] * LN10_PER_20))
+        .map(|j| low_level[j] * breath.air * (breath.colour * shade[j] * LN10_PER_20).exp())
         .collect();
     let swells = band_swells(
         breath,
@@ -354,7 +354,7 @@ pub(super) fn gated_breath(
         return out;
     }
     let tone_rms = rms_of(tone, measured);
-    let gain = breath.level * tone_rms / math::sqrt(sum / measured as f64);
+    let gain = breath.level * tone_rms / (sum / measured as f64).sqrt();
 
     let seconds = attack.0 as f64 / 1e6;
     let (rising, puff_at) = (0.5 * seconds, 0.2 * seconds);
@@ -380,7 +380,7 @@ pub(super) fn gated_breath(
         let t = j as f64 / f64::from(control_rate);
         let up = rise_to(t, rising);
         let away = (t - puff_at) / PUFF_WIDTH;
-        let puff = puff_top * math::exp(-away * away);
+        let puff = puff_top * (-away * away).exp();
         let fade = fade_at(j * step);
         low_fade[j] = gain * fade * (up + puff);
         high_fade[j] = gain * fade * (up + breath.high_puff * puff);
@@ -637,7 +637,7 @@ fn band_swells(
                         swells[b.min(swells.len() - 1)] * swing[j]
                             + spread * random.as_ref().map_or(0.0, |r| r[j])
                     };
-                    math::exp(db * LN10_PER_20)
+                    (db * LN10_PER_20).exp()
                 })
                 .collect();
             of_unit_power(&mut gains, held);
@@ -705,7 +705,7 @@ fn add_onset(
             for &value in &breath[k * block..to] {
                 sum += value * value;
             }
-            math::sqrt(sum / (to - k * block) as f64)
+            (sum / (to - k * block) as f64).sqrt()
         })
         .collect();
     let mut noise = white_noise(until - start, seed);
@@ -727,14 +727,14 @@ fn add_onset(
         let up = ((i as i64 - from) as f64 / ramp).clamp(0.0, 1.0);
         let down = ((until - i) as f64 / ramp).clamp(0.0, 1.0);
         let away = (i as f64 - peak_at) / width;
-        let target = held * up * down * (1.0 + top * math::exp(-away * away));
+        let target = held * up * down * (1.0 + top * (-away * away).exp());
         let at = i as f64 / block as f64;
         let k = (at.floor() as usize).min(blocks - 1);
         let next = (k + 1).min(blocks - 1);
         let measured = envelope[k] + (envelope[next] - envelope[k]) * (at - k as f64);
         let need = target * target * fade_at(i) * fade_at(i) - measured * measured;
         if need > 0.0 {
-            breath[i] += noise[i - start] / noise_rms * math::sqrt(need);
+            breath[i] += noise[i - start] / noise_rms * need.sqrt();
         }
     }
 }
@@ -749,10 +749,10 @@ fn gate_tables(breath: &GatedBreath) -> (Vec<f64>, Vec<f64>) {
     let phases = (0..=GATE_SIZE).map(|k| -PI + 2.0 * PI * k as f64 / GATE_SIZE as f64);
     let pulsed = phases
         .clone()
-        .map(|phase| 1.0 - pulse + pulse * (0.5 - 0.5 * math::cos(phase)))
+        .map(|phase| 1.0 - pulse + pulse * (0.5 - 0.5 * phase.cos()))
         .collect();
     let gated = phases
-        .map(|phase| 1.0 + depth * (math::exp(width * math::cos(phase - peak_at)) / mean - 1.0))
+        .map(|phase| 1.0 + depth * ((width * (phase - peak_at).cos()).exp() / mean - 1.0))
         .collect();
     (pulsed, gated)
 }
@@ -776,7 +776,7 @@ fn ramp_in_place(values: &mut [f64], gains: &[f64], step: usize) {
 
 /// The modified Bessel function of the first kind of `order` at `x`.
 fn bessel_i(order: u32, x: f64) -> f64 {
-    let mut term = math::pow(x / 2.0, f64::from(order));
+    let mut term = (x / 2.0).powf(f64::from(order));
     for k in 1..=order {
         term /= f64::from(k);
     }

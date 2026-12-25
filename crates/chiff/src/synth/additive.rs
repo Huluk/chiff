@@ -45,7 +45,7 @@ pub(crate) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
     } else {
         1.0
     };
-    depth * math::sin(2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from)
+    depth * (2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from).sin()
 }
 
 /// Rate in Hz of the control points of a partial's level without
@@ -360,7 +360,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 tone.flutter,
                 seed_for(index as i64, tone.seed),
                 control_sway.as_deref(),
-                tilt * math::ln((index + 1) as f64),
+                tilt * ((index + 1) as f64).ln(),
                 pulses[index].as_deref(),
                 curves.map(|curves| curves.gains[index].as_slice()),
             )
@@ -459,7 +459,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             breath,
             measured,
             bend.as_deref(),
-            sway.as_deref().map(|sway| (sway, tilt * math::ln(4.0))),
+            sway.as_deref().map(|sway| (sway, tilt * 4f64.ln())),
             tone.breath_at.map(scale_by).as_deref(),
             tone.seed,
             short.then_some(length),
@@ -689,7 +689,7 @@ fn partial_gains(
     }
     if let Some(sway) = swings {
         for (gain, &at) in gains.iter_mut().zip(sway) {
-            *gain *= math::exp(tilt * at);
+            *gain *= (tilt * at).exp();
         }
     }
     if let Some(pulse) = pulse {
@@ -736,7 +736,7 @@ fn pulsed_level(
         .map(|j| {
             let db = swell * cents.map_or(0.0, |cents| cents[j])
                 + spread * random.as_ref().map_or(0.0, |r| r[j]);
-            math::exp(db * LN10_PER_20)
+            (db * LN10_PER_20).exp()
         })
         .collect();
     of_unit_power(&mut level, held);
@@ -791,7 +791,7 @@ fn of_unit_power(values: &mut [f64], (from, to): (usize, usize)) {
     if sum == 0.0 {
         return;
     }
-    let scale = 1.0 / math::sqrt(sum / (to - from) as f64);
+    let scale = 1.0 / (sum / (to - from) as f64).sqrt();
     for value in values {
         *value *= scale;
     }
@@ -859,7 +859,7 @@ pub(crate) fn bloom_envelopes(
 /// `low` to `high` Hz, come latest: falling as a raised cosine over
 /// `below` octaves under them and `above` octaves over them.
 pub(crate) fn bloom_band(hz: f64, low: f64, high: f64, below: f64, above: f64) -> f64 {
-    let octaves = |from: f64, to: f64| math::ln(to / from) / core::f64::consts::LN_2;
+    let octaves = |from: f64, to: f64| (to / from).ln() / core::f64::consts::LN_2;
     if hz < low {
         return rise((1.0 - octaves(hz, low) / below).clamp(0.0, 1.0));
     }
@@ -898,8 +898,8 @@ fn flutter_fast(
             continue;
         }
         let phase = phases.map_or(0.0, |phases| phases[n]);
-        let a = amplitudes[n] * math::cos(phase);
-        let b = amplitudes[n] * math::sin(phase);
+        let a = amplitudes[n] * phase.cos();
+        let b = amplitudes[n] * phase.sin();
         let depth = if depths.is_empty() {
             0.0
         } else {
@@ -960,7 +960,7 @@ fn quadrature(
             continue;
         }
         let phase = phases.map_or(0.0, |phases| phases[n]);
-        let (a, b) = (amplitude * math::cos(phase), amplitude * math::sin(phase));
+        let (a, b) = (amplitude * phase.cos(), amplitude * phase.sin());
         let (sine, cosine) = match &gains[n] {
             None => (vec![a; points], vec![b; points]),
             Some(level) => (
@@ -1025,13 +1025,13 @@ fn flickered(
         if sum == 0.0 {
             0.0
         } else {
-            math::sqrt(span as f64 / sum)
+            (span as f64 / sum).sqrt()
         }
     };
     for (k, &n) in flickering.iter().enumerate() {
         let phase = phases.map_or(0.0, |phases| phases[n]);
-        let a = amplitudes[n] * math::cos(phase);
-        let b = amplitudes[n] * math::sin(phase);
+        let a = amplitudes[n] * phase.cos();
+        let b = amplitudes[n] * phase.sin();
         let (m, p) = (offsets[2 * k], offsets[2 * k + 1]);
         let (along, across) = (depth_of(n) * scale_at(m), depth_of(n) * scale_at(p));
         let level = gains[n].as_deref();
@@ -1093,7 +1093,7 @@ fn on_harmonics(
         let points = sine.len();
         widths[whole - 1].get_or_insert(points);
         let base = (whole - 1) * stride;
-        let (along, across) = (math::cos(turn), math::sin(turn));
+        let (along, across) = (turn.cos(), turn.sin());
         let (mut c, mut s) = (1.0, 0.0);
         for j in 0..points {
             flat_sine[base + j] += sine[j] * c - cosine[j] * s;
@@ -1173,10 +1173,10 @@ fn add_quadrature_partials(
             let p2 = if width > 1 { after(p1, i + 1) } else { p1 };
             let p3 = if width > 2 { after(p2, i + 2) } else { p2 };
             phase = if width > 3 { after(p3, i + 3) } else { p3 };
-            let (k0, k1) = (2.0 * math::cos(p0), 2.0 * math::cos(p1));
-            let (k2, k3) = (2.0 * math::cos(p2), 2.0 * math::cos(p3));
-            let (mut s0, mut s1) = (math::sin(p0), math::sin(p1));
-            let (mut s2, mut s3) = (math::sin(p2), math::sin(p3));
+            let (k0, k1) = (2.0 * p0.cos(), 2.0 * p1.cos());
+            let (k2, k3) = (2.0 * p2.cos(), 2.0 * p3.cos());
+            let (mut s0, mut s1) = (p0.sin(), p1.sin());
+            let (mut s2, mut s3) = (p2.sin(), p3.sin());
             let (mut c0, mut c1, mut c2, mut c3) = (k0 / 2.0, k1 / 2.0, k2 / 2.0, k3 / 2.0);
             let (mut s_before0, mut s_before1, mut s_before2, mut s_before3) = (0.0, 0.0, 0.0, 0.0);
             let (mut c_before0, mut c_before1, mut c_before2, mut c_before3) = (1.0, 1.0, 1.0, 1.0);
@@ -1269,8 +1269,8 @@ fn add_partials(
     let mut on_cosine = vec![0.0; count];
     for n in 0..count {
         let phase = phases.map_or(0.0, |phases| phases[n]);
-        on_sine[n] = amplitudes[n] * math::cos(phase);
-        on_cosine[n] = amplitudes[n] * math::sin(phase);
+        on_sine[n] = amplitudes[n] * phase.cos();
+        on_cosine[n] = amplitudes[n] * phase.sin();
     }
     let mut gain = vec![1.0; count];
     let mut slope = vec![0.0; count];
@@ -1303,10 +1303,10 @@ fn add_partials(
             let p2 = if width > 1 { after(p1, i + 1) } else { p1 };
             let p3 = if width > 2 { after(p2, i + 2) } else { p2 };
             phase = if width > 3 { after(p3, i + 3) } else { p3 };
-            let (k0, k1) = (2.0 * math::cos(p0), 2.0 * math::cos(p1));
-            let (k2, k3) = (2.0 * math::cos(p2), 2.0 * math::cos(p3));
-            let (mut s0, mut s1) = (math::sin(p0), math::sin(p1));
-            let (mut s2, mut s3) = (math::sin(p2), math::sin(p3));
+            let (k0, k1) = (2.0 * p0.cos(), 2.0 * p1.cos());
+            let (k2, k3) = (2.0 * p2.cos(), 2.0 * p3.cos());
+            let (mut s0, mut s1) = (p0.sin(), p1.sin());
+            let (mut s2, mut s3) = (p2.sin(), p3.sin());
             let (mut c0, mut c1, mut c2, mut c3) = (k0 / 2.0, k1 / 2.0, k2 / 2.0, k3 / 2.0);
             let (mut s_before0, mut s_before1, mut s_before2, mut s_before3) = (0.0, 0.0, 0.0, 0.0);
             let (mut c_before0, mut c_before1, mut c_before2, mut c_before3) = (1.0, 1.0, 1.0, 1.0);

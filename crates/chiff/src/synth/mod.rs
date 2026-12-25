@@ -2,7 +2,6 @@
 
 use core::f64::consts::PI;
 
-use crate::math;
 use crate::random::Random;
 
 pub(crate) mod additive;
@@ -20,7 +19,7 @@ pub(crate) mod run;
 
 /// A raised-cosine rise from 0 at `x` = 0 to 1 at `x` = 1.
 pub(crate) fn rise(x: f64) -> f64 {
-    0.5 - 0.5 * math::cos(PI * x)
+    0.5 - 0.5 * (PI * x).cos()
 }
 
 /// `samples` faded out over their last `over`, at most half of them, by a
@@ -83,7 +82,7 @@ pub(crate) fn double_rate(values: &[f64]) -> Vec<f64> {
     let mut weights = [0.0; TAPS];
     for (k, weight) in weights.iter_mut().enumerate() {
         let t = k as f64 + 0.5;
-        let window = 0.42 + 0.5 * math::cos(PI * t / taps) + 0.08 * math::cos(2.0 * PI * t / taps);
+        let window = 0.42 + 0.5 * (PI * t / taps).cos() + 0.08 * (2.0 * PI * t / taps).cos();
         let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
         *weight = sign / (PI * t) * window;
     }
@@ -161,7 +160,7 @@ mod tests {
 
     #[test]
     fn doubles_the_rate_between_the_samples() {
-        let wave = |t: f64| math::sin(2.0 * PI * t / 16.0);
+        let wave = |t: f64| (2.0 * PI * t / 16.0).sin();
         let values: Vec<f64> = (0..64).map(|n| wave(f64::from(n))).collect();
         let doubled = double_rate(&values);
         assert_eq!(doubled.len(), 128);

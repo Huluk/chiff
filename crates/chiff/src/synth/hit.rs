@@ -116,7 +116,7 @@ pub(crate) fn render(
             0.0
         };
         for (j, (value, &level)) in x.iter_mut().zip(&envelope).enumerate() {
-            *value += level * math::sin(turn * j as f64 + phase);
+            *value += level * (turn * j as f64 + phase).sin();
         }
     }
     for (j, value) in x.iter_mut().take(attack).enumerate() {
@@ -202,14 +202,14 @@ fn phase_without_dc(envelope: &[f64], turn: f64, attack: usize) -> f64 {
             } else {
                 1.0
             };
-        sine += level * math::sin(turn * j as f64);
-        cosine += level * math::cos(turn * j as f64);
+        sine += level * (turn * j as f64).sin();
+        cosine += level * (turn * j as f64).cos();
     }
-    math::atan2(-sine, cosine)
+    (-sine).atan2(cosine)
 }
 
 /// What a level decaying to 1/e every `decay` is multiplied by each
 /// sample at `rate`.
 fn fall(decay: Micros, rate: u32) -> f64 {
-    math::exp(-1e6 / (decay.0 * i64::from(rate)) as f64)
+    (-1e6 / (decay.0 * i64::from(rate)) as f64).exp()
 }

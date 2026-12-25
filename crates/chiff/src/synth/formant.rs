@@ -1,7 +1,5 @@
 //! Formants: the resonances of a tract, and their response in cascade.
 
-use crate::math;
-
 /// A resonance at `hz` with `bandwidth` in Hz.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Formant {
@@ -19,13 +17,13 @@ pub(crate) fn formant_response(
     let (mut gain, mut phase) = (1.0, 0.0);
     for &Formant { hz: f, bandwidth } in formants {
         let (re, im) = (f * f - hz * hz, bandwidth * hz);
-        gain *= f * f / math::sqrt(re * re + im * im);
-        phase -= math::atan2(im, re);
+        gain *= f * f / (re * re + im * im).sqrt();
+        phase -= im.atan2(re);
     }
     for &Formant { hz: f, bandwidth } in antiformants {
         let (re, im) = (f * f - hz * hz, bandwidth * hz);
-        gain *= math::sqrt(re * re + im * im) / (f * f);
-        phase += math::atan2(im, re);
+        gain *= (re * re + im * im).sqrt() / (f * f);
+        phase += im.atan2(re);
     }
     (gain, phase)
 }

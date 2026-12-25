@@ -3,7 +3,6 @@
 use core::f64::consts::LN_2;
 
 use crate::error::Error;
-use crate::math;
 
 /// How keys get their Hz. Tracks planned together are tuned together.
 #[non_exhaustive]
@@ -135,7 +134,7 @@ impl TuningTable {
         let cents = match &self.system {
             System::Equal => 0.0,
             System::Twelve(offsets) => offsets[usize::from(key % 12)],
-            System::Scala(_) => 1200.0 * math::ln(hz / key_hz(key, 0.0, a4_hz)) / LN_2,
+            System::Scala(_) => 1200.0 * (hz / key_hz(key, 0.0, a4_hz)).ln() / LN_2,
         };
         if !cents.is_finite() {
             return Err(invalid_key(key));
@@ -156,7 +155,7 @@ impl TuningTable {
 /// `a4_hz`, as Tontreffer's `midiToHz(midi + cents / 100)`.
 pub(crate) fn key_hz(key: u8, cents: f64, a4_hz: f64) -> f64 {
     let midi = f64::from(key) + cents / 100.0;
-    a4_hz * math::pow(2.0, (midi - 69.0) / 12.0)
+    a4_hz * 2f64.powf((midi - 69.0) / 12.0)
 }
 
 /// [`Error::InvalidA4`] for an A4 outside 220 to 880 Hz, a range that
@@ -195,7 +194,7 @@ impl Scala {
             }
         };
         let cents = self.cents_of(degree) - self.cents_of(reference);
-        Ok(reference_hz * math::pow(2.0, cents / 1200.0))
+        Ok(reference_hz * 2f64.powf(cents / 1200.0))
     }
 
     /// The cents of `degree` above degree 0, periods included.
@@ -317,7 +316,7 @@ fn pitch_cents(word: &str) -> Option<f64> {
     if p == 0 || q == 0 {
         return None;
     }
-    Some(1200.0 * math::ln(p as f64 / q as f64) / LN_2)
+    Some(1200.0 * (p as f64 / q as f64).ln() / LN_2)
 }
 
 fn parse_kbm(kbm: &str, pitches: &[f64]) -> Result<Kbm, Error> {
@@ -419,12 +418,12 @@ mod tests {
         assert_eq!(table.hz(69, A4), Ok(440.0));
         let close = |got: f64, want: f64| (got - want).abs() < 1e-9 * want;
         // Degree 0 on key 60, A4 = 440 Hz at degree 9 (889.73529 cents).
-        let c4 = 440.0 * math::pow(2.0, -889.73529 / 1200.0);
+        let c4 = 440.0 * 2f64.powf(-889.73529 / 1200.0);
         assert!(close(table.hz(60, A4).unwrap(), c4));
         assert!(close(table.hz(72, A4).unwrap(), 2.0 * c4));
         assert!(close(table.hz(64, A4).unwrap(), 1.25 * c4));
         assert!(close(table.hz(48, A4).unwrap(), c4 / 2.0));
-        let cents = 1200.0 * math::ln(table.hz(64, A4).unwrap() / key_hz(64, 0.0, A4)) / LN_2;
+        let cents = 1200.0 * (table.hz(64, A4).unwrap() / key_hz(64, 0.0, A4)).ln() / LN_2;
         assert_eq!(table.cents(64, A4), Ok(cents));
         assert!((cents - (386.31371 - 389.73529)).abs() < 1e-4);
         let huge = TuningTable::scala("huge\n1\n1.0e308\n", None).unwrap();
@@ -445,7 +444,7 @@ mod tests {
         assert!(close(edo19.hz(79, A4).unwrap(), 2.0 * equal_c4));
         assert!(close(
             edo19.hz(65, A4).unwrap(),
-            equal_c4 * math::pow(2.0, 5.0 / 19.0)
+            equal_c4 * 2f64.powf(5.0 / 19.0)
         ));
         let equal = TuningTable::scala("equal\n1\n100.0\n", None).unwrap();
         for key in [0, 33, 60, 69, 127] {
@@ -467,7 +466,7 @@ mod tests {
         assert_eq!(table.hz(60, 415.0), Ok(261.0));
         assert_eq!(table.hz(72, A4), Ok(522.0));
         let third = pitch_cents("5/4").unwrap();
-        assert_eq!(table.hz(64, A4), Ok(261.0 * math::pow(2.0, third / 1200.0)));
+        assert_eq!(table.hz(64, A4), Ok(261.0 * 2f64.powf(third / 1200.0)));
         for key in [59, 61, 73] {
             assert_eq!(table.hz(key, A4), Err(Error::InvalidKey { key, at: None }));
         }

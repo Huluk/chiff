@@ -2,8 +2,6 @@
 
 use core::f64::consts::{PI, SQRT_2};
 
-use crate::math;
-
 /// A biquad's coefficients, `a0` = 1.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Biquad {
@@ -29,8 +27,8 @@ pub(crate) fn butterworth(cutoff: f64, sample_rate: u32, high_pass: bool) -> Biq
         };
     }
     let w = 2.0 * PI * cutoff / f64::from(sample_rate);
-    let alpha = math::sin(w) / SQRT_2;
-    let (cos, a0) = (math::cos(w), 1.0 + alpha);
+    let alpha = w.sin() / SQRT_2;
+    let (cos, a0) = (w.cos(), 1.0 + alpha);
     let edge = if high_pass { 1.0 + cos } else { 1.0 - cos };
     Biquad {
         b0: edge / 2.0 / a0,
@@ -45,13 +43,13 @@ pub(crate) fn butterworth(cutoff: f64, sample_rate: u32, high_pass: bool) -> Biq
 /// `peak` at `hz` if given, else of 1 at 0 Hz.
 pub(crate) fn resonator(hz: f64, bandwidth: f64, sample_rate: u32, peak: Option<f64>) -> Biquad {
     let rate = f64::from(sample_rate);
-    let r = math::exp(-PI * bandwidth / rate);
+    let r = (-PI * bandwidth / rate).exp();
     let theta = 2.0 * PI * hz / rate;
-    let (a1, a2) = (-2.0 * r * math::cos(theta), r * r);
+    let (a1, a2) = (-2.0 * r * theta.cos(), r * r);
     Biquad {
         b0: match peak {
             None => 1.0 + a1 + a2,
-            Some(peak) => peak * (1.0 - r) * 2.0 * math::sin(theta),
+            Some(peak) => peak * (1.0 - r) * 2.0 * theta.sin(),
         },
         b1: 0.0,
         b2: 0.0,
@@ -65,9 +63,9 @@ pub(crate) fn resonator(hz: f64, bandwidth: f64, sample_rate: u32, peak: Option<
 /// `quality`.
 pub(crate) fn peaking(hz: f64, peak: f64, quality: f64, sample_rate: u32) -> Biquad {
     let w = 2.0 * PI * hz / f64::from(sample_rate);
-    let alpha = math::sin(w) / (2.0 * quality);
-    let root = math::sqrt(peak);
-    let (cos, a0) = (math::cos(w), 1.0 + alpha / root);
+    let alpha = w.sin() / (2.0 * quality);
+    let root = peak.sqrt();
+    let (cos, a0) = (w.cos(), 1.0 + alpha / root);
     Biquad {
         b0: (1.0 + alpha * root) / a0,
         b1: -2.0 * cos / a0,
@@ -79,7 +77,7 @@ pub(crate) fn peaking(hz: f64, peak: f64, quality: f64, sample_rate: u32) -> Biq
 
 /// One-pole low-pass at `cutoff` Hz.
 pub(crate) fn one_pole_low_pass(cutoff: f64, sample_rate: u32) -> Biquad {
-    let k = 1.0 - math::exp(-2.0 * PI * cutoff / f64::from(sample_rate));
+    let k = 1.0 - (-2.0 * PI * cutoff / f64::from(sample_rate)).exp();
     Biquad {
         b0: k,
         b1: 0.0,
@@ -107,8 +105,8 @@ pub(crate) struct Angle {
 impl Angle {
     pub(crate) fn at(hz: f64, sample_rate: u32) -> Angle {
         let w = 2.0 * PI * hz / f64::from(sample_rate);
-        let (c1, s1) = (math::cos(w), math::sin(w));
-        let (c2, s2) = (math::cos(2.0 * w), math::sin(2.0 * w));
+        let (c1, s1) = (w.cos(), w.sin());
+        let (c2, s2) = ((2.0 * w).cos(), (2.0 * w).sin());
         Angle { c1, s1, c2, s2 }
     }
 }
@@ -127,7 +125,7 @@ pub(crate) fn response_on(filter: Biquad, angle: Angle) -> (f64, f64) {
 /// [`response_at`].
 pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
     let (re, im) = response_at(filter, hz, sample_rate);
-    math::sqrt(re * re + im * im)
+    (re * re + im * im).sqrt()
 }
 
 /// `values` through each of `filters` in turn, in place, from rest: as

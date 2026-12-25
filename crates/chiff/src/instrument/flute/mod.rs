@@ -385,7 +385,7 @@ fn mean(hz: f64, value: impl Fn(&Kind) -> f64, alone: Option<FluteKind>) -> f64 
 fn geometric_mean(hz: f64, value: impl Fn(&Kind) -> f64, alone: Option<FluteKind>) -> f64 {
     kinds_at(hz, alone)
         .into_iter()
-        .map(|(kind, share)| math::pow(value(kind), share))
+        .map(|(kind, share)| value(kind).powf(share))
         .reduce(|a, b| a * b)
         .unwrap_or_default()
 }
@@ -503,7 +503,7 @@ fn fast_flutter_at(hz: f64) -> FastFlutter {
 fn breath_level(hz: f64, cents: f64) -> f64 {
     let heard = 0.5
         * (0.01 + 0.015 * cents / STRONG_VIBRATO)
-        * math::sqrt(math::min(1.0, hz / 261.63))
+        * math::min(1.0, hz / 261.63).sqrt()
         * from_db(16.0 * ((note_of(hz) - 84.0) / 11.0).clamp(0.0, 1.0));
     math::min(heard, from_db(BREATH_CAP))
 }

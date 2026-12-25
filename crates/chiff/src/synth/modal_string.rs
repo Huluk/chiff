@@ -3,7 +3,6 @@
 use core::f64::consts::{LN_2, PI};
 
 use super::filters::{Biquad, butterworth, filter_all_in_place, magnitude_at, peaking};
-use crate::math;
 
 /// Seconds over which the pitch of a note is judged.
 const JUDGED: f64 = 0.8;
@@ -88,18 +87,18 @@ impl ModalString<'_> {
             let f = hz_of(n) + shift.map_or(0.0, |shift| shift(number));
             let omega = 2.0 * PI * f;
             let loss = (1.0 / self.decay + (self.damping)(f)) / detuned.slower;
-            let r = math::exp(-loss * dt);
+            let r = (-loss * dt).exp();
             let theta = omega * dt;
             let shape = match self.spread {
                 Some(width) => spread_shape(n, self.strike, width),
-                None => math::sin(PI * n * self.strike),
+                None => (PI * n * self.strike).sin(),
             };
             modes.hz[k] = f;
-            modes.a1[k] = -2.0 * r * math::cos(theta);
+            modes.a1[k] = -2.0 * r * theta.cos();
             modes.a2[k] = r * r;
-            modes.gain[k] = dt * shape / (modal_mass * omega) * r * math::sin(theta);
+            modes.gain[k] = dt * shape / (modal_mass * omega) * r * theta.sin();
             modes.shape[k] = shape;
-            let voiced = 1.0 / math::sqrt(1.0 + math::pow(f / self.corner, self.softening / 3.0));
+            let voiced = 1.0 / (1.0 + (f / self.corner).powf(self.softening / 3.0)).sqrt();
             let sign = if number % 2 == 1 { -1.0 } else { 1.0 };
             modes.bridge[k] = sign * detuned.level * voiced * TENSION * n;
             modes.bridge[k] *= PI / self.length;
@@ -111,8 +110,8 @@ impl ModalString<'_> {
 /// The frequency of partial n of a string sounding at `frequency` with
 /// `inharmonicity` b, tuned `cents` off.
 fn partials(frequency: f64, b: f64, cents: f64) -> impl Fn(f64) -> f64 {
-    let tuned = frequency * math::pow(2.0, cents / 1200.0) / math::sqrt(1.0 + b);
-    move |n: f64| n * tuned * math::sqrt(1.0 + b * n * n)
+    let tuned = frequency * 2f64.powf(cents / 1200.0) / (1.0 + b).sqrt();
+    move |n: f64| n * tuned * (1.0 + b * n * n).sqrt()
 }
 
 /// Whether a string at `frequency` with `inharmonicity` keeps its
@@ -126,8 +125,8 @@ pub(crate) fn keeps_first_partial(frequency: f64, inharmonicity: f64, sample_rat
 pub(crate) fn spread_shape(n: f64, strike: f64, width: f64) -> f64 {
     let (from, to) = ((1.0 - width) * strike, (1.0 + width) * strike);
     let w = 2.0 * PI * n;
-    let mean = 0.5 - (math::sin(w * to) - math::sin(w * from)) / (2.0 * w * (to - from));
-    math::sqrt(mean)
+    let mean = 0.5 - ((w * to).sin() - (w * from).sin()) / (2.0 * w * (to - from));
+    mean.sqrt()
 }
 
 /// Partials of a string as two-pole resonators after impulse invariance,
@@ -232,7 +231,7 @@ const STEPS: usize = (COARSE + FINE) as usize;
 pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32) -> f64 {
     let first = &strings[0];
     let rate = f64::from(sample_rate);
-    let amplitude: Vec<f64> = heard.iter().map(|&p| math::sqrt(p)).collect();
+    let amplitude: Vec<f64> = heard.iter().map(|&p| p.sqrt()).collect();
     let fundamental = 1.0 / first.hz[0];
     const INSTANTS: i32 = 8;
     let mut sum = 0.0;
@@ -244,10 +243,10 @@ pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32
             let (mut re, mut im) = (0.0, 0.0);
             for string in strings.iter().filter(|s| k < s.len()) {
                 let a = amplitude[k] * string.bridge[k] / first.bridge[k]
-                    * math::pow(string.a2[k], t * rate / 2.0);
+                    * string.a2[k].powf(t * rate / 2.0);
                 let phase = 2.0 * PI * (string.hz[k] - first.hz[k]) * t;
-                re += a * math::cos(phase);
-                im += a * math::sin(phase);
+                re += a * phase.cos();
+                im += a * phase.sin();
             }
             *weight = re * re + im * im;
         }
@@ -255,7 +254,7 @@ pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32
             let cosines = &mut cosines[(step + STEPS as i32) as usize];
             if cosines.is_empty() {
                 let period = fundamental * (1.0 + f64::from(step) * 1e-4);
-                cosines.extend(first.hz.iter().map(|&hz| math::cos(2.0 * PI * hz * period)));
+                cosines.extend(first.hz.iter().map(|&hz| (2.0 * PI * hz * period).cos()));
             }
             let mut c = 0.0;
             for (&w, &cos) in weight.iter().zip(cosines.iter()) {
@@ -276,7 +275,7 @@ pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32
         }
         sum += 1.0 / (1.0 + f64::from(best) * 1e-4) - 1.0;
     }
-    1200.0 * math::ln(1.0 + sum / f64::from(INSTANTS)) / LN_2
+    1200.0 * (1.0 + sum / f64::from(INSTANTS)).ln() / LN_2
 }
 
 /// By which share of its pitch a string sounds sharp against its
@@ -292,7 +291,7 @@ pub(crate) fn sharpness_of(heard: &[(f64, f64, f64)]) -> f64 {
     for _ in 0..8 {
         let slope: f64 = heard
             .iter()
-            .map(|&(n, off, power)| power * n * math::sin(2.0 * PI * n * (off - sharp)))
+            .map(|&(n, off, power)| power * n * (2.0 * PI * n * (off - sharp)).sin())
             .sum();
         sharp += slope / (2.0 * PI * curve);
     }
@@ -320,7 +319,7 @@ pub(crate) fn retune_below(
             if first.hz[k] >= below {
                 0.0
             } else {
-                math::pow(first.held(k) * gain_at(first.hz[k]), 2.0)
+                (first.held(k) * gain_at(first.hz[k])).powf(2.0)
             }
         })
         .collect();

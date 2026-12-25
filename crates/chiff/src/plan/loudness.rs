@@ -54,8 +54,8 @@ impl Course {
         match sound {
             Sound::Note(played) | Sound::Release(played) => note(played.hz),
             Sound::Chord(chord) => {
-                let sum: f64 = chord.hz.iter().map(|&hz| math::ln(hz)).sum();
-                note(math::exp(sum / chord.hz.len() as f64))
+                let sum: f64 = chord.hz.iter().map(|&hz| hz.ln()).sum();
+                note((sum / chord.hz.len() as f64).exp())
             }
             Sound::Run(_) => Course {
                 loudness: NOTE_LOUDNESS,
@@ -83,7 +83,7 @@ impl Course {
         let mean = mean_square_of(self.loudness);
         match self.shape {
             Shape::Falls(decay) => {
-                let left = |t: f64| math::exp(-decay * core::f64::consts::LN_10 / 10.0 * t);
+                let left = |t: f64| (-decay * core::f64::consts::LN_10 / 10.0 * t).exp();
                 mean * 0.4 * (left(from) - left(to)) / (1.0 - left(0.4))
             }
             Shape::Held(rise) => {
@@ -119,8 +119,8 @@ fn shape_of(instrument: &Instrument, hz: f64) -> Shape {
     };
     let x = ((note_of(hz) - 28.0) / 16.0).clamp(0.0, 4.0);
     let i = (x as usize).min(3);
-    let (a, b) = (math::ln(decay[i]), math::ln(decay[i + 1]));
-    Shape::Falls(math::exp(a + (b - a) * (x - i as f64)))
+    let (a, b) = (decay[i].ln(), decay[i + 1].ln());
+    Shape::Falls((a + (b - a) * (x - i as f64)).exp())
 }
 
 /// See [`Plan::loudness`].
@@ -243,7 +243,7 @@ impl Sounding<'_> {
             let level = self.gain * p.gain * level_at(p, (middle - at) as usize) * faded;
             let seconds = |time: u64| (time - at + skipped(p)) as f64 / rate;
             let energy = course.energy(seconds(from), seconds(to));
-            *out.entry(from / step).or_default() += level * math::sqrt(energy);
+            *out.entry(from / step).or_default() += level * energy.sqrt();
             from = to;
         }
     }

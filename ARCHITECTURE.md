@@ -72,9 +72,9 @@ feature `tuning`: off by default, unstable and outside semver.
     (ITU-R BS.1770), `curve.rs` (values fitted by note);
     `mod.rs`: fades, noise, the render rate.
 - `time.rs`: `Micros` and sample counts.
-- `math.rs`: one wrapper per libm call; `pitch.rs`: keys (MIDI notes)
-  and their pitches at A4 = 440 Hz; `random.rs`: the seeded random
-  generator; `signal.rs`: levels.
+- `math.rs`: `max` and `min` that keep NaN, and a pitch as a note;
+  `pitch.rs`: keys (MIDI notes) and their pitches at A4 = 440 Hz;
+  `random.rs`: the seeded random generator; `signal.rs`: levels.
 - `fixtures.rs` (tests only), with `crates/chiff/fixtures/`: values
   tests expect.
 
