@@ -1,6 +1,12 @@
 //! The recipe of the harpsichord's stops: where the quills of each pluck
-//! the strings, read from the partials they leave weak, and how much sooner
-//! the pads of the lute stop let each partial die away.
+//! the strings, read from the partials they leave weak, how much sooner the
+//! pads of the lute stop let each partial die away, and how each stop sounds
+//! as a whole (`sound.rs`).
+
+mod listen;
+mod sound;
+
+pub use listen::listen;
 
 use chiff::{
     Harpsichord, HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Micros,
@@ -13,6 +19,8 @@ use chiff_tune::measure::plucked::{self, Fall, Plucked};
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{Context, Corpus, Fields, Recipe};
 use chiff_tune::{Error, Result};
+use serde::{Deserialize, Serialize};
+use sound::Whole;
 use std::f64::consts::PI;
 use std::path::Path;
 
@@ -35,6 +43,20 @@ const CHOIRS: &[(&str, HarpsichordStop, i8)] = &[
     ("flemish-4", HarpsichordStop::Choir4, 12),
 ];
 
+/// The corpora, by manifest name.
+const CORPORA: [&str; 3] = ["vcsl-harpsichord", "edinburgh-barton", "edinburgh-baillon"];
+
+/// Both 8′ strings together, of the instrument with each of them alone,
+/// tuned as they are.
+const BOTH: &str = "barton-both";
+const LEFT: &str = "barton-left";
+const RIGHT: &str = "barton-right";
+const BOTH_ABOVE: i8 = -1;
+
+/// The 8′ and the 4′ recorded in one place, at one distance.
+const EIGHT: &str = "flemish";
+const FOUR: &str = "flemish-4";
+
 /// The same strings without and with the pads of the lute stop.
 const OPEN: &str = "english";
 const MUTED: &str = "english-lute";
@@ -56,6 +78,25 @@ const BANDS: [f64; 5] = [350.0, 700.0, 1400.0, 2800.0, 5600.0];
 
 /// The recipe.
 pub struct StopsRecipe;
+
+/// A note measured: its partials, and as a whole.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Measured {
+    note: Plucked,
+    whole: Whole,
+}
+
+impl Measured {
+    /// This note `louder` dB louder.
+    fn louder(mut self, louder: f64) -> Measured {
+        self.whole.level += louder;
+        for partial in &mut self.note.partials {
+            let levels = partial.levels.iter_mut().chain(&mut partial.between);
+            levels.flatten().for_each(|level| *level += louder);
+        }
+        self
+    }
+}
 
 /// What the recipe tunes, field by field.
 pub struct Tuned(Vec<(String, f64)>);
@@ -82,6 +123,9 @@ fn hz_of(key: u8) -> f64 {
 
 /// How far the sound of `singer`'s keys lies above them, in semitones.
 fn above(singer: &str) -> i8 {
+    if singer == BOTH {
+        return BOTH_ABOVE;
+    }
     CHOIRS
         .iter()
         .find(|(name, _, _)| *name == singer)
@@ -196,10 +240,17 @@ fn pads(open: &[&Plucked], muted: &[&Plucked]) -> Vec<(String, f64)> {
 }
 
 /// The fields of `notes`, each with its name in the manifest.
-fn tuned(notes: &[(&str, &Plucked)]) -> Tuned {
-    let of = |name: &str| -> Vec<&Plucked> {
+fn tuned(notes: &[(&str, &Measured)]) -> Tuned {
+    let all = |name: &str| -> Vec<&Measured> {
         let own = notes.iter().filter(|(n, _)| *n == name);
         own.map(|(_, note)| *note).collect()
+    };
+    let of = |name: &str| -> Vec<&Plucked> { all(name).iter().map(|m| &m.note).collect() };
+    // By the key played: the 4′ sounds an octave above it.
+    let wholes = |name: &str| -> Vec<(u8, &Whole)> {
+        let octave = if name == FOUR { 12 } else { 0 };
+        let all = all(name).into_iter();
+        all.map(|m| (m.note.key - octave, &m.whole)).collect()
     };
     let mut fields = Vec::new();
     for stop in HarpsichordStop::ALL {
@@ -220,26 +271,83 @@ fn tuned(notes: &[(&str, &Plucked)]) -> Tuned {
         }
     }
     fields.extend(pads(&of(OPEN), &of(MUTED)));
+    let front = sound::louder(&wholes(RIGHT), &wholes(LEFT));
+    fields.extend(sound::levels("front8", front, false));
+    let four = sound::louder(&wholes(FOUR), &wholes(EIGHT));
+    fields.extend(sound::levels("choir4", four, true));
+    fields.extend(sound::together(&of(BOTH), &of(LEFT), &of(RIGHT)));
+    for stop in HarpsichordStop::ALL {
+        let choirs = CHOIRS.iter().filter(|(_, s, _)| s == stop);
+        let muted = (*stop == HarpsichordStop::Lute8).then_some(MUTED);
+        let choirs = choirs.map(|(name, _, _)| *name).chain(muted);
+        let choirs = choirs.map(wholes).filter(|notes| !notes.is_empty());
+        let name = format!("{stop:?}").to_lowercase();
+        fields.extend(sound::treble(&name, &choirs.collect::<Vec<_>>()));
+    }
     Tuned(fields)
 }
 
-/// chiff's note of `stop` alone on `key`, measured as a recording.
-fn of_chiff(stop: HarpsichordStop, key: u8, up: i8) -> Result<Plucked> {
-    let registration = HarpsichordRegistration::new(&[stop]);
+/// The key a recording of a held note is listed under; none of another.
+fn held_key(row: &Row) -> Result<Option<u8>> {
+    let key = row.note.strip_prefix("held ").map(str::parse);
+    key.transpose()
+        .map_err(|_| Error::new(format!("{}: note {:?}", row.path, row.note)))
+}
+
+/// chiff's note of `stops` on `key`, `ms` long, at `rate`.
+fn play(stops: &[HarpsichordStop], key: u8, ms: i64, rate: u32) -> Result<Audio> {
+    let registration = HarpsichordRegistration::new(stops);
     let harpsichord = Instrument::Harpsichord(Harpsichord::default().registration(registration));
-    let note = Note::new(harpsichord, hz_of(key), Micros(6_000_000));
-    let sound = Renderer::new(48_000)
+    let note = Note::new(harpsichord, hz_of(key), Micros::from_millis(ms));
+    let sound = Renderer::new(rate)
         .and_then(|mut r| r.render(&Sound::Note(note)))
         .map_err(|e| Error::new(e.to_string()))?;
-    let audio = Audio {
+    Ok(Audio {
         samples: sound.samples.iter().map(|&v| f64::from(v)).collect(),
-        rate: sound.sample_rate,
+        rate,
+    })
+}
+
+/// The note of a string sounding at `key` in `channels`.
+fn measured(channels: &[Audio], key: u8) -> Result<Measured> {
+    let halved: Vec<Audio> = channels.iter().map(|c| c.clone().halved_to(RATE)).collect();
+    let mut note = plucked::measure_stiff(&halved, hz_of(key), STIFFNESS)?;
+    note.key = key;
+    Ok(Measured {
+        note,
+        whole: Whole::of(channels, hz_of(key)),
+    })
+}
+
+/// chiff's stops on `key` as the choirs recorded: each alone, as loud as it
+/// is in a registration with the back 8′, and the two 8′ together.
+fn own_notes(key: u8) -> Result<Vec<(&'static str, Measured)>> {
+    use HarpsichordStop::{Back8, Choir4, Front8, Lute8};
+    let sound = |stops: &[HarpsichordStop]| play(stops, key, 6_000, 48_000);
+    let [back, front, four, lute] = [Back8, Front8, Choir4, Lute8].map(|stop| sound(&[stop]));
+    let (back, front, four, lute) = (back?, front?, four?, lute?);
+    let both = sound(&[Back8, Front8])?;
+    // How much louder `one` is than the back 8′ in `mix`, and that than
+    // alone. Two strings drift apart: only their start tells.
+    let gains = |mix: &Audio, one: &Audio| {
+        let start = |audio: &Audio| audio.samples[..4_800].to_vec();
+        let (back, one) = sound::gains(&start(mix), &start(&back), &start(one));
+        (20.0 * back.log10(), 20.0 * one.log10())
     };
-    let audio = audio.halved_to(RATE);
-    let mut note =
-        plucked::measure_stiff(&[audio], hz_of(key.saturating_add_signed(up)), STIFFNESS)?;
-    note.key = key.saturating_add_signed(up);
-    Ok(note)
+    let (back_up, front_up) = gains(&both, &front);
+    let (back_by_four, four_up) = gains(&sound(&[Back8, Choir4])?, &four);
+    let back = measured(&[back], key)?;
+    let front = measured(&[front], key)?;
+    let four = measured(&[four], key + 12)?;
+    Ok(vec![
+        (EIGHT, back.clone()),
+        (OPEN, back.clone()),
+        (LEFT, back.louder(back_up)),
+        (RIGHT, front.louder(front_up)),
+        (BOTH, measured(&[both], key)?),
+        (FOUR, four.louder(four_up - back_by_four)),
+        (MUTED, measured(&[lute], key)?),
+    ])
 }
 
 impl Recipe for StopsRecipe {
@@ -247,30 +355,21 @@ impl Recipe for StopsRecipe {
     const INSTRUMENT: InstrumentKind = InstrumentKind::Harpsichord;
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/harpsichord-stops/stops.tsv";
-    type Measured = Plucked;
+    type Measured = Measured;
     type Tuned = Tuned;
 
     fn corpora(&self) -> Vec<&'static str> {
-        vec!["vcsl-harpsichord", "edinburgh-barton", "edinburgh-baillon"]
+        CORPORA.into()
     }
 
-    fn measure(&self, file: &Path, row: &Row, _corpus: &Corpus<'_>) -> Result<Option<Plucked>> {
+    fn measure(&self, file: &Path, row: &Row, _corpus: &Corpus<'_>) -> Result<Option<Measured>> {
         let singer = row.singer.as_deref().unwrap_or("-");
-        let used = singer == MUTED || CHOIRS.iter().any(|(name, _, _)| *name == singer);
-        let Some(key) = row.note.strip_prefix("held ").filter(|_| used) else {
+        let used = [MUTED, BOTH].contains(&singer) || CHOIRS.iter().any(|(n, _, _)| *n == singer);
+        let Some(key) = held_key(row)?.filter(|_| used) else {
             return Ok(None);
         };
-        let key: u8 = key
-            .parse()
-            .map_err(|_| Error::new(format!("{}: note {:?}", row.path, row.note)))?;
-        let key = key.saturating_add_signed(above(singer));
-        let channels: Vec<Audio> = Audio::read_channels(file)?
-            .into_iter()
-            .map(|c| c.halved_to(RATE))
-            .collect();
-        let mut note = plucked::measure_stiff(&channels, hz_of(key), STIFFNESS)?;
-        note.key = key;
-        Ok(Some(note))
+        let channels = Audio::read_channels(file)?;
+        measured(&channels, key.saturating_add_signed(above(singer))).map(Some)
     }
 
     fn columns(&self) -> Vec<String> {
@@ -279,7 +378,8 @@ impl Recipe for StopsRecipe {
             .into()
     }
 
-    fn lines(&self, note: &Plucked, _row: &Row) -> Vec<Vec<String>> {
+    fn lines(&self, measured: &Measured, _row: &Row) -> Vec<Vec<String>> {
+        let note = &measured.note;
         let cell = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.2}"));
         let partials = (1..).zip(&note.partials);
         partials
@@ -295,7 +395,7 @@ impl Recipe for StopsRecipe {
             .collect()
     }
 
-    fn fit(&self, data: &Selection<'_, Plucked>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+    fn fit(&self, data: &Selection<'_, Measured>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
         let items = data.items().iter();
         let notes: Vec<_> = items
             .map(|m| (m.row.singer.as_deref().unwrap_or("-"), &m.value))
@@ -303,26 +403,21 @@ impl Recipe for StopsRecipe {
         Ok(data.fitted(tuned(&notes)))
     }
 
-    /// chiff's own stops, each alone, measured as the recordings are.
+    /// chiff's own stops, measured as the recordings are.
     fn shipped(&self) -> Tuned {
-        // The lute stop's strings are the back choir's.
-        let named = [
-            ("flemish", HarpsichordStop::Back8, 0),
-            ("barton-right", HarpsichordStop::Front8, 0),
-            ("flemish-4", HarpsichordStop::Choir4, 12),
-            (OPEN, HarpsichordStop::Back8, 0),
-            (MUTED, HarpsichordStop::Lute8, 0),
-        ];
-        let notes: Vec<(&str, Plucked)> = std::thread::scope(|scope| {
-            let played = named.map(|(name, stop, up)| {
-                scope.spawn(move || -> Vec<(&str, Plucked)> {
-                    let keys = (30..=88).step_by(2);
-                    keys.map(|key| (name, of_chiff(stop, key, up).expect("it measures")))
-                        .collect()
+        const THREADS: u8 = 4;
+        let notes: Vec<(&str, Measured)> = std::thread::scope(|scope| {
+            let played: Vec<_> = (0..THREADS)
+                .map(|t| {
+                    scope.spawn(move || {
+                        let keys = (30 + 2 * t..=88).step_by(2 * usize::from(THREADS));
+                        keys.flat_map(|key| own_notes(key).expect("chiff's own notes measure"))
+                            .collect::<Vec<_>>()
+                    })
                 })
-            });
-            let played = played.map(|notes| notes.join().expect("chiff's own notes measure"));
-            played.into_iter().flatten().collect()
+                .collect();
+            let played = played.into_iter().map(|notes| notes.join());
+            played.flat_map(|n| n.expect("a thread ends")).collect()
         });
         let notes: Vec<_> = notes.iter().map(|(name, note)| (*name, note)).collect();
         tuned(&notes)
@@ -334,7 +429,7 @@ impl Recipe for StopsRecipe {
         tuned.table()
     }
 
-    fn report(&self, fit: &Fitted<Tuned>, _validation: &Selection<'_, Plucked>) -> Result<String> {
+    fn report(&self, fit: &Fitted<Tuned>, _validation: &Selection<'_, Measured>) -> Result<String> {
         Ok(format!(
             "# The harpsichord's stops\n\nRecordings:\n\n```\n{}```\n\nchiff:\n\n```\n{}```\n",
             fit.value().table(),
