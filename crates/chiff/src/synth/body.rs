@@ -25,6 +25,9 @@ pub(crate) struct Soundboard {
     sample_rate: u32,
     pub(crate) resonators: Vec<Biquad>,
     filters: Vec<Biquad>,
+    /// Whether the board is silent once its resonators have died away
+    /// ([`Soundboard::ending`]), rather than going on to the bit.
+    ends: bool,
 }
 
 const Q: f64 = 60.0;
@@ -54,6 +57,7 @@ impl Soundboard {
             sample_rate,
             resonators,
             filters,
+            ends: false,
         }
     }
 
@@ -64,7 +68,16 @@ impl Soundboard {
             sample_rate,
             resonators,
             filters: Vec::new(),
+            ends: false,
         }
+    }
+
+    /// The board, silent once its resonators have died away after the
+    /// force on it. Otherwise it goes on in numbers so small that a
+    /// processor takes many times as long over each: far below anything
+    /// heard, but all that is left of a note that has died away.
+    pub(crate) fn ending(self) -> Soundboard {
+        Soundboard { ends: true, ..self }
     }
 
     /// The last two outputs of each resonator driven by `force` from
@@ -143,6 +156,7 @@ impl Soundboard {
             &direct,
             0,
             states,
+            self.ends,
         );
         filter_all_in_place(&self.filters, &mut out);
         out
