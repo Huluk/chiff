@@ -7,9 +7,9 @@
 /// A value for each of [`KEYS`] and [`NUMBERS`].
 pub(super) type Table = [[f64; NUMBERS.len()]; KEYS.len()];
 
-const KEYS: [f64; 10] = [24.0, 32.0, 40.0, 48.0, 56.0, 64.0, 72.0, 80.0, 90.0, 102.0];
+pub(super) const KEYS: [f64; 10] = [24.0, 32.0, 40.0, 48.0, 56.0, 64.0, 72.0, 80.0, 90.0, 102.0];
 
-const NUMBERS: [f64; 12] = [
+pub(super) const NUMBERS: [f64; 12] = [
     1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0, 64.0,
 ];
 

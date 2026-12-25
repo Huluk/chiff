@@ -158,8 +158,8 @@ struct Strings {
 }
 
 /// A note's strings, struck at sample 0, on the soundboard.
-pub(super) struct Struck {
-    kind: &'static Kind,
+pub(super) struct Struck<'a> {
+    kind: &'a Kind<'a>,
     hz: f64,
     emphasis: f64,
     seed: u64,
@@ -169,15 +169,15 @@ pub(super) struct Struck {
     strings: Vec<Strings>,
 }
 
-impl Struck {
+impl<'a> Struck<'a> {
     pub(super) fn new(
-        kind: &'static Kind,
+        kind: &'a Kind<'a>,
         hz: f64,
         emphasis: f64,
         pedal: bool,
         seed: u64,
         sample_rate: u32,
-    ) -> Struck {
+    ) -> Struck<'a> {
         let rate = render_rate(sample_rate);
         let board = soundboard(rate);
         let contact = contact(hz, emphasis);

@@ -236,6 +236,12 @@ pub fn main<R: Recipe>(recipe: R) -> ExitCode {
     }
 }
 
+/// What the measure stage kept of `recipe`'s files, for a fit of its own next
+/// to the stages; [`provenance::select`] gives the rows it may use.
+pub fn measured<R: Recipe>(recipe: &R, ws: &Workspace) -> Result<Vec<Measured<R::Measured>>> {
+    load_measured(&ws.cache, R::NAME, &manifests(ws, recipe.corpora())?)
+}
+
 /// Runs `stage` of `recipe` in `ws`.
 pub fn run<R: Recipe>(recipe: &R, ws: &Workspace, stage: Stage) -> Result<Outcome> {
     let manifests = manifests(ws, recipe.corpora())?;

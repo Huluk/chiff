@@ -83,7 +83,11 @@ pub use timeline::{Loudness, Mixer, Part, Timeline};
 /// default, for the tuning crates of this repository; it may change in any
 /// release. Items come with each instrument's recipe.
 #[cfg(feature = "tuning")]
-pub mod tuning {}
+pub mod tuning {
+    pub use crate::instrument::piano::tuning::{
+        PIANO_KEYS, PIANO_NUMBERS, PianoTable, PianoTables, piano_note, piano_tables,
+    };
+}
 
 /// The mix of samples `from..to` by the formula of [`Plan`], the reference
 /// tests check plans against; only with the feature `testing`, unstable

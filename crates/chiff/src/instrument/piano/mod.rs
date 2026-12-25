@@ -8,6 +8,8 @@ mod case;
 mod kinds;
 mod strings;
 mod tables;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 mod upright;
 
 use crate::instrument::{Piano, PianoPedal};
@@ -45,6 +47,11 @@ pub(crate) fn pitch_limit(rate: u32) -> f64 {
     HIGHEST_PARTIAL * f64::from(render_rate(rate))
 }
 
+/// How long the note at `hz` fades out at its very end.
+fn fade(hz: f64) -> Micros {
+    if strings::has_damper(hz) { FADE } else { END }
+}
+
 /// A note on the piano.
 pub(crate) struct Key<'a> {
     pub(crate) piano: &'a Piano,
@@ -54,7 +61,7 @@ pub(crate) struct Key<'a> {
 }
 
 impl Key<'_> {
-    fn struck(&self, rate: u32) -> Struck {
+    fn struck(&self, rate: u32) -> Struck<'static> {
         let pedal = self.piano.pedal == PianoPedal::Down;
         Struck::new(
             kinds::kind(self.piano.kind),
@@ -67,11 +74,7 @@ impl Key<'_> {
     }
 
     fn fade(&self) -> Micros {
-        if strings::has_damper(self.hz) {
-            FADE
-        } else {
-            END
-        }
+        fade(self.hz)
     }
 
     /// Appends the note, `length` long, to `out` at `rate`; returns how many

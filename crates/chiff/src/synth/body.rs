@@ -333,6 +333,7 @@ pub(crate) fn loud_of(sound: &[f64], rate: u32) -> f64 {
 /// A burst of noise at the start of a note: from [`Burst::lowest`] to
 /// [`Burst::highest`] Hz, falling by 24 dB per octave above, rising
 /// within 1 ms and fading with a time constant of [`Burst::fade`].
+#[derive(Clone, Copy)]
 pub(crate) struct Burst {
     pub(crate) lowest: f64,
     pub(crate) highest: f64,

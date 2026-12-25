@@ -6,14 +6,16 @@ use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::measure::median;
 use chiff_tune::measure::plucked::{self, Fall, Plucked};
+use chiff_tune::measure::strike::{self, Strike};
 use chiff_tune::{Error, Result};
 use std::path::Path;
 
 /// The rate notes are measured at, about.
-const RATE: u32 = 44_100;
+pub(crate) const RATE: u32 = 44_100;
 
 /// The keys of the notes counted as low, middle and high.
-const REGISTERS: [(&str, u8, u8); 3] = [("low", 21, 44), ("mid", 45, 68), ("high", 69, 96)];
+pub(crate) const REGISTERS: [(&str, u8, u8); 3] =
+    [("low", 21, 44), ("mid", 45, 68), ("high", 69, 96)];
 
 /// The bands partials are gathered in, by their middle in Hz, an octave
 /// wide each.
@@ -48,7 +50,7 @@ fn hz_of(key: u8) -> f64 {
 
 /// The note in `file`, noted `note` or `held` with the pedal up, `pedal`
 /// with it down, and `<key> v<layer>`; None of other files.
-pub fn of_row(file: &Path, row: &Row) -> Result<Option<Held>> {
+pub fn of_row(file: &Path, row: &Row) -> Result<Option<(Held, Strike)>> {
     let pedal = match row.note.split(' ').next() {
         Some("note" | "held") => false,
         Some("pedal") => true,
@@ -64,18 +66,17 @@ pub fn of_row(file: &Path, row: &Row) -> Result<Option<Held>> {
         return Ok(None);
     };
     let layer = layer.parse().map_err(|_| wrong())?;
-    let channels: Vec<Audio> = Audio::read_channels(file)?
-        .into_iter()
-        .map(|c| c.halved_to(RATE))
-        .collect();
     let hz = hz_of(key);
+    let channels = Audio::read_channels(file)?;
+    let strike = strike::measure(&channels, hz);
+    let channels: Vec<Audio> = channels.into_iter().map(|c| c.halved_to(RATE)).collect();
     let mut note = plucked::measure_stiff(&channels, hz, crate::stiffness(hz))?;
     (note.key, note.layer) = (key, layer);
-    Ok(Some((note, pedal)))
+    Ok(Some(((note, pedal), strike)))
 }
 
 /// The note of chiff's `piano` on `key`, measured as a recording.
-fn of_chiff(piano: &Piano, key: u8, emphasis: i8, pedal: bool) -> Result<Held> {
+fn of_chiff(piano: &Piano, key: u8, emphasis: i8, pedal: bool) -> Result<(Held, Strike)> {
     let piano = piano.clone().pedal(match pedal {
         true => PianoPedal::Down,
         false => PianoPedal::Up,
@@ -90,19 +91,20 @@ fn of_chiff(piano: &Piano, key: u8, emphasis: i8, pedal: bool) -> Result<Held> {
         samples: sound.samples.iter().map(|&v| f64::from(v)).collect(),
         rate: sound.sample_rate,
     };
+    let strike = strike::measure(std::slice::from_ref(&audio), hz);
     let mut note = plucked::measure_stiff(&[audio.halved_to(RATE)], hz, crate::stiffness(hz))?;
     (note.key, note.layer) = (key, (emphasis + 2) as u8);
-    Ok((note, pedal))
+    Ok(((note, pedal), strike))
 }
 
 /// The notes of chiff's `piano` every 3 semitones, at the emphases and with
 /// the pedal.
-pub fn all_of_chiff(piano: &Piano) -> Result<Vec<Held>> {
+pub fn all_of_chiff(piano: &Piano) -> Result<Vec<(Held, Strike)>> {
     let ways = [(-1, false), (0, false), (1, false), (0, true)];
     std::thread::scope(|scope| {
         let of = |(emphasis, pedal)| {
             let keys = (21..=96).step_by(3);
-            scope.spawn(move || -> Result<Vec<Held>> {
+            scope.spawn(move || -> Result<Vec<(Held, Strike)>> {
                 keys.map(|key| of_chiff(piano, key, emphasis, pedal))
                     .collect()
             })
