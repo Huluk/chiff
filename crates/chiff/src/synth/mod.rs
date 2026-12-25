@@ -30,7 +30,6 @@ pub(crate) fn lerp(a: f64, b: f64, t: f64) -> f64 {
 
 /// `length` random values from −1 to 1, the same for the same `seed`.
 pub(crate) fn white_noise(length: usize, seed: i64) -> Vec<f64> {
-    // parity: 3
     let mut random = Random::new(seed);
     (0..length)
         .map(|_| random.next_double() * 2.0 - 1.0)
@@ -75,7 +74,6 @@ pub(crate) fn double_rate(values: &[f64]) -> Vec<f64> {
     let mut weights = [0.0; TAPS];
     for (k, weight) in weights.iter_mut().enumerate() {
         let t = k as f64 + 0.5;
-        // parity: 7
         let window = 0.42 + 0.5 * math::cos(PI * t / taps) + 0.08 * math::cos(2.0 * PI * t / taps);
         let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
         *weight = sign / (PI * t) * window;

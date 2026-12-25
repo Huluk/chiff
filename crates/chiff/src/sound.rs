@@ -322,7 +322,6 @@ impl Chord {
             check_emphases(instrument, emphasis, hz.len())?;
         }
         match instrument {
-            // parity: 11
             Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(hz, direction)),
             Instrument::Guitar(guitar) => {
                 let mean = emphasis.iter().sum::<f64>() / emphasis.len().max(1) as f64;

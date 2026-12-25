@@ -45,9 +45,7 @@ pub(super) const THUD: Burst = Burst {
 /// no seed. A note of one sample has no thud. Returns the noise's gain, 0
 /// without one.
 pub(super) fn add_thud(sound: &mut [f64], frequency: f64, seed: u64, rate: u32, level: f64) -> f64 {
-    // parity: 50
     let (noise, gain) = THUD.noise(sound, frequency, seed, rate, level);
-    // parity: 54
     if !gain.is_finite() {
         return 0.0;
     }

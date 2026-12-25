@@ -105,7 +105,6 @@ pub(crate) struct Angle {
 }
 
 impl Angle {
-    // parity: 7
     pub(crate) fn at(hz: f64, sample_rate: u32) -> Angle {
         let w = 2.0 * PI * hz / f64::from(sample_rate);
         let (c1, s1) = (math::cos(w), math::sin(w));
@@ -115,7 +114,6 @@ impl Angle {
 }
 
 /// [`response_at`] at `angle`.
-// parity: 7
 pub(crate) fn response_on(filter: Biquad, angle: Angle) -> (f64, f64) {
     let Angle { c1, s1, c2, s2 } = angle;
     let Biquad { b0, b1, b2, a1, a2 } = filter;
@@ -127,7 +125,6 @@ pub(crate) fn response_on(filter: Biquad, angle: Angle) -> (f64, f64) {
 
 /// The magnitude of `filter`'s response at `hz`, the length of
 /// [`response_at`].
-// parity: 7
 pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
     let (re, im) = response_at(filter, hz, sample_rate);
     math::sqrt(re * re + im * im)

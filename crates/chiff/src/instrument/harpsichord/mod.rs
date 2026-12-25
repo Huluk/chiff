@@ -33,7 +33,6 @@ pub(crate) fn renders(registration: HarpsichordRegistration, hz: f64, rate: u32)
     let Some(stop) = registration.stops().next() else {
         return false;
     };
-    // parity: 52
     hz >= 1.0 && {
         let first = string_hz(hz, stop.string(), 0.0);
         keeps_first_partial(first, curve_at(STIFFNESS, first), rate)
@@ -227,7 +226,6 @@ impl Strings {
             bridge
         };
         let mut sound = soundboard.radiate(&rung(low, rate));
-        // parity: 12
         if rate != sample_rate {
             sound = double_rate(&sound);
         }
@@ -326,8 +324,6 @@ const ACROSS: f64 = 1.0 / 3.0;
 /// How far in Hz partials across the soundboard lie from those along it:
 /// 0.2 to 0.6 Hz either way, at random.
 fn across_shifts() -> [f64; BEATING] {
-    // parity: 3
-    // parity: 51
     let mut random = Random::new(2);
     core::array::from_fn(|_| {
         let sign = if random.next_bool() { 1.0 } else { -1.0 };
