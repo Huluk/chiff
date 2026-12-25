@@ -12,19 +12,21 @@ const _organ =
 
 void main() {
   test('renders a note into samples of its own', () {
-    final samples = render(_tone, 24000);
-    expect(samples, hasLength(7200));
+    final Rendered(:samples, :held) = render(_tone, 24000);
+    // Its length, then its release.
+    expect(held, 7200);
+    expect(samples, hasLength(7200 + 480));
     expect(samples.any((sample) => sample != 0), isTrue);
-    expect(render(_tone, 24000), samples);
+    expect(render(_tone, 24000).samples, samples);
   });
 
   test('renders in another isolate', () async {
-    final samples = await Isolate.run(() => render(_tone, 24000));
-    expect(samples, render(_tone, 24000));
+    final samples = await Isolate.run(() => render(_tone, 24000).samples);
+    expect(samples, render(_tone, 24000).samples);
   });
 
   test('renders the organ with its data only', () {
-    expect(render(_organ, 24000, organ: true), isNotEmpty);
+    expect(render(_organ, 24000, organ: true).samples, isNotEmpty);
     expect(
       () => render(_organ, 24000),
       throwsA(
@@ -69,7 +71,7 @@ void main() {
   });
 
   test('renders a note shorter than a sample into none', () {
-    expect(render(_tone.replaceFirst('300000', '1'), 24000), isEmpty);
+    expect(render(_tone.replaceFirst('300000', '1'), 24000).samples, isEmpty);
   });
 
   test('refuses a sample rate beyond 32 bits and NUL characters', () {

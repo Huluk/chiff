@@ -22,7 +22,7 @@ mod onset;
 mod run;
 
 pub(crate) use blend::tail;
-pub(crate) use model::{note_samples, render_note};
+pub(crate) use model::{RELEASE, note_samples, render_note};
 pub(crate) use run::{GLIDE, GLIDE_REACHED, lines, render_run};
 
 /// A singing voice: a [`Singer`] singing a [`Phone`].
@@ -34,12 +34,11 @@ pub(crate) use run::{GLIDE, GLIDE_REACHED, lines, render_run};
 ///
 /// A note starts as trained singers start one, sliding onto its pitch
 /// from a little above or below (none on a note shorter than 150 ms), the
-/// vibrato setting in within 100 ms, and ends at its length, faded out
-/// over the last 100 ms of it (its room ringing 50 ms past it among
-/// others, see [`VoiceBlend`]). Seed 0 is the voice alone; any other seed
-/// sings another take, which starts up to 40 ms late (the note still
-/// ending at its length; a take that starts later than the note is long
-/// gives silence of the note's length, 50 ms longer among others) and
+/// vibrato setting in within 100 ms, and is sung for its length, fading out
+/// over 100 ms after it (its room ringing 50 ms longer among others, see
+/// [`VoiceBlend`]). Seed 0 is the voice alone; any other seed
+/// sings another take, which starts up to 40 ms late (the note
+/// still let go at its length) and
 /// swings at a rate, from a point of the cycle and, alone, to a depth of
 /// its own, and gives every random course (drift,
 /// jitter, shimmer, flutter, the formants' wandering, the breath, the
@@ -53,7 +52,7 @@ pub(crate) use run::{GLIDE, GLIDE_REACHED, lines, render_run};
 /// glided to along a raised cosine over 80 ms, from 20 ms before its start
 /// to 60 ms after, each note at its own level; its vowel
 /// ([`crate::StepNote::phone`]) glides with the pitch. A line ends at a
-/// rest, its notes faded out over the last 80 ms; after a rest, and on a
+/// rest, fading out over 80 ms after its last note; after a rest, and on a
 /// note started anew (`Join::Onset(Onset::Natural)`), a line starts as a
 /// note does, approaching its pitch. A repeated pitch starts a line
 /// without the approach, as a singer keeps the pitch, the note before
@@ -64,13 +63,6 @@ pub(crate) use run::{GLIDE, GLIDE_REACHED, lines, render_run};
 /// first note, or as [`Voice::approach_for`] says. For now a line is not
 /// hummed and sung at once: [`Phone::Hum`] on a step, and a vowel on a
 /// step of a voice that hums, are [`Error::Unsupported`] `{ .., Phone }`.
-///
-/// A note can come out up to 2 samples shorter than its length, as in
-/// Tontreffer: every even rate from 32 kHz renders at half the rate and
-/// loses 1 sample where the count at the full rate is odd, as a plucked
-/// tone's, and a seed other than 0 can lose 1 more to the take's late
-/// start (600 ms at 44.1 kHz with a nonzero seed: 26458 samples, not
-/// 26460).
 ///
 /// Fitted in Tontreffer to groups of singers in VocalSet, KUG-VQS, the
 /// Choral Singing Dataset and Cantoría, see [`Singer::male`]; the

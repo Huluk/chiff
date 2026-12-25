@@ -3,15 +3,19 @@ use std::sync::Arc;
 
 use crate::error::DataSet;
 use crate::error::Error;
-use crate::instrument::{Capability, Flute, Guitar, Harpsichord, Instrument, OrganTouch, Piano};
+use crate::instrument::{
+    Capability, Closing, Flute, Guitar, Harpsichord, Instrument, OrganTouch, Piano, Voice,
+};
 use crate::instrument::{
     OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
     plain_tone, voice,
 };
-use crate::plan::{MIN_CLIP, level_key};
+use crate::plan::{MIN_CLIP, coda, level_key};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
+use crate::synth::fade_out;
 use crate::synth::let_go::{Level, Levels};
-use crate::time::Micros;
+use crate::synth::loudness::LEVEL_REFERENCE;
+use crate::time::{Micros, samples_for};
 
 /// Measured data from data packages, compiled into them, so `'static`.
 #[non_exhaustive]
@@ -27,24 +31,50 @@ impl Data {
     }
 }
 
-/// One mono sound at note loudness: −16 LUFS over its loudest 400 ms, peak
-/// at most 0.89 (−1 dBFS). As long as asked, longer by the instrument's
-/// breath tail where it has one. A hit comes at hit loudness instead
-/// ([`crate::Hit`]), as long as the instrument's hit.
+/// One mono sound at note loudness: −16 LUFS over the loudest 400 ms it has
+/// where held long enough (a shorter note is as loud as the start of that
+/// one, so quieter where its instrument builds up slowly), peak at most 0.89
+/// (−1 dBFS). A note, a chord and a run sound on past their length for the
+/// instrument's release (`doc/concepts.md`, "A note's length"). A hit comes
+/// at hit loudness instead ([`crate::Hit`]), as long as the instrument's
+/// hit.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Samples {
     pub sample_rate: u32,
     pub samples: Vec<f32>,
+    /// The sample where the sound is let go, its length: its release
+    /// follows from there. In a run, where its last note is. 0 for a
+    /// [`Sound::Release`], all the samples for a hit.
+    pub held: usize,
+}
+
+/// How long [`Samples::cut`] fades out.
+const CUT_FADE: Micros = Micros(20_000);
+
+impl Samples {
+    /// The sound without its release: ending where it is let go
+    /// ([`Samples::held`]), faded out over the last 20 ms before (at most
+    /// half of it), for a caller with room for its length alone.
+    pub fn cut(mut self) -> Samples {
+        self.samples.truncate(self.held);
+        let over = samples_for(CUT_FADE, self.sample_rate) as usize;
+        fade_out(&mut self.samples, over);
+        self
+    }
 }
 
 /// The longest a [`Sound::Release`] is on any instrument, and so the
-/// longest a plan with [`crate::NoteEnd::Release`] sounds past the last note
-/// let go.
+/// longest a sound or a plan with [`crate::NoteEnd::Release`] sounds past
+/// where its last note is let go.
 pub const MAX_RELEASE: Micros = Micros(2_000_000);
 
 /// The longest note.
 pub(crate) const MAX_NOTE: Micros = Micros(60_000_000);
+
+/// The longest a clip is rendered: the longest note and past it as long as
+/// what follows needs.
+pub(crate) const MAX_RENDER: Micros = Micros(62_000_000);
 
 /// The longest run, all its steps together.
 pub(crate) const MAX_RUN: Micros = Micros(60_000_000);
@@ -156,10 +186,11 @@ impl Renderer {
 
     pub fn render(&mut self, sound: &Sound) -> Result<Samples, Error> {
         let mut samples = Vec::new();
-        self.render_into(sound, &mut samples)?;
+        let held = self.append(sound, &mut samples)?;
         Ok(Samples {
             sample_rate: self.sample_rate,
             samples,
+            held,
         })
     }
 
@@ -167,7 +198,7 @@ impl Renderer {
     /// cut at its length with no release, as a run renders it before it
     /// goes on as the note of its own attack.
     pub(crate) fn render_start(&mut self, note: &Note) -> Result<Samples, Error> {
-        self.check_note(note)?;
+        self.check_note(note, MAX_RENDER)?;
         let share = match note.onset {
             Onset::Tongued { attack_fraction } => attack_fraction,
             Onset::Natural => 1.0,
@@ -205,6 +236,7 @@ impl Renderer {
         }
         Ok(Samples {
             sample_rate: self.sample_rate,
+            held: samples.len(),
             samples,
         })
     }
@@ -212,13 +244,172 @@ impl Renderer {
     /// Appends the sound to `out`; returns how many samples it appended.
     /// On error, `out` is as before.
     pub fn render_into(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
+        let start = out.len();
+        self.append(sound, out)?;
+        Ok(out.len() - start)
+    }
+
+    /// Appends the sound to `out`; returns the sample of it where it is let
+    /// go. On error, `out` is as before.
+    fn append(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
+        let start = out.len();
+        match sound {
+            Sound::Note(note) => {
+                self.check(sound)?;
+                self.append_let_go(sound, note.length, out)
+            }
+            Sound::Chord(chord) => {
+                self.check(sound)?;
+                self.append_let_go(sound, chord.length, out)
+            }
+            Sound::Release(note) => {
+                self.check(sound)?;
+                match note.instrument.kind().closing() {
+                    Some(Closing::Apart) => {
+                        self.render_clip_into(sound, out)?;
+                    }
+                    _ => {
+                        let sound = Sound::Note(note.clone());
+                        let held = self.append_let_go(&sound, note.length, out)?;
+                        out.drain(start..start + held);
+                    }
+                }
+                Ok(0)
+            }
+            Sound::Run(run) => {
+                match &run.instrument {
+                    Instrument::Voice(sung) => {
+                        self.check_sung(sung, run)?;
+                        voice::render_run(
+                            &run.steps,
+                            sung,
+                            true,
+                            run.seed as i64,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        );
+                    }
+                    _ => {
+                        self.render_clip_into(sound, out)?;
+                    }
+                }
+                let held = samples_for(last_end(&run.steps), self.sample_rate) as usize;
+                Ok(held.min(out.len() - start))
+            }
+            Sound::Hit(_) => self.render_clip_into(sound, out),
+        }
+    }
+
+    /// Appends `sound`, a note or a chord, checked, `length` long: held for
+    /// it, then let go. Returns how many samples it is held; one held for
+    /// none is silent.
+    fn append_let_go(
+        &mut self,
+        sound: &Sound,
+        length: Micros,
+        out: &mut Vec<f32>,
+    ) -> Result<usize, Error> {
+        let start = out.len();
+        let rate = self.sample_rate;
+        let held = samples_for(length, rate) as usize;
+        let kind = sound.instrument().kind();
+        let Some(closing) = kind.closing().filter(|_| held > 0) else {
+            return Ok(0);
+        };
+        // The release takes the level found for the note.
+        let own = self.levels.is_none();
+        self.levels.get_or_insert_default();
+        let rendered = self.append_closing(sound, length, held, closing, out);
+        if own {
+            self.levels = None;
+        }
+        if rendered.is_err() {
+            out.truncate(start);
+        }
+        rendered.map(|()| held)
+    }
+
+    /// As [`Renderer::append_let_go`], `held` samples, then `closing`.
+    fn append_closing(
+        &mut self,
+        sound: &Sound,
+        length: Micros,
+        held: usize,
+        closing: Closing,
+        out: &mut Vec<f32>,
+    ) -> Result<(), Error> {
+        let start = out.len();
+        let rate = self.sample_rate;
+        let kind = sound.instrument().kind();
+        match closing {
+            // Up to where it is let go as rendered for longer, its release
+            // from there.
+            Closing::Apart => {
+                let rendered = Micros(length.0 + coda(kind).0).max(MIN_CLIP);
+                match sound {
+                    Sound::Chord(chord) => {
+                        let chord = Chord {
+                            length: rendered,
+                            ..chord.clone()
+                        };
+                        let whole = Sound::Chord(chord);
+                        self.render_clip_into(&whole, out)?;
+                        out.truncate(start + held);
+                        if let Sound::Chord(chord) = &whole {
+                            out.extend(self.render_keys_let_go(chord, held)?);
+                        }
+                    }
+                    _ => {
+                        self.render_clip_into(&lasting(sound, rendered), out)?;
+                        out.truncate(start + held);
+                        if let Sound::Note(note) = sound {
+                            self.render_clip_into(&Sound::Release(note.clone()), out)?;
+                        }
+                    }
+                }
+            }
+            // Its model fades out at the end of its length: that end moved
+            // to where the release ends.
+            Closing::Own(over) => {
+                let mut longer = lasting(sound, Micros(length.0 + over.0));
+                if let Sound::Note(Note {
+                    instrument: Instrument::Voice(voice),
+                    ..
+                }) = &mut longer
+                {
+                    voice.approach_for.get_or_insert(length);
+                }
+                self.render_clip_into(&longer, out)?;
+            }
+            // Cut from a longer render, whose level does not hang on it.
+            Closing::Cut(over) => {
+                let ends = Micros(length.0 + over.0);
+                let rendered = Micros(ends.0 + coda(kind).0).max(LEVEL_REFERENCE);
+                self.render_clip_into(&lasting(sound, rendered), out)?;
+                let ends = samples_for(ends, rate) as usize;
+                out.truncate(start + ends);
+                fade_out(&mut out[start..], ends - held);
+            }
+        }
+        Ok(())
+    }
+
+    /// As [`Renderer::render_into`], but a note, a chord or a voice's line as
+    /// its model renders it for its length, ending there, as clips are
+    /// ([`crate::Clip`]): the mixing of a plan lets them go.
+    pub(crate) fn render_clip_into(
+        &mut self,
+        sound: &Sound,
+        out: &mut Vec<f32>,
+    ) -> Result<usize, Error> {
         let levelled = match sound {
             Sound::Release(_) => true,
             // Shorter, its level is its own.
             Sound::Note(note) => {
-                note.length >= MIN_CLIP && note.instrument.supports(Capability::Release)
+                note.length >= MIN_CLIP && note.instrument.kind().closing() == Some(Closing::Apart)
             }
-            Sound::Chord(chord) => chord.instrument.supports(Capability::Release),
+            Sound::Chord(chord) => chord.instrument.kind().closing() == Some(Closing::Apart),
             _ => false,
         };
         if levelled {
@@ -232,7 +423,7 @@ impl Renderer {
         match sound {
             Sound::Note(note) => match note.instrument {
                 Instrument::PlainTone(_) => {
-                    self.check_note(note)?;
+                    self.check_note(note, MAX_RENDER)?;
                     Ok(plain_tone::render(
                         note.hz,
                         note.length,
@@ -242,12 +433,12 @@ impl Renderer {
                     ))
                 }
                 Instrument::Piano(ref instrument) => {
-                    self.check_note(note)?;
+                    self.check_note(note, MAX_RENDER)?;
                     let key = piano_key(instrument, note);
                     Ok(key.render(note.length, self.sample_rate, &mut self.scratch, out))
                 }
                 Instrument::Harp(ref instrument) => {
-                    self.check_note(note)?;
+                    self.check_note(note, MAX_RENDER)?;
                     Ok(harp::render_note(
                         instrument,
                         note.hz,
@@ -261,13 +452,13 @@ impl Renderer {
                     self.render_wind_note(note, false, out)
                 }
                 Instrument::Guitar(ref instrument) => {
-                    self.check_note(note)?;
+                    self.check_note(note, MAX_RENDER)?;
                     let alone = guitar_note(instrument, note);
                     Ok(alone.render(note.length, self.sample_rate, &mut self.scratch, out))
                 }
                 Instrument::Harpsichord(ref instrument) => {
                     check_harpsichord(instrument)?;
-                    self.check_note(note)?;
+                    self.check_note(note, MAX_RENDER)?;
                     Ok(harpsichord::render_note(
                         instrument.registration,
                         note.hz,
@@ -280,7 +471,7 @@ impl Renderer {
                 }
                 Instrument::Organ(organ) => {
                     let stops = self.organ_stops(organ)?;
-                    self.check_note(note)?;
+                    self.check_note(note, MAX_RENDER)?;
                     Ok(organ::render_note(
                         stops,
                         organ.registration,
@@ -295,7 +486,7 @@ impl Renderer {
                 }
                 Instrument::Voice(ref sung) => {
                     voice::check(sung)?;
-                    self.check_note(note)?;
+                    self.check_note(note, MAX_RENDER)?;
                     Ok(voice::render_note(
                         note.hz,
                         note.length,
@@ -341,12 +532,11 @@ impl Renderer {
                     ))
                 }
                 Instrument::Voice(ref sung) => {
-                    voice::check(sung)?;
-                    voice::check_steps(sung, &run.steps)?;
-                    self.check_run(run)?;
+                    self.check_sung(sung, run)?;
                     Ok(voice::render_run(
                         &run.steps,
                         sung,
+                        false,
                         run.seed as i64,
                         self.sample_rate,
                         &mut self.scratch,
@@ -368,7 +558,7 @@ impl Renderer {
             },
             Sound::Chord(chord) => match chord.instrument {
                 Instrument::Harp(ref instrument) => {
-                    let starts = self.check_chord(chord)?;
+                    let starts = self.check_chord(chord, MAX_RENDER)?;
                     Ok(harp::render_chord(
                         instrument,
                         chord,
@@ -379,7 +569,7 @@ impl Renderer {
                     ))
                 }
                 Instrument::Guitar(ref instrument) => {
-                    let starts = self.check_chord(chord)?;
+                    let starts = self.check_chord(chord, MAX_RENDER)?;
                     Ok(guitar::render_chord(
                         instrument,
                         chord,
@@ -393,12 +583,12 @@ impl Renderer {
                     if let Instrument::Harpsichord(instrument) = &chord.instrument {
                         check_harpsichord(instrument)?;
                     }
-                    let starts = self.check_chord(chord)?;
+                    let starts = self.check_chord(chord, MAX_RENDER)?;
                     self.render_keys(chord, &starts, out)
                 }
                 Instrument::Organ(organ) => {
                     self.organ_stops(organ)?;
-                    let starts = self.check_chord(chord)?;
+                    let starts = self.check_chord(chord, MAX_RENDER)?;
                     self.render_keys(chord, &starts, out)
                 }
                 _ => Err(unsupported(&chord.instrument, Capability::Chord)),
@@ -474,6 +664,7 @@ impl Renderer {
         self.render_wind_note(note, true, &mut samples)?;
         Ok(Samples {
             sample_rate: self.sample_rate,
+            held: samples.len(),
             samples,
         })
     }
@@ -503,7 +694,7 @@ impl Renderer {
         match note.instrument {
             Instrument::Flute(ref flute) => {
                 check_flute(flute)?;
-                self.check_note(note)?;
+                self.check_note(note, MAX_RENDER)?;
                 Ok(flute::render_note(
                     note.hz,
                     note.length,
@@ -517,7 +708,7 @@ impl Renderer {
                 ))
             }
             Instrument::Clarinet(ref clarinet) => {
-                self.check_note(note)?;
+                self.check_note(note, MAX_RENDER)?;
                 Ok(clarinet::render_note(
                     note.hz,
                     note.length,
@@ -551,7 +742,7 @@ impl Renderer {
                     Instrument::Voice(sung) => voice::check(sung)?,
                     _ => {}
                 }
-                self.check_note(note)
+                self.check_note(note, MAX_NOTE)
             }
             Sound::Chord(chord) if !chord.instrument.supports(Capability::Chord) => {
                 Err(unsupported(&chord.instrument, Capability::Chord))
@@ -563,7 +754,7 @@ impl Renderer {
                 if let Instrument::Harpsichord(harpsichord) = &chord.instrument {
                     check_harpsichord(harpsichord)?;
                 }
-                self.check_chord(chord).map(|_| ())
+                self.check_chord(chord, MAX_NOTE).map(|_| ())
             }
             Sound::Release(note) => self.check_release(note),
             Sound::Run(_) | Sound::Hit(_) => Ok(()),
@@ -575,21 +766,21 @@ impl Renderer {
     pub(crate) fn check_event(&self, sound: &Sound) -> Result<(), Error> {
         match sound {
             Sound::Note(note) if matches!(note.instrument, Instrument::Flute(_)) => {
-                self.check_note(note)
+                self.check_note(note, MAX_NOTE)
             }
             _ => self.check(sound),
         }
     }
 
     /// When each note of `chord` starts, if it can be rendered: its
-    /// pitches, its length, accent (index, then boost), emphases and
-    /// spread checked in that order.
-    pub(crate) fn check_chord(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
+    /// pitches, its length, at most `longest`, accent (index, then boost),
+    /// emphases and spread checked in that order.
+    pub(crate) fn check_chord(&self, chord: &Chord, longest: Micros) -> Result<Vec<Micros>, Error> {
         let notes = chord.hz.len();
         for (i, &hz) in chord.hz.iter().enumerate() {
             self.check_pitch(&chord.instrument, hz, chord.keys.get(i).copied(), Some(i))?;
         }
-        check_length(chord.length)?;
+        check_length(chord.length, longest)?;
         if let Some(accent) = &chord.accent {
             if accent.index >= notes {
                 return Err(Error::AccentOutOfRange {
@@ -684,7 +875,7 @@ impl Renderer {
                 Step::Note(note) => {
                     self.check_pitch(&run.instrument, note.hz, note.key, at)?;
                     check_key(note.key, at)?;
-                    check_length(note.length).map_err(|_| Error::InvalidLength {
+                    check_length(note.length, MAX_NOTE).map_err(|_| Error::InvalidLength {
                         length: note.length,
                         at,
                     })?;
@@ -753,12 +944,20 @@ impl Renderer {
         if let Instrument::Harpsichord(harpsichord) = &note.instrument {
             check_harpsichord(harpsichord)?;
         }
-        self.check_note(note)
+        self.check_note(note, MAX_NOTE)
+    }
+
+    /// Whether `sung` can sing `run`.
+    fn check_sung(&self, sung: &Voice, run: &Run) -> Result<(), Error> {
+        voice::check(sung)?;
+        voice::check_steps(sung, &run.steps)?;
+        self.check_run(run)
     }
 
     /// Whether `note` can be rendered: its onset supported first, then its
-    /// pitch, key, length, onset and emphasis checked in that order.
-    fn check_note(&self, note: &Note) -> Result<(), Error> {
+    /// pitch, key, length, at most `longest`, onset and emphasis checked in
+    /// that order.
+    fn check_note(&self, note: &Note, longest: Micros) -> Result<(), Error> {
         let tongued = match note.onset {
             Onset::Natural => None,
             Onset::Tongued { attack_fraction } => Some(attack_fraction),
@@ -768,7 +967,7 @@ impl Renderer {
         }
         self.check_pitch(&note.instrument, note.hz, note.key, None)?;
         check_key(note.key, None)?;
-        check_length(note.length)?;
+        check_length(note.length, longest)?;
         match tongued {
             Some(attack_fraction) if !(attack_fraction > 0.0 && attack_fraction <= 1.0) => {
                 Err(Error::InvalidOnset {
@@ -854,9 +1053,33 @@ fn check_harpsichord(harpsichord: &Harpsichord) -> Result<(), Error> {
     Ok(())
 }
 
-/// Whether `length` is above 0 and at most [`MAX_NOTE`].
-pub(crate) fn check_length(length: Micros) -> Result<(), Error> {
-    if length.0 <= 0 || length > MAX_NOTE {
+/// `sound`, a note or a chord, `length` long.
+fn lasting(sound: &Sound, length: Micros) -> Sound {
+    match sound.clone() {
+        Sound::Note(note) => Sound::Note(Note { length, ..note }),
+        Sound::Chord(chord) => Sound::Chord(Chord { length, ..chord }),
+        sound => sound,
+    }
+}
+
+/// Where the last note of `steps` ends.
+fn last_end(steps: &[Step]) -> Micros {
+    let (mut at, mut last) = (0, 0);
+    for step in steps {
+        match step {
+            Step::Note(note) => {
+                at += note.length.0;
+                last = at;
+            }
+            Step::Rest(length) => at += length.0,
+        }
+    }
+    Micros(last)
+}
+
+/// Whether `length` is above 0 and at most `longest`.
+pub(crate) fn check_length(length: Micros, longest: Micros) -> Result<(), Error> {
+    if length.0 <= 0 || length > longest {
         return Err(Error::InvalidLength { length, at: None });
     }
     Ok(())
@@ -1212,7 +1435,9 @@ mod tests {
             let whole = renderer.render(&Sound::Note(note.clone())).unwrap().samples;
             let length = 24 * millis as usize;
             assert_eq!(start.len(), length, "{note:?}");
-            assert_ne!(start[..], whole[..length], "{note:?}");
+            // As the note let go later starts; measured shorter, by an
+            // estimate.
+            assert_eq!(start[..] == whole[..length], millis >= 1500, "{note:?}");
             let (before, end) = (&start[length - 2400..length - 2160], &start[length - 240..]);
             assert!(rms(end) > 0.5 * rms(before), "{note:?}");
             let none = Note {
@@ -1241,7 +1466,7 @@ mod tests {
         let note = |hz| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(1000)));
         let mut renderer = Renderer::new(48_000).unwrap();
         let lowest = renderer.render(&note(1.0)).unwrap().samples;
-        assert_eq!(lowest.len(), 48);
+        assert_eq!(lowest.len(), 48 + 960);
         assert!(lowest.iter().all(|s| s.is_finite()));
         assert_eq!(
             renderer.render(&note(BELOW_ONE)),
@@ -1261,10 +1486,10 @@ mod tests {
             Micros(20_000_000),
         ));
         let alone = renderer.render(&note).unwrap();
-        assert_eq!(alone.sample_rate, 48_000);
-        assert_eq!(alone.samples.len(), 960_000);
+        assert_eq!((alone.sample_rate, alone.held), (48_000, 960_000));
+        assert_eq!(alone.samples.len(), 960_960);
         let mut out = vec![0.5];
-        assert_eq!(renderer.clone().render_into(&note, &mut out), Ok(960_000));
+        assert_eq!(renderer.clone().render_into(&note, &mut out), Ok(960_960));
         assert_eq!(out[0], 0.5);
         assert_eq!(out[1..], alone.samples);
     }
@@ -1345,6 +1570,80 @@ mod tests {
             format!("{used:?}"),
             "Renderer { sample_rate: 44100, data: Data { organ: None }, .. }"
         );
+    }
+
+    /// Up to where it is let go a note is the same however long it is held,
+    /// its level too; what follows is its release, which `cut` leaves out.
+    /// A voice sizes its approach to the time held.
+    #[test]
+    fn lets_a_note_go_after_its_length() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        for instrument in instruments() {
+            let instrument = match instrument {
+                Instrument::Voice(voice) => Instrument::Voice(voice.approach_for(Micros(300_000))),
+                other => other,
+            };
+            let kind = instrument.kind();
+            let note =
+                |millis| Note::new(instrument.clone(), 220.0, Micros::from_millis(millis)).seed(2);
+            let long = renderer.render(&Sound::Note(note(4000))).unwrap();
+            for millis in [60, 200, 700, 1450, 2000] {
+                let whole = renderer.render(&Sound::Note(note(millis))).unwrap();
+                let held = 48 * millis as usize;
+                assert_eq!(whole.held, held, "{kind:?}");
+                let off = whole.samples[..held]
+                    .iter()
+                    .zip(&long.samples)
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f32::max);
+                assert!(off < 2e-3, "{kind:?} {millis}: {off}");
+                let release = renderer.render(&Sound::Release(note(millis))).unwrap();
+                assert_eq!(release.held, 0);
+                assert!(
+                    whole.samples[held..] == release.samples,
+                    "{kind:?} {millis}"
+                );
+                let past = whole.samples.len() - held;
+                assert!((1..=96_000).contains(&past), "{kind:?} {past}");
+                let cut = whole.clone().cut();
+                assert_eq!((cut.samples.len(), cut.held), (held, held));
+                assert!(cut.samples[..held - 960] == whole.samples[..held - 960]);
+                assert!(cut.samples[held - 1].abs() < 1e-3);
+            }
+        }
+    }
+
+    /// A chord is let go as a note is, a run where its last note ends, a
+    /// rest after it or not.
+    #[test]
+    fn lets_chords_and_runs_go() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        for instrument in instruments() {
+            let kind = instrument.kind();
+            if instrument.supports(Capability::Chord) {
+                let chord = Chord::new(instrument.clone(), vec![220.0, 330.0], Micros(500_000));
+                let chord = renderer.render(&Sound::Chord(chord)).unwrap();
+                assert_eq!(chord.held, 24_000, "{kind:?}");
+                assert!(chord.samples.len() >= 24_000 + 14_400, "{kind:?}");
+            }
+            if instrument.supports(Capability::Run) {
+                let mut run = |rest: i64| {
+                    let mut steps = vec![Step::note(220.0, Micros(500_000))];
+                    steps.extend((rest > 0).then(|| Step::rest(Micros(rest))));
+                    let run = Run::new(instrument.clone(), steps);
+                    renderer.render(&Sound::Run(run)).unwrap()
+                };
+                let (plain, rested) = (run(0), run(300_000));
+                assert_eq!((plain.held, rested.held), (24_000, 24_000), "{kind:?}");
+                assert_eq!(rested.samples.len(), 48 * 800, "{kind:?}");
+                assert!(rested.samples[..plain.samples.len()] == plain.samples);
+                assert!(
+                    rested.samples[plain.samples.len()..]
+                        .iter()
+                        .all(|&s| s == 0.0)
+                );
+            }
+        }
     }
 
     /// Every instrument, the organ aside, whose stops are not here.

@@ -10,7 +10,7 @@ use crate::sound::Step;
 use crate::synth::run::{self, Articulation};
 use crate::time::Micros;
 
-use super::{attack_at, render_note};
+use super::{RELEASE, attack_at, render_note};
 
 /// How a clarinettist parts and joins the notes of a run. A tongued note
 /// following another closely speaks in 0.4 of the clarinet's own attack,
@@ -71,6 +71,7 @@ pub(crate) fn render(
 ) -> usize {
     run::render(
         steps,
+        RELEASE,
         articulation(sound),
         rate,
         out,

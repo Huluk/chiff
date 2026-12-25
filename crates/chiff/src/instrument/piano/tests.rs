@@ -172,11 +172,13 @@ fn refuses_or_renders_every_pitch_around_its_limit() {
 }
 
 #[test]
-fn ends_at_its_length() {
-    let held = render(Sound::Note(note(PianoPedal::Up, 69.0, 500)));
-    assert_eq!((held.len(), held.last()), (24_000, Some(&0.0)));
+fn is_let_go_at_its_length() {
+    let whole = render(Sound::Note(note(PianoPedal::Up, 69.0, 500)));
+    assert_eq!((whole.len(), whole.last()), (38_400, Some(&0.0)));
+    let release = render(Sound::Release(note(PianoPedal::Up, 69.0, 500)));
+    assert!(whole[24_000..] == release);
     let short = render_at(44_100, Sound::Note(note(PianoPedal::Up, 69.0, 10)));
-    assert_eq!(short.len(), 440);
+    assert_eq!(short.len(), 441 + 13_230);
 }
 
 #[test]

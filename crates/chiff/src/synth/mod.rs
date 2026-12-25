@@ -23,6 +23,15 @@ pub(crate) fn rise(x: f64) -> f64 {
     0.5 - 0.5 * math::cos(PI * x)
 }
 
+/// `samples` faded out over their last `over`, at most half of them, by a
+/// raised cosine.
+pub(crate) fn fade_out(samples: &mut [f32], over: usize) {
+    let over = over.min(samples.len() / 2);
+    for (left, s) in samples.iter_mut().rev().take(over).enumerate() {
+        *s = (f64::from(*s) * rise(left as f64 / over as f64)) as f32;
+    }
+}
+
 /// `a` and `b` mixed: `a` at `t` = 0, `b` at `t` = 1.
 pub(crate) fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t

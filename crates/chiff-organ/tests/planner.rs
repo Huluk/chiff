@@ -3,9 +3,9 @@
 //! written key, and Tontreffer's notes and melodies (`planner.txt`).
 
 use chiff::{
-    Error, Event, Hand, Instrument, Join, Lead, Micros, Note, Onset, Organ, OrganTouch, Pitch,
-    Plan, Registration, Run, Session, Skip, Sound, Step, Style, Track, TrackChord, TrackNote,
-    Tuning, TuningTable,
+    Error, Event, Hand, Instrument, Join, Lead, Micros, Note, NoteEnd, Onset, Organ, OrganTouch,
+    Pitch, Plan, Registration, Run, Session, Skip, Sound, Step, Style, Track, TrackChord,
+    TrackNote, Tuning, TuningTable,
 };
 
 mod common;
@@ -246,7 +246,8 @@ fn renders_a_note_cut_by_the_fade_out_for_its_cut_length() {
         organ(Registration::SOFT, OrganTouch::Legato),
         Style::Single,
         vec![note],
-    );
+    )
+    .note_end(NoteEnd::Fade);
     let mut renderer = session.renderer();
     let mut clip = |track: &Track| {
         let plan = session.plan(track).unwrap();
@@ -276,14 +277,17 @@ fn plays_each_note_on_its_written_key() {
         .unwrap();
     let mut renderer = session.renderer();
     let clip = renderer.render_clip(&plan.clips()[0]).unwrap().samples;
+    // Level 1 cuts a note of 1.3 s from the same render as the clip's.
     let mut note = |key: Option<u8>| {
-        let note = Note::new(bright.clone(), hz, ms(1500));
+        let note = Note::new(bright.clone(), hz, ms(1300));
         let note = key.map_or(note.clone(), |key| note.key(key));
-        renderer.render(&Sound::Note(note)).unwrap().samples
+        let note = renderer.render(&Sound::Note(note)).unwrap();
+        note.samples[..note.held].to_vec()
     };
+    let held = note(Some(73));
     assert!(plan.clips()[0].id().as_str().contains("-k73-l1500000-"));
-    assert_eq!(clip, note(Some(73)));
-    assert_ne!(clip, note(None));
+    assert_eq!(clip[..held.len()], held);
+    assert_ne!(clip[..held.len()], note(None));
 }
 
 const PLANNER: &str = include_str!("planner.txt");
@@ -427,7 +431,8 @@ fn accents_melodies_as_expected() {
                 Event::Note(note.weight(bits(l[4])))
             })
             .collect();
-        let mut track = Track::new(organ(registration(head[4]), touch), Style::Melody, events);
+        let mut track = Track::new(organ(registration(head[4]), touch), Style::Melody, events)
+            .note_end(NoteEnd::Fade);
         if head[6] != "-" {
             track = track.sections(head[6].split(',').map(|s| Micros(int(s))).collect());
         }
@@ -474,8 +479,8 @@ fn accents_melodies_by_their_weights_alone() {
         let p = &plan.placements()[0];
         (p.at, p.count)
     };
-    assert_eq!(alone(0), (0, 28_800));
-    assert_eq!(alone(100), (6_240, 27_360));
+    assert_eq!(alone(0), (0, 28_800 + 3840));
+    assert_eq!(alone(100), (6_240, 27_360 + 3840));
     let repeats = [
         note(60, 0, 1000),
         note(60, 1000, 1000),
@@ -487,7 +492,7 @@ fn accents_melodies_by_their_weights_alone() {
     let sectioned = plan(OrganTouch::Legato, &repeats, &[2000, 2400]);
     assert_eq!(plan(OrganTouch::Legato, &repeats, &[2400, 2000]), sectioned);
     let counts: Vec<_> = sectioned.placements().iter().map(|p| p.count).collect();
-    assert_eq!(counts, [24_000, 24_000, 4_800, 4_800, 19_200, 38_400]);
+    assert_eq!(counts, [24_000, 24_000, 4_800, 4_800, 19_200, 42_240]);
 }
 
 /// Harmonies (`planner.txt`): block chords
@@ -553,7 +558,8 @@ fn plans_harmony_as_expected() {
             Style::Harmony(lead),
             events,
         )
-        .tempo_factor(f64::from_bits(u64::from_str_radix(head[9], 16).unwrap()));
+        .tempo_factor(f64::from_bits(u64::from_str_radix(head[9], 16).unwrap()))
+        .note_end(NoteEnd::Fade);
         if head[10] != "-" {
             track = track.fade_out_at(Micros(int(head[10])));
         }

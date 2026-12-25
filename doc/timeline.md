@@ -89,6 +89,10 @@ loudest at the same moment.
 
 - A part is fixed in time. Another tempo is another track: the caller
   works out the events' times and builds the timeline anew. `at` moves a part, it does not stretch it.
+- A track's part sounds past its last note by that note's release, and so
+  does the timeline (`Timeline::samples`). To repeat a piece, or to go on
+  with another, start the next part where the last note is let go
+  (`Plan::held`), not where the sound is over.
 - Finished audio sounds whole and as loud as it is: chiff neither
   decodes, resamples nor levels it. A NaN or an infinity
   in it is refused (`InvalidAudio`); in a plan's clips it is not looked

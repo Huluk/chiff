@@ -10,7 +10,7 @@ use crate::sound::Step;
 use crate::synth::run::{self, Articulation};
 use crate::time::Micros;
 
-use super::{alone, attack_at, render_note};
+use super::{RELEASE, alone, attack_at, render_note};
 
 /// How a flautist parts and joins the notes of a run. A tongued note
 /// following another closely speaks in 0.3 or 0.45 of the flute's own
@@ -51,6 +51,7 @@ pub(crate) fn render(
     let alone = alone(flute.sound);
     run::render(
         steps,
+        RELEASE,
         ARTICULATION,
         rate,
         out,

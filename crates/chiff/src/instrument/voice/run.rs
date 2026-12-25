@@ -38,20 +38,24 @@ struct Stretch {
     start: Micros,
     notes: Vec<LineNote>,
     repeat: bool,
+    /// How long its first note is held.
+    first: Micros,
 }
 
 /// Appends the run of `steps`, already checked, sung by `voice`, to
-/// `out` at `rate`, every line from `seed`; returns how many samples it
-/// appended.
+/// `out` at `rate`, every line from `seed`; with `closes`, a line sounds on
+/// past its end over its release, else it ends there. Returns how many
+/// samples it appended.
 pub(crate) fn render_run(
     steps: &[Step],
     voice: &Voice,
+    closes: bool,
     seed: i64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    let (stretches, length) = stretches_of(steps);
+    let (stretches, length) = stretches_of(steps, closes);
     let start = out.len();
     if stretches.is_empty() {
         let total = samples_for(length, rate) as usize;
@@ -91,17 +95,18 @@ pub(crate) struct SungLine {
 }
 
 /// The legato lines of `steps` as `voice` sings them, each a run of its
-/// own.
-pub(crate) fn lines(voice: &Voice, steps: &[Step]) -> Vec<SungLine> {
-    let (stretches, _) = stretches_of(steps);
+/// own; with `closes`, longer by its release.
+pub(crate) fn lines(voice: &Voice, steps: &[Step], closes: bool) -> Vec<SungLine> {
+    let (stretches, _) = stretches_of(steps, closes);
     stretches
         .into_iter()
         .map(|stretch| {
-            let voice = if stretch.repeat {
-                voice.clone().approach_for(Micros(0))
-            } else {
-                voice.clone()
-            };
+            let mut voice = voice.clone();
+            if stretch.repeat {
+                voice = voice.approach_for(Micros(0));
+            } else if stretch.first != stretch.notes[0].length {
+                voice.approach_for.get_or_insert(stretch.first);
+            }
             let steps: Vec<Step> = stretch
                 .notes
                 .iter()
@@ -122,8 +127,10 @@ pub(crate) fn lines(voice: &Voice, steps: &[Step]) -> Vec<SungLine> {
 /// The legato lines of `steps` and the run's length: a line ends at a
 /// rest; a new one starts after it, and on a note started anew, its pitch
 /// approached, and on a repeat of the pitch before, not approached, the
-/// note before ending [`REPEAT_GAP`] early.
-fn stretches_of(steps: &[Step]) -> (Vec<Stretch>, Micros) {
+/// note before ending [`REPEAT_GAP`] early. With `closes`, the last note of
+/// a line with a rest after it, or nothing, is longer by the time the line
+/// fades out over, at most up to the next, and so may the run be.
+fn stretches_of(steps: &[Step], closes: bool) -> (Vec<Stretch>, Micros) {
     let mut stretches = Vec::new();
     let mut current: Option<Stretch> = None;
     let mut at = Micros(0);
@@ -156,6 +163,7 @@ fn stretches_of(steps: &[Step]) -> (Vec<Stretch>, Micros) {
                         before.length = Micros(before.length.0 - gap.0);
                         stretches.extend(current.replace(Stretch {
                             start: at,
+                            first: new.length,
                             notes: vec![new],
                             repeat: true,
                         }));
@@ -164,6 +172,7 @@ fn stretches_of(steps: &[Step]) -> (Vec<Stretch>, Micros) {
                     _ => {
                         stretches.extend(current.replace(Stretch {
                             start: at,
+                            first: new.length,
                             notes: vec![new],
                             repeat: false,
                         }));
@@ -174,6 +183,23 @@ fn stretches_of(steps: &[Step]) -> (Vec<Stretch>, Micros) {
         }
     }
     stretches.extend(current);
+    if closes {
+        let mut next: Option<(Micros, bool)> = None;
+        for stretch in stretches.iter_mut().rev() {
+            // Before a repeat it has ended early for it to start anew.
+            let sung = stretch.notes.iter().map(|n| n.length.0).sum::<i64>();
+            let ends = stretch.start.0.saturating_add(sung);
+            let after = match next {
+                Some((_, true)) => Micros(0),
+                Some((next, false)) => GLIDE.min(Micros(next.0 - ends)),
+                None => GLIDE,
+            };
+            let last = stretch.notes.last_mut().expect("a note");
+            last.length = Micros(last.length.0 + after.0);
+            at = at.max(Micros(ends.saturating_add(after.0)));
+            next = Some((stretch.start, stretch.repeat));
+        }
+    }
     (stretches, at)
 }
 
@@ -219,7 +245,8 @@ fn sing_stretch(
         steps: &steps,
         vowels: vowels.as_deref(),
         release: GLIDE,
-        first_note: voice.approach_for.unwrap_or(first.length),
+        level_over: None,
+        first_note: voice.approach_for.unwrap_or(stretch.first),
         slide: if stretch.repeat { 0.0 } else { 1.0 },
     };
     sing(first.hz, offset, voice, &line, seed, rate, scratch, out);

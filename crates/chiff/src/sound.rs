@@ -18,12 +18,12 @@ pub enum Sound {
     /// One hit of a percussion instrument (claves, metronome).
     Hit(Hit),
     /// What sounds of a note from its length on, when it is let go there:
-    /// its strings damped, its jacks or its action falling back (harpsichord,
-    /// piano, guitar). It goes on from the very sample at which the same note, held longer, stands
-    /// at that length, at that note's level (rendered for 580 ms or more),
-    /// so the two follow each other without a crossfade. At most
-    /// [`crate::MAX_RELEASE`] long; its loudness is what is left of the
-    /// note's, not note loudness.
+    /// its strings damped, its jacks or its action falling back, its breath
+    /// or its pipes stopping. The end of [`Sound::Note`] by itself, from
+    /// [`crate::Samples::held`] on, sample for sample: it follows the same
+    /// note held longer without a crossfade. On every instrument but the
+    /// percussion, at most [`crate::MAX_RELEASE`] long; its loudness is what
+    /// is left of the note's, not note loudness.
     Release(Note),
 }
 
@@ -44,13 +44,11 @@ impl Sound {
 pub struct Note {
     pub instrument: Instrument,
     pub hz: f64,
-    // TODO: revisit instruments ending at the length instead of ringing
-    // past it.
     /// How long the note is held: its key down, its string left to ring,
-    /// its breath blown. The sound rings past it by the instrument's
-    /// release where it has one (the flute's breath, 70 ms); the plain
-    /// tone, the piano, the harp, the guitar, the harpsichord and the
-    /// clarinet end at the length, faded out within it.
+    /// its breath blown. Up to there it sounds the same however long it is
+    /// held; its release follows, on every instrument (`doc/concepts.md`,
+    /// "A note's length"), so its samples are longer
+    /// ([`crate::Samples::held`]).
     pub length: Micros,
     pub seed: u64,
     pub onset: Onset,
@@ -127,7 +125,8 @@ pub enum Onset {
 }
 
 /// Notes one after another (flute, clarinet, organ, voice), as long as its
-/// steps together. A run of rests only is silence of its length; a run of
+/// steps together, and past that by the release of its last note. A run of
+/// rests only is silence of its length; a run of
 /// no steps is silence of length 0 (no samples).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -161,7 +160,8 @@ pub enum Step {
     Rest(Micros),
 }
 
-/// A note of a run, sounding from its start to the next step's start.
+/// A note of a run, sounding from its start to the next step's start,
+/// before a rest and as the last its release after that.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct StepNote {
@@ -237,8 +237,9 @@ pub enum Join {
 
 /// Notes at once as one gesture: the guitar's strum, the harp's roll, the
 /// keys of the piano, the harpsichord or the organ struck together. As loud
-/// as one note, however many it has. A chord of no pitches is silence of its length; an accent or offsets on
-/// it are still checked against its (no) notes.
+/// as one note, however many it has; let go together at its length, their
+/// release following ([`Note::length`]). A chord of no pitches is silence of
+/// its length; an accent or offsets on it are still checked against its (no) notes.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Chord {

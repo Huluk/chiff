@@ -288,19 +288,18 @@ mod tests {
     }
 
     #[test]
-    fn ends_at_its_length() {
+    fn is_let_go_at_its_length() {
         let render = |rate, length| {
             let note = Note::new(Instrument::Harp(Harp::default()), 440.0, Micros(length));
             Renderer::new(rate)
                 .unwrap()
                 .render(&Sound::Note(note))
                 .unwrap()
-                .samples
         };
-        let held = render(48_000, 500_000);
-        assert_eq!(held.len(), 24_000);
-        assert_eq!(held.last(), Some(&0.0));
-        assert_eq!(render(44_100, 10_000).len(), 440);
+        let note = render(48_000, 500_000);
+        assert_eq!((note.held, note.samples.len()), (24_000, 38_400));
+        assert_eq!(note.samples.last(), Some(&0.0));
+        assert_eq!(render(44_100, 10_000).held, 441);
     }
 
     #[test]

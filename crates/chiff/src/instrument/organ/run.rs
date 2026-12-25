@@ -10,8 +10,9 @@ use crate::time::{Micros, samples_for, signed_sample_at};
 use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
 
 /// How long a note sounds on past where the next, of another pitch, starts,
-/// fading out over that time, as a pipe speaks on after its key.
-const RINGS_ON: Micros = Micros(80_000);
+/// fading out over that time, as a pipe speaks on after its key: its
+/// release.
+pub(crate) const RINGS_ON: Micros = Micros(80_000);
 
 /// Shortest time a note sounds before it stops for a repeat of its pitch.
 const MIN_HOLD: Micros = Micros(50_000);
@@ -77,6 +78,8 @@ pub(crate) struct PlacedNote {
     pub(crate) from: i64,
     pub(crate) count: i64,
     pub(crate) fade: i64,
+    /// The sample of the run it is let go at.
+    pub(crate) let_go: i64,
 }
 
 /// The rules of a run applied: what is rendered, and where each note is
@@ -100,19 +103,27 @@ pub(crate) fn render_length(sounds: Micros) -> Micros {
 /// `rate`: when each stops, by the unit of value of its section, a new one
 /// from each of `sections` on; each pitch and seed rendered once, as long
 /// as its longest note sounds up to `until`, counted from its start,
-/// however late it sounds; each note placed up to the run's `length`.
+/// however late it sounds; each note placed up to the run's `length`. A
+/// note without another right after it sounds on for `closing`, its
+/// release, at most up to a repeat of its pitch.
 pub(crate) fn plan(
     notes: &[OrganNote],
     sections: &[Micros],
     length: Micros,
     until: Micros,
+    closing: Micros,
     touch: OrganTouch,
     rate: u32,
 ) -> OrganPlan {
-    let ends: Vec<Micros> = units(notes, sections)
+    let held: Vec<Micros> = units(notes, sections)
         .into_iter()
         .enumerate()
         .map(|(k, unit)| end_of(notes, k, unit, touch))
+        .collect();
+    let ends: Vec<Micros> = held
+        .iter()
+        .enumerate()
+        .map(|(k, &held)| Micros(held.0 + closes(notes, k, held, closing).0))
         .collect();
     let mut layers: Vec<OrganLayer> = Vec::new();
     let mut of_note = Vec::with_capacity(notes.len());
@@ -158,7 +169,14 @@ pub(crate) fn plan(
                 layer,
                 from,
                 count,
-                fade: fade.min(count),
+                fade: if ends[k].0 == held[k].0 + RINGS_ON.0 {
+                    // The whole of its release, to the sample.
+                    signed_sample_at(ends[k], rate) - signed_sample_at(held[k], rate)
+                } else {
+                    fade
+                }
+                .min(count),
+                let_go: signed_sample_at(held[k], rate),
             }
         })
         .collect();
@@ -166,8 +184,8 @@ pub(crate) fn plan(
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, its
-/// notes of `registration` joined by `touch`, each drawn from `seed`;
-/// returns how many samples it appended.
+/// notes of `registration` joined by `touch`, each drawn from `seed`, the
+/// last ringing out past the end; returns how many samples it appended.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render(
     stops: &OrganStops,
@@ -201,13 +219,16 @@ pub(crate) fn render(
         };
         at = Micros(at.0 + length.0);
     }
+    if let Some(last) = notes.last() {
+        at = at.max(Micros(last.start.0 + last.length.0 + RINGS_ON.0));
+    }
     let total = samples_for(at, rate) as usize;
     let start = out.len();
     out.resize(start + total, 0.0);
     if notes.is_empty() {
         return total;
     }
-    let planned = plan(&notes, &[], at, Micros(i64::MAX), touch, rate);
+    let planned = plan(&notes, &[], at, Micros(i64::MAX), RINGS_ON, touch, rate);
     let layers: Vec<Vec<f32>> = planned
         .layers
         .iter()
@@ -286,6 +307,21 @@ fn legato_end(notes: &[OrganNote], k: usize, unit: Micros) -> Micros {
         }
         Some(next) if next.start == end => Micros(next.sounds_from().0 + RINGS_ON.0),
         _ => end,
+    }
+}
+
+/// How long the note at `k` of `notes`, let go at `held`, sounds on for a
+/// release of `closing`: not where another starts right after it, which
+/// [`end_of`] joins it to, and at most up to a repeat of its pitch.
+fn closes(notes: &[OrganNote], k: usize, held: Micros, closing: Micros) -> Micros {
+    let note = &notes[k];
+    let end = Micros(note.start.0.saturating_add(note.length.0));
+    match notes.get(k + 1) {
+        Some(next) if next.start == end => Micros(0),
+        Some(next) if next.pressed == note.pressed => {
+            closing.min(Micros((next.start.0 - held.0).max(0)))
+        }
+        _ => closing,
     }
 }
 

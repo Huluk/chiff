@@ -3,12 +3,15 @@
 
 use crate::renderer::Scratch;
 use crate::synth::additive::{Tone, synthesize_tone};
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::Micros;
 
 /// Harmonics at amplitude 1/n, the plain tone.
 pub(crate) const PLAIN_HARMONICS: [f64; 6] =
     [1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0];
+
+/// How long the plain tone fades out.
+pub(crate) const RELEASE: Micros = Micros(20_000);
 
 /// The lowest pitch the plain tone cannot render at `rate`: half of it.
 pub(crate) fn pitch_limit(rate: u32) -> f64 {
@@ -26,10 +29,14 @@ pub(crate) fn render(
 ) -> usize {
     let start = out.len();
     synthesize_tone(
-        &Tone::new(hz, rate, length, &PLAIN_HARMONICS),
+        &Tone {
+            release: RELEASE,
+            reference: Some(LEVEL_REFERENCE),
+            at_note_loudness: true,
+            ..Tone::new(hz, rate, length, &PLAIN_HARMONICS)
+        },
         &mut scratch.values,
         out,
     );
-    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }

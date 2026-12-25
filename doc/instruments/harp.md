@@ -9,9 +9,9 @@ string plucked by a fingertip, alone or rolled in a chord, at note loudness. Mod
   each string with its own attack. No runs or tonguing.
 - **Options**: `kind`, `Concert` (the default) or `Folk`
   ([below](#folk-harp)).
-- **Length**: ends at the length (one sample short where the sample
-  count at half the rate is odd), the ringing strings faded over 80 ms
-  within it ([a note's length](../concepts.md#a-notes-length)).
+- **Length**: a string rings for the length, then a hand stops it, over
+  300 ms ([release](#release),
+  [a note's length](../concepts.md#a-notes-length)).
 
 ## Folk harp
 
@@ -47,7 +47,7 @@ chord too short for it is [`InvalidSpread`](../errors.md#invalidspread).
 `Sound::Release` is what sounds of a note or a chord let go: the hand stops the
 strings, which fall by 20 dB within about 65 ms, all pitches and partials alike,
 and the folk harp's body rings out. A chord's strings are stopped at once; one not
-yet plucked by then stays silent. In a track with `NoteEnd::Release` each note is
+yet plucked by then stays silent. In a track each note is
 stopped at its written end, so write a string that is to ring on as long as it
 rings. Left hands made up by [`improvise_left_hand`](../planner.md#left-hand) in
 `Broken` are written so.

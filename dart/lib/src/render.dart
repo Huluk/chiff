@@ -5,6 +5,19 @@ import 'package:ffi/ffi.dart';
 
 import 'bindings.dart';
 
+/// A sound rendered: its [samples], a note's sounding on past its length
+/// for the instrument's release (`doc/concepts.md`, "A note's length").
+final class Rendered {
+  final Float32List samples;
+
+  /// The sample where the sound is let go, its length; its release
+  /// follows. In a run, where the last note ends. A release alone has 0, a
+  /// hit all its samples.
+  final int held;
+
+  const Rendered(this.samples, this.held);
+}
+
 /// Renders the sound [request] describes at [sampleRate] Hz.
 ///
 /// [request] is a sound as JSON, in the shape of chiff's C interface
@@ -15,11 +28,12 @@ import 'bindings.dart';
 /// `LICENSE`, which Flutter shows on its licence page), whether or not
 /// [organ] is passed.
 ///
-/// Returns the samples in a list of their own. Throws an [ArgumentError]
+/// Returns the samples in a list of their own, and where the sound is let
+/// go in them ([Rendered.held]). Throws an [ArgumentError]
 /// for a [sampleRate] outside 32 bits or a NUL character in [request],
 /// and a [ChiffException] if chiff refuses the request or cannot render
 /// it.
-Float32List render(String request, int sampleRate, {bool organ = false}) {
+Rendered render(String request, int sampleRate, {bool organ = false}) {
   RangeError.checkValueInInterval(sampleRate, 0, 0xFFFFFFFF, 'sampleRate');
   _checkNul(request, 'request');
   return using((arena) {
@@ -29,9 +43,12 @@ Float32List render(String request, int sampleRate, {bool organ = false}) {
     final code = chiff_render(json, sampleRate, data, out);
     if (code != 0) throw ChiffException(code, lastError());
     final samples = out.ref;
-    if (samples.samples == nullptr) return Float32List(0);
+    if (samples.samples == nullptr) return Rendered(Float32List(0), 0);
     try {
-      return Float32List.fromList(samples.samples.asTypedList(samples.len));
+      return Rendered(
+        Float32List.fromList(samples.samples.asTypedList(samples.len)),
+        samples.held,
+      );
     } finally {
       chiff_free(out);
     }

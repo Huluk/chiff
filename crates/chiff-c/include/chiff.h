@@ -93,10 +93,17 @@ typedef struct ChiffData ChiffData;
 
 /* Samples rendered by chiff_render, owned by chiff until passed to
  * chiff_free. Holds none when samples is NULL, whatever len holds;
- * chiff sets len to 0 wherever it sets samples to NULL. */
+ * chiff sets len to 0 wherever it sets samples to NULL.
+ *
+ * held is the sample where the sound is let go, its length; its release
+ * follows, up to len (doc/concepts.md, "A note's length"). In a run it is
+ * where the last note ends; a release alone has 0, a hit len. A caller
+ * with room for the length alone cuts the sound there, faded out over the
+ * last 20 ms or so. */
 typedef struct ChiffSamples {
     float *samples;
     size_t len;
+    size_t held;
 } ChiffSamples;
 
 /*

@@ -49,8 +49,8 @@ passes.
   harmonic rows from F1 (MIDI 29), the rows of 29 to 31 (Trumpet) and
   29 to 34 (Oboe) equal. A partial at or above half the sample rate is
   left out.
-- **Length**: a note is held for its length and ends there, faded over
-  the pipes' 60 ms release within it
+- **Length**: a note is held for its length, then its pipes close over
+  80 ms
   ([a note's length](../concepts.md#a-notes-length)).
 
 ## Keys
@@ -79,11 +79,11 @@ once, a repeat of it stops before it.
 A run is as long as its steps together. Each note is held as the touch
 has it: legato into the next note of another pitch, sounding on 80 ms
 past where it starts, as a pipe speaks on after its key; before a rest
-a legato note ends at its length, the last with the run; detached for
+a legato note is held for its length, and so is the last; detached for
 0.8 of its length wherever it stands, at most as long as legato. A note
 sounds at most 60 s, so a legato note of the longest length is not held
-on into the next. Wherever a note stops, it fades out over its last
-80 ms. A repeated pitch stops before the repeat by half the length of
+on into the next. A note held into the next fades out over its last
+80 ms, any other over 80 ms after where it stops, at most up to the next. A repeated pitch stops before the repeat by half the length of
 the note before, at most the run's unit of value (its most common note
 length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
 Where notes overlap, the peak is held to −1 dBFS. `OrganTouch::Articulated`
@@ -97,18 +97,18 @@ The planner plays the organ alone (`Style::Single`) and in melodies
 `Pitch::Exact`'s key whatever its cents, as `Note::key` (see
 [keys](#keys)); its Hz is the session's. A note alone is rendered as
 Tontreffer renders an organ note, 1.5 s, a longer one in whole seconds,
-and cut at its length, faded out over 80 ms; a chord alone likewise, as
+and faded out over 80 ms after its length; a chord alone likewise, as
 one clip. A melody follows the rules
 of the runs, the same code: each pitch, key and seed one clip, rendered
-as the runs render it, each note cut where it stops and faded out over
-80 ms. A downbeat (a note of weight 1) starts up to 30 ms late, weak
+as the runs render it, each note faded out over 80 ms, up to where it stops
+if held into the next, else after it. A downbeat (a note of weight 1) starts up to 30 ms late, weak
 beats are held short with `OrganTouch::Articulated`, and
 `Track::sections` count the unit of value anew, as where the metre
 changes. Without weights and sections, a melody mixed by the formula is
 the run's bit for bit, but a plan does not hold the peak to −1 dBFS as a
 run does (a mix peaking above that differs), and `Variation::PerSound`
 is not matched by a run of one seed. Every sample of an organ note
-depends on its length, so its clip id holds the length, and the key. A
+depends on the length rendered, so its clip id holds the length, and the key. A
 note is refused only where every drawn rank would be silent, as level 1
 refuses it (`InvalidPitch` at its event). See
 [the planner](../planner.md).

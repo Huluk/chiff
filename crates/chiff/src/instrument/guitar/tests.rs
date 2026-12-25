@@ -137,15 +137,18 @@ fn an_accent_silences_a_note() {
     }
 }
 
-/// A string let go before it slips off finger or pick is not plucked.
+/// A string let go before it slips off finger or pick is not plucked: the
+/// touch on it is all that sounds.
 #[test]
 fn is_silent_before_the_string_slips_off() {
     for (attack, ms) in [(GuitarAttack::Finger, 7), (GuitarAttack::Pick, 1)] {
         let guitar = Instrument::Guitar(Guitar::default().attack(attack));
         let note = Note::new(guitar, 220.0, Micros::from_millis(ms));
-        for sound in [Sound::Note(note.clone()), Sound::Release(note)] {
-            assert_eq!(peak_of(&render(sound)), 0.0, "{attack:?}");
-        }
+        assert!(
+            peak_of(&render(Sound::Note(note.clone()))) < 1e-3,
+            "{attack:?}"
+        );
+        assert_eq!(peak_of(&render(Sound::Release(note))), 0.0, "{attack:?}");
     }
 }
 

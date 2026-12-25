@@ -3,8 +3,8 @@
 use super::PluckedString;
 use crate::synth::curve::Curve;
 
-/// The harpsichord. A note ends at its length, faded out over the last
-/// 80 ms of it. The seed varies the thud of key and jack; seed 0, the
+/// The harpsichord. A note is held for its length; then its jacks fall back
+/// and damp the strings, gone within 400 ms, in the bass 812 ms. The seed varies the thud of key and jack; seed 0, the
 /// default, thuds by the pitch alone.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]

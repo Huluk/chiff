@@ -230,8 +230,8 @@ pub(crate) fn parse_rubato_style(json: &str) -> Result<RubatoStyle, serde_json::
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 enum NoteEndJson {
-    #[default]
     Fade,
+    #[default]
     Release,
 }
 
@@ -686,7 +686,7 @@ mod tests {
                 r#"{"instrument": {"flute": {}}, "style": "melody", "seed": 18446744073709551615,
                     "variation": "per_sound", "gain_db": -6.5, "tempo_factor": 0.5,
                     "sections": [0, 2000000], "fade_out_at": -1,
-                    "note_end": "release", "pedal": [[0, 5], [5, 90]], "events": [
+                    "note_end": "fade", "pedal": [[0, 5], [5, 90]], "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
                     "length": 8, "gain_db": 1.5, "weight": 0.25, "emphasis": -0.5,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
@@ -716,7 +716,7 @@ mod tests {
                 .tempo_factor(0.5)
                 .sections(vec![Micros(0), Micros(2_000_000)])
                 .fade_out_at(Micros(-1))
-                .note_end(NoteEnd::Release)
+                .note_end(NoteEnd::Fade)
                 .pedal(vec![(Micros(0), Micros(5)), (Micros(5), Micros(90))]),
             ),
             (

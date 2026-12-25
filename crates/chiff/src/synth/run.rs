@@ -7,7 +7,7 @@
 
 use crate::math::{self, note_of};
 use crate::pitch;
-use crate::renderer::MAX_NOTE;
+use crate::renderer::MAX_RENDER;
 use crate::signal::peak_of;
 use crate::sound::{Join, Onset, Step};
 use crate::synth::loudness::MAX_PEAK;
@@ -109,11 +109,29 @@ pub(crate) struct RunNote {
     pub(crate) glide: Option<i64>,
     pub(crate) fade: i64,
     pub(crate) sounds: Micros,
+    /// Where it is let go, which its release starts from if it has one.
+    pub(crate) let_go: i64,
+}
+
+/// How long a note sounds on after its end, and how long it fades out
+/// there: over its release, `closing`, after its end where that has room
+/// `before_next`; without, over `join` where it stops; between, over the
+/// longer of the two.
+pub(crate) fn ending(closing: Micros, before_next: Micros, join: Micros) -> (Micros, Micros) {
+    let after = closing.min(before_next);
+    if closing.0 > 0 && after == closing {
+        (after, closing)
+    } else {
+        (after, after.max(join))
+    }
 }
 
 /// What a run of `notes` renders and where each sounds, `total` samples
 /// at `rate` long, each read at most up to `until`, as `articulation`
-/// plays it by an instrument whose own attack at a pitch is `attack_at`.
+/// plays it by an instrument whose own attack at a pitch is `attack_at`;
+/// a note with a rest after it, or none, sounds on for `closing`, its
+/// release, at most up to the next. `total` and `until` hold the release
+/// of the last.
 pub(crate) struct RunPlan {
     pub(crate) layers: Vec<RunLayer>,
     pub(crate) notes: Vec<RunNote>,
@@ -123,10 +141,22 @@ pub(crate) fn plan(
     notes: &[LineNote],
     total: i64,
     until: Micros,
+    closing: Micros,
     articulation: &Articulation,
     rate: u32,
     attack_at: impl Fn(f64) -> Micros,
 ) -> RunPlan {
+    let endings: Vec<(Micros, Micros)> = notes
+        .iter()
+        .enumerate()
+        .map(|(k, note)| {
+            let room = notes.get(k + 1).map_or(Micros(i64::MAX), |next| {
+                Micros((next.start.0 - note.end().0).max(0))
+            });
+            ending(closing, room, SEQUENCE_RELEASE)
+        })
+        .collect();
+    let end_of = |k: usize| Micros(notes[k].end().0.saturating_add(endings[k].0.0));
     let slurred: Vec<bool> = (0..notes.len())
         .map(|k| match notes[k].join {
             Join::Slur => true,
@@ -168,7 +198,7 @@ pub(crate) fn plan(
             let (from, within) = entry(k);
             from.0 + within.0
         });
-        let to = then.map_or(notes[k].end(), |join| join.out_to).min(until);
+        let to = then.map_or(end_of(k), |join| join.out_to).min(until);
         let from = into.map_or(notes[k].start, |join| join.in_from);
         Micros(to.0.saturating_sub(from.0).max(0) + read)
     };
@@ -232,7 +262,6 @@ pub(crate) fn plan(
     }
 
     let samples = |time: Micros| (i128::from(time.0) * i128::from(rate) / 1_000_000) as i64;
-    let fade = samples(SEQUENCE_RELEASE);
     let notes = notes
         .iter()
         .enumerate()
@@ -241,17 +270,24 @@ pub(crate) fn plan(
             let &(_, layer, own) = by_key.iter().find(|(key, ..)| *key == at).expect("keyed");
             let (into, then) = joined(k);
             let (held, within) = entry(k);
+            let let_go = samples(note.end());
+            let stops = samples(then.map_or(end_of(k), |join| join.out_to));
+            let (after, fade) = endings[k];
             RunNote {
                 layer,
                 own,
                 from: samples(into.map_or(note.start, |join| join.in_from)),
-                to: total.min(samples(then.map_or(note.end(), |join| join.out_to))),
+                to: total.min(stops),
                 entry: into.map(|_| (samples(held), samples(within))),
                 glide: into.map(|join| samples(Micros(join.in_to.0 - join.in_from.0))),
-                fade: then.map_or(fade, |join| {
-                    samples(Micros(join.out_to.0 - join.out_from.0))
-                }),
+                fade: match then {
+                    Some(join) => samples(Micros(join.out_to.0 - join.out_from.0)),
+                    // The whole of its release, to the sample.
+                    None if after == fade => stops - let_go,
+                    None => samples(fade),
+                },
                 sounds: sounds(k),
+                let_go,
             }
         })
         .collect();
@@ -262,9 +298,11 @@ pub(crate) fn plan(
 /// `articulation` plays it, by an instrument whose own attack at a pitch
 /// is `attack_at` and which renders a note by `render_note`: at a pitch,
 /// that long, its attack that share of its own, with `start_only` the
-/// start of a longer note; returns how many samples it appended.
+/// start of a longer note; a note sounds on for `closing` after its end.
+/// Returns how many samples it appended.
 pub(crate) fn render(
     steps: &[Step],
+    closing: Micros,
     articulation: &Articulation,
     rate: u32,
     out: &mut Vec<f32>,
@@ -288,13 +326,25 @@ pub(crate) fn render(
             Step::Rest(length) => at = Micros(at.0 + length.0),
         }
     }
+    // The last note's release.
+    if let Some(last) = notes.last() {
+        at = at.max(Micros(last.end().0 + closing.0));
+    }
     let total = samples_for(at, rate) as usize;
     let start = out.len();
     out.resize(start + total, 0.0);
     if notes.is_empty() {
         return total;
     }
-    let plan = plan(&notes, total as i64, at, articulation, rate, attack_at);
+    let plan = plan(
+        &notes,
+        total as i64,
+        at,
+        closing,
+        articulation,
+        rate,
+        attack_at,
+    );
     let rendered: Vec<Vec<f32>> = plan
         .layers
         .iter()
@@ -454,10 +504,10 @@ pub(crate) fn slur_join(
     }
 }
 
-/// `sounds` in whole seconds, at most [`MAX_NOTE`].
+/// `sounds` in whole seconds, at most [`MAX_RENDER`].
 pub(crate) fn whole_seconds(sounds: Micros) -> Micros {
     let seconds = (sounds.0 as f64 / 1e6).ceil() as i64;
-    Micros((seconds * 1_000_000).min(MAX_NOTE.0))
+    Micros((seconds * 1_000_000).min(MAX_RENDER.0))
 }
 
 /// `start`, the start of a tongued note, going on as `own`, the note of
