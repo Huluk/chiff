@@ -83,10 +83,10 @@ feature `tuning`: off by default, unstable and outside semver.
 `crates/chiff-c/`:
 
 - `src/lib.rs`: `chiff_render`, `chiff_last_error`, `chiff_free`,
-  `chiff_organ_data`, `chiff_revision`; the error codes.
+  `chiff_organ_data`; the error codes.
 - `src/request.rs`: the JSON request read into a `Sound`.
-- `src/plans.rs`: sessions and plans; `src/timeline.rs`: audio, timelines
-  and mixers.
+- `src/plans.rs`: sessions and plans; `src/rubato.rs`: a rubato;
+  `src/timeline.rs`: audio, timelines and mixers.
 - `include/chiff.h`: the header, written by hand.
 
 ## Modules of `chiff-tune`

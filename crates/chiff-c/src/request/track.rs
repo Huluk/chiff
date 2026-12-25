@@ -6,10 +6,12 @@
 
 use chiff::{
     Accent, Bars, Data, Error, Event, Figure, Hand, Lead, Micros, NoteEnd, Ornament, OrnamentStyle,
-    Pitch, Session, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
-    improvise_expression, improvise_left_hand, improvise_ornaments, play_ornaments, split_hands,
+    Pitch, RubatoStyle, Session, Style, Track, TrackChord, TrackHit, TrackNote, Tuning,
+    TuningTable, Variation, improvise_expression, improvise_left_hand, improvise_ornaments,
+    play_ornaments, split_hands,
 };
 use serde::Deserialize;
+use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 
 use super::{
     AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
@@ -147,12 +149,86 @@ enum FigureJson {
 }
 
 /// Whether [`improvise_expression`] shapes the track as it is read.
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
+#[derive(Default)]
 enum ExpressionJson {
     #[default]
     AsWritten,
-    Improvised,
+    /// At this strength.
+    Improvised(f64),
+}
+
+/// `"improvised"` as an object, with more to choose.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ChosenExpressionJson {
+    Improvised(StyledJson),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StyledJson {
+    #[serde(default = "expression_strength")]
+    strength: f64,
+}
+
+fn expression_strength() -> f64 {
+    0.5
+}
+
+impl<'de> Deserialize<'de> for ExpressionJson {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<ExpressionJson, D::Error> {
+        struct Either;
+
+        impl<'de> Visitor<'de> for Either {
+            type Value = ExpressionJson;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("\"as_written\", \"improvised\" or {\"improvised\": ...}")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<ExpressionJson, E> {
+                match name {
+                    "as_written" => Ok(ExpressionJson::AsWritten),
+                    "improvised" => Ok(ExpressionJson::Improvised(expression_strength())),
+                    _ => Err(E::unknown_variant(name, &["as_written", "improvised"])),
+                }
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<ExpressionJson, A::Error> {
+                ChosenExpressionJson::deserialize(MapAccessDeserializer::new(map)).map(
+                    |ChosenExpressionJson::Improvised(style)| {
+                        ExpressionJson::Improvised(style.strength)
+                    },
+                )
+            }
+        }
+
+        from.deserialize_any(Either)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RubatoJson {
+    strength: f64,
+    #[serde(default = "slow_ending")]
+    slow_ending: bool,
+    #[serde(default)]
+    melody_lead: Option<i64>,
+}
+
+fn slow_ending() -> bool {
+    true
+}
+
+/// Reads how a rubato is played from its JSON.
+pub(crate) fn parse_rubato_style(json: &str) -> Result<RubatoStyle, serde_json::Error> {
+    let json: RubatoJson = serde_json::from_str(json)?;
+    let style = RubatoStyle::new(json.strength).slow_ending(json.slow_ending);
+    Ok(match json.melody_lead {
+        Some(lead) => style.melody_lead(Micros(lead)),
+        None => style,
+    })
 }
 
 /// The ornaments [`play_ornaments`] plays on the track as it is read, after
@@ -398,7 +474,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
     };
     let track = match json.expression {
         ExpressionJson::AsWritten => track,
-        ExpressionJson::Improvised => improvise_expression(track, 0.5),
+        ExpressionJson::Improvised(strength) => improvise_expression(track, strength),
     };
     let mut track = json.ornaments.play_on(track);
     if alone {
@@ -555,7 +631,30 @@ mod tests {
         assert_eq!(read(r#", "expression": "as_written""#), written);
         let improvised = read(r#", "expression": "improvised""#);
         assert_ne!(improvised, written);
-        assert_eq!(improvised, improvise_expression(written, 0.5));
+        assert_eq!(improvised, improvise_expression(written.clone(), 0.5));
+        let chosen =
+            |style: &str| read(&format!(r#", "expression": {{"improvised": {{{style}}}}}"#));
+        assert_eq!(chosen(""), improvised);
+        assert_eq!(
+            chosen(r#""strength": 0.9"#),
+            improvise_expression(written, 0.9)
+        );
+    }
+
+    #[test]
+    fn refuses_an_expression_it_does_not_know() {
+        for (expression, says) in [
+            (r#""plain""#, "unknown variant `plain`"),
+            (r#"{"improvised": {"much": 1}}"#, "unknown field `much`"),
+            (r#"{"plain": {}}"#, "unknown variant `plain`"),
+            ("0.5", "\"improvised\""),
+        ] {
+            let json = format!(
+                r#"{{"instrument": {{"piano": {{}}}}, "style": "melody", "events": [], "expression": {expression}}}"#
+            );
+            let error = parse_track(&json).err().unwrap().to_string();
+            assert!(error.contains(says), "{expression}: {error}");
+        }
     }
 
     /// The track as [`split_hands`] or [`improvise_left_hand`] returns it,

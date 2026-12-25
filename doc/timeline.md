@@ -66,21 +66,24 @@ In C see [the C interface](c-interface.md#the-timeline), in Dart the
 
 Every note is at −16 LUFS over its loudest 400 ms, so a piece is louder
 the more sounds at once. For pieces equally loud, set each to −16 LUFS
-over its loudest 400 ms: add the tracks' `Plan::loudness` by power, each
-with its gain, and give every part −16 less that sum in dB. There the
-limiter lowers fewer than 1 % of pieces, by 0.2 dB at most; at −14 LUFS
-it lowers 15 %, by up to 2.2 dB.
+over its loudest 400 ms: give every part −16 less `Timeline::estimate` in
+dB, or turn the whole by that much where it is played. There the limiter
+lowers fewer than 1 % of pieces, by 0.2 dB at most; at −14 LUFS it lowers
+15 %, by up to 2.2 dB. To give the parts of a timeline another gain, build
+it again by `Timeline::sharing`.
 
 | | From | Off by (dB) |
 |---|---|---|
-| `Plan::loudness` | one track's plan | −0.4 to 1.7 for a line, −2.4 to 1.1 for chords and two hands |
-| the same, tracks added by power | the plans | −1.5 to 2.0 |
+| `Timeline::estimate` | the notes of all tracks | −1.7 to 0.9; two tracks playing one line on one instrument −0.6 to 0.8 |
+| `Plan::loudness` | the notes of one track | −0.3 to 1.7 for a line, −2.4 to 1.0 for chords and two hands |
 | `Timeline::measure` | the piece, once rendered | 0; gives the peak too |
 
-As found on 24 songs with every pitched instrument. Notes of one pitch in
-two tracks add by phase, not by power: two tracks playing the same line
-on the same instrument are 3 dB louder than their plans tell, on two
-instruments up to 5 dB either way.
+As found on 24 songs with every pitched instrument. The estimate takes
+0.1 ms, and finished audio is measured for it. It adds the notes that sound
+at one moment by power, but the same sound started twice at once by phase;
+two instruments that play the same line may still be up to 5 dB off either
+way. Do not add `Plan::loudness` of several tracks: they need not be
+loudest at the same moment.
 
 ## Parts
 

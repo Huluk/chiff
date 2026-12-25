@@ -12,6 +12,7 @@ mod hands;
 mod harmony;
 mod left_hand;
 mod loudness;
+pub(crate) use loudness::Estimate;
 mod melody;
 pub(crate) mod mix;
 mod ornaments;

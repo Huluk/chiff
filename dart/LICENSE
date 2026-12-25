@@ -107,11 +107,12 @@ Recordings and scores that values in chiff were fitted to.
   of them by J. S. Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the
   volunteers of the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
-  louder a melody's high notes are, the rise and fall of its phrases and the
-  level of the lower hand, set in chiff after the key strengths of the
-  Vienna 4x22 Piano Corpus, Werner Goebl (1999), doi 10.21939/4X22, CC BY
-  4.0, in the version of the Institute of Computational Perception, JKU
-  Linz, CC BY 4.0, <https://github.com/CPJKU/vienna4x22>.
+  louder a singer's high notes are and how a sung phrase falls away, set in
+  chiff after the singers together, none alone, of the Choral Singing
+  Dataset, version 3, Helena Cuesta, Emilia Gómez, Agustín Martorell, Felipe
+  Loáiciga (2018), CC BY 4.0, <https://zenodo.org/records/1286570>, and the
+  Cantoría Dataset, Helena Cuesta, Emilia Gómez (2022), CC BY 4.0,
+  <https://zenodo.org/records/5851070>.
 - Guitar (`crates/chiff/src/instrument/guitar/`), fitted in chiff:
   - the flat-top's strings, body and attack, and what emphasis changes,
     to the Meta Steel Guitar of Meta Open Sound, Meta Platforms (2026),

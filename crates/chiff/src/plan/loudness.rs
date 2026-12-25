@@ -1,4 +1,4 @@
-//! How loud a plan is, estimated without rendering it.
+//! How loud plans are, estimated without rendering them.
 
 use std::collections::BTreeMap;
 
@@ -6,10 +6,10 @@ use crate::instrument::{GuitarKind, Instrument, PianoPedal, claves, metronome};
 use crate::math;
 use crate::math::note_of;
 use crate::plan::mix::level_at;
-use crate::plan::{Plan, Skip};
+use crate::plan::{ClipId, Placement, Plan, Skip};
 use crate::sound::{Sound, Strength};
 use crate::synth::hit::HIT_LOUDNESS;
-use crate::synth::loudness::{NOTE_LOUDNESS, lufs, mean_square_of};
+use crate::synth::loudness::{NOTE_LOUDNESS, lufs, mean_square_of, weighted};
 
 /// How fast a note's loudness falls in its first second, in dB per second,
 /// at keys 28, 44, 60, 76 and 92: fitted to chiff's own notes.
@@ -123,46 +123,136 @@ fn shape_of(instrument: &Instrument, hz: f64) -> Shape {
     Shape::Falls(math::exp(a + (b - a) * (x - i as f64)))
 }
 
-/// See [`Plan::loudness`]: the notes' energies summed in steps of 100 ms,
-/// as if no two of them had a partial in common.
+/// See [`Plan::loudness`].
 pub(super) fn of(plan: &Plan) -> f64 {
-    let rate = f64::from(plan.sample_rate());
-    let step = u64::from(plan.sample_rate()) / 10;
-    let courses: Vec<Course> = plan.clips().iter().map(|c| Course::of(c.sound())).collect();
-    // Only the steps that sound: a plan may start at any time.
-    let mut steps: BTreeMap<u64, f64> = BTreeMap::new();
-    for p in plan.placements().iter().filter(|p| !p.release) {
-        let skip = match p.skip {
-            Skip::At(at) | Skip::RisingFrom { from: at, .. } => at as u64,
-        };
-        let end = p.at + p.count as u64;
-        let mut from = p.at;
+    let mut estimate = Estimate::new(plan.sample_rate(), plan.samples());
+    estimate.add(plan, 0, 1.0);
+    estimate.read()
+}
+
+/// How loud plans and finished audio are together: their energies summed in
+/// steps of 100 ms, as if no two notes had a partial in common, but for the
+/// same sound started twice at once, whose samples add.
+pub(crate) struct Estimate<'a> {
+    rate: u32,
+    samples: u64,
+    /// The sounds of plans by what they are and the sample their first is on.
+    sounds: BTreeMap<(&'a ClipId, i64), Vec<Sounding<'a>>>,
+    /// The energies in the steps that sound: a track may start at any time.
+    steps: BTreeMap<u64, f64>,
+    /// Audio met, by where its samples lie, weighted.
+    weighted: BTreeMap<*const f32, Vec<f64>>,
+}
+
+/// A placement of `plan` on the time axis of an estimate.
+struct Sounding<'a> {
+    plan: &'a Plan,
+    placement: &'a Placement,
+    /// Where the plan's 0 is, and its gain.
+    start: u64,
+    gain: f64,
+}
+
+impl<'a> Estimate<'a> {
+    /// Of something `samples` long at `rate`.
+    pub(crate) fn new(rate: u32, samples: u64) -> Estimate<'a> {
+        Estimate {
+            rate,
+            samples,
+            sounds: BTreeMap::new(),
+            steps: BTreeMap::new(),
+            weighted: BTreeMap::new(),
+        }
+    }
+
+    fn step(&self) -> u64 {
+        u64::from(self.rate) / 10
+    }
+
+    /// `plan` from sample `start` on, multiplied by `gain`.
+    pub(crate) fn add(&mut self, plan: &'a Plan, start: u64, gain: f64) {
+        for placement in plan.placements().iter().filter(|p| !p.release) {
+            let first = (start + placement.at) as i64 - skipped(placement) as i64;
+            let id = plan.clips()[placement.clip].id();
+            self.sounds.entry((id, first)).or_default().push(Sounding {
+                plan,
+                placement,
+                start,
+                gain,
+            });
+        }
+    }
+
+    /// Finished audio from sample `start` on, multiplied by `gain`.
+    pub(crate) fn add_audio(&mut self, samples: &[f32], start: u64, gain: f64) {
+        let step = self.step();
+        let weighted = self
+            .weighted
+            .entry(samples.as_ptr())
+            .or_insert_with(|| weighted(samples, self.rate));
+        for (at, value) in (start..).zip(&weighted[..samples.len()]) {
+            *self.steps.entry(at / step).or_default() += value * value * gain * gain;
+        }
+    }
+
+    /// In LUFS over the loudest 400 ms, negative infinity for silence.
+    pub(crate) fn read(mut self) -> f64 {
+        let (step, rate) = (self.step(), f64::from(self.rate));
+        for alike in self.sounds.values() {
+            // The amplitude in each step the first sounds in or later.
+            let mut amplitudes: BTreeMap<u64, f64> = BTreeMap::new();
+            for sounding in alike {
+                sounding.amplitudes(step, rate, &mut amplitudes);
+            }
+            for (at, amplitude) in amplitudes {
+                *self.steps.entry(at).or_default() += amplitude * amplitude * rate;
+            }
+        }
+        let loudest = self
+            .steps
+            .keys()
+            .map(|&last| {
+                let window = self.steps.range(last.saturating_sub(3)..=last);
+                window.map(|(_, energy)| energy).sum::<f64>()
+            })
+            .fold(0.0, math::max);
+        if loudest > 0.0 {
+            lufs(loudest / self.samples.min(4 * step) as f64)
+        } else {
+            f64::NEG_INFINITY
+        }
+    }
+}
+
+impl Sounding<'_> {
+    /// Adds the root of its energy in each step of `step` samples it sounds
+    /// in.
+    fn amplitudes(&self, step: u64, rate: f64, out: &mut BTreeMap<u64, f64>) {
+        let (plan, p) = (self.plan, self.placement);
+        let course = Course::of(plan.clips()[p.clip].sound());
+        let at = self.start + p.at;
+        let end = at + p.count as u64;
+        let mut from = at;
         while from < end {
             let to = ((from / step + 1) * step).min(end);
             let middle = (from + to) / 2;
             let faded = plan.fade_out().map_or(1.0, |fade| {
-                let gone = middle.saturating_sub(fade.from) as f64;
+                let gone = middle.saturating_sub(self.start + fade.from) as f64;
                 (1.0 - gone / fade.over.max(1) as f64).max(0.0)
             });
-            let level = p.gain * level_at(p, (middle - p.at) as usize) * faded;
-            let seconds = |at: u64| (at - p.at + skip) as f64 / rate;
-            *steps.entry(from / step).or_default() +=
-                courses[p.clip].energy(seconds(from), seconds(to)) * level * level;
+            let level = self.gain * p.gain * level_at(p, (middle - at) as usize) * faded;
+            let seconds = |time: u64| (time - at + skipped(p)) as f64 / rate;
+            let energy = course.energy(seconds(from), seconds(to));
+            *out.entry(from / step).or_default() += level * math::sqrt(energy);
             from = to;
         }
     }
-    let sounding = plan.samples().min(4 * step) as f64 / rate;
-    let loudest = steps
-        .keys()
-        .map(|&last| {
-            let window = steps.range(last.saturating_sub(3)..=last);
-            window.map(|(_, energy)| energy).sum::<f64>()
-        })
-        .fold(0.0, math::max);
-    if loudest > 0.0 {
-        lufs(loudest / sounding)
-    } else {
-        f64::NEG_INFINITY
+}
+
+/// Samples of its clip `p` leaves out at its start, as far as known.
+fn skipped(p: &Placement) -> u64 {
+    match p.skip {
+        Skip::At(at) | Skip::RisingFrom { from: at, .. } => at as u64,
     }
 }
 
@@ -248,6 +338,48 @@ mod tests {
         };
         // Microseconds since 1970: no memory is taken for the time before.
         assert_eq!(loudness(1_766_000_000_000_000), loudness(0));
+    }
+
+    #[test]
+    fn estimates_a_timeline_as_it_is_mixed() {
+        let session = Session::new(24_000).unwrap();
+        let (at, length) = (Micros::from_millis(250), Micros::from_millis(500));
+        let track = |key| {
+            let note = TrackNote::new(Pitch::Key(key), at, length);
+            let harp = Instrument::Harp(Harp::default());
+            Track::new(harp, Style::Melody, vec![Event::Note(note)])
+        };
+        let empty = Timeline::new(24_000).unwrap().unlimited();
+        assert_eq!(empty.estimate(), f64::NEG_INFINITY);
+        let near = |parts: Vec<Part>, within: f64| {
+            let mut timeline = empty.clone();
+            for part in parts {
+                timeline.add(part).unwrap();
+            }
+            let got = timeline.estimate();
+            while timeline.render_next(0).unwrap() {}
+            let want = timeline.measure().unwrap().loudest;
+            assert!((got - want).abs() < within, "{got} for {want}");
+            got
+        };
+        let part = |key| Part::track(&session, &track(key)).unwrap();
+        let one = near(vec![part(60)], 1.0);
+        let twice = near(vec![part(60), part(60)], 1.0);
+        assert!((twice - one - 20.0 * 2f64.log10()).abs() < 1e-9);
+        let apart = near(vec![part(60), part(60).at(Micros(3_000_000))], 1.0);
+        assert!((apart - one).abs() < 0.5);
+        let softer = near(vec![part(60), part(67).gain_db(-60.0)], 1.0);
+        assert!((softer - one).abs() < 0.01);
+
+        let sine: Vec<f32> = (0..24_000)
+            .map(|i| (0.25 * (f64::from(i) * 0.13).sin()) as f32)
+            .collect();
+        let sine = Part::audio(sine, 24_000).unwrap();
+        near(vec![sine.clone()], 0.01);
+        near(
+            vec![sine.clone(), sine.at(Micros(1_050_000)).gain_db(-3.0)],
+            0.1,
+        );
     }
 
     #[test]
