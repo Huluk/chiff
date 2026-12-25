@@ -1,8 +1,8 @@
 # tune-voice
 
 The voice's recipe: chiff's voice tuned to sung recordings, as
-Tontreffer's second voice fit (`tool/voice_fit/`, its doc
-`doc/instrument/instrument-voice.md`) did it.
+Tontreffer's second voice fit (`tool/voice_fit/`) did it; what that fit
+taught is in [tried and set aside](../../doc/tried.md#voice-the-fit-to-singers).
 
 Level: **measure only.** The fit, check, emit and report wait for the
 voice's table in `chiff::tuning` (voice port V1); until then they stop

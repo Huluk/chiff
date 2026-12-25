@@ -83,6 +83,8 @@ assert_eq!(sound.held, 96_000);
 - [The timeline][timeline]: tracks and finished audio, rendered
   while they play and mixed block by block.
 - [Errors][errors] and the [C interface][c-interface].
+- [Tried and set aside][tried]: what did not make it into the sounds,
+  and why.
 - [Testing][testing] and
   [releasing][releasing].
 - The API reference: [docs.rs/chiff](https://docs.rs/chiff), or
@@ -111,6 +113,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [timeline]: https://github.com/Huluk/chiff/blob/main/doc/timeline.md
 [errors]: https://github.com/Huluk/chiff/blob/main/doc/errors.md
 [testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
+[tried]: https://github.com/Huluk/chiff/blob/main/doc/tried.md
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md

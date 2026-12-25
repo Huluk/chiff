@@ -1,6 +1,6 @@
-# The voice's choices by ear and by hand, from the second fit (Tontreffer's
-# doc/instrument/instrument-voice.md, "Changed, chosen by ear"); read by
-# the fit once it is built. Shares are of the value, 0.25 for 25 %.
+# The voice's choices by ear and by hand, from Tontreffer's second fit
+# (doc/tried.md, "Voice: the fit to singers"); read by the fit once it is
+# built. Shares are of the value, 0.25 for 25 %.
 
 [limits.men_formants]
 value = 0.25
