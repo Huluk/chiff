@@ -11,6 +11,9 @@ final class ChiffSamples extends Struct {
 
   @Size()
   external int len;
+
+  @Size()
+  external int held;
 }
 
 @Native<

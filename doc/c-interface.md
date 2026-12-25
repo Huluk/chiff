@@ -217,8 +217,13 @@ key        = an integer from 0 to 127
 ```
 
 - A `release` is what sounds of its note from `length` on, when it is let
-  go there (`Sound::Release`); on an instrument without one it is
+  go there (`Sound::Release`); on the percussion it is
   `CHIFF_ERROR_UNSUPPORTED`.
+- `length` is how long a sound is held; its release comes after it, so the
+  samples are more than the length
+  ([a note's length](concepts.md#a-notes-length)). `held` of
+  `ChiffSamples` is how many of them until it is let go: 0 for a
+  `release`, all of them for a hit.
 - The instrument key is `plain_tone`, as the Rust type `PlainTone`
   snake_cased.
 - A flute without `"sound"` (`{"flute": {}}`) means `"blend"`. An
@@ -369,7 +374,7 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "gain_db"?: number = 0, "tempo_factor"?: number = 1,
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null,
-              "note_end"?: "fade" | "release" = "fade",
+              "note_end"?: "fade" | "release" = "release",
               "pedal"?: [[micros, micros], ...] = [],
               "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
                             = "as_written",
@@ -403,7 +408,7 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
 pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}
 
 plans      = [plan, ...]
-plan       = {"sample_rate": u32, "samples": u64, "clips": [clip, ...],
+plan       = {"sample_rate": u32, "samples": u64, "held": u64, "clips": [clip, ...],
               "placements": [placement, ...], "fade_out": fade | null,
               "loudness": number | null}
 clip       = {"id": string, "samples": u64, "keep": bool}
@@ -420,7 +425,8 @@ fade       = {"from": u64, "over": u64}
 `instrument`, `join`, `phone`, `accent`, `direction`, `spread`, `key`
 and `micros` are the request's. A note's `phone` is `TrackNote::phone`,
 what a voice sings on it. A note's `hand` is `TrackNote::hand`,
-read in a harmony alone. A track's `note_end` is `Track::note_end`, and a
+read in a harmony alone. A plan's `held` is `Plan::held`, the sample where
+its last note is let go; what sounds until `samples` is its release. A track's `note_end` is `Track::note_end`, and a
 placement's `release` true on the release of a note
 ([note ends](planner.md#note-ends)); its `pedal` is `Track::pedal`, when
 [the piano's pedal](planner.md#the-pianos-pedal) is down, each from and to.

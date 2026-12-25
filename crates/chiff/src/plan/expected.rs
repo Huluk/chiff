@@ -5,8 +5,8 @@ use crate::fixtures::{double, fields, int, near};
 use crate::plan::rules::as_timed;
 use crate::{
     Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarKind, Hand, Harp,
-    Harpsichord, Instrument, Lead, Micros, Onset, Piano, Pitch, PlainTone, Plan, Session, Skip,
-    Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Harpsichord, Instrument, Lead, Micros, NoteEnd, Onset, Piano, Pitch, PlainTone, Plan, Session,
+    Skip, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -130,6 +130,8 @@ fn plans_as_expected() {
                 )
             }
         };
+        // Tontreffer's fades.
+        let track = track.note_end(NoteEnd::Fade);
         let plan = session.plan(&track).unwrap();
         // A keyboard's chord is one clip, its notes a line each.
         let keyboard = head[0] == "chord" && ["piano", "cembalo"].contains(&head[4]);
@@ -203,7 +205,7 @@ fn plans_melodies_as_expected() {
             })
             .collect();
         let instrument = vibrato(melody_instrument(head[4]), head[7]);
-        let track = Track::new(instrument, Style::Melody, events);
+        let track = Track::new(instrument, Style::Melody, events).note_end(NoteEnd::Fade);
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
             .a4(double(head[3]));
@@ -397,6 +399,7 @@ fn harmony_track(head: &[&str], body: &[Vec<&str>]) -> Track {
     };
     let instrument = vibrato(melody_instrument(head[4]), head[7]);
     let mut track = Track::new(instrument, Style::Harmony(lead), events)
+        .note_end(NoteEnd::Fade)
         .tempo_factor(f64::from_bits(u64::from_str_radix(head[9], 16).unwrap()));
     if head[10] != "-" {
         track = track.fade_out_at(Micros(int(head[10])));

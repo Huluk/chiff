@@ -521,8 +521,13 @@ mod tests {
     fn renders_a_single_sample() {
         for (rate, length) in [(22_050, 46), (44_101, 23), (8_000, 125)] {
             let mut renderer = Renderer::new(rate).unwrap();
-            let got = renderer.render(&note(440.0, Micros(length))).unwrap();
-            assert_eq!(got.samples.len(), 1, "{rate}");
+            let mut clip = Vec::new();
+            let sound = note(440.0, Micros(length));
+            renderer.render_clip_into(&sound, &mut clip).unwrap();
+            assert_eq!(clip.len(), 1, "{rate}");
+            assert!(clip[0].is_finite(), "{rate}");
+            let got = renderer.render(&sound).unwrap();
+            assert_eq!(got.held, 1, "{rate}");
             assert!(got.samples.iter().all(|s| s.is_finite()), "{rate}");
         }
     }

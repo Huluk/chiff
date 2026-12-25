@@ -60,7 +60,7 @@ impl Track {
             tempo_factor: 1.0,
             sections: Vec::new(),
             fade_out_at: None,
-            note_end: NoteEnd::Fade,
+            note_end: NoteEnd::default(),
             pedal: Vec::new(),
         }
     }
@@ -112,7 +112,8 @@ impl Track {
         }
     }
 
-    /// How its notes end: in a fade, or as the instrument lets them go.
+    /// How its notes end: as the instrument lets them go, after their
+    /// length (the default), or in a fade within it.
     pub fn note_end(self, note_end: NoteEnd) -> Track {
         Track { note_end, ..self }
     }
@@ -132,23 +133,27 @@ impl Track {
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum NoteEnd {
-    /// In a plain fade, the same on every instrument.
-    #[default]
+    /// Within the note's length, in a plain fade over its last 40 to 80 ms:
+    /// as Tontreffer ends them, for a caller with no room after the last
+    /// note.
     Fade,
-    /// As the instrument ends them, where it has a release
-    /// ([`crate::Capability::Release`]; for now the harpsichord, the piano,
-    /// the guitar and the harp), elsewhere
-    /// as [`NoteEnd::Fade`]. The note sounds unfaded up to where it is let
-    /// go, and a second placement ([`crate::Placement::release`]) of a clip
-    /// of its own ([`crate::Sound::Release`], a chord's all its notes')
-    /// follows on the next sample.
+    /// After it, as the instrument lets them go
+    /// ([`crate::Capability::Release`]): the note sounds unfaded up to
+    /// where it is let go, and its release follows. On the piano, the harp,
+    /// the harpsichord and the guitar that is a second placement
+    /// ([`crate::Placement::release`]) of a clip of its own
+    /// ([`crate::Sound::Release`], a chord's all its notes') from the next
+    /// sample on; elsewhere the note's own placement goes on fading out, on
+    /// a note that no other of its line follows on.
     /// It is let go at its written end, earlier before a repeat or where
     /// its weight holds it short, never later: it does not ring on into the
     /// next note. A new stroke on the same key always ends the sound before
     /// it; a note without 10 ms between the two keeps its fade, as do one
     /// held over 59.92 s and one sounding to the end of the track's
     /// fade-out. The plan may sound up to
-    /// [`crate::MAX_RELEASE`] past the last note let go.
+    /// [`crate::MAX_RELEASE`] past the last note let go
+    /// ([`crate::Plan::held`]).
+    #[default]
     Release,
 }
 

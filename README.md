@@ -40,6 +40,8 @@ let chord = Chord::new(
 );
 let sound = renderer.render(&Sound::Chord(chord)).expect("a valid chord");
 assert_eq!(sound.sample_rate, 48_000);
+// Let go after 2 s; the release follows.
+assert_eq!(sound.held, 96_000);
 ```
 
 ## Packages

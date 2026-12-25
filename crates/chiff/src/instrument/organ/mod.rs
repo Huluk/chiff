@@ -37,8 +37,8 @@ use pipes::Gain;
 /// out while the others sound. The key a note is played on
 /// ([`crate::Note::key`], unstable) decides its compass's edges, its
 /// ranks' break-back and its reeds' levels; everything else follows its
-/// pitch. A note ends at its length, faded over the pipes' 60 ms release
-/// within it; a run joins its notes by the touch.
+/// pitch. A note is held for its length, its pipes closing over 80 ms
+/// after; a run joins its notes by the touch.
 ///
 /// Fields may be added; each will be a small `Copy` value, so `Organ`
 /// stays `Copy`, `Eq` and `Hash`.
@@ -82,7 +82,7 @@ impl Organ {
 pub enum OrganTouch {
     /// Each note held into the next of another pitch, sounding on 80 ms
     /// past where it starts, as a pipe speaks on after its key; before a
-    /// rest a note ends at its length, the last with the run. A note
+    /// rest and as the last a note is held for its length. A note
     /// sounds at most 60 s: one of the longest length is not held on.
     #[default]
     Legato,

@@ -37,7 +37,7 @@ pub use left_hand::{Bars, Figure, improvise_left_hand};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub(crate) use release::shortest_of;
 pub use rubato::{Rubato, RubatoStyle, improvise_rubato};
-pub(crate) use rules::{MIN_CLIP, check_gain};
+pub(crate) use rules::{MIN_CLIP, check_gain, coda};
 pub use session::Session;
 pub use track::{
     Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackHit, TrackNote, Variation,
@@ -100,6 +100,7 @@ pub struct Plan {
     placements: Vec<Placement>,
     /// The latest end of the placements up to each.
     ends: Vec<u64>,
+    held: u64,
     fade_out: Option<TrackFade>,
 }
 
@@ -108,6 +109,7 @@ impl Plan {
         sample_rate: u32,
         clips: Vec<Clip>,
         placements: Vec<Placement>,
+        held: u64,
         fade_out: Option<TrackFade>,
     ) -> Plan {
         let ends = placements
@@ -122,6 +124,7 @@ impl Plan {
             clips,
             placements,
             ends,
+            held,
             fade_out,
         }
     }
@@ -149,6 +152,14 @@ impl Plan {
     /// [`Skip`] may end a placement earlier.
     pub fn samples(&self) -> u64 {
         self.ends.last().copied().unwrap_or(0)
+    }
+
+    /// Samples from 0 to where the last note is let go: past it only its
+    /// release sounds, up to [`Plan::samples`]. What comes next in time, a
+    /// repeat of the piece, say, starts here. A hit is not held: where the
+    /// last one ends.
+    pub fn held(&self) -> u64 {
+        self.held
     }
 
     /// Where the clips sound, in the order they are added: by `at`.

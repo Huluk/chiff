@@ -242,9 +242,8 @@ this build does not render it. `instrument` is the `InstrumentKind`,
 - `Emphasis`: a valid emphasis other than 0 on an instrument without one,
   for now any but the piano and the guitar
   ([emphasis](articulation.md#emphasis));
-- `Release`: a `Sound::Release` on an instrument without one, for now
-  any but the harpsichord, the piano, the guitar and the harp (a track of
-  `NoteEnd::Release` is not refused: its notes fade there).
+- `Release`: a `Sound::Release` on the claves or the metronome, which
+  hold no note.
 
 - `Harmony`: a track of that style on the claves, the metronome or
   the voice; a chord event in it with an accent, a falling direction or

@@ -51,16 +51,30 @@ use crate::renderer::{Data, Renderer};
 ///     vec![note(60, 0), note(62, 500), note(60, 1000)],
 /// );
 ///
-/// // Two clips (C4, D4), each 580 ms; three placements, C4 placed twice
+/// // Four clips, C4 and D4 held and the release of each; C4 is placed twice
 /// // (by default, `Variation::Same`; the harp has no seed anyway).
 /// let plan = session.plan(&track)?;
-/// assert_eq!(plan.clips().len(), 2);
-/// assert!(plan.clips().iter().all(|clip| clip.samples() == 27_840));
-/// let placed: Vec<_> = plan.placements().iter().map(|p| (p.clip, p.at)).collect();
-/// assert_eq!(placed, [(0, 0), (1, 24_000), (0, 48_000)]);
-/// for p in plan.placements() {
-///     assert_eq!((p.count, p.fade_out, p.gain), (19_200, 1_920, 1.0));
-/// }
+/// assert_eq!(plan.clips().len(), 4);
+/// let placed: Vec<_> = plan
+///     .placements()
+///     .iter()
+///     .map(|p| (p.clip, p.at, p.count, p.release))
+///     .collect();
+/// // Each note as long as it is held, then its release of 300 ms, the next
+/// // stroke ending it.
+/// assert_eq!(
+///     placed,
+///     [
+///         (0, 0, 19_200, false),
+///         (1, 19_200, 4_800, true),
+///         (2, 24_000, 19_200, false),
+///         (3, 43_200, 4_800, true),
+///         (0, 48_000, 19_200, false),
+///         (1, 67_200, 14_400, true),
+///     ]
+/// );
+/// // The last note is let go after 1.4 s; its release sounds on.
+/// assert_eq!((plan.held(), plan.samples()), (67_200, 81_600));
 ///
 /// // Each distinct id rendered once (a caller may keep renders by id).
 /// let mut renderer = session.renderer();
@@ -71,7 +85,7 @@ use crate::renderer::{Data, Renderer};
 ///     }
 /// }
 ///
-/// // The placements mixed by the formula of `Plan`: 1.4 s of samples.
+/// // The placements mixed by the formula of `Plan`: 1.7 s of samples.
 /// let rise = |x: f64| 0.5 - 0.5 * (std::f64::consts::PI * x).cos();
 /// let mut out = vec![0.0f32; plan.samples() as usize];
 /// for p in plan.placements() {
@@ -104,7 +118,7 @@ use crate::renderer::{Data, Renderer};
 /// }
 /// // No `Track::fade_out_at`: the track's own fade is not applied.
 /// assert!(plan.fade_out().is_none());
-/// assert_eq!(out.len(), 67_200);
+/// assert_eq!(out.len(), 81_600);
 /// assert!(out.iter().any(|&x| x != 0.0));
 /// # Ok::<(), chiff::Error>(())
 /// ```
@@ -119,13 +133,13 @@ use crate::renderer::{Data, Renderer};
 ///
 /// let session = Session::new(48_000)?;
 /// let note = |key, start_ms| {
-///     let (start, length) = (Micros::from_millis(start_ms), Micros::from_millis(500));
+///     let (start, length) = (Micros::from_millis(start_ms), Micros::from_millis(400));
 ///     Event::Note(TrackNote::new(Pitch::Key(key), start, length))
 /// };
 /// let track = Track::new(
 ///     Instrument::Flute(Flute::default()),
 ///     Style::Melody,
-///     vec![note(74, 0), note(72, 500), note(72, 1000)],
+///     vec![note(74, 0), note(72, 400), note(72, 800)],
 /// );
 /// let plan = session.plan(&track)?;
 ///
@@ -136,10 +150,10 @@ use crate::renderer::{Data, Renderer};
 /// assert!(c5.id().as_str().contains("-t3fdccccccccccccd-start"));
 /// assert_eq!((d5.samples(), c5.samples()), (31_200, 26_400));
 /// let placed: Vec<_> = plan.placements().iter().map(|p| (p.clip, p.at)).collect();
-/// assert_eq!(placed, [(0, 0), (1, 24_000), (1, 48_000)]);
-/// for p in plan.placements() {
-///     assert_eq!((p.count, p.fade_out, p.gain), (24_000, 2_400, 1.0));
-/// }
+/// assert_eq!(placed, [(0, 0), (1, 19_200), (1, 38_400)]);
+/// // The last sounds on for its release of 80 ms, faded out over it.
+/// let ends: Vec<_> = plan.placements().iter().map(|p| (p.count, p.fade_out)).collect();
+/// assert_eq!(ends, [(19_200, 2_400), (19_200, 2_400), (23_040, 3_840)]);
 /// let mut renderer = session.renderer();
 /// for clip in plan.clips() {
 ///     assert_eq!(renderer.render_clip(clip)?.samples.len(), clip.samples());

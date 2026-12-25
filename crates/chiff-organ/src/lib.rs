@@ -10,7 +10,9 @@
 //! let organ = Organ::default().registration(Registration::BRIGHT);
 //! let c4 = Note::new(Instrument::Organ(organ), 261.63, Micros(500_000));
 //! let samples = renderer.render(&Sound::Note(c4))?;
-//! assert_eq!(samples.samples.len(), 24_000);
+//! // Held for half a second; then its pipes close.
+//! assert_eq!(samples.held, 24_000);
+//! assert_eq!(samples.samples.len(), 27_840);
 //! # Ok::<(), chiff::Error>(())
 //! ```
 

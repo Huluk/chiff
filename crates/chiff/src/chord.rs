@@ -4,12 +4,12 @@
 use crate::error::Error;
 use crate::instrument::{Instrument, guitar, harp, harpsichord, piano};
 use crate::plan::{MIN_CLIP, held_samples, shortest_of};
-use crate::renderer::Renderer;
+use crate::renderer::{MAX_RENDER, Renderer};
 use crate::signal::from_db;
 use crate::sound::{Chord, Note, Sound, pitch_order};
+use crate::synth::fade_out;
 use crate::synth::let_go::Level;
 use crate::synth::loudness::note_loudness_gain_of;
-use crate::synth::rise;
 use crate::time::{Micros, samples_for};
 
 /// How long a note rendered longer than it is held fades out, as the
@@ -44,7 +44,7 @@ impl Renderer {
         chord: &Chord,
         held: usize,
     ) -> Result<Vec<f32>, Error> {
-        let starts = self.check_chord(chord)?;
+        let starts = self.check_chord(chord, MAX_RENDER)?;
         let sound = Sound::Chord(chord.clone());
         if let Instrument::Guitar(played) = &chord.instrument {
             let mut out = Vec::new();
@@ -90,8 +90,9 @@ impl Renderer {
             else {
                 continue;
             };
-            let release = self.render(&Sound::Release(key(chord, i, length)))?;
-            add(&mut out, &release.samples, share(chord, i));
+            let mut release = Vec::new();
+            self.render_clip_into(&Sound::Release(key(chord, i, length)), &mut release)?;
+            add(&mut out, &release, share(chord, i));
         }
         for s in &mut out {
             *s = (f64::from(*s) * gain) as f32;
@@ -113,16 +114,16 @@ impl Renderer {
             let from = (samples_for(starts[i], rate) as usize).min(length);
             let held = Micros(chord.length.0 - starts[i].0);
             let short = starts[i].0 > 0 && held < MIN_CLIP;
-            let played = if short && !matches!(chord.instrument, Instrument::Organ(_)) {
+            let mut played = Vec::new();
+            if short && !matches!(chord.instrument, Instrument::Organ(_)) {
                 // A late note as loud as the others: a short render's level
                 // is its own.
-                let mut played = self.render(&Sound::Note(key(chord, i, MIN_CLIP)))?.samples;
+                self.render_clip_into(&Sound::Note(key(chord, i, MIN_CLIP)), &mut played)?;
                 played.truncate(length - from);
                 fade_out(&mut played, samples_for(FADE, rate) as usize);
-                played
             } else {
-                self.render(&Sound::Note(key(chord, i, held)))?.samples
-            };
+                self.render_clip_into(&Sound::Note(key(chord, i, held)), &mut played)?;
+            }
             add(&mut sum[from..], &played, share(chord, i));
         }
         Ok(sum)
@@ -167,15 +168,6 @@ fn share(chord: &Chord, i: usize) -> f64 {
 fn add(sum: &mut [f32], samples: &[f32], gain: f64) {
     for (to, &s) in sum.iter_mut().zip(samples) {
         *to += (f64::from(s) * gain) as f32;
-    }
-}
-
-/// `samples` faded out over their last `over`, at most half of them, by a
-/// raised cosine.
-fn fade_out(samples: &mut [f32], over: usize) {
-    let over = over.min(samples.len() / 2);
-    for (left, s) in samples.iter_mut().rev().take(over).enumerate() {
-        *s = (f64::from(*s) * rise(left as f64 / over as f64)) as f32;
     }
 }
 

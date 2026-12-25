@@ -21,13 +21,11 @@ piccolo, blended by pitch or one alone. Model:
   after a close note, 0.3, 0.55 or the whole at a phrase's start
   ([tonguing](../articulation.md#tonguing-under-auto)). A tongued note
   alone takes `attack_fraction` of its own attack time.
-- **Length**: the tone of a note ends at the length, faded over 80 ms
-  within it; its breath fades from there to 70 ms past the length, so
-  its samples are 70 ms longer
-  ([a note's length](../concepts.md#a-notes-length)). A run ends at its
-  last note, as long as its steps together, with no tail after (the
-  tail belongs to a single note): each note fades out over 50 ms where
-  the next step begins, the last one too. A note before
+- **Length**: a note is blown for the length, then its tone fades out
+  over 80 ms and its breath over 150 ms
+  ([a note's length](../concepts.md#a-notes-length)). In a run, and in a
+  track, a note before a rest and the last fade out over 80 ms, tone and
+  breath alike; the others over 50 ms up to where the next begins. A note before
   a slurred one fades instead over the slur's crossfade, 70 to 110 ms by
   pitch, which ends after the slurred note starts.
 

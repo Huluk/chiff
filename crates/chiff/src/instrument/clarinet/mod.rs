@@ -13,7 +13,7 @@ use crate::synth::additive::{
 };
 use crate::synth::curve::{Curve, HarmonicCurve, curve_at, duration_at, harmonic_curve_at};
 use crate::synth::formant::Formant;
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::Micros;
 
 pub(crate) mod run;
@@ -302,17 +302,13 @@ const BASS_BLOOM_TOP: &Curve = &[(46, 2200.0), (54, 7000.0)];
 const FLUTTER: f64 = 0.06;
 
 /// How long the clarinet's tone fades out, its breath with it.
-const RELEASE: Micros = Micros(60_000);
+pub(crate) const RELEASE: Micros = Micros(60_000);
 
 /// The one formant of the breath: 2.5 kHz, 3 kHz wide.
 const FORMANTS: &[Formant] = &[Formant {
     hz: 2500.0,
     bandwidth: 3000.0,
 }];
-
-/// How long the start of a longer note is measured for its level, so that
-/// it begins as a note this long does: Tontreffer's default note length.
-const START_REFERENCE: Micros = Micros(1_500_000);
 
 /// The breath of the B♭ clarinet, 7 dB above Tontreffer's, and of the bass
 /// clarinet, 14 dB above: as recorded from B4 up on the B♭ clarinet, 8 dB
@@ -401,15 +397,12 @@ pub(crate) fn render_note(
         envelopes: Some(envelopes),
         breath: Some(Breath::Formant(breath_at(hz, kind))),
         seed,
-        reference: start_only.then_some(START_REFERENCE),
-        at_note_loudness: start_only,
+        reference: Some(LEVEL_REFERENCE),
+        at_note_loudness: true,
         start_only,
         ..Tone::new(hz, rate, length, &partials)
     };
     synthesize_tone(&tone, &mut scratch.values, out);
-    if !start_only {
-        with_note_loudness(&mut out[start..], rate, &mut scratch.values);
-    }
     out.len() - start
 }
 

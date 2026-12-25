@@ -43,11 +43,10 @@ A single `Note` takes an onset too.
 
 A run is a list of steps, each a note (`Step::note`, `Step::joined`)
 or a rest (`Step::rest`). A note sounds from its start to the next
-step's start; gaps exist only as rests. A run ends at its last note, as
-long as its steps together, with no tail after it: the flute's breath
-tail belongs to a single note. A voice among others (`Lead`, `Among`)
-is the exception: its room rings 50 ms after the last note
-([blend](instruments/voice.md#blend)). Each note says how it joins the
+step's start; gaps exist only as rests. A note before a rest, and the
+last, is let go at its end, and its release sounds on into the rest or
+past the run's steps ([a note's length](concepts.md#a-notes-length)); it
+is over where the next note starts at the latest. Each note says how it joins the
 step before (`Join`):
 
 - `Auto`: chosen by the rule below from the pitches, lengths and rests;

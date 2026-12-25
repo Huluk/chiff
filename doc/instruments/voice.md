@@ -32,10 +32,10 @@ new fields may come.
   below its [highest](#limits), so its compass at any A4. Beyond the compass
   nothing is fitted, and very high notes come close to a plain tone. A person's
   own range, narrower, is the caller's to keep.
-- **Length**: a note ends at its length, faded out over the last 100 ms
-  of it ([a note's length](../concepts.md#a-notes-length)); it can come
-  out up to 2 samples short ([limits](#limits)). Among others its room
-  rings 50 ms past the length ([blend](#blend)).
+- **Length**: a note is sung for its length and fades out over 100 ms
+  after it, a line of a run over 80 ms
+  ([a note's length](../concepts.md#a-notes-length)). Among others its
+  room rings 50 ms longer ([blend](#blend)).
 
 ## Singer
 
@@ -215,14 +215,14 @@ A run is sung as legato lines, as in Tontreffer: a note of another pitch, joined
 by `Join::Auto` or `Join::Slur`, is glided to along a raised cosine over 80 ms,
 from 20 ms before its start to 60 ms after, each note at its own level. Each
 step may carry its own phone (`Step::sung`, `StepNote::phone`), which glides
-with the pitch; a step without one sings the voice's. Every line is faded out
-over its last 80 ms, wherever it ends: at a rest, before a repeated pitch or a
-note started anew, at the run's end; after a rest and on a note started anew
+with the pitch; a step without one sings the voice's. A line fades out over
+80 ms: after its last note before a rest and at the run's end, up to the next
+note before a repeated pitch or a note started anew; after a rest and on a note started anew
 (`Join::Onset(Onset::Natural)`), a line starts as a note does, approaching its
 pitch. A repeated pitch starts a line without the approach, the note before
 ending 50 ms early (a quarter of it where it is at most 100 ms long). Each line
-comes at note loudness, the run's peak at most 0.89; the run ends at its length
-exactly, with the 50 ms of the room added among others ([blend](#blend);
+comes at note loudness, the run's peak at most 0.89; among others the 50 ms of
+the room are added after its release ([blend](#blend);
 [articulation](../articulation.md)). The approach of a line is sized for its
 first note, or as `approach_for` says.
 
@@ -265,7 +265,7 @@ values are Tontreffer's, chosen by ear.
 ## Seed
 
 Seed 0 is the voice alone. Any other seed sings another take: it starts
-up to 40 ms late (the note still ending at its length; a take that
+up to 40 ms late (the note still let go at its length; a take that
 starts later than the note is long gives silence of the note's length,
 50 ms longer among others),
 swings at a rate, from a point of the cycle and, alone, to a depth of its
@@ -293,14 +293,10 @@ and length, or each step's phone in a run (`Unsupported { .., Phone }`,
 
 ## Limits
 
-- **Length parity**: a note can come out up to 2 samples shorter than its
-  length, as in Tontreffer: every even rate from 32 kHz renders at half
-  the rate and loses 1 sample where the count at the full rate is odd,
-  and a seed other than 0 can lose 1 more to the take's late start
-  (600 ms at 44.1 kHz with a nonzero seed: 26 458 samples, not 26 460).
-  A run ends at its length exactly.
-- **Blend tail**: among others (`Lead`, `Among`) the samples are
-  50 ms longer than the note or run, for its room.
+- **Length parity**: a note's release can come out up to 2 samples
+  shorter than 100 ms, as every even rate from 32 kHz renders at half the
+  rate, and a seed other than 0 starts late; the note is let go at its
+  length to the sample.
 - **Highest pitch**: below 6 kHz, and below 0.45 of the rate it renders
   at (3 600 Hz at 8 kHz; half the sample rate for even rates from
   32 kHz); any other, or below 1 Hz, is

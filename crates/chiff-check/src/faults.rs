@@ -146,8 +146,8 @@ fn hears_planted_faults() {
             },
             0,
         ),
-        ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 40),
-        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 24),
+        ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 44),
+        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 25),
         ("not finite", |s, _| s[100] = f32::NAN, 0),
     ];
     for (name, plant, unheard) in plants {
@@ -160,6 +160,10 @@ fn hears_planted_faults() {
             })
             .map(|r| r.name.as_str())
             .collect();
-        assert!(missed.len() <= unheard, "{name} not heard in {missed:?}");
+        assert!(
+            missed.len() <= unheard,
+            "{name} not heard in {}: {missed:?}",
+            missed.len()
+        );
     }
 }

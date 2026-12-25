@@ -10,14 +10,14 @@ use crate::{
     VowelSet, revision,
 };
 
-/// A blended run is 50 ms longer than its steps, sung otherwise than
+/// A blended run is 50 ms longer than one alone, sung otherwise than
 /// alone; rests only stay silence of their length.
 #[test]
 fn blends_runs_as_notes() {
     let ms = Micros::from_millis;
     let among = Instrument::Voice(Voice::new(Singer::male()).blend(VoiceBlend::Among));
     let one = sing_run(among.clone(), vec![Step::note(220.0, ms(300))]).unwrap();
-    assert_eq!(one.len(), samples_for(ms(350), 8000) as usize);
+    assert_eq!(one.len(), samples_for(ms(300 + 80 + 50), 8000) as usize);
     let steps = vec![
         Step::note(220.0, ms(200)),
         Step::rest(ms(100)),
@@ -207,7 +207,7 @@ fn refuses_runs_in_order() {
 }
 
 /// A slur sings as `Auto` does onto another pitch; a run sings a line at
-/// note loudness, as long as its steps, a seed other than 0 another take;
+/// note loudness, for its steps and 80 ms more, a seed other than 0 another take;
 /// rests only are silence.
 #[test]
 fn sings_runs_as_lines() {
@@ -224,9 +224,9 @@ fn sings_runs_as_lines() {
     };
     let sung = sing_run(voice.clone(), line(Join::Auto)).unwrap();
     assert_eq!(sing_run(voice.clone(), line(Join::Slur)).unwrap(), sung);
-    assert_eq!(sung.len(), samples_for(ms(800), 8000) as usize);
+    assert_eq!(sung.len(), samples_for(ms(880), 8000) as usize);
     assert!(sung.iter().all(|s| s.is_finite()));
-    let rest = (samples_for(ms(400), 8000) + 1) as usize..samples_for(ms(500), 8000) as usize;
+    let rest = (samples_for(ms(480), 8000) + 1) as usize..samples_for(ms(500), 8000) as usize;
     assert!(sung[rest].iter().all(|&s| s == 0.0));
     let taken = Renderer::new(8000)
         .unwrap()
@@ -383,8 +383,8 @@ fn sings_the_widest_leaps() {
 }
 
 /// At the ends of the singer's box and of its compass, with the hum and
-/// with the high band: finite, at most −1 dBFS, as long as asked within a
-/// sample (the half rate's doubling).
+/// with the high band: finite, at most −1 dBFS, 100 ms longer than asked
+/// within a sample (the half rate's doubling).
 #[test]
 fn sings_the_box() {
     for base in [Singer::male(), Singer::female()] {
@@ -396,7 +396,7 @@ fn sings_the_box() {
                     let voice = Voice::new(singer.clone()).phone(phone).__high_band(true);
                     let hz = hz_of(f64::from(key));
                     let samples = render(sung(voice, hz, 300), 32_000).unwrap();
-                    let length = samples_for(Micros::from_millis(300), 32_000) as usize;
+                    let length = samples_for(Micros::from_millis(400), 32_000) as usize;
                     assert!(samples.len().abs_diff(length) <= 1, "{singer:?} {key}");
                     assert!(
                         samples.iter().all(|s| s.is_finite() && s.abs() <= 0.89),
@@ -409,9 +409,8 @@ fn sings_the_box() {
 }
 
 /// Seed 0 starts at once; another seed's take starts up to 40 ms late,
-/// sounding otherwise, still ending at the note's length (within a
-/// sample at 8 kHz), and is silent if the note ends first (50 ms longer
-/// among others).
+/// sounding otherwise, still let go at the note's length (within a
+/// sample at 8 kHz); let go before, it is heard in its release alone.
 #[test]
 fn starts_each_take_as_drawn() {
     let voice = Voice::new(Singer::female());
@@ -428,11 +427,9 @@ fn starts_each_take_as_drawn() {
         assert_ne!(taken, alone);
     }
     let seed = (1..).find(|&seed| Take::of(seed).late.0 > 20_000).unwrap();
-    let silent = render(sung(voice.clone(), 440.0, 20).seed(seed as u64), 8000).unwrap();
-    assert_eq!(silent, vec![0.0; 160]);
-    let among = voice.blend(VoiceBlend::Among);
-    let silent = render(sung(among, 440.0, 20).seed(seed as u64), 8000).unwrap();
-    assert_eq!(silent, vec![0.0; 160 + 400]);
+    let late = render(sung(voice.clone(), 440.0, 20).seed(seed as u64), 8000).unwrap();
+    assert!(late.len().abs_diff(160 + 800) <= 1);
+    assert!(first_sound(&late) >= 160);
 }
 
 /// The singer's vibrato rate alone, else moved by at most 0.3 Hz.

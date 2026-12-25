@@ -58,14 +58,15 @@ fn plans_a_note_alone() {
         )],
     )
     .gain_db(-3.0)
-    .seed(5);
+    .seed(5)
+    .note_end(NoteEnd::Fade);
     let plan = session().plan(&track).unwrap();
     let [clip] = plan.clips() else {
         panic!("one clip")
     };
     assert_eq!(
         clip.id().to_string(),
-        "k1-piano-r3-48000-n-407b800000000000-s5"
+        "k1-piano-r4-48000-n-407b800000000000-s5"
     );
     assert!(clip.keep());
     assert_eq!(clip.samples(), samples_for(ms(1200), 48_000) as usize);
@@ -86,9 +87,11 @@ fn plans_a_note_alone() {
     let rendered = session().renderer().render_clip(clip).unwrap();
     let alone = Renderer::new(48_000)
         .unwrap()
-        .render(&Sound::Note(Note::new(piano(), 440.0, ms(1200)).seed(5)))
+        .render(&Sound::Note(Note::new(piano(), 440.0, ms(1100)).seed(5)))
         .unwrap();
-    assert_eq!(rendered, alone);
+    assert_eq!(rendered.held, rendered.samples.len());
+    // Up to its coda the clip is the note held on.
+    assert_eq!(rendered.samples[..48_000], alone.samples[..48_000]);
     let empty = session()
         .plan(&Track::new(piano(), Style::Single, vec![]))
         .unwrap();
@@ -117,13 +120,13 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     };
     assert_eq!(
         id(Flute::default()),
-        "k1-flute_blend_v3ff0000000000000-r4-48000-n-407b800000000000-s0"
+        "k1-flute_blend_v3ff0000000000000-r5-48000-n-407b800000000000-s0"
     );
     assert_eq!(
         id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
-        "k1-flute_piccolo_v3fd0000000000000-r4-48000-n-407b800000000000-s0"
+        "k1-flute_piccolo_v3fd0000000000000-r5-48000-n-407b800000000000-s0"
     );
 }
 
@@ -145,7 +148,7 @@ fn ids_the_clarinet_by_its_kind() {
         (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
         (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
     ] {
-        assert!(id(sound).starts_with(&format!("k1-{name}-r4-")), "{name}");
+        assert!(id(sound).starts_with(&format!("k1-{name}-r5-")), "{name}");
     }
 }
 
@@ -178,6 +181,7 @@ fn counts_the_samples_each_clip_renders() {
                     note(57, 3, length)
                 };
                 let track = Track::new(instrument.clone(), Style::Single, vec![event]).seed(seed);
+                let track = track.note_end(NoteEnd::Fade);
                 let plan = session.plan(&track).unwrap();
                 let clip = &plan.clips()[0];
                 let samples = renderer.render_clip(clip).unwrap().samples;
@@ -211,7 +215,7 @@ fn starts_a_wind_note_tongued_by_its_join() {
         let plan = |join| {
             let note = TrackNote::new(Pitch::Key(72), ms(0), ms(800)).join(join);
             let track = Track::new(instrument.clone(), Style::Single, vec![Event::Note(note)]);
-            session().plan(&track).unwrap()
+            session().plan(&track.note_end(NoteEnd::Fade)).unwrap()
         };
         let (auto, joined) = (plan(Join::Auto), plan(Join::Onset(tongued)));
         let tongued_id = format!("-t{:016x}-s0", 0.5f64.to_bits());
@@ -224,7 +228,7 @@ fn starts_a_wind_note_tongued_by_its_join() {
         let mut renderer = session().renderer();
         assert_eq!(
             renderer.render_clip(&joined.clips()[0]),
-            renderer.render(&Sound::Note(alone))
+            renderer.render_clip(&Clip::new(Sound::Note(alone), 48_000))
         );
         assert_eq!(plan(Join::Onset(Onset::Natural)), auto);
         let whole = plan(Join::Onset(Onset::Tongued {
@@ -273,7 +277,7 @@ fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
     let notes = vec![note(60, 1000, 700), note(60, 0, 300), note(62, 500, 200)];
     let harp = Instrument::Harp(Harp::default());
     let plan = session()
-        .plan(&Track::new(harp.clone(), Style::Strums, notes.clone()))
+        .plan(&Track::new(harp.clone(), Style::Strums, notes.clone()).note_end(NoteEnd::Fade))
         .unwrap();
     assert_eq!(plan.clips().len(), 2);
     assert_eq!(
@@ -298,14 +302,17 @@ fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
         ]
     );
     // The harp ignores the seed: every sound alike is one clip still.
-    let varied = Track::new(harp, Style::Strums, notes.clone()).variation(Variation::PerSound);
+    let varied = Track::new(harp, Style::Strums, notes.clone())
+        .variation(Variation::PerSound)
+        .note_end(NoteEnd::Fade);
     assert_eq!(session().plan(&varied).unwrap().clips().len(), 2);
     let strums = |events: Vec<Event>, seed| {
         session()
             .plan(
                 &Track::new(guitar(), Style::Strums, events)
                     .variation(Variation::PerSound)
-                    .seed(seed),
+                    .seed(seed)
+                    .note_end(NoteEnd::Fade),
             )
             .unwrap()
     };
@@ -323,11 +330,10 @@ fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
 fn plays_chords_as_their_instrument_does() {
     let accented = chord(&[60, 64, 67, 72], 0, 1000).accent(Accent::new(0, 6.0));
     let plan = session()
-        .plan(&Track::new(
-            piano(),
-            Style::Single,
-            vec![Event::Chord(accented.clone())],
-        ))
+        .plan(
+            &Track::new(piano(), Style::Single, vec![Event::Chord(accented.clone())])
+                .note_end(NoteEnd::Fade),
+        )
         .unwrap();
     let [clip] = plan.clips() else {
         panic!("one clip")
@@ -335,7 +341,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-piano-r3-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
+            "k1-piano-r4-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -371,23 +377,26 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-clarinet-r4-48000-n-{}-s0", bits(64)),
+                format!("k1-clarinet-r5-48000-n-{}-s0", bits(64)),
                 4_800,
-                48_000
+                50_880
             ),
             (
-                format!("k1-clarinet-r4-48000-n-{}-s0", bits(60)),
+                format!("k1-clarinet-r5-48000-n-{}-s0", bits(60)),
                 19_200,
-                33_600
+                36_480
             ),
         ]
     );
     let plan = session()
-        .plan(&Track::new(
-            guitar(),
-            Style::Single,
-            vec![Event::Chord(accented.direction(Direction::Falling))],
-        ))
+        .plan(
+            &Track::new(
+                guitar(),
+                Style::Single,
+                vec![Event::Chord(accented.direction(Direction::Falling))],
+            )
+            .note_end(NoteEnd::Fade),
+        )
         .unwrap();
     let [clip] = plan.clips() else {
         panic!("one clip")
@@ -396,7 +405,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-guitar_flat_top-r5-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_flat_top-r6-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -487,7 +496,7 @@ fn fades_the_part_out() {
 fn fades_by_the_instrument_up_to_the_longest_clip() {
     let placed = |instrument, held| {
         let track = Track::new(instrument, Style::Single, vec![note(69, 0, held)]);
-        let plan = session().plan(&track).unwrap();
+        let plan = session().plan(&track.note_end(NoteEnd::Fade)).unwrap();
         let p = &plan.placements()[0];
         (plan.clips()[0].samples(), p.count, p.fade_out)
     };
@@ -514,7 +523,8 @@ fn plans_starts_far_out_in_order() {
         guitar(),
         Style::Strums,
         vec![note(60, 1000, 100), far(i64::MAX)],
-    );
+    )
+    .note_end(NoteEnd::Fade);
     let ats: Vec<_> = session()
         .plan(&track)
         .unwrap()
@@ -531,13 +541,13 @@ fn plans_starts_far_out_in_order() {
     assert_eq!(fade.from, sample(i64::MAX, 192_000));
     let melody = |instrument, starts: &[i64]| {
         let events = starts.iter().map(|&start| far(start)).collect();
-        Track::new(instrument, Style::Melody, events)
+        Track::new(instrument, Style::Melody, events).note_end(NoteEnd::Fade)
     };
     let starts = [i64::MAX - 1_300_000, i64::MAX - 50_000];
     let keyed = |key, start| Event::Note(TrackNote::new(Pitch::Key(key), Micros(start), ms(1000)));
     let events = vec![keyed(60, starts[0]), keyed(62, starts[1])];
     let piano_melody = session()
-        .plan(&Track::new(piano(), Style::Melody, events))
+        .plan(&Track::new(piano(), Style::Melody, events).note_end(NoteEnd::Fade))
         .unwrap();
     let counts: Vec<_> = piano_melody.placements().iter().map(|p| p.count).collect();
     let held = |from: i64| (sample(i64::MAX, 48_000) - sample(from, 48_000)) as usize;
@@ -598,7 +608,8 @@ fn gives_the_placements_of_a_stretch() {
             note(64, 1000, 100),
             note(65, 3000, 100),
         ],
-    );
+    )
+    .note_end(NoteEnd::Fade);
     let plan = session().plan(&track).unwrap();
     let ats = |a: u64, b: u64| {
         plan.placements_in(a..b)
@@ -1028,8 +1039,7 @@ fn starts_at_a_rising_zero_crossing() {
 }
 
 /// Two renders of one id agree, bit for bit, up to where the shorter's
-/// coda begins, from the shortest a clip is rendered for on. Not on the plain tone and the clarinet, whose level is
-/// measured over the whole render.
+/// coda begins, from the shortest a clip is rendered for on.
 #[test]
 fn renders_of_an_id_agree_up_to_the_shorter_coda() {
     let shortest = MIN_CLIP.0 / 1000;
@@ -1050,6 +1060,9 @@ fn renders_of_an_id_agree_up_to_the_shorter_coda() {
         ),
         (Instrument::Flute(Flute::default()), Onset::Natural),
         (Instrument::Flute(Flute::default()), tongued),
+        (Instrument::PlainTone(PlainTone::default()), Onset::Natural),
+        (Instrument::Clarinet(Clarinet::default()), Onset::Natural),
+        (Instrument::Clarinet(Clarinet::default()), tongued),
     ];
     for (rate, hz, chords) in [
         (48_000, 82.4, false),
@@ -1201,7 +1214,9 @@ fn plays_a_melody_one_note_after_another() {
         let empty = Track::new(instrument.clone(), Style::Melody, vec![]);
         let plan = session().plan(&empty).unwrap();
         assert_eq!((plan.clips().len(), plan.placements().len()), (0, 0));
-        let track = Track::new(instrument.clone(), Style::Melody, events.clone()).gain_db(-6.0);
+        let track = Track::new(instrument.clone(), Style::Melody, events.clone())
+            .gain_db(-6.0)
+            .note_end(NoteEnd::Fade);
         let plan = session().plan(&track).unwrap();
         assert_eq!(plan.clips().len(), 4, "{instrument:?}");
         let placed: Vec<_> = plan
@@ -1297,8 +1312,8 @@ fn releases_the_notes_of_a_melody() {
         note(64, 3000, 500),
     ];
     let track = Track::new(harpsichord(), Style::Melody, events);
-    let faded = session().plan(&track).unwrap();
-    let track = track.note_end(NoteEnd::Release);
+    let faded = session().plan(&track.clone().note_end(NoteEnd::Fade));
+    let faded = faded.unwrap();
     let released = session().plan(&track).unwrap();
     assert_eq!(
         sounds(&faded),
@@ -1435,8 +1450,11 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
         note(65, 1500, 500),
         note(67, 1900, 500),
     ];
-    let track =
-        |instrument, style, pedal| Track::new(instrument, style, events.clone()).pedal(pedal);
+    let track = |instrument, style, pedal| {
+        Track::new(instrument, style, events.clone())
+            .pedal(pedal)
+            .note_end(NoteEnd::Fade)
+    };
     let spans = vec![
         (ms(1000), ms(1500)),
         (ms(100), ms(700)),
@@ -1483,15 +1501,17 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
     };
     without(harpsichord());
     without(guitar());
-    let long = Track::new(piano(), Style::Single, vec![note(60, 0, 500)]);
+    let long = Track::new(piano(), Style::Single, vec![note(60, 0, 500)]).note_end(NoteEnd::Fade);
     let long = session()
         .plan(&long.pedal(vec![(ms(0), ms(90_000))]))
         .unwrap();
     assert_eq!(long.samples(), 60 * 48_000);
     // As long as a clip, written: the pedal is heard all the same.
     for length in [59_000, 60_000] {
-        let long = Track::new(piano(), Style::Single, vec![note(60, 0, length)]);
-        let long = session().plan(&long.pedal(vec![(ms(0), ms(length))]));
+        let long = Track::new(piano(), Style::Single, vec![note(60, 0, length)])
+            .note_end(NoteEnd::Fade)
+            .pedal(vec![(ms(0), ms(length))]);
+        let long = session().plan(&long);
         assert_eq!(ids(&long.unwrap()), [true], "{length}");
     }
 }
@@ -1502,7 +1522,7 @@ fn plays_a_short_note_before_its_repeat() {
     for (length, apart, sounds) in [(20, 40, 30), (20, 80, 60), (20, 100, 75), (20, 101, 51)] {
         let events = vec![note(60, 0, length), note(60, apart, length)];
         let track = Track::new(harpsichord(), Style::Melody, events);
-        let plan = session().plan(&track).unwrap();
+        let plan = session().plan(&track.note_end(NoteEnd::Fade)).unwrap();
         let counts: Vec<_> = plan.placements().iter().map(|p| p.count / 48).collect();
         assert_eq!(counts, [sounds, 20], "{length} ms, {apart} ms apart");
     }
@@ -1598,26 +1618,48 @@ fn tells_the_harps_apart() {
     assert!(folk.contains("-harp_folk-"), "{folk}");
 }
 
-/// The option changes nothing on an instrument without a release.
+/// Without a release clip of its own, a note fades out after its end over
+/// its instrument's release where nothing follows on it, in less where the
+/// next comes sooner; where the next follows on it as with a fade.
 #[test]
-fn keeps_the_fade_where_there_is_no_release() {
-    for instrument in [
-        Instrument::PlainTone(PlainTone::default()),
-        Instrument::Flute(Flute::default()),
-        Instrument::Clarinet(Clarinet::default()),
-        Instrument::Organ(Organ::default()),
+fn lets_go_by_a_fade_after_the_end() {
+    for (instrument, join, release) in [
+        (Instrument::PlainTone(PlainTone::default()), 50, 20),
+        (Instrument::Flute(Flute::default()), 50, 80),
+        (Instrument::Clarinet(Clarinet::default()), 50, 60),
     ] {
-        if instrument.kind() == InstrumentKind::Organ {
-            assert!(!instrument.supports(Capability::Release));
-            continue;
-        }
-        let events = vec![note(72, 0, 300), note(74, 300, 300), note(74, 700, 300)];
-        for style in [Style::Melody, Style::Harmony(Lead::Highest)] {
-            let track = Track::new(instrument.clone(), style, events.clone());
-            let faded = session().plan(&track).unwrap();
-            assert!(faded.placements().iter().all(|p| !p.release));
-            let track = track.note_end(NoteEnd::Release);
-            assert_eq!(session().plan(&track).unwrap(), faded);
+        let events = vec![
+            note(72, 0, 700),
+            note(72, 700, 300),
+            note(74, 1010, 690),
+            note(74, 2000, 700),
+        ];
+        let track = Track::new(instrument.clone(), Style::Melody, events);
+        let plan = session().plan(&track).unwrap();
+        assert_eq!(plan.held(), 48 * 2700, "{instrument:?}");
+        assert_eq!(plan.samples(), 48 * (2700 + release), "{instrument:?}");
+        // The plain tone stops before a repeat.
+        let stops = match instrument.kind() {
+            InstrumentKind::PlainTone => 650,
+            _ => 700,
+        };
+        assert_eq!(
+            sounds(&plan),
+            [
+                (0, stops, join, false),
+                (700, 310, join, false),
+                (1010, 690 + release, release, false),
+                (2000, 700 + release, release, false),
+            ],
+            "{instrument:?}"
+        );
+        let faded = session().plan(&track.note_end(NoteEnd::Fade)).unwrap();
+        assert_eq!((faded.held(), faded.samples()), (48 * 2700, 48 * 2700));
+        for style in [Style::Single, Style::Harmony(Lead::Highest)] {
+            let track = Track::new(instrument.clone(), style, vec![note(72, 100, 500)]);
+            let plan = session().plan(&track).unwrap();
+            assert_eq!(sounds(&plan), [(100, 500 + release, release, false)]);
+            assert_eq!(plan.held(), 48 * 600);
         }
     }
 }
@@ -1651,7 +1693,7 @@ fn bend_let_go(key: u8, length: i64, seed: u64) -> f32 {
         |length| Track::new(harpsichord(), Style::Single, vec![note(key, 0, length)]).seed(seed);
     let (plan, out) = mixed(&single(length).note_end(NoteEnd::Release));
     let at = plan.placements()[1].at as usize;
-    let (_, held) = mixed(&single(length + 200));
+    let (_, held) = mixed(&single(length + 200).note_end(NoteEnd::Fade));
     assert!(out[..at] == held[..at], "{key} {length}");
     // The second difference shows a step or a corner.
     let bend = |s: &[f32], i: usize| (s[i + 1] - 2.0 * s[i] + s[i - 1]).abs();
@@ -1772,14 +1814,14 @@ fn sings_a_line_again_and_glides_to_its_gains() {
     assert_eq!(plan.clips().len(), 1);
     assert_eq!(plan.placements().len(), 2);
     let p = &plan.placements()[1];
-    assert_eq!((p.at, p.count, p.fade_out), (48_000, 38_400, 0));
+    assert_eq!((p.at, p.count, p.fade_out), (48_000, 42_240, 0));
     assert_eq!((p.gain, p.level), (from_db(-3.0), from_db(-6.0)));
     let [glide] = p.glides[..] else {
         panic!("one glide")
     };
     assert_eq!((glide.at, glide.over, glide.to), (18_240, 3_840, 1.0));
     let plan = session().plan(&track.fade_out_at(ms(-1))).unwrap();
-    assert_eq!(plan.samples(), 86_400);
+    assert_eq!((plan.held(), plan.samples()), (86_400, 90_240));
     let voice = Instrument::Voice(Voice::new(Singer::male()));
     for style in [Style::Melody, Style::Single] {
         let track = Track::new(voice.clone(), style.clone(), vec![note(57, 1900, 400)]);
@@ -1821,7 +1863,7 @@ fn places_no_line_of_no_samples() {
         let note = TrackNote::new(Pitch::Key(57), ms(0), Micros(1));
         let events = vec![Event::Note(note)];
         let track = Track::new(Instrument::Voice(voice), Style::Melody, events);
-        session().plan(&track).unwrap()
+        session().plan(&track.note_end(NoteEnd::Fade)).unwrap()
     };
     let alone = plan(VoiceBlend::Alone);
     assert_eq!((alone.clips().len(), alone.placements().len()), (0, 0));
@@ -1897,7 +1939,7 @@ fn ids_voices_apart() {
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(
         id(sung(69, 0, 300)),
-        "k1-voice_male_pa-r7-48000-line-407b800000000000_300000-s0"
+        "k1-voice_male_ap300000_pa-r8-48000-line-407b800000000000_380000-s0"
     );
 }
 
@@ -2135,12 +2177,12 @@ fn ids_an_emphasis_only_where_there_is_one() {
     let hz = vec![220.0, 440.0];
     let id = |sound| Clip::new(sound, 48_000).id().to_string();
     let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
-    let plain = "k1-guitar_flat_top-r5-48000-n-407b800000000000-s0";
+    let plain = "k1-guitar_flat_top-r6-48000-n-407b800000000000-s0";
     assert_eq!(id(Sound::Note(note(0.0))), plain);
     assert_eq!(id(Sound::Note(note(-0.0))), plain);
     assert_eq!(
         id(Sound::Note(note(0.5))),
-        "k1-guitar_flat_top-r5-48000-n-407b800000000000-e3fe0000000000000-s0"
+        "k1-guitar_flat_top-r6-48000-n-407b800000000000-e3fe0000000000000-s0"
     );
     let chord = |emphasis| {
         let chord = Chord::new(guitar(), hz.clone(), ms(500));

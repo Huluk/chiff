@@ -6,14 +6,16 @@ published; used by a git dependency on this folder, pinned to a commit.
 ```dart
 import 'package:chiff/chiff.dart';
 
-final samples = render(
+final sound = render(
   '{"note": {"instrument": {"flute": {}}, "hz": 440.0, "length": 500000}}',
   48000,
 );
 ```
 
-- `render(request, sampleRate, organ: false)`: the samples as a
-  `Float32List` of their own; a refused request throws a
+- `render(request, sampleRate, organ: false)`: a `Rendered`, its
+  `samples` a `Float32List` of their own and `held` the sample where the
+  sound is let go, its release following
+  ([a note's length](../doc/concepts.md#a-notes-length)); a refused request throws a
   `ChiffException` with chiff's code (`ChiffError`) and message.
   `organ: true` passes the organ's data, which an organ needs.
 
@@ -23,7 +25,8 @@ long sounds in an isolate of their own (`Isolate.run`).
 - `ChiffSession(session, organ: false)`: a planning session from its
   JSON map (`doc/c-interface.md`, "Sessions and plans");
   `plan(track)` and `planAll(tracks)` give `Plans`: per track its
-  clips (id, samples, keep), placements and fade, read from chiff's
+  clips (id, samples, keep), placements, fade and where its last note
+  is let go (`held`), read from chiff's
   JSON. A refused track throws a `ChiffException` with its `track` and
   `event` where known.
 - `Plans.render(track, clip)`: a clip's samples, rendered in an isolate

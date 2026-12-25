@@ -570,6 +570,7 @@ fn shares_sounds_between_tracks_and_timelines() {
             Style::Harmony(Lead::None),
             vec![Event::Note(TrackNote::new(Pitch::Key(60), start, length))],
         )
+        .note_end(NoteEnd::Fade)
     };
     let (short, long) = (hold(700), hold(2000));
     for tracks in [[&short, &long], [&long, &short]] {
