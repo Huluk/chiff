@@ -86,9 +86,7 @@ now and as main has it, on one machine
 
 Up to version 0.1 every sound was checked against the Dart implementation
 the models come from (see the [README](../README.md)), sample by sample.
-Sounds may differ from it since. Comments `parity: N` in the code mark what
-was written to match it to the last bit; it may be simplified, as a change
-of sound.
+Sounds may differ from it since.
 
 ## Expected values
 
@@ -101,7 +99,8 @@ every platform. Each test counts the lines it checked, so a fixture that
 loses lines fails.
 
 - `random.txt`, `shuffle.txt`, `values.txt`: what seeds draw. The
-  generator is that of Dart's `Random`; another would change every sound.
+  generator is that of Dart's `Random`; the soundboards are drawn from it,
+  so another would change every fitted instrument.
 - `time.txt`, `synth.txt`: sample counts, pieces of the synthesis.
 - `planner.txt`: tracks, and the clips and placements planned for them;
   `mix.txt`: placements, clips and the samples of their mix

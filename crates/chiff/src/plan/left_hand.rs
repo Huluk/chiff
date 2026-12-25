@@ -14,6 +14,7 @@ use crate::plan::hands::{Strike, strikes_of};
 use crate::plan::harmony::level_under_lead;
 use crate::plan::track::{Event, Hand, Lead, Pitch, Style, Track, TrackNote};
 use crate::plan::voices::{Voices, lead};
+use crate::renderer::MAX_NOTE;
 use crate::time::Micros;
 
 /// The bars of a piece, to make up a left hand in
@@ -578,14 +579,20 @@ fn move_bass(
 }
 
 /// Plays `voices` over `span`. On an instrument that sustains, a tenor or an
-/// alto that stays holds its key on from the chord before.
+/// alto that stays holds its key on from the chord before, for as long as a
+/// note may last.
 fn sing(span: &Span, voices: Voices, touch: Touch, notes: &mut Vec<TrackNote>) {
     let [bass, upper @ ..] = voices;
     let mut struck = vec![bass];
     for key in upper {
-        let held = notes.iter_mut().rev().take(voices.len()).find(|note| {
-            note.pitch == Pitch::Key(key) && note.start.0 + note.length.0 == span.start.0
-        });
+        // Held since several chords ago, it lies far back.
+        let held = notes
+            .iter_mut()
+            .rev()
+            .take_while(|note| span.end.0 - note.start.0 <= MAX_NOTE.0)
+            .find(|note| {
+                note.pitch == Pitch::Key(key) && note.start.0 + note.length.0 == span.start.0
+            });
         match held {
             Some(note) if touch.sustains => note.length = Micros(span.end.0 - note.start.0),
             _ => struck.push(key),
@@ -994,6 +1001,41 @@ mod tests {
         // Broken on the organ, one note at a time.
         let broken = lower(&improvise_left_hand(song, &bars, Figure::Broken));
         assert!(broken[..28].iter().all(|n| n.2 == 250), "{broken:?}");
+    }
+
+    /// A voice that stays over many chords is one note, but never one
+    /// longer than a note may last.
+    #[test]
+    fn holds_a_voice_of_a_hymn_that_stays() {
+        let bars = |last: i64, micros: i64| {
+            let starts = (0..=last).map(|bar| Micros(bar * micros)).collect();
+            Bars::new(starts, 4)
+        };
+        for (micros, longest) in [(2_000_000, 16_000_000), (20_000_000, 60_000_000)] {
+            let melody = [72, 72, 72, 72, 72, 72, 72, 72].iter().zip(0..);
+            let melody = melody.map(|(&key, bar)| {
+                Event::Note(TrackNote::new(
+                    Pitch::Key(key),
+                    Micros(bar * micros),
+                    Micros(micros),
+                ))
+            });
+            let organ = Instrument::Organ(Organ::default());
+            let song = Track::new(organ, Style::Melody, melody.collect());
+            let voices = lower(&improvise_left_hand(song, &bars(8, micros), Figure::Hymn));
+            for (i, &(key, start, length)) in voices.iter().enumerate() {
+                assert!(1000 * length <= longest, "{voices:?}");
+                let again = |&&(k, s, l): &&(u8, i64, i64)| {
+                    k == key && s == start + length && 1000 * (length + l) <= longest
+                };
+                // The bass is struck anew with each chord.
+                let lowest = voices.iter().all(|v| v.1 != start || v.0 >= key);
+                assert!(
+                    lowest || voices[i..].iter().find(again).is_none(),
+                    "{voices:?}"
+                );
+            }
+        }
     }
 
     #[test]

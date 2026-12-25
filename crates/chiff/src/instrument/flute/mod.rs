@@ -404,7 +404,6 @@ fn along(note: f64, curve: &LinearCurve) -> f64 {
             continue;
         }
         let (from, before) = curve[i - 1];
-        // parity: 7
         return before + (value - before) * (note - f64::from(from)) / f64::from(to - from);
     }
     curve[curve.len() - 1].1

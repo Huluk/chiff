@@ -161,7 +161,6 @@ pub(super) fn sing(
     let kind = singer.kind();
     let take = Take::of(seed);
     let blending = Blending::of(voice, &take);
-    // parity: 104
     let span = Micros(length.0 - take.late.0);
     if span.0 <= 0 {
         out.resize(
@@ -272,7 +271,6 @@ pub(super) fn sing(
         .enumerate()
         .map(|(index, harmonic)| {
             let at = (index + 1) as f64 * low_hz;
-            // parity: 7
             let darker = -(kind.tilt + tilt + held_tilt) * math::ln((index + 1) as f64) / LN_2;
             let (gain, phase) = formant_response(at, &formants, &antiformants);
             let least = least_gain(floor.as_ref(), at, anchor_gain, offset_db);
@@ -357,7 +355,6 @@ pub(super) fn sing(
         seed,
         ..Tone::new(low_hz, rate, span, &amplitudes)
     };
-    // parity: 103
     out.resize(start + samples_for(take.late, rate) as usize, 0.0);
     synthesize_tone(&tone, &mut scratch.values, out);
     if blending.room {
@@ -439,7 +436,6 @@ impl<'a> Colour<'a> {
             .iter()
             .enumerate()
             .map(|(index, harmonic)| {
-                // parity: 7
                 let darker =
                     -(kind.tilt + tilt + self.held_tilt) * math::ln((index + 1) as f64) / LN_2;
                 let boost = if index == 0 {
@@ -555,7 +551,6 @@ fn radiated(flow: &[f64], n: usize) -> Harmonic {
     let (mut re, mut im) = (0.0, 0.0);
     let points = flow.len() as f64;
     for (i, &value) in flow.iter().enumerate() {
-        // parity: 7
         let angle = 2.0 * PI * n as f64 * i as f64 / points;
         re += value * math::cos(angle);
         im -= value * math::sin(angle);
@@ -609,7 +604,6 @@ fn held_formants(formants: &[Formant], kind: &Kind, singer: &Singer) -> Vec<Form
         })
         .collect();
     held.push(Formant {
-        // parity: 7
         hz: Hum::POLE.hz * antiformant_hz(kind, singer) / Hum::ANTIFORMANT_MALE,
         bandwidth: Hum::POLE.bandwidth,
     });
@@ -645,7 +639,6 @@ fn start_held(envelopes: &mut Envelopes, kind: &Kind, rate: u32) {
         let swell = from_db(-Hum::SWELL_DB * (1.0 - reached(seconds, Hum::SWELL)));
         let dark_now = dark * (1.0 - reached(seconds, Hum::BRIGHTEN));
         for (n, gains) in envelopes.gains.iter_mut().enumerate() {
-            // parity: 7
             gains[j] *= swell * from_db(-dark_now * math::ln((n + 1) as f64) / LN_2);
         }
     }
@@ -766,7 +759,6 @@ fn moving_formants(
     let steps = legato.steps;
     let step = (sample_rate / CONTROL_RATE) as usize;
     let points = samples_for(duration, CONTROL_RATE) as usize + 2;
-    // parity: 102
     let paths: Vec<Vec<f64>> = (0..formants.len())
         .map(|k| {
             smooth_noise(
@@ -818,7 +810,6 @@ fn moving_formants(
         let mut levels: Vec<f64> = (0..count)
             .map(|n| {
                 let at = (n + 1) as f64 * note_hz;
-                // parity: 7
                 legato.amplitudes[n]
                     * scale.as_ref().map_or(1.0, |scale| scale[n])
                     * top_fade(at)
@@ -853,7 +844,6 @@ fn moving_formants(
                 lowest_f1(note_hz),
             ),
         };
-        // parity: 7
         let hz = note_hz * math::pow(2.0, swing.cents * sway_at(swing, seconds) / 1200.0);
         let level = if steps.is_empty() {
             1.0
@@ -865,7 +855,6 @@ fn moving_formants(
         let offset_db = offset_at(note_hz, seconds);
         for (n, gains) in gains.iter_mut().enumerate() {
             let harmonic_hz = (n + 1) as f64 * hz;
-            // parity: 7
             gains[j] = level
                 * scale.as_ref().map_or(1.0, |scale| scale[n])
                 * top_fade((n + 1) as f64 * note_hz)

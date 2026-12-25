@@ -188,7 +188,9 @@ also holds the registration (its stops as bits), the note's key
 (clamped to F1 to C7, as the organ reads it) or those of a chord
 (`-k60_67`) and its length to render
 (`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
-the same length; `touch` changes no note and is not in it. So does a
+the same length; `touch` changes no note and is not in it. A
+harpsichord's holds its stops as bits too where they are not the default
+(`harpsichord_01`). So does a
 voice's: its base, what its singer and its options change of the
 defaults, its phone, and the length of its note, or of each note of its
 line with the note's Hz and phone.
@@ -392,10 +394,10 @@ The rules of this version:
 - A melody on the other instruments (Tontreffer's `SequenceRequest`):
   each note is held to its end, on the piano, the harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
-  a rest up to the next note; right before a repeat of its pitch it
-  stops 50 ms early, a quarter of its length where that is at most
-  100 ms; through a rest up to a repeat, 50 ms before it, whatever its
-  length; faded out by its release. A note that so sounds no sample
+  a rest up to the next note; before a repeat of its pitch, right after
+  it or after a rest, it stops 50 ms early, or a quarter of the time
+  between the two starts where that is at most 100 ms; faded out by its
+  release. A note that so sounds no sample
   has no placement.
 - `Track::fade_out_at`: the track fades out linearly over 2 s and ends
   there; sounds after it are dropped, those over it cut, their clips
@@ -468,7 +470,7 @@ crossfade and the mix formula stays as it is.
 - A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
   2 s after its last note is let go. Only the piano's keys above D♯6,
   which have no damper, ring that long; its others 300 ms, in the bass up
-  to 406 ms, the harpsichord's 400 ms, in the bass up to 754 ms.
+  to 406 ms, the harpsichord's 400 ms, in the bass up to 812 ms.
 - Held clips keep their ids and are shared as before, also with a track
   of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
   for its kind and the time held (`-l400000`): notes of one pitch and
@@ -567,7 +569,7 @@ the chord, the soprano and the voices before, it picks the same three notes
 as the hymn in 50 of 100 chords, of 16 ways on average; taking the nearest
 notes over the root would in 13. As many chords as in the hymns, 7 of 10, are
 over their roots, the first and the last nearly always. On the organ a tenor
-or an alto that stays is held on. The voices sound alike, each 8 dB under the
+or an alto that stays is held on, up to a minute. The voices sound alike, each 8 dB under the
 melody.
 
 **Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of

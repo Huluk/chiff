@@ -68,7 +68,7 @@ pub enum Error {
     /// too short for its roll); `None`: offsets not one per note, or none
     /// of them 0. In a track, at the event, whichever of these it is.
     InvalidSpread { at: Option<usize> },
-    /// An organ registration of no stops.
+    /// A registration of no stops, on the organ or the harpsichord.
     InvalidRegistration,
     /// An emphasis not in −1..=1 (NaN included): of a chord's note at `at`;
     /// `None`: of a single note, or a chord's not one per note. In a track,
@@ -164,7 +164,7 @@ impl fmt::Display for Error {
             Error::InvalidSpread { at: None } => {
                 write!(f, "offsets not one per note, or none of them 0")
             }
-            Error::InvalidRegistration => write!(f, "organ registration of no stops"),
+            Error::InvalidRegistration => write!(f, "registration of no stops"),
             Error::InvalidEmphasis { at } => {
                 write!(f, "emphasis not in -1..=1, or not one per note{}", At(*at))
             }

@@ -4,10 +4,10 @@
 
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, Hit, Instrument,
-    Join, Metronome, Micros, Note, Onset, Organ, OrganTouch, Phone, Piano, PianoKind, PianoPedal,
-    PlainTone, Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend,
-    VoiceType, Vowel, VowelSet,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note,
+    Onset, Organ, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration, Run,
+    Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 /// A sound to render at `rate`.
@@ -83,6 +83,10 @@ pub fn cases() -> Vec<Case> {
     let pedalled = Instrument::Piano(Piano::default().pedal(PianoPedal::Down));
     let upright = Instrument::Piano(Piano::default().kind(PianoKind::Upright));
     let harpsichord = Instrument::Harpsichord(Harpsichord::default());
+    let drawn = |stops: &[HarpsichordStop]| {
+        let registration = HarpsichordRegistration::new(stops);
+        Instrument::Harpsichord(Harpsichord::default().registration(registration))
+    };
     let harp = Instrument::Harp(Harp::default());
     let folk_harp = Instrument::Harp(Harp::default().kind(HarpKind::Folk));
     let guitar = |kind, attack| Instrument::Guitar(Guitar::default().kind(kind).attack(attack));
@@ -115,9 +119,24 @@ pub fn cases() -> Vec<Case> {
         84,
     );
 
+    for (name, stops) in [
+        ("back", &[HarpsichordStop::Back8][..]),
+        ("front", &[HarpsichordStop::Front8]),
+        ("four", &[HarpsichordStop::Choir4]),
+        ("lute", &[HarpsichordStop::Lute8]),
+        ("all", HarpsichordStop::ALL),
+    ] {
+        for midi in [36, 60, 84] {
+            let played = note(drawn(stops), midi, 1000).seed(3);
+            let name = format!("harpsichord-{name}-{midi}");
+            cases.push(case(name, Sound::Note(played)));
+        }
+    }
+
     // What a key let go leaves.
     for (name, instrument) in [
         ("harpsichord", &harpsichord),
+        ("harpsichord-lute", &drawn(&[HarpsichordStop::Lute8])),
         ("piano", &piano),
         ("piano-pedal", &pedalled),
         ("upright", &upright),
@@ -320,6 +339,15 @@ pub fn cases() -> Vec<Case> {
         }
         let sound = Sound::Note(note(instrument.clone(), midi, 20_000));
         cases.push(at(22_050, case(format!("{name}-long"), sound)));
+    }
+
+    // Rates below twice what a body or a jack sounds up to.
+    for rate in [8_000, 11_025] {
+        let sound = Sound::Note(note(folk_harp.clone(), 60, 800));
+        cases.push(at(rate, case(format!("folk-harp-60-at-{rate}"), sound)));
+        let sound = Sound::Release(note(harpsichord.clone(), 60, 800));
+        let name = format!("harpsichord-60-release-at-{rate}");
+        cases.push(at(rate, case(name, sound)));
     }
     cases
 }

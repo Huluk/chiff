@@ -28,7 +28,6 @@ pub(super) fn pitch_curve(
     let frequency = tone.frequency;
     let vibrato_cents = tone.vibrato.as_ref().map_or(0.0, |vibrato| vibrato.cents);
     let (drift_cents, jitter_cents) = (tone.drift_cents, tone.jitter_cents);
-    // parity: 100
     let drift = (drift_cents != 0.0).then(|| {
         let mut drift = smooth_noise(length, sample_rate, seed_for(-1, tone.seed), 2.5);
         centre_drift(&mut drift, sample_rate, tone.steps, tone.drift_settles);
@@ -45,7 +44,6 @@ pub(super) fn pitch_curve(
     let at = |values: Option<&[f64]>, i: usize, otherwise: f64| values.map_or(otherwise, |v| v[i]);
     (0..length)
         .map(|i| {
-            // parity: 7
             let shake = jitter_cents * at(jitter_scale, i, 1.0) * at(jitter.as_deref(), i, 0.0);
             let mut cents = vibrato_cents * at(sway, i, 0.0)
                 + drift_cents * at(drift.as_deref(), i, 0.0)
@@ -113,7 +111,6 @@ fn centre_drift(drift: &mut [f64], sample_rate: u32, steps: &[PitchStep], settle
             let next_mean = means[k + 1];
             let span = next_from as f64 - to as f64;
             for (i, value) in drift.iter_mut().enumerate().take(next_from).skip(to) {
-                // parity: 7
                 *value -= mean + (next_mean - mean) * rise((i - to) as f64 / span);
             }
         }

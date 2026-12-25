@@ -1,0 +1,14 @@
+[package]
+name = "tune-harpsichord-stops"
+description = "The recipe of the harpsichord's stops: where they pluck and what mutes the lute stop"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-tune = { path = "../../crates/chiff-tune" }
+serde = { version = "1", features = ["derive"] }

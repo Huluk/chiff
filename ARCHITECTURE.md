@@ -18,6 +18,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
 | `tuning/harp` | the harp's recipe (`tune-harp`), its folk kind so far; never published | MIT ([README](tuning/harp/README.md)) |
 | `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
+| `tuning/harpsichord-stops` | the recipe of the harpsichord's stops (`tune-harpsichord-stops`); never published | MIT ([README](tuning/harpsichord-stops/README.md)) |
 | `tuning/upright` | the upright piano's recipe (`tune-upright`); never published | MIT ([README](tuning/upright/README.md)) |
 | `tuning/piano` | the piano's recipe (`tune-piano`), its release so far; never published | MIT ([README](tuning/piano/README.md)) |
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |

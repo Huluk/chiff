@@ -173,9 +173,10 @@ spread     = "natural" | {"offsets": [micros, ...]}
 hit        = {"instrument": instrument, "strength"?: strength = "plain",
               "seed"?: u64 = 0}
 strength   = "plain" | "accented"
-instrument = {"plain_tone": {}}
+instrument = {"plain_tone": {}} | {"claves": {}} | {"metronome": {}}
            | {"harp": {"kind"?: "concert" | "folk" = "concert"}}
-           | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
+           | {"harpsichord": {"registration"?: [harpsichord_stop, ...]
+                              = ["back_8", "front_8", "choir_4"]}}
            | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
            | {"piano": {"kind"?: "grand" | "upright" = "grand",
                         "pedal"?: "up" | "down" = "up"}}
@@ -195,6 +196,7 @@ clarinet_sound = "blend" | {"only": clarinet_kind}
 clarinet_kind = "bass" | "b_flat"
 flute_sound = "blend" | {"only": flute_kind}
 flute_kind = "bass" | "alto" | "concert" | "piccolo"
+harpsichord_stop = "back_8" | "front_8" | "choir_4" | "lute_8"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
 touch      = "legato" | "detached" | "articulated"
@@ -235,6 +237,8 @@ key        = an integer from 0 to 127
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
   Its touch `"articulated"` is a melody's or a harmony's: a run of it is
   `CHIFF_ERROR_UNSUPPORTED`, as is a hit of an organ of any touch.
+- A harpsichord's registration likewise is a set, `[]` is
+  `CHIFF_ERROR_INVALID_REGISTRATION` and `null` is refused.
 - A `chord` is played by the guitar, the harp, the piano, the harpsichord
   and the organ ([chords](articulation.md#chords)); on any other
   instrument it is `CHIFF_ERROR_UNSUPPORTED`.

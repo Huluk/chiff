@@ -5,7 +5,7 @@
 use crate::renderer::Scratch;
 use crate::sound::Step;
 use crate::synth::run::{hold_peak, place, whole_seconds};
-use crate::time::{Micros, samples_for};
+use crate::time::{Micros, samples_for, signed_sample_at};
 
 use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
 
@@ -26,7 +26,6 @@ const DETACHED_SHARE: f64 = 0.8;
 const SAME_VALUE: Micros = Micros(1000);
 
 /// How long a note is rendered at least.
-// parity: 72
 const NOTE_LENGTH: Micros = Micros(1_500_000);
 
 /// A note's pitch, `hz`, and the place its data by key is read at,
@@ -143,15 +142,15 @@ pub(crate) fn plan(
     for layer in &mut layers {
         layer.length = render_length(layer.length);
     }
-    let total = samples_for(length, rate);
+    let total = signed_sample_at(length, rate);
     let fade = samples_for(RINGS_ON, rate);
     let notes = notes
         .iter()
         .enumerate()
         .map(|(k, note)| {
             let layer = of_note[k];
-            let from = samples_for(note.sounds_from(), rate);
-            let to = total.min(samples_for(ends[k], rate));
+            let from = signed_sample_at(note.sounds_from(), rate);
+            let to = total.min(signed_sample_at(ends[k], rate));
             let count = (to - from)
                 .max(0)
                 .min(samples_for(layers[layer].length, rate));
@@ -214,7 +213,6 @@ pub(crate) fn render(
         .iter()
         .map(|layer| {
             let mut samples = Vec::new();
-            // parity: 42
             render_note(
                 stops,
                 registration,
@@ -269,7 +267,6 @@ fn end_of(notes: &[OrganNote], k: usize, unit: Micros, touch: OrganTouch) -> Mic
     let note = &notes[k];
     let held = match touch {
         OrganTouch::Legato => None,
-        // parity: 6
         OrganTouch::Detached => Some(note.length.times(DETACHED_SHARE)),
         OrganTouch::Articulated => note.held,
     };

@@ -3,8 +3,9 @@
 //!
 //! cargo run -p chiff --example render_wav -- OUT.wav INSTRUMENT [NOTE ...]
 //!
-//! INSTRUMENT: plain, piano, piano_pedal, upright, harp, harpsichord, guitar, nylon, flute,
-//! clarinet, bass_clarinet, b_flat_clarinet, male, female (voices),
+//! INSTRUMENT: plain, piano, piano_pedal, upright, harp, harpsichord (or one
+//! registration of it: harpsichord_back, _front, _double, _four, _lute),
+//! guitar, arch_top, classical, flute, clarinet, bass_clarinet, b_flat_clarinet, male, female (voices),
 //! claves, metronome. The organ needs its data package: see
 //! chiff-organ's render_wav example.
 //!
@@ -18,8 +19,9 @@
 
 use chiff::{
     Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarKind,
-    Harp, HarpKind, Harpsichord, Hit, Instrument, Metronome, Micros, Note, Piano, PianoKind,
-    PianoPedal, PlainTone, Renderer, Run, Singer, Sound, Step, Voice,
+    Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit, Instrument,
+    Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run, Singer, Sound,
+    Step, Voice,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -28,6 +30,10 @@ const RATE: u32 = 48_000;
 
 fn instrument(name: &str) -> Res<Instrument> {
     let only = |kind| Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
+    let drawn = |stops: &[HarpsichordStop]| {
+        let registration = HarpsichordRegistration::new(stops);
+        Instrument::Harpsichord(Harpsichord::default().registration(registration))
+    };
     Ok(match name {
         "plain" => Instrument::PlainTone(PlainTone::default()),
         "piano" => Instrument::Piano(Piano::default()),
@@ -36,6 +42,11 @@ fn instrument(name: &str) -> Res<Instrument> {
         "harp" => Instrument::Harp(Harp::default()),
         "folk_harp" => Instrument::Harp(Harp::default().kind(HarpKind::Folk)),
         "harpsichord" => Instrument::Harpsichord(Harpsichord::default()),
+        "harpsichord_back" => drawn(&[HarpsichordStop::Back8]),
+        "harpsichord_front" => drawn(&[HarpsichordStop::Front8]),
+        "harpsichord_double" => drawn(&[HarpsichordStop::Back8, HarpsichordStop::Front8]),
+        "harpsichord_four" => drawn(&[HarpsichordStop::Choir4]),
+        "harpsichord_lute" => drawn(&[HarpsichordStop::Lute8]),
         "guitar" => Instrument::Guitar(Guitar::default()),
         "arch_top" => Instrument::Guitar(Guitar::default().kind(GuitarKind::ArchTop)),
         "classical" => Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),

@@ -40,7 +40,6 @@ pub(crate) struct Articulation {
     pub(crate) slur_crossfades: &'static [(pitch::Key, Micros, Micros, Micros)],
     /// How long a note of its own attack is rendered at least; a longer
     /// one in whole seconds.
-    // parity: 40
     pub(crate) shortest_layer: Micros,
 }
 
@@ -366,7 +365,6 @@ pub(crate) fn hold_peak(mix: &mut [f32]) {
     if peak > MAX_PEAK {
         let gain = MAX_PEAK / peak;
         for sample in mix.iter_mut() {
-            // parity: 41
             *sample = (f64::from(*sample) * gain) as f32;
         }
     }
@@ -435,7 +433,6 @@ pub(crate) fn slur_join(
         .unwrap_or(&crossfades[0]);
     let out = fade_out.0 as f64;
     let into = fade_in.0 as f64;
-    // parity: 7
     let crossing = out * (out + into - overlap.0 as f64) / (out + into);
     let (out_from, out_to) = (-crossing, out - crossing);
     let in_from = out_to - overlap.0 as f64;
@@ -488,12 +485,11 @@ fn going_on(
                 1.0
             };
             let rest = if w < 1.0 {
-                f64::from(start[i]) * 1.0 * (1.0 - w)
+                f64::from(start[i]) * (1.0 - w)
             } else {
                 0.0
             };
-            // parity: 41
-            (f64::from(own[i]) * 1.0 * w + rest) as f32
+            (f64::from(own[i]) * w + rest) as f32
         })
         .collect()
 }
@@ -542,9 +538,8 @@ pub(crate) fn place(
             Some(over) => accent + (1.0 - accent) * rise(j as f64 / over as f64),
         };
         let i = (at + j) as usize;
-        // parity: 41
-        mix[i] = (f64::from(mix[i]) + f64::from(samples[skip + j as usize]) * 1.0 * level * fading)
-            as f32;
+        mix[i] =
+            (f64::from(mix[i]) + f64::from(samples[skip + j as usize]) * level * fading) as f32;
         j += 1;
     }
 }
