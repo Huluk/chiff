@@ -29,6 +29,13 @@ A left hand made up for it plays [open fifths](../planner.md#left-hand) unless
 told otherwise. Rolls, accents and the seed are as on the concert harp. Its fundamentals below
 C3 are some 10 dB stronger than recorded, to keep the pitch of low notes clear.
 
+## Decay
+
+A fundamental falls quickly at first and slower after, as one of the two ways a
+string swings drives the body more than the other: by 2.5 dB more on the folk
+harp, from G3 up, and by 4.5 dB on the concert harp, to 1/e of that within
+60 ms. Notes that follow closely stand out against those still ringing.
+
 ## Rolls
 
 The natural roll is a guess, not a fit: no recording of rolled chords

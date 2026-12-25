@@ -40,6 +40,7 @@ pub(super) const STRINGS: PluckedModel = PluckedModel {
     treble_losses: TREBLE_LOSSES,
     treble_from: 690.0,
     softening: 7.7,
+    drops: DROPS,
 };
 
 /// Decay times in s of the fundamental: about −5 dB/s at C2, −8 at E3, −18
@@ -119,3 +120,8 @@ const KNOCK: &[(f64, f64)] = &[
     (882.0, -8.0),
     (1015.0, -10.0),
 ];
+
+/// How many dB more the fundamental falls at first. From C3 up the recorded
+/// notes lose some 2 dB more in the first 0.2 s than their decays say, by the
+/// median of 46 notes; single strings lie far apart. Below, none do.
+const DROPS: &Curve = &[(43, 0.3), (55, 2.5)];

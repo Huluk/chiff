@@ -33,6 +33,25 @@ cargo run -p tune-harp --release -- play out.wav folk 60:1500 48+55+64:3000
 cargo run -p tune-harp --release -- chiff folk
 ```
 
+## First fall
+
+How much quicker the fundamentals of both harps fall at first (`DROPS` in
+`folk.rs`, `concert.rs` and `crates/chiff/src/synth/plucked.rs`) was fitted with
+throwaway scripts, not by this recipe, on `vcsl-folk-harp` and on the concert harp
+of the same library (CC0): 58 and 32 notes from C2 to G♯6. The level of a note over
+12 ms windows, from 60 Hz up, less that of chiff's note, both from 20 to 40 ms
+after the pluck on, medians in dB, before and with the first fall:
+
+| harp, keys | 80 ms | 125 ms | 200 ms | 320 ms |
+|---|---|---|---|---|
+| folk, C4 to B4 | −1.6, −0.7 | −2.2, −1.1 | −2.3, −1.0 | −1.9, −0.5 |
+| folk, C5 to B5 | −1.5, −0.7 | −1.9, −0.9 | −2.3, −0.7 | −4.8, −3.3 |
+| concert, C4 to B4 | −4.4, −3.2 | −5.5, −3.3 | −5.7, −3.3 | −5.1, −2.6 |
+| concert, C5 to B5 | −1.6, 0.1 | −1.4, 0.9 | −1.2, 1.6 | −1.5, 1.8 |
+
+Single notes scatter by some 3 dB around that, as their partials beat, and the
+stronger notes fall more than the softer ones.
+
 ## Release
 
 How fast a stopped string falls (`STOPPED` in `crates/chiff/src/instrument/harp/mod.rs`)

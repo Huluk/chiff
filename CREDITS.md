@@ -6,7 +6,8 @@ Recordings and scores that values in chiff were fitted to.
   losses, softening, strike points and inharmonicity and the fingertip's
   release, fitted in Tontreffer to the concert harp of the Versilian
   Community Sample Library, Versilian Studios LLC, CC0,
-  <https://github.com/sgossner/VCSL>.
+  <https://github.com/sgossner/VCSL>; how much quicker the
+  fundamentals fall at first, fitted in chiff to the same recordings.
 - Folk harp (`crates/chiff/src/instrument/harp/folk.rs`): the strings'
   decays, losses, softening, strike points and inharmonicity, the
   fingertip's release and the body, fitted in chiff to the folk harp of the

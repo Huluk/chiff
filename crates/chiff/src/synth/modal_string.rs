@@ -159,6 +159,26 @@ impl Modes {
         self.a1.len()
     }
 
+    /// The same partials, the fundamental falling by `drop` dB more at first,
+    /// to 1/e of that within `seconds`: of the two ways a string swings, one
+    /// drives the body, and so dies away, sooner than the other.
+    pub(crate) fn dropping(&self, drop: f64, seconds: f64, sample_rate: u32) -> Modes {
+        let mut modes = self.clone();
+        if drop <= 0.0 || self.len() == 0 {
+            return modes;
+        }
+        let stays = 10f64.powf(-drop / 20.0);
+        let falls = (-1.0 / (seconds * f64::from(sample_rate))).exp();
+        modes.hz.insert(0, self.hz[0]);
+        modes.a1.insert(0, self.a1[0] * falls);
+        modes.a2.insert(0, self.a2[0] * falls * falls);
+        modes.gain.insert(0, self.gain[0] * falls * (1.0 - stays));
+        modes.shape.insert(0, self.shape[0]);
+        modes.bridge.insert(0, self.bridge[0]);
+        modes.gain[1] *= stays;
+        modes
+    }
+
     /// Force of partial `k` on the bridge while the string is held aside
     /// by a force of 1 at the strike point, before it is let go.
     pub(crate) fn held(&self, k: usize) -> f64 {
