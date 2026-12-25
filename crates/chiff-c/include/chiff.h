@@ -49,7 +49,7 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_BOOST 15
 /* A flute's or a voice's vibrato not in 0..=1 (NaN included). */
 #define CHIFF_ERROR_INVALID_VIBRATO 16
-/* An organ drawing no stops. */
+/* An organ or a harpsichord drawing no stops. */
 #define CHIFF_ERROR_INVALID_REGISTRATION 17
 /* A voice's singer with a field outside the box the voice is tested
  * over. */

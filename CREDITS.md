@@ -131,14 +131,24 @@ Recordings and scores that values in chiff were fitted to.
   band and decay of the sticks' noise, fitted in Tontreffer to the first
   50 ms of Claves1_Hit_v2_rr1_Mid.wav of the Versilian Community Sample
   Library, Versilian Studios LLC, CC0, <https://github.com/sgossner/VCSL>.
-- Harpsichord (`crates/chiff/src/instrument/harpsichord/`): where the
-  quill plucks, the decay of the partials, the swell and the thud of key
-  and jack, fitted in Tontreffer to the French, Flemish and an unnamed
-  harpsichord of the Versilian Community Sample Library, Versilian
-  Studios LLC, CC0, <https://github.com/sgossner/VCSL>; the damping of
-  the strings let go and the noise of the jacks falling back, fitted in
-  chiff to the releases of its French, unnamed, Italian and English
-  harpsichords, CC0.
+- Harpsichord (`crates/chiff/src/instrument/harpsichord/`):
+  - where the quills of each stop pluck, how much the pads of the lute
+    stop damp and the levels of the stops, fitted in chiff to the English,
+    Flemish and Italian harpsichords of the Versilian Community Sample
+    Library, Versilian Studios LLC, CC0,
+    <https://github.com/sgossner/VCSL>; to the Single-Manual Harpsichord,
+    Thomas Barton, 1709. Sound library, Martin Parker, Callum Campbell,
+    Jenny Nex, University of Edinburgh (2026), doi 10.7488/ds/8088,
+    CC BY 4.0, <https://datashare.ed.ac.uk/handle/10283/9168>; and to the
+    Double-Manual Harpsichord, Luigi Baillon, 1755. Sound Library, Martin Parker, Jenny Nex, University of Edinburgh, doi 10.7488/ds/8091, CC BY 4.0, <https://datashare.ed.ac.uk/handle/10283/9171>;
+  - the decay of the partials, the swell and the thud of key and jack,
+    fitted in Tontreffer to the French, Flemish and an unnamed harpsichord
+    of the Versilian Community Sample Library, as above;
+  - the damping of the strings let go and the noise of the jacks falling
+    back, fitted in chiff to the releases of its French, unnamed, Italian
+    and English harpsichords.
+  The values were fitted to these recordings; the recordings themselves
+  are not part of chiff.
 - Voice (`crates/chiff/src/instrument/voice/`), fitted in Tontreffer to
   groups of singers, none to one alone:
   - the formants, bandwidths, vocal-fold pulse, tilt and breath of the

@@ -5,8 +5,9 @@ use std::path::Path;
 
 use chiff::{
     Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarKind,
-    Harp, HarpKind, Harpsichord, Hit, Instrument, Metronome, Micros, Note, Piano, PianoKind,
-    PianoPedal, PlainTone, Renderer, Run, Singer, Sound, Step, Voice,
+    Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit, Instrument,
+    Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run, Singer, Sound,
+    Step, Voice,
 };
 
 use crate::measure::audio::Audio;
@@ -105,6 +106,10 @@ pub fn render(sound: &str) -> Result<Audio> {
 
 fn instrument(name: &str) -> Result<Instrument> {
     let only = |kind| Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
+    let drawn = |stops: &[HarpsichordStop]| {
+        let registration = HarpsichordRegistration::new(stops);
+        Instrument::Harpsichord(Harpsichord::default().registration(registration))
+    };
     Ok(match name {
         "plain" => Instrument::PlainTone(PlainTone::default()),
         "piano" => Instrument::Piano(Piano::default()),
@@ -113,6 +118,11 @@ fn instrument(name: &str) -> Result<Instrument> {
         "harp" => Instrument::Harp(Harp::default()),
         "folk_harp" => Instrument::Harp(Harp::default().kind(HarpKind::Folk)),
         "harpsichord" => Instrument::Harpsichord(Harpsichord::default()),
+        "harpsichord_back" => drawn(&[HarpsichordStop::Back8]),
+        "harpsichord_front" => drawn(&[HarpsichordStop::Front8]),
+        "harpsichord_double" => drawn(&[HarpsichordStop::Back8, HarpsichordStop::Front8]),
+        "harpsichord_four" => drawn(&[HarpsichordStop::Choir4]),
+        "harpsichord_lute" => drawn(&[HarpsichordStop::Lute8]),
         "guitar" => Instrument::Guitar(Guitar::default()),
         "arch_top" => Instrument::Guitar(Guitar::default().kind(GuitarKind::ArchTop)),
         "classical" => Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),

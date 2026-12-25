@@ -6,7 +6,7 @@ use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
     ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
-    Instrument, InstrumentKind, Organ, PianoKind, PianoPedal, revision,
+    HarpsichordRegistration, Instrument, InstrumentKind, Organ, PianoKind, PianoPedal, revision,
 };
 use crate::instrument::{flute, guitar, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
@@ -325,7 +325,13 @@ fn name(instrument: &Instrument) -> String {
             HarpKind::Folk => "harp_folk",
         }
         .into(),
-        Instrument::Harpsichord(_) => "harpsichord".into(),
+        Instrument::Harpsichord(harpsichord) => {
+            if harpsichord.registration == HarpsichordRegistration::default() {
+                "harpsichord".into()
+            } else {
+                format!("harpsichord_{:02x}", harpsichord.registration.bits())
+            }
+        }
         Instrument::Guitar(guitar) => format!(
             "guitar_{}{}",
             match guitar.kind {

@@ -113,6 +113,16 @@ impl Soundboard {
         }
     }
 
+    /// [`Soundboard::even`], but takes all of it off the fundamental: where
+    /// the few partials of a high note stand about as strong, one that meets
+    /// the gap between two resonances gives its place to the next.
+    pub(crate) fn even_fundamental(&self, modes: &mut Modes) {
+        self.even(modes);
+        if let Some(&hz) = modes.hz.first() {
+            modes.bridge[0] /= math::sqrt(self.resonance_at(hz));
+        }
+    }
+
     /// Sound radiated by `force` on the bridge.
     pub(crate) fn radiate(&self, force: &[f64]) -> Vec<f64> {
         self.radiate_from(force, &[])

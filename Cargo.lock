@@ -505,6 +505,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-harpsichord-stops"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "serde",
+]
+
+[[package]]
 name = "tune-piano"
 version = "0.1.0"
 dependencies = [

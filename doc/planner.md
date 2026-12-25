@@ -188,7 +188,9 @@ also holds the registration (its stops as bits), the note's key
 (clamped to F1 to C7, as the organ reads it) or those of a chord
 (`-k60_67`) and its length to render
 (`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
-the same length; `touch` changes no note and is not in it. So does a
+the same length; `touch` changes no note and is not in it. A
+harpsichord's holds its stops as bits too where they are not the default
+(`harpsichord_01`). So does a
 voice's: its base, what its singer and its options change of the
 defaults, its phone, and the length of its note, or of each note of its
 line with the note's Hz and phone.
@@ -468,7 +470,7 @@ crossfade and the mix formula stays as it is.
 - A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
   2 s after its last note is let go. Only the piano's keys above D♯6,
   which have no damper, ring that long; its others 300 ms, in the bass up
-  to 406 ms, the harpsichord's 400 ms, in the bass up to 754 ms.
+  to 406 ms, the harpsichord's 400 ms, in the bass up to 812 ms.
 - Held clips keep their ids and are shared as before, also with a track
   of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
   for its kind and the time held (`-l400000`): notes of one pitch and

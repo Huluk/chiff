@@ -86,8 +86,7 @@ sounds between the partials.
 
 One small binary per instrument under `tuning/<instrument>/`
 (`tuning/voice/`, `tuning/clarinet/`, `tuning/harp/`,
-`tuning/harpsichord/`,
-`tuning/piano/`,
+`tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
 `tuning/guitar/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
@@ -196,7 +195,7 @@ group and a `FAIL` line per problem, and exits with 1 if there is one.
 
 Checked are the plain tone, piano, harp, harpsichord, guitar, flute and
 clarinet from C2 to F6 where they play, the kinds of the last two each
-alone too, and the voices over their whole compass: every vowel in both
+alone too, the harpsichord in each of its preset registrations, and the voices over their whole compass: every vowel in both
 sets and humming, the voice types, personas (`--personas`, 8 per type),
 takes, blends, and the ends of the compass at A4 = 390, 415 and 480 Hz;
 notes held for a minute, the longest chiff
