@@ -102,6 +102,27 @@ singer and split).
 Its choices (limits, adjustments by ear, fixed values, tolerances, data) are
 in `tuning/<x>/inputs.toml`, each with who set it and when.
 
+## What can be reproduced
+
+On 2026-12-25 every recipe but the voice's was run again from the recordings:
+`emit` gave each value of its table (`piano.tsv`, `notes.tsv` and so on) as
+committed. These hold what the recordings measure. Only the harp's
+recipe also fits chiff's constants from them. For the others, what is known, and
+guesses why it differs:
+
+| constants | reproduced | why not, a guess where so marked |
+|---|---|---|
+| grand, `piano/tables.rs` | from the scripts' stored steps, all 720 | the scripts are not in the repository; their rounds of correction were not run again |
+| upright | no | scripts not found; probably lost with the cloud session they ran in (guess) |
+| guitar, `kinds.rs` | no | smoothed and rounded by hand after the scripts |
+| guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
+| folk harp's strings, body and knock | nearly | its recipe fits them again; smoothed, rounded and partly chosen by hand, see [its recipe](../../tuning/harp/README.md) |
+| harps' first fall | nearly: 78 ms for 60, the drops within 0.6 dB | the folk harp's drop from G3 up was set by hand, 2.5 dB for 1.4 |
+| harps' release | yes, 28.8 ms for 28 | |
+| harpsichord | no | read off the tables and rounded by hand |
+| voice | not tried | its recipe only measures; the fit was made in Tontreffer |
+| flute, concert harp, organ, claves, metronome | not tried | no recipe |
+
 ## Spectrograms and comparison sheets
 
 Pictures for tuning by eye, written as PNG; nothing is played.

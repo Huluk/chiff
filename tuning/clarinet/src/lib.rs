@@ -88,15 +88,27 @@ pub struct Anchor {
 
 /// Every kind at its anchors.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Tuned(Vec<Anchor>);
+pub struct Tuned {
+    anchors: Vec<Anchor>,
+    /// The breath chosen by ear, `noise_db` by kind, up to
+    /// [`BREATH_CHOSEN`]; none as measured.
+    breath: Vec<(&'static str, f64)>,
+}
+
+/// The highest key whose breath is chosen by ear; above, it grows as
+/// recorded.
+const BREATH_CHOSEN: u8 = 89;
 
 impl Fields for Tuned {
     /// `level_db.<kind>.<key>.<harmonic>` down to -45 dB, `rise_ms`,
     /// `delay_ms` (from 1 to 2.2 kHz) and `noise_db`, each
-    /// `.<kind>.<key>`.
+    /// `.<kind>.<key>`; as chiff is to be, with the breath chosen.
     fn fields(&self) -> Vec<(String, f64)> {
         let mut fields = Vec::new();
-        for a in &self.0 {
+        for a in &self.anchors {
+            let chosen = self.breath.iter().find(|(kind, _)| *kind == a.kind);
+            let chosen = chosen.filter(|_| a.key <= BREATH_CHOSEN);
+            let noise_db = chosen.map_or(a.noise_db, |&(_, db)| db);
             let at = format!("{}.{}", a.kind, a.key);
             for (n, level) in a.levels.iter().enumerate() {
                 fields.push((format!("level_db.{at}.{}", n + 1), level.max(COMPARED)));
@@ -106,20 +118,21 @@ impl Fields for Tuned {
                 format!("delay_ms.{at}"),
                 a.delays_ms[1].unwrap_or(0.0).round(),
             ));
-            fields.push((format!("noise_db.{at}"), a.noise_db.round()));
+            fields.push((format!("noise_db.{at}"), noise_db.round()));
         }
         fields
     }
 }
 
 impl Tuned {
+    /// All as measured.
     fn table(&self) -> String {
         let mut text = String::from("kind\tkey\trise_ms\tnoise_db");
         for (low, _) in BANDS {
             let _ = write!(text, "\tdelay_ms.{low}");
         }
         text += "\tlevels_db\n";
-        for a in &self.0 {
+        for a in &self.anchors {
             let _ = write!(
                 text,
                 "{}\t{}\t{:.0}\t{:.0}",
@@ -310,9 +323,11 @@ impl Recipe for ClarinetRecipe {
             .collect()
     }
 
-    fn fit(&self, data: &Selection<'_, Vec<Played>>, _: &Context<'_>) -> Result<Fitted<Tuned>> {
-        let mut anchors = Vec::new();
+    fn fit(&self, data: &Selection<'_, Vec<Played>>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+        let (mut anchors, mut breath) = (Vec::new(), Vec::new());
         for kind in &KINDS {
+            let chosen = cx.inputs.fixed(&format!("noise_db.{}", kind.name))?;
+            breath.push((kind.name, chosen.number()?));
             let rows = data.items().iter();
             let notes: Vec<&Played> = rows
                 .filter(|m| m.row.singer.as_deref() == Some(kind.name))
@@ -322,7 +337,7 @@ impl Recipe for ClarinetRecipe {
                 anchors.push(anchor(kind, key, &notes)?);
             }
         }
-        Ok(data.fitted(Tuned(anchors)))
+        Ok(data.fitted(Tuned { anchors, breath }))
     }
 
     /// chiff's own notes at the anchors, measured as the recordings are.
@@ -339,7 +354,10 @@ impl Recipe for ClarinetRecipe {
             .collect()
         };
         let anchors: Result<Vec<_>> = KINDS.iter().map(of).collect();
-        Tuned(anchors.expect("chiff's own notes measure").concat())
+        Tuned {
+            anchors: anchors.expect("chiff's own notes measure").concat(),
+            breath: Vec::new(),
+        }
     }
 
     /// The recordings' medians, which the constants in chiff's
@@ -354,5 +372,33 @@ impl Recipe for ClarinetRecipe {
             fit.value().table(),
             self.shipped().table()
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_breath_is_as_chosen_up_to_f6() {
+        let anchor = |key| Anchor {
+            kind: "b_flat",
+            key,
+            levels: Vec::new(),
+            rise_ms: 20.0,
+            delays_ms: vec![None; BANDS.len()],
+            noise_db: -42.0,
+        };
+        let tuned = Tuned {
+            anchors: vec![anchor(BREATH_CHOSEN), anchor(94)],
+            breath: vec![("b_flat", -47.0)],
+        };
+        let fields = tuned.fields();
+        let noise = |key: u8| {
+            let name = format!("noise_db.b_flat.{key}");
+            fields.iter().find(|(field, _)| *field == name).unwrap().1
+        };
+        assert_eq!((noise(89), noise(94)), (-47.0, -42.0));
+        assert!(!tuned.table().contains("-47"));
     }
 }

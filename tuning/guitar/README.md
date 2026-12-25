@@ -67,8 +67,10 @@ with all notes in sight. "Before" is chiff's guitar of revision 1.
 ## Where chiff differs
 
 - The archtop's fundamentals below 140 Hz are far stronger than recorded:
-  without them low notes are heard an octave high. Its top strings are
-  duller than recorded above 4 kHz.
+  without them low notes are heard an octave high.
+- The archtop is some 10 dB duller than recorded from 700 Hz up on its low
+  notes, 10 to 18 dB from 1.4 kHz up on its high ones. The fundamentals kept
+  are not the reason: against the partials from 140 to 500 Hz it is as dull.
 - Emphasis 1 and −1 go as far as the brighter half of the steel-string
   guitar's loud layer and the duller half of its soft one, against its middle
   one; they are taken over for nylon.
@@ -78,3 +80,13 @@ with all notes in sight. "Before" is chiff's guitar of revision 1.
   its recording sounds distorted. Steel with a finger is nylon's difference
   between finger and pick; no recording of it was at hand.
 - The thumb's strum is a guess.
+- Let go, chiff's strings fall to 1/e in 42 ms on the lowest to 14 ms on the
+  highest (`DAMPED` in `strings.rs`). Shinyguitar's 85 releases, partial by partial
+  (`fall_ms`), do not reproduce that: some 17 ms from 3 to 13 dB down, 27 on
+  the highest; down to 18 dB, 22 to 27 and 34. A guess why: the script the
+  curve was read from printed the level of the whole sound. That falls by its
+  first 10 dB in some 33 and 41 ms on the low strings, 24 in the middle and 13 at
+  the top, the hand's noise and the body included, which chiff adds on its own.
+
+The choices by ear and by hand, to be kept by a refit, are in
+`inputs.toml` under `fixed`, the tolerances below them.

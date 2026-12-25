@@ -58,7 +58,8 @@ the cache) has a line per note.
 - delay: when a partial first reaches a tenth of its level, against the
   fundamental.
 
-The breath is set by ear against `noise_db`: 14 dB above Tontreffer's on
+The breath is set by ear against `noise_db` (`fixed` in `inputs.toml`, which
+`check` compares with; `kinds.tsv` keeps the recorded one): 14 dB above Tontreffer's on
 the bass clarinet, 7 dB on the B♭ clarinet, still some 7 dB below the
 recordings but for the B♭ clarinet's from B4 up. What lies between the
 recorded harmonics is the player's: from 500 Hz up 20 to 35 dB above the

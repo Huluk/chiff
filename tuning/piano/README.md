@@ -78,4 +78,8 @@ A stroke is `keys:ms[:emphasis[:seed]]`; `800/1200` lets go after 800 of
   apart. Above 4 kHz the action has no noise; the recordings' is some 80 dB
   below the note.
 
-The tolerances are in `inputs.toml`.
+The choices by ear and the tolerances are in `inputs.toml`. `check`
+compares emphasis −1 with 1.6 times the recorded change; `piano.tsv` keeps
+the change as recorded. Emphasis 1 it compares with the recordings as they
+are: despite the 1.25, chiff's notes measure about as far from mezzo-forte
+as the recorded ones, on average.
