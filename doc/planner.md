@@ -753,15 +753,20 @@ before, as the short notes would be taken for the melody's own.
 They fill the time of the note, from its start on. A short note of a cut, a
 strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the
 voice, which glides from note to note, and at least 5 ms more than the notes
-of a chord of a harmony may lie apart. On the harp their strings ring on over
-the note, for 150 ms at most (a guess), up to its end or a new stroke on the
-string: stopped at once, they left a gap before the next string spoke. The
-notes added are 3 dB softer, but for the first of a trill and a turn. The note
-above or below is a semitone or a tone away, whichever the track sounds more,
-so it fits any mode; for a note the tune leaves out its fifths decide. A cut
-on a note that the melody steps down to takes the next higher instead, as the
-note above has just sounded. An ornament that finds its note too short leaves
-it as it is.
+of a chord of a harmony may lie apart. On the harp each lasts up to 100 ms
+where the note leaves room, and its string rings on for 30 ms, until the next
+has spoken, when the finger stops it. That is about what the graces of the
+Irish harp take that Bill Taylor and Simon Chadwick play on
+[earlygaelicharp.info](https://www.earlygaelicharp.info/Irish_Terms/) after
+Bunting (1840), who says which strings are stopped: at the slow pace of a
+demonstration, the quickest short note lasts 100 ms and the others mostly 120
+to 230 ms, and each is 10 dB down 10 to 50 ms after the next sounds. They were
+timed to check these round values, not fitted. The notes added are 3 dB
+softer, but for the first of a trill and a turn. The note above or below is a
+semitone or a tone away, whichever the track sounds more, so it fits any mode;
+for a note the tune leaves out its fifths decide. A cut on a note that the
+melody steps down to takes the next higher instead, as the note above has just
+sounded. An ornament that finds its note too short leaves it as it is.
 
 `improvise_ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row, each drawn from the track's seed, the note's start and its pitch, so a

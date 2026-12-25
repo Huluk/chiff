@@ -73,6 +73,10 @@ const GRACE: Micros = Micros(45_000);
 const SHAKE: Micros = Micros(70_000);
 const SUNG: Micros = Micros(90_000);
 
+/// How long each is on the harp where the note is long enough: the finger
+/// that plucked one comes back to stop it, which takes time.
+const PLUCKED: Micros = Micros(100_000);
+
 /// How much longer than what the planner takes for a chord they are at least.
 const APART: i64 = 5_000;
 
@@ -83,10 +87,9 @@ const MOST_SHAKES: i64 = 6;
 /// first of a trill and of a turn. A guess.
 const ADDED_DB: f64 = -3.0;
 
-/// How long at most the strings of a harp ring on past the short notes: the
-/// finger that plucks one does not stop it, and stopped at once it left a gap
-/// before the next string spoke. A guess.
-const RINGS: Micros = Micros(150_000);
+/// How long the strings of a harp ring on past the short notes: until just
+/// after the next string speaks, when the finger stops them.
+const RINGS: Micros = Micros(30_000);
 
 /// The longest note that is rolled unasked.
 const LONGEST_ROLL: Micros = Micros(1_000_000);
@@ -100,7 +103,8 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 /// They have its hand, phone and emphasis, and its gain, 3 dB less for those
 /// added. The last of them stays in the note's place in the events, the
 /// others follow after all events. On the harp the strings of those added ring
-/// on into the note, for 150 ms at most. A given lead ([`Lead::Given`]) with the
+/// on until the next has spoken, 30 ms, and they are longer, up to 100 ms
+/// where the note leaves room. A given lead ([`Lead::Given`]) with the
 /// note leads over all of them.
 ///
 /// The notes above and below are a semitone or a tone away, whichever is
@@ -119,7 +123,6 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
     };
     let heard = heard(&track);
     let by_time = accent::by_time(track.instrument.kind());
-    // No finger is free to stop them.
     let strings_ring = track.instrument.kind() == InstrumentKind::Harp;
     let mut done = vec![false; track.events.len()];
     for &(at, ornament) in ornaments {
@@ -267,8 +270,11 @@ fn chosen(
 /// How long the short notes are on a track.
 #[derive(Clone, Copy)]
 struct Speed {
+    /// At least.
     grace: i64,
     shake: i64,
+    /// At most, where it is more.
+    most: i64,
 }
 
 impl Speed {
@@ -290,6 +296,10 @@ impl Speed {
         Some(Speed {
             grace: GRACE.0.max(least).max(sung),
             shake: SHAKE.0.max(least).max(sung),
+            most: match track.instrument.kind() {
+                InstrumentKind::Harp => PLUCKED.0,
+                _ => 0,
+            },
         })
     }
 }
@@ -313,9 +323,18 @@ struct Part {
 /// The notes of `ornament` on a note `length` long; none where it is too
 /// short.
 fn parts(ornament: Ornament, length: Micros, speed: Speed) -> Option<Vec<Part>> {
-    let Speed { grace, shake } = speed;
     let lasts = length.0;
     let long = |times: i64, unit: i64| lasts >= unit.saturating_mul(times);
+    // As long as leaves the note its share, between the least and the most.
+    let share = |least: i64, times: i64| least.max(speed.most.min(lasts / times));
+    let (grace, shake) = match ornament {
+        Ornament::Roll if long(9, speed.grace) => (share(speed.grace, 9), speed.shake),
+        Ornament::Roll if long(6, speed.grace) => (share(speed.grace, 6), speed.shake),
+        Ornament::Trill | Ornament::Turn if long(5, speed.shake) => {
+            (speed.grace, share(speed.shake, 5))
+        }
+        _ => (share(speed.grace, 3), share(speed.shake, 3)),
+    };
     let part = |step, length, soft| Part {
         step,
         length: Micros(length),
@@ -639,6 +658,11 @@ mod tests {
         .collect()
     }
 
+    /// Its short notes have one length.
+    fn piano() -> Instrument {
+        Instrument::Piano(Piano::default())
+    }
+
     fn harp() -> Instrument {
         Instrument::Harp(Harp::default().kind(HarpKind::Folk))
     }
@@ -662,7 +686,7 @@ mod tests {
         // C major, so that E has F above it and D below, B below C.
         let scale: Vec<_> = [60, 62, 64, 65, 67, 69, 71, 72].map(|key| (key, 1)).into();
         let on = |at: usize, ornament, ms: i64| {
-            let track = melody(harp(), ms * 1000, &scale);
+            let track = melody(piano(), ms * 1000, &scale);
             let played = play_ornaments(track, &[(at, ornament)]);
             let from = ms * at as i64;
             let within = notes(&played)
@@ -734,7 +758,7 @@ mod tests {
         for ornament in [Ornament::Cut, Ornament::Roll] {
             let played = notes(&play_ornaments(track.clone(), &[(5, ornament)]));
             assert_eq!(played[4], (77, 1200, 150));
-            assert_eq!((played[5], played[6].0), ((79, 1350, 45), 76));
+            assert_eq!((played[5].0, played[5].1, played[6].0), (79, 1350, 76));
         }
         // Not after a rest.
         let rested = [(77, 1), (0, 1), (76, 2)];
@@ -743,34 +767,39 @@ mod tests {
         assert_eq!(played[1].0, 77);
     }
 
-    /// On the harp the short notes ring on over the next, up to a new stroke
-    /// on their string and to the end of the note; not on the piano.
+    /// On the harp the short notes are longer where there is room and ring on
+    /// until the next has spoken, up to a new stroke on their string.
     #[test]
-    fn rings_on_from_the_short_notes() {
+    fn plucks_the_short_notes_of_the_harp() {
         let session = Session::new(48_000).unwrap();
-        // How long each pluck sounds before it is let go, in ms.
+        // When each pluck starts and how long it sounds before it is let go,
+        // in ms.
         let held = |instrument: Instrument, ms: i64, ornament, end| {
             let track = melody(instrument, ms * 1000, &[(64, 1)]).note_end(end);
             let plan = session.plan(&play_ornaments(track, &[(0, ornament)]));
             let plan = plan.unwrap();
             let plucks = plan.placements().iter().filter(|p| !p.release);
-            plucks.map(|p| p.count / 48).collect::<Vec<_>>()
+            plucks
+                .map(|p| (p.at / 48, p.count / 48))
+                .collect::<Vec<_>>()
         };
-        let piano = || Instrument::Piano(Piano::default());
         let (release, fade) = (NoteEnd::Release, NoteEnd::Fade);
-        assert_eq!(held(harp(), 600, Ornament::Cut, release), [195, 555]);
-        assert_eq!(held(harp(), 150, Ornament::Cut, release), [150, 105]);
-        assert_eq!(held(piano(), 600, Ornament::Cut, release), [45, 555]);
+        let cut = Ornament::Cut;
+        assert_eq!(held(harp(), 600, cut, release), [(0, 130), (100, 500)]);
+        assert_eq!(held(harp(), 180, cut, release), [(0, 90), (60, 120)]);
+        assert_eq!(held(harp(), 135, cut, release), [(0, 75), (45, 90)]);
+        assert_eq!(held(piano(), 600, cut, release), [(0, 45), (45, 555)]);
         // 60 ms more, as every note that fades.
-        assert_eq!(held(harp(), 600, Ornament::Cut, fade), [255, 555]);
-        // Note, above, note: the first is plucked again after 140 ms.
-        assert_eq!(held(harp(), 300, Ornament::Trill, release), [90, 220, 160]);
+        assert_eq!(held(harp(), 600, cut, fade), [(0, 190), (100, 500)]);
+        // Each string is left before it is plucked again.
+        let trill = held(harp(), 1000, Ornament::Trill, release);
+        assert_eq!(trill[..3], [(0, 130), (100, 130), (200, 130)]);
     }
 
     /// The event keeps its place and its fields, the notes added follow.
     #[test]
     fn keeps_the_events_and_what_they_say() {
-        let mut track = melody(harp(), 200_000, &[(60, 2), (62, 2)]);
+        let mut track = melody(piano(), 200_000, &[(60, 2), (62, 2)]);
         let Event::Note(note) = &mut track.events[0] else {
             panic!()
         };
@@ -951,7 +980,7 @@ mod tests {
     /// A given lead leads over the notes of its ornaments, too.
     #[test]
     fn leads_over_the_ornaments_of_a_lead() {
-        let mut track = melody(harp(), 400_000, &[(64, 1), (62, 1)]);
+        let mut track = melody(piano(), 400_000, &[(64, 1), (62, 1)]);
         track.style = Style::Harmony(Lead::Given(vec![(Micros(0), Pitch::Key(64))]));
         let played = play_ornaments(track, &[(0, Ornament::Cut), (1, Ornament::Cut)]);
         let Style::Harmony(Lead::Given(lead)) = &played.style else {
