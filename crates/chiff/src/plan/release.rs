@@ -26,8 +26,9 @@ const REPLUCKED: Micros = Micros(50_000);
 
 /// Whether `note` is a harp's. Its strings ring on until the next speak, and
 /// one plucked again until the finger is back on it: what is left of its
-/// swing goes on under the new pluck, as in the recordings of HARPSET, where
-/// the sound falls by some 5 dB before a string sounds again.
+/// swing goes on under the new pluck, never silenced for it. By ear: in the
+/// recordings of HARPSET a string repeated after 0.3 to 0.4 s is mostly
+/// stopped some 0.1 s before, and the sound falls by about 20 dB.
 fn plucked(note: &Placed) -> bool {
     let kind = match note.clip.sound() {
         Sound::Note(played) => played.instrument.kind(),

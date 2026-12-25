@@ -8,7 +8,6 @@
 //! by judgement.
 
 use crate::instrument::{HarpKind, Instrument, InstrumentKind};
-use crate::math;
 use crate::plan::accent;
 use crate::plan::expression::Reading;
 use crate::plan::harmony::CHORD_SPREAD;
@@ -575,7 +574,7 @@ const MORE: f64 = 9.0;
 /// The ornaments that may go on a note at `place`, and how likely each is.
 fn classical(place: &Place, amount: f64) -> [(Ornament, f64); 3] {
     let share = |odds: &Odds| {
-        let odds = MORE * amount * math::exp(odds.of(place));
+        let odds = MORE * amount * odds.of(place).exp();
         odds / (1.0 + odds)
     };
     let trill = share(&TRILL);

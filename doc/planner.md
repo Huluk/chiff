@@ -473,10 +473,11 @@ crossfade and the mix formula stays as it is. For them:
   before that stroke keeps its plain fade, without a release, ending where the
   stroke starts at the latest. A string of the harp is not cut: let go at most
   50 ms before it is plucked again it rings on to there, where the finger
-  stops it, and what is left of its swing sounds on under the new pluck. In
-  the recordings of HARPSET the sound falls by about 5 dB before a string is
-  plucked again, not to silence. A strum (`Style::Strums`) on the guitar stops
-  all strings of the one before.
+  stops it, and what is left of its swing sounds on under the new pluck. That
+  is by ear: in the recordings of HARPSET a string repeated after 0.3 to 0.4 s
+  is mostly stopped some 0.1 s before, and the sound falls by about 20 dB,
+  though never to silence. A strum (`Style::Strums`) on the guitar stops all
+  strings of the one before.
 - Two more keep it: a note held over 59.92 s (59.8 s on the piano and the
   guitar), and one sounding to the end of the track's fade-out. A release that
   would sound past that end is cut there.

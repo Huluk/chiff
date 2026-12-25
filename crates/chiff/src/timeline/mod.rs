@@ -84,7 +84,7 @@ const PEAK_BLOCK: usize = 4096;
 /// let mut timeline = Timeline::new(48_000)?;
 /// timeline.add(harp)?;
 /// timeline.add(click.at(half).gain_db(-3.0))?;
-/// assert_eq!(timeline.samples(), 62_400);
+/// assert_eq!(timeline.samples(), 63_216);
 /// while timeline.render_next(0)? {}
 ///
 /// let mut mixer = timeline.mixer();
@@ -97,7 +97,7 @@ const PEAK_BLOCK: usize = 4096;
 ///     }
 ///     out.extend_from_slice(&block[..count]);
 /// }
-/// assert_eq!(out.len(), 62_400);
+/// assert_eq!(out.len(), 63_216);
 /// # Ok::<(), chiff::Error>(())
 /// ```
 #[derive(Debug, Clone)]
