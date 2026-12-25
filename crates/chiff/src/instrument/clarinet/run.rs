@@ -36,7 +36,6 @@ const ARTICULATION: &Articulation = &Articulation {
         (Key::Cm1, Micros(20_000), Micros(30_000), Micros(20_000)),
         (Key::A4, Micros(50_000), Micros(40_000), Micros(40_000)),
     ],
-    // parity: 61
     shortest_layer: Micros(1_500_000),
 };
 
@@ -77,7 +76,6 @@ pub(crate) fn render(
         out,
         |hz| attack_at(hz, sound),
         |hz, length, share, start_only, samples| {
-            // parity: 42
             render_note(
                 hz, length, sound, share, start_only, seed, rate, scratch, samples,
             );

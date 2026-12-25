@@ -59,7 +59,6 @@ pub(crate) fn render_run(
         return total;
     }
     let total = samples_for(length, rate) as usize + tail(voice, rate);
-    // parity: 106
     if let [only] = stretches.as_slice()
         && only.start.0 == 0
     {
@@ -71,12 +70,10 @@ pub(crate) fn render_run(
     let mut sung = Vec::new();
     for stretch in &stretches {
         sung.clear();
-        // parity: 105
         sing_stretch(stretch, voice, seed, rate, scratch, &mut sung);
         let from = samples_for(stretch.start, rate) as usize;
         let mix = &mut out[start + from..];
         for (sample, &line) in mix.iter_mut().zip(&sung) {
-            // parity: 41
             *sample = (f64::from(*sample) + f64::from(line)) as f32;
         }
     }

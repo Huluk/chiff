@@ -69,7 +69,6 @@ const AT_ONCE: f64 = 1200.0;
 /// [`DIFFUSIONS`] towards the treble, where they would slow the attack.
 pub(super) fn diffuse(sound: &mut [f64], frequency: f64, rate: u32) {
     let q = curve_at(DIFFUSIONS, frequency);
-    // parity: 3
     let mut random = Random::new(7);
     let diffusers: Vec<Biquad> = (0..DIFFUSERS)
         .map(|j| {

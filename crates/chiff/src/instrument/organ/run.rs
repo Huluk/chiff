@@ -26,7 +26,6 @@ const DETACHED_SHARE: f64 = 0.8;
 const SAME_VALUE: Micros = Micros(1000);
 
 /// How long a note is rendered at least.
-// parity: 72
 const NOTE_LENGTH: Micros = Micros(1_500_000);
 
 /// A note's pitch, `hz`, and the place its data by key is read at,
@@ -214,7 +213,6 @@ pub(crate) fn render(
         .iter()
         .map(|layer| {
             let mut samples = Vec::new();
-            // parity: 42
             render_note(
                 stops,
                 registration,
@@ -269,7 +267,6 @@ fn end_of(notes: &[OrganNote], k: usize, unit: Micros, touch: OrganTouch) -> Mic
     let note = &notes[k];
     let held = match touch {
         OrganTouch::Legato => None,
-        // parity: 6
         OrganTouch::Detached => Some(note.length.times(DETACHED_SHARE)),
         OrganTouch::Articulated => note.held,
     };

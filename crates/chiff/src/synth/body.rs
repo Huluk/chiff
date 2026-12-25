@@ -37,7 +37,6 @@ impl Soundboard {
     /// low-pass at `low_pass` Hz, if given.
     pub(crate) fn new(sample_rate: u32, count: u32, low_pass: Option<f64>) -> Soundboard {
         let rate = f64::from(sample_rate);
-        // parity: 3
         let mut random = Random::new(5);
         let mut resonators = Vec::new();
         for j in 0..count {
@@ -124,7 +123,6 @@ impl Soundboard {
     pub(crate) fn radiate_from(&self, force: &[f64], states: &[(f64, f64)]) -> Vec<f64> {
         let column = |of: fn(&Biquad) -> f64| self.resonators.iter().map(of).collect::<Vec<f64>>();
         let mut out = force.to_vec();
-        // parity: 7
         let direct = vec![1.0; self.resonators.len()];
         resonate_from(
             force,
@@ -159,7 +157,6 @@ pub(crate) fn swell_in(sound: &mut [f64], rate: u32, time: Micros, from: f64, ab
         None => vec![0.0; length],
     };
     for (i, value) in sound[..length].iter_mut().enumerate() {
-        // parity: 7
         let rise = 0.5 - 0.5 * math::cos(PI * i as f64 / length as f64);
         *value = high[i] + (*value - high[i]) * (from + (1.0 - from) * rise);
     }
@@ -226,8 +223,6 @@ impl Burst {
         let time = self.fade.0 as f64 / 1e6;
         let length = samples.min((8.0 * time * sample_rate).round() as usize);
         let rise = sample_rate / 1000.0;
-        // parity: 4
-        // parity: 7
         let mut noise = white_noise(length, seed_for(seed_of(frequency), seed as i64));
         for (i, value) in noise.iter_mut().enumerate() {
             let i = i as f64;

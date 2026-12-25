@@ -410,7 +410,6 @@ pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u3
         | InstrumentKind::Harpsichord
         | InstrumentKind::Guitar => {
             let rate = render_rate(sample_rate);
-            // parity: 12
             samples_for(length, rate) * i64::from(sample_rate / rate)
         }
         InstrumentKind::Flute => {

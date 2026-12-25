@@ -17,7 +17,6 @@ pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut 
     let gain = note_loudness_gain_of(samples, rate, weighted);
     if gain != 1.0 {
         for sample in samples {
-            // parity: 5
             *sample = (f64::from(*sample) * gain) as f32;
         }
     }
@@ -26,7 +25,6 @@ pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut 
 
 /// The gain [`with_note_loudness`] scales `samples` at `rate` by: of
 /// the f32 samples of a sound, or of an additive tone before its store.
-// parity: 5
 pub(crate) fn note_loudness_gain_of<T: Copy + Into<f64>>(
     samples: &[T],
     rate: u32,
@@ -71,7 +69,6 @@ pub(crate) fn mean_square_of(lufs: f64) -> f64 {
 
 /// [`loudest_of`] of `x`, already weighted.
 fn weighted_loudest(x: &[f64], rate: u32) -> f64 {
-    // parity: 10
     let rate = f64::from(rate);
     let block = x.len().min((0.4 * rate).round() as usize);
     let step = (0.1 * rate).round() as usize;
@@ -184,7 +181,6 @@ impl Meter {
 /// about 1.5 kHz, then a high-pass at 38 Hz, designed for any rate as by
 /// pyloudnorm.
 fn k_weighting(rate: u32) -> [Biquad; 2] {
-    // parity: 7
     use core::f64::consts::{FRAC_1_SQRT_2, PI};
     let rate = f64::from(rate);
     let a = math::pow(10.0, 4.0 / 40.0);

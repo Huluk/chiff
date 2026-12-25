@@ -317,7 +317,6 @@ pub(super) fn scattered(n: usize) -> f64 {
     if n == 0 {
         return 0.0;
     }
-    // parity: 3
     2.0 * PI * Random::new(7919 * n as i64 + 1).next_double()
 }
 
@@ -363,7 +362,6 @@ pub(super) fn reed_noise(
         if sources.is_empty() {
             continue;
         }
-        // parity: 71
         let seed = seed_for(b as i64, seed_for(31, note) & 0xFFFF_FFFF);
         let mut band = steady_noise(length, seed);
         let high_pass = butterworth(NOISE_EDGES[b], rate, true);
@@ -391,7 +389,6 @@ pub(super) fn reed_noise(
             let to = level_at((start + step) as f64 / rate_hz);
             let end = length.min(start + step);
             for i in start..end {
-                // parity: 7
                 noise[i] +=
                     scale * band[i] * (from + (to - from) * (i - start) as f64 / step as f64);
             }

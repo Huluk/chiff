@@ -59,9 +59,7 @@ pub(super) fn add_formant_breath(
     let fading = math::exp(-1.0 / (0.05 * rate));
     let omega = 2.0 * PI * frequency / rate;
     let mut phase: f64 = 0.0;
-    // parity: 4
     let mut random = Random::new(seed_for(2, seed));
-    // parity: 63
     let noise: Vec<f64> = (0..length)
         .map(|i| {
             let white = random.next_double() * 2.0 - 1.0;
@@ -72,7 +70,6 @@ pub(super) fn add_formant_breath(
             };
             phase += omega * (1.0 + bend.map_or(0.0, |bend| bend[i]));
             let swung = swing.map_or(1.0, |(sway, tilt)| math::exp(tilt * sway[i]));
-            // parity: 7
             let value = white * (1.0 - pulse + pulse * cycle) * swung * (1.0 + boost);
             boost *= fading;
             value
@@ -179,7 +176,6 @@ fn steady_mean_square(noise: &[f64], measured: usize) -> f64 {
             late += square;
         }
     }
-    // parity: 7
     (sum + (measured - made) as f64 * late / (made - half) as f64) / measured as f64
 }
 
@@ -448,7 +444,6 @@ impl Bands<'_> {
         levels: [&[f64]; 2],
         step: usize,
     ) -> (Vec<f64>, Vec<f64>) {
-        // parity: 3
         let mut low_noise = Random::new(seed.wrapping_add(4));
         let mut high_noise = Random::new(seed.wrapping_add(5));
         let Gate {
@@ -623,7 +618,6 @@ fn band_swells(
     let random = (spread != 0.0)
         .then(|| band_noise(points, control_rate, seed, PULSE_LOW, PULSE_HIGH, measured));
     let cents = vibrato.map_or(0.0, |vibrato| vibrato.cents);
-    // parity: 45
     let swing: Vec<f64> = (0..points)
         .map(|j| match vibrato {
             Some(vibrato) if cents != 0.0 => {
@@ -637,7 +631,6 @@ fn band_swells(
         .map(|b| {
             let mut gains: Vec<f64> = (0..points)
                 .map(|j| {
-                    // parity: 7
                     let db = if swells.is_empty() {
                         0.0
                     } else {
@@ -715,7 +708,6 @@ fn add_onset(
             math::sqrt(sum / (to - k * block) as f64)
         })
         .collect();
-    // parity: 3
     let mut noise = white_noise(until - start, seed);
     for filter in [
         butterworth(burst.low, sample_rate, true),
