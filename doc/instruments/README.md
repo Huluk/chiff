@@ -2,7 +2,8 @@
 
 One page per instrument: what it plays, its options and what it is
 fitted to. Options are also in the rustdoc of each instrument's type;
-the highest pitches are in [one table](#highest-pitch).
+the highest pitches are in [one table](#highest-pitch), and what was
+tried and not kept in [tried and set aside](../tried.md).
 
 | Instrument | Plays | Status |
 |---|---|---|

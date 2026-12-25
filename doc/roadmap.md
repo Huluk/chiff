@@ -48,7 +48,9 @@ sounds with ids and mixed block by block on demand.
   40 dB below the total from 5 to 10 kHz, the voice next to nothing above
   6.5 kHz, which dulls it (a man's E and I most). It buzzes on a phone's
   speaker, heard 2026-12-19 and again 2026-12-23. To try: a quieter band;
-  harmonics looser in phase, as singers' are. To do before it is public:
+  harmonics looser in phase, as singers' are, which gave no clearer sound by
+  itself but was not tried against the buzz
+  ([what was tried](tried.md#voice-the-high-band)). To do before it is public:
   the men's classical offsets fitted anew (12 to 19 dB too weak since their
   formants are 0.93 as high), and the band for the hum and for vowels given
   by their formants.
