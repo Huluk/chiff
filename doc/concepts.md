@@ -84,7 +84,9 @@ A short note is as loud as the start of the same note held for longer, so
 that how long it is held never changes how it begins. On an instrument
 that builds up slowly it so stays below −16 LUFS: the clarinet, the organ,
 the voice and the plain tone take their level from 1.5 s of the note, the
-others from 580 ms.
+others from 580 ms. What a note does later does not change its level
+either: a voice held for a minute wanders up to 1.7 dB above −16 LUFS, its
+peak still at most 0.89.
 
 ## Pitch
 
