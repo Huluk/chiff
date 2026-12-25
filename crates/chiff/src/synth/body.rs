@@ -10,7 +10,7 @@ use crate::synth::filters::{
     Angle, Biquad, butterworth, filter_all_in_place, filter_in_place, magnitude_at, resonator,
     response_on,
 };
-use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes};
+use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate_from};
 use crate::synth::white_noise;
 use crate::time::{Micros, samples_for};
 
@@ -71,12 +71,16 @@ impl Soundboard {
     /// silence.
     pub(crate) fn states_after(&self, force: &[f64]) -> Vec<(f64, f64)> {
         let after = |resonators: &[Biquad]| {
-            let mut eight = Eight::new(resonators, &[]);
+            let of = |f: fn(&Biquad) -> f64| -> [f64; 8] {
+                core::array::from_fn(|j| resonators.get(j).map_or(0.0, f))
+            };
+            let (a1, a2, b0) = (of(|r| r.a1), of(|r| r.a2), of(|r| r.b0));
+            let (mut last, mut before) = ([0.0; 8], [0.0; 8]);
             for &x in force {
-                eight.next(x);
+                let y = core::array::from_fn(|j| b0[j] * x - a1[j] * last[j] - a2[j] * before[j]);
+                (last, before) = (y, last);
             }
-            let states: [_; 8] = core::array::from_fn(|j| (eight.last[j], eight.before[j]));
-            states.into_iter().take(resonators.len())
+            last.into_iter().zip(before).take(resonators.len())
         };
         self.resonators.chunks(8).flat_map(after).collect()
     }
@@ -124,55 +128,21 @@ impl Soundboard {
     /// [`Soundboard::radiate`], its resonators sounding already, each
     /// from its last two outputs in `states`; its filters silent before.
     pub(crate) fn radiate_from(&self, force: &[f64], states: &[(f64, f64)]) -> Vec<f64> {
+        let column = |of: fn(&Biquad) -> f64| self.resonators.iter().map(of).collect::<Vec<f64>>();
         let mut out = force.to_vec();
-        for (k, resonators) in self.resonators.chunks(8).enumerate() {
-            let mut eight = Eight::new(resonators, states.get(8 * k..).unwrap_or(&[]));
-            for (out, &x) in out.iter_mut().zip(force) {
-                let y = eight.next(x);
-                *out = *out + (y[0] + y[1] + y[2] + y[3]) + (y[4] + y[5] + y[6] + y[7]);
-            }
-        }
+        let direct = vec![1.0; self.resonators.len()];
+        resonate_from(
+            force,
+            &mut out,
+            &column(|r| r.a1),
+            &column(|r| r.a2),
+            &column(|r| r.b0),
+            &direct,
+            0,
+            states,
+        );
         filter_all_in_place(&self.filters, &mut out);
         out
-    }
-}
-
-/// Up to eight resonators without zeros, side by side, and the last two
-/// outputs of each; those missing are silent.
-struct Eight {
-    a1: [f64; 8],
-    a2: [f64; 8],
-    b0: [f64; 8],
-    last: [f64; 8],
-    before: [f64; 8],
-}
-
-impl Eight {
-    /// `resonators`, which had last put out `states`, the last output of
-    /// each first; none: silent.
-    fn new(resonators: &[Biquad], states: &[(f64, f64)]) -> Eight {
-        let of = |f: fn(&Biquad) -> f64| -> [f64; 8] {
-            core::array::from_fn(|j| resonators.get(j).map_or(0.0, f))
-        };
-        let state = |j: usize| states.get(j).copied().unwrap_or((0.0, 0.0));
-        Eight {
-            a1: of(|r| r.a1),
-            a2: of(|r| r.a2),
-            b0: of(|r| r.b0),
-            last: core::array::from_fn(|j| state(j).0),
-            before: core::array::from_fn(|j| state(j).1),
-        }
-    }
-
-    /// Their outputs, all driven by `x`.
-    #[inline(always)]
-    fn next(&mut self, x: f64) -> [f64; 8] {
-        let y = core::array::from_fn(|j| {
-            self.b0[j] * x - self.a1[j] * self.last[j] - self.a2[j] * self.before[j]
-        });
-        self.before = self.last;
-        self.last = y;
-        y
     }
 }
 
