@@ -4,6 +4,8 @@
 
 mod concert;
 mod folk;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 
 use crate::instrument::{Harp, HarpKind};
 use crate::plan::MIN_CLIP;
@@ -211,8 +213,8 @@ fn string(kind: &Kind, hz: f64, start: Micros, gain: f64) -> PluckedNote {
 }
 
 /// How long a string stopped by the hand takes to fall to 1/e, in s: the
-/// median of 656 partials stopped in the recordings of HARPSET, which differ
-/// little by pitch and by partial.
+/// median of 657 partials stopped quickly in the recordings of HARPSET, which
+/// differ little by pitch and by partial (`tuning/harp`).
 const STOPPED: f64 = 0.028;
 
 /// How long a release sounds, and the fade at its end.

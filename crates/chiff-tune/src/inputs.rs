@@ -157,6 +157,11 @@ impl Inputs {
         Self::get(&self.file.adjust, "adjust", name)
     }
 
+    /// All fixed values, by name.
+    pub fn all_fixed(&self) -> &BTreeMap<String, Entry> {
+        &self.file.fixed
+    }
+
     /// The fixed value `name`.
     pub fn fixed(&self, name: &str) -> Result<&Entry> {
         Self::get(&self.file.fixed, "fixed", name)

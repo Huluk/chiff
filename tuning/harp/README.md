@@ -1,29 +1,44 @@
 # tune-harp
 
-The harp's recipe: `HarpKind::Folk` tuned to recordings of a folk harp. The
-concert harp was fitted in Tontreffer and has no recipe.
+The harp's recipe: `HarpKind::Folk` tuned to recordings of a folk harp, and how
+the strings of both harps fall when plucked and when stopped. The strings and the
+body of the concert harp were fitted in Tontreffer and have no recipe.
 
-Level: **fitted with throwaway scripts, then smoothed and rounded by hand.**
-The constants in `crates/chiff/src/instrument/harp/folk.rs` come from the notes
-this recipe measures; it measures chiff's own notes in the same way and compares
-the two. It writes nothing into chiff.
+Level: **fitted by this recipe, then smoothed, rounded and partly chosen by hand.**
+`emit --refit` writes `fitted.tsv`: each constant as the recordings give it and,
+where another was chosen, that one too. What was chosen and why is in
+[`inputs.toml`](inputs.toml) under `[fixed]`, how far smoothing and rounding may go
+under `[tolerance]`. `check` compares chiff's constants with both, and chiff's own
+notes, measured as the recordings are, with the recordings' medians. Nothing is
+written into chiff.
+
+The constants were first fitted with throwaway scripts; this recipe repeats what
+they did. chiff keeps the constants it had, as the new fit is no closer to the
+recordings: half of all partials lie within 5.5 dB of it, within 5.3 dB of chiff's.
+
+Two constants are not fitted here: how long the string takes to slip off the
+fingertip (`RELEASES`) and `scatter`, both compared by hand.
 
 ## Data
 
-| corpus | keys, strengths | licence |
+| corpus | what | licence |
 |---|---|---|
-| `vcsl-folk-harp` | 29, C2 to G♯6 in whole tones, 2 | CC0 |
+| `vcsl-folk-harp` | 29 keys, C2 to G♯6 in whole tones, 2 strengths | CC0 |
+| `vcsl-concert-harp` | 45 notes; only their first fall | CC0 |
+| `harpset` | 35 recordings of 13 pieces, with scores; only stopped strings | CC BY 4.0 |
 
-Its files are named an octave below what they sound: `C1` is C2. Its two
-microphones are apart from each other, so their powers are averaged.
+The files of the first two are named an octave below what they sound: `C1` is C2.
+The two microphones of the folk harp are apart from each other, so their powers are
+averaged.
 
 ## Stages
 
 ```sh
-cargo run -p tune-harp --release -- fetch     # into the cache, 80 MB
+cargo run -p tune-harp --release -- fetch     # into the cache, 270 MB
 cargo run -p tune-harp --release -- measure
-cargo run -p tune-harp --release -- check     # chiff against the recordings
-cargo run -p tune-harp --release -- emit --refit   # folk.tsv
+cargo run -p tune-harp --release -- fit       # the constants against chiff's
+cargo run -p tune-harp --release -- check     # the same, within the tolerances
+cargo run -p tune-harp --release -- emit --refit   # fitted.tsv
 ```
 
 For listening, and for a table of chiff's own partials:
@@ -36,11 +51,15 @@ cargo run -p tune-harp --release -- chiff folk
 ## First fall
 
 How much quicker the fundamentals of both harps fall at first (`DROPS` in
-`folk.rs`, `concert.rs` and `crates/chiff/src/synth/plucked.rs`) was fitted with
-throwaway scripts, not by this recipe, on `vcsl-folk-harp` and on the concert harp
-of the same library (CC0): 58 and 32 notes from C2 to G♯6. The level of a note over
-12 ms windows, from 60 Hz up, less that of chiff's note, both from 20 to 40 ms
-after the pluck on, medians in dB, before and with the first fall:
+`folk.rs`, `concert.rs` and `crates/chiff/src/synth/plucked.rs`) is fitted by
+`src/first_fall.rs`: the level of each fundamental at 14 times from 32 to 512 ms
+after the pluck, less that of chiff's note without its first fall, both harps at
+once, as they share the time it takes. On the folk harp it gives 1.4 dB from G3 up,
+where chiff has 2.5: that was set by hand, between the two harps.
+
+Whole notes were compared once, with a script that is not kept: the level of a note
+over 12 ms windows, from 60 Hz up, less that of chiff's note, both from 20 to 40 ms
+after the pluck on, medians in dB, before and with chiff's first fall:
 
 | harp, keys | 80 ms | 125 ms | 200 ms | 320 ms |
 |---|---|---|---|---|
@@ -54,45 +73,55 @@ stronger notes fall more than the softer ones.
 
 ## Release
 
-How fast a stopped string falls (`STOPPED` in `crates/chiff/src/instrument/harp/mod.rs`)
-was measured with a throwaway script, not by this recipe, on the 35 recordings
-of [HARPSET](https://doi.org/10.5281/zenodo.18282225) (CC BY 4.0), one harp:
+How fast a stopped string falls (`STOPPED` in
+`crates/chiff/src/instrument/harp/mod.rs`) is measured by `src/stops.rs` on the
+recordings of [HARPSET](https://doi.org/10.5281/zenodo.18282225) (CC BY 4.0), one
+harp:
 
 - partials 1 to 8 of each pitch in the score, A4 at 442 Hz, each through a 30 ms
   Hann window;
-- a stop is a fall of at least 15 dB from a steady level (within 5 dB over the
-  80 ms before) that stays down for 60 ms; a partial two pitches share counts once;
+- a stop is a fall of at least 15 dB, 13 of them within 50 ms, from a steady level
+  (within 5 dB over the 80 ms before) that stays down for 60 ms; a partial two pitches share counts once;
 - its time to 1/e comes from the time between 3 and 15 dB down, corrected for what
   the window adds.
 
 | Hz | partials | time to 1/e, ms: 10, 25, 50, 75, 90 % |
 |---|---|---|
 | 131 to 200 | 22 | 9, 12, 27, 43, 68 |
-| 200 to 400 | 66 | 7, 14, 22, 35, 49 |
-| 400 to 800 | 139 | 12, 17, 28, 38, 47 |
-| 800 to 1600 | 245 | 12, 17, 28, 38, 44 |
-| 1600 to 4205 | 184 | 9, 22, 34, 39, 43 |
-| all | 656 | 11, 17, 29, 38, 45 |
+| 200 to 400 | 67 | 6, 14, 23, 35, 48 |
+| 400 to 800 | 139 | 12, 17, 28, 37, 47 |
+| 800 to 1600 | 245 | 12, 17, 28, 38, 43 |
+| 1600 to 4205 | 184 | 8, 22, 34, 39, 43 |
+| all | 657 | 11, 17, 29, 38, 45 |
 
 The spread is the player's: quick where a string is plucked again, slower at the
-end of a piece.
+end of a piece. The median depends on which falls count as stops: with 100 ms
+instead of 50 for the 13 dB there are 1067, half within 52 ms, in two groups, around
+20 ms and around 55 ms. chiff's 28 ms is a quick stop.
 
 ## Method
 
 - `chiff_tune::measure::plucked` takes each note's partials. Their levels 0.06,
   0.17, 0.5 and 1.2 s after the pluck are explained at once by strike point,
-  fingertip, losses and body, robustly, with one gain per note and both
-  strengths counting alike; partials below the noise count as "at most".
-- The decay of the partials is then set to their loss over the first 15 dB, as
-  the fundamentals fall fast at first and slower later.
+  fingertip, losses and body (`src/strings.rs`), robustly, with one gain per note
+  and both strengths counting alike; partials below the noise count as "at most".
+- The decay of the fundamentals is their loss over the first 15 dB, as they fall
+  fast at first and slower later; the median of neighbouring strings, like the
+  inharmonicity.
+- Several fits lie within 1 % of each other and trade the losses of the upper
+  partials, the fingertip and the body's low end against each other. The best of four
+  starts is taken; such constants have wide tolerances.
 - Body: a hill around 250 Hz takes away most of what the strings leave between
   130 and 400 Hz, some 5 to 9 dB.
-- Knock: what sounds between the partials from 140 Hz to 1.1 kHz, its
-  resonances read off the notes from F♯4 up, its level and fall compared on
-  chiff's own notes.
-- Brightness above 4 kHz in the bass is set by hand to the notes' bands.
+- Knock (`src/knock.rs`): what sounds between the partials, its resonances read off
+  the notes from F♯4 up. 14 of those found below 1.1 kHz are in chiff, picked by
+  hand. chiff's knock rings twice as long as the recorded one at first, 90 ms against
+  some 42, and is 3 dB louder: set by hand.
+- The brightness above 4 kHz in the bass was set by hand to the notes' bands.
 
 ## How close it comes
+
+Compared once, with a script that is not kept.
 
 Mean error of partials 1 to 16, 60 ms after the pluck, each note levelled first,
 on the notes it was fitted to; the two strengths of one string differ by 8 dB.
