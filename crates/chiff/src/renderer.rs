@@ -68,8 +68,8 @@ impl Samples {
 /// where its last note is let go.
 pub const MAX_RELEASE: Micros = Micros(2_000_000);
 
-/// The longest note.
-pub(crate) const MAX_NOTE: Micros = Micros(60_000_000);
+/// The longest note: a longer one is refused ([`Error::InvalidLength`]).
+pub const MAX_NOTE: Micros = Micros(60_000_000);
 
 /// The longest a clip is rendered: the longest note and past it as long as
 /// what follows needs.

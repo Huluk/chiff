@@ -2,8 +2,8 @@
 
 use crate::time::Micros;
 
-/// The bars of a piece, to make up a [`left_hand`](super::left_hand()) and
-/// [`ornaments`](super::ornaments()) in.
+/// The bars of a piece, to make up [`ornaments`](super::ornaments()) in, and
+/// the left hand of the package `chiff-score`.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bars {
@@ -33,17 +33,13 @@ impl Bars {
         Bars { division, ..self }
     }
 
-    pub(super) fn are_valid(&self) -> bool {
+    /// Whether they are as their fields say; what is made up in bars that are
+    /// not is nothing.
+    pub fn are_valid(&self) -> bool {
         self.starts.len() >= 2
             && self.starts[0].0 >= 0
             && self.starts.windows(2).all(|w| w[0] < w[1])
             && (1..=16).contains(&self.beats)
             && (1..=4).contains(&self.division)
-    }
-
-    /// Whether a chord may change within a bar, at its middle: in bars of
-    /// four beats and compound ones of two or four.
-    pub(super) fn halved(&self) -> bool {
-        self.beats == 4 || self.division == 3 && self.beats == 2
     }
 }

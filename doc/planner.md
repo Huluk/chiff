@@ -533,15 +533,16 @@ note is already of the lower hand, and where no two notes sound together.
 
 ### Left hand
 
-`improvise::left_hand(track, &bars, figure)` makes up a left hand under a
-melody that has none, on the piano, the harpsichord, the organ and the harp.
+`left_hand(track, &bars, figure, &given)` of the package `chiff-score` makes up a
+left hand under a melody that has none, on the piano, the harpsichord, the organ
+and the harp.
 It takes a track in a melody or a harmony, all of the upper hand, and
 returns it with the notes of a lower hand added at the end of its events:
 
 ```rust
 // 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
 let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
-let track = improvise::left_hand(track, &bars, Figure::Broken);
+let track = left_hand(track, &bars, Figure::Broken, &Harmony::default());
 let plan = session.plan(&improvise::expression(track, 0.5))?;
 ```
 
@@ -549,8 +550,26 @@ let plan = session.plan(&improvise::expression(track, 0.5))?;
 with `.division(3)`. An upbeat before the first is allowed.
 
 **Chords.** Each bar gets one chord, bars of four beats and of 6/8 one for
-each half. The key and the chords are the likeliest of a hidden Markov
-model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and of vi) and
+each half. `given`, a `Harmony`, says what the caller knows of them:
+
+```rust
+// D Dorian; D minor for 4 s, then C major seventh.
+let given = Harmony::default().key(Key::new(2, Mode::Dorian)).chords(vec![
+    (Micros(0), Chord::new(2, ChordKind::Minor)),
+    (Micros(4_000_000), Chord::new(0, ChordKind::MajorSeventh)),
+]);
+```
+
+- **Given chords** last from their start to the next one's. A bar, or half of
+  one, plays the one that sounds longest in it, the earlier of equals. One that
+  ends before the first chord gets no notes. Nothing is guessed but, for
+  `MovingBass`, a key not given; the other figures do not read the key.
+- **A given key without chords** in major or minor: the chords are guessed in
+  that key. In Dorian and Mixolydian there are no tables to guess them by; the
+  track comes back as it is.
+
+What is not given is guessed. The key and the chords are the likeliest of a
+hidden Markov model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and of vi) and
 seven in minor (i, III, iv, V7, VI, VII7, ii°): how well the notes sung fit
 each chord, and how often one follows another. Its tables are counted from
 547 songs of the OpenScore Lieder Corpus (CC0; see
@@ -560,6 +579,10 @@ tonic: 32 %). Much of the rest is taste, as many chords go with a melody: its
 own hold as much of the melody's time, 83 %, as the composers' do.
 One key is taken for the whole track. Where a song changes key, pass the part in
 each key as a track of its own, with its bars; each then ends on a held chord.
+
+A kind of chord has up to four notes: root, third, fifth and a sixth or a
+seventh. `Broken` and `BassAndChords` play the sixth or seventh in place of the
+octave, a hymn always has it, and `Held`, a triad struck at once, leaves it out.
 
 **Figures**, among the common ones of the left hands there: `Broken`, root,
 fifth, octave (or seventh) and tenth and back, a note for each part of a

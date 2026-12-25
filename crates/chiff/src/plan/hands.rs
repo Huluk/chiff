@@ -68,15 +68,15 @@ pub fn split_hands(track: Track) -> Track {
 
 /// A note struck: when and to when, and its key.
 #[derive(Clone, Copy)]
-pub(crate) struct Strike {
-    pub(crate) start: Micros,
-    pub(crate) end: Micros,
-    pub(crate) key: u8,
+struct Strike {
+    start: Micros,
+    end: Micros,
+    key: u8,
 }
 
 /// The notes of `event`, if none is of the lower hand and the planner takes
 /// its times.
-pub(crate) fn strikes_of(event: &Event) -> Option<Vec<Strike>> {
+fn strikes_of(event: &Event) -> Option<Vec<Strike>> {
     let (start, length, pitches) = match event {
         Event::Note(note) if note.hand == Hand::Lower => return None,
         Event::Note(note) => (note.start, note.length, core::slice::from_ref(&note.pitch)),

@@ -5,7 +5,7 @@
 //! in the chord and by how the line comes to it. The amounts are fitted to
 //! harpsichord pieces of the Mutopia Project (see `CREDITS.md`).
 
-use crate::improvise::left_hand::Quality;
+use crate::harmony::{Key, Quality};
 
 /// Where a note of the line falls: its chord, whether it is the first over
 /// it, and the highest key it may have.
@@ -53,14 +53,6 @@ const KEYS: core::ops::RangeInclusive<u8> = 36..=67;
 /// How many of the best lines so far are followed up.
 const LINES: usize = 16;
 
-/// The notes of the scales above their tonics: major, and minor with both
-/// its sevenths.
-const MAJOR_SCALE: [u8; 7] = [0, 2, 4, 5, 7, 9, 11];
-const MINOR_SCALE: [u8; 8] = [0, 2, 3, 5, 7, 8, 10, 11];
-
-/// A key: its tonic's pitch class, and whether it is minor.
-pub(crate) type Tonality = (u8, bool);
-
 /// A line so far: how likely it is, its last two notes, and the way it goes
 /// on from.
 #[derive(Clone, Copy)]
@@ -73,7 +65,7 @@ struct Line {
 
 /// The keys of the likeliest line over `places`; none where the first of
 /// them, or any later, leaves no room.
-pub(crate) fn line(places: &[Place], tonality: Tonality) -> Option<Vec<u8>> {
+pub(crate) fn line(places: &[Place], tonality: Key) -> Option<Vec<u8>> {
     let mut steps: Vec<Vec<Line>> = Vec::with_capacity(places.len());
     for (i, place) in places.iter().enumerate() {
         let keys = *KEYS.start()..=place.ceiling.min(*KEYS.end());
@@ -130,16 +122,11 @@ fn in_chord(key: u8, (root, quality): (u8, Quality)) -> Option<usize> {
 }
 
 /// How likely `key` is at `place`, whatever is before it.
-fn by_itself(key: u8, place: Place, (tonic, minor): Tonality) -> f64 {
+fn by_itself(key: u8, place: Place, tonality: Key) -> f64 {
     let roles = if place.first { FIRST } else { LATER };
     let mut likely = in_chord(key, place.chord).map_or(0.0, |role| roles[role]);
-    let above = (key + 12 - tonic) % 12;
-    let scale = if minor {
-        &MINOR_SCALE[..]
-    } else {
-        &MAJOR_SCALE[..]
-    };
-    if !scale.contains(&above) {
+    let above = (key + 12 - tonality.tonic) % 12;
+    if !tonality.mode.scale().contains(&above) {
         likely += OUT_OF_KEY;
     }
     let key = f64::from(key);
@@ -176,9 +163,14 @@ fn coming(line: &Line, key: u8, out: bool) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::harmony::Mode;
 
     const MAJOR: Quality = [0, 4, 7, 12];
     const SEVENTH: Quality = [0, 4, 7, 10];
+    const C_MAJOR: Key = Key {
+        tonic: 0,
+        mode: Mode::Major,
+    };
 
     fn over(chords: &[(u8, Quality)], notes: usize, ceiling: u8) -> Vec<Place> {
         let place = |i: usize| Place {
@@ -193,7 +185,7 @@ mod tests {
     #[test]
     fn moves_from_root_to_root() {
         let chords = [(0, MAJOR), (5, MAJOR), (7, SEVENTH), (0, MAJOR)];
-        let line = line(&over(&chords, 4, 67), (0, false)).unwrap();
+        let line = line(&over(&chords, 4, 67), C_MAJOR).unwrap();
         for (four, (root, _)) in line.chunks(4).zip(chords) {
             assert_eq!(four[0] % 12, root, "{line:?}");
         }
@@ -201,14 +193,17 @@ mod tests {
         let steps = line.windows(2).filter(|pair| matches!(far(pair), 1 | 2));
         assert!(steps.count() >= 4, "{line:?}");
         assert!(line.windows(2).all(|pair| far(pair) <= 12), "{line:?}");
-        assert!(line.iter().all(|key| MAJOR_SCALE.contains(&(key % 12))));
+        assert!(
+            line.iter()
+                .all(|key| Mode::Major.scale().contains(&(key % 12)))
+        );
     }
 
     #[test]
     fn stays_under_its_ceiling() {
         let chords = [(0, MAJOR), (7, SEVENTH)];
         for ceiling in 0..=127 {
-            match line(&over(&chords, 3, ceiling), (0, false)) {
+            match line(&over(&chords, 3, ceiling), C_MAJOR) {
                 Some(line) => assert!(line.iter().all(|&key| key <= ceiling)),
                 None => assert!(ceiling < 36, "{ceiling}"),
             }

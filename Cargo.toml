@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/chiff",
     "crates/chiff-organ",
+    "crates/chiff-score",
     "crates/chiff-c",
     "crates/chiff-check",
     "crates/chiff-tune",

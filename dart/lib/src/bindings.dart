@@ -305,3 +305,21 @@ external int chiff_mixer_sample_rate(Pointer<NativeMixer> mixer);
 
 @Native<Void Function(Pointer<NativeMixer>)>()
 external void chiff_mixer_free(Pointer<NativeMixer> mixer);
+
+@Native<
+  Int Function(
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    Pointer<Pointer<Utf8>>,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_score_left_hand(
+  Pointer<Utf8> json,
+  Pointer<Utf8> leftHand,
+  Pointer<Pointer<Utf8>> out,
+  Pointer<ChiffErrorPlace> place,
+);
+
+@Native<Void Function(Pointer<Utf8>)>()
+external void chiff_score_free(Pointer<Utf8> notes);

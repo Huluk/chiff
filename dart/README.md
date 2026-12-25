@@ -52,6 +52,10 @@ long sounds in an isolate of their own (`Isolate.run`).
   ([rubato](../doc/planner.md#rubato)); give it to every track that shares
   its beat. `at(time)` is when something written at `time` is played. How
   loud and how strongly notes are played is the track's `expression`.
+- `scoreLeftHand(track, leftHand)`: the notes of a left hand written under the
+  melody of a track, as event maps to add to one
+  ([the score](../doc/c-interface.md#the-score)); `leftHand` holds the `bars`
+  and what is known of the `figure`, the `key` and the `chords`.
 - `ChiffTimeline.estimate()`: about how loud a piece is before it is
   rendered, `TrackPlan.loudness` for one track of a plan;
   `ChiffTimeline.measure()` tells it exactly once rendered
