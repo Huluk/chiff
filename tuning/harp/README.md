@@ -33,6 +33,31 @@ cargo run -p tune-harp --release -- play out.wav folk 60:1500 48+55+64:3000
 cargo run -p tune-harp --release -- chiff folk
 ```
 
+## Release
+
+How fast a stopped string falls (`STOPPED` in `crates/chiff/src/instrument/harp/mod.rs`)
+was measured with a throwaway script, not by this recipe, on the 35 recordings
+of [HARPSET](https://doi.org/10.5281/zenodo.18282225) (CC BY 4.0), one harp:
+
+- partials 1 to 8 of each pitch in the score, A4 at 442 Hz, each through a 30 ms
+  Hann window;
+- a stop is a fall of at least 15 dB from a steady level (within 5 dB over the
+  80 ms before) that stays down for 60 ms; a partial two pitches share counts once;
+- its time to 1/e comes from the time between 3 and 15 dB down, corrected for what
+  the window adds.
+
+| Hz | partials | time to 1/e, ms: 10, 25, 50, 75, 90 % |
+|---|---|---|
+| 131 to 200 | 22 | 9, 12, 27, 43, 68 |
+| 200 to 400 | 66 | 7, 14, 22, 35, 49 |
+| 400 to 800 | 139 | 12, 17, 28, 38, 47 |
+| 800 to 1600 | 245 | 12, 17, 28, 38, 44 |
+| 1600 to 4205 | 184 | 9, 22, 34, 39, 43 |
+| all | 656 | 11, 17, 29, 38, 45 |
+
+The spread is the player's: quick where a string is plucked again, slower at the
+end of a piece.
+
 ## Method
 
 - `chiff_tune::measure::plucked` takes each note's partials. Their levels 0.06,

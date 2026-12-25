@@ -42,6 +42,21 @@ Rolls can be long, so leave room for the roll in the chord's length: a
 chord too short for it is [`InvalidSpread`](../errors.md#invalidspread).
 `Chord::natural_offsets` gives the starts.
 
+## Release
+
+`Sound::Release` is what sounds of a note or a chord let go: the hand stops the
+strings, which fall by 20 dB within about 65 ms, all pitches and partials alike,
+and the folk harp's body rings out. A chord's strings are stopped at once; one not
+yet plucked by then stays silent. In a track with `NoteEnd::Release` each note is
+stopped at its written end, so write a string that is to ring on as long as it
+rings. Left hands made up by [`improvise_left_hand`](../planner.md#left-hand) in
+`Broken` are written so.
+
+Both harps share the time, 28 ms to 1/e. It is measured on one harp, from C3 up;
+lower strings, longer and heavier, are assumed to stop as fast. Left out: the
+touch of the hand, and the faint sound that stays in the recordings some 20 dB
+down, from the room and the strings still open.
+
 ## Accents
 
 The accented string and every string of the same pitch are plucked
@@ -54,6 +69,9 @@ unevenness is fixed by place, and the rustle of its strings depends on
 the pitch alone.
 
 ## Fitted to
+
+How strings are stopped is measured for both harps on 656 partials in the
+recordings of HARPSET (Lucía Mena García, 2026, CC BY 4.0).
 
 The strings' decays, losses, softening, strike points and inharmonicity
 and the fingertip's release are fitted to the concert harp of the

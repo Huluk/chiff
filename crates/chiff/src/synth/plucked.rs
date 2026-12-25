@@ -5,10 +5,12 @@ use core::f64::consts::PI;
 use super::additive::finish_tone;
 use super::curve::{Curve, curve_at};
 use super::filters::{butterworth, filter_in_place};
+use super::let_go::{Level, damping};
 use super::modal_string::{Body, Hill, ModalString, Modes, keeps_first_partial, retune};
-use super::{double_rate, render_rate, rise, white_noise};
+use super::{TAPS, double_rate, render_rate, rise, white_noise};
 use crate::math;
 use crate::random::{seed_for, seed_of};
+use crate::renderer::Scratch;
 use crate::signal::{from_db, rms_of};
 use crate::time::{Micros, samples_for};
 
@@ -110,9 +112,60 @@ pub(crate) fn synthesize_plucked_seeded(
     seed: u64,
     out: &mut Vec<f32>,
 ) {
+    let count = samples_for(duration, render_rate(sample_rate)) as usize;
+    let mut sound = sound(strings, sample_rate, model, count, None, seed);
+    finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+}
+
+/// The gains [`synthesize_plucked`] and then note loudness set the tone of
+/// `strings`, `duration` long, to its level by.
+pub(crate) fn plucked_level(
+    strings: &[PluckedNote],
+    sample_rate: u32,
+    model: &PluckedModel,
+    duration: Micros,
+    scratch: &mut Scratch,
+) -> Level {
+    let count = samples_for(duration, render_rate(sample_rate)) as usize;
+    let sound = sound(strings, sample_rate, model, count, None, 0);
+    Level::of(sound, None, sample_rate, RELEASE, PEAK, scratch)
+}
+
+/// `count` samples of the tone [`synthesize_plucked`] gives `strings` from
+/// sample `held` on, before it is levelled, a hand laid on the strings there
+/// stopping them: they fall to 1/e every `stopped` s, and those not plucked by
+/// then stay silent. The body, where it has a [`Knock`], rings on.
+pub(crate) fn plucked_let_go(
+    strings: &[PluckedNote],
+    sample_rate: u32,
+    model: &PluckedModel,
+    held: usize,
+    count: usize,
+    stopped: f64,
+) -> Vec<f64> {
+    let times = (sample_rate / render_rate(sample_rate)) as usize;
+    // A little after `held`, where the interpolation to the full rate no
+    // longer reaches back before it.
+    let from = held.div_ceil(times) + TAPS;
+    let until = (held + count).div_ceil(times) + TAPS;
+    let stop = Some((from, stopped));
+    sound(strings, sample_rate, model, until, stop, 0)[held..held + count].to_vec()
+}
+
+/// The tone of [`synthesize_plucked_seeded`], `count` samples at the rate it
+/// is rendered at, before it fades and is levelled; the strings stopped from
+/// a sample there on, falling to 1/e within a time in s, where given.
+fn sound(
+    strings: &[PluckedNote],
+    sample_rate: u32,
+    model: &PluckedModel,
+    count: usize,
+    stop: Option<(usize, f64)>,
+    seed: u64,
+) -> Vec<f64> {
     let rate = render_rate(sample_rate);
     let body = Body::new(rate, model.body_lowest, model.body_highest, model.body_hill);
-    let mut bridge = vec![0.0; samples_for(duration, rate) as usize];
+    let mut bridge = vec![0.0; count];
     let mut wood = vec![
         0.0;
         if model.knock.is_some() {
@@ -129,6 +182,9 @@ pub(crate) fn synthesize_plucked_seeded(
         let dispersion = Dispersion::over(rate, model.scatter, 1.0 / string.frequency);
         let start = samples_for(string.start, rate) as usize;
         let slip = start + samples_for(finger.touch, rate) as usize;
+        if stop.is_some_and(|(from, _)| slip >= from) {
+            continue;
+        }
         ring(
             &modes,
             slip,
@@ -152,16 +208,23 @@ pub(crate) fn synthesize_plucked_seeded(
             knock.ring(level, rate, &mut wood[from..]);
         }
     }
+    if let Some((from, seconds)) = stop {
+        let falls = damping(seconds, rate);
+        let mut left = 1.0;
+        for value in bridge.iter_mut().skip(from) {
+            left *= falls;
+            *value *= left;
+        }
+    }
     body.radiate(&mut bridge);
     for (value, wood) in bridge.iter_mut().zip(&wood) {
         *value += wood;
     }
-    let mut sound = if rate == sample_rate {
+    if rate == sample_rate {
         bridge
     } else {
         double_rate(&bridge)
-    };
-    finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
+    }
 }
 
 /// Whether a string of `model` at `frequency` keeps a partial at

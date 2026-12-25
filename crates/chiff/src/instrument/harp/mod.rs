@@ -6,17 +6,20 @@ mod concert;
 mod folk;
 
 use crate::instrument::{Harp, HarpKind};
+use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, pitch_order};
 use crate::synth::curve::{Curve, duration_at};
+use crate::synth::let_go::Level;
 use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::plucked::{
-    FingerPluck, PluckedModel, PluckedNote, keeps_a_partial, synthesize_plucked,
+    FingerPluck, PluckedModel, PluckedNote, keeps_a_partial, plucked_let_go, plucked_level,
+    synthesize_plucked,
 };
 use crate::synth::render_rate;
-use crate::time::Micros;
+use crate::time::{Micros, samples_for};
 
 /// What tells the kinds of harp apart: its strings, and how long each takes
 /// in ms to slip off the fingertip.
@@ -66,6 +69,22 @@ pub(crate) fn render_note(
     render(&kind, &[string], length, rate, scratch, out)
 }
 
+/// Appends what sounds of [`render_note`]'s string from `held` on, a finger
+/// stopping it there; returns how many samples it appended.
+pub(crate) fn let_go(
+    harp: &Harp,
+    hz: f64,
+    held: Micros,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let kind = kind(harp);
+    let string = string(&kind, hz, Micros(0), 1.0);
+    let held = samples_for(held, rate) as usize;
+    stop(&kind, &[string], MIN_CLIP, held, rate, scratch, out)
+}
+
 /// Appends `chord`, checked, of `harp`'s strings, each starting at its
 /// offset in `starts`, to `out` at `rate`; the strings equal in pitch to the
 /// accented one, if any, plucked stronger. The strings sound in pitch order,
@@ -79,18 +98,40 @@ pub(crate) fn render_chord(
     out: &mut Vec<f32>,
 ) -> usize {
     let kind = kind(harp);
+    let strings = rolled(&kind, chord, starts);
+    render(&kind, &strings, chord.length, rate, scratch, out)
+}
+
+/// Appends what sounds of [`render_chord`]'s chord from sample `held` on, all
+/// strings stopped there; returns how many samples it appended.
+pub(crate) fn let_go_chord(
+    harp: &Harp,
+    chord: &Chord,
+    starts: &[Micros],
+    held: usize,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let kind = kind(harp);
+    let strings = rolled(&kind, chord, starts);
+    stop(&kind, &strings, chord.length, held, rate, scratch, out)
+}
+
+/// The strings of `chord`, from the lowest up, each starting at its offset in
+/// `starts`.
+fn rolled(kind: &Kind, chord: &Chord, starts: &[Micros]) -> Vec<PluckedNote> {
     let hz = &chord.hz;
-    let strings: Vec<PluckedNote> = pitch_order(hz)
+    pitch_order(hz)
         .into_iter()
         .map(|i| {
             let gain = match &chord.accent {
                 Some(accent) if hz[i] == hz[accent.index] => from_db(accent.boost_db),
                 _ => 1.0,
             };
-            string(&kind, hz[i], starts[i], gain)
+            string(kind, hz[i], starts[i], gain)
         })
-        .collect();
-    render(&kind, &strings, chord.length, rate, scratch, out)
+        .collect()
 }
 
 /// When each string at `hz` starts as a harpist rolls them in
@@ -131,6 +172,26 @@ fn render(
     out.len() - start
 }
 
+/// What [`render`] gives `strings` from sample `held` on, all stopped there,
+/// at the level it gives them over `length`.
+fn stop(
+    kind: &Kind,
+    strings: &[PluckedNote],
+    length: Micros,
+    held: usize,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let level = Level::held(scratch, |scratch| {
+        plucked_level(strings, rate, kind.strings, length, scratch)
+    });
+    let count = samples_for(RELEASE, rate) as usize;
+    let sound = plucked_let_go(strings, rate, kind.strings, held, count, STOPPED);
+    level.finish(&sound, samples_for(RELEASE_FADE, rate) as usize, out);
+    count
+}
+
 /// The string at `hz` plucked at `start` by a fingertip with `gain`: it
 /// slips off the finger over the `releases` of `kind`, after its touch rustles
 /// 30 dB below it, as the recordings rustle 25–30 dB below their loudest
@@ -148,6 +209,15 @@ fn string(kind: &Kind, hz: f64, start: Micros, gain: f64) -> PluckedNote {
     }
 }
 
+/// How long a string stopped by the hand takes to fall to 1/e, in s: the
+/// median of 656 partials stopped in the recordings of HARPSET, which differ
+/// little by pitch and by partial.
+const STOPPED: f64 = 0.028;
+
+/// How long a release sounds, and the fade at its end.
+pub(crate) const RELEASE: Micros = Micros(300_000);
+const RELEASE_FADE: Micros = Micros(100_000);
+
 /// Time from one string to the next as a harpist rolls a chord upwards. A
 /// guess: no recording of rolled chords was found to measure. A finger
 /// plucks each string, slower than a pick sweeps across a guitar's (7–13
@@ -161,8 +231,8 @@ const ROLL_UNEVENNESS: [i64; 8] = [0, 4, -3, 5, -2, 3, -4, 2];
 #[cfg(test)]
 mod tests {
     use crate::{
-        Accent, Chord, Direction, Error, Harp, HarpKind, Instrument, Micros, Note, Renderer, Sound,
-        Spread,
+        Accent, Chord, Direction, Error, Event, Harp, HarpKind, Instrument, Micros, Note, NoteEnd,
+        Pitch, Renderer, Session, Sound, Spread, Style, Track, TrackChord, TrackNote,
     };
 
     #[test]
@@ -257,6 +327,75 @@ mod tests {
         let (concert, folk) = (below(HarpKind::Concert), below(HarpKind::Folk));
         assert!(folk > 0.01 && folk < 0.2, "{folk}");
         assert!(concert < folk / 4.0, "{concert} {folk}");
+    }
+
+    /// A note and a chord let go go on from the very sample they are held to,
+    /// without a click, and fall as a stopped string does.
+    #[test]
+    fn lets_its_strings_go() {
+        let session = Session::new(48_000).unwrap();
+        let mixed = |track: &Track| {
+            let plan = session.plan(track).unwrap();
+            let mut renderer = session.renderer();
+            let mut out = vec![0.0f32; plan.samples() as usize];
+            for p in plan.placements() {
+                let clip = renderer.render_clip(&plan.clips()[p.clip]).unwrap().samples;
+                for j in 0..p.count {
+                    let left = p.count - 1 - j;
+                    let fading = if left < p.fade_out {
+                        crate::synth::rise(left as f64 / p.fade_out as f64)
+                    } else {
+                        1.0
+                    };
+                    out[p.at as usize + j] += (f64::from(clip[j]) * p.gain * fading) as f32;
+                }
+            }
+            (plan, out)
+        };
+        let bend = |s: &[f32]| {
+            let bends = s.windows(3).map(|s| (s[2] - 2.0 * s[1] + s[0]).abs());
+            bends.fold(0.0, f32::max)
+        };
+        for kind in [HarpKind::Concert, HarpKind::Folk] {
+            for (keys, length) in [
+                (&[36][..], 700),
+                (&[60], 40),
+                (&[60], 1500),
+                (&[88], 300),
+                (&[48, 55, 60, 64], 100),
+                (&[48, 55, 60, 64], 900),
+            ] {
+                let track = |ms: i64| {
+                    let harp = Instrument::Harp(Harp::default().kind(kind));
+                    let keys: Vec<Pitch> = keys.iter().map(|&key| Pitch::Key(key)).collect();
+                    let length = Micros(ms * 1000);
+                    let event = match keys[..] {
+                        [key] => Event::Note(TrackNote::new(key, Micros(0), length)),
+                        _ => {
+                            let chord = TrackChord::new(keys, Micros(0), length);
+                            Event::Chord(chord.spread(Spread::Offsets(
+                                [0, 20, 40, 80].map(|ms| Micros(ms * 1000)).to_vec(),
+                            )))
+                        }
+                    };
+                    Track::new(harp, Style::Single, vec![event])
+                };
+                let released = track(length).note_end(NoteEnd::Release);
+                let (plan, out) = mixed(&released);
+                let (_, held) = mixed(&track(length + 600));
+                assert_eq!(plan.placements().len(), 2, "{keys:?}");
+                let at = plan.placements()[1].at as usize;
+                assert_eq!(at as i64, 48 * length);
+                assert!(out[..at] == held[..at], "{kind:?} {keys:?} {length}");
+                let around = at - 480..at + 480;
+                assert!(bend(&out[around.clone()]) <= 1.3 * bend(&held[around]));
+                // Its strings are 20 dB down after some 65 ms.
+                let power = |s: &[f32]| s.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>();
+                let span = |ms: usize| at + 48 * ms..at + 48 * (ms + 30);
+                let fall = 10.0 * (power(&out[span(60)]) / power(&held[span(60)])).log10();
+                assert!((-32.0..-14.0).contains(&fall), "{kind:?} {keys:?} {fall}");
+            }
+        }
     }
 
     #[test]

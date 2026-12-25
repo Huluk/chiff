@@ -411,6 +411,14 @@ impl Renderer {
                         let rate = self.sample_rate;
                         Ok(alone.let_go(note.length, rate, &mut self.scratch, out))
                     }
+                    Instrument::Harp(ref instrument) => Ok(harp::let_go(
+                        instrument,
+                        note.hz,
+                        note.length,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    )),
                     Instrument::Piano(ref instrument) => {
                         let key = piano_key(instrument, note);
                         let rate = self.sample_rate;

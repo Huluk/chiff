@@ -15,6 +15,11 @@ Recordings and scores that values in chiff were fitted to.
   Versilian Community Sample Library, Versilian Studios LLC, CC0,
   <https://github.com/sgossner/VCSL>. The values were fitted to these
   recordings; the recordings themselves are not part of chiff.
+- Release of both harps (`crates/chiff/src/instrument/harp/mod.rs`): how fast
+  strings stopped by the hand fall, measured in chiff on the recordings of
+  HARPSET, Lucía Mena García (2026), CC BY 4.0,
+  <https://doi.org/10.5281/zenodo.18282225>. The recordings are not part of
+  chiff.
 - Flute (`crates/chiff/src/instrument/flute/`): the harmonics, attacks,
   delays of the overtones, vibrato, fast flutter and breath of the bass,
   alto and concert flute, fitted in Tontreffer to the University of Iowa
