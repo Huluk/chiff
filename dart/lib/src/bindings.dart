@@ -29,9 +29,6 @@ external int chiff_last_error(Pointer<Utf8> buf, int cap);
 @Native<Pointer<ChiffData> Function()>()
 external Pointer<ChiffData> chiff_organ_data();
 
-@Native<Uint32 Function(Pointer<Utf8>)>()
-external int chiff_revision(Pointer<Utf8> kind);
-
 @Native<Void Function(Pointer<ChiffSamples>)>()
 external void chiff_free(Pointer<ChiffSamples> samples);
 
@@ -127,6 +124,30 @@ final class NativeTimeline extends Opaque {}
 /// A play head on a piece (`ChiffMixer` in chiff.h).
 final class NativeMixer extends Opaque {}
 
+/// Where time is stretched (`ChiffRubato` in chiff.h).
+final class NativeRubato extends Opaque {}
+
+@Native<
+  Int Function(
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    Pointer<Pointer<NativeRubato>>,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_rubato_new(
+  Pointer<Utf8> json,
+  Pointer<Utf8> style,
+  Pointer<Pointer<NativeRubato>> out,
+  Pointer<ChiffErrorPlace> place,
+);
+
+@Native<Int64 Function(Pointer<NativeRubato>, Int64)>()
+external int chiff_rubato_at(Pointer<NativeRubato> rubato, int time);
+
+@Native<Void Function(Pointer<NativeRubato>)>()
+external void chiff_rubato_free(Pointer<NativeRubato> rubato);
+
 @Native<
   Int Function(Pointer<Float>, Size, Uint32, Pointer<Pointer<NativeAudio>>)
 >(isLeaf: true)
@@ -193,6 +214,7 @@ external int chiff_timeline_add_audio(
     Pointer<NativeTimeline>,
     Pointer<NativeSession>,
     Pointer<Utf8>,
+    Pointer<NativeRubato>,
     Int64,
     Double,
     Pointer<ChiffErrorPlace>,
@@ -202,6 +224,7 @@ external int chiff_timeline_add_track(
   Pointer<NativeTimeline> timeline,
   Pointer<NativeSession> session,
   Pointer<Utf8> json,
+  Pointer<NativeRubato> rubato,
   int at,
   double gainDb,
   Pointer<ChiffErrorPlace> place,
@@ -224,6 +247,9 @@ external int chiff_timeline_render_next(
 
 @Native<Uint64 Function(Pointer<NativeTimeline>, Uint64)>()
 external int chiff_timeline_ready(Pointer<NativeTimeline> timeline, int from);
+
+@Native<Double Function(Pointer<NativeTimeline>)>()
+external double chiff_timeline_estimate(Pointer<NativeTimeline> timeline);
 
 @Native<
   Bool Function(Pointer<NativeTimeline>, Pointer<Double>, Pointer<Double>)

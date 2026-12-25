@@ -5,7 +5,9 @@
 //! The rules are of the kind of the KTH rules for musical performance
 //! (Friberg, Bresin and Sundberg 2006: phrase arches, high notes louder),
 //! phrases found by the boundary strengths of Cambouropoulos (2001). The
-//! amounts are set by judgement, [`Manner`] by instrument. Long notes are not
+//! amounts are set by judgement, [`Manner`] by instrument; the voice's after
+//! the singers of the Choral Singing Dataset, version 3, and of Cantoría
+//! (`CREDITS.md`), about as theirs at a strength of 0.5. Long notes are not
 //! louder and a phrase played again is no echo: pianists do neither as a rule.
 //! No note is moved: that is `rubato.rs`, apart.
 
@@ -58,9 +60,9 @@ impl Manner {
     fn of(kind: InstrumentKind) -> Manner {
         match kind {
             InstrumentKind::Voice => Manner {
-                high: 2.0,
-                arch: (-0.5, 0.25, -0.75),
-                part_arch: (-1.25, 0.5, -1.0),
+                high: 5.0,
+                arch: (0.0, 0.0, -2.0),
+                part_arch: (0.0, 0.0, 0.0),
             },
             InstrumentKind::Flute => Manner {
                 high: 0.5,
@@ -402,9 +404,9 @@ fn emphasis(db: f64, own: f64) -> f64 {
 /// dynamics; on one with them it comes on top.
 ///
 /// `strength` is how much of it, from 0, the track as it is, to 1, plain to
-/// hear. At a half, a piano's high notes stand out about as much as pianists
-/// have them, the phrases more. More than 1 counts as 1, less than 0 and NaN
-/// as 0.
+/// hear. At a half, high notes stand out about as much as pianists have them on
+/// a piano and singers in a voice. More than 1 counts as 1, less than 0 and
+/// NaN as 0.
 ///
 /// It changes two fields of the notes and chords of a [`Style::Melody`] or
 /// a [`Style::Harmony`], and nothing else:
@@ -414,10 +416,10 @@ fn emphasis(db: f64, own: f64) -> f64 {
 ///   the louder it is; the lower hand swells with it and stays under it.
 ///   How much depends on the instrument: a singer's high notes are much
 ///   louder, a flutist's and a clarinettist's less so, a guitar's and a
-///   harp's no louder, and the phrases of these four start level and only
+///   harp's no louder, and the phrases of these five start level and only
 ///   fall away.
 ///   Of the planner's accents by weight little is left: pianists hardly
-///   have them. By −15 to 8 dB, on top of the event's own gain, at most
+///   have them. By −18 to 16 dB, on top of the event's own gain, at most
 ///   48 dB in all.
 /// - `emphasis`, only on an instrument that has one
 ///   ([`Capability::Emphasis`]): it follows that gain but for the

@@ -38,15 +38,6 @@ Float32List render(String request, int sampleRate, {bool organ = false}) {
   });
 }
 
-/// The revision of the model of the instrument named [kind] as in a
-/// request (`flute`, `plain_tone`), raised whenever its sound changes;
-/// 0 for a name of no instrument. Throws an [ArgumentError] for a NUL
-/// character in [kind].
-int revision(String kind) {
-  _checkNul(kind, 'kind');
-  return using((arena) => chiff_revision(kind.toNativeUtf8(allocator: arena)));
-}
-
 void _checkNul(String text, String name) {
   if (text.contains('\u0000')) {
     throw ArgumentError('holds a NUL character', name);

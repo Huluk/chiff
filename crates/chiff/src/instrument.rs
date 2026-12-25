@@ -2,6 +2,7 @@ use core::ops::RangeInclusive;
 
 use crate::pitch::Key;
 
+pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
 pub use voice::{Phone, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet};
 
@@ -179,13 +180,6 @@ pub enum HarpKind {
     /// body heard knocking as a string is plucked.
     Folk,
 }
-
-/// The harpsichord. No options yet. A note ends at its length, faded out
-/// over the last 80 ms of it. The seed varies the thud of key and jack;
-/// seed 0, the default, is Tontreffer's thud.
-#[non_exhaustive]
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Harpsichord {}
 
 /// The clarinet, its breath heard with it: by default a B♭ clarinet, a
 /// bass clarinet below D3; or the bass or the B♭ clarinet alone. A note
@@ -501,11 +495,11 @@ impl Instrument {
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
         InstrumentKind::PlainTone | InstrumentKind::Claves | InstrumentKind::Metronome => 1,
-        InstrumentKind::Piano
-        | InstrumentKind::Harp
-        | InstrumentKind::Harpsichord
-        | InstrumentKind::Organ => 2,
-        InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Guitar => 3,
+        InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 2,
+        InstrumentKind::Flute
+        | InstrumentKind::Clarinet
+        | InstrumentKind::Guitar
+        | InstrumentKind::Harpsichord => 3,
         InstrumentKind::Voice => 6,
     }
 }
@@ -573,11 +567,11 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::Piano
-                | InstrumentKind::Harp
-                | InstrumentKind::Harpsichord
-                | InstrumentKind::Organ => 2,
-                InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Guitar => 3,
+                InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 2,
+                InstrumentKind::Flute
+                | InstrumentKind::Clarinet
+                | InstrumentKind::Guitar
+                | InstrumentKind::Harpsichord => 3,
                 InstrumentKind::Voice => 6,
                 _ => 1,
             };

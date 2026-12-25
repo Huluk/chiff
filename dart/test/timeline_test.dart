@@ -140,9 +140,11 @@ void main() {
   test('estimates how loud a track is from its plan', () async {
     for (final (t, plan) in plans.tracks.indexed) {
       final alone = onDemand(only: [t], unlimited: true);
+      final estimate = alone.estimate();
       await alone.render();
       final measured = await alone.measure();
       expect(plan.loudness, closeTo(measured!.loudest, 2), reason: '$t');
+      expect(estimate, closeTo(measured.loudest, 2), reason: '$t');
       alone.dispose();
     }
   });

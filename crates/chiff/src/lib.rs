@@ -52,10 +52,10 @@ mod timeline;
 pub use error::{DataSet, Error};
 pub use instrument::{
     Capability, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, Instrument,
-    InstrumentKind, Metronome, Organ, OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind,
-    PianoPedal, PlainTone, Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel,
-    VowelFormants, VowelSet, revision,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Metronome, Organ,
+    OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
+    Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
     Bars, Clip, ClipId, Event, Figure, Glide, GoesOn, Hand, Lead, NoteEnd, Pitch, Placement, Plan,

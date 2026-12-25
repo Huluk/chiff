@@ -16,8 +16,6 @@ final samples = render(
   `Float32List` of their own; a refused request throws a
   `ChiffException` with chiff's code (`ChiffError`) and message.
   `organ: true` passes the organ's data, which an organ needs.
-- `revision(kind)`: the revision of an instrument's model, for keying
-  sounds a caller keeps.
 
 Each call blocks the isolate it runs in until the sound is rendered; run
 long sounds in an isolate of their own (`Isolate.run`).
@@ -37,7 +35,7 @@ long sounds in an isolate of their own (`Isolate.run`).
   bit for bit; `dart/test/plan_test.dart` checks it against
   `crates/chiff/fixtures/mix.txt` and a piece's Rust mix.
 - `ChiffTimeline(sampleRate, unlimited: false)`: a piece
-  ([the timeline](../doc/timeline.md)): `addTrack(session, track)`,
+  ([the timeline](../doc/timeline.md)): `addTrack(session, track, rubato:)`,
   `addPlan(plans, track, clips)` and `addAudio(audio)`, each `at` a
   `Duration` with a `gainDb`. Clips are `ChiffAudio`s of
   `Plans.renderAudio`, other audio `ChiffAudio(samples, sampleRate)`,
@@ -46,8 +44,14 @@ long sounds in an isolate of their own (`Isolate.run`).
   isolates, what is needed first from sample `from` on; call it again to
   go on from elsewhere. `ready(ahead)` completes once so much can be
   read. `ChiffTimeline.sharing(other)` takes the sounds `other` has.
-- `TrackPlan.loudness`: about how loud a track is, from its plan;
-  `ChiffTimeline.measure()` tells it of a whole piece once rendered
+- `ChiffRubato(track, strength: 0.5, slowEnding: true, melodyLead:)`: the
+  timing a player adds, from the track with the melody
+  ([rubato](../doc/planner.md#rubato)); give it to every track that shares
+  its beat. `at(time)` is when something written at `time` is played. How
+  loud and how strongly notes are played is the track's `expression`.
+- `ChiffTimeline.estimate()`: about how loud a piece is before it is
+  rendered, `TrackPlan.loudness` for one track of a plan;
+  `ChiffTimeline.measure()` tells it exactly once rendered
   ([how loud a piece is](../doc/timeline.md#how-loud-a-piece-is)).
 - `ChiffTimeline.mixer()`: a `ChiffMixer`: `fill(out)` writes the next
   samples into a `Float32List`, `seek(sample)` goes elsewhere

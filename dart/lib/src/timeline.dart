@@ -10,6 +10,7 @@ import 'package:ffi/ffi.dart';
 import 'bindings.dart';
 import 'plan.dart';
 import 'render.dart';
+import 'rubato.dart';
 
 /// Mono samples at their rate, held once by chiff and shared by every
 /// [ChiffTimeline] and [ChiffMixer] they sound in: a rendered clip
@@ -118,14 +119,16 @@ final class ChiffTimeline {
   }
 
   /// Adds [track], JSON as [ChiffSession.plan] takes it, planned under
-  /// [session] and not rendered yet, its 0 at [at], louder by [gainDb].
-  /// [session] may be disposed after. Throws a [ChiffException] if chiff
+  /// [session] and not rendered yet, its 0 at [at], louder by [gainDb],
+  /// played in [rubato] if given. [session] and [rubato] may be disposed
+  /// after. Throws a [ChiffException] if chiff
   /// refuses it, its [ChiffException.track] 0 for an error in the track;
   /// the timeline is then as it was. Nothing may be added while [render],
   /// [measure] or [peak] runs: a [StateError].
   void addTrack(
     ChiffSession session,
     Map<String, Object?> track, {
+    ChiffRubato? rubato,
     Duration at = Duration.zero,
     double gainDb = 0,
   }) => using((arena) {
@@ -134,6 +137,7 @@ final class ChiffTimeline {
       _unused,
       handleOfSession(session),
       jsonEncode(track).toNativeUtf8(allocator: arena),
+      rubato == null ? nullptr : handleOfRubato(rubato),
       at.inMicroseconds,
       gainDb,
       place,
@@ -235,8 +239,14 @@ final class ChiffTimeline {
     return false;
   }
 
+  /// About how loud the piece is, rendered or not: the loudness of its
+  /// loudest 400 ms in LUFS, within about 2 dB, negative infinity for
+  /// silence. Taken from the notes of all its tracks at once, and from
+  /// finished audio as it is.
+  double estimate() => chiff_timeline_estimate(_live);
+
   /// How loud the piece is, mixed whole in another isolate; null before all
-  /// of it is rendered, when [TrackPlan.loudness] estimates it.
+  /// of it is rendered, when [estimate] tells about how loud it is.
   Future<Loudness?> measure() =>
       _use((handle) => _measureInIsolate(handle.address));
 

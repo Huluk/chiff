@@ -49,7 +49,7 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_BOOST 15
 /* A flute's or a voice's vibrato not in 0..=1 (NaN included). */
 #define CHIFF_ERROR_INVALID_VIBRATO 16
-/* An organ drawing no stops. */
+/* An organ or a harpsichord drawing no stops. */
 #define CHIFF_ERROR_INVALID_REGISTRATION 17
 /* A voice's singer with a field outside the box the voice is tested
  * over. */
@@ -139,15 +139,6 @@ size_t chiff_last_error(char *buf, size_t cap);
  * CC BY-SA 4.0 (chiff-organ; see its CREDITS.md).
  */
 const ChiffData *chiff_organ_data(void);
-
-/*
- * The revision of the model of the instrument named kind as in a request
- * ("flute", "plain_tone"): raised whenever its sound changes, so that
- * sounds a caller keeps can be keyed by it. 0 if kind is NULL or names no
- * instrument, and for the organ in a build without the organ feature.
- * kind is NUL-terminated. Leaves the last error as it is.
- */
-uint32_t chiff_revision(const char *kind);
 
 /*
  * Frees the samples chiff_render put into samples and sets it to hold
@@ -255,6 +246,28 @@ typedef struct ChiffTimeline ChiffTimeline;
 /* A play head on a piece. */
 typedef struct ChiffMixer ChiffMixer;
 
+/* Where a player stretches time and makes up for it. */
+typedef struct ChiffRubato ChiffRubato;
+
+/*
+ * Makes a rubato into out from the notes of the track json describes (as
+ * chiff_plan takes it), the one with the melody, played as style says
+ * (JSON, doc/c-interface.md, "Rubato"; {"strength": 0.5} will do). Give it
+ * to every track that shares its beat (chiff_timeline_add_track). A track
+ * of no melody makes one that leaves every time as it is. Pass it to
+ * chiff_rubato_free once done. On failure out, where not NULL, holds NULL,
+ * and *place, where not NULL, tells where the error lies in the track.
+ */
+int chiff_rubato_new(const char *json, const char *style, ChiffRubato **out,
+                     ChiffErrorPlace *place);
+
+/* When what is written at time (microseconds) is played, for a cursor or
+ * for audio; time itself for NULL. */
+int64_t chiff_rubato_at(const ChiffRubato *rubato, int64_t time);
+
+/* Frees a rubato; nothing for NULL. Tracks added in it stay. */
+void chiff_rubato_free(ChiffRubato *rubato);
+
 /*
  * Copies the len floats at samples (may be NULL for 0), mono at
  * sample_rate, into out: pass it to chiff_audio_free once done. A sample
@@ -296,15 +309,16 @@ int chiff_timeline_sharing(const ChiffTimeline *other, ChiffTimeline **out);
 
 /*
  * Adds the track json describes (as chiff_plan takes it), its 0 at at
- * (microseconds, not below 0), louder by gain_db (at most 48). It is
- * planned under session, at the timeline's rate, and not rendered yet. On
- * failure the timeline is as it was, and *place, where not NULL, tells
- * where the error lies in the track, its track 0.
+ * (microseconds, not below 0), louder by gain_db (at most 48), played in
+ * rubato where not NULL. It is planned under session, at the timeline's
+ * rate, and not rendered yet. On failure the timeline is as it was, and
+ * *place, where not NULL, tells where the error lies in the track, its
+ * track 0.
  */
 int chiff_timeline_add_track(ChiffTimeline *timeline,
                              const ChiffSession *session, const char *json,
-                             int64_t at, double gain_db,
-                             ChiffErrorPlace *place);
+                             const ChiffRubato *rubato, int64_t at,
+                             double gain_db, ChiffErrorPlace *place);
 
 /*
  * Renders one sound of the added tracks: of those not rendered nor being
@@ -323,12 +337,20 @@ int chiff_timeline_render_next(const ChiffTimeline *timeline, uint64_t from,
 uint64_t chiff_timeline_ready(const ChiffTimeline *timeline, uint64_t from);
 
 /*
+ * About how loud the piece's loudest 400 ms are, in LUFS, rendered or not:
+ * within about 2 dB, from the notes of all its tracks at once, finished
+ * audio as it is. Negative infinity for silence and for NULL. Not in an
+ * audio callback.
+ */
+double chiff_timeline_estimate(const ChiffTimeline *timeline);
+
+/*
  * Gives the loudness of the piece's loudest 400 ms in LUFS (ITU-R
  * BS.1770) and its peak in dB, 0 at full scale, both negative infinity
  * for silence; either may be NULL. Returns false, and gives neither,
  * before all of it is rendered and for NULL. It mixes the whole piece: not
- * in an audio callback. Before it is rendered chiff_plan_loudness
- * estimates it.
+ * in an audio callback. Before it is rendered chiff_timeline_estimate
+ * tells about how loud it is.
  */
 bool chiff_timeline_measure(const ChiffTimeline *timeline, double *loudest,
                             double *peak);

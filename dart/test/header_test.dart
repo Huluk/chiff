@@ -35,6 +35,8 @@ const _types = {
   'ChiffAudio * *': 'Pointer<Pointer<NativeAudio>>',
   'ChiffTimeline *': 'Pointer<NativeTimeline>',
   'ChiffTimeline * *': 'Pointer<Pointer<NativeTimeline>>',
+  'ChiffRubato *': 'Pointer<NativeRubato>',
+  'ChiffRubato * *': 'Pointer<Pointer<NativeRubato>>',
   'ChiffMixer *': 'Pointer<NativeMixer>',
   'ChiffMixer * *': 'Pointer<Pointer<NativeMixer>>',
 };

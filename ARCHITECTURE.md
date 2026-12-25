@@ -18,6 +18,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
 | `tuning/harp` | the harp's recipe (`tune-harp`), its folk kind so far; never published | MIT ([README](tuning/harp/README.md)) |
 | `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
+| `tuning/harpsichord-stops` | the recipe of the harpsichord's stops (`tune-harpsichord-stops`); never published | MIT ([README](tuning/harpsichord-stops/README.md)) |
 | `tuning/upright` | the upright piano's recipe (`tune-upright`); never published | MIT ([README](tuning/upright/README.md)) |
 | `tuning/piano` | the piano's recipe (`tune-piano`), its release so far; never published | MIT ([README](tuning/piano/README.md)) |
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
@@ -82,10 +83,10 @@ feature `tuning`: off by default, unstable and outside semver.
 `crates/chiff-c/`:
 
 - `src/lib.rs`: `chiff_render`, `chiff_last_error`, `chiff_free`,
-  `chiff_organ_data`, `chiff_revision`; the error codes.
+  `chiff_organ_data`; the error codes.
 - `src/request.rs`: the JSON request read into a `Sound`.
-- `src/plans.rs`: sessions and plans; `src/timeline.rs`: audio, timelines
-  and mixers.
+- `src/plans.rs`: sessions and plans; `src/rubato.rs`: a rubato;
+  `src/timeline.rs`: audio, timelines and mixers.
 - `include/chiff.h`: the header, written by hand.
 
 ## Modules of `chiff-tune`

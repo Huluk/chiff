@@ -13,6 +13,7 @@ use crate::plans::{
     ChiffErrorPlace, ChiffPlans, ChiffSession, PlannedClip, UNKNOWN, place_of, text, unread,
 };
 use crate::request::track::parse_track;
+use crate::rubato::ChiffRubato;
 use crate::{
     CHIFF_ERROR_INVALID_CLIP, CHIFF_ERROR_INVALID_INDEX, CHIFF_ERROR_INVALID_SAMPLE_RATE,
     CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, code_of, fail, guarded,
@@ -63,7 +64,7 @@ fn null(name: &str) -> Failure {
 /// # Safety
 ///
 /// `out` is null or points to a `T *` writable during the call.
-unsafe fn make<T>(out: *mut *mut T, make: impl FnOnce() -> Result<T, Failure>) -> c_int {
+pub(crate) unsafe fn make<T>(out: *mut *mut T, make: impl FnOnce() -> Result<T, Failure>) -> c_int {
     if out.is_null() {
         return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
     }
@@ -185,12 +186,13 @@ pub unsafe extern "C" fn chiff_timeline_new(
 }
 
 /// Adds the track `json` describes, planned under `session` and not
-/// rendered yet, to `timeline`, its 0 at `at` µs, louder by `gain_db`.
+/// rendered yet, to `timeline`, played in `rubato` if not null, its 0 at
+/// `at` µs, louder by `gain_db`.
 ///
 /// # Safety
 ///
 /// - `timeline` is null or live, and no other call on it runs.
-/// - `session` is null or live.
+/// - `session` and `rubato` are null or live.
 /// - `json` is null or points to a NUL-terminated string that stays
 ///   unchanged during the call.
 /// - `place` is null or points to a writable `ChiffErrorPlace`.
@@ -199,6 +201,7 @@ pub unsafe extern "C" fn chiff_timeline_add_track(
     timeline: *mut ChiffTimeline,
     session: *const ChiffSession,
     json: *const c_char,
+    rubato: *const ChiffRubato,
     at: i64,
     gain_db: f64,
     place: *mut ChiffErrorPlace,
@@ -212,6 +215,11 @@ pub unsafe extern "C" fn chiff_timeline_add_track(
         // SAFETY: by the contract.
         let json = unsafe { text(json, "json") }?;
         let track = parse_track(json).map_err(|e| unread(Some(0), &e, &mut wrong))?;
+        // SAFETY: null or live, by the contract.
+        let track = match unsafe { rubato.as_ref() } {
+            Some(rubato) => rubato.0.apply(track),
+            None => track,
+        };
         let part = Part::track(&session.session, &track).map_err(|e| {
             wrong = ChiffErrorPlace {
                 track: 0,
@@ -372,6 +380,21 @@ pub unsafe extern "C" fn chiff_timeline_render_next(
 pub unsafe extern "C" fn chiff_timeline_ready(timeline: *const ChiffTimeline, from: u64) -> u64 {
     // SAFETY: by the contract above.
     unsafe { timeline.as_ref() }.map_or(0, |timeline| timeline.0.ready(from))
+}
+
+/// About how loud the loudest 400 ms are, in LUFS, rendered or not; negative
+/// infinity for silence and for null.
+///
+/// # Safety
+///
+/// `timeline` is null or live, and nothing is being added to it.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_timeline_estimate(timeline: *const ChiffTimeline) -> f64 {
+    // SAFETY: null or live, by the contract.
+    let Some(timeline) = (unsafe { timeline.as_ref() }) else {
+        return f64::NEG_INFINITY;
+    };
+    catch_unwind(AssertUnwindSafe(|| timeline.0.estimate())).unwrap_or(f64::NEG_INFINITY)
 }
 
 /// Gives the loudness of the loudest 400 ms in LUFS and the peak in dB;
@@ -856,6 +879,7 @@ mod tests {
                     timeline,
                     session,
                     track.as_ptr(),
+                    ptr::null(),
                     at,
                     gain,
                     &mut place,
@@ -876,6 +900,8 @@ mod tests {
             assert_eq!(chiff_timeline_ready(timeline, 0), 0);
             assert!(!chiff_timeline_measure(timeline, &mut loudest, &mut peak));
             assert_eq!((loudest, peak), (1.0, 1.0));
+            assert_eq!(chiff_timeline_estimate(timeline), want.estimate());
+            assert_eq!(chiff_timeline_estimate(ptr::null()), f64::NEG_INFINITY);
 
             let mut got = vec![0.0; whole.len()];
             let mut at = 0;
@@ -926,6 +952,7 @@ mod tests {
                     timeline,
                     session,
                     track.as_ptr(),
+                    ptr::null(),
                     at,
                     0.0,
                     &mut place,
@@ -954,6 +981,7 @@ mod tests {
                     timeline,
                     ptr::null(),
                     good.as_ptr(),
+                    ptr::null(),
                     0,
                     0.0,
                     ptr::null_mut()
