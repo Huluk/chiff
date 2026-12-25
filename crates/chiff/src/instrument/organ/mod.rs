@@ -353,9 +353,7 @@ pub(crate) fn render_note(
 ) -> usize {
     let frequency = hz;
     let rate_hz = f64::from(rate);
-    // parity: 4
     let note = seed_of(frequency);
-    // parity: 70
     let noted = seed_for(note, seed);
     let samples = samples_for(length, rate);
     let count = samples as usize;
@@ -398,7 +396,6 @@ pub(crate) fn render_note(
             (Voice::Flue(flue), _) => Box::new(pipes::flue_speech(flue, hz)),
             (Voice::Reed(_), None) => unreachable!("a reed has its onset"),
         };
-        // parity: 3
         wavers.push(smooth_noise(
             points,
             (rate_hz / step as f64).round() as u32,
@@ -526,7 +523,6 @@ fn tune(registration: Registration, key: f64, note: i64) -> Vec<Tuned> {
         for (index, rank) in stop.ranks().iter().enumerate() {
             let first = exact == (stop, index);
             let place = (8 * stop.index() + index) as i64;
-            // parity: 3
             let mut random = Random::new(seed_for(place, note));
             let off = if first {
                 0.0

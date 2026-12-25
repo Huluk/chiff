@@ -302,7 +302,6 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let points = total / step + 2;
     let measured_points = measured / step + 2;
     let control_rate = (f64::from(rate) / step as f64).round() as u32;
-    // parity: 45
     let control_sway: Option<Vec<f64>> = sway.as_ref().map(|sway| {
         (0..points)
             .map(|j| sway[(j * step).min(total - 1)])
@@ -329,7 +328,6 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             }
         })
         .collect();
-    // parity: 4
     let noted = seed_for(seed_of(frequency), tone.seed);
     let held = held_points(measured, rate, step);
     let pulses: Vec<Option<Vec<f64>>> = audible
@@ -445,7 +443,6 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         }
     }
     if tone.shimmer > 0.0 {
-        // parity: 100
         let cycles = smooth_noise(total, rate, seed_for(-3, tone.seed), frequency);
         for (i, value) in values.iter_mut().enumerate() {
             let unsteady = unsteady.as_ref().map_or(1.0, |unsteady| unsteady[i]);
@@ -504,7 +501,6 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         let mut faded_tone = if rate == sample_rate {
             tone_values
         } else {
-            // parity: 101
             double_rate(&tone_values)
         };
         faded(
@@ -543,7 +539,6 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         &measured_tone
     };
     let gain = if tone.at_note_loudness {
-        // parity: 43
         note_loudness_gain_of(heard, sample_rate, &mut Vec::new())
     } else {
         peak_gain(heard, tone.peak)
@@ -553,7 +548,6 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     } else {
         tone.peak
     };
-    // parity: 7
     scaled(&output, math::min(gain, peak_gain(&output, most)), out);
     if tone.reference.is_none() {
         *values = output;
@@ -613,7 +607,6 @@ impl Section {
 /// Smooth random values between −1 and 1 at `sample_rate`, heading for a
 /// new one about `rate` times a second.
 pub(crate) fn smooth_noise(length: usize, sample_rate: u32, seed: i64, rate: f64) -> Vec<f64> {
-    // parity: 3
     let mut random = Random::new(seed);
     let step = (f64::from(sample_rate) / rate).round() as usize;
     let curve: Vec<f64> = (0..step)
@@ -866,7 +859,6 @@ pub(crate) fn bloom_envelopes(
 /// `low` to `high` Hz, come latest: falling as a raised cosine over
 /// `below` octaves under them and `above` octaves over them.
 pub(crate) fn bloom_band(hz: f64, low: f64, high: f64, below: f64, above: f64) -> f64 {
-    // parity: 7
     let octaves = |from: f64, to: f64| math::ln(to / from) / core::f64::consts::LN_2;
     if hz < low {
         return rise((1.0 - octaves(hz, low) / below).clamp(0.0, 1.0));
@@ -1023,7 +1015,6 @@ fn flickered(
     let length = points + courses * spacing;
     let noise = band_noise(length, control_rate, seed, *low, *high, length);
     let mut offsets: Vec<usize> = (0..courses).map(|k| k * spacing).collect();
-    // parity: 3
     shuffle(&mut offsets, &mut Random::new(seed));
     let span = measured.min(points);
     let scale_at = |offset: usize| {
@@ -1126,7 +1117,6 @@ fn on_harmonics(
 /// interpolated in between, to `into`; those at or above Nyquist left
 /// out. `bend` shifts the frequency by that fraction per sample. As
 /// [`add_partials`], four samples side by side.
-// parity: 7
 fn add_quadrature_partials(
     into: &mut [f64],
     sample_rate: u32,
@@ -1251,7 +1241,6 @@ fn add_quadrature_partials(
 /// Sine and cosine of the fundamental's phase are taken once per sample,
 /// those of the harmonics follow by the recurrence sin((n+1)p) = 2 cos p
 /// sin(np) − sin((n−1)p); four samples side by side.
-// parity: 7
 #[allow(clippy::too_many_arguments)]
 fn add_partials(
     values: &mut [f64],
@@ -1425,7 +1414,6 @@ pub(crate) fn peak_gain(values: &[f64], peak: f64) -> f64 {
 }
 
 /// Appends `values` times `gain` to `out`.
-// parity: 5
 fn scaled(values: &[f64], gain: f64, out: &mut Vec<f32>) {
     out.extend(values.iter().map(|&v| (v * gain) as f32));
 }

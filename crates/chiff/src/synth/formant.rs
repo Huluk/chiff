@@ -19,7 +19,6 @@ pub(crate) fn formant_response(
     let (mut gain, mut phase) = (1.0, 0.0);
     for &Formant { hz: f, bandwidth } in formants {
         let (re, im) = (f * f - hz * hz, bandwidth * hz);
-        // parity: 7
         gain *= f * f / math::sqrt(re * re + im * im);
         phase -= math::atan2(im, re);
     }

@@ -122,7 +122,6 @@ pub(crate) fn synthesize_plucked_seeded(
         }
     ];
     for string in strings {
-        // parity: 4
         let noise_seed = seed_for(seed_of(string.frequency), seed as i64);
         let finger = string.excitation;
         let gain = finger.gain;
@@ -157,7 +156,6 @@ pub(crate) fn synthesize_plucked_seeded(
     for (value, wood) in bridge.iter_mut().zip(&wood) {
         *value += wood;
     }
-    // parity: 12
     let mut sound = if rate == sample_rate {
         bridge
     } else {
@@ -181,7 +179,6 @@ fn tuned_modes(frequency: f64, rate: u32, body: &Body, model: &PluckedModel) -> 
     let decay = curve_at(model.decays, frequency);
     let extra = math::max(0.0, curve_at(model.upper_losses, frequency) - 1.0 / decay);
     let ramp = model.loss_ramp;
-    // parity: 7
     let damping = |f: f64| {
         (extra + treble * math::max(0.0, f - model.treble_from) / 1000.0)
             * (1.0 - math::exp(-(f / frequency - 1.0) / ramp))
@@ -335,7 +332,6 @@ impl Dispersion {
     /// Delays the partials at `from` Hz about one `period` longer than
     /// those at four times that, with as few sections as that takes at
     /// `rate`.
-    // parity: 7
     fn over(rate: u32, from: f64, period: f64) -> Dispersion {
         let low = 2.0 * PI * from / f64::from(rate);
         let high = 4.0 * low;

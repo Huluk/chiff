@@ -27,7 +27,6 @@ use crate::time::{Micros, samples_for};
 /// string is tuned a little flat, so the highest pitch lies a little above
 /// that share of the rate.
 pub(crate) fn renders(hz: f64, rate: u32) -> bool {
-    // parity: 52
     hz >= 1.0 && {
         let first = string_hz(hz, &STRINGS[0], 0.0);
         keeps_first_partial(first, curve_at(STIFFNESS, first), rate)
@@ -199,7 +198,6 @@ impl Strings {
             bridge
         };
         let mut sound = soundboard.radiate(&rung(low, rate));
-        // parity: 12
         if rate != sample_rate {
             sound = double_rate(&sound);
         }
@@ -269,7 +267,6 @@ fn harpsichord_string<'a>(
         frequency: hz,
         length: 1.0,
         inharmonicity: curve_at(STIFFNESS, hz),
-        // parity: 9
         strike: pluck.pluck * math::max(1.0, math::sqrt(hz / 261.63)),
         decay: curve_at(DECAYS, hz),
         damping,
@@ -302,8 +299,6 @@ const ACROSS: f64 = 1.0 / 3.0;
 /// How far in Hz partials across the soundboard lie from those along it:
 /// 0.2 to 0.6 Hz either way, at random.
 fn across_shifts() -> [f64; BEATING] {
-    // parity: 3
-    // parity: 51
     let mut random = Random::new(2);
     core::array::from_fn(|_| {
         let sign = if random.next_bool() { 1.0 } else { -1.0 };
