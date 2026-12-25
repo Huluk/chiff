@@ -11,7 +11,8 @@ use crate::plan::track::{Event, Lead, Pitch, Style, Track, TrackNote};
 use crate::time::Micros;
 
 /// Notes played in the place of one ([`play_ornaments`]), of the note
-/// itself, the one above it and the one below it in the key of the track.
+/// itself, the one above it and the one below it in the scale given, or in the
+/// key of the track as heard.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Ornament {
@@ -68,21 +69,30 @@ const ADDED_DB: f64 = -3.0;
 /// are longer, up to 100 ms where the note leaves room. A given lead ([`Lead::Given`]) with the
 /// note leads over all of them.
 ///
-/// The notes above and below are a semitone or a tone away, whichever is
-/// heard more in the track, so they fit any mode; pass a part in another key
+/// The notes above and below are the next of `scale`, which says of each pitch
+/// class, from C to B, whether it belongs to the key; without one, or with
+/// one of no notes, they are a semitone or a tone away, whichever is
+/// heard more in the track, so they fit any mode. Pass a part in another key
 /// as a track of its own.
 ///
 /// Left as it is: an event that is not a note, a place there is none at, a
 /// note too short (under 135 ms for a cut, a strike and a roll, 210 ms for a
 /// trill and a mordent, 350 ms for a turn; longer on a voice and in a slow
-/// harmony) or with a start before 0, and a track of another style than a
+/// harmony; [`fits_ornament`] tells) or with a start before 0, and a track of another style than a
 /// melody or a harmony. Of two ornaments on one event, the first is played.
-pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
+pub fn play_ornaments(
+    track: Track,
+    ornaments: &[(usize, Ornament)],
+    scale: Option<[bool; 12]>,
+) -> Track {
     let mut track = track;
     let Some(speed) = Speed::of(&track) else {
         return track;
     };
-    let heard = heard(&track);
+    let neighbours = match scale {
+        Some(scale) if scale.contains(&true) => Neighbours::Scale(scale),
+        _ => Neighbours::Heard(heard(&track)),
+    };
     let by_time = accent::by_time(track.instrument.kind());
     let added = match track.instrument.kind() {
         InstrumentKind::Harp => 0.0,
@@ -101,12 +111,12 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
         };
         done[at] = true;
         let note = note.clone();
-        let mut higher = above(note.pitch, &heard);
+        let mut higher = neighbours.above(note.pitch);
         let cut = matches!(ornament, Ornament::Cut | Ornament::Roll);
         if cut && parts[0].step == Step::Above && sounds_before(&track, note.start, higher) {
-            higher = above(higher, &heard);
+            higher = neighbours.above(higher);
         }
-        let pitches = [below(note.pitch, &heard), note.pitch, higher];
+        let pitches = [neighbours.below(note.pitch), note.pitch, higher];
         let mut played = Vec::with_capacity(parts.len());
         let mut start = note.start;
         for (i, part) in parts.iter().enumerate() {
@@ -151,9 +161,19 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
     track
 }
 
+/// Whether [`play_ornaments`] plays `ornament` on the event of `track` at the
+/// place `at` in [`Track::events`]: a note, in a style that takes ornaments,
+/// long enough for it.
+pub fn fits_ornament(track: &Track, at: usize, ornament: Ornament) -> bool {
+    let (Some(speed), Some(Event::Note(note))) = (Speed::of(track), track.events.get(at)) else {
+        return false;
+    };
+    note.start.0 >= 0 && parts(ornament, note.length, speed).is_some()
+}
+
 /// How long the short notes are on a track.
 #[derive(Clone, Copy)]
-pub(crate) struct Speed {
+struct Speed {
     /// At least.
     grace: i64,
     shake: i64,
@@ -163,7 +183,7 @@ pub(crate) struct Speed {
 
 impl Speed {
     /// Of a melody or a harmony whose tempo factor the planner takes.
-    pub(crate) fn of(track: &Track) -> Option<Speed> {
+    fn of(track: &Track) -> Option<Speed> {
         let least = match track.style {
             Style::Melody => 0,
             Style::Harmony(_) if track.tempo_factor.is_finite() && track.tempo_factor > 0.0 => {
@@ -202,11 +222,6 @@ struct Part {
     length: Micros,
     /// Whether it is softer than the note.
     soft: bool,
-}
-
-/// Whether a note `length` long has room for `ornament`.
-pub(crate) fn has_room(ornament: Ornament, length: Micros, speed: Speed) -> bool {
-    parts(ornament, length, speed).is_some()
 }
 
 /// The notes of `ornament` on a note `length` long; none where it is too
@@ -316,24 +331,52 @@ fn fits(key: u8, heard: &[f64; 12]) -> f64 {
     heard[class] + 0.01 * (heard[(class + 5) % 12] + heard[(class + 7) % 12])
 }
 
-/// The note above, a tone where neither suits better.
-fn above(pitch: Pitch, heard: &[f64; 12]) -> Pitch {
-    let key = key_of(pitch);
-    if key > 125 {
-        return pitch;
-    }
-    let near = fits(key + 1, heard) > fits(key + 2, heard);
-    moved(pitch, if near { key + 1 } else { key + 2 })
+/// What tells the notes above and below another.
+enum Neighbours {
+    /// The pitch classes of a scale, at least one.
+    Scale([bool; 12]),
+    /// How long each pitch class sounds in the track.
+    Heard([f64; 12]),
 }
 
-/// The note below, a semitone where neither suits better.
-fn below(pitch: Pitch, heard: &[f64; 12]) -> Pitch {
-    let key = key_of(pitch);
-    if key < 2 {
-        return pitch;
+impl Neighbours {
+    /// The note above: the next of the scale, or as heard, a tone where
+    /// neither suits better.
+    fn above(&self, pitch: Pitch) -> Pitch {
+        let key = key_of(pitch);
+        match self {
+            Neighbours::Scale(scale) => {
+                let next = (key.saturating_add(1)..=127).find(|&key| belongs(key, scale));
+                next.map_or(pitch, |key| moved(pitch, key))
+            }
+            Neighbours::Heard(_) if key > 125 => pitch,
+            Neighbours::Heard(heard) => {
+                let near = fits(key + 1, heard) > fits(key + 2, heard);
+                moved(pitch, if near { key + 1 } else { key + 2 })
+            }
+        }
     }
-    let far = fits(key - 2, heard) > fits(key - 1, heard);
-    moved(pitch, if far { key - 2 } else { key - 1 })
+
+    /// The note below: the next of the scale, or as heard, a semitone where
+    /// neither suits better.
+    fn below(&self, pitch: Pitch) -> Pitch {
+        let key = key_of(pitch);
+        match self {
+            Neighbours::Scale(scale) => {
+                let next = (0..key).rev().find(|&key| belongs(key, scale));
+                next.map_or(pitch, |key| moved(pitch, key))
+            }
+            Neighbours::Heard(_) if key < 2 => pitch,
+            Neighbours::Heard(heard) => {
+                let far = fits(key - 2, heard) > fits(key - 1, heard);
+                moved(pitch, if far { key - 2 } else { key - 1 })
+            }
+        }
+    }
+}
+
+fn belongs(key: u8, scale: &[bool; 12]) -> bool {
+    scale[usize::from(key % 12)]
 }
 
 fn moved(pitch: Pitch, key: u8) -> Pitch {
@@ -344,14 +387,27 @@ fn moved(pitch: Pitch, key: u8) -> Pitch {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
+mod tests {
+    use super::{play_ornaments as play_in, *};
     use crate::Session;
     use crate::instrument::{Harp, HarpKind, Harpsichord, Instrument, Piano};
     use crate::plan::track::NoteEnd;
 
+    fn above(pitch: Pitch, heard: &[f64; 12]) -> Pitch {
+        Neighbours::Heard(*heard).above(pitch)
+    }
+
+    fn below(pitch: Pitch, heard: &[f64; 12]) -> Pitch {
+        Neighbours::Heard(*heard).below(pitch)
+    }
+
+    /// In no given scale.
+    fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
+        play_in(track, ornaments, None)
+    }
+
     /// Notes of `keys` (0: a rest) and lengths in eighths of `eighth` µs.
-    pub(crate) fn melody(instrument: Instrument, eighth: i64, notes: &[(u8, i64)]) -> Track {
+    fn melody(instrument: Instrument, eighth: i64, notes: &[(u8, i64)]) -> Track {
         let mut at = 0;
         let mut events = Vec::new();
         for &(key, eighths) in notes {
@@ -364,24 +420,12 @@ pub(crate) mod tests {
         Track::new(instrument, Style::Melody, events)
     }
 
-    /// The first half of The Irish Washerwoman, in G, without its upbeat.
-    pub(crate) fn jig() -> Vec<(u8, i64)> {
-        [
-            71, 67, 67, 62, 67, 67, 71, 67, 71, 74, 72, 71, 72, 69, 69, 64, 69, 69, 72, 69, 72, 76,
-            74, 72, 71, 67, 67, 62, 67, 67, 71, 67, 71, 74, 72, 71, 72, 71, 72, 69, 74, 72,
-        ]
-        .into_iter()
-        .map(|key| (key, 1))
-        .chain([(71, 1), (67, 1), (67, 1), (67, 3)])
-        .collect()
-    }
-
     /// Its short notes have one length.
-    pub(crate) fn piano() -> Instrument {
+    fn piano() -> Instrument {
         Instrument::Piano(Piano::default())
     }
 
-    pub(crate) fn harp() -> Instrument {
+    fn harp() -> Instrument {
         Instrument::Harp(Harp::default().kind(HarpKind::Folk))
     }
 
@@ -601,5 +645,82 @@ pub(crate) mod tests {
         assert_eq!(lead.len(), 3);
         assert_eq!(lead[1], (Micros(45_000), Pitch::Key(64)));
         assert!(matches!(lead[2], (Micros(0), Pitch::Key(65 | 66))));
+    }
+
+    /// The notes above and below are the next of the scale given, whatever is
+    /// heard, over a gap too; a scale of no notes is none.
+    #[test]
+    fn plays_in_the_scale_given() {
+        let scale: Vec<_> = [60, 62, 64, 65, 67, 69, 71, 72].map(|key| (key, 1)).into();
+        let track = melody(piano(), 400_000, &scale);
+        let classes = |classes: &[usize]| {
+            let mut scale = [false; 12];
+            classes.iter().for_each(|&class| scale[class] = true);
+            Some(scale)
+        };
+        let turn = |at: usize, scale| {
+            let played = play_in(track.clone(), &[(at, Ornament::Turn)], scale);
+            let from = 400 * at as i64;
+            let within = notes(&played)
+                .into_iter()
+                .filter(|n| (from..from + 400).contains(&n.1));
+            within.map(|n| n.0).collect::<Vec<_>>()
+        };
+        assert_eq!(turn(4, None), [69, 67, 65, 67]);
+        assert_eq!(turn(4, Some([false; 12])), turn(4, None));
+        // G in C minor, and of the pentatonic scale D E G A B.
+        assert_eq!(turn(4, classes(&[0, 2, 3, 5, 7, 8, 10])), [68, 67, 65, 67]);
+        assert_eq!(turn(4, classes(&[2, 4, 7, 9, 11])), [69, 67, 64, 67]);
+        // F sharp's own neighbours, itself not of the scale.
+        assert_eq!(turn(3, classes(&[4, 6])), [66, 65, 64, 65]);
+        // At the ends of the keys there is none beyond.
+        let ends = melody(piano(), 400_000, &[(0, 1), (127, 1), (1, 1)]);
+        for at in 0..2 {
+            let played = play_in(ends.clone(), &[(at, Ornament::Turn)], classes(&[7]));
+            assert!(notes(&played).iter().all(|n| n.0 <= 127));
+        }
+        // A cut after its very note above takes the next of the scale.
+        let falling = melody(piano(), 400_000, &[(69, 1), (67, 1)]);
+        let played = play_in(falling, &[(1, Ornament::Cut)], classes(&[0, 7, 9]));
+        assert!(notes(&played).iter().any(|n| n.0 == 72));
+    }
+
+    /// It is played exactly where it fits.
+    #[test]
+    fn tells_where_an_ornament_fits() {
+        let mut tracks = Vec::new();
+        for instrument in [piano(), harp()] {
+            let lengths = [(60, 1), (62, 2), (64, 3), (65, 5), (67, 8), (69, 12)];
+            let track = melody(instrument, 45_000, &lengths);
+            let mut slow = track.clone();
+            slow.style = Style::Harmony(Lead::Highest);
+            slow.tempo_factor = 0.3;
+            let mut single = track.clone();
+            single.style = Style::Single;
+            let mut early = track.clone();
+            if let Event::Note(note) = &mut early.events[5] {
+                note.start = Micros(-1);
+            }
+            tracks.extend([track, slow, single, early]);
+        }
+        let mut fitting = 0;
+        for track in tracks {
+            for ornament in [
+                Ornament::Trill,
+                Ornament::Mordent,
+                Ornament::Turn,
+                Ornament::Cut,
+                Ornament::Strike,
+                Ornament::Roll,
+            ] {
+                for at in 0..=track.events.len() {
+                    let played = play_ornaments(track.clone(), &[(at, ornament)]);
+                    let fits = fits_ornament(&track, at, ornament);
+                    assert_eq!(fits, played != track, "{ornament:?} {at}");
+                    fitting += usize::from(fits);
+                }
+            }
+        }
+        assert!(fitting > 30);
     }
 }

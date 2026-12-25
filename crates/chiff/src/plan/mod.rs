@@ -28,7 +28,7 @@ use core::ops::Range;
 pub use clip::{Clip, ClipId};
 pub(crate) use clip::{held_samples, level_key};
 pub use hands::split_hands;
-pub use ornaments::{Ornament, play_ornaments};
+pub use ornaments::{Ornament, fits_ornament, play_ornaments};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub(crate) use release::shortest_of;
 pub(crate) use rules::{MIN_CLIP, check_gain, coda};

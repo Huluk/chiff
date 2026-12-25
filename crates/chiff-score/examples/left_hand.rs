@@ -13,10 +13,9 @@ use std::sync::Arc;
 
 use chiff::{
     Event, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
-    Session, Style, Timeline, Track, TrackNote,
-    improvise::{self, Bars},
+    Session, Style, Timeline, Track, TrackNote, improvise,
 };
-use chiff_score::{Figure, Harmony, left_hand};
+use chiff_score::{Bars, Figure, Harmony, left_hand};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 

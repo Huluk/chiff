@@ -1,8 +1,8 @@
 //! A left hand to write under a track, read from JSON, in the shape
 //! doc/c-interface.md gives ("The score"), by the rules of the request.
 
-use chiff::{Micros, Track, improvise::Bars};
-use chiff_score::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
+use chiff::{Micros, Track};
+use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
 use serde::Deserialize;
 use serde::de::{Deserializer, Error, Unexpected};
 

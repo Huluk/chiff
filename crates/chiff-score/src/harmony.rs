@@ -16,6 +16,30 @@ impl Key {
     pub fn new(tonic: u8, mode: Mode) -> Key {
         Key { tonic, mode }
     }
+
+    /// Whether each pitch class, from C to B, belongs to the key, as
+    /// [`chiff::play_ornaments`] takes it. Minor has its minor seventh alone:
+    /// for a piece that goes by the leading note, set that instead.
+    pub fn scale(self) -> [bool; 12] {
+        let steps: [u8; 7] = match self.mode {
+            Mode::Major => [0, 2, 4, 5, 7, 9, 11],
+            Mode::Minor => [0, 2, 3, 5, 7, 8, 10],
+            Mode::Dorian => [0, 2, 3, 5, 7, 9, 10],
+            Mode::Mixolydian => [0, 2, 4, 5, 7, 9, 10],
+        };
+        let mut scale = [false; 12];
+        for step in steps {
+            scale[usize::from((self.tonic % 12 + step) % 12)] = true;
+        }
+        scale
+    }
+
+    /// Whether a bass in the key takes `class`, a pitch class, without paying
+    /// for it: a note of [`Key::scale`], in minor the major seventh too.
+    pub(crate) fn has_in_bass(self, class: u8) -> bool {
+        let leading = self.mode == Mode::Minor && class == (self.tonic % 12 + 11) % 12;
+        leading || self.scale()[usize::from(class)]
+    }
 }
 
 /// The mode of a [`Key`].
@@ -28,19 +52,6 @@ pub enum Mode {
     Dorian,
     /// Major with a minor seventh.
     Mixolydian,
-}
-
-impl Mode {
-    /// The notes of its scale above the tonic, in semitones; minor has both
-    /// its sevenths.
-    pub(crate) fn scale(self) -> &'static [u8] {
-        match self {
-            Mode::Major => &[0, 2, 4, 5, 7, 9, 11],
-            Mode::Minor => &[0, 2, 3, 5, 7, 8, 10, 11],
-            Mode::Dorian => &[0, 2, 3, 5, 7, 9, 10],
-            Mode::Mixolydian => &[0, 2, 4, 5, 7, 9, 10],
-        }
-    }
 }
 
 /// A chord: its root and its kind.
@@ -130,5 +141,31 @@ impl Harmony {
             chords: Some(chords),
             ..self
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn has_the_scale_of_each_mode() {
+        let of = |tonic, mode| {
+            let scale = Key::new(tonic, mode).scale();
+            (0..12).filter(|&i| scale[i]).collect::<Vec<_>>()
+        };
+        // All of the white keys.
+        for (tonic, mode) in [
+            (0, Mode::Major),
+            (9, Mode::Minor),
+            (2, Mode::Dorian),
+            (7, Mode::Mixolydian),
+        ] {
+            assert_eq!(of(tonic, mode), [0, 2, 4, 5, 7, 9, 11]);
+            assert_eq!(of(tonic + 240, mode), of(tonic, mode));
+        }
+        assert_eq!(of(7, Mode::Major), [0, 2, 4, 6, 7, 9, 11]);
+        let minor = Key::new(9, Mode::Minor);
+        assert!(minor.has_in_bass(8) && minor.has_in_bass(7) && !minor.has_in_bass(6));
     }
 }

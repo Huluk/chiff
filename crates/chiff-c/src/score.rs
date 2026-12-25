@@ -140,8 +140,8 @@ impl NoteOut {
 mod tests {
     use std::ffi::CStr;
 
-    use chiff::{Micros, Track, improvise::Bars};
-    use chiff_score::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
+    use chiff::{Micros, Track};
+    use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
     use serde_json::{Value, json};
 
     use super::*;

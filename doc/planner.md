@@ -746,16 +746,17 @@ times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 
 ### Ornaments
 
-`play_ornaments(track, &ornaments)` plays ornaments on notes of a melody or a
-harmony, each given with its event's place in the track.
-`improvise::ornaments(&track, &bars, style, amount)` returns such a list of its
-own, which a caller can also change or print as signs:
+`play_ornaments(track, &signs, scale)` plays ornaments on notes of a melody or a
+harmony, each given with its event's place in the track; `fits_ornament(&track,
+at, ornament)` tells whether it can.
+`ornaments(&track, &bars, style, amount)` of the package `chiff-score` returns
+such a list of its own, which a caller can also change or print as signs:
 
 ```rust
 let rubato = improvise::rubato(&track, 0.5);
 let style = OrnamentStyle::usual(&track.instrument);
-let ornaments = improvise::ornaments(&track, &bars, style, 0.5);
-let track = play_ornaments(improvise::expression(track, 0.5), &ornaments);
+let signs = ornaments(&track, &bars, style, 0.5);
+let track = play_ornaments(improvise::expression(track, 0.5), &signs, None);
 let plan = session.plan(&rubato.apply(track))?;
 ```
 
@@ -786,13 +787,16 @@ timed to check these round values, not fitted. The notes added are 3 dB
 softer, but for the first of a trill and a turn. On the harp they are as loud
 as the note: in the same demonstrations the short notes lie mostly between 6
 dB below the last of their ornament and 4 dB above it, the median even with
-it, that of the quickest 3 dB above. The note above or below is a semitone or
+it, that of the quickest 3 dB above. The note above or below is the next of
+the `scale`, which says of each of the twelve pitch classes, from C to B, whether
+it belongs; `Key::scale` of `chiff-score` gives that of a key, in minor with the
+minor seventh alone. Without a scale it is a semitone or
 a tone away, whichever the track sounds more, so it fits any mode; for a note
 the tune leaves out its fifths decide. A cut on a note that the melody steps
 down to takes the next higher instead, as the note above has just sounded. An
 ornament that finds its note too short leaves it as it is.
 
-`improvise::ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
+`ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row, each drawn from the track's seed, the note's start and its pitch, so a
 repeat of a tune is ornamented a little differently.
 
