@@ -19,6 +19,9 @@ const AHEAD: usize = ATTACK + 2;
 /// Cells mixed at once.
 pub(super) const BLOCK: usize = 16;
 
+/// Cells before and after a sample's own that are mixed for it.
+pub(super) const REACH: (usize, usize) = (RELEASE + 1, AHEAD + BLOCK);
+
 #[derive(Clone)]
 pub(super) struct Limiter {
     /// Samples in a cell.

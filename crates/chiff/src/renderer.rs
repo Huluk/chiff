@@ -1,13 +1,16 @@
 use core::fmt;
+use std::sync::Arc;
 
 use crate::error::DataSet;
 use crate::error::Error;
-use crate::instrument::{Capability, Flute, Guitar, Instrument, OrganTouch};
+use crate::instrument::{Capability, Flute, Guitar, Harpsichord, Instrument, OrganTouch, Piano};
 use crate::instrument::{
     OrganStops, clarinet, claves, flute, guitar, harp, harpsichord, metronome, organ, piano,
     plain_tone, voice,
 };
+use crate::plan::{MIN_CLIP, level_key};
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step, Strength};
+use crate::synth::let_go::{Level, Levels};
 use crate::time::Micros;
 
 /// Measured data from data packages, compiled into them, so `'static`.
@@ -53,12 +56,16 @@ pub struct Renderer {
     sample_rate: u32,
     data: Data,
     scratch: Scratch,
+    levels: Option<Arc<Levels>>,
 }
 
 /// The work buffers of a [`Renderer`].
 #[derive(Default)]
 pub(crate) struct Scratch {
     pub(crate) values: Vec<f64>,
+    /// The level of the note rendered last; before a release, that of its
+    /// note, where known.
+    pub(crate) level: Option<Level>,
 }
 
 impl Clone for Renderer {
@@ -67,6 +74,7 @@ impl Clone for Renderer {
             sample_rate: self.sample_rate,
             data: self.data.clone(),
             scratch: Scratch::default(),
+            levels: self.levels.clone(),
         }
     }
 }
@@ -97,6 +105,7 @@ impl Renderer {
             sample_rate,
             data: Data::default(),
             scratch: Scratch::default(),
+            levels: None,
         })
     }
 
@@ -104,8 +113,36 @@ impl Renderer {
         Renderer { data, ..self }
     }
 
+    /// Takes the levels of releases from `levels` where they are there,
+    /// and keeps there those it finds: the samples are the same.
+    pub(crate) fn with_levels(self, levels: Arc<Levels>) -> Renderer {
+        Renderer {
+            levels: Some(levels),
+            ..self
+        }
+    }
+
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// What `render` gives, the level of `sound` in the scratch before
+    /// where known, and kept after.
+    pub(crate) fn levelled<T>(
+        &mut self,
+        sound: &Sound,
+        render: impl FnOnce(&mut Renderer) -> T,
+    ) -> T {
+        let known = self
+            .levels
+            .clone()
+            .map(|levels| (level_key(sound, self.sample_rate), levels));
+        self.scratch.level = known.as_ref().and_then(|(key, levels)| levels.get(key));
+        let rendered = render(self);
+        if let (Some((key, levels)), Some(level)) = (known, self.scratch.level.take()) {
+            levels.keep(key, level);
+        }
+        rendered
     }
 
     pub(crate) fn scratch(&mut self) -> &mut Scratch {
@@ -175,6 +212,23 @@ impl Renderer {
     /// Appends the sound to `out`; returns how many samples it appended.
     /// On error, `out` is as before.
     pub fn render_into(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
+        let levelled = match sound {
+            Sound::Release(_) => true,
+            // Shorter, its level is its own.
+            Sound::Note(note) => {
+                note.length >= MIN_CLIP && note.instrument.supports(Capability::Release)
+            }
+            Sound::Chord(chord) => chord.instrument.supports(Capability::Release),
+            _ => false,
+        };
+        if levelled {
+            self.levelled(sound, |renderer| renderer.render_sound(sound, out))
+        } else {
+            self.render_sound(sound, out)
+        }
+    }
+
+    fn render_sound(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
         match sound {
             Sound::Note(note) => match note.instrument {
                 Instrument::PlainTone(_) => {
@@ -187,20 +241,15 @@ impl Renderer {
                         out,
                     ))
                 }
-                Instrument::Piano(_) => {
+                Instrument::Piano(ref instrument) => {
                     self.check_note(note)?;
-                    Ok(piano::render_note(
-                        note.hz,
-                        note.length,
-                        note.seed,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
+                    let key = piano_key(instrument, note);
+                    Ok(key.render(note.length, self.sample_rate, &mut self.scratch, out))
                 }
-                Instrument::Harp(_) => {
+                Instrument::Harp(ref instrument) => {
                     self.check_note(note)?;
                     Ok(harp::render_note(
+                        instrument,
                         note.hz,
                         note.length,
                         self.sample_rate,
@@ -216,9 +265,11 @@ impl Renderer {
                     let alone = guitar_note(instrument, note);
                     Ok(alone.render(note.length, self.sample_rate, &mut self.scratch, out))
                 }
-                Instrument::Harpsichord(_) => {
+                Instrument::Harpsichord(ref instrument) => {
+                    check_harpsichord(instrument)?;
                     self.check_note(note)?;
                     Ok(harpsichord::render_note(
+                        instrument.registration,
                         note.hz,
                         note.length,
                         note.seed,
@@ -316,13 +367,12 @@ impl Renderer {
                 _ => Err(unsupported(&run.instrument, Capability::Run)),
             },
             Sound::Chord(chord) => match chord.instrument {
-                Instrument::Harp(_) => {
+                Instrument::Harp(ref instrument) => {
                     let starts = self.check_chord(chord)?;
                     Ok(harp::render_chord(
-                        &chord.hz,
+                        instrument,
+                        chord,
                         &starts,
-                        chord.accent.as_ref().map(|a| (a.index, a.boost_db)),
-                        chord.length,
                         self.sample_rate,
                         &mut self.scratch,
                         out,
@@ -340,6 +390,9 @@ impl Renderer {
                     ))
                 }
                 Instrument::Piano(_) | Instrument::Harpsichord(_) => {
+                    if let Instrument::Harpsichord(instrument) = &chord.instrument {
+                        check_harpsichord(instrument)?;
+                    }
                     let starts = self.check_chord(chord)?;
                     self.render_keys(chord, &starts, out)
                 }
@@ -352,23 +405,28 @@ impl Renderer {
             },
             Sound::Release(note) => {
                 self.check_release(note)?;
-                let render = match note.instrument {
+                match note.instrument {
                     Instrument::Guitar(ref instrument) => {
                         let alone = guitar_note(instrument, note);
                         let rate = self.sample_rate;
-                        return Ok(alone.let_go(note.length, rate, &mut self.scratch, out));
+                        Ok(alone.let_go(note.length, rate, &mut self.scratch, out))
                     }
-                    Instrument::Piano(_) => piano::release::render,
-                    _ => harpsichord::release::render,
-                };
-                Ok(render(
-                    note.hz,
-                    note.length,
-                    note.seed,
-                    self.sample_rate,
-                    &mut self.scratch,
-                    out,
-                ))
+                    Instrument::Piano(ref instrument) => {
+                        let key = piano_key(instrument, note);
+                        let rate = self.sample_rate;
+                        Ok(key.let_go(note.length, rate, &mut self.scratch, out))
+                    }
+                    Instrument::Harpsichord(ref instrument) => Ok(harpsichord::release::render(
+                        instrument.registration,
+                        note.hz,
+                        note.length,
+                        note.seed,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    )),
+                    _ => Err(unsupported(&note.instrument, Capability::Release)),
+                }
             }
             Sound::Hit(hit) => {
                 let accented = hit.strength == Strength::Accented;
@@ -478,6 +536,7 @@ impl Renderer {
             Sound::Note(note) => {
                 match &note.instrument {
                     Instrument::Flute(flute) => check_flute(flute)?,
+                    Instrument::Harpsichord(harpsichord) => check_harpsichord(harpsichord)?,
                     Instrument::Organ(organ) => {
                         self.organ_stops(*organ)?;
                     }
@@ -492,6 +551,9 @@ impl Renderer {
             Sound::Chord(chord) => {
                 if let Instrument::Organ(organ) = chord.instrument {
                     self.organ_stops(organ)?;
+                }
+                if let Instrument::Harpsichord(harpsichord) = &chord.instrument {
+                    check_harpsichord(harpsichord)?;
                 }
                 self.check_chord(chord).map(|_| ())
             }
@@ -571,15 +633,16 @@ impl Renderer {
         let renders = match instrument {
             // Below half the sample rate.
             Instrument::PlainTone(_) => below(plain_tone::pitch_limit(self.sample_rate)),
-            // From 1 Hz, below 0.45 of the rate it renders at, with its
-            // struck string's first partial kept.
-            Instrument::Piano(_) => piano::renders(hz, self.sample_rate),
+            // Below 0.45 of the rate it renders at.
+            Instrument::Piano(_) => below(piano::pitch_limit(self.sample_rate)),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
-            Instrument::Harp(_) => harp::renders(hz, self.sample_rate),
+            Instrument::Harp(harp) => harp::renders(harp, hz, self.sample_rate),
             // From 1 Hz, with its first string's first partial below 0.45
             // of the sample rate.
-            Instrument::Harpsichord(_) => harpsichord::renders(hz, self.sample_rate),
+            Instrument::Harpsichord(instrument) => {
+                harpsichord::renders(instrument.registration, hz, self.sample_rate)
+            }
             // From 1 Hz, below 0.45 of the rate it renders at.
             Instrument::Guitar(_) => below(guitar::pitch_limit(self.sample_rate)),
             // Below half the sample rate.
@@ -679,6 +742,9 @@ impl Renderer {
         if !note.instrument.supports(Capability::Release) {
             return Err(unsupported(&note.instrument, Capability::Release));
         }
+        if let Instrument::Harpsichord(harpsichord) = &note.instrument {
+            check_harpsichord(harpsichord)?;
+        }
         self.check_note(note)
     }
 
@@ -710,6 +776,15 @@ impl Renderer {
 fn guitar_note<'a>(guitar: &'a Guitar, note: &Note) -> guitar::Alone<'a> {
     guitar::Alone {
         guitar,
+        hz: note.hz,
+        emphasis: note.emphasis,
+        seed: note.seed,
+    }
+}
+
+fn piano_key<'a>(piano: &'a Piano, note: &Note) -> piano::Key<'a> {
+    piano::Key {
+        piano,
         hz: note.hz,
         emphasis: note.emphasis,
         seed: note.seed,
@@ -763,6 +838,14 @@ pub(crate) fn check_flute(flute: &Flute) -> Result<(), Error> {
     Ok(())
 }
 
+/// Whether `harpsichord` draws a stop.
+fn check_harpsichord(harpsichord: &Harpsichord) -> Result<(), Error> {
+    if harpsichord.registration.is_empty() {
+        return Err(Error::InvalidRegistration);
+    }
+    Ok(())
+}
+
 /// Whether `length` is above 0 and at most [`MAX_NOTE`].
 pub(crate) fn check_length(length: Micros) -> Result<(), Error> {
     if length.0 <= 0 || length > MAX_NOTE {
@@ -782,8 +865,8 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 mod tests {
     use super::*;
     use crate::instrument::{
-        Clarinet, Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, Piano, PlainTone,
-        Singer, Voice,
+        Clarinet, Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, PlainTone, Singer,
+        Voice,
     };
     use crate::sound::{Accent, Direction, Hit};
 

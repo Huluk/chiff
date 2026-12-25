@@ -6,8 +6,8 @@ and a length; it returns the sound as f32 samples at note loudness.
 chiff does no I/O, starts no threads and keeps no global state, and the
 same input renders the same samples.
 
-The models come from the Dart synthesis of the Tontreffer app and are
-checked against it sample by sample.
+The models come from the Dart synthesis of the Tontreffer app; version
+0.1 matched it sample by sample.
 
 ## Status
 
@@ -54,6 +54,9 @@ assert_eq!(sound.sample_rate, 48_000);
   that is never published ([README][chiff-tune-readme]). It
   reaches chiff's constants through `chiff`'s cargo feature `tuning`,
   off by default and outside semver.
+- `crates/chiff-check`: compares chiff's sounds with another version's
+  and between platforms, never published
+  ([README](crates/chiff-check/README.md)).
 
 ## Documentation
 
@@ -66,8 +69,8 @@ assert_eq!(sound.sample_rate, 48_000);
 - [Instruments][instruments]: one page each.
 - [The planner][planner]: level 2, tracks planned into clips
   and placements.
-- [The timeline][timeline]: plans and finished audio mixed
-  block by block.
+- [The timeline][timeline]: tracks and finished audio, rendered
+  while they play and mixed block by block.
 - [Errors][errors] and the [C interface][c-interface].
 - [Testing][testing] and
   [releasing][releasing].
@@ -76,8 +79,7 @@ assert_eq!(sound.sample_rate, 48_000);
 
 ## Licence
 
-MIT (see [LICENSE][license]); code ported from the Dart SDK into
-`crates/chiff` is BSD-3-Clause (see [NOTICE][notice]). Data
+MIT (see [LICENSE][license]). Data
 fitted to recordings carries its sources' credits
 ([CREDITS.md][credits]). The organ stops measured on CC BY-SA
 recordings are a separate, optional package, `crates/chiff-organ`,
@@ -99,7 +101,6 @@ The C libraries link chiff and serde and carry their notices (see the
 [testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
-[notice]: https://github.com/Huluk/chiff/blob/main/crates/chiff/NOTICE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md
 [chiff-organ-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-organ/README.md
 [chiff-c-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-c/README.md

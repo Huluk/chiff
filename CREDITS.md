@@ -1,12 +1,18 @@
 # Credits
 
-Recordings that values in chiff were fitted to.
+Recordings and scores that values in chiff were fitted to.
 
-- Harp (`crates/chiff/src/instrument/harp/mod.rs`): the strings' decays,
+- Harp (`crates/chiff/src/instrument/harp/concert.rs`): the strings' decays,
   losses, softening, strike points and inharmonicity and the fingertip's
   release, fitted in Tontreffer to the concert harp of the Versilian
   Community Sample Library, Versilian Studios LLC, CC0,
   <https://github.com/sgossner/VCSL>.
+- Folk harp (`crates/chiff/src/instrument/harp/folk.rs`): the strings'
+  decays, losses, softening, strike points and inharmonicity, the
+  fingertip's release and the body, fitted in chiff to the folk harp of the
+  Versilian Community Sample Library, Versilian Studios LLC, CC0,
+  <https://github.com/sgossner/VCSL>. The values were fitted to these
+  recordings; the recordings themselves are not part of chiff.
 - Flute (`crates/chiff/src/instrument/flute/`): the harmonics, attacks,
   delays of the overtones, vibrato, fast flutter and breath of the bass,
   alto and concert flute, fitted in Tontreffer to the University of Iowa
@@ -43,28 +49,64 @@ Recordings that values in chiff were fitted to.
     (2019), CC0, <https://zenodo.org/records/5034983>.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
-- Piano (`crates/chiff/src/instrument/piano/`): the radiation of the
-  soundboard, the decay times, the voicing, the unison, the swell and
-  the knock of the action, fitted in Tontreffer to the Steinway B of the
-  University of Iowa Musical Instrument Samples, Lawrence Fritts,
-  Electronic Music Studios, University of Iowa, free to use without
-  restrictions, <https://theremin.music.uiowa.edu/MIS.html>; the damping
-  of the strings let go, the highest key with a damper and the noise of
-  the action falling back, fitted in chiff to the releases of the
-  Steinway B, the Kawai grand and (the noise alone) the Knight upright of
-  the Versilian Community Sample Library, Versilian Studios LLC, CC0,
-  <https://github.com/sgossner/VCSL>.
+- Piano (`crates/chiff/src/instrument/piano/`):
+  - the levels and the decay of the partials, and what emphasis changes,
+    fitted in chiff to four grands: the Steinway B of the University of
+    Iowa Musical Instrument Samples, Lawrence Fritts, Electronic Music
+    Studios, University of Iowa, free to use without restrictions,
+    <https://theremin.music.uiowa.edu/MISpiano.html>; the Steinway B and
+    the Kawai of the Versilian Community Sample Library, Versilian
+    Studios LLC, CC0, <https://github.com/sgossner/VCSL>; the Yamaha C5
+    of the Salamander Grand Piano, version 3, Alexander Holm, CC BY 3.0,
+    <https://github.com/sfzinstruments/SalamanderGrandPiano>;
+  - the pedal, fitted in chiff to the Steinway B of the Versilian
+    Community Sample Library, as above;
+  - the damping of the strings let go, the highest key with a damper and
+    the noise of the action falling back, fitted in chiff to the releases
+    of its Steinway B, its Kawai grand and (the noise alone) its Knight
+    upright;
+  - the swell and the knock of the action, fitted in Tontreffer to the
+    Steinway B of the University of Iowa, as above.
+  The values were fitted to these recordings; the recordings themselves
+  are not part of chiff.
+- Upright piano (`crates/chiff/src/instrument/piano/upright.rs`, `kinds.rs`,
+  `case.rs`): the levels and the decay of the partials, how they change with
+  emphasis, the strings' inharmonicity, the resonances of the case and the
+  knock of the action, fitted in chiff to three uprights: the Meta Piano
+  of Meta Open Sound, Meta Platforms (2026), CC0,
+  <https://github.com/facebookincubator/Meta-open-sound>; the Knight and the
+  Yamaha of the Versilian Community Sample Library, Versilian Studios LLC,
+  CC0, <https://github.com/sgossner/VCSL>. The values were fitted to these
+  recordings; the recordings themselves are not part of chiff.
+- Hands (`crates/chiff/src/plan/hands.rs`): what a pianist's hands pay for
+  jumps, stretches, registers, holding and idling, fitted in chiff to the
+  staves of the piano parts of the OpenScore Lieder Corpus, Mark Gotham,
+  Peter Jonas and the OpenScore volunteers, CC0,
+  <https://github.com/OpenScore/Lieder>.
+- Improvised left hand (`crates/chiff/src/plan/left_hand.rs`): which chords
+  go with a melody and follow each other, counted in chiff in the songs of
+  the OpenScore Lieder Corpus, Mark Gotham, Peter Jonas and the OpenScore
+  volunteers, CC0, <https://github.com/OpenScore/Lieder>.
+- Voices of a hymn (`crates/chiff/src/plan/voices.rs`): how the bass, the
+  tenor and the alto move, fitted in chiff to the hymns of the Open Hymnal
+  Project, Brian J. Dumont, public domain, <http://openhymnal.org/>, as
+  copied at <https://github.com/mzealey/openhymnal>.
+- Moving bass (`crates/chiff/src/plan/bass.rs`): how a left hand moves on the
+  harpsichord, fitted in chiff to pieces by C. P. E. and J. S. Bach, Froberger,
+  Handel, Haydn, Rameau and D. Scarlatti as typeset by the volunteers of the
+  Mutopia Project, CC0, <https://www.mutopiaproject.org>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
-  louder a melody's high notes are, the rise and fall of its phrases and the
-  level of the lower hand, set in chiff after the key strengths of the
-  Vienna 4x22 Piano Corpus, Werner Goebl (1999), doi 10.21939/4X22, CC BY
-  4.0, in the version of the Institute of Computational Perception, JKU
-  Linz, CC BY 4.0, <https://github.com/CPJKU/vienna4x22>.
+  louder a singer's high notes are and how a sung phrase falls away, set in
+  chiff after the singers together, none alone, of the Choral Singing
+  Dataset, version 3, Helena Cuesta, Emilia Gómez, Agustín Martorell, Felipe
+  Loáiciga (2018), CC BY 4.0, <https://zenodo.org/records/1286570>, and the
+  Cantoría Dataset, Helena Cuesta, Emilia Gómez (2022), CC BY 4.0,
+  <https://zenodo.org/records/5851070>.
 - Guitar (`crates/chiff/src/instrument/guitar/`), fitted in chiff:
   - the flat-top's strings, body and attack, and what emphasis changes,
     to the Meta Steel Guitar of Meta Open Sound, Meta Platforms (2026),
     CC0, <https://github.com/facebookincubator/Meta-open-sound>;
-  - the archtop's strings, body and attack, and how strings are let go,
+  - the archtop's strings and body, and how strings are let go,
     to Shinyguitar, Karoryfer Samples, CC0,
     <https://github.com/sfzinstruments/karoryfer.shinyguitar>;
   - the classical guitar's strings, body and attack to the Meta Nylon
@@ -90,14 +132,24 @@ Recordings that values in chiff were fitted to.
   band and decay of the sticks' noise, fitted in Tontreffer to the first
   50 ms of Claves1_Hit_v2_rr1_Mid.wav of the Versilian Community Sample
   Library, Versilian Studios LLC, CC0, <https://github.com/sgossner/VCSL>.
-- Harpsichord (`crates/chiff/src/instrument/harpsichord/`): where the
-  quill plucks, the decay of the partials, the swell and the thud of key
-  and jack, fitted in Tontreffer to the French, Flemish and an unnamed
-  harpsichord of the Versilian Community Sample Library, Versilian
-  Studios LLC, CC0, <https://github.com/sgossner/VCSL>; the damping of
-  the strings let go and the noise of the jacks falling back, fitted in
-  chiff to the releases of its French, unnamed, Italian and English
-  harpsichords, CC0.
+- Harpsichord (`crates/chiff/src/instrument/harpsichord/`):
+  - where the quills of each stop pluck, how much the pads of the lute
+    stop damp and the levels of the stops, fitted in chiff to the English,
+    Flemish and Italian harpsichords of the Versilian Community Sample
+    Library, Versilian Studios LLC, CC0,
+    <https://github.com/sgossner/VCSL>; to the Single-Manual Harpsichord,
+    Thomas Barton, 1709. Sound library, Martin Parker, Callum Campbell,
+    Jenny Nex, University of Edinburgh (2026), doi 10.7488/ds/8088,
+    CC BY 4.0, <https://datashare.ed.ac.uk/handle/10283/9168>; and to the
+    Double-Manual Harpsichord, Luigi Baillon, 1755. Sound Library, Martin Parker, Jenny Nex, University of Edinburgh, doi 10.7488/ds/8091, CC BY 4.0, <https://datashare.ed.ac.uk/handle/10283/9171>;
+  - the decay of the partials, the swell and the thud of key and jack,
+    fitted in Tontreffer to the French, Flemish and an unnamed harpsichord
+    of the Versilian Community Sample Library, as above;
+  - the damping of the strings let go and the noise of the jacks falling
+    back, fitted in chiff to the releases of its French, unnamed, Italian
+    and English harpsichords.
+  The values were fitted to these recordings; the recordings themselves
+  are not part of chiff.
 - Voice (`crates/chiff/src/instrument/voice/`), fitted in Tontreffer to
   groups of singers, none to one alone:
   - the formants, bandwidths, vocal-fold pulse, tilt and breath of the

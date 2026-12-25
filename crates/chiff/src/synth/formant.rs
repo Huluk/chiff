@@ -19,7 +19,6 @@ pub(crate) fn formant_response(
     let (mut gain, mut phase) = (1.0, 0.0);
     for &Formant { hz: f, bandwidth } in formants {
         let (re, im) = (f * f - hz * hz, bandwidth * hz);
-        // parity: 7
         gain *= f * f / math::sqrt(re * re + im * im);
         phase -= math::atan2(im, re);
     }
@@ -39,7 +38,7 @@ pub(crate) fn formant_gain(hz: f64, formants: &[Formant], antiformants: &[Forman
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, libm_matches};
+    use crate::fixtures::{double, fields, near};
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
@@ -60,17 +59,16 @@ mod tests {
             .collect()
     }
 
-    /// Below, at and above the formants, with and without an antiformant,
-    /// against Dart's `formantResponse`.
+    /// Below, at and above the formants, with and without an antiformant.
     #[test]
-    fn responds_as_dart() {
+    fn responds_as_expected() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "response") {
             let (formants, antiformants) = (formants_of(line[2]), formants_of(line[3]));
             let hz = double(line[1]);
             let (gain, phase) = formant_response(hz, &formants, &antiformants);
-            assert!(libm_matches(gain, double(line[4])), "{hz}: gain {gain}");
-            assert!(libm_matches(phase, double(line[5])), "{hz}: phase {phase}");
+            assert!(near(gain, double(line[4])), "{hz}: gain {gain}");
+            assert!(near(phase, double(line[5])), "{hz}: phase {phase}");
             checked += 1;
         }
         assert_eq!(checked, 5);

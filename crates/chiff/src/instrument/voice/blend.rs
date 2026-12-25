@@ -69,7 +69,6 @@ impl Blending {
                 room: true,
             },
             VoiceBlend::Among => Blending {
-                // parity: 7
                 ratio: Some(math::pow(2.0, SCATTER * take.detune / 1200.0)),
                 swing,
                 slide: SWING,
@@ -171,7 +170,6 @@ pub(super) fn in_room(
     let tail = samples_for(LATEST, rate) as usize;
     wet.clear();
     wet.resize(length + tail, 0.0);
-    // parity: 108
     let dry = &out[start..];
     for (late, gain) in room_for(seed, pitches, least_db) {
         let delay = ((f64::from(rate) * late).round() as usize).min(tail);
@@ -182,7 +180,6 @@ pub(super) fn in_room(
     filter_in_place(one_pole_low_pass(DULL_HZ, rate), wet);
     out.resize(start + length + tail, 0.0);
     for (sample, value) in out[start..].iter_mut().zip(wet.iter()) {
-        // parity: 5
         *sample = (value + f64::from(*sample)) as f32;
     }
 }

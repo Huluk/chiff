@@ -45,15 +45,6 @@ const BLEND: Kind = Kind {
     breath_cut_above: f64::NEG_INFINITY,
 };
 
-/// Tontreffer's clarinet, as its fixtures have it.
-#[cfg(test)]
-const TONTREFFER: Kind = Kind {
-    breath: &[(69, 1.0)],
-    puff: 12.0,
-    breath_cut_above: 89.0,
-    ..BLEND
-};
-
 /// The B♭ clarinet alone, held below D3.
 const B_FLAT: Kind = Kind {
     harmonics: HARMONICS.split_at(2).1,
@@ -76,8 +67,6 @@ fn kind(sound: ClarinetSound) -> &'static Kind {
         ClarinetSound::Blend => &BLEND,
         ClarinetSound::Only(ClarinetKind::Bass) => &BASS,
         ClarinetSound::Only(ClarinetKind::BFlat) => &B_FLAT,
-        #[cfg(test)]
-        ClarinetSound::Tontreffer => &TONTREFFER,
     }
 }
 
@@ -412,7 +401,6 @@ pub(crate) fn render_note(
         envelopes: Some(envelopes),
         breath: Some(Breath::Formant(breath_at(hz, kind))),
         seed,
-        // parity: 60
         reference: start_only.then_some(START_REFERENCE),
         at_note_loudness: start_only,
         start_only,
@@ -420,7 +408,6 @@ pub(crate) fn render_note(
     };
     synthesize_tone(&tone, &mut scratch.values, out);
     if !start_only {
-        // parity: 60
         with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     }
     out.len() - start

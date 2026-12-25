@@ -1,0 +1,13 @@
+[package]
+name = "chiff-check"
+description = "Compares chiff's sounds between two versions, and between platforms"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../chiff" }
+chiff-organ = { path = "../chiff-organ" }

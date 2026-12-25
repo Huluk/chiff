@@ -76,12 +76,5 @@ void main() {
     expect(() => render(_tone, (1 << 32) + 24000), throwsArgumentError);
     expect(() => render(_tone, -1), throwsArgumentError);
     expect(() => render('$_tone\u0000}', 24000), throwsArgumentError);
-    expect(() => revision('flute\u0000'), throwsArgumentError);
-  });
-
-  test('gives the revision of an instrument, 0 for no instrument', () {
-    expect(revision('flute'), greaterThan(0));
-    expect(revision('organ'), greaterThan(0));
-    expect(revision('trombone'), 0);
   });
 }

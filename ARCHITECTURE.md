@@ -9,13 +9,17 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 
 | Crate | What | Licence |
 |---|---|---|
-| `crates/chiff` | the models and the level-1 API | MIT, with BSD-3-Clause parts ([NOTICE](crates/chiff/NOTICE)) |
-| `crates/chiff-organ` | measured organ stops, optional | code MIT, data and its reference renders CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
+| `crates/chiff` | the models and the level-1 API | MIT |
+| `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
+| `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
+| `tuning/harp` | the harp's recipe (`tune-harp`), its folk kind so far; never published | MIT ([README](tuning/harp/README.md)) |
 | `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
+| `tuning/harpsichord-stops` | the recipe of the harpsichord's stops (`tune-harpsichord-stops`); never published | MIT ([README](tuning/harpsichord-stops/README.md)) |
+| `tuning/upright` | the upright piano's recipe (`tune-upright`); never published | MIT ([README](tuning/upright/README.md)) |
 | `tuning/piano` | the piano's recipe (`tune-piano`), its release so far; never published | MIT ([README](tuning/piano/README.md)) |
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
 
@@ -46,11 +50,17 @@ feature `tuning`: off by default, unstable and outside semver.
   `Skip`, `Glide`, `GoesOn`, `TrackFade` (`placement.rs`), the styles'
   rules (`rules.rs`), a melody's notes one after another (`melody.rs`),
   their accents by weight or by time (`accent.rs`), a track given an
-  expression before it is planned (`expression.rs`), notes ending as
+  expression before it is planned (`expression.rs`) or a rubato
+  shared by several (`rubato.rs`), its notes
+  divided between a pianist's hands (`hands.rs`), a left hand made up
+  under a melody (`left_hand.rs`, `voices.rs`,
+  `bass.rs`), notes ending as
   their instrument lets them go (`release.rs`); `Plan`
-  in `mod.rs`; the mix formula (`mix.rs`).
+  in `mod.rs`; the mix formula (`mix.rs`); how loud a plan is
+  (`loudness.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
-  (`mixer.rs`), the peak limit (`limiter.rs`).
+  (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
+  demand (`slot.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),
@@ -65,18 +75,18 @@ feature `tuning`: off by default, unstable and outside semver.
 - `math.rs`: one wrapper per libm call; `pitch.rs`: keys (MIDI notes)
   and their pitches at A4 = 440 Hz; `random.rs`: the seeded random
   generator; `signal.rs`: levels.
-- `fixtures.rs` (tests only), with `crates/chiff/fixtures/`: the
-  reference sounds and values.
+- `fixtures.rs` (tests only), with `crates/chiff/fixtures/`: values
+  tests expect.
 
 ## Modules of `chiff-c`
 
 `crates/chiff-c/`:
 
 - `src/lib.rs`: `chiff_render`, `chiff_last_error`, `chiff_free`,
-  `chiff_organ_data`, `chiff_revision`; the error codes.
+  `chiff_organ_data`; the error codes.
 - `src/request.rs`: the JSON request read into a `Sound`.
-- `src/plans.rs`: sessions and plans; `src/timeline.rs`: audio, timelines
-  and mixers.
+- `src/plans.rs`: sessions and plans; `src/rubato.rs`: a rubato;
+  `src/timeline.rs`: audio, timelines and mixers.
 - `include/chiff.h`: the header, written by hand.
 
 ## Modules of `chiff-tune`
@@ -131,5 +141,5 @@ feature `tuning`: off by default, unstable and outside semver.
 - C interface: what describes music as JSON, samples and the timeline as
   plain C, a hand-written header checked by a test
   ([C interface](doc/c-interface.md#the-request)).
-- Checked against reference sounds sample by sample
-  ([testing](doc/testing.md)).
+- Checked against the version before, bit for bit, and between platforms,
+  not against stored sounds ([testing](doc/testing.md)).

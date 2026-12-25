@@ -4,8 +4,8 @@ use std::ops::RangeInclusive;
 
 use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarKind, Harp, Harpsichord, Instrument, Micros, Phone, Piano, PlainTone, Singer, Voice,
-    VoiceBlend, VoiceType, Vowel, VowelSet,
+    GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, Instrument, Micros, Phone,
+    Piano, PianoKind, PianoPedal, PlainTone, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 use super::Settings;
@@ -120,6 +120,11 @@ const SCATTER: f64 = 8.0;
 const DRIFTS: f64 = 1.0;
 const ROOM_TAKES: f64 = 6.0;
 
+/// How much further off a take may be, in cents: the wavering of a man's voice
+/// below C2 does not always even out over the 0.8 s heard, and leaves one
+/// such note in forty 3 to 5 cents off.
+const WANDERS: f64 = 2.0;
+
 /// C2 to F6, where Tontreffer checks its instruments.
 const CHECKED: RangeInclusive<u8> = 36..=89;
 
@@ -187,24 +192,36 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
             CHECKED,
             step,
         )],
-        "piano" => vec![played(
-            name,
-            Instrument::Piano(Piano::default()),
-            CHECKED,
-            step,
-        )],
-        "harp" => vec![played(
-            name,
-            Instrument::Harp(Harp::default()),
-            CHECKED,
-            step,
-        )],
-        "harpsichord" => vec![played(
-            name,
-            Instrument::Harpsichord(Harpsichord::default()),
-            CHECKED,
-            step,
-        )],
+        "piano" => [
+            ("piano, pedal up", PianoKind::Grand, PianoPedal::Up),
+            ("piano, pedal down", PianoKind::Grand, PianoPedal::Down),
+            ("upright, pedal up", PianoKind::Upright, PianoPedal::Up),
+            ("upright, pedal down", PianoKind::Upright, PianoPedal::Down),
+        ]
+        .map(|(name, kind, pedal)| {
+            let piano = Piano::default().kind(kind).pedal(pedal);
+            played(name, Instrument::Piano(piano), CHECKED, step)
+        })
+        .into(),
+        "harp" => [("harp", HarpKind::Concert), ("folk harp", HarpKind::Folk)]
+            .map(|(name, kind)| {
+                let harp = Harp::default().kind(kind);
+                played(name, Instrument::Harp(harp), CHECKED, step)
+            })
+            .into(),
+        "harpsichord" => HarpsichordRegistration::PRESETS
+            .iter()
+            .map(|&registration| {
+                let stops: Vec<String> = registration.stops().map(|s| format!("{s:?}")).collect();
+                let harpsichord = Harpsichord::default().registration(registration);
+                played(
+                    &format!("harpsichord, {}", stops.join(" ")),
+                    Instrument::Harpsichord(harpsichord),
+                    CHECKED,
+                    step,
+                )
+            })
+            .collect(),
         "guitar" => [
             ("archtop", GuitarKind::ArchTop),
             ("flat-top", GuitarKind::FlatTop),
@@ -274,6 +291,7 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
                     let keys = keys(singer.compass(), 5 * step);
                     Group {
                         seed,
+                        scatter: WANDERS,
                         ..sung(format!("{name}, take {seed}"), voice, keys)
                     }
                 })

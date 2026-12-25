@@ -14,7 +14,7 @@ use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote, SlurJoin};
-use crate::time::{Micros, samples_for};
+use crate::time::{Micros, signed_sample_at};
 
 /// Longest time from the start of one note to the next for the two to
 /// start together, in written time (Tontreffer's `chordSpread`).
@@ -22,7 +22,7 @@ pub(crate) const CHORD_SPREAD: Micros = Micros(30_000);
 
 /// Longest time from the first note of a chord to the start of its last, in
 /// written time (Tontreffer's `chordSpan`).
-const CHORD_SPAN: Micros = Micros(150_000);
+pub(crate) const CHORD_SPAN: Micros = Micros(150_000);
 
 /// The most a note of a line starts after the end of the one before to be
 /// slurred to it, in written time (Tontreffer's `touchingGap`).
@@ -44,6 +44,14 @@ const HARMONY_LEVEL: f64 = 0.355;
 /// The lowest level of a note of a chord against its lead (Tontreffer's
 /// `harmonyFloor`).
 const HARMONY_FLOOR: f64 = 0.178;
+
+/// The level of a note of a chord of `count` notes that is not its lead.
+pub(crate) fn level_under_lead(count: usize) -> f64 {
+    match count {
+        0 | 1 => HARMONY_LEVEL,
+        k => HARMONY_FLOOR.max(HARMONY_LEVEL / ((k - 1) as f64).sqrt()),
+    }
+}
 
 /// The gain of block chords without a lead on the piano and the organ
 /// (Tontreffer's `blockChordGain`).
@@ -225,7 +233,7 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
         Micros(end.0.saturating_add(release(kind).0))
     };
     let length = faded.map_or(sounds, |faded| sounds.min(faded));
-    rules.placed(&sounding, samples_for(length, setting.rate))
+    rules.placed(&sounding, signed_sample_at(length, setting.rate))
 }
 
 /// The articulation of an instrument of tongued and slurred notes.
@@ -344,8 +352,7 @@ impl Rules<'_> {
         block
             * match count {
                 1 if lead => 1.0,
-                1 => HARMONY_LEVEL,
-                k => HARMONY_FLOOR.max(HARMONY_LEVEL / ((k - 1) as f64).sqrt()),
+                k => level_under_lead(k),
             }
     }
 
@@ -400,7 +407,9 @@ impl Rules<'_> {
         let spread = self.spread.0;
         let low = starts.partition_point(|&s| s.0 < end.0 - spread || s <= n.start);
         match starts.get(low) {
-            Some(&next) if next.0 <= end.0 + spread => Micros(next.max(end).0 + release.0),
+            Some(&next) if next.0 <= end.0.saturating_add(spread) => {
+                Micros(next.max(end).0.saturating_add(release.0))
+            }
             _ => end,
         }
     }
@@ -713,7 +722,7 @@ impl Rules<'_> {
     /// (Tontreffer's `_notesMixer`).
     fn placed(&self, sounding: &[Sounding], total: i64) -> Vec<Placed> {
         let rate = self.setting.rate;
-        let samples = |time: Micros| samples_for(time, rate);
+        let samples = |time: Micros| signed_sample_at(time, rate);
         // Each pitch, seed, emphasis and attack and how long it sounds at most.
         let mut longest: Vec<((Id, u64, u64, u64), Micros)> = Vec::new();
         // 0 and −0 are one emphasis.

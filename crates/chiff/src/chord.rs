@@ -7,6 +7,7 @@ use crate::plan::{MIN_CLIP, held_samples, shortest_of};
 use crate::renderer::Renderer;
 use crate::signal::from_db;
 use crate::sound::{Chord, Note, Sound, pitch_order};
+use crate::synth::let_go::Level;
 use crate::synth::loudness::note_loudness_gain_of;
 use crate::synth::rise;
 use crate::time::{Micros, samples_for};
@@ -26,6 +27,11 @@ impl Renderer {
     ) -> Result<usize, Error> {
         let sum = self.keys_together(chord, starts)?;
         let gain = self.gain_of(&sum);
+        self.scratch().level = Some(Level {
+            to_peak: 1.0,
+            to_loudness: gain,
+            start: None,
+        });
         out.extend(sum.iter().map(|&s| (f64::from(s) * gain) as f32));
         Ok(sum.len())
     }
@@ -39,14 +45,31 @@ impl Renderer {
         held: usize,
     ) -> Result<Vec<f32>, Error> {
         let starts = self.check_chord(chord)?;
+        let sound = Sound::Chord(chord.clone());
         if let Instrument::Guitar(played) = &chord.instrument {
             let mut out = Vec::new();
             let rate = self.sample_rate();
-            guitar::let_go_chord(played, chord, &starts, held, rate, self.scratch(), &mut out);
+            self.levelled(&sound, |renderer| {
+                let scratch = renderer.scratch();
+                guitar::let_go_chord(played, chord, &starts, held, rate, scratch, &mut out)
+            });
             return Ok(out);
         }
-        let sum = self.keys_together(chord, &starts)?;
-        let gain = self.gain_of(&sum);
+        let gain = self.levelled(&sound, |renderer| {
+            let to_loudness = match renderer.scratch().level {
+                Some(level) => level.to_loudness,
+                None => {
+                    let sum = renderer.keys_together(chord, &starts)?;
+                    renderer.gain_of(&sum)
+                }
+            };
+            renderer.scratch().level = Some(Level {
+                to_peak: 1.0,
+                to_loudness,
+                start: None,
+            });
+            Ok(to_loudness)
+        })?;
         let rate = self.sample_rate();
         let mut out = vec![0.0f32; let_go_samples(chord, rate)];
         for i in pitch_order(&chord.hz) {
@@ -106,7 +129,7 @@ impl Renderer {
 pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
     let length = match chord.instrument {
         Instrument::Guitar(_) => |_| guitar::RELEASE,
-        Instrument::Piano(_) => piano::release::length,
+        Instrument::Piano(_) => piano::release_length,
         _ => harpsichord::release::length,
     };
     let longest = chord.hz.iter().map(|&hz| length(hz)).max();
@@ -117,7 +140,9 @@ pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
 fn key(chord: &Chord, i: usize, length: Micros) -> Note {
     Note {
         key: chord.keys.get(i).copied(),
-        ..Note::new(chord.instrument.clone(), chord.hz[i], length).seed(chord.seed)
+        ..Note::new(chord.instrument.clone(), chord.hz[i], length)
+            .seed(chord.seed)
+            .emphasis(chord.emphasis.get(i).copied().unwrap_or(0.0))
     }
 }
 

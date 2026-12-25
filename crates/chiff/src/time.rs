@@ -3,7 +3,7 @@ use core::num::TryFromIntError;
 use core::time::Duration;
 
 /// A time in whole microseconds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Micros(pub i64);
 
 impl Micros {
@@ -13,8 +13,8 @@ impl Micros {
     }
 
     /// `s` seconds, rounded to the nearest microsecond (halves away from
-    /// 0), saturating at the ends of the range as Dart's `round`; fails for
-    /// NaN and the infinities, where Dart throws.
+    /// 0), saturating at the ends of the range; fails for NaN and the
+    /// infinities.
     pub fn from_secs_f64(s: f64) -> Result<Micros, NotFinite> {
         if !s.is_finite() {
             return Err(NotFinite);
@@ -22,12 +22,8 @@ impl Micros {
         Ok(Micros((s * 1e6).round() as i64))
     }
 
-    #[allow(dead_code)]
-    /// This time times `factor`, rounded as Dart's `Duration * double`,
-    /// saturating at the ends of the range. Where Dart throws, a NaN product
-    /// (also 0 times an infinity) gives `Micros(0)` and an infinite one
-    /// saturates.
-    // parity: 6
+    /// This time times `factor`, rounded to the nearest microsecond,
+    /// saturating at the ends of the range; `Micros(0)` for a NaN product.
     pub(crate) fn times(self, factor: f64) -> Micros {
         Micros((self.0 as f64 * factor).round() as i64)
     }
@@ -65,11 +61,11 @@ impl TryFrom<Duration> for Micros {
     }
 }
 
-/// The samples in `length` at `rate`, truncated: Tontreffer's
-/// `samplesFor`, in wrapping 64-bit arithmetic as Dart's `int`.
-// parity: 6
+/// The samples in `length` at `rate`, truncated, saturating at the ends of
+/// the range.
 pub(crate) fn samples_for(length: Micros, rate: u32) -> i64 {
-    length.0.wrapping_mul(i64::from(rate)) / 1_000_000
+    let samples = i128::from(length.0) * i128::from(rate) / 1_000_000;
+    samples.clamp(i64::MIN.into(), i64::MAX.into()) as i64
 }
 
 /// The sample `time` falls on at `rate`, truncated, 0 for a time before
@@ -77,6 +73,13 @@ pub(crate) fn samples_for(length: Micros, rate: u32) -> i64 {
 /// time).
 pub(crate) fn sample_at(time: Micros, rate: u32) -> u64 {
     (i128::from(time.0.max(0)) * i128::from(rate) / 1_000_000) as u64
+}
+
+/// As [`sample_at`], before 0 too for a time before 0: what
+/// [`samples_for`] gives where that does not wrap, `i64::MAX` at most.
+pub(crate) fn signed_sample_at(time: Micros, rate: u32) -> i64 {
+    let sample = i128::from(time.0) * i128::from(rate) / 1_000_000;
+    sample.clamp(i64::MIN.into(), i64::MAX.into()) as i64
 }
 
 #[cfg(test)]
@@ -87,7 +90,7 @@ mod tests {
     const TIME: &str = include_str!("../fixtures/time.txt");
 
     #[test]
-    fn counts_and_scales_as_dart() {
+    fn counts_and_scales_as_expected() {
         let mut checked = 0;
         for line in fields(TIME) {
             let micros = Micros(int(line[1]));

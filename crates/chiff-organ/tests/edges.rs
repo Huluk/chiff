@@ -7,11 +7,6 @@ use chiff::{
 
 use chiff::__hz_of_note as hz;
 
-mod common;
-use common::fnv;
-
-const BIT_EXACT: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
-
 const PRESETS: [Registration; 6] = [
     Registration::SOFT,
     Registration::LIGHT,
@@ -48,15 +43,10 @@ fn plays_keys_past_its_compass_with_the_edge_keys() {
         .unwrap()
         .with_data(chiff_organ::data());
     let trumpet = Instrument::Organ(Organ::default().registration(Registration::TRUMPET));
-    // E1, F1, C7, C♯7; F1 and C7 at A4 = 440 Hz as in fixtures.txt.
-    let keys = [
-        (28.0, None),
-        (29.0, Some(0x613f_cb11_de42_c539)),
-        (96.0, Some(0x4c27_7c11_49ce_ef1c)),
-        (97.0, None),
-    ];
+    // E1, F1, C7, C♯7.
+    let keys = [28.0, 29.0, 96.0, 97.0];
     for a4 in [415.0, 440.0, 480.0] {
-        for (key, fixture) in keys {
+        for key in keys {
             let hz = hz(key) * (a4 / 440.0);
             let note = Note::new(trumpet.clone(), hz, Micros(1_000_000)).seed(0);
             let out = renderer.render(&Sound::Note(note)).unwrap().samples;
@@ -64,9 +54,6 @@ fn plays_keys_past_its_compass_with_the_edge_keys() {
                 out.iter().all(|s| s.is_finite()) && out.iter().any(|&s| s != 0.0),
                 "{a4} {key}"
             );
-            if let (440.0, Some(hash), true) = (a4, fixture, BIT_EXACT) {
-                assert_eq!(fnv(&out), hash, "{key}");
-            }
         }
     }
 }

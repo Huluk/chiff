@@ -1,4 +1,76 @@
-# How far chiff's release may lie from the recordings' medians.
+# How far chiff may lie from the recordings.
+
+[tolerance.level_db]
+value = 6.0
+by = "claude"
+date = "2026-12-24"
+why = "the four grands differ by more; chiff is up to 4 dB brighter, as it leaves the gaps of the hammer's place to the partials next to them"
+
+[tolerance."level_db.low.2800"]
+value = 9.0
+by = "claude"
+date = "2026-12-24"
+why = "as above, some 60 dB below the note"
+
+[tolerance."level_db.low.5600"]
+value = 11.0
+by = "claude"
+date = "2026-12-24"
+why = "as above, some 75 dB below the note"
+
+[tolerance."level_db.high.5600"]
+value = 8.0
+by = "claude"
+date = "2026-12-24"
+why = "as above, some 60 dB below the note"
+
+[tolerance.strong_db]
+value = 5.0
+by = "claude"
+date = "2026-12-24"
+why = "the grands differ by about as much"
+
+[tolerance.gentle_db]
+value = 14.0
+by = "claude"
+date = "2026-12-24"
+why = "chiff goes 1.6 times as far as recorded: by ear the recorded pianissimo is too mild"
+
+[tolerance."gentle_db.low.5600"]
+value = 43.0
+by = "claude"
+date = "2026-12-24"
+why = "the softest recordings sink into their noise there; chiff's partials go on falling, 1.6 times as far"
+
+[tolerance."gentle_db.mid.5600"]
+value = 43.0
+by = "claude"
+date = "2026-12-24"
+why = "the softest recordings sink into their noise there; chiff's partials go on falling, 1.6 times as far"
+
+[tolerance."gentle_db.high.5600"]
+value = 43.0
+by = "claude"
+date = "2026-12-24"
+why = "the softest recordings sink into their noise there; chiff's partials go on falling, 1.6 times as far"
+
+[tolerance.loss]
+value = "50 %"
+by = "claude"
+date = "2026-12-24"
+why = "the grands differ by a factor of up to 2"
+
+[tolerance.pedal_loss]
+value = "60 %"
+by = "claude"
+date = "2026-12-24"
+why = "one piano, few notes: from 0.5 to 0.9 without order over the keyboard; chiff takes 0.6 to 0.7"
+
+[tolerance.pedal_between_db]
+value = 6.0
+by = "claude"
+date = "2026-12-24"
+why = "one piano; with its room and noise"
 
 [tolerance.fall_ms]
 value = "20 %"
@@ -16,7 +88,7 @@ why = "the Steinway falls in about 75 ms there, the Kawai in about 105: chiff fo
 value = 5.0
 by = "claude"
 date = "2026-12-23"
-why = "as piano/release.rs says of its action"
+why = "as piano/strings.rs says of its action"
 
 [tolerance."noise_db.4000"]
 value = 13.0

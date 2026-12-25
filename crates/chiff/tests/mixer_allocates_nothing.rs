@@ -64,6 +64,17 @@ fn allocates_nothing() {
     timeline
         .add(Part::audio([0.5; 9000], 48_000).unwrap())
         .unwrap();
+    let mut starved = timeline.clone();
+    let late = Part::track(&session, &track).unwrap();
+    starved
+        .add(late.at(Micros::from_millis(500)).gain_db(-3.0))
+        .unwrap();
+    let mut mixer = starved.mixer();
+    let mut block = [0.0; 700];
+    let before = CALLS.get();
+    while mixer.fill(&mut block) > 0 {}
+    assert_eq!(CALLS.get(), before);
+    assert!(0 < mixer.position() && mixer.position() < 24_000);
     for timeline in [timeline.clone(), timeline.unlimited()] {
         let mut mixer = timeline.mixer();
         let mut block = [0.0; 700];

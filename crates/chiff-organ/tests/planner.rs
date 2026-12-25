@@ -9,7 +9,6 @@ use chiff::{
 };
 
 mod common;
-use common::fnv;
 
 fn session(rate: u32, a4: f64) -> Session {
     Session::new(rate)
@@ -289,7 +288,10 @@ fn plays_each_note_on_its_written_key() {
 
 const PLANNER: &str = include_str!("planner.txt");
 
-const BIT_EXACT: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+/// Whether `got` is `want` but for the last bits, which libm decides.
+fn near(got: f64, want: f64) -> bool {
+    (got - want).abs() <= want * 1e-12
+}
 
 fn bits(field: &str) -> f64 {
     f64::from_bits(u64::from_str_radix(field, 16).expect("hex"))
@@ -309,28 +311,10 @@ fn registration(field: &str) -> Registration {
     common::registration(field, &NAMES)
 }
 
-/// Whether `got` is the sound of the hashed `fields` (count, hash, the
-/// first 16 samples, where the middle 16 start and those, the last 16).
-fn hashes_as(got: &[f32], fields: &[&str]) -> bool {
-    let count: usize = fields[0].parse().unwrap();
-    let excerpt = |from: usize, want: &[&str]| {
-        want.iter()
-            .enumerate()
-            .all(|(k, w)| format!("{:08x}", got[from + k].to_bits()) == *w)
-    };
-    let middle: usize = fields[18].parse().unwrap();
-    got.len() == count
-        && excerpt(0, &fields[2..18])
-        && excerpt(middle, &fields[19..35])
-        && excerpt(count - 16, &fields[35..51])
-        && format!("{:016x}", fnv(got)) == fields[1]
-}
-
-/// Tontreffer's organ notes alone and melodies at A4 = 440 Hz
-/// (`planner.txt`): the Hz of each clip and the mix, notes before their
-/// release fade, bit for bit on the fixtures' platform.
+/// Notes alone and melodies at A4 = 440 Hz (`planner.txt`): the Hz of each
+/// clip.
 #[test]
-fn plans_and_mixes_as_tontreffer() {
+fn plans_as_expected() {
     let lines: Vec<Vec<&str>> = PLANNER
         .lines()
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
@@ -400,38 +384,19 @@ fn plans_and_mixes_as_tontreffer() {
             .collect();
         assert_eq!(got.len(), want.len(), "{name}");
         for (&got, &want) in got.iter().zip(&want) {
-            let close = if BIT_EXACT {
-                got == want
-            } else {
-                (got - want).abs() <= want * 1e-12
-            };
-            assert!(close, "{name}: {got} against {want}");
+            assert!(near(got, want), "{name}: {got} against {want}");
         }
         assert!(plan.placements().iter().all(|p| p.gain == 1.0), "{name}");
         cases += 1;
-        if !BIT_EXACT {
-            continue;
-        }
-        let mut mixed = mix(&session, &plan);
-        let last = body.last().unwrap();
-        let count: usize = last[1].parse().unwrap();
-        // A plan ends with its last sound, the app's melody with its last
-        // note: a detached one sounds 0.8 of it.
-        if last[0] == "mix" {
-            mixed.resize(count.max(mixed.len()), 0.0);
-        }
-        let got = &mixed[..count];
-        assert!(hashes_as(got, &last[1..]), "{name}");
     }
     assert_eq!(cases, 11);
 }
 
-/// Tontreffer's organ melodies with weights (`planner.txt`): late
+/// Melodies with weights (`planner.txt`): late
 /// downbeats, a unit of value for each section and weak beats held short,
-/// in each touch: the Hz of each clip, each placement and the whole mix,
-/// bit for bit on the fixtures' platform.
+/// in each touch: the Hz of each clip, each placement.
 #[test]
-fn accents_melodies_as_tontreffer() {
+fn accents_melodies_as_expected() {
     let lines: Vec<Vec<&str>> = PLANNER
         .lines()
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
@@ -468,13 +433,6 @@ fn accents_melodies_as_tontreffer() {
         }
         let plan = session.plan(&track).unwrap();
         let hz = |clip: usize| clip_hz(plan.clips()[clip].id().as_str());
-        let near = |got: f64, want: f64| {
-            if BIT_EXACT {
-                got == want
-            } else {
-                (got - want).abs() <= want * 1e-12
-            }
-        };
         assert_eq!(plan.clips().len(), of("layer").count(), "{name}");
         for (k, l) in of("layer").enumerate() {
             assert!(near(hz(k), bits(l[1])), "{name}: {} of {l:?}", hz(k));
@@ -488,18 +446,11 @@ fn accents_melodies_as_tontreffer() {
             assert!(p.glides.is_empty() && p.goes_on.is_none(), "{name}");
         }
         cases += 1;
-        if !BIT_EXACT {
-            continue;
-        }
-        let want = of("mix").next().unwrap();
-        let mut mixed = mix(&session, &plan);
-        mixed.resize(int(want[1]) as usize, 0.0);
-        assert!(hashes_as(&mixed, &want[1..]), "{name}");
     }
     assert_eq!(cases, 11);
 }
 
-/// What the app's fixtures cannot show: a note without a weight is on time
+/// What `planner.txt` does not show: a note without a weight is on time
 /// and legato where articulated, a note alone late only after a rest, the
 /// sections taken in any order.
 #[test]
@@ -539,14 +490,13 @@ fn accents_melodies_by_their_weights_alone() {
     assert_eq!(counts, [24_000, 24_000, 4_800, 4_800, 19_200, 38_400]);
 }
 
-/// Tontreffer's organ parts (`TrackRequest`, `planner.txt`): block chords
+/// Harmonies (`planner.txt`): block chords
 /// of a built-in song, legato, articulated and detached, its
 /// chord reference, and two hands with a sung line, a metre change and
 /// shared notes held, in each touch and faster, and one hand alone: the Hz
-/// of each clip, each placement and the whole mix, bit for bit on the
-/// fixtures' platform.
+/// of each clip and each placement.
 #[test]
-fn plans_harmony_as_tontreffer() {
+fn plans_harmony_as_expected() {
     let lines: Vec<Vec<&str>> = PLANNER
         .lines()
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
@@ -709,13 +659,6 @@ fn plans_harmony_as_tontreffer() {
         got.sort();
         assert_eq!(got, want, "{name}: placements");
         cases += 1;
-        if !BIT_EXACT {
-            continue;
-        }
-        let last = body.iter().find(|l| l[0] == "mix").unwrap();
-        let mut mixed = mix(&session, &plan);
-        mixed.resize(ends, 0.0);
-        assert!(hashes_as(&mixed, &last[1..]), "{name}");
     }
     assert_eq!(cases, 9);
 }
@@ -755,5 +698,40 @@ fn plays_a_chord_as_its_notes_on_their_keys() {
     assert!((0.3..0.9).contains(&gain), "{gain}");
     for (a, b) in chord.iter().zip(&sum) {
         assert!((f64::from(*a) - gain * f64::from(*b)).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn plans_a_harmony_at_the_smallest_tempo_factor() {
+    let note = |key, start| Event::Note(TrackNote::new(Pitch::Key(key), ms(start), ms(300)));
+    let organ = organ(Registration::LIGHT, OrganTouch::default());
+    let events = vec![note(60, 0), note(64, 300)];
+    let track = Track::new(organ, Style::Harmony(Lead::Highest), events);
+    let track = track.tempo_factor(f64::MIN_POSITIVE);
+    let plan = session(48_000, 440.0).plan(&track).unwrap();
+    assert_eq!(plan.placements().len(), 2);
+}
+
+/// Microseconds since 1970 as well as from 0.
+#[test]
+fn plans_a_track_that_starts_far_out() {
+    let organ = organ(Registration::LIGHT, OrganTouch::default());
+    let at = |style: &Style, from: i64| {
+        let note = |key, start: i64| {
+            let start = Micros(from + 1000 * start);
+            Event::Note(TrackNote::new(Pitch::Key(key), start, ms(300)))
+        };
+        let events = vec![note(60, 0), note(64, 300)];
+        let plan = session(48_000, 440.0)
+            .plan(&Track::new(organ.clone(), style.clone(), events))
+            .unwrap();
+        let first = from as u64 / 1_000_000 * 48_000;
+        let placed = plan.placements().iter().map(|p| (p.at - first, p.count));
+        placed.collect::<Vec<_>>()
+    };
+    for style in [Style::Melody, Style::Harmony(Lead::Highest)] {
+        let near = at(&style, 0);
+        assert_eq!(near.len(), 2);
+        assert_eq!(at(&style, 1_766_000_000_000_000), near, "{style:?}");
     }
 }

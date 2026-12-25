@@ -57,16 +57,22 @@ sounds with ids and mixed block by block on demand.
   [metronome](instruments/metronome.md) render already. Recorded percussion (a cajón, a finger snap) stays
   the caller's.
 - **Emphasis** on notes and on each note of a chord, from −1 to 1, that
-  changes the timbre and never the level: the guitar has it
-  ([articulation](articulation.md#emphasis)). To do, each fitted to
-  recordings of its notes played softly and loudly: the piano, by the
-  speed of its hammer; the harp; the flute, the clarinet and the voice.
+  changes the timbre and never the level: the piano and the guitar have
+  it ([articulation](articulation.md#emphasis)). To do, each fitted to
+  recordings of its notes played softly and loudly: the harp; the flute,
+  the clarinet and the voice.
   Open: runs. It stays separate from the chord's
   [accent](articulation.md#accents) in dB, which is gain alone; a caller
   that wants a stressed beat combines the two.
 - **Guitar**: runs (hammer-ons, pull-offs, slides) and palm mutes; strums
   voiced by the planner on the six strings as a hand would grip them; a
-  thumb's strum measured, once recordings of one are at hand.
+  thumb's strum measured, once recordings of one are at hand; a hand heard
+  stopping the strings, as damping: a burst of noise at the recorded level
+  sounds like percussion, so it is barely heard for now. Shinyguitar has 85
+  recorded releases.
+- **Piano**: a half pedal, one pressed or lifted while a note sounds, the
+  noise of the pedal and the soft pedal; recordings of its noises are at
+  hand in the Salamander Grand Piano and the Knight of VCSL.
 - **Dynamics** that change timbre, e.g. `Note::dynamic(..)`; level 1
   comes at note loudness.
 - **Credits in code**: `chiff::credits()`, the data files' headers

@@ -1,0 +1,31 @@
+# How far chiff's notes may lie from the recordings' medians.
+
+[tolerance.level_db]
+value = 6.0
+by = "claude"
+date = "2026-12-24"
+why = "neighbouring strings of the one harp differ by more; chiff's are smoothed over the range"
+
+[tolerance.loss]
+value = "40 %"
+by = "claude"
+date = "2026-12-24"
+why = "the soft and the loud layer of one string differ by about as much"
+
+[tolerance."level_db.bass.1"]
+value = 14.0
+by = "claude"
+date = "2026-12-24"
+why = "the small body hardly radiates the lowest fundamentals; chiff keeps more of them, so that low notes are heard at their pitch"
+
+[tolerance."level_db.tenor.5"]
+value = 9.0
+by = "claude"
+date = "2026-12-24"
+why = "the softer layer lacks the fifth partial there, the louder one has it"
+
+[tolerance."loss.bass.6"]
+value = "80 %"
+by = "claude"
+date = "2026-12-24"
+why = "the bass strings vary from one to the next by a factor of three"

@@ -14,7 +14,7 @@ use crate::time::{Micros, samples_for};
 
 /// Loudness in LUFS a plain hit is set to over [`HIT_WINDOW`] from its
 /// start; an accented one lies [`HitTable::accent_db`] above.
-const HIT_LOUDNESS: f64 = -30.0;
+pub(crate) const HIT_LOUDNESS: f64 = -30.0;
 
 /// The window a hit's loudness is measured over: the hit, then silence.
 const HIT_WINDOW: Micros = Micros(400_000);
@@ -83,7 +83,6 @@ pub(crate) fn render(
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
-    // parity: 7
     let bright = if accented {
         from_db(table.bright_db)
     } else {
@@ -170,7 +169,6 @@ fn add_noise(
     let high_hz = math::min(noise.high_hz, top);
     let band = noise.low_hz > 0.0 && noise.low_hz < high_hz;
     let mut stick = if band {
-        // parity: 90
         steady_noise(n, seed_for(table.seed, seed as i64))
     } else {
         vec![0.0; n]
@@ -187,7 +185,6 @@ fn add_noise(
     } else {
         noise.amplitude * first * bright / rms
     };
-    // parity: 7
     for (j, (value, &s)) in x.iter_mut().zip(&stick).enumerate() {
         *value += s * level * rise(math::min(1.0, j as f64 / attack as f64));
         level *= fall;
@@ -197,7 +194,6 @@ fn add_noise(
 /// The phase at which a partial turning `turn` radians a sample, as loud
 /// as `envelope` and rising over `attack` samples, sums to 0.
 fn phase_without_dc(envelope: &[f64], turn: f64, attack: usize) -> f64 {
-    // parity: 7
     let (mut sine, mut cosine) = (0.0, 0.0);
     for (j, &level) in envelope.iter().enumerate() {
         let level = level
@@ -215,6 +211,5 @@ fn phase_without_dc(envelope: &[f64], turn: f64, attack: usize) -> f64 {
 /// What a level decaying to 1/e every `decay` is multiplied by each
 /// sample at `rate`.
 fn fall(decay: Micros, rate: u32) -> f64 {
-    // parity: 7
     math::exp(-1e6 / (decay.0 * i64::from(rate)) as f64)
 }

@@ -1,0 +1,73 @@
+#corpus	edinburgh-baillon
+#title	Double-Manual Harpsichord, Luigi Baillon, 1755. Sound Library
+#authors	Martin Parker, Jenny Nex
+#year	2026
+#source	https://datashare.ed.ac.uk/handle/10283/9171
+#licence	CC BY 4.0
+#credit	Double-Manual Harpsichord, Luigi Baillon, 1755. Sound Library, Martin Parker, Jenny Nex, University of Edinburgh, doi 10.7488/ds/8091, CC BY 4.0
+#speakers	no
+#archive	https://datashare.ed.ac.uk/bitstreams/884638b8-ab9a-4d61-aae8-f5631ba7f40b/download
+#archive_sha256	93bcfeb02699f1097abfdf9e6a432e36bb17b27b9a511cbcae922d833616598e
+#archive_prefix	Harpsichord_Double_Manual_Luigi-Baillon-1755
+path	sha256	bytes	url	singer	split	note
+Upper_Manual/A1_033_Harpsichord-UpperManual_Luigi-Baillon-1755_05.wav	dd4608b06fa8c2e61814235f9b014717eec53a1459f4706ff54e3a4c600af4f8	1377724	-	baillon-upper	-	held 33
+Upper_Manual/A2_045_Harpsichord-UpperManual_Luigi-Baillon-1755_17.wav	04b023ebe0d1eb7c38d64dac923b340d0de38947647989a5cb44034d5bbe3ee8	855426	-	baillon-upper	-	held 45
+Upper_Manual/A3_057_Harpsichord-UpperManual_Luigi-Baillon-1755_30.wav	3bc6f07e3a1aeeb1d94879081237a4109bd4c89eac58ae378a21d361791d1b2c	1208336	-	baillon-upper	-	held 57
+Upper_Manual/A4_069_Harpsichord-UpperManual_Luigi-Baillon-1755_43.wav	c12b5e213d36cefeaf3afb983c72e040af6b8fc4312b20390866180bf7eec0c9	1059512	-	baillon-upper	-	held 69
+Upper_Manual/A5_081_Harpsichord-UpperManual_Luigi-Baillon-1755_55.wav	4c433bf711c7e4f061a93c5ffa2b8b77cd00025bc34114929a8e103559ab6bc1	1056944	-	baillon-upper	-	held 81
+Upper_Manual/As1_034_Harpsichord-UpperManual_Luigi-Baillon-1755_06.wav	315dc34cbe3beb552f8a944dff34c76f52a3090dca0625016c4cc81e9757c741	1543034	-	baillon-upper	-	held 34
+Upper_Manual/As2_046_Harpsichord-UpperManual_Luigi-Baillon-1755_19.wav	3acb44e949859e8238211d8dd36b444d1fa512ab337b63ce18935592d65180f9	1364924	-	baillon-upper	-	held 46
+Upper_Manual/As3_058_Harpsichord-UpperManual_Luigi-Baillon-1755_31.wav	9793399ed0cc74d7a503c35f5fe4d1ea2bf726fdef5b98feab38289b218a3e86	1240874	-	baillon-upper	-	held 58
+Upper_Manual/As4_070_Harpsichord-UpperManual_Luigi-Baillon-1755_44.wav	7485c1a24f46ab8b5117d0d6dd78b026fee4d0ccafb0c729ee119b5c82be8f58	1152730	-	baillon-upper	-	held 70
+Upper_Manual/As5_082_Harpsichord-UpperManual_Luigi-Baillon-1755_56.wav	584a3e8242f540dd891d8547eebf9a516d597022216d102d39dcd091a8569cf6	1021420	-	baillon-upper	-	held 82
+Upper_Manual/B1_035_Harpsichord-UpperManual_Luigi-Baillon-1755_07.wav	4a6b75a73faaddebd17a55d5a6bbea0c7924ca18b9c4a4e697dde80ff17f80c4	1208512	-	baillon-upper	-	held 35
+Upper_Manual/B2_047_Harpsichord-UpperManual_Luigi-Baillon-1755_20.wav	4ebfe4ca883bc911d33ecc83e4c004e57a394d04c11c338353ba43359e9ad54d	1142430	-	baillon-upper	-	held 47
+Upper_Manual/B3_059_Harpsichord-UpperManual_Luigi-Baillon-1755_32.wav	b0f31381f6852b0d08f710ee2ebcc83c0865d58624bf3205df7cf1167e28bfe0	1176038	-	baillon-upper	-	held 59
+Upper_Manual/B4_071_Harpsichord-UpperManual_Luigi-Baillon-1755_45.wav	4ea0962e1aa5256949b1351cae5ebd4149ed9022ab4e2184346d9444290e8ce4	1322144	-	baillon-upper	-	held 71
+Upper_Manual/B5_083_Harpsichord-UpperManual_Luigi-Baillon-1755_57.wav	a733d1a61110567b076ba7b2a7d69c8c347c1ff692021fff5a2784e1d312804c	1125788	-	baillon-upper	-	held 83
+Upper_Manual/C2_036_Harpsichord-UpperManual_Luigi-Baillon-1755_08.wav	5990e2faa438d91bd80f361d5a292647fc631666c188e5b78e637402126c7253	1496830	-	baillon-upper	-	held 36
+Upper_Manual/C3_048_Harpsichord-UpperManual_Luigi-Baillon-1755_21.wav	23771028fe0117aab0fa0da8b9940886e9bf78a5c5b9da4af43c7ab1c851a094	1284264	-	baillon-upper	-	held 48
+Upper_Manual/C4_060_Harpsichord-UpperManual_Luigi-Baillon-1755_33.wav	f141993a32144b04bb2f0319e0c444d063e288dc96e1f7fb6e002001a1bc8462	1232694	-	baillon-upper	-	held 60
+Upper_Manual/C5_065_Harpsichord-UpperManual_Luigi-Baillon-1755_46.wav	dd47ba3294660c38d3350ce213731ab220375066f656ed73a92c6b1e0013efa0	1084434	-	baillon-upper	-	held 72
+Upper_Manual/C6_084_Harpsichord-UpperManual_Luigi-Baillon-1755_58.wav	7f729007c5d8d045becba4f675fdb6cdb0ca46ee2c819efb0153914b74f85781	1162488	-	baillon-upper	-	held 84
+Upper_Manual/Cs2_037_Harpsichord-UpperManual_Luigi-Baillon-1755_09.wav	143fe7d3fb1f47eb6a8d198ec4710042aee817563cb8ab5ecf08d2d3b6cc59f6	1184354	-	baillon-upper	-	held 37
+Upper_Manual/Cs3_049_Harpsichord-UpperManual_Luigi-Baillon-1755_22.wav	b3ba6497e63ad53bc3baf8e1d3203ebc9e36d5d3214ded514f8f473df96e5450	1153046	-	baillon-upper	-	held 49
+Upper_Manual/Cs4_061_Harpsichord-UpperManual_Luigi-Baillon-1755_34.wav	51428c516f65ecf17f0ecf9c2face41cc90275002c3f54f2067f46dd576770b7	1164706	-	baillon-upper	-	held 61
+Upper_Manual/Cs5_073_Harpsichord-UpperManual_Luigi-Baillon-1755_47.wav	edea53b2a156575f3abdcf45552c993eede9456b0fc706e764b6fa3b281016cf	1148860	-	baillon-upper	-	held 73
+Upper_Manual/Cs6_085_Harpsichord-UpperManual_Luigi-Baillon-1755_59.wav	9e7ebb4e1e6416bdc4f0f9b9d4df017739f3650a56c8b350fad751e595b9ec87	1093504	-	baillon-upper	-	held 85
+Upper_Manual/D2_038_Harpsichord-UpperManual_Luigi-Baillon-1755_10.wav	3bbba31ecf1e29bc6262e1ec53420b143310f0533dbce18f476a5264befb18c3	1156264	-	baillon-upper	-	held 38
+Upper_Manual/D3_050_Harpsichord-UpperManual_Luigi-Baillon-1755_23.wav	f460bf6f658b7d85dd86cdc5a10708cfd68fda5ec84da5df3816947baf9b24ea	1122108	-	baillon-upper	-	held 50
+Upper_Manual/D4_062_Harpsichord-UpperManual_Luigi-Baillon-1755_35.wav	a6f266ec0056e4c7a2fe32a9799c6b4783fcee181ac41fe7a475604173b3a254	1144998	-	baillon-upper	-	held 62
+Upper_Manual/D5_067_Harpsichord-UpperManual_Luigi-Baillon-1755_48.wav	039dcbc078a62d7040d04cb24f98bf548423ef5a7b948ed5b3ee38cf20056e15	1130520	-	baillon-upper	-	held 74
+Upper_Manual/D6_086_Harpsichord-UpperManual_Luigi-Baillon-1755_60.wav	3d3fe2511951f81dca8956c066ce9c50685ccc78bd107680fe8a6d1ddfa0ff22	1076710	-	baillon-upper	-	held 86
+Upper_Manual/Ds2_039_Harpsichord-UpperManual_Luigi-Baillon-1755_11.wav	8a84ddbadea4040c3f96e7db857cce2e21a726b18466adc2c491846331115753	1156556	-	baillon-upper	-	held 39
+Upper_Manual/Ds3_051_Harpsichord-UpperManual_Luigi-Baillon-1755_24.wav	4e8101e7a047bd29e2dd40467f32c66e3007514fcaa430f323429db84d1be712	1199828	-	baillon-upper	-	held 51
+Upper_Manual/Ds4_063_Harpsichord-UpperManual_Luigi-Baillon-1755_36.wav	ff852ec672deee49d5f2f33209e0e6c9d6f1fbc34eafe9298acb1b93c32920d9	1032134	-	baillon-upper	-	held 63
+Upper_Manual/Ds5_075_Harpsichord-UpperManual_Luigi-Baillon-1755_49.wav	cb291f6b53874684009b8e8e309f61a1cfd1ecbcaebf463acbdde863b37c3bbd	1109420	-	baillon-upper	-	held 75
+Upper_Manual/Ds6_087_Harpsichord-UpperManual_Luigi-Baillon-1755_61.wav	1c39cd8d23190c75a6c8b20b795a57c31018cf2f5442c881aa40d6d8cd11da7f	1054810	-	baillon-upper	-	held 87
+Upper_Manual/E2_040_Harpsichord-UpperManual_Luigi-Baillon-1755_12.wav	98691c3058fc81122fac1c6845feff423832d2512fc8219907c0e40aa1fec503	1154956	-	baillon-upper	-	held 40
+Upper_Manual/E3_052_Harpsichord-UpperManual_Luigi-Baillon-1755_25.wav	604034806e8974e40c95d4521c424d72b9150b83646fb6ee235272ae2269ace2	1293726	-	baillon-upper	-	held 52
+Upper_Manual/E4_064_Harpsichord-UpperManual_Luigi-Baillon-1755_37.wav	5eb4811a99ef9a4a0d830912367056d0ef3e00fb97c50584984f05a237eb2bec	1099004	-	baillon-upper	-	held 64
+Upper_Manual/E5_076_Harpsichord-UpperManual_Luigi-Baillon-1755_50.wav	c038f6d7d70b300fe3c66cab482f5d554b624d7b9031c9a8ccba0ff10e25bdab	1135082	-	baillon-upper	-	held 76
+Upper_Manual/E6_088_Harpsichord-UpperManual_Luigi-Baillon-1755_62.wav	bb4edc2b37342ec24c07d802746f8856277b465599a8af158b095b5234b148b7	1021864	-	baillon-upper	-	held 88
+Upper_Manual/F1_029_Harpsichord-UpperManual_Luigi-Baillon-1755_01.wav	2272a580c10493c769422f6bd0b92264f12e88827c83450df4bb6a94480ba549	1261538	-	baillon-upper	-	held 29
+Upper_Manual/F2_041_Harpsichord-UpperManual_Luigi-Baillon-1755_13.wav	c491912eee24cbbc615c96a310a4db6c695d5bca35f7d3629de95ceaa18da372	1401692	-	baillon-upper	-	held 41
+Upper_Manual/F3_053_Harpsichord-UpperManual_Luigi-Baillon-1755_26.wav	b00d7555acd542400f69f4e9da089932f52435c0f88bb3465c1419ac3328b06a	1270590	-	baillon-upper	-	held 53
+Upper_Manual/F4_060_Harpsichord-UpperManual_Luigi-Baillon-1755_38.wav	f6a33793f373ddff9352bbe11e339b9e0016fafa2bf74a1907ac56fe7c0b1121	1268130	-	baillon-upper	-	held 65
+Upper_Manual/F5_077_Harpsichord-UpperManual_Luigi-Baillon-1755_51.wav	8f8bc2c04bdd1177b5d4e76beae6698ed090125d1fa89dbaf68b296c42553ac5	1163226	-	baillon-upper	-	held 77
+Upper_Manual/F6_089_Harpsichord-UpperManual_Luigi-Baillon-1755_63.wav	b1644bbd6c9e66c4f219668fadcd0a7995443c6c637c747b72837232c2f391a1	1341192	-	baillon-upper	-	held 89
+Upper_Manual/Fs1_030_Harpsichord-UpperManual_Luigi-Baillon-1755_02.wav	56a0a3a3be3baf6986589ac8ecff0388365d376878c619403cd6a8c6183bff41	1165748	-	baillon-upper	-	held 30
+Upper_Manual/Fs2_042_Harpsichord-UpperManual_Luigi-Baillon-1755_14.wav	0ff024862798cf20c73c6ff3e356da6b3c3ee8e0e1aecad2869eb4b5c0a67211	1356014	-	baillon-upper	-	held 42
+Upper_Manual/Fs3_054_Harpsichord-UpperManual_Luigi-Baillon-1755_27.wav	bbe655bef763aefe10c162c3eb607b1e5fba89504a43f8fd1217f5112d4211e4	1180210	-	baillon-upper	-	held 54
+Upper_Manual/Fs4_061_Harpsichord-UpperManual_Luigi-Baillon-1755_39.wav	81c911c1bb709e767165be4196bd15dd5a523b632c7b6ffe81e9c8f92a36260d	1035844	-	baillon-upper	-	held 66
+Upper_Manual/Fs5_078_Harpsichord-UpperManual_Luigi-Baillon-1755_52.wav	c2cc2d0ec5b44c7de68359906ca7fd6e5b5fab09b003bd064509d4d5831abb3a	1133584	-	baillon-upper	-	held 78
+Upper_Manual/G1_031_Harpsichord-UpperManual_Luigi-Baillon-1755_03.wav	92e36743bf7f394b32c6ca4689da0f43c14d61b3ea84cac56fbee6eba7240c5a	1175546	-	baillon-upper	-	held 31
+Upper_Manual/G2_043_Harpsichord-UpperManual_Luigi-Baillon-1755_15.wav	597a40989fda09c45aa91341e7b675ed2ac24e125d6df48d7a823e08d9ffa817	1225336	-	baillon-upper	-	held 43
+Upper_Manual/G3_055_Harpsichord-UpperManual_Luigi-Baillon-1755_28.wav	43382c21ffd6ae83db1b9c8a24b925b8b4ce3032dc48d203350134f19c4b7b45	1235988	-	baillon-upper	-	held 55
+Upper_Manual/G4_067_Harpsichord-UpperManual_Luigi-Baillon-1755_41.wav	4c6b95a360d818aba64ebf95b9fb2a221340d3e3ff3b9fe0c48eca6c32458df0	1239800	-	baillon-upper	-	held 67
+Upper_Manual/G5_071_Harpsichord-UpperManual_Luigi-Baillon-1755_53.wav	f5a172e5d8c84ca1c8cebc7c533382ecee9f127abfd201f3d81981aee1dcd436	1120574	-	baillon-upper	-	held 79
+Upper_Manual/Gs1_032_Harpsichord-UpperManual_Luigi-Baillon-1755_04.wav	3d808696526b37c88587df581756c03861ed5c22a4d4a168b6ed1a604f93c9aa	1410590	-	baillon-upper	-	held 32
+Upper_Manual/Gs2_044_Harpsichord-UpperManual_Luigi-Baillon-1755_16.wav	012d9a51f0771074192b49cf11199eccbf61d7f59d026fe00fa5b9f9b706cd5e	1208192	-	baillon-upper	-	held 44
+Upper_Manual/Gs3_056_Harpsichord-UpperManual_Luigi-Baillon-1755_29.wav	22cfcaf3b671cf0e718802a69ad94163810165eb90b13f81316ec468edd01e15	1131674	-	baillon-upper	-	held 56
+Upper_Manual/Gs4_063_Harpsichord-UpperManual_Luigi-Baillon-1755_42.wav	c6a59b868a7bc56ff674cef7c0f438b7a330e64cb047cb3acfbe63c70963724e	964984	-	baillon-upper	-	held 68
+Upper_Manual/Gs5_080_Harpsichord-UpperManual_Luigi-Baillon-1755_54.wav	6e121d790b754033c1b819a55cb602a49b57c41414f47c7241b7c9548ec02d02	1105216	-	baillon-upper	-	held 80

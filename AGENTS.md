@@ -10,13 +10,14 @@
 - A pull request that adds or changes fitted values names the data they
   were fitted on and each dataset's licence.
 - No per-singer parameter set that would rebuild a real singer's voice.
-- Porting from Tontreffer's Dart: port the code as it is (same operation
-  order, same random numbers) so output matches sample by sample
-  (difference at most 2^-20 on the same machine); change models only in
-  a separate, named step.
+- Sounds need not match Tontreffer's. A change of a model's output raises
+  its `revision`; a change that is not meant to alter a sound leaves every
+  sample as it was: `crates/chiff-check/against.sh` compares with main
+  ([doc/testing.md](doc/testing.md)). Between platforms a sample differs by
+  2^-20 at most.
 - The library does no I/O, starts no threads and keeps no global state;
   rendering is deterministic for a given seed.
-- Before a commit: `cargo fmt --check`, `cargo clippy --workspace
+- Before a commit: `crates/chiff-check/against.sh`, `cargo fmt --check`, `cargo clippy --workspace
   --all-targets -- -D warnings` with the default features and again with
   `--all-features`, `cargo clippy -p chiff --all-targets -- -D warnings`
   with and without `--features tuning`, `cargo test --workspace
@@ -30,8 +31,8 @@
 - Pull request descriptions start with "What a library user notices":
   what someone calling chiff (Rust or C) meets differently: sound
   (bit-identical or not), interface, error codes, `chiff.h`,
-  compatibility; "Nothing" where so. Tontreffer only where it is the
-  reference or starts using the change.
+  compatibility; "Nothing" where so. Tontreffer only where it starts
+  using the change.
 - Tuning data (`chiff-tune`): agents on this machine set
   `CHIFF_TUNE_DATA=$HOME/Documents/chiff/data`, a cache shared
   by all worktrees, so each corpus is downloaded once; without it the

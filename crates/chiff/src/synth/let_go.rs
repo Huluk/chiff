@@ -3,6 +3,8 @@
 //! and how a release is levelled as its note.
 
 use core::f64::consts::PI;
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 
 use crate::math;
 use crate::renderer::Scratch;
@@ -131,6 +133,10 @@ impl Swing {
     }
 }
 
+/// Partials this far below the strongest are left out of a force: far less
+/// than the rounding of its sum.
+const LOST: f64 = 1e-30;
+
 /// The partials of strings ringing freely since sample 0, and the last two
 /// outputs of each resonator of their soundboard before it (none: silent).
 pub(crate) struct Ringing {
@@ -176,70 +182,60 @@ impl Ringing {
         }
     }
 
-    /// Those of `strings` at `rate` on `board`, struck by `force` and
-    /// ringing freely after it, their sample 0 the first that it no longer
-    /// drives; and the force on the bridge up to there: what
-    /// [`Modes::ring`] gives.
-    pub(crate) fn struck(
-        strings: &[Modes],
-        force: &[f64],
+    /// What `board` radiates over the samples `span` of `strings`, each its
+    /// swings, ringing freely since sample 0, and the factor per sample by
+    /// which it falls faster from sample `damped` on; the resonators had last
+    /// put out `states` before sample 0.
+    pub(crate) fn on(
         board: &Soundboard,
-        rate: u32,
-    ) -> (Ringing, Vec<f64>) {
-        // A string moves one sample after it is pushed.
-        let mut bridge = vec![0.0; force.len() + 1];
-        let mut swings = Vec::new();
-        for modes in strings {
-            for k in 0..modes.len() {
-                let (mut last, mut before) = (0.0, 0.0);
-                let pushes = core::iter::once(0.0).chain(force.iter().copied());
-                for (out, push) in bridge.iter_mut().zip(pushes) {
-                    let y = modes.gain[k] * push - modes.a1[k] * last - modes.a2[k] * before;
-                    (last, before) = (y, last);
-                    *out += modes.bridge[k] * y;
-                }
-                let (radius, angle) = (
-                    math::sqrt(modes.a2[k]),
-                    2.0 * PI * modes.hz[k] / f64::from(rate),
-                );
-                // One sample before sample 0 it stands at −Im(back).
-                let im = -last;
-                let re = (im * math::cos(angle) + before * radius) / math::sin(angle);
-                let pole = C::polar(radius, angle);
-                let start = C { re, im }.times(pole);
-                swings.push(Swing {
-                    rest: 0.0,
-                    start: C {
-                        re: modes.bridge[k] * start.re,
-                        im: modes.bridge[k] * start.im,
-                    },
-                    pole,
-                    radius,
-                    angle,
-                });
+        mut states: Vec<(f64, f64)>,
+        strings: impl Iterator<Item = (Vec<Swing>, f64)>,
+        span: core::ops::Range<usize>,
+        damped: usize,
+    ) -> Vec<f64> {
+        let mut force = vec![0.0; span.len()];
+        let mut sum = vec![(0.0, 0.0); states.len()];
+        for (swings, damping) in strings {
+            let free = Ringing::free(swings, core::mem::take(&mut states));
+            let ringing = free.force(span.start, span.len(), damped, damping);
+            for (value, more) in force.iter_mut().zip(ringing) {
+                *value += more;
+            }
+            for (state, more) in sum.iter_mut().zip(free.board_before(board, span.start)) {
+                *state = (state.0 + more.0, state.1 + more.1);
             }
         }
-        let board = board.states_after(&bridge);
-        (Ringing { swings, board }, bridge)
+        board.radiate_from(&force, &sum)
     }
 
     /// The force on the bridge from sample `from` on, `count` samples, all
     /// partials swinging down `damping` times faster per sample (a factor)
     /// from sample `damped` on.
     pub(crate) fn force(&self, from: usize, count: usize, damped: usize, damping: f64) -> Vec<f64> {
+        const BLOCK: usize = 256;
         let mut out = vec![self.swings.iter().map(|s| s.rest).sum(); count];
         let free = damped.saturating_sub(from).min(count);
-        for swings in self.swings.chunks(8) {
-            let of = |f: &dyn Fn(&Swing) -> f64| -> [f64; 8] {
+        let now: Vec<C> = self.swings.iter().map(|s| s.at(from)).collect();
+        let size = |c: &C| c.re.abs().max(c.im.abs());
+        let lost = LOST * now.iter().map(size).fold(0.0, f64::max);
+        for (swings, now) in self.swings.chunks(8).zip(now.chunks(8)) {
+            let of = |f: fn(&Swing) -> f64| -> [f64; 8] {
                 core::array::from_fn(|j| swings.get(j).map_or(0.0, f))
             };
-            let (mut re, mut im) = (of(&|s| s.at(from).re), of(&|s| s.at(from).im));
-            let (mut p, mut q) = (of(&|s| s.pole.re), of(&|s| s.pole.im));
+            let mut re: [f64; 8] = core::array::from_fn(|j| now.get(j).map_or(0.0, |c| c.re));
+            let mut im: [f64; 8] = core::array::from_fn(|j| now.get(j).map_or(0.0, |c| c.im));
+            let (mut p, mut q) = (of(|s| s.pole.re), of(|s| s.pole.im));
             for part in [0..free, free..count] {
-                for out in &mut out[part] {
-                    *out -= im.iter().sum::<f64>();
-                    for j in 0..8 {
-                        (re[j], im[j]) = (re[j] * p[j] - im[j] * q[j], re[j] * q[j] + im[j] * p[j]);
+                for block in out[part].chunks_mut(BLOCK) {
+                    if (0..8).all(|j| re[j].abs().max(im[j].abs()) <= lost) {
+                        break;
+                    }
+                    for out in block {
+                        *out -= im.iter().sum::<f64>();
+                        for j in 0..8 {
+                            (re[j], im[j]) =
+                                (re[j] * p[j] - im[j] * q[j], re[j] * q[j] + im[j] * p[j]);
+                        }
                     }
                 }
                 p = p.map(|p| p * damping);
@@ -253,45 +249,86 @@ impl Ringing {
     /// partials since sample 0, before sample `n`.
     pub(crate) fn board_before(&self, board: &Soundboard, n: usize) -> Vec<(f64, f64)> {
         let rest: f64 = self.swings.iter().map(|s| s.rest).sum();
-        let now: Vec<C> = self.swings.iter().map(|s| s.at(n)).collect();
-        board
+        // Driven for ever, each would swing with the partials alone: its
+        // last two outputs then before sample 0, and before sample `n`.
+        let mut driven: Vec<[f64; 4]> = board
             .resonators
             .iter()
-            .enumerate()
-            .map(|(i, &resonator)| {
-                // Driven for ever, it would swing with the partials alone;
-                // as it stands otherwise at sample 0, it also rings down from
-                // there.
+            .map(|&resonator| [rest * response(resonator, C::ONE).re; 4])
+            .collect();
+        for swing in &self.swings {
+            let (start, now, pole) = (swing.start, swing.at(n), swing.pole);
+            for (driven, &resonator) in driven.iter_mut().zip(&board.resonators) {
+                let once = response(resonator, pole).over(pole);
+                let twice = once.over(pole);
+                driven[0] -= start.times(once).im;
+                driven[1] -= start.times(twice).im;
+                driven[2] -= now.times(once).im;
+                driven[3] -= now.times(twice).im;
+            }
+        }
+        // As it stands otherwise at sample 0, it also rings down from there.
+        let states = driven.iter().zip(&board.resonators).enumerate();
+        states
+            .map(|(i, (&[first, second, last, before], &resonator))| {
                 let stood = self.board.get(i).copied().unwrap_or((0.0, 0.0));
-                let still = rest * response(resonator, C::ONE).re;
-                let (mut first, mut last) = ([still; 2], [still; 2]);
-                for (swing, &now) in self.swings.iter().zip(&now) {
-                    let once = response(resonator, swing.pole).over(swing.pole);
-                    let twice = once.over(swing.pole);
-                    for (k, back) in [once, twice].into_iter().enumerate() {
-                        first[k] -= swing.start.times(back).im;
-                        last[k] -= now.times(back).im;
-                    }
-                }
-                let ring = |n| ring_down(resonator, stood.0 - first[0], stood.1 - first[1], n);
-                (last[0] + ring(n + 1), last[1] + ring(n))
+                let ring = |n| ring_down(resonator, stood.0 - first, stood.1 - second, n);
+                (last + ring(n + 1), before + ring(n))
             })
             .collect()
     }
 }
 
 /// The gains that set a note to its level: to its peak, then to note
-/// loudness.
+/// loudness; and what the noises of its release are levelled by, none for a
+/// chord on a keyboard, whose notes each have their own.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Level {
-    to_peak: f64,
-    to_loudness: f64,
+    pub(crate) to_peak: f64,
+    pub(crate) to_loudness: f64,
+    pub(crate) start: Option<Start>,
+}
+
+/// What the noises of a note are levelled by: the root mean square of its
+/// first 0.3 s, and the gain of the noise it starts with, 0 without one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Start {
+    pub(crate) loud: f64,
+    pub(crate) noise: f64,
+}
+
+/// The levels of the notes and chords rendered so far, by
+/// [`crate::plan::level_key`]: a release takes its note's from here, which
+/// is found by rendering the note anew otherwise.
+#[derive(Debug, Default)]
+pub(crate) struct Levels(Mutex<HashMap<String, Level>>);
+
+impl Levels {
+    pub(crate) fn get(&self, key: &str) -> Option<Level> {
+        let levels = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        levels.get(key).copied()
+    }
+
+    pub(crate) fn keep(&self, key: String, level: Level) {
+        let mut levels = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        levels.insert(key, level);
+    }
 }
 
 impl Level {
-    /// Those [`finish_tone`] and note loudness give the note `sound`,
-    /// `release` its fade and `peak` its peak.
+    /// The one `scratch` holds, else the one `find` gives, held from then
+    /// on.
+    pub(crate) fn held(scratch: &mut Scratch, find: impl FnOnce(&mut Scratch) -> Level) -> Level {
+        let level = scratch.level.unwrap_or_else(|| find(scratch));
+        scratch.level = Some(level);
+        level
+    }
+
+    /// Those [`finish_tone`] and note loudness give the note `sound`, which
+    /// starts as `start` says, `release` its fade and `peak` its peak.
     pub(crate) fn of(
         mut sound: Vec<f64>,
+        start: Option<Start>,
         sample_rate: u32,
         release: Micros,
         peak: f64,
@@ -302,6 +339,7 @@ impl Level {
         Level {
             to_peak: peak_gain(&sound, peak),
             to_loudness: note_loudness_gain_of(&levelled, sample_rate, &mut scratch.values),
+            start,
         }
     }
 

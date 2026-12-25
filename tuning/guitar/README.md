@@ -69,6 +69,12 @@ with all notes in sight. "Before" is chiff's guitar of revision 1.
 - The archtop's fundamentals below 140 Hz are far stronger than recorded:
   without them low notes are heard an octave high. Its top strings are
   duller than recorded above 4 kHz.
-- Emphasis is milder than from the softest to the loudest layer of the
-  steel-string guitar, and taken over for nylon.
+- Emphasis 1 and −1 go as far as the brighter half of the steel-string
+  guitar's loud layer and the duller half of its soft one, against its middle
+  one; they are taken over for nylon.
+- The attack (`MISSING`, `EARLY`) is set by hand to the first 40 ms of
+  Meta's notes, steel picked at three strengths, nylon with a finger and two
+  picks, in bands from 0.3 to 12 kHz. The archtop has the same: that of
+  its recording sounds distorted. Steel with a finger is nylon's difference
+  between finger and pick; no recording of it was at hand.
 - The thumb's strum is a guess.

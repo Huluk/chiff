@@ -16,8 +16,6 @@ final samples = render(
   `Float32List` of their own; a refused request throws a
   `ChiffException` with chiff's code (`ChiffError`) and message.
   `organ: true` passes the organ's data, which an organ needs.
-- `revision(kind)`: the revision of an instrument's model, for keying
-  sounds a caller keeps.
 
 Each call blocks the isolate it runs in until the sound is rendered; run
 long sounds in an isolate of their own (`Isolate.run`).
@@ -30,18 +28,39 @@ long sounds in an isolate of their own (`Isolate.run`).
   `event` where known.
 - `Plans.render(track, clip)`: a clip's samples, rendered in an isolate
   of its own; `dispose()` frees the plans once no render runs.
+- `Plans.renderAudio(track, clip)`: the same samples as a `ChiffAudio`
+  for a `ChiffTimeline`, never copied into Dart.
 - `mixSpan(plan, clips, from, out)`: adds a track's placements into
   `out` from sample `from` on by the mix formula of chiff's `Plan`,
   bit for bit; `dart/test/plan_test.dart` checks it against
   `crates/chiff/fixtures/mix.txt` and a piece's Rust mix.
 - `ChiffTimeline(sampleRate, unlimited: false)`: a piece
-  ([the timeline](../doc/timeline.md)): `addPlan(plans, track, clips)`
-  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. Clips and
-  audio are `ChiffAudio(samples, sampleRate)`, copied once and shared.
+  ([the timeline](../doc/timeline.md)): `addTrack(session, track, rubato:)`,
+  `addPlan(plans, track, clips)` and `addAudio(audio)`, each `at` a
+  `Duration` with a `gainDb`. Clips are `ChiffAudio`s of
+  `Plans.renderAudio`, other audio `ChiffAudio(samples, sampleRate)`,
+  copied once; both are shared.
+- `ChiffTimeline.render(from: 0, workers: 2)` renders its tracks in other
+  isolates, what is needed first from sample `from` on; call it again to
+  go on from elsewhere. `ready(ahead)` completes once so much can be
+  read. `ChiffTimeline.sharing(other)` takes the sounds `other` has.
+- `ChiffRubato(track, strength: 0.5, slowEnding: true, melodyLead:)`: the
+  timing a player adds, from the track with the melody
+  ([rubato](../doc/planner.md#rubato)); give it to every track that shares
+  its beat. `at(time)` is when something written at `time` is played. How
+  loud and how strongly notes are played is the track's `expression`.
+- `ChiffTimeline.estimate()`: about how loud a piece is before it is
+  rendered, `TrackPlan.loudness` for one track of a plan;
+  `ChiffTimeline.measure()` tells it exactly once rendered
+  ([how loud a piece is](../doc/timeline.md#how-loud-a-piece-is)).
 - `ChiffTimeline.mixer()`: a `ChiffMixer`: `fill(out)` writes the next
   samples into a `Float32List`, `seek(sample)` goes elsewhere
   (`ChiffTimeline.sampleAt` for a `Duration`). It does not run in an
   isolate of its own: fill in blocks.
+- `ChiffTimeline.peak()`: the largest absolute sample of the whole piece,
+  above 1 where an unlimited timeline goes there, measured in an isolate
+  of its own. Until it ends nothing can be added; `dispose()` then frees
+  the timeline after it.
 - Free each of the three by `dispose()`, in any order.
 
 ## Building
@@ -69,7 +88,7 @@ the credit (CC BY-SA 4.0), which `LICENSE` holds and Flutter shows on its
 licence page.
 
 `LICENSE` holds the licences of every crate built into the library
-(chiff's MIT and NOTICE, chiff-organ's CC BY-SA 4.0, and the MIT texts of
+(chiff's MIT, chiff-organ's CC BY-SA 4.0, and the MIT texts of
 serde and the others) and the credits of the values fitted to
 recordings (`CREDITS.md` of the workspace and of chiff-organ) in the
 format Flutter shows on an app's licence page. It also names the crates

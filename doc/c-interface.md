@@ -20,12 +20,6 @@ first release; the licences its libraries carry are in its
   length.
 - `void chiff_free(ChiffSamples *samples)`: frees what `chiff_render`
   put into `samples`.
-- `uint32_t chiff_revision(const char *kind)`: the revision of the
-  model of the instrument named `kind` as in a request (`"flute"`),
-  `chiff::revision`, raised whenever its sound changes, for keys of
-  sounds a caller keeps; 0 for `NULL`, a name of no instrument, and
-  the organ unless `chiff-c` is built with its feature `organ`. `kind`
-  is NUL-terminated; the call leaves the last error as it is.
 - `const ChiffData *chiff_organ_data(void)`: the organ's stops of
   [`chiff-organ`](../crates/chiff-organ/README.md), static, never freed;
   `NULL` unless `chiff-c` is built with its cargo feature `organ`, off
@@ -36,8 +30,10 @@ first release; the licences its libraries carry are in its
   `chiff_session_new`, `chiff_session_free`, `chiff_plan`,
   `chiff_plan_all`, `chiff_plans_json`, `chiff_render_clip`,
   `chiff_plans_free`.
-- [The timeline](#the-timeline): `chiff_audio_…`, `chiff_timeline_…` and
-  `chiff_mixer_…`.
+- [Rubato](#rubato): `chiff_rubato_new`, `chiff_rubato_at`,
+  `chiff_rubato_free`.
+- [The timeline](#the-timeline): `chiff_render_clip_audio`,
+  `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
 
 ## Ownership
 
@@ -75,7 +71,7 @@ their numbers are reserved, but what they refuse may change in any release.
 | Code | Name | Meaning |
 |---|---|---|
 | 0 | `CHIFF_OK` | success |
-| 1 | `CHIFF_ERROR_NULL_ARGUMENT` | `json` or `out` is `NULL` |
+| 1 | `CHIFF_ERROR_NULL_ARGUMENT` | `json`, `out` or another pointer a call needs is `NULL`: a handle, `buf`, `samples`, `clips`, `chiff_timeline_peak`'s `peak` |
 | 2 | `CHIFF_ERROR_INVALID_DATA` | `data` is neither `NULL` nor `chiff_organ_data()` (it is not read) |
 | 3 | `CHIFF_ERROR_INVALID_UTF8` | `json` is not UTF-8 |
 | 4 | `CHIFF_ERROR_BAD_JSON` | not JSON, or not a request of the [shape below](#the-request) |
@@ -102,7 +98,7 @@ their numbers are reserved, but what they refuse may change in any release.
 | 25 | `CHIFF_ERROR_INVALID_GAIN` | `InvalidGain` |
 | 26 | `CHIFF_ERROR_INVALID_WEIGHT` | `InvalidWeight` |
 | 27 | `CHIFF_ERROR_INVALID_EVENT` | `InvalidEvent` |
-| 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s track or clip, or `chiff_timeline_add_plan`'s track, past the plans' |
+| 28 | `CHIFF_ERROR_INVALID_INDEX` | `chiff_render_clip`'s or `chiff_render_clip_audio`'s track or clip, or `chiff_timeline_add_plan`'s track, past the plans' |
 | 29 | `CHIFF_ERROR_INVALID_BUFFER` | `chiff_render_clip`'s `len` not the clip's samples |
 | 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
 | 31 | `CHIFF_ERROR_INVALID_CLIP` | `InvalidClip` ([timeline](errors.md#errors-of-the-timeline)), or clips not one per clip of the plan |
@@ -173,9 +169,13 @@ spread     = "natural" | {"offsets": [micros, ...]}
 hit        = {"instrument": instrument, "strength"?: strength = "plain",
               "seed"?: u64 = 0}
 strength   = "plain" | "accented"
-instrument = {"plain_tone": {}} | {"piano": {}} | {"harp": {}}
-           | {"harpsichord": {}} | {"claves": {}} | {"metronome": {}}
+instrument = {"plain_tone": {}} | {"claves": {}} | {"metronome": {}}
+           | {"harp": {"kind"?: "concert" | "folk" = "concert"}}
+           | {"harpsichord": {"registration"?: [harpsichord_stop, ...]
+                              = ["back_8", "front_8", "choir_4"]}}
            | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
+           | {"piano": {"kind"?: "grand" | "upright" = "grand",
+                        "pedal"?: "up" | "down" = "up"}}
            | {"guitar": {"kind"?: guitar_kind = "flat_top",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
@@ -192,6 +192,7 @@ clarinet_sound = "blend" | {"only": clarinet_kind}
 clarinet_kind = "bass" | "b_flat"
 flute_sound = "blend" | {"only": flute_kind}
 flute_kind = "bass" | "alto" | "concert" | "piccolo"
+harpsichord_stop = "back_8" | "front_8" | "choir_4" | "lute_8"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
 touch      = "legato" | "detached" | "articulated"
@@ -232,6 +233,8 @@ key        = an integer from 0 to 127
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
   Its touch `"articulated"` is a melody's or a harmony's: a run of it is
   `CHIFF_ERROR_UNSUPPORTED`, as is a hit of an organ of any touch.
+- A harpsichord's registration likewise is a set, `[]` is
+  `CHIFF_ERROR_INVALID_REGISTRATION` and `null` is refused.
 - A `chord` is played by the guitar, the harp, the piano, the harpsichord
   and the organ ([chords](articulation.md#chords)); on any other
   instrument it is `CHIFF_ERROR_UNSUPPORTED`.
@@ -248,7 +251,7 @@ key        = an integer from 0 to 127
   to 1, or not one per note, it is read, and refused when rendering
   (`CHIFF_ERROR_INVALID_EMPHASIS`); any other but 0 is
   `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now all but
-  the guitar. It does not take `null`.
+  the piano and the guitar. It does not take `null`.
 - A voice ([its page](instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a
@@ -322,7 +325,8 @@ An accented hit of the claves:
 
 Level 2 ([the planner](planner.md)) through C: a session and tracks in
 as JSON, in the request's rules; plans out as JSON; clips rendered from
-the plans into the caller's buffers; the mix [the timeline's](#the-timeline),
+the plans into the caller's buffers or, for a timeline, into
+[audio chiff holds](#the-timeline); the mix [the timeline's](#the-timeline),
 or the caller's by the formula of `chiff::Plan`
 (`crates/chiff/fixtures/mix.txt` to check a mixer against).
 
@@ -339,7 +343,8 @@ or the caller's by the formula of `chiff::Plan`
 - `int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t
   clip, float *buf, size_t len)`: clip `clip` (its index in the track's
   `clips`) rendered into `buf`, `len` exactly its `samples`, with the
-  session's data, on its own work buffers.
+  session's data, on its own work buffers. `chiff_render_clip_audio`
+  renders the same samples into a `ChiffAudio`.
 - `chiff_session_free`, `chiff_plans_free`: free a handle; nothing for
   `NULL`. A session may be freed while its plans live.
 
@@ -364,7 +369,19 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "gain_db"?: number = 0, "tempo_factor"?: number = 1,
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null,
-              "note_end"?: "fade" | "release" = "fade"}
+              "note_end"?: "fade" | "release" = "fade",
+              "pedal"?: [[micros, micros], ...] = [],
+              "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
+                            = "as_written",
+              "expression"?: "as_written" | "improvised"
+                             | {"improvised": {"strength"?: number = 0.5}}
+                             = "as_written"}
+rubato     = {"strength": number, "slow_ending"?: bool = true,
+              "melody_lead"?: micros | null = null}
+left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
+                         | "moving_bass" | null = null,
+              "alone"?: bool = false}
 style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
@@ -387,7 +404,8 @@ pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}
 
 plans      = [plan, ...]
 plan       = {"sample_rate": u32, "samples": u64, "clips": [clip, ...],
-              "placements": [placement, ...], "fade_out": fade | null}
+              "placements": [placement, ...], "fade_out": fade | null,
+              "loudness": number | null}
 clip       = {"id": string, "samples": u64, "keep": bool}
 placement  = {"clip": u64, "at": u64, "skip": skip, "count": u64,
               "gain": number, "level": number, "glides": [glide, ...],
@@ -404,7 +422,24 @@ and `micros` are the request's. A note's `phone` is `TrackNote::phone`,
 what a voice sings on it. A note's `hand` is `TrackNote::hand`,
 read in a harmony alone. A track's `note_end` is `Track::note_end`, and a
 placement's `release` true on the release of a note
-([note ends](planner.md#note-ends)). A track on the voice is one singer,
+([note ends](planner.md#note-ends)); its `pedal` is `Track::pedal`, when
+[the piano's pedal](planner.md#the-pianos-pedal) is down, each from and to.
+`"left_hand": "split"` plans the track as `split_hands` returns it ([hands](planner.md#hands)),
+`{"improvised": ...}` as `improvise_left_hand` does
+([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
+last where the last one ends, `beats` and `division` are those of `Bars`, and
+without a `figure` it is the instrument's `Figure::usual`.
+Bars it cannot use are no error; the track then stays as written.
+One key is taken for the whole track: where a song changes key, pass the part in
+each key as a track of its own, with its bars.
+`"alone": true` leaves the melody out, for a left hand on a track of its own,
+as with other stops of an organ; without a left hand that track is silent.
+`"expression": "improvised"` plans the track, with that left hand, as
+`improvise_expression` returns it at a strength of 0.5, or at the `strength`
+given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
+[rubato](#rubato) of its own.
+The `event` of an error counts the events as `split_hands` returns them,
+with a chord that both hands share as its notes. A track on the voice is one singer,
 `"single"` or `"melody"`, notes only. A note's `weight` and a
 track's `sections` are `TrackNote::weight` and `Track::sections`: on an
 organ, a melody's late downbeats, its weak beats held short with touch
@@ -414,31 +449,139 @@ exactly. Fields may be added to the plans' objects; one added to a
 placement defaults to what leaves the formula as it is.
 `crates/chiff-c/fixtures/piece.json` is a piece of five tracks.
 
+### Example: a left hand made up
+
+A melody of two bars in 4/4 at 120 beats a minute, for the piano:
+
+```json
+{"instrument": {"piano": {}}, "style": "melody", "gain_db": -9,
+ "events": [
+   {"note": {"pitch": {"key": 76}, "start": 0, "length": 1000000}},
+   {"note": {"pitch": {"key": 74}, "start": 1000000, "length": 1000000}},
+   {"note": {"pitch": {"key": 72}, "start": 2000000, "length": 2000000}}],
+ "left_hand": {"improvised": {"bars": [0, 2000000, 4000000], "beats": 4}},
+ "expression": "improvised"}
+```
+
+`chiff_plan` returns the plan of both hands; there is no call that returns the
+notes made up. The plan is used like any other: render its clips, then mix them,
+here with [the timeline](#the-timeline). `json` is the track above:
+
+```c
+ChiffSession *session;
+ChiffPlans *plans;
+ChiffErrorPlace place;
+
+if (chiff_session_new("{\"sample_rate\": 48000}", NULL, &session) != CHIFF_OK
+    || chiff_plan(session, json, &plans, &place) != CHIFF_OK) {
+    char message[256];
+    chiff_last_error(message, sizeof message); /* place.event: which event */
+    return fail(message);
+}
+
+/* Read chiff_plans_json(plans) with your JSON parser: count is the number of
+ * "clips" of plan 0. */
+for (size_t i = 0; i < count; i++)
+    chiff_render_clip_audio(plans, 0, i, &clips[i]);
+
+ChiffTimeline *timeline;
+ChiffMixer *mixer;
+chiff_timeline_new(48000, false, &timeline);
+chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
+chiff_mixer_new(timeline, &mixer);
+chiff_mixer_fill(mixer, out, frames); /* mono, from the start on */
+```
+
+The calls in the middle return an error code too, left out here. Afterwards free
+the mixer, the timeline, the clips, the plans and the session, each once.
+
+For a left hand with a sound of its own, such as other stops of an organ, plan
+two tracks with `chiff_plan_all`: the melody without `left_hand`, and the same
+melody again with the other `instrument` and `"alone": true` in `improvised`.
+Its notes then sound without the melody, and each plan is added to the timeline
+as above, with its index as the track.
+
+## Rubato
+
+The timing a player adds ([rubato](planner.md#rubato)), made from the track
+with the melody and played by all that share its beat:
+
+```c
+chiff_rubato_new(melody, "{\"strength\": 0.5}", &rubato, &place);
+chiff_timeline_add_track(timeline, session, melody, rubato, 0, 0.0, &place);
+chiff_timeline_add_track(timeline, session, beat, rubato, 0, 0.0, &place);
+played = chiff_rubato_at(rubato, written); /* for a cursor, in µs */
+chiff_rubato_free(rubato); /* the tracks stay as they are */
+```
+
+- The style is the JSON `rubato` above, `RubatoStyle` in Rust:
+  `"slow_ending": false` for a piece that is repeated, `melody_lead` for how
+  much earlier the melody is struck than its chord.
+- The track is read as `chiff_plan` reads it, its left hand made up if it
+  asks for that. One of no melody gives a rubato that moves nothing.
+- All times are those the tracks are written in, from their 0, before `at`:
+  tracks in one rubato start at one `at`. Audio is not moved: add it at
+  `chiff_rubato_at` of its time.
+- Plans know no rubato: `chiff_plan` gives the track as written.
+
 ## The timeline
 
-[The timeline](timeline.md) through C: plans and finished audio on one
-time axis, mixed block by block. Three handles:
+[The timeline](timeline.md) through C: tracks, plans and finished audio on
+one time axis, rendered while it plays and mixed block by block. Three
+handles:
 
-- `ChiffAudio`: mono samples at their rate, copied once by
-  `chiff_audio_new` and shared by all they sound in: a plan's rendered
-  clips as well as any finished audio. A caller may keep its clips as
-  these, by id, instead of as buffers.
+- `ChiffAudio`: mono samples at their rate, held once by chiff and shared
+  by all they sound in. `int chiff_render_clip_audio(const ChiffPlans
+  *plans, size_t track, size_t clip, ChiffAudio **out)` renders a plan's
+  clip into one, at the plan's rate: the samples of `chiff_render_clip`,
+  bit for bit, and its errors but for `CHIFF_ERROR_INVALID_BUFFER`.
+  `chiff_audio_new` copies any finished audio into one. A caller may keep
+  its clips as these, by id, instead of as buffers.
 - `ChiffTimeline`: the piece. `chiff_timeline_new` takes its
   sample rate and whether its peaks go `unlimited`;
-  `chiff_timeline_add_plan` adds one track of plans with its clips,
-  `chiff_timeline_add_audio` audio, each at its start in µs and its gain
-  in dB. There is no handle for Rust's `Part`: start and gain are given
+  `chiff_timeline_add_track` adds a track as JSON, rendered by
+  `chiff_timeline_render_next`, `chiff_timeline_add_plan` one track of
+  plans with its clips, `chiff_timeline_add_audio` audio, each at its
+  start in µs and its gain in dB. There is no handle for Rust's `Part`: start and gain are given
   when adding, and one audio may be added many times.
+  `int chiff_timeline_peak(const ChiffTimeline *timeline, float *peak)`
+  puts the piece's [peak](timeline.md#the-peak) into `peak`, which it
+  leaves as it is on failure.
 - `ChiffMixer`: a play head, of what the timeline held when
   `chiff_mixer_new` made it.
 
 ```c
-/* rendered: a buffer per clip of track 0, by chiff_render_clip */
+chiff_timeline_new(48000, false, &timeline);
+chiff_timeline_add_track(timeline, session, track, NULL, 0, 0.0, NULL);
+chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
+chiff_mixer_new(timeline, &mixer);
+
+/* on a thread of its own, or several */
+do {
+    code = chiff_timeline_render_next(timeline, playing_from, &more);
+} while (code == CHIFF_OK && more);
+
+/* in the audio callback, once chiff_timeline_ready is far enough */
+chiff_mixer_fill(mixer, buf, frames);
+```
+
+`chiff_timeline_sharing`, `chiff_timeline_estimate` and
+`chiff_timeline_measure` are Rust's `Timeline::sharing`, `estimate` and
+`measure`; `chiff_plan_loudness`, and
+`loudness` in the plans' JSON (`null` where nothing sounds),
+`Plan::loudness` ([how loud a piece is](timeline.md#how-loud-a-piece-is)).
+
+With clips of the caller's own:
+
+```c
+/* the clips of track 0, and a sound from elsewhere */
 for (i = 0; i < count; i++)
-    chiff_audio_new(rendered[i], samples[i], 48000, &clips[i]);
+    chiff_render_clip_audio(plans, 0, i, &clips[i]);
+chiff_audio_new(samples, len, 48000, &cajon);
 chiff_timeline_new(48000, false, &timeline);
 chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
 chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
+chiff_timeline_peak(timeline, &peak); /* mixes the whole piece */
 chiff_mixer_new(timeline, &mixer);
 
 /* in the audio callback */
@@ -449,8 +592,9 @@ chiff_mixer_fill(mixer, buf, frames);
   keeps the samples of the audio and the plans added to it, a mixer those
   of its timeline.
 - **Threads**: audio is immutable. While something is added to a timeline
-  no other call on it may run; a mixer takes one call at a time, on any
-  thread.
+  no other call on it may run; its other calls may run on any threads at
+  once, `chiff_timeline_render_next` too. A mixer takes one call at a
+  time, on any thread.
 - **In an audio callback**: `chiff_mixer_fill` and `chiff_mixer_seek`
   neither allocate nor lock, and leave the last error as it is. Making and
   freeing a mixer does not belong there.

@@ -236,6 +236,10 @@ impl Session {
             .with_data(self.data.clone())
     }
 
+    pub(crate) fn data(&self) -> &Data {
+        &self.data
+    }
+
     fn check(&self) -> Result<(), Error> {
         check_a4(self.a4_hz)?;
         match &self.tuning {

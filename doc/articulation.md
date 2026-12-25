@@ -190,9 +190,10 @@ valid one other than 0 is
 [`Unsupported { .., Emphasis }`](errors.md#unsupported) where the
 instrument has none (`Instrument::supports(Capability::Emphasis)` tells):
 
-- The [guitar](instruments/guitar.md#emphasis) has it.
+- The [guitar](instruments/guitar.md#emphasis) and the
+  [piano](instruments/piano.md#emphasis) have it.
 - To come, each fitted on its own ([roadmap](roadmap.md#later-versions)):
-  the piano, the harp, the flute, the clarinet and the voice.
+  the harp, the flute, the clarinet and the voice.
 - Never: the harpsichord and the organ, whose sound hardly depends on how
   hard a key is pressed; the plain tone, which has no player; and the
   claves and the metronome, whose hits have a

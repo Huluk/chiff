@@ -2,13 +2,14 @@
 
 ## How to use
 
-The last step of level 2: a piece's plans, and any finished audio, on one
-time axis, mixed block by block on demand. Three types:
+The last step of level 2: a piece's tracks, and any finished audio, on one
+time axis, rendered while it plays and mixed block by block. Three types:
 
-- `Part`: one thing that sounds. `Part::plan(plan, samples)` is a
-  performer's [`Plan`](planner.md) with its clips, rendered or loaded
-  before and looked up by `samples`, by their ids say.
+- `Part`: one thing that sounds. `Part::track(session, track)` is a
+  performer's track, planned at once and rendered by the timeline.
   `Part::audio(samples, rate)` is finished audio, wherever it is from.
+  `Part::plan(plan, samples)` is a [`Plan`](planner.md) with clips the
+  caller rendered or loaded, looked up by `samples`, by their ids say.
   `at` sets its start (µs, 0 by default), `gain_db` its gain.
 - `Timeline`: the piece, its parts at one sample rate.
 - `Mixer`: a play head on it: `fill` writes the next samples into the
@@ -16,20 +17,18 @@ time axis, mixed block by block on demand. Three types:
 
 ```rust
 let mut timeline = Timeline::new(48_000)?;
-for plan in session.plan_all(&tracks)? {
-    for clip in plan.clips() {
-        if kept.get(clip.id()).is_none_or(|k| k.len() < clip.samples()) {
-            let samples = renderer.render_clip(clip)?.samples;
-            kept.insert(clip.id().clone(), samples.into());
-        }
-    }
-    timeline.add(Part::plan(plan, |clip| kept.get(clip.id()).cloned())?)?;
+for track in &tracks {
+    timeline.add(Part::track(&session, track)?)?;
 }
 let cajon = Part::audio(cajon, 48_000)?.gain_db(-3.0);
 for start in hits {
     timeline.add(cajon.clone().at(start))?;
 }
 
+// on threads of the caller's
+while timeline.render_next(from)? {}
+
+// once timeline.ready(from) is far enough ahead
 let mut mixer = timeline.mixer();
 let count = mixer.fill(&mut block);
 ```
@@ -46,18 +45,57 @@ caller's. chiff reads and writes no files.
 In C see [the C interface](c-interface.md#the-timeline), in Dart the
 [package's README](../dart/README.md).
 
+## Rendering while it plays
+
+- `Timeline::render_next(from)` renders one sound: the one needed first
+  when playing from sample `from` on. chiff starts no threads: call it in a
+  loop on one of yours, or on several at once, with `from` where the
+  playing is. It gives false once nothing from there on is left to begin.
+- A sound that notes or tracks have in common is rendered once, and a
+  release takes its level from its note instead of rendering it again.
+- `Timeline::ready(from)` is the sample up to which a mixer starting at
+  `from` can be read now. On one core of a laptop, 4 s of a piece are
+  there within 0.3 s, of most within 0.1 s.
+- `Mixer::fill` never waits. Where a sound is missing it stops short, with
+  silence after, and goes on from there at the next call.
+- `Timeline::sharing(&other)` starts a timeline that takes the sounds it
+  has in common with `other` from there: for a track muted or at another
+  gain, or other bars.
+
+## How loud a piece is
+
+Every note is at −16 LUFS over its loudest 400 ms, so a piece is louder
+the more sounds at once. For pieces equally loud, set each to −16 LUFS
+over its loudest 400 ms: give every part −16 less `Timeline::estimate` in
+dB, or turn the whole by that much where it is played. There the limiter
+lowers fewer than 1 % of pieces, by 0.2 dB at most; at −14 LUFS it lowers
+15 %, by up to 2.2 dB. To give the parts of a timeline another gain, build
+it again by `Timeline::sharing`.
+
+| | From | Off by (dB) |
+|---|---|---|
+| `Timeline::estimate` | the notes of all tracks | −1.7 to 0.9; two tracks playing one line on one instrument −0.6 to 0.8 |
+| `Plan::loudness` | the notes of one track | −0.3 to 1.7 for a line, −2.4 to 1.0 for chords and two hands |
+| `Timeline::measure` | the piece, once rendered | 0; gives the peak too |
+
+As found on 24 songs with every pitched instrument. The estimate takes
+0.1 ms, and finished audio is measured for it. It adds the notes that sound
+at one moment by power, but the same sound started twice at once by phase;
+two instruments that play the same line may still be up to 5 dB off either
+way. Do not add `Plan::loudness` of several tracks: they need not be
+loudest at the same moment.
+
 ## Parts
 
-- A part is fixed in time. Another tempo is another plan: the caller
-  works out the events' times and plans again, which renders nothing, and
-  takes the clips it has by id. `at` moves a part, it does not stretch it.
+- A part is fixed in time. Another tempo is another track: the caller
+  works out the events' times and builds the timeline anew. `at` moves a part, it does not stretch it.
 - Finished audio sounds whole and as loud as it is: chiff neither
   decodes, resamples nor levels it. A NaN or an infinity
   in it is refused (`InvalidAudio`); in a plan's clips it is not looked
   for.
 - A clone of a part shares its samples. To mute a track or change its
-  gain, build another timeline from the parts and `seek` its mixer to the
-  same sample; crossfade the two mixers to avoid a click.
+  gain, build another timeline from the parts, or by `Timeline::sharing`
+  from the tracks, and `seek` its mixer to the same sample; crossfade the two mixers to avoid a click.
 - A clip may be given longer than planned (a longer render of its id,
   [longer renders](planner.md#longer-renders-of-an-id)), not shorter
   (`InvalidClip`): two plans may need one id at different lengths, so
@@ -76,6 +114,22 @@ reached over 5 cells and left over 200; where pulls overlap, the deepest
 wins. Everywhere else the samples are the sum's, bit for bit.
 `Timeline::unlimited` gives the plain sum, which may go above full scale.
 
+## The peak
+
+`Timeline::peak` gives the largest absolute sample of the whole piece as a
+mixer gives it, 0 for a timeline without samples. On an unlimited timeline
+that is the peak of the plain sum, above 1 where the sum goes there; on a
+limited one it is taken after the limit, so at most 0.89. It mixes the
+piece once, in blocks, which takes as long as filling it, and allocates no
+more than a mixer. Like a mixer it stops at a sound not rendered yet:
+render all of it first. `Timeline::measure` gives the peak in dB with the
+loudness, and nothing before all is rendered.
+
+chiff only measures. A target level, headroom, the most gain to give and
+what counts towards the peak are the caller's: to bring a piece to full
+scale, measure an unlimited timeline of what counts and give every part the
+gain that follows.
+
 ## Mixers
 
 - The same samples, bit for bit, in blocks of any size and from any
@@ -85,9 +139,11 @@ wins. Everywhere else the samples are the sum's, bit for bit.
   also mixes the 0.2 s before it, which the gain depends on.
 - `seek` counts in samples; `Timeline::sample_at` gives the sample a
   part at a time in µs starts on.
-- `fill` gives how many samples were the piece's; past its end it writes
-  silence.
-- A mixer is of the parts its timeline had when it was made. Several
+- `fill` gives how many samples were the piece's; past its end, and from
+  a sound not rendered yet on, it writes silence. The end is where
+  `position` is `samples`.
+- A mixer is of the parts its timeline had when it was made; sounds
+  rendered later are heard in it. Several
   may read the same samples on any threads at once.
 - Cloning a mixer allocates, and dropping one frees its buffers and
   perhaps the samples it shares: do both off the audio thread.

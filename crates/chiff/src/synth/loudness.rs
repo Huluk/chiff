@@ -1,32 +1,30 @@
 //! Loudness after ITU-R BS.1770.
 
-use super::filters::{Biquad, filter_in_place};
+use super::filters::{Biquad, filter_on};
 use crate::math;
-use crate::signal::{from_db, peak_of, power_db};
+use crate::signal::{amplitude_db, from_db, peak_of, power_db};
 
 /// Loudness in LUFS that every note is set to, over its loudest 400 ms.
-const NOTE_LOUDNESS: f64 = -16.0;
+pub(crate) const NOTE_LOUDNESS: f64 = -16.0;
 
 /// Highest sample magnitude of a note, −1 dBFS.
 pub(crate) const MAX_PEAK: f64 = 0.89;
 
 /// `samples` at `rate` set to note loudness, in place: −16 LUFS over the
 /// loudest 400 ms, the peak at most [`MAX_PEAK`]. `weighted` is a work
-/// buffer.
-pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut Vec<f64>) {
+/// buffer. Gives the gain that took.
+pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut Vec<f64>) -> f64 {
     let gain = note_loudness_gain_of(samples, rate, weighted);
-    if gain == 1.0 {
-        return;
+    if gain != 1.0 {
+        for sample in samples {
+            *sample = (f64::from(*sample) * gain) as f32;
+        }
     }
-    for sample in samples {
-        // parity: 5
-        *sample = (f64::from(*sample) * gain) as f32;
-    }
+    gain
 }
 
 /// The gain [`with_note_loudness`] scales `samples` at `rate` by: of
 /// the f32 samples of a sound, or of an additive tone before its store.
-// parity: 5
 pub(crate) fn note_loudness_gain_of<T: Copy + Into<f64>>(
     samples: &[T],
     rate: u32,
@@ -54,19 +52,60 @@ pub(crate) fn loudest_of<T: Copy + Into<f64>>(
     weighted.clear();
     weighted.extend(samples.iter().map(|&s| s.into()));
     for filter in k_weighting(rate) {
-        filter_in_place(filter, weighted);
+        weigh(filter, weighted);
     }
     weighted_loudest(weighted, rate)
 }
 
+/// What a weighting filter rings on with after silence counts as silence
+/// below this: its square is 0.
+const SILENT: f64 = 1e-170;
+
+/// `values` through `filter`, in place, from rest, as
+/// [`super::filters::filter_in_place`], but silent where it has rung out
+/// after three samples of 0. Otherwise it would ring on through a long
+/// silence in numbers so small that a processor takes many times as long
+/// over each. A block's energy is the same: what is left out squares to 0.
+fn weigh(filter: Biquad, values: &mut [f64]) {
+    let Biquad { b0, b1, b2, a1, a2 } = filter;
+    let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0_f64, 0.0_f64);
+    for value in values {
+        let x = *value;
+        let rung_out = x == 0.0 && x1 == 0.0 && x2 == 0.0 && y1.abs() < SILENT && y2.abs() < SILENT;
+        let y = if rung_out {
+            0.0
+        } else {
+            b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        };
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        *value = y;
+    }
+}
+
+/// `samples` at `rate`, K-weighted.
+pub(crate) fn weighted(samples: &[f32], rate: u32) -> Vec<f64> {
+    let mut weighted: Vec<f64> = samples.iter().map(|&s| s.into()).collect();
+    for filter in k_weighting(rate) {
+        weigh(filter, &mut weighted);
+    }
+    weighted
+}
+
 /// Loudness in LUFS of a K-weighted signal of `mean_square`.
-fn lufs(mean_square: f64) -> f64 {
+pub(crate) fn lufs(mean_square: f64) -> f64 {
     -0.691 + power_db(mean_square)
+}
+
+/// The mean square of a K-weighted signal of `lufs`.
+pub(crate) fn mean_square_of(lufs: f64) -> f64 {
+    math::pow(10.0, (lufs + 0.691) / 10.0)
 }
 
 /// [`loudest_of`] of `x`, already weighted.
 fn weighted_loudest(x: &[f64], rate: u32) -> f64 {
-    // parity: 10
     let rate = f64::from(rate);
     let block = x.len().min((0.4 * rate).round() as usize);
     let step = (0.1 * rate).round() as usize;
@@ -111,11 +150,74 @@ fn energy(x: &[f64], from: usize, to: usize) -> f64 {
     sum
 }
 
+/// The loudness of a sound given in stretches: that of its loudest 400 ms,
+/// in steps of 100 ms, as [`loudest_of`] finds it, and its peak.
+pub(crate) struct Meter {
+    filters: [(Biquad, [f64; 4]); 2],
+    step: usize,
+    /// The energy of the last steps, the one under way last.
+    steps: [f64; 4],
+    /// Samples in the step under way.
+    under_way: usize,
+    samples: u64,
+    all: f64,
+    loudest: f64,
+    peak: f64,
+}
+
+impl Meter {
+    pub(crate) fn new(rate: u32) -> Meter {
+        Meter {
+            filters: k_weighting(rate).map(|filter| (filter, [0.0; 4])),
+            step: (0.1 * f64::from(rate)).round() as usize,
+            steps: [0.0; 4],
+            under_way: 0,
+            samples: 0,
+            all: 0.0,
+            loudest: 0.0,
+            peak: 0.0,
+        }
+    }
+
+    pub(crate) fn add(&mut self, samples: &[f32]) {
+        self.peak = math::max(self.peak, peak_of(samples));
+        let mut weighted: Vec<f64> = samples.iter().map(|&s| s.into()).collect();
+        for (filter, state) in &mut self.filters {
+            filter_on(*filter, state, &mut weighted);
+        }
+        for value in weighted {
+            let energy = value * value;
+            self.all += energy;
+            self.steps[3] += energy;
+            self.samples += 1;
+            self.under_way += 1;
+            if self.under_way == self.step {
+                if self.samples >= 4 * self.step as u64 {
+                    self.loudest = math::max(self.loudest, self.steps.iter().sum());
+                }
+                self.steps = [self.steps[1], self.steps[2], self.steps[3], 0.0];
+                self.under_way = 0;
+            }
+        }
+    }
+
+    /// The loudness in LUFS and the peak in dBFS, negative infinity for
+    /// silence.
+    pub(crate) fn read(&self) -> (f64, f64) {
+        let block = 4 * self.step as u64;
+        let mean = if self.samples >= block {
+            self.loudest / block as f64
+        } else {
+            self.all / self.samples.max(1) as f64
+        };
+        (lufs(mean), amplitude_db(self.peak))
+    }
+}
+
 /// The K-weighting of ITU-R BS.1770 at `rate`: a shelf of +4 dB above
 /// about 1.5 kHz, then a high-pass at 38 Hz, designed for any rate as by
 /// pyloudnorm.
 fn k_weighting(rate: u32) -> [Biquad; 2] {
-    // parity: 7
     use core::f64::consts::{FRAC_1_SQRT_2, PI};
     let rate = f64::from(rate);
     let a = math::pow(10.0, 4.0 / 40.0);
@@ -148,7 +250,7 @@ fn k_weighting(rate: u32) -> [Biquad; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{double, fields, int, libm_matches};
+    use crate::fixtures::{double, fields, int, near};
 
     const SYNTH: &str = include_str!("../../fixtures/synth.txt");
 
@@ -157,39 +259,67 @@ mod tests {
         (0..count).map(|i| (((i * 7919) % 2001) as f64 - 1000.0) / 1000.0)
     }
 
-    /// Bit for bit on the fixtures' platform, elsewhere within 2^-20,
-    /// relative.
+    /// A sound, a silence long enough for the filters to ring out in, and
+    /// a sound again: as loud to the bit as with the filters ringing on,
+    /// and silent in between.
     #[test]
-    fn weights_as_dart() {
+    fn rings_out_in_a_long_silence() {
+        use crate::synth::filters::filter_in_place;
+        let rate = 48_000;
+        let mut sound: Vec<f64> = rough(30_000).collect();
+        sound.extend(vec![0.0; 600_000]);
+        sound.extend(rough(9_000).map(|x| 0.3 * x));
+        let mut rung_on = sound.clone();
+        let mut rung_out = sound.clone();
+        for filter in k_weighting(rate) {
+            filter_in_place(filter, &mut rung_on);
+            weigh(filter, &mut rung_out);
+        }
+        assert_eq!(rung_on[..60_000], rung_out[..60_000]);
+        assert!(rung_out[500_000..630_000].iter().all(|&x| x == 0.0));
+        assert!(rung_on[500_000..630_000].iter().any(|&x| x != 0.0));
+        let slices = |x: &[f64]| {
+            sliced(x, 4800)
+                .iter()
+                .map(|e| e.to_bits())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(slices(&rung_on), slices(&rung_out));
+        let mut work = Vec::new();
+        let loudest = loudest_of(&sound, rate, &mut work);
+        assert_eq!(
+            loudest.to_bits(),
+            weighted_loudest(&rung_on, rate).to_bits()
+        );
+    }
+
+    #[test]
+    fn weights_as_expected() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "filtered") {
             let mut x: Vec<f64> = rough(int(line[2]) as usize).collect();
             for filter in k_weighting(int(line[1]) as u32) {
-                filter_in_place(filter, &mut x);
+                weigh(filter, &mut x);
             }
             let case = line[1..3].join(" ");
             assert_eq!(x.len(), line.len() - 3, "{case}");
             for (k, (&got, want)) in x.iter().zip(&line[3..]).enumerate() {
-                assert!(libm_matches(got, double(want)), "{case}, {k}: {got:e}");
+                assert!(near(got, double(want)), "{case}, {k}: {got:e}");
             }
             checked += 1;
         }
         assert_eq!(checked, 1);
     }
 
-    /// As `weights_as_dart`: in four slices of 100 ms at 44.1 kHz, in
+    /// In four slices of 100 ms at 44.1 kHz, in
     /// blocks of 400 ms at 11.025 kHz.
     #[test]
-    fn finds_the_loudest_as_dart() {
+    fn finds_the_loudest_as_expected() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "loudest") {
             let x: Vec<f32> = rough(int(line[2]) as usize).map(|v| v as f32).collect();
             let got = loudest_of(&x, int(line[1]) as u32, &mut Vec::new());
-            assert!(
-                libm_matches(got, double(line[3])),
-                "{}: {got:e}",
-                line.join(" ")
-            );
+            assert!(near(got, double(line[3])), "{}: {got:e}", line.join(" "));
             checked += 1;
         }
         assert_eq!(checked, 3);

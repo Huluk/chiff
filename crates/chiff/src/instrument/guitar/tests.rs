@@ -1,12 +1,10 @@
-use crate::fixtures::{BIT_EXACT, fields};
 use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
-    Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, InstrumentKind,
-    Micros, Note, Renderer, Sound, revision,
+    Accent, Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Micros,
+    Note, Renderer, Sound, Spread,
 };
 
-const HASHES: &str = include_str!("hashes.txt");
 const RATE: u32 = 48_000;
 const KINDS: [(&str, GuitarKind); 3] = [
     ("arch_top", GuitarKind::ArchTop),
@@ -31,43 +29,6 @@ fn strum(kind: GuitarKind, ms: i64) -> Chord {
 fn render(sound: Sound) -> Vec<f32> {
     let mut renderer = Renderer::new(RATE).unwrap();
     renderer.render(&sound).unwrap().samples
-}
-
-fn fnv(samples: &[f32]) -> u64 {
-    samples
-        .iter()
-        .flat_map(|s| s.to_bits().to_le_bytes())
-        .fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-        })
-}
-
-#[test]
-fn keeps_its_sound_within_a_revision() {
-    if !BIT_EXACT {
-        return;
-    }
-    let now = revision(InstrumentKind::Guitar);
-    let mut written = String::new();
-    for (name, kind) in KINDS {
-        for key in [40.0, 57.0, 76.0] {
-            let line = fnv(&render(Sound::Note(note(kind, key, 600))));
-            written += &format!("{now} {name}-{key} {line:016x}\n");
-        }
-        let strong = note(kind, 52.0, 600).emphasis(0.7).seed(5);
-        let line = fnv(&render(Sound::Note(strong)));
-        written += &format!("{now} {name}-strong {line:016x}\n");
-        let line = fnv(&render(Sound::Chord(strum(kind, 800))));
-        written += &format!("{now} {name}-strum {line:016x}\n");
-        let line = fnv(&render(Sound::Release(note(kind, 52.0, 600))));
-        written += &format!("{now} {name}-release {line:016x}\n");
-    }
-    let kept: String = fields(HASHES).map(|line| line.join(" ") + "\n").collect();
-    assert!(
-        kept == written,
-        "the guitar sounds otherwise or its revision changed: raise \
-         revision(Guitar) with its sound and write hashes.txt anew, its lines:\n{written}"
-    );
 }
 
 /// A release goes on from the very sample the note is held to.
@@ -105,6 +66,29 @@ fn emphasis_brightens() {
     }
 }
 
+/// Without a seed, a hand crosses the strings in the middle of its times.
+#[test]
+fn strums_in_the_order_of_pitch() {
+    let offsets = |attack, direction| {
+        let hz = [57.0, 40.0, 64.0, 52.0, 47.0, 59.0].map(hz_of);
+        let guitar = Instrument::Guitar(Guitar::default().attack(attack));
+        let offsets = Chord::natural_offsets(&guitar, &hz, direction, &[], 0).unwrap();
+        offsets.iter().map(|at| at.0).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        offsets(GuitarAttack::Pick, Direction::Rising),
+        [29_000, 0, 44_000, 20_500, 11_500, 37_500]
+    );
+    assert_eq!(
+        offsets(GuitarAttack::Pick, Direction::Falling),
+        [16_400, 35_200, 0, 23_200, 30_000, 9_200]
+    );
+    assert_eq!(
+        offsets(GuitarAttack::Finger, Direction::Rising),
+        [60_000, 0, 100_000, 40_000, 20_000, 80_000]
+    );
+}
+
 /// Seeds vary the pluck and the strum, each its own way every time.
 #[test]
 fn seeds_vary_the_strum() {
@@ -136,5 +120,82 @@ fn plays_with_a_pick_or_a_finger() {
             render(Sound::Note(note))
         });
         assert_ne!(pick, finger, "{name}");
+    }
+}
+
+#[test]
+fn an_accent_silences_a_note() {
+    for (name, kind) in KINDS {
+        let cut = |chord: Chord| render(Sound::Chord(chord.accent(Accent::new(0, -10_000.0))));
+        let strum = cut(strum(kind, 800));
+        assert!(
+            strum.iter().all(|s| s.is_finite()) && peak_of(&strum) > 0.1,
+            "{name}"
+        );
+        let alone = Chord::new(guitar(kind), vec![220.0], Micros(800_000));
+        assert!(cut(alone).iter().all(|&s| s == 0.0), "{name}");
+    }
+}
+
+/// A string let go before it slips off finger or pick is not plucked.
+#[test]
+fn is_silent_before_the_string_slips_off() {
+    for (attack, ms) in [(GuitarAttack::Finger, 7), (GuitarAttack::Pick, 1)] {
+        let guitar = Instrument::Guitar(Guitar::default().attack(attack));
+        let note = Note::new(guitar, 220.0, Micros::from_millis(ms));
+        for sound in [Sound::Note(note.clone()), Sound::Release(note)] {
+            assert_eq!(peak_of(&render(sound)), 0.0, "{attack:?}");
+        }
+    }
+}
+
+#[test]
+fn strums_alike_in_any_order_of_pitches() {
+    let emphases = [-1.0, 0.0, 0.5, 1.0, 0.0, -0.5];
+    let chord = |order: [usize; 6]| {
+        let mut chord = strum(GuitarKind::FlatTop, 800).emphasis(order.map(|i| emphases[i]).into());
+        chord.hz = order.map(|i| hz_of(E_MINOR[i])).into();
+        render(Sound::Chord(chord))
+    };
+    assert_eq!(chord([0, 1, 2, 3, 4, 5]), chord([3, 5, 0, 4, 2, 1]));
+}
+
+/// Of a strum as short as the planner renders one, too.
+#[test]
+fn a_strum_is_let_go_without_a_step() {
+    for (name, kind) in KINDS {
+        for direction in [Direction::Rising, Direction::Falling] {
+            for last in [120, 250] {
+                let offsets = (0..6).map(|i| Micros(last * 200 * i)).collect();
+                let chord = strum(kind, 580)
+                    .direction(direction)
+                    .spread(Spread::Offsets(offsets))
+                    .accent(Accent::new(5, 12.0));
+                let mut renderer = Renderer::new(RATE).unwrap();
+                let held = 18_000;
+                let strum = renderer
+                    .render(&Sound::Chord(chord.clone()))
+                    .unwrap()
+                    .samples;
+                let release = renderer.render_keys_let_go(&chord, held).unwrap();
+                let long = Chord {
+                    length: Micros(2_000_000),
+                    ..chord
+                };
+                let long = renderer.render(&Sound::Chord(long)).unwrap().samples;
+                let off = |a: &[f32], b: &[f32]| {
+                    let steps = a.iter().zip(b).take(12).map(|(a, b)| (a - b).abs());
+                    steps.fold(0.0, f32::max) / peak_of(&strum) as f32
+                };
+                let (step, longer) = (
+                    off(&release, &strum[held..]),
+                    off(&strum[held..], &long[held..]),
+                );
+                assert!(
+                    step < 0.02 && longer < 0.02,
+                    "{name} {last}: {step} {longer}"
+                );
+            }
+        }
     }
 }

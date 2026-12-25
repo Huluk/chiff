@@ -1,0 +1,79 @@
+# How far chiff's upright may lie from the recordings.
+
+[tolerance.level_db]
+value = 4.0
+by = "claude"
+date = "2026-12-24"
+why = "the three uprights differ by more"
+
+[tolerance."level_db.low.87.5"]
+value = 8.0
+by = "claude"
+date = "2026-12-24"
+why = "the Yamaha is recorded without its lowest partials, some 20 dB below the others: chiff follows the other two there"
+
+[tolerance.strong_db]
+value = 8.5
+by = "claude"
+date = "2026-12-24"
+why = "chiff's emphasis of 1 is a note 11 dB louder; the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
+
+[tolerance."strong_db.mid.2800"]
+value = 11.0
+by = "claude"
+date = "2026-12-24"
+why = "the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
+
+[tolerance."strong_db.mid.5600"]
+value = 11.0
+by = "claude"
+date = "2026-12-24"
+why = "the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
+
+[tolerance."strong_db.high.5600"]
+value = 11.0
+by = "claude"
+date = "2026-12-24"
+why = "the loudest layer of the Meta Piano is only 4 dB louder than the one below it"
+
+[tolerance.gentle_db]
+value = 6.0
+by = "claude"
+date = "2026-12-24"
+why = "the three uprights differ by more"
+
+[tolerance."gentle_db.low.5600"]
+value = 55.0
+by = "claude"
+date = "2026-12-24"
+why = "the softest recordings sink into their noise there"
+
+[tolerance."gentle_db.mid.5600"]
+value = 8.0
+by = "claude"
+date = "2026-12-24"
+why = "the softest recordings sink into their noise there"
+
+[tolerance.loss]
+value = "55 %"
+by = "claude"
+date = "2026-12-24"
+why = "the uprights differ by a factor of up to 3"
+
+[tolerance.fall_ms]
+value = "35 %"
+by = "claude"
+date = "2026-12-24"
+why = "the dampers are the grand's; one upright, the Knight, to compare with"
+
+[tolerance.noise_db]
+value = 5.0
+by = "claude"
+date = "2026-12-24"
+why = "the action falling back is the grand's"
+
+[tolerance."noise_db.4000"]
+value = 15.0
+by = "claude"
+date = "2026-12-24"
+why = "chiff's action has no noise above 2 kHz; the recordings' is some 75 dB below the note"

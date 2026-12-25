@@ -23,6 +23,7 @@ error returned:
 1. The instrument plays this kind of sound (`Unsupported`); on the
    organ, after its stops and registration (step 3).
 2. The instrument's options: a flute's vibrato (`InvalidVibrato`); a
+   harpsichord's registration (`InvalidRegistration`); a
    voice's, as in step 4.
 3. The organ: its stops given (`MissingData`), then its registration
    (`InvalidRegistration`), then whether it plays the sound (a hit or a
@@ -201,9 +202,11 @@ event's place, whichever of these it is. C:
 
 ## InvalidRegistration
 
-`InvalidRegistration`: an organ drawing no stops
-([organ](instruments/organ.md)). Example:
-`Organ::default().registration(Registration::new(&[]))`. C:
+`InvalidRegistration`: an organ or a harpsichord drawing no stops
+([organ](instruments/organ.md),
+[harpsichord](instruments/harpsichord.md)). Examples:
+`Organ::default().registration(Registration::new(&[]))`,
+`Harpsichord::default().registration(HarpsichordRegistration::new(&[]))`. C:
 `CHIFF_ERROR_INVALID_REGISTRATION` (17).
 
 ## MissingData
@@ -237,7 +240,8 @@ this build does not render it. `instrument` is the `InstrumentKind`,
   voice that hums; in a melody the same but for a phone that is the
   voice's own;
 - `Emphasis`: a valid emphasis other than 0 on an instrument without one,
-  for now any but the guitar ([emphasis](articulation.md#emphasis));
+  for now any but the piano and the guitar
+  ([emphasis](articulation.md#emphasis));
 - `Release`: a `Sound::Release` on an instrument without one, for now
   any but the harpsichord, the piano and the guitar (a track of
   `NoteEnd::Release` is not refused: its notes fade there).

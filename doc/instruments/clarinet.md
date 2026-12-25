@@ -72,8 +72,7 @@ draws all its notes from its seed.
 From revision 3 on the clarinet's breath differs from Tontreffer's in
 values, not in code: 7 dB louder on the B♭ clarinet and 14 dB on the bass,
 starting 3 dB stronger than it goes on (was 12), and on every note only
-from below the note up (was above F6 alone). The tests play Tontreffer's
-breath too, sample for sample. The kinds alone are chiff's own.
+from below the note up (was above F6 alone). The kinds alone are chiff's own.
 
 ## Fitted to
 

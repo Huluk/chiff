@@ -1,0 +1,140 @@
+//! What sets the kinds of piano apart: their strings, what emphasis changes,
+//! the knock of their action and their case. All else, as the hammer's place,
+//! the dampers and what the pedal changes, they share.
+
+use crate::instrument::PianoKind;
+use crate::math;
+use crate::synth::body::Burst;
+use crate::synth::curve::Curve;
+use crate::time::Micros;
+
+use super::tables::{self, Table};
+use super::upright;
+
+/// A kind of piano.
+pub(super) struct Kind {
+    /// How its partials start and fall, see [`tables`].
+    pub(super) level: &'static Table,
+    pub(super) fast: &'static Table,
+    pub(super) slow: &'static Table,
+    pub(super) rest: &'static Table,
+    /// What an emphasis of 1 and of -1 add to its partials.
+    pub(super) strong: &'static Table,
+    pub(super) gentle: &'static Table,
+    /// How many times as far as [`Kind::gentle`] and [`Kind::strong`].
+    pub(super) farther: f64,
+    pub(super) harder: f64,
+    pub(super) stiffness: Stiffness,
+    /// The knock of key, hammer and action, and how far it lies below the
+    /// note in dB: its first 30 ms against the first 0.3 s of the note.
+    pub(super) knock: Burst,
+    pub(super) knocks: &'static Curve,
+    /// How much louder the knock is against the note per unit of emphasis, in
+    /// dB.
+    pub(super) louder: f64,
+    /// How far, from 0 to 1, a hard strike is there at once: see
+    /// [`super::body::swell`].
+    pub(super) at_once: f64,
+    /// How far the hammer's hit lies below the note in dB at an emphasis of 1,
+    /// its first 30 ms against the note's first 0.3 s.
+    pub(super) hits: &'static Curve,
+    /// How far the resonances of its case lie below the note in dB, if they
+    /// are heard apart from the soundboard's: see [`super::case`].
+    pub(super) case: Option<&'static Curve>,
+}
+
+/// The inharmonicity of the strings: `treble` at 440 Hz, rising with the
+/// pitch to the power `up`, and `bass` at 27.5 Hz, falling with the power
+/// `down`.
+pub(super) struct Stiffness {
+    treble: f64,
+    up: f64,
+    bass: f64,
+    down: f64,
+}
+
+impl Stiffness {
+    pub(super) fn at(&self, hz: f64) -> f64 {
+        self.treble * math::pow(hz / 440.0, self.up) + self.bass * math::pow(27.5 / hz, self.down)
+    }
+}
+
+pub(super) fn kind(of: PianoKind) -> &'static Kind {
+    match of {
+        PianoKind::Grand => &GRAND,
+        PianoKind::Upright => &UPRIGHT,
+    }
+}
+
+const GRAND: Kind = Kind {
+    level: &tables::LEVEL,
+    fast: &tables::FAST,
+    slow: &tables::SLOW,
+    rest: &tables::REST,
+    strong: &tables::STRONG,
+    gentle: &tables::GENTLE,
+    // A mean over four grands, two of them recorded over a part of their
+    // range alone; by ear too small.
+    farther: 1.6,
+    harder: 1.25,
+    // Fitted to a Steinway D (Jaatinen and Pätynen 2022).
+    stiffness: Stiffness {
+        treble: 7e-4,
+        up: 1.7,
+        bass: 2e-4,
+        down: 2.0,
+    },
+    knock: Burst {
+        lowest: 120.0,
+        highest: 1500.0,
+        fade: Micros(60_000),
+    },
+    // After the Steinway B: hardly heard in the bass. Its treble knocks
+    // nearly as loud as the note, which sounded like a snare drum from about
+    // E4, as the nearly sinusoidal treble masks little of it. Here it stays
+    // as quiet as in the bass or quieter, its peaks about 20 dB below the
+    // note's.
+    knocks: &[(36, 22.0), (60, 25.0), (84, 27.0)],
+    // Recorded, that part of the knock keeps its place below the note at any
+    // strength; as that was barely heard, it is louder here.
+    louder: 4.0,
+    at_once: 1.0,
+    // Near the four grands' fortissimo.
+    hits: &[(36, 12.0), (60, 9.0), (84, 10.0)],
+    case: None,
+};
+
+const UPRIGHT: Kind = Kind {
+    level: &upright::LEVEL,
+    fast: &upright::FAST,
+    slow: &upright::SLOW,
+    rest: &upright::REST,
+    strong: &upright::STRONG,
+    gentle: &upright::GENTLE,
+    farther: 1.0,
+    harder: 1.0,
+    // Its shorter bass strings are about twice as stiff as the grand's: the
+    // medians by region over the three uprights.
+    stiffness: Stiffness {
+        treble: 8e-4,
+        up: 1.6,
+        bass: 2.4e-4,
+        down: 1.1,
+    },
+    // Short: what the hammer and the key move in the case rings on by itself.
+    knock: Burst {
+        lowest: 80.0,
+        highest: 600.0,
+        fade: Micros(20_000),
+    },
+    knocks: &[(36, 26.0), (60, 24.0), (84, 21.0)],
+    // Recorded, its knock keeps its place below the note at any strength, and
+    // from 1 to 3 kHz the first 5 ms lie as far below the note struck hard as
+    // struck softly.
+    louder: 0.0,
+    at_once: 0.0,
+    hits: &[(36, 22.0), (60, 20.0), (84, 20.0)],
+    // The medians over the three uprights' notes from C4 up, below the
+    // fundamental; the same however hard the key is struck.
+    case: Some(&[(36, 21.0), (60, 19.0), (84, 14.0)]),
+};

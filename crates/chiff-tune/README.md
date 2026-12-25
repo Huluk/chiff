@@ -78,11 +78,16 @@ when each harmonic sets in; from WAV or uncompressed AIFF.
 partial falls and the noise of the mechanism between them, on recordings
 and on chiff's own releases.
 
+`measure::plucked` measures notes struck or plucked and left to ring: the
+level of each partial at twelve times, its fall in two parts and what
+sounds between the partials.
+
 ## Recipes
 
 One small binary per instrument under `tuning/<instrument>/`
-(`tuning/voice/`, `tuning/clarinet/`, `tuning/harpsichord/`,
-`tuning/piano/`) implements `recipe::Recipe` and calls `recipe::main`.
+(`tuning/voice/`, `tuning/clarinet/`, `tuning/harp/`,
+`tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
+`tuning/guitar/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
 ```sh
@@ -190,7 +195,7 @@ group and a `FAIL` line per problem, and exits with 1 if there is one.
 
 Checked are the plain tone, piano, harp, harpsichord, guitar, flute and
 clarinet from C2 to F6 where they play, the kinds of the last two each
-alone too, and the voices over their whole compass: every vowel in both
+alone too, the harpsichord in each of its preset registrations, and the voices over their whole compass: every vowel in both
 sets and humming, the voice types, personas (`--personas`, 8 per type),
 takes, blends, and the ends of the compass at A4 = 390, 415 and 480 Hz;
 notes held for a minute, the longest chiff
@@ -226,6 +231,8 @@ instruments both have, they give the same figures. What differs:
   the detector takes it for the pitch. The fundamental may be 6 dB weaker,
   as much as a room may take, the pitch 1 cent further off, and among
   others 8 more, sung on purpose.
+- A take of a voice may be 2 cents further off: a man's wavering below C2
+  does not always even out over the time heard.
 - A note held for a minute is listened to from start to end. The flute may
   get 1 LU louder, as its level is set by the note's start.
 - How a sound comes through a phone's speaker is printed, not limited.

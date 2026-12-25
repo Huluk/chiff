@@ -8,10 +8,12 @@ use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
 use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
+use crate::plan::pedal;
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
 use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
+use crate::random::hash;
 use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_flute, check_length};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
@@ -44,7 +46,7 @@ const TRACK_FADE: Micros = Micros(2_000_000);
 pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::PlainTone => Micros(20_000),
-        InstrumentKind::Guitar => Micros(200_000),
+        InstrumentKind::Piano | InstrumentKind::Guitar => Micros(200_000),
         _ => Micros(80_000),
     }
 }
@@ -72,15 +74,15 @@ pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
     Micros(length.min(MAX_NOTE.0))
 }
 
-/// How long Tontreffer renders a note of its own attack that sounds up to
-/// `sounds`: 1.6 s on the instruments it keeps (the piano, the
-/// harpsichord and the flute), 1.5 s on the others, a longer one in whole
-/// seconds, at most [`MAX_NOTE`].
+/// How long a note of its own attack in a harmony is rendered that sounds up
+/// to `sounds`: as Tontreffer renders it, 1.6 s on the harpsichord and the
+/// flute, 1.5 s on the others, a longer one in whole seconds, at most
+/// [`MAX_NOTE`]; the piano and the guitar, chiff's own, by
+/// [`render_length`].
 pub(crate) fn app_length(kind: InstrumentKind, sounds: Micros) -> Micros {
     let least = match kind {
-        InstrumentKind::Piano | InstrumentKind::Harpsichord | InstrumentKind::Flute => {
-            Micros(1_600_000)
-        }
+        InstrumentKind::Piano | InstrumentKind::Guitar => return render_length(kind, sounds),
+        InstrumentKind::Harpsichord | InstrumentKind::Flute => Micros(1_600_000),
         _ => Micros(1_500_000),
     };
     if sounds <= least {
@@ -434,14 +436,13 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         // A note held into the longest clip's coda sounds to the clip's
         // end, faded by its coda alone.
         let capped = held.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
-        let mut count = if capped {
-            u64::MAX
-        } else {
-            sample_at(Micros(s.start.0.saturating_add(held.0)), rate) - at
-        };
+        let written = sample_at(Micros(s.start.0.saturating_add(held.0)), rate) - at;
+        let mut count = if capped { u64::MAX } else { written };
         if let Some((end, _)) = cut {
             count = count.min(end - at);
         }
+        // Its key is let go at its end even where it sounds past it.
+        let let_go = usize::try_from(count.min(written)).unwrap_or(usize::MAX);
         let clip = Clip::new(with_length(s.sound, render_length(kind, held)), rate);
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         let fade_out = if capped {
@@ -452,7 +453,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed.push(Placed {
             clip,
             then: None,
-            let_go: s.key.map(|key| LetGo { key, held: count }),
+            let_go: s.key.map(|key| LetGo { key, held: let_go }),
             placement: Placement {
                 clip: 0,
                 at,
@@ -466,6 +467,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 release: false,
             },
         });
+    }
+    if !track.pedal.is_empty() {
+        placed.sort_by_key(|p| p.placement.at);
+        placed = pedal::held_on(placed, &track.pedal, rate, cut.map(|(end, _)| end));
     }
     if lets_go {
         placed = release::released(placed, rate, cut.map(|(end, _)| end));
@@ -745,20 +750,13 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 /// The seed of a sound of [`Variation::PerSound`]: the track's seed, the
 /// sound's start and its pitches, mixed by SplitMix64.
 pub(crate) fn sound_seed(seed: u64, start: Micros, pitches: &[Pitch]) -> u64 {
-    let mut hash = mix(seed ^ start.0 as u64);
+    let mut seed = hash(seed ^ start.0 as u64);
     for pitch in pitches {
         let (key, cents) = match *pitch {
             Pitch::Key(key) => (u64::from(key), 0),
             Pitch::Exact { key, cents } => (u64::from(key) | 1 << 8, cents.to_bits()),
         };
-        hash = mix(mix(hash ^ key) ^ cents);
+        seed = hash(hash(seed ^ key) ^ cents);
     }
-    hash
-}
-
-fn mix(z: u64) -> u64 {
-    let z = z.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    let z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    z ^ (z >> 31)
+    seed
 }

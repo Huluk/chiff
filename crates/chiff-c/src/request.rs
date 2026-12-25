@@ -10,8 +10,9 @@
 
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Hit, Instrument, Join,
-    Metronome, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PlainTone,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note,
+    Onset, Organ, OrganStop, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
     Registration, Run, Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel,
     VowelFormants, VowelSet,
 };
@@ -212,9 +213,9 @@ enum SpreadJson {
 #[serde(rename_all = "snake_case")]
 enum InstrumentJson {
     PlainTone(Empty),
-    Piano(Empty),
-    Harp(Empty),
-    Harpsichord(Empty),
+    Piano(PianoJson),
+    Harp(HarpJson),
+    Harpsichord(HarpsichordJson),
     Guitar(GuitarJson),
     Flute(FluteJson),
     Clarinet(ClarinetJson),
@@ -227,6 +228,80 @@ enum InstrumentJson {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HarpJson {
+    #[serde(default)]
+    kind: HarpKindJson,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum HarpKindJson {
+    #[default]
+    Concert,
+    Folk,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PianoJson {
+    #[serde(default)]
+    kind: PianoKindJson,
+    #[serde(default)]
+    pedal: PianoPedalJson,
+}
+
+/// A harpsichord as JSON: the stops drawn, by default those of
+/// `HarpsichordRegistration::FULL`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HarpsichordJson {
+    #[serde(default)]
+    registration: HarpsichordRegistrationJson,
+}
+
+#[derive(Deserialize)]
+struct HarpsichordRegistrationJson(Vec<HarpsichordStopJson>);
+
+impl Default for HarpsichordRegistrationJson {
+    fn default() -> HarpsichordRegistrationJson {
+        HarpsichordRegistrationJson(vec![
+            HarpsichordStopJson::Back8,
+            HarpsichordStopJson::Front8,
+            HarpsichordStopJson::Choir4,
+        ])
+    }
+}
+
+#[derive(Deserialize, Clone, Copy)]
+enum HarpsichordStopJson {
+    #[serde(rename = "back_8")]
+    Back8,
+    #[serde(rename = "front_8")]
+    Front8,
+    #[serde(rename = "choir_4")]
+    Choir4,
+    #[serde(rename = "lute_8")]
+    Lute8,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum PianoKindJson {
+    #[default]
+    Grand,
+    Upright,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum PianoPedalJson {
+    #[default]
+    Up,
+    Down,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -575,10 +650,33 @@ impl From<InstrumentJson> for Instrument {
     fn from(instrument: InstrumentJson) -> Instrument {
         match instrument {
             InstrumentJson::PlainTone(Empty {}) => Instrument::PlainTone(PlainTone::default()),
-            InstrumentJson::Piano(Empty {}) => Instrument::Piano(Piano::default()),
-            InstrumentJson::Harp(Empty {}) => Instrument::Harp(Harp::default()),
-            InstrumentJson::Harpsichord(Empty {}) => {
-                Instrument::Harpsichord(Harpsichord::default())
+            InstrumentJson::Piano(piano) => {
+                let kind = match piano.kind {
+                    PianoKindJson::Grand => PianoKind::Grand,
+                    PianoKindJson::Upright => PianoKind::Upright,
+                };
+                let pedal = match piano.pedal {
+                    PianoPedalJson::Up => PianoPedal::Up,
+                    PianoPedalJson::Down => PianoPedal::Down,
+                };
+                Instrument::Piano(Piano::default().kind(kind).pedal(pedal))
+            }
+            InstrumentJson::Harp(harp) => Instrument::Harp(Harp::default().kind(match harp.kind {
+                HarpKindJson::Concert => HarpKind::Concert,
+                HarpKindJson::Folk => HarpKind::Folk,
+            })),
+            InstrumentJson::Harpsichord(harpsichord) => {
+                let stops = harpsichord.registration.0.iter();
+                let stops: Vec<HarpsichordStop> = stops
+                    .map(|&stop| match stop {
+                        HarpsichordStopJson::Back8 => HarpsichordStop::Back8,
+                        HarpsichordStopJson::Front8 => HarpsichordStop::Front8,
+                        HarpsichordStopJson::Choir4 => HarpsichordStop::Choir4,
+                        HarpsichordStopJson::Lute8 => HarpsichordStop::Lute8,
+                    })
+                    .collect();
+                let registration = HarpsichordRegistration::new(&stops);
+                Instrument::Harpsichord(Harpsichord::default().registration(registration))
             }
             InstrumentJson::Guitar(guitar) => {
                 let mut built = Guitar::default().kind(match guitar.kind {
@@ -862,8 +960,36 @@ mod tests {
                 note(Instrument::Piano(Piano::default())),
             ),
             (
+                r#"{"note": {"instrument": {"piano": {"kind": "upright", "pedal": "down"}},
+                    "hz": 440, "length": 1}}"#,
+                note(Instrument::Piano(
+                    Piano::default()
+                        .kind(PianoKind::Upright)
+                        .pedal(PianoPedal::Down),
+                )),
+            ),
+            (
+                r#"{"note": {"instrument": {"harp": {"kind": "folk"}}, "hz": 440, "length": 1}}"#,
+                note(Instrument::Harp(Harp::default().kind(HarpKind::Folk))),
+            ),
+            (
                 r#"{"note": {"instrument": {"harpsichord": {}}, "hz": 440, "length": 1}}"#,
                 note(Instrument::Harpsichord(Harpsichord::default())),
+            ),
+            (
+                r#"{"note": {"instrument": {"harpsichord": {"registration":
+                    ["lute_8", "back_8", "front_8", "choir_4", "lute_8"]}}, "hz": 440, "length": 1}}"#,
+                note(Instrument::Harpsichord(
+                    Harpsichord::default()
+                        .registration(HarpsichordRegistration::new(HarpsichordStop::ALL)),
+                )),
+            ),
+            (
+                r#"{"note": {"instrument": {"harpsichord": {"registration": []}},
+                    "hz": 440, "length": 1}}"#,
+                note(Instrument::Harpsichord(
+                    Harpsichord::default().registration(HarpsichordRegistration::new(&[])),
+                )),
             ),
             (
                 r#"{"note": {"instrument": {"flute": {}}, "hz": 440, "length": 1}}"#,
@@ -959,7 +1085,8 @@ mod tests {
     #[test]
     fn reads_the_examples_of_the_c_interface_doc() {
         let doc = include_str!("../../../doc/c-interface.md");
-        let examples: Vec<Sound> = doc
+        let (requests, _) = doc.split_once("\n## Sessions and plans\n").unwrap();
+        let examples: Vec<Sound> = requests
             .split("```json\n")
             .skip(1)
             .map(|block| parse(&block[..block.find("```").unwrap()]).unwrap())
@@ -1260,6 +1387,10 @@ mod tests {
             r#"{"hit": {"instrument": {"claves": {}}, "seed": null}}"#,
             r#"{"hit": {"instrument": {"claves": {}}, "hz": 440}}"#,
             r#"{"hit": {}}"#,
+            r#"{"note": {"instrument": {"harpsichord": {"registration": null}}, "hz": 440,
+                "length": 1}}"#,
+            r#"{"note": {"instrument": {"harpsichord": {"registration": ["back8"]}},
+                "hz": 440, "length": 1}}"#,
             r#"{"note": {"instrument": {"organ": {"registration": null}}, "hz": 440,
                 "length": 1}}"#,
             r#"{"note": {"instrument": {"organ": {"registration": ["principal8"]}},

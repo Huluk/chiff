@@ -1,5 +1,6 @@
-//! Audio in: a WAV or AIFF file mixed to mono, and halved to a working rate.
+//! Audio in: a WAV, AIFF or FLAC file, and halved to a working rate.
 
+use std::io::Cursor;
 use std::path::Path;
 
 use crate::{Error, Result, fail};
@@ -32,7 +33,8 @@ impl Audio {
     /// [`Audio::read_wav`] reads.
     pub fn read_wav_channels(path: &Path) -> Result<Vec<Audio>> {
         let at = |e: hound::Error| Error::new(format!("{}: {e}", path.display()));
-        let mut reader = hound::WavReader::open(path).map_err(at)?;
+        let bytes = std::fs::read(path).map_err(crate::io_at(path))?;
+        let mut reader = hound::WavReader::new(Cursor::new(bare(bytes))).map_err(at)?;
         let spec = reader.spec();
         let channels = usize::from(spec.channels);
         if spec.sample_rate < 1400 {
@@ -76,6 +78,36 @@ impl Audio {
                     .map(|frame| frame[c])
                     .collect(),
                 rate: spec.sample_rate,
+            })
+            .collect())
+    }
+
+    /// The channels of the file at `path`, by its name a WAV or FLAC file,
+    /// or an AIFF file, mixed to one.
+    pub fn read_channels(path: &Path) -> Result<Vec<Audio>> {
+        match path.extension().and_then(|e| e.to_str()) {
+            Some("aif" | "aiff") => Ok(vec![Audio::read_aiff(path)?]),
+            Some("flac") => Audio::read_flac_channels(path),
+            _ => Audio::read_wav_channels(path),
+        }
+    }
+
+    /// The channels of the FLAC file at `path`, each alone.
+    pub fn read_flac_channels(path: &Path) -> Result<Vec<Audio>> {
+        let at = |e: claxon::Error| Error::new(format!("{}: {e}", path.display()));
+        let mut reader = claxon::FlacReader::open(path).map_err(at)?;
+        let info = reader.streaminfo();
+        let scale = f64::from(1u32 << (info.bits_per_sample - 1));
+        let mut channels = vec![Vec::new(); info.channels as usize];
+        for (i, value) in reader.samples().enumerate() {
+            let value = f64::from(value.map_err(at)?) / scale;
+            channels[i % info.channels as usize].push(value);
+        }
+        Ok(channels
+            .into_iter()
+            .map(|samples| Audio {
+                samples,
+                rate: info.sample_rate,
             })
             .collect())
     }
@@ -223,6 +255,36 @@ impl Biquad {
     }
 }
 
+/// The WAV file `bytes` with its format and its samples alone: hound loses
+/// its place after any other chunk of odd length, which a byte follows that
+/// its length does not count. As it is where its chunks do not add up.
+fn bare(bytes: Vec<u8>) -> Vec<u8> {
+    if bytes.get(..4) != Some(b"RIFF") || bytes.get(8..12) != Some(b"WAVE") {
+        return bytes;
+    }
+    let mut kept = Vec::new();
+    let mut at = 12;
+    while let Some(head) = bytes.get(at..at + 8) {
+        let length = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
+        let Some(chunk) = bytes.get(at..at + 8 + length) else {
+            return bytes;
+        };
+        let samples = &head[..4] == b"data";
+        if samples || &head[..4] == b"fmt " {
+            kept.extend_from_slice(chunk);
+        }
+        if samples {
+            let mut out = b"RIFF".to_vec();
+            out.extend((kept.len() as u32 + 4).to_le_bytes());
+            out.extend(b"WAVE");
+            out.extend(kept);
+            return out;
+        }
+        at += 8 + length + length % 2;
+    }
+    bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,6 +308,15 @@ mod tests {
         let audio = Audio::read_wav(&path).unwrap();
         assert_eq!(audio.rate, 48_000);
         assert_eq!(audio.samples, [0.25, -0.25]);
+
+        // As written, with a chunk of odd length before the samples.
+        let mut bytes = std::fs::read(&path).unwrap();
+        let data = bytes.windows(4).position(|w| w == b"data").unwrap();
+        bytes.splice(data..data, *b"note\x03\0\0\0abc\0");
+        let length = bytes.len() as u32 - 8;
+        bytes[4..8].copy_from_slice(&length.to_le_bytes());
+        std::fs::write(&path, bytes).unwrap();
+        assert_eq!(Audio::read_wav(&path).unwrap(), audio);
     }
 
     #[test]

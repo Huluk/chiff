@@ -5,10 +5,12 @@
 //! as the setter does.
 
 use chiff::{
-    Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Pitch, Session, Style, Track,
-    TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
+    Accent, Bars, Data, Error, Event, Figure, Hand, Lead, Micros, NoteEnd, Pitch, RubatoStyle,
+    Session, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
+    improvise_expression, improvise_left_hand, split_hands,
 };
 use serde::Deserialize;
+use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 
 use super::{
     AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
@@ -95,6 +97,134 @@ pub(crate) struct TrackJson {
     fade_out_at: Option<i64>,
     #[serde(default)]
     note_end: NoteEndJson,
+    #[serde(default)]
+    pedal: Vec<(i64, i64)>,
+    #[serde(default)]
+    left_hand: LeftHandJson,
+    #[serde(default)]
+    expression: ExpressionJson,
+}
+
+/// Whether [`split_hands`] finds or [`improvise_left_hand`] makes up the
+/// left hand of the track as it is read, before its expression.
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum LeftHandJson {
+    #[default]
+    AsWritten,
+    Split,
+    Improvised(ImprovisedJson),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ImprovisedJson {
+    bars: Vec<i64>,
+    beats: u8,
+    #[serde(default = "division")]
+    division: u8,
+    #[serde(default)]
+    figure: Option<FigureJson>,
+    /// Whether the melody is left out.
+    #[serde(default)]
+    alone: bool,
+}
+
+fn division() -> u8 {
+    2
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum FigureJson {
+    Broken,
+    BassAndChords,
+    Held,
+    Hymn,
+    MovingBass,
+}
+
+/// Whether [`improvise_expression`] shapes the track as it is read.
+#[derive(Default)]
+enum ExpressionJson {
+    #[default]
+    AsWritten,
+    /// At this strength.
+    Improvised(f64),
+}
+
+/// `"improvised"` as an object, with more to choose.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ChosenExpressionJson {
+    Improvised(StyledJson),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StyledJson {
+    #[serde(default = "expression_strength")]
+    strength: f64,
+}
+
+fn expression_strength() -> f64 {
+    0.5
+}
+
+impl<'de> Deserialize<'de> for ExpressionJson {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<ExpressionJson, D::Error> {
+        struct Either;
+
+        impl<'de> Visitor<'de> for Either {
+            type Value = ExpressionJson;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("\"as_written\", \"improvised\" or {\"improvised\": ...}")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<ExpressionJson, E> {
+                match name {
+                    "as_written" => Ok(ExpressionJson::AsWritten),
+                    "improvised" => Ok(ExpressionJson::Improvised(expression_strength())),
+                    _ => Err(E::unknown_variant(name, &["as_written", "improvised"])),
+                }
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<ExpressionJson, A::Error> {
+                ChosenExpressionJson::deserialize(MapAccessDeserializer::new(map)).map(
+                    |ChosenExpressionJson::Improvised(style)| {
+                        ExpressionJson::Improvised(style.strength)
+                    },
+                )
+            }
+        }
+
+        from.deserialize_any(Either)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RubatoJson {
+    strength: f64,
+    #[serde(default = "slow_ending")]
+    slow_ending: bool,
+    #[serde(default)]
+    melody_lead: Option<i64>,
+}
+
+fn slow_ending() -> bool {
+    true
+}
+
+/// Reads how a rubato is played from its JSON.
+pub(crate) fn parse_rubato_style(json: &str) -> Result<RubatoStyle, serde_json::Error> {
+    let json: RubatoJson = serde_json::from_str(json)?;
+    let style = RubatoStyle::new(json.strength).slow_ending(json.slow_ending);
+    Ok(match json.melody_lead {
+        Some(lead) => style.melody_lead(Micros(lead)),
+        None => style,
+    })
 }
 
 #[derive(Deserialize, Default)]
@@ -274,11 +404,48 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         .note_end(match json.note_end {
             NoteEndJson::Fade => NoteEnd::Fade,
             NoteEndJson::Release => NoteEnd::Release,
-        });
-    Ok(match json.fade_out_at {
+        })
+        .pedal(
+            json.pedal
+                .into_iter()
+                .map(|(from, to)| (Micros(from), Micros(to)))
+                .collect(),
+        );
+    let track = match json.fade_out_at {
         Some(at) => track.fade_out_at(Micros(at)),
         None => track,
-    })
+    };
+    let alone = matches!(&json.left_hand, LeftHandJson::Improvised(json) if json.alone);
+    let track = match json.left_hand {
+        LeftHandJson::AsWritten => track,
+        LeftHandJson::Split => split_hands(track),
+        LeftHandJson::Improvised(json) => json.play_under(track),
+    };
+    let mut track = match json.expression {
+        ExpressionJson::AsWritten => track,
+        ExpressionJson::Improvised(strength) => improvise_expression(track, strength),
+    };
+    if alone {
+        let is_lower = |event: &Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
+        track.events.retain(is_lower);
+    }
+    Ok(track)
+}
+
+impl ImprovisedJson {
+    fn play_under(self, track: Track) -> Track {
+        let starts = self.bars.into_iter().map(Micros).collect();
+        let bars = Bars::new(starts, self.beats).division(self.division);
+        let figure = match self.figure {
+            None => Figure::usual(&track.instrument),
+            Some(FigureJson::Broken) => Figure::Broken,
+            Some(FigureJson::BassAndChords) => Figure::BassAndChords,
+            Some(FigureJson::Held) => Figure::Held,
+            Some(FigureJson::Hymn) => Figure::Hymn,
+            Some(FigureJson::MovingBass) => Figure::MovingBass,
+        };
+        improvise_left_hand(track, &bars, figure)
+    }
 }
 
 impl PitchJson {
@@ -360,6 +527,142 @@ mod tests {
         parse_track(json).unwrap_or_else(|e| panic!("{json}: {e}"))
     }
 
+    /// The track as [`improvise_expression`] returns it, only where asked.
+    #[test]
+    fn improvises_an_expression_where_asked() {
+        let read = |expression: &str| {
+            let json = format!(
+                r#"{{"instrument": {{"piano": {{}}}}, "style": "melody", "seed": 3{expression}, "events": [
+                    {{"note": {{"pitch": {{"key": 60}}, "start": 0, "length": 9}}}},
+                    {{"note": {{"pitch": {{"key": 72}}, "start": 9, "length": 9, "gain_db": 2}}}}]}}"#
+            );
+            track(serde_json::from_str(&json).unwrap()).unwrap_or_else(|_| panic!("{json}"))
+        };
+        let written = read("");
+        assert_eq!(read(r#", "expression": "as_written""#), written);
+        let improvised = read(r#", "expression": "improvised""#);
+        assert_ne!(improvised, written);
+        assert_eq!(improvised, improvise_expression(written.clone(), 0.5));
+        let chosen =
+            |style: &str| read(&format!(r#", "expression": {{"improvised": {{{style}}}}}"#));
+        assert_eq!(chosen(""), improvised);
+        assert_eq!(
+            chosen(r#""strength": 0.9"#),
+            improvise_expression(written, 0.9)
+        );
+    }
+
+    #[test]
+    fn refuses_an_expression_it_does_not_know() {
+        for (expression, says) in [
+            (r#""plain""#, "unknown variant `plain`"),
+            (r#"{"improvised": {"much": 1}}"#, "unknown field `much`"),
+            (r#"{"plain": {}}"#, "unknown variant `plain`"),
+            ("0.5", "\"improvised\""),
+        ] {
+            let json = format!(
+                r#"{{"instrument": {{"piano": {{}}}}, "style": "melody", "events": [], "expression": {expression}}}"#
+            );
+            let error = parse_track(&json).err().unwrap().to_string();
+            assert!(error.contains(says), "{expression}: {error}");
+        }
+    }
+
+    /// The track as [`split_hands`] or [`improvise_left_hand`] returns it,
+    /// before its expression.
+    #[test]
+    fn finds_or_makes_up_a_left_hand_where_asked() {
+        let read = |more: &str| {
+            read(&format!(
+                r#"{{"instrument": {{"piano": {{}}}}, "style": {{"harmony": {{"lead": "highest"}}}}{more}, "events": [
+                    {{"note": {{"pitch": {{"key": 72}}, "start": 0, "length": 1000000}}}},
+                    {{"note": {{"pitch": {{"key": 40}}, "start": 0, "length": 1000000}}}},
+                    {{"note": {{"pitch": {{"key": 74}}, "start": 1000000, "length": 1000000}}}}]}}"#
+            ))
+        };
+        let written = read("");
+        assert_eq!(read(r#", "left_hand": "as_written""#), written);
+        let split = split_hands(written.clone());
+        assert_ne!(split, written);
+        assert_eq!(read(r#", "left_hand": "split""#), split);
+        assert_eq!(
+            read(r#", "expression": "improvised", "left_hand": "split""#),
+            improvise_expression(split, 0.5)
+        );
+        let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 3);
+        let under = |bars: &Bars, figure| improvise_left_hand(written.clone(), bars, figure);
+        let improvised = |more: &str| {
+            let bars = r#""bars": [0, 2000000], "beats": 3"#;
+            read(&format!(
+                r#", "left_hand": {{"improvised": {{{bars}{more}}}}}"#
+            ))
+        };
+        assert_ne!(improvised(""), written);
+        assert_eq!(improvised(""), under(&bars, Figure::Broken));
+        let bars = bars.division(3);
+        for (name, figure) in [
+            ("broken", Figure::Broken),
+            ("bass_and_chords", Figure::BassAndChords),
+            ("held", Figure::Held),
+            ("hymn", Figure::Hymn),
+            ("moving_bass", Figure::MovingBass),
+        ] {
+            let read = improvised(&format!(r#", "division": 3, "figure": "{name}""#));
+            assert_eq!(read, under(&bars, figure), "{name}");
+        }
+    }
+
+    #[test]
+    fn plays_the_usual_figure_of_an_instrument() {
+        let read = |figure: &str| {
+            read(&format!(
+                r#"{{"instrument": {{"organ": {{}}}}, "style": "melody",
+                    "left_hand": {{"improvised": {{"bars": [0, 9], "beats": 4{figure}}}}},
+                    "events": [{{"note": {{"pitch": {{"key": 72}}, "start": 0, "length": 9}}}}]}}"#
+            ))
+        };
+        let usual = read("");
+        assert_eq!(usual, read(r#", "figure": "hymn""#));
+        assert_ne!(usual, read(r#", "figure": "broken""#));
+    }
+
+    /// The track of the doc's example has both hands and an expression.
+    #[test]
+    fn reads_the_track_of_the_c_interface_doc() {
+        let doc = include_str!("../../../../doc/c-interface.md");
+        let (_, tracks) = doc.split_once("\n## Sessions and plans\n").unwrap();
+        let (_, json) = tracks.split_once("```json\n").unwrap();
+        let track = read(json.split_once("```").unwrap().0);
+        let is_lower = |event: &&Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
+        assert!(track.events.iter().filter(is_lower).count() > 3);
+        assert_eq!(track.events.iter().filter(|e| !is_lower(e)).count(), 3);
+        assert_eq!(track.style, Style::Harmony(Lead::Highest));
+        Session::new(48_000).unwrap().plan(&track).unwrap();
+    }
+
+    /// The left hand without the melody, for a track of its own; silence
+    /// where none can be made up.
+    #[test]
+    fn plays_a_left_hand_alone() {
+        let read = |beats: u8, alone: &str| {
+            read(&format!(
+                r#"{{"instrument": {{"harp": {{}}}}, "style": "melody", "expression": "improvised",
+                    "left_hand": {{"improvised": {{"bars": [0, 2000000], "beats": {beats}{alone}}}}},
+                    "events": [{{"note": {{"pitch": {{"key": 72}}, "start": 0, "length": 2000000}}}}]}}"#
+            ))
+        };
+        let both = read(4, r#", "alone": false"#);
+        assert_eq!(both, read(4, ""));
+        let alone = read(4, r#", "alone": true"#);
+        assert!(!alone.events.is_empty());
+        assert_eq!(alone.events, both.events[1..]);
+        let none = read(0, r#", "alone": true"#);
+        assert_eq!(none.events, []);
+        for track in [alone, none] {
+            Session::new(48_000).unwrap().plan(&track).unwrap();
+        }
+    }
+
     #[test]
     fn reads_every_field_of_a_track_and_the_builders_defaults() {
         let c4 = |start, length| {
@@ -383,7 +686,7 @@ mod tests {
                 r#"{"instrument": {"flute": {}}, "style": "melody", "seed": 18446744073709551615,
                     "variation": "per_sound", "gain_db": -6.5, "tempo_factor": 0.5,
                     "sections": [0, 2000000], "fade_out_at": -1,
-                    "note_end": "release", "events": [
+                    "note_end": "release", "pedal": [[0, 5], [5, 90]], "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
                     "length": 8, "gain_db": 1.5, "weight": 0.25, "emphasis": -0.5,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
@@ -413,7 +716,8 @@ mod tests {
                 .tempo_factor(0.5)
                 .sections(vec![Micros(0), Micros(2_000_000)])
                 .fade_out_at(Micros(-1))
-                .note_end(NoteEnd::Release),
+                .note_end(NoteEnd::Release)
+                .pedal(vec![(Micros(0), Micros(5)), (Micros(5), Micros(90))]),
             ),
             (
                 r#"{"instrument": {"guitar": {"kind": "classical"}}, "style": "single", "events": [
@@ -534,6 +838,10 @@ mod tests {
             (r#"{"instrument": {"harp": {}}, "style": "arpeggio", "events": []}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "tempo": 1}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "note_end": null}"#.to_owned(), None),
+            (r#"{"instrument": {"harp": {}}, "style": "strums", "events": [], "expression": "plain"}"#.to_owned(), None),
+            (r#"{"instrument": {"harp": {}}, "style": "melody", "events": [], "left_hand": "improvised"}"#.to_owned(), None),
+            (r#"{"instrument": {"harp": {}}, "style": "melody", "events": [], "left_hand": {"improvised": {"bars": [0, 1]}}}"#.to_owned(), None),
+            (r#"{"instrument": {"harp": {}}, "style": "melody", "events": [], "left_hand": {"improvised": {"bars": [0, 1], "beats": 256}}}"#.to_owned(), None),
             (track(r#"{"hit": {"start": 0, "length": 1}}"#), None),
             (track(r#"{"hit": {"start": 0, "strength": null}}"#), None),
             (track(r#"{"note": {"pitch": {"key": 60}, "start": 0}}"#), None),

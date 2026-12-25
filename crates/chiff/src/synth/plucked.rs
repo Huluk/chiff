@@ -5,7 +5,7 @@ use core::f64::consts::PI;
 use super::additive::finish_tone;
 use super::curve::{Curve, curve_at};
 use super::filters::{butterworth, filter_in_place};
-use super::modal_string::{Body, ModalString, Modes, keeps_first_partial, retune};
+use super::modal_string::{Body, Hill, ModalString, Modes, keeps_first_partial, retune};
 use super::{double_rate, render_rate, rise, white_noise};
 use crate::math;
 use crate::random::{seed_for, seed_of};
@@ -41,7 +41,8 @@ pub(crate) struct PluckedNote {
 /// partials (`corners`, by `softening` dB per octave), the strike point
 /// as a share of the string (`strikes`, spread from 1 − `spread_width`
 /// to 1 + `spread_width` times it) and the inharmonicity (`stiffness`);
-/// and where the body radiates, from `body_lowest` to `body_highest` Hz.
+/// and where the body radiates, from `body_lowest` to `body_highest` Hz,
+/// most around its `body_hill`, and how it is knocked by a pluck (`knock`).
 /// Partials above `treble_from` Hz lose `treble_losses` per s more per
 /// kHz above it. On a string whose fundamental is at most `scatter` Hz,
 /// the partials above it reach the bridge spread over a period, see
@@ -54,12 +55,25 @@ pub(crate) struct PluckedModel {
     pub(crate) stiffness: &'static Curve,
     pub(crate) body_lowest: f64,
     pub(crate) body_highest: f64,
+    pub(crate) body_hill: Option<Hill>,
+    pub(crate) knock: Option<Knock>,
     pub(crate) loss_ramp: f64,
     pub(crate) spread_width: f64,
     pub(crate) scatter: f64,
     pub(crate) treble_losses: &'static Curve,
     pub(crate) treble_from: f64,
     pub(crate) softening: f64,
+}
+
+/// The wood of a body knocked as a string slips off the finger: resonances
+/// that all strings share, each `(Hz, dB)`, dying away by 1/e within
+/// `decay` s; together `levels` dB, by note, below the string as it is
+/// heard at first.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Knock {
+    pub(crate) modes: &'static [(f64, f64)],
+    pub(crate) decay: f64,
+    pub(crate) levels: &'static Curve,
 }
 
 /// The fade at the end of every plucked tone.
@@ -70,8 +84,8 @@ const PEAK: f64 = 0.8;
 
 /// Appends a tone of plucked `strings` of `model`, `duration` long at
 /// `sample_rate`, to `out`: each string set going by its excitation, all
-/// driving one body without resonances of its own, rendered at
-/// [`render_rate`], faded out over [`RELEASE`] and normalised to
+/// driving one body, which rings by itself only where `model` has a
+/// [`Knock`], rendered at [`render_rate`], faded out over [`RELEASE`] and normalised to
 /// [`PEAK`]. The strings are lowered as tuners do, see [`retune`].
 /// Rendered at half of `sample_rate`, the tone has an even number of
 /// samples: one fewer than `duration` holds where that number is odd.
@@ -97,10 +111,17 @@ pub(crate) fn synthesize_plucked_seeded(
     out: &mut Vec<f32>,
 ) {
     let rate = render_rate(sample_rate);
-    let body = Body::new(rate, model.body_lowest, model.body_highest);
+    let body = Body::new(rate, model.body_lowest, model.body_highest, model.body_hill);
     let mut bridge = vec![0.0; samples_for(duration, rate) as usize];
+    let mut wood = vec![
+        0.0;
+        if model.knock.is_some() {
+            bridge.len()
+        } else {
+            0
+        }
+    ];
     for string in strings {
-        // parity: 4
         let noise_seed = seed_for(seed_of(string.frequency), seed as i64);
         let finger = string.excitation;
         let gain = finger.gain;
@@ -124,9 +145,17 @@ pub(crate) fn synthesize_plucked_seeded(
             gain * from_db(-finger.touch_level) * swing(&modes),
             noise_seed,
         );
+        if let Some(knock) = &model.knock {
+            let below = curve_at(knock.levels, string.frequency);
+            let level = gain * from_db(-below) * heard(&modes, &body);
+            let from = slip.min(wood.len());
+            knock.ring(level, rate, &mut wood[from..]);
+        }
     }
     body.radiate(&mut bridge);
-    // parity: 12
+    for (value, wood) in bridge.iter_mut().zip(&wood) {
+        *value += wood;
+    }
     let mut sound = if rate == sample_rate {
         bridge
     } else {
@@ -150,7 +179,6 @@ fn tuned_modes(frequency: f64, rate: u32, body: &Body, model: &PluckedModel) -> 
     let decay = curve_at(model.decays, frequency);
     let extra = math::max(0.0, curve_at(model.upper_losses, frequency) - 1.0 / decay);
     let ramp = model.loss_ramp;
-    // parity: 7
     let damping = |f: f64| {
         (extra + treble * math::max(0.0, f - model.treble_from) / 1000.0)
             * (1.0 - math::exp(-(f / frequency - 1.0) / ramp))
@@ -178,6 +206,39 @@ fn swing(modes: &Modes) -> f64 {
         sum += math::pow(modes.held(k), 2.0);
     }
     math::sqrt(sum / 2.0)
+}
+
+/// [`swing`] as `body` radiates it.
+fn heard(modes: &Modes, body: &Body) -> f64 {
+    let mut sum = 0.0;
+    for k in 0..modes.len() {
+        sum += math::pow(modes.held(k) * body.gain_at(modes.hz[k]), 2.0);
+    }
+    math::sqrt(sum / 2.0)
+}
+
+impl Knock {
+    /// Adds the knock to `out` from its start, `level` its root mean square
+    /// at first, until it has fallen by 70 dB.
+    fn ring(&self, level: f64, rate: u32, out: &mut [f64]) {
+        let rate = f64::from(rate);
+        let lasts = (8.0 * self.decay * rate) as usize;
+        let r = math::exp(-1.0 / (self.decay * rate));
+        let mut power = 0.0;
+        for &(_, db) in self.modes {
+            power += math::pow(from_db(db), 2.0) / 2.0;
+        }
+        let gain = level / math::sqrt(power);
+        for &(hz, db) in self.modes {
+            let theta = 2.0 * PI * hz / rate;
+            let (a1, a2) = (2.0 * r * math::cos(theta), r * r);
+            let (mut before, mut now) = (0.0, gain * from_db(db) * r * math::sin(theta));
+            for value in out.iter_mut().skip(1).take(lasts) {
+                *value += now;
+                (before, now) = (now, a1 * now - a2 * before);
+            }
+        }
+    }
 }
 
 /// Adds the rustle of a fingertip on the string from sample `from` to
@@ -271,7 +332,6 @@ impl Dispersion {
     /// Delays the partials at `from` Hz about one `period` longer than
     /// those at four times that, with as few sections as that takes at
     /// `rate`.
-    // parity: 7
     fn over(rate: u32, from: f64, period: f64) -> Dispersion {
         let low = 2.0 * PI * from / f64::from(rate);
         let high = 4.0 * low;

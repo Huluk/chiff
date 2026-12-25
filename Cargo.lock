@@ -59,6 +59,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chiff-check"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-organ",
+]
+
+[[package]]
 name = "chiff-organ"
 version = "0.1.0"
 dependencies = [
@@ -71,6 +79,7 @@ name = "chiff-tune"
 version = "0.1.0"
 dependencies = [
  "chiff",
+ "claxon",
  "crc32fast",
  "flate2",
  "hound",
@@ -81,6 +90,12 @@ dependencies = [
  "toml",
  "zip",
 ]
+
+[[package]]
+name = "claxon"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4bfbf56724aa9eca8afa4fcfadeb479e722935bb2a0900c2d37e0cc477af0688"
 
 [[package]]
 name = "const-oid"
@@ -469,9 +484,16 @@ version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-tune",
- "hound",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "tune-harp"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
 ]
 
 [[package]]
@@ -483,11 +505,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-harpsichord-stops"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "serde",
+]
+
+[[package]]
 name = "tune-piano"
 version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-tune",
+ "serde",
+]
+
+[[package]]
+name = "tune-upright"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "tune-piano",
 ]
 
 [[package]]

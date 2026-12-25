@@ -136,7 +136,8 @@ note, is how strongly a note is played, heard in its timbre alone
 ([emphasis](articulation.md#emphasis)): level 1's, carried in every style
 but `Style::Hits`, in a harmony with each note of a chord. It changes
 neither gain nor timing, and is apart from the weight. Notes of other
-emphases are other clips. For now every instrument refuses any but 0.
+emphases are other clips. The piano and the guitar have an emphasis; every
+other instrument refuses any but 0.
 
 On the organ, each note is played on its written key (`Note::key`):
 `Pitch::Key(k)` on k, `Pitch::Exact` on its key whatever its cents.
@@ -171,7 +172,10 @@ A clip is a level-1 note, chord or hit, or a voice's legato line, at its
 level-1 loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's kind and
-attack, the flute's kind and the bits of its vibrato), the model's
+attack, `piano_pedal` for the piano with its pedal down (`piano_upright` and
+`piano_upright_pedal` for the upright), `harp_folk` for the folk harp, the
+flute's kind
+and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, the bits of an emphasis other than
 0 (`-e`, of a chord's notes apart by `_`), a hit's strength (`hit`,
@@ -184,7 +188,9 @@ also holds the registration (its stops as bits), the note's key
 (clamped to F1 to C7, as the organ reads it) or those of a chord
 (`-k60_67`) and its length to render
 (`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
-the same length; `touch` changes no note and is not in it. So does a
+the same length; `touch` changes no note and is not in it. A
+harpsichord's holds its stops as bits too where they are not the default
+(`harpsichord_01`). So does a
 voice's: its base, what its singer and its options change of the
 defaults, its phone, and the length of its note, or of each note of its
 line with the note's Hz and phone.
@@ -197,7 +203,8 @@ once, in the order of its first use.
 
 A clip is rendered as long as its plan's longest use of it needs:
 that note's held length (up to where `Track::fade_out_at` cuts it) and
-a coda of 80 ms (the plain tone's 20 ms), at least the fade-out at the
+a coda of 80 ms (the plain tone's 20 ms, the piano's and the guitar's
+200 ms), at least the fade-out at the
 end of every render (80 ms; the plain tone's 20 ms, the clarinet's
 60 ms), and at least 580 ms but on the plain tone and the clarinet,
 which are rendered for their own length (a clarinet note of its own
@@ -211,12 +218,11 @@ line and fades itself out; where the track's fade-out ends within one, it
 is still rendered whole and cut there.
 
 In a harmony every clip of a note of its own attack is rendered as
-Tontreffer renders it: 1.6 s on the piano, the harpsichord and the
-flute, 1.5 s on the others, a note sounding longer in whole seconds, at
-most 60 s; a note sounding into its clip's last 80 ms (the plain tone's
-20 ms) is read into the clip's own fade-out, as in the app. This rule
-keeps the harmonies equal to the app's while chiff is checked against
-them, and may change once Tontreffer's Dart is removed.
+Tontreffer renders it: 1.6 s on the harpsichord and the flute, 1.5 s on
+the others but the piano and the guitar, which keep the rule above, a
+note sounding longer in whole seconds, at most 60 s; a note sounding into
+its clip's last 80 ms (the plain tone's 20 ms) is read into the clip's own
+fade-out, as in the app. The rule comes from Tontreffer and may change.
 
 A clip is never longer than level 1's longest note, 60 s. A note held
 into the coda before it (held over 59.92 s; the plain tone, whose coda
@@ -239,8 +245,9 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Instrument | Holds for renders from |
 |---|---|
 | Flute | every length within its range |
-| Piano, harpsichord, notes and chords | 480 ms |
+| Harpsichord, notes and chords | 480 ms |
 | Guitar, notes and chords | 580 ms (its coda 200 ms), as checked at 82.4 to 440 Hz against 1.6 s |
+| Piano, notes and chords | 580 ms (its coda 200 ms), as checked at 27.5 Hz to 2.6 kHz against 3 s |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
 | Organ, voice | not applicable: the id holds the length |
@@ -248,7 +255,8 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 
 Below those lengths a render's level is measured over the loudest 400 ms
 it has, so a shorter render comes out louder: a 300 ms strum by 0.27 dB,
-a 300 ms piano note by 0.13 dB, up to −17 dBFS in difference at 100 ms.
+a 300 ms piano note by up to 1.6 dB in the bass (in the treble it comes
+out up to 1.1 dB quieter, held back by its peak).
 So the planner renders every clip for at least 580 ms, the harp's
 length: from there the guarantee holds on every instrument but the
 plain tone and the clarinet, whose levels are measured over their
@@ -386,10 +394,10 @@ The rules of this version:
 - A melody on the other instruments (Tontreffer's `SequenceRequest`):
   each note is held to its end, on the piano, the harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
-  a rest up to the next note; right before a repeat of its pitch it
-  stops 50 ms early, a quarter of its length where that is at most
-  100 ms; through a rest up to a repeat, 50 ms before it, whatever its
-  length; faded out by its release. A note that so sounds no sample
+  a rest up to the next note; before a repeat of its pitch, right after
+  it or after a rest, it stops 50 ms early, or a quarter of the time
+  between the two starts where that is at most 100 ms; faded out by its
+  release. A note that so sounds no sample
   has no placement.
 - `Track::fade_out_at`: the track fades out linearly over 2 s and ends
   there; sounds after it are dropped, those over it cut, their clips
@@ -456,13 +464,13 @@ crossfade and the mix formula stays as it is.
   less than 10 ms before that stroke keeps its plain fade, without a
   release, ending where the stroke starts at the latest. A strum
   (`Style::Strums`) on the guitar stops all strings of the one before.
-- Two more keep it: a note held over 59.92 s (59.8 s on the guitar), and one sounding to the end
-  of the track's fade-out. A release that would sound past that end is
-  cut there.
+- Two more keep it: a note held over 59.92 s (59.8 s on the piano and the
+  guitar), and one sounding to the end of the track's fade-out. A release that
+  would sound past that end is cut there.
 - A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
   2 s after its last note is let go. Only the piano's keys above D♯6,
   which have no damper, ring that long; its others 300 ms, in the bass up
-  to 406 ms, the harpsichord's 400 ms, in the bass up to 754 ms.
+  to 406 ms, the harpsichord's 400 ms, in the bass up to 812 ms.
 - Held clips keep their ids and are shared as before, also with a track
   of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
   for its kind and the time held (`-l400000`): notes of one pitch and
@@ -474,61 +482,265 @@ crossfade and the mix formula stays as it is.
   comes after the notes that start before it. One placement a note, as
   for a song's loudness, are those with `release` false.
 
-### Expression
+### Hands
 
-`improvise_expression(track)` is a step of its own before the planner: it
-takes a track and returns it with an expression a player might add unasked,
-as the gains and, where the instrument has one, the emphases of its notes
-and chords. Nothing else changes, and the planner treats the result as any
-other track, so a caller can look at it, change it or leave it out:
+`split_hands(track)` guesses which hand of a pianist plays each note of a
+harmony, for a track that does not say: it takes the track and returns it
+with `TrackNote::hand` set. It comes first, as the expression and the
+planner level each hand apart:
 
 ```rust
-let track = improvise_expression(track);
+let track = improvise_expression(split_hands(track), 0.5);
 let plan = session.plan(&track)?;
 ```
+
+It searches the most comfortable way to play the notes. Chord by chord (notes
+within 30 ms) the lowest go to the lower hand and the others to the upper; a
+hand pays for each jump, less the longer it had for it, for stretching over
+about an octave, notes it still holds included, for notes on the other side
+of B3, for playing while it holds a note, and for idling. The amounts are
+fitted to piano parts of the OpenScore Lieder Corpus (CC0; see
+[credits](../CREDITS.md)), taking the staff a note is written on for its
+hand. In 495 songs by 42 composers it was not fitted to, 91 % of the notes
+go to their staff, against 84 % for a split at middle C. It errs most where
+the hands share a register, as with broken chords above middle C close under
+the melody.
+
+A chord event with notes for the lower hand becomes its notes, as a chord
+event is all of the upper hand; a note's place in the events, which errors
+name, moves with it. A track comes back as it is in another style, where a
+note is already of the lower hand, and where no two notes sound together.
+
+### Left hand
+
+`improvise_left_hand(track, &bars, figure)` makes up a left hand under a
+melody that has none, on the piano, the harpsichord, the organ and the harp.
+It takes a track in a melody or a harmony, all of the upper hand, and
+returns it with the notes of a lower hand added at the end of its events:
+
+```rust
+// 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
+let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
+let track = improvise_left_hand(track, &bars, Figure::Broken);
+let plan = session.plan(&improvise_expression(track, 0.5))?;
+```
+
+`Bars` says where each bar starts, and how many beats it has; in 6/8 two,
+with `.division(3)`. An upbeat before the first is allowed.
+
+**Chords.** Each bar gets one chord, bars of four beats and of 6/8 one for
+each half. The key and the chords are the likeliest of a hidden Markov
+model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and of vi) and
+seven in minor (i, III, iv, V7, VI, VII7, ii°): how well the notes sung fit
+each chord, and how often one follows another. Its tables are counted from
+547 songs of the OpenScore Lieder Corpus (CC0; see
+[credits](../CREDITS.md)). In 253 songs by other composers, given the voice
+alone, it finds the composer's chord in 44 % of the bars or halves (always the
+tonic: 32 %). Much of the rest is taste, as many chords go with a melody: its
+own hold as much of the melody's time, 83 %, as the composers' do.
+One key is taken for the whole track. Where a song changes key, pass the part in
+each key as a track of its own, with its bars; each then ends on a held chord.
+
+**Figures**, among the common ones of the left hands there: `Broken`, root,
+fifth, octave (or seventh) and tenth and back, a note for each part of a
+beat, ringing on until the chord changes, as under a pedal; `BassAndChords`,
+the root on the first beat and the chord on the others; `Held`, a triad
+struck at once. `Hymn` and
+`MovingBass` are described below. The last chord is always held. The lowest roots lie from D2
+to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
+under the melody is left out. These choices are by judgement.
+
+`Figure::usual(&instrument)` is `Hymn` for the organ, `MovingBass` for the
+harpsichord and `Broken` for the piano and the harp.
+The instruments play the figures in their own ways, by judgement too: on the
+organ, whose notes do not fade, a broken chord does not ring on and the bass
+of `BassAndChords` lasts one beat; the harp rolls its chords, 28 ms from one
+note to the next, and the harpsichord, 18 ms.
+
+**Hymns.** `Hymn` spreads each chord over a bass, a tenor and an alto, each led
+to the next by small steps. An organist plays the bass with the feet, so the
+three may lie more than a hand apart. Each voice pays for each semitone it
+moves, and the voices for lying low, high or far apart, for a chord without
+its fifth or not over its root, and for parallel fifths and octaves; the
+cheapest way through the piece is played. The costs are fitted to 172 hymns of
+the [Open Hymnal Project](../CREDITS.md) (public domain). In 110 others, given
+the chord, the soprano and the voices before, it picks the same three notes
+as the hymn in 50 of 100 chords, of 16 ways on average; taking the nearest
+notes over the root would in 13. As many chords as in the hymns, 7 of 10, are
+over their roots, the first and the last nearly always. On the organ a tenor
+or an alto that stays is held on, up to a minute. The voices sound alike, each 8 dB under the
+melody.
+
+**Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of
+100 places in nine harpsichord pieces looked at: a note a beat, two on the last
+beat of a bar and before the last chord, in a compound metre one for each
+division. The likeliest line is searched: how likely a note is depends on its
+place in the chord, the key and the register, and on how the line comes to it,
+by step or leap, onward or back. The amounts are fitted to 23 of 52 harpsichord
+pieces of the [Mutopia Project](../CREDITS.md) (CC0, no fugues). In the other
+29, given the chord and the line before, the likeliest key is the composer's in
+36 of 100 notes, of 32 keys; the nearest root in 24. Two amounts, for going back
+and for stepping on, are set lower than fitted, as the likeliest line of all
+otherwise steps twice as often as the pieces do. It rests where the melody goes
+too low for it.
+
+### The piano's pedal
+
+`Track::pedal` says when the sustaining pedal is down, each span from and
+to; only the piano has one, on other instruments it changes nothing.
+
+- A note let go while the pedal is down is held to where it comes up, at
+  most to the next stroke of its key and to the end of the track's
+  fade-out. It ends there as any note, by `Track::note_end`.
+- A note that sounds with the pedal down for at least half its time is
+  played with `PianoPedal::Down`, a clip of its own; the others as they
+  are.
+- The pedal comes up between two spans that touch: give `(0, 2)` and
+  `(2, 4)` seconds to change it at 2 s with the harmony. Overlapping ones
+  are one, one that ends before it starts is none.
+- A note whose written end is where a span starts is let go before it.
+
+What lies between, a pedal pressed or lifted halfway, is
+[to do](roadmap.md#later-versions).
+
+### Expression
+
+`improvise_expression(track, strength)` is a step of its own before the
+planner: it takes a track and returns it with an expression a player might
+add unasked, as the gains and, where the instrument has one, the emphases of
+its notes and chords. Nothing else changes, and the planner treats the result
+as any other track, so a caller can look at it, change it or leave it out:
+
+```rust
+let track = improvise_expression(track, 0.5);
+let plan = session.plan(&track)?;
+```
+
+Through C, a track's `"expression": "improvised"`, or
+`{"improvised": {"strength": 0.8}}`, does both at once, and its `"left_hand"`
+finds or makes up the left hand before
+([sessions and plans](c-interface.md#sessions-and-plans)).
 
 It reads the notes alone, so a song without a single dynamic mark gets it
 too; on a track with dynamics it comes on top, and applied twice it is added
 twice. The same track and seed give the same result. It shapes a melody and a
-harmony, on every instrument, though an organist or a harpsichordist could not
-play such dynamics; tracks of other styles come back as they are.
+harmony on every instrument but the organ and the harpsichord, whose keys sound
+as loud however they are struck; their tracks, and those of other styles, come
+back as they are.
 
-The amounts of the phrases, the pitch and the lower hand are set after how
-strongly 22 pianists struck the notes of four excerpts by Chopin, Mozart and
-Schubert, the Vienna 4x22 Piano Corpus (CC BY 4.0; see
-[credits](../CREDITS.md)), a MIDI velocity counted as 0.24 dB. The echo and
-the chance are set by judgement.
+`strength` is the share of the amounts below, from 0, the track as it is, to
+1, plain to hear. The amounts are set by judgement; at 0.5 a piano's high
+notes stand out about as much as pianists have them, the phrases more. The
+voice's are set after recordings of a choir and a quartet
+([credits](../CREDITS.md)), its high notes too at 0.5 about as singers have
+them. More than 1 counts as 1, less than 0 and NaN as 0.
 
-Each event's `gain_db` changes by the sum of these, held to -8 to +5 dB:
+Each event's `gain_db` changes by the sum of these times the strength, here
+for the piano:
 
 - **Phrases.** The melody line (in a harmony the given line, else the
   highest note of the upper hand) is cut at rests of 250 ms or more. A
   part that lasts over 9 s is cut again where time, pitch and rests change
   most (Cambouropoulos 2001), rather near its middle, never into fewer than
-  4 notes. Each phrase of 4 notes or more is an arch for all notes under
-  it: from -0.5 dB up to +0.67 dB at its highest note (at 40 to 75 % of its
-  time) and down to -1.17 dB.
-- **Echo.** A phrase of the notes and rhythm of the one before is 2.5 dB
-  softer, unless that was an echo itself.
-- **Melody notes** gain 4.5 dB for each octave above the mean key of the
-  whole line, at most 4.5 dB; lower ones lose as much.
-- **The lower hand** is 1.5 dB softer where the track has a lead, but for
-  notes of the given line.
-- **Chance**: up to 0.6 dB either way, drawn from the track's seed, the
+  4 notes; each phrase in the same way into parts of 4.5 s or less. A phrase
+  of 4 notes or more is an arch for all notes under it: from -1 dB up to
+  +0.5 dB at its highest note (at 40 to 75 % of its time) and down to
+  -1.5 dB. So is each part, on top: from -2.5 dB up to +1 dB and down to
+  -2 dB.
+- **Melody notes** gain 4 dB for each octave above the notes around them, the
+  mean of the whole line's mean key and that of the part, at most 3 dB; lower
+  ones lose as much.
+- **The lower hand** is 4.5 dB softer where the track has a lead, but for
+  notes of the given line, and gains 2.5 dB for each octave above the mean of
+  its notes within 2 s, at most 2.5 dB; lower ones lose as much.
+- **Following**: notes not of the melody swell with it, by the mean of what
+  its notes within 1.5 s gain for their pitch.
+- **Accents**: 85 % of what the planner adds for an event's weight is taken
+  back, as pianists play a downbeat hardly louder.
+- **Chance**: up to 1 dB either way, drawn from the track's seed, the
   start and the pitch, whatever the track's `Variation`.
 
+Players of other instruments do more or less of it. The boosts of high notes,
+the lower hand's too, are times the share below, and phrases have other
+levels at their start, their peak and their end, their parts' on top:
+
+| Instrument | High notes | Phrases, dB | Parts, dB |
+|---|---|---|---|
+| Piano, plain tone | 1 | -1, 0.5, -1.5 | -2.5, 1, -2 |
+| Voice | 5 | 0, 0, -2 | 0, 0, 0 |
+| Flute | 0.5 | 0, 0, -1 | 0, 0, -2 |
+| Clarinet | 0.3 | 0, 0, -1 | 0, 0, -2 |
+| Guitar, harp | 0 | 0, 0, -1 | 0, 0, -2 |
+
 An event's [emphasis](articulation.md#emphasis) follows the gain it ends up
-with, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above, in steps of 0.25, its
-own added and the sum held to −1 to 1: louder notes are also played more
-strongly. The track's gain, the accents and the levels in a chord, which the
-planner adds later, do not count. This is only for an instrument that has an
-emphasis; for now none has, and emphases stay as they are.
+with, but for the accents, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above,
+in steps of 0.25, its own added and the sum held to −1 to 1: louder notes are
+also played more strongly. The track's gain, the accents and the levels in a
+chord, which the planner adds later, do not count. This is only for an
+instrument that has an emphasis, the piano and the guitar; on others emphases
+stay as they are.
 
 A chord event counts as its highest note, by the upper hand. In a harmony,
 times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 
+### Rubato
+
+`improvise_rubato(&track, style)` is the timing that goes with it, with a
+strength of its own, so that either can be had without the other. It returns
+a `Rubato`, a map from written to played times: made from one track, applied
+to every track that shares its beat.
+
+```rust
+let rubato = improvise_rubato(&piano, 0.5);
+let piano = rubato.apply(improvise_expression(piano, 0.5));
+let claves = rubato.apply(claves);
+let cursor = rubato.at(time);
+```
+
+`Rubato::apply` moves the starts and ends of events, a given lead, the pedal,
+the sections and the fade-out. Notes starting together as a chord of a harmony
+keep their distances. Expression comes first, as it reads the written times.
+
+`strength` goes from 0, none, to 1, much, as a pianist takes who takes a
+lot. At 1:
+
+- **Arrivals.** Where a note of the melody is over 1.4 times as long as the
+  one before, from start to start, up to 300 ms before it are longer by up to
+  49 %, up to 250 ms after it by up to 13 %. In full after 2.5 s since the
+  last arrival, a tenth right after it; in full on a metric weight of 1, a
+  fifth on one of 0.3 or less, and at three fifths each in a track without
+  weights; by chance a fifth more or less, drawn from the track's seed and
+  the start. A downbeat the melody runs over is not held back.
+- **Phrases**, those of the expression, slow down by up to 13 % within the
+  last second.
+- **The start** is slower by up to 42 % within the first 500 ms, **the end**
+  by up to another 49 % within the last second.
+- **Melody first.** Where notes of a harmony with a lead are struck
+  together, that of the melody comes 16 ms before the others.
+
+A phrase makes up for its stretches evenly, so that the next starts at its
+written time and nothing drifts; only the end comes late. The amounts are set
+by judgement.
+
+`style` is the strength alone or a `RubatoStyle` with more to choose:
+
+```rust
+let style = RubatoStyle::new(0.5)
+    .slow_ending(false)
+    .melody_lead(Micros(20_000));
+let rubato = improvise_rubato(&piano, style);
+```
+
+- `slow_ending(false)` is for a part of a piece or one that is repeated: it
+  ends at its written time.
+- `melody_lead` is how much earlier the melody comes, whatever the strength,
+  from 0, none, to 30 ms, in a harmony played faster than written
+  (`Track::tempo_factor`) that much less; without it, 16 ms times the
+  strength. `Rubato::apply` finds the melody of each track it plays;
+  `Rubato::at` knows nothing of it.
+
 `cargo run --release -p chiff --example piano_expression -- DIR` renders
-four short pieces with and without it.
+four short pieces without either, with each and with both.
 
 ### Fixtures for mixers
 
@@ -538,50 +750,17 @@ against: `case` (name, length, the track's fade), `layer` (f32 bits),
 `place` (clip, at, skip as a sample or `rising:from:within`, count,
 fade-out, gain and level as f64 bits, glides as `at:over:to-bits`,
 `goes_on` as `clip:from:over`),
-`span` (from, to and the samples). Tontreffer's `NotesMixer` wrote
-them; chiff's reference mixer (tests only) matches them whole and by
-stretches.
+`span` (from, to and the samples). chiff's reference mixer (tests only)
+and the Dart package's match them whole and by stretches.
 
-`crates/chiff/fixtures/planner.txt` holds Tontreffer's guitar strums,
-notes and chords, the Hz and gains of their clips and their mix:
-chiff's plans of the same events, mixed by the formula, match the
-notes and chords up to their release fade; the guitar, whose sound is
-chiff's own, matches in the plan alone. It also holds
-melodies as the app sends them (`SequenceRequest`: phrases of the
-built-in songs, fast and slow, one with chords, and notes after a rest
-and without weights) on the flute, the clarinet and the other melody
-instruments: for each note its layer, by Hz and attack share, and its
-placement: where, how long and how loud it sounds, where it is read
-from and its glides; chiff's plans match them. Its harmonies
-(the app's `TrackRequest`s: a built-in song's block chords on the
-piano, slow and fast, and on the harp, its chord reference on the
-piano, and 12 chords of another, 50 notes, on the piano; two hands
-with a sung line (leading an inner voice once, a lower-hand note sung
-once) on the piano and the guitar, on the piano faster and faded, and
-with the highest or no lead; a line with a chord on the flute and the
-plain tone; the winds' parts of gaps, the flute's at three speeds, and a
-line of a 120 bpm song played at 116, whose rest of 258 620 µs sits just
-under the timed gap of 258 621 µs, and of a song at two speeds, the
-flute's faded) match each clip, by Hz and attack share, each placement
-and the plan's length, and the whole mix bit for bit, each clip rendered as
-long as the app renders it.
-
-`crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0, renders of its
-stops) holds Tontreffer's organ notes alone and melodies at A4 = 440 Hz,
-five registrations, legato and detached, a repeat, rests, the keys F1
-and C7, a meantone table: chiff's plans of the same events, mixed by the
-formula, match the melodies whole and the notes up to their release
-fade, bit for bit. A plan ends with its last sound, the app's melody
-with its last note, so after a detached last note the app's mix is
-longer by silence. Its melodies with weights (late downbeats and repeats
-after them, a metre change, weak beats held short, in each touch) match
-each clip, each placement and the whole mix, bit for bit; so do its
-harmonies (block chords of a built-in song, legato, articulated and
-detached, and its chord reference; two hands with a sung line (leading
-an inner voice once, a lower-hand note sung once) and a metre change in
-each touch and faster; one hand alone), but for two: the block chords,
-legato and articulated, are held for 23 s, where Tontreffer, holding a
-note for 20 s at most, strikes them again.
+`crates/chiff/fixtures/planner.txt` holds tracks and what is planned for
+them: guitar strums, notes and chords with the Hz and gains of their clips;
+melodies and harmonies on the flute, the clarinet and the other melody
+instruments with each clip, by Hz and attack share, and each placement:
+where, how long and how loud it sounds, where it is read from and its
+glides. `crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0) holds the
+organ's: notes, melodies with and without weights in each touch, a meantone
+table, harmonies of one hand and of two.
 
 A melody on the organ without weights or sections, mixed by the formula,
 is level 1's `Run` of the same notes, each step on its key, bit for bit
@@ -641,13 +820,12 @@ Known deviations from the app, kept:
   415 or 480 Hz, say) a rank of the break keys (67, 72, 73, 79, 84) and
   the compass's edges sounds an octave apart, until the app sends the
   key.
-- Outside a harmony, the app renders a note's clip on the piano, the
+- Outside a harmony, the app renders a note's clip on the
   harpsichord and the flute for 1.6 s, on the other instruments for
   1.5 s, a note sounding longer in whole seconds, and reads a note
   sounding into the last 80 ms of it from the clip's coda; the planner
   holds the clip to the note's last sample and renders the coda after
-  it. A piano note of 1.52 to 1.6 s differs so at its end: up to
-  −47 dBFS in a song's chords (measured once, not pinned).
+  it.
 - Outside a harmony, the app renders the plain tone and the clarinet
   for 1.5 s, a note sounding longer in whole seconds; the planner
   renders them for their length, so their notes differ from the app's

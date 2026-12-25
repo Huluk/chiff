@@ -29,9 +29,6 @@ external int chiff_last_error(Pointer<Utf8> buf, int cap);
 @Native<Pointer<ChiffData> Function()>()
 external Pointer<ChiffData> chiff_organ_data();
 
-@Native<Uint32 Function(Pointer<Utf8>)>()
-external int chiff_revision(Pointer<Utf8> kind);
-
 @Native<Void Function(Pointer<ChiffSamples>)>()
 external void chiff_free(Pointer<ChiffSamples> samples);
 
@@ -99,6 +96,13 @@ external int chiff_plan_all(
 @Native<Pointer<Utf8> Function(Pointer<NativePlans>)>()
 external Pointer<Utf8> chiff_plans_json(Pointer<NativePlans> plans);
 
+@Native<Int Function(Pointer<NativePlans>, Size, Pointer<Double>)>()
+external int chiff_plan_loudness(
+  Pointer<NativePlans> plans,
+  int track,
+  Pointer<Double> out,
+);
+
 @Native<Int Function(Pointer<NativePlans>, Size, Size, Pointer<Float>, Size)>()
 external int chiff_render_clip(
   Pointer<NativePlans> plans,
@@ -120,6 +124,30 @@ final class NativeTimeline extends Opaque {}
 /// A play head on a piece (`ChiffMixer` in chiff.h).
 final class NativeMixer extends Opaque {}
 
+/// Where time is stretched (`ChiffRubato` in chiff.h).
+final class NativeRubato extends Opaque {}
+
+@Native<
+  Int Function(
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    Pointer<Pointer<NativeRubato>>,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_rubato_new(
+  Pointer<Utf8> json,
+  Pointer<Utf8> style,
+  Pointer<Pointer<NativeRubato>> out,
+  Pointer<ChiffErrorPlace> place,
+);
+
+@Native<Int64 Function(Pointer<NativeRubato>, Int64)>()
+external int chiff_rubato_at(Pointer<NativeRubato> rubato, int time);
+
+@Native<Void Function(Pointer<NativeRubato>)>()
+external void chiff_rubato_free(Pointer<NativeRubato> rubato);
+
 @Native<
   Int Function(Pointer<Float>, Size, Uint32, Pointer<Pointer<NativeAudio>>)
 >(isLeaf: true)
@@ -127,6 +155,16 @@ external int chiff_audio_new(
   Pointer<Float> samples,
   int len,
   int sampleRate,
+  Pointer<Pointer<NativeAudio>> out,
+);
+
+@Native<
+  Int Function(Pointer<NativePlans>, Size, Size, Pointer<Pointer<NativeAudio>>)
+>()
+external int chiff_render_clip_audio(
+  Pointer<NativePlans> plans,
+  int track,
+  int clip,
   Pointer<Pointer<NativeAudio>> out,
 );
 
@@ -171,11 +209,68 @@ external int chiff_timeline_add_audio(
   double gainDb,
 );
 
+@Native<
+  Int Function(
+    Pointer<NativeTimeline>,
+    Pointer<NativeSession>,
+    Pointer<Utf8>,
+    Pointer<NativeRubato>,
+    Int64,
+    Double,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_timeline_add_track(
+  Pointer<NativeTimeline> timeline,
+  Pointer<NativeSession> session,
+  Pointer<Utf8> json,
+  Pointer<NativeRubato> rubato,
+  int at,
+  double gainDb,
+  Pointer<ChiffErrorPlace> place,
+);
+
+@Native<
+  Int Function(Pointer<NativeTimeline>, Pointer<Pointer<NativeTimeline>>)
+>()
+external int chiff_timeline_sharing(
+  Pointer<NativeTimeline> other,
+  Pointer<Pointer<NativeTimeline>> out,
+);
+
+@Native<Int Function(Pointer<NativeTimeline>, Uint64, Pointer<Bool>)>()
+external int chiff_timeline_render_next(
+  Pointer<NativeTimeline> timeline,
+  int from,
+  Pointer<Bool> rendered,
+);
+
+@Native<Uint64 Function(Pointer<NativeTimeline>, Uint64)>()
+external int chiff_timeline_ready(Pointer<NativeTimeline> timeline, int from);
+
+@Native<Double Function(Pointer<NativeTimeline>)>()
+external double chiff_timeline_estimate(Pointer<NativeTimeline> timeline);
+
+@Native<
+  Bool Function(Pointer<NativeTimeline>, Pointer<Double>, Pointer<Double>)
+>()
+external bool chiff_timeline_measure(
+  Pointer<NativeTimeline> timeline,
+  Pointer<Double> loudest,
+  Pointer<Double> peak,
+);
+
 @Native<Uint64 Function(Pointer<NativeTimeline>)>()
 external int chiff_timeline_samples(Pointer<NativeTimeline> timeline);
 
 @Native<Uint64 Function(Pointer<NativeTimeline>, Int64)>()
 external int chiff_timeline_sample_at(Pointer<NativeTimeline> timeline, int at);
+
+@Native<Int Function(Pointer<NativeTimeline>, Pointer<Float>)>()
+external int chiff_timeline_peak(
+  Pointer<NativeTimeline> timeline,
+  Pointer<Float> peak,
+);
 
 @Native<Void Function(Pointer<NativeTimeline>)>()
 external void chiff_timeline_free(Pointer<NativeTimeline> timeline);

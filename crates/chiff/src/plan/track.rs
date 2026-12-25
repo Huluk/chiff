@@ -41,6 +41,8 @@ pub struct Track {
     pub fade_out_at: Option<Micros>,
     /// How its notes end where they are let go.
     pub note_end: NoteEnd,
+    /// When the sustaining pedal is down, each from and to ([`Track::pedal`]).
+    pub pedal: Vec<(Micros, Micros)>,
 }
 
 impl Track {
@@ -59,6 +61,7 @@ impl Track {
             sections: Vec::new(),
             fade_out_at: None,
             note_end: NoteEnd::Fade,
+            pedal: Vec::new(),
         }
     }
 
@@ -112,6 +115,16 @@ impl Track {
     /// How its notes end: in a fade, or as the instrument lets them go.
     pub fn note_end(self, note_end: NoteEnd) -> Track {
         Track { note_end, ..self }
+    }
+
+    /// When the sustaining pedal is down, each from and to, in any order,
+    /// overlapping ones as one; only the piano has it, elsewhere it changes
+    /// nothing. A note let go while it is down is held to where it comes up,
+    /// at most to the next stroke of its key; one that sounds with it down
+    /// for at least half its time is played so ([`crate::PianoPedal`]). Of
+    /// two spans that touch, the pedal comes up between them.
+    pub fn pedal(self, pedal: Vec<(Micros, Micros)>) -> Track {
+        Track { pedal, ..self }
     }
 }
 
@@ -199,7 +212,8 @@ pub enum Lead {
 /// Which hand of a keyboard player a note of [`Style::Harmony`] is
 /// played by: each hand's chords are levelled apart, so that a melody
 /// keeps its level over a chord of the other; a pitch both strike at once
-/// sounds once. Other styles ignore it.
+/// sounds once. Other styles ignore it. [`crate::split_hands`] guesses it
+/// for a track that does not say.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Hand {

@@ -20,8 +20,9 @@
 //!
 //! - One sound at a time: a [`Sound`] (a [`Note`], [`Run`], [`Chord`] or
 //!   [`Hit`]) given to [`Renderer::render`].
-//! - Whole tracks: a [`Session`] plans a [`Track`] into clips and
-//!   placements ([`Plan`]), which a [`Timeline`] mixes block by block.
+//! - Whole tracks: a [`Timeline`] renders [`Track`]s while it plays
+//!   ([`Part::track`]) and mixes them block by block, each planned under a
+//!   [`Session`] into clips and placements ([`Plan`]).
 //! - The [`Organ`] needs the data of the package `chiff-organ`, passed to
 //!   [`Renderer::with_data`].
 //!
@@ -51,14 +52,16 @@ mod timeline;
 pub use error::{DataSet, Error};
 pub use instrument::{
     Capability, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, Harpsichord, Instrument, InstrumentKind,
-    Metronome, Organ, OrganStop, OrganStops, OrganTouch, Phone, Piano, PlainTone, Registration,
-    Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet, revision,
+    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Metronome, Organ,
+    OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
+    Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Pitch, Placement, Plan, Session, Skip,
-    Style, Track, TrackChord, TrackFade, TrackHit, TrackNote, Tuning, TuningTable, Variation,
-    improvise_expression,
+    Bars, Clip, ClipId, Event, Figure, Glide, GoesOn, Hand, Lead, NoteEnd, Pitch, Placement, Plan,
+    Rubato, RubatoStyle, Session, Skip, Style, Track, TrackChord, TrackFade, TrackHit, TrackNote,
+    Tuning, TuningTable, Variation, improvise_expression, improvise_left_hand, improvise_rubato,
+    split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.
@@ -71,7 +74,7 @@ pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };
 pub use time::{Micros, NotFinite};
-pub use timeline::{Mixer, Part, Timeline};
+pub use timeline::{Loudness, Mixer, Part, Timeline};
 
 /// Hooks for the tuning recipes of `chiff-tune`: each tuned instrument's
 /// table of constants, the table it ships and a render taking a table.

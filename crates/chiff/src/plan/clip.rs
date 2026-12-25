@@ -5,8 +5,8 @@ use core::fmt::{self, Write};
 use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
-    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, Instrument,
-    InstrumentKind, Organ, revision,
+    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
+    HarpsichordRegistration, Instrument, InstrumentKind, Organ, PianoKind, PianoPedal, revision,
 };
 use crate::instrument::{flute, guitar, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
@@ -110,6 +110,25 @@ impl Clip {
         &self.sound
     }
 
+    /// Whether a longer render of its id starts as it, up to its coda
+    /// (`doc/planner.md`, "Longer renders of an id").
+    pub(crate) fn starts_alike(&self) -> bool {
+        let kind = match &self.sound {
+            Sound::Note(note) if note.hz >= 65.0 => note.instrument.kind(),
+            Sound::Chord(chord) if chord.spread == Spread::Natural => chord.instrument.kind(),
+            _ => return false,
+        };
+        self.part == Part::Whole
+            && matches!(
+                kind,
+                InstrumentKind::Piano
+                    | InstrumentKind::Harpsichord
+                    | InstrumentKind::Harp
+                    | InstrumentKind::Guitar
+                    | InstrumentKind::Flute
+            )
+    }
+
     /// This clip at least `length` long, rendered for that.
     pub(crate) fn lengthened(self, length: Micros) -> Clip {
         let sound = match self.sound {
@@ -169,13 +188,7 @@ impl ClipId {
     /// many samples it was held, a hit's strength, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
-        let instrument = match sound {
-            Sound::Note(note) => &note.instrument,
-            Sound::Release(note) => &note.instrument,
-            Sound::Chord(chord) => &chord.instrument,
-            Sound::Run(run) => &run.instrument,
-            Sound::Hit(hit) => &hit.instrument,
-        };
+        let instrument = sound.instrument();
         let mut id = format!(
             "{ID_FORMAT}-{}-r{}-{sample_rate}",
             name(instrument),
@@ -296,9 +309,29 @@ fn bits(id: &mut String, bits: impl Iterator<Item = u64>) {
 fn name(instrument: &Instrument) -> String {
     match instrument {
         Instrument::PlainTone(_) => "plain_tone".into(),
-        Instrument::Piano(_) => "piano".into(),
-        Instrument::Harp(_) => "harp".into(),
-        Instrument::Harpsichord(_) => "harpsichord".into(),
+        Instrument::Piano(piano) => format!(
+            "piano{}{}",
+            match piano.kind {
+                PianoKind::Grand => "",
+                PianoKind::Upright => "_upright",
+            },
+            match piano.pedal {
+                PianoPedal::Up => "",
+                PianoPedal::Down => "_pedal",
+            }
+        ),
+        Instrument::Harp(harp) => match harp.kind {
+            HarpKind::Concert => "harp",
+            HarpKind::Folk => "harp_folk",
+        }
+        .into(),
+        Instrument::Harpsichord(harpsichord) => {
+            if harpsichord.registration == HarpsichordRegistration::default() {
+                "harpsichord".into()
+            } else {
+                format!("harpsichord_{:02x}", harpsichord.registration.bits())
+            }
+        }
         Instrument::Guitar(guitar) => format!(
             "guitar_{}{}",
             match guitar.kind {
@@ -327,8 +360,6 @@ fn name(instrument: &Instrument) -> String {
             ClarinetSound::Blend => "clarinet",
             ClarinetSound::Only(ClarinetKind::Bass) => "clarinet_bass",
             ClarinetSound::Only(ClarinetKind::BFlat) => "clarinet_b_flat",
-            #[cfg(test)]
-            ClarinetSound::Tontreffer => "clarinet_tontreffer",
         }
         .into(),
         Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),
@@ -363,7 +394,7 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
         Sound::Release(note) => {
             let length = match note.instrument {
                 Instrument::Guitar(_) => guitar::RELEASE,
-                Instrument::Piano(_) => piano::release::length(note.hz),
+                Instrument::Piano(_) => piano::release_length(note.hz),
                 _ => harpsichord::release::length(note.hz),
             };
             return samples_for(length, sample_rate).max(0) as usize;
@@ -385,7 +416,6 @@ pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u3
         | InstrumentKind::Harpsichord
         | InstrumentKind::Guitar => {
             let rate = render_rate(sample_rate);
-            // parity: 12
             samples_for(length, rate) * i64::from(sample_rate / rate)
         }
         InstrumentKind::Flute => {
@@ -412,6 +442,20 @@ pub(crate) fn run_length(run: &Run) -> Micros {
             Step::Rest(length) => length.0,
         })
     }))
+}
+
+/// What the level of `sound` depends on: a note of at least
+/// [`crate::plan::MIN_CLIP`], the release of one, or a chord. A note and its
+/// release have the same.
+pub(crate) fn level_key(sound: &Sound, sample_rate: u32) -> String {
+    match sound {
+        Sound::Release(note) => ClipId::of(&Sound::Note(note.clone()), Part::Whole, sample_rate).0,
+        Sound::Chord(chord) => {
+            let id = ClipId::of(sound, Part::Whole, sample_rate);
+            format!("{id}-l{}", chord.length.0)
+        }
+        _ => ClipId::of(sound, Part::Whole, sample_rate).0,
+    }
 }
 
 impl Renderer {

@@ -120,7 +120,7 @@ follows a harpsichord's, a piano's or a guitar's note let go is a sound of its o
 | Plain tone | ends at the length: a 20 ms raised-cosine fade within it |
 | Harp | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
 | Guitar | ends at the length (one sample short where the count at half the rate is odd): the strings damped 160 ms before it, the body ringing out |
-| Piano | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
+| Piano | ends at the length (one sample short where the count at half the rate is odd): the dampers fall 160 ms before it; keys above D♯6 fade over those |
 | Harpsichord | ends at the length (one sample short where the count at half the rate is odd): 80 ms fade within it |
 | Clarinet | ends at the length: 60 ms fade within it, its breath too |
 | Organ | ends at the length: the pipes' 60 ms release within it |
@@ -179,9 +179,8 @@ of a type defined in `chiff`, which the caller hands to the renderer
 through `Data` (`Renderer::with_data`). Asking for a sound whose data
 is missing is [`MissingData`](errors.md#missingdata). `chiff` never
 depends on a data package; the licence boundary is the package's folder
-(`chiff-organ/data/` and its reference renders in
-`chiff-organ/tests/fixtures.txt` and `planner.txt` are CC BY-SA
-4.0).
+(`chiff-organ/data/`, and `chiff-organ/tests/planner.txt` made with it,
+are CC BY-SA 4.0).
 
 ## API conventions
 
