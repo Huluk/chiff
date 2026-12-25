@@ -2,25 +2,48 @@
 //! ones.
 
 use crate::math;
-use crate::random::Random;
 use crate::synth::body::Soundboard;
 use crate::synth::filters::{Angle, Biquad, resonator, response_on};
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 
 use super::kinds::Mode;
 
-/// How many modes are spread evenly over the logarithm of the frequency
-/// from [`SPREAD_FROM`] to [`SPREAD_TO`] Hz, each somewhere in its share of
-/// it.
-const SPREAD: u32 = 28;
-const SPREAD_FROM: f64 = 450.0;
-const SPREAD_TO: f64 = 7000.0;
+/// The spread modes, in Hz and what each adds to the direct sound at its peak,
+/// as a share of it: drawn once, one in each 28th of the octaves from 450 to
+/// 7000 Hz, 0.25 to 0.5 of either sign. The guitars are fitted with them.
+const SPREAD: &[(f64, f64)] = &[
+    (474.4, 0.346),
+    (504.8, -0.267),
+    (557.1, -0.464),
+    (648.2, 0.472),
+    (674.6, -0.488),
+    (799.0, 0.374),
+    (861.4, -0.270),
+    (970.8, 0.422),
+    (999.0, 0.387),
+    (1188.2, 0.363),
+    (1199.8, 0.288),
+    (1436.8, 0.369),
+    (1526.5, 0.307),
+    (1639.8, -0.499),
+    (1894.1, 0.308),
+    (2011.3, -0.452),
+    (2293.2, -0.489),
+    (2585.4, -0.422),
+    (2853.4, 0.434),
+    (3116.5, -0.459),
+    (3289.3, 0.276),
+    (3683.8, 0.281),
+    (3944.6, -0.465),
+    (4310.4, -0.333),
+    (5059.4, 0.362),
+    (5654.9, 0.420),
+    (6106.7, 0.437),
+    (6644.6, 0.463),
+];
 
 /// Their quality: Richardson gives 20 to 60 for classical guitars.
 const SPREAD_Q: f64 = 35.0;
-
-/// The most a spread mode adds to the direct sound, as a share of it.
-const SPREAD_GAIN: f64 = 0.5;
 
 pub(super) struct Body {
     rate: u32,
@@ -38,16 +61,12 @@ impl Body {
             .map(|m| resonator(m.hz, m.hz / m.q, rate, Some(m.gain)))
             .collect();
         let low = resonators.len();
-        let mut random = Random::new(11);
-        for j in 0..SPREAD {
-            let place = (f64::from(j) + random.next_double()) / f64::from(SPREAD);
-            let hz = SPREAD_FROM * math::pow(SPREAD_TO / SPREAD_FROM, place);
-            let size = SPREAD_GAIN * (0.5 + 0.5 * random.next_double());
-            let peak = if random.next_bool() { size } else { -size };
-            if hz < below {
-                resonators.push(resonator(hz, hz / SPREAD_Q, rate, Some(peak)));
-            }
-        }
+        resonators.extend(
+            SPREAD
+                .iter()
+                .filter(|&&(hz, _)| hz < below)
+                .map(|&(hz, peak)| resonator(hz, hz / SPREAD_Q, rate, Some(peak))),
+        );
         Body {
             rate,
             board: Soundboard::of(rate, resonators).ending(),

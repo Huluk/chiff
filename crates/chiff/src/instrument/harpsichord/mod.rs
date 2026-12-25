@@ -10,7 +10,6 @@ pub use self::stops::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 
 use self::body::{add_thud, direct, soundboard, swell_in};
 use crate::math;
-use crate::random::Random;
 use crate::renderer::Scratch;
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::body::{Soundboard, loud_of};
@@ -82,7 +81,7 @@ const PARTIALS: u32 = 200;
 /// second. They are rendered at the full `sample_rate` and radiated by the
 /// soundboard without its resonances, which end at 10 kHz. Strings tuned
 /// in unison beat in their first [`BEATING`] partials, see
-/// [`apart_shifts`], and ring as one above, and each string also swings
+/// [`APART_SHIFTS`], and ring as one above, and each string also swings
 /// across the soundboard, see [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
 /// and normalised to [`PEAK`], by the gain returned, with what the tone
 /// starts with. `seed` varies the thud of key and jack.
@@ -131,9 +130,9 @@ impl Strings {
             sample_rate,
             HIGHEST_PARTIAL * f64::from(rate),
         );
-        let shifts = across_shifts();
+        let shifts = ACROSS_SHIFTS;
         let shift = |n: u32| shifts[n as usize - 1];
-        let apart = apart_shifts();
+        let apart = APART_SHIFTS;
         let at = |level: f64| Detuned {
             level,
             ..Detuned::NONE
@@ -319,34 +318,27 @@ const BEATING: usize = 20;
 
 /// Share of the swing of a string's first [`BEATING`] partials across the
 /// soundboard, the rest along it. The bridge holds the string differently
-/// in each direction, so the partials across lie [`across_shifts`] off
+/// in each direction, so the partials across lie [`ACROSS_SHIFTS`] off
 /// and beat slowly with those along, each as deep as its own, as measured.
 const ACROSS: f64 = 1.0 / 3.0;
 
 /// How far in Hz partials across the soundboard lie from those along it:
-/// 0.2 to 0.6 Hz either way, at random.
-fn across_shifts() -> [f64; BEATING] {
-    let mut random = Random::new(2);
-    core::array::from_fn(|_| {
-        let sign = if random.next_bool() { 1.0 } else { -1.0 };
-        sign * (0.2 + 0.4 * random.next_double())
-    })
-}
+/// 0.2 to 0.6 Hz either way, drawn once.
+const ACROSS_SHIFTS: [f64; BEATING] = [
+    -0.592, 0.423, -0.350, -0.520, -0.328, 0.515, -0.448, 0.404, 0.268, -0.529, 0.584, -0.520,
+    0.510, -0.417, -0.582, 0.254, 0.245, -0.292, -0.243, -0.236,
+];
 
 /// How far in Hz each of the first [`BEATING`] partials of the front string
-/// lies from the back one's: 0.1 to 0.5 Hz either way at random, less in the
-/// first two. Recorded, two strings together sound as strong at every
+/// lies from the back one's: 0.1 to 0.5 Hz either way, drawn once, less
+/// in the first two. Recorded, two strings together sound as strong at every
 /// partial as their powers add up to, from the attack on; detuned evenly,
 /// their overtones would all fade out against each other in turn, half a
 /// second into the note, and dull it.
-fn apart_shifts() -> [f64; BEATING] {
-    let mut random = Random::new(3);
-    core::array::from_fn(|k| {
-        let sign = if random.next_bool() { 1.0 } else { -1.0 };
-        let hz = 0.1 + 0.4 * random.next_double();
-        sign * hz * f64::min(1.0, (k + 1) as f64 / 3.0)
-    })
-}
+const APART_SHIFTS: [f64; BEATING] = [
+    -0.054, -0.085, -0.414, -0.469, 0.394, -0.480, 0.448, -0.481, 0.112, 0.448, -0.354, 0.468,
+    0.193, 0.290, 0.251, 0.402, -0.108, 0.461, -0.255, -0.414,
+];
 
 /// By what factor the board radiates a partial at `hz` better than the
 /// soundboard's filters say, up to 4 dB.

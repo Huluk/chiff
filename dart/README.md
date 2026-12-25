@@ -88,7 +88,7 @@ the credit (CC BY-SA 4.0), which `LICENSE` holds and Flutter shows on its
 licence page.
 
 `LICENSE` holds the licences of every crate built into the library
-(chiff's MIT and NOTICE, chiff-organ's CC BY-SA 4.0, and the MIT texts of
+(chiff's MIT, chiff-organ's CC BY-SA 4.0, and the MIT texts of
 serde and the others) and the credits of the values fitted to
 recordings (`CREDITS.md` of the workspace and of chiff-organ) in the
 format Flutter shows on an app's licence page. It also names the crates

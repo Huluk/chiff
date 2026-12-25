@@ -5,7 +5,7 @@ use core::f64::consts::PI;
 
 use crate::math::{self, note_of};
 use crate::pitch::hz_of;
-use crate::random::{Random, seed_of};
+use crate::random::{Random, seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::body::{Burst, Soundboard};
 use crate::synth::curve::{Curve, curve_at};
@@ -516,6 +516,11 @@ pub(super) fn region_of(key: f64) -> f64 {
     }
 }
 
+/// What each key's draws for the others start from: of the seeds 1 to 16, the
+/// one with which the pedal of the grand, down, adds the most at the keys where
+/// it adds least and every note keeps to `chiff-tune verify`.
+const HALOS: i64 = 10;
+
 /// The other strings ringing along with the note at `hz`, all undamped by the
 /// pedal: by region of the keyboard, as their dampers will fall.
 fn halo(kind: &Kind, hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> Vec<Strings> {
@@ -525,7 +530,7 @@ fn halo(kind: &Kind, hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> V
         .clamp(1, HALO.len() - 1);
     let ((k0, a), (k1, b)) = (HALO[below - 1], HALO[below]);
     let under = a + (b - a) * ((key - k0) / (k1 - k0)).clamp(0.0, 1.0);
-    let mut random = Random::new(seed_of(hz));
+    let mut random = Random::new(seed_for(HALOS, seed_of(hz)));
     let mut regions: Vec<(f64, Vec<(f64, Swing)>)> = Vec::new();
     for other in HALO_KEYS {
         let cents = 6.0 * random.next_double() - 3.0;

@@ -11,8 +11,7 @@ void main() {
 /// The licences of the crates of [workspace]'s chiff-c with the organ,
 /// one section per text, each headed by the crates it covers.
 ///
-/// A crate of the workspace brings its `LICENSE*`, `NOTICE` and
-/// `CREDITS` files; any other must allow MIT, whose text it brings
+/// A crate of the workspace brings its `LICENSE*` and `CREDITS` files; any other must allow MIT, whose text it brings
 /// (`LICENSE-MIT`, or `LICENSE` where MIT is its only licence). The
 /// workspace's `CREDITS.md` goes with chiff.
 String licenses(Uri workspace) {
@@ -104,7 +103,7 @@ Iterable<String> _texts(
             .whereType<File>()
             .where(
               (f) => RegExp(
-                r'^(LICENSE|NOTICE|CREDITS)',
+                r'^(LICENSE|CREDITS)',
               ).hasMatch(f.uri.pathSegments.last),
             )
             .toList()

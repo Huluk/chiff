@@ -4,7 +4,7 @@
 use core::f64::consts::PI;
 
 use crate::math;
-use crate::random::{Random, seed_for, seed_of};
+use crate::random::{seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::filters::{
     Angle, Biquad, butterworth, filter_all_in_place, filter_in_place, magnitude_at, resonator,
@@ -14,10 +14,8 @@ use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate_from};
 use crate::synth::white_noise;
 use crate::time::{Micros, samples_for};
 
-/// Soundboard after Bank's parallel second-order filters: up to a given
-/// number of resonators near log-spaced frequencies from [`LOWEST`] Hz
-/// to 10 kHz, with constant quality [`Q`] and peak gains of random sign
-/// up to [`RESONANCE`], next to the direct path. A second-order
+/// Soundboard after Bank's parallel second-order filters: resonators of
+/// constant quality [`Q`] next to the direct path. A second-order
 /// high-pass at [`LOWEST`] Hz, and a low-pass where given, shape the
 /// radiation; below [`LOWEST`] the board hardly radiates, so it has no
 /// resonances there.
@@ -31,26 +29,149 @@ pub(crate) struct Soundboard {
 }
 
 const Q: f64 = 60.0;
-const RESONANCE: f64 = 0.5;
 const LOWEST: f64 = 160.0;
 
+/// The resonances of a soundboard, in Hz and peak gain: drawn once, one in
+/// each 120th of the octaves from [`LOWEST`] Hz to 10 kHz, its gain 0.25 to
+/// 0.5 of either sign. The piano and the harpsichord are fitted with them.
+pub(crate) const RESONANCES: &[(f64, f64)] = &[
+    (161.08, -0.419),
+    (169.37, 0.422),
+    (171.90, 0.492),
+    (181.23, -0.324),
+    (185.33, 0.314),
+    (193.36, 0.421),
+    (199.14, -0.451),
+    (209.33, -0.376),
+    (216.26, 0.500),
+    (224.34, -0.445),
+    (229.16, 0.327),
+    (236.12, 0.291),
+    (244.94, -0.325),
+    (256.61, -0.258),
+    (266.73, 0.320),
+    (273.63, -0.463),
+    (283.36, -0.480),
+    (290.39, 0.261),
+    (304.12, 0.452),
+    (311.58, -0.359),
+    (326.78, -0.283),
+    (337.64, -0.391),
+    (351.54, 0.321),
+    (357.87, 0.295),
+    (371.55, -0.429),
+    (387.16, 0.327),
+    (400.98, 0.381),
+    (410.38, 0.491),
+    (434.12, 0.314),
+    (436.80, 0.269),
+    (460.82, -0.324),
+    (472.38, -0.264),
+    (489.03, -0.296),
+    (500.45, 0.492),
+    (522.76, -0.443),
+    (549.41, -0.307),
+    (555.10, -0.391),
+    (592.18, 0.420),
+    (612.26, -0.291),
+    (633.78, -0.393),
+    (646.65, -0.412),
+    (661.70, 0.429),
+    (684.84, 0.374),
+    (705.64, -0.473),
+    (729.37, 0.477),
+    (761.36, 0.365),
+    (792.11, 0.452),
+    (831.83, -0.317),
+    (861.25, -0.341),
+    (890.27, 0.385),
+    (921.10, 0.354),
+    (950.78, -0.351),
+    (981.09, 0.386),
+    (1014.48, 0.434),
+    (1039.43, 0.476),
+    (1080.01, 0.265),
+    (1128.11, -0.263),
+    (1161.47, -0.485),
+    (1184.54, -0.442),
+    (1229.64, 0.383),
+    (1284.75, 0.427),
+    (1345.47, 0.497),
+    (1401.00, -0.284),
+    (1408.20, -0.289),
+    (1489.09, -0.376),
+    (1521.52, -0.476),
+    (1567.12, -0.327),
+    (1615.49, 0.325),
+    (1704.34, -0.476),
+    (1730.97, -0.432),
+    (1838.92, -0.451),
+    (1873.27, 0.483),
+    (1964.32, -0.378),
+    (2040.35, -0.346),
+    (2098.54, 0.447),
+    (2174.79, 0.285),
+    (2232.63, -0.442),
+    (2322.60, -0.365),
+    (2396.95, -0.428),
+    (2504.51, -0.398),
+    (2586.70, 0.313),
+    (2611.91, 0.357),
+    (2723.65, -0.496),
+    (2858.87, -0.272),
+    (2917.68, -0.286),
+    (3069.62, 0.276),
+    (3172.49, 0.436),
+    (3253.49, 0.280),
+    (3408.31, -0.369),
+    (3458.26, -0.382),
+    (3557.57, 0.253),
+    (3699.37, -0.347),
+    (3832.48, 0.436),
+    (4014.40, 0.474),
+    (4188.56, -0.332),
+    (4259.74, -0.432),
+    (4411.11, 0.269),
+    (4580.84, -0.478),
+    (4822.28, 0.454),
+    (4869.28, 0.349),
+    (5190.83, 0.274),
+    (5321.07, -0.298),
+    (5498.83, -0.306),
+    (5690.28, -0.284),
+    (5839.42, 0.361),
+    (6001.29, 0.316),
+    (6371.86, 0.439),
+    (6537.28, 0.316),
+    (6684.67, -0.275),
+    (6939.38, 0.305),
+    (7198.35, -0.284),
+    (7524.05, -0.299),
+    (7830.84, -0.437),
+    (7925.20, -0.378),
+    (8381.87, 0.407),
+    (8561.78, 0.399),
+    (8956.26, 0.495),
+    (9276.52, -0.452),
+    (9506.12, 0.315),
+    (9952.04, 0.371),
+];
+
 impl Soundboard {
-    /// The board at `sample_rate` with `count` resonators placed, those
-    /// below [`HIGHEST_PARTIAL`] of the rate kept, and a second-order
+    /// The board at `sample_rate` with a resonator for each of `resonances`,
+    /// in Hz and peak gain, those below [`HIGHEST_PARTIAL`] of the rate kept, and a second-order
     /// low-pass at `low_pass` Hz, if given.
-    pub(crate) fn new(sample_rate: u32, count: u32, low_pass: Option<f64>) -> Soundboard {
+    pub(crate) fn new(
+        sample_rate: u32,
+        resonances: &[(f64, f64)],
+        low_pass: Option<f64>,
+    ) -> Soundboard {
         let rate = f64::from(sample_rate);
-        let mut random = Random::new(5);
-        let mut resonators = Vec::new();
-        for j in 0..count {
-            let place = (f64::from(j) + random.next_double()) / f64::from(count);
-            let hz = LOWEST * math::pow(10_000.0 / LOWEST, place);
-            let size = RESONANCE * (0.5 + 0.5 * random.next_double());
-            let peak = size * if random.next_bool() { 1.0 } else { -1.0 };
-            if hz < HIGHEST_PARTIAL * rate {
-                resonators.push(resonator(hz, hz / Q, sample_rate, Some(peak)));
-            }
-        }
+        let resonators = resonances
+            .iter()
+            .filter(|&&(hz, _)| hz < HIGHEST_PARTIAL * rate)
+            .map(|&(hz, peak)| resonator(hz, hz / Q, sample_rate, Some(peak)))
+            .collect();
         let mut filters = vec![butterworth(LOWEST, sample_rate, true)];
         filters.extend(low_pass.map(|hz| butterworth(hz, sample_rate, false)));
         Soundboard {

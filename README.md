@@ -79,8 +79,7 @@ assert_eq!(sound.sample_rate, 48_000);
 
 ## Licence
 
-MIT (see [LICENSE][license]); code ported from the Dart SDK into
-`crates/chiff` is BSD-3-Clause (see [NOTICE][notice]). Data
+MIT (see [LICENSE][license]). Data
 fitted to recordings carries its sources' credits
 ([CREDITS.md][credits]). The organ stops measured on CC BY-SA
 recordings are a separate, optional package, `crates/chiff-organ`,
@@ -102,7 +101,6 @@ The C libraries link chiff and serde and carry their notices (see the
 [testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
-[notice]: https://github.com/Huluk/chiff/blob/main/crates/chiff/NOTICE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md
 [chiff-organ-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-organ/README.md
 [chiff-c-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-c/README.md
