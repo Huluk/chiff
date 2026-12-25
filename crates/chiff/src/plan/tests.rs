@@ -111,7 +111,7 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
         let track = Track::new(
             Instrument::Flute(flute),
             Style::Single,
-            vec![note(69, 0, 100)],
+            vec![note(69, 0, 1000)],
         );
         session().plan(&track).unwrap().clips()[0]
             .id()
@@ -492,6 +492,41 @@ fn fades_the_part_out() {
     assert_eq!(session().plan(&before).unwrap().fade_out().unwrap().from, 0);
 }
 
+/// A note alone on a wind is planned as a melody of that note: tongued
+/// where it is short against its attack, as a phrase starts, and with the
+/// instrument's own attack where it is long or asks for it.
+#[test]
+fn starts_a_wind_note_alone_as_a_phrase() {
+    let winds = [
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+    ];
+    for wind in winds {
+        let planned = |style, length, join| {
+            let event = Event::Note(TrackNote::new(Pitch::Key(72), ms(0), ms(length)).join(join));
+            let plan = session()
+                .plan(&Track::new(wind.clone(), style, vec![event]))
+                .unwrap();
+            let ids: Vec<String> = plan.clips().iter().map(|c| c.id().to_string()).collect();
+            (ids, plan.placements().to_vec())
+        };
+        let natural = Join::Onset(Onset::Natural);
+        for length in [60, 150, 1000] {
+            assert_eq!(
+                planned(Style::Single, length, Join::Auto),
+                planned(Style::Melody, length, Join::Auto),
+                "{length}"
+            );
+        }
+        let (short, _) = planned(Style::Single, 150, Join::Auto);
+        assert!(short.iter().any(|id| id.contains("-start-")), "{short:?}");
+        let (asked, _) = planned(Style::Single, 150, natural);
+        assert!(asked.iter().all(|id| !id.contains("-start-")), "{asked:?}");
+        let (long, _) = planned(Style::Single, 1000, Join::Auto);
+        assert_eq!(long, planned(Style::Single, 1000, natural).0);
+    }
+}
+
 #[test]
 fn fades_by_the_instrument_up_to_the_longest_clip() {
     let placed = |instrument, held| {
@@ -504,7 +539,7 @@ fn fades_by_the_instrument_up_to_the_longest_clip() {
     assert_eq!(placed(tone.clone(), 1000), (48_960, 48_000, 2_400));
     assert_eq!(placed(tone, 100), (5_760, 4_800, 2_400));
     let clarinet = Instrument::Clarinet(Clarinet::default());
-    assert_eq!(placed(clarinet, 100), (8_640, 4_800, 2_400));
+    assert_eq!(placed(clarinet, 1000), (51_840, 48_000, 2_400));
     for held in [59_950, 60_000] {
         assert_eq!(placed(piano(), held), (2_880_000, 2_880_000, 0), "{held}");
     }

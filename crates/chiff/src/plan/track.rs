@@ -163,7 +163,10 @@ pub enum NoteEnd {
 pub enum Style {
     /// One note or chord on its own: one event (none: silence). A chord is
     /// as loud as one note on an instrument with [`crate::Capability::Chord`];
-    /// elsewhere each of its notes is as loud as alone.
+    /// elsewhere each of its notes is as loud as alone. A note alone on the
+    /// flute or the clarinet starts as a phrase of a [`Style::Melody`]
+    /// does: under [`Join::Auto`] tongued where it is short against the
+    /// instrument's attack.
     Single,
     /// One note after another: repeats, overlaps, joins; on every
     /// instrument but percussion in this version

@@ -83,7 +83,8 @@ by where the note stands:
 
 - following another note closely (no rest between, and not slurred):
   0.3 or 0.45 of the flute's own attack time; the clarinet's 0.4;
-- starting a phrase (the first note, or after a rest, however short):
+- starting a phrase (the first note, or after a rest, however short),
+  or alone in a track of `Style::Single`:
   0.3, 0.55 or the whole of the flute's; the clarinet's 0.4, 0.63 or 1.
 
 Of these, it takes the one nearest half the note's length divided by
