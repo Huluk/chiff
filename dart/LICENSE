@@ -123,6 +123,9 @@ Recordings and scores that values in chiff were fitted to.
   go with a melody and follow each other, counted in chiff in the songs of
   the OpenScore Lieder Corpus, Mark Gotham, Peter Jonas and the OpenScore
   volunteers, CC0, <https://github.com/OpenScore/Lieder>.
+- Improvised right hand (`crates/chiff-score/src/right_hand.rs`): how many notes
+  go under one of the melody, and which, fitted in chiff to the songs of the
+  OpenScore Lieder Corpus, as above.
 - Voices of a hymn (`crates/chiff-score/src/voices.rs`): how the bass, the
   tenor and the alto move, fitted in chiff to the hymns of the Open Hymnal
   Project, Brian J. Dumont, public domain, <http://openhymnal.org/>, as

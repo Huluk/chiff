@@ -25,7 +25,7 @@ change in any release
 ```sh
 cargo add chiff
 cargo add chiff-organ   # optional: the organ's stops, data CC BY-SA 4.0
-cargo add chiff-score   # optional: writes a left hand and ornaments
+cargo add chiff-score   # optional: writes both hands' notes and ornaments
 ```
 
 ## Example
@@ -50,7 +50,7 @@ assert_eq!(sound.held, 96_000);
 - `crates/chiff`: the models and the Rust API.
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-score`: writes notes for chiff to play, a left hand
-  under a melody and ornaments, optional ([README][chiff-score-readme]).
+  under a melody, a fuller right hand and ornaments, optional ([README][chiff-score-readme]).
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
   a dynamic library ([C interface][c-interface]).
 - `dart`: the Dart package `chiff`, bindings to the C interface,

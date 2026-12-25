@@ -645,6 +645,45 @@ rhythm are by judgement. In the 13 harp pieces and studies of
 4.0), looked at but not fitted to, the left hand never strikes two notes at once,
 and in 73 of the 91 bars it plays in it starts on its lowest note.
 
+### Right hand
+
+`right_hand(track, &bars, amount, &given)` of the package `chiff-score` makes the
+tune itself fuller, on the piano: under many notes of the melody it adds one or
+two that the same hand strikes with it. It comes before the left hand:
+
+```rust
+let given = Harmony::default();
+let track = right_hand(track, &bars, 0.5, &given);
+let track = left_hand(track, &bars, Figure::Broken, &given);
+```
+
+The melody stays as it is, the highest note and the loudest: the added ones are 9
+dB softer or more, as under any [lead](#tracks-and-styles). They last as long as
+its notes and lie 2 to 12 semitones under them, none below G3. `amount` is how
+many, from 0, none, to 1, two under nearly every note. At a half it is about as
+many as in the songs below.
+
+The key and the chords are given or guessed as for the [left hand](#left-hand).
+Without chords given, the left hand guesses again, from all notes of the right
+one; give both the same chords where they are known.
+
+How many notes and which are fitted to 20 783 notes in 675 songs of the OpenScore
+Lieder Corpus (CC0; see [credits](../CREDITS.md)), those where the piano's right
+hand plays the singer's melody: a third stand alone, four in ten have one note
+under them and the others two or more. They have more on bars and beats, on long
+notes and on repeated ones, and stay with a number for a while. Which notes go
+best is searched for the whole tune: notes of the chord and of the key, thirds
+and sixths first, that move little or along with the melody, without a row of fifths.
+In songs by composers it was not fitted to, given the chord and the notes before,
+the likeliest single note is the composer's in 52 of 100, where the nearest note
+of the chord is in 44; of two notes both are in 53, the nearest in 42. The amounts
+are then fitted to all songs. How much the place of a note and the number before
+it weigh is set by hand, as the likeliest numbers of all otherwise hardly ever
+change.
+
+A track comes back as it is on other instruments, and where it already has a
+lower hand.
+
 ### The piano's pedal
 
 `Track::pedal` says when the sustaining pedal is down, each span from and

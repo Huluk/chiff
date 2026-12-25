@@ -6,6 +6,8 @@ plays the notes it is given; this package makes up the score:
 - a left hand under a melody, in one of six figures, in the key and the chords
   the caller gives or in those it guesses from the melody
   ([left hand](https://github.com/Huluk/chiff/blob/main/doc/planner.md#left-hand));
+- notes under the melody for the hand that plays it, on the piano
+  ([right hand](https://github.com/Huluk/chiff/blob/main/doc/planner.md#right-hand));
 - which notes get an ornament, as signs to print or to play with
   `chiff::play_ornaments`
   ([ornaments](https://github.com/Huluk/chiff/blob/main/doc/planner.md#ornaments)).
@@ -34,8 +36,11 @@ let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5);
 let track = chiff::play_ornaments(track, &signs, Some(key.scale()));
 ```
 
+For a fuller tune on the piano, `right_hand(track, &bars, 0.5, &given)` comes
+before `left_hand`.
+
 It depends on `chiff`, never the other way round. Through C and Dart its
-functions are part of chiff's library
+left hand is part of chiff's library
 ([the score](https://github.com/Huluk/chiff/blob/main/doc/c-interface.md#the-score)).
 
 ## Licence
