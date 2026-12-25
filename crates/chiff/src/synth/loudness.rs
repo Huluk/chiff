@@ -1,6 +1,6 @@
 //! Loudness after ITU-R BS.1770.
 
-use super::filters::{Biquad, filter_in_place, filter_on};
+use super::filters::{Biquad, filter_on};
 use crate::math;
 use crate::signal::{amplitude_db, from_db, peak_of, power_db};
 
@@ -52,16 +52,44 @@ pub(crate) fn loudest_of<T: Copy + Into<f64>>(
     weighted.clear();
     weighted.extend(samples.iter().map(|&s| s.into()));
     for filter in k_weighting(rate) {
-        filter_in_place(filter, weighted);
+        weigh(filter, weighted);
     }
     weighted_loudest(weighted, rate)
+}
+
+/// What a weighting filter rings on with after silence counts as silence
+/// below this: its square is 0.
+const SILENT: f64 = 1e-170;
+
+/// `values` through `filter`, in place, from rest, as
+/// [`super::filters::filter_in_place`], but silent where it has rung out
+/// after three samples of 0. Otherwise it would ring on through a long
+/// silence in numbers so small that a processor takes many times as long
+/// over each. A block's energy is the same: what is left out squares to 0.
+fn weigh(filter: Biquad, values: &mut [f64]) {
+    let Biquad { b0, b1, b2, a1, a2 } = filter;
+    let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0_f64, 0.0_f64);
+    for value in values {
+        let x = *value;
+        let rung_out = x == 0.0 && x1 == 0.0 && x2 == 0.0 && y1.abs() < SILENT && y2.abs() < SILENT;
+        let y = if rung_out {
+            0.0
+        } else {
+            b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        };
+        x2 = x1;
+        x1 = x;
+        y2 = y1;
+        y1 = y;
+        *value = y;
+    }
 }
 
 /// `samples` at `rate`, K-weighted.
 pub(crate) fn weighted(samples: &[f32], rate: u32) -> Vec<f64> {
     let mut weighted: Vec<f64> = samples.iter().map(|&s| s.into()).collect();
     for filter in k_weighting(rate) {
-        filter_in_place(filter, &mut weighted);
+        weigh(filter, &mut weighted);
     }
     weighted
 }
@@ -231,13 +259,47 @@ mod tests {
         (0..count).map(|i| (((i * 7919) % 2001) as f64 - 1000.0) / 1000.0)
     }
 
+    /// A sound, a silence long enough for the filters to ring out in, and
+    /// a sound again: as loud to the bit as with the filters ringing on,
+    /// and silent in between.
+    #[test]
+    fn rings_out_in_a_long_silence() {
+        use crate::synth::filters::filter_in_place;
+        let rate = 48_000;
+        let mut sound: Vec<f64> = rough(30_000).collect();
+        sound.extend(vec![0.0; 600_000]);
+        sound.extend(rough(9_000).map(|x| 0.3 * x));
+        let mut rung_on = sound.clone();
+        let mut rung_out = sound.clone();
+        for filter in k_weighting(rate) {
+            filter_in_place(filter, &mut rung_on);
+            weigh(filter, &mut rung_out);
+        }
+        assert_eq!(rung_on[..60_000], rung_out[..60_000]);
+        assert!(rung_out[500_000..630_000].iter().all(|&x| x == 0.0));
+        assert!(rung_on[500_000..630_000].iter().any(|&x| x != 0.0));
+        let slices = |x: &[f64]| {
+            sliced(x, 4800)
+                .iter()
+                .map(|e| e.to_bits())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(slices(&rung_on), slices(&rung_out));
+        let mut work = Vec::new();
+        let loudest = loudest_of(&sound, rate, &mut work);
+        assert_eq!(
+            loudest.to_bits(),
+            weighted_loudest(&rung_on, rate).to_bits()
+        );
+    }
+
     #[test]
     fn weights_as_expected() {
         let mut checked = 0;
         for line in fields(SYNTH).filter(|line| line[0] == "filtered") {
             let mut x: Vec<f64> = rough(int(line[2]) as usize).collect();
             for filter in k_weighting(int(line[1]) as u32) {
-                filter_in_place(filter, &mut x);
+                weigh(filter, &mut x);
             }
             let case = line[1..3].join(" ");
             assert_eq!(x.len(), line.len() - 3, "{case}");

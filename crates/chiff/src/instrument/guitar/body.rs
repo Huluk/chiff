@@ -50,7 +50,7 @@ impl Body {
         }
         Body {
             rate,
-            board: Soundboard::of(rate, resonators),
+            board: Soundboard::of(rate, resonators).ending(),
             low,
         }
     }
