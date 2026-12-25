@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { before, test } from "node:test";
+
+import {
+  Audio,
+  Rubato,
+  Session,
+  Timeline,
+  hasOrgan,
+  initSync,
+  render,
+  scoreLeftHand,
+} from "../wasm/chiff.js";
+
+const file = (path) => readFileSync(new URL(path, import.meta.url));
+const RATE = 24000;
+const note = (key, start, length = 500000) => ({
+  note: { pitch: { key }, start, length },
+});
+const melody = {
+  instrument: { harp: {} },
+  style: "melody",
+  events: [note(72, 0), note(76, 500000), note(79, 1000000, 1000000)],
+};
+
+before(() => initSync({ module: file("../wasm/chiff_bg.wasm") }));
+
+const rendered = (timeline) => {
+  while (timeline.renderNext(0));
+  const samples = new Float32Array(timeline.samples);
+  assert.equal(timeline.mixer().fill(samples), samples.length);
+  return samples;
+};
+
+test("renders a sound given as an object or as text", () => {
+  const request = {
+    note: { instrument: { piano: {} }, hz: 440, length: 250000 },
+  };
+  const { samples, held } = render(request, 48000);
+  assert.equal(held, 12000);
+  assert.ok(samples.length > held);
+  assert.ok(samples.some((sample) => Math.abs(sample) > 0.05));
+  assert.deepEqual(render(JSON.stringify(request), 48000).samples, samples);
+});
+
+test("says what it refuses, and where", () => {
+  const refuses = (call, expected) =>
+    assert.throws(call, (error) => {
+      assert.ok(error instanceof Error);
+      const { name, code, track, event } = error;
+      assert.deepEqual({ name, code, track, event }, {
+        name: "ChiffError",
+        track: undefined,
+        event: undefined,
+        ...expected,
+      });
+      return true;
+    });
+  const flute = { instrument: { flute: {} }, hz: -1, length: 1000 };
+  refuses(() => render({ note: flute }, 48000), { code: "invalid_pitch" });
+  refuses(() => render({ note: flute }, 1), { code: "invalid_sample_rate" });
+  refuses(() => render({}, 48000), { code: "bad_json" });
+  refuses(() => render(undefined, 48000), { code: "bad_json" });
+  const session = new Session({ sample_rate: RATE });
+  const wrong = { ...melody, events: [note(72, 0), note(300, 500000)] };
+  refuses(() => session.plan([melody, wrong]), {
+    code: "invalid_key",
+    track: 1,
+    event: 1,
+  });
+  const late = { ...melody, events: [note(72, -5)] };
+  refuses(() => session.plan([melody, late]), {
+    code: "invalid_start",
+    track: 1,
+    event: 0,
+  });
+  const plans = session.plan([melody]);
+  refuses(() => plans.renderClip(1, 0), { code: "invalid_index" });
+  refuses(() => plans.renderClip(0, 99), { code: "invalid_index" });
+  const timeline = new Timeline(RATE);
+  refuses(() => timeline.addTrack(session, melody, NaN), {
+    code: "invalid_start",
+  });
+});
+
+test("plans the piece of the C interface's tests and renders its clips", () => {
+  const piece = JSON.parse(file("../../crates/chiff-c/fixtures/piece.json"));
+  const plans = new Session(piece.session).plan(piece.tracks);
+  const json = plans.toJSON();
+  assert.equal(json.length, piece.tracks.length);
+  json.forEach(({ clips, loudness }, track) => {
+    assert.equal(plans.loudness(track), loudness ?? -Infinity);
+    clips.forEach(({ samples }, clip) =>
+      assert.equal(plans.renderClip(track, clip).length, samples),
+    );
+  });
+});
+
+test("mixes a timeline the same from any start", () => {
+  const session = new Session({ sample_rate: RATE });
+  const timeline = new Timeline(RATE);
+  timeline.addTrack(session, melody);
+  const click = new Audio(new Float32Array(100).fill(0.25), RATE);
+  timeline.addAudio(click, 500000, -6);
+  timeline.addAudio(click, 1500000);
+  assert.equal(timeline.ready(0), 0);
+  assert.equal(timeline.measure(), undefined);
+  const whole = rendered(timeline);
+  assert.equal(timeline.ready(0), timeline.samples);
+  const { loudest, peak } = timeline.measure();
+  assert.ok(Math.abs(loudest - timeline.estimate()) < 3);
+  assert.ok(peak <= -1 + 1e-6);
+  const mixer = timeline.mixer();
+  const start = timeline.sampleAt(700000);
+  assert.equal(start, 0.7 * RATE);
+  mixer.seek(start);
+  const block = new Float32Array(1000);
+  assert.equal(mixer.fill(block), 1000);
+  assert.equal(mixer.position, start + 1000);
+  assert.deepEqual(block, whole.slice(start, start + 1000));
+
+  const again = Timeline.sharing(timeline);
+  again.addTrack(session, melody);
+  assert.equal(again.renderNext(0), false);
+});
+
+test("plays tracks in a rubato", () => {
+  const session = new Session({ sample_rate: RATE });
+  const rubato = new Rubato(melody, { strength: 1 });
+  const timeline = new Timeline(RATE);
+  timeline.addTrackInRubato(session, melody, rubato);
+  timeline.addTrackInRubato(session, melody, rubato);
+  const straight = new Timeline(RATE);
+  straight.addTrack(session, melody);
+  assert.notEqual(timeline.samples, straight.samples);
+  assert.equal(rubato.at(0), 0);
+});
+
+test("writes a left hand that can be added to the track", () => {
+  const hand = scoreLeftHand(melody, { bars: [0, 2000000], beats: 4 });
+  assert.ok(hand.length > 0);
+  const both = {
+    ...melody,
+    style: { harmony: { lead: "highest" } },
+    events: [...melody.events, ...hand],
+  };
+  new Session({ sample_rate: RATE }).plan([both]);
+});
+
+test("plays the organ only where it is built in", () => {
+  const organ = {
+    note: { instrument: { organ: {} }, hz: 440, length: 100000 },
+  };
+  if (hasOrgan()) assert.ok(render(organ, RATE).samples.length > 0);
+  else assert.throws(() => render(organ, RATE), { code: "missing_data" });
+});

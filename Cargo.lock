@@ -112,6 +112,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chiff-wasm"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-json",
+ "chiff-organ",
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "claxon"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

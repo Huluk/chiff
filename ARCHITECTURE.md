@@ -14,6 +14,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
 | `crates/chiff-json` | what the interfaces to other languages share: requests read from JSON, plans written as JSON, error codes; never published | MIT ([README](crates/chiff-json/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
+| `crates/chiff-wasm` | the JavaScript interface: the Rust API as WebAssembly, by wasm-bindgen; never published | MIT ([README](crates/chiff-wasm/README.md)) |
+| `js` | the JavaScript package `chiff`: chiff-wasm, and a player with a worker that renders and an AudioWorklet that plays | MIT ([README](js/README.md)) |
 | `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
@@ -118,6 +120,15 @@ feature `tuning`: off by default, unstable and outside semver.
 - `src/score.rs`: notes written by `chiff-score`, `chiff_score_…`; apart
   from the rest, so that they can become a library of their own.
 - `include/chiff.h`: the header, written by hand.
+
+## Modules of `js`
+
+`js/src/`, beside `js/wasm`, which `js/build.sh` writes:
+
+- `player.js`: `ChiffPlayer`, on the page: it tells the other two what to do.
+- `worker.js`: plans a piece, renders it ahead of what is played and sends it
+  in chunks.
+- `worklet.js`: plays the chunks on the audio thread.
 
 ## Modules of `chiff-tune`
 

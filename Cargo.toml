@@ -6,6 +6,7 @@ members = [
     "crates/chiff-score",
     "crates/chiff-json",
     "crates/chiff-c",
+    "crates/chiff-wasm",
     "crates/chiff-check",
     "crates/chiff-tune",
     "tuning/clarinet",

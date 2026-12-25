@@ -1,0 +1,27 @@
+{
+  "name": "chiff",
+  "version": "0.1.0",
+  "private": true,
+  "description": "chiff's instrument and voice synthesis in the browser",
+  "license": "MIT",
+  "repository": "https://github.com/Huluk/chiff",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "wasm"
+  ],
+  "scripts": {
+    "build": "./build.sh",
+    "test": "tsc --noEmit --strict --noUncheckedIndexedAccess --target es2022 --lib es2022,esnext.disposable,dom --module nodenext test/types.ts && node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0",
+    "typescript": "^5.0.0"
+  }
+}
