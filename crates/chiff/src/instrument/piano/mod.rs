@@ -8,6 +8,8 @@ mod case;
 mod kinds;
 mod strings;
 mod tables;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 mod upright;
 
 use crate::instrument::{Piano, PianoPedal};
@@ -54,7 +56,7 @@ pub(crate) struct Key<'a> {
 }
 
 impl Key<'_> {
-    fn struck(&self, rate: u32) -> Struck {
+    fn struck(&self, rate: u32) -> Struck<'static> {
         let pedal = self.piano.pedal == PianoPedal::Down;
         Struck::new(
             kinds::kind(self.piano.kind),
@@ -67,11 +69,7 @@ impl Key<'_> {
     }
 
     fn fade(&self) -> Micros {
-        if strings::has_damper(self.hz) {
-            FADE
-        } else {
-            END
-        }
+        fade(self.hz)
     }
 
     /// Appends the note, `length` long, to `out` at `rate`; returns how many
@@ -83,20 +81,7 @@ impl Key<'_> {
         scratch: &mut Scratch,
         out: &mut Vec<f32>,
     ) -> usize {
-        let start = out.len();
-        let (mut sound, begun) = self.struck(rate).sound(length, END);
-        finish_tone(&mut sound, rate, self.fade(), PEAK, out);
-        scratch.level = Some(Level {
-            to_peak: peak_gain(&sound, PEAK),
-            to_loudness: with_dying_loudness(
-                &mut out[start..],
-                Micros(0),
-                rate,
-                &mut scratch.values,
-            ),
-            start: Some(begun),
-        });
-        out.len() - start
+        render(&self.struck(rate), self.fade(), length, rate, scratch, out)
     }
 
     /// Appends what sounds of the note from `held` on, its key, and the pedal
@@ -121,6 +106,31 @@ impl Key<'_> {
         level.finish(&sound, samples_for(fade, rate) as usize, out);
         count
     }
+}
+
+/// How long the end of a note at `hz` fades.
+fn fade(hz: f64) -> Micros {
+    if strings::has_damper(hz) { FADE } else { END }
+}
+
+/// [`Key::render`] of the strings `struck`.
+fn render(
+    struck: &Struck<'_>,
+    fade: Micros,
+    length: Micros,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let start = out.len();
+    let (mut sound, begun) = struck.sound(length, END);
+    finish_tone(&mut sound, rate, fade, PEAK, out);
+    scratch.level = Some(Level {
+        to_peak: peak_gain(&sound, PEAK),
+        to_loudness: with_dying_loudness(&mut out[start..], Micros(0), rate, &mut scratch.values),
+        start: Some(begun),
+    });
+    out.len() - start
 }
 
 #[cfg(test)]

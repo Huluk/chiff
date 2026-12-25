@@ -10,7 +10,7 @@ use chiff_tune::recipe::{self, Context, Corpus, Recipe};
 use std::path::Path;
 use std::process::ExitCode;
 use tune_piano::notes::{self, Layers};
-use tune_piano::{Measured, STRINGS, Tuned};
+use tune_piano::{Ear, Measured, STRINGS, Tuned};
 
 /// Which layers of each upright are taken as chiff's emphasis −1, 0 and 1.
 const UPRIGHTS: &Layers = &[
@@ -77,7 +77,8 @@ impl Recipe for UprightRecipe {
         Ok(data.fitted(Tuned {
             notes: notes::fields(held.into_iter(), UPRIGHTS),
             release: Released::of(releases, REGIONS, |_| true)?,
-            gentle: 1.0,
+            ear: Ear::NONE,
+            tables: Vec::new(),
         }))
     }
 
@@ -85,12 +86,13 @@ impl Recipe for UprightRecipe {
     fn shipped(&self) -> Tuned {
         let mut own = notes::all_of_chiff(&upright()).expect("chiff's own notes measure");
         // None of the recordings has the pedal down.
-        own.retain(|(_, pedal)| !pedal);
+        own.retain(|held| !held.pedal);
         Tuned {
             notes: notes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF),
             release: Released::of_chiff(&Instrument::Piano(upright()), REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
-            gentle: 1.0,
+            ear: Ear::NONE,
+            tables: Vec::new(),
         }
     }
 

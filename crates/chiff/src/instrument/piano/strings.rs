@@ -29,7 +29,7 @@ const INAUDIBLE: f64 = 90.0;
 /// lacks its 8th, 17th and 25th partial. The gap is not complete, as if the
 /// hammer struck over [`WIDTH`] of that either way; towards the treble the
 /// levels hold it already.
-const STRIKE: f64 = 0.119;
+pub(super) const STRIKE: f64 = 0.119;
 const WIDTH: f64 = 0.1;
 
 /// Seconds in which the damped strings fall by 1/e: the medians by region
@@ -158,8 +158,8 @@ struct Strings {
 }
 
 /// A note's strings, struck at sample 0, on the soundboard.
-pub(super) struct Struck {
-    kind: &'static Kind,
+pub(super) struct Struck<'a> {
+    kind: &'a Kind<'a>,
     hz: f64,
     emphasis: f64,
     seed: u64,
@@ -169,15 +169,15 @@ pub(super) struct Struck {
     strings: Vec<Strings>,
 }
 
-impl Struck {
+impl<'a> Struck<'a> {
     pub(super) fn new(
-        kind: &'static Kind,
+        kind: &'a Kind<'a>,
         hz: f64,
         emphasis: f64,
         pedal: bool,
         seed: u64,
         sample_rate: u32,
-    ) -> Struck {
+    ) -> Struck<'a> {
         let rate = render_rate(sample_rate);
         let board = soundboard(rate);
         let contact = contact(hz, emphasis);

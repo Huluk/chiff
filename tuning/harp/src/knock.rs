@@ -26,13 +26,13 @@ const LATER: f64 = 0.12;
 const CLEAR: f64 = 2.5;
 const REACH: usize = 10;
 
-/// What sounds between a note's partials, at each Hz below [`TOP`], in dB of
+/// What sounds between a note's partials, at each Hz below `TOP`, in dB of
 /// the note's first 0.3 s; none near a partial.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Between {
     /// From the pluck on.
     pub first: Vec<Option<f64>>,
-    /// From [`LATER`] on.
+    /// From `LATER` on.
     pub later: Vec<Option<f64>>,
 }
 

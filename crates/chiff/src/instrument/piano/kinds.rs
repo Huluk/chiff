@@ -11,15 +11,15 @@ use super::tables::{self, Table};
 use super::upright;
 
 /// A kind of piano.
-pub(super) struct Kind {
+pub(super) struct Kind<'a> {
     /// How its partials start and fall, see [`tables`].
-    pub(super) level: &'static Table,
-    pub(super) fast: &'static Table,
-    pub(super) slow: &'static Table,
-    pub(super) rest: &'static Table,
+    pub(super) level: &'a Table,
+    pub(super) fast: &'a Table,
+    pub(super) slow: &'a Table,
+    pub(super) rest: &'a Table,
     /// What an emphasis of 1 and of -1 add to its partials.
-    pub(super) strong: &'static Table,
-    pub(super) gentle: &'static Table,
+    pub(super) strong: &'a Table,
+    pub(super) gentle: &'a Table,
     /// How many times as far as [`Kind::gentle`] and [`Kind::strong`].
     pub(super) farther: f64,
     pub(super) harder: f64,
@@ -58,14 +58,14 @@ impl Stiffness {
     }
 }
 
-pub(super) fn kind(of: PianoKind) -> &'static Kind {
+pub(super) fn kind(of: PianoKind) -> &'static Kind<'static> {
     match of {
         PianoKind::Grand => &GRAND,
         PianoKind::Upright => &UPRIGHT,
     }
 }
 
-const GRAND: Kind = Kind {
+pub(super) const GRAND: Kind<'static> = Kind {
     level: &tables::LEVEL,
     fast: &tables::FAST,
     slow: &tables::SLOW,
@@ -103,7 +103,7 @@ const GRAND: Kind = Kind {
     case: None,
 };
 
-const UPRIGHT: Kind = Kind {
+const UPRIGHT: Kind<'static> = Kind {
     level: &upright::LEVEL,
     fast: &upright::FAST,
     slow: &upright::SLOW,

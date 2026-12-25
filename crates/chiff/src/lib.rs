@@ -88,6 +88,13 @@ pub mod tuning {
     pub mod harp {
         pub use crate::instrument::harp::tuning::{constants, times, without_first_fall};
     }
+
+    /// The grand piano's tables.
+    pub mod piano {
+        pub use crate::instrument::piano::tuning::{
+            KEYS, NUMBERS, STRIKE, Table, Tables, note, tables,
+        };
+    }
 }
 
 /// The mix of samples `from..to` by the formula of [`Plan`], the reference
