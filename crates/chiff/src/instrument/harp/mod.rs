@@ -84,7 +84,6 @@ pub(crate) fn render_chord(
         .into_iter()
         .map(|i| {
             let gain = match &chord.accent {
-                // parity: 13
                 Some(accent) if hz[i] == hz[accent.index] => from_db(accent.boost_db),
                 _ => 1.0,
             };
@@ -100,7 +99,6 @@ pub(crate) fn render_chord(
 /// each early or late by [`ROLL_UNEVENNESS`] at its place in the roll.
 /// Falling, the highest string takes the first place.
 pub(crate) fn natural_offsets(hz: &[f64], direction: Direction) -> Vec<Micros> {
-    // parity: 11
     let count = hz.len();
     let at = |place: usize| {
         let uneven = ROLL_UNEVENNESS[place % ROLL_UNEVENNESS.len()];

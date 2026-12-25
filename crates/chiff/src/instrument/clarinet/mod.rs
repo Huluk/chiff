@@ -401,7 +401,6 @@ pub(crate) fn render_note(
         envelopes: Some(envelopes),
         breath: Some(Breath::Formant(breath_at(hz, kind))),
         seed,
-        // parity: 60
         reference: start_only.then_some(START_REFERENCE),
         at_note_loudness: start_only,
         start_only,
@@ -409,7 +408,6 @@ pub(crate) fn render_note(
     };
     synthesize_tone(&tone, &mut scratch.values, out);
     if !start_only {
-        // parity: 60
         with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     }
     out.len() - start

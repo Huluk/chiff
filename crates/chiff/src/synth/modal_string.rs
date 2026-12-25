@@ -101,7 +101,6 @@ impl ModalString<'_> {
             modes.shape[k] = shape;
             let voiced = 1.0 / math::sqrt(1.0 + math::pow(f / self.corner, self.softening / 3.0));
             let sign = if number % 2 == 1 { -1.0 } else { 1.0 };
-            // parity: 7
             modes.bridge[k] = sign * detuned.level * voiced * TENSION * n;
             modes.bridge[k] *= PI / self.length;
         }
@@ -112,7 +111,6 @@ impl ModalString<'_> {
 /// The frequency of partial n of a string sounding at `frequency` with
 /// `inharmonicity` b, tuned `cents` off.
 fn partials(frequency: f64, b: f64, cents: f64) -> impl Fn(f64) -> f64 {
-    // parity: 7
     let tuned = frequency * math::pow(2.0, cents / 1200.0) / math::sqrt(1.0 + b);
     move |n: f64| n * tuned * math::sqrt(1.0 + b * n * n)
 }
@@ -231,7 +229,6 @@ const STEPS: usize = (COARSE + FINE) as usize;
 /// `heard` power as radiated: the period at which the partials correlate
 /// best, averaged over the time the pitch is judged. Periods within 2 %
 /// are searched in steps of 0.1 %, then of 0.01 % around the best.
-// parity: 7
 pub(crate) fn sharpness_cents(strings: &[Modes], heard: &[f64], sample_rate: u32) -> f64 {
     let first = &strings[0];
     let rate = f64::from(sample_rate);
@@ -378,7 +375,6 @@ impl Body {
 /// − `a2` y₂, weighted by `w`, each driven by `input` `delay` samples
 /// late. Eight run side by side; each four are summed before they are
 /// added.
-// parity: 7
 pub(crate) fn resonate(
     input: &[f64],
     out: &mut [f64],

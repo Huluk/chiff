@@ -156,7 +156,6 @@ impl TuningTable {
 /// `a4_hz`, as Tontreffer's `midiToHz(midi + cents / 100)`.
 pub(crate) fn key_hz(key: u8, cents: f64, a4_hz: f64) -> f64 {
     let midi = f64::from(key) + cents / 100.0;
-    // parity: 7
     a4_hz * math::pow(2.0, (midi - 69.0) / 12.0)
 }
 

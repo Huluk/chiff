@@ -12,7 +12,6 @@ pub(crate) fn amplitude_db(amplitude: f64) -> f64 {
     if amplitude == 0.0 {
         f64::NEG_INFINITY
     } else {
-        // parity: 7
         20.0 * math::ln(amplitude) / core::f64::consts::LN_10
     }
 }
@@ -23,7 +22,6 @@ pub(crate) fn power_db(power: f64) -> f64 {
     if p <= 0.0 {
         f64::NEG_INFINITY
     } else {
-        // parity: 7
         10.0 * math::ln(p) / core::f64::consts::LN_10
     }
 }

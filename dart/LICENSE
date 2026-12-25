@@ -182,9 +182,6 @@ chiff contains code ported from the Dart SDK:
   the Dart project authors.
 - in src/random.rs, the shuffle, from sdk/lib/collection/list.dart
   (ListBase.shuffle): Copyright (c) 2013, the Dart project authors.
-- in src/math.rs, pow on doubles, from Dart SDK 3.14.3,
-  runtime/vm/compiler/backend/il_arm64.cc (InvokeDoublePow):
-  Copyright (c) 2014, the Dart project authors.
 
 Binary distributions of chiff, such as the libraries built by chiff-c, must
 reproduce this notice. The Dart SDK's licence:

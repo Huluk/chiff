@@ -53,18 +53,15 @@ impl Take {
                 deeper: 0.0,
             };
         }
-        // parity: 102
         let mut random = Random::new(seed);
         let late = Micros(within(&mut random, 0.0, Take::LATEST.0 as f64).round() as i64);
         let (low, high) = Take::RATES;
         let rate = within(&mut random, low, high);
         let (middle, half) = ((low + high) / 2.0, (high - low) / 2.0);
-        // Tontreffer draws a vibrato start here that it does not use.
         let deeper = within(&mut random, -1.0, 1.0);
         let detune = within(&mut random, -1.0, 1.0);
         Take {
             late,
-            // parity: 7
             faster: Take::RATE_SPREAD * (rate - middle) / half,
             detune,
             swing_from: random.next_double(),
@@ -129,7 +126,6 @@ pub(super) const BUDGET: f64 = 2.0;
 /// [`SHORTEST`]; a note judged over less than [`JUDGED`] gets a smaller
 /// approach within [`BUDGET`], not a shorter one.
 pub(super) fn onset_for(hz: f64, note: Micros, seed: i64, share: f64) -> Onset {
-    // parity: 102
     let mut random = Random::new(seed_for(53, seed_for(seed_of(hz), seed)));
     let size = within(&mut random, CENTS.0, CENTS.1);
     let glide = Micros(within(&mut random, GLIDES.0, GLIDES.1).round() as i64);
