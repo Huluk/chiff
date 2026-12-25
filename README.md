@@ -25,7 +25,7 @@ change in any release
 ```sh
 cargo add chiff
 cargo add chiff-organ   # optional: the organ's stops, data CC BY-SA 4.0
-cargo add chiff-score   # optional: writes a left hand and ornaments
+cargo add chiff-score   # optional: writes both hands' notes and ornaments
 ```
 
 ## Example
@@ -50,7 +50,7 @@ assert_eq!(sound.held, 96_000);
 - `crates/chiff`: the models and the Rust API.
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-score`: writes notes for chiff to play, a left hand
-  under a melody and ornaments, optional ([README][chiff-score-readme]).
+  under a melody, a fuller right hand and ornaments, optional ([README][chiff-score-readme]).
 - `crates/chiff-json`: the JSON requests and error codes that the
   interfaces to other languages share, never published
   ([README](crates/chiff-json/README.md)).
@@ -92,7 +92,8 @@ assert_eq!(sound.held, 96_000);
 
 MIT (see [LICENSE][license]). Data
 fitted to recordings carries its sources' credits
-([CREDITS.md][credits]). The organ stops measured on CC BY-SA
+([CREDITS.md][credits], and for the notes `chiff-score` writes
+[its own][score-credits]). The organ stops measured on CC BY-SA
 recordings are a separate, optional package, `crates/chiff-organ`,
 under its own licence (see its [README][chiff-organ-readme]).
 The C libraries link chiff and serde and carry their notices (see the
@@ -113,6 +114,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md
+[score-credits]: https://github.com/Huluk/chiff/blob/main/crates/chiff-score/CREDITS.md
 [chiff-organ-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-organ/README.md
 [chiff-score-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-score/README.md
 [chiff-c-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-c/README.md

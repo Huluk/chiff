@@ -11,7 +11,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 |---|---|---|
 | `crates/chiff` | the models and the level-1 API | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
-| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
+| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, a fuller right hand, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
 | `crates/chiff-json` | what the interfaces to other languages share: requests read from JSON, plans written as JSON, error codes; never published | MIT ([README](crates/chiff-json/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `crates/chiff-wasm` | the JavaScript interface: the Rust API as WebAssembly, by wasm-bindgen; never published | MIT ([README](crates/chiff-wasm/README.md)) |
@@ -94,9 +94,10 @@ feature `tuning`: off by default, unstable and outside semver.
 - `left_hand.rs`: a left hand under a melody: its chords, given or guessed,
   and the figures that play them; `voices.rs`: a hymn's lower voices;
   `bass.rs`: a bass that moves.
+- `right_hand.rs`: notes under the melody, in the hand that plays it.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played
   is chiff's (`plan/ornaments.rs`); `random.rs`: the seeded draw.
-- `bars.rs`: the bars both write in.
+- `bars.rs`: the bars all write in.
 
 ## Modules of `chiff-json`
 

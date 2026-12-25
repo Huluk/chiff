@@ -569,16 +569,17 @@ let given = Harmony::default().key(Key::new(2, Mode::Dorian)).chords(vec![
   track comes back as it is.
 
 What is not given is guessed. The key and the chords are the likeliest of a
-hidden Markov model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and of vi) and
-seven in minor (i, III, iv, V7, VI, VII7, ii°): how well the notes sung fit
-each chord, and how often one follows another. Its tables are counted from
-547 songs of the OpenScore Lieder Corpus (CC0; see
-[credits](../CREDITS.md)). In 253 songs by other composers, given the voice
-alone, it finds the composer's chord in 44 % of the bars or halves (always the
-tonic: 32 %). Much of the rest is taste, as many chords go with a melody: its
-own hold as much of the melody's time, 83 %, as the composers' do.
-One key is taken for the whole track. Where a song changes key, pass the part in
-each key as a track of its own, with its bars; each then ends on a held chord.
+hidden Markov model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and
+of vi) and seven in minor (i, III, iv, V7, VI, VII7, ii°): how well the notes
+sung fit each chord, and how often one follows another. Its tables are counted
+from 547 songs of the OpenScore Lieder Corpus (CC0; see
+[credits](../crates/chiff-score/CREDITS.md)). In 253 songs by other composers,
+given the voice alone, it finds the composer's chord in 44 % of the bars or
+halves (always the tonic: 32 %). Much of the rest is taste, as many chords go
+with a melody: its own hold as much of the melody's time, 83 %, as the
+composers' do. One key is taken for the whole track. Where a song changes key,
+pass the part in each key as a track of its own, with its bars; each then ends
+on a held chord.
 
 A kind of chord has up to four notes: root, third, fifth and a sixth or a
 seventh. `Broken` and `BassAndChords` play the sixth or seventh in place of the
@@ -604,16 +605,16 @@ note to the next, and the harpsichord, 18 ms.
 **Hymns.** `Hymn` spreads each chord over a bass, a tenor and an alto, each led
 to the next by small steps. An organist plays the bass with the feet, so the
 three may lie more than a hand apart. Each voice pays for each semitone it
-moves, and the voices for lying low, high or far apart, for a chord without
-its fifth or not over its root, and for parallel fifths and octaves; the
-cheapest way through the piece is played. The costs are fitted to 172 hymns of
-the [Open Hymnal Project](../CREDITS.md) (public domain). In 110 others, given
-the chord, the soprano and the voices before, it picks the same three notes
-as the hymn in 50 of 100 chords, of 16 ways on average; taking the nearest
-notes over the root would in 13. As many chords as in the hymns, 7 of 10, are
-over their roots, the first and the last nearly always. On the organ a tenor
-or an alto that stays is held on, up to a minute. The voices sound alike, each 8 dB under the
-melody.
+moves, and the voices for lying low, high or far apart, for a chord without its
+fifth or not over its root, and for parallel fifths and octaves; the cheapest
+way through the piece is played. The costs are fitted to 172 hymns of the [Open
+Hymnal Project](../crates/chiff-score/CREDITS.md) (public domain). In 110
+others, given the chord, the soprano and the voices before, it picks the same
+three notes as the hymn in 50 of 100 chords, of 16 ways on average; taking the
+nearest notes over the root would in 13. As many chords as in the hymns, 7 of
+10, are over their roots, the first and the last nearly always. On the organ a
+tenor or an alto that stays is held on, up to a minute. The voices sound alike,
+each 8 dB under the melody.
 
 **Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of
 100 places in nine harpsichord pieces looked at: a note a beat, two on the last
@@ -621,12 +622,12 @@ beat of a bar and before the last chord, in a compound metre one for each
 division. The likeliest line is searched: how likely a note is depends on its
 place in the chord, the key and the register, and on how the line comes to it,
 by step or leap, onward or back. The amounts are fitted to 23 of 52 harpsichord
-pieces of the [Mutopia Project](../CREDITS.md) (CC0, no fugues). In the other
-29, given the chord and the line before, the likeliest key is the composer's in
-36 of 100 notes, of 32 keys; the nearest root in 24. Two amounts, for going back
-and for stepping on, are set lower than fitted, as the likeliest line of all
-otherwise steps twice as often as the pieces do. It rests where the melody goes
-too low for it.
+pieces of the [Mutopia Project](../crates/chiff-score/CREDITS.md) (CC0, no
+fugues). In the other 29, given the chord and the line before, the likeliest key
+is the composer's in 36 of 100 notes, of 32 keys; the nearest root in 24. Two
+amounts, for going back and for stepping on, are set lower than fitted, as the
+likeliest line of all otherwise steps twice as often as the pieces do. It rests
+where the melody goes too low for it.
 
 **Open fifths.** `OpenFifths` plays the root, the fifth and the octave one after
 another and leaves the third out, the last chord included; a diminished chord
@@ -644,6 +645,45 @@ rhythm are by judgement. In the 13 harp pieces and studies of
 [HARPSET](https://doi.org/10.5281/zenodo.18282225) (Lucía Mena García, 2026, CC BY
 4.0), looked at but not fitted to, the left hand never strikes two notes at once,
 and in 73 of the 91 bars it plays in it starts on its lowest note.
+
+### Right hand
+
+`right_hand(track, &bars, amount, &given)` of the package `chiff-score` makes the
+tune itself fuller, on the piano: under many notes of the melody it adds one or
+two that the same hand strikes with it. It comes before the left hand:
+
+```rust
+let given = Harmony::default();
+let track = right_hand(track, &bars, 0.5, &given);
+let track = left_hand(track, &bars, Figure::Broken, &given);
+```
+
+The melody stays as it is, the highest note and the loudest: the added ones are 9
+dB softer or more, as under any [lead](#tracks-and-styles). They last as long as
+its notes and lie 2 to 12 semitones under them, none below G3. `amount` is how
+many, from 0, none, to 1, two under nearly every note. At a half it is about as
+many as in the songs below.
+
+The key and the chords are given or guessed as for the [left hand](#left-hand).
+Without chords given, the left hand guesses again, from all notes of the right
+one; give both the same chords where they are known.
+
+How many notes and which are fitted to 20 783 notes in 675 songs of the
+OpenScore Lieder Corpus (CC0; see [credits](../crates/chiff-score/CREDITS.md)),
+those where the piano's right hand plays the singer's melody: a third stand
+alone, four in ten have one note under them and the others two or more. They
+have more on bars and beats, on long notes and on repeated ones, and stay with a
+number for a while. Which notes go best is searched for the whole tune: notes of
+the chord and of the key, thirds and sixths first, that move little or along
+with the melody, without a row of fifths. In songs by composers it was not
+fitted to, given the chord and the notes before, the likeliest single note is
+the composer's in 52 of 100, where the nearest note of the chord is in 44; of
+two notes both are in 53, the nearest in 42. The amounts are then fitted to all
+songs. How much the place of a note and the number before it weigh is set by
+hand, as the likeliest numbers of all otherwise hardly ever change.
+
+A track comes back as it is on other instruments, and where it already has a
+lower hand.
 
 ### The piano's pedal
 
@@ -802,18 +842,18 @@ repeat of a tune is ornamented a little differently.
 
 - **`Classical`**, trills and mordents. How likely each is depends on the note's
   length in beats, its place in the bar and how the melody comes to it and goes
-  on, fitted to 1016 trill and 118 mordent signs among 160 883 notes of 18th-century
-  scores of the [Mutopia Project](../CREDITS.md) (CC0). A trill is likeliest on a
-  dotted note on a beat with a step down after it. Fitted to half of the
-  composers and tried on the others, it ranks a note with a trill above one
-  without in 83 of 100 pairs. At an amount of 0.5 the odds are 4.5 times those
-  of the scores, which count the notes of every part: by judgement. A left hand
-  gets some too where it has a line of its own, one note at a time and at least
-  one move in five a step, as `Figure::MovingBass`: at 0.34 times the odds. In
-  the keyboard pieces of the same scores the notes below G3 have 93 ornaments
-  and would have 272 if they had them as often as the notes from E4 on of the
-  same lengths. Chords, whole or broken, get none, and both hands never have
-  one at once.
+  on, fitted to 1016 trill and 118 mordent signs among 160 883 notes of
+  18th-century scores of the [Mutopia Project](../crates/chiff-score/CREDITS.md)
+  (CC0). A trill is likeliest on a dotted note on a beat with a step down after
+  it. Fitted to half of the composers and tried on the others, it ranks a note
+  with a trill above one without in 83 of 100 pairs. At an amount of 0.5 the
+  odds are 4.5 times those of the scores, which count the notes of every part:
+  by judgement. A left hand gets some too where it has a line of its own, one
+  note at a time and at least one move in five a step, as `Figure::MovingBass`:
+  at 0.34 times the odds. In the keyboard pieces of the same scores the notes
+  below G3 have 93 ornaments and would have 272 if they had them as often as the
+  notes from E4 on of the same lengths. Chords, whole or broken, get none, and
+  both hands never have one at once.
 - **`Folk`**, cuts, strikes and rolls, the style of the folk harp. At 0.5 a dance
   tune has about as many as Irish flute players add, by counts published on the
   recordings of ITM-Flute-99: in 79 of them, of 15 310 notes, 15 % were cut and

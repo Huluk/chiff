@@ -113,7 +113,7 @@ pub(crate) fn line(places: &[Place], tonality: Key) -> Option<Vec<u8>> {
 
 /// What a key is to a chord: none its root, 0 its third, 1 its fifth, 2 its
 /// seventh, 3 no note of it.
-fn in_chord(key: u8, (root, quality): (u8, Quality)) -> Option<usize> {
+pub(crate) fn in_chord(key: u8, (root, quality): (u8, Quality)) -> Option<usize> {
     let above = (key + 12 - root) % 12;
     match above {
         0 => None,
@@ -125,7 +125,7 @@ fn in_chord(key: u8, (root, quality): (u8, Quality)) -> Option<usize> {
 fn by_itself(key: u8, place: Place, tonality: Key) -> f64 {
     let roles = if place.first { FIRST } else { LATER };
     let mut likely = in_chord(key, place.chord).map_or(0.0, |role| roles[role]);
-    if !tonality.has_in_bass(key % 12) {
+    if !tonality.allows(key % 12) {
         likely += OUT_OF_KEY;
     }
     let key = f64::from(key);
