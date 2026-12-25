@@ -59,9 +59,48 @@ jobs:
           retention-days: 1
       - run: cargo test --release --locked --workspace --all-features
 
+  render-wasm:
+    name: Render on WebAssembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install && rustup target add wasm32-wasip1
+      # With SIMD, as js/build.sh builds.
+      - run: cargo build --release --locked -p chiff-check --target wasm32-wasip1
+        env:
+          RUSTFLAGS: -C target-feature=+simd128
+      - run: >
+          node crates/chiff-check/wasm.mjs
+          target/wasm32-wasip1/release/chiff-check.wasm renders/wasm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wasm
+          path: renders/wasm
+          if-no-files-found: error
+          retention-days: 1
+
+  javascript:
+    name: Test in Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - run: >
+          cargo install wasm-bindgen-cli --locked --version
+          "$(sed -n '/^name = "wasm-bindgen"$/{n;s/version = "\(.*\)"/\1/p;}' Cargo.lock)"
+      - run: js/build.sh
+      - run: npm ci && npm test
+        working-directory: js
+
   platforms:
     name: Same sounds on every platform
-    needs: render
+    needs: [render, render-wasm]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
