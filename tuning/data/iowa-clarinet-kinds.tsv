@@ -1,0 +1,21 @@
+#corpus	iowa-clarinet-kinds
+#title	University of Iowa Musical Instrument Samples, clarinets compared, not fitted
+#authors	Lawrence Fritts, Electronic Music Studios, University of Iowa
+#year	1998
+#source	https://theremin.music.uiowa.edu/MIS.html
+#licence	free to use without restrictions
+#credit	University of Iowa Musical Instrument Samples, clarinets, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+Ebclarinet/EbClar.mf.G3B3.aiff	8cd89d326dba8d6e1e5201f34ba1d0b02eb224d42b952dfbee65b7023bc32403	1304332	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.mf.G3B3.aiff	e_flat	-	mf 55-59
+Ebclarinet/EbClar.mf.C4B4.aiff	550ef136580f221836535d9d6489e28c880e1f2ebe81289f75fadef3c7096924	2884302	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.mf.C4B4.aiff	e_flat	-	mf 60-71
+Ebclarinet/EbClar.mf.C5B5.aiff	e8ff29221807e3f369d2e84df7a6340db438191f124d6e720b244af4b40dd1e2	2863962	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.mf.C5B5.aiff	e_flat	-	mf 72-83
+Ebclarinet/EbClar.mf.C6B6.aiff	d2596874f55cb3755b566ee22b4f4cdca877aa202d915ad2a38ff3fb2e9b72ca	2870712	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.mf.C6B6.aiff	e_flat	-	mf 84-95
+Ebclarinet/EbClar.ff.G3B3.aiff	da2a5fd316a8e02da55cc33cd5f01ae49febe76c8d6d5c247dbc7739b74ad5b0	1210808	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.ff.G3B3.aiff	e_flat	-	ff 55-59
+Ebclarinet/EbClar.ff.C4B4.aiff	fe96aaf4c4d291e01a87608b001f096ace4f8a44d6ea4c9067a3b4424903f76c	2838540	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.ff.C4B4.aiff	e_flat	-	ff 60-71
+Ebclarinet/EbClar.ff.C5B5.aiff	9f2537895eec22de1b5dc7b9751d98ac7f4ff1fa5276e25d0eee97f7e1411f34	2725722	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.ff.C5B5.aiff	e_flat	-	ff 72-83
+Ebclarinet/EbClar.ff.C6A6.aiff	c88587a06b0e791ba5ecee36eb24fa53703d2aedf51f6b1f49b939cfbbe8d92f	2365544	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Ebclarinet/EbClar.ff.C6A6.aiff	e_flat	-	ff 84-93
+Bbclarinet/BbClar.ff.D3B3.aiff	1a1838ba4b0e2dd91671a116d4dab64eb148a77993cd7bfe6a9b6c5ec639f439	4547236	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.ff.D3B3.aiff	b_flat	-	ff 50-59
+Bbclarinet/BbClar.ff.C4B4.aiff	9ad4480d94f73d214847e4146d5decaee0b8e2dac1232f78310ea7aea3bf5d5e	5327466	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.ff.C4B4.aiff	b_flat	-	ff 60-71
+Bbclarinet/BbClar.ff.C5B5.aiff	559ce196d2b59b4b0291ff189210ff2dad105fdb0b3feb4cf1d9a4e6258e8b77	5382084	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.ff.C5B5.aiff	b_flat	-	ff 72-83
+Bbclarinet/BbClar.ff.C6B6.aiff	2df169165b849070eb7721ca56d1c4714745b1cbe722d9ff3611885ac15a3152	5357662	https://theremin.music.uiowa.edu/sound%20files/MIS/Woodwinds/Bbclarinet/BbClar.ff.C6B6.aiff	b_flat	-	ff 84-95
