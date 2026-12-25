@@ -652,13 +652,13 @@ fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
     (!spans.is_empty()).then_some(spans)
 }
 
-/// Those of `spans` that have a chord, the key, and the chord of each, its
-/// root's pitch class and its quality: as `given`, what is not guessed. None
-/// where no span has a chord, and where there are no tables to guess them by.
-fn harmonized(
-    mut spans: Vec<Span>,
-    given: &Harmony,
-) -> Option<(Vec<Span>, Key, Vec<(u8, Quality)>)> {
+/// The chord of each span, its root's pitch class and its quality.
+type SpanChords = Vec<(u8, Quality)>;
+
+/// Those of `spans` that have a chord, the key, and the chord of each: as
+/// `given`, or else guessed. None where no span has a chord, and where there
+/// are no tables to guess them by.
+fn harmonized(mut spans: Vec<Span>, given: &Harmony) -> Option<(Vec<Span>, Key, SpanChords)> {
     let key = given.key.map(|key| Key {
         tonic: key.tonic % 12,
         ..key
@@ -706,9 +706,8 @@ fn likeliest_key(spans: &[Span]) -> Key {
     best.1
 }
 
-/// The likeliest chord in `key` of each of `spans`, its root's pitch class and
-/// its quality; none in a mode without tables.
-fn likeliest_chords(spans: &[Span], key: Key) -> Option<Vec<(u8, Quality)>> {
+/// The likeliest chord in `key` of each of `spans`; none in a mode without tables.
+fn likeliest_chords(spans: &[Span], key: Key) -> Option<SpanChords> {
     let tables = match key.mode {
         Mode::Major => &MAJOR,
         Mode::Minor => &MINOR,
