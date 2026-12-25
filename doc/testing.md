@@ -37,10 +37,14 @@ More checks run on GitHub for every pull request
 
 - no sound differs from main's in any bit, unless its instrument's
   `revision` rose; also `crates/chiff-check/against.sh` on any machine;
-- Linux, macOS and Windows render every sound within 2^-20 of each other.
+- Linux and Windows render every sound within 2^-20 of each other.
 
 The tests of the Rust crates run there too, on each platform, and
 `chiff-tune verify` but for its times.
+
+macOS joins them only on request, for a change of a model's sound: on
+GitHub under Actions, Checks, "Run workflow" with the branch, or
+`gh workflow run checks.yml --ref BRANCH`.
 
 ## What the tests cover
 

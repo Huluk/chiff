@@ -6,12 +6,15 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Run by hand, the checks include macOS, whose runners are too scarce
+  # for every push.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.ref }}
+  group: checks-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -32,15 +35,14 @@ jobs:
         run: crates/chiff-check/against.sh HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
 
   render:
-    name: Test and render on ${{ matrix.name }}
+    name: Test and render on ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux-x64, os: ubuntu-latest }
-          - { name: linux-arm64, os: ubuntu-24.04-arm }
-          - { name: macos-arm64, os: macos-latest }
-          - { name: windows-x64, os: windows-latest }
+        os: >-
+          ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          && '["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "macos-latest"]'
+          || '["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -48,11 +50,11 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - run: cargo run --release --locked -p chiff-check -- render renders/${{ matrix.name }}
+      - run: cargo run --release --locked -p chiff-check -- render renders/${{ matrix.os }}
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.name }}
-          path: renders/${{ matrix.name }}
+          name: ${{ matrix.os }}
+          path: renders/${{ matrix.os }}
           if-no-files-found: error
           retention-days: 1
       - run: cargo test --release --locked --workspace --all-features
@@ -74,7 +76,7 @@ jobs:
         shell: bash
         run: >
           cargo run --release --locked -p chiff-check --
-          platforms renders/linux-x64 renders/linux-arm64 renders/macos-arm64 renders/windows-x64
+          platforms renders/*
           | tee -a "$GITHUB_STEP_SUMMARY"
 
   notes:
