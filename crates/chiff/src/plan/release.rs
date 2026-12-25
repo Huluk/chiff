@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::instrument::InstrumentKind;
 use crate::plan::clip::Clip;
 use crate::plan::melody::Placed;
 use crate::plan::placement::{Placement, Skip};
@@ -15,6 +16,47 @@ use crate::time::{Micros, sample_at, samples_for};
 /// note without as long between the two keeps its own fade.
 pub(crate) const RESTRUCK_FADE: Micros = Micros(10_000);
 
+/// How long after a harp's strings are plucked, as placed, they speak: the
+/// finger's touch and half of its slip off the string.
+const SPEAKS: Micros = Micros(17_000);
+
+/// How long before a new pluck of its string a harp's note may be let go and
+/// still ring on to it: as long as other instruments stop before a repeat.
+const REPLUCKED: Micros = Micros(50_000);
+
+/// Whether `note` is a harp's. Its strings ring on until the next speak, and
+/// one plucked again until the finger is back on it: what is left of its
+/// swing goes on under the new pluck, never silenced for it. By ear: in the
+/// recordings of HARPSET a string repeated after 0.3 to 0.4 s is mostly
+/// stopped some 0.1 s before, and the sound falls by about 20 dB.
+fn plucked(note: &Placed) -> bool {
+    let kind = match note.clip.sound() {
+        Sound::Note(played) => played.instrument.kind(),
+        Sound::Chord(played) => played.instrument.kind(),
+        _ => return false,
+    };
+    kind == InstrumentKind::Harp
+}
+
+/// `note` of a harp let go later than written: where the next strings speak,
+/// or where its own is plucked `again`, and before sample `end`.
+fn rung(mut note: Placed, again: Option<u64>, end: Option<u64>, rate: u32) -> Placed {
+    let Some(let_go) = &mut note.let_go else {
+        return note;
+    };
+    let at = note.placement.at;
+    let written = at.saturating_add(let_go.held as u64);
+    let retaken = again.filter(|&a| a <= written.saturating_add(sample_at(REPLUCKED, rate)));
+    let until = retaken.unwrap_or(written.saturating_add(sample_at(SPEAKS, rate)));
+    // Room for its release where the track fades out.
+    let last = end.map_or(u64::MAX, |end| {
+        end.saturating_sub(sample_at(RESTRUCK_FADE, rate))
+    });
+    let until = until.min(last).max(written);
+    let_go.held = usize::try_from(until - at).unwrap_or(let_go.held);
+    note
+}
+
 /// `placed`, in order of their start, with the release of each note of an
 /// instrument that has one, in order of theirs; none past sample `end`,
 /// where the track ends there.
@@ -22,14 +64,16 @@ pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<
     let again = struck_again(&placed);
     let mut out = Vec::with_capacity(2 * placed.len());
     for (note, again) in placed.into_iter().zip(again) {
-        let note = match again {
-            Some(again) => stopped(note, again, rate),
-            None => note,
+        let harp = plucked(&note);
+        let (note, until) = if harp {
+            (rung(note, again, end, rate), end)
+        } else {
+            (note, again.into_iter().chain(end).min())
         };
-        let until = again.into_iter().chain(end).min().unwrap_or(u64::MAX);
-        match release(&note, until, rate) {
-            Some((held, release)) => out.extend([held, release]),
-            None => out.push(note),
+        match (release(&note, until.unwrap_or(u64::MAX), rate), again) {
+            (Some((held, release)), _) => out.extend([held, release]),
+            (None, Some(again)) => out.push(stopped(note, again, rate)),
+            (None, None) => out.push(note),
         }
     }
     out.sort_by_key(|p| p.placement.at);

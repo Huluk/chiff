@@ -6,7 +6,8 @@ Recordings and scores that values in chiff were fitted to.
   losses, softening, strike points and inharmonicity and the fingertip's
   release, fitted in Tontreffer to the concert harp of the Versilian
   Community Sample Library, Versilian Studios LLC, CC0,
-  <https://github.com/sgossner/VCSL>.
+  <https://github.com/sgossner/VCSL>; how much quicker the
+  fundamentals fall at first, fitted in chiff to the same recordings.
 - Folk harp (`crates/chiff/src/instrument/harp/folk.rs`): the strings'
   decays, losses, softening, strike points and inharmonicity, the
   fingertip's release and the body, fitted in chiff to the folk harp of the
@@ -100,6 +101,10 @@ Recordings and scores that values in chiff were fitted to.
   harpsichord, fitted in chiff to pieces by C. P. E. and J. S. Bach, Froberger,
   Handel, Haydn, Rameau and D. Scarlatti as typeset by the volunteers of the
   Mutopia Project, CC0, <https://www.mutopiaproject.org>.
+- Improvised ornaments (`crates/chiff/src/plan/ornaments.rs`): on which notes
+  trills and mordents are written, fitted in chiff to 18th-century pieces, most
+  of them by J. S. Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the
+  volunteers of the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
 - Improvised expression (`crates/chiff/src/plan/expression.rs`): how much
   louder a singer's high notes are and how a sung phrase falls away, set in
   chiff after the singers together, none alone, of the Choral Singing

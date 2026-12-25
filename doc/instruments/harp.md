@@ -25,8 +25,16 @@ C2 to G♯6; outside that range its values are held. Against the concert harp:
 - the body knocks as a string slips off the finger: 14 resonances from 170 Hz to
   1 kHz, the same for every string, 22 dB below it and falling by 1/e in 90 ms.
 
-Rolls, accents and the seed are as on the concert harp. Its fundamentals below
+A left hand made up for it plays [open fifths](../planner.md#left-hand) unless
+told otherwise. Rolls, accents and the seed are as on the concert harp. Its fundamentals below
 C3 are some 10 dB stronger than recorded, to keep the pitch of low notes clear.
+
+## Decay
+
+A fundamental falls quickly at first and slower after, as one of the two ways a
+string swings drives the body more than the other: by 2.5 dB more on the folk
+harp, from G3 up, and by 4.5 dB on the concert harp, to 1/e of that within
+60 ms. Notes that follow closely stand out against those still ringing.
 
 ## Rolls
 
@@ -50,7 +58,7 @@ and the folk harp's body rings out. A chord's strings are stopped at once; one n
 yet plucked by then stays silent. In a track each note is
 stopped at its written end, so write a string that is to ring on as long as it
 rings. Left hands made up by [`improvise_left_hand`](../planner.md#left-hand) in
-`Broken` are written so.
+`Broken` and `OpenFifths` are written so.
 
 Both harps share the time, 28 ms to 1/e. It is measured on one harp, from C3 up;
 lower strings, longer and heavier, are assumed to stop as fast. Left out: the

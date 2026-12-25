@@ -54,7 +54,7 @@ feature `tuning`: off by default, unstable and outside semver.
   shared by several (`rubato.rs`), its notes
   divided between a pianist's hands (`hands.rs`), a left hand made up
   under a melody (`left_hand.rs`, `voices.rs`,
-  `bass.rs`), notes ending as
+  `bass.rs`), ornaments played or made up (`ornaments.rs`), notes ending as
   their instrument lets them go (`release.rs`); `Plan`
   in `mod.rs`; the mix formula (`mix.rs`); how loud a plan is
   (`loudness.rs`).

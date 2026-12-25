@@ -29,6 +29,7 @@ pub(super) const STRINGS: PluckedModel = PluckedModel {
     treble_losses: TREBLE_LOSSES,
     treble_from: 800.0,
     softening: 10.0,
+    drops: DROPS,
 };
 
 /// Decay times in s of the fundamental: about −2.5 dB/s at E1, −5 at C3,
@@ -124,3 +125,8 @@ const STIFFNESS: &Curve = &[
     (95, 1.5e-3),
     (101, 1.6e-3),
 ];
+
+/// How many dB more the fundamental falls at first: from G3 up it loses 4 to
+/// 5 dB more in the first 0.2 s than its decay says, by the median of the
+/// recorded notes, mf and f.
+const DROPS: &Curve = &[(36, 1.5), (55, 4.5)];

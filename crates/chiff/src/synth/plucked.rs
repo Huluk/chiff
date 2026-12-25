@@ -45,6 +45,7 @@ pub(crate) struct PluckedNote {
 /// to 1 + `spread_width` times it) and the inharmonicity (`stiffness`);
 /// and where the body radiates, from `body_lowest` to `body_highest` Hz,
 /// most around its `body_hill`, and how it is knocked by a pluck (`knock`).
+/// A fundamental falls by `drops` dB more than that within [`DROPS`], by note.
 /// Partials above `treble_from` Hz lose `treble_losses` per s more per
 /// kHz above it. On a string whose fundamental is at most `scatter` Hz,
 /// the partials above it reach the bridge spread over a period, see
@@ -65,6 +66,7 @@ pub(crate) struct PluckedModel {
     pub(crate) treble_losses: &'static Curve,
     pub(crate) treble_from: f64,
     pub(crate) softening: f64,
+    pub(crate) drops: &'static Curve,
 }
 
 /// The wood of a body knocked as a string slips off the finger: resonances
@@ -77,6 +79,10 @@ pub(crate) struct Knock {
     pub(crate) decay: f64,
     pub(crate) levels: &'static Curve,
 }
+
+/// How long the quick first fall of a fundamental takes to 1/e, in s: 46 to
+/// 73 ms as fitted to the harps of VCSL.
+const DROPS: f64 = 0.06;
 
 /// The fade at the end of every plucked tone.
 const RELEASE: Micros = Micros(80_000);
@@ -186,7 +192,7 @@ fn sound(
             continue;
         }
         ring(
-            &modes,
+            &modes.dropping(curve_at(model.drops, string.frequency), DROPS, rate),
             slip,
             &mut bridge,
             samples_for(finger.release, rate) as usize,

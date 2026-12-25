@@ -147,8 +147,10 @@ pub enum NoteEnd {
     /// a note that no other of its line follows on.
     /// It is let go at its written end, earlier before a repeat or where
     /// its weight holds it short, never later: it does not ring on into the
-    /// next note. A new stroke on the same key always ends the sound before
-    /// it; a note without 10 ms between the two keeps its fade, as do one
+    /// next note. Only a harp's strings are let go 17 ms after it, as the
+    /// next speak. A new stroke on the same key always ends the sound before
+    /// it, but on the harp, where a string plucked again within 50 ms rings
+    /// on to there and what is left of its swing sounds on; a note without 10 ms between the two keeps its fade, as do one
     /// held over 59.92 s and one sounding to the end of the track's
     /// fade-out. The plan may sound up to
     /// [`crate::MAX_RELEASE`] past the last note let go

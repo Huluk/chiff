@@ -57,21 +57,21 @@ use crate::renderer::{Data, Renderer};
 ///     .iter()
 ///     .map(|p| (p.clip, p.at, p.count, p.release))
 ///     .collect();
-/// // Each note as long as it is held, then its release of 300 ms, the next
-/// // stroke ending it.
+/// // Each note as long as it is held and the 17 ms that a string of the
+/// // harp takes to speak, then its release of 300 ms.
 /// assert_eq!(
 ///     placed,
 ///     [
-///         (0, 0, 19_200, false),
-///         (1, 19_200, 4_800, true),
-///         (2, 24_000, 19_200, false),
-///         (3, 43_200, 4_800, true),
-///         (0, 48_000, 19_200, false),
-///         (1, 67_200, 14_400, true),
+///         (0, 0, 20_016, false),
+///         (1, 20_016, 14_400, true),
+///         (2, 24_000, 20_016, false),
+///         (3, 44_016, 14_400, true),
+///         (0, 48_000, 20_016, false),
+///         (1, 68_016, 14_400, true),
 ///     ]
 /// );
 /// // The last note is let go after 1.4 s; its release sounds on.
-/// assert_eq!((plan.held(), plan.samples()), (67_200, 81_600));
+/// assert_eq!((plan.held(), plan.samples()), (67_200, 82_416));
 ///
 /// // Each distinct id rendered once (a caller may keep renders by id).
 /// let mut renderer = session.renderer();
@@ -115,7 +115,7 @@ use crate::renderer::{Data, Renderer};
 /// }
 /// // No `Track::fade_out_at`: the track's own fade is not applied.
 /// assert!(plan.fade_out().is_none());
-/// assert_eq!(out.len(), 81_600);
+/// assert_eq!(out.len(), 82_416);
 /// assert!(out.iter().any(|&x| x != 0.0));
 /// # Ok::<(), chiff::Error>(())
 /// ```

@@ -8,7 +8,7 @@
 //! of a hymn, whose voices are led in `voices.rs`, and the bass line that moves, of
 //! `bass.rs`.
 
-use crate::instrument::{Instrument, InstrumentKind};
+use crate::instrument::{HarpKind, Instrument, InstrumentKind};
 use crate::plan::bass::{Place, Tonality, line};
 use crate::plan::hands::{Strike, strikes_of};
 use crate::plan::harmony::level_under_lead;
@@ -48,7 +48,7 @@ impl Bars {
         Bars { division, ..self }
     }
 
-    fn are_valid(&self) -> bool {
+    pub(crate) fn are_valid(&self) -> bool {
         self.starts.len() >= 2
             && self.starts[0].0 >= 0
             && self.starts.windows(2).all(|w| w[0] < w[1])
@@ -84,15 +84,27 @@ pub enum Figure {
     /// A bass line alone, a note a beat and two on the last beat of a bar
     /// and before the last chord, in a compound metre one for each division.
     MovingBass,
+    /// Root, fifth and octave, one after another, never a third: the open
+    /// chords of a folk harp, which go with a tune in any mode and need no
+    /// string retuned. They rise at the start of the chord, in a bar of
+    /// three beats a note a beat; from then on a fifth or an octave a beat.
+    /// Each rings on until the chord changes, on an organ until the next
+    /// note; the last chord is open too.
+    OpenFifths,
 }
 
 impl Figure {
     /// The figure that suits `instrument`: a hymn on the organ, whose notes
-    /// do not fade, a moving bass on the harpsichord, else a broken chord.
+    /// do not fade, a moving bass on the harpsichord, open fifths on the
+    /// folk harp, else a broken chord.
     pub fn usual(instrument: &Instrument) -> Figure {
         match instrument.kind() {
             InstrumentKind::Organ => Figure::Hymn,
             InstrumentKind::Harpsichord => Figure::MovingBass,
+            InstrumentKind::Harp => match instrument {
+                Instrument::Harp(harp) if harp.kind == HarpKind::Folk => Figure::OpenFifths,
+                _ => Figure::Broken,
+            },
             _ => Figure::Broken,
         }
     }
@@ -298,6 +310,9 @@ const EVEN: f64 = -2.484_906_649_788;
 const LOWEST_ROOT: u8 = 38;
 const LOWEST_CLOSE_ROOT: u8 = 43;
 
+/// The lowest string of the folk harp, C2, under which its figure does not go.
+const LOWEST_OPEN: u8 = 36;
+
 /// The least semitones between the left hand and the melody over it.
 pub(crate) const UNDER_MELODY: u8 = 3;
 
@@ -348,6 +363,10 @@ fn left_hand(track: &Track, bars: &Bars, figure: Figure) -> Option<Vec<TrackNote
     if figure == Figure::MovingBass {
         let played = &spans[..spans.len() - 1];
         move_bass(played, &chords, tonality, bars, &mut notes);
+    }
+    if figure == Figure::OpenFifths {
+        play_open(&spans, &chords, bars.division, touch, &mut notes);
+        return Some(notes);
     }
     let voices = match figure {
         Figure::Hymn => lead(&chords, &lowest_melody(&spans)),
@@ -430,6 +449,89 @@ fn lowest_melody(spans: &[Span]) -> Vec<u8> {
         lowest.push(key);
     }
     lowest
+}
+
+/// Plays `chords` over `spans` in open fifths, both halves of a bar as one
+/// where the chord stays.
+fn play_open(
+    spans: &[Span],
+    chords: &[(u8, Quality)],
+    division: u8,
+    touch: Touch,
+    notes: &mut Vec<TrackNote>,
+) {
+    let mut i = 0;
+    while i < spans.len() {
+        let (span, chord) = (&spans[i], chords[i]);
+        let whole = spans
+            .get(i + 1)
+            .filter(|next| !next.first && chords[i + 1] == chord);
+        let (end, beats, lowest) = match whole {
+            Some(next) => (
+                next.end,
+                span.beats + next.beats,
+                [span.lowest, next.lowest].into_iter().flatten().min(),
+            ),
+            None => (span.end, span.beats, span.lowest),
+        };
+        i += if whole.is_some() { 2 } else { 1 };
+        let (root, [_, third, fifth, _]) = chord;
+        // A diminished chord has no fifth to leave open.
+        let fifth = if fifth == 7 { fifth } else { third };
+        let ceiling = lowest.map_or(127, |key| key.saturating_sub(UNDER_MELODY));
+        let mut bass = LOWEST_ROOT + (root + 12 - LOWEST_ROOT % 12) % 12;
+        if bass + fifth > ceiling && bass >= LOWEST_OPEN + 12 {
+            bass -= 12;
+        }
+        let open = [bass, bass + fifth, bass + 12];
+        if i == spans.len() {
+            let keys: Vec<u8> = open.into_iter().filter(|&key| key <= ceiling).collect();
+            touch.strike(span.start, end, &keys, notes);
+            return;
+        }
+        let struck = open_steps(beats, u32::from(division));
+        let parts = beats * u32::from(division);
+        let lasts = i128::from(end.0 - span.start.0);
+        let at = |part: u32| {
+            Micros(span.start.0 + (lasts * i128::from(part) / i128::from(parts)) as i64)
+        };
+        for (j, &(part, step)) in struck.iter().enumerate() {
+            let key = open[step];
+            if key > ceiling {
+                continue;
+            }
+            // Until its string is plucked again, or the chord changes.
+            let mut later = struck[j + 1..].iter();
+            let again =
+                later.find(|next| next.1 == step || touch.sustains && open[next.1] <= ceiling);
+            let to = again.map_or(end, |next| at(next.0));
+            touch.strike(at(part), to, &[key], notes);
+        }
+    }
+}
+
+/// Where in a chord of `beats` beats of `division` parts open fifths strike,
+/// in parts, and which of root, fifth and octave.
+fn open_steps(beats: u32, division: u32) -> Vec<(u32, usize)> {
+    let parts = beats * division;
+    // The parts between the notes of the rise: a beat in a waltz, else an
+    // eighth.
+    let apart = match (beats, division) {
+        (3, 1 | 2 | 4) => division,
+        (_, 4) => 2,
+        _ => 1,
+    };
+    let mut steps: Vec<(u32, usize)> = match parts.div_ceil(apart) {
+        1 => vec![(0, 0)],
+        2 => vec![(0, 0), (apart, 2)],
+        _ => vec![(0, 0), (apart, 1), (2 * apart, 2)],
+    };
+    let risen = steps.last().map_or(0, |step| step.0);
+    let beats_after = (1..beats)
+        .map(|beat| beat * division)
+        .filter(|&at| at > risen);
+    steps.extend(beats_after.zip([1, 2].into_iter().cycle()));
+    steps
 }
 
 /// Moves a bass line through `chords` over `spans`, each note until the next.
@@ -644,7 +746,7 @@ fn play(
     notes: &mut Vec<TrackNote>,
 ) {
     let lowest = match figure {
-        Figure::Held | Figure::Hymn | Figure::MovingBass => LOWEST_CLOSE_ROOT,
+        Figure::Held | Figure::Hymn | Figure::MovingBass | Figure::OpenFifths => LOWEST_CLOSE_ROOT,
         _ => LOWEST_ROOT,
     };
     let mut bass = lowest + (root + 12 - lowest % 12) % 12;
@@ -668,7 +770,7 @@ fn play(
         Micros(span.start.0 + share as i64)
     };
     match figure {
-        Figure::Held | Figure::Hymn | Figure::MovingBass => {
+        Figure::Held | Figure::Hymn | Figure::MovingBass | Figure::OpenFifths => {
             strike(span.start, span.end, &[0, third, fifth]);
         }
         Figure::BassAndChords => {
@@ -974,6 +1076,51 @@ mod tests {
         assert_eq!(lower(&played)[..3], first);
     }
 
+    /// Root, fifth and octave, over a whole bar where the chord stays, and
+    /// no third anywhere.
+    #[test]
+    fn plays_open_fifths_on_a_folk_harp() {
+        let harp = Instrument::Harp(Harp::default().kind(HarpKind::Folk));
+        assert_eq!(Figure::usual(&harp), Figure::OpenFifths);
+        let on = |song: Track, bars: &Bars| {
+            let song = Track {
+                instrument: harp.clone(),
+                ..song
+            };
+            lower(&improvise_left_hand(song, bars, Figure::OpenFifths))
+        };
+        let played = on(twinkle(), &bars(4, 4));
+        // C for the first bar, then F and C, half a bar each.
+        let first = [
+            (48, 0, 2000),
+            (55, 250, 750),
+            (60, 500, 1000),
+            (55, 1000, 1000),
+            (60, 1500, 500),
+            (41, 2000, 1000),
+            (48, 2250, 750),
+            (53, 2500, 500),
+            (48, 3000, 1000),
+        ];
+        assert_eq!(played[..9], first);
+        let last = [(48, 7000, 1000), (55, 7028, 972), (60, 7056, 944)];
+        assert_eq!(played[played.len() - 3..], last);
+        // Only notes of C, F and G without their thirds.
+        assert!(played.iter().all(|n| [0, 5, 7, 2].contains(&(n.0 % 12))));
+        let waltz = on(melody(&[(76, 3), (79, 3), (72, 3)]), &bars(3, 3));
+        assert_eq!(
+            waltz[..3],
+            [(48, 0, 1500), (55, 500, 1000), (60, 1000, 500)]
+        );
+        // Three eighths in half a bar of 6/8.
+        let of = |beats, division| open_steps(beats, division);
+        assert_eq!(of(1, 3), [(0, 0), (1, 1), (2, 2)]);
+        assert_eq!(of(2, 3), [(0, 0), (1, 1), (2, 2), (3, 1)]);
+        assert_eq!(of(2, 4), [(0, 0), (2, 1), (4, 2)]);
+        assert_eq!(of(1, 1), [(0, 0)]);
+        assert_eq!(of(1, 2), [(0, 0), (1, 2)]);
+    }
+
     /// Up and back in three beats, three notes in half a bar of 6/8.
     #[test]
     fn fits_the_metre() {
@@ -1014,6 +1161,7 @@ mod tests {
             Figure::Held,
             Figure::Hymn,
             Figure::MovingBass,
+            Figure::OpenFifths,
         ] {
             let played = improvise_left_hand(low.clone(), &bars(6, 4), figure);
             let added = lower(&played);

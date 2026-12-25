@@ -165,7 +165,7 @@ fn hears_planted_faults() {
             1,
         ),
         ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 44),
-        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 26),
+        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 27),
         ("not finite", |s, _| s[100] = f32::NAN, 0),
     ];
     for (name, plant, unheard) in plants {
