@@ -6,8 +6,8 @@ notes softly to loudly, with the pedal up and down, and its release
 
 Level: **the tables of partials are fitted, the rest set by hand.** `tables`
 rebuilds the tables of `crates/chiff/src/instrument/piano/tables.rs` from the
-recordings. Those chiff ships were fitted by scripts since lost, and approved
-by ear; the recipe never writes over them, and its own differ, see
+recordings. Those chiff ships were fitted by scripts that are not in the repository,
+and approved by ear; the recipe never writes over them, and its own differ, see
 [below](#the-tables). It measures the recordings and chiff's piano in the same
 way and compares the two.
 
