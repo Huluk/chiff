@@ -49,5 +49,6 @@ for [`chiff-tune verify`](../chiff-tune/README.md#verify).
 ## On GitHub
 
 Both comparisons run on GitHub for every pull request (`.github/workflows/checks.yml`),
-the platforms being Linux on x64 and arm64, macOS on arm64 and Windows on
-x64; each run's summary shows the tables.
+the platforms being Linux on x64 and arm64 and Windows on x64, and macOS on
+arm64 [on request](../../doc/testing.md#checks); each run's summary shows
+the tables.
