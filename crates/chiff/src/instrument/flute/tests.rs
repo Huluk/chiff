@@ -25,17 +25,20 @@ fn joins_as_the_steps_say() {
             attack_fraction: 0.45
         })))
     );
-    let rested = |rest| {
+    // Let go before the rest, the first sounds on into it for its release.
+    let rested = |rest: i64| {
         let steps = vec![
             Step::note(a, ms(100)),
             Step::rest(ms(rest)),
             Step::note(b, ms(100)),
         ];
-        render(steps)[800..800 + 8 * rest as usize]
-            .iter()
-            .any(|&s| s != 0.0)
+        let samples = render(steps);
+        let ends = 800 + 8 * rest as usize;
+        let last = samples[ends - 8..ends].iter();
+        last.fold(0.0f32, |peak, s| peak.max(s.abs()))
     };
     for rest in [1, 15, 16, 249] {
-        assert!(!rested(rest), "slurred across a rest of {rest} ms");
+        let left = rested(rest);
+        assert!(left < 0.01, "slurred across a rest of {rest} ms: {left}");
     }
 }

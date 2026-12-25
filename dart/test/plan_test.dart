@@ -125,6 +125,7 @@ void main() {
       final plan = TrackPlan(
         sampleRate: 48000,
         samples: int.parse(head[2]),
+        held: int.parse(head[2]),
         clips: const [],
         placements: placements,
         fade: head[3] == '-'
@@ -164,6 +165,7 @@ void main() {
     final plan = TrackPlan(
       sampleRate: 8000,
       samples: 9995,
+      held: 9995,
       clips: const [],
       placements: placements,
     );
@@ -191,6 +193,7 @@ void main() {
     final plan = TrackPlan(
       sampleRate: 8000,
       samples: 100,
+      held: 100,
       clips: const [],
       placements: [place(0, 0, 100), place(1, 10, 5)],
     );
@@ -296,13 +299,10 @@ void main() {
     final plans = session.plan(_harp);
     session.dispose();
     expect(plans.render(1, 0), throwsRangeError);
-    expect(plans.render(0, 1), throwsRangeError);
+    expect(plans.render(0, 2), throwsRangeError);
     final rendering = plans.render(0, 0);
     plans.dispose();
-    expect(
-      await rendering,
-      hasLength(plans.tracks.single.clips.single.samples),
-    );
+    expect(await rendering, hasLength(plans.tracks.single.clips.first.samples));
     expect(plans.render(0, 0), throwsStateError);
     plans.dispose();
   });

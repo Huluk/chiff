@@ -11,10 +11,10 @@ strings of `synth/`.
 - **Options**: `kind`, `Grand` (the default) or `Upright`
   ([below](#upright)); `pedal`, `Up` (the default) or `Down` ([below](#pedal)).
 - **Emphasis**: how hard a key is struck ([below](#emphasis)).
-- **Length**: ends at the length (one sample short where the sample
-  count at half the rate is odd): the dampers fall 160 ms before it, with
-  the quiet noise of the action. Keys above D♯6 have none and fade out
-  over those 160 ms ([a note's length](../concepts.md#a-notes-length)).
+- **Length**: a key is held for the length, then its damper falls, with
+  the quiet noise of the action, over 300 ms, in the bass up to 406 ms.
+  Keys above D♯6 have none and fade out over 2 s ([release](#release),
+  [a note's length](../concepts.md#a-notes-length)).
 
 ## Strings
 
@@ -101,7 +101,7 @@ With `PianoPedal::Down` all dampers are raised:
   bass, 40 dB around C4, 50 dB in the treble, those most that share a
   partial with it.
 
-The note still ends at its length, where the pedal comes up and all dampers
+The note is still let go at its length, where the pedal comes up and all dampers
 fall. A caller holds it for as long as the pedal is down, or leaves that to
 the planner: [`Track::pedal`](../planner.md#the-pianos-pedal) takes the
 times at which it is.
@@ -116,7 +116,7 @@ note's length: the damper falls on the strings, which fall by 1/e in 62 ms
 at C2, 32 ms at C4 and 18 ms at C6, and the action falls back with a
 quiet noise, some 45 dB below the note. It starts from the state of the
 strings, the soundboard and the filters at that sample, computed, at the
-level of the note rendered for 580 ms or more: put on the sample after
+level of the note: put on the sample after
 the held note, it goes on without a step. It lasts 300 ms, whatever the
 note's length; below F♯2 longer the lower the note, 360 ms at C2, 406 ms
 from C1 down.
@@ -126,7 +126,7 @@ damped too, each region of the keyboard as fast as its dampers.
 
 Keys above D♯6 have no damper: their strings ring on as if held, for 2 s
 at most, fading out over the last second. The planner places a release
-with [`NoteEnd::Release`](../planner.md#note-ends).
+after each note ([note ends](../planner.md#note-ends)).
 
 ## Known limits
 

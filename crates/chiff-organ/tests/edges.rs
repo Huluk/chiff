@@ -23,7 +23,7 @@ fn renders_notes_of_no_and_one_sample_finite() {
         .with_data(chiff_organ::data());
     for registration in PRESETS {
         let organ = Instrument::Organ(Organ::default().registration(registration));
-        for (length, samples) in [(Micros(20), 0), (Micros(21), 1)] {
+        for (length, samples) in [(Micros(20), 0), (Micros(21), 1 + 3840)] {
             for seed in [0, 2_813_085_257] {
                 let note = Note::new(organ.clone(), 220.0, length).seed(seed);
                 let out = renderer.render(&Sound::Note(note)).unwrap().samples;
@@ -160,7 +160,7 @@ fn renders_a_runs_notes_once_per_pitch_and_key() {
         });
         let run = Run::new(
             organ.clone(),
-            vec![first, Step::rest(Micros(50_000)), second],
+            vec![first, Step::rest(Micros(100_000)), second],
         );
         renderer.render(&Sound::Run(run)).unwrap().samples
     };
@@ -170,7 +170,7 @@ fn renders_a_runs_notes_once_per_pitch_and_key() {
     assert_ne!(upper, lower);
     let mixed = run([Some(72), Some(73)]);
     assert_ne!(mixed, lower);
-    let second = 150 * 24;
+    let second = 200 * 24;
     assert_eq!(mixed[..second], lower[..second]);
     assert_eq!(mixed[second..], upper[second..]);
 
@@ -216,4 +216,33 @@ fn draws_a_run_from_its_seed() {
 fn credits_the_recordings() {
     assert_eq!(chiff_organ::STOPS.credits(), chiff_organ::CREDITS);
     assert!(!chiff_organ::CREDITS.is_empty());
+}
+
+/// Up to where it is let go a note is the same however long it is held, but
+/// for a wind noise 40 dB below it; then its pipes close over 80 ms.
+#[test]
+fn lets_a_note_go_after_its_length() {
+    let mut renderer = Renderer::new(24_000)
+        .unwrap()
+        .with_data(chiff_organ::data());
+    for registration in [Registration::BRIGHT, Registration::TRUMPET] {
+        let organ = Instrument::Organ(Organ::default().registration(registration));
+        let note = |millis| {
+            Note::new(organ.clone(), 220.0, Micros::from_millis(millis))
+                .key(57)
+                .seed(2)
+        };
+        let long = renderer.render(&Sound::Note(note(4000))).unwrap();
+        for millis in [60, 700, 1450, 2000] {
+            let whole = renderer.render(&Sound::Note(note(millis))).unwrap();
+            let held = 24 * millis as usize;
+            assert_eq!((whole.held, whole.samples.len()), (held, held + 1920));
+            let power = |of: &dyn Fn(usize) -> f32| (0..held).map(|i| of(i).powi(2)).sum::<f32>();
+            let off = power(&|i| whole.samples[i] - long.samples[i]);
+            let share = off / power(&|i| long.samples[i]);
+            assert!(share < 1e-4, "{registration:?} {millis}: {share}");
+            let release = renderer.render(&Sound::Release(note(millis))).unwrap();
+            assert!(whole.samples[held..] == release.samples);
+        }
+    }
 }

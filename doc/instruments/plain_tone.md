@@ -6,6 +6,6 @@ synthesis of `synth/additive.rs`.
 
 - **Plays**: notes, with their own attack. No runs, chords or tonguing.
 - **Options**: none.
-- **Length**: ends at the length, with raised-cosine fades of 20 ms
-  within it ([a note's length](../concepts.md#a-notes-length)).
+- **Length**: fades in over 20 ms by a raised cosine, and out over 20 ms
+  after the length ([a note's length](../concepts.md#a-notes-length)).
 - **Seed**: no random parts; the seed changes nothing.

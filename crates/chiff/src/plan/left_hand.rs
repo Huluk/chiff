@@ -946,7 +946,7 @@ mod tests {
         assert_eq!(broken.style, Style::Harmony(Lead::Highest));
         assert_eq!(broken.events[..14], twinkle().events);
         let plan = Session::new(48_000).unwrap().plan(&broken).unwrap();
-        assert_eq!(plan.samples(), 48_000 * 8 + 3840);
+        assert_eq!(plan.held(), 48_000 * 8);
     }
 
     /// An organ's hymn: the bass anew with each chord, a tenor and an alto
@@ -987,7 +987,8 @@ mod tests {
         };
         let plan = Session::new(48_000).unwrap().plan(&harp).unwrap();
         let level = |p: &crate::Placement| p.gain * p.level;
-        let quiet = plan.placements().iter().map(level).filter(|l| *l < 0.5);
+        let held = plan.placements().iter().filter(|p| !p.release);
+        let quiet = held.map(level).filter(|l| *l < 0.5);
         let quiet: Vec<f64> = quiet.collect();
         assert_eq!(quiet.len(), voices.len());
         let expected = 10f64.powf(VOICE_DB / 20.0);

@@ -14,14 +14,14 @@ use super::{Phone, Singer, Voice, Vowel, VowelFormants, VowelSet};
 use crate::math;
 use crate::random::seed_for;
 use crate::renderer::Scratch;
-use crate::signal::from_db;
+use crate::signal::{from_db, peak_of};
 use crate::synth::additive::{
     Breath, Envelopes, FormantBreath, Swing, Tone, smooth_noise, sway_at, synthesize_tone,
 };
 use crate::synth::formant::{Formant, formant_gain, formant_response};
 use crate::synth::glide::{PitchStep, by_step_at, frequency_at};
-use crate::synth::loudness::with_note_loudness;
-use crate::synth::{lerp, render_rate, rise};
+use crate::synth::loudness::{LEVEL_REFERENCE, loudest_of, note_loudness_gain, with_note_loudness};
+use crate::synth::{fade_out, lerp, render_rate, rise};
 use crate::time::{Micros, samples_for};
 
 /// The hum: the lips closed, the sound let out through the nose, on the
@@ -56,7 +56,7 @@ impl Hum {
 }
 
 /// How a note fades out.
-const RELEASE: Micros = Micros(100_000);
+pub(crate) const RELEASE: Micros = Micros(100_000);
 
 /// How far below the Nyquist frequency of the rendering the high band
 /// ends, so harmonics swinging up stay below it.
@@ -95,11 +95,13 @@ struct Floor {
 /// How a line of notes is sung: its `steps` gliding into one another
 /// (none for a single note), their `vowels` one per step if given, faded
 /// out over `release`, its approach sized for a first note `first_note`
-/// long, `slide` of it sung.
+/// long, `slide` of it sung; at the level of its first `level_over`, sung on
+/// for that long at least, where given, else of all of it.
 pub(super) struct Line<'a> {
     pub(super) steps: &'a [PitchStep],
     pub(super) vowels: Option<&'a [Vowel]>,
     pub(super) release: Micros,
+    pub(super) level_over: Option<Micros>,
     pub(super) first_note: Micros,
     pub(super) slide: f64,
 }
@@ -120,6 +122,7 @@ pub(crate) fn render_note(
         steps: &[],
         vowels: None,
         release: RELEASE,
+        level_over: Some(LEVEL_REFERENCE),
         first_note: voice.approach_for.unwrap_or(length),
         slide: 1.0,
     };
@@ -129,6 +132,11 @@ pub(crate) fn render_note(
 /// How many samples a note of `voice`, `length` long, sung with `seed`
 /// comes to at `rate` ([`sing`]).
 pub(crate) fn note_samples(voice: &Voice, length: Micros, seed: i64, rate: u32) -> usize {
+    dry_samples(length, seed, rate) + tail(voice, rate)
+}
+
+/// [`note_samples`] without what the room adds.
+fn dry_samples(length: Micros, seed: i64, rate: u32) -> usize {
     let late = Take::of(seed).late;
     let span = Micros(length.0 - late.0);
     let sung = if span.0 <= 0 {
@@ -137,7 +145,7 @@ pub(crate) fn note_samples(voice: &Voice, length: Micros, seed: i64, rate: u32) 
         let half = render_rate(rate);
         samples_for(late, rate) + samples_for(span, half) * i64::from(rate / half)
     };
-    sung.max(0) as usize + tail(voice, rate)
+    sung.max(0) as usize
 }
 
 /// Appends `voice`'s `line`, starting at `hz`, `length` long, to `out`
@@ -161,8 +169,9 @@ pub(super) fn sing(
     let kind = singer.kind();
     let take = Take::of(seed);
     let blending = Blending::of(voice, &take);
-    let span = Micros(length.0 - take.late.0);
-    if span.0 <= 0 {
+    let sung = length.max(line.level_over.unwrap_or(length));
+    let span = Micros(sung.0 - take.late.0);
+    if length <= take.late {
         out.resize(
             start + samples_for(length, rate).max(0) as usize + tail(voice, rate),
             0.0,
@@ -357,7 +366,10 @@ pub(super) fn sing(
     };
     out.resize(start + samples_for(take.late, rate) as usize, 0.0);
     synthesize_tone(&tone, &mut scratch.values, out);
-    if blending.room {
+    let room = |out: &mut Vec<f32>, values: &mut Vec<f64>| {
+        if !blending.room {
+            return;
+        }
         let mut pitches = vec![hz];
         for step in steps {
             if !pitches.contains(&step.frequency) {
@@ -365,17 +377,32 @@ pub(super) fn sing(
             }
         }
         let least_db = kind.room_keeps_db;
-        in_room(
-            out,
-            start,
-            &pitches,
-            least_db,
-            seed,
-            rate,
-            &mut scratch.values,
-        );
+        in_room(out, start, &pitches, least_db, seed, rate, values);
+    };
+    let Some(over) = line.level_over else {
+        room(out, &mut scratch.values);
+        with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+        return out.len() - start;
+    };
+    let ended = (sung > length).then(|| {
+        let mut ended = out.clone();
+        ended.truncate(start + dry_samples(length, seed, rate));
+        let release = samples_for(line.release, rate) as usize;
+        fade_out(&mut ended[start..], release);
+        ended
+    });
+    room(out, &mut scratch.values);
+    let measured = (samples_for(over, rate) as usize).min(out.len() - start);
+    let measured = &out[start..start + measured];
+    let loudest = loudest_of(measured, rate, &mut scratch.values);
+    if let Some(mut ended) = ended {
+        room(&mut ended, &mut scratch.values);
+        *out = ended;
     }
-    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+    let gain = note_loudness_gain(loudest, peak_of(&out[start..]));
+    for sample in &mut out[start..] {
+        *sample = (f64::from(*sample) * gain) as f32;
+    }
     out.len() - start
 }
 

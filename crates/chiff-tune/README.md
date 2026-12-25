@@ -205,7 +205,7 @@ organ, claves and metronome, chords, plans and timelines.
 
 | Measured | Limit |
 |---|---|
-| Loudness (loudest 400 ms) | -16 ± 0.5 LUFS |
+| Loudness (loudest 400 ms) | -16 ± 0.5 LUFS; held for a minute, a flute up to 1 LU louder, a voice 2, as the first 1.5 s set the level |
 | Peak | -1 dBFS |
 | Samples | finite, start and end within 1e-3, DC below -50 dB |
 | Pitch without vibrato, first 0.8 s | ≤ 2 % of frames off by over 50 cents, the rest ≤ 3 cents on average |

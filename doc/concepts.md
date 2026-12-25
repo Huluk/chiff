@@ -40,11 +40,10 @@ A `Sound` is one of five:
   it is rendered whole, as long as the instrument's hit
   (`Hit::length_of`).
 - `Release`: what sounds of a note from its length on, when it is let go
-  there: the harpsichord's or the piano's strings damped, the jacks or the
-  action falling back. It goes
-  on from the very sample the same note, held longer, stands at
-  ([harpsichord](instruments/harpsichord.md#release),
-  [piano](instruments/piano.md#release)).
+  there: strings damped, jacks or an action falling back, a breath or
+  pipes stopping. It is the end of the `Note` by itself, sample for
+  sample, and goes on from where the same note, held longer, stands
+  ([a note's length](#a-notes-length)).
 
 How runs are joined, chords spread and notes played strongly or gently is
 in [articulation](articulation.md). Each instrument's page in
@@ -66,9 +65,8 @@ first rule it breaks is the [error](errors.md) returned.
 
 ### Whole sounds
 
-Every model sets its sound to a loudness measured over the whole sound
-and shapes its fades by its length, so a sound is rendered whole before
-its first sample is played. A live note-on/note-off mode would need
+Every model sets its sound to a loudness measured over its loudest 400 ms,
+so a sound is rendered whole before its first sample is played. A live note-on/note-off mode would need
 another kind of model and is not offered.
 
 ### Loudness
@@ -81,6 +79,14 @@ silence), an accented hit louder by its instrument's accent (claves
 caller applies its own gain. A chord's [accent](articulation.md#accents)
 shifts the balance within the chord, not its loudness. A release comes at
 the level its note has left, not at note loudness.
+
+A short note is as loud as the start of the same note held for longer, so
+that how long it is held never changes how it begins. On an instrument
+that builds up slowly it so stays below −16 LUFS: the clarinet, the organ,
+the voice and the plain tone take their level from 1.5 s of the note, the
+others from 580 ms. What a note does later does not change its level
+either: a voice held for a minute wanders up to 1.7 dB above −16 LUFS, its
+peak still at most 0.89.
 
 ## Pitch
 
@@ -107,25 +113,40 @@ together) are each at most 60 s long.
 
 ### A note's length
 
-A note's length is how long it is held: its key down, its string left
-to ring, its breath blown. The sound rings past it by the instrument's
-release where it has one, and the samples are longer by that tail. Only
-the flute's breath and a voice's room among others have one; every
-other instrument ends at the length, its sound faded out within it (what
-follows a harpsichord's, a piano's or a guitar's note let go is a sound of its own,
-`Sound::Release`):
+One rule holds for every instrument that holds a note:
 
-| Instrument | At the end of its length |
+- A note's length is how long it is held: its key down, its string left
+  to ring, its breath blown. Its release always comes after that, never
+  out of it, so the samples are longer than the length.
+- Up to where it is let go a note sounds the same however long it is held,
+  its level too. Two small exceptions: the organ's wind noise differs, 50 dB
+  below full scale, and a voice slides onto the pitch of a short note by
+  less ([`approach_for`](instruments/voice.md#onset) sets it).
+- Only the next sound from the same source cuts a release short: the same
+  key or string struck again, or the next note of one player's line.
+
+`Samples::held` is the sample where the sound is let go, the length in
+samples; what comes next in time starts there. A caller with room for
+the length alone takes `Samples::cut()`, which drops the release and fades
+out over the last 20 ms before it; what a release sounds like by itself is
+`Sound::Release`. A chord is let go as a whole. In a run a note before a
+rest and the last one have their release, the others join the next as
+[articulation](articulation.md#steps-of-a-run) says.
+
+| Instrument | Its release after the length |
 |---|---|
-| Plain tone | ends at the length: a 20 ms raised-cosine fade within it |
-| Harp | ends at the length (one sample short where the count at half the rate is odd): the ringing strings faded over 80 ms within it |
-| Guitar | ends at the length (one sample short where the count at half the rate is odd): the strings damped 160 ms before it, the body ringing out |
-| Piano | ends at the length (one sample short where the count at half the rate is odd): the dampers fall 160 ms before it; keys above D♯6 fade over those |
-| Harpsichord | ends at the length (one sample short where the count at half the rate is odd): 80 ms fade within it |
-| Clarinet | ends at the length: 60 ms fade within it, its breath too |
-| Organ | ends at the length: the pipes' 60 ms release within it |
-| Voice | ends at the length (up to 2 samples short: every even rate from 32 kHz loses 1 where the count at the full rate is odd, and a seed other than 0 can lose 1 more; 600 ms at 44.1 kHz, nonzero seed: 26458, not 26460): faded over 100 ms within it; a run ends at its length exactly, each legato line faded over 80 ms within it. Among others (`VoiceBlend::Lead`, `Among`), its room rings 50 ms past the length of a note or a run (not of a run of rests only), so its samples are 50 ms longer |
-| Flute | the tone ends at the length, faded over 80 ms within it; its breath fades from there to 70 ms past the length, so its samples are 70 ms longer |
+| Plain tone | 20 ms, a raised-cosine fade |
+| Harp | 300 ms: a hand stops the strings |
+| Guitar | 400 ms: a hand stops the strings, the body rings out |
+| Piano | 300 ms, in the bass up to 406 ms: the dampers fall; keys above D♯6 have none and fade out over 2 s |
+| Harpsichord | 400 ms, in the bass up to 812 ms: the jacks fall back and damp the strings |
+| Clarinet | 60 ms, its breath too |
+| Organ | 80 ms: the pipes close |
+| Voice | 100 ms, a sung line 80 ms; among others (`VoiceBlend::Lead`, `Among`) its room rings 50 ms longer |
+| Flute | 80 ms for the tone, 150 ms for the breath; in a run 80 ms for both |
+
+The percussion is outside the rule: a hit is not held, it sounds for as
+long as it sounds.
 
 ### Silence is a sound
 

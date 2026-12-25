@@ -16,6 +16,7 @@ use crate::synth::additive::{
     bloom_envelopes, synthesize_tone,
 };
 use crate::synth::curve::{Curve, HarmonicCurve, SILENT, curve_at, harmonic_curve_at};
+use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::Micros;
 
 pub(crate) mod run;
@@ -344,11 +345,7 @@ const ONSET: BreathOnset = BreathOnset {
 };
 
 /// How long the flute's tone fades out.
-const RELEASE: Micros = Micros(80_000);
-
-/// How long a note is measured for its level, so that a note of any
-/// length begins as one this long does.
-const REFERENCE: Micros = Micros(1_500_000);
+pub(crate) const RELEASE: Micros = Micros(80_000);
 
 /// The kinds of flute playing at `hz`, each with its share, adding up to
 /// 1, see [`KINDS`]; `alone` by itself if given.
@@ -604,7 +601,7 @@ pub(crate) fn render_note(
         breath: Some(Breath::Gated(breath_at(hz, cents, alone))),
         vibrato: Some(vibrato_at(hz, cents, alone)),
         seed,
-        reference: Some(REFERENCE),
+        reference: Some(LEVEL_REFERENCE),
         at_note_loudness: true,
         start_only,
         ..Tone::new(hz, rate, length, &partials)

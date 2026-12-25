@@ -19,11 +19,11 @@ loudness. Model:
   close note, 0.4, 0.63 or 1 at a phrase's start
   ([tonguing](../articulation.md#tonguing-under-auto)). A tongued note
   alone takes `attack_fraction` of its own attack time.
-- **Length**: a note ends at the length, its tone and breath faded over
-  60 ms within it ([a note's length](../concepts.md#a-notes-length)). A
-  run ends at its last note, as long as its steps together: each note
-  fades out over 50 ms where the next step begins, the last one too. A
-  note before a slurred one fades instead over the slur's crossfade,
+- **Length**: a note is blown for the length, its tone and breath fading
+  out over 60 ms after it
+  ([a note's length](../concepts.md#a-notes-length)); so is a note of a
+  run before a rest, and the last. The others fade out over 50 ms up to
+  where the next begins. A note before a slurred one fades instead over the slur's crossfade,
   20 ms below A4 and 50 ms from A4 (on the bass clarinet alone from A3),
   which ends after the slurred note starts.
 

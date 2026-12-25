@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument, InstrumentKind, Phone, organ, voice};
+use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, organ, voice};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
@@ -17,8 +17,8 @@ use crate::random::hash;
 use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_flute, check_length};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
-use crate::synth::run::whole_seconds;
-use crate::time::{Micros, sample_at};
+use crate::synth::run::{self, whole_seconds};
+use crate::time::{Micros, sample_at, samples_for};
 
 /// How long a note held for its length fades out where it ends: as a key
 /// let go on an instrument of several notes at once (Tontreffer's
@@ -59,7 +59,7 @@ pub(crate) const MIN_CLIP: Micros = Micros(580_000);
 /// How long a clip is rendered for a note held `held`: past it by the
 /// coda, so that the clip sounds unfaded to where the note is cut, at
 /// least [`MIN_CLIP`] (but on the plain tone and the clarinet, whose
-/// level is measured over their whole render), at most [`MAX_NOTE`]; on
+/// level is that of the note held longer whatever the render), at most [`MAX_NOTE`]; on
 /// the organ, whose every sample depends on its length, as its runs render
 /// a note: 1.5 s, a longer one in whole seconds.
 pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
@@ -347,7 +347,13 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         )
     });
     let kind = instrument.kind();
-    let lets_go = track.note_end == NoteEnd::Release && instrument.supports(Capability::Release);
+    let closing = kind
+        .closing()
+        .filter(|_| track.note_end == NoteEnd::Release);
+    // Released by a clip of its own, or by its placement fading it out for so
+    // long after its end.
+    let lets_go = closing == Some(Closing::Apart);
+    let closing = closing.and_then(Closing::fades).unwrap_or(Micros(0));
     let mut placed = Vec::new();
     if harmonic {
         let leading = match &track.style {
@@ -376,14 +382,25 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             rate,
             cut,
             lets_go,
+            closing,
         };
         placed = harmony::plan(&voiced, &setting);
         placed.sort_by_key(|p| p.placement.at);
     }
     if lined {
         let notes = match instrument {
-            Instrument::Voice(voice) => melody::sung(voice, &melody, track_gain, rate)?,
-            _ => melody::plan(instrument, &melody, &track.sections, track_gain, rate, cut),
+            Instrument::Voice(voice) => {
+                melody::sung(voice, &melody, closing.0 > 0, track_gain, rate)?
+            }
+            _ => melody::plan(
+                instrument,
+                &melody,
+                &track.sections,
+                closing,
+                track_gain,
+                rate,
+                cut,
+            ),
         };
         for mut note in notes {
             let p = &mut note.placement;
@@ -411,10 +428,15 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 Some((end, _)) => usize::try_from(end - at).unwrap_or(usize::MAX),
                 None => usize::MAX,
             };
-            let clip = Clip::new(s.sound, rate);
+            let held = samples_for(s.held, rate) as usize;
+            let clip = Clip::new(closing_itself(s.sound, closing), rate);
             placed.push(Placed {
                 then: None,
-                let_go: None,
+                let_go: s.key.map(|key| LetGo {
+                    key,
+                    held,
+                    rings: 0,
+                }),
                 placement: Placement {
                     clip: 0,
                     at,
@@ -431,27 +453,33 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             });
             continue;
         }
-        let held = match cut {
+        let (held, room) = match cut {
             Some((end, _)) if at >= end => continue,
-            Some((_, ends)) => s.held.min(Micros(ends.0 - s.start.0)),
-            None => s.held,
+            Some((_, ends)) => {
+                let left = Micros(ends.0 - s.start.0);
+                (s.held.min(left), Micros(left.0 - s.held.0.min(left.0)))
+            }
+            None => (s.held, Micros(i64::MAX)),
         };
         // A note held into the longest clip's coda sounds to the clip's
         // end, faded by its coda alone.
-        let capped = held.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
+        let capped = held.0.saturating_add(closing.0 + coda(kind).0) > MAX_NOTE.0;
         let written = sample_at(Micros(s.start.0.saturating_add(held.0)), rate) - at;
-        let mut count = if capped { u64::MAX } else { written };
+        let (after, fade) = run::ending(closing, room, s.fade);
+        let sounds = Micros(held.0 + after.0);
+        let until = sample_at(Micros(s.start.0.saturating_add(sounds.0)), rate) - at;
+        let mut count = if capped { u64::MAX } else { until };
         if let Some((end, _)) = cut {
             count = count.min(end - at);
         }
         // Its key is let go at its end even where it sounds past it.
         let let_go = usize::try_from(count.min(written)).unwrap_or(usize::MAX);
-        let clip = Clip::new(with_length(s.sound, render_length(kind, held)), rate);
+        let clip = Clip::new(with_length(s.sound, render_length(kind, sounds)), rate);
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         let fade_out = if capped {
             0
         } else {
-            usize::try_from(sample_at(s.fade, rate)).unwrap_or(usize::MAX)
+            usize::try_from(sample_at(fade, rate)).unwrap_or(usize::MAX)
         };
         placed.push(Placed {
             clip,
@@ -480,17 +508,26 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed = pedal::held_on(placed, &track.pedal, rate, cut.map(|(end, _)| end));
     }
     placed = release::ringing(placed, rate, cut.map(|(end, _)| end));
+    let held = placed
+        .iter()
+        .map(|p| {
+            let sounds = p.placement.count;
+            let held = p.let_go.map_or(sounds, |let_go| let_go.held.min(sounds));
+            p.placement.at + held as u64
+        })
+        .max()
+        .unwrap_or(0);
     if lets_go {
         placed = release::released(placed, rate, cut.map(|(end, _)| end));
     }
-    Ok(gather(rate, placed, fade_out))
+    Ok(gather(rate, placed, held, fade_out))
 }
 
 /// The plan of `placed`, each a clip, the clip it goes on as, if any, and
 /// a placement of them (their indices aside), in order: each id one clip,
 /// in the order of its first use, rendered as long as its longest use
 /// needs.
-fn gather(rate: u32, placed: Vec<Placed>, fade_out: Option<TrackFade>) -> Plan {
+fn gather(rate: u32, placed: Vec<Placed>, held: u64, fade_out: Option<TrackFade>) -> Plan {
     let mut clips: Vec<Clip> = Vec::new();
     let mut found: BTreeMap<ClipId, usize> = BTreeMap::new();
     let mut index = |clip: Clip| match found.get(clip.id()) {
@@ -529,7 +566,23 @@ fn gather(rate: u32, placed: Vec<Placed>, fade_out: Option<TrackFade>) -> Plan {
         p.count = p.count.min(clips[read].samples());
         p.fade_out = p.fade_out.min(p.count);
     }
-    Plan::new(rate, clips, placements, fade_out)
+    Plan::new(rate, clips, placements, held, fade_out)
+}
+
+/// `sound`, a voice's note, longer by `closing`, over which it fades itself
+/// out, its approach still sized for the time it is held; any other as it
+/// is.
+fn closing_itself(sound: Sound, closing: Micros) -> Sound {
+    match sound {
+        Sound::Note(mut note) if closing.0 > 0 => {
+            if let Instrument::Voice(voice) = &mut note.instrument {
+                voice.approach_for.get_or_insert(note.length);
+                note.length = Micros(note.length.0 + closing.0);
+            }
+            Sound::Note(note)
+        }
+        sound => sound,
+    }
 }
 
 fn sound_length(sound: &Sound) -> Micros {
@@ -611,7 +664,7 @@ fn block(
             .check_event(&note(hz, pitch, Micros(1), 0.0))
             .map_err(|e| at_event(e, at))?;
     }
-    check_length(chord.length).map_err(|e| at_event(e, at))?;
+    check_length(chord.length, MAX_NOTE).map_err(|e| at_event(e, at))?;
     let boosted = match &chord.accent {
         Some(accent) if accent.index >= hz.len() => {
             return Err(Error::AccentOutOfRange {

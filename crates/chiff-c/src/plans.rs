@@ -441,6 +441,7 @@ pub unsafe extern "C" fn chiff_plans_free(plans: *mut ChiffPlans) {
 struct PlanJson<'a> {
     sample_rate: u32,
     samples: u64,
+    held: u64,
     clips: Vec<ClipJson<'a>>,
     placements: Vec<PlacementJson>,
     fade_out: Option<FadeJson>,
@@ -540,6 +541,7 @@ fn plans_json(plans: &[Plan]) -> Result<CString, Failure> {
             Ok(PlanJson {
                 sample_rate: plan.sample_rate(),
                 samples: plan.samples(),
+                held: plan.held(),
                 clips: plan
                     .clips()
                     .iter()
@@ -704,6 +706,7 @@ mod tests {
         for (t, (plan, json)) in expected.iter().zip(got).enumerate() {
             assert_eq!(u(&json["sample_rate"]), u64::from(plan.sample_rate()));
             assert_eq!(u(&json["samples"]), plan.samples());
+            assert_eq!(u(&json["held"]), plan.held());
             assert_eq!(f(&json["loudness"]), plan.loudness().to_bits());
             let mut loudness = 0.0;
             // SAFETY: live plans and a local.
@@ -854,7 +857,7 @@ mod tests {
         let mut text = String::from(
             "# The tracks of piece.json planned by chiff's Rust API and mixed by the\n\
              # formula of chiff::Plan; written by the chiff-c test\n\
-             # mixes_the_piece_as_its_fixture on macOS arm64.\n\
+             # mixes_the_piece_as_its_fixture on Linux x64.\n\
              # track index clips placements count fnv-hash first-16 middle-from\n\
              # middle-16 last-16 (f32 bits)\n",
         );
@@ -1134,7 +1137,7 @@ mod tests {
         }
         assert_eq!(last_error(), "");
         let samples = json_of(plans)[0]["clips"][0]["samples"].as_u64().unwrap() as usize;
-        assert_eq!(samples, 504);
+        assert_eq!(samples, 984);
         for (track, clip, len, code, message) in [
             (0, 0, samples, CHIFF_OK, ""),
             (1, 0, samples, CHIFF_ERROR_INVALID_INDEX, "track 1 of 1"),
@@ -1150,7 +1153,7 @@ mod tests {
                 0,
                 samples + 1,
                 CHIFF_ERROR_INVALID_BUFFER,
-                "buffer of 505 for a clip of 504 samples",
+                "buffer of 985 for a clip of 984 samples",
             ),
         ] {
             let (got, buf) = render(plans, track, clip, len);

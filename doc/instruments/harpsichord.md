@@ -28,9 +28,9 @@ modal string of `synth/`.
   presets: `SINGLE` (the back 8′), `DOUBLE` (both 8′), `FULL` (both and
   the 4′), `LUTE`. A note is as loud whatever is drawn: more stops change
   its colour, not its level.
-- **Length**: ends at the length (one sample short where the sample
-  count at half the rate is odd), faded over 80 ms within it
-  ([a note's length](../concepts.md#a-notes-length)).
+- **Length**: a key is held for the length, then let go, over 400 ms, in
+  the bass up to 812 ms ([release](#release),
+  [a note's length](../concepts.md#a-notes-length)).
 
 ## Release
 
@@ -38,12 +38,11 @@ modal string of `synth/`.
 note's length: the strings, damped, fall by 1/e in 140 ms at C2, 36 ms at
 C4 and 18 ms at C6, and the jacks fall back with a short noise. It starts
 from the state of the strings, the soundboard and the filters at that
-sample, computed, not searched for in a render, at the level of the note
-rendered for 580 ms or more: put on the sample after the held note, it
+sample, computed, not searched for in a render, at the level of the note:
+put on the sample after the held note, it
 goes on without a step. It lasts 400 ms, whatever the note's length;
 below B♭2 longer the lower the note, 562 ms at F2, 812 ms from C2 down.
-The planner places it with
-[`NoteEnd::Release`](../planner.md#note-ends).
+The planner places it after each note ([note ends](../planner.md#note-ends)).
 
 Known limits: every jack falls back alike, whatever the note's length;
 the quill brushing the string on its way back is not modelled. A string

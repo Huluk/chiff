@@ -35,6 +35,9 @@ pub struct ChiffData {
 pub struct ChiffSamples {
     pub samples: *mut f32,
     pub len: usize,
+    /// How many of them until the sound is let go: its release follows
+    /// (`held` of `chiff::Samples`).
+    pub held: usize,
 }
 
 macro_rules! codes {
@@ -166,6 +169,7 @@ pub unsafe extern "C" fn chiff_render(
         out.write(ChiffSamples {
             samples: ptr::null_mut(),
             len: 0,
+            held: 0,
         });
     }
     if json.is_null() {
@@ -179,7 +183,7 @@ pub unsafe extern "C" fn chiff_render(
     };
     // SAFETY: json is not null and NUL-terminated, by the contract above.
     let json = unsafe { CStr::from_ptr(json) };
-    let samples = match guarded(|| render(json, sample_rate, data)) {
+    let chiff::Samples { samples, held, .. } = match guarded(|| render(json, sample_rate, data)) {
         Ok(samples) => samples,
         Err(code) => return code,
     };
@@ -189,7 +193,7 @@ pub unsafe extern "C" fn chiff_render(
     let len = samples.len();
     let samples = Box::into_raw(samples.into_boxed_slice()).cast::<f32>();
     // SAFETY: as above.
-    unsafe { out.write(ChiffSamples { samples, len }) };
+    unsafe { out.write(ChiffSamples { samples, len, held }) };
     CHIFF_OK
 }
 
@@ -216,7 +220,7 @@ fn data_of(data: *const ChiffData) -> Option<Data> {
     None
 }
 
-fn render(json: &CStr, sample_rate: u32, data: Data) -> Result<Vec<f32>, Failure> {
+fn render(json: &CStr, sample_rate: u32, data: Data) -> Result<chiff::Samples, Failure> {
     #[cfg(test)]
     if PANIC_IN_RENDER.take() {
         panic!("injected");
@@ -228,14 +232,13 @@ fn render(json: &CStr, sample_rate: u32, data: Data) -> Result<Vec<f32>, Failure
         request::ReadError::Json(_) => Failure(CHIFF_ERROR_BAD_JSON, e.to_string()),
         request::ReadError::Key { .. } => Failure(CHIFF_ERROR_INVALID_KEY, e.to_string()),
     })?;
-    let samples = Renderer::new(sample_rate)
+    Renderer::new(sample_rate)
         .map(|renderer| renderer.with_data(data))
         .and_then(|mut renderer| match &request.sound {
             Sound::Note(note) if request.start_only => renderer.__render_start(note),
             sound => renderer.render(sound),
         })
-        .map_err(|e| Failure(code_of(&e), e.to_string()))?;
-    Ok(samples.samples)
+        .map_err(|e| Failure(code_of(&e), e.to_string()))
 }
 
 fn code_of(error: &Error) -> c_int {
@@ -348,6 +351,7 @@ pub unsafe extern "C" fn chiff_free(samples: *mut ChiffSamples) {
         samples.replace(ChiffSamples {
             samples: ptr::null_mut(),
             len: 0,
+            held: 0,
         })
     }
     .len;
@@ -412,6 +416,7 @@ mod tests {
         let mut out = ChiffSamples {
             samples: ptr::dangling_mut(),
             len: 7,
+            held: 7,
         };
         // SAFETY: json is a C string, data null or chiff_organ_data(), out a
         // local.
@@ -464,6 +469,7 @@ mod tests {
                     .with_data(chiff_organ::data())
                     .render(&sound)
                     .unwrap();
+                assert_eq!(out.held, expected.held);
                 // SAFETY: out holds what chiff_render put there.
                 let samples = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
                 assert_eq!(samples, expected.samples.as_slice());
@@ -597,12 +603,10 @@ mod tests {
         ];
         for (json, sound) in cases {
             let (status, mut out) = render_c(json, 44_100);
-            let expected = Renderer::new(44_100)
-                .unwrap()
-                .render(&sound)
-                .unwrap()
-                .samples;
+            let expected = Renderer::new(44_100).unwrap().render(&sound).unwrap();
             assert_eq!(status, CHIFF_OK, "{json:?}");
+            assert_eq!(out.held, expected.held, "{json:?}");
+            let expected = expected.samples;
             assert!(!expected.is_empty());
             // SAFETY: a successful render's samples and length.
             let got = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
@@ -652,7 +656,7 @@ mod tests {
             \"length\": 1, \"start_only\": true}}";
         let (status, mut out) = render_c(none, 24_000);
         assert_eq!(status, CHIFF_OK);
-        assert!(out.samples.is_null() && out.len == 0);
+        assert!(out.samples.is_null() && (out.len, out.held) == (0, 0));
         // SAFETY: what the render put there.
         unsafe { chiff_free(&mut out) };
         let piano = c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440,
@@ -667,7 +671,7 @@ mod tests {
             48_000,
         );
         assert_eq!(status, CHIFF_OK);
-        assert!(out.samples.is_null() && out.len == 0);
+        assert!(out.samples.is_null() && (out.len, out.held) == (0, 0));
         // SAFETY: what the render put there.
         unsafe { chiff_free(&mut out) };
     }
@@ -677,6 +681,7 @@ mod tests {
         let mut held = ChiffSamples {
             samples: ptr::null_mut(),
             len: 7,
+            held: 7,
         };
         // SAFETY: a local holding no samples.
         unsafe { chiff_free(&mut held) };
@@ -837,6 +842,7 @@ mod tests {
         let sentinel = || ChiffSamples {
             samples: ptr::dangling_mut(),
             len: 7,
+            held: 7,
         };
         let tone = note("440", "1000");
         let data = ptr::dangling::<ChiffData>();
@@ -849,14 +855,14 @@ mod tests {
                 CHIFF_ERROR_NULL_ARGUMENT
             );
             assert_eq!(last_error(), "json is NULL");
-            assert!(out.samples.is_null() && out.len == 0);
+            assert!(out.samples.is_null() && (out.len, out.held) == (0, 0));
             out = sentinel();
             assert_eq!(
                 chiff_render(tone.as_ptr(), 48_000, data, &mut out),
                 CHIFF_ERROR_INVALID_DATA
             );
             assert_eq!(last_error(), "data is neither NULL nor chiff_organ_data()");
-            assert!(out.samples.is_null() && out.len == 0);
+            assert!(out.samples.is_null() && (out.len, out.held) == (0, 0));
             assert_eq!(
                 chiff_render(tone.as_ptr(), 48_000, ptr::null(), ptr::null_mut()),
                 CHIFF_ERROR_NULL_ARGUMENT
@@ -901,7 +907,7 @@ mod tests {
         drop(silent);
         assert_eq!(status, CHIFF_ERROR_PANIC);
         assert_eq!(last_error(), "chiff panicked: injected");
-        assert!(out.samples.is_null() && out.len == 0);
+        assert!(out.samples.is_null() && (out.len, out.held) == (0, 0));
     }
 
     #[test]

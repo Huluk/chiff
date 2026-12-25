@@ -202,7 +202,8 @@ naming files by ids shortens long ones (by a hash, say). A plan lists each id
 once, in the order of its first use.
 
 A clip is rendered as long as its plan's longest use of it needs:
-that note's held length (up to where `Track::fade_out_at` cuts it) and
+how long that note is held (up to where `Track::fade_out_at` cuts it),
+the [release](#note-ends) its placement fades out over, and
 a coda of 80 ms (the plain tone's 20 ms, the piano's and the guitar's
 200 ms), at least the fade-out at the
 end of every render (80 ms; the plain tone's 20 ms, the clarinet's
@@ -214,7 +215,7 @@ cut each note where it ends and fade it there, so the coda is not
 heard. The organ is rendered as Tontreffer and its runs render it: 1.5 s,
 a note sounding longer in whole seconds, at most 60 s; a clip of one id
 is never lengthened. The voice is rendered for the length of its note or
-line and fades itself out; where the track's fade-out ends within one, it
+line and its release, and fades itself out; where the track's fade-out ends within one, it
 is still rendered whole and cut there.
 
 In a harmony every clip of a note of its own attack is rendered as
@@ -225,9 +226,8 @@ its clip's last 80 ms (the plain tone's 20 ms) is read into the clip's own
 fade-out, as in the app. The rule comes from Tontreffer and may change.
 
 A clip is never longer than level 1's longest note, 60 s. A note held
-into the coda before it (held over 59.92 s; the plain tone, whose coda
-is 20 ms, over 59.98 s) sounds to the clip's end instead, up to its
-coda longer than held, faded by the clip's own fade-out alone, not by
+into the coda and the release before it (held to within 0.2 s of 60 s) sounds to the
+clip's end instead, faded by the clip's own fade-out alone, not by
 the release; a note held over 60 s is `InvalidLength` at its event.
 
 `Clip::keep` marks the clips worth keeping: notes of the piano, the
@@ -249,18 +249,13 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Guitar, notes and chords | 580 ms (its coda 200 ms), as checked at 82.4 to 440 Hz against 1.6 s |
 | Piano, notes and chords | 580 ms (its coda 200 ms), as checked at 27.5 Hz to 2.6 kHz against 3 s |
 | Harp (notes, chords, strokes) | 580 ms |
-| Plain tone | never: differences up to −41 dBFS at 0.5 s, −48 dBFS at 1.5 s, −67 dBFS at 2 s, −150 dBFS at 5 s, against 20 s |
+| Plain tone, clarinet | every length, as checked from 30 ms at 110 Hz to 1 kHz against 20 s |
 | Organ, voice | not applicable: the id holds the length |
-| Clarinet | never: differences up to −8 dBFS at 200 ms, −15 dBFS at 0.5 s, −37 dBFS at 1 s, −43 dBFS at 1.6 s, −54 dBFS at 5 s, against 20 s |
 
-Below those lengths a render's level is measured over the loudest 400 ms
-it has, so a shorter render comes out louder: a 300 ms strum by 0.27 dB,
-a 300 ms piano note by up to 1.6 dB in the bass (in the treble it comes
-out up to 1.1 dB quieter, held back by its peak).
-So the planner renders every clip for at least 580 ms, the harp's
-length: from there the guarantee holds on every instrument but the
-plain tone and the clarinet, whose levels are measured over their
-whole render; they are rendered for their own length. Below its range
+The plain tone and the clarinet take their level from 1.5 s of the note
+however long the render, so they are rendered for their own length. The
+planner renders every other clip for at least 580 ms, the harp's length:
+from there the guarantee holds on every instrument. Below its range
 (under 65 Hz) the flute's renders differ at every length measured (up
 to −29 dBFS at 800 ms).
 A chord with offsets of its own whose last note starts late (measured
@@ -292,10 +287,15 @@ the stretch bit for bit as the whole does.
 
 The rules of this version:
 
-- A note or chord alone fades out over the last 80 ms of its length on
+- How a note ends that no other follows on is said under
+  [note ends](#note-ends), for every style: the rules here say when it is
+  let go, how it joins the next, and how it fades with `NoteEnd::Fade`.
+- A note or chord alone is let go at the end of its length; with
+  `NoteEnd::Fade` it fades out over the last 80 ms of it on
   the piano, the harp, the harpsichord, the guitar and the organ, else
   the last 50 ms (Tontreffer's `legatoRelease`, `sequenceRelease`).
-- A stroke fades out over its last 40 ms, right into the next stroke.
+- A stroke is let go at the end of its length or by the next stroke; with
+  `NoteEnd::Fade` it fades out over its last 40 ms, right into the next.
 - A chord of no pitches is checked as level 1 checks a chord (offsets
   on it are an `InvalidSpread`) and is silence: no clip, no
   placement.
@@ -312,7 +312,7 @@ The rules of this version:
   crossing within a period of its entry (`Skip::RisingFrom`), rising in
   by a glide while the note before fades out, also one that goes on:
   the crossing is found in its start going on as the clip of its own
-  attack. A note fades out over 50 ms where it ends.
+  attack. A note fades out over 50 ms up to where the next begins.
 - A melody on the organ follows the rules of its runs, the same code
   (`organ::run::plan`): a gap between notes is a rest; with
   `OrganTouch::Legato` a note is held 80 ms into the next of another
@@ -330,8 +330,8 @@ The rules of this version:
   the note before it, of another pitch, sounds on to 80 ms past the late
   start, and its own 50 ms before a repeat count from there. Each pitch,
   key and seed is one clip, rendered as long as its longest note sounds,
-  as the runs render it; each note is cut where it stops and faded out
-  over its last 80 ms.
+  as the runs render it; each note held into the next is cut there and
+  faded out over its last 80 ms.
 - A melody on the voice is sung as its runs are, the same code
   ([runs](instruments/voice.md#runs)): each legato line, up to a rest, a
   repeat of the pitch or a note started anew, is one clip, placed whole,
@@ -340,7 +340,7 @@ The rules of this version:
   its pitch. Weights are not read, as in the app, whose sung melodies have
   no accents. A line over 60 s, the longest run, is an `InvalidLength` at
   its first note. A voice's note alone is level 1's note. Among others the
-  room of a note or a line rings 50 ms past it. A line that sounds no
+  room of a note or a line rings 50 ms past its release. A line that sounds no
   sample has no placement.
 - A harmony is Tontreffer's `TrackRequest`, rule for rule, its times
   of written time (the 30 ms chord spread, the 150 ms chord span, the
@@ -356,8 +356,9 @@ The rules of this version:
   of it, at least 0.178 (k pitches in the chord); without a lead every
   note so, a note alone at 0.355, block chords on the piano and the
   organ twice that. A chord is accented by its strongest weight, as a
-  melody's note. Each note sounds to its end plus the release (80 ms on
-  the piano, the harp, the harpsichord, the guitar and the organ; 50 ms
+  melody's note. Each note sounds to its end plus the release (its
+  [own](#note-ends); with `NoteEnd::Fade` 80 ms on
+  the piano, the harp, the harpsichord, the guitar and the organ, 50 ms
   on the others), on the flute, the clarinet and the plain tone up to
   the next start, and fades out over the release. A repeat of its pitch
   and key cuts a note still sounding: in a track with a lead every
@@ -392,7 +393,8 @@ The rules of this version:
   sounds; a note's level is the placement's `level`, its gain and the
   track's its `gain`.
 - A melody on the other instruments (Tontreffer's `SequenceRequest`):
-  each note is held to its end, on the piano, the harp, the harpsichord
+  each note is held to its end, with `NoteEnd::Fade` on the piano, the
+  harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
   a rest up to the next note; before a repeat of its pitch, right after
   it or after a rest, it stops 50 ms early, or a quarter of the time
@@ -436,22 +438,41 @@ The rules of this version:
 
 ### Note ends
 
-`Track::note_end` chooses how a track's notes end where they are let go:
+A written length is how long a note is held, as in all of chiff
+([a note's length](concepts.md#a-notes-length)): its release comes after
+it. So a plan sounds on past the end of its last note: `Plan::held` is
+where that is let go, `Plan::samples` where the last sound is over. What
+comes next, a repeat of the piece, say, starts at `held`.
 
-- `NoteEnd::Fade` (the default): in the plain fades of the rules above.
-- `NoteEnd::Release`: as the instrument lets them go, where it has a
-  release (`Capability::Release`): for now the
-  [harpsichord](instruments/harpsichord.md#release), the
-  [piano](instruments/piano.md#release), the
-  [guitar](instruments/guitar.md#note-ends) and the
-  [harp](instruments/harp.md#release). On any other
-  instrument the plan is the one of `NoteEnd::Fade`.
+`Track::note_end` chooses:
 
-With `NoteEnd::Release` each note has two placements: the held note, its
+- `NoteEnd::Release` (the default): each note is let go at its end and its
+  release follows.
+- `NoteEnd::Fade`: each note ends within its length, in the plain fades of
+  the rules above, as in Tontreffer.
+
+How a release sounds is the instrument's:
+
+| Instrument | After the end |
+|---|---|
+| [Piano](instruments/piano.md#release), [harp](instruments/harp.md#release), [harpsichord](instruments/harpsichord.md#release), [guitar](instruments/guitar.md#note-ends) | a release of its own, a second placement |
+| Organ, flute | the note's placement goes on, fading out over 80 ms (the flute's breath with its tone) |
+| Clarinet | likewise, over 60 ms |
+| Plain tone | likewise, over 20 ms |
+| Voice | in its clip, over 100 ms for a note alone, 80 ms for a line |
+
+Where the next note of a line follows on, nothing changes with
+`NoteEnd::Release` on the instruments whose placement goes on: a note
+slurred, tongued or held into the next joins it as the rules above say.
+Only a note before a rest, or the last, sounds on, and it is over where the
+next starts at the latest.
+
+On the piano, the harp, the harpsichord and the guitar each note has two
+placements: the held note, its
 `fade_out` 0, and from the next sample on its release, `release` true, at
 the same gain and level. The release's clip (`Sound::Release`) starts at
 the sample the held clip would have gone on with, so there is no
-crossfade and the mix formula stays as it is.
+crossfade and the mix formula stays as it is. For them:
 
 - A note is let go at its written end, or earlier where the player lets
   go earlier: before a repeat of its pitch, and where its weight holds it

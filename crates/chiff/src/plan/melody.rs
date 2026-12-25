@@ -70,7 +70,8 @@ pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, 
 }
 
 /// The clips and placements of `notes`, in order, on `instrument` at
-/// `rate`, the organ's unit of value counted anew at each of `sections`,
+/// `rate`, each sounding on for `closing`, its release, after its end where
+/// no other follows on it, the organ's unit of value counted anew at each of `sections`,
 /// each placement's gain times `track_gain`, none sounding past
 /// `ends` where the track ends there; its `clip` 0, the caller finding
 /// its index when it gathers the clips. A note that sounds no sample has
@@ -79,6 +80,7 @@ pub(crate) fn plan(
     instrument: &Instrument,
     notes: &[MelodyEvent],
     sections: &[Micros],
+    closing: Micros,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -91,6 +93,7 @@ pub(crate) fn plan(
                 flute::run::ARTICULATION,
                 |hz| flute::attack_at(hz, alone),
                 notes,
+                closing,
                 track_gain,
                 rate,
                 ends,
@@ -101,16 +104,18 @@ pub(crate) fn plan(
             clarinet::run::articulation(c.sound),
             |hz| clarinet::attack_at(hz, c.sound),
             notes,
+            closing,
             track_gain,
             rate,
             ends,
         ),
-        Instrument::Organ(o) => pipes(o, notes, sections, track_gain, rate, ends),
+        Instrument::Organ(o) => pipes(o, notes, sections, closing, track_gain, rate, ends),
         _ => notes
             .iter()
             .enumerate()
             .map(|(k, _)| {
-                let (clip, placement) = one_by_one(instrument, notes, k, track_gain, rate, ends);
+                let (clip, placement) =
+                    one_by_one(instrument, notes, k, closing, track_gain, rate, ends);
                 // Its key let go at its written end, not where it rings on
                 // into the next note.
                 let written = sample_at(notes[k].end(), rate).saturating_sub(placement.at);
@@ -137,11 +142,13 @@ pub(crate) fn plan(
 /// its first note's seed as the voice's runs sing it, placed whole: it
 /// fades itself out. A note of another gain than the one before is reached
 /// as its pitch is, in the same glide. [`Error::InvalidLength`] at a line's
-/// first note where the line is longer than the longest run. A line that
-/// sounds no sample has no placement.
+/// first note where the line is longer than the longest run. With `closes`,
+/// a line fades out after its end, not up to it. A line that sounds no
+/// sample has no placement.
 pub(crate) fn sung(
     voice: &Voice,
     notes: &[MelodyEvent],
+    closes: bool,
     track_gain: f64,
     rate: u32,
 ) -> Result<Vec<Placed>, Error> {
@@ -162,10 +169,11 @@ pub(crate) fn sung(
     }
     let mut notes = notes;
     let mut placed = Vec::new();
-    for line in voice::lines(voice, &steps) {
+    for line in voice::lines(voice, &steps, closes) {
         let (own, rest) = notes.split_at(line.notes);
         notes = rest;
-        let length = run_length(&line.run);
+        let last = own.last().expect("a line of notes");
+        let length = run_length(&line.run).min(Micros(last.end().0 - line.start.0));
         if length > MAX_RUN {
             return Err(Error::InvalidLength {
                 length,
@@ -203,7 +211,11 @@ pub(crate) fn sung(
             },
             clip,
             then: None,
-            let_go: None,
+            let_go: Some(LetGo {
+                key: last.key,
+                held: samples_for(length, rate) as usize,
+                rings: 0,
+            }),
         });
     }
     Ok(placed)
@@ -227,11 +239,13 @@ fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
 /// render it (1.5 s, a longer one in whole seconds, as long as its longest
 /// note sounds up to `ends`); each note placed as the runs place it,
 /// cut where it stops and faded out there over the time a pipe speaks on
-/// (`RINGS_ON` of `organ::run`).
+/// (`RINGS_ON` of `organ::run`), over `closing` after its end where none
+/// follows on it.
 fn pipes(
     organ: &Organ,
     notes: &[MelodyEvent],
     sections: &[Micros],
+    closing: Micros,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -255,8 +269,9 @@ fn pipes(
         })
         .collect();
     let end = notes.last().map_or(Micros(0), MelodyEvent::end);
+    let end = Micros(end.0.saturating_add(closing.0));
     let until = ends.map_or(Micros(i64::MAX), |(_, ends)| ends);
-    let planned = organ::run::plan(&line, sections, end, until, organ.touch, rate);
+    let planned = organ::run::plan(&line, sections, end, until, closing, organ.touch, rate);
     let clips: Vec<Clip> = planned
         .layers
         .iter()
@@ -294,7 +309,11 @@ fn pipes(
                     goes_on: None,
                     release: false,
                 },
-                let_go: None,
+                let_go: Some(LetGo {
+                    key: event.key,
+                    held: usize::try_from(note.let_go - note.from).unwrap_or(0),
+                    rings: 0,
+                }),
             }
         })
         .collect()
@@ -326,11 +345,13 @@ fn rings_on(kind: InstrumentKind) -> bool {
 /// and through a rest up to the next; before a repeat of its pitch
 /// stopping [`REPEAT_GAP`] early, or a quarter of the time between the two
 /// starts where that is at most twice the gap; faded out by its release
-/// where it stops, at `ends` at the latest.
+/// where it stops, or, where nothing follows on it, after it over
+/// `closing`, up to the next at most; at `ends` at the latest.
 fn one_by_one(
     instrument: &Instrument,
     notes: &[MelodyEvent],
     k: usize,
+    closing: Micros,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -365,7 +386,18 @@ fn one_by_one(
     };
     let last = notes.last().map_or(end, MelodyEvent::end);
     let last = ends.map_or(last, |(_, ends)| last.min(ends));
-    let held = Micros(stops.0.min(last.0).max(start.0) - start.0);
+    let stops = Micros(stops.0.min(last.0).max(start.0));
+    let next = notes.get(k + 1).map(|next| next.start);
+    let room = match (next, ends) {
+        // Joined to the next, also where it stops early for it.
+        (Some(next), _) if next == end => Micros(0),
+        (Some(next), Some((_, ends))) => Micros(next.min(ends).0 - stops.0),
+        (Some(until), None) | (None, Some((_, until))) => Micros(until.0 - stops.0),
+        (None, None) => Micros(i64::MAX),
+    };
+    let room = room.max(Micros(0));
+    let (after, fade) = run::ending(closing, room, release(kind));
+    let held = Micros(stops.0 + after.0 - start.0);
     let at = sample_at(start, rate);
     let capped = held.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
     let count = if capped {
@@ -376,7 +408,7 @@ fn one_by_one(
     let fade_out = if capped {
         0
     } else {
-        usize::try_from(sample_at(release(kind), rate)).unwrap_or(usize::MAX)
+        usize::try_from(sample_at(fade, rate)).unwrap_or(usize::MAX)
     };
     let sound = Note::new(instrument.clone(), note.hz, render_length(kind, held))
         .seed(note.seed)
@@ -404,14 +436,16 @@ fn one_by_one(
 /// the note of its own attack where it sounds into their crossfade
 /// ([`GoesOn`]); a slurred one read from its entry, rising in, at a
 /// rising zero crossing within a period. The clarinet's notes of their own
-/// attack are rendered as long as its runs render them. Nothing sounds
-/// past `ends`.
+/// attack are rendered as long as its runs render them. A note nothing
+/// follows on fades out over `closing` after its end. Nothing sounds past
+/// `ends`.
 #[allow(clippy::too_many_arguments)]
 fn winds(
     instrument: &Instrument,
     articulation: &Articulation,
     attack_at: impl Fn(f64) -> Micros,
     notes: &[MelodyEvent],
+    closing: Micros,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -430,11 +464,11 @@ fn winds(
         .iter()
         .map(MelodyEvent::end)
         .max()
-        .unwrap_or(Micros(0));
+        .map_or(Micros(0), |end| Micros(end.0.saturating_add(closing.0)));
     let total = sample_at(end, rate);
     let (total, until) = ends.map_or((total, end), |(at, ends)| (total.min(at), end.min(ends)));
     let total = i64::try_from(total).unwrap_or(i64::MAX);
-    let planned = run::plan(&line, total, until, articulation, rate, attack_at);
+    let planned = run::plan(&line, total, until, closing, articulation, rate, attack_at);
     let kind = instrument.kind();
     let clips: Vec<Clip> = planned
         .layers
@@ -496,6 +530,11 @@ fn winds(
             goes_on: None,
             release: false,
         };
+        let let_go = Some(LetGo {
+            key: event.key,
+            held: usize::try_from(note.let_go - note.from).unwrap_or(0),
+            rings: 0,
+        });
         let start = &clips[note.layer];
         let latest = note.entry.map_or(0, |(from, within)| from + within);
         let from = samples_for(articulation.tongued_start, rate);
@@ -507,7 +546,7 @@ fn winds(
                 clip: start.clone(),
                 then: None,
                 placement,
-                let_go: None,
+                let_go,
             });
             continue;
         };
@@ -525,7 +564,7 @@ fn winds(
                 goes_on: Some(goes_on),
                 ..placement
             },
-            let_go: None,
+            let_go,
         });
     }
     placed

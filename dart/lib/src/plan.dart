@@ -215,6 +215,10 @@ final class TrackPlan {
   /// From 0 to the end of the last sound at most.
   final int samples;
 
+  /// From 0 to where the last note is let go; past it only its release
+  /// sounds.
+  final int held;
+
   /// About how loud the track is, in LUFS over its loudest 400 ms, from its
   /// plan alone: some 1 dB off for a single line, 2 dB for chords. Negative
   /// infinity where nothing sounds, or not given.
@@ -234,6 +238,7 @@ final class TrackPlan {
   TrackPlan({
     required this.sampleRate,
     required this.samples,
+    required this.held,
     required this.clips,
     required this.placements,
     this.loudness = double.negativeInfinity,
@@ -246,6 +251,7 @@ final class TrackPlan {
     return TrackPlan(
       sampleRate: json['sample_rate']! as int,
       samples: json['samples']! as int,
+      held: json['held']! as int,
       loudness:
           (json['loudness'] as num?)?.toDouble() ?? double.negativeInfinity,
       clips: [

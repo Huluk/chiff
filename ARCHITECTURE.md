@@ -116,9 +116,8 @@ feature `tuning`: off by default, unstable and outside semver.
 - Pitches in Hz, no tuning at level 1 ([pitch](doc/concepts.md#pitch)).
 - Times in whole microseconds
   ([time and length](doc/concepts.md#time-and-length)).
-- A note's length is how long it is held; only the flute's breath rings
-  past it, on a single note, and a voice's room among others, on a note
-  or a run: else a run ends at its last note
+- A note's length is how long it is held; on every instrument its release
+  comes after it, in a run after its last note and before a rest
   ([a note's length](doc/concepts.md#a-notes-length),
   [steps of a run](doc/articulation.md#steps-of-a-run)).
 - Every step of a run says whether it starts anew or joins the one before

@@ -460,7 +460,8 @@ pub(crate) fn level_key(sound: &Sound, sample_rate: u32) -> String {
 }
 
 impl Renderer {
-    /// `clip` rendered, `clip.samples()` long;
+    /// `clip` rendered, `clip.samples()` long, held for all of them (none
+    /// of a release): its placements let it go;
     /// [`Error::InvalidSampleRate`] (of this renderer) if its rate is not the
     /// plan's.
     pub fn render_clip(&mut self, clip: &Clip) -> Result<Samples, Error> {
@@ -472,8 +473,20 @@ impl Renderer {
             (Sound::Chord(chord), Part::LetGo(held)) => Ok(Samples {
                 sample_rate: clip.sample_rate,
                 samples: self.render_keys_let_go(chord, held)?,
+                held: 0,
             }),
-            (sound, _) => self.render(sound),
+            (sound, _) => {
+                let mut samples = Vec::new();
+                self.render_clip_into(sound, &mut samples)?;
+                Ok(Samples {
+                    sample_rate: clip.sample_rate,
+                    held: match sound {
+                        Sound::Release(_) => 0,
+                        _ => samples.len(),
+                    },
+                    samples,
+                })
+            }
         }
     }
 }

@@ -3,12 +3,18 @@
 use super::filters::{Biquad, filter_on};
 use crate::math;
 use crate::signal::{amplitude_db, from_db, peak_of, power_db};
+use crate::time::Micros;
 
 /// Loudness in LUFS that every note is set to, over its loudest 400 ms.
 pub(crate) const NOTE_LOUDNESS: f64 = -16.0;
 
 /// Highest sample magnitude of a note, −1 dBFS.
 pub(crate) const MAX_PEAK: f64 = 0.89;
+
+/// How long a note is measured at least to set its level: one held shorter
+/// is as loud as the start of one held this long. Tontreffer's default note
+/// length.
+pub(crate) const LEVEL_REFERENCE: Micros = Micros(1_500_000);
 
 /// `samples` at `rate` set to note loudness, in place: −16 LUFS over the
 /// loudest 400 ms, the peak at most [`MAX_PEAK`]. `weighted` is a work
@@ -35,7 +41,7 @@ pub(crate) fn note_loudness_gain_of<T: Copy + Into<f64>>(
 
 /// The gain that sets a sound whose loudest 400 ms are `loudest` LUFS and
 /// whose peak is `peak` to note loudness.
-fn note_loudness_gain(loudest: f64, peak: f64) -> f64 {
+pub(crate) fn note_loudness_gain(loudest: f64, peak: f64) -> f64 {
     if !loudest.is_finite() || peak == 0.0 {
         return 1.0;
     }

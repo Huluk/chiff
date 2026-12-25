@@ -1,6 +1,7 @@
 use core::ops::RangeInclusive;
 
 use crate::pitch::Key;
+use crate::time::Micros;
 
 pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
@@ -94,8 +95,8 @@ pub enum Capability {
     Harmony,
     /// A track of chords as strokes, `Style::Strums`.
     Strums,
-    /// The release of a note let go, [`crate::Sound::Release`]; a track
-    /// asks for it by [`crate::NoteEnd::Release`].
+    /// The release of a note let go, [`crate::Sound::Release`], which every
+    /// instrument that holds a note has; the percussion does not.
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
     /// and each note of a chord, [`crate::Chord::emphasis`]. The piano and the
@@ -109,8 +110,9 @@ pub enum Capability {
 pub struct PlainTone {}
 
 /// The piano, by default a grand, or an upright. A note is held for its
-/// length, the key down, and ends there: its dampers fall 160 ms before (keys
-/// above D♯6 have none: they fade out instead), and nothing rings on past it.
+/// length, the key down; then its damper falls, the string gone within 300 ms,
+/// in the bass 400 ms (keys above D♯6 have none and ring on, fading out over
+/// 2 s).
 /// The seed varies the knock of its action.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -149,8 +151,8 @@ pub enum PianoPedal {
     #[default]
     Up,
     /// All dampers are raised: the other strings ring along softly, and the
-    /// note's low partials last longer. The note still ends at its length,
-    /// where the pedal comes up; hold it for as long as it is down.
+    /// note's low partials last longer. The note is still let go at its
+    /// length, where the pedal comes up; hold it for as long as it is down.
     Down,
 }
 
@@ -182,10 +184,10 @@ pub enum HarpKind {
 }
 
 /// The clarinet, its breath heard with it: by default a B♭ clarinet, a
-/// bass clarinet below D3; or the bass or the B♭ clarinet alone. A note
-/// ends at its length, its tone and breath faded out over the last 60 ms
-/// of it; a run ends at its length, each note fading out over 50 ms where
-/// the next step begins, or, before a slurred note, over the slur's
+/// bass clarinet below D3; or the bass or the B♭ clarinet alone. A note is
+/// blown for its length, its tone and breath fading out over 60 ms after; so
+/// is a note of a run before a rest and its last. The others fade out over
+/// 50 ms up to where the next begins, or, before a slurred note, over the slur's
 /// crossfade, which ends after that note starts: 20 ms below A4 and 50 ms
 /// from A4, on the bass clarinet alone from A3.
 #[non_exhaustive]
@@ -256,10 +258,10 @@ pub struct Claves {}
 pub struct Metronome {}
 
 /// The flute: the bass, alto and concert flute and the piccolo, by
-/// default with the vibrato they were recorded with. A note's breath
-/// sounds 70 ms past its length; a run ends at its length, each note
-/// fading out over 50 ms where the next step begins, or, before a slurred
-/// note, over the slur's crossfade of 70 to 110 ms, which ends after that
+/// default with the vibrato they were recorded with. A note is blown for
+/// its length, its tone fading out over 80 ms after and its breath over
+/// 150 ms; so is a note of a run before a rest and its last. The others fade
+/// out over 50 ms up to where the next begins, or, before a slurred note, over the slur's crossfade of 70 to 110 ms, which ends after that
 /// note starts.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -414,6 +416,49 @@ pub enum GuitarAttack {
     Finger,
 }
 
+/// How a note sounds on once it is let go. Its release starts where its
+/// length ends, on every instrument (`doc/concepts.md`, "A note's length").
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Closing {
+    /// In a release of the instrument's own, as recorded, rendered apart:
+    /// what still sounds is damped, partial by partial.
+    Apart,
+    /// Its tone sounds on and fades out over this long, as its model does at
+    /// the end of a note.
+    Own(Micros),
+    /// As [`Closing::Own`], but faded out by the caller, in a longer render:
+    /// the level of its model hangs on the length rendered.
+    Cut(Micros),
+}
+
+impl Closing {
+    /// How long the tone sounding on fades out; `None` for a release apart.
+    pub(crate) fn fades(self) -> Option<Micros> {
+        match self {
+            Closing::Apart => None,
+            Closing::Own(over) | Closing::Cut(over) => Some(over),
+        }
+    }
+}
+
+impl InstrumentKind {
+    /// How its notes end; `None` for the percussion, which is not held.
+    pub(crate) fn closing(self) -> Option<Closing> {
+        match self {
+            InstrumentKind::Piano
+            | InstrumentKind::Harp
+            | InstrumentKind::Harpsichord
+            | InstrumentKind::Guitar => Some(Closing::Apart),
+            InstrumentKind::PlainTone => Some(Closing::Own(plain_tone::RELEASE)),
+            InstrumentKind::Flute => Some(Closing::Own(flute::RELEASE)),
+            InstrumentKind::Clarinet => Some(Closing::Own(clarinet::RELEASE)),
+            InstrumentKind::Voice => Some(Closing::Own(voice::RELEASE)),
+            InstrumentKind::Organ => Some(Closing::Cut(organ::run::RINGS_ON)),
+            InstrumentKind::Claves | InstrumentKind::Metronome => None,
+        }
+    }
+}
+
 impl Instrument {
     /// This instrument without its options.
     pub fn kind(&self) -> InstrumentKind {
@@ -435,6 +480,9 @@ impl Instrument {
     /// Whether this build renders `what` on this instrument. An
     /// instrument not ported yet supports nothing.
     pub fn supports(&self, what: Capability) -> bool {
+        if what == Capability::Release {
+            return self.kind().closing().is_some();
+        }
         matches!(
             (self.kind(), what),
             (
@@ -442,10 +490,7 @@ impl Instrument {
                 Capability::Note | Capability::Melody | Capability::Harmony
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Harpsichord,
-                Capability::Chord | Capability::Release
-            ) | (
-                InstrumentKind::Guitar | InstrumentKind::Harp,
-                Capability::Release
+                Capability::Chord
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Guitar,
                 Capability::Emphasis
@@ -491,11 +536,12 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::PlainTone | InstrumentKind::Claves | InstrumentKind::Metronome => 1,
-        InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 3,
-        InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Harpsichord => 4,
-        InstrumentKind::Guitar => 5,
-        InstrumentKind::Voice => 7,
+        InstrumentKind::Claves | InstrumentKind::Metronome => 1,
+        InstrumentKind::PlainTone => 2,
+        InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 4,
+        InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Harpsichord => 5,
+        InstrumentKind::Guitar => 6,
+        InstrumentKind::Voice => 8,
     }
 }
 
@@ -562,10 +608,11 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 3,
-                InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Harpsichord => 4,
-                InstrumentKind::Guitar => 5,
-                InstrumentKind::Voice => 7,
+                InstrumentKind::PlainTone => 2,
+                InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 4,
+                InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Harpsichord => 5,
+                InstrumentKind::Guitar => 6,
+                InstrumentKind::Voice => 8,
                 _ => 1,
             };
             assert_eq!(revision(kind), raised, "{kind:?}");
@@ -582,7 +629,7 @@ mod tests {
                     Capability::Slur => wind || voice,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
-                    Capability::Release => keyboard || guitar || harp,
+                    Capability::Release => !percussion,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }

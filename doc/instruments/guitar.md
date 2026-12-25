@@ -13,9 +13,9 @@ in a chord, at note loudness. Model: `crates/chiff/src/instrument/guitar/`.
   chooses a strum's: a pick on steel, the thumb on nylon.
 - **Emphasis**: how strongly a string is plucked
   ([below](#emphasis)).
-- **Length**: ends at the length (one sample short where the sample
-  count at half the rate is odd): the strings are damped 160 ms before
-  it, the body rings out ([a note's length](../concepts.md#a-notes-length)).
+- **Length**: a string rings for the length, then a hand stops it and the
+  body rings out, over 400 ms ([release](#note-ends),
+  [a note's length](../concepts.md#a-notes-length)).
 
 ## Strings and body
 
@@ -88,7 +88,7 @@ The accented string and every string of the same pitch are set going
 `Sound::Release` is what sounds of a note let go: a hand stops the
 string, which falls by 20 dB within about 80 ms, and the body rings out.
 The hand itself is barely heard ([to do](../roadmap.md#later-versions)). In a
-track of `Style::Strums` with `NoteEnd::Release` the next stroke stops
+track of `Style::Strums` the next stroke stops
 all strings of the one before.
 
 ## Seed

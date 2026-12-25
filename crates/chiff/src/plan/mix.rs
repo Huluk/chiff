@@ -226,7 +226,7 @@ mod tests {
                 }
             }
             let clips: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
-            let plan = Plan::new(48_000, vec![], placements.clone(), fade);
+            let plan = Plan::new(48_000, vec![], placements.clone(), 0, fade);
             for line in spans {
                 let (from, to) = (int(line[1]) as u64, int(line[2]) as u64);
                 let whole = span(&placements, fade, &clips, from, to);

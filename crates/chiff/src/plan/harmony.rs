@@ -101,6 +101,9 @@ pub(crate) struct Setting<'a> {
     /// Whether its keys are let go with a release: then none sounds on
     /// under a new stroke of it.
     pub(crate) lets_go: bool,
+    /// How long a note fades out after its end, if not over the time its
+    /// joins take; 0 if that is a release apart, or none.
+    pub(crate) closing: Micros,
 }
 
 /// A pitch as one: its written key and the bits of its Hz.
@@ -145,7 +148,8 @@ struct Levelled {
 /// there gliding to its level; fading out over `fade` at its end, in over
 /// `fade_in` at its start; speaking with the share `attack` of its own
 /// attack; read from `entry`, a held level and a period, in a slur; its key
-/// let go at `let_go`, its written end or before a repeat.
+/// let go at `let_go`, its written end or before a repeat, the last
+/// `closing` before `end` its release on the organ.
 #[derive(Clone)]
 struct Sounding {
     note: usize,
@@ -159,6 +163,14 @@ struct Sounding {
     attack: f64,
     entry: Option<(Micros, Micros)>,
     let_go: Micros,
+    closing: Micros,
+}
+
+impl Sounding {
+    /// Where it stops but for its release.
+    fn stops(&self) -> Micros {
+        Micros(self.end.0 - self.closing.0)
+    }
 }
 
 /// The rules of a harmony for one track.
@@ -228,10 +240,12 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
         .max();
     let end = Micros(end.unwrap_or(0));
     let organ = kind == InstrumentKind::Organ;
-    let sounds = if end.0 == 0 || organ {
+    let sounds = if end.0 == 0 {
         end
+    } else if organ {
+        Micros(end.0.saturating_add(setting.closing.0))
     } else {
-        Micros(end.0.saturating_add(release(kind).0))
+        Micros(end.0.saturating_add(rules.release().0))
     };
     let length = faded.map_or(sounds, |faded| sounds.min(faded));
     rules.placed(&sounding, signed_sample_at(length, setting.rate))
@@ -381,38 +395,47 @@ impl Rules<'_> {
         out
     }
 
+    /// How long a note sounds on after its end.
+    fn release(&self) -> Micros {
+        match self.setting.closing {
+            Micros(0) => release(self.kind),
+            closing => closing,
+        }
+    }
+
     /// When `n` stops sounding, among the `starts` of all notes, in order
-    /// (Tontreffer's `_endOf`).
-    fn end_of(&self, n: &Written, starts: &[Micros]) -> Micros {
+    /// (Tontreffer's `_endOf`), and how much of that on the organ is its
+    /// release, no other note following on it.
+    fn end_of(&self, n: &Written, starts: &[Micros]) -> (Micros, Micros) {
         let end = n.end();
-        let release = release(self.kind);
+        let release = self.release();
         let Some(touch) = self.touch() else {
             let released = Micros(end.0.saturating_add(release.0));
             if polyphonic(self.kind) {
-                return released;
+                return (released, Micros(0));
             }
             let next = starts.get(starts.partition_point(|&s| s < end));
-            return next
-                .filter(|&&next| next < released)
-                .map_or(released, |&next| next);
+            let stops = next.map_or(released, |&next| released.min(next));
+            return (stops, Micros(0));
         };
-        match (touch, n.weight) {
-            (OrganTouch::Detached, _) => {
-                return Micros(n.start.0 + n.length.times(DETACHED_SHARE).0);
-            }
-            (OrganTouch::Articulated, Some(weight)) if weight < 0.5 => {
-                return Micros(n.start.0 + accent::hold(weight, n.length).0);
-            }
-            _ => {}
-        }
         let spread = self.spread.0;
         let low = starts.partition_point(|&s| s.0 < end.0 - spread || s <= n.start);
-        match starts.get(low) {
-            Some(&next) if next.0 <= end.0.saturating_add(spread) => {
-                Micros(next.max(end).0.saturating_add(release.0))
+        let next = starts
+            .get(low)
+            .filter(|next| next.0 <= end.0.saturating_add(spread));
+        let closing = match next {
+            Some(_) => Micros(0),
+            None => self.setting.closing,
+        };
+        let held = match (touch, n.weight, next) {
+            (OrganTouch::Detached, ..) => Micros(n.start.0 + n.length.times(DETACHED_SHARE).0),
+            (OrganTouch::Articulated, Some(weight), _) if weight < 0.5 => {
+                Micros(n.start.0 + accent::hold(weight, n.length).0)
             }
+            (.., Some(&next)) => Micros(next.max(end).0.saturating_add(release.0)),
             _ => end,
-        }
+        };
+        (Micros(held.0.saturating_add(closing.0)), closing)
     }
 
     /// `notes` of one hand as they sound at their levels, of the lead's
@@ -426,7 +449,7 @@ impl Rules<'_> {
         line: bool,
         closely: &[(Id, Micros)],
     ) -> Vec<Sounding> {
-        let release = release(self.kind);
+        let release = self.release();
         let organ = self.touch().is_some();
         self.levels_of(notes)
             .into_iter()
@@ -438,7 +461,7 @@ impl Rules<'_> {
                      chord,
                  }| {
                     let played = &self.notes[n.note];
-                    let end = self.end_of(&n, starts);
+                    let (end, closing) = self.end_of(&n, starts);
                     let released = Micros(end.0 - n.end().0);
                     let chord_tone = chord > 1
                         && if line {
@@ -472,7 +495,8 @@ impl Rules<'_> {
                         fade_in: Micros(0),
                         attack,
                         entry: None,
-                        let_go: n.end(),
+                        let_go: n.end().min(Micros(end.0 - closing.0)),
+                        closing,
                     }
                 },
             )
@@ -533,7 +557,7 @@ impl Rules<'_> {
     fn holds(&self, before: &Sounding, next: &Sounding) -> bool {
         matches!(self.touch(), Some(touch) if touch != OrganTouch::Detached)
             && next.chord_tone
-            && next.start.0 - before.end.0 <= self.spread.0
+            && next.start.0 - before.stops().0 <= self.spread.0
             && next.end.0 - before.start.0 <= MAX_NOTE.0
     }
 
@@ -563,6 +587,7 @@ impl Rules<'_> {
                     }
                     if n.end >= before.end {
                         before.fade = n.fade;
+                        before.closing = n.closing;
                     }
                     before.end = before.end.max(n.end);
                     before.let_go = before.let_go.max(n.let_go);
@@ -572,7 +597,7 @@ impl Rules<'_> {
                 }
                 let before = &out[i];
                 let apart = Micros(n.start.0 - before.start.0);
-                let gap = if n.start.0 - before.end.0 > self.spread.0 || !organ {
+                let gap = if n.start.0 - before.stops().0 > self.spread.0 || !organ {
                     self.attack_gap(apart)
                 } else {
                     let at = before.levels.last().map_or(before.start, |&(at, _)| at);
@@ -584,8 +609,17 @@ impl Rules<'_> {
                     None => rule,
                 };
                 let cut = middle.max(rule);
-                if cuts_repeated && cut <= before.end {
+                if before.closing.0 > 0 && cut > before.stops() {
+                    // Its release ends at the repeat at the latest.
                     let before = &mut out[i];
+                    let stops = before.stops();
+                    let room = Micros(n.start.0 - stops.0);
+                    (before.closing, before.fade) =
+                        run::ending(before.closing, room, release(self.kind));
+                    before.end = Micros(stops.0 + before.closing.0);
+                } else if cuts_repeated && cut <= before.end {
+                    let before = &mut out[i];
+                    before.closing = Micros(0);
                     before.end = cut;
                     before.let_go = before.let_go.min(cut);
                     before.fade = release(self.kind);
