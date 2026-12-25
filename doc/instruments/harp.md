@@ -23,7 +23,7 @@ C2 to G♯6; outside that range its values are held. Against the concert harp:
 - the partials above 2 kHz are stronger, by some 5 to 13 dB in the bass and
   9 to 20 dB from 4 kHz on in the treble, and so are the even ones in the bass;
 - the body knocks as a string slips off the finger: 14 resonances from 170 Hz to
-  1 kHz, the same for every string, 22 dB below it and falling by 1/e in 90 ms.
+  1 kHz, the same for every string, 17 dB below it and falling by 1/e in 42 ms.
 
 A left hand made up for it plays [open fifths](../planner.md#left-hand) unless
 told otherwise. Rolls, accents and the seed are as on the concert harp. Its fundamentals below

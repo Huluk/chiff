@@ -31,7 +31,7 @@ pub(super) const STRINGS: PluckedModel = PluckedModel {
     }),
     knock: Some(Knock {
         modes: KNOCK,
-        decay: 0.09,
+        decay: 0.042,
         levels: KNOCK_LEVELS,
     }),
     loss_ramp: 1.6,
@@ -99,7 +99,7 @@ const STIFFNESS: &Curve = &[
 ];
 
 /// How far the knock of the body lies below the string, in dB.
-const KNOCK_LEVELS: &Curve = &[(48, 22.0), (92, 22.0)];
+const KNOCK_LEVELS: &Curve = &[(48, 17.0), (92, 17.0)];
 
 /// Resonances of the body, in Hz and dB: where the recordings from F♯4 up
 /// all sound between their partials; the two lowest turned down, as they stood
