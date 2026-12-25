@@ -8,12 +8,12 @@
 //! of a hymn, whose voices are led in `voices.rs`, and the bass line that moves, of
 //! `bass.rs`.
 
-use chiff::improvise::Bars;
 use chiff::{
     Event, Hand, HarpKind, Instrument, InstrumentKind, Lead, MAX_NOTE, Micros, Pitch, Style, Track,
     TrackNote,
 };
 
+use crate::bars::Bars;
 use crate::bass::{Place, line};
 use crate::harmony::{Chord, ChordKind, Harmony, Key, Mode, Quality};
 use crate::voices::{Voices, lead};
@@ -589,12 +589,6 @@ fn sing(span: &Span, voices: Voices, touch: Touch, notes: &mut Vec<TrackNote>) {
     }
 }
 
-/// Whether a chord may change within a bar, at its middle: in bars of four
-/// beats and compound ones of two or four.
-fn halved(bars: &Bars) -> bool {
-    bars.beats == 4 || bars.division == 3 && bars.beats == 2
-}
-
 /// The spans of `bars` from the first note of `melody` to its end; none
 /// without a note.
 fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
@@ -609,7 +603,7 @@ fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
             continue;
         }
         let beats = u32::from(bars.beats);
-        if halved(bars) {
+        if bars.halved() {
             spans.push((start, middle, true, beats / 2));
             if middle < last {
                 spans.push((middle, end, false, beats / 2));

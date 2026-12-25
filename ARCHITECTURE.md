@@ -11,7 +11,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 |---|---|---|
 | `crates/chiff` | the models and the level-1 API | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
-| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody | MIT ([README](crates/chiff-score/README.md)) |
+| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
@@ -58,10 +58,9 @@ feature `tuning`: off by default, unstable and outside semver.
   their instrument lets them go (`release.rs`); `Plan`
   in `mod.rs`; the mix formula (`mix.rs`); how loud a plan is
   (`loudness.rs`).
-- `improvise/`: what a player adds to a track unasked, before it is
-  planned: ornaments (`ornaments.rs`), an expression
-  (`expression.rs`) and a rubato shared by several tracks (`rubato.rs`);
-  what they share, the bars (`bars.rs`) and the melody of a track
+- `improvise/`: what a player adds to how a track is played, before it is
+  planned: an expression (`expression.rs`) and a rubato shared by several
+  tracks (`rubato.rs`); what they share, the melody of a track
   (`melody.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
   (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
@@ -92,6 +91,9 @@ feature `tuning`: off by default, unstable and outside semver.
 - `left_hand.rs`: a left hand under a melody: its chords, given or guessed,
   and the figures that play them; `voices.rs`: a hymn's lower voices;
   `bass.rs`: a bass that moves.
+- `ornaments.rs`: which notes get which ornament, as signs; how one is played
+  is chiff's (`plan/ornaments.rs`); `random.rs`: the seeded draw.
+- `bars.rs`: the bars both write in.
 
 ## Modules of `chiff-c`
 

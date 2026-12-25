@@ -61,7 +61,7 @@ pub use instrument::{
 pub use plan::{
     Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Ornament, Pitch, Placement, Plan,
     Session, Skip, Style, Track, TrackChord, TrackFade, TrackHit, TrackNote, Tuning, TuningTable,
-    Variation, play_ornaments, split_hands,
+    Variation, fits_ornament, play_ornaments, split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.

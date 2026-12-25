@@ -382,8 +382,10 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "expression"?: "as_written" | "improvised"
                              | {"improvised": {"strength"?: number = 0.5}}
                              = "as_written",
-              "ornaments"?: "as_written" | {"given": [[u64, ornament], ...]}
-                            | {"improvised": ornaments} = "as_written"}
+              "ornaments"?: "as_written"
+                            | {"given": [[u64, ornament], ...], "scale"?: scale}
+                            | {"improvised": ornaments, "scale"?: scale}
+                            = "as_written"}
 rubato     = {"strength": number, "slow_ending"?: bool = true,
               "melody_lead"?: micros | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
@@ -400,6 +402,7 @@ ornament   = "trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
 ornaments  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "style"?: "classical" | "folk" | null = null,
               "amount"?: number = 0.5}
+scale      = [bool × 12, C to B] | null = null
 style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
@@ -463,8 +466,10 @@ given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
 `"ornaments"` come after both ([ornaments](planner.md#ornaments)): `{"given": ...}`
 plays each of them, as `play_ornaments` does, on the event at its place, counted
 from 0 as for an error's `event`; `{"improvised": ...}` those that
-`improvise::ornaments` adds, without a `style` in the instrument's
-`OrnamentStyle::usual`. One that cannot be played is no error; its note then
+`ornaments` of `chiff-score` adds, without a `style` in the instrument's
+`OrnamentStyle::usual`. `scale` says which pitch classes belong to the key: the
+notes above and below are the next of it; without one they are guessed from what
+the track sounds more. One that cannot be played is no error; its note then
 stays as written.
 The `event` of an error counts the events as `split_hands` returns them,
 with a chord that both hands share as its notes. A track on the voice is one singer,

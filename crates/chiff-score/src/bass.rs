@@ -125,8 +125,7 @@ fn in_chord(key: u8, (root, quality): (u8, Quality)) -> Option<usize> {
 fn by_itself(key: u8, place: Place, tonality: Key) -> f64 {
     let roles = if place.first { FIRST } else { LATER };
     let mut likely = in_chord(key, place.chord).map_or(0.0, |role| roles[role]);
-    let above = (key + 12 - tonality.tonic) % 12;
-    if !tonality.mode.scale().contains(&above) {
+    if !tonality.has_in_bass(key % 12) {
         likely += OUT_OF_KEY;
     }
     let key = f64::from(key);
@@ -195,7 +194,7 @@ mod tests {
         assert!(line.windows(2).all(|pair| far(pair) <= 12), "{line:?}");
         assert!(
             line.iter()
-                .all(|key| Mode::Major.scale().contains(&(key % 12)))
+                .all(|key| C_MAJOR.scale()[usize::from(key % 12)])
         );
     }
 

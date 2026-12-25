@@ -13,11 +13,9 @@ use std::sync::Arc;
 
 use chiff::{
     Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
-    Style, Timeline, Track, TrackNote,
-    improvise::{self, Bars, OrnamentStyle},
-    play_ornaments,
+    Style, Timeline, Track, TrackNote, improvise, play_ornaments,
 };
-use chiff_score::{Figure, Harmony, left_hand};
+use chiff_score::{Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -137,9 +135,9 @@ fn main() -> Res<()> {
             };
             let expressed = improvise::expression(track.clone(), 0.5);
             for (version, amount) in [("plain", 0.0), ("some", 0.5), ("many", 1.0)] {
-                let ornaments = improvise::ornaments(&track, &bars, style, amount);
-                println!("{}-{name}-{version}: {ornaments:?}", melody.name);
-                let plan = session.plan(&play_ornaments(expressed.clone(), &ornaments))?;
+                let signs = ornaments(&track, &bars, style, amount);
+                println!("{}-{name}-{version}: {signs:?}", melody.name);
+                let plan = session.plan(&play_ornaments(expressed.clone(), &signs, None))?;
                 let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
                 for clip in plan.clips() {
                     let samples = renderer.render_clip(clip)?.samples;
