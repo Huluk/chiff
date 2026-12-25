@@ -89,6 +89,9 @@ const LONG: Micros = Micros(60_000_000);
 /// level is set by its first moments.
 const HELD_LOUDER: f64 = 1.0;
 
+/// As [`HELD_LOUDER`], for a voice, whose strength wanders more.
+const SUNG_LOUDER: f64 = 2.0;
+
 /// How a voice is listened to: once it speaks, as until then the detector
 /// hears its breath.
 pub const SUNG: Listening = Listening {
@@ -384,6 +387,7 @@ fn long() -> Vec<Group> {
         timed: false,
         louder: match group.instrument {
             Instrument::Flute(_) => HELD_LOUDER,
+            Instrument::Voice(_) => SUNG_LOUDER,
             _ => 0.0,
         },
         ..group
