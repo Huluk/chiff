@@ -67,23 +67,44 @@ room's noise between the notes. It starts no stronger than it goes on, from
 
 ## How far the kinds differ
 
-At the same pitch, by permuting the labels of the notes in groups of six
-semitones:
+```sh
+cargo run -p chiff-tune --release -- data fetch iowa-clarinet
+cargo run -p chiff-tune --release -- data fetch iowa-clarinet-kinds
+cargo run -p tune-clarinet --release -- kinds
+```
 
-- bass against B♭: 9 dB per partial where chance gives 5 (p < 0.001);
-  its attack 0.7 times as long (p = 0.02);
-- E♭ against B♭: 4.0 dB where chance gives 3.5 (p = 0.14), at ff 4.6
-  against 3.3 (p < 0.001); at both the same difference from G4 to C5. The
-  attack does not differ (p = 0.4).
+`iowa-clarinet-kinds` lists the E♭ clarinet at mf and ff and the B♭
+clarinet at ff, from the same recordings. They are compared here only; no
+value in chiff is fitted to them. The comparison is in `src/kinds.rs` and
+comes out the same each time.
 
-A note left out of the fit lies this far, in dB per partial, from its own
-kind's curve and from the default blend:
+At the same pitch, against the labels of the notes permuted 9999 times
+within groups of six semitones:
+
+| kinds | dynamic | dB per partial | by chance | p | attack | p |
+|---|---|---|---|---|---|---|
+| bass against B♭ | mf | 5.5 | 2.6 | 0.0001 | × 0.74 | 0.008 |
+| E♭ against B♭ | mf | 2.3 | 2.2 | 0.24 | × 1.41 | 0.015 |
+| E♭ against B♭ | ff | 3.3 | 2.5 | 0.003 | × 0.89 | 0.51 |
+
+The levels are means over each group, down to -45 dB. The bass clarinet
+stands apart. The E♭ clarinet's harmonics do not at mf, and a little at ff;
+its attack is longer at mf but not at ff.
+
+A note left out lies this far, in dB per partial, from the median of the
+other notes of its kind within two semitones and from chiff's default blend
+at its key (mf):
 
 | kind | keys | own | blend |
 |---|---|---|---|
-| bass | B2–G♯3 | 3.8 | 8.1 |
-| bass | A3–G♯4 | 4.4 | 7.6 |
-| bass | A4–A♯5 | 4.9 | 9.9 |
-| E♭ | G3–F♯4 | 4.3 | 5.5 |
-| E♭ | G4–C♯5 | 4.7 | 6.2 |
-| E♭ | D5–B6 | 3.8 | 3.5 |
+| bass | B2–G♯3 | 4.0 | 7.2 |
+| bass | A3–G♯4 | 3.8 | 7.0 |
+| bass | A4–A♯5 | 4.5 | 8.7 |
+| E♭ | G3–F♯4 | 4.1 | 5.0 |
+| E♭ | G4–C♯5 | 3.2 | 5.4 |
+| E♭ | D5–B6 | 3.8 | 4.2 |
+
+These replace figures of 2026-12-23 whose script was not kept. They differ
+in size, as the method was written anew. What they say of the harmonics is
+broadly the same; the E♭ clarinet's attack was then found not to differ (p
+= 0.4).
