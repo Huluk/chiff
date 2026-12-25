@@ -21,7 +21,9 @@ Every commit passes:
   `cc -std=c99 -Werror` and `c++ -Werror` on a file including
   `crates/chiff-c/include/chiff.h`);
 - in `dart/`: `dart format --set-exit-if-changed .`, `dart analyze`
-  and `dart test` (which builds chiff-c through the package's hook).
+  and `dart test` (which builds chiff-c through the package's hook);
+- `js/build.sh`, then in `js/`: `npm ci` and `npm test`, which plays in
+  Chrome ([README](../js/README.md#building)).
 
 Dependencies, transitive ones included, are under permissive licences
 only; [AGENTS.md](../AGENTS.md) lists those allowed.
@@ -37,7 +39,8 @@ More checks run on GitHub for every pull request
 
 - no sound differs from main's in any bit, unless its instrument's
   `revision` rose; also `crates/chiff-check/against.sh` on any machine;
-- Linux and Windows render every sound within 2^-20 of each other.
+- Linux, Windows and WebAssembly render every sound within 2^-20 of each
+  other.
 
 The tests of the Rust crates run there too, on each platform, and
 `chiff-tune verify` but for its times.
@@ -71,6 +74,9 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
   the JSON request (every field, defaults, nulls, unknown fields
   refused, Hz read bit for bit), and the [examples of the C
   interface page](c-interface.md#examples) parsed as written.
+- **JavaScript**: the classes in Node; the player in Chrome, a piece played
+  sample by sample as its timeline has it, seeking and pausing without a
+  click, a refused piece, a missing module (`js/test/`).
 - **Sync**: the header's error codes against the Rust list, both ways
   ([the header](c-interface.md#the-header)); the Dart package's error codes
   and functions against the header, both ways; `dart/LICENSE` against

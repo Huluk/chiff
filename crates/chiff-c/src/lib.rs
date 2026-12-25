@@ -11,10 +11,10 @@ use std::ffi::{CStr, c_char, c_int};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
 
-use chiff::{Data, Error, Renderer, Sound};
+use chiff::Data;
+use chiff_json::failure::*;
 
 mod plans;
-mod request;
 mod rubato;
 mod score;
 mod timeline;
@@ -40,87 +40,6 @@ pub struct ChiffSamples {
     /// (`held` of `chiff::Samples`).
     pub held: usize,
 }
-
-macro_rules! codes {
-    ($($(#[$doc:meta])* $name:ident = $value:literal,)*) => {
-        $($(#[$doc])* const $name: c_int = $value;)*
-        /// Every code with its name in `include/chiff.h`.
-        #[cfg(test)]
-        const CODES: &[(&str, c_int)] = &[$((stringify!($name), $name)),*];
-    };
-}
-
-codes! {
-    CHIFF_OK = 0,
-    /// `json` or `out` is null.
-    CHIFF_ERROR_NULL_ARGUMENT = 1,
-    /// `data` is neither null nor `chiff_organ_data()`.
-    CHIFF_ERROR_INVALID_DATA = 2,
-    CHIFF_ERROR_INVALID_UTF8 = 3,
-    /// Not JSON, or not a request of the shape doc/c-interface.md gives.
-    CHIFF_ERROR_BAD_JSON = 4,
-    /// chiff panicked: a bug.
-    CHIFF_ERROR_PANIC = 5,
-    CHIFF_ERROR_INVALID_SAMPLE_RATE = 6,
-    CHIFF_ERROR_INVALID_PITCH = 7,
-    CHIFF_ERROR_INVALID_LENGTH = 8,
-    CHIFF_ERROR_INVALID_ONSET = 9,
-    CHIFF_ERROR_ACCENT_OUT_OF_RANGE = 10,
-    CHIFF_ERROR_INVALID_SPREAD = 11,
-    CHIFF_ERROR_MISSING_DATA = 12,
-    CHIFF_ERROR_UNSUPPORTED = 13,
-    /// An error of a newer chiff that this interface has no code for yet.
-    CHIFF_ERROR_OTHER = 14,
-    /// An accent's `boost_db` that is not finite, or above 48 dB.
-    CHIFF_ERROR_INVALID_BOOST = 15,
-    /// A flute's or a voice's `vibrato` not in 0..=1 (NaN included).
-    CHIFF_ERROR_INVALID_VIBRATO = 16,
-    /// An organ drawing no stops.
-    CHIFF_ERROR_INVALID_REGISTRATION = 17,
-    // Unstable, as the voice: what 18 to 20 refuse may change in any
-    // release; their numbers are reserved.
-    /// A voice's singer with a field outside the box the voice is tested
-    /// over.
-    CHIFF_ERROR_INVALID_SINGER = 18,
-    /// A voice's vowel whose formants lie outside 50 Hz to 10 kHz or do
-    /// not rise as its singer sings them.
-    CHIFF_ERROR_INVALID_VOWEL = 19,
-    /// A voice's `approach_for` below 0.
-    CHIFF_ERROR_INVALID_APPROACH = 20,
-    // Unstable, as the key: what 21 refuses may change in any release.
-    /// A note's or a run's step's `key` outside 0..=127.
-    CHIFF_ERROR_INVALID_KEY = 21,
-    // Unstable, as level 2: what 22 to 32 refuse may change in any
-    // release; their numbers are reserved.
-    /// A session's A4 outside 220 to 880 Hz.
-    CHIFF_ERROR_INVALID_A4 = 22,
-    /// A session's tuning: a Scala text not read, an offset not finite.
-    CHIFF_ERROR_INVALID_TUNING = 23,
-    /// An event's start before 0.
-    CHIFF_ERROR_INVALID_START = 24,
-    /// An event's or a track's `gain_db` not finite, or above 48 dB.
-    CHIFF_ERROR_INVALID_GAIN = 25,
-    /// An event's `weight` not in 0..=1.
-    CHIFF_ERROR_INVALID_WEIGHT = 26,
-    /// An event the track's style does not take: a chord or an overlap in
-    /// a melody, a second event of a single.
-    CHIFF_ERROR_INVALID_EVENT = 27,
-    /// A track or a clip past the plans' count.
-    CHIFF_ERROR_INVALID_INDEX = 28,
-    /// A buffer not of the clip's samples.
-    CHIFF_ERROR_INVALID_BUFFER = 29,
-    /// A harmony's `tempo_factor` not finite, or not above 0.
-    CHIFF_ERROR_INVALID_TEMPO_FACTOR = 30,
-    /// Clips not one per clip of the plan, or one null or too short.
-    CHIFF_ERROR_INVALID_CLIP = 31,
-    /// Audio with a sample that is NaN or an infinity.
-    CHIFF_ERROR_INVALID_AUDIO = 32,
-    /// An `emphasis` not in -1..=1, or a chord's not one per note.
-    CHIFF_ERROR_INVALID_EMPHASIS = 33,
-}
-
-/// A failed call: its code and message.
-struct Failure(c_int, String);
 
 thread_local! {
     static LAST_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
@@ -228,49 +147,8 @@ fn render(json: &CStr, sample_rate: u32, data: Data) -> Result<chiff::Samples, F
     }
     let json = json
         .to_str()
-        .map_err(|e| Failure(CHIFF_ERROR_INVALID_UTF8, e.to_string()))?;
-    let request = request::parse(json).map_err(|e| match e {
-        request::ReadError::Json(_) => Failure(CHIFF_ERROR_BAD_JSON, e.to_string()),
-        request::ReadError::Key { .. } => Failure(CHIFF_ERROR_INVALID_KEY, e.to_string()),
-    })?;
-    Renderer::new(sample_rate)
-        .map(|renderer| renderer.with_data(data))
-        .and_then(|mut renderer| match &request.sound {
-            Sound::Note(note) if request.start_only => renderer.__render_start(note),
-            sound => renderer.render(sound),
-        })
-        .map_err(|e| Failure(code_of(&e), e.to_string()))
-}
-
-fn code_of(error: &Error) -> c_int {
-    match error {
-        Error::InvalidSampleRate(_) => CHIFF_ERROR_INVALID_SAMPLE_RATE,
-        Error::InvalidPitch { .. } => CHIFF_ERROR_INVALID_PITCH,
-        Error::InvalidLength { .. } => CHIFF_ERROR_INVALID_LENGTH,
-        Error::InvalidOnset { .. } => CHIFF_ERROR_INVALID_ONSET,
-        Error::AccentOutOfRange { .. } => CHIFF_ERROR_ACCENT_OUT_OF_RANGE,
-        Error::InvalidSpread { .. } => CHIFF_ERROR_INVALID_SPREAD,
-        Error::InvalidBoost { .. } => CHIFF_ERROR_INVALID_BOOST,
-        Error::InvalidVibrato { .. } => CHIFF_ERROR_INVALID_VIBRATO,
-        Error::MissingData(_) => CHIFF_ERROR_MISSING_DATA,
-        Error::Unsupported { .. } => CHIFF_ERROR_UNSUPPORTED,
-        Error::InvalidRegistration => CHIFF_ERROR_INVALID_REGISTRATION,
-        Error::InvalidSinger { .. } => CHIFF_ERROR_INVALID_SINGER,
-        Error::InvalidVowel { .. } => CHIFF_ERROR_INVALID_VOWEL,
-        Error::InvalidApproach { .. } => CHIFF_ERROR_INVALID_APPROACH,
-        Error::InvalidKey { .. } => CHIFF_ERROR_INVALID_KEY,
-        Error::InvalidA4(_) => CHIFF_ERROR_INVALID_A4,
-        Error::InvalidTuning { .. } => CHIFF_ERROR_INVALID_TUNING,
-        Error::InvalidStart { .. } => CHIFF_ERROR_INVALID_START,
-        Error::InvalidGain { .. } => CHIFF_ERROR_INVALID_GAIN,
-        Error::InvalidWeight { .. } => CHIFF_ERROR_INVALID_WEIGHT,
-        Error::InvalidEvent { .. } => CHIFF_ERROR_INVALID_EVENT,
-        Error::InvalidTempoFactor { .. } => CHIFF_ERROR_INVALID_TEMPO_FACTOR,
-        Error::InvalidClip { .. } => CHIFF_ERROR_INVALID_CLIP,
-        Error::InvalidAudio { .. } => CHIFF_ERROR_INVALID_AUDIO,
-        Error::InvalidEmphasis { .. } => CHIFF_ERROR_INVALID_EMPHASIS,
-        _ => CHIFF_ERROR_OTHER,
-    }
+        .map_err(|e| Failure::new(CHIFF_ERROR_INVALID_UTF8, e.to_string()))?;
+    chiff_json::sound(json)?.render(sample_rate, data)
 }
 
 /// What `f` gives, a panic caught: its value, with this thread's last
@@ -281,7 +159,7 @@ fn guarded<T>(f: impl FnOnce() -> Result<T, Failure>) -> Result<T, c_int> {
             LAST_ERROR.with_borrow_mut(String::clear);
             Ok(value)
         }
-        Ok(Err(Failure(code, message))) => Err(fail(code, message)),
+        Ok(Err(failure)) => Err(fail(failure.code, failure.message)),
         Err(panic) => Err(fail(CHIFF_ERROR_PANIC, panic_message(panic.as_ref()))),
     }
 }
@@ -366,7 +244,7 @@ mod tests {
     use super::*;
     use chiff::{
         Accent, Chord, Claves, Harp, Harpsichord, Hit, Instrument, Micros, Note, Piano, PlainTone,
-        Sound, Strength,
+        Renderer, Sound, Strength,
     };
     use std::collections::BTreeMap;
     use std::ffi::CString;
@@ -509,8 +387,11 @@ mod tests {
                 assert_eq!(status, code, "key {key}");
                 if code == CHIFF_ERROR_INVALID_KEY {
                     assert!(matches!(
-                        request::parse(&json),
-                        Err(request::ReadError::Key { .. })
+                        chiff_json::sound(&json),
+                        Err(Failure {
+                            code: CHIFF_ERROR_INVALID_KEY,
+                            ..
+                        })
                     ));
                     let at = if json.contains("run") { " at 0" } else { "" };
                     assert_eq!(
@@ -913,11 +794,11 @@ mod tests {
 
     #[test]
     fn codes_the_onset_error_not_reachable_yet() {
-        let error = Error::InvalidOnset {
+        let error = chiff::Error::InvalidOnset {
             attack_fraction: 2.0,
             at: None,
         };
-        assert_eq!(code_of(&error), CHIFF_ERROR_INVALID_ONSET);
+        assert_eq!(Failure::from(&error).code, CHIFF_ERROR_INVALID_ONSET);
     }
 
     #[test]

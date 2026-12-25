@@ -10,13 +10,12 @@ use std::sync::Arc;
 use chiff::{Micros, Mixer, Part, Timeline};
 
 use crate::plans::{
-    ChiffErrorPlace, ChiffPlans, ChiffSession, PlannedClip, UNKNOWN, place_of, text, unread,
+    ChiffErrorPlace, ChiffPlans, ChiffSession, PlannedClip, UNKNOWN, guarded_at, text,
 };
-use crate::request::track::parse_track;
 use crate::rubato::ChiffRubato;
 use crate::{
     CHIFF_ERROR_INVALID_CLIP, CHIFF_ERROR_INVALID_INDEX, CHIFF_ERROR_INVALID_SAMPLE_RATE,
-    CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, code_of, fail, guarded,
+    CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, fail, guarded,
 };
 
 /// Mono samples at their rate, shared by the timelines and mixers they
@@ -52,11 +51,11 @@ const _: () = {
 };
 
 fn refused(error: &chiff::Error) -> Failure {
-    Failure(code_of(error), error.to_string())
+    Failure::from(error)
 }
 
 fn null(name: &str) -> Failure {
-    Failure(CHIFF_ERROR_NULL_ARGUMENT, format!("{name} is NULL"))
+    Failure::new(CHIFF_ERROR_NULL_ARGUMENT, format!("{name} is NULL"))
 }
 
 /// Puts what `make` gives into `out` as a handle, null on failure.
@@ -64,13 +63,27 @@ fn null(name: &str) -> Failure {
 /// # Safety
 ///
 /// `out` is null or points to a `T *` writable during the call.
-pub(crate) unsafe fn make<T>(out: *mut *mut T, make: impl FnOnce() -> Result<T, Failure>) -> c_int {
+unsafe fn make<T>(out: *mut *mut T, make: impl FnOnce() -> Result<T, Failure>) -> c_int {
+    // SAFETY: by the contract above.
+    unsafe { make_at(out, &mut UNKNOWN.clone(), make) }
+}
+
+/// As [`make`], the place of a failure put into `at`.
+///
+/// # Safety
+///
+/// As [`make`].
+pub(crate) unsafe fn make_at<T>(
+    out: *mut *mut T,
+    at: &mut ChiffErrorPlace,
+    make: impl FnOnce() -> Result<T, Failure>,
+) -> c_int {
     if out.is_null() {
         return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
     }
     // SAFETY: not null and writable, by the contract above.
     unsafe { out.write(ptr::null_mut()) };
-    match guarded(make) {
+    match guarded_at(at, make) {
         Ok(made) => {
             // SAFETY: as above.
             unsafe { out.write(Box::into_raw(Box::new(made))) };
@@ -207,26 +220,21 @@ pub unsafe extern "C" fn chiff_timeline_add_track(
     place: *mut ChiffErrorPlace,
 ) -> c_int {
     let mut wrong = UNKNOWN;
-    let added = guarded(|| {
+    let added = guarded_at(&mut wrong, || {
         // SAFETY: null or live and used by this call alone, by the contract.
         let timeline = unsafe { timeline.as_mut() }.ok_or_else(|| null("timeline"))?;
         // SAFETY: null or live, by the contract.
         let session = unsafe { session.as_ref() }.ok_or_else(|| null("session"))?;
         // SAFETY: by the contract.
         let json = unsafe { text(json, "json") }?;
-        let track = parse_track(json).map_err(|e| unread(Some(0), &e, &mut wrong))?;
+        let track = chiff_json::track(json)?;
         // SAFETY: null or live, by the contract.
         let track = match unsafe { rubato.as_ref() } {
             Some(rubato) => rubato.0.apply(track),
             None => track,
         };
-        let part = Part::track(&session.session, &track).map_err(|e| {
-            wrong = ChiffErrorPlace {
-                track: 0,
-                ..place_of(&e)
-            };
-            refused(&e)
-        })?;
+        let part =
+            Part::track(&session.session, &track).map_err(|e| Failure::planning(&e).in_track(0))?;
         let part = part.at(Micros(at)).gain_db(gain_db);
         timeline.0.add(part).map_err(|e| refused(&e))
     });
@@ -263,13 +271,13 @@ pub unsafe extern "C" fn chiff_timeline_add_plan(
         let plans = unsafe { plans.as_ref() }.ok_or_else(|| null("plans"))?;
         let planned = plans.plans.len();
         let plan = plans.plans.get(track).ok_or_else(|| {
-            Failure(
+            Failure::new(
                 CHIFF_ERROR_INVALID_INDEX,
                 format!("track {track} of {planned}"),
             )
         })?;
         if count != plan.clips().len() {
-            return Err(Failure(
+            return Err(Failure::new(
                 CHIFF_ERROR_INVALID_CLIP,
                 format!("{count} clips for a plan of {}", plan.clips().len()),
             ));
@@ -282,7 +290,7 @@ pub unsafe extern "C" fn chiff_timeline_add_plan(
             unsafe { (0..count).map(|i| clips.add(i).read().as_ref()).collect() };
         let rate = plan.sample_rate();
         if let Some(clip) = clips.iter().flatten().find(|c| c.sample_rate != rate) {
-            return Err(Failure(
+            return Err(Failure::new(
                 CHIFF_ERROR_INVALID_SAMPLE_RATE,
                 format!("a clip at {} Hz for a plan at {rate} Hz", clip.sample_rate),
             ));
@@ -644,9 +652,9 @@ mod tests {
             assert_eq!(code, CHIFF_OK, "{}", last_error());
             chiff_session_free(handle);
         }
-        let session = crate::request::track::session(&session, Data::default())
+        let session = chiff_json::session(&session, Data::default())
             .unwrap_or_else(|_| panic!("the piece's session"));
-        let tracks = crate::request::track::parse_tracks(&tracks).unwrap();
+        let tracks = chiff_json::tracks(&tracks).unwrap();
         let rust = session.plan_all(&tracks).unwrap();
         let mut renderer = session.renderer();
         let clips = rust

@@ -53,9 +53,9 @@ name = "chiff-c"
 version = "0.1.0"
 dependencies = [
  "chiff",
+ "chiff-json",
  "chiff-organ",
  "chiff-score",
- "serde",
  "serde_json",
 ]
 
@@ -65,6 +65,16 @@ version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-organ",
+]
+
+[[package]]
+name = "chiff-json"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-score",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -99,6 +109,17 @@ dependencies = [
  "sha2",
  "toml",
  "zip",
+]
+
+[[package]]
+name = "chiff-wasm"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-json",
+ "chiff-organ",
+ "js-sys",
+ "wasm-bindgen",
 ]
 
 [[package]]
