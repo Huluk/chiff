@@ -9,17 +9,32 @@ use chiff_tune::play::write_wav;
 use chiff_tune::{Error, Result, Workspace};
 use std::path::Path;
 
-use crate::{CHOIRS, CORPORA, MUTED, held_key, play};
+use crate::{BOTH, CORPORA, FOUR, MUTED, above, held_key, play};
 
 /// The keys played, or those recorded nearest to them.
 const KEYS: [u8; 8] = [36, 43, 48, 55, 60, 67, 72, 79];
 
-/// Of each stop the choir it is heard against.
-const AGAINST: [(&str, HarpsichordStop); 4] = [
-    ("english", HarpsichordStop::Back8),
-    ("baillon-upper", HarpsichordStop::Front8),
-    ("flemish-4", HarpsichordStop::Choir4),
-    (MUTED, HarpsichordStop::Lute8),
+/// Those of two strings together, whose beating is heard best down low.
+const LOW: [u8; 8] = [30, 33, 36, 38, 41, 43, 46, 48];
+
+/// What is heard: its name, the choir recorded, chiff's stops and the keys.
+type Heard = (
+    &'static str,
+    &'static str,
+    &'static [HarpsichordStop],
+    [u8; 8],
+);
+const HEARD: [Heard; 5] = [
+    ("back8", "english", &[HarpsichordStop::Back8], KEYS),
+    ("front8", "baillon-upper", &[HarpsichordStop::Front8], KEYS),
+    ("choir4", FOUR, &[HarpsichordStop::Choir4], KEYS),
+    ("lute8", MUTED, &[HarpsichordStop::Lute8], KEYS),
+    (
+        "both8",
+        BOTH,
+        &[HarpsichordStop::Back8, HarpsichordStop::Front8],
+        LOW,
+    ),
 ];
 
 /// Seconds of each note, of its fade and of the silence before chiff's.
@@ -46,16 +61,15 @@ fn cut(audio: &Audio) -> Vec<f32> {
         .collect()
 }
 
-/// Writes for each stop `<stop>-recording.wav`, `<stop>-chiff.wav` (for
+/// Writes for each stop, and for both 8′ together, `<stop>-recording.wav`, `<stop>-chiff.wav` (for
 /// `chiff-tune compare`) and `<stop>-recording-then-chiff.wav` into `to`.
 pub fn listen(ws: &Workspace, to: &Path) -> Result<String> {
     std::fs::create_dir_all(to).map_err(|e| Error::new(format!("{}: {e}", to.display())))?;
     let mut written = Vec::new();
-    for (choir, stop) in AGAINST {
+    for (name, choir, stops, keys) in HEARD {
         // How far the sound lies from the key: the 4′'s octave is the
         // stop's, only another tuning moves the key chiff plays.
-        let above = CHOIRS.iter().find(|(name, _, _)| *name == choir);
-        let above = above.map_or(0, |(_, _, up)| up % 12);
+        let above = above(choir) % 12;
         let mut files = Vec::new();
         for corpus in CORPORA {
             let manifest = ws.manifest(corpus)?;
@@ -70,7 +84,7 @@ pub fn listen(ws: &Workspace, to: &Path) -> Result<String> {
             }
         }
         let (mut recorded, mut own, mut rate) = (Vec::new(), Vec::new(), None);
-        for key in KEYS {
+        for key in keys {
             let nearest = files.iter().min_by_key(|(k, _, _)| k.abs_diff(key));
             let Some((key, manifest, row)) = nearest else {
                 return Err(Error::new(format!("no recordings of {choir}")));
@@ -81,10 +95,9 @@ pub fn listen(ws: &Workspace, to: &Path) -> Result<String> {
                 return Err(Error::new(format!("{choir}: recorded at different rates")));
             }
             recorded.extend(cut(&audio));
-            own.extend(cut(&play(&[stop], *key, 1_500, audio.rate)?));
+            own.extend(cut(&play(stops, *key, 1_500, audio.rate)?));
         }
         let rate = rate.unwrap_or(48_000);
-        let name = format!("{stop:?}").to_lowercase();
         let pause = vec![0.0; (PAUSE * f64::from(rate)) as usize];
         let both = [&recorded[..], &pause, &own].concat();
         for (what, samples) in [

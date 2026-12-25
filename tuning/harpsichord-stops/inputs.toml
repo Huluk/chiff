@@ -31,16 +31,10 @@ date = "2026-12-25"
 why = "dB; chiff plucks both strings at one instant, so they start in step, 3 dB stronger; later they must not cancel"
 
 [tolerance.together_least]
-value = 2.0
+value = 1.5
 by = "claude"
 date = "2026-12-25"
-why = "dB; strings detuned evenly, whose overtones cancel one after another, lie outside from C5 up"
-
-[tolerance."together_least.from_0"]
-value = 3.5
-by = "claude"
-date = "2026-12-25"
-why = "dB; below C3 chiff's overtones beat deeper than recorded, a known fault: it must not get worse"
+why = "dB; strings detuned evenly, or all by about as many Hz, whose overtones cancel at about one time, lie outside"
 
 [tolerance.above_2k_by_time]
 value = 2.5

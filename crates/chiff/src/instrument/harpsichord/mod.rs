@@ -324,14 +324,17 @@ const ACROSS_SHIFTS: [f64; BEATING] = [
 ];
 
 /// How far in Hz each of the first [`BEATING`] partials of the front string
-/// lies from the back one's: 0.1 to 0.5 Hz either way, drawn once, less
-/// in the first two. Recorded, two strings together sound as strong at every
-/// partial as their powers add up to, from the attack on; detuned evenly,
-/// their overtones would all fade out against each other in turn, half a
-/// second into the note, and dull it.
+/// lies from the back one's: up to 0.9 Hz either way, small ones the more
+/// often, as in half a bell curve, and small in the first two. Recorded, two
+/// strings together sound as strong at every partial as their powers add up
+/// to, from the attack on. Detuned evenly, their overtones would all fade
+/// out against each other in turn, half a second into the note, and dull
+/// it; with shifts of about one size, all at once a second into it. These
+/// are dealt out so that in the bass the overtones together sink no more
+/// than half a dB under that sum in the first 1.2 s.
 const APART_SHIFTS: [f64; BEATING] = [
-    -0.054, -0.085, -0.414, -0.469, 0.394, -0.480, 0.448, -0.481, 0.112, 0.448, -0.354, 0.468,
-    0.193, 0.290, 0.251, 0.402, -0.108, 0.461, -0.255, -0.414,
+    -0.054, -0.150, -0.325, -0.592, 0.880, -0.693, 0.365, -0.288, 0.410, 0.253, -0.519, 0.219,
+    0.460, 0.188, 0.157, 0.098, -0.014, 0.070, -0.127, -0.042,
 ];
 
 /// By what factor the board radiates a partial at `hz` better than the
