@@ -17,10 +17,10 @@ use crate::time::{Micros, samples_for};
 /// 6 kHz. The Flemish one, recorded from afar, decays with its room and is
 /// left out. Measured again in `tuning/harpsichord`.
 const DAMPED: &Curve = &[
-    (36, 0.13),
+    (36, 0.14),
     (48, 0.058),
     (60, 0.036),
-    (72, 0.03),
+    (72, 0.033),
     (84, 0.018),
 ];
 
@@ -82,16 +82,16 @@ const HEARD: Micros = Micros(350_000);
 const BEFORE: Micros = Micros(40_000);
 
 /// How long the release of the note at `hz` sounds: 400 ms, in the bass up
-/// to 754 ms.
+/// to 812 ms.
 pub(crate) fn length(hz: f64) -> Micros {
     let falls = Micros((FALLS * curve_at(DAMPED, hz) * 1e6).round() as i64);
     falls.max(SHORTEST)
 }
 
 /// Appends what sounds of the harpsichord's note of `registration` at `hz`
-/// with `seed` from `held` on, when its key is let go: from the very sample the note,
-/// rendered for longer than `held`, would go on with, at its level.
-/// Returns how many samples it appended.
+/// with `seed` from `held` on, when its key is let go: from the very sample
+/// the note, rendered for longer than `held`, would go on with, at its
+/// level. Returns how many samples it appended.
 pub(crate) fn render(
     registration: HarpsichordRegistration,
     hz: f64,

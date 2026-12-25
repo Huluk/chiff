@@ -470,7 +470,7 @@ crossfade and the mix formula stays as it is.
 - A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
   2 s after its last note is let go. Only the piano's keys above D♯6,
   which have no damper, ring that long; its others 300 ms, in the bass up
-  to 406 ms, the harpsichord's 400 ms, in the bass up to 754 ms.
+  to 406 ms, the harpsichord's 400 ms, in the bass up to 812 ms.
 - Held clips keep their ids and are shared as before, also with a track
   of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
   for its kind and the time held (`-l400000`): notes of one pitch and

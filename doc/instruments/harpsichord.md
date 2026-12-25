@@ -35,13 +35,13 @@ modal string of `synth/`.
 ## Release
 
 `Sound::Release` of a note is what sounds when its key is let go at the
-note's length: the strings, damped, fall by 1/e in 130 ms at C2, 36 ms at
+note's length: the strings, damped, fall by 1/e in 140 ms at C2, 36 ms at
 C4 and 18 ms at C6, and the jacks fall back with a short noise. It starts
 from the state of the strings, the soundboard and the filters at that
 sample, computed, not searched for in a render, at the level of the note
 rendered for 580 ms or more: put on the sample after the held note, it
 goes on without a step. It lasts 400 ms, whatever the note's length;
-below B♭2 longer the lower the note, 539 ms at F2, 754 ms from C2 down.
+below B♭2 longer the lower the note, 562 ms at F2, 812 ms from C2 down.
 The planner places it with
 [`NoteEnd::Release`](../planner.md#note-ends).
 
