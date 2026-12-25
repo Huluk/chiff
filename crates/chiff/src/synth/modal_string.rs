@@ -387,8 +387,70 @@ pub(crate) fn resonate(
     resonate_from(input, out, a1, a2, b, w, delay, &[]);
 }
 
+/// [`resonate_from`] goes through its samples so many at a time, and looks
+/// before each time which resonators have died away.
+const BLOCK: usize = 128;
+
+/// The last two outputs of a resonator that has died away lie below this,
+/// its input over or 0 from there on: 70 orders of magnitude below
+/// [`SOUNDS`], and far above the smallest numbers, which are slow.
+const DIED: f64 = 1e-290;
+
+/// A sum that resonators died away add nothing to is at least this.
+const SOUNDS: f64 = 1e-220;
+
+/// Eight resonators side by side: their coefficients and last two outputs.
+struct Eight<'a> {
+    a1: &'a [f64],
+    a2: &'a [f64],
+    b: &'a [f64],
+    w: &'a [f64],
+    last: [f64; 8],
+    before: [f64; 8],
+    /// How many of them have not died away.
+    sounding: usize,
+}
+
+impl Eight<'_> {
+    /// Adds samples `from` on to `out`, as many as it has, the input at
+    /// each sample given by `x`.
+    fn add(&mut self, from: usize, x: impl Fn(usize) -> f64, out: &mut [f64]) {
+        let (p, q, c, v) = (self.a1, self.a2, self.b, self.w);
+        let (mut u, mut before) = (self.last, self.before);
+        for (i, out) in (from..).zip(out) {
+            let x = x(i);
+            let mut y = [0.0; 8];
+            for j in 0..8 {
+                y[j] = c[j] * x - p[j] * u[j] - q[j] * before[j];
+            }
+            *out = *out
+                + (v[0] * y[0] + v[1] * y[1] + v[2] * y[2] + v[3] * y[3])
+                + (v[4] * y[4] + v[5] * y[5] + v[6] * y[6] + v[7] * y[7]);
+            before = u;
+            u = y;
+        }
+        (self.last, self.before) = (u, before);
+    }
+}
+
+/// A resonator left out since it died away: which of which eight, from
+/// which sample, and its last two outputs there.
+struct Died {
+    eight: usize,
+    lane: usize,
+    at: usize,
+    last: f64,
+    before: f64,
+}
+
 /// [`resonate`], the resonators sounding already: `states` holds the last
 /// two outputs of each, y₁ and y₂; none: silent before.
+///
+/// A resonator that has died away is left out from there on, or it would
+/// go on into numbers so small that a processor takes many times as long
+/// over each. That changes no bit where the sum still sounds, since what
+/// it would add is lost in it; from where the sum does not, all are
+/// computed, those left out from where they were.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resonate_from(
     input: &[f64],
@@ -408,26 +470,87 @@ pub(crate) fn resonate_from(
     };
     let (p, q, c, v) = (padded(a1), padded(a2), padded(b), padded(w));
     let driven = (input.len() + delay).min(out.len());
-    for k in (0..count).step_by(8) {
-        let (p, q, c, v) = (&p[k..k + 8], &q[k..k + 8], &c[k..k + 8], &v[k..k + 8]);
-        let state = |j: usize| states.get(k + j).copied().unwrap_or((0.0, 0.0));
-        let mut u: [f64; 8] = core::array::from_fn(|j| state(j).0);
-        let mut before: [f64; 8] = core::array::from_fn(|j| state(j).1);
-        for (i, out) in out.iter_mut().enumerate() {
-            let x = if i >= delay && i < driven {
-                input[i - delay]
-            } else {
-                0.0
-            };
-            let mut y = [0.0; 8];
-            for j in 0..8 {
-                y[j] = c[j] * x - p[j] * u[j] - q[j] * before[j];
+    let x = |i: usize| {
+        if i >= delay && i < driven {
+            input[i - delay]
+        } else {
+            0.0
+        }
+    };
+    // From here on the input is silent: where it ends, or after its last
+    // sample that is not 0.
+    let last = input.iter().rposition(|&x| x != 0.0);
+    let silent = last.map_or(0, |last| last + 1 + delay).min(driven);
+    let state = |k: usize| states.get(k).copied().unwrap_or((0.0, 0.0));
+    let mut eights: Vec<Eight> = (0..count)
+        .step_by(8)
+        .map(|k| Eight {
+            a1: &p[k..k + 8],
+            a2: &q[k..k + 8],
+            b: &c[k..k + 8],
+            w: &v[k..k + 8],
+            last: core::array::from_fn(|j| state(k + j).0),
+            before: core::array::from_fn(|j| state(k + j).1),
+            sounding: 8,
+        })
+        .collect();
+    // Whether resonators are left out where they have died away: until the
+    // sum has itself.
+    let mut leaving = true;
+    let mut died: Vec<Died> = Vec::new();
+    let mut gone = vec![[false; 8]; eights.len()];
+    let mut sums = [0.0; BLOCK];
+    let mut outputs = Vec::with_capacity(eights.len());
+    for (from, block) in (0..).step_by(BLOCK).zip(out.chunks_mut(BLOCK)) {
+        if !leaving || from < silent {
+            for eight in &mut eights {
+                eight.add(from, x, block);
             }
-            *out = *out
-                + (v[0] * y[0] + v[1] * y[1] + v[2] * y[2] + v[3] * y[3])
-                + (v[4] * y[4] + v[5] * y[5] + v[6] * y[6] + v[7] * y[7]);
-            before = u;
-            u = y;
+            continue;
+        }
+        for (k, eight) in eights.iter_mut().enumerate() {
+            for lane in 0..8 {
+                let (last, before) = (eight.last[lane], eight.before[lane]);
+                if !gone[k][lane] && last.abs() < DIED && before.abs() < DIED {
+                    died.push(Died {
+                        eight: k,
+                        lane,
+                        at: from,
+                        last,
+                        before,
+                    });
+                    (eight.last[lane], eight.before[lane]) = (0.0, 0.0);
+                    gone[k][lane] = true;
+                    eight.sounding -= 1;
+                }
+            }
+        }
+        sums[..block.len()].copy_from_slice(block);
+        outputs.clear();
+        outputs.extend(eights.iter().map(|eight| (eight.last, eight.before)));
+        for eight in eights.iter_mut().filter(|eight| eight.sounding > 0) {
+            eight.add(from, x, block);
+        }
+        if !died.is_empty() && !block.iter().all(|sum| sum.abs() >= SOUNDS) {
+            leaving = false;
+            block.copy_from_slice(&sums[..block.len()]);
+            for (eight, &(last, before)) in eights.iter_mut().zip(&outputs) {
+                (eight.last, eight.before) = (last, before);
+            }
+            for left in &died {
+                let eight = &mut eights[left.eight];
+                let (p, q, c) = (eight.a1[left.lane], eight.a2[left.lane], eight.b[left.lane]);
+                let (mut u, mut before) = (left.last, left.before);
+                for i in left.at..from {
+                    let y = c * x(i) - p * u - q * before;
+                    before = u;
+                    u = y;
+                }
+                (eight.last[left.lane], eight.before[left.lane]) = (u, before);
+            }
+            for eight in &mut eights {
+                eight.add(from, x, block);
+            }
         }
     }
 }
@@ -449,6 +572,62 @@ mod tests {
             spread: Some(0.1),
         }
         .modes(20_000, 120)
+    }
+
+    /// [`resonate`] with every resonator computed to the end.
+    fn resonate_all(input: &[f64], out: &mut [f64], a1: &[f64], a2: &[f64], w: &[f64]) {
+        let at = |x: &[f64], j: usize| x.get(j).copied().unwrap_or(0.0);
+        for k in (0..a1.len()).step_by(8) {
+            let (mut u, mut before) = ([0.0; 8], [0.0; 8]);
+            for (i, out) in out.iter_mut().enumerate() {
+                let x = at(input, i.wrapping_sub(1));
+                let y: [f64; 8] =
+                    core::array::from_fn(|j| x - at(a1, k + j) * u[j] - at(a2, k + j) * before[j]);
+                let v: [f64; 8] = core::array::from_fn(|j| at(w, k + j));
+                *out = *out
+                    + (v[0] * y[0] + v[1] * y[1] + v[2] * y[2] + v[3] * y[3])
+                    + (v[4] * y[4] + v[5] * y[5] + v[6] * y[6] + v[7] * y[7]);
+                (before, u) = (u, y);
+            }
+        }
+    }
+
+    /// Resonators that have died away are left out without a bit of the sum
+    /// changing, and are not where the sum is silent itself.
+    #[test]
+    fn leaves_out_resonators_died_away_to_the_bit() {
+        let of = |hz: f64, loss: f64| {
+            let r = (-loss / 48_000.0f64).exp();
+            let turn = core::f64::consts::TAU * hz / 48_000.0;
+            (-2.0 * r * turn.cos(), r * r)
+        };
+        // As long as the sum and silent after its start, as a board's.
+        let mut input = vec![0.0; 48_000];
+        input[..3].copy_from_slice(&[1.0, -0.5, 0.25]);
+        input[40] = -0.0;
+        // Those that sound for long, the others dying within half a second:
+        // alone, among the first eight, the last of all, and none.
+        for (count, lasting) in [(1, 0..1), (20, 0..1), (20, 0..9), (20, 19..20), (20, 0..0)] {
+            let poles: Vec<(f64, f64)> = (0..count)
+                .map(|k| {
+                    let loss = if lasting.contains(&k) { 2.0 } else { 3000.0 };
+                    of(200.0 * (1.0 + k as f64), loss)
+                })
+                .collect();
+            let a1: Vec<f64> = poles.iter().map(|p| p.0).collect();
+            let a2: Vec<f64> = poles.iter().map(|p| p.1).collect();
+            let weights: Vec<f64> = (0..count).map(|k| 0.5 + k as f64).collect();
+            let mut got = vec![0.0; 48_000];
+            resonate(&input, &mut got, &a1, &a2, &vec![1.0; count], &weights, 1);
+            let mut want = vec![0.0; 48_000];
+            resonate_all(&input, &mut want, &a1, &a2, &weights);
+            let same = got
+                .iter()
+                .zip(&want)
+                .all(|(a, b)| a.to_bits() == b.to_bits());
+            assert!(same, "{count} {lasting:?}");
+            assert_eq!(got[47_999].abs() > 1e-3, !lasting.is_empty());
+        }
     }
 
     #[test]
