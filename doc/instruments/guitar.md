@@ -31,6 +31,12 @@ near 170 Hz on the archtop) and many small ones above. They are kept
 milder than on a real guitar, where neighbouring notes differ more in
 level and tone than a caller would want.
 
+A swing of a string that has fallen a millionth below the force of its
+pluck is left out, and from revision 4 on the body is silent once its
+resonances have died away after the last one: the samples are 0 from
+there, where before they went on far below anything a sample can hold. A
+long note that has died away renders as fast as its start.
+
 ## Highest pitch
 
 See the [table of highest pitches](README.md#highest-pitch).

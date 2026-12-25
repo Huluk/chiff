@@ -231,6 +231,8 @@ instruments both have, they give the same figures. What differs:
   the detector takes it for the pitch. The fundamental may be 6 dB weaker,
   as much as a room may take, the pitch 1 cent further off, and among
   others 8 more, sung on purpose.
+- A take of a voice may be 2 cents further off: a man's wavering below C2
+  does not always even out over the time heard.
 - A note held for a minute is listened to from start to end. The flute may
   get 1 LU louder, as its level is set by the note's start.
 - How a sound comes through a phone's speaker is printed, not limited.

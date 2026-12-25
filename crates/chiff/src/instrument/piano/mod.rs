@@ -84,11 +84,12 @@ impl Key<'_> {
         out: &mut Vec<f32>,
     ) -> usize {
         let start = out.len();
-        let mut sound = self.struck(rate).sound(length, END);
+        let (mut sound, begun) = self.struck(rate).sound(length, END);
         finish_tone(&mut sound, rate, self.fade(), PEAK, out);
         scratch.level = Some(Level {
             to_peak: peak_gain(&sound, PEAK),
             to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+            start: Some(begun),
         });
         out.len() - start
     }
@@ -105,11 +106,12 @@ impl Key<'_> {
     ) -> usize {
         let struck = self.struck(rate);
         let level = Level::held(scratch, |scratch| {
-            let whole = struck.sound(LEVELLED, END);
-            Level::of(whole, rate, self.fade(), PEAK, scratch)
+            let (whole, start) = struck.sound(LEVELLED, END);
+            Level::of(whole, Some(start), rate, self.fade(), PEAK, scratch)
         });
         let count = samples_for(release_length(self.hz), rate) as usize;
-        let sound = struck.let_go(samples_for(held, rate) as usize, count);
+        let held = samples_for(held, rate) as usize;
+        let sound = struck.let_go(held, count, level.start);
         let fade = strings::release_fade(self.hz);
         level.finish(&sound, samples_for(fade, rate) as usize, out);
         count

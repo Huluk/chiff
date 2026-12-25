@@ -30,6 +30,7 @@ impl Renderer {
         self.scratch().level = Some(Level {
             to_peak: 1.0,
             to_loudness: gain,
+            start: None,
         });
         out.extend(sum.iter().map(|&s| (f64::from(s) * gain) as f32));
         Ok(sum.len())
@@ -74,6 +75,7 @@ impl Renderer {
             renderer.scratch().level = Some(Level {
                 to_peak: 1.0,
                 to_loudness,
+                start: None,
             });
             Ok(to_loudness)
         })?;

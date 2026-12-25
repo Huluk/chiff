@@ -10,13 +10,12 @@ pub use self::stops::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 
 use self::body::{add_thud, direct, soundboard, swell_in};
 use crate::math;
-use crate::random::Random;
 use crate::renderer::Scratch;
 use crate::synth::additive::{finish_tone, peak_gain};
-use crate::synth::body::Soundboard;
+use crate::synth::body::{Soundboard, loud_of};
 use crate::synth::curve::{Curve, curve_at, duration_at};
 use crate::synth::double_rate;
-use crate::synth::let_go::Level;
+use crate::synth::let_go::{Level, Start};
 use crate::synth::loudness::with_note_loudness;
 use crate::synth::modal_string::{
     Detuned, HIGHEST_PARTIAL, ModalString, Modes, keeps_first_partial, retune_below,
@@ -52,10 +51,11 @@ pub(crate) fn render_note(
     out: &mut Vec<f32>,
 ) -> usize {
     let start = out.len();
-    let to_peak = synthesize_harpsichord(registration, hz, rate, length, seed, out);
+    let (to_peak, begun) = synthesize_harpsichord(registration, hz, rate, length, seed, out);
     scratch.level = Some(Level {
         to_peak,
         to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+        start: Some(begun),
     });
     out.len() - start
 }
@@ -81,10 +81,10 @@ const PARTIALS: u32 = 200;
 /// second. They are rendered at the full `sample_rate` and radiated by the
 /// soundboard without its resonances, which end at 10 kHz. Strings tuned
 /// in unison beat in their first [`BEATING`] partials, see
-/// [`apart_shifts`], and ring as one above, and each string also swings
+/// [`APART_SHIFTS`], and ring as one above, and each string also swings
 /// across the soundboard, see [`ACROSS`]. The tone is faded out over [`RELEASE`] within its length
-/// and normalised to [`PEAK`], by the gain returned. `seed` varies the
-/// thud of key and jack.
+/// and normalised to [`PEAK`], by the gain returned, with what the tone
+/// starts with. `seed` varies the thud of key and jack.
 fn synthesize_harpsichord(
     registration: HarpsichordRegistration,
     frequency: f64,
@@ -92,11 +92,11 @@ fn synthesize_harpsichord(
     duration: Micros,
     seed: u64,
     out: &mut Vec<f32>,
-) -> f64 {
+) -> (f64, Start) {
     let strings = Strings::of(registration, frequency, sample_rate);
-    let (mut sound, _) = strings.plucked(frequency, sample_rate, duration, seed);
+    let (mut sound, start) = strings.plucked(frequency, sample_rate, duration, seed);
     finish_tone(&mut sound, sample_rate, RELEASE, PEAK, out);
-    peak_gain(&sound, PEAK)
+    (peak_gain(&sound, PEAK), start)
 }
 
 /// The strings of a key on their soundboard: the partials rendered at
@@ -130,9 +130,9 @@ impl Strings {
             sample_rate,
             HIGHEST_PARTIAL * f64::from(rate),
         );
-        let shifts = across_shifts();
+        let shifts = ACROSS_SHIFTS;
         let shift = |n: u32| shifts[n as usize - 1];
-        let apart = apart_shifts();
+        let apart = APART_SHIFTS;
         let at = |level: f64| Detuned {
             level,
             ..Detuned::NONE
@@ -200,15 +200,15 @@ impl Strings {
         }
     }
 
-    /// The note held `duration`, before its fade and its level, and the
-    /// gain of its thud.
+    /// The note held `duration`, before its fade and its level, and what it
+    /// starts with, its thud.
     fn plucked(
         &self,
         frequency: f64,
         sample_rate: u32,
         duration: Micros,
         seed: u64,
-    ) -> (Vec<f64>, f64) {
+    ) -> (Vec<f64>, Start) {
         let Strings {
             rate,
             soundboard,
@@ -234,14 +234,15 @@ impl Strings {
             *value += high;
         }
         swell_in(&mut sound, sample_rate, duration_at(SWELLS, frequency));
-        let thud = add_thud(
+        let noise = add_thud(
             &mut sound,
             frequency,
             seed,
             sample_rate,
             curve_at(THUDS, frequency),
         );
-        (sound, thud)
+        let loud = loud_of(&sound, sample_rate);
+        (sound, Start { loud, noise })
     }
 }
 
@@ -317,34 +318,27 @@ const BEATING: usize = 20;
 
 /// Share of the swing of a string's first [`BEATING`] partials across the
 /// soundboard, the rest along it. The bridge holds the string differently
-/// in each direction, so the partials across lie [`across_shifts`] off
+/// in each direction, so the partials across lie [`ACROSS_SHIFTS`] off
 /// and beat slowly with those along, each as deep as its own, as measured.
 const ACROSS: f64 = 1.0 / 3.0;
 
 /// How far in Hz partials across the soundboard lie from those along it:
-/// 0.2 to 0.6 Hz either way, at random.
-fn across_shifts() -> [f64; BEATING] {
-    let mut random = Random::new(2);
-    core::array::from_fn(|_| {
-        let sign = if random.next_bool() { 1.0 } else { -1.0 };
-        sign * (0.2 + 0.4 * random.next_double())
-    })
-}
+/// 0.2 to 0.6 Hz either way, drawn once.
+const ACROSS_SHIFTS: [f64; BEATING] = [
+    -0.592, 0.423, -0.350, -0.520, -0.328, 0.515, -0.448, 0.404, 0.268, -0.529, 0.584, -0.520,
+    0.510, -0.417, -0.582, 0.254, 0.245, -0.292, -0.243, -0.236,
+];
 
 /// How far in Hz each of the first [`BEATING`] partials of the front string
-/// lies from the back one's: 0.1 to 0.5 Hz either way at random, less in the
-/// first two. Recorded, two strings together sound as strong at every
+/// lies from the back one's: 0.1 to 0.5 Hz either way, drawn once, less
+/// in the first two. Recorded, two strings together sound as strong at every
 /// partial as their powers add up to, from the attack on; detuned evenly,
 /// their overtones would all fade out against each other in turn, half a
 /// second into the note, and dull it.
-fn apart_shifts() -> [f64; BEATING] {
-    let mut random = Random::new(3);
-    core::array::from_fn(|k| {
-        let sign = if random.next_bool() { 1.0 } else { -1.0 };
-        let hz = 0.1 + 0.4 * random.next_double();
-        sign * hz * f64::min(1.0, (k + 1) as f64 / 3.0)
-    })
-}
+const APART_SHIFTS: [f64; BEATING] = [
+    -0.054, -0.085, -0.414, -0.469, 0.394, -0.480, 0.448, -0.481, 0.112, 0.448, -0.354, 0.468,
+    0.193, 0.290, 0.251, 0.402, -0.108, 0.461, -0.255, -0.414,
+];
 
 /// By what factor the board radiates a partial at `hz` better than the
 /// soundboard's filters say, up to 4 dB.

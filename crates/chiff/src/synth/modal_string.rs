@@ -384,7 +384,7 @@ pub(crate) fn resonate(
     w: &[f64],
     delay: usize,
 ) {
-    resonate_from(input, out, a1, a2, b, w, delay, &[]);
+    resonate_from(input, out, a1, a2, b, w, delay, &[], false);
 }
 
 /// [`resonate_from`] goes through its samples so many at a time, and looks
@@ -415,7 +415,9 @@ impl Eight<'_> {
     /// Adds samples `from` on to `out`, as many as it has, the input at
     /// each sample given by `x`.
     fn add(&mut self, from: usize, x: impl Fn(usize) -> f64, out: &mut [f64]) {
-        let (p, q, c, v) = (self.a1, self.a2, self.b, self.w);
+        // Of known length, the compiler works on several at once.
+        let of = |x: &[f64]| -> [f64; 8] { core::array::from_fn(|j| x[j]) };
+        let (p, q, c, v) = (of(self.a1), of(self.a2), of(self.b), of(self.w));
         let (mut u, mut before) = (self.last, self.before);
         for (i, out) in (from..).zip(out) {
             let x = x(i);
@@ -451,6 +453,10 @@ struct Died {
 /// over each. That changes no bit where the sum still sounds, since what
 /// it would add is lost in it; from where the sum does not, all are
 /// computed, those left out from where they were.
+///
+/// With `ends` they stay left out instead, and nothing more is added once
+/// all have died away: what is lost lies below 1e-220, and no sample is
+/// computed in small numbers.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn resonate_from(
     input: &[f64],
@@ -461,6 +467,7 @@ pub(crate) fn resonate_from(
     w: &[f64],
     delay: usize,
     states: &[(f64, f64)],
+    ends: bool,
 ) {
     let count = a1.len().div_ceil(8) * 8;
     let padded = |x: &[f64]| {
@@ -512,18 +519,23 @@ pub(crate) fn resonate_from(
             for lane in 0..8 {
                 let (last, before) = (eight.last[lane], eight.before[lane]);
                 if !gone[k][lane] && last.abs() < DIED && before.abs() < DIED {
-                    died.push(Died {
-                        eight: k,
-                        lane,
-                        at: from,
-                        last,
-                        before,
-                    });
+                    if !ends {
+                        died.push(Died {
+                            eight: k,
+                            lane,
+                            at: from,
+                            last,
+                            before,
+                        });
+                    }
                     (eight.last[lane], eight.before[lane]) = (0.0, 0.0);
                     gone[k][lane] = true;
                     eight.sounding -= 1;
                 }
             }
+        }
+        if ends && eights.iter().all(|eight| eight.sounding == 0) {
+            break;
         }
         sums[..block.len()].copy_from_slice(block);
         outputs.clear();
@@ -628,6 +640,30 @@ mod tests {
             assert!(same, "{count} {lasting:?}");
             assert_eq!(got[47_999].abs() > 1e-3, !lasting.is_empty());
         }
+    }
+
+    /// With `ends`, what has died away stays left out: silence from where
+    /// all have, and before it the sum to within what cannot be heard.
+    #[test]
+    fn ends_in_silence_once_all_have_died_away() {
+        let turn = core::f64::consts::TAU / 48_000.0;
+        let poles = |k: usize| {
+            let r = (-(2000.0 + 300.0 * k as f64) / 48_000.0f64).exp();
+            (-2.0 * r * (turn * 200.0 * (1.0 + k as f64)).cos(), r * r)
+        };
+        let a1: Vec<f64> = (0..20).map(|k| poles(k).0).collect();
+        let a2: Vec<f64> = (0..20).map(|k| poles(k).1).collect();
+        let ones = vec![1.0; 20];
+        let mut input = vec![0.0; 48_000];
+        input[..3].copy_from_slice(&[1.0, -0.5, 0.25]);
+        let mut all = vec![0.0; 48_000];
+        resonate_from(&input, &mut all, &a1, &a2, &ones, &ones, 0, &[], false);
+        let mut ending = vec![0.0; 48_000];
+        resonate_from(&input, &mut ending, &a1, &a2, &ones, &ones, 0, &[], true);
+        assert_eq!(all[..4800], ending[..4800]);
+        assert!(all.iter().zip(&ending).all(|(a, b)| (a - b).abs() < 1e-200));
+        assert!(all[24_000..].iter().any(|&x| x != 0.0));
+        assert!(ending[24_000..].iter().all(|&x| x.to_bits() == 0));
     }
 
     #[test]

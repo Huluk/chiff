@@ -128,7 +128,7 @@ pub(crate) fn plucked_level(
 ) -> Level {
     let count = samples_for(duration, render_rate(sample_rate)) as usize;
     let sound = sound(strings, sample_rate, model, count, None, 0);
-    Level::of(sound, sample_rate, RELEASE, PEAK, scratch)
+    Level::of(sound, None, sample_rate, RELEASE, PEAK, scratch)
 }
 
 /// `count` samples of the tone [`synthesize_plucked`] gives `strings` from

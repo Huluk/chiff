@@ -148,7 +148,8 @@ told apart, and the attack stay as they are.
   persona.
 - **In a later revision** a persona keeps their character: to which side of
   the middle each trait lies, and about how far for its spread. Seed 1 stays
-  a man with lower formants and a deep vibrato.
+  a man with low second formants and a slow vibrato. Only from revision 6 to 7
+  every seed came to draw somebody else, as the random generator changed.
 - **Not promised**: by how much a trait lies off, as the spreads may be
   measured anew; how the voice sounds; that personas will not differ in more,
   the breath and the attack among it.
@@ -322,7 +323,9 @@ by 0.3 Hz (was 5.2 to 6.2 Hz). From revision 4 on a room that takes too much
 of the fundamental is drawn anew ([blend](#blend)). From revision 5 on a
 single note drifts around its own pitch from 1.6 s on; before, all of it
 stayed as far off as it had drifted over its first 0.8 s. Revision 6 draws
-some personas otherwise, about three in ten, mostly in one trait.
+some personas otherwise, about three in ten, mostly in one trait. Revision 7
+has another random generator: each seed's take is another, and each persona
+is somebody else ([personas](#what-a-seed-promises)).
 
 ## Fitted to
 

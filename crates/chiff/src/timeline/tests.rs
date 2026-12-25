@@ -3,8 +3,8 @@ use std::sync::Arc;
 use super::*;
 use crate::plan::mix::span;
 use crate::{
-    Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument, Lead, Micros, Piano,
-    Pitch, Plan, Session, Strength, Style, Track, TrackHit, TrackNote,
+    Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument, Lead, Micros, NoteEnd,
+    Piano, Pitch, Plan, Session, Spread, Strength, Style, Track, TrackChord, TrackHit, TrackNote,
 };
 
 const RATE: u32 = 48_000;
@@ -416,9 +416,25 @@ fn keyed_tracks() -> Vec<Track> {
                 Style::Harmony(Lead::None),
                 events.to_vec(),
             )
+            .note_end(NoteEnd::Release)
         })
     })
     .collect()
+}
+
+/// Strums let go once their last string is struck, and before the finger
+/// has slipped off it.
+fn strums() -> Vec<Track> {
+    [355, 300]
+        .map(|last| {
+            let keys = [40, 47, 52].map(Pitch::Key).to_vec();
+            let offsets = [0, 200, last].map(Micros::from_millis).to_vec();
+            let chord = TrackChord::new(keys, Micros(0), Micros::from_millis(360));
+            let chord = Event::Chord(chord.spread(Spread::Offsets(offsets)));
+            let guitar = Instrument::Guitar(Guitar::default());
+            Track::new(guitar, Style::Single, vec![chord]).note_end(NoteEnd::Release)
+        })
+        .to_vec()
 }
 
 fn on_demand(session: &Session, tracks: &[Track]) -> Timeline {
@@ -442,7 +458,7 @@ fn render(timeline: &Timeline) -> usize {
 #[test]
 fn renders_tracks_as_their_plans_sound() {
     let session = Session::new(RATE).unwrap();
-    for tracks in [tracks().to_vec(), keyed_tracks()] {
+    for tracks in [tracks().to_vec(), keyed_tracks(), strums()] {
         let mut want = Timeline::new(RATE).unwrap();
         for (i, track) in tracks.iter().enumerate() {
             let plan = session.plan(track).unwrap();

@@ -68,8 +68,7 @@ The tests of the Rust crates run there too, on each platform, and
   refused, Hz read bit for bit), and the [examples of the C
   interface page](c-interface.md#examples) parsed as written.
 - **Sync**: the header's error codes against the Rust list, both ways
-  ([the header](c-interface.md#the-header)); `crates/chiff-c/NOTICE`
-  the same as `crates/chiff/NOTICE`; the Dart package's error codes
+  ([the header](c-interface.md#the-header)); the Dart package's error codes
   and functions against the header, both ways; `dart/LICENSE` against
   the licences of the crates built into the library.
 
@@ -98,9 +97,7 @@ line in the header. Whole numbers match exactly, others within 2^-20 on
 every platform. Each test counts the lines it checked, so a fixture that
 loses lines fails.
 
-- `random.txt`, `shuffle.txt`, `values.txt`: what seeds draw. The
-  generator is that of Dart's `Random`; the soundboards are drawn from it,
-  so another would change every fitted instrument.
+- `values.txt`: pitches in Hz as notes.
 - `time.txt`, `synth.txt`: sample counts, pieces of the synthesis.
 - `planner.txt`: tracks, and the clips and placements planned for them;
   `mix.txt`: placements, clips and the samples of their mix

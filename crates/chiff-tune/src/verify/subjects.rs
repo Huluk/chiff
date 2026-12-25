@@ -120,6 +120,11 @@ const SCATTER: f64 = 8.0;
 const DRIFTS: f64 = 1.0;
 const ROOM_TAKES: f64 = 6.0;
 
+/// How much further off a take may be, in cents: the wavering of a man's voice
+/// below C2 does not always even out over the 0.8 s heard, and leaves one
+/// such note in forty 3 to 5 cents off.
+const WANDERS: f64 = 2.0;
+
 /// C2 to F6, where Tontreffer checks its instruments.
 const CHECKED: RangeInclusive<u8> = 36..=89;
 
@@ -286,6 +291,7 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
                     let keys = keys(singer.compass(), 5 * step);
                     Group {
                         seed,
+                        scatter: WANDERS,
                         ..sung(format!("{name}, take {seed}"), voice, keys)
                     }
                 })

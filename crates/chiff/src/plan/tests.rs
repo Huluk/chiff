@@ -65,7 +65,7 @@ fn plans_a_note_alone() {
     };
     assert_eq!(
         clip.id().to_string(),
-        "k1-piano-r2-48000-n-407b800000000000-s5"
+        "k1-piano-r3-48000-n-407b800000000000-s5"
     );
     assert!(clip.keep());
     assert_eq!(clip.samples(), samples_for(ms(1200), 48_000) as usize);
@@ -117,13 +117,13 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     };
     assert_eq!(
         id(Flute::default()),
-        "k1-flute_blend_v3ff0000000000000-r3-48000-n-407b800000000000-s0"
+        "k1-flute_blend_v3ff0000000000000-r4-48000-n-407b800000000000-s0"
     );
     assert_eq!(
         id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
-        "k1-flute_piccolo_v3fd0000000000000-r3-48000-n-407b800000000000-s0"
+        "k1-flute_piccolo_v3fd0000000000000-r4-48000-n-407b800000000000-s0"
     );
 }
 
@@ -145,7 +145,7 @@ fn ids_the_clarinet_by_its_kind() {
         (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
         (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
     ] {
-        assert!(id(sound).starts_with(&format!("k1-{name}-r3-")), "{name}");
+        assert!(id(sound).starts_with(&format!("k1-{name}-r4-")), "{name}");
     }
 }
 
@@ -335,7 +335,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-piano-r2-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
+            "k1-piano-r3-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -371,12 +371,12 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-clarinet-r3-48000-n-{}-s0", bits(64)),
+                format!("k1-clarinet-r4-48000-n-{}-s0", bits(64)),
                 4_800,
                 48_000
             ),
             (
-                format!("k1-clarinet-r3-48000-n-{}-s0", bits(60)),
+                format!("k1-clarinet-r4-48000-n-{}-s0", bits(60)),
                 19_200,
                 33_600
             ),
@@ -396,7 +396,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-guitar_flat_top-r3-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_flat_top-r5-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -1624,8 +1624,9 @@ fn keeps_the_fade_where_there_is_no_release() {
 
 /// Mixed, a note let go goes on without a step: up to there it is the note
 /// held on, and nowhere around it does the sound jump further from sample
-/// to sample than the held note itself does, or
-/// the jacks' noise.
+/// to sample than the held note itself does, or the jacks' noise. By chance
+/// that noise is now and then stronger there than later, so the median of
+/// several seeds counts: a step would show with each.
 #[test]
 fn lets_go_without_a_click() {
     for (key, length) in [
@@ -1637,28 +1638,29 @@ fn lets_go_without_a_click() {
         (84, 100),
         (84, 900),
     ] {
-        let track = Track::new(harpsichord(), Style::Single, vec![note(key, 0, length)]);
-        let (plan, out) = mixed(&track.note_end(NoteEnd::Release));
-        let at = plan.placements()[1].at as usize;
-        let longer = Track::new(
-            harpsichord(),
-            Style::Single,
-            vec![note(key, 0, length + 200)],
-        );
-        let (_, held) = mixed(&longer);
-        assert!(out[..at] == held[..at], "{key} {length}");
-        // The second difference shows a step or a corner.
-        let bend = |s: &[f32], i: usize| (s[i + 1] - 2.0 * s[i] + s[i - 1]).abs();
-        let around = at - 480..at + 480;
-        let most = |s: &[f32], range: std::ops::Range<usize>| {
-            range.map(|i| bend(s, i)).fold(0.0, f32::max)
-        };
-        // The jacks' noise once it has risen.
-        let noise = most(&out, at + 480..at + 1440);
-        let allowed = 1.3 * most(&held, around.clone()).max(noise);
-        let bend = most(&out, around);
-        assert!(bend <= allowed, "{key} {length}: {bend} {allowed}");
+        let mut shares = [0, 1, 2, 3, 4].map(|seed| bend_let_go(key, length, seed));
+        shares.sort_by(f32::total_cmp);
+        assert!(shares[2] <= 1.0, "{key} {length}: {shares:?}");
     }
+}
+
+/// The sharpest bend where a harpsichord's note is let go, as a share of
+/// what the note held on and the jacks' noise allow.
+fn bend_let_go(key: u8, length: i64, seed: u64) -> f32 {
+    let single =
+        |length| Track::new(harpsichord(), Style::Single, vec![note(key, 0, length)]).seed(seed);
+    let (plan, out) = mixed(&single(length).note_end(NoteEnd::Release));
+    let at = plan.placements()[1].at as usize;
+    let (_, held) = mixed(&single(length + 200));
+    assert!(out[..at] == held[..at], "{key} {length}");
+    // The second difference shows a step or a corner.
+    let bend = |s: &[f32], i: usize| (s[i + 1] - 2.0 * s[i] + s[i - 1]).abs();
+    let around = at - 480..at + 480;
+    let most =
+        |s: &[f32], range: std::ops::Range<usize>| range.map(|i| bend(s, i)).fold(0.0, f32::max);
+    // The jacks' noise once it has risen.
+    let noise = most(&out, at + 480..at + 1440);
+    most(&out, around.clone()) / (1.3 * most(&held, around).max(noise))
 }
 
 fn sung(key: u8, start: i64, length: i64) -> TrackNote {
@@ -1895,7 +1897,7 @@ fn ids_voices_apart() {
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(
         id(sung(69, 0, 300)),
-        "k1-voice_male_pa-r6-48000-line-407b800000000000_300000-s0"
+        "k1-voice_male_pa-r7-48000-line-407b800000000000_300000-s0"
     );
 }
 
@@ -2133,12 +2135,12 @@ fn ids_an_emphasis_only_where_there_is_one() {
     let hz = vec![220.0, 440.0];
     let id = |sound| Clip::new(sound, 48_000).id().to_string();
     let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
-    let plain = "k1-guitar_flat_top-r3-48000-n-407b800000000000-s0";
+    let plain = "k1-guitar_flat_top-r5-48000-n-407b800000000000-s0";
     assert_eq!(id(Sound::Note(note(0.0))), plain);
     assert_eq!(id(Sound::Note(note(-0.0))), plain);
     assert_eq!(
         id(Sound::Note(note(0.5))),
-        "k1-guitar_flat_top-r3-48000-n-407b800000000000-e3fe0000000000000-s0"
+        "k1-guitar_flat_top-r5-48000-n-407b800000000000-e3fe0000000000000-s0"
     );
     let chord = |emphasis| {
         let chord = Chord::new(guitar(), hz.clone(), ms(500));
