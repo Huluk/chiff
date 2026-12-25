@@ -39,6 +39,14 @@ compares every pair: each sample within 2^-20 (−120 dBFS), what chiff
 promises across targets
 ([seeds and determinism](../../doc/concepts.md#seeds-and-determinism)).
 
+WebAssembly is one of the platforms. Node renders there:
+
+```sh
+rustup target add wasm32-wasip1
+cargo build --release -p chiff-check --target wasm32-wasip1
+node crates/chiff-check/wasm.mjs target/wasm32-wasip1/release/chiff-check.wasm FOLDER
+```
+
 ## Is every sound sound?
 
 `cargo test -p chiff-check` listens to each sound by itself, whatever it
@@ -49,6 +57,6 @@ for [`chiff-tune verify`](../chiff-tune/README.md#verify).
 ## On GitHub
 
 Both comparisons run on GitHub for every pull request (`.github/workflows/checks.yml`),
-the platforms being Linux on x64 and arm64 and Windows on x64, and macOS on
+the platforms being Linux on x64 and arm64, Windows on x64 and WebAssembly, and macOS on
 arm64 [on request](../../doc/testing.md#checks); each run's summary shows
 the tables.
