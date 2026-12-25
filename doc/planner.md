@@ -394,10 +394,10 @@ The rules of this version:
 - A melody on the other instruments (Tontreffer's `SequenceRequest`):
   each note is held to its end, on the piano, the harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
-  a rest up to the next note; right before a repeat of its pitch it
-  stops 50 ms early, a quarter of its length where that is at most
-  100 ms; through a rest up to a repeat, 50 ms before it, whatever its
-  length; faded out by its release. A note that so sounds no sample
+  a rest up to the next note; before a repeat of its pitch, right after
+  it or after a rest, it stops 50 ms early, or a quarter of the time
+  between the two starts where that is at most 100 ms; faded out by its
+  release. A note that so sounds no sample
   has no placement.
 - `Track::fade_out_at`: the track fades out linearly over 2 s and ends
   there; sounds after it are dropped, those over it cut, their clips
@@ -568,7 +568,7 @@ the chord, the soprano and the voices before, it picks the same three notes
 as the hymn in 50 of 100 chords, of 16 ways on average; taking the nearest
 notes over the root would in 13. As many chords as in the hymns, 7 of 10, are
 over their roots, the first and the last nearly always. On the organ a tenor
-or an alto that stays is held on. The voices sound alike, each 8 dB under the
+or an alto that stays is held on, up to a minute. The voices sound alike, each 8 dB under the
 melody.
 
 **Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of

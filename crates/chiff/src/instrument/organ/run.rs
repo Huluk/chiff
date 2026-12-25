@@ -5,7 +5,7 @@
 use crate::renderer::Scratch;
 use crate::sound::Step;
 use crate::synth::run::{hold_peak, place, whole_seconds};
-use crate::time::{Micros, samples_for};
+use crate::time::{Micros, samples_for, signed_sample_at};
 
 use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
 
@@ -143,15 +143,15 @@ pub(crate) fn plan(
     for layer in &mut layers {
         layer.length = render_length(layer.length);
     }
-    let total = samples_for(length, rate);
+    let total = signed_sample_at(length, rate);
     let fade = samples_for(RINGS_ON, rate);
     let notes = notes
         .iter()
         .enumerate()
         .map(|(k, note)| {
             let layer = of_note[k];
-            let from = samples_for(note.sounds_from(), rate);
-            let to = total.min(samples_for(ends[k], rate));
+            let from = signed_sample_at(note.sounds_from(), rate);
+            let to = total.min(signed_sample_at(ends[k], rate));
             let count = (to - from)
                 .max(0)
                 .min(samples_for(layers[layer].length, rate));

@@ -3,7 +3,7 @@
 // Data: Double-Manual Harpsichord, Luigi Baillon, 1755. Sound Library, Martin Parker, Jenny Nex, University of Edinburgh, doi 10.7488/ds/8091, CC BY 4.0 (CC BY 4.0, https://datashare.ed.ac.uk/handle/10283/9171).
 // Data: Single-Manual Harpsichord, Thomas Barton, 1709. Sound library, Martin Parker, Callum Campbell, Jenny Nex, University of Edinburgh, doi 10.7488/ds/8088, CC BY 4.0 (CC BY 4.0, https://datashare.ed.ac.uk/handle/10283/9168).
 // Data: Versilian Community Sample Library, harpsichords, Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/harpsichord-stops/inputs.toml sha256 58737262bcc0c125ac81167ec085b52abafdebd9a9ac6f34b85e8d5eb66e29d0; chiff b7d6283, revision(Harpsichord) 2.
+// Inputs: tuning/harpsichord-stops/inputs.toml sha256 58737262bcc0c125ac81167ec085b52abafdebd9a9ac6f34b85e8d5eb66e29d0; chiff b7d6283, revision(Harpsichord) 3.
 
 field	value
 pluck.back8.36	0.096

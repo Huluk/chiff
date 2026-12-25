@@ -700,3 +700,38 @@ fn plays_a_chord_as_its_notes_on_their_keys() {
         assert!((f64::from(*a) - gain * f64::from(*b)).abs() < 1e-6);
     }
 }
+
+#[test]
+fn plans_a_harmony_at_the_smallest_tempo_factor() {
+    let note = |key, start| Event::Note(TrackNote::new(Pitch::Key(key), ms(start), ms(300)));
+    let organ = organ(Registration::LIGHT, OrganTouch::default());
+    let events = vec![note(60, 0), note(64, 300)];
+    let track = Track::new(organ, Style::Harmony(Lead::Highest), events);
+    let track = track.tempo_factor(f64::MIN_POSITIVE);
+    let plan = session(48_000, 440.0).plan(&track).unwrap();
+    assert_eq!(plan.placements().len(), 2);
+}
+
+/// Microseconds since 1970 as well as from 0.
+#[test]
+fn plans_a_track_that_starts_far_out() {
+    let organ = organ(Registration::LIGHT, OrganTouch::default());
+    let at = |style: &Style, from: i64| {
+        let note = |key, start: i64| {
+            let start = Micros(from + 1000 * start);
+            Event::Note(TrackNote::new(Pitch::Key(key), start, ms(300)))
+        };
+        let events = vec![note(60, 0), note(64, 300)];
+        let plan = session(48_000, 440.0)
+            .plan(&Track::new(organ.clone(), style.clone(), events))
+            .unwrap();
+        let first = from as u64 / 1_000_000 * 48_000;
+        let placed = plan.placements().iter().map(|p| (p.at - first, p.count));
+        placed.collect::<Vec<_>>()
+    };
+    for style in [Style::Melody, Style::Harmony(Lead::Highest)] {
+        let near = at(&style, 0);
+        assert_eq!(near.len(), 2);
+        assert_eq!(at(&style, 1_766_000_000_000_000), near, "{style:?}");
+    }
+}
