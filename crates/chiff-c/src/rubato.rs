@@ -8,10 +8,8 @@ use chiff::{
     improvise::{self, Rubato},
 };
 
-use crate::plans::{ChiffErrorPlace, UNKNOWN, text, unread};
-use crate::request::track::{parse_rubato_style, parse_track};
-use crate::timeline::make;
-use crate::{CHIFF_ERROR_BAD_JSON, Failure};
+use crate::plans::{ChiffErrorPlace, UNKNOWN, text};
+use crate::timeline::make_at;
 
 /// Where time is stretched: `chiff::improvise::Rubato`.
 pub struct ChiffRubato(pub(crate) Rubato);
@@ -40,11 +38,9 @@ pub unsafe extern "C" fn chiff_rubato_new(
     let mut wrong = UNKNOWN;
     // SAFETY: by the contract above.
     let code = unsafe {
-        make(out, || {
-            let style = parse_rubato_style(text(style, "style")?)
-                .map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, format!("style: {e}")))?;
-            let track =
-                parse_track(text(json, "json")?).map_err(|e| unread(Some(0), &e, &mut wrong))?;
+        make_at(out, &mut wrong, || {
+            let style = chiff_json::rubato_style(text(style, "style")?)?;
+            let track = chiff_json::track(text(json, "json")?)?;
             Ok(ChiffRubato(improvise::rubato(&track, style)))
         })
     };
@@ -94,7 +90,9 @@ mod tests {
         ChiffTimeline, chiff_timeline_add_track, chiff_timeline_free, chiff_timeline_measure,
         chiff_timeline_new, chiff_timeline_render_next, chiff_timeline_samples,
     };
-    use crate::{CHIFF_ERROR_INVALID_KEY, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK};
+    use crate::{
+        CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_KEY, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK,
+    };
 
     const RATE: u32 = 24_000;
 
@@ -123,7 +121,7 @@ mod tests {
 
     #[test]
     fn moves_tracks_as_the_rust_api() {
-        let tracks = [MELODY, CLICKS].map(|json| parse_track(json).ok().unwrap());
+        let tracks = [MELODY, CLICKS].map(|json| chiff_json::track(json).unwrap());
         let style = RubatoStyle::new(0.8)
             .slow_ending(false)
             .melody_lead(Micros(5_000));
@@ -188,7 +186,7 @@ mod tests {
     fn has_the_defaults_of_a_style() {
         let (code, rubato, _) = new(MELODY, r#"{"strength": 0.5}"#);
         assert_eq!(code, CHIFF_OK);
-        let want = improvise::rubato(&parse_track(MELODY).ok().unwrap(), 0.5);
+        let want = improvise::rubato(&chiff_json::track(MELODY).unwrap(), 0.5);
         // SAFETY: a live handle, freed once.
         unsafe {
             assert_eq!((*rubato).0, want);

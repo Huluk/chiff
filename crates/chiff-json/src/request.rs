@@ -1,6 +1,6 @@
-//! The sound requested through the C interface, read from JSON in the
-//! shape doc/c-interface.md gives; keep the two in step (a test reads
-//! the examples there).
+//! The sound requested through an interface, read from JSON in the shape
+//! doc/c-interface.md gives; keep the two in step (a test reads the
+//! examples there).
 //!
 //! The JSON follows the Rust types of `chiff` in serde's externally
 //! tagged representation, every name in snake_case: `{"note": {..}}`,
@@ -24,8 +24,9 @@ pub(crate) mod track;
 
 /// A sound to render; with `start_only`, a note of which only the start
 /// is rendered.
-pub(crate) struct Request {
-    pub(crate) sound: Sound,
+#[derive(Debug)]
+pub struct Request {
+    pub sound: Sound,
     pub(crate) start_only: bool,
 }
 

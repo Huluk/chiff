@@ -109,8 +109,8 @@ their numbers are reserved, but what they refuse may change in any release.
 `InTrack` has no code: the planning calls give its inner error's code
 and its track in their place (below).
 
-The mapping from `chiff::Error` to codes lives in `chiff-c` alone;
-`chiff` knows nothing of C.
+The mapping from `chiff::Error` to codes lives in `crates/chiff-json`, which
+the JavaScript interface shares; `chiff` knows nothing of either.
 
 ## The header
 
@@ -276,7 +276,7 @@ key        = an integer from 0 to 127
 
 ### Examples
 
-One per kind of sound, and a voice. A test in `crates/chiff-c/src/request.rs` parses
+One per kind of sound, and a voice. A test in `crates/chiff-json/src/request.rs` parses
 every `json` block of this page, so they stay in step with the code.
 
 A tongued flute note with half the vibrato recorded:
