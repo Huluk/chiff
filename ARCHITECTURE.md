@@ -9,7 +9,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 
 | Crate | What | Licence |
 |---|---|---|
-| `crates/chiff` | the models and the level-1 API | MIT, with BSD-3-Clause parts ([NOTICE](crates/chiff/NOTICE)) |
+| `crates/chiff` | the models and the level-1 API | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |

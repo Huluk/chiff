@@ -1,87 +1,52 @@
-//! The seeded random generator. The fitted sounds hold its numbers: another
-//! would change the soundboards and need their instruments fitted anew.
-//!
-//! Ported from the Dart SDK's `sdk/lib/_internal/vm/lib/math_patch.dart`
-//! (`_Random`), Copyright (c) 2012, and `sdk/lib/collection/list.dart`
-//! (`ListBase.shuffle`), Copyright (c) 2013, the Dart project authors.
-//! Used under the BSD 3-clause licence; its text is in `NOTICE`.
+//! The seeded random generator: SplitMix64.
 
-/// A multiply-with-carry generator with base 2^32.
+/// Random numbers, the same for the same seed on every platform.
 #[derive(Debug, Clone)]
 pub(crate) struct Random {
     state: u64,
 }
 
-const POW2_32: u64 = 1 << 32;
-const POW2_27_D: f64 = (1u64 << 27) as f64;
-const POW2_53_D: f64 = (1u64 << 53) as f64;
-
 impl Random {
     pub(crate) fn new(seed: i64) -> Random {
-        let mut random = Random {
-            state: setup_seed(seed as u64),
-        };
-        for _ in 0..4 {
-            random.next_state();
-        }
-        random
+        Random { state: seed as u64 }
     }
 
-    fn next_state(&mut self) {
-        const A: u64 = 0xffff_da61;
-        let lo = self.state & 0xFFFF_FFFF;
-        let hi = self.state >> 32;
-        self.state = A.wrapping_mul(lo).wrapping_add(hi);
-    }
-
-    /// A number from 0 to `max` - 1; `max` from 1 to 2^32.
-    pub(crate) fn next_int(&mut self, max: u64) -> u64 {
-        assert!(
-            (1..=POW2_32).contains(&max),
-            "max must be from 1 to 2^32, is {max}"
-        );
-        loop {
-            self.next_state();
-            let rnd32 = self.state & 0xFFFF_FFFF;
-            let result = rnd32 % max;
-            if rnd32 - result + max <= POW2_32 {
-                return result;
-            }
-        }
+    fn next(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(GAMMA);
+        mixed(self.state)
     }
 
     /// A number from 0 to below 1, in steps of 2^-53.
     pub(crate) fn next_double(&mut self) -> f64 {
-        let high = self.next_int(1 << 26) as f64;
-        let low = self.next_int(1 << 27) as f64;
-        (high * POW2_27_D + low) / POW2_53_D
+        const STEP: f64 = 1.0 / (1u64 << 53) as f64;
+        (self.next() >> 11) as f64 * STEP
     }
 
     pub(crate) fn next_bool(&mut self) -> bool {
-        self.next_int(2) == 0
+        self.next() >> 63 == 0
     }
 }
 
-/// Thomas Wang's 64-bit mix.
-fn setup_seed(seed: u64) -> u64 {
-    let mut n = seed;
-    n = (!n).wrapping_add(n << 21);
-    n ^= n >> 24;
-    n = n.wrapping_mul(265);
-    n ^= n >> 14;
-    n = n.wrapping_mul(21);
-    n ^= n >> 28;
-    n = n.wrapping_add(n << 31);
-    if n == 0 { 0x5a17 } else { n }
+/// How far SplitMix64 steps its state for each number.
+const GAMMA: u64 = 0x9e37_79b9_7f4a_7c15;
+
+/// SplitMix64's mix of its state.
+fn mixed(z: u64) -> u64 {
+    let z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+/// `z` hashed: the first number SplitMix64 gives from it.
+pub(crate) fn hash(z: u64) -> u64 {
+    mixed(z.wrapping_add(GAMMA))
 }
 
 /// Puts `items` in a random order.
 pub(crate) fn shuffle<T>(items: &mut [T], random: &mut Random) {
-    let mut length = items.len();
-    while length > 1 {
-        let pos = random.next_int(length as u64) as usize;
-        length -= 1;
-        items.swap(length, pos);
+    for left in (2..=items.len()).rev() {
+        let at = (random.next_double() * left as f64) as usize;
+        items.swap(left - 1, at);
     }
 }
 
@@ -98,96 +63,54 @@ pub(crate) fn seed_for(base: i64, seed: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixtures::{bit, double, fields, int};
 
-    const RANDOM: &str = include_str!("../fixtures/random.txt");
-    const SHUFFLE: &str = include_str!("../fixtures/shuffle.txt");
-    const VALUES: &str = include_str!("../fixtures/values.txt");
-
+    /// The first numbers of SplitMix64 from 1234567, as published with it.
     #[test]
-    fn draws_as_expected() {
-        let mut seed = 0;
-        let mut checked = 0;
-        for line in fields(RANDOM) {
-            let context = line.join(" ");
-            let mut random = Random::new(seed);
-            match line[0] {
-                "seed" => seed = int(line[1]),
-                "int" => {
-                    let max = int(line[1]) as u64;
-                    for &v in &line[2..] {
-                        assert_eq!(random.next_int(max), int(v) as u64, "{context}");
-                    }
-                }
-                "double" => {
-                    for &v in &line[1..] {
-                        let got = random.next_double().to_bits();
-                        assert_eq!(got, double(v).to_bits(), "{context}");
-                    }
-                }
-                "bool" => {
-                    for &v in &line[1..] {
-                        assert_eq!(random.next_bool(), bit(v), "{context}");
-                    }
-                }
-                "mixed" => {
-                    for call in &line[1..] {
-                        let parts: Vec<&str> = call.split(':').collect();
-                        match parts[0] {
-                            "i" => {
-                                let got = random.next_int(int(parts[1]) as u64);
-                                assert_eq!(got, int(parts[2]) as u64, "{context}");
-                            }
-                            "d" => {
-                                let got = random.next_double().to_bits();
-                                assert_eq!(got, double(parts[1]).to_bits(), "{context}");
-                            }
-                            "b" => assert_eq!(random.next_bool(), bit(parts[1]), "{context}"),
-                            other => panic!("unknown call {other}"),
-                        }
-                    }
-                }
-                other => panic!("unknown line {other}"),
-            }
-            checked += 1;
+    fn draws_as_splitmix64() {
+        let mut random = Random::new(1_234_567);
+        for want in [
+            6_457_827_717_110_365_317,
+            3_203_168_211_198_807_973,
+            9_817_491_932_198_370_423,
+            4_593_380_528_125_082_431,
+            16_408_922_859_458_223_821,
+        ] {
+            assert_eq!(random.next(), want);
         }
-        assert_eq!(checked, 6 * 14);
+        assert_eq!(hash(1_234_567), 6_457_827_717_110_365_317);
     }
 
     #[test]
-    fn shuffles_as_expected() {
-        let mut checked = 0;
-        for line in fields(SHUFFLE) {
-            assert_eq!(line[0], "shuffle", "{}", line.join(" "));
-            let mut random = Random::new(int(line[1]));
-            let n = int(line[2]) as usize;
-            let mut items: Vec<usize> = (0..n).collect();
+    fn draws_evenly() {
+        let mut random = Random::new(-7);
+        let draws: Vec<f64> = (0..100_000).map(|_| random.next_double()).collect();
+        assert!(draws.iter().all(|x| (0.0..1.0).contains(x)));
+        let mean = draws.iter().sum::<f64>() / 1e5;
+        let square = draws.iter().map(|x| x * x).sum::<f64>() / 1e5;
+        assert!((mean - 0.5).abs() < 0.005, "{mean}");
+        assert!((square - 1.0 / 3.0).abs() < 0.005, "{square}");
+        let heads = (0..100_000).filter(|_| random.next_bool()).count();
+        assert!((49_000..51_000).contains(&heads), "{heads}");
+    }
+
+    #[test]
+    fn shuffles_every_item_everywhere() {
+        let mut random = Random::new(3);
+        let mut first = [0; 5];
+        for _ in 0..5000 {
+            let mut items = [0, 1, 2, 3, 4];
             shuffle(&mut items, &mut random);
-            let want: Vec<usize> = line[3..].iter().map(|v| int(v) as usize).collect();
-            assert_eq!(items, want, "{}", line.join(" "));
-            checked += 1;
+            first[items[0]] += 1;
+            items.sort_unstable();
+            assert_eq!(items, [0, 1, 2, 3, 4]);
         }
-        assert_eq!(checked, 6 * 8);
+        assert!(first.iter().all(|n| (900..1100).contains(n)), "{first:?}");
     }
 
     #[test]
-    fn seeds_as_expected() {
-        let mut checked = 0;
-        for line in fields(VALUES) {
-            match line[0] {
-                "hz" => {
-                    let hz = double(line[1]);
-                    assert_eq!(seed_of(hz), int(line[2]), "{hz}");
-                    assert_eq!(seed_for(53, seed_of(hz)), int(line[4]), "{hz}");
-                }
-                "seedFor" => {
-                    let got = seed_for(int(line[1]), int(line[2]));
-                    assert_eq!(got, int(line[3]), "{}", line.join(" "));
-                }
-                other => panic!("unknown line {other}"),
-            }
-            checked += 1;
-        }
-        assert_eq!(checked, 78 + 8 + 7);
+    fn seeds_differ_by_pitch_and_seed() {
+        assert_eq!((seed_of(440.0), seed_of(261.6256)), (44_000, 26_163));
+        assert_eq!(seed_for(53, 2), 2_000_059);
+        assert_ne!(seed_for(1, i64::MAX), seed_for(1, i64::MIN));
     }
 }

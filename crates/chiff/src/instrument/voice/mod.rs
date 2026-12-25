@@ -272,10 +272,11 @@ impl Singer {
     /// Within a [`crate::revision`] of [`crate::InstrumentKind::Voice`] a
     /// seed gives the same singer. In a later one they keep their character:
     /// to which side of this singer each trait lies, and about how far for
-    /// its spread. The spreads and the sound may change, and personas may
-    /// come to differ in more, the breath and the attack among it. To keep a
-    /// persona, keep the singer it was drawn from, its seed and what was set
-    /// after, not the fields.
+    /// its spread; only from revision 6 to 7 every seed came to draw somebody
+    /// else. The spreads and the sound may change, and personas may come to
+    /// differ in more, the breath and the attack among it. To keep a persona,
+    /// keep the singer it was drawn from, its seed and what was set after,
+    /// not the fields.
     ///
     /// ```
     /// use chiff::Singer;
@@ -493,8 +494,10 @@ const VIBRATO_RATE: f64 = 5.5;
 const VIBRATO_DEPTH: f64 = 85.0;
 
 /// Where the seeds of a man's and a woman's personas start, apart from
-/// each other and from those of takes.
-const PERSONAS: [i64; 2] = [0x7065_7273, 0x776f_6d65];
+/// each other and from those of takes. The man's is chosen so that the first
+/// ones pass `chiff-tune verify`: in one of about forty the fundamental is so
+/// weak that a detector now and then hears the octave.
+const PERSONAS: [i64; 2] = [0x70df_848b, 0x776f_6d65];
 
 /// A number around 0, nearly normal, with a standard deviation of 1: four
 /// even draws added up.

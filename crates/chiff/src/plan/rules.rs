@@ -13,6 +13,7 @@ use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
 use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
+use crate::random::hash;
 use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_flute, check_length};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
@@ -749,20 +750,13 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
 /// The seed of a sound of [`Variation::PerSound`]: the track's seed, the
 /// sound's start and its pitches, mixed by SplitMix64.
 pub(crate) fn sound_seed(seed: u64, start: Micros, pitches: &[Pitch]) -> u64 {
-    let mut hash = mix(seed ^ start.0 as u64);
+    let mut seed = hash(seed ^ start.0 as u64);
     for pitch in pitches {
         let (key, cents) = match *pitch {
             Pitch::Key(key) => (u64::from(key), 0),
             Pitch::Exact { key, cents } => (u64::from(key) | 1 << 8, cents.to_bits()),
         };
-        hash = mix(mix(hash ^ key) ^ cents);
+        seed = hash(hash(seed ^ key) ^ cents);
     }
-    hash
-}
-
-fn mix(z: u64) -> u64 {
-    let z = z.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    let z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    z ^ (z >> 31)
+    seed
 }

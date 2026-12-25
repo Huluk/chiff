@@ -1,20 +1,18 @@
 //! The harpsichord's body: its soundboard, the swell of the plucked tone
 //! and the thud of key and jack.
 
-use crate::synth::body::{self, Burst, Soundboard};
+use crate::synth::body::{self, Burst, RESONANCES, Soundboard};
 use crate::time::Micros;
 
-const RESONATORS: u32 = 120;
-
-/// The soundboard with [`RESONATORS`] resonators and no low-pass.
+/// The soundboard with its [`RESONANCES`] and no low-pass.
 pub(super) fn soundboard(sample_rate: u32) -> Soundboard {
-    Soundboard::new(sample_rate, RESONATORS, None)
+    Soundboard::new(sample_rate, RESONANCES, None)
 }
 
 /// The board without resonances: the direct path and the high-pass,
 /// for partials above them.
 pub(super) fn direct(sample_rate: u32) -> Soundboard {
-    Soundboard::new(sample_rate, 0, None)
+    Soundboard::new(sample_rate, &[], None)
 }
 
 /// Share of its level at which the body of the plucked tone starts,

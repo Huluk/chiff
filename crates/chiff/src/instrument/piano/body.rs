@@ -3,8 +3,7 @@
 use core::f64::consts::PI;
 
 use crate::math;
-use crate::random::Random;
-use crate::synth::body::{Soundboard, swell_in};
+use crate::synth::body::{RESONANCES, Soundboard, swell_in};
 use crate::synth::curve::{Curve, curve_at, duration_at};
 use crate::synth::filters::{Biquad, butterworth, filter_all_in_place, filter_in_place};
 use crate::synth::rise;
@@ -12,14 +11,12 @@ use crate::time::{Micros, samples_for};
 
 use super::kinds::Kind;
 
-/// The soundboard with [`RESONATORS`] resonances next to a direct path: the
+/// The soundboard with its [`RESONANCES`] next to a direct path: the
 /// recorded levels of the partials hold what else it does to them.
 pub(super) fn soundboard(sample_rate: u32) -> Soundboard {
-    let board = Soundboard::new(sample_rate, RESONATORS, None);
+    let board = Soundboard::new(sample_rate, RESONANCES, None);
     Soundboard::of(sample_rate, board.resonators)
 }
-
-const RESONATORS: u32 = 120;
 
 /// Lets the struck tone `sound` at `frequency` swell in, sooner the harder
 /// it is struck.
@@ -69,17 +66,16 @@ const AT_ONCE: f64 = 1200.0;
 /// [`DIFFUSIONS`] towards the treble, where they would slow the attack.
 pub(super) fn diffuse(sound: &mut [f64], frequency: f64, rate: u32) {
     let q = curve_at(DIFFUSIONS, frequency);
-    let mut random = Random::new(7);
-    let diffusers: Vec<Biquad> = (0..DIFFUSERS)
-        .map(|j| {
-            let t = (f64::from(j) + random.next_double()) / f64::from(DIFFUSERS);
-            all_pass(250.0 * math::pow(16.0, t), q, rate)
-        })
-        .collect();
+    let diffusers: Vec<Biquad> = DIFFUSERS.iter().map(|&hz| all_pass(hz, q, rate)).collect();
     filter_all_in_place(&diffusers, sound);
 }
 
-const DIFFUSERS: u32 = 24;
+/// Where the diffusers turn the phase, in Hz: drawn once, one in each 24th of
+/// the four octaves from 250 Hz.
+const DIFFUSERS: &[f64] = &[
+    253.2, 305.4, 333.4, 373.9, 435.5, 490.0, 504.5, 618.8, 682.0, 707.5, 821.5, 991.2, 1086.2,
+    1233.8, 1293.1, 1535.1, 1756.8, 1805.3, 2137.7, 2361.3, 2617.8, 2963.5, 3308.1, 3928.8,
+];
 
 const DIFFUSIONS: &Curve = &[(28, 5.0), (36, 4.0), (48, 2.0), (60, 0.7)];
 
