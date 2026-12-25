@@ -78,8 +78,9 @@ sounds with ids and mixed block by block on demand.
 - **Credits in code**: `chiff::credits()`, the data files' headers
   collected by `build.rs`, with a test checking `CREDITS.md` against
   them.
-- **Bindings**: Python, JS and a CLI, wrapping the Rust API or the C
-  interface.
+- **Bindings**: Python and a CLI, wrapping the Rust API or the C interface;
+  [JavaScript](../js/README.md) is there, to do: a demo page, tests in Firefox
+  and Safari, the Dart package on the web through it.
 - **JSON Schema** of the C interface's [requests](c-interface.md#the-request),
   for editors to check them and other languages to generate types from:
   written by hand and tested against the examples there. Undecided; adding

@@ -58,6 +58,9 @@ assert_eq!(sound.held, 96_000);
   a dynamic library ([C interface][c-interface]).
 - `dart`: the Dart package `chiff`, bindings to the C interface,
   built from source by its hook ([README][dart-readme]).
+- `js`: the JavaScript package `chiff` for the browser, not published: a
+  player and the synthesis as WebAssembly, built from `crates/chiff-wasm`
+  ([README](js/README.md)).
 - `crates/chiff-tune`: tuning chiff's constants to recordings, a tool
   that is never published ([README][chiff-tune-readme]). It
   reaches chiff's constants through `chiff`'s cargo feature `tuning`,
