@@ -1,4 +1,54 @@
-# How far chiff's notes may lie from the recordings' medians.
+# The guitars' choices by ear and by hand, and how far chiff's notes may lie
+# from the recordings' medians. `fixed` only records what chiff's guitar/
+# holds, for a refit to keep, and is not read.
+
+[fixed.emphasis_layers]
+value = "farther half"
+by = "claude"
+date = "2026-12-24"
+why = "`STRONG` and `GENTLE` in strings.rs, from the brighter half of the loud layer and the duller half of the soft one: the owner heard the medians as not far enough"
+
+[fixed.hand_level_db]
+value = 42.0
+by = "owner"
+date = "2026-12-24"
+why = "`HAND_LEVEL` in strings.rs, below the note, barely heard: louder, as recorded, it sounds like percussion, not like damping"
+
+[fixed.arch_top_attack]
+value = "meta-steel-guitar"
+by = "claude"
+date = "2026-12-24"
+why = "`MISSING` and `EARLY` in strings.rs, for every kind: the archtop's own attack sounds distorted; the owner found Meta's picks fine"
+
+[fixed.arch_top_radiation_db]
+value = [[70.0, -5.4], [100.0, -7.0], [150.0, -8.7]]
+by = "claude"
+date = "2026-12-24"
+why = "`radiation` in kinds.rs, by Hz: far more than recorded below 140 Hz, or low notes are heard an octave high"
+
+[fixed.flat_top_modes]
+value = [[104.0, 8.0, 6.0], [192.0, 7.0, -9.0], [385.0, 20.0, 0.6]]
+by = "claude"
+date = "2026-12-24"
+why = "`modes` in kinds.rs, as Hz, quality and gain: less prominent than measured, so that neighbouring notes stay alike"
+
+[fixed.classical_modes]
+value = [[100.0, 26.0, 9.8], [200.0, 16.0, -17.0], [414.0, 30.0, 2.3]]
+by = "claude"
+date = "2026-12-24"
+why = "as flat_top_modes"
+
+[fixed.arch_top_modes]
+value = [[171.0, 6.0, 3.5], [255.0, 6.0, -6.0], [395.0, 12.0, 0.3], [448.0, 12.0, -0.3]]
+by = "claude"
+date = "2026-12-24"
+why = "as flat_top_modes"
+
+[fixed.thumb_gap_ms]
+value = 20.0
+by = "claude"
+date = "2026-12-24"
+why = "`THUMB_GAPS` in strum.rs, from string to string: a guess, no recording of a thumb's strum was at hand"
 
 [tolerance.level_db]
 value = 9.0
@@ -6,14 +56,32 @@ by = "claude"
 date = "2026-12-24"
 why = "each kind is one guitar on one microphone; chiff's bodies are milder on purpose"
 
-[tolerance."level_db.arch_top"]
-value = 20.0
+[tolerance."level_db.arch_top.low"]
+value = 12.0
 by = "claude"
-date = "2026-12-24"
-why = "chiff keeps the fundamentals the recorded archtop hardly has, so all above lies lower against them; its top strings are duller too, by some 5 to 10 dB above 4 kHz"
+date = "2026-12-25"
+why = "to be mended: chiff's archtop is some 10 dB too dull from 700 Hz up; not for the fundamentals it keeps, as against the partials from 140 to 500 Hz it is as dull"
+
+[tolerance."level_db.arch_top.high"]
+value = 19.0
+by = "claude"
+date = "2026-12-25"
+why = "to be mended: chiff's archtop is 10 to 18 dB too dull from 1.4 kHz up"
 
 [tolerance.loss]
 value = "80 %"
 by = "claude"
 date = "2026-12-24"
 why = "guitars of a kind differ by about as much: Iowa's nylon strings against Meta's"
+
+[tolerance.fall_ms]
+value = "65 %"
+by = "claude"
+date = "2026-12-25"
+why = "to be decided by ear: chiff's strings, let go, fall in 42 ms on the lowest to 14 ms on the highest, set by hand; the recorded ones in some 14 to 27 ms, on the highest 23 to 34, by how deep the fall is read"
+
+[tolerance."fall_ms.84"]
+value = "75 %"
+by = "claude"
+date = "2026-12-25"
+why = "as fall_ms: the highest strings differ the most, 16 ms against 27"

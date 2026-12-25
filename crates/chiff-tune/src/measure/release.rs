@@ -313,7 +313,7 @@ pub struct Regions<'a> {
     /// it to 6 above.
     pub falls: &'a [u8],
     /// The keys the noise is averaged over, each region's first and the
-    /// next one's first.
+    /// next one's first; none where the noise is not compared.
     pub noise: &'a [(u8, u8)],
 }
 
@@ -396,6 +396,9 @@ impl Tuned {
         }
         let mut noise = Vec::new();
         for (i, &octave) in OCTAVES.iter().enumerate() {
+            if regions.noise.is_empty() {
+                break;
+            }
             let mut sum = 0.0;
             for &(from, to) in regions.noise {
                 let level = |r: &Release| {

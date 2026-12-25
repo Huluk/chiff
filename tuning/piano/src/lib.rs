@@ -58,20 +58,28 @@ pub struct Tuned {
     pub release: Released,
     /// See [`strikes::fields`].
     pub strikes: Vec<(String, f64)>,
+    /// How many times as far as in `notes` an emphasis of −1 is to go.
+    pub gentle: f64,
 }
 
 impl Fields for Tuned {
+    /// As chiff is to be: `gentle_db` taken [`Tuned::gentle`] times.
     fn fields(&self) -> Vec<(String, f64)> {
-        let notes = self.notes.iter().cloned();
+        let notes = self.notes.iter().map(|(field, value)| {
+            let gentle = field.starts_with("gentle_db.");
+            let times = if gentle { self.gentle } else { 1.0 };
+            (field.clone(), (100.0 * times * value).round() / 100.0)
+        });
         let strikes = self.strikes.iter().cloned();
         notes.chain(self.release.fields()).chain(strikes).collect()
     }
 }
 
 impl Tuned {
-    /// All fields, one to a line.
+    /// All fields as measured, one to a line.
     pub fn table(&self) -> String {
-        let lines = self.fields().into_iter();
+        let lines = self.notes.iter().cloned().chain(self.release.fields());
+        let lines = lines.chain(self.strikes.iter().cloned());
         let lines = lines.map(|(field, value)| format!("{field}\t{value}\n"));
         std::iter::once("field\tvalue\n".to_string())
             .chain(lines)
@@ -138,7 +146,7 @@ impl Recipe for PianoRecipe {
         lines(value)
     }
 
-    fn fit(&self, data: &Selection<'_, Measured>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+    fn fit(&self, data: &Selection<'_, Measured>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
         let items = data.items().iter();
         let named = items.map(|m| (m.row.singer.as_deref().unwrap_or("-"), &m.value));
         let (mut releases, mut held) = (Vec::new(), Vec::new());
@@ -156,6 +164,7 @@ impl Recipe for PianoRecipe {
             strikes: strikes::fields(held.iter().copied(), notes::GRANDS, |_| 0.0),
             // The damping of the grands: the upright is there for the noise.
             release: Released::of(releases, REGIONS, |name| name != "knight")?,
+            gentle: cx.inputs.adjust("gentle_db")?.number()?,
         }))
     }
 
@@ -169,6 +178,7 @@ impl Recipe for PianoRecipe {
             strikes: strikes::fields(starts, notes::CHIFF, |_| 0.0),
             release: Released::of_chiff(&instrument, REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
+            gentle: 1.0,
         }
     }
 
@@ -268,5 +278,32 @@ pub fn main() -> ExitCode {
             eprintln!("error: {e}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_fields_go_farther_than_recorded() {
+        let field = |name: &str, value| (name.to_string(), value);
+        let nowhere = Regions {
+            falls: &[],
+            noise: &[],
+        };
+        let tuned = Tuned {
+            notes: vec![
+                field("strong_db.low.700", 2.0),
+                field("gentle_db.low.700", -10.0),
+            ],
+            release: Released::of(Vec::new(), nowhere, |_| true).unwrap(),
+            strikes: Vec::new(),
+            gentle: 1.6,
+        };
+        let fields = tuned.fields();
+        assert_eq!(fields[0].1, 2.0);
+        assert_eq!(fields[1].1, -16.0);
+        assert!(tuned.table().contains("gentle_db.low.700\t-10\n"));
     }
 }

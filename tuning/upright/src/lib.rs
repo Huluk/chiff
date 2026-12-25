@@ -79,6 +79,7 @@ impl Recipe for UprightRecipe {
             notes: notes::fields(held.iter().map(|&(piano, note, _)| (piano, note)), UPRIGHTS),
             strikes: strikes::fields(held.iter().copied(), UPRIGHTS, from_hz),
             release: Released::of(releases, REGIONS, |_| true)?,
+            gentle: 1.0,
         }))
     }
 
@@ -93,6 +94,7 @@ impl Recipe for UprightRecipe {
             strikes: strikes::fields(starts, notes::CHIFF, |_| 0.0),
             release: Released::of_chiff(&Instrument::Piano(upright()), REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
+            gentle: 1.0,
         }
     }
 

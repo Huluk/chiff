@@ -1,15 +1,17 @@
 //! The guitar's recipe: chiff's guitars tuned to recordings. How the
-//! partials of low and high notes lie against each other, and how fast they
-//! fall.
+//! partials of low and high notes lie against each other, how fast they
+//! fall, and how fast they do once the strings are let go.
 
 use chiff::{Guitar, GuitarAttack, GuitarKind, Instrument, InstrumentKind};
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::median;
 use chiff_tune::measure::plucked::{self, Fall, Plucked};
+use chiff_tune::measure::release::{self, Clear, Regions, Release, Strings, Tuned as Released};
 use chiff_tune::play::play;
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
 use chiff_tune::{Error, Result};
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -33,16 +35,45 @@ const BANDS: [f64; 5] = [350.0, 700.0, 1400.0, 2800.0, 5600.0];
 /// The column of the levels compared, 60 ms after the pluck.
 const AT: usize = 1;
 
+/// The keys of `DAMPED` in chiff's `guitar/strings.rs`. The hand's noise is
+/// set by ear and not compared.
+const REGIONS: Regions<'static> = Regions {
+    falls: &[40, 52, 64, 84],
+    noise: &[],
+};
+
+/// The strings of Shinyguitar, whose median inharmonicity lies around this
+/// one.
+const STRINGS: Strings = Strings {
+    stiffness: |_| 1e-4,
+    depth: 13.0,
+    clear: Clear::OfMedian(12.0),
+};
+
 /// The guitar's recipe.
 pub struct GuitarRecipe;
 
+/// What one file holds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Measured {
+    /// Strings let go.
+    Release(Release),
+    /// Notes left to ring.
+    Notes(Vec<Plucked>),
+}
+
 /// Medians over notes: the partials' levels against the note's below
-/// 500 Hz, in dB, and their losses over the first 15 dB, per second.
-pub struct Tuned(Vec<(String, f64)>);
+/// 500 Hz, in dB, and their losses over the first 15 dB, per second; and the
+/// strings let go.
+pub struct Tuned {
+    notes: Vec<(String, f64)>,
+    release: Released,
+}
 
 impl Fields for Tuned {
     fn fields(&self) -> Vec<(String, f64)> {
-        self.0.clone()
+        let notes = self.notes.iter().cloned();
+        notes.chain(self.release.fields()).collect()
     }
 }
 
@@ -84,7 +115,7 @@ impl Tuned {
     }
 
     fn table(&self) -> String {
-        let lines = self.0.iter();
+        let lines = self.fields().into_iter();
         let lines = lines.map(|(field, value)| format!("{field}\t{value}\n"));
         std::iter::once("field\tvalue\n".to_string())
             .chain(lines)
@@ -97,41 +128,59 @@ impl Recipe for GuitarRecipe {
     const INSTRUMENT: InstrumentKind = InstrumentKind::Guitar;
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/guitar/notes.tsv";
-    type Measured = Vec<Plucked>;
+    type Measured = Measured;
     type Tuned = Tuned;
 
     fn corpora(&self) -> Vec<&'static str> {
         GUITARS.iter().map(|g| g.2).collect()
     }
 
-    fn measure(
-        &self,
-        file: &Path,
-        row: &Row,
-        _corpus: &Corpus<'_>,
-    ) -> Result<Option<Vec<Plucked>>> {
-        notes::of_row(file, row)
+    fn measure(&self, file: &Path, row: &Row, corpus: &Corpus<'_>) -> Result<Option<Measured>> {
+        if let Some(release) = release::of_row(file, row, corpus, &STRINGS, 0.0)? {
+            return Ok(Some(Measured::Release(release)));
+        }
+        Ok(notes::of_row(file, row)?.map(Measured::Notes))
     }
 
     fn columns(&self) -> Vec<String> {
-        plucked::columns()
+        let release = release::columns().into_iter();
+        let release = release.map(|c| format!("release_{c}"));
+        plucked::columns().into_iter().chain(release).collect()
     }
 
-    fn lines(&self, value: &Vec<Plucked>, _row: &Row) -> Vec<Vec<String>> {
-        plucked::lines(value)
+    fn lines(&self, value: &Measured, _row: &Row) -> Vec<Vec<String>> {
+        match value {
+            Measured::Release(release) => {
+                let mut line = vec![String::new(); plucked::columns().len()];
+                line.extend(release::cells(release));
+                vec![line]
+            }
+            Measured::Notes(notes) => plucked::lines(notes),
+        }
     }
 
-    fn fit(&self, data: &Selection<'_, Vec<Plucked>>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+    fn fit(&self, data: &Selection<'_, Measured>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
         let mut fields = Vec::new();
         for (guitar, _, corpus, layer) in GUITARS {
             let items = data.items().iter();
             let notes = items
                 .filter(|m| m.manifest().corpus == corpus)
-                .flat_map(|m| &m.value)
+                .filter_map(|m| match &m.value {
+                    Measured::Notes(notes) => Some(notes),
+                    Measured::Release(_) => None,
+                })
+                .flatten()
                 .filter(|n| n.layer == layer);
             fields.extend(Tuned::of(guitar, notes));
         }
-        Ok(data.fitted(Tuned(fields)))
+        let releases = data.items().iter().filter_map(|m| match &m.value {
+            Measured::Release(release) => Some((m.manifest().corpus.as_str(), release)),
+            Measured::Notes(_) => None,
+        });
+        Ok(data.fitted(Tuned {
+            notes: fields,
+            release: Released::of(releases, REGIONS, |_| true)?,
+        }))
     }
 
     /// chiff's own notes, rendered and measured as the recordings are.
@@ -144,7 +193,12 @@ impl Recipe for GuitarRecipe {
                 .collect();
             fields.extend(Tuned::of(name, notes.iter()));
         }
-        Tuned(fields)
+        let archtop = Instrument::Guitar(guitar("arch_top:pick"));
+        Tuned {
+            notes: fields,
+            release: Released::of_chiff(&archtop, REGIONS, &STRINGS)
+                .expect("chiff's own releases measure"),
+        }
     }
 
     /// The recordings' medians; the constants in chiff's `guitar/kinds.rs`
@@ -153,11 +207,7 @@ impl Recipe for GuitarRecipe {
         tuned.table()
     }
 
-    fn report(
-        &self,
-        fit: &Fitted<Tuned>,
-        validation: &Selection<'_, Vec<Plucked>>,
-    ) -> Result<String> {
+    fn report(&self, fit: &Fitted<Tuned>, validation: &Selection<'_, Measured>) -> Result<String> {
         let held_back = validation.items().len();
         Ok(format!(
             "# The guitar's notes\n\nRecordings ({held_back} files held back):\n\n```\n{}```\n\n\

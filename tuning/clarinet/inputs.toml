@@ -1,4 +1,17 @@
-# How far chiff's clarinets may lie from the recordings' medians.
+# The clarinets' breath, chosen by ear, and how far chiff's clarinets may lie
+# from it and from the recordings' medians.
+
+[fixed."noise_db.bass"]
+value = -40.0
+by = "owner"
+date = "2026-12-23"
+why = "14 dB above Tontreffer's; some 7 dB below the recordings, where all of it hisses"
+
+[fixed."noise_db.b_flat"]
+value = -47.0
+by = "owner"
+date = "2026-12-23"
+why = "7 dB above Tontreffer's, up to F6: some 7 dB below the recordings on its lower notes, as recorded from B4 up"
 
 [tolerance.level_db]
 value = 6.0
@@ -19,7 +32,13 @@ date = "2026-12-23"
 why = "measured in steps of 5 ms on windows of 20 to 45 ms"
 
 [tolerance.noise_db]
-value = 12.0
+value = 1.0
 by = "claude"
-date = "2026-12-23"
-why = "chiff's breath is some 7 dB quieter by ear"
+date = "2026-12-25"
+why = "against the breath chosen, which chiff holds to; both are rounded to 1 dB"
+
+[tolerance."noise_db.b_flat.94"]
+value = 4.0
+by = "claude"
+date = "2026-12-25"
+why = "against the recordings, where the breath grows as they do"

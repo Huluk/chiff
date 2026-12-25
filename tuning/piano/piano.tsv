@@ -3,7 +3,7 @@
 // Data: University of Iowa Musical Instrument Samples, piano, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions (free to use without restrictions, https://theremin.music.uiowa.edu/MISpiano.html).
 // Data: Salamander Grand Piano, version 3, Alexander Holm, CC BY 3.0 (CC BY 3.0, https://github.com/sfzinstruments/SalamanderGrandPiano).
 // Data: Versilian Community Sample Library, pianos, Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/piano/inputs.toml sha256 27845e3e923fa6c0e251eebca3af3c44796502aeab1eb446eff29034776f4819; chiff a8eef0d, revision(Piano) 5.
+// Inputs: tuning/piano/inputs.toml sha256 3b4d8eb4bcbffa973d5dc7efbc469150ce8bb8292e675ce03292902597ce797e; chiff 9de76dc, revision(Piano) 5.
 
 field	value
 level_db.low.87.5	-7.28
