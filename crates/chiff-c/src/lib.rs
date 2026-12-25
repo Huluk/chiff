@@ -16,6 +16,7 @@ use chiff::{Data, Error, Renderer, Sound};
 mod plans;
 mod request;
 mod rubato;
+mod score;
 mod timeline;
 
 pub use plans::{ChiffErrorPlace, ChiffPlans, ChiffSession};

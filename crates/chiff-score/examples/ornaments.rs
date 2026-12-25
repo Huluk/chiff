@@ -1,7 +1,7 @@
 //! Renders melodies plain and with ornaments made up for them, over a left
 //! hand and with an improvised expression, for listening.
 //!
-//! cargo run --release -p chiff-organ --example ornaments -- DIR
+//! cargo run --release -p chiff-score --example ornaments -- DIR
 //!
 //! Writes MELODY-INSTRUMENT-VERSION.wav (48 kHz, 32-bit float, mono) into
 //! DIR: `plain`, `some` (an amount of 0.5) and `many` (1), and prints the
@@ -13,10 +13,9 @@ use std::sync::Arc;
 
 use chiff::{
     Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
-    Style, Timeline, Track, TrackNote,
-    improvise::{self, Bars, Figure, OrnamentStyle},
-    play_ornaments,
+    Style, Timeline, Track, TrackNote, improvise, play_ornaments,
 };
+use chiff_score::{Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -127,7 +126,7 @@ fn main() -> Res<()> {
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
-            let track = improvise::left_hand(track, &bars, Figure::usual(instrument));
+            let track = left_hand(track, &bars, Figure::usual(instrument), &Harmony::default());
             let style = OrnamentStyle::usual(instrument);
             // A tune for dancing on any instrument.
             let style = match melody.name {
@@ -136,9 +135,9 @@ fn main() -> Res<()> {
             };
             let expressed = improvise::expression(track.clone(), 0.5);
             for (version, amount) in [("plain", 0.0), ("some", 0.5), ("many", 1.0)] {
-                let ornaments = improvise::ornaments(&track, &bars, style, amount);
-                println!("{}-{name}-{version}: {ornaments:?}", melody.name);
-                let plan = session.plan(&play_ornaments(expressed.clone(), &ornaments))?;
+                let signs = ornaments(&track, &bars, style, amount);
+                println!("{}-{name}-{version}: {signs:?}", melody.name);
+                let plan = session.plan(&play_ornaments(expressed.clone(), &signs, None))?;
                 let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
                 for clip in plan.clips() {
                     let samples = renderer.render_clip(clip)?.samples;

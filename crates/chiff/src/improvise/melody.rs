@@ -7,6 +7,17 @@ use crate::plan::rules::{as_timed, key_of};
 use crate::plan::track::{Event, Hand, Lead, Style, Track};
 use crate::time::Micros;
 
+/// The melody of `track` as the expression and the rubato hear it, the start
+/// and the written key of each of its notes: the notes of a
+/// [`Style::Melody`], the lead of a [`Style::Harmony`], of notes struck
+/// together one.
+///
+/// None for a track of another style or without a lead, and for one whose
+/// times the planner refuses.
+pub fn lead_line(track: &Track) -> Option<BTreeSet<(Micros, u8)>> {
+    Melody::of(track)?.led()
+}
+
 /// A note of a melody line: when it starts and is let go, and its key.
 #[derive(Clone, Copy)]
 pub(super) struct LineNote {

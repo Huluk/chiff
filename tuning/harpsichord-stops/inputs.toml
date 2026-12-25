@@ -11,3 +11,75 @@ value = 4.0
 by = "claude"
 date = "2026-12-25"
 why = "one instrument only; chiff's pads are set so that the sound above 2 and 5 kHz falls as recorded over the first 0.8 s, in two parts, not by the first 15 dB alone"
+
+[tolerance."level.front8"]
+value = 2.0
+by = "claude"
+date = "2026-12-25"
+why = "dB; one instrument"
+
+[tolerance."level.choir4"]
+value = 5.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; one instrument, whose 4′ is some 5 dB stronger below C5 than chiff's; a level between it and a quieter one was chosen by ear and by the other instrument's keyboard with the 4′ drawn"
+
+[tolerance.together]
+value = 3.0
+by = "claude"
+date = "2026-12-25"
+why = "dB; chiff plucks both strings at one instant, so they start in step, 3 dB stronger; later they must not cancel"
+
+[tolerance.together_least]
+value = 1.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; strings detuned evenly, or all by about as many Hz, whose overtones cancel at about one time, lie outside"
+
+[tolerance.above_2k_by_time]
+value = 2.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; a mean over the keyboard, so tight: chiff must not grow dull"
+
+[tolerance.above_2k_by_key]
+value = 3.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; one register alone, where instruments differ by as much"
+
+[tolerance."above_2k_by_time.lute8"]
+value = 4.0
+by = "claude"
+date = "2026-12-25"
+why = "dB; one instrument, its treble soon faint"
+
+[tolerance."above_2k_by_key.lute8"]
+value = 5.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; one instrument, its treble soon faint"
+
+[tolerance.above_5k_by_time]
+value = 2.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; a mean over the keyboard, so tight: chiff must not grow dull"
+
+[tolerance.above_5k_by_key]
+value = 5.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; one register alone, where instruments differ by as much"
+
+[tolerance."above_5k_by_time.lute8"]
+value = 4.0
+by = "claude"
+date = "2026-12-25"
+why = "dB; one instrument, its treble soon faint"
+
+[tolerance."above_5k_by_key.lute8"]
+value = 5.5
+by = "claude"
+date = "2026-12-25"
+why = "dB; one instrument, its treble soon faint"

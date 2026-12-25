@@ -11,12 +11,13 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 |---|---|---|
 | `crates/chiff` | the models and the level-1 API | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
+| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
-| `tuning/harp` | the harp's recipe (`tune-harp`), its folk kind so far; never published | MIT ([README](tuning/harp/README.md)) |
+| `tuning/harp` | the harp's recipe (`tune-harp`): the folk kind, the first fall and the release of both; never published | MIT ([README](tuning/harp/README.md)) |
 | `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
 | `tuning/harpsichord-stops` | the recipe of the harpsichord's stops (`tune-harpsichord-stops`); never published | MIT ([README](tuning/harpsichord-stops/README.md)) |
 | `tuning/upright` | the upright piano's recipe (`tune-upright`); never published | MIT ([README](tuning/upright/README.md)) |
@@ -24,7 +25,9 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
 
 `chiff` has no dependencies and no `unsafe`, and never depends on
-`chiff-organ`. `chiff-c` adds serde for the JSON request.
+`chiff-organ` or `chiff-score`: it plays the notes it is given (the
+performance), `chiff-score` writes notes (the score) through its public API.
+`chiff-c` adds serde for the JSON request.
 `chiff-tune` reaches chiff's fitted constants through `chiff`'s cargo
 feature `tuning`: off by default, unstable and outside semver.
 
@@ -55,11 +58,9 @@ feature `tuning`: off by default, unstable and outside semver.
   their instrument lets them go (`release.rs`); `Plan`
   in `mod.rs`; the mix formula (`mix.rs`); how loud a plan is
   (`loudness.rs`).
-- `improvise/`: what a player adds to a track unasked, before it is
-  planned: a left hand under a melody (`left_hand.rs`, `voices.rs`,
-  `bass.rs`), ornaments (`ornaments.rs`), an expression
-  (`expression.rs`) and a rubato shared by several tracks (`rubato.rs`);
-  what they share, the bars (`bars.rs`) and the melody of a track
+- `improvise/`: what a player adds to how a track is played, before it is
+  planned: an expression (`expression.rs`) and a rubato shared by several
+  tracks (`rubato.rs`); what they share, the melody of a track
   (`melody.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
   (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
@@ -81,15 +82,32 @@ feature `tuning`: off by default, unstable and outside semver.
 - `fixtures.rs` (tests only), with `crates/chiff/fixtures/`: values
   tests expect.
 
+## Modules of `chiff-score`
+
+`crates/chiff-score/src/`:
+
+- `harmony.rs`: keys and chords, as a caller gives them: `Key`, `Mode`,
+  `Chord`, `ChordKind`, `Harmony`.
+- `left_hand.rs`: a left hand under a melody: its chords, given or guessed,
+  and the figures that play them; `voices.rs`: a hymn's lower voices;
+  `bass.rs`: a bass that moves.
+- `ornaments.rs`: which notes get which ornament, as signs; how one is played
+  is chiff's (`plan/ornaments.rs`); `random.rs`: the seeded draw.
+- `bars.rs`: the bars both write in.
+
 ## Modules of `chiff-c`
 
 `crates/chiff-c/`:
 
 - `src/lib.rs`: `chiff_render`, `chiff_last_error`, `chiff_free`,
   `chiff_organ_data`; the error codes.
-- `src/request.rs`: the JSON request read into a `Sound`.
+- `src/request.rs`: the JSON request read into a `Sound`;
+  `src/request/track.rs`: sessions and tracks; `src/request/score.rs`: a left
+  hand to write.
 - `src/plans.rs`: sessions and plans; `src/rubato.rs`: a rubato;
   `src/timeline.rs`: audio, timelines and mixers.
+- `src/score.rs`: notes written by `chiff-score`, `chiff_score_…`; apart
+  from the rest, so that they can become a library of their own.
 - `include/chiff.h`: the header, written by hand.
 
 ## Modules of `chiff-tune`

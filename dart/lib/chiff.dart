@@ -18,4 +18,5 @@ export 'src/plan.dart'
         mixSpan;
 export 'src/render.dart' show ChiffError, ChiffException, Rendered, render;
 export 'src/rubato.dart' show ChiffRubato;
+export 'src/score.dart' show scoreLeftHand;
 export 'src/timeline.dart' show ChiffAudio, ChiffMixer, ChiffTimeline, Loudness;

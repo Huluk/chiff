@@ -57,7 +57,7 @@ strings, which fall by 20 dB within about 65 ms, all pitches and partials alike,
 and the folk harp's body rings out. A chord's strings are stopped at once; one not
 yet plucked by then stays silent. In a track each note is
 stopped at its written end, so write a string that is to ring on as long as it
-rings. Left hands made up by [`improvise::left_hand`](../planner.md#left-hand) in
+rings. Left hands made up by [`chiff_score::left_hand`](../planner.md#left-hand) in
 `Broken` and `OpenFifths` are written so.
 
 Both harps share the time, 28 ms to 1/e. It is measured on one harp, from C3 up;

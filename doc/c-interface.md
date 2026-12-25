@@ -34,6 +34,7 @@ first release; the licences its libraries carry are in its
   `chiff_rubato_free`.
 - [The timeline](#the-timeline): `chiff_render_clip_audio`,
   `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
+- [The score](#the-score): `chiff_score_left_hand`, `chiff_score_free`.
 
 ## Ownership
 
@@ -381,18 +382,27 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "expression"?: "as_written" | "improvised"
                              | {"improvised": {"strength"?: number = 0.5}}
                              = "as_written",
-              "ornaments"?: "as_written" | {"given": [[u64, ornament], ...]}
-                            | {"improvised": ornaments} = "as_written"}
+              "ornaments"?: "as_written"
+                            | {"given": [[u64, ornament], ...], "scale"?: scale}
+                            | {"improvised": ornaments, "scale"?: scale}
+                            = "as_written"}
 rubato     = {"strength": number, "slow_ending"?: bool = true,
               "melody_lead"?: micros | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
                          | "moving_bass" | "open_fifths" | null = null,
+              "key"?: {"tonic": pitch_class, "mode": mode} | null = null,
+              "chords"?: [[micros, chord], ...] | null = null,
               "alone"?: bool = false}
+mode       = "major" | "minor" | "dorian" | "mixolydian"
+chord      = {"root": pitch_class, "kind": "major" | "minor" | "7" | "m7"
+                         | "maj7" | "dim" | "6" | "m6" | "m7b5" | "7b5"}
+pitch_class = 0 to 11, from C to B
 ornament   = "trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
 ornaments  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "style"?: "classical" | "folk" | null = null,
               "amount"?: number = 0.5}
+scale      = [bool × 12, C to B] | null = null
 style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none"
                                 | {"given": [[micros, pitch], ...]}}}
@@ -437,10 +447,13 @@ placement's `release` true on the release of a note
 ([note ends](planner.md#note-ends)); its `pedal` is `Track::pedal`, when
 [the piano's pedal](planner.md#the-pianos-pedal) is down, each from and to.
 `"left_hand": "split"` plans the track as `split_hands` returns it ([hands](planner.md#hands)),
-`{"improvised": ...}` as `improvise::left_hand` does
+`{"improvised": ...}` as `left_hand` of `chiff-score` does
 ([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
 last where the last one ends, `beats` and `division` are those of `Bars`, and
-without a `figure` it is the instrument's `Figure::usual`.
+without a `figure` it is the instrument's `Figure::usual`. `key` and `chords`
+are what is known of the harmony, each chord from its start to the next one's;
+what is left out is guessed. In Dorian and Mixolydian chords are not guessed: a
+track with such a `key` and no `chords` stays as written.
 Bars it cannot use are no error; the track then stays as written.
 One key is taken for the whole track: where a song changes key, pass the part in
 each key as a track of its own, with its bars.
@@ -453,8 +466,10 @@ given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
 `"ornaments"` come after both ([ornaments](planner.md#ornaments)): `{"given": ...}`
 plays each of them, as `play_ornaments` does, on the event at its place, counted
 from 0 as for an error's `event`; `{"improvised": ...}` those that
-`improvise::ornaments` adds, without a `style` in the instrument's
-`OrnamentStyle::usual`. One that cannot be played is no error; its note then
+`ornaments` of `chiff-score` adds, without a `style` in the instrument's
+`OrnamentStyle::usual`. `scale` says which pitch classes belong to the key: the
+notes above and below are the next of it; without one they are guessed from what
+the track sounds more. One that cannot be played is no error; its note then
 stays as written.
 The `event` of an error counts the events as `split_hands` returns them,
 with a chord that both hands share as its notes. A track on the voice is one singer,
@@ -481,8 +496,8 @@ A melody of two bars in 4/4 at 120 beats a minute, for the piano:
  "expression": "improvised"}
 ```
 
-`chiff_plan` returns the plan of both hands; there is no call that returns the
-notes made up. The plan is used like any other: render its clips, then mix them,
+`chiff_plan` returns the plan of both hands; [the score](#the-score) returns the
+notes made up instead. The plan is used like any other: render its clips, then mix them,
 here with [the timeline](#the-timeline). `json` is the track above:
 
 ```c
@@ -619,3 +634,42 @@ chiff_mixer_fill(mixer, buf, frames);
 - **Errors**: the functions returning a code set the calling thread's last
   error; the others cannot fail, and take `NULL` for nothing. On failure
   a timeline is as it was.
+## The score
+
+Notes written for a track by [`chiff-score`](../crates/chiff-score/README.md),
+returned as events, without a session, a plan or a sound: to show them, to
+change them, or to play them as a part of their own.
+
+- `int chiff_score_left_hand(const char *json, const char *left_hand,
+  char **out, ChiffErrorPlace *place)`: writes a left hand under the melody of
+  the track `json`, read as `chiff_plan` reads it, and puts its notes into
+  `out`. `left_hand` is the JSON `left_hand` of
+  [a track](#sessions-and-plans), with the same meaning; its `alone` changes
+  nothing here, as the melody is never among the notes.
+- `void chiff_score_free(char *notes)`: frees them; nothing for `NULL`.
+
+`out` is a JSON array of `event`s, NUL-terminated, in order of start, then of
+pitch, each a note on a key with its `start`, `length`, `gain_db` and `hand`,
+`"lower"`. The notes of a rolled chord start one after another, as they are
+played. Where there is no left hand to write the array is empty: on an
+instrument that has none, over bars that cannot be used, before any chord. On
+failure `out` holds `NULL` and `place` the event, as for `chiff_plan`.
+
+```c
+char *notes;
+if (chiff_score_left_hand(track,
+        "{\"bars\": [0, 2000000, 4000000], \"beats\": 4, \"figure\": \"held\","
+        " \"key\": {\"tonic\": 2, \"mode\": \"dorian\"},"
+        " \"chords\": [[0, {\"root\": 2, \"kind\": \"minor\"}],"
+        " [2000000, {\"root\": 0, \"kind\": \"major\"}]]}",
+        &notes, &place) == CHIFF_OK) {
+    /* [{"note":{"pitch":{"key":50},"start":0,"length":1000000,
+     *           "gain_db":0.0,"hand":"lower"}}, ...] */
+    chiff_score_free(notes);
+}
+```
+
+To plan both hands as one track, append the events to its `events` and make its
+`style` `{"harmony": {"lead": "highest"}}`: the plan is then that of a track
+with this `left_hand`.
+

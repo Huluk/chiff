@@ -1,0 +1,380 @@
+//! The score through C: notes written for a track, returned as JSON, in the
+//! shape of a track's events. Nothing is planned or rendered.
+
+use std::ffi::{CString, c_char, c_int};
+use std::ptr;
+
+use chiff::{Event, Pitch, TrackNote};
+use serde::Serialize;
+
+use crate::plans::{ChiffErrorPlace, UNKNOWN, text, unread};
+use crate::request::score::parse_scored;
+use crate::request::track::parse_track;
+use crate::{
+    CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, Failure, fail,
+    guarded,
+};
+
+/// Writes a left hand under the track `json` describes, as `left_hand` says,
+/// and puts its notes into `out`: a JSON array of events, in order of start,
+/// then of pitch; empty where none can be made up.
+///
+/// # Safety
+///
+/// - `json` and `left_hand` are null or point to NUL-terminated strings that
+///   stay unchanged during the call.
+/// - `out` is null or points to a `char *` writable during the call; `place`
+///   is null or points to a writable `ChiffErrorPlace`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_score_left_hand(
+    json: *const c_char,
+    left_hand: *const c_char,
+    out: *mut *mut c_char,
+    place: *mut ChiffErrorPlace,
+) -> c_int {
+    let mut wrong = UNKNOWN;
+    let code = if out.is_null() {
+        fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into())
+    } else {
+        // SAFETY: not null and writable, by the contract above.
+        unsafe { out.write(ptr::null_mut()) };
+        let written = guarded(|| {
+            // SAFETY: by the contract above.
+            let (json, left_hand) = unsafe { (text(json, "json")?, text(left_hand, "left_hand")?) };
+            left_hand_json(json, left_hand, &mut wrong)
+        });
+        match written {
+            Ok(notes) => {
+                // SAFETY: as above.
+                unsafe { out.write(notes.into_raw()) };
+                CHIFF_OK
+            }
+            Err(code) => code,
+        }
+    };
+    if !place.is_null() {
+        // SAFETY: not null and writable, by the contract above.
+        unsafe { place.write(wrong) };
+    }
+    code
+}
+
+/// Frees what a `chiff_score_...` function put into its `out`; nothing for
+/// null.
+///
+/// # Safety
+///
+/// `notes` is null or what such a function put there, unchanged and not freed
+/// since.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_score_free(notes: *mut c_char) {
+    if !notes.is_null() {
+        // SAFETY: a CString released above, by the contract.
+        drop(unsafe { CString::from_raw(notes) });
+    }
+}
+
+fn left_hand_json(
+    json: &str,
+    left_hand: &str,
+    place: &mut ChiffErrorPlace,
+) -> Result<CString, Failure> {
+    let left_hand = parse_scored(left_hand)
+        .map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, format!("left_hand: {e}")))?;
+    let track = parse_track(json).map_err(|e| unread(Some(0), &e, place))?;
+    let written = track.events.len();
+    let added = left_hand.play_under(track).events.split_off(written);
+    let mut notes: Vec<NoteOut> = added.iter().map(NoteOut::of).collect();
+    notes.sort_by_key(|note| (note.start, note.pitch));
+    let events: Vec<EventOut> = notes.into_iter().map(EventOut::Note).collect();
+    let other = |e: String| Failure(CHIFF_ERROR_OTHER, e);
+    let json = serde_json::to_string(&events).map_err(|e| other(e.to_string()))?;
+    CString::new(json).map_err(|e| other(e.to_string()))
+}
+
+/// An event of a track, as `request::track` reads it.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum EventOut {
+    Note(NoteOut),
+}
+
+#[derive(Serialize)]
+struct NoteOut {
+    pitch: PitchOut,
+    start: i64,
+    length: i64,
+    gain_db: f64,
+    hand: &'static str,
+}
+
+#[derive(Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+enum PitchOut {
+    Key(u8),
+}
+
+impl NoteOut {
+    fn of(event: &Event) -> NoteOut {
+        let Event::Note(TrackNote {
+            pitch: Pitch::Key(key),
+            start,
+            length,
+            gain_db,
+            ..
+        }) = *event
+        else {
+            unreachable!("a left hand is written as notes on keys");
+        };
+        NoteOut {
+            pitch: PitchOut::Key(key),
+            start: start.0,
+            length: length.0,
+            gain_db,
+            hand: "lower",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::CStr;
+
+    use chiff::{Micros, Track};
+    use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::CHIFF_ERROR_INVALID_KEY;
+    use crate::tests::last_error;
+
+    /// Two bars of 4/4, for `instrument`, with `more` fields.
+    fn melody(instrument: &str, more: &str) -> String {
+        format!(
+            r#"{{"instrument": {{"{instrument}": {{}}}}, "style": "melody"{more}, "events": [
+                {{"note": {{"pitch": {{"key": 77}}, "start": 0, "length": 1000000}}}},
+                {{"note": {{"pitch": {{"key": 74}}, "start": 1000000, "length": 1000000}}}},
+                {{"note": {{"pitch": {{"key": 76}}, "start": 2000000, "length": 2000000}}}}]}}"#
+        )
+    }
+
+    fn c(text: &str) -> CString {
+        CString::new(text).unwrap()
+    }
+
+    fn call(json: &str, left_hand: &str) -> (c_int, Option<String>, ChiffErrorPlace) {
+        let mut out = ptr::dangling_mut();
+        let mut place = ChiffErrorPlace { track: 3, event: 3 };
+        // SAFETY: C strings and locals; what is put out is freed once.
+        unsafe {
+            let (json, left_hand) = (c(json), c(left_hand));
+            let code =
+                chiff_score_left_hand(json.as_ptr(), left_hand.as_ptr(), &mut out, &mut place);
+            let notes = (!out.is_null()).then(|| CStr::from_ptr(out).to_str().unwrap().to_owned());
+            chiff_score_free(out);
+            (code, notes, place)
+        }
+    }
+
+    fn written(json: &str, left_hand: &str) -> String {
+        let (code, notes, place) = call(json, left_hand);
+        assert_eq!((code, place), (CHIFF_OK, UNKNOWN), "{}", last_error());
+        notes.unwrap()
+    }
+
+    /// The notes `left_hand` adds in Rust, by start and pitch.
+    fn expected(track: Track, bars: &Bars, figure: Figure, given: &Harmony) -> Value {
+        let len = track.events.len();
+        let events = left_hand(track, bars, figure, given).events;
+        let mut notes: Vec<(i64, u8, i64, f64)> = events[len..]
+            .iter()
+            .map(|event| match event {
+                Event::Note(TrackNote {
+                    pitch: Pitch::Key(key),
+                    start,
+                    length,
+                    gain_db,
+                    ..
+                }) => (start.0, *key, length.0, *gain_db),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        notes.sort_by_key(|n| (n.0, n.1));
+        let event = |(start, key, length, gain_db)| {
+            json!({"note": {"pitch": {"key": key}, "start": start, "length": length,
+                "gain_db": gain_db, "hand": "lower"}})
+        };
+        notes.into_iter().map(event).collect()
+    }
+
+    #[test]
+    fn writes_a_left_hand_as_the_rust_api() {
+        let bars = Bars::new([0, 2_000_000, 4_000_000].map(Micros).to_vec(), 4);
+        let kinds = [
+            ("major", ChordKind::Major),
+            ("minor", ChordKind::Minor),
+            ("7", ChordKind::Seventh),
+            ("m7", ChordKind::MinorSeventh),
+            ("maj7", ChordKind::MajorSeventh),
+            ("dim", ChordKind::Diminished),
+            ("6", ChordKind::Sixth),
+            ("m6", ChordKind::MinorSixth),
+            ("m7b5", ChordKind::HalfDiminished),
+            ("7b5", ChordKind::SeventhFlatFive),
+        ];
+        let modes = [
+            ("major", Mode::Major),
+            ("minor", Mode::Minor),
+            ("dorian", Mode::Dorian),
+            ("mixolydian", Mode::Mixolydian),
+        ];
+        for instrument in ["piano", "organ", "harp", "harpsichord"] {
+            let json = melody(instrument, "");
+            let track = || parse_track(&json).ok().unwrap();
+            let usual = Figure::usual(&track().instrument);
+            let check = |more: &str, figure, given: &Harmony| {
+                let request = format!(r#"{{"bars": [0, 2000000, 4000000], "beats": 4{more}}}"#);
+                let notes = written(&json, &request);
+                let got: Value = serde_json::from_str(&notes).unwrap();
+                assert_eq!(got, expected(track(), &bars, figure, given), "{more}");
+                notes
+            };
+            let nothing = Harmony::default();
+            assert_ne!(check("", usual, &nothing), "[]");
+            check(
+                r#", "figure": "broken", "key": null"#,
+                Figure::Broken,
+                &nothing,
+            );
+            for (name, mode) in modes {
+                let given = nothing.clone().key(Key::new(2, mode));
+                let key = format!(r#", "key": {{"tonic": 2, "mode": "{name}"}}"#);
+                check(&key, usual, &given);
+                for (name, kind) in kinds {
+                    let given = given
+                        .clone()
+                        .chords(vec![(Micros(1_000_000), Chord::new(11, kind))]);
+                    let chords =
+                        format!(r#", "chords": [[1000000, {{"root": 11, "kind": "{name}"}}]]"#);
+                    let notes = check(&format!("{key}{chords}"), usual, &given);
+                    assert!(notes.contains(r#""start":1000000,"#), "{notes}");
+                }
+            }
+        }
+    }
+
+    /// Added to the melody in a harmony, the notes are the left hand a track
+    /// asks for.
+    #[test]
+    fn writes_the_left_hand_a_track_asks_for() {
+        let request = r#"{"bars": [0, 2000000, 4000000], "beats": 4, "figure": "held",
+            "key": {"tonic": 2, "mode": "dorian"},
+            "chords": [[0, {"root": 2, "kind": "m7"}], [2000000, {"root": 0, "kind": "6"}]]}"#;
+        let asked = melody(
+            "piano",
+            &format!(r#", "left_hand": {{"improvised": {request}}}"#),
+        );
+        let asked = parse_track(&asked).ok().unwrap();
+        let plain = melody("piano", "");
+        let mut both: Value = serde_json::from_str(&plain).unwrap();
+        both["style"] = json!({"harmony": {"lead": "highest"}});
+        let notes: Value = serde_json::from_str(&written(&plain, request)).unwrap();
+        let events = both["events"].as_array_mut().unwrap();
+        events.extend(notes.as_array().unwrap().iter().cloned());
+        assert_eq!(parse_track(&both.to_string()).ok().unwrap(), asked);
+        assert!(asked.events.len() > 3);
+    }
+
+    #[test]
+    fn writes_nothing_where_there_is_no_left_hand() {
+        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
+        assert_eq!(written(&melody("flute", ""), good), "[]");
+        let split = melody("piano", "").replacen("77}", r#"77}, "hand": "lower""#, 1);
+        assert_eq!(written(&split, good), "[]");
+        for request in [
+            r#"{"bars": [], "beats": 4}"#,
+            r#"{"bars": [0, 4000000], "beats": 4, "chords": []}"#,
+            r#"{"bars": [0, 4000000], "beats": 4, "key": {"tonic": 2, "mode": "dorian"}}"#,
+        ] {
+            assert_eq!(written(&melody("piano", ""), request), "[]", "{request}");
+        }
+    }
+
+    #[test]
+    fn refuses_what_it_cannot_read() {
+        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
+        let song = melody("piano", "");
+        let bad_key = song.replace("74", "300");
+        let with = |more: &str| format!(r#"{{"bars": [0, 4000000], "beats": 4, {more}}}"#);
+        let at = ChiffErrorPlace { track: 0, event: 1 };
+        for (json, request, code, place, says) in [
+            (
+                &*song,
+                "{}".into(),
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "left_hand: missing",
+            ),
+            ("{", good.into(), CHIFF_ERROR_BAD_JSON, UNKNOWN, "EOF"),
+            (
+                &bad_key,
+                good.into(),
+                CHIFF_ERROR_INVALID_KEY,
+                at,
+                "key 300",
+            ),
+            (
+                &song,
+                with(r#""key": {"tonic": 12, "mode": "major"}"#),
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "a pitch class, 0 to 11",
+            ),
+            (
+                &song,
+                with(r#""key": {"tonic": 0, "mode": "lydian"}"#),
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "unknown variant `lydian`",
+            ),
+            (
+                &song,
+                with(r#""chords": [[0, {"root": 0, "kind": "sus4"}]]"#),
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "unknown variant `sus4`",
+            ),
+            (
+                &song,
+                with(r#""keys": 1"#),
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "unknown field",
+            ),
+        ] {
+            let (got, notes, error) = call(json, &request);
+            assert_eq!((got, notes, error), (code, None, place), "{request}");
+            assert!(last_error().contains(says), "{}", last_error());
+        }
+        let (json, request) = (c(&song), c(good));
+        let mut out = ptr::dangling_mut();
+        // SAFETY: C strings, nulls and a local.
+        unsafe {
+            for (json, request, name) in [
+                (ptr::null(), request.as_ptr(), "json"),
+                (json.as_ptr(), ptr::null(), "left_hand"),
+            ] {
+                let code = chiff_score_left_hand(json, request, &mut out, ptr::null_mut());
+                assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
+                assert_eq!(last_error(), format!("{name} is NULL"));
+                assert!(out.is_null());
+            }
+            let (json, request) = (json.as_ptr(), request.as_ptr());
+            assert_eq!(
+                chiff_score_left_hand(json, request, ptr::null_mut(), ptr::null_mut()),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            chiff_score_free(ptr::null_mut());
+        }
+    }
+}

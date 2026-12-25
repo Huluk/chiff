@@ -2,7 +2,7 @@
 //! figure, on the piano, the organ, both harps and the harpsichord, the piano
 //! and the harps with an improvised expression, for listening.
 //!
-//! cargo run --release -p chiff-organ --example left_hand -- DIR
+//! cargo run --release -p chiff-score --example left_hand -- DIR
 //!
 //! Writes MELODY-INSTRUMENT-VERSION.wav (48 kHz, 32-bit float, mono) into DIR. The
 //! melodies are in the public domain: Beethoven's Ode to Joy, Greensleeves
@@ -13,9 +13,9 @@ use std::sync::Arc;
 
 use chiff::{
     Event, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
-    Session, Style, Timeline, Track, TrackNote,
-    improvise::{self, Bars, Figure},
+    Session, Style, Timeline, Track, TrackNote, improvise,
 };
+use chiff_score::{Bars, Figure, Harmony, left_hand};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -139,7 +139,7 @@ fn main() -> Res<()> {
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
             let track = match figure {
-                Some(figure) => improvise::left_hand(track, &bars, figure),
+                Some(figure) => left_hand(track, &bars, figure, &Harmony::default()),
                 None => track,
             };
             let plan = session.plan(&improvise::expression(track, 0.5))?;

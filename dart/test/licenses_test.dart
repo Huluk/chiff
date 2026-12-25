@@ -17,7 +17,12 @@ void main() {
     final sections = File('LICENSE').readAsStringSync().split('-' * 80);
     expect(
       sections.map((section) => section.trim()),
-      contains(allOf(startsWith('chiff\n\n# Credits\n'), contains('VocalSet'))),
+      contains(
+        allOf(
+          startsWith('chiff\nchiff-score\n\n# Credits\n'),
+          contains('VocalSet'),
+        ),
+      ),
     );
   });
 

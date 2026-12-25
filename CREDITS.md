@@ -89,19 +89,19 @@ Recordings and scores that values in chiff were fitted to.
   staves of the piano parts of the OpenScore Lieder Corpus, Mark Gotham,
   Peter Jonas and the OpenScore volunteers, CC0,
   <https://github.com/OpenScore/Lieder>.
-- Improvised left hand (`crates/chiff/src/improvise/left_hand.rs`): which chords
+- Improvised left hand (`crates/chiff-score/src/left_hand.rs`): which chords
   go with a melody and follow each other, counted in chiff in the songs of
   the OpenScore Lieder Corpus, Mark Gotham, Peter Jonas and the OpenScore
   volunteers, CC0, <https://github.com/OpenScore/Lieder>.
-- Voices of a hymn (`crates/chiff/src/improvise/voices.rs`): how the bass, the
+- Voices of a hymn (`crates/chiff-score/src/voices.rs`): how the bass, the
   tenor and the alto move, fitted in chiff to the hymns of the Open Hymnal
   Project, Brian J. Dumont, public domain, <http://openhymnal.org/>, as
   copied at <https://github.com/mzealey/openhymnal>.
-- Moving bass (`crates/chiff/src/improvise/bass.rs`): how a left hand moves on the
+- Moving bass (`crates/chiff-score/src/bass.rs`): how a left hand moves on the
   harpsichord, fitted in chiff to pieces by C. P. E. and J. S. Bach, Froberger,
   Handel, Haydn, Rameau and D. Scarlatti as typeset by the volunteers of the
   Mutopia Project, CC0, <https://www.mutopiaproject.org>.
-- Improvised ornaments (`crates/chiff/src/improvise/ornaments.rs`): on which notes
+- Improvised ornaments (`crates/chiff-score/src/ornaments.rs`): on which notes
   trills and mordents are written, fitted in chiff to 18th-century pieces, most
   of them by J. S. Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the
   volunteers of the Mutopia Project, CC0, <https://www.mutopiaproject.org>.

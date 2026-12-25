@@ -82,7 +82,7 @@ pub(crate) struct Knock {
 
 /// How long the quick first fall of a fundamental takes to 1/e, in s: 46 to
 /// 73 ms as fitted to the harps of VCSL.
-const DROPS: f64 = 0.06;
+pub(crate) const DROPS: f64 = 0.06;
 
 /// The fade at the end of every plucked tone.
 const RELEASE: Micros = Micros(80_000);

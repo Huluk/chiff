@@ -1,6 +1,7 @@
 //! What a caller plans: tracks of events, in styles.
 
 use crate::instrument::{Instrument, Phone};
+use crate::plan::harmony::level_under_lead;
 use crate::sound::{Accent, Direction, Join, Spread, Strength};
 use crate::time::Micros;
 
@@ -217,6 +218,14 @@ pub enum Lead {
     Given(Vec<(Micros, Pitch)>),
     /// None: block chords, every note at the harmony's level.
     None,
+}
+
+impl Lead {
+    /// The gain, against the lead, of each other note of a chord of `count`
+    /// notes, as the planner plays it.
+    pub fn level_under(count: usize) -> f64 {
+        level_under_lead(count)
+    }
 }
 
 /// Which hand of a keyboard player a note of [`Style::Harmony`] is

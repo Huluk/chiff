@@ -7,12 +7,14 @@
 use chiff::{
     Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Ornament, Pitch, Session, Style,
     Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
-    improvise::{self, Bars, Figure, OrnamentStyle, RubatoStyle},
+    improvise::{self, RubatoStyle},
     play_ornaments, split_hands,
 };
+use chiff_score::{Bars, OrnamentStyle, ornaments};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 
+use super::score::ScoredJson;
 use super::{
     AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
     StrengthJson, narrow,
@@ -108,7 +110,7 @@ pub(crate) struct TrackJson {
     ornaments: OrnamentsJson,
 }
 
-/// Whether [`split_hands`] finds or [`improvise::left_hand`] makes up the
+/// Whether [`split_hands`] finds or [`chiff_score::left_hand`] makes up the
 /// left hand of the track as it is read, before its expression.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -116,36 +118,11 @@ enum LeftHandJson {
     #[default]
     AsWritten,
     Split,
-    Improvised(ImprovisedJson),
+    Improvised(ScoredJson),
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ImprovisedJson {
-    bars: Vec<i64>,
-    beats: u8,
-    #[serde(default = "division")]
-    division: u8,
-    #[serde(default)]
-    figure: Option<FigureJson>,
-    /// Whether the melody is left out.
-    #[serde(default)]
-    alone: bool,
-}
-
-fn division() -> u8 {
+pub(super) fn division() -> u8 {
     2
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum FigureJson {
-    Broken,
-    BassAndChords,
-    Held,
-    Hymn,
-    MovingBass,
-    OpenFifths,
 }
 
 /// Whether [`improvise::expression`] shapes the track as it is read.
@@ -232,15 +209,72 @@ pub(crate) fn parse_rubato_style(json: &str) -> Result<RubatoStyle, serde_json::
 }
 
 /// The ornaments [`play_ornaments`] plays on the track as it is read, after
-/// its expression: those given, by the places of their events, or those
-/// [`improvise::ornaments`] adds.
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-enum OrnamentsJson {
+/// its expression, and the scale it plays them in, if given.
+#[derive(Default)]
+struct OrnamentsJson {
+    signs: SignsJson,
+    scale: Option<[bool; 12]>,
+}
+
+/// None, those given, by the places of their events, or those [`ornaments`]
+/// adds.
+#[derive(Default)]
+enum SignsJson {
     #[default]
     AsWritten,
     Given(Vec<(usize, OrnamentJson)>),
     Improvised(OrnamentedJson),
+}
+
+/// Ornaments as an object: one of `given` and `improvised`, and the scale.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayedJson {
+    #[serde(default)]
+    given: Option<Vec<(usize, OrnamentJson)>>,
+    #[serde(default)]
+    improvised: Option<OrnamentedJson>,
+    #[serde(default)]
+    scale: Option<[bool; 12]>,
+}
+
+impl<'de> Deserialize<'de> for OrnamentsJson {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<OrnamentsJson, D::Error> {
+        struct Either;
+
+        impl<'de> Visitor<'de> for Either {
+            type Value = OrnamentsJson;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("\"as_written\", {\"given\": ...} or {\"improvised\": ...}")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<OrnamentsJson, E> {
+                match name {
+                    "as_written" => Ok(OrnamentsJson::default()),
+                    _ => Err(E::unknown_variant(name, &["as_written"])),
+                }
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<OrnamentsJson, A::Error> {
+                let json = PlayedJson::deserialize(MapAccessDeserializer::new(map))?;
+                let signs = match (json.given, json.improvised) {
+                    (Some(given), None) => SignsJson::Given(given),
+                    (None, Some(improvised)) => SignsJson::Improvised(improvised),
+                    _ => {
+                        let says = "ornaments need one of `given` and `improvised`";
+                        return Err(serde::de::Error::custom(says));
+                    }
+                };
+                Ok(OrnamentsJson {
+                    signs,
+                    scale: json.scale,
+                })
+            }
+        }
+
+        from.deserialize_any(Either)
+    }
 }
 
 #[derive(Deserialize)]
@@ -466,7 +500,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         Some(at) => track.fade_out_at(Micros(at)),
         None => track,
     };
-    let alone = matches!(&json.left_hand, LeftHandJson::Improvised(json) if json.alone);
+    let alone = matches!(&json.left_hand, LeftHandJson::Improvised(json) if json.is_alone());
     let track = match json.left_hand {
         LeftHandJson::AsWritten => track,
         LeftHandJson::Split => split_hands(track),
@@ -484,32 +518,15 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
     Ok(track)
 }
 
-impl ImprovisedJson {
-    fn play_under(self, track: Track) -> Track {
-        let starts = self.bars.into_iter().map(Micros).collect();
-        let bars = Bars::new(starts, self.beats).division(self.division);
-        let figure = match self.figure {
-            None => Figure::usual(&track.instrument),
-            Some(FigureJson::Broken) => Figure::Broken,
-            Some(FigureJson::BassAndChords) => Figure::BassAndChords,
-            Some(FigureJson::Held) => Figure::Held,
-            Some(FigureJson::Hymn) => Figure::Hymn,
-            Some(FigureJson::MovingBass) => Figure::MovingBass,
-            Some(FigureJson::OpenFifths) => Figure::OpenFifths,
-        };
-        improvise::left_hand(track, &bars, figure)
-    }
-}
-
 impl OrnamentsJson {
     fn play_on(self, track: Track) -> Track {
-        let ornaments = match self {
-            OrnamentsJson::AsWritten => return track,
-            OrnamentsJson::Given(given) => {
+        let signs = match self.signs {
+            SignsJson::AsWritten => return track,
+            SignsJson::Given(given) => {
                 let given = given.into_iter();
                 given.map(|(at, ornament)| (at, ornament.into())).collect()
             }
-            OrnamentsJson::Improvised(json) => {
+            SignsJson::Improvised(json) => {
                 let starts = json.bars.into_iter().map(Micros).collect();
                 let bars = Bars::new(starts, json.beats).division(json.division);
                 let style = match json.style {
@@ -517,10 +534,10 @@ impl OrnamentsJson {
                     Some(OrnamentStyleJson::Classical) => OrnamentStyle::Classical,
                     Some(OrnamentStyleJson::Folk) => OrnamentStyle::Folk,
                 };
-                improvise::ornaments(&track, &bars, style, json.amount)
+                ornaments(&track, &bars, style, json.amount)
             }
         };
-        play_ornaments(track, &ornaments)
+        play_ornaments(track, &signs, self.scale)
     }
 }
 
@@ -611,6 +628,7 @@ mod tests {
         Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Phone, Piano, PlainTone, Singer,
         Spread, Voice, Vowel,
     };
+    use chiff_score::{Figure, Harmony, Key, Mode, left_hand};
 
     fn read(json: &str) -> Track {
         parse_track(json).unwrap_or_else(|e| panic!("{json}: {e}"))
@@ -657,7 +675,7 @@ mod tests {
         }
     }
 
-    /// The track as [`split_hands`] or [`improvise::left_hand`] returns it,
+    /// The track as [`split_hands`] or [`chiff_score::left_hand`] returns it,
     /// before its expression.
     #[test]
     fn finds_or_makes_up_a_left_hand_where_asked() {
@@ -679,7 +697,8 @@ mod tests {
             improvise::expression(split, 0.5)
         );
         let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 3);
-        let under = |bars: &Bars, figure| improvise::left_hand(written.clone(), bars, figure);
+        let under =
+            |bars: &Bars, figure| left_hand(written.clone(), bars, figure, &Harmony::default());
         let improvised = |more: &str| {
             let bars = r#""bars": [0, 2000000], "beats": 3"#;
             read(&format!(
@@ -726,7 +745,10 @@ mod tests {
         ] {
             let given = read(&format!(r#", "ornaments": {{"given": [[2, "{name}"]]}}"#));
             assert_ne!(given, written);
-            assert_eq!(given, play_ornaments(written.clone(), &[(2, ornament)]));
+            assert_eq!(
+                given,
+                play_ornaments(written.clone(), &[(2, ornament)], None)
+            );
         }
         let bars = Bars::new(vec![Micros(0), Micros(3_000_000)], 1).division(3);
         let improvised = |more: &str| {
@@ -736,8 +758,8 @@ mod tests {
             ))
         };
         let played = |style, amount| {
-            let ornaments = improvise::ornaments(&written, &bars, style, amount);
-            play_ornaments(written.clone(), &ornaments)
+            let ornaments = ornaments(&written, &bars, style, amount);
+            play_ornaments(written.clone(), &ornaments, None)
         };
         assert_eq!(improvised(""), played(OrnamentStyle::Folk, 0.5));
         for (name, style) in [
@@ -748,6 +770,44 @@ mod tests {
             assert_eq!(read, played(style, 1.0), "{name}");
         }
         assert_ne!(played(OrnamentStyle::Folk, 1.0), written);
+        // In a scale given, here E flat minor's for the turn on D.
+        let scale = Key::new(3, Mode::Minor).scale();
+        let json = serde_json::to_string(&scale).unwrap();
+        let turn = read(&format!(
+            r#", "ornaments": {{"given": [[2, "turn"]], "scale": {json}}}"#
+        ));
+        let given = [(2, Ornament::Turn)];
+        assert_eq!(turn, play_ornaments(written.clone(), &given, Some(scale)));
+        assert_ne!(turn, play_ornaments(written.clone(), &given, None));
+        let added = ornaments(&written, &bars, OrnamentStyle::Folk, 1.0);
+        assert_eq!(
+            read(&format!(
+                r#", "ornaments": {{"scale": {json}, "improvised":
+                    {{"bars": [0, 3000000], "beats": 1, "division": 3, "amount": 1}}}}"#
+            )),
+            play_ornaments(written.clone(), &added, Some(scale))
+        );
+    }
+
+    #[test]
+    fn refuses_ornaments_it_does_not_know() {
+        for (ornaments, says) in [
+            (r#""plain""#, "unknown variant `plain`"),
+            ("{}", "need one of"),
+            (r#"{"scale": null}"#, "need one of"),
+            (
+                r#"{"given": [], "improvised": {"bars": [0, 9], "beats": 1}}"#,
+                "need one of",
+            ),
+            (r#"{"given": [], "scale": [true]}"#, "length 12"),
+            (r#"{"given": [], "key": 1}"#, "unknown field `key`"),
+        ] {
+            let json = format!(
+                r#"{{"instrument": {{"piano": {{}}}}, "style": "melody", "events": [], "ornaments": {ornaments}}}"#
+            );
+            let error = parse_track(&json).err().unwrap().to_string();
+            assert!(error.contains(says), "{ornaments}: {error}");
+        }
     }
 
     #[test]

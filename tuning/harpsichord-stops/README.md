@@ -1,14 +1,15 @@
 # tune-harpsichord-stops
 
 The recipe of the harpsichord's stops: where the quills of each pluck the
-strings, and how much sooner the pads of the lute stop let each partial
-die away.
+strings, how much sooner the pads of the lute stop let each partial die
+away, how loud the stops are against each other, how two 8′ strings add up
+and how much treble each stop has.
 
 Level: **measured and checked, set by hand.** The constants in
 `crates/chiff/src/instrument/harpsichord/` (`stops.rs`, and `PADS`,
 `PADS_ACROSS` and `BRILLIANT` in `mod.rs`) were read off these recordings
-and rounded; this recipe measures the plucking points and the pads again
-and compares them with chiff's. It writes nothing into chiff.
+and rounded; this recipe measures all of it again
+and compares it with chiff's. It writes nothing into chiff.
 
 ## Data
 
@@ -22,6 +23,7 @@ of the manifests holds the instrument and its choir.
 | `italian` | back 8′ | the same, first stop | CC0 |
 | `barton-left` | back 8′ | Thomas Barton, 1709, University of Edinburgh | CC BY 4.0 |
 | `barton-right` | front 8′ | the same | CC BY 4.0 |
+| `barton-both` | both 8′ together | the same | CC BY 4.0 |
 | `baillon-upper` | front 8′ | Luigi Baillon, 1755, University of Edinburgh | CC BY 4.0 |
 | `flemish-4` | 4′ | Versilian Community Sample Library, "High" | CC0 |
 | `english-lute` | lute | the strings of `english`, muted | CC0 |
@@ -39,9 +41,14 @@ cargo run -p tune-harpsichord-stops --release -- fetch     # into the cache
 cargo run -p tune-harpsichord-stops --release -- measure
 cargo run -p tune-harpsichord-stops --release -- check     # chiff against the recordings
 cargo run -p tune-harpsichord-stops --release -- emit --refit   # stops.tsv
+cargo run -p tune-harpsichord-stops --release -- listen FOLDER   # WAV files
 ```
 
 `stops.tsv` keeps what was fitted, for reading it without the recordings.
+
+`listen` writes for each stop, and in the bass for both 8′ together, the
+same eight keys as recorded, as chiff plays them, and one after the other;
+the first two are for `chiff-tune compare`.
 
 ## Method
 
@@ -53,20 +60,26 @@ cargo run -p tune-harpsichord-stops --release -- emit --refit   # stops.tsv
   more by having more notes.
 - Pads: how much sooner a partial falls with them than without, the median
   by octave.
-- chiff's own notes are measured in the same way.
+- Levels (`level`): the power of the first 0.3 s, the 4′ against the 8′
+  (Flemish) by register and the front against the back 8′ (Barton).
+- Two 8′ strings (`together`): how much stronger each partial of Barton's
+  two together is than the powers of the two alone, 0.1 to 0.8 s after the
+  attack; and by register their overtones together at the weakest moment
+  (`together_least`).
+- Treble (`above_2k`, `above_5k`): its share in the sound in the first
+  0.1 s, to 0.4 s and to 0.8 s, nothing counting as weaker than -45 dB;
+  each register the median of its notes, then the mean of the instruments
+  of a stop. `by_key` is the mean over the three stretches, `by_time` the
+  mean over the registers. The latter are held tight, so that chiff cannot
+  grow dull unnoticed: without its treble boost, or with strings whose
+  overtones die away twice as fast, `check` fails.
+- chiff's own notes are measured in the same way. As every note of chiff is
+  equally loud, a stop's level is read from a registration of it with the
+  back 8′, as the gains of the two alone that make it up best.
 
-Set by comparing the sound by hand, not repeated here:
-
-- the levels of the stops. The 4′ of the Flemish one lies 1 dB below its 8′
-  in the bass, 3 to 5 dB in the middle and 9 dB in the treble; Barton's
-  front choir lies about 2.5 dB below its back one;
-- two 8′ strings together: Barton's with both drawn has each partial as
-  strong as the two add up to in power (±3 to 4 dB), at every time looked
-  at;
-- brightness: the centroid and the share of the sound above 2 and 5 kHz, in
-  the first 0.1 s, to 0.4 s and to 0.8 s, by register, against each choir
-  recorded. chiff's lie among the instruments', its 4′ up to 3 dB above the
-  one there is.
+The tolerances are in `inputs.toml`. They were set after chiff's sound, so
+that `check` finds what changes from here on; a field that holds is not
+proof of a perfect fit.
 
 ## Where chiff differs
 
@@ -76,4 +89,7 @@ Set by comparing the sound by hand, not repeated here:
   first 15 dB: chiff's fall in two parts, set so that what is left above
   2 kHz after 0.4 s is as recorded. Recorded, the lowest key rings on as if
   its pad did not touch; chiff's does not.
+- The 4′ is some 5 dB weaker below C5 than the Flemish one's.
+- Two 8′ strings start in step and are 2 to 3 dB stronger together for
+  the first 0.3 s than recorded, where the quills pluck a little apart.
 - The 4′ and the lute stop each rest on one instrument.

@@ -7,14 +7,13 @@
 
 use std::collections::BTreeSet;
 
-use crate::improvise::Bars;
-use crate::improvise::melody::Melody;
-use crate::instrument::{HarpKind, Instrument};
-use crate::plan::ornaments::{Ornament, Speed, has_room};
-use crate::plan::rules::{key_of, sound_seed};
-use crate::plan::track::{Event, Hand, Track, TrackNote};
-use crate::random::Random;
-use crate::time::Micros;
+use chiff::improvise::lead_line;
+use chiff::{
+    Event, Hand, HarpKind, Instrument, Micros, Ornament, Pitch, Track, TrackNote, fits_ornament,
+};
+
+use crate::bars::Bars;
+use crate::random::draw;
 
 /// Which ornaments [`ornaments()`] adds, and where.
 #[non_exhaustive]
@@ -45,7 +44,7 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 
 /// Ornaments a player adds unasked to `track`, by the place of their notes in
 /// [`Track::events`], in the order they sound: to play with
-/// [`crate::play_ornaments`], or to look at or change first, or to print as
+/// [`chiff::play_ornaments`], or to look at or change first, or to print as
 /// signs.
 ///
 /// `amount` is how many, from 0, none, to 1, many; more than 1 counts as 1,
@@ -56,7 +55,7 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 ///
 /// They go on the melody and, in [`OrnamentStyle::Classical`], fewer on a
 /// left hand of a harmony that has a line of its own, such as
-/// [`Figure::MovingBass`](super::Figure::MovingBass): one note at a time, often
+/// [`Figure::MovingBass`](crate::Figure::MovingBass): one note at a time, often
 /// by step. Chords, whole or broken, get none, and neither does a note under
 /// one of the melody that has one.
 ///
@@ -87,8 +86,7 @@ fn chosen(
     style: OrnamentStyle,
     amount: f64,
 ) -> Option<Vec<(usize, Ornament)>> {
-    let speed = Speed::of(track)?;
-    let led = Melody::of(track)?.led()?;
+    let led = lead_line(track)?;
     let mut melody: Line = Vec::new();
     for (at, event) in track.events.iter().enumerate() {
         if let Event::Note(note) = event
@@ -103,11 +101,11 @@ fn chosen(
         OrnamentStyle::Classical => classical(place, amount),
         OrnamentStyle::Folk => folk(place, note.length, amount),
     };
-    let mut chosen = along(&melody, track.seed, bars, speed, options);
+    let mut chosen = along(&melody, track, bars, options);
     if style == OrnamentStyle::Classical {
         let bass = lower_line(track, &led);
         let options = |place: &Place, _: &TrackNote| classical(place, LOWER * amount);
-        let mut lower = along(&bass, track.seed, bars, speed, options);
+        let mut lower = along(&bass, track, bars, options);
         // One hand at a time.
         lower.retain(|(_, low)| chosen.iter().all(|(_, high)| !overlap(high.note, low.note)));
         chosen.append(&mut lower);
@@ -130,9 +128,8 @@ struct Ornamented<'a> {
 /// a row.
 fn along<'a>(
     line: &Line<'a>,
-    seed: u64,
+    track: &Track,
     bars: &Bars,
-    speed: Speed,
     options: impl Fn(&Place, &TrackNote) -> [(Ornament, f64); 3],
 ) -> Vec<(usize, Ornamented<'a>)> {
     let mut chosen = Vec::new();
@@ -141,8 +138,7 @@ fn along<'a>(
         let before = i.checked_sub(1).map(|i| line[i].1);
         let next = line.get(i + 1).map(|next| next.1);
         let ornament = place(bars, before, note, next).and_then(|place| {
-            let seed = sound_seed(seed, note.start, &[note.pitch]);
-            let mut draw = Random::new(seed as i64).next_double();
+            let mut draw = draw(track.seed, note.start, note.pitch);
             let drawn = options(&place, note).into_iter().find(|&(_, share)| {
                 draw -= share;
                 draw < 0.0
@@ -150,7 +146,7 @@ fn along<'a>(
             drawn.map(|(ornament, _)| ornament)
         });
         let ornament =
-            ornament.filter(|&ornament| !after_one && has_room(ornament, note.length, speed));
+            ornament.filter(|&ornament| !after_one && fits_ornament(track, at, ornament));
         after_one = ornament.is_some();
         chosen.extend(ornament.map(|ornament| (at, Ornamented { note, ornament })));
     }
@@ -385,15 +381,55 @@ fn folk(place: &Place, length: Micros, amount: f64) -> [(Ornament, f64); 3] {
     ]
 }
 
+/// The written key of `pitch`, whatever its cents.
+fn key_of(pitch: Pitch) -> u8 {
+    match pitch {
+        Pitch::Key(key) | Pitch::Exact { key, .. } => key,
+        other => unreachable!("a pitch without a key: {other:?}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Session;
-    use crate::improvise::{Figure, expression, left_hand, rubato};
-    use crate::instrument::{Clarinet, Flute, Harpsichord, InstrumentKind, Organ, Piano, Voice};
-    use crate::plan::ornaments::play_ornaments;
-    use crate::plan::ornaments::tests::{harp, jig, melody};
-    use crate::plan::track::{Lead, Pitch, Style, TrackChord};
+    use crate::{Figure, Harmony};
+    use chiff::improvise::{expression, rubato};
+    use chiff::{
+        Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Piano, Session, Style,
+        TrackChord, Voice, play_ornaments,
+    };
+
+    fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
+        crate::left_hand(track, bars, figure, &Harmony::default())
+    }
+
+    /// Notes of `keys` and lengths in eighths of `eighth` µs.
+    fn melody(instrument: Instrument, eighth: i64, notes: &[(u8, i64)]) -> Track {
+        let mut at = 0;
+        let mut events = Vec::new();
+        for &(key, eighths) in notes {
+            let (start, length) = (Micros(at * eighth), Micros(eighths * eighth));
+            events.push(Event::Note(TrackNote::new(Pitch::Key(key), start, length)));
+            at += eighths;
+        }
+        Track::new(instrument, Style::Melody, events)
+    }
+
+    /// The first half of The Irish Washerwoman, in G, without its upbeat.
+    fn jig() -> Vec<(u8, i64)> {
+        [
+            71, 67, 67, 62, 67, 67, 71, 67, 71, 74, 72, 71, 72, 69, 69, 64, 69, 69, 72, 69, 72, 76,
+            74, 72, 71, 67, 67, 62, 67, 67, 71, 67, 71, 74, 72, 71, 72, 71, 72, 69, 74, 72,
+        ]
+        .into_iter()
+        .map(|key| (key, 1))
+        .chain([(71, 1), (67, 1), (67, 1), (67, 3)])
+        .collect()
+    }
+
+    fn harp() -> Instrument {
+        Instrument::Harp(Harp::default().kind(HarpKind::Folk))
+    }
 
     /// About as many as counted in Irish flute playing at a half: 15 notes in
     /// 100 cut, 4 struck, and in tunes with longer notes 6 rolled.
@@ -474,7 +510,7 @@ mod tests {
             Instrument::Organ(Organ::default()),
             Instrument::Flute(Flute::default()),
             Instrument::Clarinet(Clarinet::default()),
-            Instrument::Voice(Voice::new(crate::Singer::male())),
+            Instrument::Voice(Voice::new(chiff::Singer::male())),
         ] {
             for harmony in [false, true] {
                 let kind = instrument.kind();
@@ -492,14 +528,14 @@ mod tests {
                 for style in [OrnamentStyle::Classical, OrnamentStyle::Folk] {
                     let chosen = ornaments(&track, &bars, style, 1.0);
                     assert!(!chosen.is_empty() && chosen.iter().all(|&(at, _)| at < 46));
-                    let played = play_ornaments(expression(track.clone(), 0.5), &chosen);
+                    let played = play_ornaments(expression(track.clone(), 0.5), &chosen, None);
                     assert!(played.events.len() > track.events.len());
                     let session = Session::new(48_000).unwrap();
                     let plan = session.plan(&timing.apply(played));
                     match plan {
                         Ok(plan) => assert!(plan.samples() > 48_000 * 10),
                         // Its data is not here.
-                        Err(crate::Error::MissingData(_)) => {}
+                        Err(chiff::Error::MissingData(_)) => {}
                         Err(error) => panic!("{kind:?} {style:?}: {error}"),
                     }
                 }
@@ -528,25 +564,22 @@ mod tests {
             panic!()
         };
         note.start = Micros(-1);
-        let single = Track {
-            style: Style::Single,
-            ..tune.clone()
-        };
+        let mut single = tune.clone();
+        single.style = Style::Single;
         let chord = TrackChord::new(vec![Pitch::Key(60)], Micros(0), Micros(900_000));
         let chord = Track::new(harp(), Style::Melody, vec![Event::Chord(chord)]);
-        let slow = Track {
-            style: Style::Harmony(Lead::Highest),
-            tempo_factor: 1e-300,
-            ..tune.clone()
-        };
-        let broken = Track {
-            style: Style::Harmony(Lead::Highest),
-            tempo_factor: f64::NAN,
-            ..tune
-        };
+        let [slow, broken] = [1e-300, f64::NAN].map(|factor| {
+            let mut track = tune.clone();
+            track.style = Style::Harmony(Lead::Highest);
+            track.tempo_factor = factor;
+            track
+        });
         for track in [early, single, chord, slow, broken] {
             none(&track, &good, 1.0);
-            assert_eq!(play_ornaments(track.clone(), &asked).events, track.events);
+            assert_eq!(
+                play_ornaments(track.clone(), &asked, None).events,
+                track.events
+            );
         }
     }
 
@@ -588,7 +621,7 @@ mod tests {
                     Figure::OpenFifths,
                 ] {
                     let both = left_hand(alone.clone(), bars, figure);
-                    let led = Melody::of(&both).unwrap().led().unwrap();
+                    let led = lead_line(&both).unwrap();
                     let line = lower_line(&both, &led).len();
                     assert_eq!(line > 0, figure == Figure::MovingBass, "{figure:?} {line}");
                 }

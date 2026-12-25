@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 use std::path::Path;
 
+pub mod kinds;
+
 /// The manifest of the recordings, in `tuning/data/`.
 pub const CORPUS: &str = "iowa-clarinet";
 
@@ -214,11 +216,11 @@ fn anchor(kind: &Kind, key: u8, notes: &[&Played]) -> Result<Anchor> {
     })
 }
 
-/// chiff's note of `kind` at `key`, measured as the recordings are.
-fn rendered(kind: ClarinetKind, key: u8) -> Result<Played> {
+/// chiff's note of `sound` at `key`, measured as the recordings are.
+fn rendered(sound: ClarinetSound, key: u8) -> Result<Played> {
     const RATE: u32 = 48_000;
     let error = |e: chiff::Error| Error::new(format!("key {key}: {e}"));
-    let clarinet = Clarinet::default().sound(ClarinetSound::Only(kind));
+    let clarinet = Clarinet::default().sound(sound);
     let note = Note::new(
         Instrument::Clarinet(clarinet),
         hz_of(key),
@@ -236,6 +238,32 @@ fn rendered(kind: ClarinetKind, key: u8) -> Result<Played> {
     })
 }
 
+/// The notes of `row`'s scale at `file`, noted `<dynamic> <lowest key>-<highest
+/// key>`, measured.
+fn scale(file: &Path, row: &Row) -> Result<Vec<Played>> {
+    let keys = row.note.split(' ').nth(1).and_then(|keys| {
+        let (low, high) = keys.split_once('-')?;
+        Some(low.parse::<u8>().ok()?..=high.parse::<u8>().ok()?)
+    });
+    let Some(keys) = keys else {
+        return Err(Error::new(format!("{}: no keys in its note", row.path)));
+    };
+    let notes = held::split(&Audio::read_aiff(file)?);
+    if notes.len() != keys.clone().count() {
+        return Err(Error::new(format!(
+            "{}: {} notes, not keys {keys:?}",
+            row.path,
+            notes.len()
+        )));
+    }
+    keys.zip(&notes)
+        .map(|(key, note)| {
+            let held = held::measure(note, hz_of(key))?;
+            Ok(Played { key, held })
+        })
+        .collect::<Result<_>>()
+}
+
 /// The clarinet's recipe.
 pub struct ClarinetRecipe;
 
@@ -251,30 +279,8 @@ impl Recipe for ClarinetRecipe {
         vec![CORPUS]
     }
 
-    /// The notes of a scale, noted `<dynamic> <lowest key>-<highest key>`.
     fn measure(&self, file: &Path, row: &Row, _: &Corpus<'_>) -> Result<Option<Vec<Played>>> {
-        let keys = row.note.split(' ').nth(1).and_then(|keys| {
-            let (low, high) = keys.split_once('-')?;
-            Some(low.parse::<u8>().ok()?..=high.parse::<u8>().ok()?)
-        });
-        let Some(keys) = keys else {
-            return Err(Error::new(format!("{}: no keys in its note", row.path)));
-        };
-        let notes = held::split(&Audio::read_aiff(file)?);
-        if notes.len() != keys.clone().count() {
-            return Err(Error::new(format!(
-                "{}: {} notes, not keys {keys:?}",
-                row.path,
-                notes.len()
-            )));
-        }
-        keys.zip(&notes)
-            .map(|(key, note)| {
-                let held = held::measure(note, hz_of(key))?;
-                Ok(Played { key, held })
-            })
-            .collect::<Result<_>>()
-            .map(Some)
+        scale(file, row).map(Some)
     }
 
     fn columns(&self) -> Vec<String> {
@@ -323,8 +329,14 @@ impl Recipe for ClarinetRecipe {
     fn shipped(&self) -> Tuned {
         let of = |kind: &Kind| -> Result<Vec<Anchor>> {
             let keys = kind.anchors.iter();
-            keys.map(|&key| anchor(kind, key, &[&rendered(kind.kind, key)?]))
-                .collect()
+            keys.map(|&key| {
+                anchor(
+                    kind,
+                    key,
+                    &[&rendered(ClarinetSound::Only(kind.kind), key)?],
+                )
+            })
+            .collect()
         };
         let anchors: Result<Vec<_>> = KINDS.iter().map(of).collect();
         Tuned(anchors.expect("chiff's own notes measure").concat())

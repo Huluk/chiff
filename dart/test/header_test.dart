@@ -23,6 +23,7 @@ const _types = {
   'size_t': 'Size',
   'void': 'Void',
   'char *': 'Pointer<Utf8>',
+  'char * *': 'Pointer<Pointer<Utf8>>',
   'float *': 'Pointer<Float>',
   'ChiffData *': 'Pointer<ChiffData>',
   'ChiffSamples *': 'Pointer<ChiffSamples>',

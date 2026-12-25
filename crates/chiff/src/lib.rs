@@ -61,7 +61,7 @@ pub use instrument::{
 pub use plan::{
     Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Ornament, Pitch, Placement, Plan,
     Session, Skip, Style, Track, TrackChord, TrackFade, TrackHit, TrackNote, Tuning, TuningTable,
-    Variation, play_ornaments, split_hands,
+    Variation, fits_ornament, play_ornaments, split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.
@@ -69,7 +69,7 @@ pub use plan::{
 pub mod organ_data {
     pub use crate::instrument::organ::data::{FlueVoice, ReedOnsetRow, ReedVoice};
 }
-pub use renderer::{Data, MAX_RELEASE, Renderer, Samples};
+pub use renderer::{Data, MAX_NOTE, MAX_RELEASE, Renderer, Samples};
 pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };
@@ -87,6 +87,11 @@ pub mod tuning {
     pub use crate::instrument::piano::tuning::{
         PIANO_KEYS, PIANO_NUMBERS, PianoTable, PianoTables, piano_note, piano_tables,
     };
+
+    /// The harp's strings, body and release.
+    pub mod harp {
+        pub use crate::instrument::harp::tuning::{constants, times, without_first_fall};
+    }
 }
 
 /// The mix of samples `from..to` by the formula of [`Plan`], the reference
