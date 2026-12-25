@@ -474,18 +474,23 @@ the same gain and level. The release's clip (`Sound::Release`) starts at
 the sample the held clip would have gone on with, so there is no
 crossfade and the mix formula stays as it is. For them:
 
-- A note is let go at its written end, or earlier where the player lets
-  go earlier: before a repeat of its pitch, and where its weight holds it
-  short. It never sounds in full past that point: a melody's 60 ms into
-  the next note and its ringing on through a rest are left out, as the
-  release takes their place.
-- A new stroke on a key always ends the sound of that key before it. A
-  repeat of a pitch cuts the note before it by the rules above, also in a
-  harmony without a lead, where with `NoteEnd::Fade` it sounds on. The
-  release fades out over 10 ms to where the stroke starts. A note let go
-  less than 10 ms before that stroke keeps its plain fade, without a
-  release, ending where the stroke starts at the latest. A strum
-  (`Style::Strums`) on the guitar stops all strings of the one before.
+- A note is let go at its written end, or earlier where the player lets go
+  earlier: before a repeat of its pitch, and where its weight holds it short.
+  It never sounds in full past that point: a melody's 60 ms into the next note
+  and its ringing on through a rest are left out, as the release takes their
+  place. Only a harp's strings are let go 17 ms after it, as the next speak: a
+  string is touched and pulled for that long before it sounds.
+- A new stroke on a key always ends the sound of that key before it. A repeat
+  of a pitch cuts the note before it by the rules above, also in a harmony
+  without a lead, where with `NoteEnd::Fade` it sounds on. The release fades
+  out over 10 ms to where the stroke starts. A note let go less than 10 ms
+  before that stroke keeps its plain fade, without a release, ending where the
+  stroke starts at the latest. A string of the harp is not cut: let go at most
+  50 ms before it is plucked again it rings on to there, where the finger
+  stops it, and what is left of its swing sounds on under the new pluck. In
+  the recordings of HARPSET the sound falls by about 5 dB before a string is
+  plucked again, not to silence. A strum (`Style::Strums`) on the guitar stops
+  all strings of the one before.
 - Two more keep it: a note held over 59.92 s (59.8 s on the piano and the
   guitar), and one sounding to the end of the track's fade-out. A release that
   would sound past that end is cut there.
@@ -754,9 +759,9 @@ They fill the time of the note, from its start on. A short note of a cut, a
 strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the
 voice, which glides from note to note, and at least 5 ms more than the notes
 of a chord of a harmony may lie apart. On the harp each lasts up to 100 ms
-where the note leaves room, and its string rings on for 30 ms, until the next
-has spoken, when the finger stops it. That is about what the graces of the
-Irish harp take that Bill Taylor and Simon Chadwick play on
+where the note leaves room, and its string is stopped as the next speaks, as
+every string let go. That is about what the graces of the Irish harp take that
+Bill Taylor and Simon Chadwick play on
 [earlygaelicharp.info](https://www.earlygaelicharp.info/Irish_Terms/) after
 Bunting (1840), who says which strings are stopped: at the slow pace of a
 demonstration, the quickest short note lasts 100 ms and the others mostly 120

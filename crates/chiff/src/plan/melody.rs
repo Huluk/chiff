@@ -21,13 +21,12 @@ pub(crate) struct Placed {
     pub(crate) let_go: Option<LetGo>,
 }
 
-/// The written key of a note, how many samples after its start it is let go
-/// and how many more its string rings on ([`crate::plan::release::ringing`]).
+/// The written key of a note and how many samples after its start it is let
+/// go.
 #[derive(Clone, Copy)]
 pub(crate) struct LetGo {
     pub(crate) key: u8,
     pub(crate) held: usize,
-    pub(crate) rings: usize,
 }
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
@@ -46,7 +45,6 @@ pub(crate) struct MelodyEvent {
     pub(crate) gain: f64,
     pub(crate) accent: f64,
     pub(crate) weight: Option<f64>,
-    pub(crate) rings: Micros,
 }
 
 impl MelodyEvent {
@@ -123,7 +121,6 @@ pub(crate) fn plan(
                 let let_go = LetGo {
                     key: notes[k].key,
                     held: placement.count.min(written),
-                    rings: sample_at(notes[k].rings, rate) as usize,
                 };
                 Placed {
                     clip,
@@ -214,7 +211,6 @@ pub(crate) fn sung(
             let_go: Some(LetGo {
                 key: last.key,
                 held: samples_for(length, rate) as usize,
-                rings: 0,
             }),
         });
     }
@@ -312,7 +308,6 @@ fn pipes(
                 let_go: Some(LetGo {
                     key: event.key,
                     held: usize::try_from(note.let_go - note.from).unwrap_or(0),
-                    rings: 0,
                 }),
             }
         })
@@ -533,7 +528,6 @@ fn winds(
         let let_go = Some(LetGo {
             key: event.key,
             held: usize::try_from(note.let_go - note.from).unwrap_or(0),
-            rings: 0,
         });
         let start = &clips[note.layer];
         let latest = note.entry.map_or(0, |(from, within)| from + within);

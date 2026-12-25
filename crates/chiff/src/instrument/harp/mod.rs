@@ -384,7 +384,8 @@ mod tests {
                 let (_, held) = mixed(&track(length + 600));
                 assert_eq!(plan.placements().len(), 2, "{keys:?}");
                 let at = plan.placements()[1].at as usize;
-                assert_eq!(at as i64, 48 * length);
+                // As the next string would speak.
+                assert_eq!(at as i64, 48 * (length + 17));
                 assert!(out[..at] == held[..at], "{kind:?} {keys:?} {length}");
                 let around = at - 480..at + 480;
                 assert!(bend(&out[around.clone()]) <= 1.3 * bend(&held[around]));
@@ -393,6 +394,40 @@ mod tests {
                 let span = |ms: usize| at + 48 * ms..at + 48 * (ms + 30);
                 let fall = 10.0 * (power(&out[span(60)]) / power(&held[span(60)])).log10();
                 assert!((-32.0..-14.0).contains(&fall), "{kind:?} {keys:?} {fall}");
+            }
+        }
+    }
+
+    /// What is left of a string's swing goes on under its new pluck: no gap
+    /// before it, but for the fall that its finger brings.
+    #[test]
+    fn plucks_a_ringing_string_again() {
+        let session = Session::new(48_000).unwrap();
+        for kind in [HarpKind::Concert, HarpKind::Folk] {
+            for ms in [100, 300] {
+                let note = |i: i64| {
+                    TrackNote::new(Pitch::Key(67), Micros(i * ms * 1000), Micros(ms * 1000))
+                };
+                let harp = Instrument::Harp(Harp::default().kind(kind));
+                let events = vec![Event::Note(note(0)), Event::Note(note(1))];
+                let track = Track::new(harp, Style::Melody, events).note_end(NoteEnd::Release);
+                let plan = session.plan(&track).unwrap();
+                assert_eq!(plan.held(), 48 * 2 * ms as u64);
+                let mut renderer = session.renderer();
+                let mut out = vec![0.0; plan.samples() as usize];
+                for p in plan.placements() {
+                    let clip = renderer.render_clip(&plan.clips()[p.clip]).unwrap().samples;
+                    for (out, &x) in out[p.at as usize..].iter_mut().zip(&clip[..p.count]) {
+                        *out += f64::from(x) * p.gain;
+                    }
+                }
+                let power = |from: i64| {
+                    let from = (48 * from) as usize;
+                    let part = &out[from..from + 48 * 5];
+                    part.iter().map(|x| x * x).sum::<f64>()
+                };
+                let dip = 10.0 * (power(ms + 8) / power(ms - 20)).log10();
+                assert!((-7.0..-1.0).contains(&dip), "{kind:?} {ms} {dip}");
             }
         }
     }

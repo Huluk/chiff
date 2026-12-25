@@ -87,10 +87,6 @@ const MOST_SHAKES: i64 = 6;
 /// first of a trill and of a turn. A guess.
 const ADDED_DB: f64 = -3.0;
 
-/// How long the strings of a harp ring on past the short notes: until just
-/// after the next string speaks, when the finger stops them.
-const RINGS: Micros = Micros(30_000);
-
 /// The longest note that is rolled unasked.
 const LONGEST_ROLL: Micros = Micros(1_000_000);
 
@@ -102,9 +98,8 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 /// The notes of an ornament fill the time of the note, starting with it.
 /// They have its hand, phone and emphasis, and its gain, 3 dB less for those
 /// added. The last of them stays in the note's place in the events, the
-/// others follow after all events. On the harp the strings of those added ring
-/// on until the next has spoken, 30 ms, and they are longer, up to 100 ms
-/// where the note leaves room. A given lead ([`Lead::Given`]) with the
+/// others follow after all events. On the harp those added
+/// are longer, up to 100 ms where the note leaves room. A given lead ([`Lead::Given`]) with the
 /// note leads over all of them.
 ///
 /// The notes above and below are a semitone or a tone away, whichever is
@@ -123,7 +118,6 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
     };
     let heard = heard(&track);
     let by_time = accent::by_time(track.instrument.kind());
-    let strings_ring = track.instrument.kind() == InstrumentKind::Harp;
     let mut done = vec![false; track.events.len()];
     for &(at, ornament) in ornaments {
         let Some(Event::Note(note)) = track.events.get(at) else {
@@ -158,11 +152,6 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
             };
             if part.soft {
                 next.gain_db += ADDED_DB;
-            }
-            if strings_ring && i + 1 < parts.len() {
-                let end = note.start.0.saturating_add(note.length.0);
-                let left = end - start.0 - part.length.0;
-                next.rings = Micros(left.min(RINGS.0));
             }
             if i > 0 {
                 next.join = crate::sound::Join::Auto;
@@ -767,8 +756,7 @@ mod tests {
         assert_eq!(played[1].0, 77);
     }
 
-    /// On the harp the short notes are longer where there is room and ring on
-    /// until the next has spoken, up to a new stroke on their string.
+    /// On the harp the short notes are longer where there is room.
     #[test]
     fn plucks_the_short_notes_of_the_harp() {
         let session = Session::new(48_000).unwrap();
@@ -785,15 +773,15 @@ mod tests {
         };
         let (release, fade) = (NoteEnd::Release, NoteEnd::Fade);
         let cut = Ornament::Cut;
-        assert_eq!(held(harp(), 600, cut, release), [(0, 130), (100, 500)]);
-        assert_eq!(held(harp(), 180, cut, release), [(0, 90), (60, 120)]);
-        assert_eq!(held(harp(), 135, cut, release), [(0, 75), (45, 90)]);
+        // Each is let go as the next speaks.
+        assert_eq!(held(harp(), 600, cut, release), [(0, 117), (100, 517)]);
+        assert_eq!(held(harp(), 180, cut, release), [(0, 77), (60, 137)]);
+        assert_eq!(held(harp(), 135, cut, release), [(0, 62), (45, 107)]);
         assert_eq!(held(piano(), 600, cut, release), [(0, 45), (45, 555)]);
         // 60 ms more, as every note that fades.
-        assert_eq!(held(harp(), 600, cut, fade), [(0, 190), (100, 500)]);
-        // Each string is left before it is plucked again.
+        assert_eq!(held(harp(), 600, cut, fade), [(0, 160), (100, 500)]);
         let trill = held(harp(), 1000, Ornament::Trill, release);
-        assert_eq!(trill[..3], [(0, 130), (100, 130), (200, 130)]);
+        assert_eq!(trill[..3], [(0, 117), (100, 117), (200, 117)]);
     }
 
     /// The event keeps its place and its fields, the notes added follow.

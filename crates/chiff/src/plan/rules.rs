@@ -219,7 +219,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         join: note.join,
                         seed,
                         emphasis: note.emphasis,
-                        rings: note.rings,
                     });
                     continue;
                 }
@@ -237,7 +236,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         gain,
                         accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
                         weight,
-                        rings: note.rings,
                     });
                     continue;
                 }
@@ -281,7 +279,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             join: Join::Auto,
                             seed,
                             emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
-                            rings: Micros(0),
                         });
                     }
                     if chord.accent.is_some()
@@ -432,11 +429,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             let clip = Clip::new(closing_itself(s.sound, closing), rate);
             placed.push(Placed {
                 then: None,
-                let_go: s.key.map(|key| LetGo {
-                    key,
-                    held,
-                    rings: 0,
-                }),
+                let_go: s.key.map(|key| LetGo { key, held }),
                 placement: Placement {
                     clip: 0,
                     at,
@@ -484,11 +477,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed.push(Placed {
             clip,
             then: None,
-            let_go: s.key.map(|key| LetGo {
-                key,
-                held: let_go,
-                rings: 0,
-            }),
+            let_go: s.key.map(|key| LetGo { key, held: let_go }),
             placement: Placement {
                 clip: 0,
                 at,
@@ -507,7 +496,6 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed.sort_by_key(|p| p.placement.at);
         placed = pedal::held_on(placed, &track.pedal, rate, cut.map(|(end, _)| end));
     }
-    placed = release::ringing(placed, rate, cut.map(|(end, _)| end));
     let held = placed
         .iter()
         .map(|p| {
