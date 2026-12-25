@@ -13,11 +13,12 @@
 
 use std::collections::BTreeSet;
 
+use crate::improvise::melody::{LineNote, Melody, Sound};
 use crate::instrument::{Capability, InstrumentKind};
 use crate::plan::accent;
-use crate::plan::harmony::{CHORD_SPREAD, PHRASE_GAP};
-use crate::plan::rules::{as_timed, key_of, sound_seed};
-use crate::plan::track::{Event, Hand, Lead, Pitch, Style, Track};
+use crate::plan::harmony::PHRASE_GAP;
+use crate::plan::rules::{as_timed, sound_seed};
+use crate::plan::track::{Event, Hand, Pitch, Style, Track};
 use crate::random::Random;
 use crate::sound::MAX_BOOST_DB;
 use crate::time::Micros;
@@ -114,14 +115,6 @@ const EMPHASIS_STEP: f64 = 0.25;
 /// one of 1, in dB.
 const SOFTEST_DB: f64 = 9.5;
 const LOUDEST_DB: f64 = 6.0;
-
-/// A note of a melody line: when it starts and is let go, and its key.
-#[derive(Clone, Copy)]
-pub(super) struct LineNote {
-    pub(super) start: Micros,
-    pub(super) end: Micros,
-    key: u8,
-}
 
 /// What a note is to the music around it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -430,8 +423,8 @@ fn emphasis(db: f64, own: f64) -> f64 {
 /// whose keys sound as loud however they are struck, and those with a start,
 /// a length or a tempo factor the planner refuses; other fields it refuses
 /// are left for it to refuse. The timing, for these two as well, is
-/// [`crate::improvise_rubato`]'s. See `doc/planner.md`.
-pub fn improvise_expression(track: Track, strength: f64) -> Track {
+/// [`super::rubato()`]'s. See `doc/planner.md`.
+pub fn expression(track: Track, strength: f64) -> Track {
     if strength > 0.0 {
         express(&track, strength.min(1.0)).unwrap_or(track)
     } else {
@@ -453,51 +446,29 @@ impl Reading {
     /// Of a melody or a harmony; none of another style or of times the
     /// planner refuses.
     pub(super) fn of(track: &Track, strength: f64) -> Option<Reading> {
-        let (lead, timed): (bool, &dyn Fn(Micros) -> Micros) = match &track.style {
-            Style::Melody => (true, &|own| own),
-            Style::Harmony(lead) if track.tempo_factor.is_finite() && track.tempo_factor > 0.0 => {
-                (*lead != Lead::None, &|own| {
-                    as_timed(own, track.tempo_factor)
-                })
-            }
-            _ => return None,
-        };
-        let sounds = track
-            .events
+        let Melody {
+            sounds,
+            leads,
+            line,
+            notes,
+        } = Melody::of(track)?;
+        let lower = sounds
             .iter()
-            .map(sound)
-            .collect::<Option<Vec<Option<Sound>>>>()?;
-        let spread = match track.style {
-            Style::Melody => Micros(0),
-            _ => timed(CHORD_SPREAD),
-        };
-        let present: Vec<Sound> = sounds.iter().flatten().copied().collect();
-        let line = top_line(&present, &track.style, spread);
-        let melody: BTreeSet<(Micros, u8)> = line.iter().map(|n| (n.start, n.key)).collect();
-        let lower = present
-            .iter()
-            .filter(|s| s.hand == Hand::Lower && !melody.contains(&(s.note.start, s.note.key)))
+            .flatten()
+            .filter(|s| s.hand == Hand::Lower && !notes.contains(&(s.note.start, s.note.key)))
             .map(|s| (s.note.start, f64::from(s.note.key)))
             .collect();
+        let gap = match track.style {
+            Style::Melody => PHRASE_GAP,
+            _ => as_timed(PHRASE_GAP, track.tempo_factor),
+        };
+        let manner = Manner::of(track.instrument.kind());
         Some(Reading {
             sounds,
-            lead,
-            melody,
-            phrasing: Phrasing::of(
-                line,
-                lower,
-                timed(PHRASE_GAP),
-                strength,
-                Manner::of(track.instrument.kind()),
-            ),
+            lead: leads,
+            melody: notes,
+            phrasing: Phrasing::of(line, lower, gap, strength, manner),
         })
-    }
-}
-
-impl Reading {
-    /// The start and the key of each note of the melody, if one leads.
-    pub(super) fn led(self) -> Option<BTreeSet<(Micros, u8)>> {
-        self.lead.then_some(self.melody)
     }
 }
 
@@ -583,73 +554,12 @@ fn emphasised_by(db: f64, own: f64) -> f64 {
     }
 }
 
-/// A note, or a chord as its highest, and the hand that plays it.
-#[derive(Clone, Copy)]
-struct Sound {
-    note: LineNote,
-    hand: Hand,
-}
-
-/// What of `event` can be of a melody line, if anything; none at all where
-/// the planner refuses its times.
-fn sound(event: &Event) -> Option<Option<Sound>> {
-    let (start, length, key, hand) = match event {
-        Event::Note(note) => (note.start, note.length, Some(key_of(note.pitch)), note.hand),
-        Event::Chord(chord) => {
-            let top = chord.pitches.iter().map(|&pitch| key_of(pitch)).max();
-            (chord.start, chord.length, top, Hand::Upper)
-        }
-        Event::Hit(_) => return Some(None),
-    };
-    if start.0 < 0 || length.0 <= 0 {
-        return None;
-    }
-    let end = Micros(start.0.saturating_add(length.0));
-    Some(key.map(|key| Sound {
-        note: LineNote { start, end, key },
-        hand,
-    }))
-}
-
-/// The line that shapes the phrases of `sounds` in `style`: of those
-/// starting within `spread` one, the highest of the given line, else the
-/// highest of the upper hand; of both hands where the upper plays none.
-fn top_line(sounds: &[Sound], style: &Style, spread: Micros) -> Vec<LineNote> {
-    let upper = sounds.iter().any(|s| s.hand == Hand::Upper);
-    let given = |note: &LineNote| match style {
-        Style::Harmony(Lead::Given(line)) => line.iter().any(|&(at, pitch)| {
-            key_of(pitch) == note.key && at.0.abs_diff(note.start.0) <= spread.0.unsigned_abs()
-        }),
-        _ => false,
-    };
-    let mut candidates: Vec<(bool, LineNote)> = sounds
-        .iter()
-        .map(|s| (given(&s.note), *s))
-        .filter(|&(given, s)| given || !upper || s.hand == Hand::Upper || *style == Style::Melody)
-        .map(|(given, s)| (given, s.note))
-        .collect();
-    candidates.sort_by_key(|(_, note)| note.start);
-    let mut line: Vec<(bool, LineNote)> = Vec::new();
-    let mut from = Micros(0);
-    for (given, note) in candidates {
-        match line.last_mut() {
-            Some(top) if note.start.0 - from.0 <= spread.0 => {
-                if (given, note.key) > (top.0, top.1.key) {
-                    *top = (given, note);
-                }
-            }
-            _ => {
-                from = note.start;
-                line.push((given, note));
-            }
-        }
-    }
-    line.into_iter().map(|(_, note)| note).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::improvise::melody::{sound, top_line};
+    use crate::plan::harmony::CHORD_SPREAD;
+    use crate::plan::track::Lead;
 
     use crate::{
         Flute, Harp, Harpsichord, Instrument, Organ, Piano, Session, Singer, TrackChord, TrackNote,
@@ -839,12 +749,9 @@ mod tests {
             instrument: Instrument::Harp(Harp::default()),
             ..two_hands()
         };
-        let shaped = improvise_expression(track.clone(), 1.0);
-        assert_eq!(improvise_expression(track.clone(), 1.0), shaped);
-        assert_ne!(
-            improvise_expression(track.clone().seed(1), 1.0).events,
-            shaped.events
-        );
+        let shaped = expression(track.clone(), 1.0);
+        assert_eq!(expression(track.clone(), 1.0), shaped);
+        assert_ne!(expression(track.clone().seed(1), 1.0).events, shaped.events);
         assert!(
             gains(&shaped)
                 .iter()
@@ -871,7 +778,7 @@ mod tests {
     /// A greater strength spreads the same shape wider, in gain and emphasis.
     #[test]
     fn grows_with_its_strength() {
-        let shaped = |strength| improvise_expression(two_hands(), strength);
+        let shaped = |strength| expression(two_hands(), strength);
         let emphases = |track: &Track| -> Vec<f64> {
             let notes = track.events.iter().filter_map(|event| match event {
                 Event::Note(note) => Some(note.emphasis),
@@ -899,12 +806,12 @@ mod tests {
     /// is under one without a lead.
     #[test]
     fn keeps_the_lower_hand_under_a_lead() {
-        let led = gains(&improvise_expression(two_hands(), 1.0));
+        let led = gains(&expression(two_hands(), 1.0));
         let block = Track {
             style: Style::Harmony(Lead::None),
             ..two_hands()
         };
-        let block = gains(&improvise_expression(block, 1.0));
+        let block = gains(&expression(block, 1.0));
         let under: Vec<f64> = led[4..]
             .iter()
             .zip(&block[4..])
@@ -926,7 +833,7 @@ mod tests {
                     note.weight = weight;
                 }
             }
-            improvise_expression(track, 1.0)
+            expression(track, 1.0)
         };
         let (plain, heavy) = (weighed(None), weighed(Some(1.0)));
         for (plain, heavy) in plain.events.iter().zip(&heavy.events) {
@@ -968,7 +875,7 @@ mod tests {
         let chords = chords.map(|(top, i)| chord(&[48, top], i * 500));
         let mut events: Vec<Event> = chords.collect();
         events.push(chord(&[], 2500));
-        let shaped = improvise_expression(piano(Style::Harmony(Lead::Highest), events), 1.0);
+        let shaped = expression(piano(Style::Harmony(Lead::Highest), events), 1.0);
         let gains = gains(&shaped);
         assert!(gains[0] < gains[3] && gains[4] < gains[3], "{gains:?}");
         assert_eq!(gains[5], 0.0);
@@ -982,7 +889,7 @@ mod tests {
             let notes = [69, 71, 72, 71].into_iter().zip(0..);
             let notes = notes.map(|(key, i)| TrackNote::new(Pitch::Key(key), ms(i * 400), ms(400)));
             let track = Track::new(instrument, Style::Melody, notes.map(Event::Note).collect());
-            let shaped = improvise_expression(track.clone(), 1.0);
+            let shaped = expression(track.clone(), 1.0);
             assert_ne!(shaped, track);
             session.plan(&shaped).unwrap();
         }
@@ -1009,19 +916,19 @@ mod tests {
             of(harmony.clone(), vec![note(0, 100).gain_db(48.1)]),
             of(harmony.clone(), vec![note(0, 100).gain_db(f64::INFINITY)]),
         ] {
-            assert_eq!(improvise_expression(track.clone(), 1.0), track);
+            assert_eq!(expression(track.clone(), 1.0), track);
         }
         for instrument in [
             Instrument::Organ(Organ::default()),
             Instrument::Harpsichord(Harpsichord::default()),
         ] {
             let mut track = of(Style::Melody, vec![note(0, 100), note(100, 100)]);
-            assert_ne!(improvise_expression(track.clone(), 1.0), track);
+            assert_ne!(expression(track.clone(), 1.0), track);
             track.instrument = instrument;
-            assert_eq!(improvise_expression(track.clone(), 1.0), track);
+            assert_eq!(expression(track.clone(), 1.0), track);
         }
         let last = of(harmony, vec![note(0, i64::MAX), note(i64::MAX, i64::MAX)]);
-        assert_ne!(improvise_expression(last.clone(), 1.0), last);
+        assert_ne!(expression(last.clone(), 1.0), last);
         assert_eq!(raised(47.0, 3.0), Some(48.0));
     }
 }

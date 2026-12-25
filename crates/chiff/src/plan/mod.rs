@@ -2,43 +2,35 @@
 //! and where each sounds (placements), mixed by the caller or by a
 //! [`crate::Timeline`].
 
-mod accent;
-mod bass;
+pub(crate) mod accent;
 mod clip;
 #[cfg(test)]
 mod expected;
-mod expression;
-mod hands;
-mod harmony;
-mod left_hand;
+pub(crate) mod hands;
+pub(crate) mod harmony;
 mod loudness;
 pub(crate) use loudness::Estimate;
 mod melody;
 pub(crate) mod mix;
-mod ornaments;
+pub(crate) mod ornaments;
 mod pedal;
 mod placement;
 mod release;
-mod rubato;
-mod rules;
+pub(crate) mod rules;
 mod session;
 #[cfg(test)]
 mod tests;
-mod track;
+pub(crate) mod track;
 mod tuning;
-mod voices;
 
 use core::ops::Range;
 
 pub use clip::{Clip, ClipId};
 pub(crate) use clip::{held_samples, level_key};
-pub use expression::improvise_expression;
 pub use hands::split_hands;
-pub use left_hand::{Bars, Figure, improvise_left_hand};
-pub use ornaments::{Ornament, OrnamentStyle, improvise_ornaments, play_ornaments};
+pub use ornaments::{Ornament, play_ornaments};
 pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
 pub(crate) use release::shortest_of;
-pub use rubato::{Rubato, RubatoStyle, improvise_rubato};
 pub(crate) use rules::{MIN_CLIP, check_gain, coda};
 pub use session::Session;
 pub use track::{

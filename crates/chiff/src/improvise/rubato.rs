@@ -10,7 +10,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::plan::expression::{LineNote, Reading};
+use crate::improvise::expression::Reading;
+use crate::improvise::melody::{LineNote, Melody};
 use crate::plan::harmony::{CHORD_SPAN, CHORD_SPREAD};
 use crate::plan::rules::{as_timed, key_of, sound_seed};
 use crate::plan::track::{Event, Hand, Lead, Style, Track};
@@ -61,7 +62,7 @@ const MOST_MELODY_LEAD: Micros = CHORD_SPREAD;
 const STEP: i64 = 50_000;
 
 /// Where time is stretched and where it is made up for: a map from written
-/// times to played ones, by [`improvise_rubato`]. The default leaves every
+/// times to played ones, by [`rubato`]. The default leaves every
 /// time as it is.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Rubato {
@@ -70,7 +71,7 @@ pub struct Rubato {
     melody_lead: Micros,
 }
 
-/// How [`improvise_rubato`] plays; a strength alone is one, too, with the
+/// How [`rubato`] plays; a strength alone is one, too, with the
 /// rest as [`RubatoStyle::new`] has it.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -144,7 +145,7 @@ impl Stretch {
 ///
 /// `style` is a strength from 0 to 1, or a [`RubatoStyle`] with more to
 /// choose. The strength is apart from that of
-/// [`crate::improvise_expression`], which changes how loud and how strongly
+/// [`super::expression()`], which changes how loud and how strongly
 /// notes are played: either goes without the other. For both, take the
 /// expression first; it reads phrases by their written times.
 ///
@@ -158,7 +159,7 @@ impl Stretch {
 /// The same track gives the same result; its [`Track::seed`] varies the
 /// arrivals. A track that is no [`Style::Melody`] or [`Style::Harmony`], or
 /// has a start, a length or a tempo factor the planner refuses, gives none.
-pub fn improvise_rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato {
+pub fn rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato {
     let style = style.into();
     let strength = if style.strength > 0.0 {
         style.strength.min(1.0)
@@ -169,7 +170,7 @@ pub fn improvise_rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato 
         .melody_lead
         .unwrap_or(Micros((MELODY_LEAD * strength).round() as i64));
     let lead = lead.clamp(Micros(0), MOST_MELODY_LEAD);
-    let points = rubato(track, strength, style.slow_ending);
+    let points = points(track, strength, style.slow_ending);
     points.map_or_else(Rubato::default, |points| Rubato {
         points,
         melody_lead: lead,
@@ -178,7 +179,7 @@ pub fn improvise_rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato 
 
 /// The points of a rubato, none at a strength of 0; no list at all for a
 /// track that has none.
-fn rubato(track: &Track, strength: f64, slow_ending: bool) -> Option<Vec<(Micros, Micros)>> {
+fn points(track: &Track, strength: f64, slow_ending: bool) -> Option<Vec<(Micros, Micros)>> {
     let phrasing = Reading::of(track, strength)?.phrasing;
     phrasing.line.first()?;
     if strength == 0.0 {
@@ -471,7 +472,7 @@ impl Chords<'_> {
             .rubato
             .melody_lead
             .min(as_timed(MOST_MELODY_LEAD, track.tempo_factor));
-        let Some(melody) = Reading::of(track, 0.0).and_then(Reading::led) else {
+        let Some(melody) = Melody::of(track).and_then(Melody::led) else {
             return Ahead::default();
         };
         let mut struck: BTreeMap<Micros, usize> = BTreeMap::new();
@@ -574,7 +575,7 @@ mod tests {
 
     #[test]
     fn holds_back_before_an_arrival_and_makes_up_for_it() {
-        let rubato = improvise_rubato(&piece(), 1.0);
+        let rubato = rubato(&piece(), 1.0);
         let lasts = |from: i64, to: i64| rubato.at(ms(to)).0 - rubato.at(ms(from)).0;
         // Of the notes of the run the last is the longest; a downbeat it runs
         // over is not held back.
@@ -597,19 +598,19 @@ mod tests {
     fn grows_with_its_strength() {
         let track = piece();
         let off = |strength| {
-            let rubato = improvise_rubato(&track, strength);
+            let rubato = rubato(&track, strength);
             let off = (0..96).map(|i| (rubato.at(ms(i * 100)).0 - ms(i * 100).0).abs());
             off.max().unwrap()
         };
         assert!(0 < off(0.3) && off(0.3) < off(0.6) && off(0.6) < off(1.0));
         assert_eq!(off(f64::INFINITY), off(1.0));
         for none in [0.0, -1.0, f64::NAN] {
-            let rubato = improvise_rubato(&track, none);
+            let rubato = rubato(&track, none);
             assert_eq!(rubato, Rubato::default());
             assert_eq!(rubato.apply(track.clone()), track);
         }
-        let seeded = improvise_rubato(&track.clone().seed(1), 1.0);
-        assert_ne!(seeded, improvise_rubato(&track, 1.0));
+        let seeded = rubato(&track.clone().seed(1), 1.0);
+        assert_ne!(seeded, rubato(&track, 1.0));
     }
 
     /// Notes stay joined, hands together, and another track with them.
@@ -619,7 +620,7 @@ mod tests {
         let track = piece()
             .note_end(NoteEnd::Release)
             .pedal(vec![(ms(600), ms(1200))]);
-        let rubato = improvise_rubato(&track, style);
+        let rubato = rubato(&track, style);
         let claves = Instrument::Claves(Claves::default());
         let hits = (0..16).map(|i| Event::Hit(TrackHit::new(ms(i * 600))));
         let hits = rubato.apply(Track::new(claves, Style::Hits, hits.collect()));
@@ -646,7 +647,7 @@ mod tests {
     #[test]
     fn ends_on_time_where_the_piece_goes_on() {
         let style = RubatoStyle::new(1.0).slow_ending(false);
-        let rubato = improvise_rubato(&piece(), style);
+        let rubato = rubato(&piece(), style);
         assert_eq!(rubato.at(ms(8100)), ms(8100));
         assert_eq!(rubato.at(ms(9000)), ms(9000));
         assert_ne!(rubato.at(ms(7200)), ms(7200));
@@ -658,7 +659,7 @@ mod tests {
     fn strikes_the_melody_first() {
         let style = |lead| RubatoStyle::new(0.0).melody_lead(lead);
         let track = piece();
-        let played = improvise_rubato(&track, style(ms(20))).apply(track.clone());
+        let played = rubato(&track, style(ms(20))).apply(track.clone());
         for (written, played) in track.events.iter().zip(&played.events) {
             let (Event::Note(written), Event::Note(played)) = (written, played) else {
                 panic!("a note");
@@ -674,12 +675,9 @@ mod tests {
             _ => 0,
         };
         assert_eq!(ends(&played.events[0]), ms(280).0);
-        let most = improvise_rubato(&track, style(ms(500))).apply(track.clone());
+        let most = rubato(&track, style(ms(500))).apply(track.clone());
         assert_eq!(starts(&most)[1], ms(270).0);
-        assert_eq!(
-            improvise_rubato(&track, style(ms(-5))).apply(track.clone()),
-            track
-        );
+        assert_eq!(rubato(&track, style(ms(-5))).apply(track.clone()), track);
         Session::new(48_000).unwrap().plan(&most).unwrap();
     }
 
@@ -691,7 +689,7 @@ mod tests {
         track.events.extend(spread.map(|(late, key)| {
             Event::Note(TrackNote::new(Pitch::Key(key), ms(2400 + late), ms(500)))
         }));
-        let played = starts(&improvise_rubato(&track, 1.0).apply(track.clone()));
+        let played = starts(&rubato(&track, 1.0).apply(track.clone()));
         let chord = &played[played.len() - 3..];
         assert_eq!(chord[1] - chord[0], 25_000);
         assert_eq!(chord[2] - chord[0], 50_000);
@@ -713,15 +711,15 @@ mod tests {
                 vec![note(0, 100)],
             ),
         ] {
-            assert_eq!(improvise_rubato(&track, 1.0), Rubato::default());
+            assert_eq!(rubato(&track, 1.0), Rubato::default());
         }
         let long = piano(vec![note(0, i64::MAX), note(i64::MAX, i64::MAX)]);
-        improvise_rubato(&long, 1.0).apply(long);
+        rubato(&long, 1.0).apply(long);
         // Refused by the planner as it was before.
-        let bad = improvise_rubato(&piece(), 1.0).apply(piano(vec![note(-5, 100), note(5, -1)]));
+        let bad = rubato(&piece(), 1.0).apply(piano(vec![note(-5, 100), note(5, -1)]));
         assert_eq!(bad.events[0], note(-5, 100));
         let chord = TrackChord::new(vec![Pitch::Key(60)], ms(600), ms(600));
-        let rubato = improvise_rubato(&piece(), 1.0);
+        let rubato = rubato(&piece(), 1.0);
         assert_ne!(
             starts(&rubato.apply(piano(vec![Event::Chord(chord)]))),
             [600_000]

@@ -5,9 +5,9 @@
 //! as the setter does.
 
 use chiff::{
-    Accent, Bars, Data, Error, Event, Figure, Hand, Lead, Micros, NoteEnd, Ornament, OrnamentStyle,
-    Pitch, RubatoStyle, Session, Style, Track, TrackChord, TrackHit, TrackNote, Tuning,
-    TuningTable, Variation, improvise_expression, improvise_left_hand, improvise_ornaments,
+    Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Ornament, Pitch, Session, Style,
+    Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
+    improvise::{self, Bars, Figure, OrnamentStyle, RubatoStyle},
     play_ornaments, split_hands,
 };
 use serde::Deserialize;
@@ -108,7 +108,7 @@ pub(crate) struct TrackJson {
     ornaments: OrnamentsJson,
 }
 
-/// Whether [`split_hands`] finds or [`improvise_left_hand`] makes up the
+/// Whether [`split_hands`] finds or [`improvise::left_hand`] makes up the
 /// left hand of the track as it is read, before its expression.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -148,7 +148,7 @@ enum FigureJson {
     OpenFifths,
 }
 
-/// Whether [`improvise_expression`] shapes the track as it is read.
+/// Whether [`improvise::expression`] shapes the track as it is read.
 #[derive(Default)]
 enum ExpressionJson {
     #[default]
@@ -233,7 +233,7 @@ pub(crate) fn parse_rubato_style(json: &str) -> Result<RubatoStyle, serde_json::
 
 /// The ornaments [`play_ornaments`] plays on the track as it is read, after
 /// its expression: those given, by the places of their events, or those
-/// [`improvise_ornaments`] adds.
+/// [`improvise::ornaments`] adds.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 enum OrnamentsJson {
@@ -474,7 +474,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
     };
     let track = match json.expression {
         ExpressionJson::AsWritten => track,
-        ExpressionJson::Improvised(strength) => improvise_expression(track, strength),
+        ExpressionJson::Improvised(strength) => improvise::expression(track, strength),
     };
     let mut track = json.ornaments.play_on(track);
     if alone {
@@ -497,7 +497,7 @@ impl ImprovisedJson {
             Some(FigureJson::MovingBass) => Figure::MovingBass,
             Some(FigureJson::OpenFifths) => Figure::OpenFifths,
         };
-        improvise_left_hand(track, &bars, figure)
+        improvise::left_hand(track, &bars, figure)
     }
 }
 
@@ -517,7 +517,7 @@ impl OrnamentsJson {
                     Some(OrnamentStyleJson::Classical) => OrnamentStyle::Classical,
                     Some(OrnamentStyleJson::Folk) => OrnamentStyle::Folk,
                 };
-                improvise_ornaments(&track, &bars, style, json.amount)
+                improvise::ornaments(&track, &bars, style, json.amount)
             }
         };
         play_ornaments(track, &ornaments)
@@ -616,7 +616,7 @@ mod tests {
         parse_track(json).unwrap_or_else(|e| panic!("{json}: {e}"))
     }
 
-    /// The track as [`improvise_expression`] returns it, only where asked.
+    /// The track as [`improvise::expression`] returns it, only where asked.
     #[test]
     fn improvises_an_expression_where_asked() {
         let read = |expression: &str| {
@@ -631,13 +631,13 @@ mod tests {
         assert_eq!(read(r#", "expression": "as_written""#), written);
         let improvised = read(r#", "expression": "improvised""#);
         assert_ne!(improvised, written);
-        assert_eq!(improvised, improvise_expression(written.clone(), 0.5));
+        assert_eq!(improvised, improvise::expression(written.clone(), 0.5));
         let chosen =
             |style: &str| read(&format!(r#", "expression": {{"improvised": {{{style}}}}}"#));
         assert_eq!(chosen(""), improvised);
         assert_eq!(
             chosen(r#""strength": 0.9"#),
-            improvise_expression(written, 0.9)
+            improvise::expression(written, 0.9)
         );
     }
 
@@ -657,7 +657,7 @@ mod tests {
         }
     }
 
-    /// The track as [`split_hands`] or [`improvise_left_hand`] returns it,
+    /// The track as [`split_hands`] or [`improvise::left_hand`] returns it,
     /// before its expression.
     #[test]
     fn finds_or_makes_up_a_left_hand_where_asked() {
@@ -676,10 +676,10 @@ mod tests {
         assert_eq!(read(r#", "left_hand": "split""#), split);
         assert_eq!(
             read(r#", "expression": "improvised", "left_hand": "split""#),
-            improvise_expression(split, 0.5)
+            improvise::expression(split, 0.5)
         );
         let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 3);
-        let under = |bars: &Bars, figure| improvise_left_hand(written.clone(), bars, figure);
+        let under = |bars: &Bars, figure| improvise::left_hand(written.clone(), bars, figure);
         let improvised = |more: &str| {
             let bars = r#""bars": [0, 2000000], "beats": 3"#;
             read(&format!(
@@ -736,7 +736,7 @@ mod tests {
             ))
         };
         let played = |style, amount| {
-            let ornaments = improvise_ornaments(&written, &bars, style, amount);
+            let ornaments = improvise::ornaments(&written, &bars, style, amount);
             play_ornaments(written.clone(), &ornaments)
         };
         assert_eq!(improvised(""), played(OrnamentStyle::Folk, 0.5));

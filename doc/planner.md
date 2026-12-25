@@ -510,7 +510,7 @@ with `TrackNote::hand` set. It comes first, as the expression and the
 planner level each hand apart:
 
 ```rust
-let track = improvise_expression(split_hands(track), 0.5);
+let track = improvise::expression(split_hands(track), 0.5);
 let plan = session.plan(&track)?;
 ```
 
@@ -533,7 +533,7 @@ note is already of the lower hand, and where no two notes sound together.
 
 ### Left hand
 
-`improvise_left_hand(track, &bars, figure)` makes up a left hand under a
+`improvise::left_hand(track, &bars, figure)` makes up a left hand under a
 melody that has none, on the piano, the harpsichord, the organ and the harp.
 It takes a track in a melody or a harmony, all of the upper hand, and
 returns it with the notes of a lower hand added at the end of its events:
@@ -541,8 +541,8 @@ returns it with the notes of a lower hand added at the end of its events:
 ```rust
 // 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
 let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
-let track = improvise_left_hand(track, &bars, Figure::Broken);
-let plan = session.plan(&improvise_expression(track, 0.5))?;
+let track = improvise::left_hand(track, &bars, Figure::Broken);
+let plan = session.plan(&improvise::expression(track, 0.5))?;
 ```
 
 `Bars` says where each bar starts, and how many beats it has; in 6/8 two,
@@ -643,14 +643,14 @@ What lies between, a pedal pressed or lifted halfway, is
 
 ### Expression
 
-`improvise_expression(track, strength)` is a step of its own before the
+`improvise::expression(track, strength)` is a step of its own before the
 planner: it takes a track and returns it with an expression a player might
 add unasked, as the gains and, where the instrument has one, the emphases of
 its notes and chords. Nothing else changes, and the planner treats the result
 as any other track, so a caller can look at it, change it or leave it out:
 
 ```rust
-let track = improvise_expression(track, 0.5);
+let track = improvise::expression(track, 0.5);
 let plan = session.plan(&track)?;
 ```
 
@@ -725,14 +725,14 @@ times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 
 `play_ornaments(track, &ornaments)` plays ornaments on notes of a melody or a
 harmony, each given with its event's place in the track.
-`improvise_ornaments(&track, &bars, style, amount)` returns such a list of its
-own for the melody, which a caller can also change or print as signs:
+`improvise::ornaments(&track, &bars, style, amount)` returns such a list of its
+own, which a caller can also change or print as signs:
 
 ```rust
-let rubato = improvise_rubato(&track, 0.5);
+let rubato = improvise::rubato(&track, 0.5);
 let style = OrnamentStyle::usual(&track.instrument);
-let ornaments = improvise_ornaments(&track, &bars, style, 0.5);
-let track = play_ornaments(improvise_expression(track, 0.5), &ornaments);
+let ornaments = improvise::ornaments(&track, &bars, style, 0.5);
+let track = play_ornaments(improvise::expression(track, 0.5), &ornaments);
 let plan = session.plan(&rubato.apply(track))?;
 ```
 
@@ -769,7 +769,7 @@ the tune leaves out its fifths decide. A cut on a note that the melody steps
 down to takes the next higher instead, as the note above has just sounded. An
 ornament that finds its note too short leaves it as it is.
 
-`improvise_ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
+`improvise::ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row, each drawn from the track's seed, the note's start and its pitch, so a
 repeat of a tune is ornamented a little differently.
 
@@ -780,7 +780,13 @@ repeat of a tune is ornamented a little differently.
   dotted note on a beat with a step down after it. Fitted to half of the
   composers and tried on the others, it ranks a note with a trill above one
   without in 83 of 100 pairs. At an amount of 0.5 the odds are 4.5 times those
-  of the scores, which count the notes of every part: by judgement.
+  of the scores, which count the notes of every part: by judgement. A left hand
+  gets some too where it has a line of its own, one note at a time and at least
+  one move in five a step, as `Figure::MovingBass`: at 0.34 times the odds. In
+  the keyboard pieces of the same scores the notes below G3 have 93 ornaments
+  and would have 272 if they had them as often as the notes from E4 on of the
+  same lengths. Chords, whole or broken, get none, and both hands never have
+  one at once.
 - **`Folk`**, cuts, strikes and rolls, the style of the folk harp. At 0.5 a dance
   tune has about as many as Irish flute players add, by counts published on the
   recordings of ITM-Flute-99: in 79 of them, of 15 310 notes, 15 % were cut and
@@ -795,14 +801,14 @@ repeat of a tune is ornamented a little differently.
 
 ### Rubato
 
-`improvise_rubato(&track, style)` is the timing that goes with it, with a
+`improvise::rubato(&track, style)` is the timing that goes with it, with a
 strength of its own, so that either can be had without the other. It returns
 a `Rubato`, a map from written to played times: made from one track, applied
 to every track that shares its beat.
 
 ```rust
-let rubato = improvise_rubato(&piano, 0.5);
-let piano = rubato.apply(improvise_expression(piano, 0.5));
+let rubato = improvise::rubato(&piano, 0.5);
+let piano = rubato.apply(improvise::expression(piano, 0.5));
 let claves = rubato.apply(claves);
 let cursor = rubato.at(time);
 ```
@@ -838,7 +844,7 @@ by judgement.
 let style = RubatoStyle::new(0.5)
     .slow_ending(false)
     .melody_lead(Micros(20_000));
-let rubato = improvise_rubato(&piano, style);
+let rubato = improvise::rubato(&piano, style);
 ```
 
 - `slow_ending(false)` is for a part of a piece or one that is repeated: it

@@ -3,14 +3,17 @@
 
 use std::ffi::{c_char, c_int};
 
-use chiff::{Micros, Rubato, improvise_rubato};
+use chiff::{
+    Micros,
+    improvise::{self, Rubato},
+};
 
 use crate::plans::{ChiffErrorPlace, UNKNOWN, text, unread};
 use crate::request::track::{parse_rubato_style, parse_track};
 use crate::timeline::make;
 use crate::{CHIFF_ERROR_BAD_JSON, Failure};
 
-/// Where time is stretched: `chiff::Rubato`.
+/// Where time is stretched: `chiff::improvise::Rubato`.
 pub struct ChiffRubato(pub(crate) Rubato);
 
 const _: () = {
@@ -42,7 +45,7 @@ pub unsafe extern "C" fn chiff_rubato_new(
                 .map_err(|e| Failure(CHIFF_ERROR_BAD_JSON, format!("style: {e}")))?;
             let track =
                 parse_track(text(json, "json")?).map_err(|e| unread(Some(0), &e, &mut wrong))?;
-            Ok(ChiffRubato(improvise_rubato(&track, style)))
+            Ok(ChiffRubato(improvise::rubato(&track, style)))
         })
     };
     if !place.is_null() {
@@ -82,7 +85,7 @@ mod tests {
     use std::ffi::CString;
     use std::ptr;
 
-    use chiff::{Part, RubatoStyle, Session, Timeline};
+    use chiff::{Part, Session, Timeline, improvise::RubatoStyle};
 
     use super::*;
     use crate::plans::{ChiffSession, chiff_session_free, chiff_session_new};
@@ -124,7 +127,7 @@ mod tests {
         let style = RubatoStyle::new(0.8)
             .slow_ending(false)
             .melody_lead(Micros(5_000));
-        let want = improvise_rubato(&tracks[0], style);
+        let want = improvise::rubato(&tracks[0], style);
         let (code, rubato, place) = new(
             MELODY,
             r#"{"strength": 0.8, "slow_ending": false, "melody_lead": 5000}"#,
@@ -185,7 +188,7 @@ mod tests {
     fn has_the_defaults_of_a_style() {
         let (code, rubato, _) = new(MELODY, r#"{"strength": 0.5}"#);
         assert_eq!(code, CHIFF_OK);
-        let want = improvise_rubato(&parse_track(MELODY).ok().unwrap(), 0.5);
+        let want = improvise::rubato(&parse_track(MELODY).ok().unwrap(), 0.5);
         // SAFETY: a live handle, freed once.
         unsafe {
             assert_eq!((*rubato).0, want);

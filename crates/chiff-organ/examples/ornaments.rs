@@ -12,9 +12,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chiff::{
-    Bars, Event, Figure, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd,
-    OrnamentStyle, Part, Pitch, Session, Style, Timeline, Track, TrackNote, improvise_expression,
-    improvise_left_hand, improvise_ornaments, play_ornaments,
+    Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
+    Style, Timeline, Track, TrackNote,
+    improvise::{self, Bars, Figure, OrnamentStyle},
+    play_ornaments,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -126,16 +127,16 @@ fn main() -> Res<()> {
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
-            let track = improvise_left_hand(track, &bars, Figure::usual(instrument));
+            let track = improvise::left_hand(track, &bars, Figure::usual(instrument));
             let style = OrnamentStyle::usual(instrument);
             // A tune for dancing on any instrument.
             let style = match melody.name {
                 "irish-washerwoman" => OrnamentStyle::Folk,
                 _ => style,
             };
-            let expressed = improvise_expression(track.clone(), 0.5);
+            let expressed = improvise::expression(track.clone(), 0.5);
             for (version, amount) in [("plain", 0.0), ("some", 0.5), ("many", 1.0)] {
-                let ornaments = improvise_ornaments(&track, &bars, style, amount);
+                let ornaments = improvise::ornaments(&track, &bars, style, amount);
                 println!("{}-{name}-{version}: {ornaments:?}", melody.name);
                 let plan = session.plan(&play_ornaments(expressed.clone(), &ornaments))?;
                 let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();

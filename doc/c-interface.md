@@ -437,7 +437,7 @@ placement's `release` true on the release of a note
 ([note ends](planner.md#note-ends)); its `pedal` is `Track::pedal`, when
 [the piano's pedal](planner.md#the-pianos-pedal) is down, each from and to.
 `"left_hand": "split"` plans the track as `split_hands` returns it ([hands](planner.md#hands)),
-`{"improvised": ...}` as `improvise_left_hand` does
+`{"improvised": ...}` as `improvise::left_hand` does
 ([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
 last where the last one ends, `beats` and `division` are those of `Bars`, and
 without a `figure` it is the instrument's `Figure::usual`.
@@ -447,13 +447,13 @@ each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a left hand that track is silent.
 `"expression": "improvised"` plans the track, with that left hand, as
-`improvise_expression` returns it at a strength of 0.5, or at the `strength`
+`improvise::expression` returns it at a strength of 0.5, or at the `strength`
 given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
 [rubato](#rubato) of its own.
 `"ornaments"` come after both ([ornaments](planner.md#ornaments)): `{"given": ...}`
 plays each of them, as `play_ornaments` does, on the event at its place, counted
 from 0 as for an error's `event`; `{"improvised": ...}` those that
-`improvise_ornaments` adds, without a `style` in the instrument's
+`improvise::ornaments` adds, without a `style` in the instrument's
 `OrnamentStyle::usual`. One that cannot be played is no error; its note then
 stays as written.
 The `event` of an error counts the events as `split_hands` returns them,
