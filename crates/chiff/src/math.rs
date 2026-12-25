@@ -1,50 +1,6 @@
-//! The libm functions the models call.
+//! What the models need beyond the standard library's functions.
 
 use crate::pitch::{A4_HZ, A4_KEY};
-
-pub(crate) fn sin(x: f64) -> f64 {
-    x.sin()
-}
-
-pub(crate) fn cos(x: f64) -> f64 {
-    x.cos()
-}
-
-pub(crate) fn tan(x: f64) -> f64 {
-    x.tan()
-}
-
-pub(crate) fn asin(x: f64) -> f64 {
-    x.asin()
-}
-
-pub(crate) fn acos(x: f64) -> f64 {
-    x.acos()
-}
-
-pub(crate) fn atan(x: f64) -> f64 {
-    x.atan()
-}
-
-pub(crate) fn atan2(y: f64, x: f64) -> f64 {
-    y.atan2(x)
-}
-
-pub(crate) fn exp(x: f64) -> f64 {
-    x.exp()
-}
-
-pub(crate) fn ln(x: f64) -> f64 {
-    x.ln()
-}
-
-pub(crate) fn pow(x: f64, y: f64) -> f64 {
-    x.powf(y)
-}
-
-pub(crate) fn sqrt(x: f64) -> f64 {
-    x.sqrt()
-}
 
 /// The larger of `a` and `b`, NaN if either is, so that a setting of NaN
 /// is still refused where it is checked.
@@ -61,7 +17,7 @@ pub(crate) fn min(a: f64, b: f64) -> f64 {
 /// `hz` as a MIDI note at A4 = 440 Hz, fractions included: where fitted
 /// curves are read; the inverse of [`crate::pitch::hz_of`].
 pub(crate) fn note_of(hz: f64) -> f64 {
-    f64::from(A4_KEY) + 12.0 * ln(hz / A4_HZ) / core::f64::consts::LN_2
+    f64::from(A4_KEY) + 12.0 * (hz / A4_HZ).ln() / core::f64::consts::LN_2
 }
 
 #[cfg(test)]

@@ -6,7 +6,6 @@ use core::f64::consts::PI;
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-use crate::math;
 use crate::renderer::Scratch;
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::body::Soundboard;
@@ -29,8 +28,8 @@ impl C {
     /// `radius` at `angle`.
     fn polar(radius: f64, angle: f64) -> C {
         C {
-            re: radius * math::cos(angle),
-            im: radius * math::sin(angle),
+            re: radius * angle.cos(),
+            im: radius * angle.sin(),
         }
     }
 
@@ -65,7 +64,7 @@ impl Swing {
     /// `phase` on of `size`, falling by `loss` per s.
     pub(crate) fn new(size: f64, phase: f64, hz: f64, loss: f64, rate: u32) -> Swing {
         let rate = f64::from(rate);
-        let (radius, angle) = (math::exp(-loss / rate), 2.0 * PI * hz / rate);
+        let (radius, angle) = ((-loss / rate).exp(), 2.0 * PI * hz / rate);
         Swing {
             rest: 0.0,
             start: C::polar(size, phase - PI / 2.0),
@@ -77,7 +76,7 @@ impl Swing {
 
     /// How far it swings at sample 0.
     pub(crate) fn size(&self) -> f64 {
-        math::sqrt(self.start.re * self.start.re + self.start.im * self.start.im)
+        (self.start.re * self.start.re + self.start.im * self.start.im).sqrt()
     }
 
     /// The same partial, sample 0 its `n`th.
@@ -129,7 +128,7 @@ impl Swing {
     fn at(&self, n: usize) -> C {
         let n = n as f64;
         self.start
-            .times(C::polar(math::pow(self.radius, n), self.angle * n))
+            .times(C::polar(self.radius.powf(n), self.angle * n))
     }
 }
 
@@ -156,17 +155,15 @@ impl Ringing {
     pub(crate) fn of(strings: &[Modes], rate: u32) -> Ringing {
         let swings = strings.iter().flat_map(|modes| {
             (0..modes.len()).map(move |k| {
-                let (radius, angle) = (
-                    math::sqrt(modes.a2[k]),
-                    2.0 * PI * modes.hz[k] / f64::from(rate),
-                );
+                let (radius, angle) =
+                    (modes.a2[k].sqrt(), 2.0 * PI * modes.hz[k] / f64::from(rate));
                 let force = modes.gain[k] * modes.bridge[k];
                 let pole = C::polar(radius, angle);
                 let to_rest = C {
                     re: 1.0 - pole.re,
                     im: -pole.im,
                 };
-                let turn = C::polar(force / math::sin(angle), angle);
+                let turn = C::polar(force / angle.sin(), angle);
                 Swing {
                     rest: force / (1.0 + modes.a1[k] + modes.a2[k]),
                     start: turn.over(to_rest),
@@ -363,7 +360,7 @@ impl Level {
 /// The factor per sample at `rate` by which a string damped to 1/e in
 /// `seconds` falls; 1 at infinity, a string without a damper.
 pub(crate) fn damping(seconds: f64, rate: u32) -> f64 {
-    math::exp(-1.0 / (seconds * f64::from(rate)))
+    (-1.0 / (seconds * f64::from(rate))).exp()
 }
 
 /// The response of a resonator without zeros to `pole`ⁿ.
@@ -382,9 +379,9 @@ fn response(resonator: Biquad, pole: C) -> C {
 /// What a resonator left alone gives `n` samples after `y2`, `y1` the
 /// sample after that.
 fn ring_down(resonator: Biquad, y1: f64, y2: f64, n: usize) -> f64 {
-    let radius = math::sqrt(resonator.a2);
-    let angle = math::acos(-resonator.a1 / (2.0 * radius));
+    let radius = resonator.a2.sqrt();
+    let angle = (-resonator.a1 / (2.0 * radius)).acos();
     let n = n as f64;
-    let sine = (y1 / radius - y2 * math::cos(angle)) / math::sin(angle);
-    math::pow(radius, n) * (y2 * math::cos(angle * n) + sine * math::sin(angle * n))
+    let sine = (y1 / radius - y2 * angle.cos()) / angle.sin();
+    radius.powf(n) * (y2 * (angle * n).cos() + sine * (angle * n).sin())
 }

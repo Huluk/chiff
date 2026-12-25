@@ -4,8 +4,6 @@
 //! and a Kawai (Versilian Studios), smoothed over the keys. Measured in
 //! `tuning/piano`.
 
-use crate::math;
-
 /// A value for each of [`KEYS`] and [`NUMBERS`].
 pub(super) type Table = [[f64; NUMBERS.len()]; KEYS.len()];
 
@@ -21,8 +19,8 @@ const NUMBERS: [f64; 12] = [
 pub(super) fn at(table: &Table, key: f64, n: f64) -> f64 {
     let (row, down) = place(&KEYS, key);
     let (column, along) = place(&NUMBERS, n);
-    let octaves = |i: usize| math::ln(NUMBERS[i]);
-    let across = (math::ln(n) - octaves(column)) / (octaves(column + 1) - octaves(column));
+    let octaves = |i: usize| NUMBERS[i].ln();
+    let across = (n.ln() - octaves(column)) / (octaves(column + 1) - octaves(column));
     let across = if along == 0.0 { 0.0 } else { across };
     let of = |row: &[f64]| row[column] + (row[column + 1] - row[column]) * across;
     let (above, below) = (of(&table[row]), of(&table[row + 1]));

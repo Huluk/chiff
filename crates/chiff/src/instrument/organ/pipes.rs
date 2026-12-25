@@ -172,7 +172,7 @@ pub(super) fn onset_at(rows: &[ReedOnsetRow], note: f64) -> Onset {
 
 /// The share of a raised cosine's span before it reaches 10 %.
 fn tenth() -> f64 {
-    math::acos(0.8) / PI
+    0.8f64.acos() / PI
 }
 
 /// How partial n (from 0) of a reed rises with `onset`: its group's rise,
@@ -251,23 +251,23 @@ pub(super) fn between_harmonics(
     }
     let rate_hz = f64::from(rate);
     let fall = onset.fall / 1000.0;
-    let count = length.min((fall * math::ln(1000.0) * rate_hz).ceil() as usize);
+    let count = length.min((fall * 1000f64.ln() * rate_hz).ceil() as usize);
     let gains: Vec<f64> = (0..count)
         .map(|i| {
             let at = i as f64;
-            math::min(1.0, first.at(at / rate_hz)) * math::exp(-at / rate_hz / fall)
+            math::min(1.0, first.at(at / rate_hz)) * (-at / rate_hz / fall).exp()
         })
         .collect();
     let mut sound = vec![0.0; count];
     for k in 1..amplitudes.len().min(17) {
         let ratio = k as f64 + 0.5;
-        let amplitude = math::sqrt(amplitudes[k - 1] * amplitudes[k]);
+        let amplitude = (amplitudes[k - 1] * amplitudes[k]).sqrt();
         if ratio * hz >= rate_hz / 2.0 || amplitude == 0.0 {
             continue;
         }
         let turn = 2.0 * PI * ratio * hz / rate_hz;
-        let (along, across) = (math::cos(turn), math::sin(turn));
-        let (mut c, mut s) = (math::cos(ratio * phase), math::sin(ratio * phase));
+        let (along, across) = (turn.cos(), turn.sin());
+        let (mut c, mut s) = ((ratio * phase).cos(), (ratio * phase).sin());
         let scale = amplitude * from_db(level);
         for (value, &gain) in sound.iter_mut().zip(&gains) {
             *value += scale * gain * s;
@@ -379,9 +379,9 @@ pub(super) fn reed_noise(
         let level_at = |seconds: f64| {
             let mut sum = 0.0;
             for &(power, gain) in &sources {
-                sum += power * math::pow(gain.at(seconds), 2.0);
+                sum += power * gain.at(seconds).powf(2.0);
             }
-            math::sqrt(sum)
+            sum.sqrt()
         };
         let mut from = level_at(0.0);
         let mut start = 0;
@@ -470,7 +470,7 @@ pub(super) fn chiff_of(
     seed: i64,
 ) -> Option<Vec<f64>> {
     let rate_hz = f64::from(rate);
-    let window = (PUFF_FALL * math::ln(1000.0) * rate_hz).ceil() as i64;
+    let window = (PUFF_FALL * 1000f64.ln() * rate_hz).ceil() as i64;
     let count = window.min(length);
     let mut total = 0.0;
     for &(power, _) in ranks {
@@ -488,7 +488,7 @@ pub(super) fn chiff_of(
     if noise_rms == 0.0 {
         return None;
     }
-    let gain = from_db(level) * math::sqrt(total) / noise_rms;
+    let gain = from_db(level) * total.sqrt() / noise_rms;
     let (onset, ending) = (0.002 * rate_hz, 0.005 * rate_hz);
     let boosts: Vec<(f64, f64)> = ranks
         .iter()
@@ -498,7 +498,7 @@ pub(super) fn chiff_of(
     let chiff = (0..count)
         .map(|i| {
             let at = i as f64;
-            let fall = math::exp(-at / rate_hz / PUFF_FALL);
+            let fall = (-at / rate_hz / PUFF_FALL).exp();
             let mut power = 0.0;
             for &(share, boost) in &boosts {
                 let swell = 1.0 + boost * fall;
@@ -511,7 +511,7 @@ pub(super) fn chiff_of(
                 } else {
                     1.0
                 });
-            gain * math::sqrt(power) * noise[i] * edge
+            gain * power.sqrt() * noise[i] * edge
         })
         .collect();
     Some(chiff)
@@ -525,8 +525,8 @@ fn boost_for(puff: f64) -> f64 {
         return 0.0;
     }
     const RATIO: f64 = PUFF_FALL / PUFF_SPAN;
-    let once = RATIO * (1.0 - math::exp(-1.0 / RATIO));
-    let twice = RATIO / 2.0 * (1.0 - math::exp(-2.0 / RATIO));
-    let want = math::pow(10.0, puff / 10.0);
-    (-2.0 * once + math::sqrt(4.0 * once * once + 4.0 * twice * (want - 1.0))) / (2.0 * twice)
+    let once = RATIO * (1.0 - (-1.0 / RATIO).exp());
+    let twice = RATIO / 2.0 * (1.0 - (-2.0 / RATIO).exp());
+    let want = 10f64.powf(puff / 10.0);
+    (-2.0 * once + (4.0 * once * once + 4.0 * twice * (want - 1.0)).sqrt()) / (2.0 * twice)
 }

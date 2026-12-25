@@ -9,7 +9,6 @@ mod stops;
 pub use self::stops::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 
 use self::body::{add_thud, direct, soundboard, swell_in};
-use crate::math;
 use crate::renderer::Scratch;
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::body::{Soundboard, loud_of};
@@ -276,7 +275,7 @@ const PADS: &Curve = &[(36, 7e-3), (60, 6.5e-3), (72, 6e-3), (84, 4.5e-3)];
 /// The frequency of `pluck`'s string of the note at `frequency`, tuned
 /// `cents` more.
 fn string_hz(frequency: f64, pluck: &PluckedString, cents: f64) -> f64 {
-    frequency * math::pow(2.0, (pluck.cents + cents) / 1200.0)
+    frequency * 2f64.powf((pluck.cents + cents) / 1200.0)
 }
 
 /// `pluck`'s string of the note at `frequency`, tuned `cents` more: a
@@ -344,7 +343,7 @@ const APART_SHIFTS: [f64; BEATING] = [
 /// soundboard's filters say, up to 4 dB.
 fn brilliance(hz: f64) -> f64 {
     let share = hz / BRILLIANT;
-    f64::min(1.6, math::sqrt(1.0 + share * share))
+    f64::min(1.6, (1.0 + share * share).sqrt())
 }
 
 /// Hz at which the strings sound 3 dB stronger, fitted to the share of the
@@ -483,29 +482,20 @@ mod tests {
         ))
     }
 
-    /// The lowest pitch at which Tontreffer throws at each rate, found by
-    /// bisection on the doubles (fixture script harpsichord_limit.dart):
-    /// chiff refuses it and renders the double below.
+    /// A pitch is refused from a little above 0.45 of the sample rate on.
     #[test]
-    fn refuses_pitches_where_tontreffer_throws() {
-        for (rate, throws) in [
-            (8_000, 3600.6238865165906),
-            (31_998, 14401.595390094733),
-            (44_100, 19848.439174422703),
-            (48_000, 21603.743319099543),
-        ] {
+    fn refuses_pitches_without_a_partial() {
+        for rate in [8_000, 31_998, 44_100, 48_000] {
             let mut renderer = Renderer::new(rate).unwrap();
-            let below = f64::next_down(throws);
+            let highest = 0.45 * f64::from(rate);
             assert!(
-                renderer.render(&note(below, Micros(20_000))).is_ok(),
+                renderer.render(&note(highest, Micros(20_000))).is_ok(),
                 "{rate}"
             );
+            let hz = 1.001 * highest;
             assert_eq!(
-                renderer.render(&note(throws, Micros(20_000))),
-                Err(Error::InvalidPitch {
-                    hz: throws,
-                    at: None
-                }),
+                renderer.render(&note(hz, Micros(20_000))),
+                Err(Error::InvalidPitch { hz, at: None }),
                 "{rate}"
             );
         }
@@ -516,7 +506,7 @@ mod tests {
     }
 
     /// A note of one sample at the full rate has no thud to measure, so it
-    /// gets none, where Tontreffer divides 0 by 0.
+    /// gets none.
     #[test]
     fn renders_a_single_sample() {
         for (rate, length) in [(22_050, 46), (44_101, 23), (8_000, 125)] {

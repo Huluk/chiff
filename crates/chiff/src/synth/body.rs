@@ -3,7 +3,6 @@
 
 use core::f64::consts::PI;
 
-use crate::math;
 use crate::random::{seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::filters::{
@@ -238,7 +237,7 @@ impl Soundboard {
             re += r_re;
             im += r_im;
         }
-        math::sqrt(re * re + im * im)
+        (re * re + im * im).sqrt()
     }
 
     /// Halves in dB how far the resonances raise or lower the partials of
@@ -249,7 +248,7 @@ impl Soundboard {
         let rate = f64::from(self.sample_rate);
         for k in 0..modes.len() {
             if modes.hz[k] < HIGHEST_PARTIAL * rate {
-                modes.bridge[k] /= math::sqrt(self.resonance_at(modes.hz[k]));
+                modes.bridge[k] /= self.resonance_at(modes.hz[k]).sqrt();
             }
         }
     }
@@ -260,7 +259,7 @@ impl Soundboard {
     pub(crate) fn even_fundamental(&self, modes: &mut Modes) {
         self.even(modes);
         if let Some(&hz) = modes.hz.first() {
-            modes.bridge[0] /= math::sqrt(self.resonance_at(hz));
+            modes.bridge[0] /= self.resonance_at(hz).sqrt();
         }
     }
 
@@ -309,7 +308,7 @@ pub(crate) fn swell_in(sound: &mut [f64], rate: u32, time: Micros, from: f64, ab
         None => vec![0.0; length],
     };
     for (i, value) in sound[..length].iter_mut().enumerate() {
-        let rise = 0.5 - 0.5 * math::cos(PI * i as f64 / length as f64);
+        let rise = 0.5 - 0.5 * (PI * i as f64 / length as f64).cos();
         *value = high[i] + (*value - high[i]) * (from + (1.0 - from) * rise);
     }
 }
@@ -379,7 +378,7 @@ impl Burst {
         let mut noise = white_noise(length, seed_for(seed_of(frequency), seed as i64));
         for (i, value) in noise.iter_mut().enumerate() {
             let i = i as f64;
-            *value *= math::exp(-i / (time * sample_rate)) * if i < rise { i / rise } else { 1.0 };
+            *value *= (-i / (time * sample_rate)).exp() * if i < rise { i / rise } else { 1.0 };
         }
         let dull = butterworth(self.highest, rate, false);
         filter_all_in_place(

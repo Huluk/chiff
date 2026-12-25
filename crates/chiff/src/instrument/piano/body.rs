@@ -27,7 +27,7 @@ pub(super) fn soundboard(sample_rate: u32) -> Soundboard {
 /// in the soundboard is heard with it.
 pub(super) fn swell(sound: &mut [f64], frequency: f64, emphasis: f64, at_once: f64, rate: u32) {
     let time = duration_at(SWELLS, frequency);
-    let time = Micros((time.0 as f64 * math::pow(2.0, -SOONER * emphasis)).round() as i64);
+    let time = Micros((time.0 as f64 * 2f64.powf(-SOONER * emphasis)).round() as i64);
     let hard = at_once * math::max(emphasis, 0.0);
     let from = SWELL_FROM + (HARD_FROM - SWELL_FROM) * hard;
     if hard == 0.0 {
@@ -100,7 +100,7 @@ pub(super) fn hit(board: &Soundboard, contact: f64, rate: u32) -> Vec<f64> {
     let mut sound = board.radiate(&push);
     let fade = HIT_FADE * f64::from(rate) / 1000.0;
     for (i, (value, push)) in sound.iter_mut().zip(push).enumerate() {
-        *value = (*value - push) * math::exp(-(i as f64) / fade);
+        *value = (*value - push) * (-(i as f64) / fade).exp();
     }
     sound
 }
@@ -119,8 +119,8 @@ const HIT_LENGTH: f64 = 300.0;
 /// `hz`) s.
 fn all_pass(hz: f64, q: f64, sample_rate: u32) -> Biquad {
     let w = 2.0 * PI * hz / f64::from(sample_rate);
-    let alpha = math::sin(w) / (2.0 * q);
-    let (cos, a0) = (math::cos(w), 1.0 + alpha);
+    let alpha = w.sin() / (2.0 * q);
+    let (cos, a0) = (w.cos(), 1.0 + alpha);
     Biquad {
         b0: (1.0 - alpha) / a0,
         b1: -2.0 * cos / a0,

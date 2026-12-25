@@ -107,7 +107,7 @@ pub(crate) fn lufs(mean_square: f64) -> f64 {
 
 /// The mean square of a K-weighted signal of `lufs`.
 pub(crate) fn mean_square_of(lufs: f64) -> f64 {
-    math::pow(10.0, (lufs + 0.691) / 10.0)
+    10f64.powf((lufs + 0.691) / 10.0)
 }
 
 /// [`loudest_of`] of `x`, already weighted.
@@ -226,11 +226,11 @@ impl Meter {
 fn k_weighting(rate: u32) -> [Biquad; 2] {
     use core::f64::consts::{FRAC_1_SQRT_2, PI};
     let rate = f64::from(rate);
-    let a = math::pow(10.0, 4.0 / 40.0);
+    let a = 10f64.powf(4.0 / 40.0);
     let w = 2.0 * PI * 1500.0 / rate;
-    let alpha = math::sin(w) / (2.0 * FRAC_1_SQRT_2);
-    let cos = math::cos(w);
-    let root = 2.0 * math::sqrt(a) * alpha;
+    let alpha = w.sin() / (2.0 * FRAC_1_SQRT_2);
+    let cos = w.cos();
+    let root = 2.0 * a.sqrt() * alpha;
     let a0 = (a + 1.0) - (a - 1.0) * cos + root;
     let shelf = Biquad {
         b0: a * ((a + 1.0) + (a - 1.0) * cos + root) / a0,
@@ -240,8 +240,8 @@ fn k_weighting(rate: u32) -> [Biquad; 2] {
         a2: ((a + 1.0) - (a - 1.0) * cos - root) / a0,
     };
     let v = 2.0 * PI * 38.0 / rate;
-    let beta = math::sin(v) / (2.0 * 0.5);
-    let c = math::cos(v);
+    let beta = v.sin() / (2.0 * 0.5);
+    let c = v.cos();
     let b0 = 1.0 + beta;
     let high_pass = Biquad {
         b0: (1.0 + c) / 2.0 / b0,

@@ -36,7 +36,7 @@ pub(super) fn pitch_curve(
     let jitter = (jitter_cents != 0.0)
         .then(|| smooth_noise(length, sample_rate, seed_for(-2, tone.seed), frequency));
     let notes = frequencies_at(frequency, tone.steps, length, sample_rate);
-    let fading = math::exp(-1.0 / (0.03 * rate));
+    let fading = (-1.0 / (0.03 * rate)).exp();
     let mut puff = tone.jitter_puff;
     let gliding = tone
         .approach
@@ -57,7 +57,7 @@ pub(super) fn pitch_curve(
             {
                 cents += approach.cents * (1.0 - rise(i as f64 / gliding as f64));
             }
-            notes[i] / frequency * math::exp(cents * LN2_PER_CENT) - 1.0
+            notes[i] / frequency * (cents * LN2_PER_CENT).exp() - 1.0
         })
         .collect()
 }

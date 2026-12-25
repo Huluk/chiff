@@ -457,7 +457,7 @@ pub(crate) fn tongued_share(
     if wanted <= shares[0] {
         return shares[0];
     }
-    let off = |share: f64| math::ln(wanted / share).abs();
+    let off = |share: f64| (wanted / share).ln().abs();
     for &share in shares {
         if off(share) < off(nearest) {
             nearest = share;

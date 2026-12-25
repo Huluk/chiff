@@ -1,7 +1,5 @@
 //! Pitches as keys: MIDI notes on the A4 = 440 Hz scale.
 
-use crate::math;
-
 /// The pitch of A4 in Hz.
 pub(crate) const A4_HZ: f64 = 440.0;
 
@@ -20,7 +18,7 @@ impl Key {
 
     /// The key's pitch in Hz with A4 at `a4` Hz.
     pub(crate) fn hz_at(self, a4: f64) -> f64 {
-        a4 * math::pow(2.0, (f64::from(self.0) - f64::from(A4_KEY)) / 12.0)
+        a4 * 2f64.powf((f64::from(self.0) - f64::from(A4_KEY)) / 12.0)
     }
 
     /// The key's pitch in Hz at A4 = 440 Hz.
@@ -59,14 +57,15 @@ keys! {
 }
 
 /// The pitch in Hz of the MIDI `note`, fractions included, at A4 =
-/// 440 Hz: the inverse of [`math::note_of`].
+/// 440 Hz: the inverse of [`crate::math::note_of`].
 pub(crate) fn hz_of(note: f64) -> f64 {
-    A4_HZ * math::pow(2.0, (note - f64::from(A4_KEY)) / 12.0)
+    A4_HZ * 2f64.powf((note - f64::from(A4_KEY)) / 12.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::math::note_of;
 
     #[test]
     fn names_every_midi_note() {
@@ -76,6 +75,6 @@ mod tests {
         assert_eq!(Key::As7.midi(), 106);
         assert_eq!(Key::G9.midi(), 127);
         assert_eq!((Key::A4.hz(), Key::A3.hz_at(442.0)), (440.0, 221.0));
-        assert!((hz_of(math::note_of(261.63)) - 261.63).abs() < 1e-12);
+        assert!((hz_of(note_of(261.63)) - 261.63).abs() < 1e-12);
     }
 }

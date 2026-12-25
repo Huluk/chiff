@@ -14,7 +14,6 @@
 use std::collections::BTreeSet;
 
 use crate::instrument::{Capability, InstrumentKind};
-use crate::math;
 use crate::plan::accent;
 use crate::plan::harmony::{CHORD_SPREAD, PHRASE_GAP};
 use crate::plan::rules::{as_timed, key_of, sound_seed};
@@ -521,8 +520,7 @@ fn express(track: &Track, strength: f64) -> Option<Track> {
     // Of a voice the planner reads no weight.
     let accent = |weight: Option<f64>| match weight {
         Some(weight) if kind != InstrumentKind::Voice && (0.0..=1.0).contains(&weight) => {
-            strength * ACCENTS_TAKEN_BACK * 20.0 / math::ln(10.0)
-                * math::ln(accent::gain(kind, weight))
+            strength * ACCENTS_TAKEN_BACK * 20.0 / 10f64.ln() * accent::gain(kind, weight).ln()
         }
         _ => 0.0,
     };
