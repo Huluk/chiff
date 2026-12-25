@@ -74,6 +74,9 @@ pub(crate) fn render_rate(sample_rate: u32) -> u32 {
 /// Taps on each side of [`double_rate`]'s half-band filter.
 pub(crate) const TAPS: usize = 16;
 
+/// Samples computed side by side.
+const LANES: usize = 8;
+
 /// `values` at twice their rate: every other sample kept, those between
 /// interpolated by a half-band filter, a sinc with [`TAPS`] on each side
 /// under a Blackman window.
@@ -87,31 +90,23 @@ pub(crate) fn double_rate(values: &[f64]) -> Vec<f64> {
         *weight = sign / (PI * t) * window;
     }
     let sum = 2.0 * weights[1..].iter().fold(weights[0], |a, &b| a + b);
-    let at = |i: isize| {
-        usize::try_from(i)
-            .ok()
-            .and_then(|i| values.get(i))
-            .copied()
-            .unwrap_or(0.0)
-    };
+    // Silence around them, for the taps that reach out of them.
+    let mut padded = vec![0.0; values.len() + 2 * TAPS + LANES];
+    padded[TAPS..TAPS + values.len()].copy_from_slice(values);
     let mut out = vec![0.0; 2 * values.len()];
-    let inner = (TAPS - 1)..values.len().saturating_sub(TAPS);
-    for (n, &value) in values.iter().enumerate() {
-        out[2 * n] = value;
-        let mut y = 0.0;
-        if inner.contains(&n) {
-            let (before, after) = (&values[n + 1 - TAPS..=n], &values[n + 1..n + 1 + TAPS]);
-            for (k, &weight) in weights.iter().enumerate() {
-                y += weight * (before[TAPS - 1 - k] + after[k]);
-            }
-        } else {
-            let at_n = n as isize;
-            for (k, &weight) in weights.iter().enumerate() {
-                let k = k as isize;
-                y += weight * (at(at_n - k) + at(at_n + 1 + k));
+    for (block, out) in out.chunks_mut(2 * LANES).enumerate() {
+        let first = TAPS + block * LANES;
+        let mut between = [0.0; LANES];
+        for (k, &weight) in weights.iter().enumerate() {
+            let before = &padded[first - k..first - k + LANES];
+            let after = &padded[first + 1 + k..first + 1 + k + LANES];
+            for i in 0..LANES {
+                between[i] += weight * (before[i] + after[i]);
             }
         }
-        out[2 * n + 1] = y / sum;
+        for (i, pair) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+            *pair = [padded[first + i], between[i] / sum];
+        }
     }
     out
 }

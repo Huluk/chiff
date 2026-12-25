@@ -57,9 +57,31 @@ pub(super) fn pitch_curve(
             {
                 cents += approach.cents * (1.0 - rise(i as f64 / gliding as f64));
             }
-            notes[i] / frequency * (cents * LN2_PER_CENT).exp() - 1.0
+            notes[i] / frequency * exp_near_0(cents * LN2_PER_CENT) - 1.0
         })
         .collect()
+}
+
+/// e to the `x`, to within 1e-15: by its series where `x` is small, as it is
+/// within a semitone.
+fn exp_near_0(x: f64) -> f64 {
+    if x.abs() > 0.06 {
+        return x.exp();
+    }
+    const INVERSE: [f64; 10] = {
+        let mut inverse = [0.0; 10];
+        let mut k = 1;
+        while k < 10 {
+            inverse[k] = 1.0 / k as f64;
+            k += 1;
+        }
+        inverse
+    };
+    let mut sum = 1.0;
+    for k in (1..10).rev() {
+        sum = 1.0 + x * sum * INVERSE[k];
+    }
+    sum
 }
 
 /// `drift` less its mean over a single note's first 0.8 s, or over the

@@ -12,7 +12,7 @@ use crate::signal::from_db;
 use crate::sound::{Chord, Direction, pitch_order};
 use crate::synth::curve::{Curve, duration_at};
 use crate::synth::let_go::Level;
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::plucked::{
     FingerPluck, PluckedModel, PluckedNote, keeps_a_partial, plucked_let_go, plucked_level,
@@ -168,7 +168,8 @@ fn render(
 ) -> usize {
     let start = out.len();
     synthesize_plucked(strings, rate, kind.strings, length, out);
-    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
+    let last = strings.iter().map(|s| s.start).max().unwrap_or(Micros(0));
+    with_dying_loudness(&mut out[start..], last, rate, &mut scratch.values);
     out.len() - start
 }
 

@@ -322,6 +322,8 @@ stayed as far off as it had drifted over its first 0.8 s. Revision 6 draws
 some personas otherwise, about three in ten, mostly in one trait. Revision 7
 has another random generator: each seed's take is another, and each persona
 is somebody else ([personas](#what-a-seed-promises)).
+Revision 9 is computed faster: its level is worked out from its harmonics,
+no longer measured, and it sounds the same; the personas stayed who they were.
 
 ## Fitted to
 

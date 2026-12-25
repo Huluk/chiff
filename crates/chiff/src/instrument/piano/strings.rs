@@ -9,7 +9,7 @@ use crate::random::{Random, seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::body::{Burst, Soundboard};
 use crate::synth::curve::{Curve, curve_at};
-use crate::synth::let_go::{Ringing, Start, Swing, damping};
+use crate::synth::let_go::{INAUDIBLE as LOST, Ringing, Start, Swing, damping, size_of};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise};
 use crate::time::{Micros, samples_for};
@@ -239,7 +239,7 @@ impl Struck {
         let damped = at.div_ceil(times) + TAPS;
         let until = (at + count).div_ceil(times) + TAPS;
         let from = (at / times).saturating_sub(samples_for(BEFORE, self.rate) as usize);
-        let settled = self.strings.iter().map(|s| s.rise).max().unwrap_or(0);
+        let settled = self.settled();
         let gains = start.unwrap_or_else(|| self.held(self.loud(), usize::MAX).1);
         let (from, mut sound) = if from < settled {
             (0, self.held(until, damped).0)
@@ -264,7 +264,15 @@ impl Struck {
     /// `count` samples of the note, damped from sample `damped` on, and what
     /// its knock and its hit are levelled by.
     fn held(&self, count: usize, damped: usize) -> (Vec<f64>, Start) {
-        let mut sound = self.board.radiate(&self.force(count, damped));
+        let settled = self.settled();
+        let mut sound = if settled > count.min(damped) {
+            self.board.radiate(&self.force(count, damped))
+        } else {
+            let start = self.force(settled, usize::MAX);
+            let strings = self.free(settled);
+            self.board
+                .radiate_ringing(&start, &strings, count, damped.min(count))
+        };
         diffuse(&mut sound, self.hz, self.rate);
         swell(
             &mut sound,
@@ -344,27 +352,37 @@ impl Struck {
     /// The sound from sample `from` to `until`, the strings, free since
     /// `settled`, damped from `damped` on: found without rendering up to it.
     fn ringing_on(&self, settled: usize, from: usize, until: usize, damped: usize) -> Vec<f64> {
-        let states = self.board.states_after(&self.force(settled, usize::MAX));
-        let strings = self.strings.iter().map(|s| {
+        let force = self.force(settled, usize::MAX);
+        let states = self.board.drive(&force, &mut vec![0.0; settled]);
+        let span = from - settled..until - settled;
+        self.board
+            .radiate_from(&states, &self.free(settled), span, damped - settled)
+    }
+
+    /// The first sample from which all strings ring freely.
+    fn settled(&self) -> usize {
+        self.strings.iter().map(|s| s.rise).max().unwrap_or(0)
+    }
+
+    /// The strings ringing freely from sample `settled` on, and how each is
+    /// damped.
+    fn free(&self, settled: usize) -> Vec<(Ringing, f64)> {
+        let free = self.strings.iter().map(|s| {
             let swings = s.swings.iter().map(|swing| swing.later(settled));
-            (swings.collect(), s.damping)
+            (Ringing::free(swings.collect(), s.inaudible()), s.damping)
         });
-        Ringing::on(
-            &self.board,
-            states,
-            strings,
-            from - settled..until - settled,
-            damped - settled,
-        )
+        free.collect()
     }
 }
 
 impl Strings {
+    fn inaudible(&self) -> f64 {
+        LOST * size_of(&self.swings)
+    }
+
     /// Their force on the bridge, damped from sample `damped` on.
     fn pull(&self, force: &mut [f64], damped: usize) {
-        let whole = self.swings.iter().map(|s| s.size() * s.size()).sum::<f64>();
-        let inaudible = 1e-6 * whole.sqrt();
-        Swing::add_all(&self.swings, force, damped, self.damping, inaudible);
+        Swing::add_all(&self.swings, force, damped, self.damping, self.inaudible());
         for (i, value) in force.iter_mut().take(self.rise).enumerate() {
             *value *= rise(i as f64 / self.rise as f64);
         }
