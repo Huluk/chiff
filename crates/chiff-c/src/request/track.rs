@@ -7,12 +7,13 @@
 use chiff::{
     Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Ornament, Pitch, Session, Style,
     Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
-    improvise::{self, Bars, Figure, OrnamentStyle, RubatoStyle},
+    improvise::{self, Bars, OrnamentStyle, RubatoStyle},
     play_ornaments, split_hands,
 };
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 
+use super::score::ScoredJson;
 use super::{
     AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
     StrengthJson, narrow,
@@ -108,7 +109,7 @@ pub(crate) struct TrackJson {
     ornaments: OrnamentsJson,
 }
 
-/// Whether [`split_hands`] finds or [`improvise::left_hand`] makes up the
+/// Whether [`split_hands`] finds or [`chiff_score::left_hand`] makes up the
 /// left hand of the track as it is read, before its expression.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -116,36 +117,11 @@ enum LeftHandJson {
     #[default]
     AsWritten,
     Split,
-    Improvised(ImprovisedJson),
+    Improvised(ScoredJson),
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ImprovisedJson {
-    bars: Vec<i64>,
-    beats: u8,
-    #[serde(default = "division")]
-    division: u8,
-    #[serde(default)]
-    figure: Option<FigureJson>,
-    /// Whether the melody is left out.
-    #[serde(default)]
-    alone: bool,
-}
-
-fn division() -> u8 {
+pub(super) fn division() -> u8 {
     2
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum FigureJson {
-    Broken,
-    BassAndChords,
-    Held,
-    Hymn,
-    MovingBass,
-    OpenFifths,
 }
 
 /// Whether [`improvise::expression`] shapes the track as it is read.
@@ -466,7 +442,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         Some(at) => track.fade_out_at(Micros(at)),
         None => track,
     };
-    let alone = matches!(&json.left_hand, LeftHandJson::Improvised(json) if json.alone);
+    let alone = matches!(&json.left_hand, LeftHandJson::Improvised(json) if json.is_alone());
     let track = match json.left_hand {
         LeftHandJson::AsWritten => track,
         LeftHandJson::Split => split_hands(track),
@@ -482,23 +458,6 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         track.events.retain(is_lower);
     }
     Ok(track)
-}
-
-impl ImprovisedJson {
-    fn play_under(self, track: Track) -> Track {
-        let starts = self.bars.into_iter().map(Micros).collect();
-        let bars = Bars::new(starts, self.beats).division(self.division);
-        let figure = match self.figure {
-            None => Figure::usual(&track.instrument),
-            Some(FigureJson::Broken) => Figure::Broken,
-            Some(FigureJson::BassAndChords) => Figure::BassAndChords,
-            Some(FigureJson::Held) => Figure::Held,
-            Some(FigureJson::Hymn) => Figure::Hymn,
-            Some(FigureJson::MovingBass) => Figure::MovingBass,
-            Some(FigureJson::OpenFifths) => Figure::OpenFifths,
-        };
-        improvise::left_hand(track, &bars, figure)
-    }
 }
 
 impl OrnamentsJson {
@@ -611,6 +570,7 @@ mod tests {
         Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Phone, Piano, PlainTone, Singer,
         Spread, Voice, Vowel,
     };
+    use chiff_score::{Figure, Harmony, left_hand};
 
     fn read(json: &str) -> Track {
         parse_track(json).unwrap_or_else(|e| panic!("{json}: {e}"))
@@ -657,7 +617,7 @@ mod tests {
         }
     }
 
-    /// The track as [`split_hands`] or [`improvise::left_hand`] returns it,
+    /// The track as [`split_hands`] or [`chiff_score::left_hand`] returns it,
     /// before its expression.
     #[test]
     fn finds_or_makes_up_a_left_hand_where_asked() {
@@ -679,7 +639,8 @@ mod tests {
             improvise::expression(split, 0.5)
         );
         let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 3);
-        let under = |bars: &Bars, figure| improvise::left_hand(written.clone(), bars, figure);
+        let under =
+            |bars: &Bars, figure| left_hand(written.clone(), bars, figure, &Harmony::default());
         let improvised = |more: &str| {
             let bars = r#""bars": [0, 2000000], "beats": 3"#;
             read(&format!(

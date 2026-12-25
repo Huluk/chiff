@@ -1,7 +1,7 @@
 //! Renders melodies plain and with ornaments made up for them, over a left
 //! hand and with an improvised expression, for listening.
 //!
-//! cargo run --release -p chiff-organ --example ornaments -- DIR
+//! cargo run --release -p chiff-score --example ornaments -- DIR
 //!
 //! Writes MELODY-INSTRUMENT-VERSION.wav (48 kHz, 32-bit float, mono) into
 //! DIR: `plain`, `some` (an amount of 0.5) and `many` (1), and prints the
@@ -14,9 +14,10 @@ use std::sync::Arc;
 use chiff::{
     Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
     Style, Timeline, Track, TrackNote,
-    improvise::{self, Bars, Figure, OrnamentStyle},
+    improvise::{self, Bars, OrnamentStyle},
     play_ornaments,
 };
+use chiff_score::{Figure, Harmony, left_hand};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -127,7 +128,7 @@ fn main() -> Res<()> {
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
-            let track = improvise::left_hand(track, &bars, Figure::usual(instrument));
+            let track = left_hand(track, &bars, Figure::usual(instrument), &Harmony::default());
             let style = OrnamentStyle::usual(instrument);
             // A tune for dancing on any instrument.
             let style = match melody.name {

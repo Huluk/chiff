@@ -6,7 +6,7 @@ described in [doc/c-interface.md](../../doc/c-interface.md).
 
 ## Licence
 
-MIT (see `LICENSE-MIT`). The libraries link chiff and the crates
+MIT (see `LICENSE-MIT`). The libraries link chiff, chiff-score and the crates
 below, so binary distributions must carry their notices:
 
 - serde, serde_core, serde_json, itoa (MIT or Apache-2.0), memchr

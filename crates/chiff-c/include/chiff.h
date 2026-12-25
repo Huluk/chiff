@@ -430,6 +430,27 @@ uint32_t chiff_mixer_sample_rate(const ChiffMixer *mixer);
 /* Frees a mixer; nothing for NULL. Not in an audio callback. */
 void chiff_mixer_free(ChiffMixer *mixer);
 
+/*
+ * The score (doc/c-interface.md, "The score"): notes written for a track, to
+ * add to one. They need nothing of the above: no session, plan or sound.
+ */
+
+/*
+ * Writes a left hand under the melody of the track json describes (as
+ * chiff_plan takes it), in the bars, the figure, the key and the chords
+ * left_hand gives, JSON too, and puts its notes into out: a JSON array of
+ * events as a track has them, NUL-terminated UTF-8, in order of start, then
+ * of pitch; [] where there is none to write. The melody is not among them.
+ * Pass out to chiff_score_free once done. On failure out, where not NULL,
+ * holds NULL, and *place, where not NULL, tells where the error lies in the
+ * track, its track 0; on success place holds SIZE_MAX twice.
+ */
+int chiff_score_left_hand(const char *json, const char *left_hand, char **out,
+                          ChiffErrorPlace *place);
+
+/* Frees what a chiff_score_ function put into its out; nothing for NULL. */
+void chiff_score_free(char *notes);
+
 #ifdef __cplusplus
 }
 #endif

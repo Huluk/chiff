@@ -54,6 +54,7 @@ version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-organ",
+ "chiff-score",
  "serde",
  "serde_json",
 ]
@@ -71,6 +72,15 @@ name = "chiff-organ"
 version = "0.1.0"
 dependencies = [
  "chiff",
+ "hound",
+]
+
+[[package]]
+name = "chiff-score"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-organ",
  "hound",
 ]
 

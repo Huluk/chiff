@@ -55,9 +55,8 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 /// short for it, nor one right after another with one.
 ///
 /// They go on the melody and, in [`OrnamentStyle::Classical`], fewer on a
-/// left hand of a harmony that has a line of its own, such as
-/// [`Figure::MovingBass`](super::Figure::MovingBass): one note at a time, often
-/// by step. Chords, whole or broken, get none, and neither does a note under
+/// left hand of a harmony that has a line of its own, such as a moving bass of
+/// the package `chiff-score`: one note at a time, often by step. Chords, whole or broken, get none, and neither does a note under
 /// one of the melody that has one.
 ///
 /// Each is drawn by how well it suits its place, from the track's
@@ -389,7 +388,7 @@ fn folk(place: &Place, length: Micros, amount: f64) -> [(Ornament, f64); 3] {
 mod tests {
     use super::*;
     use crate::Session;
-    use crate::improvise::{Figure, expression, left_hand, rubato};
+    use crate::improvise::{expression, rubato};
     use crate::instrument::{Clarinet, Flute, Harpsichord, InstrumentKind, Organ, Piano, Voice};
     use crate::plan::ornaments::play_ornaments;
     use crate::plan::ornaments::tests::{harp, jig, melody};
@@ -547,77 +546,6 @@ mod tests {
         for track in [early, single, chord, slow, broken] {
             none(&track, &good, 1.0);
             assert_eq!(play_ornaments(track.clone(), &asked).events, track.events);
-        }
-    }
-
-    /// A left hand with a line of its own gets some, chords and a folk style
-    /// none, and the melody keeps those it has alone.
-    #[test]
-    fn ornaments_a_line_of_the_left_hand() {
-        let tune = [
-            (67, 2),
-            (72, 2),
-            (74, 3),
-            (72, 1),
-            (71, 2),
-            (67, 2),
-            (69, 2),
-            (74, 2),
-            (76, 4),
-            (74, 2),
-            (72, 2),
-            (71, 3),
-            (69, 1),
-            (67, 4),
-            (72, 8),
-        ];
-        let square = Bars::new((0..=5).map(|i| Micros(i * 2_400_000)).collect(), 4);
-        let compound = Bars::new((0..=8).map(|i| Micros(i * 1_800_000)).collect(), 2).division(3);
-        for instrument in [
-            Instrument::Harpsichord(Harpsichord::default()),
-            Instrument::Organ(Organ::default()),
-        ] {
-            for (tune, bars) in [(&tune[..], &square), (&jig(), &compound)] {
-                let alone = melody(instrument.clone(), 300_000, tune);
-                for figure in [
-                    Figure::Broken,
-                    Figure::BassAndChords,
-                    Figure::Held,
-                    Figure::Hymn,
-                    Figure::MovingBass,
-                    Figure::OpenFifths,
-                ] {
-                    let both = left_hand(alone.clone(), bars, figure);
-                    let led = Melody::of(&both).unwrap().led().unwrap();
-                    let line = lower_line(&both, &led).len();
-                    assert_eq!(line > 0, figure == Figure::MovingBass, "{figure:?} {line}");
-                }
-                let both = left_hand(alone.clone(), bars, Figure::MovingBass);
-                let (mut upper, mut lower) = (0, 0);
-                for seed in 0..50 {
-                    let (alone, both) = (alone.clone().seed(seed), both.clone().seed(seed));
-                    let classical = OrnamentStyle::Classical;
-                    let chosen = ornaments(&both, bars, classical, 1.0);
-                    let (high, low): (Vec<_>, Vec<_>) =
-                        chosen.iter().partition(|(at, _)| *at < tune.len());
-                    assert_eq!(high, ornaments(&alone, bars, classical, 1.0));
-                    let note = |at: usize| match &both.events[at] {
-                        Event::Note(note) => note,
-                        other => panic!("{other:?}"),
-                    };
-                    for (at, _) in &low {
-                        assert!(high.iter().all(|(on, _)| !overlap(note(*at), note(*on))));
-                    }
-                    let sounds =
-                        |pair: &[(usize, Ornament)]| note(pair[0].0).start <= note(pair[1].0).start;
-                    assert!(chosen.windows(2).all(sounds));
-                    upper += high.len();
-                    lower += low.len();
-                    let folk = ornaments(&both, bars, OrnamentStyle::Folk, 1.0);
-                    assert!(folk.iter().all(|(at, _)| *at < tune.len()));
-                }
-                assert!(0 < lower && lower < upper, "{lower} {upper}");
-            }
         }
     }
 }
