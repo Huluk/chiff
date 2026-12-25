@@ -1434,9 +1434,10 @@ mod tests {
             let whole = renderer.render(&Sound::Note(note.clone())).unwrap().samples;
             let length = 24 * millis as usize;
             assert_eq!(start.len(), length, "{note:?}");
-            // As the note let go later starts; measured shorter, by an
-            // estimate.
-            assert_eq!(start[..] == whole[..length], millis >= 1500, "{note:?}");
+            // As the note let go later starts, but for the last millisecond:
+            // there the breath does not follow the tone any more.
+            let same = start.iter().zip(&whole).take_while(|(a, b)| a == b).count();
+            assert!(same > length - 24, "{note:?}: {same}");
             let (before, end) = (&start[length - 2400..length - 2160], &start[length - 240..]);
             assert!(rms(end) > 0.5 * rms(before), "{note:?}");
             let none = Note {

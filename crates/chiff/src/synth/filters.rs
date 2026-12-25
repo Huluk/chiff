@@ -129,40 +129,75 @@ pub(crate) fn magnitude_at(filter: Biquad, hz: f64, sample_rate: u32) -> f64 {
 }
 
 /// `values` through each of `filters` in turn, in place, from rest: as
-/// [`filter_in_place`] for each, up to four in one pass.
+/// [`filter_in_place`] for each, up to eight in one pass.
 pub(crate) fn filter_all_in_place(filters: &[Biquad], values: &mut [f64]) {
-    let (chunks, rest) = filters.as_chunks::<4>();
+    let sounds = values.iter().rposition(|&x| x != 0.0).map_or(0, |i| i + 1);
+    // Through several filters it falls later, but in eight times as long to
+    // near the smallest numbers.
+    let rings = filters.iter().map(rings_for).fold(0.0, f64::max) * filters.len().min(8) as f64;
+    let until = values.len().min(sounds.saturating_add(rings as usize));
+    let values = &mut values[..until];
+    let (chunks, rest) = filters.as_chunks::<8>();
     for chunk in chunks {
-        cascade(chunk, values);
+        cascade(*chunk, values);
     }
-    match *rest {
-        [] => {}
-        [a] => cascade(&[a], values),
-        [a, b] => cascade(&[a, b], values),
-        [a, b, c] => cascade(&[a, b, c], values),
-        _ => unreachable!(),
+    let (chunks, rest) = rest.as_chunks::<4>();
+    for chunk in chunks {
+        cascade(*chunk, values);
     }
-}
-
-/// `values` through `N` filters in one pass, each sample through them
-/// in turn, as [`filter_in_place`] computes each.
-fn cascade<const N: usize>(filters: &[Biquad; N], values: &mut [f64]) {
-    let mut state = [[0.0; 4]; N];
-    for value in values {
-        let mut x = *value;
-        for (filter, [x1, x2, y1, y2]) in filters.iter().zip(&mut state) {
-            let Biquad { b0, b1, b2, a1, a2 } = *filter;
-            let y = b0 * x + b1 * *x1 + b2 * *x2 - a1 * *y1 - a2 * *y2;
-            (*x2, *x1, *y2, *y1) = (*x1, x, *y1, y);
-            x = y;
-        }
-        *value = x;
+    for &filter in rest {
+        cascade([filter], values);
     }
 }
 
-/// `values` through `filter`, in place, from rest.
+/// `values` through `filter`, in place, from rest, silent once it has rung
+/// out ([`RUNG_OUT`]).
 pub(crate) fn filter_in_place(filter: Biquad, values: &mut [f64]) {
-    filter_on(filter, &mut [0.0; 4], values);
+    filter_all_in_place(&[filter], values);
+}
+
+/// What a filter rings on with after its input ends counts as silence once
+/// it has fallen by this factor: it would go on into numbers so small that a
+/// processor takes many times as long over each.
+const RUNG_OUT: f64 = 1e-30;
+
+/// For how many samples `filter` rings on.
+fn rings_for(filter: &Biquad) -> f64 {
+    let Biquad { a1, a2, .. } = *filter;
+    let apart = a1 * a1 - 4.0 * a2;
+    let radius = if apart < 0.0 {
+        a2.sqrt()
+    } else {
+        (a1.abs() + apart.sqrt()) / 2.0
+    };
+    if radius == 0.0 {
+        2.0
+    } else {
+        2.0 + RUNG_OUT.ln() / radius.ln()
+    }
+}
+
+/// `values` through `N` filters in one pass. Each takes its sample one step
+/// after the filter before it, so that all of them work side by side.
+fn cascade<const N: usize>(filters: [Biquad; N], values: &mut [f64]) {
+    let of = |f: fn(&Biquad) -> f64| -> [f64; N] { core::array::from_fn(|k| f(&filters[k])) };
+    let (b0, b1, b2) = (of(|f| f.b0), of(|f| f.b1), of(|f| f.b2));
+    let (a1, a2) = (of(|f| f.a1), of(|f| f.a2));
+    let (mut x1, mut x2) = ([0.0; N], [0.0; N]);
+    let (mut y1, mut y2) = ([0.0; N], [0.0; N]);
+    for t in 0..values.len() + N - 1 {
+        // Beyond the last sample, those still to come through.
+        let next = values.get(t).copied().unwrap_or(0.0);
+        let x: [f64; N] = core::array::from_fn(|k| if k == 0 { next } else { y1[k - 1] });
+        let mut y = [0.0; N];
+        for k in 0..N {
+            y[k] = b0[k] * x[k] + b1[k] * x1[k] + b2[k] * x2[k] - a1[k] * y1[k] - a2[k] * y2[k];
+        }
+        (x2, x1, y2, y1) = (x1, x, y1, y);
+        if t + 1 >= N {
+            values[t + 1 - N] = y[N - 1];
+        }
+    }
 }
 
 /// `values` through `filter`, in place, from `state`, which is left where
@@ -196,6 +231,24 @@ mod tests {
         };
         assert_eq!(through(false), [1.0, -0.5, 0.25]);
         assert_eq!(through(true), [0.0; 3]);
+    }
+
+    /// Many filters side by side give what they give one after another, and
+    /// silence long after their input ends.
+    #[test]
+    fn filters_side_by_side() {
+        let filters: Vec<Biquad> = (1..=15)
+            .map(|k| butterworth(200.0 * f64::from(k), 48_000, k % 2 == 0))
+            .collect();
+        let mut values = crate::synth::white_noise(1000, 1);
+        values.resize(200_000, 0.0);
+        let mut one_by_one = values.clone();
+        for &filter in &filters {
+            filter_on(filter, &mut [0.0; 4], &mut one_by_one[..20_000]);
+        }
+        filter_all_in_place(&filters, &mut values);
+        assert_eq!(values[..20_000], one_by_one[..20_000]);
+        assert!(values[150_000..].iter().all(|&x| x == 0.0));
     }
 
     #[test]

@@ -5,7 +5,7 @@ use core::f64::consts::PI;
 use super::additive::finish_tone;
 use super::curve::{Curve, curve_at};
 use super::filters::{butterworth, filter_in_place};
-use super::let_go::{Level, damping};
+use super::let_go::{INAUDIBLE, Level, Ringing, damping};
 use super::modal_string::{Body, Hill, ModalString, Modes, keeps_first_partial, retune};
 use super::{TAPS, double_rate, render_rate, rise, white_noise};
 use crate::math;
@@ -192,6 +192,7 @@ fn sound(
             samples_for(finger.release, rate) as usize,
             gain,
             &dispersion,
+            rate,
         );
         rustle(
             &mut bridge,
@@ -340,6 +341,7 @@ fn ring(
     fade_in: usize,
     gain: f64,
     dispersion: &Dispersion,
+    rate: u32,
 ) {
     if bridge.len() <= start {
         return;
@@ -353,18 +355,14 @@ fn ring(
         }
         _ => vec![modes.clone()],
     };
-    let force = vec![1.0; length];
-    let mut out = vec![0.0; length];
     for (i, group) in groups.iter().enumerate() {
-        out.fill(0.0);
-        group.ring(&force, &mut out);
-        let mut held = 0.0;
-        for k in 0..group.len() {
-            held += group.held(k);
+        let ringing = Ringing::of([group], rate);
+        let mut lasts = ringing.lasts();
+        if i == 1 {
+            lasts = lasts.saturating_add(dispersion.lasts());
         }
-        for value in out.iter_mut() {
-            *value -= held;
-        }
+        let lasts = lasts.min(length);
+        let mut out = ringing.force(0, lasts, lasts, 1.0);
         if i == 1 {
             dispersion.apply(&mut out);
         }
@@ -423,6 +421,13 @@ impl Dispersion {
             sections,
             from,
         }
+    }
+
+    /// How many samples it rings on after its input before that is
+    /// inaudible.
+    fn lasts(&self) -> usize {
+        let one = INAUDIBLE.ln() / self.a.abs().ln();
+        (f64::from(self.sections) * one) as usize
     }
 
     fn apply(&self, x: &mut [f64]) {

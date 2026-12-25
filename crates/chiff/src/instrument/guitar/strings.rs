@@ -9,7 +9,7 @@ use crate::signal::{from_db, rms_of};
 use crate::synth::body::Burst;
 use crate::synth::curve::{Curve, curve_at};
 use crate::synth::filters::{butterworth, filter_in_place};
-use crate::synth::let_go::{Ringing, Start, Swing, damping};
+use crate::synth::let_go::{INAUDIBLE, Ringing, Start, Swing, damping};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise, white_noise};
 use crate::time::{Micros, samples_for};
@@ -190,7 +190,7 @@ impl Played {
         let count = samples_for(length, self.rate) as usize;
         let end = (samples_for(end, self.rate) as usize).min(count / 2);
         let damped = count - end;
-        let mut sound = self.body.board.radiate(&self.force(count, damped, count));
+        let mut sound = self.ringing(count, damped, count);
         let note = damped.min(self.loud());
         let loud = rms_of(&sound, note);
         self.add_hand(&mut sound[damped..], loud, note, seed);
@@ -217,10 +217,7 @@ impl Played {
         let from = (at / times).saturating_sub(TAPS + 1);
         let settled = self.settled();
         let (from, mut sound) = if from < settled {
-            (
-                0,
-                self.body.board.radiate(&self.force(until, damped, damped)),
-            )
+            (0, self.ringing(until, damped, damped))
         } else {
             (from, self.ringing_on(settled, from, until, damped))
         };
@@ -228,8 +225,8 @@ impl Played {
         let start = start.filter(|_| self.strings.iter().all(|s| s.start < damped));
         let loud = start.map_or_else(
             || {
-                let force = self.force(self.loud(), usize::MAX, damped);
-                rms_of(&self.body.board.radiate(&force), self.loud())
+                let sound = self.ringing(self.loud(), usize::MAX, damped);
+                rms_of(&sound, self.loud())
             },
             |start| start.loud,
         );
@@ -289,21 +286,35 @@ impl Played {
     /// `settled`, damped from `damped` on: found without rendering up to it.
     fn ringing_on(&self, settled: usize, from: usize, until: usize, damped: usize) -> Vec<f64> {
         let board = &self.body.board;
-        let states = board.states_after(&self.force(settled, usize::MAX, settled));
-        let strings = self.strings.iter().map(|string| {
-            let swings = string
-                .swings
-                .iter()
-                .map(|s| s.later(settled - string.start));
-            (swings.collect(), string.damping(self.rate))
+        let force = self.force(settled, usize::MAX, settled);
+        let states = board.drive(&force, &mut vec![0.0; settled]);
+        let span = from - settled..until - settled;
+        board.radiate_from(&states, &self.free(settled, until), span, damped - settled)
+    }
+
+    /// `count` samples of the strings on the body, damped from sample
+    /// `damped` on, those that slip off finger or pick before sample `until`.
+    fn ringing(&self, count: usize, damped: usize, until: usize) -> Vec<f64> {
+        let board = &self.body.board;
+        let settled = self.settled();
+        if settled > count.min(damped).min(until) {
+            return board.radiate(&self.force(count, damped, until));
+        }
+        let start = self.force(settled, usize::MAX, until);
+        board.radiate_ringing(&start, &self.free(settled, until), count, damped.min(count))
+    }
+
+    /// The strings that slip off finger or pick before sample `until`,
+    /// ringing freely from sample `settled` on, and how each is damped.
+    fn free(&self, settled: usize, until: usize) -> Vec<(Ringing, f64)> {
+        let strings = self.strings.iter().filter(|s| s.start < until);
+        let free = strings.map(|string| {
+            let later = |s: &Swing| s.later(settled - string.start);
+            let swings = string.swings.iter().map(later).collect();
+            let ringing = Ringing::free(swings, INAUDIBLE * string.force);
+            (ringing, string.damping(self.rate))
         });
-        Ringing::on(
-            board,
-            states,
-            strings,
-            from - settled..until - settled,
-            damped - settled,
-        )
+        free.collect()
     }
 }
 
@@ -360,7 +371,7 @@ impl Plucked {
         };
         let mut force = vec![0.0; bridge.len()];
         let damped = damped.saturating_sub(self.start);
-        let inaudible = 1e-6 * self.force;
+        let inaudible = INAUDIBLE * self.force;
         Swing::add_all(
             &self.swings,
             &mut force,

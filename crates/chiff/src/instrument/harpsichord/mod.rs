@@ -14,8 +14,8 @@ use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::body::{Soundboard, loud_of};
 use crate::synth::curve::{Curve, curve_at, duration_at};
 use crate::synth::double_rate;
-use crate::synth::let_go::{Level, Start};
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::let_go::{Level, Ringing, Start};
+use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::{
     Detuned, HIGHEST_PARTIAL, ModalString, Modes, keeps_first_partial, retune_below,
 };
@@ -53,7 +53,7 @@ pub(crate) fn render_note(
     let (to_peak, begun) = synthesize_harpsichord(registration, hz, rate, length, seed, out);
     scratch.level = Some(Level {
         to_peak,
-        to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+        to_loudness: with_dying_loudness(&mut out[start..], Micros(0), rate, &mut scratch.values),
         start: Some(begun),
     });
     out.len() - start
@@ -215,20 +215,15 @@ impl Strings {
             high,
         } = self;
         let rate = *rate;
-        let rung = |strings: &[Modes], rate: u32| {
-            let length = samples_for(duration, rate) as usize;
-            let let_go = vec![1.0; length];
-            let mut bridge = vec![0.0; length];
-            for string in strings {
-                string.ring(&let_go, &mut bridge);
-            }
-            bridge
-        };
-        let mut sound = soundboard.radiate(&rung(low, rate));
+        let length = samples_for(duration, rate) as usize;
+        let low = [(Ringing::plucked(low, rate), 1.0)];
+        let mut sound = soundboard.radiate_from(&[], &low, 0..length, length);
         if rate != sample_rate {
             sound = double_rate(&sound);
         }
-        let above = direct(sample_rate).radiate(&rung(high, sample_rate));
+        let length = samples_for(duration, sample_rate) as usize;
+        let high = Ringing::plucked(high, sample_rate).force(0, length, length, 1.0);
+        let above = direct(sample_rate).radiate(&high);
         for (value, &high) in sound.iter_mut().zip(&above) {
             *value += high;
         }

@@ -9,7 +9,8 @@ use crate::synth::filters::{
     Angle, Biquad, butterworth, filter_all_in_place, filter_in_place, magnitude_at, resonator,
     response_on,
 };
-use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes, resonate_from};
+use crate::synth::let_go::Ringing;
+use crate::synth::modal_string::{HIGHEST_PARTIAL, Modes};
 use crate::synth::white_noise;
 use crate::time::{Micros, samples_for};
 
@@ -22,9 +23,6 @@ pub(crate) struct Soundboard {
     sample_rate: u32,
     pub(crate) resonators: Vec<Biquad>,
     filters: Vec<Biquad>,
-    /// Whether the board is silent once its resonators have died away
-    /// ([`Soundboard::ending`]), rather than going on to the bit.
-    ends: bool,
 }
 
 const Q: f64 = 60.0;
@@ -177,7 +175,6 @@ impl Soundboard {
             sample_rate,
             resonators,
             filters,
-            ends: false,
         }
     }
 
@@ -188,34 +185,67 @@ impl Soundboard {
             sample_rate,
             resonators,
             filters: Vec::new(),
-            ends: false,
         }
     }
 
-    /// The board, silent once its resonators have died away after the
-    /// force on it. Otherwise it goes on in numbers so small that a
-    /// processor takes many times as long over each: far below anything
-    /// heard, but all that is left of a note that has died away.
-    pub(crate) fn ending(self) -> Soundboard {
-        Soundboard { ends: true, ..self }
+    /// Sound radiated by `start` on the bridge, then by `strings` ringing
+    /// freely from its end on, each with the factor per sample by which it
+    /// falls faster from sample `damped` on: `count` samples in all.
+    pub(crate) fn radiate_ringing(
+        &self,
+        start: &[f64],
+        strings: &[(Ringing, f64)],
+        count: usize,
+        damped: usize,
+    ) -> Vec<f64> {
+        let mut out = start.to_vec();
+        let states = self.drive(start, &mut out);
+        let span = 0..count - start.len();
+        out.extend(Ringing::on(
+            self,
+            &states,
+            strings,
+            span,
+            damped - start.len(),
+        ));
+        filter_all_in_place(&self.filters, &mut out);
+        out
     }
 
-    /// The last two outputs of each resonator driven by `force` from
-    /// silence.
-    pub(crate) fn states_after(&self, force: &[f64]) -> Vec<(f64, f64)> {
-        let after = |resonators: &[Biquad]| {
+    /// Sound radiated by `strings` ringing freely since sample 0 over the
+    /// samples `span`, damped as in [`Soundboard::radiate_ringing`], the
+    /// resonators having last put out `states` before sample 0; its filters
+    /// silent before.
+    pub(crate) fn radiate_from(
+        &self,
+        states: &[(f64, f64)],
+        strings: &[(Ringing, f64)],
+        span: core::ops::Range<usize>,
+        damped: usize,
+    ) -> Vec<f64> {
+        let mut out = Ringing::on(self, states, strings, span, damped);
+        filter_all_in_place(&self.filters, &mut out);
+        out
+    }
+
+    /// Adds what each resonator gives driven by `force` from silence to
+    /// `out`; returns its last two outputs.
+    pub(crate) fn drive(&self, force: &[f64], out: &mut [f64]) -> Vec<(f64, f64)> {
+        let mut drive = |resonators: &[Biquad]| {
             let of = |f: fn(&Biquad) -> f64| -> [f64; 8] {
                 core::array::from_fn(|j| resonators.get(j).map_or(0.0, f))
             };
             let (a1, a2, b0) = (of(|r| r.a1), of(|r| r.a2), of(|r| r.b0));
             let (mut last, mut before) = ([0.0; 8], [0.0; 8]);
-            for &x in force {
-                let y = core::array::from_fn(|j| b0[j] * x - a1[j] * last[j] - a2[j] * before[j]);
+            for (&x, out) in force.iter().zip(&mut *out) {
+                let y: [f64; 8] =
+                    core::array::from_fn(|j| b0[j] * x - a1[j] * last[j] - a2[j] * before[j]);
+                *out += ((y[0] + y[4]) + (y[2] + y[6])) + ((y[1] + y[5]) + (y[3] + y[7]));
                 (last, before) = (y, last);
             }
             last.into_iter().zip(before).take(resonators.len())
         };
-        self.resonators.chunks(8).flat_map(after).collect()
+        self.resonators.chunks(8).flat_map(&mut drive).collect()
     }
 
     /// Magnitude of the response at `hz`.
@@ -265,26 +295,8 @@ impl Soundboard {
 
     /// Sound radiated by `force` on the bridge.
     pub(crate) fn radiate(&self, force: &[f64]) -> Vec<f64> {
-        self.radiate_from(force, &[])
-    }
-
-    /// [`Soundboard::radiate`], its resonators sounding already, each
-    /// from its last two outputs in `states`; its filters silent before.
-    pub(crate) fn radiate_from(&self, force: &[f64], states: &[(f64, f64)]) -> Vec<f64> {
-        let column = |of: fn(&Biquad) -> f64| self.resonators.iter().map(of).collect::<Vec<f64>>();
         let mut out = force.to_vec();
-        let direct = vec![1.0; self.resonators.len()];
-        resonate_from(
-            force,
-            &mut out,
-            &column(|r| r.a1),
-            &column(|r| r.a2),
-            &column(|r| r.b0),
-            &direct,
-            0,
-            states,
-            self.ends,
-        );
+        self.drive(force, &mut out);
         filter_all_in_place(&self.filters, &mut out);
         out
     }
@@ -376,9 +388,12 @@ impl Burst {
         let length = samples.min(self.samples(rate));
         let rise = sample_rate / 1000.0;
         let mut noise = white_noise(length, seed_for(seed_of(frequency), seed as i64));
+        let falls = (-1.0 / (time * sample_rate)).exp();
+        let mut left = 1.0;
         for (i, value) in noise.iter_mut().enumerate() {
             let i = i as f64;
-            *value *= (-i / (time * sample_rate)).exp() * if i < rise { i / rise } else { 1.0 };
+            *value *= left * if i < rise { i / rise } else { 1.0 };
+            left *= falls;
         }
         let dull = butterworth(self.highest, rate, false);
         filter_all_in_place(

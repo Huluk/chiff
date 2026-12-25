@@ -15,7 +15,7 @@ use crate::signal::from_db;
 use crate::sound::{Chord, Direction, pitch_order};
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
@@ -87,7 +87,15 @@ impl Alone<'_> {
         scratch: &mut Scratch,
         out: &mut Vec<f32>,
     ) -> usize {
-        hold(&self.played(rate), length, self.seed, rate, scratch, out)
+        hold(
+            &self.played(rate),
+            Micros(0),
+            length,
+            self.seed,
+            rate,
+            scratch,
+            out,
+        )
     }
 
     /// Appends what sounds of the note from `held` on, its string damped
@@ -147,7 +155,8 @@ pub(crate) fn render_chord(
     let played = strummed(guitar, chord, starts, rate);
     let levelled = levelled(chord, starts);
     if levelled == chord.length {
-        return hold(&played, levelled, chord.seed, rate, scratch, out);
+        let last = starts.iter().max().copied().unwrap_or(Micros(0));
+        return hold(&played, last, levelled, chord.seed, rate, scratch, out);
     }
     let (whole, start) = played.sound(levelled, END, chord.seed);
     let level = Level::of(whole, start, rate, FADE, PEAK, scratch);
@@ -203,6 +212,7 @@ fn strum_attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {
 
 fn hold(
     played: &Played,
+    last: Micros,
     length: Micros,
     seed: u64,
     rate: u32,
@@ -214,7 +224,7 @@ fn hold(
     finish_tone(&mut sound, rate, FADE, PEAK, out);
     scratch.level = Some(Level {
         to_peak: peak_gain(&sound, PEAK),
-        to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+        to_loudness: with_dying_loudness(&mut out[start..], last, rate, &mut scratch.values),
         start: begun,
     });
     out.len() - start
