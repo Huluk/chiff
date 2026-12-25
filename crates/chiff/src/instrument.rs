@@ -443,48 +443,45 @@ impl Instrument {
             ) | (
                 InstrumentKind::Piano | InstrumentKind::Harpsichord,
                 Capability::Chord | Capability::Release
-            ) | (InstrumentKind::Guitar, Capability::Release)
-                | (
-                    InstrumentKind::Piano | InstrumentKind::Guitar,
-                    Capability::Emphasis
-                )
-                | (
-                    InstrumentKind::Harp | InstrumentKind::Guitar,
-                    Capability::Note
-                        | Capability::Chord
-                        | Capability::Strums
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Flute | InstrumentKind::Clarinet,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Tongued
-                        | Capability::Slur
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Voice,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Slur
-                        | Capability::Phone
-                        | Capability::Melody
-                )
-                | (
-                    InstrumentKind::Organ,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Chord
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Claves | InstrumentKind::Metronome,
-                    Capability::Hit
-                )
+            ) | (
+                InstrumentKind::Guitar | InstrumentKind::Harp,
+                Capability::Release
+            ) | (
+                InstrumentKind::Piano | InstrumentKind::Guitar,
+                Capability::Emphasis
+            ) | (
+                InstrumentKind::Harp | InstrumentKind::Guitar,
+                Capability::Note
+                    | Capability::Chord
+                    | Capability::Strums
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Flute | InstrumentKind::Clarinet,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Tongued
+                    | Capability::Slur
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Voice,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Slur
+                    | Capability::Phone
+                    | Capability::Melody
+            ) | (
+                InstrumentKind::Organ,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Chord
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Claves | InstrumentKind::Metronome,
+                Capability::Hit
+            )
         )
     }
 }
@@ -585,7 +582,7 @@ mod tests {
                     Capability::Slur => wind || voice,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
-                    Capability::Release => keyboard || guitar,
+                    Capability::Release => keyboard || guitar || harp,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }
