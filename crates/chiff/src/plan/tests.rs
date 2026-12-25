@@ -1603,7 +1603,6 @@ fn tells_the_harps_apart() {
 fn keeps_the_fade_where_there_is_no_release() {
     for instrument in [
         Instrument::PlainTone(PlainTone::default()),
-        Instrument::Harp(Harp::default()),
         Instrument::Flute(Flute::default()),
         Instrument::Clarinet(Clarinet::default()),
         Instrument::Organ(Organ::default()),

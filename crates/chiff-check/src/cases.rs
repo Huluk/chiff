@@ -143,6 +143,8 @@ pub fn cases() -> Vec<Case> {
         ("steel", &steel),
         ("nylon", &nylon),
         ("arch-top", &arch_top),
+        ("harp", &harp),
+        ("folk-harp", &folk_harp),
     ] {
         for midi in [36, 60, 76] {
             let held = note(instrument.clone(), midi, 400);
