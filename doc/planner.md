@@ -735,7 +735,8 @@ which glides from note to note, and at least 5 ms more than the notes of a chord
 of a harmony may lie apart. The notes added are 3 dB softer, but for the first of a trill and a turn.
 The note above or below is a semitone or a tone away, whichever the
 track sounds more, so it fits any mode; for a note the tune leaves out its
-fifths decide. An ornament that finds its note too short leaves it as it is.
+fifths decide. A cut on a note that the melody steps down to takes the next
+higher instead, as the note above has just sounded. An ornament that finds its note too short leaves it as it is.
 
 `improvise_ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row, each drawn from the track's seed, the note's start and its pitch, so a
@@ -757,7 +758,7 @@ repeat of a tune is ornamented a little differently.
   *Curating and annotating a collection of traditional Irish flute recordings to
   facilitate stylistic analysis*). The recordings themselves, without a
   licence, were not used. Where they go is by judgement: cuts on beats and between
-  notes of one pitch, strikes after a note above, rolls on beats held for a beat
+  notes of one pitch, strikes after a note above and never after a step up, rolls on beats held for a beat
   or more. No measurements of harpists were found.
 
 ### Rubato

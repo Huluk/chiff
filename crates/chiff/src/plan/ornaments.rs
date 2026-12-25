@@ -32,7 +32,8 @@ pub enum Ornament {
     /// The one above, the note, the one below and the note.
     Turn,
     /// A very short note above, then the note, as Irish players part and
-    /// stress notes.
+    /// stress notes. After that very note above, the short one is the next
+    /// higher, so that it is not the same note struck twice.
     Cut,
     /// A very short note below, then the note.
     Strike,
@@ -125,11 +126,12 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
         };
         done[at] = true;
         let note = note.clone();
-        let pitches = [
-            below(note.pitch, &heard),
-            note.pitch,
-            above(note.pitch, &heard),
-        ];
+        let mut higher = above(note.pitch, &heard);
+        let cut = matches!(ornament, Ornament::Cut | Ornament::Roll);
+        if cut && parts[0].step == Step::Above && sounds_before(&track, note.start, higher) {
+            higher = above(higher, &heard);
+        }
+        let pitches = [below(note.pitch, &heard), note.pitch, higher];
         let mut played = Vec::with_capacity(parts.len());
         let mut start = note.start;
         for (i, part) in parts.iter().enumerate() {
@@ -353,6 +355,23 @@ fn parts(ornament: Ornament, length: Micros, speed: Speed) -> Option<Vec<Part>> 
     Some(parts)
 }
 
+/// Whether a note of `pitch` in `track` sounds up to `start`, or stops so
+/// shortly before that it would be heard struck twice.
+fn sounds_before(track: &Track, start: Micros, pitch: Pitch) -> bool {
+    track.events.iter().any(|event| match event {
+        Event::Note(note) => {
+            let end = note.start.0.saturating_add(note.length.0);
+            key_of(note.pitch) == key_of(pitch)
+                && note.start < start
+                && end.saturating_add(JUST_BEFORE.0) >= start.0
+        }
+        _ => false,
+    })
+}
+
+/// How long the end of a note is still just before the next.
+const JUST_BEFORE: Micros = Micros(100_000);
+
 /// How long each pitch class sounds in `track`, in µs.
 fn heard(track: &Track) -> [f64; 12] {
     let mut heard = [0.0; 12];
@@ -561,6 +580,8 @@ fn folk(place: &Place, length: Micros, amount: f64) -> [(Ornament, f64); 3] {
         _ => 0.3,
     };
     let strike = match place.from {
+        // It would be the note before again.
+        STEP_UP => 0.0,
         SAME | STEP_DOWN | LEAP_DOWN => 0.09,
         _ => 0.05,
     };
@@ -681,6 +702,32 @@ mod tests {
         ] {
             assert_eq!(on(2, ornament, 100), [(64, 0, 100)]);
         }
+    }
+
+    /// Stepping down, a cut is not the note before struck again.
+    #[test]
+    fn cuts_above_the_note_before() {
+        // F E as in Greensleeves, in A minor.
+        let tune = [
+            (69, 2),
+            (72, 2),
+            (74, 2),
+            (67, 2),
+            (77, 1),
+            (76, 2),
+            (74, 2),
+        ];
+        let track = melody(harp(), 150_000, &tune);
+        for ornament in [Ornament::Cut, Ornament::Roll] {
+            let played = notes(&play_ornaments(track.clone(), &[(5, ornament)]));
+            assert_eq!(played[4], (77, 1200, 150));
+            assert_eq!((played[5], played[6].0), ((79, 1350, 45), 76));
+        }
+        // Not after a rest.
+        let rested = [(77, 1), (0, 1), (76, 2)];
+        let track = melody(harp(), 150_000, &rested);
+        let played = notes(&play_ornaments(track, &[(1, Ornament::Cut)]));
+        assert_eq!(played[1].0, 77);
     }
 
     /// The event keeps its place and its fields, the notes added follow.
