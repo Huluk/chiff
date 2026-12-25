@@ -89,25 +89,6 @@ Recordings and scores that values in chiff were fitted to.
   staves of the piano parts of the OpenScore Lieder Corpus, Mark Gotham,
   Peter Jonas and the OpenScore volunteers, CC0,
   <https://github.com/OpenScore/Lieder>.
-- Improvised left hand (`crates/chiff-score/src/left_hand.rs`): which chords
-  go with a melody and follow each other, counted in chiff in the songs of
-  the OpenScore Lieder Corpus, Mark Gotham, Peter Jonas and the OpenScore
-  volunteers, CC0, <https://github.com/OpenScore/Lieder>.
-- Improvised right hand (`crates/chiff-score/src/right_hand.rs`): how many notes
-  go under one of the melody, and which, fitted in chiff to the songs of the
-  OpenScore Lieder Corpus, as above.
-- Voices of a hymn (`crates/chiff-score/src/voices.rs`): how the bass, the
-  tenor and the alto move, fitted in chiff to the hymns of the Open Hymnal
-  Project, Brian J. Dumont, public domain, <http://openhymnal.org/>, as
-  copied at <https://github.com/mzealey/openhymnal>.
-- Moving bass (`crates/chiff-score/src/bass.rs`): how a left hand moves on the
-  harpsichord, fitted in chiff to pieces by C. P. E. and J. S. Bach, Froberger,
-  Handel, Haydn, Rameau and D. Scarlatti as typeset by the volunteers of the
-  Mutopia Project, CC0, <https://www.mutopiaproject.org>.
-- Improvised ornaments (`crates/chiff-score/src/ornaments.rs`): on which notes
-  trills and mordents are written, fitted in chiff to 18th-century pieces, most
-  of them by J. S. Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the
-  volunteers of the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
 - Improvised expression (`crates/chiff/src/improvise/expression.rs`): how much
   louder a singer's high notes are and how a sung phrase falls away, set in
   chiff after the singers together, none alone, of the Choral Singing
@@ -189,6 +170,8 @@ Recordings and scores that values in chiff were fitted to.
   The hum's antiformant follows Fujimura (1962), the nasal murmur
   measured on men. The values were fitted to these recordings; the
   recordings themselves are not part of chiff.
+- Written notes: what `chiff-score` is fitted to stands in its own
+  [credits](crates/chiff-score/CREDITS.md).
 - Organ: the measured voices of its pipes and levels of its ranks are
   not in `chiff` but in `crates/chiff-organ` (data CC BY-SA 4.0); see
   its [credits](crates/chiff-organ/CREDITS.md). `chiff`'s organ model

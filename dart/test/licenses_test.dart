@@ -13,17 +13,17 @@ void main() {
     );
   });
 
-  test("LICENSE carries the credits of chiff's fitted values", () {
+  test("LICENSE carries the credits of the fitted values", () {
     final sections = File('LICENSE').readAsStringSync().split('-' * 80);
-    expect(
-      sections.map((section) => section.trim()),
-      contains(
-        allOf(
-          startsWith('chiff\nchiff-score\n\n# Credits\n'),
-          contains('VocalSet'),
-        ),
-      ),
-    );
+    for (final (crate, source) in [
+      ('chiff', 'VocalSet'),
+      ('chiff-score', 'OpenScore'),
+    ]) {
+      expect(
+        sections.map((section) => section.trim()),
+        contains(allOf(startsWith('$crate\n\n# Credits\n'), contains(source))),
+      );
+    }
   });
 
   test('a repeated crate reads without cargo\'s (*) mark', () {

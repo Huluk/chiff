@@ -89,4 +89,6 @@ Other browsers are not tested yet.
 
 MIT; what a page that ships the module must credit, and what changes with the
 organ, is in [chiff-wasm's README](../crates/chiff-wasm/README.md#licence),
-beside the [credits](../CREDITS.md) of the values fitted to recordings.
+beside the credits of the values fitted to recordings
+([chiff](../CREDITS.md)) and scores
+([chiff-score](../crates/chiff-score/CREDITS.md)).

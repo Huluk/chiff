@@ -92,7 +92,8 @@ assert_eq!(sound.held, 96_000);
 
 MIT (see [LICENSE][license]). Data
 fitted to recordings carries its sources' credits
-([CREDITS.md][credits]). The organ stops measured on CC BY-SA
+([CREDITS.md][credits], and for the notes `chiff-score` writes
+[its own][score-credits]). The organ stops measured on CC BY-SA
 recordings are a separate, optional package, `crates/chiff-organ`,
 under its own licence (see its [README][chiff-organ-readme]).
 The C libraries link chiff and serde and carry their notices (see the
@@ -113,6 +114,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md
+[score-credits]: https://github.com/Huluk/chiff/blob/main/crates/chiff-score/CREDITS.md
 [chiff-organ-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-organ/README.md
 [chiff-score-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-score/README.md
 [chiff-c-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-c/README.md
