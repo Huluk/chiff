@@ -1,6 +1,6 @@
 [package]
 name = "tune-harp"
-description = "The harp's recipe: chiff's folk harp tuned to recordings"
+description = "The harp's recipe: chiff's harps tuned to recordings"
 license = "MIT"
 publish = false
 version.workspace = true
@@ -11,3 +11,5 @@ readme = "README.md"
 [dependencies]
 chiff = { path = "../../crates/chiff", features = ["tuning"] }
 chiff-tune = { path = "../../crates/chiff-tune" }
+rustfft = "6.4.1"
+serde = { version = "1", features = ["derive"] }

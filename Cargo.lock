@@ -504,6 +504,8 @@ version = "0.1.0"
 dependencies = [
  "chiff",
  "chiff-tune",
+ "rustfft",
+ "serde",
 ]
 
 [[package]]

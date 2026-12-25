@@ -1,4 +1,86 @@
-# How far chiff's notes may lie from the recordings' medians.
+# What was chosen by hand between the recordings and chiff: `fitted.tsv` shows
+# both values.
+
+[fixed."folk.decay.36"]
+value = 1.8
+by = "claude"
+date = "2026-12-24"
+why = "goes on rising towards the lowest string; the recorded strings there differ from one to the next"
+
+[fixed."folk.upper_loss.84"]
+value = 4.7
+by = "claude"
+date = "2026-12-24"
+why = "by hand, on the line of the strings below; under the fundamental's own loss there, so without effect"
+
+[fixed."folk.upper_loss.92"]
+value = 6.5
+by = "claude"
+date = "2026-12-24"
+why = "by hand, on the line of the strings below; under the fundamental's own loss there, so without effect"
+
+[fixed."folk.corner.92"]
+value = 4.2
+by = "claude"
+date = "2026-12-24"
+why = "from an earlier fit, as close to the recordings; the few partials of the top strings hardly tell"
+
+[fixed."folk.loss_ramp"]
+value = 1.6
+by = "claude"
+date = "2026-12-24"
+why = "from an earlier fit, as close to the recordings: the two trade it against the upper loss"
+
+[fixed."folk.body.hill_gain"]
+value = 2.8
+by = "claude"
+date = "2026-12-24"
+why = "from an earlier fit, as close to the recordings: the two trade it against the low end of the body"
+
+[fixed."folk.stiffness.88"]
+value = 8.5e-4
+by = "claude"
+date = "2026-12-24"
+why = "too few partials to measure it there; it goes on rising as on the strings below"
+
+[fixed."folk.stiffness.92"]
+value = 1e-3
+by = "claude"
+date = "2026-12-24"
+why = "too few partials to measure it there; it goes on rising as on the strings below"
+
+[fixed."folk.knock.level"]
+value = 22.0
+by = "claude"
+date = "2026-12-24"
+why = "by hand, comparing chiff's notes with the recordings; measured like them it is 3 dB louder"
+
+[fixed."folk.knock.decay"]
+value = 0.09
+by = "claude"
+date = "2026-12-24"
+why = "by hand, comparing chiff's notes with the recordings; from the pluck on the recorded resonances fall about twice as fast"
+
+[fixed."folk.knock.mode.170"]
+value = -14.0
+by = "claude"
+date = "2026-12-24"
+why = "turned down, as they stood out under high notes"
+
+[fixed."folk.knock.mode.275"]
+value = -10.0
+by = "claude"
+date = "2026-12-24"
+why = "turned down, as they stood out under high notes"
+
+[fixed."folk.drop.55"]
+value = 2.5
+by = "claude"
+date = "2026-12-24"
+why = "by hand between the two harps' fits, from the levels of whole notes as well as of the fundamentals"
+
+# How far chiff's notes may lie from the recordings' medians, and its constants
+# from the fit where they were smoothed over the range and rounded.
 
 [tolerance.level_db]
 value = 6.0
@@ -29,3 +111,69 @@ value = "80 %"
 by = "claude"
 date = "2026-12-24"
 why = "the bass strings vary from one to the next by a factor of three"
+
+[tolerance."folk"]
+value = "30 %"
+by = "claude"
+date = "2026-12-25"
+why = "smoothed over the range and rounded; neighbouring strings differ by more"
+
+[tolerance."folk.upper_loss"]
+value = "40 %"
+by = "claude"
+date = "2026-12-25"
+why = "fits from different starts, as good as each other, differ by as much"
+
+[tolerance."folk.treble_loss"]
+value = "45 %"
+by = "claude"
+date = "2026-12-25"
+why = "smoothed to about the same on all strings"
+
+[tolerance."folk.corner"]
+value = "35 %"
+by = "claude"
+date = "2026-12-25"
+why = "fits from different starts, as good as each other, differ by as much"
+
+[tolerance."folk.stiffness"]
+value = "35 %"
+by = "claude"
+date = "2026-12-25"
+why = "single bass strings lie at up to three times or a third of it"
+
+[tolerance."folk.decay"]
+value = "40 %"
+by = "claude"
+date = "2026-12-25"
+why = "smoothed over the range; neighbouring strings differ by more"
+
+[tolerance."folk.knock.mode"]
+value = 1.2
+by = "claude"
+date = "2026-12-25"
+why = "rounded"
+
+[tolerance."folk.drop"]
+value = 0.5
+by = "claude"
+date = "2026-12-25"
+why = "single strings lie several dB apart"
+
+[tolerance."concert.drop"]
+value = 1.0
+by = "claude"
+date = "2026-12-25"
+why = "single strings lie several dB apart"
+
+[tolerance."first_fall"]
+value = "35 %"
+by = "claude"
+date = "2026-12-25"
+why = "the two harps alone give 50 to 80 ms"
+
+[tolerance."stopped"]
+value = "5 %"
+by = "claude"
+date = "2026-12-25"
+why = "rounded"

@@ -1,0 +1,62 @@
+#corpus	harpset
+#title	HARPSET, harp recordings with scores
+#authors	Lucía Mena García
+#year	2026
+#source	https://doi.org/10.5281/zenodo.18282225
+#version	1.0.0
+#licence	CC BY 4.0
+#credit	HARPSET, Lucía Mena García (2026), CC BY 4.0
+#speakers	no
+#archive	https://zenodo.org/api/records/18282225/files/HARPSET.zip/content
+#archive_sha256	59a293eed52ea74fb3b5d9e3610568c5a2f1233a9fe7c3acda39087a30c1c27a
+#archive_md5	bd2756928fdb21a63c987b85fb4f3b06
+#archive_prefix	HARPSET
+path	sha256	bytes	url	singer	split	note
+audio/01_N_Recording.wav	70b8ef2a033617e68bee9b3fb391318e4c95c4ccd505a454021f41a96ef8f0a0	6884202	-	-	-	stops
+audio/01_O_Recording.wav	737a16bad1211e4a282401bbf75ae0766cda6409a53d784394310f64911c1eee	6757962	-	-	-	stops
+audio/01_RN_Recording.wav	76b85ef2c72fe11847a4e1e506c8f8eb253812152c06ae896745aff58f9322bd	6843858	-	-	-	stops
+audio/01_R_Recording.wav	3c25d0d246dde1e402e3dcbe97b674c816ced9ed08d2f83e865fda1bd1ed6545	6956550	-	-	-	stops
+audio/02_N_Recording.wav	2d32cf5b2e9f0120c6438b1a04d1be90d5c917cf48d8d535e6b6950911fb99a4	7681422	-	-	-	stops
+audio/02_O_Recording.wav	8dec6f2bffedbd73022b2e389c35bb4c4fa801ce8ba81491e459665068f3e7dd	8070600	-	-	-	stops
+audio/02_RN_Recording.wav	d2828866b09edc218ea38f4225c87d7d8bb0935ecf9e046407f6460077894d87	5948484	-	-	-	stops
+audio/02_R_Recording.wav	c8cd490d34291f84090ee9ea695ebbed1373daf0e2454dd4d5f2917a32561cee	6154086	-	-	-	stops
+audio/03_N_Recording.wav	5c83416323fd8bc59274bf6f352ab61821b60810c716c1164046c1df86c219a2	6132060	-	-	-	stops
+audio/03_O_Recording.wav	6e6f58aca0a756541a696064dd16b515db21348cab66a10c4ad3653fb77b6532	6499206	-	-	-	stops
+audio/03_RN_Recording.wav	89a10310e9860635eb2c09049770fc8212d307eddd50e1637d386a172f904dea	5178828	-	-	-	stops
+audio/03_R_Recording.wav	61bd1ad1a768c1660cd7ef7ac7a96c7ca87d328a5d056c3e96f167b8110214a9	4215546	-	-	-	stops
+audio/04_N_Recording.wav	f2766a31576af3375d16eea318acdd6f2aaba28449607d3bd96a55bb753a07c4	8723874	-	-	-	stops
+audio/04_O_Recording.wav	9e27b03d655888869b3193c11a8beebada8f651aa73704fb2637309742913072	7616934	-	-	-	stops
+audio/05_N_Recording.wav	847d1ebb9f8bb86d258ddd98ff8dbd1788822bb212cf8f0cc326f17b617916dd	10203402	-	-	-	stops
+audio/05_O_Recording.wav	c759a6c9e0bf94f1026f64d0bf70571ff3b31f2dd5a77ebf47731eb08dd8318a	9911538	-	-	-	stops
+audio/05_RN_Recording.wav	dab1d4b957eaf7f4f5b2f1031853ecc6bf894a1e5d93c2908d17a14457b36fe4	6653406	-	-	-	stops
+audio/05_R_Recording.wav	74760654d9581f437ac12731d4436d4bfdd25f9c6eb9d8b7a662000c4cf1f76e	6234858	-	-	-	stops
+audio/06_N_Recording.wav	7f1a8ca07ed9f8fcba8400321643774b459208e9e526c9d2ca5fb9570687d0b5	7798272	-	-	-	stops
+audio/06_O_Recording.wav	8a8e4c722f9aba311f2f1b18f69015ebcc1b7f0b30c3bf2892f904028a11def4	7798272	-	-	-	stops
+audio/07_O_Recording.wav	79dddc25c5072743f41bade92c2bf703d01ed6fd4c5780a14a146d96ef7b0767	7005870	-	-	-	stops
+audio/07_R_Recording.wav	57ad3b09415d0b2083202ab33e11f288d1ebfe792cb97038b0e55be4beb0eed4	5456508	-	-	-	stops
+audio/08_O_Recording.wav	d24532df99b5c73ed0aa954c0bd0074295644d25d67c639d0e2b100a8e32180c	9850518	-	-	-	stops
+audio/08_R_Recording.wav	8ed91706decb93a3cd989599c80041bb1f2bf267fa9e517fe33fe7bed5888ea3	8893008	-	-	-	stops
+audio/09_N_Recording.wav	8a2ffa7ca6feb85c8b9ca1abc00c3a8f2e3cd35ec5f6a7ee8fcd5890f12bd30a	9554400	-	-	-	stops
+audio/09_O_Recording.wav	959d0c2e306ddf76bae861861be9057142710a24d076c600baab1fea2791197b	9325338	-	-	-	stops
+audio/10_O_Recording.wav	6dd9bf55bfb16b97a7aa3b1ad3de253bce77c3529495d62141af80308501f03d	14927766	-	-	-	stops
+audio/10_RN_Recording.wav	874371a7debea5586dd1f663939ac6a484a2cf1b39a51b107f57bfee8840a868	9602466	-	-	-	stops
+audio/11_O_Recording.wav	2e96ade68c757d42f22f466ce4386761f43290a1a6ab7db102f22812488ea0c3	7483662	-	-	-	stops
+audio/11_RN_Recording.wav	487a09faaf9ee030a452a91315ed8758ef24be4fa6be3c947dbbdb0a8c5b6daf	8496552	-	-	-	stops
+audio/12_O_Recording.wav	f0032a596bd525810ba5ee47430ebf219d4d282db098f8a6a45d25c373732549	6863526	-	-	-	stops
+audio/12_R_Recording.wav	995b0065906caa8741da9040b95f25ffde227bb671f539da802201b8fc98ac0c	5955828	-	-	-	stops
+audio/13_N_Recording.wav	73500b1263a153d350ca2eb4d8286ece4358db60716b0ba192d293bbce251964	5581338	-	-	-	stops
+audio/13_O_Recording.wav	a251153fc1ef3bad9e77cbb3c5fead425f8e178a3d3f1b8524c42f8312ca84bc	5559306	-	-	-	stops
+audio/13_RN_Recording.wav	1e942044f4f4ef9a1163b2c1f43fc062df48c04251dd93ea0d374218b5947e15	4905786	-	-	-	stops
+scores/01_O_Score.xml	920f30933d977708ebe6211b14e73936f719a46889b0b7270970388747929df5	24101	-	-	-	score
+scores/02_O_Score.xml	f1db5d4da2a779f781e44d4da8f56e050a6a5fb7d84c71c0b77459a11b5c1e51	20422	-	-	-	score
+scores/03_O_Score.xml	b125a6d6d69efa1e33bd1260802074b0d458e5caf899d0d70c4c3871b02469fc	19472	-	-	-	score
+scores/04_O_Score.xml	3385375838ad17d51f3d38570d64ccaefd7b5864abf23c80f98e7d32b9d9e825	39337	-	-	-	score
+scores/05_O_Score.xml	dc4aaa5c5214ba92733708688f918a3fc36feccaeed80f1cc6f908c24e9fe3f9	35664	-	-	-	score
+scores/06_O_Score.xml	d566fec2189c43bb6e2142a74f1022feb143ac87a6bb76dc2cc08e092c2b78c0	29055	-	-	-	score
+scores/07_O_Score.xml	d9c040d06a25765854ca7c1e48ec6dd39f516f10b78f91261f6465b8d32a41a0	21936	-	-	-	score
+scores/08_O_Score.xml	1fa41b1d2f7e3aeacae823018f74ee491471ba8037ca1c43d1d39ccb45d4b835	32592	-	-	-	score
+scores/09_O_Score.xml	594a55b7f153dfd11c9983f796e2d70f5e7b0f3613d7b752febcf9a462243ffe	49740	-	-	-	score
+scores/10_O_Score.xml	d0b5f6b21b4f5413d8304dec9f727402457d20bc0653a59875eda713881a7ee7	106880	-	-	-	score
+scores/11_O_Score.xml	63b9c77dedb68a9fdc95e73c3c9c3bc8fc395d4c98f57730e31210167e74c26a	55404	-	-	-	score
+scores/12_O_Score.xml	185148bd14ef910ad3e06871e8e31a07f38ec04f22facece7f093ae81ace34c7	28281	-	-	-	score
+scores/13_O_Score.xml	2ad19b1e6335c0b53cd2f013ef5ea426630e2974519ebfb37ecb296ff877f144	22501	-	-	-	score

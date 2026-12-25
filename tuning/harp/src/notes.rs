@@ -18,8 +18,8 @@ pub fn hz_of(key: u8) -> f64 {
     440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0)
 }
 
-/// `harp`'s note on `key`, measured as a recording.
-pub fn of_chiff(harp: &Harp, key: u8) -> Result<Plucked> {
+/// `harp`'s note on `key`.
+pub fn chiff(harp: &Harp, key: u8) -> Result<Audio> {
     let note = Note::new(Instrument::Harp(harp.clone()), hz_of(key), LENGTH);
     let sound = Renderer::new(48_000)
         .and_then(|mut r| r.render(&Sound::Note(note)))
@@ -28,28 +28,40 @@ pub fn of_chiff(harp: &Harp, key: u8) -> Result<Plucked> {
         samples: sound.samples.iter().map(|&v| f64::from(v)).collect(),
         rate: sound.sample_rate,
     };
-    let mut found = plucked::measure(&[audio.halved_to(RATE)], hz_of(key))?;
-    found.key = key;
-    Ok(found)
+    Ok(audio.halved_to(RATE))
 }
 
-/// The note in `file`, noted `note <key> v<layer>`; none of other files. Its
-/// channels are microphones apart from each other, so their powers are
-/// averaged.
-pub fn of_row(file: &Path, row: &Row) -> Result<Option<Plucked>> {
+/// `harp`'s note on `key`, measured as a recording.
+pub fn of_chiff(harp: &Harp, key: u8) -> Result<Plucked> {
+    partials(&[chiff(harp, key)?], key, 0)
+}
+
+/// The key and the layer of `row`, noted `note <key> v<layer>`; none of other
+/// files.
+pub fn played(row: &Row) -> Result<Option<(u8, u8)>> {
     let words: Vec<&str> = row.note.split(' ').collect();
     let ["note", key, layer] = words[..] else {
         return Ok(None);
     };
     let wrong = |_| Error::new(format!("{}: note {:?}", row.path, row.note));
-    let key: u8 = key.parse().map_err(wrong)?;
-    let layer: u8 = layer.trim_start_matches('v').parse().map_err(wrong)?;
-    let channels: Vec<Audio> = Audio::read_channels(file)?
-        .into_iter()
-        .map(|c| c.halved_to(RATE))
-        .collect();
-    let mut note = plucked::measure(&channels, hz_of(key))?;
+    let layer = layer.trim_start_matches('v');
+    Ok(Some((
+        key.parse().map_err(wrong)?,
+        layer.parse().map_err(wrong)?,
+    )))
+}
+
+/// The channels of the recording in `file`: microphones apart from each other,
+/// so their powers are averaged.
+pub fn channels(file: &Path) -> Result<Vec<Audio>> {
+    let channels = Audio::read_channels(file)?.into_iter();
+    Ok(channels.map(|c| c.halved_to(RATE)).collect())
+}
+
+/// The partials of the note on `key` in `channels`.
+pub fn partials(channels: &[Audio], key: u8, layer: u8) -> Result<Plucked> {
+    let mut note = plucked::measure(channels, hz_of(key))?;
     note.key = key;
     note.layer = layer;
-    Ok(Some(note))
+    Ok(note)
 }

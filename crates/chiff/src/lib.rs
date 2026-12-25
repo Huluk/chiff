@@ -83,7 +83,12 @@ pub use timeline::{Loudness, Mixer, Part, Timeline};
 /// default, for the tuning crates of this repository; it may change in any
 /// release. Items come with each instrument's recipe.
 #[cfg(feature = "tuning")]
-pub mod tuning {}
+pub mod tuning {
+    /// The harp's strings, body and release.
+    pub mod harp {
+        pub use crate::instrument::harp::tuning::{constants, times, without_first_fall};
+    }
+}
 
 /// The mix of samples `from..to` by the formula of [`Plan`], the reference
 /// tests check plans against; only with the feature `testing`, unstable
