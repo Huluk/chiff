@@ -787,9 +787,10 @@ repeat of a tune is ornamented a little differently.
   last 30 to 70 ms (Köküer, Ali-MacLachlan, Jančovič and others, among them
   *Curating and annotating a collection of traditional Irish flute recordings to
   facilitate stylistic analysis*). The recordings themselves, without a
-  licence, were not used. Where they go is by judgement: cuts on beats and between
-  notes of one pitch, strikes after a note above and never after a step up, rolls on beats held for a beat
-  or more. No measurements of harpists were found.
+  licence, were not used. Where they go is by judgement: cuts on beats and
+  between notes of one pitch, strikes after a note above and never after a
+  step up, rolls on beats held for a beat or more. No counts of harpists'
+  ornaments were found.
 
 ### Rubato
 
