@@ -415,7 +415,9 @@ impl Eight<'_> {
     /// Adds samples `from` on to `out`, as many as it has, the input at
     /// each sample given by `x`.
     fn add(&mut self, from: usize, x: impl Fn(usize) -> f64, out: &mut [f64]) {
-        let (p, q, c, v) = (self.a1, self.a2, self.b, self.w);
+        // Of known length, the compiler works on several at once.
+        let of = |x: &[f64]| -> [f64; 8] { core::array::from_fn(|j| x[j]) };
+        let (p, q, c, v) = (of(self.a1), of(self.a2), of(self.b), of(self.w));
         let (mut u, mut before) = (self.last, self.before);
         for (i, out) in (from..).zip(out) {
             let x = x(i);

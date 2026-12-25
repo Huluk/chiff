@@ -9,12 +9,12 @@ use crate::random::{Random, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::body::{Burst, Soundboard};
 use crate::synth::curve::{Curve, curve_at};
-use crate::synth::let_go::{Ringing, Swing, damping};
+use crate::synth::let_go::{Ringing, Start, Swing, damping};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise};
 use crate::time::{Micros, samples_for};
 
-use super::body::{diffuse, hit, knock_level, soundboard, swell};
+use super::body::{diffuse, hit, hit_samples, knock_level, soundboard, swell};
 use super::case;
 use super::kinds::Kind;
 use super::tables::at;
@@ -157,13 +157,6 @@ struct Strings {
     damping: f64,
 }
 
-/// What the start of a note is levelled by: the gain of its knock and the
-/// root mean square of its first 0.3 s.
-struct Gains {
-    knock: f64,
-    loud: f64,
-}
-
 /// A note's strings, struck at sample 0, on the soundboard.
 pub(super) struct Struck {
     kind: &'static Kind,
@@ -220,23 +213,26 @@ impl Struck {
         }
     }
 
-    /// The note for `length`, its dampers falling `end` before that.
-    pub(super) fn sound(&self, length: Micros, end: Micros) -> Vec<f64> {
+    /// The note for `length`, its dampers falling `end` before that, and what
+    /// it starts with.
+    pub(super) fn sound(&self, length: Micros, end: Micros) -> (Vec<f64>, Start) {
         let count = samples_for(length, self.rate) as usize;
         let end = (samples_for(end, self.rate) as usize).min(count / 2);
         let damped = count - end;
-        let (mut sound, gains) = self.held(count, damped);
+        let (mut sound, start) = self.held(count, damped);
         if has_damper(self.hz) {
-            let note = sound[..damped.min(self.loud())].to_vec();
-            self.add_action(&mut sound[damped..], &note);
+            let note = damped.min(self.loud());
+            let loud = rms_of(&sound, note);
+            self.add_action(&mut sound[damped..], loud, note);
         }
-        self.add_knock(&mut sound, 0, &gains);
-        self.at_full_rate(sound)
+        self.add_knock(&mut sound, 0, &start);
+        (self.at_full_rate(sound), start)
     }
 
     /// `count` samples at the full rate from sample `at` on, where the
-    /// dampers fall.
-    pub(super) fn let_go(&self, at: usize, count: usize) -> Vec<f64> {
+    /// dampers fall; `start` is what the note starts with, found by rendering
+    /// that much of it where not known.
+    pub(super) fn let_go(&self, at: usize, count: usize, start: Option<Start>) -> Vec<f64> {
         let times = self.times();
         // Damped a little after `at`, where the interpolation to the full
         // rate no longer reaches back before it.
@@ -244,7 +240,7 @@ impl Struck {
         let until = (at + count).div_ceil(times) + TAPS;
         let from = (at / times).saturating_sub(samples_for(BEFORE, self.rate) as usize);
         let settled = self.strings.iter().map(|s| s.rise).max().unwrap_or(0);
-        let (note, gains) = self.held(self.loud(), usize::MAX);
+        let gains = start.unwrap_or_else(|| self.held(self.loud(), usize::MAX).1);
         let (from, mut sound) = if from < settled {
             (0, self.held(until, damped).0)
         } else {
@@ -253,7 +249,7 @@ impl Struck {
             (from, sound)
         };
         if has_damper(self.hz) {
-            self.add_action(&mut sound[damped - from..], &note);
+            self.add_action(&mut sound[damped - from..], gains.loud, self.loud());
         }
         self.add_knock(&mut sound, from, &gains);
         let start = at - times * from;
@@ -267,7 +263,7 @@ impl Struck {
 
     /// `count` samples of the note, damped from sample `damped` on, and what
     /// its knock and its hit are levelled by.
-    fn held(&self, count: usize, damped: usize) -> (Vec<f64>, Gains) {
+    fn held(&self, count: usize, damped: usize) -> (Vec<f64>, Start) {
         let mut sound = self.board.radiate(&self.force(count, damped));
         diffuse(&mut sound, self.hz, self.rate);
         swell(
@@ -278,26 +274,23 @@ impl Struck {
             self.rate,
         );
         let level = knock_level(self.kind, self.hz, self.emphasis);
-        let (_, knock) = self
+        let (_, noise) = self
             .kind
             .knock
             .noise(&sound, self.hz, self.seed, self.rate, level);
-        let gains = Gains {
-            knock,
-            loud: rms_of(&sound, self.loud()),
-        };
-        (sound, gains)
+        let loud = rms_of(&sound, self.loud());
+        (sound, Start { loud, noise })
     }
 
     /// Adds the knock, the case and the hit of the note's start to `sound`, which
     /// starts at sample `from`.
-    fn add_knock(&self, sound: &mut [f64], from: usize, gains: &Gains) {
-        let knock = self
-            .kind
-            .knock
-            .unlevelled(from + sound.len(), self.hz, self.seed, self.rate);
-        for (value, noise) in sound.iter_mut().zip(knock.iter().skip(from)) {
-            *value += gains.knock * noise;
+    fn add_knock(&self, sound: &mut [f64], from: usize, start: &Start) {
+        let knock = &self.kind.knock;
+        if from < knock.samples(self.rate) {
+            let noise = knock.unlevelled(from + sound.len(), self.hz, self.seed, self.rate);
+            for (value, noise) in sound.iter_mut().zip(noise.iter().skip(from)) {
+                *value += start.noise * noise;
+            }
         }
         if let Some(levels) = self.kind.case {
             let swings = case::struck(levels, self.hz, self.emphasis, self.seed, self.rate);
@@ -305,27 +298,29 @@ impl Struck {
             let mut case = vec![0.0; sound.len()];
             Swing::add_all(&swings, &mut case, usize::MAX, 1.0, 1e-6);
             for (value, case) in sound.iter_mut().zip(case) {
-                *value += gains.loud * case;
+                *value += start.loud * case;
             }
         }
-        if self.emphasis <= 0.0 {
+        if self.emphasis <= 0.0 || from >= hit_samples(self.rate) {
             return;
         }
         let hit = hit(&self.board, contact(self.hz, self.emphasis), self.rate);
         let level = self.emphasis * from_db(-curve_at(self.kind.hits, self.hz));
         let first = samples_for(Micros(30_000), self.rate) as usize;
-        let gain = level * gains.loud / rms_of(&hit, first);
+        let gain = level * start.loud / rms_of(&hit, first);
         for (value, hit) in sound.iter_mut().zip(hit.iter().skip(from)) {
             *value += gain * hit;
         }
     }
 
-    /// Adds the action falling back to `end`, its level against `note`.
-    fn add_action(&self, end: &mut [f64], note: &[f64]) {
+    /// Adds the action falling back to `end`, its level against a note of
+    /// `note` samples as loud as `loud`.
+    fn add_action(&self, end: &mut [f64], loud: f64, note: usize) {
         for (burst, level) in ACTION {
             let seed = self.seed ^ ACTION_SEED ^ burst.lowest.to_bits();
-            let (_, gain) = burst.noise(note, self.hz, seed, self.rate, level);
-            let noise = burst.unlevelled(end.len(), self.hz, seed, self.rate);
+            let noise = burst.unlevelled(end.len().max(note), self.hz, seed, self.rate);
+            let heard = &noise[..note.min(noise.len())];
+            let gain = Burst::gain(heard, loud, self.rate, level);
             for (value, noise) in end.iter_mut().zip(noise) {
                 *value += gain * noise;
             }
