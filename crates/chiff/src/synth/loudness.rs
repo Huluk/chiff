@@ -1,9 +1,9 @@
 //! Loudness after ITU-R BS.1770.
 
-use super::filters::{Biquad, filter_on};
+use super::filters::{Biquad, filter_on, magnitude_at};
 use crate::math;
 use crate::signal::{amplitude_db, from_db, peak_of, power_db};
-use crate::time::Micros;
+use crate::time::{Micros, samples_for};
 
 /// Loudness in LUFS that every note is set to, over its loudest 400 ms.
 pub(crate) const NOTE_LOUDNESS: f64 = -16.0;
@@ -16,16 +16,39 @@ pub(crate) const MAX_PEAK: f64 = 0.89;
 /// length.
 pub(crate) const LEVEL_REFERENCE: Micros = Micros(1_500_000);
 
-/// `samples` at `rate` set to note loudness, in place: −16 LUFS over the
-/// loudest 400 ms, the peak at most [`MAX_PEAK`]. `weighted` is a work
-/// buffer. Gives the gain that took.
-pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut Vec<f64>) -> f64 {
-    let gain = note_loudness_gain_of(samples, rate, weighted);
+/// How long after its last string starts a struck or plucked sound, dying
+/// away, is loudest at the latest.
+const DYING: Micros = Micros(1_000_000);
+
+/// [`with_note_loudness`] of struck or plucked strings, the last starting at
+/// `last`: they are loudest while they start, so the rest is not weighed.
+pub(crate) fn with_dying_loudness(
+    samples: &mut [f32],
+    last: Micros,
+    rate: u32,
+    weighted: &mut Vec<f64>,
+) -> f64 {
+    let until = samples_for(Micros(last.0.saturating_add(DYING.0)), rate) as usize;
+    let start = &samples[..samples.len().min(until)];
+    let gain = note_loudness_gain(loudest_of(start, rate, weighted), peak_of(samples));
+    scale(samples, gain);
+    gain
+}
+
+fn scale(samples: &mut [f32], gain: f64) {
     if gain != 1.0 {
         for sample in samples {
             *sample = (f64::from(*sample) * gain) as f32;
         }
     }
+}
+
+/// `samples` at `rate` set to note loudness, in place: −16 LUFS over the
+/// loudest 400 ms, the peak at most [`MAX_PEAK`]. `weighted` is a work
+/// buffer. Gives the gain that took.
+pub(crate) fn with_note_loudness(samples: &mut [f32], rate: u32, weighted: &mut Vec<f64>) -> f64 {
+    let gain = note_loudness_gain_of(samples, rate, weighted);
+    scale(samples, gain);
     gain
 }
 
@@ -107,7 +130,29 @@ pub(crate) fn lufs(mean_square: f64) -> f64 {
 
 /// The mean square of a K-weighted signal of `lufs`.
 pub(crate) fn mean_square_of(lufs: f64) -> f64 {
-    math::pow(10.0, (lufs + 0.691) / 10.0)
+    10f64.powf((lufs + 0.691) / 10.0)
+}
+
+/// By what factor K-weighting at `rate` raises the power of a partial, by
+/// its Hz.
+pub(crate) fn weight_at(rate: u32) -> impl Fn(f64) -> f64 {
+    let filters = k_weighting(rate);
+    move |hz| {
+        let powers = filters.iter().map(|&f| magnitude_at(f, hz, rate).powi(2));
+        powers.product()
+    }
+}
+
+/// The loudness in LUFS of the loudest 400 ms of a sound of K-weighted
+/// `powers`, taken `rate` times a second.
+pub(crate) fn loudest_of_powers(powers: &[f64], rate: f64) -> f64 {
+    let step = (0.1 * rate).round() as usize;
+    let slices: Vec<f64> = powers.chunks_exact(step).map(|s| s.iter().sum()).collect();
+    let loudest = slices
+        .windows(4)
+        .map(|block| block.iter().sum())
+        .fold(0.0, math::max);
+    lufs(loudest / (4 * step) as f64)
 }
 
 /// [`loudest_of`] of `x`, already weighted.
@@ -226,11 +271,11 @@ impl Meter {
 fn k_weighting(rate: u32) -> [Biquad; 2] {
     use core::f64::consts::{FRAC_1_SQRT_2, PI};
     let rate = f64::from(rate);
-    let a = math::pow(10.0, 4.0 / 40.0);
+    let a = 10f64.powf(4.0 / 40.0);
     let w = 2.0 * PI * 1500.0 / rate;
-    let alpha = math::sin(w) / (2.0 * FRAC_1_SQRT_2);
-    let cos = math::cos(w);
-    let root = 2.0 * math::sqrt(a) * alpha;
+    let alpha = w.sin() / (2.0 * FRAC_1_SQRT_2);
+    let cos = w.cos();
+    let root = 2.0 * a.sqrt() * alpha;
     let a0 = (a + 1.0) - (a - 1.0) * cos + root;
     let shelf = Biquad {
         b0: a * ((a + 1.0) + (a - 1.0) * cos + root) / a0,
@@ -240,8 +285,8 @@ fn k_weighting(rate: u32) -> [Biquad; 2] {
         a2: ((a + 1.0) - (a - 1.0) * cos - root) / a0,
     };
     let v = 2.0 * PI * 38.0 / rate;
-    let beta = math::sin(v) / (2.0 * 0.5);
-    let c = math::cos(v);
+    let beta = v.sin() / (2.0 * 0.5);
+    let c = v.cos();
     let b0 = 1.0 + beta;
     let high_pass = Biquad {
         b0: (1.0 + c) / 2.0 / b0,

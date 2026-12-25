@@ -10,6 +10,7 @@ use crate::signal::{from_db, rms_of};
 use crate::synth::curve::curve_at;
 use crate::synth::filters::{Biquad, butterworth, filter_in_place, resonator};
 use crate::synth::{rise, steady_noise, white_noise};
+use crate::time::{Micros, samples_for};
 
 /// How far each rank wavers in level, all its partials alike: by up to
 /// ±2.5 %, heading somewhere new about [`WAVER_RATE`] times a second.
@@ -172,7 +173,7 @@ pub(super) fn onset_at(rows: &[ReedOnsetRow], note: f64) -> Onset {
 
 /// The share of a raised cosine's span before it reaches 10 %.
 fn tenth() -> f64 {
-    math::acos(0.8) / PI
+    0.8f64.acos() / PI
 }
 
 /// How partial n (from 0) of a reed rises with `onset`: its group's rise,
@@ -251,23 +252,23 @@ pub(super) fn between_harmonics(
     }
     let rate_hz = f64::from(rate);
     let fall = onset.fall / 1000.0;
-    let count = length.min((fall * math::ln(1000.0) * rate_hz).ceil() as usize);
+    let count = length.min((fall * 1000f64.ln() * rate_hz).ceil() as usize);
     let gains: Vec<f64> = (0..count)
         .map(|i| {
             let at = i as f64;
-            math::min(1.0, first.at(at / rate_hz)) * math::exp(-at / rate_hz / fall)
+            math::min(1.0, first.at(at / rate_hz)) * (-at / rate_hz / fall).exp()
         })
         .collect();
     let mut sound = vec![0.0; count];
     for k in 1..amplitudes.len().min(17) {
         let ratio = k as f64 + 0.5;
-        let amplitude = math::sqrt(amplitudes[k - 1] * amplitudes[k]);
+        let amplitude = (amplitudes[k - 1] * amplitudes[k]).sqrt();
         if ratio * hz >= rate_hz / 2.0 || amplitude == 0.0 {
             continue;
         }
         let turn = 2.0 * PI * ratio * hz / rate_hz;
-        let (along, across) = (math::cos(turn), math::sin(turn));
-        let (mut c, mut s) = (math::cos(ratio * phase), math::sin(ratio * phase));
+        let (along, across) = (turn.cos(), turn.sin());
+        let (mut c, mut s) = ((ratio * phase).cos(), (ratio * phase).sin());
         let scale = amplitude * from_db(level);
         for (value, &gain) in sound.iter_mut().zip(&gains) {
             *value += scale * gain * s;
@@ -338,12 +339,16 @@ pub(super) fn share_at(shares: &[f64], hz: f64) -> f64 {
     }
 }
 
+/// How much of a reed's noise its power is measured over.
+const NOISE_MEASURED: Micros = Micros(500_000);
+
 /// The noise of reed `ranks`, each of its power in each band of
 /// [`NOISE_EDGES`] as mean square, rising with its gain, at most
 /// `length` samples at `rate`: each band its own noise, drawn for
 /// `note`, through edges of two like second-order Butterworth sections
 /// (Linkwitz–Riley), at the ranks' summed power, as taken every `step`
-/// samples. None where silent.
+/// samples; its power is measured over the first [`NOISE_MEASURED`], so
+/// that a longer note begins as a shorter one does. None where silent.
 pub(super) fn reed_noise(
     ranks: &[([f64; 5], Gain)],
     length: usize,
@@ -352,6 +357,7 @@ pub(super) fn reed_noise(
     note: i64,
 ) -> Option<Vec<f64>> {
     let rate_hz = f64::from(rate);
+    let measured = samples_for(NOISE_MEASURED, rate) as usize;
     let mut noise: Option<Vec<f64>> = None;
     for b in 0..NOISE_EDGES.len() {
         let sources: Vec<(f64, Gain)> = ranks
@@ -363,14 +369,14 @@ pub(super) fn reed_noise(
             continue;
         }
         let seed = seed_for(b as i64, seed_for(31, note) & 0xFFFF_FFFF);
-        let mut band = steady_noise(length, seed);
+        let mut band = steady_noise(length.max(measured), seed);
         let high_pass = butterworth(NOISE_EDGES[b], rate, true);
         let low_pass = NOISE_EDGES
             .get(b + 1)
             .filter(|&&top| top < 0.45 * rate_hz)
             .map(|&top| butterworth(top, rate, false));
         edges_in_place(&mut band, high_pass, low_pass);
-        let rms = rms_of(&band, band.len());
+        let rms = rms_of(&band, measured);
         if rms == 0.0 {
             continue;
         }
@@ -379,9 +385,9 @@ pub(super) fn reed_noise(
         let level_at = |seconds: f64| {
             let mut sum = 0.0;
             for &(power, gain) in &sources {
-                sum += power * math::pow(gain.at(seconds), 2.0);
+                sum += power * gain.at(seconds).powf(2.0);
             }
-            math::sqrt(sum)
+            sum.sqrt()
         };
         let mut from = level_at(0.0);
         let mut start = 0;
@@ -454,8 +460,8 @@ pub(super) fn puff_at(puff: &[(i32, f64)], note: f64) -> f64 {
     a + (note - f64::from(from)) / f64::from(to - from) * (b - a)
 }
 
-/// The chiff of a note, at most `length` samples at `rate`: one noise
-/// for all `ranks` (each its steady power and its puff in dB), through
+/// The chiff of a note at `rate`: one noise for all `ranks` (each its
+/// steady power and its puff in dB), through
 /// a resonance at 3.5 times the `lowest` of their frequencies, at most
 /// 6 kHz, as wide as 3 times it. Steadily each rank's lies `level` dB
 /// below its steady tone; it puffs louder by its puff over
@@ -465,21 +471,19 @@ pub(super) fn chiff_of(
     ranks: &[(f64, f64)],
     lowest: f64,
     level: f64,
-    length: i64,
     rate: u32,
     seed: i64,
 ) -> Option<Vec<f64>> {
     let rate_hz = f64::from(rate);
-    let window = (PUFF_FALL * math::ln(1000.0) * rate_hz).ceil() as i64;
-    let count = window.min(length);
+    let window = (PUFF_FALL * 1000f64.ln() * rate_hz).ceil() as usize;
     let mut total = 0.0;
     for &(power, _) in ranks {
         total += power;
     }
-    if count <= 0 || total == 0.0 || level == f64::NEG_INFINITY {
+    if window == 0 || total == 0.0 || level == f64::NEG_INFINITY {
         return None;
     }
-    let mut noise = white_noise(window as usize, seed);
+    let mut noise = white_noise(window, seed);
     filter_in_place(
         resonator(math::min(6000.0, 3.5 * lowest), 3.0 * lowest, rate, None),
         &mut noise,
@@ -488,30 +492,29 @@ pub(super) fn chiff_of(
     if noise_rms == 0.0 {
         return None;
     }
-    let gain = from_db(level) * math::sqrt(total) / noise_rms;
+    let gain = from_db(level) * total.sqrt() / noise_rms;
     let (onset, ending) = (0.002 * rate_hz, 0.005 * rate_hz);
     let boosts: Vec<(f64, f64)> = ranks
         .iter()
         .map(|&(power, puff)| (power / total, boost_for(puff)))
         .collect();
-    let count = count as usize;
-    let chiff = (0..count)
+    let chiff = (0..window)
         .map(|i| {
             let at = i as f64;
-            let fall = math::exp(-at / rate_hz / PUFF_FALL);
+            let fall = (-at / rate_hz / PUFF_FALL).exp();
             let mut power = 0.0;
             for &(share, boost) in &boosts {
                 let swell = 1.0 + boost * fall;
                 power += share * swell * swell;
             }
-            let left = (count - i) as f64;
+            let left = (window - i) as f64;
             let edge = (if at < onset { rise(at / onset) } else { 1.0 })
                 * (if left < ending {
                     rise(left / ending)
                 } else {
                     1.0
                 });
-            gain * math::sqrt(power) * noise[i] * edge
+            gain * power.sqrt() * noise[i] * edge
         })
         .collect();
     Some(chiff)
@@ -525,8 +528,8 @@ fn boost_for(puff: f64) -> f64 {
         return 0.0;
     }
     const RATIO: f64 = PUFF_FALL / PUFF_SPAN;
-    let once = RATIO * (1.0 - math::exp(-1.0 / RATIO));
-    let twice = RATIO / 2.0 * (1.0 - math::exp(-2.0 / RATIO));
-    let want = math::pow(10.0, puff / 10.0);
-    (-2.0 * once + math::sqrt(4.0 * once * once + 4.0 * twice * (want - 1.0))) / (2.0 * twice)
+    let once = RATIO * (1.0 - (-1.0 / RATIO).exp());
+    let twice = RATIO / 2.0 * (1.0 - (-2.0 / RATIO).exp());
+    let want = 10f64.powf(puff / 10.0);
+    (-2.0 * once + (4.0 * once * once + 4.0 * twice * (want - 1.0)).sqrt()) / (2.0 * twice)
 }

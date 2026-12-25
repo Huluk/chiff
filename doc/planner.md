@@ -183,11 +183,9 @@ chord's accent, direction and spread, the bits of an emphasis other than
 the harp or the metronome), and a note's tongued onset
 (none at an attack fraction of 1, which sounds as `Onset::Natural`)
 and, for the start alone of a tongued note in a melody, `start`. On the
-organ, whose every sample depends on its length from the start, the id
-also holds the registration (its stops as bits), the note's key
+organ the id also holds the registration (its stops as bits), the note's key
 (clamped to F1 to C7, as the organ reads it) or those of a chord
-(`-k60_67`) and its length to render
-(`organ_06`, `-k73`, `-l1500000`), so that two clips of one id are
+(`organ_06`, `-k73`, `-k60_67`), so that two clips of one id are
 the same length; `touch` changes no note and is not in it. A
 harpsichord's holds its stops as bits too where they are not the default
 (`harpsichord_01`). So does a
@@ -206,24 +204,14 @@ how long that note is held (up to where `Track::fade_out_at` cuts it),
 the [release](#note-ends) its placement fades out over, and
 a coda of 80 ms (the plain tone's 20 ms, the piano's and the guitar's
 200 ms), at least the fade-out at the
-end of every render (80 ms; the plain tone's 20 ms, the clarinet's
-60 ms), and at least 580 ms but on the plain tone and the clarinet,
-which are rendered for their own length (a clarinet note of its own
-attack in a melody as its runs render it: 1.5 s, a longer one in whole
-seconds); at most 60 s. Its placements
+end of every render (80 ms; the plain tone's 20 ms, the clarinet's and
+the organ's 60 ms), and at least 580 ms but on the plain tone, the
+clarinet and the organ, which are rendered for their own length; at
+most 60 s. Its placements
 cut each note where it ends and fade it there, so the coda is not
-heard. The organ is rendered as Tontreffer and its runs render it: 1.5 s,
-a note sounding longer in whole seconds, at most 60 s; a clip of one id
-is never lengthened. The voice is rendered for the length of its note or
+heard. The voice is rendered for the length of its note or
 line and its release, and fades itself out; where the track's fade-out ends within one, it
 is still rendered whole and cut there.
-
-In a harmony every clip of a note of its own attack is rendered as
-Tontreffer renders it: 1.6 s on the harpsichord and the flute, 1.5 s on
-the others but the piano and the guitar, which keep the rule above, a
-note sounding longer in whole seconds, at most 60 s; a note sounding into
-its clip's last 80 ms (the plain tone's 20 ms) is read into the clip's own
-fade-out, as in the app. The rule comes from Tontreffer and may change.
 
 A clip is never longer than level 1's longest note, 60 s. A note held
 into the coda and the release before it (held to within 0.2 s of 60 s) sounds to the
@@ -250,9 +238,10 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Piano, notes and chords | 580 ms (its coda 200 ms), as checked at 27.5 Hz to 2.6 kHz against 3 s |
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone, clarinet | every length, as checked from 30 ms at 110 Hz to 1 kHz against 20 s |
-| Organ, voice | not applicable: the id holds the length |
+| Organ, notes and chords | every length, as checked from 20 ms at 65 Hz to 1 kHz against 4 s |
+| Voice | not applicable: the id holds the length |
 
-The plain tone and the clarinet take their level from 1.5 s of the note
+The plain tone, the clarinet and the organ take their level from 1.5 s of the note
 however long the render, so they are rendered for their own length. The
 planner renders every other clip for at least 580 ms, the harp's length:
 from there the guarantee holds on every instrument. Below its range
@@ -404,10 +393,7 @@ The rules of this version:
 - `Track::fade_out_at`: the track fades out linearly over 2 s and ends
   there; sounds after it are dropped, those over it cut, their clips
   rendered only as long as they then sound (a 5 s plain tone faded out
-  from 0: 2.02 s; an organ note by its own rule, 1.5 s at least). An
-  organ note so cut sounds unlike the same note without the fade, as
-  the organ's samples depend on the length rendered, which its clip's
-  id holds.
+  from 0: 2.02 s).
 - Gains: the event's and the track's, in dB, at most 48 dB; the
   accent's boost on struck chords.
 - Accents by weight, in a melody and a harmony (Tontreffer's
@@ -891,10 +877,7 @@ the plan ends with its last sound, but:
 A melody on the flute or the clarinet mixed by the formula is level 1's
 `Run` of the same notes, bit for bit, but:
 
-- on the flute, where a note of its own attack sounds to within 80 ms
-  of the length the run renders it for (1.6 s, a longer one in whole
-  seconds), and below 65 Hz: the planner renders the flute for a note's
-  length (see "Longer renders of an id").
+- on the flute below 65 Hz (see "Longer renders of an id").
 
 The peak limit of the first deviation above holds here too, and for a
 melody on the voice, which is else level 1's `Run` of the same notes, bit
@@ -934,13 +917,13 @@ Known deviations from the app, kept:
   415 or 480 Hz, say) a rank of the break keys (67, 72, 73, 79, 84) and
   the compass's edges sounds an octave apart, until the app sends the
   key.
-- Outside a harmony, the app renders a note's clip on the
+- The app renders a note's clip on the
   harpsichord and the flute for 1.6 s, on the other instruments for
   1.5 s, a note sounding longer in whole seconds, and reads a note
   sounding into the last 80 ms of it from the clip's coda; the planner
   holds the clip to the note's last sample and renders the coda after
   it.
-- Outside a harmony, the app renders the plain tone and the clarinet
+- The app renders the plain tone and the clarinet
   for 1.5 s, a note sounding longer in whole seconds; the planner
   renders them for their length, so their notes differ from the app's
   throughout. The table above shows how much against 20 s renders, a

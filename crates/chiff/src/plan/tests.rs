@@ -66,7 +66,7 @@ fn plans_a_note_alone() {
     };
     assert_eq!(
         clip.id().to_string(),
-        "k1-piano-r4-48000-n-407b800000000000-s5"
+        "k1-piano-r5-48000-n-407b800000000000-s5"
     );
     assert!(clip.keep());
     assert_eq!(clip.samples(), samples_for(ms(1200), 48_000) as usize);
@@ -120,13 +120,13 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     };
     assert_eq!(
         id(Flute::default()),
-        "k1-flute_blend_v3ff0000000000000-r5-48000-n-407b800000000000-s0"
+        "k1-flute_blend_v3ff0000000000000-r6-48000-n-407b800000000000-s0"
     );
     assert_eq!(
         id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
-        "k1-flute_piccolo_v3fd0000000000000-r5-48000-n-407b800000000000-s0"
+        "k1-flute_piccolo_v3fd0000000000000-r6-48000-n-407b800000000000-s0"
     );
 }
 
@@ -148,7 +148,7 @@ fn ids_the_clarinet_by_its_kind() {
         (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
         (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
     ] {
-        assert!(id(sound).starts_with(&format!("k1-{name}-r5-")), "{name}");
+        assert!(id(sound).starts_with(&format!("k1-{name}-r6-")), "{name}");
     }
 }
 
@@ -341,7 +341,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-piano-r4-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
+            "k1-piano-r5-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -377,12 +377,12 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-clarinet-r5-48000-n-{}-s0", bits(64)),
+                format!("k1-clarinet-r6-48000-n-{}-s0", bits(64)),
                 4_800,
                 50_880
             ),
             (
-                format!("k1-clarinet-r5-48000-n-{}-s0", bits(60)),
+                format!("k1-clarinet-r6-48000-n-{}-s0", bits(60)),
                 19_200,
                 36_480
             ),
@@ -405,7 +405,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-guitar_flat_top-r6-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_flat_top-r7-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -1939,7 +1939,7 @@ fn ids_voices_apart() {
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(
         id(sung(69, 0, 300)),
-        "k1-voice_male_ap300000_pa-r8-48000-line-407b800000000000_380000-s0"
+        "k1-voice_male_ap300000_pa-r9-48000-line-407b800000000000_380000-s0"
     );
 }
 
@@ -2177,12 +2177,12 @@ fn ids_an_emphasis_only_where_there_is_one() {
     let hz = vec![220.0, 440.0];
     let id = |sound| Clip::new(sound, 48_000).id().to_string();
     let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
-    let plain = "k1-guitar_flat_top-r6-48000-n-407b800000000000-s0";
+    let plain = "k1-guitar_flat_top-r7-48000-n-407b800000000000-s0";
     assert_eq!(id(Sound::Note(note(0.0))), plain);
     assert_eq!(id(Sound::Note(note(-0.0))), plain);
     assert_eq!(
         id(Sound::Note(note(0.5))),
-        "k1-guitar_flat_top-r6-48000-n-407b800000000000-e3fe0000000000000-s0"
+        "k1-guitar_flat_top-r7-48000-n-407b800000000000-e3fe0000000000000-s0"
     );
     let chord = |emphasis| {
         let chord = Chord::new(guitar(), hz.clone(), ms(500));

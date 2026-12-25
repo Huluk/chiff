@@ -10,7 +10,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::math;
 use crate::plan::expression::{LineNote, Reading};
 use crate::plan::harmony::{CHORD_SPAN, CHORD_SPREAD};
 use crate::plan::rules::{as_timed, key_of, sound_seed};
@@ -258,8 +257,8 @@ fn draw(
             let (lasts, middle) = ((w[1] - w[0]) as f64, (w[0] as f64 + w[1] as f64) / 2.0);
             // One may reach into another: the most of them, not their sum.
             let most = stretches.iter().map(|s| s.at(middle)).fold(0.0, f64::max);
-            let late = last.map_or(1.0, |s| math::exp(s.at(middle)));
-            (lasts, math::exp(most), late)
+            let late = last.map_or(1.0, |s| s.at(middle).exp());
+            (lasts, most.exp(), late)
         })
         .collect();
     let written: f64 = spans.iter().map(|s| s.0).sum();

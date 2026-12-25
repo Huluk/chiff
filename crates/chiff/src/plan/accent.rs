@@ -5,7 +5,6 @@
 //! beat (weight 0.3) is no accent, nor is a note without a weight.
 
 use crate::instrument::InstrumentKind;
-use crate::math;
 use crate::signal::from_db;
 use crate::time::Micros;
 
@@ -42,9 +41,9 @@ pub(crate) fn gain(kind: InstrumentKind, weight: f64) -> f64 {
         return from_db(MIN_DB);
     }
     let db = if weight >= BEAT {
-        (DOWNBEAT_DB * math::ln(weight / BEAT) / math::ln(1.0 / BEAT)).clamp(0.0, DOWNBEAT_DB)
+        (DOWNBEAT_DB * (weight / BEAT).ln() / (1.0 / BEAT).ln()).clamp(0.0, DOWNBEAT_DB)
     } else {
-        (OFFBEAT_DB * math::ln(weight / BEAT) / math::ln(OFFBEAT / BEAT)).clamp(MIN_DB, 0.0)
+        (OFFBEAT_DB * (weight / BEAT).ln() / (OFFBEAT / BEAT).ln()).clamp(MIN_DB, 0.0)
     };
     from_db(db)
 }

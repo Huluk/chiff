@@ -2,7 +2,6 @@
 
 use core::f64::consts::PI;
 
-use crate::math;
 use crate::random::Random;
 
 pub(crate) mod additive;
@@ -20,7 +19,7 @@ pub(crate) mod run;
 
 /// A raised-cosine rise from 0 at `x` = 0 to 1 at `x` = 1.
 pub(crate) fn rise(x: f64) -> f64 {
-    0.5 - 0.5 * math::cos(PI * x)
+    0.5 - 0.5 * (PI * x).cos()
 }
 
 /// `samples` faded out over their last `over`, at most half of them, by a
@@ -75,6 +74,9 @@ pub(crate) fn render_rate(sample_rate: u32) -> u32 {
 /// Taps on each side of [`double_rate`]'s half-band filter.
 pub(crate) const TAPS: usize = 16;
 
+/// Samples computed side by side.
+const LANES: usize = 8;
+
 /// `values` at twice their rate: every other sample kept, those between
 /// interpolated by a half-band filter, a sinc with [`TAPS`] on each side
 /// under a Blackman window.
@@ -83,36 +85,28 @@ pub(crate) fn double_rate(values: &[f64]) -> Vec<f64> {
     let mut weights = [0.0; TAPS];
     for (k, weight) in weights.iter_mut().enumerate() {
         let t = k as f64 + 0.5;
-        let window = 0.42 + 0.5 * math::cos(PI * t / taps) + 0.08 * math::cos(2.0 * PI * t / taps);
+        let window = 0.42 + 0.5 * (PI * t / taps).cos() + 0.08 * (2.0 * PI * t / taps).cos();
         let sign = if k % 2 == 0 { 1.0 } else { -1.0 };
         *weight = sign / (PI * t) * window;
     }
     let sum = 2.0 * weights[1..].iter().fold(weights[0], |a, &b| a + b);
-    let at = |i: isize| {
-        usize::try_from(i)
-            .ok()
-            .and_then(|i| values.get(i))
-            .copied()
-            .unwrap_or(0.0)
-    };
+    // Silence around them, for the taps that reach out of them.
+    let mut padded = vec![0.0; values.len() + 2 * TAPS + LANES];
+    padded[TAPS..TAPS + values.len()].copy_from_slice(values);
     let mut out = vec![0.0; 2 * values.len()];
-    let inner = (TAPS - 1)..values.len().saturating_sub(TAPS);
-    for (n, &value) in values.iter().enumerate() {
-        out[2 * n] = value;
-        let mut y = 0.0;
-        if inner.contains(&n) {
-            let (before, after) = (&values[n + 1 - TAPS..=n], &values[n + 1..n + 1 + TAPS]);
-            for (k, &weight) in weights.iter().enumerate() {
-                y += weight * (before[TAPS - 1 - k] + after[k]);
-            }
-        } else {
-            let at_n = n as isize;
-            for (k, &weight) in weights.iter().enumerate() {
-                let k = k as isize;
-                y += weight * (at(at_n - k) + at(at_n + 1 + k));
+    for (block, out) in out.chunks_mut(2 * LANES).enumerate() {
+        let first = TAPS + block * LANES;
+        let mut between = [0.0; LANES];
+        for (k, &weight) in weights.iter().enumerate() {
+            let before = &padded[first - k..first - k + LANES];
+            let after = &padded[first + 1 + k..first + 1 + k + LANES];
+            for i in 0..LANES {
+                between[i] += weight * (before[i] + after[i]);
             }
         }
-        out[2 * n + 1] = y / sum;
+        for (i, pair) in out.as_chunks_mut::<2>().0.iter_mut().enumerate() {
+            *pair = [padded[first + i], between[i] / sum];
+        }
     }
     out
 }
@@ -161,7 +155,7 @@ mod tests {
 
     #[test]
     fn doubles_the_rate_between_the_samples() {
-        let wave = |t: f64| math::sin(2.0 * PI * t / 16.0);
+        let wave = |t: f64| (2.0 * PI * t / 16.0).sin();
         let values: Vec<f64> = (0..64).map(|n| wave(f64::from(n))).collect();
         let doubled = double_rate(&values);
         assert_eq!(doubled.len(), 128);

@@ -2,7 +2,6 @@
 //! in pitch from the note before, and a note's approach onto its pitch.
 
 use super::rise;
-use crate::math;
 use crate::time::Micros;
 
 /// A note of a legato tone: gliding to `frequency` over `glide` and
@@ -53,7 +52,7 @@ fn spans(steps: &[PitchStep]) -> impl Iterator<Item = Span> + '_ {
 /// The frequency `seconds` into the glide of `span`, whose frequencies
 /// are above 0 Hz.
 fn glide_at(span: &Span, ratio: f64, seconds: f64) -> f64 {
-    span.from * math::pow(ratio, rise((seconds - span.start) / span.glide))
+    span.from * ratio.powf(rise((seconds - span.start) / span.glide))
 }
 
 /// The frequency at `seconds` into a tone at `frequency` that glides

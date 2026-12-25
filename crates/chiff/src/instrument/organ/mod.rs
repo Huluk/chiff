@@ -10,7 +10,7 @@ use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::synth::additive::{Envelopes, FastFlutter, Tone, smooth_noise, synthesize_tone};
 use crate::synth::curve::harmonic_curve_at;
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::{Micros, samples_for};
 
 pub(crate) mod data;
@@ -355,10 +355,11 @@ pub(crate) fn render_note(
     let rate_hz = f64::from(rate);
     let note = seed_of(frequency);
     let noted = seed_for(note, seed);
-    let samples = samples_for(length, rate);
-    let count = samples as usize;
+    let count = samples_for(length, rate) as usize;
     let step = samples_for(SPEECH_STEP, rate) as usize;
-    let points = count / step + 2;
+    // Its level is worked out over the reference, however short it is.
+    let reference = samples_for(LEVEL_REFERENCE, rate) as usize;
+    let points = count.max(reference) / step + 3;
     let mut harmonics = Vec::new();
     let mut ratios = Vec::new();
     let mut phases = Vec::new();
@@ -423,7 +424,7 @@ pub(crate) fn render_note(
                 .map_or(0.0, |shares| pipes::share_at(shares, partial));
             if share > 0.0 {
                 noise[pipes::noise_band(partial)] += share * kept * kept / 2.0;
-                kept *= math::sqrt(1.0 - share);
+                kept *= (1.0 - share).sqrt();
             }
             harmonics.push(kept);
             ratios.push((n + 1) as f64 * ratio);
@@ -437,7 +438,7 @@ pub(crate) fn render_note(
             );
             depths.push(depth_of.as_ref().map_or(0.0, |depth| depth(n)));
             speech.push((gain_of(n), waver));
-            power += math::pow(amplitude * level, 2.0) / 2.0;
+            power += (amplitude * level).powf(2.0) / 2.0;
         }
         if reed.is_some() {
             noises.push((noise, gain_of(8)));
@@ -472,7 +473,6 @@ pub(crate) fn render_note(
         &chiffs,
         lowest,
         pipes::CHIFF_LEVEL,
-        samples - samples_for(RELEASE, rate),
         rate,
         seed_for(29, noted),
     );
@@ -496,9 +496,10 @@ pub(crate) fn render_note(
     tone.ratios = Some(&ratios);
     tone.added = added.as_deref();
     tone.seed = seed;
+    tone.reference = Some(LEVEL_REFERENCE);
+    tone.at_note_loudness = true;
     let start = out.len();
     synthesize_tone(&tone, &mut scratch.values, out);
-    with_note_loudness(&mut out[start..], rate, &mut scratch.values);
     out.len() - start
 }
 
@@ -553,7 +554,7 @@ fn tune(registration: Registration, key: f64, note: i64) -> Vec<Tuned> {
                 stop,
                 index,
                 place,
-                ratio: 8.0 / footage * math::pow(2.0, cents / 1200.0),
+                ratio: 8.0 / footage * 2f64.powf(cents / 1200.0),
                 phase,
             });
         }

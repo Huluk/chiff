@@ -280,7 +280,7 @@ pub(super) fn sing(
         .enumerate()
         .map(|(index, harmonic)| {
             let at = (index + 1) as f64 * low_hz;
-            let darker = -(kind.tilt + tilt + held_tilt) * math::ln((index + 1) as f64) / LN_2;
+            let darker = -(kind.tilt + tilt + held_tilt) * ((index + 1) as f64).ln() / LN_2;
             let (gain, phase) = formant_response(at, &formants, &antiformants);
             let least = least_gain(floor.as_ref(), at, anchor_gain, offset_db);
             Harmonic {
@@ -464,7 +464,7 @@ impl<'a> Colour<'a> {
             .enumerate()
             .map(|(index, harmonic)| {
                 let darker =
-                    -(kind.tilt + tilt + self.held_tilt) * math::ln((index + 1) as f64) / LN_2;
+                    -(kind.tilt + tilt + self.held_tilt) * ((index + 1) as f64).ln() / LN_2;
                 let boost = if index == 0 {
                     from_db(h1_boost_db)
                 } else {
@@ -540,7 +540,7 @@ pub(super) fn third_formant(kind: &Kind, set: VowelSet, f1: f64, f2: f64) -> f64
     let (mut sum, mut weights) = (0.0, 0.0);
     for vowel in 0..5 {
         let own = kind.formants_in(set, vowel);
-        let octaves = |hz: f64, own: f64| math::ln(hz / own) / LN_2;
+        let octaves = |hz: f64, own: f64| (hz / own).ln() / LN_2;
         let (one, two) = (octaves(f1, own[0]), octaves(f2, own[1]));
         let distance = one * one + two * two;
         if distance == 0.0 {
@@ -567,7 +567,7 @@ fn rosenberg_flow(t: f64, opening: f64, closing: f64) -> f64 {
     if t < opening {
         rise(t / opening)
     } else if t < opening + closing {
-        math::cos(PI / 2.0 * (t - opening) / closing)
+        (PI / 2.0 * (t - opening) / closing).cos()
     } else {
         0.0
     }
@@ -579,12 +579,12 @@ fn radiated(flow: &[f64], n: usize) -> Harmonic {
     let points = flow.len() as f64;
     for (i, &value) in flow.iter().enumerate() {
         let angle = 2.0 * PI * n as f64 * i as f64 / points;
-        re += value * math::cos(angle);
-        im -= value * math::sin(angle);
+        re += value * angle.cos();
+        im -= value * angle.sin();
     }
     Harmonic {
-        amplitude: n as f64 * math::sqrt(re * re + im * im) / points,
-        phase: math::atan2(im, re) + PI,
+        amplitude: n as f64 * (re * re + im * im).sqrt() / points,
+        phase: im.atan2(re) + PI,
     }
 }
 
@@ -666,7 +666,7 @@ fn start_held(envelopes: &mut Envelopes, kind: &Kind, rate: u32) {
         let swell = from_db(-Hum::SWELL_DB * (1.0 - reached(seconds, Hum::SWELL)));
         let dark_now = dark * (1.0 - reached(seconds, Hum::BRIGHTEN));
         for (n, gains) in envelopes.gains.iter_mut().enumerate() {
-            gains[j] *= swell * from_db(-dark_now * math::ln((n + 1) as f64) / LN_2);
+            gains[j] *= swell * from_db(-dark_now * ((n + 1) as f64).ln() / LN_2);
         }
     }
 }
@@ -686,7 +686,7 @@ fn keep_fundamental(harmonics: &mut [Harmonic], share: f64) {
 /// The least fundamental that holds `share` of the power beside
 /// `overtones`.
 fn fundamental_floor(overtones: impl Iterator<Item = f64>, share: f64) -> f64 {
-    math::sqrt(share * power(overtones) / (1.0 - share))
+    (share * power(overtones) / (1.0 - share)).sqrt()
 }
 
 /// The sum of the squares of `values`.
@@ -706,7 +706,7 @@ fn head_share(register: &Register, hz: f64) -> f64 {
     } else if hz >= register.high_hz {
         1.0
     } else {
-        rise(math::ln(hz / register.low_hz) / math::ln(register.high_hz / register.low_hz))
+        rise((hz / register.low_hz).ln() / (register.high_hz / register.low_hz).ln())
     }
 }
 
@@ -746,7 +746,7 @@ fn least_gain(floor: Option<&Floor>, hz: f64, anchor_gain: f64, offset_db: f64) 
     let Some(floor) = floor else {
         return 0.0;
     };
-    let octaves = math::ln(hz / floor.anchor_hz) / LN_2;
+    let octaves = (hz / floor.anchor_hz).ln() / LN_2;
     let from = if offset_db > 0.0 { -FADE_OCTAVES } else { 0.0 };
     if octaves <= from {
         return 0.0;
@@ -850,7 +850,7 @@ fn moving_formants(
                 fundamental_floor(levels[1..].iter().copied(), share),
             );
         }
-        math::sqrt(power(levels.iter().copied()))
+        power(levels.iter().copied()).sqrt()
     };
     let base_rms = if steps.is_empty() {
         1.0
@@ -871,7 +871,7 @@ fn moving_formants(
                 lowest_f1(note_hz),
             ),
         };
-        let hz = note_hz * math::pow(2.0, swing.cents * sway_at(swing, seconds) / 1200.0);
+        let hz = note_hz * 2f64.powf(swing.cents * sway_at(swing, seconds) / 1200.0);
         let level = if steps.is_empty() {
             1.0
         } else {

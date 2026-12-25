@@ -3,7 +3,6 @@
 //! the dampers and what the pedal changes, they share.
 
 use crate::instrument::PianoKind;
-use crate::math;
 use crate::synth::body::Burst;
 use crate::synth::curve::Curve;
 use crate::time::Micros;
@@ -55,7 +54,7 @@ pub(super) struct Stiffness {
 
 impl Stiffness {
     pub(super) fn at(&self, hz: f64) -> f64 {
-        self.treble * math::pow(hz / 440.0, self.up) + self.bass * math::pow(27.5 / hz, self.down)
+        self.treble * (hz / 440.0).powf(self.up) + self.bass * (27.5 / hz).powf(self.down)
     }
 }
 

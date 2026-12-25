@@ -1,7 +1,6 @@
 //! The three guitars: their strings, bodies and how they are played.
 
 use crate::instrument::{GuitarAttack, GuitarKind};
-use crate::math;
 
 /// Values by Hz, read between them over the logarithm of the Hz and held
 /// beyond their ends.
@@ -65,7 +64,7 @@ impl GuitarString {
     pub(super) fn loss(&self, hz: f64, fret: f64) -> f64 {
         let (a, b, t) = around(self.losses, hz);
         let up = 0.032 * (fret.clamp(0.0, 24.0) - 9.0);
-        a * math::pow(b / a, t) * math::exp(up)
+        a * (b / a).powf(t) * up.exp()
     }
 }
 
@@ -81,7 +80,7 @@ fn around(response: &Response, hz: f64) -> (f64, f64, f64) {
     let last = response.len() - 1;
     let next = response.partition_point(|&(at, _)| at < hz).clamp(1, last);
     let ((from, a), (to, b)) = (response[next - 1], response[next]);
-    let t = math::ln(hz / from) / math::ln(to / from);
+    let t = (hz / from).ln() / (to / from).ln();
     (a, b, t.clamp(0.0, 1.0))
 }
 

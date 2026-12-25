@@ -38,9 +38,6 @@ pub(crate) struct Articulation {
     /// first, the next fades in over the second, the next setting in the
     /// third before the one before has gone.
     pub(crate) slur_crossfades: &'static [(pitch::Key, Micros, Micros, Micros)],
-    /// How long a note of its own attack is rendered at least; a longer
-    /// one in whole seconds.
-    pub(crate) shortest_layer: Micros,
 }
 
 /// Most of either note a slur's crossfade takes before or after the start
@@ -350,7 +347,7 @@ pub(crate) fn render(
         .iter()
         .map(|layer| {
             let (length, start_only) = if layer.share == 1.0 {
-                (own_length(articulation, layer.sounds), false)
+                (past_its_end(layer.sounds), false)
             } else {
                 (tongued_length(articulation), true)
             };
@@ -393,15 +390,6 @@ pub(crate) fn render(
     }
     hold_peak(mix);
     total
-}
-
-/// How long a note of its own attack that `sounds` is rendered.
-pub(crate) fn own_length(articulation: &Articulation, sounds: Micros) -> Micros {
-    if sounds > articulation.shortest_layer {
-        whole_seconds(sounds)
-    } else {
-        articulation.shortest_layer
-    }
 }
 
 /// How long the start alone of a tongued note is rendered.
@@ -457,7 +445,7 @@ pub(crate) fn tongued_share(
     if wanted <= shares[0] {
         return shares[0];
     }
-    let off = |share: f64| math::ln(wanted / share).abs();
+    let off = |share: f64| (wanted / share).ln().abs();
     for &share in shares {
         if off(share) < off(nearest) {
             nearest = share;
@@ -504,10 +492,14 @@ pub(crate) fn slur_join(
     }
 }
 
-/// `sounds` in whole seconds, at most [`MAX_RENDER`].
-pub(crate) fn whole_seconds(sounds: Micros) -> Micros {
-    let seconds = (sounds.0 as f64 / 1e6).ceil() as i64;
-    Micros((seconds * 1_000_000).min(MAX_RENDER.0))
+/// How far past where it is cut a note is rendered, so that the fade at
+/// the end of every render is not heard.
+pub(crate) const CODA: Micros = Micros(80_000);
+
+/// How long a note that `sounds` is rendered: [`CODA`] longer, at most
+/// [`MAX_RENDER`].
+pub(crate) fn past_its_end(sounds: Micros) -> Micros {
+    Micros(sounds.0.saturating_add(CODA.0).min(MAX_RENDER.0))
 }
 
 /// `start`, the start of a tongued note, going on as `own`, the note of

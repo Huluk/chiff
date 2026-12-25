@@ -3,7 +3,6 @@
 use core::f64::consts::PI;
 
 use crate::instrument::GuitarAttack;
-use crate::math;
 use crate::random::{Random, seed_for};
 use crate::sound::{Direction, pitch_order};
 use crate::time::Micros;
@@ -82,10 +81,10 @@ pub(super) fn offsets(
         if seed == 0 {
             1.0
         } else {
-            math::pow(2.0, by * bell(&mut random))
+            2f64.powf(by * bell(&mut random))
         }
     };
-    let speed = varied(SPEED) * math::pow(2.0, -HASTE * emphasis);
+    let speed = varied(SPEED) * 2f64.powf(-HASTE * emphasis);
     let mut order = pitch_order(hz);
     let turn = match direction {
         Direction::Rising => 1.0,
@@ -124,7 +123,7 @@ pub(super) fn strings_of(keys: &[f64], strings: &[GuitarString; 6]) -> Vec<usize
 fn bell(random: &mut Random) -> f64 {
     loop {
         let (a, b) = (1.0 - random.next_double(), random.next_double());
-        let value = math::sqrt(-2.0 * math::ln(a)) * math::cos(2.0 * PI * b);
+        let value = (-2.0 * a.ln()).sqrt() * (2.0 * PI * b).cos();
         if value.abs() <= 2.0 {
             return value;
         }

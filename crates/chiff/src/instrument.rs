@@ -537,11 +537,14 @@ impl Instrument {
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
         InstrumentKind::Claves | InstrumentKind::Metronome => 1,
-        InstrumentKind::PlainTone => 2,
-        InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 4,
-        InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Harpsichord => 5,
-        InstrumentKind::Guitar => 6,
-        InstrumentKind::Voice => 8,
+        InstrumentKind::PlainTone => 3,
+        InstrumentKind::Piano | InstrumentKind::Harp => 5,
+        InstrumentKind::Flute
+        | InstrumentKind::Clarinet
+        | InstrumentKind::Harpsichord
+        | InstrumentKind::Organ => 6,
+        InstrumentKind::Guitar => 7,
+        InstrumentKind::Voice => 9,
     }
 }
 
@@ -608,11 +611,14 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::PlainTone => 2,
-                InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Organ => 4,
-                InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Harpsichord => 5,
-                InstrumentKind::Guitar => 6,
-                InstrumentKind::Voice => 8,
+                InstrumentKind::PlainTone => 3,
+                InstrumentKind::Piano | InstrumentKind::Harp => 5,
+                InstrumentKind::Flute
+                | InstrumentKind::Clarinet
+                | InstrumentKind::Harpsichord
+                | InstrumentKind::Organ => 6,
+                InstrumentKind::Guitar => 7,
+                InstrumentKind::Voice => 9,
                 _ => 1,
             };
             assert_eq!(revision(kind), raised, "{kind:?}");

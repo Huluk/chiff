@@ -1,6 +1,6 @@
 //! Values fitted by note.
 
-use crate::math::{self, note_of};
+use crate::math::note_of;
 use crate::signal::from_db;
 use crate::time::Micros;
 
@@ -13,7 +13,7 @@ pub(crate) type Curve = [(i32, f64)];
 /// pitches arrive in Hz.
 pub(crate) fn curve_at(curve: &Curve, hz: f64) -> f64 {
     let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, hz);
-    a * math::pow(b / a, t)
+    a * (b / a).powf(t)
 }
 
 /// Levels of harmonics in dB by MIDI note, harmonic n at `db[n - 1]`.

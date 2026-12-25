@@ -9,7 +9,7 @@ use crate::signal::{from_db, rms_of};
 use crate::synth::body::Burst;
 use crate::synth::curve::{Curve, curve_at};
 use crate::synth::filters::{butterworth, filter_in_place};
-use crate::synth::let_go::{Ringing, Start, Swing, damping};
+use crate::synth::let_go::{INAUDIBLE, Ringing, Start, Swing, damping};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise, white_noise};
 use crate::time::{Micros, samples_for};
@@ -190,7 +190,7 @@ impl Played {
         let count = samples_for(length, self.rate) as usize;
         let end = (samples_for(end, self.rate) as usize).min(count / 2);
         let damped = count - end;
-        let mut sound = self.body.board.radiate(&self.force(count, damped, count));
+        let mut sound = self.ringing(count, damped, count);
         let note = damped.min(self.loud());
         let loud = rms_of(&sound, note);
         self.add_hand(&mut sound[damped..], loud, note, seed);
@@ -217,10 +217,7 @@ impl Played {
         let from = (at / times).saturating_sub(TAPS + 1);
         let settled = self.settled();
         let (from, mut sound) = if from < settled {
-            (
-                0,
-                self.body.board.radiate(&self.force(until, damped, damped)),
-            )
+            (0, self.ringing(until, damped, damped))
         } else {
             (from, self.ringing_on(settled, from, until, damped))
         };
@@ -228,8 +225,8 @@ impl Played {
         let start = start.filter(|_| self.strings.iter().all(|s| s.start < damped));
         let loud = start.map_or_else(
             || {
-                let force = self.force(self.loud(), usize::MAX, damped);
-                rms_of(&self.body.board.radiate(&force), self.loud())
+                let sound = self.ringing(self.loud(), usize::MAX, damped);
+                rms_of(&sound, self.loud())
             },
             |start| start.loud,
         );
@@ -289,21 +286,35 @@ impl Played {
     /// `settled`, damped from `damped` on: found without rendering up to it.
     fn ringing_on(&self, settled: usize, from: usize, until: usize, damped: usize) -> Vec<f64> {
         let board = &self.body.board;
-        let states = board.states_after(&self.force(settled, usize::MAX, settled));
-        let strings = self.strings.iter().map(|string| {
-            let swings = string
-                .swings
-                .iter()
-                .map(|s| s.later(settled - string.start));
-            (swings.collect(), string.damping(self.rate))
+        let force = self.force(settled, usize::MAX, settled);
+        let states = board.drive(&force, &mut vec![0.0; settled]);
+        let span = from - settled..until - settled;
+        board.radiate_from(&states, &self.free(settled, until), span, damped - settled)
+    }
+
+    /// `count` samples of the strings on the body, damped from sample
+    /// `damped` on, those that slip off finger or pick before sample `until`.
+    fn ringing(&self, count: usize, damped: usize, until: usize) -> Vec<f64> {
+        let board = &self.body.board;
+        let settled = self.settled();
+        if settled > count.min(damped).min(until) {
+            return board.radiate(&self.force(count, damped, until));
+        }
+        let start = self.force(settled, usize::MAX, until);
+        board.radiate_ringing(&start, &self.free(settled, until), count, damped.min(count))
+    }
+
+    /// The strings that slip off finger or pick before sample `until`,
+    /// ringing freely from sample `settled` on, and how each is damped.
+    fn free(&self, settled: usize, until: usize) -> Vec<(Ringing, f64)> {
+        let strings = self.strings.iter().filter(|s| s.start < until);
+        let free = strings.map(|string| {
+            let later = |s: &Swing| s.later(settled - string.start);
+            let swings = string.swings.iter().map(later).collect();
+            let ringing = Ringing::free(swings, INAUDIBLE * string.force);
+            (ringing, string.damping(self.rate))
         });
-        Ringing::on(
-            board,
-            states,
-            strings,
-            from - settled..until - settled,
-            damped - settled,
-        )
+        free.collect()
     }
 }
 
@@ -311,7 +322,7 @@ impl Plucked {
     fn new(kind: &Kind, body: &Body, stroke: &Stroke, seed: u64, rate: u32) -> Plucked {
         let seed = seed_for(seed_of(stroke.hz), seed as i64);
         let swings = swings(kind, body, stroke, seed, rate);
-        let force = math::sqrt(swings.iter().map(|s| s.size() * s.size()).sum::<f64>() / 2.0);
+        let force = (swings.iter().map(|s| s.size() * s.size()).sum::<f64>() / 2.0).sqrt();
         let samples = |time: i64| samples_for(Micros(time), rate) as usize;
         let start = samples(stroke.start.0);
         let noisier = if stroke.emphasis < 0.0 {
@@ -329,7 +340,7 @@ impl Plucked {
             (GuitarAttack::Finger, true) => (6000, 2000),
         };
         // Plucked gently, the string slips off more slowly.
-        let slower = math::pow(2.0, SLOWER * math::max(-stroke.emphasis, 0.0));
+        let slower = 2f64.powf(SLOWER * math::max(-stroke.emphasis, 0.0));
         let (noise_at, noise) = match stroke.attack {
             GuitarAttack::Pick => (start, Vec::new()),
             GuitarAttack::Finger => (start, rustle(samples(rest), rate, level, seed)),
@@ -360,7 +371,7 @@ impl Plucked {
         };
         let mut force = vec![0.0; bridge.len()];
         let damped = damped.saturating_sub(self.start);
-        let inaudible = 1e-6 * self.force;
+        let inaudible = INAUDIBLE * self.force;
         Swing::add_all(
             &self.swings,
             &mut force,
@@ -398,7 +409,7 @@ struct Partial {
 fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Vec<Swing> {
     let string = &kind.strings[stroke.string];
     let fret = math::max(0.0, note_of(stroke.hz) - string.open);
-    let share = kind.reach * stroke.place / (0.65 * math::pow(2.0, -fret / 12.0));
+    let share = kind.reach * stroke.place / (0.65 * 2f64.powf(-fret / 12.0));
     let share = math::min(share, 0.45);
     let partials = partials(kind, string, stroke, fret, share, rate);
     let heard: Vec<(f64, f64, f64)> = partials
@@ -407,7 +418,7 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
         .map(|p| {
             let level = p.force * body.gains_at(stroke.hz * p.ratio).0;
             let fall = 2.0 * 0.8 * p.loss;
-            let power = level * level * (1.0 - math::exp(-fall)) / fall;
+            let power = level * level * (1.0 - (-fall).exp()) / fall;
             let n = f64::from(p.n);
             (n, p.ratio / n - 1.0, power)
         })
@@ -432,14 +443,14 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
             let loss = loss + BUILD_UP;
             swings.push((loss, Swing::new(-missing * force, phase, hz, loss, rate)));
         };
-        let late = 2.0 * PI * LATE * LATE_AT * math::atan(hz / LATE_AT);
-        let turned = math::sin(PI * f64::from(n) * share) < 0.0;
+        let late = 2.0 * PI * LATE * LATE_AT * (hz / LATE_AT).atan();
+        let turned = (PI * f64::from(n) * share).sin() < 0.0;
         let phase = if turned { PI - late } else { -late };
-        let scattered = (math::ln(hz / SCATTERED) / LN_2).clamp(0.0, 1.0);
+        let scattered = ((hz / SCATTERED).ln() / LN_2).clamp(0.0, 1.0);
         let phase = phase + SCATTER * scattered * PI * (2.0 * hand.next_double() - 1.0);
         let early = from_db(db_at(EARLY, hz));
         if early > 1.0 {
-            let early = force * math::sqrt(early * early - 1.0);
+            let early = force * (early * early - 1.0).sqrt();
             let across = phase + PI * (hand.next_double() - 0.5);
             let loss = loss + EARLY_LOSS;
             add(early, across, hz, loss);
@@ -447,7 +458,7 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
         let apart = APART * (0.5 + 0.5 * random.next_double());
         let apart = if random.next_bool() { apart } else { -apart };
         if n <= TWO_UP_TO && hz < TWO_BELOW {
-            let along = hz * math::pow(2.0, apart / 1200.0);
+            let along = hz * 2f64.powf(apart / 1200.0);
             // A quarter of a turn either way: neither adds to the other as
             // they start.
             let across = if random.next_bool() {
@@ -475,7 +486,7 @@ fn partials(
     share: f64,
     rate: u32,
 ) -> Vec<Partial> {
-    let b = string.stiffness * math::pow(2.0, math::min(fret, 24.0) / 6.0);
+    let b = string.stiffness * 2f64.powf(math::min(fret, 24.0) / 6.0);
     let tone = touch(kind, stroke.attack).tone;
     let pressed = if stroke.emphasis < 0.0 {
         GENTLE
@@ -486,7 +497,7 @@ fn partials(
     let mut partials = Vec::new();
     for n in 1..=PARTIALS {
         let whole = f64::from(n);
-        let ratio = whole * math::sqrt((1.0 + b * whole * whole) / (1.0 + b));
+        let ratio = whole * ((1.0 + b * whole * whole) / (1.0 + b)).sqrt();
         let hz = stroke.hz * ratio;
         if n > 1 && hz >= below {
             break;
@@ -519,7 +530,7 @@ fn rustle(length: usize, rate: u32, level: f64, seed: i64) -> Vec<f64> {
     let gain = level / rms_of(&noise, length);
     let stop = f64::from(rate) / 1000.0;
     for (i, value) in noise.iter_mut().enumerate() {
-        let come = math::pow(i as f64 / length as f64, 2.0);
+        let come = (i as f64 / length as f64).powf(2.0);
         *value *= gain * come * math::min(1.0, (length - i) as f64 / stop);
     }
     noise

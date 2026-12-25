@@ -298,7 +298,7 @@ impl Singer {
         let formant_scale = near(0, middle, spread.formant_scale, 0.8, 1.25);
         let f2_scale = near(1, self.f2_scale, spread.f2_scale, 0.7, 1.2);
         let excess = crate::math::max(1.0, formant_scale / middle);
-        let yielded = f2_scale / crate::math::pow(excess, spread.f2_yields);
+        let yielded = f2_scale / excess.powf(spread.f2_yields);
         let (rate, depth) = (
             self.vibrato_rate.clamp(3.0, 8.0),
             self.vibrato_depth.clamp(0.0, 140.0),
@@ -495,7 +495,7 @@ const PERSONAS: [i64; 2] = [0x70df_848b, 0x776f_6d65];
 /// even draws added up.
 fn deviate(random: &mut Random) -> f64 {
     let sum: f64 = (0..4).map(|_| random.next_double() - 0.5).sum();
-    sum * crate::math::sqrt(3.0)
+    sum * 3f64.sqrt()
 }
 
 fn kind_of(base: Base) -> &'static kind::Kind {

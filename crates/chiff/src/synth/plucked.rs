@@ -5,7 +5,7 @@ use core::f64::consts::PI;
 use super::additive::finish_tone;
 use super::curve::{Curve, curve_at};
 use super::filters::{butterworth, filter_in_place};
-use super::let_go::{Level, damping};
+use super::let_go::{INAUDIBLE, Level, Ringing, damping};
 use super::modal_string::{Body, Hill, ModalString, Modes, keeps_first_partial, retune};
 use super::{TAPS, double_rate, render_rate, rise, white_noise};
 use crate::math;
@@ -192,6 +192,7 @@ fn sound(
             samples_for(finger.release, rate) as usize,
             gain,
             &dispersion,
+            rate,
         );
         rustle(
             &mut bridge,
@@ -244,10 +245,10 @@ fn tuned_modes(frequency: f64, rate: u32, body: &Body, model: &PluckedModel) -> 
     let ramp = model.loss_ramp;
     let damping = |f: f64| {
         (extra + treble * math::max(0.0, f - model.treble_from) / 1000.0)
-            * (1.0 - math::exp(-(f / frequency - 1.0) / ramp))
+            * (1.0 - (-(f / frequency - 1.0) / ramp).exp())
     };
     let string = |cents: f64| ModalString {
-        frequency: frequency * math::pow(2.0, cents / 1200.0),
+        frequency: frequency * 2f64.powf(cents / 1200.0),
         length: 0.65,
         inharmonicity: curve_at(model.stiffness, frequency),
         strike: curve_at(model.strikes, frequency),
@@ -266,18 +267,18 @@ fn tuned_modes(frequency: f64, rate: u32, body: &Body, model: &PluckedModel) -> 
 fn swing(modes: &Modes) -> f64 {
     let mut sum = 0.0;
     for k in 0..modes.len() {
-        sum += math::pow(modes.held(k), 2.0);
+        sum += modes.held(k).powf(2.0);
     }
-    math::sqrt(sum / 2.0)
+    (sum / 2.0).sqrt()
 }
 
 /// [`swing`] as `body` radiates it.
 fn heard(modes: &Modes, body: &Body) -> f64 {
     let mut sum = 0.0;
     for k in 0..modes.len() {
-        sum += math::pow(modes.held(k) * body.gain_at(modes.hz[k]), 2.0);
+        sum += (modes.held(k) * body.gain_at(modes.hz[k])).powf(2.0);
     }
-    math::sqrt(sum / 2.0)
+    (sum / 2.0).sqrt()
 }
 
 impl Knock {
@@ -286,16 +287,16 @@ impl Knock {
     fn ring(&self, level: f64, rate: u32, out: &mut [f64]) {
         let rate = f64::from(rate);
         let lasts = (8.0 * self.decay * rate) as usize;
-        let r = math::exp(-1.0 / (self.decay * rate));
+        let r = (-1.0 / (self.decay * rate)).exp();
         let mut power = 0.0;
         for &(_, db) in self.modes {
-            power += math::pow(from_db(db), 2.0) / 2.0;
+            power += from_db(db).powf(2.0) / 2.0;
         }
-        let gain = level / math::sqrt(power);
+        let gain = level / power.sqrt();
         for &(hz, db) in self.modes {
             let theta = 2.0 * PI * hz / rate;
-            let (a1, a2) = (2.0 * r * math::cos(theta), r * r);
-            let (mut before, mut now) = (0.0, gain * from_db(db) * r * math::sin(theta));
+            let (a1, a2) = (2.0 * r * theta.cos(), r * r);
+            let (mut before, mut now) = (0.0, gain * from_db(db) * r * theta.sin());
             for value in out.iter_mut().skip(1).take(lasts) {
                 *value += now;
                 (before, now) = (now, a1 * now - a2 * before);
@@ -322,7 +323,7 @@ fn rustle(bridge: &mut [f64], from: usize, to: usize, rate: u32, level: f64, see
     let stop = f64::from(rate / 1000);
     let whole = length as f64;
     for (i, &value) in noise.iter().enumerate() {
-        let rise = math::pow(i as f64 / whole, 2.0);
+        let rise = (i as f64 / whole).powf(2.0);
         let end = math::min(1.0, (length - i) as f64 / stop);
         bridge[from + i] += gain * value * rise * end;
     }
@@ -340,6 +341,7 @@ fn ring(
     fade_in: usize,
     gain: f64,
     dispersion: &Dispersion,
+    rate: u32,
 ) {
     if bridge.len() <= start {
         return;
@@ -353,18 +355,14 @@ fn ring(
         }
         _ => vec![modes.clone()],
     };
-    let force = vec![1.0; length];
-    let mut out = vec![0.0; length];
     for (i, group) in groups.iter().enumerate() {
-        out.fill(0.0);
-        group.ring(&force, &mut out);
-        let mut held = 0.0;
-        for k in 0..group.len() {
-            held += group.held(k);
+        let ringing = Ringing::of([group], rate);
+        let mut lasts = ringing.lasts();
+        if i == 1 {
+            lasts = lasts.saturating_add(dispersion.lasts());
         }
-        for value in out.iter_mut() {
-            *value -= held;
-        }
+        let lasts = lasts.min(length);
+        let mut out = ringing.force(0, lasts, lasts, 1.0);
         if i == 1 {
             dispersion.apply(&mut out);
         }
@@ -425,6 +423,13 @@ impl Dispersion {
         }
     }
 
+    /// How many samples it rings on after its input before that is
+    /// inaudible.
+    fn lasts(&self) -> usize {
+        let one = INAUDIBLE.ln() / self.a.abs().ln();
+        (f64::from(self.sections) * one) as usize
+    }
+
     fn apply(&self, x: &mut [f64]) {
         let mut left = self.sections;
         while left > 0 {
@@ -460,7 +465,7 @@ fn all_pass_sections<const S: usize>(a: f64, x: &mut [f64]) {
 /// Group delay in samples of one all-pass section with coefficient `a` at
 /// `omega`.
 fn delay(a: f64, omega: f64) -> f64 {
-    (1.0 - a * a) / (1.0 + 2.0 * a * math::cos(omega) + a * a)
+    (1.0 - a * a) / (1.0 + 2.0 * a * omega.cos() + a * a)
 }
 
 #[cfg(test)]
@@ -481,7 +486,7 @@ mod tests {
     #[test]
     fn batches_as_one_section_at_a_time() {
         use super::super::filters::filter_all_in_place;
-        let input: Vec<f64> = (0..64).map(|i| math::sin(f64::from(i) * 0.7)).collect();
+        let input: Vec<f64> = (0..64).map(|i| (f64::from(i) * 0.7).sin()).collect();
         let bits = |x: &[f64]| x.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
         for n in 1..=9 {
             let filters: Vec<_> = (1..=n)

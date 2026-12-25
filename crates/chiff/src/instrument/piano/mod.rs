@@ -14,7 +14,7 @@ use crate::instrument::{Piano, PianoPedal};
 use crate::renderer::Scratch;
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
-use crate::synth::loudness::with_note_loudness;
+use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
@@ -88,7 +88,12 @@ impl Key<'_> {
         finish_tone(&mut sound, rate, self.fade(), PEAK, out);
         scratch.level = Some(Level {
             to_peak: peak_gain(&sound, PEAK),
-            to_loudness: with_note_loudness(&mut out[start..], rate, &mut scratch.values),
+            to_loudness: with_dying_loudness(
+                &mut out[start..],
+                Micros(0),
+                rate,
+                &mut scratch.values,
+            ),
             start: Some(begun),
         });
         out.len() - start

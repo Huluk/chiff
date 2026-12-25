@@ -95,9 +95,8 @@ notes have weights; a run of it is `Unsupported`.
 The planner plays the organ alone (`Style::Single`) and in melodies
 (`Style::Melody`), each note on its written key: `Pitch::Key(k)`, and
 `Pitch::Exact`'s key whatever its cents, as `Note::key` (see
-[keys](#keys)); its Hz is the session's. A note alone is rendered as
-Tontreffer renders an organ note, 1.5 s, a longer one in whole seconds,
-and faded out over 80 ms after its length; a chord alone likewise, as
+[keys](#keys)); its Hz is the session's. A note alone is rendered as long
+as it sounds and faded out over 80 ms after its length; a chord alone likewise, as
 one clip. A melody follows the rules
 of the runs, the same code: each pitch, key and seed one clip, rendered
 as the runs render it, each note faded out over 80 ms, up to where it stops
@@ -107,8 +106,7 @@ beats are held short with `OrganTouch::Articulated`, and
 changes. Without weights and sections, a melody mixed by the formula is
 the run's bit for bit, but a plan does not hold the peak to −1 dBFS as a
 run does (a mix peaking above that differs), and `Variation::PerSound`
-is not matched by a run of one seed. Every sample of an organ note
-depends on the length rendered, so its clip id holds the length, and the key. A
+is not matched by a run of one seed. A clip's id holds the key. A
 note is refused only where every drawn rank would be silent, as level 1
 refuses it (`InvalidPitch` at its event). See
 [the planner](../planner.md).

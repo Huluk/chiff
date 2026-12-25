@@ -4,7 +4,7 @@ use crate::math;
 
 /// The level factor for `db` decibels.
 pub(crate) fn from_db(db: f64) -> f64 {
-    math::pow(10.0, db / 20.0)
+    10f64.powf(db / 20.0)
 }
 
 /// `amplitude` in dB, negative infinity at 0.
@@ -12,7 +12,7 @@ pub(crate) fn amplitude_db(amplitude: f64) -> f64 {
     if amplitude == 0.0 {
         f64::NEG_INFINITY
     } else {
-        20.0 * math::ln(amplitude) / core::f64::consts::LN_10
+        20.0 * amplitude.ln() / core::f64::consts::LN_10
     }
 }
 
@@ -22,7 +22,7 @@ pub(crate) fn power_db(power: f64) -> f64 {
     if p <= 0.0 {
         f64::NEG_INFINITY
     } else {
-        10.0 * math::ln(p) / core::f64::consts::LN_10
+        10.0 * p.ln() / core::f64::consts::LN_10
     }
 }
 
@@ -34,7 +34,7 @@ pub(crate) fn rms_of(values: &[f64], count: usize) -> f64 {
     for &value in &values[..n] {
         sum += value * value;
     }
-    math::sqrt(sum / n as f64)
+    (sum / n as f64).sqrt()
 }
 
 /// The largest magnitude in `values`, 0 if empty.

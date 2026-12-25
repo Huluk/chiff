@@ -13,8 +13,15 @@ const END: f64 = 1e-3;
 /// The last 3 ms against the whole sound, in dB: at most −30.5.
 const TAIL_DB: f64 = -25.0;
 
-/// Silence at the end, in ms: 13 at most, a voice among others.
+/// Silence at the end, in ms, after a sound that had not [`FADED`]: 13 at
+/// most, a voice among others.
 const TRAILING_MS: f64 = 30.0;
+
+/// The last 3 ms before silence against the whole sound, in dB, from which
+/// down the silence is not heard as one: at note loudness about the last
+/// step of 16 bits. A string is no longer rendered once it is inaudible, a
+/// guitar's 160 ms before the end; what sounds until then is −83 at most.
+const FADED: f64 = -80.0;
 
 /// How far 10 ms may lie below both the 30 ms before and after, in dB:
 /// 12 at most, two low partials beating.
@@ -89,11 +96,14 @@ pub fn faults(render: &Render) -> Vec<String> {
     let tail = (0.003 * rate) as usize;
     let sounding = &samples[..=last];
     let end = &sounding[sounding.len().saturating_sub(tail)..];
-    over("dB at the end", db(rms(end) / rms(&samples)), TAIL_DB);
+    let left = db(rms(end) / rms(&samples));
+    over("dB at the end", left, TAIL_DB);
     over("click", sharpest_click(&samples, rate), CLICK);
     if !render.name.contains("-run") {
         let silence = (samples.len() - 1 - last) as f64 * 1000.0 / rate;
-        over("ms of silence at the end", silence, TRAILING_MS);
+        if left > FADED {
+            over("ms of silence at the end", silence, TRAILING_MS);
+        }
         over("dB of a gap", deepest_dip(&samples, rate), DIP_DB);
     }
     faults
@@ -111,8 +121,8 @@ fn every_sound_is_sound() {
 
 /// Each planted in every sound but runs and the metronome, whose sounds are
 /// too short: at most so many go unheard. Those are what they should be: a
-/// click in a bright tone, a note cut where it had faded, a quiet sound four
-/// times as loud.
+/// click in a bright tone, a note cut where it had faded (250 ms before its
+/// end only the harp's of 12 s has), a quiet sound four times as loud.
 #[test]
 fn hears_planted_faults() {
     let rendered: Vec<Render> = crate::renders::render()
@@ -121,7 +131,7 @@ fn hears_planted_faults() {
         .filter(|r| !r.name.contains("-run") && !r.name.contains("metronome"))
         .collect();
     type Plant = fn(&mut Vec<f32>, usize);
-    let plants: [(&str, Plant, usize); 6] = [
+    let plants: [(&str, Plant, usize); 7] = [
         (
             "a gap of 20 ms",
             |s, ms| {
@@ -144,10 +154,18 @@ fn hears_planted_faults() {
                 let n = s.len();
                 s[n - 60 * ms..].fill(0.0)
             },
-            0,
+            99,
+        ),
+        (
+            "cut 250 ms early",
+            |s, ms| {
+                let n = s.len();
+                s[n - 250 * ms..].fill(0.0)
+            },
+            1,
         ),
         ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 44),
-        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 25),
+        ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 26),
         ("not finite", |s, _| s[100] = f32::NAN, 0),
     ];
     for (name, plant, unheard) in plants {

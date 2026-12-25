@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, organ, voice};
+use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, voice};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
@@ -17,7 +17,7 @@ use crate::random::hash;
 use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_flute, check_length};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
-use crate::synth::run::{self, whole_seconds};
+use crate::synth::run;
 use crate::time::{Micros, sample_at, samples_for};
 
 /// How long a note held for its length fades out where it ends: as a key
@@ -47,7 +47,7 @@ pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::PlainTone => Micros(20_000),
         InstrumentKind::Piano | InstrumentKind::Guitar => Micros(200_000),
-        _ => Micros(80_000),
+        _ => run::CODA,
     }
 }
 
@@ -58,38 +58,16 @@ pub(crate) const MIN_CLIP: Micros = Micros(580_000);
 
 /// How long a clip is rendered for a note held `held`: past it by the
 /// coda, so that the clip sounds unfaded to where the note is cut, at
-/// least [`MIN_CLIP`] (but on the plain tone and the clarinet, whose
-/// level is that of the note held longer whatever the render), at most [`MAX_NOTE`]; on
-/// the organ, whose every sample depends on its length, as its runs render
-/// a note: 1.5 s, a longer one in whole seconds.
+/// least [`MIN_CLIP`] (but on the plain tone, the clarinet and the
+/// organ, whose level is that of the note held longer whatever the render),
+/// at most [`MAX_NOTE`].
 pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
-    if kind == InstrumentKind::Organ {
-        return organ::run::render_length(held);
-    }
     let length = held.0.saturating_add(coda(kind).0);
     let length = match kind {
-        InstrumentKind::PlainTone | InstrumentKind::Clarinet => length,
+        InstrumentKind::PlainTone | InstrumentKind::Clarinet | InstrumentKind::Organ => length,
         _ => length.max(MIN_CLIP.0),
     };
     Micros(length.min(MAX_NOTE.0))
-}
-
-/// How long a note of its own attack in a harmony is rendered that sounds up
-/// to `sounds`: as Tontreffer renders it, 1.6 s on the harpsichord and the
-/// flute, 1.5 s on the others, a longer one in whole seconds, at most
-/// [`MAX_NOTE`]; the piano and the guitar, chiff's own, by
-/// [`render_length`].
-pub(crate) fn app_length(kind: InstrumentKind, sounds: Micros) -> Micros {
-    let least = match kind {
-        InstrumentKind::Piano | InstrumentKind::Guitar => return render_length(kind, sounds),
-        InstrumentKind::Harpsichord | InstrumentKind::Flute => Micros(1_600_000),
-        _ => Micros(1_500_000),
-    };
-    if sounds <= least {
-        least
-    } else {
-        whole_seconds(sounds).min(MAX_NOTE)
-    }
 }
 
 /// One sound of a track as planned, before its clip is found.

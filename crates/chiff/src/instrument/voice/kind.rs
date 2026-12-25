@@ -2,7 +2,6 @@
 //! `VoiceType.male` and `.female` (`lib/synth/voice_type.dart` at
 //! 9c4d57a1d), each fitted to a group of singers, none to one alone.
 
-use crate::math;
 use crate::synth::formant::Formant;
 use crate::synth::lerp;
 
@@ -24,7 +23,7 @@ pub(super) fn level_at(levels: &PitchLevels, hz: f64) -> f64 {
     for pair in levels.windows(2) {
         let ((low, bottom), (high, top)) = (pair[0], pair[1]);
         if hz < high {
-            return lerp(bottom, top, math::ln(hz / low) / math::ln(high / low));
+            return lerp(bottom, top, (hz / low).ln() / (high / low).ln());
         }
     }
     levels[levels.len() - 1].1
@@ -141,7 +140,7 @@ impl Kind {
             VowelSet::Contemporary => {
                 let first = self.formants[vowel];
                 let today = [first[0], first[1], first[2], first[3], self.higher[0].hz];
-                core::array::from_fn(|k| math::sqrt(today[k] * fitted[k]))
+                core::array::from_fn(|k| (today[k] * fitted[k]).sqrt())
             }
         };
         formants.map(|hz| self.middle * hz)

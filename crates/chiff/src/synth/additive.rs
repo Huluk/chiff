@@ -4,9 +4,11 @@
 
 use core::f64::consts::{LN_2, LN_10, PI, SQRT_2};
 
-use super::filters::{Biquad, butterworth};
+use super::filters::{butterworth, filter_all_in_place};
 use super::glide::{Approach, PitchStep, frequencies_at};
-use super::loudness::{MAX_PEAK, note_loudness_gain_of};
+use super::loudness::{
+    MAX_PEAK, loudest_of_powers, note_loudness_gain, note_loudness_gain_of, weight_at,
+};
 use super::{double_rate, render_rate, rise, white_noise};
 use crate::math;
 use crate::random::{Random, seed_for, seed_of, shuffle};
@@ -45,7 +47,7 @@ pub(crate) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
     } else {
         1.0
     };
-    depth * math::sin(2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from)
+    depth * (2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from).sin()
 }
 
 /// Rate in Hz of the control points of a partial's level without
@@ -58,11 +60,6 @@ const FAST_CONTROL_RATE: f64 = 1000.0;
 
 /// Partials more than 90 dB below the loudest are left out, as inaudible.
 pub(crate) const INAUDIBLE: f64 = 3.1622776601683794e-5;
-
-/// How much longer than its reference a tone is rendered at least, so
-/// that its levels between control points near the reference's end are
-/// as in a longer one.
-const PAST_REFERENCE: Micros = Micros(10_000);
 
 /// How far the slow movements of [`PartialPulsing`] and [`GatedBreath`]
 /// wander at random, from 1.5 to 8 Hz.
@@ -139,13 +136,13 @@ pub(crate) enum Breath<'a> {
 /// as many samples as at that rate.
 ///
 /// The tone is normalised to `peak`, or with `at_note_loudness` set to
-/// note loudness, its peak at most −1 dBFS. With `reference`, it is
-/// measured as if it were that long, and rendered that long at least, so
-/// a longer tone begins as a shorter one does. With `start_only`, a tone
-/// is made as the start of a longer one, cut off at its end with no
-/// release and no tail, and measured as that longer one is; one shorter
-/// than its reference is made only as long as it is, its levels over the
-/// reference estimated from there.
+/// note loudness, its peak at most −1 dBFS. With `reference`, it is as loud
+/// as if it were that long, so that a longer tone begins as a shorter one
+/// does: its loudness over that is worked out from the levels of its
+/// partials ([`level_of`]), without its breath and what is `added`, and the
+/// level of its breath, where it is shorter, estimated from what there is
+/// of it. With `start_only`, a tone is made as the start of a longer one,
+/// cut off at its end with no release and no tail.
 ///
 /// Harmonic n starts at `phases[n - 1]`, if given, else at 0. `ratios`,
 /// if given, sets entry n of `harmonics` to sound at `ratios[n]` times
@@ -257,15 +254,11 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let measured = tone
         .reference
         .map_or(length, |reference| samples_for(reference, rate) as usize);
-    let total = match tone.reference {
-        None => length,
-        Some(_) => length.max(measured + samples_for(PAST_REFERENCE, rate) as usize),
-    };
+    let total = length;
     debug_assert!(
-        !tone.start_only || tone.reference.is_some(),
-        "the start of a tone is measured over its reference"
+        tone.reference.is_none() || tone.at_note_loudness,
+        "worked out is the loudness of a tone"
     );
-    let short = tone.start_only && length < measured;
     values.clear();
     values.resize(total, 0.0);
     let vibrato = tone
@@ -273,9 +266,13 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         .as_ref()
         .filter(|vibrato| vibrato.cents != 0.0 && total > 0);
     let sway: Option<Vec<f64>> = vibrato.map(|vibrato| {
-        (0..total)
-            .map(|i| sway_at(vibrato, i as f64 / f64::from(rate)))
-            .collect()
+        let step = control_step(rate) / 5;
+        let at = |j: usize| sway_at(vibrato, (j * step) as f64 / f64::from(rate));
+        between(
+            &(0..total / step + 2).map(at).collect::<Vec<_>>(),
+            step,
+            total,
+        )
     });
     let tilt = tone.vibrato.as_ref().map_or(0.0, |vibrato| vibrato.tilt);
     let notes = (tone.breath_at.is_some() || tone.unsteady_at.is_some())
@@ -299,12 +296,13 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
     let step = fine
         .or(tone.envelopes.as_ref().map(|envelopes| envelopes.step))
         .unwrap_or_else(|| control_step(rate));
-    let points = total / step + 2;
+    let points = total.max(measured) / step + 2;
     let measured_points = measured / step + 2;
     let control_rate = (f64::from(rate) / step as f64).round() as u32;
-    let control_sway: Option<Vec<f64>> = sway.as_ref().map(|sway| {
+    // On past the end of a tone shorter than its reference.
+    let control_sway: Option<Vec<f64>> = vibrato.map(|vibrato| {
         (0..points)
-            .map(|j| sway[(j * step).min(total - 1)])
+            .map(|j| sway_at(vibrato, (j * step) as f64 / f64::from(rate)))
             .collect()
     });
     let control_cents: Option<Vec<f64>> = match (vibrato, &control_sway, &tone.pulsing) {
@@ -360,12 +358,17 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 tone.flutter,
                 seed_for(index as i64, tone.seed),
                 control_sway.as_deref(),
-                tilt * math::ln((index + 1) as f64),
+                tilt * ((index + 1) as f64).ln(),
                 pulses[index].as_deref(),
                 curves.map(|curves| curves.gains[index].as_slice()),
             )
         })
         .collect();
+    let level = |power: &dyn Fn(usize, usize) -> Option<f64>| {
+        tone.reference
+            .map(|_| level_of(power, frequency, rate, step, measured))
+    };
+    let worked_out;
     match (&tone.fast_flutter, tone.ratios) {
         (_, Some(ratios)) => {
             let heard: Vec<f64> = audible
@@ -396,6 +399,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 ),
             };
             let (sines, cosines) = on_harmonics(&sines, &cosines, ratios, frequency, rate, step);
+            worked_out = level(&power_of(&sines, &cosines));
             add_quadrature_partials(
                 values,
                 rate,
@@ -408,6 +412,11 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         }
         (None, None) => {
             let gains: Vec<Option<&[f64]>> = gains.iter().map(Option::as_deref).collect();
+            worked_out = level(&|n, j| {
+                let &amplitude = audible.get(n)?;
+                let gain = gains[n].map_or(1.0, |gains| gains[j]);
+                Some((amplitude * gain).powi(2))
+            });
             add_partials(
                 values,
                 rate,
@@ -431,6 +440,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 control_rate,
                 noted,
             );
+            worked_out = level(&power_of(&sines, &cosines));
             add_quadrature_partials(
                 values,
                 rate,
@@ -458,11 +468,11 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             frequency,
             breath,
             measured,
+            worked_out.as_ref().map(|level| level.rms),
             bend.as_deref(),
-            sway.as_deref().map(|sway| (sway, tilt * math::ln(4.0))),
+            sway.as_deref().map(|sway| (sway, tilt * 4f64.ln())),
             tone.breath_at.map(scale_by).as_deref(),
             tone.seed,
-            short.then_some(length),
             tone.steps,
         );
     }
@@ -483,6 +493,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
             frequency,
             breath,
             measured,
+            worked_out.as_ref().map(|level| level.rms),
             tone.attack,
             bend.as_deref(),
             tone.vibrato.as_ref(),
@@ -490,7 +501,7 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
                 .as_ref()
                 .map(|(power, step)| (power.as_slice(), *step)),
             noted,
-            short.then_some(length),
+            tone.start_only,
         )
     });
     let attack_within = tone
@@ -527,21 +538,13 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         }
         both
     };
-    let output = match tone.reference {
-        None => ended(core::mem::take(values), length, tone.start_only),
-        Some(_) => ended(values[..length].to_vec(), length, tone.start_only),
-    };
-    let measured_tone;
-    let heard = if length == measured && !tone.start_only {
-        &output
-    } else {
-        measured_tone = ended(values[..measured].to_vec(), measured, false);
-        &measured_tone
-    };
-    let gain = if tone.at_note_loudness {
-        note_loudness_gain_of(heard, sample_rate, &mut Vec::new())
-    } else {
-        peak_gain(heard, tone.peak)
+    let output = ended(core::mem::take(values), length, tone.start_only);
+    let gain = match worked_out {
+        Some(level) => note_loudness_gain(level.loudest, peak_of(&output)),
+        None if tone.at_note_loudness => {
+            note_loudness_gain_of(&output, sample_rate, &mut Vec::new())
+        }
+        None => peak_gain(&output, tone.peak),
     };
     let most = if tone.at_note_loudness {
         MAX_PEAK
@@ -549,9 +552,19 @@ pub(crate) fn synthesize_tone(tone: &Tone, values: &mut Vec<f64>, out: &mut Vec<
         tone.peak
     };
     scaled(&output, math::min(gain, peak_gain(&output, most)), out);
-    if tone.reference.is_none() {
-        *values = output;
+    *values = output;
+}
+
+/// `count` samples linearly interpolated between `points`, `step` samples
+/// apart.
+fn between(points: &[f64], step: usize, count: usize) -> Vec<f64> {
+    let mut values = Vec::with_capacity(count + step);
+    for pair in points.windows(2) {
+        let slope = (pair[1] - pair[0]) / step as f64;
+        values.extend((0..step).map(|i| pair[0] + slope * i as f64));
     }
+    values.truncate(count);
+    values
 }
 
 /// `scale` at each of `notes`, taken once for each stretch of one value.
@@ -575,33 +588,6 @@ fn with_breath(mut tone: Vec<f64>, breath: &[f64]) -> Vec<f64> {
         *value += noise;
     }
     tone
-}
-
-/// A biquad's state as [`filter_in_place`](super::filters::filter_in_place)
-/// runs it, one sample at a time.
-pub(super) struct Section {
-    filter: Biquad,
-    state: [f64; 4],
-}
-
-impl From<Biquad> for Section {
-    fn from(filter: Biquad) -> Section {
-        Section {
-            filter,
-            state: [0.0; 4],
-        }
-    }
-}
-
-impl Section {
-    /// The filter's output for `x`, the next sample.
-    pub(super) fn pass(&mut self, x: f64) -> f64 {
-        let Biquad { b0, b1, b2, a1, a2 } = self.filter;
-        let [x1, x2, y1, y2] = self.state;
-        let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-        self.state = [x, x1, y, y1];
-        y
-    }
 }
 
 /// Smooth random values between −1 and 1 at `sample_rate`, heading for a
@@ -644,12 +630,7 @@ fn band_noise(
         sample_rate,
         false,
     );
-    let mut sections = [high_pass, high_pass, low_pass, low_pass].map(Section::from);
-    for value in &mut noise {
-        *value = sections
-            .iter_mut()
-            .fold(*value, |x, section| section.pass(x));
-    }
+    filter_all_in_place(&[high_pass, high_pass, low_pass, low_pass], &mut noise);
     let rms = rms_of(&noise, measured.min(length));
     if rms == 0.0 {
         return noise;
@@ -689,7 +670,7 @@ fn partial_gains(
     }
     if let Some(sway) = swings {
         for (gain, &at) in gains.iter_mut().zip(sway) {
-            *gain *= math::exp(tilt * at);
+            *gain *= (tilt * at).exp();
         }
     }
     if let Some(pulse) = pulse {
@@ -736,7 +717,7 @@ fn pulsed_level(
         .map(|j| {
             let db = swell * cents.map_or(0.0, |cents| cents[j])
                 + spread * random.as_ref().map_or(0.0, |r| r[j]);
-            math::exp(db * LN10_PER_20)
+            (db * LN10_PER_20).exp()
         })
         .collect();
     of_unit_power(&mut level, held);
@@ -791,7 +772,7 @@ fn of_unit_power(values: &mut [f64], (from, to): (usize, usize)) {
     if sum == 0.0 {
         return;
     }
-    let scale = 1.0 / math::sqrt(sum / (to - from) as f64);
+    let scale = 1.0 / (sum / (to - from) as f64).sqrt();
     for value in values {
         *value *= scale;
     }
@@ -859,7 +840,7 @@ pub(crate) fn bloom_envelopes(
 /// `low` to `high` Hz, come latest: falling as a raised cosine over
 /// `below` octaves under them and `above` octaves over them.
 pub(crate) fn bloom_band(hz: f64, low: f64, high: f64, below: f64, above: f64) -> f64 {
-    let octaves = |from: f64, to: f64| math::ln(to / from) / core::f64::consts::LN_2;
+    let octaves = |from: f64, to: f64| (to / from).ln() / core::f64::consts::LN_2;
     if hz < low {
         return rise((1.0 - octaves(hz, low) / below).clamp(0.0, 1.0));
     }
@@ -898,8 +879,8 @@ fn flutter_fast(
             continue;
         }
         let phase = phases.map_or(0.0, |phases| phases[n]);
-        let a = amplitudes[n] * math::cos(phase);
-        let b = amplitudes[n] * math::sin(phase);
+        let a = amplitudes[n] * phase.cos();
+        let b = amplitudes[n] * phase.sin();
         let depth = if depths.is_empty() {
             0.0
         } else {
@@ -960,7 +941,7 @@ fn quadrature(
             continue;
         }
         let phase = phases.map_or(0.0, |phases| phases[n]);
-        let (a, b) = (amplitude * math::cos(phase), amplitude * math::sin(phase));
+        let (a, b) = (amplitude * phase.cos(), amplitude * phase.sin());
         let (sine, cosine) = match &gains[n] {
             None => (vec![a; points], vec![b; points]),
             Some(level) => (
@@ -1025,13 +1006,13 @@ fn flickered(
         if sum == 0.0 {
             0.0
         } else {
-            math::sqrt(span as f64 / sum)
+            (span as f64 / sum).sqrt()
         }
     };
     for (k, &n) in flickering.iter().enumerate() {
         let phase = phases.map_or(0.0, |phases| phases[n]);
-        let a = amplitudes[n] * math::cos(phase);
-        let b = amplitudes[n] * math::sin(phase);
+        let a = amplitudes[n] * phase.cos();
+        let b = amplitudes[n] * phase.sin();
         let (m, p) = (offsets[2 * k], offsets[2 * k + 1]);
         let (along, across) = (depth_of(n) * scale_at(m), depth_of(n) * scale_at(p));
         let level = gains[n].as_deref();
@@ -1093,7 +1074,7 @@ fn on_harmonics(
         let points = sine.len();
         widths[whole - 1].get_or_insert(points);
         let base = (whole - 1) * stride;
-        let (along, across) = (math::cos(turn), math::sin(turn));
+        let (along, across) = (turn.cos(), turn.sin());
         let (mut c, mut s) = (1.0, 0.0);
         for j in 0..points {
             flat_sine[base + j] += sine[j] * c - cosine[j] * s;
@@ -1112,11 +1093,69 @@ fn on_harmonics(
     )
 }
 
+/// How loud the partials of a tone are over its reference.
+struct PartialLevel {
+    /// The loudness in LUFS of their loudest 400 ms.
+    loudest: f64,
+    rms: f64,
+}
+
+/// The power of partial n + 1 at control point j, times 2, from its sine
+/// and cosine parts; none where it is silent.
+fn power_of(
+    sines: &[Option<Vec<f64>>],
+    cosines: &[Option<Vec<f64>>],
+) -> impl Fn(usize, usize) -> Option<f64> {
+    move |n, j| match (sines.get(n)?, cosines.get(n)?) {
+        (Some(sine), Some(cosine)) => Some(sine[j] * sine[j] + cosine[j] * cosine[j]),
+        _ => Some(0.0),
+    }
+}
+
+/// The level of the partials of `hz` below Nyquist over the first
+/// `measured` samples, worked out from the `power`, times 2, of partial
+/// n + 1 at the control points, `step` samples apart; none past the last.
+fn level_of(
+    power: &dyn Fn(usize, usize) -> Option<f64>,
+    hz: f64,
+    sample_rate: u32,
+    step: usize,
+    measured: usize,
+) -> PartialLevel {
+    let rate = f64::from(sample_rate);
+    let weight = weight_at(sample_rate);
+    let points = (measured / step).max(1);
+    let mut heard = vec![0.0; points];
+    let mut whole = 0.0;
+    let below = |n: &usize| (n + 1) as f64 * hz < rate / 2.0;
+    for n in (0..).take_while(below) {
+        if power(n, 0).is_none() {
+            break;
+        }
+        let weight = weight((n + 1) as f64 * hz) / 2.0;
+        for (j, heard) in heard.iter_mut().enumerate() {
+            let power = power(n, j).unwrap_or(0.0);
+            *heard += weight * power;
+            whole += power / 2.0;
+        }
+    }
+    PartialLevel {
+        loudest: loudest_of_powers(&heard, rate / step as f64),
+        rms: (whole / points as f64).sqrt(),
+    }
+}
+
+/// Samples of a partial computed side by side.
+const LANES: usize = 8;
+
 /// Adds partials n + 1 of `hz` given by their sine and cosine parts,
 /// `sines[n]` and `cosines[n]`, one per `step` samples, linearly
 /// interpolated in between, to `into`; those at or above Nyquist left
-/// out. `bend` shifts the frequency by that fraction per sample. As
-/// [`add_partials`], four samples side by side.
+/// out. `bend` shifts the frequency by that fraction per sample.
+///
+/// Sine and cosine of the fundamental's phase are taken once per sample,
+/// those of the harmonics follow by the recurrence sin((n+1)p) = 2 cos p
+/// sin(np) − sin((n−1)p), and as well for the cosines.
 fn add_quadrature_partials(
     into: &mut [f64],
     sample_rate: u32,
@@ -1126,110 +1165,15 @@ fn add_quadrature_partials(
     cosines: &[Option<Vec<f64>>],
     step: usize,
 ) {
-    let rate = f64::from(sample_rate);
-    let mut count = 0;
-    for (n, sine) in sines.iter().enumerate() {
-        if (n + 1) as f64 * hz >= rate / 2.0 {
-            break;
-        }
-        if sine.is_some() {
-            count = n + 1;
-        }
-    }
-    if count == 0 {
-        return;
-    }
-    let mut on_sine = vec![0.0; count];
-    let mut on_cosine = vec![0.0; count];
-    let mut sine_slope = vec![0.0; count];
-    let mut cosine_slope = vec![0.0; count];
-    let omega = 2.0 * PI * hz / rate;
-    let length = into.len();
-    let after = |phase: f64, i: usize| {
-        let next = match bend {
-            None => phase + omega,
-            Some(bend) => phase + omega * (1.0 + bend[i]),
-        };
-        if next > PI { next - 2.0 * PI } else { next }
+    let part = |parts: &[Option<Vec<f64>>], n: usize, j: usize| {
+        let part = parts[n].as_ref();
+        part.map(|part| (part[j], part[j + 1])).unwrap_or_default()
     };
-    let mut phase = 0.0;
-    let (mut from, mut j) = (0, 0);
-    while from < length {
-        for n in 0..count {
-            if let (Some(sine), Some(cosine)) = (&sines[n], &cosines[n]) {
-                on_sine[n] = sine[j];
-                sine_slope[n] = (sine[j + 1] - sine[j]) / step as f64;
-                on_cosine[n] = cosine[j];
-                cosine_slope[n] = (cosine[j + 1] - cosine[j]) / step as f64;
-            }
-        }
-        let to = length.min(from + step);
-        let mut i = from;
-        while i < to {
-            let width = 4.min(to - i);
-            let samples = width as f64;
-            let p0 = phase;
-            let p1 = after(p0, i);
-            let p2 = if width > 1 { after(p1, i + 1) } else { p1 };
-            let p3 = if width > 2 { after(p2, i + 2) } else { p2 };
-            phase = if width > 3 { after(p3, i + 3) } else { p3 };
-            let (k0, k1) = (2.0 * math::cos(p0), 2.0 * math::cos(p1));
-            let (k2, k3) = (2.0 * math::cos(p2), 2.0 * math::cos(p3));
-            let (mut s0, mut s1) = (math::sin(p0), math::sin(p1));
-            let (mut s2, mut s3) = (math::sin(p2), math::sin(p3));
-            let (mut c0, mut c1, mut c2, mut c3) = (k0 / 2.0, k1 / 2.0, k2 / 2.0, k3 / 2.0);
-            let (mut s_before0, mut s_before1, mut s_before2, mut s_before3) = (0.0, 0.0, 0.0, 0.0);
-            let (mut c_before0, mut c_before1, mut c_before2, mut c_before3) = (1.0, 1.0, 1.0, 1.0);
-            let (mut sum0, mut sum1, mut sum2, mut sum3) = (0.0, 0.0, 0.0, 0.0);
-            for n in 0..count {
-                let (a, b) = (on_sine[n], on_cosine[n]);
-                let (da, db) = (sine_slope[n], cosine_slope[n]);
-                sum0 += a * s0 + b * c0;
-                sum1 += (a + da) * s1 + (b + db) * c1;
-                sum2 += (a + 2.0 * da) * s2 + (b + 2.0 * db) * c2;
-                sum3 += (a + 3.0 * da) * s3 + (b + 3.0 * db) * c3;
-                on_sine[n] = a + samples * da;
-                on_cosine[n] = b + samples * db;
-                let mut next = k0 * s0 - s_before0;
-                s_before0 = s0;
-                s0 = next;
-                next = k1 * s1 - s_before1;
-                s_before1 = s1;
-                s1 = next;
-                next = k2 * s2 - s_before2;
-                s_before2 = s2;
-                s2 = next;
-                next = k3 * s3 - s_before3;
-                s_before3 = s3;
-                s3 = next;
-                next = k0 * c0 - c_before0;
-                c_before0 = c0;
-                c0 = next;
-                next = k1 * c1 - c_before1;
-                c_before1 = c1;
-                c1 = next;
-                next = k2 * c2 - c_before2;
-                c_before2 = c2;
-                c2 = next;
-                next = k3 * c3 - c_before3;
-                c_before3 = c3;
-                c3 = next;
-            }
-            into[i] += sum0;
-            if width > 1 {
-                into[i + 1] += sum1;
-            }
-            if width > 2 {
-                into[i + 2] += sum2;
-            }
-            if width > 3 {
-                into[i + 3] += sum3;
-            }
-            i += 4;
-        }
-        from += step;
-        j += 1;
-    }
+    let sounds = |n: usize| sines[n].is_some();
+    let count = below_nyquist(sines.len(), sounds, hz, sample_rate);
+    add_harmonics::<true>(into, sample_rate, hz, bend, count, step, |n, j| {
+        [part(sines, n, j), part(cosines, n, j)]
+    });
 }
 
 /// Adds the harmonics of `hz` to `values`, harmonic n at `amplitudes[n -
@@ -1237,10 +1181,6 @@ fn add_quadrature_partials(
 /// the frequency by that fraction per sample. The level of harmonic n
 /// follows `gains[n - 1]`, if given, one per `step` samples, linearly
 /// interpolated in between. Harmonics at or above Nyquist are left out.
-///
-/// Sine and cosine of the fundamental's phase are taken once per sample,
-/// those of the harmonics follow by the recurrence sin((n+1)p) = 2 cos p
-/// sin(np) − sin((n−1)p); four samples side by side.
 #[allow(clippy::too_many_arguments)]
 fn add_partials(
     values: &mut [f64],
@@ -1252,113 +1192,137 @@ fn add_partials(
     gains: &[Option<&[f64]>],
     step: usize,
 ) {
-    let rate = f64::from(sample_rate);
-    let mut count = 0;
-    for (index, &amplitude) in amplitudes.iter().enumerate() {
-        if (index + 1) as f64 * hz >= rate / 2.0 {
-            break;
-        }
-        if amplitude != 0.0 {
-            count = index + 1;
-        }
-    }
+    let sounds = |n: usize| amplitudes[n] != 0.0;
+    let count = below_nyquist(amplitudes.len(), sounds, hz, sample_rate);
+    let gain = |n: usize, j: usize| gains[n].map_or((1.0, 1.0), |gains| (gains[j], gains[j + 1]));
+    let Some(phases) = phases else {
+        add_harmonics::<false>(values, sample_rate, hz, bend, count, step, |n, j| {
+            let (now, next) = gain(n, j);
+            [(amplitudes[n] * now, amplitudes[n] * next), (0.0, 0.0)]
+        });
+        return;
+    };
+    let parts: Vec<[f64; 2]> = phases
+        .iter()
+        .zip(amplitudes)
+        .map(|(phase, a)| [a * phase.cos(), a * phase.sin()])
+        .collect();
+    add_harmonics::<true>(values, sample_rate, hz, bend, count, step, |n, j| {
+        let (now, next) = gain(n, j);
+        parts[n].map(|part| (part * now, part * next))
+    });
+}
+
+/// Up to which of `count` harmonics of `hz` below Nyquist one `sounds`.
+fn below_nyquist(count: usize, sounds: impl Fn(usize) -> bool, hz: f64, sample_rate: u32) -> usize {
+    let half = f64::from(sample_rate) / 2.0;
+    (0..count)
+        .take_while(|&n| (n + 1) as f64 * hz < half)
+        .filter(|&n| sounds(n))
+        .last()
+        .map_or(0, |n| n + 1)
+}
+
+/// Adds the first `count` harmonics of `hz` to `into`, their frequency
+/// shifted by the fraction `bend` per sample: harmonic n + 1 with the sine
+/// and the cosine part that `parts` gives for n and j, each as it is at
+/// sample j `step` and at the next multiple of `step`, linearly
+/// interpolated in between. Without `COSINES`, those parts are 0.
+fn add_harmonics<const COSINES: bool>(
+    into: &mut [f64],
+    sample_rate: u32,
+    hz: f64,
+    bend: Option<&[f64]>,
+    count: usize,
+    step: usize,
+    parts: impl Fn(usize, usize) -> [(f64, f64); 2],
+) {
     if count == 0 {
         return;
     }
-    let mut on_sine = vec![0.0; count];
-    let mut on_cosine = vec![0.0; count];
-    for n in 0..count {
-        let phase = phases.map_or(0.0, |phases| phases[n]);
-        on_sine[n] = amplitudes[n] * math::cos(phase);
-        on_cosine[n] = amplitudes[n] * math::sin(phase);
-    }
-    let mut gain = vec![1.0; count];
-    let mut slope = vec![0.0; count];
-    let omega = 2.0 * PI * hz / rate;
-    let length = values.len();
-    let after = |phase: f64, i: usize| {
-        let next = match bend {
-            None => phase + omega,
-            Some(bend) => phase + omega * (1.0 + bend[i]),
-        };
-        if next > PI { next - 2.0 * PI } else { next }
-    };
-
+    let omega = 2.0 * PI * hz / f64::from(sample_rate);
     let mut phase = 0.0;
-    let (mut from, mut j) = (0, 0);
-    while from < length {
-        for n in 0..count {
-            if let Some(points) = gains[n] {
-                gain[n] = points[j];
-                slope[n] = (points[j + 1] - points[j]) / step as f64;
+    // Each harmonic's sine and cosine part and what they rise by per sample.
+    let mut levels = vec![[0.0; 4]; count];
+    for (j, values) in into.chunks_mut(step).enumerate() {
+        for (n, level) in levels.iter_mut().enumerate() {
+            let [(a, next_a), (b, next_b)] = parts(n, j);
+            let slope = |from: f64, to: f64| (to - from) / step as f64;
+            *level = [a, b, slope(a, next_a), slope(b, next_b)];
+        }
+        for (k, values) in values.chunks_mut(LANES).enumerate() {
+            let mut phases = [0.0; LANES];
+            for (i, at) in phases.iter_mut().enumerate().take(values.len()) {
+                *at = phase;
+                phase += match bend {
+                    None => omega,
+                    Some(bend) => omega * (1.0 + bend[j * step + k * LANES + i]),
+                };
+                if phase > PI {
+                    phase -= 2.0 * PI;
+                }
+            }
+            let after: [f64; LANES] = core::array::from_fn(|i| (k * LANES + i) as f64);
+            let (mut s, mut c) = sines_and_cosines(phases);
+            let twice = c.map(|c| 2.0 * c);
+            let (mut s_before, mut c_before) = ([0.0; LANES], [1.0; LANES]);
+            let mut sum = [0.0; LANES];
+            for &[a, b, up_a, up_b] in &levels {
+                for i in 0..LANES {
+                    sum[i] += (a + after[i] * up_a) * s[i];
+                    let next = twice[i] * s[i] - s_before[i];
+                    s_before[i] = s[i];
+                    s[i] = next;
+                }
+                if COSINES {
+                    for i in 0..LANES {
+                        sum[i] += (b + after[i] * up_b) * c[i];
+                        let next = twice[i] * c[i] - c_before[i];
+                        c_before[i] = c[i];
+                        c[i] = next;
+                    }
+                }
+            }
+            for (value, sum) in values.iter_mut().zip(sum) {
+                *value += sum;
             }
         }
-        let to = length.min(from + step);
-        let mut i = from;
-        while i < to {
-            let width = 4.min(to - i);
-            let samples = width as f64;
-            let p0 = phase;
-            let p1 = after(p0, i);
-            let p2 = if width > 1 { after(p1, i + 1) } else { p1 };
-            let p3 = if width > 2 { after(p2, i + 2) } else { p2 };
-            phase = if width > 3 { after(p3, i + 3) } else { p3 };
-            let (k0, k1) = (2.0 * math::cos(p0), 2.0 * math::cos(p1));
-            let (k2, k3) = (2.0 * math::cos(p2), 2.0 * math::cos(p3));
-            let (mut s0, mut s1) = (math::sin(p0), math::sin(p1));
-            let (mut s2, mut s3) = (math::sin(p2), math::sin(p3));
-            let (mut c0, mut c1, mut c2, mut c3) = (k0 / 2.0, k1 / 2.0, k2 / 2.0, k3 / 2.0);
-            let (mut s_before0, mut s_before1, mut s_before2, mut s_before3) = (0.0, 0.0, 0.0, 0.0);
-            let (mut c_before0, mut c_before1, mut c_before2, mut c_before3) = (1.0, 1.0, 1.0, 1.0);
-            let (mut sum0, mut sum1, mut sum2, mut sum3) = (0.0, 0.0, 0.0, 0.0);
-            for n in 0..count {
-                let (a, b) = (on_sine[n], on_cosine[n]);
-                let (g, lift) = (gain[n], slope[n]);
-                sum0 += g * (a * s0 + b * c0);
-                sum1 += (g + lift) * (a * s1 + b * c1);
-                sum2 += (g + 2.0 * lift) * (a * s2 + b * c2);
-                sum3 += (g + 3.0 * lift) * (a * s3 + b * c3);
-                gain[n] = g + samples * lift;
-                let mut next = k0 * s0 - s_before0;
-                s_before0 = s0;
-                s0 = next;
-                next = k1 * s1 - s_before1;
-                s_before1 = s1;
-                s1 = next;
-                next = k2 * s2 - s_before2;
-                s_before2 = s2;
-                s2 = next;
-                next = k3 * s3 - s_before3;
-                s_before3 = s3;
-                s3 = next;
-                next = k0 * c0 - c_before0;
-                c_before0 = c0;
-                c0 = next;
-                next = k1 * c1 - c_before1;
-                c_before1 = c1;
-                c1 = next;
-                next = k2 * c2 - c_before2;
-                c_before2 = c2;
-                c2 = next;
-                next = k3 * c3 - c_before3;
-                c_before3 = c3;
-                c3 = next;
-            }
-            values[i] += sum0;
-            if width > 1 {
-                values[i + 1] += sum1;
-            }
-            if width > 2 {
-                values[i + 2] += sum2;
-            }
-            if width > 3 {
-                values[i + 3] += sum3;
-            }
-            i += 4;
-        }
-        from += step;
-        j += 1;
     }
+}
+
+/// The sine and cosine of each of `angles`, from −π to π, to within 1e-15:
+/// by their series at half the angle, side by side.
+fn sines_and_cosines(angles: [f64; LANES]) -> ([f64; LANES], [f64; LANES]) {
+    /// The series of x − sin x over x³ and of 1 − cos x over x², by x².
+    const SERIES: [(f64, f64); 10] = {
+        let mut series = [(0.0, 0.0); 10];
+        let (mut k, mut factorial, mut sign) = (0, 2.0, 1.0);
+        while k < 10 {
+            let odd = (2 * k + 3) as f64;
+            series[k] = (sign / (factorial * odd), sign / factorial);
+            factorial *= odd * (odd + 1.0);
+            sign = -sign;
+            k += 1;
+        }
+        series
+    };
+    let half = angles.map(|angle| 0.5 * angle);
+    let square = half.map(|x| x * x);
+    let (mut p, mut q) = ([0.0; LANES], [0.0; LANES]);
+    for &(sine, cosine) in SERIES.iter().rev() {
+        for i in 0..LANES {
+            p[i] = p[i] * square[i] + sine;
+            q[i] = q[i] * square[i] + cosine;
+        }
+    }
+    let (mut sines, mut cosines) = ([0.0; LANES], [0.0; LANES]);
+    for i in 0..LANES {
+        let sine = half[i] - half[i] * square[i] * p[i];
+        let cosine = 1.0 - square[i] * q[i];
+        sines[i] = 2.0 * sine * cosine;
+        cosines[i] = 1.0 - 2.0 * sine * sine;
+    }
+    (sines, cosines)
 }
 
 /// Appends `values` to `out`, faded out over `release` along a raised
@@ -1416,4 +1380,19 @@ pub(crate) fn peak_gain(values: &[f64], peak: f64) -> f64 {
 /// Appends `values` times `gain` to `out`.
 fn scaled(values: &[f64], gain: f64, out: &mut Vec<f32>) {
     out.extend(values.iter().map(|&v| (v * gain) as f32));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn takes_sines_and_cosines() {
+        for k in -400..=400 {
+            let angle = PI * f64::from(k) / 400.0;
+            let (sines, cosines) = sines_and_cosines([angle; LANES]);
+            assert!((sines[0] - angle.sin()).abs() < 1e-15, "{angle}");
+            assert!((cosines[0] - angle.cos()).abs() < 1e-15, "{angle}");
+        }
+    }
 }

@@ -1,7 +1,6 @@
 //! The guitar's body: its lowest modes one by one, above them many spread
 //! ones.
 
-use crate::math;
 use crate::synth::body::Soundboard;
 use crate::synth::filters::{Angle, Biquad, resonator, response_on};
 use crate::synth::modal_string::HIGHEST_PARTIAL;
@@ -69,7 +68,7 @@ impl Body {
         );
         Body {
             rate,
-            board: Soundboard::of(rate, resonators).ending(),
+            board: Soundboard::of(rate, resonators),
             low,
         }
     }
@@ -88,10 +87,10 @@ impl Body {
         };
         let (low, spread) = self.board.resonators.split_at(self.low);
         let (low, spread) = (sum(low), sum(spread));
-        let size = |re: f64, im: f64| math::sqrt(re * re + im * im);
+        let size = |re: f64, im: f64| (re * re + im * im).sqrt();
         (
             size(1.0 + low.0 + spread.0, low.1 + spread.1),
-            1.0 / math::sqrt(size(1.0 + spread.0, spread.1)),
+            1.0 / size(1.0 + spread.0, spread.1).sqrt(),
         )
     }
 }

@@ -4,7 +4,7 @@
 
 use core::f64::consts::PI;
 
-use crate::math::{self, note_of};
+use crate::math::note_of;
 use crate::random::{Random, seed_for, seed_of};
 use crate::signal::from_db;
 use crate::synth::curve::{Curve, curve_at};
@@ -142,16 +142,16 @@ pub(super) fn struck(levels: &Curve, hz: f64, emphasis: f64, seed: u64, rate: u3
     let mut key = Random::new(seed_for(KEYS, seed_of(hz)));
     let louder = 5.0 * (2.0 * key.next_double() - 1.0);
     let place = (note_of(hz) - 21.0) / 87.0;
-    let level = from_db(-curve_at(levels, hz)) * math::sqrt(2.0 / CASE.len() as f64);
+    let level = from_db(-curve_at(levels, hz)) * (2.0 / CASE.len() as f64).sqrt();
     let mut swings = Vec::new();
     for resonance in &CASE {
         let along = resonance.bends * place + resonance.turn;
-        let shape = 0.5 + math::cos(PI * along).abs();
+        let shape = 0.5 + (PI * along).cos().abs();
         let mut moved = |most: f64| most * (2.0 * stroke.next_double() - 1.0);
         let db = resonance.db + louder + APART * (2.0 * key.next_double() - 1.0) + moved(MOVED.0);
         let size = level * from_db(db) * shape;
         let phase = resonance.phase + moved(MOVED.1);
-        let swell = SWELLS / resonance.hz * math::pow(2.0, -SOONER * emphasis);
+        let swell = SWELLS / resonance.hz * 2f64.powf(-SOONER * emphasis);
         swings.push(Swing::new(
             size,
             phase,
@@ -181,12 +181,12 @@ mod tests {
     /// Its level in dB over `ms`.
     fn db(sound: &[f64], ms: core::ops::Range<usize>) -> f64 {
         let part = &sound[ms.start * 48..ms.end * 48];
-        20.0 * math::ln(rms_of(part, part.len())) / core::f64::consts::LN_10
+        20.0 * rms_of(part, part.len()).ln() / core::f64::consts::LN_10
     }
 
     fn alike(a: &[f64], b: &[f64]) -> f64 {
         let product = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
-        product(a, b) / math::sqrt(product(a, a) * product(b, b))
+        product(a, b) / (product(a, a) * product(b, b)).sqrt()
     }
 
     #[test]

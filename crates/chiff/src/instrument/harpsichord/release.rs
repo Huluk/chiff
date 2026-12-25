@@ -170,18 +170,15 @@ fn ringing_on(
     let from = (at / times).saturating_sub(samples_for(BEFORE, rate) as usize);
     let length = (at + count).div_ceil(times) + TAPS - from;
 
-    let low = Ringing::of(&strings.low, rate);
-    let force = low.force(from, length, damped, damping(seconds, rate));
-    let states = if from == 0 {
-        Vec::new()
-    } else {
-        low.board_before(&strings.soundboard, from)
-    };
-    let mut sound = strings.soundboard.radiate_from(&force, &states);
+    let low = Ringing::plucked(&strings.low, rate);
+    let low = [(low, damping(seconds, rate))];
+    let mut sound = strings
+        .soundboard
+        .radiate_from(&[], &low, from..from + length, damped);
     if times == 2 {
         sound = double_rate(&sound);
     }
-    let high = Ringing::of(&strings.high, sample_rate).force(
+    let high = Ringing::plucked(&strings.high, sample_rate).force(
         times * from,
         times * length,
         times * damped,
