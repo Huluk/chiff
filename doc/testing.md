@@ -60,8 +60,8 @@ The tests of the Rust crates run there too, on each platform, and
   start against the whole, no allocation while mixing
   (`tests/mixer_allocates_nothing.rs`), tracks rendered on demand, on
   several threads and while played, against their plans' mix.
-- **Loudness**: a plan's estimate against what is measured once
-  rendered.
+- **Loudness**: the estimate of a plan and of a timeline against what is
+  measured once rendered.
 - **C interface**: rendering as the Rust API does and freeing, error
   codes and messages, the message cut at a character, panics caught,
   the JSON request (every field, defaults, nulls, unknown fields

@@ -57,6 +57,15 @@ pub(crate) fn loudest_of<T: Copy + Into<f64>>(
     weighted_loudest(weighted, rate)
 }
 
+/// `samples` at `rate`, K-weighted.
+pub(crate) fn weighted(samples: &[f32], rate: u32) -> Vec<f64> {
+    let mut weighted: Vec<f64> = samples.iter().map(|&s| s.into()).collect();
+    for filter in k_weighting(rate) {
+        filter_in_place(filter, &mut weighted);
+    }
+    weighted
+}
+
 /// Loudness in LUFS of a K-weighted signal of `mean_square`.
 pub(crate) fn lufs(mean_square: f64) -> f64 {
     -0.691 + power_db(mean_square)

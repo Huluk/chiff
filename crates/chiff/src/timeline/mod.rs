@@ -20,7 +20,7 @@ use part::{Planned, Source};
 use slot::{Shared, Slot};
 
 use crate::error::Error;
-use crate::plan::{ClipId, check_gain};
+use crate::plan::{ClipId, Estimate, check_gain};
 use crate::renderer::Renderer;
 use crate::signal::{from_db, peak_of};
 use crate::synth::let_go::Levels;
@@ -287,8 +287,26 @@ impl Timeline {
             .max(from)
     }
 
+    /// About how loud it is, before anything is rendered: the loudness of its
+    /// loudest 400 ms in LUFS, negative infinity for silence. Taken from the
+    /// notes of all its tracks at once, each as chiff's notes sound in
+    /// general, and from finished audio as it is; how far it is off is in
+    /// `doc/timeline.md`. The peak limit is not counted in.
+    /// [`Timeline::measure`] gives it once rendered.
+    pub fn estimate(&self) -> f64 {
+        let mut estimate = Estimate::new(self.sample_rate, self.samples());
+        for part in &self.parts {
+            match &part.source {
+                Source::Plan(planned) => estimate.add(&planned.plan, part.at, part.gain),
+                Source::Audio { samples, .. } => estimate.add_audio(samples, part.at, part.gain),
+            }
+        }
+        estimate.read()
+    }
+
     /// How loud it is, as a mixer gives it; none before all of it is
-    /// rendered. It mixes the whole, so not on the audio thread.
+    /// rendered ([`Timeline::estimate`] until then). It mixes the whole, so
+    /// not on the audio thread.
     pub fn measure(&self) -> Option<Loudness> {
         if readable(&self.parts, self.cell(), 0) < self.samples() {
             return None;

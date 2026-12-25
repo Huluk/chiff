@@ -20,12 +20,6 @@ first release; the licences its libraries carry are in its
   length.
 - `void chiff_free(ChiffSamples *samples)`: frees what `chiff_render`
   put into `samples`.
-- `uint32_t chiff_revision(const char *kind)`: the revision of the
-  model of the instrument named `kind` as in a request (`"flute"`),
-  `chiff::revision`, raised whenever its sound changes, for keys of
-  sounds a caller keeps; 0 for `NULL`, a name of no instrument, and
-  the organ unless `chiff-c` is built with its feature `organ`. `kind`
-  is NUL-terminated; the call leaves the last error as it is.
 - `const ChiffData *chiff_organ_data(void)`: the organ's stops of
   [`chiff-organ`](../crates/chiff-organ/README.md), static, never freed;
   `NULL` unless `chiff-c` is built with its cargo feature `organ`, off
@@ -36,6 +30,8 @@ first release; the licences its libraries carry are in its
   `chiff_session_new`, `chiff_session_free`, `chiff_plan`,
   `chiff_plan_all`, `chiff_plans_json`, `chiff_render_clip`,
   `chiff_plans_free`.
+- [Rubato](#rubato): `chiff_rubato_new`, `chiff_rubato_at`,
+  `chiff_rubato_free`.
 - [The timeline](#the-timeline): `chiff_render_clip_audio`,
   `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
 
@@ -377,7 +373,11 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "pedal"?: [[micros, micros], ...] = [],
               "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
                             = "as_written",
-              "expression"?: "as_written" | "improvised" = "as_written"}
+              "expression"?: "as_written" | "improvised"
+                             | {"improvised": {"strength"?: number = 0.5}}
+                             = "as_written"}
+rubato     = {"strength": number, "slow_ending"?: bool = true,
+              "melody_lead"?: micros | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
                          | "moving_bass" | null = null,
@@ -435,8 +435,9 @@ each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a left hand that track is silent.
 `"expression": "improvised"` plans the track, with that left hand, as
-`improvise_expression` returns it at a strength of 0.5
-([expression](planner.md#expression)).
+`improvise_expression` returns it at a strength of 0.5, or at the `strength`
+given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
+[rubato](#rubato) of its own.
 The `event` of an error counts the events as `split_hands` returns them,
 with a chord that both hands share as its notes. A track on the voice is one singer,
 `"single"` or `"melody"`, notes only. A note's `weight` and a
@@ -500,6 +501,29 @@ melody again with the other `instrument` and `"alone": true` in `improvised`.
 Its notes then sound without the melody, and each plan is added to the timeline
 as above, with its index as the track.
 
+## Rubato
+
+The timing a player adds ([rubato](planner.md#rubato)), made from the track
+with the melody and played by all that share its beat:
+
+```c
+chiff_rubato_new(melody, "{\"strength\": 0.5}", &rubato, &place);
+chiff_timeline_add_track(timeline, session, melody, rubato, 0, 0.0, &place);
+chiff_timeline_add_track(timeline, session, beat, rubato, 0, 0.0, &place);
+played = chiff_rubato_at(rubato, written); /* for a cursor, in µs */
+chiff_rubato_free(rubato); /* the tracks stay as they are */
+```
+
+- The style is the JSON `rubato` above, `RubatoStyle` in Rust:
+  `"slow_ending": false` for a piece that is repeated, `melody_lead` for how
+  much earlier the melody is struck than its chord.
+- The track is read as `chiff_plan` reads it, its left hand made up if it
+  asks for that. One of no melody gives a rubato that moves nothing.
+- All times are those the tracks are written in, from their 0, before `at`:
+  tracks in one rubato start at one `at`. Audio is not moved: add it at
+  `chiff_rubato_at` of its time.
+- Plans know no rubato: `chiff_plan` gives the track as written.
+
 ## The timeline
 
 [The timeline](timeline.md) through C: tracks, plans and finished audio on
@@ -528,7 +552,7 @@ handles:
 
 ```c
 chiff_timeline_new(48000, false, &timeline);
-chiff_timeline_add_track(timeline, session, track, 0, 0.0, NULL);
+chiff_timeline_add_track(timeline, session, track, NULL, 0, 0.0, NULL);
 chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
 chiff_mixer_new(timeline, &mixer);
 
@@ -541,8 +565,9 @@ do {
 chiff_mixer_fill(mixer, buf, frames);
 ```
 
-`chiff_timeline_sharing` and `chiff_timeline_measure` are Rust's
-`Timeline::sharing` and `measure`; `chiff_plan_loudness`, and
+`chiff_timeline_sharing`, `chiff_timeline_estimate` and
+`chiff_timeline_measure` are Rust's `Timeline::sharing`, `estimate` and
+`measure`; `chiff_plan_loudness`, and
 `loudness` in the plans' JSON (`null` where nothing sounds),
 `Plan::loudness` ([how loud a piece is](timeline.md#how-loud-a-piece-is)).
 
