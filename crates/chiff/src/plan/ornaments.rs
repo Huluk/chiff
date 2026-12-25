@@ -83,7 +83,8 @@ const APART: i64 = 5_000;
 const MOST_SHAKES: i64 = 6;
 
 /// How much softer the notes added are than the note, in dB, but for the
-/// first of a trill and of a turn. A guess.
+/// first of a trill and of a turn. A guess; on the harp they are as loud, as
+/// harpists play them.
 const ADDED_DB: f64 = -3.0;
 
 /// The longest note that is rolled unasked.
@@ -96,7 +97,7 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 ///
 /// The notes of an ornament fill the time of the note, starting with it.
 /// They have its hand, phone and emphasis, and its gain, 3 dB less for those
-/// added. The last of them stays in the note's place in the events, the
+/// added but on the harp. The last of them stays in the note's place in the events, the
 /// others follow after all events. On the harp those added
 /// are longer, up to 100 ms where the note leaves room. A given lead ([`Lead::Given`]) with the
 /// note leads over all of them.
@@ -117,6 +118,10 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
     };
     let heard = heard(&track);
     let by_time = accent::by_time(track.instrument.kind());
+    let added = match track.instrument.kind() {
+        InstrumentKind::Harp => 0.0,
+        _ => ADDED_DB,
+    };
     let mut done = vec![false; track.events.len()];
     for &(at, ornament) in ornaments {
         let Some(Event::Note(note)) = track.events.get(at) else {
@@ -150,7 +155,7 @@ pub fn play_ornaments(track: Track, ornaments: &[(usize, Ornament)]) -> Track {
                 ..note.clone()
             };
             if part.soft {
-                next.gain_db += ADDED_DB;
+                next.gain_db += added;
             }
             if i > 0 {
                 next.join = crate::sound::Join::Auto;
@@ -781,6 +786,15 @@ mod tests {
         assert_eq!(held(harp(), 600, cut, fade), [(0, 160), (100, 500)]);
         let trill = held(harp(), 1000, Ornament::Trill, release);
         assert_eq!(trill[..3], [(0, 117), (100, 117), (200, 117)]);
+        // As loud as the note, elsewhere softer.
+        for (instrument, softer) in [(harp(), 0.0), (piano(), 3.0)] {
+            let track = melody(instrument, 600_000, &[(64, 1)]);
+            let Event::Note(short) = play_ornaments(track, &[(0, cut)]).events.pop().unwrap()
+            else {
+                panic!("not a note");
+            };
+            assert_eq!(short.gain_db, -softer);
+        }
     }
 
     /// The event keeps its place and its fields, the notes added follow.

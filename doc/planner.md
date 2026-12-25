@@ -754,11 +754,14 @@ Bunting (1840), who says which strings are stopped: at the slow pace of a
 demonstration, the quickest short note lasts 100 ms and the others mostly 120
 to 230 ms, and each is 10 dB down 10 to 50 ms after the next sounds. They were
 timed to check these round values, not fitted. The notes added are 3 dB
-softer, but for the first of a trill and a turn. The note above or below is a
-semitone or a tone away, whichever the track sounds more, so it fits any mode;
-for a note the tune leaves out its fifths decide. A cut on a note that the
-melody steps down to takes the next higher instead, as the note above has just
-sounded. An ornament that finds its note too short leaves it as it is.
+softer, but for the first of a trill and a turn. On the harp they are as loud
+as the note: in the same demonstrations the short notes lie mostly between 6
+dB below the last of their ornament and 4 dB above it, the median even with
+it, that of the quickest 3 dB above. The note above or below is a semitone or
+a tone away, whichever the track sounds more, so it fits any mode; for a note
+the tune leaves out its fifths decide. A cut on a note that the melody steps
+down to takes the next higher instead, as the note above has just sounded. An
+ornament that finds its note too short leaves it as it is.
 
 `improvise_ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row, each drawn from the track's seed, the note's start and its pitch, so a
