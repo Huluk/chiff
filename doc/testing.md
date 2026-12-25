@@ -37,7 +37,8 @@ More checks run on GitHub for every pull request
 
 - no sound differs from main's in any bit, unless its instrument's
   `revision` rose; also `crates/chiff-check/against.sh` on any machine;
-- Linux and Windows render every sound within 2^-20 of each other.
+- Linux, Windows and WebAssembly render every sound within 2^-20 of each
+  other.
 
 The tests of the Rust crates run there too, on each platform, and
 `chiff-tune verify` but for its times.
