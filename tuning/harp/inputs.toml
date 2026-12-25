@@ -49,18 +49,6 @@ by = "claude"
 date = "2026-12-24"
 why = "too few partials to measure it there; it goes on rising as on the strings below"
 
-[fixed."folk.knock.level"]
-value = 22.0
-by = "claude"
-date = "2026-12-24"
-why = "by hand, comparing chiff's notes with the recordings; measured like them it is 3 dB louder"
-
-[fixed."folk.knock.decay"]
-value = 0.09
-by = "claude"
-date = "2026-12-24"
-why = "by hand, comparing chiff's notes with the recordings; from the pluck on the recorded resonances fall about twice as fast"
-
 [fixed."folk.knock.mode.170"]
 value = -14.0
 by = "claude"

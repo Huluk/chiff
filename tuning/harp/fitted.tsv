@@ -3,7 +3,7 @@
 // Data: HARPSET, Lucía Mena García (2026), CC BY 4.0 (CC BY 4.0, https://doi.org/10.5281/zenodo.18282225).
 // Data: Versilian Community Sample Library, concert harp, Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
 // Data: Versilian Community Sample Library, folk harp, Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/harp/inputs.toml sha256 73fee88bf4ab50034678052f56394ab23b4ce7a2d911d711b143576d37785356; chiff a8eef0d, revision(Harp) 6.
+// Inputs: tuning/harp/inputs.toml sha256 8047d534aff5b20f5a8c9a450243687864451e51442a45bea02867972c64a5c4; chiff d9af263, revision(Harp) 7.
 
 field	recordings	by hand
 level_db.bass.1	-23.2	
@@ -84,7 +84,7 @@ folk.stiffness.80	0.000473
 folk.stiffness.88	0.0000762	0.00085
 folk.stiffness.92	0.00005	0.001
 folk.drop.43	0	
-folk.drop.55	1.4	2.5
+folk.drop.55	1.39	2.5
 folk.treble_from	745	
 folk.loss_ramp	4.02	1.6
 folk.spread_width	0.182	
@@ -94,8 +94,8 @@ folk.body.highest	5520
 folk.body.hill_hz	266	
 folk.body.hill_gain	4.94	2.8
 folk.body.hill_quality	1.01	
-folk.knock.decay	0.0424	0.09
-folk.knock.level	25.3	22
+folk.knock.decay	0.0424	
+folk.knock.level	17.2	
 folk.knock.mode.170	-3.8	-14
 folk.knock.mode.275	-4	-10
 folk.knock.mode.307	-8.59	
@@ -112,5 +112,5 @@ folk.knock.mode.882	-7.18
 folk.knock.mode.1015	-9.77	
 concert.drop.36	2.08	
 concert.drop.55	4.78	
-first_fall	0.0781	
+first_fall	0.0782	
 stopped	0.0288	

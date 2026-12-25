@@ -115,8 +115,8 @@ instead of 50 for the 13 dB there are 1067, half within 52 ms, in two groups, ar
   130 and 400 Hz, some 5 to 9 dB.
 - Knock (`src/knock.rs`): what sounds between the partials, its resonances read off
   the notes from F♯4 up. 14 of those found below 1.1 kHz are in chiff, picked by
-  hand. chiff's knock rings twice as long as the recorded one at first, 90 ms against
-  some 42, and is 3 dB louder: set by hand.
+  hand, the two lowest turned down. Its level is the one at which chiff's own notes,
+  measured alike, are as loud between their partials as the recorded ones.
 - The brightness above 4 kHz in the bass was set by hand to the notes' bands.
 
 ## How close it comes
