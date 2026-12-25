@@ -21,8 +21,7 @@ use super::{RELEASE, alone, attack_at, render_note};
 /// that attack (380 ms at most) and the burst of its breath (over by
 /// 490 ms), over 50 ms. A note shorter than 120 ms is slurred, by a
 /// crossfade fitted to the AMT set's legato pairs below C5, C5–B5 and
-/// from C6. A note of its own attack is rendered 1.6 s long at least,
-/// Tontreffer's cache length.
+/// from C6.
 pub(crate) const ARTICULATION: &Articulation = &Articulation {
     tongued_shares: &[0.3, 0.45],
     phrase_shares: &[0.3, 0.55, 1.0],
@@ -34,7 +33,6 @@ pub(crate) const ARTICULATION: &Articulation = &Articulation {
         (Key::C5, Micros(80_000), Micros(100_000), Micros(70_000)),
         (Key::C6, Micros(110_000), Micros(120_000), Micros(60_000)),
     ],
-    shortest_layer: Micros(1_600_000),
 };
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, as

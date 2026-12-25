@@ -119,9 +119,8 @@ One rule holds for every instrument that holds a note:
   to ring, its breath blown. Its release always comes after that, never
   out of it, so the samples are longer than the length.
 - Up to where it is let go a note sounds the same however long it is held,
-  its level too. Two small exceptions: the organ's wind noise differs, 50 dB
-  below full scale, and a voice slides onto the pitch of a short note by
-  less ([`approach_for`](instruments/voice.md#onset) sets it).
+  its level too. One small exception: a voice slides onto the pitch of a short
+  note by less ([`approach_for`](instruments/voice.md#onset) sets it).
 - Only the next sound from the same source cuts a release short: the same
   key or string struck again, or the next note of one player's line.
 

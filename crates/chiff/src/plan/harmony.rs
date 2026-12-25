@@ -9,7 +9,7 @@ use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{app_length, as_timed, release};
+use crate::plan::rules::{as_timed, release, render_length};
 use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
@@ -809,7 +809,7 @@ impl Rules<'_> {
                     Clip::start(note(run::tongued_length(a)).onset(onset), rate)
                 }
                 _ => {
-                    let length = app_length(self.kind, own(n.note));
+                    let length = render_length(self.kind, own(n.note));
                     Clip::new(Sound::Note(note(length)), rate)
                 }
             }

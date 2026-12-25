@@ -21,13 +21,10 @@ use crate::renderer::{Data, Renderer};
 /// 20 ms), so a caller may serve a shorter clip from a longer render of
 /// the same id, and keep one render per id at the length it chooses.
 /// Every clip is rendered for at least 580 ms, from where that holds on
-/// every instrument but the plain tone and the clarinet, which are
-/// measured as loud as their own length makes them and rendered for it;
-/// in a harmony every note's clip is rendered as Tontreffer renders it,
-/// 1.5 or 1.6 s, a longer one in whole seconds (`doc/planner.md`). A
-/// tongued start of a wind note, in a melody as in a harmony, is
-/// shorter: rendered as far as it is played, its tongued start and
-/// crossfade.
+/// every instrument, but on the plain tone, the clarinet and the organ,
+/// where it holds for any length (`doc/planner.md`). A tongued start of a
+/// wind note, in a melody as in a harmony, is shorter: rendered as far as
+/// it is played, its tongued start and crossfade.
 ///
 /// # Example
 ///

@@ -3,13 +3,14 @@
 
 use crate::error::Error;
 use crate::instrument::{Instrument, guitar, harp, harpsichord, piano};
+use crate::math;
 use crate::plan::{MIN_CLIP, held_samples, shortest_of};
 use crate::renderer::{MAX_RENDER, Renderer};
-use crate::signal::from_db;
+use crate::signal::{from_db, peak_of};
 use crate::sound::{Chord, Note, Sound, pitch_order};
 use crate::synth::fade_out;
 use crate::synth::let_go::Level;
-use crate::synth::loudness::note_loudness_gain_of;
+use crate::synth::loudness::{LEVEL_REFERENCE, MAX_PEAK, note_loudness_gain_of};
 use crate::time::{Micros, samples_for};
 
 /// How long a note rendered longer than it is held fades out, as the
@@ -25,6 +26,9 @@ impl Renderer {
         starts: &[Micros],
         out: &mut Vec<f32>,
     ) -> Result<usize, Error> {
+        if let Instrument::Organ(_) = chord.instrument {
+            return self.render_pipes(chord, starts, out);
+        }
         let sum = self.keys_together(chord, starts)?;
         let gain = self.gain_of(&sum);
         self.scratch().level = Some(Level {
@@ -34,6 +38,36 @@ impl Renderer {
         });
         out.extend(sum.iter().map(|&s| (f64::from(s) * gain) as f32));
         Ok(sum.len())
+    }
+
+    /// As [`Renderer::render_keys`], on the organ, which goes on as it
+    /// starts: at the level of the chord held for [`LEVEL_REFERENCE`], so
+    /// that a longer chord begins as a shorter one does.
+    fn render_pipes(
+        &mut self,
+        chord: &Chord,
+        starts: &[Micros],
+        out: &mut Vec<f32>,
+    ) -> Result<usize, Error> {
+        let rate = self.sample_rate();
+        let count = samples_for(chord.length, rate) as usize;
+        let mut held = chord.clone();
+        held.length = chord.length.max(Micros(LEVEL_REFERENCE.0 + FADE.0));
+        let mut sum = self.keys_together(&held, starts)?;
+        let measured = samples_for(LEVEL_REFERENCE, rate) as usize;
+        let gain = self.gain_of(&sum[..measured]);
+        if count < sum.len() {
+            sum.truncate(count);
+            fade_out(&mut sum, samples_for(FADE, rate) as usize);
+        }
+        let peak = peak_of(&sum);
+        let gain = if peak > 0.0 {
+            math::min(gain, MAX_PEAK / peak)
+        } else {
+            gain
+        };
+        out.extend(sum.iter().map(|&s| (f64::from(s) * gain) as f32));
+        Ok(count)
     }
 
     /// What sounds of `chord` from sample `held` on, all its keys let go
@@ -115,7 +149,7 @@ impl Renderer {
             let held = Micros(chord.length.0 - starts[i].0);
             let short = starts[i].0 > 0 && held < MIN_CLIP;
             let mut played = Vec::new();
-            if short && !matches!(chord.instrument, Instrument::Organ(_)) {
+            if short {
                 // A late note as loud as the others: a short render's level
                 // is its own.
                 self.render_clip_into(&Sound::Note(key(chord, i, MIN_CLIP)), &mut played)?;

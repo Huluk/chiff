@@ -4,7 +4,7 @@
 
 use crate::renderer::Scratch;
 use crate::sound::Step;
-use crate::synth::run::{hold_peak, place, whole_seconds};
+use crate::synth::run::{hold_peak, past_its_end, place};
 use crate::time::{Micros, samples_for, signed_sample_at};
 
 use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
@@ -25,9 +25,6 @@ const DETACHED_SHARE: f64 = 0.8;
 
 /// Lengths at most this apart count as one value of the unit of value.
 const SAME_VALUE: Micros = Micros(1000);
-
-/// How long a note is rendered at least.
-const NOTE_LENGTH: Micros = Micros(1_500_000);
 
 /// A note's pitch, `hz`, and the place its data by key is read at,
 /// `key`; notes equal in both are one pitch, rendered once.
@@ -89,16 +86,6 @@ pub(crate) struct OrganPlan {
     pub(crate) notes: Vec<PlacedNote>,
 }
 
-/// How long a note that sounds for `sounds` is rendered: at least
-/// [`NOTE_LENGTH`], a longer one in whole seconds, at most 60 s.
-pub(crate) fn render_length(sounds: Micros) -> Micros {
-    if sounds <= NOTE_LENGTH {
-        NOTE_LENGTH
-    } else {
-        whole_seconds(sounds)
-    }
-}
-
 /// The rules of a run of `notes`, in order, joined by `touch`, at
 /// `rate`: when each stops, by the unit of value of its section, a new one
 /// from each of `sections` on; each pitch and seed rendered once, as long
@@ -151,7 +138,7 @@ pub(crate) fn plan(
         of_note.push(index);
     }
     for layer in &mut layers {
-        layer.length = render_length(layer.length);
+        layer.length = past_its_end(layer.length);
     }
     let total = signed_sample_at(length, rate);
     let fade = samples_for(RINGS_ON, rate);
