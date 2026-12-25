@@ -17,7 +17,10 @@
   2^-20 at most.
 - The library does no I/O, starts no threads and keeps no global state;
   rendering is deterministic for a given seed.
-- Before a commit: `crates/chiff-check/against.sh`, `cargo fmt --check`, `cargo clippy --workspace
+- While working, test and lint only the crates changed (`cargo test -p <crate>`);
+  after a change in `chiff` or `chiff-tune`, also those that use it. Run a
+  recipe's `measure` only when its recordings or the measuring changed.
+- Before a commit, all of it: `crates/chiff-check/against.sh`, `cargo fmt --check`, `cargo clippy --workspace
   --all-targets -- -D warnings` with the default features and again with
   `--all-features`, `cargo clippy -p chiff --all-targets -- -D warnings`
   with and without `--features tuning`, `cargo test --workspace

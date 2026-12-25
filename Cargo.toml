@@ -26,4 +26,6 @@ repository = "https://github.com/Huluk/chiff"
 
 [profile.dev]
 debug = "line-tables-only"
-incremental = false
+
+[profile.test]
+opt-level = 3
