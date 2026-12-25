@@ -542,9 +542,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         InstrumentKind::Harp
         | InstrumentKind::Flute
         | InstrumentKind::Clarinet
-        | InstrumentKind::Harpsichord
         | InstrumentKind::Organ => 6,
-        InstrumentKind::Guitar => 7,
+        InstrumentKind::Guitar | InstrumentKind::Harpsichord => 7,
         InstrumentKind::Voice => 9,
     }
 }
@@ -617,9 +616,8 @@ mod tests {
                 InstrumentKind::Harp
                 | InstrumentKind::Flute
                 | InstrumentKind::Clarinet
-                | InstrumentKind::Harpsichord
                 | InstrumentKind::Organ => 6,
-                InstrumentKind::Guitar => 7,
+                InstrumentKind::Guitar | InstrumentKind::Harpsichord => 7,
                 InstrumentKind::Voice => 9,
                 _ => 1,
             };

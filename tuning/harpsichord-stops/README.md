@@ -46,9 +46,9 @@ cargo run -p tune-harpsichord-stops --release -- listen FOLDER   # WAV files
 
 `stops.tsv` keeps what was fitted, for reading it without the recordings.
 
-`listen` writes for each stop the same eight keys as recorded, as chiff
-plays them, and one after the other; the first two are for
-`chiff-tune compare`.
+`listen` writes for each stop, and in the bass for both 8′ together, the
+same eight keys as recorded, as chiff plays them, and one after the other;
+the first two are for `chiff-tune compare`.
 
 ## Method
 
@@ -92,6 +92,4 @@ proof of a perfect fit.
 - The 4′ is some 5 dB weaker below C5 than the Flemish one's.
 - Two 8′ strings start in step and are 2 to 3 dB stronger together for
   the first 0.3 s than recorded, where the quills pluck a little apart.
-  Below C3 their overtones then sink up to 3.6 dB under the recorded sum
-  (0.5 dB recorded).
 - The 4′ and the lute stop each rest on one instrument.
