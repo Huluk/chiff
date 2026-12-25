@@ -12,9 +12,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use chiff::{
-    Bars, Event, Figure, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part,
-    Piano, Pitch, Session, Style, Timeline, Track, TrackNote, improvise_expression,
-    improvise_left_hand,
+    Event, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
+    Session, Style, Timeline, Track, TrackNote,
+    improvise::{self, Bars, Figure},
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -139,10 +139,10 @@ fn main() -> Res<()> {
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
             let track = match figure {
-                Some(figure) => improvise_left_hand(track, &bars, figure),
+                Some(figure) => improvise::left_hand(track, &bars, figure),
                 None => track,
             };
-            let plan = session.plan(&improvise_expression(track, 0.5))?;
+            let plan = session.plan(&improvise::expression(track, 0.5))?;
             for clip in plan.clips() {
                 let long_enough = |samples: &Arc<[f32]>| samples.len() >= clip.samples();
                 if !kept.get(clip.id()).is_some_and(long_enough) {

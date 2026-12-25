@@ -49,15 +49,18 @@ feature `tuning`: off by default, unstable and outside semver.
   (`tuning.rs`), `Clip` and `ClipId` (`clip.rs`), `Placement`,
   `Skip`, `Glide`, `GoesOn`, `TrackFade` (`placement.rs`), the styles'
   rules (`rules.rs`), a melody's notes one after another (`melody.rs`),
-  their accents by weight or by time (`accent.rs`), a track given an
-  expression before it is planned (`expression.rs`) or a rubato
-  shared by several (`rubato.rs`), its notes
-  divided between a pianist's hands (`hands.rs`), a left hand made up
-  under a melody (`left_hand.rs`, `voices.rs`,
-  `bass.rs`), ornaments played or made up (`ornaments.rs`), notes ending as
+  their accents by weight or by time (`accent.rs`), notes
+  divided between a pianist's hands (`hands.rs`), ornaments played
+  (`ornaments.rs`), notes ending as
   their instrument lets them go (`release.rs`); `Plan`
   in `mod.rs`; the mix formula (`mix.rs`); how loud a plan is
   (`loudness.rs`).
+- `improvise/`: what a player adds to a track unasked, before it is
+  planned: a left hand under a melody (`left_hand.rs`, `voices.rs`,
+  `bass.rs`), ornaments (`ornaments.rs`), an expression
+  (`expression.rs`) and a rubato shared by several tracks (`rubato.rs`);
+  what they share, the bars (`bars.rs`) and the melody of a track
+  (`melody.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
   (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
   demand (`slot.rs`).

@@ -5,7 +5,7 @@
 //! in the chord and by how the line comes to it. The amounts are fitted to
 //! harpsichord pieces of the Mutopia Project (see `CREDITS.md`).
 
-use crate::plan::left_hand::Quality;
+use crate::improvise::left_hand::Quality;
 
 /// Where a note of the line falls: its chord, whether it is the first over
 /// it, and the highest key it may have.

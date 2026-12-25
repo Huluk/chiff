@@ -8,62 +8,17 @@
 //! of a hymn, whose voices are led in `voices.rs`, and the bass line that moves, of
 //! `bass.rs`.
 
+use crate::improvise::Bars;
+use crate::improvise::bass::{Place, Tonality, line};
+use crate::improvise::voices::{Voices, lead};
 use crate::instrument::{HarpKind, Instrument, InstrumentKind};
-use crate::plan::bass::{Place, Tonality, line};
 use crate::plan::hands::{Strike, strikes_of};
 use crate::plan::harmony::level_under_lead;
 use crate::plan::track::{Event, Hand, Lead, Pitch, Style, Track, TrackNote};
-use crate::plan::voices::{Voices, lead};
 use crate::renderer::MAX_NOTE;
 use crate::time::Micros;
 
-/// The bars of a piece, to make up a left hand in
-/// ([`crate::improvise_left_hand`]).
-#[non_exhaustive]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Bars {
-    /// Where each bar starts, and at last where the last one ends: at least
-    /// two, each later than the one before, none before 0.
-    pub starts: Vec<Micros>,
-    /// Beats in a bar, 1 to 16.
-    pub beats: u8,
-    /// Notes the figures divide a beat into: 2, or 3 in a compound metre.
-    pub division: u8,
-}
-
-impl Bars {
-    /// Bars of `beats` beats from `starts` on, the last of them the end of
-    /// the last bar, each beat divided in two: of 4/4, 4 beats.
-    pub fn new(starts: Vec<Micros>, beats: u8) -> Bars {
-        Bars {
-            starts,
-            beats,
-            division: 2,
-        }
-    }
-
-    /// Notes a beat is divided into, 1 to 4: 3 in 6/8, whose bars have two
-    /// beats.
-    pub fn division(self, division: u8) -> Bars {
-        Bars { division, ..self }
-    }
-
-    pub(crate) fn are_valid(&self) -> bool {
-        self.starts.len() >= 2
-            && self.starts[0].0 >= 0
-            && self.starts.windows(2).all(|w| w[0] < w[1])
-            && (1..=16).contains(&self.beats)
-            && (1..=4).contains(&self.division)
-    }
-
-    /// Whether a chord may change within a bar, at its middle: in bars of
-    /// four beats and compound ones of two or four.
-    fn halved(&self) -> bool {
-        self.beats == 4 || self.division == 3 && self.beats == 2
-    }
-}
-
-/// How a left hand plays its chords ([`crate::improvise_left_hand`]).
+/// How a left hand plays its chords ([`super::left_hand()`]).
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Figure {
@@ -112,7 +67,7 @@ impl Figure {
 
 /// `track` with a left hand made up under its melody, for a piano, a
 /// harpsichord, an organ or a harp: to call before
-/// [`crate::improvise_expression`] and [`crate::Session::plan`].
+/// [`super::expression()`] and [`crate::Session::plan`].
 ///
 /// The key and the chords are guessed from the notes of the melody in each
 /// of `bars`, the likeliest as in the songs the rules are fitted to; the
@@ -131,8 +86,8 @@ impl Figure {
 /// A track comes back as it is on another instrument, in another style,
 /// where a note is already of the lower hand, where the planner refuses its
 /// times, and where the bars are not as [`Bars`] says or hold no note.
-pub fn improvise_left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
-    let Some(added) = left_hand(&track, bars, figure) else {
+pub fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
+    let Some(added) = made_up(&track, bars, figure) else {
         return track;
     };
     let style = match track.style {
@@ -341,7 +296,7 @@ struct Span {
     lowest: Option<u8>,
 }
 
-fn left_hand(track: &Track, bars: &Bars, figure: Figure) -> Option<Vec<TrackNote>> {
+fn made_up(track: &Track, bars: &Bars, figure: Figure) -> Option<Vec<TrackNote>> {
     let played = matches!(
         track.instrument.kind(),
         InstrumentKind::Piano
@@ -915,7 +870,7 @@ mod tests {
 
     #[test]
     fn plays_its_figures() {
-        let with = |figure| improvise_left_hand(twinkle(), &bars(4, 4), figure);
+        let with = |figure| left_hand(twinkle(), &bars(4, 4), figure);
         let broken = with(Figure::Broken);
         // C3, G3, C4 and E4, each ringing on to the next chord; the last
         // chord struck.
@@ -960,7 +915,7 @@ mod tests {
             ..twinkle()
         };
         let bars = bars(4, 4);
-        let played = improvise_left_hand(song.clone(), &bars, Figure::Hymn);
+        let played = left_hand(song.clone(), &bars, Figure::Hymn);
         let voices = lower(&played);
         let sounding = |at: i64| {
             let on = voices.iter().filter(|n| n.1 <= at && at < n.1 + n.2);
@@ -997,10 +952,10 @@ mod tests {
             "{quiet:?}"
         );
         // A piano's notes fade: it strikes all of them.
-        let piano = improvise_left_hand(twinkle(), &bars, Figure::Hymn);
+        let piano = left_hand(twinkle(), &bars, Figure::Hymn);
         assert_eq!(lower(&piano).len(), 8 * 3);
         // Broken on the organ, one note at a time.
-        let broken = lower(&improvise_left_hand(song, &bars, Figure::Broken));
+        let broken = lower(&left_hand(song, &bars, Figure::Broken));
         assert!(broken[..28].iter().all(|n| n.2 == 250), "{broken:?}");
     }
 
@@ -1023,7 +978,7 @@ mod tests {
             });
             let organ = Instrument::Organ(Organ::default());
             let song = Track::new(organ, Style::Melody, melody.collect());
-            let voices = lower(&improvise_left_hand(song, &bars(8, micros), Figure::Hymn));
+            let voices = lower(&left_hand(song, &bars(8, micros), Figure::Hymn));
             for (i, &(key, start, length)) in voices.iter().enumerate() {
                 assert!(1000 * length <= longest, "{voices:?}");
                 let again = |&&(k, s, l): &&(u8, i64, i64)| {
@@ -1047,7 +1002,7 @@ mod tests {
             instrument: harpsichord,
             ..twinkle()
         };
-        let played = lower(&improvise_left_hand(song, &bars(4, 4), Figure::MovingBass));
+        let played = lower(&left_hand(song, &bars(4, 4), Figure::MovingBass));
         // A note a beat, five in a bar, then the last chord, rolled.
         let (line, chord) = played.split_at(played.len() - 3);
         let in_bar: Vec<i64> = line[..5].iter().map(|n| n.1).collect();
@@ -1059,7 +1014,7 @@ mod tests {
         // Three to a beat in 6/8.
         let jig = melody(&[(76, 3), (79, 3), (72, 6)]);
         let six = Bars::new(vec![Micros(0), Micros(3_000_000), Micros(6_000_000)], 2).division(3);
-        let played = lower(&improvise_left_hand(jig, &six, Figure::MovingBass));
+        let played = lower(&left_hand(jig, &six, Figure::MovingBass));
         assert_eq!(played[3].1, 1500);
     }
 
@@ -1071,7 +1026,7 @@ mod tests {
             instrument: harp,
             ..twinkle()
         };
-        let played = improvise_left_hand(song, &bars(4, 4), Figure::Held);
+        let played = left_hand(song, &bars(4, 4), Figure::Held);
         let first = [(48, 0, 1000), (52, 28, 972), (55, 56, 944)];
         assert_eq!(lower(&played)[..3], first);
     }
@@ -1087,7 +1042,7 @@ mod tests {
                 instrument: harp.clone(),
                 ..song
             };
-            lower(&improvise_left_hand(song, bars, Figure::OpenFifths))
+            lower(&left_hand(song, bars, Figure::OpenFifths))
         };
         let played = on(twinkle(), &bars(4, 4));
         // C for the first bar, then F and C, half a bar each.
@@ -1125,7 +1080,7 @@ mod tests {
     #[test]
     fn fits_the_metre() {
         let waltz = melody(&[(76, 3), (79, 3), (72, 3)]);
-        let played = improvise_left_hand(waltz, &bars(3, 3), Figure::Broken);
+        let played = left_hand(waltz, &bars(3, 3), Figure::Broken);
         let first: Vec<(u8, i64)> = lower(&played)[..6].iter().map(|n| (n.0, n.1)).collect();
         assert_eq!(
             first,
@@ -1141,7 +1096,7 @@ mod tests {
         let jig = melody(&[(76, 3), (79, 3), (72, 6)]);
         let six = Bars::new(vec![Micros(0), Micros(3_000_000), Micros(6_000_000)], 2).division(3);
         for figure in [Figure::Broken, Figure::BassAndChords] {
-            let played = lower(&improvise_left_hand(jig.clone(), &six, figure));
+            let played = lower(&left_hand(jig.clone(), &six, figure));
             let first = played.iter().take_while(|n| n.1 < 1500);
             let mut starts: Vec<i64> = first.map(|n| n.1).collect();
             starts.dedup();
@@ -1163,7 +1118,7 @@ mod tests {
             Figure::MovingBass,
             Figure::OpenFifths,
         ] {
-            let played = improvise_left_hand(low.clone(), &bars(6, 4), figure);
+            let played = left_hand(low.clone(), &bars(6, 4), figure);
             let added = lower(&played);
             assert_eq!(added.iter().map(|n| n.1).min(), Some(2000));
             assert_eq!(added.iter().map(|n| n.1 + n.2).max(), Some(7500));
@@ -1201,10 +1156,7 @@ mod tests {
             early,
             melody(&[]),
         ] {
-            assert_eq!(
-                improvise_left_hand(track.clone(), &good, Figure::Held),
-                track
-            );
+            assert_eq!(left_hand(track.clone(), &good, Figure::Held), track);
         }
         let late = Micros(i64::MAX);
         for bars in [
@@ -1217,12 +1169,9 @@ mod tests {
             bars(4, 17),
             bars(4, 4).division(0),
         ] {
-            assert_eq!(improvise_left_hand(song.clone(), &bars, Figure::Held), song);
+            assert_eq!(left_hand(song.clone(), &bars, Figure::Held), song);
         }
         let long = Bars::new(vec![Micros(0), late], 16).division(4);
-        assert_ne!(
-            improvise_left_hand(song.clone(), &long, Figure::Broken),
-            song
-        );
+        assert_ne!(left_hand(song.clone(), &long, Figure::Broken), song);
     }
 }

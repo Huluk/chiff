@@ -34,6 +34,7 @@ mod chord;
 mod error;
 #[cfg(test)]
 mod fixtures;
+pub mod improvise;
 mod instrument;
 #[allow(dead_code)]
 mod math;
@@ -58,10 +59,9 @@ pub use instrument::{
     Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Bars, Clip, ClipId, Event, Figure, Glide, GoesOn, Hand, Lead, NoteEnd, Ornament, OrnamentStyle,
-    Pitch, Placement, Plan, Rubato, RubatoStyle, Session, Skip, Style, Track, TrackChord,
-    TrackFade, TrackHit, TrackNote, Tuning, TuningTable, Variation, improvise_expression,
-    improvise_left_hand, improvise_ornaments, improvise_rubato, play_ornaments, split_hands,
+    Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Ornament, Pitch, Placement, Plan,
+    Session, Skip, Style, Track, TrackChord, TrackFade, TrackHit, TrackNote, Tuning, TuningTable,
+    Variation, play_ornaments, split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.

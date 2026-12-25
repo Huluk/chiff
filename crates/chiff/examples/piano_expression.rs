@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use chiff::{
     Event, Hand, Instrument, Lead, Micros, NoteEnd, Part, Piano, Pitch, Session, Style, Timeline,
-    Track, TrackNote, improvise_expression, improvise_rubato,
+    Track, TrackNote, improvise,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -205,8 +205,8 @@ fn main() -> Res<()> {
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-14.0);
-            let rubato = improvise_rubato(&track, rubato);
-            let track = rubato.apply(improvise_expression(track, expression));
+            let rubato = improvise::rubato(&track, rubato);
+            let track = rubato.apply(improvise::expression(track, expression));
             let plan = session.plan(&track)?;
             for clip in plan.clips() {
                 let long_enough = |samples: &Arc<[f32]>| samples.len() >= clip.samples();
