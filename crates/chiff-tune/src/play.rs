@@ -2,6 +2,7 @@
 
 use crate::{Error, Result};
 use chiff::{Chord, Direction, Instrument, Micros, Note, Renderer, Sound};
+use std::path::Path;
 
 const RATE: u32 = 48_000;
 
@@ -65,23 +66,29 @@ pub fn play(out: &str, instrument: &Instrument, strokes: &[&str]) -> Result<()> 
         mix.extend(samples);
     }
     mix.extend(vec![0.0; RATE as usize / 10]);
-    write(out, &mix).map_err(|e| Error::new(format!("{out}: {e}")))
+    write_wav(Path::new(out), RATE, &mix)
 }
 
 fn hz_of(key: u8) -> f64 {
     440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0)
 }
 
-fn write(out: &str, samples: &[f32]) -> std::result::Result<(), hound::Error> {
+/// Writes `samples` at `rate` into the WAV file `path`: mono, 24 bits, what
+/// lies over full scale clipped.
+pub fn write_wav(path: &Path, rate: u32, samples: &[f32]) -> Result<()> {
     let spec = hound::WavSpec {
         channels: 1,
-        sample_rate: RATE,
+        sample_rate: rate,
         bits_per_sample: 24,
         sample_format: hound::SampleFormat::Int,
     };
-    let mut wav = hound::WavWriter::create(out, spec)?;
-    for &sample in samples {
-        wav.write_sample((f64::from(sample) * 8_388_607.0).round() as i32)?;
-    }
-    wav.finalize()
+    let write = || -> std::result::Result<(), hound::Error> {
+        let mut wav = hound::WavWriter::create(path, spec)?;
+        for &sample in samples {
+            let sample = f64::from(sample).clamp(-1.0, 1.0);
+            wav.write_sample((sample * 8_388_607.0).round() as i32)?;
+        }
+        wav.finalize()
+    };
+    write().map_err(|e| Error::new(format!("{}: {e}", path.display())))
 }
