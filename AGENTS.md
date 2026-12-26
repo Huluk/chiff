@@ -30,7 +30,8 @@
   cargo-deny is installed (`cargo install cargo-deny --locked`; not
   required otherwise);
   in `dart/`, `dart format --set-exit-if-changed .`, `dart analyze` and
-  `dart test`; in `js/`, `./build.sh`, `npm ci` and `npm test`.
+  `dart test`, and after `js/build.sh organ`
+  `dart test -p chrome -c dart2js,dart2wasm`; in `js/`, `./build.sh`, `npm ci` and `npm test`.
 - Pull request descriptions start with "What a library user notices":
   what someone calling chiff (Rust or C) meets differently: sound
   (bit-identical or not), interface, error codes, `chiff.h`,

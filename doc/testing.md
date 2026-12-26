@@ -22,6 +22,9 @@ Every commit passes:
   `crates/chiff-c/include/chiff.h`);
 - in `dart/`: `dart format --set-exit-if-changed .`, `dart analyze`
   and `dart test` (which builds chiff-c through the package's hook);
+- `js/build.sh organ`, then in `dart/`:
+  `dart test -p chrome -c dart2js,dart2wasm`, in Chrome or what
+  `CHROME_EXECUTABLE` names;
 - `js/build.sh`, then in `js/`: `npm ci` and `npm test`, which plays in
   Chrome ([README](../js/README.md#building)).
 
@@ -77,6 +80,9 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
 - **JavaScript**: the classes in Node; the player in Chrome, a piece played
   sample by sample as its timeline has it, seeking and pausing without a
   click, a refused piece, a missing module (`js/test/`).
+- **Dart**: the API natively and in Chrome, compiled to JavaScript and to
+  WebAssembly; in Chrome also loading, all error codes, sounds against the
+  native ones, and timers, a seek and a dispose between two sounds.
 - **Sync**: the header's error codes against the Rust list, both ways
   ([the header](c-interface.md#the-header)); the Dart package's error codes
   and functions against the header, both ways; `dart/LICENSE` against

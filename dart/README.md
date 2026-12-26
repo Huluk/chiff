@@ -1,17 +1,20 @@
 # chiff for Dart
 
-Dart bindings to chiff's [C interface](../doc/c-interface.md). Not
+chiff in Dart: natively through its [C interface](../doc/c-interface.md), on
+the web through its [WebAssembly module](../js/README.md), by one API. Not
 published; used by a git dependency on this folder, pinned to a commit.
 
 ```dart
 import 'package:chiff/chiff.dart';
 
+await loadChiff(); // for the web; does nothing natively
 final sound = render(
   '{"note": {"instrument": {"flute": {}}, "hz": 440.0, "length": 500000}}',
   48000,
 );
 ```
 
+- `loadChiff(module:)`: loads the module [on the web](#on-the-web).
 - `render(request, sampleRate, organ: false)`: a `Rendered`, its
   `samples` a `Float32List` of their own and `held` the sample where the
   sound is let go, its release following
@@ -61,6 +64,47 @@ long sounds in an isolate of their own (`Isolate.run`).
   the timeline after it.
 - Free each of the three by `dispose()`, in any order.
 
+## On the web
+
+The API is the same, compiled by dart2js or dart2wasm, but for these:
+
+- **Load it first.** `await loadChiff(module: url)`, where `url` is that of
+  the module's `chiff.js`, by default `chiff/chiff.js` beside the page. Until
+  it completes, all else throws a `StateError`. It throws a
+  `ChiffLoadException` where it finds no module, and may be called again.
+- **Build and serve the module yourself**: `js/wasm` is not in git. In a clone
+  of this repository at the commit the app pins:
+
+  ```sh
+  js/build.sh organ    # says what it needs
+  mkdir -p APP/web/chiff
+  cp js/wasm/chiff.js js/wasm/chiff_bg.wasm APP/web/chiff/
+  ```
+
+  Both files stay side by side, and are built anew when the pin moves. With
+  the organ the module is 1.5 MB, 0.4 MB compressed with Brotli; for its
+  browsers see [there](../js/README.md#building).
+- **The organ** needs `organ: true`, as natively, and a module built with
+  `organ`: without, `organ: true` throws a `ChiffException` of
+  `ChiffError.missingData`.
+- **Nothing runs beside the app**, as there are no isolates. `render` renders
+  one sound at a time and goes back to the event loop before each, so that
+  frames and input come through; `workers` has no effect. `measure()` and
+  `peak()` mix the whole piece in one go, about 1 ms for each second of it.
+- **One sound is the longest wait.** Most are a note. A line sung without a
+  rest is one sound, however many notes it has. On a 2.1 GHz server, in Chrome
+  at 48 kHz, once warm (the first sounds after loading take up to twice as
+  long):
+
+  | Sound | Wait |
+  |---|---|
+  | a flute's note of 1.6 s, of 30 s | 15 ms, 160 ms |
+  | a line sung for 10 s, for 55 s | 50 ms, 410 ms |
+
+- **A panic breaks the module** (`ChiffError.panic`): all else then throws a
+  `StateError` until `loadChiff` has loaded it anew. Sessions, timelines and
+  the like from before can only be disposed.
+
 ## Building
 
 The build hook compiles `crates/chiff-c` (with the organ) from this
@@ -85,9 +129,9 @@ see [chiff-organ](../crates/chiff-organ/README.md)), whether or not
 the credit (CC BY-SA 4.0), which `LICENSE` holds and Flutter shows on its
 licence page.
 
-`LICENSE` holds the licences of every crate built into the library
-(chiff's MIT, chiff-organ's CC BY-SA 4.0, and the MIT texts of
-serde and the others) and the credits of the values fitted to
+`LICENSE` holds the licences of every crate built into the library or the
+web's module (chiff's MIT, chiff-organ's CC BY-SA 4.0, the MIT texts of
+serde, wasm-bindgen and the others, and unicode-ident's Unicode-3.0) and the credits of the values fitted to
 recordings (`CREDITS.md` of the workspace, chiff-score and chiff-organ) in the
 format Flutter shows on an app's licence page. It also names the crates
 that only run while the library is built (serde's derive macro and its

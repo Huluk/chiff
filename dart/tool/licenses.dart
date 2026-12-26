@@ -2,18 +2,18 @@ import 'dart:convert';
 import 'dart:io';
 
 /// Writes `LICENSE`: the licences of every crate built into chiff-c's
-/// library and the credits of the values fitted to recordings, in the
+/// library or chiff-wasm's module and the credits of the values fitted to recordings, in the
 /// format Flutter reads into an app's licence page.
 void main() {
   File('LICENSE').writeAsStringSync(licenses(Directory.current.parent.uri));
 }
 
-/// The licences of the crates of [workspace]'s chiff-c with the organ,
-/// one section per text, each headed by the crates it covers.
+/// The licences of the crates of [workspace]'s chiff-c and chiff-wasm with
+/// the organ, one section per text, each headed by the crates it covers.
 ///
 /// A crate of the workspace brings its `LICENSE*` and `CREDITS` files; any other must allow MIT, whose text it brings
-/// (`LICENSE-MIT`, or `LICENSE` where MIT is its only licence). The
-/// workspace's `CREDITS.md` goes with chiff.
+/// (`LICENSE-MIT`, or `LICENSE` where MIT is its only licence), with that of
+/// Unicode-3.0 (`LICENSE-UNICODE`) where that applies too. The workspace's `CREDITS.md` goes with chiff.
 String licenses(Uri workspace) {
   final root = workspace.toFilePath();
   final real = Directory(root).resolveSymbolicLinksSync();
@@ -48,21 +48,24 @@ String licenses(Uri workspace) {
     for (final MapEntry(key: text, value: crates) in names.entries)
       '${(crates.toList()..sort()).join('\n')}\n\n$text',
     if (buildTime.isNotEmpty)
-      'chiff-c\n\nThese crates run only while chiff-c is compiled (procedural '
-          'macros and their\ndependencies) and are not part of the library, '
-          'so copies of it need not carry\ntheir notices: '
+      'chiff-c\nchiff-wasm\n\nThese crates run only while chiff-c or '
+          'chiff-wasm is compiled (procedural macros\nand their dependencies) '
+          'and are not part of the library, so copies of it need\nnot carry '
+          'their notices:\n'
           '${buildTime.join(', ')}.',
   ]..sort();
   return '${sections.join('\n${'-' * 80}\n')}\n';
 }
 
-/// The crates chiff-c with the organ is built from over [edges], each as
-/// name, version and licence.
+/// The crates chiff-c and chiff-wasm with the organ are built from over
+/// [edges], each as name, version and licence.
 List<List<String>> _tree(String workspace, String edges) => treeEntries(
   _cargo(workspace, [
     'tree',
     '--package',
     'chiff-c',
+    '--package',
+    'chiff-wasm',
     '--features',
     'organ',
     '--edges',
@@ -93,7 +96,6 @@ Iterable<String> _texts(
   Directory dir,
   String root,
 ) {
-  final File file;
   if (dir.resolveSymbolicLinksSync().startsWith(
     '$root${Platform.pathSeparator}',
   )) {
@@ -110,19 +112,24 @@ Iterable<String> _texts(
           ..sort((a, b) => a.path.compareTo(b.path));
     return files.map(_text);
   }
+  return [
+    for (final required in licence.split(' AND '))
+      _text(_file(name, required.replaceAll(RegExp('[()]'), ''), dir)),
+  ];
+}
+
+/// The file in [dir] with the text of [licence], or of MIT where that is
+/// among its alternatives.
+File _file(String name, String licence, Directory dir) {
+  if (licence == 'Unicode-3.0') return File('${dir.path}/LICENSE-UNICODE');
   final alternatives = licence.split(' OR ').map((l) => l.trim());
   if (!alternatives.contains('MIT')) {
     throw StateError('$name: $licence does not allow MIT');
   }
   final mit = File('${dir.path}/LICENSE-MIT');
-  if (mit.existsSync()) {
-    file = mit;
-  } else if (licence == 'MIT') {
-    file = File('${dir.path}/LICENSE');
-  } else {
-    throw StateError('$name: no MIT licence text');
-  }
-  return [_text(file)];
+  if (mit.existsSync()) return mit;
+  if (licence == 'MIT') return File('${dir.path}/LICENSE');
+  throw StateError('$name: no MIT licence text');
 }
 
 String _text(File file) =>

@@ -56,8 +56,9 @@ assert_eq!(sound.held, 96_000);
   ([README](crates/chiff-json/README.md)).
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
   a dynamic library ([C interface][c-interface]).
-- `dart`: the Dart package `chiff`, bindings to the C interface,
-  built from source by its hook ([README][dart-readme]).
+- `dart`: the Dart package `chiff`, over the C interface, built from
+  source by its hook, and on the web over `crates/chiff-wasm`
+  ([README][dart-readme]).
 - `js`: the JavaScript package `chiff` for the browser, not published: a
   player and the synthesis as WebAssembly, built from `crates/chiff-wasm`
   ([README](js/README.md)).

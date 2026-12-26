@@ -10,8 +10,9 @@ The package in [`js`](../../js/README.md) builds and describes it.
 MIT (see `LICENSE-MIT`). The module links chiff, chiff-score, chiff-json and
 the crates below, so a page or an app that ships it must carry their notices:
 
-- wasm-bindgen, js-sys, cfg-if, serde, serde_core, serde_json, itoa (MIT or
-  Apache-2.0), memchr (MIT or Unlicense) and zmij (MIT).
+- wasm-bindgen, wasm-bindgen-shared, js-sys, cfg-if, serde, serde_core,
+  serde_json, itoa (MIT or Apache-2.0), memchr (MIT or Unlicense), zmij (MIT)
+  and unicode-ident (MIT or Apache-2.0, and Unicode-3.0).
 
 Built with the cargo feature `organ` (off by default), it also holds the
 organ's stops of [`chiff-organ`](../chiff-organ/README.md), data under

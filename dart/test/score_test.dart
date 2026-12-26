@@ -1,6 +1,7 @@
 import 'package:chiff/chiff.dart';
 import 'package:test/test.dart';
 
+import 'loaded.dart';
 import 'played.dart';
 
 /// The same but for the last bits, by the order notes are summed in.
@@ -11,6 +12,8 @@ Matcher sounds(List<double> want) => pairwiseCompare<double, double>(
 );
 
 void main() {
+  loadBeforeTests();
+
   Map<String, Object?> melody({int key = 77, String instrument = 'piano'}) => {
     'instrument': {instrument: <String, Object?>{}},
     'style': 'melody',
