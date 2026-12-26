@@ -336,9 +336,9 @@ fn rings_on(kind: InstrumentKind) -> bool {
 /// The note at `k` of `notes`, in order, on an instrument without runs, as
 /// Tontreffer's `SequenceRequest` plays it: held to where the next starts,
 /// on an instrument of several notes at once [`LEGATO_OVERLAP`] past it
-/// and through a rest up to the next; before a repeat of its pitch
-/// stopping [`REPEAT_GAP`] early, or a quarter of the time between the two
-/// starts where that is at most twice the gap; faded out by its release
+/// and through a rest up to the next; before a repeat of its pitch, but on
+/// the harp, stopping [`REPEAT_GAP`] early, or a quarter of the time between
+/// the two starts where that is at most twice the gap; faded out by its release
 /// where it stops, or, where nothing follows on it, after it over
 /// `closing`, up to the next at most; at `ends` at the latest.
 fn one_by_one(
@@ -358,7 +358,9 @@ fn one_by_one(
     let stops = match notes.get(k + 1) {
         None => end,
         Some(next) => {
-            let repeat = next.hz.to_bits() == note.hz.to_bits();
+            // A harp's string rings on until it is plucked again, and under
+            // the new pluck: no finger silences it before.
+            let repeat = next.hz.to_bits() == note.hz.to_bits() && kind != InstrumentKind::Harp;
             let apart = next.start.0 - note.start.0;
             if next.start != end && !several {
                 end

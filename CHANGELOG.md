@@ -46,6 +46,9 @@ noise, and another person for the voice.
 - The piano and the guitar take an emphasis, which changes the timbre and not
   the level.
 - Every instrument but the percussion plays `Sound::Release`.
+- With `NoteEnd::Fade` a harp's string plucked again sounds on up to the new
+  pluck, in a melody and in a harmony with a lead. In 0.1 it was silent for
+  about 55 ms before.
 - Most notes render faster, by up to six times.
 
 ### New in Rust

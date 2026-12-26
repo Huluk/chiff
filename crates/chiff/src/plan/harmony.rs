@@ -57,8 +57,8 @@ pub(crate) fn level_under_lead(count: usize) -> f64 {
 /// (Tontreffer's `blockChordGain`).
 const BLOCK_CHORD_GAIN: f64 = 2.0;
 
-/// How long before a repeat of its pitch a note stops but on the organ
-/// (Tontreffer's `repeatAttackGap`).
+/// How long before a repeat of its pitch a note stops but on the organ, and
+/// on the harp where it fades (Tontreffer's `repeatAttackGap`).
 const REPEAT_GAP: Micros = Micros(50_000);
 
 /// Share of its length a note sounds with [`OrganTouch::Detached`].
@@ -579,6 +579,9 @@ impl Rules<'_> {
             || !polyphonic(self.kind)
             || organ
             || self.kind == InstrumentKind::Guitar;
+        // Let go, it rings on to there by its release.
+        let rings_under =
+            cuts_repeated && self.kind == InstrumentKind::Harp && !self.setting.lets_go;
         let mut out: Vec<Sounding> = Vec::new();
         let mut last: BTreeMap<Id, usize> = BTreeMap::new();
         for n in sounding {
@@ -624,6 +627,11 @@ impl Rules<'_> {
                     (before.closing, before.fade) =
                         run::ending(before.closing, room, release(self.kind));
                     before.end = Micros(stops.0 + before.closing.0);
+                } else if rings_under {
+                    // A harp's string is not silenced for its next pluck.
+                    let before = &mut out[i];
+                    let faded = Micros(n.start.0.saturating_add(release(self.kind).0));
+                    before.end = before.end.min(faded);
                 } else if cuts_repeated && cut <= before.end {
                     let before = &mut out[i];
                     before.closing = Micros(0);

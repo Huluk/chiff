@@ -134,7 +134,8 @@ impl Track {
 pub enum NoteEnd {
     /// Within the note's length, in a plain fade over its last 40 to 80 ms:
     /// as Tontreffer ends them, for a caller with no room after the last
-    /// note.
+    /// note. A harp's string plucked again fades under the new pluck, not
+    /// before it.
     Fade,
     /// After it, as the instrument lets them go
     /// ([`crate::Capability::Release`]): the note sounds unfaded up to

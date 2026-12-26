@@ -445,3 +445,68 @@ fn bend_let_go(key: u8, length: i64, seed: u64) -> f32 {
     let noise = most(&out, at + 480..at + 1440);
     most(&out, around.clone()) / (1.3 * most(&held, around).max(noise))
 }
+
+/// A harp's string plucked again is not silenced before, however its notes
+/// end: there is no silence between the two, in a melody and in a harmony.
+#[test]
+fn rings_a_harp_string_up_to_its_next_pluck() {
+    let melody = vec![note(64, 0, 500), note(64, 500, 500), note(64, 1000, 80)];
+    let quick = (0..6).map(|i| note(64, i * 90, 90)).collect::<Vec<_>>();
+    let blocks = (0..3).map(|i| Event::Chord(chord(&[55, 64], i * 500, 500)));
+    let harmony = |lead| (Style::Harmony(lead), blocks.clone().collect::<Vec<_>>());
+    for kind in [HarpKind::Concert, HarpKind::Folk] {
+        for end in [NoteEnd::Fade, NoteEnd::Release] {
+            for (style, events) in [
+                (Style::Melody, melody.clone()),
+                (Style::Melody, quick.clone()),
+                harmony(Lead::Highest),
+                harmony(Lead::Equal),
+                harmony(Lead::None),
+            ] {
+                let harp = Instrument::Harp(Harp::default().kind(kind));
+                let start = |event: &Event| match event {
+                    Event::Note(note) => note.start.0,
+                    Event::Chord(chord) => chord.start.0,
+                    Event::Hit(hit) => hit.start.0,
+                };
+                let last = events.iter().map(start).max().unwrap();
+                let track = Track::new(harp, style.clone(), events).note_end(end);
+                let (_, mix) = mixed(&track);
+                // From the first pluck speaking to the last: 5 ms at a time.
+                let until = (last / 1000 * 48) as usize;
+                let levels: Vec<f32> = mix[48 * 30..until]
+                    .as_chunks::<240>()
+                    .0
+                    .iter()
+                    .map(|x| (x.iter().map(|x| x * x).sum::<f32>() / 240.0).sqrt())
+                    .collect();
+                let least = levels.iter().copied().fold(f32::MAX, f32::min);
+                assert!(least > 0.005, "{kind:?} {end:?} {style:?}: {least}");
+            }
+        }
+    }
+}
+
+/// With a fade it sounds into its repeat as into another note; a string held
+/// over many of its own plucks is cut soon after the first.
+#[test]
+fn fades_a_harp_string_under_its_next_pluck() {
+    let plan = |style, events| {
+        let track = Track::new(Instrument::Harp(Harp::default()), style, events);
+        sounds(&session().plan(&track.note_end(NoteEnd::Fade)).unwrap())
+    };
+    let melody = vec![note(64, 0, 500), note(64, 500, 300), note(64, 1000, 500)];
+    assert_eq!(
+        plan(Style::Melody, melody),
+        [
+            (0, 560, 80, false),
+            (500, 560, 80, false),
+            (1000, 500, 80, false)
+        ]
+    );
+    let held = vec![note(64, 0, 2000), note(64, 500, 500), note(72, 500, 500)];
+    assert_eq!(
+        plan(Style::Harmony(Lead::Highest), held)[0],
+        (0, 580, 80, false)
+    );
+}

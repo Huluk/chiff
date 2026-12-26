@@ -328,7 +328,9 @@ The rules of this version:
   and key cuts a note still sounding: in a track with a lead every
   note, without one on the guitar, the flute, the clarinet, the plain
   tone and the organ; only a track without a lead on the piano, the
-  harp and the harpsichord sounds on under a repeat. The note stops
+  harp and the harpsichord sounds on under a repeat. With `NoteEnd::Fade`
+  the harp's is cut 80 ms after the repeat starts, so that the string is
+  not silenced for its next pluck. Any other note stops
   before the repeat (on the flute and the clarinet where it starts,
   else 50 ms before it where the repeat is over 100 ms after the
   note's start, else a quarter of the time to it earlier; on the
@@ -362,8 +364,9 @@ The rules of this version:
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
   a rest up to the next note; before a repeat of its pitch, right after
   it or after a rest, it stops 50 ms early, or a quarter of the time
-  between the two starts where that is at most 100 ms; faded out by its
-  release. A note that so sounds no sample
+  between the two starts where that is at most 100 ms, but on the harp,
+  whose string sounds on into its next pluck as into any other note, never
+  silenced for it; faded out by its release. A note that so sounds no sample
   has no placement.
 - `Track::fade_out_at`: the track fades out linearly over 2 s and ends
   there; sounds after it are dropped, those over it cut, their clips
