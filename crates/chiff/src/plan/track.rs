@@ -215,6 +215,10 @@ pub enum Lead {
     Given(Vec<(Micros, Pitch)>),
     /// None: block chords, every note at the harmony's level.
     None,
+    /// None: every note as loud as alone, at its own gain, however many
+    /// sound with it. For notes that bring their balance with them, as those
+    /// of a performance recorded with how hard each key was struck.
+    Equal,
 }
 
 impl Lead {

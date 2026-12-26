@@ -79,6 +79,8 @@ codes! {
     CHIFF_ERROR_INVALID_EMPHASIS = 33,
     /// A tune to find chords for that is not in order, or too long.
     CHIFF_ERROR_INVALID_TUNE = 34,
+    /// Bytes that are no MIDI file of format 0 or 1, or a broken one.
+    CHIFF_ERROR_INVALID_MIDI = 35,
 }
 
 /// Where a planning error lies: its track, and its event (its index in the

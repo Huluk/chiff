@@ -62,6 +62,11 @@ pub(crate) fn parse(json: &str) -> Result<Request, ReadError> {
     })
 }
 
+/// Reads an instrument alone.
+pub(crate) fn instrument(json: serde_json::Value) -> Result<Instrument, serde_json::Error> {
+    serde_json::from_value::<InstrumentJson>(json).map(Instrument::from)
+}
+
 fn narrow(key: Option<i64>, at: Option<usize>) -> Result<Option<u8>, ReadError> {
     key.map(|key| {
         u8::try_from(key)

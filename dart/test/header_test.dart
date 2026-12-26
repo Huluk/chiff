@@ -18,6 +18,7 @@ const _types = {
   'int': 'Int',
   'bool': 'Bool',
   'bool *': 'Pointer<Bool>',
+  'uint8_t *': 'Pointer<Uint8>',
   'uint32_t': 'Uint32',
   'uint64_t': 'Uint64',
   'int64_t': 'Int64',

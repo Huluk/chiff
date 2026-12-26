@@ -359,6 +359,7 @@ enum LeadJson {
     Given(Vec<(i64, PitchJson)>),
     #[serde(rename = "none")]
     NoLead,
+    Equal,
 }
 
 #[derive(Deserialize, Default)]
@@ -463,6 +464,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         StyleJson::Harmony(harmony) => Style::Harmony(match harmony.lead {
             LeadJson::Highest => Lead::Highest,
             LeadJson::NoLead => Lead::None,
+            LeadJson::Equal => Lead::Equal,
             LeadJson::Given(notes) => Lead::Given(
                 notes
                     .into_iter()
@@ -1061,6 +1063,15 @@ mod tests {
                 Track::new(
                     Instrument::PlainTone(PlainTone::default()),
                     Style::Harmony(Lead::None),
+                    vec![],
+                ),
+            ),
+            (
+                r#"{"instrument": {"plain_tone": {}}, "style": {"harmony": {"lead": "equal"}},
+                    "events": []}"#,
+                Track::new(
+                    Instrument::PlainTone(PlainTone::default()),
+                    Style::Harmony(Lead::Equal),
                     vec![],
                 ),
             ),

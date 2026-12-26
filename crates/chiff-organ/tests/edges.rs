@@ -1,8 +1,8 @@
 //! The organ at the edges of what it renders, with its stops given.
 
 use chiff::{
-    Error, Flute, Instrument, Micros, Note, Organ, OrganStop, Registration, Renderer, Run, Sound,
-    Step,
+    Error, Event, Flute, Instrument, Lead, Micros, Note, Organ, OrganStop, Pitch, Registration,
+    Renderer, Run, Session, Sound, Step, Style, Track, TrackNote,
 };
 
 use chiff::__hz_of_note as hz;
@@ -245,4 +245,34 @@ fn lets_a_note_go_after_its_length() {
             assert!(whole.samples[held..] == release.samples);
         }
     }
+}
+
+/// A key struck again in the next chord is held through it where a line leads,
+/// and struck anew where all are equal, at gains of their own.
+#[test]
+fn strikes_a_key_anew_in_a_harmony_of_equals() {
+    let half = Micros::from_millis(500);
+    let note = |key, start, gain_db| {
+        Event::Note(TrackNote::new(Pitch::Key(key), start, half).gain_db(gain_db))
+    };
+    let events = vec![
+        note(60, Micros(0), 0.0),
+        note(67, Micros(0), -6.0),
+        note(60, half, -3.0),
+        note(69, half, 0.0),
+    ];
+    let session = Session::new(48_000).unwrap().with_data(chiff_organ::data());
+    let plan = |lead| {
+        let organ = Instrument::Organ(Organ::default());
+        let track = Track::new(organ, Style::Harmony(lead), events.clone());
+        chiff::testing::plan_of(&session, &track).unwrap()
+    };
+    assert_eq!(plan(Lead::Highest).placements().len(), 3);
+    let equals = plan(Lead::Equal);
+    let gains: Vec<i64> = equals
+        .placements()
+        .iter()
+        .map(|p| (20.0 * (p.gain * p.level).log10()).round() as i64)
+        .collect();
+    assert_eq!(gains, [0, -6, -3, 0]);
 }

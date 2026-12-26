@@ -82,8 +82,18 @@ version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-arrange",
+ "chiff-midi",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "chiff-midi"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-organ",
+ "hound",
 ]
 
 [[package]]

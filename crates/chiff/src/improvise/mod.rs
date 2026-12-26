@@ -31,6 +31,6 @@ mod expression;
 mod melody;
 mod rubato;
 
-pub use expression::expression;
+pub use expression::{emphasis_for, expression};
 pub use melody::lead_line;
 pub use rubato::{Rubato, RubatoStyle, rubato};

@@ -54,6 +54,10 @@ long sounds in an isolate of their own (`Isolate.run`).
   ([chords for a tune](../doc/c-interface.md#chords-for-a-tune)); `tune` holds
   its `key`, its `notes` and its `metre`. `findDownbeat(tune)`: the tick of its
   first bar line, if there is an upbeat to find.
+- `readMidi(bytes, instruments:)`: a MIDI file's `bars`, `metres` and `parts`,
+  each with a `track` to change and to give to `addTrack`
+  ([MIDI files](../doc/c-interface.md#midi-files)). It is null where chiff has
+  not the instrument the file names; `instruments` chooses one for each part.
 - `ChiffTimeline.estimate()`: about how loud a piece is before it is
   rendered;
   `ChiffTimeline.measure()` tells it exactly once rendered
