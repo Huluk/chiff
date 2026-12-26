@@ -10,6 +10,7 @@ import {
   hasOrgan,
   initSync,
   render,
+  scoreChords,
   scoreLeftHand,
   scoreRightHand,
 } from "../wasm/chiff.js";
@@ -148,6 +149,18 @@ test("writes notes for the right hand of a piano", () => {
   const hand = { bars: [0, 2000000], beats: 4, amount: 1 };
   assert.ok(scoreRightHand(piano, hand).length > 0);
   assert.deepEqual(scoreRightHand(melody, hand), []);
+});
+
+test("finds chords for a tune", () => {
+  const keys = [60, 64, 67, 64, 67, 71, 74, 71, 60];
+  const notes = keys.map((key, i) => ({ key, start: i * 480, length: 480 }));
+  const key = { tonic: 0, mode: "major" };
+  const chords = scoreChords({ key, quarter: 480, notes });
+  assert.deepEqual(chords, [
+    [0, { root: 0, kind: "major" }],
+    [1920, { root: 7, kind: "major" }],
+    [3840, { root: 0, kind: "major" }],
+  ]);
 });
 
 test("tells the peak of what is rendered", () => {

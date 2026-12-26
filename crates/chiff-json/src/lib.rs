@@ -10,7 +10,7 @@ mod written;
 
 pub use failure::{Failure, Place};
 pub use request::Request;
-pub use written::{left_hand_json, right_hand_json};
+pub use written::{chords_json, left_hand_json, right_hand_json};
 
 /// Reads a sound to render; the event of a key's error is the run's step.
 pub fn sound(json: &str) -> Result<Request, Failure> {

@@ -1,11 +1,14 @@
-//! A left hand to write under a track and notes to write for its right one,
-//! read from JSON, in the shape
+//! A left hand to write under a track, notes to write for its right one and a
+//! tune to find chords for, read from JSON, in the shape
 //! doc/c-interface.md gives ("The score"), by the rules of the request.
 
 use chiff::{Micros, Track};
-use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
-use serde::Deserialize;
+use chiff_score::{
+    Bars, Chant, Chord, ChordKind, Figure, Harmony, Key, Metre, Mode, Tune, TuneNote, left_hand,
+    right_hand,
+};
 use serde::de::{Deserializer, Error, Unexpected};
+use serde::{Deserialize, Serialize};
 
 use super::track::{amount, division};
 
@@ -42,6 +45,52 @@ pub(crate) struct FullerJson {
     chords: Option<Vec<(i64, ChordJson)>>,
 }
 
+/// A tune and its key.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TuneJson {
+    key: KeyJson,
+    notes: Vec<TuneNoteJson>,
+    quarter: i64,
+    #[serde(default)]
+    end: Option<i64>,
+    #[serde(default)]
+    metre: Option<MetreJson>,
+    #[serde(default)]
+    downbeat: i64,
+    #[serde(default)]
+    metre_changes: Vec<(i64, MetreJson)>,
+    #[serde(default)]
+    caesuras: Vec<(i64, i64)>,
+    #[serde(default)]
+    chant: Option<ChantJson>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TuneNoteJson {
+    #[serde(deserialize_with = "midi_key")]
+    key: u8,
+    start: i64,
+    length: i64,
+    #[serde(default)]
+    phrase_end: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MetreJson {
+    beats: u8,
+    unit: u8,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChantJson {
+    #[serde(default)]
+    neumes: Option<Vec<i64>>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum FigureJson {
@@ -70,15 +119,15 @@ enum ModeJson {
     Mixolydian,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct ChordJson {
+pub(crate) struct ChordJson {
     #[serde(deserialize_with = "pitch_class")]
     root: u8,
     kind: ChordKindJson,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 enum ChordKindJson {
     #[serde(rename = "major")]
     Major,
@@ -111,6 +160,20 @@ fn pitch_class<'de, D: Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
     Ok(class)
 }
 
+fn midi_key<'de, D: Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
+    let key = u8::deserialize(from)?;
+    if key > 127 {
+        let found = Unexpected::Unsigned(key.into());
+        return Err(D::Error::invalid_value(found, &"a MIDI key, 0 to 127"));
+    }
+    Ok(key)
+}
+
+/// Reads a tune to find chords for from its JSON.
+pub(crate) fn parse_tune(json: &str) -> Result<TuneJson, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
 /// Reads a left hand to write from its JSON.
 pub(crate) fn parse_scored(json: &str) -> Result<ScoredJson, serde_json::Error> {
     serde_json::from_str(json)
@@ -140,6 +203,58 @@ fn harmony(key: Option<KeyJson>, chords: Option<Vec<(i64, ChordJson)>>) -> Harmo
         given = given.chords(chords.collect());
     }
     given
+}
+
+impl TuneJson {
+    /// Its chords, each with its start in ticks.
+    pub(crate) fn chords(self) -> Vec<(i64, ChordJson)> {
+        let key = Key::new(self.key.tonic, self.key.mode.into());
+        let notes = self.notes.into_iter().map(|note| {
+            let read = TuneNote::new(note.key, note.start, note.length);
+            if note.phrase_end {
+                read.phrase_end()
+            } else {
+                read
+            }
+        });
+        let changes = self.metre_changes.into_iter();
+        let mut tune = Tune::new(notes.collect(), self.quarter)
+            .downbeat(self.downbeat)
+            .metre_changes(changes.map(|(tick, metre)| (tick, metre.into())).collect())
+            .caesuras(self.caesuras);
+        tune.end = self.end;
+        if let Some(metre) = self.metre {
+            tune.metre = metre.into();
+        }
+        tune.chant = self.chant.map(|chant| {
+            let mut read = Chant::default();
+            read.neumes = chant.neumes;
+            read
+        });
+        let chords = chiff_score::chords(&tune, key).into_iter();
+        chords.map(|(tick, chord)| (tick, chord.into())).collect()
+    }
+}
+
+impl From<MetreJson> for Metre {
+    fn from(json: MetreJson) -> Metre {
+        Metre::new(json.beats, json.unit)
+    }
+}
+
+impl From<Chord> for ChordJson {
+    fn from(chord: Chord) -> ChordJson {
+        let kind = match chord.kind {
+            ChordKind::Major => ChordKindJson::Major,
+            ChordKind::Minor => ChordKindJson::Minor,
+            ChordKind::Seventh => ChordKindJson::Seventh,
+            other => unreachable!("chiff-score finds no {other:?}"),
+        };
+        ChordJson {
+            root: chord.root,
+            kind,
+        }
+    }
 }
 
 impl FullerJson {

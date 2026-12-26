@@ -8,6 +8,8 @@ plays the notes it is given; this package makes up the score:
   ([left hand](https://github.com/Huluk/chiff/blob/main/doc/planner.md#left-hand));
 - notes under the melody for the hand that plays it, on the piano
   ([right hand](https://github.com/Huluk/chiff/blob/main/doc/planner.md#right-hand));
+- chords to accompany a tune, in a key the caller gives
+  ([chords](https://github.com/Huluk/chiff/blob/main/doc/planner.md#chords-for-a-tune));
 - which notes get an ornament, as signs to print or to play with
   `chiff::play_ornaments`
   ([ornaments](https://github.com/Huluk/chiff/blob/main/doc/planner.md#ornaments)).
@@ -40,7 +42,7 @@ For a fuller tune on the piano, `right_hand(track, &bars, 0.5, &given)` comes
 before `left_hand`.
 
 It depends on `chiff`, never the other way round. Through C and Dart its
-left hand is part of chiff's library
+hands and its chords are part of chiff's library
 ([the score](https://github.com/Huluk/chiff/blob/main/doc/c-interface.md#the-score)).
 
 ## Licence

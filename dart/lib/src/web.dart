@@ -194,6 +194,11 @@ String rightHandJson(String track, String hand) {
   return _stringify(chiff.run(() => chiff.exports.scoreRightHand(track, hand)));
 }
 
+String chordsJson(String tune) {
+  final chiff = _chiff;
+  return _stringify(chiff.run(() => chiff.exports.scoreChords(tune)));
+}
+
 AudioHandle newAudio(Float32List samples, int sampleRate) =>
     _chiff.make('Audio', samples.toJS, sampleRate.toJS);
 
@@ -355,6 +360,7 @@ extension type _Exports._(JSObject _) implements JSObject {
   external _JsRendered render(String request, int sampleRate, bool organ);
   external JSObject scoreLeftHand(String track, String leftHand);
   external JSObject scoreRightHand(String track, String rightHand);
+  external JSObject scoreChords(String tune);
   @JS('Timeline')
   external _JsTimelineClass get timeline;
 }

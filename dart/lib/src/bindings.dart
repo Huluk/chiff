@@ -253,5 +253,8 @@ external int chiff_score_right_hand(
   Pointer<ChiffErrorPlace> place,
 );
 
+@Native<Int Function(Pointer<Utf8>, Pointer<Pointer<Utf8>>)>()
+external int chiff_score_chords(Pointer<Utf8> tune, Pointer<Pointer<Utf8>> out);
+
 @Native<Void Function(Pointer<Utf8>)>()
 external void chiff_score_free(Pointer<Utf8> notes);

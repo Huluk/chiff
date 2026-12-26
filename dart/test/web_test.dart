@@ -55,6 +55,7 @@ void main() {
       expect(() => ChiffAudio(Float32List(1), 24000), throwsStateError);
       expect(() => scoreLeftHand({}, {}), throwsStateError);
       expect(() => scoreRightHand({}, {}), throwsStateError);
+      expect(() => scoreChords({}), throwsStateError);
     });
 
     test('says what it does not find, and may be tried again', () async {

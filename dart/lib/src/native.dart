@@ -86,6 +86,12 @@ String leftHandJson(String track, String hand) =>
 String rightHandJson(String track, String hand) =>
     _written(chiff_score_right_hand, track, hand);
 
+String chordsJson(String tune) => using((arena) {
+  final out = arena<Pointer<Utf8>>();
+  _check(chiff_score_chords(tune.toNativeUtf8(allocator: arena), out));
+  return _taken(out);
+});
+
 /// What [write], a `chiff_score_` function, writes for [track] as [hand] says.
 String _written(
   int Function(
@@ -107,12 +113,17 @@ String _written(
     place,
   );
   _checkPlaced(code, place);
+  return _taken(out);
+});
+
+/// What a `chiff_score_` function put into [out], freed.
+String _taken(Pointer<Pointer<Utf8>> out) {
   try {
     return out.value.toDartString();
   } finally {
     chiff_score_free(out.value);
   }
-});
+}
 
 AudioHandle newAudio(Float32List samples, int sampleRate) => using((arena) {
   final out = arena<Pointer<NativeAudio>>();

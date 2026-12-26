@@ -11,7 +11,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 |---|---|---|
 | `crates/chiff` | the models and the level-1 API | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
-| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, a fuller right hand, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
+| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, a fuller right hand, chords for a tune, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
 | `crates/chiff-json` | what the interfaces to other languages share: requests read from JSON, notes written as JSON, error codes; never published | MIT ([README](crates/chiff-json/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `crates/chiff-wasm` | the JavaScript interface: the Rust API as WebAssembly, by wasm-bindgen; never published | MIT ([README](crates/chiff-wasm/README.md)) |
@@ -97,7 +97,9 @@ feature `tuning`: off by default, unstable and outside semver.
 - `right_hand.rs`: notes under the melody, in the hand that plays it.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played
   is chiff's (`plan/ornaments.rs`); `random.rs`: the seeded draw.
-- `bars.rs`: the bars all write in.
+- `bars.rs`: the bars they write in.
+- `chords.rs`: chords for a tune in a key given; `metre.rs`: its bars in ticks,
+  and how strong each place in them is.
 
 ## Modules of `chiff-json`
 
@@ -106,8 +108,8 @@ feature `tuning`: off by default, unstable and outside semver.
 - `lib.rs`: what the interfaces call.
 - `request.rs`: the JSON request read into a `Sound`;
   `request/track.rs`: sessions and tracks; `request/score.rs`: a left hand and
-  notes for the right one to write.
-- `written.rs`: notes by `chiff-score`, written as JSON.
+  notes for the right one to write, and a tune to find chords for.
+- `written.rs`: notes and chords by `chiff-score`, written as JSON.
 - `failure.rs`: the error codes, and the track and event an error lies in.
 
 ## Modules of `chiff-c`
@@ -119,7 +121,7 @@ feature `tuning`: off by default, unstable and outside semver.
 - `src/session.rs`: sessions, and where an error in a track lies;
   `src/rubato.rs`: a rubato;
   `src/timeline.rs`: audio, timelines and mixers.
-- `src/score.rs`: notes written by `chiff-score`, `chiff_score_…`; apart
+- `src/score.rs`: notes and chords by `chiff-score`, `chiff_score_…`; apart
   from the rest, so that they can become a library of their own.
 - `include/chiff.h`: the header, written by hand.
 

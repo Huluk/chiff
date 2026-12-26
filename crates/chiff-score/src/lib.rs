@@ -35,21 +35,28 @@
 //! let track = play_ornaments(track, &signs, Some(key.scale()));
 //! ```
 //!
+//! [`chords()`] finds chords to accompany a [`Tune`] read from a score, in a
+//! key the caller knows.
+//!
 //! The right hand comes before the left, the left before what [`chiff::improvise`] adds, the ornaments
 //! are played after its expression. The same track gives the same notes every
 //! time. See `doc/planner.md`.
 
 mod bars;
 mod bass;
+mod chords;
 mod harmony;
 mod left_hand;
+mod metre;
 mod ornaments;
 mod random;
 mod right_hand;
 mod voices;
 
 pub use bars::Bars;
+pub use chords::{Chant, Tune, TuneNote, chords};
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
 pub use left_hand::{Figure, left_hand};
+pub use metre::Metre;
 pub use ornaments::{OrnamentStyle, ornaments};
 pub use right_hand::right_hand;

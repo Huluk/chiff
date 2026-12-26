@@ -32,7 +32,7 @@ first release; the licences its libraries carry are in its
   `chiff_rubato_free`.
 - [The timeline](#the-timeline): `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
 - [The score](#the-score): `chiff_score_left_hand`, `chiff_score_right_hand`,
-  `chiff_score_free`.
+  `chiff_score_chords`, `chiff_score_free`.
 
 ## Ownership
 
@@ -595,9 +595,12 @@ change them, or to play them as a part of their own.
   char **out, ChiffErrorPlace *place)`: writes the notes that make the melody
   fuller, for the hand that plays it, on the piano. `right_hand` is the JSON
   `right_hand` of a track.
-- `void chiff_score_free(char *notes)`: frees them; nothing for `NULL`.
+- `int chiff_score_chords(const char *tune, char **out)`: finds
+  [chords for a tune](#chords-for-a-tune).
+- `void chiff_score_free(char *notes)`: frees what one of them put into `out`;
+  nothing for `NULL`.
 
-`out` is a JSON array of `event`s, NUL-terminated, in order of start, then of
+For a hand `out` is a JSON array of `event`s, NUL-terminated, in order of start, then of
 pitch, each a note on a key with its `start`, `length`, `gain_db` and `hand`,
 `"lower"` or, of the right hand, `"upper"`. A note of the right hand also has the
 `weight` and the `emphasis` of the melody's note above it, where that has them.
@@ -627,4 +630,43 @@ with this `left_hand`.
 For both, the right hand comes first: append its notes in the same way, then
 write the left hand for that track. The plan is that of a track with this
 `right_hand` and this `left_hand`.
+
+### Chords for a tune
+
+`chiff_score_chords` finds chords in a key the caller knows, as
+[the planner's page](planner.md#chords-for-a-tune) describes. Its tune is read
+from the score, before there is a tempo or an instrument, so its times are ticks
+from the start, not µs:
+
+```text
+tune        = {"key": {"tonic": pitch_class, "mode": mode},
+               "notes": [tune_note, ...], "quarter": ticks,
+               "end"?: ticks | null = null,
+               "metre"?: metre | null = null, "downbeat"?: ticks = 0,
+               "metre_changes"?: [[ticks, metre], ...] = [],
+               "caesuras"?: [[ticks, ticks], ...] = [],
+               "chant"?: {"neumes"?: [ticks, ...] | null = null} | null = null}
+tune_note   = {"key": u8, "start": ticks, "length": ticks,
+               "phrase_end"?: bool = false}
+metre       = {"beats": u8, "unit": u8}
+```
+
+The fields are those of `Tune` in `chiff-score`; without a `metre` it is 4/4.
+`out` is a JSON array of `[ticks, chord]`, each chord until the next one's
+ticks. A hand's `chords` have the same shape, with µs for the ticks. The array
+is empty where there are no notes, or where the tune is not as `Tune` says, as
+with notes that overlap. Three bars of C major:
+
+```json
+{"key": {"tonic": 0, "mode": "major"}, "quarter": 4, "metre": {"beats": 3, "unit": 4},
+ "notes": [
+   {"key": 60, "start": 0, "length": 4}, {"key": 64, "start": 4, "length": 4},
+   {"key": 67, "start": 8, "length": 4}, {"key": 74, "start": 12, "length": 8},
+   {"key": 71, "start": 20, "length": 4}, {"key": 72, "start": 24, "length": 12}]}
+```
+
+```json
+[[0, {"root": 0, "kind": "major"}], [12, {"root": 7, "kind": "major"}],
+ [24, {"root": 0, "kind": "major"}]]
+```
 

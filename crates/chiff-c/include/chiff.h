@@ -369,7 +369,8 @@ void chiff_mixer_free(ChiffMixer *mixer);
 
 /*
  * The score (doc/c-interface.md, "The score"): notes written for a track, to
- * add to one. They need nothing of the above: no session or sound.
+ * add to one, and chords for a tune. They need nothing of the above: no
+ * session or sound.
  */
 
 /*
@@ -394,6 +395,15 @@ int chiff_score_left_hand(const char *json, const char *left_hand, char **out,
  */
 int chiff_score_right_hand(const char *json, const char *right_hand,
                            char **out, ChiffErrorPlace *place);
+
+/*
+ * Finds chords to accompany the tune described, JSON with its key, its notes
+ * and its metre in ticks, and puts them into out: a JSON array of
+ * [tick, chord], NUL-terminated UTF-8, each chord until the next one's tick; []
+ * where there are none. Pass out to chiff_score_free once done. On failure
+ * out, where not NULL, holds NULL.
+ */
+int chiff_score_chords(const char *tune, char **out);
 
 /* Frees what a chiff_score_ function put into its out; nothing for NULL. */
 void chiff_score_free(char *notes);

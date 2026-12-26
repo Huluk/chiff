@@ -163,6 +163,14 @@ pub fn score_right_hand(
     JSON::parse(&notes)
 }
 
+/// Chords to accompany `tune` in its key, each with its tick.
+#[wasm_bindgen(js_name = scoreChords, unchecked_return_type = "[number, object][]")]
+pub fn score_chords(
+    #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
+) -> Result<JsValue, JsValue> {
+    JSON::parse(&chiff_json::chords_json(&text(tune)?).map_err(refused)?)
+}
+
 /// What tracks are planned under: sample rate, A4, tuning.
 #[wasm_bindgen]
 pub struct Session(chiff::Session);

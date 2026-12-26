@@ -67,8 +67,8 @@ const { samples, held } = render(
 ```
 
 `render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
-`scoreLeftHand` and `scoreRightHand` are the Rust API's; `wasm/chiff.d.ts` describes them once
-built. They block until done, so call them in a worker where it matters. Each
+`scoreLeftHand`, `scoreRightHand` and `scoreChords` are the Rust API's;
+`wasm/chiff.d.ts` describes them once built. They block until done, so call them in a worker where it matters. Each
 object holds memory of the module until `free()`, `using` or the garbage
 collector frees it.
 

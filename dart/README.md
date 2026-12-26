@@ -50,6 +50,9 @@ long sounds in an isolate of their own (`Isolate.run`).
   hand that plays it, on the piano, so that it sounds fuller; `rightHand` holds
   the `bars`, the `amount` and what is known of the `key` and the `chords`.
   Add them to the track before `scoreLeftHand`.
+- `scoreChords(tune)`: chords to accompany a tune, each with its tick
+  ([chords for a tune](../doc/c-interface.md#chords-for-a-tune)); `tune` holds
+  its `key`, its `notes` and its `metre`.
 - `ChiffTimeline.estimate()`: about how loud a piece is before it is
   rendered;
   `ChiffTimeline.measure()` tells it exactly once rendered

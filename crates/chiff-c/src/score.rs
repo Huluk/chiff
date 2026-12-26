@@ -1,5 +1,6 @@
 //! The score through C: notes written for a track, returned as JSON, in the
-//! shape of a track's events. Nothing is planned or rendered.
+//! shape of a track's events, and chords for a tune. Nothing is planned or
+//! rendered.
 
 use std::ffi::{CString, c_char, c_int};
 use std::ptr;
@@ -60,6 +61,25 @@ pub unsafe extern "C" fn chiff_score_right_hand(
     }
 }
 
+/// Finds chords for the tune `tune` describes and puts them into `out`: a JSON
+/// array of ticks and chords; empty where there are none.
+///
+/// # Safety
+///
+/// - `tune` is null or points to a NUL-terminated string that stays unchanged
+///   during the call.
+/// - `out` is null or points to a `char *` writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_score_chords(tune: *const c_char, out: *mut *mut c_char) -> c_int {
+    let mut wrong = UNKNOWN;
+    // SAFETY: by the contract above.
+    unsafe {
+        put(out, &mut wrong, || {
+            chiff_json::chords_json(text(tune, "tune")?)
+        })
+    }
+}
+
 /// Puts into `out` what `write` makes of a track and of the hand asked for,
 /// the argument of the name given.
 ///
@@ -73,31 +93,46 @@ unsafe fn written(
     place: *mut ChiffErrorPlace,
 ) -> c_int {
     let mut wrong = UNKNOWN;
-    let code = if out.is_null() {
-        fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into())
-    } else {
-        // SAFETY: not null and writable, by the contract above.
-        unsafe { out.write(ptr::null_mut()) };
-        let written = guarded_at(&mut wrong, || {
-            // SAFETY: by the contract above.
-            let (json, hand) = unsafe { (text(json, "json")?, text(hand, name)?) };
-            let notes = write(json, hand)?;
-            CString::new(notes).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
-        });
-        match written {
-            Ok(notes) => {
-                // SAFETY: as above.
-                unsafe { out.write(notes.into_raw()) };
-                CHIFF_OK
-            }
-            Err(code) => code,
-        }
+    // SAFETY: by the contract above.
+    let code = unsafe {
+        put(out, &mut wrong, || {
+            write(text(json, "json")?, text(hand, name)?)
+        })
     };
     if !place.is_null() {
         // SAFETY: not null and writable, by the contract above.
         unsafe { place.write(wrong) };
     }
     code
+}
+
+/// Puts into `out` the JSON `write` returns, or null, with the place of the
+/// failure in `wrong`.
+///
+/// # Safety
+///
+/// `out` is null or points to a `char *` writable during the call.
+unsafe fn put(
+    out: *mut *mut c_char,
+    wrong: &mut ChiffErrorPlace,
+    write: impl FnOnce() -> Result<String, Failure>,
+) -> c_int {
+    if out.is_null() {
+        return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
+    }
+    // SAFETY: not null and writable, by the contract above.
+    unsafe { out.write(ptr::null_mut()) };
+    let written = guarded_at(wrong, || {
+        CString::new(write()?).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+    });
+    match written {
+        Ok(json) => {
+            // SAFETY: as above.
+            unsafe { out.write(json.into_raw()) };
+            CHIFF_OK
+        }
+        Err(code) => code,
+    }
 }
 
 /// Frees what a `chiff_score_...` function put into its `out`; nothing for
@@ -398,6 +433,43 @@ mod tests {
         assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
         assert_eq!(last_error(), "right_hand is NULL");
         assert!(out.is_null());
+    }
+
+    #[test]
+    fn finds_the_chords_of_the_doc() {
+        let doc = include_str!("../../../doc/c-interface.md");
+        let (_, score) = doc.split_once("\n### Chords for a tune\n").unwrap();
+        let mut blocks = score.split("```json\n").skip(1);
+        let mut block = || blocks.next().unwrap().split_once("```").unwrap().0;
+        let tune = c(block());
+        let mut out = ptr::dangling_mut();
+        // SAFETY: a C string and a local; what is put out is freed once.
+        let found = unsafe {
+            assert_eq!(chiff_score_chords(tune.as_ptr(), &mut out), CHIFF_OK);
+            let found = serde_json::from_slice::<Value>(CStr::from_ptr(out).to_bytes());
+            chiff_score_free(out);
+            found.unwrap()
+        };
+        assert_eq!(found, serde_json::from_str::<Value>(block()).unwrap());
+    }
+
+    #[test]
+    fn refuses_a_tune_it_cannot_read() {
+        let bad = c("{}");
+        for (tune, code, says) in [
+            (ptr::null(), CHIFF_ERROR_NULL_ARGUMENT, "tune is NULL"),
+            (bad.as_ptr(), CHIFF_ERROR_BAD_JSON, "tune: missing field"),
+        ] {
+            let mut out = ptr::dangling_mut();
+            // SAFETY: null or a C string, and a local.
+            assert_eq!(unsafe { chiff_score_chords(tune, &mut out) }, code);
+            assert!(last_error().contains(says), "{}", last_error());
+            assert!(out.is_null());
+        }
+        // SAFETY: a C string and null.
+        let code = unsafe { chiff_score_chords(bad.as_ptr(), ptr::null_mut()) };
+        assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
+        assert_eq!(last_error(), "out is NULL");
     }
 
     #[test]

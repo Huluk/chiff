@@ -609,6 +609,41 @@ rhythm are by judgement. In the 13 harp pieces and studies of
 4.0), looked at but not fitted to, the left hand never strikes two notes at once,
 and in 73 of the 91 bars it plays in it starts on its lowest note.
 
+### Chords for a tune
+
+`chords(&tune, key)` of `chiff-score` finds chords to accompany a tune in a key
+the caller knows, for a caller that shows, strums or changes them:
+
+```rust
+// C E G E, G B D B, C in 4/4, 480 ticks to a quarter.
+let keys = [60, 64, 67, 64, 67, 71, 74, 71, 60];
+let notes = keys.into_iter().zip(0..);
+let notes = notes.map(|(key, i)| TuneNote::new(key, i * 480, 480)).collect();
+let found = chords(&Tune::new(notes, 480), Key::new(0, Mode::Major));
+```
+
+It reads the score, not a track: times are ticks, and a `Tune` holds what only a
+score has, its metre and where that changes, its phrases, caesuras, and whether
+it is chant. With the ticks as times, the chords are what `Harmony::chords`
+takes, for both hands and in all four modes.
+
+- **Which chords**: the triads of the mode that folk song books use, six or
+  seven of them, and in major and minor the dominant seventh. Each scores by how
+  much of the notes it holds, less for those a semitone from its own, and by the
+  chord before it. A note counts by its length and, more weakly, by its place in
+  the bar. The tune leans to the tonic at its start and its end, its phrases to
+  the tonic or the dominant.
+- **Where they change**: at the bar line, and at the half bar where two chords
+  fit clearly better. An upbeat has none.
+- **Chant** has no bars. After the accompaniments of the Solesmes tradition its
+  chords are few and change only where a neume starts, rather between phrases;
+  the other notes pass. In minor the chords of the raised seventh are left out.
+
+It is another way than the one a hand guesses its chords by: that one is
+counted from songs with piano, knows major and minor alone and guesses the key
+too. The weights here come from Tontreffer's harmoniser, set by hand and fitted to
+nothing; those of Mixolydian, and what a change costs in a chant, are by ear.
+
 ### Right hand
 
 `right_hand(track, &bars, amount, &given)` of the package `chiff-score` makes the

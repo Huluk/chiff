@@ -50,7 +50,7 @@ assert_eq!(sound.held, 96_000);
 - `crates/chiff`: the models and the Rust API.
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-score`: writes notes for chiff to play, a left hand
-  under a melody, a fuller right hand and ornaments, optional ([README][chiff-score-readme]).
+  under a melody, a fuller right hand, chords and ornaments, optional ([README][chiff-score-readme]).
 - `crates/chiff-json`: the JSON requests and error codes that the
   interfaces to other languages share, never published
   ([README](crates/chiff-json/README.md)).

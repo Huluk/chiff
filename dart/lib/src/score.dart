@@ -33,5 +33,18 @@ List<Map<String, Object?>> scoreRightHand(
   Map<String, Object?> rightHand,
 ) => _events(rightHandJson(jsonEncode(track), jsonEncode(rightHand)));
 
+/// Chords to accompany [tune], each with its tick, until the next one's:
+/// `(960, {'root': 7, 'kind': 'major'})`. Empty where there are none.
+///
+/// [tune] is JSON (`doc/c-interface.md`, "Chords for a tune"): its `key`, its
+/// `notes`, its `metre` and what else its score says, in ticks, `quarter` of them
+/// to a quarter note. For the `chords` of a hand, give their ticks as times.
+/// Throws a [ChiffException] if chiff cannot read it.
+List<(int, Map<String, Object?>)> scoreChords(Map<String, Object?> tune) => [
+  for (final chord in jsonDecode(chordsJson(jsonEncode(tune))) as List<Object?>)
+    if (chord case [final int tick, final Map<String, Object?> chord])
+      (tick, chord),
+];
+
 List<Map<String, Object?>> _events(String json) =>
     (jsonDecode(json) as List<Object?>).cast();

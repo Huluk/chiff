@@ -8,7 +8,7 @@ export 'src/native.dart'
     show loadChiff;
 export 'src/render.dart' show render;
 export 'src/rubato.dart' show ChiffRubato;
-export 'src/score.dart' show scoreLeftHand, scoreRightHand;
+export 'src/score.dart' show scoreChords, scoreLeftHand, scoreRightHand;
 export 'src/session.dart' show ChiffSession;
 export 'src/timeline.dart' show ChiffAudio, ChiffMixer, ChiffTimeline;
 export 'src/types.dart'

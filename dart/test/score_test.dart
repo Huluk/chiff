@@ -150,6 +150,37 @@ void main() {
     expect(scoreLeftHand(melody(instrument: 'flute'), given), isEmpty);
   });
 
+  test('finds chords for a tune', () {
+    final tune = {
+      'key': {'tonic': 7, 'mode': 'mixolydian'},
+      'quarter': 480,
+      'notes': [
+        for (final (i, key) in [
+          ...[67, 71, 74, 71, 72, 76, 79, 76],
+          ...[65, 69, 65, 62, 67],
+        ].indexed)
+          {'key': key, 'start': i * 480, 'length': 480},
+      ],
+    };
+    final chords = scoreChords(tune);
+    expect(
+      [for (final (tick, chord) in chords) (tick, chord['root'])],
+      [(0, 7), (1920, 0), (3840, 5), (5760, 7)],
+    );
+    expect(chords.map((chord) => chord.$2['kind']).toSet(), {'major'});
+    expect(scoreChords({...tune, 'notes': <Object?>[]}), isEmpty);
+    expect(
+      () => scoreChords({...tune, 'key': 'G'}),
+      throwsA(
+        isA<ChiffException>().having(
+          (e) => e.error,
+          'error',
+          ChiffError.badJson,
+        ),
+      ),
+    );
+  });
+
   test('names what it cannot read', () {
     expect(
       () => scoreLeftHand(melody(key: 300), bars),
