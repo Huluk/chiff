@@ -390,6 +390,13 @@ fn emphasis(db: f64, own: f64) -> f64 {
     (sum.clamp(-1.0, 1.0) / EMPHASIS_STEP).round() * EMPHASIS_STEP + 0.0
 }
 
+/// The emphasis of a note played `gain_db` louder than mezzo-forte, from -1
+/// to 1 in steps of 0.25: what [`expression`] gives a note it plays so. For a
+/// caller that knows how strongly notes were played, from MIDI, say.
+pub fn emphasis_for(gain_db: f64) -> f64 {
+    emphasis(gain_db, 0.0)
+}
+
 /// `track` with an expression made up from its notes alone, as a player
 /// adds one unasked: to call before [`crate::Part::track`], its result a
 /// track like any other, to look at or change. For a track without

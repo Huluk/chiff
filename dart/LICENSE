@@ -216,6 +216,7 @@ chiff
 chiff-arrange
 chiff-c
 chiff-json
+chiff-midi
 chiff-organ
 chiff-wasm
 

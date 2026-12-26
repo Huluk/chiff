@@ -66,8 +66,8 @@ first rule it breaks is the [error](errors.md) returned.
 ### Whole sounds
 
 Every model sets its sound to a loudness measured over its loudest 400 ms,
-so a sound is rendered whole before its first sample is played. A live note-on/note-off mode would need
-another kind of model and is not offered.
+so a sound is rendered whole before its first sample is played. A live
+note-on/note-off mode is not offered yet ([roadmap](roadmap.md#later-versions)).
 
 ### Loudness
 

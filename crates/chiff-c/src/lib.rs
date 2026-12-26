@@ -15,9 +15,11 @@ use chiff::Data;
 use chiff_json::failure::*;
 
 mod arrange;
+mod midi;
 mod rubato;
 mod session;
 mod timeline;
+mod written;
 
 pub use rubato::ChiffRubato;
 pub use session::{ChiffErrorPlace, ChiffSession};

@@ -57,6 +57,7 @@ void main() {
       expect(() => arrangeRightHand({}, {}), throwsStateError);
       expect(() => findChords({}), throwsStateError);
       expect(() => findDownbeat({}), throwsStateError);
+      expect(() => readMidi(Uint8List(0)), throwsStateError);
     });
 
     test('says what it does not find, and may be tried again', () async {
@@ -127,6 +128,7 @@ void main() {
       'invalid_audio': 32,
       'invalid_emphasis': 33,
       'invalid_tune': 34,
+      'invalid_midi': 35,
     };
     expect(names.values, ChiffError.values.map((error) => error.code));
     expect({for (final name in names.keys) name: codeNamed(name)}, names);
