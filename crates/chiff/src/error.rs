@@ -9,9 +9,8 @@ use crate::time::Micros;
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
-    /// Outside 8 000..=192 000 Hz; within it, two rates that differ: from
-    /// `Renderer::render_clip` the renderer's, not the clip's; from
-    /// `Timeline::add` the part's, not the timeline's.
+    /// Outside 8 000..=192 000 Hz; within it, from `Timeline::add`, the
+    /// part's, not the timeline's.
     InvalidSampleRate(u32),
     /// Not finite, below 1 Hz, or not below the highest pitch the
     /// instrument renders at the sample rate (see [`crate::Instrument`];
@@ -96,8 +95,6 @@ pub enum Error {
     /// An event starting before 0; from `Timeline::add`, a part, `at` the
     /// parts before it.
     InvalidStart { start: Micros, at: usize },
-    /// From `Session::plan_all`: the error of the track at `track`.
-    InTrack { track: usize, error: Box<Error> },
     /// A gain not finite or above 48 dB: of the event at `at`, `None`
     /// for the track's own; from `Timeline::add`, of a part, `at` the
     /// parts before it.
@@ -112,9 +109,6 @@ pub enum Error {
     /// A track's tempo factor not finite or not above 0, in a style that
     /// uses it ([`crate::Style::Harmony`]).
     InvalidTempoFactor { tempo_factor: f64 },
-    /// From `Part::plan`: fewer `samples` given than the plan's clip at
-    /// `at` has, 0 for none given.
-    InvalidClip { at: usize, samples: usize },
     /// From `Part::audio`: the sample at `at` is NaN or an infinity.
     InvalidAudio { at: usize },
 }
@@ -185,7 +179,6 @@ impl fmt::Display for Error {
             Error::InvalidStart { start, at } => {
                 write!(f, "start {} µs before 0 at {at}", start.0)
             }
-            Error::InTrack { track, error } => write!(f, "track {track}: {error}"),
             Error::InvalidGain { gain_db, at } => {
                 write!(f, "invalid gain {gain_db} dB{}", At(*at))
             }
@@ -195,9 +188,6 @@ impl fmt::Display for Error {
             Error::InvalidEvent { at } => write!(f, "event at {at} not taken by the style"),
             Error::InvalidTempoFactor { tempo_factor } => {
                 write!(f, "invalid tempo factor {tempo_factor}")
-            }
-            Error::InvalidClip { at, samples } => {
-                write!(f, "too few samples for clip {at}: {samples}")
             }
             Error::InvalidAudio { at } => write!(f, "audio not finite at {at}"),
         }
@@ -278,16 +268,6 @@ mod tests {
                     approach: Micros(-1),
                 },
                 "approach sized for -1 µs, below 0",
-            ),
-            (
-                Error::InTrack {
-                    track: 1,
-                    error: Box::new(Error::InvalidKey {
-                        key: 128,
-                        at: Some(0),
-                    }),
-                },
-                "track 1: key 128 outside 0..=127 or not tuned at 0",
             ),
         ];
         for (error, text) in cases {

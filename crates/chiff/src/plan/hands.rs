@@ -44,7 +44,7 @@ const UNEVEN: usize = 5;
 
 /// `track` with each note of a [`Style::Harmony`] given to the hand that
 /// would play it on a keyboard ([`TrackNote::hand`]): to call before
-/// [`crate::improvise::expression()`] and [`crate::Session::plan`] on a track
+/// [`crate::improvise::expression()`] and [`crate::Part::track`] on a track
 /// that does not say, as they level each hand apart.
 ///
 /// The hands are guessed from the keys and the times: a hand jumps and

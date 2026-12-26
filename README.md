@@ -78,8 +78,7 @@ assert_eq!(sound.held, 96_000);
 - [Articulation][articulation]: runs, slurs, tonguing, chords,
   accents.
 - [Instruments][instruments]: one page each.
-- [The planner][planner]: level 2, tracks planned into clips
-  and placements.
+- [The planner][planner]: level 2, how tracks are played.
 - [The timeline][timeline]: tracks and finished audio, rendered
   while they play and mixed block by block.
 - [Errors][errors] and the [C interface][c-interface].

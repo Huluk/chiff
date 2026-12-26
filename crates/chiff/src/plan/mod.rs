@@ -1,6 +1,5 @@
 //! Level 2: tracks planned into the level-1 sounds they need (clips)
-//! and where each sounds (placements), mixed by the caller or by a
-//! [`crate::Timeline`].
+//! and where each sounds (placements), mixed by a [`crate::Timeline`].
 
 pub(crate) mod accent;
 mod clip;
@@ -29,7 +28,8 @@ pub use clip::{Clip, ClipId};
 pub(crate) use clip::{held_samples, level_key};
 pub use hands::split_hands;
 pub use ornaments::{Ornament, fits_ornament, play_ornaments};
-pub use placement::{Glide, GoesOn, Placement, Skip, TrackFade};
+pub(crate) use placement::{GoesOn, TrackFade};
+pub use placement::{Placement, Skip};
 pub(crate) use release::shortest_of;
 pub(crate) use rules::{MIN_CLIP, check_gain, coda};
 pub use session::Session;
@@ -54,8 +54,7 @@ const _: () = {
 ///
 /// # The mix
 ///
-/// The contract every mixer keeps, the caller's and [`crate::Mixer`]. `out` is the track's own buffer
-/// of f32, zero at first; arithmetic in f64; `rise(x) = 0.5 − 0.5 cos(π x)`:
+/// What [`crate::Mixer`] keeps to. `out` is the track's own buffer of f32, zero at first; arithmetic in f64; `rise(x) = 0.5 − 0.5 cos(π x)`:
 ///
 /// ```text
 /// for p in placements, in order:
@@ -63,7 +62,7 @@ const _: () = {
 ///         clip g.clip, w = i < g.from ? 0
 ///                        : i < g.from + g.over ? rise((i − g.from) / g.over) : 1:
 ///         c[i] = f32(then[i] × w + (w < 1 ? clip[i] × (1 − w) : 0))
-///     s = p.skip.resolve(c)
+///     s = p.skip.find(c)
 ///     n = min(p.count, len(c) − s)
 ///     for j in 0..n:
 ///         left   = n − 1 − j
@@ -85,8 +84,8 @@ const _: () = {
 /// same sample. The track's fade multiplies the track's own sum: mix each
 /// track apart, then add them. Any stretch is mixed from the placements
 /// that sound in it ([`Plan::placements_in`]), the same as in the whole.
-/// `fixtures/mix.txt` in the crate holds placements, clips and the samples
-/// this formula gives (`doc/planner.md`).
+/// `fixtures/mix.txt` holds placements, clips and the samples this formula
+/// gives.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
     sample_rate: u32,
@@ -123,15 +122,6 @@ impl Plan {
         }
     }
 
-    /// About how loud the track is, in LUFS over its loudest 400 ms, before
-    /// anything is rendered; negative infinity where nothing sounds. A
-    /// single line comes within about 1 dB, chords and two hands within
-    /// about 2 dB: what notes with partials in common add or take away is
-    /// not known here. [`crate::Timeline::measure`] gives it once rendered.
-    pub fn loudness(&self) -> f64 {
-        loudness::of(self)
-    }
-
     /// The distinct clips, in the order of their first use.
     pub fn clips(&self) -> &[Clip] {
         &self.clips
@@ -149,8 +139,7 @@ impl Plan {
     }
 
     /// Samples from 0 to where the last note is let go: past it only its
-    /// release sounds, up to [`Plan::samples`]. What comes next in time, a
-    /// repeat of the piece, say, starts here. A hit is not held: where the
+    /// release sounds, up to [`Plan::samples`]. A hit is not held: where the
     /// last one ends.
     pub fn held(&self) -> u64 {
         self.held
@@ -164,7 +153,7 @@ impl Plan {
     /// The placements that may sound in `range` (plan samples), in the
     /// order they are added: from the first that ends after its start to
     /// the last that starts before its end, so some of them may end
-    /// before it; what a caller mixing a stretch needs.
+    /// before it; what mixing a stretch needs.
     pub fn placements_in(&self, range: Range<u64>) -> &[Placement] {
         self.placements.get(self.sounding(range)).unwrap_or(&[])
     }

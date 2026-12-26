@@ -172,7 +172,7 @@ seed is 0.
 - Across chiff versions nothing is promised but the character of a
   voice's [personas](instruments/voice.md#what-a-seed-promises).
   `revision(kind)` is raised whenever a model's output changes and
-  belongs in the id of any clip a caller keeps; it is 0 for a model a
+  belongs in the name of any render a caller keeps; it is 0 for a model a
   build does not render.
 
 Numbers are f64 for arithmetic and f32 at stated rounding points (each

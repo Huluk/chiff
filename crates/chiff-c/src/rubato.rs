@@ -8,7 +8,7 @@ use chiff::{
     improvise::{self, Rubato},
 };
 
-use crate::plans::{ChiffErrorPlace, UNKNOWN, text};
+use crate::session::{ChiffErrorPlace, UNKNOWN, text};
 use crate::timeline::make_at;
 
 /// Where time is stretched: `chiff::improvise::Rubato`.
@@ -84,7 +84,7 @@ mod tests {
     use chiff::{Part, Session, Timeline, improvise::RubatoStyle};
 
     use super::*;
-    use crate::plans::{ChiffSession, chiff_session_free, chiff_session_new};
+    use crate::session::{ChiffSession, chiff_session_free, chiff_session_new};
     use crate::tests::last_error;
     use crate::timeline::{
         ChiffTimeline, chiff_timeline_add_track, chiff_timeline_free, chiff_timeline_measure,

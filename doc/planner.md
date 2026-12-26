@@ -2,11 +2,9 @@
 
 ## How to use
 
-A track is one performer's notes over time, the planner's input; a clip
-is one distinct sound, rendered once and placed many times, its output.
-Notes that sound alike share a clip: by default (`Variation::Same`),
-or on an instrument without a seed, a track's repeated note is one clip,
-placed twice.
+A track is one performer's notes over time. The planner turns it into the
+sounds to render and where each one sounds, which
+[the timeline](timeline.md) then does.
 
 A harp playing C4, D4 and C4 again, each 400 ms, from 0, 0.5 and 1 s:
 
@@ -19,27 +17,13 @@ A harp playing C4, D4 and C4 again, each 400 ms, from 0, 0.5 and 1 s:
 3. `Part::track(&session, &track)` plans it, and [the
    timeline](timeline.md) renders and mixes it.
 
-`session.plan(&track)` gives the `Plan` by itself, for a caller that renders
-and mixes. This one has four clips, C4 and D4 held and the release of each,
-and six placements, a held note and its release for each of the three:
-
-1. Each clip is named by `Clip::id`: render it once with
-   `session.renderer().render_clip(clip)`, or take a kept render of
-   that id.
-2. Mix the placements by the formula of `Plan` into a buffer of
-   `plan.samples()`: each adds its clip's samples from its `skip` on,
-   `count` of them, times its gain, level and fade. Mix each track apart,
-   then add the tracks.
-
-The rustdoc of `Session` holds this example and a melody of the flute as
-code, with the samples each clip is placed on, run by `cargo test`.
-
-Level 2 of chiff, first stage: a `Session` plans a piece's `Track`s into
-`Plan`s. A plan lists the level-1 sounds it needs (its clips) and
-where each sounds (its placements); the caller renders or fetches the
-clips by id and mixes the placements by one formula, or has
-[the timeline](timeline.md) mix them. Planning renders nothing, and
-nothing in chiff renders or mixes a whole piece ahead.
+Inside, a plan lists the level-1 sounds the track needs, its *clips*, each
+rendered once and placed many times, and where each one sounds, its
+*placements*. This one has four clips, C4 and D4 held and the release of
+each, and six placements, a held note and its release for each of the three.
+Callers do not see either; [clips](#clips-and-ids) and
+[placements](#placements-and-the-mix) are described here for the rules they
+follow and for work on chiff itself.
 
 ## Sessions and tuning
 
@@ -59,11 +43,9 @@ the first two. The tables:
   sounds at its own Hz whatever A4 is; its octave degree 0 means the
   scale's size; mapping entries it leaves out are unmapped.
 
-`Session::plan_all` plans the tracks of one piece together, on one time
-axis from 0, one plan per track; `Session::plan` plans one track alone.
-A key's Hz is found inside planning only, the same in every track;
-`Pitch::Exact` is a key and cents off equal temperament, whatever
-the tuning.
+Give one session to every track of a piece. A key's Hz is found inside
+planning only, the same in every track; `Pitch::Exact` is a key and cents
+off equal temperament, whatever the tuning.
 
 ## Tracks and styles
 
@@ -188,10 +170,7 @@ voice's: its base, what its singer and its options change of the
 defaults, its phone, and the length of its note, or of each note of its
 line with the note's Hz and phone.
 Fields are apart by `-`, which none holds: two ids never print
-alike. `ClipId::as_str` gives the id in ASCII letters, digits, `-`
-and `_`; the id of a chord or a line grows with its notes and may be longer
-than the 255 bytes many file systems take for a file's name, so a caller
-naming files by ids shortens long ones (by a hash, say). A plan lists each id
+alike. An id is of ASCII letters, digits, `-` and `_`. A plan lists each
 once, in the order of its first use.
 
 A clip is rendered as long as its plan's longest use of it needs:
@@ -213,15 +192,11 @@ into the coda and the release before it (held to within 0.2 s of 60 s) sounds to
 clip's end instead, faded by the clip's own fade-out alone, not by
 the release; a note held over 60 s is `InvalidLength` at its event.
 
-`Clip::keep` marks the clips worth keeping: notes of the piano, the
-harpsichord and the flute, hits, and a voice's note alone, not its lines.
-
 ### Longer renders of an id
 
 A clip rendered longer is bit-equal to a shorter one of the same id
-up to the shorter one's coda, so a caller may serve a shorter clip
-from a longer render it keeps, and choose the length it keeps. This
-holds, as measured at 44.1 and 48 kHz from 65 Hz to 2 kHz against
+up to the shorter one's coda, so a timeline renders two clips of one id
+once, at the longer's length. This holds, as measured at 44.1 and 48 kHz from 65 Hz to 2 kHz against
 renders of 1.6, 3, 5 and 20 s, and in steps of 1 ms from 450 to 800 ms
 at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 
@@ -259,12 +234,12 @@ samples faded by a raised cosine. Where it has `goes_on`, it reads its
 clip going on as another: the two crossfade by raised cosines over
 `over` samples from `from`, summed before rounding to f32. The track's
 `TrackFade` fades its sum.
-The formula is in the rustdoc of `Plan`. `release` says that it is the
-release of a note let go, not a note ([below](#note-ends)): the formula
-does not read it.
+The formula is in the docs of `Plan` (`crates/chiff/src/plan/mod.rs`).
+`release` says that it is the release of a note let go, not a note
+([below](#note-ends)): the formula does not read it.
 
 Placements are in the order they are mixed, by `at`, events with equal
-starts in their order in the track. `Plan::placements_in(range)` gives
+starts in their order in the track. `placements_in(range)` gives
 those that may sound in a stretch, from the first that ends after its
 start to the last that starts before its end: mixed alone, they give
 the stretch bit for bit as the whole does.
@@ -421,8 +396,8 @@ The rules of this version:
 
 A written length is how long a note is held, as in all of chiff
 ([a note's length](concepts.md#a-notes-length)): its release comes after
-it. So a plan sounds on past the end of its last note: `Plan::held` is
-where that is let go, `Plan::samples` where the last sound is over. What
+it. So a track sounds on past the end of its last note: `Part::held` is
+where that is let go, `Part::samples` where the last sound is over. What
 comes next, a repeat of the piece, say, starts at `held`.
 
 `Track::note_end` chooses:
@@ -476,20 +451,19 @@ crossfade and the mix formula stays as it is. For them:
 - Two more keep it: a note held over 59.92 s (59.8 s on the piano and the
   guitar), and one sounding to the end of the track's fade-out. A release that
   would sound past that end is cut there.
-- A release rings for at most `MAX_RELEASE`, 2 s, so a plan ends at most
+- A release rings for at most `MAX_RELEASE`, 2 s, so a track ends at most
   2 s after its last note is let go. Only the piano's keys above D♯6,
   which have no damper, ring that long; its others 300 ms, in the bass up
   to 406 ms, the harp's 300 ms, the harpsichord's 400 ms, in the bass up to 812 ms.
 - Held clips keep their ids and are shared as before, also with a track
   of `NoteEnd::Fade`. A release's clip has an id of its own, with `rel`
   for its kind and the time held (`-l400000`): notes of one pitch and
-  seed held for as many samples share it. `Clip::keep` is false for it.
+  seed held for as many samples share it.
 - A chord alone is let go as a whole: one held clip and one release, all
   its notes' releases at the chord's level, with `crel` and the samples
   held (`-crel24000`) for its kind.
 - The placements are in the order they are mixed, by `at`: a release
-  comes after the notes that start before it. One placement a note, as
-  for a song's loudness, are those with `release` false.
+  comes after the notes that start before it.
 
 ### Hands
 
@@ -500,7 +474,7 @@ planner level each hand apart:
 
 ```rust
 let track = improvise::expression(split_hands(track), 0.5);
-let plan = session.plan(&track)?;
+let part = Part::track(&session, &track)?;
 ```
 
 It searches the most comfortable way to play the notes. Chord by chord (notes
@@ -532,7 +506,7 @@ returns it with the notes of a lower hand added at the end of its events:
 // 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
 let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
 let track = left_hand(track, &bars, Figure::Broken, &Harmony::default());
-let plan = session.plan(&improvise::expression(track, 0.5))?;
+let part = Part::track(&session, &improvise::expression(track, 0.5))?;
 ```
 
 `Bars` says where each bar starts, and how many beats it has; in 6/8 two,
@@ -675,7 +649,7 @@ A track comes back as it is on other instruments, and where it already has a
 lower hand.
 
 Through C, Dart and JavaScript a track asks for it with
-[`"right_hand"`](c-interface.md#sessions-and-plans); C and Dart also return the
+[`"right_hand"`](c-interface.md#sessions-and-tracks); C and Dart also return the
 notes alone ([the score](c-interface.md#the-score)).
 
 ### The piano's pedal
@@ -707,13 +681,13 @@ as any other track, so a caller can look at it, change it or leave it out:
 
 ```rust
 let track = improvise::expression(track, 0.5);
-let plan = session.plan(&track)?;
+let part = Part::track(&session, &track)?;
 ```
 
 Through C, a track's `"expression": "improvised"`, or
 `{"improvised": {"strength": 0.8}}`, does both at once, and its `"left_hand"`
 finds or makes up the left hand before
-([sessions and plans](c-interface.md#sessions-and-plans)).
+([sessions and tracks](c-interface.md#sessions-and-tracks)).
 
 It reads the notes alone, so a song without a single dynamic mark gets it
 too; on a track with dynamics it comes on top, and applied twice it is added
@@ -790,7 +764,7 @@ let rubato = improvise::rubato(&track, 0.5);
 let style = OrnamentStyle::usual(&track.instrument);
 let signs = ornaments(&track, &bars, style, 0.5);
 let track = play_ornaments(improvise::expression(track, 0.5), &signs, None);
-let plan = session.plan(&rubato.apply(track))?;
+let part = Part::track(&session, &rubato.apply(track))?;
 ```
 
 They come after the left hand and the expression, and a rubato is made up
@@ -918,16 +892,16 @@ let rubato = improvise::rubato(&piano, style);
 `cargo run --release -p chiff --example piano_expression -- DIR` renders
 four short pieces without either, with each and with both.
 
-### Fixtures for mixers
+### Fixtures
 
 `crates/chiff/fixtures/mix.txt` holds placements, clips and the
-samples the formula gives, for any caller's mixer to be checked
+samples the formula gives, for the mixer to be checked
 against: `case` (name, length, the track's fade), `layer` (f32 bits),
 `place` (clip, at, skip as a sample or `rising:from:within`, count,
 fade-out, gain and level as f64 bits, glides as `at:over:to-bits`,
 `goes_on` as `clip:from:over`),
-`span` (from, to and the samples). chiff's reference mixer (tests only)
-and the Dart package's match them whole and by stretches.
+`span` (from, to and the samples). The mixer matches them whole and by
+stretches.
 
 `crates/chiff/fixtures/planner.txt` holds tracks and what is planned for
 them: guitar strums, notes and chords with the Hz and gains of their clips;
@@ -945,7 +919,7 @@ is level 1's `Run` of the same notes, each step on its key, bit for bit
 the plan ends with its last sound, but:
 
 - the run holds a loud mix to its peak limit (−1 dBFS), the plan leaves
-  that to the caller: a mix peaking above it differs;
+  that to the timeline: a mix peaking above it differs;
 - `Variation::PerSound` gives each sound its own seed, which a `Run`,
   drawing all its notes from one seed, does not match: only
   `Variation::Same` does.

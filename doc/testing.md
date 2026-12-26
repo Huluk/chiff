@@ -62,12 +62,12 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
   chiff-check's sounds, and that such faults are heard when planted.
 - **API**: setters and defaults, the renderer's checks and their order,
   `render_into` leaving the buffer as it is on error, error messages.
-- **Timeline**: a plan's mix against its formula, the peak limit against
+- **Timeline**: a track's mix against its plan's formula, the peak limit against
   its rule, any blocks and any
   start against the whole, no allocation while mixing
   (`tests/mixer_allocates_nothing.rs`), tracks rendered on demand, on
   several threads and while played, against their plans' mix.
-- **Loudness**: the estimate of a plan and of a timeline against what is
+- **Loudness**: the estimate of a track and of a timeline against what is
   measured once rendered.
 - **C interface**: rendering as the Rust API does and freeing, error
   codes and messages, the message cut at a character, panics caught,
@@ -111,7 +111,7 @@ loses lines fails.
 - `time.txt`, `synth.txt`: sample counts, pieces of the synthesis.
 - `planner.txt`: tracks, and the clips and placements planned for them;
   `mix.txt`: placements, clips and the samples of their mix
-  ([the planner](planner.md#fixtures-for-mixers)).
+  ([the planner](planner.md#fixtures)).
 
 The Dart implementation wrote them first; they are chiff's own now. A
 rule changed on purpose changes its lines, by hand or by replacing the

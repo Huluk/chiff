@@ -364,7 +364,7 @@ mod tests {
     use super::*;
     use crate::{Chord, ChordKind, Figure, Mode, left_hand};
     use chiff::improvise::expression;
-    use chiff::{Harp, Instrument, Micros, Piano, Session};
+    use chiff::{Harp, Instrument, Micros, Part, Piano, Session};
 
     fn greensleeves() -> (Track, Bars) {
         let tune = [
@@ -485,7 +485,7 @@ mod tests {
         let (track, bars) = greensleeves();
         let fuller = right_hand(track.clone(), &bars, 0.5, &guessed());
         let session = Session::new(48_000).unwrap();
-        assert!(session.plan(&fuller).is_ok());
+        assert!(Part::track(&session, &fuller).is_ok());
         let both = left_hand(track.clone(), &bars, Figure::Broken, &guessed());
         let mut harp = track.clone();
         harp.instrument = Instrument::Harp(Harp::default());

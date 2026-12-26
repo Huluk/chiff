@@ -1,14 +1,15 @@
 use crate::instrument::harpsichord;
 use crate::plan::rules::{MIN_CLIP, coda};
+use crate::plan::{Clip, Placement, Plan, Skip};
 use crate::signal::from_db;
 use crate::time::samples_for;
 use crate::{
-    Accent, Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Clip, DataSet,
-    Direction, Error, Event, Flute, FluteKind, FluteSound, Guitar, Harp, HarpKind, Harpsichord,
-    Hit, Instrument, InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ,
-    OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Skip, Sound,
-    Spread, Step, Strength, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable,
-    Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
+    Accent, Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, DataSet, Direction,
+    Error, Event, Flute, FluteKind, FluteSound, Guitar, Harp, HarpKind, Harpsichord, Hit,
+    Instrument, InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ,
+    OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Sound, Spread,
+    Step, Strength, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
+    Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
 fn ms(ms: i64) -> Micros {
@@ -65,10 +66,9 @@ fn plans_a_note_alone() {
         panic!("one clip")
     };
     assert_eq!(
-        clip.id().to_string(),
+        clip.id().as_str(),
         "k1-piano-r6-48000-n-407b800000000000-s5"
     );
-    assert!(clip.keep());
     assert_eq!(clip.samples(), samples_for(ms(1200), 48_000) as usize);
     let [placement] = plan.placements() else {
         panic!("one placement")
@@ -339,7 +339,7 @@ fn plays_chords_as_their_instrument_does() {
         panic!("one clip")
     };
     assert_eq!(
-        clip.id().to_string(),
+        clip.id().as_str(),
         format!(
             "k1-piano-r6-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
             bits(60),
@@ -371,7 +371,7 @@ fn plays_chords_as_their_instrument_does() {
     let placed: Vec<_> = plan
         .placements()
         .iter()
-        .map(|p| (plan.clips()[p.clip].id().to_string(), p.at, p.count))
+        .map(|p| (plan.clips()[p.clip].id().as_str().to_owned(), p.at, p.count))
         .collect();
     assert_eq!(
         placed,
@@ -401,9 +401,8 @@ fn plays_chords_as_their_instrument_does() {
     let [clip] = plan.clips() else {
         panic!("one clip")
     };
-    assert!(!clip.keep());
     assert_eq!(
-        clip.id().to_string(),
+        clip.id().as_str(),
         format!(
             "k1-guitar_flat_top-r7-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
@@ -507,7 +506,11 @@ fn starts_a_wind_note_alone_as_a_phrase() {
             let plan = session()
                 .plan(&Track::new(wind.clone(), style, vec![event]))
                 .unwrap();
-            let ids: Vec<String> = plan.clips().iter().map(|c| c.id().to_string()).collect();
+            let ids: Vec<String> = plan
+                .clips()
+                .iter()
+                .map(|c| c.id().as_str().to_owned())
+                .collect();
             (ids, plan.placements().to_vec())
         };
         let natural = Join::Onset(Onset::Natural);
@@ -1009,67 +1012,54 @@ fn refuses_parts_in_order() {
         ),
     ];
     for (track, error) in cases {
-        assert_eq!(session().plan(&track), Err(error.clone()));
-        let good = alone(vec![]);
-        assert_eq!(
-            session().plan_all(&[good, track]),
-            Err(Error::InTrack {
-                track: 1,
-                error: Box::new(error)
-            })
-        );
+        assert_eq!(session().plan(&track), Err(error));
     }
-    let good = [alone(vec![note(60, 0, 100)])];
-    assert_eq!(
-        session().a4(0.0).plan_all(&good),
-        Err(Error::InvalidA4(0.0))
-    );
+    let good = alone(vec![note(60, 0, 100)]);
+    assert_eq!(session().a4(0.0).plan(&good), Err(Error::InvalidA4(0.0)));
     let mut offsets = [0.0; 12];
     offsets[2] = f64::NAN;
     let table = Tuning::Table(TuningTable::twelve(offsets));
     assert_eq!(
-        session().tuning(table).plan(&good[0]),
+        session().tuning(table).plan(&good),
         Err(Error::InvalidTuning {
             line: 3,
             what: "offset not finite"
         })
     );
     assert_eq!(Session::new(7), Err(Error::InvalidSampleRate(7)));
-    let plan = session().plan(&good[0]).unwrap();
+    let plan = session().plan(&good).unwrap();
     assert_eq!(
         Renderer::new(44_100).unwrap().render_clip(&plan.clips()[0]),
         Err(Error::InvalidSampleRate(44_100))
-    );
-    assert_eq!(session().plan_all(&[]), Ok(vec![]));
-    let two = [good[0].clone(), alone(vec![note(62, 0, 100)])];
-    let plans = session().plan_all(&two).unwrap();
-    assert_eq!(
-        plans,
-        [session().plan(&two[0]), session().plan(&two[1])].map(Result::unwrap)
     );
 }
 
 #[test]
 fn starts_at_a_rising_zero_crossing() {
     let clip = [0.5, -0.5, -0.1, 0.0, 0.3, -0.2, 0.4];
-    assert_eq!(Skip::At(4).resolve(&clip), 4);
-    assert_eq!(Skip::RisingFrom { from: 0, within: 6 }.resolve(&clip), 3);
-    assert_eq!(Skip::RisingFrom { from: 4, within: 2 }.resolve(&clip), 6);
-    assert_eq!(Skip::RisingFrom { from: 4, within: 1 }.resolve(&clip), 4);
+    let start = |skip: Skip, clip: &[f32]| skip.find(clip.len(), |i| clip[i]);
+    assert_eq!(start(Skip::At(4), &clip), 4);
+    assert_eq!(start(Skip::RisingFrom { from: 0, within: 6 }, &clip), 3);
+    assert_eq!(start(Skip::RisingFrom { from: 4, within: 2 }, &clip), 6);
+    assert_eq!(start(Skip::RisingFrom { from: 4, within: 1 }, &clip), 4);
     assert_eq!(
-        Skip::RisingFrom {
-            from: 5,
-            within: 99
-        }
-        .resolve(&clip),
+        start(
+            Skip::RisingFrom {
+                from: 5,
+                within: 99
+            },
+            &clip
+        ),
         6
     );
     assert_eq!(
-        Skip::RisingFrom {
-            from: 0,
-            within: usize::MAX
-        }
-        .resolve(&[]),
+        start(
+            Skip::RisingFrom {
+                from: 0,
+                within: usize::MAX
+            },
+            &[]
+        ),
         0
     );
 }
@@ -1178,7 +1168,7 @@ fn plans_a_wind_melody_as_its_run() {
             .map(|clip| renderer.render_clip(clip).unwrap().samples)
             .collect();
         for (clip, samples) in plan.clips().iter().zip(&rendered) {
-            assert_eq!(clip.samples(), samples.len(), "{}", clip.id());
+            assert_eq!(clip.samples(), samples.len(), "{:?}", clip.id());
         }
         let starts = plan
             .clips()
@@ -1292,7 +1282,7 @@ fn harpsichord() -> Instrument {
 }
 
 /// `track`'s plan mixed by the formula, from its rendered clips.
-fn mixed(track: &Track) -> (crate::Plan, Vec<f32>) {
+fn mixed(track: &Track) -> (Plan, Vec<f32>) {
     let session = session();
     let plan = session.plan(track).unwrap();
     let mut renderer = session.renderer();
@@ -1301,7 +1291,7 @@ fn mixed(track: &Track) -> (crate::Plan, Vec<f32>) {
         .iter()
         .map(|clip| {
             let samples = renderer.render_clip(clip).unwrap().samples;
-            assert_eq!(samples.len(), clip.samples(), "{}", clip.id());
+            assert_eq!(samples.len(), clip.samples(), "{:?}", clip.id());
             samples
         })
         .collect();
@@ -1318,7 +1308,7 @@ fn mixed(track: &Track) -> (crate::Plan, Vec<f32>) {
 
 /// Where each placement starts, how long it sounds, its fade and whether
 /// it is a release, in ms.
-fn sounds(plan: &crate::Plan) -> Vec<(u64, u64, u64, bool)> {
+fn sounds(plan: &Plan) -> Vec<(u64, u64, u64, bool)> {
     plan.placements()
         .iter()
         .map(|p| {
@@ -1398,7 +1388,6 @@ fn releases_the_notes_of_a_melody() {
     for p in released.placements() {
         let clip = &released.clips()[p.clip];
         assert_eq!(clip.id().as_str().contains("-rel-"), p.release);
-        assert_eq!(clip.keep(), !p.release);
     }
     let without: Vec<_> = released
         .placements()
@@ -1498,9 +1487,8 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
         (ms(2100), ms(2100)),
         (ms(2300), ms(3000)),
     ];
-    let ids = |plan: &crate::Plan| -> Vec<bool> {
-        let down =
-            |p: &crate::Placement| plan.clips()[p.clip].id().as_str().contains("piano_pedal");
+    let ids = |plan: &Plan| -> Vec<bool> {
+        let down = |p: &Placement| plan.clips()[p.clip].id().as_str().contains("piano_pedal");
         plan.placements().iter().map(down).collect()
     };
     let style = Style::Harmony(Lead::None);
@@ -1810,7 +1798,6 @@ fn sings_a_melody_as_its_run() {
         crate::synth::run::hold_peak(&mut mix);
         let starts: Vec<u64> = plan.placements().iter().map(|p| p.at).collect();
         assert_eq!(starts, [0, 24_000, 27_840, 48_000, 62_400]);
-        assert!(plan.clips().iter().all(|clip| !clip.keep()));
         let whole = session().renderer().render(&Sound::Run(run)).unwrap();
         assert_eq!(mix.len(), whole.samples.len());
         assert!(mix == whole.samples);
@@ -1826,8 +1813,7 @@ fn sings_a_note_alone_as_level_1() {
         vec![Event::Note(sung(69, 0, 700).phone(Phone::Hum))],
     )
     .seed(4);
-    let (plan, mix) = mixed(&track);
-    assert!(plan.clips()[0].keep());
+    let (_, mix) = mixed(&track);
     let note = Note::new(Instrument::Voice(voice.phone(Phone::Hum)), 440.0, ms(700)).seed(4);
     let alone = session().renderer().render(&Sound::Note(note)).unwrap();
     assert!(mix == alone.samples);
@@ -1947,7 +1933,7 @@ fn ids_voices_apart() {
             vec![Event::Note(note)],
         );
         let plan = session().plan(&track.seed(seed)).unwrap();
-        let id = plan.clips()[0].id().to_string();
+        let id = plan.clips()[0].id().as_str().to_owned();
         let allowed = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c);
         assert!(id.chars().all(allowed), "{id}");
         assert!(ids.insert(id.clone()), "{id}");
@@ -2102,7 +2088,6 @@ fn places_hits_whole() {
         ids,
         ["k1-claves-r1-48000-hit-s3", "k1-claves-r1-48000-hit-acc-s3"]
     );
-    assert!(plan.clips().iter().all(|c| c.keep()));
     let placed: Vec<_> = plan
         .placements()
         .iter()
@@ -2211,7 +2196,7 @@ fn takes_hits_in_their_style_alone() {
 #[test]
 fn ids_an_emphasis_only_where_there_is_one() {
     let hz = vec![220.0, 440.0];
-    let id = |sound| Clip::new(sound, 48_000).id().to_string();
+    let id = |sound| Clip::new(sound, 48_000).id().as_str().to_owned();
     let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
     let plain = "k1-guitar_flat_top-r7-48000-n-407b800000000000-s0";
     assert_eq!(id(Sound::Note(note(0.0))), plain);

@@ -8,8 +8,6 @@ time axis, rendered while it plays and mixed block by block. Three types:
 - `Part`: one thing that sounds. `Part::track(session, track)` is a
   performer's track, planned at once and rendered by the timeline.
   `Part::audio(samples, rate)` is finished audio, wherever it is from.
-  `Part::plan(plan, samples)` is a [`Plan`](planner.md) with clips the
-  caller rendered or loaded, looked up by `samples`, by their ids say.
   `at` sets its start (µs, 0 by default), `gain_db` its gain.
 - `Timeline`: the piece, its parts at one sample rate.
 - `Mixer`: a play head on it: `fill` writes the next samples into the
@@ -75,15 +73,15 @@ it again by `Timeline::sharing`.
 | | From | Off by (dB) |
 |---|---|---|
 | `Timeline::estimate` | the notes of all tracks | −1.7 to 0.9; two tracks playing one line on one instrument −0.6 to 0.8 |
-| `Plan::loudness` | the notes of one track | −0.3 to 1.7 for a line, −2.4 to 1.0 for chords and two hands |
+| the same of a single track | its notes | −0.3 to 1.7 for a line, −2.4 to 1.0 for chords and two hands |
 | `Timeline::measure` | the piece, once rendered | 0; gives the peak too |
 
 As found on 24 songs with every pitched instrument. The estimate takes
 0.1 ms, and finished audio is measured for it. It adds the notes that sound
 at one moment by power, but the same sound started twice at once by phase;
 two instruments that play the same line may still be up to 5 dB off either
-way. Do not add `Plan::loudness` of several tracks: they need not be
-loudest at the same moment.
+way. Do not add the estimates of several tracks: they need not be loudest at
+the same moment.
 
 ## Parts
 
@@ -97,20 +95,15 @@ loudest at the same moment.
   part starts on that very sample.
 - Finished audio sounds whole and as loud as it is: chiff neither
   decodes, resamples nor levels it. A NaN or an infinity
-  in it is refused (`InvalidAudio`); in a plan's clips it is not looked
-  for.
+  in it is refused (`InvalidAudio`).
 - A clone of a part shares its samples. To mute a track or change its
   gain, build another timeline from the parts, or by `Timeline::sharing`
   from the tracks, and `seek` its mixer to the same sample; crossfade the two mixers to avoid a click.
-- A clip may be given longer than planned (a longer render of its id,
-  [longer renders](planner.md#longer-renders-of-an-id)), not shorter
-  (`InvalidClip`): two plans may need one id at different lengths, so
-  compare a kept clip's length with `Clip::samples`.
 
 ## The mix
 
-Each plan is mixed apart by the formula of `Plan`, its track's fade
-included, then added; each part is multiplied by its gain and added in
+Each track is mixed apart by [its formula](planner.md#placements-and-the-mix),
+its fade included, then added; each part is multiplied by its gain and added in
 the order the parts were added, each sum rounded to f32.
 
 Where the sum goes above 0.89 (−1 dBFS) it is held there by Tontreffer's
@@ -156,5 +149,5 @@ gain that follows.
 
 ## Not here
 
-Stereo, live faders, a store of clips, effects and tempo are left to the
+Stereo, live faders, a store of rendered sounds, effects and tempo are left to the
 caller.

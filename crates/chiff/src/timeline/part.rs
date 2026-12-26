@@ -1,20 +1,19 @@
-//! What sounds on a timeline: a track, a plan with its clips, or finished
-//! audio.
+//! What sounds on a timeline: a track or finished audio.
 
 use core::fmt;
 use std::sync::Arc;
 
 use crate::error::Error;
 use crate::plan::mix;
-use crate::plan::{Clip, Plan, Session, Track};
+use crate::plan::{Plan, Session, Track};
 use crate::time::Micros;
 use crate::timeline::slot::{Shared, Slot};
 
 /// One thing that sounds on a [`crate::Timeline`]: a performer's track,
-/// rendered by the timeline or planned and rendered before, or finished
-/// audio, from its start on and at its gain. Fixed in time: it knows no
-/// beats, and another tempo is another plan. A clone shares the samples, so a caller may keep its parts
-/// and build another timeline of some of them (a track muted, say).
+/// rendered by the timeline, or finished audio, from its start on and at its
+/// gain. Fixed in time: it knows no beats, and another tempo is another
+/// part. A clone shares the samples, so a caller may keep its parts and
+/// build another timeline of some of them (a track muted, say).
 #[derive(Debug, Clone)]
 pub struct Part {
     pub(super) source: Source,
@@ -23,9 +22,8 @@ pub struct Part {
 }
 
 impl Part {
-    /// `track`, checked and planned under `session` as
-    /// [`Session::plan`] does; nothing is rendered yet
-    /// ([`crate::Timeline::render_next`]).
+    /// `track`, checked and planned under `session`; nothing is rendered
+    /// yet ([`crate::Timeline::render_next`]).
     pub fn track(session: &Session, track: &Track) -> Result<Part, Error> {
         let plan = session.plan(track)?;
         let sounds = plan
@@ -33,34 +31,6 @@ impl Part {
             .iter()
             .map(|clip| Shared::of(clip.clone(), session.data().clone()))
             .collect();
-        Ok(Part::of(Source::Plan(Arc::new(Planned {
-            plan: Arc::new(plan),
-            sounds,
-        }))))
-    }
-
-    /// `plan` with its clips, each looked up once by `samples`, in the
-    /// order of [`Plan::clips`]: rendered before
-    /// ([`crate::Renderer::render_clip`]) and kept, by its [`Clip::id`]
-    /// say. None, or fewer samples than [`Clip::samples`], is an
-    /// [`Error::InvalidClip`]; more (a longer render of the id) are fine.
-    /// They must be finite, as chiff renders them, which is not checked.
-    pub fn plan(
-        plan: Plan,
-        mut samples: impl FnMut(&Clip) -> Option<Arc<[f32]>>,
-    ) -> Result<Part, Error> {
-        let sounds = plan
-            .clips()
-            .iter()
-            .enumerate()
-            .map(|(at, clip)| match samples(clip) {
-                Some(given) if given.len() >= clip.samples() => Ok(Shared::given(given)),
-                given => Err(Error::InvalidClip {
-                    at,
-                    samples: given.map_or(0, |given| given.len()),
-                }),
-            })
-            .collect::<Result<Vec<_>, Error>>()?;
         Ok(Part::of(Source::Plan(Arc::new(Planned {
             plan: Arc::new(plan),
             sounds,
@@ -92,7 +62,7 @@ impl Part {
         }
     }
 
-    /// From `start` on the timeline on, 0 by default: a plan's 0 falls
+    /// From `start` on the timeline on, 0 by default: a track's 0 falls
     /// there.
     pub fn at(self, start: Micros) -> Part {
         Part { start, ..self }
@@ -113,20 +83,20 @@ impl Part {
         self.gain_db
     }
 
-    /// How many samples it has, from its own start
-    /// ([`Plan::samples`] for a plan).
+    /// How many samples it has at most, from its own start to the end of its
+    /// last sound.
     pub fn samples(&self) -> u64 {
         self.source.samples()
     }
 
     /// How many samples, from its own start, until its last note is let go:
-    /// past it only its release sounds ([`Plan::held`] for a plan). All of
-    /// finished audio, which has no notes.
+    /// past it only its release sounds. A hit is not held: where the last one
+    /// ends. All of finished audio, which has no notes.
     pub fn held(&self) -> u64 {
         self.source.held()
     }
 
-    /// Its plan's rate, or the one given with its audio.
+    /// Its session's rate, or the one given with its audio.
     pub fn sample_rate(&self) -> u32 {
         self.source.sample_rate()
     }

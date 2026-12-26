@@ -381,7 +381,7 @@ impl Renderer {
 
     /// As [`Renderer::render_into`], but a note, a chord or a voice's line as
     /// its model renders it for its length, ending there, as clips are
-    /// ([`crate::Clip`]): the mixing of a plan lets them go.
+    /// ([`crate::plan::Clip`]): the mixing of a plan lets them go.
     pub(crate) fn render_clip_into(
         &mut self,
         sound: &Sound,

@@ -4,8 +4,8 @@ import 'dart:ffi';
 import 'package:ffi/ffi.dart';
 
 import 'bindings.dart';
-import 'plan.dart';
 import 'render.dart';
+import 'session.dart';
 import 'timeline.dart';
 
 /// Where a player stretches time and makes up for it, as chiff's `Rubato`:
@@ -15,7 +15,7 @@ import 'timeline.dart';
 final class ChiffRubato {
   Pointer<NativeRubato> _handle;
 
-  /// From the notes of [track], JSON as [ChiffSession.plan] takes it.
+  /// From the notes of [track], JSON as [ChiffTimeline.addTrack] takes it.
   /// [strength] goes from 0, none, to 1, much. With a [slowEnding] the end of
   /// the track is that of the piece; leave it out for what is repeated.
   /// [melodyLead] is how much earlier than the notes struck with it a note of

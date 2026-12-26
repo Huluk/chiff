@@ -2,14 +2,10 @@
 
 /// One clip sounding once in a plan; positions in samples of the plan.
 ///
-/// Mixed by one formula (see [`crate::Plan`]). A field added later defaults
-/// to a value that leaves the formula as it is, and a new behaviour takes
-/// effect only through a new option of a track, so a caller's mixer stays
-/// right.
-#[non_exhaustive]
+/// Mixed by one formula (see [`crate::plan::Plan`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Placement {
-    /// Its clip: an index into [`crate::Plan::clips`].
+    /// Its clip: an index into the plan's.
     pub clip: usize,
     /// The plan's sample it starts on.
     pub at: u64,
@@ -29,19 +25,16 @@ pub struct Placement {
     /// going on as the note of its own attack.
     pub goes_on: Option<GoesOn>,
     /// Whether it is the release of a note let go
-    /// ([`crate::NoteEnd::Release`]), not a note: a caller that counts or
-    /// levels notes by their placements passes over it. The formula is the
-    /// same.
+    /// ([`crate::NoteEnd::Release`]), not a note. The formula is the same.
     pub release: bool,
 }
 
 /// Where a placement's clip goes on as another: from the clip's sample
 /// `from`, the two crossfade by raised cosines over `over` samples, and
 /// the placement reads the two so joined, as long as the other is.
-#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GoesOn {
-    /// The clip it goes on as: an index into [`crate::Plan::clips`].
+    /// The clip it goes on as: an index into the plan's.
     pub clip: usize,
     /// The sample of both clips the crossfade starts on.
     pub from: usize,
@@ -50,7 +43,6 @@ pub struct GoesOn {
 }
 
 /// Where a placement starts reading its clip.
-#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Skip {
     /// At this sample.
@@ -62,11 +54,6 @@ pub enum Skip {
 }
 
 impl Skip {
-    /// The sample to start at in `clip`, its rendered samples.
-    pub fn resolve(&self, clip: &[f32]) -> usize {
-        self.find(clip.len(), |i| clip[i])
-    }
-
     /// The sample to start at in a clip of `len` samples, each given by `at`.
     pub(crate) fn find(&self, len: usize, at: impl Fn(usize) -> f32) -> usize {
         match *self {
@@ -84,7 +71,6 @@ impl Skip {
 /// A change of level within a placement: from its own sample `at` on
 /// (counted from its first sample, so negative: before it starts), by a
 /// raised cosine to `to` over `over` samples.
-#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Glide {
     /// The placement's sample it starts on.
@@ -97,7 +83,6 @@ pub struct Glide {
 
 /// The track's sum fading out linearly from `from` over `over` samples,
 /// silent after.
-#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TrackFade {
     /// The plan's sample it starts on.

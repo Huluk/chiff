@@ -67,7 +67,7 @@ impl Figure {
 
 /// `track` with a left hand made up under its melody, for a piano, a
 /// harpsichord, an organ or a harp: to call before
-/// [`chiff::improvise::expression()`] and [`chiff::Session::plan`].
+/// [`chiff::improvise::expression()`] and [`chiff::Part::track`].
 ///
 /// The key and the chords are those of `given`. What it leaves out is guessed
 /// from the notes of the melody in each of `bars`, the likeliest as in the
@@ -848,7 +848,8 @@ fn play(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chiff::{Flute, Harp, Harpsichord, Organ, Piano, Session, TrackChord};
+    use chiff::testing::{Placement, plan_of};
+    use chiff::{Flute, Harp, Harpsichord, Organ, Part, Piano, Session, TrackChord};
 
     const FIGURES: [Figure; 6] = [
         Figure::Broken,
@@ -1000,8 +1001,8 @@ mod tests {
         // The melody stays, now led in a harmony.
         assert_eq!(broken.style, Style::Harmony(Lead::Highest));
         assert_eq!(broken.events[..14], twinkle().events);
-        let plan = Session::new(48_000).unwrap().plan(&broken).unwrap();
-        assert_eq!(plan.held(), 48_000 * 8);
+        let part = Part::track(&Session::new(48_000).unwrap(), &broken).unwrap();
+        assert_eq!(part.held(), 48_000 * 8);
     }
 
     /// An organ's hymn: the bass anew with each chord, a tenor and an alto
@@ -1034,8 +1035,8 @@ mod tests {
         }
         // The planner gives all voices one level.
         let harp = on(Instrument::Harp(Harp::default()), played.clone());
-        let plan = Session::new(48_000).unwrap().plan(&harp).unwrap();
-        let level = |p: &chiff::Placement| p.gain * p.level;
+        let plan = plan_of(&Session::new(48_000).unwrap(), &harp).unwrap();
+        let level = |p: &Placement| p.gain * p.level;
         let held = plan.placements().iter().filter(|p| !p.release);
         let quiet = held.map(level).filter(|l| *l < 0.5);
         let quiet: Vec<f64> = quiet.collect();

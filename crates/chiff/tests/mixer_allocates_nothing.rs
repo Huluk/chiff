@@ -49,23 +49,17 @@ fn allocates_nothing() {
             note(76, 1190, 650),
         ],
     );
-    let plan = session.plan(&track).unwrap();
-    assert!(plan.placements().iter().any(|p| p.goes_on.is_some()));
-    let mut renderer = session.renderer();
-    let mut clips: Vec<_> = plan
-        .clips()
-        .iter()
-        .map(|clip| renderer.render_clip(clip).unwrap().samples)
-        .collect();
-    clips.reverse();
-    let part = Part::plan(plan, |_| clips.pop().map(Into::into)).unwrap();
+    let part = Part::track(&session, &track).unwrap();
     let mut timeline = Timeline::new(48_000).unwrap();
     timeline.add(part.gain_db(12.0)).unwrap();
+    while timeline.render_next(0).unwrap() {}
     timeline
         .add(Part::audio([0.5; 9000], 48_000).unwrap())
         .unwrap();
     let mut starved = timeline.clone();
-    let late = Part::track(&session, &track).unwrap();
+    // Of another pitch, as a sound the timeline has would be there already.
+    let other = Track::new(track.instrument, Style::Melody, vec![note(79, 0, 400)]);
+    let late = Part::track(&session, &other).unwrap();
     starved
         .add(late.at(Micros::from_millis(500)).gain_db(-3.0))
         .unwrap();

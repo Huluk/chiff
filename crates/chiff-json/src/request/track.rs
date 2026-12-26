@@ -454,18 +454,6 @@ pub(crate) fn parse_track(json: &str) -> Result<Track, ReadError> {
     track(serde_json::from_str(json).map_err(ReadError::Json)?)
 }
 
-/// Reads the tracks of a piece from their JSON array; a key's error
-/// names its track.
-pub(crate) fn parse_tracks(json: &str) -> Result<Vec<Track>, (Option<usize>, ReadError)> {
-    let tracks: Vec<TrackJson> =
-        serde_json::from_str(json).map_err(|e| (None, ReadError::Json(e)))?;
-    tracks
-        .into_iter()
-        .enumerate()
-        .map(|(i, json)| track(json).map_err(|e| (Some(i), e)))
-        .collect()
-}
-
 fn track(json: TrackJson) -> Result<Track, ReadError> {
     let style = match json.style {
         StyleJson::Single => Style::Single,
@@ -646,8 +634,8 @@ impl EventJson {
 mod tests {
     use super::*;
     use chiff::{
-        Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Phone, Piano, PlainTone, Singer,
-        Spread, Voice, Vowel,
+        Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Part, Phone, Piano, PlainTone,
+        Singer, Spread, Voice, Vowel,
     };
     use chiff_score::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
 
@@ -904,14 +892,14 @@ mod tests {
     #[test]
     fn reads_the_track_of_the_c_interface_doc() {
         let doc = include_str!("../../../../doc/c-interface.md");
-        let (_, tracks) = doc.split_once("\n## Sessions and plans\n").unwrap();
+        let (_, tracks) = doc.split_once("\n## Sessions and tracks\n").unwrap();
         let (_, json) = tracks.split_once("```json\n").unwrap();
         let track = read(json.split_once("```").unwrap().0);
         let is_lower = |event: &&Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
         assert!(track.events.iter().filter(is_lower).count() > 3);
         assert_eq!(track.events.iter().filter(|e| !is_lower(e)).count(), 3);
         assert_eq!(track.style, Style::Harmony(Lead::Highest));
-        Session::new(48_000).unwrap().plan(&track).unwrap();
+        Part::track(&Session::new(48_000).unwrap(), &track).unwrap();
     }
 
     /// The left hand without the melody, for a track of its own; silence
@@ -933,7 +921,7 @@ mod tests {
         let none = read(0, r#", "alone": true"#);
         assert_eq!(none.events, []);
         for track in [alone, none] {
-            Session::new(48_000).unwrap().plan(&track).unwrap();
+            Part::track(&Session::new(48_000).unwrap(), &track).unwrap();
         }
     }
 

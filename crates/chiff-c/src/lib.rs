@@ -14,13 +14,13 @@ use std::ptr;
 use chiff::Data;
 use chiff_json::failure::*;
 
-mod plans;
 mod rubato;
 mod score;
+mod session;
 mod timeline;
 
-pub use plans::{ChiffErrorPlace, ChiffPlans, ChiffSession};
 pub use rubato::ChiffRubato;
+pub use session::{ChiffErrorPlace, ChiffSession};
 pub use timeline::{ChiffAudio, ChiffMixer, ChiffTimeline};
 
 /// Measured data for the renderer: null, or what `chiff_organ_data`

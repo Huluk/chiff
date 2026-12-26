@@ -29,8 +29,6 @@ const _types = {
   'ChiffSamples *': 'Pointer<ChiffSamples>',
   'ChiffSession *': 'Pointer<NativeSession>',
   'ChiffSession * *': 'Pointer<Pointer<NativeSession>>',
-  'ChiffPlans *': 'Pointer<NativePlans>',
-  'ChiffPlans * *': 'Pointer<Pointer<NativePlans>>',
   'ChiffErrorPlace *': 'Pointer<ChiffErrorPlace>',
   'ChiffAudio *': 'Pointer<NativeAudio>',
   'ChiffAudio * *': 'Pointer<Pointer<NativeAudio>>',

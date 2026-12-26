@@ -391,7 +391,7 @@ fn emphasis(db: f64, own: f64) -> f64 {
 }
 
 /// `track` with an expression made up from its notes alone, as a player
-/// adds one unasked: to call before [`crate::Session::plan`], its result a
+/// adds one unasked: to call before [`crate::Part::track`], its result a
 /// track like any other, to look at or change. For a track without
 /// dynamics; on one with them it comes on top.
 ///
@@ -768,7 +768,7 @@ mod tests {
         let (plain, shaped) = (session.plan(&track), session.plan(&shaped));
         let (plain, shaped) = (plain.unwrap(), shaped.unwrap());
         assert_eq!(plain.clips(), shaped.clips());
-        let places = |plan: &crate::Plan| {
+        let places = |plan: &crate::plan::Plan| {
             let places = plan.placements().iter().map(|p| (p.clip, p.at, p.count));
             places.collect::<Vec<_>>()
         };

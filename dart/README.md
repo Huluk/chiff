@@ -22,27 +22,13 @@ final sound = render(
 Each call blocks the isolate it runs in until the sound is rendered; run
 long sounds in an isolate of their own (`Isolate.run`).
 
-- `ChiffSession(session, organ: false)`: a planning session from its
-  JSON map (`doc/c-interface.md`, "Sessions and plans");
-  `plan(track)` and `planAll(tracks)` give `Plans`: per track its
-  clips (id, samples, keep), placements, fade and where its last note
-  is let go (`held`), read from chiff's
-  JSON. A refused track throws a `ChiffException` with its `track` and
-  `event` where known.
-- `Plans.render(track, clip)`: a clip's samples, rendered in an isolate
-  of its own; `dispose()` frees the plans once no render runs.
-- `Plans.renderAudio(track, clip)`: the same samples as a `ChiffAudio`
-  for a `ChiffTimeline`, never copied into Dart.
-- `mixSpan(plan, clips, from, out)`: adds a track's placements into
-  `out` from sample `from` on by the mix formula of chiff's `Plan`,
-  bit for bit; `dart/test/plan_test.dart` checks it against
-  `crates/chiff/fixtures/mix.txt` and a piece's Rust mix.
+- `ChiffSession(session, organ: false)`: what tracks are planned under, from
+  its JSON map (`doc/c-interface.md`, "Sessions and tracks").
 - `ChiffTimeline(sampleRate, unlimited: false)`: a piece
-  ([the timeline](../doc/timeline.md)): `addTrack(session, track, rubato:)`,
-  `addPlan(plans, track, clips)` and `addAudio(audio)`, each `at` a
-  `Duration` with a `gainDb`. Clips are `ChiffAudio`s of
-  `Plans.renderAudio`, other audio `ChiffAudio(samples, sampleRate)`,
-  copied once; both are shared.
+  ([the timeline](../doc/timeline.md)): `addTrack(session, track, rubato:)`
+  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. A refused
+  track throws a `ChiffException` with its `event` where known. Audio is a
+  `ChiffAudio(samples, sampleRate)`, copied once and shared.
 - `ChiffTimeline.render(from: 0, workers: 2)` renders its tracks in other
   isolates, what is needed first from sample `from` on; call it again to
   go on from elsewhere. `ready(ahead)` completes once so much can be
@@ -62,7 +48,7 @@ long sounds in an isolate of their own (`Isolate.run`).
   the `bars`, the `amount` and what is known of the `key` and the `chords`.
   Add them to the track before `scoreLeftHand`.
 - `ChiffTimeline.estimate()`: about how loud a piece is before it is
-  rendered, `TrackPlan.loudness` for one track of a plan;
+  rendered;
   `ChiffTimeline.measure()` tells it exactly once rendered
   ([how loud a piece is](../doc/timeline.md#how-loud-a-piece-is)).
 - `ChiffTimeline.mixer()`: a `ChiffMixer`: `fill(out)` writes the next
