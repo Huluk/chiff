@@ -6,8 +6,8 @@
 //! or far apart. The costs are fitted to hymns of the Open Hymnal Project
 //! (see `CREDITS.md`).
 
-use crate::harmony::Quality;
-use crate::left_hand::UNDER_MELODY;
+use crate::arrange::harmony::Quality;
+use crate::arrange::left_hand::UNDER_MELODY;
 
 /// The keys of the bass, the tenor and the alto, each above the one before.
 pub(crate) type Voices = [u8; 3];

@@ -14,7 +14,8 @@ use crate::time::Micros;
 ///
 /// None for a track of another style or without a lead, and for one whose
 /// times the planner refuses.
-pub fn lead_line(track: &Track) -> Option<BTreeSet<(Micros, u8)>> {
+#[cfg(feature = "arrange")]
+pub(crate) fn lead_line(track: &Track) -> Option<BTreeSet<(Micros, u8)>> {
     Melody::of(track)?.led()
 }
 

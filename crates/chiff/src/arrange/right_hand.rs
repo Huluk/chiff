@@ -6,14 +6,14 @@
 //! the singer's melody: 20 783 notes in 675 songs. A third of them stand
 //! alone, four in ten have one note under them and the others two or more.
 
-use chiff::improvise::lead_line;
-use chiff::{Event, Hand, InstrumentKind, Lead, Pitch, Style, Track, TrackNote};
+use crate::improvise::melody::lead_line;
+use crate::{Event, Hand, InstrumentKind, Lead, Pitch, Style, Track, TrackNote};
 
-use crate::bars::Bars;
-use crate::bass::in_chord;
-use crate::harmony::{Harmony, Key, Quality};
-use crate::left_hand::{harmonized, spans, strikes_of};
-use crate::ornaments::key_of;
+use crate::arrange::bars::Bars;
+use crate::arrange::bass::in_chord;
+use crate::arrange::harmony::{Harmony, Key, Quality};
+use crate::arrange::left_hand::{harmonized, spans, strikes_of};
+use crate::plan::rules::key_of;
 
 /// The most notes added under one of the melody.
 const MOST: usize = 2;
@@ -100,11 +100,11 @@ struct Sung<'a> {
 }
 
 /// `track` with notes made up under its melody, in the hand that plays it,
-/// for a piano: to call before [`crate::left_hand()`], which stays below them
+/// for a piano: to call before [`crate::arrange::left_hand()`], which stays below them
 /// and, where no chords are given, guesses its own from both.
 ///
 /// The key and the chords are those of `given`; what it leaves out is guessed
-/// from the melody, as [`crate::left_hand()`] does. Before the first of given
+/// from the melody, as [`crate::arrange::left_hand()`] does. Before the first of given
 /// chords nothing is added.
 ///
 /// `amount` is how many, from 0, none, to 1, two under nearly every note; more
@@ -120,7 +120,7 @@ struct Sung<'a> {
 /// A track comes back as it is on another instrument, in another style or
 /// without a lead, where a note is already of the lower hand, where the planner
 /// refuses its times, and for the bars and what is `given` as in
-/// [`crate::left_hand()`].
+/// [`crate::arrange::left_hand()`].
 pub fn right_hand(mut track: Track, bars: &Bars, amount: f64, given: &Harmony) -> Track {
     if amount.is_nan() || amount <= 0.0 {
         return track;
@@ -362,9 +362,9 @@ fn likeliest<T: Clone>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Chord, ChordKind, Figure, Mode, left_hand};
-    use chiff::improvise::expression;
-    use chiff::{Harp, Instrument, Micros, Part, Piano, Session};
+    use crate::arrange::{Chord, ChordKind, Figure, Mode, left_hand};
+    use crate::improvise::expression;
+    use crate::{Harp, Instrument, Micros, Part, Piano, Session};
 
     fn greensleeves() -> (Track, Bars) {
         let tune = [

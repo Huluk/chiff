@@ -151,10 +151,10 @@ mod tests {
     use std::ffi::{CStr, CString};
     use std::ptr;
 
-    use chiff::{Event, Micros, Pitch, Track, TrackNote};
-    use chiff_arrange::{
+    use chiff::arrange::{
         Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand,
     };
+    use chiff::{Event, Micros, Pitch, Track, TrackNote};
     use serde_json::{Value, json};
 
     use super::*;
