@@ -194,14 +194,16 @@ fn plays_a_melody_one_note_after_another() {
     let mut events: Vec<Event> = notes.iter().map(|&(k, s, l)| note(k, s, l)).collect();
     events[0] = Event::Note(TrackNote::new(Pitch::Key(60), ms(0), ms(500)).gain_db(-3.0));
     // Where each note stops, as Tontreffer's SequenceRequest has it: on
-    // the piano and the harp 60 ms into the next and through a rest up to
+    // the piano 60 ms into the next and through a rest up to
     // it; before a repeat 50 ms early, or a quarter of the time between
     // two starts close together; on the plain tone where it ends before
     // a rest.
     let strings = [560, 950, 1760, 2050, 2360, 2360, 2455, 2540, 2660];
+    // A harp's rings into its repeat as into any other note.
+    let harp = [560, 1060, 1760, 2160, 2360, 2440, 2540, 2620, 2660];
     let cases = [
         (piano(), strings, 80),
-        (Instrument::Harp(Harp::default()), strings, 80),
+        (Instrument::Harp(Harp::default()), harp, 80),
         (
             Instrument::PlainTone(PlainTone::default()),
             [500, 950, 1500, 2000, 2300, 2360, 2455, 2540, 2660],
