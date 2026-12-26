@@ -56,10 +56,11 @@ for [`chiff-tune verify`](../chiff-tune/README.md#verify).
 
 ## What does the interface look like?
 
-[`doc/interface.rs`](../../doc/interface.rs) lists every public type, function
-and constant of `chiff`, without documentation or bodies. `cargo test
--p chiff-check` fails where it is not what the source says
-(`tests/interface.rs`); after a change to the interface, write it anew:
+[`doc/interface/`](../../doc/interface) lists every public type, function
+and constant of `chiff`, without documentation or bodies, a file for each
+public module. `cargo test -p chiff-check` fails where one is not what the
+source says
+(`tests/interface.rs`); after a change to the interface, write them anew:
 
 ```sh
 CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface

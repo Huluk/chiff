@@ -2,8 +2,8 @@
 
 A map of the code: the crates, their modules and the main decisions,
 each linked to the page that explains it. The API itself is documented
-in rustdoc, its types and functions listed in one file,
-[doc/interface.rs](doc/interface.rs); how it works is in the pages under `doc/`, listed in the
+in rustdoc, its types and functions listed in
+[doc/interface](doc/interface); how it works is in the pages under `doc/`, listed in the
 [README](README.md#documentation).
 
 ## Crates
@@ -19,7 +19,7 @@ in rustdoc, its types and functions listed in one file,
 | `js` | the JavaScript package `chiff`: chiff-wasm, and a player with a worker that renders and an AudioWorklet that plays | MIT ([README](js/README.md)) |
 | `dart` | the Dart package `chiff`: over the C interface, built from source by a build hook, and on the web over chiff-wasm | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
-| `crates/chiff-check` | compares chiff's sounds between versions and platforms, and writes `doc/interface.rs`; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
+| `crates/chiff-check` | compares chiff's sounds between versions and platforms, and writes `doc/interface`; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/chords` | the recipe of the chords `chiff::arrange` finds (`tune-chords`), with the songs it is fitted to; never published | MIT ([README](tuning/chords/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
 | `tuning/harp` | the harp's recipe (`tune-harp`): the folk kind, the first fall and the release of both; never published | MIT ([README](tuning/harp/README.md)) |

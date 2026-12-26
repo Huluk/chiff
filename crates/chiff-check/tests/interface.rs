@@ -1,5 +1,5 @@
-//! `doc/interface.rs`: what `chiff` offers a caller, in one file, written
-//! from its source.
+//! `doc/interface/`: what `chiff` offers a caller, a file for each public
+//! module, written from its source.
 //!
 //! Source is read by its syntax alone: what `lib.rs` declares and re-exports
 //! is followed to where it is defined. An item made by a macro would be
@@ -15,9 +15,9 @@ use syn::{
 };
 
 const HEADER: &str = "\
-// What chiff offers a caller: every public type, function and constant, without
-// documentation or bodies. An overview to read, not compiled; how things work
-// is in rustdoc.
+// What this module offers a caller: every public type, function and constant,
+// without documentation or bodies. An overview to read, not compiled; how
+// things work is in rustdoc.
 //
 // Written from the source, not by hand. After a change to the interface:
 //
@@ -481,36 +481,46 @@ fn written(items: Vec<Item>) -> String {
     lines.join("\n")
 }
 
-fn interface(src: &Path) -> String {
+/// The interface of each public module, by its name; the crate's own is
+/// `chiff`.
+fn interfaces(src: &Path) -> BTreeMap<String, String> {
     let source = Source::read(src);
     let mut offered = BTreeMap::new();
     source.offered(&vec![], &mut offered);
-    let mut text = HEADER.to_owned();
-    for (public, places) in offered {
-        // By the file each is defined in, in the order of its items.
-        let mut by_module: BTreeMap<(usize, Names), Vec<Place>> = BTreeMap::new();
-        for place in places {
-            let first = place.0.first().map_or("", String::as_str);
-            let order = ORDER.iter().position(|name| *name == first);
-            let key = (order.unwrap_or(ORDER.len()), place.0.clone());
-            by_module.entry(key).or_default().push(place);
-        }
-        let path = [vec!["chiff".to_owned()], public].concat().join("::");
-        text += &format!("\n// ===== {path} =====\n");
-        if path == "chiff::arrange" {
-            text += "// With the feature `arrange`.\n";
-        }
-        for ((_, module), mut places) in by_module {
-            let Module { file, items } = &source.0[&module];
-            places.sort_by_key(|(_, name)| {
-                let mut items = items.iter();
-                items.position(|item| name_of(item).as_ref() == Some(name))
-            });
-            let file = file.strip_prefix(src).unwrap();
-            let file: Vec<_> = file.iter().map(|part| part.to_string_lossy()).collect();
-            let items = places.iter().flat_map(|place| source.shown(place));
-            text += &format!("\n// {}\n\n{}\n", file.join("/"), written(items.collect()));
-        }
+    let written = offered.into_iter().map(|(public, places)| {
+        let path = [vec!["chiff".to_owned()], public].concat();
+        let feature = match path.last().unwrap().as_str() {
+            "arrange" => ", with the feature `arrange`",
+            _ => "",
+        };
+        let text = format!("// {}{feature}\n//\n{HEADER}", path.join("::"));
+        let listed = listed(&source, src, places);
+        (path.last().unwrap().clone(), text + &listed)
+    });
+    written.collect()
+}
+
+/// The items at `places`, by the file each is defined in, in the order of its
+/// items.
+fn listed(source: &Source, src: &Path, places: Vec<Place>) -> String {
+    let mut by_module: BTreeMap<(usize, Names), Vec<Place>> = BTreeMap::new();
+    for place in places {
+        let first = place.0.first().map_or("", String::as_str);
+        let order = ORDER.iter().position(|name| *name == first);
+        let key = (order.unwrap_or(ORDER.len()), place.0.clone());
+        by_module.entry(key).or_default().push(place);
+    }
+    let mut text = String::new();
+    for ((_, module), mut places) in by_module {
+        let Module { file, items } = &source.0[&module];
+        places.sort_by_key(|(_, name)| {
+            let mut items = items.iter();
+            items.position(|item| name_of(item).as_ref() == Some(name))
+        });
+        let file = file.strip_prefix(src).unwrap();
+        let file: Vec<_> = file.iter().map(|part| part.to_string_lossy()).collect();
+        let items = places.iter().flat_map(|place| source.shown(place));
+        text += &format!("\n// {}\n\n{}\n", file.join("/"), written(items.collect()));
     }
     text
 }
@@ -518,24 +528,38 @@ fn interface(src: &Path) -> String {
 #[test]
 fn the_interface_is_written_down() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let file = root.join("doc/interface.rs");
-    let now = interface(&root.join("crates/chiff/src"));
-    if env::var_os("CHIFF_WRITE_INTERFACE").is_some() {
-        fs::write(&file, &now).unwrap();
-        return;
+    let folder = root.join("doc/interface");
+    let now = interfaces(&root.join("crates/chiff/src"));
+    let writes = env::var_os("CHIFF_WRITE_INTERFACE").is_some();
+    for (module, now) in &now {
+        let file = folder.join(format!("{module}.rs"));
+        if writes {
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(&file, now).unwrap();
+        }
+        let kept = fs::read_to_string(&file).unwrap_or_default();
+        // Checked out on Windows, it may have other line ends.
+        let kept: Vec<&str> = kept.lines().collect();
+        let now: Vec<&str> = now.lines().collect();
+        if let Some(at) = (0..kept.len().max(now.len())).find(|&i| kept.get(i) != now.get(i)) {
+            panic!(
+                "doc/interface/{module}.rs is not the interface from line {} on:\n  \
+                 there: {}\n  now:   {}\n\
+                 If it was meant to change, write it anew:\n  \
+                 CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface",
+                at + 1,
+                kept.get(at).unwrap_or(&"(its end)"),
+                now.get(at).unwrap_or(&"(its end)"),
+            );
+        }
     }
-    let kept = fs::read_to_string(&file).unwrap_or_default();
-    // Checked out on Windows, it may have other line ends.
-    let kept: Vec<&str> = kept.lines().collect();
-    let now: Vec<&str> = now.lines().collect();
-    if let Some(at) = (0..kept.len().max(now.len())).find(|&i| kept.get(i) != now.get(i)) {
-        panic!(
-            "doc/interface.rs is not the interface from line {} on:\n  there: {}\n  now:   {}\n\
-             If it was meant to change, write it anew:\n  \
-             CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface",
-            at + 1,
-            kept.get(at).unwrap_or(&"(its end)"),
-            now.get(at).unwrap_or(&"(its end)"),
+    for file in fs::read_dir(&folder).unwrap() {
+        let file = file.unwrap().path();
+        let module = file.file_stem().unwrap().to_string_lossy();
+        assert!(
+            now.contains_key(&*module),
+            "{} is of no public module: delete it",
+            file.display()
         );
     }
 }
