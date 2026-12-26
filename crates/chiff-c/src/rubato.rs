@@ -164,6 +164,7 @@ mod tests {
                     rubato,
                     0,
                     0.0,
+                    0.0,
                     ptr::null_mut(),
                 );
                 assert_eq!(code, CHIFF_OK, "{}", last_error());

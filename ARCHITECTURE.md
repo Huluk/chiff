@@ -70,7 +70,7 @@ feature `tuning`: off by default, unstable and outside semver.
   (`melody.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
   (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
-  demand (`slot.rs`).
+  demand (`slot.rs`), the two sides of stereo (`stereo.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones), `plucked.rs` (plucked strings),

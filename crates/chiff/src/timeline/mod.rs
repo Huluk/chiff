@@ -6,11 +6,13 @@ mod limiter;
 mod mixer;
 mod part;
 mod slot;
+mod stereo;
 #[cfg(test)]
 mod tests;
 
 pub use mixer::Mixer;
 pub use part::Part;
+pub use stereo::Stereo;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -18,6 +20,7 @@ use std::sync::Arc;
 use limiter::REACH;
 use part::{Planned, Source};
 use slot::{Shared, Slot};
+use stereo::{Side, check_pan};
 
 use crate::error::Error;
 use crate::plan::{ClipId, Estimate, check_gain};
@@ -38,7 +41,7 @@ const _: () = {
 const PEAK_BLOCK: usize = 4096;
 
 /// A whole piece: its [`Part`]s on one time axis from 0, at one sample
-/// rate, mono. It mixes nothing itself; a [`Mixer`] reads it, a block at
+/// rate, mono unless asked for in stereo ([`Timeline::stereo`]). It mixes nothing itself; a [`Mixer`] reads it, a block at
 /// a time.
 ///
 /// Tracks ([`Part::track`]) are rendered by [`Timeline::render_next`], a
@@ -105,6 +108,7 @@ const PEAK_BLOCK: usize = 4096;
 pub struct Timeline {
     sample_rate: u32,
     limited: bool,
+    stereo: Option<Stereo>,
     parts: Vec<Placed>,
     /// The sounds to render, those of its parts and of a timeline it was
     /// made from ([`Timeline::sharing`]).
@@ -128,16 +132,36 @@ struct Placed {
     source: Source,
     at: u64,
     gain: f64,
+    pan: f64,
+    /// The left and the right one, `gain` counted in, in stereo.
+    sides: Option<[Side; 2]>,
 }
 
 impl Placed {
+    /// Sets its sides for `stereo`, none for mono.
+    fn place(&mut self, stereo: Option<Stereo>) {
+        self.sides = stereo.map(|stereo| {
+            let sides = stereo.sides(self.pan, self.source.sample_rate());
+            sides.map(|side| Side {
+                gain: side.gain * self.gain,
+                ..side
+            })
+        });
+    }
+
+    /// How many samples after `at` its later side starts.
+    fn delay(&self) -> u64 {
+        self.sides
+            .map_or(0, |[left, right]| left.delay.max(right.delay))
+    }
+
     /// [`Planned::soonest`], in the timeline's samples.
     fn soonest(&self, from: u64, wanted: impl Fn(&Slot) -> bool) -> Option<(u64, &Slot)> {
         let Source::Plan(planned) = &self.source else {
             return None;
         };
         planned
-            .soonest(from.saturating_sub(self.at), wanted)
+            .soonest(from.saturating_sub(self.at + self.delay()), wanted)
             .map(|(at, slot)| (self.at + at, slot))
     }
 
@@ -145,7 +169,7 @@ impl Placed {
     fn end(&self) -> u64 {
         match self.source.samples() {
             0 => 0,
-            samples => self.at + samples,
+            samples => self.at + samples + self.delay(),
         }
     }
 
@@ -165,13 +189,15 @@ impl Timeline {
         Ok(Timeline {
             sample_rate,
             limited: true,
+            stereo: None,
             parts: Vec::new(),
             sounds: HashMap::new(),
             levels: Arc::default(),
         })
     }
 
-    /// Without parts, at the rate of `other` and limited or not as it is;
+    /// Without parts, at the rate of `other`, limited or not and in stereo or not
+    /// as it is;
     /// tracks added to it take the sounds they have in common with those of
     /// `other` from there, rendered or not. For what is built anew with
     /// little changed: a track muted or at another gain, another range of
@@ -187,6 +213,7 @@ impl Timeline {
         Timeline {
             sample_rate: other.sample_rate,
             limited: other.limited,
+            stereo: other.stereo,
             parts: Vec::new(),
             sounds,
             levels: other.levels.clone(),
@@ -202,17 +229,47 @@ impl Timeline {
         }
     }
 
+    /// In stereo, its parts where their [`Part::pan`] puts them. A
+    /// [`Mixer::fill`] then gives a left and a right sample in turns; lengths
+    /// and places in the piece stay in samples of one side. A part is as loud
+    /// as in mono, wherever it is, by [`Timeline::estimate`] and
+    /// [`Timeline::measure`], which add the power of both sides: one in the
+    /// middle is 3 dB lower on each side than its mono samples. One gain holds
+    /// the peaks of both sides. Refused: [`Error::InvalidStereo`].
+    ///
+    /// ```
+    /// use chiff::{Part, Stereo, Timeline};
+    ///
+    /// let mut timeline = Timeline::new(48_000)?.stereo(Stereo::default())?;
+    /// timeline.add(Part::audio([0.5; 480], 48_000)?.pan(-0.5))?;
+    /// let mut block = [0.0; 2 * 480];
+    /// assert_eq!(timeline.mixer().fill(&mut block), 2 * 480);
+    /// let (left, right) = (block[400], block[401]);
+    /// assert!(left > right);
+    /// # Ok::<(), chiff::Error>(())
+    /// ```
+    pub fn stereo(mut self, stereo: Stereo) -> Result<Timeline, Error> {
+        stereo.check()?;
+        self.stereo = Some(stereo);
+        for part in &mut self.parts {
+            part.place(self.stereo);
+        }
+        Ok(self)
+    }
+
     /// Adds `part`; parts are summed in the order they were added. Refused,
     /// `at` the parts added before it: a part at another sample rate
     /// ([`Error::InvalidSampleRate`], the part's), one starting before 0
-    /// ([`Error::InvalidStart`]), and a gain not finite or above 48 dB
-    /// ([`Error::InvalidGain`]).
+    /// ([`Error::InvalidStart`]), a gain not finite or above 48 dB
+    /// ([`Error::InvalidGain`]), and a pan not in −1..=1
+    /// ([`Error::InvalidPan`]).
     pub fn add(&mut self, part: Part) -> Result<(), Error> {
         let at = self.parts.len();
         let Part {
             mut source,
             start,
             gain_db,
+            pan,
         } = part;
         if source.sample_rate() != self.sample_rate {
             return Err(Error::InvalidSampleRate(source.sample_rate()));
@@ -221,14 +278,19 @@ impl Timeline {
             return Err(Error::InvalidStart { start, at });
         }
         check_gain(gain_db, Some(at))?;
+        check_pan(pan, at)?;
         if let Source::Plan(planned) = &mut source {
             self.share(planned);
         }
-        self.parts.push(Placed {
+        let mut placed = Placed {
             source,
             at: self.sample_at(start),
             gain: from_db(gain_db),
-        });
+            pan,
+            sides: None,
+        };
+        placed.place(self.stereo);
+        self.parts.push(placed);
         Ok(())
     }
 
@@ -311,9 +373,9 @@ impl Timeline {
         if readable(&self.parts, self.cell(), 0) < self.samples() {
             return None;
         }
-        let mut meter = Meter::new(self.sample_rate);
+        let mut meter = Meter::new(self.sample_rate, self.channels());
         let mut mixer = self.mixer();
-        let mut block = vec![0.0; self.sample_rate as usize];
+        let mut block = vec![0.0; self.sample_rate as usize * self.channels()];
         loop {
             let count = mixer.fill(&mut block);
             if count == 0 {
@@ -328,6 +390,16 @@ impl Timeline {
     /// Samples in a cell of its limiter, none where it has none.
     fn cell(&self) -> Option<u64> {
         self.limited.then(|| limiter_cell(self.sample_rate) as u64)
+    }
+
+    /// 1, or 2 in stereo ([`Timeline::stereo`]).
+    pub fn channels(&self) -> usize {
+        1 + usize::from(self.stereo.is_some())
+    }
+
+    /// How many samples the latest side of a part is late.
+    fn delay(&self) -> u64 {
+        self.parts.iter().map(Placed::delay).max().unwrap_or(0)
     }
 
     /// Its rate, that of its parts.

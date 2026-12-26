@@ -19,6 +19,7 @@ pub struct Part {
     pub(super) source: Source,
     pub(super) start: Micros,
     pub(super) gain_db: f64,
+    pub(super) pan: f64,
 }
 
 impl Part {
@@ -59,6 +60,7 @@ impl Part {
             source,
             start: Micros(0),
             gain_db: 0.0,
+            pan: 0.0,
         }
     }
 
@@ -71,6 +73,13 @@ impl Part {
     /// Louder by `gain_db`, at most 48; 0 by default.
     pub fn gain_db(self, gain_db: f64) -> Part {
         Part { gain_db, ..self }
+    }
+
+    /// From −1, wholly to the left, over 0, the middle and the default, to 1,
+    /// wholly to the right; how far that is a [`crate::Stereo`] says. Heard
+    /// on a timeline in stereo alone ([`crate::Timeline::stereo`]).
+    pub fn pan(self, pan: f64) -> Part {
+        Part { pan, ..self }
     }
 
     /// Where it starts ([`Part::at`]).

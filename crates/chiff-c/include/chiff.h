@@ -20,7 +20,8 @@ extern "C" {
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
  * (the voice is still being tuned), 21, the key's, 22 to 32, level 2's
  * (sessions, tracks and timelines), 33, the emphasis's, 34, the tune's,
- * and 35, MIDI's; their numbers are reserved, but what they refuse may change
+ * 35, MIDI's, 36, a hand's, and 37 and 38, a pan's and stereo's; their
+ * numbers are reserved, but what they refuse may change
  * in any release.
  */
 #define CHIFF_OK 0
@@ -91,6 +92,10 @@ extern "C" {
 /* A hand that cannot be written for a track: on another instrument, in bars
  * out of order, over a lower hand. */
 #define CHIFF_ERROR_INVALID_HAND 36
+/* A pan not in -1 to 1. */
+#define CHIFF_ERROR_INVALID_PAN 37
+/* A stereo's level not in 0 to 48 dB, or its delay not in 0 to 10 ms. */
+#define CHIFF_ERROR_INVALID_STEREO 38
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -254,8 +259,21 @@ int chiff_timeline_new(uint32_t sample_rate, bool unlimited,
                        ChiffTimeline **out);
 
 /*
+ * Puts the timeline in stereo: a part panned wholly to one side
+ * (chiff_timeline_add_track, chiff_timeline_add_audio) is quieter by
+ * level_db (0 to 48) and later by delay (microseconds, 0 to 10000) on the
+ * other, and one between by less. chiff's own choice is 8.0 and 400; a delay
+ * of 0 keeps the colour of the sound where both sides are added into one
+ * again. A mixer made from then on gives a left and a right sample in turns;
+ * lengths and places in the piece stay in samples of one side. On failure
+ * the timeline is as it was.
+ */
+int chiff_timeline_stereo(ChiffTimeline *timeline, double level_db,
+                          int64_t delay);
+
+/*
  * Makes an empty timeline into out, at the rate of other and unlimited or
- * not as it is: tracks added to it take the sounds they have in common
+ * not, in stereo or not, as it is: tracks added to it take the sounds they have in common
  * with those of other from there, rendered or not. For a piece built anew
  * with little changed: a track muted or at another gain, other bars. Pass
  * it to chiff_timeline_free once done. On failure out, where not NULL,
@@ -267,7 +285,8 @@ int chiff_timeline_sharing(const ChiffTimeline *other, ChiffTimeline **out);
  * Adds the track json describes (NUL-terminated UTF-8,
  * doc/c-interface.md, "Sessions and tracks"), its 0 at at
  * (microseconds, not below 0), louder by gain_db (at most 48), played in
- * rubato where not NULL. It is planned under session, at the timeline's
+ * rubato where not NULL. pan, heard in stereo alone, goes from -1, left,
+ * over 0, the middle, to 1, right. It is planned under session, at the timeline's
  * rate, and not rendered yet. On failure the timeline is as it was, and
  * *place, where not NULL, tells where the error lies in the track, its
  * track 0.
@@ -275,7 +294,7 @@ int chiff_timeline_sharing(const ChiffTimeline *other, ChiffTimeline **out);
 int chiff_timeline_add_track(ChiffTimeline *timeline,
                              const ChiffSession *session, const char *json,
                              const ChiffRubato *rubato, int64_t at,
-                             double gain_db, ChiffErrorPlace *place);
+                             double gain_db, double pan, ChiffErrorPlace *place);
 
 /*
  * Renders one sound of the added tracks: of those not rendered nor being
@@ -313,10 +332,10 @@ bool chiff_timeline_measure(const ChiffTimeline *timeline, double *loudest,
                             double *peak);
 
 /* Adds audio, at the timeline's rate, whole, from at (microseconds, not
- * below 0) on, louder by gain_db (at most 48). On failure the timeline is as
+ * below 0) on, louder by gain_db (at most 48), at pan as a track. On failure the timeline is as
  * it was. */
 int chiff_timeline_add_audio(ChiffTimeline *timeline, const ChiffAudio *audio,
-                             int64_t at, double gain_db);
+                             int64_t at, double gain_db, double pan);
 
 /* Samples from 0 to the end of what ends last; 0 for NULL. */
 uint64_t chiff_timeline_samples(const ChiffTimeline *timeline);
@@ -354,7 +373,9 @@ int chiff_mixer_new(const ChiffTimeline *timeline, ChiffMixer **out);
  * many were the piece's: past its end, and from a sound not rendered yet
  * on, buf is silence; the next fill goes on where the piece stopped. The
  * end is where position is chiff_mixer_samples. Only silence and 0
- * for a NULL mixer; 0 and nothing done for a NULL buf. Neither this nor
+ * for a NULL mixer; 0 and nothing done for a NULL buf. In stereo buf takes a
+ * left and a right sample in turns, the left first: len counts both, as does
+ * what is returned, and should be even. Neither this nor
  * chiff_mixer_seek allocates or locks, so an audio callback may call them.
  */
 size_t chiff_mixer_fill(ChiffMixer *mixer, float *buf, size_t len);
@@ -368,6 +389,9 @@ uint64_t chiff_mixer_position(const ChiffMixer *mixer);
 
 /* The timeline's samples when the mixer was made; 0 for NULL. */
 uint64_t chiff_mixer_samples(const ChiffMixer *mixer);
+
+/* 1, or 2 for a timeline in stereo; 0 for NULL. */
+uint32_t chiff_mixer_channels(const ChiffMixer *mixer);
 
 /* The timeline's sample rate; 0 for NULL. */
 uint32_t chiff_mixer_sample_rate(const ChiffMixer *mixer);

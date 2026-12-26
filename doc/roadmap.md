@@ -91,6 +91,21 @@ sounds with ids and mixed block by block on demand.
   start of a note is the same however long it is held, but for the voice, so
   a player could sound the first 0.6 s of each key from ahead and render on
   while it is held; measured on three keys of each instrument.
+- **A SoundFont**, for other users of chiff; not planned soon. An export, not a
+  port: a tool renders the notes of the piano, the harp, the guitar and the
+  harpsichord, which die away by themselves, into an SF2 file, about 40 MB for
+  a mono piano at every third key and 15 s a note (an estimate). The flute, the
+  clarinet and the organ would need loops, set by ear; the organ a file of its
+  own under CC BY-SA. A font leaves out what the planner does, slurs and the
+  variation of each note, and recorded fonts are the more real note by note, so
+  it would mostly be a way to try chiff; a demo page that plays a MIDI file
+  shows more.
+- **Each part apart, in one time and under one peak limit**: a mixer giving
+  every track as a channel of its own, for engines that place sounds all around
+  the listener and for callers that mix by themselves.
+  [Stereo](timeline.md#stereo) is there. Sound from all around stays with such
+  engines (those of Apple, Android, browsers and games): telling front from back
+  takes filters measured on heads, and the head followed.
 - **Credits in code**: `chiff::credits()`, the data files' headers
   collected by `build.rs`, with a test checking `CREDITS.md` against
   them.

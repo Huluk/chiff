@@ -85,6 +85,10 @@ codes! {
     /// A hand that cannot be written for a track: on another instrument, in
     /// bars out of order, over a lower hand.
     CHIFF_ERROR_INVALID_HAND = 36,
+    /// A track's or audio's `pan` not in -1..=1.
+    CHIFF_ERROR_INVALID_PAN = 37,
+    /// A stereo's level not in 0 to 48 dB, or its delay not in 0 to 10 ms.
+    CHIFF_ERROR_INVALID_STEREO = 38,
 }
 
 /// Where a planning error lies: its track, and its event (its index in the
@@ -226,6 +230,8 @@ fn code_of(error: &Error) -> i32 {
         Error::InvalidTempoFactor { .. } => CHIFF_ERROR_INVALID_TEMPO_FACTOR,
         Error::InvalidAudio { .. } => CHIFF_ERROR_INVALID_AUDIO,
         Error::InvalidEmphasis { .. } => CHIFF_ERROR_INVALID_EMPHASIS,
+        Error::InvalidPan { .. } => CHIFF_ERROR_INVALID_PAN,
+        Error::InvalidStereo { .. } => CHIFF_ERROR_INVALID_STEREO,
         _ => CHIFF_ERROR_OTHER,
     }
 }

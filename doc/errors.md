@@ -299,15 +299,17 @@ In the C interface: `CHIFF_ERROR_INVALID_A4` (22) to
 
 ## Errors of the timeline
 
-In the C interface `CHIFF_ERROR_INVALID_AUDIO` (32) and the codes of the
-others.
+In the C interface `CHIFF_ERROR_INVALID_AUDIO` (32), `CHIFF_ERROR_INVALID_PAN`
+(37), `CHIFF_ERROR_INVALID_STEREO` (38) and the codes of the others.
 
 - `InvalidAudio { at }`: from `Part::audio`, the sample at `at` is NaN or
   an infinity.
 - From `Timeline::add`, `at` the number of parts added before:
   `InvalidSampleRate` ([above](#invalidsamplerate)), `InvalidStart` for a
   part starting before 0, `InvalidGain` for a gain not finite or above
-  48 dB.
+  48 dB, `InvalidPan { pan, at }` for a pan not in −1..=1.
+- `InvalidStereo { level_db, delay }`: from `Timeline::stereo`, a level not in
+  0 to 48 dB or a delay not in 0 to 10 ms.
 
 ## Errors of a tune
 

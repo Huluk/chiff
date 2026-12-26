@@ -32,8 +32,22 @@ final class ChiffAudio {
   }
 }
 
+/// How a [ChiffTimeline] sounds in stereo: a part panned wholly to one side is
+/// quieter by [levelDb], from 0 to 48, and later by [delay], from 0 to 10 ms,
+/// on the other, and one between by less. A [delay] of 0 keeps the sound's
+/// colour where both sides are added into one again.
+final class ChiffStereo {
+  final double levelDb;
+  final Duration delay;
+
+  const ChiffStereo({
+    this.levelDb = 8,
+    this.delay = const Duration(microseconds: 400),
+  });
+}
+
 /// A piece: tracks and finished audio on one time axis from 0, at one
-/// sample rate, mono, as chiff's `Timeline`. Its tracks are rendered by
+/// sample rate, mono unless asked for in stereo, as chiff's `Timeline`. Its tracks are rendered by
 /// [render], and a [ChiffMixer] ([mixer]) can read it meanwhile, once it
 /// is [ready]. Free it by [dispose]; its mixers stay.
 ///
@@ -52,14 +66,30 @@ final class ChiffTimeline {
   Rendering? _rendering;
 
   /// Empty, at [sampleRate] Hz. Where its sum goes above 0.89 (−1 dBFS) it
-  /// is held there, unless [unlimited]. Throws a [ChiffException] for a
-  /// rate chiff does not render at.
-  factory ChiffTimeline(int sampleRate, {bool unlimited = false}) {
+  /// is held there, unless [unlimited]. Mono, or in [stereo] if given: its
+  /// mixers then give a left and a right sample in turns. Throws a
+  /// [ChiffException] for a rate chiff does not render at, or a [stereo] it
+  /// refuses.
+  factory ChiffTimeline(
+    int sampleRate, {
+    bool unlimited = false,
+    ChiffStereo? stereo,
+  }) {
     RangeError.checkValueInInterval(sampleRate, 0, 0xFFFFFFFF, 'sampleRate');
-    return ChiffTimeline._(newTimeline(sampleRate, unlimited: unlimited));
+    final handle = newTimeline(sampleRate, unlimited: unlimited);
+    if (stereo != null) {
+      try {
+        setStereo(handle, stereo.levelDb, stereo.delay.inMicroseconds);
+      } catch (_) {
+        freeTimeline(handle);
+        rethrow;
+      }
+    }
+    return ChiffTimeline._(handle);
   }
 
-  /// Empty, at the rate of [other] and unlimited or not as it is: tracks
+  /// Empty, at the rate of [other], unlimited or not and in stereo or
+  /// not as it is: tracks
   /// added take the sounds they have in common with those of [other] from
   /// there, rendered or not. For a piece built anew with little changed: a
   /// track muted or at another gain, other bars. [other] may be disposed
@@ -93,7 +123,8 @@ final class ChiffTimeline {
 
   /// Adds [track], JSON in the shape of chiff's C interface
   /// (`doc/c-interface.md`, "Sessions and tracks"), planned under [session] and not rendered yet, its 0 at [at], louder by [gainDb],
-  /// played in [rubato] if given. [session] and [rubato] may be disposed
+  /// played in [rubato] if given. [pan], heard in stereo alone, goes from
+  /// −1, left, over 0, the middle, to 1, right. [session] and [rubato] may be disposed
   /// after. Throws a [ChiffException] if chiff
   /// refuses it, its [ChiffException.track] 0 for an error in the track;
   /// the timeline is then as it was. Nothing may be added while [render],
@@ -104,6 +135,7 @@ final class ChiffTimeline {
     ChiffRubato? rubato,
     Duration at = Duration.zero,
     double gainDb = 0,
+    double pan = 0,
   }) => addTrackTo(
     _unused,
     handleOfSession(session),
@@ -111,16 +143,19 @@ final class ChiffTimeline {
     rubato == null ? null : handleOfRubato(rubato),
     at.inMicroseconds,
     gainDb,
+    pan,
   );
 
-  /// Adds [audio], whole, from [at] on, louder by [gainDb]. It may be
+  /// Adds [audio], whole, from [at] on, louder by [gainDb], at [pan] as
+  /// [addTrack]. It may be
   /// disposed after. Throws a [ChiffException] if chiff refuses it, and a
   /// [StateError] as [addTrack].
   void addAudio(
     ChiffAudio audio, {
     Duration at = Duration.zero,
     double gainDb = 0,
-  }) => addAudioTo(_unused, audio._live, at.inMicroseconds, gainDb);
+    double pan = 0,
+  }) => addAudioTo(_unused, audio._live, at.inMicroseconds, gainDb, pan);
 
   /// Renders the tracks in [workers] other isolates: what is needed first
   /// when playing from sample [from] on, then what sounds only before it.
@@ -244,6 +279,9 @@ final class ChiffMixer {
   /// on, [out] is silence, and the next fill goes on where the piece
   /// stopped. The end is where [position] is [samples]. The isolate waits
   /// meanwhile, so fill a long stretch in blocks.
+  ///
+  /// In stereo [out] takes a left and a right sample in turns: both count,
+  /// and its length should be even.
   int fill(Float32List out) => fillFrom(_live, out);
 
   /// Goes to [sample], not below 0.
@@ -259,6 +297,9 @@ final class ChiffMixer {
   int get samples => mixerSamplesOf(_live);
 
   int get sampleRate => sampleRateOf(_live);
+
+  /// 1, or 2 for a timeline in stereo.
+  int get channels => channelsOf(_live);
 
   /// Frees the mixer.
   void dispose() {

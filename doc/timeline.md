@@ -8,7 +8,8 @@ time axis, rendered while it plays and mixed block by block. Three types:
 - `Part`: one thing that sounds. `Part::track(session, track)` is a
   performer's track, planned at once and rendered by the timeline.
   `Part::audio(samples, rate)` is finished audio, wherever it is from.
-  `at` sets its start (µs, 0 by default), `gain_db` its gain.
+  `at` sets its start (µs, 0 by default), `gain_db` its gain, `pan` its
+  place in [stereo](#stereo).
 - `Timeline`: the piece, its parts at one sample rate.
 - `Mixer`: a play head on it: `fill` writes the next samples into the
   caller's buffer, `seek` goes elsewhere.
@@ -34,9 +35,9 @@ let count = mixer.fill(&mut block);
 The rustdoc of `Timeline` holds a whole example, run by `cargo test`;
 `crates/chiff/examples/piece.rs` renders a short piece and writes it as a
 WAV:
-`cargo run --release -p chiff --example piece -- OUT.wav [BPM]`.
+`cargo run --release -p chiff --example piece -- OUT.wav [BPM [stereo]]`.
 
-What comes out is mono f32 samples, full scale at ±1, at the timeline's
+What comes out is mono f32 samples, or [stereo](#stereo) where asked for, full scale at ±1, at the timeline's
 rate: for an audio output as they are, or for a file in a format of the
 caller's. chiff reads and writes no files.
 
@@ -113,6 +114,45 @@ reached over 5 cells and left over 200; where pulls overlap, the deepest
 wins. Everywhere else the samples are the sum's, bit for bit.
 `Timeline::unlimited` gives the plain sum, which may go above full scale.
 
+## Stereo
+
+Mono by default. `Timeline::stereo(Stereo::default())` puts a timeline in
+stereo, and `Part::pan` a part from −1, wholly to the left, over 0, the middle,
+to 1, wholly to the right:
+
+```rust
+let mut timeline = Timeline::new(48_000)?.stereo(Stereo::default())?;
+timeline.add(Part::track(&session, &flute)?.pan(-0.4))?;
+timeline.add(Part::track(&session, &guitar)?.pan(0.4))?;
+```
+
+- On the far side a part is quieter by `Stereo::level_db` and later by
+  `Stereo::delay`, both times how far it is panned; in the middle both sides
+  are alike. The defaults, 8 dB and 0.4 ms, are worked out for a pair of
+  microphones as concerts are recorded with (ORTF: two cardioids 17 cm apart,
+  110° between them) and a source at the edge of what it covers, 48° off the
+  middle. There is no filter for the shadow of the head: over speakers the
+  listener's own head makes it.
+- **Added into one again**, by a phone or a single speaker, a part off the
+  middle changes colour by its delay: one wholly to a side comes out 4 dB
+  weaker around 1.25 kHz and its odd multiples and 3 dB stronger between them,
+  by the defaults. A `delay` of 0 avoids that.
+- `Mixer::fill` gives a left and a right sample in turns, and counts both.
+  `Mixer::channels` is then 2. All else counts samples of one side:
+  `samples`, `held`, `position`, `seek`, `ready`. The delay is in whole
+  samples, and adds to `samples` at the end.
+- A part has as much power as in mono, wherever it is, so `estimate` and
+  `measure` give the same but where several parts play the same sound. Each
+  side of a part in the middle is thus 3 dB below its mono samples: where a
+  player gives mono to both speakers unchanged, stereo sounds 3 dB quieter.
+- The peak limit holds both sides by one gain, so that nothing moves when it
+  sets in.
+- Finished audio is mono too, and panned as a track.
+
+Sound from all around needs each part apart, for an engine that filters it by
+its direction: a timeline for each part gives that now, but each holds its own
+peaks ([roadmap](roadmap.md#later-versions)).
+
 ## The peak
 
 `Timeline::peak` gives the largest absolute sample of the whole piece as a
@@ -149,5 +189,5 @@ gain that follows.
 
 ## Not here
 
-Stereo, live faders, a store of rendered sounds, effects and tempo are left to the
+Sound from all around, live faders, a store of rendered sounds, effects and tempo are left to the
 caller.
