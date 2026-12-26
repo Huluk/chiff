@@ -6,13 +6,13 @@ use std::f64::consts::LN_2;
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Metre {
-    pub beats: u8,
+    pub beats: u32,
     /// Which part of a whole note each beat is.
-    pub unit: u8,
+    pub unit: u32,
 }
 
 impl Metre {
-    pub fn new(beats: u8, unit: u8) -> Metre {
+    pub fn new(beats: u32, unit: u32) -> Metre {
         Metre { beats, unit }
     }
 
@@ -95,6 +95,17 @@ impl Grid {
     /// Ticks of a beat of the first metre.
     pub(crate) fn beat(&self) -> i64 {
         self.sections[0].beat()
+    }
+
+    /// Ticks of a full bar of the first metre.
+    pub(crate) fn bar(&self) -> i64 {
+        self.sections[0].bar()
+    }
+
+    /// Whether a bar line is at `tick`, no caesura between them.
+    pub(crate) fn is_bar_line(&self, tick: i64) -> bool {
+        let at = self.caesuras.in_bars(tick);
+        self.caesuras.tick(at) == tick && self.section(at).place(at) == 0
     }
 
     pub(crate) fn beat_at(&self, tick: i64) -> i64 {

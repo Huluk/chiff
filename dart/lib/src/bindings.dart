@@ -231,7 +231,7 @@ external void chiff_mixer_free(Pointer<NativeMixer> mixer);
     Pointer<ChiffErrorPlace>,
   )
 >()
-external int chiff_score_left_hand(
+external int chiff_arrange_left_hand(
   Pointer<Utf8> json,
   Pointer<Utf8> leftHand,
   Pointer<Pointer<Utf8>> out,
@@ -246,7 +246,7 @@ external int chiff_score_left_hand(
     Pointer<ChiffErrorPlace>,
   )
 >()
-external int chiff_score_right_hand(
+external int chiff_arrange_right_hand(
   Pointer<Utf8> json,
   Pointer<Utf8> rightHand,
   Pointer<Pointer<Utf8>> out,
@@ -254,10 +254,16 @@ external int chiff_score_right_hand(
 );
 
 @Native<Int Function(Pointer<Utf8>, Pointer<Pointer<Utf8>>)>()
-external int chiff_score_chords(Pointer<Utf8> tune, Pointer<Pointer<Utf8>> out);
+external int chiff_arrange_chords(
+  Pointer<Utf8> tune,
+  Pointer<Pointer<Utf8>> out,
+);
+
+@Native<Int Function(Pointer<Utf8>, Pointer<Int64>)>()
+external int chiff_arrange_downbeat(Pointer<Utf8> tune, Pointer<Int64> out);
 
 @Native<Void Function(Pointer<Utf8>)>()
-external void chiff_score_free(Pointer<Utf8> notes);
+external void chiff_arrange_free(Pointer<Utf8> notes);
 
 @Native<
   Int Function(Pointer<Uint8>, Size, Pointer<Utf8>, Pointer<Pointer<Utf8>>)

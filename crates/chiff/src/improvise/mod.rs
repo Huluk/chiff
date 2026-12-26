@@ -1,6 +1,6 @@
 //! What a player adds unasked to how a track is played: an expression and a
 //! rubato. Notes of its own, a left hand under a melody and ornaments, are
-//! written by the package `chiff-score`, to add before them.
+//! written by the package `chiff-arrange`, to add before them.
 //!
 //! Each step takes a track and gives one back, or what to change about it, to
 //! look at or edit before it is planned. They are independent, but where

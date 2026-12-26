@@ -1,7 +1,7 @@
-# chiff-score
+# chiff-arrange
 
 Writes notes for [`chiff`](https://crates.io/crates/chiff) to play. chiff
-plays the notes it is given; this package makes up the score:
+plays the notes it is given; this package arranges a tune:
 
 - a left hand under a melody, in one of six figures, in the key and the chords
   the caller gives or in those it guesses from the melody
@@ -15,11 +15,11 @@ plays the notes it is given; this package makes up the score:
   ([ornaments](https://github.com/Huluk/chiff/blob/main/doc/planner.md#ornaments)).
 
 ```sh
-cargo add chiff chiff-score
+cargo add chiff chiff-arrange
 ```
 
 ```rust
-use chiff_score::{
+use chiff_arrange::{
     Chord, ChordKind, Figure, Harmony, Key, Mode, OrnamentStyle, left_hand, ornaments,
 };
 
@@ -43,7 +43,7 @@ before `left_hand`.
 
 It depends on `chiff`, never the other way round. Through C and Dart its
 hands and its chords are part of chiff's library
-([the score](https://github.com/Huluk/chiff/blob/main/doc/c-interface.md#the-score)).
+([the arrangement](https://github.com/Huluk/chiff/blob/main/doc/c-interface.md#the-arrangement)).
 
 ## Licence
 

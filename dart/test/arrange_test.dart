@@ -49,7 +49,7 @@ void main() {
   };
 
   test('writes the chords given', () {
-    final events = scoreLeftHand(melody(), given);
+    final events = arrangeLeftHand(melody(), given);
     final notes = [for (final event in events) event['note']! as Map];
     expect(
       [
@@ -78,7 +78,7 @@ void main() {
       },
       'events': [
         ...song['events']! as List<Object?>,
-        ...scoreLeftHand(song, bars),
+        ...arrangeLeftHand(song, bars),
       ],
     };
     expect(
@@ -105,9 +105,9 @@ void main() {
 
     final right = {...given, 'amount': 0.9}..remove('figure');
     final song = melody();
-    final added = scoreRightHand(song, right);
+    final added = arrangeRightHand(song, right);
     expect(added, isNotEmpty);
-    expect(scoreRightHand(song, {...right, 'amount': 0}), isEmpty);
+    expect(arrangeRightHand(song, {...right, 'amount': 0}), isEmpty);
     expect(added.map((event) => (event['note']! as Map)['hand']).toSet(), {
       'upper',
     });
@@ -122,20 +122,20 @@ void main() {
         ...asked,
         'left_hand': {'improvised': given},
       }),
-      sounds(played(add(fuller, scoreLeftHand(fuller, given)))),
+      sounds(played(add(fuller, arrangeLeftHand(fuller, given)))),
     );
   });
 
   test('writes no right hand for a harp, nor one it cannot read', () {
     expect(
-      scoreRightHand(melody(instrument: 'harp'), {
+      arrangeRightHand(melody(instrument: 'harp'), {
         'bars': [0, 4000000],
         'beats': 4,
       }),
       isEmpty,
     );
     expect(
-      () => scoreRightHand(melody(), bars),
+      () => arrangeRightHand(melody(), bars),
       throwsA(
         isA<ChiffException>().having(
           (e) => e.error,
@@ -147,7 +147,7 @@ void main() {
   });
 
   test('writes nothing for a flute', () {
-    expect(scoreLeftHand(melody(instrument: 'flute'), given), isEmpty);
+    expect(arrangeLeftHand(melody(instrument: 'flute'), given), isEmpty);
   });
 
   test('finds chords for a tune', () {
@@ -162,15 +162,15 @@ void main() {
           {'key': key, 'start': i * 480, 'length': 480},
       ],
     };
-    final chords = scoreChords(tune);
+    final chords = findChords(tune);
     expect(
       [for (final (tick, chord) in chords) (tick, chord['root'])],
       [(0, 7), (1920, 0), (3840, 5), (5760, 7)],
     );
     expect(chords.map((chord) => chord.$2['kind']).toSet(), {'major'});
-    expect(scoreChords({...tune, 'notes': <Object?>[]}), isEmpty);
+    expect(findChords({...tune, 'notes': <Object?>[]}), isEmpty);
     expect(
-      () => scoreChords({...tune, 'key': 'G'}),
+      () => findChords({...tune, 'key': 'G'}),
       throwsA(
         isA<ChiffException>().having(
           (e) => e.error,
@@ -179,11 +179,43 @@ void main() {
         ),
       ),
     );
+    expect(
+      () => findChords({...tune, 'end': 480}),
+      throwsA(
+        isA<ChiffException>().having(
+          (e) => e.error,
+          'error',
+          ChiffError.invalidTune,
+        ),
+      ),
+    );
+  });
+
+  test('finds the downbeat of a tune', () {
+    var start = 0;
+    final notes = <Object?>[];
+    for (final (key, length) in [
+      ...[(55, 480), (60, 960), (64, 480), (67, 480), (60, 1920)],
+    ]) {
+      notes.add({'key': key, 'start': start, 'length': length});
+      start += length;
+    }
+    expect(findDownbeat({'quarter': 480, 'notes': notes}), 480);
+    expect(
+      () => findDownbeat({'quarter': 5, 'notes': notes}),
+      throwsA(
+        isA<ChiffException>().having(
+          (e) => e.error,
+          'error',
+          ChiffError.invalidTune,
+        ),
+      ),
+    );
   });
 
   test('names what it cannot read', () {
     expect(
-      () => scoreLeftHand(melody(key: 300), bars),
+      () => arrangeLeftHand(melody(key: 300), bars),
       throwsA(
         isA<ChiffException>()
             .having((e) => e.error, 'error', ChiffError.invalidKey)
@@ -191,7 +223,7 @@ void main() {
       ),
     );
     expect(
-      () => scoreLeftHand(melody(), {...bars, 'key': 'C'}),
+      () => arrangeLeftHand(melody(), {...bars, 'key': 'C'}),
       throwsA(
         isA<ChiffException>().having(
           (e) => e.error,

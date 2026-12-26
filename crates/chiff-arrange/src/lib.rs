@@ -1,5 +1,5 @@
 //! Writes notes for [`chiff`] to play: chiff plays the notes it is given,
-//! this package makes up the score.
+//! this package arranges a tune.
 //!
 //! It writes a left hand under a melody ([`left_hand()`]), in the key and the
 //! chords the caller knows ([`Harmony`]) or in those it guesses, notes under
@@ -9,7 +9,7 @@
 //! ```
 //! use chiff::{improvise, play_ornaments};
 //! use chiff::{Event, Harpsichord, Instrument, Micros, Pitch, Style, Track, TrackNote};
-//! use chiff_score::{
+//! use chiff_arrange::{
 //!     Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, OrnamentStyle, left_hand, ornaments,
 //! };
 //!
@@ -36,7 +36,7 @@
 //! ```
 //!
 //! [`chords()`] finds chords to accompany a [`Tune`] read from a score, in a
-//! key the caller knows.
+//! key the caller knows, and [`downbeat()`] its first bar line.
 //!
 //! The right hand comes before the left, the left before what [`chiff::improvise`] adds, the ornaments
 //! are played after its expression. The same track gives the same notes every
@@ -45,18 +45,22 @@
 mod bars;
 mod bass;
 mod chords;
+mod downbeat;
 mod harmony;
 mod left_hand;
 mod metre;
 mod ornaments;
 mod random;
 mod right_hand;
+mod tune;
 mod voices;
 
 pub use bars::Bars;
-pub use chords::{Chant, Tune, TuneNote, chords};
+pub use chords::chords;
+pub use downbeat::downbeat;
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
 pub use left_hand::{Figure, left_hand};
 pub use metre::Metre;
 pub use ornaments::{OrnamentStyle, ornaments};
 pub use right_hand::right_hand;
+pub use tune::{Chant, Tune, TuneError, TuneNote};

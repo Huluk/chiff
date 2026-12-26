@@ -20,7 +20,7 @@ void main() {
     final sections = File('LICENSE').readAsStringSync().split('-' * 80);
     for (final (crate, source) in [
       ('chiff', 'VocalSet'),
-      ('chiff-score', 'OpenScore'),
+      ('chiff-arrange', 'OpenScore'),
     ]) {
       expect(
         sections.map((section) => section.trim()),

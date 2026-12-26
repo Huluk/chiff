@@ -165,8 +165,8 @@ pub fn render(
 
 /// The notes of a left hand written under the melody of `track`, as events
 /// to add to one.
-#[wasm_bindgen(js_name = scoreLeftHand, unchecked_return_type = "object[]")]
-pub fn score_left_hand(
+#[wasm_bindgen(js_name = arrangeLeftHand, unchecked_return_type = "object[]")]
+pub fn arrange_left_hand(
     #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
     #[wasm_bindgen(js_name = leftHand, unchecked_param_type = "Json")] left_hand: &JsValue,
 ) -> Result<JsValue, JsValue> {
@@ -176,8 +176,8 @@ pub fn score_left_hand(
 
 /// Notes under the melody of `track` for the hand that plays it, as events to
 /// add to it.
-#[wasm_bindgen(js_name = scoreRightHand, unchecked_return_type = "object[]")]
-pub fn score_right_hand(
+#[wasm_bindgen(js_name = arrangeRightHand, unchecked_return_type = "object[]")]
+pub fn arrange_right_hand(
     #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
     #[wasm_bindgen(js_name = rightHand, unchecked_param_type = "Json")] right_hand: &JsValue,
 ) -> Result<JsValue, JsValue> {
@@ -186,11 +186,20 @@ pub fn score_right_hand(
 }
 
 /// Chords to accompany `tune` in its key, each with its tick.
-#[wasm_bindgen(js_name = scoreChords, unchecked_return_type = "[number, object][]")]
-pub fn score_chords(
+#[wasm_bindgen(js_name = findChords, unchecked_return_type = "[number, object][]")]
+pub fn find_chords(
     #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
 ) -> Result<JsValue, JsValue> {
     JSON::parse(&chiff_json::chords_json(&text(tune)?).map_err(refused)?)
+}
+
+/// The tick of the first bar line of `tune`.
+#[wasm_bindgen(js_name = findDownbeat)]
+pub fn find_downbeat(
+    #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
+) -> Result<f64, JsValue> {
+    let downbeat = chiff_json::downbeat(&text(tune)?).map_err(refused)?;
+    Ok(downbeat as f64)
 }
 
 /// Reads a MIDI file: its bars and its parts, each with the track to play,

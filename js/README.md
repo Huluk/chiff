@@ -67,7 +67,7 @@ const { samples, held } = render(
 ```
 
 `render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
-`scoreLeftHand`, `scoreRightHand`, `scoreChords` and `readMidi`
+`arrangeLeftHand`, `arrangeRightHand`, `findChords`, `findDownbeat` and `readMidi`
 ([MIDI files](../doc/c-interface.md#midi-files)) are the Rust API's;
 `wasm/chiff.d.ts` describes them once built. They block until done, so call them in a worker where it matters. Each
 object holds memory of the module until `free()`, `using` or the garbage
@@ -95,4 +95,4 @@ MIT; what a page that ships the module must credit, and what changes with the
 organ, is in [chiff-wasm's README](../crates/chiff-wasm/README.md#licence),
 beside the credits of the values fitted to recordings
 ([chiff](../CREDITS.md)) and scores
-([chiff-score](../crates/chiff-score/CREDITS.md)).
+([chiff-arrange](../crates/chiff-arrange/CREDITS.md)).

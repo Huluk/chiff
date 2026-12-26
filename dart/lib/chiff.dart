@@ -3,13 +3,14 @@
 /// module, which [loadChiff] loads first.
 library;
 
+export 'src/arrange.dart'
+    show arrangeLeftHand, arrangeRightHand, findChords, findDownbeat;
 export 'src/native.dart'
     if (dart.library.js_interop) 'src/web.dart'
     show loadChiff;
 export 'src/midi.dart' show ChiffMidi, ChiffMidiPart, readMidi;
 export 'src/render.dart' show render;
 export 'src/rubato.dart' show ChiffRubato;
-export 'src/score.dart' show scoreChords, scoreLeftHand, scoreRightHand;
 export 'src/session.dart' show ChiffSession;
 export 'src/timeline.dart' show ChiffAudio, ChiffMixer, ChiffTimeline;
 export 'src/types.dart'

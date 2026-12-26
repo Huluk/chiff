@@ -17,7 +17,7 @@ chiff-json = { path = "../chiff-json", version = "0.1.0" }
 chiff-organ = { path = "../chiff-organ", version = "0.1.0", optional = true }
 
 [dev-dependencies]
-chiff-score = { path = "../chiff-score", version = "0.1.0" }
+chiff-arrange = { path = "../chiff-arrange", version = "0.1.0" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [features]

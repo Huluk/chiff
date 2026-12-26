@@ -1,11 +1,11 @@
 //! A left hand to write under a track, notes to write for its right one and a
 //! tune to find chords for, read from JSON, in the shape
-//! doc/c-interface.md gives ("The score"), by the rules of the request.
+//! doc/c-interface.md gives ("The arrangement"), by the rules of the request.
 
 use chiff::{Micros, Track};
-use chiff_score::{
-    Bars, Chant, Chord, ChordKind, Figure, Harmony, Key, Metre, Mode, Tune, TuneNote, left_hand,
-    right_hand,
+use chiff_arrange::{
+    Bars, Chant, Chord, ChordKind, Figure, Harmony, Key, Metre, Mode, Tune, TuneError, TuneNote,
+    left_hand, right_hand,
 };
 use serde::de::{Deserializer, Error, Unexpected};
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use super::track::{amount, division};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct ScoredJson {
+pub(crate) struct ArrangedJson {
     bars: Vec<i64>,
     beats: u8,
     #[serde(default = "division")]
@@ -45,11 +45,12 @@ pub(crate) struct FullerJson {
     chords: Option<Vec<(i64, ChordJson)>>,
 }
 
-/// A tune and its key.
+/// A tune and its key, if known.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TuneJson {
-    key: KeyJson,
+    #[serde(default)]
+    key: Option<KeyJson>,
     notes: Vec<TuneNoteJson>,
     quarter: i64,
     #[serde(default)]
@@ -80,8 +81,8 @@ struct TuneNoteJson {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MetreJson {
-    beats: u8,
-    unit: u8,
+    beats: u32,
+    unit: u32,
 }
 
 #[derive(Deserialize)]
@@ -110,7 +111,7 @@ struct KeyJson {
     mode: ModeJson,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 enum ModeJson {
     Major,
@@ -175,7 +176,7 @@ pub(crate) fn parse_tune(json: &str) -> Result<TuneJson, serde_json::Error> {
 }
 
 /// Reads a left hand to write from its JSON.
-pub(crate) fn parse_scored(json: &str) -> Result<ScoredJson, serde_json::Error> {
+pub(crate) fn parse_left_hand(json: &str) -> Result<ArrangedJson, serde_json::Error> {
     serde_json::from_str(json)
 }
 
@@ -207,8 +208,21 @@ fn harmony(key: Option<KeyJson>, chords: Option<Vec<(i64, ChordJson)>>) -> Harmo
 
 impl TuneJson {
     /// Its chords, each with its start in ticks.
-    pub(crate) fn chords(self) -> Vec<(i64, ChordJson)> {
-        let key = Key::new(self.key.tonic, self.key.mode.into());
+    pub(crate) fn chords(self, key: Key) -> Result<Vec<(i64, ChordJson)>, TuneError> {
+        let chords = chiff_arrange::chords(&self.read(), key)?.into_iter();
+        Ok(chords.map(|(tick, chord)| (tick, chord.into())).collect())
+    }
+
+    pub(crate) fn key(&self) -> Option<Key> {
+        let key = self.key.as_ref()?;
+        Some(Key::new(key.tonic, key.mode.into()))
+    }
+
+    pub(crate) fn downbeat(self) -> Result<i64, TuneError> {
+        chiff_arrange::downbeat(&self.read())
+    }
+
+    fn read(self) -> Tune {
         let notes = self.notes.into_iter().map(|note| {
             let read = TuneNote::new(note.key, note.start, note.length);
             if note.phrase_end {
@@ -231,8 +245,7 @@ impl TuneJson {
             read.neumes = chant.neumes;
             read
         });
-        let chords = chiff_score::chords(&tune, key).into_iter();
-        chords.map(|(tick, chord)| (tick, chord.into())).collect()
+        tune
     }
 }
 
@@ -248,7 +261,7 @@ impl From<Chord> for ChordJson {
             ChordKind::Major => ChordKindJson::Major,
             ChordKind::Minor => ChordKindJson::Minor,
             ChordKind::Seventh => ChordKindJson::Seventh,
-            other => unreachable!("chiff-score finds no {other:?}"),
+            other => unreachable!("chiff-arrange finds no {other:?}"),
         };
         ChordJson {
             root: chord.root,
@@ -266,7 +279,7 @@ impl FullerJson {
     }
 }
 
-impl ScoredJson {
+impl ArrangedJson {
     /// Whether the melody is left out of the track it is played under.
     pub(crate) fn is_alone(&self) -> bool {
         self.alone

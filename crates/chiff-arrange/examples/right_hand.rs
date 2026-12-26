@@ -2,7 +2,7 @@
 //! tune alone and with notes made up under it, with an improvised expression
 //! and rubato, for listening.
 //!
-//! cargo run --release -p chiff-score --example right_hand -- DIR
+//! cargo run --release -p chiff-arrange --example right_hand -- DIR
 //!
 //! Writes MELODY-VERSION.wav (48 kHz, 32-bit float, mono) into DIR: `tune`,
 //! `fuller` (an amount of 0.5) and `fullest` (0.9), and prints the notes. The
@@ -13,7 +13,7 @@ use chiff::{
     Event, Instrument, Micros, NoteEnd, Part, Piano, Pitch, Session, Style, Timeline, Track,
     TrackNote, improvise,
 };
-use chiff_score::{Bars, Figure, Harmony, left_hand, right_hand};
+use chiff_arrange::{Bars, Figure, Harmony, left_hand, right_hand};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 

@@ -42,17 +42,18 @@ long sounds in an isolate of their own (`Isolate.run`).
   ([rubato](../doc/planner.md#rubato)); give it to every track that shares
   its beat. `at(time)` is when something written at `time` is played. How
   loud and how strongly notes are played is the track's `expression`.
-- `scoreLeftHand(track, leftHand)`: the notes of a left hand written under the
+- `arrangeLeftHand(track, leftHand)`: the notes of a left hand written under the
   melody of a track, as event maps to add to one
-  ([the score](../doc/c-interface.md#the-score)); `leftHand` holds the `bars`
+  ([the arrangement](../doc/c-interface.md#the-arrangement)); `leftHand` holds the `bars`
   and what is known of the `figure`, the `key` and the `chords`.
-- `scoreRightHand(track, rightHand)`: likewise notes under the melody for the
+- `arrangeRightHand(track, rightHand)`: likewise notes under the melody for the
   hand that plays it, on the piano, so that it sounds fuller; `rightHand` holds
   the `bars`, the `amount` and what is known of the `key` and the `chords`.
-  Add them to the track before `scoreLeftHand`.
-- `scoreChords(tune)`: chords to accompany a tune, each with its tick
+  Add them to the track before `arrangeLeftHand`.
+- `findChords(tune)`: chords to accompany a tune, each with its tick
   ([chords for a tune](../doc/c-interface.md#chords-for-a-tune)); `tune` holds
-  its `key`, its `notes` and its `metre`.
+  its `key`, its `notes` and its `metre`. `findDownbeat(tune)`: the tick of its
+  first bar line, if there is an upbeat to find.
 - `readMidi(bytes, instruments:)`: a MIDI file's `bars`, `metres` and `parts`,
   each with a `track` to change and to give to `addTrack`
   ([MIDI files](../doc/c-interface.md#midi-files)). It is null where chiff has
@@ -139,7 +140,7 @@ licence page.
 `LICENSE` holds the licences of every crate built into the library or the
 web's module (chiff's MIT, chiff-organ's CC BY-SA 4.0, the MIT texts of
 serde, wasm-bindgen and the others, and unicode-ident's Unicode-3.0) and the credits of the values fitted to
-recordings (`CREDITS.md` of the workspace, chiff-score and chiff-organ) in the
+recordings (`CREDITS.md` of the workspace, chiff-arrange and chiff-organ) in the
 format Flutter shows on an app's licence page. It also names the crates
 that only run while the library is built (serde's derive macro and its
 dependencies), whose notices copies need not carry. `dart tool/licenses.dart`

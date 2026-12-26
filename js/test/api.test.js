@@ -7,13 +7,14 @@ import {
   Rubato,
   Session,
   Timeline,
+  arrangeLeftHand,
+  arrangeRightHand,
+  findChords,
+  findDownbeat,
   hasOrgan,
   initSync,
-  render,
   readMidi,
-  scoreChords,
-  scoreLeftHand,
-  scoreRightHand,
+  render,
 } from "../wasm/chiff.js";
 
 const file = (path) => readFileSync(new URL(path, import.meta.url));
@@ -135,7 +136,7 @@ test("plays tracks in a rubato", () => {
 });
 
 test("writes a left hand that can be added to the track", () => {
-  const hand = scoreLeftHand(melody, { bars: [0, 2000000], beats: 4 });
+  const hand = arrangeLeftHand(melody, { bars: [0, 2000000], beats: 4 });
   assert.ok(hand.length > 0);
   const both = {
     ...melody,
@@ -148,8 +149,8 @@ test("writes a left hand that can be added to the track", () => {
 test("writes notes for the right hand of a piano", () => {
   const piano = { ...melody, instrument: { piano: {} } };
   const hand = { bars: [0, 2000000], beats: 4, amount: 1 };
-  assert.ok(scoreRightHand(piano, hand).length > 0);
-  assert.deepEqual(scoreRightHand(melody, hand), []);
+  assert.ok(arrangeRightHand(piano, hand).length > 0);
+  assert.deepEqual(arrangeRightHand(melody, hand), []);
 });
 
 test("reads a MIDI file into tracks", () => {
@@ -174,12 +175,24 @@ test("finds chords for a tune", () => {
   const keys = [60, 64, 67, 64, 67, 71, 74, 71, 60];
   const notes = keys.map((key, i) => ({ key, start: i * 480, length: 480 }));
   const key = { tonic: 0, mode: "major" };
-  const chords = scoreChords({ key, quarter: 480, notes });
+  const chords = findChords({ key, quarter: 480, notes });
   assert.deepEqual(chords, [
     [0, { root: 0, kind: "major" }],
     [1920, { root: 7, kind: "major" }],
     [3840, { root: 0, kind: "major" }],
   ]);
+});
+
+test("finds the downbeat of a tune", () => {
+  let start = 0;
+  const notes = [[55, 1], [60, 2], [64, 1], [67, 1], [60, 4]].map(
+    ([key, quarters]) => {
+      const note = { key, start, length: quarters * 480 };
+      start += note.length;
+      return note;
+    },
+  );
+  assert.equal(findDownbeat({ quarter: 480, notes }), 480);
 });
 
 test("tells the peak of what is rendered", () => {

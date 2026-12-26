@@ -53,9 +53,10 @@ void main() {
       expect(() => ChiffSession({}), throwsStateError);
       expect(() => ChiffRubato({}), throwsStateError);
       expect(() => ChiffAudio(Float32List(1), 24000), throwsStateError);
-      expect(() => scoreLeftHand({}, {}), throwsStateError);
-      expect(() => scoreRightHand({}, {}), throwsStateError);
-      expect(() => scoreChords({}), throwsStateError);
+      expect(() => arrangeLeftHand({}, {}), throwsStateError);
+      expect(() => arrangeRightHand({}, {}), throwsStateError);
+      expect(() => findChords({}), throwsStateError);
+      expect(() => findDownbeat({}), throwsStateError);
       expect(() => readMidi(Uint8List(0)), throwsStateError);
     });
 
@@ -126,7 +127,8 @@ void main() {
       'invalid_tempo_factor': 30,
       'invalid_audio': 32,
       'invalid_emphasis': 33,
-      'invalid_midi': 34,
+      'invalid_tune': 34,
+      'invalid_midi': 35,
     };
     expect(names.values, ChiffError.values.map((error) => error.code));
     expect({for (final name in names.keys) name: codeNamed(name)}, names);

@@ -3,155 +3,8 @@
 //! none of them fitted.
 
 use crate::harmony::{Chord, ChordKind, Key, Mode};
-use crate::metre::{Grid, Metre, lasting};
-
-/// A tune as a score writes it, one note at a time, for [`chords()`]. Its times
-/// are ticks from its start.
-#[non_exhaustive]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tune {
-    /// In order, none starting before the end of the one before it.
-    pub notes: Vec<TuneNote>,
-    /// Ticks of a quarter note: a multiple of 4, at most 2^20.
-    pub quarter: i64,
-    /// Where the tune ends, with any rest after its last note, whose end it is
-    /// if not given.
-    pub end: Option<i64>,
-    pub metre: Metre,
-    /// A bar line: 0, or the first after an upbeat.
-    pub downbeat: i64,
-    /// Where the metre changes, in order. Bars as long go on, others start anew
-    /// there.
-    pub metre_changes: Vec<(i64, Metre)>,
-    /// Silences outside the bars, as between two verses: where each starts and
-    /// how long it is.
-    pub caesuras: Vec<(i64, i64)>,
-    /// Set for chant, which has no bars: nothing of them is read then.
-    pub chant: Option<Chant>,
-}
-
-impl Tune {
-    /// A tune in 4/4 from tick 0 on.
-    pub fn new(notes: Vec<TuneNote>, quarter: i64) -> Tune {
-        Tune {
-            notes,
-            quarter,
-            end: None,
-            metre: Metre::default(),
-            downbeat: 0,
-            metre_changes: Vec::new(),
-            caesuras: Vec::new(),
-            chant: None,
-        }
-    }
-
-    pub fn end(self, end: i64) -> Tune {
-        Tune {
-            end: Some(end),
-            ..self
-        }
-    }
-
-    pub fn metre(self, metre: Metre) -> Tune {
-        Tune { metre, ..self }
-    }
-
-    pub fn downbeat(self, downbeat: i64) -> Tune {
-        Tune { downbeat, ..self }
-    }
-
-    pub fn metre_changes(self, metre_changes: Vec<(i64, Metre)>) -> Tune {
-        Tune {
-            metre_changes,
-            ..self
-        }
-    }
-
-    pub fn caesuras(self, caesuras: Vec<(i64, i64)>) -> Tune {
-        Tune { caesuras, ..self }
-    }
-
-    pub fn chant(self, chant: Chant) -> Tune {
-        Tune {
-            chant: Some(chant),
-            ..self
-        }
-    }
-
-    fn is_valid(&self) -> bool {
-        if !(4..=1 << 20).contains(&self.quarter) || self.quarter % 4 != 0 {
-            return false;
-        }
-        let longest = LONGEST * self.quarter;
-        let time = |tick: i64| (0..=longest).contains(&tick);
-        let mut before = 0;
-        self.notes.iter().all(|note| {
-            let follows = note.start >= before && time(note.start) && time(note.length);
-            before = note.start.saturating_add(note.length);
-            follows
-        }) && time(before)
-            && self.end.is_none_or(|end| end >= before && time(end))
-            && (-longest..=longest).contains(&self.downbeat)
-            && self.metre_changes.iter().all(|change| time(change.0))
-            && self.metre_changes.is_sorted_by_key(|change| change.0)
-            && self.caesuras.iter().all(|c| time(c.0) && time(c.1))
-    }
-}
-
-/// The longest tune, in quarter notes: hours of music.
-const LONGEST: i64 = 100_000;
-
-/// A note of a [`Tune`].
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TuneNote {
-    /// As a MIDI note.
-    pub key: u8,
-    pub start: i64,
-    pub length: i64,
-    /// Whether a phrase ends with it; the last note of a tune ends one anyway.
-    pub phrase_end: bool,
-}
-
-impl TuneNote {
-    pub fn new(key: u8, start: i64, length: i64) -> TuneNote {
-        TuneNote {
-            key,
-            start,
-            length,
-            phrase_end: false,
-        }
-    }
-
-    /// The same note at the end of a phrase.
-    pub fn phrase_end(self) -> TuneNote {
-        TuneNote {
-            phrase_end: true,
-            ..self
-        }
-    }
-
-    fn end(&self) -> i64 {
-        self.start + self.length
-    }
-}
-
-/// What is known of a chant.
-#[non_exhaustive]
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Chant {
-    /// Where its neumes start, in any order; a chord changes nowhere else. Not
-    /// given, it may at any note.
-    pub neumes: Option<Vec<i64>>,
-}
-
-impl Chant {
-    pub fn neumes(self, neumes: Vec<i64>) -> Chant {
-        Chant {
-            neumes: Some(neumes),
-        }
-    }
-}
+use crate::metre::{Grid, lasting};
+use crate::tune::{Tune, TuneError, TuneNote};
 
 /// Chords to accompany `tune` in `key`, each from its tick until the next one's:
 /// what a [`Harmony`](crate::Harmony) takes, once its ticks are times.
@@ -162,22 +15,20 @@ impl Chant {
 /// triads of the mode and, in major and minor, the dominant seventh. The tune
 /// tends to start and close on the tonic.
 ///
-/// A [`Chant`] has few chords, after the accompaniments of the Solesmes
+/// A [`Chant`](crate::Chant) has few chords, after the accompaniments of the Solesmes
 /// tradition: they change where a neume starts, rather at the start of a phrase,
 /// and the other notes pass. In minor it has none of the raised seventh.
 ///
-/// The same tune and key give the same chords. There are none without notes or
-/// where the tune is not as [`Tune`] says.
-pub fn chords(tune: &Tune, key: Key) -> Vec<(i64, Chord)> {
-    if tune.notes.is_empty() || !tune.is_valid() {
-        return Vec::new();
-    }
-    match &tune.chant {
+/// The same tune and key give the same chords; a tune without notes has none. One
+/// that is not as [`Tune`] says is refused.
+pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
+    tune.check()?;
+    Ok(match &tune.chant {
+        _ if tune.notes.is_empty() => Vec::new(),
         Some(chant) => under_chant(&tune.notes, tune.quarter, key, chant.neumes.as_deref()),
         None => in_bars(tune, key),
-    }
+    })
 }
-
 /// A chord to choose.
 #[derive(Clone, Copy, PartialEq)]
 struct Choice {
@@ -350,13 +201,7 @@ struct Span<'a> {
 }
 
 fn in_bars(tune: &Tune, key: Key) -> Vec<(i64, Chord)> {
-    let grid = Grid::new(
-        tune.quarter,
-        tune.metre,
-        tune.downbeat,
-        &tune.metre_changes,
-        &tune.caesuras,
-    );
+    let grid = tune.grid(tune.downbeat);
     let choices = choices(key);
     let spans = spans(tune, &grid, &choices);
     let fits = |span: &Span, choice: &Choice| {
@@ -566,6 +411,8 @@ fn changes(starts: impl Iterator<Item = i64>, path: Vec<Chord>) -> Vec<(i64, Cho
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::metre::Metre;
+    use crate::tune::Chant;
 
     const Q: i64 = 480;
 
@@ -586,7 +433,7 @@ mod tests {
 
     /// Each chord as its beat, its root and its kind.
     fn found(tune: &Tune, tonic: u8, mode: Mode) -> Vec<(i64, u8, ChordKind)> {
-        let chords = chords(tune, Key::new(tonic, mode));
+        let chords = chords(tune, Key::new(tonic, mode)).unwrap();
         let read = |(tick, chord): (i64, Chord)| (tick / Q, chord.root, chord.kind);
         chords.into_iter().map(read).collect()
     }
@@ -656,20 +503,20 @@ mod tests {
         graced.insert(6, (73, 0));
         let key = Key::new(0, Mode::Major);
         assert_eq!(chords(&tune(&graced), key), chords(&tune(&plain), key));
-        assert_eq!(chords(&tune(&plain), key).len(), 3);
+        assert_eq!(chords(&tune(&plain), key).unwrap().len(), 3);
     }
 
     #[test]
     fn moves_with_the_key() {
         let keys = [60, 64, 67, 64, 62, 65, 69, 65, 67, 71, 74, 71, 60];
-        let low = chords(&quarters(&keys), Key::new(0, Mode::Major));
-        let high = chords(&quarters(&keys.map(|k| k + 5)), Key::new(5, Mode::Major));
+        let low = chords(&quarters(&keys), Key::new(0, Mode::Major)).unwrap();
+        let high = chords(&quarters(&keys.map(|k| k + 5)), Key::new(5, Mode::Major)).unwrap();
         let raised = low
             .iter()
             .map(|(tick, c)| (*tick, Chord::new((c.root + 5) % 12, c.kind)));
         assert_eq!(raised.collect::<Vec<_>>(), high);
         assert_eq!(
-            chords(&quarters(&keys), Key::new(240, Mode::Major)),
+            chords(&quarters(&keys), Key::new(240, Mode::Major)).unwrap(),
             low,
             "a tonic octaves up"
         );
@@ -703,25 +550,22 @@ mod tests {
     }
 
     #[test]
-    fn has_no_chords_for_what_is_no_tune() {
+    fn refuses_what_is_no_tune() {
+        let key = Key::new(0, Mode::Major);
         let song = quarters(&[60, 64, 67, 60]);
-        let none = |tune: Tune| assert_eq!(chords(&tune, Key::new(0, Mode::Major)), [], "{tune:?}");
-        assert!(!chords(&song, Key::new(0, Mode::Major)).is_empty());
-        none(quarters(&[]));
+        assert!(!chords(&song, key).unwrap().is_empty());
+        assert_eq!(chords(&quarters(&[]), key), Ok(Vec::new()));
+        let refused = |tune: Tune, error| assert_eq!(chords(&tune, key), Err(error), "{tune:?}");
         for quarter in [0, -4, 2, 6, 1 << 21, i64::MIN] {
-            none(Tune {
+            let tune = Tune {
                 quarter,
                 ..song.clone()
-            });
+            };
+            refused(tune, TuneError::Quarter { quarter });
         }
-        none(song.clone().end(3 * Q));
-        none(song.clone().end(i64::MAX));
-        none(song.clone().downbeat(i64::MIN));
-        none(song.clone().caesuras(vec![(1, i64::MAX)]));
-        none(
-            song.clone()
-                .metre_changes(vec![(2 * Q, Metre::new(3, 4)), (Q, Metre::new(2, 4))]),
-        );
+        for end in [3 * Q, i64::MAX] {
+            refused(song.clone().end(end), TuneError::End { end });
+        }
         for (start, length) in [
             (0, Q),
             (-1, 1),
@@ -731,7 +575,39 @@ mod tests {
         ] {
             let mut song = song.clone();
             song.notes.push(TuneNote::new(60, start, length));
-            none(song);
+            refused(song, TuneError::Note { at: 4 });
+        }
+        let downbeat = i64::MIN;
+        let changes = vec![(2 * Q, Metre::new(3, 4)), (Q, Metre::new(2, 4))];
+        for (tune, error) in [
+            (
+                song.clone().downbeat(downbeat),
+                TuneError::Downbeat { downbeat },
+            ),
+            (
+                song.clone().metre_changes(changes),
+                TuneError::MetreChange { at: 1 },
+            ),
+            (
+                song.clone().caesuras(vec![(1, i64::MAX)]),
+                TuneError::Caesura { at: 0 },
+            ),
+        ] {
+            // Chant reads nothing of the bars.
+            assert!(chords(&tune.clone().chant(Chant::default()), key).is_ok());
+            refused(tune, error);
+        }
+    }
+
+    #[test]
+    fn takes_bars_of_any_length() {
+        let keys = [60, 64, 67, 64, 67, 71, 74, 71, 60];
+        let song = quarters(&keys).metre(Metre::new(300, 4));
+        assert_eq!(found(&song, 0, Mode::Major), [(0, 0, MAJOR)]);
+        for metre in [Metre::new(u32::MAX, 1), Metre::new(1, u32::MAX)] {
+            assert!(!found(&song.clone().metre(metre), 0, Mode::Major).is_empty());
+            let changed = song.clone().metre_changes(vec![(4 * Q, metre)]);
+            assert!(!found(&changed, 0, Mode::Major).is_empty());
         }
     }
 }

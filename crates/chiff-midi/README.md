@@ -73,7 +73,7 @@ one into the track of the upper, with `Hand::Lower`.
 - **The pitch wheel** as it stands where a note starts, with its range. A note
   bent is off the session's tuning.
 - **The tempo**, and from the metre where the bars start (`MidiFile::bars`), as
-  `chiff-score` takes them.
+  `chiff-arrange` takes them.
 
 Not heard, as chiff has nothing of the kind: a bend, a swell or a pedal pressed
 halfway while a note sounds, the soft and the sostenuto pedal, pressure, panning,

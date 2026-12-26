@@ -9,42 +9,48 @@ import 'types.dart';
 /// `{'note': ...}`, in order of start, then of pitch. The melody is not among
 /// them. Empty where there is none to write, as on a flute.
 ///
-/// [leftHand] is JSON too (`doc/c-interface.md`, "The score"): the `bars` and
+/// [leftHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the `bars` and
 /// their `beats`, and as far as known the `figure`, the `key` and the `chords`;
 /// chiff chooses the rest. Throws a [ChiffException] if chiff cannot read one of
 /// the two.
-List<Map<String, Object?>> scoreLeftHand(
+List<Map<String, Object?>> arrangeLeftHand(
   Map<String, Object?> track,
   Map<String, Object?> leftHand,
 ) => _events(leftHandJson(jsonEncode(track), jsonEncode(leftHand)));
 
 /// Notes written under many of the melody's of [track], one or two for the hand
 /// that plays it, so that it sounds fuller: events to add to the track, as
-/// [scoreLeftHand] returns them. Empty on every instrument but the piano, and
+/// [arrangeLeftHand] returns them. Empty on every instrument but the piano, and
 /// where the track has a lower hand already.
 ///
-/// [rightHand] is JSON too (`doc/c-interface.md`, "The score"): the `bars` and
+/// [rightHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the `bars` and
 /// their `beats`, the `amount` from 0 to 1, 0.5 if left out, and as far as known
 /// the `key` and the `chords`. For a left hand as well, add these notes to the
-/// track first, then call [scoreLeftHand] with it. Throws a [ChiffException] if
+/// track first, then call [arrangeLeftHand] with it. Throws a [ChiffException] if
 /// chiff cannot read one of the two.
-List<Map<String, Object?>> scoreRightHand(
+List<Map<String, Object?>> arrangeRightHand(
   Map<String, Object?> track,
   Map<String, Object?> rightHand,
 ) => _events(rightHandJson(jsonEncode(track), jsonEncode(rightHand)));
 
 /// Chords to accompany [tune], each with its tick, until the next one's:
-/// `(960, {'root': 7, 'kind': 'major'})`. Empty where there are none.
+/// `(960, {'root': 7, 'kind': 'major'})`. Empty for a tune without notes.
 ///
 /// [tune] is JSON (`doc/c-interface.md`, "Chords for a tune"): its `key`, its
 /// `notes`, its `metre` and what else its score says, in ticks, `quarter` of them
 /// to a quarter note. For the `chords` of a hand, give their ticks as times.
-/// Throws a [ChiffException] if chiff cannot read it.
-List<(int, Map<String, Object?>)> scoreChords(Map<String, Object?> tune) => [
+/// Throws a [ChiffException] if chiff cannot read it, [ChiffError.invalidTune]
+/// if its notes overlap or its times are not in order.
+List<(int, Map<String, Object?>)> findChords(Map<String, Object?> tune) => [
   for (final chord in jsonDecode(chordsJson(jsonEncode(tune))) as List<Object?>)
     if (chord case [final int tick, final Map<String, Object?> chord])
       (tick, chord),
 ];
+
+/// The tick of the first bar line of [tune], JSON as [findChords] takes it,
+/// but without a `key`: 0, or where an upbeat before it ends. It is the
+/// `downbeat` of the tune, which is not read here. Throws as [findChords].
+int findDownbeat(Map<String, Object?> tune) => downbeatOf(jsonEncode(tune));
 
 List<Map<String, Object?>> _events(String json) =>
     (jsonDecode(json) as List<Object?>).cast();
