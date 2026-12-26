@@ -105,8 +105,8 @@ feature `tuning`: off by default, unstable and outside semver.
 
 - `lib.rs`: what the interfaces call.
 - `request.rs`: the JSON request read into a `Sound`;
-  `request/track.rs`: sessions and tracks; `request/score.rs`: a left hand to
-  write.
+  `request/track.rs`: sessions and tracks; `request/score.rs`: a left hand and
+  notes for the right one to write.
 - `written.rs`: plans, and notes by `chiff-score`, written as JSON.
 - `failure.rs`: the error codes, and the track and event an error lies in.
 

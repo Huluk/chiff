@@ -448,6 +448,16 @@ void chiff_mixer_free(ChiffMixer *mixer);
 int chiff_score_left_hand(const char *json, const char *left_hand, char **out,
                           ChiffErrorPlace *place);
 
+/*
+ * Writes notes under many of the melody's, for the hand that plays it, so
+ * that it sounds fuller, on the piano alone: one or two in the bars, as many
+ * as the amount and in the key and the chords right_hand gives, JSON too. The
+ * rest is as for chiff_score_left_hand. To write a left hand as well, write
+ * it after these are added to the track.
+ */
+int chiff_score_right_hand(const char *json, const char *right_hand,
+                           char **out, ChiffErrorPlace *place);
+
 /* Frees what a chiff_score_ function put into its out; nothing for NULL. */
 void chiff_score_free(char *notes);
 

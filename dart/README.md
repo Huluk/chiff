@@ -56,6 +56,10 @@ long sounds in an isolate of their own (`Isolate.run`).
   melody of a track, as event maps to add to one
   ([the score](../doc/c-interface.md#the-score)); `leftHand` holds the `bars`
   and what is known of the `figure`, the `key` and the `chords`.
+- `scoreRightHand(track, rightHand)`: likewise notes under the melody for the
+  hand that plays it, on the piano, so that it sounds fuller; `rightHand` holds
+  the `bars`, the `amount` and what is known of the `key` and the `chords`.
+  Add them to the track before `scoreLeftHand`.
 - `ChiffTimeline.estimate()`: about how loud a piece is before it is
   rendered, `TrackPlan.loudness` for one track of a plan;
   `ChiffTimeline.measure()` tells it exactly once rendered

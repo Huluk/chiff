@@ -321,5 +321,20 @@ external int chiff_score_left_hand(
   Pointer<ChiffErrorPlace> place,
 );
 
+@Native<
+  Int Function(
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    Pointer<Pointer<Utf8>>,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_score_right_hand(
+  Pointer<Utf8> json,
+  Pointer<Utf8> rightHand,
+  Pointer<Pointer<Utf8>> out,
+  Pointer<ChiffErrorPlace> place,
+);
+
 @Native<Void Function(Pointer<Utf8>)>()
 external void chiff_score_free(Pointer<Utf8> notes);

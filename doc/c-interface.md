@@ -34,7 +34,8 @@ first release; the licences its libraries carry are in its
   `chiff_rubato_free`.
 - [The timeline](#the-timeline): `chiff_render_clip_audio`,
   `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
-- [The score](#the-score): `chiff_score_left_hand`, `chiff_score_free`.
+- [The score](#the-score): `chiff_score_left_hand`, `chiff_score_right_hand`,
+  `chiff_score_free`.
 
 ## Ownership
 
@@ -377,6 +378,8 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "fade_out_at"?: micros | null = null,
               "note_end"?: "fade" | "release" = "release",
               "pedal"?: [[micros, micros], ...] = [],
+              "right_hand"?: "as_written" | {"improvised": right_hand}
+                             = "as_written",
               "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
                             = "as_written",
               "expression"?: "as_written" | "improvised"
@@ -388,6 +391,10 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
                             = "as_written"}
 rubato     = {"strength": number, "slow_ending"?: bool = true,
               "melody_lead"?: micros | null = null}
+right_hand = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "amount"?: number = 0.5,
+              "key"?: {"tonic": pitch_class, "mode": mode} | null = null,
+              "chords"?: [[micros, chord], ...] | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
                          | "moving_bass" | "open_fifths" | null = null,
@@ -459,7 +466,15 @@ One key is taken for the whole track: where a song changes key, pass the part in
 each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a left hand that track is silent.
-`"expression": "improvised"` plans the track, with that left hand, as
+`"right_hand": {"improvised": ...}` plans a piano's melody fuller, with the notes
+`right_hand` of `chiff-score` adds under it for the hand that plays it
+([right hand](planner.md#right-hand)): `amount` says how many, from 0, none, to
+1; the other fields are those of `left_hand`. They are added before a left hand
+is made up, which stays below them, and after hands are split; `alone` leaves
+them out with the melody. Give both hands the same `key` and `chords` where they
+are known. On other instruments, or where there is a lower hand already, the
+track stays as written.
+`"expression": "improvised"` plans the track, with those hands, as
 `improvise::expression` returns it at a strength of 0.5, or at the `strength`
 given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
 [rubato](#rubato) of its own.
@@ -646,12 +661,18 @@ change them, or to play them as a part of their own.
   `out`. `left_hand` is the JSON `left_hand` of
   [a track](#sessions-and-plans), with the same meaning; its `alone` changes
   nothing here, as the melody is never among the notes.
+- `int chiff_score_right_hand(const char *json, const char *right_hand,
+  char **out, ChiffErrorPlace *place)`: writes the notes that make the melody
+  fuller, for the hand that plays it, on the piano. `right_hand` is the JSON
+  `right_hand` of a track.
 - `void chiff_score_free(char *notes)`: frees them; nothing for `NULL`.
 
 `out` is a JSON array of `event`s, NUL-terminated, in order of start, then of
 pitch, each a note on a key with its `start`, `length`, `gain_db` and `hand`,
-`"lower"`. The notes of a rolled chord start one after another, as they are
-played. Where there is no left hand to write the array is empty: on an
+`"lower"` or, of the right hand, `"upper"`. A note of the right hand also has the
+`weight` and the `emphasis` of the melody's note above it, where that has them.
+The notes of a rolled chord start one after another, as they are
+played. Where there is nothing to write the array is empty: on an
 instrument that has none, over bars that cannot be used, before any chord. On
 failure `out` holds `NULL` and `place` the event, as for `chiff_plan`.
 
@@ -672,4 +693,8 @@ if (chiff_score_left_hand(track,
 To plan both hands as one track, append the events to its `events` and make its
 `style` `{"harmony": {"lead": "highest"}}`: the plan is then that of a track
 with this `left_hand`.
+
+For both, the right hand comes first: append its notes in the same way, then
+write the left hand for that track. The plan is that of a track with this
+`right_hand` and this `left_hand`.
 
