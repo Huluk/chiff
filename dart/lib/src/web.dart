@@ -186,17 +186,26 @@ void freeRubato(RubatoHandle rubato) => rubato.free();
 
 String leftHandJson(String track, String hand) {
   final chiff = _chiff;
-  return _stringify(chiff.run(() => chiff.exports.scoreLeftHand(track, hand)));
+  return _stringify(
+    chiff.run(() => chiff.exports.arrangeLeftHand(track, hand)),
+  );
 }
 
 String rightHandJson(String track, String hand) {
   final chiff = _chiff;
-  return _stringify(chiff.run(() => chiff.exports.scoreRightHand(track, hand)));
+  return _stringify(
+    chiff.run(() => chiff.exports.arrangeRightHand(track, hand)),
+  );
 }
 
 String chordsJson(String tune) {
   final chiff = _chiff;
-  return _stringify(chiff.run(() => chiff.exports.scoreChords(tune)));
+  return _stringify(chiff.run(() => chiff.exports.findChords(tune)));
+}
+
+int downbeatOf(String tune) {
+  final chiff = _chiff;
+  return chiff.run(() => chiff.exports.findDownbeat(tune));
 }
 
 AudioHandle newAudio(Float32List samples, int sampleRate) =>
@@ -358,9 +367,10 @@ extension type _Exports._(JSObject _) implements JSObject {
   external JSPromise<JSAny?> init();
   external bool hasOrgan();
   external _JsRendered render(String request, int sampleRate, bool organ);
-  external JSObject scoreLeftHand(String track, String leftHand);
-  external JSObject scoreRightHand(String track, String rightHand);
-  external JSObject scoreChords(String tune);
+  external JSObject arrangeLeftHand(String track, String leftHand);
+  external JSObject arrangeRightHand(String track, String rightHand);
+  external JSObject findChords(String tune);
+  external int findDownbeat(String tune);
   @JS('Timeline')
   external _JsTimelineClass get timeline;
 }

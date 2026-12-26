@@ -95,7 +95,8 @@ enum ChiffError {
   invalidEvent(27),
   invalidTempoFactor(30),
   invalidAudio(32),
-  invalidEmphasis(33);
+  invalidEmphasis(33),
+  invalidTune(34);
 
   final int code;
 

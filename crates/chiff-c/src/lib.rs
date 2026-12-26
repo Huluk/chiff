@@ -14,8 +14,8 @@ use std::ptr;
 use chiff::Data;
 use chiff_json::failure::*;
 
+mod arrange;
 mod rubato;
-mod score;
 mod session;
 mod timeline;
 

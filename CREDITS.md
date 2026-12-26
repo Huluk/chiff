@@ -172,8 +172,8 @@ Recordings and scores that values in chiff were fitted to.
   The hum's antiformant follows Fujimura (1962), the nasal murmur
   measured on men. The values were fitted to these recordings; the
   recordings themselves are not part of chiff.
-- Written notes: what `chiff-score` is fitted to stands in its own
-  [credits](crates/chiff-score/CREDITS.md).
+- Written notes: what `chiff-arrange` is fitted to stands in its own
+  [credits](crates/chiff-arrange/CREDITS.md).
 - Organ: the measured voices of its pipes and levels of its ranks are
   not in `chiff` but in `crates/chiff-organ` (data CC BY-SA 4.0); see
   its [credits](crates/chiff-organ/CREDITS.md). `chiff`'s organ model

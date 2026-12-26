@@ -81,18 +81,24 @@ int rubatoAt(RubatoHandle rubato, int time) => chiff_rubato_at(rubato, time);
 void freeRubato(RubatoHandle rubato) => chiff_rubato_free(rubato);
 
 String leftHandJson(String track, String hand) =>
-    _written(chiff_score_left_hand, track, hand);
+    _written(chiff_arrange_left_hand, track, hand);
 
 String rightHandJson(String track, String hand) =>
-    _written(chiff_score_right_hand, track, hand);
+    _written(chiff_arrange_right_hand, track, hand);
 
 String chordsJson(String tune) => using((arena) {
   final out = arena<Pointer<Utf8>>();
-  _check(chiff_score_chords(tune.toNativeUtf8(allocator: arena), out));
+  _check(chiff_arrange_chords(tune.toNativeUtf8(allocator: arena), out));
   return _taken(out);
 });
 
-/// What [write], a `chiff_score_` function, writes for [track] as [hand] says.
+int downbeatOf(String tune) => using((arena) {
+  final out = arena<Int64>();
+  _check(chiff_arrange_downbeat(tune.toNativeUtf8(allocator: arena), out));
+  return out.value;
+});
+
+/// What [write], a `chiff_arrange_` function, writes for [track] as [hand] says.
 String _written(
   int Function(
     Pointer<Utf8>,
@@ -116,12 +122,12 @@ String _written(
   return _taken(out);
 });
 
-/// What a `chiff_score_` function put into [out], freed.
+/// What a `chiff_arrange_` function put into [out], freed.
 String _taken(Pointer<Pointer<Utf8>> out) {
   try {
     return out.value.toDartString();
   } finally {
-    chiff_score_free(out.value);
+    chiff_arrange_free(out.value);
   }
 }
 

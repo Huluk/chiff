@@ -1,11 +1,12 @@
-//! What the interfaces return as JSON: notes `chiff-score` wrote and chords it
+//! What the interfaces return as JSON: notes `chiff-arrange` wrote and chords it
 //! found, in the shape doc/c-interface.md gives.
 
 use chiff::{Event, Hand, Pitch, Track, TrackNote};
+use chiff_arrange::TuneError;
 use serde::Serialize;
 
-use crate::failure::{CHIFF_ERROR_OTHER, Failure};
-use crate::request::score::{parse_fuller, parse_scored, parse_tune};
+use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
+use crate::request::arrange::{TuneJson, parse_fuller, parse_left_hand, parse_tune};
 
 /// The left hand `left_hand` describes, written under the track `track`
 /// describes: its notes as a JSON array of events, in order of start, then
@@ -13,7 +14,7 @@ use crate::request::score::{parse_fuller, parse_scored, parse_tune};
 /// is in track 0.
 pub fn left_hand_json(track: &str, left_hand: &str) -> Result<String, Failure> {
     let left_hand =
-        parse_scored(left_hand).map_err(|e| Failure::bad_json(format!("left_hand: {e}")))?;
+        parse_left_hand(left_hand).map_err(|e| Failure::bad_json(format!("left_hand: {e}")))?;
     added_json(crate::track(track)?, |track| left_hand.play_under(track))
 }
 
@@ -26,11 +27,28 @@ pub fn right_hand_json(track: &str, right_hand: &str) -> Result<String, Failure>
 }
 
 /// Chords for the tune `tune` describes, as a JSON array in the shape of the
-/// `chords` of a hand, but in ticks; empty where there are none.
+/// `chords` of a hand, but in ticks; empty for a tune without notes.
 pub fn chords_json(tune: &str) -> Result<String, Failure> {
-    let tune = parse_tune(tune).map_err(|e| Failure::bad_json(format!("tune: {e}")))?;
-    serde_json::to_string(&tune.chords())
-        .map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+    let tune = read_tune(tune)?;
+    let key = tune
+        .key()
+        .ok_or_else(|| Failure::bad_json("tune: missing field `key`"))?;
+    let chords = tune.chords(key).map_err(invalid_tune)?;
+    serde_json::to_string(&chords).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+}
+
+/// The tick of the first bar line of the tune `tune` describes, whose `key` and
+/// `downbeat` are not needed.
+pub fn downbeat(tune: &str) -> Result<i64, Failure> {
+    read_tune(tune)?.downbeat().map_err(invalid_tune)
+}
+
+fn read_tune(json: &str) -> Result<TuneJson, Failure> {
+    parse_tune(json).map_err(|e| Failure::bad_json(format!("tune: {e}")))
+}
+
+fn invalid_tune(error: TuneError) -> Failure {
+    Failure::new(CHIFF_ERROR_INVALID_TUNE, format!("tune: {error}"))
 }
 
 /// The notes `write` adds after the events of `track`.
@@ -97,7 +115,7 @@ impl NoteOut {
             hand: match hand {
                 Hand::Upper => "upper",
                 Hand::Lower => "lower",
-                _ => unreachable!("chiff-score writes for two hands"),
+                _ => unreachable!("chiff-arrange writes for two hands"),
             },
             emphasis,
         }
@@ -114,13 +132,14 @@ mod tests {
     /// Tunes made up at random, with the chords the harmoniser in Tontreffer
     /// that chiff's was ported from finds for them.
     #[test]
-    fn finds_the_chords_tontreffer_does() {
+    fn finds_the_chords_and_downbeats_tontreffer_does() {
         let mut checked = 0;
         for line in include_str!("../fixtures/chords.jsonl").lines() {
             let case: Value = serde_json::from_str(line).unwrap();
             let tune = case["tune"].to_string();
             let chords: Value = serde_json::from_str(&chords_json(&tune).unwrap()).unwrap();
             assert_eq!(chords, case["chords"], "{tune}");
+            assert_eq!(downbeat(&tune).unwrap(), case["downbeat"], "{tune}");
             checked += 1;
         }
         assert_eq!(checked, 59);
@@ -131,6 +150,10 @@ mod tests {
         let key = r#""key": {"tonic": 0, "mode": "major"}, "quarter": 4"#;
         for (tune, says) in [
             ("{}".into(), "tune: missing field"),
+            (
+                r#"{"notes": [], "quarter": 4}"#.into(),
+                "missing field `key`",
+            ),
             (
                 format!("{{{key}, \"notes\": [], \"meter\": 4}}"),
                 "unknown field `meter`",
@@ -144,6 +167,15 @@ mod tests {
             assert_eq!(failure.code, CHIFF_ERROR_BAD_JSON);
             assert!(failure.message.contains(says), "{}", failure.message);
         }
+        let overlapping = format!(
+            r#"{{{key}, "notes": [{{"key": 60, "start": 0, "length": 4}},
+                {{"key": 62, "start": 3, "length": 4}}]}}"#
+        );
+        let failure = chords_json(&overlapping).unwrap_err();
+        assert_eq!(failure.code, CHIFF_ERROR_INVALID_TUNE);
+        assert!(failure.message.starts_with("tune: note 1 "), "{failure}");
+        assert_eq!(downbeat(&overlapping).unwrap_err(), failure);
+        assert_eq!(downbeat(r#"{"notes": [], "quarter": 4}"#).unwrap(), 0);
         let nothing = format!(r#"{{{key}, "notes": []}}"#);
         assert_eq!(chords_json(&nothing).unwrap(), "[]");
     }
