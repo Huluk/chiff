@@ -6,6 +6,7 @@ use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::measure::median;
 use chiff_tune::measure::plucked::{self, Fall, Plucked};
+use chiff_tune::measure::strike::{self, Strike};
 use chiff_tune::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -16,11 +17,12 @@ use crate::knock::{self, REGIONS};
 const RATE: u32 = 44_100;
 
 /// chiff's own notes: how long they are held, and their rate.
-pub(crate) const LENGTH: Micros = Micros(8_000_000);
-pub(crate) const OWN_RATE: u32 = 48_000;
+pub const LENGTH: Micros = Micros(8_000_000);
+pub const OWN_RATE: u32 = 48_000;
 
 /// The keys of the notes counted as low, middle and high.
-const REGISTERS: [(&str, u8, u8); 3] = [("low", 21, 44), ("mid", 45, 68), ("high", 69, 96)];
+pub(crate) const REGISTERS: [(&str, u8, u8); 3] =
+    [("low", 21, 44), ("mid", 45, 68), ("high", 69, 96)];
 
 /// The bands partials are gathered in, by their middle in Hz, an octave
 /// wide each.
@@ -28,7 +30,7 @@ pub(crate) const BANDS: [f64; 7] = [87.5, 175.0, 350.0, 700.0, 1400.0, 2800.0, 5
 
 /// The time of the levels compared, 0.1 s after the strike, and of the
 /// strings ringing along, 0.5 s.
-pub(crate) const AT: usize = 2;
+pub const AT: usize = 2;
 const LATER: usize = 5;
 
 /// Pianos and which of the layers of each are taken as chiff's emphasis −1,
@@ -54,12 +56,18 @@ pub struct Held {
     pub pedal: bool,
     /// See [`knock::measure`]; none with the pedal down.
     pub knock: Option<Vec<Option<f64>>>,
+    pub strike: Strike,
 }
 
 impl Held {
-    fn of(channels: &[Audio], note: Plucked, pedal: bool) -> Held {
+    fn of(channels: &[Audio], note: Plucked, pedal: bool, strike: Strike) -> Held {
         let knock = (!pedal).then(|| knock::measure(channels, &note)).flatten();
-        Held { note, pedal, knock }
+        Held {
+            note,
+            pedal,
+            knock,
+            strike,
+        }
     }
 }
 
@@ -85,14 +93,13 @@ pub fn of_row(file: &Path, row: &Row) -> Result<Option<Held>> {
         return Ok(None);
     };
     let layer = layer.parse().map_err(|_| wrong())?;
-    let channels: Vec<Audio> = Audio::read_channels(file)?
-        .into_iter()
-        .map(|c| c.halved_to(RATE))
-        .collect();
     let hz = hz_of(key);
+    let channels = Audio::read_channels(file)?;
+    let strike = strike::measure(&channels, hz);
+    let channels: Vec<Audio> = channels.into_iter().map(|c| c.halved_to(RATE)).collect();
     let mut note = plucked::measure_stiff(&channels, hz, crate::stiffness(hz))?;
     (note.key, note.layer) = (key, layer);
-    Ok(Some(Held::of(&channels, note, pedal)))
+    Ok(Some(Held::of(&channels, note, pedal, strike)))
 }
 
 /// The note of chiff's `piano` on `key`, measured as a recording.
@@ -106,20 +113,26 @@ fn of_chiff(piano: &Piano, key: u8, emphasis: i8, pedal: bool) -> Result<Held> {
     let sound = Renderer::new(OWN_RATE)
         .and_then(|mut r| r.render(&Sound::Note(note)))
         .map_err(|e| Error::new(e.to_string()))?;
-    let audio = own_audio(&sound.samples, sound.sample_rate);
+    let samples = sound.samples.iter().map(|&v| f64::from(v)).collect();
+    let audio = Audio {
+        samples,
+        rate: sound.sample_rate,
+    };
+    let strike = strike::measure(std::slice::from_ref(&audio), hz_of(key));
+    let audio = audio.halved_to(RATE);
     let mut note = measured(&audio, key)?;
     note.layer = (emphasis + 2) as u8;
-    Ok(Held::of(&[audio], note, pedal))
+    Ok(Held::of(&[audio], note, pedal, strike))
 }
 
 /// What chiff rendered as `samples`.
-pub(crate) fn own_audio(samples: &[f32], rate: u32) -> Audio {
+pub fn own_audio(samples: &[f32], rate: u32) -> Audio {
     let samples = samples.iter().map(|&v| f64::from(v)).collect();
     Audio { samples, rate }.halved_to(RATE)
 }
 
 /// chiff's note on `key` in `audio`.
-pub(crate) fn measured(audio: &Audio, key: u8) -> Result<Plucked> {
+pub fn measured(audio: &Audio, key: u8) -> Result<Plucked> {
     let hz = hz_of(key);
     let mut note = plucked::measure_stiff(std::slice::from_ref(audio), hz, crate::stiffness(hz))?;
     note.key = key;
@@ -155,7 +168,7 @@ pub(crate) fn decibels(power: f64) -> f64 {
 }
 
 /// The level of all partials of `note` together at [`AT`], in dB.
-pub(crate) fn whole(note: &Plucked) -> f64 {
+pub fn whole(note: &Plucked) -> f64 {
     decibels(
         note.partials
             .iter()

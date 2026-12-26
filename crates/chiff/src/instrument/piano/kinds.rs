@@ -11,6 +11,7 @@ use super::tables::{self, Table};
 use super::upright;
 
 /// A kind of piano.
+#[derive(Clone, Copy)]
 pub(super) struct Kind<'a> {
     /// How its partials start and fall, see [`tables`].
     pub(super) level: &'a Table,
@@ -45,6 +46,7 @@ pub(super) struct Kind<'a> {
 /// The inharmonicity of the strings: `treble` at 440 Hz, rising with the
 /// pitch to the power `up`, and `bass` at 27.5 Hz, falling with the power
 /// `down`.
+#[derive(Clone, Copy)]
 pub(super) struct Stiffness {
     treble: f64,
     up: f64,
@@ -65,7 +67,7 @@ pub(super) fn kind(of: PianoKind) -> &'static Kind<'static> {
     }
 }
 
-pub(super) const GRAND: Kind<'static> = Kind {
+const GRAND: Kind<'static> = Kind {
     level: &tables::LEVEL,
     fast: &tables::FAST,
     slow: &tables::SLOW,

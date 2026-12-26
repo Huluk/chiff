@@ -62,6 +62,9 @@ A stroke is `keys:ms[:emphasis[:seed]]`; `800/1200` lets go after 800 of
   first 50 ms, by octave, against the note's first 0.3 s; from G3 up, where
   the partials leave room. Partials that start abruptly spill into it, so it
   is the most the knock can be.
+- `chiff_tune::measure::strike`: the level by band in the first 5, 15 and
+  40 ms (`attack_`), and what sounds below the fundamental, from C4 up, over
+  0.6 s (`body_`).
 - `chiff_tune::measure::release`: each partial that stands 12 dB clear, from
   3 to 13 dB below its peak, as the time to 1/e; the noise clear of every
   partial over the first 0.25 s, by octave, from C4 up, against the note
@@ -91,8 +94,16 @@ with gave chiff's tables to the last digit, and from today's measurements they
 give what this recipe does before its corrections. What differs is the Kawai,
 then measured as if an octave lower, and chiff itself, changed since.
 
+Another fit, that of the [upright](../upright/README.md), tried on the grands
+on 2026-12-26: its tables lie 2.4 dB from these in the levels, by the median.
+chiff's notes by them follow the recordings' levels more closely, by register
+and octave 2.2 dB off on average against 3.4, but not their losses (16 % against
+15 %). It was not taken over.
+
 ## Where chiff differs
 
+- Nothing of its body rings on below the fundamental: 0.1 to 0.6 s after the
+  strike it is 14 to 55 dB quieter there than the recordings.
 - Up to 4 dB brighter than the mean of the four between 700 Hz and 3 kHz;
   more only 60 dB and further below the note. chiff's piano of revision 1
   was 10 to 20 dB darker than they are above 2.8 kHz.

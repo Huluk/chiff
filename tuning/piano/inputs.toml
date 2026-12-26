@@ -223,3 +223,63 @@ value = 13.0
 by = "claude"
 date = "2026-12-23"
 why = "chiff's action has no noise above 2 kHz; the recordings' is some 80 dB below the note"
+
+[tolerance."body_db.50"]
+value = 55.0
+by = "claude"
+date = "2026-12-25"
+why = "chiff's grand has no case that rings on, the knock of its action alone"
+
+[tolerance."body_db.100"]
+value = 30.0
+by = "claude"
+date = "2026-12-25"
+why = "as above"
+
+[tolerance."body_db.200"]
+value = 31.0
+by = "claude"
+date = "2026-12-25"
+why = "as above"
+
+[tolerance.body_strong_db]
+value = 7.0
+by = "claude"
+date = "2026-12-25"
+why = "the knock grows by 4 dB with the emphasis, by ear"
+
+[tolerance.body_gentle_db]
+value = 10.0
+by = "claude"
+date = "2026-12-25"
+why = "as above, and the noise of the room comes nearer the softer the note"
+
+[tolerance.body_alike]
+value = 0.3
+by = "claude"
+date = "2026-12-25"
+why = "chiff's knock is a noise of its own for each key"
+
+[tolerance.attack_db]
+value = 10.0
+by = "claude"
+date = "2026-12-25"
+why = "the grands differ by more; the attack is set by ear"
+
+[tolerance."attack_db.0"]
+value = 22.0
+by = "claude"
+date = "2026-12-25"
+why = "the first 5 ms: the knock is quieter than recorded, by ear"
+
+[tolerance.attack_strong_db]
+value = 4.0
+by = "claude"
+date = "2026-12-25"
+why = "the grands differ by more"
+
+[tolerance."attack_strong_db.0"]
+value = 18.0
+by = "claude"
+date = "2026-12-25"
+why = "at an emphasis of 1 chiff's note is there at once, near the recorded; at 0 it swells"

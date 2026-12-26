@@ -4,10 +4,11 @@
 //!
 //! - [`tables`]: chiff's tables of its partials, fitted;
 //! - [`notes`]: the notes by register and band, the recordings' and chiff's;
-//! - [`knock`]: what sounds between their partials at first.
+//! - [`knock`]: what sounds between their partials at first;
+//! - [`strikes`]: how soon they are there, and what rings on below them.
 
 use chiff::tuning::piano as tuning;
-use chiff::{Instrument, InstrumentKind, Piano, PianoPedal};
+use chiff::{Instrument, InstrumentKind, Piano, PianoKind, PianoPedal};
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::plucked;
 use chiff_tune::measure::release::{self, Clear, Regions, Release, Strings, Tuned as Released};
@@ -21,6 +22,7 @@ use std::process::ExitCode;
 
 pub mod knock;
 pub mod notes;
+pub mod strikes;
 pub mod tables;
 
 /// The keys of `DAMPED` in chiff's `piano/strings.rs`, and the regions the
@@ -59,6 +61,8 @@ pub enum Measured {
 pub struct Tuned {
     pub notes: Vec<(String, f64)>,
     pub release: Released,
+    /// Those of [`strikes::fields`].
+    pub strikes: Vec<(String, f64)>,
     /// How chiff is to differ from `notes`.
     pub ear: Ear,
     /// Those of [`tables::fields`]; none of the upright.
@@ -109,6 +113,7 @@ impl Fields for Tuned {
             (field.clone(), (100.0 * value).round() / 100.0)
         });
         let notes = notes.chain(self.release.fields());
+        let notes = notes.chain(self.strikes.iter().cloned());
         notes.chain(self.tables.iter().cloned()).collect()
     }
 }
@@ -117,6 +122,7 @@ impl Tuned {
     /// All fields as measured, one to a line.
     pub fn table(&self) -> String {
         let lines = self.notes.iter().cloned().chain(self.release.fields());
+        let lines = lines.chain(self.strikes.iter().cloned());
         let lines = lines.chain(self.tables.iter().cloned());
         let lines = lines.map(|(field, value)| format!("{field}\t{value}\n"));
         std::iter::once("field\tvalue\n".to_string())
@@ -198,6 +204,7 @@ impl Recipe for PianoRecipe {
         let up: Vec<_> = up.map(|(piano, held)| (*piano, &held.note)).collect();
         Ok(data.fitted(Tuned {
             tables: tables::fields(&tables::fitted(&up)?),
+            strikes: strikes::fields(held.iter().copied(), notes::GRANDS, |_| 0.0),
             notes: notes::fields(held.into_iter(), notes::GRANDS),
             // The damping of the grands: the upright is there for the noise.
             release: Released::of(releases, REGIONS, |name| name != "knight")?,
@@ -216,10 +223,13 @@ impl Recipe for PianoRecipe {
         let own = notes::all_of_chiff(&Piano::default()).expect("chiff's own notes measure");
         Tuned {
             notes: notes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF),
+            strikes: strikes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF, |_| {
+                0.0
+            }),
             release: Released::of_chiff(&instrument, REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
             ear: Ear::NONE,
-            tables: tables::fields(&tuning::tables()),
+            tables: tables::fields(&tuning::tables(PianoKind::Grand)),
         }
     }
 
@@ -297,6 +307,7 @@ mod tests {
                 field("knock_gentle_db.87.5.79", 1.0),
             ],
             release: Released::of(Vec::new(), nowhere, |_| true).unwrap(),
+            strikes: Vec::new(),
             ear: Ear {
                 gentle: 1.6,
                 quieter: 14.0,

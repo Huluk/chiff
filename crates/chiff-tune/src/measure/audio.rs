@@ -209,8 +209,13 @@ impl Biquad {
     /// Second-order Butterworth low-pass at `cutoff` Hz, by the bilinear
     /// transform.
     pub(crate) fn butterworth_low_pass(cutoff: f64, rate: u32) -> Biquad {
+        Biquad::low_pass(cutoff, rate, std::f64::consts::SQRT_2)
+    }
+
+    /// The same, with `width` twice its quality.
+    fn low_pass(cutoff: f64, rate: u32, width: f64) -> Biquad {
         let w = 2.0 * std::f64::consts::PI * cutoff / f64::from(rate);
-        let alpha = w.sin() / std::f64::consts::SQRT_2;
+        let alpha = w.sin() / width;
         let cos = w.cos();
         let a0 = 1.0 + alpha;
         let edge = 1.0 - cos;
@@ -226,8 +231,13 @@ impl Biquad {
     /// Second-order Butterworth high-pass at `cutoff` Hz, by the bilinear
     /// transform.
     pub(crate) fn butterworth_high_pass(cutoff: f64, rate: u32) -> Biquad {
+        Biquad::high_pass(cutoff, rate, std::f64::consts::SQRT_2)
+    }
+
+    /// See [`Biquad::low_pass`].
+    fn high_pass(cutoff: f64, rate: u32, width: f64) -> Biquad {
         let w = 2.0 * std::f64::consts::PI * cutoff / f64::from(rate);
-        let alpha = w.sin() / std::f64::consts::SQRT_2;
+        let alpha = w.sin() / width;
         let cos = w.cos();
         let a0 = 1.0 + alpha;
         let edge = 1.0 + cos;
@@ -238,6 +248,19 @@ impl Biquad {
             a1: -2.0 * cos / a0,
             a2: (1.0 - alpha) / a0,
         }
+    }
+
+    /// The filters that make a Butterworth low-pass of twice `sections` orders
+    /// when run one after another.
+    pub(crate) fn steep_low_pass(cutoff: f64, rate: u32, sections: u32) -> Vec<Biquad> {
+        let widths = steep_widths(sections);
+        widths.map(|w| Biquad::low_pass(cutoff, rate, w)).collect()
+    }
+
+    /// The same, a high-pass.
+    pub(crate) fn steep_high_pass(cutoff: f64, rate: u32, sections: u32) -> Vec<Biquad> {
+        let widths = steep_widths(sections);
+        widths.map(|w| Biquad::high_pass(cutoff, rate, w)).collect()
     }
 
     /// Runs `values` through this filter, from rest, in place.
@@ -253,6 +276,12 @@ impl Biquad {
             *v = y;
         }
     }
+}
+
+/// Twice the quality of each section of a Butterworth filter.
+fn steep_widths(sections: u32) -> impl Iterator<Item = f64> {
+    let turn = std::f64::consts::PI / f64::from(4 * sections);
+    (0..sections).map(move |k| 1.0 / (f64::from(2 * k + 1) * turn).cos())
 }
 
 /// The WAV file `bytes` with its format and its samples alone: hound loses

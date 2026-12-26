@@ -8,6 +8,7 @@
 //! miss.
 
 use crate::notes::{self, AT, GRANDS, decibels, power, whole};
+use chiff::PianoKind;
 use chiff::tuning::piano::{self as tuning, KEYS, NUMBERS, STRIKE, Table, Tables};
 use chiff_tune::measure::plucked::{Fall, Plucked, TIMES};
 use chiff_tune::{Error, Result};
@@ -415,7 +416,14 @@ fn own(tables: &Tables) -> Result<Vec<Plucked>> {
             .step_by(2 * usize::from(THREADS))
             .map(|key| {
                 let hz = notes::hz_of(key);
-                let samples = tuning::note(tables, hz, 0.0, notes::LENGTH, notes::OWN_RATE);
+                let samples = tuning::note(
+                    PianoKind::Grand,
+                    tables,
+                    hz,
+                    0.0,
+                    notes::LENGTH,
+                    notes::OWN_RATE,
+                );
                 notes::measured(&notes::own_audio(&samples, notes::OWN_RATE), key)
             })
             .collect()
@@ -540,7 +548,14 @@ mod tests {
             let note = Note::new(Instrument::Piano(Piano::default()), hz, length);
             let sound = Sound::Note(note.emphasis(emphasis));
             let theirs = Renderer::new(48_000).unwrap().render(&sound).unwrap();
-            let own = tuning::note(&tuning::tables(), hz, emphasis, length, 48_000);
+            let own = tuning::note(
+                PianoKind::Grand,
+                &tuning::tables(PianoKind::Grand),
+                hz,
+                emphasis,
+                length,
+                48_000,
+            );
             // Until the dampers fall.
             assert!(own[..24_000] == theirs.samples[..24_000], "{key}");
         }
@@ -550,7 +565,7 @@ mod tests {
     #[test]
     fn writes_chiffs_source() {
         let shipped = include_str!("../../../crates/chiff/src/instrument/piano/tables.rs");
-        let lines = fields(&tuning::tables())
+        let lines = fields(&tuning::tables(PianoKind::Grand))
             .into_iter()
             .map(|(name, value)| format!("{name}\t{value}\n"));
         let source = source(&lines.collect::<String>()).unwrap();

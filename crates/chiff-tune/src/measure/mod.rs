@@ -16,7 +16,9 @@
 //! - [`plucked`]: plucked strings left to ring: where their partials lie and
 //!   how each dies away (not from the Dart);
 //! - [`release`]: strings let go, how fast they are damped and the noise of
-//!   the mechanism (not from the Dart).
+//!   the mechanism (not from the Dart);
+//! - [`strike`]: struck notes: their attack, and the body sounding along
+//!   (not from the Dart).
 
 pub mod audio;
 pub mod held;
@@ -25,6 +27,7 @@ pub mod pitch;
 pub mod plucked;
 pub mod release;
 pub mod spectrum;
+pub mod strike;
 
 use std::f64::consts::LN_2;
 

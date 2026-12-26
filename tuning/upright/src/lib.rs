@@ -10,7 +10,9 @@ use chiff_tune::recipe::{self, Context, Corpus, Recipe};
 use std::path::Path;
 use std::process::ExitCode;
 use tune_piano::notes::{self, Layers};
-use tune_piano::{Ear, Measured, STRINGS, Tuned};
+use tune_piano::{Ear, Measured, STRINGS, Tuned, strikes};
+
+pub mod fit;
 
 /// Which layers of each upright are taken as chiff's emphasis −1, 0 and 1.
 const UPRIGHTS: &Layers = &[
@@ -75,6 +77,7 @@ impl Recipe for UprightRecipe {
             }
         }
         Ok(data.fitted(Tuned {
+            strikes: strikes::fields(held.iter().copied(), UPRIGHTS, fit::from_hz),
             notes: notes::fields(held.into_iter(), UPRIGHTS),
             release: Released::of(releases, REGIONS, |_| true)?,
             ear: Ear::NONE,
@@ -89,6 +92,9 @@ impl Recipe for UprightRecipe {
         own.retain(|held| !held.pedal);
         Tuned {
             notes: notes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF),
+            strikes: strikes::fields(own.iter().map(|note| ("chiff", note)), notes::CHIFF, |_| {
+                0.0
+            }),
             release: Released::of_chiff(&Instrument::Piano(upright()), REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
             ear: Ear::NONE,
@@ -109,7 +115,19 @@ impl Recipe for UprightRecipe {
     }
 }
 
-/// Runs a stage of the recipe from the command line.
+/// Runs a stage of the recipe from the command line, or `tables`.
 pub fn main() -> ExitCode {
+    if std::env::args().skip(1).eq(["tables"]) {
+        return match fit::run() {
+            Ok(text) => {
+                println!("{text}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("error: {e}");
+                ExitCode::from(2)
+            }
+        };
+    }
     recipe::main(UprightRecipe)
 }

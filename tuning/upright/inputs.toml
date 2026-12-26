@@ -131,3 +131,57 @@ value = 15.0
 by = "claude"
 date = "2026-12-26"
 why = "only the partials, some 50 dB below the note"
+
+[tolerance.body_db]
+value = 6.0
+by = "claude"
+date = "2026-12-25"
+why = "the three uprights differ by more; set by hand"
+
+[tolerance."body_db.200"]
+value = 12.0
+by = "claude"
+date = "2026-12-25"
+why = "from 0.1 s on chiff's case rings longer up there than recorded"
+
+[tolerance.body_strong_db]
+value = 3.0
+by = "claude"
+date = "2026-12-25"
+why = "as good as none recorded, and none in chiff"
+
+[tolerance.body_gentle_db]
+value = 6.0
+by = "claude"
+date = "2026-12-25"
+why = "recorded, the noise of the room comes nearer the softer the note"
+
+[tolerance.body_alike]
+value = 0.2
+by = "claude"
+date = "2026-12-25"
+why = "chiff's keys are a little more alike"
+
+[tolerance.attack_db]
+value = 7.5
+by = "claude"
+date = "2026-12-25"
+why = "the uprights differ by more; the swell of the strings is the grand's"
+
+[tolerance."attack_db.0"]
+value = 19.5
+by = "claude"
+date = "2026-12-25"
+why = "the first 5 ms, before the strings are heard: chiff has no noise of the hammer above 600 Hz"
+
+[tolerance.attack_strong_db]
+value = 8.5
+by = "claude"
+date = "2026-12-25"
+why = "chiff's emphasis of 1 is a note 11 dB louder, the loudest layer of the Meta Piano 4 dB"
+
+[tolerance."attack_strong_db.0"]
+value = 14.5
+by = "claude"
+date = "2026-12-25"
+why = "as above"
