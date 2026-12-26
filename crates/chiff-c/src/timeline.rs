@@ -447,6 +447,18 @@ pub unsafe extern "C" fn chiff_timeline_samples(timeline: *const ChiffTimeline) 
     unsafe { timeline.as_ref() }.map_or(0, |timeline| timeline.0.samples())
 }
 
+/// Samples from 0 to where the last note is let go, or audio ends if that
+/// is later; 0 for null.
+///
+/// # Safety
+///
+/// As `chiff_timeline_samples`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_timeline_held(timeline: *const ChiffTimeline) -> u64 {
+    // SAFETY: by the contract above.
+    unsafe { timeline.as_ref() }.map_or(0, |timeline| timeline.0.held())
+}
+
 /// The sample that something at `at` µs starts on; 0 for a time before 0
 /// and for null.
 ///
@@ -909,6 +921,8 @@ mod tests {
             assert!(!chiff_timeline_measure(timeline, &mut loudest, &mut peak));
             assert_eq!((loudest, peak), (1.0, 1.0));
             assert_eq!(chiff_timeline_estimate(timeline), want.estimate());
+            assert_eq!(chiff_timeline_held(timeline), want.held());
+            assert!((1..samples).contains(&want.held()));
             assert_eq!(chiff_timeline_estimate(ptr::null()), f64::NEG_INFINITY);
 
             let mut got = vec![0.0; whole.len()];
@@ -1223,6 +1237,7 @@ mod tests {
             assert_eq!(chiff_mixer_samples(ptr::null()), 0);
             assert_eq!(chiff_mixer_sample_rate(ptr::null()), 0);
             assert_eq!(chiff_timeline_samples(ptr::null()), 0);
+            assert_eq!(chiff_timeline_held(ptr::null()), 0);
             assert_eq!(chiff_timeline_sample_at(ptr::null(), 5), 0);
             assert_eq!(last_error(), "timeline is NULL");
             chiff_audio_free(sound);

@@ -265,6 +265,11 @@ final class ChiffTimeline {
   /// Samples from 0 to the end of what ends last.
   int get samples => chiff_timeline_samples(_live);
 
+  /// Samples from 0 to where the last note is let go, or audio ends if that
+  /// is later: a repeat of the piece starts there, as past it only releases
+  /// sound, up to [samples].
+  int get held => chiff_timeline_held(_live);
+
   /// The sample that something added at [at] starts on, to
   /// [ChiffMixer.seek] to; 0 for a time before 0.
   int sampleAt(Duration at) =>

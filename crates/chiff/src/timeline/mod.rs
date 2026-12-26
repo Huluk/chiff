@@ -85,6 +85,7 @@ const PEAK_BLOCK: usize = 4096;
 /// timeline.add(harp)?;
 /// timeline.add(click.at(half).gain_db(-3.0))?;
 /// assert_eq!(timeline.samples(), 63_216);
+/// assert_eq!(timeline.held(), 48_000);
 /// while timeline.render_next(0)? {}
 ///
 /// let mut mixer = timeline.mixer();
@@ -145,6 +146,14 @@ impl Placed {
         match self.source.samples() {
             0 => 0,
             samples => self.at + samples,
+        }
+    }
+
+    /// Where its last note is let go; 0 for one of no samples.
+    fn held(&self) -> u64 {
+        match self.source.samples() {
+            0 => 0,
+            _ => self.at + self.source.held(),
         }
     }
 }
@@ -346,6 +355,14 @@ impl Timeline {
     /// ([`crate::Plan::samples`] for a plan).
     pub fn samples(&self) -> u64 {
         self.parts.iter().map(Placed::end).max().unwrap_or(0)
+    }
+
+    /// Samples from 0 to where the last note is let go, or to where finished
+    /// audio ends if that is later: what follows in time, a repeat of the
+    /// piece, say, starts here. Past it only releases sound, up to
+    /// [`Timeline::samples`].
+    pub fn held(&self) -> u64 {
+        self.parts.iter().map(Placed::held).max().unwrap_or(0)
     }
 
     /// A mixer at its start, of the parts it has now: parts added later are

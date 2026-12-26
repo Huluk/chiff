@@ -609,9 +609,9 @@ do {
 chiff_mixer_fill(mixer, buf, frames);
 ```
 
-`chiff_timeline_sharing`, `chiff_timeline_estimate` and
-`chiff_timeline_measure` are Rust's `Timeline::sharing`, `estimate` and
-`measure`; `chiff_plan_loudness`, and
+`chiff_timeline_sharing`, `chiff_timeline_held`, `chiff_timeline_estimate`
+and `chiff_timeline_measure` are Rust's `Timeline::sharing`, `held`
+([where a repeat starts](timeline.md#parts)), `estimate` and `measure`; `chiff_plan_loudness`, and
 `loudness` in the plans' JSON (`null` where nothing sounds),
 `Plan::loudness` ([how loud a piece is](timeline.md#how-loud-a-piece-is)).
 

@@ -87,6 +87,7 @@ test("plays the piece of the C interface's tests", () => {
   const timeline = new Timeline(piece.session.sample_rate);
   for (const track of piece.tracks) timeline.addTrack(session, track);
   assert.ok(Number.isFinite(timeline.estimate()));
+  assert.ok(timeline.held > 0 && timeline.held < timeline.samples);
   assert.ok(rendered(timeline).some((sample) => Math.abs(sample) > 0.05));
 });
 

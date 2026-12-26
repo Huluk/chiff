@@ -119,6 +119,13 @@ impl Part {
         self.source.samples()
     }
 
+    /// How many samples, from its own start, until its last note is let go:
+    /// past it only its release sounds ([`Plan::held`] for a plan). All of
+    /// finished audio, which has no notes.
+    pub fn held(&self) -> u64 {
+        self.source.held()
+    }
+
     /// Its plan's rate, or the one given with its audio.
     pub fn sample_rate(&self) -> u32 {
         self.source.sample_rate()
@@ -159,6 +166,13 @@ impl Source {
     pub(super) fn samples(&self) -> u64 {
         match self {
             Source::Plan(planned) => planned.plan.samples(),
+            Source::Audio { samples, .. } => samples.len() as u64,
+        }
+    }
+
+    pub(super) fn held(&self) -> u64 {
+        match self {
+            Source::Plan(planned) => planned.plan.held(),
             Source::Audio { samples, .. } => samples.len() as u64,
         }
     }

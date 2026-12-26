@@ -381,6 +381,11 @@ int chiff_timeline_add_audio(ChiffTimeline *timeline, const ChiffAudio *audio,
 /* Samples from 0 to the end of what ends last; 0 for NULL. */
 uint64_t chiff_timeline_samples(const ChiffTimeline *timeline);
 
+/* Samples from 0 to where the last note is let go, or audio ends if that is
+ * later: a repeat of the piece starts there, as past it only releases sound.
+ * 0 for NULL. */
+uint64_t chiff_timeline_held(const ChiffTimeline *timeline);
+
 /* The sample that something added at at (microseconds) starts on, to seek
  * to; 0 for a time before 0 and for NULL. */
 uint64_t chiff_timeline_sample_at(const ChiffTimeline *timeline, int64_t at);

@@ -83,6 +83,8 @@ void main() {
     final expected = _read(want, 4801);
     final timeline = onDemand();
     expect(timeline.samples, whole.samples);
+    expect(timeline.held, whole.held);
+    expect(timeline.held, inExclusiveRange(0, timeline.samples));
     expect(timeline.readyTo(), 0);
     expect(await timeline.ready(const Duration(milliseconds: 1)), isFalse);
     expect(await timeline.measure(), isNull);
