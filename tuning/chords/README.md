@@ -24,7 +24,7 @@ Tunes with chord symbols, one version of each, none of them in both sets:
 
 | files | folk | popular | hymns | for |
 |---|---|---|---|---|
-| `sheets-train.txt`, `sheets-train.tsv` | 224 | 117 | 16 | as `train` |
+| `sheets-train.txt`, `sheets-train.tsv` | 224 | 117 | 16 | as `train`, but the 150 from PDMX only for `cross` |
 | `sheets-test.txt`, `sheets-test.tsv` | 112 | 58 | 7 | as `test` |
 
 - `psa/ID.xml`: the Public Domain Song Anthology, David Berger and Chuck
@@ -38,7 +38,7 @@ Tunes with chord symbols, one version of each, none of them in both sets:
   <https://doi.org/10.5281/zenodo.15571083>, the score in `NAME.mxl` of its
   archive; only scores their makers gave as CC0, and of these only traditional
   tunes and those long in the public domain, picked by title. Some names are
-  garbled in PDMX.
+  garbled in PDMX. They are scored, not fitted to: see [PDMX](#pdmx).
 
 They are drawn by `split` from the 621 of `candidates.tsv`, which were picked by
 hand:
@@ -85,11 +85,36 @@ be repeated from the repository.
 To draw the sheets anew, remove both and give `split` all of `candidates.tsv`,
 read from the scores.
 
+## PDMX
+
+The tables are not fitted to the tunes from PDMX (`pdmx` in `inputs.toml`),
+though that would find a few more chords. In `cross`:
+
+| | with PDMX | without | PDMX adds |
+|---|---|---|---|
+| folk, all | 75.1 % | 74.1 % | +1.0 |
+| folk, major | 79.4 % | 78.4 % | +1.0 |
+| folk, minor | 63.5 % | 62.1 % | +1.4 |
+| folk, key guessed | 75.3 % | 73.5 % | +1.8 |
+| hymns | 72.1 % | 71.5 % | +0.6 |
+| popular | 55.2 % | 55.5 % | -0.3 |
+| Lieder | 51.3 % | 51.7 % | -0.4 |
+
+We think that fitting to PDMX would put no licence obligation on users of
+chiff: the scores are CC0, CC BY 4.0 is the licence of the collection, and chiff
+would hold only numbers fitted to a few hundred of its scores. For now we ship
+without it all the same: that makes the licences completely clear, as all that
+`chiff::arrange` is fitted to is CC0 or in the public domain, and little is
+lost.
+
+The tunes from PDMX stay in `cross` and `test`, where they are most of the folk
+tunes and all of the hymns. To fit to them, set `pdmx` to 1.
+
 ## Stages
 
 ```sh
 cargo run -p tune-chords --release -- cross          # a quarter of an hour
-cargo run -p tune-chords --release -- emit --refit   # 2 minutes; writes chord_tables.rs
+cargo run -p tune-chords --release -- emit --refit   # 1 to 2 minutes; writes chord_tables.rs
 cargo run -p tune-chords --release -- check          # fits again and compares
 cargo run -p tune-chords --release -- test           # the songs kept apart
 cargo run -p tune-chords --release -- read LIST.tsv SCORES
@@ -112,7 +137,7 @@ own.
   steps above its root, and one for each chord of a mode, by the degree of the
   scale, held near 0 so that it says only what the first does not.
 - A folk tune and a hymn count 3 times, so that the many Lieder do not drown
-  them. Dorian and Mixolydian tunes are scored, not fitted to.
+  them, those from PDMX not at all. Dorian and Mixolydian tunes are scored, not fitted to.
 - chiff takes the likeliest chord at each place, not the likeliest chain.
 - The key is fitted apart, by the time each note sounds and by the last one.
 
@@ -124,19 +149,19 @@ in `cross` and, after it, in `test`:
 | | Lieder | folk | popular | hymns |
 |---|---|---|---|---|
 | fitted to the Lieder alone, without scale degrees | 52.1 %, 51.4 % | 71.1 %, 68.8 % | 52.3 %, 47.1 % | 69.8 %, 67.5 % |
-| these tables | 51.3 %, 50.8 % | 75.1 %, 71.1 % | 55.2 %, 50.9 % | 72.1 %, 68.7 % |
-| these tables, the key guessed | 50.5 %, 49.9 % | 75.3 %, 70.6 % | 55.2 %, 50.9 % | 72.1 %, 72.2 % |
-| keys guessed, `test` | 226 of 253 | 104 of 112 | 58 of 58 | 6 of 7 |
+| these tables | 51.7 %, 51.0 % | 74.1 %, 69.7 % | 55.5 %, 50.9 % | 71.5 %, 69.6 % |
+| these tables, the key guessed | 51.1 %, 50.1 % | 73.5 %, 69.3 % | 55.5 %, 50.9 % | 71.5 %, 73.9 % |
+| keys guessed, `test` | 229 of 253 | 104 of 112 | 58 of 58 | 6 of 7 |
 
 The first row is what was shipped before; its hymns are one or two more. `cross`
 was run when the fit still ended a little early, which moved the scores by 0.2 %
 at most in `test`.
 
 In `test`, the songs in major and minor, Tontreffer's harmoniser, by hand, has
-42.9 % of the Lieder, 70.6 % of the folk tunes (these tables 71.7 %) and 47.2 %
+42.9 % of the Lieder, 70.6 % of the folk tunes (these tables 70.2 %) and 47.2 %
 of the popular songs. It was not told where phrases end, which it can use. In
-major folk tunes the two are alike (76 %), in minor these tables are better
-(60 % against 55 %).
+major folk tunes it is a little better (76 % against 75 %), in minor these
+tables are (58 % against 55 %).
 
 ## What was tried
 

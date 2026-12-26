@@ -50,7 +50,15 @@ why = "popular songs left out: 54.0 % with 0, 56.1 with 1; the others as good"
 value = 3.0
 by = "claude"
 date = "2026-12-26"
-why = "as the folk tunes; too few to tell"
+why = "as the folk tunes; too few to tell; all are from PDMX, so none count now"
+
+# How much a song from PDMX counts, times the weight of its kind.
+
+[limits.pdmx]
+value = 0.0
+by = "owner"
+date = "2026-12-26"
+why = "PDMX is CC BY 4.0: without it nobody has to ask whether chords found need a credit; folk tunes left out: 75.1 % with 1, 74.1 with 0"
 
 [tolerance."*"]
 value = 0.03

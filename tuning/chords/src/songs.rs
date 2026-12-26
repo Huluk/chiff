@@ -13,6 +13,8 @@ pub struct Song {
     pub kind: String,
     /// Whether it has enough clear chords to be fitted to.
     pub counted: bool,
+    /// Whether it is from PDMX.
+    pub is_pdmx: bool,
     pub key: Key,
     pub track: Track,
     pub bars: Bars,
@@ -132,6 +134,7 @@ fn parse(song: &str, about: &str, is_sheet: bool) -> Option<Song> {
         composer: composer.to_owned(),
         kind: kind.to_owned(),
         counted: *about.get(5)? == "yes",
+        is_pdmx: about.get(6)?.starts_with("pdmx/"),
         key: Key::new(tonic, mode),
         chords: places.iter().map(chord).collect(),
         track,
