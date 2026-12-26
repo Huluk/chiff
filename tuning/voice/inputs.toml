@@ -1,6 +1,5 @@
 # The voice's choices by ear and by hand, from Tontreffer's second fit
-# (doc/tried.md, "Voice: the fit to singers"); read by the fit once it is
-# built. Shares are of the value, 0.25 for 25 %.
+# (doc/tried.md, "Voice: the fit to singers"). Shares are of the value, 0.25 for 25 %.
 
 [limits.men_formants]
 value = 0.25
@@ -20,11 +19,29 @@ by = "owner"
 date = "2026-11-12"
 why = "beyond, the fit followed the widely spaced harmonics without predicting better"
 
+[limits.tilt_db]
+value = -3.0
+by = "claude"
+date = "2026-12-26"
+why = "the brightest tilt the second fit tried, -3 to 2 dB per octave; the women still get brighter beyond"
+
 [adjust.tilt_step_db]
 value = 1.0
 by = "owner"
 date = "2026-11-12"
 why = "tilt rounded to whole dB per octave of harmonic number (men -2, women -3)"
+
+[adjust.formant_step_hz]
+value = 10.0
+by = "owner"
+date = "2026-11-12"
+why = "F1 and F2 rounded to 10 Hz"
+
+[adjust.bandwidth_factor]
+value = 0.6
+by = "owner"
+date = "2026-12-23"
+why = "F1 to F4 0.6 as wide as in the second fit: closer to the straight long tones, rendered and measured in Tontreffer; the levels of harmonics alone cannot tell"
 
 [fixed.men_f3_bandwidth_hz]
 value = 156.0
@@ -51,7 +68,163 @@ date = "2026-11-12"
 why = "no floor for the women's fundamental"
 
 [data.legacy_check_singers]
-value = ["vocalset/female2", "vocalset/male1", "vocalset/male5"]
+value = ["vocalset/female8", "vocalset/male2", "vocalset/male3"]
 by = "owner"
 date = "2026-12-21"
-why = "VocalSet's test singers were in the second fit; check only, never a fit"
+why = "VocalSet's validation singers were in the second fit; check only, never a fit. So were its test singers, which no stage reads"
+
+[tolerance.men]
+value = "4 %"
+by = "claude"
+date = "2026-12-26"
+why = "the second fit had the four singers more that are held back here"
+
+[tolerance."men.a"]
+value = "16 %"
+by = "claude"
+date = "2026-12-26"
+why = "hangs on who sings: 770 and 1240 Hz by the seven men of train, 690 and 1400 by all eleven, near the 710 and 1410 shipped"
+
+[tolerance.women]
+value = "4 %"
+by = "claude"
+date = "2026-12-26"
+why = "as the men's"
+
+[tolerance."women.a"]
+value = "8 %"
+by = "claude"
+date = "2026-12-26"
+why = "as the men's a: 950 Hz by the seven women of train, 890 by all nine"
+
+[tolerance."women.u"]
+value = "16 %"
+by = "claude"
+date = "2026-12-26"
+why = "400 Hz by the seven women of train, 350 by all nine"
+
+[tolerance."men.bandwidth"]
+value = "16 %"
+by = "claude"
+date = "2026-12-26"
+why = "the bandwidths of seven singers for all then; measured anew"
+
+[tolerance."men.higher.b5"]
+value = "25 %"
+by = "claude"
+date = "2026-12-26"
+why = "as the bandwidths; F5 is weak in the recordings"
+
+[tolerance."men.fundamental_share"]
+value = 0.0
+by = "claude"
+date = "2026-12-26"
+why = "chosen, see fixed"
+
+[tolerance."men.opening"]
+value = 0.03
+by = "claude"
+date = "2026-12-26"
+why = "a longer opening and a longer closing give much the same levels"
+
+[tolerance."men.closing"]
+value = 0.04
+by = "claude"
+date = "2026-12-26"
+why = "as the opening"
+
+[tolerance."men.tilt"]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "one step: the errors of neighbouring steps lie within 0.1 dB; the second fit chose between rendered notes"
+
+[tolerance."men.vibrato_hz"]
+value = 0.5
+by = "claude"
+date = "2026-12-26"
+why = "one middle for men and women, 5.5 Hz; recorded 5.1 and 5.4"
+
+[tolerance."men.spread"]
+value = 0.03
+by = "claude"
+date = "2026-12-26"
+why = "seven singers, each known to about as much"
+
+[tolerance."men.spread.tilt_db"]
+value = 0.8
+by = "claude"
+date = "2026-12-26"
+why = "a man's narrower than recorded by ear: further off he sounded like none of them"
+
+[tolerance."men.spread.vibrato_hz"]
+value = 0.2
+by = "claude"
+date = "2026-12-26"
+why = "one spread for men and women"
+
+[tolerance."women.bandwidth"]
+value = "16 %"
+by = "claude"
+date = "2026-12-26"
+why = "the bandwidths of seven singers for all then; measured anew"
+
+[tolerance."women.higher.b5"]
+value = "25 %"
+by = "claude"
+date = "2026-12-26"
+why = "as the bandwidths; F5 is weak in the recordings"
+
+[tolerance."women.fundamental_share"]
+value = 0.0
+by = "claude"
+date = "2026-12-26"
+why = "chosen, see fixed"
+
+[tolerance."women.opening"]
+value = 0.03
+by = "claude"
+date = "2026-12-26"
+why = "a longer opening and a longer closing give much the same levels"
+
+[tolerance."women.closing"]
+value = 0.04
+by = "claude"
+date = "2026-12-26"
+why = "as the opening"
+
+[tolerance."women.tilt"]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "one step: the errors of neighbouring steps lie within 0.1 dB; the second fit chose between rendered notes"
+
+[tolerance."women.vibrato_hz"]
+value = 0.5
+by = "claude"
+date = "2026-12-26"
+why = "one middle for men and women, 5.5 Hz; recorded 5.1 and 5.4"
+
+[tolerance."women.spread"]
+value = 0.03
+by = "claude"
+date = "2026-12-26"
+why = "seven singers, each known to about as much"
+
+[tolerance."women.spread.tilt_db"]
+value = 0.7
+by = "claude"
+date = "2026-12-26"
+why = "a man's narrower than recorded by ear: further off he sounded like none of them"
+
+[tolerance."women.spread.vibrato_hz"]
+value = 0.2
+by = "claude"
+date = "2026-12-26"
+why = "one spread for men and women"
+
+[tolerance."women.spread.f2_scale"]
+value = 0.05
+by = "claude"
+date = "2026-12-26"
+why = "chiff gives women none; recorded 0.04, as the men's"

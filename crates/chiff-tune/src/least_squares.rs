@@ -114,7 +114,7 @@ pub fn cost(residuals: &[f64]) -> f64 {
 
 /// `x` where `a` x = `b`, `a` symmetric and positive (Cholesky); none where
 /// it is not.
-fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
+pub fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
     let n = b.len();
     for i in 0..n {
         for j in 0..=i {

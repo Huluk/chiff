@@ -97,31 +97,35 @@ cargo run -p tune-<x> --release -- fetch | measure | fit | emit --refit | check 
 `measure` keeps its results in the cache (`measured/<recipe>/`): as JSON
 for the stages after it and, where the recipe gives columns, as a table
 (`measured.tsv`, one line per measured item, after its corpus, path,
-singer and split).
+singer and split). A file a recipe does not need (`Recipe::needs`) may be
+missing from the cache.
 
 Its choices (limits, adjustments by ear, fixed values, tolerances, data) are
 in `tuning/<x>/inputs.toml`, each with who set it and when.
 
 ## What can be reproduced
 
-On 2026-12-25 every recipe but the voice's was run again from the recordings:
+On 2026-12-25 every recipe (the voice's on 2026-12-26) was run again from the
+recordings:
 `emit` gave each value of its table (`piano.tsv`, `notes.tsv` and so on) as
-committed. These hold what the recordings measure. Only the recipes of the harp
-and of the two pianos also fit chiff's constants from them. For the others, what
-is known, and guesses why it differs:
+committed. These hold what the recordings measure. Only the recipes of the
+guitar and the voice (since 2026-12-26), the harp and the two pianos also fit
+chiff's constants from them. What is known of each, and guesses why it differs:
 
 | constants | reproduced | why not, a guess where so marked |
 |---|---|---|
 | grand, `piano/tables.rs` | nearly: by the median within 0.3 dB and 2 % | its recipe fits them again; the Kawai is measured better now, and chiff has changed since, see [its recipe](../../tuning/piano/README.md) |
 | grand's pedal, knock and release | no | set by hand, the knock by ear; the recipe compares them with the recordings |
 | upright, `piano/upright.rs` | nearly: the levels within 0.3 dB by the median, emphasis within 0.04 dB | its recipe fits the tables again; body and attack were set by hand, the recipe compares them with the recordings, see [its recipe](../../tuning/upright/README.md) |
-| guitar, `kinds.rs` | no | smoothed and rounded by hand after the scripts |
+| guitar, `kinds.rs` | yes, by the median exactly | its recipe fits them again and adjusts them as its inputs say; the archtop's stiffness on two strings and the classical body below 300 Hz differ, see [its recipe](../../tuning/guitar/README.md) |
+| guitar's emphasis | within 4 dB, 6 dB at the top of the soft layer | chosen by hand between the median and the farthest notes |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
 | folk harp's strings, body and knock | nearly | its recipe fits them again; smoothed, rounded and partly chosen by hand, see [its recipe](../../tuning/harp/README.md) |
 | harps' first fall | nearly: 78 ms for 60, the drops within 0.6 dB | the folk harp's drop from G3 up was set by hand, 2.5 dB for 1.4 |
 | harps' release | yes, 28.8 ms for 28 | |
 | harpsichord | no | read off the tables and rounded by hand |
-| voice | not tried | its recipe only measures; the fit was made in Tontreffer |
+| voice: formants, bandwidths, pulse, tilt, spreads | nearly: 37 of 42 formants within 3 %, bandwidths within 21 % | its recipe fits them again; A and the women's U differ, as six of the twenty singers fitted then are held back now, see [its recipe](../../tuning/voice/README.md) |
+| voice: classical vowels, waver, high notes, high band | no | fitted in Tontreffer to rendered notes or by scripts not found |
 | flute, concert harp, organ, claves, metronome | not tried | no recipe |
 
 ## Spectrograms and comparison sheets

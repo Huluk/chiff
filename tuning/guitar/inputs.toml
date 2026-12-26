@@ -1,12 +1,145 @@
-# The guitars' choices by ear and by hand, and how far chiff's notes may lie
-# from the recordings' medians. `fixed` only records what chiff's guitar/
-# holds, for a refit to keep, and is not read.
+# The guitars' choices by ear and by hand, and how far chiff's constants may lie
+# from the fit and its notes from the recordings' medians. `fitted.tsv` shows
+# the constants before and after them. Strings are numbered from 6, the lowest,
+# to 1; lists over strings go from 1 to 6.
 
-[fixed.emphasis_layers]
-value = "farther half"
+[adjust.emphasis_quantile]
+value = 0.85
 by = "claude"
 date = "2026-12-24"
-why = "`STRONG` and `GENTLE` in strings.rs, from the brighter half of the loud layer and the duller half of the soft one: the owner heard the medians as not far enough"
+why = "`STRONG` and `GENTLE` in strings.rs: from the brightest notes of the loud layer and the dullest of the soft one, as the owner heard the medians as not far enough"
+
+[adjust.tone_share]
+value = 0.7
+by = "claude"
+date = "2026-12-24"
+why = "each kind is one guitar: its strings differ less in chiff than on the recording"
+
+[adjust.tone_least_db]
+value = -14.0
+by = "claude"
+date = "2026-12-24"
+why = "few partials tell at the highest Hz"
+
+[adjust.tone_most_db]
+value = 8.0
+by = "claude"
+date = "2026-12-24"
+why = "few partials tell at the highest Hz"
+
+[adjust.tone_most_at_top_db]
+value = 6.0
+by = "claude"
+date = "2026-12-24"
+why = "at 9 kHz, where hardly any partial tells"
+
+[adjust.losses_rise]
+value = 1.15
+by = "claude"
+date = "2026-12-24"
+why = "from 4.5 kHz up each value is at least so many times the one before: few partials are heard there for long enough"
+
+[adjust."flat_top.losses_octaves"]
+value = -0.2
+by = "claude"
+date = "2026-12-24"
+why = "chiff's notes, measured, fell 0.31 octaves faster than the ones held back from the fit"
+
+[adjust."flat_top.wound_losses"]
+value = 1.35
+by = "claude"
+date = "2026-12-24"
+why = "strings 6 to 4 from 4.5 kHz up; the reason was not written down"
+
+[adjust."flat_top.treble_tone_most_db"]
+value = 2.0
+by = "claude"
+date = "2026-12-24"
+why = "strings 3 to 1 at 9 kHz; the reason was not written down"
+
+[adjust."flat_top.radiation_to_320_hz_db"]
+value = -24.0
+by = "claude"
+date = "2026-12-24"
+why = "level where the modes, milder than fitted, carry the body"
+
+[adjust."classical.losses_octaves"]
+value = -0.15
+by = "claude"
+date = "2026-12-24"
+why = "chiff's notes, measured, fell 0.14 octaves faster than the ones held back from the fit"
+
+[adjust."arch_top.losses_octaves"]
+value = -0.3
+by = "claude"
+date = "2026-12-24"
+why = "chiff's notes, measured, fell 0.36 octaves faster than the ones held back from the fit"
+
+[adjust."arch_top.losses_rise_to_3_khz"]
+value = 1.3
+by = "claude"
+date = "2026-12-24"
+why = "from 2 kHz; few partials are heard there for long enough"
+
+[adjust."arch_top.tone_share"]
+value = 0.55
+by = "claude"
+date = "2026-12-24"
+why = "of what `tone_share` leaves: neighbouring strings are to sound alike"
+
+[adjust."arch_top.evened"]
+value = 0.5
+by = "claude"
+date = "2026-12-24"
+why = "how far each string goes towards the mean of its neighbours, for the same reason"
+
+[adjust."arch_top.treble_tone_db"]
+value = [0.0, 0.0, 1.0, 5.0, 10.0]
+by = "claude"
+date = "2026-12-24"
+why = "at 600 Hz to 9 kHz: high notes were 10 to 22 dB too dull"
+
+[adjust."arch_top.treble_tone_strings"]
+value = [1.0, 0.8, 0.5, 0.3, 0.0, 0.0]
+by = "claude"
+date = "2026-12-24"
+why = "how much of `treble_tone_db` each string takes"
+
+[adjust."arch_top.d_against_g_db"]
+value = 1.5
+by = "claude"
+date = "2026-12-24"
+why = "string 4 brighter, string 3 duller, half as much at 600 Hz: else the step from F#3 to G3 brightens by 25 %"
+
+[adjust."arch_top.bass_step_db"]
+value = 1.0
+by = "claude"
+date = "2026-12-24"
+why = "with the slope: far more than recorded below 220 Hz, or low notes are heard an octave high"
+
+[adjust."arch_top.bass_slope_db"]
+value = 3.0
+by = "claude"
+date = "2026-12-24"
+why = "per octave down from 320 Hz"
+
+[fixed."arch_top.reach"]
+value = 0.06
+by = "claude"
+date = "2026-12-24"
+why = "between the best place here, 0.05 m, and that of an earlier fit without tones of the strings, 0.07 m"
+
+[fixed."arch_top.stiffness.4"]
+value = 60e-6
+by = "claude"
+date = "2026-12-24"
+why = "near string 3, so that the step from F#3 to G3 is even; see arch_top.d_against_g_db"
+
+[fixed."arch_top.stiffness.2"]
+value = 50e-6
+by = "claude"
+date = "2026-12-24"
+why = "no recorded note was played on it"
 
 [fixed.hand_level_db]
 value = 42.0
@@ -19,12 +152,6 @@ value = "meta-steel-guitar"
 by = "claude"
 date = "2026-12-24"
 why = "`MISSING` and `EARLY` in strings.rs, for every kind: the archtop's own attack sounds distorted; the owner found Meta's picks fine"
-
-[fixed.arch_top_radiation_db]
-value = [[70.0, -5.4], [100.0, -7.0], [150.0, -8.7]]
-by = "claude"
-date = "2026-12-24"
-why = "`radiation` in kinds.rs, by Hz: far more than recorded below 140 Hz, or low notes are heard an octave high"
 
 [fixed.flat_top_modes]
 value = [[104.0, 8.0, 6.0], [192.0, 7.0, -9.0], [385.0, 20.0, 0.6]]
@@ -85,3 +212,105 @@ value = "75 %"
 by = "claude"
 date = "2026-12-25"
 why = "as fall_ms: the highest strings differ the most, 16 ms against 27"
+
+[tolerance.flat_top]
+value = 0.15
+by = "claude"
+date = "2026-12-26"
+why = "tones, radiation and modes in dB: chiff's were rounded at each step, the fit's at the end"
+
+[tolerance.arch_top]
+value = 0.15
+by = "claude"
+date = "2026-12-26"
+why = "tones, radiation and modes in dB: chiff's were rounded at each step, the fit's at the end"
+
+[tolerance.classical]
+value = 0.3
+by = "claude"
+date = "2026-12-26"
+why = "tones, radiation and modes in dB: chiff's were rounded at each step, the fit's at the end"
+
+[tolerance."flat_top.loss"]
+value = "5 %"
+by = "claude"
+date = "2026-12-26"
+why = "as the tones"
+
+[tolerance."arch_top.loss"]
+value = "5 %"
+by = "claude"
+date = "2026-12-26"
+why = "as the tones"
+
+[tolerance."classical.loss"]
+value = "5 %"
+by = "claude"
+date = "2026-12-26"
+why = "as the tones"
+
+[tolerance."flat_top.stiffness"]
+value = "10 %"
+by = "claude"
+date = "2026-12-26"
+why = "read off by hand, some at a fret"
+
+[tolerance."classical.stiffness"]
+value = "20 %"
+by = "claude"
+date = "2026-12-26"
+why = "read off by hand, some at a fret"
+
+[tolerance."arch_top.stiffness"]
+value = "35 %"
+by = "claude"
+date = "2026-12-26"
+why = "read off by hand; string 3's goes with string 4's, see fixed"
+
+[tolerance."classical.radiation.70"]
+value = 3.1
+by = "claude"
+date = "2026-12-26"
+why = "the recipe tries more starts and finds a closer fit; only the first mode sounds there"
+
+[tolerance."classical.radiation.100"]
+value = 3.1
+by = "claude"
+date = "2026-12-26"
+why = "the recipe tries more starts and finds a closer fit; only the first mode sounds there"
+
+[tolerance."classical.radiation.150"]
+value = 3.1
+by = "claude"
+date = "2026-12-26"
+why = "the recipe tries more starts and finds a closer fit; only the first mode sounds there"
+
+[tolerance."classical.radiation.220"]
+value = 3.1
+by = "claude"
+date = "2026-12-26"
+why = "the recipe tries more starts and finds a closer fit; only the first mode sounds there"
+
+[tolerance."classical.radiation.320"]
+value = 3.1
+by = "claude"
+date = "2026-12-26"
+why = "the recipe tries more starts and finds a closer fit; only the first mode sounds there"
+
+[tolerance.strong]
+value = 2.0
+by = "claude"
+date = "2026-12-26"
+why = "chiff has values between the median and the farthest notes, by hand; as far as the fit on the whole"
+
+[tolerance.gentle]
+value = 4.5
+by = "claude"
+date = "2026-12-26"
+why = "as strong"
+
+[tolerance."gentle.6500"]
+value = 7.0
+by = "claude"
+date = "2026-12-26"
+why = "the soft layer is lost in the noise there, so that it falls by at least so much"

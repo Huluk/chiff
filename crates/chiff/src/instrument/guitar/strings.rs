@@ -36,7 +36,7 @@ pub(super) struct Stroke {
 /// dB over Hz: from the median to the farther notes of the steel-string
 /// guitar's loud and soft layers against its middle one, string by string
 /// and fret by fret (Meta), the archtop's (Shinyguitar) near them.
-const STRONG: &Response = &[
+pub(super) const STRONG: &Response = &[
     (300.0, 0.0),
     (600.0, 4.5),
     (1000.0, 7.0),
@@ -45,7 +45,7 @@ const STRONG: &Response = &[
     (4000.0, 13.0),
     (6500.0, 16.0),
 ];
-const GENTLE: &Response = &[
+pub(super) const GENTLE: &Response = &[
     (300.0, 0.0),
     (600.0, -11.0),
     (1000.0, -16.5),

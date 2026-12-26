@@ -41,6 +41,27 @@ impl Entry {
             _ => fail(format!("{:?} is not a number", self.value)),
         }
     }
+
+    /// The value as a list of numbers.
+    pub fn numbers(&self) -> Result<Vec<f64>> {
+        numbers(&self.value)
+    }
+
+    /// The value as a list of lists of numbers.
+    pub fn rows(&self) -> Result<Vec<Vec<f64>>> {
+        match self.value.as_array() {
+            Some(rows) => rows.iter().map(numbers).collect(),
+            None => fail(format!("{:?} is not a list of lists", self.value)),
+        }
+    }
+}
+
+fn numbers(value: &toml::Value) -> Result<Vec<f64>> {
+    let number = |v: &toml::Value| v.as_float().or(v.as_integer().map(|n| n as f64));
+    let numbers = value
+        .as_array()
+        .and_then(|a| a.iter().map(number).collect());
+    numbers.ok_or_else(|| crate::Error::new(format!("{value:?} is not a list of numbers")))
 }
 
 /// How far a check's refit may lie from the shipped value.
@@ -303,6 +324,24 @@ date = "2026-12-21"
             );
         }
         assert!(Inputs::parse("[colour.x]\nvalue = 1\nby = \"a\"\ndate = \"2026-12-21\"").is_err());
+    }
+
+    #[test]
+    fn reads_lists() {
+        let entry = |value: &str| Entry {
+            value: toml::from_str::<toml::Table>(&format!("v = {value}")).unwrap()["v"].clone(),
+            by: "owner".to_string(),
+            date: "2026-12-26".to_string(),
+            why: None,
+        };
+        assert_eq!(entry("[1, 2.5]").numbers(), Ok(vec![1.0, 2.5]));
+        assert_eq!(
+            entry("[[1, 2.5], [3]]").rows(),
+            Ok(vec![vec![1.0, 2.5], vec![3.0]])
+        );
+        assert!(entry("[1, \"2\"]").numbers().is_err());
+        assert!(entry("[1, 2]").rows().is_err());
+        assert!(entry("1").numbers().is_err());
     }
 
     #[test]

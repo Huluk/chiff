@@ -67,7 +67,7 @@ fn plans_a_note_alone() {
     };
     assert_eq!(
         clip.id().as_str(),
-        "k1-piano-r6-48000-n-407b800000000000-s5"
+        "k1-piano-r7-48000-n-407b800000000000-s5"
     );
     assert_eq!(clip.samples(), samples_for(ms(1200), 48_000) as usize);
     let [placement] = plan.placements() else {
@@ -341,7 +341,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().as_str(),
         format!(
-            "k1-piano-r6-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
+            "k1-piano-r7-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -404,7 +404,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().as_str(),
         format!(
-            "k1-guitar_flat_top-r7-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_flat_top-r8-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),
@@ -2198,12 +2198,12 @@ fn ids_an_emphasis_only_where_there_is_one() {
     let hz = vec![220.0, 440.0];
     let id = |sound| Clip::new(sound, 48_000).id().as_str().to_owned();
     let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
-    let plain = "k1-guitar_flat_top-r7-48000-n-407b800000000000-s0";
+    let plain = "k1-guitar_flat_top-r8-48000-n-407b800000000000-s0";
     assert_eq!(id(Sound::Note(note(0.0))), plain);
     assert_eq!(id(Sound::Note(note(-0.0))), plain);
     assert_eq!(
         id(Sound::Note(note(0.5))),
-        "k1-guitar_flat_top-r7-48000-n-407b800000000000-e3fe0000000000000-s0"
+        "k1-guitar_flat_top-r8-48000-n-407b800000000000-e3fe0000000000000-s0"
     );
     let chord = |emphasis| {
         let chord = Chord::new(guitar(), hz.clone(), ms(500));

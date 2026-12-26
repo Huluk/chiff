@@ -97,7 +97,16 @@ fn measures_a_few_files_of_each_corpus() {
         fs::write(&path, manifest_text(&m, &rows)).unwrap();
         let m = Manifest::load(&path).unwrap();
         let linked = cache::adopt(&small.cache, &m, &ws.cache.raw(&m.corpus)).unwrap();
-        assert!(linked.complete(), "{}: {}", m.corpus, linked.summary());
+        let needed = |path: &String| {
+            let row = m.rows.iter().find(|r| r.path == *path).unwrap();
+            VoiceRecipe.needs(&m.corpus, row)
+        };
+        assert!(
+            linked.differs.is_empty() && !linked.missing.iter().any(needed),
+            "{}: {}",
+            m.corpus,
+            linked.summary()
+        );
     }
 
     let text = recipe::run(&VoiceRecipe, &small, Stage::Measure)
@@ -132,6 +141,6 @@ fn measures_a_few_files_of_each_corpus() {
     assert!(corpora.values().all(|&n| n >= 3), "{corpora:?}");
 
     let fit = recipe::run(&VoiceRecipe, &small, Stage::Fit);
-    assert!(fit.is_err_and(|e| e.to_string().contains("V1")));
+    assert!(fit.is_err_and(|e| e.to_string().contains("too few")));
     fs::remove_dir_all(&root).unwrap();
 }

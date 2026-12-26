@@ -27,10 +27,10 @@ date = "2026-12-26"
 why = "`case` in kinds.rs, by key, in dB below the note: the upright's resonances, by ear 1 to 4 dB quieter than the four grands' knock below 500 Hz from G5 up: the owner would rather have it too quiet than too loud"
 
 [fixed.case_ring]
-value = 0.5
-by = "claude"
+value = 0.4
+by = "owner"
 date = "2026-12-26"
-why = "as above, times the upright's: at C6, F♯6 and C7 the Steinway B and the Yamaha fall about twice as fast from 120 to 500 Hz"
+why = "times the upright's: 0.5 was 2 to 6 dB louder than the grands 0.1 to 0.25 s after the strike; at 0.4 it is as loud as they are on average"
 
 [tolerance.level_db]
 value = 6.0
@@ -261,10 +261,28 @@ date = "2026-12-23"
 why = "chiff's action has no noise above 2 kHz; the recordings' is some 80 dB below the note"
 
 [tolerance.body_db]
-value = 7.5
+value = 5.0
 by = "claude"
 date = "2026-12-26"
-why = "the case's resonances are the upright's, ringing half as long: up to 6 dB louder than the grands 0.1 to 0.25 s after the strike, then quieter"
+why = "the grands differ by more"
+
+[tolerance."body_db.50.400"]
+value = 10.0
+by = "claude"
+date = "2026-12-26"
+why = "the case dies away sooner than recorded from 0.3 s on, over 50 dB below the note: the owner would rather have it too short than too long"
+
+[tolerance."body_db.100.400"]
+value = 13.0
+by = "claude"
+date = "2026-12-26"
+why = "as above"
+
+[tolerance."body_db.200.400"]
+value = 13.0
+by = "claude"
+date = "2026-12-26"
+why = "as above"
 
 [tolerance.body_strong_db]
 value = 4.0

@@ -3,10 +3,12 @@
 The guitar's recipe: chiff's archtop, flat-top and classical guitar tuned to
 recordings.
 
-Level: **fitted with throwaway scripts, then smoothed and rounded by hand.**
-The constants in `crates/chiff/src/instrument/guitar/kinds.rs` come from
-the notes this recipe measures; it measures chiff's own notes in the same
-way and compares the two. It writes nothing into chiff.
+Level: **fitted here, then adjusted as `inputs.toml` says.** The recipe fits
+the constants in `crates/chiff/src/instrument/guitar/kinds.rs` and the
+emphasis in `strings.rs` to the recordings, applies the inputs' choices and
+compares the result with chiff. It also measures chiff's own notes as it does
+the recordings' and compares the two. `fitted.tsv` holds all of it, each
+constant before and after the choices; into chiff they are copied by hand.
 
 ## Data
 
@@ -27,7 +29,7 @@ CC BY 4.0; NoiseCollector, CC BY 3.0). See `CREDITS.md`.
 cargo run -p tune-guitar --release -- fetch     # into the cache
 cargo run -p tune-guitar --release -- measure
 cargo run -p tune-guitar --release -- check     # chiff against the recordings
-cargo run -p tune-guitar --release -- emit --refit   # notes.tsv
+cargo run -p tune-guitar --release -- emit --refit   # fitted.tsv
 ```
 
 For listening, and for a table of chiff's own partials:
@@ -46,11 +48,32 @@ A stroke is `keys:ms[:emphasis[:seed[:up]]]`; `800/2000` lets go after
 - `chiff_tune::measure::plucked` takes each note's partials: level at twelve
   times, and a fall in two parts.
 - Levels are explained as pluck place, string and body together, robustly,
-  with one gain per note; partials below the noise count as "at most".
+  with one gain per note; partials below the noise count as "at most". Of a
+  few places of the pluck the one with the least error is taken.
+- The body is then taken apart into four or five resonances and a smooth
+  curve, the best of the fits from many starts.
 - Losses are one curve over frequency per string, rising by 3 % a fret.
-- The body's lowest resonances are then set by hand, less prominent than
-  measured, so that neighbouring notes stay alike (`chiff-tune verify
-  guitar`).
+- Shinyguitar's second string was not played: it lies between its neighbours.
+- The classical guitar's strings are toned as Meta's; losses and body lie
+  between Meta's and Iowa's.
+- By hand (`adjust` and `fixed` in `inputs.toml`): the strings differ less
+  than fitted, and the body's lowest resonances are less prominent, so that
+  neighbouring notes stay alike (`chiff-tune verify guitar`). The losses are 10
+  to 19 % less than fitted, as chiff's notes, measured, fell so much faster.
+
+## What the fit gives back
+
+The recipe replaces the scripts the constants were made with. By the median
+it gives their values again exactly. What differs:
+
+| constants | chiff against the recipe | why |
+|---|---|---|
+| archtop, stiffness of strings 3 and 6 | 41 % more, 20 % less | read off by hand |
+| classical, radiation below 300 Hz | up to 3 dB less | the recipe finds a closer fit; its first resonance is 3 dB weaker for it |
+| emphasis | up to 4 dB either way, 6 dB in the soft layer at 6.5 kHz | chosen by hand between the median and the farthest notes; the soft layer is lost in the noise |
+
+By hand, without a fit: the strings' levels in a strum, and how a finger and a
+pick differ (`Touch`).
 
 ## How close it comes
 
@@ -89,4 +112,6 @@ with all notes in sight. "Before" is chiff's guitar of revision 1.
   the top, the hand's noise and the body included, which chiff adds on its own.
 
 The choices by ear and by hand, to be kept by a refit, are in
-`inputs.toml` under `fixed`, the tolerances below them.
+`inputs.toml` under `adjust` and `fixed`, the tolerances below them. A fixed
+value whose name holds no constant (`hand_level_db` and so on) only records
+what chiff holds.

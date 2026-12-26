@@ -146,6 +146,18 @@ impl Kind {
         formants.map(|hz| self.middle * hz)
     }
 
+    /// F1 to F4 of each vowel as first fitted.
+    #[cfg(feature = "tuning")]
+    pub(super) fn fitted(&self) -> &[[f64; 4]; 5] {
+        &self.formants
+    }
+
+    /// The formants above F4 as fitted.
+    #[cfg(feature = "tuning")]
+    pub(super) fn fitted_higher(&self) -> [Formant; 3] {
+        self.higher
+    }
+
     /// F4 in Hz of a vowel given by its formants, for the middle singer.
     pub(super) fn fourth(&self) -> f64 {
         self.middle * self.f4

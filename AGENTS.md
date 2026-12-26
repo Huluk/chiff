@@ -9,6 +9,12 @@
   `chiff` never depends on `chiff-organ`.
 - A pull request that adds or changes fitted values names the data they
   were fitted on and each dataset's licence.
+- New or changed tunings must be reproducible from the committed files
+  alone: the fit is code in the instrument's recipe (`tuning/<instrument>/`),
+  its recordings have a manifest in `tuning/data/`, and choices by ear or by
+  hand stand in `inputs.toml` with who made them, when and why. No values
+  from scripts, notes or measurements kept elsewhere. The recipe's `check`
+  passes, each tolerance giving its reason.
 - No per-singer parameter set that would rebuild a real singer's voice.
 - Sounds need not match Tontreffer's. A change of a model's output raises
   its `revision`; a change that is not meant to alter a sound leaves every

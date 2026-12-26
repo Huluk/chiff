@@ -77,8 +77,8 @@ const PULSE_POINTS: usize = 1024;
 
 /// A harmonic: its amplitude and the phase of its sine.
 #[derive(Clone, Copy)]
-struct Harmonic {
-    amplitude: f64,
+pub(super) struct Harmonic {
+    pub(super) amplitude: f64,
     phase: f64,
 }
 
@@ -555,7 +555,7 @@ pub(super) fn third_formant(kind: &Kind, set: VowelSet, f1: f64, f2: f64) -> f64
 /// The first `count` harmonics of the vocal folds' sound: a Rosenberg
 /// airflow pulse, opening over `opening` of a period, closing over
 /// `closing`, then shut, differentiated as the lips radiate it.
-fn glottal_harmonics(count: usize, opening: f64, closing: f64) -> Vec<Harmonic> {
+pub(super) fn glottal_harmonics(count: usize, opening: f64, closing: f64) -> Vec<Harmonic> {
     let flow: Vec<f64> = (0..PULSE_POINTS)
         .map(|i| rosenberg_flow(i as f64 / PULSE_POINTS as f64, opening, closing))
         .collect();
