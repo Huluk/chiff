@@ -8,18 +8,6 @@ by = "claude"
 date = "2026-12-24"
 why = "times the recorded change at an emphasis of -1, `farther` in kinds.rs: the owner heard the recorded pianissimo as too mild"
 
-[adjust.knock_quieter_db]
-value = 14.0
-by = "claude"
-date = "2026-12-26"
-why = "how far the knock lies below the recorded one from G5 up, over all bands, by `knocks` in kinds.rs: as loud as recorded the owner heard it as a snare drum. Below 1 kHz it is 18 dB"
-
-[adjust.knock_db_per_emphasis]
-value = 4.0
-by = "claude"
-date = "2026-12-24"
-why = "`louder` in kinds.rs, on top of the recorded change below 2 kHz: recorded, the knock hardly changes against the note, which was barely heard"
-
 [fixed.strong_factor]
 value = 1.25
 by = "claude"
@@ -27,10 +15,22 @@ date = "2026-12-24"
 why = "`harder` in kinds.rs, on the table of an emphasis of 1: the owner heard it as too mild. Not applied by check: as measured, chiff's notes then lie at the recorded fortissimo, not beyond it"
 
 [fixed.knock_db]
-value = [[36, 22.0], [60, 25.0], [84, 27.0]]
+value = [[36, 22.0], [60, 25.0], [72, 26.0], [84, 15.0]]
 by = "claude"
-date = "2026-12-24"
-why = "`knocks` in kinds.rs, by key, in dB below the note; `knock_quieter_db` above is what this comes to against the recordings"
+date = "2026-12-26"
+why = "`knocks` in kinds.rs, by key, in dB below the note: the owner heard the knock of noise alone, as loud as recorded, as a snare drum. This is 12 dB louder at C6 than up to revision 5, with the case below 500 Hz, and no louder the harder the key is struck"
+
+[fixed.case_db]
+value = [[36, 61.5], [60, 41.5], [72, 25.5], [84, 15.5]]
+by = "claude"
+date = "2026-12-26"
+why = "`case` in kinds.rs, by key, in dB below the note: the upright's resonances, by ear 1 to 4 dB quieter than the four grands' knock below 500 Hz from G5 up: the owner would rather have it too quiet than too loud"
+
+[fixed.case_ring]
+value = 0.5
+by = "claude"
+date = "2026-12-26"
+why = "as above, times the upright's: at C6, F♯6 and C7 the Steinway B and the Yamaha fall about twice as fast from 120 to 500 Hz"
 
 [tolerance.level_db]
 value = 6.0
@@ -68,6 +68,12 @@ by = "claude"
 date = "2026-12-25"
 why = "against 1.6 times the recorded change: furthest off around 1.4 kHz, where chiff goes less far"
 
+[tolerance."gentle_db.low.1400"]
+value = 12.0
+by = "claude"
+date = "2026-12-26"
+why = "as above, some 45 dB below the note: the knock, as far below a soft note as a strong one, covers chiff's partials there"
+
 [tolerance."gentle_db.low.5600"]
 value = 32.0
 by = "claude"
@@ -93,9 +99,9 @@ date = "2026-12-24"
 why = "the grands differ by a factor of up to 2"
 
 [tolerance.pedal_loss]
-value = "60 %"
+value = "65 %"
 by = "claude"
-date = "2026-12-24"
+date = "2026-12-26"
 why = "one piano, few notes: from 0.5 to 0.9 without order over the keyboard; chiff takes 0.6 to 0.7"
 
 [tolerance.pedal_between_db]
@@ -182,11 +188,35 @@ by = "claude"
 date = "2026-12-26"
 why = "over 55 dB below the note"
 
+[tolerance."knock_db.5600.55"]
+value = 7.5
+by = "claude"
+date = "2026-12-26"
+why = "as above"
+
+[tolerance."knock_db.700.79"]
+value = 11.0
+by = "claude"
+date = "2026-12-26"
+why = "by ear: the owner chose the knock of noise 12 dB louder than up to revision 5, not 18, which is about as recorded"
+
+[tolerance."knock_db.5600.79"]
+value = 10.5
+by = "claude"
+date = "2026-12-26"
+why = "over 40 dB below the note"
+
 [tolerance.knock_strong_db]
 value = 8.5
 by = "claude"
 date = "2026-12-26"
 why = "few notes to a region; chiff adds its hit too"
+
+[tolerance."knock_strong_db.87.5.67"]
+value = 9.5
+by = "claude"
+date = "2026-12-26"
+why = "as above; chiff's knock starts at 120 Hz"
 
 [tolerance.knock_gentle_db]
 value = 8.5
@@ -194,11 +224,17 @@ by = "claude"
 date = "2026-12-26"
 why = "few notes to a region, the softest near their noise"
 
-[tolerance."knock_gentle_db.350.79"]
-value = 10.0
+[tolerance."knock_gentle_db.87.5.55"]
+value = 9.5
 by = "claude"
 date = "2026-12-26"
-why = "as above; there the recorded knock grows against the softest notes"
+why = "as above; chiff's knock starts at 120 Hz"
+
+[tolerance."knock_gentle_db.2800.55"]
+value = 10.5
+by = "claude"
+date = "2026-12-26"
+why = "as above, over 40 dB below the note"
 
 [tolerance.fall_ms]
 value = "20 %"
@@ -224,41 +260,29 @@ by = "claude"
 date = "2026-12-23"
 why = "chiff's action has no noise above 2 kHz; the recordings' is some 80 dB below the note"
 
-[tolerance."body_db.50"]
-value = 55.0
+[tolerance.body_db]
+value = 7.5
 by = "claude"
-date = "2026-12-25"
-why = "chiff's grand has no case that rings on, the knock of its action alone"
-
-[tolerance."body_db.100"]
-value = 30.0
-by = "claude"
-date = "2026-12-25"
-why = "as above"
-
-[tolerance."body_db.200"]
-value = 31.0
-by = "claude"
-date = "2026-12-25"
-why = "as above"
+date = "2026-12-26"
+why = "the case's resonances are the upright's, ringing half as long: up to 6 dB louder than the grands 0.1 to 0.25 s after the strike, then quieter"
 
 [tolerance.body_strong_db]
-value = 7.0
+value = 4.0
 by = "claude"
-date = "2026-12-25"
-why = "the knock grows by 4 dB with the emphasis, by ear"
+date = "2026-12-26"
+why = "the grands differ; chiff changes little with the emphasis"
 
 [tolerance.body_gentle_db]
-value = 10.0
+value = 6.0
 by = "claude"
-date = "2026-12-25"
-why = "as above, and the noise of the room comes nearer the softer the note"
+date = "2026-12-26"
+why = "the noise of the room comes nearer the softer the note"
 
 [tolerance.body_alike]
-value = 0.3
+value = 0.1
 by = "claude"
-date = "2026-12-25"
-why = "chiff's knock is a noise of its own for each key"
+date = "2026-12-26"
+why = "the case is much alike from key to key, chiff's as the recorded"
 
 [tolerance.attack_db]
 value = 10.0

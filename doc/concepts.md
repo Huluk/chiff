@@ -160,7 +160,7 @@ The seed varies a sound's random parts (breath, flutter, noise, strum
 unevenness). They also depend on the pitch, so two pitches with one
 seed still differ; a model without random parts ignores the seed (the
 plain tone, the [harp](instruments/harp.md#seed), the metronome); the
-piano's seed varies only the knock of its action
+piano's seed varies only the knock of its action and its case
 ([piano](instruments/piano.md#seed)),
 the harpsichord's only the thud of its key and jack
 ([harpsichord](instruments/harpsichord.md#seed)), the claves' only the

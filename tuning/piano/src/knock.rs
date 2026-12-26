@@ -12,10 +12,6 @@ use chiff_tune::measure::spectrum::{hann, power_spectrum};
 /// room between them.
 pub const REGIONS: [(u8, u8); 3] = [(55, 66), (67, 78), (79, 96)];
 
-/// Above this, in Hz, chiff's knock has died away and what is measured is its
-/// partials.
-pub const HIGHEST: f64 = 2000.0;
-
 /// How long it is heard, how long before the onset that begins, and the start
 /// of the note it is levelled against, in s.
 const HEARD: f64 = 0.05;

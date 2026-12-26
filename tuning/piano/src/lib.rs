@@ -74,32 +74,16 @@ pub struct Tuned {
 pub struct Ear {
     /// How many times as far as recorded an emphasis of −1 goes.
     pub gentle: f64,
-    /// How much quieter the knock is in the highest region, in dB.
-    pub quieter: f64,
-    /// How much louder it gets per unit of emphasis, in dB, as far up as it
-    /// reaches.
-    pub louder: f64,
 }
 
 impl Ear {
     /// As recorded.
-    pub const NONE: Ear = Ear {
-        gentle: 1.0,
-        quieter: 0.0,
-        louder: 0.0,
-    };
+    pub const NONE: Ear = Ear { gentle: 1.0 };
 
     /// What `value`, recorded for `field`, is to be.
     fn of(&self, field: &str, value: f64) -> f64 {
-        let (name, place) = field.split_once('.').unwrap_or((field, ""));
-        let (band, region) = place.rsplit_once('.').unwrap_or((place, ""));
-        let knocks = band.parse().is_ok_and(|hz: f64| hz < knock::HIGHEST);
-        let top = region.parse() == Ok(knock::REGIONS[2].0);
-        match name {
-            "gentle_db" => self.gentle * value,
-            "knock_db" if top => value - self.quieter,
-            "knock_strong_db" if knocks => value + self.louder,
-            "knock_gentle_db" if knocks => value - self.louder,
+        match field.split_once('.') {
+            Some(("gentle_db", _)) => self.gentle * value,
             _ => value,
         }
     }
@@ -210,8 +194,6 @@ impl Recipe for PianoRecipe {
             release: Released::of(releases, REGIONS, |name| name != "knight")?,
             ear: Ear {
                 gentle: cx.inputs.adjust("gentle_db")?.number()?,
-                quieter: cx.inputs.adjust("knock_quieter_db")?.number()?,
-                louder: cx.inputs.adjust("knock_db_per_emphasis")?.number()?,
             },
         }))
     }
@@ -300,23 +282,16 @@ mod tests {
             notes: vec![
                 field("strong_db.low.700", 2.0),
                 field("gentle_db.low.700", -10.0),
-                field("knock_db.700.67", -14.0),
                 field("knock_db.87.5.79", -9.0),
-                field("knock_strong_db.700.55", 1.0),
-                field("knock_strong_db.2800.55", 13.0),
                 field("knock_gentle_db.87.5.79", 1.0),
             ],
             release: Released::of(Vec::new(), nowhere, |_| true).unwrap(),
             strikes: Vec::new(),
-            ear: Ear {
-                gentle: 1.6,
-                quieter: 14.0,
-                louder: 4.0,
-            },
+            ear: Ear { gentle: 1.6 },
             tables: Vec::new(),
         };
         let values: Vec<f64> = tuned.fields().iter().map(|f| f.1).collect();
-        assert_eq!(values, [2.0, -16.0, -14.0, -23.0, 5.0, 13.0, -3.0]);
+        assert_eq!(values, [2.0, -16.0, -9.0, 1.0]);
         assert!(tuned.table().contains("gentle_db.low.700\t-10\n"));
     }
 }

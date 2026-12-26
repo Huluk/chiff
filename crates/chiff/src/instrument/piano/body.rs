@@ -9,8 +9,6 @@ use crate::synth::filters::{Biquad, butterworth, filter_all_in_place, filter_in_
 use crate::synth::rise;
 use crate::time::{Micros, samples_for};
 
-use super::kinds::Kind;
-
 /// The soundboard with its [`RESONANCES`] next to a direct path: the
 /// recorded levels of the partials hold what else it does to them.
 pub(super) fn soundboard(sample_rate: u32) -> Soundboard {
@@ -78,12 +76,6 @@ const DIFFUSERS: &[f64] = &[
 ];
 
 const DIFFUSIONS: &Curve = &[(28, 5.0), (36, 4.0), (48, 2.0), (60, 0.7)];
-
-/// How far the knock of the note at `hz` lies below it, in dB: the harder it
-/// is struck, the louder the knock, if it follows the emphasis.
-pub(super) fn knock_level(kind: &Kind, hz: f64, emphasis: f64) -> f64 {
-    curve_at(kind.knocks, hz) - kind.louder * emphasis
-}
 
 /// By how many octaves the swell is shorter per unit of emphasis.
 const SOONER: f64 = 0.6;

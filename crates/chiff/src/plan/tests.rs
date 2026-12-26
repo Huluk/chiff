@@ -66,7 +66,7 @@ fn plans_a_note_alone() {
     };
     assert_eq!(
         clip.id().to_string(),
-        "k1-piano-r5-48000-n-407b800000000000-s5"
+        "k1-piano-r6-48000-n-407b800000000000-s5"
     );
     assert!(clip.keep());
     assert_eq!(clip.samples(), samples_for(ms(1200), 48_000) as usize);
@@ -341,7 +341,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().to_string(),
         format!(
-            "k1-piano-r5-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
+            "k1-piano-r6-48000-c-{}_{}_{}_{}-a0_{:016x}-up-nat-s0",
             bits(60),
             bits(64),
             bits(67),

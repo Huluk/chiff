@@ -1,6 +1,7 @@
-//! The upright's case, frame and soundboard struck by the hammer and the key:
-//! low resonances that every key shares, swelling after the strike and ringing
-//! on under the note.
+//! A piano's case, frame and soundboard struck by the hammer and the key: low
+//! resonances that every key shares, swelling after the strike and ringing on
+//! under the note. Fitted to three uprights; the grand's are the same,
+//! ringing shorter.
 
 use core::f64::consts::PI;
 
@@ -9,6 +10,16 @@ use crate::random::{Random, seed_for, seed_of};
 use crate::signal::from_db;
 use crate::synth::curve::{Curve, curve_at};
 use crate::synth::let_go::Swing;
+
+/// How a kind of piano's case is heard.
+#[derive(Clone, Copy)]
+pub(super) struct Case {
+    /// How far its resonances together lie below the note where they are
+    /// loudest, in dB.
+    pub(super) levels: &'static Curve,
+    /// How many times as long as the upright's they ring.
+    pub(super) ring: f64,
+}
 
 /// A resonance of the case.
 struct Resonance {
@@ -134,34 +145,36 @@ const APART: f64 = 7.0;
 /// struck again gives nearly the same sound.
 const MOVED: (f64, f64) = (1.0, 0.4);
 
-/// The resonances of the case struck by the key at `hz`, against a note whose
-/// first 0.3 s have a root mean square of 1, together `levels` dB below it
-/// where they are loudest.
-pub(super) fn struck(levels: &Curve, hz: f64, emphasis: f64, seed: u64, rate: u32) -> Vec<Swing> {
-    let mut stroke = Random::new(seed_for(seed_of(hz), seed as i64));
-    let mut key = Random::new(seed_for(KEYS, seed_of(hz)));
-    let louder = 5.0 * (2.0 * key.next_double() - 1.0);
-    let place = (note_of(hz) - 21.0) / 87.0;
-    let level = from_db(-curve_at(levels, hz)) * (2.0 / CASE.len() as f64).sqrt();
-    let mut swings = Vec::new();
-    for resonance in &CASE {
-        let along = resonance.bends * place + resonance.turn;
-        let shape = 0.5 + (PI * along).cos().abs();
-        let mut moved = |most: f64| most * (2.0 * stroke.next_double() - 1.0);
-        let db = resonance.db + louder + APART * (2.0 * key.next_double() - 1.0) + moved(MOVED.0);
-        let size = level * from_db(db) * shape;
-        let phase = resonance.phase + moved(MOVED.1);
-        let swell = SWELLS / resonance.hz * 2f64.powf(-SOONER * emphasis);
-        swings.push(Swing::new(
-            size,
-            phase,
-            resonance.hz,
-            1.0 / resonance.ring,
-            rate,
-        ));
-        swings.push(Swing::new(-size, phase, resonance.hz, 1.0 / swell, rate));
+impl Case {
+    /// The resonances of the case struck by the key at `hz`, against a note
+    /// whose first 0.3 s have a root mean square of 1.
+    pub(super) fn struck(&self, hz: f64, emphasis: f64, seed: u64, rate: u32) -> Vec<Swing> {
+        let mut stroke = Random::new(seed_for(seed_of(hz), seed as i64));
+        let mut key = Random::new(seed_for(KEYS, seed_of(hz)));
+        let louder = 5.0 * (2.0 * key.next_double() - 1.0);
+        let place = (note_of(hz) - 21.0) / 87.0;
+        let level = from_db(-curve_at(self.levels, hz)) * (2.0 / CASE.len() as f64).sqrt();
+        let mut swings = Vec::new();
+        for resonance in &CASE {
+            let along = resonance.bends * place + resonance.turn;
+            let shape = 0.5 + (PI * along).cos().abs();
+            let mut moved = |most: f64| most * (2.0 * stroke.next_double() - 1.0);
+            let db =
+                resonance.db + louder + APART * (2.0 * key.next_double() - 1.0) + moved(MOVED.0);
+            let size = level * from_db(db) * shape;
+            let phase = resonance.phase + moved(MOVED.1);
+            let swell = SWELLS / resonance.hz * 2f64.powf(-SOONER * emphasis);
+            swings.push(Swing::new(
+                size,
+                phase,
+                resonance.hz,
+                1.0 / (self.ring * resonance.ring),
+                rate,
+            ));
+            swings.push(Swing::new(-size, phase, resonance.hz, 1.0 / swell, rate));
+        }
+        swings
     }
-    swings
 }
 
 #[cfg(test)]
@@ -172,8 +185,13 @@ mod tests {
     const RATE: u32 = 48_000;
 
     fn at(hz: f64, emphasis: f64, seed: u64) -> Vec<f64> {
+        ringing(1.0, hz, emphasis, seed)
+    }
+
+    fn ringing(ring: f64, hz: f64, emphasis: f64, seed: u64) -> Vec<f64> {
         let mut sound = vec![0.0; 48_000];
-        let swings = struck(&[(60, 20.0)], hz, emphasis, seed, RATE);
+        let levels = &[(60, 20.0)];
+        let swings = Case { levels, ring }.struck(hz, emphasis, seed, RATE);
         Swing::add_all(&swings, &mut sound, usize::MAX, 1.0, 1e-6);
         sound
     }
@@ -196,6 +214,15 @@ mod tests {
         let loudest = db(&sound, 15..50);
         assert!(db(&sound, 0..3) < loudest - 6.0);
         assert!((-40.0..-10.0).contains(&(db(&sound, 300..400) - loudest)));
+    }
+
+    #[test]
+    fn it_rings_as_long_as_it_is_told() {
+        let falls = |ring| {
+            let sound = ringing(ring, 523.25, 0.0, 0);
+            db(&sound, 15..50) - db(&sound, 200..300)
+        };
+        assert!(falls(0.5) > falls(1.0) + 6.0);
     }
 
     #[test]

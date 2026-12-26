@@ -102,29 +102,35 @@ and octave 2.2 dB off on average against 3.4, but not their losses (16 % against
 
 ## Where chiff differs
 
-- Nothing of its body rings on below the fundamental: 0.1 to 0.6 s after the
-  strike it is 14 to 55 dB quieter there than the recordings.
+- Below the fundamental its case is within 5 dB of the recordings up to 60 ms
+  after the strike, then 2 to 6 dB louder up to 0.4 s, and 3 to 5 dB quieter
+  after that.
 - Up to 4 dB brighter than the mean of the four between 700 Hz and 3 kHz;
   more only 60 dB and further below the note. chiff's piano of revision 1
   was 10 to 20 dB darker than they are above 2.8 kHz.
 - Its partials beat by about 2 dB, the recorded ones by about 3.
 - Emphasis −1 changes the partials 1.6 times as far as the recordings'
-  pianissimo, 1 1.25 times as far as their fortissimo, by ear. The knock
-  below 1 kHz changes by 4 dB, recorded hardly at all. The hammer's
+  pianissimo, 1 1.25 times as far as their fortissimo, by ear. The hammer's
   hit has no noise: recorded, the first milliseconds above 2 kHz are no louder
   than the partials after them. Below, a push on the soundboard fills most of
   what is missing there at a fortissimo.
-- The knock of the hammer is quieter in the treble, by ear: as loud as
-  recorded it sounded like a snare drum. From G5 up it lies 18 dB below the
-  recorded one up to 1 kHz, 7 to 16 dB above that; below G5 by the most
-  6 dB between 120 Hz and 4 kHz.
+- The knock of the hammer is noise from 120 Hz to 1.5 kHz and, from about C5
+  up, the ringing of the case below 500 Hz: the resonances fitted to the
+  uprights, falling twice as fast, as at C6, F♯6 and C7 in the Steinway B and
+  the Yamaha. By ear it is rather too quiet than too loud: from G5 up 1 to
+  4 dB quieter than recorded below 500 Hz, and above, where the noise alone
+  sounded like a snare drum when as loud as recorded, 11 dB around 700 Hz,
+  6 dB around 1.4 kHz and 3 dB around 2.8 kHz. Below G5 it is by the most
+  6 dB quieter between 120 Hz and 4 kHz.
+- Struck hard, the knock still grows by up to 7 dB more than recorded between
+  250 Hz and 1.5 kHz, through the hammer's hit and the partials that spill
+  into it.
 - The fall let go around C1: 66 ms against 89 ms, the mean of two grands far
   apart. Above 4 kHz the action has no noise; the recordings' is some 80 dB
   below the note.
 
 The choices by ear and the tolerances are in `inputs.toml`. `check` compares
-emphasis −1 with 1.6 times the recorded change, and the knock with the
-recorded one, 14 dB quieter from G5 up and changing by 4 dB more with the
-emphasis; `piano.tsv` keeps all as recorded. Emphasis 1 it compares with the
-recordings as they are: despite the 1.25, chiff's notes measure about as far
-from mezzo-forte as the recorded ones, on average.
+emphasis −1 with 1.6 times the recorded change; `piano.tsv` keeps all as
+recorded. Emphasis 1 it compares with the recordings as they are: despite the
+1.25, chiff's notes measure about as far from mezzo-forte as the recorded
+ones, on average.

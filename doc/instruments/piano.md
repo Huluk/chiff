@@ -27,6 +27,12 @@ tune.
 The hammer strikes at about an eighth of the string: in the bass, every
 eighth partial or so is weak.
 
+What key, hammer and action knock is heard at the start of each note: a noise
+from 120 Hz to 1.5 kHz, falling by 1/e in 60 ms, 25 dB below the note at C4 and
+15 at C6, and in the treble the case, ringing below 500 Hz for about a quarter
+of a second, 16 dB below the note at C6 and hardly heard below C5. Both keep
+their place below the note at any emphasis.
+
 ## Upright
 
 `PianoKind::Upright` has tables of its own for how loud its partials start and
@@ -37,10 +43,11 @@ how fast they fall, fitted to three uprights. Against the grand:
 - its overtones fall about twice as fast at first, but more of each is left
   in the softer part that rings on;
 - its bass strings are about twice as stiff, so their overtones lie sharper;
-- its case rings along: 72 resonances from 48 to 480 Hz, the same for every
-  key, swell for some 20 to 80 ms, the lower the longer, and die away over
-  half a second, 19 dB below the note at C4 and 14 at C6. Each key moves them
-  a little differently, each seed by about 1 dB;
+- its case rings along over the whole keyboard and twice as long: 72
+  resonances from 48 to 480 Hz, the same for every key, swell for some 20 to
+  80 ms, the lower the longer, and die away over half a second, 19 dB below
+  the note at C4 and 14 at C6. Each key moves them a little differently, each
+  seed by about 1 dB;
 - the knock of its action is lower and shorter, 80 to 600 Hz, falling by 1/e
   in 20 ms, 24 dB below the note at C4;
 - emphasis changes more of its upper partials when struck softly, see below.
@@ -70,7 +77,7 @@ and softer still, against the fundamental:
 The harder the hammer strikes, the sooner it leaves the string and the
 sooner the note is there: at 0 and below it swells in over 12 to 24 ms, at 1
 its partials above 1.2 kHz sound at once, through the soundboard as the rest
-of it. The knock of the action is 4 dB louder at 1, 4 dB quieter at −1.
+of it.
 
 Above 0 the hammer is heard hitting too: a push as long as it stays on the
 string, ringing in the resonances of the soundboard. At 1 it lies 12 dB below
@@ -134,18 +141,19 @@ after each note ([note ends](../planner.md#note-ends)).
   lifted while a note sounds, and no noise of its own. No soft pedal.
 - The dampers of the bass, which take about 0.1 s to land in the recordings
   of one grand, land at once.
-- The knock of the hammer is 10 dB quieter in the treble than recorded: as
-  loud, it sounded like a snare drum.
+- The knock of the hammer is 6 to 11 dB quieter around 1 kHz in the treble
+  than recorded, and 1 to 4 dB below 500 Hz: as loud, its noise sounded like
+  a snare drum.
 - The upright's pedal and dampers are those of the grand, as only one of its
   recordings has usable releases and none a pedal.
 
 ## Seed
 
 The seed varies the knock of the action, a short noise at the start of
-the note, and its noise where a note is let go; the strings and the
-soundboard are the same whatever the seed. Seed 0, the default, depends
-on the pitch alone; any other seed gives a knock of its own, so repeated
-notes of one pitch can knock differently.
+the note, a little how the case rings, and the action's noise where a note
+is let go; the strings and the soundboard are the same whatever the seed.
+Seed 0, the default, depends on the pitch alone; any other seed gives a
+knock of its own, so repeated notes of one pitch can knock differently.
 
 ## Against Tontreffer
 

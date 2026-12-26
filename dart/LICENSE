@@ -74,7 +74,9 @@ Recordings and scores that values in chiff were fitted to.
     of its Steinway B, its Kawai grand and (the noise alone) its Knight
     upright;
   - the swell and the knock of the action, fitted in Tontreffer to the
-    Steinway B of the University of Iowa, as above.
+    Steinway B of the University of Iowa, as above;
+  - the resonances of the case, those of the upright below, their level and
+    fall set in chiff after the four grands.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
 - Upright piano (`crates/chiff/src/instrument/piano/upright.rs`, `kinds.rs`,

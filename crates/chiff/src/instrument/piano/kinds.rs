@@ -7,6 +7,7 @@ use crate::synth::body::Burst;
 use crate::synth::curve::Curve;
 use crate::time::Micros;
 
+use super::case::Case;
 use super::tables::{self, Table};
 use super::upright;
 
@@ -29,18 +30,15 @@ pub(super) struct Kind<'a> {
     /// note in dB: its first 30 ms against the first 0.3 s of the note.
     pub(super) knock: Burst,
     pub(super) knocks: &'static Curve,
-    /// How much louder the knock is against the note per unit of emphasis, in
-    /// dB.
-    pub(super) louder: f64,
     /// How far, from 0 to 1, a hard strike is there at once: see
     /// [`super::body::swell`].
     pub(super) at_once: f64,
     /// How far the hammer's hit lies below the note in dB at an emphasis of 1,
     /// its first 30 ms against the note's first 0.3 s.
     pub(super) hits: &'static Curve,
-    /// How far the resonances of its case lie below the note in dB, if they
-    /// are heard apart from the soundboard's: see [`super::case`].
-    pub(super) case: Option<&'static Curve>,
+    /// Its case, if it is heard apart from the soundboard: see
+    /// [`super::case`].
+    pub(super) case: Option<Case>,
 }
 
 /// The inharmonicity of the strings: `treble` at 440 Hz, rising with the
@@ -90,19 +88,23 @@ const GRAND: Kind<'static> = Kind {
         highest: 1500.0,
         fade: Micros(60_000),
     },
-    // After the Steinway B: hardly heard in the bass. Its treble knocks
-    // nearly as loud as the note, which sounded like a snare drum from about
-    // E4, as the nearly sinusoidal treble masks little of it. Here it stays
-    // as quiet as in the bass or quieter, its peaks about 20 dB below the
-    // note's.
-    knocks: &[(36, 22.0), (60, 25.0), (84, 27.0)],
-    // Recorded, that part of the knock keeps its place below the note at any
-    // strength; as that was barely heard, it is louder here.
-    louder: 4.0,
+    // After the Steinway B: hardly heard in the bass. The recorded treble
+    // knocks nearly as loud as the note; as noise alone, that sounded like a
+    // snare drum, as the nearly sinusoidal treble masks little of it. Here it
+    // is some 6 to 11 dB quieter than recorded around 1 kHz, and the case
+    // makes up what is below 500 Hz. Recorded, it keeps its place below the
+    // note at any strength.
+    knocks: &[(36, 22.0), (60, 25.0), (72, 26.0), (84, 15.0)],
     at_once: 1.0,
     // Near the four grands' fortissimo.
     hits: &[(36, 12.0), (60, 9.0), (84, 10.0)],
-    case: None,
+    // From G5 up 1 to 4 dB quieter than the four grands' knock below 500 Hz,
+    // by ear rather too quiet than too loud, and falling about as fast as the
+    // Steinway B's and the Yamaha's: twice as fast as the upright's.
+    case: Some(Case {
+        levels: &[(36, 61.5), (60, 41.5), (72, 25.5), (84, 15.5)],
+        ring: 0.5,
+    }),
 };
 
 const UPRIGHT: Kind<'static> = Kind {
@@ -132,10 +134,12 @@ const UPRIGHT: Kind<'static> = Kind {
     // Recorded, its knock keeps its place below the note at any strength, and
     // from 1 to 3 kHz the first 5 ms lie as far below the note struck hard as
     // struck softly.
-    louder: 0.0,
     at_once: 0.0,
     hits: &[(36, 22.0), (60, 20.0), (84, 20.0)],
     // The medians over the three uprights' notes from C4 up, below the
     // fundamental; the same however hard the key is struck.
-    case: Some(&[(36, 21.0), (60, 19.0), (84, 14.0)]),
+    case: Some(Case {
+        levels: &[(36, 21.0), (60, 19.0), (84, 14.0)],
+        ring: 1.0,
+    }),
 };

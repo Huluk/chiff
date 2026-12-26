@@ -14,8 +14,7 @@ use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
 use crate::synth::{TAPS, double_rate, render_rate, rise};
 use crate::time::{Micros, samples_for};
 
-use super::body::{diffuse, hit, hit_samples, knock_level, soundboard, swell};
-use super::case;
+use super::body::{diffuse, hit, hit_samples, soundboard, swell};
 use super::kinds::Kind;
 use super::tables::at;
 
@@ -281,7 +280,7 @@ impl<'a> Struck<'a> {
             self.kind.at_once,
             self.rate,
         );
-        let level = knock_level(self.kind, self.hz, self.emphasis);
+        let level = curve_at(self.kind.knocks, self.hz);
         let (_, noise) = self
             .kind
             .knock
@@ -300,8 +299,8 @@ impl<'a> Struck<'a> {
                 *value += start.noise * noise;
             }
         }
-        if let Some(levels) = self.kind.case {
-            let swings = case::struck(levels, self.hz, self.emphasis, self.seed, self.rate);
+        if let Some(case) = &self.kind.case {
+            let swings = case.struck(self.hz, self.emphasis, self.seed, self.rate);
             let swings: Vec<Swing> = swings.iter().map(|s| s.later(from)).collect();
             let mut case = vec![0.0; sound.len()];
             Swing::add_all(&swings, &mut case, usize::MAX, 1.0, 1e-6);
