@@ -1,11 +1,8 @@
 import 'dart:convert';
-import 'dart:ffi';
 
-import 'package:ffi/ffi.dart';
-
-import 'bindings.dart';
-import 'render.dart';
-import 'session.dart';
+import 'native.dart' if (dart.library.js_interop) 'web.dart';
+import 'timeline.dart';
+import 'types.dart';
 
 /// The notes of a left hand written under the melody of [track], JSON as
 /// [ChiffTimeline.addTrack] takes it: events to add to a track, each a map
@@ -19,7 +16,7 @@ import 'session.dart';
 List<Map<String, Object?>> scoreLeftHand(
   Map<String, Object?> track,
   Map<String, Object?> leftHand,
-) => _written(chiff_score_left_hand, track, leftHand);
+) => _events(leftHandJson(jsonEncode(track), jsonEncode(leftHand)));
 
 /// Notes written under many of the melody's of [track], one or two for the hand
 /// that plays it, so that it sounds fuller: events to add to the track, as
@@ -34,33 +31,7 @@ List<Map<String, Object?>> scoreLeftHand(
 List<Map<String, Object?>> scoreRightHand(
   Map<String, Object?> track,
   Map<String, Object?> rightHand,
-) => _written(chiff_score_right_hand, track, rightHand);
+) => _events(rightHandJson(jsonEncode(track), jsonEncode(rightHand)));
 
-/// What [write], a `chiff_score_` function, writes for [track] as [hand] says.
-List<Map<String, Object?>> _written(
-  int Function(
-    Pointer<Utf8>,
-    Pointer<Utf8>,
-    Pointer<Pointer<Utf8>>,
-    Pointer<ChiffErrorPlace>,
-  )
-  write,
-  Map<String, Object?> track,
-  Map<String, Object?> hand,
-) => using((arena) {
-  final out = arena<Pointer<Utf8>>();
-  final place = arena<ChiffErrorPlace>();
-  final code = write(
-    jsonEncode(track).toNativeUtf8(allocator: arena),
-    jsonEncode(hand).toNativeUtf8(allocator: arena),
-    out,
-    place,
-  );
-  checkPlaced(code, place);
-  try {
-    final events = jsonDecode(out.value.toDartString()) as List<Object?>;
-    return events.cast<Map<String, Object?>>();
-  } finally {
-    chiff_score_free(out.value);
-  }
-});
+List<Map<String, Object?>> _events(String json) =>
+    (jsonDecode(json) as List<Object?>).cast();

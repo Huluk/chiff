@@ -1,6 +1,7 @@
 import 'package:chiff/chiff.dart';
-import 'package:chiff/src/session.dart' show knownIndex;
 import 'package:test/test.dart';
+
+import 'loaded.dart';
 
 const _harp = {
   'instrument': {'harp': <String, Object?>{}},
@@ -17,10 +18,7 @@ const _harp = {
 };
 
 void main() {
-  test('reads SIZE_MAX of 4 and 8 bytes as an index not known', () {
-    expect([knownIndex(-1, 8), knownIndex(0xffffffff, 4)], [null, null]);
-    expect([knownIndex(0xffffffff, 8), knownIndex(3, 4)], [0xffffffff, 3]);
-  });
+  loadBeforeTests();
 
   test('throws the code, message and place of what chiff refuses', () {
     final session = ChiffSession({'sample_rate': 24000});

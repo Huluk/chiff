@@ -52,6 +52,8 @@ button.onclick = async () => {
 The page has to be served over HTTPS or from localhost, as AudioWorklets ask
 for. No other headers are needed: there is one worker and no shared memory.
 
+The [Dart package](../dart/README.md#on-the-web) runs on the same module.
+
 ## The synthesis itself
 
 ```js
@@ -64,8 +66,8 @@ const { samples, held } = render(
 );
 ```
 
-`render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio` and
-`scoreLeftHand` are the Rust API's; `wasm/chiff.d.ts` describes them once
+`render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
+`scoreLeftHand` and `scoreRightHand` are the Rust API's; `wasm/chiff.d.ts` describes them once
 built. They block until done, so call them in a worker where it matters. Each
 object holds memory of the module until `free()`, `using` or the garbage
 collector frees it.

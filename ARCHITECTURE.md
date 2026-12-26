@@ -16,7 +16,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `crates/chiff-wasm` | the JavaScript interface: the Rust API as WebAssembly, by wasm-bindgen; never published | MIT ([README](crates/chiff-wasm/README.md)) |
 | `js` | the JavaScript package `chiff`: chiff-wasm, and a player with a worker that renders and an AudioWorklet that plays | MIT ([README](js/README.md)) |
-| `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
+| `dart` | the Dart package `chiff`: over the C interface, built from source by a build hook, and on the web over chiff-wasm | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
@@ -131,6 +131,17 @@ feature `tuning`: off by default, unstable and outside semver.
 - `worker.js`: plans a piece, renders it ahead of what is played and sends it
   in chunks.
 - `worklet.js`: plays the chunks on the audio thread.
+
+## Modules of `dart`
+
+`dart/lib/src/`:
+
+- `render.dart`, `session.dart`, `timeline.dart`, `rubato.dart`, `score.dart`:
+  the API, the same on every platform; `types.dart`: what it gives and throws.
+- `native.dart` and `web.dart`: what the API is made of, the same declarations
+  over the C interface (`bindings.dart`) and over chiff-wasm. The compiler
+  picks one; nothing else imports `dart:ffi`, `dart:isolate` or
+  `dart:js_interop`.
 
 ## Modules of `chiff-tune`
 

@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:chiff/chiff.dart';
 import 'package:test/test.dart';
+
+import 'loaded.dart';
 
 double _f32(String hex) =>
     (ByteData(4)..setUint32(0, int.parse(hex, radix: 16))).getFloat32(0);
@@ -39,15 +40,15 @@ Matcher _refused(ChiffError error) =>
 
 void main() {
   late int rate;
+  late String mixed;
   late Map<String, Object?> sessionJson;
   late List<Map<String, Object?>> tracks;
 
-  setUpAll(() {
-    final piece =
-        jsonDecode(
-              File('../crates/chiff-c/fixtures/piece.json').readAsStringSync(),
-            )
-            as Map<String, Object?>;
+  setUpAll(() async {
+    final served = await serve();
+    await loadChiff(module: served['chiff.js']);
+    mixed = served.mixed;
+    final piece = jsonDecode(served.piece) as Map<String, Object?>;
     sessionJson = piece['session']! as Map<String, Object?>;
     tracks = (piece['tracks']! as List<Object?>).cast();
     rate = sessionJson['sample_rate']! as int;
@@ -214,9 +215,7 @@ void main() {
 
   test('plays each track of a piece as the Rust API', () {
     final want = [
-      for (final line in File(
-        '../crates/chiff-c/fixtures/piece.txt',
-      ).readAsLinesSync())
+      for (final line in const LineSplitter().convert(mixed))
         if (!line.startsWith('#')) line.split(' '),
     ];
     expect(tracks, hasLength(want.length));
@@ -361,7 +360,7 @@ void main() {
     );
     expect(() => ChiffTimeline(4000), _refused(ChiffError.invalidSampleRate));
     expect(() => ChiffTimeline(-1), throwsRangeError);
-    expect(() => ChiffTimeline(1 << 32), throwsRangeError);
+    expect(() => ChiffTimeline(0x100000000), throwsRangeError);
     expect(timeline.samples, 0);
 
     final mixer = timeline.mixer();

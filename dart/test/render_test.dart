@@ -1,7 +1,7 @@
-import 'dart:isolate';
-
 import 'package:chiff/chiff.dart';
 import 'package:test/test.dart';
+
+import 'loaded.dart';
 
 const _tone =
     '{"note": {"instrument": {"plain_tone": {}}, "hz": 440.0, '
@@ -11,6 +11,8 @@ const _organ =
     '"length": 30000}}';
 
 void main() {
+  loadBeforeTests();
+
   test('renders a note into samples of its own', () {
     final Rendered(:samples, :held) = render(_tone, 24000);
     // Its length, then its release.
@@ -18,11 +20,6 @@ void main() {
     expect(samples, hasLength(7200 + 480));
     expect(samples.any((sample) => sample != 0), isTrue);
     expect(render(_tone, 24000).samples, samples);
-  });
-
-  test('renders in another isolate', () async {
-    final samples = await Isolate.run(() => render(_tone, 24000).samples);
-    expect(samples, render(_tone, 24000).samples);
   });
 
   test('renders the organ with its data only', () {
@@ -75,7 +72,7 @@ void main() {
   });
 
   test('refuses a sample rate beyond 32 bits and NUL characters', () {
-    expect(() => render(_tone, (1 << 32) + 24000), throwsArgumentError);
+    expect(() => render(_tone, 0x100000000 + 24000), throwsArgumentError);
     expect(() => render(_tone, -1), throwsArgumentError);
     expect(() => render('$_tone\u0000}', 24000), throwsArgumentError);
   });
