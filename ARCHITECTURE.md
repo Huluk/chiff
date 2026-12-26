@@ -2,7 +2,8 @@
 
 A map of the code: the crates, their modules and the main decisions,
 each linked to the page that explains it. The API itself is documented
-in rustdoc; how it works is in the pages under `doc/`, listed in the
+in rustdoc, its types and functions listed in
+[doc/interface](doc/interface); how it works is in the pages under `doc/`, listed in the
 [README](README.md#documentation).
 
 ## Crates
@@ -18,7 +19,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `js` | the JavaScript package `chiff`: chiff-wasm, and a player with a worker that renders and an AudioWorklet that plays | MIT ([README](js/README.md)) |
 | `dart` | the Dart package `chiff`: over the C interface, built from source by a build hook, and on the web over chiff-wasm | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
-| `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
+| `crates/chiff-check` | compares chiff's sounds between versions and platforms, and writes `doc/interface`; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/chords` | the recipe of the chords `chiff::arrange` finds (`tune-chords`), with the songs it is fitted to; never published | MIT ([README](tuning/chords/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
 | `tuning/harp` | the harp's recipe (`tune-harp`): the folk kind, the first fall and the release of both; never published | MIT ([README](tuning/harp/README.md)) |
@@ -48,8 +49,9 @@ feature `tuning`: off by default, unstable and outside semver.
   - `instrument/<name>/`: one folder per model (`plain_tone/`,
     `piano/`, `harp/`, `harpsichord/`), its fitted constants beside its
     code.
-- `renderer.rs`: `Renderer`, `Data`, `Samples`; checks a sound and
-  hands it to its model.
+- `renderer.rs`: `Renderer`, `Data`, `Samples`; `renderer/check.rs`:
+  whether a sound can be rendered; `renderer/render.rs`: a sound handed to
+  its model, and let go after its length.
 - `chord.rs`: chords of the piano, the harpsichord and the organ, their
   notes mixed and levelled as one, and their release.
 - `error.rs`: `Error` and `DataSet`.
@@ -73,7 +75,9 @@ feature `tuning`: off by default, unstable and outside semver.
   demand (`slot.rs`), the two sides of stereo (`stereo.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
-  - `additive.rs` (additive tones), `plucked.rs` (plucked strings),
+  - `additive.rs` (additive tones; in `additive/` their pitch, the levels
+    of their partials, fast flutter, the partials summed and breath),
+    `plucked.rs` (plucked strings),
     `modal_string.rs` (strings as banks of resonators), `let_go.rs`
     (their state at any sample, for a note let go there), `body.rs`
     (soundboard, swell, noise burst), `hit.rs` (hits of damped
@@ -128,8 +132,11 @@ feature `tuning`: off by default, unstable and outside semver.
 `crates/chiff-json/src/`:
 
 - `lib.rs`: what the interfaces call.
-- `request.rs`: the JSON request read into a `Sound`;
-  `request/track.rs`: sessions and tracks; `request/arrange.rs`: a left hand and
+- `request.rs`: the JSON request read into a `Sound`: `request/sound.rs`,
+  `request/instrument.rs`;
+  `request/track.rs`: tracks, with `track/session.rs`: sessions, and
+  `track/played.rs`: expression, rubato and ornaments;
+  `request/arrange.rs`: a left hand and
   notes for the right one to write, and a tune to find chords for.
 - `written.rs`: notes and chords by `chiff::arrange`, written as JSON.
 - `midi.rs`: a MIDI file read by `chiff-midi`, written as JSON.
@@ -143,7 +150,7 @@ feature `tuning`: off by default, unstable and outside semver.
   `chiff_organ_data`.
 - `src/session.rs`: sessions, and where an error in a track lies;
   `src/rubato.rs`: a rubato;
-  `src/timeline.rs`: audio, timelines and mixers.
+  `src/timeline.rs`: audio and timelines; `src/timeline/mixer.rs`: mixers.
 - `src/arrange.rs`: notes and chords by `chiff::arrange`, `chiff_arrange_…`; apart
   from the rest, so that they can become a library of their own.
 - `src/midi.rs`: MIDI files, `chiff_midi_…`; `src/written.rs`: how it and the

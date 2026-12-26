@@ -1,0 +1,215 @@
+// chiff::arrange, with the feature `arrange`
+//
+// What this module offers a caller: every public type, function and constant,
+// without documentation or bodies. An overview to read, not compiled; how
+// things work is in rustdoc.
+//
+// Written from the source, not by hand. After a change to the interface:
+//
+//     CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface
+//
+// Left out: attributes, among them `#[non_exhaustive]`, which nearly every type
+// has; the values of a type's constants; the traits Debug, Display, Error,
+// Clone, Copy, PartialEq, Eq, PartialOrd, Ord and Hash; and what is outside
+// semver (the features `tuning` and `testing`, hidden items).
+
+// arrange/bars.rs
+
+pub struct Bars {
+    pub starts: Vec<Micros>,
+    pub beats: u8,
+    pub division: u8,
+}
+impl Bars {
+    pub fn new(starts: Vec<Micros>, beats: u8) -> Bars;
+    pub fn division(self, division: u8) -> Bars;
+}
+
+// arrange/chords.rs
+
+pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError>;
+
+// arrange/downbeat.rs
+
+pub fn downbeat(tune: &Tune) -> Result<i64, TuneError>;
+
+// arrange/guess_key.rs
+
+pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError>;
+
+// arrange/hands.rs
+
+pub enum HandError {
+    Instrument,
+    Style,
+    LowerHand { at: usize },
+    Event { at: usize },
+    Bars,
+    NoNotes,
+}
+impl HandError {
+    pub fn event(self) -> Option<usize>;
+}
+
+// arrange/harmonize.rs
+
+pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError>;
+
+// arrange/harmony.rs
+
+pub struct Key {
+    pub tonic: u8,
+    pub mode: Mode,
+}
+impl Key {
+    pub fn new(tonic: u8, mode: Mode) -> Key;
+    pub fn scale(self) -> [bool; 12];
+}
+
+pub enum Mode {
+    Major,
+    Minor,
+    Dorian,
+    Mixolydian,
+}
+
+pub struct Chord {
+    pub root: u8,
+    pub kind: ChordKind,
+}
+impl Chord {
+    pub fn new(root: u8, kind: ChordKind) -> Chord;
+}
+
+pub enum ChordKind {
+    Major,
+    Minor,
+    Seventh,
+    MinorSeventh,
+    MajorSeventh,
+    Diminished,
+    Sixth,
+    MinorSixth,
+    HalfDiminished,
+    SeventhFlatFive,
+}
+
+pub struct Harmony {
+    pub key: Key,
+    pub chords: Vec<(Micros, Chord)>,
+}
+impl Harmony {
+    pub fn new(key: Key, chords: Vec<(Micros, Chord)>) -> Harmony;
+}
+
+// arrange/left_hand.rs
+
+#[derive(Default)]
+pub enum Figure {
+    #[default]
+    Broken,
+    BassAndChords,
+    Held,
+    Hymn,
+    MovingBass,
+    OpenFifths,
+}
+impl Figure {
+    pub fn usual(instrument: &Instrument) -> Figure;
+}
+
+pub fn left_hand(
+    track: Track,
+    bars: &Bars,
+    figure: Figure,
+    harmony: &Harmony,
+) -> Result<Track, HandError>;
+
+// arrange/metre.rs
+
+pub struct Metre {
+    pub beats: u32,
+    pub unit: u32,
+}
+impl Metre {
+    pub fn new(beats: u32, unit: u32) -> Metre;
+}
+impl Default for Metre;
+
+// arrange/ornaments.rs
+
+#[derive(Default)]
+pub enum OrnamentStyle {
+    #[default]
+    Classical,
+    Folk,
+}
+impl OrnamentStyle {
+    pub fn usual(instrument: &Instrument) -> OrnamentStyle;
+}
+
+pub fn ornaments(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+) -> Vec<(usize, Ornament)>;
+
+// arrange/right_hand.rs
+
+pub fn right_hand(
+    track: Track,
+    bars: &Bars,
+    amount: f64,
+    harmony: &Harmony,
+) -> Result<Track, HandError>;
+
+// arrange/tune.rs
+
+pub struct Tune {
+    pub notes: Vec<TuneNote>,
+    pub quarter: i64,
+    pub end: Option<i64>,
+    pub metre: Metre,
+    pub downbeat: i64,
+    pub metre_changes: Vec<(i64, Metre)>,
+    pub caesuras: Vec<(i64, i64)>,
+    pub chant: Option<Chant>,
+}
+impl Tune {
+    pub fn new(notes: Vec<TuneNote>, quarter: i64) -> Tune;
+    pub fn end(self, end: i64) -> Tune;
+    pub fn metre(self, metre: Metre) -> Tune;
+    pub fn downbeat(self, downbeat: i64) -> Tune;
+    pub fn metre_changes(self, metre_changes: Vec<(i64, Metre)>) -> Tune;
+    pub fn caesuras(self, caesuras: Vec<(i64, i64)>) -> Tune;
+    pub fn chant(self, chant: Chant) -> Tune;
+}
+
+pub enum TuneError {
+    Quarter { quarter: i64 },
+    Note { at: usize },
+    End { end: i64 },
+    Downbeat { downbeat: i64 },
+    MetreChange { at: usize },
+    Caesura { at: usize },
+}
+
+pub struct TuneNote {
+    pub key: u8,
+    pub start: i64,
+    pub length: i64,
+    pub phrase_end: bool,
+}
+impl TuneNote {
+    pub fn new(key: u8, start: i64, length: i64) -> TuneNote;
+    pub fn phrase_end(self) -> TuneNote;
+}
+
+#[derive(Default)]
+pub struct Chant {
+    pub neumes: Option<Vec<i64>>,
+}
+impl Chant {
+    pub fn neumes(self, neumes: Vec<i64>) -> Chant;
+}

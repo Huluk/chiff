@@ -54,6 +54,18 @@ sounded like before: no click, gap, sudden end, silence or peak above
 −1 dBFS (`src/faults.rs`). Pitch, loudness and evenness, note by note, are
 for [`chiff-tune verify`](../chiff-tune/README.md#verify).
 
+## What does the interface look like?
+
+[`doc/interface/`](../../doc/interface) lists every public type, function
+and constant of `chiff`, without documentation or bodies, a file for each
+public module. `cargo test -p chiff-check` fails where one is not what the
+source says
+(`tests/interface.rs`); after a change to the interface, write them anew:
+
+```sh
+CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface
+```
+
 ## On GitHub
 
 Both comparisons run on GitHub for every pull request (`.github/workflows/checks.yml`),
