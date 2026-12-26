@@ -129,6 +129,7 @@ void main() {
       'invalid_emphasis': 33,
       'invalid_tune': 34,
       'invalid_midi': 35,
+      'invalid_hand': 36,
     };
     expect(names.values, ChiffError.values.map((error) => error.code));
     expect({for (final name in names.keys) name: codeNamed(name)}, names);

@@ -281,6 +281,7 @@ impl From<Chord> for ChordJson {
             ChordKind::Major => ChordKindJson::Major,
             ChordKind::Minor => ChordKindJson::Minor,
             ChordKind::Seventh => ChordKindJson::Seventh,
+            ChordKind::Diminished => ChordKindJson::Diminished,
             other => unreachable!("chiff::arrange finds no {other:?}"),
         };
         ChordJson {
