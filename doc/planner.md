@@ -82,9 +82,9 @@ This version plans five:
   `InvalidEvent` there.
 - `Style::Harmony`: a part of a song as written, chords, voices and two
   hands (`TrackNote::hand`) together, led by the highest line, a given
-  line or nothing (`Lead`), on the plain tone, the piano, the harp, the
-  harpsichord, the guitar, the flute, the clarinet and the organ (see
-  the rules below). Notes may overlap and start together; a chord event
+  line or nothing, or every note as loud as alone (`Lead`), on the plain
+  tone, the piano, the harp, the harpsichord, the guitar, the flute, the
+  clarinet and the organ (see the rules below). Notes may overlap and start together; a chord event
   is its notes one by one, each with its own seed; an accent, a falling
   direction or explicit offsets on it are `Unsupported`
   (`Capability::Harmony`).
@@ -314,7 +314,12 @@ The rules of this version:
   lead sounds as a note alone and every other note at 0.355 / √(k − 1)
   of it, at least 0.178 (k pitches in the chord); without a lead every
   note so, a note alone at 0.355, block chords on the piano and the
-  organ twice that. A chord is accented by its strongest weight, as a
+  organ twice that. With `Lead::Equal` every note sounds as a note alone, at
+  its own gain, and on the organ none is held through a note of its pitch in
+  the next chord: for notes that bring their balance with them, as those of
+  [a MIDI file](../crates/chiff-midi/README.md) recorded from a player; the
+  expression and the rubato take its highest notes for the melody. A chord
+  is accented by its strongest weight, as a
   melody's note. Each note sounds to its end plus the release (its
   [own](#note-ends); with `NoteEnd::Fade` 80 ms on
   the piano, the harp, the harpsichord, the guitar and the organ, 50 ms
@@ -723,6 +728,9 @@ Through C, a track's `"expression": "improvised"`, or
 `{"improvised": {"strength": 0.8}}`, does both at once, and its `"left_hand"`
 finds or makes up the left hand before
 ([sessions and tracks](c-interface.md#sessions-and-tracks)).
+
+`improvise::emphasis_for(gain_db)` is the emphasis it gives a note it plays so
+much louder, for a caller that knows how strongly notes were struck.
 
 It reads the notes alone, so a song without a single dynamic mark gets it
 too; on a track with dynamics it comes on top, and applied twice it is added

@@ -1,6 +1,6 @@
 # Releasing
 
-How `chiff`, `chiff-organ` and `chiff-score` get to crates.io. They are
+How `chiff`, `chiff-organ`, `chiff-score` and `chiff-midi` get to crates.io. They are
 released together, at the same version: `chiff-organ` depends on exactly its
 version of chiff, as the organ's data types are outside semver. The other
 crates are `publish = false`, and cargo refuses to upload them.
@@ -12,7 +12,7 @@ deleted at will, and its number is never free again.
 
 1. Set the version in the root `Cargo.toml` (`[workspace.package]`), the
    `=` requirement in `crates/chiff-organ/Cargo.toml` and the requirements
-   in the `Cargo.toml` of `crates/chiff-score`, `crates/chiff-json`,
+   in the `Cargo.toml` of `crates/chiff-score`, `crates/chiff-midi`, `crates/chiff-json`,
    `crates/chiff-c` and `crates/chiff-wasm`, and the version in
    `js/package.json`; `cargo check --workspace` updates
    `Cargo.lock`. While versions are 0.x, a change that breaks callers
@@ -27,7 +27,7 @@ On a clean checkout of the merged `main`:
 
 1. Once per machine: make a token at <https://crates.io/settings/tokens>
    with the scope `publish-update`, limited to the crates `chiff`,
-   `chiff-organ` and `chiff-score` (for its first upload, `publish-new`), and give it to cargo, which asks for it:
+   `chiff-organ`, `chiff-score` and `chiff-midi` (for a first upload, `publish-new`), and give it to cargo, which asks for it:
 
    ```sh
    cargo login
@@ -37,32 +37,33 @@ On a clean checkout of the merged `main`:
 
    ```sh
    git switch main && git pull --ff-only
-   cargo publish --dry-run --locked -p chiff -p chiff-organ -p chiff-score
+   cargo publish --dry-run --locked -p chiff -p chiff-organ -p chiff-score -p chiff-midi
    ```
 
 3. Upload them. Cargo uploads `chiff` first and waits until crates.io
-   lists it, then uploads the other two:
+   lists it, then uploads the other three:
 
    ```sh
-   cargo publish --locked -p chiff -p chiff-organ -p chiff-score
+   cargo publish --locked -p chiff -p chiff-organ -p chiff-score -p chiff-midi
    ```
 
    If it stops after `chiff`, run it again for the rest:
-   `cargo publish --locked -p chiff-organ -p chiff-score`.
+   `cargo publish --locked -p chiff-organ -p chiff-score -p chiff-midi`.
 
 4. Tag the commit that was uploaded:
 
    ```sh
    version=0.1.0
-   git tag -a "v$version" -m "chiff, chiff-organ and chiff-score $version"
+   git tag -a "v$version" -m "chiff, chiff-organ, chiff-score and chiff-midi $version"
    git push origin "v$version"
    ```
 
 5. Look at <https://crates.io/crates/chiff>,
-   <https://crates.io/crates/chiff-organ> and
-   <https://crates.io/crates/chiff-score>, and some minutes later at
-   <https://docs.rs/chiff>, <https://docs.rs/chiff-organ> and
-   <https://docs.rs/chiff-score>.
+   <https://crates.io/crates/chiff-organ>,
+   <https://crates.io/crates/chiff-score> and
+   <https://crates.io/crates/chiff-midi>, and some minutes later at
+   <https://docs.rs/chiff>, <https://docs.rs/chiff-organ>,
+   <https://docs.rs/chiff-score> and <https://docs.rs/chiff-midi>.
 
 ## If a release is broken
 

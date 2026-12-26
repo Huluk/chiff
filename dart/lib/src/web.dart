@@ -199,6 +199,13 @@ String chordsJson(String tune) {
   return _stringify(chiff.run(() => chiff.exports.scoreChords(tune)));
 }
 
+String midiJson(Uint8List bytes, String choices) {
+  final chiff = _chiff;
+  return _stringify(
+    chiff.run(() => chiff.exports.readMidi(bytes.toJS, choices)),
+  );
+}
+
 AudioHandle newAudio(Float32List samples, int sampleRate) =>
     _chiff.make('Audio', samples.toJS, sampleRate.toJS);
 
@@ -361,6 +368,7 @@ extension type _Exports._(JSObject _) implements JSObject {
   external JSObject scoreLeftHand(String track, String leftHand);
   external JSObject scoreRightHand(String track, String rightHand);
   external JSObject scoreChords(String tune);
+  external JSObject readMidi(JSUint8Array bytes, String choices);
   @JS('Timeline')
   external _JsTimelineClass get timeline;
 }

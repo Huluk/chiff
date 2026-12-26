@@ -258,3 +258,16 @@ external int chiff_score_chords(Pointer<Utf8> tune, Pointer<Pointer<Utf8>> out);
 
 @Native<Void Function(Pointer<Utf8>)>()
 external void chiff_score_free(Pointer<Utf8> notes);
+
+@Native<
+  Int Function(Pointer<Uint8>, Size, Pointer<Utf8>, Pointer<Pointer<Utf8>>)
+>(isLeaf: true)
+external int chiff_midi_read(
+  Pointer<Uint8> bytes,
+  int len,
+  Pointer<Utf8> choices,
+  Pointer<Pointer<Utf8>> out,
+);
+
+@Native<Void Function(Pointer<Utf8>)>()
+external void chiff_midi_free(Pointer<Utf8> file);

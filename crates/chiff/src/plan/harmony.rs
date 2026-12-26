@@ -80,9 +80,12 @@ pub(crate) struct HarmonyNote {
 }
 
 /// How a harmony's chords are led: with a lead or as block chords, its
-/// lead on the notes of the given line, keys from a start, if any.
+/// lead on the notes of the given line, keys from a start, if any; or every
+/// note as loud as alone.
+#[derive(Default)]
 pub(crate) struct Leading {
     pub(crate) lead: bool,
+    pub(crate) equal: bool,
     pub(crate) sung: Vec<(Micros, u8)>,
 }
 
@@ -356,6 +359,9 @@ impl Rules<'_> {
     /// The level of each note of a chord of `count` pitches against a note
     /// alone (Tontreffer's `harmonyGain`).
     fn harmony(&self, count: usize) -> f64 {
+        if self.setting.leading.equal {
+            return 1.0;
+        }
         let lead = self.setting.leading.lead;
         let gained = matches!(self.kind, InstrumentKind::Piano | InstrumentKind::Organ);
         let block = if lead || !gained {
@@ -463,6 +469,7 @@ impl Rules<'_> {
                     let (end, closing) = self.end_of(&n, starts);
                     let released = Micros(end.0 - n.end().0);
                     let chord_tone = chord > 1
+                        && !self.setting.leading.equal
                         && if line {
                             Some(played.key) != top
                         } else {
@@ -568,6 +575,7 @@ impl Rules<'_> {
         let organ = self.touch().is_some();
         let cuts_repeated = self.setting.lets_go
             || self.setting.leading.lead
+            || self.setting.leading.equal
             || !polyphonic(self.kind)
             || organ
             || self.kind == InstrumentKind::Guitar;

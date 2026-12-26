@@ -76,6 +76,10 @@ sounds with ids and mixed block by block on demand.
   hand in the Salamander Grand Piano and the Knight of VCSL.
 - **Dynamics** that change timbre, e.g. `Note::dynamic(..)`; level 1
   comes at note loudness.
+- **MIDI played live**: [files](../crates/chiff-midi/README.md) are read. The
+  start of a note is the same however long it is held, but for the voice, so
+  a player could sound the first 0.6 s of each key from ahead and render on
+  while it is held; measured on three keys of each instrument.
 - **Credits in code**: `chiff::credits()`, the data files' headers
   collected by `build.rs`, with a test checking `CREDITS.md` against
   them.

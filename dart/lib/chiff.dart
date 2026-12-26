@@ -6,6 +6,7 @@ library;
 export 'src/native.dart'
     if (dart.library.js_interop) 'src/web.dart'
     show loadChiff;
+export 'src/midi.dart' show ChiffMidi, ChiffMidiPart, readMidi;
 export 'src/render.dart' show render;
 export 'src/rubato.dart' show ChiffRubato;
 export 'src/score.dart' show scoreChords, scoreLeftHand, scoreRightHand;

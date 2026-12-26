@@ -14,10 +14,12 @@ use std::ptr;
 use chiff::Data;
 use chiff_json::failure::*;
 
+mod midi;
 mod rubato;
 mod score;
 mod session;
 mod timeline;
+mod written;
 
 pub use rubato::ChiffRubato;
 pub use session::{ChiffErrorPlace, ChiffSession};

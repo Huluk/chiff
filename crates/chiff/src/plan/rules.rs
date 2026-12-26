@@ -341,14 +341,16 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     .iter()
                     .map(|&(at, pitch)| (at, key_of(pitch)))
                     .collect(),
+                ..Leading::default()
             },
-            Style::Harmony(Lead::None) => Leading {
-                lead: false,
-                sung: Vec::new(),
+            Style::Harmony(Lead::None) => Leading::default(),
+            Style::Harmony(Lead::Equal) => Leading {
+                equal: true,
+                ..Leading::default()
             },
             _ => Leading {
                 lead: true,
-                sung: Vec::new(),
+                ..Leading::default()
             },
         };
         let setting = harmony::Setting {
