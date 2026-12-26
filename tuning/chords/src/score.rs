@@ -7,7 +7,7 @@ use chiff::arrange::tuning::{Tables, guess_key_by, harmonize_by};
 use chiff::arrange::{Chord, ChordKind, Harmony, Key};
 use chiff_tune::{Error, Result};
 
-use crate::fit::{Prior, all, fit};
+use crate::fit::{KINDS, Prior, all, fit};
 use crate::songs::Song;
 
 /// Counts over bars, or halves of them, with a clear chord in which something is
@@ -154,9 +154,18 @@ pub fn score_all(tables: &Tables, songs: &[&Song]) -> Result<Score> {
     Ok(sum)
 }
 
-/// Each song by tables fitted without its composer: the composers in `folds`
-/// groups of about as many bars.
-pub fn crossed(songs: &[Song], folds: usize, prior: Prior) -> Result<Score> {
+/// The scores of the songs of each kind.
+pub fn by_kind(tables: &Tables, songs: &[&Song]) -> Result<Vec<Score>> {
+    let of = |kind: &&str| {
+        let songs: Vec<&Song> = songs.iter().copied().filter(|s| s.kind == *kind).collect();
+        score_all(tables, &songs)
+    };
+    KINDS.iter().map(of).collect()
+}
+
+/// Each song by tables fitted without its composer, by kind: the composers in
+/// `folds` groups of about as many bars.
+pub fn crossed(songs: &[Song], folds: usize, prior: &Prior) -> Result<Vec<Score>> {
     let mut sizes: BTreeMap<&str, usize> = BTreeMap::new();
     for song in songs {
         *sizes.entry(&song.composer).or_default() += song.places.len();
@@ -170,13 +179,15 @@ pub fn crossed(songs: &[Song], folds: usize, prior: Prior) -> Result<Score> {
             group.1.insert(name);
         }
     }
-    let mut sum = Score::default();
+    let mut sums = vec![Score::default(); KINDS.len()];
     for (_, out) in &groups {
         let is_out = |song: &&Song| out.contains(song.composer.as_str());
         let rest: Vec<&Song> = songs.iter().filter(|s| s.counted && !is_out(s)).collect();
         let tables = fit(&rest, prior);
         let out: Vec<&Song> = songs.iter().filter(is_out).collect();
-        sum.add(&score_all(&tables, &out)?);
+        for (sum, score) in sums.iter_mut().zip(by_kind(&tables, &out)?) {
+            sum.add(&score);
+        }
     }
-    Ok(sum)
+    Ok(sums)
 }

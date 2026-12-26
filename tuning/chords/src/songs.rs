@@ -9,6 +9,8 @@ use chiff_tune::{Error, Result};
 
 pub struct Song {
     pub composer: String,
+    /// `lieder`, or what the list has under `set`: `folk`, `popular`, `hymn`.
+    pub kind: String,
     /// Whether it has enough clear chords to be fitted to.
     pub counted: bool,
     pub key: Key,
@@ -43,6 +45,11 @@ impl Song {
     pub fn is_minor(&self) -> bool {
         self.key.mode == Mode::Minor
     }
+
+    /// Whether its mode has fitted tables of its own.
+    pub fn is_fitted(&self) -> bool {
+        matches!(self.key.mode, Mode::Major | Mode::Minor)
+    }
 }
 
 /// The songs of `NAME.txt` and `NAME.tsv` in `dir`.
@@ -61,15 +68,16 @@ pub fn load(dir: &Path, name: &str) -> Result<Vec<Song>> {
             about.len()
         )));
     }
+    let is_sheet = name.starts_with("sheets");
     let numbered = songs.iter().zip(&about).enumerate();
     let song = |(i, (song, about)): (usize, (&&str, &&str))| {
-        parse(song, about)
+        parse(song, about, is_sheet)
             .ok_or_else(|| Error::new(format!("{name}: song {} cannot be read", i + 1)))
     };
     numbered.map(song).collect()
 }
 
-fn parse(song: &str, about: &str) -> Option<Song> {
+fn parse(song: &str, about: &str, is_sheet: bool) -> Option<Song> {
     let mut lines = song.lines().map(|line| {
         let numbers = line.split_whitespace().map(|n| n.parse::<i64>().ok());
         numbers.collect::<Option<Vec<i64>>>()
@@ -88,10 +96,12 @@ fn parse(song: &str, about: &str) -> Option<Song> {
     let notes: Vec<Event> = lines.map(note).collect::<Option<_>>()?;
     let about: Vec<&str> = about.split('\t').collect();
     let tonic = u8::try_from(*head.get(2)?).ok()?;
-    let mode = if *about.get(3)? == "minor" {
-        Mode::Minor
-    } else {
-        Mode::Major
+    let mode = match *about.get(3)? {
+        "major" => Mode::Major,
+        "minor" => Mode::Minor,
+        "dorian" => Mode::Dorian,
+        "mixolydian" => Mode::Mixolydian,
+        _ => return None,
     };
     let bars = Bars::new(
         starts.into_iter().map(Micros).collect(),
@@ -112,8 +122,15 @@ fn parse(song: &str, about: &str) -> Option<Song> {
         let chord = (*written.get((place.start / of_bar) as usize * each + half)?)?;
         Some(((chord / 3 + 12 - usize::from(tonic)) % 12, chord % 3))
     };
+    // Of a tune by nobody in particular its own name.
+    let (composer, kind) = if is_sheet {
+        (*about.get(2)?, *about.get(1)?)
+    } else {
+        (*about.first()?, "lieder")
+    };
     Some(Song {
-        composer: (*about.first()?).to_owned(),
+        composer: composer.to_owned(),
+        kind: kind.to_owned(),
         counted: *about.get(5)? == "yes",
         key: Key::new(tonic, mode),
         chords: places.iter().map(chord).collect(),

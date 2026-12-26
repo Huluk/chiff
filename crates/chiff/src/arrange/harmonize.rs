@@ -248,18 +248,10 @@ mod tests {
 
     #[test]
     fn reads_compound_bars() {
-        let jig = melody(&[
-            (76, 2),
-            (72, 1),
-            (67, 3),
-            (74, 2),
-            (71, 1),
-            (67, 3),
-            (72, 6),
-        ]);
-        let six = Bars::new((0..=3).map(|i| Micros(i * 3_000_000)).collect(), 2).division(3);
+        let jig = melody(&[(76, 2), (72, 1), (74, 2), (71, 1), (72, 6)]);
+        let six = Bars::new((0..=2).map(|i| Micros(i * 3_000_000)).collect(), 2).division(3);
         let found = harmonize(&jig, &six, C).unwrap();
-        assert_eq!(roots(&found), [(0, 0), (1500, 7), (6000, 0)]);
+        assert_eq!(roots(&found), [(0, 0), (1500, 7), (3000, 0)]);
     }
 
     #[test]

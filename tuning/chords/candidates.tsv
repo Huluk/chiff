@@ -1,0 +1,622 @@
+composer	set	song	mode	metre	counted	file
+-	folk	ABIDE WITH ME	major	4/4	yes	psa/3913.xml
+-	folk	ADESTE FIDELES	major	4/4	yes	psa/4018.xml
+-	folk	ALMA MATER	major	4/4	yes	psa/4132.xml
+-	folk	ALOHA OE	major	4/4	yes	psa/4167.xml
+-	folk	ALOUETTE	major	4/4	yes	psa/4067.xml
+-	folk	AMAZING GRACE	major	3/4	yes	psa/4270.xml
+-	folk	AMERICA (MY COUNTRY, _TIS OF THEE)	major	3/4	yes	psa/4086.xml
+-	folk	AMERICA THE BEAUTIFUL	major	4/4	yes	psa/4114.xml
+-	folk	ANGELS WE HAVE HEARD ON HIGH	major	4/4	yes	psa/4125.xml
+-	folk	ANNIE LAURIE	major	4/4	yes	psa/3778.xml
+-	folk	ARKANSAS TRAVELER	major	4/4	yes	psa/3782.xml
+-	folk	AULD LANG SYNE	major	4/4	yes	psa/3972.xml
+-	folk	AURA LEE	major	4/4	yes	psa/4332.xml
+-	folk	AWAY IN A MANGER	major	3/4	yes	psa/4005.xml
+-	folk	BALM IN GILEAD	major	4/4	yes	psa/4328.xml
+-	folk	BATTLE HYMN OF THE REPUBLIC	major	4/4	yes	psa/4163.xml
+-	folk	BEAUTIFUL DREAMER	major	9/8	yes	psa/3853.xml
+-	folk	BILLY BOY	major	2/4	yes	psa/4191.xml
+-	folk	BLOW THE MAN DOWN	major	3/4	yes	psa/3767.xml
+-	folk	BUFFALO GALS	major	2/4	yes	psa/4073.xml
+-	folk	CAISSONS GO ROLLING ALONG	major	2/2	yes	psa/4145.xml
+-	folk	CAMPTOWN RACES	major	4/4	yes	psa/3679.xml
+-	folk	CARELESS LOVE	major	4/4	yes	psa/3691.xml
+-	folk	CAROL OF THE BELLS	minor	3/4	yes	psa/4029.xml
+-	folk	CARRY ME BACK TO OLD VIRGINIA	major	2/2	yes	psa/4314.xml
+-	folk	COLUMBIA, THE GEM OF THE OCEAN	major	4/4	yes	psa/4066.xml
+-	folk	COMIN_ THRO_ THE RYE	major	2/4	yes	psa/3815.xml
+-	folk	COUNTRY GARDENS	major	4/4	yes	psa/3668.xml
+-	folk	CRADLE SONG (WIEGENLIED)	major	3/4	yes	psa/4123.xml
+-	folk	DARK EYES	minor	4/4	yes	psa/3686.xml
+-	folk	DEAR OLD STOCKHOLM	minor	4/4	yes	psa/3918.xml
+-	folk	DECK THE HALLS	major	4/4	yes	psa/4188.xml
+-	folk	DEEP RIVER	major	4/4	yes	psa/3711.xml
+-	folk	DOWN BY THE RIVERSIDE	major	4/4	yes	psa/4283.xml
+-	folk	DOWN IN THE VALLEY	major	3/4	yes	psa/3898.xml
+-	folk	FIRST NOEL, The	major	3/4	yes	psa/4203.xml
+-	folk	FLEE AS A BIRD	minor	4/4	yes	psa/3854.xml
+-	folk	FLOW GENTLY, SWEET AFTON	major	3/4	yes	psa/4230.xml
+-	folk	FLYING TRAPEZE, The	major	3/4	yes	psa/3702.xml
+-	folk	FOGGY, FOGGY DEW	major	4/4	yes	psa/3779.xml
+-	folk	FRERE JACQUES	major	4/4	yes	psa/3871.xml
+-	folk	FUNICULI-FUNICULA	major	6/8	yes	psa/4261.xml
+-	folk	GIT ALONG, LITTLE DOGIES (WHOOPEE TI YI YO)	major	6/8	yes	psa/3785.xml
+-	folk	GO DOWN, MOSES (Let My People Go)	minor	4/4	yes	psa/4042.xml
+-	folk	GOD REST YE MERRY GENTLEMEN	minor	4/4	yes	psa/3986.xml
+-	folk	GOOBER PEAS	major	4/4	yes	psa/3829.xml
+-	folk	GOOD KING WENCESLAS	major	4/4	yes	psa/4317.xml
+-	folk	GO TELL AUNT RHODY	major	2/4	yes	psa/4057.xml
+-	folk	GREENSLEEVES	dorian	3/4	yes	psa/3749.xml
+-	folk	HAIL! HAIL! THE GANG_S ALL HERE	major	6/8	yes	psa/4225.xml
+-	folk	HAIL TO THE CHIEF	major	4/4	yes	psa/4059.xml
+-	folk	HAPPY BIRTHDAY	major	3/4	yes	psa/4095.xml
+-	folk	HARK! THE HERALD ANGELS SING	major	4/4	yes	psa/4133.xml
+-	folk	HERE WE GO _ROUND THE MULBERRY BUSH	major	3/8	yes	psa/3911.xml
+-	folk	HOME ON THE RANGE	major	3/4	yes	psa/3773.xml
+-	folk	I_LL TAKE YOU HOME AGAIN, KATHLEEN	major	4/4	yes	psa/3860.xml
+-	folk	IN THE EVENING BY THE MOONLIGHT	major	4/4	yes	psa/4204.xml
+-	folk	IN THE GLOAMING	major	2/4	yes	psa/3737.xml
+-	folk	IN THE SWEET BYE AND BYE	major	4/4	yes	psa/3841.xml
+-	folk	I SHALL NOT BE MOVED	major	4/4	yes	psa/4316.xml
+-	folk	IT AIN_T GONNA RAIN NO MO_	major	4/4	yes	psa/3956.xml
+-	folk	IT CAME UPON A MIDNIGHT CLEAR	major	6/8	yes	psa/3789.xml
+-	folk	I_VE BEEN WORKING ON THE RAILROAD	major	4/4	yes	psa/4122.xml
+-	folk	JEANIE WITH THE LIGHT BROWN HAIR	major	4/4	yes	psa/3678.xml
+-	folk	JINGLE BELLS	major	2/4	yes	psa/4004.xml
+-	folk	JOHN HENRY	major	4/4	yes	psa/3856.xml
+-	folk	JOSHUA FIT THE BATTLE OF JERICHO	minor	4/4	yes	psa/4296.xml
+-	folk	JOY TO THE WORLD	major	2/4	yes	psa/4080.xml
+-	folk	JUANITA	major	3/4	yes	psa/4181.xml
+-	folk	JUST A CLOSER WALK WITH THEE	major	4/4	yes	psa/4106.xml
+-	folk	LA CUCARACHA	major	3/4	yes	psa/3681.xml
+-	folk	LA MARSEILLAISE	major	4/4	yes	psa/4138.xml
+-	folk	LA PALOMA	major	2/4	yes	psa/4273.xml
+-	folk	LI_L LIZA JANE	major	2/4	yes	psa/4170.xml
+-	folk	LISTEN TO THE MOCKINGBIRD	major	2/4	yes	psa/4357.xml
+-	folk	LITTLE BROWN JUG	major	2/4	yes	psa/3729.xml
+-	folk	LOCH LOMOND	major	4/4	yes	psa/3832.xml
+-	folk	LONDON BRIDGE IS FALLING DOWN	major	2/4	yes	psa/4144.xml
+-	folk	LONDONDERRY AIR	major	4/4	yes	psa/4180.xml
+-	folk	MADEMOISELLE FROM ARMENTIERES	major	6/8	yes	psa/3873.xml
+-	folk	MARY HAD A LITTLE LAMB	major	4/4	yes	psa/4139.xml
+-	folk	MICHAEL, ROW THE BOAT ASHORE	major	4/4	yes	psa/3997.xml
+-	folk	MY BONNIE LIES OVER THE OCEAN	major	3/4	yes	psa/4109.xml
+-	folk	MY LOVE IS LIKE A RED, RED ROSE	major	2/4	yes	psa/3993.xml
+-	folk	MY OLD KENTUCKY HOME	major	4/4	yes	psa/4031.xml
+-	folk	OH, DEAR! WHAT CAN THE MATTER BE	major	6/8	yes	psa/3954.xml
+-	folk	OH, DEM GOLDEN SLIPPERS!	major	4/4	yes	psa/3847.xml
+-	folk	OH, DIDN_T HE RAMBLE	major	4/4	yes	psa/3707.xml
+-	folk	OH MY DARLING CLEMENTINE	major	3/4	yes	psa/3924.xml
+-	folk	OLD FOLKS AT HOME (SWANEE RIVER)	major	4/4	yes	psa/3851.xml
+-	folk	OLD GRAY MARE	major	4/4	yes	psa/4309.xml
+-	folk	OLD MACDONALD HAD A FARM	major	2/2	yes	psa/4245.xml
+-	folk	O LITTLE TOWN OF BETHLEHEM	major	4/4	yes	psa/4266.xml
+-	folk	ONWARD CHRISTIAN SOLDIERS	major	4/4	yes	psa/4290.xml
+-	folk	O SOLE MIO!	major	2/4	yes	psa/3897.xml
+-	folk	O TANNENBAUM (O CHRISTMAS TREE)	major	3/4	yes	psa/3776.xml
+-	folk	POLLY WOLLY DOODLE	major	4/4	yes	psa/4242.xml
+-	folk	POP GOES THE WEASEL	major	6/8	yes	psa/3842.xml
+-	folk	RED RIVER VALLEY	major	4/4	yes	psa/4176.xml
+-	folk	ROCK-A-BYE BABY	major	3/4	yes	psa/4046.xml
+-	folk	ROW, ROW, ROW YOUR BOAT (4-part round)	major	6/8	yes	psa/4096.xml
+-	folk	SAILOR_S HORNPIPE	major	4/4	yes	psa/4070.xml
+-	folk	SANTA LUCIA	major	3/8	yes	psa/4105.xml
+-	folk	SCARBOROUGH FAIR	dorian	3/4	yes	psa/4275.xml
+-	folk	SHALL WE GATHER AT THE RIVER	major	4/4	yes	psa/3872.xml
+-	folk	SHE_LL BE COMIN_ _ROUND THE MOUNTAIN	major	2/4	yes	psa/4223.xml
+-	folk	SHOO FLY, DON_T BOTHER ME	major	2/4	yes	psa/3865.xml
+-	folk	SILENT NIGHT	major	3/4	yes	psa/3926.xml
+-	folk	SILVER THREADS AMONG THE GOLD	major	4/4	yes	psa/3733.xml
+-	folk	SIMPLE GIFTS	major	4/4	yes	psa/4119.xml
+-	folk	SOMETIMES I FEEL LIKE A MOTHERLESS CHILD	minor	2/4	yes	psa/4199.xml
+-	folk	SONG OF THE VOLGA BOATMEN	minor	4/4	yes	psa/4271.xml
+-	folk	STAR SPANGLED BANNER, the	major	3/4	yes	psa/4049.xml
+-	folk	ST JAMES INFIRMARY	minor	4/4	yes	psa/3948.xml
+-	folk	STREETS OF LAREDO (THE COWBOY_S LAMENT)	major	3/4	yes	psa/3866.xml
+-	folk	SWEET BETSY FROM PIKE	major	3/4	yes	psa/4306.xml
+-	folk	TA-RA-RA BOOM-DE-AY!	major	2/4	yes	psa/4229.xml
+-	folk	THERE IS A TAVERN IN THE TOWN	major	2/2	yes	psa/3988.xml
+-	folk	THIS OLD MAN	major	2/2	yes	psa/3795.xml
+-	folk	TISKET, A TASKET, A	major	4/4	yes	psa/3713.xml
+-	folk	TURKEY IN THE STRAW	major	4/4	yes	psa/4194.xml
+-	folk	TWINKLE, TWINKLE, LITTLE STAR	major	2/4	yes	psa/3758.xml
+-	folk	VIVE LA COMPAGNIE	major	6/8	yes	psa/4023.xml
+-	folk	WAYFARING STRANGER	minor	4/4	yes	psa/4149.xml
+-	folk	WERE YOU THERE	major	4/4	yes	psa/4344.xml
+-	folk	WE WISH YOU A MERRY CHRISTMAS	major	3/4	yes	psa/4361.xml
+-	folk	WHAT A FRIEND WE HAVE IN JESUS	major	4/4	yes	psa/3890.xml
+-	folk	WHEN JOHNNY COMES MARCHING HOME	minor	6/8	yes	psa/4174.xml
+-	folk	WHEN THE SAINTS GO MARCHING IN	major	4/4	yes	psa/3839.xml
+-	folk	WHEN YOU AND I WERE YOUNG, MAGGIE	major	4/4	yes	psa/4189.xml
+-	folk	WHERE OH WHERE HAS MY LITTLE DOG GONE	major	3/4	yes	psa/4338.xml
+-	folk	YANKEE DOODLE	major	2/2	yes	psa/3978.xml
+-	folk	YELLOW ROSE OF TEXAS, THE	major	2/2	yes	psa/3683.xml
+-	popular	AFTER THE BALL	major	3/4	yes	psa/4209.xml
+-	popular	AFTER YOU_VE GONE	major	4/4	yes	psa/3822.xml
+-	popular	AGGRAVATIN_ PAPA (DON_T YOU TRY TO TWO-TIME ME)	major	4/4	yes	psa/3970.xml
+-	popular	AH! SWEET MYSTERY OF LIFE	major	4/4	yes	psa/3768.xml
+-	popular	AIN_T WE GOT FUN	major	4/4	yes	psa/3705.xml
+-	popular	ALEXANDER_S RAGTIME BAND	major	4/4	yes	psa/4276.xml
+-	popular	ALICE BLUE GOWN	major	3/4	yes	psa/4348.xml
+-	popular	ANCHORS AWEIGH	major	4/4	yes	psa/3934.xml
+-	popular	APPLE BLOSSOM TIME	major	3/4	yes	psa/3750.xml
+-	popular	APRIL SHOWERS	major	4/4	yes	psa/3910.xml
+-	popular	ASLEEP IN THE DEEP	major	12/8	yes	psa/3947.xml
+-	popular	AT THE JAZZ BAND BALL	major	4/4	yes	psa/4352.xml
+-	popular	AUNT HAGAR_S BLUES	major	4/4	yes	psa/4356.xml
+-	popular	AVALON	major	4/4	yes	psa/4036.xml
+-	popular	AVE MARIA	major	4/4	yes	psa/3922.xml
+-	popular	BABY, WON_T YOU PLEASE COME HOME	major	4/4	yes	psa/4053.xml
+-	popular	BALLIN' THE JACK	major	4/4	yes	psa/3777.xml
+-	popular	BAND PLAYED ON	major	3/4	yes	psa/4077.xml
+-	popular	BEAUTIFUL OHIO	major	3/4	yes	psa/4360.xml
+-	popular	BILL BAILEY, WON_T YOU PLEASE COME HOME	major	4/4	yes	psa/3781.xml
+-	popular	BOWERY	major	3/4	yes	psa/3946.xml
+-	popular	BUDDY BOLDEN_S BLUES	major	4/4	yes	psa/4211.xml
+-	popular	BUGLE CALL RAG	major	4/4	yes	psa/3971.xml
+-	popular	BY THE BEAUTIFUL SEA	major	2/4	yes	psa/3976.xml
+-	popular	BY THE LIGHT OF THE SILVERY MOON	major	4/4	yes	psa/3734.xml
+-	popular	CAROLINA IN THE MORNING	major	4/4	yes	psa/3756.xml
+-	popular	CASEY JONES	major	4/4	yes	psa/4327.xml
+-	popular	CHICAGO	major	4/4	yes	psa/3877.xml
+-	popular	CIRIBIRIBIN	major	3/4	yes	psa/4250.xml
+-	popular	DAISY BELL	major	3/4	yes	psa/4069.xml
+-	popular	DALLAS BLUES	major	4/4	yes	psa/3995.xml
+-	popular	DARDANELLA	major	4/4	yes	psa/4302.xml
+-	popular	DO IT AGAIN	major	4/4	yes	psa/3859.xml
+-	popular	DOWN AMONG THE SHELTERING PALMS	major	4/4	yes	psa/4280.xml
+-	popular	DOWN BY THE OLD MILL STREAM	major	3/4	yes	psa/3819.xml
+-	popular	DOWN HOME RAG	major	2/2	yes	psa/3907.xml
+-	popular	ESTRELLITA	major	4/4	yes	psa/3936.xml
+-	popular	FASCINATION	major	3/4	yes	psa/4175.xml
+-	popular	FOR ME AND MY GAL	major	4/4	yes	psa/3753.xml
+-	popular	FORTY-FIVE MINUTES FROM BROADWAY	major	3/4	yes	psa/3784.xml
+-	popular	GIVE MY REGARDS TO BROADWAY	major	2/2	yes	psa/3894.xml
+-	popular	GOLD AND SILVER WALTZ	major	3/4	yes	psa/4172.xml
+-	popular	GOOD MAN IS HARD TO FIND, A	major	4/4	yes	psa/4060.xml
+-	popular	HARRIGAN	major	4/4	yes	psa/4017.xml
+-	popular	HAS ANYBODY HERE SEEN KELLY	major	4/4	yes	psa/3951.xml
+-	popular	HEARTS AND FLOWERS	major	4/4	yes	psa/3763.xml
+-	popular	HELLO! MY BABY	major	2/2	yes	psa/3698.xml
+-	popular	HESITATION WALTZ	major	3/4	yes	psa/3962.xml
+-	popular	HIGH SOCIETY	major	4/4	yes	psa/4208.xml
+-	popular	HINDUSTAN	major	4/4	yes	psa/4183.xml
+-	popular	HOT TIME IN THE OLD TOWN, A	major	2/2	yes	psa/4240.xml
+-	popular	HOW _YA GONNA KEEP _EM DOWN ON THE FARM (After They_ve Seen Paree)	major	2/4	yes	psa/3761.xml
+-	popular	HUMORESQUE	major	4/4	yes	psa/4142.xml
+-	popular	I AIN_T GONNA GIVE NOBODY NONE OF MY JELLY ROLL	major	4/4	yes	psa/4097.xml
+-	popular	I AIN_T GOT NOBODY (And Nobody Cares For Me)	major	4/4	yes	psa/3833.xml
+-	popular	I CRIED FOR YOU	major	4/4	yes	psa/3710.xml
+-	popular	IDA! SWEET AS APPLE CIDER	major	2/2	yes	psa/4099.xml
+-	popular	I DON_T WANT TO PLAY IN YOUR YARD	major	3/4	yes	psa/3808.xml
+-	popular	IF YOU WERE THE ONLY GIRL IN THE WORLD	major	3/4	yes	psa/4078.xml
+-	popular	I HEAR A RHAPSODY	major	4/4	yes	psa/4047.xml
+-	popular	I LOVE A PIANO	major	4/4	yes	psa/3916.xml
+-	popular	I LOVE YOU TRULY	major	2/4	yes	psa/4062.xml
+-	popular	I_M ALWAYS CHASING RAINBOWS	major	4/4	yes	psa/4297.xml
+-	popular	I_M FOREVER BLOWING BUBBLES	major	3/4	yes	psa/3792.xml
+-	popular	INDIANA (Back Home In)	major	4/4	yes	psa/4116.xml
+-	popular	INDIAN SUMMER	major	4/4	yes	psa/3807.xml
+-	popular	I NEVER KNEW (I Could Love Anybody)	major	4/4	yes	psa/3765.xml
+-	popular	IN MY MERRY OLDSMOBILE	major	3/4	yes	psa/4286.xml
+-	popular	IN THE GOOD OLD SUMMERTIME	major	3/4	yes	psa/3742.xml
+-	popular	IN THE SHADE OF THE OLD APPLE TREE	major	3/4	yes	psa/3664.xml
+-	popular	IT_S A LONG WAY TO TIPPERARY	major	2/4	yes	psa/4196.xml
+-	popular	I USED TO LOVE YOU (But It_s All Over Now)	major	4/4	yes	psa/3848.xml
+-	popular	I_VE GOT RINGS ON MY FINGERS	major	2/2	yes	psa/4079.xml
+-	popular	I WANT A GIRL Just Like The Girl That Married Dear Old Dad	major	2/4	yes	psa/4074.xml
+-	popular	I WISH I COULD SHIMMY LIKE MY SISTER KATE	major	4/4	yes	psa/3704.xml
+-	popular	JADA	major	4/4	yes	psa/3980.xml
+-	popular	JAZZ ME BLUES	major	4/4	yes	psa/3825.xml
+-	popular	LET ME CALL YOU SWEETHEART	major	3/4	yes	psa/3888.xml
+-	popular	LIVERY STABLE BLUES	major	4/4	yes	psa/4146.xml
+-	popular	LOVE NEST	major	4/4	yes	psa/3816.xml
+-	popular	LOVE WILL FIND A WAY	major	4/4	yes	psa/4091.xml
+-	popular	LOW BRIDGE! EVERYBODY DOWN (FIFTEEN YEARS ON THE ERIE CANAL)	major	4/4	yes	psa/3927.xml
+-	popular	MACNAMARA_S BAND	major	6/8	yes	psa/4200.xml
+-	popular	MA, HE_S MAKING EYES AT ME	major	2/2	yes	psa/4000.xml
+-	popular	MAKE ME A PALLET ON THE FLOOR (ATLANTA BLUES)	major	4/4	yes	psa/4037.xml
+-	popular	MANDY	major	4/4	yes	psa/4016.xml
+-	popular	MAN WHO BROKE THE BANK AT MONTE CARLO	major	6/8	yes	psa/4277.xml
+-	popular	MARGIE	major	4/4	yes	psa/3772.xml
+-	popular	MEET ME IN ST LOUIS, LOUIS	major	3/4	yes	psa/3741.xml
+-	popular	MEMORIES	major	6/8	yes	psa/3935.xml
+-	popular	MERRY WIDOW WALTZ	major	3/4	yes	psa/4246.xml
+-	popular	MOONLIGHT BAY	major	4/4	yes	psa/4260.xml
+-	popular	MOTHER MACHREE	major	3/4	yes	psa/4289.xml
+-	popular	M-O-T-H-E-R	major	4/4	yes	psa/4232.xml
+-	popular	MY BUDDY	major	3/4	yes	psa/3900.xml
+-	popular	MY GAL SAL	major	3/4	yes	psa/4185.xml
+-	popular	MY HONEY_S LOVIN_ ARMS	major	4/4	yes	psa/3882.xml
+-	popular	MY MAN	major	4/4	yes	psa/3831.xml
+-	popular	MY MELANCHOLY BABY	major	4/4	yes	psa/4003.xml
+-	popular	MY WILD IRISH ROSE	major	3/4	yes	psa/4323.xml
+-	popular	NOBODY KNOWS YOU WHEN YOU_RE DOWN AND OUT	major	4/4	yes	psa/3774.xml
+-	popular	NOBODY	major	4/4	yes	psa/3685.xml
+-	popular	OH! HOW I HATE TO GET UP IN THE MORNING	major	6/8	yes	psa/3891.xml
+-	popular	OH PROMISE ME	major	4/4	yes	psa/3835.xml
+-	popular	OH! YOU BEAUTIFUL DOLL	major	4/4	yes	psa/4118.xml
+-	popular	ON THE ALAMO	major	4/4	yes	psa/3708.xml
+-	popular	OVER THERE	major	2/4	yes	psa/4020.xml
+-	popular	PACK UP YOUR TROUBLES IN YOUR OLD KIT-BAG AND SMILE, SMILE, SMILE	major	2/4	yes	psa/4187.xml
+-	popular	PAPER DOLL	major	4/4	yes	psa/3939.xml
+-	popular	PARADE OF THE WOODEN SOLDIERS	major	2/2	yes	psa/3912.xml
+-	popular	PEG O_ MY HEART	major	4/4	yes	psa/4107.xml
+-	popular	PERFECT DAY, A	major	4/4	yes	psa/4068.xml
+-	popular	PLAY A SIMPLE MELODY	major	4/4	yes	psa/3673.xml
+-	popular	POMP AND CIRCUMSTANCE	major	2/4	yes	psa/4154.xml
+-	popular	PRETTY BABY	major	4/4	yes	psa/4111.xml
+-	popular	PRETTY GIRL IS LIKE A MELODY, A	major	4/4	yes	psa/4152.xml
+-	popular	PUT ON YOUR OLD GREY BONNET	major	2/4	yes	psa/4264.xml
+-	popular	PUT YOUR ARMS AROUND ME, HONEY	major	4/4	yes	psa/3914.xml
+-	popular	ROSE OF THE RIO GRANDE	major	4/4	yes	psa/4342.xml
+-	popular	ROSE OF WASHINGTON SQUARE	major	4/4	yes	psa/4287.xml
+-	popular	ROSE ROOM	major	4/4	yes	psa/3864.xml
+-	popular	ROSES OF PICARDY	major	4/4	yes	psa/4293.xml
+-	popular	RUNNIN_ WILD	major	4/4	yes	psa/4001.xml
+-	popular	SAY IT WITH MUSIC	major	2/2	yes	psa/4115.xml
+-	popular	SCHOOL DAYS	major	3/4	yes	psa/3674.xml
+-	popular	SECOND LINE, (THE ORIGINAL) (JOE AVERY BLUES)	major	4/4	yes	psa/3747.xml
+-	popular	SHE IS MA DAISY	major	2/4	yes	psa/4236.xml
+-	popular	SHIM-ME-SHA-WABBLE	major	4/4	yes	psa/4326.xml
+-	popular	SHINE ON, HARVEST MOON	major	4/4	yes	psa/4110.xml
+-	popular	SIDEWALKS OF NEW YORK, THE	major	3/4	yes	psa/3746.xml
+-	popular	SINGIN_ THE BLUES _TIL MY DADDY COMES HOME	major	4/4	yes	psa/4158.xml
+-	popular	SLEEPING BEAUTY WALTZ	major	3/4	yes	psa/4315.xml
+-	popular	SLEEP	major	3/4	yes	psa/3838.xml
+-	popular	SMILES	major	4/4	yes	psa/4292.xml
+-	popular	SOMEBODY STOLE MY GAL	major	4/4	yes	psa/3754.xml
+-	popular	SOMEDAY SWEETHEART	major	4/4	yes	psa/4148.xml
+-	popular	SOME OF THESE DAYS	major	4/4	yes	psa/4173.xml
+-	popular	SONG OF INDIA	major	3/4	yes	psa/3693.xml
+-	popular	STAIRWAY TO PARADISE	major	4/4	yes	psa/4098.xml
+-	popular	SUGAR BLUES	major	4/4	yes	psa/4224.xml
+-	popular	SWEET ADELINE	major	4/4	yes	psa/4134.xml
+-	popular	TAIN_T NOBODY_S BIZNESS IF I DO	major	4/4	yes	psa/4168.xml
+-	popular	TAKE ME OUT TO THE BALLGAME	major	3/4	yes	psa/3895.xml
+-	popular	THAT OLD GANG OF MINE	major	2/2	yes	psa/4210.xml
+-	popular	THAT_S A PLENTY	major	4/4	yes	psa/4076.xml
+-	popular	THEY DIDN_T BELIEVE ME	major	4/4	yes	psa/4028.xml
+-	popular	THREE O_CLOCK IN THE MORNING	major	3/4	yes	psa/4254.xml
+-	popular	TIGER RAG	major	2/2	yes	psa/3690.xml
+-	popular	TILL WE MEET AGAIN	major	3/4	yes	psa/3937.xml
+-	popular	TIN ROOF BLUES	major	4/4	yes	psa/4143.xml
+-	popular	TISHOMINGO BLUES	major	4/4	yes	psa/4082.xml
+-	popular	TO A WILD ROSE	major	2/4	yes	psa/4252.xml
+-	popular	TOO-RA-LOO-RA-LOO-RAL	major	3/4	yes	psa/3968.xml
+-	popular	TOOT, TOOT, TOOTSIE (GOODBYE)	major	2/2	yes	psa/4363.xml
+-	popular	TOYLAND	major	3/4	yes	psa/4128.xml
+-	popular	TREES	major	4/4	yes	psa/4035.xml
+-	popular	TWELFTH STREET RAG	major	4/4	yes	psa/3806.xml
+-	popular	WABASH BLUES	major	4/4	yes	psa/3957.xml
+-	popular	WAIT _TILL THE SUN SHINES, NELLIE	major	2/4	yes	psa/4228.xml
+-	popular	WANG WANG BLUES	major	4/4	yes	psa/4008.xml
+-	popular	WAY DOWN YONDER IN NEW ORLEANS	major	4/4	yes	psa/4244.xml
+-	popular	WHEN HEARTS ARE YOUNG	major	4/4	yes	psa/4024.xml
+-	popular	WHEN I LOST YOU	major	3/4	yes	psa/4026.xml
+-	popular	WHEN IRISH EYES ARE SMILING	major	3/4	yes	psa/3684.xml
+-	popular	WHEN YOU WORE A TULIP	major	2/2	yes	psa/3762.xml
+-	popular	WHISPERING	major	4/4	yes	psa/4147.xml
+-	popular	WHO_S SORRY NOW	major	3/4	yes	psa/4341.xml
+-	popular	WORLD IS WAITING FOR THE SUNRISE	major	4/4	yes	psa/3887.xml
+-	popular	YANKEE DOODLE BOY	major	2/2	yes	psa/4165.xml
+-	popular	YELLOW DOG BLUES	major	4/4	yes	psa/3715.xml
+-	popular	YOU_D BE SURPRISED	major	4/4	yes	psa/4184.xml
+-	popular	YOU MADE ME LOVE YOU	major	4/4	yes	psa/4013.xml
+-	popular	YOU_RE A GRAND OLD FLAG	major	2/4	yes	psa/4212.xml
+-	popular	YOU TELL ME YOUR DREAM, I_LL TELL YOU MINE	major	3/4	yes	psa/4178.xml
+-	popular	YOU_VE GOT TO SEE MAMMA EV_RY NIGHT (or you can_t see Mamma at all)	major	4/4	yes	psa/4354.xml
+Negro Spiritual Traditionnel	folk	Let My People Go - Accordéon	minor	4/4	yes	pdmx/QmQMYnNoWg9CMzN3BHJYkmiNCTmb37tYG8irhX7f33MMJq.xml
+Traditional	folk	Frankie And Johnnie	major	4/4	yes	pdmx/QmQUeL4enBg9zCMmvnvb8BTfdurdof1nUeZ2g6WitfETEj.xml
+Traditional Irish	folk	The Blarney Pilgrim - The Kesh Jig	major	6/8	yes	pdmx/QmQdtVp292Kuxz1MKB1yNZndp8b6cvo3eQ7Z3bskcQSAMw.xml
+Traditional	folk	Alive Alive	major	4/4	yes	pdmx/QmQrbVapYanwbF2VvEScmbfNhDbJcWWv8Xa6d5DRConS3r.xml
+Japanese Folk Song	folk	Sakura	minor	4/4	yes	pdmx/QmQ2V2JBKPsYPkPg4HbGqzM2wDZBefoC819zTZ1kgi8TUr.xml
+Traditional English carol	folk	The Holly and the Ivy	major	3/4	yes	pdmx/QmQHx4kkBGNMXrYoR1Ns7aeBoQsbhS8h4Jt5goyXWqRjbW.xml
+Traditional	folk	O Christmas Tree	major	3/4	yes	pdmx/QmQFWNx69mfxjRXLGudBLfb9zQptf282aNvqTAPvuKfR6s.xml
+-	folk	Durme Durme	minor	4/4	yes	pdmx/QmQpSoCMuRn2uoRo1oe5s2F54Kk4GpUGGQQ92j3PC5mGPJ.xml
+-	folk	23. Så spinner ho mor på rokken sin	major	2/2	yes	pdmx/QmQNrskHYtiZufBesNZsMHS2K9TMgnX7tKDRtL3ipUPSjP.xml
+Traditional New Orleans	folk	When the saints go marching in - Traditional - easy piano	major	4/4	yes	pdmx/QmZf1jyQPt5TdcSyA6SQbs4NSraFmVKxJgRQAShmqurJg4.xml
+Traditional	folk	Willafjord	major	4/4	yes	pdmx/QmZuwDAk7yoRgasHjP4QSwLLCb5noCfeCRG5ZBDS36VDDK.xml
+P. Nutt Esquire 1866	folk	Goober Peas	major	6/8	yes	pdmx/QmZxcXakPkgRzzgeEtau25HnV5NXnPZBQbSnCj1sC8p31Y.xml
+-	folk	27. Springdans 1 etter Axel Depuis	major	3/4	yes	pdmx/QmZVaFayD3CigPWf9smFkDJxatu75668G4PUt99omtKZoA.xml
+Kristoffer Hansen Torgunnerud	folk	Første Søndag i Advent	dorian	2/4	yes	pdmx/QmZSt5KRq5X2eu4qzK9cg8kzmSzhv32BJnvCXw6A2HDKGb.xml
+traditional	folk	Sandy Boys	mixolydian	4/4	yes	pdmx/QmZnccXSk928LUrtavxtvioXse6nsE6ParFqULZ8eEZoUN.xml
+-	folk	Skip to my Lou	major	4/4	yes	pdmx/QmZFY4QoXnaEtLHyDD9cBzGup4pdavQUUqn75zS1bssWZj.xml
+Traditional (Finnland)	folk	Tomtarnas Julnatt	major	2/4	yes	pdmx/QmTrGRpGkmPiBCihwcLtXqrDWWSBygKEPBgpx7KfQLGCnw.xml
+-	folk	The Catalpa	major	3/4	yes	pdmx/QmT8QrGBV9FEc2BfQTh7Q76VxX67hqGT4EhXHxpXiYcYAt.xml
+-	folk	Den Fromme Fru Signe	major	3/4	yes	pdmx/QmTLB1wMWbTcUKNT99uU81qW2vo6FbMKrbLyXNwPeev6Le.xml
+Traditional	folk	God Rest Ye Merry Gentlemen	minor	4/4	yes	pdmx/QmTgah9bWiH8TN7C3KAUQuQqXnYotRFsK5X7Rgxrr1YAm5.xml
+-	folk	21. Anne Marie Bakken	major	4/4	yes	pdmx/QmTgt8ovdVkmpKJBqJzDrA7cZphE87eMG3MtN2WBRDTTXb.xml
+TraditionnelRenaissance Espagnole	folk	Ay Linda Amiga	minor	2/4	yes	pdmx/QmT6KqoKpxcZvhopRoarWdtGZsjreczsUBBWai9Bb7Qxwe.xml
+Traditional	folk	Blue Bonnets over the Border	major	6/8	yes	pdmx/QmT6g62XnkC18x6gMZGfLnzZqK2hdGdJ6PKWX2X2BwVmCQ.xml
+Year Here	folk	Careless Love	mixolydian	4/4	yes	pdmx/QmT2pXj5YHAzRMjrz2GEv1MPwJLwHUzmWEYeVjUBfJRzuq.xml
+Traditional & Tchaikovsky	folk	Old French Song color notes	minor	2/4	yes	pdmx/QmToaxJdTt9saF3TNEEYhQ1SHEcMK1KFSRyCY86RHLBF4T.xml
+Traditional	folk	Suo Gan - Welsh Traditional Lullaby	major	4/4	yes	pdmx/QmTRZKvWyRVgEGSjDN3AMULcRe1yyg3APhhypdRpqyHh4s.xml
+Traditional German carol	folk	O Christmas Tree	major	3/4	yes	pdmx/QmTxUroMLpeiXFP5J7G15fRU6SS7rEwh58JKGtZdxm2hpr.xml
+Traditionnel	folk	Ani Couni	minor	4/4	yes	pdmx/QmTXQpchQtWQATxrF2t9FfnKR5LSJ4Qj4LUG4tf33fDp1h.xml
+-	folk	On top of old smokey tablature and piano	major	3/4	yes	pdmx/QmTYKJriS2KsyyyWfpmNd5DQ8ToraSZPjBWqhDLMNGzSik.xml
+-	folk	ãããããã	major	4/4	yes	pdmx/QmTEoBbRhPbubPMUi7vrvFB9idThvsd2h6wam27zhj4SmY.xml
+-	folk	I conscrits del legadoc	major	3/4	yes	pdmx/QmTEDo62nFaWt6zCF8KG79YPM4AnjUw1349MuNTnxNDg8U.xml
+Ole Andersen Mærli Sørum	folk	Jobs Historie	minor	4/4	yes	pdmx/QmTTuy19qgXRJpMz3Njze5sdjYUBiVhfTRvxC48cDskg1y.xml
+anon. (ireland)	folk	Whiskey in the Jar	major	4/4	yes	pdmx/QmPVYGBzgTuwiLT4G8Dkj9DtHKT75sZf4tBRtQVbgmUm3Y.xml
+Trad.	folk	I Shall Not Be Moved	major	4/4	yes	pdmx/QmPLqiPycJ1mFU4oEgXFqRvBmfBuB4XYfJg5sxJYV4AuVj.xml
+-	folk	Down By The Riverside	major	4/4	yes	pdmx/QmPW1rJCPXC3tNyBWk5o7bqjNVQHUomcaXLty95dCeYh69.xml
+-	folk	The Butterfly (Slip Jig)	major	9/8	yes	pdmx/QmPvV8ufk7oUsJAiMLURy2G6juDGt8BoXKBu5TSNgkSSrL.xml
+-	folk	Adjø Du Forlovede Blomme	major	2/4	yes	pdmx/QmP9JDg78Vn7YHAVvUSvxuhxwWFAB9LpuBVmfUbafQU7q3.xml
+Trad.	folk	Pay Me My Money Down	major	4/4	yes	pdmx/QmPCjuQi3SUR7gUeSBFxXhaohjVV7xk1qfrL73Ls8Lppih.xml
+-	folk	Den Fromme Helena	minor	2/4	yes	pdmx/QmPakCfESz425YufHU7baPtE7QQDBDAD457KpERW5XoX4a.xml
+-	folk	Auld Lang Syne	major	4/4	yes	pdmx/QmPYTGunZqRpM8rmbWYzUoapVd2pi9xGRASdauFdSxqw7h.xml
+Traditional	folk	Wexford Carol Eb	major	3/4	yes	pdmx/QmWoTZPJKfQvaATosc8NpKNG6vW3pPbYQFNu8bykS7qYQp.xml
+Trad.	folk	Scottish Finlandaise	minor	4/4	yes	pdmx/QmWVwaxs8x4XSVjzyNdUc5j6HW19nCf5RwUnBoi3UMir9b.xml
+-	folk	Med Længsel Og Smærte	minor	2/4	yes	pdmx/QmWYKyHSwyFoxoqtYK79Si8gwVnfZsecu61vATsy5Y8qzc.xml
+Südamerikanische Volksweise	folk	Die Cucaracha	major	4/4	yes	pdmx/QmWNJyzqM5qqyrrSGoh2ScSwQTntJ3qotdExnzcsCeagq7.xml
+slovenská ľudová	folk	Bude zima bude mráz	major	2/4	no	pdmx/QmWNpxfY4ETrQLniCkownihkdc5QAEA1DjkmkGpswMLwVe.xml
+Traditional Irish	folk	The South Wind	major	3/4	yes	pdmx/QmWMudK5owMmKkRYtRHA3fS68PDqqW2vvpWSaoKceMhUpU.xml
+traditional	folk	Sandy River Belles	major	4/4	yes	pdmx/QmbCCepxuKRRWYB6WX6uWVbnWL4MBnT55dGPZoh6WcRZCd.xml
+Irish traditional (Arr. Erik Malta)	folk	Bonny Portmore for flute and violin	major	3/4	yes	pdmx/QmbX27pmz6KezAYoffsgC6fKdPPQepQbQQDVWqevnZeSZj.xml
+-	folk	Blow Ye Winds In The Morning	major	2/2	yes	pdmx/QmbhJdg66QK1C9fpDZuNHVoZnrY4Ni5MuFN6PWzLSkrpNs.xml
+Russland	folk	Walenki	minor	4/4	yes	pdmx/QmbgHkbrLXpxjyH6TdYDVSY3Etqf96tja7q3Eq5jc2cYdm.xml
+-	folk	Road to Lisdoonvarna (Edor)	dorian	12/8	yes	pdmx/QmbFyJaZoREEAg5rJUxA3TAHgXGR1whsUv8vsVFRrTe6Kb.xml
+-	folk	O Danny Boy	major	4/4	yes	pdmx/QmbAXMQu9c7n1gizczXyNaarp976CLKS8bguMgPh8n7M6L.xml
+-	folk	Bøi Dit Øre Og Hør Til	major	3/4	yes	pdmx/QmbAYa3cFMApjZoNAxNpyt7s2Zkw2MXgp4NzhGdxpk4FRr.xml
+Tradionnel Noël	folk	On se dit joyeux Noël	major	3/4	yes	pdmx/QmbkrEKg45bR5hgENp2gJkoSMPfoXT6GbEvn3U27J36WNW.xml
+Ľudová(Zuzana Spišiaková Poniky 1916)	folk	BBSLP - 16v. Ej vtoÄi si ma šuhaj	major	2/4	no	pdmx/QmbDwpVwpF1T863oDs8Y3P2HWRwLvwfCxD8UmuV4BtuNWY.xml
+Volkstümlich	folk	Hänschen klein	major	2/4	yes	pdmx/QmYpzbo5h3xxz4t6h1WV1EHsnoh8fu1CdUC1eCHBmZjU4f.xml
+Ole Andersen Mærli Sørum	folk	Elisæi Historie. Femte sang	minor	3/4	yes	pdmx/QmYyDsADzLaXXFCyUytwmGHKwA6CSLx3YVQEgbhQfKEL4z.xml
+ãã��æè French Folksong	folk	ããããæ (Kira Kira Boshi)	major	4/4	yes	pdmx/QmYTdj4z4GWHV5LokaJJUvh5YprSeEKaxePwN4bVNHW18R.xml
+-	folk	Megkötöm lovamat	dorian	4/4	yes	pdmx/QmYRtkd1UWuRRoKC8NZ21N2Ln1RiP54EpGkiaNizcpRArD.xml
+népi gyÅjtés és dallam	folk	ErdÅ mellett estvéledtem	major	4/4	yes	pdmx/QmY88ekANcS74S3DGETk6iGUq2VbUZ6JHDBRsauBD8kvML.xml
+Ole Andersen Mærli Sørum	folk	Samsons Anden Historie	minor	6/8	yes	pdmx/QmYVgB2SufzvqctuvqaCetnUbCYX7x8jpT2yyAYzmwV34f.xml
+trad.	folk	Carnaval de Lanz	major	2/4	yes	pdmx/QmepC6LoB3sAb3sogBL78Z8FpfMyME5uCxQ9LGmj6E3gtR.xml
+Traditional	folk	Bele Mama	major	4/4	yes	pdmx/QmeNyhL4Ui51sgucJQHcZCDPwZ4qKzBXmbx4nJ7U39FD4c.xml
+Volkslied 19. Jahrhundert	folk	Horch was kommt von drau en rein	major	4/4	yes	pdmx/Qmed1fzH7EHJmDpxaWu3kv5abWUPLSMS9k6d749nupJxsf.xml
+-	folk	Ubekjendt Jeg Stander Her	minor	3/4	yes	pdmx/QmeAppt74NyLXfBAEzpB5Ku1nvUj7dTk9wbk9Eikzzd9DB.xml
+Traditionnel Noël	folk	Marie allait par la forêt	minor	4/4	yes	pdmx/QmeAfZgShjkzupDgVypekVZLB4Kywt352a8Z7W9BEqAm4Q.xml
+Hrvatsko primorje	folk	Jedna Mala Rožica	mixolydian	2/4	yes	pdmx/QmeZXRxAiRKhvSsYhukDSCC2151nQUsm2F3D5uVBLbV4rD.xml
+Ole Andersen Mærli Sørum	folk	I Bibelen Står	minor	3/4	yes	pdmx/QmeWfRNApWuBe6b9pKzgC2UAAghBcq4CXSwMNUP3ZS84QZ.xml
+Volksweise 17. Jahrhundert	folk	Morgen kommt der Weihnachtsmann	major	2/4	no	pdmx/QmeWwcE6KQLhxeqRZTtRNaBpFKUFtUuSppAtdSYQeKzSog.xml
+-	folk	Mon beau sapin	major	3/4	yes	pdmx/QmeciekexP9aNQVtSun3tL1x1SbCXnkTfwKEWxSg1FGPk3.xml
+Traditional	folk	Swinging on a Gate	major	4/4	yes	pdmx/QmVQj7TksuN9SNcyqaGpeqcssZvkqPCVsV4xgriNvBTnm2.xml
+Folklore	folk	The Tarbolton	minor	4/4	yes	pdmx/QmVGrzktMrdJvWLZq5Ff7CKtpQ7GpUATnEeyJR6DxooaYa.xml
+Folclore Francês	folk	Lição 09 - Frére Jacques com acordes	major	2/4	yes	pdmx/QmVmN6CEgfq3t71bHtfuuW1agAUrwaYSQBRRpAzEsnWzhC.xml
+Traditional	folk	The_Barnyards_O'_Delgaty	major	4/4	yes	pdmx/QmVSDe2dEPxRUJbgFTFfiLoLEk6erFXR4yoK8v24QwVtST.xml
+Traditionnel Noël	folk	Nous voici dans la ville	minor	3/4	yes	pdmx/QmVaXwxePBPALKpqAs5shdhNGie1Ps4YMpVTd4tZ6eUNz2.xml
+-	folk	Det Var Naa Eingang	minor	3/4	yes	pdmx/QmVKUVL53qFiqRboZrgrj6oaEAcCZBjXAB8qdk1iumkiCJ.xml
+Traditional	folk	Maggie in the Woods	major	2/4	yes	pdmx/QmVghRmvt1dnjmSSBPwR3H3VTCGGQ1MxzbBGbfyKfupM26.xml
+Melodia popular americanaharm: Robert M. Copeland 1972	hymn	Salmo 38B (Parte 1)	major	3/4	yes	pdmx/QmV8Szb6xHzGLhAgNEGTb5Vos4WpMXUDqKKbsow89mu4Ub.xml
+-	folk	Wild Rover G	major	3/4	yes	pdmx/QmV8dNK9G6pcZmp4qgMNfRjrqMSoM5v6xeP8qNSZEoH4kn.xml
+-	folk	wark o the weaver	major	6/8	yes	pdmx/QmVEG3wLgZTAftww8j82EuWBABg28943F6DAAq4yZT8Dvi.xml
+Melodia popular americanaharm: Robert M. Copeland 1972	hymn	Salmo 38B (Parte 2)	major	3/4	yes	pdmx/QmVEGuTvQVCPpX6pXU7GHmXpLoADeYPmSud9agBHPRhu6d.xml
+TraditionnelChant de Marin	folk	Quand je suis parti de La Rochelle	minor	3/4	yes	pdmx/QmaogB6Qd2bchKxZnQLgRBSmMtrnFdKz5fVvh4gM2JyNwU.xml
+Ole Andersen Mærli Sørum	folk	Det Tredje Bud	major	2/4	yes	pdmx/QmanBUS31JTok4CBpY2MAuHtREFUtshWo2jNjuFuHq4ZrS.xml
+-	folk	Git Along Little Doggies	mixolydian	3/4	yes	pdmx/QmaE9JQBNwV4kNPsEqUsrRp8jtq5AdyHAm3rr9zPMWByjQ.xml
+Tom R.	folk	Greensleeves	minor	6/8	yes	pdmx/QmaieR7fYdJ746dg77PvrhgnsJ3hv2bWHtj7mizgJALemy.xml
+Volkslied	folk	Drei Chinesen mit dem Kontrabass	major	4/4	yes	pdmx/Qmax8spaMRzjhHuPZjdcVRuXStix3sLguTceEjTaqHanR5.xml
+-	folk	Jesus is a Rock in a weary Land	minor	4/4	yes	pdmx/Qmab6EQugUwYTVEovNJ9TPx2UH82KLU53odRE26v5XQEYz.xml
+Melodia tradicional silesiana 1842	hymn	Salmo 143B (Parte 2)	major	4/4	yes	pdmx/Qmae8FPAnwdfqwzPMrdjKVGQUyjZJrsEfJncFk5mZRna9b.xml
+-	folk	climbing up the mountain	major	4/4	yes	pdmx/Qmaj7iigWbxYop7ojkQPX5kkJ2CK1pD9iTEjJ9uhSu9jjA.xml
+Traditional	folk	I ll Tell me Ma	major	2/4	yes	pdmx/QmatwA81B2Mku5PE7cXQPbqDCMFNnUtz78YKASJVQyGrzJ.xml
+Folk song	folk	ÐвÑÑе ÑеÑен (Blackthorn in blossom)	minor	3/4	yes	pdmx/Qmam44R9vTPJjjDGoLAZ6fzh3FZCUBptr9EyhuDrxiBjoD.xml
+chant traditionnel allemand	folk	Mon beau sapin	major	3/4	yes	pdmx/Qma3X7o2HBUKMBWZpzdAXHswXURConfLDmaytsxi7akWoH.xml
+Folk Song	folk	Golden Slippers	major	4/4	yes	pdmx/QmSTWcnayVaSNnMt93asu7WjKuvRehXqPo9TrSA72qgAew.xml
+Trad./Arr. Argos	folk	The Deadly wars	mixolydian	4/4	yes	pdmx/QmScYVhScMMaCtbp3m1D6Nt8cyjgieHvAyPT5gLzegSSvT.xml
+traditional	folk	Chapeloise (1 page)	minor	6/8	yes	pdmx/QmSntnRqcPy5kHG9dra4TFWL5xTv1F2JzeMxQjYti6pf8m.xml
+1860s English Sea Shanty	folk	Blow The Man Down	major	3/4	yes	pdmx/QmSo8vX12WgQMmPAZU6baKJxXzzHwoM8RfPvFmKr1sgoFU.xml
+-	folk	Bella Ciao Am	minor	4/4	yes	pdmx/QmSfyjtAAWKdUgiKowHskBQL4euiowoE3oJsH86BJc7zVQ.xml
+Traditional; Arr. Ron Smith	folk	Here we come a caroling	major	2/4	yes	pdmx/QmS1yT5Z51GxQZ9irQxK4QJL93B2LcNfPkGkUjdKewJ8A3.xml
+-	folk	Høit Lyder Bedeklokkens Slag	minor	4/4	yes	pdmx/QmS4GrxfX1WiSGwCADsVtMHpuVemfHK9t9gE48nmnCRm8t.xml
+brasilianisches Volkslied deutscher Text: Kurt Pahlen	folk	Tanze mein Mächchen	major	2/4	yes	pdmx/QmSxoSDb4e6QyNKtc92i5tjoXdWK2oLmxitBhL8VUHJ2Hi.xml
+Swedish traditional	folk	Krågan	minor	2/4	no	pdmx/QmNccQkt5T6LmAHLqqi3EMHSbZKfkYLZuk845RYMdZtM8V.xml
+Folkesang fra Canada	folk	L'Alouette SSA	mixolydian	2/4	yes	pdmx/QmNN8cKcvNzYR2gCJLSeL7eduGK2U73zM9zQPNdV2x22yw.xml
+Melodia tradicional silesiana 1842	hymn	Salmo 143B (Parte 1)	major	4/4	yes	pdmx/QmNWNLp6CgK6ncx1M6m8KSKoXx3YSPWEJ5DWk4bfz521SD.xml
+slovenská ľudová	folk	Bude zima bude mráz	major	2/4	no	pdmx/QmNPBviC574Cop8mUVPXn3GQ82FkkRofFKNCnjnHLrYTEK.xml
+Polish folk song	folk	Hej od Krakowa jadÄ	minor	2/4	no	pdmx/QmNuEnXG7sMmVRHNaFEybqh4aBZ7YGa2H78zU1zMRrYN1M.xml
+M?sica: Samuel Cohen Letra: Naftali Herz Imber	folk	HATIKVA - Himno Nacional de Israel	minor	2/4	yes	pdmx/QmNhHYztSTibLvkuoRqH3jsGtbAvTcw6vAhFTZrm8Euwki.xml
+-	folk	Wild Rover	major	3/4	yes	pdmx/QmNhUVf61Xwr2gH7KbfCHU1pbGJkzoD57cQBeTCFhCBMhM.xml
+Trad.	folk	Getting Upstairs - Hinton	major	4/4	yes	pdmx/QmNMUGSUDi8eY7PMuzsacaK5g7LwTczygkLPFZ1G83iZJT.xml
+Traditional	folk	The Bonnie Ship the Diamond	minor	4/4	yes	pdmx/QmNwQT784jcudQFtkrzcbqeUmVShPm1GAzyTa1HzkUmz4A.xml
+Traditional French Carol	folk	We Wish You A Marry Christmas Piano	major	3/4	yes	pdmx/QmR712RQwPDHCCiajMSiK5yUrD5vQSieBC7CnkLt8ATjyj.xml
+Melodia tradicional irlandesa	hymn	Salmo 119.41-48B	major	3/4	yes	pdmx/QmRXrCGcHthRL1MrSLcTDvfGPfhGHioi9ECALQy55czWCx.xml
+Hrvatska Dalmacija	folk	Plovi Barko	major	4/4	yes	pdmx/QmRbKJzJFKAJpkmGCP3UXmKn5W3AwvsUWRdLqU3teEnoJ8.xml
+Volkslied aus Baden 19. Jh.Arr.: F. Jaacks	folk	Horch was kommt von draußen rein	major	2/4	yes	pdmx/QmRbaPioCFfiotFv5kJH6Dk724LSTAKPxrNQYjncg5S97n.xml
+Traditional	folk	Eh La Bas	major	4/4	yes	pdmx/QmRUt3QQbZAspdqD4WVEhQfvpUiCj3TApeoGKh1o4rC7cR.xml
+trad.	folk	Bb Minor Bulgar	minor	2/4	yes	pdmx/QmR97xvLzgLKbfwrziF2LD3Z23ufg3pLzbp5dmyshiYHpY.xml
+Traditional	folk	The Holly and The Ivy	major	3/4	yes	pdmx/QmRChHQwCxi8t74FgjvutsR8oxsQ4vTFiZ1WPEzFqkDzJH.xml
+Ole Andersen Mærli Sørum	folk	Det Syvende Bud	minor	6/8	yes	pdmx/QmR188i32FrutFVmu2Gt2ncY3U1MJGHq5RvwYSREK7X7S8.xml
+Trad.	folk	Blue Bells of Scottland	major	4/4	yes	pdmx/QmRqfGysqvKWZuJTs8qDQUqXF2aiDcQqEkWfURMvtLaF6j.xml
+Volksweise	folk	Auf der Mauer auf der Lauer	major	4/4	yes	pdmx/QmRentogwFZXty3veCoBpV3ncNStbrxcnKVbkM9zfrQQz4.xml
+Hrvatska	folk	Izvor Voda Izvirala	mixolydian	4/4	yes	pdmx/QmRT2wxSDE5XnbRCeeG3BUUgVBaebairpiNckexhDewAWF.xml
+Folk Song	folk	Golden Slippers	major	4/4	yes	pdmx/QmXTpcSc7KY6ptNpgzfuSBgZxxKa6n3Uvd8ujeRwiwRDR9.xml
+Patty & Mildred J. Hill	folk	Happy Birthday/Paljon onnea vaan!	major	3/4	yes	pdmx/QmXH6SqYKtcGyuPomKQitqZgh8unPypXXMvXHuXapgSHLR.xml
+Volksweise (Ende 19. Jhd.)	folk	St_Martin_german_lyrics	major	4/4	yes	pdmx/QmX3ac2y8DnTumgUFFzqnwxKb95SWNPRPLjkoAMSfcpqS2.xml
+Tradisioneel	folk	Noag het 'n ark gebou	major	4/4	yes	pdmx/QmXRKXBabsVFLNL9KxENdU1Q4dyXx9dAqqoftRXuLKxVNQ.xml
+traditioneel	folk	Zie ginds komt de stoomboot	major	3/4	yes	pdmx/QmXGcxQnVWqYovSMeXTVZGEkWF7KHEDS4GAJPj9MQhyiRs.xml
+Volkslied	folk	Steigermarsch (Glück auf glück auf)	major	4/4	yes	pdmx/QmXsWiz6Hd4Ds2KorFsy9PqsVSMfLBL5wPLGbV3zJkMz4k.xml
+-	folk	il est ne le divin enfant--DP-SATB	mixolydian	2/4	yes	pdmx/QmfFqHYSSaikEfvsDk7rmR7UKPLX9yUQ7DuLdpRN6L8fUQ.xml
+Ole Andersen Mærli Sørum	folk	Elisæi Historie. Sjette og Sidste Sang	minor	2/4	yes	pdmx/QmfV8eD6saTKkwGYZDsWiroxK8o7Zitmi2LToCbASMkEh1.xml
+Traditional: from Melvin Wine	folk	Moon Behind the Hill	major	4/4	yes	pdmx/QmfDi1S65roXrZ9ZPQ1QsHdZTNTURmNHo9wAYqZkLz2Pcz.xml
+Traditional	folk	Nancy Whisky	major	4/4	yes	pdmx/Qmf1jigZX4UJKVCkZ6BSUKqwhqceujHeR4yrdwdi95vhJc.xml
+Traditional	folk	The Road and the Miles tae Dundee	major	3/4	yes	pdmx/QmfP5t3Ci3mktWbWX7XcxjT3XzpnMA7u2P2jgt37DYVV92.xml
+-	folk	Der Ere Bedrøvelige Dage Og Aar	minor	2/2	yes	pdmx/Qmd3W74a7xTuS7cVYNvoSEcQtSujjEfGLSPTC9agKFhqUy.xml
+Melodia tradicional sueca	hymn	Salmo 40B (Parte 1)	major	4/4	yes	pdmx/QmdUrWeAFkKPegGM34sruD89sbZhso351G5JAu6SNHpSxm.xml
+-	folk	Moreton Bay	major	3/4	yes	pdmx/QmdFEJj8L3uf6ThW4rvW1YDDxWn2pf8ZPkYaJNAJGv4U84.xml
+Trad.	folk	Make Me A Pallet on Your Floor	major	4/4	yes	pdmx/QmdL2EKwcFB8Yd82b9WvpUP25FJMTUGEai5z9S2252GK6U.xml
+Traditional	folk	Greensleeves	minor	3/4	yes	pdmx/QmdNPGyM9Q7jPVVBy7gg5z5VLAZ2Lz3Q4SZWaa5SC52a44.xml
+Ole Andersen Mærli Sørum	folk	Det Første Bud	minor	6/8	yes	pdmx/Qmdh1eMQSSeWV4BENzdewMvdzjgzfMBhfTJUUmrEyEERTF.xml
+Early 1900's	folk	St James Infirmary	minor	4/4	yes	pdmx/Qmdyj1mGLEBPPF13XMNXh6Z3ntb3vSMRK3hrbmSw3Bk6gs.xml
+Traditional	folk	The_Braes_O'_Breadalbane	minor	4/4	yes	pdmx/QmdcuAzvkb8bYj9wHc4PY5UGWrJsQ5nqofwn13GLtZacE6.xml
+Tradicional	folk	La pres de Lleida	minor	6/8	yes	pdmx/QmdD1U2URF63yn5Xrs5fGdJyFEi2qiRQpRd2tkoY5bpBTi.xml
+Traditional	folk	The Athol Highlanders	major	6/8	yes	pdmx/QmUN6JwJu9VZnYqdZ68UPYbjGxiuixSABX2YmRX232fV1w.xml
+Traditionnel Bretagne	folk	Andro de Keratry	minor	2/4	yes	pdmx/QmU7TDBbXkXUX8JBz84CyZpziePWd7XZn9QbbBibUa3sHL.xml
+-	folk	Au clair de la lune	major	4/4	yes	pdmx/QmU7vb4U4rfoG9rJxDbeXDXL1DhLd8k5DoMBANdj4QcyxP.xml
+-	folk	22. Je var på dans	major	3/4	yes	pdmx/QmUbQrAhfXjKpyGcQ3biSUXTNBDHAE5k5dFVKcFCa1KQTG.xml
+Melodia tradicional galesa	hymn	Salmo 149B	major	4/4	yes	pdmx/QmUutfAJ8R1VDqjYJJSb8oZ6CVpsWwZFuAx9u9rniVzAsB.xml
+Hrvatska Dalmacija	folk	Majka Mari Kose Plela	major	6/8	yes	pdmx/QmUpj3zQk8JTErCK3mnmsUMMEg2Wm1xAwrRtzbwYdGp3eY.xml
+-	folk	Chinquapin_Hunting (A)	major	2/4	yes	pdmx/Qmcg4GykYG7XRd4nauBsWPpRiEWhfdzn64WWgDuZu31cKK.xml
+Trad.	folk	When The Saints Go Marching In	major	4/4	yes	pdmx/QmcRkqTkTZarjJDmdGUknRfZ8yPJhwtc8xBiJJ3f8pbJvR.xml
+Traditional; Arr. Ron Smith	folk	Deck the Halls	major	4/4	yes	pdmx/QmcsRUw51bwd7rcQTNctaFthVEAEqie111fPXhVuvScPpB.xml
+-	folk	Reapeal of the licensing law - flute	mixolydian	2/2	yes	pdmx/QmcnizhcUdYWC4JgudJLveTXKsU8opLFvPiq8op67oJT6i.xml
+Katharine Lee Bates / Samuel Wardarr. Marc Sabatella	folk	America the Beautiful	major	4/4	yes	pdmx/QmcUnBd4434aAoJ3qn82XwZ2mZKBu8zC8BJL4vWUXhPWuF.xml
+Traditional	folk	The Bonnie Lass O Fyvie	major	2/4	yes	pdmx/Qmc6Nj7ucSv4Po8t2Uju2LUyAF2dWSsf7ppvFPkLdbabjr.xml
+-	folk	Narodil se Kristus Pán	major	4/4	yes	pdmx/QmQU9tyJRvT1rnU9DhTZhEnAsEt3yCPjdbTRjTsLWx9Bor.xml
+-	folk	Old Mac Donald had a farm	major	4/4	yes	pdmx/QmQro7ejWxJFn9acZS4sKUASWXi1KEcufbphXWFXRHLu8H.xml
+March	folk	O Donnell Aboo	major	4/4	yes	pdmx/QmQr3sgJNwVoPigdGJytSjvHhtb6rGPKLRZanKUs987MbA.xml
+-	folk	Delsbo Brudmarsch i A	major	4/4	yes	pdmx/QmZRvx428RJfW2xagCwMHyVguMbC6MJ5DoFhjGasghhdAg.xml
+-	folk	Szederinda	major	4/4	yes	pdmx/QmZtYL7TXNmAEWXAPBh9F6qUFFDHqfE38LFguoLMBQMwwt.xml
+-	folk	Édesanyám lelkem anyám mindenem	minor	2/4	yes	pdmx/QmZg5RDwJPJn8QiaQSMBTbYuowyUS7LDSfhFbGmbi7eT9u.xml
+Arr. by Kittyko	folk	Jingle Bells	major	4/4	yes	pdmx/QmZ7yD6PXZ7UYfjve2HWiK4ytBwHsugDXFG3YHLYEPMU8c.xml
+Mary S.B. Dana - 1857	folk	Flee As A Bird	minor	4/4	yes	pdmx/QmZ78opjGvzGMLBYW3PVb6AVMfrh5tTicLK8KZheMpen9z.xml
+Adam Michna z Otradovic	folk	Chtíc aby spal	major	3/4	yes	pdmx/QmZF3ox5gTJU6GUbfANyYTr4ooySAzsdFQJUhxgQPBK28K.xml
+J. S. Skinner	folk	Millhill s Slow Strathspey	major	4/4	yes	pdmx/QmZAi4XVmmrnWDUmWoDGimMaMyH2JD8mqEAjQopPPEFHLt.xml
+-	folk	Piros_alma_ha_leeseik_e_sarba	minor	2/4	yes	pdmx/QmZG6PmHLs7cEQ3jH6zajkkQbbFaHeSa18hqWVeq9mc4gk.xml
+-	folk	Maria durch ein Dornwald ging	minor	4/4	yes	pdmx/QmTeDrvJU8guhxr6SPMoLsUritRBLwLf9vBcpjkZ2jf8gp.xml
+-	folk	Ach du Lieber Augustin	major	3/4	yes	pdmx/QmT2bHMShTwktsi4uU8h95RM2FRvipC91Eq23h3wTw9bgb.xml
+Jay Roberts	folk	Joshua fit the battle of Jericho	minor	4/4	yes	pdmx/QmT9qQRrmHTQttrqE79PNeQCEDU9yzTGnnEn2CCpbUt5aV.xml
+-	folk	John Brown s body	major	4/4	yes	pdmx/QmT9fiMkFuCTXEUWGaCgAKSY5YjrETqZvDuMYKkg1BuSvc.xml
+-	folk	Rock my soul	major	4/4	yes	pdmx/QmTEpHSfpFoHgmTZMLgPDn8qrXQ4FvxQdVHjgwkpcwvCxK.xml
+Joseph Haydn	folk	Einigkeit und Recht und Freiheit	major	4/4	yes	pdmx/QmTJa3URivhE2mRF9VzSV5FpR4NSxC8Y5n76LSwxbCVH5e.xml
+Slovenská ľudová	folk	Bodaj by vás vy mládenci	major	2/4	yes	pdmx/QmPGjVuJ4GDrLYf3QHZiMsb39ZxSETzSG8YCtALnrMtDXH.xml
+Arrangement: Dereck da Silva Pereira	folk	Silent night - Fingerstyle ukulele arrangement by Dereck Dreamer	major	3/4	yes	pdmx/QmPxg6Zs9JeFfbwB3KPnaU5EHdGfJqRqjtB7ZvvaJdupm1.xml
+-	folk	Molly MacAlpin	minor	4/4	yes	pdmx/QmP5vKaK2nu5YCC2cKjnHy5h3cwvopFUKJpD8sVUJVRTE7.xml
+-	folk	Hojna	major	4/4	yes	pdmx/QmPVdGueRB2Z9CXLonyjZXTLz8yVUxbAei8rg5dAugK8pn.xml
+-	folk	Le petit matelot (chanson française 18ème siècle) pour GC diatonic accordion	dorian	3/4	yes	pdmx/QmPfZRYyMSbC1xZTusJppH3KEW7qb9ZMQn1DAgeSmBj3Bh.xml
+-	folk	Ha meguntad rózsám vélem életedet	minor	4/4	yes	pdmx/QmPjNjKf4pa2F7zNkCuPLMmf3WPAoFKpdqgRJvnhgHWtpb.xml
+-	folk	Bettelmanns Hochzeit	major	3/4	yes	pdmx/QmPEgGytz4WsjyXbXcYew6HyML26LkHEE23aTcGa5X6sH7.xml
+S. Baudino	folk	Circolo Circasso	major	6/8	yes	pdmx/QmPvrDnhkrq29gJm8xEeRGdTVXtZzzkfAXhgNHQh1J8Jx6.xml
+-	folk	Felsütött a nap sugára	minor	4/4	yes	pdmx/QmPqLfwYyUYdzEGZttpKitpE1m52L1LpDCzv5fBWHkkoA5.xml
+-	folk	Lads-a-Bunchum (Hinton)	major	4/4	yes	pdmx/QmPm9C2H5eeAADygQteAqwKhgUpa1Yk23SEdSMmdhmVvoA.xml
+Franz Xaver Huber	folk	Silent Night - Simple Guitar Tab and Chords	major	3/4	yes	pdmx/QmPpuXp18UD5m5Ttre2ya4Kw3KdBnJg5bgomAYPkXiMWAv.xml
+Ludwig van Beethoven (1770-1827)	folk	Freude schöner Götterfunken	major	4/4	yes	pdmx/QmPprhQSQaGcqbx2YeTZJchzcwQy4KBYuKGnrL192obiEa.xml
+Slovenská ľudová	folk	ižíÄek ÄižíÄek	major	2/4	yes	pdmx/QmWqkFn5br7PnKArkANVvuBSpjRq9UbVNAEnVXtzv9AeBC.xml
+-	folk	Happy Birthday	major	3/4	yes	pdmx/QmWnQ8rxjbYRPrHN3F4ApQyEVHxRMEDqzhTHtV1CbBpcza.xml
+Franz Gruber Arr. Nathan Ramos	folk	Silent Night for Solo Guitar	major	3/4	yes	pdmx/QmWyX6pVc9WKreXpVYUG5kJAUS52uAQUdDhgQoPLQTKhpZ.xml
+Slovenská ľudová	folk	ierne oÄi choÄte spaÅ	major	2/4	no	pdmx/QmWFcZ5GnaBcJFKsUSjuv8sBwcZ9MfvAPTzVyXyXdLEA1P.xml
+arranged by M. Lorenz	folk	Alle meine Entchen	major	4/4	yes	pdmx/QmWZrT3564jfp3spuncJYvCwrDdNYVBKr2gKN9vXmoPRJz.xml
+-	folk	E kertemben egy madár	minor	4/4	yes	pdmx/QmWJTjkkBtZb3Y6HW6VVCeceK1onUxQF7aP976jbEo71ot.xml
+Robert Burns	folk	Rattlin Roarin Wullie	mixolydian	9/8	yes	pdmx/QmWJZRGFXZhLUPiiBQvp5pP39s85uq7a59CawYWdj8BbB2.xml
+Bajerov (Šariš)	folk	Pašli pastive	minor	2/4	no	pdmx/QmWxTtj8mUYfKEs33Q1J8p9LCJqAPocH2Tc14t7W6McoRc.xml
+-	folk	Deilig er jorden / fairest lord jesus ACCORDION	major	4/4	yes	pdmx/QmWxESm1hUh1cfuxFtsnnHSFSynzm1Qq1QFve7Fj4eLV5v.xml
+-	folk	Nincsen kedvem mert elvitte a fecske	minor	2/4	yes	pdmx/QmWTNmsuT8eucobTWqyAYW5C6tWVhdzYQoDCxEvH4avHv6.xml
+Patty Hill Mildred J. Hill	folk	Happy_Birthday_to_You	major	3/4	yes	pdmx/QmbqpSiNFv6aoPjWxU5osb2LiJPAGRm6qDL5UnagkjxkgS.xml
+aus dem Elsaß	folk	Hilf o Himmel (Courante)	minor	6/8	yes	pdmx/QmbsjbkEEXB7radGNWKjiuF4xHhnrXv7Hu1T9WSswxoL4e.xml
+Slovenská ľudová	folk	Hore Hron dolu Hron	major	2/4	yes	pdmx/QmbHfuErsGHaddJTqXLjAuo5qeC19czgS1ejWZr3aKL5SK.xml
+-	folk	Auld lang syne G Major	major	4/4	yes	pdmx/Qmb8dASMJEX7LJTCQpR5uwmM7gNR5V9HG9GhUpRf1qLmq1.xml
+Georg Friedrich Händel	folk	Tochter Zion	major	2/2	yes	pdmx/Qmbw25NUuax8p6mhE2vJtXsy3JRs5fLbMa6L5Lgngb9tJs.xml
+James Oswald	folk	The_Flowers_O'_Edinburgh	major	4/4	yes	pdmx/QmbwYUuvdCz9s4wrRekSRr7JgJGbxBzRm6vDvDMd2c6F2m.xml
+-	folk	When the Saints	major	4/4	yes	pdmx/QmYMgarJZveubbyn3q1niN8xpBDQYUeoQD2TkqbugduWdL.xml
+-	folk	Corenta del cocu	major	2/4	yes	pdmx/QmY9saEG1BgGXbhKZiSHkhUBGBvpnSc92GC8ge8ujodvdJ.xml
+David de la Barre \251 1985	folk	Rosemary Caine	mixolydian	3/4	yes	pdmx/QmYexb3mKGzPkiaBT2XrUpd8h2yAuBNAjRZ44vmn5AWdh2.xml
+Jose Manzano	folk	Carol of the bells	minor	6/8	yes	pdmx/Qmen4YidySFzkbCUd1YTsZEe7DxWyjLfWgSvM5btCXRKzo.xml
+-	folk	Amazing Grace	major	3/4	yes	pdmx/QmeotMkbVo76nmxx9QossEet6fHaBuqbaPascBbSnkBAcD.xml
+R. Burns	folk	Mary Morison	minor	4/4	yes	pdmx/QmeoGd8s5iey9pQrhPSLyU5AE11BRRMvazv6F6iXj2DUMK.xml
+Pipe Major John McLellan	folk	Road to the Isles	major	4/4	yes	pdmx/QmeCDC5gBy98QiyXtBRCnKB7SrxFAUzRheMZw1Z3qdkFYe.xml
+Traditional	folk	Rare Bog the Rattlin Bog	major	2/4	yes	pdmx/QmeN6PDPQurf16XbB1BFPd4NLTMZrtXmaL7ZtJMgasYKq7.xml
+Spevník ľudových piesní	folk	A ja taka dzivoÄka	minor	2/4	yes	pdmx/QmeY6gXFYQmAgtcgPc6ctXeLhGqoWU27KpvyoHMd8BmDQx.xml
+-	folk	Miss Bowl's Minuet	major	3/4	yes	pdmx/QmeLtySXjknmVr9JFDPvzaDfT9o42V4NM1HXrkapmoUDNH.xml
+Arranged by Brad	folk	Russian Sher No. 3 Three Parts	minor	2/4	yes	pdmx/QmVQXNX4PCYQoCcUzPwN2CHPP5mCdq1NEzcjyN4eyh5pgu.xml
+-	folk	O Suzanna	major	4/4	yes	pdmx/QmVS4hDrCuy1xxEcuetUNR5aerDPQs6KetHbdAd41LvfP9.xml
+-	folk	Was soll das bedeuten	major	3/4	yes	pdmx/QmVpckpcfxRjaqAEX7xejrrdHiZcjdmRRYgcof359Nm3FV.xml
+Slovenská ľudová	folk	Moje milé premilené Äerešne	major	4/4	yes	pdmx/QmVXU9LT3sPA8xma9UTDpJjVRZNkVrdn5ZGkydvbq5vx1G.xml
+-	folk	Ez a kicsi Lészped	major	4/4	yes	pdmx/QmVXHyrSx2goEH1SurjExk5Meija9Nu3F8UWgpm5jgZWMM.xml
+John Stafford Smith	folk	The Star Spangled Banner	major	3/4	yes	pdmx/QmVEMe16iprcxEB5Gj22auJ7EvNYLEVMv8c3qsnD7wvQkp.xml
+-	folk	Nesem vám noviny	major	3/4	yes	pdmx/QmVTqvXYDf8HRqreCL5CetaGeBAXQXpGPmjQNt1XRsLA7f.xml
+-	folk	Szép asszonynak urizálok	minor	4/4	yes	pdmx/QmaEuoRcRWShcGzwxfyCAuMidXRDH9aVE7wNtrGpgBWN4B.xml
+-	folk	Cseh nóta	major	4/4	yes	pdmx/Qmai3QRRvBk1N6mu8yEFmVVacP2QKJTJXukJqAHHtnjJU9.xml
+-	folk	Országúton masírozok	minor	4/4	yes	pdmx/QmaxBBT76WLuv9ZAp6oGEFZirabHEUmzTeofANmAUxzfQ2.xml
+Slovenská ľudová	folk	A ja taka dzivoÄka	minor	2/4	yes	pdmx/QmaRQ8zLzYP3a4XG5coVKYUF6evNwY4ZGmLujniQAwkw61.xml
+-	folk	Lição 10 - Os Patinhos com acordes	major	2/4	yes	pdmx/QmaJdwmU7BwndapHEGPribTPumhLZVuzxUSyM4s8p4o7QH.xml
+-	folk	Iz-za Ostrova Na Strezhen' (Sten'ka Razin)	major	3/4	yes	pdmx/QmayCgy5fWXL9dGzvUsvy4dG78XjL9jXXv7KXLb8fhLHDg.xml
+Windlass and Capston Shanty aus England (Somerset)	folk	What shall we do with the drunken sailor	dorian	2/4	yes	pdmx/Qma9jeHeaWbMDfvD9GoVMDGcNukia1Ui222JM1wxqn3m8o.xml
+Slovenská ľudová	folk	Z Východnej dievÄatá	major	2/4	yes	pdmx/QmammbjWKEY635Ntjc6y54yiqiRbEZLFB8xn7hXR3ycZhw.xml
+-	folk	A_rouen_il_y_a_Part	minor	2/4	yes	pdmx/QmSRv8XdfGEZhd91YXLEmTVY9vhBsbkdhQme4MyNMMunQD.xml
+Quodlibet	folk	Quodlibet Heißa Kathreinerle Zum Tanze da geht ein Mädel	major	3/4	yes	pdmx/QmSSCLwFDSLY24T2E3JST1dcaXyw36xPs7t37Yfx1YRHro.xml
+-	folk	Lads-a-Bunchum (Hinton)	major	4/4	yes	pdmx/QmNscw41vf4KJCWerBc4rqaZ2yqtMHGLCfR6yfJnhJp6Si.xml
+Musik: Teodoro CottrauArr: Mia Olsson Hedtjärn/ Anna Cederberg Orreteg	folk	Sankta Lucia SAB	major	3/4	yes	pdmx/QmNguTXBvpSitzqziwmaacz2gPL2reGMuwP1bX1fRCvbZj.xml
+Wynkyn De Worde	folk	The Boar's Head Carol	major	4/4	yes	pdmx/QmNZTZF8hTwyEx5yQKe725Bw6PHQewkT6zREGUbx8gLC18.xml
+-	folk	Buriliánka	minor	4/4	yes	pdmx/QmNYaTU1aXs6dG5eyGYCJxTkJh986hhqgeTvsYck9xWWFH.xml
+-	folk	Jak jsi krásné neviÅátko	major	4/4	yes	pdmx/QmNnKgWffn87qmsewPQsZYm8eRcN9Rvhh5TDhFkZFZguXp.xml
+-	folk	Schöne Minka	minor	4/4	yes	pdmx/QmNr6EMeK2a6Aabvy4Dwi5qUKYmL5zkDvxYVb3L76cKKdC.xml
+-	folk	Just A Closer Walk With Thee	major	4/4	yes	pdmx/QmR6wUnWzyqyx4qpqNdWDuxuos4XUkSbN141aFcu34wtA8.xml
+-	folk	Hogyha nékem Laci bátyám	major	4/4	yes	pdmx/QmRiGictUCkQTrp2CDhY9GnnmZqyYn726KNRa27QyFpoBu.xml
+Joseph Philbrick Webster	folk	In the Sweet By and By	major	4/4	yes	pdmx/QmRXc3pTTp24jgSZCPbH3voBQaF96ohvCU2BdQYdonFhW9.xml
+Handel - Tempo 80-90. 4 Verses	folk	89 Joy to the World - Chord	major	2/4	yes	pdmx/QmRJ5wJBRDhgrARtSboD5sjbNvJRXmLrFHnwsxQWMXGyDi.xml
+Unknown & Tchaikovsky	folk	Old French Song	minor	2/4	yes	pdmx/QmREHZRvZn75CCS2D1EHnmXg8cL85WX2CcdtNqHeE914cM.xml
+-	folk	A Health to the Company	minor	3/4	yes	pdmx/QmRKCSiws4WxJaNQaS9BHccWPo5EW113SiJqAmaDtAVoQ3.xml
+-	folk	John / Sean Ryan's Polka	major	2/4	yes	pdmx/QmXe9JQqaqwnJKBqsTcWB6MdGtYSuzg1FqjvvtN2sw6QMM.xml
+-	folk	V pÅlnoÄní hodinu	major	3/4	yes	pdmx/QmXeP9yH9Eyo12rCCRD91LMtqzuqGyfA9QjXX5gHHupjuz.xml
+-	folk	Mária Mária szép virágszál	mixolydian	3/4	yes	pdmx/QmXqWRyUXqKSYJgpJVKGw6KL68Jpeks5a7GwFBTbo6nwJj.xml
+-	folk	Moreton Bay	major	3/4	yes	pdmx/QmXpQuZsHxuuiq3XajxDYrsbVD8q6FqoQpd91boWyK7Toe.xml
+-	folk	noel de la Marche des rois--DP-TB	minor	4/4	yes	pdmx/QmXiWXZshK4FRtJkK5J2TASCL3BD9nid1y179yvSvr95Ps.xml
+Sizilianische Weise 1803	folk	O du fröhliche	major	2/2	yes	pdmx/QmXhP985P7vJcqL9W72mwi1FWCCGXgFgRmyfzeo8bVmHK6.xml
+Recueil de Contradances 1706	folk	Female Saylor	minor	4/4	yes	pdmx/QmXS7P38hVpN1RmJECgctPBNbZ5AEVbMwCbJCeQYJDvF6i.xml
+arranged by Andy Semler	folk	wha wadna fecht for chairlie	mixolydian	2/4	yes	pdmx/QmXZGLtHr4r6aYg3jcZeXvStndzA7dSU5bCsVutnEvu9GC.xml
+-	folk	A lészpedi erdÅn kinÅtt egy almafa	minor	4/4	yes	pdmx/QmXytYZTgiHfZc3AUAwtekJLNyPWYXfoaXaHiix6tejETE.xml
+PopularArreglo: pabloromeroluis.com	folk	Villancico navideño: Hacia Belén va una burra. Melodía y acordes.	major	3/4	yes	pdmx/QmXNw8tFZXW5s3Kqqx81JH5618xioQcjQYqMeDPzp8knrv.xml
+-	folk	Zum Tanze da geht ein Mädel	major	3/4	yes	pdmx/QmXv8QfEhkDuUv6FQ5JXpgHeMyn4y71GG58gY7Qac7DLNh.xml
+-	folk	Saltarello la Regina	major	6/8	yes	pdmx/QmXKjSkL9N1evuQ4SrGXfxt1HRE4Bm8UojgJzbVKCvF3Am.xml
+-	folk	Ode to Joy	major	4/4	no	pdmx/QmXa4xixopTG1f7Q96UL1KU7skUQtk25XnNjXS61QbAZy5.xml
+-	folk	Lasst uns heute fröhlich springen	major	3/4	yes	pdmx/QmXAPYHjqxXBdBY4KJBbQo17tt2Rif6yNyFkwSz4tuLxsj.xml
+-	folk	Whiskey Before Breakfast Mandolin	major	4/4	yes	pdmx/QmXsSze5VjojmqtfUSUJwqc6qy1h6nay1DrPhDKr5GCmtf.xml
+Robert W Gordon 1927	folk	Kumbaya	major	4/4	yes	pdmx/Qmf4UZ68EqgffEc485VPWodA3u2FM3bySDoEp7eQDGdn4v.xml
+-	folk	Ich geh mit meiner Laterne	major	6/8	yes	pdmx/QmfCinDxZUpQFLKYx75sTPzz98MvHr42S2Ddctx2C5Qn3S.xml
+-	folk	Galway (Celtic tunes)	mixolydian	4/4	yes	pdmx/QmfG76xE5hPyfpGZsESdLGiTcA3pVaVk6Q5pix69tdFhZy.xml
+James Pierpont	folk	Jingle Bells	major	2/4	yes	pdmx/Qmf1jEvw9tTod3rdgrSHYPUrAkEn7g1BLtA5v4VjMRt8JZ.xml
+Franz Gruber	folk	Stille Nacht	major	6/8	yes	pdmx/QmfSBV2GBpDYh2cjoZWLtkEkcRAuMtmkPFhyKsFBmVtyNH.xml
+-	folk	KÅrösi lány	major	4/4	yes	pdmx/QmdqJJsNWMWaHb6YJNwDVs8Crn9QtNXJUQmMwQvDpjBRFb.xml
+-	folk	Jefferson and Liberty (The Gobby O)	minor	6/8	yes	pdmx/Qmd3KPWhhrwDDbiJWEZC1cAn4U8Smqq6BunUvEpcqrGos2.xml
+-	folk	Jetzt fahrn wir bern See	major	2/4	yes	pdmx/QmdjqhPVMX2EzhofEfc9mpegBByz1G5WotukV62TfuA2uw.xml
+-	folk	Chumm mir wei go Chrieseli gw nne 4 Stimmig	major	3/8	yes	pdmx/QmdFwZ92dXskMNQgGtq9wFEeHSPboLQFMzTE5e1q8XAoWT.xml
+Edwin Ericson (18741968)	folk	Im Frühtau zu Berge	major	4/4	yes	pdmx/QmdKdkX4xFFPmvCtcFS3PrAX7V97sngXPB5zvHZs9GWjm9.xml
+Slovenská ľudová	folk	Na Kráľovej holi	minor	2/4	yes	pdmx/QmdNHpzBdVmLnMVuo8XYhEtAcWx1JvAAhLEynPdrPE2C58.xml
+-	folk	Den pÅeslavný	minor	3/4	yes	pdmx/QmdTyJhEdCRfMc7ZJSybeeuZHzoR5uuzF4rqHrUG6YapH4.xml
+-	folk	Happy Birthday	major	3/4	yes	pdmx/Qmd9K9t8aVjac16GRbw6Ax7TBqRuF5aVofSY3A6BzS3dem.xml
+Nikolauslied aus dem Hunsrück	folk	Last uns froh und munter sein	major	4/4	yes	pdmx/QmdugVNQJw3ugJstNtfDSCMweV7KMD6Dsbo2JufAUS9Pty.xml
+Melodía Eslava Anónima	folk	ÐÑÑе неÐеÑнÐй ÐоÐе могÑÑнÑй	minor	6/8	yes	pdmx/QmdGUPirvspxLTeYrzDyfGuJguQbtyMsBweoKuYRoTpAYa.xml
+-	folk	Leron_Leron_Sinta	major	4/4	yes	pdmx/QmdSheuenxLoLeKoBZxpT7RWzTtWVhngb3bC8RkqFBWHqn.xml
+Robert Coultart	folk	Coulter's Candy	major	4/4	yes	pdmx/QmUZ4ohDZirPbL2fPTYqzHLvvpucNpQn8JKzH1ZrwG2vmh.xml
+Slovenská ľudová	folk	Zbohom ostávajte	major	4/4	yes	pdmx/QmU5t1roc5onYcMzNfDXT5E9dnBsF1ADD6DSwQwNbDyBSK.xml
+John Newton 1779	folk	Amazing Grace	major	3/4	yes	pdmx/QmUNJw7pTgLBo4NMqxZgEwcC9waupHgJKSvpPtbwaPFBCq.xml
+-	folk	The Ellis Jig (Celtic tunes)	major	6/8	yes	pdmx/QmUN1k7cFeVviTCZvFvpfbvFhMtL8wA3mnjUKBj6jovFmb.xml
+-	folk	Wem Gott will rechte Gunst erweisen	major	4/4	yes	pdmx/QmUQAFC5JWG8URC7fAvNXFLQxnhUFsr4673it5W5KZoQj3.xml
+John F Wade	folk	O Come All Ye Faithful - Chord	major	4/4	yes	pdmx/QmUUbppRrsfEMyAuj3vhYonjAGqyBddizJJgFWHqxXkNHm.xml
+-	folk	Sean Dun Na Ngall	major	3/4	yes	pdmx/QmUX8CpjefvuYuzmHSMBL5mhYRSwQ3Jxq2yTn6QSnv95h4.xml
+-	folk	On Lough Neagh's Banks (Celtic tunes)	major	4/4	yes	pdmx/QmU4bwKqn44f7qr1wfog3noPrXo4uwvfpNCggyYef3PwD2.xml
+-	folk	Michael row the boat ashore	major	4/4	yes	pdmx/QmUx8rFCXn5az3JyawBnRrViiXQGipktKFbj5w8r8NcWaN.xml
+Melodía Eslava Anónima	folk	ÐÑÑе неÐеÑнÐй ÐоÐе могÑÑнÑй	minor	6/8	yes	pdmx/QmUi5MVaVwHhzgEJ9i8H3oy1r3rrfZUj4hQikKYqit2sJu.xml
+-	folk	Amazing Grace	major	3/4	yes	pdmx/QmUpddfMvQJvkYzTbJk1zFcS7eB6hVgnQsXzfN9m7DtkdB.xml
+Spevník ľudových piesní	folk	Bodaj by vás vy mládenci	major	2/4	yes	pdmx/QmcpkBJoAKvJKuUUH19kCWgdV9DZYdpRqH4pAdTt9aCvLK.xml
+-	folk	Mairi's Wedding	mixolydian	4/4	yes	pdmx/Qmc8NvEPvM4BLauBo6F3QmV64Kk4TTEwvo7Doyv2Cf7uRo.xml
+-	folk	NoneSuch	minor	4/4	yes	pdmx/QmcD3sxQDgxwP2bxDexZaMy92fja7SA6JzWk3ZTtr2qbhs.xml
+Aus Russland	folk	Kosakenlied - Fern nach Süd Kosaken reiten	minor	4/4	yes	pdmx/QmcBReBQBpASQnJX35t9DnEC3t7VDQ92C8EuLNg5AYs3sd.xml
+Benjamin Hanby	folk	Up_On_The_Housetop	major	4/4	yes	pdmx/QmcBCmS8Vae4REM7xyw7vJENvEEyrokt6ag7yd715nVpoV.xml
+-	folk	Nebeští kavalérové	major	4/4	yes	pdmx/QmcxEfE7mPfTtTxGerLditbSHYcson7sG7pt4MzCCA7yMF.xml
+-	folk	Ó gyönyörÅ szép	major	4/4	no	pdmx/Qmcs2JJDupYdhazCyGMHKjUACkFyV86Cv7pfyx5CQmsmSw.xml
+Thomas Frieberth (1731-1788)	folk	Geraser Hirtenlied	major	3/4	yes	pdmx/QmcbHm3GJjLdWiHb5h7pbysMBFZweiWsh2jByBSszu1QpA.xml
+-	folk	Ave sei gegrüßt	minor	4/4	yes	pdmx/QmcUz9VBfQ9WDY6M3KJSu5Z5k7TDXDhrRm1jW9wc6qqYdF.xml
+Stephen Fosterarr. Marc Sabatella	folk	Oh! Susanna (Simple Lead Sheet)	major	4/4	yes	pdmx/QmcCg1Zfn95kaH8M7tD2K7Vj2Vpr4jdcDsSHR7PryiesW5.xml
+-	folk	Mikor kicsi lányka voltam	minor	4/4	yes	pdmx/QmcFggcwRBdwxX8s3RRTtMNw9SKnRUpbKMQVc8kups2VNu.xml
+Lowell Mason 1839	hymn	Salmo 146B	major	3/2	yes	pdmx/QmZe8XwUgCj2me16kHvqSBM9JHVHFMHVMRtEvm8xXvCfE4.xml
+Hans Leo Hassler 1601harm: Johann Sebastian Bach 1729	hymn	Salmo 22B Parte 2	major	4/4	yes	pdmx/QmZiTguf71rvS47GzGQEbAVuHgT56FXSjVVJ2Kxk8NF6Fn.xml
+George William Warren 1892	hymn	Salmo 50B (Parte 2)	major	4/4	yes	pdmx/QmWnbVKRPVPnQ4uggRvvsHvHqxfYee4py6xv4YZ89JwRt4.xml
+John Antes 1790Arranjo: John Bernard Wilkes 1861	hymn	Salmo 113B	major	4/4	yes	pdmx/QmWE9MbRJTfMoYnHLtKozgXaEN94dJ1GngPsm8ey1Qfvrh.xml
+Geistliche Kirchengesange 1623arranjo: Ralph Vaughan Williams 1906	hymn	Salmo 117A	major	3/2	no	pdmx/QmbE2rqQPDCUeb4jdi3DpM63NdXvJQEPryWcJ1KWE1ZPBF.xml
+Hans Leo Hassler 1601harm: Johann Sebastian Bach 1729	hymn	Salmo 22B (Parte 1)	major	4/4	yes	pdmx/QmYvG2jzmcbxVKvjUNtHBYyn2cQ2N9zmLQVnB4aGc6dQ6K.xml
+Hans Leo Hassler 1601harm: Johann Sebastian Bach 1729	hymn	Salmo 22B (Parte 3)	major	4/4	yes	pdmx/QmYwmKJfoFHJB2z1pUyiTwKFHHfkpsNKb8WSbktEfAhNvL.xml
+Robert Lowry 1871	hymn	Salmo 15B	major	4/4	yes	pdmx/QmYNW71D8aAXdxhCM7wXmvfZ9fCzckD5v8hVt73QtJarho.xml
+D. Evans 1865	hymn	Salmo 84B (Parte 1)	minor	4/4	yes	pdmx/Qme25P46ngeHcQVZTTbVcCrTingKUKw8c5bLaLWeoHJSyt.xml
+Georg Neumark 1641	hymn	Salmo 62B (Parte 1)	minor	3/4	yes	pdmx/QmVfgcpDszuHPctHjKGoreszGWMwUHiuX1yFPHVhMKGn2k.xml
+Geistliche Kirchengesange 1623arranjo: Ralph Vaughan Williams 1906	hymn	Salmo 117B	major	3/2	no	pdmx/QmVUpLFUJiVSgYtgFWjPvtzBHRWXmSAnzAkKVbQ317965e.xml
+Moore's Psalm Singer's Pocket Companion 1756	hymn	Salmo 127B	major	3/2	yes	pdmx/QmScmJYtZXMRuzN5RHQCcoibnEaZK2MkwyKBpCd4whXPqv.xml
+Jakob Hintze 1678	hymn	Salmo 2B	major	4/4	yes	pdmx/QmSgo6b2NrxxsF6dxBHzp1wgxU7zVYvoHNWvCJTiSfQMY5.xml
+D. Evans 1865	hymn	Salmo 84B (Parte 2)	minor	4/4	yes	pdmx/QmSdkNBr6kUCyYezNudN4V4UndTEJ5ZLaWWVmKWBUEf6WL.xml
+Charles Hubert H. Parry 1916	hymn	Salmo 61B	major	3/4	yes	pdmx/QmRHo8fyUymi9GesitvoSsku81fXQmjCmvF2a2qcXysrLY.xml
+John Zundel 1870	hymn	Salmo 148B	major	4/4	yes	pdmx/QmRoqG38fAppDsPuU7TZJnSJxpkmijASKNGVgmrVrKdq4W.xml
+Hans Leo Hassler 1601harm: Johann Sebastian Bach 1729	hymn	Salmo 22B (Parte 4)	major	4/4	yes	pdmx/QmRc1Naor5Zx57EjEr9sPAr3ncMRpNcxjcNGQKqvN2N9Ub.xml
+John Hughes 1907	hymn	Salmo 122B	major	4/4	yes	pdmx/QmfR7s6JxDUFdqVDTvXHgWa7nQuQtiKnCiGENEpWyKWyag.xml
+John W. Bischoff 1878	hymn	Salmo 121B	major	6/8	yes	pdmx/Qmdfsr8YTaVTxxi24UcViMYoSnkKzpoQeLY7xvLVhWJoMy.xml
+Phoebe Palmer Knapp 1873	hymn	Salmo 47B	major	9/8	yes	pdmx/QmdAAodSdUTEdnr9JsCZa131hffveXa5kCcQHx1xWcPbd2.xml
+Jessie S. Irvine 1872arranjo: T. T. L. Pritchard 1929	hymn	Salmo 23B (Parte 2)	major	3/4	yes	pdmx/QmUiDmBP3tpkQKxy7Ld9Ge2VMkJzHFs39HWpAmqsUnvgWQ.xml
+George William Warren 1892	hymn	Salmo 50B Parte 1	major	4/4	yes	pdmx/QmcZ3QT8dfRQ27GsnSWybjJDUZMCQmEDJUpEnXNwq5wtdd.xml
+Thomas Augustine Arne 1762harm: Ralph Harrison 1784	hymn	Salmo 1B (Parte 2)	major	3/2	no	pdmx/QmcAq96n8z4SwBzAwmoUvh4YvXoVGJsk8TN8fg6GN65x3a.xml
+Spencer Lane 1875	hymn	Salmo 4B	major	4/4	yes	pdmx/QmceEUgARubeA5MDfzRiYXnzQpnntXH5nurjs2q4LrCv2E.xml

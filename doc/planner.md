@@ -637,9 +637,9 @@ takes, for both hands and in all four modes.
   note sounds in it, its last note, those just before and just after it, by the
   chord before and the one after, and by how often the mode has each chord,
   first, last and anywhere. How well a note goes with a chord depends on its
-  steps above the root alone, how well one chord follows another on the steps
-  between their roots: the same tables for all chords. Phrases are not looked
-  at.
+  steps above the root and, in major and minor, on its degree of the scale, how
+  well one chord follows another on the steps between their roots. Phrases are
+  not looked at.
 - **Chant** has no bars. After the accompaniments of the Solesmes tradition its
   chords are few and change only where a neume starts, rather between phrases;
   the other notes pass. In minor the chords of the raised seventh are left out.
@@ -648,16 +648,17 @@ takes, for both hands and in all four modes.
 or half of one within the first bar that puts long notes and the ends of phrases
 on the strongest places, 0 if none is better than the start.
 
-The tables are fitted to 542 songs of the OpenScore Lieder Corpus (CC0; see
-[credits](../CREDITS.md)) by [their
-recipe](../tuning/chords/README.md). In 253 songs by other composers, given the
-melody and the key, the chord is the composer's in 51 % of the bars or halves in
-which something is sung (always the tonic: 30 %). Much of the rest is taste, as
-many chords go with a melody: 82 % of the time sung is on a note of the chord
-found, 78 % on one of the composer's.
+The tables are fitted to 542 songs of the OpenScore Lieder Corpus and 348 folk
+tunes, older popular songs and hymns with chord symbols (all CC0; see
+[credits](../CREDITS.md)) by [their recipe](../tuning/chords/README.md). In 112
+other folk tunes, given the melody and the key, the chord is the one written in
+71 % of the bars or halves in which something is sung, in 253 Lieder by other
+composers in 51 % (always the tonic: 30 %). Much of the rest is taste, as many
+chords go with a melody: 82 % of the time sung in the folk tunes is on a note of
+the chord found, 79 % on one of the chord written.
 
 How often Dorian and Mixolydian have each chord and how one follows another is
-set by hand, as no songs in them were at hand to fit to; so is all of chant.
+set by hand, as too few songs in them were at hand to fit to; so is all of chant.
 Those weights come from Tontreffer's harmoniser; those of Mixolydian, and what a
 change costs in a chant, are by ear.
 
@@ -680,7 +681,8 @@ instrument, also one that has no left hand.
 
 `guess_key` gives the likeliest key, major or minor, never Dorian or Mixolydian,
 by how long each note of the melody sounds in all and by the last one. It is
-fitted to the same songs, and right in 227 of the 253 others; where it is wrong,
+fitted to the same songs, and right in 226 of the 253 other Lieder and 104 of
+the 112 other folk tunes, of which 5 are Dorian or Mixolydian; where it is wrong,
 mostly a key with nearly the same notes.
 
 ### Right hand

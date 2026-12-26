@@ -18,13 +18,39 @@ why = "as with 5"
 value = 1.0
 by = "claude"
 date = "2026-12-26"
-why = "as with 0.2 and 5"
+why = "as with 0.2 and 5; the scale degrees as with 0.3 and 3"
 
 [limits.key]
 value = 1.0
 by = "claude"
 date = "2026-12-26"
 why = "keys guessed of composers left out: 476 songs, 478 with 0.2, 470 with 5"
+
+# How much a song of each kind counts in the fit.
+
+[limits.lieder]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "with 0.5 folk tunes left out come out no better (76.3 % against 76.2), Lieder worse (52.1 against 53.2)"
+
+[limits.folk]
+value = 3.0
+by = "claude"
+date = "2026-12-26"
+why = "without the scale degrees, folk tunes left out: 71.1 % with 0, 72.3 with 1, 73.6 with 3; 5 costs Lieder 0.6 %"
+
+[limits.popular]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "popular songs left out: 54.0 % with 0, 56.1 with 1; the others as good"
+
+[limits.hymn]
+value = 3.0
+by = "claude"
+date = "2026-12-26"
+why = "as the folk tunes; too few to tell"
 
 [tolerance."*"]
 value = 0.03

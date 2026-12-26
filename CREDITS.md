@@ -176,7 +176,12 @@ Recordings and scores that values in chiff were fitted to.
   chords go with a melody and follow each other, and which notes a key has,
   fitted in chiff (`tuning/chords`) to songs of the OpenScore Lieder Corpus,
   Mark Gotham, Peter Jonas and the OpenScore volunteers, CC0,
-  <https://github.com/OpenScore/Lieder>.
+  <https://github.com/OpenScore/Lieder>, of the Public Domain Song
+  Anthology, David Berger and Chuck Israels (2020), CC0,
+  <https://doi.org/10.18130/V3/C4RD06>, and to tunes their makers gave as CC0
+  on MuseScore, from PDMX, Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick
+  and Julian McAuley (2024), CC BY 4.0,
+  <https://doi.org/10.5281/zenodo.15571083>.
 - Improvised right hand (`crates/chiff/src/arrange/right_hand.rs`): how many notes go under one of
   the melody, and which, fitted in chiff to the songs of the OpenScore Lieder
   Corpus, as above.
