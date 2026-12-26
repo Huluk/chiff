@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::level::PEAK_BLOCK;
 use super::*;
 use crate::plan::mix::span;
 use crate::{

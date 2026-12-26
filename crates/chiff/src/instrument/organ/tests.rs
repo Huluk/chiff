@@ -3,6 +3,7 @@ use crate::error::{DataSet, Error};
 use crate::instrument::Instrument;
 use crate::renderer::Renderer;
 use crate::sound::{Chord, Hit, Note, Onset, Run, Sound, Step};
+use crate::time::Micros;
 
 #[test]
 fn draws_stops_as_a_set() {

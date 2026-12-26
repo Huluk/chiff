@@ -49,6 +49,10 @@ feature `tuning`: off by default, unstable and outside semver.
   - `instrument/<name>/`: one folder per model (`plain_tone/`,
     `piano/`, `harp/`, `harpsichord/`), its fitted constants beside its
     code.
+  - The options of the voice are in `voice/mod.rs` (`Voice`, `VoiceBlend`),
+    `voice/singer.rs` and `voice/phone.rs`, those of the organ in
+    `organ/mod.rs` (`Organ`, `OrganTouch`), `organ/stops.rs` and
+    `organ/data.rs`; the other files there do the work.
 - `renderer.rs`: `Renderer`, `Data`, `Samples`; `renderer/check.rs`:
   whether a sound can be rendered; `renderer/render.rs`: a sound handed to
   its model, and let go after its length.
@@ -71,9 +75,13 @@ feature `tuning`: off by default, unstable and outside semver.
   does the work: an expression (`expression.rs`), a rubato shared by several
   tracks (`rubato.rs`), and what they share, the melody of a track
   (`melody.rs`).
-- `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
-  (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
-  demand (`slot.rs`), the two sides of stereo (`stereo.rs`).
+- `timeline/`. The interface: `Timeline` and `Loudness` (`mod.rs`), `Part`
+  (`part.rs`), `Mixer` (`mixer.rs`), `Stereo` (`stereo.rs`). What does the
+  work: parts added and their sounds shared (`add.rs`, `placed.rs`,
+  `source.rs`), the sounds rendered on demand (`slot.rs`) and what is
+  readable so far (`progress.rs`), the sum (`mixing.rs`), the peak limit
+  (`limiter.rs`), the two sides of stereo (`sides.rs`), how loud it is
+  (`level.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones; in `additive/` their pitch, the levels

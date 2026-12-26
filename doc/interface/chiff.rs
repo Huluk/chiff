@@ -412,6 +412,25 @@ pub enum OrganTouch {
     Articulated,
 }
 
+// instrument/organ/data.rs
+
+pub struct OrganStops {
+    // private fields
+}
+impl OrganStops {
+    pub fn credits(&self) -> &'static [Credit];
+}
+
+pub struct Credit {
+    pub work: &'static str,
+    pub by: &'static str,
+    pub licence: &'static str,
+    pub url: &'static str,
+    pub used_for: &'static str,
+}
+
+// instrument/organ/stops.rs
+
 pub enum OrganStop {
     Gedackt8,
     Principal8,
@@ -448,23 +467,6 @@ impl Registration {
 }
 impl Default for Registration;
 
-// instrument/organ/data.rs
-
-pub struct OrganStops {
-    // private fields
-}
-impl OrganStops {
-    pub fn credits(&self) -> &'static [Credit];
-}
-
-pub struct Credit {
-    pub work: &'static str,
-    pub by: &'static str,
-    pub licence: &'static str,
-    pub url: &'static str,
-    pub used_for: &'static str,
-}
-
 // instrument/voice/mod.rs
 
 pub struct Voice {
@@ -485,6 +487,50 @@ impl Voice {
     pub fn blend(self, blend: VoiceBlend) -> Voice;
     pub fn approach_for(self, length: Micros) -> Voice;
 }
+
+#[derive(Default)]
+pub enum VoiceBlend {
+    #[default]
+    Alone,
+    Lead,
+    Among,
+}
+
+// instrument/voice/phone.rs
+
+pub enum Phone {
+    Vowel(Vowel),
+    Hum,
+}
+impl From<Vowel> for Phone;
+
+pub enum Vowel {
+    A,
+    E,
+    I,
+    O,
+    U,
+    Formants(VowelFormants),
+}
+
+pub struct VowelFormants {
+    pub f1: f64,
+    pub f2: f64,
+    pub f3: Option<f64>,
+}
+impl VowelFormants {
+    pub fn new(f1: f64, f2: f64) -> VowelFormants;
+    pub fn f3(self, hz: f64) -> VowelFormants;
+}
+
+#[derive(Default)]
+pub enum VowelSet {
+    Classical,
+    #[default]
+    Contemporary,
+}
+
+// instrument/voice/singer.rs
 
 pub struct Singer {
     pub formant_scale: f64,
@@ -522,46 +568,6 @@ impl VoiceType {
     pub const ALL: [VoiceType; 6];
     pub fn singer(self) -> Singer;
     pub fn range(self) -> RangeInclusive<u8>;
-}
-
-pub enum Phone {
-    Vowel(Vowel),
-    Hum,
-}
-impl From<Vowel> for Phone;
-
-pub enum Vowel {
-    A,
-    E,
-    I,
-    O,
-    U,
-    Formants(VowelFormants),
-}
-
-pub struct VowelFormants {
-    pub f1: f64,
-    pub f2: f64,
-    pub f3: Option<f64>,
-}
-impl VowelFormants {
-    pub fn new(f1: f64, f2: f64) -> VowelFormants;
-    pub fn f3(self, hz: f64) -> VowelFormants;
-}
-
-#[derive(Default)]
-pub enum VowelSet {
-    Classical,
-    #[default]
-    Contemporary,
-}
-
-#[derive(Default)]
-pub enum VoiceBlend {
-    #[default]
-    Alone,
-    Lead,
-    Among,
 }
 
 // time.rs

@@ -394,3 +394,17 @@ impl Kind {
         }
     }
 }
+
+/// The fitted voice a [`Singer`] starts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Base {
+    Male,
+    Female,
+}
+
+pub(super) fn kind_of(base: Base) -> &'static Kind {
+    match base {
+        Base::Male => &MALE,
+        Base::Female => &FEMALE,
+    }
+}
