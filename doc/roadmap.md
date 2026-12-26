@@ -76,6 +76,17 @@ sounds with ids and mixed block by block on demand.
   hand in the Salamander Grand Piano and the Knight of VCSL.
 - **Dynamics** that change timbre, e.g. `Note::dynamic(..)`; level 1
   comes at note loudness.
+- **The lead of a MIDI part guessed from the file**: a part plays its notes as
+  loud as they stand unless the caller sets another lead. The file does not
+  say reliably where it came from, but its chords do: where notes struck
+  together differ in velocity, someone set their balance, and it stays; where
+  all are the same, the highest note should lead. Compared within chords, as a
+  score with dynamics varies over time but not within a chord; for each part.
+  The caller can do this too, and better where it knows the source: Tontreffer
+  can set the lead itself, with nothing new in chiff. To settle: whether the
+  guess belongs in chiff at all or in Tontreffer; a tolerance for programs that
+  vary velocities a little by themselves, tried on the reference files; a part
+  with no chords tells nothing.
 - **MIDI played live**: [files](../crates/chiff-midi/README.md) are read. The
   start of a note is the same however long it is held, but for the voice, so
   a player could sound the first 0.6 s of each key from ahead and render on
