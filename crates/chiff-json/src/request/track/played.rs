@@ -1,0 +1,229 @@
+//! What is played beside the notes written: an expression, a rubato and
+//! ornaments.
+
+use chiff::arrange::{Bars, OrnamentStyle, ornaments};
+use chiff::improvise::RubatoStyle;
+use chiff::{Micros, Ornament, Track, play_ornaments};
+use serde::Deserialize;
+use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
+
+use super::{amount, division};
+
+/// Whether [`improvise::expression`] shapes the track as it is read.
+#[derive(Default)]
+pub(super) enum ExpressionJson {
+    #[default]
+    AsWritten,
+    /// At this strength.
+    Improvised(f64),
+}
+
+/// `"improvised"` as an object, with more to choose.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ChosenExpressionJson {
+    Improvised(StyledJson),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StyledJson {
+    #[serde(default = "expression_strength")]
+    strength: f64,
+}
+
+fn expression_strength() -> f64 {
+    0.5
+}
+
+impl<'de> Deserialize<'de> for ExpressionJson {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<ExpressionJson, D::Error> {
+        struct Either;
+
+        impl<'de> Visitor<'de> for Either {
+            type Value = ExpressionJson;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("\"as_written\", \"improvised\" or {\"improvised\": ...}")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<ExpressionJson, E> {
+                match name {
+                    "as_written" => Ok(ExpressionJson::AsWritten),
+                    "improvised" => Ok(ExpressionJson::Improvised(expression_strength())),
+                    _ => Err(E::unknown_variant(name, &["as_written", "improvised"])),
+                }
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<ExpressionJson, A::Error> {
+                ChosenExpressionJson::deserialize(MapAccessDeserializer::new(map)).map(
+                    |ChosenExpressionJson::Improvised(style)| {
+                        ExpressionJson::Improvised(style.strength)
+                    },
+                )
+            }
+        }
+
+        from.deserialize_any(Either)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RubatoJson {
+    strength: f64,
+    #[serde(default = "slow_ending")]
+    slow_ending: bool,
+    #[serde(default)]
+    melody_lead: Option<i64>,
+}
+
+fn slow_ending() -> bool {
+    true
+}
+
+/// Reads how a rubato is played from its JSON.
+pub(crate) fn parse_rubato_style(json: &str) -> Result<RubatoStyle, serde_json::Error> {
+    let json: RubatoJson = serde_json::from_str(json)?;
+    let style = RubatoStyle::new(json.strength).slow_ending(json.slow_ending);
+    Ok(match json.melody_lead {
+        Some(lead) => style.melody_lead(Micros(lead)),
+        None => style,
+    })
+}
+
+/// The ornaments [`play_ornaments`] plays on the track as it is read, after
+/// its expression, and the scale it plays them in, if given.
+#[derive(Default)]
+pub(super) struct OrnamentsJson {
+    signs: SignsJson,
+    scale: Option<[bool; 12]>,
+}
+
+/// None, those given, by the places of their events, or those [`ornaments`]
+/// adds.
+#[derive(Default)]
+enum SignsJson {
+    #[default]
+    AsWritten,
+    Given(Vec<(usize, OrnamentJson)>),
+    Improvised(OrnamentedJson),
+}
+
+/// Ornaments as an object: one of `given` and `improvised`, and the scale.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayedJson {
+    #[serde(default)]
+    given: Option<Vec<(usize, OrnamentJson)>>,
+    #[serde(default)]
+    improvised: Option<OrnamentedJson>,
+    #[serde(default)]
+    scale: Option<[bool; 12]>,
+}
+
+impl<'de> Deserialize<'de> for OrnamentsJson {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<OrnamentsJson, D::Error> {
+        struct Either;
+
+        impl<'de> Visitor<'de> for Either {
+            type Value = OrnamentsJson;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("\"as_written\", {\"given\": ...} or {\"improvised\": ...}")
+            }
+
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<OrnamentsJson, E> {
+                match name {
+                    "as_written" => Ok(OrnamentsJson::default()),
+                    _ => Err(E::unknown_variant(name, &["as_written"])),
+                }
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<OrnamentsJson, A::Error> {
+                let json = PlayedJson::deserialize(MapAccessDeserializer::new(map))?;
+                let signs = match (json.given, json.improvised) {
+                    (Some(given), None) => SignsJson::Given(given),
+                    (None, Some(improvised)) => SignsJson::Improvised(improvised),
+                    _ => {
+                        let says = "ornaments need one of `given` and `improvised`";
+                        return Err(serde::de::Error::custom(says));
+                    }
+                };
+                Ok(OrnamentsJson {
+                    signs,
+                    scale: json.scale,
+                })
+            }
+        }
+
+        from.deserialize_any(Either)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum OrnamentJson {
+    Trill,
+    Mordent,
+    Turn,
+    Cut,
+    Strike,
+    Roll,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OrnamentedJson {
+    bars: Vec<i64>,
+    beats: u8,
+    #[serde(default = "division")]
+    division: u8,
+    #[serde(default)]
+    style: Option<OrnamentStyleJson>,
+    #[serde(default = "amount")]
+    amount: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum OrnamentStyleJson {
+    Classical,
+    Folk,
+}
+
+impl OrnamentsJson {
+    pub(super) fn play_on(self, track: Track) -> Track {
+        let signs = match self.signs {
+            SignsJson::AsWritten => return track,
+            SignsJson::Given(given) => {
+                let given = given.into_iter();
+                given.map(|(at, ornament)| (at, ornament.into())).collect()
+            }
+            SignsJson::Improvised(json) => {
+                let starts = json.bars.into_iter().map(Micros).collect();
+                let bars = Bars::new(starts, json.beats).division(json.division);
+                let style = match json.style {
+                    None => OrnamentStyle::usual(&track.instrument),
+                    Some(OrnamentStyleJson::Classical) => OrnamentStyle::Classical,
+                    Some(OrnamentStyleJson::Folk) => OrnamentStyle::Folk,
+                };
+                ornaments(&track, &bars, style, json.amount)
+            }
+        };
+        play_ornaments(track, &signs, self.scale)
+    }
+}
+
+impl From<OrnamentJson> for Ornament {
+    fn from(json: OrnamentJson) -> Ornament {
+        match json {
+            OrnamentJson::Trill => Ornament::Trill,
+            OrnamentJson::Mordent => Ornament::Mordent,
+            OrnamentJson::Turn => Ornament::Turn,
+            OrnamentJson::Cut => Ornament::Cut,
+            OrnamentJson::Strike => Ornament::Strike,
+            OrnamentJson::Roll => Ornament::Roll,
+        }
+    }
+}

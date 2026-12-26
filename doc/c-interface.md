@@ -278,7 +278,7 @@ key        = an integer from 0 to 127
 
 ### Examples
 
-One per kind of sound, and a voice. A test in `crates/chiff-json/src/request.rs` parses
+One per kind of sound, and a voice. A test in `crates/chiff-json/src/request/tests.rs` parses
 every `json` block of this page, so they stay in step with the code.
 
 A tongued flute note with half the vibrato recorded:

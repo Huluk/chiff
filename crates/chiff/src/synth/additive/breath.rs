@@ -2,8 +2,9 @@
 
 use core::f64::consts::{PI, SQRT_2};
 
-use super::{FAST_CONTROL_RATE, Swing, control_step, smooth_noise, sway_at};
-use super::{LN10_PER_20, PULSE_HIGH, PULSE_LOW, band_noise, held_points, of_unit_power};
+use super::flutter::FAST_CONTROL_RATE;
+use super::gains::{LN10_PER_20, held_points, of_unit_power};
+use super::{PULSE_HIGH, PULSE_LOW, Swing, band_noise, control_step, smooth_noise, sway_at};
 use crate::math;
 use crate::random::{Random, seed_for};
 use crate::signal::{from_db, rms_of};

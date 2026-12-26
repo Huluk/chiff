@@ -1,0 +1,360 @@
+//! Which sounds a track is made of: one clip per sound, told apart by its id.
+
+use super::*;
+
+#[test]
+fn ids_the_flute_by_its_kind_and_vibrato() {
+    let id = |flute: Flute| {
+        let track = Track::new(
+            Instrument::Flute(flute),
+            Style::Single,
+            vec![note(69, 0, 1000)],
+        );
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
+    };
+    assert_eq!(
+        id(Flute::default()),
+        "k1-flute_blend_v3ff0000000000000-r6-48000-n-407b800000000000-s0"
+    );
+    assert_eq!(
+        id(Flute::default()
+            .sound(FluteSound::Only(FluteKind::Piccolo))
+            .vibrato(0.25)),
+        "k1-flute_piccolo_v3fd0000000000000-r6-48000-n-407b800000000000-s0"
+    );
+}
+
+#[test]
+fn ids_the_clarinet_by_its_kind() {
+    let id = |sound| {
+        let track = Track::new(
+            Instrument::Clarinet(Clarinet::default().sound(sound)),
+            Style::Single,
+            vec![note(69, 0, 100)],
+        );
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
+    };
+    for (sound, name) in [
+        (ClarinetSound::Blend, "clarinet"),
+        (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
+        (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
+    ] {
+        assert!(id(sound).starts_with(&format!("k1-{name}-r6-")), "{name}");
+    }
+}
+
+/// A voice's take of seed `LATE` starts after 10 ms, before 101 ms.
+#[test]
+fn counts_the_samples_each_clip_renders() {
+    const LATE: u64 = 1;
+    let instruments = [
+        Instrument::PlainTone(PlainTone::default()),
+        piano(),
+        Instrument::Harp(Harp::default()),
+        Instrument::Harpsichord(Harpsichord::default()),
+        guitar(),
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+        Instrument::Voice(Voice::new(Singer::male())),
+        Instrument::Voice(Voice::new(Singer::male()).blend(VoiceBlend::Among)),
+    ];
+    for rate in [31_999, 44_100] {
+        let session = Session::new(rate).unwrap();
+        let mut renderer = session.renderer();
+        for instrument in &instruments {
+            let chords = instrument.supports(Capability::Chord);
+            for (length, seed) in [(10, 0), (101, 0), (10, LATE), (101, LATE)] {
+                let event = if chords {
+                    Event::Chord(
+                        chord(&[57, 64], 3, length).spread(Spread::Offsets(vec![ms(0), ms(0)])),
+                    )
+                } else {
+                    note(57, 3, length)
+                };
+                let track = Track::new(instrument.clone(), Style::Single, vec![event]).seed(seed);
+                let track = track.note_end(NoteEnd::Fade);
+                let plan = session.plan(&track).unwrap();
+                let clip = &plan.clips()[0];
+                let samples = renderer.render_clip(clip).unwrap().samples;
+                assert_eq!(
+                    clip.samples(),
+                    samples.len(),
+                    "{instrument:?} {rate} {length} {seed}"
+                );
+                if instrument.kind() == InstrumentKind::Voice {
+                    let silent = samples.iter().all(|&s| s == 0.0);
+                    assert_eq!(
+                        silent,
+                        (length, seed) == (10, LATE),
+                        "{rate} {length} {seed}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
+    let notes = vec![note(60, 1000, 700), note(60, 0, 300), note(62, 500, 200)];
+    let harp = Instrument::Harp(Harp::default());
+    let plan = session()
+        .plan(&Track::new(harp.clone(), Style::Strums, notes.clone()).note_end(NoteEnd::Fade))
+        .unwrap();
+    assert_eq!(plan.clips().len(), 2);
+    assert_eq!(
+        plan.clips()[0].samples(),
+        samples_for(ms(780), 24_000) as usize * 2
+    );
+    assert_eq!(
+        plan.clips()[1].samples(),
+        samples_for(MIN_CLIP, 24_000) as usize * 2
+    );
+    let ats: Vec<_> = plan
+        .placements()
+        .iter()
+        .map(|p| (p.clip, p.at, p.count, p.fade_out))
+        .collect();
+    assert_eq!(
+        ats,
+        [
+            (0, 0, 14_400, 1_920),
+            (1, 24_000, 9_600, 1_920),
+            (0, 48_000, 33_600, 1_920)
+        ]
+    );
+    // The harp ignores the seed: every sound alike is one clip still.
+    let varied = Track::new(harp, Style::Strums, notes.clone())
+        .variation(Variation::PerSound)
+        .note_end(NoteEnd::Fade);
+    assert_eq!(session().plan(&varied).unwrap().clips().len(), 2);
+    let strums = |events: Vec<Event>, seed| {
+        session()
+            .plan(
+                &Track::new(guitar(), Style::Strums, events)
+                    .variation(Variation::PerSound)
+                    .seed(seed)
+                    .note_end(NoteEnd::Fade),
+            )
+            .unwrap()
+    };
+    let varied = strums(notes.clone(), 1);
+    assert_eq!(varied.clips().len(), 3);
+    let reordered = strums(
+        vec![notes[2].clone(), notes[0].clone(), notes[1].clone()],
+        1,
+    );
+    assert_eq!(reordered.clips()[0].id(), varied.clips()[0].id());
+    assert_ne!(strums(notes, 2).clips()[0].id(), varied.clips()[0].id());
+}
+
+#[test]
+fn starts_at_a_rising_zero_crossing() {
+    let clip = [0.5, -0.5, -0.1, 0.0, 0.3, -0.2, 0.4];
+    let start = |skip: Skip, clip: &[f32]| skip.find(clip.len(), |i| clip[i]);
+    assert_eq!(start(Skip::At(4), &clip), 4);
+    assert_eq!(start(Skip::RisingFrom { from: 0, within: 6 }, &clip), 3);
+    assert_eq!(start(Skip::RisingFrom { from: 4, within: 2 }, &clip), 6);
+    assert_eq!(start(Skip::RisingFrom { from: 4, within: 1 }, &clip), 4);
+    assert_eq!(
+        start(
+            Skip::RisingFrom {
+                from: 5,
+                within: 99
+            },
+            &clip
+        ),
+        6
+    );
+    assert_eq!(
+        start(
+            Skip::RisingFrom {
+                from: 0,
+                within: usize::MAX
+            },
+            &[]
+        ),
+        0
+    );
+}
+
+/// Two renders of one id agree, bit for bit, up to where the shorter's
+/// coda begins, from the shortest a clip is rendered for on.
+#[test]
+fn renders_of_an_id_agree_up_to_the_shorter_coda() {
+    let shortest = MIN_CLIP.0 / 1000;
+    let tongued = Onset::Tongued {
+        attack_fraction: 0.5,
+    };
+    let instruments = [
+        (piano(), Onset::Natural),
+        (Instrument::Harp(Harp::default()), Onset::Natural),
+        (guitar(), Onset::Natural),
+        (
+            Instrument::Guitar(Guitar::default().kind(crate::GuitarKind::Classical)),
+            Onset::Natural,
+        ),
+        (
+            Instrument::Harpsichord(Harpsichord::default()),
+            Onset::Natural,
+        ),
+        (Instrument::Flute(Flute::default()), Onset::Natural),
+        (Instrument::Flute(Flute::default()), tongued),
+        (Instrument::PlainTone(PlainTone::default()), Onset::Natural),
+        (Instrument::Clarinet(Clarinet::default()), Onset::Natural),
+        (Instrument::Clarinet(Clarinet::default()), tongued),
+    ];
+    for (rate, hz, chords) in [
+        (48_000, 82.4, false),
+        (48_000, 110.0, true),
+        (44_100, 440.0, true),
+    ] {
+        let mut renderer = Renderer::new(rate).unwrap();
+        for (instrument, onset) in &instruments {
+            let note = |length| {
+                let note = Note::new(instrument.clone(), hz, ms(length));
+                Sound::Note(note.seed(3).onset(*onset))
+            };
+            let chord = |length| {
+                let hz = vec![196.0, 246.9, 293.7, 392.0];
+                Sound::Chord(crate::Chord::new(instrument.clone(), hz, ms(length)))
+            };
+            let mut sounds: Vec<&dyn Fn(i64) -> Sound> = vec![&note];
+            if chords && instrument.supports(Capability::Chord) {
+                sounds.push(&chord);
+            }
+            for sound in sounds {
+                let mut render = |length| renderer.render(&sound(length)).unwrap().samples;
+                let (a, b) = (render(shortest), render(1_600));
+                let coda = coda(instrument.kind()).0 / 1000;
+                let shared = samples_for(ms(shortest - coda), rate) as usize;
+                assert_eq!(
+                    a[..shared],
+                    b[..shared],
+                    "{instrument:?} {onset:?} {rate} {hz}"
+                );
+            }
+        }
+    }
+}
+
+/// The kinds of harp sound apart, so their clips are kept apart.
+#[test]
+fn tells_the_harps_apart() {
+    let id = |kind| {
+        let harp = Instrument::Harp(Harp::default().kind(kind));
+        let track = Track::new(harp, Style::Melody, vec![note(60, 0, 500)]);
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
+    };
+    let (concert, folk) = (id(HarpKind::Concert), id(HarpKind::Folk));
+    assert!(concert.contains("-harp-"), "{concert}");
+    assert!(folk.contains("-harp_folk-"), "{folk}");
+}
+
+/// Each option of a voice, each phone and each length has an id of its
+/// own.
+#[test]
+fn ids_voices_apart() {
+    let he = Singer::male();
+    let of = |singer: Singer| Voice::new(singer);
+    let own = |f3: Option<f64>| {
+        let vowel = VowelFormants::new(400.0, 1800.0);
+        Vowel::Formants(f3.map_or(vowel, |hz| vowel.f3(hz)))
+    };
+    let voices = [
+        of(he.clone()),
+        of(Singer::female()),
+        of(he.clone().formant_scale(1.1)),
+        of(he.clone().f2_scale(1.1)),
+        of(he.clone().tilt_db(1.1)),
+        of(he.clone().persona(1)),
+        of(he.clone().breath(1.1)),
+        of(he.clone().vibrato_rate(5.0)),
+        of(he.clone().vibrato_depth(80.0)),
+        of(he.clone().attack(ms(80))),
+        of(he.clone()).vibrato(0.5),
+        of(he.clone()).vowel_set(VowelSet::Classical),
+        of(he.clone()).blend(VoiceBlend::Lead),
+        of(he.clone()).blend(VoiceBlend::Among),
+        of(he.clone()).approach_for(ms(0)),
+        of(he.clone()).__high_band(true),
+        of(he.clone()).phone(Phone::Hum),
+        of(he.clone()).phone(Vowel::E),
+        of(he.clone()).phone(own(None)),
+        of(he.clone()).phone(own(Some(2600.0))),
+    ];
+    let mut ids = std::collections::BTreeSet::new();
+    let mut count = 0;
+    let mut add = |voice: &Voice, note: TrackNote, style, seed| {
+        let track = Track::new(
+            Instrument::Voice(voice.clone()),
+            style,
+            vec![Event::Note(note)],
+        );
+        let plan = session().plan(&track.seed(seed)).unwrap();
+        let id = plan.clips()[0].id().as_str().to_owned();
+        let allowed = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c);
+        assert!(id.chars().all(allowed), "{id}");
+        assert!(ids.insert(id.clone()), "{id}");
+        count += 1;
+    };
+    for voice in &voices {
+        for style in [Style::Single, Style::Melody] {
+            add(voice, sung(60, 0, 300), style, 0);
+        }
+    }
+    let voice = &voices[0];
+    add(voice, sung(60, 0, 301), Style::Single, 0);
+    add(voice, sung(60, 0, 301), Style::Melody, 0);
+    add(voice, sung(60, 0, 300), Style::Melody, 1);
+    add(voice, sung(60, 0, 300).phone(Vowel::O), Style::Melody, 0);
+    assert_eq!(ids.len(), count);
+    let id = |note| {
+        let events = vec![Event::Note(note)];
+        let track = Track::new(Instrument::Voice(voice.clone()), Style::Melody, events);
+        session().plan(&track).unwrap().clips()[0]
+            .id()
+            .as_str()
+            .to_owned()
+    };
+    assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
+    assert_eq!(
+        id(sung(69, 0, 300)),
+        "k1-voice_male_ap300000_pa-r9-48000-line-407b800000000000_380000-s0"
+    );
+}
+
+#[test]
+fn ids_an_emphasis_only_where_there_is_one() {
+    let hz = vec![220.0, 440.0];
+    let id = |sound| Clip::new(sound, 48_000).id().as_str().to_owned();
+    let note = |emphasis| Note::new(guitar(), 440.0, ms(500)).emphasis(emphasis);
+    let plain = "k1-guitar_flat_top-r8-48000-n-407b800000000000-s0";
+    assert_eq!(id(Sound::Note(note(0.0))), plain);
+    assert_eq!(id(Sound::Note(note(-0.0))), plain);
+    assert_eq!(
+        id(Sound::Note(note(0.5))),
+        "k1-guitar_flat_top-r8-48000-n-407b800000000000-e3fe0000000000000-s0"
+    );
+    let chord = |emphasis| {
+        let chord = Chord::new(guitar(), hz.clone(), ms(500));
+        id(Sound::Chord(chord.emphasis(emphasis)))
+    };
+    assert_eq!(chord(vec![0.0, -0.0]), chord(vec![]));
+    assert!(chord(vec![0.0, 0.5]).contains("-e0000000000000000_3fe0000000000000-"));
+    let release = |emphasis| {
+        let note = Note::new(piano(), 440.0, ms(500)).emphasis(emphasis);
+        id(Sound::Release(note))
+    };
+    assert_eq!(release(-0.0), release(0.0));
+    assert!(release(0.5).contains("-e3fe0000000000000-"));
+}
