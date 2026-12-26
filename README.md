@@ -26,7 +26,6 @@ change in any release
 ```sh
 cargo add chiff         # with --features arrange: also writes notes to play
 cargo add chiff-organ   # optional: the organ's stops, data CC BY-SA 4.0
-cargo add chiff-midi    # optional: reads MIDI files into tracks
 ```
 
 ## Example
@@ -54,7 +53,7 @@ assert_eq!(sound.held, 96_000);
   ([the planner][planner], from "Left hand" on).
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-midi`: reads MIDI files into tracks for chiff to play,
-  optional ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-midi/README.md)).
+  optional, not published yet ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-midi/README.md)).
 - `crates/chiff-json`: the JSON requests and error codes that the
   interfaces to other languages share, never published
   ([README](crates/chiff-json/README.md)).

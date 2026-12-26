@@ -1,14 +1,13 @@
 # Changelog
 
 What someone calling chiff meets differently, one section per version of
-`chiff`, `chiff-organ` and `chiff-midi`, which are released together.
+`chiff` and `chiff-organ`, which are released together.
 
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being
 planned and mixed by the caller, every note has a release after its length,
-the new feature `arrange` writes accompaniments, and a new crate,
-`chiff-midi`, reads MIDI files.
+and the new feature `arrange` writes accompaniments.
 
 ### Changes that need yours
 
@@ -57,12 +56,13 @@ noise, and another person for the voice.
 - `improvise::expression` and `improvise::rubato` shape a track as a player
   would; `split_hands` guesses a pianist's hands; `play_ornaments` plays
   trills, mordents, turns, cuts, strikes and rolls.
-- `chiff::arrange`, with the new feature `arrange`: `left_hand` and `right_hand` write an
-  accompaniment for a melody, in a given key and chords or guessed ones,
-  `ornaments` chooses where to ornament it, and `chords` and `downbeat` find
-  the chords and the first bar line of a tune.
-- `chiff-midi`, a new crate: `read` gives a MIDI file's parts, bars and metres,
-  and each part as a track.
+- `Timeline::stereo` mixes in stereo, and `Part::pan` places a part in it. Mono
+  stays the default.
+- `chiff::arrange`, with the new feature `arrange`: `left_hand` and
+  `right_hand` write an accompaniment for a melody, in a key and chords given
+  or found by `guess_key` and `harmonize`. `ornaments` chooses where to
+  ornament it, and `chords` and `downbeat` find the chords and the first bar
+  line of a tune read from a score.
 - `Lead::Equal` plays every note of a harmony at its own gain, and
   `improvise::emphasis_for` gives the emphasis that goes with a gain.
 
@@ -82,10 +82,13 @@ also runs on the web, once `loadChiff` has loaded chiff as WebAssembly.
 - In a request a guitar takes `"kind"`, not `"strings"`, and a track's
   `"note_end"` is `"release"` by default.
 - The error codes 28, 29 and 31 are gone and not used again; the others keep
-  their numbers. New are 34, for a tune that chords cannot be found for, and
-  35, for a MIDI file that cannot be read.
-- New: `chiff_rubato_…`, `chiff_arrange_…`, `chiff_midi_…`, and a timeline's `sharing`,
-  `render_next`, `ready`, `estimate`, `measure`, `held` and `peak`.
+  their numbers. New are 34 for a tune, 35 for a MIDI file, 36 for a hand that
+  cannot be written, 37 for a pan and 38 for a stereo setting.
+- `chiff_timeline_add_audio` takes a `pan` after `gain_db`: pass 0.0 for the
+  middle.
+- New: `chiff_rubato_…`, `chiff_arrange_…`, `chiff_midi_…` for MIDI files,
+  `chiff_mixer_channels`, and a timeline's `stereo`, `sharing`, `render_next`,
+  `ready`, `estimate`, `measure`, `held` and `peak`.
 
 ### JavaScript
 
