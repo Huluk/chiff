@@ -10,10 +10,10 @@ keywords = ["music", "harmony", "accompaniment", "chords", "score"]
 categories = ["multimedia::audio"]
 
 [dependencies]
-chiff = { path = "../chiff", version = "0.1.0" }
+chiff = { path = "../chiff", version = "0.2.0" }
 
 [dev-dependencies]
-chiff = { path = "../chiff", version = "0.1.0", features = ["testing"] }
+chiff = { path = "../chiff", version = "0.2.0", features = ["testing"] }
 # For the examples' organ alone; without a version it is left out of the
 # published crate.
 chiff-organ = { path = "../chiff-organ" }

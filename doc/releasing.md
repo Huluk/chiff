@@ -14,12 +14,14 @@ deleted at will, and its number is never free again.
    `=` requirement in `crates/chiff-organ/Cargo.toml` and the requirements
    in the `Cargo.toml` of `crates/chiff-score`, `crates/chiff-json`,
    `crates/chiff-c` and `crates/chiff-wasm`, and the version in
-   `js/package.json`; `cargo check --workspace` updates
-   `Cargo.lock`. While versions are 0.x, a change that breaks callers
+   `js/package.json` and `js/package-lock.json`; `cargo check --workspace`
+   updates `Cargo.lock`. While versions are 0.x, a change that breaks callers
    raises the minor number, any other the patch number.
-2. Run the [checks](testing.md#checks) and
+2. Say in [CHANGELOG.md](../CHANGELOG.md) what a caller meets differently
+   since the last version.
+3. Run the [checks](testing.md#checks) and
    `cargo run -p chiff-tune --release -- verify`.
-3. Merge it.
+4. Merge it.
 
 ## Upload
 
@@ -53,7 +55,7 @@ On a clean checkout of the merged `main`:
 4. Tag the commit that was uploaded:
 
    ```sh
-   version=0.1.0
+   version=0.2.0
    git tag -a "v$version" -m "chiff, chiff-organ and chiff-score $version"
    git push origin "v$version"
    ```

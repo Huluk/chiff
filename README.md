@@ -11,7 +11,8 @@ The models come from the Dart synthesis of the Tontreffer app; version
 
 ## Status
 
-Early: versions are 0.x, and a minor one (0.2) may break the interface.
+Early: versions are 0.x, and a minor one (0.3) may break the interface
+([changelog][changelog]).
 The plain tone, the piano, the harp, the flute, the clarinet, the
 guitar, the harpsichord and, with the optional package `chiff-organ`,
 the organ render, as do the hits of the claves and the metronome. The
@@ -113,6 +114,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [errors]: https://github.com/Huluk/chiff/blob/main/doc/errors.md
 [testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
 [tried]: https://github.com/Huluk/chiff/blob/main/doc/tried.md
+[changelog]: https://github.com/Huluk/chiff/blob/main/CHANGELOG.md
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md

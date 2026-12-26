@@ -13,8 +13,8 @@ categories = ["multimedia::audio"]
 [dependencies]
 # Exact: the data types are chiff's, hidden and outside semver
 # (`chiff::organ_data`), so every release of chiff needs one of this crate.
-chiff = { path = "../chiff", version = "=0.1.0" }
+chiff = { path = "../chiff", version = "=0.2.0" }
 
 [dev-dependencies]
-chiff = { path = "../chiff", version = "=0.1.0", features = ["testing"] }
+chiff = { path = "../chiff", version = "=0.2.0", features = ["testing"] }
 hound = "3.5.1"
