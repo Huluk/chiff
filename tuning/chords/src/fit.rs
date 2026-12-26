@@ -17,6 +17,8 @@ pub const KINDS: [&str; 4] = ["lieder", "folk", "popular", "hymn"];
 pub struct Prior {
     /// How much a song of each kind counts.
     pub weights: Vec<(String, f64)>,
+    /// How much a song from PDMX counts, times the weight of its kind.
+    pub pdmx: f64,
     pub notes: f64,
     pub steps: f64,
     pub chords: f64,
@@ -27,7 +29,8 @@ impl Prior {
     /// How much `song` counts in the fit.
     pub fn weight(&self, song: &Song) -> f64 {
         let of_kind = self.weights.iter().find(|(kind, _)| *kind == song.kind);
-        of_kind.map_or(0.0, |(_, weight)| *weight)
+        let of_source = if song.is_pdmx { self.pdmx } else { 1.0 };
+        of_kind.map_or(0.0, |(_, weight)| *weight) * of_source
     }
 
     pub fn of(inputs: &Inputs) -> Result<Prior> {
@@ -35,6 +38,7 @@ impl Prior {
         let weight = |kind: &&str| Ok((kind.to_string(), limit(kind)?));
         Ok(Prior {
             weights: KINDS.iter().map(weight).collect::<Result<_>>()?,
+            pdmx: limit("pdmx")?,
             notes: limit("notes")?,
             steps: limit("steps")?,
             chords: limit("chords")?,
@@ -140,7 +144,8 @@ fn each<'a>(tables: &'a mut Tables, mut take: impl FnMut(Arguments, &'a mut f64)
 /// The tables fitted to `songs`, rounded to hundredths.
 pub fn fit(songs: &[&Song], prior: &Prior) -> Tables {
     let mut tables = empty();
-    let fitted = songs.iter().copied().filter(|song| song.is_fitted());
+    let counts = |song: &&Song| song.is_fitted() && prior.weight(song) > 0.0;
+    let fitted = songs.iter().copied().filter(counts);
     let songs = &fitted.collect::<Vec<&Song>>()[..];
     let held = numbers(&mut tables)
         .into_iter()

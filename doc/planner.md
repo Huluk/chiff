@@ -648,11 +648,11 @@ takes, for both hands and in all four modes.
 or half of one within the first bar that puts long notes and the ends of phrases
 on the strongest places, 0 if none is better than the start.
 
-The tables are fitted to 542 songs of the OpenScore Lieder Corpus and 348 folk
-tunes, older popular songs and hymns with chord symbols (all CC0; see
+The tables are fitted to 542 songs of the OpenScore Lieder Corpus and 206 folk
+tunes and older popular songs with chord symbols (all CC0; see
 [credits](../CREDITS.md)) by [their recipe](../tuning/chords/README.md). In 112
 other folk tunes, given the melody and the key, the chord is the one written in
-71 % of the bars or halves in which something is sung, in 253 Lieder by other
+70 % of the bars or halves in which something is sung, in 253 Lieder by other
 composers in 51 % (always the tonic: 30 %). Much of the rest is taste, as many
 chords go with a melody: 82 % of the time sung in the folk tunes is on a note of
 the chord found, 79 % on one of the chord written.
@@ -681,7 +681,7 @@ instrument, also one that has no left hand.
 
 `guess_key` gives the likeliest key, major or minor, never Dorian or Mixolydian,
 by how long each note of the melody sounds in all and by the last one. It is
-fitted to the same songs, and right in 226 of the 253 other Lieder and 104 of
+fitted to the same songs, and right in 229 of the 253 other Lieder and 104 of
 the 112 other folk tunes, of which 5 are Dorian or Mixolydian; where it is wrong,
 mostly a key with nearly the same notes.
 
