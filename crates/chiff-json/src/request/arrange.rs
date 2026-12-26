@@ -2,11 +2,11 @@
 //! tune to find chords for, read from JSON, in the shape
 //! doc/c-interface.md gives ("The arrangement"), by the rules of the request.
 
-use chiff::{Micros, Track};
-use chiff_arrange::{
+use chiff::arrange::{
     Bars, Chant, Chord, ChordKind, Figure, Harmony, Key, Metre, Mode, Tune, TuneError, TuneNote,
     left_hand, right_hand,
 };
+use chiff::{Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
 use serde::{Deserialize, Serialize};
 
@@ -209,7 +209,7 @@ fn harmony(key: Option<KeyJson>, chords: Option<Vec<(i64, ChordJson)>>) -> Harmo
 impl TuneJson {
     /// Its chords, each with its start in ticks.
     pub(crate) fn chords(self, key: Key) -> Result<Vec<(i64, ChordJson)>, TuneError> {
-        let chords = chiff_arrange::chords(&self.read(), key)?.into_iter();
+        let chords = chiff::arrange::chords(&self.read(), key)?.into_iter();
         Ok(chords.map(|(tick, chord)| (tick, chord.into())).collect())
     }
 
@@ -219,7 +219,7 @@ impl TuneJson {
     }
 
     pub(crate) fn downbeat(self) -> Result<i64, TuneError> {
-        chiff_arrange::downbeat(&self.read())
+        chiff::arrange::downbeat(&self.read())
     }
 
     fn read(self) -> Tune {
@@ -261,7 +261,7 @@ impl From<Chord> for ChordJson {
             ChordKind::Major => ChordKindJson::Major,
             ChordKind::Minor => ChordKindJson::Minor,
             ChordKind::Seventh => ChordKindJson::Seventh,
-            other => unreachable!("chiff-arrange finds no {other:?}"),
+            other => unreachable!("chiff::arrange finds no {other:?}"),
         };
         ChordJson {
             root: chord.root,

@@ -1,9 +1,9 @@
 //! Where the bars and the beats of a piece are.
 
-use chiff::Micros;
+use crate::Micros;
 
-/// The bars of a piece, to make up a [`left_hand`](crate::left_hand()) and
-/// [`ornaments`](crate::ornaments()) in.
+/// The bars of a piece, to make up a [`left_hand`](crate::arrange::left_hand()) and
+/// [`ornaments`](crate::arrange::ornaments()) in.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bars {

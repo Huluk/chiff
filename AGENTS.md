@@ -31,7 +31,7 @@
   `--all-features`, `cargo clippy -p chiff --all-targets -- -D warnings`
   with and without `--features tuning`, `cargo test --workspace
   --all-features` (the organ of `chiff-c` is a feature) and
-  `cargo test -p chiff` (without `tuning`, which the workspace turns on),
+  `cargo test -p chiff` (without its features, which the workspace turns on),
   `cargo deny check licenses` (`deny.toml`, the list above) where
   cargo-deny is installed (`cargo install cargo-deny --locked`; not
   required otherwise);

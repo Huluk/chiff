@@ -1,18 +1,18 @@
 //! Renders melodies plain and with ornaments made up for them, over a left
 //! hand and with an improvised expression, for listening.
 //!
-//! cargo run --release -p chiff-arrange --example ornaments -- DIR
+//! cargo run --release -p chiff --features arrange --example ornaments -- DIR
 //!
 //! Writes MELODY-INSTRUMENT-VERSION.wav (48 kHz, 32-bit float, mono) into
 //! DIR: `plain`, `some` (an amount of 0.5) and `many` (1), and prints the
 //! ornaments. The melodies are in the public domain: The Irish Washerwoman,
 //! Greensleeves, and the Minuet in G by Christian Petzold.
 
+use chiff::arrange::{Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments};
 use chiff::{
     Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
     Style, Timeline, Track, TrackNote, improvise, play_ornaments,
 };
-use chiff_arrange::{Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 

@@ -7,13 +7,13 @@
 
 use std::collections::BTreeSet;
 
-use chiff::improvise::lead_line;
-use chiff::{
-    Event, Hand, HarpKind, Instrument, Micros, Ornament, Pitch, Track, TrackNote, fits_ornament,
-};
+use crate::improvise::melody::lead_line;
+use crate::{Event, Hand, HarpKind, Instrument, Micros, Ornament, Pitch, Track, TrackNote};
 
-use crate::bars::Bars;
-use crate::random::draw;
+use crate::arrange::bars::Bars;
+use crate::plan::ornaments::fits_ornament;
+use crate::plan::rules::{key_of, sound_seed};
+use crate::random::hash;
 
 /// Which ornaments [`ornaments()`] adds, and where.
 #[non_exhaustive]
@@ -44,7 +44,7 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 
 /// Ornaments a player adds unasked to `track`, by the place of their notes in
 /// [`Track::events`], in the order they sound: to play with
-/// [`chiff::play_ornaments`], or to look at or change first, or to print as
+/// [`crate::play_ornaments`], or to look at or change first, or to print as
 /// signs.
 ///
 /// `amount` is how many, from 0, none, to 1, many; more than 1 counts as 1,
@@ -55,7 +55,7 @@ const LONGEST_ROLL: Micros = Micros(1_000_000);
 ///
 /// They go on the melody and, in [`OrnamentStyle::Classical`], fewer on a
 /// left hand of a harmony that has a line of its own, such as
-/// [`Figure::MovingBass`](crate::Figure::MovingBass): one note at a time, often
+/// [`Figure::MovingBass`](crate::arrange::Figure::MovingBass): one note at a time, often
 /// by step. Chords, whole or broken, get none, and neither does a note under
 /// one of the melody that has one.
 ///
@@ -381,26 +381,25 @@ fn folk(place: &Place, length: Micros, amount: f64) -> [(Ornament, f64); 3] {
     ]
 }
 
-/// The written key of `pitch`, whatever its cents.
-pub(crate) fn key_of(pitch: Pitch) -> u8 {
-    match pitch {
-        Pitch::Key(key) | Pitch::Exact { key, .. } => key,
-        other => unreachable!("a pitch without a key: {other:?}"),
-    }
+/// A number from 0 to below 1 that decides on an ornament, the same for the
+/// same seed, start and pitch on every platform.
+fn draw(seed: u64, start: Micros, pitch: Pitch) -> f64 {
+    const STEP: f64 = 1.0 / (1u64 << 53) as f64;
+    (hash(sound_seed(seed, start, &[pitch])) >> 11) as f64 * STEP
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Figure, Harmony};
-    use chiff::improvise::{expression, rubato};
-    use chiff::{
+    use crate::arrange::{Figure, Harmony};
+    use crate::improvise::{expression, rubato};
+    use crate::{
         Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Part, Piano, Session,
         Style, TrackChord, Voice, play_ornaments,
     };
 
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
-        crate::left_hand(track, bars, figure, &Harmony::default())
+        crate::arrange::left_hand(track, bars, figure, &Harmony::default())
     }
 
     /// Notes of `keys` and lengths in eighths of `eighth` µs.
@@ -510,7 +509,7 @@ mod tests {
             Instrument::Organ(Organ::default()),
             Instrument::Flute(Flute::default()),
             Instrument::Clarinet(Clarinet::default()),
-            Instrument::Voice(Voice::new(chiff::Singer::male())),
+            Instrument::Voice(Voice::new(crate::Singer::male())),
         ] {
             for harmony in [false, true] {
                 let kind = instrument.kind();
@@ -535,7 +534,7 @@ mod tests {
                     match part {
                         Ok(part) => assert!(part.samples() > 48_000 * 10),
                         // Its data is not here.
-                        Err(chiff::Error::MissingData(_)) => {}
+                        Err(crate::Error::MissingData(_)) => {}
                         Err(error) => panic!("{kind:?} {style:?}: {error}"),
                     }
                 }
@@ -652,5 +651,15 @@ mod tests {
                 assert!(0 < lower && lower < upper, "{lower} {upper}");
             }
         }
+    }
+
+    #[test]
+    fn draws_evenly() {
+        let draws: Vec<f64> = (0..100_000)
+            .map(|i| draw(i % 7, Micros(i as i64 * 1000), Pitch::Key((i % 128) as u8)))
+            .collect();
+        assert!(draws.iter().all(|x| (0.0..1.0).contains(x)));
+        let mean = draws.iter().sum::<f64>() / 1e5;
+        assert!((mean - 0.5).abs() < 0.005, "{mean}");
     }
 }

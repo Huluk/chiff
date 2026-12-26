@@ -2,10 +2,10 @@
 
 use std::fmt;
 
-use crate::metre::{Grid, Metre};
+use crate::arrange::metre::{Grid, Metre};
 
 /// A tune as a score writes it, one note at a time, for
-/// [`chords()`](crate::chords()) and [`downbeat()`](crate::downbeat()). Its times
+/// [`chords()`](crate::arrange::chords()) and [`downbeat()`](crate::arrange::downbeat()). Its times
 /// are ticks from its start.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub struct Tune {
     pub end: Option<i64>,
     pub metre: Metre,
     /// A bar line: 0, or the first after an upbeat, as
-    /// [`downbeat()`](crate::downbeat()) guesses it.
+    /// [`downbeat()`](crate::arrange::downbeat()) guesses it.
     pub downbeat: i64,
     /// Where the metre changes, in order. Bars as long go on, others start anew
     /// there.
