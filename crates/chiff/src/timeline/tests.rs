@@ -637,3 +637,41 @@ fn measures_how_loud_it_is() {
     assert!(timeline.measure().unwrap().peak <= -1.0);
     assert!(timeline.unlimited().measure().unwrap().peak > -1.0);
 }
+
+/// A repeat added at `held`, its sample turned to µs and rounded up, starts on that sample,
+/// at any rate: the release of the first sounds under it.
+#[test]
+fn tells_where_its_last_note_is_let_go() {
+    for rate in [8_000, 22_050, 44_100, 48_000, 192_000] {
+        let session = Session::new(rate).unwrap();
+        let [track, ..] = tracks();
+        let plan = session.plan(&track).unwrap();
+        let part = Part::track(&session, &track).unwrap();
+        assert_eq!((part.held(), part.samples()), (plan.held(), plan.samples()));
+        assert!(part.held() < part.samples());
+
+        let mut timeline = Timeline::new(rate).unwrap();
+        assert_eq!(timeline.held(), 0);
+        let at = Micros(123_457);
+        timeline.add(part.clone().at(at)).unwrap();
+        let held = timeline.sample_at(at) + part.held();
+        assert_eq!(timeline.held(), held);
+
+        let again = Micros((held * 1_000_000).div_ceil(u64::from(rate)) as i64);
+        assert_eq!(timeline.sample_at(again), held);
+        timeline.add(part.clone().at(again)).unwrap();
+        assert_eq!(timeline.held(), held + part.held());
+
+        // Audio counts to its end, nothing of no samples at all.
+        let end = timeline.samples() + 5;
+        let from = Micros(60_000_000);
+        timeline
+            .add(Part::audio(vec![], rate).unwrap().at(from))
+            .unwrap();
+        assert_eq!(timeline.held(), held + part.held());
+        timeline
+            .add(Part::audio(vec![0.1; end as usize], rate).unwrap())
+            .unwrap();
+        assert_eq!(timeline.held(), end);
+    }
+}

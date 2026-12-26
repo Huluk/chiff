@@ -299,6 +299,13 @@ impl Timeline {
         self.0.samples() as f64
     }
 
+    /// Samples from 0 to where the last note is let go, or audio ends if that
+    /// is later: a repeat of the piece starts there.
+    #[wasm_bindgen(getter)]
+    pub fn held(&self) -> f64 {
+        self.0.held() as f64
+    }
+
     /// The sample that something at `at` µs starts on.
     #[wasm_bindgen(js_name = sampleAt)]
     pub fn sample_at(&self, at: f64) -> Result<f64, JsValue> {
