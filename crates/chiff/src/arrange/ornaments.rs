@@ -7,80 +7,18 @@
 
 use std::collections::BTreeSet;
 
-use crate::improvise::melody::lead_line;
-use crate::{Event, Hand, HarpKind, Instrument, Micros, Ornament, Pitch, Track, TrackNote};
-
 use crate::arrange::bars::Bars;
+use crate::arrange::style::OrnamentStyle;
+use crate::improvise::melody::lead_line;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
 use crate::random::hash;
-
-/// Which ornaments [`ornaments()`] adds, and where.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum OrnamentStyle {
-    /// Trills and mordents where composers of the 18th century wrote them:
-    /// trills most on dotted and long notes that step down after.
-    #[default]
-    Classical,
-    /// Cuts, strikes and rolls, as in Irish music: cuts most on beats and
-    /// between notes of one pitch, rolls on notes of a beat or more.
-    Folk,
-}
-
-impl OrnamentStyle {
-    /// The style that suits `instrument`: folk on the folk harp, else
-    /// classical.
-    pub fn usual(instrument: &Instrument) -> OrnamentStyle {
-        match instrument {
-            Instrument::Harp(harp) if harp.kind == HarpKind::Folk => OrnamentStyle::Folk,
-            _ => OrnamentStyle::Classical,
-        }
-    }
-}
+use crate::{Event, Hand, Micros, Ornament, Pitch, Track, TrackNote};
 
 /// The longest note that is rolled unasked.
 const LONGEST_ROLL: Micros = Micros(1_000_000);
 
-/// Ornaments a player adds unasked to `track`, by the place of their notes in
-/// [`Track::events`], in the order they sound: to play with
-/// [`crate::play_ornaments`], or to look at or change first, or to print as
-/// signs.
-///
-/// `amount` is how many, from 0, none, to 1, many; more than 1 counts as 1,
-/// less than 0 and NaN as 0. At a half in [`OrnamentStyle::Folk`] a dance tune
-/// has about as many as Irish flute players add, a note in four. `bars` says
-/// where the beats are; a note outside them gets no ornament, nor does one too
-/// short for it, nor one right after another with one.
-///
-/// They go on the melody and, in [`OrnamentStyle::Classical`], fewer on a
-/// left hand of a harmony that has a line of its own, such as
-/// [`Figure::MovingBass`](crate::arrange::Figure::MovingBass): one note at a time, often
-/// by step. Chords, whole or broken, get none, and neither does a note under
-/// one of the melody that has one.
-///
-/// Each is drawn by how well it suits its place, from the track's
-/// [`Track::seed`], the start and the pitch: the same track gives the same
-/// ornaments, another seed others.
-///
-/// None for a track of another style than a melody or a harmony with a lead,
-/// for one whose times the planner refuses, and where the bars are not as
-/// [`Bars`] says. The melody of a harmony is its lead; its chord events
-/// get none.
-pub fn ornaments(
-    track: &Track,
-    bars: &Bars,
-    style: OrnamentStyle,
-    amount: f64,
-) -> Vec<(usize, Ornament)> {
-    if amount > 0.0 && bars.are_valid() {
-        chosen(track, bars, style, amount.min(1.0)).unwrap_or_default()
-    } else {
-        Vec::new()
-    }
-}
-
-fn chosen(
+pub(super) fn chosen(
     track: &Track,
     bars: &Bars,
     style: OrnamentStyle,
@@ -392,11 +330,13 @@ fn draw(seed: u64, start: Micros, pitch: Pitch) -> f64 {
 mod tests {
     use super::*;
     use crate::arrange::Figure;
+    use crate::arrange::ornaments;
     use crate::improvise::{expression, rubato};
     use crate::{
         Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Part, Piano, Session,
         Style, TrackChord, Voice, play_ornaments,
     };
+    use crate::{HarpKind, Instrument};
 
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
         let key = crate::arrange::guess_key(&track, bars).unwrap();

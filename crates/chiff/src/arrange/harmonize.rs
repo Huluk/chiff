@@ -3,34 +3,17 @@
 
 use std::collections::BTreeMap;
 
+use crate::arrange::bars::Bars;
+use crate::arrange::chain::Tables;
+use crate::arrange::chords::chords_by;
+use crate::arrange::error::HandError;
+use crate::arrange::hands::strikes;
+use crate::arrange::harmony::{Harmony, Key};
+use crate::arrange::tune::{Metre, Tune, TuneNote};
 use crate::improvise::melody::lead_line;
 use crate::{Lead, Micros, Style, Track};
 
-use crate::arrange::bars::Bars;
-use crate::arrange::chain::Tables;
-use crate::arrange::chord_tables::TABLES;
-use crate::arrange::chords::chords_by;
-use crate::arrange::hands::{HandError, strikes};
-use crate::arrange::harmony::{Harmony, Key};
-use crate::arrange::metre::Metre;
-use crate::arrange::tune::{Tune, TuneNote};
-
-/// Chords to accompany the melody of `track` in `key`, as
-/// [`chords()`](crate::arrange::chords()) finds them, for [`left_hand()`](crate::arrange::left_hand()) and
-/// [`right_hand()`](crate::arrange::right_hand()): the same for both.
-///
-/// The melody is the track's lead, the highest notes where it has none, each
-/// until the next; notes before and after `bars` are left out. It may be for
-/// any instrument. A track has no phrases, no changes of metre and no chant:
-/// where the score is known, [`chords()`](crate::arrange::chords()) reads more from it.
-///
-/// One key is taken for the whole track. The same track, bars and key give the
-/// same chords; a track without notes has none.
-pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError> {
-    harmonize_by(&TABLES, track, bars, key)
-}
-
-/// [`harmonize()`] by `tables`.
+/// [`harmonize()`](crate::arrange::harmonize()) by `tables`.
 pub fn harmonize_by(
     tables: &Tables,
     track: &Track,
@@ -158,6 +141,7 @@ impl Score<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrange::harmonize;
     use crate::arrange::testing::{bars, melody, on, twinkle};
     use crate::arrange::{Chord, ChordKind, Mode};
     use crate::{Event, Flute, Hand, Instrument, Pitch, TrackChord, TrackHit, TrackNote};

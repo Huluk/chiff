@@ -67,8 +67,9 @@ feature `tuning`: off by default, unstable and outside semver.
   in `mod.rs`; the mix formula (`mix.rs`); how loud a plan is
   (`loudness.rs`).
 - `improvise/`: what a player adds to how a track is played, before it is
-  planned: an expression (`expression.rs`) and a rubato shared by several
-  tracks (`rubato.rs`); what they share, the melody of a track
+  planned. `mod.rs` is its whole interface, with the documentation; the rest
+  does the work: an expression (`expression.rs`), a rubato shared by several
+  tracks (`rubato.rs`), and what they share, the melody of a track
   (`melody.rs`).
 - `timeline/`: `Timeline` (`mod.rs`), `Part` (`part.rs`), `Mixer`
   (`mixer.rs`), the peak limit (`limiter.rs`), the sounds rendered on
@@ -94,21 +95,28 @@ feature `tuning`: off by default, unstable and outside semver.
 
 ### `chiff::arrange`
 
-`crates/chiff/src/arrange/`, with the feature `arrange`:
+`crates/chiff/src/arrange/`, with the feature `arrange`. The interface, with its
+documentation, is in these files:
 
+- `mod.rs`: every function a caller has, each handed on to the file that does it.
 - `harmony.rs`: keys and chords: `Key`, `Mode`, `Chord`, `ChordKind`,
   `Harmony`, which both hands play and neither looks for.
+- `style.rs`: what a caller chooses from: `Figure`, `OrnamentStyle`.
+- `bars.rs`: the bars a track is written in; `tune.rs`: a tune as its score has
+  it, and `Metre`.
+- `error.rs`: `HandError` and `TuneError`.
+
+These do the work, and export nothing:
+
 - `harmonize.rs`: chords for a track: its melody and bars read as a `Tune`, for
   `chords.rs`; `guess_key.rs`: its key, where not known.
 - `left_hand.rs`: a left hand under a melody, the figures that play the chords;
   `voices.rs`: a hymn's lower voices; `bass.rs`: a bass that moves.
 - `right_hand.rs`: notes under the melody, in the hand that plays it.
-- `hands.rs`: what both share: the notes of a track, the chord of each beat, and
-  `HandError`.
+- `hands.rs`: what both share: the notes of a track and the chord of each beat.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played
   is the planner's (`plan/ornaments.rs`).
-- `bars.rs`: the bars they write in.
-- `tune.rs`: a tune as its score has it; `metre.rs`: its bars in ticks, and how
+- `check.rs`: whether a tune can be read; `metre.rs`: its bars in ticks, and how
   strong each place in them is; `chords.rs`: chords for it in a key given;
   `downbeat.rs`: its first bar line.
 - `places.rs`: the bars and halves of a tune that get a chord, and what is sung

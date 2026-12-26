@@ -6,14 +6,14 @@
 //! the singer's melody: 20 783 notes in 675 songs. A third of them stand
 //! alone, four in ten have one note under them and the others two or more.
 
-use crate::improvise::melody::lead_line;
-use crate::{Event, Hand, InstrumentKind, Lead, Pitch, Style, Track, TrackNote};
-
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::in_chord;
-use crate::arrange::hands::{HandError, harmonized, upper_strikes};
+use crate::arrange::error::HandError;
+use crate::arrange::hands::{harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
+use crate::improvise::melody::lead_line;
 use crate::plan::rules::key_of;
+use crate::{Event, Hand, InstrumentKind, Lead, Pitch, Style, Track, TrackNote};
 
 /// The most notes added under one of the melody.
 const MOST: usize = 2;
@@ -99,27 +99,8 @@ struct Sung<'a> {
     follows: bool,
 }
 
-/// `track` with notes made up under its melody, in the hand that plays it,
-/// for a piano: to call before [`crate::arrange::left_hand()`], which stays below them.
-///
-/// The key and the chords are those of `harmony`, best the same for both hands;
-/// [`harmonize()`](crate::arrange::harmonize()) finds the chords where they are not
-/// known. Before the first of them nothing is added.
-///
-/// `amount` is how many, from 0, none, to 1, two under nearly every note; more
-/// than 1 counts as 1, less than 0 and NaN as 0. At a half there are about as
-/// many as in the songs of 19th-century composers: more on beats and long
-/// notes, fewer on quick ones, and the same number for a while.
-///
-/// The notes last as long as the melody's and lie at most an octave under it.
-/// They are added after the events of the track; a [`Style::Melody`] becomes a
-/// [`Style::Harmony`] led by its highest notes. The same track and bars give
-/// the same notes.
-///
-/// It is refused on another instrument, in another style or without a lead,
-/// where a note is already of the lower hand, where the planner refuses its
-/// times, and for the bars as in [`crate::arrange::left_hand()`].
-pub fn right_hand(
+/// `track` with the notes of [`right_hand()`](crate::arrange::right_hand()).
+pub(super) fn add(
     mut track: Track,
     bars: &Bars,
     amount: f64,
@@ -371,6 +352,7 @@ fn likeliest<T: Clone>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrange::right_hand;
     use crate::arrange::{Chord, ChordKind, Figure, Mode, harmonize, left_hand};
     use crate::improvise::expression;
     use crate::{Harp, Instrument, Micros, Part, Piano, Session};

@@ -13,13 +13,13 @@
 // Clone, Copy, PartialEq, Eq, PartialOrd, Ord and Hash; and what is outside
 // semver (the features `tuning` and `testing`, hidden items).
 
-// improvise/expression.rs
-
-pub fn emphasis_for(gain_db: f64) -> f64;
+// improvise/mod.rs
 
 pub fn expression(track: Track, strength: f64) -> Track;
 
-// improvise/rubato.rs
+pub fn emphasis_for(gain_db: f64) -> f64;
+
+pub fn rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato;
 
 #[derive(Default)]
 pub struct Rubato {
@@ -41,5 +41,3 @@ impl RubatoStyle {
     pub fn melody_lead(self, melody_lead: Micros) -> RubatoStyle;
 }
 impl From<f64> for RubatoStyle;
-
-pub fn rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato;

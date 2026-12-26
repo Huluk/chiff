@@ -1,7 +1,8 @@
 //! Where the first bar line of a tune is, by how its notes lie in the bars.
 
+use crate::arrange::error::TuneError;
 use crate::arrange::metre::lasting;
-use crate::arrange::tune::{Tune, TuneError};
+use crate::arrange::tune::Tune;
 
 /// What a bar line at the end of a phrase counts, and one at the end of the
 /// tune besides; and how much the place in the bar of the last note.
@@ -9,14 +10,8 @@ const ENDS_PHRASE: f64 = 1.2;
 const ENDS_TUNE: f64 = 2.0;
 const LAST_NOTE: f64 = 1.5;
 
-/// The first bar line of `tune`: 0, or where an upbeat before it ends. For
-/// [`Tune::downbeat`], which is not read here.
-///
-/// It is a beat or half of one within the first bar, that which puts long notes
-/// and the ends of phrases on the strongest places; 0 if no other is better.
-/// Without notes and in chant it is 0. A tune that is not as [`Tune`] says is
-/// refused.
-pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
+/// [`downbeat()`](crate::arrange::downbeat()).
+pub(super) fn first_bar_line(tune: &Tune) -> Result<i64, TuneError> {
     tune.check()?;
     let Some(last) = tune.notes.last().filter(|_| tune.chant.is_none()) else {
         return Ok(0);
@@ -65,8 +60,8 @@ fn score(tune: &Tune, downbeat: i64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::metre::Metre;
-    use crate::arrange::tune::{Chant, TuneNote};
+    use crate::arrange::downbeat;
+    use crate::arrange::tune::{Chant, Metre, TuneNote};
 
     const Q: i64 = 480;
 

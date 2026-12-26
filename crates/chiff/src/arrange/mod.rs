@@ -49,15 +49,21 @@
 //! The same track gives the same notes every time. See `doc/planner.md`.
 
 mod bars;
+mod error;
+mod harmony;
+mod style;
+mod tune;
+
+// What does the work, private to this module.
 mod bass;
 mod chain;
+mod check;
 mod chord_tables;
 mod chords;
 mod downbeat;
 mod guess_key;
 mod hands;
 mod harmonize;
-mod harmony;
 mod left_hand;
 mod metre;
 mod ornaments;
@@ -65,21 +71,172 @@ mod places;
 mod right_hand;
 #[cfg(test)]
 mod testing;
-mod tune;
 #[cfg(feature = "tuning")]
 #[doc(hidden)]
 pub mod tuning;
 mod voices;
 
 pub use bars::Bars;
-pub use chords::chords;
-pub use downbeat::downbeat;
-pub use guess_key::guess_key;
-pub use hands::HandError;
-pub use harmonize::harmonize;
+pub use error::{HandError, TuneError};
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
-pub use left_hand::{Figure, left_hand};
-pub use metre::Metre;
-pub use ornaments::{OrnamentStyle, ornaments};
-pub use right_hand::right_hand;
-pub use tune::{Chant, Tune, TuneError, TuneNote};
+pub use style::{Figure, OrnamentStyle};
+pub use tune::{Chant, Metre, Tune, TuneNote};
+
+use crate::{Ornament, Track};
+use chord_tables::TABLES;
+
+/// `track` with a left hand made up under its melody, for a piano, a
+/// harpsichord, an organ or a harp: to call before
+/// [`crate::improvise::expression()`] and [`crate::Part::track`].
+///
+/// It plays the chords of `harmony`, which [`harmonize()`] finds where they are
+/// not known; the key is read by [`Figure::MovingBass`] alone. A chord changes
+/// on a beat, and each beat has the one that sounds longest in it, the earlier
+/// of equals; one that ends before the first of them has no notes. The notes of
+/// `figure` are added after the events of the track, of
+/// [`Hand::Lower`](crate::Hand::Lower), without a weight, at 0 dB but for a
+/// hymn's, each below the melody that sounds with it. They start with the bar
+/// the melody starts in (after an upbeat of less than half a bar, with the
+/// next) and end with the melody. A [`Style::Melody`](crate::Style::Melody)
+/// becomes a [`Style::Harmony`](crate::Style::Harmony) led by its highest
+/// notes; the events there stay as they are. The same track, bars and harmony
+/// give the same left hand. A harp and a harpsichord roll their chords, from
+/// the lowest note on.
+///
+/// Without a note or a chord in the bars the track comes back as it is. It is
+/// refused on another instrument, in another style, where a note is already of
+/// the lower hand, where the planner refuses its times, and where the bars are
+/// not as [`Bars`] says.
+pub fn left_hand(
+    track: Track,
+    bars: &Bars,
+    figure: Figure,
+    harmony: &Harmony,
+) -> Result<Track, HandError> {
+    left_hand::add(track, bars, figure, harmony)
+}
+
+/// `track` with notes made up under its melody, in the hand that plays it,
+/// for a piano: to call before [`left_hand()`], which stays below them.
+///
+/// The key and the chords are those of `harmony`, best the same for both hands;
+/// [`harmonize()`] finds the chords where they are not
+/// known. Before the first of them nothing is added.
+///
+/// `amount` is how many, from 0, none, to 1, two under nearly every note; more
+/// than 1 counts as 1, less than 0 and NaN as 0. At a half there are about as
+/// many as in the songs of 19th-century composers: more on beats and long
+/// notes, fewer on quick ones, and the same number for a while.
+///
+/// The notes last as long as the melody's and lie at most an octave under it.
+/// They are added after the events of the track; a
+/// [`Style::Melody`](crate::Style::Melody) becomes a
+/// [`Style::Harmony`](crate::Style::Harmony) led by its highest notes. The same
+/// track and bars give the same notes.
+///
+/// It is refused on another instrument, in another style or without a lead,
+/// where a note is already of the lower hand, where the planner refuses its
+/// times, and for the bars as in [`left_hand()`].
+pub fn right_hand(
+    track: Track,
+    bars: &Bars,
+    amount: f64,
+    harmony: &Harmony,
+) -> Result<Track, HandError> {
+    right_hand::add(track, bars, amount, harmony)
+}
+
+/// Ornaments a player adds unasked to `track`, by the place of their notes in
+/// [`Track::events`], in the order they sound: to play with
+/// [`crate::play_ornaments`], or to look at or change first, or to print as
+/// signs.
+///
+/// `amount` is how many, from 0, none, to 1, many; more than 1 counts as 1,
+/// less than 0 and NaN as 0. At a half in [`OrnamentStyle::Folk`] a dance tune
+/// has about as many as Irish flute players add, a note in four. `bars` says
+/// where the beats are; a note outside them gets no ornament, nor does one too
+/// short for it, nor one right after another with one.
+///
+/// They go on the melody and, in [`OrnamentStyle::Classical`], fewer on a
+/// left hand of a harmony that has a line of its own, such as
+/// [`Figure::MovingBass`]: one note at a time, often
+/// by step. Chords, whole or broken, get none, and neither does a note under
+/// one of the melody that has one.
+///
+/// Each is drawn by how well it suits its place, from the track's
+/// [`Track::seed`], the start and the pitch: the same track gives the same
+/// ornaments, another seed others.
+///
+/// None for a track of another style than a melody or a harmony with a lead,
+/// for one whose times the planner refuses, and where the bars are not as
+/// [`Bars`] says. The melody of a harmony is its lead; its chord events
+/// get none.
+pub fn ornaments(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+) -> Vec<(usize, Ornament)> {
+    if amount > 0.0 && bars.are_valid() {
+        ornaments::chosen(track, bars, style, amount.min(1.0)).unwrap_or_default()
+    } else {
+        Vec::new()
+    }
+}
+
+/// Chords to accompany the melody of `track` in `key`, as
+/// [`chords()`] finds them, for [`left_hand()`] and
+/// [`right_hand()`]: the same for both.
+///
+/// The melody is the track's lead, the highest notes where it has none, each
+/// until the next; notes before and after `bars` are left out. It may be for
+/// any instrument. A track has no phrases, no changes of metre and no chant:
+/// where the score is known, [`chords()`] reads more from it.
+///
+/// One key is taken for the whole track. The same track, bars and key give the
+/// same chords; a track without notes has none.
+pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError> {
+    harmonize::harmonize_by(&TABLES, track, bars, key)
+}
+
+/// The likeliest key of the melody of `track` in `bars`, major or minor, for
+/// [`harmonize()`] where the caller does not know it, which
+/// reads the melody in the same way.
+///
+/// It is one for the whole track. Dorian and Mixolydian are never guessed: a
+/// tune in them gets a major or minor key. The same track and bars give the
+/// same key.
+pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError> {
+    guess_key::guess_key_by(&TABLES, track, bars)
+}
+
+/// Chords to accompany `tune` in `key`, each from its tick until the next
+/// one's: what a [`Harmony`] takes, once its ticks are times.
+/// For a track [`harmonize()`] does both.
+///
+/// Each bar has one chord, or one for each half in 4/4, 2/2, 6/8 and the like; one
+/// that goes on is not repeated. An upbeat of at most half a bar has none. In major
+/// and minor the chords are major and minor triads, few of them outside the key,
+/// some diminished ones, and dominants with a seventh where it is sung; in Dorian
+/// and Mixolydian six triads of the mode. Phrases are not looked at but in chant.
+///
+/// A [`Chant`] has few chords, after the accompaniments of the Solesmes
+/// tradition: they change where a neume starts, rather at the start of a phrase,
+/// and the other notes pass. In minor it has none of the raised seventh.
+///
+/// The same tune and key give the same chords; a tune without notes has none. One
+/// that is not as [`Tune`] says is refused.
+pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
+    chords::chords_by(&TABLES, tune, key)
+}
+
+/// The first bar line of `tune`: 0, or where an upbeat before it ends. For
+/// [`Tune::downbeat`], which is not read here.
+///
+/// It is a beat or half of one within the first bar, that which puts long notes
+/// and the ends of phrases on the strongest places; 0 if no other is better.
+/// Without notes and in chant it is 0. A tune that is not as [`Tune`] says is
+/// refused.
+pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
+    downbeat::first_bar_line(tune)
+}

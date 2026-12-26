@@ -31,5 +31,157 @@ mod expression;
 pub(crate) mod melody;
 mod rubato;
 
-pub use expression::{emphasis_for, expression};
-pub use rubato::{Rubato, RubatoStyle, rubato};
+use crate::{Micros, Track};
+
+/// `track` with an expression made up from its notes alone, as a player
+/// adds one unasked: to call before [`crate::Part::track`], its result a
+/// track like any other, to look at or change. For a track without
+/// dynamics; on one with them it comes on top.
+///
+/// `strength` is how much of it, from 0, the track as it is, to 1, plain to
+/// hear. At a half, high notes stand out about as much as pianists have them on
+/// a piano and singers in a voice. More than 1 counts as 1, less than 0 and
+/// NaN as 0.
+///
+/// It changes two fields of the notes and chords of a
+/// [`Style::Melody`](crate::Style::Melody) or a
+/// [`Style::Harmony`](crate::Style::Harmony), and nothing else:
+///
+/// - `gain_db`: phrases, found from rests, long notes and leaps, and their
+///   parts grow to a peak and fall away; the higher a note of the melody,
+///   the louder it is; the lower hand swells with it and stays under it.
+///   How much depends on the instrument: a singer's high notes are much
+///   louder, a flutist's and a clarinettist's less so, a guitar's and a
+///   harp's no louder, and the phrases of these five start level and only
+///   fall away.
+///   Of the planner's accents by weight little is left: pianists hardly
+///   have them. By −18 to 16 dB, on top of the event's own gain, at most
+///   48 dB in all.
+/// - `emphasis`, only on an instrument that has one
+///   ([`Capability::Emphasis`](crate::Capability::Emphasis)): it follows that gain but for the
+///   accents, on top of the event's own, in steps of 0.25.
+///
+/// The same track gives the same result; its [`Track::seed`] varies the
+/// levels a little. Applied twice, it is added twice. Tracks of other
+/// styles come back as they are, as do those of an organ or a harpsichord,
+/// whose keys sound as loud however they are struck, and those with a start,
+/// a length or a tempo factor the planner refuses; other fields it refuses
+/// are left for it to refuse. The timing, for these two as well, is
+/// [`rubato()`]'s. See `doc/planner.md`.
+pub fn expression(track: Track, strength: f64) -> Track {
+    if strength > 0.0 {
+        expression::express(&track, strength.min(1.0)).unwrap_or(track)
+    } else {
+        track
+    }
+}
+
+/// The emphasis of a note played `gain_db` louder than mezzo-forte, from -1
+/// to 1 in steps of 0.25: what [`expression()`] gives a note it plays so. For a
+/// caller that knows how strongly notes were played, from MIDI, say.
+pub fn emphasis_for(gain_db: f64) -> f64 {
+    expression::emphasis(gain_db, 0.0)
+}
+
+/// A rubato made up from the notes of `track` alone, as a player adds one
+/// unasked; [`Rubato::apply`] plays a track in it, this one and every other
+/// that shares its beat.
+///
+/// `style` is a strength from 0 to 1, or a [`RubatoStyle`] with more to
+/// choose. The strength is apart from that of
+/// [`expression()`], which changes how loud and how strongly
+/// notes are played: either goes without the other. For both, take the
+/// expression first; it reads phrases by their written times.
+///
+/// The note before the melody arrives on a longer one is held back, most on a
+/// downbeat ([`crate::TrackNote::weight`], 1) and after a long run; a phrase
+/// slows down towards its end, and the first one starts slowly. In between it
+/// is made up for: every phrase starts at its written time, the last one ends
+/// later, with a slow ending. Without weights every arrival counts alike.
+/// Where notes are struck together, that of the melody comes a little early.
+///
+/// The same track gives the same result; its [`Track::seed`] varies the
+/// arrivals. A track that is no [`Style::Melody`](crate::Style::Melody) or
+/// [`Style::Harmony`](crate::Style::Harmony), or has a start, a length or a
+/// tempo factor the planner refuses, gives none.
+pub fn rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato {
+    rubato::made_up(track, style.into())
+}
+
+/// Where time is stretched and where it is made up for: a map from written
+/// times to played ones, by [`rubato()`]. The default leaves every
+/// time as it is.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Rubato {
+    /// Written and played times, both rising; straight lines between them.
+    points: Vec<(Micros, Micros)>,
+    melody_lead: Micros,
+}
+
+impl Rubato {
+    /// When what is written at `time` is played, for all that is not a
+    /// track: a metronome, lyrics, a cursor. Never earlier than what is
+    /// written before it.
+    pub fn at(&self, time: Micros) -> Micros {
+        self.played(time)
+    }
+
+    /// `track` played in it: the starts and ends of its events, its given
+    /// lead, pedal, sections and fade-out. Notes that start together as a
+    /// chord keep their distances, but for the melody's in a harmony with a
+    /// lead, which comes a little earlier ([`RubatoStyle::melody_lead`]). A
+    /// start or a length the planner refuses stays for it to refuse.
+    pub fn apply(&self, track: Track) -> Track {
+        self.play(track)
+    }
+}
+
+/// How [`rubato()`] plays; a strength alone is one, too, with the
+/// rest as [`RubatoStyle::new`] has it.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RubatoStyle {
+    /// From 0, none, to 1, much, as a pianist takes who takes a lot. More
+    /// than 1 counts as 1, less than 0 and NaN as 0.
+    pub strength: f64,
+    /// Whether the end of the track is that of the piece, and slows down.
+    pub slow_ending: bool,
+    /// How much earlier than the notes struck with it a note of the melody
+    /// starts, whatever the strength, from 0 to 30 ms; none: 16 ms times the
+    /// strength.
+    pub melody_lead: Option<Micros>,
+}
+
+impl RubatoStyle {
+    /// Of `strength`, with a slow ending and the melody ahead by it.
+    pub fn new(strength: f64) -> RubatoStyle {
+        RubatoStyle {
+            strength,
+            slow_ending: true,
+            melody_lead: None,
+        }
+    }
+
+    /// Without the slow ending, for a part of a piece or one that is
+    /// repeated: it then ends at its written time.
+    pub fn slow_ending(self, slow_ending: bool) -> RubatoStyle {
+        RubatoStyle {
+            slow_ending,
+            ..self
+        }
+    }
+
+    /// [`RubatoStyle::melody_lead`]; 0 strikes chords together.
+    pub fn melody_lead(self, melody_lead: Micros) -> RubatoStyle {
+        RubatoStyle {
+            melody_lead: Some(melody_lead),
+            ..self
+        }
+    }
+}
+
+impl From<f64> for RubatoStyle {
+    fn from(strength: f64) -> RubatoStyle {
+        RubatoStyle::new(strength)
+    }
+}
