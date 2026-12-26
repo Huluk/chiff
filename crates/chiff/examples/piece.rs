@@ -1,4 +1,4 @@
-//! Plans a short piece, mixes it on a timeline and writes it to a 48 kHz,
+//! Renders a short piece on a timeline and writes it to a 48 kHz,
 //! 32-bit float mono WAV, for listening.
 //!
 //! cargo run --release -p chiff --example piece -- OUT.wav [BPM]
@@ -6,9 +6,6 @@
 //! Four bars at 96 beats a minute unless given: a flute's melody over a
 //! guitar's strums, the claves on two and four, and a shaker made here, to
 //! show a sound from elsewhere.
-
-use std::collections::HashMap;
-use std::sync::Arc;
 
 use chiff::{
     Claves, Event, Flute, Guitar, Instrument, Micros, Part, Pitch, Session, Strength, Style,
@@ -74,18 +71,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
 
     let session = Session::new(RATE)?;
-    let mut renderer = session.renderer();
-    let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
     let mut timeline = Timeline::new(RATE)?;
-    for plan in session.plan_all(&tracks)? {
-        for clip in plan.clips() {
-            let long_enough = |samples: &Arc<[f32]>| samples.len() >= clip.samples();
-            if !kept.get(clip.id()).is_some_and(long_enough) {
-                let samples = renderer.render_clip(clip)?.samples;
-                kept.insert(clip.id().clone(), samples.into());
-            }
-        }
-        timeline.add(Part::plan(plan, |clip| kept.get(clip.id()).cloned())?)?;
+    for track in &tracks {
+        timeline.add(Part::track(&session, track)?)?;
     }
     let shaker = Part::audio(shaker(), RATE)?;
     for eighth in 0..32 {
@@ -93,6 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let gain_db = if eighth % 2 == 0 { -32.0 } else { -26.0 };
         timeline.add(part.gain_db(gain_db))?;
     }
+    while timeline.render_next(0)? {}
 
     let spec = hound::WavSpec {
         channels: 1,
@@ -114,7 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     wav.finalize()?;
     let seconds = timeline.samples() as f64 / f64::from(RATE);
-    eprintln!("{out}: {seconds:.2} s, {} clips rendered", kept.len());
+    eprintln!("{out}: {seconds:.2} s");
     Ok(())
 }
 

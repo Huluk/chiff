@@ -48,21 +48,6 @@ pub struct Samples {
     pub held: usize,
 }
 
-/// How long [`Samples::cut`] fades out.
-const CUT_FADE: Micros = Micros(20_000);
-
-impl Samples {
-    /// The sound without its release: ending where it is let go
-    /// ([`Samples::held`]), faded out over the last 20 ms before (at most
-    /// half of it), for a caller with room for its length alone.
-    pub fn cut(mut self) -> Samples {
-        self.samples.truncate(self.held);
-        let over = samples_for(CUT_FADE, self.sample_rate) as usize;
-        fade_out(&mut self.samples, over);
-        self
-    }
-}
-
 /// The longest a [`Sound::Release`] is on any instrument, and so the
 /// longest a sound or a plan with [`crate::NoteEnd::Release`] sounds past
 /// where its last note is let go.
@@ -1573,8 +1558,8 @@ mod tests {
     }
 
     /// Up to where it is let go a note is the same however long it is held,
-    /// its level too; what follows is its release, which `cut` leaves out.
-    /// A voice sizes its approach to the time held.
+    /// its level too; what follows is its release. A voice sizes its approach
+    /// to the time held.
     #[test]
     fn lets_a_note_go_after_its_length() {
         let mut renderer = Renderer::new(48_000).unwrap();
@@ -1605,10 +1590,6 @@ mod tests {
                 );
                 let past = whole.samples.len() - held;
                 assert!((1..=96_000).contains(&past), "{kind:?} {past}");
-                let cut = whole.clone().cut();
-                assert_eq!((cut.samples.len(), cut.held), (held, held));
-                assert!(cut.samples[..held - 960] == whole.samples[..held - 960]);
-                assert!(cut.samples[held - 1].abs() < 1e-3);
             }
         }
     }

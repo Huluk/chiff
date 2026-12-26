@@ -125,10 +125,8 @@ One rule holds for every instrument that holds a note:
   key or string struck again, or the next note of one player's line.
 
 `Samples::held` is the sample where the sound is let go, the length in
-samples; what comes next in time starts there. A caller with room for
-the length alone takes `Samples::cut()`, which drops the release and fades
-out over the last 20 ms before it; what a release sounds like by itself is
-`Sound::Release`. A chord is let go as a whole. In a run a note before a
+samples; what comes next in time starts there. What a release sounds like by
+itself is `Sound::Release`. A chord is let go as a whole. In a run a note before a
 rest and the last one have their release, the others join the next as
 [articulation](articulation.md#steps-of-a-run) says.
 

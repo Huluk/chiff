@@ -9,9 +9,6 @@
 //! melodies are in the public domain: Beethoven's Ode to Joy, in G,
 //! Greensleeves and Brahms's lullaby, written here without any chord.
 
-use std::collections::HashMap;
-use std::sync::Arc;
-
 use chiff::{
     Event, Instrument, Micros, NoteEnd, Part, Piano, Pitch, Session, Style, Timeline, Track,
     TrackNote, improvise,
@@ -93,8 +90,8 @@ fn main() -> Res<()> {
     let dir = std::env::args().nth(1).ok_or("usage: right_hand DIR")?;
     let session = Session::new(RATE)?;
     let given = Harmony::default();
-    let mut renderer = session.renderer();
-    let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
+    // Each version takes the sounds it has in common with the one before.
+    let mut timeline = Timeline::new(RATE)?;
     for melody in melodies() {
         let time = |quarters: f64| Micros::from_secs_f64(quarters * 60.0 / melody.bpm);
         let mut at = 0.0;
@@ -128,16 +125,9 @@ fn main() -> Res<()> {
             let track = left_hand(track, &bars, melody.figure, &given);
             let rubato = improvise::rubato(&track, 0.4);
             let track = rubato.apply(improvise::expression(track, 0.5));
-            let plan = session.plan(&track)?;
-            for clip in plan.clips() {
-                let long_enough = |samples: &Arc<[f32]>| samples.len() >= clip.samples();
-                if !kept.get(clip.id()).is_some_and(long_enough) {
-                    let samples = renderer.render_clip(clip)?.samples;
-                    kept.insert(clip.id().clone(), samples.into());
-                }
-            }
-            let mut timeline = Timeline::new(RATE)?;
-            timeline.add(Part::plan(plan, |clip| kept.get(clip.id()).cloned())?)?;
+            timeline = Timeline::sharing(&timeline);
+            timeline.add(Part::track(&session, &track)?)?;
+            while timeline.render_next(0)? {}
             let mut out = vec![0.0f32; timeline.samples() as usize];
             timeline.mixer().fill(&mut out);
             let spec = hound::WavSpec {

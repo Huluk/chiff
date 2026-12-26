@@ -34,7 +34,7 @@ let count = mixer.fill(&mut block);
 ```
 
 The rustdoc of `Timeline` holds a whole example, run by `cargo test`;
-`crates/chiff/examples/piece.rs` plans a short piece and writes it as a
+`crates/chiff/examples/piece.rs` renders a short piece and writes it as a
 WAV:
 `cargo run --release -p chiff --example piece -- OUT.wav [BPM]`.
 

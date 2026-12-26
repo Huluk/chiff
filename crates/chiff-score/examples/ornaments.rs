@@ -8,9 +8,6 @@
 //! ornaments. The melodies are in the public domain: The Irish Washerwoman,
 //! Greensleeves, and the Minuet in G by Christian Petzold.
 
-use std::collections::HashMap;
-use std::sync::Arc;
-
 use chiff::{
     Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
     Style, Timeline, Track, TrackNote, improvise, play_ornaments,
@@ -96,7 +93,8 @@ fn melodies() -> Vec<Melody> {
 fn main() -> Res<()> {
     let dir = std::env::args().nth(1).ok_or("usage: ornaments DIR")?;
     let session = Session::new(RATE)?;
-    let mut renderer = session.renderer();
+    // Each version takes the sounds it has in common with the one before.
+    let mut timeline = Timeline::new(RATE)?;
     for melody in melodies() {
         let time = |eighths: f64| Micros::from_secs_f64(eighths * 60.0 / melody.speed);
         let mut at = 0.0;
@@ -137,14 +135,10 @@ fn main() -> Res<()> {
             for (version, amount) in [("plain", 0.0), ("some", 0.5), ("many", 1.0)] {
                 let signs = ornaments(&track, &bars, style, amount);
                 println!("{}-{name}-{version}: {signs:?}", melody.name);
-                let plan = session.plan(&play_ornaments(expressed.clone(), &signs, None))?;
-                let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
-                for clip in plan.clips() {
-                    let samples = renderer.render_clip(clip)?.samples;
-                    kept.insert(clip.id().clone(), samples.into());
-                }
-                let mut timeline = Timeline::new(RATE)?;
-                timeline.add(Part::plan(plan, |clip| kept.get(clip.id()).cloned())?)?;
+                let track = play_ornaments(expressed.clone(), &signs, None);
+                timeline = Timeline::sharing(&timeline);
+                timeline.add(Part::track(&session, &track)?)?;
+                while timeline.render_next(0)? {}
                 let mut out = vec![0.0f32; timeline.samples() as usize];
                 timeline.mixer().fill(&mut out);
                 let spec = hound::WavSpec {
