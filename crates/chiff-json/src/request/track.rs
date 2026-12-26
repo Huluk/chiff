@@ -503,19 +503,22 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         None => track,
     };
     let alone = matches!(&json.left_hand, LeftHandJson::Improvised(json) if json.is_alone());
-    // Hands are found among the notes written, before any are added.
+    // Hands and chords are found among the notes written, before any are added.
     let (track, left_hand) = match json.left_hand {
         LeftHandJson::AsWritten => (track, None),
         LeftHandJson::Split => (split_hands(track), None),
-        LeftHandJson::Improvised(json) => (track, Some(json)),
+        LeftHandJson::Improvised(json) => {
+            let hand = json.harmonize(&track).map_err(ReadError::Hand)?;
+            (track, Some(hand))
+        }
     };
     let track = match json.right_hand {
         RightHandJson::AsWritten => track,
-        RightHandJson::Improvised(json) => json.play_with(track),
+        RightHandJson::Improvised(json) => json.play_with(track).map_err(ReadError::Hand)?,
     };
     let track = match left_hand {
         None => track,
-        Some(json) => json.play_under(track),
+        Some(hand) => hand.play_under(track).map_err(ReadError::Hand)?,
     };
     let track = match json.expression {
         ExpressionJson::AsWritten => track,
@@ -635,7 +638,9 @@ impl EventJson {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chiff::arrange::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
+    use chiff::arrange::{
+        Chord, ChordKind, Figure, HandError, Harmony, Key, Mode, harmonize, left_hand, right_hand,
+    };
     use chiff::{
         Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Part, Phone, Piano, PlainTone,
         Singer, Spread, Voice, Vowel,
@@ -686,6 +691,12 @@ mod tests {
         }
     }
 
+    const C: &str = r#""key": {"tonic": 0, "mode": "major"}"#;
+
+    fn found(track: &Track, bars: &Bars) -> Harmony {
+        harmonize(track, bars, Key::new(0, Mode::Major)).unwrap()
+    }
+
     /// The track as [`split_hands`] or [`chiff::arrange::left_hand`] returns it,
     /// before its expression.
     #[test]
@@ -708,12 +719,13 @@ mod tests {
             improvise::expression(split, 0.5)
         );
         let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 3);
-        let under =
-            |bars: &Bars, figure| left_hand(written.clone(), bars, figure, &Harmony::default());
+        let under = |bars: &Bars, figure| {
+            left_hand(written.clone(), bars, figure, &found(&written, bars)).unwrap()
+        };
         let improvised = |more: &str| {
             let bars = r#""bars": [0, 2000000], "beats": 3"#;
             read(&format!(
-                r#", "left_hand": {{"improvised": {{{bars}{more}}}}}"#
+                r#", "left_hand": {{"improvised": {{{bars}, {C}{more}}}}}"#
             ))
         };
         assert_ne!(improvised(""), written);
@@ -746,45 +758,46 @@ mod tests {
         let written = read("");
         assert_eq!(read(r#", "right_hand": "as_written""#), written);
         let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 3);
-        let guessed = Harmony::default();
-        let improvised = |more: &str, others: &str| {
+        let harmony = found(&written, &bars);
+        let improvised_in = |key: &str, more: &str, others: &str| {
             let bars = r#""bars": [0, 2000000], "beats": 3"#;
             read(&format!(
-                r#", "right_hand": {{"improvised": {{{bars}{more}}}}}{others}"#
+                r#", "right_hand": {{"improvised": {{{bars}, {key}{more}}}}}{others}"#
             ))
         };
-        let fuller = right_hand(written.clone(), &bars, 0.5, &guessed);
+        let improvised = |others: &str| improvised_in(C, "", others);
+        let fuller = right_hand(written.clone(), &bars, 0.5, &harmony).unwrap();
         assert_ne!(fuller, written);
-        assert_eq!(improvised("", ""), fuller);
-        let given = Harmony::default()
-            .key(Key::new(9, Mode::Dorian))
-            .chords(vec![(Micros(0), Chord::new(9, ChordKind::Minor))]);
+        assert_eq!(improvised(""), fuller);
+        let chord = Chord::new(9, ChordKind::Minor);
+        let given = Harmony::new(Key::new(9, Mode::Dorian), vec![(Micros(0), chord)]);
         assert_eq!(
-            improvised(
-                r#", "division": 3, "amount": 0.9, "key": {"tonic": 9, "mode": "dorian"},
-                    "chords": [[0, {"root": 9, "kind": "minor"}]]"#,
+            improvised_in(
+                r#""key": {"tonic": 9, "mode": "dorian"}"#,
+                r#", "division": 3, "amount": 0.9, "chords": [[0, {"root": 9, "kind": "minor"}]]"#,
                 ""
             ),
-            right_hand(written.clone(), &bars.clone().division(3), 0.9, &given)
+            right_hand(written.clone(), &bars.clone().division(3), 0.9, &given).unwrap()
         );
-        let both = left_hand(fuller.clone(), &bars, Figure::Broken, &guessed);
+        // The left hand has the chords of the melody alone.
+        let both = left_hand(fuller.clone(), &bars, Figure::Broken, &harmony).unwrap();
         assert_ne!(both, fuller);
         let left = |more: &str| {
             format!(
-                r#", "left_hand": {{"improvised": {{"bars": [0, 2000000], "beats": 3{more}}}}}"#
+                r#", "left_hand": {{"improvised": {{"bars": [0, 2000000], "beats": 3, {C}{more}}}}}"#
             )
         };
-        assert_eq!(improvised("", &left("")), both);
+        assert_eq!(improvised(&left("")), both);
         assert_eq!(
-            improvised("", &left(r#", "alone": true"#)).events,
+            improvised(&left(r#", "alone": true"#)).events,
             both.events[fuller.events.len()..]
         );
         assert_eq!(
-            improvised("", r#", "expression": "improvised""#),
+            improvised(r#", "expression": "improvised""#),
             improvise::expression(fuller.clone(), 0.5)
         );
         // One line needs one hand, also with the notes added.
-        assert_eq!(improvised("", r#", "left_hand": "split""#), fuller);
+        assert_eq!(improvised(r#", "left_hand": "split""#), fuller);
     }
 
     /// The ornaments given or made up, after the expression.
@@ -881,7 +894,7 @@ mod tests {
         let read = |figure: &str| {
             read(&format!(
                 r#"{{"instrument": {{"organ": {{}}}}, "style": "melody",
-                    "left_hand": {{"improvised": {{"bars": [0, 9], "beats": 4{figure}}}}},
+                    "left_hand": {{"improvised": {{"bars": [0, 9], "beats": 4, {C}{figure}}}}},
                     "events": [{{"note": {{"pitch": {{"key": 72}}, "start": 0, "length": 9}}}}]}}"#
             ))
         };
@@ -905,25 +918,44 @@ mod tests {
     }
 
     /// The left hand without the melody, for a track of its own; silence
-    /// where none can be made up.
+    /// without a chord.
     #[test]
     fn plays_a_left_hand_alone() {
-        let read = |beats: u8, alone: &str| {
+        let read = |more: &str| {
             read(&format!(
                 r#"{{"instrument": {{"harp": {{}}}}, "style": "melody", "expression": "improvised",
-                    "left_hand": {{"improvised": {{"bars": [0, 2000000], "beats": {beats}{alone}}}}},
+                    "left_hand": {{"improvised": {{"bars": [0, 2000000], "beats": 4, {C}{more}}}}},
                     "events": [{{"note": {{"pitch": {{"key": 72}}, "start": 0, "length": 2000000}}}}]}}"#
             ))
         };
-        let both = read(4, r#", "alone": false"#);
-        assert_eq!(both, read(4, ""));
-        let alone = read(4, r#", "alone": true"#);
+        let both = read(r#", "alone": false"#);
+        assert_eq!(both, read(""));
+        let alone = read(r#", "alone": true"#);
         assert!(!alone.events.is_empty());
         assert_eq!(alone.events, both.events[1..]);
-        let none = read(0, r#", "alone": true"#);
+        let none = read(r#", "alone": true, "chords": []"#);
         assert_eq!(none.events, []);
         for track in [alone, none] {
             Part::track(&Session::new(48_000).unwrap(), &track).unwrap();
+        }
+    }
+
+    #[test]
+    fn refuses_a_hand_that_cannot_be_written() {
+        let refused = |instrument: &str, hand: &str, bars: &str| {
+            let json = format!(
+                r#"{{"instrument": {{"{instrument}": {{}}}}, "style": "melody", "events": [],
+                    "{hand}": {{"improvised": {{"bars": {bars}, "beats": 4, {C}}}}}}}"#
+            );
+            match parse_track(&json) {
+                Err(ReadError::Hand(failure)) => (failure.hand, failure.error),
+                other => panic!("{json}: {other:?}"),
+            }
+        };
+        for hand in ["left_hand", "right_hand"] {
+            let flute = refused("flute", hand, "[0, 9]");
+            assert_eq!(flute, (hand, HandError::Instrument));
+            assert_eq!(refused("piano", hand, "[]"), (hand, HandError::Bars));
         }
     }
 
@@ -1115,6 +1147,7 @@ mod tests {
             (r#"{"instrument": {"harp": {}}, "style": "melody", "events": [], "left_hand": "improvised"}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "melody", "events": [], "left_hand": {"improvised": {"bars": [0, 1]}}}"#.to_owned(), None),
             (r#"{"instrument": {"harp": {}}, "style": "melody", "events": [], "left_hand": {"improvised": {"bars": [0, 1], "beats": 256}}}"#.to_owned(), None),
+            (r#"{"instrument": {"harp": {}}, "style": "melody", "events": [], "left_hand": {"improvised": {"bars": [0, 1], "beats": 4}}}"#.to_owned(), None),
             (r#"{"instrument": {"piano": {}}, "style": "melody", "events": [], "right_hand": "improvised"}"#.to_owned(), None),
             (r#"{"instrument": {"piano": {}}, "style": "melody", "events": [], "right_hand": {"improvised": {"bars": [0, 1], "beats": 4, "figure": "held"}}}"#.to_owned(), None),
             (track(r#"{"hit": {"start": 0, "length": 1}}"#), None),

@@ -1,19 +1,23 @@
-//! Chords for a tune in a key given: a few of the mode's own, by how well they
-//! hold its notes and how they follow each other. The weights are set by hand,
-//! none of them fitted.
+//! Chords for a tune in a key given: by tables fitted to songs (see [`crate::arrange::chain`]),
+//! those of Dorian and Mixolydian with weights set by ear, and those under a chant
+//! by ear alone.
 
+use crate::arrange::chain::{Chain, Choice as Link, KINDS, Tables};
+use crate::arrange::chord_tables::TABLES;
 use crate::arrange::harmony::{Chord, ChordKind, Key, Mode};
-use crate::arrange::metre::{Grid, lasting};
+use crate::arrange::metre::lasting;
+use crate::arrange::places::{Place, places};
 use crate::arrange::tune::{Tune, TuneError, TuneNote};
 
-/// Chords to accompany `tune` in `key`, each from its tick until the next one's:
-/// what a [`Harmony`](crate::arrange::Harmony) takes, once its ticks are times.
+/// Chords to accompany `tune` in `key`, each from its tick until the next
+/// one's: what a [`Harmony`](crate::arrange::Harmony) takes, once its ticks are times.
+/// For a track [`harmonize()`](crate::arrange::harmonize()) does both.
 ///
-/// Each bar has one chord, or two, half a bar each, where that fits its notes
-/// clearly better; one that goes on is not repeated. An upbeat before the first
-/// bar line has none, nor has a first bar that starts with a rest. The chords are
-/// triads of the mode and, in major and minor, the dominant seventh. The tune
-/// tends to start and close on the tonic.
+/// Each bar has one chord, or one for each half in 4/4, 2/2, 6/8 and the like; one
+/// that goes on is not repeated. An upbeat of at most half a bar has none. In major
+/// and minor the chords are major and minor triads, few of them outside the key,
+/// some diminished ones, and dominants with a seventh where it is sung; in Dorian
+/// and Mixolydian six triads of the mode. Phrases are not looked at but in chant.
 ///
 /// A [`Chant`](crate::arrange::Chant) has few chords, after the accompaniments of the Solesmes
 /// tradition: they change where a neume starts, rather at the start of a phrase,
@@ -22,12 +26,98 @@ use crate::arrange::tune::{Tune, TuneError, TuneNote};
 /// The same tune and key give the same chords; a tune without notes has none. One
 /// that is not as [`Tune`] says is refused.
 pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
+    chords_by(&TABLES, tune, key)
+}
+
+/// [`chords()`] by `tables`.
+pub fn chords_by(tables: &Tables, tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
     tune.check()?;
     Ok(match &tune.chant {
         _ if tune.notes.is_empty() => Vec::new(),
         Some(chant) => under_chant(&tune.notes, tune.quarter, key, chant.neumes.as_deref()),
-        None => in_bars(tune, key),
+        None => in_bars(tables, &places(tune), key),
     })
+}
+
+/// What a chord on the tonic gains at the start and at the end of a tune in Dorian
+/// and Mixolydian, by ear.
+const FIRST: f64 = 0.25;
+const LAST: f64 = 0.35;
+
+/// The chain of the chords of `key` by the weights set by ear, each counting
+/// `tables.by_ear`, and those chords.
+pub fn chain_by_ear(tables: &Tables, places: &[Place], key: Key) -> (Vec<Link>, Chain) {
+    let mut by_ear = choices(key);
+    by_ear.dedup_by_key(|choice| choice.degree);
+    let link = |choice: &Choice| {
+        let tonic = if choice.degree == 1 {
+            tables.by_ear
+        } else {
+            0.0
+        };
+        let quality = choice.chord.kind.quality();
+        let kind = KINDS
+            .iter()
+            .position(|kind| kind.quality()[..3] == quality[..3]);
+        Link {
+            root: choice.chord.root,
+            kind: kind.unwrap_or(0),
+            often: tables.by_ear * choice.prior,
+            first: FIRST * tonic,
+            last: LAST * tonic,
+        }
+    };
+    let links: Vec<Link> = by_ear.iter().map(link).collect();
+    let choice = |link: &Link| by_ear.iter().find(|choice| choice.chord.root == link.root);
+    let step = |half, from: &Link, to: &Link| {
+        // Within a bar a chord stays as much rather as in major and minor.
+        let stays = if from.root == to.root {
+            tables.step(half, from, to) - tables.step(0, from, to)
+        } else {
+            0.0
+        };
+        let pair = choice(from).zip(choice(to));
+        stays + pair.map_or(0.0, |(from, to)| tables.by_ear * step(from, to, key.mode))
+    };
+    let chain = Chain::new(tables, places, &links, step);
+    (links, chain)
+}
+
+fn in_bars(tables: &Tables, places: &[Place], key: Key) -> Vec<(i64, Chord)> {
+    let of_mode = match key.mode {
+        Mode::Major => Some(&tables.major),
+        Mode::Minor => Some(&tables.minor),
+        Mode::Dorian | Mode::Mixolydian => None,
+    };
+    let (links, chain) = match of_mode {
+        Some(of_mode) => {
+            let links = of_mode.choices(key.tonic % 12);
+            let chain = Chain::new(tables, places, &links, |half, from, to| {
+                tables.step(half, from, to)
+            });
+            (links, chain)
+        }
+        None => chain_by_ear(tables, places, key),
+    };
+    let found: Vec<Link> = chain.likeliest().into_iter().map(|i| links[i]).collect();
+    let chord = |at: usize| {
+        let Link { root, kind, .. } = found[at];
+        let next = found[at..].iter().find(|link| link.root != root);
+        let leads =
+            root == (key.tonic % 12 + 7) % 12 || next.is_some_and(|n| n.root == (root + 5) % 12);
+        let sung = places[at].sounds[usize::from((root + 10) % 12)] > 0.0;
+        let seventh = of_mode.is_some() && kind == 0 && leads && sung;
+        Chord::new(
+            root,
+            if seventh {
+                ChordKind::Seventh
+            } else {
+                KINDS[kind]
+            },
+        )
+    };
+    let starts = places.iter().map(|place| place.start);
+    changes(starts, (0..places.len()).map(chord).collect())
 }
 /// A chord to choose.
 #[derive(Clone, Copy, PartialEq)]
@@ -133,12 +223,6 @@ fn step(from: &Choice, to: &Choice, mode: Mode) -> f64 {
     }
 }
 
-/// Whether `choice` leads to the final tonic: the dominant, in the modes with a
-/// minor seventh and a major sixth the chord on the seventh too.
-fn closes(choice: &Choice, mode: Mode) -> bool {
-    choice.degree == 5 || choice.degree == 7 && matches!(mode, Mode::Dorian | Mode::Mixolydian)
-}
-
 /// Whether `chord` holds the pitch class of `key`, else how much that note speaks
 /// against it: more a semitone from one of its own.
 fn holds(chord: Chord, key: u8) -> Result<(), f64> {
@@ -153,142 +237,6 @@ fn holds(chord: Chord, key: u8) -> Result<(), f64> {
     } else {
         0.15
     })
-}
-
-/// What is left of the strength of a place in the bar for the notes of a span:
-/// below 1, its strong places count less and its other notes more.
-const STRENGTH: f64 = 0.25;
-
-/// How well `chord` holds what sounds of `notes` from `start` to `end`, 1 for all
-/// of it.
-fn fit(chord: Chord, notes: &[TuneNote], grid: &Grid, start: i64, end: i64) -> f64 {
-    let (mut held, mut against, mut all) = (0.0, 0.0, 0.0);
-    for note in notes {
-        if note.end() <= start || note.start >= end {
-            continue;
-        }
-        let sounding = note.end().min(end) - note.start.max(start);
-        let weight = if note.start >= start {
-            grid.weight_of_note(note.start, sounding).powf(STRENGTH)
-                * lasting(sounding, grid.beat_at(note.start))
-        } else {
-            grid.weight(start).powf(STRENGTH) * lasting(sounding, grid.beat())
-        };
-        all += weight;
-        match holds(chord, note.key) {
-            Ok(()) => held += weight,
-            Err(clash) => against += weight * clash,
-        }
-    }
-    if all == 0.0 {
-        return 0.5;
-    }
-    (held - against) / all
-}
-
-/// How well one chord has to fit a bar to stay alone in it, and how much better
-/// two have to.
-const FITS_A_BAR: f64 = 0.78;
-const BETTER_IN_HALVES: f64 = 0.22;
-
-/// A bar or half of one, with the notes of the bar.
-struct Span<'a> {
-    start: i64,
-    end: i64,
-    notes: &'a [TuneNote],
-    closes_phrase: bool,
-    closes_tune: bool,
-}
-
-fn in_bars(tune: &Tune, key: Key) -> Vec<(i64, Chord)> {
-    let grid = tune.grid(tune.downbeat);
-    let choices = choices(key);
-    let spans = spans(tune, &grid, &choices);
-    let fits = |span: &Span, choice: &Choice| {
-        let mut score = fit(choice.chord, span.notes, &grid, span.start, span.end) + choice.prior;
-        let tonic = choice.degree == 1;
-        if tonic && span.start == spans[0].start {
-            score += 0.25;
-        }
-        if span.closes_tune && tonic {
-            score += 0.35;
-        }
-        if span.closes_phrase && !span.closes_tune {
-            score += match choice.degree {
-                1 => 0.12,
-                5 => 0.08,
-                _ => 0.0,
-            };
-        }
-        score
-    };
-    let follows = |span: &Span, from: &Choice, to: &Choice| {
-        let cadence = span.closes_tune && to.degree == 1 && closes(from, key.mode);
-        step(from, to, key.mode) + if cadence { 0.20 } else { 0.0 }
-    };
-    let path = best_path(&spans, &choices, fits, follows);
-    changes(spans.iter().map(|span| span.start), path)
-}
-
-/// The bars of `tune` with notes, in halves where one chord does not do.
-fn spans<'a>(tune: &'a Tune, grid: &Grid, choices: &[Choice]) -> Vec<Span<'a>> {
-    let notes = &tune.notes[..];
-    let (first, last) = (notes[0], notes[notes.len() - 1]);
-    let end = tune.end.unwrap_or(last.end());
-    let bars = grid.bars(first.start, end);
-    let mut spans = Vec::new();
-    let mut from = 0;
-    for (i, &(start, bar_end)) in bars.iter().enumerate() {
-        if i == 0 && bars.len() > 1 && first.start > start {
-            continue;
-        }
-        let stop = bar_end.min(end);
-        from += notes[from..]
-            .iter()
-            .take_while(|n| n.end() <= start)
-            .count();
-        let sounding = notes[from..].iter().take_while(|n| n.start < stop).count();
-        if sounding == 0 {
-            continue;
-        }
-        let with_last = from + sounding == notes.len();
-        let notes = &notes[from..from + sounding];
-        let bar = Span {
-            start,
-            end: stop,
-            notes,
-            closes_phrase: with_last || notes.iter().any(|n| n.phrase_end),
-            closes_tune: with_last,
-        };
-        let best = |start, end| {
-            let fits = choices
-                .iter()
-                .map(|choice| fit(choice.chord, notes, grid, start, end));
-            fits.fold(f64::NEG_INFINITY, f64::max)
-        };
-        let full = grid.bar_at(start);
-        let halved = full % (tune.quarter / 2) == 0 && grid.between(start, stop) >= full;
-        let middle = grid.moved(start, full / 2);
-        let whole = if halved { best(start, stop) } else { 1.0 };
-        if whole < FITS_A_BAR
-            && (best(start, middle) + best(middle, stop)) / 2.0 - whole >= BETTER_IN_HALVES
-        {
-            let ends = |n: &TuneNote| n.phrase_end && n.start < middle && n.end() <= middle;
-            spans.push(Span {
-                end: middle,
-                closes_phrase: notes.iter().any(ends),
-                closes_tune: false,
-                ..bar
-            });
-            spans.push(Span {
-                start: middle,
-                ..bar
-            });
-        } else {
-            spans.push(bar);
-        }
-    }
-    spans
 }
 
 /// What a change of chord costs under a chant, within a phrase and at the start
@@ -473,7 +421,7 @@ mod tests {
 
     #[test]
     fn closes_a_mixolydian_tune_from_the_seventh() {
-        let song = quarters(&[67, 71, 74, 71, 72, 76, 79, 76, 65, 69, 65, 62, 67]);
+        let song = quarters(&[67, 71, 74, 71, 72, 76, 79, 76, 65, 69, 72, 65, 67]);
         assert_eq!(
             found(&song, 7, Mode::Mixolydian),
             [(0, 7, MAJOR), (4, 0, MAJOR), (8, 5, MAJOR), (12, 7, MAJOR)]

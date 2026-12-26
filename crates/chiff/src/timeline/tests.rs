@@ -644,3 +644,177 @@ fn tells_where_its_last_note_is_let_go() {
         assert_eq!(timeline.held(), end);
     }
 }
+
+/// Tracks and audio at pans of their own, one starting before the delay of
+/// its far side has passed.
+fn panned(session: &Session, stereo: Option<Stereo>) -> Timeline {
+    let mut timeline = Timeline::new(RATE).unwrap();
+    if let Some(stereo) = stereo {
+        timeline = timeline.stereo(stereo).unwrap();
+    }
+    for (i, track) in tracks().iter().enumerate() {
+        let start = Micros(i as i64 * 12_345);
+        let part = Part::track(session, track).unwrap();
+        let pan = [-1.0, 0.25, 1.0, 0.0][i];
+        timeline.add(part.at(start).gain_db(3.0).pan(pan)).unwrap();
+    }
+    let click = Part::audio(wave(500, 31, 0.7, &[]), RATE).unwrap();
+    timeline.add(click.at(Micros(60)).pan(-0.5)).unwrap();
+    timeline
+}
+
+/// Each side is a mono piece of its own, its parts later and at the gains
+/// [`Stereo`] says, held by the gain the louder side needs.
+#[test]
+fn mixes_each_side_and_holds_both_alike() {
+    let session = Session::new(RATE).unwrap();
+    let stereo = Stereo::default().level_db(9.0).delay(Micros(700));
+    let timeline = panned(&session, Some(stereo));
+    render(&timeline);
+    let free = timeline.clone().unlimited();
+    let frames = timeline.samples() as usize;
+
+    let sides = [-1.0, 1.0].map(|side| {
+        let mut sum = vec![0f32; frames];
+        let mut add = |sound: &[f32], start: i64, gain_db: f64, pan: f64| {
+            let near = if pan == 0.0 { 1.0 } else { pan.signum() };
+            let quieter = 10f64.powf(-9.0 * pan.abs() / 20.0);
+            let power = 1.0 + quieter * quieter;
+            let (gain, late) = if side == near {
+                (1.0, 0.0)
+            } else {
+                (quieter, 700.0 * pan.abs())
+            };
+            let gain = gain / power.sqrt() * 10f64.powf(gain_db / 20.0);
+            let from = (start * 48 / 1000) as usize + (late * 0.048) as usize;
+            for (to, &s) in sum[from..].iter_mut().zip(sound) {
+                *to = (f64::from(*to) + f64::from(s) * gain) as f32;
+            }
+        };
+        for (i, track) in tracks().iter().enumerate() {
+            let pan = [-1.0, 0.25, 1.0, 0.0][i];
+            add(&mixed(&session, track), i as i64 * 12_345, 3.0, pan);
+        }
+        add(&wave(500, 31, 0.7, &[]), 60, 0.0, -0.5);
+        sum
+    });
+    let turns = |sides: &[Vec<f32>; 2]| -> Vec<f32> {
+        let frames = sides[0].iter().zip(&sides[1]);
+        frames.flat_map(|(&l, &r)| [l, r]).collect()
+    };
+    let whole = |timeline: &Timeline| {
+        let mut out = vec![1.0; 2 * frames];
+        assert_eq!(timeline.mixer().fill(&mut out), out.len());
+        out
+    };
+    let want = turns(&sides);
+    assert!(near(&whole(&free), &want));
+
+    // Both sides by one gain: that of the louder of the two.
+    let louder: Vec<f32> = want
+        .chunks(2)
+        .map(|frame| frame[0].abs().max(frame[1].abs()))
+        .collect();
+    assert!(peak(&louder) > 0.89);
+    let gains = held_by_the_rule(&louder, 48);
+    let want: Vec<f32> = (want.chunks(2).zip(gains.iter().zip(&louder)))
+        .flat_map(|(frame, (held, louder))| {
+            let gain = if *louder == 0.0 { 1.0 } else { held / louder };
+            [frame[0] * gain, frame[1] * gain]
+        })
+        .collect();
+    let held = whole(&timeline);
+    assert!(near(&held, &want));
+    assert!(timeline.peak() <= 0.89);
+
+    // The same in any blocks, and from anywhere.
+    for (timeline, want) in [(&free, whole(&free)), (&timeline, held)] {
+        let mut mixer = timeline.mixer();
+        assert_eq!(mixer.channels(), 2);
+        let mut out = vec![1.0; want.len()];
+        for block in out.chunks_mut(2 * 389) {
+            assert_eq!(mixer.fill(block), block.len());
+        }
+        assert_eq!(bits(&out), bits(&want));
+        assert_eq!(mixer.fill(&mut [1.0; 2]), 0);
+        for from in [1, 3, 1000, frames - 20] {
+            mixer.seek(from as u64);
+            let mut block = [1.0; 2 * 20 + 1];
+            assert_eq!(mixer.fill(&mut block), 40);
+            assert_eq!(bits(&block[..40]), bits(&want[2 * from..][..40]));
+            assert_eq!((block[40], mixer.position()), (0.0, from as u64 + 20));
+        }
+    }
+}
+
+#[test]
+fn renders_in_stereo_what_the_later_side_needs() {
+    let session = Session::new(RATE).unwrap();
+    let stereo = Some(Stereo::default().delay(Micros(10_000)));
+    let done = panned(&session, stereo).unlimited();
+    render(&done);
+    let mut want = vec![0.0; 2 * done.samples() as usize];
+    done.mixer().fill(&mut want);
+
+    // From every place, only what sounds from there on is rendered.
+    for from in (0..done.samples()).step_by(4_799) {
+        let timeline = panned(&session, stereo).unlimited();
+        while timeline.render_next(from).unwrap() {}
+        assert_eq!(timeline.ready(from), timeline.samples());
+        let mut mixer = timeline.mixer();
+        mixer.seek(from);
+        let mut out = vec![0.0; want.len() - 2 * from as usize];
+        assert_eq!(mixer.fill(&mut out), out.len(), "from {from}");
+        assert_eq!(bits(&out), bits(&want[2 * from as usize..]));
+    }
+}
+
+#[test]
+fn is_as_loud_in_stereo_as_in_mono() {
+    let session = Session::new(RATE).unwrap();
+    let mono = panned(&session, None);
+    assert_eq!(mono.channels(), 1);
+    let stereo = panned(&session, Some(Stereo::default()));
+    assert_eq!(stereo.channels(), 2);
+    assert_eq!(Timeline::sharing(&stereo).channels(), 2);
+    assert!((mono.estimate() - stereo.estimate()).abs() < 0.01);
+    assert_eq!(mono.held(), stereo.held());
+
+    for pan in [-1.0, -0.3, 0.0, 1.0] {
+        let sound = wave(RATE as usize, 109, 0.5, &[]);
+        let part = Part::audio(sound, RATE).unwrap().pan(pan);
+        let measured = [None, Some(Stereo::default())].map(|stereo| {
+            let mut timeline = Timeline::new(RATE).unwrap();
+            timeline.add(part.clone()).unwrap();
+            // Asked for before or after a part is added.
+            if let Some(stereo) = stereo {
+                timeline = timeline.stereo(stereo).unwrap();
+            }
+            timeline.measure().unwrap().loudest
+        });
+        assert!((measured[0] - measured[1]).abs() < 0.01, "{measured:?}");
+    }
+}
+
+#[test]
+fn refuses_a_pan_or_a_stereo_out_of_range() {
+    let mut timeline = Timeline::new(RATE).unwrap();
+    for pan in [-1.01, 1.01, f64::NAN] {
+        let part = Part::audio([0.5; 4], RATE).unwrap().pan(pan);
+        let refused = timeline.add(part).unwrap_err();
+        assert!(matches!(refused, Error::InvalidPan { at: 0, .. }));
+    }
+    for (level_db, delay) in [
+        (-0.1, 0),
+        (48.1, 0),
+        (f64::NAN, 0),
+        (8.0, -1),
+        (8.0, 10_001),
+    ] {
+        let stereo = Stereo::default().level_db(level_db).delay(Micros(delay));
+        let refused = Timeline::new(RATE).unwrap().stereo(stereo).unwrap_err();
+        assert!(matches!(refused, Error::InvalidStereo { .. }));
+    }
+    let widest = Stereo::default().level_db(48.0).delay(Micros(10_000));
+    assert!(timeline.stereo(widest).is_ok());
+}

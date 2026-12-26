@@ -169,6 +169,9 @@ TimelineHandle _made(int Function(Pointer<TimelineHandle> out) make) =>
       return out.value;
     });
 
+void setStereo(TimelineHandle timeline, double levelDb, int delay) =>
+    _check(chiff_timeline_stereo(timeline, levelDb, delay));
+
 void addTrackTo(
   TimelineHandle timeline,
   SessionHandle session,
@@ -176,6 +179,7 @@ void addTrackTo(
   RubatoHandle? rubato,
   int at,
   double gainDb,
+  double pan,
 ) => using((arena) {
   final place = arena<ChiffErrorPlace>();
   final code = chiff_timeline_add_track(
@@ -185,6 +189,7 @@ void addTrackTo(
     rubato ?? nullptr,
     at,
     gainDb,
+    pan,
     place,
   );
   _checkPlaced(code, place);
@@ -195,7 +200,8 @@ void addAudioTo(
   AudioHandle audio,
   int at,
   double gainDb,
-) => _check(chiff_timeline_add_audio(timeline, audio, at, gainDb));
+  double pan,
+) => _check(chiff_timeline_add_audio(timeline, audio, at, gainDb, pan));
 
 /// Renders the sound needed soonest from sample [from] on; false once none
 /// is left.
@@ -243,6 +249,8 @@ int positionOf(MixerHandle mixer) => chiff_mixer_position(mixer);
 int mixerSamplesOf(MixerHandle mixer) => chiff_mixer_samples(mixer);
 
 int sampleRateOf(MixerHandle mixer) => chiff_mixer_sample_rate(mixer);
+
+int channelsOf(MixerHandle mixer) => chiff_mixer_channels(mixer);
 
 void freeMixer(MixerHandle mixer) => chiff_mixer_free(mixer);
 

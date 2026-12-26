@@ -69,6 +69,7 @@ const { samples, held } = render(
 `render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
 `arrangeLeftHand`, `arrangeRightHand`, `findChords`, `findDownbeat` and `readMidi`
 ([MIDI files](../doc/c-interface.md#midi-files)) are the Rust API's;
+`Timeline.stereo()` puts one in [stereo](../doc/timeline.md#stereo);
 `wasm/chiff.d.ts` describes them once built. They block until done, so call them in a worker where it matters. Each
 object holds memory of the module until `free()`, `using` or the garbage
 collector frees it.

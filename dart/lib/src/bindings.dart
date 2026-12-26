@@ -117,13 +117,27 @@ external int chiff_timeline_new(
 );
 
 @Native<
-  Int Function(Pointer<NativeTimeline>, Pointer<NativeAudio>, Int64, Double)
+  Int Function(
+    Pointer<NativeTimeline>,
+    Pointer<NativeAudio>,
+    Int64,
+    Double,
+    Double,
+  )
 >()
 external int chiff_timeline_add_audio(
   Pointer<NativeTimeline> timeline,
   Pointer<NativeAudio> audio,
   int at,
   double gainDb,
+  double pan,
+);
+
+@Native<Int Function(Pointer<NativeTimeline>, Double, Int64)>()
+external int chiff_timeline_stereo(
+  Pointer<NativeTimeline> timeline,
+  double levelDb,
+  int delay,
 );
 
 @Native<
@@ -133,6 +147,7 @@ external int chiff_timeline_add_audio(
     Pointer<Utf8>,
     Pointer<NativeRubato>,
     Int64,
+    Double,
     Double,
     Pointer<ChiffErrorPlace>,
   )
@@ -144,6 +159,7 @@ external int chiff_timeline_add_track(
   Pointer<NativeRubato> rubato,
   int at,
   double gainDb,
+  double pan,
   Pointer<ChiffErrorPlace> place,
 );
 
@@ -216,6 +232,9 @@ external int chiff_mixer_position(Pointer<NativeMixer> mixer);
 
 @Native<Uint64 Function(Pointer<NativeMixer>)>()
 external int chiff_mixer_samples(Pointer<NativeMixer> mixer);
+
+@Native<Uint32 Function(Pointer<NativeMixer>)>()
+external int chiff_mixer_channels(Pointer<NativeMixer> mixer);
 
 @Native<Uint32 Function(Pointer<NativeMixer>)>()
 external int chiff_mixer_sample_rate(Pointer<NativeMixer> mixer);

@@ -375,4 +375,45 @@ void main() {
     timeline.dispose();
     expect(timeline.mixer, throwsStateError);
   });
+
+  test('mixes in stereo, a part louder and sooner on its side', () {
+    const stereo = ChiffStereo(levelDb: 6);
+    final timeline = ChiffTimeline(48000, unlimited: true, stereo: stereo);
+    final click = ChiffAudio(Float32List.fromList([1, 1]), 48000);
+    timeline.addAudio(click, pan: 1);
+    final mixer = timeline.mixer();
+    expect([mixer.channels, mixer.samples], [2, 2 + 19]);
+    final out = Float32List(2 * mixer.samples);
+    expect(mixer.fill(out), out.length);
+    final left = [for (var i = 0; i < out.length; i += 2) out[i]];
+    final right = [for (var i = 1; i < out.length; i += 2) out[i]];
+    expect(left.indexWhere((s) => s != 0), 19);
+    expect(right.indexWhere((s) => s != 0), 0);
+    expect(right[0] / left[19], closeTo(1.9953, 1e-3));
+
+    final session = ChiffSession(sessionJson);
+    final apart = ChiffTimeline(rate, stereo: const ChiffStereo())
+      ..addTrack(session, tracks.first, pan: -0.5)
+      ..renderSync();
+    final shared = ChiffTimeline.sharing(apart).mixer();
+    expect(shared.channels, 2);
+    expect(
+      () => timeline.addAudio(click, pan: 1.5),
+      _refused(ChiffError.invalidPan),
+    );
+    expect(
+      () => ChiffTimeline(rate, stereo: const ChiffStereo(levelDb: -1)),
+      _refused(ChiffError.invalidStereo),
+    );
+    for (final free in [
+      mixer.dispose,
+      shared.dispose,
+      timeline.dispose,
+      apart.dispose,
+      click.dispose,
+      session.dispose,
+    ]) {
+      free();
+    }
+  });
 }

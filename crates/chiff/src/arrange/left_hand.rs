@@ -1,12 +1,8 @@
-//! A left hand made up under a melody: which chords go with it, and the
-//! figure that plays them.
+//! A left hand made up under a melody: the figure that plays the chords given.
 //!
-//! Chords not given are the likeliest of a hidden Markov model whose tables are
-//! counted from the songs of the OpenScore Lieder Corpus (see `CREDITS.md`):
-//! which notes singers sing over which chord, and which chord follows
-//! which. The figures are common ones of the left hands there, but for that
-//! of a hymn, whose voices are led in `voices.rs`, and the bass line that moves, of
-//! `bass.rs`.
+//! The figures are common ones of the left hands in the songs of the OpenScore
+//! Lieder Corpus (see `CREDITS.md`), but for that of a hymn, whose voices are
+//! led in `voices.rs`, and the bass line that moves, of `bass.rs`.
 
 use crate::{
     Event, Hand, HarpKind, Instrument, InstrumentKind, Lead, MAX_NOTE, Micros, Pitch, Style, Track,
@@ -15,10 +11,10 @@ use crate::{
 
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::{Place, line};
-use crate::arrange::harmony::{Chord, ChordKind, Harmony, Key, Mode, Quality};
+use crate::arrange::hands::{HandError, Span, harmonized, upper_strikes};
+use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::voices::{Voices, lead};
 use crate::plan::harmony::level_under_lead;
-use crate::plan::rules::key_of;
 
 /// How a left hand plays its chords ([`left_hand()`]).
 #[non_exhaustive]
@@ -71,192 +67,39 @@ impl Figure {
 /// harpsichord, an organ or a harp: to call before
 /// [`crate::improvise::expression()`] and [`crate::Part::track`].
 ///
-/// The key and the chords are those of `given`. What it leaves out is guessed
-/// from the notes of the melody in each of `bars`, the likeliest as in the
-/// songs the rules are fitted to: the chords in the key given, if any. A
-/// given key is else read by [`Figure::MovingBass`] alone. Each bar, or half of
-/// one, has one chord: of given ones that which sounds longest in it, the
-/// earlier of equals; one that ends before the first of them has none, and no
-/// notes. The notes of `figure` are added after the events of the track, of
-/// [`Hand::Lower`], without a weight, at 0 dB but for a hymn's, each below the melody that
-/// sounds with it. They start with the bar the melody starts in (after an
-/// upbeat of less than half a bar, with the next) and end with the
-/// melody. A [`Style::Melody`] becomes a [`Style::Harmony`] led by its
-/// highest notes; the events there stay as they are. The same track and
-/// bars give the same left hand. A harp and a harpsichord roll their chords,
-/// from the lowest note on.
+/// It plays the chords of `harmony`, which [`harmonize()`](crate::arrange::harmonize())
+/// finds where they are not known; the key is read by [`Figure::MovingBass`]
+/// alone. A chord changes on a beat, and each beat has the one that sounds
+/// longest in it, the earlier of equals; one that ends before the first of them
+/// has no notes. The notes of `figure` are added after the events of the track,
+/// of [`Hand::Lower`], without a weight, at 0 dB but for a hymn's, each below
+/// the melody that sounds with it. They start with the bar the melody starts in
+/// (after an upbeat of less than half a bar, with the next) and end with the
+/// melody. A [`Style::Melody`] becomes a [`Style::Harmony`] led by its highest
+/// notes; the events there stay as they are. The same track, bars and harmony
+/// give the same left hand. A harp and a harpsichord roll their chords, from
+/// the lowest note on.
 ///
-/// One key is taken for the whole track. Where a song changes key, pass the
-/// part in each key as a track of its own, with its bars.
-///
-/// A track comes back as it is on another instrument, in another style,
-/// where a note is already of the lower hand, where the planner refuses its
-/// times, where the bars are not as [`Bars`] says or hold no note, where all
-/// given chords start after them, and with a given key in [`Mode::Dorian`] or
-/// [`Mode::Mixolydian`] without chords, which are guessed in major and minor
-/// alone.
-pub fn left_hand(mut track: Track, bars: &Bars, figure: Figure, given: &Harmony) -> Track {
-    let Some(added) = made_up(&track, bars, figure, given) else {
-        return track;
-    };
+/// Without a note or a chord in the bars the track comes back as it is. It is
+/// refused on another instrument, in another style, where a note is already of
+/// the lower hand, where the planner refuses its times, and where the bars are
+/// not as [`Bars`] says.
+pub fn left_hand(
+    mut track: Track,
+    bars: &Bars,
+    figure: Figure,
+    harmony: &Harmony,
+) -> Result<Track, HandError> {
+    let added = made_up(&track, bars, figure, harmony)?;
+    if added.is_empty() {
+        return Ok(track);
+    }
     if track.style == Style::Melody {
         track.style = Style::Harmony(Lead::Highest);
     }
     track.events.extend(added.into_iter().map(Event::Note));
-    track
+    Ok(track)
 }
-
-const MAJOR_TRIAD: Quality = ChordKind::Major.quality();
-const MINOR_TRIAD: Quality = ChordKind::Minor.quality();
-const DIMINISHED: Quality = ChordKind::Diminished.quality();
-const SEVENTH: Quality = ChordKind::Seventh.quality();
-
-/// The harmony of a mode, its tables in natural logarithms.
-struct Tables {
-    /// The roots above the tonic, in semitones, and the qualities.
-    chords: &'static [(u8, Quality)],
-    /// The share of each pitch class above the tonic in the time sung over
-    /// each chord.
-    melody: &'static [[f64; 12]],
-    /// How often each chord is followed by each at the start of a bar, and
-    /// in its middle.
-    bars: &'static [&'static [f64]],
-    halves: &'static [&'static [f64]],
-    /// How often a melody starts and ends on each.
-    first: &'static [f64],
-    last: &'static [f64],
-    /// How much rarer the mode is than major.
-    share: f64,
-}
-
-/// The harmony of a major key.
-const MAJOR: Tables = Tables {
-    chords: &[
-        (0, MAJOR_TRIAD),
-        (2, MINOR_TRIAD),
-        (4, MINOR_TRIAD),
-        (5, MAJOR_TRIAD),
-        (7, SEVENTH),
-        (9, MINOR_TRIAD),
-        (2, SEVENTH),
-        (4, SEVENTH),
-    ],
-    melody: &[
-        [
-            -1.1, -6.7, -3.0, -6.7, -1.4, -3.3, -5.4, -1.4, -5.4, -3.3, -4.8, -3.9,
-        ],
-        [
-            -3.3, -5.1, -1.4, -5.1, -2.5, -1.4, -5.9, -2.9, -5.0, -1.3, -5.8, -3.5,
-        ],
-        [
-            -3.1, -5.6, -3.3, -5.7, -1.2, -4.2, -3.6, -1.0, -6.3, -3.4, -6.3, -1.7,
-        ],
-        [
-            -1.6, -7.6, -2.9, -4.7, -3.2, -1.4, -6.2, -2.7, -4.8, -1.2, -4.8, -3.1,
-        ],
-        [
-            -3.0, -5.8, -1.4, -5.2, -2.7, -2.2, -4.8, -1.2, -5.4, -2.8, -7.0, -2.0,
-        ],
-        [
-            -1.1, -7.3, -3.0, -5.6, -1.3, -3.4, -4.3, -3.3, -4.9, -1.6, -7.9, -3.0,
-        ],
-        [
-            -1.7, -6.1, -1.2, -5.4, -2.7, -5.8, -2.2, -3.2, -5.4, -1.6, -7.7, -2.5,
-        ],
-        [
-            -3.1, -4.5, -2.7, -5.8, -0.9, -3.4, -4.1, -5.0, -2.0, -3.3, -6.5, -1.4,
-        ],
-    ],
-    bars: &[
-        &[-0.8, -3.4, -4.2, -2.1, -1.3, -3.2, -3.5, -4.6],
-        &[-1.5, -1.5, -3.9, -3.2, -1.1, -2.9, -3.3, -2.7],
-        &[-1.1, -2.6, -2.1, -2.6, -1.9, -2.2, -2.3, -4.0],
-        &[-0.9, -2.4, -3.7, -1.9, -1.6, -3.5, -2.9, -3.6],
-        &[-0.5, -4.0, -3.9, -3.6, -1.3, -3.3, -3.3, -4.4],
-        &[-2.0, -2.3, -2.7, -2.2, -1.9, -1.6, -2.2, -2.2],
-        &[-1.9, -4.1, -3.8, -4.2, -0.4, -5.1, -2.0, -4.9],
-        &[-2.7, -2.9, -3.6, -2.7, -2.6, -0.8, -4.6, -1.4],
-    ],
-    halves: &[
-        &[-0.5, -4.0, -3.9, -2.8, -1.4, -3.8, -3.9, -4.6],
-        &[-2.3, -1.0, -4.1, -2.5, -1.2, -3.1, -3.0, -3.5],
-        &[-1.3, -2.5, -1.2, -3.4, -1.5, -4.7, -2.9, -3.9],
-        &[-1.3, -2.8, -4.4, -0.9, -1.7, -3.7, -3.3, -4.8],
-        &[-1.3, -4.6, -3.8, -4.4, -0.5, -4.2, -2.8, -4.8],
-        &[-2.0, -2.6, -3.1, -2.5, -2.4, -1.0, -2.5, -2.0],
-        &[-3.5, -4.0, -3.7, -3.3, -1.1, -3.2, -0.7, -6.5],
-        &[-3.1, -3.8, -3.6, -3.4, -3.2, -1.5, -4.7, -0.5],
-    ],
-    first: &[-0.3, -3.9, -4.2, -4.1, -1.9, -3.2, -5.0, -5.5],
-    last: &[-0.1, -5.0, -5.0, -3.9, -3.2, -3.4, -5.0, -6.6],
-    share: 0.0,
-};
-
-/// The harmony of a minor key.
-const MINOR: Tables = Tables {
-    chords: &[
-        (0, MINOR_TRIAD),
-        (3, MAJOR_TRIAD),
-        (5, MINOR_TRIAD),
-        (7, SEVENTH),
-        (8, MAJOR_TRIAD),
-        (10, SEVENTH),
-        (2, DIMINISHED),
-    ],
-    melody: &[
-        [
-            -1.1, -6.6, -2.9, -1.7, -3.3, -3.5, -5.6, -1.2, -3.7, -5.1, -4.5, -4.5,
-        ],
-        [
-            -3.1, -3.3, -3.8, -1.3, -6.4, -3.0, -7.8, -1.2, -3.5, -4.5, -1.6, -5.0,
-        ],
-        [
-            -1.3, -4.5, -2.7, -3.2, -4.7, -1.5, -7.0, -2.7, -1.4, -10.3, -3.2, -4.4,
-        ],
-        [
-            -3.6, -6.8, -1.4, -3.0, -4.3, -2.4, -5.9, -0.9, -3.4, -4.3, -6.2, -2.1,
-        ],
-        [
-            -1.2, -4.8, -3.2, -1.5, -5.0, -3.1, -3.1, -3.0, -1.4, -5.5, -3.3, -5.3,
-        ],
-        [
-            -2.8, -6.7, -1.8, -2.9, -6.0, -1.3, -5.2, -2.8, -2.2, -5.2, -1.3, -4.9,
-        ],
-        [
-            -2.4, -4.7, -1.3, -2.8, -5.4, -1.5, -8.7, -2.7, -1.5, -8.7, -4.3, -3.1,
-        ],
-    ],
-    bars: &[
-        &[-0.6, -3.2, -2.1, -1.6, -2.8, -3.4, -3.9],
-        &[-1.8, -1.2, -2.9, -2.4, -1.6, -1.8, -4.8],
-        &[-0.8, -3.0, -2.1, -1.4, -3.1, -2.9, -3.4],
-        &[-0.4, -3.7, -3.3, -1.8, -3.0, -4.3, -4.4],
-        &[-1.4, -2.0, -2.0, -2.1, -1.3, -2.9, -3.3],
-        &[-2.4, -0.6, -2.9, -2.7, -3.2, -1.7, -5.3],
-        &[-0.9, -2.9, -3.3, -1.0, -2.9, -2.9, -3.3],
-    ],
-    halves: &[
-        &[-0.5, -3.4, -2.8, -1.5, -3.5, -4.1, -6.5],
-        &[-2.1, -0.6, -3.3, -2.9, -3.2, -1.7, -4.5],
-        &[-1.6, -2.8, -1.0, -1.8, -3.2, -2.4, -2.4],
-        &[-1.5, -4.0, -3.1, -0.4, -3.7, -4.6, -4.2],
-        &[-2.0, -2.4, -2.7, -2.7, -0.6, -2.9, -3.6],
-        &[-2.4, -1.3, -3.4, -2.6, -4.0, -0.7, -3.6],
-        &[-3.2, -2.2, -1.6, -1.0, -2.8, -2.8, -1.9],
-    ],
-    first: &[-0.3, -3.1, -3.3, -1.8, -3.7, -5.7, -5.7],
-    last: &[-0.2, -3.3, -3.1, -2.8, -3.5, -5.7, -4.6],
-    share: -3.1,
-};
-
-/// How much the notes of a span filled by the melody count against one step
-/// from chord to chord: to choose the chords, and to guess the key. Best for
-/// the songs the tables are from.
-const MELODY_FOR_CHORDS: f64 = 4.0;
-const MELODY_FOR_KEY: f64 = 2.0;
-
-/// The share of a pitch class as often as any other: 1 in 12.
-const EVEN: f64 = -2.484_906_649_788;
 
 /// The lowest key of the roots, which reach up to an octave above: about the
 /// middle half of the lowest notes in the songs' left hands, higher for
@@ -280,50 +123,12 @@ const HARPSICHORD_ROLL: Micros = Micros(18_000);
 /// are about 3 dB softer than it, as on an organ's second manual. A guess.
 const VOICE_DB: f64 = -8.0;
 
-/// A bar, or half of one, with one chord.
-pub(crate) struct Span {
-    pub(crate) start: Micros,
-    pub(crate) end: Micros,
-    /// Whether it starts a bar.
-    pub(crate) first: bool,
-    /// The beats it lasts.
-    pub(crate) beats: u32,
-    /// The time each pitch class sounds in the melody, as a share of the
-    /// span.
-    sung: [f64; 12],
-    /// The lowest key of the melody in it.
-    lowest: Option<u8>,
-}
-
-/// A note struck: when and to when, and its key.
-#[derive(Clone, Copy)]
-pub(crate) struct Strike {
-    pub(crate) start: Micros,
-    end: Micros,
-    key: u8,
-}
-
-/// The notes of `event`, if none is of the lower hand and the planner takes
-/// its times.
-pub(crate) fn strikes_of(event: &Event) -> Option<Vec<Strike>> {
-    let (start, length, pitches) = match event {
-        Event::Note(note) if note.hand == Hand::Lower => return None,
-        Event::Note(note) => (note.start, note.length, core::slice::from_ref(&note.pitch)),
-        Event::Chord(chord) => (chord.start, chord.length, &chord.pitches[..]),
-        _ => return None,
-    };
-    if start.0 < 0 || length.0 <= 0 {
-        return None;
-    }
-    let end = Micros(start.0.saturating_add(length.0));
-    let strikes = pitches.iter().map(|&pitch| {
-        let key = key_of(pitch);
-        Strike { start, end, key }
-    });
-    Some(strikes.collect())
-}
-
-fn made_up(track: &Track, bars: &Bars, figure: Figure, given: &Harmony) -> Option<Vec<TrackNote>> {
+fn made_up(
+    track: &Track,
+    bars: &Bars,
+    figure: Figure,
+    harmony: &Harmony,
+) -> Result<Vec<TrackNote>, HandError> {
     let played = matches!(
         track.instrument.kind(),
         InstrumentKind::Piano
@@ -331,24 +136,29 @@ fn made_up(track: &Track, bars: &Bars, figure: Figure, given: &Harmony) -> Optio
             | InstrumentKind::Organ
             | InstrumentKind::Harp
     );
-    if !played || !matches!(track.style, Style::Melody | Style::Harmony(_)) || !bars.are_valid() {
-        return None;
+    if !played {
+        return Err(HandError::Instrument);
     }
-    let mut melody = Vec::new();
-    for event in &track.events {
-        melody.extend(strikes_of(event)?);
+    if !matches!(track.style, Style::Melody | Style::Harmony(_)) {
+        return Err(HandError::Style);
     }
-    let spans = spans(&melody, bars)?;
-    let (spans, tonality, chords) = harmonized(spans, given)?;
+    if !bars.are_valid() {
+        return Err(HandError::Bars);
+    }
+    let melody = upper_strikes(track)?;
+    let (spans, chords) = harmonized(&melody, bars, &harmony.chords);
+    if spans.is_empty() {
+        return Ok(Vec::new());
+    }
     let touch = Touch::of(track);
     let mut notes = Vec::new();
     if figure == Figure::MovingBass {
         let played = &spans[..spans.len() - 1];
-        move_bass(played, &chords, tonality, bars, &mut notes);
+        move_bass(played, &chords, harmony.key, bars, &mut notes);
     }
     if figure == Figure::OpenFifths {
         play_open(&spans, &chords, bars.division, touch, &mut notes);
-        return Some(notes);
+        return Ok(notes);
     }
     let voices = match figure {
         Figure::Hymn => lead(&chords, &lowest_melody(&spans)),
@@ -376,7 +186,7 @@ fn made_up(track: &Track, bars: &Bars, figure: Figure, given: &Harmony) -> Optio
             &mut notes,
         );
     }
-    Some(notes)
+    Ok(notes)
 }
 
 /// How an instrument is played by the left hand.
@@ -433,8 +243,8 @@ fn lowest_melody(spans: &[Span]) -> Vec<u8> {
     lowest
 }
 
-/// Plays `chords` over `spans` in open fifths, both halves of a bar as one
-/// where the chord stays.
+/// Plays `chords` over `spans` in open fifths, two of a bar as one where the
+/// chord stays.
 fn play_open(
     spans: &[Span],
     chords: &[(u8, Quality)],
@@ -591,186 +401,6 @@ fn sing(span: &Span, voices: Voices, touch: Touch, notes: &mut Vec<TrackNote>) {
     }
 }
 
-/// The spans of `bars` from the first note of `melody` to its end; none
-/// without a note.
-pub(crate) fn spans(melody: &[Strike], bars: &Bars) -> Option<Vec<Span>> {
-    let first = melody.iter().map(|n| n.start).min()?;
-    let last = melody.iter().map(|n| n.end).max()?;
-    let mut spans = Vec::new();
-    for bar in bars.starts.windows(2) {
-        let (start, end) = (bar[0], bar[1]);
-        let middle = Micros(start.0 + (end.0 - start.0) / 2);
-        // An upbeat has no chord of its own.
-        if first >= middle || start >= last {
-            continue;
-        }
-        let beats = u32::from(bars.beats);
-        if bars.halved() {
-            spans.push((start, middle, true, beats / 2));
-            if middle < last {
-                spans.push((middle, end, false, beats / 2));
-            }
-        } else {
-            spans.push((start, end, true, beats));
-        }
-    }
-    // The last chord ends with the melody.
-    if let Some((_, end, ..)) = spans.last_mut() {
-        *end = last.min(*end);
-    }
-    let spans: Vec<Span> = spans
-        .into_iter()
-        .map(|(start, end, first, beats)| {
-            let mut sung = [0.0; 12];
-            let mut lowest: Option<u8> = None;
-            for &Strike {
-                start: from,
-                end: to,
-                key,
-            } in melody
-            {
-                let both = to.min(end).0.saturating_sub(from.max(start).0);
-                if both > 0 {
-                    sung[usize::from(key % 12)] += both as f64 / (end.0 - start.0) as f64;
-                    lowest = Some(lowest.map_or(key, |low| low.min(key)));
-                }
-            }
-            Span {
-                start,
-                end,
-                first,
-                beats,
-                sung,
-                lowest,
-            }
-        })
-        .collect();
-    (!spans.is_empty()).then_some(spans)
-}
-
-/// The chord of each span, its root's pitch class and its quality.
-pub(crate) type SpanChords = Vec<(u8, Quality)>;
-
-/// Those of `spans` that have a chord, the key, and the chord of each: as
-/// `given`, or else guessed. None where no span has a chord, and where there
-/// are no tables to guess them by.
-pub(crate) fn harmonized(
-    mut spans: Vec<Span>,
-    given: &Harmony,
-) -> Option<(Vec<Span>, Key, SpanChords)> {
-    let key = given.key.map(|key| Key {
-        tonic: key.tonic % 12,
-        ..key
-    });
-    let key = key.unwrap_or_else(|| likeliest_key(&spans));
-    let Some(chords) = &given.chords else {
-        let chords = likeliest_chords(&spans, key)?;
-        return Some((spans, key, chords));
-    };
-    let mut chords = chords.clone();
-    chords.sort_by_key(|chord| chord.0);
-    let first = chords.first()?.0;
-    spans.retain(|span| span.end > first);
-    let longest = spans.iter().map(|span| longest_in(span, &chords)).collect();
-    (!spans.is_empty()).then_some((spans, key, longest))
-}
-
-/// The one of `chords`, in order of their starts, that sounds longest in
-/// `span`, the first of equals. `span` ends after the first of them starts.
-fn longest_in(span: &Span, chords: &[(Micros, Chord)]) -> (u8, Quality) {
-    let ends = chords.iter().skip(1).map(|next| next.0);
-    let ends = ends.chain([span.end]);
-    let mut longest = (0, chords[0].1);
-    for (&(start, chord), end) in chords.iter().zip(ends) {
-        let lasts = end.min(span.end).0 - start.max(span.start).0;
-        if lasts > longest.0 {
-            longest = (lasts, chord);
-        }
-    }
-    let Chord { root, kind } = longest.1;
-    (root % 12, kind.quality())
-}
-
-/// The key in which the likeliest chords of `spans` are likeliest.
-fn likeliest_key(spans: &[Span]) -> Key {
-    let mut best = (f64::NEG_INFINITY, Key::new(0, Mode::Major));
-    for (tables, mode) in [(&MAJOR, Mode::Major), (&MINOR, Mode::Minor)] {
-        for tonic in 0..12 {
-            let (score, _) = likeliest(spans, tables, tonic, MELODY_FOR_KEY);
-            if score + tables.share > best.0 {
-                best = (score + tables.share, Key::new(tonic, mode));
-            }
-        }
-    }
-    best.1
-}
-
-/// The likeliest chord in `key` of each of `spans`; none in a mode without tables.
-fn likeliest_chords(spans: &[Span], key: Key) -> Option<SpanChords> {
-    let tables = match key.mode {
-        Mode::Major => &MAJOR,
-        Mode::Minor => &MINOR,
-        Mode::Dorian | Mode::Mixolydian => return None,
-    };
-    let (_, path) = likeliest(spans, tables, key.tonic, MELODY_FOR_CHORDS);
-    let chord = |i: usize| {
-        let (root, quality) = tables.chords[i];
-        ((root + key.tonic) % 12, quality)
-    };
-    Some(path.into_iter().map(chord).collect())
-}
-
-/// The likeliest chords of `tables` on `tonic` under the melody of `spans`,
-/// which counts `weight` times, and how likely they are (Viterbi).
-fn likeliest(spans: &[Span], tables: &Tables, tonic: u8, weight: f64) -> (f64, Vec<usize>) {
-    let count = tables.chords.len();
-    let fits = |span: &Span, chord: usize| {
-        let shares = &tables.melody[chord];
-        let fit = |class: usize| shares[(class + 12 - usize::from(tonic)) % 12] - EVEN;
-        weight
-            * (0..12)
-                .map(|class| span.sung[class] * fit(class))
-                .sum::<f64>()
-    };
-    let mut scores: Vec<f64> = (0..count)
-        .map(|chord| tables.first[chord] + fits(&spans[0], chord))
-        .collect();
-    let mut before: Vec<Vec<usize>> = Vec::with_capacity(spans.len());
-    for span in &spans[1..] {
-        let steps = if span.first {
-            tables.bars
-        } else {
-            tables.halves
-        };
-        let (from, next) = (0..count)
-            .map(|to| {
-                let (score, chord) =
-                    best_of(scores.iter().zip(steps).map(|(s, step)| s + step[to]));
-                (chord, score + fits(span, to))
-            })
-            .unzip();
-        before.push(from);
-        scores = next;
-    }
-    let (score, mut chord) = best_of((0..count).map(|i| scores[i] + tables.last[i]));
-    let mut path = vec![chord];
-    for from in before.iter().rev() {
-        chord = from[chord];
-        path.push(chord);
-    }
-    path.reverse();
-    (score, path)
-}
-
-/// The highest of `scores` and where it is, the first of equals.
-fn best_of(scores: impl Iterator<Item = f64>) -> (f64, usize) {
-    scores
-        .enumerate()
-        .fold((f64::NEG_INFINITY, 0), |best, (i, score)| {
-            if score > best.0 { (score, i) } else { best }
-        })
-}
-
 /// Adds the notes of the chord on `root` in `span` to `notes`, as `figure`
 /// plays them, each beat of `division` parts.
 fn play(
@@ -850,8 +480,11 @@ fn play(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrange::hands::strikes_of;
+    use crate::arrange::testing::{bars, melody, on, twinkle};
+    use crate::arrange::{Chord, ChordKind, Mode, harmonize};
     use crate::plan::Placement;
-    use crate::{Flute, Harp, Harpsichord, Organ, Part, Piano, Session, TrackChord};
+    use crate::{Flute, Harp, Harpsichord, Organ, Part, Session, TrackChord};
 
     const FIGURES: [Figure; 6] = [
         Figure::Broken,
@@ -862,35 +495,24 @@ mod tests {
         Figure::OpenFifths,
     ];
 
-    /// With neither a key nor chords given.
+    /// In C major, with the chords of [`twinkle`].
+    fn under_twinkle(track: Track, figure: Figure) -> Track {
+        let given = chords_at(&[
+            (0, 0, ChordKind::Major),
+            (2000, 5, ChordKind::Major),
+            (3000, 0, ChordKind::Major),
+            (4000, 5, ChordKind::Major),
+            (5000, 0, ChordKind::Major),
+            (6000, 7, ChordKind::Seventh),
+            (7000, 0, ChordKind::Major),
+        ]);
+        super::left_hand(track, &bars(4, 4), figure, &given).unwrap()
+    }
+
+    /// In C major, with the chords found.
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
-        super::left_hand(track, bars, figure, &Harmony::default())
-    }
-
-    fn on(instrument: Instrument, mut track: Track) -> Track {
-        track.instrument = instrument;
-        track
-    }
-
-    /// Notes of `keys` (0: a rest) and lengths in beats of 500 ms.
-    fn melody(notes: &[(u8, i64)]) -> Track {
-        let mut at = 0;
-        let mut events = Vec::new();
-        for &(key, beats) in notes {
-            if key > 0 {
-                let (start, length) = (Micros(at * 500_000), Micros(beats * 500_000));
-                events.push(Event::Note(TrackNote::new(Pitch::Key(key), start, length)));
-            }
-            at += beats;
-        }
-        let piano = Instrument::Piano(Piano::default());
-        Track::new(piano, Style::Melody, events)
-    }
-
-    /// `count` bars of `beats` beats of 500 ms.
-    fn bars(count: i64, beats: u8) -> Bars {
-        let length = 500_000 * i64::from(beats);
-        Bars::new((0..=count).map(|i| Micros(i * length)).collect(), beats)
+        let harmony = harmonize(&track, bars, Key::new(0, Mode::Major)).unwrap();
+        super::left_hand(track, bars, figure, &harmony).unwrap()
     }
 
     /// The keys, starts and lengths, in ms, of the lower hand.
@@ -907,73 +529,9 @@ mod tests {
         notes.collect()
     }
 
-    /// The first two lines of Twinkle, Twinkle, Little Star, in C.
-    fn twinkle() -> Track {
-        melody(&[
-            (72, 1),
-            (72, 1),
-            (79, 1),
-            (79, 1),
-            (81, 1),
-            (81, 1),
-            (79, 2),
-            (77, 1),
-            (77, 1),
-            (76, 1),
-            (76, 1),
-            (74, 1),
-            (74, 1),
-            (72, 2),
-        ])
-    }
-
-    fn roots(track: &Track, count: i64, beats: u8) -> Vec<(u8, u8)> {
-        let bars = bars(count, beats);
-        let heard = track.events.iter().flat_map(|e| strikes_of(e).unwrap());
-        let spans = spans(&heard.collect::<Vec<_>>(), &bars).unwrap();
-        let chords = harmonized(spans, &Harmony::default()).unwrap().2;
-        let chords = chords.into_iter();
-        chords.map(|(root, quality)| (root, quality[1])).collect()
-    }
-
-    /// The chords one expects, in any key.
-    #[test]
-    fn finds_the_chords_of_a_song() {
-        let song = twinkle();
-        // C C, F C, F C, G C.
-        let expected = [0, 0, 5, 0, 5, 0, 7, 0].map(|root| (root, 4));
-        assert_eq!(roots(&song, 4, 4), expected);
-        let mut higher = song;
-        for event in &mut higher.events {
-            if let Event::Note(TrackNote {
-                pitch: Pitch::Key(key),
-                ..
-            }) = event
-            {
-                *key += 4;
-            }
-        }
-        assert_eq!(
-            roots(&higher, 4, 4),
-            expected.map(|(root, third)| ((root + 4) % 12, third))
-        );
-        // In A minor: Am, Dm, E, Am.
-        let minor = melody(&[
-            (69, 2),
-            (72, 1),
-            (74, 2),
-            (77, 1),
-            (76, 1),
-            (74, 1),
-            (71, 1),
-            (69, 3),
-        ]);
-        assert_eq!(roots(&minor, 4, 3), [(9, 3), (2, 3), (4, 4), (9, 3)]);
-    }
-
     #[test]
     fn plays_its_figures() {
-        let with = |figure| left_hand(twinkle(), &bars(4, 4), figure);
+        let with = |figure| under_twinkle(twinkle(), figure);
         let broken = with(Figure::Broken);
         // C3, G3, C4 and E4, each ringing on to the next chord; the last
         // chord struck.
@@ -1014,8 +572,7 @@ mod tests {
         let organ = Instrument::Organ(Organ::default());
         assert_eq!(Figure::usual(&organ), Figure::Hymn);
         let song = on(organ, twinkle());
-        let bars = bars(4, 4);
-        let played = left_hand(song.clone(), &bars, Figure::Hymn);
+        let played = under_twinkle(song.clone(), Figure::Hymn);
         let voices = lower(&played);
         let sounding = |at: i64| {
             let on = voices.iter().filter(|n| n.1 <= at && at < n.1 + n.2);
@@ -1049,10 +606,10 @@ mod tests {
             "{quiet:?}"
         );
         // A piano's notes fade: it strikes all of them.
-        let piano = left_hand(twinkle(), &bars, Figure::Hymn);
+        let piano = under_twinkle(twinkle(), Figure::Hymn);
         assert_eq!(lower(&piano).len(), 8 * 3);
         // Broken on the organ, one note at a time.
-        let broken = lower(&left_hand(song, &bars, Figure::Broken));
+        let broken = lower(&under_twinkle(song, Figure::Broken));
         assert!(broken[..28].iter().all(|n| n.2 == 250), "{broken:?}");
     }
 
@@ -1096,7 +653,7 @@ mod tests {
         let harpsichord = Instrument::Harpsichord(Harpsichord::default());
         assert_eq!(Figure::usual(&harpsichord), Figure::MovingBass);
         let song = on(harpsichord, twinkle());
-        let played = lower(&left_hand(song, &bars(4, 4), Figure::MovingBass));
+        let played = lower(&under_twinkle(song, Figure::MovingBass));
         // A note a beat, five in a bar, then the last chord, rolled.
         let (line, chord) = played.split_at(played.len() - 3);
         let in_bar: Vec<i64> = line[..5].iter().map(|n| n.1).collect();
@@ -1117,7 +674,7 @@ mod tests {
         let harp = Instrument::Harp(Harp::default());
         assert_eq!(Figure::usual(&harp), Figure::Broken);
         let song = on(harp, twinkle());
-        let played = left_hand(song, &bars(4, 4), Figure::Held);
+        let played = under_twinkle(song, Figure::Held);
         let first = [(48, 0, 1000), (52, 28, 972), (55, 56, 944)];
         assert_eq!(lower(&played)[..3], first);
     }
@@ -1128,11 +685,8 @@ mod tests {
     fn plays_open_fifths_on_a_folk_harp() {
         let harp = Instrument::Harp(Harp::default().kind(HarpKind::Folk));
         assert_eq!(Figure::usual(&harp), Figure::OpenFifths);
-        let on = |song: Track, bars: &Bars| {
-            let song = on(harp.clone(), song);
-            lower(&left_hand(song, bars, Figure::OpenFifths))
-        };
-        let played = on(twinkle(), &bars(4, 4));
+        let song = on(harp.clone(), twinkle());
+        let played = lower(&under_twinkle(song, Figure::OpenFifths));
         // C for the first bar, then F and C, half a bar each.
         let first = [
             (48, 0, 2000),
@@ -1150,7 +704,8 @@ mod tests {
         assert_eq!(played[played.len() - 3..], last);
         // Only notes of C, F and G without their thirds.
         assert!(played.iter().all(|n| [0, 5, 7, 2].contains(&(n.0 % 12))));
-        let waltz = on(melody(&[(76, 3), (79, 3), (72, 3)]), &bars(3, 3));
+        let waltz = on(harp, melody(&[(76, 3), (79, 3), (72, 3)]));
+        let waltz = lower(&left_hand(waltz, &bars(3, 3), Figure::OpenFifths));
         assert_eq!(
             waltz[..3],
             [(48, 0, 1500), (55, 500, 1000), (60, 1000, 500)]
@@ -1221,10 +776,10 @@ mod tests {
     }
 
     #[test]
-    fn leaves_what_it_cannot_play_under() {
+    fn refuses_what_it_cannot_play_under() {
         let song = twinkle();
         let good = bars(4, 4);
-        let of = |instrument| on(instrument, song.clone());
+        let given = chords_at(&[(0, 0, ChordKind::Major)]);
         let mut single = song.clone();
         single.style = Style::Single;
         let mut two_hands = song.clone();
@@ -1233,35 +788,42 @@ mod tests {
         let mut early = song.clone();
         let chord = TrackChord::new(vec![Pitch::Key(60)], Micros(-1), Micros(9));
         early.events.push(Event::Chord(chord));
-        for track in [
-            of(Instrument::Flute(Flute::default())),
-            single,
-            two_hands,
-            early,
-            melody(&[]),
+        let flute = on(Instrument::Flute(Flute::default()), song.clone());
+        for (track, error) in [
+            (flute, HandError::Instrument),
+            (single, HandError::Style),
+            (two_hands, HandError::LowerHand { at: 14 }),
+            (early, HandError::Event { at: 14 }),
         ] {
-            assert_eq!(left_hand(track.clone(), &good, Figure::Held), track);
+            let refused = super::left_hand(track, &good, Figure::Held, &given);
+            assert_eq!(refused, Err(error));
         }
+        let play = |bars: &Bars, figure| super::left_hand(song.clone(), bars, figure, &given);
         let late = Micros(i64::MAX);
         for bars in [
             Bars::new(Vec::new(), 4),
             Bars::new(vec![Micros(0)], 4),
             Bars::new(vec![Micros(5), Micros(5)], 4),
             Bars::new(vec![Micros(-1), Micros(5)], 4),
-            Bars::new(vec![Micros(i64::MAX - 1), late], 4),
             bars(4, 0),
             bars(4, 17),
             bars(4, 4).division(0),
         ] {
-            assert_eq!(left_hand(song.clone(), &bars, Figure::Held), song);
+            assert_eq!(play(&bars, Figure::Held), Err(HandError::Bars));
         }
+        // Nothing to play under is no error.
+        let after = Bars::new(vec![Micros(i64::MAX - 1), late], 4);
+        assert_eq!(play(&after, Figure::Held).unwrap(), song);
+        let nothing = melody(&[]);
+        let played = super::left_hand(nothing.clone(), &good, Figure::Held, &given);
+        assert_eq!(played.unwrap(), nothing);
         let long = Bars::new(vec![Micros(0), late], 16).division(4);
-        assert_ne!(left_hand(song.clone(), &long, Figure::Broken), song);
+        assert_ne!(play(&long, Figure::Broken).unwrap(), song);
     }
 
     fn chords_at(chords: &[(i64, u8, ChordKind)]) -> Harmony {
         let chord = |&(ms, root, kind)| (Micros(ms * 1000), Chord::new(root, kind));
-        Harmony::default().chords(chords.iter().map(chord).collect())
+        Harmony::new(Key::new(0, Mode::Major), chords.iter().map(chord).collect())
     }
 
     /// The pitch classes that sound at `at` ms, each once.
@@ -1273,66 +835,82 @@ mod tests {
         classes
     }
 
-    /// Each half of a bar plays the chord that sounds longest in it, the
-    /// earlier of two as long, whatever their order; before the first
-    /// chord there is nothing.
+    /// Each beat plays the chord that sounds longest in it, the earlier of two
+    /// as long, whatever their order; before the first chord there is nothing.
     #[test]
     fn plays_the_chords_given() {
         let given = chords_at(&[
-            (5600, 7, ChordKind::Major),
+            (5700, 7, ChordKind::Major),
             (2000, 9, ChordKind::Minor),
             (3000, 2, ChordKind::Minor),
-            // Half of 3 to 4 s, then 0.4 s of 4 to 5 s.
             (3500, 4, ChordKind::Major),
-            (4400, 12 + 5, ChordKind::Major),
+            // Half of 4 to 4.5 s.
+            (4250, 12 + 5, ChordKind::Major),
         ]);
-        let played = super::left_hand(twinkle(), &bars(4, 4), Figure::Held, &given);
-        let notes = lower(&played);
+        let play = |figure, given: &Harmony| {
+            super::left_hand(twinkle(), &bars(4, 4), figure, given).unwrap()
+        };
+        let notes = lower(&play(Figure::Held, &given));
         for (at, expected) in [
             (0, &[][..]),
             (1900, &[]),
             (2000, &[0, 4, 9]),
             (3000, &[2, 5, 9]),
-            (4000, &[0, 5, 9]),
-            // F until 5.6 s, G for 0.4 s.
-            (5000, &[0, 5, 9]),
-            (6000, &[2, 7, 11]),
+            (3499, &[2, 5, 9]),
+            (3500, &[4, 8, 11]),
+            (4499, &[4, 8, 11]),
+            (4500, &[0, 5, 9]),
+            // F until 5.7 s, G for 0.3 s.
+            (5499, &[0, 5, 9]),
+            (5500, &[2, 7, 11]),
             (7999, &[2, 7, 11]),
         ] {
             assert_eq!(classes(&notes, at), expected, "{at}");
         }
-        // A chord that starts within the first span is that span's.
+        // One that starts within a beat has all of it.
         let late = chords_at(&[(900, 0, ChordKind::Major)]);
-        let played = super::left_hand(twinkle(), &bars(4, 4), Figure::Held, &late);
-        assert_eq!(classes(&lower(&played), 0), [0, 4, 7]);
+        let notes = lower(&play(Figure::Held, &late));
+        assert_eq!(classes(&notes, 499), []);
+        assert_eq!(classes(&notes, 500), [0, 4, 7]);
         // Without a chord anywhere the track is as it was.
         for none in [chords_at(&[]), chords_at(&[(8000, 0, ChordKind::Major)])] {
             for figure in FIGURES {
-                let played = super::left_hand(twinkle(), &bars(4, 4), figure, &none);
-                assert_eq!(played, twinkle());
+                assert_eq!(play(figure, &none), twinkle());
             }
         }
     }
 
-    /// The chords it guesses, given, are played as guessed.
+    /// In bars that are not halved too, as [`chords()`](crate::arrange::chords()) does;
+    /// at one and a half beats, on the next.
     #[test]
-    fn plays_its_own_chords_given_as_guessed() {
-        let major = ChordKind::Major;
-        let given = chords_at(&[
-            (0, 0, major),
-            (2000, 5, major),
-            (3000, 0, major),
-            (4000, 5, major),
-            (5000, 0, major),
-            (6000, 7, ChordKind::Seventh),
-            (7000, 0, major),
-        ]);
-        let in_key = given.clone().key(Key::new(12, Mode::Major));
-        for figure in FIGURES {
-            let guessed = left_hand(twinkle(), &bars(4, 4), figure);
-            for given in [&given, &in_key] {
-                let played = super::left_hand(twinkle(), &bars(4, 4), figure, given);
-                assert_eq!(played, guessed, "{figure:?}");
+    fn changes_chord_within_any_bar() {
+        let song = melody(&[(76, 3), (74, 3), (72, 3)]);
+        let of = |beats: u8, change| {
+            let given = chords_at(&[(0, 0, ChordKind::Major), (change, 7, ChordKind::Major)]);
+            let bars = bars(9 / i64::from(beats) + 1, beats);
+            FIGURES.map(|figure| {
+                let played = super::left_hand(song.clone(), &bars, figure, &given).unwrap();
+                lower(&played)
+            })
+        };
+        for (beats, change, on) in [
+            (2, 500, 500),
+            (3, 750, 1000),
+            (3, 500, 500),
+            (5, 1250, 1500),
+        ] {
+            for (notes, figure) in of(beats, change).iter().zip(FIGURES) {
+                let bass = notes.iter().find(|n| n.1 >= on).unwrap();
+                assert_eq!(bass.1, on, "{figure:?} {notes:?}");
+                if !matches!(figure, Figure::Hymn | Figure::MovingBass) {
+                    assert_eq!(bass.0 % 12, 7, "{figure:?} {notes:?}");
+                }
+                let held = notes.iter().filter(|n| n.1 < on);
+                assert!(held.clone().count() > 0);
+                assert!(
+                    held.clone().all(|n| n.1 + n.2 <= on),
+                    "{figure:?} {notes:?}"
+                );
             }
         }
     }
@@ -1358,6 +936,7 @@ mod tests {
                 let given = chords_at(&[(0, root, kind)]);
                 for figure in FIGURES {
                     let played = super::left_hand(twinkle(), &bars(4, 4), figure, &given);
+                    let played = played.unwrap();
                     let notes = lower(&played);
                     assert_eq!(notes.iter().map(|n| n.1 + n.2).max(), Some(8000));
                     let own = notes.iter().filter(|n| of.contains(&(n.0 % 12))).count();
@@ -1379,26 +958,6 @@ mod tests {
         }
     }
 
-    /// Guessed in the key given, and not where that has no tables.
-    #[test]
-    fn guesses_chords_in_the_key_given() {
-        let play = |figure, tonic, mode| {
-            let given = Harmony::default().key(Key::new(tonic, mode));
-            super::left_hand(twinkle(), &bars(4, 4), figure, &given)
-        };
-        for figure in FIGURES {
-            let guessed = left_hand(twinkle(), &bars(4, 4), figure);
-            assert_eq!(play(figure, 0, Mode::Major), guessed);
-            assert_ne!(play(figure, 9, Mode::Minor), guessed);
-            for mode in [Mode::Dorian, Mode::Mixolydian] {
-                assert_eq!(play(figure, 0, mode), twinkle());
-            }
-        }
-        // It ends on the tonic.
-        let minor = lower(&play(Figure::Held, 9, Mode::Minor));
-        assert_eq!(classes(&minor, 7999), [0, 4, 9]);
-    }
-
     /// Between D minor and C major the bass steps over B in D Dorian,
     /// over B flat in D minor.
     #[test]
@@ -1410,13 +969,9 @@ mod tests {
             (4000, 2, ChordKind::Minor),
         ]);
         let play = |mode| {
-            let given = given.clone().key(Key::new(2, mode));
-            lower(&super::left_hand(
-                song.clone(),
-                &bars(5, 4),
-                Figure::MovingBass,
-                &given,
-            ))
+            let given = Harmony::new(Key::new(2, mode), given.chords.clone());
+            let played = super::left_hand(song.clone(), &bars(5, 4), Figure::MovingBass, &given);
+            lower(&played.unwrap())
         };
         for (mode, sixth, other) in [(Mode::Dorian, 11, 10), (Mode::Minor, 10, 11)] {
             let notes = play(mode);

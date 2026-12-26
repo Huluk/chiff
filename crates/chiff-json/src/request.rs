@@ -19,6 +19,8 @@ use chiff::{
 use serde::{Deserialize, Deserializer};
 use std::fmt;
 
+use arrange::HandFailure;
+
 pub(crate) mod arrange;
 pub(crate) mod track;
 
@@ -30,12 +32,14 @@ pub struct Request {
     pub(crate) start_only: bool,
 }
 
-/// Why a request could not be read: JSON not of its shape, or a key
-/// outside 0..=127, of a note (`None`) or of a run's step at `at`.
+/// Why a request could not be read: JSON not of its shape, a key
+/// outside 0..=127, of a note (`None`) or of a run's step at `at`, or a hand
+/// that cannot be written.
 #[derive(Debug)]
 pub(crate) enum ReadError {
     Json(serde_json::Error),
     Key { key: i64, at: Option<usize> },
+    Hand(HandFailure),
 }
 
 impl fmt::Display for ReadError {
@@ -48,6 +52,7 @@ impl fmt::Display for ReadError {
             ReadError::Key { key, at: Some(at) } => {
                 write!(f, "key {key} outside 0..=127 or not tuned at {at}")
             }
+            ReadError::Hand(error) => error.fmt(f),
         }
     }
 }

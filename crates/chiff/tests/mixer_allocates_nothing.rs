@@ -4,7 +4,8 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
 use chiff::{
-    Event, Flute, Instrument, Micros, Part, Pitch, Session, Style, Timeline, Track, TrackNote,
+    Event, Flute, Instrument, Micros, Part, Pitch, Session, Stereo, Style, Timeline, Track,
+    TrackNote,
 };
 
 struct Counting;
@@ -51,7 +52,7 @@ fn allocates_nothing() {
     );
     let part = Part::track(&session, &track).unwrap();
     let mut timeline = Timeline::new(48_000).unwrap();
-    timeline.add(part.gain_db(12.0)).unwrap();
+    timeline.add(part.gain_db(12.0).pan(0.5)).unwrap();
     while timeline.render_next(0).unwrap() {}
     timeline
         .add(Part::audio([0.5; 9000], 48_000).unwrap())
@@ -69,7 +70,13 @@ fn allocates_nothing() {
     while mixer.fill(&mut block) > 0 {}
     assert_eq!(CALLS.get(), before);
     assert!(0 < mixer.position() && mixer.position() < 24_000);
-    for timeline in [timeline.clone(), timeline.unlimited()] {
+    let stereo = timeline.clone().stereo(Stereo::default()).unwrap();
+    for timeline in [
+        stereo.clone(),
+        stereo.unlimited(),
+        timeline.clone(),
+        timeline.unlimited(),
+    ] {
         let mut mixer = timeline.mixer();
         let mut block = [0.0; 700];
         let before = CALLS.get();

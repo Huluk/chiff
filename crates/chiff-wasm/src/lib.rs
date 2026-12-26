@@ -8,7 +8,7 @@
 //! stops the module, as WebAssembly here cannot unwind: its message goes to
 //! the console, and the module has to be made anew.
 
-use chiff::{Data, Micros, Part, improvise};
+use chiff::{Data, Micros, Part, Stereo, improvise};
 use chiff_json::failure::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_START, CODES};
 use chiff_json::{Failure, Place};
 use js_sys::{Float32Array, JSON, Object, Reflect};
@@ -290,13 +290,33 @@ impl Timeline {
         }))
     }
 
+    /// Puts it in stereo: a part panned wholly to one side is quieter by
+    /// `levelDb` (8 unless given) and later by `delay` µs (400) on the other.
+    /// Mixers made from then on give a left and a right sample in turns.
+    pub fn stereo(
+        &mut self,
+        #[wasm_bindgen(js_name = levelDb)] level_db: Option<f64>,
+        delay: Option<f64>,
+    ) -> Result<(), JsValue> {
+        let mut stereo = Stereo::default();
+        if let Some(level_db) = level_db {
+            stereo = stereo.level_db(level_db);
+        }
+        if delay.is_some() {
+            stereo = stereo.delay(micros(delay)?);
+        }
+        self.0 = self.0.clone().stereo(stereo).map_err(chiff_refused)?;
+        Ok(())
+    }
+
     /// An empty one that takes the sounds it has in common with `other` from
     /// there.
     pub fn sharing(other: &Timeline) -> Timeline {
         Timeline(chiff::Timeline::sharing(&other.0))
     }
 
-    /// Adds a track, its 0 at `at` µs, louder by `gainDb`.
+    /// Adds a track, its 0 at `at` µs, louder by `gainDb`, at `pan`, in stereo
+    /// from -1, left, to 1, right.
     #[wasm_bindgen(js_name = addTrack)]
     pub fn add_track(
         &mut self,
@@ -304,9 +324,10 @@ impl Timeline {
         #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
         at: Option<f64>,
         #[wasm_bindgen(js_name = gainDb)] gain_db: Option<f64>,
+        pan: Option<f64>,
     ) -> Result<(), JsValue> {
         let track = chiff_json::track(&text(track)?).map_err(refused)?;
-        self.add_planned(session, &track, at, gain_db)
+        self.add_planned(session, &track, at, gain_db, pan)
     }
 
     /// As `addTrack`, the track played in `rubato`.
@@ -318,9 +339,10 @@ impl Timeline {
         rubato: &Rubato,
         at: Option<f64>,
         #[wasm_bindgen(js_name = gainDb)] gain_db: Option<f64>,
+        pan: Option<f64>,
     ) -> Result<(), JsValue> {
         let track = chiff_json::track(&text(track)?).map_err(refused)?;
-        self.add_planned(session, &rubato.0.apply(track), at, gain_db)
+        self.add_planned(session, &rubato.0.apply(track), at, gain_db, pan)
     }
 
     fn add_planned(
@@ -329,24 +351,33 @@ impl Timeline {
         track: &chiff::Track,
         at: Option<f64>,
         gain_db: Option<f64>,
+        pan: Option<f64>,
     ) -> Result<(), JsValue> {
         let part = Part::track(&session.0, track).map_err(|e| refused(Failure::planning(&e)))?;
-        self.add(part, at, gain_db)
+        self.add(part, at, gain_db, pan)
     }
 
-    /// Adds `audio` from `at` µs on, louder by `gainDb`.
+    /// Adds `audio` from `at` µs on, louder by `gainDb`, at `pan`.
     #[wasm_bindgen(js_name = addAudio)]
     pub fn add_audio(
         &mut self,
         audio: &Audio,
         at: Option<f64>,
         #[wasm_bindgen(js_name = gainDb)] gain_db: Option<f64>,
+        pan: Option<f64>,
     ) -> Result<(), JsValue> {
-        self.add(audio.0.clone(), at, gain_db)
+        self.add(audio.0.clone(), at, gain_db, pan)
     }
 
-    fn add(&mut self, part: Part, at: Option<f64>, gain_db: Option<f64>) -> Result<(), JsValue> {
+    fn add(
+        &mut self,
+        part: Part,
+        at: Option<f64>,
+        gain_db: Option<f64>,
+        pan: Option<f64>,
+    ) -> Result<(), JsValue> {
         let part = part.at(micros(at)?).gain_db(gain_db.unwrap_or(0.0));
+        let part = part.pan(pan.unwrap_or(0.0));
         self.0.add(part).map_err(chiff_refused)
     }
 
@@ -418,7 +449,8 @@ pub struct Mixer(chiff::Mixer);
 #[wasm_bindgen]
 impl Mixer {
     /// Fills `out` with the next samples and gives how many were the
-    /// piece's and rendered, the rest silence.
+    /// piece's and rendered, the rest silence. In stereo a left and a right
+    /// sample take turns, and both count.
     pub fn fill(&mut self, out: &mut [f32]) -> usize {
         self.0.fill(out)
     }
@@ -438,6 +470,12 @@ impl Mixer {
     #[wasm_bindgen(getter)]
     pub fn samples(&self) -> f64 {
         self.0.samples() as f64
+    }
+
+    /// 1, or 2 in stereo.
+    #[wasm_bindgen(getter)]
+    pub fn channels(&self) -> usize {
+        self.0.channels()
     }
 
     #[wasm_bindgen(getter, js_name = sampleRate)]

@@ -37,8 +37,8 @@ pub fn session(json: &str, data: Data) -> Result<Session, Failure> {
     Ok(request::track::session(json, data)?)
 }
 
-/// Reads a track; a key's error is in track 0, JSON not of its shape has no
-/// place.
+/// Reads a track; the error of a key or a hand is in track 0, JSON not of its
+/// shape has no place.
 pub fn track(json: &str) -> Result<Track, Failure> {
     request::track::parse_track(json).map_err(|error| match error {
         request::ReadError::Key { at, .. } => Failure::from(error).in_track(at),

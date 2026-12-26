@@ -500,6 +500,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-chords"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+]
+
+[[package]]
 name = "tune-clarinet"
 version = "0.2.0"
 dependencies = [

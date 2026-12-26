@@ -6,7 +6,7 @@ use std::ptr;
 use std::slice;
 use std::sync::Arc;
 
-use chiff::{Micros, Mixer, Part, Timeline};
+use chiff::{Micros, Mixer, Part, Stereo, Timeline};
 
 use crate::rubato::ChiffRubato;
 use crate::session::{ChiffErrorPlace, ChiffSession, UNKNOWN, guarded_at, text};
@@ -153,9 +153,31 @@ pub unsafe extern "C" fn chiff_timeline_new(
     }
 }
 
+/// Puts `timeline` in stereo: a part panned to one side is quieter by
+/// `level_db` and later by `delay` µs on the other.
+///
+/// # Safety
+///
+/// `timeline` is null or live, and no other call on it runs.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_timeline_stereo(
+    timeline: *mut ChiffTimeline,
+    level_db: f64,
+    delay: i64,
+) -> c_int {
+    let set = guarded(|| {
+        // SAFETY: null or live and used by this call alone, by the contract.
+        let timeline = unsafe { timeline.as_mut() }.ok_or_else(|| null("timeline"))?;
+        let stereo = Stereo::default().level_db(level_db).delay(Micros(delay));
+        timeline.0 = timeline.0.clone().stereo(stereo).map_err(|e| refused(&e))?;
+        Ok(())
+    });
+    set.map_or_else(|code| code, |()| CHIFF_OK)
+}
+
 /// Adds the track `json` describes, planned under `session` and not
 /// rendered yet, to `timeline`, played in `rubato` if not null, its 0 at
-/// `at` µs, louder by `gain_db`.
+/// `at` µs, louder by `gain_db`, at `pan`.
 ///
 /// # Safety
 ///
@@ -172,6 +194,7 @@ pub unsafe extern "C" fn chiff_timeline_add_track(
     rubato: *const ChiffRubato,
     at: i64,
     gain_db: f64,
+    pan: f64,
     place: *mut ChiffErrorPlace,
 ) -> c_int {
     let mut wrong = UNKNOWN;
@@ -189,7 +212,7 @@ pub unsafe extern "C" fn chiff_timeline_add_track(
             None => track,
         };
         let part = Part::track(&session.0, &track).map_err(|e| Failure::planning(&e))?;
-        let part = part.at(Micros(at)).gain_db(gain_db);
+        let part = part.at(Micros(at)).gain_db(gain_db).pan(pan);
         timeline.0.add(part).map_err(|e| refused(&e))
     });
     if !place.is_null() {
@@ -199,7 +222,7 @@ pub unsafe extern "C" fn chiff_timeline_add_track(
     added.map_or_else(|code| code, |()| CHIFF_OK)
 }
 
-/// Adds `audio` to `timeline` from `at` µs on, louder by `gain_db`.
+/// Adds `audio` to `timeline` from `at` µs on, louder by `gain_db`, at `pan`.
 ///
 /// # Safety
 ///
@@ -211,13 +234,14 @@ pub unsafe extern "C" fn chiff_timeline_add_audio(
     audio: *const ChiffAudio,
     at: i64,
     gain_db: f64,
+    pan: f64,
 ) -> c_int {
     let added = guarded(|| {
         // SAFETY: null or live and used by this call alone, by the contract.
         let timeline = unsafe { timeline.as_mut() }.ok_or_else(|| null("timeline"))?;
         // SAFETY: null or live, by the contract.
         let audio = unsafe { audio.as_ref() }.ok_or_else(|| null("audio"))?;
-        let part = audio.0.clone().at(Micros(at)).gain_db(gain_db);
+        let part = audio.0.clone().at(Micros(at)).gain_db(gain_db).pan(pan);
         timeline.0.add(part).map_err(|e| refused(&e))
     });
     added.map_or_else(|code| code, |()| CHIFF_OK)
@@ -496,6 +520,17 @@ pub unsafe extern "C" fn chiff_mixer_samples(mixer: *const ChiffMixer) -> u64 {
     unsafe { mixer.as_ref() }.map_or(0, |mixer| mixer.0.samples())
 }
 
+/// 1, or 2 for a timeline in stereo; 0 for null.
+///
+/// # Safety
+///
+/// As `chiff_mixer_position`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_mixer_channels(mixer: *const ChiffMixer) -> u32 {
+    // SAFETY: by the contract above.
+    unsafe { mixer.as_ref() }.map_or(0, |mixer| mixer.0.channels() as u32)
+}
+
 /// The timeline's sample rate; 0 for null.
 ///
 /// # Safety
@@ -583,7 +618,9 @@ mod tests {
         // SAFETY: live handles or null, a C string, a local.
         let code = unsafe {
             let json = json.as_ptr();
-            chiff_timeline_add_track(timeline, session, json, rubato, at, gain_db, &mut place)
+            chiff_timeline_add_track(
+                timeline, session, json, rubato, at, gain_db, 0.0, &mut place,
+            )
         };
         (code, place)
     }
@@ -643,7 +680,7 @@ mod tests {
             let sound = audio(&click, RATE);
             for at in [0, 700_000] {
                 // SAFETY: live handles.
-                let code = unsafe { chiff_timeline_add_audio(timeline, sound, at, -1.5) };
+                let code = unsafe { chiff_timeline_add_audio(timeline, sound, at, -1.5, 0.0) };
                 assert_eq!(code, CHIFF_OK, "{}", last_error());
                 let part = Part::audio(click, RATE).unwrap();
                 want.add(part.at(Micros(at)).gain_db(-1.5)).unwrap();
@@ -991,6 +1028,7 @@ mod tests {
                     ptr::null(),
                     at,
                     0.0,
+                    0.0,
                     &mut place,
                 );
                 (code, place)
@@ -1019,6 +1057,7 @@ mod tests {
                     good.as_ptr(),
                     ptr::null(),
                     0,
+                    0.0,
                     0.0,
                     ptr::null_mut()
                 ),
@@ -1062,7 +1101,7 @@ mod tests {
             (0, f64::NAN, CHIFF_ERROR_INVALID_GAIN, "NaN"),
         ] {
             // SAFETY: live handles.
-            let got = unsafe { chiff_timeline_add_audio(timeline, short, at, gain) };
+            let got = unsafe { chiff_timeline_add_audio(timeline, short, at, gain, 0.0) };
             assert_eq!(got, code, "{message}");
             assert!(last_error().contains(message), "{}", last_error());
         }
@@ -1070,15 +1109,15 @@ mod tests {
         unsafe {
             assert_eq!(chiff_timeline_samples(timeline), 0);
             assert_eq!(
-                chiff_timeline_add_audio(timeline, other, 0, 0.0),
+                chiff_timeline_add_audio(timeline, other, 0, 0.0, 0.0),
                 CHIFF_ERROR_INVALID_SAMPLE_RATE
             );
             assert_eq!(
-                chiff_timeline_add_audio(timeline, ptr::null(), 0, 0.0),
+                chiff_timeline_add_audio(timeline, ptr::null(), 0, 0.0, 0.0),
                 CHIFF_ERROR_NULL_ARGUMENT
             );
             assert_eq!(
-                chiff_timeline_add_audio(ptr::null_mut(), short, 0, 0.0),
+                chiff_timeline_add_audio(ptr::null_mut(), short, 0, 0.0, 0.0),
                 CHIFF_ERROR_NULL_ARGUMENT
             );
             assert_eq!(last_error(), "timeline is NULL");
@@ -1127,7 +1166,10 @@ mod tests {
             assert_eq!(chiff_timeline_peak(timeline, &mut peak), CHIFF_OK);
             assert_eq!(peak, 0.0);
             for _ in 0..2 {
-                assert_eq!(chiff_timeline_add_audio(timeline, sound, 0, 0.0), CHIFF_OK);
+                assert_eq!(
+                    chiff_timeline_add_audio(timeline, sound, 0, 0.0, 0.0),
+                    CHIFF_OK
+                );
             }
             assert_eq!(chiff_timeline_peak(timeline, &mut peak), CHIFF_OK);
             assert_eq!((peak, last_error().as_str()), (1.5, ""));
@@ -1170,7 +1212,10 @@ mod tests {
         let mut buf = [f32::NAN; 4];
         // SAFETY: live handles, nulls and locals; each handle freed once.
         unsafe {
-            assert_eq!(chiff_timeline_add_audio(timeline, sound, 0, 0.0), CHIFF_OK);
+            assert_eq!(
+                chiff_timeline_add_audio(timeline, sound, 0, 0.0, 0.0),
+                CHIFF_OK
+            );
             assert_eq!(chiff_mixer_new(timeline, &mut mixer), CHIFF_OK);
             assert_eq!(
                 chiff_mixer_new(ptr::null(), &mut ptr::null_mut()),
@@ -1198,5 +1243,80 @@ mod tests {
             chiff_mixer_free(mixer);
             chiff_mixer_free(ptr::null_mut());
         }
+    }
+
+    #[test]
+    fn mixes_in_stereo_as_the_rust_api() {
+        let (json, tracks) = piece();
+        let session = new_session(&json, ptr::null());
+        let (rust, parts) = rust_piece();
+        let mut want = Timeline::new(RATE)
+            .unwrap()
+            .stereo(Stereo::default())
+            .unwrap();
+        let timeline = new_timeline(false);
+        let Stereo {
+            level_db, delay, ..
+        } = Stereo::default();
+        // The numbers the header names.
+        assert_eq!((level_db, delay.0), (8.0, 400));
+        let mut place = UNKNOWN;
+        let sound = audio(&[0.9; 40], RATE);
+        let mut mixer = ptr::null_mut();
+        // SAFETY: C strings, live handles, nulls and locals; each handle
+        // freed once.
+        unsafe {
+            for (wrong_db, wrong_delay) in [(-1.0, 400), (8.0, 10_001)] {
+                assert_eq!(
+                    chiff_timeline_stereo(timeline, wrong_db, wrong_delay),
+                    crate::CHIFF_ERROR_INVALID_STEREO
+                );
+            }
+            assert_eq!(
+                chiff_timeline_stereo(ptr::null_mut(), 8.0, 400),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            for (t, (track, part)) in tracks.iter().zip(&parts).enumerate() {
+                let pan = [-1.0, 0.5, 0.0, 1.0][t % 4];
+                let json = c(track);
+                let add = |pan, place: &mut ChiffErrorPlace| {
+                    let (json, rubato) = (json.as_ptr(), ptr::null());
+                    chiff_timeline_add_track(timeline, session, json, rubato, 0, 3.0, pan, place)
+                };
+                assert_eq!(add(1.5, &mut place), crate::CHIFF_ERROR_INVALID_PAN);
+                assert_eq!(add(pan, &mut place), CHIFF_OK, "{}", last_error());
+                let part = Part::track(&rust, part).unwrap();
+                want.add(part.gain_db(3.0).pan(pan)).unwrap();
+            }
+            assert_eq!(
+                chiff_timeline_add_audio(timeline, sound, 100, 0.0, -0.5),
+                CHIFF_OK
+            );
+            // Asked for after parts are added, it holds for them too.
+            assert_eq!(chiff_timeline_stereo(timeline, 8.0, 400), CHIFF_OK);
+            let part = Part::audio([0.9; 40], RATE).unwrap();
+            want.add(part.at(Micros(100)).pan(-0.5)).unwrap();
+            render(timeline);
+            assert_eq!(chiff_timeline_samples(timeline), want.samples());
+            assert_eq!(chiff_mixer_new(timeline, &mut mixer), CHIFF_OK);
+            assert_eq!(chiff_mixer_channels(mixer), 2);
+            assert_eq!(chiff_mixer_channels(ptr::null()), 0);
+        }
+        while want.render_next(0).unwrap() {}
+        let mut all = vec![0.0; 2 * want.samples() as usize];
+        assert_eq!(want.mixer().fill(&mut all), all.len());
+        let mut got = vec![f32::NAN; all.len()];
+        // SAFETY: live handles, a buffer of its length; each handle freed
+        // once.
+        unsafe {
+            let count = chiff_mixer_fill(mixer, got.as_mut_ptr(), got.len());
+            assert_eq!(count, got.len());
+            assert_eq!(chiff_mixer_position(mixer), want.samples());
+            chiff_mixer_free(mixer);
+            chiff_audio_free(sound);
+            chiff_timeline_free(timeline);
+            chiff_session_free(session);
+        }
+        assert_eq!(bits(&got), bits(&all));
     }
 }

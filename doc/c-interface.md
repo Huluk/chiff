@@ -65,8 +65,9 @@ variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
 ([unstable](instruments/voice.md) while it is still being tuned),
-21, the key's, 22 to 32, level 2's, 33, the emphasis's, 34, the tune's, and 35,
-MIDI's, until 0.1; their numbers are reserved, but what they refuse may change in
+21, the key's, 22 to 32, level 2's, 33, the emphasis's, 34, the tune's, 35,
+MIDI's, 36, a hand's, and 37 and 38, a pan's and stereo's, until 0.1; their
+numbers are reserved, but what they refuse may change in
 any release.
 
 | Code | Name | Meaning |
@@ -104,6 +105,9 @@ any release.
 | 33 | `CHIFF_ERROR_INVALID_EMPHASIS` | [`InvalidEmphasis`](errors.md#invalidemphasis) |
 | 34 | `CHIFF_ERROR_INVALID_TUNE` | [`TuneError`](errors.md#errors-of-a-tune) of `chiff::arrange` |
 | 35 | `CHIFF_ERROR_INVALID_MIDI` | no [MIDI file](#midi-files) of format 0 or 1, or a broken one |
+| 36 | `CHIFF_ERROR_INVALID_HAND` | [`HandError`](errors.md#errors-of-a-hand) of `chiff::arrange` |
+| 37 | `CHIFF_ERROR_INVALID_PAN` | [`InvalidPan`](errors.md#errors-of-the-timeline) |
+| 38 | `CHIFF_ERROR_INVALID_STEREO` | [`InvalidStereo`](errors.md#errors-of-the-timeline) |
 
 28, 29 and 31 are not used: they stood for errors of plans, which are gone.
 
@@ -373,13 +377,13 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
 rubato     = {"strength": number, "slow_ending"?: bool = true,
               "melody_lead"?: micros | null = null}
 right_hand = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "key": {"tonic": pitch_class, "mode": mode},
               "amount"?: number = 0.5,
-              "key"?: {"tonic": pitch_class, "mode": mode} | null = null,
               "chords"?: [[micros, chord], ...] | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "key": {"tonic": pitch_class, "mode": mode},
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
                          | "moving_bass" | "open_fifths" | null = null,
-              "key"?: {"tonic": pitch_class, "mode": mode} | null = null,
               "chords"?: [[micros, chord], ...] | null = null,
               "alone"?: bool = false}
 mode       = "major" | "minor" | "dorian" | "mixolydian"
@@ -423,22 +427,22 @@ read in a harmony alone. A track's `note_end` is `Track::note_end`
 ([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
 last where the last one ends, `beats` and `division` are those of `Bars`, and
 without a `figure` it is the instrument's `Figure::usual`. `key` and `chords`
-are what is known of the harmony, each chord from its start to the next one's;
-what is left out is guessed. In Dorian and Mixolydian chords are not guessed: a
-track with such a `key` and no `chords` stays as written.
-Bars it cannot use are no error; the track then stays as written.
+are the harmony, each chord from its start to the next one's; without `chords`,
+`harmonize` finds them for the melody as written
+([chords for a track](planner.md#chords-for-a-track)).
+A hand that cannot be written, as on another instrument, is refused with
+`CHIFF_ERROR_INVALID_HAND` ([errors of a hand](errors.md#errors-of-a-hand)).
 One key is taken for the whole track: where a song changes key, pass the part in
 each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
-as with other stops of an organ; without a left hand that track is silent.
+as with other stops of an organ; without a chord that track is silent.
 `"right_hand": {"improvised": ...}` plans a piano's melody fuller, with the notes
 `right_hand` of `chiff::arrange` adds under it for the hand that plays it
 ([right hand](planner.md#right-hand)): `amount` says how many, from 0, none, to
 1; the other fields are those of `left_hand`. They are added before a left hand
 is made up, which stays below them, and after hands are split; `alone` leaves
-them out with the melody. Give both hands the same `key` and `chords` where they
-are known. On other instruments, or where there is a lower hand already, the
-track stays as written.
+them out with the melody. Give both hands the same `key` and `chords`; without
+`chords` both find the same, as both look at the melody alone.
 `"expression": "improvised"` plans the track, with those hands, as
 `improvise::expression` returns it at a strength of 0.5, or at the `strength`
 given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
@@ -469,7 +473,8 @@ A melody of two bars in 4/4 at 120 beats a minute, for the piano:
    {"note": {"pitch": {"key": 76}, "start": 0, "length": 1000000}},
    {"note": {"pitch": {"key": 74}, "start": 1000000, "length": 1000000}},
    {"note": {"pitch": {"key": 72}, "start": 2000000, "length": 2000000}}],
- "left_hand": {"improvised": {"bars": [0, 2000000, 4000000], "beats": 4}},
+ "left_hand": {"improvised": {"bars": [0, 2000000, 4000000], "beats": 4,
+                               "key": {"tonic": 0, "mode": "major"}}},
  "expression": "improvised"}
 ```
 
@@ -483,7 +488,8 @@ ChiffErrorPlace place;
 
 if (chiff_session_new("{\"sample_rate\": 48000}", NULL, &session) != CHIFF_OK
     || chiff_timeline_new(48000, false, &timeline) != CHIFF_OK
-    || chiff_timeline_add_track(timeline, session, json, NULL, 0, 0.0, &place)
+    || chiff_timeline_add_track(timeline, session, json, NULL, 0, 0.0, 0.0,
+                                &place)
            != CHIFF_OK) {
     char message[256];
     chiff_last_error(message, sizeof message); /* place.event: which event */
@@ -514,8 +520,8 @@ with the melody and played by all that share its beat:
 
 ```c
 chiff_rubato_new(melody, "{\"strength\": 0.5}", &rubato, &place);
-chiff_timeline_add_track(timeline, session, melody, rubato, 0, 0.0, &place);
-chiff_timeline_add_track(timeline, session, beat, rubato, 0, 0.0, &place);
+chiff_timeline_add_track(timeline, session, melody, rubato, 0, 0.0, 0.0, &place);
+chiff_timeline_add_track(timeline, session, beat, rubato, 0, 0.0, 0.0, &place);
 played = chiff_rubato_at(rubato, written); /* for a cursor, in µs */
 chiff_rubato_free(rubato); /* the tracks stay as they are */
 ```
@@ -541,18 +547,23 @@ handles:
   sample rate and whether its peaks go `unlimited`;
   `chiff_timeline_add_track` adds a track as JSON, rendered by
   `chiff_timeline_render_next`, `chiff_timeline_add_audio` audio, each at its
-  start in µs and its gain in dB. There is no handle for Rust's `Part`: start and gain are given
+  start in µs, its gain in dB and its pan from -1 to 1. There is no handle for Rust's `Part`: these are given
   when adding, and one audio may be added many times.
   `int chiff_timeline_peak(const ChiffTimeline *timeline, float *peak)`
   puts the piece's [peak](timeline.md#the-peak) into `peak`, which it
   leaves as it is on failure.
+  `int chiff_timeline_stereo(ChiffTimeline *timeline, double level_db,
+  int64_t delay)` puts it in [stereo](timeline.md#stereo); chiff's own choice
+  is 8.0 dB and 400 µs. `chiff_mixer_fill` then gives a left and a right sample
+  in turns, its `len` and what it returns counting both, and
+  `uint32_t chiff_mixer_channels(const ChiffMixer *mixer)` is 2.
 - `ChiffMixer`: a play head, of what the timeline held when
   `chiff_mixer_new` made it.
 
 ```c
 chiff_timeline_new(48000, false, &timeline);
-chiff_timeline_add_track(timeline, session, track, NULL, 0, 0.0, NULL);
-chiff_timeline_add_audio(timeline, cajon, 500000, -3.0);
+chiff_timeline_add_track(timeline, session, track, NULL, 0, 0.0, 0.0, NULL);
+chiff_timeline_add_audio(timeline, cajon, 500000, -3.0, 0.0);
 chiff_mixer_new(timeline, &mixer);
 
 /* on a thread of its own, or several */
@@ -611,9 +622,9 @@ pitch, each a note on a key with its `start`, `length`, `gain_db` and `hand`,
 `"lower"` or, of the right hand, `"upper"`. A note of the right hand also has the
 `weight` and the `emphasis` of the melody's note above it, where that has them.
 The notes of a rolled chord start one after another, as they are
-played. Where there is nothing to write the array is empty: on an
-instrument that has none, over bars that cannot be used, before any chord. On
-failure `out` holds `NULL` and `place` the event, as for `chiff_timeline_add_track`.
+played. Without a note or a chord in the bars the array is empty. On
+failure, also on an instrument that has no such hand, `out` holds `NULL` and
+`place` the event, as for `chiff_timeline_add_track`.
 
 ```c
 char *notes;

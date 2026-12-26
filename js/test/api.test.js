@@ -123,6 +123,24 @@ test("mixes a timeline the same from any start", () => {
   assert.equal(again.renderNext(0), false);
 });
 
+test("mixes in stereo where asked to", () => {
+  const timeline = new Timeline(48000, true);
+  assert.equal(timeline.mixer().channels, 1);
+  timeline.stereo(6);
+  timeline.addAudio(new Audio(new Float32Array([1, 1]), 48000), 0, 0, 1);
+  const mixer = timeline.mixer();
+  assert.deepEqual([mixer.channels, mixer.samples], [2, 21]);
+  const block = new Float32Array(42);
+  assert.equal(mixer.fill(block), 42);
+  assert.deepEqual([block[0], block[37]], [0, 0]);
+  assert.ok(Math.abs(block[1] / block[38] - 1.9953) < 1e-3);
+  assert.throws(() => timeline.stereo(8, -1), { code: "invalid_stereo" });
+  const click = new Audio(new Float32Array(1), 48000);
+  assert.throws(() => timeline.addAudio(click, 0, 0, 2), {
+    code: "invalid_pan",
+  });
+});
+
 test("plays tracks in a rubato", () => {
   const session = new Session({ sample_rate: RATE });
   const rubato = new Rubato(melody, { strength: 1 });
@@ -136,7 +154,8 @@ test("plays tracks in a rubato", () => {
 });
 
 test("writes a left hand that can be added to the track", () => {
-  const hand = arrangeLeftHand(melody, { bars: [0, 2000000], beats: 4 });
+  const key = { tonic: 0, mode: "major" };
+  const hand = arrangeLeftHand(melody, { bars: [0, 2000000], beats: 4, key });
   assert.ok(hand.length > 0);
   const both = {
     ...melody,
@@ -148,9 +167,10 @@ test("writes a left hand that can be added to the track", () => {
 
 test("writes notes for the right hand of a piano", () => {
   const piano = { ...melody, instrument: { piano: {} } };
-  const hand = { bars: [0, 2000000], beats: 4, amount: 1 };
+  const key = { tonic: 0, mode: "major" };
+  const hand = { bars: [0, 2000000], beats: 4, key, amount: 1 };
   assert.ok(arrangeRightHand(piano, hand).length > 0);
-  assert.deepEqual(arrangeRightHand(melody, hand), []);
+  assert.throws(() => arrangeRightHand(melody, hand), /right_hand: /);
 });
 
 test("reads a MIDI file into tracks", () => {

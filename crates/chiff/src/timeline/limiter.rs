@@ -24,8 +24,10 @@ pub(super) const REACH: (usize, usize) = (RELEASE + 1, AHEAD + BLOCK);
 
 #[derive(Clone)]
 pub(super) struct Limiter {
-    /// Samples in a cell.
+    /// Samples in a cell, of each channel.
     cell: usize,
+    /// How many channels lie side by side in the sum; one gain holds all.
+    channels: usize,
     /// The next sample given.
     position: u64,
     /// The next cell to mix.
@@ -40,13 +42,14 @@ pub(super) struct Limiter {
 }
 
 impl Limiter {
-    pub(super) fn new(cell: usize) -> Limiter {
+    pub(super) fn new(cell: usize, channels: usize) -> Limiter {
         Limiter {
             cell,
+            channels,
             position: 0,
             next: 0,
             base: 0,
-            held: vec![0.0; (AHEAD + BLOCK) * cell],
+            held: vec![0.0; (AHEAD + BLOCK) * cell * channels],
             gains: vec![1.0; AHEAD + BLOCK + RELEASE + 1],
         }
     }
@@ -58,11 +61,12 @@ impl Limiter {
         self.gains.fill(1.0);
     }
 
-    /// The next samples of the sum held at the limit; `sum` gives the sum
+    /// The next samples of the sum held at the limit, whole ones of all
+    /// channels; `sum` gives the sum
     /// from a sample on, at most [`BLOCK`] cells of it, silence past its
     /// end.
     pub(super) fn fill(&mut self, mut out: &mut [f32], mut sum: impl FnMut(u64, &mut [f32])) {
-        let cell = self.cell;
+        let (cell, channels) = (self.cell, self.channels);
         while !out.is_empty() {
             let q = self.position / cell as u64;
             while self.next <= q + AHEAD as u64 {
@@ -70,16 +74,22 @@ impl Limiter {
             }
             let i = (q - self.base) as usize;
             let k = (self.position % cell as u64) as usize;
-            let count = (cell - k).min(out.len());
-            let (now, rest) = out.split_at_mut(count);
-            let held = &self.held[i * cell + k..][..count];
+            let count = (cell - k).min(out.len() / channels);
+            let (now, rest) = out.split_at_mut(count * channels);
+            let held = &self.held[(i * cell + k) * channels..][..count * channels];
             let (a, b) = (self.gains[i], self.gains[i + 1]);
             if a == 1.0 && b == 1.0 {
                 now.copy_from_slice(held);
             } else {
-                for (k, (to, sample)) in (k..).zip(now.iter_mut().zip(held)) {
+                let both = now
+                    .chunks_exact_mut(channels)
+                    .zip(held.chunks_exact(channels));
+                for (k, (now, held)) in (k..).zip(both) {
                     let t = k as f64 / cell as f64;
-                    *to = (f64::from(*sample) * (a + (b - a) * t)) as f32;
+                    let gain = a + (b - a) * t;
+                    for (to, sample) in now.iter_mut().zip(held) {
+                        *to = (f64::from(*sample) * gain) as f32;
+                    }
                 }
             }
             self.position += count as u64;
@@ -90,10 +100,10 @@ impl Limiter {
     /// Mixes the next cells, up to [`BLOCK`], keeping those from `q` on, the
     /// cell of the next sample given.
     fn mix(&mut self, q: u64, sum: &mut impl FnMut(u64, &mut [f32])) {
-        let cell = self.cell;
+        let (cell, wide) = (self.cell, self.cell * self.channels);
         let gone = (q - self.base) as usize;
         if gone > 0 {
-            self.held.copy_within(gone * cell.., 0);
+            self.held.copy_within(gone * wide.., 0);
             self.gains.copy_within(gone.., 0);
             let kept = self.gains.len() - gone;
             self.gains[kept..].fill(1.0);
@@ -102,13 +112,13 @@ impl Limiter {
         // Cells before `base`, mixed after a seek, count by their peaks alone.
         let (at, cells) = match self.base.checked_sub(self.next) {
             Some(before @ 1..) => (0, before.min(BLOCK as u64) as usize),
-            _ => ((self.next - self.base) as usize * cell, BLOCK),
+            _ => ((self.next - self.base) as usize * wide, BLOCK),
         };
         let first = self.next;
-        let end = at + cells * cell;
+        let end = at + cells * wide;
         sum(first * cell as u64, &mut self.held[at..end]);
         for b in 0..cells {
-            let mixed = &self.held[at + b * cell..][..cell];
+            let mixed = &self.held[at + b * wide..][..wide];
             let peak = mixed.iter().fold(0f32, |peak, s| peak.max(s.abs()));
             self.pull(first + b as u64, f64::from(peak));
         }

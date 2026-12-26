@@ -172,7 +172,8 @@ voices up to 8 cents off their pitch and a room for each. Together they
 sound far better than without, and are kept for that; but measured over 32
 chords none of them moves the swing or the time in a hole by more than about
 3 dB or 3 points. Two equal partials at random phases cancel that often by
-themselves. Stereo would help.
+themselves. Stereo should help, now that it is there: each voice at a pan of
+its own. Not measured yet.
 
 ## Harp
 

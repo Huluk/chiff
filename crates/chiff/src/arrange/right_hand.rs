@@ -11,8 +11,8 @@ use crate::{Event, Hand, InstrumentKind, Lead, Pitch, Style, Track, TrackNote};
 
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::in_chord;
+use crate::arrange::hands::{HandError, harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
-use crate::arrange::left_hand::{harmonized, spans, strikes_of};
 use crate::plan::rules::key_of;
 
 /// The most notes added under one of the melody.
@@ -100,12 +100,11 @@ struct Sung<'a> {
 }
 
 /// `track` with notes made up under its melody, in the hand that plays it,
-/// for a piano: to call before [`crate::arrange::left_hand()`], which stays below them
-/// and, where no chords are given, guesses its own from both.
+/// for a piano: to call before [`crate::arrange::left_hand()`], which stays below them.
 ///
-/// The key and the chords are those of `given`; what it leaves out is guessed
-/// from the melody, as [`crate::arrange::left_hand()`] does. Before the first of given
-/// chords nothing is added.
+/// The key and the chords are those of `harmony`, best the same for both hands;
+/// [`harmonize()`](crate::arrange::harmonize()) finds the chords where they are not
+/// known. Before the first of them nothing is added.
 ///
 /// `amount` is how many, from 0, none, to 1, two under nearly every note; more
 /// than 1 counts as 1, less than 0 and NaN as 0. At a half there are about as
@@ -117,34 +116,44 @@ struct Sung<'a> {
 /// [`Style::Harmony`] led by its highest notes. The same track and bars give
 /// the same notes.
 ///
-/// A track comes back as it is on another instrument, in another style or
-/// without a lead, where a note is already of the lower hand, where the planner
-/// refuses its times, and for the bars and what is `given` as in
-/// [`crate::arrange::left_hand()`].
-pub fn right_hand(mut track: Track, bars: &Bars, amount: f64, given: &Harmony) -> Track {
-    if amount.is_nan() || amount <= 0.0 {
-        return track;
+/// It is refused on another instrument, in another style or without a lead,
+/// where a note is already of the lower hand, where the planner refuses its
+/// times, and for the bars as in [`crate::arrange::left_hand()`].
+pub fn right_hand(
+    mut track: Track,
+    bars: &Bars,
+    amount: f64,
+    harmony: &Harmony,
+) -> Result<Track, HandError> {
+    let added = made_up(&track, bars, amount, harmony)?;
+    if added.is_empty() {
+        return Ok(track);
     }
-    let Some(added) = made_up(&track, bars, amount.min(1.0), given) else {
-        return track;
-    };
     if track.style == Style::Melody {
         track.style = Style::Harmony(Lead::Highest);
     }
     track.events.extend(added.into_iter().map(Event::Note));
-    track
+    Ok(track)
 }
 
-fn made_up(track: &Track, bars: &Bars, amount: f64, given: &Harmony) -> Option<Vec<TrackNote>> {
-    if track.instrument.kind() != InstrumentKind::Piano || !bars.are_valid() {
-        return None;
+fn made_up(
+    track: &Track,
+    bars: &Bars,
+    amount: f64,
+    harmony: &Harmony,
+) -> Result<Vec<TrackNote>, HandError> {
+    if track.instrument.kind() != InstrumentKind::Piano {
+        return Err(HandError::Instrument);
     }
-    let led = lead_line(track)?;
-    let mut struck = Vec::new();
-    for event in &track.events {
-        struck.extend(strikes_of(event)?);
+    if !bars.are_valid() {
+        return Err(HandError::Bars);
     }
-    let (spans, tonality, chords) = harmonized(spans(&struck, bars)?, given)?;
+    let struck = upper_strikes(track)?;
+    let led = lead_line(track).ok_or(HandError::Style)?;
+    if amount.is_nan() || amount <= 0.0 {
+        return Ok(Vec::new());
+    }
+    let (spans, chords) = harmonized(&struck, bars, &harmony.chords);
     let mut melody: Vec<&TrackNote> = Vec::new();
     for event in &track.events {
         if let Event::Note(note) = event
@@ -194,16 +203,16 @@ fn made_up(track: &Track, bars: &Bars, amount: f64, given: &Harmony) -> Option<V
             follows: before.is_some_and(|end| (note.start.0 - end) as f64 <= 0.25 * beat),
         });
     }
-    let counts = counts(&sung, amount);
+    let counts = counts(&sung, amount.min(1.0));
     let mut added = Vec::new();
-    for (note, keys) in sung.iter().zip(voiced(&sung, &counts, tonality)) {
+    for (note, keys) in sung.iter().zip(voiced(&sung, &counts, harmony.key)) {
         added.extend(keys.into_iter().map(|key| {
             let mut under = note.note.clone();
             under.pitch = Pitch::Key(key);
             under
         }));
     }
-    Some(added)
+    Ok(added)
 }
 
 /// The sets of `count` keys that may go under `sung`.
@@ -362,7 +371,7 @@ fn likeliest<T: Clone>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::{Chord, ChordKind, Figure, Mode, left_hand};
+    use crate::arrange::{Chord, ChordKind, Figure, Mode, harmonize, left_hand};
     use crate::improvise::expression;
     use crate::{Harp, Instrument, Micros, Part, Piano, Session};
 
@@ -400,8 +409,8 @@ mod tests {
         (Track::new(piano, Style::Melody, events), bars)
     }
 
-    fn guessed() -> Harmony {
-        Harmony::default()
+    fn in_a_minor(track: &Track, bars: &Bars) -> Harmony {
+        harmonize(track, bars, Key::new(9, Mode::Minor)).unwrap()
     }
 
     fn notes(track: &Track) -> Vec<TrackNote> {
@@ -418,14 +427,15 @@ mod tests {
     fn plays_under_the_melody() {
         let (track, bars) = greensleeves();
         let count = track.events.len();
-        assert_eq!(right_hand(track.clone(), &bars, 0.0, &guessed()), track);
-        assert_eq!(
-            right_hand(track.clone(), &bars, f64::NAN, &guessed()),
-            track
-        );
+        let harmony = in_a_minor(&track, &bars);
+        let fuller = |amount| right_hand(track.clone(), &bars, amount, &harmony).unwrap();
+        assert_eq!(fuller(0.0), track);
+        assert_eq!(fuller(f64::NAN), track);
         let mut before = 0;
         for amount in [0.2, 0.5, 0.9] {
-            let fuller = right_hand(track.clone(), &bars, amount, &guessed());
+            let fuller = fuller(amount);
+            // The melody is the same, and so are its chords.
+            assert_eq!(in_a_minor(&fuller, &bars), harmony);
             assert_eq!(fuller.events[..count], track.events);
             let led = lead_line(&fuller);
             assert_eq!(led, lead_line(&track));
@@ -439,7 +449,8 @@ mod tests {
                 let far = key_of(over.pitch) - key_of(note.pitch);
                 assert!((2..=12).contains(&far));
             }
-            let both = notes(&left_hand(fuller, &bars, Figure::Broken, &guessed()));
+            let both = left_hand(fuller, &bars, Figure::Broken, &harmony);
+            let both = notes(&both.unwrap());
             let (upper, lower) = both.split_at(count + added.len());
             for low in lower {
                 assert_eq!(low.hand, Hand::Lower);
@@ -453,7 +464,7 @@ mod tests {
             }
         }
         // The melody still stands out.
-        let shaped = notes(&expression(right_hand(track, &bars, 0.5, &guessed()), 0.5));
+        let shaped = notes(&expression(fuller(0.5), 0.5));
         let (melody, added) = shaped.split_at(count);
         for note in added {
             let over = melody.iter().find(|over| over.start == note.start).unwrap();
@@ -462,17 +473,15 @@ mod tests {
         }
     }
 
-    /// With chords given, the notes are of those, and none come before the
-    /// first; a mode without tables needs chords.
+    /// The notes are of the chords given, and none come before the first.
     #[test]
     fn keeps_to_the_chords_given() {
         let (track, bars) = greensleeves();
         let count = track.events.len();
-        let minor = Harmony::default().key(Key::new(9, Mode::Dorian));
-        assert_eq!(right_hand(track.clone(), &bars, 0.9, &minor), track);
         let from = bars.starts[1];
-        let given = minor.chords(vec![(from, Chord::new(9, ChordKind::Minor))]);
-        let fuller = right_hand(track, &bars, 0.9, &given);
+        let chord = Chord::new(9, ChordKind::Minor);
+        let given = Harmony::new(Key::new(9, Mode::Dorian), vec![(from, chord)]);
+        let fuller = right_hand(track, &bars, 0.9, &given).unwrap();
         let added = notes(&fuller).split_off(count);
         assert!(!added.is_empty());
         assert!(added.iter().all(|note| note.start >= from));
@@ -481,23 +490,34 @@ mod tests {
     }
 
     #[test]
-    fn leaves_other_tracks_and_plans_its_own() {
+    fn refuses_other_tracks_and_plans_its_own() {
         let (track, bars) = greensleeves();
-        let fuller = right_hand(track.clone(), &bars, 0.5, &guessed());
+        let harmony = in_a_minor(&track, &bars);
+        let fuller = right_hand(track.clone(), &bars, 0.5, &harmony).unwrap();
         let session = Session::new(48_000).unwrap();
         assert!(Part::track(&session, &fuller).is_ok());
-        let both = left_hand(track.clone(), &bars, Figure::Broken, &guessed());
+        let both = left_hand(track.clone(), &bars, Figure::Broken, &harmony).unwrap();
         let mut harp = track.clone();
         harp.instrument = Instrument::Harp(Harp::default());
-        let mut early = track;
+        let mut blocks = track.clone();
+        blocks.style = Style::Harmony(Lead::None);
+        let mut early = track.clone();
         if let Event::Note(note) = &mut early.events[0] {
             note.start = Micros(-1);
         }
-        for left in [both, harp, early] {
-            assert_eq!(right_hand(left.clone(), &bars, 0.5, &guessed()), left);
+        let lower = HandError::LowerHand {
+            at: track.events.len(),
+        };
+        for (left, error) in [
+            (both, lower),
+            (harp, HandError::Instrument),
+            (blocks, HandError::Style),
+            (early, HandError::Event { at: 0 }),
+        ] {
+            assert_eq!(right_hand(left, &bars, 0.5, &harmony), Err(error));
         }
         let none = Bars::new(Vec::new(), 2);
-        let (track, _) = greensleeves();
-        assert_eq!(right_hand(track.clone(), &none, 0.5, &guessed()), track);
+        let refused = right_hand(track, &none, 0.5, &harmony);
+        assert_eq!(refused, Err(HandError::Bars));
     }
 }
