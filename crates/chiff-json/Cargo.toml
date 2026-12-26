@@ -10,6 +10,7 @@ readme = "README.md"
 
 [dependencies]
 chiff = { path = "../chiff", version = "0.1.0" }
+chiff-midi = { path = "../chiff-midi", version = "0.1.0" }
 chiff-score = { path = "../chiff-score", version = "0.1.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

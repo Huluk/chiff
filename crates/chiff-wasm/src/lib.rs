@@ -36,6 +36,28 @@ export interface Rendered {
   held: number;
 }
 
+/** A MIDI file, its times in µs. */
+export interface Midi {
+  /** Where each bar starts, and at last where the last one ends. */
+  bars: number[];
+  metres: [number, { beats: number; unit: number }][];
+  parts: MidiPart[];
+}
+
+/** One instrument's notes in a MIDI file. */
+export interface MidiPart {
+  /** Of its track in the file. */
+  name: string | null;
+  file_track: number;
+  channel: number;
+  /** General MIDI's instrument, from 0. */
+  program: number;
+  /** General MIDI's key of a percussion instrument, on its channel. */
+  percussion: number | null;
+  /** To add to a timeline; null for an instrument chiff has not. */
+  track: { instrument: object; style: Json; events: object[] } | null;
+}
+
 /** In LUFS over the loudest 400 ms, and dB. */
 export interface Measured {
   loudest: number;
@@ -169,6 +191,17 @@ pub fn score_chords(
     #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
 ) -> Result<JsValue, JsValue> {
     JSON::parse(&chiff_json::chords_json(&text(tune)?).map_err(refused)?)
+}
+
+/// Reads a MIDI file: its bars and its parts, each with the track to play,
+/// by the instruments `choices` names or those of the file.
+#[wasm_bindgen(js_name = readMidi, unchecked_return_type = "Midi")]
+pub fn read_midi(
+    bytes: &[u8],
+    #[wasm_bindgen(unchecked_param_type = "Json | null")] choices: Option<JsValue>,
+) -> Result<JsValue, JsValue> {
+    let choices = choices.map(|json| text(&json)).transpose()?;
+    JSON::parse(&chiff_json::midi_json(bytes, choices.as_deref()).map_err(refused)?)
 }
 
 /// What tracks are planned under: sample rate, A4, tuning.

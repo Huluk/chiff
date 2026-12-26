@@ -77,6 +77,8 @@ codes! {
     CHIFF_ERROR_INVALID_AUDIO = 32,
     /// An `emphasis` not in -1..=1, or a chord's not one per note.
     CHIFF_ERROR_INVALID_EMPHASIS = 33,
+    /// Bytes that are no MIDI file of format 0 or 1, or a broken one.
+    CHIFF_ERROR_INVALID_MIDI = 34,
 }
 
 /// Where a planning error lies: its track, and its event (its index in the

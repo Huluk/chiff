@@ -33,6 +33,7 @@ first release; the licences its libraries carry are in its
 - [The timeline](#the-timeline): `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
 - [The score](#the-score): `chiff_score_left_hand`, `chiff_score_right_hand`,
   `chiff_score_chords`, `chiff_score_free`.
+- [MIDI files](#midi-files): `chiff_midi_read`, `chiff_midi_free`.
 
 ## Ownership
 
@@ -64,8 +65,8 @@ variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
 ([unstable](instruments/voice.md) while it is still being tuned),
-21, the key's, 22 to 32, level 2's, and 33, the emphasis's, until 0.1;
-their numbers are reserved, but what they refuse may change in any release.
+21, the key's, 22 to 32, level 2's, 33, the emphasis's, and 34, MIDI's,
+until 0.1; their numbers are reserved, but what they refuse may change in any release.
 
 | Code | Name | Meaning |
 |---|---|---|
@@ -100,6 +101,7 @@ their numbers are reserved, but what they refuse may change in any release.
 | 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
 | 32 | `CHIFF_ERROR_INVALID_AUDIO` | `InvalidAudio` |
 | 33 | `CHIFF_ERROR_INVALID_EMPHASIS` | [`InvalidEmphasis`](errors.md#invalidemphasis) |
+| 34 | `CHIFF_ERROR_INVALID_MIDI` | no [MIDI file](#midi-files) of format 0 or 1, or a broken one |
 
 28, 29 and 31 are not used: they stood for errors of plans, which are gone.
 
@@ -388,7 +390,7 @@ ornaments  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "amount"?: number = 0.5}
 scale      = [bool × 12, C to B] | null = null
 style      = "single" | "melody" | "strums" | "hits"
-           | {"harmony": {"lead": "highest" | "none"
+           | {"harmony": {"lead": "highest" | "none" | "equal"
                                 | {"given": [[micros, pitch], ...]}}}
 event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                        "gain_db"?: number = 0,
@@ -670,3 +672,36 @@ with notes that overlap. Three bars of C major:
  [24, {"root": 0, "kind": "major"}]]
 ```
 
+## MIDI files
+
+The parts of a MIDI file as tracks, by
+[`chiff-midi`](../crates/chiff-midi/README.md), which says what of a file is
+heard. It needs no session and plays nothing.
+
+- `int chiff_midi_read(const uint8_t *bytes, size_t len, const char *choices,
+  char **out)`: reads the `len` bytes of a file and puts what is in it into
+  `out`. `choices` is `NULL` or the JSON below. On failure `out` holds `NULL`:
+  `CHIFF_ERROR_INVALID_MIDI` for what is no MIDI file or a broken one,
+  `CHIFF_ERROR_BAD_JSON` for the choices.
+- `void chiff_midi_free(char *file)`: frees what it put into `out`; nothing for
+  `NULL`.
+
+```text
+choices  = {"instruments"?: [instrument | null, ...] = []}
+file     = {"bars": [micros, ...],
+            "metres": [[micros, {"beats": u8, "unit": u8}], ...],
+            "parts": [part, ...]}
+part     = {"name": string | null, "file_track": number, "channel": 0 to 15,
+            "program": 0 to 127, "percussion": key | null,
+            "track": track | null}
+```
+
+A part is played by the instrument at its place in `instruments`; where that is
+`null` or left out, by the one its `program` names, or on General MIDI's channel
+for percussion its key, `percussion`. Where chiff has none such, its `track` is
+`null`. To choose, read the file, look at its parts, and read it again.
+
+Each `track` is as `chiff_timeline_add_track` takes it, with the start of the
+file as its 0. Change it before, as any other: for a score written out at one
+velocity, for example, its `style` to `{"harmony": {"lead": "highest"}}`.
+`bars` are those a [`left_hand`](#sessions-and-tracks) takes.

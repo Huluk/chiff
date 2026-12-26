@@ -1400,6 +1400,39 @@ fn releases_the_notes_of_a_melody() {
     }
 }
 
+/// Each note of [`Lead::Equal`] sounds at its own gain, however many sound
+/// with it.
+#[test]
+fn keeps_the_balance_of_a_harmony_of_equals() {
+    let played = |key, start, length, gain_db| {
+        let note = TrackNote::new(Pitch::Key(key), ms(start), ms(length));
+        Event::Note(note.gain_db(gain_db))
+    };
+    let events = vec![
+        played(48, 0, 400, -12.0),
+        played(64, 0, 400, 0.0),
+        played(67, 10, 390, -3.0),
+        played(64, 400, 400, -6.0),
+        played(72, 400, 400, 2.0),
+    ];
+    let harp = Instrument::Harp(Harp::default());
+    for instrument in [piano(), guitar(), harp, harpsichord()] {
+        let track = Track::new(instrument, Style::Harmony(Lead::Equal), events.clone());
+        let plan = session().plan(&track).unwrap();
+        let mut gains: Vec<(u64, f64)> = plan
+            .placements()
+            .iter()
+            .filter(|p| !p.release)
+            .map(|p| (p.at / 48, p.gain * p.level))
+            .collect();
+        gains.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let mut want = [(0, -12.0), (0, 0.0), (10, -3.0), (400, -6.0), (400, 2.0)]
+            .map(|(at, db)| (at, from_db(db)));
+        want.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(gains, want);
+    }
+}
+
 /// A harmony's notes are let go at their written ends, before a new stroke
 /// of their key earlier, also where no line leads.
 #[test]

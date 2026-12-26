@@ -116,14 +116,31 @@ String _written(
   return _taken(out);
 });
 
-/// What a `chiff_score_` function put into [out], freed.
-String _taken(Pointer<Pointer<Utf8>> out) {
+/// What a `chiff_score_` function put into [out], freed, or what another put
+/// there, freed by [free].
+String _taken(
+  Pointer<Pointer<Utf8>> out, [
+  void Function(Pointer<Utf8>) free = chiff_score_free,
+]) {
   try {
     return out.value.toDartString();
   } finally {
-    chiff_score_free(out.value);
+    free(out.value);
   }
 }
+
+String midiJson(Uint8List bytes, String choices) => using((arena) {
+  final out = arena<Pointer<Utf8>>();
+  _check(
+    chiff_midi_read(
+      bytes.address,
+      bytes.length,
+      choices.toNativeUtf8(allocator: arena),
+      out,
+    ),
+  );
+  return _taken(out, chiff_midi_free);
+});
 
 AudioHandle newAudio(Float32List samples, int sampleRate) => using((arena) {
   final out = arena<Pointer<NativeAudio>>();

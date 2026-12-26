@@ -1,14 +1,16 @@
 //! What chiff's interfaces to other languages share: sounds, sessions and
-//! tracks read from JSON, notes written as JSON, and the codes of errors.
+//! tracks read from JSON, notes and MIDI files written as JSON, and the codes of errors.
 //! The JSON is described in doc/c-interface.md.
 
 use chiff::{Data, Renderer, Samples, Session, Sound, Track, improvise::RubatoStyle};
 
 pub mod failure;
+mod midi;
 mod request;
 mod written;
 
 pub use failure::{Failure, Place};
+pub use midi::midi_json;
 pub use request::Request;
 pub use written::{chords_json, left_hand_json, right_hand_json};
 

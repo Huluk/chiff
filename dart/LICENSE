@@ -215,6 +215,7 @@ Recordings and scores that values in chiff were fitted to.
 chiff
 chiff-c
 chiff-json
+chiff-midi
 chiff-organ
 chiff-score
 chiff-wasm

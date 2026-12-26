@@ -2,11 +2,11 @@
 //! shape of a track's events, and chords for a tune. Nothing is planned or
 //! rendered.
 
-use std::ffi::{CString, c_char, c_int};
-use std::ptr;
+use std::ffi::{c_char, c_int};
 
-use crate::session::{ChiffErrorPlace, UNKNOWN, guarded_at, text};
-use crate::{CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, Failure, fail};
+use crate::Failure;
+use crate::session::{ChiffErrorPlace, UNKNOWN, text};
+use crate::written::{free, put};
 
 /// Writes a left hand under the track `json` describes, as `left_hand` says,
 /// and puts its notes into `out`: a JSON array of events, in order of start,
@@ -106,35 +106,6 @@ unsafe fn written(
     code
 }
 
-/// Puts into `out` the JSON `write` returns, or null, with the place of the
-/// failure in `wrong`.
-///
-/// # Safety
-///
-/// `out` is null or points to a `char *` writable during the call.
-unsafe fn put(
-    out: *mut *mut c_char,
-    wrong: &mut ChiffErrorPlace,
-    write: impl FnOnce() -> Result<String, Failure>,
-) -> c_int {
-    if out.is_null() {
-        return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
-    }
-    // SAFETY: not null and writable, by the contract above.
-    unsafe { out.write(ptr::null_mut()) };
-    let written = guarded_at(wrong, || {
-        CString::new(write()?).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
-    });
-    match written {
-        Ok(json) => {
-            // SAFETY: as above.
-            unsafe { out.write(json.into_raw()) };
-            CHIFF_OK
-        }
-        Err(code) => code,
-    }
-}
-
 /// Frees what a `chiff_score_...` function put into its `out`; nothing for
 /// null.
 ///
@@ -144,15 +115,14 @@ unsafe fn put(
 /// since.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn chiff_score_free(notes: *mut c_char) {
-    if !notes.is_null() {
-        // SAFETY: a CString released above, by the contract.
-        drop(unsafe { CString::from_raw(notes) });
-    }
+    // SAFETY: the contract above is `free`'s.
+    unsafe { free(notes) }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::CStr;
+    use std::ffi::{CStr, CString};
+    use std::ptr;
 
     use chiff::{Event, Micros, Pitch, Track, TrackNote};
     use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
@@ -160,7 +130,9 @@ mod tests {
 
     use super::*;
     use crate::tests::last_error;
-    use crate::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_KEY};
+    use crate::{
+        CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_KEY, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK,
+    };
 
     /// Two bars of 4/4, for `instrument`, with `more` fields.
     fn melody(instrument: &str, more: &str) -> String {

@@ -7,7 +7,7 @@ The package in [`js`](../../js/README.md) builds and describes it.
 
 ## Licence
 
-MIT (see `LICENSE-MIT`). The module links chiff, chiff-score, chiff-json and
+MIT (see `LICENSE-MIT`). The module links chiff, chiff-score, chiff-midi, chiff-json and
 the crates below, so a page or an app that ships it must carry their notices:
 
 - wasm-bindgen, wasm-bindgen-shared, js-sys, cfg-if, serde, serde_core,

@@ -1,7 +1,7 @@
 //! What the interfaces return as JSON: notes `chiff-score` wrote and chords it
 //! found, in the shape doc/c-interface.md gives.
 
-use chiff::{Event, Hand, Pitch, Track, TrackNote};
+use chiff::{Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_OTHER, Failure};
@@ -37,21 +37,21 @@ pub fn chords_json(tune: &str) -> Result<String, Failure> {
 fn added_json(track: Track, write: impl FnOnce(Track) -> Track) -> Result<String, Failure> {
     let written = track.events.len();
     let added = write(track).events.split_off(written);
-    let mut notes: Vec<NoteOut> = added.iter().map(NoteOut::of).collect();
-    notes.sort_by_key(|note| (note.start, note.pitch));
-    let events: Vec<EventOut> = notes.into_iter().map(EventOut::Note).collect();
+    let mut events: Vec<EventOut> = added.iter().map(EventOut::of).collect();
+    events.sort_by_key(EventOut::place);
     serde_json::to_string(&events).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
 }
 
 /// An event of a track, as `request::track` reads it.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-enum EventOut {
+pub(crate) enum EventOut {
     Note(NoteOut),
+    Hit(HitOut),
 }
 
 #[derive(Serialize)]
-struct NoteOut {
+pub(crate) struct NoteOut {
     pitch: PitchOut,
     start: i64,
     length: i64,
@@ -63,43 +63,78 @@ struct NoteOut {
     emphasis: f64,
 }
 
+#[derive(Serialize)]
+pub(crate) struct HitOut {
+    start: i64,
+    strength: &'static str,
+    gain_db: f64,
+}
+
 fn is_zero(number: &f64) -> bool {
     *number == 0.0
 }
 
-#[derive(Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 enum PitchOut {
     Key(u8),
+    Exact { key: u8, cents: f64 },
+}
+
+impl EventOut {
+    /// Of a note or a hit, all that `chiff-score` and `chiff-midi` write.
+    pub(crate) fn of(event: &Event) -> EventOut {
+        match event {
+            Event::Note(note) => EventOut::Note(NoteOut::of(note)),
+            Event::Hit(hit) => EventOut::Hit(HitOut::of(hit)),
+            _ => unreachable!("only notes and hits are written"),
+        }
+    }
+
+    /// Its start, then its key.
+    fn place(&self) -> (i64, u8) {
+        match self {
+            EventOut::Note(note) => {
+                let (PitchOut::Key(key) | PitchOut::Exact { key, .. }) = note.pitch;
+                (note.start, key)
+            }
+            EventOut::Hit(hit) => (hit.start, 0),
+        }
+    }
+}
+
+impl HitOut {
+    fn of(hit: &TrackHit) -> HitOut {
+        HitOut {
+            start: hit.start.0,
+            strength: match hit.strength {
+                Strength::Plain => "plain",
+                Strength::Accented => "accented",
+                _ => unreachable!("chiff-midi writes these two"),
+            },
+            gain_db: hit.gain_db,
+        }
+    }
 }
 
 impl NoteOut {
-    fn of(event: &Event) -> NoteOut {
-        let Event::Note(TrackNote {
-            pitch: Pitch::Key(key),
-            start,
-            length,
-            gain_db,
-            weight,
-            hand,
-            emphasis,
-            ..
-        }) = *event
-        else {
-            unreachable!("a hand is written as notes on keys");
-        };
+    fn of(note: &TrackNote) -> NoteOut {
         NoteOut {
-            pitch: PitchOut::Key(key),
-            start: start.0,
-            length: length.0,
-            gain_db,
-            weight,
-            hand: match hand {
+            pitch: match note.pitch {
+                Pitch::Key(key) => PitchOut::Key(key),
+                Pitch::Exact { key, cents } => PitchOut::Exact { key, cents },
+                _ => unreachable!("notes are written on keys"),
+            },
+            start: note.start.0,
+            length: note.length.0,
+            gain_db: note.gain_db,
+            weight: note.weight,
+            hand: match note.hand {
                 Hand::Upper => "upper",
                 Hand::Lower => "lower",
-                _ => unreachable!("chiff-score writes for two hands"),
+                _ => unreachable!("notes are written for two hands"),
             },
-            emphasis,
+            emphasis: note.emphasis,
         }
     }
 }

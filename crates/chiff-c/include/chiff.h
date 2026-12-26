@@ -19,7 +19,7 @@ extern "C" {
  * of failure. The numbers are fixed from the first release: a value keeps
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
  * (the voice is still being tuned), 21, the key's, 22 to 32, level 2's
- * (sessions, tracks and timelines), and 33, the emphasis's; their
+ * (sessions, tracks and timelines), 33, the emphasis's, and 34, MIDI's; their
  * numbers are reserved, but what they refuse may change in any release.
  */
 #define CHIFF_OK 0
@@ -83,6 +83,8 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_AUDIO 32
 /* The emphasis of a note not in -1 to 1, or a chord's not one per note. */
 #define CHIFF_ERROR_INVALID_EMPHASIS 33
+/* Bytes that are no MIDI file of format 0 or 1, or a broken one. */
+#define CHIFF_ERROR_INVALID_MIDI 34
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -407,6 +409,21 @@ int chiff_score_chords(const char *tune, char **out);
 
 /* Frees what a chiff_score_ function put into its out; nothing for NULL. */
 void chiff_score_free(char *notes);
+
+/*
+ * Reads the len bytes of a MIDI file (doc/c-interface.md, "MIDI files") and
+ * puts it into out: a JSON object, NUL-terminated UTF-8, with its bars and its
+ * parts, each with the track to give to chiff_timeline_add_track. choices is
+ * NULL, or JSON with the instruments to play the parts by; without one a part
+ * is played by the instrument the file names, and its track is null where
+ * chiff has none such. Pass out to chiff_midi_free once done. On failure out,
+ * where not NULL, holds NULL. It needs no session.
+ */
+int chiff_midi_read(const uint8_t *bytes, size_t len, const char *choices,
+                    char **out);
+
+/* Frees what chiff_midi_read put into its out; nothing for NULL. */
+void chiff_midi_free(char *file);
 
 #ifdef __cplusplus
 }

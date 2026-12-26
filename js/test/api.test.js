@@ -10,6 +10,7 @@ import {
   hasOrgan,
   initSync,
   render,
+  readMidi,
   scoreChords,
   scoreLeftHand,
   scoreRightHand,
@@ -149,6 +150,24 @@ test("writes notes for the right hand of a piano", () => {
   const hand = { bars: [0, 2000000], beats: 4, amount: 1 };
   assert.ok(scoreRightHand(piano, hand).length > 0);
   assert.deepEqual(scoreRightHand(melody, hand), []);
+});
+
+test("reads a MIDI file into tracks", () => {
+  // A quarter of C4 on a violin.
+  const text = (chars) => [...chars].map((c) => c.charCodeAt(0));
+  const bytes = Uint8Array.from([
+    ...[...text("MThd"), 0, 0, 0, 6, 0, 0, 0, 1, 0, 96],
+    ...[...text("MTrk"), 0, 0, 0, 15, 0, 0xc0, 40],
+    ...[0, 0x90, 60, 80, 96, 0x80, 60, 0, 0, 0xff, 0x2f, 0],
+  ]);
+  const [violin] = readMidi(bytes).parts;
+  assert.deepEqual([violin.program, violin.track], [40, null]);
+  const { bars, parts } = readMidi(bytes, { instruments: [{ flute: {} }] });
+  assert.deepEqual(bars, [0, 2000000]);
+  const timeline = new Timeline(RATE);
+  timeline.addTrack(new Session({ sample_rate: RATE }), parts[0].track);
+  assert.equal(timeline.held, RATE / 2);
+  assert.throws(() => readMidi(bytes.slice(4)), { code: "invalid_midi" });
 });
 
 test("finds chords for a tune", () => {

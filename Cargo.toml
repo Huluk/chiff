@@ -4,6 +4,7 @@ members = [
     "crates/chiff",
     "crates/chiff-organ",
     "crates/chiff-score",
+    "crates/chiff-midi",
     "crates/chiff-json",
     "crates/chiff-c",
     "crates/chiff-wasm",

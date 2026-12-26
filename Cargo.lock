@@ -72,9 +72,19 @@ name = "chiff-json"
 version = "0.1.0"
 dependencies = [
  "chiff",
+ "chiff-midi",
  "chiff-score",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "chiff-midi"
+version = "0.1.0"
+dependencies = [
+ "chiff",
+ "chiff-organ",
+ "hound",
 ]
 
 [[package]]
