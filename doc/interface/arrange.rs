@@ -13,6 +13,37 @@
 // Clone, Copy, PartialEq, Eq, PartialOrd, Ord and Hash; and what is outside
 // semver (the features `tuning` and `testing`, hidden items).
 
+// arrange/mod.rs
+
+pub fn left_hand(
+    track: Track,
+    bars: &Bars,
+    figure: Figure,
+    harmony: &Harmony,
+) -> Result<Track, HandError>;
+
+pub fn right_hand(
+    track: Track,
+    bars: &Bars,
+    amount: f64,
+    harmony: &Harmony,
+) -> Result<Track, HandError>;
+
+pub fn ornaments(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+) -> Vec<(usize, Ornament)>;
+
+pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError>;
+
+pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError>;
+
+pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError>;
+
+pub fn downbeat(tune: &Tune) -> Result<i64, TuneError>;
+
 // arrange/bars.rs
 
 pub struct Bars {
@@ -25,19 +56,7 @@ impl Bars {
     pub fn division(self, division: u8) -> Bars;
 }
 
-// arrange/chords.rs
-
-pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError>;
-
-// arrange/downbeat.rs
-
-pub fn downbeat(tune: &Tune) -> Result<i64, TuneError>;
-
-// arrange/guess_key.rs
-
-pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError>;
-
-// arrange/hands.rs
+// arrange/error.rs
 
 pub enum HandError {
     Instrument,
@@ -51,9 +70,14 @@ impl HandError {
     pub fn event(self) -> Option<usize>;
 }
 
-// arrange/harmonize.rs
-
-pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError>;
+pub enum TuneError {
+    Quarter { quarter: i64 },
+    Note { at: usize },
+    End { end: i64 },
+    Downbeat { downbeat: i64 },
+    MetreChange { at: usize },
+    Caesura { at: usize },
+}
 
 // arrange/harmony.rs
 
@@ -102,7 +126,7 @@ impl Harmony {
     pub fn new(key: Key, chords: Vec<(Micros, Chord)>) -> Harmony;
 }
 
-// arrange/left_hand.rs
+// arrange/style.rs
 
 #[derive(Default)]
 pub enum Figure {
@@ -118,26 +142,6 @@ impl Figure {
     pub fn usual(instrument: &Instrument) -> Figure;
 }
 
-pub fn left_hand(
-    track: Track,
-    bars: &Bars,
-    figure: Figure,
-    harmony: &Harmony,
-) -> Result<Track, HandError>;
-
-// arrange/metre.rs
-
-pub struct Metre {
-    pub beats: u32,
-    pub unit: u32,
-}
-impl Metre {
-    pub fn new(beats: u32, unit: u32) -> Metre;
-}
-impl Default for Metre;
-
-// arrange/ornaments.rs
-
 #[derive(Default)]
 pub enum OrnamentStyle {
     #[default]
@@ -147,22 +151,6 @@ pub enum OrnamentStyle {
 impl OrnamentStyle {
     pub fn usual(instrument: &Instrument) -> OrnamentStyle;
 }
-
-pub fn ornaments(
-    track: &Track,
-    bars: &Bars,
-    style: OrnamentStyle,
-    amount: f64,
-) -> Vec<(usize, Ornament)>;
-
-// arrange/right_hand.rs
-
-pub fn right_hand(
-    track: Track,
-    bars: &Bars,
-    amount: f64,
-    harmony: &Harmony,
-) -> Result<Track, HandError>;
 
 // arrange/tune.rs
 
@@ -186,15 +174,6 @@ impl Tune {
     pub fn chant(self, chant: Chant) -> Tune;
 }
 
-pub enum TuneError {
-    Quarter { quarter: i64 },
-    Note { at: usize },
-    End { end: i64 },
-    Downbeat { downbeat: i64 },
-    MetreChange { at: usize },
-    Caesura { at: usize },
-}
-
 pub struct TuneNote {
     pub key: u8,
     pub start: i64,
@@ -213,3 +192,12 @@ pub struct Chant {
 impl Chant {
     pub fn neumes(self, neumes: Vec<i64>) -> Chant;
 }
+
+pub struct Metre {
+    pub beats: u32,
+    pub unit: u32,
+}
+impl Metre {
+    pub fn new(beats: u32, unit: u32) -> Metre;
+}
+impl Default for Metre;

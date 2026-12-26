@@ -1,8 +1,9 @@
 //! What the voice's recipe (`tuning/voice`) sees of the constants and the
 //! model here.
 
+use super::Singer;
 use super::model::glottal_harmonics;
-use super::{RATE_SPREAD, Singer, VIBRATO_RATE};
+use super::persona::{RATE_SPREAD, VIBRATO_RATE};
 use crate::synth::formant::{Formant, formant_gain};
 
 const VOWELS: [char; 5] = ['a', 'e', 'i', 'o', 'u'];

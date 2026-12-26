@@ -2,27 +2,14 @@
 //! one. Its tables are fitted, see `tuning/chords`.
 
 use crate::Track;
-
 use crate::arrange::bars::Bars;
 use crate::arrange::chain::{OfKey, Tables};
-use crate::arrange::chord_tables::TABLES;
-use crate::arrange::hands::HandError;
+use crate::arrange::error::HandError;
 use crate::arrange::harmonize::tune_of;
 use crate::arrange::harmony::{Key, Mode};
 use crate::arrange::places::{Place, places};
 
-/// The likeliest key of the melody of `track` in `bars`, major or minor, for
-/// [`harmonize()`](crate::arrange::harmonize()) where the caller does not know it, which
-/// reads the melody in the same way.
-///
-/// It is one for the whole track. Dorian and Mixolydian are never guessed: a
-/// tune in them gets a major or minor key. The same track and bars give the
-/// same key.
-pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError> {
-    guess_key_by(&TABLES, track, bars)
-}
-
-/// [`guess_key()`] by `tables`.
+/// [`guess_key()`](crate::arrange::guess_key()) by `tables`.
 pub fn guess_key_by(tables: &Tables, track: &Track, bars: &Bars) -> Result<Key, HandError> {
     let places = places(&tune_of(track, bars)?);
     let sung = Sung::of(&places).ok_or(HandError::NoNotes)?;
@@ -72,6 +59,7 @@ impl Sung {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrange::guess_key;
     use crate::arrange::testing::{bars, melody, on, twinkle, up};
     use crate::{Flute, Instrument, Micros};
 

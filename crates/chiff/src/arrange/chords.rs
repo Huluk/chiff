@@ -3,33 +3,13 @@
 //! by ear alone.
 
 use crate::arrange::chain::{Chain, Choice as Link, KINDS, Tables};
-use crate::arrange::chord_tables::TABLES;
+use crate::arrange::error::TuneError;
 use crate::arrange::harmony::{Chord, ChordKind, Key, Mode};
 use crate::arrange::metre::lasting;
 use crate::arrange::places::{Place, places};
-use crate::arrange::tune::{Tune, TuneError, TuneNote};
+use crate::arrange::tune::{Tune, TuneNote};
 
-/// Chords to accompany `tune` in `key`, each from its tick until the next
-/// one's: what a [`Harmony`](crate::arrange::Harmony) takes, once its ticks are times.
-/// For a track [`harmonize()`](crate::arrange::harmonize()) does both.
-///
-/// Each bar has one chord, or one for each half in 4/4, 2/2, 6/8 and the like; one
-/// that goes on is not repeated. An upbeat of at most half a bar has none. In major
-/// and minor the chords are major and minor triads, few of them outside the key,
-/// some diminished ones, and dominants with a seventh where it is sung; in Dorian
-/// and Mixolydian six triads of the mode. Phrases are not looked at but in chant.
-///
-/// A [`Chant`](crate::arrange::Chant) has few chords, after the accompaniments of the Solesmes
-/// tradition: they change where a neume starts, rather at the start of a phrase,
-/// and the other notes pass. In minor it has none of the raised seventh.
-///
-/// The same tune and key give the same chords; a tune without notes has none. One
-/// that is not as [`Tune`] says is refused.
-pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
-    chords_by(&TABLES, tune, key)
-}
-
-/// [`chords()`] by `tables`.
+/// [`chords()`](crate::arrange::chords()) by `tables`.
 pub fn chords_by(tables: &Tables, tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
     tune.check()?;
     Ok(match &tune.chant {
@@ -360,8 +340,9 @@ fn changes(starts: impl Iterator<Item = i64>, path: Vec<Chord>) -> Vec<(i64, Cho
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::metre::Metre;
+    use crate::arrange::chords;
     use crate::arrange::tune::Chant;
+    use crate::arrange::tune::Metre;
 
     const Q: i64 = 480;
 

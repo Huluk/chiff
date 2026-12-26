@@ -2,20 +2,9 @@
 
 use std::f64::consts::LN_2;
 
-/// A time signature: 6/8 is six beats of an eighth.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Metre {
-    pub beats: u32,
-    /// Which part of a whole note each beat is.
-    pub unit: u32,
-}
+use crate::arrange::tune::{Metre, Tune};
 
 impl Metre {
-    pub fn new(beats: u32, unit: u32) -> Metre {
-        Metre { beats, unit }
-    }
-
     /// Ticks of a bar; none where they are not whole.
     fn bar(self, quarter: i64) -> Option<i64> {
         let (beats, unit) = (i64::from(self.beats), i64::from(self.unit));
@@ -24,10 +13,16 @@ impl Metre {
     }
 }
 
-impl Default for Metre {
-    /// 4/4.
-    fn default() -> Metre {
-        Metre::new(4, 4)
+impl Tune {
+    /// Its bars with a bar line at `downbeat`.
+    pub(crate) fn grid(&self, downbeat: i64) -> Grid {
+        Grid::new(
+            self.quarter,
+            self.metre,
+            downbeat,
+            &self.metre_changes,
+            &self.caesuras,
+        )
     }
 }
 

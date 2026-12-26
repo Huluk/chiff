@@ -383,60 +383,11 @@ fn boundaries(notes: &[LineNote]) -> Vec<f64> {
 
 /// The emphasis of a note `db` louder than one at 0 dB on top of its `own`,
 /// -1 to 1 in steps of [`EMPHASIS_STEP`].
-fn emphasis(db: f64, own: f64) -> f64 {
+pub(super) fn emphasis(db: f64, own: f64) -> f64 {
     let most = if db < 0.0 { SOFTEST_DB } else { LOUDEST_DB };
     let sum = (db / most).clamp(-1.0, 1.0) + own;
     // Not -0.
     (sum.clamp(-1.0, 1.0) / EMPHASIS_STEP).round() * EMPHASIS_STEP + 0.0
-}
-
-/// The emphasis of a note played `gain_db` louder than mezzo-forte, from -1
-/// to 1 in steps of 0.25: what [`expression`] gives a note it plays so. For a
-/// caller that knows how strongly notes were played, from MIDI, say.
-pub fn emphasis_for(gain_db: f64) -> f64 {
-    emphasis(gain_db, 0.0)
-}
-
-/// `track` with an expression made up from its notes alone, as a player
-/// adds one unasked: to call before [`crate::Part::track`], its result a
-/// track like any other, to look at or change. For a track without
-/// dynamics; on one with them it comes on top.
-///
-/// `strength` is how much of it, from 0, the track as it is, to 1, plain to
-/// hear. At a half, high notes stand out about as much as pianists have them on
-/// a piano and singers in a voice. More than 1 counts as 1, less than 0 and
-/// NaN as 0.
-///
-/// It changes two fields of the notes and chords of a [`Style::Melody`] or
-/// a [`Style::Harmony`], and nothing else:
-///
-/// - `gain_db`: phrases, found from rests, long notes and leaps, and their
-///   parts grow to a peak and fall away; the higher a note of the melody,
-///   the louder it is; the lower hand swells with it and stays under it.
-///   How much depends on the instrument: a singer's high notes are much
-///   louder, a flutist's and a clarinettist's less so, a guitar's and a
-///   harp's no louder, and the phrases of these five start level and only
-///   fall away.
-///   Of the planner's accents by weight little is left: pianists hardly
-///   have them. By −18 to 16 dB, on top of the event's own gain, at most
-///   48 dB in all.
-/// - `emphasis`, only on an instrument that has one
-///   ([`Capability::Emphasis`]): it follows that gain but for the
-///   accents, on top of the event's own, in steps of 0.25.
-///
-/// The same track gives the same result; its [`Track::seed`] varies the
-/// levels a little. Applied twice, it is added twice. Tracks of other
-/// styles come back as they are, as do those of an organ or a harpsichord,
-/// whose keys sound as loud however they are struck, and those with a start,
-/// a length or a tempo factor the planner refuses; other fields it refuses
-/// are left for it to refuse. The timing, for these two as well, is
-/// [`super::rubato()`]'s. See `doc/planner.md`.
-pub fn expression(track: Track, strength: f64) -> Track {
-    if strength > 0.0 {
-        express(&track, strength.min(1.0)).unwrap_or(track)
-    } else {
-        track
-    }
 }
 
 /// What the rules read of a track: its sounds, one for each event, and how
@@ -480,7 +431,7 @@ impl Reading {
 }
 
 /// `track` with an expression, if it is one to have it.
-fn express(track: &Track, strength: f64) -> Option<Track> {
+pub(super) fn express(track: &Track, strength: f64) -> Option<Track> {
     if matches!(
         track.instrument.kind(),
         InstrumentKind::Organ | InstrumentKind::Harpsichord
@@ -564,6 +515,7 @@ fn emphasised_by(db: f64, own: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::improvise::expression;
     use crate::improvise::melody::{sound, top_line};
     use crate::plan::harmony::CHORD_SPREAD;
     use crate::plan::track::Lead;

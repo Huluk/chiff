@@ -4,102 +4,15 @@
 //! Lieder Corpus (see `CREDITS.md`), but for that of a hymn, whose voices are
 //! led in `voices.rs`, and the bass line that moves, of `bass.rs`.
 
-use crate::{
-    Event, Hand, HarpKind, Instrument, InstrumentKind, Lead, MAX_NOTE, Micros, Pitch, Style, Track,
-    TrackNote,
-};
-
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::{Place, line};
-use crate::arrange::hands::{HandError, Span, harmonized, upper_strikes};
+use crate::arrange::error::HandError;
+use crate::arrange::hands::{Span, harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
+use crate::arrange::style::Figure;
 use crate::arrange::voices::{Voices, lead};
 use crate::plan::harmony::level_under_lead;
-
-/// How a left hand plays its chords ([`left_hand()`]).
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum Figure {
-    /// Broken, upwards from the bass and back, a note for each division of
-    /// a beat, which rings on until the chord changes, on an organ until the
-    /// next note.
-    #[default]
-    Broken,
-    /// The bass on the first beat, the chord on the others. The bass rings
-    /// on until the chord changes, on an organ for its beat.
-    BassAndChords,
-    /// Struck together and held until the chord changes.
-    Held,
-    /// In three voices, bass, tenor and alto, as in a hymn: held until the
-    /// chord changes and led to the next by small steps. An organ's bass is
-    /// the pedal's.
-    Hymn,
-    /// A bass line alone, a note a beat and two on the last beat of a bar
-    /// and before the last chord, in a compound metre one for each division.
-    MovingBass,
-    /// Root, fifth and octave, one after another, never a third: the open
-    /// chords of a folk harp, which go with a tune in any mode and need no
-    /// string retuned. They rise at the start of the chord, in a bar of
-    /// three beats a note a beat; from then on a fifth or an octave a beat.
-    /// Each rings on until the chord changes, on an organ until the next
-    /// note; the last chord is open too.
-    OpenFifths,
-}
-
-impl Figure {
-    /// The figure that suits `instrument`: a hymn on the organ, whose notes
-    /// do not fade, a moving bass on the harpsichord, open fifths on the
-    /// folk harp, else a broken chord.
-    pub fn usual(instrument: &Instrument) -> Figure {
-        match instrument.kind() {
-            InstrumentKind::Organ => Figure::Hymn,
-            InstrumentKind::Harpsichord => Figure::MovingBass,
-            InstrumentKind::Harp => match instrument {
-                Instrument::Harp(harp) if harp.kind == HarpKind::Folk => Figure::OpenFifths,
-                _ => Figure::Broken,
-            },
-            _ => Figure::Broken,
-        }
-    }
-}
-
-/// `track` with a left hand made up under its melody, for a piano, a
-/// harpsichord, an organ or a harp: to call before
-/// [`crate::improvise::expression()`] and [`crate::Part::track`].
-///
-/// It plays the chords of `harmony`, which [`harmonize()`](crate::arrange::harmonize())
-/// finds where they are not known; the key is read by [`Figure::MovingBass`]
-/// alone. A chord changes on a beat, and each beat has the one that sounds
-/// longest in it, the earlier of equals; one that ends before the first of them
-/// has no notes. The notes of `figure` are added after the events of the track,
-/// of [`Hand::Lower`], without a weight, at 0 dB but for a hymn's, each below
-/// the melody that sounds with it. They start with the bar the melody starts in
-/// (after an upbeat of less than half a bar, with the next) and end with the
-/// melody. A [`Style::Melody`] becomes a [`Style::Harmony`] led by its highest
-/// notes; the events there stay as they are. The same track, bars and harmony
-/// give the same left hand. A harp and a harpsichord roll their chords, from
-/// the lowest note on.
-///
-/// Without a note or a chord in the bars the track comes back as it is. It is
-/// refused on another instrument, in another style, where a note is already of
-/// the lower hand, where the planner refuses its times, and where the bars are
-/// not as [`Bars`] says.
-pub fn left_hand(
-    mut track: Track,
-    bars: &Bars,
-    figure: Figure,
-    harmony: &Harmony,
-) -> Result<Track, HandError> {
-    let added = made_up(&track, bars, figure, harmony)?;
-    if added.is_empty() {
-        return Ok(track);
-    }
-    if track.style == Style::Melody {
-        track.style = Style::Harmony(Lead::Highest);
-    }
-    track.events.extend(added.into_iter().map(Event::Note));
-    Ok(track)
-}
+use crate::{Event, Hand, InstrumentKind, Lead, MAX_NOTE, Micros, Pitch, Style, Track, TrackNote};
 
 /// The lowest key of the roots, which reach up to an octave above: about the
 /// middle half of the lowest notes in the songs' left hands, higher for
@@ -122,6 +35,24 @@ const HARPSICHORD_ROLL: Micros = Micros(18_000);
 /// The level of each voice of a hymn, in dB under the melody: together they
 /// are about 3 dB softer than it, as on an organ's second manual. A guess.
 const VOICE_DB: f64 = -8.0;
+
+/// `track` with the left hand of [`left_hand()`](crate::arrange::left_hand()).
+pub(super) fn add(
+    mut track: Track,
+    bars: &Bars,
+    figure: Figure,
+    harmony: &Harmony,
+) -> Result<Track, HandError> {
+    let added = made_up(&track, bars, figure, harmony)?;
+    if added.is_empty() {
+        return Ok(track);
+    }
+    if track.style == Style::Melody {
+        track.style = Style::Harmony(Lead::Highest);
+    }
+    track.events.extend(added.into_iter().map(Event::Note));
+    Ok(track)
+}
 
 fn made_up(
     track: &Track,
@@ -480,11 +411,13 @@ fn play(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arrange;
     use crate::arrange::hands::strikes_of;
     use crate::arrange::testing::{bars, melody, on, twinkle};
     use crate::arrange::{Chord, ChordKind, Mode, harmonize};
     use crate::plan::Placement;
     use crate::{Flute, Harp, Harpsichord, Organ, Part, Session, TrackChord};
+    use crate::{HarpKind, Instrument};
 
     const FIGURES: [Figure; 6] = [
         Figure::Broken,
@@ -506,13 +439,13 @@ mod tests {
             (6000, 7, ChordKind::Seventh),
             (7000, 0, ChordKind::Major),
         ]);
-        super::left_hand(track, &bars(4, 4), figure, &given).unwrap()
+        arrange::left_hand(track, &bars(4, 4), figure, &given).unwrap()
     }
 
     /// In C major, with the chords found.
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
         let harmony = harmonize(&track, bars, Key::new(0, Mode::Major)).unwrap();
-        super::left_hand(track, bars, figure, &harmony).unwrap()
+        arrange::left_hand(track, bars, figure, &harmony).unwrap()
     }
 
     /// The keys, starts and lengths, in ms, of the lower hand.
@@ -795,10 +728,10 @@ mod tests {
             (two_hands, HandError::LowerHand { at: 14 }),
             (early, HandError::Event { at: 14 }),
         ] {
-            let refused = super::left_hand(track, &good, Figure::Held, &given);
+            let refused = arrange::left_hand(track, &good, Figure::Held, &given);
             assert_eq!(refused, Err(error));
         }
-        let play = |bars: &Bars, figure| super::left_hand(song.clone(), bars, figure, &given);
+        let play = |bars: &Bars, figure| arrange::left_hand(song.clone(), bars, figure, &given);
         let late = Micros(i64::MAX);
         for bars in [
             Bars::new(Vec::new(), 4),
@@ -815,7 +748,7 @@ mod tests {
         let after = Bars::new(vec![Micros(i64::MAX - 1), late], 4);
         assert_eq!(play(&after, Figure::Held).unwrap(), song);
         let nothing = melody(&[]);
-        let played = super::left_hand(nothing.clone(), &good, Figure::Held, &given);
+        let played = arrange::left_hand(nothing.clone(), &good, Figure::Held, &given);
         assert_eq!(played.unwrap(), nothing);
         let long = Bars::new(vec![Micros(0), late], 16).division(4);
         assert_ne!(play(&long, Figure::Broken).unwrap(), song);
@@ -848,7 +781,7 @@ mod tests {
             (4250, 12 + 5, ChordKind::Major),
         ]);
         let play = |figure, given: &Harmony| {
-            super::left_hand(twinkle(), &bars(4, 4), figure, given).unwrap()
+            arrange::left_hand(twinkle(), &bars(4, 4), figure, given).unwrap()
         };
         let notes = lower(&play(Figure::Held, &given));
         for (at, expected) in [
@@ -889,7 +822,7 @@ mod tests {
             let given = chords_at(&[(0, 0, ChordKind::Major), (change, 7, ChordKind::Major)]);
             let bars = bars(9 / i64::from(beats) + 1, beats);
             FIGURES.map(|figure| {
-                let played = super::left_hand(song.clone(), &bars, figure, &given).unwrap();
+                let played = arrange::left_hand(song.clone(), &bars, figure, &given).unwrap();
                 lower(&played)
             })
         };
@@ -935,7 +868,7 @@ mod tests {
                 let of = kind.quality().map(|above| (root + above) % 12);
                 let given = chords_at(&[(0, root, kind)]);
                 for figure in FIGURES {
-                    let played = super::left_hand(twinkle(), &bars(4, 4), figure, &given);
+                    let played = arrange::left_hand(twinkle(), &bars(4, 4), figure, &given);
                     let played = played.unwrap();
                     let notes = lower(&played);
                     assert_eq!(notes.iter().map(|n| n.1 + n.2).max(), Some(8000));
@@ -970,7 +903,7 @@ mod tests {
         ]);
         let play = |mode| {
             let given = Harmony::new(Key::new(2, mode), given.chords.clone());
-            let played = super::left_hand(song.clone(), &bars(5, 4), Figure::MovingBass, &given);
+            let played = arrange::left_hand(song.clone(), &bars(5, 4), Figure::MovingBass, &given);
             lower(&played.unwrap())
         };
         for (mode, sixth, other) in [(Mode::Dorian, 11, 10), (Mode::Minor, 10, 11)] {

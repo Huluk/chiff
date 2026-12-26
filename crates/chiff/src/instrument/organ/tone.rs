@@ -1,0 +1,222 @@
+//! A note of the organ: the ranks of its registration in one tone.
+
+use super::data::{FlueVoice, ReedVoice};
+use super::pipes::{self, Gain};
+use super::ranks::{Tuned, tune};
+use super::{OrganStop, OrganStops, Registration};
+use crate::math::{self, note_of};
+use crate::random::{seed_for, seed_of};
+use crate::renderer::Scratch;
+use crate::signal::from_db;
+use crate::synth::additive::{Envelopes, FastFlutter, Tone, smooth_noise, synthesize_tone};
+use crate::synth::curve::harmonic_curve_at;
+use crate::synth::loudness::LEVEL_REFERENCE;
+use crate::time::{Micros, samples_for};
+
+/// How long the organ's notes take to fall silent, within their length.
+const RELEASE: Micros = Micros(60_000);
+
+/// Steps of the curves of the pipes' speech.
+const SPEECH_STEP: Micros = Micros(5000);
+
+/// The voice of the pipes of `stop` in `stops`.
+enum Voice<'a> {
+    Flue(&'a FlueVoice),
+    Reed(&'a ReedVoice),
+}
+
+fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
+    match stop {
+        OrganStop::Gedackt8 => Voice::Flue(&stops.gedackt),
+        OrganStop::Trumpet8 => Voice::Reed(&stops.trumpet),
+        OrganStop::Oboe8 => Voice::Reed(&stops.oboe),
+        _ => Voice::Flue(&stops.principal),
+    }
+}
+
+/// Appends the note of `registration`, not empty, at `hz`, its data by
+/// key read at `key`, a place on the MIDI axis in [`Organ::COMPASS`],
+/// `length` long, at `rate`, to `out` at note loudness; returns how many
+/// samples it appended. The first rank of the longest footage sounds the
+/// pitch exactly, the others 1 to 2 cents off it, at a phase of their own,
+/// both fixed for the key and rank, but a rank of a footage as an earlier
+/// one's starts at its phase and lies 0.25 to 0.5 cents off it. `seed`
+/// varies each rank's waver, the chiff's noise and the reeds' noise and
+/// flicker.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_note(
+    stops: &OrganStops,
+    registration: Registration,
+    hz: f64,
+    key: f64,
+    length: Micros,
+    seed: i64,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let frequency = hz;
+    let rate_hz = f64::from(rate);
+    let note = seed_of(frequency);
+    let noted = seed_for(note, seed);
+    let count = samples_for(length, rate) as usize;
+    let step = samples_for(SPEECH_STEP, rate) as usize;
+    // Its level is worked out over the reference, however short it is.
+    let reference = samples_for(LEVEL_REFERENCE, rate) as usize;
+    let points = count.max(reference) / step + 3;
+    let mut harmonics = Vec::new();
+    let mut ratios = Vec::new();
+    let mut phases = Vec::new();
+    let mut speech: Vec<(Gain, usize)> = Vec::new();
+    let mut wavers: Vec<Vec<f64>> = Vec::new();
+    let mut chiffs: Vec<(f64, f64)> = Vec::new();
+    let mut between: Option<Vec<f64>> = None;
+    let mut depths = Vec::new();
+    let mut noises: Vec<([f64; 5], Gain)> = Vec::new();
+    let mut lowest = f64::INFINITY;
+    for tuned in tune(registration, key, note) {
+        let Tuned {
+            stop,
+            index,
+            place,
+            ratio,
+            phase,
+        } = tuned;
+        let drawn = stops.levels[stop.index()];
+        let hz = frequency * ratio;
+        let voice = voice_of(stops, stop);
+        let level = from_db(
+            drawn[index]
+                + match voice {
+                    Voice::Reed(reed) => pipes::reed_level_at(reed.levels, key),
+                    Voice::Flue(_) => 0.0,
+                },
+        );
+        let onset = match voice {
+            Voice::Reed(reed) => Some(pipes::onset_at(reed.onset, note_of(hz))),
+            Voice::Flue(_) => None,
+        };
+        let gain_of: Box<dyn Fn(usize) -> Gain> = match (&voice, &onset) {
+            (Voice::Reed(_), Some(onset)) => Box::new(pipes::reed_speech(onset)),
+            (Voice::Flue(flue), _) => Box::new(pipes::flue_speech(flue, hz)),
+            (Voice::Reed(_), None) => unreachable!("a reed has its onset"),
+        };
+        wavers.push(smooth_noise(
+            points,
+            (rate_hz / step as f64).round() as u32,
+            seed_for(64 + place, noted),
+            pipes::WAVER_RATE,
+        ));
+        let waver = wavers.len() - 1;
+        let (reed, curve) = match voice {
+            Voice::Reed(reed) => (Some(reed), reed.harmonics),
+            Voice::Flue(flue) => (None, flue.harmonics),
+        };
+        let depth_of = reed.map(|reed| pipes::flicker_at(reed.flicker, note_of(hz)));
+        let shares = reed.map(|reed| pipes::rows_at(reed.noise, note_of(hz)));
+        let mut noise = [0.0; 5];
+        let mut power = 0.0;
+        let amplitudes = harmonic_curve_at(curve, hz);
+        for (n, &amplitude) in amplitudes.iter().enumerate() {
+            let partial = (n + 1) as f64 * hz;
+            if amplitude == 0.0 || partial >= rate_hz / 2.0 {
+                continue;
+            }
+            let mut kept = amplitude * level;
+            let share = shares
+                .as_ref()
+                .map_or(0.0, |shares| pipes::share_at(shares, partial));
+            if share > 0.0 {
+                noise[pipes::noise_band(partial)] += share * kept * kept / 2.0;
+                kept *= (1.0 - share).sqrt();
+            }
+            harmonics.push(kept);
+            ratios.push((n + 1) as f64 * ratio);
+            phases.push(
+                (n + 1) as f64 * phase
+                    + if reed.is_some() {
+                        pipes::scattered(n)
+                    } else {
+                        0.0
+                    },
+            );
+            depths.push(depth_of.as_ref().map_or(0.0, |depth| depth(n)));
+            speech.push((gain_of(n), waver));
+            power += (amplitude * level).powf(2.0) / 2.0;
+        }
+        if reed.is_some() {
+            noises.push((noise, gain_of(8)));
+        }
+        if let Some(onset) = &onset {
+            let scaled: Vec<f64> = amplitudes.iter().map(|&a| a * level).collect();
+            between = sum(
+                between,
+                pipes::between_harmonics(onset, &scaled, hz, phase, gain_of(0), count, rate),
+            );
+        }
+        if let Voice::Flue(_) = voice {
+            chiffs.push((power, pipes::puff_at(stops.puff, note_of(hz))));
+            lowest = math::min(lowest, hz);
+        }
+    }
+    let seconds = step as f64 / rate_hz;
+    let envelopes = Envelopes {
+        step,
+        gains: speech
+            .iter()
+            .map(|&(gain, waver)| {
+                wavers[waver]
+                    .iter()
+                    .enumerate()
+                    .map(|(j, &w)| gain.at(j as f64 * seconds) * (1.0 + pipes::WAVER_DEPTH * w))
+                    .collect()
+            })
+            .collect(),
+    };
+    let chiff = pipes::chiff_of(
+        &chiffs,
+        lowest,
+        pipes::CHIFF_LEVEL,
+        rate,
+        seed_for(29, noted),
+    );
+    let added = sum(
+        sum(chiff, between),
+        pipes::reed_noise(&noises, count, step, rate, noted),
+    );
+    let mut tone = Tone::new(frequency, rate, length, &harmonics);
+    tone.attack = Micros(0);
+    tone.release = RELEASE;
+    tone.envelopes = Some(envelopes);
+    tone.fast_flutter = depths
+        .iter()
+        .any(|&depth| depth > 0.0)
+        .then(|| FastFlutter {
+            depths: depths.clone(),
+            low: pipes::FLICKER_LOW,
+            high: pipes::FLICKER_HIGH,
+        });
+    tone.phases = Some(&phases);
+    tone.ratios = Some(&ratios);
+    tone.added = added.as_deref();
+    tone.seed = seed;
+    tone.reference = Some(LEVEL_REFERENCE);
+    tone.at_note_loudness = true;
+    let start = out.len();
+    synthesize_tone(&tone, &mut scratch.values, out);
+    out.len() - start
+}
+
+/// `a` and `b` added, as long as the longer; None where both are.
+fn sum(a: Option<Vec<f64>>, b: Option<Vec<f64>>) -> Option<Vec<f64>> {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            let (mut longer, shorter) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+            for (value, &more) in longer.iter_mut().zip(&shorter) {
+                *value += more;
+            }
+            Some(longer)
+        }
+        (a, b) => a.or(b),
+    }
+}

@@ -1,61 +1,10 @@
-//! What the hands share: the notes and the bars they are written under, and
-//! why one cannot be written.
-
-use std::fmt;
-
-use crate::plan::rules::key_of;
-use crate::{Event, Hand, Micros, Track};
+//! What the hands share: the notes and the bars they are written under.
 
 use crate::arrange::bars::Bars;
+use crate::arrange::error::HandError;
 use crate::arrange::harmony::{Chord, Quality};
-
-/// Why no hand, chords or key can be found for a track; `at` is a place among
-/// its events.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HandError {
-    /// The hand is not written for the instrument.
-    Instrument,
-    /// The track is neither a melody nor a harmony, or has no lead where one is
-    /// needed.
-    Style,
-    /// A note is of the lower hand already.
-    LowerHand { at: usize },
-    /// A hit, or a note or a chord whose times the planner refuses.
-    Event { at: usize },
-    /// The bars are not as [`Bars`] says, or too long to find chords or a key
-    /// in: more than 100 000 quarter notes.
-    Bars,
-    /// The bars hold no note to guess a key from.
-    NoNotes,
-}
-
-impl HandError {
-    /// The event it names.
-    pub fn event(self) -> Option<usize> {
-        match self {
-            HandError::LowerHand { at } | HandError::Event { at } => Some(at),
-            _ => None,
-        }
-    }
-}
-
-impl fmt::Display for HandError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            HandError::Instrument => f.write_str("not a hand of this instrument"),
-            HandError::Style => f.write_str("neither a melody nor a harmony with a lead"),
-            HandError::LowerHand { at } => write!(f, "event {at} is of the lower hand already"),
-            HandError::Event { at } => {
-                write!(f, "event {at} is a hit, starts before 0 or has no length")
-            }
-            HandError::Bars => f.write_str("bars out of order, too long or of no beats"),
-            HandError::NoNotes => f.write_str("no note in the bars"),
-        }
-    }
-}
-
-impl std::error::Error for HandError {}
+use crate::plan::rules::key_of;
+use crate::{Event, Hand, Micros, Track};
 
 /// A note struck: when and to when, and its key.
 #[derive(Clone, Copy)]

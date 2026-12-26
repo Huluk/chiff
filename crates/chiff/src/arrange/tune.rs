@@ -1,12 +1,9 @@
 //! A tune as a score writes it, before it has a tempo or an instrument.
 
-use std::fmt;
-
-use crate::arrange::metre::{Grid, Metre};
-
 /// A tune as a score writes it, one note at a time, for
-/// [`chords()`](crate::arrange::chords()) and [`downbeat()`](crate::arrange::downbeat()). Its times
-/// are ticks from its start.
+/// [`chords()`](crate::arrange::chords()) and
+/// [`downbeat()`](crate::arrange::downbeat()). Its times are ticks from its
+/// start.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tune {
@@ -78,109 +75,7 @@ impl Tune {
             ..self
         }
     }
-
-    /// Its bars with a bar line at `downbeat`.
-    pub(crate) fn grid(&self, downbeat: i64) -> Grid {
-        Grid::new(
-            self.quarter,
-            self.metre,
-            downbeat,
-            &self.metre_changes,
-            &self.caesuras,
-        )
-    }
-
-    pub(crate) fn check(&self) -> Result<(), TuneError> {
-        let quarter = self.quarter;
-        if !(4..=1 << 20).contains(&quarter) || quarter % 4 != 0 {
-            return Err(TuneError::Quarter { quarter });
-        }
-        let longest = LONGEST * quarter;
-        let time = |tick: i64| (0..=longest).contains(&tick);
-        let mut before = 0;
-        for (at, note) in self.notes.iter().enumerate() {
-            let follows = note.start >= before && time(note.start) && time(note.length);
-            before = note.start.saturating_add(note.length);
-            if !follows || !time(before) {
-                return Err(TuneError::Note { at });
-            }
-        }
-        if let Some(end) = self.end.filter(|&end| end < before || !time(end)) {
-            return Err(TuneError::End { end });
-        }
-        if self.chant.is_some() {
-            return Ok(());
-        }
-        let downbeat = self.downbeat;
-        if !(-longest..=longest).contains(&downbeat) {
-            return Err(TuneError::Downbeat { downbeat });
-        }
-        let mut before = 0;
-        for (at, &(tick, _)) in self.metre_changes.iter().enumerate() {
-            if tick < before || !time(tick) {
-                return Err(TuneError::MetreChange { at });
-            }
-            before = tick;
-        }
-        let refused = |c: &(i64, i64)| !time(c.0) || !time(c.1);
-        match self.caesuras.iter().position(refused) {
-            Some(at) => Err(TuneError::Caesura { at }),
-            None => Ok(()),
-        }
-    }
 }
-
-/// Why a [`Tune`] is refused; `at` is a place in the list named.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TuneError {
-    /// Not a multiple of 4 from 4 to 2^20.
-    Quarter { quarter: i64 },
-    /// A note before tick 0, before the end of the one before it, of a length
-    /// below 0 or past the longest tune, 100 000 quarter notes.
-    Note { at: usize },
-    /// Before the end of the last note, or past the longest tune.
-    End { end: i64 },
-    /// Further from tick 0 than the longest tune.
-    Downbeat { downbeat: i64 },
-    /// Before tick 0 or the change before it, or past the longest tune.
-    MetreChange { at: usize },
-    /// One that starts before tick 0, has a length below 0 or goes past the
-    /// longest tune.
-    Caesura { at: usize },
-}
-
-impl fmt::Display for TuneError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            TuneError::Quarter { quarter } => {
-                write!(f, "quarter {quarter} is not a multiple of 4 from 4 to 2^20")
-            }
-            TuneError::Note { at } => write!(
-                f,
-                "note {at} starts before the end of the one before it, or has no place in a tune"
-            ),
-            TuneError::End { end } => {
-                write!(f, "end {end} is before the last note's, or too late")
-            }
-            TuneError::Downbeat { downbeat } => {
-                write!(f, "downbeat {downbeat} is too far from the start")
-            }
-            TuneError::MetreChange { at } => {
-                write!(
-                    f,
-                    "metre change {at} is before the one before it, or has no place in a tune"
-                )
-            }
-            TuneError::Caesura { at } => write!(f, "caesura {at} has no place in a tune"),
-        }
-    }
-}
-
-impl std::error::Error for TuneError {}
-
-/// The longest tune, in quarter notes: hours of music.
-const LONGEST: i64 = 100_000;
 
 /// A note of a [`Tune`].
 #[non_exhaustive]
@@ -231,5 +126,27 @@ impl Chant {
         Chant {
             neumes: Some(neumes),
         }
+    }
+}
+
+/// A time signature: 6/8 is six beats of an eighth.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Metre {
+    pub beats: u32,
+    /// Which part of a whole note each beat is.
+    pub unit: u32,
+}
+
+impl Metre {
+    pub fn new(beats: u32, unit: u32) -> Metre {
+        Metre { beats, unit }
+    }
+}
+
+impl Default for Metre {
+    /// 4/4.
+    fn default() -> Metre {
+        Metre::new(4, 4)
     }
 }

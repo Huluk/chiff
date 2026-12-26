@@ -8,6 +8,7 @@
 //! amounts are set by judgement. A phrase takes the time it is written in, so
 //! that nothing drifts; only the last one ends later.
 
+use crate::improvise::{Rubato, RubatoStyle};
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::improvise::expression::Reading;
@@ -61,66 +62,6 @@ const MOST_MELODY_LEAD: Micros = CHORD_SPREAD;
 /// The steps in which a stretch is drawn.
 const STEP: i64 = 50_000;
 
-/// Where time is stretched and where it is made up for: a map from written
-/// times to played ones, by [`rubato`]. The default leaves every
-/// time as it is.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Rubato {
-    /// Written and played times, both rising; straight lines between them.
-    points: Vec<(Micros, Micros)>,
-    melody_lead: Micros,
-}
-
-/// How [`rubato`] plays; a strength alone is one, too, with the
-/// rest as [`RubatoStyle::new`] has it.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RubatoStyle {
-    /// From 0, none, to 1, much, as a pianist takes who takes a lot. More
-    /// than 1 counts as 1, less than 0 and NaN as 0.
-    pub strength: f64,
-    /// Whether the end of the track is that of the piece, and slows down.
-    pub slow_ending: bool,
-    /// How much earlier than the notes struck with it a note of the melody
-    /// starts, whatever the strength, from 0 to 30 ms; none: 16 ms times the
-    /// strength.
-    pub melody_lead: Option<Micros>,
-}
-
-impl RubatoStyle {
-    /// Of `strength`, with a slow ending and the melody ahead by it.
-    pub fn new(strength: f64) -> RubatoStyle {
-        RubatoStyle {
-            strength,
-            slow_ending: true,
-            melody_lead: None,
-        }
-    }
-
-    /// Without the slow ending, for a part of a piece or one that is
-    /// repeated: it then ends at its written time.
-    pub fn slow_ending(self, slow_ending: bool) -> RubatoStyle {
-        RubatoStyle {
-            slow_ending,
-            ..self
-        }
-    }
-
-    /// [`RubatoStyle::melody_lead`]; 0 strikes chords together.
-    pub fn melody_lead(self, melody_lead: Micros) -> RubatoStyle {
-        RubatoStyle {
-            melody_lead: Some(melody_lead),
-            ..self
-        }
-    }
-}
-
-impl From<f64> for RubatoStyle {
-    fn from(strength: f64) -> RubatoStyle {
-        RubatoStyle::new(strength)
-    }
-}
-
 /// A stretch of time: from where to where and how much at each of them.
 struct Stretch {
     from: f64,
@@ -139,28 +80,8 @@ impl Stretch {
     }
 }
 
-/// A rubato made up from the notes of `track` alone, as a player adds one
-/// unasked; [`Rubato::apply`] plays a track in it, this one and every other
-/// that shares its beat.
-///
-/// `style` is a strength from 0 to 1, or a [`RubatoStyle`] with more to
-/// choose. The strength is apart from that of
-/// [`super::expression()`], which changes how loud and how strongly
-/// notes are played: either goes without the other. For both, take the
-/// expression first; it reads phrases by their written times.
-///
-/// The note before the melody arrives on a longer one is held back, most on a
-/// downbeat ([`crate::TrackNote::weight`], 1) and after a long run; a phrase
-/// slows down towards its end, and the first one starts slowly. In between it
-/// is made up for: every phrase starts at its written time, the last one ends
-/// later, with a slow ending. Without weights every arrival counts alike.
-/// Where notes are struck together, that of the melody comes a little early.
-///
-/// The same track gives the same result; its [`Track::seed`] varies the
-/// arrivals. A track that is no [`Style::Melody`] or [`Style::Harmony`], or
-/// has a start, a length or a tempo factor the planner refuses, gives none.
-pub fn rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato {
-    let style = style.into();
+/// [`rubato()`](super::rubato()) in `style`.
+pub(super) fn made_up(track: &Track, style: RubatoStyle) -> Rubato {
     let strength = if style.strength > 0.0 {
         style.strength.min(1.0)
     } else {
@@ -337,10 +258,8 @@ fn arrivals(track: &Track, line: &[LineNote], strength: f64) -> Vec<Arrival> {
 }
 
 impl Rubato {
-    /// When what is written at `time` is played, for all that is not a
-    /// track: a metronome, lyrics, a cursor. Never earlier than what is
-    /// written before it.
-    pub fn at(&self, time: Micros) -> Micros {
+    /// [`Rubato::at`].
+    pub(super) fn played(&self, time: Micros) -> Micros {
         let after = self.points.partition_point(|p| p.0 <= time);
         let Some(&(written, played)) = after.checked_sub(1).and_then(|i| self.points.get(i)) else {
             return time;
@@ -355,12 +274,8 @@ impl Rubato {
         }
     }
 
-    /// `track` played in it: the starts and ends of its events, its given
-    /// lead, pedal, sections and fade-out. Notes that start together as a
-    /// chord keep their distances, but for the melody's in a harmony with a
-    /// lead, which comes a little earlier ([`RubatoStyle::melody_lead`]). A
-    /// start or a length the planner refuses stays for it to refuse.
-    pub fn apply(&self, track: Track) -> Track {
+    /// [`Rubato::apply`].
+    pub(super) fn play(&self, track: Track) -> Track {
         if self.points.is_empty() && self.melody_lead.0 == 0 {
             return track;
         }
@@ -532,6 +447,7 @@ impl Chords<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::improvise::rubato;
 
     use crate::{
         Claves, Instrument, NoteEnd, Piano, Pitch, Session, TrackChord, TrackHit, TrackNote,
