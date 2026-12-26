@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn writes_every_kind_of_chord_found_in_bars() {
         let keys = [
-            69, 72, 76, 72, 71, 74, 77, 74, 68, 71, 74, 76, 69, 72, 76, 69,
+            69, 72, 76, 72, 71, 74, 77, 71, 68, 71, 74, 76, 69, 72, 76, 69,
         ];
         let notes = keys.iter().enumerate();
         let notes: Vec<Value> = notes
