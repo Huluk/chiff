@@ -40,6 +40,9 @@ pub struct OfMode {
     pub often: ByKind,
     pub first: ByKind,
     pub last: ByKind,
+    /// How well a note that fills its place goes with each chord besides, by
+    /// the note's semitones above the tonic.
+    pub degrees: [[[f64; 12]; 12]; 3],
 }
 
 /// What the key is guessed by; the rows are major and minor, by semitones above
@@ -53,8 +56,9 @@ pub struct OfKey {
     pub last: [[f64; 12]; 2],
 }
 
-/// A chord to choose: its root's pitch class, which of [`KINDS`] it is, and what
-/// it counts anywhere, first and last.
+/// A chord to choose: its root's pitch class, which of [`KINDS`] it is, what it
+/// counts anywhere, first and last, and what each pitch class adds that fills its
+/// place.
 #[derive(Debug, Clone, Copy)]
 pub struct Choice {
     pub root: u8,
@@ -62,6 +66,7 @@ pub struct Choice {
     pub often: f64,
     pub first: f64,
     pub last: f64,
+    pub notes: [f64; 12],
 }
 
 /// Whether major and minor use the chord: all major and minor triads, and the
@@ -80,6 +85,9 @@ impl OfMode {
             often: self.often[kind][above],
             first: self.first[kind][above],
             last: self.last[kind][above],
+            notes: std::array::from_fn(|class| {
+                self.degrees[kind][above][(class + 12 - usize::from(tonic) % 12) % 12]
+            }),
         })
         .collect()
     }
@@ -96,8 +104,10 @@ impl Tables {
 
     fn fit(&self, place: &Place, choice: &Choice) -> f64 {
         let Choice { root, kind, .. } = *choice;
-        let sounds = (0..12)
-            .map(|class| place.sounds[usize::from(class)] * self.sounds[kind][above(class, root)]);
+        let sounds = (0..12_u8).map(|class| {
+            let at = usize::from(class);
+            place.sounds[at] * (self.sounds[kind][above(class, root)] + choice.notes[at])
+        });
         let near = [
             (place.last, &self.last),
             (place.before, &self.before),

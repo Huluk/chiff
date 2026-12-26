@@ -65,6 +65,7 @@ pub fn chain_by_ear(tables: &Tables, places: &[Place], key: Key) -> (Vec<Link>, 
             often: tables.by_ear * choice.prior,
             first: FIRST * tonic,
             last: LAST * tonic,
+            notes: [0.0; 12],
         }
     };
     let links: Vec<Link> = by_ear.iter().map(link).collect();

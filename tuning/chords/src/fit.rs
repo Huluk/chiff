@@ -1,5 +1,6 @@
 //! The tables fitted to songs: those under which the chords written are likeliest.
 
+use std::fmt::Arguments;
 use std::thread;
 
 use chiff::arrange::tuning::{ByKind, OfKey, OfMode, Place, Sung, Tables, chain_by_ear, is_used};
@@ -9,9 +10,13 @@ use chiff_tune::inputs::Inputs;
 
 use crate::songs::Song;
 
+pub const KINDS: [&str; 4] = ["lieder", "folk", "popular", "hymn"];
+
 /// How strongly the numbers are held near 0: half this times the square of each.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Prior {
+    /// How much a song of each kind counts.
+    pub weights: Vec<(String, f64)>,
     pub notes: f64,
     pub steps: f64,
     pub chords: f64,
@@ -19,9 +24,17 @@ pub struct Prior {
 }
 
 impl Prior {
+    /// How much `song` counts in the fit.
+    pub fn weight(&self, song: &Song) -> f64 {
+        let of_kind = self.weights.iter().find(|(kind, _)| *kind == song.kind);
+        of_kind.map_or(0.0, |(_, weight)| *weight)
+    }
+
     pub fn of(inputs: &Inputs) -> Result<Prior> {
         let limit = |name: &str| inputs.limit(name)?.number();
+        let weight = |kind: &&str| Ok((kind.to_string(), limit(kind)?));
         Ok(Prior {
+            weights: KINDS.iter().map(weight).collect::<Result<_>>()?,
             notes: limit("notes")?,
             steps: limit("steps")?,
             chords: limit("chords")?,
@@ -51,6 +64,7 @@ pub fn empty() -> Tables {
         often: none,
         first: none,
         last: none,
+        degrees: [[[0.0; 12]; 12]; 3],
     };
     Tables {
         sounds: none,
@@ -70,51 +84,64 @@ pub fn empty() -> Tables {
     }
 }
 
-/// The numbers of `tables` with their names: those of the chords, then those of
-/// the key, then the weight by ear.
+const TRIADS: [&str; 3] = ["major", "minor", "diminished"];
+
+/// The numbers of `tables` with their names.
 pub fn numbers(tables: &mut Tables) -> Vec<(String, &mut f64)> {
-    const KINDS: [&str; 3] = ["major", "minor", "diminished"];
-    type Numbers<'a> = Vec<(String, &'a mut f64)>;
-    fn table<'a>(all: &mut Numbers<'a>, name: &str, rows: &'a mut [[f64; 12]], names: &[&str]) {
-        for (row, kind) in rows.iter_mut().zip(names) {
-            let named = row.iter_mut().enumerate();
-            all.extend(named.map(|(above, x)| (format!("{name}.{kind}.{above}"), x)));
-        }
-    }
     let mut all = Vec::new();
-    for (name, rows) in [
-        ("notes.sounds", &mut tables.sounds),
-        ("notes.last", &mut tables.last),
-        ("notes.before", &mut tables.before),
-        ("notes.after", &mut tables.after),
-    ] {
-        table(&mut all, name, rows, &KINDS);
-    }
-    for (half, steps) in ["bar", "middle"].iter().zip(&mut tables.steps) {
-        for (from, rows) in KINDS.iter().zip(steps) {
-            table(&mut all, &format!("steps.{half}.{from}"), rows, &KINDS);
-        }
-    }
-    all.push(("steps.rest".to_owned(), &mut tables.rest));
-    for (name, of_mode) in [("major", &mut tables.major), ("minor", &mut tables.minor)] {
-        for (part, rows) in [
-            ("often", &mut of_mode.often),
-            ("first", &mut of_mode.first),
-            ("last", &mut of_mode.last),
-        ] {
-            table(&mut all, &format!("chords.{name}.{part}"), rows, &KINDS);
-        }
-    }
-    all.push(("key.minor".to_owned(), &mut tables.key.minor));
-    table(&mut all, "key.sounds", &mut tables.key.sounds, &KINDS);
-    table(&mut all, "key.last", &mut tables.key.last, &KINDS);
-    all.push(("by_ear".to_owned(), &mut tables.by_ear));
+    each(tables, |name, number| all.push((name.to_string(), number)));
     all
 }
 
+/// Gives `take` each number as [`numbers`] does, its name not yet written out.
+fn each<'a>(tables: &'a mut Tables, mut take: impl FnMut(Arguments, &'a mut f64)) {
+    fn table<'a>(
+        take: &mut impl FnMut(Arguments, &'a mut f64),
+        name: Arguments,
+        rows: &'a mut [[f64; 12]],
+    ) {
+        for (row, kind) in rows.iter_mut().zip(TRIADS) {
+            for (above, x) in row.iter_mut().enumerate() {
+                take(format_args!("{name}.{kind}.{above}"), x);
+            }
+        }
+    }
+    let to = &mut take;
+    table(to, format_args!("notes.sounds"), &mut tables.sounds);
+    table(to, format_args!("notes.last"), &mut tables.last);
+    table(to, format_args!("notes.before"), &mut tables.before);
+    table(to, format_args!("notes.after"), &mut tables.after);
+    for (half, steps) in ["bar", "middle"].iter().zip(&mut tables.steps) {
+        for (from, rows) in TRIADS.iter().zip(steps) {
+            table(to, format_args!("steps.{half}.{from}"), rows);
+        }
+    }
+    to(format_args!("steps.rest"), &mut tables.rest);
+    for (name, of_mode) in [("major", &mut tables.major), ("minor", &mut tables.minor)] {
+        table(to, format_args!("chords.{name}.often"), &mut of_mode.often);
+        table(to, format_args!("chords.{name}.first"), &mut of_mode.first);
+        table(to, format_args!("chords.{name}.last"), &mut of_mode.last);
+        for (kind, roots) in TRIADS.iter().zip(&mut of_mode.degrees) {
+            for (i, x) in roots.as_flattened_mut().iter_mut().enumerate() {
+                let (root, degree) = (i / 12, i % 12);
+                to(
+                    format_args!("chords.{name}.degrees.{kind}.{root}.{degree}"),
+                    x,
+                );
+            }
+        }
+    }
+    to(format_args!("key.minor"), &mut tables.key.minor);
+    table(to, format_args!("key.sounds"), &mut tables.key.sounds);
+    table(to, format_args!("key.last"), &mut tables.key.last);
+    to(format_args!("by_ear"), &mut tables.by_ear);
+}
+
 /// The tables fitted to `songs`, rounded to hundredths.
-pub fn fit(songs: &[&Song], prior: Prior) -> Tables {
+pub fn fit(songs: &[&Song], prior: &Prior) -> Tables {
     let mut tables = empty();
+    let fitted = songs.iter().copied().filter(|song| song.is_fitted());
+    let songs = &fitted.collect::<Vec<&Song>>()[..];
     let held = numbers(&mut tables)
         .into_iter()
         .map(|(name, _)| match name.split('.').next() {
@@ -126,14 +153,17 @@ pub fn fit(songs: &[&Song], prior: Prior) -> Tables {
     let fitted = lowest(vec![0.0; held.len()], |x| {
         let mut tables = empty();
         set(&mut tables, x);
-        let parts = all(songs, |song| loss(&tables, song));
+        let parts = all(songs, |song| (loss(&tables, song), prior.weight(song)));
         let mut value = 0.0;
         let mut slope = vec![0.0; x.len()];
-        for (part, mut of_part) in parts {
-            value += part;
-            for (sum, (_, part)) in slope.iter_mut().zip(numbers(&mut of_part)) {
-                *sum += *part;
-            }
+        for ((part, mut of_part), weight) in parts {
+            value += weight * part;
+            let mut slopes = slope.iter_mut();
+            each(&mut of_part, |_, part| {
+                if let Some(slope) = slopes.next() {
+                    *slope += weight * *part;
+                }
+            });
         }
         for ((slope, x), held) in slope.iter_mut().zip(x).zip(&held) {
             value += held * x * x / 2.0;
@@ -143,8 +173,8 @@ pub fn fit(songs: &[&Song], prior: Prior) -> Tables {
     });
     set(&mut tables, &fitted);
     round(&mut tables);
-    tables.by_ear = fit_by_ear(songs, &tables);
-    tables.key = fit_key(songs, prior.key);
+    tables.by_ear = fit_by_ear(songs, &tables, prior);
+    tables.key = fit_key(songs, prior);
     round(&mut tables);
     tables
 }
@@ -215,7 +245,9 @@ impl Lattice<'_> {
                 let above = |class| above(class, song.key.tonic, root);
                 let mut fit = mode.often[kind][root];
                 for (class, share) in place.sounds.iter().enumerate() {
-                    fit += share * tables.sounds[kind][above(class)];
+                    let degree = (class + 12 - usize::from(song.key.tonic)) % 12;
+                    let of_degree = mode.degrees[kind][root][degree];
+                    fit += share * (tables.sounds[kind][above(class)] + of_degree);
                 }
                 for (note, table) in near(place, tables) {
                     fit += note.map_or(0.0, |class| table[kind][above(usize::from(class))]);
@@ -365,6 +397,10 @@ impl Lattice<'_> {
         } else {
             &mut slope.major
         };
+        for (class, sounds) in place.sounds.iter().enumerate() {
+            let degree = (class + 12 - usize::from(self.song.key.tonic)) % 12;
+            mode.degrees[kind][root][degree] += share * sounds;
+        }
         mode.often[kind][root] += share;
         if at == 0 {
             mode.first[kind][root] += share;
@@ -377,7 +413,7 @@ impl Lattice<'_> {
 
 /// The weight by ear with which the most chords are those written, where the
 /// songs in major and minor are given the weights by ear of their mode.
-fn fit_by_ear(songs: &[&Song], tables: &Tables) -> f64 {
+fn fit_by_ear(songs: &[&Song], tables: &Tables, prior: &Prior) -> f64 {
     let hits = |by_ear: f64| {
         let tables = Tables {
             by_ear,
@@ -388,13 +424,14 @@ fn fit_by_ear(songs: &[&Song], tables: &Tables) -> f64 {
             let found = chain.likeliest().into_iter().map(|i| choices[i]);
             let found = found.map(|c| (usize::from((c.root + 12 - song.key.tonic) % 12), c.kind));
             let pairs = found.zip(&song.chords);
-            pairs
+            let hits = pairs
                 .filter(|(found, written)| Some(*found) == **written)
-                .count()
+                .count();
+            prior.weight(song) * hits as f64
         });
-        hits.into_iter().sum::<usize>()
+        hits.into_iter().sum::<f64>()
     };
-    let mut best = (0, 0.0);
+    let mut best = (0.0, 0.0);
     for tenths in (0..=300).step_by(5) {
         let by_ear = f64::from(tenths) / 10.0;
         let hits = hits(by_ear);
@@ -409,7 +446,7 @@ fn fit_by_ear(songs: &[&Song], tables: &Tables) -> f64 {
 /// are held near 0 alike.
 const SHARE: f64 = 10.0;
 
-fn fit_key(songs: &[&Song], prior: f64) -> OfKey {
+fn fit_key(songs: &[&Song], prior: &Prior) -> OfKey {
     let sung: Vec<&&Song> = songs
         .iter()
         .filter(|song| Sung::of(&song.places).is_some())
@@ -433,12 +470,14 @@ fn fit_key(songs: &[&Song], prior: f64) -> OfKey {
             counts
         };
         let right = keys().position(|key| key == song.key);
-        (right, keys().map(of_key).collect::<Vec<_>>())
+        let weight = prior.weight(song);
+        (right, keys().map(of_key).collect::<Vec<_>>(), weight)
     });
+    let prior = prior.key;
     let fitted = lowest(vec![0.0; 49], |x| {
         let mut value = 0.0;
         let mut slope = vec![0.0; x.len()];
-        for (right, keys) in &counts {
+        for (right, keys, weight) in &counts {
             let score = |counts: &Vec<(usize, f64)>| counts.iter().map(|&(i, n)| x[i] * n).sum();
             let scores: Vec<f64> = keys.iter().map(score).collect();
             let best = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
@@ -446,11 +485,11 @@ fn fit_key(songs: &[&Song], prior: f64) -> OfKey {
             for (key, (counts, score)) in keys.iter().zip(&scores).enumerate() {
                 let is_right = Some(key) == *right;
                 if is_right {
-                    value += best + sum.ln() - score;
+                    value += weight * (best + sum.ln() - score);
                 }
                 let share = (score - best).exp() / sum - f64::from(u8::from(is_right));
                 for &(i, n) in counts {
-                    slope[i] += share * n;
+                    slope[i] += weight * share * n;
                 }
             }
         }
@@ -468,6 +507,10 @@ fn fit_key(songs: &[&Song], prior: f64) -> OfKey {
     }
 }
 
+/// The slope at which the fit ends. The priors bend by 0.1 at least, so a number is
+/// then about 0.001 from where it settles, whatever the order of the songs.
+const LEVEL: f64 = 1e-4;
+
 /// Where `of`, which gives a value and its slope, is lowest, from `x` on (L-BFGS).
 fn lowest(mut x: Vec<f64>, of: impl Fn(&[f64]) -> (f64, Vec<f64>)) -> Vec<f64> {
     const KEPT: usize = 12;
@@ -477,7 +520,7 @@ fn lowest(mut x: Vec<f64>, of: impl Fn(&[f64]) -> (f64, Vec<f64>)) -> Vec<f64> {
     };
     let (mut value, mut slope) = of(&x);
     let mut kept: Vec<(Vec<f64>, Vec<f64>)> = Vec::new();
-    for _ in 0..2000 {
+    for _ in 0..5000 {
         let mut way = slope.clone();
         let mut shares = Vec::new();
         for (moved, bent) in kept.iter().rev() {
@@ -518,9 +561,8 @@ fn lowest(mut x: Vec<f64>, of: impl Fn(&[f64]) -> (f64, Vec<f64>)) -> Vec<f64> {
                 kept.remove(0);
             }
         }
-        let gained = value - next_value;
         (x, value, slope) = (next, next_value, next_slope);
-        if gained < 1e-8 * value.abs() {
+        if slope.iter().all(|slope| slope.abs() < LEVEL) {
             break;
         }
     }

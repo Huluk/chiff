@@ -11,3 +11,4 @@ readme = "README.md"
 [dependencies]
 chiff = { path = "../../crates/chiff", features = ["arrange", "tuning"] }
 chiff-tune = { path = "../../crates/chiff-tune" }
+md-5 = "0.11"

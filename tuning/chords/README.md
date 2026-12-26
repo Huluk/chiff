@@ -20,6 +20,37 @@ signature throughout, ending on the tonic.
 | `train.txt`, `train.tsv` | 547 | 63 | fitting, and every choice made here |
 | `test.txt`, `test.tsv` | 253 | 36 others | the last test alone |
 
+Tunes with chord symbols, one version of each, none of them in both sets:
+
+| files | folk | popular | hymns | for |
+|---|---|---|---|---|
+| `sheets-train.txt`, `sheets-train.tsv` | 224 | 117 | 16 | as `train` |
+| `sheets-test.txt`, `sheets-test.tsv` | 112 | 58 | 7 | as `test` |
+
+- `psa/ID.xml`: the Public Domain Song Anthology, David Berger and Chuck
+  Israels, 2020, CC0, <https://doi.org/10.18130/V3/C4RD06>; the file is
+  <https://dataverse.lib.virginia.edu/api/access/datafile/ID>. Its traditional
+  chords are read, not its modern ones. Its folk songs, hymns, carols and
+  parlour songs are `folk`, those of Tin Pan Alley, ragtime and jazz
+  `popular`.
+- `pdmx/NAME.xml`: from PDMX, Phillip Long, Zachary Novack, Taylor
+  Berg-Kirkpatrick and Julian McAuley, 2024, CC BY 4.0,
+  <https://doi.org/10.5281/zenodo.15571083>, the score in `NAME.mxl` of its
+  archive; only scores their makers gave as CC0, and of these only traditional
+  tunes and those long in the public domain, picked by title. Some names are
+  garbled in PDMX.
+
+They are drawn by `split` from the 621 of `candidates.tsv`, which were picked by
+hand:
+
+- Versions of a tune are found by rows of 8 notes they share, in any key, and by
+  their titles; one is kept.
+- A third of the tunes of each kind is for the test, by a hash of the file's
+  name. None is there that is in `train.txt`, and none in `sheets-train` that is
+  in `test.txt`.
+- The melodies of `apart.tsv`, 20 songs Tontreffer brings along, are in neither:
+  they are to look at what is found.
+
 **Nothing may be fitted to the test songs or chosen by them.**
 
 `.tsv` names each song and its file in the corpus; songs that are not `counted`
@@ -34,20 +65,40 @@ each, in the same order, a blank line between them:
    where unclear;
 4. from here on a line for each note of the voice: start, end, MIDI key.
 
-These files were read from the scores by a script that is not kept here, so that
-step cannot be repeated from the repository; all after it can.
+In the sheets a chord counts that lasts over half the bar or half bar. The files
+of the Lieder were read by a script that is not kept here, so that step cannot
+be repeated from the repository.
+
+### More tunes
+
+1. Pick scores of a permissive licence and list them as in `candidates.tsv`,
+   with `folk`, `popular` or `hymn` as their set; mode, metre and `counted` may
+   be empty.
+2. `read LIST.tsv SCORES` reads them from the directory `SCORES`, writes their
+   notes and chords beside the list, fills in its columns and drops those of no
+   use here.
+3. `split LIST.tsv` adds the tunes that are new to the sheets. Those already
+   there stay where they are, so that no test song is ever fitted to.
+4. Add the list to `candidates.tsv` and its source to `CREDITS.md`, then
+   `emit --refit`.
+
+To draw the sheets anew, remove both and give `split` all of `candidates.tsv`,
+read from the scores.
 
 ## Stages
 
 ```sh
-cargo run -p tune-chords --release -- cross          # about 2 minutes
-cargo run -p tune-chords --release -- emit --refit   # writes chord_tables.rs
+cargo run -p tune-chords --release -- cross          # a quarter of an hour
+cargo run -p tune-chords --release -- emit --refit   # 2 minutes; writes chord_tables.rs
 cargo run -p tune-chords --release -- check          # fits again and compares
 cargo run -p tune-chords --release -- test           # the songs kept apart
+cargo run -p tune-chords --release -- read LIST.tsv SCORES
+cargo run -p tune-chords --release -- split LIST.tsv
 ```
 
 `cross` scores each song by tables fitted without its composer, in six groups:
-decide by it, not by `test`.
+decide by it, not by `test`. A tune of the sheets counts as a composer of its
+own.
 
 ## Method
 
@@ -57,36 +108,53 @@ decide by it, not by `test`.
   numbers are those that make the composers' chords likeliest, given the melody
   and the key, held near 0 as `inputs.toml` says. Unclear chords, and the few
   diminished ones that are not used, count as unknown.
+- How well a note goes with a chord is a table for each kind of chord, by the
+  steps above its root, and one for each chord of a mode, by the degree of the
+  scale, held near 0 so that it says only what the first does not.
+- A folk tune and a hymn count 3 times, so that the many Lieder do not drown
+  them. Dorian and Mixolydian tunes are scored, not fitted to.
 - chiff takes the likeliest chord at each place, not the likeliest chain.
 - The key is fitted apart, by the time each note sounds and by the last one.
 
 ## How good it is
 
-The share of the bars or halves with singing where the triad is the composer's:
+The share of the bars or halves with singing where the triad is the one written,
+in `cross` and, after it, in `test`:
 
-| | composers left out (`cross`) | songs kept apart (`test`) |
-|---|---|---|
-| always the tonic | 28.3 % | 30.2 % |
-| Tontreffer's harmoniser, by hand | 42.4 % | 42.9 % |
-| the left hand's hidden Markov model | 46.7 % (fitted to them) | 45.2 % |
-| these tables | 52.1 % | 51.4 % |
-| these tables, the key guessed | 51.7 % | 50.7 % |
-| keys guessed | 476 of 547 | 227 of 253 |
+| | Lieder | folk | popular | hymns |
+|---|---|---|---|---|
+| fitted to the Lieder alone, without scale degrees | 52.1 %, 51.4 % | 71.1 %, 68.8 % | 52.3 %, 47.1 % | 69.8 %, 67.5 % |
+| these tables | 51.3 %, 50.8 % | 75.1 %, 71.1 % | 55.2 %, 50.9 % | 72.1 %, 68.7 % |
+| these tables, the key guessed | 50.5 %, 49.9 % | 75.3 %, 70.6 % | 55.2 %, 50.9 % | 72.1 %, 72.2 % |
+| keys guessed, `test` | 226 of 253 | 104 of 112 | 58 of 58 | 6 of 7 |
 
-The second and third row are the two finders this one replaced, on 2026-12-26.
+The first row is what was shipped before; its hymns are one or two more. `cross`
+was run when the fit still ended a little early, which moved the scores by 0.2 %
+at most in `test`.
+
+In `test`, the songs in major and minor, Tontreffer's harmoniser, by hand, has
+42.9 % of the Lieder, 70.6 % of the folk tunes (these tables 71.7 %) and 47.2 %
+of the popular songs. It was not told where phrases end, which it can use. In
+major folk tunes the two are alike (76 %), in minor these tables are better
+(60 % against 55 %).
 
 ## What was tried
 
 By `cross`, or a sketch of it:
 
 - Eight chords in major and seven in minor in place of 27: 3 % fewer right.
-- Tables for each chord in place of each kind of chord: as good, and of no use
-  for other modes. Steps for each pair of chords of a mode: 0.7 % more right,
-  for some 3000 numbers in place of 217.
+- With the Lieder alone, tables for each chord in place of each kind of chord:
+  as good, and of no use for other modes. Beside them, and with the sheets,
+  those now used: 1.6 % more of the folk tunes. Steps for each pair of chords of
+  a mode: 0.7 % more right, for some 3000 numbers in place of 217; with the
+  sheets 0.5 % and 0.1 %.
 - The likeliest chain in place of the likeliest chord at each place: 1.5 %
   fewer.
 - The note at the start of a bar, the longest one and those on the beat: 0.2 %
   more together, left out.
-- Rests as ends of phrases, places in groups of four bars: nothing gained.
+- Rests as ends of phrases, places in groups of four or eight bars, the last
+  four bars, what is sung in the places beside: at most 0.3 % more of the folk
+  tunes for the first three, 0.7 % for the last and 0.2 % beside the scale
+  degrees.
 - The key fitted together with the chords, or by how well its chords go with the
   melody besides: no better.
