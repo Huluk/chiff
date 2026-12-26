@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { before, test } from "node:test";
+
 import {
+  Audio,
   Rubato,
   Session,
   Timeline,
@@ -9,13 +13,7 @@ import {
   findDownbeat,
   hasOrgan,
   initSync,
-  readFileSync } from "node:fs";
-import { before,
   render,
-  test } from "node:test";
-
-import {
-  Audio,
 } from "../wasm/chiff.js";
 
 const file = (path) => readFileSync(new URL(path, import.meta.url));
