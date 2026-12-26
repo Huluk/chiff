@@ -1,11 +1,11 @@
 //! What the interfaces return as JSON: plans, and notes `chiff-score` wrote,
 //! in the shape doc/c-interface.md gives.
 
-use chiff::{Event, Pitch, Plan, Skip, TrackNote};
+use chiff::{Event, Hand, Pitch, Plan, Skip, Track, TrackNote};
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_OTHER, Failure};
-use crate::request::score::parse_scored;
+use crate::request::score::{parse_fuller, parse_scored};
 
 #[derive(Serialize)]
 struct PlanJson<'a> {
@@ -140,9 +140,21 @@ pub fn plans_json(plans: &[Plan]) -> Result<String, Failure> {
 pub fn left_hand_json(track: &str, left_hand: &str) -> Result<String, Failure> {
     let left_hand =
         parse_scored(left_hand).map_err(|e| Failure::bad_json(format!("left_hand: {e}")))?;
-    let track = crate::track(track)?;
+    added_json(crate::track(track)?, |track| left_hand.play_under(track))
+}
+
+/// The notes for the right hand `right_hand` describes, written under the
+/// melody of the track `track` describes, as [`left_hand_json`] returns them.
+pub fn right_hand_json(track: &str, right_hand: &str) -> Result<String, Failure> {
+    let right_hand =
+        parse_fuller(right_hand).map_err(|e| Failure::bad_json(format!("right_hand: {e}")))?;
+    added_json(crate::track(track)?, |track| right_hand.play_with(track))
+}
+
+/// The notes `write` adds after the events of `track`.
+fn added_json(track: Track, write: impl FnOnce(Track) -> Track) -> Result<String, Failure> {
     let written = track.events.len();
-    let added = left_hand.play_under(track).events.split_off(written);
+    let added = write(track).events.split_off(written);
     let mut notes: Vec<NoteOut> = added.iter().map(NoteOut::of).collect();
     notes.sort_by_key(|note| (note.start, note.pitch));
     let events: Vec<EventOut> = notes.into_iter().map(EventOut::Note).collect();
@@ -162,7 +174,15 @@ struct NoteOut {
     start: i64,
     length: i64,
     gain_db: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    weight: Option<f64>,
     hand: &'static str,
+    #[serde(skip_serializing_if = "is_zero")]
+    emphasis: f64,
+}
+
+fn is_zero(number: &f64) -> bool {
+    *number == 0.0
 }
 
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -178,17 +198,26 @@ impl NoteOut {
             start,
             length,
             gain_db,
+            weight,
+            hand,
+            emphasis,
             ..
         }) = *event
         else {
-            unreachable!("a left hand is written as notes on keys");
+            unreachable!("a hand is written as notes on keys");
         };
         NoteOut {
             pitch: PitchOut::Key(key),
             start: start.0,
             length: length.0,
             gain_db,
-            hand: "lower",
+            weight,
+            hand: match hand {
+                Hand::Upper => "upper",
+                Hand::Lower => "lower",
+                _ => unreachable!("chiff-score writes for two hands"),
+            },
+            emphasis,
         }
     }
 }

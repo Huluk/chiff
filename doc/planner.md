@@ -685,6 +685,10 @@ hand, as the likeliest numbers of all otherwise hardly ever change.
 A track comes back as it is on other instruments, and where it already has a
 lower hand.
 
+Through C, Dart and JavaScript a track asks for it with
+[`"right_hand"`](c-interface.md#sessions-and-plans); C and Dart also return the
+notes alone ([the score](c-interface.md#the-score)).
+
 ### The piano's pedal
 
 `Track::pedal` says when the sustaining pedal is down, each span from and

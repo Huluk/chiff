@@ -1,12 +1,13 @@
-//! A left hand to write under a track, read from JSON, in the shape
+//! A left hand to write under a track and notes to write for its right one,
+//! read from JSON, in the shape
 //! doc/c-interface.md gives ("The score"), by the rules of the request.
 
 use chiff::{Micros, Track};
-use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
+use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
 use serde::Deserialize;
 use serde::de::{Deserializer, Error, Unexpected};
 
-use super::track::division;
+use super::track::{amount, division};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +24,22 @@ pub(crate) struct ScoredJson {
     chords: Option<Vec<(i64, ChordJson)>>,
     #[serde(default)]
     alone: bool,
+}
+
+/// Notes under a melody for the hand that plays it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FullerJson {
+    bars: Vec<i64>,
+    beats: u8,
+    #[serde(default = "division")]
+    division: u8,
+    #[serde(default = "amount")]
+    amount: f64,
+    #[serde(default)]
+    key: Option<KeyJson>,
+    #[serde(default)]
+    chords: Option<Vec<(i64, ChordJson)>>,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +116,41 @@ pub(crate) fn parse_scored(json: &str) -> Result<ScoredJson, serde_json::Error> 
     serde_json::from_str(json)
 }
 
+/// Reads notes to write for the right hand from their JSON.
+pub(crate) fn parse_fuller(json: &str) -> Result<FullerJson, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
+/// The bars that start, and at last end, at `starts`.
+fn bars(starts: Vec<i64>, beats: u8, division: u8) -> Bars {
+    Bars::new(starts.into_iter().map(Micros).collect(), beats).division(division)
+}
+
+/// What is known of the harmony.
+fn harmony(key: Option<KeyJson>, chords: Option<Vec<(i64, ChordJson)>>) -> Harmony {
+    let mut given = Harmony::default();
+    if let Some(key) = key {
+        given = given.key(Key::new(key.tonic, key.mode.into()));
+    }
+    if let Some(chords) = chords {
+        let chords = chords.into_iter().map(|(start, chord)| {
+            let chord = Chord::new(chord.root, chord.kind.into());
+            (Micros(start), chord)
+        });
+        given = given.chords(chords.collect());
+    }
+    given
+}
+
+impl FullerJson {
+    /// `track` with the notes added after its events.
+    pub(crate) fn play_with(self, track: Track) -> Track {
+        let bars = bars(self.bars, self.beats, self.division);
+        let given = harmony(self.key, self.chords);
+        right_hand(track, &bars, self.amount, &given)
+    }
+}
+
 impl ScoredJson {
     /// Whether the melody is left out of the track it is played under.
     pub(crate) fn is_alone(&self) -> bool {
@@ -107,8 +159,7 @@ impl ScoredJson {
 
     /// `track` with the left hand added after its events.
     pub(crate) fn play_under(self, track: Track) -> Track {
-        let starts = self.bars.into_iter().map(Micros).collect();
-        let bars = Bars::new(starts, self.beats).division(self.division);
+        let bars = bars(self.bars, self.beats, self.division);
         let figure = match self.figure {
             None => Figure::usual(&track.instrument),
             Some(FigureJson::Broken) => Figure::Broken,
@@ -118,17 +169,7 @@ impl ScoredJson {
             Some(FigureJson::MovingBass) => Figure::MovingBass,
             Some(FigureJson::OpenFifths) => Figure::OpenFifths,
         };
-        let mut given = Harmony::default();
-        if let Some(key) = self.key {
-            given = given.key(Key::new(key.tonic, key.mode.into()));
-        }
-        if let Some(chords) = self.chords {
-            let chords = chords.into_iter().map(|(start, chord)| {
-                let chord = Chord::new(chord.root, chord.kind.into());
-                (Micros(start), chord)
-            });
-            given = given.chords(chords.collect());
-        }
+        let given = harmony(self.key, self.chords);
         left_hand(track, &bars, figure, &given)
     }
 }

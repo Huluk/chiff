@@ -24,6 +24,54 @@ pub unsafe extern "C" fn chiff_score_left_hand(
     out: *mut *mut c_char,
     place: *mut ChiffErrorPlace,
 ) -> c_int {
+    // SAFETY: the contract above is `written`'s.
+    unsafe {
+        written(
+            (json, left_hand, "left_hand"),
+            chiff_json::left_hand_json,
+            out,
+            place,
+        )
+    }
+}
+
+/// Writes notes for the right hand under the melody of the track `json`
+/// describes, as `right_hand` says, and puts them into `out`, as
+/// [`chiff_score_left_hand`] does.
+///
+/// # Safety
+///
+/// As [`chiff_score_left_hand`], with `right_hand` for `left_hand`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_score_right_hand(
+    json: *const c_char,
+    right_hand: *const c_char,
+    out: *mut *mut c_char,
+    place: *mut ChiffErrorPlace,
+) -> c_int {
+    // SAFETY: the contract above is `written`'s.
+    unsafe {
+        written(
+            (json, right_hand, "right_hand"),
+            chiff_json::right_hand_json,
+            out,
+            place,
+        )
+    }
+}
+
+/// Puts into `out` what `write` makes of a track and of the hand asked for,
+/// the argument of the name given.
+///
+/// # Safety
+///
+/// As [`chiff_score_left_hand`], with `hand` for `left_hand`.
+unsafe fn written(
+    (json, hand, name): (*const c_char, *const c_char, &str),
+    write: fn(&str, &str) -> Result<String, Failure>,
+    out: *mut *mut c_char,
+    place: *mut ChiffErrorPlace,
+) -> c_int {
     let mut wrong = UNKNOWN;
     let code = if out.is_null() {
         fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into())
@@ -32,8 +80,8 @@ pub unsafe extern "C" fn chiff_score_left_hand(
         unsafe { out.write(ptr::null_mut()) };
         let written = guarded_at(&mut wrong, || {
             // SAFETY: by the contract above.
-            let (json, left_hand) = unsafe { (text(json, "json")?, text(left_hand, "left_hand")?) };
-            let notes = chiff_json::left_hand_json(json, left_hand)?;
+            let (json, hand) = unsafe { (text(json, "json")?, text(hand, name)?) };
+            let notes = write(json, hand)?;
             CString::new(notes).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
         });
         match written {
@@ -72,7 +120,7 @@ mod tests {
     use std::ffi::CStr;
 
     use chiff::{Event, Micros, Pitch, Track, TrackNote};
-    use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand};
+    use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
     use serde_json::{Value, json};
 
     use super::*;
@@ -93,24 +141,34 @@ mod tests {
         CString::new(text).unwrap()
     }
 
-    fn call(json: &str, left_hand: &str) -> (c_int, Option<String>, ChiffErrorPlace) {
+    type Score = unsafe extern "C" fn(
+        *const c_char,
+        *const c_char,
+        *mut *mut c_char,
+        *mut ChiffErrorPlace,
+    ) -> c_int;
+
+    fn call(score: Score, json: &str, hand: &str) -> (c_int, Option<String>, ChiffErrorPlace) {
         let mut out = ptr::dangling_mut();
         let mut place = ChiffErrorPlace { track: 3, event: 3 };
         // SAFETY: C strings and locals; what is put out is freed once.
         unsafe {
-            let (json, left_hand) = (c(json), c(left_hand));
-            let code =
-                chiff_score_left_hand(json.as_ptr(), left_hand.as_ptr(), &mut out, &mut place);
+            let (json, hand) = (c(json), c(hand));
+            let code = score(json.as_ptr(), hand.as_ptr(), &mut out, &mut place);
             let notes = (!out.is_null()).then(|| CStr::from_ptr(out).to_str().unwrap().to_owned());
             chiff_score_free(out);
             (code, notes, place)
         }
     }
 
-    fn written(json: &str, left_hand: &str) -> String {
-        let (code, notes, place) = call(json, left_hand);
+    fn written_by(score: Score, json: &str, hand: &str) -> String {
+        let (code, notes, place) = call(score, json, hand);
         assert_eq!((code, place), (CHIFF_OK, UNKNOWN), "{}", last_error());
         notes.unwrap()
+    }
+
+    fn written(json: &str, left_hand: &str) -> String {
+        written_by(chiff_score_left_hand, json, left_hand)
     }
 
     /// The notes `left_hand` adds in Rust, by start and pitch.
@@ -216,6 +274,132 @@ mod tests {
         assert!(asked.events.len() > 3);
     }
 
+    /// Added to the melody in a harmony, the notes are the right hand a track
+    /// asks for, and with a left hand written under both, both hands.
+    #[test]
+    fn writes_the_right_hand_a_track_asks_for() {
+        let bars = r#""bars": [0, 2000000, 4000000], "beats": 4"#;
+        let known = r#""key": {"tonic": 2, "mode": "dorian"},
+            "chords": [[0, {"root": 2, "kind": "m7"}], [2000000, {"root": 0, "kind": "6"}]]"#;
+        let right = format!(r#"{{{bars}, "amount": 0.9, {known}}}"#);
+        let left = format!(r#"{{{bars}, {known}}}"#);
+        let plain = melody("piano", "").replacen(
+            r#""length": 1000000"#,
+            r#""length": 1000000, "gain_db": -2.5, "weight": 0.5, "emphasis": 0.25"#,
+            1,
+        );
+        let with = |more: &str| plain.replacen(r#""melody""#, &format!(r#""melody"{more}"#), 1);
+        let track = |json: &str| chiff_json::track(json).unwrap();
+        let add = |json: &str, notes: &str| {
+            let mut both: Value = serde_json::from_str(json).unwrap();
+            both["style"] = json!({"harmony": {"lead": "highest"}});
+            let notes: Value = serde_json::from_str(notes).unwrap();
+            let events = both["events"].as_array_mut().unwrap();
+            events.extend(notes.as_array().unwrap().iter().cloned());
+            both.to_string()
+        };
+        // The order of the events is the notes' in the array.
+        let sorted = |mut track: Track| {
+            track.events.sort_by_key(|event| match event {
+                Event::Note(TrackNote {
+                    pitch: Pitch::Key(key),
+                    start,
+                    ..
+                }) => (*start, *key),
+                other => panic!("{other:?}"),
+            });
+            track
+        };
+
+        let notes = written_by(chiff_score_right_hand, &plain, &right);
+        let fuller = add(&plain, &notes);
+        let given = Harmony::default()
+            .key(Key::new(2, Mode::Dorian))
+            .chords(vec![
+                (Micros(0), Chord::new(2, ChordKind::MinorSeventh)),
+                (Micros(2_000_000), Chord::new(0, ChordKind::Sixth)),
+            ]);
+        let starts = [0, 2_000_000, 4_000_000].map(Micros).to_vec();
+        let in_rust = right_hand(track(&plain), &Bars::new(starts, 4), 0.9, &given);
+        assert!(in_rust.events.len() > 3);
+        assert_eq!(sorted(track(&fuller)), sorted(in_rust));
+        assert!(notes.contains(r#""gain_db":-2.5,"weight":0.5,"hand":"upper","emphasis":0.25"#));
+
+        let asked = format!(r#", "right_hand": {{"improvised": {right}}}"#);
+        assert_eq!(sorted(track(&with(&asked))), sorted(track(&fuller)));
+        let lower = written(&fuller, &left);
+        assert_ne!(lower, "[]");
+        assert_eq!(written(&with(&asked), &left), lower);
+        let both = format!(r#"{asked}, "left_hand": {{"improvised": {left}}}"#);
+        assert_eq!(
+            sorted(track(&with(&both))),
+            sorted(track(&add(&fuller, &lower)))
+        );
+    }
+
+    #[test]
+    fn writes_nothing_for_other_right_hands() {
+        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
+        let right = |json: &str, hand: &str| written_by(chiff_score_right_hand, json, hand);
+        assert_ne!(right(&melody("piano", ""), good), "[]");
+        for instrument in ["harp", "organ", "flute"] {
+            assert_eq!(right(&melody(instrument, ""), good), "[]", "{instrument}");
+        }
+        let split = melody("piano", "").replacen("77}", r#"77}, "hand": "lower""#, 1);
+        assert_eq!(right(&split, good), "[]");
+        for request in [
+            r#"{"bars": [], "beats": 4}"#,
+            r#"{"bars": [0, 4000000], "beats": 4, "amount": 0}"#,
+            r#"{"bars": [0, 4000000], "beats": 4, "chords": []}"#,
+        ] {
+            assert_eq!(right(&melody("piano", ""), request), "[]", "{request}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_right_hand_it_cannot_read() {
+        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
+        let song = melody("piano", "");
+        let at = ChiffErrorPlace { track: 0, event: 1 };
+        let figure = r#"{"bars": [0, 4000000], "beats": 4, "figure": "held"}"#;
+        for (json, request, code, place, says) in [
+            (
+                &song,
+                "{}",
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "right_hand: missing",
+            ),
+            (
+                &song,
+                figure,
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "unknown field `figure`",
+            ),
+            (
+                &song.replace("74", "300"),
+                good,
+                CHIFF_ERROR_INVALID_KEY,
+                at,
+                "key 300",
+            ),
+        ] {
+            let (got, notes, error) = call(chiff_score_right_hand, json, request);
+            assert_eq!((got, notes, error), (code, None, place), "{request}");
+            assert!(last_error().contains(says), "{}", last_error());
+        }
+        let json = c(&song);
+        let mut out = ptr::dangling_mut();
+        // SAFETY: a C string, nulls and a local.
+        let code = unsafe {
+            chiff_score_right_hand(json.as_ptr(), ptr::null(), &mut out, ptr::null_mut())
+        };
+        assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
+        assert_eq!(last_error(), "right_hand is NULL");
+        assert!(out.is_null());
+    }
+
     #[test]
     fn writes_nothing_where_there_is_no_left_hand() {
         let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
@@ -283,7 +467,7 @@ mod tests {
                 "unknown field",
             ),
         ] {
-            let (got, notes, error) = call(json, &request);
+            let (got, notes, error) = call(chiff_score_left_hand, json, &request);
             assert_eq!((got, notes, error), (code, None, place), "{request}");
             assert!(last_error().contains(says), "{}", last_error());
         }
