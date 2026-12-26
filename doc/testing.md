@@ -12,7 +12,7 @@ Every commit passes:
   default features and once more with `--all-features`, and
   `cargo clippy -p chiff --all-targets -- -D warnings` with and without
   `--features tuning` (the workspace's `chiff-tune` turns it on);
-- `cargo test -p chiff`, without `tuning`;
+- `cargo test -p chiff`, without `tuning` and `arrange`;
 - `cargo test --workspace --all-features`, in debug and in release
   (`--release`), the organ of `chiff-c` being a feature;
 - `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`;

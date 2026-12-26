@@ -501,9 +501,9 @@ note is already of the lower hand, and where no two notes sound together.
 
 ### Left hand
 
-`left_hand(track, &bars, figure, &given)` of the package `chiff-arrange` makes up a
-left hand under a melody that has none, on the piano, the harpsichord, the organ
-and the harp.
+`left_hand(track, &bars, figure, &given)` of `chiff::arrange`, the module behind
+the cargo feature `arrange`, makes up a left hand under a melody that has none,
+on the piano, the harpsichord, the organ and the harp.
 It takes a track in a melody or a harmony, all of the upper hand, and
 returns it with the notes of a lower hand added at the end of its events:
 
@@ -541,7 +541,7 @@ hidden Markov model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and
 of vi) and seven in minor (i, III, iv, V7, VI, VII7, ii°): how well the notes
 sung fit each chord, and how often one follows another. Its tables are counted
 from 547 songs of the OpenScore Lieder Corpus (CC0; see
-[credits](../crates/chiff-arrange/CREDITS.md)). In 253 songs by other composers,
+[credits](../CREDITS.md)). In 253 songs by other composers,
 given the voice alone, it finds the composer's chord in 44 % of the bars or
 halves (always the tonic: 32 %). Much of the rest is taste, as many chords go
 with a melody: its own hold as much of the melody's time, 83 %, as the
@@ -576,7 +576,7 @@ three may lie more than a hand apart. Each voice pays for each semitone it
 moves, and the voices for lying low, high or far apart, for a chord without its
 fifth or not over its root, and for parallel fifths and octaves; the cheapest
 way through the piece is played. The costs are fitted to 172 hymns of the [Open
-Hymnal Project](../crates/chiff-arrange/CREDITS.md) (public domain). In 110
+Hymnal Project](../CREDITS.md) (public domain). In 110
 others, given the chord, the soprano and the voices before, it picks the same
 three notes as the hymn in 50 of 100 chords, of 16 ways on average; taking the
 nearest notes over the root would in 13. As many chords as in the hymns, 7 of
@@ -590,7 +590,7 @@ beat of a bar and before the last chord, in a compound metre one for each
 division. The likeliest line is searched: how likely a note is depends on its
 place in the chord, the key and the register, and on how the line comes to it,
 by step or leap, onward or back. The amounts are fitted to 23 of 52 harpsichord
-pieces of the [Mutopia Project](../crates/chiff-arrange/CREDITS.md) (CC0, no
+pieces of the [Mutopia Project](../CREDITS.md) (CC0, no
 fugues). In the other 29, given the chord and the line before, the likeliest key
 is the composer's in 36 of 100 notes, of 32 keys; the nearest root in 24. Two
 amounts, for going back and for stepping on, are set lower than fitted, as the
@@ -616,7 +616,7 @@ and in 73 of the 91 bars it plays in it starts on its lowest note.
 
 ### Chords for a tune
 
-`chords(&tune, key)` of `chiff-arrange` finds chords to accompany a tune in a key
+`chords(&tune, key)` of `chiff::arrange` finds chords to accompany a tune in a key
 the caller knows, for a caller that shows, strums or changes them:
 
 ```rust
@@ -655,7 +655,7 @@ nothing; those of Mixolydian, and what a change costs in a chant, are by ear.
 
 ### Right hand
 
-`right_hand(track, &bars, amount, &given)` of the package `chiff-arrange` makes the
+`right_hand(track, &bars, amount, &given)` of `chiff::arrange` makes the
 tune itself fuller, on the piano: under many notes of the melody it adds one or
 two that the same hand strikes with it. It comes before the left hand:
 
@@ -676,7 +676,7 @@ Without chords given, the left hand guesses again, from all notes of the right
 one; give both the same chords where they are known.
 
 How many notes and which are fitted to 20 783 notes in 675 songs of the
-OpenScore Lieder Corpus (CC0; see [credits](../crates/chiff-arrange/CREDITS.md)),
+OpenScore Lieder Corpus (CC0; see [credits](../CREDITS.md)),
 those where the piano's right hand plays the singer's melody: a third stand
 alone, four in ten have one note under them and the others two or more. They
 have more on bars and beats, on long notes and on repeated ones, and stay with a
@@ -801,9 +801,9 @@ times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 ### Ornaments
 
 `play_ornaments(track, &signs, scale)` plays ornaments on notes of a melody or a
-harmony, each given with its event's place in the track; `fits_ornament(&track,
-at, ornament)` tells whether it can.
-`ornaments(&track, &bars, style, amount)` of the package `chiff-arrange` returns
+harmony, each given with its event's place in the track; one that
+cannot be played there leaves its note as written.
+`ornaments(&track, &bars, style, amount)` of `chiff::arrange` returns
 such a list of its own, which a caller can also change or print as signs:
 
 ```rust
@@ -843,7 +843,7 @@ as the note: in the same demonstrations the short notes lie mostly between 6
 dB below the last of their ornament and 4 dB above it, the median even with
 it, that of the quickest 3 dB above. The note above or below is the next of
 the `scale`, which says of each of the twelve pitch classes, from C to B, whether
-it belongs; `Key::scale` of `chiff-arrange` gives that of a key, in minor with the
+it belongs; `Key::scale` of `chiff::arrange` gives that of a key, in minor with the
 minor seventh alone. Without a scale it is a semitone or
 a tone away, whichever the track sounds more, so it fits any mode; for a note
 the tune leaves out its fifths decide. A cut on a note that the melody steps
@@ -857,7 +857,7 @@ repeat of a tune is ornamented a little differently.
 - **`Classical`**, trills and mordents. How likely each is depends on the note's
   length in beats, its place in the bar and how the melody comes to it and goes
   on, fitted to 1016 trill and 118 mordent signs among 160 883 notes of
-  18th-century scores of the [Mutopia Project](../crates/chiff-arrange/CREDITS.md)
+  18th-century scores of the [Mutopia Project](../CREDITS.md)
   (CC0). A trill is likeliest on a dotted note on a beat with a step down after
   it. Fitted to half of the composers and tried on the others, it ranks a note
   with a trill above one without in 83 of 100 pairs. At an amount of 0.5 the

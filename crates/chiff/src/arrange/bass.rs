@@ -5,7 +5,7 @@
 //! in the chord and by how the line comes to it. The amounts are fitted to
 //! harpsichord pieces of the Mutopia Project (see `CREDITS.md`).
 
-use crate::harmony::{Key, Quality};
+use crate::arrange::harmony::{Key, Quality};
 
 /// Where a note of the line falls: its chord, whether it is the first over
 /// it, and the highest key it may have.
@@ -162,7 +162,7 @@ fn coming(line: &Line, key: u8, out: bool) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::harmony::Mode;
+    use crate::arrange::harmony::Mode;
 
     const MAJOR: Quality = [0, 4, 7, 12];
     const SEVENTH: Quality = [0, 4, 7, 10];

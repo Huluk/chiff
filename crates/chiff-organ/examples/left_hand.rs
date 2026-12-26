@@ -2,17 +2,17 @@
 //! figure, on the piano, the organ, both harps and the harpsichord, the piano
 //! and the harps with an improvised expression, for listening.
 //!
-//! cargo run --release -p chiff-arrange --example left_hand -- DIR
+//! cargo run --release -p chiff-organ --example left_hand -- DIR
 //!
 //! Writes MELODY-INSTRUMENT-VERSION.wav (48 kHz, 32-bit float, mono) into DIR. The
 //! melodies are in the public domain: Beethoven's Ode to Joy, Greensleeves
 //! and Brahms's lullaby, written here without any chord.
 
+use chiff::arrange::{Bars, Figure, Harmony, left_hand};
 use chiff::{
     Event, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
     Session, Style, Timeline, Track, TrackNote, improvise,
 };
-use chiff_arrange::{Bars, Figure, Harmony, left_hand};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 

@@ -313,7 +313,7 @@ In the C interface `CHIFF_ERROR_INVALID_AUDIO` (32), `CHIFF_ERROR_INVALID_PAN`
 
 ## Errors of a tune
 
-`chords` of `chiff-arrange` ([chords for a tune](planner.md#chords-for-a-tune))
+`chords` of `chiff::arrange` ([chords for a tune](planner.md#chords-for-a-tune))
 returns its own `TuneError`, the first it finds, in this order. In the C
 interface all are `CHIFF_ERROR_INVALID_TUNE` (34), with a message that says which.
 The longest tune is 100 000 quarter notes; `at` is a place in the list named.

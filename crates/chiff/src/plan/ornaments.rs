@@ -78,7 +78,7 @@ const ADDED_DB: f64 = -3.0;
 /// Left as it is: an event that is not a note, a place there is none at, a
 /// note too short (under 135 ms for a cut, a strike and a roll, 210 ms for a
 /// trill and a mordent, 350 ms for a turn; longer on a voice and in a slow
-/// harmony; [`fits_ornament`] tells) or with a start before 0, and a track of another style than a
+/// harmony) or with a start before 0, and a track of another style than a
 /// melody or a harmony. Of two ornaments on one event, the first is played.
 pub fn play_ornaments(
     track: Track,
@@ -164,7 +164,8 @@ pub fn play_ornaments(
 /// Whether [`play_ornaments`] plays `ornament` on the event of `track` at the
 /// place `at` in [`Track::events`]: a note, in a style that takes ornaments,
 /// long enough for it.
-pub fn fits_ornament(track: &Track, at: usize, ornament: Ornament) -> bool {
+#[cfg(any(feature = "arrange", test))]
+pub(crate) fn fits_ornament(track: &Track, at: usize, ornament: Ornament) -> bool {
     let (Some(speed), Some(Event::Note(note))) = (Speed::of(track), track.events.get(at)) else {
         return false;
     };

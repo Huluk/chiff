@@ -1,8 +1,8 @@
-//! What the interfaces return as JSON: notes `chiff-arrange` wrote and chords it
+//! What the interfaces return as JSON: notes `chiff::arrange` wrote and chords it
 //! found, in the shape doc/c-interface.md gives.
 
+use chiff::arrange::TuneError;
 use chiff::{Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
-use chiff_arrange::TuneError;
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
@@ -100,7 +100,7 @@ enum PitchOut {
 }
 
 impl EventOut {
-    /// Of a note or a hit, all that `chiff-arrange` and `chiff-midi` write.
+    /// Of a note or a hit, all that `chiff::arrange` and `chiff-midi` write.
     pub(crate) fn of(event: &Event) -> EventOut {
         match event {
             Event::Note(note) => EventOut::Note(NoteOut::of(note)),

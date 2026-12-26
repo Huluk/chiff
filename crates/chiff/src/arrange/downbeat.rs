@@ -1,7 +1,7 @@
 //! Where the first bar line of a tune is, by how its notes lie in the bars.
 
-use crate::metre::lasting;
-use crate::tune::{Tune, TuneError};
+use crate::arrange::metre::lasting;
+use crate::arrange::tune::{Tune, TuneError};
 
 /// What a bar line at the end of a phrase counts, and one at the end of the
 /// tune besides; and how much the place in the bar of the last note.
@@ -44,7 +44,7 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 fn score(tune: &Tune, downbeat: i64) -> f64 {
     let grid = tune.grid(downbeat);
     let last = tune.notes.len() - 1;
-    let of_note = |(i, note): (usize, &crate::TuneNote)| {
+    let of_note = |(i, note): (usize, &crate::arrange::TuneNote)| {
         let length = lasting(note.length, grid.beat_at(note.start));
         let mut score = grid.weight_of_note(note.start, note.length) * length;
         let ends_bar = grid.is_bar_line(note.end());
@@ -65,8 +65,8 @@ fn score(tune: &Tune, downbeat: i64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metre::Metre;
-    use crate::tune::{Chant, TuneNote};
+    use crate::arrange::metre::Metre;
+    use crate::arrange::tune::{Chant, TuneNote};
 
     const Q: i64 = 480;
 

@@ -102,7 +102,7 @@ any release.
 | 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
 | 32 | `CHIFF_ERROR_INVALID_AUDIO` | `InvalidAudio` |
 | 33 | `CHIFF_ERROR_INVALID_EMPHASIS` | [`InvalidEmphasis`](errors.md#invalidemphasis) |
-| 34 | `CHIFF_ERROR_INVALID_TUNE` | [`TuneError`](errors.md#errors-of-a-tune) of `chiff-arrange` |
+| 34 | `CHIFF_ERROR_INVALID_TUNE` | [`TuneError`](errors.md#errors-of-a-tune) of `chiff::arrange` |
 | 35 | `CHIFF_ERROR_INVALID_MIDI` | no [MIDI file](#midi-files) of format 0 or 1, or a broken one |
 | 36 | `CHIFF_ERROR_INVALID_PAN` | [`InvalidPan`](errors.md#errors-of-the-timeline) |
 | 37 | `CHIFF_ERROR_INVALID_STEREO` | [`InvalidStereo`](errors.md#errors-of-the-timeline) |
@@ -421,7 +421,7 @@ read in a harmony alone. A track's `note_end` is `Track::note_end`
 ([note ends](planner.md#note-ends)); its `pedal` is `Track::pedal`, when
 [the piano's pedal](planner.md#the-pianos-pedal) is down, each from and to.
 `"left_hand": "split"` plans the track as `split_hands` returns it ([hands](planner.md#hands)),
-`{"improvised": ...}` as `left_hand` of `chiff-arrange` does
+`{"improvised": ...}` as `left_hand` of `chiff::arrange` does
 ([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
 last where the last one ends, `beats` and `division` are those of `Bars`, and
 without a `figure` it is the instrument's `Figure::usual`. `key` and `chords`
@@ -434,7 +434,7 @@ each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a left hand that track is silent.
 `"right_hand": {"improvised": ...}` plans a piano's melody fuller, with the notes
-`right_hand` of `chiff-arrange` adds under it for the hand that plays it
+`right_hand` of `chiff::arrange` adds under it for the hand that plays it
 ([right hand](planner.md#right-hand)): `amount` says how many, from 0, none, to
 1; the other fields are those of `left_hand`. They are added before a left hand
 is made up, which stays below them, and after hands are split; `alone` leaves
@@ -448,7 +448,7 @@ given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
 `"ornaments"` come after both ([ornaments](planner.md#ornaments)): `{"given": ...}`
 plays each of them, as `play_ornaments` does, on the event at its place, counted
 from 0 as for an error's `event`; `{"improvised": ...}` those that
-`ornaments` of `chiff-arrange` adds, without a `style` in the instrument's
+`ornaments` of `chiff::arrange` adds, without a `style` in the instrument's
 `OrnamentStyle::usual`. `scale` says which pitch classes belong to the key: the
 notes above and below are the next of it; without one they are guessed from what
 the track sounds more. One that cannot be played is no error; its note then
@@ -593,7 +593,7 @@ and `chiff_timeline_measure` are Rust's `Timeline::sharing`, `held`
 
 ## The arrangement
 
-Notes written for a track by [`chiff-arrange`](../crates/chiff-arrange/README.md),
+Notes written for a track by [`chiff::arrange`](planner.md#left-hand),
 returned as events, without a session or a sound: to show them, to
 change them, or to play them as a part of their own.
 
@@ -665,7 +665,7 @@ tune_note   = {"key": u8, "start": ticks, "length": ticks,
 metre       = {"beats": u32, "unit": u32}
 ```
 
-The fields are those of `Tune` in `chiff-arrange`; without a `metre` it is 4/4.
+The fields are those of `Tune` in `chiff::arrange`; without a `metre` it is 4/4.
 `out` is a JSON array of `[ticks, chord]`, each chord until the next one's
 ticks. A hand's `chords` have the same shape, with µs for the ticks. The array
 is empty for a tune without notes; one that is not as `Tune` says, as with notes

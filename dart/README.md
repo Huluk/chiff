@@ -141,7 +141,7 @@ licence page.
 `LICENSE` holds the licences of every crate built into the library or the
 web's module (chiff's MIT, chiff-organ's CC BY-SA 4.0, the MIT texts of
 serde, wasm-bindgen and the others, and unicode-ident's Unicode-3.0) and the credits of the values fitted to
-recordings (`CREDITS.md` of the workspace, chiff-arrange and chiff-organ) in the
+recordings and scores (`CREDITS.md` of the workspace and chiff-organ) in the
 format Flutter shows on an app's licence page. It also names the crates
 that only run while the library is built (serde's derive macro and its
 dependencies), whose notices copies need not carry. `dart tool/licenses.dart`

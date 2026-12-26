@@ -26,10 +26,16 @@
 //! - The [`Organ`] needs the data of the package `chiff-organ`, passed to
 //!   [`Renderer::with_data`].
 //!
+//! With the feature `arrange`, off by default, the module `arrange` writes notes
+//! to play: a left hand under a melody, a fuller right hand, chords for a tune
+//! and where ornaments go.
+//!
 //! The [`Voice`] is **unstable**: its options and its sound may change in
 //! any release. Guides are in the
 //! [repository](https://github.com/Huluk/chiff/tree/main/doc).
 
+#[cfg(feature = "arrange")]
+pub mod arrange;
 mod chord;
 mod error;
 #[cfg(test)]
@@ -60,7 +66,7 @@ pub use instrument::{
 };
 pub use plan::{
     Event, Hand, Lead, NoteEnd, Ornament, Pitch, Session, Style, Track, TrackChord, TrackHit,
-    TrackNote, Tuning, TuningTable, Variation, fits_ornament, play_ornaments, split_hands,
+    TrackNote, Tuning, TuningTable, Variation, play_ornaments, split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.
