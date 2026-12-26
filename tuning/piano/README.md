@@ -103,8 +103,8 @@ and octave 2.2 dB off on average against 3.4, but not their losses (16 % against
 ## Where chiff differs
 
 - Below the fundamental its case is within 5 dB of the recordings up to 60 ms
-  after the strike, then 2 to 6 dB louder up to 0.4 s, and 3 to 5 dB quieter
-  after that.
+  after the strike and within 3.5 dB up to 0.25 s, then dies away sooner: at
+  0.4 s it is 9 to 12 dB quieter, over 50 dB below the note.
 - Up to 4 dB brighter than the mean of the four between 700 Hz and 3 kHz;
   more only 60 dB and further below the note. chiff's piano of revision 1
   was 10 to 20 dB darker than they are above 2.8 kHz.
@@ -116,8 +116,7 @@ and octave 2.2 dB off on average against 3.4, but not their losses (16 % against
   what is missing there at a fortissimo.
 - The knock of the hammer is noise from 120 Hz to 1.5 kHz and, from about C5
   up, the ringing of the case below 500 Hz: the resonances fitted to the
-  uprights, falling twice as fast, as at C6, F♯6 and C7 in the Steinway B and
-  the Yamaha. By ear it is rather too quiet than too loud: from G5 up 1 to
+  uprights, falling 2.5 times as fast. By ear it is rather too quiet than too loud: from G5 up 1 to
   4 dB quieter than recorded below 500 Hz, and above, where the noise alone
   sounded like a snare drum when as loud as recorded, 11 dB around 700 Hz,
   6 dB around 1.4 kHz and 3 dB around 2.8 kHz. Below G5 it is by the most

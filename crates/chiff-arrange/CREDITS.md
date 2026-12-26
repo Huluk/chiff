@@ -1,6 +1,6 @@
 # Credits
 
-Scores that values in `chiff-score` were fitted to or counted from.
+Scores that values in `chiff-arrange` were fitted to or counted from.
 
 - Improvised left hand (`src/left_hand.rs`): which chords go with a melody and
   follow each other, counted in chiff in the songs of the OpenScore Lieder

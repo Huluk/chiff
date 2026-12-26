@@ -3,9 +3,12 @@ import 'dart:typed_data';
 import 'package:chiff/chiff.dart';
 import 'package:test/test.dart';
 
+import 'loaded.dart';
 import 'played.dart';
 
 void main() {
+  loadBeforeTests();
+
   const rate = 24000;
   Map<String, Object?> melody({int key = 67, Object? expression}) => {
     'instrument': {'piano': <String, Object?>{}},

@@ -1,17 +1,20 @@
-//! A left hand to write under a track and notes to write for its right one,
-//! read from JSON, in the shape
-//! doc/c-interface.md gives ("The score"), by the rules of the request.
+//! A left hand to write under a track, notes to write for its right one and a
+//! tune to find chords for, read from JSON, in the shape
+//! doc/c-interface.md gives ("The arrangement"), by the rules of the request.
 
 use chiff::{Micros, Track};
-use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
-use serde::Deserialize;
+use chiff_arrange::{
+    Bars, Chant, Chord, ChordKind, Figure, Harmony, Key, Metre, Mode, Tune, TuneError, TuneNote,
+    left_hand, right_hand,
+};
 use serde::de::{Deserializer, Error, Unexpected};
+use serde::{Deserialize, Serialize};
 
 use super::track::{amount, division};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct ScoredJson {
+pub(crate) struct ArrangedJson {
     bars: Vec<i64>,
     beats: u8,
     #[serde(default = "division")]
@@ -42,6 +45,53 @@ pub(crate) struct FullerJson {
     chords: Option<Vec<(i64, ChordJson)>>,
 }
 
+/// A tune and its key, if known.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TuneJson {
+    #[serde(default)]
+    key: Option<KeyJson>,
+    notes: Vec<TuneNoteJson>,
+    quarter: i64,
+    #[serde(default)]
+    end: Option<i64>,
+    #[serde(default)]
+    metre: Option<MetreJson>,
+    #[serde(default)]
+    downbeat: i64,
+    #[serde(default)]
+    metre_changes: Vec<(i64, MetreJson)>,
+    #[serde(default)]
+    caesuras: Vec<(i64, i64)>,
+    #[serde(default)]
+    chant: Option<ChantJson>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TuneNoteJson {
+    #[serde(deserialize_with = "midi_key")]
+    key: u8,
+    start: i64,
+    length: i64,
+    #[serde(default)]
+    phrase_end: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MetreJson {
+    beats: u32,
+    unit: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChantJson {
+    #[serde(default)]
+    neumes: Option<Vec<i64>>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum FigureJson {
@@ -61,7 +111,7 @@ struct KeyJson {
     mode: ModeJson,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 enum ModeJson {
     Major,
@@ -70,15 +120,15 @@ enum ModeJson {
     Mixolydian,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct ChordJson {
+pub(crate) struct ChordJson {
     #[serde(deserialize_with = "pitch_class")]
     root: u8,
     kind: ChordKindJson,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 enum ChordKindJson {
     #[serde(rename = "major")]
     Major,
@@ -111,8 +161,22 @@ fn pitch_class<'de, D: Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
     Ok(class)
 }
 
+fn midi_key<'de, D: Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
+    let key = u8::deserialize(from)?;
+    if key > 127 {
+        let found = Unexpected::Unsigned(key.into());
+        return Err(D::Error::invalid_value(found, &"a MIDI key, 0 to 127"));
+    }
+    Ok(key)
+}
+
+/// Reads a tune to find chords for from its JSON.
+pub(crate) fn parse_tune(json: &str) -> Result<TuneJson, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
 /// Reads a left hand to write from its JSON.
-pub(crate) fn parse_scored(json: &str) -> Result<ScoredJson, serde_json::Error> {
+pub(crate) fn parse_left_hand(json: &str) -> Result<ArrangedJson, serde_json::Error> {
     serde_json::from_str(json)
 }
 
@@ -142,6 +206,70 @@ fn harmony(key: Option<KeyJson>, chords: Option<Vec<(i64, ChordJson)>>) -> Harmo
     given
 }
 
+impl TuneJson {
+    /// Its chords, each with its start in ticks.
+    pub(crate) fn chords(self, key: Key) -> Result<Vec<(i64, ChordJson)>, TuneError> {
+        let chords = chiff_arrange::chords(&self.read(), key)?.into_iter();
+        Ok(chords.map(|(tick, chord)| (tick, chord.into())).collect())
+    }
+
+    pub(crate) fn key(&self) -> Option<Key> {
+        let key = self.key.as_ref()?;
+        Some(Key::new(key.tonic, key.mode.into()))
+    }
+
+    pub(crate) fn downbeat(self) -> Result<i64, TuneError> {
+        chiff_arrange::downbeat(&self.read())
+    }
+
+    fn read(self) -> Tune {
+        let notes = self.notes.into_iter().map(|note| {
+            let read = TuneNote::new(note.key, note.start, note.length);
+            if note.phrase_end {
+                read.phrase_end()
+            } else {
+                read
+            }
+        });
+        let changes = self.metre_changes.into_iter();
+        let mut tune = Tune::new(notes.collect(), self.quarter)
+            .downbeat(self.downbeat)
+            .metre_changes(changes.map(|(tick, metre)| (tick, metre.into())).collect())
+            .caesuras(self.caesuras);
+        tune.end = self.end;
+        if let Some(metre) = self.metre {
+            tune.metre = metre.into();
+        }
+        tune.chant = self.chant.map(|chant| {
+            let mut read = Chant::default();
+            read.neumes = chant.neumes;
+            read
+        });
+        tune
+    }
+}
+
+impl From<MetreJson> for Metre {
+    fn from(json: MetreJson) -> Metre {
+        Metre::new(json.beats, json.unit)
+    }
+}
+
+impl From<Chord> for ChordJson {
+    fn from(chord: Chord) -> ChordJson {
+        let kind = match chord.kind {
+            ChordKind::Major => ChordKindJson::Major,
+            ChordKind::Minor => ChordKindJson::Minor,
+            ChordKind::Seventh => ChordKindJson::Seventh,
+            other => unreachable!("chiff-arrange finds no {other:?}"),
+        };
+        ChordJson {
+            root: chord.root,
+            kind,
+        }
+    }
+}
+
 impl FullerJson {
     /// `track` with the notes added after its events.
     pub(crate) fn play_with(self, track: Track) -> Track {
@@ -151,7 +279,7 @@ impl FullerJson {
     }
 }
 
-impl ScoredJson {
+impl ArrangedJson {
     /// Whether the melody is left out of the track it is played under.
     pub(crate) fn is_alone(&self) -> bool {
         self.alone

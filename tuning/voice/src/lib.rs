@@ -1,11 +1,13 @@
 //! The voice's recipe: held notes of sung recordings measured as
-//! Tontreffer's second voice fit measured them (`tool/voice_fit/`), for a
-//! fit of chiff's voice. The fit, check, emit and report wait for the
-//! voice's table in `chiff::tuning`.
+//! Tontreffer's second voice fit measured them (`tool/voice_fit/`), and
+//! chiff's two voices fitted to the men and the women of VocalSet.
 
+pub mod first;
+pub mod fit;
 pub mod labels;
 pub mod octaves;
 pub mod score;
+pub mod voices;
 
 use chiff::InstrumentKind;
 use chiff_tune::manifest::Row;
@@ -17,6 +19,7 @@ use chiff_tune::{Error, Result};
 use labels::Labels;
 use octaves::Octave;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// VocalSet's techniques measured, as in the second fit: arpeggios, scales
@@ -29,6 +32,9 @@ pub const VOCALSET_TAKES: [&str; 6] = [
     "scales/straight",
     "scales/vibrato",
 ];
+
+/// Takes of a test singer that the second fit did not have either.
+const NOT_FITTED: &str = "female2/arpeggios/vibrato/";
 
 /// The voice's recipe.
 pub struct VoiceRecipe;
@@ -53,27 +59,35 @@ pub struct Sung {
     pub octave: i32,
 }
 
-/// Nothing fitted yet.
-pub struct Untuned;
-
-impl Fields for Untuned {
-    fn fields(&self) -> Vec<(String, f64)> {
-        Vec::new()
-    }
+/// The constants of the men's and the women's voice.
+pub struct Tuned {
+    pub constants: Vec<(String, f64)>,
+    /// What the recordings gave where the inputs changed it.
+    pub instead_of: BTreeMap<String, f64>,
 }
 
-const WAITS: &str = "the voice's fit waits for its table in chiff::tuning (voice port V1)";
+impl Fields for Tuned {
+    fn fields(&self) -> Vec<(String, f64)> {
+        self.constants.clone()
+    }
+}
 
 impl Recipe for VoiceRecipe {
     const NAME: &'static str = "voice";
     const INSTRUMENT: InstrumentKind = InstrumentKind::Voice;
     const CREDITS: &'static str = "CREDITS.md";
-    const OUTPUT: &'static str = "crates/chiff/src/instrument/voice/tuned.rs";
+    const OUTPUT: &'static str = "tuning/voice/fitted.tsv";
     type Measured = Take;
-    type Tuned = Untuned;
+    type Tuned = Tuned;
 
     fn corpora(&self) -> Vec<&'static str> {
         vec!["vocalset", "csd", "cantoria"]
+    }
+
+    fn needs(&self, corpus: &str, row: &Row) -> bool {
+        let taken = |take: &str| row.path.contains(&format!("/{take}/"));
+        corpus != "vocalset"
+            || VOCALSET_TAKES.iter().any(|take| taken(take)) && !row.path.starts_with(NOT_FITTED)
     }
 
     fn measure(&self, file: &Path, row: &Row, corpus: &Corpus<'_>) -> Result<Option<Take>> {
@@ -81,9 +95,6 @@ impl Recipe for VoiceRecipe {
         let Some(labels) = labels::of(name, row)? else {
             return Ok(None);
         };
-        if name == "vocalset" && !VOCALSET_TAKES.contains(&labels.take.as_str()) {
-            return Ok(None);
-        }
         let audio = Audio::read_wav(file)?.halved_to(RATE);
         let found = notes::notes(&audio.samples, audio.rate);
         let decide: Box<dyn Fn(&Note) -> Octave> = match name {
@@ -176,20 +187,35 @@ impl Recipe for VoiceRecipe {
             .collect()
     }
 
-    fn fit(&self, _: &Selection<'_, Take>, _: &Context<'_>) -> Result<Fitted<Untuned>> {
-        Err(Error::new(WAITS))
+    fn fit(&self, data: &Selection<'_, Take>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+        voices::fitted(data, cx)
     }
 
-    fn shipped(&self) -> Untuned {
-        Untuned
+    fn shipped(&self) -> Tuned {
+        Tuned {
+            constants: voices::constants(),
+            instead_of: BTreeMap::new(),
+        }
     }
 
-    fn emit(&self, _: &Untuned) -> String {
-        String::new()
+    /// The constants as the recordings have them and as they are after the
+    /// inputs' choices, in chiff's `voice/kind.rs`.
+    fn emit(&self, tuned: &Tuned) -> String {
+        let mut table = "field\trecordings\tafter inputs.toml\n".to_string();
+        for (field, value) in &tuned.constants {
+            table += &match tuned.instead_of.get(field) {
+                Some(found) => format!("{field}\t{found}\t{value}\n"),
+                None => format!("{field}\t{value}\t\n"),
+            };
+        }
+        table
     }
 
-    fn report(&self, _: &Fitted<Untuned>, _: &Selection<'_, Take>) -> Result<String> {
-        Err(Error::new(WAITS))
+    fn report(&self, fit: &Fitted<Tuned>, validation: &Selection<'_, Take>) -> Result<String> {
+        let errors = voices::errors(fit.value(), validation);
+        Ok(format!(
+            "# The voices\n\nError in dB by harmonic on singers held back:\n\n{errors}"
+        ))
     }
 }
 

@@ -29,7 +29,7 @@ eighth partial or so is weak.
 
 What key, hammer and action knock is heard at the start of each note: a noise
 from 120 Hz to 1.5 kHz, falling by 1/e in 60 ms, 25 dB below the note at C4 and
-15 at C6, and in the treble the case, ringing below 500 Hz for about a quarter
+15 at C6, and in the treble the case, ringing below 500 Hz for about a fifth
 of a second, 16 dB below the note at C6 and hardly heard below C5. Both keep
 their place below the note at any emphasis.
 
@@ -43,7 +43,7 @@ how fast they fall, fitted to three uprights. Against the grand:
 - its overtones fall about twice as fast at first, but more of each is left
   in the softer part that rings on;
 - its bass strings are about twice as stiff, so their overtones lie sharper;
-- its case rings along over the whole keyboard and twice as long: 72
+- its case rings along over the whole keyboard and 2.5 times as long: 72
   resonances from 48 to 480 Hz, the same for every key, swell for some 20 to
   80 ms, the lower the longer, and die away over half a second, 19 dB below
   the note at C4 and 14 at C6. Each key moves them a little differently, each

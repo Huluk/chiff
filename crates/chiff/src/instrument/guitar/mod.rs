@@ -6,6 +6,8 @@ mod body;
 mod kinds;
 mod strings;
 mod strum;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 
 use crate::instrument::{Guitar, GuitarAttack};
 use crate::math::note_of;

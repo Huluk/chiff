@@ -83,6 +83,8 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_AUDIO 32
 /* The emphasis of a note not in -1 to 1, or a chord's not one per note. */
 #define CHIFF_ERROR_INVALID_EMPHASIS 33
+/* A tune to find chords for that is not in order, or too long. */
+#define CHIFF_ERROR_INVALID_TUNE 34
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -368,8 +370,9 @@ uint32_t chiff_mixer_sample_rate(const ChiffMixer *mixer);
 void chiff_mixer_free(ChiffMixer *mixer);
 
 /*
- * The score (doc/c-interface.md, "The score"): notes written for a track, to
- * add to one. They need nothing of the above: no session or sound.
+ * The arrangement (doc/c-interface.md, "The arrangement"): notes written for a
+ * track, to add to one, and chords for a tune. They need nothing of the above:
+ * no session or sound.
  */
 
 /*
@@ -378,25 +381,41 @@ void chiff_mixer_free(ChiffMixer *mixer);
  * left_hand gives, JSON too, and puts its notes into out: a JSON array of
  * events as a track has them, NUL-terminated UTF-8, in order of start, then
  * of pitch; [] where there is none to write. The melody is not among them.
- * Pass out to chiff_score_free once done. On failure out, where not NULL,
+ * Pass out to chiff_arrange_free once done. On failure out, where not NULL,
  * holds NULL, and *place, where not NULL, tells where the error lies in the
  * track, its track 0; on success place holds SIZE_MAX twice.
  */
-int chiff_score_left_hand(const char *json, const char *left_hand, char **out,
+int chiff_arrange_left_hand(const char *json, const char *left_hand, char **out,
                           ChiffErrorPlace *place);
 
 /*
  * Writes notes under many of the melody's, for the hand that plays it, so
  * that it sounds fuller, on the piano alone: one or two in the bars, as many
  * as the amount and in the key and the chords right_hand gives, JSON too. The
- * rest is as for chiff_score_left_hand. To write a left hand as well, write
+ * rest is as for chiff_arrange_left_hand. To write a left hand as well, write
  * it after these are added to the track.
  */
-int chiff_score_right_hand(const char *json, const char *right_hand,
+int chiff_arrange_right_hand(const char *json, const char *right_hand,
                            char **out, ChiffErrorPlace *place);
 
-/* Frees what a chiff_score_ function put into its out; nothing for NULL. */
-void chiff_score_free(char *notes);
+/*
+ * Finds chords to accompany the tune described, JSON with its key, its notes
+ * and its metre in ticks, and puts them into out: a JSON array of
+ * [tick, chord], NUL-terminated UTF-8, each chord until the next one's tick; []
+ * for a tune without notes. Pass out to chiff_arrange_free once done. On failure
+ * out, where not NULL, holds NULL.
+ */
+int chiff_arrange_chords(const char *tune, char **out);
+
+/*
+ * Finds the first bar line of the tune described, as for chiff_arrange_chords
+ * but without its key, and puts its tick into out: 0, or where an upbeat ends.
+ * On failure out, where not NULL, holds 0.
+ */
+int chiff_arrange_downbeat(const char *tune, int64_t *out);
+
+/* Frees what a chiff_arrange_ function put into its out; nothing for NULL. */
+void chiff_arrange_free(char *notes);
 
 #ifdef __cplusplus
 }

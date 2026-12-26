@@ -1,5 +1,6 @@
-//! The score through C: notes written for a track, returned as JSON, in the
-//! shape of a track's events. Nothing is planned or rendered.
+//! The arrangement through C: notes written for a track, returned as JSON, in the
+//! shape of a track's events, and chords for a tune. Nothing is planned or
+//! rendered.
 
 use std::ffi::{CString, c_char, c_int};
 use std::ptr;
@@ -18,7 +19,7 @@ use crate::{CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, Failure, fai
 /// - `out` is null or points to a `char *` writable during the call; `place`
 ///   is null or points to a writable `ChiffErrorPlace`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn chiff_score_left_hand(
+pub unsafe extern "C" fn chiff_arrange_left_hand(
     json: *const c_char,
     left_hand: *const c_char,
     out: *mut *mut c_char,
@@ -37,13 +38,13 @@ pub unsafe extern "C" fn chiff_score_left_hand(
 
 /// Writes notes for the right hand under the melody of the track `json`
 /// describes, as `right_hand` says, and puts them into `out`, as
-/// [`chiff_score_left_hand`] does.
+/// [`chiff_arrange_left_hand`] does.
 ///
 /// # Safety
 ///
-/// As [`chiff_score_left_hand`], with `right_hand` for `left_hand`.
+/// As [`chiff_arrange_left_hand`], with `right_hand` for `left_hand`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn chiff_score_right_hand(
+pub unsafe extern "C" fn chiff_arrange_right_hand(
     json: *const c_char,
     right_hand: *const c_char,
     out: *mut *mut c_char,
@@ -60,12 +61,58 @@ pub unsafe extern "C" fn chiff_score_right_hand(
     }
 }
 
+/// Finds chords for the tune `tune` describes and puts them into `out`: a JSON
+/// array of ticks and chords; empty for a tune without notes.
+///
+/// # Safety
+///
+/// - `tune` is null or points to a NUL-terminated string that stays unchanged
+///   during the call.
+/// - `out` is null or points to a `char *` writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_chords(tune: *const c_char, out: *mut *mut c_char) -> c_int {
+    let mut wrong = UNKNOWN;
+    // SAFETY: by the contract above.
+    unsafe {
+        put(out, &mut wrong, || {
+            chiff_json::chords_json(text(tune, "tune")?)
+        })
+    }
+}
+
+/// Finds the first bar line of the tune `tune` describes and puts its tick into
+/// `out`, 0 on failure.
+///
+/// # Safety
+///
+/// - `tune` is null or points to a NUL-terminated string that stays unchanged
+///   during the call.
+/// - `out` is null or points to an `int64_t` writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_downbeat(tune: *const c_char, out: *mut i64) -> c_int {
+    if out.is_null() {
+        return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
+    }
+    let mut wrong = UNKNOWN;
+    let found = guarded_at(&mut wrong, || {
+        // SAFETY: by the contract above.
+        chiff_json::downbeat(unsafe { text(tune, "tune") }?)
+    });
+    let (downbeat, code) = match found {
+        Ok(downbeat) => (downbeat, CHIFF_OK),
+        Err(code) => (0, code),
+    };
+    // SAFETY: not null and writable, by the contract above.
+    unsafe { out.write(downbeat) };
+    code
+}
+
 /// Puts into `out` what `write` makes of a track and of the hand asked for,
 /// the argument of the name given.
 ///
 /// # Safety
 ///
-/// As [`chiff_score_left_hand`], with `hand` for `left_hand`.
+/// As [`chiff_arrange_left_hand`], with `hand` for `left_hand`.
 unsafe fn written(
     (json, hand, name): (*const c_char, *const c_char, &str),
     write: fn(&str, &str) -> Result<String, Failure>,
@@ -73,25 +120,11 @@ unsafe fn written(
     place: *mut ChiffErrorPlace,
 ) -> c_int {
     let mut wrong = UNKNOWN;
-    let code = if out.is_null() {
-        fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into())
-    } else {
-        // SAFETY: not null and writable, by the contract above.
-        unsafe { out.write(ptr::null_mut()) };
-        let written = guarded_at(&mut wrong, || {
-            // SAFETY: by the contract above.
-            let (json, hand) = unsafe { (text(json, "json")?, text(hand, name)?) };
-            let notes = write(json, hand)?;
-            CString::new(notes).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
-        });
-        match written {
-            Ok(notes) => {
-                // SAFETY: as above.
-                unsafe { out.write(notes.into_raw()) };
-                CHIFF_OK
-            }
-            Err(code) => code,
-        }
+    // SAFETY: by the contract above.
+    let code = unsafe {
+        put(out, &mut wrong, || {
+            write(text(json, "json")?, text(hand, name)?)
+        })
     };
     if !place.is_null() {
         // SAFETY: not null and writable, by the contract above.
@@ -100,7 +133,36 @@ unsafe fn written(
     code
 }
 
-/// Frees what a `chiff_score_...` function put into its `out`; nothing for
+/// Puts into `out` the JSON `write` returns, or null, with the place of the
+/// failure in `wrong`.
+///
+/// # Safety
+///
+/// `out` is null or points to a `char *` writable during the call.
+unsafe fn put(
+    out: *mut *mut c_char,
+    wrong: &mut ChiffErrorPlace,
+    write: impl FnOnce() -> Result<String, Failure>,
+) -> c_int {
+    if out.is_null() {
+        return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
+    }
+    // SAFETY: not null and writable, by the contract above.
+    unsafe { out.write(ptr::null_mut()) };
+    let written = guarded_at(wrong, || {
+        CString::new(write()?).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+    });
+    match written {
+        Ok(json) => {
+            // SAFETY: as above.
+            unsafe { out.write(json.into_raw()) };
+            CHIFF_OK
+        }
+        Err(code) => code,
+    }
+}
+
+/// Frees what a `chiff_arrange_...` function put into its `out`; nothing for
 /// null.
 ///
 /// # Safety
@@ -108,7 +170,7 @@ unsafe fn written(
 /// `notes` is null or what such a function put there, unchanged and not freed
 /// since.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn chiff_score_free(notes: *mut c_char) {
+pub unsafe extern "C" fn chiff_arrange_free(notes: *mut c_char) {
     if !notes.is_null() {
         // SAFETY: a CString released above, by the contract.
         drop(unsafe { CString::from_raw(notes) });
@@ -120,7 +182,9 @@ mod tests {
     use std::ffi::CStr;
 
     use chiff::{Event, Micros, Pitch, Track, TrackNote};
-    use chiff_score::{Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
+    use chiff_arrange::{
+        Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand,
+    };
     use serde_json::{Value, json};
 
     use super::*;
@@ -141,34 +205,34 @@ mod tests {
         CString::new(text).unwrap()
     }
 
-    type Score = unsafe extern "C" fn(
+    type Arrange = unsafe extern "C" fn(
         *const c_char,
         *const c_char,
         *mut *mut c_char,
         *mut ChiffErrorPlace,
     ) -> c_int;
 
-    fn call(score: Score, json: &str, hand: &str) -> (c_int, Option<String>, ChiffErrorPlace) {
+    fn call(arrange: Arrange, json: &str, hand: &str) -> (c_int, Option<String>, ChiffErrorPlace) {
         let mut out = ptr::dangling_mut();
         let mut place = ChiffErrorPlace { track: 3, event: 3 };
         // SAFETY: C strings and locals; what is put out is freed once.
         unsafe {
             let (json, hand) = (c(json), c(hand));
-            let code = score(json.as_ptr(), hand.as_ptr(), &mut out, &mut place);
+            let code = arrange(json.as_ptr(), hand.as_ptr(), &mut out, &mut place);
             let notes = (!out.is_null()).then(|| CStr::from_ptr(out).to_str().unwrap().to_owned());
-            chiff_score_free(out);
+            chiff_arrange_free(out);
             (code, notes, place)
         }
     }
 
-    fn written_by(score: Score, json: &str, hand: &str) -> String {
-        let (code, notes, place) = call(score, json, hand);
+    fn written_by(arrange: Arrange, json: &str, hand: &str) -> String {
+        let (code, notes, place) = call(arrange, json, hand);
         assert_eq!((code, place), (CHIFF_OK, UNKNOWN), "{}", last_error());
         notes.unwrap()
     }
 
     fn written(json: &str, left_hand: &str) -> String {
-        written_by(chiff_score_left_hand, json, left_hand)
+        written_by(chiff_arrange_left_hand, json, left_hand)
     }
 
     /// The notes `left_hand` adds in Rust, by start and pitch.
@@ -311,7 +375,7 @@ mod tests {
             track
         };
 
-        let notes = written_by(chiff_score_right_hand, &plain, &right);
+        let notes = written_by(chiff_arrange_right_hand, &plain, &right);
         let fuller = add(&plain, &notes);
         let given = Harmony::default()
             .key(Key::new(2, Mode::Dorian))
@@ -340,7 +404,7 @@ mod tests {
     #[test]
     fn writes_nothing_for_other_right_hands() {
         let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
-        let right = |json: &str, hand: &str| written_by(chiff_score_right_hand, json, hand);
+        let right = |json: &str, hand: &str| written_by(chiff_arrange_right_hand, json, hand);
         assert_ne!(right(&melody("piano", ""), good), "[]");
         for instrument in ["harp", "organ", "flute"] {
             assert_eq!(right(&melody(instrument, ""), good), "[]", "{instrument}");
@@ -385,7 +449,7 @@ mod tests {
                 "key 300",
             ),
         ] {
-            let (got, notes, error) = call(chiff_score_right_hand, json, request);
+            let (got, notes, error) = call(chiff_arrange_right_hand, json, request);
             assert_eq!((got, notes, error), (code, None, place), "{request}");
             assert!(last_error().contains(says), "{}", last_error());
         }
@@ -393,11 +457,75 @@ mod tests {
         let mut out = ptr::dangling_mut();
         // SAFETY: a C string, nulls and a local.
         let code = unsafe {
-            chiff_score_right_hand(json.as_ptr(), ptr::null(), &mut out, ptr::null_mut())
+            chiff_arrange_right_hand(json.as_ptr(), ptr::null(), &mut out, ptr::null_mut())
         };
         assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
         assert_eq!(last_error(), "right_hand is NULL");
         assert!(out.is_null());
+    }
+
+    #[test]
+    fn finds_the_chords_of_the_doc() {
+        let doc = include_str!("../../../doc/c-interface.md");
+        let (_, tunes) = doc.split_once("\n### Chords for a tune\n").unwrap();
+        let mut blocks = tunes.split("```json\n").skip(1);
+        let mut block = || blocks.next().unwrap().split_once("```").unwrap().0;
+        let tune = c(block());
+        let mut out = ptr::dangling_mut();
+        // SAFETY: a C string and a local; what is put out is freed once.
+        let found = unsafe {
+            assert_eq!(chiff_arrange_chords(tune.as_ptr(), &mut out), CHIFF_OK);
+            let found = serde_json::from_slice::<Value>(CStr::from_ptr(out).to_bytes());
+            chiff_arrange_free(out);
+            found.unwrap()
+        };
+        assert_eq!(found, serde_json::from_str::<Value>(block()).unwrap());
+    }
+
+    #[test]
+    fn finds_the_downbeat_of_a_tune() {
+        let note = |(key, start, length): (u8, i64, i64)| json!({"key": key, "start": start, "length": length});
+        let notes = [
+            (55, 0, 4),
+            (60, 4, 8),
+            (64, 12, 4),
+            (67, 16, 4),
+            (60, 20, 16),
+        ];
+        let notes: Value = notes.into_iter().map(note).collect();
+        let tune = c(&json!({"quarter": 4, "notes": notes}).to_string());
+        for (tune, code, downbeat) in [
+            (tune.as_ptr(), CHIFF_OK, 4),
+            (c"{}".as_ptr(), CHIFF_ERROR_BAD_JSON, 0),
+            (ptr::null(), CHIFF_ERROR_NULL_ARGUMENT, 0),
+        ] {
+            let mut out = -1;
+            // SAFETY: null or a C string, and a local.
+            assert_eq!(unsafe { chiff_arrange_downbeat(tune, &mut out) }, code);
+            assert_eq!(out, downbeat);
+        }
+        // SAFETY: a C string and null.
+        let code = unsafe { chiff_arrange_downbeat(tune.as_ptr(), ptr::null_mut()) };
+        assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
+    }
+
+    #[test]
+    fn refuses_a_tune_it_cannot_read() {
+        let bad = c("{}");
+        for (tune, code, says) in [
+            (ptr::null(), CHIFF_ERROR_NULL_ARGUMENT, "tune is NULL"),
+            (bad.as_ptr(), CHIFF_ERROR_BAD_JSON, "tune: missing field"),
+        ] {
+            let mut out = ptr::dangling_mut();
+            // SAFETY: null or a C string, and a local.
+            assert_eq!(unsafe { chiff_arrange_chords(tune, &mut out) }, code);
+            assert!(last_error().contains(says), "{}", last_error());
+            assert!(out.is_null());
+        }
+        // SAFETY: a C string and null.
+        let code = unsafe { chiff_arrange_chords(bad.as_ptr(), ptr::null_mut()) };
+        assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
+        assert_eq!(last_error(), "out is NULL");
     }
 
     #[test]
@@ -467,7 +595,7 @@ mod tests {
                 "unknown field",
             ),
         ] {
-            let (got, notes, error) = call(chiff_score_left_hand, json, &request);
+            let (got, notes, error) = call(chiff_arrange_left_hand, json, &request);
             assert_eq!((got, notes, error), (code, None, place), "{request}");
             assert!(last_error().contains(says), "{}", last_error());
         }
@@ -479,17 +607,17 @@ mod tests {
                 (ptr::null(), request.as_ptr(), "json"),
                 (json.as_ptr(), ptr::null(), "left_hand"),
             ] {
-                let code = chiff_score_left_hand(json, request, &mut out, ptr::null_mut());
+                let code = chiff_arrange_left_hand(json, request, &mut out, ptr::null_mut());
                 assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
                 assert_eq!(last_error(), format!("{name} is NULL"));
                 assert!(out.is_null());
             }
             let (json, request) = (json.as_ptr(), request.as_ptr());
             assert_eq!(
-                chiff_score_left_hand(json, request, ptr::null_mut(), ptr::null_mut()),
+                chiff_arrange_left_hand(json, request, ptr::null_mut(), ptr::null_mut()),
                 CHIFF_ERROR_NULL_ARGUMENT
             );
-            chiff_score_free(ptr::null_mut());
+            chiff_arrange_free(ptr::null_mut());
         }
     }
 }

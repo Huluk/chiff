@@ -58,6 +58,12 @@ pub trait Recipe: Sync {
     /// The corpora it uses, by manifest name.
     fn corpora(&self) -> Vec<&'static str>;
 
+    /// Whether it needs `row` of `corpus` for a measurement; a file it does
+    /// not need may be missing.
+    fn needs(&self, _corpus: &str, _row: &Row) -> bool {
+        true
+    }
+
     /// Measures `row`'s file at `file` (checked); `None` where the
     /// recipe does not measure such a file (a score, say).
     fn measure(
@@ -364,6 +370,9 @@ fn measure<R: Recipe>(recipe: &R, ws: &Workspace, manifests: &[Arc<Manifest>]) -
         };
         let before = stored.rows.len();
         let measured = each(&m.rows, |row| {
+            if !recipe.needs(&m.corpus, row) {
+                return Ok(None);
+            }
             cache::verify(&ws.cache, m, [row])?;
             let file = ws.cache.file(&m.corpus, row);
             recipe.measure(&file, row, &corpus)
@@ -670,6 +679,10 @@ mod tests {
             vec!["toy"]
         }
 
+        fn needs(&self, _: &str, row: &Row) -> bool {
+            row.path != "spare.txt"
+        }
+
         fn measure(&self, file: &Path, _: &Row, _: &Corpus<'_>) -> Result<Option<f64>> {
             Ok(fs::read_to_string(file)?.parse().ok())
         }
@@ -711,12 +724,13 @@ mod tests {
     #[test]
     fn stages_from_measure_to_emit() {
         let root = scratch("stages");
-        let files: [(&str, &[u8], &str, &str); 5] = [
+        let files: [(&str, &[u8], &str, &str); 6] = [
             ("s1.txt", b"1", "s1", "train"),
             ("s2.txt", b"2", "s2", "train"),
             ("s3.txt", b"3", "s3", "train"),
             ("s4.txt", b"10", "s4", "validation"),
             ("score.mid", b"MThd", "-", "-"),
+            ("spare.txt", b"5", "s5", "train"),
         ];
         fs::create_dir_all(root.join("copy")).unwrap();
         for (path, bytes, _, _) in &files {
@@ -741,13 +755,15 @@ mod tests {
                 .complete()
         );
 
+        fs::remove_file(ws.cache.raw("toy").join("spare.txt")).unwrap();
+
         let toy = Toy { shipped: 4.0 };
         assert!(run(&toy, &ws, Stage::Fit).is_err(), "nothing measured");
         assert!(
             run(&toy, &ws, Stage::Measure)
                 .unwrap()
                 .text
-                .contains("toy: 4 of 5 files measured, sum 16\n")
+                .contains("toy: 4 of 6 files measured, sum 16\n")
         );
         let table = fs::read_to_string(ws.cache.measured("toy").join("measured.tsv")).unwrap();
         assert!(table.starts_with("corpus\tpath\tsinger\tsplit\tlevel\tnote\n"));

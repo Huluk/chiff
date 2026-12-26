@@ -1,23 +1,25 @@
-# chiff-score
+# chiff-arrange
 
 Writes notes for [`chiff`](https://crates.io/crates/chiff) to play. chiff
-plays the notes it is given; this package makes up the score:
+plays the notes it is given; this package arranges a tune:
 
 - a left hand under a melody, in one of six figures, in the key and the chords
   the caller gives or in those it guesses from the melody
   ([left hand](https://github.com/Huluk/chiff/blob/main/doc/planner.md#left-hand));
 - notes under the melody for the hand that plays it, on the piano
   ([right hand](https://github.com/Huluk/chiff/blob/main/doc/planner.md#right-hand));
+- chords to accompany a tune, in a key the caller gives
+  ([chords](https://github.com/Huluk/chiff/blob/main/doc/planner.md#chords-for-a-tune));
 - which notes get an ornament, as signs to print or to play with
   `chiff::play_ornaments`
   ([ornaments](https://github.com/Huluk/chiff/blob/main/doc/planner.md#ornaments)).
 
 ```sh
-cargo add chiff chiff-score
+cargo add chiff chiff-arrange
 ```
 
 ```rust
-use chiff_score::{
+use chiff_arrange::{
     Chord, ChordKind, Figure, Harmony, Key, Mode, OrnamentStyle, left_hand, ornaments,
 };
 
@@ -40,8 +42,8 @@ For a fuller tune on the piano, `right_hand(track, &bars, 0.5, &given)` comes
 before `left_hand`.
 
 It depends on `chiff`, never the other way round. Through C and Dart its
-left hand is part of chiff's library
-([the score](https://github.com/Huluk/chiff/blob/main/doc/c-interface.md#the-score)).
+hands and its chords are part of chiff's library
+([the arrangement](https://github.com/Huluk/chiff/blob/main/doc/c-interface.md#the-arrangement)).
 
 ## Licence
 

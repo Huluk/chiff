@@ -54,10 +54,14 @@ fn start() {
     std::panic::set_hook(Box::new(|info| log_error(&format!("chiff: {info}"))));
 }
 
-fn data() -> Data {
+/// The organ's stops where this build holds them, unless `organ` is false.
+fn data(organ: Option<bool>) -> Data {
     #[cfg(feature = "organ")]
-    return chiff_organ::data();
+    if organ != Some(false) {
+        return chiff_organ::data();
+    }
     #[cfg(not(feature = "organ"))]
+    let _ = organ;
     Data::default()
 }
 
@@ -119,14 +123,16 @@ pub fn has_organ() -> bool {
     cfg!(feature = "organ")
 }
 
-/// Renders the sound `request` describes at `sampleRate`.
+/// Renders the sound `request` describes at `sampleRate`; without the organ's
+/// stops, as in a build that holds none, if `organ` is false.
 #[wasm_bindgen(unchecked_return_type = "Rendered")]
 pub fn render(
     #[wasm_bindgen(unchecked_param_type = "Json")] request: &JsValue,
     #[wasm_bindgen(js_name = sampleRate)] sample_rate: u32,
+    organ: Option<bool>,
 ) -> Result<Object, JsValue> {
     let sound = chiff_json::sound(&text(request)?)
-        .and_then(|request| request.render(sample_rate, data()))
+        .and_then(|request| request.render(sample_rate, data(organ)))
         .map_err(refused)?;
     let rendered = Object::new();
     let samples = Float32Array::from(sound.samples.as_slice());
@@ -137,13 +143,41 @@ pub fn render(
 
 /// The notes of a left hand written under the melody of `track`, as events
 /// to add to one.
-#[wasm_bindgen(js_name = scoreLeftHand, unchecked_return_type = "object[]")]
-pub fn score_left_hand(
+#[wasm_bindgen(js_name = arrangeLeftHand, unchecked_return_type = "object[]")]
+pub fn arrange_left_hand(
     #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
     #[wasm_bindgen(js_name = leftHand, unchecked_param_type = "Json")] left_hand: &JsValue,
 ) -> Result<JsValue, JsValue> {
     let notes = chiff_json::left_hand_json(&text(track)?, &text(left_hand)?).map_err(refused)?;
     JSON::parse(&notes)
+}
+
+/// Notes under the melody of `track` for the hand that plays it, as events to
+/// add to it.
+#[wasm_bindgen(js_name = arrangeRightHand, unchecked_return_type = "object[]")]
+pub fn arrange_right_hand(
+    #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
+    #[wasm_bindgen(js_name = rightHand, unchecked_param_type = "Json")] right_hand: &JsValue,
+) -> Result<JsValue, JsValue> {
+    let notes = chiff_json::right_hand_json(&text(track)?, &text(right_hand)?).map_err(refused)?;
+    JSON::parse(&notes)
+}
+
+/// Chords to accompany `tune` in its key, each with its tick.
+#[wasm_bindgen(js_name = findChords, unchecked_return_type = "[number, object][]")]
+pub fn find_chords(
+    #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
+) -> Result<JsValue, JsValue> {
+    JSON::parse(&chiff_json::chords_json(&text(tune)?).map_err(refused)?)
+}
+
+/// The tick of the first bar line of `tune`.
+#[wasm_bindgen(js_name = findDownbeat)]
+pub fn find_downbeat(
+    #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
+) -> Result<f64, JsValue> {
+    let downbeat = chiff_json::downbeat(&text(tune)?).map_err(refused)?;
+    Ok(downbeat as f64)
 }
 
 /// What tracks are planned under: sample rate, A4, tuning.
@@ -152,11 +186,14 @@ pub struct Session(chiff::Session);
 
 #[wasm_bindgen]
 impl Session {
+    /// Without the organ's stops, as in a build that holds none, if `organ`
+    /// is false.
     #[wasm_bindgen(constructor)]
     pub fn new(
         #[wasm_bindgen(unchecked_param_type = "Json")] session: &JsValue,
+        organ: Option<bool>,
     ) -> Result<Session, JsValue> {
-        let session = chiff_json::session(&text(session)?, data()).map_err(refused)?;
+        let session = chiff_json::session(&text(session)?, data(organ)).map_err(refused)?;
         Ok(Session(session))
     }
 }
@@ -329,6 +366,12 @@ impl Timeline {
         object.into()
     }
 
+    /// The largest absolute sample from 0 to the end, or to the first sound
+    /// not rendered yet; 0 without samples.
+    pub fn peak(&self) -> f32 {
+        self.0.peak()
+    }
+
     /// A play head at the start, of what the timeline holds now.
     pub fn mixer(&self) -> Mixer {
         Mixer(self.0.mixer())
@@ -362,5 +405,10 @@ impl Mixer {
     #[wasm_bindgen(getter)]
     pub fn samples(&self) -> f64 {
         self.0.samples() as f64
+    }
+
+    #[wasm_bindgen(getter, js_name = sampleRate)]
+    pub fn sample_rate(&self) -> u32 {
+        self.0.sample_rate()
     }
 }

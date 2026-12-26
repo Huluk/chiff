@@ -26,7 +26,7 @@ change in any release
 ```sh
 cargo add chiff
 cargo add chiff-organ   # optional: the organ's stops, data CC BY-SA 4.0
-cargo add chiff-score   # optional: writes both hands' notes and ornaments
+cargo add chiff-arrange   # optional: writes both hands' notes and ornaments
 ```
 
 ## Example
@@ -50,15 +50,16 @@ assert_eq!(sound.held, 96_000);
 
 - `crates/chiff`: the models and the Rust API.
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
-- `crates/chiff-score`: writes notes for chiff to play, a left hand
-  under a melody, a fuller right hand and ornaments, optional ([README][chiff-score-readme]).
+- `crates/chiff-arrange`: writes notes for chiff to play, a left hand
+  under a melody, a fuller right hand, chords and ornaments, optional ([README][chiff-arrange-readme]).
 - `crates/chiff-json`: the JSON requests and error codes that the
   interfaces to other languages share, never published
   ([README](crates/chiff-json/README.md)).
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
   a dynamic library ([C interface][c-interface]).
-- `dart`: the Dart package `chiff`, bindings to the C interface,
-  built from source by its hook ([README][dart-readme]).
+- `dart`: the Dart package `chiff`, over the C interface, built from
+  source by its hook, and on the web over `crates/chiff-wasm`
+  ([README][dart-readme]).
 - `js`: the JavaScript package `chiff` for the browser, not published: a
   player and the synthesis as WebAssembly, built from `crates/chiff-wasm`
   ([README](js/README.md)).
@@ -94,8 +95,8 @@ assert_eq!(sound.held, 96_000);
 
 MIT (see [LICENSE][license]). Data
 fitted to recordings carries its sources' credits
-([CREDITS.md][credits], and for the notes `chiff-score` writes
-[its own][score-credits]). The organ stops measured on CC BY-SA
+([CREDITS.md][credits], and for the notes `chiff-arrange` writes
+[its own][arrange-credits]). The organ stops measured on CC BY-SA
 recordings are a separate, optional package, `crates/chiff-organ`,
 under its own licence (see its [README][chiff-organ-readme]).
 The C libraries link chiff and serde and carry their notices (see the
@@ -118,7 +119,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md
-[score-credits]: https://github.com/Huluk/chiff/blob/main/crates/chiff-score/CREDITS.md
+[arrange-credits]: https://github.com/Huluk/chiff/blob/main/crates/chiff-arrange/CREDITS.md
 [chiff-organ-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-organ/README.md
-[chiff-score-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-score/README.md
+[chiff-arrange-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-arrange/README.md
 [chiff-c-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-c/README.md

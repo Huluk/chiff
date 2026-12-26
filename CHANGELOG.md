@@ -1,13 +1,13 @@
 # Changelog
 
 What someone calling chiff meets differently, one section per version of
-`chiff`, `chiff-organ` and `chiff-score`, which are released together.
+`chiff`, `chiff-organ` and `chiff-arrange`, which are released together.
 
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being
 planned and mixed by the caller, every note has a release after its length,
-and a new crate, `chiff-score`, writes accompaniments.
+and a new crate, `chiff-arrange`, writes accompaniments.
 
 ### Changes that need yours
 
@@ -56,13 +56,15 @@ noise, and another person for the voice.
 - `improvise::expression` and `improvise::rubato` shape a track as a player
   would; `split_hands` guesses a pianist's hands; `play_ornaments` plays
   trills, mordents, turns, cuts, strikes and rolls.
-- `chiff-score`, a new crate: `left_hand` and `right_hand` write an
-  accompaniment for a melody, in a given key and chords or guessed ones, and
-  `ornaments` chooses where to ornament it.
+- `chiff-arrange`, a new crate: `left_hand` and `right_hand` write an
+  accompaniment for a melody, in a given key and chords or guessed ones,
+  `ornaments` chooses where to ornament it, and `chords` and `downbeat` find
+  the chords and the first bar line of a tune.
 
 ### C and Dart
 
-Neither is published; they are built from this repository.
+Neither is published; they are built from this repository. The Dart package
+also runs on the web, once `loadChiff` has loaded chiff as WebAssembly.
 
 - `chiff_timeline_add_track` (`ChiffTimeline.addTrack`) takes the place of
   `chiff_timeline_add_plan`. Gone from `chiff.h` are `ChiffPlans`,
@@ -75,8 +77,8 @@ Neither is published; they are built from this repository.
 - In a request a guitar takes `"kind"`, not `"strings"`, and a track's
   `"note_end"` is `"release"` by default.
 - The error codes 28, 29 and 31 are gone and not used again; the others keep
-  their numbers.
-- New: `chiff_rubato_…`, `chiff_score_…`, and a timeline's `sharing`,
+  their numbers, and 34 is new, for a tune that chords cannot be found for.
+- New: `chiff_rubato_…`, `chiff_arrange_…`, and a timeline's `sharing`,
   `render_next`, `ready`, `estimate`, `measure`, `held` and `peak`.
 
 ### JavaScript

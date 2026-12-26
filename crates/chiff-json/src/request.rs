@@ -19,7 +19,7 @@ use chiff::{
 use serde::{Deserialize, Deserializer};
 use std::fmt;
 
-pub(crate) mod score;
+pub(crate) mod arrange;
 pub(crate) mod track;
 
 /// A sound to render; with `start_only`, a note of which only the start

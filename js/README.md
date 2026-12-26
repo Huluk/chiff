@@ -52,6 +52,8 @@ button.onclick = async () => {
 The page has to be served over HTTPS or from localhost, as AudioWorklets ask
 for. No other headers are needed: there is one worker and no shared memory.
 
+The [Dart package](../dart/README.md#on-the-web) runs on the same module.
+
 ## The synthesis itself
 
 ```js
@@ -64,9 +66,10 @@ const { samples, held } = render(
 );
 ```
 
-`render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio` and
-`scoreLeftHand` are the Rust API's; `wasm/chiff.d.ts` describes them once
-built. They block until done, so call them in a worker where it matters. Each
+`render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
+`arrangeLeftHand`, `arrangeRightHand`, `findChords` and `findDownbeat` are the
+Rust API's;
+`wasm/chiff.d.ts` describes them once built. They block until done, so call them in a worker where it matters. Each
 object holds memory of the module until `free()`, `using` or the garbage
 collector frees it.
 
@@ -92,4 +95,4 @@ MIT; what a page that ships the module must credit, and what changes with the
 organ, is in [chiff-wasm's README](../crates/chiff-wasm/README.md#licence),
 beside the credits of the values fitted to recordings
 ([chiff](../CREDITS.md)) and scores
-([chiff-score](../crates/chiff-score/CREDITS.md)).
+([chiff-arrange](../crates/chiff-arrange/CREDITS.md)).

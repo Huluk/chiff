@@ -99,11 +99,11 @@ const GRAND: Kind<'static> = Kind {
     // Near the four grands' fortissimo.
     hits: &[(36, 12.0), (60, 9.0), (84, 10.0)],
     // From G5 up 1 to 4 dB quieter than the four grands' knock below 500 Hz,
-    // by ear rather too quiet than too loud, and falling about as fast as the
-    // Steinway B's and the Yamaha's: twice as fast as the upright's.
+    // by ear rather too quiet than too loud, and up to 0.25 s falling as they
+    // do on average: two and a half times as fast as the upright's.
     case: Some(Case {
         levels: &[(36, 61.5), (60, 41.5), (72, 25.5), (84, 15.5)],
-        ring: 0.5,
+        ring: 0.4,
     }),
 };
 

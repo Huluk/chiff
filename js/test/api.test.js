@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { before, test } from "node:test";
-
 import {
-  Audio,
   Rubato,
   Session,
   Timeline,
+  arrangeLeftHand,
+  arrangeRightHand,
+  findChords,
+  findDownbeat,
   hasOrgan,
   initSync,
+  readFileSync } from "node:fs";
+import { before,
   render,
-  scoreLeftHand,
+  test } from "node:test";
+
+import {
+  Audio,
 } from "../wasm/chiff.js";
 
 const file = (path) => readFileSync(new URL(path, import.meta.url));
@@ -132,7 +137,7 @@ test("plays tracks in a rubato", () => {
 });
 
 test("writes a left hand that can be added to the track", () => {
-  const hand = scoreLeftHand(melody, { bars: [0, 2000000], beats: 4 });
+  const hand = arrangeLeftHand(melody, { bars: [0, 2000000], beats: 4 });
   assert.ok(hand.length > 0);
   const both = {
     ...melody,
@@ -142,10 +147,55 @@ test("writes a left hand that can be added to the track", () => {
   new Timeline(RATE).addTrack(new Session({ sample_rate: RATE }), both);
 });
 
+test("writes notes for the right hand of a piano", () => {
+  const piano = { ...melody, instrument: { piano: {} } };
+  const hand = { bars: [0, 2000000], beats: 4, amount: 1 };
+  assert.ok(arrangeRightHand(piano, hand).length > 0);
+  assert.deepEqual(arrangeRightHand(melody, hand), []);
+});
+
+test("finds chords for a tune", () => {
+  const keys = [60, 64, 67, 64, 67, 71, 74, 71, 60];
+  const notes = keys.map((key, i) => ({ key, start: i * 480, length: 480 }));
+  const key = { tonic: 0, mode: "major" };
+  const chords = findChords({ key, quarter: 480, notes });
+  assert.deepEqual(chords, [
+    [0, { root: 0, kind: "major" }],
+    [1920, { root: 7, kind: "major" }],
+    [3840, { root: 0, kind: "major" }],
+  ]);
+});
+
+test("finds the downbeat of a tune", () => {
+  let start = 0;
+  const notes = [[55, 1], [60, 2], [64, 1], [67, 1], [60, 4]].map(
+    ([key, quarters]) => {
+      const note = { key, start, length: quarters * 480 };
+      start += note.length;
+      return note;
+    },
+  );
+  assert.equal(findDownbeat({ quarter: 480, notes }), 480);
+});
+
+test("tells the peak of what is rendered", () => {
+  const timeline = new Timeline(RATE, true);
+  assert.equal(timeline.peak(), 0);
+  timeline.addAudio(new Audio(new Float32Array([0.5, -2]), RATE));
+  assert.equal(timeline.peak(), 2);
+  assert.equal(timeline.mixer().sampleRate, RATE);
+});
+
 test("plays the organ only where it is built in", () => {
   const organ = {
     note: { instrument: { organ: {} }, hz: 440, length: 100000 },
   };
   if (hasOrgan()) assert.ok(render(organ, RATE).samples.length > 0);
   else assert.throws(() => render(organ, RATE), { code: "missing_data" });
+  assert.throws(() => render(organ, RATE, false), { code: "missing_data" });
+  const track = { ...melody, instrument: { organ: {} } };
+  const without = new Session({ sample_rate: RATE }, false);
+  assert.throws(() => new Timeline(RATE).addTrack(without, track), {
+    code: "missing_data",
+  });
 });

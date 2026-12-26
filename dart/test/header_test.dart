@@ -1,3 +1,6 @@
+@TestOn('vm')
+library;
+
 import 'dart:io';
 
 import 'package:chiff/chiff.dart';
@@ -18,6 +21,7 @@ const _types = {
   'uint32_t': 'Uint32',
   'uint64_t': 'Uint64',
   'int64_t': 'Int64',
+  'int64_t *': 'Pointer<Int64>',
   'double': 'Double',
   'double *': 'Pointer<Double>',
   'size_t': 'Size',

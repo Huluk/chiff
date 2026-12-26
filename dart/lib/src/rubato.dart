@@ -1,19 +1,15 @@
 import 'dart:convert';
-import 'dart:ffi';
 
-import 'package:ffi/ffi.dart';
-
-import 'bindings.dart';
-import 'render.dart';
-import 'session.dart';
+import 'native.dart' if (dart.library.js_interop) 'web.dart';
 import 'timeline.dart';
+import 'types.dart';
 
 /// Where a player stretches time and makes up for it, as chiff's `Rubato`:
 /// made from the track with the melody and given to every track that shares
 /// its beat ([ChiffTimeline.addTrack]). Free it by [dispose]; tracks added in
 /// it stay.
 final class ChiffRubato {
-  Pointer<NativeRubato> _handle;
+  RubatoHandle? _handle;
 
   /// From the notes of [track], JSON as [ChiffTimeline.addTrack] takes it.
   /// [strength] goes from 0, none, to 1, much. With a [slowEnding] the end of
@@ -27,38 +23,29 @@ final class ChiffRubato {
     double strength = 0.5,
     bool slowEnding = true,
     Duration? melodyLead,
-  }) : _handle = using((arena) {
-         final out = arena<Pointer<NativeRubato>>();
-         final place = arena<ChiffErrorPlace>();
-         final code = chiff_rubato_new(
-           jsonEncode(track).toNativeUtf8(allocator: arena),
-           jsonEncode({
-             'strength': strength,
-             'slow_ending': slowEnding,
-             'melody_lead': melodyLead?.inMicroseconds,
-           }).toNativeUtf8(allocator: arena),
-           out,
-           place,
-         );
-         checkPlaced(code, place);
-         return out.value;
-       });
+  }) : _handle = newRubato(
+         jsonEncode(track),
+         jsonEncode({
+           'strength': strength,
+           'slow_ending': slowEnding,
+           'melody_lead': melodyLead?.inMicroseconds,
+         }),
+       );
 
-  Pointer<NativeRubato> get _live =>
-      _handle == nullptr ? throw StateError('rubato disposed') : _handle;
+  RubatoHandle get _live => _handle ?? (throw StateError('rubato disposed'));
 
   /// When what is written at [time] is played: for a cursor, for lyrics, for
   /// audio added next to the tracks.
   Duration at(Duration time) =>
-      Duration(microseconds: chiff_rubato_at(_live, time.inMicroseconds));
+      Duration(microseconds: rubatoAt(_live, time.inMicroseconds));
 
   /// Frees the rubato.
   void dispose() {
-    chiff_rubato_free(_handle);
-    _handle = nullptr;
+    if (_handle case final handle?) freeRubato(handle);
+    _handle = null;
   }
 }
 
 /// The handle of [rubato], for the timeline; throws a [StateError] once
 /// disposed.
-Pointer<NativeRubato> handleOfRubato(ChiffRubato rubato) => rubato._live;
+RubatoHandle handleOfRubato(ChiffRubato rubato) => rubato._live;

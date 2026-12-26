@@ -1,3 +1,34 @@
+cfg-if
+js-sys
+wasm-bindgen
+wasm-bindgen-shared
+
+Copyright (c) 2014 Alex Crichton
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+--------------------------------------------------------------------------------
 chiff
 
 # Credits
@@ -174,18 +205,19 @@ Recordings and scores that values in chiff were fitted to.
   The hum's antiformant follows Fujimura (1962), the nasal murmur
   measured on men. The values were fitted to these recordings; the
   recordings themselves are not part of chiff.
-- Written notes: what `chiff-score` is fitted to stands in its own
-  [credits](crates/chiff-score/CREDITS.md).
+- Written notes: what `chiff-arrange` is fitted to stands in its own
+  [credits](crates/chiff-arrange/CREDITS.md).
 - Organ: the measured voices of its pipes and levels of its ranks are
   not in `chiff` but in `crates/chiff-organ` (data CC BY-SA 4.0); see
   its [credits](crates/chiff-organ/CREDITS.md). `chiff`'s organ model
   and its stops' layout are tuned by hand, not fitted to recordings.
 --------------------------------------------------------------------------------
 chiff
+chiff-arrange
 chiff-c
 chiff-json
 chiff-organ
-chiff-score
+chiff-wasm
 
 MIT License
 
@@ -209,11 +241,39 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 --------------------------------------------------------------------------------
-chiff-c
+chiff-arrange
 
-These crates run only while chiff-c is compiled (procedural macros and their
-dependencies) and are not part of the library, so copies of it need not carry
-their notices: proc-macro2, quote, serde_derive, syn, unicode-ident.
+# Credits
+
+Scores that values in `chiff-arrange` were fitted to or counted from.
+
+- Improvised left hand (`src/left_hand.rs`): which chords go with a melody and
+  follow each other, counted in chiff in the songs of the OpenScore Lieder
+  Corpus, Mark Gotham, Peter Jonas and the OpenScore volunteers, CC0,
+  <https://github.com/OpenScore/Lieder>.
+- Improvised right hand (`src/right_hand.rs`): how many notes go under one of
+  the melody, and which, fitted in chiff to the songs of the OpenScore Lieder
+  Corpus, as above.
+- Voices of a hymn (`src/voices.rs`): how the bass, the tenor and the alto move,
+  fitted in chiff to the hymns of the Open Hymnal Project, Brian J. Dumont,
+  public domain, <http://openhymnal.org/>, as copied at
+  <https://github.com/mzealey/openhymnal>.
+- Moving bass (`src/bass.rs`): how a left hand moves on the harpsichord, fitted
+  in chiff to pieces by C. P. E. and J. S. Bach, Froberger, Handel, Haydn,
+  Rameau and D. Scarlatti as typeset by the volunteers of the Mutopia Project,
+  CC0, <https://www.mutopiaproject.org>.
+- Improvised ornaments (`src/ornaments.rs`): on which notes trills and mordents
+  are written, fitted in chiff to 18th-century pieces, most of them by J. S.
+  Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the volunteers of
+  the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
+--------------------------------------------------------------------------------
+chiff-c
+chiff-wasm
+
+These crates run only while chiff-c or chiff-wasm is compiled (procedural macros
+and their dependencies) and are not part of the library, so copies of it need
+not carry their notices:
+bumpalo, proc-macro2, quote, serde_derive, syn, wasm-bindgen-macro, wasm-bindgen-macro-support.
 --------------------------------------------------------------------------------
 chiff-organ
 
@@ -674,36 +734,11 @@ public licenses.
 
 Creative Commons may be contacted at creativecommons.org.
 --------------------------------------------------------------------------------
-chiff-score
-
-# Credits
-
-Scores that values in `chiff-score` were fitted to or counted from.
-
-- Improvised left hand (`src/left_hand.rs`): which chords go with a melody and
-  follow each other, counted in chiff in the songs of the OpenScore Lieder
-  Corpus, Mark Gotham, Peter Jonas and the OpenScore volunteers, CC0,
-  <https://github.com/OpenScore/Lieder>.
-- Improvised right hand (`src/right_hand.rs`): how many notes go under one of
-  the melody, and which, fitted in chiff to the songs of the OpenScore Lieder
-  Corpus, as above.
-- Voices of a hymn (`src/voices.rs`): how the bass, the tenor and the alto move,
-  fitted in chiff to the hymns of the Open Hymnal Project, Brian J. Dumont,
-  public domain, <http://openhymnal.org/>, as copied at
-  <https://github.com/mzealey/openhymnal>.
-- Moving bass (`src/bass.rs`): how a left hand moves on the harpsichord, fitted
-  in chiff to pieces by C. P. E. and J. S. Bach, Froberger, Handel, Haydn,
-  Rameau and D. Scarlatti as typeset by the volunteers of the Mutopia Project,
-  CC0, <https://www.mutopiaproject.org>.
-- Improvised ornaments (`src/ornaments.rs`): on which notes trills and mordents
-  are written, fitted in chiff to 18th-century pieces, most of them by J. S.
-  Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the volunteers of
-  the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
---------------------------------------------------------------------------------
 itoa
 serde
 serde_core
 serde_json
+unicode-ident
 zmij
 
 Permission is hereby granted, free of charge, to any
@@ -753,3 +788,45 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+--------------------------------------------------------------------------------
+unicode-ident
+
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2023 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.

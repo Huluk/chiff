@@ -3,7 +3,7 @@
 // Data: University of Iowa Musical Instrument Samples, piano, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions (free to use without restrictions, https://theremin.music.uiowa.edu/MISpiano.html).
 // Data: Salamander Grand Piano, version 3, Alexander Holm, CC BY 3.0 (CC BY 3.0, https://github.com/sfzinstruments/SalamanderGrandPiano).
 // Data: Versilian Community Sample Library, pianos, Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/piano/inputs.toml sha256 f6e9e98f9979c4b0556d78a2e5ce8d3c992929eb6f700afba2d759798f88a9f7; chiff 1943e1e, revision(Piano) 6.
+// Inputs: tuning/piano/inputs.toml sha256 fb1467487256fa6dc8b4d77e6aa0d1a38b42f83f2f48692e25d1bbe01abfcb22; chiff 81693f5, revision(Piano) 7.
 
 field	value
 level_db.low.87.5	-7.28
@@ -292,7 +292,7 @@ table.level.40.1	-20.3
 table.level.40.2	-10.2
 table.level.40.3	-16.5
 table.level.40.4	-22.2
-table.level.40.6	-20.4
+table.level.40.6	-20.3
 table.level.40.8	-16.3
 table.level.40.12	-30.9
 table.level.40.16	-31.8
@@ -350,9 +350,9 @@ table.level.72.48	-88.4
 table.level.72.64	-88.4
 table.level.80.1	6.6
 table.level.80.2	-17.7
-table.level.80.3	-23.9
+table.level.80.3	-24
 table.level.80.4	-34.8
-table.level.80.6	-51.2
+table.level.80.6	-51.1
 table.level.80.8	-48.4
 table.level.80.12	-61.6
 table.level.80.16	-74
@@ -361,9 +361,9 @@ table.level.80.32	-84.7
 table.level.80.48	-84.7
 table.level.80.64	-84.7
 table.level.90.1	8.6
-table.level.90.2	-24.7
+table.level.90.2	-24.8
 table.level.90.3	-38.6
-table.level.90.4	-34.9
+table.level.90.4	-35
 table.level.90.6	-50.7
 table.level.90.8	-62.7
 table.level.90.12	-70.9
@@ -470,18 +470,18 @@ table.fast.72.48	2.09
 table.fast.72.64	2.09
 table.fast.80.1	2.09
 table.fast.80.2	1.22
-table.fast.80.3	1.44
+table.fast.80.3	1.42
 table.fast.80.4	1.66
 table.fast.80.6	2.3
 table.fast.80.8	2
-table.fast.80.12	3.23
+table.fast.80.12	3.24
 table.fast.80.16	2.53
 table.fast.80.24	2.53
 table.fast.80.32	2.53
 table.fast.80.48	2.53
 table.fast.80.64	2.53
 table.fast.90.1	2.33
-table.fast.90.2	1.78
+table.fast.90.2	1.77
 table.fast.90.3	2.36
 table.fast.90.4	2.14
 table.fast.90.6	2.72

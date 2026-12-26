@@ -20,6 +20,8 @@ mod kind;
 mod model;
 mod onset;
 mod run;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 
 pub(crate) use blend::tail;
 pub(crate) use model::{RELEASE, note_samples, render_note};
@@ -313,7 +315,7 @@ impl Singer {
             vibrato_rate: near(
                 5,
                 rate,
-                0.5 * faster,
+                RATE_SPREAD * faster,
                 (4.8 * faster).max(3.0),
                 (6.5 * faster).min(8.0),
             ),
@@ -484,6 +486,8 @@ impl VoiceType {
 /// middle of the singers of VocalSet.
 const VIBRATO_RATE: f64 = 5.5;
 const VIBRATO_DEPTH: f64 = 85.0;
+/// The standard deviation of singers' vibrato rates in Hz.
+const RATE_SPREAD: f64 = 0.5;
 
 /// Where the seeds of a man's and a woman's personas start, apart from
 /// each other and from those of takes. The man's is chosen so that the first

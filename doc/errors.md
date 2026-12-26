@@ -308,3 +308,22 @@ others.
   `InvalidSampleRate` ([above](#invalidsamplerate)), `InvalidStart` for a
   part starting before 0, `InvalidGain` for a gain not finite or above
   48 dB.
+
+## Errors of a tune
+
+`chords` of `chiff-arrange` ([chords for a tune](planner.md#chords-for-a-tune))
+returns its own `TuneError`, the first it finds, in this order. In the C
+interface all are `CHIFF_ERROR_INVALID_TUNE` (34), with a message that says which.
+The longest tune is 100 000 quarter notes; `at` is a place in the list named.
+
+- `Quarter { quarter }`: not a multiple of 4 from 4 to 2^20.
+- `Note { at }`: a note before tick 0 or before the end of the one before it, of
+  a length below 0, or past the longest tune.
+- `End { end }`: before the end of the last note, or past the longest tune.
+- `Downbeat { downbeat }`: further from tick 0 than the longest tune.
+- `MetreChange { at }`: before tick 0 or the change before it, or past the
+  longest tune.
+- `Caesura { at }`: a start or a length below 0 or past the longest tune.
+
+The last three are not looked at for chant. A metre whose bar is not in whole
+ticks is no error: the first then counts as 4/4, a change as none.

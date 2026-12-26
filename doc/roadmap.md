@@ -81,7 +81,10 @@ sounds with ids and mixed block by block on demand.
   them.
 - **Bindings**: Python and a CLI, wrapping the Rust API or the C interface;
   [JavaScript](../js/README.md) is there, to do: a demo page, tests in Firefox
-  and Safari, the Dart package on the web through it.
+  and Safari.
+- **The Dart package's web module**, built and served by the app for now:
+  bundled by the build hook once Flutter's data assets are stable
+  (`package:data_assets` is experimental).
 - **JSON Schema** of the C interface's [requests](c-interface.md#the-request),
   for editors to check them and other languages to generate types from:
   written by hand and tested against the examples there. Undecided; adding

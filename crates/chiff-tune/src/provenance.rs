@@ -218,6 +218,15 @@ impl<T> PerPerson<T> {
     }
 }
 
+impl<T> PerPerson<Option<T>> {
+    /// Those who have a value.
+    pub fn present(self) -> PerPerson<T> {
+        let map = self.map.into_iter();
+        let map = map.filter_map(|(person, value)| Some((person, value?)));
+        PerPerson { map: map.collect() }
+    }
+}
+
 impl<T> PerPerson<Fitted<T>> {
     /// One value for the group from each person's fit (a median, say);
     /// refused below [`MIN_PEOPLE`].

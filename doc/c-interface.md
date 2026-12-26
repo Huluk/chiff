@@ -31,8 +31,8 @@ first release; the licences its libraries carry are in its
 - [Rubato](#rubato): `chiff_rubato_new`, `chiff_rubato_at`,
   `chiff_rubato_free`.
 - [The timeline](#the-timeline): `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
-- [The score](#the-score): `chiff_score_left_hand`, `chiff_score_right_hand`,
-  `chiff_score_free`.
+- [The arrangement](#the-arrangement): `chiff_arrange_left_hand`, `chiff_arrange_right_hand`,
+  `chiff_arrange_chords`, `chiff_arrange_downbeat`, `chiff_arrange_free`.
 
 ## Ownership
 
@@ -64,7 +64,7 @@ variant of [`chiff::Error`](errors.md) and one per failure of the C
 layer. The numbers are fixed from the first release: a value keeps its
 meaning, new kinds get new numbers. **Unstable**: 18 to 20, the voice's
 ([unstable](instruments/voice.md) while it is still being tuned),
-21, the key's, 22 to 32, level 2's, and 33, the emphasis's, until 0.1;
+21, the key's, 22 to 32, level 2's, 33, the emphasis's, and 34, the tune's, until 0.1;
 their numbers are reserved, but what they refuse may change in any release.
 
 | Code | Name | Meaning |
@@ -100,6 +100,7 @@ their numbers are reserved, but what they refuse may change in any release.
 | 30 | `CHIFF_ERROR_INVALID_TEMPO_FACTOR` | `InvalidTempoFactor` |
 | 32 | `CHIFF_ERROR_INVALID_AUDIO` | `InvalidAudio` |
 | 33 | `CHIFF_ERROR_INVALID_EMPHASIS` | [`InvalidEmphasis`](errors.md#invalidemphasis) |
+| 34 | `CHIFF_ERROR_INVALID_TUNE` | [`TuneError`](errors.md#errors-of-a-tune) of `chiff-arrange` |
 
 28, 29 and 31 are not used: they stood for errors of plans, which are gone.
 
@@ -415,7 +416,7 @@ read in a harmony alone. A track's `note_end` is `Track::note_end`
 ([note ends](planner.md#note-ends)); its `pedal` is `Track::pedal`, when
 [the piano's pedal](planner.md#the-pianos-pedal) is down, each from and to.
 `"left_hand": "split"` plans the track as `split_hands` returns it ([hands](planner.md#hands)),
-`{"improvised": ...}` as `left_hand` of `chiff-score` does
+`{"improvised": ...}` as `left_hand` of `chiff-arrange` does
 ([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
 last where the last one ends, `beats` and `division` are those of `Bars`, and
 without a `figure` it is the instrument's `Figure::usual`. `key` and `chords`
@@ -428,7 +429,7 @@ each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a left hand that track is silent.
 `"right_hand": {"improvised": ...}` plans a piano's melody fuller, with the notes
-`right_hand` of `chiff-score` adds under it for the hand that plays it
+`right_hand` of `chiff-arrange` adds under it for the hand that plays it
 ([right hand](planner.md#right-hand)): `amount` says how many, from 0, none, to
 1; the other fields are those of `left_hand`. They are added before a left hand
 is made up, which stays below them, and after hands are split; `alone` leaves
@@ -442,7 +443,7 @@ given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
 `"ornaments"` come after both ([ornaments](planner.md#ornaments)): `{"given": ...}`
 plays each of them, as `play_ornaments` does, on the event at its place, counted
 from 0 as for an error's `event`; `{"improvised": ...}` those that
-`ornaments` of `chiff-score` adds, without a `style` in the instrument's
+`ornaments` of `chiff-arrange` adds, without a `style` in the instrument's
 `OrnamentStyle::usual`. `scale` says which pitch classes belong to the key: the
 notes above and below are the next of it; without one they are guessed from what
 the track sounds more. One that cannot be played is no error; its note then
@@ -470,7 +471,7 @@ A melody of two bars in 4/4 at 120 beats a minute, for the piano:
 ```
 
 Added to [the timeline](#the-timeline) it plays with both hands; [the
-score](#the-score) returns the notes made up instead. `json` is the track above:
+arrangement](#the-arrangement) returns the notes made up instead. `json` is the track above:
 
 ```c
 ChiffSession *session;
@@ -579,25 +580,30 @@ and `chiff_timeline_measure` are Rust's `Timeline::sharing`, `held`
   error; the others cannot fail, and take `NULL` for nothing. On failure
   a timeline is as it was.
 
-## The score
+## The arrangement
 
-Notes written for a track by [`chiff-score`](../crates/chiff-score/README.md),
+Notes written for a track by [`chiff-arrange`](../crates/chiff-arrange/README.md),
 returned as events, without a session or a sound: to show them, to
 change them, or to play them as a part of their own.
 
-- `int chiff_score_left_hand(const char *json, const char *left_hand,
+- `int chiff_arrange_left_hand(const char *json, const char *left_hand,
   char **out, ChiffErrorPlace *place)`: writes a left hand under the melody of
   the track `json`, read as `chiff_timeline_add_track` reads it, and puts its notes into
   `out`. `left_hand` is the JSON `left_hand` of
   [a track](#sessions-and-tracks), with the same meaning; its `alone` changes
   nothing here, as the melody is never among the notes.
-- `int chiff_score_right_hand(const char *json, const char *right_hand,
+- `int chiff_arrange_right_hand(const char *json, const char *right_hand,
   char **out, ChiffErrorPlace *place)`: writes the notes that make the melody
   fuller, for the hand that plays it, on the piano. `right_hand` is the JSON
   `right_hand` of a track.
-- `void chiff_score_free(char *notes)`: frees them; nothing for `NULL`.
+- `int chiff_arrange_chords(const char *tune, char **out)`: finds
+  [chords for a tune](#chords-for-a-tune).
+- `int chiff_arrange_downbeat(const char *tune, int64_t *out)`: finds the first bar
+  line of such a tune.
+- `void chiff_arrange_free(char *notes)`: frees what one of them put into `out`;
+  nothing for `NULL`.
 
-`out` is a JSON array of `event`s, NUL-terminated, in order of start, then of
+For a hand `out` is a JSON array of `event`s, NUL-terminated, in order of start, then of
 pitch, each a note on a key with its `start`, `length`, `gain_db` and `hand`,
 `"lower"` or, of the right hand, `"upper"`. A note of the right hand also has the
 `weight` and the `emphasis` of the melody's note above it, where that has them.
@@ -608,7 +614,7 @@ failure `out` holds `NULL` and `place` the event, as for `chiff_timeline_add_tra
 
 ```c
 char *notes;
-if (chiff_score_left_hand(track,
+if (chiff_arrange_left_hand(track,
         "{\"bars\": [0, 2000000, 4000000], \"beats\": 4, \"figure\": \"held\","
         " \"key\": {\"tonic\": 2, \"mode\": \"dorian\"},"
         " \"chords\": [[0, {\"root\": 2, \"kind\": \"minor\"}],"
@@ -616,7 +622,7 @@ if (chiff_score_left_hand(track,
         &notes, &place) == CHIFF_OK) {
     /* [{"note":{"pitch":{"key":50},"start":0,"length":1000000,
      *           "gain_db":0.0,"hand":"lower"}}, ...] */
-    chiff_score_free(notes);
+    chiff_arrange_free(notes);
 }
 ```
 
@@ -627,4 +633,48 @@ with this `left_hand`.
 For both, the right hand comes first: append its notes in the same way, then
 write the left hand for that track. The plan is that of a track with this
 `right_hand` and this `left_hand`.
+
+### Chords for a tune
+
+`chiff_arrange_chords` finds chords in a key the caller knows, as
+[the planner's page](planner.md#chords-for-a-tune) describes. Its tune is read
+from the score, before there is a tempo or an instrument, so its times are ticks
+from the start, not µs:
+
+```text
+tune        = {"key": {"tonic": pitch_class, "mode": mode},
+               "notes": [tune_note, ...], "quarter": ticks,
+               "end"?: ticks | null = null,
+               "metre"?: metre | null = null, "downbeat"?: ticks = 0,
+               "metre_changes"?: [[ticks, metre], ...] = [],
+               "caesuras"?: [[ticks, ticks], ...] = [],
+               "chant"?: {"neumes"?: [ticks, ...] | null = null} | null = null}
+tune_note   = {"key": u8, "start": ticks, "length": ticks,
+               "phrase_end"?: bool = false}
+metre       = {"beats": u32, "unit": u32}
+```
+
+The fields are those of `Tune` in `chiff-arrange`; without a `metre` it is 4/4.
+`out` is a JSON array of `[ticks, chord]`, each chord until the next one's
+ticks. A hand's `chords` have the same shape, with µs for the ticks. The array
+is empty for a tune without notes; one that is not as `Tune` says, as with notes
+that overlap, is refused with `CHIFF_ERROR_INVALID_TUNE`. Three bars of C major:
+
+```json
+{"key": {"tonic": 0, "mode": "major"}, "quarter": 4, "metre": {"beats": 3, "unit": 4},
+ "notes": [
+   {"key": 60, "start": 0, "length": 4}, {"key": 64, "start": 4, "length": 4},
+   {"key": 67, "start": 8, "length": 4}, {"key": 74, "start": 12, "length": 8},
+   {"key": 71, "start": 20, "length": 4}, {"key": 72, "start": 24, "length": 12}]}
+```
+
+```json
+[[0, {"root": 0, "kind": "major"}], [12, {"root": 7, "kind": "major"}],
+ [24, {"root": 0, "kind": "major"}]]
+```
+
+`chiff_arrange_downbeat` puts into `out` the tick of the tune's first bar line, 0
+or where an upbeat ends, for its `downbeat` where that is not known. It reads the
+same tune, without its `key` and its `downbeat`; for chant it is 0. On failure
+`out` holds 0.
 

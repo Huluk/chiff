@@ -11,12 +11,12 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 |---|---|---|
 | `crates/chiff` | the models and the level-1 API | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
-| `crates/chiff-score` | writes notes for chiff to play: a left hand under a melody, a fuller right hand, and where ornaments go | MIT ([README](crates/chiff-score/README.md)) |
+| `crates/chiff-arrange` | writes notes for chiff to play: a left hand under a melody, a fuller right hand, chords for a tune, and where ornaments go | MIT ([README](crates/chiff-arrange/README.md)) |
 | `crates/chiff-json` | what the interfaces to other languages share: requests read from JSON, notes written as JSON, error codes; never published | MIT ([README](crates/chiff-json/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `crates/chiff-wasm` | the JavaScript interface: the Rust API as WebAssembly, by wasm-bindgen; never published | MIT ([README](crates/chiff-wasm/README.md)) |
 | `js` | the JavaScript package `chiff`: chiff-wasm, and a player with a worker that renders and an AudioWorklet that plays | MIT ([README](js/README.md)) |
-| `dart` | the Dart package `chiff`: bindings to the C interface, built from source by a build hook | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
+| `dart` | the Dart package `chiff`: over the C interface, built from source by a build hook, and on the web over chiff-wasm | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
@@ -28,8 +28,9 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
 
 `chiff` has no dependencies and no `unsafe`, and never depends on
-`chiff-organ` or `chiff-score`: it plays the notes it is given (the
-performance), `chiff-score` writes notes (the score) through its public API.
+`chiff-organ` or `chiff-arrange`: it plays the notes it is given (the
+performance), `chiff-arrange` writes notes (the arrangement) through its
+public API.
 `chiff-json` adds serde for the JSON request.
 `chiff-tune` reaches chiff's fitted constants through `chiff`'s cargo
 feature `tuning`: off by default, unstable and outside semver.
@@ -85,9 +86,9 @@ feature `tuning`: off by default, unstable and outside semver.
 - `fixtures.rs` (tests only), with `crates/chiff/fixtures/`: values
   tests expect.
 
-## Modules of `chiff-score`
+## Modules of `chiff-arrange`
 
-`crates/chiff-score/src/`:
+`crates/chiff-arrange/src/`:
 
 - `harmony.rs`: keys and chords, as a caller gives them: `Key`, `Mode`,
   `Chord`, `ChordKind`, `Harmony`.
@@ -97,7 +98,10 @@ feature `tuning`: off by default, unstable and outside semver.
 - `right_hand.rs`: notes under the melody, in the hand that plays it.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played
   is chiff's (`plan/ornaments.rs`); `random.rs`: the seeded draw.
-- `bars.rs`: the bars all write in.
+- `bars.rs`: the bars they write in.
+- `tune.rs`: a tune as its score has it; `metre.rs`: its bars in ticks, and how
+  strong each place in them is; `chords.rs`: chords for it in a key given;
+  `downbeat.rs`: its first bar line.
 
 ## Modules of `chiff-json`
 
@@ -105,9 +109,9 @@ feature `tuning`: off by default, unstable and outside semver.
 
 - `lib.rs`: what the interfaces call.
 - `request.rs`: the JSON request read into a `Sound`;
-  `request/track.rs`: sessions and tracks; `request/score.rs`: a left hand and
-  notes for the right one to write.
-- `written.rs`: notes by `chiff-score`, written as JSON.
+  `request/track.rs`: sessions and tracks; `request/arrange.rs`: a left hand and
+  notes for the right one to write, and a tune to find chords for.
+- `written.rs`: notes and chords by `chiff-arrange`, written as JSON.
 - `failure.rs`: the error codes, and the track and event an error lies in.
 
 ## Modules of `chiff-c`
@@ -119,7 +123,7 @@ feature `tuning`: off by default, unstable and outside semver.
 - `src/session.rs`: sessions, and where an error in a track lies;
   `src/rubato.rs`: a rubato;
   `src/timeline.rs`: audio, timelines and mixers.
-- `src/score.rs`: notes written by `chiff-score`, `chiff_score_…`; apart
+- `src/arrange.rs`: notes and chords by `chiff-arrange`, `chiff_arrange_…`; apart
   from the rest, so that they can become a library of their own.
 - `include/chiff.h`: the header, written by hand.
 
@@ -131,6 +135,17 @@ feature `tuning`: off by default, unstable and outside semver.
 - `worker.js`: plans a piece, renders it ahead of what is played and sends it
   in chunks.
 - `worklet.js`: plays the chunks on the audio thread.
+
+## Modules of `dart`
+
+`dart/lib/src/`:
+
+- `render.dart`, `session.dart`, `timeline.dart`, `rubato.dart`, `arrange.dart`:
+  the API, the same on every platform; `types.dart`: what it gives and throws.
+- `native.dart` and `web.dart`: what the API is made of, the same declarations
+  over the C interface (`bindings.dart`) and over chiff-wasm. The compiler
+  picks one; nothing else imports `dart:ffi`, `dart:isolate` or
+  `dart:js_interop`.
 
 ## Modules of `chiff-tune`
 

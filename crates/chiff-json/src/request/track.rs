@@ -10,11 +10,11 @@ use chiff::{
     improvise::{self, RubatoStyle},
     play_ornaments, split_hands,
 };
-use chiff_score::{Bars, OrnamentStyle, ornaments};
+use chiff_arrange::{Bars, OrnamentStyle, ornaments};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 
-use super::score::{FullerJson, ScoredJson};
+use super::arrange::{ArrangedJson, FullerJson};
 use super::{
     AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
     StrengthJson, narrow,
@@ -112,7 +112,7 @@ pub(crate) struct TrackJson {
     ornaments: OrnamentsJson,
 }
 
-/// Whether [`chiff_score::right_hand`] adds notes under the melody of the track
+/// Whether [`chiff_arrange::right_hand`] adds notes under the melody of the track
 /// as it is read, before a left hand is made up.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -122,7 +122,7 @@ enum RightHandJson {
     Improvised(FullerJson),
 }
 
-/// Whether [`split_hands`] finds or [`chiff_score::left_hand`] makes up the
+/// Whether [`split_hands`] finds or [`chiff_arrange::left_hand`] makes up the
 /// left hand of the track as it is read, before its expression.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -130,7 +130,7 @@ enum LeftHandJson {
     #[default]
     AsWritten,
     Split,
-    Improvised(ScoredJson),
+    Improvised(ArrangedJson),
 }
 
 pub(super) fn division() -> u8 {
@@ -637,7 +637,7 @@ mod tests {
         Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Part, Phone, Piano, PlainTone,
         Singer, Spread, Voice, Vowel,
     };
-    use chiff_score::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
+    use chiff_arrange::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
 
     fn read(json: &str) -> Track {
         parse_track(json).unwrap_or_else(|e| panic!("{json}: {e}"))
@@ -684,7 +684,7 @@ mod tests {
         }
     }
 
-    /// The track as [`split_hands`] or [`chiff_score::left_hand`] returns it,
+    /// The track as [`split_hands`] or [`chiff_arrange::left_hand`] returns it,
     /// before its expression.
     #[test]
     fn finds_or_makes_up_a_left_hand_where_asked() {
@@ -730,7 +730,7 @@ mod tests {
         }
     }
 
-    /// The track as [`chiff_score::right_hand`] returns it, before a left hand
+    /// The track as [`chiff_arrange::right_hand`] returns it, before a left hand
     /// and the expression.
     #[test]
     fn makes_a_right_hand_fuller_where_asked() {

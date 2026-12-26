@@ -1,7 +1,16 @@
-//! The guitar's recipe: chiff's guitars tuned to recordings. How the
-//! partials of low and high notes lie against each other, how fast they
-//! fall, and how fast they do once the strings are let go.
+//! The guitar's recipe: chiff's guitars tuned to recordings.
+//!
+//! - [`strings`]: the strings' tone, losses and stiffness, and the body, from
+//!   the partials of all notes;
+//! - [`body`]: the body as resonances over a smooth curve;
+//! - [`fit`]: chiff's constants from these, and what is chosen by hand;
+//! - [`notes`]: the notes measured, the recordings' and chiff's own.
+//!
+//! Beside the constants it compares how the partials of low and high notes lie
+//! against each other, how fast they fall, and how fast they do once the
+//! strings are let go.
 
+use chiff::tuning::guitar as tuning;
 use chiff::{Guitar, GuitarAttack, GuitarKind, Instrument, InstrumentKind};
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::median;
@@ -12,10 +21,18 @@ use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
 use chiff_tune::{Error, Result};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
+pub mod body;
+pub mod curve;
+pub mod fit;
 pub mod notes;
+pub mod strings;
+
+/// A second classical guitar, played with a finger at three strengths.
+const IOWA: &str = "iowa-guitar";
 
 /// Each guitar's name and attack, the corpus it is compared with and the
 /// layer of it played as chiff's emphasis 0.
@@ -63,17 +80,23 @@ pub enum Measured {
 }
 
 /// Medians over notes: the partials' levels against the note's below
-/// 500 Hz, in dB, and their losses over the first 15 dB, per second; and the
-/// strings let go.
+/// 500 Hz, in dB, and their losses over the first 15 dB, per second; the
+/// strings let go; and chiff's constants.
 pub struct Tuned {
     notes: Vec<(String, f64)>,
     release: Released,
+    constants: Vec<(String, f64)>,
+    /// What the recordings gave where `constants` have a value chosen by hand
+    /// or adjusted.
+    instead_of: BTreeMap<String, f64>,
 }
 
 impl Fields for Tuned {
     fn fields(&self) -> Vec<(String, f64)> {
+        let constants = self.constants.iter().cloned();
         let notes = self.notes.iter().cloned();
-        notes.chain(self.release.fields()).collect()
+        let notes = notes.chain(self.release.fields());
+        notes.chain(constants).collect()
     }
 }
 
@@ -115,24 +138,46 @@ impl Tuned {
     }
 
     fn table(&self) -> String {
-        let lines = self.fields().into_iter();
-        let lines = lines.map(|(field, value)| format!("{field}\t{value}\n"));
-        std::iter::once("field\tvalue\n".to_string())
-            .chain(lines)
-            .collect()
+        let mut table = "field\trecordings\tafter inputs.toml\n".to_string();
+        for (field, value) in self.fields() {
+            let line = match self.instead_of.get(&field) {
+                Some(found) => format!("{field}\t{found}\t{value}\n"),
+                None => format!("{field}\t{value}\t\n"),
+            };
+            table += &line;
+        }
+        table
     }
+}
+
+/// The constants chiff ships that the recipe fits, or that are chosen instead.
+fn constants() -> Vec<(String, f64)> {
+    let kinds = [
+        GuitarKind::FlatTop,
+        GuitarKind::ArchTop,
+        GuitarKind::Classical,
+    ];
+    let mut fields = Vec::new();
+    for (name, kind) in fit::KINDS.iter().zip(kinds) {
+        let own = tuning::constants(kind).into_iter();
+        // How loud a strum's strings are was set by hand.
+        let own = own.filter(|(field, _)| !field.starts_with("level."));
+        fields.extend(own.map(|(field, value)| (format!("{name}.{field}"), value)));
+    }
+    fields.extend(tuning::emphasis());
+    fields
 }
 
 impl Recipe for GuitarRecipe {
     const NAME: &'static str = "guitar";
     const INSTRUMENT: InstrumentKind = InstrumentKind::Guitar;
     const CREDITS: &'static str = "CREDITS.md";
-    const OUTPUT: &'static str = "tuning/guitar/notes.tsv";
+    const OUTPUT: &'static str = "tuning/guitar/fitted.tsv";
     type Measured = Measured;
     type Tuned = Tuned;
 
     fn corpora(&self) -> Vec<&'static str> {
-        GUITARS.iter().map(|g| g.2).collect()
+        GUITARS.iter().map(|g| g.2).chain([IOWA]).collect()
     }
 
     fn measure(&self, file: &Path, row: &Row, corpus: &Corpus<'_>) -> Result<Option<Measured>> {
@@ -159,7 +204,27 @@ impl Recipe for GuitarRecipe {
         }
     }
 
-    fn fit(&self, data: &Selection<'_, Measured>, _cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+    fn fit(&self, data: &Selection<'_, Measured>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+        let of = |corpus: &str| {
+            let files = data.items().iter();
+            let files = files.filter(|m| m.manifest().corpus == corpus);
+            let notes = files.filter_map(|m| match &m.value {
+                Measured::Notes(notes) if corpus == IOWA => Some(once_each(notes)),
+                Measured::Notes(notes) => Some(notes.clone()),
+                Measured::Release(_) => None,
+            });
+            notes.flatten().collect()
+        };
+        let fit = fit::fit(of, cx.inputs)?;
+        let constants = constants().into_iter().map(|(name, _)| {
+            let value = fit.chosen.get(&name);
+            let value = value.ok_or_else(|| Error::new(format!("{name}: not fitted")))?;
+            Ok((name, *value))
+        });
+        let constants: Vec<(String, f64)> = constants.collect::<Result<_>>()?;
+        let mut instead_of = fit.found;
+        instead_of.retain(|name, value| fit.chosen.get(name).is_some_and(|v| v != value));
+
         let mut fields = Vec::new();
         for (guitar, _, corpus, layer) in GUITARS {
             let items = data.items().iter();
@@ -180,10 +245,13 @@ impl Recipe for GuitarRecipe {
         Ok(data.fitted(Tuned {
             notes: fields,
             release: Released::of(releases, REGIONS, |_| true)?,
+            constants,
+            instead_of,
         }))
     }
 
-    /// chiff's own notes, rendered and measured as the recordings are.
+    /// chiff's own notes, rendered and measured as the recordings are, and its
+    /// constants.
     fn shipped(&self) -> Tuned {
         let mut fields = Vec::new();
         for (name, attack, ..) in GUITARS {
@@ -198,11 +266,13 @@ impl Recipe for GuitarRecipe {
             notes: fields,
             release: Released::of_chiff(&archtop, REGIONS, &STRINGS)
                 .expect("chiff's own releases measure"),
+            constants: constants(),
+            instead_of: BTreeMap::new(),
         }
     }
 
-    /// The recordings' medians; the constants in chiff's `guitar/kinds.rs`
-    /// were fitted note by note and rounded by hand.
+    /// The recordings' medians, and the constants as they have them and as they
+    /// are after the inputs' choices, in chiff's `guitar/kinds.rs`.
     fn emit(&self, tuned: &Tuned) -> String {
         tuned.table()
     }
@@ -216,6 +286,23 @@ impl Recipe for GuitarRecipe {
             self.shipped().table()
         ))
     }
+}
+
+/// The loudest of those of `notes` on one key that ring for longer than 1.5 s:
+/// Iowa's files hold some keys twice.
+fn once_each(notes: &[Plucked]) -> Vec<Plucked> {
+    let loudest = |n: &Plucked| {
+        let levels = n.partials.iter().filter_map(|p| p.levels[AT]);
+        levels.fold(f64::MIN, f64::max)
+    };
+    let mut best: BTreeMap<u8, &Plucked> = BTreeMap::new();
+    for note in notes.iter().filter(|n| n.seconds > 1.5) {
+        let one = best.entry(note.key).or_insert(note);
+        if loudest(note) > loudest(one) {
+            *one = note;
+        }
+    }
+    best.into_values().cloned().collect()
 }
 
 /// `kind` or `kind:attack`, the flat-top where unknown.
