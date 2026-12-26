@@ -11,3 +11,7 @@ readme = "README.md"
 [dependencies]
 chiff = { path = "../chiff" }
 chiff-organ = { path = "../chiff-organ" }
+
+[dev-dependencies]
+prettyplease = "0.3"
+syn = { version = "3", default-features = false, features = ["clone-impls", "extra-traits", "full", "parsing", "printing"] }

@@ -65,6 +65,10 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
   chiff-check's sounds, and that such faults are heard when planted.
 - **API**: setters and defaults, the renderer's checks and their order,
   `render_into` leaving the buffer as it is on error, error messages.
+- **Interface**: `doc/interface.rs`, every public type and function of
+  `chiff`, against its source, so that a change to the interface shows in a
+  pull request; written anew by
+  `CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface`.
 - **Timeline**: a track's mix against its plan's formula, the peak limit against
   its rule, any blocks and any
   start against the whole, no allocation while mixing

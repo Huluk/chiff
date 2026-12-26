@@ -92,6 +92,8 @@ assert_eq!(sound.held, 96_000);
   [releasing][releasing].
 - The API reference: [docs.rs/chiff](https://docs.rs/chiff), or
   `cargo doc --open`.
+- [The interface in one file][interface]: every public type and function,
+  signatures only.
 
 ## Licence
 
@@ -115,6 +117,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [timeline]: https://github.com/Huluk/chiff/blob/main/doc/timeline.md
 [errors]: https://github.com/Huluk/chiff/blob/main/doc/errors.md
 [testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
+[interface]: https://github.com/Huluk/chiff/blob/main/doc/interface.rs
 [tried]: https://github.com/Huluk/chiff/blob/main/doc/tried.md
 [changelog]: https://github.com/Huluk/chiff/blob/main/CHANGELOG.md
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
