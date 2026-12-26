@@ -501,64 +501,57 @@ note is already of the lower hand, and where no two notes sound together.
 
 ### Left hand
 
-`left_hand(track, &bars, figure, &given)` of `chiff::arrange`, the module behind
-the cargo feature `arrange`, makes up a left hand under a melody that has none,
-on the piano, the harpsichord, the organ and the harp.
-It takes a track in a melody or a harmony, all of the upper hand, and
-returns it with the notes of a lower hand added at the end of its events:
+`left_hand(track, &bars, figure, &harmony)` of `chiff::arrange`, the module
+behind the cargo feature `arrange`, makes up a left hand under a melody that has
+none, on the piano, the harpsichord, the organ and the harp. It takes a track in a melody or a harmony, all of the upper
+hand, and returns it with the notes of a lower hand added at the end of its
+events:
 
 ```rust
 // 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
 let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
-let track = left_hand(track, &bars, Figure::Broken, &Harmony::default());
+let harmony = harmonize(&track, &bars, Key::new(0, Mode::Major))?;
+let track = left_hand(track, &bars, Figure::Broken, &harmony)?;
 let part = Part::track(&session, &improvise::expression(track, 0.5))?;
 ```
 
 `Bars` says where each bar starts, and how many beats it has; in 6/8 two,
 with `.division(3)`. An upbeat before the first is allowed.
 
-**Chords.** Each bar gets one chord, bars of four beats and of 6/8 one for
-each half. `given`, a `Harmony`, says what the caller knows of them:
+**Chords.** `left_hand` plays the `Harmony` it is given, a key and chords, and
+finds none itself. They are what the caller knows, what `harmonize` finds [for
+the track](#chords-for-a-track), or what `chords` finds [for its
+score](#chords-for-a-tune):
 
 ```rust
 // D Dorian; D minor for 4 s, then C major seventh.
-let given = Harmony::default().key(Key::new(2, Mode::Dorian)).chords(vec![
+let harmony = Harmony::new(Key::new(2, Mode::Dorian), vec![
     (Micros(0), Chord::new(2, ChordKind::Minor)),
     (Micros(4_000_000), Chord::new(0, ChordKind::MajorSeventh)),
 ]);
 ```
 
-- **Given chords** last from their start to the next one's. A bar, or half of
-  one, plays the one that sounds longest in it, the earlier of equals. One that
-  ends before the first chord gets no notes. Nothing is guessed but, for
-  `MovingBass`, a key not given; the other figures do not read the key.
-- **A given key without chords** in major or minor: the chords are guessed in
-  that key. In Dorian and Mixolydian there are no tables to guess them by; the
-  track comes back as it is.
-
-What is not given is guessed. The key and the chords are the likeliest of a
-hidden Markov model, eight chords in major (I, ii, iii, IV, V7, vi, V7 of V and
-of vi) and seven in minor (i, III, iv, V7, VI, VII7, ii°): how well the notes
-sung fit each chord, and how often one follows another. Its tables are counted
-from 547 songs of the OpenScore Lieder Corpus (CC0; see
-[credits](../CREDITS.md)). In 253 songs by other composers,
-given the voice alone, it finds the composer's chord in 44 % of the bars or
-halves (always the tonic: 32 %). Much of the rest is taste, as many chords go
-with a melody: its own hold as much of the melody's time, 83 %, as the
-composers' do. One key is taken for the whole track. Where a song changes key,
+Each chord lasts from its start to the next one's and changes on a beat: a beat
+plays the one that sounds longest in it, the earlier of equals. One that ends
+before the first chord gets no notes. A figure starts anew with each chord, each
+bar, and each half of a bar of four beats or of 6/8. The key is read by
+`MovingBass` alone. It is one for the whole track: where a song changes key,
 pass the part in each key as a track of its own, with its bars; each then ends
 on a held chord.
+
+A hand that cannot be written, as on a flute, in bars out of order or where the
+track has a lower hand, is a [`HandError`](errors.md#errors-of-a-hand).
 
 A kind of chord has up to four notes: root, third, fifth and a sixth or a
 seventh. `Broken` and `BassAndChords` play the sixth or seventh in place of the
 octave, a hymn always has it, and `Held`, a triad struck at once, leaves it out.
 
-**Figures**, among the common ones of the left hands there: `Broken`, root,
-fifth, octave (or seventh) and tenth and back, a note for each part of a
-beat, ringing on until the chord changes, as under a pedal; `BassAndChords`,
-the root on the first beat and the chord on the others; `Held`, a triad
-struck at once. `Hymn`,
-`MovingBass` and `OpenFifths` are described below. The last chord is always held. The lowest roots lie from D2
+**Figures**, among the common ones of the left hands in the songs of the
+OpenScore Lieder Corpus: `Broken`, root, fifth, octave (or seventh) and tenth
+and back, a note for each part of a beat, ringing on until the chord changes, as
+under a pedal; `BassAndChords`, the root on the first beat and the chord on the
+others; `Held`, a triad struck at once. `Hymn`, `MovingBass` and `OpenFifths`
+are described below. The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
 
@@ -603,16 +596,16 @@ has its third instead of a fifth. The notes rise at the start of a chord, an
 eighth apart, in a bar of three beats a beat apart; then a fifth or an octave
 follows on each beat left. Both halves of a bar are one where the chord stays.
 All ring on until the chord changes. The roots lie from D2 to C♯3, an octave
-lower only where that stays on the folk harp's strings, from C2 on.
-Folk harpists call the figure 1-5-8, and harp guides name it as the most common
+lower only where that stays on the folk harp's strings, from C2 on. Folk
+harpists call the figure 1-5-8, and harp guides name it as the most common
 accompaniment. It suits the instrument and its tunes: without a third it goes
-with a tune in Dorian or Mixolydian, for which the chords here have no tables,
-and nearly every fifth lies on strings tuned to one key, so no lever is moved.
-No openly licensed folk harp arrangements were found to fit it to: the figure and its
-rhythm are by judgement. In the 13 harp pieces and studies of
-[HARPSET](https://doi.org/10.5281/zenodo.18282225) (Lucía Mena García, 2026, CC BY
-4.0), looked at but not fitted to, the left hand never strikes two notes at once,
-and in 73 of the 91 bars it plays in it starts on its lowest note.
+with a tune in any mode, and nearly every fifth lies on strings tuned to one
+key, so no lever is moved. No openly licensed folk harp arrangements were found
+to fit it to: the figure and its rhythm are by judgement. In the 13 harp pieces
+and studies of [HARPSET](https://doi.org/10.5281/zenodo.18282225) (Lucía Mena
+García, 2026, CC BY 4.0), looked at but not fitted to, the left hand never
+strikes two notes at once, and in 73 of the 91 bars it plays in it starts on its
+lowest note.
 
 ### Chords for a tune
 
@@ -629,17 +622,24 @@ let found = chords(&Tune::new(notes, 480), Key::new(0, Mode::Major))?;
 
 It reads the score, not a track: times are ticks, and a `Tune` holds what only a
 score has, its metre and where that changes, its phrases, caesuras, and whether
-it is chant. With the ticks as times, the chords are what `Harmony::chords`
+it is chant. With the ticks as times, the chords are those a `Harmony`
 takes, for both hands and in all four modes.
 
-- **Which chords**: the triads of the mode that folk song books use, six or
-  seven of them, and in major and minor the dominant seventh. Each scores by how
-  much of the notes it holds, less for those a semitone from its own, and by the
-  chord before it. A note counts by its length and, more weakly, by its place in
-  the bar. The tune leans to the tonic at its start and its end, its phrases to
-  the tonic or the dominant.
-- **Where they change**: at the bar line, and at the half bar where two chords
-  fit clearly better. An upbeat has none.
+- **Which chords**: in major and minor all major and minor triads and three
+  diminished ones, those outside the key seldom; a dominant, also of another
+  chord, has its seventh where that is sung. In Dorian and Mixolydian six triads
+  of the mode.
+- **Where they change**: at the bar line, and at the half bar in 4/4, 2/2, 6/8
+  and other bars with two halves of a dotted quarter note or more. An upbeat of
+  at most half a bar has none.
+- **How they are found**: each bar or half has the chord that is likeliest
+  there, all others considered (a conditional random field): by how long each
+  note sounds in it, its last note, those just before and just after it, by the
+  chord before and the one after, and by how often the mode has each chord,
+  first, last and anywhere. How well a note goes with a chord depends on its
+  steps above the root alone, how well one chord follows another on the steps
+  between their roots: the same tables for all chords. Phrases are not looked
+  at.
 - **Chant** has no bars. After the accompaniments of the Solesmes tradition its
   chords are few and change only where a neume starts, rather between phrases;
   the other notes pass. In minor the chords of the raised seventh are left out.
@@ -648,21 +648,52 @@ takes, for both hands and in all four modes.
 or half of one within the first bar that puts long notes and the ends of phrases
 on the strongest places, 0 if none is better than the start.
 
-The chords are found another way than a hand guesses its own: that one is
-counted from songs with piano, knows major and minor alone and guesses the key
-too. The weights here come from Tontreffer's harmoniser, set by hand and fitted to
-nothing; those of Mixolydian, and what a change costs in a chant, are by ear.
+The tables are fitted to 542 songs of the OpenScore Lieder Corpus (CC0; see
+[credits](../CREDITS.md)) by [their
+recipe](../tuning/chords/README.md). In 253 songs by other composers, given the
+melody and the key, the chord is the composer's in 51 % of the bars or halves in
+which something is sung (always the tonic: 30 %). Much of the rest is taste, as
+many chords go with a melody: 82 % of the time sung is on a note of the chord
+found, 78 % on one of the composer's.
+
+How often Dorian and Mixolydian have each chord and how one follows another is
+set by hand, as no songs in them were at hand to fit to; so is all of chant.
+Those weights come from Tontreffer's harmoniser; those of Mixolydian, and what a
+change costs in a chant, are by ear.
+
+### Chords for a track
+
+`harmonize(&track, &bars, key)` finds the same chords where there is a track and
+no score, and returns the `Harmony` for both hands:
+
+```rust
+let key = guess_key(&track, &bars)?; // where it is not known
+let harmony = harmonize(&track, &bars, key)?;
+```
+
+It reads the melody as a `Tune` and gives it to `chords`: the track's lead, or
+the highest notes where it has none, each until the next, at the nearest 24th of
+a quarter note in its bar. So notes held into the next, chords under the melody
+and a lower hand change nothing. A track says nothing of changes of metre,
+caesuras or chant: with the score at hand, `chords` knows more. It takes any
+instrument, also one that has no left hand.
+
+`guess_key` gives the likeliest key, major or minor, never Dorian or Mixolydian,
+by how long each note of the melody sounds in all and by the last one. It is
+fitted to the same songs, and right in 227 of the 253 others; where it is wrong,
+mostly a key with nearly the same notes.
 
 ### Right hand
 
-`right_hand(track, &bars, amount, &given)` of `chiff::arrange` makes the
-tune itself fuller, on the piano: under many notes of the melody it adds one or
-two that the same hand strikes with it. It comes before the left hand:
+`right_hand(track, &bars, amount, &harmony)` of `chiff::arrange`
+makes the tune itself fuller, on the piano: under many notes of the melody it
+adds one or two that the same hand strikes with it. It comes before the left
+hand:
 
 ```rust
-let given = Harmony::default();
-let track = right_hand(track, &bars, 0.5, &given);
-let track = left_hand(track, &bars, Figure::Broken, &given);
+let harmony = harmonize(&track, &bars, key)?;
+let track = right_hand(track, &bars, 0.5, &harmony)?;
+let track = left_hand(track, &bars, Figure::Broken, &harmony)?;
 ```
 
 The melody stays as it is, the highest note and the loudest: the added ones are 9
@@ -671,9 +702,8 @@ its notes and lie 2 to 12 semitones under them, none below G3. `amount` is how
 many, from 0, none, to 1, two under nearly every note. At a half it is about as
 many as in the songs below.
 
-The key and the chords are given or guessed as for the [left hand](#left-hand).
-Without chords given, the left hand guesses again, from all notes of the right
-one; give both the same chords where they are known.
+The key and the chords are given as for the [left hand](#left-hand), the same to
+both.
 
 How many notes and which are fitted to 20 783 notes in 675 songs of the
 OpenScore Lieder Corpus (CC0; see [credits](../CREDITS.md)),
@@ -689,8 +719,8 @@ two notes both are in 53, the nearest in 42. The amounts are then fitted to all
 songs. How much the place of a note and the number before it weigh is set by
 hand, as the likeliest numbers of all otherwise hardly ever change.
 
-A track comes back as it is on other instruments, and where it already has a
-lower hand.
+Other instruments, and a track that already has a lower hand, are refused
+([`HandError`](errors.md#errors-of-a-hand)).
 
 Through C, Dart and JavaScript a track asks for it with
 [`"right_hand"`](c-interface.md#sessions-and-tracks); C and Dart also return the

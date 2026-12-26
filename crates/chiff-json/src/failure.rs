@@ -5,6 +5,7 @@ use std::fmt;
 use chiff::Error;
 
 use crate::request::ReadError;
+use crate::request::arrange::HandFailure;
 use crate::request::track::SessionError;
 
 macro_rules! codes {
@@ -81,6 +82,9 @@ codes! {
     CHIFF_ERROR_INVALID_TUNE = 34,
     /// Bytes that are no MIDI file of format 0 or 1, or a broken one.
     CHIFF_ERROR_INVALID_MIDI = 35,
+    /// A hand that cannot be written for a track: on another instrument, in
+    /// bars out of order, over a lower hand.
+    CHIFF_ERROR_INVALID_HAND = 36,
 }
 
 /// Where a planning error lies: its track, and its event (its index in the
@@ -166,7 +170,15 @@ impl From<ReadError> for Failure {
                 },
                 ..Failure::new(CHIFF_ERROR_INVALID_KEY, error.to_string())
             },
+            ReadError::Hand(error) => error.into(),
         }
+    }
+}
+
+/// In the one track of a call.
+impl From<HandFailure> for Failure {
+    fn from(error: HandFailure) -> Failure {
+        Failure::new(CHIFF_ERROR_INVALID_HAND, error.to_string()).in_track(error.error.event())
     }
 }
 

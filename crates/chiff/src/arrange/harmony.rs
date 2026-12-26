@@ -1,4 +1,4 @@
-//! Keys and chords, as a caller gives them.
+//! Keys and chords.
 
 use crate::Micros;
 
@@ -115,32 +115,22 @@ impl ChordKind {
     }
 }
 
-/// What is known of a piece's harmony; the default is nothing.
+/// The harmony of a piece: its key and its chords, as the caller knows them, as
+/// [`harmonize()`](crate::arrange::harmonize()) finds them for a track, or as
+/// [`chords()`](crate::arrange::chords()) does for a score.
 #[non_exhaustive]
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Harmony {
     /// The key of the whole piece.
-    pub key: Option<Key>,
+    pub key: Key,
     /// The chords, each from its start until the next one's, the last to the
     /// end. Before the first there is none.
-    pub chords: Option<Vec<(Micros, Chord)>>,
+    pub chords: Vec<(Micros, Chord)>,
 }
 
 impl Harmony {
-    /// The key of the whole piece.
-    pub fn key(self, key: Key) -> Harmony {
-        Harmony {
-            key: Some(key),
-            ..self
-        }
-    }
-
-    /// The chords, each with its start.
-    pub fn chords(self, chords: Vec<(Micros, Chord)>) -> Harmony {
-        Harmony {
-            chords: Some(chords),
-            ..self
-        }
+    pub fn new(key: Key, chords: Vec<(Micros, Chord)>) -> Harmony {
+        Harmony { key, chords }
     }
 }
 

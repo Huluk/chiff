@@ -104,6 +104,7 @@ any release.
 | 33 | `CHIFF_ERROR_INVALID_EMPHASIS` | [`InvalidEmphasis`](errors.md#invalidemphasis) |
 | 34 | `CHIFF_ERROR_INVALID_TUNE` | [`TuneError`](errors.md#errors-of-a-tune) of `chiff::arrange` |
 | 35 | `CHIFF_ERROR_INVALID_MIDI` | no [MIDI file](#midi-files) of format 0 or 1, or a broken one |
+| 36 | `CHIFF_ERROR_INVALID_HAND` | [`HandError`](errors.md#errors-of-a-hand) of `chiff::arrange` |
 
 28, 29 and 31 are not used: they stood for errors of plans, which are gone.
 
@@ -373,13 +374,13 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
 rubato     = {"strength": number, "slow_ending"?: bool = true,
               "melody_lead"?: micros | null = null}
 right_hand = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "key": {"tonic": pitch_class, "mode": mode},
               "amount"?: number = 0.5,
-              "key"?: {"tonic": pitch_class, "mode": mode} | null = null,
               "chords"?: [[micros, chord], ...] | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+              "key": {"tonic": pitch_class, "mode": mode},
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
                          | "moving_bass" | "open_fifths" | null = null,
-              "key"?: {"tonic": pitch_class, "mode": mode} | null = null,
               "chords"?: [[micros, chord], ...] | null = null,
               "alone"?: bool = false}
 mode       = "major" | "minor" | "dorian" | "mixolydian"
@@ -423,22 +424,22 @@ read in a harmony alone. A track's `note_end` is `Track::note_end`
 ([left hand](planner.md#left-hand)): `bars` says where each bar starts and at
 last where the last one ends, `beats` and `division` are those of `Bars`, and
 without a `figure` it is the instrument's `Figure::usual`. `key` and `chords`
-are what is known of the harmony, each chord from its start to the next one's;
-what is left out is guessed. In Dorian and Mixolydian chords are not guessed: a
-track with such a `key` and no `chords` stays as written.
-Bars it cannot use are no error; the track then stays as written.
+are the harmony, each chord from its start to the next one's; without `chords`,
+`harmonize` finds them for the melody as written
+([chords for a track](planner.md#chords-for-a-track)).
+A hand that cannot be written, as on another instrument, is refused with
+`CHIFF_ERROR_INVALID_HAND` ([errors of a hand](errors.md#errors-of-a-hand)).
 One key is taken for the whole track: where a song changes key, pass the part in
 each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
-as with other stops of an organ; without a left hand that track is silent.
+as with other stops of an organ; without a chord that track is silent.
 `"right_hand": {"improvised": ...}` plans a piano's melody fuller, with the notes
 `right_hand` of `chiff::arrange` adds under it for the hand that plays it
 ([right hand](planner.md#right-hand)): `amount` says how many, from 0, none, to
 1; the other fields are those of `left_hand`. They are added before a left hand
 is made up, which stays below them, and after hands are split; `alone` leaves
-them out with the melody. Give both hands the same `key` and `chords` where they
-are known. On other instruments, or where there is a lower hand already, the
-track stays as written.
+them out with the melody. Give both hands the same `key` and `chords`; without
+`chords` both find the same, as both look at the melody alone.
 `"expression": "improvised"` plans the track, with those hands, as
 `improvise::expression` returns it at a strength of 0.5, or at the `strength`
 given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
@@ -469,7 +470,8 @@ A melody of two bars in 4/4 at 120 beats a minute, for the piano:
    {"note": {"pitch": {"key": 76}, "start": 0, "length": 1000000}},
    {"note": {"pitch": {"key": 74}, "start": 1000000, "length": 1000000}},
    {"note": {"pitch": {"key": 72}, "start": 2000000, "length": 2000000}}],
- "left_hand": {"improvised": {"bars": [0, 2000000, 4000000], "beats": 4}},
+ "left_hand": {"improvised": {"bars": [0, 2000000, 4000000], "beats": 4,
+                               "key": {"tonic": 0, "mode": "major"}}},
  "expression": "improvised"}
 ```
 
@@ -611,9 +613,9 @@ pitch, each a note on a key with its `start`, `length`, `gain_db` and `hand`,
 `"lower"` or, of the right hand, `"upper"`. A note of the right hand also has the
 `weight` and the `emphasis` of the melody's note above it, where that has them.
 The notes of a rolled chord start one after another, as they are
-played. Where there is nothing to write the array is empty: on an
-instrument that has none, over bars that cannot be used, before any chord. On
-failure `out` holds `NULL` and `place` the event, as for `chiff_timeline_add_track`.
+played. Without a note or a chord in the bars the array is empty. On
+failure, also on an instrument that has no such hand, `out` holds `NULL` and
+`place` the event, as for `chiff_timeline_add_track`.
 
 ```c
 char *notes;

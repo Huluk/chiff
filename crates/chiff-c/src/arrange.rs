@@ -10,7 +10,7 @@ use crate::{CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, fail};
 
 /// Writes a left hand under the track `json` describes, as `left_hand` says,
 /// and puts its notes into `out`: a JSON array of events, in order of start,
-/// then of pitch; empty where none can be made up.
+/// then of pitch; empty without a note or a chord in its bars.
 ///
 /// # Safety
 ///
@@ -152,14 +152,18 @@ mod tests {
     use std::ptr;
 
     use chiff::arrange::{
-        Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand,
+        Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, harmonize, left_hand, right_hand,
     };
     use chiff::{Event, Micros, Pitch, Track, TrackNote};
     use serde_json::{Value, json};
 
     use super::*;
     use crate::tests::last_error;
-    use crate::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_KEY};
+    use crate::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_HAND, CHIFF_ERROR_INVALID_KEY};
+
+    /// Two bars of 4/4 in C major.
+    const GOOD: &str =
+        r#"{"bars": [0, 4000000], "beats": 4, "key": {"tonic": 0, "mode": "major"}}"#;
 
     /// Two bars of 4/4, for `instrument`, with `more` fields.
     fn melody(instrument: &str, more: &str) -> String {
@@ -208,7 +212,7 @@ mod tests {
     /// The notes `left_hand` adds in Rust, by start and pitch.
     fn expected(track: Track, bars: &Bars, figure: Figure, given: &Harmony) -> Value {
         let len = track.events.len();
-        let events = left_hand(track, bars, figure, given).events;
+        let events = left_hand(track, bars, figure, given).unwrap().events;
         let mut notes: Vec<(i64, u8, i64, f64)> = events[len..]
             .iter()
             .map(|event| match event {
@@ -262,21 +266,15 @@ mod tests {
                 assert_eq!(got, expected(track(), &bars, figure, given), "{more}");
                 notes
             };
-            let nothing = Harmony::default();
-            assert_ne!(check("", usual, &nothing), "[]");
-            check(
-                r#", "figure": "broken", "key": null"#,
-                Figure::Broken,
-                &nothing,
-            );
             for (name, mode) in modes {
-                let given = nothing.clone().key(Key::new(2, mode));
+                let given = harmonize(&track(), &bars, Key::new(2, mode)).unwrap();
                 let key = format!(r#", "key": {{"tonic": 2, "mode": "{name}"}}"#);
-                check(&key, usual, &given);
+                assert_ne!(check(&key, usual, &given), "[]");
+                let broken = format!(r#"{key}, "figure": "broken", "chords": null"#);
+                check(&broken, Figure::Broken, &given);
                 for (name, kind) in kinds {
-                    let given = given
-                        .clone()
-                        .chords(vec![(Micros(1_000_000), Chord::new(11, kind))]);
+                    let chord = (Micros(1_000_000), Chord::new(11, kind));
+                    let given = Harmony::new(given.key, vec![chord]);
                     let chords =
                         format!(r#", "chords": [[1000000, {{"root": 11, "kind": "{name}"}}]]"#);
                     let notes = check(&format!("{key}{chords}"), usual, &given);
@@ -347,14 +345,15 @@ mod tests {
 
         let notes = written_by(chiff_arrange_right_hand, &plain, &right);
         let fuller = add(&plain, &notes);
-        let given = Harmony::default()
-            .key(Key::new(2, Mode::Dorian))
-            .chords(vec![
+        let given = Harmony::new(
+            Key::new(2, Mode::Dorian),
+            vec![
                 (Micros(0), Chord::new(2, ChordKind::MinorSeventh)),
                 (Micros(2_000_000), Chord::new(0, ChordKind::Sixth)),
-            ]);
+            ],
+        );
         let starts = [0, 2_000_000, 4_000_000].map(Micros).to_vec();
-        let in_rust = right_hand(track(&plain), &Bars::new(starts, 4), 0.9, &given);
+        let in_rust = right_hand(track(&plain), &Bars::new(starts, 4), 0.9, &given).unwrap();
         assert!(in_rust.events.len() > 3);
         assert_eq!(sorted(track(&fuller)), sorted(in_rust));
         assert!(notes.contains(r#""gain_db":-2.5,"weight":0.5,"hand":"upper","emphasis":0.25"#));
@@ -371,31 +370,80 @@ mod tests {
         );
     }
 
+    /// The chords found are the same with the right hand's notes under the
+    /// melody as without.
     #[test]
-    fn writes_nothing_for_other_right_hands() {
-        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
-        let right = |json: &str, hand: &str| written_by(chiff_arrange_right_hand, json, hand);
-        assert_ne!(right(&melody("piano", ""), good), "[]");
-        for instrument in ["harp", "organ", "flute"] {
-            assert_eq!(right(&melody(instrument, ""), good), "[]", "{instrument}");
-        }
+    fn finds_the_same_chords_for_both_hands() {
+        let plain = melody("piano", "");
+        let asked = plain.replacen(
+            r#""melody""#,
+            &format!(r#""melody", "right_hand": {{"improvised": {GOOD}}}"#),
+            1,
+        );
+        let held = GOOD.replacen('{', r#"{"figure": "held", "#, 1);
+        assert_ne!(written_by(chiff_arrange_right_hand, &plain, GOOD), "[]");
+        let chords = |json: &str| {
+            let notes: Vec<Value> = serde_json::from_str(&written(json, &held)).unwrap();
+            let class = |n: &Value| n["note"]["pitch"]["key"].as_i64().unwrap() % 12;
+            let of = notes
+                .iter()
+                .map(|n| (n["note"]["start"].as_i64(), class(n)));
+            of.collect::<std::collections::BTreeSet<_>>()
+        };
+        assert!(chords(&asked).is_subset(&chords(&plain)));
+    }
+
+    #[test]
+    fn refuses_hands_it_cannot_write() {
         let split = melody("piano", "").replacen("77}", r#"77}, "hand": "lower""#, 1);
-        assert_eq!(right(&split, good), "[]");
-        for request in [
-            r#"{"bars": [], "beats": 4}"#,
-            r#"{"bars": [0, 4000000], "beats": 4, "amount": 0}"#,
-            r#"{"bars": [0, 4000000], "beats": 4, "chords": []}"#,
-        ] {
-            assert_eq!(right(&melody("piano", ""), request), "[]", "{request}");
+        let early = melody("piano", "").replacen("\"start\": 1000000", "\"start\": -1", 1);
+        let at = |event| ChiffErrorPlace { track: 0, event };
+        let nowhere = ChiffErrorPlace {
+            track: 0,
+            ..UNKNOWN
+        };
+        let backwards = GOOD.replacen("[0, 4000000]", "[4000000, 0]", 1);
+        let hands: [(Arrange, &str, &[&str]); 2] = [
+            (chiff_arrange_left_hand, "left_hand: ", &["flute", "guitar"]),
+            (
+                chiff_arrange_right_hand,
+                "right_hand: ",
+                &["flute", "harp", "organ"],
+            ),
+        ];
+        for (arrange, name, others) in hands {
+            let mut cases = vec![
+                (split.clone(), GOOD, at(0)),
+                (early.clone(), GOOD, at(1)),
+                (melody("piano", ""), &*backwards, nowhere),
+            ];
+            cases.extend(others.iter().map(|on| (melody(on, ""), GOOD, nowhere)));
+            for (json, hand, place) in cases {
+                let got = call(arrange, &json, hand);
+                assert_eq!(got, (CHIFF_ERROR_INVALID_HAND, None, place), "{json}");
+                assert!(last_error().starts_with(name), "{}", last_error());
+            }
+        }
+    }
+
+    #[test]
+    fn writes_nothing_where_nothing_is_asked() {
+        let song = melody("piano", "");
+        let with = |more: &str| GOOD.replacen('{', &format!("{{{more}, "), 1);
+        let none = with(r#""chords": []"#);
+        assert_eq!(written(&song, &none), "[]");
+        for request in [none, with(r#""amount": 0"#)] {
+            let notes = written_by(chiff_arrange_right_hand, &song, &request);
+            assert_eq!(notes, "[]", "{request}");
         }
     }
 
     #[test]
     fn refuses_a_right_hand_it_cannot_read() {
-        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
         let song = melody("piano", "");
         let at = ChiffErrorPlace { track: 0, event: 1 };
-        let figure = r#"{"bars": [0, 4000000], "beats": 4, "figure": "held"}"#;
+        let figure = &GOOD.replacen('{', r#"{"figure": "held", "#, 1);
+        let no_key = r#"{"bars": [0, 4000000], "beats": 4}"#;
         for (json, request, code, place, says) in [
             (
                 &song,
@@ -412,8 +460,15 @@ mod tests {
                 "unknown field `figure`",
             ),
             (
+                &song,
+                no_key,
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "missing field `key`",
+            ),
+            (
                 &song.replace("74", "300"),
-                good,
+                GOOD,
                 CHIFF_ERROR_INVALID_KEY,
                 at,
                 "key 300",
@@ -499,23 +554,8 @@ mod tests {
     }
 
     #[test]
-    fn writes_nothing_where_there_is_no_left_hand() {
-        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
-        assert_eq!(written(&melody("flute", ""), good), "[]");
-        let split = melody("piano", "").replacen("77}", r#"77}, "hand": "lower""#, 1);
-        assert_eq!(written(&split, good), "[]");
-        for request in [
-            r#"{"bars": [], "beats": 4}"#,
-            r#"{"bars": [0, 4000000], "beats": 4, "chords": []}"#,
-            r#"{"bars": [0, 4000000], "beats": 4, "key": {"tonic": 2, "mode": "dorian"}}"#,
-        ] {
-            assert_eq!(written(&melody("piano", ""), request), "[]", "{request}");
-        }
-    }
-
-    #[test]
     fn refuses_what_it_cannot_read() {
-        let good = r#"{"bars": [0, 4000000], "beats": 4}"#;
+        let no_key = r#"{"bars": [0, 4000000], "beats": 4}"#;
         let song = melody("piano", "");
         let bad_key = song.replace("74", "300");
         let with = |more: &str| format!(r#"{{"bars": [0, 4000000], "beats": 4, {more}}}"#);
@@ -528,10 +568,17 @@ mod tests {
                 UNKNOWN,
                 "left_hand: missing",
             ),
-            ("{", good.into(), CHIFF_ERROR_BAD_JSON, UNKNOWN, "EOF"),
+            ("{", GOOD.into(), CHIFF_ERROR_BAD_JSON, UNKNOWN, "EOF"),
+            (
+                &song,
+                no_key.into(),
+                CHIFF_ERROR_BAD_JSON,
+                UNKNOWN,
+                "left_hand: missing field `key`",
+            ),
             (
                 &bad_key,
-                good.into(),
+                GOOD.into(),
                 CHIFF_ERROR_INVALID_KEY,
                 at,
                 "key 300",
@@ -569,7 +616,7 @@ mod tests {
             assert_eq!((got, notes, error), (code, None, place), "{request}");
             assert!(last_error().contains(says), "{}", last_error());
         }
-        let (json, request) = (c(&song), c(good));
+        let (json, request) = (c(&song), c(GOOD));
         let mut out = ptr::dangling_mut();
         // SAFETY: C strings, nulls and a local.
         unsafe {

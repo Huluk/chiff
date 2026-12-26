@@ -97,7 +97,8 @@ enum ChiffError {
   invalidAudio(32),
   invalidEmphasis(33),
   invalidTune(34),
-  invalidMidi(35);
+  invalidMidi(35),
+  invalidHand(36);
 
   final int code;
 

@@ -136,7 +136,8 @@ test("plays tracks in a rubato", () => {
 });
 
 test("writes a left hand that can be added to the track", () => {
-  const hand = arrangeLeftHand(melody, { bars: [0, 2000000], beats: 4 });
+  const key = { tonic: 0, mode: "major" };
+  const hand = arrangeLeftHand(melody, { bars: [0, 2000000], beats: 4, key });
   assert.ok(hand.length > 0);
   const both = {
     ...melody,
@@ -148,9 +149,10 @@ test("writes a left hand that can be added to the track", () => {
 
 test("writes notes for the right hand of a piano", () => {
   const piano = { ...melody, instrument: { piano: {} } };
-  const hand = { bars: [0, 2000000], beats: 4, amount: 1 };
+  const key = { tonic: 0, mode: "major" };
+  const hand = { bars: [0, 2000000], beats: 4, key, amount: 1 };
   assert.ok(arrangeRightHand(piano, hand).length > 0);
-  assert.deepEqual(arrangeRightHand(melody, hand), []);
+  assert.throws(() => arrangeRightHand(melody, hand), /right_hand: /);
 });
 
 test("reads a MIDI file into tracks", () => {

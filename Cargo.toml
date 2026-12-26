@@ -9,6 +9,7 @@ members = [
     "crates/chiff-wasm",
     "crates/chiff-check",
     "crates/chiff-tune",
+    "tuning/chords",
     "tuning/clarinet",
     "tuning/guitar",
     "tuning/harp",

@@ -88,6 +88,9 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_TUNE 34
 /* Bytes that are no MIDI file of format 0 or 1, or a broken one. */
 #define CHIFF_ERROR_INVALID_MIDI 35
+/* A hand that cannot be written for a track: on another instrument, in bars
+ * out of order, over a lower hand. */
+#define CHIFF_ERROR_INVALID_HAND 36
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -383,7 +386,8 @@ void chiff_mixer_free(ChiffMixer *mixer);
  * chiff_timeline_add_track takes it), in the bars, the figure, the key and the chords
  * left_hand gives, JSON too, and puts its notes into out: a JSON array of
  * events as a track has them, NUL-terminated UTF-8, in order of start, then
- * of pitch; [] where there is none to write. The melody is not among them.
+ * of pitch; [] without a note or a chord in the bars. The melody is not among
+ * them. Without chords they are found for the melody, in the key.
  * Pass out to chiff_arrange_free once done. On failure out, where not NULL,
  * holds NULL, and *place, where not NULL, tells where the error lies in the
  * track, its track 0; on success place holds SIZE_MAX twice.

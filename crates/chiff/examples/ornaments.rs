@@ -8,7 +8,7 @@
 //! ornaments. The melodies are in the public domain: The Irish Washerwoman,
 //! Greensleeves, and the Minuet in G by Christian Petzold.
 
-use chiff::arrange::{Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments};
+use chiff::arrange::{Bars, Figure, OrnamentStyle, guess_key, harmonize, left_hand, ornaments};
 use chiff::{
     Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
     Style, Timeline, Track, TrackNote, improvise, play_ornaments,
@@ -124,7 +124,13 @@ fn main() -> Res<()> {
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
-            let track = left_hand(track, &bars, Figure::usual(instrument), &Harmony::default());
+            let track = match instrument {
+                Instrument::Flute(_) => track,
+                _ => {
+                    let harmony = harmonize(&track, &bars, guess_key(&track, &bars)?)?;
+                    left_hand(track, &bars, Figure::usual(instrument), &harmony)?
+                }
+            };
             let style = OrnamentStyle::usual(instrument);
             // A tune for dancing on any instrument.
             let style = match melody.name {

@@ -6,16 +6,18 @@ use chiff::{Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
-use crate::request::arrange::{TuneJson, parse_fuller, parse_left_hand, parse_tune};
+use crate::request::arrange::{HandFailure, TuneJson, parse_fuller, parse_left_hand, parse_tune};
 
 /// The left hand `left_hand` describes, written under the track `track`
 /// describes: its notes as a JSON array of events, in order of start, then
-/// of pitch; empty where none can be made up. A failure to read the track
-/// is in track 0.
+/// of pitch; empty without a note or a chord in its bars. A failure to read the
+/// track or to write under it is in track 0.
 pub fn left_hand_json(track: &str, left_hand: &str) -> Result<String, Failure> {
     let left_hand =
         parse_left_hand(left_hand).map_err(|e| Failure::bad_json(format!("left_hand: {e}")))?;
-    added_json(crate::track(track)?, |track| left_hand.play_under(track))
+    added_json(crate::track(track)?, |track| {
+        left_hand.harmonize(&track)?.play_under(track)
+    })
 }
 
 /// The notes for the right hand `right_hand` describes, written under the
@@ -52,9 +54,12 @@ fn invalid_tune(error: TuneError) -> Failure {
 }
 
 /// The notes `write` adds after the events of `track`.
-fn added_json(track: Track, write: impl FnOnce(Track) -> Track) -> Result<String, Failure> {
+fn added_json(
+    track: Track,
+    write: impl FnOnce(Track) -> Result<Track, HandFailure>,
+) -> Result<String, Failure> {
     let written = track.events.len();
-    let added = write(track).events.split_off(written);
+    let added = write(track)?.events.split_off(written);
     let mut events: Vec<EventOut> = added.iter().map(EventOut::of).collect();
     events.sort_by_key(EventOut::place);
     serde_json::to_string(&events).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
@@ -164,20 +169,25 @@ mod tests {
     use super::*;
     use crate::failure::CHIFF_ERROR_BAD_JSON;
 
-    /// Tunes made up at random, with the chords the harmoniser in Tontreffer
-    /// that chiff's was ported from finds for them.
+    /// Tunes made up at random, with the chords and first bar lines the harmoniser
+    /// in Tontreffer finds for them. In bars chiff finds chords of its own.
     #[test]
-    fn finds_the_chords_and_downbeats_tontreffer_does() {
-        let mut checked = 0;
+    fn finds_the_downbeats_and_the_chords_under_chant_tontreffer_does() {
+        let (mut checked, mut chants) = (0, 0);
         for line in include_str!("../fixtures/chords.jsonl").lines() {
             let case: Value = serde_json::from_str(line).unwrap();
             let tune = case["tune"].to_string();
             let chords: Value = serde_json::from_str(&chords_json(&tune).unwrap()).unwrap();
-            assert_eq!(chords, case["chords"], "{tune}");
+            if case["tune"]["chant"].is_null() {
+                assert!(!chords.as_array().unwrap().is_empty(), "{tune}");
+            } else {
+                assert_eq!(chords, case["chords"], "{tune}");
+                chants += 1;
+            }
             assert_eq!(downbeat(&tune).unwrap(), case["downbeat"], "{tune}");
             checked += 1;
         }
-        assert_eq!(checked, 59);
+        assert_eq!((checked, chants), (59, 12));
     }
 
     #[test]

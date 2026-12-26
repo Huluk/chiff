@@ -205,9 +205,10 @@ Recordings and scores that values in chiff were fitted to.
   The hum's antiformant follows Fujimura (1962), the nasal murmur
   measured on men. The values were fitted to these recordings; the
   recordings themselves are not part of chiff.
-- Improvised left hand (`crates/chiff/src/arrange/left_hand.rs`): which chords go with a melody and
-  follow each other, counted in chiff in the songs of the OpenScore Lieder
-  Corpus, Mark Gotham, Peter Jonas and the OpenScore volunteers, CC0,
+- Chords and key found (`crates/chiff/src/arrange/chord_tables.rs`): which
+  chords go with a melody and follow each other, and which notes a key has,
+  fitted in chiff (`tuning/chords`) to songs of the OpenScore Lieder Corpus,
+  Mark Gotham, Peter Jonas and the OpenScore volunteers, CC0,
   <https://github.com/OpenScore/Lieder>.
 - Improvised right hand (`crates/chiff/src/arrange/right_hand.rs`): how many notes go under one of
   the melody, and which, fitted in chiff to the songs of the OpenScore Lieder

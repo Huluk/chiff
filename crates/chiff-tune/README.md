@@ -103,6 +103,9 @@ missing from the cache.
 Its choices (limits, adjustments by ear, fixed values, tolerances, data) are
 in `tuning/<x>/inputs.toml`, each with who set it and when.
 
+`tuning/chords/` is fitted to scores, not to recordings: it has stages of its
+own and keeps its songs beside it ([its recipe](../../tuning/chords/README.md)).
+
 ## What can be reproduced
 
 On 2026-12-25 every recipe (the voice's on 2026-12-26) was run again from the

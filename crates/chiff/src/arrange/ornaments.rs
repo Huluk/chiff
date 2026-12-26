@@ -391,7 +391,7 @@ fn draw(seed: u64, start: Micros, pitch: Pitch) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::{Figure, Harmony};
+    use crate::arrange::Figure;
     use crate::improvise::{expression, rubato};
     use crate::{
         Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Part, Piano, Session,
@@ -399,7 +399,9 @@ mod tests {
     };
 
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
-        crate::arrange::left_hand(track, bars, figure, &Harmony::default())
+        let key = crate::arrange::guess_key(&track, bars).unwrap();
+        let harmony = crate::arrange::harmonize(&track, bars, key).unwrap();
+        crate::arrange::left_hand(track, bars, figure, &harmony).unwrap()
     }
 
     /// Notes of `keys` and lengths in eighths of `eighth` µs.
