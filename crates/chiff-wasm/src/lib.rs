@@ -9,9 +9,7 @@
 //! the console, and the module has to be made anew.
 
 use chiff::{Data, Micros, Part, improvise};
-use chiff_json::failure::{
-    CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_INDEX, CHIFF_ERROR_INVALID_START, CODES,
-};
+use chiff_json::failure::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_START, CODES};
 use chiff_json::{Failure, Place};
 use js_sys::{Float32Array, JSON, Object, Reflect};
 use wasm_bindgen::prelude::*;
@@ -160,62 +158,6 @@ impl Session {
     ) -> Result<Session, JsValue> {
         let session = chiff_json::session(&text(session)?, data()).map_err(refused)?;
         Ok(Session(session))
-    }
-
-    /// Plans the tracks of one piece, an array of them.
-    pub fn plan(
-        &self,
-        #[wasm_bindgen(unchecked_param_type = "Json")] tracks: &JsValue,
-    ) -> Result<Plans, JsValue> {
-        let plans = chiff_json::tracks(&text(tracks)?)
-            .and_then(|tracks| chiff_json::plan(&self.0, &tracks))
-            .map_err(refused)?;
-        Ok(Plans(plans))
-    }
-}
-
-/// The plans of a piece, one per track.
-#[wasm_bindgen]
-pub struct Plans(Vec<chiff::Plan>);
-
-impl Plans {
-    fn track(&self, track: usize) -> Result<&chiff::Plan, JsValue> {
-        let missing = || no_index("track", track, self.0.len());
-        self.0.get(track).ok_or_else(missing)
-    }
-}
-
-fn no_index(what: &str, index: usize, count: usize) -> JsValue {
-    let says = format!("{what} {index} of {count}");
-    refused(Failure::new(CHIFF_ERROR_INVALID_INDEX, says))
-}
-
-#[wasm_bindgen]
-impl Plans {
-    /// Each track's clips and where they sound, as `chiff_plans_json` gives
-    /// them.
-    #[wasm_bindgen(js_name = toJSON, unchecked_return_type = "object[]")]
-    pub fn to_json(&self) -> Result<JsValue, JsValue> {
-        JSON::parse(&chiff_json::plans_json(&self.0).map_err(refused)?)
-    }
-
-    /// About how loud a track is, in LUFS over its loudest 400 ms;
-    /// `-Infinity` for silence.
-    pub fn loudness(&self, track: usize) -> Result<f64, JsValue> {
-        Ok(self.track(track)?.loudness())
-    }
-
-    /// The samples of one clip of a track.
-    #[wasm_bindgen(js_name = renderClip)]
-    pub fn render_clip(&self, track: usize, clip: usize) -> Result<Float32Array, JsValue> {
-        let plan = self.track(track)?;
-        let missing = || no_index("clip", clip, plan.clips().len());
-        let clip = plan.clips().get(clip).ok_or_else(missing)?;
-        let samples = chiff::Renderer::new(plan.sample_rate())
-            .and_then(|renderer| renderer.with_data(data()).render_clip(clip))
-            .map_err(chiff_refused)?
-            .samples;
-        Ok(Float32Array::from(samples.as_slice()))
     }
 }
 

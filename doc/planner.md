@@ -16,34 +16,23 @@ A harp playing C4, D4 and C4 again, each 400 ms, from 0, 0.5 and 1 s:
    events)`, the events three `Event::Note`s of
    `TrackNote::new(Pitch::Key(60), start, length)` (62 for D4), is the
    track.
-3. `session.plan(&track)` gives a `Plan` of two clips, C4 and D4, each
-   to be rendered 580 ms long (27 840 samples), and three placements:
-   clip 0 at sample 0, clip 1 at 24 000 and clip 0 again at 48 000,
-   each 19 200 samples (400 ms) at gain 1, its last 1 920 (40 ms) faded
-   out.
-4. Each clip is named by `Clip::id`: render it once with
+3. `Part::track(&session, &track)` plans it, and [the
+   timeline](timeline.md) renders and mixes it.
+
+`session.plan(&track)` gives the `Plan` by itself, for a caller that renders
+and mixes. This one has four clips, C4 and D4 held and the release of each,
+and six placements, a held note and its release for each of the three:
+
+1. Each clip is named by `Clip::id`: render it once with
    `session.renderer().render_clip(clip)`, or take a kept render of
    that id.
-5. Mix the placements by the formula of `Plan` into a buffer of
-   `plan.samples()`, 67 200 samples (1.4 s): each adds its clip's
-   samples from its `skip` on, `count` of them, times its gain, level
-   and fade. Mix each track apart, then add the tracks. [The
-   timeline](timeline.md) does this step.
+2. Mix the placements by the formula of `Plan` into a buffer of
+   `plan.samples()`: each adds its clip's samples from its `skip` on,
+   `count` of them, times its gain, level and fade. Mix each track apart,
+   then add the tracks.
 
-A flute playing D5, then C5 twice, each 500 ms, one after another from
-0, 0.5 and 1 s, is `Style::Melody` of the same events on
-`Instrument::Flute(Flute::default())`. The flute plays a melody as its
-runs: the first note with its own attack, the two that follow closely
-tongued, quicker, each the start of a note alone, so the repeated C5 is
-again one clip placed twice. Two clips: D5 of its own attack,
-rendered 580 ms and 70 ms of the flute's breath after it, 31 200
-samples; the start alone of C5, tongued at 0.45 of the flute's attack,
-550 ms, 26 400 samples, its id ending in `-t3fdccccccccccccd-start-s0`.
-Three placements, at samples 0, 24 000 and 48 000, each 24 000 samples
-(500 ms) at gain 1, its last 2 400 (50 ms) faded out.
-
-The rustdoc of `Session` holds both examples as code, run by
-`cargo test`.
+The rustdoc of `Session` holds this example and a melody of the flute as
+code, with the samples each clip is placed on, run by `cargo test`.
 
 Level 2 of chiff, first stage: a `Session` plans a piece's `Track`s into
 `Plan`s. A plan lists the level-1 sounds it needs (its clips) and
@@ -57,8 +46,8 @@ nothing in chiff renders or mixes a whole piece ahead.
 A `Session` holds the sample rate (checked when it is made), A4 (440 Hz
 by default; 220 to 880 Hz, which holds historical pitches, checked
 when planned) and the tuning, a `Tuning::Table` of
-a `TuningTable`; `Session::sample_rate`, `Session::a4_hz` and
-`Session::current_tuning` read them. The tables:
+a `TuningTable`; `Session::sample_rate` and `Session::a4_hz` read
+the first two. The tables:
 
 - `TuningTable::equal()`: equal temperament;
 - `TuningTable::twelve(offsets)`: twelve offsets in cents from equal
@@ -73,8 +62,8 @@ a `TuningTable`; `Session::sample_rate`, `Session::a4_hz` and
 `Session::plan_all` plans the tracks of one piece together, on one time
 axis from 0, one plan per track; `Session::plan` plans one track alone.
 A key's Hz is found inside planning only, the same in every track;
-`Pitch::Exact` is a key and cents off equal temperament, never
-retuned.
+`Pitch::Exact` is a key and cents off equal temperament, whatever
+the tuning.
 
 ## Tracks and styles
 

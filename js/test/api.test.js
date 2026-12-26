@@ -64,37 +64,30 @@ test("says what it refuses, and where", () => {
   refuses(() => render(undefined, 48000), { code: "bad_json" });
   const session = new Session({ sample_rate: RATE });
   const wrong = { ...melody, events: [note(72, 0), note(300, 500000)] };
-  refuses(() => session.plan([melody, wrong]), {
+  const timeline = new Timeline(RATE);
+  refuses(() => timeline.addTrack(session, wrong), {
     code: "invalid_key",
-    track: 1,
+    track: 0,
     event: 1,
   });
   const late = { ...melody, events: [note(72, -5)] };
-  refuses(() => session.plan([melody, late]), {
+  refuses(() => timeline.addTrack(session, late), {
     code: "invalid_start",
-    track: 1,
+    track: 0,
     event: 0,
   });
-  const plans = session.plan([melody]);
-  refuses(() => plans.renderClip(1, 0), { code: "invalid_index" });
-  refuses(() => plans.renderClip(0, 99), { code: "invalid_index" });
-  const timeline = new Timeline(RATE);
   refuses(() => timeline.addTrack(session, melody, NaN), {
     code: "invalid_start",
   });
 });
 
-test("plans the piece of the C interface's tests and renders its clips", () => {
+test("plays the piece of the C interface's tests", () => {
   const piece = JSON.parse(file("../../crates/chiff-c/fixtures/piece.json"));
-  const plans = new Session(piece.session).plan(piece.tracks);
-  const json = plans.toJSON();
-  assert.equal(json.length, piece.tracks.length);
-  json.forEach(({ clips, loudness }, track) => {
-    assert.equal(plans.loudness(track), loudness ?? -Infinity);
-    clips.forEach(({ samples }, clip) =>
-      assert.equal(plans.renderClip(track, clip).length, samples),
-    );
-  });
+  const session = new Session(piece.session);
+  const timeline = new Timeline(piece.session.sample_rate);
+  for (const track of piece.tracks) timeline.addTrack(session, track);
+  assert.ok(Number.isFinite(timeline.estimate()));
+  assert.ok(rendered(timeline).some((sample) => Math.abs(sample) > 0.05));
 });
 
 test("mixes a timeline the same from any start", () => {
@@ -145,7 +138,7 @@ test("writes a left hand that can be added to the track", () => {
     style: { harmony: { lead: "highest" } },
     events: [...melody.events, ...hand],
   };
-  new Session({ sample_rate: RATE }).plan([both]);
+  new Timeline(RATE).addTrack(new Session({ sample_rate: RATE }), both);
 });
 
 test("plays the organ only where it is built in", () => {

@@ -511,43 +511,39 @@ A melody of two bars in 4/4 at 120 beats a minute, for the piano:
  "expression": "improvised"}
 ```
 
-`chiff_plan` returns the plan of both hands; [the score](#the-score) returns the
-notes made up instead. The plan is used like any other: render its clips, then mix them,
-here with [the timeline](#the-timeline). `json` is the track above:
+Added to [the timeline](#the-timeline) it plays with both hands; [the
+score](#the-score) returns the notes made up instead. `json` is the track above:
 
 ```c
 ChiffSession *session;
-ChiffPlans *plans;
+ChiffTimeline *timeline;
 ChiffErrorPlace place;
 
 if (chiff_session_new("{\"sample_rate\": 48000}", NULL, &session) != CHIFF_OK
-    || chiff_plan(session, json, &plans, &place) != CHIFF_OK) {
+    || chiff_timeline_new(48000, false, &timeline) != CHIFF_OK
+    || chiff_timeline_add_track(timeline, session, json, NULL, 0, 0.0, &place)
+           != CHIFF_OK) {
     char message[256];
     chiff_last_error(message, sizeof message); /* place.event: which event */
     return fail(message);
 }
 
-/* Read chiff_plans_json(plans) with your JSON parser: count is the number of
- * "clips" of plan 0. */
-for (size_t i = 0; i < count; i++)
-    chiff_render_clip_audio(plans, 0, i, &clips[i]);
+bool rendered = true;
+while (rendered) /* or on a thread of yours, while it plays */
+    chiff_timeline_render_next(timeline, 0, &rendered);
 
-ChiffTimeline *timeline;
 ChiffMixer *mixer;
-chiff_timeline_new(48000, false, &timeline);
-chiff_timeline_add_plan(timeline, plans, 0, clips, count, 0, 0.0);
 chiff_mixer_new(timeline, &mixer);
 chiff_mixer_fill(mixer, out, frames); /* mono, from the start on */
 ```
 
-The calls in the middle return an error code too, left out here. Afterwards free
-the mixer, the timeline, the clips, the plans and the session, each once.
+The calls at the end return an error code too, left out here. Afterwards free
+the mixer, the timeline and the session, each once.
 
-For a left hand with a sound of its own, such as other stops of an organ, plan
-two tracks with `chiff_plan_all`: the melody without `left_hand`, and the same
-melody again with the other `instrument` and `"alone": true` in `improvised`.
-Its notes then sound without the melody, and each plan is added to the timeline
-as above, with its index as the track.
+For a left hand with a sound of its own, such as other stops of an organ, add
+two tracks: the melody without `left_hand`, and the same melody again with the
+other `instrument` and `"alone": true` in `improvised`. Its notes then sound
+without the melody.
 
 ## Rubato
 

@@ -193,12 +193,6 @@ impl Session {
         Session { data, ..self }
     }
 
-    /// The tuning for tracks planned from now on; plans made before keep
-    /// theirs.
-    pub fn retune(&mut self, tuning: Tuning) {
-        self.tuning = tuning;
-    }
-
     /// 8 000 to 192 000 Hz.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
@@ -207,11 +201,6 @@ impl Session {
     /// A4 in Hz, as given: checked when planned ([`Error::InvalidA4`]).
     pub fn a4_hz(&self) -> f64 {
         self.a4_hz
-    }
-
-    /// How keys get their Hz now; equal temperament by default.
-    pub fn current_tuning(&self) -> &Tuning {
-        &self.tuning
     }
 
     /// The tracks of one piece, checked and planned together on one time

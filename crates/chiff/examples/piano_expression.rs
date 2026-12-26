@@ -3,13 +3,9 @@
 //!
 //! cargo run --release -p chiff --example piano_expression -- DIR
 //!
-//! Writes PIECE-VERSION.wav (48 kHz, 32-bit float, mono) into DIR and
-//! prints how many clips each version holds. The notes are written
-//! here from music in the public domain: Beethoven's Ode to Joy and Für
+//! Writes PIECE-VERSION.wav (48 kHz, 32-bit float, mono) into DIR. The
+//! notes are written here from music in the public domain: Beethoven's Ode to Joy and Für
 //! Elise, Mozart's sonata K. 545 and Greensleeves.
-
-use std::collections::HashMap;
-use std::sync::Arc;
 
 use chiff::{
     Event, Hand, Instrument, Lead, Micros, NoteEnd, Part, Piano, Pitch, Session, Style, Timeline,
@@ -189,8 +185,8 @@ fn main() -> Res<()> {
         .nth(1)
         .ok_or("usage: piano_expression DIR")?;
     let session = Session::new(RATE)?;
-    let mut renderer = session.renderer();
-    let mut kept: HashMap<_, Arc<[f32]>> = HashMap::new();
+    // Each version takes the sounds it has in common with the one before.
+    let mut timeline = Timeline::new(RATE)?;
     for piece in pieces() {
         for (version, expression, rubato) in [
             ("0-plain", 0.0, 0.0),
@@ -207,18 +203,9 @@ fn main() -> Res<()> {
                 .gain_db(-14.0);
             let rubato = improvise::rubato(&track, rubato);
             let track = rubato.apply(improvise::expression(track, expression));
-            let plan = session.plan(&track)?;
-            for clip in plan.clips() {
-                let long_enough = |samples: &Arc<[f32]>| samples.len() >= clip.samples();
-                if !kept.get(clip.id()).is_some_and(long_enough) {
-                    let samples = renderer.render_clip(clip)?.samples;
-                    kept.insert(clip.id().clone(), samples.into());
-                }
-            }
-            let held = plan.clips().iter().filter(|c| c.keep()).count();
-            println!("{} {version}: {held} held clips", piece.name);
-            let mut timeline = Timeline::new(RATE)?;
-            timeline.add(Part::plan(plan, |clip| kept.get(clip.id()).cloned())?)?;
+            timeline = Timeline::sharing(&timeline);
+            timeline.add(Part::track(&session, &track)?)?;
+            while timeline.render_next(0)? {}
             let mut mixer = timeline.mixer();
             let mut out = vec![0.0f32; timeline.samples() as usize];
             mixer.fill(&mut out);

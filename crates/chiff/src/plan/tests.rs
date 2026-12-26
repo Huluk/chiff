@@ -665,8 +665,9 @@ fn gives_the_placements_of_a_stretch() {
 fn tunes_by_the_session() {
     let mut offsets = [0.0; 12];
     offsets[9] = 10.0;
-    let mut session = session().a4(415.0);
-    session.retune(Tuning::Table(TuningTable::twelve(offsets)));
+    let session = session()
+        .a4(415.0)
+        .tuning(Tuning::Table(TuningTable::twelve(offsets)));
     let hz = |session: &Session, pitch| match session
         .plan(&Track::new(
             piano(),
