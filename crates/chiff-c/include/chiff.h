@@ -19,7 +19,7 @@ extern "C" {
  * of failure. The numbers are fixed from the first release: a value keeps
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
  * (the voice is still being tuned), 21, the key's, 22 to 32, level 2's
- * (sessions, tracks, plans and timelines), and 33, the emphasis's; their
+ * (sessions, tracks and timelines), and 33, the emphasis's; their
  * numbers are reserved, but what they refuse may change in any release.
  */
 #define CHIFF_OK 0
@@ -65,9 +65,9 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_A4 22
 /* A session's tuning: a Scala text not read, an offset not finite. */
 #define CHIFF_ERROR_INVALID_TUNING 23
-/* The start of an event, or of a plan or audio on a timeline, before 0. */
+/* The start of an event, or of a track or audio on a timeline, before 0. */
 #define CHIFF_ERROR_INVALID_START 24
-/* The gain_db of an event or a track, or of a plan or audio on a
+/* The gain_db of an event or a track, or of a track or audio on a
  * timeline, not finite or above 48 dB. */
 #define CHIFF_ERROR_INVALID_GAIN 25
 /* An event's weight not in 0 to 1. */
@@ -75,14 +75,10 @@ extern "C" {
 /* An event the track's style does not take: a chord or an overlap in a
  * melody, a second event of a single. */
 #define CHIFF_ERROR_INVALID_EVENT 27
-/* A track or a clip past the plans' count. */
-#define CHIFF_ERROR_INVALID_INDEX 28
-/* A buffer not of the clip's samples. */
-#define CHIFF_ERROR_INVALID_BUFFER 29
+/* 28, 29 and 31 are not used: they stood for errors of plans, now gone. */
+
 /* A harmony's tempo_factor not finite, or not above 0. */
 #define CHIFF_ERROR_INVALID_TEMPO_FACTOR 30
-/* Clips not one per clip of the plan, or one NULL or too short. */
-#define CHIFF_ERROR_INVALID_CLIP 31
 /* Audio with a sample that is NaN or an infinity. */
 #define CHIFF_ERROR_INVALID_AUDIO 32
 /* The emphasis of a note not in -1 to 1, or a chord's not one per note. */
@@ -155,21 +151,16 @@ const ChiffData *chiff_organ_data(void);
 void chiff_free(ChiffSamples *samples);
 
 /*
- * Level 2 (doc/c-interface.md, "Sessions and plans"): tracks planned
- * under a session into plans, their clips rendered from the plans and
- * mixed by the caller (doc/planner.md). Every function below but the
- * frees and chiff_plans_json sets the calling thread's last error.
- * Sessions and plans are immutable: any call on them may run on any
- * thread at once, but a free must not race a call on the same handle.
+ * Sessions (doc/c-interface.md, "Sessions and tracks"): what the tracks of a
+ * timeline are planned under. A session is immutable: any calls with it may
+ * run on any threads at once, but a free must not race one.
  */
 
 /* A session: sample rate, A4, tuning and data, for planning. */
 typedef struct ChiffSession ChiffSession;
 
-/* The plans of one planning call, one per track. */
-typedef struct ChiffPlans ChiffPlans;
-
-/* Where a planning error lies; SIZE_MAX where not known. */
+/* Where an error in a track lies: the track, 0 for the one of a call, and
+ * its event; SIZE_MAX where not known. */
 typedef struct ChiffErrorPlace {
     size_t track;
     size_t event;
@@ -183,55 +174,14 @@ typedef struct ChiffErrorPlace {
 int chiff_session_new(const char *json, const ChiffData *data,
                       ChiffSession **out);
 
-/* Frees a session; nothing for NULL. Plans made under it stay. */
+/* Frees a session; nothing for NULL. Tracks added under it stay. */
 void chiff_session_free(ChiffSession *session);
 
 /*
- * Plans the track json describes under session into out: plans of that
- * one track, as chiff_plan_all plans a piece of it alone (an error's
- * track is 0). Pass out to chiff_plans_free once done. On failure out,
- * where not NULL, holds NULL, and place, where not NULL, the error's
- * track and event; on success place holds SIZE_MAX twice.
- */
-int chiff_plan(const ChiffSession *session, const char *json,
-               ChiffPlans **out, ChiffErrorPlace *place);
-
-/* As chiff_plan, for json a JSON array of the tracks of one piece, one
- * plan per track in their order. */
-int chiff_plan_all(const ChiffSession *session, const char *json,
-                   ChiffPlans **out, ChiffErrorPlace *place);
-
-/*
- * The plans as a JSON array, one per track, NUL-terminated UTF-8, owned
- * by plans until they are freed; NULL for NULL. Leaves the last error
- * as it is.
- */
-const char *chiff_plans_json(const ChiffPlans *plans);
-
-/*
- * Estimates into out how loud track track of plans is, in LUFS over its
- * loudest 400 ms, from its plan alone, about 1 dB off for a single line and
- * 2 dB for chords; negative infinity where nothing sounds. The plans' JSON
- * has it as loudness. On failure out is as it was.
- */
-int chiff_plan_loudness(const ChiffPlans *plans, size_t track, double *out);
-
-/*
- * Renders clip clip of track track of plans into buf, len floats the
- * caller owns, len exactly the clip's samples (buf may be NULL for 0).
- * chiff_render_clip_audio, below, renders it for a timeline.
- */
-int chiff_render_clip(const ChiffPlans *plans, size_t track, size_t clip,
-                      float *buf, size_t len);
-
-/* Frees plans; nothing for NULL. */
-void chiff_plans_free(ChiffPlans *plans);
-
-/*
- * The timeline (doc/c-interface.md, "The timeline"): tracks, plans and
- * finished audio on one time axis, mixed block by block: mono, full scale
- * at 1, held to 0.89 (-1 dBFS) unless unlimited. What a handle was made of
- * or given may be freed before it, in any order.
+ * The timeline (doc/c-interface.md, "The timeline"): tracks and finished
+ * audio on one time axis, mixed block by block: mono, full scale at 1, held
+ * to 0.89 (-1 dBFS) unless unlimited. What a handle was made of or given may
+ * be freed before it, in any order.
  *
  * Tracks are rendered by chiff_timeline_render_next, on threads of the
  * caller's; the piece can be played meanwhile, from what is ready on.
@@ -243,11 +193,11 @@ void chiff_plans_free(ChiffPlans *plans);
  * it as it is.
  */
 
-/* Mono samples at their rate, held once and shared by all they sound in:
- * a plan's rendered clips, or any finished audio. */
+/* Finished audio: mono samples at their rate, held once and shared by all
+ * they sound in. */
 typedef struct ChiffAudio ChiffAudio;
 
-/* A piece: tracks, plans and audio, each at its start and gain. */
+/* A piece: tracks and audio, each at its start and gain. */
 typedef struct ChiffTimeline ChiffTimeline;
 
 /* A play head on a piece. */
@@ -258,8 +208,8 @@ typedef struct ChiffRubato ChiffRubato;
 
 /*
  * Makes a rubato into out from the notes of the track json describes (as
- * chiff_plan takes it), the one with the melody, played as style says
- * (JSON, doc/c-interface.md, "Rubato"; {"strength": 0.5} will do). Give it
+ * chiff_timeline_add_track takes it), the one with the melody, played as
+ * style says (JSON, doc/c-interface.md, "Rubato"; {"strength": 0.5} will do). Give it
  * to every track that shares its beat (chiff_timeline_add_track). A track
  * of no melody makes one that leaves every time as it is. Pass it to
  * chiff_rubato_free once done. On failure out, where not NULL, holds NULL,
@@ -284,15 +234,6 @@ void chiff_rubato_free(ChiffRubato *rubato);
 int chiff_audio_new(const float *samples, size_t len, uint32_t sample_rate,
                     ChiffAudio **out);
 
-/*
- * Renders clip clip of track track of plans into out, at the plan's rate:
- * the samples chiff_render_clip gives, held by chiff. Pass out to
- * chiff_audio_free once done; plans may be freed before. On failure out,
- * where not NULL, holds NULL.
- */
-int chiff_render_clip_audio(const ChiffPlans *plans, size_t track,
-                            size_t clip, ChiffAudio **out);
-
 /* Frees audio; nothing for NULL. What it was added to keeps it. */
 void chiff_audio_free(ChiffAudio *audio);
 
@@ -315,7 +256,8 @@ int chiff_timeline_new(uint32_t sample_rate, bool unlimited,
 int chiff_timeline_sharing(const ChiffTimeline *other, ChiffTimeline **out);
 
 /*
- * Adds the track json describes (as chiff_plan takes it), its 0 at at
+ * Adds the track json describes (NUL-terminated UTF-8,
+ * doc/c-interface.md, "Sessions and tracks"), its 0 at at
  * (microseconds, not below 0), louder by gain_db (at most 48), played in
  * rubato where not NULL. It is planned under session, at the timeline's
  * rate, and not rendered yet. On failure the timeline is as it was, and
@@ -362,19 +304,9 @@ double chiff_timeline_estimate(const ChiffTimeline *timeline);
 bool chiff_timeline_measure(const ChiffTimeline *timeline, double *loudest,
                             double *peak);
 
-/*
- * Adds track track of plans, its 0 at at (microseconds, not below 0),
- * louder by gain_db (at most 48). clips holds count audios (may be NULL
- * for 0), one for each of the track's clips in their order, each at the
- * plan's rate and at least as long as its clip. On failure the timeline
- * is as it was.
- */
-int chiff_timeline_add_plan(ChiffTimeline *timeline, const ChiffPlans *plans,
-                            size_t track, ChiffAudio *const *clips,
-                            size_t count, int64_t at, double gain_db);
-
-/* Adds audio, whole, from at on, louder by gain_db, as
- * chiff_timeline_add_plan. */
+/* Adds audio, at the timeline's rate, whole, from at (microseconds, not
+ * below 0) on, louder by gain_db (at most 48). On failure the timeline is as
+ * it was. */
 int chiff_timeline_add_audio(ChiffTimeline *timeline, const ChiffAudio *audio,
                              int64_t at, double gain_db);
 
@@ -437,12 +369,12 @@ void chiff_mixer_free(ChiffMixer *mixer);
 
 /*
  * The score (doc/c-interface.md, "The score"): notes written for a track, to
- * add to one. They need nothing of the above: no session, plan or sound.
+ * add to one. They need nothing of the above: no session or sound.
  */
 
 /*
  * Writes a left hand under the melody of the track json describes (as
- * chiff_plan takes it), in the bars, the figure, the key and the chords
+ * chiff_timeline_add_track takes it), in the bars, the figure, the key and the chords
  * left_hand gives, JSON too, and puts its notes into out: a JSON array of
  * events as a track has them, NUL-terminated UTF-8, in order of start, then
  * of pitch; [] where there is none to write. The melody is not among them.

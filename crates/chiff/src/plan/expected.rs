@@ -3,10 +3,11 @@
 
 use crate::fixtures::{double, fields, int, near};
 use crate::plan::rules::as_timed;
+use crate::plan::{Clip, Placement, Plan, Skip};
 use crate::{
     Clarinet, ClarinetSound, Direction, Event, Flute, Guitar, GuitarAttack, GuitarKind, Hand, Harp,
-    Harpsichord, Instrument, Lead, Micros, NoteEnd, Onset, Piano, Pitch, PlainTone, Plan, Session,
-    Skip, Sound, Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
+    Harpsichord, Instrument, Lead, Micros, NoteEnd, Onset, Piano, Pitch, PlainTone, Session, Sound,
+    Style, Track, TrackChord, TrackNote, Tuning, TuningTable,
 };
 
 const PLANNER: &str = include_str!("../../fixtures/planner.txt");
@@ -264,7 +265,7 @@ fn layer(hz: f64, share: f64) -> (u64, u64) {
 
 /// The layer of the `kind` lines of `body` that `clip` is, by its Hz as
 /// [`near`] and its attack share, if any.
-fn layer_in(body: &[Vec<&str>], kind: &str, clip: &crate::Clip) -> Option<(u64, u64)> {
+fn layer_in(body: &[Vec<&str>], kind: &str, clip: &Clip) -> Option<(u64, u64)> {
     let (hz, share) = clip_layer(clip);
     body.iter()
         .filter(|l| l[0] == kind)
@@ -272,7 +273,7 @@ fn layer_in(body: &[Vec<&str>], kind: &str, clip: &crate::Clip) -> Option<(u64, 
         .find(|want| want.1 == share && near(f64::from_bits(hz), f64::from_bits(want.0)))
 }
 
-fn clip_layer(clip: &crate::Clip) -> (u64, u64) {
+fn clip_layer(clip: &Clip) -> (u64, u64) {
     match clip.sound() {
         Sound::Note(note) => match note.onset {
             Onset::Natural => layer(note.hz, 1.0),
@@ -321,7 +322,7 @@ impl Placed {
 /// one layer of its start crossfaded into its own attack's, chiff's clip of
 /// the start going on as that of its own attack; a slurred note's entry
 /// resolved on the clip as read.
-fn assert_placed(name: &str, plan: &Plan, head: &[&str], got: &crate::Placement, want: &Placed) {
+fn assert_placed(name: &str, plan: &Plan, head: &[&str], got: &Placement, want: &Placed) {
     if let Some(on) = got.goes_on {
         let start = plan.clips()[got.clip].samples() as i64;
         let (from, over) = (int(head[5]), int(head[6]));

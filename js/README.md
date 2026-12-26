@@ -33,7 +33,7 @@ button.onclick = async () => {
 ```
 
 - A track is the JSON of the C interface, as an object
-  ([sessions and tracks](../doc/c-interface.md#sessions-and-plans)): times
+  ([sessions and tracks](../doc/c-interface.md#sessions-and-tracks)): times
   in µs, an improvised `right_hand`, `left_hand`, `expression` and `ornaments`
   included.
 - `session` sets A4 and the tuning, `rubato` one timing for all tracks, taken

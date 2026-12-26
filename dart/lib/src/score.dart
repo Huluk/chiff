@@ -4,11 +4,11 @@ import 'dart:ffi';
 import 'package:ffi/ffi.dart';
 
 import 'bindings.dart';
-import 'plan.dart';
 import 'render.dart';
+import 'session.dart';
 
 /// The notes of a left hand written under the melody of [track], JSON as
-/// [ChiffSession.plan] takes it: events to add to a track, each a map
+/// [ChiffTimeline.addTrack] takes it: events to add to a track, each a map
 /// `{'note': ...}`, in order of start, then of pitch. The melody is not among
 /// them. Empty where there is none to write, as on a flute.
 ///

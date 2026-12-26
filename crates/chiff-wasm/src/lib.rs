@@ -260,8 +260,7 @@ impl Timeline {
         at: Option<f64>,
         gain_db: Option<f64>,
     ) -> Result<(), JsValue> {
-        let part = Part::track(&session.0, track)
-            .map_err(|e| refused(Failure::planning(&e).in_track(0)))?;
+        let part = Part::track(&session.0, track).map_err(|e| refused(Failure::planning(&e)))?;
         self.add(part, at, gain_db)
     }
 

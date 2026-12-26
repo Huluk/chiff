@@ -2,21 +2,8 @@
 /// this package's build hook.
 library;
 
-export 'src/plan.dart'
-    show
-        ChiffSession,
-        Glide,
-        GoesOn,
-        Placement,
-        PlanClip,
-        Plans,
-        Skip,
-        SkipAt,
-        SkipRisingFrom,
-        TrackFade,
-        TrackPlan,
-        mixSpan;
 export 'src/render.dart' show ChiffError, ChiffException, Rendered, render;
 export 'src/rubato.dart' show ChiffRubato;
 export 'src/score.dart' show scoreLeftHand, scoreRightHand;
+export 'src/session.dart' show ChiffSession;
 export 'src/timeline.dart' show ChiffAudio, ChiffMixer, ChiffTimeline, Loudness;

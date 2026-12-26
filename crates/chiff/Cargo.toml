@@ -12,7 +12,7 @@ categories = ["multimedia::audio"]
 [features]
 # Unstable and outside semver: hooks for the tuning recipes (crates/chiff-tune).
 tuning = []
-# Unstable and outside semver: the mix formula of Plan, for chiff-c's tests.
+# Unstable and outside semver: how a track is planned, for the other crates' tests.
 testing = []
 
 [dev-dependencies]

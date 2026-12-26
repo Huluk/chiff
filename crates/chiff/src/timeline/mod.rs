@@ -179,11 +179,9 @@ impl Timeline {
     pub fn sharing(other: &Timeline) -> Timeline {
         let mut sounds: HashMap<ClipId, Vec<Shared>> = HashMap::new();
         for sound in other.parts.iter().flat_map(|part| part.source.sounds()) {
-            if let Some(clip) = sound.0.clip() {
-                let known = sounds.entry(clip.id().clone()).or_default();
-                if !known.iter().any(|known| known.is(sound)) {
-                    known.push(sound.clone());
-                }
+            let known = sounds.entry(sound.0.id().clone()).or_default();
+            if !known.iter().any(|known| known.is(sound)) {
+                known.push(sound.clone());
             }
         }
         Timeline {
@@ -236,17 +234,9 @@ impl Timeline {
 
     /// Puts sounds it has in place of those of `planned` they serve for.
     fn share(&mut self, planned: &mut Arc<Planned>) {
-        let to_render = |sound: &Shared| sound.0.clip().is_some();
-        if !planned.sounds.iter().any(to_render) {
-            return;
-        }
         let mut sounds = planned.sounds.clone();
         for sound in &mut sounds {
-            let Some(clip) = sound.0.clip() else {
-                continue;
-            };
-            let id = clip.id().clone();
-            let known = self.sounds.entry(id.clone()).or_default();
+            let known = self.sounds.entry(sound.0.id().clone()).or_default();
             if let Some(serves) = known.iter().find(|known| known.0.serves(&sound.0)) {
                 *sound = serves.clone();
                 continue;
@@ -351,8 +341,7 @@ impl Timeline {
         sample_at(time, self.sample_rate)
     }
 
-    /// Samples from 0 to the end of the part that ends last
-    /// ([`crate::Plan::samples`] for a plan).
+    /// Samples from 0 to the end of the part that ends last.
     pub fn samples(&self) -> u64 {
         self.parts.iter().map(Placed::end).max().unwrap_or(0)
     }

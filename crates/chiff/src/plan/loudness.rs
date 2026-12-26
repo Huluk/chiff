@@ -123,13 +123,6 @@ fn shape_of(instrument: &Instrument, hz: f64) -> Shape {
     Shape::Falls((a + (b - a) * (x - i as f64)).exp())
 }
 
-/// See [`Plan::loudness`].
-pub(super) fn of(plan: &Plan) -> f64 {
-    let mut estimate = Estimate::new(plan.sample_rate(), plan.samples());
-    estimate.add(plan, 0, 1.0);
-    estimate.read()
-}
-
 /// How loud plans and finished audio are together: their energies summed in
 /// steps of 100 ms, as if no two notes had a partial in common, but for the
 /// same sound started twice at once, whose samples add.
@@ -264,6 +257,12 @@ mod tests {
         TrackNote,
     };
 
+    fn estimated(session: &Session, track: &Track) -> f64 {
+        let mut timeline = Timeline::new(session.sample_rate()).unwrap();
+        timeline.add(Part::track(session, track).unwrap()).unwrap();
+        timeline.estimate()
+    }
+
     fn measured(session: &Session, track: &Track) -> f64 {
         let mut timeline = Timeline::new(session.sample_rate()).unwrap().unlimited();
         timeline.add(Part::track(session, track).unwrap()).unwrap();
@@ -302,12 +301,9 @@ mod tests {
                 (Style::Harmony(Lead::Highest), &chords, 2.0),
             ] {
                 let track = Track::new(instrument.clone(), style, events.clone());
-                let (got, want) = (
-                    session.plan(&track).unwrap().loudness(),
-                    measured(&session, &track),
-                );
+                let (got, want) = (estimated(&session, &track), measured(&session, &track));
                 assert!((got - want).abs() < within, "{kind:?}: {got} for {want}");
-                let louder = session.plan(&track.gain_db(-7.0)).unwrap().loudness();
+                let louder = estimated(&session, &track.gain_db(-7.0));
                 assert!((louder - got + 7.0).abs() < 1e-9);
             }
         }
@@ -318,7 +314,7 @@ mod tests {
             for strength in [Strength::Plain, Strength::Accented] {
                 let hit = TrackHit::new(Micros(0)).strength(strength);
                 let track = Track::new(instrument.clone(), Style::Hits, vec![Event::Hit(hit)]);
-                let got = session.plan(&track).unwrap().loudness();
+                let got = estimated(&session, &track);
                 assert!((got - measured(&session, &track)).abs() < 1.0);
             }
         }
@@ -334,7 +330,7 @@ mod tests {
             };
             let notes = vec![note(60, 0), note(64, 400_000), note(60, 2_000_000)];
             let track = Track::new(Instrument::Harp(Harp::default()), Style::Melody, notes);
-            session.plan(&track).unwrap().loudness()
+            estimated(&session, &track)
         };
         // Microseconds since 1970: no memory is taken for the time before.
         assert_eq!(loudness(1_766_000_000_000_000), loudness(0));
@@ -386,6 +382,6 @@ mod tests {
     fn is_infinitely_low_where_nothing_sounds() {
         let session = Session::new(48_000).unwrap();
         let track = Track::new(Instrument::Harp(Harp::default()), Style::Melody, vec![]);
-        assert_eq!(session.plan(&track).unwrap().loudness(), f64::NEG_INFINITY);
+        assert_eq!(estimated(&session, &track), f64::NEG_INFINITY);
     }
 }

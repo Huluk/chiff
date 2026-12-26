@@ -1,4 +1,4 @@
-//! The mix formula of [`Plan`](crate::Plan), checked against Tontreffer's
+//! The mix formula of [`Plan`](crate::plan::Plan), checked against Tontreffer's
 //! mixer; nothing here but [`span`] allocates.
 
 use crate::plan::{GoesOn, Placement, TrackFade};
@@ -105,9 +105,9 @@ pub(crate) fn fade_out(fade: TrackFade, from: u64, out: &mut [f32]) {
 }
 
 /// Samples `from..to` of the mix of `placements` of `clips`, faded by
-/// `fade`, by the formula of [`Plan`](crate::Plan).
-#[cfg(any(test, feature = "testing"))]
-pub fn span(
+/// `fade`, by the formula of [`Plan`](crate::plan::Plan).
+#[cfg(test)]
+pub(crate) fn span(
     placements: &[Placement],
     fade: Option<TrackFade>,
     clips: &[&[f32]],
@@ -145,7 +145,8 @@ pub(super) fn level_at(p: &Placement, j: usize) -> f64 {
 mod tests {
     use super::*;
     use crate::fixtures::{double, fields, int, sound_miss};
-    use crate::plan::{Glide, Plan, Skip};
+    use crate::plan::placement::Glide;
+    use crate::plan::{Plan, Skip};
 
     const MIX: &str = include_str!("../../fixtures/mix.txt");
 

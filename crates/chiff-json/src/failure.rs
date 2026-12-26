@@ -70,14 +70,9 @@ codes! {
     /// An event the track's style does not take: a chord or an overlap in
     /// a melody, a second event of a single.
     CHIFF_ERROR_INVALID_EVENT = 27,
-    /// A track or a clip past the plans' count.
-    CHIFF_ERROR_INVALID_INDEX = 28,
-    /// A buffer not of the clip's samples.
-    CHIFF_ERROR_INVALID_BUFFER = 29,
+    // 28, 29 and 31 stood for errors of plans, which are gone.
     /// A harmony's `tempo_factor` not finite, or not above 0.
     CHIFF_ERROR_INVALID_TEMPO_FACTOR = 30,
-    /// Clips not one per clip of the plan, or one null or too short.
-    CHIFF_ERROR_INVALID_CLIP = 31,
     /// Audio with a sample that is NaN or an infinity.
     CHIFF_ERROR_INVALID_AUDIO = 32,
     /// An `emphasis` not in -1..=1, or a chord's not one per note.
@@ -120,18 +115,18 @@ impl Failure {
         }
     }
 
-    /// `error` as a failure of planning, with the track and event it names.
+    /// `error` as a failure to plan a track, with the event it names.
     pub fn planning(error: &Error) -> Failure {
-        Failure {
-            place: place_of(error),
-            ..Failure::from(error)
-        }
+        Failure::from(error).in_track(event_of(error))
     }
 
-    /// The failure in track `track` of a piece.
-    pub fn in_track(mut self, track: usize) -> Failure {
-        self.place.track = Some(track);
-        self
+    /// The failure at `event` of the one track of a call.
+    pub(crate) fn in_track(self, event: Option<usize>) -> Failure {
+        let track = Some(0);
+        Failure {
+            place: Place { track, event },
+            ..self
+        }
     }
 
     pub(crate) fn bad_json(error: impl fmt::Display) -> Failure {
@@ -171,22 +166,9 @@ impl From<ReadError> for Failure {
     }
 }
 
-/// The error `InTrack` wraps, or `error` itself.
-fn inner(error: &Error) -> &Error {
+/// The event `error` names by its `at`.
+fn event_of(error: &Error) -> Option<usize> {
     match error {
-        Error::InTrack { error, .. } => inner(error),
-        error => error,
-    }
-}
-
-/// Where `error` of planning lies: `InTrack`'s track, the event its `at`
-/// names.
-fn place_of(error: &Error) -> Place {
-    let track = match error {
-        Error::InTrack { track, .. } => Some(*track),
-        _ => None,
-    };
-    let event = match inner(error) {
         Error::InvalidPitch { at, .. }
         | Error::InvalidLength { at, .. }
         | Error::InvalidOnset { at, .. }
@@ -199,13 +181,11 @@ fn place_of(error: &Error) -> Place {
         | Error::InvalidWeight { at, .. }
         | Error::InvalidEvent { at } => Some(*at),
         _ => None,
-    };
-    Place { track, event }
+    }
 }
 
-/// The code of `error`; `InTrack` has that of the error in it.
 fn code_of(error: &Error) -> i32 {
-    match inner(error) {
+    match error {
         Error::InvalidSampleRate(_) => CHIFF_ERROR_INVALID_SAMPLE_RATE,
         Error::InvalidPitch { .. } => CHIFF_ERROR_INVALID_PITCH,
         Error::InvalidLength { .. } => CHIFF_ERROR_INVALID_LENGTH,
@@ -228,7 +208,6 @@ fn code_of(error: &Error) -> i32 {
         Error::InvalidWeight { .. } => CHIFF_ERROR_INVALID_WEIGHT,
         Error::InvalidEvent { .. } => CHIFF_ERROR_INVALID_EVENT,
         Error::InvalidTempoFactor { .. } => CHIFF_ERROR_INVALID_TEMPO_FACTOR,
-        Error::InvalidClip { .. } => CHIFF_ERROR_INVALID_CLIP,
         Error::InvalidAudio { .. } => CHIFF_ERROR_INVALID_AUDIO,
         Error::InvalidEmphasis { .. } => CHIFF_ERROR_INVALID_EMPHASIS,
         _ => CHIFF_ERROR_OTHER,
@@ -240,16 +219,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn codes_the_error_in_a_track() {
-        let error = Error::InTrack {
-            track: 2,
-            error: Box::new(Error::InvalidEvent { at: 5 }),
-        };
+    fn places_an_error_of_planning() {
+        let error = Error::InvalidEvent { at: 5 };
         let failure = Failure::planning(&error);
         assert_eq!(failure.code, CHIFF_ERROR_INVALID_EVENT);
         assert_eq!(
             (failure.place.track, failure.place.event),
-            (Some(2), Some(5))
+            (Some(0), Some(5))
         );
         assert_eq!(failure.message, error.to_string());
         assert_eq!(Failure::from(&error).place, Place::default());

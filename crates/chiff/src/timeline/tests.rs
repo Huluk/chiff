@@ -4,7 +4,7 @@ use super::*;
 use crate::plan::mix::span;
 use crate::{
     Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument, Lead, Micros, NoteEnd,
-    Piano, Pitch, Plan, Session, Spread, Strength, Style, Track, TrackChord, TrackHit, TrackNote,
+    Piano, Pitch, Session, Spread, Strength, Style, Track, TrackChord, TrackHit, TrackNote,
 };
 
 const RATE: u32 = 48_000;
@@ -154,58 +154,45 @@ fn tracks() -> [Track; 4] {
     ]
 }
 
-fn plans(session: &Session) -> Vec<Plan> {
-    session.plan_all(&tracks()).unwrap()
-}
-
-fn rendered(session: &Session, plan: &Plan) -> Vec<Arc<[f32]>> {
+/// `track` mixed by the formula of its plan, each clip rendered by itself.
+fn mixed(session: &Session, track: &Track) -> Vec<f32> {
+    let plan = session.plan(track).unwrap();
     let mut renderer = session.renderer();
-    plan.clips()
-        .iter()
-        .map(|clip| renderer.render_clip(clip).unwrap().samples.into())
-        .collect()
+    let clips = plan.clips().iter();
+    let clips: Vec<Vec<f32>> = clips
+        .map(|clip| renderer.render_clip(clip).unwrap().samples)
+        .collect();
+    let slices: Vec<&[f32]> = clips.iter().map(Vec::as_slice).collect();
+    let placements = plan.placements();
+    span(placements, plan.fade_out(), &slices, 0, plan.samples())
 }
 
-/// The plans together, too loud where they meet.
+/// The tracks together, too loud where they meet.
 fn piece() -> Timeline {
     let session = Session::new(RATE).unwrap();
     let mut timeline = Timeline::new(RATE).unwrap();
-    for (i, plan) in plans(&session).into_iter().enumerate() {
-        let mut clips = rendered(&session, &plan).into_iter();
-        let part = Part::plan(plan, |_| clips.next()).unwrap();
+    for (i, track) in tracks().iter().enumerate() {
+        let part = Part::track(&session, track).unwrap();
         let start = Micros(i as i64 * 12_345);
         timeline.add(part.at(start).gain_db(6.0)).unwrap();
     }
+    render(&timeline);
     timeline
 }
 
 #[test]
-fn mixes_a_plan_by_its_formula() {
+fn mixes_a_track_by_the_formula_of_its_plan() {
     let session = Session::new(RATE).unwrap();
-    let plans = plans(&session);
-    assert!(plans[0].placements().iter().any(|p| p.goes_on.is_some()));
-    assert!(plans[2].fade_out().is_some());
-    for plan in plans {
-        let clips = rendered(&session, &plan);
-        let slices: Vec<&[f32]> = clips.iter().map(|clip| &**clip).collect();
-        let want = span(
-            plan.placements(),
-            plan.fade_out(),
-            &slices,
-            0,
-            plan.samples(),
-        );
-        let mut asked = clips.iter().cloned();
-        let ids: Vec<_> = plan.clips().iter().map(|clip| clip.id().clone()).collect();
-        let mut seen = Vec::new();
-        let part = Part::plan(plan, |clip| {
-            seen.push(clip.id().clone());
-            asked.next()
-        });
-        assert_eq!(seen, ids);
+    let [slurred, _, faded, _] = tracks().map(|track| session.plan(&track).unwrap());
+    assert!(slurred.placements().iter().any(|p| p.goes_on.is_some()));
+    assert!(faded.fade_out().is_some());
+    for track in tracks() {
         let mut timeline = Timeline::new(RATE).unwrap().unlimited();
-        timeline.add(part.unwrap()).unwrap();
-        assert_eq!(bits(&whole(&timeline)), bits(&want));
+        timeline
+            .add(Part::track(&session, &track).unwrap())
+            .unwrap();
+        render(&timeline);
+        assert_eq!(bits(&whole(&timeline)), bits(&mixed(&session, &track)));
     }
 }
 
@@ -349,22 +336,6 @@ fn refuses_what_does_not_fit() {
         let part = Part::audio([0.0, 0.5, sample], RATE);
         assert_eq!(part.unwrap_err(), Error::InvalidAudio { at: 2 });
     }
-
-    let session = Session::new(RATE).unwrap();
-    let plan = plans(&session).remove(3);
-    let short = plan.clips()[0].samples() - 1;
-    let part = Part::plan(plan.clone(), |_| Some(vec![0.0; short].into()));
-    assert_eq!(
-        part.unwrap_err(),
-        Error::InvalidClip {
-            at: 0,
-            samples: short
-        }
-    );
-    let error = Error::InvalidClip { at: 0, samples: 0 };
-    assert_eq!(Part::plan(plan.clone(), |_| None).unwrap_err(), error);
-    let longer = Part::plan(plan, |_| Some(vec![0.0; short + 100].into()));
-    assert!(longer.is_ok());
 }
 
 #[test]
@@ -461,9 +432,7 @@ fn renders_tracks_as_their_plans_sound() {
     for tracks in [tracks().to_vec(), keyed_tracks(), strums()] {
         let mut want = Timeline::new(RATE).unwrap();
         for (i, track) in tracks.iter().enumerate() {
-            let plan = session.plan(track).unwrap();
-            let mut clips = rendered(&session, &plan).into_iter();
-            let part = Part::plan(plan, |_| clips.next()).unwrap();
+            let part = Part::audio(mixed(&session, track), RATE).unwrap();
             let start = Micros(i as i64 * 12_345);
             want.add(part.at(start).gain_db(3.0)).unwrap();
         }

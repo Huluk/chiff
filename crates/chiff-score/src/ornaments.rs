@@ -395,8 +395,8 @@ mod tests {
     use crate::{Figure, Harmony};
     use chiff::improvise::{expression, rubato};
     use chiff::{
-        Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Piano, Session, Style,
-        TrackChord, Voice, play_ornaments,
+        Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Part, Piano, Session,
+        Style, TrackChord, Voice, play_ornaments,
     };
 
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
@@ -531,9 +531,9 @@ mod tests {
                     let played = play_ornaments(expression(track.clone(), 0.5), &chosen, None);
                     assert!(played.events.len() > track.events.len());
                     let session = Session::new(48_000).unwrap();
-                    let plan = session.plan(&timing.apply(played));
-                    match plan {
-                        Ok(plan) => assert!(plan.samples() > 48_000 * 10),
+                    let part = Part::track(&session, &timing.apply(played));
+                    match part {
+                        Ok(part) => assert!(part.samples() > 48_000 * 10),
                         // Its data is not here.
                         Err(chiff::Error::MissingData(_)) => {}
                         Err(error) => panic!("{kind:?} {style:?}: {error}"),

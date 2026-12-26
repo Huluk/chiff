@@ -8,14 +8,13 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'bindings.dart';
-import 'plan.dart';
 import 'render.dart';
 import 'rubato.dart';
+import 'session.dart';
 
-/// Mono samples at their rate, held once by chiff and shared by every
-/// [ChiffTimeline] and [ChiffMixer] they sound in: a rendered clip
-/// ([Plans.renderAudio]), or any finished audio. Free it by [dispose]; what it
-/// was added to keeps it.
+/// Finished audio: mono samples at their rate, held once by chiff and shared
+/// by every [ChiffTimeline] and [ChiffMixer] they sound in. Free it by
+/// [dispose]; what it was added to keeps it.
 final class ChiffAudio {
   Pointer<NativeAudio> _handle;
 
@@ -41,10 +40,6 @@ final class ChiffAudio {
     _handle = nullptr;
   }
 }
-
-/// The audio at [address], made by chiff in another isolate: the caller's
-/// from here on.
-ChiffAudio audioAt(int address) => ChiffAudio._(Pointer.fromAddress(address));
 
 /// How loud a piece is ([ChiffTimeline.measure]): the loudness of its
 /// loudest 400 ms in LUFS, and its peak in dB, 0 at full scale; both
@@ -118,8 +113,8 @@ final class ChiffTimeline {
     }
   }
 
-  /// Adds [track], JSON as [ChiffSession.plan] takes it, planned under
-  /// [session] and not rendered yet, its 0 at [at], louder by [gainDb],
+  /// Adds [track], JSON in the shape of chiff's C interface
+  /// (`doc/c-interface.md`, "Sessions and tracks"), planned under [session] and not rendered yet, its 0 at [at], louder by [gainDb],
   /// played in [rubato] if given. [session] and [rubato] may be disposed
   /// after. Throws a [ChiffException] if chiff
   /// refuses it, its [ChiffException.track] 0 for an error in the track;
@@ -144,40 +139,6 @@ final class ChiffTimeline {
     );
     checkPlaced(code, place);
   });
-
-  /// Adds track [track] of [plans], its 0 at [at], louder by [gainDb].
-  /// [clips] are the samples of its clips ([TrackPlan.clips]), in their
-  /// order, each at least as long as its clip. [plans] and [clips] may be
-  /// disposed after. Throws a [ChiffException] if chiff refuses it; the
-  /// timeline is then as it was. Throws a [StateError] as [addTrack].
-  void addPlan(
-    Plans plans,
-    int track,
-    List<ChiffAudio> clips, {
-    Duration at = Duration.zero,
-    double gainDb = 0,
-  }) {
-    RangeError.checkValidIndex(track, plans.tracks, 'track');
-    using((arena) {
-      final handles = clips.isEmpty
-          ? nullptr
-          : arena<Pointer<NativeAudio>>(clips.length);
-      for (final (i, clip) in clips.indexed) {
-        handles[i] = clip._live;
-      }
-      _check(
-        chiff_timeline_add_plan(
-          _unused,
-          handleOf(plans),
-          track,
-          handles,
-          clips.length,
-          at.inMicroseconds,
-          gainDb,
-        ),
-      );
-    });
-  }
 
   /// Adds [audio], whole, from [at] on, louder by [gainDb]. It may be
   /// disposed after. Throws a [ChiffException] if chiff refuses it, and a

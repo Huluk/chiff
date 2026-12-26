@@ -6,13 +6,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use crate::error::Error;
-use crate::plan::Clip;
+use crate::plan::{Clip, ClipId};
 use crate::renderer::{Data, Renderer};
 use crate::synth::let_go::Levels;
 
-/// One sound: given rendered, or rendered here ([`Slot::render`]).
+/// One sound, rendered by [`Slot::render`].
 pub(super) struct Slot {
-    clip: Option<(Clip, Data)>,
+    clip: Clip,
+    data: Data,
     taken: AtomicBool,
     samples: OnceLock<Arc<[f32]>>,
 }
@@ -31,24 +32,17 @@ impl AsRef<[f32]> for Shared {
 impl fmt::Debug for Shared {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Sound")
-            .field("clip", &self.0.clip().map(Clip::id))
+            .field("clip", self.0.id())
             .field("rendered", &self.0.is_rendered())
             .finish()
     }
 }
 
 impl Shared {
-    pub(super) fn given(samples: Arc<[f32]>) -> Shared {
-        Shared(Arc::new(Slot {
-            clip: None,
-            taken: AtomicBool::new(true),
-            samples: OnceLock::from(samples),
-        }))
-    }
-
     pub(super) fn of(clip: Clip, data: Data) -> Shared {
         Shared(Arc::new(Slot {
-            clip: Some((clip, data)),
+            clip,
+            data,
             taken: AtomicBool::new(false),
             samples: OnceLock::new(),
         }))
@@ -60,8 +54,8 @@ impl Shared {
 }
 
 impl Slot {
-    pub(super) fn clip(&self) -> Option<&Clip> {
-        self.clip.as_ref().map(|(clip, _)| clip)
+    pub(super) fn id(&self) -> &ClipId {
+        self.clip.id()
     }
 
     pub(super) fn is_rendered(&self) -> bool {
@@ -76,10 +70,8 @@ impl Slot {
     /// Whether it can stand in for `other`, of the same id: as long, or
     /// longer where a longer render of the sound starts the same.
     pub(super) fn serves(&self, other: &Slot) -> bool {
-        let (Some((clip, data)), Some((asked, asked_of))) = (&self.clip, &other.clip) else {
-            return false;
-        };
-        let alike = match (data.organ, asked_of.organ) {
+        let (clip, asked) = (&self.clip, &other.clip);
+        let alike = match (self.data.organ, other.data.organ) {
             (Some(a), Some(b)) => std::ptr::eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         };
@@ -90,18 +82,15 @@ impl Slot {
 
     /// Renders it, unless another thread has begun to: then false.
     pub(super) fn render(&self, levels: &Arc<Levels>) -> Result<bool, Error> {
-        let Some((clip, data)) = &self.clip else {
-            return Ok(false);
-        };
         if self.taken.swap(true, Ordering::AcqRel) {
             return Ok(false);
         }
         // Where rendering fails or panics, it is there to take again.
         let free = Free(self);
-        let samples = Renderer::new(clip.sample_rate())?
-            .with_data(data.clone())
+        let samples = Renderer::new(self.clip.sample_rate())?
+            .with_data(self.data.clone())
             .with_levels(levels.clone())
-            .render_clip(clip)?
+            .render_clip(&self.clip)?
             .samples;
         let _ = self.samples.set(samples.into());
         drop(free);

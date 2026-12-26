@@ -2,9 +2,10 @@
 //! a melody as the organ's run of the same notes, each note on its
 //! written key, and Tontreffer's notes and melodies (`planner.txt`).
 
+use chiff::testing::{Skip, plan_of, render_clip};
 use chiff::{
     Error, Event, Hand, Instrument, Join, Lead, Micros, Note, NoteEnd, Onset, Organ, OrganTouch,
-    Pitch, Plan, Registration, Run, Session, Skip, Sound, Step, Style, Track, TrackChord,
+    Part, Pitch, Registration, Run, Session, Sound, Step, Style, Timeline, Track, TrackChord,
     TrackNote, Tuning, TuningTable,
 };
 
@@ -39,58 +40,16 @@ fn hz(session: &Session, pitch: Pitch) -> f64 {
         Style::Single,
         vec![note],
     );
-    clip_hz(session.plan(&track).unwrap().clips()[0].id().as_str())
+    clip_hz(plan_of(session, &track).unwrap().clips()[0].id().as_str())
 }
 
-/// `plan` rendered and mixed whole by the formula of `Plan`.
-fn mix(session: &Session, plan: &Plan) -> Vec<f32> {
-    let mut renderer = session.renderer();
-    let clips: Vec<Vec<f32>> = plan
-        .clips()
-        .iter()
-        .map(|clip| renderer.render_clip(clip).unwrap().samples)
-        .collect();
-    let rise = |x: f64| 0.5 - 0.5 * (core::f64::consts::PI * x).cos();
-    let mut out = vec![0.0f32; plan.samples() as usize];
-    for p in plan.placements() {
-        let clip = &clips[p.clip];
-        let s = p.skip.resolve(clip);
-        let n = p.count.min(clip.len().saturating_sub(s));
-        for j in 0..n {
-            let left = n - 1 - j;
-            let fading = if left < p.fade_out {
-                rise(left as f64 / p.fade_out as f64)
-            } else {
-                1.0
-            };
-            let i = p.at as usize + j;
-            let mut level = p.level;
-            for g in &p.glides {
-                let j = j as i64;
-                if j < g.at {
-                    break;
-                }
-                level = if j >= g.at + g.over as i64 {
-                    g.to
-                } else {
-                    level + (g.to - level) * rise((j - g.at) as f64 / g.over as f64)
-                };
-            }
-            let add = f64::from(clip[s + j]) * p.gain * level * fading;
-            out[i] = (f64::from(out[i]) + add) as f32;
-        }
-    }
-    if let Some(fade) = plan.fade_out() {
-        for (i, out) in out.iter_mut().enumerate().skip(fade.from as usize) {
-            let left = (fade.from + fade.over) as i64 - i as i64;
-            let scale = if left <= 0 {
-                0.0
-            } else {
-                left as f64 / fade.over as f64
-            };
-            *out = (f64::from(*out) * scale) as f32;
-        }
-    }
+/// `track` as a timeline plays it.
+fn mix(session: &Session, track: &Track) -> Vec<f32> {
+    let mut timeline = Timeline::new(session.sample_rate()).unwrap().unlimited();
+    timeline.add(Part::track(session, track).unwrap()).unwrap();
+    while timeline.render_next(0).unwrap() {}
+    let mut out = vec![0.0; timeline.samples() as usize];
+    timeline.mixer().fill(&mut out);
     out
 }
 
@@ -131,8 +90,7 @@ fn plans_the_organ_alone_and_in_melodies() {
     ];
     for (style, events, want) in cases {
         let track = Track::new(light.clone(), style.clone(), events);
-        let got = session(16_000, 440.0)
-            .plan(&track)
+        let got = plan_of(&session(16_000, 440.0), &track)
             .map(|plan| (plan.clips().len(), plan.placements().len()));
         assert_eq!(got, want, "{style:?}");
     }
@@ -224,10 +182,10 @@ fn plans_a_melody_as_its_run() {
             }
             let name = format!("{touch:?} {rate} {a4} {registration:?} {notes:?}");
             let track = Track::new(instrument.clone(), Style::Melody, events).seed(7);
-            let plan = session.plan(&track).unwrap();
+            let plan = plan_of(&session, &track).unwrap();
             let natural = Track::new(instrument.clone(), Style::Melody, naturals).seed(7);
-            assert_eq!(session.plan(&natural).unwrap(), plan, "{name}");
-            let mixed = mix(&session, &plan);
+            assert_eq!(plan_of(&session, &natural).unwrap(), plan, "{name}");
+            let mixed = mix(&session, &track);
             let run = Sound::Run(Run::new(instrument, steps).seed(7));
             let run = session.renderer().render(&run).unwrap().samples;
             let (same, after) = run.split_at(mixed.len());
@@ -252,9 +210,9 @@ fn begins_a_longer_clip_as_a_shorter_one() {
             _ => Event::Chord(TrackChord::new(pitches, Micros(0), ms(length))),
         };
         let track = Track::new(organ, Style::Single, vec![event]).note_end(NoteEnd::Fade);
-        let plan = session.plan(&track).unwrap();
+        let plan = plan_of(&session, &track).unwrap();
         let clip = &plan.clips()[0];
-        let samples = renderer.render_clip(clip).unwrap().samples;
+        let samples = render_clip(&mut renderer, clip).unwrap().samples;
         (clip.id().clone(), samples)
     };
     for stops in [
@@ -269,7 +227,7 @@ fn begins_a_longer_clip_as_a_shorter_one() {
                 assert_eq!(short_id, id);
                 assert!(short.len() < long.len());
                 let held = short.len() - 44_100 * 80 / 1000;
-                assert!(short[..held] == long[..held], "{id} {length}");
+                assert!(short[..held] == long[..held], "{id:?} {length}");
             }
         }
     }
@@ -284,11 +242,15 @@ fn plays_each_note_on_its_written_key() {
     let c_sharp = Pitch::Key(73);
     let hz = hz(&session, c_sharp);
     let alone = Event::Note(TrackNote::new(c_sharp, Micros(0), ms(400)));
-    let plan = session
-        .plan(&Track::new(bright.clone(), Style::Single, vec![alone]))
-        .unwrap();
+    let plan = plan_of(
+        &session,
+        &Track::new(bright.clone(), Style::Single, vec![alone]),
+    )
+    .unwrap();
     let mut renderer = session.renderer();
-    let clip = renderer.render_clip(&plan.clips()[0]).unwrap().samples;
+    let clip = render_clip(&mut renderer, &plan.clips()[0])
+        .unwrap()
+        .samples;
     let mut note = |key: Option<u8>| {
         let note = Note::new(bright.clone(), hz, ms(400));
         let note = key.map_or(note.clone(), |key| note.key(key));
@@ -384,9 +346,7 @@ fn plans_as_expected() {
             }
         };
         let instrument = organ(registration(head[4]), touch);
-        let plan = session
-            .plan(&Track::new(instrument, style, events))
-            .unwrap();
+        let plan = plan_of(&session, &Track::new(instrument, style, events)).unwrap();
         let want: Vec<f64> = body
             .iter()
             .filter(|l| l[0] == "layer")
@@ -447,7 +407,7 @@ fn accents_melodies_as_expected() {
         if head[6] != "-" {
             track = track.sections(head[6].split(',').map(|s| Micros(int(s))).collect());
         }
-        let plan = session.plan(&track).unwrap();
+        let plan = plan_of(&session, &track).unwrap();
         let hz = |clip: usize| clip_hz(plan.clips()[clip].id().as_str());
         assert_eq!(plan.clips().len(), of("layer").count(), "{name}");
         for (k, l) in of("layer").enumerate() {
@@ -477,7 +437,7 @@ fn accents_melodies_by_their_weights_alone() {
         let events = notes.iter().cloned().map(Event::Note).collect();
         let track = Track::new(organ(Registration::LIGHT, touch), Style::Melody, events)
             .sections(sections.iter().map(|&at| ms(at)).collect());
-        session.plan(&track).unwrap()
+        plan_of(&session, &track).unwrap()
     };
     let plain = [note(60, 0, 400), note(62, 400, 200), note(62, 600, 200)];
     assert_eq!(
@@ -578,7 +538,7 @@ fn plans_harmony_as_expected() {
             track = track.sections(head[13].split(',').map(|s| Micros(int(s))).collect());
         }
         assert_eq!(head[14], "equal");
-        let plan = session.plan(&track).unwrap();
+        let plan = plan_of(&session, &track).unwrap();
         if name == "organ_hands_legato" {
             let mut shuffled = track.events.clone();
             shuffled.sort_by_key(|event| match event {
@@ -588,7 +548,7 @@ fn plans_harmony_as_expected() {
             let sectioned = |events, sections: [i64; 2]| {
                 let mut track = track.clone().sections(sections.map(ms).to_vec());
                 track.events = events;
-                session.plan(&track).unwrap()
+                plan_of(&session, &track).unwrap()
             };
             assert_eq!(
                 sectioned(shuffled, [1800, 900]),
@@ -689,13 +649,13 @@ fn plays_a_chord_as_its_notes_on_their_keys() {
     let keys = [60, 67, 72].map(Pitch::Key);
     let rendered = |event| {
         let track = Track::new(light.clone(), Style::Single, vec![event]);
-        let plan = session.plan(&track).unwrap();
+        let plan = plan_of(&session, &track).unwrap();
         let [clip] = plan.clips() else {
             panic!("one clip")
         };
-        let samples = session.renderer().render_clip(clip).unwrap().samples;
+        let samples = render_clip(&mut session.renderer(), clip).unwrap().samples;
         assert_eq!(samples.len(), clip.samples());
-        (clip.id().to_string(), samples)
+        (clip.id().as_str().to_owned(), samples)
     };
     let (id, chord) = rendered(Event::Chord(TrackChord::new(
         keys.to_vec(),
@@ -727,7 +687,7 @@ fn plans_a_harmony_at_the_smallest_tempo_factor() {
     let events = vec![note(60, 0), note(64, 300)];
     let track = Track::new(organ, Style::Harmony(Lead::Highest), events);
     let track = track.tempo_factor(f64::MIN_POSITIVE);
-    let plan = session(48_000, 440.0).plan(&track).unwrap();
+    let plan = plan_of(&session(48_000, 440.0), &track).unwrap();
     assert_eq!(plan.placements().len(), 2);
 }
 
@@ -741,9 +701,11 @@ fn plans_a_track_that_starts_far_out() {
             Event::Note(TrackNote::new(Pitch::Key(key), start, ms(300)))
         };
         let events = vec![note(60, 0), note(64, 300)];
-        let plan = session(48_000, 440.0)
-            .plan(&Track::new(organ.clone(), style.clone(), events))
-            .unwrap();
+        let plan = plan_of(
+            &session(48_000, 440.0),
+            &Track::new(organ.clone(), style.clone(), events),
+        )
+        .unwrap();
         let first = from as u64 / 1_000_000 * 48_000;
         let placed = plan.placements().iter().map(|p| (p.at - first, p.count));
         placed.collect::<Vec<_>>()

@@ -5,6 +5,21 @@ import 'dart:typed_data';
 import 'package:chiff/chiff.dart';
 import 'package:test/test.dart';
 
+double _f32(String hex) =>
+    (ByteData(4)..setUint32(0, int.parse(hex, radix: 16))).getFloat32(0);
+
+/// The first of [want] (f32 bits) that [got] from [from] misses by more
+/// than 2^-20.
+String? _miss(Float32List got, int from, List<String> want) {
+  for (var k = 0; k < want.length; k++) {
+    final (g, w) = (got[from + k], _f32(want[k]));
+    if ((g - w).abs() > 1 / (1 << 20)) {
+      return 'sample ${from + k}: $g against $w';
+    }
+  }
+  return null;
+}
+
 Uint32List _bits(Float32List samples) => Uint32List.sublistView(samples);
 
 Float32List _read(ChiffMixer mixer, int size) {
@@ -23,13 +38,11 @@ Matcher _refused(ChiffError error) =>
     throwsA(isA<ChiffException>().having((e) => e.error, 'error', error));
 
 void main() {
-  late Plans plans;
-  late List<List<Float32List>> clips;
   late int rate;
   late Map<String, Object?> sessionJson;
   late List<Map<String, Object?>> tracks;
 
-  setUpAll(() async {
+  setUpAll(() {
     final piece =
         jsonDecode(
               File('../crates/chiff-c/fixtures/piece.json').readAsStringSync(),
@@ -37,47 +50,32 @@ void main() {
             as Map<String, Object?>;
     sessionJson = piece['session']! as Map<String, Object?>;
     tracks = (piece['tracks']! as List<Object?>).cast();
-    final session = ChiffSession(sessionJson);
-    plans = session.planAll(tracks);
-    session.dispose();
-    rate = plans.tracks.first.sampleRate;
-    clips = [
-      for (final (t, track) in plans.tracks.indexed)
-        [for (var c = 0; c < track.clips.length; c++) await plans.render(t, c)],
-    ];
+    rate = sessionJson['sample_rate']! as int;
   });
-
-  tearDownAll(() => plans.dispose());
-
-  ChiffTimeline piece({required bool unlimited, double gainDb = 0}) {
-    final timeline = ChiffTimeline(rate, unlimited: unlimited);
-    for (final (t, track) in clips.indexed) {
-      final audio = [for (final clip in track) ChiffAudio(clip, rate)];
-      timeline.addPlan(plans, t, audio, gainDb: gainDb);
-      for (final clip in audio) {
-        clip.dispose();
-      }
-    }
-    return timeline;
-  }
 
   ChiffTimeline onDemand({
     ChiffTimeline? from,
     Iterable<int>? only,
     bool unlimited = false,
+    double gainDb = 0,
   }) {
     final timeline = from == null
         ? ChiffTimeline(rate, unlimited: unlimited)
         : ChiffTimeline.sharing(from);
     final session = ChiffSession(sessionJson);
     for (final (t, track) in tracks.indexed) {
-      if (only == null || only.contains(t)) timeline.addTrack(session, track);
+      if (only == null || only.contains(t)) {
+        timeline.addTrack(session, track, gainDb: gainDb);
+      }
     }
     session.dispose();
     return timeline;
   }
 
-  test('renders tracks while they are read, as their plans sound', () async {
+  ChiffTimeline piece({required bool unlimited, double gainDb = 0}) =>
+      onDemand(unlimited: unlimited, gainDb: gainDb)..renderSync();
+
+  test('renders tracks while they are read, as if rendered before', () async {
     final whole = piece(unlimited: false);
     final want = whole.mixer();
     final expected = _read(want, 4801);
@@ -157,14 +155,13 @@ void main() {
     timeline.dispose();
   });
 
-  test('estimates how loud a track is from its plan', () async {
-    for (final (t, plan) in plans.tracks.indexed) {
+  test('estimates how loud a track is before it is rendered', () async {
+    for (var t = 0; t < tracks.length; t++) {
       final alone = onDemand(only: [t], unlimited: true);
       final estimate = alone.estimate();
       await alone.render();
       final measured = await alone.measure();
-      expect(plan.loudness, closeTo(measured!.loudest, 2), reason: '$t');
-      expect(estimate, closeTo(measured.loudest, 2), reason: '$t');
+      expect(estimate, closeTo(measured!.loudest, 2), reason: '$t');
       alone.dispose();
     }
   });
@@ -215,21 +212,27 @@ void main() {
     timeline.dispose();
   });
 
-  test('sums a piece as mixSpan does, bit for bit', () {
-    final timeline = piece(unlimited: true);
-    final want = Float32List(timeline.samples);
-    for (final (t, plan) in plans.tracks.indexed) {
-      final track = Float32List(want.length);
-      mixSpan(plan, clips[t], 0, track);
-      for (var i = 0; i < want.length; i++) {
-        want[i] += track[i];
+  test('plays each track of a piece as the Rust API', () {
+    final want = [
+      for (final line in File(
+        '../crates/chiff-c/fixtures/piece.txt',
+      ).readAsLinesSync())
+        if (!line.startsWith('#')) line.split(' '),
+    ];
+    expect(tracks, hasLength(want.length));
+    for (final (t, f) in want.indexed) {
+      final timeline = onDemand(only: [t], unlimited: true)..renderSync();
+      final mixer = timeline.mixer();
+      timeline.dispose();
+      expect(mixer.sampleRate, rate);
+      final out = _read(mixer, 4801);
+      mixer.dispose();
+      expect(out, hasLength(int.parse(f[2])));
+      final middle = int.parse(f[20]);
+      for (final (from, at) in [(0, 4), (middle, 21), (out.length - 16, 37)]) {
+        expect(_miss(out, from, f.sublist(at, at + 16)), isNull);
       }
     }
-    final mixer = timeline.mixer();
-    timeline.dispose();
-    expect(mixer.sampleRate, rate);
-    expect(_bits(_read(mixer, 4801)), _bits(want));
-    mixer.dispose();
   });
 
   test('holds the peak, the same from any start, silent past its end', () {
@@ -276,13 +279,12 @@ void main() {
 
   test('adds nothing while it measures, and is freed after', () async {
     final timeline = piece(unlimited: true);
+    final session = ChiffSession(sessionJson);
     final audio = ChiffAudio(Float32List.fromList([-4]), rate);
     final peaks = [timeline.peak(), timeline.peak()];
     expect(() => timeline.addAudio(audio), throwsStateError);
-    expect(
-      () => timeline.addPlan(plans, 0, [for (final _ in clips[0]) audio]),
-      throwsStateError,
-    );
+    expect(() => timeline.addTrack(session, tracks.first), throwsStateError);
+    session.dispose();
     final [peak, again] = await Future.wait(peaks);
     expect(again, peak);
     expect(peak, lessThan(3));
@@ -320,85 +322,19 @@ void main() {
     timeline.dispose();
   });
 
-  test('mixes clips rendered to audio as those rendered to lists', () async {
+  test('adds a track of no events and audio of no samples', () {
     final session = ChiffSession({'sample_rate': rate});
-    final own = session.planAll([
-      for (final (key, instrument) in [(60, 'harp'), (64, 'flute')])
-        {
-          'instrument': {instrument: <String, Object?>{}},
-          'style': 'melody',
-          'events': [
-            for (final i in [0, 1])
-              {
-                'note': {
-                  'pitch': {'key': key + i},
-                  'start': i * 200000,
-                  'length': 200000,
-                },
-              },
-          ],
-        },
-    ]);
-    session.dispose();
-    final [byList, byAudio] = [
-      for (var i = 0; i < 2; i++) ChiffTimeline(rate, unlimited: true),
-    ];
-    for (final (t, track) in own.tracks.indexed) {
-      final lists = [
-        for (var c = 0; c < track.clips.length; c++)
-          ChiffAudio(await own.render(t, c), rate),
-      ];
-      final audios = await Future.wait([
-        for (var c = 0; c < track.clips.length; c++) own.renderAudio(t, c),
-      ]);
-      byList.addPlan(own, t, lists);
-      byAudio.addPlan(own, t, audios);
-      for (final audio in [...lists, ...audios]) {
-        audio.dispose();
-      }
-    }
-    expect(own.renderAudio(2, 0), throwsRangeError);
-    expect(own.renderAudio(0, 99), throwsRangeError);
-    final list = ChiffAudio(await own.render(0, 0), rate);
-    final rendering = own.renderAudio(0, 0);
-    own.dispose();
-    expect(own.renderAudio(0, 0), throwsStateError);
-    final audio = await rendering;
-    byList.addAudio(list, at: const Duration(milliseconds: 300));
-    byAudio.addAudio(audio, at: const Duration(milliseconds: 300));
-    list.dispose();
-    audio.dispose();
-
-    final (want, got) = (byList.mixer(), byAudio.mixer());
-    final whole = _read(want, 4801);
-    expect(whole.any((sample) => sample != 0), isTrue);
-    expect(_bits(_read(got, 4801)), _bits(whole));
-    for (final free in [
-      byList.dispose,
-      byAudio.dispose,
-      want.dispose,
-      got.dispose,
-    ]) {
-      free();
-    }
-  });
-
-  test('adds a plan of no clips and audio of no samples', () {
-    final session = ChiffSession({'sample_rate': rate});
-    final empty = session.plan({
-      'instrument': {'harp': <String, Object?>{}},
-      'style': 'melody',
-      'events': <Object?>[],
-    });
-    session.dispose();
     final timeline = ChiffTimeline(rate);
     final silence = ChiffAudio(Float32List(0), rate);
     timeline
-      ..addPlan(empty, 0, [])
+      ..addTrack(session, {
+        'instrument': {'harp': <String, Object?>{}},
+        'style': 'melody',
+        'events': <Object?>[],
+      })
       ..addAudio(silence, at: const Duration(seconds: 1));
     expect(timeline.samples, 0);
-    empty.dispose();
-    expect(() => timeline.addPlan(empty, 0, []), throwsStateError);
+    session.dispose();
     silence.dispose();
     timeline.dispose();
   });
@@ -407,15 +343,6 @@ void main() {
     final timeline = ChiffTimeline(rate);
     final audio = ChiffAudio(Float32List(3), rate);
     final other = ChiffAudio(Float32List(3), rate * 2);
-    expect(
-      () => timeline.addPlan(plans, 0, []),
-      _refused(ChiffError.invalidClip),
-    );
-    expect(
-      () => timeline.addPlan(plans, 0, [for (final _ in clips[0]) audio]),
-      _refused(ChiffError.invalidClip),
-    );
-    expect(() => timeline.addPlan(plans, 99, []), throwsRangeError);
     expect(
       () => timeline.addAudio(other),
       _refused(ChiffError.invalidSampleRate),
@@ -445,10 +372,6 @@ void main() {
     }
     expect(() => mixer.fill(Float32List(1)), throwsStateError);
     expect(() => timeline.addAudio(audio), throwsStateError);
-    expect(
-      () => timeline.addPlan(plans, 0, [for (final _ in clips[0]) audio]),
-      throwsStateError,
-    );
     timeline.dispose();
     timeline.dispose();
     expect(timeline.mixer, throwsStateError);

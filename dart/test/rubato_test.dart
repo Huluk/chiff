@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:chiff/chiff.dart';
 import 'package:test/test.dart';
 
+import 'played.dart';
+
 void main() {
   const rate = 24000;
   Map<String, Object?> melody({int key = 67, Object? expression}) => {
@@ -93,20 +95,13 @@ void main() {
   });
 
   test('plays an expression as strongly as asked', () {
-    final session = ChiffSession({'sample_rate': rate});
-    List<double> gains(Object? expression) {
-      final plans = session.plan(melody(expression: expression));
-      final gains = [for (final p in plans.tracks[0].placements) p.gain];
-      plans.dispose();
-      return gains;
-    }
-
+    Float32List sound(Object? expression) =>
+        played(melody(expression: expression), sampleRate: rate);
     Object strength(double strength) => {
       'improvised': {'strength': strength},
     };
-    expect(gains(strength(0)), gains(null));
-    expect(gains(strength(0.5)), gains('improvised'));
-    expect(gains(strength(1)), isNot(gains('improvised')));
-    session.dispose();
+    expect(sound(strength(0)), sound(null));
+    expect(sound(strength(0.5)), sound('improvised'));
+    expect(sound(strength(1)), isNot(sound('improvised')));
   });
 }

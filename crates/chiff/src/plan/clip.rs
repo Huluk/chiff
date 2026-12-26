@@ -1,6 +1,6 @@
 //! The clips a plan needs (rendered level-1 sounds), and their ids.
 
-use core::fmt::{self, Write};
+use core::fmt::Write;
 
 use crate::chord::let_go_samples;
 use crate::error::Error;
@@ -17,8 +17,7 @@ use crate::time::{Micros, samples_for};
 /// A clip is a rendered sound (not clipping, the distortion): one level-1
 /// sound a plan needs, rendered whole at its level-1 loudness, as long as
 /// the plan's longest use of it needs: its placements cut and fade it
-/// where each note ends. `Clone + Send + Sync`: clips go to render
-/// threads, each with its own [`Renderer`].
+/// where each note ends.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clip {
     id: ClipId,
@@ -89,23 +88,6 @@ impl Clip {
         self.sample_rate
     }
 
-    /// Whether it is worth keeping: false for sounds quick to render and
-    /// seldom repeated (chords, strokes, releases, a voice's lines, notes of
-    /// the plain tone, the harp, the guitar, the clarinet and the organ).
-    pub fn keep(&self) -> bool {
-        match &self.sound {
-            Sound::Hit(_) => true,
-            Sound::Note(note) => matches!(
-                note.instrument.kind(),
-                InstrumentKind::Piano
-                    | InstrumentKind::Harpsichord
-                    | InstrumentKind::Flute
-                    | InstrumentKind::Voice
-            ),
-            _ => false,
-        }
-    }
-
     pub(crate) fn sound(&self) -> &Sound {
         &self.sound
     }
@@ -162,15 +144,10 @@ impl Clip {
 pub struct ClipId(String);
 
 impl ClipId {
-    /// The id as text, as `Display` gives it.
+    /// The id as text.
+    #[cfg(any(test, feature = "testing"))]
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-}
-
-impl fmt::Display for ClipId {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
     }
 }
 
@@ -450,7 +427,7 @@ pub(crate) fn level_key(sound: &Sound, sample_rate: u32) -> String {
     match sound {
         Sound::Release(note) => ClipId::of(&Sound::Note(note.clone()), Part::Whole, sample_rate).0,
         Sound::Chord(chord) => {
-            let id = ClipId::of(sound, Part::Whole, sample_rate);
+            let id = ClipId::of(sound, Part::Whole, sample_rate).0;
             format!("{id}-l{}", chord.length.0)
         }
         _ => ClipId::of(sound, Part::Whole, sample_rate).0,
@@ -462,7 +439,7 @@ impl Renderer {
     /// of a release): its placements let it go;
     /// [`Error::InvalidSampleRate`] (of this renderer) if its rate is not the
     /// plan's.
-    pub fn render_clip(&mut self, clip: &Clip) -> Result<Samples, Error> {
+    pub(crate) fn render_clip(&mut self, clip: &Clip) -> Result<Samples, Error> {
         if clip.sample_rate != self.sample_rate() {
             return Err(Error::InvalidSampleRate(self.sample_rate()));
         }

@@ -4,7 +4,7 @@
 use std::ffi::{CString, c_char, c_int};
 use std::ptr;
 
-use crate::plans::{ChiffErrorPlace, UNKNOWN, guarded_at, text};
+use crate::session::{ChiffErrorPlace, UNKNOWN, guarded_at, text};
 use crate::{CHIFF_ERROR_NULL_ARGUMENT, CHIFF_ERROR_OTHER, CHIFF_OK, Failure, fail};
 
 /// Writes a left hand under the track `json` describes, as `left_hand` says,

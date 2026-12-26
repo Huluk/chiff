@@ -22,7 +22,7 @@
 //!   [`Hit`]) given to [`Renderer::render`].
 //! - Whole tracks: a [`Timeline`] renders [`Track`]s while it plays
 //!   ([`Part::track`]) and mixes them block by block, each planned under a
-//!   [`Session`] into clips and placements ([`Plan`]).
+//!   [`Session`].
 //! - The [`Organ`] needs the data of the package `chiff-organ`, passed to
 //!   [`Renderer::with_data`].
 //!
@@ -59,9 +59,8 @@ pub use instrument::{
     Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet, revision,
 };
 pub use plan::{
-    Clip, ClipId, Event, Glide, GoesOn, Hand, Lead, NoteEnd, Ornament, Pitch, Placement, Plan,
-    Session, Skip, Style, Track, TrackChord, TrackFade, TrackHit, TrackNote, Tuning, TuningTable,
-    Variation, fits_ornament, play_ornaments, split_hands,
+    Event, Hand, Lead, NoteEnd, Ornament, Pitch, Session, Style, Track, TrackChord, TrackHit,
+    TrackNote, Tuning, TuningTable, Variation, fits_ornament, play_ornaments, split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.
@@ -97,12 +96,24 @@ pub mod tuning {
     }
 }
 
-/// The mix of samples `from..to` by the formula of [`Plan`], the reference
-/// tests check plans against; only with the feature `testing`, unstable
-/// and outside semver.
+/// The plans a [`Timeline`] mixes by, for the tests of this repository's
+/// other crates; only with the feature `testing`, unstable and outside
+/// semver.
 #[cfg(feature = "testing")]
 #[doc(hidden)]
-pub use plan::mix::span as __mix_span;
+pub mod testing {
+    use crate::{Error, Renderer, Samples, Session, Track};
+
+    pub use crate::plan::{Clip, ClipId, Placement, Plan, Skip};
+
+    pub fn plan_of(session: &Session, track: &Track) -> Result<Plan, Error> {
+        session.plan(track)
+    }
+
+    pub fn render_clip(renderer: &mut Renderer, clip: &Clip) -> Result<Samples, Error> {
+        renderer.render_clip(clip)
+    }
+}
 
 /// The pitch in Hz of the MIDI `note` at A4 = 440 Hz; for tests only.
 #[doc(hidden)]

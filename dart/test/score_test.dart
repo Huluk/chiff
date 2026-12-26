@@ -1,6 +1,15 @@
 import 'package:chiff/chiff.dart';
 import 'package:test/test.dart';
 
+import 'played.dart';
+
+/// The same but for the last bits, by the order notes are summed in.
+Matcher sounds(List<double> want) => pairwiseCompare<double, double>(
+  want,
+  (want, got) => (got - want).abs() < 1e-6,
+  'within 1e-6 of',
+);
+
 void main() {
   Map<String, Object?> melody({int key = 77, String instrument = 'piano'}) => {
     'instrument': {instrument: <String, Object?>{}},
@@ -58,14 +67,6 @@ void main() {
   });
 
   test('writes events a track takes', () {
-    final session = ChiffSession({'sample_rate': 24000});
-    List<int> starts(Map<String, Object?> track) {
-      final plans = session.plan(track);
-      final starts = [for (final p in plans.tracks[0].placements) p.at];
-      plans.dispose();
-      return starts;
-    }
-
     final song = melody();
     final both = {
       ...song,
@@ -78,27 +79,16 @@ void main() {
       ],
     };
     expect(
-      starts(both),
-      starts({
+      played(both),
+      played({
         ...song,
         'left_hand': {'improvised': bars},
       }),
     );
-    expect(starts(both).length, greaterThan(starts(song).length));
-    session.dispose();
+    expect(played(both), isNot(played(song)));
   });
 
   test('writes a right hand, and a left one under both', () {
-    final session = ChiffSession({'sample_rate': 24000});
-    List<(int, double)> placed(Map<String, Object?> track) {
-      final plans = session.plan(track);
-      final placed = [
-        for (final p in plans.tracks[0].placements) (p.at, p.gain),
-      ];
-      plans.dispose();
-      return placed;
-    }
-
     Map<String, Object?> add(
       Map<String, Object?> track,
       List<Map<String, Object?>> events,
@@ -123,15 +113,14 @@ void main() {
       ...song,
       'right_hand': {'improvised': right},
     };
-    expect(placed(asked), unorderedEquals(placed(fuller)));
+    expect(played(asked), sounds(played(fuller)));
     expect(
-      placed({
+      played({
         ...asked,
         'left_hand': {'improvised': given},
       }),
-      unorderedEquals(placed(add(fuller, scoreLeftHand(fuller, given)))),
+      sounds(played(add(fuller, scoreLeftHand(fuller, given)))),
     );
-    session.dispose();
   });
 
   test('writes no right hand for a harp, nor one it cannot read', () {

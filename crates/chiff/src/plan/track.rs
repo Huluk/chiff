@@ -104,8 +104,7 @@ impl Track {
     }
 
     /// From `at` on, the track fades out linearly over 2 s and ends there,
-    /// each sound cut at that end ([`crate::TrackFade`]); a fade-out before 0
-    /// starts at 0.
+    /// each sound cut at that end; a fade-out before 0 starts at 0.
     pub fn fade_out_at(self, at: Micros) -> Track {
         Track {
             fade_out_at: Some(at),
@@ -141,21 +140,19 @@ pub enum NoteEnd {
     /// After it, as the instrument lets them go
     /// ([`crate::Capability::Release`]): the note sounds unfaded up to
     /// where it is let go, and its release follows. On the piano, the harp,
-    /// the harpsichord and the guitar that is a second placement
-    /// ([`crate::Placement::release`]) of a clip of its own
+    /// the harpsichord and the guitar that is a sound of its own
     /// ([`crate::Sound::Release`], a chord's all its notes') from the next
-    /// sample on; elsewhere the note's own placement goes on fading out, on
-    /// a note that no other of its line follows on.
-    /// It is let go at its written end, earlier before a repeat or where
+    /// sample on; elsewhere the note goes on fading out, where no other of
+    /// its line follows on. It is let go at its written end, earlier before a repeat or where
     /// its weight holds it short, never later: it does not ring on into the
     /// next note. Only a harp's strings are let go 17 ms after it, as the
     /// next speak. A new stroke on the same key always ends the sound before
     /// it, but on the harp, where a string plucked again within 50 ms rings
     /// on to there and what is left of its swing sounds on; a note without 10 ms between the two keeps its fade, as do one
     /// held over 59.92 s and one sounding to the end of the track's
-    /// fade-out. The plan may sound up to
+    /// fade-out. A track may sound up to
     /// [`crate::MAX_RELEASE`] past the last note let go
-    /// ([`crate::Plan::held`]).
+    /// ([`crate::Part::held`]).
     #[default]
     Release,
 }

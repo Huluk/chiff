@@ -53,13 +53,11 @@ error returned:
    with `at: None`.
 8. A hit: nothing more; it has no pitch or length to check.
 
-A session and its tracks are planned in this order
+`Part::track` checks a track and its session in this order
 ([the planner](planner.md)):
 
 1. The session: its A4 (`InvalidA4`), its tuning (`InvalidTuning`);
-   its rate is checked by `Session::new` (`InvalidSampleRate`). Then
-   each track in turn, its error wrapped in `InTrack` by
-   `Session::plan_all`.
+   its rate is checked by `Session::new` (`InvalidSampleRate`).
 2. The track's style on its instrument (`Unsupported`), before the
    events, which mean nothing without it; then a voice's options, as
    in step 4 above; then a harmony's tempo
@@ -80,12 +78,10 @@ A session and its tracks are planned in this order
 ## InvalidSampleRate
 
 `InvalidSampleRate(rate)`: `Renderer::new` or `Session::new` with a
-rate outside 8 000 to 192 000 Hz; or, within it,
-`Renderer::render_clip` of a clip planned at another rate than the
-renderer's, `rate` the renderer's; or `Timeline::add` of a part at
-another rate than the timeline's, `rate` the part's. Examples:
-`Renderer::new(4000)`; a renderer at 44 100 Hz given a clip of a
-48 000 Hz plan. C: `CHIFF_ERROR_INVALID_SAMPLE_RATE` (6).
+rate outside 8 000 to 192 000 Hz; or, within it, `Timeline::add` of a part
+at another rate than the timeline's, `rate` the part's. Examples:
+`Renderer::new(4000)`; a timeline at 44 100 Hz given a track of a session
+at 48 000 Hz. C: `CHIFF_ERROR_INVALID_SAMPLE_RATE` (6).
 
 ## InvalidPitch
 
@@ -276,8 +272,7 @@ key outside 0 to 127 refused when the request is read.
 
 In the C interface: `CHIFF_ERROR_INVALID_A4` (22) to
 `CHIFF_ERROR_INVALID_EVENT` (27), `CHIFF_ERROR_INVALID_TEMPO_FACTOR`
-(30), and `InvalidKey`'s 21; `InTrack` is given as its inner error's
-code and its place.
+(30), and `InvalidKey`'s 21.
 
 - `InvalidA4(hz)`: the session's A4, or the one given to
   `TuningTable::hz` or `TuningTable::cents`, outside 220 to 880 Hz
@@ -292,8 +287,6 @@ code and its place.
   at its place (1 for C). `what` says what is wrong, for people, e.g.
   `"scl: not a pitch"`, `"kbm: reference key not mapped"`.
 - `InvalidStart { start, at }`: an event starting before 0.
-- `InTrack { track, error }`: from `Session::plan_all`, the error of the
-  track at `track`.
 - `InvalidGain { gain_db, at }`: an event's gain (`at: Some`) or the
   track's (`None`) not finite or above 48 dB.
 - `InvalidWeight { weight, at }`: a metric weight outside 0 to 1.
@@ -306,11 +299,9 @@ code and its place.
 
 ## Errors of the timeline
 
-In the C interface `CHIFF_ERROR_INVALID_CLIP` (31),
-`CHIFF_ERROR_INVALID_AUDIO` (32) and the codes of the others.
+In the C interface `CHIFF_ERROR_INVALID_AUDIO` (32) and the codes of the
+others.
 
-- `InvalidClip { at, samples }`: from `Part::plan`, fewer `samples`
-  given than the plan's clip at `at` has, 0 for none given.
 - `InvalidAudio { at }`: from `Part::audio`, the sample at `at` is NaN or
   an infinity.
 - From `Timeline::add`, `at` the number of parts added before:

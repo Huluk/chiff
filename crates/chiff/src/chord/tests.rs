@@ -121,7 +121,6 @@ fn lets_its_keys_go_without_a_step() {
                 .map(|p| (p.at, p.release))
                 .collect();
             assert_eq!(placed, [(0, false), (24_000, true)]);
-            assert!(!release.keep());
             let mut renderer = session.renderer();
             let held = renderer.render_clip(held).unwrap().samples;
             let after = renderer.render_clip(release).unwrap().samples;

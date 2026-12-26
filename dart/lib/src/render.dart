@@ -134,10 +134,7 @@ enum ChiffError {
   invalidGain(25),
   invalidWeight(26),
   invalidEvent(27),
-  invalidIndex(28),
-  invalidBuffer(29),
   invalidTempoFactor(30),
-  invalidClip(31),
   invalidAudio(32),
   invalidEmphasis(33);
 
