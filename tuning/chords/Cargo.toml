@@ -1,0 +1,13 @@
+[package]
+name = "tune-chords"
+description = "The recipe of the chords chiff::arrange finds for a tune, fitted to songs"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["arrange", "tuning"] }
+chiff-tune = { path = "../../crates/chiff-tune" }

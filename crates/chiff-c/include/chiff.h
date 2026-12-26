@@ -20,7 +20,8 @@ extern "C" {
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
  * (the voice is still being tuned), 21, the key's, 22 to 32, level 2's
  * (sessions, tracks and timelines), 33, the emphasis's, 34, the tune's,
- * 35, MIDI's, and 36 and 37, a pan's and stereo's; their numbers are reserved, but what they refuse may change
+ * 35, MIDI's, 36, a hand's, and 37 and 38, a pan's and stereo's; their
+ * numbers are reserved, but what they refuse may change
  * in any release.
  */
 #define CHIFF_OK 0
@@ -88,10 +89,13 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_TUNE 34
 /* Bytes that are no MIDI file of format 0 or 1, or a broken one. */
 #define CHIFF_ERROR_INVALID_MIDI 35
+/* A hand that cannot be written for a track: on another instrument, in bars
+ * out of order, over a lower hand. */
+#define CHIFF_ERROR_INVALID_HAND 36
 /* A pan not in -1 to 1. */
-#define CHIFF_ERROR_INVALID_PAN 36
+#define CHIFF_ERROR_INVALID_PAN 37
 /* A stereo's level not in 0 to 48 dB, or its delay not in 0 to 10 ms. */
-#define CHIFF_ERROR_INVALID_STEREO 37
+#define CHIFF_ERROR_INVALID_STEREO 38
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -406,7 +410,8 @@ void chiff_mixer_free(ChiffMixer *mixer);
  * chiff_timeline_add_track takes it), in the bars, the figure, the key and the chords
  * left_hand gives, JSON too, and puts its notes into out: a JSON array of
  * events as a track has them, NUL-terminated UTF-8, in order of start, then
- * of pitch; [] where there is none to write. The melody is not among them.
+ * of pitch; [] without a note or a chord in the bars. The melody is not among
+ * them. Without chords they are found for the melody, in the key.
  * Pass out to chiff_arrange_free once done. On failure out, where not NULL,
  * holds NULL, and *place, where not NULL, tells where the error lies in the
  * track, its track 0; on success place holds SIZE_MAX twice.

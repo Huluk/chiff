@@ -117,6 +117,14 @@ impl Grid {
         self.section(self.held(tick)).bar()
     }
 
+    /// Whether the bar at `tick` has two halves of whole beats, each of a dotted
+    /// quarter note or more, as in 4/4, 2/2 and 6/8.
+    pub(crate) fn is_halved(&self, tick: i64, quarter: i64) -> bool {
+        let section = self.section(self.held(tick));
+        let bar = section.bar();
+        bar % 2 == 0 && bar / 2 % section.beat() == 0 && bar >= 3 * quarter
+    }
+
     fn next_bar_line(&self, at: i64) -> i64 {
         let section = self.section(at);
         let next = at - section.place(at) + section.bar();

@@ -1,0 +1,126 @@
+//! The songs: the voice and the chords of the piano, as read from the scores.
+
+use std::path::Path;
+
+use chiff::arrange::tuning::{Place, places, tune_of};
+use chiff::arrange::{Bars, Key, Mode};
+use chiff::{Event, Instrument, Micros, Piano, Pitch, Style, Track, TrackNote};
+use chiff_tune::{Error, Result};
+
+pub struct Song {
+    pub composer: String,
+    /// Whether it has enough clear chords to be fitted to.
+    pub counted: bool,
+    pub key: Key,
+    pub track: Track,
+    pub bars: Bars,
+    /// The chord of each bar or half of one as 3 x root + kind (major, minor,
+    /// diminished), where it is clear.
+    pub written: Vec<Option<usize>>,
+    /// Chords to a bar, one or two.
+    pub each: usize,
+    /// What chiff::arrange reads of it, and the chord written at each place, its
+    /// root above the tonic.
+    pub places: Vec<Place>,
+    pub chords: Vec<Option<(usize, usize)>>,
+}
+
+impl Song {
+    /// Where the bar or half with chord `i` starts and ends.
+    pub fn frame(&self, i: usize) -> (i64, i64) {
+        let (Micros(start), Micros(end)) = (
+            self.bars.starts[i / self.each],
+            self.bars.starts[i / self.each + 1],
+        );
+        let middle = start + (end - start) / 2;
+        match (self.each, i % self.each) {
+            (1, _) => (start, end),
+            (_, 0) => (start, middle),
+            _ => (middle, end),
+        }
+    }
+
+    pub fn is_minor(&self) -> bool {
+        self.key.mode == Mode::Minor
+    }
+}
+
+/// The songs of `NAME.txt` and `NAME.tsv` in `dir`.
+pub fn load(dir: &Path, name: &str) -> Result<Vec<Song>> {
+    let read = |ending: &str| {
+        let path = dir.join(format!("{name}.{ending}"));
+        std::fs::read_to_string(&path).map_err(|e| Error::new(format!("{}: {e}", path.display())))
+    };
+    let (songs, about) = (read("txt")?, read("tsv")?);
+    let songs: Vec<&str> = songs.trim().split("\n\n").collect();
+    let about: Vec<&str> = about.lines().skip(1).collect();
+    if songs.len() != about.len() {
+        return Err(Error::new(format!(
+            "{name}: {} songs, {} named",
+            songs.len(),
+            about.len()
+        )));
+    }
+    let numbered = songs.iter().zip(&about).enumerate();
+    let song = |(i, (song, about)): (usize, (&&str, &&str))| {
+        parse(song, about)
+            .ok_or_else(|| Error::new(format!("{name}: song {} cannot be read", i + 1)))
+    };
+    numbered.map(song).collect()
+}
+
+fn parse(song: &str, about: &str) -> Option<Song> {
+    let mut lines = song.lines().map(|line| {
+        let numbers = line.split_whitespace().map(|n| n.parse::<i64>().ok());
+        numbers.collect::<Option<Vec<i64>>>()
+    });
+    let (head, starts, written) = (lines.next()??, lines.next()??, lines.next()??);
+    let note = |line: Option<Vec<i64>>| {
+        let line = line?;
+        let (start, end, key) = (*line.first()?, *line.get(1)?, *line.get(2)?);
+        let key = Pitch::Key(u8::try_from(key).ok()?);
+        Some(Event::Note(TrackNote::new(
+            key,
+            Micros(start),
+            Micros(end - start),
+        )))
+    };
+    let notes: Vec<Event> = lines.map(note).collect::<Option<_>>()?;
+    let about: Vec<&str> = about.split('\t').collect();
+    let tonic = u8::try_from(*head.get(2)?).ok()?;
+    let mode = if *about.get(3)? == "minor" {
+        Mode::Minor
+    } else {
+        Mode::Major
+    };
+    let bars = Bars::new(
+        starts.into_iter().map(Micros).collect(),
+        u8::try_from(head[0]).ok()?,
+    );
+    let bars = bars.division(u8::try_from(head[1]).ok()?);
+    let track = Track::new(Instrument::Piano(Piano::default()), Style::Melody, notes);
+    let tune = tune_of(&track, &bars).ok()?;
+    let of_bar = 4 * tune.quarter * i64::from(tune.metre.beats) / i64::from(tune.metre.unit);
+    let each = written.len() / (bars.starts.len() - 1);
+    let written: Vec<Option<usize>> = written
+        .into_iter()
+        .map(|c| usize::try_from(c).ok())
+        .collect();
+    let places = places(&tune);
+    let chord = |place: &Place| {
+        let half = usize::from(each == 2 && place.start % of_bar * 2 >= of_bar);
+        let chord = (*written.get((place.start / of_bar) as usize * each + half)?)?;
+        Some(((chord / 3 + 12 - usize::from(tonic)) % 12, chord % 3))
+    };
+    Some(Song {
+        composer: (*about.first()?).to_owned(),
+        counted: *about.get(5)? == "yes",
+        key: Key::new(tonic, mode),
+        chords: places.iter().map(chord).collect(),
+        track,
+        bars,
+        written,
+        each,
+        places,
+    })
+}

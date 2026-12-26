@@ -300,7 +300,7 @@ In the C interface: `CHIFF_ERROR_INVALID_A4` (22) to
 ## Errors of the timeline
 
 In the C interface `CHIFF_ERROR_INVALID_AUDIO` (32), `CHIFF_ERROR_INVALID_PAN`
-(36), `CHIFF_ERROR_INVALID_STEREO` (37) and the codes of the others.
+(37), `CHIFF_ERROR_INVALID_STEREO` (38) and the codes of the others.
 
 - `InvalidAudio { at }`: from `Part::audio`, the sample at `at` is NaN or
   an infinity.
@@ -329,3 +329,26 @@ The longest tune is 100 000 quarter notes; `at` is a place in the list named.
 
 The last three are not looked at for chant. A metre whose bar is not in whole
 ticks is no error: the first then counts as 4/4, a change as none.
+
+## Errors of a hand
+
+`left_hand`, `right_hand`, `harmonize` and `guess_key` of `chiff::arrange` ([left
+hand](planner.md#left-hand)) return its `HandError`. In the C interface all are
+`CHIFF_ERROR_INVALID_HAND` (36), with a message that says which hand and why,
+also for a track that asks for one. `at` is a place among the track's events.
+
+- `Instrument`: a left hand on another instrument than the piano, the
+  harpsichord, the organ and the harp, a right one on another than the piano.
+  The chords and the key are found for any.
+- `Style`: neither a melody nor a harmony; for a right hand also a harmony
+  without a lead.
+- `LowerHand { at }`: a note of the lower hand, which the track then has
+  already.
+- `Event { at }`: a hit, or a note or a chord that starts before 0 or has no
+  length.
+- `Bars`: not as `Bars` says: fewer than two starts, one before 0 or not after
+  the one before it, beats not 1 to 16, a division not 1 to 4; to find chords
+  or a key in, also more than 100 000 quarter notes.
+- `NoNotes`: from `guess_key` alone, no note in the bars.
+
+A track without a note or a chord in the bars is no error; it stays as it is.

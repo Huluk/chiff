@@ -32,10 +32,10 @@ void main() {
     'bars': [0, 2000000, 4000000],
     'beats': 4,
     'figure': 'held',
+    'key': {'tonic': 2, 'mode': 'dorian'},
   };
   const given = {
     ...bars,
-    'key': {'tonic': 2, 'mode': 'dorian'},
     'chords': [
       [
         0,
@@ -126,13 +126,19 @@ void main() {
     );
   });
 
-  test('writes no right hand for a harp, nor one it cannot read', () {
+  final refusesTheHand = throwsA(
+    isA<ChiffException>()
+        .having((e) => e.error, 'error', ChiffError.invalidHand)
+        .having((e) => (e.track, e.event), 'place', (0, null)),
+  );
+
+  test('refuses a right hand for a harp, and one it cannot read', () {
     expect(
-      arrangeRightHand(melody(instrument: 'harp'), {
-        'bars': [0, 4000000],
-        'beats': 4,
-      }),
-      isEmpty,
+      () => arrangeRightHand(
+        melody(instrument: 'harp'),
+        {...bars}..remove('figure'),
+      ),
+      refusesTheHand,
     );
     expect(
       () => arrangeRightHand(melody(), bars),
@@ -146,8 +152,11 @@ void main() {
     );
   });
 
-  test('writes nothing for a flute', () {
-    expect(arrangeLeftHand(melody(instrument: 'flute'), given), isEmpty);
+  test('refuses a left hand for a flute', () {
+    expect(
+      () => arrangeLeftHand(melody(instrument: 'flute'), given),
+      refusesTheHand,
+    );
   });
 
   test('finds chords for a tune', () {
@@ -165,9 +174,12 @@ void main() {
     final chords = findChords(tune);
     expect(
       [for (final (tick, chord) in chords) (tick, chord['root'])],
-      [(0, 7), (1920, 0), (3840, 5), (5760, 7)],
+      [(0, 7), (1920, 0), (3840, 2), (5760, 7)],
     );
-    expect(chords.map((chord) => chord.$2['kind']).toSet(), {'major'});
+    expect(
+      [for (final (_, chord) in chords) chord['kind']],
+      ['major', 'major', 'minor', 'major'],
+    );
     expect(findChords({...tune, 'notes': <Object?>[]}), isEmpty);
     expect(
       () => findChords({...tune, 'key': 'G'}),

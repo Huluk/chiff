@@ -4,11 +4,10 @@
 //! Only with the feature `arrange`, off by default. The scores its tables are
 //! counted from and fitted to are credited in `CREDITS.md`.
 //!
-//! It writes a left hand under a melody ([`left_hand()`]), in the key and the
-//! chords the caller knows ([`Harmony`]) or in those it guesses, notes under
-//! the melody for a piano's right hand ([`right_hand()`]), and says which notes
-//! get an ornament ([`ornaments()`]), as signs that [`crate::play_ornaments`]
-//! plays:
+//! It writes a left hand under a melody ([`left_hand()`]) and notes under the
+//! melody for a piano's right hand ([`right_hand()`]), in the key and the
+//! chords of a [`Harmony`], and says which notes get an ornament
+//! ([`ornaments()`]), as signs that [`crate::play_ornaments`] plays:
 //!
 //! ```
 //! use chiff::arrange::{
@@ -27,20 +26,23 @@
 //!
 //! // D Dorian: D minor for a bar, then C.
 //! let key = Key::new(2, Mode::Dorian);
-//! let given = Harmony::default().key(key).chords(vec![
+//! let given = Harmony::new(key, vec![
 //!     (Micros(0), Chord::new(2, ChordKind::Minor)),
 //!     (Micros(2_000_000), Chord::new(0, ChordKind::Major)),
 //! ]);
-//! let track = left_hand(track, &bars, Figure::MovingBass, &given);
+//! let track = left_hand(track, &bars, Figure::MovingBass, &given)?;
 //! assert!(track.events.len() > 8);
 //!
 //! let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5);
 //! let track = improvise::expression(track, 0.5);
 //! let track = play_ornaments(track, &signs, Some(key.scale()));
+//! # Ok::<(), chiff::arrange::HandError>(())
 //! ```
 //!
-//! [`chords()`] finds chords to accompany a [`Tune`] read from a score, in a
-//! key the caller knows, and [`downbeat()`] its first bar line.
+//! The hands play a harmony and find none. Where the chords are not known,
+//! [`harmonize()`] finds them for a track and [`chords()`] for a [`Tune`] read
+//! from a score, which says more: both in a key the caller knows, or takes from
+//! [`guess_key()`]. [`downbeat()`] finds a tune's first bar line.
 //!
 //! The right hand comes before the left, the left before what
 //! [`crate::improvise`] adds, the ornaments are played after its expression.
@@ -48,19 +50,33 @@
 
 mod bars;
 mod bass;
+mod chain;
+mod chord_tables;
 mod chords;
 mod downbeat;
+mod guess_key;
+mod hands;
+mod harmonize;
 mod harmony;
 mod left_hand;
 mod metre;
 mod ornaments;
+mod places;
 mod right_hand;
+#[cfg(test)]
+mod testing;
 mod tune;
+#[cfg(feature = "tuning")]
+#[doc(hidden)]
+pub mod tuning;
 mod voices;
 
 pub use bars::Bars;
 pub use chords::chords;
 pub use downbeat::downbeat;
+pub use guess_key::guess_key;
+pub use hands::HandError;
+pub use harmonize::harmonize;
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
 pub use left_hand::{Figure, left_hand};
 pub use metre::Metre;

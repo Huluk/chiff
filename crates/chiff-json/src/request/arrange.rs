@@ -2,9 +2,11 @@
 //! tune to find chords for, read from JSON, in the shape
 //! doc/c-interface.md gives ("The arrangement"), by the rules of the request.
 
+use std::fmt;
+
 use chiff::arrange::{
-    Bars, Chant, Chord, ChordKind, Figure, Harmony, Key, Metre, Mode, Tune, TuneError, TuneNote,
-    left_hand, right_hand,
+    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, Tune, TuneError,
+    TuneNote, harmonize, left_hand, right_hand,
 };
 use chiff::{Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
@@ -21,8 +23,7 @@ pub(crate) struct ArrangedJson {
     division: u8,
     #[serde(default)]
     figure: Option<FigureJson>,
-    #[serde(default)]
-    key: Option<KeyJson>,
+    key: KeyJson,
     #[serde(default)]
     chords: Option<Vec<(i64, ChordJson)>>,
     #[serde(default)]
@@ -39,10 +40,22 @@ pub(crate) struct FullerJson {
     division: u8,
     #[serde(default = "amount")]
     amount: f64,
-    #[serde(default)]
-    key: Option<KeyJson>,
+    key: KeyJson,
     #[serde(default)]
     chords: Option<Vec<(i64, ChordJson)>>,
+}
+
+/// Why a hand could not be written, and which.
+#[derive(Debug)]
+pub(crate) struct HandFailure {
+    pub(crate) hand: &'static str,
+    pub(crate) error: HandError,
+}
+
+impl fmt::Display for HandFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.hand, self.error)
+    }
 }
 
 /// A tune and its key, if known.
@@ -128,7 +141,7 @@ pub(crate) struct ChordJson {
     kind: ChordKindJson,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, Clone, Copy)]
 enum ChordKindJson {
     #[serde(rename = "major")]
     Major,
@@ -186,24 +199,32 @@ pub(crate) fn parse_fuller(json: &str) -> Result<FullerJson, serde_json::Error> 
 }
 
 /// The bars that start, and at last end, at `starts`.
-fn bars(starts: Vec<i64>, beats: u8, division: u8) -> Bars {
-    Bars::new(starts.into_iter().map(Micros).collect(), beats).division(division)
+fn bars(starts: &[i64], beats: u8, division: u8) -> Bars {
+    Bars::new(starts.iter().copied().map(Micros).collect(), beats).division(division)
 }
 
-/// What is known of the harmony.
-fn harmony(key: Option<KeyJson>, chords: Option<Vec<(i64, ChordJson)>>) -> Harmony {
-    let mut given = Harmony::default();
-    if let Some(key) = key {
-        given = given.key(Key::new(key.tonic, key.mode.into()));
+/// The chords given in `key`, or those found for `melody` in `bars`.
+fn harmony(
+    melody: &Track,
+    bars: &Bars,
+    key: &KeyJson,
+    chords: Option<&[(i64, ChordJson)]>,
+) -> Result<Harmony, HandError> {
+    let key = key.read();
+    let Some(chords) = chords else {
+        return harmonize(melody, bars, key);
+    };
+    let chords = chords.iter().map(|(start, chord)| {
+        let chord = Chord::new(chord.root, chord.kind.into());
+        (Micros(*start), chord)
+    });
+    Ok(Harmony::new(key, chords.collect()))
+}
+
+impl KeyJson {
+    fn read(&self) -> Key {
+        Key::new(self.tonic, self.mode.into())
     }
-    if let Some(chords) = chords {
-        let chords = chords.into_iter().map(|(start, chord)| {
-            let chord = Chord::new(chord.root, chord.kind.into());
-            (Micros(start), chord)
-        });
-        given = given.chords(chords.collect());
-    }
-    given
 }
 
 impl TuneJson {
@@ -214,8 +235,7 @@ impl TuneJson {
     }
 
     pub(crate) fn key(&self) -> Option<Key> {
-        let key = self.key.as_ref()?;
-        Some(Key::new(key.tonic, key.mode.into()))
+        self.key.as_ref().map(KeyJson::read)
     }
 
     pub(crate) fn downbeat(self) -> Result<i64, TuneError> {
@@ -272,11 +292,22 @@ impl From<Chord> for ChordJson {
 
 impl FullerJson {
     /// `track` with the notes added after its events.
-    pub(crate) fn play_with(self, track: Track) -> Track {
-        let bars = bars(self.bars, self.beats, self.division);
-        let given = harmony(self.key, self.chords);
-        right_hand(track, &bars, self.amount, &given)
+    pub(crate) fn play_with(self, track: Track) -> Result<Track, HandFailure> {
+        let bars = bars(&self.bars, self.beats, self.division);
+        harmony(&track, &bars, &self.key, self.chords.as_deref())
+            .and_then(|harmony| right_hand(track, &bars, self.amount, &harmony))
+            .map_err(|error| HandFailure {
+                hand: "right_hand",
+                error,
+            })
     }
+}
+
+/// A left hand to write once its harmony is known.
+pub(crate) struct Arranged {
+    bars: Bars,
+    figure: Option<FigureJson>,
+    harmony: Harmony,
 }
 
 impl ArrangedJson {
@@ -285,9 +316,28 @@ impl ArrangedJson {
         self.alone
     }
 
+    /// The left hand for `melody`, to which notes may be added before it.
+    pub(crate) fn harmonize(self, melody: &Track) -> Result<Arranged, HandFailure> {
+        let bars = bars(&self.bars, self.beats, self.division);
+        let harmony = harmony(melody, &bars, &self.key, self.chords.as_deref());
+        Ok(Arranged {
+            harmony: harmony.map_err(of_left_hand)?,
+            bars,
+            figure: self.figure,
+        })
+    }
+}
+
+fn of_left_hand(error: HandError) -> HandFailure {
+    HandFailure {
+        hand: "left_hand",
+        error,
+    }
+}
+
+impl Arranged {
     /// `track` with the left hand added after its events.
-    pub(crate) fn play_under(self, track: Track) -> Track {
-        let bars = bars(self.bars, self.beats, self.division);
+    pub(crate) fn play_under(self, track: Track) -> Result<Track, HandFailure> {
         let figure = match self.figure {
             None => Figure::usual(&track.instrument),
             Some(FigureJson::Broken) => Figure::Broken,
@@ -297,8 +347,7 @@ impl ArrangedJson {
             Some(FigureJson::MovingBass) => Figure::MovingBass,
             Some(FigureJson::OpenFifths) => Figure::OpenFifths,
         };
-        let given = harmony(self.key, self.chords);
-        left_hand(track, &bars, figure, &given)
+        left_hand(track, &self.bars, figure, &self.harmony).map_err(of_left_hand)
     }
 }
 

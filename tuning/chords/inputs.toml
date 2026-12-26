@@ -1,0 +1,39 @@
+# How strongly the tables are held near 0 (half this times the square of each
+# number, against the logarithm of the chords' likelihood), and how far a refit
+# may lie from what is shipped.
+
+[limits.notes]
+value = 0.1
+by = "claude"
+date = "2026-12-26"
+why = "from 0.01 to 1 the songs of composers left out come out alike, within 0.05 %"
+
+[limits.steps]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "as with 5"
+
+[limits.chords]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "as with 0.2 and 5"
+
+[limits.key]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "keys guessed of composers left out: 476 songs, 478 with 0.2, 470 with 5"
+
+[tolerance."*"]
+value = 0.03
+by = "claude"
+date = "2026-12-26"
+why = "the fit is the same each time; another platform may round a number or two differently"
+
+[tolerance.by_ear]
+value = 1.0
+by = "claude"
+date = "2026-12-26"
+why = "chosen in steps of 0.5 by a count of chords, which is flat around it"

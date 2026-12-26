@@ -44,12 +44,12 @@ long sounds in an isolate of their own (`Isolate.run`).
   its beat. `at(time)` is when something written at `time` is played. How
   loud and how strongly notes are played is the track's `expression`.
 - `arrangeLeftHand(track, leftHand)`: the notes of a left hand written under the
-  melody of a track, as event maps to add to one
-  ([the arrangement](../doc/c-interface.md#the-arrangement)); `leftHand` holds the `bars`
-  and what is known of the `figure`, the `key` and the `chords`.
+  melody of a track, as event maps to add to one ([the
+  arrangement](../doc/c-interface.md#the-arrangement)); `leftHand` holds the
+  `bars`, the `key` and what is known of the `figure` and the `chords`.
 - `arrangeRightHand(track, rightHand)`: likewise notes under the melody for the
   hand that plays it, on the piano, so that it sounds fuller; `rightHand` holds
-  the `bars`, the `amount` and what is known of the `key` and the `chords`.
+  the `bars`, the `key`, the `amount` and the `chords` if known.
   Add them to the track before `arrangeLeftHand`.
 - `findChords(tune)`: chords to accompany a tune, each with its tick
   ([chords for a tune](../doc/c-interface.md#chords-for-a-tune)); `tune` holds

@@ -7,12 +7,13 @@ import 'types.dart';
 /// The notes of a left hand written under the melody of [track], JSON as
 /// [ChiffTimeline.addTrack] takes it: events to add to a track, each a map
 /// `{'note': ...}`, in order of start, then of pitch. The melody is not among
-/// them. Empty where there is none to write, as on a flute.
+/// them. Empty without a note or a chord in the bars.
 ///
-/// [leftHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the `bars` and
-/// their `beats`, and as far as known the `figure`, the `key` and the `chords`;
-/// chiff chooses the rest. Throws a [ChiffException] if chiff cannot read one of
-/// the two.
+/// [leftHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the `bars`
+/// and their `beats`, the `key`, and as far as known the `figure` and the
+/// `chords`; chiff chooses the rest. Throws a [ChiffException] if chiff cannot
+/// read one of the two, [ChiffError.invalidHand] where there is no such hand,
+/// as on a flute.
 List<Map<String, Object?>> arrangeLeftHand(
   Map<String, Object?> track,
   Map<String, Object?> leftHand,
@@ -20,14 +21,15 @@ List<Map<String, Object?>> arrangeLeftHand(
 
 /// Notes written under many of the melody's of [track], one or two for the hand
 /// that plays it, so that it sounds fuller: events to add to the track, as
-/// [arrangeLeftHand] returns them. Empty on every instrument but the piano, and
-/// where the track has a lower hand already.
+/// [arrangeLeftHand] returns them.
 ///
-/// [rightHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the `bars` and
-/// their `beats`, the `amount` from 0 to 1, 0.5 if left out, and as far as known
-/// the `key` and the `chords`. For a left hand as well, add these notes to the
-/// track first, then call [arrangeLeftHand] with it. Throws a [ChiffException] if
-/// chiff cannot read one of the two.
+/// [rightHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the
+/// `bars` and their `beats`, the `key`, the `amount` from 0 to 1, 0.5 if left
+/// out, and the `chords` if known. For a left hand as well, add these notes to
+/// the track first, then call [arrangeLeftHand] with it. Throws a
+/// [ChiffException] if chiff cannot read one of the two,
+/// [ChiffError.invalidHand] on every instrument but the piano and where the
+/// track has a lower hand already.
 List<Map<String, Object?>> arrangeRightHand(
   Map<String, Object?> track,
   Map<String, Object?> rightHand,
