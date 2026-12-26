@@ -99,7 +99,7 @@ final class ChiffTimeline {
   Pointer<NativeTimeline> get _live =>
       _disposed ? throw StateError('timeline disposed') : _handle;
 
-  /// [_live], to add to.
+  /// [_live], with no isolate at work on it.
   Pointer<NativeTimeline> get _unused {
     final handle = _live;
     if (_uses > 0) throw StateError('timeline being rendered or measured');
@@ -216,6 +216,18 @@ final class ChiffTimeline {
       }
     });
   }
+
+  /// Renders the tracks in this isolate, which waits until all is rendered:
+  /// for tests, where [render]'s isolates are in the way. Throws a
+  /// [ChiffException] as [render], and a [StateError] while [render],
+  /// [measure] or [peak] runs.
+  void renderSync() => using((arena) {
+    final handle = _unused;
+    final rendered = arena<Bool>();
+    do {
+      _check(chiff_timeline_render_next(handle, 0, rendered));
+    } while (rendered.value);
+  });
 
   /// The sample up to which a [ChiffMixer] that starts at sample [from] can
   /// be read now without stopping short, at most [samples]; [from] where it
