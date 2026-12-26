@@ -1,6 +1,6 @@
 //! Keys and chords, as a caller gives them.
 
-use chiff::Micros;
+use crate::Micros;
 
 /// A key: its tonic and its mode.
 #[non_exhaustive]
@@ -18,7 +18,7 @@ impl Key {
     }
 
     /// Whether each pitch class, from C to B, belongs to the key, as
-    /// [`chiff::play_ornaments`] takes it. Minor has its minor seventh alone:
+    /// [`crate::play_ornaments`] takes it. Minor has its minor seventh alone:
     /// for a piece that goes by the leading note, set that instead.
     pub fn scale(self) -> [bool; 12] {
         let steps: [u8; 7] = match self.mode {

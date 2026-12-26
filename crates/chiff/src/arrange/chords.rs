@@ -2,12 +2,12 @@
 //! hold its notes and how they follow each other. The weights are set by hand,
 //! none of them fitted.
 
-use crate::harmony::{Chord, ChordKind, Key, Mode};
-use crate::metre::{Grid, lasting};
-use crate::tune::{Tune, TuneError, TuneNote};
+use crate::arrange::harmony::{Chord, ChordKind, Key, Mode};
+use crate::arrange::metre::{Grid, lasting};
+use crate::arrange::tune::{Tune, TuneError, TuneNote};
 
 /// Chords to accompany `tune` in `key`, each from its tick until the next one's:
-/// what a [`Harmony`](crate::Harmony) takes, once its ticks are times.
+/// what a [`Harmony`](crate::arrange::Harmony) takes, once its ticks are times.
 ///
 /// Each bar has one chord, or two, half a bar each, where that fits its notes
 /// clearly better; one that goes on is not repeated. An upbeat before the first
@@ -15,7 +15,7 @@ use crate::tune::{Tune, TuneError, TuneNote};
 /// triads of the mode and, in major and minor, the dominant seventh. The tune
 /// tends to start and close on the tonic.
 ///
-/// A [`Chant`](crate::Chant) has few chords, after the accompaniments of the Solesmes
+/// A [`Chant`](crate::arrange::Chant) has few chords, after the accompaniments of the Solesmes
 /// tradition: they change where a neume starts, rather at the start of a phrase,
 /// and the other notes pass. In minor it has none of the raised seventh.
 ///
@@ -411,8 +411,8 @@ fn changes(starts: impl Iterator<Item = i64>, path: Vec<Chord>) -> Vec<(i64, Cho
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::metre::Metre;
-    use crate::tune::Chant;
+    use crate::arrange::metre::Metre;
+    use crate::arrange::tune::Chant;
 
     const Q: i64 = 480;
 

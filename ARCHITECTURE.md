@@ -9,9 +9,8 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 
 | Crate | What | Licence |
 |---|---|---|
-| `crates/chiff` | the models and the level-1 API | MIT |
+| `crates/chiff` | the models, the API, and with the feature `arrange` what writes notes to play | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
-| `crates/chiff-arrange` | writes notes for chiff to play: a left hand under a melody, a fuller right hand, chords for a tune, and where ornaments go | MIT ([README](crates/chiff-arrange/README.md)) |
 | `crates/chiff-midi` | reads MIDI files into tracks for chiff to play | MIT ([README](crates/chiff-midi/README.md)) |
 | `crates/chiff-json` | what the interfaces to other languages share: requests read from JSON, notes written as JSON, error codes; never published | MIT ([README](crates/chiff-json/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
@@ -29,8 +28,10 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
 
 `chiff` has no dependencies and no `unsafe`, and never depends on
-`chiff-organ`, `chiff-arrange` or `chiff-midi`: it plays the notes it is given (the
-performance), `chiff-arrange` writes notes (the arrangement) through its public API.
+`chiff-organ` or `chiff-midi`: it plays the notes it is given (the performance).
+Its module `arrange` writes notes (the arrangement), only with the feature
+`arrange`, off by default. It uses the rest of chiff, and nothing in the rest
+uses it, which only review keeps so.
 `chiff-json` adds serde for the JSON request.
 `chiff-tune` reaches chiff's fitted constants through `chiff`'s cargo
 feature `tuning`: off by default, unstable and outside semver.
@@ -86,9 +87,9 @@ feature `tuning`: off by default, unstable and outside semver.
 - `fixtures.rs` (tests only), with `crates/chiff/fixtures/`: values
   tests expect.
 
-## Modules of `chiff-arrange`
+### `chiff::arrange`
 
-`crates/chiff-arrange/src/`:
+`crates/chiff/src/arrange/`, with the feature `arrange`:
 
 - `harmony.rs`: keys and chords, as a caller gives them: `Key`, `Mode`,
   `Chord`, `ChordKind`, `Harmony`.
@@ -97,7 +98,7 @@ feature `tuning`: off by default, unstable and outside semver.
   `bass.rs`: a bass that moves.
 - `right_hand.rs`: notes under the melody, in the hand that plays it.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played
-  is chiff's (`plan/ornaments.rs`); `random.rs`: the seeded draw.
+  is the planner's (`plan/ornaments.rs`).
 - `bars.rs`: the bars they write in.
 - `tune.rs`: a tune as its score has it; `metre.rs`: its bars in ticks, and how
   strong each place in them is; `chords.rs`: chords for it in a key given;
@@ -122,7 +123,7 @@ feature `tuning`: off by default, unstable and outside semver.
 - `request.rs`: the JSON request read into a `Sound`;
   `request/track.rs`: sessions and tracks; `request/arrange.rs`: a left hand and
   notes for the right one to write, and a tune to find chords for.
-- `written.rs`: notes and chords by `chiff-arrange`, written as JSON.
+- `written.rs`: notes and chords by `chiff::arrange`, written as JSON.
 - `midi.rs`: a MIDI file read by `chiff-midi`, written as JSON.
 - `failure.rs`: the error codes, and the track and event an error lies in.
 
@@ -135,7 +136,7 @@ feature `tuning`: off by default, unstable and outside semver.
 - `src/session.rs`: sessions, and where an error in a track lies;
   `src/rubato.rs`: a rubato;
   `src/timeline.rs`: audio, timelines and mixers.
-- `src/arrange.rs`: notes and chords by `chiff-arrange`, `chiff_arrange_…`; apart
+- `src/arrange.rs`: notes and chords by `chiff::arrange`, `chiff_arrange_…`; apart
   from the rest, so that they can become a library of their own.
 - `src/midi.rs`: MIDI files, `chiff_midi_…`; `src/written.rs`: how it and the
   arrangement hand out JSON.

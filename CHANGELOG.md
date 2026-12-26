@@ -1,15 +1,14 @@
 # Changelog
 
 What someone calling chiff meets differently, one section per version of
-`chiff`, `chiff-organ`, `chiff-arrange` and `chiff-midi`, which are released
-together.
+`chiff`, `chiff-organ` and `chiff-midi`, which are released together.
 
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being
 planned and mixed by the caller, every note has a release after its length,
-and there are two new crates: `chiff-arrange` writes accompaniments, and
-`chiff-midi` reads MIDI files.
+the new feature `arrange` writes accompaniments, and a new crate,
+`chiff-midi`, reads MIDI files.
 
 ### Changes that need yours
 
@@ -58,7 +57,7 @@ noise, and another person for the voice.
 - `improvise::expression` and `improvise::rubato` shape a track as a player
   would; `split_hands` guesses a pianist's hands; `play_ornaments` plays
   trills, mordents, turns, cuts, strikes and rolls.
-- `chiff-arrange`, a new crate: `left_hand` and `right_hand` write an
+- `chiff::arrange`, with the new feature `arrange`: `left_hand` and `right_hand` write an
   accompaniment for a melody, in a given key and chords or guessed ones,
   `ornaments` chooses where to ornament it, and `chords` and `downbeat` find
   the chords and the first bar line of a tune.

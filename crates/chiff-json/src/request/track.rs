@@ -4,13 +4,13 @@
 //! fields a constructor takes required, fields a setter sets defaulting
 //! as the setter does.
 
+use chiff::arrange::{Bars, OrnamentStyle, ornaments};
 use chiff::{
     Accent, Data, Error, Event, Hand, Lead, Micros, NoteEnd, Ornament, Pitch, Session, Style,
     Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
     improvise::{self, RubatoStyle},
     play_ornaments, split_hands,
 };
-use chiff_arrange::{Bars, OrnamentStyle, ornaments};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 
@@ -112,7 +112,7 @@ pub(crate) struct TrackJson {
     ornaments: OrnamentsJson,
 }
 
-/// Whether [`chiff_arrange::right_hand`] adds notes under the melody of the track
+/// Whether [`chiff::arrange::right_hand`] adds notes under the melody of the track
 /// as it is read, before a left hand is made up.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -122,7 +122,7 @@ enum RightHandJson {
     Improvised(FullerJson),
 }
 
-/// Whether [`split_hands`] finds or [`chiff_arrange::left_hand`] makes up the
+/// Whether [`split_hands`] finds or [`chiff::arrange::left_hand`] makes up the
 /// left hand of the track as it is read, before its expression.
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -635,11 +635,11 @@ impl EventJson {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chiff::arrange::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
     use chiff::{
         Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Part, Phone, Piano, PlainTone,
         Singer, Spread, Voice, Vowel,
     };
-    use chiff_arrange::{Chord, ChordKind, Figure, Harmony, Key, Mode, left_hand, right_hand};
 
     fn read(json: &str) -> Track {
         parse_track(json).unwrap_or_else(|e| panic!("{json}: {e}"))
@@ -686,7 +686,7 @@ mod tests {
         }
     }
 
-    /// The track as [`split_hands`] or [`chiff_arrange::left_hand`] returns it,
+    /// The track as [`split_hands`] or [`chiff::arrange::left_hand`] returns it,
     /// before its expression.
     #[test]
     fn finds_or_makes_up_a_left_hand_where_asked() {
@@ -732,7 +732,7 @@ mod tests {
         }
     }
 
-    /// The track as [`chiff_arrange::right_hand`] returns it, before a left hand
+    /// The track as [`chiff::arrange::right_hand`] returns it, before a left hand
     /// and the expression.
     #[test]
     fn makes_a_right_hand_fuller_where_asked() {

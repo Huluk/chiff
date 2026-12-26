@@ -8,15 +8,17 @@
 //! of a hymn, whose voices are led in `voices.rs`, and the bass line that moves, of
 //! `bass.rs`.
 
-use chiff::{
+use crate::{
     Event, Hand, HarpKind, Instrument, InstrumentKind, Lead, MAX_NOTE, Micros, Pitch, Style, Track,
     TrackNote,
 };
 
-use crate::bars::Bars;
-use crate::bass::{Place, line};
-use crate::harmony::{Chord, ChordKind, Harmony, Key, Mode, Quality};
-use crate::voices::{Voices, lead};
+use crate::arrange::bars::Bars;
+use crate::arrange::bass::{Place, line};
+use crate::arrange::harmony::{Chord, ChordKind, Harmony, Key, Mode, Quality};
+use crate::arrange::voices::{Voices, lead};
+use crate::plan::harmony::level_under_lead;
+use crate::plan::rules::key_of;
 
 /// How a left hand plays its chords ([`left_hand()`]).
 #[non_exhaustive]
@@ -67,7 +69,7 @@ impl Figure {
 
 /// `track` with a left hand made up under its melody, for a piano, a
 /// harpsichord, an organ or a harp: to call before
-/// [`chiff::improvise::expression()`] and [`chiff::Part::track`].
+/// [`crate::improvise::expression()`] and [`crate::Part::track`].
 ///
 /// The key and the chords are those of `given`. What it leaves out is guessed
 /// from the notes of the melody in each of `bars`, the likeliest as in the
@@ -314,11 +316,11 @@ pub(crate) fn strikes_of(event: &Event) -> Option<Vec<Strike>> {
         return None;
     }
     let end = Micros(start.0.saturating_add(length.0));
-    let strikes = pitches.iter().map(|pitch| match *pitch {
-        Pitch::Key(key) | Pitch::Exact { key, .. } => Some(Strike { start, end, key }),
-        _ => None,
+    let strikes = pitches.iter().map(|&pitch| {
+        let key = key_of(pitch);
+        Strike { start, end, key }
     });
-    strikes.collect()
+    Some(strikes.collect())
 }
 
 fn made_up(track: &Track, bars: &Bars, figure: Figure, given: &Harmony) -> Option<Vec<TrackNote>> {
@@ -582,7 +584,7 @@ fn sing(span: &Span, voices: Voices, touch: Touch, notes: &mut Vec<TrackNote>) {
     touch.strike(span.start, span.end, &struck, notes);
     // The planner lifts the highest note of a chord over the others, here
     // the voices are to sound alike.
-    let under = 20.0 * Lead::level_under(struck.len()).log10();
+    let under = 20.0 * level_under_lead(struck.len()).log10();
     for (note, place) in notes[first..].iter_mut().zip(1..) {
         let planned = if place == struck.len() { 0.0 } else { under };
         note.gain_db = VOICE_DB - planned;
@@ -848,8 +850,8 @@ fn play(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chiff::testing::{Placement, plan_of};
-    use chiff::{Flute, Harp, Harpsichord, Organ, Part, Piano, Session, TrackChord};
+    use crate::plan::Placement;
+    use crate::{Flute, Harp, Harpsichord, Organ, Part, Piano, Session, TrackChord};
 
     const FIGURES: [Figure; 6] = [
         Figure::Broken,
@@ -1035,7 +1037,7 @@ mod tests {
         }
         // The planner gives all voices one level.
         let harp = on(Instrument::Harp(Harp::default()), played.clone());
-        let plan = plan_of(&Session::new(48_000).unwrap(), &harp).unwrap();
+        let plan = Session::new(48_000).unwrap().plan(&harp).unwrap();
         let level = |p: &Placement| p.gain * p.level;
         let held = plan.placements().iter().filter(|p| !p.release);
         let quiet = held.map(level).filter(|l| *l < 0.5);

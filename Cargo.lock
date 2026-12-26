@@ -49,20 +49,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "chiff-arrange"
-version = "0.2.0"
-dependencies = [
- "chiff",
- "chiff-organ",
- "hound",
-]
-
-[[package]]
 name = "chiff-c"
 version = "0.2.0"
 dependencies = [
  "chiff",
- "chiff-arrange",
  "chiff-json",
  "chiff-organ",
  "serde_json",
@@ -81,7 +71,6 @@ name = "chiff-json"
 version = "0.2.0"
 dependencies = [
  "chiff",
- "chiff-arrange",
  "chiff-midi",
  "serde",
  "serde_json",
