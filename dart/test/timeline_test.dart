@@ -124,6 +124,24 @@ void main() {
     }
   });
 
+  test('renders in this isolate, as in others', () async {
+    final others = onDemand();
+    final done = others.render();
+    expect(others.renderSync, throwsStateError);
+    await done;
+    final timeline = onDemand()..renderSync();
+    expect(timeline.readyTo(), timeline.samples);
+    final want = others.mixer();
+    final got = timeline.mixer();
+    expect(_bits(_read(got, 4801)), _bits(_read(want, 4801)));
+    timeline.renderSync();
+    timeline.dispose();
+    expect(timeline.renderSync, throwsStateError);
+    for (final free in [others.dispose, want.dispose, got.dispose]) {
+      free();
+    }
+  });
+
   test('goes on from where a seek went, and renders the rest', () async {
     final timeline = onDemand();
     final last = timeline.samples - 10;

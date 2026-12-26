@@ -46,7 +46,8 @@ long sounds in an isolate of their own (`Isolate.run`).
 - `ChiffTimeline.render(from: 0, workers: 2)` renders its tracks in other
   isolates, what is needed first from sample `from` on; call it again to
   go on from elsewhere. `ready(ahead)` completes once so much can be
-  read. `ChiffTimeline.sharing(other)` takes the sounds `other` has.
+  read. `renderSync()` renders all in this isolate instead, for tests.
+  `ChiffTimeline.sharing(other)` takes the sounds `other` has.
 - `ChiffRubato(track, strength: 0.5, slowEnding: true, melodyLead:)`: the
   timing a player adds, from the track with the melody
   ([rubato](../doc/planner.md#rubato)); give it to every track that shares
