@@ -164,7 +164,7 @@ impl NoteOut {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::Value;
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::failure::CHIFF_ERROR_BAD_JSON;
@@ -188,6 +188,28 @@ mod tests {
             checked += 1;
         }
         assert_eq!((checked, chants), (59, 12));
+    }
+
+    #[test]
+    fn writes_every_kind_of_chord_found_in_bars() {
+        let keys = [
+            69, 72, 76, 72, 71, 74, 77, 74, 68, 71, 74, 76, 69, 72, 76, 69,
+        ];
+        let notes = keys.iter().enumerate();
+        let notes: Vec<Value> = notes
+            .map(|(i, key)| json!({"key": key, "start": 4 * i, "length": 4}))
+            .collect();
+        let key = json!({"tonic": 9, "mode": "minor"});
+        let tune = json!({"key": key, "quarter": 4, "notes": notes});
+        let chords: Value = serde_json::from_str(&chords_json(&tune.to_string()).unwrap()).unwrap();
+        let expected = json!([
+            [0, {"root": 9, "kind": "minor"}],
+            [16, {"root": 11, "kind": "dim"}],
+            [32, {"root": 4, "kind": "major"}],
+            [40, {"root": 4, "kind": "7"}],
+            [48, {"root": 9, "kind": "minor"}],
+        ]);
+        assert_eq!(chords, expected);
     }
 
     #[test]
