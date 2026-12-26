@@ -11,7 +11,8 @@ The models come from the Dart synthesis of the Tontreffer app; version
 
 ## Status
 
-Early: versions are 0.x, and a minor one (0.2) may break the interface.
+Early: versions are 0.x, and a minor one (0.3) may break the interface
+([changelog][changelog]).
 The plain tone, the piano, the harp, the flute, the clarinet, the
 guitar, the harpsichord and, with the optional package `chiff-organ`,
 the organ render, as do the hits of the claves and the metronome. The
@@ -25,7 +26,6 @@ change in any release
 ```sh
 cargo add chiff         # with --features arrange: also writes notes to play
 cargo add chiff-organ   # optional: the organ's stops, data CC BY-SA 4.0
-cargo add chiff-midi    # optional: reads MIDI files into tracks
 ```
 
 ## Example
@@ -53,7 +53,7 @@ assert_eq!(sound.held, 96_000);
   ([the planner][planner], from "Left hand" on).
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-midi`: reads MIDI files into tracks for chiff to play,
-  optional ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-midi/README.md)).
+  optional, not published yet ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-midi/README.md)).
 - `crates/chiff-json`: the JSON requests and error codes that the
   interfaces to other languages share, never published
   ([README](crates/chiff-json/README.md)).
@@ -116,6 +116,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [errors]: https://github.com/Huluk/chiff/blob/main/doc/errors.md
 [testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
 [tried]: https://github.com/Huluk/chiff/blob/main/doc/tried.md
+[changelog]: https://github.com/Huluk/chiff/blob/main/CHANGELOG.md
 [releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md

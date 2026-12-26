@@ -1,6 +1,6 @@
 {
   "name": "chiff",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "chiff's instrument and voice synthesis in the browser",
   "license": "MIT",

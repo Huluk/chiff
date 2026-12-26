@@ -4,8 +4,10 @@ Reads MIDI files into tracks for [`chiff`](https://crates.io/crates/chiff) to
 play. It takes the bytes of a file, opens none itself, and depends on chiff
 alone.
 
+It is not on crates.io yet. From Rust take both from the repository:
+
 ```sh
-cargo add chiff chiff-midi
+cargo add --git https://github.com/Huluk/chiff chiff chiff-midi
 ```
 
 ```rust

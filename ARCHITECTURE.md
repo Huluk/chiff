@@ -11,7 +11,7 @@ in rustdoc; how it works is in the pages under `doc/`, listed in the
 |---|---|---|
 | `crates/chiff` | the models, the API, and with the feature `arrange` what writes notes to play | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
-| `crates/chiff-midi` | reads MIDI files into tracks for chiff to play | MIT ([README](crates/chiff-midi/README.md)) |
+| `crates/chiff-midi` | reads MIDI files into tracks for chiff to play; not published yet | MIT ([README](crates/chiff-midi/README.md)) |
 | `crates/chiff-json` | what the interfaces to other languages share: requests read from JSON, notes written as JSON, error codes; never published | MIT ([README](crates/chiff-json/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `crates/chiff-wasm` | the JavaScript interface: the Rust API as WebAssembly, by wasm-bindgen; never published | MIT ([README](crates/chiff-wasm/README.md)) |

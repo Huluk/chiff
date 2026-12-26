@@ -2,6 +2,8 @@
 name = "chiff-midi"
 description = "Reads MIDI files into tracks for chiff to play"
 license = "MIT"
+# Undecided: a crate of its own, or a feature of chiff.
+publish = false
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
@@ -10,10 +12,9 @@ keywords = ["music", "midi", "smf", "synthesis"]
 categories = ["multimedia::audio", "parser-implementations"]
 
 [dependencies]
-chiff = { path = "../chiff", version = "0.1.0" }
+chiff = { path = "../chiff", version = "0.2.0" }
 
 [dev-dependencies]
-# For the example's organ alone; without a version it is left out of the
-# published crate.
+# For the example's organ alone.
 chiff-organ = { path = "../chiff-organ" }
 hound = "3.5.1"

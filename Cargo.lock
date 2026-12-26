@@ -43,14 +43,14 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
 name = "chiff"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hound",
 ]
 
 [[package]]
 name = "chiff-c"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-json",
@@ -60,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-check"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-organ",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-json"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-midi",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-midi"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-organ",
@@ -87,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-organ"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "hound",
@@ -95,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-tune"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "claxon",
@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "chiff-wasm"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-json",
@@ -501,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "tune-chords"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -509,7 +509,7 @@ dependencies = [
 
 [[package]]
 name = "tune-clarinet"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "tune-guitar"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -528,7 +528,7 @@ dependencies = [
 
 [[package]]
 name = "tune-harp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -538,7 +538,7 @@ dependencies = [
 
 [[package]]
 name = "tune-harpsichord"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -546,7 +546,7 @@ dependencies = [
 
 [[package]]
 name = "tune-harpsichord-stops"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -555,7 +555,7 @@ dependencies = [
 
 [[package]]
 name = "tune-piano"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -564,7 +564,7 @@ dependencies = [
 
 [[package]]
 name = "tune-upright"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
@@ -573,7 +573,7 @@ dependencies = [
 
 [[package]]
 name = "tune-voice"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
