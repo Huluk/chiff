@@ -204,7 +204,8 @@ fn energy(x: &[f64], from: usize, to: usize) -> f64 {
 /// The loudness of a sound given in stretches: that of its loudest 400 ms,
 /// in steps of 100 ms, as [`loudest_of`] finds it, and its peak.
 pub(crate) struct Meter {
-    filters: [(Biquad, [f64; 4]); 2],
+    /// Of each channel.
+    filters: Vec<[(Biquad, [f64; 4]); 2]>,
     step: usize,
     /// The energy of the last steps, the one under way last.
     steps: [f64; 4],
@@ -217,9 +218,9 @@ pub(crate) struct Meter {
 }
 
 impl Meter {
-    pub(crate) fn new(rate: u32) -> Meter {
+    pub(crate) fn new(rate: u32, channels: usize) -> Meter {
         Meter {
-            filters: k_weighting(rate).map(|filter| (filter, [0.0; 4])),
+            filters: vec![k_weighting(rate).map(|filter| (filter, [0.0; 4])); channels],
             step: (0.1 * f64::from(rate)).round() as usize,
             steps: [0.0; 4],
             under_way: 0,
@@ -230,14 +231,22 @@ impl Meter {
         }
     }
 
+    /// Adds `samples`, those of the channels in turns.
     pub(crate) fn add(&mut self, samples: &[f32]) {
         self.peak = math::max(self.peak, peak_of(samples));
-        let mut weighted: Vec<f64> = samples.iter().map(|&s| s.into()).collect();
-        for (filter, state) in &mut self.filters {
-            filter_on(*filter, state, &mut weighted);
+        let channels = self.filters.len();
+        let mut energies = vec![0.0; samples.len() / channels];
+        for (channel, filters) in self.filters.iter_mut().enumerate() {
+            let own = samples.iter().skip(channel).step_by(channels);
+            let mut weighted: Vec<f64> = own.map(|&s| s.into()).collect();
+            for (filter, state) in filters {
+                filter_on(*filter, state, &mut weighted);
+            }
+            for (energy, value) in energies.iter_mut().zip(weighted) {
+                *energy += value * value;
+            }
         }
-        for value in weighted {
-            let energy = value * value;
+        for energy in energies {
             self.all += energy;
             self.steps[3] += energy;
             self.samples += 1;

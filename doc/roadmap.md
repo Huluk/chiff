@@ -100,6 +100,12 @@ sounds with ids and mixed block by block on demand.
   variation of each note, and recorded fonts are the more real note by note, so
   it would mostly be a way to try chiff; a demo page that plays a MIDI file
   shows more.
+- **Each part apart, in one time and under one peak limit**: a mixer giving
+  every track as a channel of its own, for engines that place sounds all around
+  the listener and for callers that mix by themselves.
+  [Stereo](timeline.md#stereo) is there. Sound from all around stays with such
+  engines (those of Apple, Android, browsers and games): telling front from back
+  takes filters measured on heads, and the head followed.
 - **Credits in code**: `chiff::credits()`, the data files' headers
   collected by `build.rs`, with a test checking `CREDITS.md` against
   them.

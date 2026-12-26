@@ -27,9 +27,10 @@ long sounds in an isolate of their own (`Isolate.run`).
 
 - `ChiffSession(session, organ: false)`: what tracks are planned under, from
   its JSON map (`doc/c-interface.md`, "Sessions and tracks").
-- `ChiffTimeline(sampleRate, unlimited: false)`: a piece
+- `ChiffTimeline(sampleRate, unlimited: false, stereo:)`: a piece
   ([the timeline](../doc/timeline.md)): `addTrack(session, track, rubato:)`
-  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`. A refused
+  and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`,
+  and in [stereo](../doc/timeline.md#stereo) (`ChiffStereo()`) with a `pan`. A refused
   track throws a `ChiffException` with its `event` where known. Audio is a
   `ChiffAudio(samples, sampleRate)`, copied once and shared.
 - `ChiffTimeline.render(from: 0, workers: 2)` renders its tracks in other

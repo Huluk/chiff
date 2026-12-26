@@ -20,6 +20,7 @@ use crate::timeline::{Placed, Timeline, limiter_cell, readable};
 #[derive(Clone)]
 pub struct Mixer {
     sample_rate: u32,
+    channels: usize,
     parts: Arc<[Placed]>,
     samples: u64,
     position: u64,
@@ -28,7 +29,7 @@ pub struct Mixer {
     readable: u64,
     cell: Option<u64>,
     limiter: Option<Limiter>,
-    /// One plan's own sum.
+    /// One plan's own sum, before its sides part.
     own: Vec<f32>,
 }
 
@@ -37,13 +38,16 @@ impl Mixer {
         let cell = limiter_cell(timeline.sample_rate);
         Mixer {
             sample_rate: timeline.sample_rate,
+            channels: timeline.channels(),
             parts: timeline.parts.as_slice().into(),
             samples: timeline.samples(),
             position: 0,
             readable: 0,
             cell: timeline.cell(),
-            limiter: timeline.limited.then(|| Limiter::new(cell)),
-            own: vec![0.0; BLOCK * cell],
+            limiter: timeline
+                .limited
+                .then(|| Limiter::new(cell, timeline.channels())),
+            own: vec![0.0; BLOCK * cell + timeline.delay() as usize],
         }
     }
 
@@ -65,6 +69,11 @@ impl Mixer {
         self.sample_rate
     }
 
+    /// 1, or 2 on a timeline in stereo.
+    pub fn channels(&self) -> usize {
+        self.channels
+    }
+
     /// The timeline's length when the mixer was made
     /// ([`Timeline::samples`]).
     pub fn samples(&self) -> u64 {
@@ -81,17 +90,24 @@ impl Mixer {
     /// on that is not rendered yet, `out` is filled with silence, which does
     /// not count; the next call goes on from there. It is at its end where
     /// [`Mixer::position`] is [`Mixer::samples`].
+    ///
+    /// In stereo a left and a right sample take turns, the left first: `out`
+    /// holds two for each step of [`Mixer::position`], and both count. Its
+    /// length should be even; the last place of another stays silent.
     pub fn fill(&mut self, out: &mut [f32]) -> usize {
-        let end = self
-            .samples
-            .min(self.position.saturating_add(out.len() as u64));
+        let end = self.samples.min(
+            self.position
+                .saturating_add((out.len() / self.channels) as u64),
+        );
         if self.readable < end {
             self.readable = readable(&self.parts, self.cell, self.position);
         }
         let count = end.min(self.readable).saturating_sub(self.position) as usize;
-        let (sound, silence) = out.split_at_mut(count);
+        let (sound, silence) = out.split_at_mut(count * self.channels);
         silence.fill(0.0);
         let Mixer {
+            sample_rate,
+            channels,
             parts,
             position,
             limiter,
@@ -99,27 +115,30 @@ impl Mixer {
             ..
         } = self;
         match limiter {
-            Some(limiter) => limiter.fill(sound, |from, out| sum(parts, own, from, out)),
+            Some(limiter) => limiter.fill(sound, |from, out| sum(parts, own, *channels, from, out)),
             None => {
                 let mut from = *position;
-                for block in sound.chunks_mut(own.len()) {
-                    sum(parts, own, from, block);
-                    from += block.len() as u64;
+                for block in sound.chunks_mut(BLOCK * limiter_cell(*sample_rate) * *channels) {
+                    sum(parts, own, *channels, from, block);
+                    from += (block.len() / *channels) as u64;
                 }
             }
         }
         *position += count as u64;
-        count
+        count * *channels
     }
 }
 
-/// The sum of `parts` from sample `from` on, in `out`, at most as long as
-/// `own`, a work buffer.
-fn sum(parts: &[Placed], own: &mut [f32], from: u64, out: &mut [f32]) {
+/// The sum of `parts` from sample `from` on, in `out`, whose `channels` take
+/// turns; `own` is a work buffer, as long as one channel of `out` and the
+/// latest side's delay.
+fn sum(parts: &[Placed], own: &mut [f32], channels: usize, from: u64, out: &mut [f32]) {
     out.fill(0.0);
-    let to = from + out.len() as u64;
+    let to = from + (out.len() / channels) as u64;
     for part in parts {
-        let (start, end) = (from.max(part.at), to.min(part.end()));
+        // From where the latest side reads to where the earliest does.
+        let start = from.saturating_sub(part.delay()).max(part.at);
+        let end = to.min(part.at + part.source.samples());
         if start >= end {
             continue;
         }
@@ -133,9 +152,25 @@ fn sum(parts: &[Placed], own: &mut [f32], from: u64, out: &mut [f32]) {
             }
             Source::Audio { samples, .. } => &samples[read as usize..][..count],
         };
-        for (to, sample) in out[(start - from) as usize..].iter_mut().zip(sound) {
-            *to = (f64::from(*to) + f64::from(*sample) * part.gain) as f32;
+        let Some(sides) = &part.sides else {
+            let out = out[(start - from) as usize..].iter_mut();
+            add(out, sound, part.gain);
+            continue;
+        };
+        for (channel, side) in sides.iter().enumerate() {
+            let at = start + side.delay;
+            let gone = from.saturating_sub(at).min(count as u64);
+            let still = at.saturating_sub(from);
+            let out = out.iter_mut().skip(channel).step_by(channels);
+            add(out.skip(still as usize), &sound[gone as usize..], side.gain);
         }
+    }
+}
+
+/// Adds `sound` by `gain` to `out`, as far as both go.
+fn add<'a>(out: impl Iterator<Item = &'a mut f32>, sound: &[f32], gain: f64) {
+    for (to, sample) in out.zip(sound) {
+        *to = (f64::from(*to) + f64::from(*sample) * gain) as f32;
     }
 }
 
@@ -143,6 +178,7 @@ impl fmt::Debug for Mixer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Mixer")
             .field("sample_rate", &self.sample_rate)
+            .field("channels", &self.channels)
             .field("parts", &self.parts)
             .field("samples", &self.samples)
             .field("position", &self.position)

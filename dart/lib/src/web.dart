@@ -231,6 +231,9 @@ TimelineHandle newTimelineSharing(TimelineHandle other) {
   );
 }
 
+void setStereo(TimelineHandle timeline, double levelDb, int delay) =>
+    timeline.call((timeline) => timeline.stereo(levelDb, delay));
+
 void addTrackTo(
   TimelineHandle timeline,
   SessionHandle session,
@@ -238,13 +241,14 @@ void addTrackTo(
   RubatoHandle? rubato,
   int at,
   double gainDb,
+  double pan,
 ) {
   final under = session.given;
   final played = rubato?.given;
   timeline.call(
     (timeline) => played == null
-        ? timeline.addTrack(under, track, at, gainDb)
-        : timeline.addTrackInRubato(under, track, played, at, gainDb),
+        ? timeline.addTrack(under, track, at, gainDb, pan)
+        : timeline.addTrackInRubato(under, track, played, at, gainDb, pan),
   );
 }
 
@@ -253,9 +257,10 @@ void addAudioTo(
   AudioHandle audio,
   int at,
   double gainDb,
+  double pan,
 ) {
   final given = audio.given;
-  timeline.call((timeline) => timeline.addAudio(given, at, gainDb));
+  timeline.call((timeline) => timeline.addAudio(given, at, gainDb, pan));
 }
 
 bool renderNext(TimelineHandle timeline, int from) =>
@@ -311,6 +316,8 @@ int positionOf(MixerHandle mixer) => mixer.call((mixer) => mixer.position);
 int mixerSamplesOf(MixerHandle mixer) => mixer.call((mixer) => mixer.samples);
 
 int sampleRateOf(MixerHandle mixer) => mixer.call((mixer) => mixer.sampleRate);
+
+int channelsOf(MixerHandle mixer) => mixer.call((mixer) => mixer.channels);
 
 void freeMixer(MixerHandle mixer) => mixer.free();
 
@@ -401,6 +408,7 @@ extension type _JsTimeline._(JSObject _) implements _JsObject {
     String track,
     int at,
     double gainDb,
+    double pan,
   );
   external void addTrackInRubato(
     _JsObject session,
@@ -408,8 +416,10 @@ extension type _JsTimeline._(JSObject _) implements _JsObject {
     _JsRubato rubato,
     int at,
     double gainDb,
+    double pan,
   );
-  external void addAudio(_JsObject audio, int at, double gainDb);
+  external void addAudio(_JsObject audio, int at, double gainDb, double pan);
+  external void stereo(double levelDb, int delay);
   external bool renderNext(int from);
   external int ready(int from);
   external double estimate();
@@ -427,6 +437,7 @@ extension type _JsMixer._(JSObject _) implements _JsObject {
   external int get position;
   external int get samples;
   external int get sampleRate;
+  external int get channels;
 }
 
 extension type _JsRendered._(JSObject _) implements JSObject {

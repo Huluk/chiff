@@ -1,15 +1,15 @@
 //! Renders a short piece on a timeline and writes it to a 48 kHz,
-//! 32-bit float mono WAV, for listening.
+//! 32-bit float WAV, for listening: mono, or in stereo where asked for.
 //!
-//! cargo run --release -p chiff --example piece -- OUT.wav [BPM]
+//! cargo run --release -p chiff --example piece -- OUT.wav [BPM [stereo]]
 //!
 //! Four bars at 96 beats a minute unless given: a flute's melody over a
 //! guitar's strums, the claves on two and four, and a shaker made here, to
 //! show a sound from elsewhere.
 
 use chiff::{
-    Claves, Event, Flute, Guitar, Instrument, Micros, Part, Pitch, Session, Strength, Style,
-    Timeline, Track, TrackChord, TrackHit, TrackNote,
+    Claves, Event, Flute, Guitar, Instrument, Micros, Part, Pitch, Session, Stereo, Strength,
+    Style, Timeline, Track, TrackChord, TrackHit, TrackNote,
 };
 
 const RATE: u32 = 48_000;
@@ -39,8 +39,9 @@ const CHORDS: [[u8; 5]; 4] = [
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
-    let out = args.next().ok_or("usage: piece OUT.wav [BPM]")?;
+    let out = args.next().ok_or("usage: piece OUT.wav [BPM [stereo]]")?;
     let bpm: f64 = args.next().map_or(Ok(96.0), |bpm| bpm.parse())?;
+    let stereo = args.next().is_some_and(|how| how == "stereo");
     // Tempo is the caller's: beats become times here.
     let beat = |beats: f64| Micros::from_secs_f64(beats * 60.0 / bpm);
 
@@ -72,10 +73,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let session = Session::new(RATE)?;
     let mut timeline = Timeline::new(RATE)?;
-    for track in &tracks {
-        timeline.add(Part::track(&session, track)?)?;
+    if stereo {
+        timeline = timeline.stereo(Stereo::default())?;
     }
-    let shaker = Part::audio(shaker(), RATE)?;
+    for (track, pan) in tracks.iter().zip([-0.4, 0.4, 0.8]) {
+        timeline.add(Part::track(&session, track)?.pan(pan))?;
+    }
+    let shaker = Part::audio(shaker(), RATE)?.pan(-0.8);
     for eighth in 0..32 {
         let part = shaker.clone().at(beat(f64::from(eighth) / 2.0)?);
         let gain_db = if eighth % 2 == 0 { -32.0 } else { -26.0 };
@@ -84,7 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     while timeline.render_next(0)? {}
 
     let spec = hound::WavSpec {
-        channels: 1,
+        channels: timeline.channels() as u16,
         sample_rate: RATE,
         bits_per_sample: 32,
         sample_format: hound::SampleFormat::Float,

@@ -73,7 +73,7 @@ pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };
 pub use time::{Micros, NotFinite};
-pub use timeline::{Loudness, Mixer, Part, Timeline};
+pub use timeline::{Loudness, Mixer, Part, Stereo, Timeline};
 
 /// Hooks for the tuning recipes of `chiff-tune`: each tuned instrument's
 /// table of constants, the table it ships and a render taking a table.

@@ -111,6 +111,12 @@ pub enum Error {
     InvalidTempoFactor { tempo_factor: f64 },
     /// From `Part::audio`: the sample at `at` is NaN or an infinity.
     InvalidAudio { at: usize },
+    /// From `Timeline::add`: a part's pan not in −1..=1 (NaN included), `at`
+    /// the parts before it.
+    InvalidPan { pan: f64, at: usize },
+    /// From `Timeline::stereo`: a level not in 0 to 48 dB (NaN included), or
+    /// a delay not in 0 to 10 ms.
+    InvalidStereo { level_db: f64, delay: Micros },
 }
 
 /// A set of measured data from a data package.
@@ -190,6 +196,12 @@ impl fmt::Display for Error {
                 write!(f, "invalid tempo factor {tempo_factor}")
             }
             Error::InvalidAudio { at } => write!(f, "audio not finite at {at}"),
+            Error::InvalidPan { pan, at } => write!(f, "pan {pan} not in -1..=1 at {at}"),
+            Error::InvalidStereo { level_db, delay } => write!(
+                f,
+                "stereo by {level_db} dB and {} µs, not in 0..=48 dB and 0..=10000 µs",
+                delay.0
+            ),
         }
     }
 }
