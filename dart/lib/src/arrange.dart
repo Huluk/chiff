@@ -35,6 +35,20 @@ List<Map<String, Object?>> arrangeRightHand(
   Map<String, Object?> rightHand,
 ) => _events(rightHandJson(jsonEncode(track), jsonEncode(rightHand)));
 
+/// The ornaments [track] is played with, JSON as [ChiffTimeline.addTrack] takes
+/// it, those its `ornaments` improvise or give: each with the place of its event
+/// in the track, counted from 0, and named as JSON does, `(7, 'short_shake')` or
+/// `(3, {'second_voice': 5})`. Empty without any.
+///
+/// To show or change them, or to play the track in parts: a harp chooses its
+/// ornaments over the whole tune it is given, so let it choose for the song and
+/// give each part its own, `{'given': [[7, 'short_shake']]}`, counted from the
+/// part's first event. Throws a [ChiffException] if chiff cannot read the track.
+List<(int, Object)> arrangeOrnaments(Map<String, Object?> track) => [
+  for (final sign in jsonDecode(ornamentsJson(jsonEncode(track))) as List)
+    if (sign case [final int event, final Object ornament]) (event, ornament),
+];
+
 /// Chords to accompany [tune], each with its tick, until the next one's:
 /// `(960, {'root': 7, 'kind': 'major'})`. Empty for a tune without notes.
 ///

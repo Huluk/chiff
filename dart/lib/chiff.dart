@@ -4,7 +4,12 @@
 library;
 
 export 'src/arrange.dart'
-    show arrangeLeftHand, arrangeRightHand, findChords, findDownbeat;
+    show
+        arrangeLeftHand,
+        arrangeOrnaments,
+        arrangeRightHand,
+        findChords,
+        findDownbeat;
 export 'src/native.dart'
     if (dart.library.js_interop) 'src/web.dart'
     show loadChiff;

@@ -8,6 +8,7 @@ import {
   Session,
   Timeline,
   arrangeLeftHand,
+  arrangeOrnaments,
   arrangeRightHand,
   findChords,
   findDownbeat,
@@ -171,6 +172,16 @@ test("writes notes for the right hand of a piano", () => {
   const hand = { bars: [0, 2000000], beats: 4, key, amount: 1 };
   assert.ok(arrangeRightHand(piano, hand).length > 0);
   assert.throws(() => arrangeRightHand(melody, hand), /right_hand: /);
+});
+
+test("returns the ornaments of a track, to give them back", () => {
+  const harp = { ...melody, instrument: { harp: {} } };
+  const improvised = { bars: [0, 2000000], beats: 4, amount: 1 };
+  const chosen = arrangeOrnaments({ ...harp, ornaments: { improvised } });
+  assert.ok(chosen.length > 0);
+  const given = { ...harp, ornaments: { given: chosen } };
+  assert.deepEqual(arrangeOrnaments(given), chosen);
+  assert.deepEqual(arrangeOrnaments(harp), []);
 });
 
 test("reads a MIDI file into tracks", () => {

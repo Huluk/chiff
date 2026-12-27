@@ -86,6 +86,18 @@ String leftHandJson(String track, String hand) =>
 String rightHandJson(String track, String hand) =>
     _written(chiff_arrange_right_hand, track, hand);
 
+String ornamentsJson(String track) => using((arena) {
+  final out = arena<Pointer<Utf8>>();
+  final place = arena<ChiffErrorPlace>();
+  final code = chiff_arrange_ornaments(
+    track.toNativeUtf8(allocator: arena),
+    out,
+    place,
+  );
+  _checkPlaced(code, place);
+  return _taken(out);
+});
+
 String chordsJson(String tune) => using((arena) {
   final out = arena<Pointer<Utf8>>();
   _check(chiff_arrange_chords(tune.toNativeUtf8(allocator: arena), out));

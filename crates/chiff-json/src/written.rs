@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
 use crate::request::arrange::{HandFailure, TuneJson, parse_fuller, parse_left_hand, parse_tune};
+use crate::request::track::parse_signs;
 
 /// The left hand `left_hand` describes, written under the track `track`
 /// describes: its notes as a JSON array of events, in order of start, then
@@ -26,6 +27,14 @@ pub fn right_hand_json(track: &str, right_hand: &str) -> Result<String, Failure>
     let right_hand =
         parse_fuller(right_hand).map_err(|e| Failure::bad_json(format!("right_hand: {e}")))?;
     added_json(crate::track(track)?, |track| right_hand.play_with(track))
+}
+
+/// The ornaments the track `track` describes is played with, as a JSON array in
+/// the shape of its `given` ones, each with the place of its event; empty
+/// without any. A failure to read the track is in track 0.
+pub fn ornaments_json(track: &str) -> Result<String, Failure> {
+    let signs = parse_signs(track).map_err(crate::in_track)?;
+    serde_json::to_string(&signs).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
 }
 
 /// Chords for the tune `tune` describes, as a JSON array in the shape of the
@@ -245,5 +254,57 @@ mod tests {
         assert_eq!(downbeat(r#"{"notes": [], "quarter": 4}"#).unwrap(), 0);
         let nothing = format!(r#"{{{key}, "notes": []}}"#);
         assert_eq!(chords_json(&nothing).unwrap(), "[]");
+    }
+
+    fn signs(track: &Value) -> Value {
+        serde_json::from_str(&ornaments_json(&track.to_string()).unwrap()).unwrap()
+    }
+
+    /// Those chosen, given back, are played the same: also over a left hand.
+    #[test]
+    fn returns_the_ornaments_chosen_as_given_takes_them() {
+        let note = |(i, key): (usize, &u8)| json!({"note": {"pitch": {"key": key}, "start": 500_000 * i, "length": 500_000}});
+        let keys = [
+            64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62, 60,
+        ];
+        let events: Vec<Value> = keys.iter().enumerate().map(note).collect();
+        let bars = [0, 2_000_000, 4_000_000, 6_000_000, 8_000_000];
+        let key = json!({"tonic": 0, "mode": "major"});
+        let mut names = std::collections::BTreeSet::new();
+        for (instrument, seed) in [("harp", 1), ("harp", 2), ("flute", 1), ("piano", 1)] {
+            let mut track = json!({"instrument": {instrument: {}}, "style": "melody",
+                "seed": seed, "events": events});
+            assert_eq!(signs(&track), json!([]));
+            if instrument == "piano" {
+                track["left_hand"] = json!({"improvised": {"bars": bars, "beats": 4, "key": key}});
+            }
+            track["ornaments"] = json!({"improvised": {"bars": bars, "beats": 4, "amount": 1.0}});
+            let chosen = signs(&track);
+            for sign in chosen.as_array().unwrap() {
+                let name = sign[1].as_str().map(str::to_owned);
+                let name = name.or_else(|| Some(sign[1].as_object()?.keys().next()?.clone()));
+                names.insert(name.unwrap());
+            }
+            let read = |track: &Value| crate::track(&track.to_string()).unwrap();
+            let improvised = read(&track);
+            track["ornaments"] = json!({"given": chosen});
+            assert_eq!(signs(&track), chosen);
+            assert_eq!(read(&track), improvised);
+            track["ornaments"] = json!("as_written");
+            assert_ne!(read(&track), improvised, "{instrument}");
+        }
+        assert!(names.len() >= 4, "{names:?}");
+    }
+
+    #[test]
+    fn returns_every_ornament_given() {
+        let given = json!([
+            [0, "trill"], [0, "mordent"], [0, "turn"], [0, "cut"], [0, "strike"],
+            [0, "roll"], [0, "shake"], [0, "short_shake"], [0, "strike_up"],
+            [0, "lean_above"], [0, "lean_below"], [0, {"second_voice": 5}],
+            [0, {"rolled_chord": [3, 8, 12]}], [0, {"falling_chord": [4, 9, 0]}]]);
+        let track = json!({"instrument": {"harp": {}}, "style": "melody", "events": [],
+            "ornaments": {"given": given}});
+        assert_eq!(signs(&track), given);
     }
 }

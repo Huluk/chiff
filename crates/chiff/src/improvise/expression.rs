@@ -288,20 +288,6 @@ fn share(line: &[LineNote], from: usize, to: usize, at: Micros) -> f64 {
     ((at.0 - first) as f64 / (last - first) as f64).clamp(0.0, 1.0)
 }
 
-/// Where the phrases of the melody of `track` start: after rests, and within a
-/// long one at its strongest boundaries. None for a track without a melody or
-/// of times the planner refuses.
-#[cfg(feature = "arrange")]
-pub(crate) fn phrase_starts(track: &Track) -> Option<Vec<Micros>> {
-    let line = Melody::of(track)?.line;
-    let gap = match track.style {
-        Style::Harmony(_) => as_timed(PHRASE_GAP, track.tempo_factor),
-        _ => PHRASE_GAP,
-    };
-    let bounds = phrase_bounds(&line, gap).into_iter();
-    Some(bounds.map(|(from, _)| line[from].start).collect())
-}
-
 /// The phrases of `line`, each its first note and the one past its last.
 fn phrase_bounds(line: &[LineNote], gap: Micros) -> Vec<(usize, usize)> {
     let mut phrases = Vec::new();

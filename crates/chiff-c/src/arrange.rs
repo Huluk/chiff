@@ -1,5 +1,5 @@
 //! The arrangement through C: notes written for a track, returned as JSON, in the
-//! shape of a track's events, and chords for a tune. Nothing is planned or
+//! shape of a track's events, its ornaments, and chords for a tune. Nothing is planned or
 //! rendered.
 
 use std::ffi::{c_char, c_int};
@@ -61,6 +61,30 @@ pub unsafe extern "C" fn chiff_arrange_right_hand(
     }
 }
 
+/// Puts the ornaments the track `json` describes is played with into `out`: a
+/// JSON array of places of events and ornaments, the shape of its `given` ones;
+/// empty without any.
+///
+/// # Safety
+///
+/// - `json` is null or points to a NUL-terminated string that stays unchanged
+///   during the call.
+/// - `out` is null or points to a `char *` writable during the call; `place`
+///   is null or points to a writable `ChiffErrorPlace`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_ornaments(
+    json: *const c_char,
+    out: *mut *mut c_char,
+    place: *mut ChiffErrorPlace,
+) -> c_int {
+    // SAFETY: by the contract above.
+    unsafe {
+        put_at(out, place, || {
+            chiff_json::ornaments_json(text(json, "json")?)
+        })
+    }
+}
+
 /// Finds chords for the tune `tune` describes and puts them into `out`: a JSON
 /// array of ticks and chords; empty for a tune without notes.
 ///
@@ -119,13 +143,24 @@ unsafe fn written(
     out: *mut *mut c_char,
     place: *mut ChiffErrorPlace,
 ) -> c_int {
+    // SAFETY: by the contract above.
+    unsafe { put_at(out, place, || write(text(json, "json")?, text(hand, name)?)) }
+}
+
+/// [`put`], and where an error lies into `place`.
+///
+/// # Safety
+///
+/// `out` is null or points to a `char *` writable during the call; `place` is
+/// null or points to a writable `ChiffErrorPlace`.
+unsafe fn put_at(
+    out: *mut *mut c_char,
+    place: *mut ChiffErrorPlace,
+    write: impl FnOnce() -> Result<String, Failure>,
+) -> c_int {
     let mut wrong = UNKNOWN;
     // SAFETY: by the contract above.
-    let code = unsafe {
-        put(out, &mut wrong, || {
-            write(text(json, "json")?, text(hand, name)?)
-        })
-    };
+    let code = unsafe { put(out, &mut wrong, write) };
     if !place.is_null() {
         // SAFETY: not null and writable, by the contract above.
         unsafe { place.write(wrong) };
@@ -424,6 +459,42 @@ mod tests {
                 assert!(last_error().starts_with(name), "{}", last_error());
             }
         }
+    }
+
+    fn signs(json: &str) -> (c_int, Option<String>, ChiffErrorPlace) {
+        let mut out = ptr::dangling_mut();
+        let mut place = ChiffErrorPlace { track: 3, event: 3 };
+        let json = c(json);
+        // SAFETY: a C string and locals; what is put out is freed once.
+        unsafe {
+            let code = chiff_arrange_ornaments(json.as_ptr(), &mut out, &mut place);
+            let signs = (!out.is_null()).then(|| CStr::from_ptr(out).to_str().unwrap().to_owned());
+            chiff_arrange_free(out);
+            (code, signs, place)
+        }
+    }
+
+    #[test]
+    fn returns_the_ornaments_of_a_track() {
+        let asked = |more: &str| melody("harp", more);
+        let improvised = r#", "ornaments": {"improvised":
+            {"bars": [0, 2000000, 4000000], "beats": 4, "amount": 1}}"#;
+        let (code, found, place) = signs(&asked(improvised));
+        assert_eq!((code, place), (CHIFF_OK, UNKNOWN), "{}", last_error());
+        let given = format!(r#", "ornaments": {{"given": {}}}"#, found.unwrap());
+        let track = |more: &str| chiff_json::track(&asked(more)).unwrap();
+        assert_eq!(track(&given), track(improvised));
+        assert_ne!(track(&given), track(""));
+
+        assert_eq!(signs(&asked("")), (CHIFF_OK, Some("[]".into()), UNKNOWN));
+        let at = ChiffErrorPlace { track: 0, event: 1 };
+        let bad = asked(improvised).replace("74", "300");
+        assert_eq!(signs(&bad), (CHIFF_ERROR_INVALID_KEY, None, at));
+        assert_eq!(signs("{"), (CHIFF_ERROR_BAD_JSON, None, UNKNOWN));
+        // SAFETY: nulls.
+        let code =
+            unsafe { chiff_arrange_ornaments(ptr::null(), ptr::null_mut(), ptr::null_mut()) };
+        assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
     }
 
     #[test]

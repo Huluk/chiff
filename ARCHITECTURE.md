@@ -124,7 +124,8 @@ These do the work, and export nothing:
 - `hands.rs`: what both share: the notes of a track and the chord of each beat.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played
   is the planner's (`plan/ornaments.rs`). `harp.rs`: those of a harpist, the
-  cheapest way through each phrase.
+  cheapest way through the whole tune, which `path.rs` finds; `form.rs`: where a
+  tune comes to rest and what of it is played again.
 - `check.rs`: whether a tune can be read; `metre.rs`: its bars in ticks, and how
   strong each place in them is; `chords.rs`: chords for it in a key given;
   `downbeat.rs`: its first bar line.
@@ -155,7 +156,7 @@ These do the work, and export nothing:
   `track/played.rs`: expression, rubato and ornaments;
   `request/arrange.rs`: a left hand and
   notes for the right one to write, and a tune to find chords for.
-- `written.rs`: notes and chords by `chiff::arrange`, written as JSON.
+- `written.rs`: notes, ornaments and chords by `chiff::arrange`, written as JSON.
 - `midi.rs`: a MIDI file read by `chiff-midi`, written as JSON.
 - `failure.rs`: the error codes, and the track and event an error lies in.
 
@@ -168,7 +169,7 @@ These do the work, and export nothing:
 - `src/session.rs`: sessions, and where an error in a track lies;
   `src/rubato.rs`: a rubato;
   `src/timeline.rs`: audio and timelines; `src/timeline/mixer.rs`: mixers.
-- `src/arrange.rs`: notes and chords by `chiff::arrange`, `chiff_arrange_…`; apart
+- `src/arrange.rs`: notes, ornaments and chords by `chiff::arrange`, `chiff_arrange_…`; apart
   from the rest, so that they can become a library of their own.
 - `src/midi.rs`: MIDI files, `chiff_midi_…`; `src/written.rs`: how it and the
   arrangement hand out JSON.

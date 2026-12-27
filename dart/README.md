@@ -51,6 +51,10 @@ long sounds in an isolate of their own (`Isolate.run`).
   hand that plays it, on the piano, so that it sounds fuller; `rightHand` holds
   the `bars`, the `key`, the `amount` and the `chords` if known.
   Add them to the track before `arrangeLeftHand`.
+- `arrangeOrnaments(track)`: the ornaments a track is played with, each with the
+  place of its event, in the names its `ornaments` take under `given`: to show
+  them, or to choose them over a whole song and play it in parts
+  ([the arrangement](../doc/c-interface.md#ornaments-chosen)).
 - `findChords(tune)`: chords to accompany a tune, each with its tick
   ([chords for a tune](../doc/c-interface.md#chords-for-a-tune)); `tune` holds
   its `key`, its `notes` and its `metre`. `findDownbeat(tune)`: the tick of its

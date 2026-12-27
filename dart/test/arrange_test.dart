@@ -126,6 +126,34 @@ void main() {
     );
   });
 
+  test('returns the ornaments chosen, to give them back', () {
+    final song = melody(instrument: 'harp');
+    final asked = {
+      ...song,
+      'ornaments': {
+        'improvised': {'bars': bars['bars'], 'beats': 4, 'amount': 1},
+      },
+    };
+    final chosen = arrangeOrnaments(asked);
+    expect(chosen, isNotEmpty);
+    expect(
+      played({
+        ...song,
+        'ornaments': {
+          'given': [
+            for (final (event, ornament) in chosen) [event, ornament],
+          ],
+        },
+      }),
+      played(asked),
+    );
+    expect(arrangeOrnaments(song), isEmpty);
+    expect(
+      () => arrangeOrnaments(melody(key: 300)),
+      throwsA(isA<ChiffException>().having((e) => e.event, 'event', 0)),
+    );
+  });
+
   final refusesTheHand = throwsA(
     isA<ChiffException>()
         .having((e) => e.error, 'error', ChiffError.invalidHand)

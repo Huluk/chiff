@@ -401,7 +401,7 @@ void chiff_mixer_free(ChiffMixer *mixer);
 
 /*
  * The arrangement (doc/c-interface.md, "The arrangement"): notes written for a
- * track, to add to one, and chords for a tune. They need nothing of the above:
+ * track, to add to one, its ornaments, and chords for a tune. They need nothing of the above:
  * no session or sound.
  */
 
@@ -428,6 +428,15 @@ int chiff_arrange_left_hand(const char *json, const char *left_hand, char **out,
  */
 int chiff_arrange_right_hand(const char *json, const char *right_hand,
                            char **out, ChiffErrorPlace *place);
+
+/*
+ * Puts into out the ornaments the track json describes is played with, those
+ * its "ornaments" improvise or give: a JSON array of [event, ornament],
+ * NUL-terminated UTF-8, as {"given": ...} takes them, each event counted from 0
+ * as for an error's; [] without any. The rest is as for chiff_arrange_left_hand.
+ */
+int chiff_arrange_ornaments(const char *json, char **out,
+                          ChiffErrorPlace *place);
 
 /*
  * Finds chords to accompany the tune described, JSON with its key, its notes

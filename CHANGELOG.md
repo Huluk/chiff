@@ -75,7 +75,7 @@ noise, and another person for the voice.
 - `chiff::arrange::ornaments` chooses where to ornament a melody, and
   `ornaments_over` does so over chords you know. Harps have a style of their own,
   `OrnamentStyle::Harp`: closing shakes, second voices and rolled chords as a
-  harpist plays them. An amount of 0.33 is recommended there.
+  harpist plays them, chosen over the whole track, so pass a song as one. An amount of 0.33 is recommended there.
 - `Lead::Equal` plays every note of a harmony at its own gain, and
   `improvise::emphasis_for` gives the emphasis that goes with a gain.
 
@@ -103,6 +103,9 @@ also runs on the web, once `loadChiff` has loaded chiff as WebAssembly.
   `"ornaments"`, which add the notes and the playing that `chiff::arrange` and
   `chiff::improvise` make up. The harp's ornaments fit a song best with its
   `"harmony"`, at least the key.
+- `chiff_arrange_ornaments` (`arrangeOrnaments`) returns the ornaments chosen
+  for a track, in the form `"given"` takes: have them chosen for a whole song and
+  play it in parts.
 - New: `chiff_rubato_…`, `chiff_arrange_…`, `chiff_midi_…` for MIDI files,
   `chiff_mixer_channels`, and a timeline's `stereo`, `sharing`, `render_next`,
   `ready`, `estimate`, `measure`, `held` and `peak`.

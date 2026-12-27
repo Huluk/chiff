@@ -12,7 +12,7 @@ mod written;
 pub use failure::{Failure, Place};
 pub use midi::midi_json;
 pub use request::Request;
-pub use written::{chords_json, downbeat, left_hand_json, right_hand_json};
+pub use written::{chords_json, downbeat, left_hand_json, ornaments_json, right_hand_json};
 
 /// Reads a sound to render; the event of a key's error is the run's step.
 pub fn sound(json: &str) -> Result<Request, Failure> {
@@ -40,10 +40,14 @@ pub fn session(json: &str, data: Data) -> Result<Session, Failure> {
 /// Reads a track; the error of a key or a hand is in track 0, JSON not of its
 /// shape has no place.
 pub fn track(json: &str) -> Result<Track, Failure> {
-    request::track::parse_track(json).map_err(|error| match error {
+    request::track::parse_track(json).map_err(in_track)
+}
+
+fn in_track(error: request::ReadError) -> Failure {
+    match error {
         request::ReadError::Key { at, .. } => Failure::from(error).in_track(at),
         error => Failure::from(error),
-    })
+    }
 }
 
 /// Reads how a rubato is played.

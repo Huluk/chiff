@@ -1,19 +1,22 @@
 //! Which ornaments a harpist adds, and where.
 //!
-//! Each ornament has a cost on each note, by its place in the phrase, and one
-//! after another; the cheapest way through a phrase is played. What is cheap
-//! where follows the advice of the harpist Andrew Lawrence-King on Irish and
-//! 18th-century ornaments (`CREDITS.md`): shakes where a phrase closes, on the
-//! note above its last or the one below, and longer ones on longer notes; the
-//! last note struck up to where it is reached from below; leaning on a long
-//! note after a short one; never two quick ornaments in a row. The costs are
-//! set by ear and judgement.
+//! Each ornament has a cost on each note, by its place in the tune, and one
+//! after others; the cheapest way through the whole tune is played. What is
+//! cheap where follows the advice of the harpist Andrew Lawrence-King on Irish
+//! and 18th-century ornaments (`CREDITS.md`): shakes where a phrase closes, on
+//! the note above its last or the one below, and longer ones on longer notes;
+//! the last note struck up to where it is reached from below; leaning on a long
+//! note after a short one; never two quick ornaments in a row. Where phrases
+//! close is heard from the notes, more or less (`form.rs`). One just played
+//! costs more, so that they vary, and a tune played again is ornamented more
+//! than the first time and otherwise. The costs are set by ear and judgement.
 
 use crate::arrange::bars::Bars;
+use crate::arrange::form::{Again, endings, repeats};
 use crate::arrange::hands::{Strike, strikes};
 use crate::arrange::harmony::{Chord, Harmony};
-use crate::arrange::ornaments::{BAR, Line, Ornamented, place};
-use crate::improvise::expression::phrase_starts;
+use crate::arrange::ornaments::{BAR, Line, Ornamented, Place, place};
+use crate::arrange::path::cheapest;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
 use crate::random::Random;
@@ -39,14 +42,31 @@ const LOWEST: u8 = 40;
 /// What an ornament costs at an amount: at 0 more than any place is worth.
 const PRICES: [(f64, f64); 5] = [
     (0.0, 5.0),
-    (0.25, 0.66),
-    (0.5, 0.0),
-    (0.75, -1.2),
-    (1.0, -2.4),
+    (0.25, 0.15),
+    (0.5, -0.9),
+    (0.75, -2.2),
+    (1.0, -3.4),
 ];
 
 /// What it costs to leave a closing note without a shake.
 const CLOSING: f64 = 1.6;
+
+/// How much a note must sound like an ending for one of its own ornaments.
+const ENDS: f64 = 0.4;
+
+/// What each ornament costs more where the tune is still to come again, where
+/// it is played for the second time, and after that; and what it costs to play
+/// the one of the time before.
+const PLAIN_FIRST: f64 = 0.15;
+const RICHER: [f64; 2] = [-0.35, -0.5];
+const AS_BEFORE: f64 = 1.0;
+
+/// How long an ornament is remembered, to 1/e, in µs: about a phrase.
+const REMEMBERED: f64 = 8_000_000.0;
+
+/// How far the seed moves a cost: this many times a draw from an extreme value
+/// distribution, down by at most the second.
+const CHANCE: (f64, f64) = (0.45, 1.1);
 
 /// The metric weight from which a note is strong, and from which it is
 /// stressed at all.
@@ -84,6 +104,19 @@ impl Kind {
         use Kind::{Lean, Mordent, ShortShake, StrikeUp};
         matches!(self, Kind::Shake | ShortShake | StrikeUp | Mordent | Lean)
     }
+
+    /// What it costs more just after another of its kind. A tune may well close
+    /// with shakes; chords at the same places soon sound the same.
+    fn wears(self) -> f64 {
+        match self {
+            Kind::None => 0.0,
+            Kind::Shake | Kind::ShortShake => 0.4,
+            Kind::SecondVoice => 0.5,
+            Kind::StrikeUp | Kind::Mordent | Kind::Lean => 0.9,
+            Kind::RolledChord => 1.2,
+            Kind::FallingChord => 1.5,
+        }
+    }
 }
 
 /// Ornaments for `melody` over the chords of `harmony`.
@@ -97,35 +130,46 @@ pub(super) fn along<'a>(
     let Ok(sounding) = strikes(track) else {
         return Vec::new();
     };
+    let places = melody.iter().enumerate().map(|(i, (_, note))| {
+        let before = i.checked_sub(1).map(|i| melody[i].1);
+        place(bars, before, note, melody.get(i + 1).map(|next| next.1))
+    });
+    let places: Vec<Option<Place>> = places.collect();
+    let weights = melody.iter().zip(&places).map(|((_, note), place)| {
+        let on_bar = place.as_ref().is_some_and(|place| place.beat == BAR);
+        note.weight.unwrap_or(if on_bar { 1.0 } else { 0.3 })
+    });
+    let weights: Vec<f64> = weights.collect();
+    let tune = Tune {
+        track,
+        bars,
+        notes: melody,
+        // A left hand or a fuller right one plays the chords.
+        alone: track.events.len() == melody.len(),
+        ends: endings(melody, &weights, harmony),
+        again: repeats(melody),
+        places,
+        weights,
+    };
     let tones = Tones::of(harmony, melody);
-    // A left hand or a fuller right one plays the chords.
-    let alone = track.events.len() == melody.len();
-    let phrases = phrase_starts(track).unwrap_or_default();
-    let mut chosen = Vec::new();
-    let mut from = 0;
-    while from < melody.len() {
-        let start = melody[from].1.start;
-        let next = phrases.iter().find(|&&phrase| phrase > start);
-        let to = next.map_or(melody.len(), |&next| {
-            melody.partition_point(|(_, note)| note.start < next)
-        });
-        let phrase = Phrase {
-            track,
-            bars,
-            notes: &melody[from..to],
-            alone,
-        };
-        let options: Vec<Options> = (0..to - from)
-            .map(|i| phrase.options(i, &tones, &sounding, price(amount)))
-            .collect();
-        let picked = cheapest(&options).into_iter().zip(phrase.notes);
-        chosen.extend(picked.filter_map(|(ornament, &(at, note))| {
-            let ornament = ornament?;
-            Some((at, Ornamented { note, ornament }))
-        }));
-        from = to;
-    }
-    chosen
+    let options = |i| tune.options(i, &tones, &sounding, price(amount));
+    let options: Vec<Options> = (0..melody.len()).map(options).collect();
+    let counts: Vec<usize> = options.iter().map(Vec::len).collect();
+    let ways = cheapest(&counts, |i, choice, memory: &Memory, chosen| {
+        let (kind, own, _) = options[i][choice];
+        let last = tune.again[i].last;
+        let before = last.and_then(|last| Some(options[last][chosen.at(last)?].0));
+        let as_before = kind != Kind::None && before == Some(kind);
+        let cost = own + if as_before { AS_BEFORE } else { 0.0 };
+        let (more, memory) = memory.then(kind, melody[i].1.start);
+        (cost + more, memory)
+    });
+    let picked = ways.into_iter().zip(&options).zip(melody);
+    let picked = picked.filter_map(|((choice, options), &(at, note))| {
+        let ornament = options[choice].2?;
+        Some((at, Ornamented { note, ornament }))
+    });
+    picked.collect()
 }
 
 fn price(amount: f64) -> f64 {
@@ -138,32 +182,78 @@ fn price(amount: f64) -> f64 {
     low + (high - low) * (amount - from) / (to - from)
 }
 
+/// What was played on the way to a note.
+#[derive(Clone, Copy)]
+struct Memory {
+    last: Kind,
+    /// How well each of [`KINDS`] is remembered, as of the time of the last
+    /// ornament.
+    worn: [f64; KINDS.len()],
+    since: Micros,
+}
+
+impl Default for Memory {
+    fn default() -> Memory {
+        Memory {
+            last: Kind::None,
+            worn: [0.0; KINDS.len()],
+            since: Micros(0),
+        }
+    }
+}
+
+impl Memory {
+    /// What `next` costs at `start` after it, beside its own cost, and what is
+    /// remembered then.
+    fn then(&self, next: Kind, start: Micros) -> (f64, Memory) {
+        let mut memory = Memory {
+            last: next,
+            ..*self
+        };
+        if next == Kind::None {
+            return (0.0, memory);
+        }
+        let passed = start.0.saturating_sub(self.since.0) as f64;
+        let left = (-passed / REMEMBERED).exp();
+        memory.worn.iter_mut().for_each(|worn| *worn *= left);
+        memory.since = start;
+        let worn = &mut memory.worn[next as usize];
+        let cost = after(self.last, next) + next.wears() * *worn;
+        *worn += 1.0;
+        (cost, memory)
+    }
+}
+
 /// The kinds that may go on a note, none among them, with what each costs
 /// there and how it is played.
 type Options = Vec<(Kind, f64, Option<Ornament>)>;
 
-/// One phrase of the melody.
-struct Phrase<'a, 'n> {
+/// The melody and what is heard of its form.
+struct Tune<'a, 'n> {
     track: &'a Track,
     bars: &'a Bars,
     notes: &'a [(usize, &'n TrackNote)],
     alone: bool,
+    ends: Vec<f64>,
+    again: Vec<Again>,
+    places: Vec<Option<Place>>,
+    weights: Vec<f64>,
 }
 
-impl Phrase<'_, '_> {
+impl Tune<'_, '_> {
     fn key(&self, i: usize) -> Option<u8> {
         self.notes.get(i).map(|(_, note)| key_of(note.pitch))
     }
 
-    /// Whether the last pitch of the phrase is reached from note `i`, at most
-    /// the third to last, and long at the end.
-    fn closes(&self, i: usize, long: impl Fn(&TrackNote) -> bool) -> bool {
-        let last = self.notes.len() - 1;
-        let mut rest = i + 1..=last;
-        i < last
-            && i + 2 >= last
-            && rest.all(|j| self.key(j) == self.key(last))
-            && long(self.notes[last].1)
+    /// How much the note after `i`, or the same pitch played again after it,
+    /// sounds like an ending; little where `i` does more, as that is the last
+    /// note then and what follows a new start.
+    fn closes(&self, i: usize) -> f64 {
+        let next = self.ends.get(i + 1).copied().unwrap_or(0.0);
+        let again = i + 2 < self.notes.len() && self.key(i + 1) == self.key(i + 2);
+        let next = next.max(if again { self.ends[i + 2] } else { 0.0 });
+        let own = self.ends[i];
+        if own > next { next * (1.0 - own) } else { next }
     }
 
     fn options(&self, i: usize, tones: &Tones, sounding: &[Strike], price: f64) -> Options {
@@ -171,7 +261,7 @@ impl Phrase<'_, '_> {
         let none = |cost| (Kind::None, cost, None);
         let before = i.checked_sub(1).map(|i| self.notes[i].1);
         let next = self.notes.get(i + 1).map(|next| next.1);
-        let Some(place) = place(self.bars, before, note, next) else {
+        let Some(place) = &self.places[i] else {
             return vec![none(0.0)];
         };
         let unit = if self.bars.division == 3 || place.beat_lasts >= COMPOUND.0 as f64 {
@@ -179,38 +269,43 @@ impl Phrase<'_, '_> {
         } else {
             place.beat_lasts
         };
-        let is_long = |note: &TrackNote| note.length.0 as f64 >= LONG * unit;
-        let long = is_long(note);
-        let weight = note
-            .weight
-            .unwrap_or(if place.beat == BAR { 1.0 } else { 0.3 });
+        let long = note.length.0 as f64 >= LONG * unit;
+        let weight = self.weights[i];
         let strong = weight >= STRONG;
         let key = key_of(note.pitch);
         let from = before.map(|note| i16::from(key) - i16::from(key_of(note.pitch)));
         let to = next.map(|note| i16::from(key_of(note.pitch)) - i16::from(key));
-        let closes = matches!(to, Some(-2 | -1 | 1)) && self.closes(i, is_long);
-        let wants = closes && long;
+        // How much it is the last of a phrase, the first and the one before the
+        // last.
+        let ends = self.ends[i];
+        let starts = i.checked_sub(1).map_or(1.0, |i| self.ends[i]);
+        let closes = match to {
+            Some(-2 | -1 | 1) => self.closes(i),
+            _ => 0.0,
+        };
+        let wants = if long { closes } else { 0.0 };
         let last = next.is_none();
-        let quick = note.length >= QUICK && (from != Some(0) || wants);
+        let quick = note.length >= QUICK && (from != Some(0) || wants >= ENDS);
         let second = tones.second(note, self.notes.get(i + 1..).unwrap_or_default(), sounding);
         let chord = |count| tones.under(note, count);
         let when = |fits: bool, cost: f64, ornament| fits.then_some((cost, ornament));
+        let by = |share: f64, from: f64, to: f64| from + share * (to - from);
         let found = |kind| match kind {
             Kind::None => None,
             Kind::Shake | Kind::ShortShake => {
-                let worth = if long { -2.6 } else { -1.0 };
+                let worth = by(closes, 0.8, if long { -2.6 } else { -1.0 });
+                let fits = quick && closes >= ENDS;
                 let whole = note.length >= SHAKEN;
                 if kind == Kind::Shake {
-                    when(quick && closes && whole, worth, Ornament::Shake)
+                    when(fits && whole, worth, Ornament::Shake)
                 } else {
                     let short = if whole { 0.8 } else { 0.0 };
-                    when(quick && closes, worth + short, Ornament::ShortShake)
+                    when(fits, worth + short, Ornament::ShortShake)
                 }
             }
             Kind::StrikeUp => {
                 let up = from.is_some_and(|from| from > 0);
-                let cost = if last { -1.7 } else { 0.6 };
-                when(quick && up && long, cost, Ornament::StrikeUp)
+                when(quick && up && long, by(ends, 0.6, -1.9), Ornament::StrikeUp)
             }
             Kind::Mordent => {
                 let cost = if strong && long { 0.6 } else { 1.6 };
@@ -236,35 +331,43 @@ impl Phrase<'_, '_> {
                 when(!last, cost + own, Ornament::SecondVoice(below))
             }
             Kind::RolledChord => {
-                let first = before.is_none();
-                let cost = match (first, strong, long) {
-                    (true, false, false) => -1.0,
-                    (true, ..) => -1.8,
-                    (false, true, true) => -0.7,
-                    _ => 1.0,
+                let own: f64 = if strong && long { -0.7 } else { 1.0 };
+                let first = match (before.is_none(), strong || long) {
+                    (true, true) => -1.5,
+                    (false, true) => -1.0,
+                    (_, false) => -0.4,
                 };
-                let count = if first || long { 3 } else { 2 };
+                let opens = starts >= ENDS;
+                let count = if opens || long { 3 } else { 2 };
+                let cost = own.min(by(starts, 1.0, first));
                 when(self.alone, cost, Ornament::RolledChord(chord(count)))
             }
             Kind::FallingChord => {
-                let fits = self.alone && last && long;
-                when(fits, -2.0, Ornament::FallingChord(chord(3)))
+                let fits = self.alone && long && ends >= ENDS;
+                let cost = if last { -1.9 } else { by(ends, 1.0, -0.8) };
+                when(fits, cost, Ornament::FallingChord(chord(3)))
             }
+        };
+        let again = self.again[i];
+        let verse = match again.times {
+            0 if again.later => PLAIN_FIRST,
+            0 => 0.0,
+            times => RICHER[times.min(RICHER.len()) - 1],
         };
         // As if whole paths were drawn by how cheap they are, but nothing gets
         // a place that does not suit it by a rare draw alone.
         let mut random = Random::new(sound_seed(self.track.seed, note.start, &[note.pitch]) as i64);
-        let mut options = vec![none(if wants { CLOSING } else { 0.0 })];
+        let mut options = vec![none(wants * CLOSING)];
         for kind in KINDS {
             let even = random.next_double() * 0.998 + 0.001;
-            let chance = (0.3 * (-even.ln()).ln()).max(-0.8);
+            let chance = (CHANCE.0 * (-even.ln()).ln()).max(-CHANCE.1);
             let Some((cost, ornament)) = found(kind) else {
                 continue;
             };
             let shakes = matches!(kind, Kind::Shake | Kind::ShortShake);
-            let missed = if wants && !shakes { CLOSING } else { 0.0 };
+            let missed = if shakes { 0.0 } else { wants * CLOSING };
             if fits_ornament(self.track, at, ornament) {
-                let cost = 1.0 + price + cost + missed + chance;
+                let cost = 1.0 + price + verse + cost + missed + chance;
                 options.push((kind, cost, Some(ornament)));
             }
         }
@@ -272,7 +375,7 @@ impl Phrase<'_, '_> {
     }
 }
 
-/// What `next` costs after `before`.
+/// What `next` costs straight after `before`.
 fn after(before: Kind, next: Kind) -> f64 {
     if before == Kind::None || next == Kind::None {
         return 0.0;
@@ -285,45 +388,6 @@ fn after(before: Kind, next: Kind) -> f64 {
         0.0
     };
     0.35 + more
-}
-
-/// The cheapest way through the `options` of each note, the first of equals.
-fn cheapest(options: &[Options]) -> Vec<Option<Ornament>> {
-    // For each note and each of its options, the cost up to there and the
-    // option before.
-    let mut paths: Vec<Vec<(f64, usize)>> = Vec::new();
-    for (i, here) in options.iter().enumerate() {
-        let reached = here.iter().map(|&(kind, own, _)| {
-            let Some(before) = i.checked_sub(1) else {
-                return (own, 0);
-            };
-            let ways = options[before].iter().zip(&paths[before]);
-            let ways = ways.map(|(&(from, ..), &(cost, _))| cost + after(from, kind));
-            let (cost, from) = least(ways);
-            (cost + own, from)
-        });
-        paths.push(reached.collect());
-    }
-    let mut chosen = Vec::new();
-    let last = paths.last().into_iter().flatten().map(|path| path.0);
-    let mut at = least(last).1;
-    for (path, here) in paths.iter().zip(options).rev() {
-        chosen.push(here[at].2);
-        at = path[at].1;
-    }
-    chosen.reverse();
-    chosen
-}
-
-/// The least of `costs` and its index.
-fn least(costs: impl Iterator<Item = f64>) -> (f64, usize) {
-    let start = (f64::INFINITY, 0);
-    costs.zip(0..).fold(
-        start,
-        |least, cost| {
-            if cost.0 < least.0 { cost } else { least }
-        },
-    )
 }
 
 /// The notes of the chords that go with the tune.
@@ -516,6 +580,39 @@ mod tests {
         for (at, cost) in PRICES {
             assert_eq!(price(at), cost);
         }
+    }
+
+    /// A tune played three times has more ornaments later than at first, and
+    /// seldom the same on the same note.
+    #[test]
+    fn varies_a_tune_that_comes_again() {
+        let mut keys: Vec<(u8, i64)> = Vec::new();
+        for _ in 0..3 {
+            let line = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64];
+            keys.extend(line.map(|key| (key, 1)));
+            keys.extend([(62, 2), (60, 2)]);
+        }
+        let (track, notes) = (harp(melody(&keys)), keys.len() / 3);
+        let (mut counts, mut same, mut both) = ([0; 3], 0, 0);
+        for seed in 0..100 {
+            let track = track.clone().seed(seed);
+            let signs = ornaments(&track, &bars(12, 4), OrnamentStyle::Harp, 0.33);
+            let on = |at: usize| signs.iter().find(|sign| sign.0 == at).map(|sign| sign.1);
+            for i in 0..notes {
+                let verses = [0, 1, 2].map(|verse| on(verse * notes + i));
+                for (count, verse) in counts.iter_mut().zip(verses) {
+                    *count += usize::from(verse.is_some());
+                }
+                if let [Some(first), Some(second), _] = verses {
+                    both += 1;
+                    let kind = core::mem::discriminant::<Ornament>;
+                    same += usize::from(kind(&first) == kind(&second));
+                }
+            }
+        }
+        assert!(10 * counts[1] > 11 * counts[0], "{counts:?}");
+        assert!(10 * counts[2] > 11 * counts[0], "{counts:?}");
+        assert!(3 * same < both, "{same} of {both}");
     }
 
     /// The notes added are of the chords given, and every note written sounds
