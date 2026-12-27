@@ -178,8 +178,7 @@ impl Harp {
 pub enum HarpKind {
     #[default]
     Concert,
-    /// A small harp: less depth in the bass, a brighter pluck, and its wooden
-    /// body heard knocking as a string is plucked.
+    /// A small harp, with strings of its own and less depth in the bass.
     Folk,
 }
 
@@ -539,8 +538,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         InstrumentKind::Claves | InstrumentKind::Metronome => 1,
         InstrumentKind::PlainTone => 3,
         InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => 6,
-        InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Harpsichord => 7,
-        InstrumentKind::Guitar => 8,
+        InstrumentKind::Piano | InstrumentKind::Harpsichord => 7,
+        InstrumentKind::Guitar | InstrumentKind::Harp => 8,
         InstrumentKind::Voice => 9,
     }
 }
@@ -610,8 +609,8 @@ mod tests {
             let raised = match kind {
                 InstrumentKind::PlainTone => 3,
                 InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => 6,
-                InstrumentKind::Piano | InstrumentKind::Harp | InstrumentKind::Harpsichord => 7,
-                InstrumentKind::Guitar => 8,
+                InstrumentKind::Piano | InstrumentKind::Harpsichord => 7,
+                InstrumentKind::Guitar | InstrumentKind::Harp => 8,
                 InstrumentKind::Voice => 9,
                 _ => 1,
             };

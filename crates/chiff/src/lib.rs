@@ -94,9 +94,11 @@ pub mod tuning {
         pub use crate::instrument::guitar::tuning::{constants, emphasis};
     }
 
-    /// The harp's strings, body and release.
+    /// The strings of the harps, and their release.
     pub mod harp {
-        pub use crate::instrument::harp::tuning::{constants, times, without_first_fall};
+        pub use crate::instrument::harp::tuning::{
+            PluckedString, chosen, heard, partial_of, stopped, strings,
+        };
     }
 
     /// The pianos' tables.

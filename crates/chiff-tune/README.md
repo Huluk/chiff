@@ -108,7 +108,7 @@ own and keeps its songs beside it ([its recipe](../../tuning/chords/README.md)).
 
 ## What can be reproduced
 
-On 2026-12-25 every recipe (the voice's on 2026-12-26) was run again from the
+On 2026-12-25 every recipe (the voice's on 2026-12-26, the harp's on 2026-12-27) was run again from the
 recordings:
 `emit` gave each value of its table (`piano.tsv`, `notes.tsv` and so on) as
 committed. These hold what the recordings measure. Only the recipes of the
@@ -123,13 +123,12 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | guitar, `kinds.rs` | yes, by the median exactly | its recipe fits them again and adjusts them as its inputs say; the archtop's stiffness on two strings and the classical body below 300 Hz differ, see [its recipe](../../tuning/guitar/README.md) |
 | guitar's emphasis | within 4 dB, 6 dB at the top of the soft layer | chosen by hand between the median and the farthest notes |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
-| folk harp's strings, body and knock | nearly | its recipe fits them again; smoothed, rounded and partly chosen by hand, see [its recipe](../../tuning/harp/README.md) |
-| harps' first fall | nearly: 78 ms for 60, the drops within 0.6 dB | the folk harp's drop from G3 up was set by hand, 2.5 dB for 1.4 |
+| harps' strings | yes, but for the last digits | how long a string slips off the finger and how loud the board is are chosen by hand, see [its recipe](../../tuning/harp/README.md) |
 | harps' release | yes, 28.8 ms for 28 | |
 | harpsichord | no | read off the tables and rounded by hand |
 | voice: formants, bandwidths, pulse, tilt, spreads | nearly: 37 of 42 formants within 3 %, bandwidths within 21 % | its recipe fits them again; A and the women's U differ, as six of the twenty singers fitted then are held back now, see [its recipe](../../tuning/voice/README.md) |
 | voice: classical vowels, waver, high notes, high band | no | fitted in Tontreffer to rendered notes or by scripts not found |
-| flute, concert harp, organ, claves, metronome | not tried | no recipe |
+| flute, organ, claves, metronome | not tried | no recipe |
 
 ## Spectrograms and comparison sheets
 

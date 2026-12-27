@@ -122,7 +122,7 @@ fn every_sound_is_sound() {
 /// Each planted in every sound but runs and the metronome, whose sounds are
 /// too short: at most so many go unheard. Those are what they should be: a
 /// click in a bright tone, a note cut where it had faded (250 ms before its
-/// end only the harp's of 12 s has), a quiet sound four times as loud.
+/// end only the harp's of 12 s and its C7 have), a quiet sound four times as loud.
 #[test]
 fn hears_planted_faults() {
     let rendered: Vec<Render> = crate::renders::render()
@@ -162,9 +162,9 @@ fn hears_planted_faults() {
                 let n = s.len();
                 s[n - 250 * ms..].fill(0.0)
             },
-            1,
+            2,
         ),
-        ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 44),
+        ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 45),
         ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 27),
         ("not finite", |s, _| s[100] = f32::NAN, 0),
     ];

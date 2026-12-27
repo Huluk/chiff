@@ -19,7 +19,7 @@ pub enum Neighbours {
     /// They may differ where harmonics cross narrow formants, but smoothly:
     /// those a quarter of a semitone apart sound alike.
     Crossing,
-    /// They may differ: each is heard in a room of its own.
+    /// They may differ: each is heard in a room of its own, or is a string of its own.
     Apart,
 }
 
@@ -209,7 +209,11 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
         "harp" => [("harp", HarpKind::Concert), ("folk harp", HarpKind::Folk)]
             .map(|(name, kind)| {
                 let harp = Harp::default().kind(kind);
-                played(name, Instrument::Harp(harp), CHECKED, step)
+                Group {
+                    // Each string as it was recorded, unlike the next.
+                    neighbours: Neighbours::Apart,
+                    ..played(name, Instrument::Harp(harp), CHECKED, step)
+                }
             })
             .into(),
         "harpsichord" => HarpsichordRegistration::PRESETS

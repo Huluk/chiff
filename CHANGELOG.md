@@ -43,6 +43,9 @@ noise, and another person for the voice.
   (`HarpsichordRegistration`), which by default plays both 8′ and the 4′.
 - The piano has a pedal: `Piano::pedal` for a sound, `Track::pedal` for a
   track.
+- The harp's strings are those of two recorded harps, each as it was plucked,
+  over a board that rings with them: duller and warmer than in 0.1. Neighbouring
+  strings differ a little, as on a harp.
 - The piano and the guitar take an emphasis, which changes the timbre and not
   the level.
 - Every instrument but the percussion plays `Sound::Release`.

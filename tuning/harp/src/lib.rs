@@ -1,57 +1,57 @@
 //! The harp's recipe: chiff's harps tuned to recordings.
 //!
-//! - [`strings`]: the folk harp's strings and body;
-//! - [`knock`]: the folk harp's body as it knocks;
-//! - [`first_fall`]: how the fundamentals of both harps fall at first;
+//! - [`partials`]: a recorded note taken apart into the swings of its string;
 //! - [`stops`]: how fast a string falls that a hand stops;
 //! - [`notes`]: the notes measured, the recordings' and chiff's own.
+//!
+//! `emit --refit` writes every string of both harps into chiff, as it was
+//! recorded.
 
 use chiff::tuning::harp as tuning;
 use chiff::{Harp, HarpKind, Instrument, InstrumentKind};
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
-use chiff_tune::measure::median;
-use chiff_tune::measure::plucked::{self, Fall, Plucked};
+use chiff_tune::measure::{db, median};
 use chiff_tune::play::play;
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
+use chiff_tune::verify::note::Listening;
 use chiff_tune::{Error, Result};
-use first_fall::{Fundamental, Side};
-use knock::Between;
+use partials::Swing;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::fmt::Write;
 use std::path::Path;
 use std::process::ExitCode;
 use stops::Stop;
 
-pub mod first_fall;
-pub mod knock;
 pub mod notes;
+pub mod partials;
 pub mod stops;
-pub mod strings;
 
-/// The corpora: the notes of a folk harp and of a concert harp, and pieces with
+/// The corpora: the notes of a concert harp and of a folk harp, and pieces with
 /// their scores.
-const FOLK: &str = "vcsl-folk-harp";
 const CONCERT: &str = "vcsl-concert-harp";
+const FOLK: &str = "vcsl-folk-harp";
 const STOPS: &str = "harpset";
 
-/// The keys of the folk harp recorded, a whole tone apart.
-const KEYS: std::ops::RangeInclusive<u8> = 36..=92;
+/// Swings this many dB below the note's loudest at their start are left out.
+const SOFTEST: f64 = 60.0;
 
-/// The keys of the notes gathered together.
-const REGISTERS: [(&str, u8, u8); 4] = [
-    ("bass", 36, 47),
-    ("tenor", 48, 59),
-    ("middle", 60, 75),
-    ("top", 76, 92),
-];
+/// How loud each string is, in LUFS: near a full-scale sine, for sizes about 1.
+const EACH: f64 = -3.0;
 
-/// How many partials are compared.
-const PARTIALS: usize = 6;
+/// The highest peak in dB against its loudness of a note that chiff sets to
+/// -16 LUFS and a peak of 0.89, and a little to spare.
+const MOST_PEAK: f64 = 14.8;
 
-/// The column of the levels compared, 60 ms after the pluck.
-const AT: usize = 1;
+/// Swings that lose more per s are quick: half of their size is gone within
+/// some 50 ms.
+const QUICK: f64 = 14.0;
+
+/// The partials compared by [`Recipe::check`], and when, in s after the onset.
+const PARTIALS: u32 = 6;
+const AT: [f64; 2] = [0.06, 0.4];
 
 /// The harp's recipe.
 pub struct HarpRecipe;
@@ -59,212 +59,218 @@ pub struct HarpRecipe;
 /// What is measured on one recording.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Heard {
-    /// A note of the folk harp.
-    Folk {
-        /// Its partials.
-        note: Plucked,
-        /// Its fundamental at first.
-        first: Fundamental,
-        /// What sounds between the partials.
-        between: Option<Between>,
+    /// A note of the concert harp or, if `folk`, of the folk harp.
+    Note {
+        /// Which harp.
+        folk: bool,
+        /// Its MIDI key.
+        key: u8,
+        /// How strongly it is plucked, from 1 up.
+        layer: u8,
+        /// The swings of its string.
+        swings: Vec<Swing>,
+        /// How it starts, see [`notes::start`].
+        start: Vec<f64>,
     },
-    /// The fundamental of a note of the concert harp, at first.
-    Concert(Fundamental),
     /// The strings stopped in a piece.
     Stops(Vec<Stop>),
 }
 
-/// Medians over the folk harp's notes: each partial's level against all of its
-/// note, in dB, and its loss over the first 15 dB, per second. Then chiff's
-/// constants, `folk.` and `concert.` for the harp they are of.
+/// Strings by key, the lowest first.
+type Strings = Vec<(u8, Vec<Swing>)>;
+
+/// Distances in dB of each of [`RANGES`], by the slip they are for.
+type BySlip = Vec<[f64; SLIPS.len()]>;
+
+/// The recorded note of a string: how fit its layer is, its swings and how it
+/// starts.
+type Best<'a> = (Option<usize>, &'a [Swing], &'a [f64]);
+
+/// The strings of the harps, the lowest first, and how long one that is
+/// stopped takes to fall to 1/e, in s.
 pub struct Tuned {
-    fields: Vec<(String, f64)>,
-    /// What the recordings gave where `fields` have a value chosen by hand.
-    instead_of: BTreeMap<String, f64>,
-    /// Within how many dB half of the partials heard lie of the folk harp's
-    /// constants from the recordings, and of chiff's; none for chiff's own
-    /// notes.
-    off: Option<(f64, f64)>,
+    concert: Strings,
+    folk: Strings,
+    stopped: f64,
+    /// What was chosen by hand or by ear (`[fixed]` in the inputs).
+    chosen: Vec<(String, f64)>,
+    /// How far the starts of chiff's notes lie from the recordings', of the
+    /// concert and the folk harp, see [`slips`]; none of the shipped values.
+    slips: [BySlip; 2],
+}
+
+/// The level in dB of partial `n` of a string `at` s after its onset, its
+/// swings together as they are on average.
+fn level(swings: &[Swing], n: u32, at: f64) -> f64 {
+    let swings = swings.iter().filter(|s| s.partial == n);
+    let powers = swings.map(|s| (s.size * (-s.loss * at).exp()).powi(2));
+    db(powers.sum())
 }
 
 impl Fields for Tuned {
+    /// The levels of the first partials against the fundamental's start.
     fn fields(&self) -> Vec<(String, f64)> {
-        self.fields.clone()
-    }
-}
-
-impl Tuned {
-    fn medians(notes: &[&Plucked]) -> Vec<(String, f64)> {
-        let mut fields = Vec::new();
-        for (register, low, high) in REGISTERS {
-            let mut levels = vec![Vec::new(); PARTIALS];
-            let mut losses = vec![Vec::new(); PARTIALS];
-            for note in notes.iter().filter(|n| (low..=high).contains(&n.key)) {
-                let powers = note.partials.iter().filter_map(|p| p.level(AT));
-                let whole: f64 = powers.map(|l| 10f64.powf(l / 10.0)).sum();
-                for (i, partial) in note.partials.iter().take(PARTIALS).enumerate() {
-                    levels[i].extend(partial.level(AT).map(|l| l - 10.0 * whole.log10()));
-                    losses[i].extend(partial.fall.as_ref().map(Fall::loss));
-                }
-            }
-            for (name, values) in [("level_db", levels), ("loss", losses)] {
-                for (i, values) in values.iter().enumerate() {
-                    // Too few of the highest partials are heard.
-                    if register == "top" && i >= 3 {
-                        continue;
+        let mut fields = vec![("stopped".to_string(), self.stopped)];
+        fields.extend(self.chosen.iter().cloned());
+        for (name, strings) in [("concert", &self.concert), ("folk", &self.folk)] {
+            for (key, swings) in strings {
+                let whole = db(swings.iter().map(|s| s.size * s.size).sum());
+                for n in 1..=PARTIALS {
+                    for at in AT {
+                        let ms = at * 1000.0;
+                        let level = (level(swings, n, at) - whole).max(-60.0);
+                        fields.push((format!("{name}.{key}.{n}.{ms}"), level));
                     }
-                    let value = median(values).unwrap_or(f64::NAN);
-                    let value = (10.0 * value).round() / 10.0;
-                    fields.push((format!("{name}.{register}.{}", i + 1), value));
                 }
             }
         }
         fields
     }
-
-    fn table(&self) -> String {
-        let mut table = "field	recordings	by hand
-"
-        .to_string();
-        for (field, value) in &self.fields {
-            let line = match self.instead_of.get(field) {
-                Some(found) => format!(
-                    "{field}	{found}	{value}
-"
-                ),
-                None => format!(
-                    "{field}	{value}	
-"
-                ),
-            };
-            table += &line;
-        }
-        table
-    }
 }
 
-/// chiff's folk harp.
-pub fn folk() -> Harp {
-    Harp::default().kind(HarpKind::Folk)
+/// A swing in whole numbers, as chiff keeps it.
+type Whole = (u32, u16, i16, u16);
+
+fn whole(s: &Swing) -> Whole {
+    (
+        (s.ratio * 1e5).round() as u32,
+        (s.loss * 10.0).round() as u16,
+        (100.0 * db(s.size * s.size)).round() as i16,
+        (s.phase * 1000.0).round().rem_euclid(1000.0) as u16,
+    )
 }
 
-/// The constants chiff ships that the recipe fits, or that were chosen instead.
-fn constants() -> Vec<(String, f64)> {
-    let (first_fall, stopped) = tuning::times();
-    let concert = tuning::constants(HarpKind::Concert).into_iter();
-    let mut fields: Vec<(String, f64)> = tuning::constants(HarpKind::Folk)
-        .into_iter()
-        // Not fitted: `string` in chiff's `harp/mod.rs` says where from.
-        .filter(|(name, _)| !name.starts_with("release."))
-        .map(|(name, value)| (format!("folk.{name}"), value))
-        .collect();
-    let drops = concert.filter(|(name, _)| name.starts_with("drop."));
-    fields.extend(drops.map(|(name, value)| (format!("concert.{name}"), value)));
-    fields.push(("first_fall".to_string(), first_fall));
-    fields.push(("stopped".to_string(), stopped));
-    fields
-}
-
-/// Those of `fields` named `<start>.<number>`: each number and value.
-fn numbered(fields: &[(String, f64)], start: &str) -> Vec<(f64, f64)> {
-    let number = |name: &str| name.strip_prefix(start)?.strip_prefix('.')?.parse().ok();
-    let of = fields
-        .iter()
-        .filter_map(|(name, v)| Some((number(name)?, *v)));
-    of.collect()
-}
-
-/// [`constants`] as `heard` has them, before anything is chosen by hand.
-fn fitted(heard: &[&Heard]) -> Result<Vec<(String, f64)>> {
-    let shipped = constants();
-    let (mut notes, mut folk, mut concert) = (Vec::new(), Vec::new(), Vec::new());
-    let (mut between, mut stopped) = (Vec::new(), Vec::new());
-    for heard in heard {
-        match heard {
-            Heard::Folk {
-                note,
-                first,
-                between: own,
-            } => {
-                notes.push(note);
-                folk.push(first);
-                between.extend(own);
-            }
-            Heard::Concert(first) => concert.push(first),
-            Heard::Stops(stops) => stopped.extend(stops.iter().map(|s| s.falls / 1000.0)),
-        }
-    }
-    let mut found: BTreeMap<String, f64> = BTreeMap::new();
-
-    let own = tuning::constants(HarpKind::Folk);
-    for (name, value) in strings::fitted(&notes, &own) {
-        found.insert(format!("folk.{name}"), value);
-    }
-
-    let modes = knock::modes(&between);
-    let loudest = modes.iter().map(|m| m.level).fold(f64::MIN, f64::max);
-    let mut falls = Vec::new();
-    for (hz, _) in numbered(&shipped, "folk.knock.mode") {
-        let near = modes.iter().filter(|m| (m.hz - hz).abs() <= 5.0);
-        let mode = near
-            .min_by(|a, b| (a.hz - hz).abs().total_cmp(&(b.hz - hz).abs()))
-            .ok_or_else(|| Error::new(format!("no resonance near {hz} Hz")))?;
-        falls.push(mode.falls);
-        found.insert(format!("folk.knock.mode.{hz}"), mode.level - loudest);
-    }
-    found.extend(median(&falls).map(|v| ("folk.knock.decay".to_string(), v)));
-    let own = own_between()?;
-    let louder = knock::level(&own.iter().collect::<Vec<_>>()) - knock::level(&between);
-    let level = shipped.iter().find(|(name, _)| name == "folk.knock.level");
-    found.extend(level.map(|(name, v)| (name.clone(), v + louder)));
-
-    let side = |kind, name: &str, notes| Side {
-        kind,
-        notes,
-        keys: numbered(&shipped, name).iter().map(|k| k.0).collect(),
+/// The loudness in LUFS of the note on `key` that chiff makes of `swings`; and by
+/// how many dB the peak of one of those up to a whole tone off keeps it below the
+/// loudness of every note.
+fn heard(key: u8, swings: &[Swing]) -> (f64, f64) {
+    let swings: Vec<Whole> = swings.iter().map(whole).collect();
+    let on = |key: u8, hz: f64| tuning::heard((key, &swings), hz, None);
+    let over = |played: u8| {
+        let (_, loudness, peak) = on(key, notes::hz_of(played));
+        20.0 * peak.log10() - loudness - MOST_PEAK
     };
-    let sides = [
-        side(HarpKind::Folk, "folk.drop", folk),
-        side(HarpKind::Concert, "concert.drop", concert),
-    ];
-    let (drops, lasts) = first_fall::fitted(&sides);
-    for ((name, side), drops) in ["folk", "concert"].iter().zip(&sides).zip(drops) {
-        for (key, drop) in side.keys.iter().zip(drops) {
-            found.insert(format!("{name}.drop.{key}"), drop);
+    let over = (key - 2..=key + 2).map(over).fold(f64::MIN, f64::max);
+    (on(key, notes::hz_of(key)).1, over)
+}
+
+/// `swings` of the string on `key`, tuned until a pitch detector hears chiff's
+/// note at its pitch: stiff strings sound sharp of their fundamentals.
+fn tuned(key: u8, swings: &mut [Swing]) {
+    for _ in 0..3 {
+        let whole: Vec<Whole> = swings.iter().map(whole).collect();
+        let (sound, _, _) = tuning::heard((key, &whole), notes::hz_of(key), None);
+        let sound: Vec<f32> = sound.iter().map(|&v| v as f32).collect();
+        let heard = Listening::default().hears(&sound, 48_000, notes::hz_of(key));
+        // Above F6 it hears nothing.
+        if heard.gross < 0.5 {
+            let off = 2f64.powf(-heard.cents / 1200.0);
+            swings.iter_mut().for_each(|s| s.ratio *= off);
         }
     }
-    found.insert("first_fall".to_string(), lasts);
-    found.extend(median(&stopped).map(|v| ("stopped".to_string(), v)));
-
-    shipped
-        .into_iter()
-        .map(|(name, _)| match found.get(&name) {
-            Some(&value) => Ok((name, value)),
-            None => Err(Error::new(format!("{name}: nothing measured"))),
-        })
-        .collect()
 }
 
-/// What sounds between the partials of chiff's own notes.
-fn own_between() -> Result<Vec<Between>> {
-    let mut found = Vec::new();
-    for key in KEYS.step_by(2) {
-        let audio = notes::chiff(&folk(), key)?;
-        found.extend(knock::measure(&[audio], key));
+/// `swings` of the string on `key` as chiff takes them: tuned, the softest left out, the
+/// fundamental at least `fundamental` dB against all of the note, the quick ones
+/// turned down as far as their peak would keep the note quieter than others, and
+/// all together as loud as the other strings.
+fn levelled(key: u8, swings: &[Swing], fundamental: f64) -> Vec<Swing> {
+    let most = swings.iter().map(|s| s.size).fold(0.0, f64::max);
+    let least = most * 10f64.powf(-SOFTEST / 20.0);
+    let mut swings: Vec<Swing> = swings.iter().filter(|s| s.size >= least).copied().collect();
+    let at = |s: &Swing| (s.size * (-s.loss * AT[0]).exp()).powi(2);
+    let missing = fundamental - (level(&swings, 1, AT[0]) - db(swings.iter().map(at).sum()));
+    if missing > 0.0 {
+        let own = swings.iter_mut().filter(|s| s.partial == 1);
+        own.for_each(|s| s.size *= 10f64.powf(missing / 20.0));
     }
-    Ok(found)
+    let own = swings.iter().map(|s| s.size * s.size).sum::<f64>().sqrt();
+    swings.iter_mut().for_each(|s| s.size /= own);
+    for _ in 0..100 {
+        if heard(key, &swings).1 <= 0.0 {
+            break;
+        }
+        let quick = swings.iter_mut().filter(|s| s.loss > QUICK);
+        quick.for_each(|s| s.size *= 0.97);
+    }
+    tuned(key, &mut swings);
+    let gain = 10f64.powf((EACH - heard(key, &swings).0) / 20.0);
+    swings.iter_mut().for_each(|s| s.size *= gain);
+    swings
 }
 
-/// Three digits of `value`.
-fn rounded(value: f64) -> f64 {
-    format!("{value:.2e}").parse().unwrap_or(value)
+/// The slips compared, in ms, and the lowest keys of the ranges compared.
+const SLIPS: [f64; 6] = [3.0, 6.0, 10.0, 12.0, 15.0, 25.0];
+const RANGES: [u8; 6] = [28, 45, 53, 59, 65, 71];
+
+/// How far the starts of chiff's notes on `strings` lie from those `recorded`,
+/// by key: the RMS over the bands in dB, the median of each of [`RANGES`], for
+/// each of [`SLIPS`].
+fn slips(strings: &[(u8, Vec<Swing>)], recorded: &BTreeMap<u8, &[f64]>) -> BySlip {
+    let off = |key: u8, swings: &[Swing], slip: f64| {
+        let swings: Vec<Whole> = swings.iter().map(whole).collect();
+        let (samples, _, _) = tuning::heard((key, &swings), notes::hz_of(key), Some(slip));
+        let start = notes::start(&Audio {
+            samples,
+            rate: 48_000,
+        });
+        let off = start
+            .iter()
+            .zip(recorded[&key])
+            .map(|(a, b)| (a - b).powi(2));
+        (off.sum::<f64>() / start.len() as f64).sqrt()
+    };
+    let range = |r: usize| {
+        let to = RANGES.get(r + 1).copied().unwrap_or(u8::MAX);
+        let within = strings
+            .iter()
+            .filter(move |s| (RANGES[r]..to).contains(&s.0));
+        SLIPS.map(|slip| {
+            let off = within.clone().map(|(key, swings)| off(*key, swings, slip));
+            median(&off.collect::<Vec<f64>>()).unwrap_or(f64::NAN)
+        })
+    };
+    (0..RANGES.len()).map(range).collect()
+}
+
+impl Tuned {
+    /// The strings of one harp, and how far chiff's notes on them start from the
+    /// recorded ones by slip: of each key the note plucked medium strong, else
+    /// the softer or else the stronger one.
+    fn strings(heard: &[&Heard], of_folk: bool, fundamental: f64) -> (Strings, BySlip) {
+        let mut found: BTreeMap<u8, Best> = BTreeMap::new();
+        for heard in heard {
+            if let Heard::Note {
+                folk,
+                key,
+                layer,
+                swings,
+                start,
+            } = heard
+                && *folk == of_folk
+            {
+                let rank = [2, 1, 3].iter().position(|l| l == layer);
+                let best = found.entry(*key).or_insert((rank, swings, start));
+                if rank < best.0 {
+                    *best = (rank, swings, start);
+                }
+            }
+        }
+        let strings = found.iter();
+        let strings =
+            strings.map(|(&key, &(_, swings, _))| (key, levelled(key, swings, fundamental)));
+        let strings: Vec<_> = strings.collect();
+        let starts = found.iter().map(|(&key, &(_, _, start))| (key, start));
+        let slips = slips(&strings, &starts.collect());
+        (strings, slips)
+    }
 }
 
 impl Recipe for HarpRecipe {
     const NAME: &'static str = "harp";
     const INSTRUMENT: InstrumentKind = InstrumentKind::Harp;
     const CREDITS: &'static str = "CREDITS.md";
-    const OUTPUT: &'static str = "tuning/harp/fitted.tsv";
+    const OUTPUT: &'static str = "crates/chiff/src/instrument/harp/strings.rs";
     type Measured = Heard;
     type Tuned = Tuned;
 
@@ -291,30 +297,45 @@ impl Recipe for HarpRecipe {
                 let Some((key, layer)) = notes::played(row)? else {
                     return Ok(None);
                 };
-                let channels = notes::channels(file)?;
-                let first = first_fall::measure(&channels, key);
-                if corpus == CONCERT {
-                    return Ok(Some(Heard::Concert(first)));
-                }
-                Ok(Some(Heard::Folk {
-                    note: notes::partials(&channels, key, layer)?,
-                    first,
-                    between: knock::measure(&channels, key),
+                let recorded = notes::recorded(file)?;
+                Ok(Some(Heard::Note {
+                    folk: corpus == FOLK,
+                    key,
+                    layer,
+                    swings: partials::measure(&recorded, key),
+                    start: notes::start(&recorded),
                 }))
             }
         }
     }
 
     fn columns(&self) -> Vec<String> {
-        plucked::columns()
+        [
+            "key", "layer", "partial", "ratio", "loss", "size_db", "phase",
+        ]
+        .map(String::from)
+        .to_vec()
     }
 
-    /// The folk harp's partials.
     fn lines(&self, value: &Heard, _row: &Row) -> Vec<Vec<String>> {
-        match value {
-            Heard::Folk { note, .. } => plucked::lines(std::slice::from_ref(note)),
-            _ => Vec::new(),
-        }
+        let Heard::Note {
+            key, layer, swings, ..
+        } = value
+        else {
+            return Vec::new();
+        };
+        let line = |s: &Swing| {
+            vec![
+                key.to_string(),
+                layer.to_string(),
+                s.partial.to_string(),
+                format!("{:.5}", s.ratio),
+                format!("{:.1}", s.loss),
+                format!("{:.1}", db(s.size * s.size)),
+                format!("{:.3}", s.phase),
+            ]
+        };
+        swings.iter().map(line).collect()
     }
 
     fn summary(&self, measured: &[&Heard]) -> String {
@@ -328,87 +349,110 @@ impl Recipe for HarpRecipe {
         }
     }
 
-    /// The medians and the constants, those chosen by hand (`[fixed]` in the
-    /// inputs) as they were chosen.
     fn fit(&self, data: &Selection<'_, Heard>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+        let fundamental = cx.inputs.limit("fundamental_db")?.number()?;
         let heard: Vec<&Heard> = data.items().iter().map(|m| &m.value).collect();
-        let notes = notes_in(&heard);
-        let mut fields = Tuned::medians(&notes);
-        fields.extend(fitted(&heard)?.into_iter().map(|(n, v)| (n, rounded(v))));
-        let off = |constants: &[(String, f64)]| {
-            let own = constants.iter();
-            let own = own.filter_map(|(n, v)| Some((n.strip_prefix("folk.")?.to_string(), *v)));
-            strings::error(&notes, &own.collect())
+        let stops = heard.iter().filter_map(|h| match h {
+            Heard::Stops(stops) => Some(stops.iter().map(|s| s.falls / 1000.0)),
+            _ => None,
+        });
+        let stopped = median(&stops.flatten().collect::<Vec<f64>>());
+        let chosen = tuning::chosen().into_iter();
+        let chosen = chosen.map(|(name, _)| {
+            let value = cx.inputs.fixed(&name)?.number()?;
+            Ok((name, value))
+        });
+        let (concert, of_concert) = Tuned::strings(&heard, false, fundamental);
+        let (folk, of_folk) = Tuned::strings(&heard, true, fundamental);
+        let tuned = Tuned {
+            concert,
+            folk,
+            slips: [of_concert, of_folk],
+            stopped: stopped.ok_or_else(|| Error::new("no string is stopped"))?,
+            chosen: chosen.collect::<Result<_>>()?,
         };
-        let off = Some((off(&fields)?, off(&constants())?));
-        let mut instead_of = BTreeMap::new();
-        for (name, entry) in cx.inputs.all_fixed() {
-            let field = fields.iter_mut().find(|(n, _)| n == name);
-            let (_, value) = field.ok_or_else(|| Error::new(format!("fixed {name}: no field")))?;
-            instead_of.insert(name.clone(), std::mem::replace(value, entry.number()?));
-        }
-        Ok(data.fitted(Tuned {
-            fields,
-            instead_of,
-            off,
-        }))
+        Ok(data.fitted(tuned))
     }
 
-    /// chiff's own notes, rendered and measured as the recordings are, and its
-    /// constants.
     fn shipped(&self) -> Tuned {
-        let notes: Vec<Plucked> = KEYS
-            .step_by(2)
-            .map(|key| notes::of_chiff(&folk(), key).expect("chiff's own notes measure"))
-            .collect();
-        let mut fields = Tuned::medians(&notes.iter().collect::<Vec<_>>());
-        fields.extend(constants());
+        let strings = |kind| {
+            let strings = tuning::strings(kind).into_iter();
+            let string = |(key, swings): (u8, Vec<[f64; 4]>)| {
+                let swing = |[ratio, loss, size, phase]: [f64; 4]| Swing {
+                    partial: tuning::partial_of(ratio) as u32,
+                    ratio,
+                    loss,
+                    size,
+                    phase,
+                };
+                (key, swings.into_iter().map(swing).collect())
+            };
+            strings.map(string).collect()
+        };
         Tuned {
-            fields,
-            instead_of: BTreeMap::new(),
-            off: None,
+            concert: strings(HarpKind::Concert),
+            folk: strings(HarpKind::Folk),
+            stopped: tuning::stopped(),
+            chosen: tuning::chosen(),
+            slips: Default::default(),
         }
     }
 
-    /// The recordings' medians and the constants fitted; those in chiff are
-    /// smoothed and rounded from them by hand.
+    /// Each swing in whole numbers, as `synth/plucked.rs` in chiff reads them.
     fn emit(&self, tuned: &Tuned) -> String {
-        tuned.table()
+        let mut text = "use crate::synth::plucked::PluckedString;\n".to_string();
+        for (name, strings) in [("CONCERT", &tuned.concert), ("FOLK", &tuned.folk)] {
+            let _ = writeln!(
+                text,
+                "\n#[rustfmt::skip]\npub(super) const {name}: &[PluckedString] = &["
+            );
+            for (key, swings) in strings {
+                let _ = writeln!(text, "    ({key}, &[");
+                for some in swings.chunks(5) {
+                    let cells = some.iter().map(|s| format!("{:?}", whole(s)));
+                    let _ = writeln!(text, "        {},", cells.collect::<Vec<_>>().join(", "));
+                }
+                text += "    ]),\n";
+            }
+            text += "];\n";
+        }
+        text
     }
 
     fn report(&self, fit: &Fitted<Tuned>, _validation: &Selection<'_, Heard>) -> Result<String> {
-        let (fitted, own) = fit.value().off.unwrap_or((f64::NAN, f64::NAN));
-        Ok(format!(
-            "# The harps\n\nHalf of the folk harp's partials lie within {fitted:.1} dB of the \
-             constants from the recordings, within {own:.1} dB of chiff's, on the notes they \
-             were fitted to.\n\nRecordings:\n\n```\n{}```\n\nchiff:\n\n```\n{}```\n",
-            fit.value().table(),
-            self.shipped().table()
-        ))
+        let mut text = "# The harps\n\n| harp | key | swings |\n|---|---|---|\n".to_string();
+        let tuned = fit.value();
+        for (name, strings) in [("concert", &tuned.concert), ("folk", &tuned.folk)] {
+            for (key, swings) in strings {
+                let _ = writeln!(text, "| {name} | {key} | {} |", swings.len());
+            }
+        }
+        text += "\nHow far chiff's notes start from the recorded ones, in dB, by how long the\n\
+                 string takes to slip off the finger:\n\n| harp | keys from |";
+        SLIPS.iter().for_each(|ms| text += &format!(" {ms} ms |"));
+        text += &format!("\n|---|---{}|\n", "|---".repeat(SLIPS.len()));
+        for (name, slips) in ["concert", "folk"].iter().zip(&tuned.slips) {
+            for (from, off) in RANGES.iter().zip(slips) {
+                let _ = write!(text, "| {name} | {from} |");
+                off.iter().for_each(|off| text += &format!(" {off:.1} |"));
+                text.push('\n');
+            }
+        }
+        let _ = writeln!(text, "\nStopped, to 1/e: {:.1} ms.", 1000.0 * tuned.stopped);
+        Ok(text)
     }
 }
 
-/// The folk harp's notes in `heard`.
-fn notes_in<'a>(heard: &[&'a Heard]) -> Vec<&'a Plucked> {
-    let note = |h: &&'a Heard| match h {
-        Heard::Folk { note, .. } => Some(note),
-        _ => None,
-    };
-    heard.iter().filter_map(note).collect()
-}
-
-/// Runs the tool from the command line: a stage of the recipe, or `play`
-/// or `chiff`.
+/// Runs the tool from the command line: a stage of the recipe or
+/// `play`.
 pub fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["play", out, name, ref strokes @ ..] => {
             harp(name).and_then(|harp| play(out, &Instrument::Harp(harp), strokes))
         }
-        ["chiff", name] => harp(name).and_then(|harp| own(&harp)),
-        ["play" | "chiff", ..] => Err(Error::new(
-            "usage: tune-harp play <out.wav> <concert|folk> <keys:ms>...\n       \
-             tune-harp chiff <concert|folk>",
+        ["play", ..] => Err(Error::new(
+            "usage: tune-harp play <out.wav> <concert|folk> <keys:ms>...",
         )),
         _ => return recipe::main(HarpRecipe),
     };
@@ -424,89 +468,43 @@ pub fn main() -> ExitCode {
 fn harp(name: &str) -> Result<Harp> {
     match name {
         "concert" => Ok(Harp::default()),
-        "folk" => Ok(folk()),
+        "folk" => Ok(Harp::default().kind(HarpKind::Folk)),
         _ => Err(Error::new(format!("no harp {name:?}"))),
     }
-}
-
-/// Prints `harp`'s notes on the keys recorded, measured, as the
-/// recordings' table.
-fn own(harp: &Harp) -> Result<()> {
-    println!("path\tsinger\tsplit\t{}", plucked::columns().join("\t"));
-    for key in KEYS.step_by(2) {
-        for line in plucked::lines(&[notes::of_chiff(harp, key)?]) {
-            println!("chiff\t-\t-\t{}", line.join("\t"));
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn own(key: u8) -> Audio {
-        notes::chiff(&folk(), key).unwrap()
-    }
-
-    fn folk_constants() -> BTreeMap<String, f64> {
-        tuning::constants(HarpKind::Folk).into_iter().collect()
-    }
-
-    /// The model that is fitted gives what chiff renders.
+    /// A string whose fundamental is hardly heard and that starts with a peak is
+    /// raised, softened, tuned and set as loud as the others.
     #[test]
-    fn the_model_is_chiffs() {
-        let notes: Vec<Plucked> = [44, 56, 68, 80]
-            .map(|key| notes::of_chiff(&folk(), key).unwrap())
-            .into();
-        let notes: Vec<&Plucked> = notes.iter().collect();
-        let mut constants = folk_constants();
-        let off = strings::error(&notes, &constants).unwrap();
-        assert!(off < 1.5, "{off} dB");
-        constants.insert("strike.36".to_string(), 0.2);
-        constants.insert("strike.68".to_string(), 0.2);
-        let other = strings::error(&notes, &constants).unwrap();
-        assert!(other > 2.0 * off, "{other} dB");
-        constants.remove("softening");
-        assert!(strings::error(&notes, &constants).is_err());
-    }
-
-    /// The resonances of the body are found again in chiff's notes, and how
-    /// fast they fall.
-    #[test]
-    fn finds_chiffs_knock() {
-        let between: Vec<Between> = (72..=92)
-            .step_by(4)
-            .map(|key| knock::measure(&[own(key)], key).unwrap())
-            .collect();
-        let modes = knock::modes(&between.iter().collect::<Vec<_>>());
-        for hz in [170.0, 400.0, 670.0] {
-            let mode = modes.iter().find(|m| (m.hz - hz).abs() < 3.0).unwrap();
-            let decay = folk_constants()["knock.decay"];
-            assert!((mode.falls / decay - 1.0).abs() < 0.1, "{mode:?}");
-        }
-        assert_eq!(knock::measure(&[own(60)], 60), None);
-    }
-
-    /// The first fall is found again in chiff's notes.
-    #[test]
-    fn finds_chiffs_first_fall() {
-        let sides = [HarpKind::Folk, HarpKind::Concert].map(|kind| {
-            let harp = Harp::default().kind(kind);
-            let measure = |key| first_fall::measure(&[notes::chiff(&harp, key).unwrap()], key);
-            (kind, [48, 55, 62, 69].map(measure))
-        });
-        let sides: Vec<Side<'_>> = sides
-            .iter()
-            .map(|(kind, notes)| Side {
-                kind: *kind,
-                notes: notes.iter().collect(),
-                keys: vec![43.0, 55.0],
-            })
-            .collect();
-        let (drops, lasts) = first_fall::fitted(&sides);
-        assert!((drops[0][1] - 2.5).abs() < 0.4, "{drops:?}");
-        assert!((drops[1][1] - 4.5).abs() < 0.4, "{drops:?}");
-        assert!((lasts / tuning::times().0 - 1.0).abs() < 0.15, "{lasts}");
+    fn levels_a_string() {
+        let swing = |partial: u32, ratio: f64, loss: f64, size: f64| Swing {
+            partial,
+            ratio,
+            loss,
+            size,
+            phase: 0.0,
+        };
+        let recorded = [
+            swing(1, 1.0, 1.0, 0.003),
+            swing(2, 2.02, 2.0, 0.1),
+            swing(3, 3.03, 50.0, 2.0),
+            swing(4, 4.04, 2.0, 1e-5),
+        ];
+        let string = levelled(60, &recorded, -12.0);
+        assert_eq!(string.len(), 3);
+        let powers = (1..=3).map(|n| 10f64.powf(level(&string, n, AT[0]) / 10.0));
+        let below = level(&string, 1, AT[0]) - db(powers.sum());
+        // The quick one was turned down after.
+        assert!((-12.5..-5.0).contains(&below), "{below}");
+        assert!(string[2].size / string[1].size < 10.0);
+        let (loudness, over) = heard(60, &string);
+        assert!((loudness - EACH).abs() < 0.1, "{loudness}");
+        assert!(over <= 0.1, "{over}");
+        let sharp = string[1].ratio / 2.0;
+        assert!((0.99..1.005).contains(&sharp), "{sharp}");
     }
 }
