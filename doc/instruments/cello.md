@@ -33,7 +33,9 @@ change. Model: `crates/chiff/src/instrument/cello/`.
   itself. The wood rings on across the notes of a run.
   Some 200 finer resonances up to 2.6 kHz, drawn at random, ring on after those
   for about a tenth of a second: the body.
-- **Changes**: as the bow turns, leaves or catches the string, the hair rushes.
+- **Changes**: as the bow turns, leaves or catches the string, it slips unevenly
+  for some 50 ms, one period unlike the next, which scratches at its own pitch;
+  one change more than another.
   In a rest of up to 300 ms within a run the bow stays on the string, held lightly
   and brushed, and is back up to 35 ms before the next note: a dip, no silence.
 - **Edge**: the partials above 2.8 kHz flare up and fade by themselves, more in

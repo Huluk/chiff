@@ -96,15 +96,27 @@ pub(super) const TURNS: f64 = 0.07;
 
 /// How many times its hiss the hair adds as the bow catches the string, and
 /// as it turns or leaves; and how long that takes to fade, in seconds.
-pub(super) const CATCH: (f64, f64) = (20.0, 23.0);
+pub(super) const CATCH: (f64, f64) = (6.0, 6.0);
 pub(super) const CATCHES: f64 = 0.04;
+
+/// How unevenly the string slips as the bow turns, leaves or catches it, which
+/// scratches at its own pitch: by how many cents and dB one period differs from
+/// the next at most; how long that takes to come and go, in seconds; how many
+/// times as much it is at one change as at another, either way; and how long
+/// before a bow's end it is strongest.
+pub(super) const SCRATCH: (f64, f64) = (90.0, 1.0);
+pub(super) const SCRATCHES: f64 = 0.035;
+pub(super) const SCRATCH_OWN: f64 = 1.2;
+pub(super) const SCRATCH_BEFORE: f64 = 0.02;
+/// How many dB the edge of the tone, from `EDGE` on, loses as it does.
+pub(super) const SCRATCH_DULLS: f64 = 12.0;
 
 /// In a rest no longer than this, in seconds, the bow does not leave the string:
 /// it is set anew, brushing it. How many times its hiss the hair adds as it
 /// does; and how many dB the string falls there, over how many seconds, held
 /// back by the hair, until it swings anew.
 pub(super) const STAYS_ON: f64 = 0.3;
-pub(super) const BRUSHES: f64 = 14.0;
+pub(super) const BRUSHES: f64 = 6.0;
 pub(super) const HELD_BACK: (f64, f64) = (8.0, 0.06);
 
 /// The share of its hiss, as recorded, that the hair gives.
@@ -117,9 +129,9 @@ pub(super) const HISS: f64 = 0.42;
 /// how many seconds.
 pub(super) const EDGE: f64 = 2_800.0;
 pub(super) const EDGE_LEVEL: f64 = 1.0;
-pub(super) const EDGE_STRAYS: f64 = 6.0;
-pub(super) const EDGE_OWN: f64 = 3.0;
-pub(super) const FLARES: (f64, f64) = (5.0, 0.22);
+pub(super) const EDGE_STRAYS: f64 = 4.0;
+pub(super) const EDGE_OWN: f64 = 2.0;
+pub(super) const FLARES: (f64, f64) = (1.5, 0.22);
 
 /// From about where on each partial goes its own way, in Hz and at the least by
 /// which partial, so that they do not buzz as one; the share of each that stays, and how far the rest strays,
@@ -446,6 +458,7 @@ fn stroke(
         (&heavy, &light),
         seconds,
     );
+    let (first_own, last_own) = (own[0], own[notes.len() - 1]);
     let (mut phase, mut sway) = (0.0, 0.0f64);
     let mut now = 0;
     for i in 0..count {
@@ -481,11 +494,23 @@ fn stroke(
         } else {
             (-age / 0.04).exp()
         };
+        // How the string scratches as this bow starts and ends.
+        let scratch = if still_held {
+            0.0
+        } else {
+            let from_end = age - (bowed - SCRATCH_BEFORE);
+            SCRATCH_OWN.powf(last_own[4]) * (-(from_end / SCRATCHES).powi(2)).exp()
+        } + if first.slurred {
+            0.0
+        } else {
+            0.6 * SCRATCH_OWN.powf(first_own[6]) * (-(age / SCRATCHES).powi(2)).exp()
+        };
         let cents = depth * (1.0 + VIBRATO_UNEVEN.0 * width[i]) * (2.0 * PI * sway).sin()
             + STRAY.0 * slow[i]
             + STRAY.1 * quick[i]
             + TREMBLES.1 * quiver[i]
             + STRAY.2 * (1.0 + 6.0 * fresh) * each[i]
+            + SCRATCH.0 * scratch * each[i]
             - FLAT * (0.5 + 0.5 * own[3]) * fresh;
         phase += hz * (cents / 1200.0).exp2() * seconds;
         phase -= phase.floor();
@@ -495,7 +520,10 @@ fn stroke(
         let firm = rise((i as f64 / (1.5 * attack)).min(1.0));
         let left = at.saturating_sub(end) as f64 * seconds;
         let ending = at.saturating_sub(end) as f64 / ringing.max(1) as f64;
-        let arm = arm[i] + TREMBLES.0 * shake[i] + UNEVEN.2 * (1.0 + 8.0 * fresh) * rough[i];
+        let arm = arm[i]
+            + TREMBLES.0 * shake[i]
+            + SCRATCH.1 * scratch * rough[i]
+            + UNEVEN.2 * (1.0 + 8.0 * fresh) * rough[i];
         let pressed = from_db(arm);
         let (mut falls, mut dulls) = ((-left / rings).exp(), (-left / (0.4 * rings)).exp());
         let mut fades = rise(1.0 - ending);
@@ -516,7 +544,8 @@ fn stroke(
                 EDGE_LEVEL
                     + EDGE_STRAYS * flares[i]
                     + EDGE_OWN * own[5]
-                    + FLARES.0 * (0.5 + 0.5 * own[6]) * rise(nears),
+                    + FLARES.0 * (0.5 + 0.5 * own[6]) * rise(nears)
+                    - SCRATCH_DULLS * scratch,
             );
         let tone = |p: &Period| {
             let soft = read(&p.soft, phase);

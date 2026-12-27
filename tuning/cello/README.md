@@ -5,7 +5,7 @@ playing compares with a cellist's.
 
 Level: **the strings and the wood fitted by this recipe, the playing set by
 hand.** `emit --refit` writes `crates/chiff/src/instrument/cello/recorded.rs`
-from the recordings. All else, 50 choices from the vibrato to the squeak, stands
+from the recordings. All else, 55 choices from the vibrato to the squeak, stands
 in [`inputs.toml`](inputs.toml) with who, when and why. `check` fits again and
 fails where chiff differs from the fit or from a choice, or plays farther from
 the cellist than its tolerances allow.
@@ -13,8 +13,8 @@ the cellist than its tolerances allow.
 Lars took the fourth version for a first one on 2026-12-27, and found it pained and
 rough beside more recordings the same day. The wood was then fitted to the
 cellist's own cello, the starts of notes and the upper partials changed, a short
-ring of the body added, the vibrato made uneven and the changes of the bow heard,
-each after he had listened.
+ring of the body added, the vibrato made uneven and the bow made to scratch as it
+turns, each after he had listened.
 
 ## Data
 
@@ -89,16 +89,19 @@ cargo run -p chiff --release --example bowed -- out/a.wav 1 1 50:1000 ~57:2000
 | the pitch swings either way (`sways`) | 11 cents | 11 cents |
 | a swing takes longer or shorter than the next (`pace`) | 4 % | 8 % |
 | and is wider or narrower (`width`) | 20 % | 26 % |
-| the level moves slowly (`wanders`) | 1.6 dB | 1.0 dB |
+| the level moves slowly (`wanders`) | 1.6 dB | 1.1 dB |
 | and trembles (`trembles`) | 0.3 dB | 0.3 dB |
 | each partial wobbles (`wobbles`) | 1.8 dB | 1.7 dB |
-| the level dips as the bow turns (`turns`) | 6.3 dB | 6.8 dB |
-| and falls between notes 50 to 250 ms apart, 300 Hz to 1 kHz (`between_notes`) | 8.3 dB | 7.9 dB |
-| and from 1 to 4 kHz | 5.1 dB | 6.2 dB |
+| the level dips as the bow turns (`turns`) | 6.3 dB | 7.3 dB |
+| and falls between notes 50 to 250 ms apart, 300 Hz to 1 kHz (`between_notes`) | 8.3 dB | 9.0 dB |
+| and from 1 to 4 kHz | 5.1 dB | 8.4 dB |
+| the bow scratches as it turns, 400 Hz to 1 kHz (`scratch`) | -16 dB | -19 dB |
+| 1 to 2 kHz | -21 dB | -26 dB |
+| 2 to 5 kHz | -41 dB | -49 dB |
 | 1.5 to 2.2 kHz beside all below 1 kHz | -20 dB | -22 dB |
 | 3 to 4.2 kHz | -40 dB | -43 dB |
 | 5.6 to 8 kHz | -47 dB | -50 dB |
-| a partial there moves by itself | 4.2 dB | 2.9 dB |
+| a partial there moves by itself | 4.2 dB | 2.8 dB |
 
 These passages have more wide, steady swings than whole pieces, over which the
 cellist's are as uneven as chiff's. The rest is in `report`. What sounds between

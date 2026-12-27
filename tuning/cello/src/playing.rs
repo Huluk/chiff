@@ -8,6 +8,7 @@ use chiff::{Cello, Instrument, Micros, Renderer, Run, Sound, Step};
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::measure::{cents, db, median};
 use chiff_tune::{Error, Result};
+use rustfft::FftPlanner;
 use rustfft::num_complex::Complex;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::TAU;
@@ -24,6 +25,9 @@ pub const BANDS: [(f64, f64); 6] = [
 
 /// The bands in which the level between notes a little apart is compared, in Hz.
 const APART: [(f64, f64); 2] = [(300.0, 1000.0), (1000.0, 4000.0)];
+
+/// Those in which the scratch of a turning bow is, in Hz.
+const SCRATCHED: [(f64, f64); 3] = [(400.0, 1000.0), (1000.0, 2000.0), (2000.0, 5000.0)];
 
 /// Partials are followed every this many seconds.
 const HOP: f64 = 0.01;
@@ -260,6 +264,39 @@ fn uneven(x: &[f64]) -> (f64, f64) {
     (share(&times), share(&widths.collect::<Vec<f64>>()))
 }
 
+/// How strong the noise between the partials is from `low` to `high` Hz as the bow
+/// turns around `turn`, at its loudest, in dB beside the notes there.
+fn scratch(audio: &Audio, turn: f64, (low, high): (f64, f64)) -> f64 {
+    const SIZE: usize = 4096;
+    let rate = f64::from(audio.rate);
+    let plan = FftPlanner::new().plan_fft_forward(SIZE);
+    let at = |hz: f64| (hz * SIZE as f64 / rate) as usize;
+    let window = |i: usize| 0.5 - 0.5 * (TAU * i as f64 / SIZE as f64).cos();
+    // The weakest quarter of the band's frequencies lies between the partials.
+    let noise = |middle: f64| {
+        let from = ((middle * rate) as usize).checked_sub(SIZE / 2)?;
+        let samples = audio.samples.get(from..from + SIZE)?;
+        let samples = samples.iter().enumerate();
+        let mut turned: Vec<Complex<f64>> = samples
+            .map(|(i, x)| Complex::new(x * window(i), 0.0))
+            .collect();
+        plan.process(&mut turned);
+        let mut powers: Vec<f64> = turned[at(low)..at(high)]
+            .iter()
+            .map(Complex::norm_sqr)
+            .collect();
+        powers.sort_by(f64::total_cmp);
+        powers.get(powers.len() / 4).copied()
+    };
+    let moments = (0..=12).filter_map(|k| noise(turn - 0.06 + 0.01 * f64::from(k)));
+    let loudest = moments.fold(0.0, f64::max);
+    let from = ((turn - 0.4).max(0.0) * rate) as usize;
+    let to = (((turn + 0.4) * rate) as usize).min(audio.samples.len());
+    let around = &audio.samples[from.min(to)..to];
+    let power = around.iter().map(|x| x * x).sum::<f64>() / around.len() as f64;
+    db(loudest / (power * SIZE as f64))
+}
+
 /// What is measured on `notes`, played in `audio`, a value per note:
 ///
 /// - `sways`: how far the pitch swings either way between 4 and 8.5 Hz, in
@@ -269,7 +306,9 @@ fn uneven(x: &[f64]) -> (f64, f64) {
 ///   how far each partial's between 3 and 9 Hz, `trembles`: how far the level
 ///   faster than 9 Hz;
 /// - `turns`: how far the level dips where a bow turns, in dB; `between_notes`:
-///   how far it falls, by band, in the middle between notes 50 to 250 ms apart;
+///   how far it falls, by band, in the middle between notes 50 to 250 ms
+///   apart; `scratch`: how strong the noise between the partials is where a bow
+///   turns, by band;
 ///
 /// and by band, on notes of 0.8 s and more, `level`: how strong, beside the
 /// partials below 1 kHz, in dB; `alone`: how far each partial moves by itself
@@ -385,6 +424,16 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
             add("turns".into(), around - least.fold(f64::INFINITY, f64::min));
         }
     }
+    for pair in notes.windows(2) {
+        let (one, next) = (&pair[0], &pair[1]);
+        let close = (one.start + one.length - next.start).abs() < 0.03;
+        if close && one.length >= 0.35 && next.length >= 0.35 {
+            for band in SCRATCHED {
+                let scratch = scratch(audio, next.start, band);
+                add(format!("scratch.{}", band.0), scratch);
+            }
+        }
+    }
     for (low, high) in APART {
         let own = band(&audio.samples, rate, low, high, 3);
         let power = |from: f64, to: f64| {
@@ -412,7 +461,8 @@ pub fn names() -> Vec<String> {
     let apart = APART.map(|(low, _)| format!("between_notes.{low}"));
     let by_band = ["level", "alone", "pulse", "between"].into_iter();
     let by_band = by_band.flat_map(|what| BANDS.map(|(low, _)| format!("{what}.{low}")));
-    let whole = whole.into_iter().chain(apart);
+    let scratched = SCRATCHED.map(|(low, _)| format!("scratch.{low}"));
+    let whole = whole.into_iter().chain(apart).chain(scratched);
     whole.chain(by_band).collect()
 }
 
