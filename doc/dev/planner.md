@@ -221,7 +221,7 @@ The rules of this version:
   the harp's is cut 80 ms after the repeat starts, so that the string is
   not silenced for its next pluck. Any other note stops
   before the repeat (on the flute and the clarinet where it starts,
-  else 50 ms before it where the repeat is over 100 ms after the
+  else 50 ms before it, on a harpsichord let go 20 ms, where the repeat is over twice that after the
   note's start, else a quarter of the time to it earlier; on the
   organ, where the repeat starts no more than the spread after the
   note's end (a repeat starting long before it counts too), as an
@@ -252,8 +252,8 @@ The rules of this version:
   harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
   a rest up to the next note; before a repeat of its pitch, right after
-  it or after a rest, it stops 50 ms early, or a quarter of the time
-  between the two starts where that is at most 100 ms, but on the harp,
+  it or after a rest, it stops 50 ms early (a harpsichord let go 20 ms), or a quarter of the time
+  between the two starts where that is at most twice as long, but on the harp,
   whose string sounds on into its next pluck as into any other note, never
   silenced for it; faded out by its release. A note that so sounds no sample
   has no placement.
@@ -321,12 +321,14 @@ crossfade and the mix formula stays as it is. For them:
   and its ringing on through a rest are left out, as the release takes their
   place. Only a harp's strings are let go 17 ms after it, as the next speak: a
   string is touched and pulled for that long before it sounds.
-- A new stroke on a key always ends the sound of that key before it. A repeat
+- A new stroke on a key ends the sound of that key before it. A repeat
   of a pitch cuts the note before it by the rules above, also in a harmony
   without a lead, where with `NoteEnd::Fade` it sounds on. The release fades
   out over 10 ms to where the stroke starts. A note let go less than 10 ms
   before that stroke keeps its plain fade, without a release, ending where the
-  stroke starts at the latest. A string of the harp is not cut: let go at most
+  stroke starts at the latest. A harpsichord's release is not cut: its strings are
+  damped already, and the pluck speaks some 12 ms after its start, so a fade up to
+  there left a hole. A string of the harp is not cut: let go at most
   50 ms before it is plucked again it rings on to there, where the finger
   stops it, and what is left of its swing sounds on under the new pluck. That
   is by ear: in the recordings of HARPSET a string repeated after 0.3 to 0.4 s

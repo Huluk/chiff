@@ -6,7 +6,7 @@ use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flut
 use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{coda, release, render_length};
+use crate::plan::rules::{coda, release, render_length, repeat_gap};
 use crate::renderer::{MAX_NOTE, MAX_RUN};
 use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
 use crate::synth::run::{self, Articulation, LineNote};
@@ -69,16 +69,18 @@ pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, 
 
 /// The clips and placements of `notes`, in order, on `instrument` at
 /// `rate`, each sounding on for `closing`, its release, after its end where
-/// no other follows on it, the organ's unit of value counted anew at each of `sections`,
+/// no other follows on it, or by a release of its own where it `lets_go`, the organ's unit of value counted anew at each of `sections`,
 /// each placement's gain times `track_gain`, none sounding past
 /// `ends` where the track ends there; its `clip` 0, the caller finding
 /// its index when it gathers the clips. A note that sounds no sample has
 /// no placement.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn plan(
     instrument: &Instrument,
     notes: &[MelodyEvent],
     sections: &[Micros],
     closing: Micros,
+    lets_go: bool,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -112,8 +114,9 @@ pub(crate) fn plan(
             .iter()
             .enumerate()
             .map(|(k, _)| {
-                let (clip, placement) =
-                    one_by_one(instrument, notes, k, closing, track_gain, rate, ends);
+                let (clip, placement) = one_by_one(
+                    instrument, notes, k, closing, lets_go, track_gain, rate, ends,
+                );
                 // Its key let go at its written end, not where it rings on
                 // into the next note.
                 let written = sample_at(notes[k].end(), rate).saturating_sub(placement.at);
@@ -317,10 +320,6 @@ fn pipes(
 /// of several notes at once (Tontreffer's `legatoOverlap`).
 const LEGATO_OVERLAP: Micros = Micros(60_000);
 
-/// How long before a repeat of its pitch a note stops, so that the repeat
-/// is heard struck again (Tontreffer's `repeatAttackGap`).
-const REPEAT_GAP: Micros = Micros(50_000);
-
 /// Whether notes of `kind` sound several at once: a note rings on into
 /// the next and into a rest after it, as a string does.
 fn rings_on(kind: InstrumentKind) -> bool {
@@ -337,15 +336,16 @@ fn rings_on(kind: InstrumentKind) -> bool {
 /// Tontreffer's `SequenceRequest` plays it: held to where the next starts,
 /// on an instrument of several notes at once [`LEGATO_OVERLAP`] past it
 /// and through a rest up to the next; before a repeat of its pitch, but on
-/// the harp, stopping [`REPEAT_GAP`] early, or a quarter of the time between
-/// the two starts where that is at most twice the gap; faded out by its release
+/// the harp, stopping [`repeat_gap`] early; faded out by its release
 /// where it stops, or, where nothing follows on it, after it over
 /// `closing`, up to the next at most; at `ends` at the latest.
+#[allow(clippy::too_many_arguments)]
 fn one_by_one(
     instrument: &Instrument,
     notes: &[MelodyEvent],
     k: usize,
     closing: Micros,
+    lets_go: bool,
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
@@ -364,10 +364,8 @@ fn one_by_one(
             let apart = next.start.0 - note.start.0;
             if next.start != end && !several {
                 end
-            } else if repeat && apart > 2 * REPEAT_GAP.0 {
-                Micros(next.start.0 - REPEAT_GAP.0)
             } else if repeat {
-                Micros(next.start.0 - apart / 4)
+                Micros(next.start.0 - repeat_gap(kind, lets_go, Micros(apart)).0)
             } else {
                 Micros(next.start.0.saturating_add(overlap))
             }

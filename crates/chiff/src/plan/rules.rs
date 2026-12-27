@@ -34,6 +34,20 @@ pub(crate) fn release(kind: InstrumentKind) -> Micros {
     }
 }
 
+/// How long before a repeat of its pitch, `apart` after its start, a note of `kind`
+/// stops, so that the repeat is heard struck again (Tontreffer's `repeatAttackGap`); at
+/// most a quarter of `apart` where that is short. Where it `lets_go` with a release of its
+/// own a harpsichord's stops later: its damper needs to touch the string only for a moment,
+/// the pluck is plain to hear, and a longer silence is a hole in the line. By judgement,
+/// after the owner heard one before a note repeated after 0.18 s.
+pub(crate) fn repeat_gap(kind: InstrumentKind, lets_go: bool, apart: Micros) -> Micros {
+    let gap = match kind {
+        InstrumentKind::Harpsichord if lets_go => 20_000,
+        _ => 50_000,
+    };
+    Micros(if apart.0 > 2 * gap { gap } else { apart.0 / 4 })
+}
+
 /// How long a stroke fades out where it ends, right into the next
 /// stroke's attack, so that attacks never stack (Tontreffer's strums).
 const STROKE_FADE: Micros = Micros(40_000);
@@ -378,6 +392,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 &melody,
                 &track.sections,
                 closing,
+                lets_go,
                 track_gain,
                 rate,
                 cut,
