@@ -87,6 +87,24 @@ fn sounds_through_the_wood() {
     }
 }
 
+/// In a short rest the bow stays on the string: a dip, no silence. A longer one
+/// is silent once the string has rung out.
+#[test]
+fn stays_on_the_string_in_a_short_rest() {
+    let quietest = |rest: i64| {
+        let note = |key| Step::note(hz(key), Micros::from_millis(500));
+        let steps = vec![note(50), Step::Rest(Micros::from_millis(rest)), note(57)];
+        let samples = render(Sound::Run(Run::new(cello(1.0), steps)), RATE).samples;
+        let power = |x: &[f32]| x.iter().map(|x| x * x).sum::<f32>() / x.len() as f32;
+        let held = power(&samples[9_600..19_200]);
+        let rest = &samples[24_000..24_000 + 48 * rest as usize];
+        let least = rest.chunks(960).map(power).fold(f32::MAX, f32::min);
+        10.0 * (least / held).log10()
+    };
+    assert!((-20.0..-3.0).contains(&quietest(80)), "{}", quietest(80));
+    assert!(quietest(1_000) < -40.0, "{}", quietest(1_000));
+}
+
 #[test]
 fn draws_a_run_from_its_seed() {
     let step = |key, join| match Step::note(hz(key), Micros::from_millis(400)) {

@@ -17,22 +17,52 @@ date = "2026-12-27"
 why = "C to A string, against the string's swing: so that at mf as much sounds between the partials as in the scales"
 
 [fixed.hiss_share]
-value = [0.35]
+value = [0.42]
 by = "claude"
 date = "2026-12-27"
-why = "the scales' hiss was too noisy on top (Lars, 2026-12-27); at a third, `between` lies 2 dB below the cellist's up to 2.2 kHz, and farther above"
+why = "the scales' hiss was too noisy on top (Lars, 2026-12-27); at this, `between` lies some 5 dB below the cellist's up to 2.2 kHz, and farther above"
 
 [fixed.catch]
-value = [9.0, 9.0]
+value = [20.0, 23.0]
 by = "claude"
 date = "2026-12-27"
-why = "times the hiss, as the bow catches the string and as it turns; the noise of the cellist's bow changes, some 10 dB above that of the held note"
+why = "times the hiss, as the bow catches the string and as it turns or leaves: the noise of the cellist's bow rises by some 10 dB where it changes (`between_notes`); Lars heard a puff of nothing between notes a little apart (2026-12-27)"
 
 [fixed.catches]
-value = [0.035]
+value = [0.04]
 by = "claude"
 date = "2026-12-27"
-why = "seconds; the same"
+why = "seconds: the same"
+
+[fixed.stays_on]
+value = [0.3]
+by = "claude"
+date = "2026-12-27"
+why = "seconds of a rest that the bow stays on the string at most: `between_notes`; Lars heard a puff of nothing between notes a little apart (2026-12-27)"
+
+[fixed.brushes]
+value = [14.0]
+by = "claude"
+date = "2026-12-27"
+why = "times the hiss, while it does: the same"
+
+[fixed.held_back]
+value = [8.0, 0.06]
+by = "claude"
+date = "2026-12-27"
+why = "dB by which the string falls meanwhile, and in how many seconds: the same"
+
+[fixed.ahead_ms]
+value = [35.0]
+by = "claude"
+date = "2026-12-27"
+why = "how long before its time the bow is back, at most: the cellist's level rises that much before the note is heard as one"
+
+[fixed.short_rest_ms]
+value = [100.0]
+by = "claude"
+date = "2026-12-27"
+why = "after a rest up to this the cellist's notes grow as where the bow turns, after a longer one they are at their fullest at once"
 
 [fixed.fine_hz]
 value = [80.0, 2600.0]
@@ -329,6 +359,12 @@ value = 3.0
 by = "claude"
 date = "2026-12-27"
 why = "dB; turns differ by 4 dB from the first to the third quarter"
+
+[tolerance.between_notes]
+value = 5.0
+by = "claude"
+date = "2026-12-27"
+why = "dB; notes differ by as much"
 
 [tolerance.level]
 value = 5.0

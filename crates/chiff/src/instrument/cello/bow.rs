@@ -96,11 +96,19 @@ pub(super) const TURNS: f64 = 0.07;
 
 /// How many times its hiss the hair adds as the bow catches the string, and
 /// as it turns or leaves; and how long that takes to fade, in seconds.
-pub(super) const CATCH: (f64, f64) = (9.0, 9.0);
-pub(super) const CATCHES: f64 = 0.035;
+pub(super) const CATCH: (f64, f64) = (20.0, 23.0);
+pub(super) const CATCHES: f64 = 0.04;
+
+/// In a rest no longer than this, in seconds, the bow does not leave the string:
+/// it is set anew, brushing it. How many times its hiss the hair adds as it
+/// does; and how many dB the string falls there, over how many seconds, held
+/// back by the hair, until it swings anew.
+pub(super) const STAYS_ON: f64 = 0.3;
+pub(super) const BRUSHES: f64 = 14.0;
+pub(super) const HELD_BACK: (f64, f64) = (8.0, 0.06);
 
 /// The share of its hiss, as recorded, that the hair gives.
-pub(super) const HISS: f64 = 0.35;
+pub(super) const HISS: f64 = 0.42;
 
 /// Where the edge of the tone begins, in Hz, that flares up and fades by
 /// itself: how strong it is in dB beside the recordings that the strings are
@@ -227,7 +235,12 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
         // string rings on.
         let after = match next {
             Some(next) if on(next) == string && bow[more].joined => After::Turns,
-            Some(next) if on(next) == string => After::Until(next.start),
+            Some(next)
+                if !bow[more].joined
+                    && (on(next) == string || stays_on(bow[more].end, next.start, rate)) =>
+            {
+                After::Until(next.start)
+            }
             _ => After::Rings,
         };
         stroke(
@@ -259,6 +272,11 @@ enum After {
     Rings,
     Until(usize),
     Turns,
+}
+
+/// Whether the bow stays on the string from sample `end` to `next`.
+fn stays_on(end: usize, next: usize, rate: u32) -> bool {
+    next > end && (next - end) as f64 <= STAYS_ON * f64::from(rate)
 }
 
 /// How the arm leads a bow of `bowed` seconds, in dB for `count` samples: its
@@ -331,10 +349,14 @@ fn stroke(
     let start = first.start;
     let end = last.end.min(force.len());
     let string = string_of(note_of(last.hz));
+    let near = |next: usize| stays_on(end, next, rate);
     // The last of the release is the wood's alone.
     let ringing = ((RELEASE.0 as f64 / 1e6 - 0.08) / seconds) as usize;
     let (rings, ringing) = match after {
         After::Rings => (string.rings, ringing),
+        After::Until(next) if near(next) => {
+            (string.rings, next - end + (HELD_BACK.1 / seconds) as usize)
+        }
         After::Until(next) => (string.rings, ringing.min(next.saturating_sub(end))),
         After::Turns => (TURNS, (5.0 * TURNS / seconds) as usize),
     };
@@ -410,6 +432,11 @@ fn stroke(
     };
     let glide = FINGER / seconds;
     let bowed = (end.saturating_sub(start)) as f64 * seconds;
+    // How long the bow is set anew on the string, before the next note.
+    let set_anew = match after {
+        After::Until(next) if near(next) => Some((next - end) as f64 * seconds),
+        _ => None,
+    };
     let still_held = matches!(after, After::Rings) && last.joined;
     let arm = arm(
         count,
@@ -470,12 +497,19 @@ fn stroke(
         let ending = at.saturating_sub(end) as f64 / ringing.max(1) as f64;
         let arm = arm[i] + TREMBLES.0 * shake[i] + UNEVEN.2 * (1.0 + 8.0 * fresh) * rough[i];
         let pressed = from_db(arm);
-        let mut strength = caught * pressed * (-left / rings).exp() * rise(1.0 - ending);
+        let (mut falls, mut dulls) = ((-left / rings).exp(), (-left / (0.4 * rings)).exp());
+        let mut fades = rise(1.0 - ending);
+        if let Some(rest) = set_anew {
+            falls = from_db(-HELD_BACK.0 * rise((left / HELD_BACK.1).min(1.0)));
+            dulls = 1.0;
+            fades = rise(1.0 - ((left - rest) / HELD_BACK.1).clamp(0.0, 1.0));
+        }
+        let mut strength = caught * pressed * falls * fades;
         if now > 0 {
             // A finger falling on the string takes some of its swing.
             strength *= 1.0 - 0.3 * (PI * (since / (2.0 * glide)).min(1.0)).sin();
         }
-        let firm = firm * from_db((PRESSED - 1.0) * arm) * (-left / (0.4 * rings)).exp();
+        let firm = firm * from_db((PRESSED - 1.0) * arm) * dulls;
         let nears = 1.0 - ((bowed - age) / FLARES.1).abs().min(1.0);
         let edge = firm
             * from_db(
@@ -500,6 +534,15 @@ fn stroke(
         }
 
         let bowing = if at < end { 1.0 } else { (-left / 0.012).exp() };
+        // The hair brushes the string until it catches it again.
+        let brushes = match set_anew {
+            Some(rest) if at >= end && left < rest => {
+                BRUSHES * (left / 0.01).min(1.0) * (1.0 + 0.5 * quick[i])
+                    + CATCH.1 * (-left / CATCHES).exp()
+                    + CATCH.0 * (-(rest - left).max(0.0) / CATCHES).exp()
+            }
+            _ => 0.0,
+        };
         // The string squeaks while the bow is on it.
         let wavers = 1.0 + WAVERS.0 * waver[i] + WAVERS.1 * tremble[i];
         for (k, &(hz, db)) in SQUEAK.iter().enumerate() {
@@ -516,7 +559,8 @@ fn stroke(
         let catches = f64::from(!first.slurred) * CATCH.0 * (-age / CATCHES).exp()
             + CATCH.1 * (-(age - bowed).abs() / CATCHES).exp();
         let presses = (age / 0.008).min(1.0) * bowing;
-        let hiss = swing[now] * (pressed + catches) * presses * (0.25 + 2.6 * slips);
+        let hiss =
+            swing[now] * ((pressed + catches) * presses * (0.25 + 2.6 * slips) + 0.8 * brushes);
         force[at] += strength * value + hiss * (hair.next_double() * 2.0 - 1.0);
     }
 }

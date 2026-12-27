@@ -22,6 +22,9 @@ pub const BANDS: [(f64, f64); 6] = [
     (5600.0, 8000.0),
 ];
 
+/// The bands in which the level between notes a little apart is compared, in Hz.
+const APART: [(f64, f64); 2] = [(300.0, 1000.0), (1000.0, 4000.0)];
+
 /// Partials are followed every this many seconds.
 const HOP: f64 = 0.01;
 
@@ -265,7 +268,8 @@ fn uneven(x: &[f64]) -> (f64, f64) {
 /// - `wanders`: how far the level moves slower than 3 Hz, in dB, and `wobbles`:
 ///   how far each partial's between 3 and 9 Hz, `trembles`: how far the level
 ///   faster than 9 Hz;
-/// - `turns`: how far the level dips where a bow turns, in dB;
+/// - `turns`: how far the level dips where a bow turns, in dB; `between_notes`:
+///   how far it falls, by band, in the middle between notes 50 to 250 ms apart;
 ///
 /// and by band, on notes of 0.8 s and more, `level`: how strong, beside the
 /// partials below 1 kHz, in dB; `alone`: how far each partial moves by itself
@@ -381,6 +385,21 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
             add("turns".into(), around - least.fold(f64::INFINITY, f64::min));
         }
     }
+    for (low, high) in APART {
+        let own = band(&audio.samples, rate, low, high, 3);
+        let power = |from: f64, to: f64| {
+            let own = &own[at(from)..at(to)];
+            db(own.iter().map(|x| x * x).sum::<f64>() / own.len().max(1) as f64 + 1e-14)
+        };
+        for pair in notes.windows(2) {
+            let (end, next) = (pair[0].start + pair[0].length, pair[1].start);
+            if (0.05..0.25).contains(&(next - end)) && pair[0].length >= 0.3 {
+                let middle = (end + next) / 2.0;
+                let falls = power(end - 0.2, end - 0.1) - power(middle - 0.02, middle + 0.04);
+                add(format!("between_notes.{low}"), falls);
+            }
+        }
+    }
     values
 }
 
@@ -390,9 +409,11 @@ pub fn names() -> Vec<String> {
         "sways", "pace", "width", "wanders", "trembles", "wobbles", "turns",
     ]
     .map(String::from);
+    let apart = APART.map(|(low, _)| format!("between_notes.{low}"));
     let by_band = ["level", "alone", "pulse", "between"].into_iter();
     let by_band = by_band.flat_map(|what| BANDS.map(|(low, _)| format!("{what}.{low}")));
-    whole.into_iter().chain(by_band).collect()
+    let whole = whole.into_iter().chain(apart);
+    whole.chain(by_band).collect()
 }
 
 /// The median over all notes of each of [`names`].
