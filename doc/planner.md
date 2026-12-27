@@ -865,10 +865,10 @@ before, as the short notes would be taken for the melody's own.
 | `StrikeUp` | below, note, below, then held | 280 ms |
 | `LeanAbove`, `LeanBelow` | above or below for a quarter of the note, at most 220 ms, then the note | 180 ms |
 | `SecondVoice(s)` | with the note one `s` semitones below it | any |
-| `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, 22 ms apart, then the note | 33 ms a note |
+| `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, 22 ms apart, just before the note | any |
 | `FallingChord([s, …])` | the note, then such notes from the highest down, 45 ms apart | 68 ms a note |
 
-They fill the time of the note, from its start on. A short note of a cut, a
+They fill the time of the note, from its start on, but for a rolled chord. A short note of a cut, a
 strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the
 voice, which glides from note to note, and at least 5 ms more than the notes
 of a chord of a harmony may lie apart. On the harp each lasts up to 100 ms
@@ -904,8 +904,9 @@ The notes of a second voice and of a rolled chord are 5 dB softer than the note,
 those of a falling chord 4 to 5 dB, also under a lead, whose chords the planner
 would else play softer still. A melody with them becomes a harmony of
 `Lead::Equal`. On an instrument of one note at a time they are not played. A
-rolled chord starts on the beat, as every ornament, so the note comes up to 66 ms
-after it.
+rolled chord comes up to 66 ms before the beat, so that the tune stays in time;
+at the start of a track, where there is no time before, the note comes as much
+later. Every other ornament starts on the beat.
 
 `ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row but in the style of a harpist, each drawn from the track's seed, the note's start and its pitch, so a
