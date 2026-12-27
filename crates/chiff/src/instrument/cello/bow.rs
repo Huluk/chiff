@@ -50,7 +50,7 @@ const VIBRATO_ON: f64 = 0.55;
 
 /// How the pitch strays in cents: slowly, a few times a second, and from period
 /// to period.
-const STRAY: (f64, f64, f64) = (6.0, 3.5, 2.5);
+const STRAY: (f64, f64, f64) = (6.0, 3.5, 1.5);
 
 /// How many cents flat a string starts at most, until it swings as the bow
 /// asks, some 40 ms later.
@@ -58,7 +58,7 @@ const FLAT: f64 = 22.0;
 
 /// How the strength of the bow strays in dB: slowly, a few times a second, and
 /// from period to period.
-const UNEVEN: (f64, f64, f64) = (2.8, 2.8, 0.5);
+const UNEVEN: (f64, f64, f64) = (2.8, 2.8, 0.3);
 
 /// The swell of a bow, in dB: how far below its fullest it starts, and how long
 /// it takes there, in seconds; how far it falls until it ends; and how far it
@@ -82,13 +82,39 @@ const TURNS: f64 = 0.07;
 
 /// How many times its hiss the hair adds as the bow catches the string, and
 /// as it turns or leaves; and how long that takes to fade, in seconds.
-const CATCH: (f64, f64) = (5.0, 5.0);
+const CATCH: (f64, f64) = (9.0, 9.0);
 const CATCHES: f64 = 0.035;
 
-/// A period of the string: as it swings held firmly by the bow, and with only
-/// its lower partials, as it starts and as it rings on.
+/// The share of its hiss, as recorded, that the hair gives.
+const HISS: f64 = 0.35;
+
+/// Where the edge of the tone begins, in Hz, that flares up and fades by
+/// itself: how strong it is in dB beside the recordings that the strings are
+/// fitted to, by how many it strays, how much stronger one note's is than
+/// another's at most, and how it flares before the bow turns, at most and over
+/// how many seconds.
+const EDGE: f64 = 2_800.0;
+const EDGE_LEVEL: f64 = -2.0;
+const EDGE_STRAYS: f64 = 10.0;
+const EDGE_OWN: f64 = 5.0;
+const FLARES: (f64, f64) = (12.0, 0.22);
+
+/// The squeak of the string: lines at no multiple of its pitch, in Hz and dB
+/// beside the note; how far they waver, as a share; and by how many dB they
+/// come and go.
+const SQUEAK: [(f64, f64); 2] = [(5_700.0, -53.0), (7_400.0, -56.0)];
+const WAVERS: (f64, f64) = (0.035, 0.02);
+const COMES: f64 = 18.0;
+
+/// About how strong a note is, which the squeak is set against.
+const NOTE_STRENGTH: f64 = 0.15;
+
+/// A period of the string: as it swings held firmly by the bow, the edge of
+/// that tone, and with only its lower partials, as it starts and as it rings
+/// on.
 struct Period {
     firm: Vec<f64>,
+    edge: Vec<f64>,
     soft: Vec<f64>,
 }
 
@@ -109,8 +135,10 @@ fn period(drive: &[f64], gain: f64, hz: f64) -> Period {
         }
         wave
     };
+    let edge = |n: usize| 1.0 / (1.0 + (EDGE / (n as f64 * hz)).powi(8));
     Period {
-        firm: sum(&|_| 1.0),
+        firm: sum(&|n| 1.0 - edge(n)),
+        edge: sum(&edge),
         soft: sum(&|n| 1.0 / (1.0 + (n as f64 * hz / 450.0).powi(2))),
     }
 }
@@ -140,6 +168,7 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
     let wood = Wood::new(rate);
     let weight = weight_at(rate);
     let mut force = vec![0.0; total];
+    let mut squeak = vec![0.0; total];
     let mut from = 0;
     let mut down = 1.0;
     while from < notes.len() {
@@ -158,7 +187,17 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
             Some(next) if on(next) == string => After::Until(next.start),
             _ => After::Rings,
         };
-        stroke(bow, vibrato, down, after, rate, &wood, &weight, &mut force);
+        stroke(
+            bow,
+            vibrato,
+            down,
+            after,
+            rate,
+            &wood,
+            &weight,
+            &mut force,
+            &mut squeak,
+        );
         // The next bow goes the other way, and so does the string.
         if next.is_some_and(|next| !next.slurred) {
             down = -down;
@@ -167,7 +206,7 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
     }
     let sound = wood.radiate(&force);
     let start = out.len();
-    out.extend(sound.iter().map(|&x| x as f32));
+    out.extend(sound.iter().zip(&squeak).map(|(&x, &y)| (x + y) as f32));
     hold_peak(&mut out[start..]);
 }
 
@@ -186,7 +225,7 @@ fn arm(
     count: usize,
     bowed: f64,
     still_held: bool,
-    own: [f64; 5],
+    own: [f64; 7],
     strays: (&[f64], &[f64]),
     seconds: f64,
 ) -> Vec<f64> {
@@ -228,7 +267,8 @@ fn arm(
     arm
 }
 
-/// Adds the notes of one bow on one string to `force`.
+/// Adds the notes of one bow on one string to `force`, and what squeaks as it
+/// goes, heard as it is, to `squeak`.
 #[allow(clippy::too_many_arguments)]
 fn stroke(
     notes: &[Bowed],
@@ -239,6 +279,7 @@ fn stroke(
     wood: &Wood,
     weight: &impl Fn(f64) -> f64,
     force: &mut [f64],
+    squeak: &mut [f64],
 ) {
     let seconds = 1.0 / f64::from(rate);
     let (first, last) = (&notes[0], &notes[notes.len() - 1]);
@@ -259,7 +300,7 @@ fn stroke(
     let count = stops - start;
     let highest = HIGHEST.min(0.45 * f64::from(rate));
     // What is each note's own, from -1 to 1.
-    let own: Vec<[f64; 5]> = notes
+    let own: Vec<[f64; 7]> = notes
         .iter()
         .map(|note| {
             let mut drawn = Random::new(seed_for(-48, seed_for(seed_of(note.hz), note.seed)));
@@ -299,6 +340,10 @@ fn stroke(
     let (heavy, light) = (stray(-44, 1.7), stray(-45, 8.0));
     let pace = stray(-46, 1.5);
     let rough = stray(-49, first.hz.min(f64::from(rate) / 4.0));
+    let flares = stray(-51, 1.6);
+    let (waver, tremble) = (stray(-52, 2.5), stray(-53, 24.0));
+    let comes = SQUEAK.map(|(hz, _)| stray(-54 - hz as i64, 5.0));
+    let mut lines = [0.0f64; SQUEAK.len()];
     let mut hair = Random::new(seed_for(-47, noted));
 
     // The strength of the string at the bridge, for the hiss.
@@ -306,7 +351,7 @@ fn stroke(
         .iter()
         .zip(notes)
         .map(|(p, n)| {
-            string_of(note_of(n.hz)).hiss
+            HISS * string_of(note_of(n.hz)).hiss
                 * (p.firm.iter().map(|x| x * x).sum::<f64>() / PERIOD as f64).sqrt()
         })
         .collect::<Vec<_>>();
@@ -374,18 +419,37 @@ fn stroke(
             strength *= 1.0 - 0.3 * (PI * (since / (2.0 * glide)).min(1.0)).sin();
         }
         let firm = firm * from_db((PRESSED - 1.0) * arm) * (-left / (0.4 * rings)).exp();
+        let nears = 1.0 - ((bowed - age) / FLARES.1).abs().min(1.0);
+        let edge = firm
+            * from_db(
+                EDGE_LEVEL
+                    + EDGE_STRAYS * flares[i]
+                    + EDGE_OWN * own[5]
+                    + FLARES.0 * (0.5 + 0.5 * own[6]) * rise(nears),
+            );
         let tone = |p: &Period| {
             let soft = read(&p.soft, phase);
-            soft + (read(&p.firm, phase) - soft) * firm
+            soft + (read(&p.firm, phase) - soft) * firm + read(&p.edge, phase) * edge
         };
         let mut value = tone(&periods[now]);
         if over < 1.0 {
             value = tone(&periods[before]) * (1.0 - over) + value * over;
         }
 
+        let bowing = if at < end { 1.0 } else { (-left / 0.012).exp() };
+        // The string squeaks while the bow is on it.
+        let wavers = 1.0 + WAVERS.0 * waver[i] + WAVERS.1 * tremble[i];
+        for (k, &(hz, db)) in SQUEAK.iter().enumerate() {
+            lines[k] += hz * wavers * seconds;
+            lines[k] -= lines[k].floor();
+            if hz < highest {
+                let level = NOTE_STRENGTH * from_db(db + COMES * comes[k][i] + arm);
+                squeak[at] += level * caught * bowing * (2.0 * PI * lines[k]).sin();
+            }
+        }
+
         // The hair hisses most as the string slips, once a period.
         let slips = (-((phase - 0.5).abs() - 0.5).abs() / 0.12).exp();
-        let bowing = if at < end { 1.0 } else { (-left / 0.012).exp() };
         let catches = f64::from(!first.slurred) * CATCH.0 * (-age / CATCHES).exp()
             + CATCH.1 * (-(age - bowed).abs() / CATCHES).exp();
         let presses = (age / 0.008).min(1.0) * bowing;
