@@ -251,7 +251,8 @@ fn plucked(string: &mut [(f64, f64, f64, f64)], harp: &Strings, seed: i64) {
         let mut random = Random::new(seed_for(partial as i64, seed));
         let mut normal = || {
             let sum: f64 = (0..3).map(|_| random.next_double()).sum();
-            2.0 * sum - 3.0
+            // No pluck far from the others.
+            (2.0 * sum - 3.0).clamp(-2.0, 2.0)
         };
         let level = harp.varies.get(partial as usize - 1).unwrap_or(&last);
         *size *= from_db(level * normal());

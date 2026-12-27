@@ -43,10 +43,12 @@ noise, and another person for the voice.
   (`HarpsichordRegistration`), which by default plays both 8′ and the 4′.
 - The piano has a pedal: `Piano::pedal` for a sound, `Track::pedal` for a
   track.
-- The harp's strings are those of two recorded harps, over a board that rings with
+- The harp's strings are those of recorded harps, over a board that rings with
   them: duller and warmer than in 0.1. Neighbouring strings differ a little, as on
-  a harp, and so do plucks of one string, by the seed. Set `Variation::PerSound`
-  for a track whose notes are each plucked anew; each is a clip of its own then.
+  a harp.
+- The harp uses the seed: each one plucks the string a little differently. In a
+  track all notes have the track's seed unless you set `Variation::PerSound`,
+  which plucks every note anew and renders more, as no two notes share a sound.
 - The piano and the guitar take an emphasis, which changes the timbre and not
   the level.
 - Every instrument but the percussion plays `Sound::Release`.
@@ -68,9 +70,12 @@ noise, and another person for the voice.
   stays the default.
 - `chiff::arrange`, with the new feature `arrange`: `left_hand` and
   `right_hand` write an accompaniment for a melody, in a key and chords given
-  or found by `guess_key` and `harmonize`. `ornaments` chooses where to
-  ornament it, in a style for harps (`OrnamentStyle::Harp`) too, and `chords` and `downbeat` find the chords and the first bar
-  line of a tune read from a score.
+  or found by `guess_key` and `harmonize`. `chords` and `downbeat` find the
+  chords and the first bar line of a tune read from a score.
+- `chiff::arrange::ornaments` chooses where to ornament a melody, and
+  `ornaments_over` does so over chords you know. Harps have a style of their own,
+  `OrnamentStyle::Harp`: closing shakes, second voices and rolled chords as a
+  harpist plays them. An amount of 0.33 is recommended there.
 - `Lead::Equal` plays every note of a harmony at its own gain, and
   `improvise::emphasis_for` gives the emphasis that goes with a gain.
 
@@ -94,6 +99,10 @@ also runs on the web, once `loadChiff` has loaded chiff as WebAssembly.
   cannot be written, 37 for a pan and 38 for a stereo setting.
 - `chiff_timeline_add_audio` takes a `pan` after `gain_db`: pass 0.0 for the
   middle.
+- A track in a request takes `"right_hand"`, `"left_hand"`, `"expression"` and
+  `"ornaments"`, which add the notes and the playing that `chiff::arrange` and
+  `chiff::improvise` make up. The harp's ornaments fit a song best with its
+  `"harmony"`, at least the key.
 - New: `chiff_rubato_…`, `chiff_arrange_…`, `chiff_midi_…` for MIDI files,
   `chiff_mixer_channels`, and a timeline's `stereo`, `sharing`, `render_next`,
   `ready`, `estimate`, `measure`, `held` and `peak`.

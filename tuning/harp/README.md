@@ -74,7 +74,9 @@ notes are taken, else the softer, else the stronger ones:
 
 Swings 60 dB below the loudest are left out. The
 fundamental is raised to the limit. Quick swings (gone by half within some 50 ms) are
-turned down until the note's peak lets it be as loud as others. Then the string is
+turned down until the note's peak lets it be as loud as others, with 1.2 dB to spare
+for plucks that peak higher; where 50 steps are not enough, all but the
+fundamental's stronger swing. Then the string is
 tuned until chiff's pitch detector hears chiff's note at its pitch, and set to one
 loudness.
 
@@ -91,7 +93,10 @@ partials taken apart wrongly hardly count:
 | dB | 0.4 | 2.3 | 2.8 | 3.4 | 4.1 | 4.1 | 4.1 | 4.6 | 3.7 | 3.4 | 3.2 | 5.3 | 5.3 |
 
 Losses differ by 19 %. The partials vary nearly independently (correlations mostly
-0.1 to 0.3), so chiff draws each by itself. The concert harp has one take of each
+0.1 to 0.3), so chiff draws each by itself, two standard deviations off at most.
+`chiff-tune verify harp` with 16 seeds, 1728 notes: 7 were 3 to 4.6 cents off, one
+0.1 LU too quiet and the fundamentals of two weaker than wanted; in 1 %, all below
+E3, the pitch detector took more than 2 % of the frames for another pitch. The concert harp has one take of each
 note and is given the same.
 
 ## Slip
@@ -106,14 +111,14 @@ onset, as the RMS difference in dB, the median over the keys of a range:
 | concert | 45 | 4.1 | 2.6 | 2.7 | 2.5 | 2.4 | 2.5 |
 | concert | 53 | 4.5 | 4.5 | 3.5 | 3.5 | 4.3 | 6.5 |
 | concert | 59 | 6.0 | 4.8 | 5.3 | 5.8 | 6.9 | 7.9 |
-| concert | 65 | 4.8 | 6.3 | 8.4 | 8.9 | 9.3 | 11.1 |
-| concert | 71 | 16.5 | 17.0 | 17.0 | 17.1 | 17.1 | 17.5 |
+| concert | 65 | 4.6 | 6.1 | 8.2 | 8.7 | 9.2 | 11.0 |
+| concert | 71 | 16.5 | 17.0 | 17.1 | 17.2 | 17.4 | 17.7 |
 | folk | 28 | 5.8 | 5.3 | 5.7 | 5.9 | 5.9 | 5.8 |
 | folk | 45 | 5.7 | 4.6 | 4.6 | 4.9 | 4.8 | 4.5 |
-| folk | 53 | 6.7 | 6.2 | 6.2 | 6.5 | 7.1 | 9.1 |
+| folk | 53 | 6.7 | 6.1 | 6.1 | 6.5 | 7.1 | 9.1 |
 | folk | 59 | 5.1 | 4.5 | 4.0 | 4.5 | 5.5 | 6.8 |
 | folk | 65 | 4.0 | 5.9 | 7.8 | 8.8 | 9.5 | 9.8 |
-| folk | 71 | 8.1 | 9.8 | 11.7 | 12.2 | 13.1 | 13.1 |
+| folk | 71 | 9.0 | 9.9 | 12.0 | 12.5 | 13.1 | 13.3 |
 
 From C5 up the recordings start with a low thump that chiff lacks.
 
