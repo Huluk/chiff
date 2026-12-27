@@ -94,10 +94,18 @@ const HISS: f64 = 0.35;
 /// another's at most, and how it flares before the bow turns, at most and over
 /// how many seconds.
 const EDGE: f64 = 2_800.0;
-const EDGE_LEVEL: f64 = -2.0;
+const EDGE_LEVEL: f64 = -4.0;
 const EDGE_STRAYS: f64 = 10.0;
 const EDGE_OWN: f64 = 5.0;
 const FLARES: (f64, f64) = (12.0, 0.22);
+
+/// From about where on each partial goes its own way, in Hz and at the least by
+/// which partial, so that they do not buzz as one; the share of each that stays, and how far the rest strays,
+/// so many times a second.
+const LOOSE: f64 = 1_300.0;
+const LOOSE_FROM: f64 = 5.0;
+const STAYS: f64 = 0.4;
+const LOOSENS: (f64, f64) = (1.25, 7.0);
 
 /// The squeak of the string: lines at no multiple of its pitch, in Hz and dB
 /// beside the note; how far they waver, as a share; and by how many dB they
@@ -111,18 +119,21 @@ const NOTE_STRENGTH: f64 = 0.15;
 
 /// A period of the string: as it swings held firmly by the bow, the edge of
 /// that tone, and with only its lower partials, as it starts and as it rings
-/// on.
+/// on. The loose ones hold what of the first two comes and goes, partial by
+/// partial, each in phases of its own.
 struct Period {
     firm: Vec<f64>,
     edge: Vec<f64>,
+    loose: [(Vec<f64>, Vec<f64>); 2],
     soft: Vec<f64>,
 }
 
-fn period(drive: &[f64], gain: f64, hz: f64) -> Period {
+fn period(drive: &[f64], gain: f64, hz: f64, seed: i64) -> Period {
     let sines: Vec<f64> = (0..PERIOD)
         .map(|i| (2.0 * PI * i as f64 / PERIOD as f64).sin())
         .collect();
-    let sum = |level: &dyn Fn(usize) -> f64| {
+    // The sum of the partials, each at a level and shifted by a phase.
+    let sum = |level: &dyn Fn(usize) -> f64, shifts: &[usize]| {
         let mut wave = vec![0.0; PERIOD + 1];
         for (n, &a) in drive.iter().enumerate() {
             let a = a * gain * level(n + 1);
@@ -130,16 +141,34 @@ fn period(drive: &[f64], gain: f64, hz: f64) -> Period {
                 continue;
             }
             for (i, value) in wave.iter_mut().enumerate() {
-                *value += a * sines[(i * (n + 1)) % PERIOD];
+                *value += a * sines[(i * (n + 1) + shifts[n]) % PERIOD];
             }
         }
         wave
     };
     let edge = |n: usize| 1.0 / (1.0 + (EDGE / (n as f64 * hz)).powi(8));
+    let from = LOOSE.max(LOOSE_FROM * hz);
+    let loose = |n: usize| 1.0 / (1.0 + (from / (n as f64 * hz)).powi(6));
+    let mut drawn = Random::new(seed);
+    let mut shifts = |share: &dyn Fn(usize) -> f64| -> Vec<usize> {
+        (1..=drive.len())
+            .map(|n| (share(n) * drawn.next_double() * PERIOD as f64) as usize)
+            .collect()
+    };
+    let stays = |n: usize| 1.0 - (1.0 - STAYS) * loose(n);
+    let own = shifts(&loose);
+    let soft = |n: usize| 1.0 / (1.0 + (n as f64 * hz / 450.0).powi(2));
     Period {
-        firm: sum(&|n| 1.0 - edge(n)),
-        edge: sum(&edge),
-        soft: sum(&|n| 1.0 / (1.0 + (n as f64 * hz / 450.0).powi(2))),
+        firm: sum(&|n| (1.0 - edge(n)) * stays(n), &own),
+        edge: sum(&|n| edge(n) * stays(n), &own),
+        loose: core::array::from_fn(|_| {
+            let any = shifts(&|_| 1.0);
+            (
+                sum(&|n| (1.0 - edge(n)) * loose(n), &any),
+                sum(&|n| edge(n) * loose(n), &any),
+            )
+        }),
+        soft: sum(&soft, &own),
     }
 }
 
@@ -328,7 +357,7 @@ fn stroke(
             let voice: &Voice = string_of(note_of(note.hz));
             let drive = voice.drive(note.hz, highest);
             let gain = level(&drive, note.hz, cents, wood, weight);
-            period(&drive, down * gain, note.hz)
+            period(&drive, down * gain, note.hz, seed_for(-55, note.seed))
         })
         .collect();
 
@@ -341,6 +370,7 @@ fn stroke(
     let pace = stray(-46, 1.5);
     let rough = stray(-49, first.hz.min(f64::from(rate) / 4.0));
     let flares = stray(-51, 1.6);
+    let loosens = [-56, -57].map(|salt| stray(salt, LOOSENS.1));
     let (waver, tremble) = (stray(-52, 2.5), stray(-53, 24.0));
     let comes = SQUEAK.map(|(hz, _)| stray(-54 - hz as i64, 5.0));
     let mut lines = [0.0f64; SQUEAK.len()];
@@ -429,7 +459,13 @@ fn stroke(
             );
         let tone = |p: &Period| {
             let soft = read(&p.soft, phase);
-            soft + (read(&p.firm, phase) - soft) * firm + read(&p.edge, phase) * edge
+            let mut value = soft + (read(&p.firm, phase) - soft) * firm;
+            value += read(&p.edge, phase) * edge;
+            for ((of_firm, of_edge), loosens) in p.loose.iter().zip(&loosens) {
+                let loose = read(of_firm, phase) * firm + read(of_edge, phase) * edge;
+                value += LOOSENS.0 * loosens[i] * loose;
+            }
+            value
         };
         let mut value = tone(&periods[now]);
         if over < 1.0 {

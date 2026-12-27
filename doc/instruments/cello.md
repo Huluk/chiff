@@ -34,6 +34,8 @@ change. Model: `crates/chiff/src/instrument/cello/`.
   to be told apart in the recordings: they make each partial shimmer by itself.
 - **Edge**: the partials above 2.8 kHz flare up and fade by themselves, more in
   one note than in another, and most just before the bow turns.
+- **Looseness**: from about 1.3 kHz and the fifth on, each partial comes and
+  goes by itself, in a phase of its own; moving as one, they buzz.
 - **Squeak**: thin wavering lines near 5.7 and 7.4 kHz, at no multiple of the
   pitch, that come and go.
 - **Hair**: noise as the string slips, once a period, through the same wood; more
@@ -49,7 +51,8 @@ Instrument Samples, recorded without a room: 228 notes, mf and ff. What the note
 of all four strings share by frequency is the wood's, what they share by harmonic
 the string's. That cello is brighter than two others, of TinySOL (CC BY 4.0) and of
 URMP (CC0): the one played is as dark as that of URMP. The bow's swell, wander and
-turns, the edge, the squeak and the hair are set by hand after URMP, the vibrato somewhat wider than there. See [credits](../../CREDITS.md).
+turns, the edge, the looseness, the squeak and the hair are set by hand
+after URMP, the vibrato somewhat wider than there. See [credits](../../CREDITS.md).
 
 **Not reproducible yet**: the fit was made by scripts outside this repository.
 Before a release it needs a recipe, `tuning/cello`.
