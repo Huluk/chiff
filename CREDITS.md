@@ -7,11 +7,18 @@ notes and chords it finds need no credit. The instrument that plays them may:
 see its entry.
 
 - Harp and folk harp (`crates/chiff/src/instrument/harp/strings.rs`): every
-  string, its partials' pitches, losses, levels and phases, measured in chiff
-  on the concert harp and the folk harp of the Versilian Community Sample
-  Library, Versilian Studios LLC, CC0, <https://github.com/sgossner/VCSL>. The
-  recordings themselves are not part of chiff. The board that rings with the
+  string, its partials' pitches, losses, levels and phases, measured in chiff.
+  The recordings themselves are not part of chiff. The board that rings with the
   pluck has the resonances of the piano's.
+  - The folk harp, and how much plucks differ on both: on Etherealwinds Harp II:
+    Community Edition, Versilian Studios LLC, CC BY 4.0,
+    <https://versilian-studios.com/etherealwinds-harp/>, as converted to FLAC and
+    retuned a little by Floe, <https://github.com/floe-audio/Harp>. Changed here:
+    two plucks of each string averaged, and each string drawn half way to its
+    neighbours.
+  - The concert harp: on that of the Versilian Community Sample Library,
+    Versilian Studios LLC, CC0, <https://github.com/sgossner/VCSL>, drawn half way
+    to the neighbours too.
 - Release of both harps (`crates/chiff/src/instrument/harp/mod.rs`): how fast
   strings stopped by the hand fall, measured in chiff on the recordings of
   HARPSET, Lucía Mena García (2026), CC BY 4.0,

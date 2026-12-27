@@ -6,6 +6,18 @@ by = "claude"
 date = "2026-12-27"
 why = "the folk harp's small body hardly radiates some fundamentals below C3; raised so that low notes are heard at their pitch"
 
+[limits.evened]
+value = 0.5
+by = "lars"
+date = "2026-12-27"
+why = "strings that stand out were distinct; half way to its neighbours a string differs from the next by about 4.6 dB, as much as two plucks of one string, and keeps some of its own"
+
+[limits.neighbours]
+value = 6.0
+by = "claude"
+date = "2026-12-27"
+why = "semitones from which a string no longer counts: on the concert harp that leaves two to four neighbours"
+
 [fixed."slips.48"]
 value = 12.0
 by = "claude"

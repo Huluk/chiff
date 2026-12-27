@@ -157,7 +157,8 @@ chord of no pitches still fail, as they name notes it does not have.
 The seed varies a sound's random parts (breath, flutter, noise, strum
 unevenness). They also depend on the pitch, so two pitches with one
 seed still differ; a model without random parts ignores the seed (the
-plain tone, the [harp](instruments/harp.md#seed), the metronome); the
+plain tone, the metronome); the [harp](instruments/harp.md#seed)'s varies how
+strong each partial of a pluck is and how fast it falls; the
 piano's seed varies only the knock of its action and its case
 ([piano](instruments/piano.md#seed)),
 the harpsichord's only the thud of its key and jack

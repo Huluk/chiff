@@ -15,7 +15,7 @@ string plucked by a fingertip, alone or rolled in a chord, at note loudness. Mod
 
 ## Folk harp
 
-`HarpKind::Folk` has strings of its own, those of one folk harp, C2 to G♯6;
+`HarpKind::Folk` has strings of its own, those of one folk harp, C2 to A6;
 outside that range the nearest is tuned to the note. Its small body hardly
 radiates the fundamentals of some strings below C3, so low notes have less
 depth than the concert harp's.
@@ -26,14 +26,16 @@ told otherwise. Rolls, accents and the seed are as on the concert harp.
 ## Strings
 
 Each string is one of a recorded harp, plucked at medium strength: 23 of a
-concert harp, E1 to F7, and 29 of a folk harp. A note plays the nearest one,
-tuned to its pitch. Every partial has its own pitch, level, phase and decay, and
+concert harp, E1 to F7, and 58 of a folk harp, one for every semitone and each
+the mean of two plucks. A note plays the nearest one, tuned to its pitch. Every partial has its own pitch, level, phase and decay, and
 most swing in two ways at once, which fall at different speeds and beat. So the
 timbre differs a little from string to string, as on a harp, and a note falls
 quickly at first and slower after.
 
-Three things are not as recorded:
+Four things are not as recorded:
 
+- each string's partials are drawn half way, in level and decay, to those of its
+  neighbours, so that none stands out;
 - all strings are equally loud;
 - a fundamental lies at most 12 dB below its note 60 ms after the pluck, so
   that low notes are heard at their pitch;
@@ -86,15 +88,25 @@ The accented string and every string of the same pitch are plucked
 
 ## Seed
 
-The harp has no random parts, so the seed changes nothing: its roll's
-unevenness is fixed by place.
+No two plucks of a string are alike, and the seed says which one sounds: each
+partial is a little stronger or weaker (by 2 to 5 dB, the fundamental by 0.4) and
+falls faster or slower (by some 20 %) than the string's on the whole. The
+loudness stays. The same seed gives the same pluck, and a release fits the note of
+its seed.
+
+In a track each note is plucked anew only with
+[`Variation::PerSound`](../planner.md) (`"variation": "per_sound"`); by default all
+have the track's seed, and a pitch repeated sounds alike. The roll's unevenness is
+fixed by place, whatever the seed.
 
 ## Fitted to
 
 How strings are stopped is measured for both harps on 656 partials in the
 recordings of HARPSET (Lucía Mena García, 2026, CC BY 4.0).
 
-The strings are measured on the concert harp and the folk harp of the Versilian
-Community Sample Library (CC0) by the harp's
-[recipe](../../tuning/harp/README.md). The board's level and the slip off the
+The folk harp's strings are measured on Etherealwinds Harp II: Community Edition
+(Versilian Studios, CC BY 4.0), the concert harp's on that of the Versilian
+Community Sample Library (CC0), by the harp's
+[recipe](../../tuning/harp/README.md). How much plucks differ is measured on the
+folk harp, two plucks each of 58 strings at two strengths, and taken for both. The board's level and the slip off the
 finger are chosen by hand. See [credits](../../CREDITS.md).

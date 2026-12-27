@@ -156,8 +156,8 @@ and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, the bits of an emphasis other than
 0 (`-e`, of a chord's notes apart by `_`), a hit's strength (`hit`,
-`hit-acc`), and the seed where the model uses one (not on the plain tone,
-the harp or the metronome), and a note's tongued onset
+`hit-acc`), and the seed where the model uses one (not on the plain tone
+or the metronome), and a note's tongued onset
 (none at an attack fraction of 1, which sounds as `Onset::Natural`)
 and, for the start alone of a tongued note in a melody, `start`. On the
 organ the id also holds the registration (its stops as bits), the note's key
@@ -397,8 +397,7 @@ The rules of this version:
 - `Variation::Same` gives every sound the track's seed;
   `Variation::PerSound` a seed from the track's seed, the sound's start
   and its pitches (SplitMix64), so a note inserted elsewhere changes no
-  other. The plain tone and the harp ignore the seed:
-  their sounds alike stay one clip.
+  other. The plain tone ignores the seed: its sounds alike stay one clip.
 
 ### Note ends
 

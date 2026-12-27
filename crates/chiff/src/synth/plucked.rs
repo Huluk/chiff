@@ -1,4 +1,4 @@
-//! Strings plucked by a fingertip, each as it was recorded, over a board that
+//! Strings plucked by a fingertip, each close to one recorded, over a board that
 //! rings with the pluck.
 
 use core::f64::consts::PI;
@@ -12,6 +12,7 @@ use super::loudness::loudest_of;
 use super::modal_string::HIGHEST_PARTIAL;
 use super::{TAPS, double_rate, render_rate, rise};
 use crate::math::note_of;
+use crate::random::{Random, seed_for, seed_of};
 use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::time::{Micros, samples_for};
@@ -23,13 +24,24 @@ use crate::time::{Micros, samples_for};
 /// start in thousandths of a turn.
 pub type PluckedString<'a> = (u8, &'a [(u32, u16, i16, u16)]);
 
+/// The strings of a harp and how much a pluck of one differs from its others: the
+/// standard deviation of each partial's level in dB, the last also for those
+/// above, and of the logarithm of its loss.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Strings<'a> {
+    pub(crate) recorded: &'a [PluckedString<'a>],
+    pub(crate) varies: &'a [f64],
+    pub(crate) fades: f64,
+}
+
 /// One string of a plucked tone: sounding at `frequency`, touched at `start`,
-/// `gain` times as loud as others.
+/// `gain` times as loud as others, plucked as `seed` has it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PluckedNote {
     pub(crate) frequency: f64,
     pub(crate) start: Micros,
     pub(crate) gain: f64,
+    pub(crate) seed: u64,
 }
 
 /// How long the finger lies on a string before it slips off.
@@ -60,7 +72,7 @@ const PEAK: f64 = 0.8;
 pub(crate) fn synthesize_plucked(
     notes: &[PluckedNote],
     sample_rate: u32,
-    harp: &[PluckedString],
+    harp: &Strings,
     duration: Micros,
     out: &mut Vec<f32>,
 ) {
@@ -74,7 +86,7 @@ pub(crate) fn synthesize_plucked(
 pub(crate) fn plucked_level(
     notes: &[PluckedNote],
     sample_rate: u32,
-    harp: &[PluckedString],
+    harp: &Strings,
     duration: Micros,
     scratch: &mut Scratch,
 ) -> Level {
@@ -90,7 +102,7 @@ pub(crate) fn plucked_level(
 pub(crate) fn plucked_let_go(
     notes: &[PluckedNote],
     sample_rate: u32,
-    harp: &[PluckedString],
+    harp: &Strings,
     held: usize,
     count: usize,
     stopped: f64,
@@ -111,7 +123,7 @@ pub(crate) fn plucked_let_go(
 fn sound(
     notes: &[PluckedNote],
     sample_rate: u32,
-    harp: &[PluckedString],
+    harp: &Strings,
     count: usize,
     stop: Option<(usize, f64)>,
     slip: &Curve,
@@ -126,7 +138,7 @@ fn sound(
         if slips >= stop.map_or(count, |(from, _)| from) {
             continue;
         }
-        let ringing = swings(note.frequency, rate, harp);
+        let ringing = swings(note, rate, harp);
         let left = &mut sound[slips..];
         let lasts = ringing.lasts().min(left.len());
         let fade = samples_for(duration_at(slip, note.frequency), rate) as usize;
@@ -182,10 +194,17 @@ pub fn heard(string: PluckedString<'_>, hz: f64, slip: Option<f64>) -> (Vec<f64>
         frequency: hz,
         start: Micros(0),
         gain: 1.0,
+        seed: 0,
+    };
+    // As the string is on the whole.
+    let string = Strings {
+        recorded: &[string],
+        varies: &[],
+        fades: 0.0,
     };
     let slip = slip.map(|ms| [(0, ms)]);
     let slip = slip.as_ref().map_or(SLIPS, |slip| slip);
-    let sound = sound(&[note], RATE, &[string], RATE as usize * 2 / 5, None, slip);
+    let sound = sound(&[note], RATE, &string, RATE as usize * 2 / 5, None, slip);
     let peak = sound.iter().fold(0.0, |most: f64, v| most.max(v.abs()));
     let loudness = loudest_of(&sound, RATE, &mut Vec::new());
     (sound, loudness, peak)
@@ -210,10 +229,46 @@ pub fn partial_of(ratio: f64) -> f64 {
     ratio.round().max(1.0)
 }
 
-/// The string of `harp` nearest to `frequency`, sounding there: its
+/// When the partials of a pluck are as strong together as the string's, in s.
+const AS_STRONG: f64 = 0.06;
+
+/// `string`, its swings' pitches, losses, sizes and phases, as one pluck has
+/// it: each partial somewhat stronger or weaker and falling faster or slower
+/// than on the whole, by `harp`'s spread and `seed`, all together as strong.
+fn plucked(string: &mut [(f64, f64, f64, f64)], harp: &Strings, seed: i64) {
+    let Some(&last) = harp.varies.last() else {
+        return;
+    };
+    let power = |string: &[(f64, f64, f64, f64)]| {
+        let swings = string.iter();
+        let powers = swings.map(|&(_, loss, size, _)| (size * (-loss * AS_STRONG).exp()).powi(2));
+        powers.sum::<f64>()
+    };
+    let before = power(string);
+    for (ratio, loss, size, _) in string.iter_mut() {
+        // The swings of a partial are of one string: they vary together.
+        let partial = partial_of(*ratio);
+        let mut random = Random::new(seed_for(partial as i64, seed));
+        let mut normal = || {
+            let sum: f64 = (0..3).map(|_| random.next_double()).sum();
+            2.0 * sum - 3.0
+        };
+        let level = harp.varies.get(partial as usize - 1).unwrap_or(&last);
+        *size *= from_db(level * normal());
+        *loss *= (harp.fades * normal()).exp();
+    }
+    let after = power(string);
+    if after > 0.0 {
+        let gain = (before / after).sqrt();
+        string.iter_mut().for_each(|swing| swing.2 *= gain);
+    }
+}
+
+/// The string of `harp` nearest to `note`, sounding at its pitch: its
 /// partials below [`HIGHEST_PARTIAL`] of `rate`, the first in any case.
-fn swings(frequency: f64, rate: u32, harp: &[PluckedString]) -> Ringing {
-    let (_, string) = nearest(frequency, harp);
+fn swings(note: &PluckedNote, rate: u32, harp: &Strings) -> Ringing {
+    let frequency = note.frequency;
+    let (_, string) = nearest(frequency, harp.recorded);
     let highest = HIGHEST_PARTIAL * f64::from(rate) / frequency;
     let kept = string.iter().filter_map(|&(ratio, loss, size, phase)| {
         let (ratio, loss) = (f64::from(ratio) / 1e5, f64::from(loss) / 10.0);
@@ -221,7 +276,12 @@ fn swings(frequency: f64, rate: u32, harp: &[PluckedString]) -> Ringing {
         let phase = 2.0 * PI * f64::from(phase) / 1000.0;
         (ratio < highest || partial_of(ratio) == 1.0).then_some((ratio, loss, size, phase))
     });
-    let kept: Vec<_> = kept.collect();
+    let mut kept: Vec<_> = kept.collect();
+    plucked(
+        &mut kept,
+        harp,
+        seed_for(seed_of(frequency), note.seed as i64),
+    );
     let swings: Vec<Swing> = kept
         .iter()
         .map(|&(ratio, loss, size, phase)| Swing::new(size, phase, ratio * frequency, loss, rate))

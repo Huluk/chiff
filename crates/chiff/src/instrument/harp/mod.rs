@@ -1,5 +1,5 @@
-//! The harp, a concert harp or a folk harp, each with its own strings as they
-//! were recorded: one plucked by a fingertip, alone or several rolled in a
+//! The harp, a concert harp or a folk harp, each with its own strings, close to
+//! those recorded: one plucked by a fingertip, alone or several rolled in a
 //! chord, at note loudness.
 
 mod strings;
@@ -15,16 +15,20 @@ use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::plucked::{
-    PluckedNote, PluckedString, plucked_let_go, plucked_level, synthesize_plucked,
+    PluckedNote, Strings, plucked_let_go, plucked_level, synthesize_plucked,
 };
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
 /// The strings of `kind`.
-fn strings_of(kind: HarpKind) -> &'static [PluckedString<'static>] {
-    match kind {
-        HarpKind::Concert => strings::CONCERT,
-        HarpKind::Folk => strings::FOLK,
+fn strings_of(kind: HarpKind) -> Strings<'static> {
+    Strings {
+        recorded: match kind {
+            HarpKind::Concert => strings::CONCERT,
+            HarpKind::Folk => strings::FOLK,
+        },
+        varies: strings::VARIES,
+        fades: strings::FADES,
     }
 }
 
@@ -40,19 +44,20 @@ pub(crate) fn renders(hz: f64, rate: u32) -> bool {
     (1.0..pitch_limit(rate)).contains(&hz)
 }
 
-/// Appends `harp`'s string at `hz`, `length` long, to `out` at
-/// `rate`; returns how many samples it appended.
+/// Appends `harp`'s string at `hz`, `length` long and plucked as `seed` has it, to
+/// `out` at `rate`; returns how many samples it appended.
 pub(crate) fn render_note(
     harp: &Harp,
     hz: f64,
     length: Micros,
+    seed: u64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
     let harp = strings_of(harp.kind);
-    let string = string(hz, Micros(0), 1.0);
-    render(harp, &[string], length, rate, scratch, out)
+    let string = string(hz, Micros(0), 1.0, seed);
+    render(&harp, &[string], length, rate, scratch, out)
 }
 
 /// Appends what sounds of [`render_note`]'s string from `held` on, a finger
@@ -61,14 +66,15 @@ pub(crate) fn let_go(
     harp: &Harp,
     hz: f64,
     held: Micros,
+    seed: u64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
     let harp = strings_of(harp.kind);
-    let string = string(hz, Micros(0), 1.0);
+    let string = string(hz, Micros(0), 1.0, seed);
     let held = samples_for(held, rate) as usize;
-    stop(harp, &[string], MIN_CLIP, held, rate, scratch, out)
+    stop(&harp, &[string], MIN_CLIP, held, rate, scratch, out)
 }
 
 /// Appends `chord`, checked, of `harp`'s strings, each starting at its
@@ -85,7 +91,7 @@ pub(crate) fn render_chord(
 ) -> usize {
     let harp = strings_of(harp.kind);
     let strings = rolled(chord, starts);
-    render(harp, &strings, chord.length, rate, scratch, out)
+    render(&harp, &strings, chord.length, rate, scratch, out)
 }
 
 /// Appends what sounds of [`render_chord`]'s chord from sample `held` on, all
@@ -101,7 +107,7 @@ pub(crate) fn let_go_chord(
 ) -> usize {
     let harp = strings_of(harp.kind);
     let strings = rolled(chord, starts);
-    stop(harp, &strings, chord.length, held, rate, scratch, out)
+    stop(&harp, &strings, chord.length, held, rate, scratch, out)
 }
 
 /// The strings of `chord`, from the lowest up, each starting at its offset in
@@ -115,7 +121,7 @@ fn rolled(chord: &Chord, starts: &[Micros]) -> Vec<PluckedNote> {
                 Some(accent) if hz[i] == hz[accent.index] => from_db(accent.boost_db),
                 _ => 1.0,
             };
-            string(hz[i], starts[i], gain)
+            string(hz[i], starts[i], gain, chord.seed)
         })
         .collect()
 }
@@ -145,7 +151,7 @@ pub(crate) fn natural_offsets(hz: &[f64], direction: Direction) -> Vec<Micros> {
 }
 
 fn render(
-    harp: &[PluckedString],
+    harp: &Strings,
     strings: &[PluckedNote],
     length: Micros,
     rate: u32,
@@ -162,7 +168,7 @@ fn render(
 /// What [`render`] gives `strings` from sample `held` on, all stopped there,
 /// at the level it gives them over `length`.
 fn stop(
-    harp: &[PluckedString],
+    harp: &Strings,
     strings: &[PluckedNote],
     length: Micros,
     held: usize,
@@ -179,12 +185,14 @@ fn stop(
     count
 }
 
-/// The string at `hz` touched at `start` and plucked with `gain`.
-fn string(hz: f64, start: Micros, gain: f64) -> PluckedNote {
+/// The string at `hz` touched at `start` and plucked with `gain`, as `seed`
+/// has it.
+fn string(hz: f64, start: Micros, gain: f64, seed: u64) -> PluckedNote {
     PluckedNote {
         frequency: hz,
         start,
         gain,
+        seed,
     }
 }
 
@@ -287,7 +295,7 @@ mod tests {
     fn has_its_strings_in_order() {
         for (strings, low, high) in [
             (super::strings::CONCERT, 28, 101),
-            (super::strings::FOLK, 36, 92),
+            (super::strings::FOLK, 36, 93),
         ] {
             assert!(strings.is_sorted_by_key(|s| s.0));
             assert_eq!((strings[0].0, strings[strings.len() - 1].0), (low, high));
@@ -297,6 +305,35 @@ mod tests {
                     "{key}"
                 );
                 assert!(swings.iter().all(|s| s.1 > 0 && s.3 < 1000), "{key}");
+            }
+        }
+    }
+
+    /// The seed plucks the string anew: another timbre, as loud, and the same one
+    /// for the same seed.
+    #[test]
+    fn plucks_a_string_differently_by_seed() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        for kind in [HarpKind::Concert, HarpKind::Folk] {
+            for key in [40, 60, 80] {
+                let mut render = |seed| {
+                    let harp = Instrument::Harp(Harp::default().kind(kind));
+                    let hz = 440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0);
+                    let note = Note::new(harp, hz, Micros(400_000)).seed(seed);
+                    renderer.render(&Sound::Note(note)).unwrap().samples
+                };
+                let power = |s: &[f32]| s.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>();
+                let first = render(1);
+                assert_eq!(first, render(1));
+                let mut apart = 0.0;
+                for seed in 2..10 {
+                    let other = render(seed);
+                    let louder = 10.0 * (power(&other) / power(&first)).log10();
+                    assert!(louder.abs() < 2.0, "{kind:?} {key} {seed} {louder}");
+                    let between: Vec<f32> = first.iter().zip(&other).map(|(a, b)| a - b).collect();
+                    apart += power(&between) / power(&first) / 8.0;
+                }
+                assert!((0.002..0.6).contains(&apart), "{kind:?} {key} {apart}");
             }
         }
     }
@@ -350,7 +387,7 @@ mod tests {
                             )))
                         }
                     };
-                    Track::new(harp, Style::Single, vec![event])
+                    Track::new(harp, Style::Single, vec![event]).seed(7)
                 };
                 let released = track(length).note_end(NoteEnd::Release);
                 let (plan, out) = mixed(&released);

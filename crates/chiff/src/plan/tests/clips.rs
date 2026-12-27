@@ -129,11 +129,11 @@ fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
             (0, 48_000, 33_600, 1_920)
         ]
     );
-    // The harp ignores the seed: every sound alike is one clip still.
+    // Each sound its own seed: every pluck is a clip of its own.
     let varied = Track::new(harp, Style::Strums, notes.clone())
         .variation(Variation::PerSound)
         .note_end(NoteEnd::Fade);
-    assert_eq!(session().plan(&varied).unwrap().clips().len(), 2);
+    assert_eq!(session().plan(&varied).unwrap().clips().len(), 3);
     let strums = |events: Vec<Event>, seed| {
         session()
             .plan(

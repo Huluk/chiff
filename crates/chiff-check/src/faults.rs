@@ -154,7 +154,7 @@ fn hears_planted_faults() {
                 let n = s.len();
                 s[n - 60 * ms..].fill(0.0)
             },
-            99,
+            100,
         ),
         (
             "cut 250 ms early",
