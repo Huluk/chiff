@@ -243,6 +243,30 @@ void main() {
     );
   });
 
+  test('finds the key of a tune', () {
+    final keys = [62, 65, 69, 71, 69, 72, 69, 67, 65, 64, 62];
+    final tune = {
+      'quarter': 480,
+      'notes': [
+        for (final (i, key) in keys.indexed)
+          {'key': key, 'start': i * 480, 'length': 480},
+      ],
+    };
+    expect(findKey(tune), {'tonic': 2, 'mode': 'dorian'});
+    expect(findKey({...tune, 'signature': -1}), {'tonic': 2, 'mode': 'minor'});
+    expect(findKey({...tune, 'notes': <Object?>[]}), isNull);
+    expect(
+      () => findKey({...tune, 'signature': 8}),
+      throwsA(
+        isA<ChiffException>().having(
+          (e) => e.error,
+          'error',
+          ChiffError.invalidTune,
+        ),
+      ),
+    );
+  });
+
   test('finds the downbeat of a tune', () {
     var start = 0;
     final notes = <Object?>[];

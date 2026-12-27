@@ -12,6 +12,12 @@ What someone calling chiff meets differently, one section per version of
   the string through rests of up to 300 ms, which are no longer silent. Its
   `revision` is 2.
 
+- **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
+  minor or Dorian, and goes by the key signature where `Tune::signature` gives one.
+  In C it is `chiff_arrange_key`, in Dart and JavaScript `findKey`, and in JSON a
+  tune may have a `signature`. `TuneError::Signature` refuses more than 7 sharps or
+  flats. `guess_key` is as before.
+
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being

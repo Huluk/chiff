@@ -6,7 +6,8 @@ The recipe of the chords and the key `chiff::arrange` finds for a melody
 
 Level: **fitted**, but for Dorian, Mixolydian and chant, whose weights stand by
 hand in `crates/chiff/src/arrange/chords.rs`; here only one number is fitted
-that says how much those count against the notes in Dorian and Mixolydian.
+that says how much those count against the notes in Dorian and Mixolydian. What
+tells a Dorian key from minor stands by hand too.
 
 ## Data
 
@@ -117,6 +118,7 @@ cargo run -p tune-chords --release -- cross          # a quarter of an hour
 cargo run -p tune-chords --release -- emit --refit   # 1 to 2 minutes; writes chord_tables.rs
 cargo run -p tune-chords --release -- check          # fits again and compares
 cargo run -p tune-chords --release -- test           # the songs kept apart
+cargo run -p tune-chords --release -- keys           # the key of a tune, by mode
 cargo run -p tune-chords --release -- read LIST.tsv SCORES
 cargo run -p tune-chords --release -- split LIST.tsv
 ```
@@ -162,6 +164,33 @@ In `test`, the songs in major and minor, Tontreffer's harmoniser, by hand, has
 of the popular songs. It was not told where phrases end, which it can use. In
 major folk tunes it is a little better (76 % against 75 %), in minor these
 tables are (58 % against 55 %).
+
+### The key of a tune
+
+`chiff::arrange::key` adds to the table of keys [three rules by
+hand](../../doc/dev/arranging.md#chords-for-a-track), with their numbers in
+`inputs.toml`. `keys` counts the songs whose key is the one written:
+
+| | songs | no signature | with theirs | found in Dorian |
+|---|---|---|---|---|
+| fitted to, and PDMX: major | 687 | 645 | 673 | 1 |
+| minor | 203 | 166 | 183 | 5 |
+| Dorian | 4 | 2 | 2 | 2 |
+| Mixolydian | 10 | 0 | 0 | 0 |
+| kept apart: major | 337 | 322 | 332 | 1 |
+| minor | 88 | 70 | 78 | 5 |
+| Dorian | 2 | 0 | 1 | 0 |
+| Mixolydian | 3 | 0 | 0 | 0 |
+
+The rules were chosen by the first four rows. A signature of 0 is passed over where
+the songs, moved to C major or A minor, have it rightly in 38 of the 890 in major and
+minor, and where they are moved a tone up from there, so that it is wrong, in 875.
+That is why no other signature is doubted: the key guessed instead of a right one is
+always wrong.
+
+Tried and left out: Mixolydian among the keys of a signature, by the table of major
+with its sevenths changed over. It found 7 of the 10 and took 25 more songs in major
+for another key.
 
 ## What was tried
 

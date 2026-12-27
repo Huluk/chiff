@@ -42,7 +42,8 @@
 //! The hands play a harmony and find none. Where the chords are not known,
 //! [`harmonize()`] finds them for a track and [`chords()`] for a [`Tune`] read
 //! from a score, which says more: both in a key the caller knows, or takes from
-//! [`guess_key()`]. [`downbeat()`] finds a tune's first bar line.
+//! [`guess_key()`] for a track and [`key()`] for a tune. [`downbeat()`] finds a
+//! tune's first bar line.
 //!
 //! The right hand comes before the left, the left before what
 //! [`crate::improvise`] adds, the ornaments are played after its expression.
@@ -271,10 +272,27 @@ pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandEr
 /// reads the melody in the same way.
 ///
 /// It is one for the whole track. Dorian and Mixolydian are never guessed: a
-/// tune in them gets a major or minor key. The same track and bars give the
+/// tune in them gets a major or minor key. Where the score is known, [`key()`]
+/// tells Dorian too and goes by a signature. The same track and bars give the
 /// same key.
 pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError> {
     guess_key::guess_key_by(&TABLES, track, bars)
+}
+
+/// The likeliest key of `tune`: major, minor or Dorian, for [`chords()`] where the
+/// caller does not know it; `None` without a note.
+///
+/// It goes by how long each note is and by the last one, not by the bars, so
+/// [`Tune::downbeat`] may be found before or after. Dorian is a minor key whose
+/// major sixth is sung more than the minor one, without a leading note that
+/// outweighs the minor seventh. Mixolydian is never guessed.
+///
+/// With a [`Tune::signature`] it is the major, the minor or the Dorian key of that
+/// signature. One of 0 is passed over where the notes speak against it, as many
+/// files give it that know no key. It is one key for the whole tune. The same tune
+/// gives the same key; one that is not as [`Tune`] says is refused.
+pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError> {
+    guess_key::key_by(&TABLES, tune)
 }
 
 /// Chords to accompany `tune` in `key`, each from its tick until the next

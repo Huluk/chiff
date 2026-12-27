@@ -64,6 +64,17 @@ List<(int, Map<String, Object?>)> findChords(Map<String, Object?> tune) => [
       (tick, chord),
 ];
 
+/// The likeliest key of [tune], as its `key` takes it:
+/// `{'tonic': 2, 'mode': 'dorian'}`, `major`, `minor` or `dorian`. Null for a
+/// tune without notes.
+///
+/// [tune] is JSON as [findChords] takes it, but without a `key`, which is not
+/// read here, and with its key `signature` if known: its sharps, or its flats
+/// below 0. A signature of 0 is passed over where the notes speak against it.
+/// Throws as [findChords].
+Map<String, Object?>? findKey(Map<String, Object?> tune) =>
+    jsonDecode(keyJson(jsonEncode(tune))) as Map<String, Object?>?;
+
 /// The tick of the first bar line of [tune], JSON as [findChords] takes it,
 /// but without a `key`: 0, or where an upbeat before it ends. It is the
 /// `downbeat` of the tune, which is not read here. Throws as [findChords].

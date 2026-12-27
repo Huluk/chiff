@@ -202,6 +202,14 @@ pub fn find_chords(
     JSON::parse(&chiff_json::chords_json(&text(tune)?).map_err(refused)?)
 }
 
+/// The key of `tune`, guessed, as its `key` takes it; null without notes.
+#[wasm_bindgen(js_name = findKey, unchecked_return_type = "{ tonic: number; mode: string } | null")]
+pub fn find_key(
+    #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
+) -> Result<JsValue, JsValue> {
+    JSON::parse(&chiff_json::key_json(&text(tune)?).map_err(refused)?)
+}
+
 /// The tick of the first bar line of `tune`.
 #[wasm_bindgen(js_name = findDownbeat)]
 pub fn find_downbeat(

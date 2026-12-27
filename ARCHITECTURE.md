@@ -121,7 +121,7 @@ documentation, is in these files:
 These do the work, and export nothing:
 
 - `harmonize.rs`: chords for a track: its melody and bars read as a `Tune`, for
-  `chords.rs`; `guess_key.rs`: its key, where not known.
+  `chords.rs`; `guess_key.rs`: its key or that of a tune, where not known.
 - `left_hand.rs`: a left hand under a melody, the figures that play the chords;
   `voices.rs`: a hymn's lower voices; `bass.rs`: a bass that moves;
   `open_chords.rs`: chords let ring, for harps.

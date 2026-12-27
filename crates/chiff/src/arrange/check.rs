@@ -25,6 +25,9 @@ impl Tune {
         if let Some(end) = self.end.filter(|&end| end < before || !time(end)) {
             return Err(TuneError::End { end });
         }
+        if let Some(signature) = self.signature.filter(|s| !(-7..=7).contains(s)) {
+            return Err(TuneError::Signature { signature });
+        }
         if self.chant.is_some() {
             return Ok(());
         }

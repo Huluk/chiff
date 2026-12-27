@@ -104,6 +104,12 @@ String chordsJson(String tune) => using((arena) {
   return _taken(out);
 });
 
+String keyJson(String tune) => using((arena) {
+  final out = arena<Pointer<Utf8>>();
+  _check(chiff_arrange_key(tune.toNativeUtf8(allocator: arena), out));
+  return _taken(out);
+});
+
 int downbeatOf(String tune) => using((arena) {
   final out = arena<Int64>();
   _check(chiff_arrange_downbeat(tune.toNativeUtf8(allocator: arena), out));

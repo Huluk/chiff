@@ -48,6 +48,13 @@ pub fn chords_json(tune: &str) -> Result<String, Failure> {
     serde_json::to_string(&chords).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
 }
 
+/// The key of the tune `tune` describes, guessed, in the shape of its `key`, which
+/// is not read; `null` for a tune without notes.
+pub fn key_json(tune: &str) -> Result<String, Failure> {
+    let key = read_tune(tune)?.guess_key().map_err(invalid_tune)?;
+    serde_json::to_string(&key).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+}
+
 /// The tick of the first bar line of the tune `tune` describes, whose `key` and
 /// `downbeat` are not needed.
 pub fn downbeat(tune: &str) -> Result<i64, Failure> {
@@ -200,6 +207,23 @@ mod tests {
     }
 
     #[test]
+    fn writes_the_key_of_every_mode_guessed() {
+        let found = |keys: &[u8], signature: Option<i8>| {
+            let notes = keys.iter().enumerate();
+            let notes: Vec<Value> = notes
+                .map(|(i, key)| json!({"key": key, "start": 4 * i, "length": 4}))
+                .collect();
+            let tune = json!({"quarter": 4, "notes": notes, "signature": signature});
+            key_json(&tune.to_string()).unwrap()
+        };
+        let major = [60, 62, 64, 65, 67, 67, 64, 60];
+        assert_eq!(found(&major, None), r#"{"tonic":0,"mode":"major"}"#);
+        let dorian = [62, 65, 69, 71, 69, 72, 69, 67, 65, 64, 62];
+        assert_eq!(found(&dorian, None), r#"{"tonic":2,"mode":"dorian"}"#);
+        assert_eq!(found(&dorian, Some(-1)), r#"{"tonic":2,"mode":"minor"}"#);
+    }
+
+    #[test]
     fn writes_every_kind_of_chord_found_in_bars() {
         let keys = [
             69, 72, 76, 72, 71, 74, 77, 71, 68, 71, 74, 76, 69, 72, 76, 69,
@@ -252,7 +276,19 @@ mod tests {
         assert!(failure.message.starts_with("tune: note 1 "), "{failure}");
         assert_eq!(downbeat(&overlapping).unwrap_err(), failure);
         assert_eq!(downbeat(r#"{"notes": [], "quarter": 4}"#).unwrap(), 0);
+        assert_eq!(key_json(&overlapping).unwrap_err(), failure);
         let nothing = format!(r#"{{{key}, "notes": []}}"#);
+        assert_eq!(key_json(&nothing).unwrap(), "null");
+        let sharps = |n: i32| format!(r#"{{"notes": [], "quarter": 4, "signature": {n}}}"#);
+        assert_eq!(key_json(&sharps(7)).unwrap(), "null");
+        assert_eq!(
+            key_json(&sharps(8)).unwrap_err().code,
+            CHIFF_ERROR_INVALID_TUNE
+        );
+        assert_eq!(
+            key_json(&sharps(200)).unwrap_err().code,
+            CHIFF_ERROR_BAD_JSON
+        );
         assert_eq!(chords_json(&nothing).unwrap(), "[]");
     }
 

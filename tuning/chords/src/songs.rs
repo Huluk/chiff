@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use chiff::arrange::tuning::{Place, places, tune_of};
-use chiff::arrange::{Bars, Key, Mode};
+use chiff::arrange::{Bars, Key, Mode, Tune};
 use chiff::{Event, Instrument, Micros, Piano, Pitch, Style, Track, TrackNote};
 use chiff_tune::{Error, Result};
 
@@ -18,6 +18,8 @@ pub struct Song {
     pub key: Key,
     pub track: Track,
     pub bars: Bars,
+    /// The melody as chiff::arrange reads it from both.
+    pub tune: Tune,
     /// The chord of each bar or half of one as 3 x root + kind (major, minor,
     /// diminished), where it is clear.
     pub written: Vec<Option<usize>>,
@@ -42,6 +44,19 @@ impl Song {
             (_, 0) => (start, middle),
             _ => (middle, end),
         }
+    }
+
+    /// The sharps of its key signature, or its flats below 0.
+    pub fn signature(&self) -> i8 {
+        let above_major = match self.key.mode {
+            Mode::Minor => 9,
+            Mode::Dorian => 2,
+            Mode::Mixolydian => 7,
+            _ => 0,
+        };
+        let major = (self.key.tonic + 12 - above_major) % 12;
+        // A fifth up for each sharp, from 5 flats to 6 sharps.
+        (major as i8 * 7 + 5) % 12 - 5
     }
 
     pub fn is_minor(&self) -> bool {
@@ -142,5 +157,6 @@ fn parse(song: &str, about: &str, is_sheet: bool) -> Option<Song> {
         written,
         each,
         places,
+        tune,
     })
 }

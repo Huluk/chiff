@@ -61,6 +61,8 @@ pub enum TuneError {
     Note { at: usize },
     /// Before the end of the last note, or past the longest tune.
     End { end: i64 },
+    /// Of more than 7 sharps or flats.
+    Signature { signature: i8 },
     /// Further from tick 0 than the longest tune.
     Downbeat { downbeat: i64 },
     /// Before tick 0 or the change before it, or past the longest tune.
@@ -82,6 +84,9 @@ impl fmt::Display for TuneError {
             ),
             TuneError::End { end } => {
                 write!(f, "end {end} is before the last note's, or too late")
+            }
+            TuneError::Signature { signature } => {
+                write!(f, "signature {signature} is not from -7 to 7")
             }
             TuneError::Downbeat { downbeat } => {
                 write!(f, "downbeat {downbeat} is too far from the start")

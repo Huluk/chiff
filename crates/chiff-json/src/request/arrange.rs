@@ -81,6 +81,8 @@ pub(crate) struct TuneJson {
     #[serde(default)]
     end: Option<i64>,
     #[serde(default)]
+    signature: Option<i8>,
+    #[serde(default)]
     metre: Option<MetreJson>,
     #[serde(default)]
     downbeat: i64,
@@ -140,15 +142,15 @@ enum RightFigureJson {
     LuteStyle,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct KeyJson {
+pub(crate) struct KeyJson {
     #[serde(deserialize_with = "pitch_class")]
     tonic: u8,
     mode: ModeJson,
 }
 
-#[derive(Deserialize, Clone, Copy)]
+#[derive(Deserialize, Serialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 enum ModeJson {
     Major,
@@ -262,6 +264,11 @@ impl TuneJson {
         self.key.as_ref().map(KeyJson::read)
     }
 
+    /// The one guessed, whatever its `key` is.
+    pub(crate) fn guess_key(self) -> Result<Option<KeyJson>, TuneError> {
+        Ok(chiff::arrange::key(&self.read())?.map(KeyJson::from))
+    }
+
     pub(crate) fn downbeat(self) -> Result<i64, TuneError> {
         chiff::arrange::downbeat(&self.read())
     }
@@ -281,6 +288,7 @@ impl TuneJson {
             .metre_changes(changes.map(|(tick, metre)| (tick, metre.into())).collect())
             .caesuras(self.caesuras);
         tune.end = self.end;
+        tune.signature = self.signature;
         if let Some(metre) = self.metre {
             tune.metre = metre.into();
         }
@@ -296,6 +304,21 @@ impl TuneJson {
 impl From<MetreJson> for Metre {
     fn from(json: MetreJson) -> Metre {
         Metre::new(json.beats, json.unit)
+    }
+}
+
+impl From<Key> for KeyJson {
+    fn from(key: Key) -> KeyJson {
+        let mode = match key.mode {
+            Mode::Major => ModeJson::Major,
+            Mode::Minor => ModeJson::Minor,
+            Mode::Dorian => ModeJson::Dorian,
+            other => unreachable!("chiff::arrange finds no {other:?}"),
+        };
+        KeyJson {
+            tonic: key.tonic,
+            mode,
+        }
     }
 }
 
