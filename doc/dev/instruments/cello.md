@@ -9,8 +9,17 @@
 - **String**: one period of its swing, read over and over at the pitch of the
   moment, by the string the note lies on: C, G, D or A, each up to just below the
   next open one. It starts and rings on duller than it goes on.
-- **Bow**: from rest it speaks at once, is at its fullest about a fifth of the
-  way and falls from there; where it turns, it swells by some 4 dB over 280 ms.
+- **Phrasing** (`phrase.rs`): a run of more than one bow is led by its notes, after
+  published rules; the seed moves a bow's level by 0.6 dB at most. Leaps, long notes
+  and rests, weighed as in the Local Boundary Detection Model, part it into phrases
+  of about 6 s. A phrase grows to its climax, the highest note from 35 to 90 % of it,
+  and falls to either end by 7 dB, as a parabola; higher notes are stronger, by 3 dB
+  an octave. A bow grows by up to 7 dB into the next, after the climax by up to 4;
+  the last of a phrase fades by 5 to 10 dB. A detached one, with most around it
+  parted by rests or repeating a short pitch, is at its fullest after 90 ms and
+  fades by 11 dB.
+- **Bow**: a note alone speaks at once, is at its fullest about a fifth of the
+  way and falls from there.
   It wanders by a few dB, trembles a little all the time and is eased before it turns or leaves; pressed harder,
   it brings out the upper partials more. A string starts a little flat, for some
   40 ms.

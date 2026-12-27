@@ -250,6 +250,90 @@ by = "claude"
 date = "2026-12-27"
 why = "dB, at most: so that no two bows are alike"
 
+[fixed.led_strays]
+value = [1.6]
+by = "claude"
+date = "2026-12-27"
+why = "dB, slowly and a few times a second each: less than `uneven`, as in a run the bow has a shape of its own; Lars found the bow uninspired beside the cellist's, and shapes drawn at random wrong for the tune (2026-12-27)"
+
+[fixed.phrase]
+value = [6.0, 0.3]
+by = "claude"
+date = "2026-12-27"
+why = "seconds, and how much twice or half of that counts against a phrase: of 3.5, 5 and 7 s, 5 and 7 with this followed the loudness of the cellist's notes best, on six parts of URMP, though weakly"
+
+[fixed.ends]
+value = [0.25, 0.5, 0.25]
+by = "claude"
+date = "2026-12-27"
+why = "leaps, long notes, rests: the weights of the Local Boundary Detection Model (Cambouropoulos 2001), as given by Pearce, Müllensiefen and Wiggins (ISMIR 2008), which finds 60 % of the phrases that people mark"
+
+[fixed.arcs]
+value = [7.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB: a phrase grows and falls as a parabola (Todd 1992); the cellist's notes are strongest from 60 to 80 % of a phrase, and a phrase's last lies some 2 to 3 dB below its mean; `wanders`"
+
+[fixed.climax]
+value = [0.7, 0.35, 0.9]
+by = "claude"
+date = "2026-12-27"
+why = "share of the phrase, about, at the earliest and the latest: as above; the highest note there, by common practice"
+
+[fixed.higher]
+value = [0.25]
+by = "claude"
+date = "2026-12-27"
+why = "dB a semitone: 3 dB an octave, the rule High Loud of the KTH rules (Friberg 1991)"
+
+[fixed.grows]
+value = [7.0, 4.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB, before the climax and after it: `grows`; Lars found the bow uninspired beside the cellist's, and shapes drawn at random wrong for the tune (2026-12-27)"
+
+[fixed.rounds]
+value = [1.2, 0.7, 2.0]
+by = "claude"
+date = "2026-12-27"
+why = "seconds, share and dB: the cellist's long notes are strongest before their end"
+
+[fixed.fades]
+value = [5.0, 2.5, 10.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB in the first second, for each more, and at most: the last note of the cellist's phrases does not grow as the others do; Lars heard a swell on one, at 9 s of Jerusalem, as wrong (2026-12-27)"
+
+[fixed.detached]
+value = [1.0, 0.03, 0.5, 3.0]
+by = "claude"
+date = "2026-12-27"
+why = "seconds: a bow so short before so long a rest, or so short before its own pitch; and bows around it either way: the cellist fades notes in detached passages and not in singing ones, however short"
+
+[fixed.detached_fades]
+value = [0.09, 11.0]
+by = "claude"
+date = "2026-12-27"
+why = "seconds and dB: `fullest` and `fades`; Lars asked for them and found them good (2026-12-27)"
+
+[fixed.has_time]
+value = [0.4]
+by = "claude"
+date = "2026-12-27"
+why = "seconds: a shorter bow changes less"
+
+[fixed.bow_own]
+value = [0.6]
+by = "claude"
+date = "2026-12-27"
+why = "dB, at most: so that no two bows are alike; no more, as Lars found the bow uninspired beside the cellist's, and shapes drawn at random wrong for the tune (2026-12-27)"
+
+[fixed.together]
+value = [-1.0, 3.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB: a run is about as loud as before, and no bow much louder than a note alone"
+
 [fixed.pressed]
 value = [1.3]
 by = "claude"
@@ -413,6 +497,24 @@ value = 0.6
 by = "claude"
 date = "2026-12-27"
 why = "dB; notes differ by as much"
+
+[tolerance.grows]
+value = 2.5
+by = "claude"
+date = "2026-12-27"
+why = "dB; half of the notes differ by more"
+
+[tolerance.fades]
+value = 4.0
+by = "claude"
+date = "2026-12-27"
+why = "dB; the same"
+
+[tolerance.fullest]
+value = 60.0
+by = "claude"
+date = "2026-12-27"
+why = "ms; the same"
 
 [tolerance.turns]
 value = 3.0

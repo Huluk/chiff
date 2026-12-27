@@ -2,7 +2,7 @@
 // Values: refit 2026-12-27.
 // Data: University of Iowa Musical Instrument Samples, cello, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions (free to use without restrictions, https://theremin.music.uiowa.edu/MIS.html).
 // Data: URMP, the University of Rochester Multi-Modal Music Performance Dataset, Bochen Li, Xinzhao Liu, Karthik Dinesh, Zhiyao Duan, Gaurav Sharma (2019), CC0 (CC0, https://zenodo.org/records/5034983).
-// Inputs: tuning/cello/inputs.toml sha256 353ee640655f8ff0271cb6e2eca9dbc184b182916d0d9fab9f0b8c607a56d61d; chiff e1bd353, revision(Cello) 2.
+// Inputs: tuning/cello/inputs.toml sha256 ec9e35b1c5cebdbb64e4f08c89d5f252f20cef304c4da891f4676a12aea81af8; chiff a591b55, revision(Cello) 3.
 
 /// A resonance of the wood: its Hz, its quality, and what it answers in phase
 /// with the string and a quarter of a period off.

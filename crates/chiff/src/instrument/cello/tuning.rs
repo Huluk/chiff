@@ -1,6 +1,7 @@
 //! What the cello's recipe (`tuning/cello`) sees of the constants here.
 
 use super::bow::*;
+use super::phrase::*;
 use super::recorded;
 use super::strings::VOICES;
 use super::wood::{FINE, FINE_LEVEL, FINE_RINGS, FINES};
@@ -68,6 +69,23 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("eased", pair(EASED)),
         ("eased_dulls", vec![EASED_DULLS]),
         ("own_level", vec![OWN_LEVEL]),
+        ("led_strays", vec![LED_STRAYS]),
+        ("phrase", pair(PHRASE)),
+        ("ends", three(ENDS)),
+        ("arcs", vec![ARCS]),
+        ("climax", three(CLIMAX)),
+        ("higher", vec![HIGHER]),
+        ("grows", pair(GROWS)),
+        ("rounds", three(ROUNDS)),
+        ("fades", three(FADES)),
+        (
+            "detached",
+            vec![DETACHED.0, DETACHED.1, REPEATED, AROUND as f64],
+        ),
+        ("detached_fades", pair(DETACHED_FADES)),
+        ("has_time", vec![HAS_TIME]),
+        ("bow_own", vec![BOW_OWN]),
+        ("together", pair(TOGETHER)),
         ("pressed", vec![PRESSED]),
         (
             "attack_ms",

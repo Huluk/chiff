@@ -25,6 +25,18 @@ A vibrato outside 0 to 1 is [`InvalidVibrato`](../errors.md#errors-of-a-sound).
 - A tongued onset is a bow that catches the string sooner.
 - In a rest of up to 300 ms the bow stays on the string: a dip, no silence.
 
+## Phrasing
+
+A run of more than one bow is phrased by its notes alone; there is no option to it.
+
+- A phrase of about 6 s ends where a long note, a leap or a rest sets it apart. It grows
+  to its highest note in its later part, then falls.
+- Each note grows into the next. The last of a phrase starts soft and fades.
+- Notes parted by rests, and short ones that repeat their pitch, fade each by itself.
+
+So the notes of a run are not all equally loud: most lie below
+[note loudness](../concepts.md#loudness), some up to 3 dB above.
+
 ## Vibrato
 
 At 1 it swings around 15 cents each way on the lowest notes and 22 from A4 up, at around
