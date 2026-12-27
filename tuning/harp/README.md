@@ -1,14 +1,15 @@
 # tune-harp
 
-The harp's recipe: every string of both harps as it was recorded, and how fast
-strings fall that a hand stops.
+The harp's recipe: every string of both harps, how much plucks of one string
+differ, and how fast strings fall that a hand stops.
 
 Level: **fitted by this recipe.** `emit --refit` writes
 `crates/chiff/src/instrument/harp/strings.rs` from the recordings and
 [`inputs.toml`](inputs.toml), and `check` compares the two again. By hand or by
 ear, each with who, when and why in `inputs.toml`:
 
-- how weak a fundamental may be (`[limits]`);
+- how weak a fundamental may be, and how far a string is drawn to its neighbours
+  (`[limits]`);
 - how long a string takes to slip off the fingertip, `SLIPS`, and how loud the
   board rings, `BOARD_DB`, both in `crates/chiff/src/synth/plucked.rs`
   (`[fixed]`).
@@ -20,11 +21,13 @@ ear, each with who, when and why in `inputs.toml`:
 
 | corpus | what | licence |
 |---|---|---|
-| `vcsl-folk-harp` | 29 keys, C2 to G♯6 in whole tones, 2 strengths | CC0 |
+| `etherealwinds-harp` | a folk harp: 58 keys, C2 to A6, 2 strengths, 2 takes of each | CC BY 4.0 |
 | `vcsl-concert-harp` | 45 notes on 23 keys, E1 to F7, up to 3 strengths | CC0 |
 | `harpset` | 35 recordings of 13 pieces, with scores; only stopped strings | CC BY 4.0 |
 
 The files of the first two are named an octave below what they sound: `C1` is C2.
+The folk harp of the Versilian Community Sample Library (CC0), used before, is
+the first take of every other key of it.
 
 ## Stages
 
@@ -59,12 +62,42 @@ of the plucked string or the board in chiff, `emit --refit` anew.
 - the sizes and phases of all swings are fitted at once to the first 0.6 s, by
   least squares.
 
-`src/lib.rs` makes strings of them. Of each key the medium note is taken, else the
-softer, else the stronger one. Swings 60 dB below the loudest are left out. The
+`src/strings.rs` and `src/lib.rs` make strings of them. Of each key the medium
+notes are taken, else the softer, else the stronger ones:
+
+- a string is its first take, its partials' levels (60 ms after the onset) and
+  losses moved to the mean of all takes;
+- then each is moved half way to the mean of the strings less than 6 semitones off,
+  the nearest counting most, by at most 15 dB. Recorded, a string differs from the
+  next by about 8 dB in a partial, and two plucks of one by 4.5 to 5; drawn half
+  way, neighbours differ by about 4.6.
+
+Swings 60 dB below the loudest are left out. The
 fundamental is raised to the limit. Quick swings (gone by half within some 50 ms) are
-turned down until the note's peak lets it be as loud as others. Then the string is
+turned down until the note's peak lets it be as loud as others, with 1.2 dB to spare
+for plucks that peak higher; where 50 steps are not enough, all but the
+fundamental's stronger swing. Then the string is
 tuned until chiff's pitch detector hears chiff's note at its pitch, and set to one
 loudness.
+
+## Plucks
+
+`VARIES` and `FADES` say how much one pluck of a string differs from another, from
+the two takes of each key and strength of the folk harp, 116 pairs. Of each partial
+that both have above -45 dB, the differences in level and in the logarithm of the
+loss are taken, and their quartiles read as those of a normal distribution, so that
+partials taken apart wrongly hardly count:
+
+| partial | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | above |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dB | 0.4 | 2.3 | 2.8 | 3.4 | 4.1 | 4.1 | 4.1 | 4.6 | 3.7 | 3.4 | 3.2 | 5.3 | 5.3 |
+
+Losses differ by 19 %. The partials vary nearly independently (correlations mostly
+0.1 to 0.3), so chiff draws each by itself, two standard deviations off at most.
+`chiff-tune verify harp` with 16 seeds, 1728 notes: 7 were 3 to 4.6 cents off, one
+0.1 LU too quiet and the fundamentals of two weaker than wanted; in 1 %, all below
+E3, the pitch detector took more than 2 % of the frames for another pitch. The concert harp has one take of each
+note and is given the same.
 
 ## Slip
 
@@ -74,18 +107,18 @@ onset, as the RMS difference in dB, the median over the keys of a range:
 
 | harp | keys from | 3 ms | 6 ms | 10 ms | 12 ms | 15 ms | 25 ms |
 |---|---|---|---|---|---|---|---|
-| concert | 28 | 8.4 | 7.9 | 8.2 | 7.9 | 7.7 | 7.8 |
-| concert | 45 | 4.5 | 3.2 | 3.3 | 3.4 | 3.4 | 3.6 |
-| concert | 53 | 4.4 | 4.4 | 3.4 | 3.5 | 4.3 | 6.6 |
-| concert | 59 | 6.0 | 4.9 | 5.5 | 5.9 | 7.0 | 8.0 |
-| concert | 65 | 4.6 | 6.2 | 8.3 | 8.8 | 9.2 | 11.0 |
-| concert | 71 | 16.4 | 17.0 | 17.2 | 17.2 | 17.3 | 17.7 |
-| folk | 28 | 4.4 | 4.3 | 5.0 | 5.1 | 5.1 | 5.4 |
-| folk | 45 | 5.3 | 3.6 | 3.7 | 4.0 | 4.3 | 5.5 |
-| folk | 53 | 5.1 | 4.6 | 4.3 | 4.7 | 5.2 | 6.9 |
-| folk | 59 | 4.3 | 2.9 | 3.2 | 3.2 | 3.7 | 5.5 |
-| folk | 65 | 4.5 | 6.6 | 8.8 | 9.1 | 9.3 | 9.9 |
-| folk | 71 | 9.0 | 9.5 | 10.7 | 10.9 | 10.9 | 11.0 |
+| concert | 28 | 8.5 | 7.9 | 8.0 | 7.9 | 7.8 | 7.8 |
+| concert | 45 | 4.1 | 2.6 | 2.7 | 2.5 | 2.4 | 2.5 |
+| concert | 53 | 4.5 | 4.5 | 3.5 | 3.5 | 4.3 | 6.5 |
+| concert | 59 | 6.0 | 4.8 | 5.3 | 5.8 | 6.9 | 7.9 |
+| concert | 65 | 4.6 | 6.1 | 8.2 | 8.7 | 9.2 | 11.0 |
+| concert | 71 | 16.5 | 17.0 | 17.1 | 17.2 | 17.4 | 17.7 |
+| folk | 28 | 5.8 | 5.3 | 5.7 | 5.9 | 5.9 | 5.8 |
+| folk | 45 | 5.7 | 4.6 | 4.6 | 4.9 | 4.8 | 4.5 |
+| folk | 53 | 6.7 | 6.1 | 6.1 | 6.5 | 7.1 | 9.1 |
+| folk | 59 | 5.1 | 4.5 | 4.0 | 4.5 | 5.5 | 6.8 |
+| folk | 65 | 4.0 | 5.9 | 7.8 | 8.8 | 9.5 | 9.8 |
+| folk | 71 | 9.0 | 9.9 | 12.0 | 12.5 | 13.1 | 13.3 |
 
 From C5 up the recordings start with a low thump that chiff lacks.
 
@@ -119,8 +152,8 @@ instead of 50 for the 13 dB there are 1067, half within 52 ms, in two groups, ar
 
 ## Where chiff differs
 
-- One recorded pluck for each string, whatever the accent: chiff has no emphasis on
+- One string for each key, whatever the accent: chiff has no emphasis on
   the harp, though the strengths recorded would allow one.
-- Keys between the recorded ones play the nearest string at their pitch.
+- Keys between the concert harp's recorded ones play the nearest string at their pitch.
 - The board is the piano's, not a harp's.
 - The noise of finger and string is missing.
