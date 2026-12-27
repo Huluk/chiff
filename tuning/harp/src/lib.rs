@@ -46,8 +46,9 @@ const SOFTEST: f64 = 60.0;
 const EACH: f64 = -3.0;
 
 /// The highest peak in dB against its loudness of a note that chiff sets to
-/// -16 LUFS and a peak of 0.89, and a little to spare.
-const MOST_PEAK: f64 = 14.8;
+/// -16 LUFS and a peak of 0.89, and 1.2 dB to spare: a pluck may peak that much
+/// higher than its string on the whole.
+const MOST_PEAK: f64 = 13.8;
 
 /// Swings that lose more per s are quick: half of their size is gone within
 /// some 50 ms.
@@ -193,10 +194,11 @@ fn tuned(key: u8, swings: &mut [Swing]) {
     }
 }
 
-/// `swings` of the string on `key` as chiff takes them: tuned, the softest left out, the
-/// fundamental at least `fundamental` dB against all of the note, the quick ones
-/// turned down as far as their peak would keep the note quieter than others, and
-/// all together as loud as the other strings.
+/// `swings` of the string on `key` as chiff takes them: tuned, the softest left
+/// out, the fundamental at least `fundamental` dB against all of the note, the
+/// quick ones, and if need be all but the fundamental's stronger swing, turned
+/// down as far as their peak would keep the note quieter than others, and all
+/// together as loud as the other strings.
 fn levelled(key: u8, swings: &[Swing], fundamental: f64) -> Vec<Swing> {
     let most = swings.iter().map(|s| s.size).fold(0.0, f64::max);
     let least = most * 10f64.powf(-SOFTEST / 20.0);
@@ -209,12 +211,19 @@ fn levelled(key: u8, swings: &[Swing], fundamental: f64) -> Vec<Swing> {
     }
     let own = swings.iter().map(|s| s.size * s.size).sum::<f64>().sqrt();
     swings.iter_mut().for_each(|s| s.size /= own);
-    for _ in 0..100 {
+    for round in 0..100 {
         if heard(key, &swings).1 <= 0.0 {
             break;
         }
-        let quick = swings.iter_mut().filter(|s| s.loss > QUICK);
-        quick.for_each(|s| s.size *= 0.97);
+        // Where 13 dB less of the quick ones is not enough, all but the
+        // fundamental's stronger swing: high strings fall quickly altogether,
+        // and quicker where the fundamental's two soon cancel.
+        let all = round >= 50;
+        let first = swings.iter().filter(|s| s.partial == 1);
+        let most = first.map(|s| s.size).fold(0.0, f64::max);
+        let down = swings.iter_mut();
+        let down = down.filter(|s| s.loss > QUICK || all && (s.partial > 1 || s.size < most));
+        down.for_each(|s| s.size *= 0.97);
     }
     tuned(key, &mut swings);
     let gain = 10f64.powf((EACH - heard(key, &swings).0) / 20.0);
@@ -581,15 +590,15 @@ mod tests {
         let recorded = [
             swing(1, 1.0, 1.0, 0.003),
             swing(2, 2.02, 2.0, 0.1),
-            swing(3, 3.03, 50.0, 2.0),
+            swing(3, 3.03, 50.0, 0.5),
             swing(4, 4.04, 2.0, 1e-5),
         ];
         let string = levelled(60, &recorded, -12.0);
         assert_eq!(string.len(), 3);
         let powers = (1..=3).map(|n| 10f64.powf(level(&string, n, AT[0]) / 10.0));
         let below = level(&string, 1, AT[0]) - db(powers.sum());
-        // The quick one was turned down after.
-        assert!((-12.5..-5.0).contains(&below), "{below}");
+        // The others were turned down after.
+        assert!((-12.5..0.0).contains(&below), "{below}");
         assert!(string[2].size / string[1].size < 10.0);
         let (loudness, over) = heard(60, &string);
         assert!((loudness - EACH).abs() < 0.1, "{loudness}");

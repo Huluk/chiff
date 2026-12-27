@@ -90,14 +90,20 @@ sounds with ids and mixed block by block on demand.
 - **MIDI played live**: [files](../crates/chiff-midi/README.md) are read. The
   start of a note is the same however long it is held, but for the voice, so
   a player could sound the first 0.6 s of each key from ahead and render on
-  while it is held; measured on three keys of each instrument.
+  while it is held; measured on three keys of each instrument. Ornaments then:
+  those that begin with the note played, such as a short shake or a second voice,
+  can be chosen as the key goes down. A chord rolled ahead of the beat would have
+  to start on the key, and a closing shake needs the end of the phrase, which
+  nobody knows yet: the player asks for it, by a pedal or a key set aside, and
+  chiff picks one that fits. As an instrument in an app or as a plugin.
 - **A SoundFont**, for other users of chiff; not planned soon. An export, not a
   port: a tool renders the notes of the piano, the harp, the guitar and the
   harpsichord, which die away by themselves, into an SF2 file, about 40 MB for
   a mono piano at every third key and 15 s a note (an estimate). The flute, the
   clarinet and the organ would need loops, set by ear; the organ a file of its
   own under CC BY-SA. A font leaves out what the planner does, slurs and the
-  variation of each note, and recorded fonts are the more real note by note, so
+  variation of each note, and ornaments would be fixed in speed and interval, one
+  sample for each; and recorded fonts are the more real note by note, so
   it would mostly be a way to try chiff; a demo page that plays a MIDI file
   shows more.
 - **Each part apart, in one time and under one peak limit**: a mixer giving

@@ -128,6 +128,11 @@ const ROOM_TAKES: f64 = 6.0;
 /// such note in forty 3 to 5 cents off.
 const WANDERS: f64 = 2.0;
 
+/// How much further off a harp's note may be, in cents: a partial's two swings
+/// lie some cents apart, and which partials sound strongest differs by pluck.
+/// Of 1728 notes with 16 seeds, 7 were 3 to 4.6 cents off.
+const PLUCKED_ANEW: f64 = 2.0;
+
 /// C2 to F6, where Tontreffer checks its instruments.
 const CHECKED: RangeInclusive<u8> = 36..=89;
 
@@ -210,7 +215,8 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
             .map(|(name, kind)| {
                 let harp = Harp::default().kind(kind);
                 Group {
-                    // Each string as it was recorded, unlike the next.
+                    // Each string close to a recorded one, unlike the next.
+                    scatter: PLUCKED_ANEW,
                     neighbours: Neighbours::Apart,
                     ..played(name, Instrument::Harp(harp), CHECKED, step)
                 }

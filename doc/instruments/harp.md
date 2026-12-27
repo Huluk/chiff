@@ -39,8 +39,9 @@ Four things are not as recorded:
 - all strings are equally loud;
 - a fundamental lies at most 12 dB below its note 60 ms after the pluck, so
   that low notes are heard at their pitch;
-- partials that are gone within some 50 ms are turned down where their peak
-  would keep the note quieter than others.
+- partials that are gone within some 50 ms, and on a few strings all but the
+  fundamental, are turned down where their peak would keep the note quieter than
+  others.
 
 A string slips off the fingertip within 12 ms at C3 and below, 6 ms at D4 and
 3 ms from A♯4 up.
