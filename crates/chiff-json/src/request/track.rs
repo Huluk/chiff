@@ -278,6 +278,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         RightHandJson::AsWritten => track,
         RightHandJson::Improvised(json) => json.play_with(track).map_err(ReadError::Hand)?,
     };
+    let chords = left_hand.as_ref().map(|hand| hand.harmony().clone());
     let track = match left_hand {
         None => track,
         Some(hand) => hand.play_under(track).map_err(ReadError::Hand)?,
@@ -286,7 +287,7 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         ExpressionJson::AsWritten => track,
         ExpressionJson::Improvised(strength) => improvise::expression(track, strength),
     };
-    let mut track = json.ornaments.play_on(track);
+    let mut track = json.ornaments.play_on(track, chords);
     if alone {
         let is_lower = |event: &Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
         track.events.retain(is_lower);

@@ -3,12 +3,15 @@
 //! Where trills and mordents go is fitted to the signs in scores typeset by
 //! the volunteers of the Mutopia Project (see `CREDITS.md`). How often Irish
 //! players cut, strike and roll follows published counts of flute recordings
-//! (`doc/planner.md`); where they do is by judgement.
+//! (`doc/planner.md`); where they do is by judgement. A harpist's are in
+//! `harp.rs`.
 
 use std::collections::BTreeSet;
 
 use crate::arrange::bars::Bars;
+use crate::arrange::harmony::Harmony;
 use crate::arrange::style::OrnamentStyle;
+use crate::arrange::{guess_key, harmonize, harp};
 use crate::improvise::melody::lead_line;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
@@ -23,6 +26,7 @@ pub(super) fn chosen(
     bars: &Bars,
     style: OrnamentStyle,
     amount: f64,
+    harmony: Option<&Harmony>,
 ) -> Option<Vec<(usize, Ornament)>> {
     let led = lead_line(track)?;
     let mut melody: Line = Vec::new();
@@ -35,11 +39,26 @@ pub(super) fn chosen(
     }
     melody.sort_by_key(|(_, note)| note.start);
     melody.dedup_by_key(|(_, note)| note.start);
-    let options = |place: &Place, note: &TrackNote| match style {
-        OrnamentStyle::Classical => classical(place, amount),
-        OrnamentStyle::Folk => folk(place, note.length, amount),
+    let mut chosen = match style {
+        OrnamentStyle::Classical => {
+            along(&melody, track, bars, |place, _| classical(place, amount))
+        }
+        OrnamentStyle::Folk => along(&melody, track, bars, |place, note| {
+            folk(place, note.length, amount)
+        }),
+        OrnamentStyle::Harp => {
+            let found;
+            let harmony = match harmony {
+                Some(harmony) => harmony,
+                None => {
+                    let key = guess_key(track, bars).ok()?;
+                    found = harmonize(track, bars, key).ok()?;
+                    &found
+                }
+            };
+            harp::along(&melody, track, bars, amount, harmony)
+        }
     };
-    let mut chosen = along(&melody, track, bars, options);
     if style == OrnamentStyle::Classical {
         let bass = lower_line(track, &led);
         let options = |place: &Place, _: &TrackNote| classical(place, LOWER * amount);
@@ -54,12 +73,12 @@ pub(super) fn chosen(
 }
 
 /// Notes one after another, each with its place in [`Track::events`].
-type Line<'a> = Vec<(usize, &'a TrackNote)>;
+pub(super) type Line<'a> = Vec<(usize, &'a TrackNote)>;
 
 /// A note and the ornament chosen for it.
-struct Ornamented<'a> {
-    note: &'a TrackNote,
-    ornament: Ornament,
+pub(super) struct Ornamented<'a> {
+    pub(super) note: &'a TrackNote,
+    pub(super) ornament: Ornament,
 }
 
 /// Ornaments for `line`, drawn from the `options` of each place, never two in
@@ -149,15 +168,17 @@ fn overlap(one: &TrackNote, other: &TrackNote) -> bool {
 }
 
 /// Where a note stands in its melody: each an index into [`Odds`]' tables.
-struct Place {
+pub(super) struct Place {
     length: usize,
-    beat: usize,
+    pub(super) beat: usize,
     from: usize,
     to: usize,
+    /// How long a beat lasts there, in µs.
+    pub(super) beat_lasts: f64,
 }
 
 /// On what a note starts.
-const BAR: usize = 0;
+pub(super) const BAR: usize = 0;
 const BEAT: usize = 1;
 const HALF: usize = 2;
 const FINE: usize = 3;
@@ -188,7 +209,7 @@ const EARLY: Micros = Micros(50_000);
 const PARTED: f64 = 0.25;
 
 /// The place of `note` in `bars`, if it starts in them.
-fn place(
+pub(super) fn place(
     bars: &Bars,
     before: Option<&TrackNote>,
     note: &TrackNote,
@@ -233,6 +254,7 @@ fn place(
         },
         from: before.map_or(REST, |before| moves(before, note)),
         to: next.map_or(REST, |next| moves(note, next)),
+        beat_lasts: beat,
     })
 }
 
@@ -426,7 +448,7 @@ mod tests {
         let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
         let instrument = Instrument::Harpsichord(Harpsichord::default());
         assert_eq!(OrnamentStyle::usual(&instrument), OrnamentStyle::Classical);
-        assert_eq!(OrnamentStyle::usual(&harp()), OrnamentStyle::Folk);
+        assert_eq!(OrnamentStyle::usual(&harp()), OrnamentStyle::Harp);
         let (mut dotted, mut all) = (0, 0);
         for seed in 0..50 {
             let track = melody(instrument.clone(), 250_000, &tune).seed(seed);
@@ -439,7 +461,8 @@ mod tests {
         }
         assert!(dotted > 100 && 2 * dotted > all, "{dotted} of {all}");
     }
-    /// What it plays, the planner takes, on every instrument and in both
+
+    /// What it plays, the planner takes, on every instrument and in all
     /// styles, over a left hand, with an expression and a rubato.
     #[test]
     fn is_planned_on_every_instrument() {
@@ -466,7 +489,11 @@ mod tests {
                     track.events.push(Event::Note(low.hand(Hand::Lower)));
                 }
                 let timing = rubato(&track, 0.5);
-                for style in [OrnamentStyle::Classical, OrnamentStyle::Folk] {
+                for style in [
+                    OrnamentStyle::Classical,
+                    OrnamentStyle::Folk,
+                    OrnamentStyle::Harp,
+                ] {
                     let chosen = ornaments(&track, &bars, style, 1.0);
                     assert!(!chosen.is_empty() && chosen.iter().all(|&(at, _)| at < 46));
                     let played = play_ornaments(expression(track.clone(), 0.5), &chosen, None);

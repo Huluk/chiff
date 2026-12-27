@@ -60,14 +60,18 @@ pub enum OrnamentStyle {
     /// Cuts, strikes and rolls, as in Irish music: cuts most on beats and
     /// between notes of one pitch, rolls on notes of a beat or more.
     Folk,
+    /// Shakes where a phrase closes, second voices, chords at its start and
+    /// end, now and then a note struck up to or leaned on, after the advice of
+    /// the harpist Andrew Lawrence-King. An amount of 0.33 is recommended.
+    Harp,
 }
 
 impl OrnamentStyle {
-    /// The style that suits `instrument`: folk on the folk harp, else
+    /// The style that suits `instrument`: a harpist's on both harps, else
     /// classical.
     pub fn usual(instrument: &Instrument) -> OrnamentStyle {
-        match instrument {
-            Instrument::Harp(harp) if harp.kind == HarpKind::Folk => OrnamentStyle::Folk,
+        match instrument.kind() {
+            InstrumentKind::Harp => OrnamentStyle::Harp,
             _ => OrnamentStyle::Classical,
         }
     }

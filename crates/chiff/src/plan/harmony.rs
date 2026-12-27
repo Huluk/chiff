@@ -264,7 +264,7 @@ fn articulation(instrument: &Instrument) -> Option<&'static Articulation> {
 
 /// Whether notes of `kind` sound several at once (Tontreffer's
 /// `Instrument.polyphonic`).
-fn polyphonic(kind: InstrumentKind) -> bool {
+pub(crate) fn polyphonic(kind: InstrumentKind) -> bool {
     matches!(
         kind,
         InstrumentKind::Piano

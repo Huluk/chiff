@@ -1,13 +1,17 @@
 //! Ornaments: the notes a player adds to one of a melody or of a left hand.
 //!
 //! How short those of Irish music are follows published measurements of flute
-//! recordings (`doc/planner.md`).
+//! recordings (`doc/planner.md`). The shakes, striking up, leaning and the
+//! mordent of the harp follow the advice of the harpist Andrew Lawrence-King
+//! (`CREDITS.md`).
 
 use crate::instrument::InstrumentKind;
 use crate::plan::accent;
-use crate::plan::harmony::CHORD_SPREAD;
+use crate::plan::harmony::{CHORD_SPREAD, level_under_lead, polyphonic};
 use crate::plan::rules::{as_timed, key_of};
 use crate::plan::track::{Event, Lead, Pitch, Style, Track, TrackNote};
+use crate::signal::amplitude_db;
+use crate::sound::Join;
 use crate::time::Micros;
 
 /// Notes played in the place of one ([`play_ornaments`]), of the note
@@ -20,7 +24,8 @@ pub enum Ornament {
     /// the note's length, then the note held. On a short note the note, the
     /// one above and the note.
     Trill,
-    /// The note, the one below and the note.
+    /// The note, the one below and the note; on the harp from loud to soft and
+    /// from slow to fast.
     Mordent,
     /// The one above, the note, the one below and the note.
     Turn,
@@ -34,6 +39,26 @@ pub enum Ornament {
     /// On a shorter note it starts with the cut, on a very short one it is a
     /// cut alone.
     Roll,
+    /// The note, the one above, the note, the one above and the note, held:
+    /// from loud to soft and from slow to fast, slower on a longer note.
+    Shake,
+    /// As a shake, once up and back.
+    ShortShake,
+    /// The one below, the note, the one below and the note, as a shake.
+    StrikeUp,
+    /// The one above for up to a quarter of the note's length, then the note,
+    /// softer.
+    LeanAbove,
+    /// As from above, from the one below.
+    LeanBelow,
+    /// With the note, a softer one so many semitones below it. Several at once
+    /// play on an instrument that can, else the note is left as it is.
+    SecondVoice(u8),
+    /// Up to three softer notes, each so many semitones below the note, 0 for
+    /// none, plucked one after another from the lowest up, then the note.
+    RolledChord([u8; 3]),
+    /// The note, then such softer notes from the highest down.
+    FallingChord([u8; 3]),
 }
 
 /// How long the short note of a cut or a strike is, and one of a trill, a
@@ -52,6 +77,23 @@ const APART: i64 = 5_000;
 /// The most times a trill goes up and back.
 const MOST_SHAKES: i64 = 6;
 
+/// How far apart the notes of a rolled and of a falling chord start.
+const ROLLED: Micros = Micros(22_000);
+const FALLING: Micros = Micros(45_000);
+
+/// How much softer those of a second voice and of a rolled chord are than the
+/// note, and those of a falling chord, one after another, in dB.
+const UNDER_DB: f64 = -5.0;
+const FALLING_DB: [f64; 3] = [-4.0, -4.5, -5.0];
+
+/// The length of a note whose shakes have the times given; the others' are as
+/// much longer or shorter as they are, within bounds.
+const SHAKEN: f64 = 900_000.0;
+const SLOWER: (f64, f64) = (0.8, 1.5);
+
+/// How long one leans at most.
+const LEAN: Micros = Micros(220_000);
+
 /// How much softer the notes added are than the note, in dB, but for the
 /// first of a trill and of a turn. A guess; on the harp they are as loud, as
 /// harpists play them.
@@ -64,10 +106,12 @@ const ADDED_DB: f64 = -3.0;
 ///
 /// The notes of an ornament fill the time of the note, starting with it.
 /// They have its hand, phone and emphasis, and its gain, 3 dB less for those
-/// added but on the harp. The last of them stays in the note's place in the events, the
+/// added but on the harp, and falling from the first on in a shake and those
+/// like it. The last of them stays in the note's place in the events, the
 /// others follow after all events. On the harp those added
 /// are longer, up to 100 ms where the note leaves room. A given lead ([`Lead::Given`]) with the
-/// note leads over all of them.
+/// note leads over all of them. With a second voice or a chord a
+/// [`Style::Melody`] becomes a [`Style::Harmony`] of [`Lead::Equal`].
 ///
 /// The notes above and below are the next of `scale`, which says of each pitch
 /// class, from C to B, whether it belongs to the key; without one, or with
@@ -77,8 +121,8 @@ const ADDED_DB: f64 = -3.0;
 ///
 /// Left as it is: an event that is not a note, a place there is none at, a
 /// note too short (under 135 ms for a cut, a strike and a roll, 210 ms for a
-/// trill and a mordent, 350 ms for a turn; longer on a voice and in a slow
-/// harmony) or with a start before 0, and a track of another style than a
+/// trill and a mordent, 350 ms for a turn, 400 ms for a shake; `doc/planner.md`
+/// has the others; longer on a voice and in a slow harmony) or with a start before 0, and a track of another style than a
 /// melody or a harmony. Of two ornaments on one event, the first is played.
 pub fn play_ornaments(
     track: Track,
@@ -86,7 +130,8 @@ pub fn play_ornaments(
     scale: Option<[bool; 12]>,
 ) -> Track {
     let mut track = track;
-    let Some(speed) = Speed::of(&track) else {
+    let together = ornaments.iter().any(|(_, ornament)| ornament.is_chord());
+    let Some(speed) = Speed::of(&track, together) else {
         return track;
     };
     let neighbours = match scale {
@@ -94,16 +139,20 @@ pub fn play_ornaments(
         _ => Neighbours::Heard(heard(&track)),
     };
     let by_time = accent::by_time(track.instrument.kind());
-    let added = match track.instrument.kind() {
-        InstrumentKind::Harp => 0.0,
-        _ => ADDED_DB,
-    };
     let mut done = vec![false; track.events.len()];
     for &(at, ornament) in ornaments {
         let Some(Event::Note(note)) = track.events.get(at) else {
             continue;
         };
         if done[at] || note.start.0 < 0 {
+            continue;
+        }
+        if ornament.is_chord() {
+            let note = note.clone();
+            if let Some(chord) = chord(&track, ornament, &note, speed) {
+                done[at] = true;
+                strike_together(&mut track, at, &note, chord);
+            }
             continue;
         }
         let Some(parts) = parts(ornament, note.length, speed) else {
@@ -130,11 +179,9 @@ pub fn play_ornaments(
                 length: part.length,
                 ..note.clone()
             };
-            if part.soft {
-                next.gain_db += added;
-            }
+            next.gain_db += part.db;
             if i > 0 {
-                next.join = crate::sound::Join::Auto;
+                next.join = Join::Auto;
                 // One note starts late on a downbeat, not each.
                 if by_time {
                     next.weight = note.weight.map(|weight| weight.min(0.9));
@@ -143,16 +190,9 @@ pub fn play_ornaments(
             start = Micros(start.0.saturating_add(part.length.0));
             played.push(next);
         }
-        if let Style::Harmony(Lead::Given(lead)) = &mut track.style {
-            let spread = as_timed(CHORD_SPREAD, track.tempo_factor).0;
-            let leads = lead.iter().any(|&(at, pitch)| {
-                key_of(pitch) == key_of(note.pitch) && (at.0 - note.start.0).abs() < spread
-            });
-            if leads {
-                lead.extend(played.iter().skip(1).map(|n| (n.start, n.pitch)));
-                lead.push((note.start, played[0].pitch));
-            }
-        }
+        let mut starts: Vec<_> = played.iter().map(|n| (n.start, n.pitch)).collect();
+        starts.rotate_left(1);
+        lead_on(&mut track, &note, &starts);
         if let Some(last) = played.pop() {
             track.events[at] = Event::Note(last);
         }
@@ -161,15 +201,135 @@ pub fn play_ornaments(
     track
 }
 
+/// Lets the notes at `starts`, played in the place of `note`, lead where it
+/// does by a given lead.
+fn lead_on(track: &mut Track, note: &TrackNote, starts: &[(Micros, Pitch)]) {
+    let Style::Harmony(Lead::Given(lead)) = &mut track.style else {
+        return;
+    };
+    let spread = as_timed(CHORD_SPREAD, track.tempo_factor).0;
+    let leads = lead.iter().any(|&(at, pitch)| {
+        key_of(pitch) == key_of(note.pitch) && (at.0 - note.start.0).abs() < spread
+    });
+    if leads {
+        lead.extend(starts);
+    }
+}
+
+/// A note with others: how much later it starts, and how much later than it is
+/// written each of the others does, its key and its level against the note, in
+/// dB.
+struct Chord {
+    late: i64,
+    others: Vec<(i64, u8, f64)>,
+}
+
+/// The chord of `ornament` on `note` of `track`; none where the instrument
+/// plays one note at a time, the note is too short or a key too low.
+fn chord(track: &Track, ornament: Ornament, note: &TrackNote, speed: Speed) -> Option<Chord> {
+    if !polyphonic(track.instrument.kind()) {
+        return None;
+    }
+    let below = |semitones: u8| key_of(note.pitch).checked_sub(semitones);
+    // From the highest down.
+    let all = |mut semitones: [u8; 3]| {
+        semitones.sort_unstable();
+        let keys = semitones.into_iter().filter(|&s| s > 0).map(below);
+        keys.collect::<Option<Vec<u8>>>()
+            .filter(|keys| !keys.is_empty())
+    };
+    // The planner plays the notes under a lead softer by itself.
+    let under = |count: usize| match track.style {
+        Style::Harmony(Lead::Highest | Lead::Given(_)) => {
+            UNDER_DB - amplitude_db(level_under_lead(count + 1))
+        }
+        _ => UNDER_DB,
+    };
+    let chord = match ornament {
+        Ornament::SecondVoice(semitones) if semitones > 0 => Chord {
+            late: 0,
+            others: vec![(0, below(semitones)?, under(1))],
+        },
+        Ornament::RolledChord(semitones) => {
+            let mut keys = all(semitones)?;
+            keys.reverse();
+            let step = ROLLED.0.min(speed.spread);
+            let db = under(keys.len());
+            let others = (0..).zip(&keys).map(|(i, &key)| (i * step, key, db));
+            Chord {
+                late: keys.len() as i64 * step,
+                others: others.collect(),
+            }
+        }
+        Ornament::FallingChord(semitones) => {
+            // Each a note alone to the planner.
+            let step = FALLING.0.max(speed.grace);
+            let keys = (1..).zip(all(semitones)?).zip(FALLING_DB);
+            Chord {
+                late: 0,
+                others: keys.map(|((i, key), db)| (i * step, key, db)).collect(),
+            }
+        }
+        _ => return None,
+    };
+    let latest = chord.others.iter().map(|other| other.0).max()?;
+    leaves_a_third(latest.max(chord.late), note.length).then_some(chord)
+}
+
+/// Whether a note of `length` that starts `late` still lasts a third of it.
+fn leaves_a_third(late: i64, length: Micros) -> bool {
+    late <= length.0 - length.0 / 3
+}
+
+/// Plays `chord` on `note`, the event of `track` at the place `at`.
+fn strike_together(track: &mut Track, at: usize, note: &TrackNote, chord: Chord) {
+    if track.style == Style::Melody {
+        track.style = Style::Harmony(Lead::Equal);
+    }
+    let later = |by: i64| TrackNote {
+        start: Micros(note.start.0.saturating_add(by)),
+        length: Micros(note.length.0 - by),
+        ..note.clone()
+    };
+    let others = chord.others.into_iter().map(|(by, key, db)| TrackNote {
+        pitch: moved(note.pitch, key),
+        gain_db: note.gain_db + db,
+        join: Join::Auto,
+        ..later(by)
+    });
+    track.events.extend(others.map(Event::Note));
+    let played = later(chord.late);
+    if chord.late > 0 {
+        lead_on(track, note, &[(played.start, played.pitch)]);
+    }
+    track.events[at] = Event::Note(played);
+}
+
 /// Whether [`play_ornaments`] plays `ornament` on the event of `track` at the
 /// place `at` in [`Track::events`]: a note, in a style that takes ornaments,
 /// long enough for it.
 #[cfg(any(feature = "arrange", test))]
 pub(crate) fn fits_ornament(track: &Track, at: usize, ornament: Ornament) -> bool {
-    let (Some(speed), Some(Event::Note(note))) = (Speed::of(track), track.events.get(at)) else {
+    let speed = Speed::of(track, ornament.is_chord());
+    let (Some(speed), Some(Event::Note(note))) = (speed, track.events.get(at)) else {
         return false;
     };
-    note.start.0 >= 0 && parts(ornament, note.length, speed).is_some()
+    let fits = if ornament.is_chord() {
+        chord(track, ornament, note, speed).is_some()
+    } else {
+        parts(ornament, note.length, speed).is_some()
+    };
+    note.start.0 >= 0 && fits
+}
+
+impl Ornament {
+    /// Whether it adds notes that sound with the note.
+    fn is_chord(self) -> bool {
+        matches!(
+            self,
+            Ornament::SecondVoice(_) | Ornament::RolledChord(_) | Ornament::FallingChord(_)
+        )
+    }
 }
 
 /// How long the short notes are on a track.
@@ -180,20 +340,28 @@ struct Speed {
     shake: i64,
     /// At most, where it is more.
     most: i64,
+    /// How far apart the notes of a chord are at most.
+    spread: i64,
+    /// How much softer than the note those added are, in dB.
+    added: f64,
+    plucked: bool,
 }
 
 impl Speed {
-    /// Of a melody or a harmony whose tempo factor the planner takes.
-    fn of(track: &Track) -> Option<Speed> {
-        let least = match track.style {
-            Style::Melody => 0,
-            Style::Harmony(_) if track.tempo_factor.is_finite() && track.tempo_factor > 0.0 => {
-                as_timed(CHORD_SPREAD, track.tempo_factor)
-                    .0
-                    .saturating_add(APART)
+    /// Of a melody or a harmony whose tempo factor the planner takes, or one
+    /// that a melody becomes as notes sound `together`.
+    fn of(track: &Track, together: bool) -> Option<Speed> {
+        let spread = match track.style {
+            Style::Melody if !together => None,
+            Style::Melody | Style::Harmony(_)
+                if track.tempo_factor.is_finite() && track.tempo_factor > 0.0 =>
+            {
+                Some(as_timed(CHORD_SPREAD, track.tempo_factor).0)
             }
             _ => return None,
         };
+        let least = spread.map_or(0, |spread| spread.saturating_add(APART));
+        let plucked = track.instrument.kind() == InstrumentKind::Harp;
         let sung = match track.instrument.kind() {
             InstrumentKind::Voice => SUNG.0,
             _ => 0,
@@ -201,10 +369,10 @@ impl Speed {
         Some(Speed {
             grace: GRACE.0.max(least).max(sung),
             shake: SHAKE.0.max(least).max(sung),
-            most: match track.instrument.kind() {
-                InstrumentKind::Harp => PLUCKED.0,
-                _ => 0,
-            },
+            most: if plucked { PLUCKED.0 } else { 0 },
+            spread: spread.unwrap_or(CHORD_SPREAD.0),
+            added: if plucked { 0.0 } else { ADDED_DB },
+            plucked,
         })
     }
 }
@@ -217,18 +385,89 @@ enum Step {
 }
 
 /// A note of an ornament.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Part {
     step: Step,
     length: Micros,
-    /// Whether it is softer than the note.
-    soft: bool,
+    /// Its level against the note, in dB.
+    db: f64,
+}
+
+/// The notes of an ornament from loud to soft and from slow to fast, each with
+/// its time in ms on a note of [`SHAKEN`] and its level, and the level of the
+/// note then held. The first is on the beat, as loud as the note. Set by
+/// judgement and by ear.
+type Shaded = (&'static [(Step, f64, f64)], f64);
+
+const SHAKES: Shaded = (
+    &[
+        (Step::Note, 115.0, 0.0),
+        (Step::Above, 85.0, -2.0),
+        (Step::Note, 70.0, -3.0),
+        (Step::Above, 60.0, -4.5),
+    ],
+    -4.0,
+);
+const SHORT_SHAKE: Shaded = (&[(Step::Note, 90.0, 0.0), (Step::Above, 65.0, -2.5)], -3.0);
+const STRIKE_UP: Shaded = (
+    &[
+        (Step::Below, 95.0, 0.0),
+        (Step::Note, 75.0, -1.5),
+        (Step::Below, 60.0, -3.0),
+    ],
+    -2.0,
+);
+const MORDENT: Shaded = (&[(Step::Note, 90.0, 0.0), (Step::Below, 65.0, -2.5)], -3.0);
+
+/// The level of a note leaned on.
+const LEANED_DB: f64 = -2.0;
+
+/// The notes of a `shaded` ornament on a note `length` long.
+fn shaded((notes, held): Shaded, length: Micros, speed: Speed) -> Option<Vec<Part>> {
+    let slower = (length.0 as f64 / SHAKEN).clamp(SLOWER.0, SLOWER.1);
+    let mut parts: Vec<Part> = Vec::new();
+    for &(step, ms, db) in notes {
+        let length = Micros(((ms * 1000.0 * slower) as i64).max(speed.grace));
+        parts.push(Part { step, length, db });
+    }
+    hold(parts, length, held)
+}
+
+/// `parts`, then the note held at `db` for the rest of its `length`; none where
+/// that is less than a third.
+fn hold(mut parts: Vec<Part>, length: Micros, db: f64) -> Option<Vec<Part>> {
+    let before: i64 = parts.iter().map(|part| part.length.0).sum();
+    parts.push(Part {
+        step: Step::Note,
+        length: Micros(length.0 - before),
+        db,
+    });
+    leaves_a_third(before, length).then_some(parts)
 }
 
 /// The notes of `ornament` on a note `length` long; none where it is too
 /// short.
 fn parts(ornament: Ornament, length: Micros, speed: Speed) -> Option<Vec<Part>> {
     let lasts = length.0;
+    let lean = |step| {
+        let length = Micros(LEAN.0.min(lasts / 4));
+        (length.0 >= speed.grace).then(|| {
+            vec![Part {
+                step,
+                length,
+                db: 0.0,
+            }]
+        })
+    };
+    match ornament {
+        Ornament::Shake => return shaded(SHAKES, length, speed),
+        Ornament::ShortShake => return shaded(SHORT_SHAKE, length, speed),
+        Ornament::StrikeUp => return shaded(STRIKE_UP, length, speed),
+        Ornament::Mordent if speed.plucked => return shaded(MORDENT, length, speed),
+        Ornament::LeanAbove => return hold(lean(Step::Above)?, length, LEANED_DB),
+        Ornament::LeanBelow => return hold(lean(Step::Below)?, length, LEANED_DB),
+        _ => {}
+    }
     let long = |times: i64, unit: i64| lasts >= unit.saturating_mul(times);
     // As long as leaves the note its share, between the least and the most.
     let share = |least: i64, times: i64| least.max(speed.most.min(lasts / times));
@@ -243,7 +482,7 @@ fn parts(ornament: Ornament, length: Micros, speed: Speed) -> Option<Vec<Part>> 
     let part = |step, length, soft| Part {
         step,
         length: Micros(length),
-        soft,
+        db: if soft { speed.added } else { 0.0 },
     };
     let mut parts = match ornament {
         Ornament::Trill if long(5, shake) => {
@@ -501,6 +740,132 @@ mod tests {
             Ornament::Cut,
         ] {
             assert_eq!(on(2, ornament, 100), [(64, 0, 100)]);
+        }
+    }
+
+    /// From loud to soft and from slow to fast, slower on longer notes.
+    #[test]
+    fn shades_the_notes_of_a_shake() {
+        let on = |instrument, ornament, ms: i64| {
+            let track = melody(instrument, ms * 1000, &[(60, 1), (62, 1), (64, 1), (65, 1)]);
+            let played = play_ornaments(track, &[(2, ornament)]);
+            let mut notes: Vec<_> = played.events.iter().collect();
+            notes.sort_by_key(|event| match event {
+                Event::Note(note) => note.start,
+                _ => panic!(),
+            });
+            let of = |event: &&Event| match event {
+                Event::Note(n) => (key_of(n.pitch), n.length.0 / 1000, n.gain_db),
+                _ => panic!(),
+            };
+            notes[2..notes.len() - 1].iter().map(of).collect::<Vec<_>>()
+        };
+        let long = on(harp(), Ornament::Shake, 900);
+        assert_eq!(
+            long,
+            [
+                (64, 115, 0.0),
+                (65, 85, -2.0),
+                (64, 70, -3.0),
+                (65, 60, -4.5),
+                (64, 570, -4.0)
+            ]
+        );
+        assert_eq!(on(harp(), Ornament::Shake, 1800)[0].1, 172);
+        assert_eq!(on(harp(), Ornament::Shake, 400).len(), 5);
+        assert_eq!(on(harp(), Ornament::Shake, 390).len(), 1);
+        assert_eq!(
+            on(harp(), Ornament::ShortShake, 900),
+            [(64, 90, 0.0), (65, 65, -2.5), (64, 745, -3.0)]
+        );
+        assert_eq!(
+            on(harp(), Ornament::StrikeUp, 900),
+            [
+                (62, 95, 0.0),
+                (64, 75, -1.5),
+                (62, 60, -3.0),
+                (64, 670, -2.0)
+            ]
+        );
+        assert_eq!(
+            on(harp(), Ornament::Mordent, 900),
+            [(64, 90, 0.0), (62, 65, -2.5), (64, 745, -3.0)]
+        );
+        for (ornament, key) in [(Ornament::LeanAbove, 65), (Ornament::LeanBelow, 62)] {
+            let leaned = [(key, 220, 0.0), (64, 680, -2.0)];
+            assert_eq!(on(harp(), ornament, 900), leaned);
+            assert_eq!(on(harp(), ornament, 170).len(), 1);
+        }
+    }
+
+    /// Notes with the note, where the instrument plays several.
+    #[test]
+    fn plays_notes_under_the_note() {
+        let track = melody(harp(), 900_000, &[(60, 1), (62, 1)]);
+        let on = |track: &Track, ornament| play_ornaments(track.clone(), &[(1, ornament)]);
+        let second = on(&track, Ornament::SecondVoice(3));
+        assert_eq!(second.style, Style::Harmony(Lead::Equal));
+        assert_eq!(
+            notes(&second),
+            [(60, 0, 900), (62, 900, 900), (59, 900, 900)]
+        );
+        let rolled = on(&track, Ornament::RolledChord([3, 7, 0]));
+        let low = [(55, 900, 900), (59, 922, 878), (62, 944, 856)];
+        assert_eq!(notes(&rolled)[1..], low);
+        let falling = on(&track, Ornament::FallingChord([7, 3, 12]));
+        let down = [
+            (62, 900, 900),
+            (59, 945, 855),
+            (55, 990, 810),
+            (50, 1035, 765),
+        ];
+        assert_eq!(notes(&falling)[1..], down);
+        let session = Session::new(48_000).unwrap();
+        for played in [&second, &rolled, &falling] {
+            // The tune as loud as without.
+            let plan = session.plan(played).unwrap();
+            let struck = plan.placements().iter().filter(|p| !p.release);
+            let loudest = struck.map(|p| p.gain * p.level);
+            assert_eq!(loudest.fold(0.0, f64::max), 1.0);
+        }
+        // Under a lead the planner has its own levels: the same come out.
+        for (ornament, count) in [
+            (Ornament::SecondVoice(3), 1),
+            (Ornament::RolledChord([3, 7, 12]), 3),
+        ] {
+            let gains = |style: Style| {
+                let mut track = track.clone();
+                track.style = style;
+                let plan = session.plan(&on(&track, ornament)).unwrap();
+                let struck = plan.placements().iter().filter(|p| !p.release);
+                let mut gains: Vec<f64> = struck.map(|p| p.gain * p.level).collect();
+                gains.sort_by(f64::total_cmp);
+                gains
+            };
+            let given = Lead::Given(vec![
+                (Micros(0), Pitch::Key(60)),
+                (Micros(900_000), Pitch::Key(62)),
+            ]);
+            for lead in [Lead::Highest, given] {
+                let (led, equal) = (gains(Style::Harmony(lead)), gains(Style::Melody));
+                assert_eq!(led.len(), 2 + count);
+                let near = |(a, b): (&f64, &f64)| (a - b).abs() < 1e-9;
+                assert!(led.iter().zip(&equal).all(near), "{led:?} {equal:?}");
+            }
+        }
+        // One note at a time, no note under it, none below key 0, too short.
+        let mut flute = track.clone();
+        flute.instrument = Instrument::Flute(crate::Flute::default());
+        assert_eq!(on(&flute, Ornament::SecondVoice(3)), flute);
+        let short = melody(harp(), 60_000, &[(60, 1), (62, 1)]);
+        assert_eq!(on(&short, Ornament::RolledChord([3, 7, 12])), short);
+        for ornament in [
+            Ornament::SecondVoice(0),
+            Ornament::SecondVoice(63),
+            Ornament::RolledChord([0; 3]),
+            Ornament::FallingChord([3, 63, 0]),
+        ] {
+            assert_eq!(on(&track, ornament), track);
         }
     }
 

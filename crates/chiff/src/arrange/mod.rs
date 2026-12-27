@@ -51,6 +51,7 @@
 mod bars;
 mod error;
 mod harmony;
+mod harp;
 mod style;
 mod tune;
 
@@ -153,9 +154,11 @@ pub fn right_hand(
 ///
 /// `amount` is how many, from 0, none, to 1, many; more than 1 counts as 1,
 /// less than 0 and NaN as 0. At a half in [`OrnamentStyle::Folk`] a dance tune
-/// has about as many as Irish flute players add, a note in four. `bars` says
+/// has about as many as Irish flute players add, a note in four; in
+/// [`OrnamentStyle::Harp`] 0.33 is recommended, a note in five. `bars` says
 /// where the beats are; a note outside them gets no ornament, nor does one too
-/// short for it, nor one right after another with one.
+/// short for it, nor, but in [`OrnamentStyle::Harp`], one right after another
+/// with one.
 ///
 /// They go on the melody and, in [`OrnamentStyle::Classical`], fewer on a
 /// left hand of a harmony that has a line of its own, such as
@@ -167,6 +170,11 @@ pub fn right_hand(
 /// [`Track::seed`], the start and the pitch: the same track gives the same
 /// ornaments, another seed others.
 ///
+/// [`OrnamentStyle::Harp`] adds notes of the chords that [`harmonize()`] finds
+/// in the key that [`guess_key()`] does: where the chords are known, as under a
+/// left hand, call [`ornaments_over()`]. It adds chords only where the track is
+/// the melody alone.
+///
 /// None for a track of another style than a melody or a harmony with a lead,
 /// for one whose times the planner refuses, and where the bars are not as
 /// [`Bars`] says. The melody of a harmony is its lead; its chord events
@@ -177,8 +185,30 @@ pub fn ornaments(
     style: OrnamentStyle,
     amount: f64,
 ) -> Vec<(usize, Ornament)> {
+    ornaments_by(track, bars, style, amount, None)
+}
+
+/// [`ornaments()`] over the chords of `harmony`, best those of the
+/// [`left_hand()`], which [`OrnamentStyle::Harp`] alone reads.
+pub fn ornaments_over(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+    harmony: &Harmony,
+) -> Vec<(usize, Ornament)> {
+    ornaments_by(track, bars, style, amount, Some(harmony))
+}
+
+fn ornaments_by(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+    harmony: Option<&Harmony>,
+) -> Vec<(usize, Ornament)> {
     if amount > 0.0 && bars.are_valid() {
-        ornaments::chosen(track, bars, style, amount.min(1.0)).unwrap_or_default()
+        ornaments::chosen(track, bars, style, amount.min(1.0), harmony).unwrap_or_default()
     } else {
         Vec::new()
     }

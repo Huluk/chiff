@@ -123,7 +123,8 @@ These do the work, and export nothing:
 - `right_hand.rs`: notes under the melody, in the hand that plays it.
 - `hands.rs`: what both share: the notes of a track and the chord of each beat.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played
-  is the planner's (`plan/ornaments.rs`).
+  is the planner's (`plan/ornaments.rs`). `harp.rs`: those of a harpist, the
+  cheapest way through each phrase.
 - `check.rs`: whether a tune can be read; `metre.rs`: its bars in ticks, and how
   strong each place in them is; `chords.rs`: chords for it in a key given;
   `downbeat.rs`: its first bar line.

@@ -61,13 +61,14 @@ noise, and another person for the voice.
   `sharing` to use another timeline's sounds.
 - `improvise::expression` and `improvise::rubato` shape a track as a player
   would; `split_hands` guesses a pianist's hands; `play_ornaments` plays
-  trills, mordents, turns, cuts, strikes and rolls.
+  trills, mordents, turns, cuts, strikes and rolls, shakes and other ornaments
+  of harpists, second voices and chords.
 - `Timeline::stereo` mixes in stereo, and `Part::pan` places a part in it. Mono
   stays the default.
 - `chiff::arrange`, with the new feature `arrange`: `left_hand` and
   `right_hand` write an accompaniment for a melody, in a key and chords given
   or found by `guess_key` and `harmonize`. `ornaments` chooses where to
-  ornament it, and `chords` and `downbeat` find the chords and the first bar
+  ornament it, in a style for harps (`OrnamentStyle::Harp`) too, and `chords` and `downbeat` find the chords and the first bar
   line of a tune read from a score.
 - `Lead::Equal` plays every note of a harmony at its own gain, and
   `improvise::emphasis_for` gives the emphasis that goes with a gain.

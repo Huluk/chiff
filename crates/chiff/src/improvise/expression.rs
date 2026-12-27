@@ -196,14 +196,8 @@ impl Phrasing {
         strength: f64,
         manner: Manner,
     ) -> Phrasing {
-        let (mut phrases, mut parts) = (Vec::new(), Vec::new());
-        let mut from = 0;
-        for i in 1..=line.len() {
-            if i == line.len() || line[i].start.0 - line[i - 1].end.0 >= gap.0 {
-                split(&line, from, i, LONGEST_PHRASE, &mut phrases);
-                from = i;
-            }
-        }
+        let phrases = phrase_bounds(&line, gap);
+        let mut parts = Vec::new();
         for &(from, to) in &phrases {
             split(&line, from, to, LONGEST_PART, &mut parts);
         }
@@ -292,6 +286,33 @@ fn share(line: &[LineNote], from: usize, to: usize, at: Micros) -> f64 {
         return 0.0;
     }
     ((at.0 - first) as f64 / (last - first) as f64).clamp(0.0, 1.0)
+}
+
+/// Where the phrases of the melody of `track` start: after rests, and within a
+/// long one at its strongest boundaries. None for a track without a melody or
+/// of times the planner refuses.
+#[cfg(feature = "arrange")]
+pub(crate) fn phrase_starts(track: &Track) -> Option<Vec<Micros>> {
+    let line = Melody::of(track)?.line;
+    let gap = match track.style {
+        Style::Harmony(_) => as_timed(PHRASE_GAP, track.tempo_factor),
+        _ => PHRASE_GAP,
+    };
+    let bounds = phrase_bounds(&line, gap).into_iter();
+    Some(bounds.map(|(from, _)| line[from].start).collect())
+}
+
+/// The phrases of `line`, each its first note and the one past its last.
+fn phrase_bounds(line: &[LineNote], gap: Micros) -> Vec<(usize, usize)> {
+    let mut phrases = Vec::new();
+    let mut from = 0;
+    for i in 1..=line.len() {
+        if i == line.len() || line[i].start.0 - line[i - 1].end.0 >= gap.0 {
+            split(line, from, i, LONGEST_PHRASE, &mut phrases);
+            from = i;
+        }
+    }
+    phrases
 }
 
 /// The notes `from..to` of `line` as a phrase.

@@ -676,6 +676,14 @@ pub enum Ornament {
     Cut,
     Strike,
     Roll,
+    Shake,
+    ShortShake,
+    StrikeUp,
+    LeanAbove,
+    LeanBelow,
+    SecondVoice(u8),
+    RolledChord([u8; 3]),
+    FallingChord([u8; 3]),
 }
 
 pub fn play_ornaments(

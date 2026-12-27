@@ -225,6 +225,19 @@ see its entry.
   are written, fitted in chiff to 18th-century pieces, most of them by J. S.
   Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the volunteers of
   the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
+- A harpist's ornaments (`crates/chiff/src/arrange/harp.rs`,
+  `crates/chiff/src/plan/ornaments.rs`): which ornament goes where and how it is
+  shaped follow the advice of the harpist Andrew Lawrence-King in his articles
+  on Irish harp ornaments,
+  <https://andrewlawrenceking.com/2013/09/02/the-shake-irish-harp-ornament-of-the-month-1/>,
+  <https://andrewlawrenceking.com/2013/10/20/irish-harp-ornament-of-the-month-2-the-cadential-shake/>,
+  <https://andrewlawrenceking.com/2014/04/08/irish-harp-ornament-of-the-month-4-striking-upwards/>,
+  and on 18th-century ones,
+  <https://andrewlawrenceking.com/2020/05/27/introduction-to-mid-18th-century-ornamentation/>.
+  Chords that fall from the top are after Edward Bunting, The Ancient Music of
+  Ireland (1840), as shown by Simon Chadwick,
+  <https://www.earlygaelicharp.info/Irish_Terms/>. Only the ideas are used, none
+  of the texts or recordings; the numbers were set in chiff by ear.
 - Organ: the measured voices of its pipes and levels of its ranks are
   not in `chiff` but in `crates/chiff-organ` (data CC BY-SA 4.0); see
   its [credits](crates/chiff-organ/CREDITS.md). `chiff`'s organ model

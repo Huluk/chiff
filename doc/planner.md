@@ -844,7 +844,7 @@ such a list of its own, which a caller can also change or print as signs:
 ```rust
 let rubato = improvise::rubato(&track, 0.5);
 let style = OrnamentStyle::usual(&track.instrument);
-let signs = ornaments(&track, &bars, style, 0.5);
+let signs = ornaments(&track, &bars, style, 0.33);
 let track = play_ornaments(improvise::expression(track, 0.5), &signs, None);
 let part = Part::track(&session, &rubato.apply(track))?;
 ```
@@ -855,11 +855,18 @@ before, as the short notes would be taken for the melody's own.
 | `Ornament` | Played | Shortest note |
 |---|---|---|
 | `Trill` | above and note in turn for up to half its length, at most 12, then held; on a note under 350 ms note, above, note | 210 ms |
-| `Mordent` | note, below, note | 210 ms |
+| `Mordent` | note, below, note | 210 ms, on the harp 190 ms |
 | `Turn` | above, note, below, note | 350 ms |
 | `Cut` | above, note | 135 ms |
 | `Strike` | below, note | 135 ms |
 | `Roll` | note, above, note, below, note, in thirds; under 405 ms from the first above on, under 270 ms a cut | 135 ms |
+| `Shake` | note, above, note, above, then held | 400 ms |
+| `ShortShake` | note, above, then held | 190 ms |
+| `StrikeUp` | below, note, below, then held | 280 ms |
+| `LeanAbove`, `LeanBelow` | above or below for a quarter of the note, at most 220 ms, then the note | 180 ms |
+| `SecondVoice(s)` | with the note one `s` semitones below it | any |
+| `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, 22 ms apart, then the note | 33 ms a note |
+| `FallingChord([s, …])` | the note, then such notes from the highest down, 45 ms apart | 68 ms a note |
 
 They fill the time of the note, from its start on. A short note of a cut, a
 strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the
@@ -885,8 +892,23 @@ the tune leaves out its fifths decide. A cut on a note that the melody steps
 down to takes the next higher instead, as the note above has just sounded. An
 ornament that finds its note too short leaves it as it is.
 
+A shake, a short one, striking up and the harp's mordent go from loud to soft and
+from slow to fast, the first note on the beat and as loud as the note written. On
+a note of 900 ms a shake's last 115, 85, 70 and 60 ms, at 0, −2, −3 and −4.5 dB,
+and the note is then held at −4 dB; on a longer note they are slower, by up to
+half, on a shorter one quicker, by up to a fifth. At least a third of the note's
+time is left for it to be held. That is the advice of the harpist
+[Andrew Lawrence-King](../CREDITS.md); the numbers were set by ear.
+
+The notes of a second voice and of a rolled chord are 5 dB softer than the note,
+those of a falling chord 4 to 5 dB, also under a lead, whose chords the planner
+would else play softer still. A melody with them becomes a harmony of
+`Lead::Equal`. On an instrument of one note at a time they are not played. A
+rolled chord starts on the beat, as every ornament, so the note comes up to 66 ms
+after it.
+
 `ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
-in a row, each drawn from the track's seed, the note's start and its pitch, so a
+in a row but in the style of a harpist, each drawn from the track's seed, the note's start and its pitch, so a
 repeat of a tune is ornamented a little differently.
 
 - **`Classical`**, trills and mordents. How likely each is depends on the note's
@@ -903,7 +925,7 @@ repeat of a tune is ornamented a little differently.
   below G3 have 93 ornaments and would have 272 if they had them as often as the
   notes from E4 on of the same lengths. Chords, whole or broken, get none, and
   both hands never have one at once.
-- **`Folk`**, cuts, strikes and rolls, the style of the folk harp. At 0.5 a dance
+- **`Folk`**, cuts, strikes and rolls, as in Irish music. At 0.5 a dance
   tune has about as many as Irish flute players add, by counts published on the
   recordings of ITM-Flute-99: in 79 of them, of 15 310 notes, 15 % were cut and
   4 % struck; those of six players had about 6 % rolled; most of the short notes
@@ -912,8 +934,33 @@ repeat of a tune is ornamented a little differently.
   facilitate stylistic analysis*). The recordings themselves, without a
   licence, were not used. Where they go is by judgement: cuts on beats and
   between notes of one pitch, strikes after a note above and never after a
-  step up, rolls on beats held for a beat or more. No counts of harpists'
-  ornaments were found.
+  step up, rolls on beats held for a beat or more.
+- **`Harp`**, the style of both harps: shakes, notes struck up to or leaned on,
+  mordents, second voices and chords. What goes where follows what
+  [Andrew Lawrence-King](../CREDITS.md) advises for Irish and 18th-century
+  music: a phrase closes with a shake, on the note above its last or the one
+  below, and a longer note has a longer one; a long last note reached from below
+  is struck up to; one leans on a long note after a shorter one; and
+  few and short ornaments suit a modern harp. The last chord may fall from the
+  top down, as Bunting (1840) describes. Phrases end at rests, and one
+  of more than 9 s is split where `improvise::expression` splits it.
+
+  Every ornament has a cost on every note and one after another, and the cheapest
+  way through a phrase is played. A closing note without a shake costs too; two
+  quick ornaments in a row cost much; none quick goes on a note under 300 ms or
+  one played again. The seed moves each cost a little. The costs were set by
+  judgement and by ear, on phrases of folk songs, not fitted. `amount` is the
+  price of each ornament: at 0.25 one phrase of those songs had 1.2, 15 % of its
+  notes, at 0.33 it had 1.5, at 0.5 2.2, at 0.75 3.8 and at 1 5.8, 72 % of its
+  notes. 0.33 is recommended, and the default in JSON; the other styles have 0.5
+  there.
+
+  Second voices and chords take the notes of the harmony: that given to
+  `ornaments_over`, else one found as by `guess_key` and `harmonize`. A phrase
+  alone hardly tells its key, so give the harmony where it is known. A
+  note of a chord that is not of the key and not in the tune is left out. Second
+  voices are 3 to 9 semitones below the note, chords only where the track is the
+  melody alone, as a left hand has its own.
 
 ### Rubato
 
