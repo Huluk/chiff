@@ -24,13 +24,15 @@ enough to start with. Its sound is to be gone over again before a release.
 `C4Gb4` on the C string starts at G3, whatever its name. `urmp-cello` notes the
 seconds of a part that are compared.
 
-URMP comes as one archive of 12 GB, a `tar.gz`, which `fetch` cannot read. This
-takes the six files out and stops once it has them, then `data adopt` checks
-them:
+URMP comes as one archive of 12 GB, a `tar.gz`, which `fetch` cannot read. The
+six files lie in its first 5 GB, so the download may be stopped there (Ctrl-C);
+if it breaks off before, the same command goes on where it was. `tar` stops once
+it has the files, and `data adopt` checks them:
 
 ```sh
-curl -L https://zenodo.org/records/5034983/files/Dataset.tar.gz |
-  tar -xz --occurrence=1 $(awk -F'\t' '/^[0-9]/ {print "Dataset/" $1}' tuning/data/urmp-cello.tsv)
+curl -L -C - -O https://zenodo.org/records/5034983/files/Dataset.tar.gz
+tar -xzf Dataset.tar.gz --occurrence=1 \
+    $(awk -F'\t' '/^[0-9]/ {print "Dataset/" $1}' tuning/data/urmp-cello.tsv)
 cargo run -p chiff-tune --release -- data adopt urmp-cello Dataset
 ```
 
