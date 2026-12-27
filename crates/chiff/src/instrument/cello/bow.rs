@@ -81,6 +81,10 @@ pub(super) const BITES: (f64, f64) = (1.0, 0.10);
 pub(super) const FULLEST: (f64, f64) = (0.22, 0.45);
 pub(super) const EASED: (f64, f64) = (2.5, 0.06);
 
+/// How many dB the upper partials fade as the bow eases, before it turns or
+/// leaves; not where it stays on the string.
+pub(super) const EASED_DULLS: f64 = 6.0;
+
 /// How many dB a bow is stronger or weaker than another at most.
 pub(super) const OWN_LEVEL: f64 = 1.0;
 
@@ -92,7 +96,7 @@ pub(super) const PRESSED: f64 = 1.3;
 pub(super) const FINGER: f64 = 0.028;
 
 /// How long the string swings on where the bow turns.
-pub(super) const TURNS: f64 = 0.07;
+pub(super) const TURNS: f64 = 0.035;
 
 /// How many times its hiss the hair adds as the bow catches the string, and
 /// as it turns or leaves; and how long that takes to fade, in seconds.
@@ -101,15 +105,23 @@ pub(super) const CATCHES: f64 = 0.04;
 
 /// How unevenly the string slips as the bow turns, leaves or catches it, which
 /// scratches at its own pitch: by how many cents and dB one period differs from
-/// the next at most; how long that takes to come and go, in seconds; how many
-/// times as much it is at one change as at another, either way; and how long
-/// before a bow's end it is strongest.
-pub(super) const SCRATCH: (f64, f64) = (90.0, 1.0);
+/// the next at most; how long that takes to come and go, in seconds; how long
+/// before a bow's end it is strongest; and how many dB the edge of the tone,
+/// from `EDGE` on, loses as it does.
+pub(super) const SCRATCH: (f64, f64) = (60.0, 1.0);
 pub(super) const SCRATCHES: f64 = 0.035;
-pub(super) const SCRATCH_OWN: f64 = 1.2;
 pub(super) const SCRATCH_BEFORE: f64 = 0.02;
-/// How many dB the edge of the tone, from `EDGE` on, loses as it does.
 pub(super) const SCRATCH_DULLS: f64 = 12.0;
+
+/// How one change of the bow differs from another: how many times as much it
+/// scratches, at the least and the most; how many times longer or shorter, and
+/// how many seconds earlier or later, at most; how many times more or less the
+/// hair hisses, at most; and by what share more or less the bow is eased.
+pub(super) const SCRATCH_OWN: (f64, f64) = (0.4, 2.2);
+pub(super) const SCRATCHES_OWN: f64 = 1.7;
+pub(super) const SCRATCH_BEFORE_OWN: f64 = 0.02;
+pub(super) const CATCH_OWN: f64 = 2.5;
+pub(super) const EASED_OWN: f64 = 1.0;
 
 /// In a rest no longer than this, in seconds, the bow does not leave the string:
 /// it is set anew, brushing it. How many times its hiss the hair adds as it
@@ -234,6 +246,8 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
     let mut squeak = vec![0.0; total];
     let mut from = 0;
     let mut down = 1.0;
+    // Where in its swing the string is as a bow takes it over.
+    let mut swung = 0.0;
     while from < notes.len() {
         let on = |note: &Bowed| string_of(note_of(note.hz)).lowest;
         let string = on(&notes[from]);
@@ -255,10 +269,11 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
             }
             _ => After::Rings,
         };
-        stroke(
+        let turns = matches!(after, After::Turns);
+        let ended = stroke(
             bow,
             vibrato,
-            down,
+            (down, swung),
             after,
             rate,
             &wood,
@@ -266,6 +281,9 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
             &mut force,
             &mut squeak,
         );
+        // The next bow takes the swing over where this one leaves it, half a
+        // period on as it goes the other way.
+        swung = if turns { (ended + 0.5).fract() } else { 0.0 };
         // The next bow goes the other way, and so does the string.
         if next.is_some_and(|next| !next.slurred) {
             down = -down;
@@ -299,7 +317,7 @@ fn arm(
     count: usize,
     bowed: f64,
     (fresh, still_held): (bool, bool),
-    own: [f64; 7],
+    (own, eased): ([f64; 14], f64),
     strays: (&[f64], &[f64]),
     seconds: f64,
 ) -> Vec<f64> {
@@ -319,7 +337,10 @@ fn arm(
             }
             let past = ((age - peak) / (bowed - peak).max(1e-3)).clamp(0.0, 1.0);
             let near = 1.0 - (bowed - age).max(0.0) / eases;
-            strays - starts - FALLS * whole * past * past - EASED.0 * rise(near.clamp(0.0, 1.0))
+            strays
+                - starts
+                - FALLS * whole * past * past
+                - EASED.0 * (1.0 + EASED_OWN * eased) * rise(near.clamp(0.0, 1.0))
         })
         .collect();
     // Every bow is as loud as another, but for what is its own.
@@ -343,19 +364,20 @@ fn arm(
 }
 
 /// Adds the notes of one bow on one string to `force`, and what squeaks as it
-/// goes, heard as it is, to `squeak`.
+/// goes, heard as it is, to `squeak`; returns where in its swing, from 0 to 1,
+/// the string is as the bow ends.
 #[allow(clippy::too_many_arguments)]
 fn stroke(
     notes: &[Bowed],
     vibrato: f64,
-    down: f64,
+    (down, swung): (f64, f64),
     after: After,
     rate: u32,
     wood: &Wood,
     weight: &impl Fn(f64) -> f64,
     force: &mut [f64],
     squeak: &mut [f64],
-) {
+) -> f64 {
     let seconds = 1.0 / f64::from(rate);
     let (first, last) = (&notes[0], &notes[notes.len() - 1]);
     let start = first.start;
@@ -374,12 +396,12 @@ fn stroke(
     };
     let stops = force.len().min(end + ringing);
     if stops <= start {
-        return;
+        return 0.0;
     }
     let count = stops - start;
     let highest = HIGHEST.min(0.45 * f64::from(rate));
     // What is each note's own, from -1 to 1.
-    let own: Vec<[f64; 7]> = notes
+    let own: Vec<[f64; 14]> = notes
         .iter()
         .map(|note| {
             let mut drawn = Random::new(seed_for(-48, seed_for(seed_of(note.hz), note.seed)));
@@ -454,12 +476,25 @@ fn stroke(
         count,
         bowed,
         (first.fresh, still_held),
-        own[0],
+        (own[0], own[notes.len() - 1][13]),
         (&heavy, &light),
         seconds,
     );
     let (first_own, last_own) = (own[0], own[notes.len() - 1]);
-    let (mut phase, mut sway) = (0.0, 0.0f64);
+    // What is this change's own: how strong its scratch is, and how long.
+    let scratches = |strong: f64, long: f64| {
+        let (least, most) = SCRATCH_OWN;
+        let strong = least * (most / least).powf(0.5 + 0.5 * strong);
+        (strong, SCRATCHES * SCRATCHES_OWN.powf(long))
+    };
+    let (starts, ends) = (
+        scratches(first_own[7], first_own[8]),
+        scratches(last_own[9], last_own[10]),
+    );
+    let ends_before = SCRATCH_BEFORE + SCRATCH_BEFORE_OWN * last_own[11];
+    let (hair_starts, hair_ends) = (CATCH_OWN.powf(first_own[12]), CATCH_OWN.powf(last_own[12]));
+    let (mut phase, mut sway) = (swung, 0.0f64);
+    let mut ended = swung;
     let mut now = 0;
     for i in 0..count {
         let at = start + i;
@@ -498,12 +533,12 @@ fn stroke(
         let scratch = if still_held {
             0.0
         } else {
-            let from_end = age - (bowed - SCRATCH_BEFORE);
-            SCRATCH_OWN.powf(last_own[4]) * (-(from_end / SCRATCHES).powi(2)).exp()
+            let from_end = age - (bowed - ends_before);
+            ends.0 * (-(from_end / ends.1).powi(2)).exp()
         } + if first.slurred {
             0.0
         } else {
-            0.6 * SCRATCH_OWN.powf(first_own[6]) * (-(age / SCRATCHES).powi(2)).exp()
+            0.6 * starts.0 * (-(age / starts.1).powi(2)).exp()
         };
         let cents = depth * (1.0 + VIBRATO_UNEVEN.0 * width[i]) * (2.0 * PI * sway).sin()
             + STRAY.0 * slow[i]
@@ -514,6 +549,9 @@ fn stroke(
             - FLAT * (0.5 + 0.5 * own[3]) * fresh;
         phase += hz * (cents / 1200.0).exp2() * seconds;
         phase -= phase.floor();
+        if at < end {
+            ended = phase;
+        }
 
         // The bow catches the string; the string rings on once it has left.
         let caught = rise((i as f64 / attack).min(1.0));
@@ -537,7 +575,12 @@ fn stroke(
             // A finger falling on the string takes some of its swing.
             strength *= 1.0 - 0.3 * (PI * (since / (2.0 * glide)).min(1.0)).sin();
         }
-        let firm = firm * from_db((PRESSED - 1.0) * arm) * dulls;
+        let eases = if still_held || set_anew.is_some() {
+            0.0
+        } else {
+            rise((1.0 - (bowed - age).max(0.0) / (1.5 * EASED.1)).clamp(0.0, 1.0))
+        };
+        let firm = firm * from_db((PRESSED - 1.0) * arm - EASED_DULLS * eases) * dulls;
         let nears = 1.0 - ((bowed - age) / FLARES.1).abs().min(1.0);
         let edge = firm
             * from_db(
@@ -566,9 +609,10 @@ fn stroke(
         // The hair brushes the string until it catches it again.
         let brushes = match set_anew {
             Some(rest) if at >= end && left < rest => {
-                BRUSHES * (left / 0.01).min(1.0) * (1.0 + 0.5 * quick[i])
-                    + CATCH.1 * (-left / CATCHES).exp()
-                    + CATCH.0 * (-(rest - left).max(0.0) / CATCHES).exp()
+                hair_ends
+                    * (BRUSHES * (left / 0.01).min(1.0) * (1.0 + 0.5 * quick[i])
+                        + CATCH.1 * (-left / CATCHES).exp()
+                        + CATCH.0 * (-(rest - left).max(0.0) / CATCHES).exp())
             }
             _ => 0.0,
         };
@@ -585,11 +629,12 @@ fn stroke(
 
         // The hair hisses most as the string slips, once a period.
         let slips = (-((phase - 0.5).abs() - 0.5).abs() / 0.12).exp();
-        let catches = f64::from(!first.slurred) * CATCH.0 * (-age / CATCHES).exp()
-            + CATCH.1 * (-(age - bowed).abs() / CATCHES).exp();
+        let catches = f64::from(!first.slurred) * hair_starts * CATCH.0 * (-age / CATCHES).exp()
+            + hair_ends * CATCH.1 * (-(age - bowed).abs() / CATCHES).exp();
         let presses = (age / 0.008).min(1.0) * bowing;
         let hiss =
             swing[now] * ((pressed + catches) * presses * (0.25 + 2.6 * slips) + 0.8 * brushes);
         force[at] += strength * value + hiss * (hair.next_double() * 2.0 - 1.0);
     }
+    ended
 }

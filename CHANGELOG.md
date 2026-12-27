@@ -8,8 +8,9 @@ What someone calling chiff meets differently, one section per version of
 - **The cello sounds softer and more alive**: closer to a recorded cello in
   tone, quicker to speak after a rest, with a calmer top, more body, and a
   vibrato no longer the same from note to note and swing to swing. Its bow
-  scratches a little as it turns, and in a run it stays on the string through
-  rests of up to 300 ms, which are no longer silent. Its `revision` is 2.
+  scratches a little as it turns, no two times alike, and in a run it stays on
+  the string through rests of up to 300 ms, which are no longer silent. Its
+  `revision` is 2.
 
 ## 0.2.0
 

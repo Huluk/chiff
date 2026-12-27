@@ -87,6 +87,47 @@ fn sounds_through_the_wood() {
     }
 }
 
+/// A note's fundamental finds no gap between the resonances of the wood that a
+/// vibrato would swing it into.
+#[test]
+fn has_no_gaps_in_the_wood_at_the_bottom() {
+    let wood = Wood::new(RATE);
+    let db: Vec<f64> = (0..400)
+        .map(|i| 65.0 * (f64::from(i) * 5.0 / 1200.0).exp2())
+        .map(|hz| 20.0 * wood.gain_at(hz).log10())
+        .collect();
+    let most = |of: &[f64]| of.iter().copied().fold(f64::MIN, f64::max);
+    for (i, around) in db.windows(21).enumerate() {
+        let gap = most(&around[..10]).min(most(&around[11..])) - around[10];
+        assert!(gap < 2.5, "{gap} dB, {} cents from 65 Hz", 5 * (i + 10));
+    }
+}
+
+/// The swing of the string goes on as the bow turns: no note starts against
+/// the one before, which would leave a hole.
+#[test]
+fn turns_without_a_hole() {
+    for key in [45, 52, 54, 59] {
+        for seed in 0..6 {
+            let note = || match Step::note(hz(key), Micros::from_millis(500)) {
+                Step::Note(note) => Step::Note(crate::StepNote {
+                    join: Join::Onset(crate::Onset::Natural),
+                    ..note
+                }),
+                rest => rest,
+            };
+            let run = Run::new(cello(0.0), vec![note(), note()]).seed(seed);
+            let samples = render(Sound::Run(run), RATE).samples;
+            // The fundamental over 40 ms, beside the first note's.
+            let strong = |from: usize| at(&samples[from..from + 1_920], hz(key));
+            let held = strong(14_400);
+            let least = (22_560..26_400).step_by(240).map(strong);
+            let falls = 20.0 * (least.fold(f64::MAX, f64::min) / held).log10();
+            assert!(falls > -14.0, "{key}, {seed}: {falls}");
+        }
+    }
+}
+
 /// In a short rest the bow stays on the string: a dip, no silence. A longer one
 /// is silent once the string has rung out.
 #[test]

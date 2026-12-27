@@ -35,10 +35,10 @@ date = "2026-12-27"
 why = "seconds: the same"
 
 [fixed.scratch]
-value = [90.0, 1.0]
+value = [60.0, 1.0]
 by = "claude"
 date = "2026-12-27"
-why = "cents and dB: `scratch`; at 150 and 5, with `scratch_own` at 1.8, no `scratch_dulls` and a stronger top (`flares`, `edge_strays`, `edge_own`), Lars heard faults in Jerusalem's first seconds; with all of these calmer, none (2026-12-27). Which of them it was is not known"
+why = "cents and dB: `scratch`; Lars heard faults in Jerusalem's first seconds at 150 and 5, and at 90 and 1 found the change at 3.5 s within limits, but quite scratchy (2026-12-27)"
 
 [fixed.scratches]
 value = [0.035]
@@ -47,10 +47,34 @@ date = "2026-12-27"
 why = "seconds: as long as the cellist's in the passages' spectrograms"
 
 [fixed.scratch_own]
-value = [1.2]
+value = [0.4, 2.2]
 by = "claude"
 date = "2026-12-27"
-why = "times: the cellist's changes differ by more; calmed with `scratch`"
+why = "times: Lars asked for more variation between the changes (2026-12-27); the cellist's differ by some 10 dB either way"
+
+[fixed.scratches_own]
+value = [1.7]
+by = "claude"
+date = "2026-12-27"
+why = "times: the same; the cellist's last 60 to 120 ms"
+
+[fixed.scratch_before_own]
+value = [0.02]
+by = "claude"
+date = "2026-12-27"
+why = "seconds: the same; the cellist's come up to 100 ms before the next note is heard"
+
+[fixed.catch_own]
+value = [2.5]
+by = "claude"
+date = "2026-12-27"
+why = "times: the same"
+
+[fixed.eased_own]
+value = [1.0]
+by = "claude"
+date = "2026-12-27"
+why = "share: the same; the cellist's dips are 4 to 13 dB deep"
 
 [fixed.scratch_before]
 value = [0.02]
@@ -107,10 +131,10 @@ date = "2026-12-27"
 why = "an octave: so close that a swinging partial meets some"
 
 [fixed.fine_level]
-value = [-5.0]
+value = [-16.0, -5.0]
 by = "claude"
 date = "2026-12-27"
-why = "dB beside the measured ones: as in the ring Lars took"
+why = "dB beside the measured ones, up to 200 Hz and from 400 Hz on: from there on as in the ring Lars took; below, at -5 dB too, they left a gap 10 dB deep at 188 Hz, into which notes near there lost their fundamental"
 
 [fixed.fine_rings]
 value = [0.12, 0.09, 0.04]
@@ -214,6 +238,12 @@ by = "claude"
 date = "2026-12-27"
 why = "dB and seconds before the bow turns: `turns`"
 
+[fixed.eased_dulls]
+value = [6.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB: the cellist's upper partials fade with the lowest as the bow turns, where chiff's stayed on alone"
+
 [fixed.own_level]
 value = [1.0]
 by = "claude"
@@ -239,10 +269,10 @@ date = "2026-12-27"
 why = "the share of an attack where the bow turns: `turns`"
 
 [fixed.turns]
-value = [0.07]
+value = [0.035]
 by = "claude"
 date = "2026-12-27"
-why = "seconds the string swings on where the bow turns: the same"
+why = "seconds the string swings on where the bow turns: `turns`; at 0.07 the old note beat against the new one"
 
 [fixed.finger]
 value = [0.028]
@@ -394,7 +424,7 @@ why = "dB; turns differ by 4 dB from the first to the third quarter"
 value = 9.0
 by = "claude"
 date = "2026-12-27"
-why = "dB; changes differ by 20 dB, and chiff's scratch is the weaker by choice, by 8 dB from 2 to 5 kHz: Lars heard faults with a stronger one (`fixed.scratch`)"
+why = "dB; changes differ by 20 dB, and chiff's scratch is the weaker by choice, by 8 dB: Lars found a stronger one quite scratchy (`fixed.scratch`)"
 
 [tolerance.between_notes]
 value = 5.0
