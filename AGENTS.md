@@ -48,6 +48,9 @@
   working on it. How something is computed, fitted, checked or was decided, code
   paths, plans, clips and placements, rejected options, history and comparisons
   with Tontreffer go only into `doc/dev/`. User pages do not mention the planner.
+  What an instrument is fitted to, how, and how close it comes go into its recipe's
+  README (`tuning/<instrument>/`); how its model works, and everything about an
+  instrument without a recipe, into `doc/dev/instruments/`.
 - Writing: start a page with what the reader can do with it. An example comes
   before the rules. Short sentences, one thought each; lists and tables for what
   is looked up. Each fact has one home, and other pages link to it.

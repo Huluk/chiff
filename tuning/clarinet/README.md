@@ -64,7 +64,13 @@ the bass clarinet, 7 dB on the B♭ clarinet, still some 7 dB below the
 recordings but for the B♭ clarinet's from B4 up. What lies between the
 recorded harmonics is the player's: from 500 Hz up 20 to 35 dB above the
 room's noise between the notes. It starts no stronger than it goes on, from
-3 to 10 kHz over the first 0.1 s, nor does it in TinySOL.
+3 to 10 kHz over the first 0.1 s, nor does it in TinySOL. The bass clarinet's
+is 7 dB louder than the B♭ clarinet's; recorded, by 6 to 14 dB.
+
+Not measured here: the attacks of tongued notes, fitted to TinySOL (CC BY 4.0), the
+ChoraleBricks chorales (CC BY 4.0), the URMP dataset (CC0) and VSCO 2 Community
+Edition (CC0), and the crossfades of slurs, fitted to the ChoraleBricks chorales and
+URMP. No slurs of a bass clarinet were recorded; it has the B♭ clarinet's.
 
 ## How far the kinds differ
 

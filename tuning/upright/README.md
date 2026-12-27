@@ -92,7 +92,7 @@ they give.
 ## Where chiff differs
 
 - The hammer's place, pedal, dampers and the noise of a release are
-  the grand's.
+  the grand's: only the Knight has usable releases, and none has a pedal.
 - The case's sound is more tonal than recorded, and it is only known from C4
   up, where the fundamental leaves room below it. Between 200 and 350 Hz it
   rings some 10 dB too loud from 0.1 s after the strike on.

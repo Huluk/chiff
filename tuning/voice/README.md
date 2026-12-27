@@ -102,6 +102,38 @@ On the three validation singers chiff's voices are as good as the new fit:
 | `high_notes`, `high_band`, `register` | medians of the straight long tones, partly by ear; no script found |
 | `breath` | Tontreffer's first fit (guess) |
 
+| the hum | its antiformant follows Fujimura (1962) |
+| the onset's approach | VocalSet |
+| the glides of a run | Annotated-VocalSet and vocadito |
+
+Chiff's values came from Tontreffer's fits: the man's voice from sung long tones,
+arpeggios and scales of eleven men in VocalSet (C3 to F4), the woman's from nine women
+(C4 to F5), both fitted again over VocalSet, the Choral Singing Dataset and Cantoría.
+The high notes, the bandwidths and how the voice wavers rest on the straight long tones
+of seven of each, the vibrato on their scales and arpeggios.
+
+## Types and personas
+
+The steps between voice types and the spread of personas compare singers on like
+vowels, so they do not depend on the vowels' targets.
+
+- **The average man** sings the fitted tables 0.93 as high: eight of nine men in
+  VocalSet were fitted at 0.77 to 0.93 of them, classically trained singers against
+  the contemporary targets. The classical ones lie about 2.5 % lower on average, so
+  some of the 0.93 may be theirs, and a man sung with `VowelSet::Classical` may come
+  out that much too low.
+- **Voice types**: the step from bass to tenor (7 %) and from alto to soprano (3.5 %)
+  is rounded from what the sections of the Choral Singing Dataset differ by on like
+  vowels and pitches, Cantoría's quartet and singers of VocalSet. The recordings agree
+  on the direction, less on the size (bass to tenor 1 to 12 %).
+- **Personas**: the spreads are at most those between the singers of VocalSet (the
+  fourteen fitted and three more), less the scatter within one. A man's tilt and
+  fundamental are narrower, as further off he sounded like none of them. These are few
+  singers, so their middle is surer than their ends. In the breath they could not be
+  told apart, so personas do not vary it.
+
+Every value is fitted to a group of singers, none to one alone.
+
 ## Inputs
 
 `inputs.toml`: the choices by ear (limits of the formants, the tilt's and the

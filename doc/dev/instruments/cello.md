@@ -1,0 +1,39 @@
+# Cello: how it works
+
+- **Use it:** [cello](../../instruments/cello.md)
+- **Code:** `crates/chiff/src/instrument/cello/`
+- **Recipe:** [cello](../../../tuning/cello/README.md): the recordings, the fit and how close it comes
+
+## Sound
+
+- **String**: one period of its swing, read over and over at the pitch of the
+  moment, by the string the note lies on: C, G, D or A, each up to just below the
+  next open one. It starts and rings on duller than it goes on.
+- **Bow**: from rest it speaks at once, is at its fullest about a fifth of the
+  way and falls from there; where it turns, it swells by some 4 dB over 280 ms.
+  It wanders by a few dB, trembles a little all the time and is eased before it turns or leaves; pressed harder,
+  it brings out the upper partials more. A string starts a little flat, for some
+  40 ms.
+- **Wood**: 35 resonances that the string drives through the bridge. As they stay
+  where they are while the pitch swings, a vibrato moves every partial's level by
+  itself. The wood rings on across the notes of a run.
+  Some 200 finer resonances up to 2.6 kHz, drawn at random, ring on after those
+  for about a tenth of a second: the body. They are faint up to 200 Hz, where a gap
+  between two would swallow a note's fundamental.
+- **Changes**: as the bow turns, leaves or catches the string, it slips unevenly
+  for some 50 ms, one period unlike the next, which scratches at its own pitch.
+  How much, how long and when is each change's own. The string's swing goes on
+  from the old note into the new one.
+  In a rest of up to 300 ms within a run the bow stays on the string, held lightly
+  and brushed, and is back up to 35 ms before the next note: a dip, no silence.
+- **Edge**: the partials above 2.8 kHz flare up and fade by themselves, more in
+  one note than in another, and most just before the bow turns.
+- **Looseness**: from about 1 kHz and the fourth on, each partial comes and
+  goes by itself, in a phase of its own; moving as one, they buzz.
+- **Squeak**: thin wavering lines near 5.7 and 7.4 kHz, at no multiple of the
+  pitch, that come and go.
+- **Hair**: noise as the string slips, once a period, through the same wood; more
+  as the bow catches the string, and as it turns.
+
+The piano's board has only resonances drawn at random, one like another; the
+cello's strongest are its own, measured.

@@ -54,4 +54,4 @@ stay the same. Any seed but 0 gives a knock of its own, so repeated notes can di
 - The upright's pedal and dampers are the grand's.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
-[how it is built](../dev/instruments.md#piano).
+[how it is built](../dev/instruments/piano.md).

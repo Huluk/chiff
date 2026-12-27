@@ -1,0 +1,69 @@
+# Guitar: how it works
+
+- **Use it:** [guitar](../../instruments/guitar.md)
+- **Code:** `crates/chiff/src/instrument/guitar/`
+- **Recipe:** [guitar](../../../tuning/guitar/README.md): the recordings, the fit and how close it comes
+
+## Strings and body
+
+Each kind has six strings of its own, tuned E2 A2 D3 G3 B3 E4: how stiff
+each is, how fast its partials fall, how bright it sounds. A note is
+played on the string where it lies lowest on the neck; a chord's from the
+highest down, one to a string. Pitches below E2 sound as on a string tuned
+down.
+
+The strings ring through the body: its lowest resonances one by one (the
+air near 100 Hz and the top near 200 Hz on flat-top and classical, the top
+near 170 Hz on the archtop) and many small ones above. They are kept
+milder than on a real guitar, where neighbouring notes differ more in
+level and tone than a caller would want.
+
+## Strums
+
+`Direction::Rising` is the down-stroke, from the lowest string;
+`Falling` the up-stroke, from the highest.
+
+- **With a pick** the hand speeds up as it sweeps across the strings:
+  11.5, 9, 8.5, 8.5 and then 6.5 ms from one string to the next, so the
+  sixth string sounds 44 ms after the first. An up-stroke is a fifth
+  faster.
+- **With the thumb** about 20 ms a string. This is a guess by ear.
+- **A stronger stroke is a little faster**: by a seventh at a mean
+  emphasis of 1, slower by as much at −1.
+
+Leave room for the strum in the chord's length: a chord too short for
+it is [`InvalidSpread`](../../errors.md#invalidspread).
+`Chord::natural_offsets` gives the starts.
+
+## Emphasis
+
+[Emphasis](../../articulation.md#emphasis) changes the tone, not the level: a
+gentle pluck (−1) is duller, by 11 dB at 600 Hz and 16 to 20 dB from
+1 kHz up, a strong one (1) brighter, by 7 dB at 1 kHz and 16 dB at
+6.5 kHz. The faint rustle of the finger follows, 6 dB louder at 1 against
+the string and 16 dB softer at −1, and a string plucked gently slips off more
+slowly.
+
+## Attack
+
+The attack is the string's own, with the pick as with the finger. The body takes some 10 ms to sound in full: up to 1.5 kHz a
+partial starts at 0.4 of its level, above 6 kHz at 0.7. The partials above
+1.5 kHz start brighter than they go on, by 5 dB at 5.6 kHz, for some 50 ms.
+A pick makes no noise of its own; it is brighter than a finger, by 5 dB at
+600 Hz and 8 to 10 dB from 1 kHz up.
+
+## Note ends
+
+`Sound::Release` is what sounds of a note let go: a hand stops the
+string, which falls by 20 dB within about 80 ms, and the body rings out.
+The hand itself is barely heard. In a
+track of `Style::Strums` the next stroke stops
+all strings of the one before.
+
+## History
+
+A swing of a string that has fallen a millionth below the force of its
+pluck is left out, and from revision 4 on the body is silent once its
+resonances have died away after the last one: the samples are 0 from
+there, where before they went on far below anything a sample can hold. A
+long note that has died away renders as fast as its start.

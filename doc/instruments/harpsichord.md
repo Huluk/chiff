@@ -50,4 +50,4 @@ The seed varies the thud of key and jack, and their noise in a release. The stri
 the same. Any seed but 0 gives a thud of its own, so repeated notes can differ.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
-[how it is built](../dev/instruments.md#harpsichord).
+[how it is built](../dev/instruments/harpsichord.md).

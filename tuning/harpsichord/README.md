@@ -27,6 +27,11 @@ which release.
 
 The Flemish one is left out: recorded from afar, it decays with its room.
 
+Not fitted by any recipe: how the partials decay, how the tone swells in and the
+thud of key and jack. They were fitted to the French, the Flemish and the unnamed
+one of the same library. The stops have a [recipe of their
+own](../harpsichord-stops/README.md).
+
 ## Stages
 
 ```sh

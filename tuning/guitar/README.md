@@ -20,8 +20,9 @@ constant before and after the choices; into chiff they are copied by hand.
 | `iowa-guitar` | classical: losses, body | free, no restrictions |
 
 Read off by hand, without a manifest: the lowest resonances of 63 classical
-guitars (Robert Mores' archive, CC BY 4.0), the timing of strums (GuitarSet,
-CC BY 4.0; NoiseCollector, CC BY 3.0). See `CREDITS.md`.
+guitars, from taps on them (Robert Mores' archive, CC BY 4.0), the timing of the
+pick's strums (GuitarSet, CC BY 4.0, 974 strokes by six players; chords by
+NoiseCollector, Freesound, CC BY 3.0). See `CREDITS.md`.
 
 ## Stages
 
@@ -102,7 +103,8 @@ with all notes in sight. "Before" is chiff's guitar of revision 1.
   picks, in bands from 0.3 to 12 kHz. The archtop has the same: that of
   its recording sounds distorted. Steel with a finger is nylon's difference
   between finger and pick; no recording of it was at hand.
-- The thumb's strum is a guess.
+- The thumb's strum is a guess by ear: no recording labelled as a strum with the
+  fingers was at hand.
 - Let go, chiff's strings fall to 1/e in 42 ms on the lowest to 14 ms on the
   highest (`DAMPED` in `strings.rs`). Shinyguitar's 85 releases, partial by partial
   (`fall_ms`), do not reproduce that: some 17 ms from 3 to 13 dB down, 27 on

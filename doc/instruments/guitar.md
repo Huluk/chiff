@@ -52,4 +52,4 @@ speed, the gaps, the level of each string, where the hand plucks. Loudness and l
 stay. For strums that differ use [`Variation::PerSound`](../tracks.md#variation).
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
-[how it is built](../dev/instruments.md#guitar).
+[how it is built](../dev/instruments/guitar.md).
