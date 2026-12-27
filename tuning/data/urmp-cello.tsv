@@ -1,5 +1,5 @@
 #corpus	urmp-cello
-#title	URMP, the University of Rochester Multi-Modal Music Performance Dataset, the cello of four pieces
+#title	URMP, the University of Rochester Multi-Modal Music Performance Dataset, the cello of five pieces
 #authors	Bochen Li, Xinzhao Liu, Karthik Dinesh, Zhiyao Duan, Gaurav Sharma
 #year	2019
 #source	https://zenodo.org/records/5034983
@@ -7,6 +7,8 @@
 #credit	URMP, the University of Rochester Multi-Modal Music Performance Dataset, Bochen Li, Xinzhao Liu, Karthik Dinesh, Zhiyao Duan, Gaurav Sharma (2019), CC0
 #speakers	no
 path	sha256	bytes	url	singer	split	note
+26_King_vn_vn_va_vc/AuSep_4_vc_26_King.wav	d8138f606fbc2c164b6c4738655e81f901d1a9eabc159ff8a94a74b6f86a42eb	12266699	-	urmp-cello	-	detached 0-60
+26_King_vn_vn_va_vc/Notes_4_vc_26_King.txt	8da9c33f2e1b359759be1f8d55c9ae379062e4a071d5e83dd3ab3ddcbd94d351	3297	-	urmp-cello	-	notes
 32_Fugue_vn_vn_va_vc/AuSep_4_vc_32_Fugue.wav	5fb96c224c7330b5249b4316fd69d1793b83c8cec866bf865729160e489c8961	25004222	-	urmp-cello	-	cello 22-50
 32_Fugue_vn_vn_va_vc/Notes_4_vc_32_Fugue.txt	122a21c51b143a56bb7db5201410c0e75b43795de8584b5d2c7a418393e4fa3e	4286	-	urmp-cello	-	notes
 36_Rondeau_vn_vn_va_vc/AuSep_4_vc_36_Rondeau.wav	be43d114f9831f8e43bb0a9678b920e6b09c3faa13ee988674c4a2a5ba8b78c4	18460085	-	urmp-cello	-	cello 20-50

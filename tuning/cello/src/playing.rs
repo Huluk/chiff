@@ -297,6 +297,44 @@ fn scratch(audio: &Audio, turn: f64, (low, high): (f64, f64)) -> f64 {
     db(loudest / (power * SIZE as f64))
 }
 
+/// The strength of `note` in each fifth of its length, in dB, and where in it, in
+/// ms, it is strongest; none for one too short to tell.
+fn fifths(audio: &Audio, note: &Scored) -> Option<([f64; 5], f64)> {
+    let rate = f64::from(audio.rate);
+    let every = (0.005 * rate) as usize;
+    let from = (note.start.max(0.0) * rate) as usize;
+    let to = ((note.start + note.length) * rate) as usize;
+    let samples = audio.samples.get(from..to.min(audio.samples.len()))?;
+    let power = |x: &[f64]| x.iter().map(|x| x * x).sum::<f64>() / x.len() as f64;
+    if samples.len() < 40 * every {
+        return None;
+    }
+    // Over 25 ms, some periods of the lowest notes.
+    let strong = samples.windows(5 * every).step_by(every).map(power);
+    let strong: Vec<f64> = strong.collect();
+    let most = (0..strong.len()).max_by(|&a, &b| strong[a].total_cmp(&strong[b]))?;
+    let fifth = samples.len() / 5;
+    let of = |k: usize| db(power(&samples[k * fifth..(k + 1) * fifth]) + 1e-14);
+    Some((std::array::from_fn(of), 5.0 * most as f64 + 12.5))
+}
+
+/// How detached `notes` of 0.25 to 1 s fade: by how many dB from their strongest
+/// fifth to their last (`fades`), and after how many ms they are strongest
+/// (`fullest`).
+pub fn fades(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
+    let short = notes.iter().filter(|n| (0.25..=1.0).contains(&n.length));
+    let heard = short.filter_map(|note| fifths(audio, note));
+    let values = heard.flat_map(|(fifths, fullest)| {
+        let most = fifths.iter().copied().fold(f64::MIN, f64::max);
+        let value = |name: &str, value| Value {
+            name: name.into(),
+            value,
+        };
+        [value("fades", most - fifths[4]), value("fullest", fullest)]
+    });
+    values.collect()
+}
+
 /// What is measured on `notes`, played in `audio`, a value per note:
 ///
 /// - `sways`: how far the pitch swings either way between 4 and 8.5 Hz, in
@@ -305,6 +343,8 @@ fn scratch(audio: &Audio, turn: f64, (low, high): (f64, f64)) -> f64 {
 /// - `wanders`: how far the level moves slower than 3 Hz, in dB, and `wobbles`:
 ///   how far each partial's between 3 and 9 Hz, `trembles`: how far the level
 ///   faster than 9 Hz;
+/// - `grows`: how much stronger the last fifth of a note of 0.25 to 1.2 s is than
+///   its first, in dB;
 /// - `turns`: how far the level dips where a bow turns, in dB; `between_notes`:
 ///   how far it falls, by band, in the middle between notes 50 to 250 ms
 ///   apart; `scratch`: how strong the noise between the partials is where a bow
@@ -411,6 +451,11 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
             }
         }
     }
+    for note in notes.iter().filter(|n| (0.25..=1.2).contains(&n.length)) {
+        if let Some((fifths, _)) = fifths(audio, note) {
+            add("grows".into(), fifths[4] - fifths[0]);
+        }
+    }
     let hop = (rate * STEP) as usize;
     let power = |x: &[f64]| db(x.iter().map(|x| x * x).sum::<f64>() / hop as f64 + 1e-14);
     let levels: Vec<f64> = audio.samples.chunks_exact(hop).map(power).collect();
@@ -452,10 +497,11 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
     values
 }
 
-/// What [`measure`] measures, by name, in order.
+/// What [`measure`] and [`fades`] measure, by name, in order.
 pub fn names() -> Vec<String> {
     let whole = [
-        "sways", "pace", "width", "wanders", "trembles", "wobbles", "turns",
+        "sways", "pace", "width", "wanders", "trembles", "wobbles", "grows", "turns", "fades",
+        "fullest",
     ]
     .map(String::from);
     let apart = APART.map(|(low, _)| format!("between_notes.{low}"));
