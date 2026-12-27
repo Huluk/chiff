@@ -29,6 +29,13 @@ pub fn right_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError>;
 
+pub fn right_hand_in(
+    track: Track,
+    bars: &Bars,
+    figure: RightFigure,
+    harmony: &Harmony,
+) -> Result<Track, HandError>;
+
 pub fn ornaments(
     track: &Track,
     bars: &Bars,
@@ -151,6 +158,13 @@ pub enum Figure {
 }
 impl Figure {
     pub fn usual(instrument: &Instrument) -> Figure;
+}
+
+pub enum RightFigure {
+    SecondVoice,
+    Chords,
+    InnerVoice,
+    Suspensions,
 }
 
 #[derive(Default)]

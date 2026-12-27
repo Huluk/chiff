@@ -314,7 +314,7 @@ fn by_themselves(sung: &Sung, keys: &[u8], tonality: Key) -> f64 {
 /// The likeliest choice for each of `count` places, as a whole (Viterbi):
 /// `options` gives those of a place and how likely each is by itself, `step`
 /// how likely one is after one of the place before.
-fn likeliest<T: Clone>(
+pub(super) fn likeliest<T: Clone>(
     count: usize,
     options: impl Fn(usize) -> Vec<(T, f64)>,
     step: impl Fn(usize, &T, &T) -> f64,
