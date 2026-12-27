@@ -2,7 +2,7 @@
 
 The voice's recipe: chiff's man's and woman's voice tuned to sung recordings,
 as Tontreffer's second voice fit did it; what that fit taught is in
-[tried and set aside](../../doc/tried.md#voice-the-fit-to-singers).
+[tried and set aside](../../doc/dev/tried.md#voice-the-fit-to-singers).
 
 Level: **fitted here in part.** The recipe fits the formants and their
 bandwidths, the folds' pulse, the tilt, the vibrato's rate and how far singers

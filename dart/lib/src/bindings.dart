@@ -35,10 +35,10 @@ external Pointer<ChiffData> chiff_organ_data();
 @Native<Void Function(Pointer<ChiffSamples>)>()
 external void chiff_free(Pointer<ChiffSamples> samples);
 
-/// A planning session (`ChiffSession` in chiff.h).
+/// A session (`ChiffSession` in chiff.h).
 final class NativeSession extends Opaque {}
 
-/// Where a planning error lies; the largest size where not known.
+/// Where an error in a track lies; the largest size where not known.
 final class ChiffErrorPlace extends Struct {
   @Size()
   external int track;

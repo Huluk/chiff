@@ -19,7 +19,7 @@
 - Sounds need not match Tontreffer's. A change of a model's output raises
   its `revision`; a change that is not meant to alter a sound leaves every
   sample as it was: `crates/chiff-check/against.sh` compares with main
-  ([doc/testing.md](doc/testing.md)). Between platforms a sample differs by
+  ([doc/dev/testing.md](doc/dev/testing.md)). Between platforms a sample differs by
   2^-20 at most.
 - The library does no I/O, starts no threads and keeps no global state;
   rendering is deterministic for a given seed.
@@ -43,6 +43,14 @@
   (bit-identical or not), interface, error codes, `chiff.h`,
   compatibility; "Nothing" where so. Tontreffer only where it starts
   using the change.
+- Documentation has two readers, on separate pages. `doc/`, the READMEs and
+  the public rustdoc are for someone using chiff; `doc/dev/` is for someone
+  working on it. How something is computed, fitted, checked or was decided, code
+  paths, plans, clips and placements, rejected options, history and comparisons
+  with Tontreffer go only into `doc/dev/`. User pages do not mention the planner.
+- Writing: start a page with what the reader can do with it. An example comes
+  before the rules. Short sentences, one thought each; lists and tables for what
+  is looked up. Each fact has one home, and other pages link to it.
 - Tuning data (`chiff-tune`): agents on this machine set
   `CHIFF_TUNE_DATA=$HOME/Documents/chiff/data`, a cache shared
   by all worktrees, so each corpus is downloaded once; without it the

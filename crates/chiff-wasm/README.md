@@ -2,7 +2,7 @@
 
 chiff for JavaScript, as WebAssembly: the Rust API as classes by
 [wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen), taking the
-JSON of the [C interface](../../doc/c-interface.md#the-request) as objects.
+JSON of the [C interface](../../doc/dev/json.md) as objects.
 The package in [`js`](../../js/README.md) builds and describes it.
 
 ## Licence

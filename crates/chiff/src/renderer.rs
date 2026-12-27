@@ -51,7 +51,7 @@ pub struct Samples {
 }
 
 /// The longest a [`Sound::Release`] is on any instrument, and so the
-/// longest a sound or a plan with [`crate::NoteEnd::Release`] sounds past
+/// longest a sound or a track with [`crate::NoteEnd::Release`] sounds past
 /// where its last note is let go.
 pub const MAX_RELEASE: Micros = Micros(2_000_000);
 

@@ -9,7 +9,7 @@ import 'types.dart';
 /// `{'note': ...}`, in order of start, then of pitch. The melody is not among
 /// them. Empty without a note or a chord in the bars.
 ///
-/// [leftHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the `bars`
+/// [leftHand] is JSON too (`doc/dev/json.md`, "Sessions and tracks"): the `bars`
 /// and their `beats`, the `key`, and as far as known the `figure` and the
 /// `chords`; chiff chooses the rest. Throws a [ChiffException] if chiff cannot
 /// read one of the two, [ChiffError.invalidHand] where there is no such hand,
@@ -23,7 +23,7 @@ List<Map<String, Object?>> arrangeLeftHand(
 /// that plays it, so that it sounds fuller: events to add to the track, as
 /// [arrangeLeftHand] returns them.
 ///
-/// [rightHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the
+/// [rightHand] is JSON too (`doc/dev/json.md`, "Sessions and tracks"): the
 /// `bars` and their `beats`, the `key`, the `figure` if one is
 /// wanted, such as `moving_voice`, and the `chords` if known. On a piano without
 /// a figure the `amount` from 0 to 1, 0.5 if left out, says how many notes. For a left hand as well, add these notes to
@@ -53,7 +53,7 @@ List<(int, Object)> arrangeOrnaments(Map<String, Object?> track) => [
 /// Chords to accompany [tune], each with its tick, until the next one's:
 /// `(960, {'root': 7, 'kind': 'major'})`. Empty for a tune without notes.
 ///
-/// [tune] is JSON (`doc/c-interface.md`, "Chords for a tune"): its `key`, its
+/// [tune] is JSON (`doc/dev/json.md`, "Chords for a tune"): its `key`, its
 /// `notes`, its `metre` and what else its score says, in ticks, `quarter` of them
 /// to a quarter note. For the `chords` of a hand, give their ticks as times.
 /// Throws a [ChiffException] if chiff cannot read it, [ChiffError.invalidTune]

@@ -2,11 +2,11 @@
 
 ## How to use
 
-The last step of level 2: a piece's tracks, and any finished audio, on one
+A piece's [tracks](tracks.md), and any finished audio, on one
 time axis, rendered while it plays and mixed block by block. Three types:
 
 - `Part`: one thing that sounds. `Part::track(session, track)` is a
-  performer's track, planned at once and rendered by the timeline.
+  performer's track, checked at once and rendered by the timeline.
   `Part::audio(samples, rate)` is finished audio, wherever it is from.
   `at` sets its start (µs, 0 by default), `gain_db` its gain, `pan` its
   place in [stereo](#stereo).
@@ -103,16 +103,11 @@ the same moment.
 
 ## The mix
 
-Each track is mixed apart by [its formula](planner.md#placements-and-the-mix),
-its fade included, then added; each part is multiplied by its gain and added in
-the order the parts were added, each sum rounded to f32.
-
-Where the sum goes above 0.89 (−1 dBFS) it is held there by Tontreffer's
-`LevelRule`. The sum is cut into cells of 1 ms; a cell over the limit
-pulls the gain down to what it needs, over itself and the cell before,
-reached over 5 cells and left over 200; where pulls overlap, the deepest
-wins. Everywhere else the samples are the sum's, bit for bit.
-`Timeline::unlimited` gives the plain sum, which may go above full scale.
+Tracks and audio are added up, each part times its gain. Where the sum goes above
+0.89 (−1 dBFS) its peaks are held there: the gain dips for a moment around the peak,
+and everywhere else the samples are the plain sum's. `Timeline::unlimited` leaves the
+peaks as they are, also above full scale. How the limit works is in
+[the timeline's sum](dev/planner.md#the-timelines-sum).
 
 ## Stereo
 
@@ -151,7 +146,7 @@ timeline.add(Part::track(&session, &guitar)?.pan(0.4))?;
 
 Sound from all around needs each part apart, for an engine that filters it by
 its direction: a timeline for each part gives that now, but each holds its own
-peaks ([roadmap](roadmap.md#later-versions)).
+peaks.
 
 ## The peak
 

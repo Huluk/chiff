@@ -38,7 +38,7 @@ fn bits(samples: &[f32]) -> Vec<u32> {
     samples.iter().map(|s| s.to_bits()).collect()
 }
 
-/// `sum` held at the peak limit by the rule of doc/timeline.md, written the
+/// `sum` held at the peak limit by the rule of doc/dev/planner.md, written the
 /// long way: every cell of 1 ms over the limit pulls the gain at the start
 /// of the cells around it, and the deepest pull holds.
 fn held_by_the_rule(sum: &[f32], cell: usize) -> Vec<f32> {

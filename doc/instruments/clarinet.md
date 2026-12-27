@@ -2,8 +2,7 @@
 
 `Instrument::Clarinet`: a B♭ clarinet, a bass clarinet below D3, or the
 bass or the B♭ clarinet alone, its breath heard with it, at note
-loudness. Model:
-`crates/chiff/src/instrument/clarinet/`, on the additive tone of `synth/`.
+loudness.
 
 - **Plays**: notes and runs, tongued or slurred
   ([articulation](../articulation.md#steps-of-a-run)). No chords.
@@ -66,13 +65,6 @@ clarinet's own attack, so a long note sounds the same however it began.
 The seed draws the breath's noise and the wavering of the harmonics'
 levels; notes of the same pitch, length and seed sound the same. A run
 draws all its notes from its seed.
-
-## Unlike Tontreffer
-
-From revision 3 on the clarinet's breath differs from Tontreffer's in
-values, not in code: 7 dB louder on the B♭ clarinet and 14 dB on the bass,
-starting 3 dB stronger than it goes on (was 12), and on every note only
-from below the note up (was above F6 alone). The kinds alone are chiff's own.
 
 ## Fitted to
 

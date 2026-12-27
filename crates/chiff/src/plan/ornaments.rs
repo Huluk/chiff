@@ -1,7 +1,7 @@
 //! Ornaments: the notes a player adds to one of a melody or of a left hand.
 //!
 //! How short those of Irish music are follows published measurements of flute
-//! recordings (`doc/planner.md`). The shakes, striking up, leaning and the
+//! recordings (`doc/dev/arranging.md`). The shakes, striking up, leaning and the
 //! mordent of the harp follow the advice of the harpist Andrew Lawrence-King
 //! (`CREDITS.md`).
 
@@ -122,7 +122,7 @@ const ADDED_DB: f64 = -3.0;
 ///
 /// Left as it is: an event that is not a note, a place there is none at, a
 /// note too short (under 135 ms for a cut, a strike and a roll, 210 ms for a
-/// trill and a mordent, 350 ms for a turn, 400 ms for a shake; `doc/planner.md`
+/// trill and a mordent, 350 ms for a turn, 400 ms for a shake; `doc/arranging.md`
 /// has the others; longer on a voice and in a slow harmony) or with a start before 0, and a track of another style than a
 /// melody or a harmony. Of two ornaments on one event, the first is played.
 pub fn play_ornaments(

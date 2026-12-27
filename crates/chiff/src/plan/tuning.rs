@@ -4,7 +4,7 @@ use core::f64::consts::LN_2;
 
 use crate::error::Error;
 
-/// How keys get their Hz. Tracks planned together are tuned together.
+/// How keys get their Hz. Tracks of one session are tuned together.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Tuning {
@@ -73,7 +73,7 @@ impl TuningTable {
 
     /// Twelve offsets in cents from equal temperament, C to B, the same
     /// in every octave. Each must be finite, else
-    /// [`Error::InvalidTuning`] at its place (1 for C) when planned
+    /// [`Error::InvalidTuning`] at its place (1 for C) when a track is made
     /// or asked for a key.
     pub fn twelve(offsets: [f64; 12]) -> TuningTable {
         TuningTable {

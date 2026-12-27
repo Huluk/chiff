@@ -27,10 +27,10 @@ final class ChiffException implements Exception {
   /// chiff's message, for people: its wording may change.
   final String message;
 
-  /// The track of a planning error (its index in the piece), if known.
+  /// The track of an error in a track (its index in the piece), if known.
   final int? track;
 
-  /// The event of a planning error (its index in its track's events), if
+  /// The event of an error in a track (its index in its track's events), if
   /// known.
   final int? event;
 
@@ -63,7 +63,7 @@ final class ChiffLoadException implements Exception {
 
 /// The failures chiff names, by their codes in chiff.h (`CHIFF_ERROR_`
 /// and the name in capitals). 18 to 20, the voice's, 21, the key's, and
-/// 22 to 32, the planner's and the timeline's, 33, the emphasis's, 34, the
+/// 22 to 32, those of tracks and the timeline, 33, the emphasis's, 34, the
 /// tune's, 35, MIDI's, 36, a hand's, and 37 and 38, a pan's and stereo's, are
 /// unstable: what they refuse may change in any release.
 enum ChiffError {

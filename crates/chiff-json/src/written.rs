@@ -1,5 +1,5 @@
 //! What the interfaces return as JSON: notes `chiff::arrange` wrote and chords it
-//! found, in the shape doc/c-interface.md gives.
+//! found, in the shape doc/dev/json.md gives.
 
 use chiff::arrange::TuneError;
 use chiff::{Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};

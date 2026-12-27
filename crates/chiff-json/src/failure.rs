@@ -23,7 +23,7 @@ codes! {
     /// `data` is neither null nor `chiff_organ_data()`.
     CHIFF_ERROR_INVALID_DATA = 2,
     CHIFF_ERROR_INVALID_UTF8 = 3,
-    /// Not JSON, or not a request of the shape doc/c-interface.md gives.
+    /// Not JSON, or not a request of the shape doc/dev/json.md gives.
     CHIFF_ERROR_BAD_JSON = 4,
     /// chiff panicked: a bug.
     CHIFF_ERROR_PANIC = 5,

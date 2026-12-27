@@ -1,0 +1,442 @@
+# How arranging works
+
+What the steps of [arranging](../arranging.md) do in detail, what they are fitted to
+and how good they are. How to use them is on that page. The code is
+`crates/chiff/src/arrange/` and `crates/chiff/src/improvise/`.
+
+## Hands
+
+`split_hands` searches the most comfortable way to play the notes. Chord by chord (notes
+within 30 ms) the lowest go to the lower hand and the others to the upper; a
+hand pays for each jump, less the longer it had for it, for stretching over
+about an octave, notes it still holds included, for notes on the other side
+of B3, for playing while it holds a note, and for idling. The amounts are
+fitted to piano parts of the OpenScore Lieder Corpus (CC0; see
+[credits](../../CREDITS.md)), taking the staff a note is written on for its
+hand. In 495 songs by 42 composers it was not fitted to, 91 % of the notes
+go to their staff, against 84 % for a split at middle C. It errs most where
+the hands share a register, as with broken chords above middle C close under
+the melody.
+
+A chord event with notes for the lower hand becomes its notes, as a chord
+event is all of the upper hand; a note's place in the events, which errors
+name, moves with it. A track comes back as it is in another style, where a
+note is already of the lower hand, and where no two notes sound together.
+
+## Left hand
+
+Each chord lasts from its start to the next one's and changes on a beat: a beat
+plays the one that sounds longest in it, the earlier of equals. One that ends
+before the first chord gets no notes. A figure starts anew with each chord, each
+bar, and each half of a bar of four beats or of 6/8. The key is read by
+`MovingBass` alone. It is one for the whole track: where a song changes key,
+pass the part in each key as a track of its own, with its bars; each then ends
+on a held chord.
+
+A kind of chord has up to four notes: root, third, fifth and a sixth or a
+seventh. `Broken` and `BassAndChords` play the sixth or seventh in place of the
+octave, a hymn always has it, and `Held`, a triad struck at once, leaves it out.
+
+**Figures**, among the common ones of the left hands in the songs of the
+OpenScore Lieder Corpus: `Broken`, root, fifth, octave (or seventh) and tenth
+and back, a note for each part of a beat, ringing on until the chord changes, as
+under a pedal; `BassAndChords`, the root on the first beat and the chord on the
+others; `Held`, a triad struck at once. `Hymn`, `MovingBass`, `OpenFifths` and
+the three open ones, `OpenChords`, `Rising` and `StrongAndWeak`, are described
+below. The last chord is always held. The lowest roots lie from D2
+to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
+under the melody is left out. These choices are by judgement.
+
+The instruments play the figures in their own ways, by judgement too: on the organ,
+whose notes do not fade, a broken chord does not ring on and the bass of
+`BassAndChords` lasts one beat; the harp rolls its chords, 28 ms from one note to the
+next, and the harpsichord, 18 ms.
+
+**Hymns.** `Hymn` spreads each chord over a bass, a tenor and an alto, each led
+to the next by small steps. An organist plays the bass with the feet, so the
+three may lie more than a hand apart. Each voice pays for each semitone it
+moves, and the voices for lying low, high or far apart, for a chord without its
+fifth or not over its root, and for parallel fifths and octaves; the cheapest
+way through the piece is played. The costs are fitted to 172 hymns of the [Open
+Hymnal Project](../../CREDITS.md) (public domain). In 110
+others, given the chord, the soprano and the voices before, it picks the same
+three notes as the hymn in 50 of 100 chords, of 16 ways on average; taking the
+nearest notes over the root would in 13. As many chords as in the hymns, 7 of
+10, are over their roots, the first and the last nearly always. On the organ a
+tenor or an alto that stays is held on, up to a minute. The voices sound alike,
+each 8 dB under the melody, but not under an organ's
+[moving voice](#a-voice-in-the-right-hand).
+
+**Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of
+100 places in nine harpsichord pieces looked at: a note a beat, two on the last
+beat of a bar and before the last chord, in a compound metre one for each
+division. The likeliest line is searched: how likely a note is depends on its
+place in the chord, the key and the register, and on how the line comes to it,
+by step or leap, onward or back. The amounts are fitted to 23 of 52 harpsichord
+pieces of the [Mutopia Project](../../CREDITS.md) (CC0, no
+fugues). In the other 29, given the chord and the line before, the likeliest key
+is the composer's in 36 of 100 notes, of 32 keys; the nearest root in 24. Two
+amounts, for going back and for stepping on, are set lower than fitted, as the
+likeliest line of all otherwise steps twice as often as the pieces do. It rests
+where the melody goes too low for it.
+
+**Open fifths.** `OpenFifths` plays the root, the fifth and the octave one after
+another and leaves the third out, the last chord included; a diminished chord
+has its third instead of a fifth. The notes rise at the start of a chord, an
+eighth apart, in a bar of three beats a beat apart; then a fifth or an octave
+follows on each beat left. Both halves of a bar are one where the chord stays.
+All ring on until the chord changes. The roots lie from D2 to C♯3, an octave
+lower only where that stays on the folk harp's strings, from C2 on. Folk
+harpists call the figure 1-5-8, and harp guides name it as the most common
+accompaniment. It suits the instrument and its tunes: without a third it goes
+with a tune in any mode, and nearly every fifth lies on strings tuned to one
+key, so no lever is moved. No openly licensed folk harp arrangements were found
+to fit it to: the figure and its rhythm are by judgement. In the 13 harp pieces
+and studies of [HARPSET](https://doi.org/10.5281/zenodo.18282225) (Lucía Mena
+García, 2026, CC BY 4.0), looked at but not fitted to, the left hand never
+strikes two notes at once, and in 73 of the 91 bars it plays in it starts on its
+lowest note.
+
+**Open chords.** Three figures that leave room for the tune, made for harps:
+
+- `OpenChords` strikes a chord where it changes and lets it ring: root, fifth and
+  tenth, one after another, 60 ms apart. One that stays for more than four
+  seconds is struck again with a bar. Where the tune holds a note, a figure rises
+  through the chord to the tune's next note: root, second, third, fifth, octave
+  and on, an eighth apart. It does so under notes of three quarters or more, from
+  a quarter after them, and under a half note that ends a phrase, from an eighth
+  after it.
+- `Rising` plays close triads in the octave under the tune instead, and the figure
+  from the start of the note held, in place of a chord.
+- `StrongAndWeak` gives each bar, or each half of one of four beats, a strong
+  beat and a weak one: the root, with fifth, octave and tenth rolled over it,
+  35 ms apart, then fifth and octave together, softer, on the last beat.
+
+In all three the bass falls on the beat and the others follow it, the root lies
+from C2 to B2 where it is spread, and no third, second or tritone over the bass
+lies below C3. The second is left out where it is not in the key. Against the
+tune the bass of `StrongAndWeak` is at −5 dB, its chord at −7 and the weak one at
+−9; the chords of the others are at −6 and the figure that rises at −7. An
+instrument that sustains strikes each chord at once. `StrongAndWeak`, the bass on
+the beat and the clear low register follow the advice of the harpist [Andrew
+Lawrence-King](../../CREDITS.md) for early harps; the rest is by judgement, and all
+numbers are set by ear.
+
+## Chords for a tune
+
+- **Which chords**: in major and minor all major and minor triads and three
+  diminished ones, those outside the key seldom; a dominant, also of another
+  chord, has its seventh where that is sung. In Dorian and Mixolydian six triads
+  of the mode.
+- **Where they change**: at the bar line, and at the half bar in 4/4, 2/2, 6/8
+  and other bars with two halves of a dotted quarter note or more. An upbeat of
+  at most half a bar has none.
+- **How they are found**: each bar or half has the chord that is likeliest
+  there, all others considered (a conditional random field): by how long each
+  note sounds in it, its last note, those just before and just after it, by the
+  chord before and the one after, and by how often the mode has each chord,
+  first, last and anywhere. How well a note goes with a chord depends on its
+  steps above the root and, in major and minor, on its degree of the scale, how
+  well one chord follows another on the steps between their roots. Phrases are
+  not looked at.
+- **Chant** has no bars. After the accompaniments of the Solesmes tradition its
+  chords are few and change only where a neume starts, rather between phrases;
+  the other notes pass. In minor the chords of the raised seventh are left out.
+
+The tables are fitted to 542 songs of the OpenScore Lieder Corpus and 206 folk
+tunes and older popular songs with chord symbols (all CC0; see
+[credits](../../CREDITS.md)) by [their recipe](../../tuning/chords/README.md). In 112
+other folk tunes, given the melody and the key, the chord is the one written in
+70 % of the bars or halves in which something is sung, in 253 Lieder by other
+composers in 51 % (always the tonic: 30 %). Much of the rest is taste, as many
+chords go with a melody: 82 % of the time sung in the folk tunes is on a note of
+the chord found, 79 % on one of the chord written.
+
+How often Dorian and Mixolydian have each chord and how one follows another is
+set by hand, as too few songs in them were at hand to fit to; so is all of chant.
+Those weights come from Tontreffer's harmoniser; those of Mixolydian, and what a
+change costs in a chant, are by ear.
+
+`downbeat` takes the beat or half of one within the first bar that puts long notes and
+the ends of phrases on the strongest places, 0 if none is better than the start.
+
+## Chords for a track
+
+`harmonize` reads the melody as a `Tune` and gives it to `chords`: the track's lead, or
+the highest notes where it has none, each until the next, at the nearest 24th of
+a quarter note in its bar. So notes held into the next, chords under the melody
+and a lower hand change nothing. A track says nothing of changes of metre,
+caesuras or chant: with the score at hand, `chords` knows more. It takes any
+instrument, also one that has no left hand.
+
+`guess_key` goes by how long each note of the melody sounds in all and by the last
+one. It is fitted to the same songs, and right in 229 of the 253 other Lieder and 104
+of the 112 other folk tunes, of which 5 are Dorian or Mixolydian; where it is wrong,
+mostly a key with nearly the same notes.
+
+## Right hand
+
+The melody stays as it is, the highest note and the loudest: the added ones are 9
+dB softer or more, as under any [lead](../tracks.md#harmony). They last as long as
+its notes and lie 2 to 12 semitones under them, none below G3. `amount` is how
+many, from 0, none, to 1, two under nearly every note. At a half it is about as
+many as in the songs below.
+
+How many notes and which are fitted to 20 783 notes in 675 songs of the
+OpenScore Lieder Corpus (CC0; see [credits](../../CREDITS.md)),
+those where the piano's right hand plays the singer's melody: a third stand
+alone, four in ten have one note under them and the others two or more. They
+have more on bars and beats, on long notes and on repeated ones, and stay with a
+number for a while. Which notes go best is searched for the whole tune: notes of
+the chord and of the key, thirds and sixths first, that move little or along
+with the melody, without a row of fifths. In songs by composers it was not
+fitted to, given the chord and the notes before, the likeliest single note is
+the composer's in 52 of 100, where the nearest note of the chord is in 44; of
+two notes both are in 53, the nearest in 42. The amounts are then fitted to all
+songs. How much the place of a note and the number before it weigh is set by
+hand, as the likeliest numbers of all otherwise hardly ever change.
+
+### A voice in the right hand
+
+- `SecondVoice`: a third or a sixth under each note, as in a duet; what
+  `RightFigure::usual` gives for the harpsichord, the organ and the harp. The piano
+  has none: there it is `right_hand`.
+- `MovingVoice`: runs on under the notes of the melody with a motif that returns, as
+  the altos in the chorale preludes of Bach's Orgelbüchlein: up to four notes to a
+  slow beat, two to a quick one, and it rests on the last note.
+- `Suspensions`: a second voice that is held over into the next chord or note where
+  that makes it a dissonance, and goes a step down to a consonance while the melody
+  waits. It keeps to the rules in G. H. Stölzel's Kurzer und gründlicher Unterricht
+  (about 1719 to 1749; Derek Remeš, Music Theory Online 26.3, 2020): against the
+  bass the ninth goes to the octave and the fourth to the third, under the tune the
+  second to the third, on the beat, with a consonance before; but the seventh of a
+  dominant may be held over, too. How many there are depends on the chords and the
+  tune: often one in four to eight beats, in some lines none.
+
+None goes below G3, and the best line is searched for the whole tune. The hymn of
+the left hand stays clear of a note that is held over: the bass has the root, and
+the tenor and the alto leave out the note it goes to.
+
+The voice is 4 dB softer than the melody. On the organ a moving voice is as loud, and
+a hymn under it, too, its bass 3.5 dB louder, so that all voices sing alike as on one
+manual; play both hands with the same stops for it. Under anything else the hymn is
+8 dB softer.
+
+The motifs, distances and moves of the moving voice are counted in ten of those
+preludes (public domain; see [credits](../../CREDITS.md)) by
+[their recipe](../../tuning/right-hand/README.md); the rest is set by hand, in the same
+place.
+
+Ornaments go on the melody, not on the voice: improvise them after both hands.
+
+## Expression
+
+`improvise::expression` reads the notes alone, so a song without a single dynamic mark gets it
+too; on a track with dynamics it comes on top, and applied twice it is added
+twice. The same track and seed give the same result. It shapes a melody and a
+harmony on every instrument but the organ and the harpsichord, whose keys sound
+as loud however they are struck; their tracks, and those of other styles, come
+back as they are.
+
+`strength` is the share of the amounts below, from 0, the track as it is, to
+1, plain to hear. The amounts are set by judgement; at 0.5 a piano's high
+notes stand out about as much as pianists have them, the phrases more. The
+voice's are set after recordings of a choir and a quartet
+([credits](../../CREDITS.md)), its high notes too at 0.5 about as singers have
+them. More than 1 counts as 1, less than 0 and NaN as 0.
+
+Each event's `gain_db` changes by the sum of these times the strength, here
+for the piano:
+
+- **Phrases.** The melody line (in a harmony the given line, else the
+  highest note of the upper hand, without a note that lies under higher ones for as
+  long as it lasts) is cut at rests of 250 ms or more. A
+  part that lasts over 9 s is cut again where time, pitch and rests change
+  most (Cambouropoulos 2001), rather near its middle, never into fewer than
+  4 notes; each phrase in the same way into parts of 4.5 s or less. A phrase
+  of 4 notes or more is an arch for all notes under it: from -1 dB up to
+  +0.5 dB at its highest note (at 40 to 75 % of its time) and down to
+  -1.5 dB. So is each part, on top: from -2.5 dB up to +1 dB and down to
+  -2 dB.
+- **Melody notes** gain 4 dB for each octave above the notes around them, the
+  mean of the whole line's mean key and that of the part, at most 3 dB; lower
+  ones lose as much.
+- **The lower hand** is 4.5 dB softer where the track has a lead, but for
+  notes of the given line, and gains 2.5 dB for each octave above the mean of
+  its notes within 2 s, at most 2.5 dB; lower ones lose as much.
+- **Following**: notes not of the melody swell with it, by the mean of what
+  its notes within 1.5 s gain for their pitch.
+- **Accents**: 85 % of what the planner adds for an event's weight is taken
+  back, as pianists play a downbeat hardly louder.
+- **Chance**: up to 1 dB either way, drawn from the track's seed, the
+  start and the pitch, whatever the track's `Variation`.
+
+Players of other instruments do more or less of it. The boosts of high notes,
+the lower hand's too, are times the share below, and phrases have other
+levels at their start, their peak and their end, their parts' on top:
+
+| Instrument | High notes | Phrases, dB | Parts, dB |
+|---|---|---|---|
+| Piano, plain tone | 1 | -1, 0.5, -1.5 | -2.5, 1, -2 |
+| Voice | 5 | 0, 0, -2 | 0, 0, 0 |
+| Flute | 0.5 | 0, 0, -1 | 0, 0, -2 |
+| Clarinet | 0.3 | 0, 0, -1 | 0, 0, -2 |
+| Guitar, harp | 0 | 0, 0, -1 | 0, 0, -2 |
+
+An event's [emphasis](../articulation.md#emphasis) follows the gain it ends up
+with, but for the accents, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above,
+in steps of 0.25, its own added and the sum held to −1 to 1: louder notes are
+also played more strongly. The track's gain, the accents and the levels in a
+chord, which the planner adds later, do not count. This is only for an
+instrument that has an emphasis, the piano and the guitar; on others emphases
+stay as they are.
+
+A chord event counts as its highest note, by the upper hand. In a harmony,
+times here are written times, divided by `Track::tempo_factor`, but the 9 s.
+
+## Rubato
+
+`strength` goes from 0, none, to 1, much, as a pianist takes who takes a
+lot. At 1:
+
+- **Arrivals.** Where a note of the melody is over 1.4 times as long as the
+  one before, from start to start, up to 300 ms before it are longer by up to
+  49 %, up to 250 ms after it by up to 13 %. In full after 2.5 s since the
+  last arrival, a tenth right after it; in full on a metric weight of 1, a
+  fifth on one of 0.3 or less, and at three fifths each in a track without
+  weights; by chance a fifth more or less, drawn from the track's seed and
+  the start. A downbeat the melody runs over is not held back.
+- **Phrases**, those of the expression, slow down by up to 13 % within the
+  last second.
+- **The start** is slower by up to 42 % within the first 500 ms, **the end**
+  by up to another 49 % within the last second.
+- **Melody first.** Where notes of a harmony with a lead are struck
+  together, that of the melody comes 16 ms before the others.
+
+A phrase makes up for its stretches evenly, so that the next starts at its
+written time and nothing drifts; only the end comes late. The amounts are set
+by judgement.
+
+`Rubato::apply` moves the starts and ends of events, a given lead, the pedal, the
+sections and the fade-out. Notes starting together as a chord of a harmony keep their
+distances. It finds the melody of each track it plays; `Rubato::at` knows nothing of
+it. In a harmony played faster than written (`Track::tempo_factor`) a `melody_lead`
+is that much less.
+
+## Ornaments
+
+Ornaments fill the time of the note, from its start on, but for a rolled chord. Beyond
+the [table](../arranging.md#playing) of what each plays:
+
+- A trill has at most 12 notes; on a note under 350 ms it is note, above, note.
+- A roll is in thirds of the note; under 405 ms from the first above on, under 270 ms
+  a cut.
+- One leans for half the note, two thirds of a dotted one; the note is 5 dB softer.
+- The notes of a rolled chord lie 22 ms apart, those of a falling one 45 ms.
+
+A short note of a cut, a
+strike or a roll lasts 45 ms, one of the others 70 ms, both 90 ms on the
+voice, which glides from note to note, and at least 5 ms more than the notes
+of a chord of a harmony may lie apart. On the harp each lasts up to 100 ms
+where the note leaves room, and its string is stopped as the next speaks, as
+every string let go. That is about what the graces of the Irish harp take that
+Bill Taylor and Simon Chadwick play on
+[earlygaelicharp.info](https://www.earlygaelicharp.info/Irish_Terms/) after
+Bunting (1840), who says which strings are stopped: at the slow pace of a
+demonstration, the quickest short note lasts 100 ms and the others mostly 120
+to 230 ms, and each is 10 dB down 10 to 50 ms after the next sounds. They were
+timed to check these round values, not fitted. The notes added are 3 dB
+softer, but for the first of a trill and a turn. On the harp they are as loud
+as the note: in the same demonstrations the short notes lie mostly between 6
+dB below the last of their ornament and 4 dB above it, the median even with
+it, that of the quickest 3 dB above. The note above or below is the next of
+the `scale`, which says of each of the twelve pitch classes, from C to B, whether
+it belongs; `Key::scale` of `chiff::arrange` gives that of a key, in minor with the
+minor seventh alone. Without a scale it is a semitone or
+a tone away, whichever the track sounds more, so it fits any mode; for a note
+the tune leaves out its fifths decide. A cut on a note that the melody steps
+down to takes the next higher instead, as the note above has just sounded. An
+ornament that finds its note too short leaves it as it is.
+
+A shake, a short one, striking up and the harp's mordent go from loud to soft and
+from slow to fast, the first note on the beat and as loud as the note written. On
+a note of 900 ms a shake's last 115, 85, 70 and 60 ms, at 0, −2, −3 and −4.5 dB,
+and the note is then held at −4 dB; on a longer note they are slower, by up to
+half, on a shorter one quicker, by up to a fifth. At least a third of the note's
+time is left for it to be held. That is the advice of the harpist
+[Andrew Lawrence-King](../../CREDITS.md); the numbers were set by ear.
+
+The notes of a second voice and of a rolled chord are 5 dB softer than the note,
+those of a falling chord 4 to 5 dB, also under a lead, whose chords the planner
+would else play softer still. A melody with them becomes a harmony of
+`Lead::Equal`. On an instrument of one note at a time they are not played. A
+rolled chord comes up to 66 ms before the beat, so that the tune stays in time;
+at the start of a track, where there is no time before, the note comes as much
+later. Every other ornament starts on the beat.
+
+`ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
+in a row but in the style of a harpist, each drawn from the track's seed, the note's start and its pitch, so a
+repeat of a tune is ornamented a little differently, and in the style of a
+harpist more, and otherwise than before.
+
+- **`Classical`**, trills and mordents. How likely each is depends on the note's
+  length in beats, its place in the bar and how the melody comes to it and goes
+  on, fitted to 1016 trill and 118 mordent signs among 160 883 notes of
+  18th-century scores of the [Mutopia Project](../../CREDITS.md)
+  (CC0). A trill is likeliest on a dotted note on a beat with a step down after
+  it. Fitted to half of the composers and tried on the others, it ranks a note
+  with a trill above one without in 83 of 100 pairs. At an amount of 0.5 the
+  odds are 4.5 times those of the scores, which count the notes of every part:
+  by judgement. A left hand gets some too where it has a line of its own, one
+  note at a time and at least one move in five a step, as `Figure::MovingBass`:
+  at 0.34 times the odds. In the keyboard pieces of the same scores the notes
+  below G3 have 93 ornaments and would have 272 if they had them as often as the
+  notes from E4 on of the same lengths. Chords, whole or broken, get none, and
+  both hands never have one at once.
+- **`Folk`**, cuts, strikes and rolls, as in Irish music. At 0.5 a dance
+  tune has about as many as Irish flute players add, by counts published on the
+  recordings of ITM-Flute-99: in 79 of them, of 15 310 notes, 15 % were cut and
+  4 % struck; those of six players had about 6 % rolled; most of the short notes
+  last 30 to 70 ms (Köküer, Ali-MacLachlan, Jančovič and others, among them
+  *Curating and annotating a collection of traditional Irish flute recordings to
+  facilitate stylistic analysis*). The recordings themselves, without a
+  licence, were not used. Where they go is by judgement: cuts on beats and
+  between notes of one pitch, strikes after a note above and never after a
+  step up, rolls on beats held for a beat or more.
+- **`Harp`**, the style of both harps: shakes, notes struck up to or leaned on,
+  mordents, second voices and chords. What goes where follows what
+  [Andrew Lawrence-King](../../CREDITS.md) advises for Irish and 18th-century
+  music: a phrase closes with a shake, on the note above its last or the one
+  below, and a longer note has a longer one; a long last note reached from below
+  is struck up to; one leans on a long note after a shorter one, for half of it; and
+  few and short ornaments suit a modern harp. The last chord may fall from the
+  top down, as Bunting (1840) describes.
+
+  Pass the whole song as one track. Where its phrases end need not be said: each
+  note sounds more or less like an ending, by how long it is until the next
+  beside the longest nearby, more on a strong beat and on a note of the tonic's
+  chord, and least at the start of the tune. An ornament that closes a phrase, or
+  opens the next, is cheaper the more it does.
+
+  Every ornament has a cost on every note and one after another, and the cheapest
+  way through the tune is played. An ornament costs more the more of its kind were
+  played just before, which fades over about 8 s, so that phrases differ. Where at
+  least eight notes come again with the same pitches and rhythm, the first time is
+  a little plainer and the later ones richer, and the ornament of the time before
+  costs more on the same note. A closing note without a shake costs too; two
+  quick ornaments in a row cost much; none quick goes on a note under 300 ms or
+  one played again. The seed moves each cost, enough that another seed gives
+  other ornaments. The costs were set by judgement and by ear on folk songs, not
+  fitted. `amount` is the price of each ornament: at 0.25 a phrase of those songs
+  had 1.2, 15 % of its notes, at 0.33 it had 1.5, at 0.5 2.2, at 0.75 3.6 and at 1
+  4.9, 60 % of its notes. 0.33 is recommended, and the default in JSON; the other
+  styles have 0.5 there.
+
+  Second voices and chords take the notes of the harmony: that given to
+  `ornaments_over`, else one found as by `guess_key` and `harmonize`. A phrase
+  alone hardly tells its key, so give the harmony where it is known. A
+  note of a chord that is not of the key and not in the tune is left out. Second
+  voices are 3 to 9 semitones below the note, chords only where the track is the
+  melody alone, as a left hand has its own. Notes are leaned on only over a left
+  hand, as without a chord to rub against they sound wrong, and not where the tune
+  ends a phrase on the tonic, which would come late.

@@ -3,8 +3,7 @@
 `Instrument::Voice`: a singing voice, a `Singer` singing a `Phone` (a
 vowel or the hum), at note loudness: the harmonics of the vocal folds'
 pulse through the formants of the vowel, moving with the vibrato and
-wandering, with breath through the same formants. Model:
-`crates/chiff/src/instrument/voice/`, on the additive tone of `synth/`.
+wandering, with breath through the same formants.
 
 **Unstable**: the voice is still being tuned, and its interface will grow.
 Its options and its sound may change in any release;
@@ -234,9 +233,8 @@ same.
 
 ## Tracks
 
-[The planner](../planner.md) takes a voice in `Style::Single` and
-`Style::Melody`: one singer a track, each legato line one clip, the
-melody bit for bit the run of the same notes below its peak limit.
+A [track](../tracks.md#melody) on a voice is one singer, in `Style::Single` or
+`Style::Melody`, and sounds as the run of the same notes.
 `TrackNote::phone` is a step's phone.
 
 ## Blend
@@ -279,18 +277,6 @@ Give each voice of a choir a seed of its own (Tontreffer seeds
 each by its pitch), so each starts, swings and lies off its pitch
 otherwise.
 
-## Errors
-
-In the order they are checked ([order of checks](../errors.md#order-of-checks)):
-a chord or a hit is `Unsupported`; then the vibrato
-(`InvalidVibrato`), the singer (`InvalidSinger`), the voice's phone
-(`InvalidVowel`, `at: None`), `approach_for` (`InvalidApproach`);
-then a note's tongued onset (`Unsupported { .., Tongued }`), its pitch
-and length, or each step's phone in a run (`Unsupported { .., Phone }`,
-`InvalidVowel` with `at`) before the run's steps. In the C interface:
-`CHIFF_ERROR_INVALID_SINGER` (18), `CHIFF_ERROR_INVALID_VOWEL` (19),
-`CHIFF_ERROR_INVALID_APPROACH` (20) ([C interface](../c-interface.md)).
-
 ## Limits
 
 - **Length parity**: a note's release can come out up to 2 samples
@@ -301,29 +287,8 @@ and length, or each step's phone in a run (`Unsupported { .., Phone }`,
   at (3 600 Hz at 8 kHz; half the sample rate for even rates from
   32 kHz); any other, or below 1 Hz, is
   [`InvalidPitch`](../errors.md#invalidpitch).
-- **Highest harmonic**: 6.5 kHz; real singers reach further
-  ([roadmap](../roadmap.md#later-versions)).
+- **Highest harmonic**: 6.5 kHz; real singers reach further.
 - No consonants yet, no hum on a run's step, no casting of a choir.
-
-## Unlike Tontreffer
-
-From revision 2 on the voice differs from Tontreffer's in values, from
-revision 4 on also in code:
-F1 to F4 0.6 as wide, harmonics that waver more (9 % for a man, 12 % for a
-woman, was 4 %), more drift (11 cents, was 4), less shimmer (3.5 % and 1.2 %,
-was 6 %), a woman's jitter and shimmer no longer lower at high notes, a vibrato
-that hardly brightens (n ^ 0.05, was 0.2) and is of another depth in each take
-and starts elsewhere in its cycle. From revision 3 on the man's formants are
-0.93 as high, and the vibrato swings 85 cents (was 70) at a rate the seed moves
-by 0.3 Hz (was 5.2 to 6.2 Hz). From revision 4 on a room that takes too much
-of the fundamental is drawn anew ([blend](#blend)). From revision 5 on a
-single note drifts around its own pitch from 1.6 s on; before, all of it
-stayed as far off as it had drifted over its first 0.8 s. Revision 6 draws
-some personas otherwise, about three in ten, mostly in one trait. Revision 7
-has another random generator: each seed's take is another, and each persona
-is somebody else ([personas](#what-a-seed-promises)).
-Revision 9 is computed faster: its level is worked out from its harmonics,
-no longer measured, and it sounds the same; the personas stayed who they were.
 
 ## Fitted to
 

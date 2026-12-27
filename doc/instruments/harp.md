@@ -1,9 +1,7 @@
 # Harp
 
 `Instrument::Harp`: a concert harp or a [folk harp](#folk-harp), each
-string plucked by a fingertip, alone or rolled in a chord, at note loudness. Model:
-`crates/chiff/src/instrument/harp/`, on the plucked and modal strings of
-`synth/`.
+string plucked by a fingertip, alone or rolled in a chord, at note loudness.
 
 - **Plays**: notes and chords ([articulation](../articulation.md#chords)),
   each string with its own attack. No runs or tonguing.
@@ -21,7 +19,7 @@ radiates the fundamentals of some strings below C3, so low notes have less
 depth than the concert harp's.
 
 A left hand made up for it plays [strong and weak
-beats](../planner.md#left-hand) unless told otherwise, one for the concert harp
+beats](../arranging.md#left-hand) unless told otherwise, one for the concert harp
 open chords. Rolls, accents and the seed are as on the concert harp.
 
 ## Strings
@@ -75,7 +73,7 @@ strings, which fall by 20 dB within about 65 ms, all pitches and partials alike,
 and the [board](#board) rings out. A chord's strings are stopped at once; one not
 yet plucked by then stays silent. In a track each note is
 stopped at its written end, so write a string that is to ring on as long as it
-rings. Left hands made up by [`chiff::arrange::left_hand`](../planner.md#left-hand) in
+rings. Left hands made up by [`chiff::arrange::left_hand`](../arranging.md#left-hand) in
 `Broken`, `OpenFifths` and `OpenChords` are written so.
 
 Both harps share the time, 28 ms to 1/e. It is measured on one harp, from C3 up;
@@ -97,7 +95,7 @@ loudness stays. The same seed gives the same pluck, and a release fits the note 
 its seed.
 
 In a track each note is plucked anew only with
-[`Variation::PerSound`](../planner.md) (`"variation": "per_sound"`); by default all
+[`Variation::PerSound`](../tracks.md#variation) (`"variation": "per_sound"`); by default all
 have the track's seed, and a pitch repeated sounds alike. The roll's unevenness is
 fixed by place, whatever the seed.
 

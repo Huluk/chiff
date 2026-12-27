@@ -254,9 +254,10 @@ fn reads_the_other_variants_and_explicit_nulls() {
 }
 
 #[test]
-fn reads_the_examples_of_the_c_interface_doc() {
-    let doc = include_str!("../../../../doc/c-interface.md");
-    let (requests, _) = doc.split_once("\n## Sessions and tracks\n").unwrap();
+fn reads_the_examples_of_the_json_doc() {
+    let doc = include_str!("../../../../doc/dev/json.md");
+    let (_, examples) = doc.split_once("\n### Examples\n").unwrap();
+    let (requests, _) = examples.split_once("\n## Sessions and tracks\n").unwrap();
     let examples: Vec<Sound> = requests
         .split("```json\n")
         .skip(1)
