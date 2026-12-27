@@ -30,19 +30,30 @@ pub enum Figure {
     /// Each rings on until the chord changes, on an organ until the next
     /// note; the last chord is open too.
     OpenFifths,
+    /// An open chord where the chord changes, root, fifth and tenth, the bass on
+    /// the beat and the others rolled after it, let ring under the tune. Where
+    /// the tune holds a note, at the end of a phrase above all, a figure rises
+    /// through the chord into the next: root, second, third, fifth and on.
+    OpenChords,
+    /// As [`Figure::OpenChords`], with close chords in the octave under the tune
+    /// and the figure from the start of each note held.
+    Rising,
+    /// The bass on the first beat of a bar, or of half a bar, with the chord
+    /// rolled over it, and its fifth and octave together, softer, on the last.
+    StrongAndWeak,
 }
 
 impl Figure {
     /// The figure that suits `instrument`: a hymn on the organ, whose notes
-    /// do not fade, a moving bass on the harpsichord, open fifths on the
-    /// folk harp, else a broken chord.
+    /// do not fade, a moving bass on the harpsichord, strong and weak beats
+    /// on the folk harp, open chords on the concert harp, else a broken chord.
     pub fn usual(instrument: &Instrument) -> Figure {
         match instrument.kind() {
             InstrumentKind::Organ => Figure::Hymn,
             InstrumentKind::Harpsichord => Figure::MovingBass,
             InstrumentKind::Harp => match instrument {
-                Instrument::Harp(harp) if harp.kind == HarpKind::Folk => Figure::OpenFifths,
-                _ => Figure::Broken,
+                Instrument::Harp(harp) if harp.kind == HarpKind::Folk => Figure::StrongAndWeak,
+                _ => Figure::OpenChords,
             },
             _ => Figure::Broken,
         }

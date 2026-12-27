@@ -99,6 +99,9 @@ fn finds_or_makes_up_a_left_hand_where_asked() {
         ("hymn", Figure::Hymn),
         ("moving_bass", Figure::MovingBass),
         ("open_fifths", Figure::OpenFifths),
+        ("open_chords", Figure::OpenChords),
+        ("rising", Figure::Rising),
+        ("strong_and_weak", Figure::StrongAndWeak),
     ] {
         let read = improvised(&format!(r#", "division": 3, "figure": "{name}""#));
         assert_eq!(read, under(&bars, figure), "{name}");

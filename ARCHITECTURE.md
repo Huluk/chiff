@@ -120,7 +120,8 @@ These do the work, and export nothing:
 - `harmonize.rs`: chords for a track: its melody and bars read as a `Tune`, for
   `chords.rs`; `guess_key.rs`: its key, where not known.
 - `left_hand.rs`: a left hand under a melody, the figures that play the chords;
-  `voices.rs`: a hymn's lower voices; `bass.rs`: a bass that moves.
+  `voices.rs`: a hymn's lower voices; `bass.rs`: a bass that moves;
+  `open_chords.rs`: chords let ring, for harps.
 - `right_hand.rs`: notes under the melody, in the hand that plays it.
 - `hands.rs`: what both share: the notes of a track and the chord of each beat.
 - `ornaments.rs`: which notes get which ornament, as signs; how one is played

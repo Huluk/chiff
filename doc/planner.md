@@ -552,14 +552,16 @@ octave, a hymn always has it, and `Held`, a triad struck at once, leaves it out.
 OpenScore Lieder Corpus: `Broken`, root, fifth, octave (or seventh) and tenth
 and back, a note for each part of a beat, ringing on until the chord changes, as
 under a pedal; `BassAndChords`, the root on the first beat and the chord on the
-others; `Held`, a triad struck at once. `Hymn`, `MovingBass` and `OpenFifths`
-are described below. The last chord is always held. The lowest roots lie from D2
+others; `Held`, a triad struck at once. `Hymn`, `MovingBass`, `OpenFifths` and
+the three open ones, `OpenChords`, `Rising` and `StrongAndWeak`, are described
+below. The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
 
 `Figure::usual(&instrument)` is `Hymn` for the organ, `MovingBass` for the
-harpsichord, `OpenFifths` for the [folk harp](instruments/harp.md#folk-harp)
-and `Broken` for the piano and the concert harp.
+harpsichord, `StrongAndWeak` for the [folk
+harp](instruments/harp.md#folk-harp), `OpenChords` for the concert harp and
+`Broken` for the piano.
 The instruments play the figures in their own ways, by judgement too: on the
 organ, whose notes do not fade, a broken chord does not ring on and the bass
 of `BassAndChords` lasts one beat; the harp rolls its chords, 28 ms from one
@@ -608,6 +610,31 @@ and studies of [HARPSET](https://doi.org/10.5281/zenodo.18282225) (Lucía Mena
 García, 2026, CC BY 4.0), looked at but not fitted to, the left hand never
 strikes two notes at once, and in 73 of the 91 bars it plays in it starts on its
 lowest note.
+
+**Open chords.** Three figures that leave room for the tune, made for harps:
+
+- `OpenChords` strikes a chord where it changes and lets it ring: root, fifth and
+  tenth, one after another, 60 ms apart. One that stays for more than four
+  seconds is struck again with a bar. Where the tune holds a note, a figure rises
+  through the chord to the tune's next note: root, second, third, fifth, octave
+  and on, an eighth apart. It does so under notes of three quarters or more, from
+  a quarter after them, and under a half note that ends a phrase, from an eighth
+  after it.
+- `Rising` plays close triads in the octave under the tune instead, and the figure
+  from the start of the note held, in place of a chord.
+- `StrongAndWeak` gives each bar, or each half of one of four beats, a strong
+  beat and a weak one: the root, with fifth, octave and tenth rolled over it,
+  35 ms apart, then fifth and octave together, softer, on the last beat.
+
+In all three the bass falls on the beat and the others follow it, the root lies
+from C2 to B2 where it is spread, and no third, second or tritone over the bass
+lies below C3. The second is left out where it is not in the key. Against the
+tune the bass of `StrongAndWeak` is at −5 dB, its chord at −7 and the weak one at
+−9; the chords of the others are at −6 and the figure that rises at −7. An
+instrument that sustains strikes each chord at once. `StrongAndWeak`, the bass on
+the beat and the clear low register follow the advice of the harpist [Andrew
+Lawrence-King](../CREDITS.md) for early harps; the rest is by judgement, and all
+numbers are set by ear.
 
 ### Chords for a tune
 
