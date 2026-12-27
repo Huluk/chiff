@@ -1,0 +1,15 @@
+[package]
+name = "tune-cello"
+description = "The cello's recipe: chiff's cello tuned to recordings"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-tune = { path = "../../crates/chiff-tune" }
+rustfft = "6.4.1"
+serde = { version = "1", features = ["derive"] }

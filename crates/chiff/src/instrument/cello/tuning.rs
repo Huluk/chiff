@@ -1,0 +1,76 @@
+//! What the cello's recipe (`tuning/cello`) sees of the constants here.
+
+use super::bow::*;
+use super::recorded;
+use super::strings::{DARKER, VOICES};
+use super::wood::{GRAIN, GRAIN_LEVEL, GRAIN_QUALITY, GRAINS};
+use super::{RELEASE, SLUR_LIMIT, TURN, attack_at};
+
+/// The resonances of the wood as measured: of each its Hz, its quality, and
+/// what it answers in phase with the string and a quarter of a period off.
+pub fn modes() -> Vec<[f64; 4]> {
+    let modes = recorded::MODES.iter();
+    modes.map(|&(hz, q, a, b)| [hz, q, a, b]).collect()
+}
+
+/// Of each string, the lowest first: the levels of its harmonics and its
+/// brightness, in dB.
+pub fn strings() -> &'static [([f64; 16], [f64; 4]); 4] {
+    &recorded::STRINGS
+}
+
+/// What was chosen by hand or by ear, by name; pairs one after another.
+pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
+    let pair = |(a, b): (f64, f64)| vec![a, b];
+    let three = |(a, b, c): (f64, f64, f64)| vec![a, b, c];
+    let pairs = |of: &[(f64, f64)]| of.iter().flat_map(|&(a, b)| [a, b]).collect();
+    let ms = |us: i64| vec![us as f64 / 1000.0];
+    let attack = |key: f64| attack_at(440.0 * ((key - 69.0) / 12.0).exp2()).0;
+    vec![
+        ("darker", pairs(&DARKER)),
+        ("rings", VOICES.iter().map(|v| v.rings).collect()),
+        ("hiss", VOICES.iter().map(|v| v.hiss).collect()),
+        ("hiss_share", vec![HISS]),
+        ("catch", pair(CATCH)),
+        ("catches", vec![CATCHES]),
+        ("grain_hz", pair(GRAIN)),
+        ("grains", vec![GRAINS]),
+        ("grain_quality", vec![GRAIN_QUALITY]),
+        ("grain_level", vec![GRAIN_LEVEL]),
+        ("vibrato_cents", pair(VIBRATO)),
+        ("vibrato_hz", vec![VIBRATO_RATE]),
+        ("vibrato_own", pair(VIBRATO_OWN)),
+        ("vibrato_after", vec![VIBRATO_AFTER]),
+        ("vibrato_grows", vec![VIBRATO_GROWS]),
+        ("vibrato_on", vec![VIBRATO_ON]),
+        ("stray", three(STRAY)),
+        ("flat", vec![FLAT]),
+        ("uneven", three(UNEVEN)),
+        ("swell", pair(SWELL)),
+        ("falls", vec![FALLS]),
+        ("eased", pair(EASED)),
+        ("own_level", vec![OWN_LEVEL]),
+        ("pressed", vec![PRESSED]),
+        (
+            "attack_ms",
+            [36.0, 69.0].map(|k| attack(k) as f64 / 1e3).to_vec(),
+        ),
+        ("turn", vec![TURN]),
+        ("turns", vec![TURNS]),
+        ("finger", vec![FINGER]),
+        ("slur_limit_ms", ms(SLUR_LIMIT.0)),
+        ("release_ms", ms(RELEASE.0)),
+        ("edge_hz", vec![EDGE]),
+        ("edge_level", vec![EDGE_LEVEL]),
+        ("edge_strays", vec![EDGE_STRAYS]),
+        ("edge_own", vec![EDGE_OWN]),
+        ("flares", pair(FLARES)),
+        ("loose", vec![LOOSE, LOOSE_FROM]),
+        ("stays", vec![STAYS]),
+        ("loosens", pair(LOOSENS)),
+        ("squeak", pairs(&SQUEAK)),
+        ("wavers", pair(WAVERS)),
+        ("comes", vec![COMES]),
+        ("note_strength", vec![NOTE_STRENGTH]),
+    ]
+}

@@ -1,0 +1,35 @@
+#corpus	iowa-cello
+#title	University of Iowa Musical Instrument Samples, cello
+#authors	Lawrence Fritts, Electronic Music Studios, University of Iowa
+#year	2001
+#source	https://theremin.music.uiowa.edu/MIS.html
+#licence	free to use without restrictions
+#credit	University of Iowa Musical Instrument Samples, cello, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+Cello.arco.ff.sulA.A3B3.aiff	404fc6d966868e0409ef9437c2785ea9ff37bf571ecc089ab97752a148632dea	2024636	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulA.A3B3.aiff	iowa-cello	-	ff A 57
+Cello.arco.ff.sulA.C4B4.aiff	53cacc8ba58dfd5a8c731d03dc4411d26168a9e863e3e9193f0fae4c972cf33d	7255354	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulA.C4B4.aiff	iowa-cello	-	ff A 60
+Cello.arco.ff.sulA.C5Bb5.aiff	6241e6103128995a879acd4dc07ca7a358b3e2c5e56d5975edd096ba4b521ea5	5343832	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulA.C5Bb5.aiff	iowa-cello	-	ff A 72
+Cello.arco.ff.sulC.Bb2F3.aiff	37627af18e75943f0520b51b2bc0cce4d2af2fcd381af550156a4f9cbdab4c7b	7306240	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulC.Bb2F3.aiff	iowa-cello	-	ff C 46
+Cello.arco.ff.sulC.C2A2.aiff	cd1c57b6f2cf5373b1d2aa950beab967652ae2efdf4c6bd243511dae35bcbe8e	8778552	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulC.C2A2.aiff	iowa-cello	-	ff C 36
+Cello.arco.ff.sulC.Gb3Db4.aiff	ace3f6905235efd7e91bfeb50ed3d83b21762c0eeb53a4c76e81149f9bdad0c0	4430830	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulC.Gb3Db4.aiff	iowa-cello	-	ff C 54
+Cello.arco.ff.sulD.B4D5.aiff	405530b0c3e68f72de9757a702b8d7e21f94b1daa975930e2d8c32a96ed895bd	2230956	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulD.B4D5.aiff	iowa-cello	-	ff D 71
+Cello.arco.ff.sulD.C4Bb4.aiff	f49f2df8d3a14db743e65a0f6771469d130e62615846c4aed12f9b76450866a7	7186676	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulD.C4Bb4.aiff	iowa-cello	-	ff D 60
+Cello.arco.ff.sulD.D3B3.aiff	fb9ca888cd0fd803848b584c4c9664a100648cf64dd06b56841fef5ae60b5bdd	7808800	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulD.D3B3.aiff	iowa-cello	-	ff D 50
+Cello.arco.ff.sulG.B2Bb3.aiff	1ad2d6bf99d54b36c5eeb24b994bcc7e5f82042c309f44ac0df8e1819011e09c	7847406	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulG.B2Bb3.aiff	iowa-cello	-	ff G 47
+Cello.arco.ff.sulG.B3Gb4.aiff	1ea8ad543d65db0389c6a8bab2b4edf319ae2be307be90b3840dba9d609f539c	7493488	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulG.B3Gb4.aiff	iowa-cello	-	ff G 59
+Cello.arco.ff.sulG.G2B2.aiff	e6e308a363c65c9c55292d7176247ef486a1c3357f71dd6ddcaeab1cafaa7e4e	4659616	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulG.G2B2.aiff	iowa-cello	-	ff G 43
+Cello.arco.ff.sulG.G4.aiff	1c7fbe793c310669a9ea6c1971aaa36c68b33a5c337f12ee7ab990588a8677be	689366	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.ff.sulG.G4.aiff	iowa-cello	-	ff G 67
+Cello.arco.mf.sulA.A3B3.aiff	59d2457357d62df927a0b4ff80e685df8c8b028386322576ac3efa562c61bf9c	1900174	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulA.A3B3.aiff	iowa-cello	-	mf A 57
+Cello.arco.mf.sulA.C4C5.aiff	4d2da113625445434f331e0d453e47f82be01b83795e99b29d43f8551b12d4fc	6528294	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulA.C4C5.aiff	iowa-cello	-	mf A 60
+Cello.arco.mf.sulA.C5Ab5.aiff	874f6da697ccc8d0d598aa30903f521e7b3e177545da70d1a85c3bd31c90fe97	4328536	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulA.C5Ab5.aiff	iowa-cello	-	mf A 72
+Cello.arco.mf.sulC.A2Gb3.aiff	3289772e71ff803b1904625704cf9351ca6e390449799943abc910661cd2fc16	6310028	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulC.A2Gb3.aiff	iowa-cello	-	mf C 45
+Cello.arco.mf.sulC.C2Ab2.aiff	8942170087befce24773228679e3a8961c34b8d684ce287db0e551f3a3236fb4	7146690	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulC.C2Ab2.aiff	iowa-cello	-	mf C 36
+Cello.arco.mf.sulC.C4Gb4.aiff	d6db2d2dd3a92979c0b28de8f3b0453ab53f3e7427c7aa80fd9acd11fb3f240f	3884600	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulC.C4Gb4.aiff	iowa-cello	-	mf C 55
+Cello.arco.mf.sulD.B4Eb5.aiff	3e33b437e3d7c202b00ad5b582640c67245cf46cf710800a676f0f2dcfeb4183	1675388	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulD.B4Eb5.aiff	iowa-cello	-	mf D 71
+Cello.arco.mf.sulD.C4Bb4.aiff	0eb5b4bf2f38999cbf2b697cc277564ed84d3bac1986201607ace1e34a6efb50	7451150	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulD.C4Bb4.aiff	iowa-cello	-	mf D 60
+Cello.arco.mf.sulD.D3B3.aiff	a42352e65954ae2b8ffe427a9044b8ad1f2b7c04b8623c30e205ece0a7485ce5	7282328	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulD.D3B3.aiff	iowa-cello	-	mf D 50
+Cello.arco.mf.sulG.B2A3.aiff	4565c2165d0afe874cd6d39872160f242b153d987d94ef79dc562e04df09a7c2	7887482	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulG.B2A3.aiff	iowa-cello	-	mf G 47
+Cello.arco.mf.sulG.Bb3Eb4.aiff	2c48c01cdd866a90c8d3f21890c728e6e006a89b2e92826098974a9388541cf5	7161132	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulG.Bb3Eb4.aiff	iowa-cello	-	mf G 58
+Cello.arco.mf.sulG.E4G4.aiff	77080024dcad2790e9f160caa53b1b66e3c476ecec43ec979e0754edf5f7abf9	3046468	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulG.E4G4.aiff	iowa-cello	-	mf G 64
+Cello.arco.mf.sulG.G2Bb2.aiff	549afb3c833c7f0ecbf8bf8898719c49c57437c2170baafed84e673ac122c59d	4117710	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.arco.mf.sulG.G2Bb2.aiff	iowa-cello	-	mf G 43

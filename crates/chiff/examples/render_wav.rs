@@ -18,10 +18,10 @@
 //! together, each at 1/√n. 100 ms of silence on either side.
 
 use chiff::{
-    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarKind,
-    Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit, Instrument,
-    Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run, Singer, Sound,
-    Step, Voice,
+    Capability, Cello, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar,
+    GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit,
+    Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run,
+    Singer, Sound, Step, Voice,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -52,6 +52,7 @@ fn instrument(name: &str) -> Res<Instrument> {
         "classical" => Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),
         "flute" => Instrument::Flute(Flute::default()),
         "clarinet" => Instrument::Clarinet(Clarinet::default()),
+        "cello" => Instrument::Cello(Cello::default()),
         "bass_clarinet" => only(ClarinetKind::Bass),
         "b_flat_clarinet" => only(ClarinetKind::BFlat),
         "male" => Instrument::Voice(Voice::new(Singer::male())),

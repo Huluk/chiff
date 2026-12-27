@@ -1,0 +1,146 @@
+//! The cello: a string bowed at a pitch (`bow.rs`), as strong at each
+//! harmonic as recorded (`strings.rs`), heard through the resonances of the
+//! cello's wood (`wood.rs`), at note loudness. A run is one bow after another
+//! on the same wood, which rings on through all of them.
+
+use crate::math::note_of;
+use crate::sound::{Join, Onset, Step};
+use crate::synth::fade_out;
+use crate::time::{Micros, samples_for};
+
+mod bow;
+mod recorded;
+mod strings;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
+mod wood;
+
+use bow::{Bowed, play};
+
+/// How long the string and the wood ring on once the bow has left.
+pub(crate) const RELEASE: Micros = Micros(600_000);
+
+/// A note shorter than this, close after another, stays on the same bow.
+const SLUR_LIMIT: Micros = Micros(180_000);
+
+/// The attack of a note that follows another at once, its bow turning, against
+/// that of one starting from rest.
+const TURN: f64 = 0.22;
+
+/// The highest pitch rendered, past the end of the fingerboard.
+pub(crate) fn pitch_limit(rate: u32) -> f64 {
+    f64::min(4000.0, 0.45 * f64::from(rate))
+}
+
+/// How long the bow takes to set the string at `hz` swinging, alone.
+pub(crate) fn attack_at(hz: f64) -> Micros {
+    Micros::from_millis((190.0 - 2.4 * (note_of(hz) - 36.0)).clamp(90.0, 190.0) as i64)
+}
+
+/// Fades out what still rings in the wood at the end of `out`.
+fn close(rate: u32, out: &mut [f32]) {
+    fade_out(out, samples_for(Micros(20_000), rate) as usize);
+}
+
+/// Appends the cello's note at `hz`, `length` long with its [`RELEASE`], to
+/// `out` at `rate`, its attack `share` of its own; with `start_only` the start
+/// of a longer note, cut at `length`. Returns how many samples it appended.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_note(
+    hz: f64,
+    length: Micros,
+    vibrato: f64,
+    share: f64,
+    start_only: bool,
+    seed: i64,
+    rate: u32,
+    out: &mut Vec<f32>,
+) -> usize {
+    let total = samples_for(length, rate) as usize;
+    let end = if start_only {
+        total
+    } else {
+        samples_for(Micros((length.0 - RELEASE.0).max(0)), rate) as usize
+    };
+    let note = Bowed {
+        hz,
+        start: 0,
+        end,
+        slurred: false,
+        attack: samples_for(attack_at(hz).times(share), rate) as usize,
+        joined: start_only,
+        seed,
+    };
+    let start = out.len();
+    play(&[note], total, vibrato, rate, out);
+    if !start_only {
+        close(rate, &mut out[start..]);
+    }
+    total
+}
+
+/// Appends the run of `steps`, already checked, to `out` at `rate`; returns
+/// how many samples it appended. A note slurred to the one before stays on its
+/// bow, any other turns the bow.
+pub(crate) fn render_run(
+    steps: &[Step],
+    vibrato: f64,
+    seed: i64,
+    rate: u32,
+    out: &mut Vec<f32>,
+) -> usize {
+    let mut notes: Vec<Bowed> = Vec::new();
+    let mut at = Micros(0);
+    let mut before: Option<(f64, Micros)> = None;
+    for step in steps {
+        let (note, length) = match step {
+            Step::Rest(length) => {
+                at = Micros(at.0 + length.0);
+                if length.0 > 0 {
+                    before = None;
+                }
+                continue;
+            }
+            Step::Note(note) => (note, note.length),
+        };
+        let slurred = match (note.join, before) {
+            (Join::Slur, _) => true,
+            (Join::Auto, Some((hz, last))) => {
+                hz != note.hz && (last < SLUR_LIMIT || length < SLUR_LIMIT)
+            }
+            _ => false,
+        };
+        let share = match note.join {
+            Join::Onset(Onset::Tongued { attack_fraction }) => attack_fraction,
+            Join::Onset(Onset::Natural) => 1.0,
+            _ if before.is_some() => TURN,
+            _ => 1.0,
+        };
+        // A short note speaks sooner.
+        let attack = attack_at(note.hz).times(share).0.min(length.0 / 3);
+        let start = samples_for(at, rate) as usize;
+        at = Micros(at.0 + length.0);
+        if let Some(last) = notes.last_mut() {
+            last.joined = before.is_some();
+        }
+        notes.push(Bowed {
+            hz: note.hz,
+            start,
+            end: samples_for(at, rate) as usize,
+            slurred,
+            attack: samples_for(Micros(attack), rate) as usize,
+            joined: false,
+            seed: seed.wrapping_add(notes.len() as i64),
+        });
+        before = Some((note.hz, length));
+    }
+    let closing = if before.is_some() { RELEASE.0 } else { 0 };
+    let total = samples_for(Micros(at.0 + closing), rate) as usize;
+    let start = out.len();
+    play(&notes, total, vibrato, rate, out);
+    close(rate, &mut out[start..]);
+    total
+}
+
+#[cfg(test)]
+mod tests;

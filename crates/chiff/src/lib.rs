@@ -58,7 +58,7 @@ mod timeline;
 
 pub use error::{DataSet, Error};
 pub use instrument::{
-    Capability, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
+    Capability, Cello, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Metronome, Organ,
     OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
@@ -89,6 +89,11 @@ pub use timeline::{Loudness, Mixer, Part, Stereo, Timeline};
 /// release. Items come with each instrument's recipe.
 #[cfg(feature = "tuning")]
 pub mod tuning {
+    /// The cello's wood and strings, and what is chosen by hand.
+    pub mod cello {
+        pub use crate::instrument::cello::tuning::{chosen, modes, strings};
+    }
+
     /// The guitars' strings and bodies, and their emphasis.
     pub mod guitar {
         pub use crate::instrument::guitar::tuning::{constants, emphasis};

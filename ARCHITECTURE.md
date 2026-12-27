@@ -20,6 +20,7 @@ in rustdoc, its types and functions listed in
 | `dart` | the Dart package `chiff`: over the C interface, built from source by a build hook, and on the web over chiff-wasm | MIT, its `LICENSE` with those of the crates built in; every build embeds chiff-organ's data, so its credit applies to every app that ships it ([README](dart/README.md)) |
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms, and writes `doc/interface`; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
+| `tuning/cello` | the cello's recipe (`tune-cello`): its strings and wood, and its playing beside a cellist's; never published | MIT ([README](tuning/cello/README.md)) |
 | `tuning/chords` | the recipe of the chords `chiff::arrange` finds (`tune-chords`), with the songs it is fitted to; never published | MIT ([README](tuning/chords/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
 | `tuning/harp` | the harp's recipe (`tune-harp`): the strings and the release of both kinds; never published | MIT ([README](tuning/harp/README.md)) |

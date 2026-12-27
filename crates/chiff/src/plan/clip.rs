@@ -337,6 +337,7 @@ fn name(instrument: &Instrument) -> String {
             ClarinetSound::Only(ClarinetKind::BFlat) => "clarinet_b_flat",
         }
         .into(),
+        Instrument::Cello(cello) => format!("cello_{:016x}", cello.vibrato.to_bits()),
         Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),
         Instrument::Voice(voice) => voice::id_of(voice),
         Instrument::Claves(_) => "claves".into(),

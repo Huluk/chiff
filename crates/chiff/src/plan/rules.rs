@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, voice};
+use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, cello, voice};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
@@ -14,7 +14,7 @@ use crate::plan::release;
 use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
 use crate::plan::{Plan, Session};
 use crate::random::hash;
-use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_flute, check_length};
+use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_length, check_vibrato};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::synth::run;
@@ -47,6 +47,7 @@ pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::PlainTone => Micros(20_000),
         InstrumentKind::Piano | InstrumentKind::Guitar => Micros(200_000),
+        InstrumentKind::Cello => cello::RELEASE,
         _ => run::CODA,
     }
 }
@@ -307,7 +308,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     }
     let melody = melody::in_order(melody)?;
     if let Instrument::Flute(flute) = instrument {
-        check_flute(flute)?;
+        check_vibrato(flute.vibrato)?;
     }
     check_gain(track.gain_db, None)?;
     let track_gain = from_db(track.gain_db);
