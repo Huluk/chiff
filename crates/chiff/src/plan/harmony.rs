@@ -9,7 +9,7 @@ use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{as_timed, release, render_length};
+use crate::plan::rules::{as_timed, release, render_length, repeat_gap};
 use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
@@ -56,10 +56,6 @@ pub(crate) fn level_under_lead(count: usize) -> f64 {
 /// The gain of block chords without a lead on the piano and the organ
 /// (Tontreffer's `blockChordGain`).
 const BLOCK_CHORD_GAIN: f64 = 2.0;
-
-/// How long before a repeat of its pitch a note stops but on the organ, and
-/// on the harp where it fades (Tontreffer's `repeatAttackGap`).
-const REPEAT_GAP: Micros = Micros(50_000);
 
 /// Share of its length a note sounds with [`OrganTouch::Detached`].
 const DETACHED_SHARE: f64 = 0.8;
@@ -551,10 +547,8 @@ impl Rules<'_> {
     fn attack_gap(&self, apart: Micros) -> Micros {
         if self.articulation.is_some() {
             Micros(0)
-        } else if apart.0 > 2 * REPEAT_GAP.0 {
-            REPEAT_GAP
         } else {
-            Micros(apart.0 / 4)
+            repeat_gap(self.kind, self.setting.lets_go, apart)
         }
     }
 

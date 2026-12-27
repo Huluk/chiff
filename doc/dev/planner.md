@@ -221,7 +221,7 @@ The rules of this version:
   the harp's is cut 80 ms after the repeat starts, so that the string is
   not silenced for its next pluck. Any other note stops
   before the repeat (on the flute and the clarinet where it starts,
-  else 50 ms before it where the repeat is over 100 ms after the
+  else 50 ms before it, on a harpsichord let go 20 ms, where the repeat is over twice that after the
   note's start, else a quarter of the time to it earlier; on the
   organ, where the repeat starts no more than the spread after the
   note's end (a repeat starting long before it counts too), as an
@@ -252,8 +252,8 @@ The rules of this version:
   harp, the harpsichord
   and the guitar 60 ms into the next note (`legatoOverlap`) and through
   a rest up to the next note; before a repeat of its pitch, right after
-  it or after a rest, it stops 50 ms early, or a quarter of the time
-  between the two starts where that is at most 100 ms, but on the harp,
+  it or after a rest, it stops 50 ms early (a harpsichord let go 20 ms), or a quarter of the time
+  between the two starts where that is at most twice as long, but on the harp,
   whose string sounds on into its next pluck as into any other note, never
   silenced for it; faded out by its release. A note that so sounds no sample
   has no placement.
