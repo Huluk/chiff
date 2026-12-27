@@ -27,7 +27,7 @@ gives 0 for it.
 ## Highest pitch
 
 Each pitched instrument renders pitches from 1 Hz to below its limit;
-any other pitch is [`InvalidPitch`](../errors.md#invalidpitch). The harp, the
+any other pitch is [`InvalidPitch`](../errors.md#errors-of-a-sound). The harp, the
 piano and the guitar render at half the sample rate for even rates from
 32 kHz, else at the sample rate, and the first partial of their string
 must lie below the limit too. The harpsichord renders at half the rate as

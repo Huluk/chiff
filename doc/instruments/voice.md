@@ -77,7 +77,7 @@ let singer = Singer::female().persona(3).breath(1.2);
 | `vibrato_depth` | how far it swings each way, in cents | 85 | 0, 140 |
 | `attack` | how long a note takes to set in | 60 ms | 5, 300 ms |
 
-A value outside is [`InvalidSinger`](../errors.md#invalidsinger). A voice type sets
+A value outside is [`InvalidSinger`](../errors.md#errors-of-a-sound). A voice type sets
 `formant_scale`.
 
 ## Phones
