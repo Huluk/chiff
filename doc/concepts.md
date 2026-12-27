@@ -61,7 +61,8 @@ note-on/note-off mode yet.
 
 - No peak is above 0.89 (−1 dBFS).
 - A sound has no dynamics of its own: apply your own gain. How strongly a note is played
-  is its [emphasis](articulation.md#emphasis), which changes the tone alone.
+  is its [emphasis](articulation.md#emphasis), which changes the tone alone. Only the
+  cello [phrases a run](instruments/cello.md#phrasing) by itself.
 - A chord is as loud as one note, however many notes it has.
 - A short note is as loud as the start of a long one. So on instruments that build up
   slowly (clarinet, organ, voice, plain tone) short notes stay below −16 LUFS.

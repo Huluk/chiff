@@ -5,6 +5,7 @@
 use core::f64::consts::PI;
 
 use super::RELEASE;
+use super::phrase::{Led, lead};
 use super::strings::{Voice, string_of};
 use super::wood::Wood;
 use crate::math::note_of;
@@ -69,6 +70,10 @@ pub(super) const FLAT: f64 = 10.0;
 /// How the strength of the bow strays in dB: slowly, a few times a second, and
 /// from period to period.
 pub(super) const UNEVEN: (f64, f64, f64) = (2.8, 2.8, 0.3);
+
+/// How much the bow strays in a run, where it is led, in dB: slowly, and a few
+/// times a second.
+pub(super) const LED_STRAYS: f64 = 1.6;
 
 /// The swell of a bow, in dB: how far below its fullest it starts, and how long
 /// it takes there, in seconds; how far it falls until it ends; and how far it
@@ -244,6 +249,7 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
     let weight = weight_at(rate);
     let mut force = vec![0.0; total];
     let mut squeak = vec![0.0; total];
+    let bows = lead(notes, rate);
     let mut from = 0;
     let mut down = 1.0;
     // Where in its swing the string is as a bow takes it over.
@@ -274,6 +280,7 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
             bow,
             vibrato,
             (down, swung),
+            bows.iter().rfind(|led| led.start <= bow[0].start),
             after,
             rate,
             &wood,
@@ -319,8 +326,25 @@ fn arm(
     (fresh, still_held): (bool, bool),
     (own, eased): ([f64; 14], f64),
     strays: (&[f64], &[f64]),
+    led: Option<(&Led, usize)>,
     seconds: f64,
 ) -> Vec<f64> {
+    // In a run, the bow is led; it starts and is eased as any other.
+    if let Some((led, start)) = led {
+        let eases = EASED.1.min(0.25 * bowed).max(1e-3);
+        return (0..count)
+            .map(|i| {
+                let age = i as f64 * seconds;
+                let near = (1.0 - (bowed - age).max(0.0) / eases).clamp(0.0, 1.0);
+                let eased = if still_held {
+                    0.0
+                } else {
+                    EASED.0 * (1.0 + EASED_OWN * eased) * rise(near)
+                };
+                led.at(start + i) - eased + LED_STRAYS * (strays.0[i] + strays.1[i])
+            })
+            .collect();
+    }
     let (below, swells) = if fresh { BITES } else { SWELL };
     let swells = swells.min(0.4 * bowed);
     let eases = EASED.1.min(0.25 * bowed).max(1e-3);
@@ -371,6 +395,7 @@ fn stroke(
     notes: &[Bowed],
     vibrato: f64,
     (down, swung): (f64, f64),
+    led: Option<&Led>,
     after: After,
     rate: u32,
     wood: &Wood,
@@ -478,6 +503,7 @@ fn stroke(
         (first.fresh, still_held),
         (own[0], own[notes.len() - 1][13]),
         (&heavy, &light),
+        led.map(|led| (led, start)),
         seconds,
     );
     let (first_own, last_own) = (own[0], own[notes.len() - 1]);

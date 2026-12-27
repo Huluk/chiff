@@ -10,7 +10,11 @@ What someone calling chiff meets differently, one section per version of
   vibrato no longer the same from note to note and swing to swing. Its bow
   scratches a little as it turns, no two times alike, and in a run it stays on
   the string through rests of up to 300 ms, which are no longer silent. Its
-  `revision` is 2.
+  `revision` is 3.
+- **The cello phrases a run by itself**, by its notes: phrases rise to a climax and
+  fall, each note grows into the next, the last of a phrase fades, and so do
+  detached notes. The notes of a run are therefore no longer all equally loud. A
+  single note is played as before.
 
 ## 0.2.0
 

@@ -33,9 +33,12 @@ pub mod scales;
 pub mod track;
 pub mod wood;
 
-/// The corpora: scales on each string, and the cello of three quartets.
+/// The corpora: scales on each string, and the cello of quartets and a quintet.
 const SCALES: &str = "iowa-cello";
 const PARTS: &str = "urmp-cello";
+
+/// How a part of detached notes is noted.
+const DETACHED: &str = "detached ";
 
 /// The wood is compared at this many points an octave, from 80 Hz to 11 kHz.
 const COMPARED: f64 = 6.0;
@@ -51,6 +54,8 @@ pub enum Heard {
     /// A part: the notes of the passage compared, each its start, Hz and length,
     /// what is measured on them, and the harmonics of all notes of the part.
     Passage(Vec<[f64; 3]>, Vec<Value>, Vec<Bowed>),
+    /// A part of detached notes: those of the passage compared, and how they fade.
+    Detached(Vec<[f64; 3]>, Vec<Value>),
 }
 
 /// The wood and the strings, what is chosen by hand, and how it plays.
@@ -100,7 +105,7 @@ impl Fields for Tuned {
 /// Where the notes of the part of `row` are listed, by path in its corpus; none
 /// where `row` is no part.
 fn score_of(row: &Row) -> Option<String> {
-    let part = row.note.starts_with("cello ");
+    let part = row.note.starts_with("cello ") || row.note.starts_with(DETACHED);
     part.then(|| row.path.replace("AuSep_", "Notes_").replace(".wav", ".txt"))
 }
 
@@ -111,12 +116,14 @@ fn all_notes(score: &Path) -> Result<Vec<Scored>> {
     playing::scored(&text)
 }
 
-/// The passage of the part of `row`, noted `cello <from>-<to>` in s, its audio at
+/// The passage of the part of `row`, noted `cello <from>-<to>` or `detached
+/// <from>-<to>` in s, its audio at
 /// `file` and all its notes at `score`.
 fn passage(file: &Path, score: &Path, row: &Row) -> Result<(Audio, Vec<Scored>)> {
-    let wrong = || Error::new(format!("{}: want cello <from>-<to>", row.path));
+    let wrong = || Error::new(format!("{}: want cello or detached <from>-<to>", row.path));
     let number = |text: &str| text.parse::<f64>().ok();
     let within = row.note.strip_prefix("cello ");
+    let within = within.or_else(|| row.note.strip_prefix(DETACHED));
     let (from, to) = within.and_then(|w| w.split_once('-')).ok_or_else(wrong)?;
     let within = number(from).ok_or_else(wrong)?..number(to).ok_or_else(wrong)?;
     let mut notes = all_notes(score)?;
@@ -147,6 +154,12 @@ impl Recipe for CelloRecipe {
             return Ok(None);
         };
         let score = corpus.file(&score)?;
+        if row.note.starts_with(DETACHED) {
+            let (audio, notes) = passage(file, &score, row)?;
+            let values = playing::fades(&audio, &notes);
+            let notes = notes.iter().map(|n| [n.start, n.hz, n.length]).collect();
+            return Ok(Some(Heard::Detached(notes, values)));
+        }
         let whole = playing::levels(&Audio::read_wav(file)?, &all_notes(&score)?);
         let (audio, notes) = passage(file, &score, row)?;
         let values = playing::measure(&audio, &notes);
@@ -180,6 +193,7 @@ impl Recipe for CelloRecipe {
         let count = |heard: &&Heard| match heard {
             Heard::Scale(notes) => notes.len(),
             Heard::Passage(_, _, whole) => whole.len(),
+            Heard::Detached(notes, _) => notes.len(),
         };
         format!("{} notes", measured.iter().map(count).sum::<usize>())
     }
@@ -188,14 +202,14 @@ impl Recipe for CelloRecipe {
         let heard = data.items().iter().map(|m| &m.value);
         let notes = heard.clone().filter_map(|heard| match heard {
             Heard::Scale(notes) => Some(notes),
-            Heard::Passage(..) => None,
+            Heard::Passage(..) | Heard::Detached(..) => None,
         });
         let notes: Vec<&Bowed> = notes.flatten().collect();
         let failed = || Error::new("the wood does not fit");
         let curve = wood::curve(&notes).ok_or_else(failed)?;
         let parts = heard.clone().filter_map(|heard| match heard {
             Heard::Passage(_, _, whole) => Some(whole),
-            Heard::Scale(_) => None,
+            Heard::Scale(_) | Heard::Detached(..) => None,
         });
         let parts: Vec<&Bowed> = parts.flatten().collect();
         let (points, played_off) = wood::another(&parts, &curve).ok_or_else(failed)?;
@@ -209,7 +223,7 @@ impl Recipe for CelloRecipe {
             Ok((name, entry.numbers()?))
         });
         let values = heard.filter_map(|heard| match heard {
-            Heard::Passage(_, values, _) => Some(values),
+            Heard::Passage(_, values, _) | Heard::Detached(_, values) => Some(values),
             Heard::Scale(_) => None,
         });
         Ok(data.fitted(Tuned {
@@ -227,14 +241,21 @@ impl Recipe for CelloRecipe {
             let measured = recipe::measured(self, &Workspace::here())?;
             let mut values = Vec::new();
             for measured in &measured {
-                if let Heard::Passage(notes, ..) = &measured.value {
-                    let notes =
-                        notes
-                            .iter()
-                            .map(|&[start, hz, length]| Scored { start, hz, length });
-                    let notes: Vec<Scored> = notes.collect();
-                    values.extend(playing::measure(&playing::played(&notes)?, &notes));
-                }
+                let (notes, detached) = match &measured.value {
+                    Heard::Scale(_) => continue,
+                    Heard::Passage(notes, ..) => (notes, false),
+                    Heard::Detached(notes, _) => (notes, true),
+                };
+                let notes = notes
+                    .iter()
+                    .map(|&[start, hz, length]| Scored { start, hz, length });
+                let notes: Vec<Scored> = notes.collect();
+                let played = playing::played(&notes)?;
+                values.extend(if detached {
+                    playing::fades(&played, &notes)
+                } else {
+                    playing::measure(&played, &notes)
+                });
             }
             Ok(playing::medians(values.iter()))
         };
