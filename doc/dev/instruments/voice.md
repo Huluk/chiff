@@ -120,7 +120,7 @@ that voices that start together do not swing in step. Alone, such a seed also
 swings up to 0.35 of the depth deeper or shallower, 140 cents at most. It sets
 in with the onset, within 100 ms, and deepens over one cycle; the harmonics
 slide along the formants as it swings. A share outside 0 to 1, or NaN, is
-refused ([`InvalidVibrato`](../../errors.md#invalidvibrato)).
+refused ([`InvalidVibrato`](../../errors.md#errors-of-a-sound)).
 
 ## Onset
 
@@ -130,7 +130,7 @@ below 800 ms, so the mean pitch over the note (at most its first
 800 ms) moves by at most 1 cent. `approach_for(length)` sizes the
 approach as for a note `length` long, so a longer note starts as a
 shorter one does; `Micros(0)` starts on the pitch; a negative length is
-refused ([`InvalidApproach`](../../errors.md#invalidapproach)).
+refused ([`InvalidApproach`](../../errors.md#errors-of-a-sound)).
 
 ## Runs
 
@@ -204,7 +204,7 @@ otherwise.
 - **Highest pitch**: below 6 kHz, and below 0.45 of the rate it renders
   at (3 600 Hz at 8 kHz; half the sample rate for even rates from
   32 kHz); any other, or below 1 Hz, is
-  [`InvalidPitch`](../../errors.md#invalidpitch).
+  [`InvalidPitch`](../../errors.md#errors-of-a-sound).
 - **Highest harmonic**: 6.5 kHz; real singers reach further.
 - No consonants yet, no hum on a run's step, no casting of a choir.
 

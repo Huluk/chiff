@@ -47,10 +47,32 @@ Data published in a package of its own is passed in, never global: the
 package (from the organ on, `chiff-organ`) exports its data as a value
 of a type defined in `chiff`, which the caller hands to the renderer
 through `Data` (`Renderer::with_data`). Asking for a sound whose data
-is missing is [`MissingData`](../errors.md#missingdata). `chiff` never
+is missing is [`MissingData`](../errors.md#errors-of-a-sound). `chiff` never
 depends on a data package; the licence boundary is the package's folder
 (`chiff-organ/data/`, and `chiff-organ/tests/planner.txt` made with it,
 are CC BY-SA 4.0).
+
+## Rules of a sound
+
+- **Tonguing under `Join::Auto`**: a fraction is chosen from the flute's 0.3 and 0.45,
+  or the clarinet's 0.4, for a note that follows another closely; from 0.3, 0.55 and 1,
+  or 0.4, 0.63 and 1, for one that starts a phrase or stands alone in a track of
+  `Style::Single`. It is the one nearest half the note's length divided by the attack
+  time, on a log scale. The fraction is the quantity the models use and the one measured.
+- **Level of short notes**: the clarinet, the organ, the voice and the plain tone take
+  their level from 1.5 s of the note, the others from 580 ms, so that how long a note
+  is held never changes how it begins.
+- **Slurs** crossfade over a time fitted per register, at most 0.4 of either note.
+- **A4 = 440 Hz as an axis**: where a model's fitted values depend on the note, they are
+  read at the pitch's place on an equal-tempered axis with A4 = 440 Hz, fractions
+  included. The axis only indexes the tables.
+- **An accent's boost** ends at 48 dB: there the other notes are inaudible beside it, so
+  a larger one is a caller's mistake. The bound also keeps the gain finite.
+- **Emphasis 1** is as far as each instrument goes, not an equal change on all: a flute's
+  low notes jump an octave when blown much harder, while a piano's hammer goes from about
+  1 to 6 m/s. What lies past fortissimo, a string rattling or a note cracking, is another
+  sound. It will never come to the harpsichord and the organ, whose sound hardly depends
+  on how hard a key is pressed, nor to the plain tone, which has no player.
 
 ## API conventions
 

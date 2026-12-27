@@ -9,7 +9,7 @@ let mut renderer = Renderer::new(48_000)?.with_data(chiff_organ::data());
 let organ = Instrument::Organ(Organ::default().registration(Registration::PLENUM));
 ```
 
-Without the package every organ sound is [`MissingData`](../errors.md#missingdata). A
+Without the package every organ sound is [`MissingData`](../errors.md#errors-of-a-sound). A
 session takes it by `Session::with_data`.
 
 - **Plays**: notes, [chords](../articulation.md#chords), [runs](#runs), melodies and
@@ -36,14 +36,14 @@ and Oboe 8′ (`OrganStop::ALL`).
 | `OBOE` | Oboe 8′ |
 
 `Registration::new(&[..])` draws any others. None at all is
-[`InvalidRegistration`](../errors.md#invalidregistration).
+[`InvalidRegistration`](../errors.md#errors-of-a-sound).
 
 ## Compass
 
 The keys go from F1 to C7 (`Organ::COMPASS`). A pitch outside sounds at its own pitch
 with the pipes of the last key. High up some ranks break back an octave, as on an organ.
 A pitch so high that no drawn rank can sound it is
-[`InvalidPitch`](../errors.md#invalidpitch).
+[`InvalidPitch`](../errors.md#errors-of-a-sound).
 
 ## Keys
 

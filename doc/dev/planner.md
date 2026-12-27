@@ -396,7 +396,34 @@ Where the sum goes above 0.89 (−1 dBFS) it is held there by Tontreffer's
 pulls the gain down to what it needs, over itself and the cell before,
 reached over 5 cells and left over 200; where pulls overlap, the deepest
 wins. Everywhere else the samples are the sum's, bit for bit.
-`Timeline::unlimited` gives the plain sum, which may go above full scale.
+`Timeline::unlimited` gives the plain sum, which may go above full scale. After a
+`seek`, the first `fill` also mixes the 0.2 s before it, which the gain depends on.
+In stereo one gain holds both sides, so that nothing moves when it sets in.
+
+### Stereo
+
+The defaults of `Stereo`, 8 dB and 0.4 ms, are worked out for a pair of microphones as
+concerts are recorded with (ORTF: two cardioids 17 cm apart, 110° between them) and a
+source at the edge of what it covers, 48° off the middle. There is no filter for the
+shadow of the head: over speakers the listener's own head makes it. Added into one
+again, a part wholly to a side comes out 4 dB weaker around 1.25 kHz and its odd
+multiples and 3 dB stronger between them.
+
+### The loudness estimate
+
+`Timeline::estimate` adds the notes that sound at one moment by power, but the same
+sound started twice at once by phase. It takes 0.1 ms, and finished audio is measured
+for it. Against `Timeline::measure`, on 24 songs with every pitched instrument:
+
+| Estimate of | Off by (dB) |
+|---|---|
+| all tracks | −1.7 to 0.9 |
+| two tracks playing one line on one instrument | −0.6 to 0.8 |
+| a single track, a line | −0.3 to 1.7 |
+| a single track, chords and two hands | −2.4 to 1.0 |
+
+With pieces at −16 LUFS the limiter lowers fewer than 1 % of them, by 0.2 dB at most; at
+−14 LUFS 15 %, by up to 2.2 dB.
 
 ## Fixtures
 

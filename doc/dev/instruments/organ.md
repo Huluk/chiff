@@ -17,7 +17,7 @@ Superoctave an octave from C♯5, the Mixture's ranks from C6, C5, G5
 and G4; the Quint never does. A rank whose first partial lies at or
 above half the sample rate drops out while the others sound; a pitch
 at which every drawn rank would (or below 1 Hz) is
-[`InvalidPitch`](../../errors.md#invalidpitch): from half the rate with
+[`InvalidPitch`](../../errors.md#errors-of-a-sound): from half the rate with
 an 8′ stop drawn, else from about a quarter of it with the Octave or a
 broken-back Superoctave as the lowest rank, a sixth with the Quint or
 the Mixture.

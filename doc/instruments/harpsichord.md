@@ -35,7 +35,7 @@ let lute = Instrument::Harpsichord(
 | `LUTE` | `Lute8` |
 
 `HarpsichordRegistration::new(&[..])` draws any others. None at all is
-[`InvalidRegistration`](../errors.md#invalidregistration). More stops change the colour
+[`InvalidRegistration`](../errors.md#errors-of-a-sound). More stops change the colour
 of a note, not its level.
 
 ## Release

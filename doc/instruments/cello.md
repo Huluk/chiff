@@ -15,7 +15,7 @@ let cello = Instrument::Cello(Cello::default().vibrato(0.7));
 |---|---|---|
 | `vibrato` | a share of a cellist's usual one, 0 (straight) to 1 | 1 |
 
-A vibrato outside 0 to 1 is [`InvalidVibrato`](../errors.md#invalidvibrato).
+A vibrato outside 0 to 1 is [`InvalidVibrato`](../errors.md#errors-of-a-sound).
 
 ## Bowing
 
