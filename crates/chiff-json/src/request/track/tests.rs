@@ -199,6 +199,7 @@ fn adds_the_voice_asked_for() {
             ("second_voice", RightFigure::SecondVoice),
             ("moving_voice", RightFigure::MovingVoice),
             ("suspensions", RightFigure::Suspensions),
+            ("lute_style", RightFigure::LuteStyle),
         ] {
             let read = improvised(&format!(r#", "figure": "{name}""#));
             assert_ne!(read, written, "{name}");
@@ -206,6 +207,7 @@ fn adds_the_voice_asked_for() {
         }
         let usual = match instrument {
             "piano" => right_hand(written.clone(), &bars, 0.5, &harmony).unwrap(),
+            "harpsichord" => voice(RightFigure::LuteStyle),
             _ => voice(RightFigure::SecondVoice),
         };
         assert_eq!(improvised(""), usual, "{instrument}");

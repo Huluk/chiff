@@ -249,7 +249,7 @@ rubato     = {"strength": number, "slow_ending"?: bool = true,
 right_hand = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "key": {"tonic": pitch_class, "mode": mode},
               "figure"?: "second_voice" | "moving_voice" | "suspensions"
-                         | null = null,
+                         | "lute_style" | null = null,
               "amount"?: number = 0.5,
               "chords"?: [[micros, chord], ...] | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
@@ -319,8 +319,8 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
   hand is made up and after hands are split. `alone` leaves them out with the melody.
   - With a `figure` it is the voice of `right_hand_in`, on the instruments that have
     a left hand.
-  - Without one, or with `null`, the harpsichord, the organ and the harp have
-    `"second_voice"` and the piano the notes of `right_hand`. Only there `amount`
+  - Without one, or with `null`, the harpsichord has `"lute_style"`, the organ and the
+    harp have `"second_voice"` and the piano the notes of `right_hand`. Only there `amount`
     counts: how many, from 0, none, to 1.
   - Give both hands the same `key` and `chords`. Without `chords` both find the same,
     as both look at the melody alone.

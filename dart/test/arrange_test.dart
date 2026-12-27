@@ -172,10 +172,10 @@ void main() {
         .having((e) => (e.track, e.event), 'place', (0, null)),
   );
 
-  test('refuses a right hand for a harp, and one it cannot read', () {
+  test('refuses a right hand for a flute, and one it cannot read', () {
     expect(
       () => arrangeRightHand(
-        melody(instrument: 'harp'),
+        melody(instrument: 'flute'),
         {...bars}..remove('figure'),
       ),
       refusesTheHand,

@@ -19,6 +19,77 @@ pub(super) mod levels {
     pub const VOICE_DB: f64 = -4.0;
 }
 
+pub(super) mod lute_style {
+    /// What a third note under the last of the tune pays. By judgement: the last chord is
+    /// broken once and rings.
+    pub const AFTER_THE_END: f64 = -4.0;
+
+    /// What a key struck before in the same group pays. By judgement.
+    pub const AGAIN: f64 = -2.5;
+
+    /// What a group pays that starts with nothing under the tune, neither struck nor
+    /// ringing on. By judgement. After the owner found the first version empty at first and
+    /// then crowded beside a recording of the Goldberg Aria.
+    pub const BARE: f64 = -3.0;
+
+    /// What a note pays between two of the tune, less than a part from one. By judgement:
+    /// where the tune is quick it is full by itself. After the owner found the first
+    /// version empty at first and then crowded beside a recording of the Goldberg Aria.
+    pub const CROWDED: f64 = -3.0;
+
+    /// What a note pays that must be let go after one part, as the tune comes down to it.
+    /// By judgement: the notes are to ring.
+    pub const CUT: f64 = -3.0;
+
+    /// What an octave of the tune pays. By judgement: it adds nothing to the chord.
+    pub const DOUBLED: f64 = -1.2;
+
+    /// What a part of a beat pays that nothing is struck in while the tune holds. By
+    /// judgement: the notes go on evenly, as C. P. E. Bach has slow notes filled out. After
+    /// the owner found the first version empty at first and then crowded beside a recording
+    /// of the Goldberg Aria.
+    pub const EMPTY: f64 = -1.6;
+
+    /// What another such part right after it pays. By judgement: as empty.
+    pub const EMPTY_LONG: f64 = -3.0;
+
+    /// What each semitone from the last note of a beat to the first of the next pays. By
+    /// judgement: the voices go on where they are.
+    pub const FAR: f64 = -0.08;
+
+    /// What a note under B3 pays. By judgement: the left hand moves there.
+    pub const LOW: f64 = -1.0;
+
+    /// What the key struck last pays. By judgement.
+    pub const REPEATED: f64 = -3.0;
+
+    /// What the rhythm of the beat before gains. By judgement: a way of breaking goes on
+    /// for a while.
+    pub const RHYTHM: f64 = 0.4;
+
+    /// What the very same notes as before pay. By judgement.
+    pub const SAME: f64 = -1.2;
+
+    /// What going up and down as in the beat before gains. By judgement: as rhythm.
+    pub const SHAPE: f64 = 0.5;
+
+    /// What the third of the chord gains. By judgement: the chord needs it most.
+    pub const THIRD: f64 = 0.4;
+
+    /// What a note more than a sixth under the tune pays. By judgement: Couperin wants
+    /// chords well under the hand.
+    pub const WIDE: f64 = -0.6;
+
+    /// What a note pays that is struck with one of the tune where a group starts. By
+    /// judgement: less than bare, more than nothing, as the notes of a chord come one after
+    /// another.
+    pub const WITH_TUNE: f64 = -0.6;
+
+    /// What a note pays that is struck with one of the tune elsewhere. By judgement: the
+    /// two take turns.
+    pub const WITHIN: f64 = -3.0;
+}
+
 pub(super) mod moving_voice {
     /// And by a wider leap. By judgement: as third.
     pub const FARTHER: f64 = -2.8;

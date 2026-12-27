@@ -120,11 +120,12 @@ piano, the harpsichord, the organ and the harp:
 
 | `RightFigure` | The voice |
 |---|---|
-| `SecondVoice` | a third or a sixth under each note, as in a duet; usual on all but the piano |
+| `SecondVoice` | a third or a sixth under each note, as in a duet; usual on the organ and the harp |
 | `MovingVoice` | runs on under the melody with a motif that returns, as in Bach's Orgelbüchlein |
 | `Suspensions` | is held over into the next chord as a dissonance and resolves a step down; how often depends on the tune, in some never |
+| `LuteStyle` | strikes notes of the chord one after another where the melody holds, and lets them ring; usual on the harpsichord |
 
-The voice is 4 dB softer than the melody. On the organ a moving voice is as loud
+The voice is 4 dB softer than the melody, on the harpsichord as loud. On the organ a moving voice is as loud
 as it, and so is a hymn under it, as on one manual: play both hands with the same
 stops.
 

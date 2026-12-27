@@ -13,13 +13,16 @@ use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::right_hand::likeliest;
 use crate::arrange::right_tables::{levels, second_voice as cost};
 use crate::arrange::style::RightFigure;
-use crate::arrange::{left_hand, moving_voice, suspensions};
+use crate::arrange::{left_hand, lute_style, moving_voice, suspensions};
 use crate::improvise::melody::lead_line;
 use crate::plan::harmony::level_under_lead;
 use crate::{Event, InstrumentKind, Lead, Micros, Pitch, Style, Track, TrackNote};
 
 /// The lowest key added, G3: the left hand and the pedal play below.
 pub(super) const LOWEST: u8 = 55;
+
+/// Times this near are one: bars and notes may be rounded apart.
+pub(super) const NEAR: i64 = 1_000;
 
 /// Below B3 an added voice leaves the left hand little room for three voices.
 pub(super) const LOW: u8 = 59;
@@ -87,9 +90,16 @@ fn made_up(
             moving_voice::play(&struck, &spans, &chords, bars.division, harmony.key)
         }
         RightFigure::Suspensions => suspensions::play(&slots(), harmony.key),
+        RightFigure::LuteStyle => {
+            lute_style::play(&struck, &spans, &chords, bars.division, harmony.key)
+        }
     };
+    let played = snapped(played, &struck);
     let level = match (figure, track.instrument.kind()) {
-        (RightFigure::MovingVoice, InstrumentKind::Organ) => levels::EQUAL_DB,
+        // A harpsichord has no softer touch, and one hand plays on one manual.
+        (_, InstrumentKind::Harpsichord) | (RightFigure::MovingVoice, InstrumentKind::Organ) => {
+            levels::EQUAL_DB
+        }
         _ => levels::VOICE_DB,
     };
     let notes = played.iter().map(|&(start, end, key)| {
@@ -105,6 +115,21 @@ fn made_up(
         TrackNote::new(Pitch::Key(key), Micros(start), Micros(end - start)).gain_db(level - planned)
     });
     Ok(notes.collect())
+}
+
+/// `played` with the times that are nearly those of `struck` made the same.
+fn snapped(
+    played: Vec<(i64, i64, u8)>,
+    struck: &[crate::arrange::hands::Strike],
+) -> Vec<(i64, i64, u8)> {
+    let to = |at: i64| {
+        let mut times = struck.iter().flat_map(|n| [n.start.0, n.end.0]);
+        times.find(|time| (time - at).abs() <= NEAR).unwrap_or(at)
+    };
+    let played = played
+        .into_iter()
+        .map(|(start, end, key)| (to(start), to(end), key));
+    played.filter(|&(start, end, _)| start < end).collect()
 }
 
 /// The notes of `line`, a key for each of `slots`, each its start, its end and its
@@ -140,27 +165,38 @@ fn slots(
         let mut starts: BTreeSet<i64> = struck
             .iter()
             .map(|n| n.start.0)
-            .filter(|at| (span.start.0..span.end.0).contains(at))
+            .filter(|at| (span.start.0 - NEAR..span.end.0 - NEAR).contains(at))
             .collect();
-        starts.insert(span.start.0);
+        if starts.first().is_none_or(|&at| at > span.start.0 + NEAR) {
+            starts.insert(span.start.0);
+        }
         let starts: Vec<i64> = starts.into_iter().collect();
         for (i, &start) in starts.iter().enumerate() {
             let next = starts.get(i + 1).copied().unwrap_or(span.end.0);
-            let sounding = |n: &&crate::arrange::hands::Strike| n.start.0 < next && n.end.0 > start;
+            let sounding = |n: &&crate::arrange::hands::Strike| {
+                n.start.0 < next - NEAR && n.end.0 > start + NEAR
+            };
             let over = struck.iter().filter(sounding).map(|n| n.key).min();
-            let begins = struck.iter().any(|n| n.start.0 <= start && n.end.0 > start);
+            let begins = struck
+                .iter()
+                .any(|n| n.start.0 <= start + NEAR && n.end.0 > start + NEAR);
             let last = struck.iter().filter(sounding).map(|n| n.end.0).max();
             let (Some(over), true, Some(last)) = (over, begins, last) else {
                 continue;
             };
+            if let Some(before) = slots.last_mut()
+                && (before.end.0 - start).abs() <= NEAR
+            {
+                before.end = Micros(start);
+            }
             slots.push(Slot {
                 start: Micros(start),
                 end: Micros(next.min(last)),
                 over,
                 chord,
                 on_beat: near(start),
-                changes: start == span.start.0,
-                sung: struck.iter().any(|n| n.start.0 == start),
+                changes: (start - span.start.0).abs() <= NEAR,
+                sung: struck.iter().any(|n| (n.start.0 - start).abs() <= NEAR),
                 follows: slots.last().is_some_and(|before| before.end.0 == start),
                 beat,
                 by_thirds: division.is_multiple_of(3),
@@ -257,10 +293,11 @@ mod tests {
     use crate::arrange::{OrnamentStyle, harmonize, ornaments};
     use crate::{Flute, Harp, Harpsichord, Instrument, Organ, Ornament, Piano};
 
-    const FIGURES: [RightFigure; 3] = [
+    const FIGURES: [RightFigure; 4] = [
         RightFigure::SecondVoice,
         RightFigure::MovingVoice,
         RightFigure::Suspensions,
+        RightFigure::LuteStyle,
     ];
 
     const G: (u8, ChordKind) = (7, ChordKind::Major);
@@ -363,6 +400,10 @@ mod tests {
                 let (melody, added) = played(instrument.clone(), figure);
                 assert!(!added.is_empty());
                 for pair in added.windows(2) {
+                    if figure == RightFigure::LuteStyle {
+                        assert!(pair[0].start < pair[1].start, "{pair:?}");
+                        continue;
+                    }
                     assert!(end(&pair[0]) <= pair[1].start.0, "{figure:?}: two at once");
                 }
                 for note in &added {
@@ -419,6 +460,66 @@ mod tests {
         let written = track.events.len();
         let track = right_hand_in(track, &bars, RightFigure::MovingVoice, &harmony).unwrap();
         assert_eq!(shortest(&notes(&track.events[written..])), Some(250_000));
+    }
+
+    /// One note after another where the melody holds, with it only where a chord comes,
+    /// of the chord, and at most two held under it, never none; the last chord is broken
+    /// once.
+    #[test]
+    fn breaks_chords_where_the_melody_holds() {
+        let (melody, added) = played(
+            Instrument::Harpsichord(Harpsichord::default()),
+            RightFigure::LuteStyle,
+        );
+        let (_, _, harmony) = hymn(organ());
+        assert!(added.len() > melody.len(), "{}", added.len());
+        for note in &added {
+            let chord = harmony.chords.iter().rfind(|chord| chord.0 <= note.start);
+            let (root, quality) = (chord.unwrap().1.root, chord.unwrap().1.kind);
+            let above = (key(note) + 12 - root) % 12;
+            assert!(matches!(above, 0 | 4 | 7) || quality == ChordKind::Seventh && above == 10);
+            let held = added
+                .iter()
+                .filter(|n| n.start <= note.start && end(n) > note.start.0);
+            assert!(held.count() <= 2);
+            // As loud as the melody: more only where the planner takes it off again.
+            let with_tune = melody.iter().any(|over| over.start == note.start);
+            assert_eq!(note.gain_db > 0.0, with_tune);
+        }
+        let with_tune = |n: &&TrackNote| melody.iter().any(|over| over.start == n.start);
+        assert!(added.iter().filter(with_tune).count() * 3 < added.len());
+        for over in &melody {
+            let under = |n: &TrackNote| n.start <= over.start && end(n) > over.start.0;
+            assert!(added.iter().any(under), "{:?}", over.start);
+        }
+        let last = melody.last().unwrap();
+        let after: Vec<_> = added.iter().filter(|n| n.start > last.start).collect();
+        assert_eq!(after.len(), 2);
+        assert!(after.iter().all(|n| end(n) == end(last)));
+    }
+
+    /// Bars a microsecond off the notes, as rounding gives them, change nothing.
+    #[test]
+    fn takes_times_rounded_apart_for_one() {
+        for figure in FIGURES {
+            let count = |off: i64| {
+                let (track, mut bars, mut harmony) = hymn(organ());
+                for bar in &mut bars.starts[1..] {
+                    bar.0 += off;
+                }
+                for chord in &mut harmony.chords {
+                    chord.0.0 += off;
+                }
+                let written = track.events.len();
+                let track = right_hand_in(track, &bars, figure, &harmony).unwrap();
+                let added = notes(&track.events[written..]);
+                assert!(added.iter().all(|n| n.length.0 > 100_000), "{figure:?}");
+                let gains = added.iter().map(|n| (key(n), (n.gain_db * 10.0) as i64));
+                gains.collect::<Vec<_>>()
+            };
+            assert_eq!(count(1), count(0), "{figure:?}");
+            assert_eq!(count(-1), count(0), "{figure:?}");
+        }
     }
 
     /// By Stölzel's rules: held over from a consonance, a step down to a note of the

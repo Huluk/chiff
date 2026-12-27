@@ -164,6 +164,7 @@ pub enum RightFigure {
     SecondVoice,
     MovingVoice,
     Suspensions,
+    LuteStyle,
 }
 impl RightFigure {
     pub fn usual(instrument: &Instrument) -> Option<RightFigure>;
