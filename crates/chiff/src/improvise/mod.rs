@@ -3,7 +3,7 @@
 //! written by `chiff::arrange`, with the feature `arrange`, to add before them.
 //!
 //! Each step takes a track and gives one back, or what to change about it, to
-//! look at or edit before it is planned. They are independent, but where
+//! look at or edit before it is played. They are independent, but where
 //! both are used their order matters:
 //!
 //! ```
@@ -25,7 +25,7 @@
 //! assert!(track.events.len() > 8);
 //! ```
 //!
-//! The same track gives the same result every time. See `doc/planner.md`.
+//! The same track gives the same result every time. See `doc/arranging.md`.
 
 pub(crate) mod expression;
 pub(crate) mod melody;
@@ -54,7 +54,7 @@ use crate::{Micros, Track};
 ///   louder, a flutist's and a clarinettist's less so, a guitar's and a
 ///   harp's no louder, and the phrases of these five start level and only
 ///   fall away.
-///   Of the planner's accents by weight little is left: pianists hardly
+///   Of the accents by weight little is left: pianists hardly
 ///   have them. By −18 to 16 dB, on top of the event's own gain, at most
 ///   48 dB in all.
 /// - `emphasis`, only on an instrument that has one
@@ -65,9 +65,9 @@ use crate::{Micros, Track};
 /// levels a little. Applied twice, it is added twice. Tracks of other
 /// styles come back as they are, as do those of an organ or a harpsichord,
 /// whose keys sound as loud however they are struck, and those with a start,
-/// a length or a tempo factor the planner refuses; other fields it refuses
-/// are left for it to refuse. The timing, for these two as well, is
-/// [`rubato()`]'s. See `doc/planner.md`.
+/// a length or a tempo factor that is refused; other wrong fields are left for
+/// [`crate::Part::track`] to refuse. The timing, for these two as well, is
+/// [`rubato()`]'s. See `doc/arranging.md`.
 pub fn expression(track: Track, strength: f64) -> Track {
     if strength > 0.0 {
         expression::express(&track, strength.min(1.0)).unwrap_or(track)
@@ -103,7 +103,7 @@ pub fn emphasis_for(gain_db: f64) -> f64 {
 /// The same track gives the same result; its [`Track::seed`] varies the
 /// arrivals. A track that is no [`Style::Melody`](crate::Style::Melody) or
 /// [`Style::Harmony`](crate::Style::Harmony), or has a start, a length or a
-/// tempo factor the planner refuses, gives none.
+/// tempo factor that is refused, gives none.
 pub fn rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato {
     rubato::made_up(track, style.into())
 }
@@ -130,7 +130,7 @@ impl Rubato {
     /// lead, pedal, sections and fade-out. Notes that start together as a
     /// chord keep their distances, but for the melody's in a harmony with a
     /// lead, which comes a little earlier ([`RubatoStyle::melody_lead`]). A
-    /// start or a length the planner refuses stays for it to refuse.
+    /// start or a length that is refused stays as it is.
     pub fn apply(&self, track: Track) -> Track {
         self.play(track)
     }

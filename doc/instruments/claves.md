@@ -1,8 +1,7 @@
 # Claves
 
 `Instrument::Claves`: two hardwood sticks struck together, at hit
-loudness ([loudness](../concepts.md#loudness)). Model:
-`crates/chiff/src/instrument/claves/`, on the hits of `synth/`.
+loudness ([loudness](../concepts.md#loudness)).
 
 - **Plays**: hits (`Sound::Hit`), plain or accented, and tracks of them
   (`Style::Hits`). No notes, runs or chords.

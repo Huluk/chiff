@@ -1,5 +1,5 @@
 //! The sound requested through an interface, read from JSON in the shape
-//! doc/c-interface.md gives; keep the two in step (a test reads the
+//! doc/dev/json.md gives; keep the two in step (a test reads the
 //! examples there).
 //!
 //! The JSON follows the Rust types of `chiff` in serde's externally

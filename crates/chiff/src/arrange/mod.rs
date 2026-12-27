@@ -46,7 +46,7 @@
 //!
 //! The right hand comes before the left, the left before what
 //! [`crate::improvise`] adds, the ornaments are played after its expression.
-//! The same track gives the same notes every time. See `doc/planner.md`.
+//! The same track gives the same notes every time. See `doc/arranging.md`.
 
 mod bars;
 mod error;
@@ -115,7 +115,7 @@ use chord_tables::TABLES;
 ///
 /// Without a note or a chord in the bars the track comes back as it is. It is
 /// refused on another instrument, in another style, where a note is already of
-/// the lower hand, where the planner refuses its times, and where the bars are
+/// the lower hand, where its times are refused, and where the bars are
 /// not as [`Bars`] says.
 pub fn left_hand(
     track: Track,
@@ -145,8 +145,8 @@ pub fn left_hand(
 /// track and bars give the same notes.
 ///
 /// It is refused on another instrument, in another style or without a lead,
-/// where a note is already of the lower hand, where the planner refuses its
-/// times, and for the bars as in [`left_hand()`].
+/// where a note is already of the lower hand, where its times are
+/// refused, and for the bars as in [`left_hand()`].
 pub fn right_hand(
     track: Track,
     bars: &Bars,
@@ -213,7 +213,7 @@ pub fn right_hand_in(
 /// the melody alone.
 ///
 /// None for a track of another style than a melody or a harmony with a lead,
-/// for one whose times the planner refuses, and where the bars are not as
+/// for one whose times are refused, and where the bars are not as
 /// [`Bars`] says. The melody of a harmony is its lead; its chord events
 /// get none.
 pub fn ornaments(

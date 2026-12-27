@@ -2,7 +2,7 @@
 
 `Instrument::Guitar`: an archtop, a western flat-top or a classical
 guitar, each string plucked by a pick or a fingertip, alone or strummed
-in a chord, at note loudness. Model: `crates/chiff/src/instrument/guitar/`.
+in a chord, at note loudness.
 
 - **Plays**: notes and strummed chords
   ([articulation](../articulation.md#chords)), each string with its own
@@ -30,12 +30,6 @@ air near 100 Hz and the top near 200 Hz on flat-top and classical, the top
 near 170 Hz on the archtop) and many small ones above. They are kept
 milder than on a real guitar, where neighbouring notes differ more in
 level and tone than a caller would want.
-
-A swing of a string that has fallen a millionth below the force of its
-pluck is left out, and from revision 4 on the body is silent once its
-resonances have died away after the last one: the samples are 0 from
-there, where before they went on far below anything a sample can hold. A
-long note that has died away renders as fast as its start.
 
 ## Highest pitch
 
@@ -87,7 +81,7 @@ The accented string and every string of the same pitch are set going
 
 `Sound::Release` is what sounds of a note let go: a hand stops the
 string, which falls by 20 dB within about 80 ms, and the body rings out.
-The hand itself is barely heard ([to do](../roadmap.md#later-versions)). In a
+The hand itself is barely heard. In a
 track of `Style::Strums` the next stroke stops
 all strings of the one before.
 

@@ -1,5 +1,5 @@
 //! A MIDI file as JSON: its parts as the tracks `request::track` reads, in the
-//! shape doc/c-interface.md gives ("MIDI files").
+//! shape doc/dev/json.md gives ("MIDI files").
 
 use chiff::{FluteKind, FluteSound, GuitarKind, Instrument, Lead, Style, Track};
 use chiff_midi::MidiPart;

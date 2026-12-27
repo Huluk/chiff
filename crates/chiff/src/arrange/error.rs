@@ -14,7 +14,7 @@ pub enum HandError {
     Style,
     /// A note is of the lower hand already.
     LowerHand { at: usize },
-    /// A hit, or a note or a chord whose times the planner refuses.
+    /// A hit, or a note or a chord whose times are refused.
     Event { at: usize },
     /// The bars are not as [`Bars`](crate::arrange::Bars) says, or too long to
     /// find chords or a key in: more than 100 000 quarter notes.

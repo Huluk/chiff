@@ -2,7 +2,7 @@ import type { Json } from "../wasm/chiff.js";
 
 /** A piece to play, on one time axis in µs. */
 export interface Piece {
-  /** Tracks as chiff's JSON describes them (doc/c-interface.md). */
+  /** Tracks as chiff's JSON describes them (doc/dev/json.md). */
   tracks: Json[];
   /** A4 and tuning; the sample rate is the audio context's. */
   session?: { a4_hz?: number; tuning?: object };
@@ -37,7 +37,7 @@ export class ChiffPlayer extends EventTarget {
   /** Mono: connect it to the context's destination, or to effects. */
   readonly node: AudioWorkletNode;
   /**
-   * Plans a piece in place of the one before and stops at its start.
+   * Loads a piece in place of the one before and stops at its start.
    * Rejects with a `ChiffError` for a piece chiff refuses; the player then
    * holds none. A load overtaken by another rejects with an `AbortError`.
    */

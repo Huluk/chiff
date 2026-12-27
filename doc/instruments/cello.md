@@ -1,7 +1,7 @@
 # Cello
 
 `Instrument::Cello`: a cello, bowed, at note loudness. New: its sound will still
-change. Model: `crates/chiff/src/instrument/cello/`.
+change.
 
 - **Plays**: notes and runs ([articulation](../articulation.md#steps-of-a-run)).
   No chords, and no tracks yet but of single notes.

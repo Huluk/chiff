@@ -13,13 +13,11 @@ The models come from the Dart synthesis of the Tontreffer app; version
 
 Early: versions are 0.x, and a minor one (0.3) may break the interface
 ([changelog][changelog]).
-The plain tone, the piano, the harp, the flute, the clarinet, the
-guitar, the harpsichord and, with the optional package `chiff-organ`,
-the organ render, as do the hits of the claves and the metronome. The
-voice renders too, but is **unstable**: its options and its sound may
-change in any release
-([instruments][instruments],
-[roadmap][roadmap]).
+It plays the piano, the harp, the harpsichord, the guitar, the flute, the
+clarinet, the claves, a metronome, a plain tone and, with the optional
+package `chiff-organ`, the organ. The cello is new and its sound will still
+change. The voice is **unstable**: its options and its sound may change in any
+release ([instruments][instruments]).
 
 ## Install
 
@@ -50,13 +48,10 @@ assert_eq!(sound.held, 96_000);
 - `crates/chiff`: the models and the Rust API. Its feature `arrange`, off by
   default, adds the module `chiff::arrange`, which writes notes to play: a left
   hand under a melody, a fuller right hand, chords for a tune and ornaments
-  ([the planner][planner], from "Left hand" on).
+  ([arranging][arranging]).
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-midi`: reads MIDI files into tracks for chiff to play,
   optional, not published yet ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-midi/README.md)).
-- `crates/chiff-json`: the JSON requests and error codes that the
-  interfaces to other languages share, never published
-  ([README](crates/chiff-json/README.md)).
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
   a dynamic library ([C interface][c-interface]).
 - `dart`: the Dart package `chiff`, over the C interface, built from
@@ -65,35 +60,29 @@ assert_eq!(sound.held, 96_000);
 - `js`: the JavaScript package `chiff` for the browser, not published: a
   player and the synthesis as WebAssembly, built from `crates/chiff-wasm`
   ([README](js/README.md)).
-- `crates/chiff-tune`: tuning chiff's constants to recordings, a tool
-  that is never published ([README][chiff-tune-readme]). It
-  reaches chiff's constants through `chiff`'s cargo feature `tuning`,
-  off by default and outside semver.
-- `crates/chiff-check`: compares chiff's sounds with another version's
-  and between platforms, never published
-  ([README](crates/chiff-check/README.md)).
+
+The other crates are tools and parts of these ([architecture][architecture]).
 
 ## Documentation
 
-- [Architecture][architecture]: the crates, modules and main
-  decisions.
-- [Concepts][concepts]: sounds, pitch, length, loudness, seeds,
-  measured data.
-- [Articulation][articulation]: runs, slurs, tonguing, chords,
-  accents.
-- [Instruments][instruments]: one page each.
-- [The planner][planner]: level 2, how tracks are played.
-- [The timeline][timeline]: tracks and finished audio, rendered
-  while they play and mixed block by block.
-- [Errors][errors] and the [C interface][c-interface].
-- [Tried and set aside][tried]: what did not make it into the sounds,
-  and why.
-- [Testing][testing] and
-  [releasing][releasing].
-- The API reference: [docs.rs/chiff](https://docs.rs/chiff), or
-  `cargo doc --open`.
-- [The interface][interface]: every public type and function, signatures
-  only, a file for each module.
+Using chiff, best in this order:
+
+- [Concepts][concepts]: sounds, pitch, length, loudness, seeds.
+- [Articulation][articulation]: runs, slurs, tonguing, chords, accents, emphasis.
+- [Tracks][tracks]: notes over time, and how they are played.
+- [The timeline][timeline]: a whole piece, rendered while it plays, and stereo.
+- [Arranging][arranging]: left and right hands, chords, ornaments, expression and
+  rubato made up for a tune.
+
+To look up:
+
+- [Instruments][instruments], one page each.
+- [Errors][errors].
+- The Rust API: [docs.rs/chiff](https://docs.rs/chiff), or `cargo doc --open`.
+- The [C interface][c-interface], [Dart][dart-readme] and
+  [JavaScript](js/README.md), and the [JSON][json] all three take.
+
+To work on chiff itself, start [here][dev].
 
 ## Licence
 
@@ -106,21 +95,18 @@ The C libraries link chiff and serde and carry their notices (see the
 [chiff-c README][chiff-c-readme]).
 
 [instruments]: https://github.com/Huluk/chiff/tree/main/doc/instruments/
-[roadmap]: https://github.com/Huluk/chiff/blob/main/doc/roadmap.md
 [c-interface]: https://github.com/Huluk/chiff/blob/main/doc/c-interface.md
 [dart-readme]: https://github.com/Huluk/chiff/blob/main/dart/README.md
-[chiff-tune-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-tune/README.md
 [architecture]: https://github.com/Huluk/chiff/blob/main/ARCHITECTURE.md
 [concepts]: https://github.com/Huluk/chiff/blob/main/doc/concepts.md
 [articulation]: https://github.com/Huluk/chiff/blob/main/doc/articulation.md
-[planner]: https://github.com/Huluk/chiff/blob/main/doc/planner.md
+[tracks]: https://github.com/Huluk/chiff/blob/main/doc/tracks.md
+[arranging]: https://github.com/Huluk/chiff/blob/main/doc/arranging.md
+[json]: https://github.com/Huluk/chiff/blob/main/doc/dev/json.md
+[dev]: https://github.com/Huluk/chiff/blob/main/doc/dev/README.md
 [timeline]: https://github.com/Huluk/chiff/blob/main/doc/timeline.md
 [errors]: https://github.com/Huluk/chiff/blob/main/doc/errors.md
-[testing]: https://github.com/Huluk/chiff/blob/main/doc/testing.md
-[interface]: https://github.com/Huluk/chiff/tree/main/doc/interface
-[tried]: https://github.com/Huluk/chiff/blob/main/doc/tried.md
 [changelog]: https://github.com/Huluk/chiff/blob/main/CHANGELOG.md
-[releasing]: https://github.com/Huluk/chiff/blob/main/doc/releasing.md
 [license]: https://github.com/Huluk/chiff/blob/main/LICENSE
 [credits]: https://github.com/Huluk/chiff/blob/main/CREDITS.md
 [chiff-organ-readme]: https://github.com/Huluk/chiff/blob/main/crates/chiff-organ/README.md

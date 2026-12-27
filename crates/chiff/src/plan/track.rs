@@ -24,7 +24,7 @@ pub enum Pitch {
 pub struct Track {
     pub instrument: Instrument,
     pub style: Style,
-    /// In any order; planned by start, equal starts in their order here.
+    /// In any order; played by start, equal starts in their order here.
     pub events: Vec<Event>,
     pub seed: u64,
     pub variation: Variation,
@@ -177,7 +177,7 @@ pub enum Style {
     /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
     /// on the harpsichord and the organ by time: a downbeat late, weak
     /// beats held short, on the organ only with
-    /// [`crate::OrganTouch::Articulated`] (see `doc/planner.md`). A note
+    /// [`crate::OrganTouch::Articulated`] (see `doc/tracks.md`). A note
     /// without a weight is not accented.
     Melody,
     /// Notes as written, several at once where they overlap, a part or the
@@ -191,7 +191,7 @@ pub enum Style {
     /// start; on the organ a note the next chord shares is held through
     /// it. A chord event is its notes, each on its own; one with an accent,
     /// a falling direction or offsets is [`crate::Error::Unsupported`].
-    /// See `doc/planner.md`.
+    /// See `doc/tracks.md`.
     Harmony(Lead),
     /// Chords as strokes: the guitar's strum, the harp's roll; a note is a
     /// stroke of one string.

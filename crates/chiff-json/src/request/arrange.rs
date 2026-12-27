@@ -1,6 +1,6 @@
 //! A left hand to write under a track, notes to write for its right one and a
 //! tune to find chords for, read from JSON, in the shape
-//! doc/c-interface.md gives ("The arrangement"), by the rules of the request.
+//! doc/dev/json.md gives, by the rules of the request.
 
 use std::fmt;
 

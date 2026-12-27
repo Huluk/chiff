@@ -93,7 +93,7 @@ impl Clip {
     }
 
     /// Whether a longer render of its id starts as it, up to its coda
-    /// (`doc/planner.md`, "Longer renders of an id").
+    /// (`doc/dev/planner.md`, "Longer renders of an id").
     pub(crate) fn starts_alike(&self) -> bool {
         let kind = match &self.sound {
             Sound::Note(note) if note.hz >= 65.0 => note.instrument.kind(),

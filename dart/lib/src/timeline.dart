@@ -122,7 +122,7 @@ final class ChiffTimeline {
   }
 
   /// Adds [track], JSON in the shape of chiff's C interface
-  /// (`doc/c-interface.md`, "Sessions and tracks"), planned under [session] and not rendered yet, its 0 at [at], louder by [gainDb],
+  /// (`doc/dev/json.md`, "Sessions and tracks"), tuned by [session] and not rendered yet, its 0 at [at], louder by [gainDb],
   /// played in [rubato] if given. [pan], heard in stereo alone, goes from
   /// −1, left, over 0, the middle, to 1, right. [session] and [rubato] may be disposed
   /// after. Throws a [ChiffException] if chiff

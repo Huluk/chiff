@@ -51,7 +51,7 @@ class ChiffMidiPart {
 }
 
 /// Reads the MIDI file of [bytes], its parts as tracks
-/// (`doc/c-interface.md`, "MIDI files").
+/// (`doc/dev/json.md`, "MIDI files").
 ///
 /// Each part is played by the instrument at its place in [instruments], JSON
 /// as a track's, or where that is null or left out by the one the file names,

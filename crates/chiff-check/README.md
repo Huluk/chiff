@@ -70,5 +70,5 @@ CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface
 
 Both comparisons run on GitHub for every pull request (`.github/workflows/checks.yml`),
 the platforms being Linux on x64 and arm64, Windows on x64 and WebAssembly, and macOS on
-arm64 [on request](../../doc/testing.md#checks); each run's summary shows
+arm64 [on request](../../doc/dev/testing.md#checks); each run's summary shows
 the tables.

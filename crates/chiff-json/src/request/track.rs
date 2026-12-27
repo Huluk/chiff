@@ -1,4 +1,4 @@
-//! Sessions and tracks read from JSON, in the shape doc/c-interface.md
+//! Sessions and tracks read from JSON, in the shape doc/dev/json.md
 //! gives ("The session and tracks"), by the rules of the request: the
 //! Rust types in snake_case, externally tagged, unknown fields refused,
 //! fields a constructor takes required, fields a setter sets defaulting

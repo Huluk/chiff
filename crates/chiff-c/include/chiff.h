@@ -31,7 +31,7 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_DATA 2
 /* json is not UTF-8. */
 #define CHIFF_ERROR_INVALID_UTF8 3
-/* json is not JSON, or not a request of the shape doc/c-interface.md
+/* json is not JSON, or not a request of the shape doc/dev/json.md
  * gives. */
 #define CHIFF_ERROR_BAD_JSON 4
 /* chiff panicked: a bug. */
@@ -77,7 +77,7 @@ extern "C" {
 /* An event the track's style does not take: a chord or an overlap in a
  * melody, a second event of a single. */
 #define CHIFF_ERROR_INVALID_EVENT 27
-/* 28, 29 and 31 are not used: they stood for errors of plans, now gone. */
+/* 28, 29 and 31 are not used. */
 
 /* A harmony's tempo_factor not finite, or not above 0. */
 #define CHIFF_ERROR_INVALID_TEMPO_FACTOR 30
@@ -120,7 +120,7 @@ typedef struct ChiffSamples {
  *
  * json is NUL-terminated UTF-8: the Sound of the Rust API as JSON, every
  * name in snake_case, unknown fields refused, in the shape
- * doc/c-interface.md ("The request") gives with its grammar and examples.
+ * doc/dev/json.md ("Sounds") gives with its grammar and examples.
  * Whether JSON stays is decided before chiff-c is published.
  *
  * Returns CHIFF_OK on success, with out holding the samples (pass it to
@@ -165,11 +165,11 @@ void chiff_free(ChiffSamples *samples);
 
 /*
  * Sessions (doc/c-interface.md, "Sessions and tracks"): what the tracks of a
- * timeline are planned under. A session is immutable: any calls with it may
+ * timeline share. A session is immutable: any calls with it may
  * run on any threads at once, but a free must not race one.
  */
 
-/* A session: sample rate, A4, tuning and data, for planning. */
+/* A session: sample rate, A4, tuning and data. */
 typedef struct ChiffSession ChiffSession;
 
 /* Where an error in a track lies: the track, 0 for the one of a call, and
@@ -283,10 +283,10 @@ int chiff_timeline_sharing(const ChiffTimeline *other, ChiffTimeline **out);
 
 /*
  * Adds the track json describes (NUL-terminated UTF-8,
- * doc/c-interface.md, "Sessions and tracks"), its 0 at at
+ * doc/dev/json.md, "Sessions and tracks"), its 0 at at
  * (microseconds, not below 0), louder by gain_db (at most 48), played in
  * rubato where not NULL. pan, heard in stereo alone, goes from -1, left,
- * over 0, the middle, to 1, right. It is planned under session, at the timeline's
+ * over 0, the middle, to 1, right. It is tuned by session, at the timeline's
  * rate, and not rendered yet. On failure the timeline is as it was, and
  * *place, where not NULL, tells where the error lies in the track, its
  * track 0.

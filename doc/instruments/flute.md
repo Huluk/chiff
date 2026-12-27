@@ -2,8 +2,7 @@
 
 `Instrument::Flute`: a flute blown with vibrato or straight, its breath
 heard with it, at note loudness: the bass, alto and concert flute and the
-piccolo, blended by pitch or one alone. Model:
-`crates/chiff/src/instrument/flute/`, on the additive tone of `synth/`.
+piccolo, blended by pitch or one alone.
 
 - **Plays**: notes and runs, tongued or slurred
   ([articulation](../articulation.md#steps-of-a-run)). No chords.

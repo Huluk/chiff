@@ -1,8 +1,6 @@
 # Plain tone
 
 `Instrument::PlainTone`: six harmonics falling as 1/n, at note loudness.
-Model: `crates/chiff/src/instrument/plain_tone/`, on the additive
-synthesis of `synth/additive.rs`.
 
 - **Plays**: notes, with their own attack. No runs, chords or tonguing.
 - **Options**: none.

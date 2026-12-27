@@ -1,6 +1,6 @@
 //! What chiff's interfaces to other languages share: sounds, sessions and
 //! tracks read from JSON, notes and MIDI files written as JSON, and the codes of errors.
-//! The JSON is described in doc/c-interface.md.
+//! The JSON is described in doc/dev/json.md.
 
 use chiff::{Data, Renderer, Samples, Session, Sound, Track, improvise::RubatoStyle};
 

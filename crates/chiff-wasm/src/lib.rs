@@ -1,6 +1,6 @@
 //! JavaScript interface to chiff: the Rust API as classes, by wasm-bindgen.
 //! What describes music is JSON as in the C interface
-//! (doc/c-interface.md), given as an object or as text. js/README.md
+//! (doc/dev/json.md), given as an object or as text. js/README.md
 //! describes the package built from this crate.
 //!
 //! Times are µs and positions samples, both as JavaScript's numbers. What
@@ -24,9 +24,9 @@ export interface ChiffError extends Error {
   name: "ChiffError";
   /** The kind, as the codes of chiff.h in lower case: "invalid_pitch". */
   code: string;
-  /** The track of a planning error, its index in the piece, if known. */
+  /** The track of an error in a track, its index in the piece, if known. */
   track?: number;
-  /** The event of a planning error, its index in its track, if known. */
+  /** The event of an error in a track, its index in its track, if known. */
   event?: number;
 }
 
@@ -222,7 +222,7 @@ pub fn read_midi(
     JSON::parse(&chiff_json::midi_json(bytes, choices.as_deref()).map_err(refused)?)
 }
 
-/// What tracks are planned under: sample rate, A4, tuning.
+/// What the tracks of a piece share: sample rate, A4, tuning.
 #[wasm_bindgen]
 pub struct Session(chiff::Session);
 
