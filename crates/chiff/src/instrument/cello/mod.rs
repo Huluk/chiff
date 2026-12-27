@@ -15,7 +15,7 @@ mod strings;
 pub(crate) mod tuning;
 mod wood;
 
-use bow::{Bowed, play};
+use bow::{Bowed, STAYS_ON, play};
 
 /// How long the string and the wood ring on once the bow has left.
 pub(crate) const RELEASE: Micros = Micros(600_000);
@@ -25,7 +25,13 @@ const SLUR_LIMIT: Micros = Micros(180_000);
 
 /// The attack of a note that follows another at once, its bow turning, against
 /// that of one starting from rest.
-const TURN: f64 = 0.22;
+const TURN: f64 = 0.45;
+
+/// How long before its time a bow set anew on the string is there, at most, in a
+/// rest that it spans; and after a rest shorter than this it goes on as one that
+/// turns.
+const AHEAD: Micros = Micros(35_000);
+const SHORT_REST: Micros = Micros(100_000);
 
 /// The highest pitch rendered, past the end of the fingerboard.
 pub(crate) fn pitch_limit(rate: u32) -> f64 {
@@ -34,7 +40,7 @@ pub(crate) fn pitch_limit(rate: u32) -> f64 {
 
 /// How long the bow takes to set the string at `hz` swinging, alone.
 pub(crate) fn attack_at(hz: f64) -> Micros {
-    Micros::from_millis((190.0 - 2.4 * (note_of(hz) - 36.0)).clamp(90.0, 190.0) as i64)
+    Micros::from_millis((95.0 - 1.1 * (note_of(hz) - 36.0)).clamp(50.0, 95.0) as i64)
 }
 
 /// Fades out what still rings in the wood at the end of `out`.
@@ -69,6 +75,7 @@ pub(crate) fn render_note(
         slurred: false,
         attack: samples_for(attack_at(hz).times(share), rate) as usize,
         joined: start_only,
+        fresh: true,
         seed,
     };
     let start = out.len();
@@ -92,10 +99,13 @@ pub(crate) fn render_run(
     let mut notes: Vec<Bowed> = Vec::new();
     let mut at = Micros(0);
     let mut before: Option<(f64, Micros)> = None;
+    // The rest since the last note.
+    let mut rest = Micros(0);
     for step in steps {
         let (note, length) = match step {
             Step::Rest(length) => {
                 at = Micros(at.0 + length.0);
+                rest = Micros(rest.0 + length.0);
                 if length.0 > 0 {
                     before = None;
                 }
@@ -110,15 +120,17 @@ pub(crate) fn render_run(
             }
             _ => false,
         };
+        let stays = !notes.is_empty() && rest.0 > 0 && rest.0 as f64 <= STAYS_ON * 1e6;
+        let ahead = if stays { AHEAD.0.min(rest.0 / 2) } else { 0 };
         let share = match note.join {
             Join::Onset(Onset::Tongued { attack_fraction }) => attack_fraction,
             Join::Onset(Onset::Natural) => 1.0,
-            _ if before.is_some() => TURN,
+            _ if before.is_some() || stays => TURN,
             _ => 1.0,
         };
         // A short note speaks sooner.
         let attack = attack_at(note.hz).times(share).0.min(length.0 / 3);
-        let start = samples_for(at, rate) as usize;
+        let start = samples_for(Micros(at.0 - ahead), rate) as usize;
         at = Micros(at.0 + length.0);
         if let Some(last) = notes.last_mut() {
             last.joined = before.is_some();
@@ -130,9 +142,11 @@ pub(crate) fn render_run(
             slurred,
             attack: samples_for(Micros(attack), rate) as usize,
             joined: false,
+            fresh: before.is_none() && !(stays && rest <= SHORT_REST),
             seed: seed.wrapping_add(notes.len() as i64),
         });
         before = Some((note.hz, length));
+        rest = Micros(0);
     }
     let closing = if before.is_some() { RELEASE.0 } else { 0 };
     let total = samples_for(Micros(at.0 + closing), rate) as usize;

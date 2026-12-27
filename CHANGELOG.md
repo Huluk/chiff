@@ -3,6 +3,15 @@
 What someone calling chiff meets differently, one section per version of
 `chiff` and `chiff-organ`, which are released together.
 
+## Unreleased
+
+- **The cello sounds softer and more alive**: closer to a recorded cello in
+  tone, quicker to speak after a rest, with a calmer top, more body, and a
+  vibrato no longer the same from note to note and swing to swing. Its bow
+  scratches a little as it turns, no two times alike, and in a run it stays on
+  the string through rests of up to 300 ms, which are no longer silent. Its
+  `revision` is 2.
+
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being

@@ -43,28 +43,6 @@ pub(super) const VOICES: [Voice; 4] = [
     },
 ];
 
-/// What the cello of the recordings gives less, or more, in dB by Hz, than the
-/// one played: with the grain of the wood, as dark as that of URMP.
-pub(super) const DARKER: [(f64, f64); 8] = [
-    (62.5, 5.0),
-    (125.0, 3.0),
-    (250.0, 0.0),
-    (500.0, -2.5),
-    (1000.0, -11.0),
-    (2000.0, -13.0),
-    (4000.0, -8.0),
-    (8000.0, -2.0),
-];
-
-fn darker_at(hz: f64) -> f64 {
-    let after = DARKER.partition_point(|&(at, _)| at <= hz);
-    match (after.checked_sub(1).map(|i| DARKER[i]), DARKER.get(after)) {
-        (Some((from, a)), Some(&(to, b))) => a + (b - a) * (hz / from).ln() / (to / from).ln(),
-        (Some((_, db)), None) | (None, Some(&(_, db))) => db,
-        (None, None) => 0.0,
-    }
-}
-
 /// The string that plays `note`: the highest whose open string lies below it.
 pub(super) fn string_of(note: f64) -> &'static Voice {
     let fits = |voice: &&Voice| note >= voice.lowest - 0.5;
@@ -88,7 +66,7 @@ impl Voice {
                 let bright = from + (steps[k] - from) * (octave - k as f64);
                 // Softly out of what is heard, before the highest.
                 let over = ((at / highest - 0.8) / 0.2).max(0.0);
-                from_db(own + bright + darker_at(at) - 24.0 * over) / f64::from(n)
+                from_db(own + bright - 24.0 * over) / f64::from(n)
             })
             .collect()
     }

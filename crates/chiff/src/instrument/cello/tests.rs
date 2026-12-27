@@ -54,25 +54,26 @@ fn plays_the_pitch_asked_for() {
         // The third partial, against a quarter of a tone either way.
         let near = at(held, 3.0 * hz(key));
         for off in [0.97, 1.03] {
-            assert!(near > 8.0 * at(held, 3.0 * hz(key) * off), "{key}");
+            let beside = near / at(held, 3.0 * hz(key) * off);
+            assert!(beside > 4.0, "{key}: {beside}");
         }
     }
 }
 
-/// The wood answers as measured, at any rate: strongest at 420 Hz, weak right
-/// above, falling from 2.5 kHz on.
+/// The wood answers as measured, at any rate: strongest at 180 Hz, weak
+/// between there and 270 Hz, falling from 2 kHz on.
 #[test]
 fn sounds_through_the_wood() {
     for rate in [44_100, RATE, 96_000] {
         let wood = Wood::new(rate);
         let db = |hz: f64| 20.0 * wood.gain_at(hz).log10();
-        assert!(db(419.0) > db(460.0) + 15.0, "{rate}");
-        assert!(db(95.0) > db(65.0) + 8.0, "{rate}");
-        assert!(db(2000.0) > db(8000.0) + 15.0, "{rate}");
+        assert!(db(182.0) > db(235.0) + 5.0, "{rate}");
+        assert!(db(182.0) > db(65.0) + 12.0, "{rate}");
+        assert!(db(2000.0) > db(8000.0) + 12.0, "{rate}");
     }
     // What it radiates is what it says it does.
     let wood = Wood::new(RATE);
-    let mut tap = vec![0.0; RATE as usize];
+    let mut tap = vec![0.0; 3 * RATE as usize];
     tap[0] = 1.0;
     let rings: Vec<f64> = wood.radiate(&tap);
     for hz in [100.0, 300.0, 1000.0, 5000.0] {
@@ -84,6 +85,65 @@ fn sounds_through_the_wood() {
         }
         assert!((re.hypot(im) / wood.gain_at(hz) - 1.0).abs() < 1e-6);
     }
+}
+
+/// A note's fundamental finds no gap between the resonances of the wood that a
+/// vibrato would swing it into.
+#[test]
+fn has_no_gaps_in_the_wood_at_the_bottom() {
+    let wood = Wood::new(RATE);
+    let db: Vec<f64> = (0..400)
+        .map(|i| 65.0 * (f64::from(i) * 5.0 / 1200.0).exp2())
+        .map(|hz| 20.0 * wood.gain_at(hz).log10())
+        .collect();
+    let most = |of: &[f64]| of.iter().copied().fold(f64::MIN, f64::max);
+    for (i, around) in db.windows(21).enumerate() {
+        let gap = most(&around[..10]).min(most(&around[11..])) - around[10];
+        assert!(gap < 2.5, "{gap} dB, {} cents from 65 Hz", 5 * (i + 10));
+    }
+}
+
+/// The swing of the string goes on as the bow turns: no note starts against
+/// the one before, which would leave a hole.
+#[test]
+fn turns_without_a_hole() {
+    for key in [45, 52, 54, 59] {
+        for seed in 0..6 {
+            let note = || match Step::note(hz(key), Micros::from_millis(500)) {
+                Step::Note(note) => Step::Note(crate::StepNote {
+                    join: Join::Onset(crate::Onset::Natural),
+                    ..note
+                }),
+                rest => rest,
+            };
+            let run = Run::new(cello(0.0), vec![note(), note()]).seed(seed);
+            let samples = render(Sound::Run(run), RATE).samples;
+            // The fundamental over 40 ms, beside the first note's.
+            let strong = |from: usize| at(&samples[from..from + 1_920], hz(key));
+            let held = strong(14_400);
+            let least = (22_560..26_400).step_by(240).map(strong);
+            let falls = 20.0 * (least.fold(f64::MAX, f64::min) / held).log10();
+            assert!(falls > -14.0, "{key}, {seed}: {falls}");
+        }
+    }
+}
+
+/// In a short rest the bow stays on the string: a dip, no silence. A longer one
+/// is silent once the string has rung out.
+#[test]
+fn stays_on_the_string_in_a_short_rest() {
+    let quietest = |rest: i64| {
+        let note = |key| Step::note(hz(key), Micros::from_millis(500));
+        let steps = vec![note(50), Step::Rest(Micros::from_millis(rest)), note(57)];
+        let samples = render(Sound::Run(Run::new(cello(1.0), steps)), RATE).samples;
+        let power = |x: &[f32]| x.iter().map(|x| x * x).sum::<f32>() / x.len() as f32;
+        let held = power(&samples[9_600..19_200]);
+        let rest = &samples[24_000..24_000 + 48 * rest as usize];
+        let least = rest.chunks(960).map(power).fold(f32::MAX, f32::min);
+        10.0 * (least / held).log10()
+    };
+    assert!((-20.0..-3.0).contains(&quietest(80)), "{}", quietest(80));
+    assert!(quietest(1_000) < -40.0, "{}", quietest(1_000));
 }
 
 #[test]

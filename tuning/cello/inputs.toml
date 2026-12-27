@@ -1,13 +1,8 @@
 # What is chosen by hand or by ear; all else is as recorded. The names in
 # backquotes are what `report` compares with the cellist (`src/playing.rs`).
-# Lars listened to four versions on 2026-12-27; the last is good enough for a
-# first version, to be gone over again before a release.
-
-[fixed.darker]
-value = [62.5, 5.0, 125.0, 3.0, 250.0, 0.0, 500.0, -2.5, 1000.0, -11.0, 2000.0, -13.0, 4000.0, -8.0, 8000.0, -2.0]
-by = "claude"
-date = "2026-12-27"
-why = "Hz and dB in pairs: what the cello of the scales gives less, or more, than the one played, which is as dark as that of the passages (`level`); it is brighter than that of TinySOL, too, which was compared once and is not among the data"
+# Lars listened to four versions on 2026-12-27 and took the last for a first
+# one. Beside more recordings, the same day, he found that one pained and rough:
+# what was changed then says so.
 
 [fixed.rings]
 value = [0.22, 0.18, 0.14, 0.1]
@@ -22,52 +17,136 @@ date = "2026-12-27"
 why = "C to A string, against the string's swing: so that at mf as much sounds between the partials as in the scales"
 
 [fixed.hiss_share]
-value = [0.35]
+value = [0.42]
 by = "claude"
 date = "2026-12-27"
-why = "the scales' hiss was too noisy on top (Lars, 2026-12-27); at a third, `between` lies 2 dB below the cellist's up to 2.2 kHz, and farther above"
+why = "the scales' hiss was too noisy on top (Lars, 2026-12-27); at this, `between` lies some 5 dB below the cellist's up to 2.2 kHz, and farther above"
 
 [fixed.catch]
-value = [9.0, 9.0]
+value = [6.0, 6.0]
 by = "claude"
 date = "2026-12-27"
-why = "times the hiss, as the bow catches the string and as it turns; the noise of the cellist's bow changes, some 10 dB above that of the held note"
+why = "times the hiss, as the bow catches the string and as it turns or leaves: little beside the scratch, as Lars heard more of it as a puff (2026-12-27)"
 
 [fixed.catches]
+value = [0.04]
+by = "claude"
+date = "2026-12-27"
+why = "seconds: the same"
+
+[fixed.scratch]
+value = [60.0, 1.0]
+by = "claude"
+date = "2026-12-27"
+why = "cents and dB: `scratch`; Lars heard faults in Jerusalem's first seconds at 150 and 5, and at 90 and 1 found the change at 3.5 s within limits, but quite scratchy (2026-12-27)"
+
+[fixed.scratches]
 value = [0.035]
 by = "claude"
 date = "2026-12-27"
-why = "seconds; the same"
+why = "seconds: as long as the cellist's in the passages' spectrograms"
 
-[fixed.grain_hz]
-value = [600.0, 9600.0]
+[fixed.scratch_own]
+value = [0.4, 2.2]
 by = "claude"
 date = "2026-12-27"
-why = "where resonances lie too close to be told apart: finer detail of the wood than 48 points an octave did not predict notes left out any better"
+why = "times: Lars asked for more variation between the changes (2026-12-27); the cellist's differ by some 10 dB either way"
 
-[fixed.grains]
-value = [36.0]
+[fixed.scratches_own]
+value = [1.7]
 by = "claude"
 date = "2026-12-27"
-why = "an octave: closer than each is wide from 600 Hz up"
+why = "times: the same; the cellist's last 60 to 120 ms"
 
-[fixed.grain_quality]
-value = [45.0]
+[fixed.scratch_before_own]
+value = [0.02]
 by = "claude"
 date = "2026-12-27"
-why = "as sharp as the sharpest measured below 1 kHz"
+why = "seconds: the same; the cellist's come up to 100 ms before the next note is heard"
 
-[fixed.grain_level]
-value = [0.95]
+[fixed.catch_own]
+value = [2.5]
 by = "claude"
 date = "2026-12-27"
-why = "beside the measured ones: brings `wobbles` towards the cellist's"
+why = "times: the same"
+
+[fixed.eased_own]
+value = [1.0]
+by = "claude"
+date = "2026-12-27"
+why = "share: the same; the cellist's dips are 4 to 13 dB deep"
+
+[fixed.scratch_before]
+value = [0.02]
+by = "claude"
+date = "2026-12-27"
+why = "seconds: the cellist's is loudest some 30 ms before the next note is heard"
+
+[fixed.scratch_dulls]
+value = [12.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB, from `edge_hz` on: the cellist's top mostly fades as the bow turns; calmed with `scratch`"
+
+[fixed.stays_on]
+value = [0.3]
+by = "claude"
+date = "2026-12-27"
+why = "seconds of a rest that the bow stays on the string at most: `between_notes`; Lars heard a puff of nothing between notes a little apart (2026-12-27)"
+
+[fixed.brushes]
+value = [6.0]
+by = "claude"
+date = "2026-12-27"
+why = "times the hiss, while it stays there: `between_notes`; no more, as Lars heard more of it as a puff (2026-12-27)"
+
+[fixed.held_back]
+value = [8.0, 0.06]
+by = "claude"
+date = "2026-12-27"
+why = "dB by which the string falls meanwhile, and in how many seconds: the same"
+
+[fixed.ahead_ms]
+value = [35.0]
+by = "claude"
+date = "2026-12-27"
+why = "how long before its time the bow is back, at most: the cellist's level rises that much before the note is heard as one"
+
+[fixed.short_rest_ms]
+value = [100.0]
+by = "claude"
+date = "2026-12-27"
+why = "after a rest up to this the cellist's notes grow as where the bow turns, after a longer one they are at their fullest at once"
+
+[fixed.fine_hz]
+value = [80.0, 2600.0]
+by = "claude"
+date = "2026-12-27"
+why = "where the wood rings on in many fine resonances: Lars missed body, and of two rings tried took the shorter (2026-12-27)"
+
+[fixed.fines]
+value = [40.0]
+by = "claude"
+date = "2026-12-27"
+why = "an octave: so close that a swinging partial meets some"
+
+[fixed.fine_level]
+value = [-16.0, -5.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB beside the measured ones, up to 200 Hz and from 400 Hz on: from there on as in the ring Lars took; below, at -5 dB too, they left a gap 10 dB deep at 188 Hz, into which notes near there lost their fundamental"
+
+[fixed.fine_rings]
+value = [0.12, 0.09, 0.04]
+by = "claude"
+date = "2026-12-27"
+why = "seconds, at 80, 400 and 2000 Hz: the same; the longer one, 0.3 to 0.14 s, faded as the recordings do, most of it their room"
 
 [fixed.vibrato_cents]
-value = [18.0, 26.0]
+value = [15.0, 22.0]
 by = "claude"
 date = "2026-12-27"
-why = "either way on the lowest notes and from A4 up: wider than the cellist's (`sways`), as Lars heard none in narrower ones (2026-12-27)"
+why = "either way on the lowest notes and from A4 up: wider than the cellist's (`sways`), as Lars heard none in narrower ones; less so than at first, as Lars found it pained and rough beside the recordings (2026-12-27)"
 
 [fixed.vibrato_hz]
 value = [5.6]
@@ -76,10 +155,22 @@ date = "2026-12-27"
 why = "the cellist's"
 
 [fixed.vibrato_own]
-value = [0.25, 0.08]
+value = [1.0, 0.1]
 by = "claude"
 date = "2026-12-27"
-why = "by how much a note's own width and rate differ, as a share: so that no two are alike"
+why = "octaves by which a note's width, and the share by which its rate differ, at most: the cellist's notes swing by 5 to 32 cents"
+
+[fixed.vibrato_uneven]
+value = [0.8, 0.3, 4.0]
+by = "claude"
+date = "2026-12-27"
+why = "how a swing's width and pace differ from the next, as shares, and times a second: `width` and `pace`; Lars heard the vibration as mechanical beside the cellist's (2026-12-27)"
+
+[fixed.trembles]
+value = [1.2, 5.0, 26.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB and cents, and times a second: `trembles`; Lars heard the vibration as mechanical beside the cellist's (2026-12-27)"
 
 [fixed.vibrato_after]
 value = [0.1]
@@ -100,16 +191,16 @@ date = "2026-12-27"
 why = "the share the hand keeps in a slur"
 
 [fixed.stray]
-value = [6.0, 3.5, 1.5]
+value = [4.0, 3.0, 1.0]
 by = "claude"
 date = "2026-12-27"
 why = "cents, slowly, a few times a second and by period: the cellist's pitch strays by 3 to 5 cents; by period less, as it made noise on top (Lars, 2026-12-27)"
 
 [fixed.flat]
-value = [22.0]
+value = [10.0]
 by = "claude"
 date = "2026-12-27"
-why = "cents a string starts flat, at most: a bow catching a string holds it back"
+why = "cents a string starts flat, at most: a bow catching a string holds it back; half of what it was, as Lars found it pained and rough beside the recordings (2026-12-27)"
 
 [fixed.uneven]
 value = [2.8, 2.8, 0.3]
@@ -121,7 +212,19 @@ why = "dB, slowly, a few times a second and by period: towards the cellist's `wa
 value = [4.0, 0.28]
 by = "claude"
 date = "2026-12-27"
-why = "dB and seconds: the cellist's notes grow by about 6 dB over 0.25 to 0.3 s"
+why = "dB and seconds, where the bow turns: the cellist's notes grow by 3 to 4 dB over a quarter of a second there"
+
+[fixed.bites]
+value = [1.0, 0.1]
+by = "claude"
+date = "2026-12-27"
+why = "dB and seconds, the swell of a bow that starts from rest: the cellist's notes speak at once there, and are at their fullest after some 120 ms"
+
+[fixed.fullest]
+value = [0.22, 0.45]
+by = "claude"
+date = "2026-12-27"
+why = "the share of a bow after which it is at its fullest, from rest and where the bow turns: from rest the cellist's fall from there on"
 
 [fixed.falls]
 value = [3.5]
@@ -130,10 +233,16 @@ date = "2026-12-27"
 why = "dB towards the end of a bow"
 
 [fixed.eased]
-value = [3.5, 0.06]
+value = [2.5, 0.06]
 by = "claude"
 date = "2026-12-27"
 why = "dB and seconds before the bow turns: `turns`"
+
+[fixed.eased_dulls]
+value = [6.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB: the cellist's upper partials fade with the lowest as the bow turns, where chiff's stayed on alone"
 
 [fixed.own_level]
 value = [1.0]
@@ -142,28 +251,28 @@ date = "2026-12-27"
 why = "dB, at most: so that no two bows are alike"
 
 [fixed.pressed]
-value = [1.6]
+value = [1.3]
 by = "claude"
 date = "2026-12-27"
-why = "dB on top for one below: louder moments of the cellist are brighter"
+why = "dB on top for one below: louder moments of the cellist are brighter; at 1.6 the top fell too far where the bow turns"
 
 [fixed.attack_ms]
-value = [190.0, 110.0]
+value = [95.0, 58.0]
 by = "claude"
 date = "2026-12-27"
-why = "at C2 and from A4: as the scales' notes rise"
+why = "at C2 and at A4: the cellist's notes after a rest are within 3 dB of their fullest some 70 ms after they are first heard; at twice that they spoke late, and Lars found it pained and rough beside the recordings (2026-12-27)"
 
 [fixed.turn]
-value = [0.22]
+value = [0.45]
 by = "claude"
 date = "2026-12-27"
 why = "the share of an attack where the bow turns: `turns`"
 
 [fixed.turns]
-value = [0.07]
+value = [0.035]
 by = "claude"
 date = "2026-12-27"
-why = "seconds the string swings on where the bow turns: the same"
+why = "seconds the string swings on where the bow turns: `turns`; at 0.07 the old note beat against the new one"
 
 [fixed.finger]
 value = [0.028]
@@ -190,46 +299,46 @@ date = "2026-12-27"
 why = "above, the cellist's partials flare up and fade apart from those below"
 
 [fixed.edge_level]
-value = [-4.0]
+value = [1.0]
 by = "claude"
 date = "2026-12-27"
-why = "dB: `level` from 3 kHz up; 2 dB less than when Lars found it still a bit buzzy (2026-12-27)"
+why = "dB beside the wood's own: `level` from 3 kHz up"
 
 [fixed.edge_strays]
-value = [10.0]
+value = [4.0]
 by = "claude"
 date = "2026-12-27"
-why = "dB: as the cellist's bands above 3 kHz move"
+why = "dB: the cellist's bands above 3 kHz move by more, but at 10 dB the top flared up too far at times: Lars found it pained and rough beside the recordings (2026-12-27); from 6, calmed with `scratch`"
 
 [fixed.edge_own]
-value = [5.0]
+value = [2.0]
 by = "claude"
 date = "2026-12-27"
-why = "dB, at most: from note to note they differ by some 6 dB"
+why = "dB, at most, from note to note: from 3, the same"
 
 [fixed.flares]
-value = [12.0, 0.22]
+value = [1.5, 0.22]
 by = "claude"
 date = "2026-12-27"
-why = "dB, at most, and seconds before the bow turns: seen in the passages' spectrograms"
+why = "dB, at most, and seconds before the bow turns: seen in some of the passages' spectrograms; from 5 dB, calmed with `scratch`"
 
 [fixed.loose]
-value = [1300.0, 5.0]
+value = [1000.0, 4.0]
 by = "claude"
 date = "2026-12-27"
 why = "Hz, and the lowest partial: from there on the cellist's partials move apart (`alone`); in step they buzzed (Lars, 2026-12-27)"
 
 [fixed.stays]
-value = [0.4]
+value = [0.45]
 by = "claude"
 date = "2026-12-27"
 why = "the share of a partial that does not: `alone` and `pulse`"
 
 [fixed.loosens]
-value = [1.25, 7.0]
+value = [1.15, 7.0]
 by = "claude"
 date = "2026-12-27"
-why = "how far, and times a second: the same"
+why = "how far, and times a second: `alone`, somewhat less than the cellist's, as Lars found it pained and rough beside the recordings (2026-12-27)"
 
 [fixed.squeak]
 value = [5700.0, -53.0, 7400.0, -56.0]
@@ -244,10 +353,10 @@ date = "2026-12-27"
 why = "the share by which they waver, slowly and quickly: the same"
 
 [fixed.comes]
-value = [18.0]
+value = [12.0]
 by = "claude"
 date = "2026-12-27"
-why = "dB by which they come and go: the same"
+why = "dB by which they come and go: at 18 the squeak stood out at times"
 
 [fixed.note_strength]
 value = [0.15]
@@ -275,6 +384,24 @@ by = "claude"
 date = "2026-12-27"
 why = "cents: chosen wider than the cellist's, see vibrato_cents"
 
+[tolerance.pace]
+value = 0.05
+by = "claude"
+date = "2026-12-27"
+why = "as a share; the middle half of the notes differs by more"
+
+[tolerance.width]
+value = 0.15
+by = "claude"
+date = "2026-12-27"
+why = "as a share; the middle half of the notes differs by more"
+
+[tolerance.trembles]
+value = 0.4
+by = "claude"
+date = "2026-12-27"
+why = "dB; the middle half of the notes differs by more"
+
 [tolerance.wanders]
 value = 1.0
 by = "claude"
@@ -293,23 +420,29 @@ by = "claude"
 date = "2026-12-27"
 why = "dB; turns differ by 4 dB from the first to the third quarter"
 
+[tolerance.scratch]
+value = 9.0
+by = "claude"
+date = "2026-12-27"
+why = "dB; changes differ by 20 dB, and chiff's scratch is the weaker by choice, by 8 dB: Lars found a stronger one quite scratchy (`fixed.scratch`)"
+
+[tolerance.between_notes]
+value = 5.0
+by = "claude"
+date = "2026-12-27"
+why = "dB; notes differ by as much"
+
 [tolerance.level]
 value = 5.0
 by = "claude"
 date = "2026-12-27"
 why = "dB; notes and pieces differ by 6 dB"
 
-[tolerance."level.3000"]
-value = 8.0
-by = "claude"
-date = "2026-12-27"
-why = "dB: where the edge begins, chiff is weaker; left as Lars heard it, to be gone over before a release"
-
 [tolerance.alone]
-value = 1.5
+value = 2.0
 by = "claude"
 date = "2026-12-27"
-why = "dB: chiff's move somewhat less"
+why = "dB: chiff's move less, see loosens"
 
 [tolerance.pulse]
 value = 0.25
@@ -318,19 +451,19 @@ date = "2026-12-27"
 why = "the cellist's own pieces differ by 0.1"
 
 [tolerance.between]
-value = 5.0
+value = 7.0
 by = "claude"
 date = "2026-12-27"
 why = "dB: the room's noise is in the cellist's"
 
 [tolerance."between.2200"]
-value = 8.0
+value = 10.0
 by = "claude"
 date = "2026-12-27"
 why = "dB: the same, and chiff's is kept low, as Lars heard it as noise on top"
 
 [tolerance."between.3000"]
-value = 15.0
+value = 18.0
 by = "claude"
 date = "2026-12-27"
 why = "dB: the same"

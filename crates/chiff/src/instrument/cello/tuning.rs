@@ -2,9 +2,9 @@
 
 use super::bow::*;
 use super::recorded;
-use super::strings::{DARKER, VOICES};
-use super::wood::{GRAIN, GRAIN_LEVEL, GRAIN_QUALITY, GRAINS};
-use super::{RELEASE, SLUR_LIMIT, TURN, attack_at};
+use super::strings::VOICES;
+use super::wood::{FINE, FINE_LEVEL, FINE_RINGS, FINES};
+use super::{AHEAD, RELEASE, SHORT_REST, SLUR_LIMIT, TURN, attack_at};
 
 /// The resonances of the wood as measured: of each its Hz, its quality, and
 /// what it answers in phase with the string and a quarter of a period off.
@@ -27,19 +27,34 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
     let ms = |us: i64| vec![us as f64 / 1000.0];
     let attack = |key: f64| attack_at(440.0 * ((key - 69.0) / 12.0).exp2()).0;
     vec![
-        ("darker", pairs(&DARKER)),
         ("rings", VOICES.iter().map(|v| v.rings).collect()),
         ("hiss", VOICES.iter().map(|v| v.hiss).collect()),
         ("hiss_share", vec![HISS]),
         ("catch", pair(CATCH)),
         ("catches", vec![CATCHES]),
-        ("grain_hz", pair(GRAIN)),
-        ("grains", vec![GRAINS]),
-        ("grain_quality", vec![GRAIN_QUALITY]),
-        ("grain_level", vec![GRAIN_LEVEL]),
+        ("scratch", pair(SCRATCH)),
+        ("scratches", vec![SCRATCHES]),
+        ("scratch_own", pair(SCRATCH_OWN)),
+        ("scratches_own", vec![SCRATCHES_OWN]),
+        ("scratch_before_own", vec![SCRATCH_BEFORE_OWN]),
+        ("catch_own", vec![CATCH_OWN]),
+        ("eased_own", vec![EASED_OWN]),
+        ("scratch_before", vec![SCRATCH_BEFORE]),
+        ("scratch_dulls", vec![SCRATCH_DULLS]),
+        ("stays_on", vec![STAYS_ON]),
+        ("brushes", vec![BRUSHES]),
+        ("held_back", pair(HELD_BACK)),
+        ("ahead_ms", ms(AHEAD.0)),
+        ("short_rest_ms", ms(SHORT_REST.0)),
+        ("fine_hz", pair(FINE)),
+        ("fines", vec![FINES]),
+        ("fine_level", pair(FINE_LEVEL)),
+        ("fine_rings", three(FINE_RINGS)),
         ("vibrato_cents", pair(VIBRATO)),
         ("vibrato_hz", vec![VIBRATO_RATE]),
         ("vibrato_own", pair(VIBRATO_OWN)),
+        ("vibrato_uneven", three(VIBRATO_UNEVEN)),
+        ("trembles", three(TREMBLES)),
         ("vibrato_after", vec![VIBRATO_AFTER]),
         ("vibrato_grows", vec![VIBRATO_GROWS]),
         ("vibrato_on", vec![VIBRATO_ON]),
@@ -47,8 +62,11 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("flat", vec![FLAT]),
         ("uneven", three(UNEVEN)),
         ("swell", pair(SWELL)),
+        ("bites", pair(BITES)),
+        ("fullest", pair(FULLEST)),
         ("falls", vec![FALLS]),
         ("eased", pair(EASED)),
+        ("eased_dulls", vec![EASED_DULLS]),
         ("own_level", vec![OWN_LEVEL]),
         ("pressed", vec![PRESSED]),
         (

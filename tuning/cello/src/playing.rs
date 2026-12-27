@@ -2,11 +2,13 @@
 //! itself, what sounds between them, and how the bow turns; on a recorded part
 //! and on the same notes played by chiff.
 
+use crate::scales::Bowed;
 use crate::track::{STEP, band, deviation, pitch, strength, turns};
 use chiff::{Cello, Instrument, Micros, Renderer, Run, Sound, Step};
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::measure::{cents, db, median};
 use chiff_tune::{Error, Result};
+use rustfft::FftPlanner;
 use rustfft::num_complex::Complex;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::TAU;
@@ -21,12 +23,27 @@ pub const BANDS: [(f64, f64); 6] = [
     (5600.0, 8000.0),
 ];
 
+/// The bands in which the level between notes a little apart is compared, in Hz.
+const APART: [(f64, f64); 2] = [(300.0, 1000.0), (1000.0, 4000.0)];
+
+/// Those in which the scratch of a turning bow is, in Hz.
+const SCRATCHED: [(f64, f64); 3] = [(400.0, 1000.0), (1000.0, 2000.0), (2000.0, 5000.0)];
+
 /// Partials are followed every this many seconds.
 const HOP: f64 = 0.01;
 
 /// The shortest note measured, and the shortest measured by band, in s.
 const SHORTEST: f64 = 0.45;
 const HELD: f64 = 0.8;
+
+/// How far a note's pitch swings at the least to be a vibrato, in cents.
+const SWUNG: f64 = 8.0;
+
+/// The shortest note whose harmonics are measured, in s.
+const LEVELLED: f64 = 0.3;
+
+/// The keys of the open strings, the lowest first.
+const OPEN: [f64; 4] = [36.0, 43.0, 50.0, 57.0];
 
 /// A note of a score: when it starts, its pitch in Hz and its length, in s.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -181,6 +198,36 @@ fn partials(note: &Audio, hz: f64) -> Option<Partials> {
     })
 }
 
+/// How strong the harmonics are of each of `notes` in `audio` that lasts long
+/// enough, less what sounds between them.
+pub fn levels(audio: &Audio, notes: &[Scored]) -> Vec<Bowed> {
+    let rate = f64::from(audio.rate);
+    let at = |s: f64| ((s * rate) as usize).min(audio.samples.len());
+    let long = notes.iter().filter(|note| note.length >= LEVELLED);
+    let bowed = long.filter_map(|note| {
+        let held = at(note.start + 0.1)..at(note.start + note.length - 0.05);
+        let part = Audio {
+            samples: audio.samples[held].to_vec(),
+            rate: audio.rate,
+        };
+        let heard = partials(&part, note.hz)?;
+        let mean = |of: &[f64]| of.iter().sum::<f64>() / of.len().max(1) as f64;
+        let levels = heard.own.iter().zip(&heard.between);
+        let levels = levels.map(|(own, between)| db((mean(own) - mean(between)).max(1e-15)));
+        let key = 69.0 + 12.0 * (note.hz / 440.0).log2();
+        Some(Bowed {
+            loud: false,
+            string: OPEN
+                .iter()
+                .rposition(|&open| key >= open - 0.5)
+                .unwrap_or(0),
+            hz: note.hz,
+            levels: levels.collect(),
+        })
+    });
+    bowed.collect()
+}
+
 /// How sharp the pulse in each period of `note` is between `low` and `high` Hz:
 /// its highest against its RMS, the median over the periods from 0.3 s on up
 /// to 0.2 s before the end.
@@ -196,13 +243,72 @@ fn pulse(note: &Audio, hz: f64, (low, high): (f64, f64)) -> Option<f64> {
     median(&sharp.collect::<Vec<f64>>())
 }
 
+/// How uneven the swings `x` are, one after another: how far the time each takes
+/// strays, and how far its width, as shares of their means; none of fewer than
+/// three.
+fn uneven(x: &[f64]) -> (f64, f64) {
+    let rises = (1..x.len()).filter(|&i| x[i - 1] < 0.0 && x[i] >= 0.0);
+    let rises: Vec<(usize, f64)> = rises
+        .map(|i| (i, i as f64 - x[i] / (x[i] - x[i - 1])))
+        .collect();
+    if rises.len() < 4 {
+        return (f64::NAN, f64::NAN);
+    }
+    let times: Vec<f64> = rises.windows(2).map(|w| w[1].1 - w[0].1).collect();
+    let widths = rises.windows(2).map(|w| {
+        let swing = &x[w[0].0..w[1].0];
+        let most = swing.iter().copied().fold(f64::MIN, f64::max);
+        most - swing.iter().copied().fold(f64::MAX, f64::min)
+    });
+    let share = |of: &[f64]| deviation(of) / (of.iter().sum::<f64>() / of.len() as f64);
+    (share(&times), share(&widths.collect::<Vec<f64>>()))
+}
+
+/// How strong the noise between the partials is from `low` to `high` Hz as the bow
+/// turns around `turn`, at its loudest, in dB beside the notes there.
+fn scratch(audio: &Audio, turn: f64, (low, high): (f64, f64)) -> f64 {
+    const SIZE: usize = 4096;
+    let rate = f64::from(audio.rate);
+    let plan = FftPlanner::new().plan_fft_forward(SIZE);
+    let at = |hz: f64| (hz * SIZE as f64 / rate) as usize;
+    let window = |i: usize| 0.5 - 0.5 * (TAU * i as f64 / SIZE as f64).cos();
+    // The weakest quarter of the band's frequencies lies between the partials.
+    let noise = |middle: f64| {
+        let from = ((middle * rate) as usize).checked_sub(SIZE / 2)?;
+        let samples = audio.samples.get(from..from + SIZE)?;
+        let samples = samples.iter().enumerate();
+        let mut turned: Vec<Complex<f64>> = samples
+            .map(|(i, x)| Complex::new(x * window(i), 0.0))
+            .collect();
+        plan.process(&mut turned);
+        let mut powers: Vec<f64> = turned[at(low)..at(high)]
+            .iter()
+            .map(Complex::norm_sqr)
+            .collect();
+        powers.sort_by(f64::total_cmp);
+        powers.get(powers.len() / 4).copied()
+    };
+    let moments = (0..=12).filter_map(|k| noise(turn - 0.06 + 0.01 * f64::from(k)));
+    let loudest = moments.fold(0.0, f64::max);
+    let from = ((turn - 0.4).max(0.0) * rate) as usize;
+    let to = (((turn + 0.4) * rate) as usize).min(audio.samples.len());
+    let around = &audio.samples[from.min(to)..to];
+    let power = around.iter().map(|x| x * x).sum::<f64>() / around.len() as f64;
+    db(loudest / (power * SIZE as f64))
+}
+
 /// What is measured on `notes`, played in `audio`, a value per note:
 ///
 /// - `sways`: how far the pitch swings either way between 4 and 8.5 Hz, in
-///   cents;
+///   cents; on notes of 0.8 s and more that swing by over 8 cents, how uneven
+///   that is from swing to swing: `pace` and `width`, as shares;
 /// - `wanders`: how far the level moves slower than 3 Hz, in dB, and `wobbles`:
-///   how far each partial's between 3 and 9 Hz;
-/// - `turns`: how far the level dips where a bow turns, in dB;
+///   how far each partial's between 3 and 9 Hz, `trembles`: how far the level
+///   faster than 9 Hz;
+/// - `turns`: how far the level dips where a bow turns, in dB; `between_notes`:
+///   how far it falls, by band, in the middle between notes 50 to 250 ms
+///   apart; `scratch`: how strong the noise between the partials is where a bow
+///   turns, by band;
 ///
 /// and by band, on notes of 0.8 s and more, `level`: how strong, beside the
 /// partials below 1 kHz, in dB; `alone`: how far each partial moves by itself
@@ -246,12 +352,20 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
             own.cloned().collect()
         };
         let sways = band(&heard.cents[middle.clone()], 1.0 / HOP, 4.0, 8.5, 2);
-        add("sways".into(), std::f64::consts::SQRT_2 * deviation(&sways));
+        let swings = std::f64::consts::SQRT_2 * deviation(&sways);
+        add("sways".into(), swings);
+        if note.length >= HELD && swings > SWUNG {
+            let (pace, width) = uneven(&sways);
+            add("pace".into(), pace);
+            add("width".into(), width);
+        }
         let whole: Vec<f64> = middle.clone().map(|m| db(sum(&heard.own, m))).collect();
         add(
             "wanders".into(),
             deviation(&band(&whole, 1.0 / HOP, 0.0, 3.0, 2)),
         );
+        let trembles = band(&whole, 1.0 / HOP, 9.0, 40.0, 2);
+        add("trembles".into(), deviation(&trembles));
         let levels = heard.own.iter().map(|p| -> Vec<f64> {
             let levels = p[middle.clone()].iter();
             levels.map(|&power| db(power + 1e-15)).collect()
@@ -310,15 +424,46 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
             add("turns".into(), around - least.fold(f64::INFINITY, f64::min));
         }
     }
+    for pair in notes.windows(2) {
+        let (one, next) = (&pair[0], &pair[1]);
+        let close = (one.start + one.length - next.start).abs() < 0.03;
+        if close && one.length >= 0.35 && next.length >= 0.35 {
+            for band in SCRATCHED {
+                let scratch = scratch(audio, next.start, band);
+                add(format!("scratch.{}", band.0), scratch);
+            }
+        }
+    }
+    for (low, high) in APART {
+        let own = band(&audio.samples, rate, low, high, 3);
+        let power = |from: f64, to: f64| {
+            let own = &own[at(from)..at(to)];
+            db(own.iter().map(|x| x * x).sum::<f64>() / own.len().max(1) as f64 + 1e-14)
+        };
+        for pair in notes.windows(2) {
+            let (end, next) = (pair[0].start + pair[0].length, pair[1].start);
+            if (0.05..0.25).contains(&(next - end)) && pair[0].length >= 0.3 {
+                let middle = (end + next) / 2.0;
+                let falls = power(end - 0.2, end - 0.1) - power(middle - 0.02, middle + 0.04);
+                add(format!("between_notes.{low}"), falls);
+            }
+        }
+    }
     values
 }
 
 /// What [`measure`] measures, by name, in order.
 pub fn names() -> Vec<String> {
-    let whole = ["sways", "wanders", "wobbles", "turns"].map(String::from);
+    let whole = [
+        "sways", "pace", "width", "wanders", "trembles", "wobbles", "turns",
+    ]
+    .map(String::from);
+    let apart = APART.map(|(low, _)| format!("between_notes.{low}"));
     let by_band = ["level", "alone", "pulse", "between"].into_iter();
     let by_band = by_band.flat_map(|what| BANDS.map(|(low, _)| format!("{what}.{low}")));
-    whole.into_iter().chain(by_band).collect()
+    let scratched = SCRATCHED.map(|(low, _)| format!("scratch.{low}"));
+    let whole = whole.into_iter().chain(apart).chain(scratched);
+    whole.chain(by_band).collect()
 }
 
 /// The median over all notes of each of [`names`].
@@ -363,6 +508,9 @@ mod tests {
         let values = medians(measure(&audio, &[note]).iter());
         let of = |name: &str| values.iter().find(|v| v.0 == name).unwrap().1;
         assert!((of("sways") - 20.0).abs() < 2.5, "{}", of("sways"));
+        assert!(of("pace") < 0.03, "{}", of("pace"));
+        assert!(of("width") < 0.1, "{}", of("width"));
+        assert!(of("trembles") < 0.3, "{}", of("trembles"));
         assert!((of("wanders") - 2.1).abs() < 0.4, "{}", of("wanders"));
         assert!(of("wobbles") < 0.3, "{}", of("wobbles"));
         assert!(of("alone.2200") < 0.3, "{}", of("alone.2200"));

@@ -2,29 +2,43 @@
 
 use super::recorded::{MODES, Mode};
 use crate::random::Random;
+use crate::signal::from_db;
 use crate::synth::filters::{Angle, Biquad, response_on};
 use core::f64::consts::PI;
 
-/// The finer grain of the wood, too close to be told apart in the recordings:
-/// from what Hz to what, how many resonances an octave, their quality, and how
-/// strong each is against the measured ones there.
-pub(super) const GRAIN: (f64, f64) = (600.0, 9_600.0);
-pub(super) const GRAINS: f64 = 36.0;
-pub(super) const GRAIN_QUALITY: f64 = 45.0;
-pub(super) const GRAIN_LEVEL: f64 = 0.95;
+/// The many finer resonances of the wood, its top and back and the air in it,
+/// that ring on after those measured: from what Hz to what, how many an octave,
+/// how strong all of them are beside the measured ones in dB, up to 200 Hz and from
+/// 400 Hz on: they cancel out here and there, and at the bottom such a gap would
+/// swallow a note's fundamental; and how long they ring, in seconds for a fall by a factor of e, at 80, 400 and 2000 Hz.
+pub(super) const FINE: (f64, f64) = (80.0, 2_600.0);
+pub(super) const FINES: f64 = 40.0;
+pub(super) const FINE_LEVEL: (f64, f64) = (-16.0, -5.0);
+pub(super) const FINE_RINGS: (f64, f64, f64) = (0.12, 0.09, 0.04);
 
-/// The resonances of the grain, drawn once, the same for every cello: one in
-/// each 36th of an octave, its phase any.
-fn grain(measured: &Wood) -> Vec<Mode> {
-    let mut drawn = Random::new(-50);
-    let count = (GRAINS * (GRAIN.1 / GRAIN.0).log2()).round() as usize;
+/// The finer resonances, drawn once, the same for every cello, each in a phase
+/// of its own.
+fn fine(measured: &Wood) -> Vec<Mode> {
+    let mut drawn = Random::new(-58);
+    let count = (FINES * (FINE.1 / FINE.0).log2()).round() as usize;
     (0..count)
         .map(|i| {
-            let hz = GRAIN.0 * ((i as f64 + drawn.next_double()) / GRAINS).exp2();
-            let level = GRAIN_LEVEL * (0.6 + 0.8 * drawn.next_double());
+            let hz = FINE.0 * ((i as f64 + drawn.next_double()) / FINES).exp2();
+            let along = (hz / 400.0).ln() / 5.0f64.ln();
+            let (low, mid, high) = FINE_RINGS;
+            let rings = if along < 0.0 {
+                mid + (mid - low) * along
+            } else {
+                mid + (high - mid) * along.min(1.0)
+            };
+            let up = ((hz / 200.0).log2()).clamp(0.0, 1.0);
+            let level = FINE_LEVEL.0 + (FINE_LEVEL.1 - FINE_LEVEL.0) * up;
+            // Each stands for the Hz up to the next.
+            let wide = hz * core::f64::consts::LN_2 / FINES;
+            let own = 0.6 + 0.8 * drawn.next_double();
+            let level = measured.gain_at(hz) * from_db(level) * (wide * rings).sqrt() * own;
             let (sin, cos) = (2.0 * PI * drawn.next_double()).sin_cos();
-            let level = level * measured.gain_at(hz);
-            (hz, GRAIN_QUALITY, level * cos, level * sin)
+            (hz, PI * hz * rings, level * cos, level * sin)
         })
         .collect()
 }
@@ -43,11 +57,7 @@ impl Wood {
     pub(super) fn new(rate: u32) -> Wood {
         let measured = Wood::of(rate, MODES);
         let mut modes = MODES.to_vec();
-        modes.extend(
-            grain(&measured)
-                .iter()
-                .filter(|m| m.0 < 0.42 * f64::from(rate)),
-        );
+        modes.extend(fine(&measured));
         Wood::of(rate, &modes)
     }
 
