@@ -220,6 +220,12 @@ see its entry.
   <https://andrewlawrenceking.com/2014/04/08/irish-harp-ornament-of-the-month-4-striking-upwards/>,
   and on 18th-century ones,
   <https://andrewlawrenceking.com/2020/05/27/introduction-to-mid-18th-century-ornamentation/>.
+  So does the left hand on strong and weak beats
+  (`crates/chiff/src/arrange/open_chords.rs`), after his articles on
+  playing early harps,
+  <https://andrewlawrenceking.com/2014/09/13/in-memoriam-pat-obrien-introduction-to-italian-baroque-harp/>,
+  <https://andrewlawrenceking.com/2014/08/30/precision-tuning-early-irish-harps/> and
+  <https://andrewlawrenceking.com/2014/09/09/historical-technique-for-early-irish-harps/>.
   Chords that fall from the top are after Edward Bunting, The Ancient Music of
   Ireland (1840), as shown by Simon Chadwick,
   <https://www.earlygaelicharp.info/Irish_Terms/>. Only the ideas are used, none

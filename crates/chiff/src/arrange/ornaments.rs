@@ -587,6 +587,9 @@ mod tests {
                     Figure::Hymn,
                     Figure::MovingBass,
                     Figure::OpenFifths,
+                    Figure::OpenChords,
+                    Figure::Rising,
+                    Figure::StrongAndWeak,
                 ] {
                     let both = left_hand(alone.clone(), bars, figure);
                     let led = lead_line(&both).unwrap();

@@ -123,6 +123,9 @@ enum FigureJson {
     Hymn,
     MovingBass,
     OpenFifths,
+    OpenChords,
+    Rising,
+    StrongAndWeak,
 }
 
 #[derive(Deserialize)]
@@ -368,6 +371,9 @@ impl Arranged {
             Some(FigureJson::Hymn) => Figure::Hymn,
             Some(FigureJson::MovingBass) => Figure::MovingBass,
             Some(FigureJson::OpenFifths) => Figure::OpenFifths,
+            Some(FigureJson::OpenChords) => Figure::OpenChords,
+            Some(FigureJson::Rising) => Figure::Rising,
+            Some(FigureJson::StrongAndWeak) => Figure::StrongAndWeak,
         };
         left_hand(track, &self.bars, figure, &self.harmony).map_err(of_left_hand)
     }

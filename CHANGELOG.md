@@ -79,6 +79,11 @@ noise, and another person for the voice.
   `right_hand` write an accompaniment for a melody, in a key and chords given
   or found by `guess_key` and `harmonize`. `chords` and `downbeat` find the
   chords and the first bar line of a tune read from a score.
+- Nine left hands to choose from, `Figure`, and a usual one for each instrument.
+  For harps there are `OpenChords`, wide chords let ring with a figure that rises
+  where a phrase ends, usual on the concert harp; `StrongAndWeak`, a bass and a
+  rolled chord on the strong beat and a softer one on the weak, usual on the folk
+  harp; `Rising` and `OpenFifths`.
 - `chiff::arrange::ornaments` chooses where to ornament a melody, and
   `ornaments_over` does so over chords you know. Harps have a style of their own,
   `OrnamentStyle::Harp`: closing shakes, second voices and rolled chords as a

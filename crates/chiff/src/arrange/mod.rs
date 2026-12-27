@@ -68,6 +68,7 @@ mod hands;
 mod harmonize;
 mod left_hand;
 mod metre;
+mod open_chords;
 mod ornaments;
 mod path;
 mod places;
@@ -93,12 +94,13 @@ use chord_tables::TABLES;
 /// [`crate::improvise::expression()`] and [`crate::Part::track`].
 ///
 /// It plays the chords of `harmony`, which [`harmonize()`] finds where they are
-/// not known; the key is read by [`Figure::MovingBass`] alone. A chord changes
+/// not known; the key is read by [`Figure::MovingBass`], [`Figure::OpenChords`]
+/// and [`Figure::Rising`] alone. A chord changes
 /// on a beat, and each beat has the one that sounds longest in it, the earlier
 /// of equals; one that ends before the first of them has no notes. The notes of
 /// `figure` are added after the events of the track, of
 /// [`Hand::Lower`](crate::Hand::Lower), without a weight, at 0 dB but for a
-/// hymn's, each below the melody that sounds with it. They start with the bar
+/// hymn's and those of open chords, each below the melody that sounds with it. They start with the bar
 /// the melody starts in (after an upbeat of less than half a bar, with the
 /// next) and end with the melody. A [`Style::Melody`](crate::Style::Melody)
 /// becomes a [`Style::Harmony`](crate::Style::Harmony) led by its highest

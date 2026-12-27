@@ -9,6 +9,7 @@ use crate::arrange::bass::{Place, line};
 use crate::arrange::error::HandError;
 use crate::arrange::hands::{Span, harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
+use crate::arrange::open_chords;
 use crate::arrange::style::Figure;
 use crate::arrange::voices::{Voices, lead};
 use crate::plan::harmony::level_under_lead;
@@ -83,6 +84,16 @@ fn made_up(
     }
     let touch = Touch::of(track);
     let mut notes = Vec::new();
+    if matches!(
+        figure,
+        Figure::OpenChords | Figure::Rising | Figure::StrongAndWeak
+    ) {
+        let over = (&spans[..], &chords[..]);
+        let sustains = touch.sustains;
+        return Ok(open_chords::play(
+            figure, track, bars, &melody, over, harmony, sustains,
+        ));
+    }
     if figure == Figure::MovingBass {
         let played = &spans[..spans.len() - 1];
         move_bass(played, &chords, harmony.key, bars, &mut notes);
@@ -344,8 +355,8 @@ fn play(
     notes: &mut Vec<TrackNote>,
 ) {
     let lowest = match figure {
-        Figure::Held | Figure::Hymn | Figure::MovingBass | Figure::OpenFifths => LOWEST_CLOSE_ROOT,
-        _ => LOWEST_ROOT,
+        Figure::Broken | Figure::BassAndChords => LOWEST_ROOT,
+        _ => LOWEST_CLOSE_ROOT,
     };
     let mut bass = lowest + (root + 12 - lowest % 12) % 12;
     // The highest key it may play; under a low melody it goes down an
@@ -368,9 +379,6 @@ fn play(
         Micros(span.start.0 + share as i64)
     };
     match figure {
-        Figure::Held | Figure::Hymn | Figure::MovingBass | Figure::OpenFifths => {
-            strike(span.start, span.end, &[0, third, fifth]);
-        }
         Figure::BassAndChords => {
             // A single beat has its bass on its first part.
             let parts = if span.beats > 1 {
@@ -405,6 +413,7 @@ fn play(
                 strike(at(part, parts), at(end, parts), &[above(part)]);
             }
         }
+        _ => strike(span.start, span.end, &[0, third, fifth]),
     }
 }
 
@@ -419,13 +428,16 @@ mod tests {
     use crate::{Flute, Harp, Harpsichord, Organ, Part, Session, TrackChord};
     use crate::{HarpKind, Instrument};
 
-    const FIGURES: [Figure; 6] = [
+    const FIGURES: [Figure; 9] = [
         Figure::Broken,
         Figure::BassAndChords,
         Figure::Held,
         Figure::Hymn,
         Figure::MovingBass,
         Figure::OpenFifths,
+        Figure::OpenChords,
+        Figure::Rising,
+        Figure::StrongAndWeak,
     ];
 
     /// In C major, with the chords of [`twinkle`].
@@ -605,7 +617,6 @@ mod tests {
     #[test]
     fn rolls_the_chords_of_a_harp() {
         let harp = Instrument::Harp(Harp::default());
-        assert_eq!(Figure::usual(&harp), Figure::Broken);
         let song = on(harp, twinkle());
         let played = under_twinkle(song, Figure::Held);
         let first = [(48, 0, 1000), (52, 28, 972), (55, 56, 944)];
@@ -617,7 +628,6 @@ mod tests {
     #[test]
     fn plays_open_fifths_on_a_folk_harp() {
         let harp = Instrument::Harp(Harp::default().kind(HarpKind::Folk));
-        assert_eq!(Figure::usual(&harp), Figure::OpenFifths);
         let song = on(harp.clone(), twinkle());
         let played = lower(&under_twinkle(song, Figure::OpenFifths));
         // C for the first bar, then F and C, half a bar each.
@@ -693,6 +703,9 @@ mod tests {
             Figure::Hymn,
             Figure::MovingBass,
             Figure::OpenFifths,
+            Figure::OpenChords,
+            Figure::Rising,
+            Figure::StrongAndWeak,
         ] {
             let played = left_hand(low.clone(), &bars(6, 4), figure);
             let added = lower(&played);
@@ -849,7 +862,7 @@ mod tests {
     }
 
     /// Every kind of chord under every figure on every root, with only its
-    /// own notes but in a moving bass; in a hymn all but its fifth.
+    /// own notes but in a moving bass and where a figure rises; in a hymn all but its fifth.
     #[test]
     fn plays_every_kind_of_chord() {
         for kind in [
@@ -872,7 +885,14 @@ mod tests {
                     let played = played.unwrap();
                     let notes = lower(&played);
                     assert_eq!(notes.iter().map(|n| n.1 + n.2).max(), Some(8000));
-                    let own = notes.iter().filter(|n| of.contains(&(n.0 % 12))).count();
+                    // A figure that rises steps over the second.
+                    let step = matches!(figure, Figure::OpenChords | Figure::Rising);
+                    let step = step.then_some((root + 2) % 12);
+                    let own = notes
+                        .iter()
+                        .map(|n| n.0 % 12)
+                        .filter(|class| of.contains(class) || step == Some(*class))
+                        .count();
                     if figure == Figure::MovingBass {
                         assert!(notes.len() == 21 && 3 * own > notes.len(), "{notes:?}");
                     } else {

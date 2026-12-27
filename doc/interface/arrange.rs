@@ -145,6 +145,9 @@ pub enum Figure {
     Hymn,
     MovingBass,
     OpenFifths,
+    OpenChords,
+    Rising,
+    StrongAndWeak,
 }
 impl Figure {
     pub fn usual(instrument: &Instrument) -> Figure;

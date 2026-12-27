@@ -20,8 +20,9 @@ outside that range the nearest is tuned to the note. Its small body hardly
 radiates the fundamentals of some strings below C3, so low notes have less
 depth than the concert harp's.
 
-A left hand made up for it plays [open fifths](../planner.md#left-hand) unless
-told otherwise. Rolls, accents and the seed are as on the concert harp.
+A left hand made up for it plays [strong and weak
+beats](../planner.md#left-hand) unless told otherwise, one for the concert harp
+open chords. Rolls, accents and the seed are as on the concert harp.
 
 ## Strings
 
@@ -75,7 +76,7 @@ and the [board](#board) rings out. A chord's strings are stopped at once; one no
 yet plucked by then stays silent. In a track each note is
 stopped at its written end, so write a string that is to ring on as long as it
 rings. Left hands made up by [`chiff::arrange::left_hand`](../planner.md#left-hand) in
-`Broken` and `OpenFifths` are written so.
+`Broken`, `OpenFifths` and `OpenChords` are written so.
 
 Both harps share the time, 28 ms to 1/e. It is measured on one harp, from C3 up;
 lower strings, longer and heavier, are assumed to stop as fast. Left out: the
