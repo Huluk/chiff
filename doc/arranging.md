@@ -96,6 +96,7 @@ if let Some(key) = key(&tune)? { // D minor, F major or G Dorian
 | no `signature` | major, minor or Dorian; Mixolydian is never guessed |
 | a `signature`, its sharps or, below 0, its flats | the major, minor or Dorian key with these |
 | a `signature` of 0 that its notes speak against | as without one, since many files say 0 that know no key |
+| fewer than six notes | leans to the first one as the tonic: a single C is in C major |
 | no notes | `None` |
 
 `downbeat(&tune)` guesses the first bar line where the score does not say.

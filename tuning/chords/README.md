@@ -167,7 +167,7 @@ tables are (58 % against 55 %).
 
 ### The key of a tune
 
-`chiff::arrange::key` adds to the table of keys [three rules by
+`chiff::arrange::key` adds to the table of keys [four rules by
 hand](../../doc/dev/arranging.md#chords-for-a-track), with their numbers in
 `inputs.toml`. `keys` counts the songs whose key is the one written:
 
@@ -187,6 +187,17 @@ the songs, moved to C major or A minor, have it rightly in 38 of the 890 in majo
 minor, and where they are moved a tone up from there, so that it is wrong, in 875.
 That is why no other signature is doubted: the key guessed instead of a right one is
 always wrong.
+
+The lean of few notes to the first changes none of these. From the first notes alone of
+the 890 songs in major and minor, the key is found in:
+
+| notes | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| with the lean | 161 | 278 | 371 | 465 | 500 | 488 |
+| without | 102 | 254 | 347 | 452 | 493 | 491 |
+
+A stronger one finds fewer from 3 notes on, as only a quarter of the songs start on the
+tonic.
 
 Tried and left out: Mixolydian among the keys of a signature, by the table of major
 with its sevenths changed over. It found 7 of the 10 and took 25 more songs in major

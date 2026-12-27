@@ -22,7 +22,7 @@ What someone calling chiff meets differently, one section per version of
 - **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
   minor or Dorian, and goes by the key signature where `Tune::signature` gives one.
   In C it is `chiff_arrange_key`, in Dart and JavaScript `findKey`, and in JSON a
-  tune may have a `signature`. `TuneError::Signature` refuses more than 7 sharps or
+  tune may have a `signature`. Of fewer than six notes the first is rather the tonic. `TuneError::Signature` refuses more than 7 sharps or
   flats. `guess_key` is as before.
 
 ## 0.2.0

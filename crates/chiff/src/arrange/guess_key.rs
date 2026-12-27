@@ -29,10 +29,17 @@ pub const DORIAN_SEVENTH: f64 = 1.0;
 /// this share of it.
 pub const NO_SIGNATURE: f64 = 0.01;
 
-/// [`key()`](crate::arrange::key()) by `tables`.
-pub fn key_by(tables: &Tables, tune: &Tune) -> Result<Option<Key>, TuneError> {
+/// What a key on the first note of a tune of one note gains, or of one pitch
+/// class; so that a single C is in C major. It fades to none at `FEW` notes, as
+/// many tunes start on another degree.
+pub const FIRST_NOTE: f64 = 3.0;
+const FEW: usize = 6;
+
+/// [`key()`](crate::arrange::key()) by `tables`, a tune of one note leaning to it
+/// by `first_note`.
+pub fn key_by(tables: &Tables, tune: &Tune, first_note: f64) -> Result<Option<Key>, TuneError> {
     tune.check()?;
-    let Some(sung) = Sung::in_tune(tune) else {
+    let Some(sung) = Sung::in_tune(tune, first_note) else {
         return Ok(None);
     };
     let mut guessed = sung.likeliest(&tables.key);
@@ -63,6 +70,8 @@ pub struct Sung {
     pub shares: [f64; 12],
     /// The pitch class of its last note.
     pub last: u8,
+    /// The pitch class of its first note and what a key on that gains.
+    lean: (u8, f64),
 }
 
 impl Sung {
@@ -74,12 +83,21 @@ impl Sung {
         Some(Sung {
             shares: sums.map(|sum| sum / all),
             last,
+            lean: (0, 0.0),
         })
     }
 
     /// By how long each note of `tune` is, wherever its bars are.
-    fn in_tune(tune: &Tune) -> Option<Sung> {
-        let last = tune.notes.iter().rev().find(|note| note.length > 0)?;
+    fn in_tune(tune: &Tune, first_note: f64) -> Option<Sung> {
+        let sung = || tune.notes.iter().filter(|note| note.length > 0);
+        let (first, last) = (sung().next()?.key % 12, sung().next_back()?.key % 12);
+        // One note again and again tells no more than one.
+        let notes = if sung().all(|note| note.key % 12 == first) {
+            1
+        } else {
+            sung().count()
+        };
+        let fades = FEW.saturating_sub(notes) as f64 / (FEW - 1) as f64;
         let mut lengths = [0; 12];
         for note in &tune.notes {
             lengths[usize::from(note.key % 12)] += note.length;
@@ -87,7 +105,8 @@ impl Sung {
         let all: i64 = lengths.iter().sum();
         Some(Sung {
             shares: lengths.map(|length| length as f64 / all as f64),
-            last: last.key % 12,
+            last,
+            lean: (first, first_note * fades),
         })
     }
 
@@ -137,7 +156,9 @@ impl Sung {
         let sounds = self.shares.iter().enumerate();
         let sounds = sounds.map(|(class, share)| share * tables.sounds[mode][above(class)]);
         let last = tables.last[mode][above(usize::from(self.last))];
-        sounds.sum::<f64>() + last + if mode == 1 { tables.minor } else { 0.0 }
+        let (first, gain) = self.lean;
+        let lean = if first == key.tonic { gain } else { 0.0 };
+        sounds.sum::<f64>() + last + lean + if mode == 1 { tables.minor } else { 0.0 }
     }
 }
 
@@ -203,6 +224,35 @@ mod tests {
         // With the leading note, the seventh below it gone.
         let leading = SCARBOROUGH_FAIR.map(|key| if key % 12 == 0 { key + 1 } else { key });
         assert_eq!(key_of(&tune(&leading)), (2, Mode::Minor));
+    }
+
+    #[test]
+    fn leans_to_the_first_of_few_notes() {
+        for up in 0..12 {
+            for keys in [
+                &[60][..],
+                &[60; 2],
+                &[60; 9],
+                &[60, 72],
+                &[60, 64],
+                &[60, 62, 64],
+            ] {
+                let keys: Vec<u8> = keys.iter().map(|key| key + up).collect();
+                assert_eq!(key_of(&tune(&keys)), (up, Mode::Major), "{keys:?}");
+            }
+            let minor = [60, 63, 67].map(|key| key + up);
+            assert_eq!(key_of(&tune(&minor)), (up, Mode::Minor));
+        }
+        // An upbeat of a fourth, from the fifth.
+        assert_eq!(key_of(&tune(&[55, 60, 60, 62, 64])), (0, Mode::Major));
+        // Silent notes do not count.
+        let mut silent = tune(&[60, 65, 68]);
+        silent.notes[1].length = 0;
+        silent.notes[2].length = 0;
+        assert_eq!(key_of(&silent), (0, Mode::Major));
+        // Within a signature: E flat major, C minor or F Dorian; F major or D minor.
+        assert_eq!(key_of(&tune(&[60]).signature(-3)), (0, Mode::Minor));
+        assert_eq!(key_of(&tune(&[60]).signature(-1)), (5, Mode::Major));
     }
 
     #[test]

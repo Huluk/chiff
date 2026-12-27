@@ -60,7 +60,8 @@ by = "owner"
 date = "2026-12-26"
 why = "PDMX is CC BY 4.0: without it nobody has to ask whether chords found need a credit; folk tunes left out: 75.1 % with 1, 74.1 with 0"
 
-# What tells Dorian from minor and when a key signature is not believed: by hand in
+# What tells Dorian from minor, when a key signature is not believed and how much
+# few notes lean to the first: by hand in
 # `guess_key.rs`, not fitted, as only 6 songs are in Dorian. `check` compares them,
 # `keys` counts what they do.
 
@@ -81,6 +82,12 @@ value = 0.01
 by = "owner"
 date = "2026-12-27"
 why = "the rule of Tontreffer, here for a signature of none alone: if every signature were doubted so, 38 right ones of 890 would be rejected, and the key guessed instead is then always wrong"
+
+[limits.first_note]
+value = 3.0
+by = "claude"
+date = "2026-12-28"
+why = "asked for by the owner: a single C is to be in C major, which takes 2.5; more finds fewer keys from the first 4 and 5 notes of songs, see `keys`"
 
 [tolerance."*"]
 value = 0.03
