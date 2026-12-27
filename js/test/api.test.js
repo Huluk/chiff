@@ -10,6 +10,7 @@ import {
   arrangeLeftHand,
   arrangeOrnaments,
   arrangeRightHand,
+  arrangeBlockChords,
   findChords,
   findDownbeat,
   findKey,
@@ -220,6 +221,26 @@ test("finds chords for a tune", () => {
     [1920, { root: 7, kind: "major" }],
     [3840, { root: 0, kind: "major" }],
   ]);
+});
+
+test("strikes block chords", () => {
+  const strike = (root, kind, start) => {
+    return { chord: { root, kind }, start, length: 900_000 };
+  };
+  const strikes = [strike(0, "major", 0), strike(9, "minor", 1_000_000)];
+  const chords = arrangeBlockChords(strikes).map((event) => event.chord);
+  assert.deepEqual(
+    chords.map((chord) => chord.pitches.map((pitch) => pitch.key)),
+    [
+      [48, 52, 55, 60],
+      [45, 52, 57, 60],
+    ],
+  );
+  assert.deepEqual(chords.map((chord) => chord.start), [0, 1_000_000]);
+  assert.deepEqual(arrangeBlockChords([]), []);
+  assert.throws(() => arrangeBlockChords([strike(0, "sus4", 0)]), {
+    code: "bad_json",
+  });
 });
 
 test("finds the key of a tune", () => {

@@ -1,6 +1,6 @@
 //! The arrangement through C: notes written for a track, returned as JSON, in the
-//! shape of a track's events, its ornaments, and chords and a key for a tune. Nothing is planned or
-//! rendered.
+//! shape of a track's events, chords struck as blocks, its ornaments, and chords and a
+//! key for a tune. Nothing is planned or rendered.
 
 use std::ffi::{c_char, c_int};
 
@@ -58,6 +58,28 @@ pub unsafe extern "C" fn chiff_arrange_right_hand(
             out,
             place,
         )
+    }
+}
+
+/// Places the notes of the chords `strikes` describes and puts them into `out`: a
+/// JSON array of events, a chord for each, in their order; empty without any.
+///
+/// # Safety
+///
+/// - `strikes` is null or points to a NUL-terminated string that stays unchanged
+///   during the call.
+/// - `out` is null or points to a `char *` writable during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_block_chords(
+    strikes: *const c_char,
+    out: *mut *mut c_char,
+) -> c_int {
+    let mut wrong = UNKNOWN;
+    // SAFETY: by the contract above.
+    unsafe {
+        put(out, &mut wrong, || {
+            chiff_json::block_chords_json(text(strikes, "strikes")?)
+        })
     }
 }
 
@@ -626,6 +648,40 @@ mod tests {
             found.unwrap()
         };
         assert_eq!(found, serde_json::from_str::<Value>(block()).unwrap());
+    }
+
+    #[test]
+    fn plays_the_block_chords_of_the_doc() {
+        let doc = include_str!("../../../doc/dev/json.md");
+        let (_, blocks) = doc.split_once("\n## Block chords\n").unwrap();
+        let mut blocks = blocks.split("```json\n").skip(1);
+        let mut block = || blocks.next().unwrap().split_once("```").unwrap().0;
+        let strikes = c(block());
+        let mut out = ptr::dangling_mut();
+        // SAFETY: a C string and a local; what is put out is freed once.
+        let events = unsafe {
+            let code = chiff_arrange_block_chords(strikes.as_ptr(), &mut out);
+            assert_eq!(code, CHIFF_OK);
+            let events = serde_json::from_slice::<Value>(CStr::from_ptr(out).to_bytes());
+            chiff_arrange_free(out);
+            events.unwrap()
+        };
+        assert_eq!(events, serde_json::from_str::<Value>(block()).unwrap());
+        for (strikes, code) in [
+            (c"{}".as_ptr(), CHIFF_ERROR_BAD_JSON),
+            (ptr::null(), CHIFF_ERROR_NULL_ARGUMENT),
+        ] {
+            let mut out = ptr::dangling_mut();
+            // SAFETY: null or a C string, and a local.
+            assert_eq!(
+                unsafe { chiff_arrange_block_chords(strikes, &mut out) },
+                code
+            );
+            assert!(out.is_null());
+        }
+        // SAFETY: a C string and null.
+        let code = unsafe { chiff_arrange_block_chords(strikes.as_ptr(), ptr::null_mut()) };
+        assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
     }
 
     #[test]

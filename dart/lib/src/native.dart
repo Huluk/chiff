@@ -98,6 +98,14 @@ String ornamentsJson(String track) => using((arena) {
   return _taken(out);
 });
 
+String blockChordsJson(String strikes) => using((arena) {
+  final out = arena<Pointer<Utf8>>();
+  _check(
+    chiff_arrange_block_chords(strikes.toNativeUtf8(allocator: arena), out),
+  );
+  return _taken(out);
+});
+
 String chordsJson(String tune) => using((arena) {
   final out = arena<Pointer<Utf8>>();
   _check(chiff_arrange_chords(tune.toNativeUtf8(allocator: arena), out));

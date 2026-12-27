@@ -243,6 +243,44 @@ void main() {
     );
   });
 
+  test('strikes block chords', () {
+    Map<String, Object?> strike(int root, String kind, int start) => {
+      'chord': {'root': root, 'kind': kind},
+      'start': start,
+      'length': 900000,
+    };
+    final events = arrangeBlockChords([
+      strike(0, 'major', 0),
+      strike(9, 'minor', 1000000),
+    ]);
+    final chords = [for (final event in events) event['chord'] as Map];
+    expect(
+      [
+        for (final chord in chords)
+          [for (final pitch in chord['pitches'] as List) (pitch as Map)['key']],
+      ],
+      [
+        [48, 52, 55, 60],
+        [45, 52, 57, 60],
+      ],
+    );
+    expect(
+      [for (final chord in chords) (chord['start'], chord['length'])],
+      [(0, 900000), (1000000, 900000)],
+    );
+    expect(arrangeBlockChords([]), isEmpty);
+    expect(
+      () => arrangeBlockChords([strike(0, 'sus4', 0)]),
+      throwsA(
+        isA<ChiffException>().having(
+          (e) => e.error,
+          'error',
+          ChiffError.badJson,
+        ),
+      ),
+    );
+  });
+
   test('finds the key of a tune', () {
     final keys = [62, 65, 69, 71, 69, 72, 69, 67, 65, 64, 62];
     final tune = {

@@ -194,6 +194,15 @@ pub fn arrange_right_hand(
     JSON::parse(&notes)
 }
 
+/// The chords of `strikes`, an array of `{ chord, start, length }`, each struck at once
+/// near the one before, as events to add to a track.
+#[wasm_bindgen(js_name = arrangeBlockChords, unchecked_return_type = "object[]")]
+pub fn arrange_block_chords(
+    #[wasm_bindgen(unchecked_param_type = "Json")] strikes: &JsValue,
+) -> Result<JsValue, JsValue> {
+    JSON::parse(&chiff_json::block_chords_json(&text(strikes)?).map_err(refused)?)
+}
+
 /// Chords to accompany `tune` in its key, each with its tick.
 #[wasm_bindgen(js_name = findChords, unchecked_return_type = "[number, object][]")]
 pub fn find_chords(

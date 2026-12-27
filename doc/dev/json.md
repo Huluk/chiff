@@ -399,6 +399,33 @@ A hand's `chords` have the same shape, with µs for the ticks. The array is empt
 tune without notes. A tune that is not as `Tune` says, as with notes that overlap, is
 refused with `CHIFF_ERROR_INVALID_TUNE`.
 
+## Block chords
+
+What `chiff_arrange_block_chords` takes, an array of chords to strike, its times in µs:
+
+```text
+strikes = [{"chord": chord, "start": micros, "length": micros}, ...]
+```
+
+C, then A minor:
+
+```json
+[{"chord": {"root": 0, "kind": "major"}, "start": 0, "length": 1000000},
+ {"chord": {"root": 9, "kind": "minor"}, "start": 1000000, "length": 1000000}]
+```
+
+It gives an `event` for each, in the same order, to add to a track's `events`
+([how the notes lie](../arranging.md#block-chords)):
+
+```json
+[{"chord": {"pitches": [{"key": 48}, {"key": 52}, {"key": 55}, {"key": 60}],
+            "start": 0, "length": 1000000, "gain_db": 0.0}},
+ {"chord": {"pitches": [{"key": 45}, {"key": 52}, {"key": 57}, {"key": 60}],
+            "start": 1000000, "length": 1000000, "gain_db": 0.0}}]
+```
+
+The times are not checked here, but when the track is added.
+
 ## MIDI files
 
 What is found in a MIDI file, and the instruments chosen for its parts.

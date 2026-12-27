@@ -22,6 +22,11 @@ What someone calling chiff meets differently, one section per version of
   tune may have a `signature`. `TuneError::Signature` refuses more than 7 sharps or
   flats. `guess_key` is as before.
 
+- **Block chords**: `chiff::arrange::block_chords` strikes chords at given times, with
+  the root in the bass and each near the one before. It needs no melody, bars or key.
+  In C it is `chiff_arrange_block_chords`, in Dart and JavaScript
+  `arrangeBlockChords`.
+
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being

@@ -111,7 +111,7 @@ documentation, is in these files:
 
 - `mod.rs`: every function a caller has, each handed on to the file that does it.
 - `harmony.rs`: keys and chords: `Key`, `Mode`, `Chord`, `ChordKind`,
-  `Harmony`, which both hands play and neither looks for.
+  `Harmony`, which both hands play and neither looks for, and `StruckChord`.
 - `style.rs`: what a caller chooses from: `Figure`, `RightFigure`,
   `OrnamentStyle`.
 - `bars.rs`: the bars a track is written in; `tune.rs`: a tune as its score has
@@ -125,6 +125,7 @@ These do the work, and export nothing:
 - `left_hand.rs`: a left hand under a melody, the figures that play the chords;
   `voices.rs`: a hymn's lower voices; `bass.rs`: a bass that moves;
   `open_chords.rs`: chords let ring, for harps.
+- `block_chords.rs`: chords struck at given times, each near the one before.
 - `right_hand.rs`: notes under a piano's melody, in the hand that plays it;
   `right_figures.rs`: a voice of its own there, a second one or, in
   `moving_voice.rs` and `suspensions.rs`, one that moves or is held over, and in

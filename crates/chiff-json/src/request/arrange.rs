@@ -5,8 +5,8 @@
 use std::fmt;
 
 use chiff::arrange::{
-    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure, Tune,
-    TuneError, TuneNote, harmonize, left_hand, right_hand, right_hand_in,
+    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure,
+    StruckChord, Tune, TuneError, TuneNote, harmonize, left_hand, right_hand, right_hand_in,
 };
 use chiff::{Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
@@ -167,6 +167,15 @@ pub(crate) struct ChordJson {
     kind: ChordKindJson,
 }
 
+/// A chord to strike.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StruckChordJson {
+    chord: ChordJson,
+    start: i64,
+    length: i64,
+}
+
 #[derive(Deserialize, Serialize, Clone, Copy)]
 enum ChordKindJson {
     #[serde(rename = "major")]
@@ -214,6 +223,11 @@ pub(crate) fn parse_tune(json: &str) -> Result<TuneJson, serde_json::Error> {
     serde_json::from_str(json)
 }
 
+/// Reads chords to strike from their JSON.
+pub(crate) fn parse_strikes(json: &str) -> Result<Vec<StruckChordJson>, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
 /// Reads a left hand to write from its JSON.
 pub(crate) fn parse_left_hand(json: &str) -> Result<ArrangedJson, serde_json::Error> {
     serde_json::from_str(json)
@@ -240,11 +254,22 @@ fn harmony(
     let Some(chords) = chords else {
         return harmonize(melody, bars, key);
     };
-    let chords = chords.iter().map(|(start, chord)| {
-        let chord = Chord::new(chord.root, chord.kind.into());
-        (Micros(*start), chord)
-    });
+    let chords = chords
+        .iter()
+        .map(|(start, chord)| (Micros(*start), chord.read()));
     Ok(Harmony::new(key, chords.collect()))
+}
+
+impl ChordJson {
+    fn read(&self) -> Chord {
+        Chord::new(self.root, self.kind.into())
+    }
+}
+
+impl StruckChordJson {
+    pub(crate) fn read(&self) -> StruckChord {
+        StruckChord::new(self.chord.read(), Micros(self.start), Micros(self.length))
+    }
 }
 
 impl KeyJson {

@@ -22,6 +22,8 @@ pub fn left_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError>;
 
+pub fn block_chords(strikes: &[StruckChord]) -> Vec<TrackChord>;
+
 pub fn right_hand(
     track: Track,
     bars: &Bars,
@@ -121,6 +123,15 @@ pub struct Chord {
 }
 impl Chord {
     pub fn new(root: u8, kind: ChordKind) -> Chord;
+}
+
+pub struct StruckChord {
+    pub chord: Chord,
+    pub start: Micros,
+    pub length: Micros,
+}
+impl StruckChord {
+    pub fn new(chord: Chord, start: Micros, length: Micros) -> StruckChord;
 }
 
 pub enum ChordKind {
