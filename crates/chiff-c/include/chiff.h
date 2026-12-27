@@ -449,6 +449,15 @@ int chiff_arrange_ornaments(const char *json, char **out,
 int chiff_arrange_chords(const char *tune, char **out);
 
 /*
+ * Guesses the key of the tune described, as for chiff_arrange_chords but without
+ * its key and, if known, with its key signature, and puts it into out: JSON as
+ * the tune's key takes it, NUL-terminated UTF-8, major, minor or dorian; null for
+ * a tune without notes. Pass out to chiff_arrange_free once done. On failure out,
+ * where not NULL, holds NULL.
+ */
+int chiff_arrange_key(const char *tune, char **out);
+
+/*
  * Finds the first bar line of the tune described, as for chiff_arrange_chords
  * but without its key, and puts its tick into out: 0, or where an upbeat ends.
  * On failure out, where not NULL, holds 0.

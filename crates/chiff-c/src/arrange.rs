@@ -1,5 +1,5 @@
 //! The arrangement through C: notes written for a track, returned as JSON, in the
-//! shape of a track's events, its ornaments, and chords for a tune. Nothing is planned or
+//! shape of a track's events, its ornaments, and chords and a key for a tune. Nothing is planned or
 //! rendered.
 
 use std::ffi::{c_char, c_int};
@@ -100,6 +100,23 @@ pub unsafe extern "C" fn chiff_arrange_chords(tune: *const c_char, out: *mut *mu
     unsafe {
         put(out, &mut wrong, || {
             chiff_json::chords_json(text(tune, "tune")?)
+        })
+    }
+}
+
+/// Guesses the key of the tune `tune` describes and puts it into `out`, as JSON
+/// in the shape of its `key`; `null` for a tune without notes.
+///
+/// # Safety
+///
+/// As [`chiff_arrange_chords`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_key(tune: *const c_char, out: *mut *mut c_char) -> c_int {
+    let mut wrong = UNKNOWN;
+    // SAFETY: by the contract above.
+    unsafe {
+        put(out, &mut wrong, || {
+            chiff_json::key_json(text(tune, "tune")?)
         })
     }
 }
@@ -609,6 +626,39 @@ mod tests {
             found.unwrap()
         };
         assert_eq!(found, serde_json::from_str::<Value>(block()).unwrap());
+    }
+
+    #[test]
+    fn finds_the_key_of_a_tune() {
+        let note = |(i, key): (usize, &u8)| json!({"key": key, "start": 4 * i, "length": 4});
+        let keys = [62, 65, 69, 71, 69, 72, 69, 67, 65, 64, 62];
+        let notes: Value = keys.iter().enumerate().map(note).collect();
+        let tune = c(&json!({"quarter": 4, "notes": notes, "signature": 0}).to_string());
+        for (tune, code, key) in [
+            (
+                tune.as_ptr(),
+                CHIFF_OK,
+                Some(c"{\"tonic\":2,\"mode\":\"dorian\"}"),
+            ),
+            (
+                c"{\"quarter\": 4, \"notes\": []}".as_ptr(),
+                CHIFF_OK,
+                Some(c"null"),
+            ),
+            (c"{}".as_ptr(), CHIFF_ERROR_BAD_JSON, None),
+            (ptr::null(), CHIFF_ERROR_NULL_ARGUMENT, None),
+        ] {
+            let mut out = ptr::dangling_mut();
+            // SAFETY: null or a C string, and a local; what is put out is freed once.
+            unsafe {
+                assert_eq!(chiff_arrange_key(tune, &mut out), code);
+                assert_eq!((!out.is_null()).then(|| CStr::from_ptr(out)), key);
+                chiff_arrange_free(out);
+            }
+        }
+        // SAFETY: a C string and null.
+        let code = unsafe { chiff_arrange_key(tune.as_ptr(), ptr::null_mut()) };
+        assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
     }
 
     #[test]

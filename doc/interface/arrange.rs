@@ -55,6 +55,8 @@ pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandEr
 
 pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError>;
 
+pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError>;
+
 pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError>;
 
 pub fn downbeat(tune: &Tune) -> Result<i64, TuneError>;
@@ -89,6 +91,7 @@ pub enum TuneError {
     Quarter { quarter: i64 },
     Note { at: usize },
     End { end: i64 },
+    Signature { signature: i8 },
     Downbeat { downbeat: i64 },
     MetreChange { at: usize },
     Caesura { at: usize },
@@ -187,6 +190,7 @@ pub struct Tune {
     pub notes: Vec<TuneNote>,
     pub quarter: i64,
     pub end: Option<i64>,
+    pub signature: Option<i8>,
     pub metre: Metre,
     pub downbeat: i64,
     pub metre_changes: Vec<(i64, Metre)>,
@@ -196,6 +200,7 @@ pub struct Tune {
 impl Tune {
     pub fn new(notes: Vec<TuneNote>, quarter: i64) -> Tune;
     pub fn end(self, end: i64) -> Tune;
+    pub fn signature(self, signature: i8) -> Tune;
     pub fn metre(self, metre: Metre) -> Tune;
     pub fn downbeat(self, downbeat: i64) -> Tune;
     pub fn metre_changes(self, metre_changes: Vec<(i64, Metre)>) -> Tune;

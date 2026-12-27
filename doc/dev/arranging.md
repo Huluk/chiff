@@ -174,6 +174,24 @@ one. It is fitted to the same songs, and right in 229 of the 253 other Lieder an
 of the 112 other folk tunes, of which 5 are Dorian or Mixolydian; where it is wrong,
 mostly a key with nearly the same notes.
 
+`key` does the same for a `Tune`, by the lengths of its notes alone, so that neither the
+bars nor an upbeat matter. Three rules beside the tables stand by hand, as 6 songs in
+Dorian are too few to fit to:
+
+- A minor key found is **Dorian** where the major sixth is sung, at least 1.5 times as
+  long as the minor one, and the minor seventh at least as long as the major one. The
+  second part keeps out minor tunes that pass the major sixth on the way to the leading
+  note.
+- A **signature** leaves three keys, the major, the minor and, by the rule above, the
+  Dorian one; the likeliest is taken, Dorian by the table of minor with its sixths
+  changed over.
+- A signature **of 0** is passed over where the key guessed without it holds over 1 %
+  more of the time sung, as many files say C major that know no key. Any other was
+  written by someone, and is believed.
+
+How often they are right is in the [recipe](../../tuning/chords/README.md#the-key-of-a-tune).
+`guess_key` has none of these rules: the ornaments of a harp go by it, and would change.
+
 ## Right hand
 
 The melody stays as it is, the highest note and the loudest: the added ones are 9

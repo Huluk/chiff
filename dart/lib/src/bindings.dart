@@ -287,6 +287,9 @@ external int chiff_arrange_chords(
   Pointer<Pointer<Utf8>> out,
 );
 
+@Native<Int Function(Pointer<Utf8>, Pointer<Pointer<Utf8>>)>()
+external int chiff_arrange_key(Pointer<Utf8> tune, Pointer<Pointer<Utf8>> out);
+
 @Native<Int Function(Pointer<Utf8>, Pointer<Int64>)>()
 external int chiff_arrange_downbeat(Pointer<Utf8> tune, Pointer<Int64> out);
 

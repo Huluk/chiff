@@ -16,6 +16,12 @@ What someone calling chiff meets differently, one section per version of
   detached notes. The notes of a run are therefore no longer all equally loud. A
   single note is played as before.
 
+- **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
+  minor or Dorian, and goes by the key signature where `Tune::signature` gives one.
+  In C it is `chiff_arrange_key`, in Dart and JavaScript `findKey`, and in JSON a
+  tune may have a `signature`. `TuneError::Signature` refuses more than 7 sharps or
+  flats. `guess_key` is as before.
+
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being

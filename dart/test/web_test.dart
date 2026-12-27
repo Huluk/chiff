@@ -58,6 +58,7 @@ void main() {
       expect(() => arrangeOrnaments({}), throwsStateError);
       expect(() => findChords({}), throwsStateError);
       expect(() => findDownbeat({}), throwsStateError);
+      expect(() => findKey({}), throwsStateError);
       expect(() => readMidi(Uint8List(0)), throwsStateError);
     });
 

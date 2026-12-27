@@ -1,7 +1,7 @@
 //! A tune as a score writes it, before it has a tempo or an instrument.
 
 /// A tune as a score writes it, one note at a time, for
-/// [`chords()`](crate::arrange::chords()) and
+/// [`chords()`](crate::arrange::chords()), [`key()`](crate::arrange::key()) and
 /// [`downbeat()`](crate::arrange::downbeat()). Its times are ticks from its
 /// start.
 #[non_exhaustive]
@@ -14,6 +14,9 @@ pub struct Tune {
     /// Where the tune ends, with any rest after its last note, whose end it is
     /// if not given.
     pub end: Option<i64>,
+    /// The key signature, if it has one: its sharps, or its flats below 0, at most
+    /// 7. [`key()`](crate::arrange::key()) alone goes by it.
+    pub signature: Option<i8>,
     pub metre: Metre,
     /// A bar line: 0, or the first after an upbeat, as
     /// [`downbeat()`](crate::arrange::downbeat()) guesses it.
@@ -35,6 +38,7 @@ impl Tune {
             notes,
             quarter,
             end: None,
+            signature: None,
             metre: Metre::default(),
             downbeat: 0,
             metre_changes: Vec::new(),
@@ -46,6 +50,13 @@ impl Tune {
     pub fn end(self, end: i64) -> Tune {
         Tune {
             end: Some(end),
+            ..self
+        }
+    }
+
+    pub fn signature(self, signature: i8) -> Tune {
+        Tune {
+            signature: Some(signature),
             ..self
         }
     }

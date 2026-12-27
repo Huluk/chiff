@@ -118,7 +118,7 @@ From `Timeline::add`, `at` is how many parts were added before.
 
 ## Errors of a tune
 
-[`arrange::chords`](arranging.md#chords-for-a-tune) returns a `TuneError`. `at` is a place
+[`arrange::chords`, `key` and `downbeat`](arranging.md#chords-for-a-tune) return a `TuneError`. `at` is a place
 in the list named. The longest tune is 100 000 quarter notes.
 
 | `TuneError` | What is wrong |
@@ -126,6 +126,7 @@ in the list named. The longest tune is 100 000 quarter notes.
 | `Quarter { quarter }` | not a multiple of 4 from 4 to 2^20 |
 | `Note { at }` | a note before tick 0 or before the end of the one before it, of a length below 0, or past the longest tune |
 | `End { end }` | before the end of the last note, or past the longest tune |
+| `Signature { signature }` | more than 7 sharps or flats: not from -7 to 7 |
 | `Downbeat { downbeat }` | further from tick 0 than the longest tune |
 | `MetreChange { at }` | before tick 0 or the change before it, or past the longest tune |
 | `Caesura { at }` | a start or a length below 0, or past the longest tune |

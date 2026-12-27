@@ -60,6 +60,28 @@ by = "owner"
 date = "2026-12-26"
 why = "PDMX is CC BY 4.0: without it nobody has to ask whether chords found need a credit; folk tunes left out: 75.1 % with 1, 74.1 with 0"
 
+# What tells Dorian from minor and when a key signature is not believed: by hand in
+# `guess_key.rs`, not fitted, as only 6 songs are in Dorian. `check` compares them,
+# `keys` counts what they do.
+
+[limits.dorian_sixth]
+value = 1.5
+by = "owner"
+date = "2026-12-27"
+why = "the rule of Tontreffer: the major sixth is sung half as long again as the minor one"
+
+[limits.dorian_seventh]
+value = 1.0
+by = "owner"
+date = "2026-12-27"
+why = "proposed by claude: of 203 songs in minor to fit to, 5 are taken for Dorian in place of 9, and as many of the Dorian ones are found"
+
+[limits.no_signature]
+value = 0.01
+by = "owner"
+date = "2026-12-27"
+why = "the rule of Tontreffer, here for a signature of none alone: if every signature were doubted so, 38 right ones of 890 would be rejected, and the key guessed instead is then always wrong"
+
 [tolerance."*"]
 value = 0.03
 by = "claude"

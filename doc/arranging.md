@@ -54,6 +54,8 @@ Or let chiff find them:
   takes any instrument.
 - `guess_key(&track, &bars)` guesses the key, major or minor, where you do not
   know it.
+- `key(&tune)` guesses it for a [score](#chords-for-a-tune): major, minor or
+  Dorian.
 - `chords(&tune, key)` for a [score](#chords-for-a-tune), which says more than a
   track.
 
@@ -77,6 +79,24 @@ Chords change at the bar line, and at the half bar in 4/4, 2/2, 6/8 and other
 bars with two halves of a dotted quarter note or more. In chant, which has no
 bars, they are few and change only where a neume starts. An upbeat of at most half
 a bar has no chord.
+
+Do not know the key? Ask for it:
+
+```rust
+let tune = Tune::new(notes, 480).signature(-1); // one flat, if the score says so
+if let Some(key) = key(&tune)? { // D minor, F major or G Dorian
+    let found = chords(&tune, key)?;
+}
+```
+
+`key(&tune)` goes by how long each note is, not by the bars. It gives:
+
+| The tune has | The key |
+|---|---|
+| no `signature` | major, minor or Dorian; Mixolydian is never guessed |
+| a `signature`, its sharps or, below 0, its flats | the major, minor or Dorian key with these |
+| a `signature` of 0 that its notes speak against | as without one, since many files say 0 that know no key |
+| no notes | `None` |
 
 `downbeat(&tune)` guesses the first bar line where the score does not say.
 

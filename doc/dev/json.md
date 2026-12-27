@@ -364,6 +364,7 @@ are ticks from the start, not µs. The fields are those of `Tune` in `chiff::arr
 tune        = {"key": {"tonic": pitch_class, "mode": mode},
                "notes": [tune_note, ...], "quarter": ticks,
                "end"?: ticks | null = null,
+               "signature"?: -7 to 7 | null = null,
                "metre"?: metre | null = null, "downbeat"?: ticks = 0,
                "metre_changes"?: [[ticks, metre], ...] = [],
                "caesuras"?: [[ticks, ticks], ...] = [],
@@ -389,6 +390,10 @@ The chords found are `[ticks, chord]` each, a chord until the next one's ticks:
 [[0, {"root": 0, "kind": "major"}], [12, {"root": 7, "kind": "major"}],
  [24, {"root": 0, "kind": "major"}]]
 ```
+
+`chiff_arrange_key` and `chiff_arrange_downbeat` read the same tune, whose `key` may be
+left out for them. The key guessed is one as in `key`, or `null` for a tune without notes;
+it alone goes by the `signature`, sharps or, below 0, flats.
 
 A hand's `chords` have the same shape, with µs for the ticks. The array is empty for a
 tune without notes. A tune that is not as `Tune` says, as with notes that overlap, is

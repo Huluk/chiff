@@ -1,6 +1,7 @@
 //! The recipe of the chords `chiff::arrange` finds; see its README.
 
 mod fit;
+mod keys;
 mod score;
 mod scores;
 mod songs;
@@ -59,16 +60,21 @@ fn run(args: &[&str]) -> Result<bool> {
         ["check"] => return check(&mut fitted(&dir, &prior)?, &inputs),
         ["test"] => {
             println!("songs kept apart:");
-            let mut songs = songs::load(&dir, "test")?;
-            songs.extend(songs::load(&dir, "sheets-test")?);
+            let songs = test_songs(&dir)?;
             tell(&score::by_kind(&TABLES, &songs.iter().collect::<Vec<_>>())?);
+        }
+        ["keys"] => {
+            println!("songs fitted to, and those from PDMX:");
+            keys::tell(&tuning_songs(&dir)?)?;
+            println!("songs kept apart:");
+            keys::tell(&test_songs(&dir)?)?;
         }
         ["read", list, scores] => read(Path::new(list), Path::new(scores))?,
         ["split", list] => split::split(&dir, Path::new(list))?,
         _ => {
             return Err(Error::new(
-                "usage: tune-chords cross | emit --refit | check | test | read LIST.tsv SCORES \
-                 | split LIST.tsv",
+                "usage: tune-chords cross | emit --refit | check | test | keys \
+                 | read LIST.tsv SCORES | split LIST.tsv",
             ));
         }
     }
@@ -116,6 +122,12 @@ fn tuning_songs(dir: &Path) -> Result<Vec<Song>> {
     Ok(songs)
 }
 
+fn test_songs(dir: &Path) -> Result<Vec<Song>> {
+    let mut songs = songs::load(dir, "test")?;
+    songs.extend(songs::load(dir, "sheets-test")?);
+    Ok(songs)
+}
+
 fn tell(scores: &[score::Score]) {
     for (kind, score) in fit::KINDS.iter().zip(scores) {
         println!("  {kind}: {score}");
@@ -140,6 +152,14 @@ fn check(tables: &mut Tables, inputs: &Inputs) -> Result<bool> {
         if !inputs.tolerance(name)?.holds(**shipped, *fitted) {
             outside += 1;
             println!("{name}: {shipped} shipped, {fitted} fitted");
+        }
+    }
+    for (name, shipped) in keys::BY_HAND {
+        count += 1;
+        let given = inputs.limit(name)?.number()?;
+        if shipped != given {
+            outside += 1;
+            println!("{name}: {shipped} shipped, {given} in inputs.toml");
         }
     }
     println!("{count} numbers, {outside} outside their tolerance");

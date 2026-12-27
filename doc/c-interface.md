@@ -161,9 +161,10 @@ show, change or play them. No session is needed.
 | `chiff_arrange_right_hand` | the notes that make the melody fuller, for the hand that plays it |
 | `chiff_arrange_ornaments` | the [ornaments](#ornaments-chosen) the track is played with |
 | `chiff_arrange_chords` | [chords for a tune](#chords-for-a-tune) |
+| `chiff_arrange_key` | the [key of a tune](#chords-for-a-tune), guessed |
 | `chiff_arrange_downbeat` | the tick of a tune's first bar line |
 
-Free what the first four put into `out` with `chiff_arrange_free`.
+Free what all but the last put into `out` with `chiff_arrange_free`.
 
 ```c
 char *notes;
@@ -209,6 +210,12 @@ each phrase:
 
 If you do not know where the first bar starts, ask `chiff_arrange_downbeat` first. It reads
 the same tune without `key` and `downbeat`, and gives 0, or where an upbeat ends.
+
+If you do not know the key, ask `chiff_arrange_key`, before or after the downbeat. It reads
+the same tune without `key`, and its `signature` if you know it, and gives
+`{"tonic":2,"mode":"dorian"}`: the tune's `key`, to put in. [How it goes by a
+signature](arranging.md#chords-for-a-tune) is the same as in Rust. For a tune without notes
+it gives `null`.
 
 ## MIDI files
 

@@ -208,6 +208,11 @@ String chordsJson(String tune) {
   return _stringify(chiff.run(() => chiff.exports.findChords(tune)));
 }
 
+String keyJson(String tune) {
+  final chiff = _chiff;
+  return _stringify(chiff.run(() => chiff.exports.findKey(tune)));
+}
+
 int downbeatOf(String tune) {
   final chiff = _chiff;
   return chiff.run(() => chiff.exports.findDownbeat(tune));
@@ -390,6 +395,7 @@ extension type _Exports._(JSObject _) implements JSObject {
   external JSObject arrangeRightHand(String track, String rightHand);
   external JSObject arrangeOrnaments(String track);
   external JSObject findChords(String tune);
+  external JSObject? findKey(String tune);
   external int findDownbeat(String tune);
   external JSObject readMidi(JSUint8Array bytes, String choices);
   @JS('Timeline')
@@ -482,4 +488,4 @@ extension type _Document._(JSObject _) implements JSObject {
 }
 
 @JS('JSON.stringify')
-external String _stringify(JSObject json);
+external String _stringify(JSObject? json);

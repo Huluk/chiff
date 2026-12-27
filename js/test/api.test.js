@@ -12,6 +12,7 @@ import {
   arrangeRightHand,
   findChords,
   findDownbeat,
+  findKey,
   hasOrgan,
   initSync,
   readMidi,
@@ -219,6 +220,19 @@ test("finds chords for a tune", () => {
     [1920, { root: 7, kind: "major" }],
     [3840, { root: 0, kind: "major" }],
   ]);
+});
+
+test("finds the key of a tune", () => {
+  const keys = [62, 65, 69, 71, 69, 72, 69, 67, 65, 64, 62];
+  const notes = keys.map((key, i) => ({ key, start: i * 480, length: 480 }));
+  const tune = { quarter: 480, notes };
+  assert.deepEqual(findKey(tune), { tonic: 2, mode: "dorian" });
+  const flat = { ...tune, signature: -1 };
+  assert.deepEqual(findKey(flat), { tonic: 2, mode: "minor" });
+  assert.equal(findKey({ quarter: 480, notes: [] }), null);
+  assert.throws(() => findKey({ ...tune, signature: 8 }), {
+    code: "invalid_tune",
+  });
 });
 
 test("finds the downbeat of a tune", () => {
