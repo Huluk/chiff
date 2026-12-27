@@ -909,7 +909,8 @@ later. Every other ornament starts on the beat.
 
 `ornaments` adds more or fewer by `amount`, 0 to 1, never on two notes
 in a row but in the style of a harpist, each drawn from the track's seed, the note's start and its pitch, so a
-repeat of a tune is ornamented a little differently.
+repeat of a tune is ornamented a little differently, and in the style of a
+harpist more, and otherwise than before.
 
 - **`Classical`**, trills and mordents. How likely each is depends on the note's
   length in beats, its place in the bar and how the melody comes to it and goes
@@ -942,18 +943,27 @@ repeat of a tune is ornamented a little differently.
   below, and a longer note has a longer one; a long last note reached from below
   is struck up to; one leans on a long note after a shorter one; and
   few and short ornaments suit a modern harp. The last chord may fall from the
-  top down, as Bunting (1840) describes. Phrases end at rests, and one
-  of more than 9 s is split where `improvise::expression` splits it.
+  top down, as Bunting (1840) describes.
+
+  Pass the whole song as one track. Where its phrases end need not be said: each
+  note sounds more or less like an ending, by how long it is until the next
+  beside the longest nearby, more on a strong beat and on a note of the tonic's
+  chord, and least at the start of the tune. An ornament that closes a phrase, or
+  opens the next, is cheaper the more it does.
 
   Every ornament has a cost on every note and one after another, and the cheapest
-  way through a phrase is played. A closing note without a shake costs too; two
+  way through the tune is played. An ornament costs more the more of its kind were
+  played just before, which fades over about 8 s, so that phrases differ. Where at
+  least eight notes come again with the same pitches and rhythm, the first time is
+  a little plainer and the later ones richer, and the ornament of the time before
+  costs more on the same note. A closing note without a shake costs too; two
   quick ornaments in a row cost much; none quick goes on a note under 300 ms or
-  one played again. The seed moves each cost a little. The costs were set by
-  judgement and by ear, on phrases of folk songs, not fitted. `amount` is the
-  price of each ornament: at 0.25 one phrase of those songs had 1.2, 15 % of its
-  notes, at 0.33 it had 1.5, at 0.5 2.2, at 0.75 3.8 and at 1 5.8, 72 % of its
-  notes. 0.33 is recommended, and the default in JSON; the other styles have 0.5
-  there.
+  one played again. The seed moves each cost, enough that another seed gives
+  other ornaments. The costs were set by judgement and by ear on folk songs, not
+  fitted. `amount` is the price of each ornament: at 0.25 a phrase of those songs
+  had 1.2, 15 % of its notes, at 0.33 it had 1.5, at 0.5 2.2, at 0.75 3.6 and at 1
+  4.9, 60 % of its notes. 0.33 is recommended, and the default in JSON; the other
+  styles have 0.5 there.
 
   Second voices and chords take the notes of the harmony: that given to
   `ornaments_over`, else one found as by `guess_key` and `harmonize`. A phrase

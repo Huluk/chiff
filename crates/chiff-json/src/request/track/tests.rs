@@ -21,7 +21,7 @@ fn improvises_an_expression_where_asked() {
                     {{"note": {{"pitch": {{"key": 60}}, "start": 0, "length": 9}}}},
                     {{"note": {{"pitch": {{"key": 72}}, "start": 9, "length": 9, "gain_db": 2}}}}]}}"#
         );
-        track(serde_json::from_str(&json).unwrap()).unwrap_or_else(|_| panic!("{json}"))
+        parse_track(&json).unwrap_or_else(|_| panic!("{json}"))
     };
     let written = read("");
     assert_eq!(read(r#", "expression": "as_written""#), written);

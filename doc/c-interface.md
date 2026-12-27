@@ -32,7 +32,7 @@ first release; the licences its libraries carry are in its
   `chiff_rubato_free`.
 - [The timeline](#the-timeline): `chiff_audio_…`, `chiff_timeline_…` and `chiff_mixer_…`.
 - [The arrangement](#the-arrangement): `chiff_arrange_left_hand`, `chiff_arrange_right_hand`,
-  `chiff_arrange_chords`, `chiff_arrange_downbeat`, `chiff_arrange_free`.
+  `chiff_arrange_ornaments`, `chiff_arrange_chords`, `chiff_arrange_downbeat`, `chiff_arrange_free`.
 - [MIDI files](#midi-files): `chiff_midi_read`, `chiff_midi_free`.
 
 ## Ownership
@@ -619,6 +619,9 @@ change them, or to play them as a part of their own.
   char **out, ChiffErrorPlace *place)`: writes the notes that make the melody
   fuller, for the hand that plays it, on the piano. `right_hand` is the JSON
   `right_hand` of a track.
+- `int chiff_arrange_ornaments(const char *json, char **out,
+  ChiffErrorPlace *place)`: puts [the ornaments](#ornaments-chosen) the track is
+  played with into `out`.
 - `int chiff_arrange_chords(const char *tune, char **out)`: finds
   [chords for a tune](#chords-for-a-tune).
 - `int chiff_arrange_downbeat(const char *tune, int64_t *out)`: finds the first bar
@@ -656,6 +659,29 @@ with this `left_hand`.
 For both, the right hand comes first: append its notes in the same way, then
 write the left hand for that track. The plan is that of a track with this
 `right_hand` and this `left_hand`.
+
+### Ornaments chosen
+
+`chiff_arrange_ornaments` returns what `"ornaments"` of a track come to, those it
+improvises or gives, as a JSON array of `[event, ornament]` in the order of the
+events, the shape `{"given": ...}` takes:
+
+```json
+[[0, {"rolled_chord": [5, 9, 0]}], [2, {"second_voice": 4}], [7, "short_shake"]]
+```
+
+A track with these `given`, and the same `scale`, plays as one that improvises
+them. `event` counts the track's `events` from 0. If the track asks for a
+`right_hand`, a `left_hand` or `split_hands`, it counts them as `given` does,
+after these are made up.
+
+A harp chooses its ornaments over the whole tune it is given
+([ornaments](planner.md#ornaments)). A caller that plays a song in parts, as one
+track for each phrase, can have them chosen for the whole song, then give each
+part its own, with the part's first event as 0. Give each part the `scale` too, as
+a few notes hardly tell it. A chord rolled on the first note of a track has no
+time before it, so that note comes up to 66 ms late; for a part that starts
+later, start its track that much before its first note.
 
 ### Chords for a tune
 

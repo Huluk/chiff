@@ -6,8 +6,8 @@ use chiff::arrange::{
 };
 use chiff::improvise::RubatoStyle;
 use chiff::{Event, Micros, Ornament, Pitch, Track, play_ornaments};
-use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
+use serde::{Deserialize, Serialize};
 
 use super::{amount, division};
 use crate::request::arrange::HarmonyJson;
@@ -164,9 +164,9 @@ impl<'de> Deserialize<'de> for OrnamentsJson {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum OrnamentJson {
+pub(crate) enum OrnamentJson {
     Trill,
     Mordent,
     Turn,
@@ -213,8 +213,18 @@ const HARP_AMOUNT: f64 = 0.33;
 impl OrnamentsJson {
     /// Over the `chords` of a left hand made up, unless others are given.
     pub(super) fn play_on(self, track: Track, chords: Option<Harmony>) -> Track {
-        let signs = match self.signs {
-            SignsJson::AsWritten => return track,
+        if let SignsJson::AsWritten = self.signs {
+            return track;
+        }
+        let scale = self.scale;
+        let signs = self.signs_on(&track, chords);
+        play_ornaments(track, &signs, scale)
+    }
+
+    /// What [`Self::play_on`] plays, each with the place of its event.
+    pub(super) fn signs_on(self, track: &Track, chords: Option<Harmony>) -> Vec<(usize, Ornament)> {
+        match self.signs {
+            SignsJson::AsWritten => Vec::new(),
             SignsJson::Given(given) => {
                 let given = given.into_iter();
                 given.map(|(at, ornament)| (at, ornament.into())).collect()
@@ -232,18 +242,17 @@ impl OrnamentsJson {
                     OrnamentStyle::Harp => HARP_AMOUNT,
                     _ => amount(),
                 });
-                let given = json.harmony.and_then(|given| given.of(&track, &bars));
+                let given = json.harmony.and_then(|given| given.of(track, &bars));
                 let found = || match style {
-                    OrnamentStyle::Harp => found_in(self.scale?, &track, &bars),
+                    OrnamentStyle::Harp => found_in(self.scale?, track, &bars),
                     _ => None,
                 };
                 match given.or(chords).or_else(found) {
-                    Some(harmony) => ornaments_over(&track, &bars, style, amount, &harmony),
-                    None => ornaments(&track, &bars, style, amount),
+                    Some(harmony) => ornaments_over(track, &bars, style, amount, &harmony),
+                    None => ornaments(track, &bars, style, amount),
                 }
             }
-        };
-        play_ornaments(track, &signs, self.scale)
+        }
     }
 }
 
@@ -267,6 +276,28 @@ fn found_in(scale: [bool; 12], track: &Track, bars: &Bars) -> Option<Harmony> {
     let key = keys.iter().find(|&&key| key == guessed);
     let key = key.or_else(|| keys.iter().find(|key| Some(key.tonic) == last));
     harmonize(track, bars, *key.or(keys.first())?).ok()
+}
+
+impl From<Ornament> for OrnamentJson {
+    fn from(ornament: Ornament) -> OrnamentJson {
+        match ornament {
+            Ornament::Trill => OrnamentJson::Trill,
+            Ornament::Mordent => OrnamentJson::Mordent,
+            Ornament::Turn => OrnamentJson::Turn,
+            Ornament::Cut => OrnamentJson::Cut,
+            Ornament::Strike => OrnamentJson::Strike,
+            Ornament::Roll => OrnamentJson::Roll,
+            Ornament::Shake => OrnamentJson::Shake,
+            Ornament::ShortShake => OrnamentJson::ShortShake,
+            Ornament::StrikeUp => OrnamentJson::StrikeUp,
+            Ornament::LeanAbove => OrnamentJson::LeanAbove,
+            Ornament::LeanBelow => OrnamentJson::LeanBelow,
+            Ornament::SecondVoice(below) => OrnamentJson::SecondVoice(below),
+            Ornament::RolledChord(below) => OrnamentJson::RolledChord(below),
+            Ornament::FallingChord(below) => OrnamentJson::FallingChord(below),
+            other => unreachable!("chiff::arrange chooses no {other:?}"),
+        }
+    }
 }
 
 impl From<OrnamentJson> for Ornament {

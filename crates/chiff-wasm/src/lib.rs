@@ -174,6 +174,15 @@ pub fn arrange_left_hand(
     JSON::parse(&notes)
 }
 
+/// The ornaments `track` is played with, those its `ornaments` improvise or
+/// give, each as `[event, ornament]`, the shape of its `given` ones.
+#[wasm_bindgen(js_name = arrangeOrnaments, unchecked_return_type = "[number, string | object][]")]
+pub fn arrange_ornaments(
+    #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
+) -> Result<JsValue, JsValue> {
+    JSON::parse(&chiff_json::ornaments_json(&text(track)?).map_err(refused)?)
+}
+
 /// Notes under the melody of `track` for the hand that plays it, as events to
 /// add to it.
 #[wasm_bindgen(js_name = arrangeRightHand, unchecked_return_type = "object[]")]

@@ -62,12 +62,14 @@ mod check;
 mod chord_tables;
 mod chords;
 mod downbeat;
+mod form;
 mod guess_key;
 mod hands;
 mod harmonize;
 mod left_hand;
 mod metre;
 mod ornaments;
+mod path;
 mod places;
 mod right_hand;
 #[cfg(test)]
@@ -169,6 +171,11 @@ pub fn right_hand(
 /// Each is drawn by how well it suits its place, from the track's
 /// [`Track::seed`], the start and the pitch: the same track gives the same
 /// ornaments, another seed others.
+///
+/// [`OrnamentStyle::Harp`] chooses over the whole track, so pass a song as one
+/// and not phrase by phrase: it hears where phrases end, varies its ornaments
+/// from one to the next, and plays a tune that comes again richer than the first
+/// time.
 ///
 /// [`OrnamentStyle::Harp`] adds notes of the chords that [`harmonize()`] finds
 /// in the key that [`guess_key()`] does: where the chords are known, as under a

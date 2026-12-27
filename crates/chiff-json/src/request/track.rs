@@ -4,6 +4,7 @@
 //! fields a constructor takes required, fields a setter sets defaulting
 //! as the setter does.
 
+use chiff::arrange::Harmony;
 use chiff::{
     Accent, Event, Hand, Lead, Micros, NoteEnd, Pitch, Style, Track, TrackChord, TrackHit,
     TrackNote, Variation, improvise, split_hands,
@@ -15,7 +16,7 @@ use super::{
     AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
     StrengthJson, narrow,
 };
-use played::{ExpressionJson, OrnamentsJson};
+use played::{ExpressionJson, OrnamentJson, OrnamentsJson};
 
 mod played;
 mod session;
@@ -214,10 +215,34 @@ struct ChordEventJson {
 
 /// Reads one track from its JSON.
 pub(crate) fn parse_track(json: &str) -> Result<Track, ReadError> {
-    track(serde_json::from_str(json).map_err(ReadError::Json)?)
+    let plain = plain(serde_json::from_str(json).map_err(ReadError::Json)?)?;
+    let mut track = plain.ornaments.play_on(plain.track, plain.chords);
+    if plain.alone {
+        let is_lower = |event: &Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
+        track.events.retain(is_lower);
+    }
+    Ok(track)
 }
 
-fn track(json: TrackJson) -> Result<Track, ReadError> {
+/// Reads one track from its JSON for the ornaments it is played with, each
+/// with the place of its event.
+pub(crate) fn parse_signs(json: &str) -> Result<Vec<(usize, OrnamentJson)>, ReadError> {
+    let plain = plain(serde_json::from_str(json).map_err(ReadError::Json)?)?;
+    let signs = plain.ornaments.signs_on(&plain.track, plain.chords);
+    Ok(signs.into_iter().map(|(at, on)| (at, on.into())).collect())
+}
+
+/// A track with its hands and its expression, but not yet its ornaments.
+struct Plain {
+    track: Track,
+    ornaments: OrnamentsJson,
+    /// Those of a left hand made up.
+    chords: Option<Harmony>,
+    /// Whether that hand is all that is played.
+    alone: bool,
+}
+
+fn plain(json: TrackJson) -> Result<Plain, ReadError> {
     let style = match json.style {
         StyleJson::Single => Style::Single,
         StyleJson::Melody => Style::Melody,
@@ -287,12 +312,12 @@ fn track(json: TrackJson) -> Result<Track, ReadError> {
         ExpressionJson::AsWritten => track,
         ExpressionJson::Improvised(strength) => improvise::expression(track, strength),
     };
-    let mut track = json.ornaments.play_on(track, chords);
-    if alone {
-        let is_lower = |event: &Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
-        track.events.retain(is_lower);
-    }
-    Ok(track)
+    Ok(Plain {
+        track,
+        ornaments: json.ornaments,
+        chords,
+        alone,
+    })
 }
 
 impl PitchJson {
