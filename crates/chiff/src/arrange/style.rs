@@ -60,6 +60,21 @@ impl Figure {
     }
 }
 
+/// What a right hand plays under its melody ([`right_hand_in()`](crate::arrange::right_hand_in())).
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum RightFigure {
+    /// A second voice a third or a sixth under each note.
+    SecondVoice,
+    /// Two notes of the chord, held while they stay.
+    Chords,
+    /// A second voice that moves on where the melody holds a note.
+    InnerVoice,
+    /// A second voice held over into the next chord, where it resolves a step
+    /// down.
+    Suspensions,
+}
+
 /// Which ornaments [`ornaments()`](crate::arrange::ornaments()) adds, and where.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

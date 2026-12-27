@@ -72,6 +72,7 @@ mod open_chords;
 mod ornaments;
 mod path;
 mod places;
+mod right_figures;
 mod right_hand;
 #[cfg(test)]
 mod testing;
@@ -83,7 +84,7 @@ mod voices;
 pub use bars::Bars;
 pub use error::{HandError, TuneError};
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
-pub use style::{Figure, OrnamentStyle};
+pub use style::{Figure, OrnamentStyle, RightFigure};
 pub use tune::{Chant, Metre, Tune, TuneNote};
 
 use crate::{Ornament, Track};
@@ -149,6 +150,17 @@ pub fn right_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError> {
     right_hand::add(track, bars, amount, harmony)
+}
+
+/// `track` with the notes of `figure` made up under its melody, in the hand that
+/// plays it, for an organ.
+pub fn right_hand_in(
+    track: Track,
+    bars: &Bars,
+    figure: RightFigure,
+    harmony: &Harmony,
+) -> Result<Track, HandError> {
+    right_figures::add(track, bars, figure, harmony)
 }
 
 /// Ornaments a player adds unasked to `track`, by the place of their notes in
