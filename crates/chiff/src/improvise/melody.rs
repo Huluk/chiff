@@ -101,7 +101,9 @@ pub(super) fn sound(event: &Event) -> Option<Option<Sound>> {
 
 /// The line that shapes the phrases of `sounds` in `style`: of those
 /// starting within `spread` one, the highest of the given line, else the
-/// highest of the upper hand; of both hands where the upper plays none.
+/// highest of the upper hand; of both hands where the upper plays none. In a
+/// harmony a note under higher ones for as long as it lasts, as of a voice that
+/// moves under a held note, is not of the line, unless it is given.
 pub(super) fn top_line(sounds: &[Sound], style: &Style, spread: Micros) -> Vec<LineNote> {
     let upper = sounds.iter().any(|s| s.hand == Hand::Upper);
     let given = |note: &LineNote| match style {
@@ -117,6 +119,11 @@ pub(super) fn top_line(sounds: &[Sound], style: &Style, spread: Micros) -> Vec<L
         .map(|(given, s)| (given, s.note))
         .collect();
     candidates.sort_by_key(|(_, note)| note.start);
+    if matches!(style, Style::Harmony(_)) {
+        let is_under = under_others(&candidates);
+        let mut is_under = is_under.into_iter();
+        candidates.retain(|&(given, _)| !is_under.next().unwrap_or(false) || given);
+    }
     let mut line: Vec<(bool, LineNote)> = Vec::new();
     let mut from = Micros(0);
     for (given, note) in candidates {
@@ -133,4 +140,30 @@ pub(super) fn top_line(sounds: &[Sound], style: &Style, spread: Micros) -> Vec<L
         }
     }
     line.into_iter().map(|(_, note)| note).collect()
+}
+
+/// Which of `notes`, in order of start, others are above from before they start until
+/// they end.
+fn under_others(notes: &[(bool, LineNote)]) -> Vec<bool> {
+    // Those before that still sound.
+    let mut sounding: Vec<LineNote> = Vec::new();
+    let mut under = Vec::with_capacity(notes.len());
+    for (i, (_, note)) in notes.iter().enumerate() {
+        sounding.retain(|other| other.end > note.start);
+        let above = sounding.iter().filter(|other| other.key > note.key);
+        let mut until = above.map(|other| other.end).max().unwrap_or(note.start);
+        if until > note.start {
+            for (_, next) in &notes[i + 1..] {
+                if until >= note.end || next.start > until {
+                    break;
+                }
+                if next.key > note.key {
+                    until = until.max(next.end);
+                }
+            }
+        }
+        under.push(until >= note.end);
+        sounding.push(*note);
+    }
+    under
 }

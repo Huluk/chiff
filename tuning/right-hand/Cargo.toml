@@ -1,0 +1,13 @@
+[package]
+name = "tune-right-hand"
+description = "The recipe of the right hand's figures in chiff::arrange, counted from preludes of Bach"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff-midi = { path = "../../crates/chiff-midi" }
+chiff-tune = { path = "../../crates/chiff-tune" }

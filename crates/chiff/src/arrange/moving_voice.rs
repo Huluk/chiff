@@ -1,71 +1,20 @@
-//! An inner voice that runs on under a melody, as in the chorale preludes of
+//! A voice that runs on under a melody, as in the chorale preludes of
 //! Bach's Orgelbüchlein.
 //!
 //! There one motif of four notes to a note of the tune runs through a piece. Its
-//! shapes, the distances from the tune and the ways on are counted from the altos
-//! of ten preludes (see `CREDITS.md`). The motif that goes best with the whole
-//! tune is taken, and returns wherever it fits.
+//! shapes, the distances from the tune and the ways on are counted from ten of them
+//! by `tuning/right-hand`, which has the rest by hand. The motif that goes best with
+//! the whole tune is taken, and returns wherever it fits.
 
 use crate::arrange::hands::{Span, Strike};
 use crate::arrange::harmony::{Key, Quality};
-use crate::arrange::right_figures::{LOWEST, foreign, has};
+use crate::arrange::right_figures::{LOW, LOWEST, foreign, has};
 use crate::arrange::right_hand::likeliest;
+use crate::arrange::right_tables::moving_voice as cost;
 
 /// The shortest beat, in µs, whose half notes are halved again: a motif of four
 /// notes then takes one beat, else two.
 const SLOW_BEAT: i64 = 700_000;
-
-/// The runs of the altos, in steps of the scale from each note to the next, and how
-/// often each comes.
-const RUNS: [([i8; 3], f64); 10] = [
-    ([1, -1, -1], 17.0),
-    ([2, -1, -1], 15.0),
-    ([1, -1, 1], 12.0),
-    ([-1, 1, 1], 9.0),
-    ([-1, 1, -2], 8.0),
-    ([-1, -1, 1], 7.0),
-    ([2, 1, 1], 6.0),
-    ([-1, -1, -1], 5.0),
-    ([-2, 1, -3], 5.0),
-    ([-2, -2, 2], 5.0),
-];
-
-/// How many of the runs may be the motif of a tune, and what its return gains.
-const MOTIFS: usize = 8;
-const MOTIF: f64 = 1.5;
-
-/// How likely, as a logarithm, a beat has a run, two notes and one.
-const RUN: f64 = -1.6;
-const TWO: f64 = -1.8;
-const ONE: f64 = -1.8;
-
-/// How likely the voice lies 2 to 12 semitones under the tune on a beat, against
-/// evenly; off it, by half.
-const APART: [f64; 11] = [-2.3, 0.2, 0.1, 0.5, -0.9, 0.2, 0.5, 0.1, -1.6, -3.0, 0.0];
-
-/// What a note out of the chord pays on a beat, where 88 of 100 are consonant, and
-/// off it, where every other is; and one left by a leap.
-const OUT_ON_BEAT: f64 = -2.5;
-const OUT_OFF_BEAT: f64 = -0.2;
-const LEFT_BY_LEAP: f64 = -3.0;
-
-/// How likely the last note of a beat goes on to the next by a step, a third or
-/// farther, and stays on its key, tied over.
-const STEP: f64 = -0.4;
-const THIRD: f64 = -1.4;
-const FARTHER: f64 = -2.8;
-const TIED: f64 = -1.0;
-
-/// What going back and forth between two keys from beat to beat costs.
-const SHAKE: f64 = -2.5;
-
-/// What the same run on the same keys as in the beat before costs.
-const SAME: f64 = -2.0;
-
-/// What it pays to keep a fifth or an octave from the tune, and below B3, where the
-/// left hand gets little room.
-const PARALLEL: f64 = -2.0;
-const LOW: (u8, f64) = (59, -1.5);
 
 /// The most ways to play a beat that are followed on.
 const WAYS: usize = 48;
@@ -123,9 +72,15 @@ pub(super) fn play(
 ) -> Vec<(i64, i64, u8)> {
     let groups = groups(struck, spans, chords, division);
     let ways: Vec<Vec<(Way, f64)>> = groups.iter().map(|g| ways(g, tonality)).collect();
-    let gains = |way: &Way, motif: usize| if way.run == Some(motif) { MOTIF } else { 0.0 };
+    let gains = |way: &Way, motif: usize| {
+        if way.run == Some(motif) {
+            cost::MOTIF
+        } else {
+            0.0
+        }
+    };
     let mut best: Option<(f64, Vec<Way>)> = None;
-    for motif in 0..MOTIFS {
+    for motif in 0..cost::RUNS.len() {
         let step = |i: usize, from: &Way, to: &Way| step(&groups, i, from, to);
         let options = |i: usize| {
             let ways = ways[i].iter();
@@ -265,7 +220,7 @@ fn ways(group: &Group, tonality: Key) -> Vec<(Way, f64)> {
     // Steps of the scale from the first note, for each part.
     let mut shapes: Vec<(Vec<Option<i8>>, Option<usize>, f64)> = Vec::new();
     let one: Vec<Option<i8>> = (0..count).map(|i| (i == 0).then_some(0)).collect();
-    shapes.push((one, None, if group.last { 0.0 } else { ONE }));
+    shapes.push((one, None, if group.last { 0.0 } else { cost::ONE }));
     if !group.last && count >= 2 {
         let half = if count == 2 { 1 } else { 2 };
         for step in [-2i8, -1, 1, 2] {
@@ -274,17 +229,17 @@ fn ways(group: &Group, tonality: Key) -> Vec<(Way, f64)> {
                 i if i == half => Some(step),
                 _ => None,
             });
-            shapes.push((two.collect(), None, TWO));
+            shapes.push((two.collect(), None, cost::TWO));
         }
-        let all: f64 = RUNS.iter().map(|run| run.1).sum();
-        for (place, &(steps, often)) in RUNS.iter().enumerate() {
+        let all: f64 = cost::RUNS.iter().map(|run| run.1).sum();
+        for (place, &(steps, often)) in cost::RUNS.iter().enumerate() {
             let mut at = 0;
             let mut run = vec![Some(0)];
             for step in steps.into_iter().take(count - 1) {
                 at += step;
                 run.push(Some(at));
             }
-            let likely = RUN + (often / all * RUNS.len() as f64).ln();
+            let likely = cost::RUN + (often / all * cost::RUNS.len() as f64).ln();
             shapes.push((run, Some(place), likely));
         }
     }
@@ -337,26 +292,30 @@ fn fits(group: &Group, way: &Way, tonality: Key) -> Option<f64> {
         }
         let Some(key) = *key else { continue };
         let far = usize::from(part.over - key);
-        let apart = APART.get(far - 2).copied().unwrap_or(-3.0);
+        let apart = cost::APART.get(far - 2).copied().unwrap_or(-3.0);
         let out = !has(key, group.chord);
-        likely += if part.on_beat { apart } else { 0.5 * apart };
+        likely += if part.on_beat {
+            apart
+        } else {
+            cost::OFF_BEAT * apart
+        };
         likely += match (out, part.on_beat) {
-            (true, true) => OUT_ON_BEAT,
-            (true, false) => OUT_OFF_BEAT,
+            (true, true) => cost::OUT_ON_BEAT,
+            (true, false) => cost::OUT_OFF_BEAT,
             _ => 0.0,
         };
         likely += foreign(key, group.chord, tonality);
-        if key < LOW.0 {
-            likely += LOW.1;
+        if key < LOW {
+            likely += cost::LOW;
         }
         // It runs where the tune does not.
         if part.sung {
-            likely -= 1.5;
+            likely += cost::SUNG;
         }
         if let Some((from, true)) = before
             && key.abs_diff(from) > 2
         {
-            likely += LEFT_BY_LEAP;
+            likely += cost::LEFT_BY_LEAP;
         }
         before = Some((key, out));
     }
@@ -371,22 +330,22 @@ fn step(groups: &[Group], i: usize, from: &Way, to: &Way) -> f64 {
     let (last, first) = (from.last(), to.first());
     let far = first.abs_diff(last);
     let mut likely = match far {
-        0 => TIED,
-        1 | 2 => STEP,
-        3 | 4 => THIRD,
-        _ => FARTHER,
+        0 => cost::TIED,
+        1 | 2 => cost::STEP,
+        3 | 4 => cost::THIRD,
+        _ => cost::FARTHER,
     };
     let (before, now) = (&groups[i - 1], &groups[i]);
     if far > 2 && !has(last, before.chord) {
-        likely += LEFT_BY_LEAP;
+        likely += cost::LEFT_BY_LEAP;
     }
     let was = before.parts[0].over - from.first();
     let is = now.parts[0].over - first;
     if was == is && matches!(is, 7 | 12) && from.first() != first {
-        likely += PARALLEL;
+        likely += cost::PARALLEL;
     }
     if from.run.is_some() && from.keys == to.keys {
-        likely += SAME;
+        likely += cost::SAME;
     }
     let around: Vec<u8> = from
         .keys
@@ -397,7 +356,7 @@ fn step(groups: &[Group], i: usize, from: &Way, to: &Way) -> f64 {
         .collect();
     let shakes = |keys: &[u8]| keys[0] == keys[2] && keys[1] == keys[3] && keys[2] == keys[4];
     if around.windows(5).any(shakes) {
-        likely += SHAKE;
+        likely += cost::SHAKE;
     }
     likely
 }

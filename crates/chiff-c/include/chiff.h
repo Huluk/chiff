@@ -421,8 +421,9 @@ int chiff_arrange_left_hand(const char *json, const char *left_hand, char **out,
 
 /*
  * Writes notes under many of the melody's, for the hand that plays it, so
- * that it sounds fuller, on the piano alone: one or two in the bars, as many
- * as the amount and in the key and the chords right_hand gives, JSON too. The
+ * that it sounds fuller, on the piano, the harpsichord, the organ and the harp:
+ * the voice that the figure names, or on a piano without one as many as the
+ * amount, in the bars, the key and the chords right_hand gives, JSON too. The
  * rest is as for chiff_arrange_left_hand. To write a left hand as well, write
  * it after these are added to the track.
  */

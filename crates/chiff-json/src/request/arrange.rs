@@ -5,8 +5,8 @@
 use std::fmt;
 
 use chiff::arrange::{
-    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, Tune, TuneError,
-    TuneNote, harmonize, left_hand, right_hand,
+    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure, Tune,
+    TuneError, TuneNote, harmonize, left_hand, right_hand, right_hand_in,
 };
 use chiff::{Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
@@ -38,6 +38,9 @@ pub(crate) struct FullerJson {
     beats: u8,
     #[serde(default = "division")]
     division: u8,
+    #[serde(default)]
+    figure: Option<RightFigureJson>,
+    /// Of the notes under a piano's melody without a figure.
     #[serde(default = "amount")]
     amount: f64,
     key: KeyJson,
@@ -126,6 +129,14 @@ enum FigureJson {
     OpenChords,
     Rising,
     StrongAndWeak,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum RightFigureJson {
+    SecondVoice,
+    MovingVoice,
+    Suspensions,
 }
 
 #[derive(Deserialize)]
@@ -315,8 +326,17 @@ impl FullerJson {
     /// `track` with the notes added after its events.
     pub(crate) fn play_with(self, track: Track) -> Result<Track, HandFailure> {
         let bars = bars(&self.bars, self.beats, self.division);
+        let figure = match self.figure {
+            None => RightFigure::usual(&track.instrument),
+            Some(RightFigureJson::SecondVoice) => Some(RightFigure::SecondVoice),
+            Some(RightFigureJson::MovingVoice) => Some(RightFigure::MovingVoice),
+            Some(RightFigureJson::Suspensions) => Some(RightFigure::Suspensions),
+        };
         harmony(&track, &bars, &self.key, self.chords.as_deref())
-            .and_then(|harmony| right_hand(track, &bars, self.amount, &harmony))
+            .and_then(|harmony| match figure {
+                None => right_hand(track, &bars, self.amount, &harmony),
+                Some(figure) => right_hand_in(track, &bars, figure, &harmony),
+            })
             .map_err(|error| HandFailure {
                 hand: "right_hand",
                 error,

@@ -126,6 +126,18 @@ void main() {
     );
   });
 
+  test('writes the voice a right hand names', () {
+    final hand = {...given}..remove('figure');
+    final song = melody(instrument: 'organ');
+    final usual = arrangeRightHand(song, hand);
+    expect(usual, isNotEmpty);
+    expect(arrangeRightHand(song, {...hand, 'figure': 'second_voice'}), usual);
+    expect(
+      arrangeRightHand(song, {...hand, 'figure': 'moving_voice'}),
+      isNot(usual),
+    );
+  });
+
   test('returns the ornaments chosen, to give them back', () {
     final song = melody(instrument: 'harp');
     final asked = {

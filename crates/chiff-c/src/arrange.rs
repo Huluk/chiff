@@ -428,6 +428,24 @@ mod tests {
         assert!(chords(&asked).is_subset(&chords(&plain)));
     }
 
+    /// The voice named, and without a name the instrument's.
+    #[test]
+    fn writes_the_voice_a_right_hand_names() {
+        for instrument in ["organ", "harp", "harpsichord", "piano"] {
+            let plain = melody(instrument, "");
+            let with = |figure: &str| {
+                let hand = GOOD.replacen('{', &format!(r#"{{"figure": {figure}, "#), 1);
+                written_by(chiff_arrange_right_hand, &plain, &hand)
+            };
+            let voices = ["\"second_voice\"", "\"moving_voice\"", "\"suspensions\""].map(with);
+            assert!(voices.iter().all(|voice| voice != "[]"));
+            assert_ne!(voices[0], voices[1]);
+            let usual = written_by(chiff_arrange_right_hand, &plain, GOOD);
+            assert_eq!(with("null"), usual);
+            assert_eq!(usual == voices[0], instrument != "piano", "{instrument}");
+        }
+    }
+
     #[test]
     fn refuses_hands_it_cannot_write() {
         let split = melody("piano", "").replacen("77}", r#"77}, "hand": "lower""#, 1);
@@ -443,7 +461,7 @@ mod tests {
             (
                 chiff_arrange_right_hand,
                 "right_hand: ",
-                &["flute", "harp", "organ"],
+                &["flute", "guitar"],
             ),
         ];
         for (arrange, name, others) in hands {
@@ -528,7 +546,7 @@ mod tests {
                 figure,
                 CHIFF_ERROR_BAD_JSON,
                 UNKNOWN,
-                "unknown field `figure`",
+                "unknown variant `held`",
             ),
             (
                 &song,

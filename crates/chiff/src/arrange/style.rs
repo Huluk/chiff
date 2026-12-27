@@ -60,20 +60,32 @@ impl Figure {
     }
 }
 
-/// What a right hand plays under its melody ([`right_hand_in()`](crate::arrange::right_hand_in())).
+/// The voice a right hand adds under its melody
+/// ([`right_hand_in()`](crate::arrange::right_hand_in())).
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum RightFigure {
-    /// A second voice a third or a sixth under each note.
+    /// A voice a third or a sixth under each note, as in a duet.
     SecondVoice,
-    /// Two notes of the chord, held while they stay.
-    Chords,
-    /// A second voice that runs on under the notes of the melody with a motif that
-    /// returns, as in chorale preludes.
-    InnerVoice,
-    /// A second voice held over where it can be against the next chord or note, to
-    /// resolve a step down.
+    /// One that runs on under the notes of the melody with a motif that returns, as
+    /// in the chorale preludes of Bach's Orgelbüchlein: up to four notes to a slow beat,
+    /// two to a quick one.
+    MovingVoice,
+    /// One that is held over where it can be against the next chord or note, to
+    /// resolve a step down, by the rules G. H. Stölzel gave for it. How often depends
+    /// on the chords: it needs one that changes on a beat.
     Suspensions,
+}
+
+impl RightFigure {
+    /// The figure that suits `instrument`: a second voice, but none on the piano,
+    /// for which [`right_hand()`](crate::arrange::right_hand()) is made.
+    pub fn usual(instrument: &Instrument) -> Option<RightFigure> {
+        match instrument.kind() {
+            InstrumentKind::Piano => None,
+            _ => Some(RightFigure::SecondVoice),
+        }
+    }
 }
 
 /// Which ornaments [`ornaments()`](crate::arrange::ornaments()) adds, and where.

@@ -203,10 +203,10 @@ see its entry.
   fitted in chiff to the hymns of the Open Hymnal Project, Brian J. Dumont,
   public domain, <http://openhymnal.org/>, as copied at
   <https://github.com/mzealey/openhymnal>.
-- Inner voice of the right hand (`crates/chiff/src/arrange/inner_voice.rs`): motifs, distances
-  and moves counted from the altos of ten preludes of J. S. Bach's Orgelbüchlein (BWV 599, 601,
-  602, 604, 605, 606, 609, 610, 636 and 643) as typeset by Urs Metzger and Pierre Pouillon for the
-  Mutopia Project, public domain, <https://www.mutopiaproject.org>.
+- Moving voice of the right hand (`crates/chiff/src/arrange/right_tables.rs`): its motifs, distances
+  and moves are counted in chiff (`tuning/right-hand`) in the altos of ten preludes of J. S. Bach's
+  Orgelbüchlein (BWV 599, 601, 602, 604, 605, 606, 609, 610, 636 and 643) as typeset by Urs Metzger
+  and Pierre Pouillon for the Mutopia Project, public domain, <https://www.mutopiaproject.org>.
 - Moving bass (`crates/chiff/src/arrange/bass.rs`): how a left hand moves on the harpsichord, fitted
   in chiff to pieces by C. P. E. and J. S. Bach, Froberger, Handel, Haydn,
   Rameau and D. Scarlatti as typeset by the volunteers of the Mutopia Project,

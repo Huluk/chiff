@@ -378,6 +378,8 @@ rubato     = {"strength": number, "slow_ending"?: bool = true,
               "melody_lead"?: micros | null = null}
 right_hand = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "key": {"tonic": pitch_class, "mode": mode},
+              "figure"?: "second_voice" | "moving_voice" | "suspensions"
+                         | null = null,
               "amount"?: number = 0.5,
               "chords"?: [[micros, chord], ...] | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
@@ -443,10 +445,13 @@ One key is taken for the whole track: where a song changes key, pass the part in
 each key as a track of its own, with its bars.
 `"alone": true` leaves the melody out, for a left hand on a track of its own,
 as with other stops of an organ; without a chord that track is silent.
-`"right_hand": {"improvised": ...}` plans a piano's melody fuller, with the notes
-`right_hand` of `chiff::arrange` adds under it for the hand that plays it
-([right hand](planner.md#right-hand)): `amount` says how many, from 0, none, to
-1; the other fields are those of `left_hand`. They are added before a left hand
+`"right_hand": {"improvised": ...}` plans the melody fuller, with the notes
+`chiff::arrange` adds under it for the hand that plays it
+([right hand](planner.md#right-hand)): with a `figure` the voice
+`right_hand_in` adds, on the instruments that have a left hand. Without one, or
+with `null`, the harpsichord, the organ and the harp have `"second_voice"` and the
+piano the notes of `right_hand`: only there `amount` counts and says how many, from
+0, none, to 1. The other fields are those of `left_hand`. They are added before a left hand
 is made up, which stays below them, and after hands are split; `alone` leaves
 them out with the melody. Give both hands the same `key` and `chords`; without
 `chords` both find the same, as both look at the melody alone.
@@ -618,7 +623,7 @@ change them, or to play them as a part of their own.
   nothing here, as the melody is never among the notes.
 - `int chiff_arrange_right_hand(const char *json, const char *right_hand,
   char **out, ChiffErrorPlace *place)`: writes the notes that make the melody
-  fuller, for the hand that plays it, on the piano. `right_hand` is the JSON
+  fuller, for the hand that plays it. `right_hand` is the JSON
   `right_hand` of a track.
 - `int chiff_arrange_ornaments(const char *json, char **out,
   ChiffErrorPlace *place)`: puts [the ornaments](#ornaments-chosen) the track is

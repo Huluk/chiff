@@ -166,12 +166,19 @@ test("writes a left hand that can be added to the track", () => {
   new Timeline(RATE).addTrack(new Session({ sample_rate: RATE }), both);
 });
 
-test("writes notes for the right hand of a piano", () => {
+test("writes notes for the right hand", () => {
   const piano = { ...melody, instrument: { piano: {} } };
   const key = { tonic: 0, mode: "major" };
   const hand = { bars: [0, 2000000], beats: 4, key, amount: 1 };
   assert.ok(arrangeRightHand(piano, hand).length > 0);
-  assert.throws(() => arrangeRightHand(melody, hand), /right_hand: /);
+  const organ = { ...melody, instrument: { organ: {} } };
+  const usual = arrangeRightHand(organ, hand);
+  assert.ok(usual.length > 0);
+  const voice = (figure) => arrangeRightHand(organ, { ...hand, figure });
+  assert.deepEqual(voice("second_voice"), usual);
+  assert.notDeepEqual(voice("moving_voice"), usual);
+  const flute = { ...melody, instrument: { flute: {} } };
+  assert.throws(() => arrangeRightHand(flute, hand), /right_hand: /);
 });
 
 test("returns the ornaments of a track, to give them back", () => {

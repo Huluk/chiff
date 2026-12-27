@@ -596,6 +596,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-right-hand"
+version = "0.2.0"
+dependencies = [
+ "chiff-midi",
+ "chiff-tune",
+]
+
+[[package]]
 name = "tune-upright"
 version = "0.2.0"
 dependencies = [

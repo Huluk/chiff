@@ -332,13 +332,13 @@ ticks is no error: the first then counts as 4/4, a change as none.
 
 ## Errors of a hand
 
-`left_hand`, `right_hand`, `harmonize` and `guess_key` of `chiff::arrange` ([left
+`left_hand`, `right_hand`, `right_hand_in`, `harmonize` and `guess_key` of `chiff::arrange` ([left
 hand](planner.md#left-hand)) return its `HandError`. In the C interface all are
 `CHIFF_ERROR_INVALID_HAND` (36), with a message that says which hand and why,
 also for a track that asks for one. `at` is a place among the track's events.
 
-- `Instrument`: a left hand on another instrument than the piano, the
-  harpsichord, the organ and the harp, a right one on another than the piano.
+- `Instrument`: a hand on another instrument than the piano, the harpsichord,
+  the organ and the harp; `right_hand` on another than the piano.
   The chords and the key are found for any.
 - `Style`: neither a melody nor a harmony; for a right hand also a harmony
   without a lead.

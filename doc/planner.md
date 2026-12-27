@@ -579,7 +579,8 @@ three notes as the hymn in 50 of 100 chords, of 16 ways on average; taking the
 nearest notes over the root would in 13. As many chords as in the hymns, 7 of
 10, are over their roots, the first and the last nearly always. On the organ a
 tenor or an alto that stays is held on, up to a minute. The voices sound alike,
-each 8 dB under the melody.
+each 8 dB under the melody, but not under an organ's
+[moving voice](#a-voice-in-the-right-hand).
 
 **Moving bass.** `MovingBass` is one line, as the left hand plays in 83 to 99 of
 100 places in nine harpsichord pieces looked at: a note a beat, two on the last
@@ -716,7 +717,12 @@ mostly a key with nearly the same notes.
 
 ### Right hand
 
-`right_hand(track, &bars, amount, &harmony)` of `chiff::arrange`
+Two functions of `chiff::arrange` add notes under the melody, in the hand that
+plays it. `right_hand` makes a piano's tune fuller here and there, and
+`right_hand_in` [adds a voice](#a-voice-in-the-right-hand) of its own, on the
+piano, the harpsichord, the organ and the harp.
+
+`right_hand(track, &bars, amount, &harmony)`
 makes the tune itself fuller, on the piano: under many notes of the melody it
 adds one or two that the same hand strikes with it. It comes before the left
 hand:
@@ -753,8 +759,50 @@ hand, as the likeliest numbers of all otherwise hardly ever change.
 Other instruments, and a track that already has a lower hand, are refused
 ([`HandError`](errors.md#errors-of-a-hand)).
 
-Through C, Dart and JavaScript a track asks for it with
-[`"right_hand"`](c-interface.md#sessions-and-tracks); C and Dart also return the
+#### A voice in the right hand
+
+`right_hand_in(track, &bars, figure, &harmony)` adds one voice under the melody, as
+`RightFigure` says:
+
+- `SecondVoice`: a third or a sixth under each note, as in a duet; what
+  `RightFigure::usual` gives for the harpsichord, the organ and the harp. The piano
+  has none: there it is `right_hand`.
+- `MovingVoice`: runs on under the notes of the melody with a motif that returns, as
+  the altos in the chorale preludes of Bach's Orgelbüchlein: up to four notes to a
+  slow beat, two to a quick one, and it rests on the last note.
+- `Suspensions`: a second voice that is held over into the next chord or note where
+  that makes it a dissonance, and goes a step down to a consonance while the melody
+  waits. It keeps to the rules in G. H. Stölzel's Kurzer und gründlicher Unterricht
+  (about 1719 to 1749; Derek Remeš, Music Theory Online 26.3, 2020): against the
+  bass the ninth goes to the octave and the fourth to the third, under the tune the
+  second to the third, on the beat, with a consonance before; but the seventh of a
+  dominant may be held over, too. How many there are depends on the chords and the
+  tune: often one in four to eight beats, in some lines none.
+
+```rust
+let harmony = harmonize(&track, &bars, key)?;
+let track = right_hand_in(track, &bars, RightFigure::MovingVoice, &harmony)?;
+let track = left_hand(track, &bars, Figure::Hymn, &harmony)?;
+```
+
+None goes below G3, and the best line is searched for the whole tune. The hymn of
+the left hand stays clear of a note that is held over: the bass has the root, and
+the tenor and the alto leave out the note it goes to.
+
+The voice is 4 dB softer than the melody. On the organ a moving voice is as loud, and
+a hymn under it, too, its bass 3.5 dB louder, so that all voices sing alike as on one
+manual; play both hands with the same stops for it. Under anything else the hymn is
+8 dB softer.
+
+The motifs, distances and moves of the moving voice are counted in ten of those
+preludes (public domain; see [credits](../CREDITS.md)) by
+[their recipe](../tuning/right-hand/README.md); the rest is set by hand, in the same
+place.
+
+Ornaments go on the melody, not on the voice: improvise them after both hands.
+
+Through C, Dart and JavaScript a track asks for either with
+[`"right_hand"`](c-interface.md#sessions-and-tracks), the voice by its `figure`; C and Dart also return the
 notes alone ([the arrangement](c-interface.md#the-arrangement)).
 
 ### The piano's pedal
@@ -815,7 +863,8 @@ Each event's `gain_db` changes by the sum of these times the strength, here
 for the piano:
 
 - **Phrases.** The melody line (in a harmony the given line, else the
-  highest note of the upper hand) is cut at rests of 250 ms or more. A
+  highest note of the upper hand, without a note that lies under higher ones for as
+  long as it lasts) is cut at rests of 250 ms or more. A
   part that lasts over 9 s is cut again where time, pitch and rests change
   most (Cambouropoulos 2001), rather near its middle, never into fewer than
   4 notes; each phrase in the same way into parts of 4.5 s or less. A phrase
