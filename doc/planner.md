@@ -765,7 +765,7 @@ Other instruments, and a track that already has a lower hand, are refused
 `RightFigure` says:
 
 - `SecondVoice`: a third or a sixth under each note, as in a duet; what
-  `RightFigure::usual` gives for the harpsichord, the organ and the harp. The piano
+  `RightFigure::usual` gives for the organ and the harp. The piano
   has none: there it is `right_hand`.
 - `MovingVoice`: runs on under the notes of the melody with a motif that returns, as
   the altos in the chorale preludes of Bach's Orgelbüchlein: up to four notes to a
@@ -778,6 +778,16 @@ Other instruments, and a track that already has a lower hand, are refused
   second to the third, on the beat, with a consonance before; but the seventh of a
   dominant may be held over, too. How many there are depends on the chords and the
   tune: often one in four to eight beats, in some lines none.
+- `LuteStyle`: usual on the harpsichord, whose strings die away. Where the melody
+  holds, notes of the chord are struck after it one at a time, a sixteenth or an
+  eighth apart, three to twelve semitones under it, and held down, two at most,
+  while the chord lasts; the last chord is broken once and rings. F. Couperin ends
+  L'Art de toucher le clavecin (1716) by preferring "broken chords well under the
+  hand, things in Lute style and syncopations" to long-sustained notes, and
+  Frescobaldi (1615) has chords broken so that the instrument is not left empty
+  (both after A. Dolmetsch, The Interpretation of the Music of the XVII and XVIII
+  Centuries, 1915); C. P. E. Bach's Versuch, too, has slow notes filled out for that
+  reason.
 
 ```rust
 let harmony = harmonize(&track, &bars, key)?;
@@ -789,7 +799,8 @@ None goes below G3, and the best line is searched for the whole tune. The hymn o
 the left hand stays clear of a note that is held over: the bass has the root, and
 the tenor and the alto leave out the note it goes to.
 
-The voice is 4 dB softer than the melody. On the organ a moving voice is as loud, and
+The voice is 4 dB softer than the melody, but as loud on the harpsichord, where one
+hand on one manual has no softer touch. On the organ a moving voice is as loud, and
 a hymn under it, too, its bass 3.5 dB louder, so that all voices sing alike as on one
 manual; play both hands with the same stops for it. Under anything else the hymn is
 8 dB softer.

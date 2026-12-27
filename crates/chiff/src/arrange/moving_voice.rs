@@ -8,7 +8,7 @@
 
 use crate::arrange::hands::{Span, Strike};
 use crate::arrange::harmony::{Key, Quality};
-use crate::arrange::right_figures::{LOW, LOWEST, foreign, has};
+use crate::arrange::right_figures::{LOW, LOWEST, NEAR, foreign, has};
 use crate::arrange::right_hand::likeliest;
 use crate::arrange::right_tables::moving_voice as cost;
 
@@ -20,23 +20,40 @@ const SLOW_BEAT: i64 = 700_000;
 const WAYS: usize = 48;
 
 /// A part of a beat.
-struct Part {
-    start: i64,
-    end: i64,
+pub(super) struct Part {
+    pub(super) start: i64,
+    pub(super) end: i64,
     /// The lowest key of the tune in it.
-    over: u8,
+    pub(super) over: u8,
     on_beat: bool,
+    /// Whether the tune strikes a note at its start.
+    pub(super) struck: bool,
     /// Whether the tune strikes a note in it but on a beat.
-    sung: bool,
+    pub(super) sung: bool,
 }
 
 /// Up to four parts that a motif takes.
-struct Group {
-    parts: Vec<Part>,
-    chord: (u8, Quality),
+pub(super) struct Group {
+    pub(super) parts: Vec<Part>,
+    pub(super) chord: (u8, Quality),
     follows: bool,
     /// Under the last note of the tune the voice comes to rest.
     last: bool,
+}
+
+impl Part {
+    /// Whether the tune strikes a note anywhere in it.
+    pub(super) fn is_struck(&self) -> bool {
+        self.struck || self.sung
+    }
+}
+
+impl Group {
+    /// How long it lasts.
+    pub(super) fn lasts(&self) -> i64 {
+        let ends = self.parts.first().zip(self.parts.last());
+        ends.map_or(0, |(first, last)| last.end - first.start)
+    }
 }
 
 /// A way to play a group: the key struck in each part, if any.
@@ -118,7 +135,12 @@ pub(super) fn play(
     notes
 }
 
-fn groups(struck: &[Strike], spans: &[Span], chords: &[(u8, Quality)], division: u8) -> Vec<Group> {
+pub(super) fn groups(
+    struck: &[Strike],
+    spans: &[Span],
+    chords: &[(u8, Quality)],
+    division: u8,
+) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
     let last = struck.iter().map(|n| n.start.0).max().unwrap_or_default();
     for (span, &chord) in spans.iter().zip(chords) {
@@ -141,7 +163,7 @@ fn groups(struck: &[Strike], spans: &[Span], chords: &[(u8, Quality)], division:
                 parts: Vec::new(),
                 chord,
                 follows: false,
-                last: at(to) > last,
+                last: at(to) > last + near,
             };
             for part in from..to {
                 let (start, end) = (at(part), at(part + 1));
@@ -154,18 +176,20 @@ fn groups(struck: &[Strike], spans: &[Span], chords: &[(u8, Quality)], division:
                 let (Some(over), true, Some(until)) = (over, begun, until) else {
                     break;
                 };
+                let ends = until < end - NEAR;
                 let on_beat = part % of_beat == 0;
                 group.parts.push(Part {
                     start,
-                    end: if until < end { until } else { end },
+                    end: if ends { until } else { end },
                     over,
                     on_beat,
+                    struck: struck.iter().any(|n| (n.start.0 - start).abs() <= near),
                     sung: !on_beat
                         && struck
                             .iter()
                             .any(|n| (start - near..end - near).contains(&n.start.0)),
                 });
-                if until < end {
+                if ends {
                     break;
                 }
             }

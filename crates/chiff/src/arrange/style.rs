@@ -75,6 +75,9 @@ pub enum RightFigure {
     /// resolve a step down, by the rules G. H. Stölzel gave for it. How often depends
     /// on the chords: it needs one that changes on a beat.
     Suspensions,
+    /// Notes of the chord struck one after another where the melody holds, and left to
+    /// ring, as F. Couperin recommends for the harpsichord: its strings die away.
+    LuteStyle,
 }
 
 impl RightFigure {
@@ -83,6 +86,7 @@ impl RightFigure {
     pub fn usual(instrument: &Instrument) -> Option<RightFigure> {
         match instrument.kind() {
             InstrumentKind::Piano => None,
+            InstrumentKind::Harpsichord => Some(RightFigure::LuteStyle),
             _ => Some(RightFigure::SecondVoice),
         }
     }

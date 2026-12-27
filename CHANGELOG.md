@@ -87,7 +87,8 @@ noise, and another person for the voice.
   chords and the first bar line of a tune read from a score.
 - `right_hand_in` adds a voice of its own under the melody, on the piano, the
   harpsichord, the organ and the harp: `RightFigure::SecondVoice` in thirds and
-  sixths, `MovingVoice` that runs on as in Bach's Orgelbüchlein, or `Suspensions`.
+  sixths, `MovingVoice` that runs on as in Bach's Orgelbüchlein, `Suspensions`, or
+  `LuteStyle`, chords broken and left to ring, usual on the harpsichord.
 - Nine left hands to choose from, `Figure`, and a usual one for each instrument.
   For harps there are `OpenChords`, wide chords let ring with a figure that rises
   where a phrase ends, usual on the concert harp; `StrongAndWeak`, a bass and a

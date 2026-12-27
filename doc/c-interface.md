@@ -379,7 +379,7 @@ rubato     = {"strength": number, "slow_ending"?: bool = true,
 right_hand = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "key": {"tonic": pitch_class, "mode": mode},
               "figure"?: "second_voice" | "moving_voice" | "suspensions"
-                         | null = null,
+                         | "lute_style" | null = null,
               "amount"?: number = 0.5,
               "chords"?: [[micros, chord], ...] | null = null}
 left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
@@ -449,8 +449,8 @@ as with other stops of an organ; without a chord that track is silent.
 `chiff::arrange` adds under it for the hand that plays it
 ([right hand](planner.md#right-hand)): with a `figure` the voice
 `right_hand_in` adds, on the instruments that have a left hand. Without one, or
-with `null`, the harpsichord, the organ and the harp have `"second_voice"` and the
-piano the notes of `right_hand`: only there `amount` counts and says how many, from
+with `null`, the harpsichord has `"lute_style"`, the organ and the harp have
+`"second_voice"` and the piano the notes of `right_hand`: only there `amount` counts and says how many, from
 0, none, to 1. The other fields are those of `left_hand`. They are added before a left hand
 is made up, which stays below them, and after hands are split; `alone` leaves
 them out with the melody. Give both hands the same `key` and `chords`; without

@@ -67,6 +67,7 @@ mod guess_key;
 mod hands;
 mod harmonize;
 mod left_hand;
+mod lute_style;
 mod metre;
 mod moving_voice;
 mod open_chords;
@@ -159,11 +160,13 @@ pub fn right_hand(
 /// that plays it, for the instruments of [`left_hand()`]: to call before that, which
 /// stays below the voice and leaves it the notes it comes to.
 ///
-/// [`RightFigure::SecondVoice`] is recommended for an organ; a piano has
+/// [`RightFigure::usual`] says which suits an instrument; a piano has
 /// [`right_hand()`] besides. The notes are added after the events of the track, one
-/// at a time, none below G3 and none nearer the melody than a tone but in a
-/// suspension. They are 4 dB softer than the melody, but [`RightFigure::MovingVoice`]
-/// is as loud as it on an organ, and a [`Figure::Hymn`] written under it is too.
+/// at a time, but [`RightFigure::LuteStyle`] holds two, none below G3 and none nearer
+/// the melody than a tone but in a suspension. They are 4 dB softer than the melody,
+/// but as loud on a harpsichord, where one hand cannot play softer, and
+/// [`RightFigure::MovingVoice`] is on an organ, and a [`Figure::Hymn`] written under
+/// it is too.
 ///
 /// The harmony, the style and what is refused are as for [`right_hand()`], but for
 /// the instrument.

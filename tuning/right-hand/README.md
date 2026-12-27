@@ -7,7 +7,9 @@ numbers in `crates/chiff/src/arrange/right_tables.rs`.
 Level: **the motifs, the distances and the moves of the moving voice are counted; all
 else is set by hand**, by ear or by judgement, in [`inputs.toml`](inputs.toml) with
 who, when and why. The rules of the suspensions are G. H. Stölzel's and stand in
-`crates/chiff/src/arrange/suspensions.rs`; here only how much each pays.
+`crates/chiff/src/arrange/suspensions.rs`; here only how much each pays. The lute
+style follows F. Couperin's and others' advice for the harpsichord, in
+`crates/chiff/src/arrange/lute_style.rs`; all its numbers are by judgement.
 
 ## Data
 

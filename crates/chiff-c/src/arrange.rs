@@ -437,12 +437,27 @@ mod tests {
                 let hand = GOOD.replacen('{', &format!(r#"{{"figure": {figure}, "#), 1);
                 written_by(chiff_arrange_right_hand, &plain, &hand)
             };
-            let voices = ["\"second_voice\"", "\"moving_voice\"", "\"suspensions\""].map(with);
+            let voices = [
+                "\"second_voice\"",
+                "\"moving_voice\"",
+                "\"suspensions\"",
+                "\"lute_style\"",
+            ]
+            .map(with);
             assert!(voices.iter().all(|voice| voice != "[]"));
             assert_ne!(voices[0], voices[1]);
             let usual = written_by(chiff_arrange_right_hand, &plain, GOOD);
             assert_eq!(with("null"), usual);
-            assert_eq!(usual == voices[0], instrument != "piano", "{instrument}");
+            let at = match instrument {
+                "piano" => None,
+                "harpsichord" => Some(3),
+                _ => Some(0),
+            };
+            assert_eq!(
+                voices.iter().position(|voice| *voice == usual),
+                at,
+                "{instrument}"
+            );
         }
     }
 

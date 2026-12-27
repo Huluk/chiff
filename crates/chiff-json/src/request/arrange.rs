@@ -137,6 +137,7 @@ enum RightFigureJson {
     SecondVoice,
     MovingVoice,
     Suspensions,
+    LuteStyle,
 }
 
 #[derive(Deserialize)]
@@ -331,6 +332,7 @@ impl FullerJson {
             Some(RightFigureJson::SecondVoice) => Some(RightFigure::SecondVoice),
             Some(RightFigureJson::MovingVoice) => Some(RightFigure::MovingVoice),
             Some(RightFigureJson::Suspensions) => Some(RightFigure::Suspensions),
+            Some(RightFigureJson::LuteStyle) => Some(RightFigure::LuteStyle),
         };
         harmony(&track, &bars, &self.key, self.chords.as_deref())
             .and_then(|harmony| match figure {
