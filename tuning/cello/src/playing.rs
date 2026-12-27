@@ -2,6 +2,7 @@
 //! itself, what sounds between them, and how the bow turns; on a recorded part
 //! and on the same notes played by chiff.
 
+use crate::scales::Bowed;
 use crate::track::{STEP, band, deviation, pitch, strength, turns};
 use chiff::{Cello, Instrument, Micros, Renderer, Run, Sound, Step};
 use chiff_tune::measure::audio::Audio;
@@ -27,6 +28,12 @@ const HOP: f64 = 0.01;
 /// The shortest note measured, and the shortest measured by band, in s.
 const SHORTEST: f64 = 0.45;
 const HELD: f64 = 0.8;
+
+/// The shortest note whose harmonics are measured, in s.
+const LEVELLED: f64 = 0.3;
+
+/// The keys of the open strings, the lowest first.
+const OPEN: [f64; 4] = [36.0, 43.0, 50.0, 57.0];
 
 /// A note of a score: when it starts, its pitch in Hz and its length, in s.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -179,6 +186,36 @@ fn partials(note: &Audio, hz: f64) -> Option<Partials> {
         between,
         from: size as f64 / rate / 2.0,
     })
+}
+
+/// How strong the harmonics are of each of `notes` in `audio` that lasts long
+/// enough, less what sounds between them.
+pub fn levels(audio: &Audio, notes: &[Scored]) -> Vec<Bowed> {
+    let rate = f64::from(audio.rate);
+    let at = |s: f64| ((s * rate) as usize).min(audio.samples.len());
+    let long = notes.iter().filter(|note| note.length >= LEVELLED);
+    let bowed = long.filter_map(|note| {
+        let held = at(note.start + 0.1)..at(note.start + note.length - 0.05);
+        let part = Audio {
+            samples: audio.samples[held].to_vec(),
+            rate: audio.rate,
+        };
+        let heard = partials(&part, note.hz)?;
+        let mean = |of: &[f64]| of.iter().sum::<f64>() / of.len().max(1) as f64;
+        let levels = heard.own.iter().zip(&heard.between);
+        let levels = levels.map(|(own, between)| db((mean(own) - mean(between)).max(1e-15)));
+        let key = 69.0 + 12.0 * (note.hz / 440.0).log2();
+        Some(Bowed {
+            loud: false,
+            string: OPEN
+                .iter()
+                .rposition(|&open| key >= open - 0.5)
+                .unwrap_or(0),
+            hz: note.hz,
+            levels: levels.collect(),
+        })
+    });
+    bowed.collect()
 }
 
 /// How sharp the pulse in each period of `note` is between `low` and `high` Hz:

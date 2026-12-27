@@ -2,8 +2,7 @@
 
 use super::bow::*;
 use super::recorded;
-use super::strings::{DARKER, VOICES};
-use super::wood::{GRAIN, GRAIN_LEVEL, GRAIN_QUALITY, GRAINS};
+use super::strings::VOICES;
 use super::{RELEASE, SLUR_LIMIT, TURN, attack_at};
 
 /// The resonances of the wood as measured: of each its Hz, its quality, and
@@ -27,16 +26,11 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
     let ms = |us: i64| vec![us as f64 / 1000.0];
     let attack = |key: f64| attack_at(440.0 * ((key - 69.0) / 12.0).exp2()).0;
     vec![
-        ("darker", pairs(&DARKER)),
         ("rings", VOICES.iter().map(|v| v.rings).collect()),
         ("hiss", VOICES.iter().map(|v| v.hiss).collect()),
         ("hiss_share", vec![HISS]),
         ("catch", pair(CATCH)),
         ("catches", vec![CATCHES]),
-        ("grain_hz", pair(GRAIN)),
-        ("grains", vec![GRAINS]),
-        ("grain_quality", vec![GRAIN_QUALITY]),
-        ("grain_level", vec![GRAIN_LEVEL]),
         ("vibrato_cents", pair(VIBRATO)),
         ("vibrato_hz", vec![VIBRATO_RATE]),
         ("vibrato_own", pair(VIBRATO_OWN)),
@@ -47,6 +41,8 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("flat", vec![FLAT]),
         ("uneven", three(UNEVEN)),
         ("swell", pair(SWELL)),
+        ("bites", pair(BITES)),
+        ("fullest", pair(FULLEST)),
         ("falls", vec![FALLS]),
         ("eased", pair(EASED)),
         ("own_level", vec![OWN_LEVEL]),

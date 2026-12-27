@@ -1,33 +1,8 @@
 //! The cello's wood: the resonances its strings sound through.
 
-use super::recorded::{MODES, Mode};
-use crate::random::Random;
+use super::recorded::MODES;
 use crate::synth::filters::{Angle, Biquad, response_on};
 use core::f64::consts::PI;
-
-/// The finer grain of the wood, too close to be told apart in the recordings:
-/// from what Hz to what, how many resonances an octave, their quality, and how
-/// strong each is against the measured ones there.
-pub(super) const GRAIN: (f64, f64) = (600.0, 9_600.0);
-pub(super) const GRAINS: f64 = 36.0;
-pub(super) const GRAIN_QUALITY: f64 = 45.0;
-pub(super) const GRAIN_LEVEL: f64 = 0.95;
-
-/// The resonances of the grain, drawn once, the same for every cello: one in
-/// each 36th of an octave, its phase any.
-fn grain(measured: &Wood) -> Vec<Mode> {
-    let mut drawn = Random::new(-50);
-    let count = (GRAINS * (GRAIN.1 / GRAIN.0).log2()).round() as usize;
-    (0..count)
-        .map(|i| {
-            let hz = GRAIN.0 * ((i as f64 + drawn.next_double()) / GRAINS).exp2();
-            let level = GRAIN_LEVEL * (0.6 + 0.8 * drawn.next_double());
-            let (sin, cos) = (2.0 * PI * drawn.next_double()).sin_cos();
-            let level = level * measured.gain_at(hz);
-            (hz, GRAIN_QUALITY, level * cos, level * sin)
-        })
-        .collect()
-}
 
 /// The wood at a sample rate: its resonances side by side, by sampling how
 /// each rings after a tap.
@@ -41,20 +16,9 @@ pub(super) struct Wood {
 
 impl Wood {
     pub(super) fn new(rate: u32) -> Wood {
-        let measured = Wood::of(rate, MODES);
-        let mut modes = MODES.to_vec();
-        modes.extend(
-            grain(&measured)
-                .iter()
-                .filter(|m| m.0 < 0.42 * f64::from(rate)),
-        );
-        Wood::of(rate, &modes)
-    }
-
-    fn of(rate: u32, modes: &[Mode]) -> Wood {
         let time = 1.0 / f64::from(rate);
         let mut direct = 0.0;
-        let modes = modes
+        let modes = MODES
             .iter()
             .filter(|mode| mode.0 < 0.45 * f64::from(rate))
             .map(|&(hz, q, along, across)| {

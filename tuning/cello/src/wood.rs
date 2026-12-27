@@ -29,6 +29,11 @@ pub const BRIGHT: [f64; 4] = [1000.0, 2000.0, 4000.0, 8000.0];
 const SMOOTH: f64 = 1.0;
 const NEAR_NONE: f64 = 0.5;
 
+/// How firmly the curve of [`another`] cello is held smooth, whose notes are
+/// fewer and swing, and how high they reach, in Hz; above, the room is as loud.
+const SMOOTHER: f64 = 5.0;
+const REACHED: f64 = 7000.0;
+
 /// Between these the resonances follow the curve, in Hz.
 const FOLLOWED: (f64, f64) = (80.0, 11_000.0);
 
@@ -70,6 +75,50 @@ fn line(points: &[(f64, f64)], at: f64) -> f64 {
     }
 }
 
+/// A level, as shares of what is looked for.
+type Row = (Vec<(usize, f64)>, f64);
+
+/// The Hz of a point of the curve.
+fn point(k: usize) -> f64 {
+    LOWEST * (k as f64 / POINTS).exp2()
+}
+
+/// Holds the curve of the first `points` smooth, `firm`ly.
+fn hold_smooth(held: &mut [Vec<f64>], points: usize, firm: f64) {
+    for k in 1..points - 1 {
+        let firm = if point(k) < 90.0 { 4.0 * firm } else { firm };
+        let bend = [(k - 1, firm), (k, -2.0 * firm), (k + 1, firm)];
+        for (a, x) in bend {
+            bend.iter().for_each(|(b, y)| held[a][*b] += x * y);
+        }
+    }
+}
+
+/// What comes nearest to `rows`, held as `held` says, outliers counting less;
+/// and how far each lies from it.
+fn nearest(rows: &[Row], held: &[Vec<f64>]) -> Option<(Vec<f64>, Vec<f64>)> {
+    let mut weights = vec![1.0; rows.len()];
+    let (mut found, mut off) = (Vec::new(), Vec::new());
+    for _ in 0..8 {
+        let (mut normal, mut right) = (held.to_vec(), vec![0.0; held.len()]);
+        for ((row, level), weight) in rows.iter().zip(&weights) {
+            for &(a, x) in row {
+                right[a] += weight * x * level;
+                row.iter()
+                    .for_each(|(b, y)| normal[a][*b] += weight * x * y);
+            }
+        }
+        found = solve(normal, right)?;
+        let missed = |(row, level): &Row| {
+            level - row.iter().map(|&(k, share)| share * found[k]).sum::<f64>()
+        };
+        off = rows.iter().map(missed).collect();
+        let weight = |off: &f64| 1.0 / (off.abs() / 3.0).max(1.0);
+        weights = off.iter().map(weight).collect();
+    }
+    Some((found, off))
+}
+
 /// The curve of the wood and the strings that together come nearest to
 /// `notes`, each note as loud as it may be, outliers counting less.
 pub fn curve(notes: &[&Bowed]) -> Option<Curve> {
@@ -78,7 +127,7 @@ pub fn curve(notes: &[&Bowed]) -> Option<Curve> {
     let bright = points + groups * HARMONICS;
     let loudness = bright + groups * BRIGHT.len();
     let count = loudness + notes.len();
-    let mut rows: Vec<(Vec<(usize, f64)>, f64)> = Vec::new();
+    let mut rows: Vec<Row> = Vec::new();
     for (i, note) in notes.iter().enumerate() {
         let group = note.string + if note.loud { STRINGS.len() } else { 0 };
         let most = note.levels.iter().copied().fold(f64::MIN, f64::max);
@@ -107,7 +156,6 @@ pub fn curve(notes: &[&Bowed]) -> Option<Curve> {
             rows.push((row, level + db(n as f64)));
         }
     }
-    let hz = |k: usize| LOWEST * (k as f64 / POINTS).exp2();
     let mut held = vec![vec![0.0; count]; count];
     for (k, row) in held.iter_mut().enumerate() {
         // Only the loudness of the whole is free: near none, too.
@@ -117,33 +165,9 @@ pub fn curve(notes: &[&Bowed]) -> Option<Curve> {
             1e-6
         };
     }
-    for k in 1..points - 1 {
-        let firm = if hz(k) < 90.0 { 4.0 * SMOOTH } else { SMOOTH };
-        let bend = [(k - 1, firm), (k, -2.0 * firm), (k + 1, firm)];
-        for (a, x) in bend {
-            bend.iter().for_each(|(b, y)| held[a][*b] += x * y);
-        }
-    }
-    let mut weights = vec![1.0; rows.len()];
-    let (mut found, mut off) = (Vec::new(), Vec::new());
-    for _ in 0..8 {
-        let (mut normal, mut right) = (held.clone(), vec![0.0; count]);
-        for ((row, level), weight) in rows.iter().zip(&weights) {
-            for &(a, x) in row {
-                right[a] += weight * x * level;
-                row.iter()
-                    .for_each(|(b, y)| normal[a][*b] += weight * x * y);
-            }
-        }
-        found = solve(normal, right)?;
-        let missed = |(row, level): &(Vec<(usize, f64)>, f64)| {
-            level - row.iter().map(|&(k, share)| share * found[k]).sum::<f64>()
-        };
-        off = rows.iter().map(missed).collect();
-        let weight = |off: &f64| 1.0 / (off.abs() / 3.0).max(1.0);
-        weights = off.iter().map(weight).collect();
-    }
-    let heard = (0..points).filter(|&k| (100.0..3000.0).contains(&hz(k)));
+    hold_smooth(&mut held, points, SMOOTH);
+    let (found, off) = nearest(&rows, &held)?;
+    let heard = (0..points).filter(|&k| (100.0..3000.0).contains(&point(k)));
     let heard: Vec<f64> = heard.map(|k| found[k]).collect();
     let mean = heard.iter().sum::<f64>() / heard.len() as f64;
     let string = |s: usize| {
@@ -152,10 +176,61 @@ pub fn curve(notes: &[&Bowed]) -> Option<Curve> {
         (std::array::from_fn(own), std::array::from_fn(bright))
     };
     Some(Curve {
-        points: (0..points).map(|k| (hz(k), found[k] - mean)).collect(),
+        points: (0..points).map(|k| (point(k), found[k] - mean)).collect(),
         strings: (0..STRINGS.len()).map(string).collect(),
         off: (off.iter().map(|x| x * x).sum::<f64>() / off.len() as f64).sqrt(),
     })
+}
+
+/// The wood of another cello, of whose `notes` none was played for it, as far as
+/// these reach, and beyond as `scales`; its strings are taken to be those of
+/// `scales`. And how far the harmonics lie from both, as an RMS in dB.
+pub fn another(notes: &[&Bowed], scales: &Curve) -> Option<(Vec<(f64, f64)>, f64)> {
+    let points = scales.points.len();
+    let mut rows: Vec<Row> = Vec::new();
+    for (i, note) in notes.iter().enumerate() {
+        let most = note.levels.iter().copied().fold(f64::MIN, f64::max);
+        let (harmonics, bright) = &scales.strings[note.string];
+        for (n, &level) in (1..).zip(&note.levels) {
+            let hz = n as f64 * note.hz;
+            if hz > REACHED || level < most - WEAKEST {
+                continue;
+            }
+            let at = (hz / LOWEST).log2() * POINTS;
+            let (k, share) = (at as usize, at.fract());
+            let octave = (hz / 500.0).log2().clamp(0.0, 4.0);
+            let up = (octave as usize).min(3);
+            let from = if up == 0 { 0.0 } else { bright[up - 1] };
+            let string = harmonics.get(n - 1).copied().unwrap_or(0.0)
+                + from
+                + (bright[up] - from) * (octave - up as f64);
+            rows.push((
+                vec![(k, 1.0 - share), (k + 1, share), (points + i, 1.0)],
+                level + db(n as f64) - string,
+            ));
+        }
+    }
+    let count = points + notes.len();
+    let mut held = vec![vec![0.0; count]; count];
+    held.iter_mut()
+        .enumerate()
+        .for_each(|(k, row)| row[k] = 1e-6);
+    hold_smooth(&mut held, points, SMOOTHER);
+    let (found, off) = nearest(&rows, &held)?;
+    let heard = (0..points).filter(|&k| (100.0..3000.0).contains(&point(k)));
+    let heard: Vec<f64> = heard.map(|k| found[k]).collect();
+    let mean = heard.iter().sum::<f64>() / heard.len() as f64;
+    let last = (0..points).rfind(|&k| point(k) < REACHED)?;
+    let curve = scales.points.iter().enumerate().map(|(k, &(hz, level))| {
+        let beyond = if k > last {
+            level - scales.points[last].1
+        } else {
+            0.0
+        };
+        (hz, found[k.min(last)] - mean + beyond)
+    });
+    let missed = off.iter().map(|x| x * x).sum::<f64>() / off.len() as f64;
+    Some((curve.collect(), missed.sqrt()))
 }
 
 /// A resonance: its Hz, its quality, and what it answers in phase with the

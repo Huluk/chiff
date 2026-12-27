@@ -48,9 +48,9 @@ pub struct CelloRecipe;
 pub enum Heard {
     /// The notes of a scale.
     Scale(Vec<Bowed>),
-    /// A passage: its notes, each its start, Hz and length, and what is measured
-    /// on them.
-    Passage(Vec<[f64; 3]>, Vec<Value>),
+    /// A part: the notes of the passage compared, each its start, Hz and length,
+    /// what is measured on them, and the harmonics of all notes of the part.
+    Passage(Vec<[f64; 3]>, Vec<Value>, Vec<Bowed>),
 }
 
 /// The wood and the strings, what is chosen by hand, and how it plays.
@@ -61,9 +61,10 @@ pub struct Tuned {
     chosen: Vec<(&'static str, Vec<f64>)>,
     /// The medians of what [`playing::measure`] measures.
     playing: Vec<(String, f64)>,
-    /// How far the harmonics lie from the wood and the strings together, in dB,
-    /// and the resonances from the curve; none of the shipped values.
-    off: Option<(f64, f64)>,
+    /// How far the harmonics lie from the wood and the strings together, in dB, in
+    /// the scales and in the parts, and the resonances from the curve; none of the
+    /// shipped values.
+    off: Option<[f64; 3]>,
 }
 
 /// Where the wood is compared, in Hz.
@@ -103,6 +104,13 @@ fn score_of(row: &Row) -> Option<String> {
     part.then(|| row.path.replace("AuSep_", "Notes_").replace(".wav", ".txt"))
 }
 
+/// The notes listed at `score`.
+fn all_notes(score: &Path) -> Result<Vec<Scored>> {
+    let text = std::fs::read_to_string(score)
+        .map_err(|e| Error::new(format!("{}: {e}", score.display())))?;
+    playing::scored(&text)
+}
+
 /// The passage of the part of `row`, noted `cello <from>-<to>` in s, its audio at
 /// `file` and all its notes at `score`.
 fn passage(file: &Path, score: &Path, row: &Row) -> Result<(Audio, Vec<Scored>)> {
@@ -111,9 +119,7 @@ fn passage(file: &Path, score: &Path, row: &Row) -> Result<(Audio, Vec<Scored>)>
     let within = row.note.strip_prefix("cello ");
     let (from, to) = within.and_then(|w| w.split_once('-')).ok_or_else(wrong)?;
     let within = number(from).ok_or_else(wrong)?..number(to).ok_or_else(wrong)?;
-    let text = std::fs::read_to_string(score)
-        .map_err(|e| Error::new(format!("{}: {e}", score.display())))?;
-    let mut notes = playing::scored(&text)?;
+    let mut notes = all_notes(score)?;
     notes.retain(|note| within.contains(&note.start));
     playing::passage(&Audio::read_wav(file)?, &notes).ok_or_else(wrong)
 }
@@ -140,10 +146,12 @@ impl Recipe for CelloRecipe {
         let Some(score) = score_of(row) else {
             return Ok(None);
         };
-        let (audio, notes) = passage(file, &corpus.file(&score)?, row)?;
+        let score = corpus.file(&score)?;
+        let whole = playing::levels(&Audio::read_wav(file)?, &all_notes(&score)?);
+        let (audio, notes) = passage(file, &score, row)?;
         let values = playing::measure(&audio, &notes);
         let notes = notes.iter().map(|n| [n.start, n.hz, n.length]).collect();
-        Ok(Some(Heard::Passage(notes, values)))
+        Ok(Some(Heard::Passage(notes, values, whole)))
     }
 
     fn columns(&self) -> Vec<String> {
@@ -171,7 +179,7 @@ impl Recipe for CelloRecipe {
     fn summary(&self, measured: &[&Heard]) -> String {
         let count = |heard: &&Heard| match heard {
             Heard::Scale(notes) => notes.len(),
-            Heard::Passage(notes, _) => notes.len(),
+            Heard::Passage(_, _, whole) => whole.len(),
         };
         format!("{} notes", measured.iter().map(count).sum::<usize>())
     }
@@ -185,11 +193,14 @@ impl Recipe for CelloRecipe {
         let notes: Vec<&Bowed> = notes.flatten().collect();
         let failed = || Error::new("the wood does not fit");
         let curve = wood::curve(&notes).ok_or_else(failed)?;
-        let modes = wood::modes(&curve.points).ok_or_else(failed)?;
-        let near = curve
-            .points
-            .iter()
-            .filter(|p| p.0 >= 80.0 && p.0 <= 11_000.0);
+        let parts = heard.clone().filter_map(|heard| match heard {
+            Heard::Passage(_, _, whole) => Some(whole),
+            Heard::Scale(_) => None,
+        });
+        let parts: Vec<&Bowed> = parts.flatten().collect();
+        let (points, played_off) = wood::another(&parts, &curve).ok_or_else(failed)?;
+        let modes = wood::modes(&points).ok_or_else(failed)?;
+        let near = points.iter().filter(|p| p.0 >= 80.0 && p.0 <= 11_000.0);
         let missed = near.map(|&(hz, db)| (wood::gain_at(&modes, hz) - db).powi(2));
         let missed: Vec<f64> = missed.collect();
         let missed = (missed.iter().sum::<f64>() / missed.len() as f64).sqrt();
@@ -198,7 +209,7 @@ impl Recipe for CelloRecipe {
             Ok((name, entry.numbers()?))
         });
         let values = heard.filter_map(|heard| match heard {
-            Heard::Passage(_, values) => Some(values),
+            Heard::Passage(_, values, _) => Some(values),
             Heard::Scale(_) => None,
         });
         Ok(data.fitted(Tuned {
@@ -206,7 +217,7 @@ impl Recipe for CelloRecipe {
             strings: curve.strings,
             chosen: chosen.collect::<Result<_>>()?,
             playing: playing::medians(values.flatten()),
-            off: Some((curve.off, missed)),
+            off: Some([curve.off, played_off, missed]),
         }))
     }
 
@@ -216,7 +227,7 @@ impl Recipe for CelloRecipe {
             let measured = recipe::measured(self, &Workspace::here())?;
             let mut values = Vec::new();
             for measured in &measured {
-                if let Heard::Passage(notes, _) = &measured.value {
+                if let Heard::Passage(notes, ..) = &measured.value {
                     let notes =
                         notes
                             .iter()
@@ -272,11 +283,11 @@ impl Recipe for CelloRecipe {
     fn report(&self, fit: &Fitted<Tuned>, _: &Selection<'_, Heard>) -> Result<String> {
         let tuned = fit.value();
         let mut text = "# The cello\n\n".to_string();
-        if let Some((off, missed)) = tuned.off {
+        if let Some([off, played, missed]) = tuned.off {
             let _ = writeln!(
                 text,
-                "The harmonics lie {off:.1} dB (RMS) from the wood and the strings together,\n\
-                 {} resonances {missed:.1} dB from the wood's curve.\n",
+                "The harmonics lie {off:.1} dB (RMS) from the wood and the strings together\n\
+                 in the scales, {played:.1} dB in the parts, and {} resonances {missed:.1} dB from the wood's curve.\n",
                 tuned.modes.len()
             );
         }

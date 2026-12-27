@@ -1,5 +1,5 @@
 #corpus	urmp-cello
-#title	URMP, the University of Rochester Multi-Modal Music Performance Dataset, the cello of three pieces
+#title	URMP, the University of Rochester Multi-Modal Music Performance Dataset, the cello of four pieces
 #authors	Bochen Li, Xinzhao Liu, Karthik Dinesh, Zhiyao Duan, Gaurav Sharma
 #year	2019
 #source	https://zenodo.org/records/5034983
@@ -13,3 +13,5 @@ path	sha256	bytes	url	singer	split	note
 36_Rondeau_vn_vn_va_vc/Notes_4_vc_36_Rondeau.txt	cf18baae08d6a503c72722d51a28fbdffe7dd568cfd898a3e14e9db3626f0c7e	3727	-	urmp-cello	-	notes
 38_Jerusalem_vn_vn_va_vc_db/AuSep_4_vc_38_Jerusalem.wav	cfda23a5f6358b63373d282b4f3b48203d99f80f8deb0496cd1548afed22a3b0	17153180	-	urmp-cello	-	cello 5-32
 38_Jerusalem_vn_vn_va_vc_db/Notes_4_vc_38_Jerusalem.txt	ac11a62fe5e1e4c68b18f9b153658b74f5d75f15e39e77a079b1378e02c24fad	3233	-	urmp-cello	-	notes
+44_K515_vn_vn_va_va_vc/AuSep_5_vc_44_K515.wav	5a5802ea2187078ae3744942640de1ddaec4c9cbd728755377f42296b47845ed	32432444	-	urmp-cello	-	cello 45-62
+44_K515_vn_vn_va_va_vc/Notes_5_vc_44_K515.txt	7b527baacefbb867790b372e350a40a96e67dae5666223a75fb002b5b407aadc	8335	-	urmp-cello	-	notes

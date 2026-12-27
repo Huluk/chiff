@@ -25,6 +25,8 @@ pub(super) struct Bowed {
     pub(super) slurred: bool,
     pub(super) attack: usize,
     pub(super) joined: bool,
+    /// Whether the bow starts it from rest.
+    pub(super) fresh: bool,
     pub(super) seed: i64,
 }
 
@@ -37,7 +39,7 @@ const HIGHEST: f64 = 13_000.0;
 /// How far a vibrato swings either way in cents on the C string and from A4 up,
 /// and its rate in Hz; each note draws its own, off by up to the shares after
 /// them.
-pub(super) const VIBRATO: (f64, f64) = (18.0, 26.0);
+pub(super) const VIBRATO: (f64, f64) = (15.0, 22.0);
 pub(super) const VIBRATO_RATE: f64 = 5.6;
 pub(super) const VIBRATO_OWN: (f64, f64) = (0.25, 0.08);
 
@@ -50,11 +52,11 @@ pub(super) const VIBRATO_ON: f64 = 0.55;
 
 /// How the pitch strays in cents: slowly, a few times a second, and from period
 /// to period.
-pub(super) const STRAY: (f64, f64, f64) = (6.0, 3.5, 1.5);
+pub(super) const STRAY: (f64, f64, f64) = (4.0, 3.0, 1.0);
 
 /// How many cents flat a string starts at most, until it swings as the bow
 /// asks, some 40 ms later.
-pub(super) const FLAT: f64 = 22.0;
+pub(super) const FLAT: f64 = 10.0;
 
 /// How the strength of the bow strays in dB: slowly, a few times a second, and
 /// from period to period.
@@ -65,14 +67,18 @@ pub(super) const UNEVEN: (f64, f64, f64) = (2.8, 2.8, 0.3);
 /// is eased, over how many seconds, before it turns or leaves.
 pub(super) const SWELL: (f64, f64) = (4.0, 0.28);
 pub(super) const FALLS: f64 = 3.5;
-pub(super) const EASED: (f64, f64) = (3.5, 0.06);
+/// The swell of a bow that starts from rest, which bites at once, and where in
+/// it, as a share, it is at its fullest.
+pub(super) const BITES: (f64, f64) = (1.0, 0.10);
+pub(super) const FULLEST: (f64, f64) = (0.22, 0.45);
+pub(super) const EASED: (f64, f64) = (2.5, 0.06);
 
 /// How many dB a bow is stronger or weaker than another at most.
 pub(super) const OWN_LEVEL: f64 = 1.0;
 
 /// How many dB a note's highest partials gain for one of its lowest, as the
 /// bow presses.
-pub(super) const PRESSED: f64 = 1.6;
+pub(super) const PRESSED: f64 = 1.3;
 
 /// How long a finger takes to the next note of a slur, in seconds.
 pub(super) const FINGER: f64 = 0.028;
@@ -94,25 +100,25 @@ pub(super) const HISS: f64 = 0.35;
 /// another's at most, and how it flares before the bow turns, at most and over
 /// how many seconds.
 pub(super) const EDGE: f64 = 2_800.0;
-pub(super) const EDGE_LEVEL: f64 = -4.0;
-pub(super) const EDGE_STRAYS: f64 = 10.0;
-pub(super) const EDGE_OWN: f64 = 5.0;
-pub(super) const FLARES: (f64, f64) = (12.0, 0.22);
+pub(super) const EDGE_LEVEL: f64 = 1.0;
+pub(super) const EDGE_STRAYS: f64 = 6.0;
+pub(super) const EDGE_OWN: f64 = 3.0;
+pub(super) const FLARES: (f64, f64) = (5.0, 0.22);
 
 /// From about where on each partial goes its own way, in Hz and at the least by
 /// which partial, so that they do not buzz as one; the share of each that stays, and how far the rest strays,
 /// so many times a second.
-pub(super) const LOOSE: f64 = 1_300.0;
-pub(super) const LOOSE_FROM: f64 = 5.0;
-pub(super) const STAYS: f64 = 0.4;
-pub(super) const LOOSENS: (f64, f64) = (1.25, 7.0);
+pub(super) const LOOSE: f64 = 1000.0;
+pub(super) const LOOSE_FROM: f64 = 4.0;
+pub(super) const STAYS: f64 = 0.45;
+pub(super) const LOOSENS: (f64, f64) = (1.15, 7.0);
 
 /// The squeak of the string: lines at no multiple of its pitch, in Hz and dB
 /// beside the note; how far they waver, as a share; and by how many dB they
 /// come and go.
 pub(super) const SQUEAK: [(f64, f64); 2] = [(5_700.0, -53.0), (7_400.0, -56.0)];
 pub(super) const WAVERS: (f64, f64) = (0.035, 0.02);
-pub(super) const COMES: f64 = 18.0;
+pub(super) const COMES: f64 = 12.0;
 
 /// About how strong a note is, which the squeak is set against.
 pub(super) const NOTE_STRENGTH: f64 = 0.15;
@@ -249,24 +255,26 @@ enum After {
 
 /// How the arm leads a bow of `bowed` seconds, in dB for `count` samples: its
 /// swell, by what is its `own`, and how it `strays`, its loudest 400 ms near
-/// 0 dB. One `still_held` neither falls nor is eased.
+/// 0 dB. One `fresh` starts from rest; one `still_held` neither falls nor is
+/// eased.
 fn arm(
     count: usize,
     bowed: f64,
-    still_held: bool,
+    (fresh, still_held): (bool, bool),
     own: [f64; 7],
     strays: (&[f64], &[f64]),
     seconds: f64,
 ) -> Vec<f64> {
-    let swells = SWELL.1.min(0.4 * bowed);
+    let (below, swells) = if fresh { BITES } else { SWELL };
+    let swells = swells.min(0.4 * bowed);
     let eases = EASED.1.min(0.25 * bowed).max(1e-3);
     // A short bow swells less.
     let whole = (bowed / 0.35).min(1.0);
-    let peak = bowed * (0.45 + 0.15 * own[4]);
+    let peak = bowed * (if fresh { FULLEST.0 } else { FULLEST.1 }) * (1.0 + 0.33 * own[4]);
     let mut arm: Vec<f64> = (0..count)
         .map(|i| {
             let age = i as f64 * seconds;
-            let starts = SWELL.0 * whole * (1.0 - rise((age / swells.max(1e-3)).min(1.0)));
+            let starts = below * whole * (1.0 - rise((age / swells.max(1e-3)).min(1.0)));
             let strays = UNEVEN.0 * strays.0[i] + UNEVEN.1 * strays.1[i];
             if still_held {
                 return strays - starts;
@@ -393,7 +401,14 @@ fn stroke(
     let glide = FINGER / seconds;
     let bowed = (end.saturating_sub(start)) as f64 * seconds;
     let still_held = matches!(after, After::Rings) && last.joined;
-    let arm = arm(count, bowed, still_held, own[0], (&heavy, &light), seconds);
+    let arm = arm(
+        count,
+        bowed,
+        (first.fresh, still_held),
+        own[0],
+        (&heavy, &light),
+        seconds,
+    );
     let (mut phase, mut sway) = (0.0, 0.0f64);
     let mut now = 0;
     for i in 0..count {

@@ -25,7 +25,7 @@ const SLUR_LIMIT: Micros = Micros(180_000);
 
 /// The attack of a note that follows another at once, its bow turning, against
 /// that of one starting from rest.
-const TURN: f64 = 0.22;
+const TURN: f64 = 0.45;
 
 /// The highest pitch rendered, past the end of the fingerboard.
 pub(crate) fn pitch_limit(rate: u32) -> f64 {
@@ -34,7 +34,7 @@ pub(crate) fn pitch_limit(rate: u32) -> f64 {
 
 /// How long the bow takes to set the string at `hz` swinging, alone.
 pub(crate) fn attack_at(hz: f64) -> Micros {
-    Micros::from_millis((190.0 - 2.4 * (note_of(hz) - 36.0)).clamp(90.0, 190.0) as i64)
+    Micros::from_millis((95.0 - 1.1 * (note_of(hz) - 36.0)).clamp(50.0, 95.0) as i64)
 }
 
 /// Fades out what still rings in the wood at the end of `out`.
@@ -69,6 +69,7 @@ pub(crate) fn render_note(
         slurred: false,
         attack: samples_for(attack_at(hz).times(share), rate) as usize,
         joined: start_only,
+        fresh: true,
         seed,
     };
     let start = out.len();
@@ -130,6 +131,7 @@ pub(crate) fn render_run(
             slurred,
             attack: samples_for(Micros(attack), rate) as usize,
             joined: false,
+            fresh: before.is_none(),
             seed: seed.wrapping_add(notes.len() as i64),
         });
         before = Some((note.hz, length));

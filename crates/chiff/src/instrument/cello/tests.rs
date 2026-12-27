@@ -59,16 +59,16 @@ fn plays_the_pitch_asked_for() {
     }
 }
 
-/// The wood answers as measured, at any rate: strongest at 420 Hz, weak right
-/// above, falling from 2.5 kHz on.
+/// The wood answers as measured, at any rate: strongest at 180 Hz, weak
+/// between there and 270 Hz, falling from 2 kHz on.
 #[test]
 fn sounds_through_the_wood() {
     for rate in [44_100, RATE, 96_000] {
         let wood = Wood::new(rate);
         let db = |hz: f64| 20.0 * wood.gain_at(hz).log10();
-        assert!(db(419.0) > db(460.0) + 15.0, "{rate}");
-        assert!(db(95.0) > db(65.0) + 8.0, "{rate}");
-        assert!(db(2000.0) > db(8000.0) + 15.0, "{rate}");
+        assert!(db(182.0) > db(235.0) + 5.0, "{rate}");
+        assert!(db(182.0) > db(65.0) + 12.0, "{rate}");
+        assert!(db(2000.0) > db(8000.0) + 12.0, "{rate}");
     }
     // What it radiates is what it says it does.
     let wood = Wood::new(RATE);
