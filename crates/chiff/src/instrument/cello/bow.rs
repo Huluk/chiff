@@ -9,6 +9,7 @@ use super::strings::{Voice, string_of};
 use super::wood::Wood;
 use crate::math::note_of;
 use crate::random::{Random, seed_for, seed_of};
+use crate::signal::from_db;
 use crate::synth::additive::smooth_noise;
 use crate::synth::loudness::{NOTE_LOUDNESS, lufs, weight_at};
 use crate::synth::rise;
@@ -34,28 +35,55 @@ const PERIOD: usize = 4096;
 const HIGHEST: f64 = 13_000.0;
 
 /// How far a vibrato swings either way in cents on the C string and from A4 up,
-/// its rate in Hz, how long after the note's start it sets in and how long it
-/// grows, in seconds.
-const VIBRATO: (f64, f64) = (11.0, 17.0);
-const VIBRATO_RATE: f64 = 5.7;
-const VIBRATO_AFTER: f64 = 0.12;
-const VIBRATO_GROWS: f64 = 0.35;
+/// and its rate in Hz; each note draws its own, off by up to the shares after
+/// them.
+const VIBRATO: (f64, f64) = (18.0, 26.0);
+const VIBRATO_RATE: f64 = 5.6;
+const VIBRATO_OWN: (f64, f64) = (0.25, 0.08);
+
+/// How long after a note's start its vibrato sets in at the latest, and how
+/// long it grows, in seconds; and its share where the hand swings on from the
+/// note before in a slur.
+const VIBRATO_AFTER: f64 = 0.10;
+const VIBRATO_GROWS: f64 = 0.25;
+const VIBRATO_ON: f64 = 0.55;
 
 /// How the pitch strays in cents: slowly, a few times a second, and from period
 /// to period.
-const STRAY: (f64, f64, f64) = (3.0, 2.0, 2.5);
+const STRAY: (f64, f64, f64) = (6.0, 3.5, 2.5);
 
-/// How the strength of the bow strays, slowly and a few times a second.
-const UNEVEN: (f64, f64) = (0.11, 0.05);
+/// How many cents flat a string starts at most, until it swings as the bow
+/// asks, some 40 ms later.
+const FLAT: f64 = 22.0;
+
+/// How the strength of the bow strays in dB: slowly, a few times a second, and
+/// from period to period.
+const UNEVEN: (f64, f64, f64) = (2.8, 2.8, 0.5);
+
+/// The swell of a bow, in dB: how far below its fullest it starts, and how long
+/// it takes there, in seconds; how far it falls until it ends; and how far it
+/// is eased, over how many seconds, before it turns or leaves.
+const SWELL: (f64, f64) = (4.0, 0.28);
+const FALLS: f64 = 3.5;
+const EASED: (f64, f64) = (3.5, 0.06);
+
+/// How many dB a bow is stronger or weaker than another at most.
+const OWN_LEVEL: f64 = 1.0;
+
+/// How many dB a note's highest partials gain for one of its lowest, as the
+/// bow presses.
+const PRESSED: f64 = 1.6;
 
 /// How long a finger takes to the next note of a slur, in seconds.
 const FINGER: f64 = 0.028;
 
 /// How long the string swings on where the bow turns.
-const TURNS: f64 = 0.04;
+const TURNS: f64 = 0.07;
 
-/// How many times its hiss the hair adds as the bow catches the string.
-const CATCH: f64 = 2.5;
+/// How many times its hiss the hair adds as the bow catches the string, and
+/// as it turns or leaves; and how long that takes to fade, in seconds.
+const CATCH: (f64, f64) = (5.0, 5.0);
+const CATCHES: f64 = 0.035;
 
 /// A period of the string: as it swings held firmly by the bow, and with only
 /// its lower partials, as it starts and as it rings on.
@@ -104,7 +132,7 @@ fn level(drive: &[f64], hz: f64, cents: f64, wood: &Wood, weight: &impl Fn(f64) 
             power += (a * wood.gain_at(at)).powi(2) * weight(at) / 10.0;
         }
     }
-    crate::signal::from_db(NOTE_LOUDNESS - lufs(power))
+    from_db(NOTE_LOUDNESS - lufs(power))
 }
 
 /// Appends `notes`, one after another, `total` samples at `rate`, to `out`.
@@ -151,6 +179,55 @@ enum After {
     Turns,
 }
 
+/// How the arm leads a bow of `bowed` seconds, in dB for `count` samples: its
+/// swell, by what is its `own`, and how it `strays`, its loudest 400 ms near
+/// 0 dB. One `still_held` neither falls nor is eased.
+fn arm(
+    count: usize,
+    bowed: f64,
+    still_held: bool,
+    own: [f64; 5],
+    strays: (&[f64], &[f64]),
+    seconds: f64,
+) -> Vec<f64> {
+    let swells = SWELL.1.min(0.4 * bowed);
+    let eases = EASED.1.min(0.25 * bowed).max(1e-3);
+    // A short bow swells less.
+    let whole = (bowed / 0.35).min(1.0);
+    let peak = bowed * (0.45 + 0.15 * own[4]);
+    let mut arm: Vec<f64> = (0..count)
+        .map(|i| {
+            let age = i as f64 * seconds;
+            let starts = SWELL.0 * whole * (1.0 - rise((age / swells.max(1e-3)).min(1.0)));
+            let strays = UNEVEN.0 * strays.0[i] + UNEVEN.1 * strays.1[i];
+            if still_held {
+                return strays - starts;
+            }
+            let past = ((age - peak) / (bowed - peak).max(1e-3)).clamp(0.0, 1.0);
+            let near = 1.0 - (bowed - age).max(0.0) / eases;
+            strays - starts - FALLS * whole * past * past - EASED.0 * rise(near.clamp(0.0, 1.0))
+        })
+        .collect();
+    // Every bow is as loud as another, but for what is its own.
+    let every = ((0.01 / seconds) as usize).max(1);
+    let powers: Vec<f64> = arm
+        .iter()
+        .take((bowed / seconds) as usize)
+        .step_by(every)
+        .map(|db| from_db(*db).powi(2))
+        .collect();
+    let block = powers.len().clamp(1, 40);
+    let loudest = powers
+        .windows(block)
+        .map(|w| w.iter().sum::<f64>() / block as f64)
+        .fold(0.0, f64::max);
+    if loudest > 0.0 {
+        let own = OWN_LEVEL * own[3] - 10.0 * loudest.log10();
+        arm.iter_mut().for_each(|db| *db += own);
+    }
+    arm
+}
+
 /// Adds the notes of one bow on one string to `force`.
 #[allow(clippy::too_many_arguments)]
 fn stroke(
@@ -181,14 +258,26 @@ fn stroke(
     }
     let count = stops - start;
     let highest = HIGHEST.min(0.45 * f64::from(rate));
-    let depths: Vec<f64> = notes
+    // What is each note's own, from -1 to 1.
+    let own: Vec<[f64; 5]> = notes
         .iter()
         .map(|note| {
+            let mut drawn = Random::new(seed_for(-48, seed_for(seed_of(note.hz), note.seed)));
+            core::array::from_fn(|_| drawn.next_double() * 2.0 - 1.0)
+        })
+        .collect();
+    let depths: Vec<f64> = notes
+        .iter()
+        .zip(&own)
+        .map(|(note, own)| {
             let key = note_of(note.hz);
             // No finger is on the open C string.
             let open = f64::from(key > 36.5);
             let along = ((key - 36.0) / 33.0).clamp(0.0, 1.0);
-            vibrato * open * (VIBRATO.0 + (VIBRATO.1 - VIBRATO.0) * along)
+            vibrato
+                * open
+                * (1.0 + VIBRATO_OWN.0 * own[0])
+                * (VIBRATO.0 + (VIBRATO.1 - VIBRATO.0) * along)
         })
         .collect();
     let periods: Vec<Period> = notes
@@ -209,6 +298,7 @@ fn stroke(
     let each = stray(-43, first.hz.min(f64::from(rate) / 4.0));
     let (heavy, light) = (stray(-44, 1.7), stray(-45, 8.0));
     let pace = stray(-46, 1.5);
+    let rough = stray(-49, first.hz.min(f64::from(rate) / 4.0));
     let mut hair = Random::new(seed_for(-47, noted));
 
     // The strength of the string at the bridge, for the hiss.
@@ -226,6 +316,9 @@ fn stroke(
         first.attack.max(1) as f64
     };
     let glide = FINGER / seconds;
+    let bowed = (end.saturating_sub(start)) as f64 * seconds;
+    let still_held = matches!(after, After::Rings) && last.joined;
+    let arm = arm(count, bowed, still_held, own[0], (&heavy, &light), seconds);
     let (mut phase, mut sway) = (0.0, 0.0f64);
     let mut now = 0;
     for i in 0..count {
@@ -244,14 +337,27 @@ fn stroke(
         let before = now.saturating_sub(1);
         let hz = notes[before].hz * (note.hz / notes[before].hz).powf(over);
 
-        let grown = (since * seconds - VIBRATO_AFTER) / VIBRATO_GROWS;
-        let depth = depths[now] * rise(grown.clamp(0.0, 1.0));
-        sway += VIBRATO_RATE * (1.0 + 0.08 * pace[i]) * seconds;
-        let settling = 1.0 + 4.0 * (-(i as f64) * seconds / 0.04).exp();
-        let cents = depth * (1.0 + 0.15 * heavy[i]) * (2.0 * PI * sway).sin()
+        let own = &own[now];
+        let sets_in = VIBRATO_AFTER * (0.5 + 0.5 * own[1]);
+        let grown = rise(((since * seconds - sets_in) / VIBRATO_GROWS).clamp(0.0, 1.0));
+        let depth = depths[now]
+            * if now > 0 {
+                VIBRATO_ON + (1.0 - VIBRATO_ON) * grown
+            } else {
+                grown
+            };
+        sway += VIBRATO_RATE * (1.0 + VIBRATO_OWN.1 * own[2] + 0.08 * pace[i]) * seconds;
+        let age = i as f64 * seconds;
+        let fresh = if first.slurred {
+            0.0
+        } else {
+            (-age / 0.04).exp()
+        };
+        let cents = depth * (1.0 + 0.2 * heavy[i]) * (2.0 * PI * sway).sin()
             + STRAY.0 * slow[i]
             + STRAY.1 * quick[i]
-            + STRAY.2 * settling * each[i];
+            + STRAY.2 * (1.0 + 6.0 * fresh) * each[i]
+            - FLAT * (0.5 + 0.5 * own[3]) * fresh;
         phase += hz * (cents / 1200.0).exp2() * seconds;
         phase -= phase.floor();
 
@@ -260,13 +366,14 @@ fn stroke(
         let firm = rise((i as f64 / (1.5 * attack)).min(1.0));
         let left = at.saturating_sub(end) as f64 * seconds;
         let ending = at.saturating_sub(end) as f64 / ringing.max(1) as f64;
-        let mut strength = caught * (-left / rings).exp() * rise(1.0 - ending);
-        strength *= 1.0 + UNEVEN.0 * heavy[i] + UNEVEN.1 * light[i];
+        let arm = arm[i] + UNEVEN.2 * (1.0 + 8.0 * fresh) * rough[i];
+        let pressed = from_db(arm);
+        let mut strength = caught * pressed * (-left / rings).exp() * rise(1.0 - ending);
         if now > 0 {
             // A finger falling on the string takes some of its swing.
             strength *= 1.0 - 0.3 * (PI * (since / (2.0 * glide)).min(1.0)).sin();
         }
-        let firm = firm * (-left / (0.4 * rings)).exp();
+        let firm = firm * from_db((PRESSED - 1.0) * arm) * (-left / (0.4 * rings)).exp();
         let tone = |p: &Period| {
             let soft = read(&p.soft, phase);
             soft + (read(&p.firm, phase) - soft) * firm
@@ -279,9 +386,10 @@ fn stroke(
         // The hair hisses most as the string slips, once a period.
         let slips = (-((phase - 0.5).abs() - 0.5).abs() / 0.12).exp();
         let bowing = if at < end { 1.0 } else { (-left / 0.012).exp() };
-        let starts = 1.0 + f64::from(!first.slurred) * CATCH * (-(i as f64) / attack * 1.5).exp();
-        let presses = (i as f64 * seconds / 0.008).min(1.0) * bowing;
-        let hiss = swing[now] * starts * presses * (0.6 + 1.6 * slips);
+        let catches = f64::from(!first.slurred) * CATCH.0 * (-age / CATCHES).exp()
+            + CATCH.1 * (-(age - bowed).abs() / CATCHES).exp();
+        let presses = (age / 0.008).min(1.0) * bowing;
+        let hiss = swing[now] * (pressed + catches) * presses * (0.25 + 2.6 * slips);
         force[at] += strength * value + hiss * (hair.next_double() * 2.0 - 1.0);
     }
 }

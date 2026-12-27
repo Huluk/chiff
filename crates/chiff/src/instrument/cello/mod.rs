@@ -22,7 +22,7 @@ const SLUR_LIMIT: Micros = Micros(180_000);
 
 /// The attack of a note that follows another at once, its bow turning, against
 /// that of one starting from rest.
-const TURN: f64 = 0.35;
+const TURN: f64 = 0.22;
 
 /// The highest pitch rendered, past the end of the fingerboard.
 pub(crate) fn pitch_limit(rate: u32) -> f64 {

@@ -60,16 +60,16 @@ const STRINGS: [Voice; 4] = [
 ];
 
 /// What the cello of the recordings gives less, or more, in dB by Hz, than the
-/// middle of three: beside it those of TinySOL (mf) and of three pieces of URMP,
-/// both darker, their lowest notes fuller.
+/// one played: as dark, with the grain of the wood, as that of URMP. That of
+/// TinySOL (mf) is darker than the recordings', too.
 const DARKER: [(f64, f64); 8] = [
     (62.5, 5.0),
     (125.0, 3.0),
     (250.0, 0.0),
-    (500.0, -3.0),
-    (1000.0, -4.0),
-    (2000.0, -4.5),
-    (4000.0, -4.0),
+    (500.0, -2.5),
+    (1000.0, -11.0),
+    (2000.0, -13.0),
+    (4000.0, -8.0),
     (8000.0, -2.0),
 ];
 
