@@ -85,7 +85,7 @@ sounds between the partials.
 ## Recipes
 
 One small binary per instrument under `tuning/<instrument>/`
-(`tuning/voice/`, `tuning/clarinet/`, `tuning/harp/`,
+(`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/harp/`,
 `tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
 `tuning/guitar/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
@@ -108,11 +108,11 @@ own and keeps its songs beside it ([its recipe](../../tuning/chords/README.md)).
 
 ## What can be reproduced
 
-On 2026-12-25 every recipe (the voice's on 2026-12-26, the harp's on 2026-12-27) was run again from the
+On 2026-12-25 every recipe (the voice's on 2026-12-26, the harp's and the cello's on 2026-12-27) was run again from the
 recordings:
 `emit` gave each value of its table (`piano.tsv`, `notes.tsv` and so on) as
 committed. These hold what the recordings measure. Only the recipes of the
-guitar and the voice (since 2026-12-26), the harp and the two pianos also fit
+guitar and the voice (since 2026-12-26), the harp, the cello and the two pianos also fit
 chiff's constants from them. What is known of each, and guesses why it differs:
 
 | constants | reproduced | why not, a guess where so marked |
@@ -125,6 +125,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
 | harps' strings | yes, but for the last digits | how long a string slips off the finger and how loud the board is are chosen by hand, see [its recipe](../../tuning/harp/README.md) |
 | harps' release | yes, 28.8 ms for 28 | |
+| cello's strings and wood | yes | how the bow and the hand move is chosen by hand; the recipe compares it with a cellist, see [its recipe](../../tuning/cello/README.md) |
 | harpsichord | no | read off the tables and rounded by hand |
 | voice: formants, bandwidths, pulse, tilt, spreads | nearly: 37 of 42 formants within 3 %, bandwidths within 21 % | its recipe fits them again; A and the women's U differ, as six of the twenty singers fitted then are held back now, see [its recipe](../../tuning/voice/README.md) |
 | voice: classical vowels, waver, high notes, high band | no | fitted in Tontreffer to rendered notes or by scripts not found |

@@ -3,6 +3,13 @@
 What someone calling chiff meets differently, one section per version of
 `chiff` and `chiff-organ`, which are released together.
 
+## Unreleased
+
+- **A cello**: `Instrument::Cello`, bowed, with a `vibrato`. It plays notes and
+  runs, slurred or on a new bow, and tracks of single notes, no melodies yet.
+  Its sound will still change. Only in Rust so far: not in the C interface,
+  JSON, Dart, JavaScript or MIDI.
+
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being

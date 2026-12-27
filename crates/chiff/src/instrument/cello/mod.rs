@@ -9,7 +9,10 @@ use crate::synth::fade_out;
 use crate::time::{Micros, samples_for};
 
 mod bow;
+mod recorded;
 mod strings;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 mod wood;
 
 use bow::{Bowed, play};

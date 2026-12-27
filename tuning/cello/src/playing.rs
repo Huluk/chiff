@@ -1,0 +1,391 @@
+//! How a cellist plays: how a note's level and pitch move, its partials each by
+//! itself, what sounds between them, and how the bow turns; on a recorded part
+//! and on the same notes played by chiff.
+
+use crate::track::{STEP, band, deviation, pitch, strength, turns};
+use chiff::{Cello, Instrument, Micros, Renderer, Run, Sound, Step};
+use chiff_tune::measure::audio::Audio;
+use chiff_tune::measure::{cents, db, median};
+use chiff_tune::{Error, Result};
+use rustfft::num_complex::Complex;
+use serde::{Deserialize, Serialize};
+use std::f64::consts::TAU;
+
+/// The bands compared, in Hz.
+pub const BANDS: [(f64, f64); 6] = [
+    (1000.0, 1500.0),
+    (1500.0, 2200.0),
+    (2200.0, 3000.0),
+    (3000.0, 4200.0),
+    (4200.0, 5600.0),
+    (5600.0, 8000.0),
+];
+
+/// Partials are followed every this many seconds.
+const HOP: f64 = 0.01;
+
+/// The shortest note measured, and the shortest measured by band, in s.
+const SHORTEST: f64 = 0.45;
+const HELD: f64 = 0.8;
+
+/// A note of a score: when it starts, its pitch in Hz and its length, in s.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Scored {
+    /// In s.
+    pub start: f64,
+    /// In Hz.
+    pub hz: f64,
+    /// In s.
+    pub length: f64,
+}
+
+/// One value a note gives of a thing measured, see [`measure`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Value {
+    /// What is measured.
+    pub name: String,
+    /// The value.
+    pub value: f64,
+}
+
+/// The notes of `text`, a line each: start, Hz, length.
+pub fn scored(text: &str) -> Result<Vec<Scored>> {
+    let lines = text.lines().filter(|line| !line.trim().is_empty());
+    let note = |line: &str| {
+        let cells = line.split_whitespace().map(str::parse);
+        match cells
+            .collect::<std::result::Result<Vec<f64>, _>>()
+            .as_deref()
+        {
+            Ok(&[start, hz, length]) => Ok(Scored { start, hz, length }),
+            _ => Err(Error::new(format!("{line:?}: want start, Hz and length"))),
+        }
+    };
+    lines.map(note).collect()
+}
+
+/// The part of `audio` from the first to the last of `notes`, and these from
+/// its start on.
+pub fn passage(audio: &Audio, notes: &[Scored]) -> Option<(Audio, Vec<Scored>)> {
+    let (first, last) = (notes.first()?, notes.last()?);
+    let rate = f64::from(audio.rate);
+    let end = ((last.start + last.length + 0.4) * rate) as usize;
+    let from = (first.start * rate) as usize;
+    let samples = audio.samples.get(from..end.min(audio.samples.len()))?;
+    let moved = notes.iter().map(|note| Scored {
+        start: note.start - first.start,
+        ..*note
+    });
+    let audio = Audio {
+        samples: samples.to_vec(),
+        rate: audio.rate,
+    };
+    Some((audio, moved.collect()))
+}
+
+/// `notes` played by chiff in one run, each up to the next where it starts
+/// within 50 ms.
+pub fn played(notes: &[Scored]) -> Result<Audio> {
+    const RATE: u32 = 48_000;
+    let failed = |e: chiff::Error| Error::new(format!("the passage: {e}"));
+    let micros = |s: f64| Micros((s * 1e6).round() as i64);
+    let mut at = Micros(0);
+    let mut steps = Vec::new();
+    for (i, note) in notes.iter().enumerate() {
+        let start = micros(note.start);
+        if start > at {
+            steps.push(Step::Rest(Micros(start.0 - at.0)));
+            at = start;
+        }
+        let end = note.start + note.length;
+        let end = match notes.get(i + 1) {
+            Some(next) if next.start - end < 0.05 => next.start,
+            _ => end,
+        };
+        let length = Micros(micros(end).0 - at.0);
+        steps.push(Step::note(note.hz, length));
+        at = micros(end);
+    }
+    let run = Run::new(Instrument::Cello(Cello::default()), steps).seed(1);
+    let mut renderer = Renderer::new(RATE).map_err(failed)?;
+    let samples = renderer.render(&Sound::Run(run)).map_err(failed)?.samples;
+    Ok(Audio {
+        samples: samples.iter().map(|&s| f64::from(s)).collect(),
+        rate: RATE,
+    })
+}
+
+/// The power of each partial of a note, and between each and the next, every
+/// [`HOP`].
+struct Partials {
+    hz: f64,
+    /// How far the pitch lies from the note's, in cents, every [`HOP`].
+    cents: Vec<f64>,
+    own: Vec<Vec<f64>>,
+    between: Vec<Vec<f64>>,
+    /// The middle of the first moment, in s.
+    from: f64,
+}
+
+/// `note`, at about `hz`, followed along its turns; none where its pitch is
+/// unclear.
+fn partials(note: &Audio, hz: f64) -> Option<Partials> {
+    let rate = f64::from(note.rate);
+    let heard = pitch(note, hz * 0.9, hz * 1.11);
+    if heard.clarity(0.8) < 0.8 {
+        return None;
+    }
+    let pitches = heard.at_samples(0.7, note.samples.len(), note.rate);
+    let turns = turns(&pitches, note.rate);
+    let size = (rate * f64::max(0.03, 5.0 / hz)) as usize;
+    let hop = (rate * HOP) as usize;
+    let window: Vec<f64> = (0..size)
+        .map(|i| (1.0 - (TAU * i as f64 / size as f64).cos()) / size as f64)
+        .collect();
+    let count = (9000.0 / hz) as usize;
+    let moments = note.samples.len().checked_sub(size)? / hop;
+    let (mut own, mut between) = (vec![Vec::new(); count], vec![Vec::new(); count]);
+    // What a Hann window hears of a noise, against all of it up to the next
+    // partial.
+    let share = hz / (1.5 * rate / size as f64);
+    for m in 0..moments {
+        let at = m * hop..m * hop + size;
+        let samples = note.samples[at.clone()].iter().zip(&window);
+        let mut moving: Vec<Complex<f64>> =
+            samples.map(|(x, w)| Complex::new(x * w, 0.0)).collect();
+        let half: Vec<Complex<f64>> = turns[at]
+            .iter()
+            .map(|turns| Complex::cis(-0.5 * TAU * turns))
+            .collect();
+        let mut next = || {
+            let mut sum = Complex::new(0.0, 0.0);
+            for (value, turn) in moving.iter_mut().zip(&half) {
+                *value *= turn;
+                sum += *value;
+            }
+            2.0 * sum.norm_sqr()
+        };
+        next();
+        for n in 0..count {
+            own[n].push(next());
+            between[n].push(next() * share);
+        }
+    }
+    let middle = |m: usize| cents(pitches[m * hop + size / 2], hz);
+    Some(Partials {
+        hz,
+        cents: (0..moments).map(middle).collect(),
+        own,
+        between,
+        from: size as f64 / rate / 2.0,
+    })
+}
+
+/// How sharp the pulse in each period of `note` is between `low` and `high` Hz:
+/// its highest against its RMS, the median over the periods from 0.3 s on up
+/// to 0.2 s before the end.
+fn pulse(note: &Audio, hz: f64, (low, high): (f64, f64)) -> Option<f64> {
+    let rate = f64::from(note.rate);
+    let strong = strength(&note.samples, rate, low, high, 4);
+    let end = strong.len().checked_sub((0.2 * rate) as usize)?;
+    let middle = strong.get((0.3 * rate) as usize..end)?;
+    let sharp = middle.chunks_exact((rate / hz) as usize).map(|period| {
+        let power = period.iter().map(|x| x * x).sum::<f64>() / period.len() as f64;
+        period.iter().copied().fold(0.0, f64::max) / power.sqrt()
+    });
+    median(&sharp.collect::<Vec<f64>>())
+}
+
+/// What is measured on `notes`, played in `audio`, a value per note:
+///
+/// - `sways`: how far the pitch swings either way between 4 and 8.5 Hz, in
+///   cents;
+/// - `wanders`: how far the level moves slower than 3 Hz, in dB, and `wobbles`:
+///   how far each partial's between 3 and 9 Hz;
+/// - `turns`: how far the level dips where a bow turns, in dB;
+///
+/// and by band, on notes of 0.8 s and more, `level`: how strong, beside the
+/// partials below 1 kHz, in dB; `alone`: how far each partial moves by itself
+/// between 2 and 30 Hz, in dB; `pulse`: how sharp the pulse in each period is;
+/// and `between`: what sounds between the partials, as `level`.
+pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
+    let rate = f64::from(audio.rate);
+    let mut values = Vec::new();
+    let mut add = |name: String, value: f64| {
+        if value.is_finite() {
+            values.push(Value { name, value });
+        }
+    };
+    let at = |s: f64| ((s.max(0.0) * rate) as usize).min(audio.samples.len());
+    for note in notes.iter().filter(|note| note.length >= SHORTEST) {
+        let samples = audio.samples[at(note.start)..at(note.start + note.length)].to_vec();
+        let part = Audio {
+            samples,
+            rate: audio.rate,
+        };
+        let Some(heard) = partials(&part, note.hz) else {
+            continue;
+        };
+        let moments = heard.cents.len();
+        let within = |from: f64, to: f64| {
+            let first = ((from - heard.from) / HOP).max(0.0).ceil() as usize;
+            let last = ((note.length - to - heard.from) / HOP).max(0.0) as usize;
+            first.min(moments)..last.min(moments)
+        };
+        let middle = within(0.12, 0.12);
+        if middle.len() < 20 {
+            continue;
+        }
+        let sum = |of: &[Vec<f64>], m: usize| of.iter().map(|p| p[m]).sum::<f64>();
+        let of_band = |of: &[Vec<f64>], (low, high): (f64, f64)| -> Vec<Vec<f64>> {
+            let mut n = 0.0;
+            let own = of.iter().filter(|_| {
+                n += 1.0;
+                (low..high).contains(&(n * heard.hz))
+            });
+            own.cloned().collect()
+        };
+        let sways = band(&heard.cents[middle.clone()], 1.0 / HOP, 4.0, 8.5, 2);
+        add("sways".into(), std::f64::consts::SQRT_2 * deviation(&sways));
+        let whole: Vec<f64> = middle.clone().map(|m| db(sum(&heard.own, m))).collect();
+        add(
+            "wanders".into(),
+            deviation(&band(&whole, 1.0 / HOP, 0.0, 3.0, 2)),
+        );
+        let levels = heard.own.iter().map(|p| -> Vec<f64> {
+            let levels = p[middle.clone()].iter();
+            levels.map(|&power| db(power + 1e-15)).collect()
+        });
+        let levels: Vec<Vec<f64>> = levels.collect();
+        let mean = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
+        let most = levels.iter().map(|x| mean(x)).fold(f64::MIN, f64::max);
+        let heard_well = levels.iter().filter(|x| mean(x) > most - 35.0).take(15);
+        let wobbles = heard_well.map(|x| deviation(&band(x, 1.0 / HOP, 3.0, 9.0, 2)));
+        if let Some(wobbles) = median(&wobbles.collect::<Vec<f64>>()) {
+            add("wobbles".into(), wobbles);
+        }
+        let middle = within(0.3, 0.2);
+        if note.length < HELD || middle.len() < 25 {
+            continue;
+        }
+        let power = |of: &[Vec<f64>]| middle.clone().map(|m| sum(of, m)).sum::<f64>();
+        let low = power(&of_band(&heard.own, (0.0, 1000.0)));
+        for (low_hz, high_hz) in BANDS {
+            let own = of_band(&heard.own, (low_hz, high_hz));
+            let name = |what: &str| format!("{what}.{low_hz}");
+            add(name("level"), db(power(&own) / low));
+            let between = of_band(&heard.between, (low_hz, high_hz));
+            add(name("between"), db(power(&between) / low));
+            let levels = own.iter().map(|p| -> Vec<f64> {
+                let levels = p[middle.clone()].iter();
+                levels.map(|&power| db(power + 1e-15)).collect()
+            });
+            let levels: Vec<Vec<f64>> = levels.collect();
+            let together: Vec<f64> = (0..middle.len()).map(|m| sum(&levels, m)).collect();
+            let count = levels.len() as f64;
+            let alone = levels.iter().map(|x| {
+                let own = x.iter().zip(&together);
+                let own: Vec<f64> = own.map(|(x, all)| x - all / count).collect();
+                deviation(&band(&own, 1.0 / HOP, 2.0, 30.0, 2))
+            });
+            if levels.len() > 1 {
+                let alone = median(&alone.collect::<Vec<f64>>());
+                add(name("alone"), alone.unwrap_or(f64::NAN));
+            }
+            if let Some(pulse) = pulse(&part, heard.hz, (low_hz, high_hz)) {
+                add(name("pulse"), pulse);
+            }
+        }
+    }
+    let hop = (rate * STEP) as usize;
+    let power = |x: &[f64]| db(x.iter().map(|x| x * x).sum::<f64>() / hop as f64 + 1e-14);
+    let levels: Vec<f64> = audio.samples.chunks_exact(hop).map(power).collect();
+    for pair in notes.windows(2) {
+        let (one, next) = (&pair[0], &pair[1]);
+        let close = (one.start + one.length - next.start).abs() < 0.03;
+        let at = (next.start / STEP) as usize;
+        if close && at >= 30 && at + 40 <= levels.len() {
+            let around = median(&levels[at - 30..at + 40]).unwrap_or(f64::NAN);
+            let least = levels[at - 20..at + 20].iter().copied();
+            add("turns".into(), around - least.fold(f64::INFINITY, f64::min));
+        }
+    }
+    values
+}
+
+/// What [`measure`] measures, by name, in order.
+pub fn names() -> Vec<String> {
+    let whole = ["sways", "wanders", "wobbles", "turns"].map(String::from);
+    let by_band = ["level", "alone", "pulse", "between"].into_iter();
+    let by_band = by_band.flat_map(|what| BANDS.map(|(low, _)| format!("{what}.{low}")));
+    whole.into_iter().chain(by_band).collect()
+}
+
+/// The median over all notes of each of [`names`].
+pub fn medians<'a>(values: impl Iterator<Item = &'a Value> + Clone) -> Vec<(String, f64)> {
+    let of = |name: String| {
+        let own = values.clone().filter(|v| v.name == name);
+        let middle = median(&own.map(|v| v.value).collect::<Vec<f64>>());
+        (name, middle.unwrap_or(f64::NAN))
+    };
+    names().into_iter().map(of).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A note whose pitch swings by 20 cents and whose level by 3 dB, over a
+    /// little noise.
+    #[test]
+    fn measures_a_note() {
+        let rate = 44_100;
+        let time = |i: usize| i as f64 / 44_100.0;
+        let hz = |i: usize| 200.0 * (20.0 / 1200.0 * (TAU * 6.0 * time(i)).sin()).exp2();
+        let pitches: Vec<f64> = (0..132_300).map(hz).collect();
+        let turns = turns(&pitches, rate);
+        let samples = turns.iter().enumerate().map(|(i, turns)| {
+            let level = 10f64.powf(3.0 * (TAU * time(i)).sin() / 20.0);
+            let wave: f64 = (1..40)
+                .map(|n| (TAU * f64::from(n) * turns).sin() / f64::from(n))
+                .sum();
+            0.1 * level * wave
+        });
+        let audio = Audio {
+            samples: samples.collect(),
+            rate,
+        };
+        let note = Scored {
+            start: 0.0,
+            hz: 200.0,
+            length: 3.0,
+        };
+        let values = medians(measure(&audio, &[note]).iter());
+        let of = |name: &str| values.iter().find(|v| v.0 == name).unwrap().1;
+        assert!((of("sways") - 20.0).abs() < 2.5, "{}", of("sways"));
+        assert!((of("wanders") - 2.1).abs() < 0.4, "{}", of("wanders"));
+        assert!(of("wobbles") < 0.3, "{}", of("wobbles"));
+        assert!(of("alone.2200") < 0.3, "{}", of("alone.2200"));
+        assert!(of("between.1500") < -45.0, "{}", of("between.1500"));
+        assert!(
+            (-16.7..-14.7).contains(&of("level.1500")),
+            "{}",
+            of("level.1500")
+        );
+    }
+
+    #[test]
+    fn chiff_plays_a_passage() {
+        let notes = scored("1.0\t146.8\t0.5\n1.52\t196\t1.0\n3.0\t98\t0.5\n").unwrap();
+        let audio = Audio {
+            samples: vec![0.1; 200_000],
+            rate: 44_100,
+        };
+        let (cut, notes) = passage(&audio, &notes).unwrap();
+        assert_eq!(cut.samples.len(), (2.9 * 44_100.0) as usize);
+        assert_eq!(notes[1].start, 0.52);
+        let played = played(&notes).unwrap();
+        assert_eq!(played.samples.len(), 48_000 * 31 / 10);
+        assert!(scored("1 2").is_err());
+    }
+}

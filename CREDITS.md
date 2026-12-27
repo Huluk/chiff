@@ -60,18 +60,15 @@ see its entry.
     (2019), CC0, <https://zenodo.org/records/5034983>.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
-- Cello (`crates/chiff/src/instrument/cello/`), fitted in chiff; not yet by a
-  recipe (see `doc/instruments/cello.md`):
-  - the strings, the resonances of the wood and the hiss of the bow to the
-    University of Iowa Musical Instrument Samples, Lawrence Fritts, Electronic
-    Music Studios, University of Iowa, free to use without restrictions,
+- Cello (`crates/chiff/src/instrument/cello/`), fitted in chiff
+  (`tuning/cello/`):
+  - the strings and the resonances of the wood to the University of Iowa
+    Musical Instrument Samples, Lawrence Fritts, Electronic Music Studios,
+    University of Iowa, free to use without restrictions,
     <https://theremin.music.uiowa.edu/MIS.html>;
-  - how dark the cello is also to TinySOL, Carmine-Emanuele Cella, Daniele
-    Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua Fineberg, Yan Maresz, IRCAM
-    (2020), CC BY 4.0, <https://zenodo.org/records/3685367>, and, with the
-    vibrato and the turns of the bow, to URMP, the University of Rochester
-    Multi-Modal Music Performance Dataset, Bochen Li, Xinzhao Liu, Karthik
-    Dinesh, Zhiyao Duan, Gaurav Sharma (2019), CC0,
+  - how dark the cello is and how the bow and the hand move, by hand, to URMP,
+    the University of Rochester Multi-Modal Music Performance Dataset, Bochen
+    Li, Xinzhao Liu, Karthik Dinesh, Zhiyao Duan, Gaurav Sharma (2019), CC0,
     <https://zenodo.org/records/5034983>.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.

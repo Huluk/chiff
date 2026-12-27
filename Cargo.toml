@@ -10,6 +10,7 @@ members = [
     "crates/chiff-check",
     "crates/chiff-tune",
     "tuning/chords",
+    "tuning/cello",
     "tuning/clarinet",
     "tuning/guitar",
     "tuning/harp",

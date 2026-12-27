@@ -46,13 +46,11 @@ cello's strongest are its own, measured.
 
 ## Fitted to
 
-The strings, the wood and the hair to the cello of the University of Iowa Musical
+The strings and the wood to the cello of the University of Iowa Musical
 Instrument Samples, recorded without a room: 228 notes, mf and ff. What the notes
 of all four strings share by frequency is the wood's, what they share by harmonic
-the string's. That cello is brighter than two others, of TinySOL (CC BY 4.0) and of
-URMP (CC0): the one played is as dark as that of URMP. The bow's swell, wander and
-turns, the edge, the looseness, the squeak and the hair are set by hand
-after URMP, the vibrato somewhat wider than there. See [credits](../../CREDITS.md).
-
-**Not reproducible yet**: the fit was made by scripts outside this repository.
-Before a release it needs a recipe, `tuning/cello`.
+the string's. That cello is brighter than the one of URMP (CC0): the one played is
+as dark as that. The bow's swell, wander and turns, the edge, the looseness, the
+squeak and the hair are set by hand after URMP, the vibrato somewhat wider than
+there. All of it stands in the [recipe](../../tuning/cello/README.md), which
+compares chiff with URMP's cellist. See [credits](../../CREDITS.md).

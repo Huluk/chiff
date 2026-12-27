@@ -89,6 +89,11 @@ pub use timeline::{Loudness, Mixer, Part, Stereo, Timeline};
 /// release. Items come with each instrument's recipe.
 #[cfg(feature = "tuning")]
 pub mod tuning {
+    /// The cello's wood and strings, and what is chosen by hand.
+    pub mod cello {
+        pub use crate::instrument::cello::tuning::{chosen, modes, strings};
+    }
+
     /// The guitars' strings and bodies, and their emphasis.
     pub mod guitar {
         pub use crate::instrument::guitar::tuning::{constants, emphasis};

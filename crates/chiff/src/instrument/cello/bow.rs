@@ -37,85 +37,85 @@ const HIGHEST: f64 = 13_000.0;
 /// How far a vibrato swings either way in cents on the C string and from A4 up,
 /// and its rate in Hz; each note draws its own, off by up to the shares after
 /// them.
-const VIBRATO: (f64, f64) = (18.0, 26.0);
-const VIBRATO_RATE: f64 = 5.6;
-const VIBRATO_OWN: (f64, f64) = (0.25, 0.08);
+pub(super) const VIBRATO: (f64, f64) = (18.0, 26.0);
+pub(super) const VIBRATO_RATE: f64 = 5.6;
+pub(super) const VIBRATO_OWN: (f64, f64) = (0.25, 0.08);
 
 /// How long after a note's start its vibrato sets in at the latest, and how
 /// long it grows, in seconds; and its share where the hand swings on from the
 /// note before in a slur.
-const VIBRATO_AFTER: f64 = 0.10;
-const VIBRATO_GROWS: f64 = 0.25;
-const VIBRATO_ON: f64 = 0.55;
+pub(super) const VIBRATO_AFTER: f64 = 0.10;
+pub(super) const VIBRATO_GROWS: f64 = 0.25;
+pub(super) const VIBRATO_ON: f64 = 0.55;
 
 /// How the pitch strays in cents: slowly, a few times a second, and from period
 /// to period.
-const STRAY: (f64, f64, f64) = (6.0, 3.5, 1.5);
+pub(super) const STRAY: (f64, f64, f64) = (6.0, 3.5, 1.5);
 
 /// How many cents flat a string starts at most, until it swings as the bow
 /// asks, some 40 ms later.
-const FLAT: f64 = 22.0;
+pub(super) const FLAT: f64 = 22.0;
 
 /// How the strength of the bow strays in dB: slowly, a few times a second, and
 /// from period to period.
-const UNEVEN: (f64, f64, f64) = (2.8, 2.8, 0.3);
+pub(super) const UNEVEN: (f64, f64, f64) = (2.8, 2.8, 0.3);
 
 /// The swell of a bow, in dB: how far below its fullest it starts, and how long
 /// it takes there, in seconds; how far it falls until it ends; and how far it
 /// is eased, over how many seconds, before it turns or leaves.
-const SWELL: (f64, f64) = (4.0, 0.28);
-const FALLS: f64 = 3.5;
-const EASED: (f64, f64) = (3.5, 0.06);
+pub(super) const SWELL: (f64, f64) = (4.0, 0.28);
+pub(super) const FALLS: f64 = 3.5;
+pub(super) const EASED: (f64, f64) = (3.5, 0.06);
 
 /// How many dB a bow is stronger or weaker than another at most.
-const OWN_LEVEL: f64 = 1.0;
+pub(super) const OWN_LEVEL: f64 = 1.0;
 
 /// How many dB a note's highest partials gain for one of its lowest, as the
 /// bow presses.
-const PRESSED: f64 = 1.6;
+pub(super) const PRESSED: f64 = 1.6;
 
 /// How long a finger takes to the next note of a slur, in seconds.
-const FINGER: f64 = 0.028;
+pub(super) const FINGER: f64 = 0.028;
 
 /// How long the string swings on where the bow turns.
-const TURNS: f64 = 0.07;
+pub(super) const TURNS: f64 = 0.07;
 
 /// How many times its hiss the hair adds as the bow catches the string, and
 /// as it turns or leaves; and how long that takes to fade, in seconds.
-const CATCH: (f64, f64) = (9.0, 9.0);
-const CATCHES: f64 = 0.035;
+pub(super) const CATCH: (f64, f64) = (9.0, 9.0);
+pub(super) const CATCHES: f64 = 0.035;
 
 /// The share of its hiss, as recorded, that the hair gives.
-const HISS: f64 = 0.35;
+pub(super) const HISS: f64 = 0.35;
 
 /// Where the edge of the tone begins, in Hz, that flares up and fades by
 /// itself: how strong it is in dB beside the recordings that the strings are
 /// fitted to, by how many it strays, how much stronger one note's is than
 /// another's at most, and how it flares before the bow turns, at most and over
 /// how many seconds.
-const EDGE: f64 = 2_800.0;
-const EDGE_LEVEL: f64 = -4.0;
-const EDGE_STRAYS: f64 = 10.0;
-const EDGE_OWN: f64 = 5.0;
-const FLARES: (f64, f64) = (12.0, 0.22);
+pub(super) const EDGE: f64 = 2_800.0;
+pub(super) const EDGE_LEVEL: f64 = -4.0;
+pub(super) const EDGE_STRAYS: f64 = 10.0;
+pub(super) const EDGE_OWN: f64 = 5.0;
+pub(super) const FLARES: (f64, f64) = (12.0, 0.22);
 
 /// From about where on each partial goes its own way, in Hz and at the least by
 /// which partial, so that they do not buzz as one; the share of each that stays, and how far the rest strays,
 /// so many times a second.
-const LOOSE: f64 = 1_300.0;
-const LOOSE_FROM: f64 = 5.0;
-const STAYS: f64 = 0.4;
-const LOOSENS: (f64, f64) = (1.25, 7.0);
+pub(super) const LOOSE: f64 = 1_300.0;
+pub(super) const LOOSE_FROM: f64 = 5.0;
+pub(super) const STAYS: f64 = 0.4;
+pub(super) const LOOSENS: (f64, f64) = (1.25, 7.0);
 
 /// The squeak of the string: lines at no multiple of its pitch, in Hz and dB
 /// beside the note; how far they waver, as a share; and by how many dB they
 /// come and go.
-const SQUEAK: [(f64, f64); 2] = [(5_700.0, -53.0), (7_400.0, -56.0)];
-const WAVERS: (f64, f64) = (0.035, 0.02);
-const COMES: f64 = 18.0;
+pub(super) const SQUEAK: [(f64, f64); 2] = [(5_700.0, -53.0), (7_400.0, -56.0)];
+pub(super) const WAVERS: (f64, f64) = (0.035, 0.02);
+pub(super) const COMES: f64 = 18.0;
 
 /// About how strong a note is, which the squeak is set against.
-const NOTE_STRENGTH: f64 = 0.15;
+pub(super) const NOTE_STRENGTH: f64 = 0.15;
 
 /// A period of the string: as it swings held firmly by the bow, the edge of
 /// that tone, and with only its lower partials, as it starts and as it rings
