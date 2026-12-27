@@ -862,7 +862,7 @@ before, as the short notes would be taken for the melody's own.
 | `Shake` | note, above, note, above, then held | 400 ms |
 | `ShortShake` | note, above, then held | 190 ms |
 | `StrikeUp` | below, note, below, then held | 280 ms |
-| `LeanAbove`, `LeanBelow` | above or below for a quarter of the note, at most 220 ms, then the note | 180 ms |
+| `LeanAbove`, `LeanBelow` | above or below for half the note, two thirds of a dotted one, then the note, 5 dB softer | 90 ms |
 | `SecondVoice(s)` | with the note one `s` semitones below it | any |
 | `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, 22 ms apart, just before the note | any |
 | `FallingChord([s, …])` | the note, then such notes from the highest down, 45 ms apart | 68 ms a note |
@@ -941,7 +941,7 @@ harpist more, and otherwise than before.
   [Andrew Lawrence-King](../CREDITS.md) advises for Irish and 18th-century
   music: a phrase closes with a shake, on the note above its last or the one
   below, and a longer note has a longer one; a long last note reached from below
-  is struck up to; one leans on a long note after a shorter one; and
+  is struck up to; one leans on a long note after a shorter one, for half of it; and
   few and short ornaments suit a modern harp. The last chord may fall from the
   top down, as Bunting (1840) describes.
 
@@ -970,7 +970,9 @@ harpist more, and otherwise than before.
   alone hardly tells its key, so give the harmony where it is known. A
   note of a chord that is not of the key and not in the tune is left out. Second
   voices are 3 to 9 semitones below the note, chords only where the track is the
-  melody alone, as a left hand has its own.
+  melody alone, as a left hand has its own. Notes are leaned on only over a left
+  hand, as without a chord to rub against they sound wrong, and not where the tune
+  ends a phrase on the tonic, which would come late.
 
 ### Rubato
 

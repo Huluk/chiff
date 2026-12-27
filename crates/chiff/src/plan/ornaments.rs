@@ -46,8 +46,9 @@ pub enum Ornament {
     ShortShake,
     /// The one below, the note, the one below and the note, as a shake.
     StrikeUp,
-    /// The one above for up to a quarter of the note's length, then the note,
-    /// softer.
+    /// The one above for half the note's length, two thirds of a dotted one's,
+    /// then the note, much softer. It is dotted where it lasts 1.5, 3 or 6 times
+    /// as long as the note before.
     LeanAbove,
     /// As from above, from the one below.
     LeanBelow,
@@ -92,9 +93,6 @@ const FALLING_DB: [f64; 3] = [-4.0, -4.5, -5.0];
 /// much longer or shorter as they are, within bounds.
 const SHAKEN: f64 = 900_000.0;
 const SLOWER: (f64, f64) = (0.8, 1.5);
-
-/// How long one leans at most.
-const LEAN: Micros = Micros(220_000);
 
 /// How much softer the notes added are than the note, in dB, but for the
 /// first of a trill and of a turn. A guess; on the harp they are as loud, as
@@ -143,7 +141,12 @@ pub fn play_ornaments(
     };
     let by_time = accent::by_time(track.instrument.kind());
     let mut done = vec![false; track.events.len()];
-    for &(at, ornament) in ornaments {
+    // As written: by the notes before any of them is played with an ornament.
+    let dotted = |&(at, ornament): &(usize, Ornament)| {
+        matches!(ornament, Ornament::LeanAbove | Ornament::LeanBelow) && is_dotted(&track, at)
+    };
+    let dotted: Vec<bool> = ornaments.iter().map(dotted).collect();
+    for (&(at, ornament), dotted) in ornaments.iter().zip(dotted) {
         let Some(Event::Note(note)) = track.events.get(at) else {
             continue;
         };
@@ -158,7 +161,7 @@ pub fn play_ornaments(
             }
             continue;
         }
-        let Some(parts) = parts(ornament, note.length, speed) else {
+        let Some(parts) = parts(ornament, note.length, dotted, speed) else {
             continue;
         };
         done[at] = true;
@@ -324,7 +327,8 @@ pub(crate) fn fits_ornament(track: &Track, at: usize, ornament: Ornament) -> boo
     let fits = if ornament.is_chord() {
         chord(track, ornament, note, speed).is_some()
     } else {
-        parts(ornament, note.length, speed).is_some()
+        // Dotted or not, a note fits the same.
+        parts(ornament, note.length, false, speed).is_some()
     };
     note.start.0 >= 0 && fits
 }
@@ -426,8 +430,8 @@ const STRIKE_UP: Shaded = (
 );
 const MORDENT: Shaded = (&[(Step::Note, 90.0, 0.0), (Step::Below, 65.0, -2.5)], -3.0);
 
-/// The level of a note leaned on.
-const LEANED_DB: f64 = -2.0;
+/// The level of a note leaned on. Set by ear.
+const LEANED_DB: f64 = -5.0;
 
 /// The notes of a `shaded` ornament on a note `length` long.
 fn shaded((notes, held): Shaded, length: Micros, speed: Speed) -> Option<Vec<Part>> {
@@ -452,12 +456,30 @@ fn hold(mut parts: Vec<Part>, length: Micros, db: f64) -> Option<Vec<Part>> {
     leaves_a_third(before, length).then_some(parts)
 }
 
-/// The notes of `ornament` on a note `length` long; none where it is too
-/// short.
-fn parts(ornament: Ornament, length: Micros, speed: Speed) -> Option<Vec<Part>> {
+/// Whether the note of `track` at the place `at` is a dotted one, by the note of
+/// its hand before it.
+fn is_dotted(track: &Track, at: usize) -> bool {
+    let Some(Event::Note(note)) = track.events.get(at) else {
+        return false;
+    };
+    let before = track.events.iter().filter_map(|event| match event {
+        Event::Note(other) if other.hand == note.hand && other.start < note.start => Some(other),
+        _ => None,
+    });
+    before.max_by_key(|other| other.start).is_some_and(|other| {
+        let times = note.length.0 as f64 / other.length.0 as f64;
+        [1.5, 3.0, 6.0]
+            .iter()
+            .any(|dotted| (times / dotted - 1.0).abs() < 0.1)
+    })
+}
+
+/// The notes of `ornament` on a note `length` long, `dotted` or not; none where
+/// it is too short.
+fn parts(ornament: Ornament, length: Micros, dotted: bool, speed: Speed) -> Option<Vec<Part>> {
     let lasts = length.0;
     let lean = |step| {
-        let length = Micros(LEAN.0.min(lasts / 4));
+        let length = Micros(if dotted { lasts / 3 * 2 } else { lasts / 2 });
         (length.0 >= speed.grace).then(|| {
             vec![Part {
                 step,
@@ -799,9 +821,27 @@ mod tests {
             [(64, 90, 0.0), (62, 65, -2.5), (64, 745, -3.0)]
         );
         for (ornament, key) in [(Ornament::LeanAbove, 65), (Ornament::LeanBelow, 62)] {
-            let leaned = [(key, 220, 0.0), (64, 680, -2.0)];
+            let leaned = [(key, 450, 0.0), (64, 450, -5.0)];
             assert_eq!(on(harp(), ornament, 900), leaned);
-            assert_eq!(on(harp(), ornament, 170).len(), 1);
+            assert_eq!(on(harp(), ornament, 85).len(), 1);
+        }
+    }
+
+    /// Two thirds of a dotted note, by the note written before it, though that
+    /// has an ornament too.
+    #[test]
+    fn leans_longer_on_a_dotted_note() {
+        for (beats, leaned) in [(1, 150), (2, 300), (3, 600), (4, 600), (6, 1200)] {
+            let track = melody(harp(), 300_000, &[(62, 1), (60, beats)]);
+            let signs = [(0, Ornament::ShortShake), (1, Ornament::LeanAbove)];
+            let played = play_ornaments(track, &signs);
+            let start = |note: &TrackNote| note.pitch == Pitch::Key(60) && note.start.0 >= 300_000;
+            let held = played.events.iter().find_map(|event| match event {
+                Event::Note(note) if start(note) => Some(note),
+                _ => None,
+            });
+            let held = held.unwrap();
+            assert_eq!((held.start.0 / 1000 - 300, held.gain_db), (leaned, -5.0));
         }
     }
 

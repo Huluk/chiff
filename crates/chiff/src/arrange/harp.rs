@@ -146,6 +146,7 @@ pub(super) fn along<'a>(
         notes: melody,
         // A left hand or a fuller right one plays the chords.
         alone: track.events.len() == melody.len(),
+        tonic: harmony.key.tonic,
         ends: endings(melody, &weights, harmony),
         again: repeats(melody),
         places,
@@ -234,6 +235,7 @@ struct Tune<'a, 'n> {
     bars: &'a Bars,
     notes: &'a [(usize, &'n TrackNote)],
     alone: bool,
+    tonic: u8,
     ends: Vec<f64>,
     again: Vec<Again>,
     places: Vec<Option<Place>>,
@@ -319,7 +321,11 @@ impl Tune<'_, '_> {
                     Some(..0) => Ornament::LeanAbove,
                     _ => Ornament::LeanBelow,
                 };
-                when(quick && long && step && after_short, -0.6, ornament)
+                // Its tension is against a chord: bare, it is a wrong note.
+                // Nor may it put off the tune's coming home.
+                let home = ends >= ENDS && key % 12 == self.tonic % 12;
+                let fits = !self.alone && !home && quick && long && step && after_short;
+                when(fits, -0.6, ornament)
             }
             Kind::SecondVoice => {
                 let (below, own) = second?;
@@ -672,6 +678,40 @@ mod tests {
                 assert!(!matches!(sign, Ornament::FallingChord(_)));
             }
         }
+    }
+
+    /// It leans on a long note only over a left hand, and not where the tune comes
+    /// home.
+    #[test]
+    fn leans_over_chords_but_not_home() {
+        let tune = melody(&[
+            (67, 1),
+            (65, 1),
+            (64, 1),
+            (65, 1),
+            (64, 4),
+            (64, 2),
+            (62, 2),
+            (60, 4),
+        ]);
+        let (tune, bars) = (harp(tune), bars(4, 4));
+        let harmony = harmonize(&tune, &bars, Key::new(0, Mode::Major)).unwrap();
+        let both = left_hand(tune.clone(), &bars, Figure::Held, &harmony).unwrap();
+        let leans = |track: &Track| {
+            let signs = (0..100).flat_map(|seed| {
+                let track = track.clone().seed(seed);
+                ornaments_over(&track, &bars, OrnamentStyle::Harp, 1.0, &harmony)
+            });
+            let on =
+                signs.filter(|(_, sign)| matches!(sign, Ornament::LeanAbove | Ornament::LeanBelow));
+            on.map(|(at, _)| at).collect::<Vec<usize>>()
+        };
+        assert!(leans(&tune).is_empty());
+        let over = leans(&both);
+        assert!(
+            !over.is_empty() && over.iter().all(|&at| at == 4),
+            "{over:?}"
+        );
     }
 
     /// Chords found in D minor for a tune with a B leave out the B♭.
