@@ -42,4 +42,4 @@ a repeated note that sounds different each time use
 [`Variation::PerSound`](../tracks.md#variation). The roll is the same for every seed.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
-[how it is built](../dev/instruments.md#harp).
+[how it is built](../dev/instruments/harp.md).

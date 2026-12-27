@@ -121,4 +121,4 @@ to 40 ms late, with a vibrato, a wavering and a breath of its own. In a run all 
 drawn from one seed.
 
 Fitted to groups of singers, never to one alone, from recordings named in the
-[credits](../../CREDITS.md); [how it is built](../dev/instruments.md#voice).
+[credits](../../CREDITS.md); [how it is built](../dev/instruments/voice.md).

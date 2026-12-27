@@ -150,6 +150,10 @@ end of a piece. The median depends on which falls count as stops: with 100 ms
 instead of 50 for the 13 dB there are 1067, half within 52 ms, in two groups, around
 20 ms and around 55 ms. chiff's 28 ms is a quick stop.
 
+Both of chiff's harps share it. Strings below C3, longer and heavier, are assumed to
+stop as fast. Left out: the touch of the hand, and the faint sound that stays in the
+recordings some 20 dB down, from the room and the strings still open.
+
 ## Where chiff differs
 
 - One string for each key, whatever the accent: chiff has no emphasis on

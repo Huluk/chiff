@@ -127,6 +127,12 @@ and octave 2.2 dB off on average against 3.4, but not their losses (16 % against
 - The fall let go around C1: 66 ms against 89 ms, the mean of two grands far
   apart. Above 4 kHz the action has no noise; the recordings' is some 80 dB
   below the note.
+- The dampers of the bass land at once; recorded, on one of the grands, they take
+  about 0.1 s.
+
+Not fitted here: how stiff the strings are follows a Steinway D (Jaatinen and
+Pätynen 2022). Which keys have a damper was read off the releases of the Steinway B
+and the Kawai of `vcsl-piano`.
 
 The choices by ear and the tolerances are in `inputs.toml`. `check` compares
 emphasis −1 with 1.6 times the recorded change; `piano.tsv` keeps all as

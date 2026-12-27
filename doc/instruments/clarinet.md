@@ -39,4 +39,4 @@ The seed draws the noise of the breath and the wavering of the tone. A run draws
 notes from one seed.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
-[how it is built](../dev/instruments.md#clarinet).
+[how it is built](../dev/instruments/clarinet.md).

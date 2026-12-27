@@ -92,4 +92,5 @@ proof of a perfect fit.
 - The 4′ is some 5 dB weaker below C5 than the Flemish one's.
 - Two 8′ strings start in step and are 2 to 3 dB stronger together for
   the first 0.3 s than recorded, where the quills pluck a little apart.
-- The 4′ and the lute stop each rest on one instrument.
+- The 4′ and the lute stop each rest on one instrument, so they are that one's
+  rather than typical.

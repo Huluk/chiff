@@ -31,4 +31,4 @@ At 1 it swings around 15 cents each way on the lowest notes and 22 from A4 up, a
 5.6 Hz, no swing quite like the next. The open C string does not swing.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
-[how it is built](../dev/instruments.md#cello).
+[how it is built](../dev/instruments/cello.md).

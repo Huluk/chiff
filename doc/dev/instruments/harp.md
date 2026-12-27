@@ -1,0 +1,74 @@
+# Harp: how it works
+
+- **Use it:** [harp](../../instruments/harp.md)
+- **Code:** `crates/chiff/src/instrument/harp/`, on the plucked and modal strings of `synth/`
+- **Recipe:** [harp](../../../tuning/harp/README.md): the recordings, the fit and how close it comes
+
+## Strings
+
+Each string is one of a recorded harp, plucked at medium strength: 23 of a
+concert harp, E1 to F7, and 58 of a folk harp, one for every semitone and each
+the mean of two plucks. A note plays the nearest one, tuned to its pitch. Every partial has its own pitch, level, phase and decay, and
+most swing in two ways at once, which fall at different speeds and beat. So the
+timbre differs a little from string to string, as on a harp, and a note falls
+quickly at first and slower after.
+
+Four things are not as recorded:
+
+- each string's partials are drawn half way, in level and decay, to those of its
+  neighbours, so that none stands out;
+- all strings are equally loud;
+- a fundamental lies at most 12 dB below its note 60 ms after the pluck, so
+  that low notes are heard at their pitch;
+- partials that are gone within some 50 ms, and on a few strings all but the
+  fundamental, are turned down where their peak would keep the note quieter than
+  others.
+
+A string slips off the fingertip within 12 ms at C3 and below, 6 ms at D4 and
+3 ms from A♯4 up.
+
+## Board
+
+The string sets a board ringing, with the resonances of the piano's but without
+its noise. Only what the board rings by itself is added, as the recorded strings
+hold what it does to their partials. It is gone within 0.9 s and carries on
+under strings that a hand stops.
+
+## Rolls
+
+The natural roll is a guess, not a fit: no recording of rolled chords
+is at hand to measure. A finger plucks one string after another, 35 ms
+apart, slower than a pick sweeps across a guitar's strings, each string
+up to 5 ms early or late by its place in the roll so that it does not
+sound mechanical. The last of n strings starts (n − 1) × 35 ms after the
+first, give or take 5 ms (280 ms for 9 notes). A falling roll is the
+rising one mirrored: the same starts in reverse.
+
+Rolls can be long, so leave room for the roll in the chord's length: a
+chord too short for it is [`InvalidSpread`](../../errors.md#invalidspread).
+`Chord::natural_offsets` gives the starts.
+
+## Release
+
+`Sound::Release` is what sounds of a note or a chord let go: the hand stops the
+strings, which fall by 20 dB within about 65 ms, all pitches and partials alike,
+and the [board](#board) rings out. A chord's strings are stopped at once; one not
+yet plucked by then stays silent. In a track each note is
+stopped at its written end, so write a string that is to ring on as long as it
+rings. Left hands made up by [`chiff::arrange::left_hand`](../../arranging.md#left-hand) in
+`Broken`, `OpenFifths` and `OpenChords` are written so.
+
+Both harps share the time, 28 ms to 1/e.
+
+## Seed
+
+No two plucks of a string are alike, and the seed says which one sounds: each
+partial is a little stronger or weaker (by 2 to 5 dB, the fundamental by 0.4) and
+falls faster or slower (by some 20 %) than the string's on the whole. The
+loudness stays. The same seed gives the same pluck, and a release fits the note of
+its seed.
+
+In a track each note is plucked anew only with
+[`Variation::PerSound`](../../tracks.md#variation) (`"variation": "per_sound"`); by default all
+have the track's seed, and a pitch repeated sounds alike. The roll's unevenness is
+fixed by place, whatever the seed.

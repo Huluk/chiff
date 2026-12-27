@@ -11,7 +11,7 @@ Nothing here is needed to use chiff; for that start at the
 - [The planner](planner.md): how a track becomes sounds and places for them.
 - [How arranging works](arranging.md): what made-up hands, chords, ornaments and
   playing are fitted to.
-- [Notes on the instruments](instruments.md): where each model is, how it changed.
+- [Notes on the instruments](instruments/README.md): where each model is, how it works, how it changed.
 - [Order of checks](checks.md): which error a wrong request gets.
 - [The interface](../interface): every public type and function, signatures only.
 

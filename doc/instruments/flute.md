@@ -51,4 +51,4 @@ The seed draws the noise of the breath and the slow wandering of the tone. A run
 all its notes from one seed.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
-[how it is built](../dev/instruments.md#flute).
+[how it is built](../dev/instruments/flute.md).

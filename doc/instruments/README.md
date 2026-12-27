@@ -3,7 +3,7 @@
 One page per instrument: what it plays, its options and how it behaves. Options are also in the rustdoc of each instrument's type;
 the highest pitches are in [one table](#highest-pitch), and how the
 models are built and what was tried in
-[notes on the instruments](../dev/instruments.md).
+[notes on the instruments](../dev/instruments/README.md).
 
 | Instrument | Plays | Status |
 |---|---|---|
