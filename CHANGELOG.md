@@ -3,6 +3,11 @@
 What someone calling chiff meets differently, one section per version of
 `chiff` and `chiff-organ`, which are released together.
 
+## Unreleased
+
+- **The cello sounds softer**: closer to a recorded cello in tone, quicker to
+  speak after a rest, and with a calmer top. Its `revision` is 2.
+
 ## 0.2.0
 
 A breaking release. Tracks are now played by a timeline instead of being
