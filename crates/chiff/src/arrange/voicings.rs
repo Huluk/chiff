@@ -1,8 +1,7 @@
-//! Chords struck as blocks: a bass on the root and the whole chord close above it,
-//! in the inversion nearest the chord before. The placement is Tontreffer's.
+//! Which keys a chord is played on: a bass on the root and the whole chord close above
+//! it, in the inversion nearest the chord before. The placement is Tontreffer's.
 
-use crate::arrange::harmony::{Chord, StruckChord};
-use crate::{Pitch, TrackChord};
+use crate::arrange::harmony::Chord;
 
 /// The lowest key of the bass, E2, and of the notes above it, E3: each lies less than
 /// an octave above its own, so that the bass is always the lower.
@@ -12,14 +11,15 @@ const LOWEST_UPPER: u8 = 52;
 /// Where the notes above the first bass are taken to come from.
 const FIRST: u8 = 58;
 
-/// The chords of [`block_chords()`](crate::arrange::block_chords()).
-pub(super) fn voice(strikes: &[StruckChord]) -> Vec<TrackChord> {
+/// The keys of [`voicings()`](crate::arrange::voicings()).
+pub(super) fn voice(chords: &[Chord]) -> Vec<Vec<u8>> {
     let mut before = vec![FIRST];
-    let voiced = strikes.iter().map(|strike| {
-        before = nearest(strike.chord, &before);
-        let bass = from(LOWEST_BASS, strike.chord.root);
-        let keys = std::iter::once(bass).chain(before.iter().copied());
-        TrackChord::new(keys.map(Pitch::Key).collect(), strike.start, strike.length)
+    let voiced = chords.iter().map(|&chord| {
+        before = nearest(chord, &before);
+        let bass = from(LOWEST_BASS, chord.root);
+        std::iter::once(bass)
+            .chain(before.iter().copied())
+            .collect()
     });
     voiced.collect()
 }
@@ -57,7 +57,6 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
-    use crate::Micros;
     use crate::arrange::harmony::ChordKind::{self, *};
 
     const KINDS: [ChordKind; 10] = [
@@ -74,15 +73,8 @@ mod tests {
     ];
 
     fn keys(row: &[(u8, ChordKind)]) -> Vec<Vec<u8>> {
-        let strike = |&(root, kind)| StruckChord::new(Chord::new(root, kind), Micros(0), Micros(1));
-        let row: Vec<StruckChord> = row.iter().map(strike).collect();
-        let key = |pitch: &Pitch| match pitch {
-            Pitch::Key(key) => *key,
-            other => panic!("{other:?}"),
-        };
-        let chords = voice(&row);
-        let keys = chords.iter().map(|c| c.pitches.iter().map(key).collect());
-        keys.collect()
+        let chords = row.iter().map(|&(root, kind)| Chord::new(root, kind));
+        voice(&chords.collect::<Vec<_>>())
     }
 
     #[test]
@@ -108,15 +100,6 @@ mod tests {
         assert_eq!(keys(&[(12, Major)]), keys(&[(0, Major)]));
         assert_eq!(keys(&[(255, Sixth)]), keys(&[(3, Sixth)]));
         assert!(keys(&[]).is_empty());
-    }
-
-    #[test]
-    fn keeps_the_times() {
-        let strike =
-            |start, length| StruckChord::new(Chord::new(0, Major), Micros(start), Micros(length));
-        let voiced = voice(&[strike(5, 10), strike(40, 7)]);
-        let times: Vec<_> = voiced.iter().map(|c| (c.start.0, c.length.0)).collect();
-        assert_eq!(times, [(5, 10), (40, 7)]);
     }
 
     /// Every chord after every placing of every other that a row can come to, held

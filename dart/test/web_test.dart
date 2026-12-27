@@ -56,7 +56,7 @@ void main() {
       expect(() => arrangeLeftHand({}, {}), throwsStateError);
       expect(() => arrangeRightHand({}, {}), throwsStateError);
       expect(() => arrangeOrnaments({}), throwsStateError);
-      expect(() => arrangeBlockChords([]), throwsStateError);
+      expect(() => findVoicings([]), throwsStateError);
       expect(() => findChords({}), throwsStateError);
       expect(() => findDownbeat({}), throwsStateError);
       expect(() => findKey({}), throwsStateError);

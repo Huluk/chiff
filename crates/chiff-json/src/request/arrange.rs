@@ -5,8 +5,8 @@
 use std::fmt;
 
 use chiff::arrange::{
-    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure,
-    StruckChord, Tune, TuneError, TuneNote, harmonize, left_hand, right_hand, right_hand_in,
+    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure, Tune,
+    TuneError, TuneNote, harmonize, left_hand, right_hand, right_hand_in,
 };
 use chiff::{Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
@@ -167,15 +167,6 @@ pub(crate) struct ChordJson {
     kind: ChordKindJson,
 }
 
-/// A chord to strike.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct StruckChordJson {
-    chord: ChordJson,
-    start: i64,
-    length: i64,
-}
-
 #[derive(Deserialize, Serialize, Clone, Copy)]
 enum ChordKindJson {
     #[serde(rename = "major")]
@@ -223,8 +214,8 @@ pub(crate) fn parse_tune(json: &str) -> Result<TuneJson, serde_json::Error> {
     serde_json::from_str(json)
 }
 
-/// Reads chords to strike from their JSON.
-pub(crate) fn parse_strikes(json: &str) -> Result<Vec<StruckChordJson>, serde_json::Error> {
+/// Reads chords, one after another, from their JSON.
+pub(crate) fn parse_chords(json: &str) -> Result<Vec<ChordJson>, serde_json::Error> {
     serde_json::from_str(json)
 }
 
@@ -261,14 +252,8 @@ fn harmony(
 }
 
 impl ChordJson {
-    fn read(&self) -> Chord {
+    pub(crate) fn read(&self) -> Chord {
         Chord::new(self.root, self.kind.into())
-    }
-}
-
-impl StruckChordJson {
-    pub(crate) fn read(&self) -> StruckChord {
-        StruckChord::new(self.chord.read(), Micros(self.start), Micros(self.length))
     }
 }
 

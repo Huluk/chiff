@@ -100,6 +100,23 @@ if let Some(key) = key(&tune)? { // D minor, F major or G Dorian
 
 `downbeat(&tune)` guesses the first bar line where the score does not say.
 
+### Voicings
+
+`voicings(&chords)` says which keys to play chords on, for when you know yourself when and
+how they are struck. It needs no melody, bars or key, so it also serves chant, songs
+without a metre and a single chord.
+
+```rust
+let row = [Chord::new(0, ChordKind::Major), Chord::new(9, ChordKind::Minor)];
+assert_eq!(voicings(&row), [[48, 52, 55, 60], [45, 52, 57, 60]]);
+```
+
+- The lowest key is the root, from E2 up. The whole chord lies close above it, from E3 up,
+  sixths and sevenths too.
+- Each chord takes the inversion nearest the one before in the list. So give a song as one
+  list: a chord alone, or at the start of a phrase, may lie differently.
+- To play them under a melody in the same track, make them notes of `Hand::Lower`.
+
 ## Left hand
 
 `left_hand(track, &bars, figure, &harmony)` writes a left hand under a melody, on
@@ -124,30 +141,6 @@ rests where the melody goes too low for it.
 
 It is refused with a [`HandError`](errors.md#errors-of-a-hand) on another
 instrument, for bars out of order, and where the track has a lower hand already.
-
-## Block chords
-
-`block_chords(&strikes)` plays chords where you say, all the notes of each at once. It
-needs no melody, bars or key, so it also serves chant, songs without a metre and a single
-chord.
-
-```rust
-// C, then A minor, a second each: 48 52 55 60, then 45 52 57 60.
-let strikes = [
-    StruckChord::new(Chord::new(0, ChordKind::Major), Micros(0), Micros(1_000_000)),
-    StruckChord::new(Chord::new(9, ChordKind::Minor), Micros(1_000_000), Micros(1_000_000)),
-];
-let events = block_chords(&strikes).into_iter().map(Event::Chord).collect();
-let track = Track::new(piano, Style::Harmony(Lead::Highest), events);
-```
-
-- The root is the bass, from E2 up. The whole chord lies close above it, from E3 up,
-  sixths and sevenths too.
-- Each chord takes the inversion nearest the one before in the list. So give a song as one
-  list: a chord alone, or at the start of a phrase, may lie differently.
-- No note is left out for a melody.
-- Add them to a track of `Style::Harmony` to have every note struck together. In
-  `Style::Strums` and `Style::Single` a harp rolls them and a guitar strums them.
 
 ## Right hand
 

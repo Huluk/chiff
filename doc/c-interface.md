@@ -159,10 +159,10 @@ show, change or play them. No session is needed.
 |---|---|
 | `chiff_arrange_left_hand` | the notes of a left hand under the track's melody |
 | `chiff_arrange_right_hand` | the notes that make the melody fuller, for the hand that plays it |
-| `chiff_arrange_block_chords` | [chords](arranging.md#block-chords) struck where you say, each a `chord` event ([JSON](dev/json.md#block-chords)) |
 | `chiff_arrange_ornaments` | the [ornaments](#ornaments-chosen) the track is played with |
 | `chiff_arrange_chords` | [chords for a tune](#chords-for-a-tune) |
 | `chiff_arrange_key` | the [key of a tune](#chords-for-a-tune), guessed |
+| `chiff_arrange_voicings` | the keys to play [chords](arranging.md#voicings) on ([JSON](dev/json.md#voicings)) |
 | `chiff_arrange_downbeat` | the tick of a tune's first bar line |
 
 Free what all but the last put into `out` with `chiff_arrange_free`.

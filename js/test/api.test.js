@@ -10,10 +10,10 @@ import {
   arrangeLeftHand,
   arrangeOrnaments,
   arrangeRightHand,
-  arrangeBlockChords,
   findChords,
   findDownbeat,
   findKey,
+  findVoicings,
   hasOrgan,
   initSync,
   readMidi,
@@ -223,22 +223,17 @@ test("finds chords for a tune", () => {
   ]);
 });
 
-test("strikes block chords", () => {
-  const strike = (root, kind, start) => {
-    return { chord: { root, kind }, start, length: 900_000 };
-  };
-  const strikes = [strike(0, "major", 0), strike(9, "minor", 1_000_000)];
-  const chords = arrangeBlockChords(strikes).map((event) => event.chord);
-  assert.deepEqual(
-    chords.map((chord) => chord.pitches.map((pitch) => pitch.key)),
-    [
-      [48, 52, 55, 60],
-      [45, 52, 57, 60],
-    ],
-  );
-  assert.deepEqual(chords.map((chord) => chord.start), [0, 1_000_000]);
-  assert.deepEqual(arrangeBlockChords([]), []);
-  assert.throws(() => arrangeBlockChords([strike(0, "sus4", 0)]), {
+test("finds the keys to play chords on", () => {
+  const chords = [
+    { root: 0, kind: "major" },
+    { root: 9, kind: "minor" },
+  ];
+  assert.deepEqual(findVoicings(chords), [
+    [48, 52, 55, 60],
+    [45, 52, 57, 60],
+  ]);
+  assert.deepEqual(findVoicings([]), []);
+  assert.throws(() => findVoicings([{ root: 0, kind: "sus4" }]), {
     code: "bad_json",
   });
 });

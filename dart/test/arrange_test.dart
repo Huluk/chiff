@@ -243,34 +243,20 @@ void main() {
     );
   });
 
-  test('strikes block chords', () {
-    Map<String, Object?> strike(int root, String kind, int start) => {
-      'chord': {'root': root, 'kind': kind},
-      'start': start,
-      'length': 900000,
-    };
-    final events = arrangeBlockChords([
-      strike(0, 'major', 0),
-      strike(9, 'minor', 1000000),
+  test('finds the keys to play chords on', () {
+    final chords = [
+      {'root': 0, 'kind': 'major'},
+      {'root': 9, 'kind': 'minor'},
+    ];
+    expect(findVoicings(chords), [
+      [48, 52, 55, 60],
+      [45, 52, 57, 60],
     ]);
-    final chords = [for (final event in events) event['chord'] as Map];
+    expect(findVoicings([]), isEmpty);
     expect(
-      [
-        for (final chord in chords)
-          [for (final pitch in chord['pitches'] as List) (pitch as Map)['key']],
-      ],
-      [
-        [48, 52, 55, 60],
-        [45, 52, 57, 60],
-      ],
-    );
-    expect(
-      [for (final chord in chords) (chord['start'], chord['length'])],
-      [(0, 900000), (1000000, 900000)],
-    );
-    expect(arrangeBlockChords([]), isEmpty);
-    expect(
-      () => arrangeBlockChords([strike(0, 'sus4', 0)]),
+      () => findVoicings([
+        {'root': 0, 'kind': 'sus4'},
+      ]),
       throwsA(
         isA<ChiffException>().having(
           (e) => e.error,

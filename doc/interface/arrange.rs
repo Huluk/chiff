@@ -22,8 +22,6 @@ pub fn left_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError>;
 
-pub fn block_chords(strikes: &[StruckChord]) -> Vec<TrackChord>;
-
 pub fn right_hand(
     track: Track,
     bars: &Bars,
@@ -60,6 +58,8 @@ pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError>;
 pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError>;
 
 pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError>;
+
+pub fn voicings(chords: &[Chord]) -> Vec<Vec<u8>>;
 
 pub fn downbeat(tune: &Tune) -> Result<i64, TuneError>;
 
@@ -123,15 +123,6 @@ pub struct Chord {
 }
 impl Chord {
     pub fn new(root: u8, kind: ChordKind) -> Chord;
-}
-
-pub struct StruckChord {
-    pub chord: Chord,
-    pub start: Micros,
-    pub length: Micros,
-}
-impl StruckChord {
-    pub fn new(chord: Chord, start: Micros, length: Micros) -> StruckChord;
 }
 
 pub enum ChordKind {

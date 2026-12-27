@@ -70,25 +70,6 @@ impl Chord {
     }
 }
 
-/// A chord struck at a time, for [`block_chords()`](crate::arrange::block_chords()).
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StruckChord {
-    pub chord: Chord,
-    pub start: Micros,
-    pub length: Micros,
-}
-
-impl StruckChord {
-    pub fn new(chord: Chord, start: Micros, length: Micros) -> StruckChord {
-        StruckChord {
-            chord,
-            start,
-            length,
-        }
-    }
-}
-
 /// Which notes a [`Chord`] has above its root.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

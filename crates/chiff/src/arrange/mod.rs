@@ -39,6 +39,10 @@
 //! # Ok::<(), chiff::arrange::HandError>(())
 //! ```
 //!
+//! Each call returns what it decided and nothing the caller knew. One that finds
+//! something, as [`chords()`], [`key()`] or [`ornaments()`], returns it as plain data; one
+//! that writes notes for a track, as [`left_hand()`], returns the track with them.
+//!
 //! The hands play a harmony and find none. Where the chords are not known,
 //! [`harmonize()`] finds them for a track and [`chords()`] for a [`Tune`] read
 //! from a score, which says more: both in a key the caller knows, or takes from
@@ -58,7 +62,6 @@ mod tune;
 
 // What does the work, private to this module.
 mod bass;
-mod block_chords;
 mod chain;
 mod check;
 mod chord_tables;
@@ -86,14 +89,15 @@ mod testing;
 #[doc(hidden)]
 pub mod tuning;
 mod voices;
+mod voicings;
 
 pub use bars::Bars;
 pub use error::{HandError, TuneError};
-pub use harmony::{Chord, ChordKind, Harmony, Key, Mode, StruckChord};
+pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
 pub use style::{Figure, OrnamentStyle, RightFigure};
 pub use tune::{Chant, Metre, Tune, TuneNote};
 
-use crate::{Ornament, Track, TrackChord};
+use crate::{Ornament, Track};
 use chord_tables::TABLES;
 
 /// `track` with a left hand made up under its melody, for a piano, a
@@ -126,25 +130,6 @@ pub fn left_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError> {
     left_hand::add(track, bars, figure, harmony)
-}
-
-/// The chords of `strikes` as they are struck, all the notes of each at once, to add to
-/// a track of any instrument that plays a harmony
-/// ([`Style::Harmony`](crate::Style::Harmony)). It needs no melody, bars or key.
-///
-/// The lowest note is the root, from E2 to E flat 3. Above it lies the whole chord in
-/// close position, its lowest note from E3 to E flat 4, in the inversion nearest these
-/// upper notes of the chord before in the list: the fewest semitones from each note to
-/// the nearest one there, added up; the earlier inversion of equals, the root position
-/// first. The first chord goes by B flat 3. So a chord depends on all before it: give a
-/// song as one list, not phrase by phrase.
-///
-/// Each comes with the start and the length of its strike, unchecked until the track is
-/// played, at 0 dB. No note is left out for a melody. An instrument that rolls chords in
-/// a [`Style::Strums`](crate::Style::Strums) or a [`Style::Single`](crate::Style::Single)
-/// rolls these there too.
-pub fn block_chords(strikes: &[StruckChord]) -> Vec<TrackChord> {
-    block_chords::voice(strikes)
 }
 
 /// `track` with notes made up under its melody, in the hand that plays it,
@@ -333,6 +318,19 @@ pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError> {
 /// that is not as [`Tune`] says is refused.
 pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
     chords::chords_by(&TABLES, tune, key)
+}
+
+/// The MIDI keys to play each of `chords` on, from the lowest up, for a caller that knows
+/// when and how to play them. It needs no melody, bars or key.
+///
+/// The lowest is the root, from E2 to E flat 3. Above it lies the whole chord in close
+/// position, its lowest note from E3 to E flat 4, in the inversion nearest these upper
+/// notes of the chord before: the fewest semitones from each note to the nearest one
+/// there, added up; the earlier inversion of equals, the root position first. The first
+/// chord goes by B flat 3. So a chord depends on all before it: give a song as one list,
+/// not phrase by phrase.
+pub fn voicings(chords: &[Chord]) -> Vec<Vec<u8>> {
+    voicings::voice(chords)
 }
 
 /// The first bar line of `tune`: 0, or where an upbeat before it ends. For

@@ -66,8 +66,9 @@ const { samples, held } = render(
 ```
 
 `render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
-`arrangeLeftHand`, `arrangeRightHand`, `arrangeBlockChords`, `arrangeOrnaments`,
-`findChords`, `findKey`, `findDownbeat` and `readMidi`
+`arrangeLeftHand`, `arrangeRightHand`, `arrangeOrnaments`,
+`findChords`, `findKey`, `findVoicings`,
+`findDownbeat` and `readMidi`
 ([MIDI files](../doc/dev/json.md#midi-files)) are the Rust API's;
 `Timeline.stereo()` puts one in [stereo](../doc/timeline.md#stereo);
 `wasm/chiff.d.ts` describes them once built. They block until done, so call them in a worker where it matters. Each

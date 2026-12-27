@@ -1,14 +1,13 @@
 //! What the interfaces return as JSON: notes `chiff::arrange` wrote and chords it
 //! found, in the shape doc/dev/json.md gives.
 
-use chiff::arrange::{StruckChord, TuneError, block_chords};
-use chiff::{Event, Hand, Pitch, Strength, Track, TrackChord, TrackHit, TrackNote};
+use chiff::arrange::{Chord, TuneError, voicings};
+use chiff::{Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
 use crate::request::arrange::{
-    HandFailure, StruckChordJson, TuneJson, parse_fuller, parse_left_hand, parse_strikes,
-    parse_tune,
+    ChordJson, HandFailure, TuneJson, parse_chords, parse_fuller, parse_left_hand, parse_tune,
 };
 use crate::request::track::parse_signs;
 
@@ -32,16 +31,6 @@ pub fn right_hand_json(track: &str, right_hand: &str) -> Result<String, Failure>
     added_json(crate::track(track)?, |track| right_hand.play_with(track))
 }
 
-/// The chords `strikes` describes, a JSON array of chords with their starts and lengths,
-/// as `block_chords` plays them: a JSON array of events, one for each, in their order.
-pub fn block_chords_json(strikes: &str) -> Result<String, Failure> {
-    let strikes = parse_strikes(strikes).map_err(|e| Failure::bad_json(format!("strikes: {e}")))?;
-    let strikes: Vec<StruckChord> = strikes.iter().map(StruckChordJson::read).collect();
-    let chords = block_chords(&strikes);
-    let events: Vec<EventOut> = chords.iter().map(EventOut::of_chord).collect();
-    serde_json::to_string(&events).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
-}
-
 /// The ornaments the track `track` describes is played with, as a JSON array in
 /// the shape of its `given` ones, each with the place of its event; empty
 /// without any. A failure to read the track is in track 0.
@@ -59,6 +48,15 @@ pub fn chords_json(tune: &str) -> Result<String, Failure> {
         .ok_or_else(|| Failure::bad_json("tune: missing field `key`"))?;
     let chords = tune.chords(key).map_err(invalid_tune)?;
     serde_json::to_string(&chords).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+}
+
+/// The keys to play each of the chords `chords` describes on, a JSON array of chords one
+/// after another: a JSON array of arrays of MIDI keys.
+pub fn voicings_json(chords: &str) -> Result<String, Failure> {
+    let chords = parse_chords(chords).map_err(|e| Failure::bad_json(format!("chords: {e}")))?;
+    let chords: Vec<Chord> = chords.iter().map(ChordJson::read).collect();
+    serde_json::to_string(&voicings(&chords))
+        .map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
 }
 
 /// The key of the tune `tune` describes, guessed, in the shape of its `key`, which
@@ -99,7 +97,6 @@ fn added_json(
 #[serde(rename_all = "snake_case")]
 pub(crate) enum EventOut {
     Note(NoteOut),
-    Chord(ChordOut),
     Hit(HitOut),
 }
 
@@ -114,15 +111,6 @@ pub(crate) struct NoteOut {
     hand: &'static str,
     #[serde(skip_serializing_if = "is_zero")]
     emphasis: f64,
-}
-
-/// A chord with nothing but its notes and times, as `block_chords` writes it.
-#[derive(Serialize)]
-pub(crate) struct ChordOut {
-    pitches: Vec<PitchOut>,
-    start: i64,
-    length: i64,
-    gain_db: f64,
 }
 
 #[derive(Serialize)]
@@ -143,23 +131,8 @@ enum PitchOut {
     Exact { key: u8, cents: f64 },
 }
 
-impl PitchOut {
-    fn of(pitch: Pitch) -> PitchOut {
-        match pitch {
-            Pitch::Key(key) => PitchOut::Key(key),
-            Pitch::Exact { key, cents } => PitchOut::Exact { key, cents },
-            _ => unreachable!("notes are written on keys"),
-        }
-    }
-
-    fn key(self) -> u8 {
-        let (PitchOut::Key(key) | PitchOut::Exact { key, .. }) = self;
-        key
-    }
-}
-
 impl EventOut {
-    /// Of a note or a hit, all that the hands and `chiff-midi` write.
+    /// Of a note or a hit, all that `chiff::arrange` and `chiff-midi` write.
     pub(crate) fn of(event: &Event) -> EventOut {
         match event {
             Event::Note(note) => EventOut::Note(NoteOut::of(note)),
@@ -168,22 +141,12 @@ impl EventOut {
         }
     }
 
-    fn of_chord(chord: &TrackChord) -> EventOut {
-        EventOut::Chord(ChordOut {
-            pitches: chord.pitches.iter().copied().map(PitchOut::of).collect(),
-            start: chord.start.0,
-            length: chord.length.0,
-            gain_db: chord.gain_db,
-        })
-    }
-
-    /// Its start, then its key, a chord's lowest.
+    /// Its start, then its key.
     fn place(&self) -> (i64, u8) {
         match self {
-            EventOut::Note(note) => (note.start, note.pitch.key()),
-            EventOut::Chord(chord) => {
-                let keys = chord.pitches.iter().map(|pitch| pitch.key());
-                (chord.start, keys.min().unwrap_or(0))
+            EventOut::Note(note) => {
+                let (PitchOut::Key(key) | PitchOut::Exact { key, .. }) = note.pitch;
+                (note.start, key)
             }
             EventOut::Hit(hit) => (hit.start, 0),
         }
@@ -207,7 +170,11 @@ impl HitOut {
 impl NoteOut {
     fn of(note: &TrackNote) -> NoteOut {
         NoteOut {
-            pitch: PitchOut::of(note.pitch),
+            pitch: match note.pitch {
+                Pitch::Key(key) => PitchOut::Key(key),
+                Pitch::Exact { key, cents } => PitchOut::Exact { key, cents },
+                _ => unreachable!("notes are written on keys"),
+            },
             start: note.start.0,
             length: note.length.0,
             gain_db: note.gain_db,
@@ -337,40 +304,27 @@ mod tests {
     }
 
     #[test]
-    fn writes_block_chords_that_a_track_takes() {
+    fn voices_every_kind_of_chord() {
         let kinds = [
             "major", "minor", "7", "m7", "maj7", "dim", "6", "m6", "m7b5", "7b5",
         ];
-        let strike = |(i, kind): (usize, &&str)| json!({"chord": {"root": i, "kind": kind}, "start": 500_000 * i, "length": 400_000});
-        let strikes: Vec<Value> = kinds.iter().enumerate().map(strike).collect();
-        let written = block_chords_json(&json!(strikes).to_string()).unwrap();
-        let events: Value = serde_json::from_str(&written).unwrap();
-        assert_eq!(events.as_array().unwrap().len(), kinds.len());
-        let track = json!({"instrument": {"piano": {}},
-            "style": {"harmony": {"lead": "highest"}}, "events": events});
-        let read = crate::track(&track.to_string()).unwrap();
-        for (event, i) in read.events.iter().zip(0..) {
-            let Event::Chord(chord) = event else {
-                panic!("{event:?}");
-            };
-            let four = !matches!(kinds[i as usize], "major" | "minor" | "dim");
-            assert_eq!(chord.pitches.len(), if four { 5 } else { 4 });
-            assert_eq!((chord.start.0, chord.length.0), (500_000 * i, 400_000));
+        let chords = kinds.map(|kind| json!({"root": 9, "kind": kind}));
+        let voiced = voicings_json(&json!(chords).to_string()).unwrap();
+        let voiced: Vec<Vec<u8>> = serde_json::from_str(&voiced).unwrap();
+        assert_eq!(voiced.len(), kinds.len());
+        for (keys, kind) in voiced.iter().zip(kinds) {
+            let triad = matches!(kind, "major" | "minor" | "dim");
+            assert_eq!(keys.len(), if triad { 4 } else { 5 }, "{kind}");
+            assert_eq!(keys[0], 45);
         }
-        assert_eq!(block_chords_json("[]").unwrap(), "[]");
-        for (strikes, says) in [
-            ("{}", "strikes: invalid type"),
-            (r#"[{"start": 0, "length": 1}]"#, "missing field `chord`"),
-            (
-                r#"[{"chord": {"root": 0, "kind": "sus4"}, "start": 0, "length": 1}]"#,
-                "unknown variant `sus4`",
-            ),
-            (
-                r#"[{"chord": {"root": 12, "kind": "7"}, "start": 0, "length": 1}]"#,
-                "a pitch class, 0 to 11",
-            ),
+        assert_eq!(voicings_json("[]").unwrap(), "[]");
+        for (chords, says) in [
+            ("{}", "chords: invalid type"),
+            (r#"[{"root": 0}]"#, "missing field `kind`"),
+            (r#"[{"root": 0, "kind": "sus4"}]"#, "unknown variant `sus4`"),
+            (r#"[{"root": 12, "kind": "7"}]"#, "a pitch class, 0 to 11"),
         ] {
-            let failure = block_chords_json(strikes).unwrap_err();
+            let failure = voicings_json(chords).unwrap_err();
             assert_eq!(failure.code, CHIFF_ERROR_BAD_JSON);
             assert!(failure.message.contains(says), "{}", failure.message);
         }

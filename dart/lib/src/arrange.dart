@@ -36,19 +36,6 @@ List<Map<String, Object?>> arrangeRightHand(
   Map<String, Object?> rightHand,
 ) => _events(rightHandJson(jsonEncode(track), jsonEncode(rightHand)));
 
-/// The chords of [strikes], each struck at once: events to add to a track, one
-/// `{'chord': ...}` for each, in their order. Empty without any.
-///
-/// A strike is JSON (`doc/dev/json.md`, "Block chords"), its times in µs:
-/// `{'chord': {'root': 9, 'kind': 'minor'}, 'start': 0, 'length': 500000}`. The
-/// root is the bass, from E2 up; the whole chord lies close above it, from E3
-/// up, in the inversion nearest the strike before. So give a song as one list,
-/// not phrase by phrase. It needs no melody, bars or key.
-/// Throws a [ChiffException] if chiff cannot read them.
-List<Map<String, Object?>> arrangeBlockChords(
-  List<Map<String, Object?>> strikes,
-) => _events(blockChordsJson(jsonEncode(strikes)));
-
 /// The ornaments [track] is played with, JSON as [ChiffTimeline.addTrack] takes
 /// it, those its `ornaments` improvise or give: each with the place of its event
 /// in the track, counted from 0, and named as JSON does, `(7, 'short_shake')` or
@@ -87,6 +74,19 @@ List<(int, Map<String, Object?>)> findChords(Map<String, Object?> tune) => [
 /// Throws as [findChords].
 Map<String, Object?>? findKey(Map<String, Object?> tune) =>
     jsonDecode(keyJson(jsonEncode(tune))) as Map<String, Object?>?;
+
+/// The MIDI keys to play each of [chords] on, from the lowest up, for each chord
+/// a list: `[[48, 52, 55, 60], [45, 52, 57, 60]]` for C and A minor.
+///
+/// A chord is as [findChords] returns it, `{'root': 9, 'kind': 'minor'}`. The
+/// root is the bass, from E2 up; the whole chord lies close above it, from E3
+/// up, in the inversion nearest the chord before. So give a song as one list,
+/// not phrase by phrase. When and how they are played is yours to choose.
+/// Throws a [ChiffException] if chiff cannot read them.
+List<List<int>> findVoicings(List<Map<String, Object?>> chords) => [
+  for (final keys in jsonDecode(voicingsJson(jsonEncode(chords))) as List)
+    (keys as List).cast(),
+];
 
 /// The tick of the first bar line of [tune], JSON as [findChords] takes it,
 /// but without a `key`: 0, or where an upbeat before it ends. It is the

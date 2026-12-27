@@ -52,9 +52,6 @@ long sounds in an isolate of their own (`Isolate.run`).
   `key` and what is known of the `figure`, the `chords` and, for a piano, the
   `amount`.
   Add them to the track before `arrangeLeftHand`.
-- `arrangeBlockChords(strikes)`: chords as events to add to a track, each struck at
-  once near the one before ([block chords](../doc/dev/json.md#block-chords)); a
-  strike holds its `chord`, its `start` and its `length`.
 - `arrangeOrnaments(track)`: the ornaments a track is played with, each with the
   place of its event, in the names its `ornaments` take under `given`: to show
   them, or to choose them over a whole song and play it in parts
@@ -64,6 +61,8 @@ long sounds in an isolate of their own (`Isolate.run`).
   its `key`, its `notes` and its `metre`. `findDownbeat(tune)`: the tick of its
   first bar line, if there is an upbeat to find. `findKey(tune)`: its key, guessed,
   by its key `signature` if given.
+- `findVoicings(chords)`: the MIDI keys to play each of a row of chords on, near the
+  one before ([voicings](../doc/dev/json.md#voicings)).
 - `readMidi(bytes, instruments:)`: a MIDI file's `bars`, `metres` and `parts`,
   each with a `track` to change and to give to `addTrack`
   ([MIDI files](../doc/dev/json.md#midi-files)). It is null where chiff has

@@ -5,13 +5,13 @@ library;
 
 export 'src/arrange.dart'
     show
-        arrangeBlockChords,
         arrangeLeftHand,
         arrangeOrnaments,
         arrangeRightHand,
         findChords,
         findDownbeat,
-        findKey;
+        findKey,
+        findVoicings;
 export 'src/native.dart'
     if (dart.library.js_interop) 'src/web.dart'
     show loadChiff;
