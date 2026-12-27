@@ -190,6 +190,7 @@ pub enum Instrument {
     Guitar(Guitar),
     Flute(Flute),
     Clarinet(Clarinet),
+    Cello(Cello),
     Organ(Organ),
     Claves(Claves),
     Metronome(Metronome),
@@ -208,6 +209,7 @@ pub enum InstrumentKind {
     Guitar,
     Flute,
     Clarinet,
+    Cello,
     Organ,
     Claves,
     Metronome,
@@ -278,6 +280,14 @@ pub struct Clarinet {
 impl Clarinet {
     pub fn sound(self, sound: ClarinetSound) -> Clarinet;
 }
+
+pub struct Cello {
+    pub vibrato: f64,
+}
+impl Cello {
+    pub fn vibrato(self, share: f64) -> Cello;
+}
+impl Default for Cello;
 
 #[derive(Default)]
 pub enum ClarinetSound {

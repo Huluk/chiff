@@ -3,7 +3,7 @@
 use super::{MAX_NOTE, MAX_RUN, Renderer};
 use crate::error::{DataSet, Error};
 use crate::instrument::{
-    Capability, Flute, Harpsichord, Instrument, Organ, OrganStops, Voice, guitar, harp,
+    Capability, Harpsichord, Instrument, Organ, OrganStops, Voice, cello, guitar, harp,
     harpsichord, organ, piano, plain_tone, voice,
 };
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
@@ -28,7 +28,8 @@ impl Renderer {
             }
             Sound::Note(note) => {
                 match &note.instrument {
-                    Instrument::Flute(flute) => check_flute(flute)?,
+                    Instrument::Flute(flute) => check_vibrato(flute.vibrato)?,
+                    Instrument::Cello(cello) => check_vibrato(cello.vibrato)?,
                     Instrument::Harpsichord(harpsichord) => check_harpsichord(harpsichord)?,
                     Instrument::Organ(organ) => {
                         self.organ_stops(*organ)?;
@@ -142,6 +143,8 @@ impl Renderer {
             Instrument::Flute(_) => below(half_rate),
             // Below half the sample rate.
             Instrument::Clarinet(_) => below(half_rate),
+            // Below 4 kHz and 0.45 of the sample rate.
+            Instrument::Cello(_) => below(cello::pitch_limit(self.sample_rate)),
             // From 1 Hz, finite, with a drawn rank's first partial below half
             // the sample rate.
             Instrument::Organ(organ) => {
@@ -312,11 +315,9 @@ fn check_key(key: Option<u8>, at: Option<usize>) -> Result<(), Error> {
 }
 
 /// Whether `flute`'s vibrato is a share from 0 to 1.
-pub(crate) fn check_flute(flute: &Flute) -> Result<(), Error> {
-    if !(0.0..=1.0).contains(&flute.vibrato) {
-        return Err(Error::InvalidVibrato {
-            vibrato: flute.vibrato,
-        });
+pub(crate) fn check_vibrato(vibrato: f64) -> Result<(), Error> {
+    if !(0.0..=1.0).contains(&vibrato) {
+        return Err(Error::InvalidVibrato { vibrato });
     }
     Ok(())
 }

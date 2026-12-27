@@ -58,7 +58,7 @@ mod timeline;
 
 pub use error::{DataSet, Error};
 pub use instrument::{
-    Capability, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
+    Capability, Cello, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Metronome, Organ,
     OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,

@@ -1,0 +1,287 @@
+//! The bow on the string: one period of the string's swing read over and over
+//! at the pitch of the moment, its strength and brightness by how firmly the
+//! bow holds it, and the hiss of the hair as it slips.
+
+use core::f64::consts::PI;
+
+use super::RELEASE;
+use super::strings::{Voice, string_of};
+use super::wood::Wood;
+use crate::math::note_of;
+use crate::random::{Random, seed_for, seed_of};
+use crate::synth::additive::smooth_noise;
+use crate::synth::loudness::{NOTE_LOUDNESS, lufs, weight_at};
+use crate::synth::rise;
+use crate::synth::run::hold_peak;
+
+/// A note on the bow, from sample `start`, let go or followed at `end`: on the
+/// bow of the note before where `slurred`; else its bow takes `attack` samples
+/// to set the string swinging. `joined` where another follows at once.
+pub(super) struct Bowed {
+    pub(super) hz: f64,
+    pub(super) start: usize,
+    pub(super) end: usize,
+    pub(super) slurred: bool,
+    pub(super) attack: usize,
+    pub(super) joined: bool,
+    pub(super) seed: i64,
+}
+
+/// Samples of a stored period.
+const PERIOD: usize = 4096;
+
+/// The highest partial the string drives, in Hz.
+const HIGHEST: f64 = 13_000.0;
+
+/// How far a vibrato swings either way in cents on the C string and from A4 up,
+/// its rate in Hz, how long after the note's start it sets in and how long it
+/// grows, in seconds.
+const VIBRATO: (f64, f64) = (11.0, 17.0);
+const VIBRATO_RATE: f64 = 5.7;
+const VIBRATO_AFTER: f64 = 0.12;
+const VIBRATO_GROWS: f64 = 0.35;
+
+/// How the pitch strays in cents: slowly, a few times a second, and from period
+/// to period.
+const STRAY: (f64, f64, f64) = (3.0, 2.0, 2.5);
+
+/// How the strength of the bow strays, slowly and a few times a second.
+const UNEVEN: (f64, f64) = (0.11, 0.05);
+
+/// How long a finger takes to the next note of a slur, in seconds.
+const FINGER: f64 = 0.028;
+
+/// How long the string swings on where the bow turns.
+const TURNS: f64 = 0.04;
+
+/// How many times its hiss the hair adds as the bow catches the string.
+const CATCH: f64 = 2.5;
+
+/// A period of the string: as it swings held firmly by the bow, and with only
+/// its lower partials, as it starts and as it rings on.
+struct Period {
+    firm: Vec<f64>,
+    soft: Vec<f64>,
+}
+
+fn period(drive: &[f64], gain: f64, hz: f64) -> Period {
+    let sines: Vec<f64> = (0..PERIOD)
+        .map(|i| (2.0 * PI * i as f64 / PERIOD as f64).sin())
+        .collect();
+    let sum = |level: &dyn Fn(usize) -> f64| {
+        let mut wave = vec![0.0; PERIOD + 1];
+        for (n, &a) in drive.iter().enumerate() {
+            let a = a * gain * level(n + 1);
+            if a.abs() < 1e-7 {
+                continue;
+            }
+            for (i, value) in wave.iter_mut().enumerate() {
+                *value += a * sines[(i * (n + 1)) % PERIOD];
+            }
+        }
+        wave
+    };
+    Period {
+        firm: sum(&|_| 1.0),
+        soft: sum(&|n| 1.0 / (1.0 + (n as f64 * hz / 450.0).powi(2))),
+    }
+}
+
+fn read(wave: &[f64], phase: f64) -> f64 {
+    let at = phase * PERIOD as f64;
+    let i = at as usize;
+    wave[i] + (wave[i + 1] - wave[i]) * (at - i as f64)
+}
+
+/// The gain that sets a string of `drive` at `hz`, swinging `cents` either way,
+/// to note loudness through `wood`.
+fn level(drive: &[f64], hz: f64, cents: f64, wood: &Wood, weight: &impl Fn(f64) -> f64) -> f64 {
+    let sways = [-0.9, -0.5, 0.0, 0.5, 0.9].map(|at: f64| (at * cents / 1200.0).exp2());
+    let mut power = 0.0;
+    for (n, a) in drive.iter().enumerate() {
+        for sway in sways {
+            let at = (n + 1) as f64 * hz * sway;
+            power += (a * wood.gain_at(at)).powi(2) * weight(at) / 10.0;
+        }
+    }
+    crate::signal::from_db(NOTE_LOUDNESS - lufs(power))
+}
+
+/// Appends `notes`, one after another, `total` samples at `rate`, to `out`.
+pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: &mut Vec<f32>) {
+    let wood = Wood::new(rate);
+    let weight = weight_at(rate);
+    let mut force = vec![0.0; total];
+    let mut from = 0;
+    let mut down = 1.0;
+    while from < notes.len() {
+        let on = |note: &Bowed| string_of(note_of(note.hz)).lowest;
+        let string = on(&notes[from]);
+        let more = notes[from + 1..]
+            .iter()
+            .take_while(|n| n.slurred && on(n) == string)
+            .count();
+        let next = notes.get(from + more + 1);
+        let bow = &notes[from..=from + more];
+        // The bow turning on a string stops its swing; one left for another
+        // string rings on.
+        let after = match next {
+            Some(next) if on(next) == string && bow[more].joined => After::Turns,
+            Some(next) if on(next) == string => After::Until(next.start),
+            _ => After::Rings,
+        };
+        stroke(bow, vibrato, down, after, rate, &wood, &weight, &mut force);
+        // The next bow goes the other way, and so does the string.
+        if next.is_some_and(|next| !next.slurred) {
+            down = -down;
+        }
+        from += more + 1;
+    }
+    let sound = wood.radiate(&force);
+    let start = out.len();
+    out.extend(sound.iter().map(|&x| x as f32));
+    hold_peak(&mut out[start..]);
+}
+
+/// What becomes of a string's swing after the last note of a bow: it rings on,
+/// up to a sample where the bow is back on it, or the bow turns on it at once.
+enum After {
+    Rings,
+    Until(usize),
+    Turns,
+}
+
+/// Adds the notes of one bow on one string to `force`.
+#[allow(clippy::too_many_arguments)]
+fn stroke(
+    notes: &[Bowed],
+    vibrato: f64,
+    down: f64,
+    after: After,
+    rate: u32,
+    wood: &Wood,
+    weight: &impl Fn(f64) -> f64,
+    force: &mut [f64],
+) {
+    let seconds = 1.0 / f64::from(rate);
+    let (first, last) = (&notes[0], &notes[notes.len() - 1]);
+    let start = first.start;
+    let end = last.end.min(force.len());
+    let string = string_of(note_of(last.hz));
+    // The last of the release is the wood's alone.
+    let ringing = ((RELEASE.0 as f64 / 1e6 - 0.08) / seconds) as usize;
+    let (rings, ringing) = match after {
+        After::Rings => (string.rings, ringing),
+        After::Until(next) => (string.rings, ringing.min(next.saturating_sub(end))),
+        After::Turns => (TURNS, (5.0 * TURNS / seconds) as usize),
+    };
+    let stops = force.len().min(end + ringing);
+    if stops <= start {
+        return;
+    }
+    let count = stops - start;
+    let highest = HIGHEST.min(0.45 * f64::from(rate));
+    let depths: Vec<f64> = notes
+        .iter()
+        .map(|note| {
+            let key = note_of(note.hz);
+            // No finger is on the open C string.
+            let open = f64::from(key > 36.5);
+            let along = ((key - 36.0) / 33.0).clamp(0.0, 1.0);
+            vibrato * open * (VIBRATO.0 + (VIBRATO.1 - VIBRATO.0) * along)
+        })
+        .collect();
+    let periods: Vec<Period> = notes
+        .iter()
+        .zip(&depths)
+        .map(|(note, &cents)| {
+            let voice: &Voice = string_of(note_of(note.hz));
+            let drive = voice.drive(note.hz, highest);
+            let gain = level(&drive, note.hz, cents, wood, weight);
+            period(&drive, down * gain, note.hz)
+        })
+        .collect();
+
+    let noted = seed_for(seed_of(first.hz), first.seed);
+    let stray =
+        |salt: i64, per_second: f64| smooth_noise(count, rate, seed_for(salt, noted), per_second);
+    let (slow, quick) = (stray(-41, 2.2), stray(-42, 9.0));
+    let each = stray(-43, first.hz.min(f64::from(rate) / 4.0));
+    let (heavy, light) = (stray(-44, 1.7), stray(-45, 8.0));
+    let pace = stray(-46, 1.5);
+    let mut hair = Random::new(seed_for(-47, noted));
+
+    // The strength of the string at the bridge, for the hiss.
+    let swing = periods
+        .iter()
+        .zip(notes)
+        .map(|(p, n)| {
+            string_of(note_of(n.hz)).hiss
+                * (p.firm.iter().map(|x| x * x).sum::<f64>() / PERIOD as f64).sqrt()
+        })
+        .collect::<Vec<_>>();
+    let attack = if first.slurred {
+        FINGER / seconds
+    } else {
+        first.attack.max(1) as f64
+    };
+    let glide = FINGER / seconds;
+    let (mut phase, mut sway) = (0.0, 0.0f64);
+    let mut now = 0;
+    for i in 0..count {
+        let at = start + i;
+        while now + 1 < notes.len() && at >= notes[now + 1].start {
+            now += 1;
+        }
+        let note = &notes[now];
+        let since = (at - note.start) as f64;
+        // From the note before to this one.
+        let over = if now > 0 {
+            rise((since / glide).min(1.0))
+        } else {
+            1.0
+        };
+        let before = now.saturating_sub(1);
+        let hz = notes[before].hz * (note.hz / notes[before].hz).powf(over);
+
+        let grown = (since * seconds - VIBRATO_AFTER) / VIBRATO_GROWS;
+        let depth = depths[now] * rise(grown.clamp(0.0, 1.0));
+        sway += VIBRATO_RATE * (1.0 + 0.08 * pace[i]) * seconds;
+        let settling = 1.0 + 4.0 * (-(i as f64) * seconds / 0.04).exp();
+        let cents = depth * (1.0 + 0.15 * heavy[i]) * (2.0 * PI * sway).sin()
+            + STRAY.0 * slow[i]
+            + STRAY.1 * quick[i]
+            + STRAY.2 * settling * each[i];
+        phase += hz * (cents / 1200.0).exp2() * seconds;
+        phase -= phase.floor();
+
+        // The bow catches the string; the string rings on once it has left.
+        let caught = rise((i as f64 / attack).min(1.0));
+        let firm = rise((i as f64 / (1.5 * attack)).min(1.0));
+        let left = at.saturating_sub(end) as f64 * seconds;
+        let ending = at.saturating_sub(end) as f64 / ringing.max(1) as f64;
+        let mut strength = caught * (-left / rings).exp() * rise(1.0 - ending);
+        strength *= 1.0 + UNEVEN.0 * heavy[i] + UNEVEN.1 * light[i];
+        if now > 0 {
+            // A finger falling on the string takes some of its swing.
+            strength *= 1.0 - 0.3 * (PI * (since / (2.0 * glide)).min(1.0)).sin();
+        }
+        let firm = firm * (-left / (0.4 * rings)).exp();
+        let tone = |p: &Period| {
+            let soft = read(&p.soft, phase);
+            soft + (read(&p.firm, phase) - soft) * firm
+        };
+        let mut value = tone(&periods[now]);
+        if over < 1.0 {
+            value = tone(&periods[before]) * (1.0 - over) + value * over;
+        }
+
+        // The hair hisses most as the string slips, once a period.
+        let slips = (-((phase - 0.5).abs() - 0.5).abs() / 0.12).exp();
+        let bowing = if at < end { 1.0 } else { (-left / 0.012).exp() };
+        let starts = 1.0 + f64::from(!first.slurred) * CATCH * (-(i as f64) / attack * 1.5).exp();
+        let presses = (i as f64 * seconds / 0.008).min(1.0) * bowing;
+        let hiss = swing[now] * starts * presses * (0.6 + 1.6 * slips);
+        force[at] += strength * value + hiss * (hair.next_double() * 2.0 - 1.0);
+    }
+}

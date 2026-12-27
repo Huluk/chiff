@@ -7,6 +7,7 @@ pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
 pub use voice::{Phone, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet};
 
+pub(crate) mod cello;
 pub(crate) mod clarinet;
 pub(crate) mod claves;
 pub(crate) mod flute;
@@ -36,6 +37,8 @@ pub enum Instrument {
     Guitar(Guitar),
     Flute(Flute),
     Clarinet(Clarinet),
+    /// The cello; new, its sound may still change.
+    Cello(Cello),
     /// The organ, from the stops of a data package.
     Organ(Organ),
     /// Two hardwood sticks struck together.
@@ -57,6 +60,7 @@ pub enum InstrumentKind {
     Guitar,
     Flute,
     Clarinet,
+    Cello,
     Organ,
     Claves,
     Metronome,
@@ -206,6 +210,35 @@ impl Clarinet {
     /// outside its range as fitted ([`ClarinetKind::range`]).
     pub fn sound(self, sound: ClarinetSound) -> Clarinet {
         Clarinet { sound }
+    }
+}
+
+/// The cello, bowed. A note is bowed for its length and rings on for 600 ms
+/// once the bow has left; so is a note of a run before a rest and its last. A
+/// note of a run slurred to the one before stays on its bow; any other turns
+/// the bow.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cello {
+    /// How deep it vibrates, as a share of a cellist's usual vibrato, from 0
+    /// (straight) to 1 (the default); see [`Cello::vibrato`].
+    pub vibrato: f64,
+}
+
+impl Default for Cello {
+    fn default() -> Cello {
+        Cello { vibrato: 1.0 }
+    }
+}
+
+impl Cello {
+    /// The notes played with `share` of the usual vibrato, from 0 to 1: at 1
+    /// ±11 cents on the lowest notes to ±17 from A4 up, at 5.7 Hz, setting in
+    /// 120 ms after a note starts. The open C string does not swing. A share
+    /// outside 0..=1, or NaN, is refused when rendering
+    /// ([`Error::InvalidVibrato`](crate::Error::InvalidVibrato)).
+    pub fn vibrato(self, share: f64) -> Cello {
+        Cello { vibrato: share }
     }
 }
 
@@ -451,6 +484,7 @@ impl InstrumentKind {
             InstrumentKind::PlainTone => Some(Closing::Own(plain_tone::RELEASE)),
             InstrumentKind::Flute => Some(Closing::Own(flute::RELEASE)),
             InstrumentKind::Clarinet => Some(Closing::Own(clarinet::RELEASE)),
+            InstrumentKind::Cello => Some(Closing::Own(cello::RELEASE)),
             InstrumentKind::Voice => Some(Closing::Own(voice::RELEASE)),
             InstrumentKind::Organ => Some(Closing::Cut(organ::run::RINGS_ON)),
             InstrumentKind::Claves | InstrumentKind::Metronome => None,
@@ -469,6 +503,7 @@ impl Instrument {
             Instrument::Guitar(_) => InstrumentKind::Guitar,
             Instrument::Flute(_) => InstrumentKind::Flute,
             Instrument::Clarinet(_) => InstrumentKind::Clarinet,
+            Instrument::Cello(_) => InstrumentKind::Cello,
             Instrument::Organ(_) => InstrumentKind::Organ,
             Instrument::Claves(_) => InstrumentKind::Claves,
             Instrument::Metronome(_) => InstrumentKind::Metronome,
@@ -509,6 +544,9 @@ impl Instrument {
                     | Capability::Melody
                     | Capability::Harmony
             ) | (
+                InstrumentKind::Cello,
+                Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
+            ) | (
                 InstrumentKind::Voice,
                 Capability::Note
                     | Capability::Run
@@ -535,7 +573,7 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::Claves | InstrumentKind::Metronome => 1,
+        InstrumentKind::Claves | InstrumentKind::Metronome | InstrumentKind::Cello => 1,
         InstrumentKind::PlainTone => 3,
         InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => 6,
         InstrumentKind::Piano | InstrumentKind::Harpsichord => 7,
@@ -570,6 +608,7 @@ mod tests {
                 Instrument::Clarinet(Clarinet::default()),
                 InstrumentKind::Clarinet,
             ),
+            (Instrument::Cello(Cello::default()), InstrumentKind::Cello),
             (Instrument::Organ(Organ::default()), InstrumentKind::Organ),
             (
                 Instrument::Claves(Claves::default()),
@@ -604,6 +643,7 @@ mod tests {
             let wind = matches!(kind, InstrumentKind::Flute | InstrumentKind::Clarinet);
             let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
             let piano = kind == InstrumentKind::Piano;
+            let cello = kind == InstrumentKind::Cello;
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
@@ -621,11 +661,11 @@ mod tests {
                     Capability::Chord => harp || guitar || organ || keyboard,
                     Capability::Strums => harp || guitar,
                     Capability::Emphasis => piano || guitar,
-                    Capability::Melody => !percussion,
-                    Capability::Harmony => !percussion && !voice,
-                    Capability::Run => wind || organ || voice,
-                    Capability::Tongued => wind,
-                    Capability::Slur => wind || voice,
+                    Capability::Melody => !percussion && !cello,
+                    Capability::Harmony => !percussion && !voice && !cello,
+                    Capability::Run => wind || organ || voice || cello,
+                    Capability::Tongued => wind || cello,
+                    Capability::Slur => wind || voice || cello,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
                     Capability::Release => !percussion,

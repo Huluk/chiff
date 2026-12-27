@@ -1,11 +1,11 @@
 //! A sound handed to its instrument's model, and let go after its length.
 
-use super::check::{check_flute, check_harpsichord, unsupported};
+use super::check::{check_harpsichord, check_vibrato, unsupported};
 use super::{MAX_RENDER, Renderer, Samples};
 use crate::error::Error;
 use crate::instrument::{
-    Capability, Closing, Guitar, Instrument, OrganTouch, Piano, clarinet, claves, flute, guitar,
-    harp, harpsichord, metronome, organ, piano, plain_tone, voice,
+    Capability, Closing, Guitar, Instrument, OrganTouch, Piano, cello, clarinet, claves, flute,
+    guitar, harp, harpsichord, metronome, organ, piano, plain_tone, voice,
 };
 use crate::plan::{MIN_CLIP, coda};
 use crate::sound::{Chord, Note, Onset, Sound, Step, Strength};
@@ -25,7 +25,7 @@ impl Renderer {
         let mut samples = Vec::new();
         match note.instrument {
             Instrument::Flute(ref flute) => {
-                check_flute(flute)?;
+                check_vibrato(flute.vibrato)?;
                 flute::render_note(
                     note.hz,
                     note.length,
@@ -35,6 +35,19 @@ impl Renderer {
                     note.seed as i64,
                     self.sample_rate,
                     &mut self.scratch,
+                    &mut samples,
+                );
+            }
+            Instrument::Cello(ref cello) => {
+                check_vibrato(cello.vibrato)?;
+                cello::render_note(
+                    note.hz,
+                    note.length,
+                    cello.vibrato,
+                    share,
+                    true,
+                    note.seed as i64,
+                    self.sample_rate,
                     &mut samples,
                 );
             }
@@ -259,7 +272,7 @@ impl Renderer {
                         out,
                     ))
                 }
-                Instrument::Flute(_) | Instrument::Clarinet(_) => {
+                Instrument::Flute(_) | Instrument::Clarinet(_) | Instrument::Cello(_) => {
                     self.render_wind_note(note, false, out)
                 }
                 Instrument::Guitar(ref instrument) => {
@@ -331,7 +344,7 @@ impl Renderer {
                     ))
                 }
                 Instrument::Flute(ref flute) => {
-                    check_flute(flute)?;
+                    check_vibrato(flute.vibrato)?;
                     self.check_run(run)?;
                     Ok(flute::run::render(
                         &run.steps,
@@ -351,6 +364,17 @@ impl Renderer {
                         run.seed as i64,
                         self.sample_rate,
                         &mut self.scratch,
+                        out,
+                    ))
+                }
+                Instrument::Cello(ref cello) => {
+                    check_vibrato(cello.vibrato)?;
+                    self.check_run(run)?;
+                    Ok(cello::render_run(
+                        &run.steps,
+                        cello.vibrato,
+                        run.seed as i64,
+                        self.sample_rate,
                         out,
                     ))
                 }
@@ -478,7 +502,7 @@ impl Renderer {
         };
         match note.instrument {
             Instrument::Flute(ref flute) => {
-                check_flute(flute)?;
+                check_vibrato(flute.vibrato)?;
                 self.check_note(note, MAX_RENDER)?;
                 Ok(flute::render_note(
                     note.hz,
@@ -489,6 +513,20 @@ impl Renderer {
                     note.seed as i64,
                     self.sample_rate,
                     &mut self.scratch,
+                    out,
+                ))
+            }
+            Instrument::Cello(ref cello) => {
+                check_vibrato(cello.vibrato)?;
+                self.check_note(note, MAX_RENDER)?;
+                Ok(cello::render_note(
+                    note.hz,
+                    note.length,
+                    cello.vibrato,
+                    share,
+                    start_only,
+                    note.seed as i64,
+                    self.sample_rate,
                     out,
                 ))
             }

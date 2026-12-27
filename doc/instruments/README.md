@@ -14,6 +14,7 @@ tried and not kept in [tried and set aside](../tried.md).
 | [Guitar](guitar.md) | notes, strummed chords | rendered |
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | rendered |
+| [Cello](cello.md) | notes, runs | rendered, new |
 | [Organ](organ.md) | notes, chords, runs | rendered, with `chiff-organ` |
 | [Voice](voice.md) | notes, runs | rendered, unstable |
 | [Claves](claves.md) | hits | rendered |
@@ -46,6 +47,7 @@ falls silent, half the rate with an 8′ stop drawn, less without
 | Guitar | 0.45 of the rate it renders at | 9 922.5 Hz | 10 800 Hz |
 | Flute | half the sample rate | 22 050 Hz | 24 000 Hz |
 | Clarinet | half the sample rate | 22 050 Hz | 24 000 Hz |
+| Cello | 4 kHz, and 0.45 of the sample rate | 4 000 Hz | 4 000 Hz |
 | Organ | half the sample rate, with an 8′ stop drawn | 22 050 Hz | 24 000 Hz |
 | Voice | 6 kHz, and 0.45 of the rate it renders at | 6 000 Hz | 6 000 Hz |
 | Claves, metronome | no pitch | no pitch | no pitch |

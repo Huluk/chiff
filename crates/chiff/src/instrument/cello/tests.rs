@@ -1,0 +1,117 @@
+use super::wood::Wood;
+use crate::synth::loudness::loudest_of;
+use crate::{Cello, Error, Instrument, Join, Micros, Note, Renderer, Run, Samples, Sound, Step};
+
+const RATE: u32 = 48_000;
+
+fn render(sound: Sound, rate: u32) -> Samples {
+    Renderer::new(rate).unwrap().render(&sound).unwrap()
+}
+
+fn cello(vibrato: f64) -> Instrument {
+    Instrument::Cello(Cello::default().vibrato(vibrato))
+}
+
+fn hz(key: i32) -> f64 {
+    440.0 * (f64::from(key - 69) / 12.0).exp2()
+}
+
+/// How strong `samples` are at `hz`.
+fn at(samples: &[f32], hz: f64) -> f64 {
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, &x) in samples.iter().enumerate() {
+        let t = i as f64 / samples.len() as f64;
+        let (sin, cos) = (core::f64::consts::TAU * hz * i as f64 / f64::from(RATE)).sin_cos();
+        let x = f64::from(x) * (0.5 - 0.5 * (core::f64::consts::TAU * t).cos());
+        re += x * cos;
+        im += x * sin;
+    }
+    re.hypot(im)
+}
+
+/// Every note is as loud as any other instrument's, held or not, its peak
+/// within bounds, and ends in silence.
+#[test]
+fn plays_at_note_loudness() {
+    for rate in [22_050, 44_100, RATE] {
+        for key in [36, 43, 52, 57, 69, 81] {
+            let note = Note::new(cello(1.0), hz(key), Micros::from_millis(1_500));
+            let samples = render(Sound::Note(note), rate).samples;
+            let loud = loudest_of(&samples, rate, &mut Vec::new());
+            assert!((loud + 16.0).abs() < 2.0, "{key} at {rate}: {loud}");
+            assert!(samples.iter().all(|x| x.abs() <= 0.891));
+            assert!(samples.last().unwrap().abs() < 1e-4);
+        }
+    }
+}
+
+#[test]
+fn plays_the_pitch_asked_for() {
+    for key in [36, 48, 57, 72] {
+        let note = Note::new(cello(0.0), hz(key), Micros::from_millis(2_000));
+        let samples = render(Sound::Note(note), RATE).samples;
+        let held = &samples[24_000..90_000];
+        // The third partial, against a quarter of a tone either way.
+        let near = at(held, 3.0 * hz(key));
+        for off in [0.97, 1.03] {
+            assert!(near > 8.0 * at(held, 3.0 * hz(key) * off), "{key}");
+        }
+    }
+}
+
+/// The wood answers as measured, at any rate: strongest at 420 Hz, weak right
+/// above, falling from 2.5 kHz on.
+#[test]
+fn sounds_through_the_wood() {
+    for rate in [44_100, RATE, 96_000] {
+        let wood = Wood::new(rate);
+        let db = |hz: f64| 20.0 * wood.gain_at(hz).log10();
+        assert!(db(419.0) > db(460.0) + 15.0, "{rate}");
+        assert!(db(95.0) > db(65.0) + 8.0, "{rate}");
+        assert!(db(2000.0) > db(8000.0) + 15.0, "{rate}");
+    }
+    // What it radiates is what it says it does.
+    let wood = Wood::new(RATE);
+    let mut tap = vec![0.0; RATE as usize];
+    tap[0] = 1.0;
+    let rings: Vec<f64> = wood.radiate(&tap);
+    for hz in [100.0, 300.0, 1000.0, 5000.0] {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, x) in rings.iter().enumerate() {
+            let (sin, cos) = (core::f64::consts::TAU * hz * i as f64 / f64::from(RATE)).sin_cos();
+            re += x * cos;
+            im -= x * sin;
+        }
+        assert!((re.hypot(im) / wood.gain_at(hz) - 1.0).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn draws_a_run_from_its_seed() {
+    let step = |key, join| match Step::note(hz(key), Micros::from_millis(400)) {
+        Step::Note(note) => Step::Note(crate::StepNote { join, ..note }),
+        rest => rest,
+    };
+    let run = |seed| {
+        let steps = vec![
+            step(43, Join::Auto),
+            step(50, Join::Slur),
+            step(52, Join::Slur),
+            Step::Rest(Micros::from_millis(200)),
+            step(52, Join::Auto),
+        ];
+        render(Sound::Run(Run::new(cello(1.0), steps).seed(seed)), RATE)
+    };
+    let (one, other) = (run(1), run(2));
+    assert_eq!(one.held, 86_400);
+    assert_eq!(one.samples.len(), 86_400 + 28_800);
+    assert_eq!(one.samples, run(1).samples);
+    assert_ne!(one.samples, other.samples);
+}
+
+#[test]
+fn refuses_a_vibrato_out_of_range() {
+    let note = Note::new(cello(1.5), 220.0, Micros::from_millis(500));
+    let refused = Renderer::new(RATE).unwrap().render(&Sound::Note(note));
+    assert_eq!(refused.unwrap_err(), Error::InvalidVibrato { vibrato: 1.5 });
+}
