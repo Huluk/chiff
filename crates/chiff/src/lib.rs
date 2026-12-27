@@ -21,7 +21,7 @@
 //! - One sound at a time: a [`Sound`] (a [`Note`], [`Run`], [`Chord`] or
 //!   [`Hit`]) given to [`Renderer::render`].
 //! - Whole tracks: a [`Timeline`] renders [`Track`]s while it plays
-//!   ([`Part::track`]) and mixes them block by block, each planned under a
+//!   ([`Part::track`]) and mixes them block by block, each tuned by a
 //!   [`Session`].
 //! - The [`Organ`] needs the data of the package `chiff-organ`, passed to
 //!   [`Renderer::with_data`].

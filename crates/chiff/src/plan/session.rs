@@ -6,7 +6,7 @@ use crate::plan::tuning::{Tuning, TuningTable, check_a4, key_hz};
 use crate::plan::{Plan, rules};
 use crate::renderer::{Data, Renderer};
 
-/// What every track planned under it shares: the sample rate, A4 and the
+/// What every track of a piece shares: the sample rate, A4 and the
 /// tuning, and the measured data.
 ///
 /// Give it to every [`crate::Part::track`] of a piece, at the rate of its
@@ -48,7 +48,7 @@ impl Session {
         })
     }
 
-    /// A4 at `hz`, 220 to 880 Hz, checked when planned.
+    /// A4 at `hz`, 220 to 880 Hz, checked with each track.
     pub fn a4(self, hz: f64) -> Session {
         Session { a4_hz: hz, ..self }
     }
@@ -68,7 +68,7 @@ impl Session {
         self.sample_rate
     }
 
-    /// A4 in Hz, as given: checked when planned ([`Error::InvalidA4`]).
+    /// A4 in Hz, as given: checked with each track ([`Error::InvalidA4`]).
     pub fn a4_hz(&self) -> f64 {
         self.a4_hz
     }

@@ -21,7 +21,7 @@ pub struct Part {
 }
 
 impl Part {
-    /// `track`, checked and planned under `session`; nothing is rendered
+    /// `track`, checked and tuned under `session`; nothing is rendered
     /// yet ([`crate::Timeline::render_next`]).
     pub fn track(session: &Session, track: &Track) -> Result<Part, Error> {
         Ok(Part::of(Source::track(session, track)?))

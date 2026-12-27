@@ -1,14 +1,14 @@
 # Articulation
 
-How notes start, join and spread at level 1: the steps of a run, slurs
+How the notes of one sound start, join and spread: the steps of a run, slurs
 and tonguing on the winds, and the strum, roll or stroke of a chord with
-its accent. How notes of separate sounds overlap or repeat is the business
-of level 2 ([roadmap](roadmap.md#level-2-tracks-and-timeline)).
+its accent. How separate notes overlap or repeat is in [tracks](tracks.md).
 
 ## Which instruments
 
 - **Runs** (`Sound::Run`), with slurs and tonguing: the
-  [flute](instruments/flute.md) and the [clarinet](instruments/clarinet.md).
+  [flute](instruments/flute.md), the [clarinet](instruments/clarinet.md) and the
+  [cello](instruments/cello.md), whose bow stays on or turns.
 - **Runs** without slurs and tonguing, joined by the touch: the
   [organ](instruments/organ.md#runs).
 - **Runs** as legato lines, with slurs, without tonguing: the
@@ -175,7 +175,7 @@ value.
 
 It never changes the level: a note still comes at note loudness, and a
 caller that wants a stressed note louder too adds gain.
-[`improvise::expression`](planner.md#expression) sets both on a track.
+[`improvise::expression`](arranging.md#expression) sets both on a track.
 
 `Chord::emphasis` holds one value per note, in the order of `hz` as
 given; empty, the default, is 0 for all. A note keeps its level against
@@ -192,7 +192,7 @@ instrument has none (`Instrument::supports(Capability::Emphasis)` tells):
 
 - The [guitar](instruments/guitar.md#emphasis) and the
   [piano](instruments/piano.md#emphasis) have it.
-- To come, each fitted on its own ([roadmap](roadmap.md#later-versions)):
+- To come, each fitted on its own:
   the harp, the flute, the clarinet and the voice.
 - Never: the harpsichord and the organ, whose sound hardly depends on how
   hard a key is pressed; the plain tone, which has no player; and the

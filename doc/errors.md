@@ -7,6 +7,9 @@ example, and its code in the [C interface](c-interface.md#error-codes).
 The variants' rustdoc and `Display` text say the same in short; the
 message wording is for people and may change.
 
+Where a sound breaks several rules, the error is the first in a
+[fixed order](dev/checks.md).
+
 `Error` is `#[non_exhaustive]` and implements `std::error::Error` and
 `Display`. Where a variant has `at`, it is the index of the step of a
 run or the note of a chord at fault (its place in `steps` or `hz` as
@@ -14,66 +17,6 @@ given), `None` for a single note and for a run too long in all
 (`InvalidSpread` also gives `None` for a chord's offsets as a whole,
 `InvalidEmphasis` for a chord's values not one per note, `InvalidVowel`
 for the voice's own vowel, within a run too).
-
-## Order of checks
-
-A sound is checked in a fixed order, and the first rule it breaks is the
-error returned:
-
-1. The instrument plays this kind of sound (`Unsupported`); on the
-   organ, after its stops and registration (step 3).
-2. The instrument's options: a flute's vibrato (`InvalidVibrato`); a
-   harpsichord's registration (`InvalidRegistration`); a
-   voice's, as in step 4.
-3. The organ: its stops given (`MissingData`), then its registration
-   (`InvalidRegistration`), then whether it plays the sound (a hit or a
-   run of `OrganTouch::Articulated` is `Unsupported`),
-   then the note, chord or run as below: a note's tongued onset
-   (`Unsupported { .., Tongued }`) before its pitch, a run's slur or
-   tongued step after that step's pitch and length
-   (`Unsupported { .., Slur }` or `{ .., Tongued }`).
-4. The voice: a chord or hit is `Unsupported` (step 1); its vibrato
-   (`InvalidVibrato`), its singer (`InvalidSinger`), its vowel
-   (`InvalidVowel`: formants given outside the box, then formants not
-   rising as sung), its `approach_for` below 0 (`InvalidApproach`);
-   then a note as below: a tongued onset (`Unsupported { .., Tongued }`),
-   its pitch, its length; or a run: each step's phone in turn (for now a
-   hum, or a vowel while the voice hums, is `Unsupported { .., Phone }`,
-   another vowel `InvalidVowel` with `at`), then the run as below.
-5. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),
-   then its pitch, its key, its length, its attack fraction, its emphasis
-   (`InvalidEmphasis`, then `Unsupported { .., Emphasis }`).
-6. A chord: each pitch in the order of `hz`, then its length, its
-   accent (index, then boost), its emphasis (one per note, each in
-   range, then supported), its spread.
-7. A run: each step in turn, a note's pitch, its key, its length, its phone
-   off a voice (`Unsupported { .., Phone }`), then its onset
-   (`InvalidOnset`) or slur (`Unsupported { .., Slur }`), a rest's
-   length; then the whole run's length, above 60 s an `InvalidLength`
-   with `at: None`.
-8. A hit: nothing more; it has no pitch or length to check.
-
-`Part::track` checks a track and its session in this order
-([the planner](planner.md)):
-
-1. The session: its A4 (`InvalidA4`), its tuning (`InvalidTuning`);
-   its rate is checked by `Session::new` (`InvalidSampleRate`).
-2. The track's style on its instrument (`Unsupported`), before the
-   events, which mean nothing without it; then a voice's options, as
-   in step 4 above; then a harmony's tempo
-   factor (`InvalidTempoFactor`).
-3. Each event by its place in `events`: whether the style takes it
-   (`InvalidEvent`), its start, gain and weight, its keys
-   (`InvalidKey`), the level-1 checks of the sound it plays (of a
-   natural onset where its join is not supported), their `at` naming
-   the event, then what the planner cannot do with it
-   (`Unsupported`): a note's join, a harmony's chord with an accent,
-   a falling direction or offsets.
-   What is wrong in the input comes first, then the data missing, then
-   what is not supported. Then in a melody the notes by start, one
-   starting before the one before it ends (`InvalidEvent`).
-4. The track as a whole: the instrument's options (`InvalidVibrato`),
-   then the track's own gain (`InvalidGain` with `at: None`).
 
 ## InvalidSampleRate
 
@@ -209,7 +152,7 @@ event's place, whichever of these it is. C:
 
 `MissingData(set)`: the sound needs measured data (`set`, a `DataSet`)
 that the renderer does not hold
-([measured data](concepts.md#measured-data)). `DataSet::Organ`: an
+([organ](instruments/organ.md)). `DataSet::Organ`: an
 organ sound on a renderer without the organ's stops of `chiff-organ`
 (`Data::organ`). C: `CHIFF_ERROR_MISSING_DATA` (12).
 
@@ -263,12 +206,12 @@ step or note (`supports(Capability::Phone)` is true for the voice). C:
 
 `InvalidKey { key, at }`: a note's key above 127 (`Note::key`,
 `StepNote::key`; unstable): `at: None` for a note, `Some(i)` for the
-run's step at `i`. In planning, also a key no tuning tunes (below).
+run's step at `i`. In a track, also a key no tuning tunes (below).
 Example: `Note::new(Instrument::Organ(Organ::default()), 440.0,
 Micros(1000)).key(128)`. C: `CHIFF_ERROR_INVALID_KEY` (21), for a JSON
 key outside 0 to 127 refused when the request is read.
 
-## Errors of planning
+## Errors of a track
 
 In the C interface: `CHIFF_ERROR_INVALID_A4` (22) to
 `CHIFF_ERROR_INVALID_EVENT` (27), `CHIFF_ERROR_INVALID_TEMPO_FACTOR`
@@ -313,7 +256,7 @@ In the C interface `CHIFF_ERROR_INVALID_AUDIO` (32), `CHIFF_ERROR_INVALID_PAN`
 
 ## Errors of a tune
 
-`chords` of `chiff::arrange` ([chords for a tune](planner.md#chords-for-a-tune))
+`chords` of `chiff::arrange` ([chords for a tune](arranging.md#chords-for-a-tune))
 returns its own `TuneError`, the first it finds, in this order. In the C
 interface all are `CHIFF_ERROR_INVALID_TUNE` (34), with a message that says which.
 The longest tune is 100 000 quarter notes; `at` is a place in the list named.
@@ -333,7 +276,7 @@ ticks is no error: the first then counts as 4/4, a change as none.
 ## Errors of a hand
 
 `left_hand`, `right_hand`, `right_hand_in`, `harmonize` and `guess_key` of `chiff::arrange` ([left
-hand](planner.md#left-hand)) return its `HandError`. In the C interface all are
+hand](arranging.md#left-hand)) return its `HandError`. In the C interface all are
 `CHIFF_ERROR_INVALID_HAND` (36), with a message that says which hand and why,
 also for a track that asks for one. `at` is a place among the track's events.
 

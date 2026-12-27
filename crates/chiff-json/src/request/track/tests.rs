@@ -351,8 +351,8 @@ fn plays_the_usual_figure_of_an_instrument() {
 
 /// The track of the doc's example has both hands and an expression.
 #[test]
-fn reads_the_track_of_the_c_interface_doc() {
-    let doc = include_str!("../../../../../doc/c-interface.md");
+fn reads_the_track_of_the_json_doc() {
+    let doc = include_str!("../../../../../doc/dev/json.md");
     let (_, tracks) = doc.split_once("\n## Sessions and tracks\n").unwrap();
     let (_, json) = tracks.split_once("```json\n").unwrap();
     let track = read(json.split_once("```").unwrap().0);

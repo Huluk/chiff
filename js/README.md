@@ -32,8 +32,7 @@ button.onclick = async () => {
 };
 ```
 
-- A track is the JSON of the C interface, as an object
-  ([sessions and tracks](../doc/c-interface.md#sessions-and-tracks)): times
+- A track is [JSON](../doc/dev/json.md#sessions-and-tracks), as an object: times
   in µs, an improvised `right_hand`, `left_hand`, `expression` and `ornaments`
   included.
 - `session` sets A4 and the tuning, `rubato` one timing for all tracks, taken
@@ -69,7 +68,7 @@ const { samples, held } = render(
 `render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
 `arrangeLeftHand`, `arrangeRightHand`, `arrangeOrnaments`, `findChords`,
 `findDownbeat` and `readMidi`
-([MIDI files](../doc/c-interface.md#midi-files)) are the Rust API's;
+([MIDI files](../doc/dev/json.md#midi-files)) are the Rust API's;
 `Timeline.stereo()` puts one in [stereo](../doc/timeline.md#stereo);
 `wasm/chiff.d.ts` describes them once built. They block until done, so call them in a worker where it matters. Each
 object holds memory of the module until `free()`, `using` or the garbage

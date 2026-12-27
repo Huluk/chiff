@@ -1,5 +1,5 @@
 # The voice's choices by ear and by hand, from Tontreffer's second fit
-# (doc/tried.md, "Voice: the fit to singers"). Shares are of the value, 0.25 for 25 %.
+# (doc/dev/tried.md, "Voice: the fit to singers"). Shares are of the value, 0.25 for 25 %.
 
 [limits.men_formants]
 value = 0.25

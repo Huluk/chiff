@@ -1,13 +1,12 @@
 # Organ
 
 `Instrument::Organ`: a pipe organ of eight stops, each note the ranks of
-the drawn stops in one additive tone, at note loudness. Model:
-`crates/chiff/src/instrument/organ/`, on the additive tone of `synth/`.
+the drawn stops in one additive tone, at note loudness.
 Its stops are measured data: the voices of the pipes and the levels of
 the ranks come from the optional package
 [`chiff-organ`](../../crates/chiff-organ/README.md) (data CC BY-SA 4.0),
 handed to the renderer through `Data`
-([measured data](../concepts.md#measured-data)). Without it there is no
+(`Renderer::with_data`). Without it there is no
 organ: every organ sound is [`MissingData`](../errors.md#missingdata),
 checked before the rest of the sound; with the stops given, a hit,
 which the organ does not play, is
@@ -15,8 +14,8 @@ which the organ does not play, is
 passes.
 
 - **Plays**: notes, [chords](../articulation.md#chords), their keys
-  struck together, and runs; in the planner, `Style::Single`,
-  `Style::Melody` and `Style::Harmony` ([planner](#planner)).
+  struck together, and runs; in [tracks](#tracks), `Style::Single`,
+  `Style::Melody` and `Style::Harmony`.
   No tongued onsets, no slurs.
 - **Options**: `registration`, the stops drawn (`Registration::LIGHT` by
   default); `touch`, how a run joins its notes (`OrganTouch::Legato` by
@@ -70,7 +69,7 @@ the key nearest at 440 (C5), does not. The key and the pitch are not
 checked against each other. In a Scala tuning the key is the key
 number, whatever pitch it is tuned to. Without a key, a note is read at
 the key nearest its pitch at A4 = 440 Hz, fractions included, as
-before; so is each note of a level-1 `Chord`, which takes no keys (a
+before; so is each note of a `Sound::Chord`, which takes no keys (a
 track's chord is played on its written ones). In a run, notes of one pitch and key are one pitch: rendered
 once, a repeat of it stops before it.
 
@@ -87,29 +86,15 @@ on into the next. A note held into the next fades out over its last
 the note before, at most the run's unit of value (its most common note
 length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
 Where notes overlap, the peak is held to −1 dBFS. `OrganTouch::Articulated`
-(weak beats detached) is for the planner's melodies and harmonies, whose
+(weak beats detached) is for the melodies and harmonies of tracks, whose
 notes have weights; a run of it is `Unsupported`.
 
-## Planner
+## Tracks
 
-The planner plays the organ alone (`Style::Single`) and in melodies
-(`Style::Melody`), each note on its written key: `Pitch::Key(k)`, and
-`Pitch::Exact`'s key whatever its cents, as `Note::key` (see
-[keys](#keys)); its Hz is the session's. A note alone is rendered as long
-as it sounds and faded out over 80 ms after its length; a chord alone likewise, as
-one clip. A melody follows the rules
-of the runs, the same code: each pitch, key and seed one clip, rendered
-as the runs render it, each note faded out over 80 ms, up to where it stops
-if held into the next, else after it. A downbeat (a note of weight 1) starts up to 30 ms late, weak
-beats are held short with `OrganTouch::Articulated`, and
-`Track::sections` count the unit of value anew, as where the metre
-changes. Without weights and sections, a melody mixed by the formula is
-the run's bit for bit, but a plan does not hold the peak to −1 dBFS as a
-run does (a mix peaking above that differs), and `Variation::PerSound`
-is not matched by a run of one seed. A clip's id holds the key. A
-note is refused only where every drawn rank would be silent, as level 1
-refuses it (`InvalidPitch` at its event). See
-[the planner](../planner.md).
+A [track](../tracks.md#melody) plays each note on its written key and follows the
+rules of the runs. A note of weight 1 starts up to 30 ms late, weak beats are held short
+with `OrganTouch::Articulated`, and `Track::sections` count the unit of value anew, as
+where the metre changes.
 
 ## Seed
 

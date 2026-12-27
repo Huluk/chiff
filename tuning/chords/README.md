@@ -1,7 +1,7 @@
 # tune-chords
 
 The recipe of the chords and the key `chiff::arrange` finds for a melody
-([chords for a tune](../../doc/planner.md#chords-for-a-tune)): the numbers in
+([chords for a tune](../../doc/dev/arranging.md#chords-for-a-tune)): the numbers in
 `crates/chiff/src/arrange/chord_tables.rs`.
 
 Level: **fitted**, but for Dorian, Mixolydian and chant, whose weights stand by

@@ -2,7 +2,7 @@
 //! at each change, a figure that rises while the tune holds a note, and strong
 //! and weak beats.
 //!
-//! After what harpists play and advise (`doc/planner.md`): chords spread wide, no
+//! After what harpists play and advise (`doc/dev/arranging.md`): chords spread wide, no
 //! third under C3, the bass on the beat and the chord rolled after it. The
 //! numbers are set by ear.
 

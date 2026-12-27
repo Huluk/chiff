@@ -58,7 +58,7 @@ const UNEVEN: usize = 5;
 ///
 /// A track comes back as it is in another style, where a note is already
 /// of [`Hand::Lower`], where no two notes sound together (one line needs one
-/// hand), and where the planner refuses its times or its tempo factor.
+/// hand), and where its times or its tempo factor are refused.
 pub fn split_hands(track: Track) -> Track {
     match lower_notes(&track) {
         Some(lower) if lower.contains(&true) => with_lower(track, &lower),

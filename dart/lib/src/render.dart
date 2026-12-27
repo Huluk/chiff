@@ -4,7 +4,7 @@ import 'types.dart';
 /// Renders the sound [request] describes at [sampleRate] Hz.
 ///
 /// [request] is a sound as JSON, in the shape of chiff's C interface
-/// (`doc/c-interface.md`, "The request"). [organ] passes the organ's
+/// (`doc/dev/json.md`, "Sounds"). [organ] passes the organ's
 /// measured data, which an organ needs. Every build of this package
 /// embeds that data (chiff-organ, shared under CC BY-SA 4.0), so every app
 /// that ships the package must carry the credit (in the package's

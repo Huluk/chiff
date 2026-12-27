@@ -3,7 +3,7 @@
 //! Where trills and mordents go is fitted to the signs in scores typeset by
 //! the volunteers of the Mutopia Project (see `CREDITS.md`). How often Irish
 //! players cut, strike and roll follows published counts of flute recordings
-//! (`doc/planner.md`); where they do is by judgement. A harpist's are in
+//! (`doc/dev/arranging.md`); where they do is by judgement. A harpist's are in
 //! `harp.rs`.
 
 use std::collections::BTreeSet;

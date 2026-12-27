@@ -1,9 +1,7 @@
 # Piano
 
 `Instrument::Piano`: a grand piano or an [upright](#upright), each key struck
-softly to loudly, with the pedal up or down, at note loudness. Model:
-`crates/chiff/src/instrument/piano/`, on the soundboard and the ringing
-strings of `synth/`.
+softly to loudly, with the pedal up or down, at note loudness.
 
 - **Plays**: notes, each with its own attack, and their
   [releases](#release); [chords](../articulation.md#chords), their keys
@@ -110,7 +108,7 @@ With `PianoPedal::Down` all dampers are raised:
 
 The note is still let go at its length, where the pedal comes up and all dampers
 fall. A caller holds it for as long as the pedal is down, or leaves that to
-the planner: [`Track::pedal`](../planner.md#the-pianos-pedal) takes the
+a track: [`Track::pedal`](../tracks.md#the-pianos-pedal) takes the
 times at which it is.
 
 Each note brings the strings that ring along with itself: in a chord they
@@ -132,8 +130,8 @@ With the pedal down it is the pedal that comes up: the other strings are
 damped too, each region of the keyboard as fast as its dampers.
 
 Keys above D♯6 have no damper: their strings ring on as if held, for 2 s
-at most, fading out over the last second. The planner places a release
-after each note ([note ends](../planner.md#note-ends)).
+at most, fading out over the last second. In a track each note has
+its own release ([how notes end](../tracks.md#how-notes-end)).
 
 ## Known limits
 
@@ -154,13 +152,6 @@ the note, a little how the case rings, and the action's noise where a note
 is let go; the strings and the soundboard are the same whatever the seed.
 Seed 0, the default, depends on the pitch alone; any other seed gives a
 knock of its own, so repeated notes of one pitch can knock differently.
-
-## Against Tontreffer
-
-Up to revision 1 the piano was Tontreffer's to the bit, a hammer simulated
-on a string. It was 10 to 20 dB duller above 3 kHz than recorded pianos, its
-bass fell twice as fast and its treble several times too slowly, and it had
-no emphasis. From revision 2 it is chiff's own.
 
 ## Fitted to
 

@@ -24,14 +24,14 @@ for part in &file.parts {
 ```
 
 `part.track(instrument)` takes any instrument. What it gives is an ordinary
-`Track`, to change before it is planned. To hear a file:
+`Track`, to change before it is added. To hear a file:
 
 ```sh
 cargo run --release -p chiff-midi --example render_midi -- IN.mid OUT.wav [led]
 ```
 
 Through C, Dart and JavaScript see
-[MIDI files](https://github.com/Huluk/chiff/blob/main/doc/c-interface.md#midi-files).
+[MIDI files](https://github.com/Huluk/chiff/blob/main/doc/dev/json.md#midi-files).
 
 ## Played or written
 

@@ -3,7 +3,7 @@ use core::fmt;
 use crate::instrument::{Capability, InstrumentKind};
 use crate::time::Micros;
 
-/// Why a sound was not rendered or a track not planned. `at`: the step of
+/// Why a sound was not rendered or a track not taken. `at`: the step of
 /// a run or the note of a chord at fault, `None` for a single note; in a
 /// track, the event at fault (its place in `Track::events`).
 #[non_exhaustive]

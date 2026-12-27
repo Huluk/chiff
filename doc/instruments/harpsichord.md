@@ -4,8 +4,7 @@
 lute stop to draw as on an organ, the strings of each key plucked by
 quills at once, at note loudness. Their partials ring as resonators and drive a soundboard
 together; the highest partials, the click of the quill, ring at the full
-sample rate. Model: `crates/chiff/src/instrument/harpsichord/`, on the
-modal string of `synth/`.
+sample rate.
 
 - **Plays**: notes, each with its own attack, and their
   [releases](#release); [chords](../articulation.md#chords), their keys
@@ -42,7 +41,7 @@ sample, computed, not searched for in a render, at the level of the note:
 put on the sample after the held note, it
 goes on without a step. It lasts 400 ms, whatever the note's length;
 below B♭2 longer the lower the note, 562 ms at F2, 812 ms from C2 down.
-The planner places it after each note ([note ends](../planner.md#note-ends)).
+In a track each note has its own ([how notes end](../tracks.md#how-notes-end)).
 
 Known limits: every jack falls back alike, whatever the note's length;
 the quill brushing the string on its way back is not modelled. A string

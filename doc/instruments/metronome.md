@@ -1,8 +1,7 @@
 # Metronome
 
 `Instrument::Metronome`: a metronome's click, at hit loudness
-([loudness](../concepts.md#loudness)). Model:
-`crates/chiff/src/instrument/metronome/`, on the hits of `synth/`.
+([loudness](../concepts.md#loudness)).
 
 - **Plays**: hits (`Sound::Hit`), plain or accented, and tracks of them
   (`Style::Hits`). No notes, runs or chords.

@@ -580,8 +580,8 @@ mod tests {
 
     #[test]
     fn finds_the_chords_of_the_doc() {
-        let doc = include_str!("../../../doc/c-interface.md");
-        let (_, tunes) = doc.split_once("\n### Chords for a tune\n").unwrap();
+        let doc = include_str!("../../../doc/dev/json.md");
+        let (_, tunes) = doc.split_once("\n## Chords for a tune\n").unwrap();
         let mut blocks = tunes.split("```json\n").skip(1);
         let mut block = || blocks.next().unwrap().split_once("```").unwrap().0;
         let tune = c(block());

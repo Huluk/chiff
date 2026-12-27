@@ -1,0 +1,173 @@
+# Tracks
+
+A track is what one performer plays: notes with a start and a length, on one
+instrument, in one style. chiff works out how each note joins the next, how it
+ends and how loud it is beside the others. [The timeline](timeline.md) then
+renders the tracks of a piece and mixes them.
+
+```rust
+use chiff::{Event, Harp, Instrument, Micros, Part, Pitch, Session, Style, Timeline};
+use chiff::{Track, TrackNote};
+
+// C4, D4 and C4 again, 400 ms each, on the harp.
+let notes = [(60, 0), (62, 500), (60, 1_000)].map(|(key, start)| {
+    let (start, length) = (Micros::from_millis(start), Micros::from_millis(400));
+    Event::Note(TrackNote::new(Pitch::Key(key), start, length))
+});
+let track = Track::new(Instrument::Harp(Harp::default()), Style::Melody, notes.into());
+
+let session = Session::new(48_000)?; // 48 kHz, A4 = 440 Hz, equal temperament
+let mut timeline = Timeline::new(48_000)?;
+timeline.add(Part::track(&session, &track)?)?;
+```
+
+Times are whole microseconds from the start of the track. Events may stand in
+any order. A track that breaks a rule is refused with an
+[error](errors.md#errors-of-a-track) that names the event.
+
+## Sessions and tuning
+
+A `Session` holds the sample rate, A4 (440 Hz by default, 220 to 880 Hz) and the
+tuning. Give one session to every track of a piece. The tunings:
+
+- `TuningTable::equal()`: equal temperament, the default.
+- `TuningTable::twelve(offsets)`: twelve offsets in cents from equal
+  temperament, C to B, the same in every octave.
+- `TuningTable::scala(scl, kbm)`: a Scala scale and, if given, a keyboard map,
+  both as text. Without a map, degree 0 sounds on key 60. A scale of 12 notes is
+  then tuned so that key 69 is A4, any other so that key 60 is the C4 of equal
+  temperament. With a map, its reference key sounds at its own Hz, whatever A4 is; an octave
+  degree of 0 means the scale's size, and a key it leaves out is an
+  [`InvalidKey`](errors.md#errors-of-a-track).
+
+`Pitch::Key(60)` is a MIDI key, tuned by the session. `Pitch::Exact` is a key and
+cents off equal temperament, whatever the tuning.
+
+## Styles
+
+| Style | For | Instruments |
+|---|---|---|
+| `Style::Melody` | one note after another | all with a pitch but the cello |
+| `Style::Harmony(lead)` | several notes at once: chords, voices, two hands | the same but the voice |
+| `Style::Strums` | chords as strokes; a note is a stroke of one string | harp, guitar |
+| `Style::Single` | one note or chord on its own | all with a pitch |
+| `Style::Hits` | hits, plain or accented | claves, metronome |
+
+Any other pairing is [`Unsupported`](errors.md#unsupported).
+
+### Melody
+
+Notes may not overlap, and chords are refused (`InvalidEvent`); use a harmony for
+those. A gap between notes is a rest. How a note goes on into the next is the
+instrument's:
+
+- **Flute and clarinet** slur and tongue as in [a run](articulation.md#steps-of-a-run).
+  `Join::Onset` sets the attack of a note yourself.
+- **Voice**: one singer a track, in legato lines. A rest, a repeated pitch or
+  `Join::Onset(Onset::Natural)` starts a new line. `TrackNote::phone` is what is
+  sung on a note, else the voice's own phone. For a choir add a track for each
+  singer, with a persona and a seed of its own
+  ([blend](instruments/voice.md#blend)).
+- **Organ**: `OrganTouch::Legato` holds a note 80 ms into the next, `Detached`
+  for 0.8 of its length, and `Articulated` holds weak beats short. A repeated
+  note is let go before the repeat ([runs](instruments/organ.md#runs)).
+- **Piano, harpsichord, guitar**: a repeated note is let go shortly before the
+  repeat. **On the harp** the string rings on into its next pluck.
+
+`Join::Slur` is `Unsupported` in every style for now: a melody slurs where
+`Join::Auto` chooses to. On instruments other than the flute and the clarinet
+only `Auto` is allowed, on the organ and the voice also `Onset(Onset::Natural)`.
+
+### Harmony
+
+Notes may overlap and start together. Notes that start within 30 ms of the one
+before are a chord. `Lead` says what stands out in it:
+
+- `Lead::Highest`: its highest note.
+- `Lead::Given(notes)`: the line you give, else the highest note.
+- `Lead::None`: nothing. For an accompaniment.
+- `Lead::Equal`: every note keeps the level you gave it. For notes that bring
+  their own balance, as from
+  [a recorded MIDI file](../crates/chiff-midi/README.md#played-or-written).
+
+Notes under a lead are 9 to 15 dB softer than it, the softer the more there are.
+
+`TrackNote::hand` says which hand plays a note, `Hand::Upper` by default; each
+hand is balanced by itself. Where a track does not say, `split_hands(track)`
+[guesses it](arranging.md#hands).
+
+A chord event is its notes, one by one. An accent, a falling direction or offsets
+on it are `Unsupported` here; use `Style::Strums`.
+
+If the notes are played faster or slower than written, set `Track::tempo_factor`
+(2 for twice as fast): chords and gaps are told apart in written time.
+
+### Single and strums
+
+A chord sounds as `Sound::Chord` does, as loud as one note, where the instrument
+[has chords](articulation.md#chords). In `Style::Single` the plain tone, the flute
+and the clarinet play it as notes struck together, each as loud as alone. A
+strum ends at its written end or at the next stroke.
+
+### Hits
+
+A `TrackHit` sounds whole, over the next. Hits come at
+[hit loudness](concepts.md#loudness); set them against the notes by the track's
+gain.
+
+## Loudness and accents
+
+Every note sounds as loud as the next until you say otherwise:
+
+- `gain_db`, of an event and of the track: at most 48 dB.
+- `weight`, 0 to 1: the place of a note in the bar. In a melody and a harmony it
+  accents the note: +2 dB at 1 (a downbeat), +0.85 dB at 0.5, 0 dB at 0.3 (a
+  beat), −1.5 dB at 0.15, down to −2 dB. The harpsichord and the organ accent by
+  time instead: in a melody a downbeat comes up to 30 ms late, and weak beats are
+  held short (on the organ only with `OrganTouch::Articulated`). The voice reads
+  no weight, and a note without one is not accented.
+- `emphasis`, −1 to 1: how strongly a note is played, heard in its timbre alone
+  ([emphasis](articulation.md#emphasis)). Only the piano and the guitar have it.
+- [`improvise::expression`](arranging.md#expression) sets gains and emphases as a
+  player might.
+
+`Track::sections` are the times where an organ's music changes its metre: how
+soon a repeated note is let go is counted anew from each.
+
+## How notes end
+
+A written length is how long a note is held. Its release comes after it, as
+[everywhere in chiff](concepts.md#a-notes-length), so a track sounds on past its
+last note. `Part::held` is where that note is let go: start a repeat of the piece
+there. `Part::samples` is where the last sound is over.
+
+`Track::note_end` chooses:
+
+- `NoteEnd::Release`, the default: each note is let go at its end and its release
+  follows. A new stroke on a key ends the note before it; a harp's string rings on
+  into its next pluck.
+- `NoteEnd::Fade`: each note fades out within its length instead. On the piano,
+  the harp, the harpsichord and the guitar a melody's notes then overlap by 60 ms
+  and ring on through rests.
+
+`Track::fade_out_at` fades the whole track out over the 2 s from there.
+
+## The piano's pedal
+
+`Track::pedal` says when the sustaining pedal is down, each span from and to. On
+other instruments it changes nothing.
+
+- A note let go while the pedal is down sounds on to where it comes up, or to the
+  next stroke of its key.
+- The pedal comes up between two spans that touch: give `(0, 2)` and `(2, 4)`
+  seconds to change it at 2 s with the harmony.
+- A note whose written end is where a span starts is let go before it.
+
+The pedal is up or down, nothing between.
+
+## Variation
+
+By default all notes have the track's seed, so a pitch repeated sounds alike.
+`Variation::PerSound` gives each note a seed of its own, drawn from the track's
+seed, its start and its pitches: no two plucks are the same, and a note added
+elsewhere changes no other.

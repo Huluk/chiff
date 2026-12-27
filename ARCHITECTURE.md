@@ -3,8 +3,9 @@
 A map of the code: the crates, their modules and the main decisions,
 each linked to the page that explains it. The API itself is documented
 in rustdoc, its types and functions listed in
-[doc/interface](doc/interface); how it works is in the pages under `doc/`, listed in the
-[README](README.md#documentation).
+[doc/interface](doc/interface); how to use it is in the pages under `doc/`, listed in the
+[README](README.md#documentation), and how it works inside in those under
+[`doc/dev/`](doc/dev/README.md).
 
 ## Crates
 
@@ -222,7 +223,7 @@ These do the work, and export nothing:
 ## Decisions
 
 - Two levels: sounds first, tracks and timeline later
-  ([concepts](doc/concepts.md#two-levels), [roadmap](doc/roadmap.md)).
+  ([concepts](doc/dev/design.md#two-levels), [roadmap](doc/dev/roadmap.md)).
 - Sounds are rendered whole, at note loudness (hits at hit loudness),
   without dynamics
   ([whole sounds](doc/concepts.md#whole-sounds),
@@ -246,13 +247,13 @@ These do the work, and export nothing:
   ([seeds and determinism](doc/concepts.md#seeds-and-determinism)).
 - Measured data passed in, never global; fitted numbers as constants,
   large data as files compiled in
-  ([measured data](doc/concepts.md#measured-data)).
+  ([measured data](doc/dev/design.md#measured-data)).
 - A closed `Instrument` enum; models, filters and the random generator
-  stay internal ([API conventions](doc/concepts.md#api-conventions)).
+  stay internal ([API conventions](doc/dev/design.md#api-conventions)).
 - Errors, never panics, for a sound that breaks a rule
   ([errors](doc/errors.md)).
 - C interface: what describes music as JSON, samples and the timeline as
   plain C, a hand-written header checked by a test
-  ([C interface](doc/c-interface.md#the-request)).
+  ([JSON](doc/dev/json.md)).
 - Checked against the version before, bit for bit, and between platforms,
-  not against stored sounds ([testing](doc/testing.md)).
+  not against stored sounds ([testing](doc/dev/testing.md)).

@@ -1,0 +1,235 @@
+# Arranging
+
+What chiff can add to a tune: a left hand, a fuller right hand, chords,
+ornaments, and the loudness and timing a player would give it. Each step takes a
+[track](tracks.md) and gives back a track, or something to apply to one, so you
+can look at the result, change it or leave it out.
+
+```rust
+// 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
+let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
+let key = Key::new(0, Mode::Major); // or guess_key(&track, &bars)?
+let harmony = harmonize(&track, &bars, key)?;
+
+let track = right_hand(track, &bars, 0.5, &harmony)?; // on the piano
+let track = left_hand(track, &bars, Figure::Broken, &harmony)?;
+
+let rubato = improvise::rubato(&track, 0.5);
+let signs = ornaments_over(&track, &bars, OrnamentStyle::Classical, 0.5, &harmony);
+let track = improvise::expression(track, 0.5);
+let track = rubato.apply(play_ornaments(track, &signs, Some(key.scale())));
+
+timeline.add(Part::track(&session, &track)?)?;
+```
+
+Use any of these steps alone, but keep their order: right hand, left hand,
+rubato made, ornaments chosen, expression, ornaments played, rubato applied.
+
+The hands, the chords and the choice of ornaments are in `chiff::arrange`, behind
+the cargo feature `arrange`; the rest needs no feature. In C, Dart and JavaScript
+a track asks for the same steps [in its JSON](dev/json.md#sessions-and-tracks).
+The same input gives the same result every time. What the results are fitted to
+and how good the guesses are is in
+[how arranging works](dev/arranging.md).
+
+`Bars` says where each bar starts and how many beats it has; in 6/8 two, with
+`.division(3)`. An upbeat before the first is allowed.
+
+## Chords
+
+A `Harmony` is a key and chords, each from its start to the next one's. Give the
+ones you know:
+
+```rust
+// D Dorian; D minor for 4 s, then C major seventh.
+let harmony = Harmony::new(Key::new(2, Mode::Dorian), vec![
+    (Micros(0), Chord::new(2, ChordKind::Minor)),
+    (Micros(4_000_000), Chord::new(0, ChordKind::MajorSeventh)),
+]);
+```
+
+Or let chiff find them:
+
+- `harmonize(&track, &bars, key)` for a track. It reads the melody alone and
+  takes any instrument.
+- `guess_key(&track, &bars)` guesses the key, major or minor, where you do not
+  know it.
+- `chords(&tune, key)` for a [score](#chords-for-a-tune), which says more than a
+  track.
+
+There is one key for a whole track. Where a song changes key, pass the part in
+each key as a track of its own, with its bars.
+
+### Chords for a tune
+
+A `Tune` holds what a score has and a track has not: ticks instead of times, the
+metre and its changes, phrases, caesuras, and whether it is chant.
+
+```rust
+// C E G E, G B D B, C in 4/4, 480 ticks to a quarter.
+let keys = [60, 64, 67, 64, 67, 71, 74, 71, 60];
+let notes = keys.into_iter().zip(0..);
+let notes = notes.map(|(key, i)| TuneNote::new(key, i * 480, 480)).collect();
+let found = chords(&Tune::new(notes, 480), Key::new(0, Mode::Major))?;
+```
+
+Chords change at the bar line, and at the half bar in 4/4, 2/2, 6/8 and other
+bars with two halves of a dotted quarter note or more. In chant, which has no
+bars, they are few and change only where a neume starts. An upbeat of at most half
+a bar has no chord.
+
+`downbeat(&tune)` guesses the first bar line where the score does not say.
+
+## Left hand
+
+`left_hand(track, &bars, figure, &harmony)` writes a left hand under a melody, on
+the piano, the harpsichord, the organ and the harp. `Figure::usual(&instrument)`
+gives the usual figure for each.
+
+| `Figure` | What it plays | Usual for |
+|---|---|---|
+| `Broken` | root, fifth, octave (or seventh) and tenth, and back, ringing on | piano |
+| `BassAndChords` | the root on the first beat, the chord on the others | |
+| `Held` | a triad struck at once | |
+| `Hymn` | bass, tenor and alto, each led by small steps; the bass is for the feet, so the three may lie more than a hand apart | organ |
+| `MovingBass` | one line, a note a beat, as in harpsichord music | harpsichord |
+| `OpenFifths` | root, fifth and octave one after another, no third: 1-5-8 to folk harpists; fits a tune in any mode | |
+| `OpenChords` | root, fifth and tenth let ring, and a figure that rises where the tune holds a note | concert harp |
+| `Rising` | close triads in the octave under the tune, and the rising figure | |
+| `StrongAndWeak` | a rolled chord on the strong beat, a softer one on the weak | folk harp |
+
+A figure starts anew with each chord and each bar. The last chord is held. A note
+that would come within a minor third of the melody is left out, and `MovingBass`
+rests where the melody goes too low for it.
+
+It is refused with a [`HandError`](errors.md#errors-of-a-hand) on another
+instrument, for bars out of order, and where the track has a lower hand already.
+
+## Right hand
+
+Notes under the melody, for the hand that plays it. Write them before the left
+hand, and give both the same `Harmony`. The melody stays as it is, and nothing
+goes below G3.
+
+`right_hand(track, &bars, amount, &harmony)` makes a piano's tune fuller: one or
+two notes under many of its notes, at least 9 dB softer. `amount` goes from 0,
+none, to 1, two under nearly every note.
+
+`right_hand_in(track, &bars, figure, &harmony)` adds one voice of its own, on the
+piano, the harpsichord, the organ and the harp:
+
+| `RightFigure` | The voice |
+|---|---|
+| `SecondVoice` | a third or a sixth under each note, as in a duet; usual on all but the piano |
+| `MovingVoice` | runs on under the melody with a motif that returns, as in Bach's Orgelbüchlein |
+| `Suspensions` | is held over into the next chord as a dissonance and resolves a step down; how often depends on the tune, in some never |
+
+The voice is 4 dB softer than the melody. On the organ a moving voice is as loud
+as it, and so is a hymn under it, as on one manual: play both hands with the same
+stops.
+
+## Hands
+
+`split_hands(track)` guesses which hand of a pianist plays each note of a harmony
+and sets `TrackNote::hand`. Do it first, as expression and balance look at each
+hand by itself. It errs most where the hands share a register, as with broken
+chords close under the melody. A chord event shared by both hands becomes its
+notes, so the events may be counted anew.
+
+## Expression
+
+`improvise::expression(track, strength)` gives a track the loudness a player
+might add unasked: phrases that swell and fall, high notes that stand out, a left
+hand that stays under the melody. It changes `gain_db` and, on the piano and the
+guitar, the `emphasis` of the notes, and nothing else.
+
+`strength` goes from 0, the track as it is, to 1, plain to hear. At 0.5 high notes
+stand out about as much as pianists have them.
+
+- It is for a track without dynamics. On one with them it comes on top.
+- It works on a melody and a harmony. The organ and the harpsichord come back as
+  they are, as their keys sound as loud however they are struck.
+- The track's seed varies the levels by up to 1 dB.
+
+`improvise::emphasis_for(gain_db)` is the emphasis it gives a note played so much
+louder, for when you know how strongly notes were struck.
+
+## Rubato
+
+`improvise::rubato(&track, strength)` is the timing that goes with it: it holds
+back before long notes and downbeats, slows at the ends of phrases and lets the
+melody come a little before its chord. Make it from the track with the melody and
+apply it to all that share its beat:
+
+```rust
+let rubato = improvise::rubato(&piano, 0.5);
+let piano = rubato.apply(improvise::expression(piano, 0.5));
+let claves = rubato.apply(claves);
+let cursor = rubato.at(time); // when something written at `time` is played
+```
+
+Every phrase starts at its written time, so nothing drifts; only the end comes
+late. For more to choose, pass a `RubatoStyle`:
+
+- `slow_ending(false)`: for a piece that is repeated. It ends at its written time.
+- `melody_lead(time)`: how much earlier the melody comes, 0 to 30 ms. Without it,
+  16 ms times the strength.
+
+`cargo run --release -p chiff --example piano_expression -- DIR` renders four
+short pieces without expression and rubato, with each and with both.
+
+## Ornaments
+
+Two steps: `ornaments` chooses them, `play_ornaments` plays them. Between the two
+you can change the list, or print it as signs.
+
+```rust
+let style = OrnamentStyle::usual(&track.instrument);
+let signs = ornaments(&track, &bars, style, 0.33);
+let track = play_ornaments(improvise::expression(track, 0.5), &signs, None);
+```
+
+### Choosing
+
+`amount` is how many, from 0 to 1; a repeat of a tune is ornamented a little
+differently.
+
+- `OrnamentStyle::Classical`: trills and mordents, as in 18th-century scores. A
+  left hand with a line of its own gets some too.
+- `OrnamentStyle::Folk`: cuts, strikes and rolls, as in Irish music. At 0.5 a
+  dance tune has about as many as Irish flute players add.
+- `OrnamentStyle::Harp`: shakes, leanings, second voices and chords, chosen over
+  the whole tune: phrases close with a shake, and what comes again is richer the
+  second time. 0.33 is a good amount. Pass the whole song as one track, and use
+  `ornaments_over` with the harmony where you know it, as a phrase alone hardly
+  tells its key.
+
+### Playing
+
+`play_ornaments(track, &signs, scale)` takes each ornament with the place of its
+event in the track. A note too short for its ornament stays as written.
+
+| `Ornament` | Played | Shortest note |
+|---|---|---|
+| `Trill` | above and note in turn for up to half its length, then held | 210 ms |
+| `Mordent` | note, below, note | 210 ms, on the harp 190 ms |
+| `Turn` | above, note, below, note | 350 ms |
+| `Cut` | above, note | 135 ms |
+| `Strike` | below, note | 135 ms |
+| `Roll` | note, above, note, below, note | 135 ms |
+| `Shake` | note, above, note, above, then held | 400 ms |
+| `ShortShake` | note, above, then held | 190 ms |
+| `StrikeUp` | below, note, below, then held | 280 ms |
+| `LeanAbove`, `LeanBelow` | above or below for half the note, then the note, softer | 90 ms |
+| `SecondVoice(s)` | with the note one `s` semitones below it | any |
+| `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, just before the note | any |
+| `FallingChord([s, …])` | the note, then such notes from the highest down | 68 ms a note |
+
+- They start on the beat and fill the time of the note. Only a rolled chord comes
+  up to 66 ms before it; on the first note of a track, where there is no time
+  before, the note comes as much later.
+- The note above or below is the next of `scale`, which says for each pitch class
+  from C to B whether it belongs. `Key::scale` gives that of a key. Without one
+  it is guessed from what the track sounds more.
+- Second voices and chords make a melody a harmony of `Lead::Equal`. Instruments
+  of one note at a time do not play them.
