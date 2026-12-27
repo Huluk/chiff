@@ -3,17 +3,20 @@
 
 use std::collections::BTreeMap;
 
-use chiff::arrange::tuning::{DORIAN_SEVENTH, DORIAN_SIXTH, NO_SIGNATURE, TABLES, key_by};
+use chiff::arrange::tuning::{
+    DORIAN_SEVENTH, DORIAN_SIXTH, FIRST_NOTE, NO_SIGNATURE, TABLES, key_by,
+};
 use chiff::arrange::{Key, Mode};
 use chiff_tune::{Error, Result};
 
 use crate::songs::Song;
 
 /// The numbers set by hand in `guess_key.rs`, by their names in `inputs.toml`.
-pub const BY_HAND: [(&str, f64); 3] = [
+pub const BY_HAND: [(&str, f64); 4] = [
     ("dorian_sixth", DORIAN_SIXTH),
     ("dorian_seventh", DORIAN_SEVENTH),
     ("no_signature", NO_SIGNATURE),
+    ("first_note", FIRST_NOTE),
 ];
 
 #[derive(Default)]
@@ -41,7 +44,7 @@ pub fn tell(songs: &[Song]) -> Result<()> {
             }
             tune.signature = signature;
             let refused = |e| Error::new(format!("a song of {}: {e}", song.composer));
-            let key = key_by(&TABLES, &tune).map_err(refused)?;
+            let key = key_by(&TABLES, &tune, FIRST_NOTE).map_err(refused)?;
             key.ok_or_else(|| Error::new(format!("a song of {}: no notes", song.composer)))
         };
         let mode = match song.key.mode {
@@ -68,6 +71,32 @@ pub fn tell(songs: &[Song]) -> Result<()> {
             "  {mode}: {} songs, key {}, with the signature {}, found in Dorian {}; \
              a signature of none passed over where right {}, where a tone off {}",
             count.songs, count.found, count.signed, count.dorian, count.doubted, count.caught,
+        );
+    }
+    Ok(())
+}
+
+/// Prints how often the key of a song in major or minor is found from its first
+/// notes alone, with the lean to the first one and without it.
+pub fn tell_openings(songs: &[Song]) -> Result<()> {
+    let songs = || songs.iter().filter(|song| song.is_fitted());
+    for notes in 1..=6 {
+        let right = |first_note: f64| {
+            let mut right = 0;
+            for song in songs() {
+                let mut tune = song.tune.clone();
+                tune.notes.truncate(notes);
+                let refused = |e| Error::new(format!("a song of {}: {e}", song.composer));
+                let key = key_by(&TABLES, &tune, first_note).map_err(refused)?;
+                right += usize::from(key == Some(song.key));
+            }
+            Ok::<usize, Error>(right)
+        };
+        println!(
+            "  the first {notes} notes: key {} of {}, without the lean {}",
+            right(FIRST_NOTE)?,
+            songs().count(),
+            right(0.0)?,
         );
     }
     Ok(())

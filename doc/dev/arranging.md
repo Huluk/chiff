@@ -175,7 +175,7 @@ of the 112 other folk tunes, of which 5 are Dorian or Mixolydian; where it is wr
 mostly a key with nearly the same notes.
 
 `key` does the same for a `Tune`, by the lengths of its notes alone, so that neither the
-bars nor an upbeat matter. Three rules beside the tables stand by hand, as 6 songs in
+bars nor an upbeat matter. Four rules beside the tables stand by hand; 6 songs in
 Dorian are too few to fit to:
 
 - A minor key found is **Dorian** where the major sixth is sung, at least 1.5 times as
@@ -188,6 +188,9 @@ Dorian are too few to fit to:
 - A signature **of 0** is passed over where the key guessed without it holds over 1 %
   more of the time sung, as many files say C major that know no key. Any other was
   written by someone, and is believed.
+- Of **fewer than six notes** the first is rather the tonic: a key on it gains 3 for one
+  note, evenly less up to none for six. The tables, fitted to whole songs, take a single C
+  for the fifth of F minor. One note again and again counts as one.
 
 How often they are right is in the [recipe](../../tuning/chords/README.md#the-key-of-a-tune).
 `guess_key` has none of these rules: the ornaments of a harp go by it, and would change.

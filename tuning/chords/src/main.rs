@@ -65,7 +65,9 @@ fn run(args: &[&str]) -> Result<bool> {
         }
         ["keys"] => {
             println!("songs fitted to, and those from PDMX:");
-            keys::tell(&tuning_songs(&dir)?)?;
+            let songs = tuning_songs(&dir)?;
+            keys::tell(&songs)?;
+            keys::tell_openings(&songs)?;
             println!("songs kept apart:");
             keys::tell(&test_songs(&dir)?)?;
         }

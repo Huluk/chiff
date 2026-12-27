@@ -285,14 +285,15 @@ pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError> {
 /// It goes by how long each note is and by the last one, not by the bars, so
 /// [`Tune::downbeat`] may be found before or after. Dorian is a minor key whose
 /// major sixth is sung more than the minor one, without a leading note that
-/// outweighs the minor seventh. Mixolydian is never guessed.
+/// outweighs the minor seventh. Mixolydian is never guessed. A tune of fewer than six
+/// notes leans to its first one as the tonic; a single C is in C major.
 ///
 /// With a [`Tune::signature`] it is the major, the minor or the Dorian key of that
 /// signature. One of 0 is passed over where the notes speak against it, as many
 /// files give it that know no key. It is one key for the whole tune. The same tune
 /// gives the same key; one that is not as [`Tune`] says is refused.
 pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError> {
-    guess_key::key_by(&TABLES, tune)
+    guess_key::key_by(&TABLES, tune, guess_key::FIRST_NOTE)
 }
 
 /// Chords to accompany `tune` in `key`, each from its tick until the next
