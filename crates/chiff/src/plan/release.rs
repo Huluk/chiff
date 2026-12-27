@@ -24,18 +24,29 @@ const SPEAKS: Micros = Micros(17_000);
 /// still ring on to it: as long as other instruments stop before a repeat.
 const REPLUCKED: Micros = Micros(50_000);
 
+fn kind(note: &Placed) -> Option<InstrumentKind> {
+    match note.clip.sound() {
+        Sound::Note(played) => Some(played.instrument.kind()),
+        Sound::Chord(played) => Some(played.instrument.kind()),
+        _ => None,
+    }
+}
+
 /// Whether `note` is a harp's. Its strings ring on until the next speak, and
 /// one plucked again until the finger is back on it: what is left of its
 /// swing goes on under the new pluck, never silenced for it. By ear: in the
 /// recordings of HARPSET a string repeated after 0.3 to 0.4 s is mostly
 /// stopped some 0.1 s before, and the sound falls by about 20 dB.
 fn plucked(note: &Placed) -> bool {
-    let kind = match note.clip.sound() {
-        Sound::Note(played) => played.instrument.kind(),
-        Sound::Chord(played) => played.instrument.kind(),
-        _ => return false,
-    };
-    kind == InstrumentKind::Harp
+    kind(note) == Some(InstrumentKind::Harp)
+}
+
+/// Whether the release of `note` goes on under a new stroke on its key: a
+/// harpsichord's. Its strings are damped already and fall quickly, and the pluck
+/// speaks some 12 ms after its start: a release faded out up to there left a few ms
+/// of silence, heard as an error in playback.
+fn goes_on_under(note: &Placed) -> bool {
+    kind(note) == Some(InstrumentKind::Harpsichord)
 }
 
 /// `note` of a harp let go later than written: where the next strings speak,
@@ -67,6 +78,8 @@ pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<
         let harp = plucked(&note);
         let (note, until) = if harp {
             (rung(note, again, end, rate), end)
+        } else if goes_on_under(&note) {
+            (note, end)
         } else {
             (note, again.into_iter().chain(end).min())
         };
@@ -119,11 +132,7 @@ pub(crate) fn struck_again(placed: &[Placed]) -> Vec<Option<u64>> {
 /// ending at sample `until` at the latest; none where it keeps its fade.
 fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
     let let_go = note.let_go?;
-    let kind = match note.clip.sound() {
-        Sound::Note(played) => played.instrument.kind(),
-        Sound::Chord(played) => played.instrument.kind(),
-        _ => return None,
-    };
+    let kind = kind(note)?;
     let p = &note.placement;
     let held = let_go.held;
     let at = p.at.checked_add(held as u64)?;

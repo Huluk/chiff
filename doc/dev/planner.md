@@ -321,12 +321,14 @@ crossfade and the mix formula stays as it is. For them:
   and its ringing on through a rest are left out, as the release takes their
   place. Only a harp's strings are let go 17 ms after it, as the next speak: a
   string is touched and pulled for that long before it sounds.
-- A new stroke on a key always ends the sound of that key before it. A repeat
+- A new stroke on a key ends the sound of that key before it. A repeat
   of a pitch cuts the note before it by the rules above, also in a harmony
   without a lead, where with `NoteEnd::Fade` it sounds on. The release fades
   out over 10 ms to where the stroke starts. A note let go less than 10 ms
   before that stroke keeps its plain fade, without a release, ending where the
-  stroke starts at the latest. A string of the harp is not cut: let go at most
+  stroke starts at the latest. A harpsichord's release is not cut: its strings are
+  damped already, and the pluck speaks some 12 ms after its start, so a fade up to
+  there left a hole. A string of the harp is not cut: let go at most
   50 ms before it is plucked again it rings on to there, where the finger
   stops it, and what is left of its swing sounds on under the new pluck. That
   is by ear: in the recordings of HARPSET a string repeated after 0.3 to 0.4 s

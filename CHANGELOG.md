@@ -12,7 +12,7 @@ What someone calling chiff meets differently, one section per version of
   the string through rests of up to 300 ms, which are no longer silent. Its
   `revision` is 2.
 - **Repeated notes on the harpsichord follow on without a hole**: a note is let go
-  20 ms before its repeat instead of 50. `NoteEnd::Fade` stays as it was.
+  20 ms before its repeat instead of 50, and its release goes on under the repeat. `NoteEnd::Fade` stays as it was.
 
 ## 0.2.0
 
