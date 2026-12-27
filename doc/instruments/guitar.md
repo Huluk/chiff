@@ -1,118 +1,55 @@
 # Guitar
 
-`Instrument::Guitar`: an archtop, a western flat-top or a classical
-guitar, each string plucked by a pick or a fingertip, alone or strummed
-in a chord, at note loudness.
+An archtop, a western flat-top or a classical guitar, plucked or strummed.
 
-- **Plays**: notes and strummed chords
-  ([articulation](../articulation.md#chords)), each string with its own
-  attack, and lets both go ([release](#note-ends)). No runs or tonguing.
-- **Options**: `kind`, `ArchTop` (steel strings), `FlatTop` (steel, the
-  default) or `Classical` (nylon); `attack`, pick or finger. With no
-  attack (the default) a note alone is plucked with a finger, and the kind
-  chooses a strum's: a pick on steel, the thumb on nylon.
-- **Emphasis**: how strongly a string is plucked
-  ([below](#emphasis)).
-- **Length**: a string rings for the length, then a hand stops it and the
-  body rings out, over 400 ms ([release](#note-ends),
-  [a note's length](../concepts.md#a-notes-length)).
+```rust
+let steel = Instrument::Guitar(Guitar::default());
+let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
+```
 
-## Strings and body
+- **Plays**: notes, [chords](../articulation.md#chords) as strums, tracks of strums,
+  melodies and harmonies. No runs or tonguing.
+- **Length**: a string rings for its length, then a hand stops it and the body rings
+  out, over 400 ms.
 
-Each kind has six strings of its own, tuned E2 A2 D3 G3 B3 E4: how stiff
-each is, how fast its partials fall, how bright it sounds. A note is
-played on the string where it lies lowest on the neck; a chord's from the
-highest down, one to a string. Pitches below E2 sound as on a string tuned
-down.
+| Option | Values | Default |
+|---|---|---|
+| `kind` | `ArchTop` (steel), `FlatTop` (steel), `Classical` (nylon) | `FlatTop` |
+| `attack` | `Pick`, `Finger` | a finger for a note; for a strum a pick on steel, the thumb on nylon |
 
-The strings ring through the body: its lowest resonances one by one (the
-air near 100 Hz and the top near 200 Hz on flat-top and classical, the top
-near 170 Hz on the archtop) and many small ones above. They are kept
-milder than on a real guitar, where neighbouring notes differ more in
-level and tone than a caller would want.
-
-## Highest pitch
-
-See the [table of highest pitches](README.md#highest-pitch).
+A note is played on the string where it lies lowest on the neck, a chord from the highest
+note down, one to a string. The strings are tuned E2 A2 D3 G3 B3 E4; below E2 a string
+is tuned down.
 
 ## Strums
 
-`Direction::Rising` is the down-stroke, from the lowest string;
-`Falling` the up-stroke, from the highest.
+`Direction::Rising` is the down-stroke, from the lowest string, `Falling` the up-stroke.
 
-- **With a pick** the hand speeds up as it sweeps across the strings:
-  11.5, 9, 8.5, 8.5 and then 6.5 ms from one string to the next, so the
-  sixth string sounds 44 ms after the first. An up-stroke is a fifth
-  faster.
-- **With the thumb** about 20 ms a string. This is a guess by ear, as no
-  recording labelled as a strum with the fingers was at hand.
-- **A stronger stroke is a little faster**: by a seventh at a mean
-  emphasis of 1, slower by as much at −1.
+- With a pick a down-stroke over six strings takes 44 ms, speeding up as it goes. An
+  up-stroke is a fifth faster.
+- With the thumb it takes about 20 ms a string.
+- A stronger stroke is a little faster.
 
-Leave room for the strum in the chord's length: a chord too short for
-it is [`InvalidSpread`](../errors.md#invalidspread).
-`Chord::natural_offsets` gives the starts.
+Leave room for the strum in the chord's length, or it is
+[`InvalidSpread`](../errors.md#invalidspread). `Chord::natural_offsets` gives the starts.
 
 ## Emphasis
 
-[Emphasis](../articulation.md#emphasis) changes the tone, not the level: a
-gentle pluck (−1) is duller, by 11 dB at 600 Hz and 16 to 20 dB from
-1 kHz up, a strong one (1) brighter, by 7 dB at 1 kHz and 16 dB at
-6.5 kHz. The faint rustle of the finger follows, 6 dB louder at 1 against
-the string and 16 dB softer at −1, and a string plucked gently slips off more
-slowly.
-
-## Attack
-
-The attack is the string's own, with the pick as with the finger, as in
-Meta's recordings of both; on the archtop too, whose own recording was not
-followed there. The body takes some 10 ms to sound in full: up to 1.5 kHz a
-partial starts at 0.4 of its level, above 6 kHz at 0.7. The partials above
-1.5 kHz start brighter than they go on, by 5 dB at 5.6 kHz, for some 50 ms.
-A pick makes no noise of its own; it is brighter than a finger, by 5 dB at
-600 Hz and 8 to 10 dB from 1 kHz up.
-
-## Accents
-
-The accented string and every string of the same pitch are set going
-`boost_db` stronger ([accents](../articulation.md#accents)).
+`Note::emphasis` is how strongly a string is plucked, from −1 to 1. It changes the
+[tone, not the level](../articulation.md#emphasis): a gentle pluck is duller, a strong
+one brighter, by 7 dB at 1 kHz.
 
 ## Note ends
 
-`Sound::Release` is what sounds of a note let go: a hand stops the
-string, which falls by 20 dB within about 80 ms, and the body rings out.
-The hand itself is barely heard. In a
-track of `Style::Strums` the next stroke stops
-all strings of the one before.
+A hand stops the string within some 80 ms, and the body rings out. The hand itself is
+barely heard. In a track of `Style::Strums` the next stroke stops all strings of the one
+before.
 
 ## Seed
 
-Seed 0, the default, is the middle of all that varies. Any other seed
-draws a stroke's own: its speed, each gap, each string's level, where the
-hand plucks, how the high partials start, the noise of a finger. The same
-seed always gives the same sound, at the same loudness and length. For
-strums that differ from one another give each its own seed, or let a track
-do so (`Variation::PerSound`).
+Seed 0 is the middle of all that varies. Any other seed draws a stroke of its own: its
+speed, the gaps, the level of each string, where the hand plucks. Loudness and length
+stay. For strums that differ use [`Variation::PerSound`](../tracks.md#variation).
 
-## Fitted to
-
-- The flat-top's strings, body, attack and emphasis: Meta Open Sound's
-  steel-string guitar (CC0), 375 notes on known strings at three
-  strengths.
-- The archtop's strings and body: Shinyguitar (Karoryfer Samples, CC0). Its
-  fundamentals below 140 Hz are far weaker than chiff's, which are kept so
-  that low notes are heard at their pitch. How strings let go is from its
-  releases, for all three kinds.
-- The classical guitar's strings and attack: Meta Open Sound's nylon-string
-  guitar (CC0), its strings' losses also from the guitar of the University
-  of Iowa Musical Instrument Samples (free to use without restrictions);
-  its body's resonances also from the taps on 63 guitars of Robert Mores'
-  archive (CC BY 4.0).
-- The pick's strums: GuitarSet (CC BY 4.0), 974 strokes by six players,
-  and chords by NoiseCollector (Freesound, CC BY 3.0).
-- Emphasis is measured on steel strings and taken over for nylon.
-
-How it was done and how close it comes:
-[tuning/guitar](../../tuning/guitar/README.md). The values are fitted to
-these recordings; the recordings themselves are not part of chiff. See
-[credits](../../CREDITS.md).
+Fitted to recordings named in the [credits](../../CREDITS.md);
+[how it is built](../dev/instruments.md#guitar).

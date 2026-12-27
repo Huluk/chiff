@@ -1,9 +1,12 @@
 # Plain tone
 
-`Instrument::PlainTone`: six harmonics falling as 1/n, at note loudness.
+Six harmonics falling as 1/n: a neutral sound, for a reference or a test.
 
-- **Plays**: notes, with their own attack. No runs, chords or tonguing.
+```rust
+let instrument = Instrument::PlainTone(PlainTone::default());
+```
+
+- **Plays**: notes, melodies and harmonies.
 - **Options**: none.
-- **Length**: fades in over 20 ms by a raised cosine, and out over 20 ms
-  after the length ([a note's length](../concepts.md#a-notes-length)).
-- **Seed**: no random parts; the seed changes nothing.
+- **Length**: fades in over 20 ms, and out over 20 ms after its length.
+- **Seed**: changes nothing.
