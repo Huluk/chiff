@@ -13,38 +13,41 @@ use crate::arrange::hands::{Span, harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::right_hand::likeliest;
 use crate::arrange::style::RightFigure;
+use crate::arrange::{inner_voice, suspensions};
 use crate::improvise::melody::lead_line;
 use crate::plan::harmony::level_under_lead;
 use crate::{Event, InstrumentKind, Lead, Micros, Pitch, Style, Track, TrackNote};
 
 /// The lowest key added, G3: the left hand and the pedal play below.
-const LOWEST: u8 = 55;
+pub(super) const LOWEST: u8 = 55;
 
 /// Below B3 a second voice leaves the left hand little room for three voices.
-const LOW: (u8, f64) = (59, 1.5);
+pub(super) const LOW: (u8, f64) = (59, 1.5);
 
 /// The level of a second voice and of each of two notes, in dB under the melody.
 const VOICE_DB: f64 = -4.0;
 const CHORD_DB: f64 = -6.0;
 
 /// How well a second voice lies 3 to 12 semitones under the melody.
-const APART: [f64; 10] = [2.0, 2.0, 0.2, -0.5, 0.0, 1.6, 1.6, -1.0, -2.0, -0.8];
+pub(super) const APART: [f64; 10] = [2.0, 2.0, 0.2, -0.5, 0.0, 1.6, 1.6, -1.0, -2.0, -0.8];
 
 /// A time between two strikes, in which the melody does not go below `over`.
-struct Slot {
-    start: Micros,
-    end: Micros,
-    over: u8,
-    chord: (u8, Quality),
+pub(super) struct Slot {
+    pub(super) start: Micros,
+    pub(super) end: Micros,
+    pub(super) over: u8,
+    pub(super) chord: (u8, Quality),
     /// Whether it is on a beat, starts a chord, and starts with a note of the
     /// melody.
-    on_beat: bool,
-    changes: bool,
-    sung: bool,
+    pub(super) on_beat: bool,
+    pub(super) changes: bool,
+    pub(super) sung: bool,
     /// Whether it follows the slot before without a rest.
-    follows: bool,
+    pub(super) follows: bool,
     /// How long a beat lasts.
-    beat: i64,
+    pub(super) beat: i64,
+    /// Whether the beat has three parts.
+    pub(super) by_thirds: bool,
 }
 
 /// `track` with the notes of
@@ -81,37 +84,26 @@ fn made_up(
     let struck = upper_strikes(track)?;
     lead_line(track).ok_or(HandError::Style)?;
     let (spans, chords) = harmonized(&struck, bars, &harmony.chords);
-    let slots = slots(&struck, &spans, &chords, bars.division, figure);
-    let mut lines: Vec<Vec<Option<u8>>> = Vec::new();
-    match figure {
+    let slots = || slots(&struck, &spans, &chords, bars.division, figure);
+    let played = match figure {
         RightFigure::Chords => {
+            let slots = slots();
             let pairs = pairs(&slots, harmony.key);
-            for voice in 0..2 {
-                lines.push(pairs.iter().map(|pair| pair.get(voice).copied()).collect());
-            }
+            let voice = |voice: usize| {
+                let line = pairs.iter().map(|pair| pair.get(voice).copied()).collect();
+                held(&slots, line)
+            };
+            [voice(0), voice(1)].concat()
         }
-        _ => lines.push(line(&slots, harmony.key, figure)),
-    }
-    let mut played: Vec<(i64, i64, u8)> = Vec::new();
-    for line in lines {
-        let mut held: Vec<(i64, i64, u8, usize)> = Vec::new();
-        for (i, (slot, key)) in slots.iter().zip(line).enumerate() {
-            let Some(key) = key else { continue };
-            match held.last_mut() {
-                Some(last) if last.2 == key && slot.follows && last.1 == slot.start.0 => {
-                    last.1 = slot.end.0;
-                }
-                _ => held.push((slot.start.0, slot.end.0, key, i)),
-            }
+        RightFigure::SecondVoice => {
+            let slots = slots();
+            held(&slots, line(&slots, harmony.key))
         }
-        if figure == RightFigure::Suspensions {
-            suspend(&mut held, &slots);
+        RightFigure::InnerVoice => {
+            inner_voice::play(&struck, &spans, &chords, bars.division, harmony.key)
         }
-        played.extend(
-            held.into_iter()
-                .map(|(start, end, key, _)| (start, end, key)),
-        );
-    }
+        RightFigure::Suspensions => suspensions::play(&slots(), harmony.key),
+    };
     let level = if figure == RightFigure::Chords {
         CHORD_DB
     } else {
@@ -132,6 +124,22 @@ fn made_up(
     Ok(notes.collect())
 }
 
+/// The notes of `line`, a key for each of `slots`, each its start, its end and its
+/// key; the same key again is held on.
+fn held(slots: &[Slot], line: Vec<Option<u8>>) -> Vec<(i64, i64, u8)> {
+    let mut held: Vec<(i64, i64, u8)> = Vec::new();
+    for (slot, key) in slots.iter().zip(line) {
+        let Some(key) = key else { continue };
+        match held.last_mut() {
+            Some(last) if last.2 == key && slot.follows && last.1 == slot.start.0 => {
+                last.1 = slot.end.0;
+            }
+            _ => held.push((slot.start.0, slot.end.0, key)),
+        }
+    }
+    held
+}
+
 /// The times the added voices may be struck.
 fn slots(
     struck: &[crate::arrange::hands::Strike],
@@ -141,7 +149,6 @@ fn slots(
     figure: RightFigure,
 ) -> Vec<Slot> {
     let mut slots: Vec<Slot> = Vec::new();
-    let last = struck.iter().map(|n| n.start.0).max().unwrap_or_default();
     for (span, &chord) in spans.iter().zip(chords) {
         let beat = (span.end.0 - span.start.0) / i64::from(span.beats);
         let near = |at: i64| {
@@ -155,22 +162,6 @@ fn slots(
             .collect();
         if figure == RightFigure::Chords {
             starts.retain(|&at| near(at));
-        }
-        if figure == RightFigure::InnerVoice {
-            for i in 0..i64::from(span.beats) {
-                let at = span.start.0 + i * beat;
-                starts.retain(|&s| s <= at + beat / 16 || s >= at + beat - beat / 16);
-                starts.insert(at);
-                // On between the notes of the melody, but for its last.
-                let parts = i64::from(division);
-                for part in 1..parts {
-                    let at = at + beat * part / parts;
-                    let with = struck.iter().any(|n| (n.start.0 - at).abs() < beat / 16);
-                    if !with && at < last {
-                        starts.insert(at);
-                    }
-                }
-            }
         }
         starts.insert(span.start.0);
         let starts: Vec<i64> = starts.into_iter().collect();
@@ -193,18 +184,19 @@ fn slots(
                 sung: struck.iter().any(|n| n.start.0 == start),
                 follows: slots.last().is_some_and(|before| before.end.0 == start),
                 beat,
+                by_thirds: division.is_multiple_of(3),
             });
         }
     }
     slots
 }
 
-fn has(key: u8, (root, quality): (u8, Quality)) -> bool {
+pub(super) fn has(key: u8, (root, quality): (u8, Quality)) -> bool {
     quality.contains(&((key + 12 - root) % 12))
 }
 
 /// What `key` pays for not being of the key, or of the other seventh of minor.
-fn foreign(key: u8, chord: (u8, Quality), tonality: Key) -> f64 {
+pub(super) fn foreign(key: u8, chord: (u8, Quality), tonality: Key) -> f64 {
     let class = key % 12;
     if has(key, chord) {
         return 0.0;
@@ -223,113 +215,60 @@ fn foreign(key: u8, chord: (u8, Quality), tonality: Key) -> f64 {
     }
 }
 
-/// A second voice under `slots`, its key and which way it came there.
-fn line(slots: &[Slot], tonality: Key, figure: RightFigure) -> Vec<Option<u8>> {
-    let moving = figure == RightFigure::InnerVoice;
-    let chosen = likeliest(
-        slots.len(),
-        |i| {
-            let slot = &slots[i];
-            let mut ways = vec![(None, -12.0)];
-            for (far, apart) in (3u8..).zip(APART) {
-                if slot.over < LOWEST + far {
-                    continue;
-                }
-                let key = slot.over - far;
-                let mut likely = if moving && !slot.sung {
-                    0.3 * apart
-                } else {
-                    apart
+/// A second voice under `slots`.
+fn line(slots: &[Slot], tonality: Key) -> Vec<Option<u8>> {
+    let ways = |i: usize| {
+        let slot: &Slot = &slots[i];
+        let mut ways = vec![(None, -12.0)];
+        for (far, apart) in (3u8..).zip(APART) {
+            if slot.over < LOWEST + far {
+                continue;
+            }
+            let key = slot.over - far;
+            let mut likely = apart + foreign(key, slot.chord, tonality);
+            if !has(key, slot.chord) {
+                likely -= match (slot.changes, slot.on_beat) {
+                    (true, _) => 4.0,
+                    (_, true) => 3.0,
+                    _ => 0.8,
                 };
-                if !has(key, slot.chord) {
-                    likely -= match (slot.changes, slot.on_beat) {
-                        (true, _) => 4.0,
-                        (_, true) => 3.0,
-                        _ => 0.8,
-                    };
-                }
-                if key < LOW.0 {
-                    likely -= LOW.1;
-                }
-                likely += foreign(key, slot.chord, tonality);
-                ways.extend((-1i8..=1).map(|way| (Some((key, way)), likely)));
             }
-            ways
-        },
-        |i, from, to| {
-            let slot = &slots[i];
-            let (Some((from, came)), Some((to, way))) = (*from, *to) else {
-                return 0.0;
-            };
-            let far = i16::from(to) - i16::from(from);
-            if far.signum() != i16::from(way) {
-                return -100.0;
+            if key < LOW.0 {
+                likely -= LOW.1;
             }
-            if !slot.follows {
-                return 0.0;
-            }
-            let apart = far.abs();
-            let mut likely = -0.15 * f64::from(apart);
-            if apart > 5 {
-                likely -= 1.5;
-            }
-            // Notes out of the chord come and go by step.
-            let before = &slots[i - 1];
-            if apart > 2 && !(has(from, before.chord) && has(to, slot.chord)) {
-                likely -= 2.5;
-            }
-            let (was, is) = (before.over - from, slot.over - to);
-            if was == is && matches!(is, 7 | 12) && far != 0 {
-                likely -= 3.0;
-            }
-            if moving {
-                likely += match apart {
-                    0 if slot.sung => -0.3,
-                    0 => -2.5,
-                    1 | 2 => 1.2,
-                    _ => 0.0,
-                };
-                // It runs on rather than back and forth.
-                if way == came && way != 0 && apart <= 2 {
-                    likely += 0.5;
-                } else if way == -came && way != 0 {
-                    likely -= 1.0;
-                }
-            }
-            if figure == RightFigure::Suspensions && slot.changes && matches!(far, -2 | -1) {
-                likely += 2.0;
-            }
-            likely
-        },
-    );
-    chosen
-        .into_iter()
-        .map(|way| way.map(|(key, _)| key))
-        .collect()
+            ways.push((Some(key), likely));
+        }
+        ways
+    };
+    likeliest(slots.len(), ways, |i, from, to| {
+        let (Some(from), Some(to)) = (*from, *to) else {
+            return 0.0;
+        };
+        if slots[i].follows {
+            leads(&slots[i - 1], from, &slots[i], to)
+        } else {
+            0.0
+        }
+    })
 }
 
-/// Holds each note that falls by a step into a chord it is not of over into it.
-fn suspend(held: &mut [(i64, i64, u8, usize)], slots: &[Slot]) {
-    for i in 1..held.len() {
-        let (_, end, before, _) = held[i - 1];
-        let (start, until, key, at) = held[i];
-        let slot = &slots[at];
-        let lasts = until - start;
-        let falls = before > key && before - key <= 2;
-        let clear = slot.over >= before + 2;
-        if end != start || !falls || !clear || !slot.on_beat || has(before, slot.chord) {
-            continue;
-        }
-        let late = if lasts >= 2 * slot.beat {
-            slot.beat
-        } else if lasts * 8 >= slot.beat * 7 {
-            slot.beat / 2
-        } else {
-            continue;
-        };
-        held[i - 1].1 = start + late;
-        held[i].0 = start + late;
+/// How well a voice goes from the key `from` in `before` to `to` in `slot`.
+pub(super) fn leads(before: &Slot, from: u8, slot: &Slot, to: u8) -> f64 {
+    let apart = to.abs_diff(from);
+    let mut likely = -0.15 * f64::from(apart);
+    if apart > 5 {
+        likely -= 1.5;
     }
+    // Notes out of the chord come and go by step.
+    if apart > 2 && !(has(from, before.chord) && has(to, slot.chord)) {
+        likely -= 2.5;
+    }
+    // Nor does it keep a fifth or an octave from the tune.
+    let (was, is) = (before.over - from, slot.over - to);
+    if was == is && matches!(is, 7 | 12) && apart != 0 {
+        likely -= 3.0;
+    }
+    likely
 }
 
 /// Two notes of the chord under each of `slots`, the lower first.

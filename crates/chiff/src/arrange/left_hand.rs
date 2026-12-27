@@ -7,7 +7,7 @@
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::{Place, line};
 use crate::arrange::error::HandError;
-use crate::arrange::hands::{Span, harmonized, upper_strikes};
+use crate::arrange::hands::{Span, Strike, harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::open_chords;
 use crate::arrange::style::Figure;
@@ -103,7 +103,14 @@ fn made_up(
         return Ok(notes);
     }
     let voices = match figure {
-        Figure::Hymn => lead(&chords, &lowest_melody(&spans)),
+        Figure::Hymn => {
+            let awaited: Vec<Option<u8>> = spans
+                .iter()
+                .zip(&chords)
+                .map(|(span, &chord)| awaited(&melody, span.start, chord))
+                .collect();
+            lead(&chords, &lowest_melody(&spans), &awaited)
+        }
         _ => vec![None; spans.len()],
     };
     let last = spans.len() - 1;
@@ -129,6 +136,24 @@ fn made_up(
         );
     }
     Ok(notes)
+}
+
+/// The pitch class of `chord` that a voice under the melody comes to by a step down,
+/// held over into the chord that starts `at`.
+fn awaited(struck: &[Strike], at: Micros, chord: (u8, Quality)) -> Option<u8> {
+    let is_in = |key: u8| chord.1.contains(&((key + 12 - chord.0) % 12));
+    let sounding = |n: &&Strike| n.start <= at && n.end > at;
+    let top = struck.iter().filter(sounding).map(|n| n.key).max()?;
+    let held = |n: &&Strike| n.start < at && n.key < top && !is_in(n.key);
+    struck
+        .iter()
+        .filter(sounding)
+        .filter(held)
+        .find_map(|held| {
+            let to = |n: &&Strike| n.start == held.end && n.key < held.key && n.key + 2 >= held.key;
+            let mut to = struck.iter().filter(to).map(|n| n.key);
+            to.find(|&key| is_in(key)).map(|key| key % 12)
+        })
 }
 
 /// How an instrument is played by the left hand.

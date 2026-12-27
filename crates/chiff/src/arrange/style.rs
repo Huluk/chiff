@@ -68,10 +68,11 @@ pub enum RightFigure {
     SecondVoice,
     /// Two notes of the chord, held while they stay.
     Chords,
-    /// A second voice that moves on where the melody holds a note.
+    /// A second voice that runs on under the notes of the melody with a motif that
+    /// returns, as in chorale preludes.
     InnerVoice,
-    /// A second voice held over into the next chord, where it resolves a step
-    /// down.
+    /// A second voice held over where it can be against the next chord or note, to
+    /// resolve a step down.
     Suspensions,
 }
 

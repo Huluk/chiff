@@ -60,15 +60,22 @@ const HIGHEST_MELODY: u8 = 76;
 
 /// The voices of each of `chords` (its root as a pitch class, and what it
 /// has above) under the lowest key of the melody over it; none where they
-/// find no room under it.
-pub(crate) fn lead(chords: &[(u8, Quality)], melody: &[u8]) -> Vec<Option<Voices>> {
+/// find no room under it. `awaited` is the pitch class of each chord, if any, that a
+/// voice above is still to come to from a suspension: the bass then has the root, and
+/// tenor and alto wait for that note.
+pub(crate) fn lead(
+    chords: &[(u8, Quality)],
+    melody: &[u8],
+    awaited: &[Option<u8>],
+) -> Vec<Option<Voices>> {
     // Each way to play each chord: its voices, what the best way there
     // costs, and the way before on that.
     let mut chain: Vec<Vec<(Voices, f64, Option<usize>)>> = Vec::with_capacity(chords.len());
     for (i, (&(root, quality), &over)) in chords.iter().zip(melody).enumerate() {
         let is_end = i == 0 || i + 1 == chords.len();
         let before = chain.last().map_or(&[][..], |ways| ways);
-        let ways = ways(root, quality, over)
+        let awaited = awaited.get(i).copied().flatten();
+        let ways = ways(root, quality, over, awaited)
             .into_iter()
             .map(|(voices, mut cost)| {
                 if is_end && voices[0] % 12 != root {
@@ -97,11 +104,12 @@ pub(crate) fn lead(chords: &[(u8, Quality)], melody: &[u8]) -> Vec<Option<Voices
 }
 
 /// The voices a chord can have under a melody down to `over`, and what each
-/// costs by itself.
-fn ways(root: u8, quality: Quality, over: u8) -> Vec<(Voices, f64)> {
+/// costs by itself; `awaited` as in [`lead()`].
+fn ways(root: u8, quality: Quality, over: u8, awaited: Option<u8>) -> Vec<(Voices, f64)> {
     let [_, third, fifth, top] = quality;
     let seventh = (top != 12).then_some(top);
     let above = |key: u8| (key + 12 - root) % 12;
+    let awaited = awaited.map(above);
     let is_in = |&key: &u8| quality.contains(&above(key)) && key + UNDER_MELODY <= over;
     let over = over.min(HIGHEST_MELODY);
     let ceiling = over.saturating_sub(UNDER_MELODY);
@@ -112,7 +120,13 @@ fn ways(root: u8, quality: Quality, over: u8) -> Vec<(Voices, f64)> {
             for bass in (lowest..tenor.min(BASSES.end() + 1)).filter(is_in) {
                 let voices = [bass, tenor, alto];
                 let has = |note: u8| voices.iter().any(|&key| above(key) == note);
-                if !has(0) || !has(third) || !seventh.is_none_or(has) {
+                let has_or_awaits = |note: u8| has(note) || (note != 0 && awaited == Some(note));
+                if !has(0) || !has_or_awaits(third) || !seventh.is_none_or(has_or_awaits) {
+                    continue;
+                }
+                // The dissonance is reckoned from the root in the bass.
+                let is_awaited = |&key: &u8| awaited == Some(above(key));
+                if awaited.is_some() && (above(bass) != 0 || voices[1..].iter().any(is_awaited)) {
                     continue;
                 }
                 let on = above(bass);
@@ -166,7 +180,7 @@ mod tests {
     #[test]
     fn leads_a_cadence() {
         let chords = [(0, MAJOR), (5, MAJOR), (7, SEVENTH), (0, MAJOR)];
-        let led = lead(&chords, &[72, 72, 71, 72]);
+        let led = lead(&chords, &[72, 72, 71, 72], &[]);
         let led: Vec<Voices> = led.into_iter().map(Option::unwrap).collect();
         let roots: Vec<u8> = led.iter().map(|v| v[0] % 12).collect();
         assert_eq!(roots, [0, 5, 7, 0], "{led:?}");
@@ -176,7 +190,7 @@ mod tests {
             }
         }
         // The same chord again moves nothing.
-        let same = lead(&[(0, MAJOR); 3], &[72, 76, 72]);
+        let same = lead(&[(0, MAJOR); 3], &[72, 76, 72], &[]);
         assert!(same.iter().all(|v| *v == same[0]), "{same:?}");
     }
 
@@ -184,7 +198,7 @@ mod tests {
     fn stays_under_any_melody() {
         for over in 0..=127 {
             for (root, quality) in [(0, MAJOR), (6, SEVENTH), (11, [0, 3, 6, 12])] {
-                let led = lead(&[(root, quality)], &[over]);
+                let led = lead(&[(root, quality)], &[over], &[]);
                 match led[0] {
                     Some([bass, tenor, alto]) => {
                         assert!(bass < tenor && tenor < alto && alto + UNDER_MELODY <= over);
@@ -194,7 +208,7 @@ mod tests {
             }
         }
         // It goes on after a chord without room.
-        let led = lead(&[(0, MAJOR); 3], &[72, 40, 72]);
+        let led = lead(&[(0, MAJOR); 3], &[72, 40, 72], &[]);
         assert!(led[0].is_some() && led[1].is_none() && led[2].is_some());
     }
 }

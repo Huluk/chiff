@@ -66,6 +66,7 @@ mod form;
 mod guess_key;
 mod hands;
 mod harmonize;
+mod inner_voice;
 mod left_hand;
 mod metre;
 mod open_chords;
@@ -74,6 +75,7 @@ mod path;
 mod places;
 mod right_figures;
 mod right_hand;
+mod suspensions;
 #[cfg(test)]
 mod testing;
 #[cfg(feature = "tuning")]
