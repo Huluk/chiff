@@ -48,8 +48,9 @@ long sounds in an isolate of their own (`Isolate.run`).
   arrangement](../doc/c-interface.md#the-arrangement)); `leftHand` holds the
   `bars`, the `key` and what is known of the `figure` and the `chords`.
 - `arrangeRightHand(track, rightHand)`: likewise notes under the melody for the
-  hand that plays it, on the piano, so that it sounds fuller; `rightHand` holds
-  the `bars`, the `key`, the `amount` and the `chords` if known.
+  hand that plays it, so that it sounds fuller; `rightHand` holds the `bars`, the
+  `key` and what is known of the `figure`, the `chords` and, for a piano, the
+  `amount`.
   Add them to the track before `arrangeLeftHand`.
 - `arrangeOrnaments(track)`: the ornaments a track is played with, each with the
   place of its event, in the names its `ornaments` take under `given`: to show

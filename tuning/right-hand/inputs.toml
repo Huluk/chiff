@@ -1,0 +1,213 @@
+# What the preludes do not say of the right hand's figures, and how loud they are:
+# each a cost or a gain in the search for the likeliest notes, the levels in dB.
+# `why` becomes the comment in the generated file.
+
+[fixed."levels.voice_db"]
+value = -4.0
+by = "claude"
+date = "2026-12-27"
+why = "Of an added voice, against the tune, which leads. By judgement: a voice under a tune that leads; 0 was tried too."
+
+[fixed."levels.equal_db"]
+value = 0.0
+by = "owner"
+date = "2026-12-27"
+why = "Of a moving voice on the organ, against the tune, and of a hymn's tenor and alto under it. By judgement: in James Kibbie's recordings of BWV 610, 639 and 643 the middle voices are as loud as the tune, 0 to 2 dB over it; preferred by ear to -4 dB, and -8 for the hymn."
+
+[fixed."levels.bass_db"]
+value = 3.5
+by = "owner"
+date = "2026-12-27"
+why = "Of a hymn's bass under a moving voice on the organ, against the tune. By judgement: 3 to 7 dB in the same recordings, room and microphones included; preferred by ear with equal_db."
+
+[fixed."second_voice.apart"]
+value = [2.0, 2.0, 0.2, -0.5, 0.0, 1.6, 1.6, -1.0, -2.0, -0.8]
+by = "claude"
+date = "2026-12-27"
+why = "How well a voice lies 3 to 12 semitones under the tune. By judgement: thirds and sixths first."
+
+[fixed."second_voice.low"]
+value = -1.5
+by = "claude"
+date = "2026-12-27"
+why = "What a note under B3 pays. By judgement: it leaves the left hand little room for three voices."
+
+[fixed."second_voice.out_at_change"]
+value = -4.0
+by = "claude"
+date = "2026-12-27"
+why = "What a note out of the chord pays where the chord changes. By judgement."
+
+[fixed."second_voice.out_on_beat"]
+value = -3.0
+by = "claude"
+date = "2026-12-27"
+why = "What one pays on another beat. By judgement."
+
+[fixed."second_voice.out_off_beat"]
+value = -0.8
+by = "claude"
+date = "2026-12-27"
+why = "What one pays elsewhere. By judgement."
+
+[fixed."second_voice.none"]
+value = -12.0
+by = "claude"
+date = "2026-12-27"
+why = "What a rest pays. By judgement: only where there is no room."
+
+[fixed."second_voice.far"]
+value = -0.15
+by = "claude"
+date = "2026-12-27"
+why = "What a semitone moved pays. By judgement."
+
+[fixed."second_voice.wide"]
+value = -1.5
+by = "claude"
+date = "2026-12-27"
+why = "What a leap of more than a fourth pays besides. By judgement."
+
+[fixed."second_voice.leap_out"]
+value = -2.5
+by = "claude"
+date = "2026-12-27"
+why = "What a leap from or to a note out of the chord pays. By judgement: such notes come and go by step."
+
+[fixed."second_voice.parallel"]
+value = -3.0
+by = "claude"
+date = "2026-12-27"
+why = "What keeping a fifth or an octave from the tune pays. By judgement."
+
+[fixed."moving_voice.motif"]
+value = 1.5
+by = "claude"
+date = "2026-12-27"
+why = "What the return of the motif gains. By judgement: one motif runs through a prelude: in BWV 610 one run is 11 of 34, in 609 9 of 21."
+
+[fixed."moving_voice.run"]
+value = -1.6
+by = "claude"
+date = "2026-12-27"
+why = "How likely a beat has a run, as a logarithm. By judgement: about 3 notes to a slow beat, as the busiest of the preludes."
+
+[fixed."moving_voice.two"]
+value = -1.8
+by = "claude"
+date = "2026-12-27"
+why = "How likely it has two notes, by each of four steps. By judgement: as run."
+
+[fixed."moving_voice.one"]
+value = -1.8
+by = "claude"
+date = "2026-12-27"
+why = "How likely it has one. By judgement: as run."
+
+[fixed."moving_voice.left_by_leap"]
+value = -3.0
+by = "claude"
+date = "2026-12-27"
+why = "What a note out of the chord pays that is left by a leap. By judgement: passing notes and neighbours go on by step."
+
+[fixed."moving_voice.third"]
+value = -1.4
+by = "claude"
+date = "2026-12-27"
+why = "How likely it goes on into the next beat by a third. By judgement: between a step and a wider leap."
+
+[fixed."moving_voice.farther"]
+value = -2.8
+by = "claude"
+date = "2026-12-27"
+why = "And by a wider leap. By judgement: as third."
+
+[fixed."moving_voice.shake"]
+value = -2.5
+by = "claude"
+date = "2026-12-27"
+why = "What going back and forth between two keys across a beat pays. By judgement: without it a held harmony gives a trill."
+
+[fixed."moving_voice.same"]
+value = -2.0
+by = "claude"
+date = "2026-12-27"
+why = "What the same run on the same keys as before pays. By judgement: as shake."
+
+[fixed."moving_voice.parallel"]
+value = -2.0
+by = "claude"
+date = "2026-12-27"
+why = "What keeping a fifth or an octave from the tune pays. By judgement."
+
+[fixed."moving_voice.low"]
+value = -1.5
+by = "claude"
+date = "2026-12-27"
+why = "What a note under B3 pays. By judgement: as second_voice.low."
+
+[fixed."moving_voice.sung"]
+value = -1.5
+by = "claude"
+date = "2026-12-27"
+why = "What a note pays that the tune strikes with, but on a beat. By judgement: it runs where the tune does not."
+
+[fixed."moving_voice.off_beat"]
+value = 0.5
+by = "claude"
+date = "2026-12-27"
+why = "How much the distance from the tune counts off a beat. By judgement."
+
+[fixed."suspensions.suspended"]
+value = 6.0
+by = "claude"
+date = "2026-12-27"
+why = "What a suspension gains. By judgement: wherever the rules allow one."
+
+[fixed."suspensions.chained"]
+value = 0.7
+by = "claude"
+date = "2026-12-27"
+why = "What one after another gains besides. By judgement: § 22."
+
+[fixed."suspensions.under_tune"]
+value = 0.5
+by = "claude"
+date = "2026-12-27"
+why = "What one against the tune gains besides. By judgement: the most frequent in the preludes."
+
+[fixed."suspensions.under_semitone"]
+value = -1.0
+by = "claude"
+date = "2026-12-27"
+why = "What one a semitone under the tune pays. By judgement: harsh."
+
+[fixed."suspensions.under_seventh"]
+value = -1.5
+by = "claude"
+date = "2026-12-27"
+why = "What one a major seventh under it pays. By judgement: harsh."
+
+[fixed."suspensions.resolved"]
+value = 0.5
+by = "claude"
+date = "2026-12-27"
+why = "How much the place of its resolution counts. By judgement: less than that it comes."
+
+[fixed."suspensions.wide"]
+value = -1.5
+by = "claude"
+date = "2026-12-27"
+why = "What a leap of more than a fourth pays, besides what a second voice does. By judgement."
+
+[fixed."suspensions.off_beat"]
+value = -1.0
+by = "claude"
+date = "2026-12-27"
+why = "What a leap off the beat pays. By judgement."
+
+[fixed."suspensions.alone"]
+value = -4.0
+by = "claude"
+date = "2026-12-27"
+why = "What a move pays while neither the tune nor the chord changes. By judgement: the agent stays."

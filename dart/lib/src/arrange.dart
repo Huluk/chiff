@@ -24,12 +24,13 @@ List<Map<String, Object?>> arrangeLeftHand(
 /// [arrangeLeftHand] returns them.
 ///
 /// [rightHand] is JSON too (`doc/c-interface.md`, "The arrangement"): the
-/// `bars` and their `beats`, the `key`, the `amount` from 0 to 1, 0.5 if left
-/// out, and the `chords` if known. For a left hand as well, add these notes to
+/// `bars` and their `beats`, the `key`, the `figure` if one is
+/// wanted, such as `moving_voice`, and the `chords` if known. On a piano without
+/// a figure the `amount` from 0 to 1, 0.5 if left out, says how many notes. For a left hand as well, add these notes to
 /// the track first, then call [arrangeLeftHand] with it. Throws a
 /// [ChiffException] if chiff cannot read one of the two,
-/// [ChiffError.invalidHand] on every instrument but the piano and where the
-/// track has a lower hand already.
+/// [ChiffError.invalidHand] on every instrument but the piano, the harpsichord,
+/// the organ and the harp, and where the track has a lower hand already.
 List<Map<String, Object?>> arrangeRightHand(
   Map<String, Object?> track,
   Map<String, Object?> rightHand,

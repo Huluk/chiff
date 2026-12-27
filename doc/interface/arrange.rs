@@ -162,9 +162,11 @@ impl Figure {
 
 pub enum RightFigure {
     SecondVoice,
-    Chords,
-    InnerVoice,
+    MovingVoice,
     Suspensions,
+}
+impl RightFigure {
+    pub fn usual(instrument: &Instrument) -> Option<RightFigure>;
 }
 
 #[derive(Default)]

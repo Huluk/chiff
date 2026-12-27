@@ -1,7 +1,7 @@
 use super::*;
 use chiff::arrange::{
-    Bars, Chord, ChordKind, Figure, HandError, Harmony, Key, Mode, OrnamentStyle, harmonize,
-    left_hand, ornaments, ornaments_over, right_hand,
+    Bars, Chord, ChordKind, Figure, HandError, Harmony, Key, Mode, OrnamentStyle, RightFigure,
+    harmonize, left_hand, ornaments, ornaments_over, right_hand, right_hand_in,
 };
 use chiff::{
     Data, Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Ornament, Part, Phone, Piano,
@@ -162,6 +162,54 @@ fn makes_a_right_hand_fuller_where_asked() {
     );
     // One line needs one hand, also with the notes added.
     assert_eq!(improvised(r#", "left_hand": "split""#), fuller);
+}
+
+/// The voices of a right hand, by name and as the instrument has them.
+#[test]
+fn adds_the_voice_asked_for() {
+    let bars = Bars::new((0..5).map(|i| Micros(i * 2_000_000)).collect(), 4);
+    let read = |instrument: &str, more: &str| {
+        let notes = [67, 69, 71, 72, 71, 69, 67, 67].iter().zip(0..);
+        let notes: Vec<String> = notes
+            .map(|(key, i)| {
+                format!(
+                    r#"{{"note": {{"pitch": {{"key": {key}}}, "start": {}, "length": 1000000}}}}"#,
+                    i * 1_000_000
+                )
+            })
+            .collect();
+        read(&format!(
+            r#"{{"instrument": {{"{instrument}": {{}}}}, "style": "melody"{more}, "events": [{}]}}"#,
+            notes.join(", ")
+        ))
+    };
+    for instrument in ["organ", "harpsichord", "piano"] {
+        let written = read(instrument, "");
+        let harmony = found(&written, &bars);
+        let improvised = |more: &str| {
+            let hand =
+                format!(r#""bars": [0, 2000000, 4000000, 6000000, 8000000], "beats": 4, {C}"#);
+            read(
+                instrument,
+                &format!(r#", "right_hand": {{"improvised": {{{hand}{more}}}}}"#),
+            )
+        };
+        let voice = |figure| right_hand_in(written.clone(), &bars, figure, &harmony).unwrap();
+        for (name, figure) in [
+            ("second_voice", RightFigure::SecondVoice),
+            ("moving_voice", RightFigure::MovingVoice),
+            ("suspensions", RightFigure::Suspensions),
+        ] {
+            let read = improvised(&format!(r#", "figure": "{name}""#));
+            assert_ne!(read, written, "{name}");
+            assert_eq!(read, voice(figure), "{instrument}, {name}");
+        }
+        let usual = match instrument {
+            "piano" => right_hand(written.clone(), &bars, 0.5, &harmony).unwrap(),
+            _ => voice(RightFigure::SecondVoice),
+        };
+        assert_eq!(improvised(""), usual, "{instrument}");
+    }
 }
 
 /// The ornaments given or made up, after the expression.

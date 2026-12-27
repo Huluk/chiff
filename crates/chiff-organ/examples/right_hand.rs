@@ -4,7 +4,8 @@
 //! cargo run --release -p chiff-organ --example right_hand -- DIR
 //!
 //! Writes MELODY-VERSION.wav (48 kHz, 32-bit float, mono) into DIR and prints the
-//! notes. The right hand plays the Principal and the Octave, the left the Gedackt.
+//! notes. The right hand plays the Principal and the Octave, the left the Gedackt,
+//! but the right hand's stops under a moving voice.
 //! The melodies are in the public domain: Großer Gott, wir loben
 //! dich (Vienna, about 1774), the second half of Schulz's Der Mond ist aufgegangen and
 //! of Beethoven's Ode to Joy, and Greensleeves, written here without any chord.
@@ -112,8 +113,7 @@ fn main() -> Res<()> {
         for (version, figure) in [
             ("tune", None),
             ("second-voice", Some(RightFigure::SecondVoice)),
-            ("chords", Some(RightFigure::Chords)),
-            ("inner-voice", Some(RightFigure::InnerVoice)),
+            ("moving-voice", Some(RightFigure::MovingVoice)),
             ("suspensions", Some(RightFigure::Suspensions)),
         ] {
             let on = |stops| Instrument::Organ(Organ::default().registration(stops));
@@ -130,7 +130,10 @@ fn main() -> Res<()> {
             print(&format!("{}-{version}", melody.name), &both, melody.bpm);
             // The left hand on a manual of its own.
             let mut lower = both.clone();
-            lower.instrument = on(Registration::SOFT);
+            // Under a moving voice all sing alike.
+            if figure != Some(RightFigure::MovingVoice) {
+                lower.instrument = on(Registration::SOFT);
+            }
             lower
                 .events
                 .retain(|event| matches!(event, Event::Note(n) if n.hand == Hand::Lower));

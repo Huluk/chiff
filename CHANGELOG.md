@@ -76,6 +76,9 @@ noise, and another person for the voice.
   `right_hand` write an accompaniment for a melody, in a key and chords given
   or found by `guess_key` and `harmonize`. `chords` and `downbeat` find the
   chords and the first bar line of a tune read from a score.
+- `right_hand_in` adds a voice of its own under the melody, on the piano, the
+  harpsichord, the organ and the harp: `RightFigure::SecondVoice` in thirds and
+  sixths, `MovingVoice` that runs on as in Bach's Orgelbüchlein, or `Suspensions`.
 - Nine left hands to choose from, `Figure`, and a usual one for each instrument.
   For harps there are `OpenChords`, wide chords let ring with a figure that rises
   where a phrase ends, usual on the concert harp; `StrongAndWeak`, a bass and a
@@ -111,7 +114,8 @@ also runs on the web, once `loadChiff` has loaded chiff as WebAssembly.
 - A track in a request takes `"right_hand"`, `"left_hand"`, `"expression"` and
   `"ornaments"`, which add the notes and the playing that `chiff::arrange` and
   `chiff::improvise` make up. The harp's ornaments fit a song best with its
-  `"harmony"`, at least the key.
+  `"harmony"`, at least the key. `"right_hand"` takes a `"figure"`, one of the
+  voices above.
 - `chiff_arrange_ornaments` (`arrangeOrnaments`) returns the ornaments chosen
   for a track, in the form `"given"` takes: have them chosen for a whole song and
   play it in parts.

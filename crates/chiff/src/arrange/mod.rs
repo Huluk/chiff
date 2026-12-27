@@ -66,15 +66,16 @@ mod form;
 mod guess_key;
 mod hands;
 mod harmonize;
-mod inner_voice;
 mod left_hand;
 mod metre;
+mod moving_voice;
 mod open_chords;
 mod ornaments;
 mod path;
 mod places;
 mod right_figures;
 mod right_hand;
+mod right_tables;
 mod suspensions;
 #[cfg(test)]
 mod testing;
@@ -103,8 +104,8 @@ use chord_tables::TABLES;
 /// of equals; one that ends before the first of them has no notes. The notes of
 /// `figure` are added after the events of the track, of
 /// [`Hand::Lower`](crate::Hand::Lower), without a weight, at 0 dB but for a
-/// hymn's and those of open chords, each below the melody that sounds with it. They start with the bar
-/// the melody starts in (after an upbeat of less than half a bar, with the
+/// hymn's and those of open chords, each below the melody that sounds with it. They
+/// start with the bar the melody starts in (after an upbeat of less than half a bar, with the
 /// next) and end with the melody. A [`Style::Melody`](crate::Style::Melody)
 /// becomes a [`Style::Harmony`](crate::Style::Harmony) led by its highest
 /// notes; the events there stay as they are. The same track, bars and harmony
@@ -154,8 +155,18 @@ pub fn right_hand(
     right_hand::add(track, bars, amount, harmony)
 }
 
-/// `track` with the notes of `figure` made up under its melody, in the hand that
-/// plays it, for an organ.
+/// `track` with a voice made up under its melody as `figure` says, in the hand
+/// that plays it, for the instruments of [`left_hand()`]: to call before that, which
+/// stays below the voice and leaves it the notes it comes to.
+///
+/// [`RightFigure::SecondVoice`] is recommended for an organ; a piano has
+/// [`right_hand()`] besides. The notes are added after the events of the track, one
+/// at a time, none below G3 and none nearer the melody than a tone but in a
+/// suspension. They are 4 dB softer than the melody, but [`RightFigure::MovingVoice`]
+/// is as loud as it on an organ, and a [`Figure::Hymn`] written under it is too.
+///
+/// The harmony, the style and what is refused are as for [`right_hand()`], but for
+/// the instrument.
 pub fn right_hand_in(
     track: Track,
     bars: &Bars,

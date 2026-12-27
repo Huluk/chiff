@@ -4,12 +4,15 @@
 //! Lieder Corpus (see `CREDITS.md`), but for that of a hymn, whose voices are
 //! led in `voices.rs`, and the bass line that moves, of `bass.rs`.
 
+use std::collections::BTreeMap;
+
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::{Place, line};
 use crate::arrange::error::HandError;
 use crate::arrange::hands::{Span, Strike, harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::open_chords;
+use crate::arrange::right_tables::levels;
 use crate::arrange::style::Figure;
 use crate::arrange::voices::{Voices, lead};
 use crate::plan::harmony::level_under_lead;
@@ -55,20 +58,24 @@ pub(super) fn add(
     Ok(track)
 }
 
+/// Whether an instrument has hands to write for.
+pub(super) fn is_for(kind: InstrumentKind) -> bool {
+    matches!(
+        kind,
+        InstrumentKind::Piano
+            | InstrumentKind::Harpsichord
+            | InstrumentKind::Organ
+            | InstrumentKind::Harp
+    )
+}
+
 fn made_up(
     track: &Track,
     bars: &Bars,
     figure: Figure,
     harmony: &Harmony,
 ) -> Result<Vec<TrackNote>, HandError> {
-    let played = matches!(
-        track.instrument.kind(),
-        InstrumentKind::Piano
-            | InstrumentKind::Harpsichord
-            | InstrumentKind::Organ
-            | InstrumentKind::Harp
-    );
-    if !played {
+    if !is_for(track.instrument.kind()) {
         return Err(HandError::Instrument);
     }
     if !matches!(track.style, Style::Melody | Style::Harmony(_)) {
@@ -113,10 +120,11 @@ fn made_up(
         }
         _ => vec![None; spans.len()],
     };
+    let levels = levels(track);
     let last = spans.len() - 1;
     for (i, (span, &(root, quality))) in spans.iter().zip(&chords).enumerate() {
         if let Some(voices) = voices[i] {
-            sing(span, voices, touch, &mut notes);
+            sing(span, voices, touch, levels, &mut notes);
             continue;
         }
         // The last chord is struck and held.
@@ -136,6 +144,55 @@ fn made_up(
         );
     }
     Ok(notes)
+}
+
+/// The levels of a hymn's voices, in dB against the melody.
+#[derive(Clone, Copy)]
+struct Levels {
+    bass: f64,
+    others: f64,
+}
+
+/// Those under `track`: as loud as the melody, the bass louder, where an organ's upper
+/// voices are as loud, as [`RightFigure::MovingVoice`](crate::arrange::RightFigure)
+/// makes them, so that all sing alike.
+fn levels(track: &Track) -> Levels {
+    let softer = Levels {
+        bass: VOICE_DB,
+        others: VOICE_DB,
+    };
+    if track.instrument.kind() != InstrumentKind::Organ
+        || track.style != Style::Harmony(Lead::Highest)
+    {
+        return softer;
+    }
+    let mut chords: BTreeMap<Micros, Vec<(u8, f64)>> = BTreeMap::new();
+    for event in &track.events {
+        if let Event::Note(note) = event
+            && let Pitch::Key(key) = note.pitch
+        {
+            let chord = chords.entry(note.start).or_default();
+            chord.push((key, note.gain_db));
+        }
+    }
+    let mut chords = chords.values().filter(|chord| chord.len() > 1);
+    let is_equal = |chord: &Vec<(u8, f64)>| {
+        let under = 20.0 * level_under_lead(chord.len()).log10();
+        let top = chord.iter().max_by_key(|note| note.0);
+        // The planner takes that much off the others.
+        top.is_some_and(|top| {
+            let mut others = chord.iter().filter(|note| note.0 < top.0);
+            others.all(|note| note.1 + under > top.1 - 1.0)
+        })
+    };
+    if chords.any(is_equal) {
+        Levels {
+            bass: levels::BASS_DB,
+            others: levels::EQUAL_DB,
+        }
+    } else {
+        softer
+    }
 }
 
 /// The pitch class of `chord` that a voice under the melody comes to by a step down,
@@ -340,7 +397,7 @@ fn move_bass(
 /// Plays `voices` over `span`. On an instrument that sustains, a tenor or an
 /// alto that stays holds its key on from the chord before, for as long as a
 /// note may last.
-fn sing(span: &Span, voices: Voices, touch: Touch, notes: &mut Vec<TrackNote>) {
+fn sing(span: &Span, voices: Voices, touch: Touch, levels: Levels, notes: &mut Vec<TrackNote>) {
     let [bass, upper @ ..] = voices;
     let mut struck = vec![bass];
     for key in upper {
@@ -364,7 +421,12 @@ fn sing(span: &Span, voices: Voices, touch: Touch, notes: &mut Vec<TrackNote>) {
     let under = 20.0 * level_under_lead(struck.len()).log10();
     for (note, place) in notes[first..].iter_mut().zip(1..) {
         let planned = if place == struck.len() { 0.0 } else { under };
-        note.gain_db = VOICE_DB - planned;
+        let level = if place == 1 {
+            levels.bass
+        } else {
+            levels.others
+        };
+        note.gain_db = level - planned;
     }
 }
 
