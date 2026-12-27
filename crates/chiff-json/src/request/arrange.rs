@@ -45,6 +45,15 @@ pub(crate) struct FullerJson {
     chords: Option<Vec<(i64, ChordJson)>>,
 }
 
+/// The harmony that ornaments go with.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HarmonyJson {
+    key: KeyJson,
+    #[serde(default)]
+    chords: Option<Vec<(i64, ChordJson)>>,
+}
+
 /// Why a hand could not be written, and which.
 #[derive(Debug)]
 pub(crate) struct HandFailure {
@@ -291,6 +300,14 @@ impl From<Chord> for ChordJson {
     }
 }
 
+impl HarmonyJson {
+    /// None where the notes of `melody` or its bars are refused: then no
+    /// ornament is made up either.
+    pub(super) fn of(&self, melody: &Track, bars: &Bars) -> Option<Harmony> {
+        harmony(melody, bars, &self.key, self.chords.as_deref()).ok()
+    }
+}
+
 impl FullerJson {
     /// `track` with the notes added after its events.
     pub(crate) fn play_with(self, track: Track) -> Result<Track, HandFailure> {
@@ -337,6 +354,10 @@ fn of_left_hand(error: HandError) -> HandFailure {
 }
 
 impl Arranged {
+    pub(super) fn harmony(&self) -> &Harmony {
+        &self.harmony
+    }
+
     /// `track` with the left hand added after its events.
     pub(crate) fn play_under(self, track: Track) -> Result<Track, HandFailure> {
         let figure = match self.figure {

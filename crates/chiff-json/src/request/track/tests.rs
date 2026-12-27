@@ -1,7 +1,7 @@
 use super::*;
 use chiff::arrange::{
     Bars, Chord, ChordKind, Figure, HandError, Harmony, Key, Mode, OrnamentStyle, harmonize,
-    left_hand, ornaments, right_hand,
+    left_hand, ornaments, ornaments_over, right_hand,
 };
 use chiff::{
     Data, Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Ornament, Part, Phone, Piano,
@@ -182,6 +182,11 @@ fn plays_ornaments_where_asked() {
         ("cut", Ornament::Cut),
         ("strike", Ornament::Strike),
         ("roll", Ornament::Roll),
+        ("shake", Ornament::Shake),
+        ("short_shake", Ornament::ShortShake),
+        ("strike_up", Ornament::StrikeUp),
+        ("lean_above", Ornament::LeanAbove),
+        ("lean_below", Ornament::LeanBelow),
     ] {
         let given = read(&format!(r#", "ornaments": {{"given": [[2, "{name}"]]}}"#));
         assert_ne!(given, written);
@@ -189,6 +194,22 @@ fn plays_ornaments_where_asked() {
             given,
             play_ornaments(written.clone(), &[(2, ornament)], None)
         );
+    }
+    for (json, ornament) in [
+        (r#"{"second_voice": 4}"#, Ornament::SecondVoice(4)),
+        (
+            r#"{"rolled_chord": [3, 7, 12]}"#,
+            Ornament::RolledChord([3, 7, 12]),
+        ),
+        (
+            r#"{"falling_chord": [3, 7, 0]}"#,
+            Ornament::FallingChord([3, 7, 0]),
+        ),
+    ] {
+        let given = read(&format!(r#", "ornaments": {{"given": [[2, {json}]]}}"#));
+        assert_ne!(given, written);
+        let ornaments = [(2, ornament)];
+        assert_eq!(given, play_ornaments(written.clone(), &ornaments, None));
     }
     let bars = Bars::new(vec![Micros(0), Micros(3_000_000)], 1).division(3);
     let improvised = |more: &str| {
@@ -201,8 +222,20 @@ fn plays_ornaments_where_asked() {
         let ornaments = ornaments(&written, &bars, style, amount);
         play_ornaments(written.clone(), &ornaments, None)
     };
-    assert_eq!(improvised(""), played(OrnamentStyle::Folk, 0.5));
+    assert_eq!(improvised(""), played(OrnamentStyle::Harp, 0.33));
+    let folk = improvised(r#", "style": "folk""#);
+    assert_eq!(folk, played(OrnamentStyle::Folk, 0.5));
+    // Over chords given: F minor under the C and the D.
+    let harmony = r#", "harmony": {"key": {"tonic": 5, "mode": "minor"},
+                     "chords": [[0, {"root": 5, "kind": "minor"}]]}, "amount": 1"#;
+    let given = vec![(Micros(0), Chord::new(5, ChordKind::Minor))];
+    let given = Harmony::new(Key::new(5, Mode::Minor), given);
+    let signs = ornaments_over(&written, &bars, OrnamentStyle::Harp, 1.0, &given);
+    assert_ne!(signs, ornaments(&written, &bars, OrnamentStyle::Harp, 1.0));
+    let over = play_ornaments(written.clone(), &signs, None);
+    assert_eq!(improvised(harmony), over);
     for (name, style) in [
+        ("harp", OrnamentStyle::Harp),
         ("folk", OrnamentStyle::Folk),
         ("classical", OrnamentStyle::Classical),
     ] {
@@ -223,7 +256,8 @@ fn plays_ornaments_where_asked() {
     assert_eq!(
         read(&format!(
             r#", "ornaments": {{"scale": {json}, "improvised":
-                    {{"bars": [0, 3000000], "beats": 1, "division": 3, "amount": 1}}}}"#
+                    {{"bars": [0, 3000000], "beats": 1, "division": 3, "amount": 1,
+                      "style": "folk"}}}}"#
         )),
         play_ornaments(written.clone(), &added, Some(scale))
     );

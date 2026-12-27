@@ -391,9 +391,15 @@ chord      = {"root": pitch_class, "kind": "major" | "minor" | "7" | "m7"
                          | "maj7" | "dim" | "6" | "m6" | "m7b5" | "7b5"}
 pitch_class = 0 to 11, from C to B
 ornament   = "trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
+           | "shake" | "short_shake" | "strike_up" | "lean_above" | "lean_below"
+           | {"second_voice": u8} | {"rolled_chord": [u8, u8, u8]}
+           | {"falling_chord": [u8, u8, u8]}
 ornaments  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
-              "style"?: "classical" | "folk" | null = null,
-              "amount"?: number = 0.5}
+              "style"?: "classical" | "folk" | "harp" | null = null,
+              "amount"?: number | null = 0.33 in the style "harp", else 0.5,
+              "harmony"?: {"key": {"tonic": pitch_class, "mode": mode},
+                           "chords"?: [[micros, chord], ...] | null = null}
+                          | null = null}
 scale      = [bool × 12, C to B] | null = null
 style      = "single" | "melody" | "strums" | "hits"
            | {"harmony": {"lead": "highest" | "none" | "equal"
@@ -451,7 +457,10 @@ given, from 0 to 1 ([expression](planner.md#expression)); its timing is a
 plays each of them, as `play_ornaments` does, on the event at its place, counted
 from 0 as for an error's `event`; `{"improvised": ...}` those that
 `ornaments` of `chiff::arrange` adds, without a `style` in the instrument's
-`OrnamentStyle::usual`. `scale` says which pitch classes belong to the key: the
+`OrnamentStyle::usual`. The style `"harp"` adds notes of the chords of
+`harmony`, as `ornaments_over` does; without it of those of an improvised left
+hand, else of chords found in a key of `scale`, if given. The numbers of a second
+voice and of chords are semitones below the note, 0 for none. `scale` says which pitch classes belong to the key: the
 notes above and below are the next of it; without one they are guessed from what
 the track sounds more. One that cannot be played is no error; its note then
 stays as written.

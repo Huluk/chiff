@@ -1,13 +1,16 @@
 //! What is played beside the notes written: an expression, a rubato and
 //! ornaments.
 
-use chiff::arrange::{Bars, OrnamentStyle, ornaments};
+use chiff::arrange::{
+    Bars, Harmony, Key, Mode, OrnamentStyle, guess_key, harmonize, ornaments, ornaments_over,
+};
 use chiff::improvise::RubatoStyle;
-use chiff::{Micros, Ornament, Track, play_ornaments};
+use chiff::{Event, Micros, Ornament, Pitch, Track, play_ornaments};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 
 use super::{amount, division};
+use crate::request::arrange::HarmonyJson;
 
 /// Whether [`improvise::expression`] shapes the track as it is read.
 #[derive(Default)]
@@ -170,6 +173,14 @@ enum OrnamentJson {
     Cut,
     Strike,
     Roll,
+    Shake,
+    ShortShake,
+    StrikeUp,
+    LeanAbove,
+    LeanBelow,
+    SecondVoice(u8),
+    RolledChord([u8; 3]),
+    FallingChord([u8; 3]),
 }
 
 #[derive(Deserialize)]
@@ -181,8 +192,10 @@ struct OrnamentedJson {
     division: u8,
     #[serde(default)]
     style: Option<OrnamentStyleJson>,
-    #[serde(default = "amount")]
-    amount: f64,
+    #[serde(default)]
+    amount: Option<f64>,
+    #[serde(default)]
+    harmony: Option<HarmonyJson>,
 }
 
 #[derive(Deserialize)]
@@ -190,10 +203,16 @@ struct OrnamentedJson {
 enum OrnamentStyleJson {
     Classical,
     Folk,
+    Harp,
 }
 
+/// The amount of a harpist's ornaments without one given, as
+/// [`OrnamentStyle::Harp`] recommends.
+const HARP_AMOUNT: f64 = 0.33;
+
 impl OrnamentsJson {
-    pub(super) fn play_on(self, track: Track) -> Track {
+    /// Over the `chords` of a left hand made up, unless others are given.
+    pub(super) fn play_on(self, track: Track, chords: Option<Harmony>) -> Track {
         let signs = match self.signs {
             SignsJson::AsWritten => return track,
             SignsJson::Given(given) => {
@@ -207,12 +226,47 @@ impl OrnamentsJson {
                     None => OrnamentStyle::usual(&track.instrument),
                     Some(OrnamentStyleJson::Classical) => OrnamentStyle::Classical,
                     Some(OrnamentStyleJson::Folk) => OrnamentStyle::Folk,
+                    Some(OrnamentStyleJson::Harp) => OrnamentStyle::Harp,
                 };
-                ornaments(&track, &bars, style, json.amount)
+                let amount = json.amount.unwrap_or_else(|| match style {
+                    OrnamentStyle::Harp => HARP_AMOUNT,
+                    _ => amount(),
+                });
+                let given = json.harmony.and_then(|given| given.of(&track, &bars));
+                let found = || match style {
+                    OrnamentStyle::Harp => found_in(self.scale?, &track, &bars),
+                    _ => None,
+                };
+                match given.or(chords).or_else(found) {
+                    Some(harmony) => ornaments_over(&track, &bars, style, amount, &harmony),
+                    None => ornaments(&track, &bars, style, amount),
+                }
             }
         };
         play_ornaments(track, &signs, self.scale)
     }
+}
+
+/// Chords for `track` in a key of `scale`: the one guessed if it is of it, as
+/// a phrase alone hardly tells its key, else the one the last note is the tonic
+/// of, else major. None where no mode has the scale.
+fn found_in(scale: [bool; 12], track: &Track, bars: &Bars) -> Option<Harmony> {
+    let modes = [Mode::Major, Mode::Minor, Mode::Dorian, Mode::Mixolydian];
+    let keys = modes
+        .into_iter()
+        .flat_map(|mode| (0..12).map(move |tonic| Key::new(tonic, mode)));
+    let keys: Vec<Key> = keys.filter(|key| key.scale() == scale).collect();
+    let last = track.events.iter().rev().find_map(|event| match event {
+        Event::Note(note) => match note.pitch {
+            Pitch::Key(key) | Pitch::Exact { key, .. } => Some(key % 12),
+            _ => None,
+        },
+        _ => None,
+    });
+    let guessed = guess_key(track, bars).ok()?;
+    let key = keys.iter().find(|&&key| key == guessed);
+    let key = key.or_else(|| keys.iter().find(|key| Some(key.tonic) == last));
+    harmonize(track, bars, *key.or(keys.first())?).ok()
 }
 
 impl From<OrnamentJson> for Ornament {
@@ -224,6 +278,14 @@ impl From<OrnamentJson> for Ornament {
             OrnamentJson::Cut => Ornament::Cut,
             OrnamentJson::Strike => Ornament::Strike,
             OrnamentJson::Roll => Ornament::Roll,
+            OrnamentJson::Shake => Ornament::Shake,
+            OrnamentJson::ShortShake => Ornament::ShortShake,
+            OrnamentJson::StrikeUp => Ornament::StrikeUp,
+            OrnamentJson::LeanAbove => Ornament::LeanAbove,
+            OrnamentJson::LeanBelow => Ornament::LeanBelow,
+            OrnamentJson::SecondVoice(below) => Ornament::SecondVoice(below),
+            OrnamentJson::RolledChord(below) => Ornament::RolledChord(below),
+            OrnamentJson::FallingChord(below) => Ornament::FallingChord(below),
         }
     }
 }

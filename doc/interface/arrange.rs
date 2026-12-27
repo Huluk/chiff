@@ -36,6 +36,14 @@ pub fn ornaments(
     amount: f64,
 ) -> Vec<(usize, Ornament)>;
 
+pub fn ornaments_over(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+    harmony: &Harmony,
+) -> Vec<(usize, Ornament)>;
+
 pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError>;
 
 pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError>;
@@ -147,6 +155,7 @@ pub enum OrnamentStyle {
     #[default]
     Classical,
     Folk,
+    Harp,
 }
 impl OrnamentStyle {
     pub fn usual(instrument: &Instrument) -> OrnamentStyle;

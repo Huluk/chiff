@@ -27,7 +27,7 @@
 //!
 //! The same track gives the same result every time. See `doc/planner.md`.
 
-mod expression;
+pub(crate) mod expression;
 pub(crate) mod melody;
 mod rubato;
 
