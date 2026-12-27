@@ -462,8 +462,9 @@ mod tests {
         assert_eq!(shortest(&notes(&track.events[written..])), Some(250_000));
     }
 
-    /// One note after another where the melody holds, mostly not with it, of the chord,
-    /// and at most two held under it; the last chord is broken once.
+    /// One note after another where the melody holds, with it only where a chord comes,
+    /// of the chord, and at most two held under it, never none; the last chord is broken
+    /// once.
     #[test]
     fn breaks_chords_where_the_melody_holds() {
         let (melody, added) = played(
@@ -473,7 +474,6 @@ mod tests {
         let (_, _, harmony) = hymn(organ());
         assert!(added.len() > melody.len(), "{}", added.len());
         for note in &added {
-            assert!(melody.iter().all(|over| over.start != note.start));
             let chord = harmony.chords.iter().rfind(|chord| chord.0 <= note.start);
             let (root, quality) = (chord.unwrap().1.root, chord.unwrap().1.kind);
             let above = (key(note) + 12 - root) % 12;
@@ -482,8 +482,15 @@ mod tests {
                 .iter()
                 .filter(|n| n.start <= note.start && end(n) > note.start.0);
             assert!(held.count() <= 2);
-            // As loud as the melody: the planner takes nothing off it.
-            assert_eq!(note.gain_db, 0.0);
+            // As loud as the melody: more only where the planner takes it off again.
+            let with_tune = melody.iter().any(|over| over.start == note.start);
+            assert_eq!(note.gain_db > 0.0, with_tune);
+        }
+        let with_tune = |n: &&TrackNote| melody.iter().any(|over| over.start == n.start);
+        assert!(added.iter().filter(with_tune).count() * 3 < added.len());
+        for over in &melody {
+            let under = |n: &TrackNote| n.start <= over.start && end(n) > over.start.0;
+            assert!(added.iter().any(under), "{:?}", over.start);
         }
         let last = melody.last().unwrap();
         let after: Vec<_> = added.iter().filter(|n| n.start > last.start).collect();

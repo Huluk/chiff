@@ -779,9 +779,11 @@ Other instruments, and a track that already has a lower hand, are refused
   dominant may be held over, too. How many there are depends on the chords and the
   tune: often one in four to eight beats, in some lines none.
 - `LuteStyle`: usual on the harpsichord, whose strings die away. Where the melody
-  holds, notes of the chord are struck after it one at a time, a sixteenth or an
-  eighth apart, three to twelve semitones under it, and held down, two at most,
-  while the chord lasts; the last chord is broken once and rings. F. Couperin ends
+  holds, notes of the chord are struck after it one at a time and evenly, a quarter
+  to half a second apart, three to twelve semitones under it, and held down, two at
+  most, also into the next chord where it has them; where nothing would ring on, one
+  is struck with the melody. Where the melody is quick, nothing is added between its
+  notes. The last chord is broken once and rings. F. Couperin ends
   L'Art de toucher le clavecin (1716) by preferring "broken chords well under the
   hand, things in Lute style and syncopations" to long-sustained notes, and
   Frescobaldi (1615) has chords broken so that the instrument is not left empty

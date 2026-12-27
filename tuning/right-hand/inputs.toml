@@ -213,22 +213,46 @@ date = "2026-12-27"
 why = "What a move pays while neither the tune nor the chord changes. By judgement: the agent stays."
 
 [fixed."lute_style.empty"]
-value = -0.4
-by = "claude"
-date = "2026-12-27"
-why = "What a part of a beat pays that nothing is struck in while the tune holds. By judgement: C. P. E. Bach has slow notes filled out, as a harpsichord's tone does not last."
-
-[fixed."lute_style.empty_long"]
 value = -1.6
 by = "claude"
 date = "2026-12-27"
-why = "What another such part right after it pays. By judgement: as empty; one may ring on, not two."
+why = "What a part of a beat pays that nothing is struck in while the tune holds. By judgement: the notes go on evenly, as C. P. E. Bach has slow notes filled out. After the owner found the first version empty at first and then crowded beside a recording of the Goldberg Aria."
 
-[fixed."lute_style.with_tune"]
+[fixed."lute_style.empty_long"]
 value = -3.0
 by = "claude"
 date = "2026-12-27"
-why = "What a note pays that is struck with one of the tune. By judgement: the notes of a chord come one after another."
+why = "What another such part right after it pays. By judgement: as empty."
+
+[fixed."lute_style.with_tune"]
+value = -0.6
+by = "claude"
+date = "2026-12-27"
+why = "What a note pays that is struck with one of the tune where a group starts. By judgement: less than bare, more than nothing, as the notes of a chord come one after another."
+
+[fixed."lute_style.within"]
+value = -3.0
+by = "claude"
+date = "2026-12-27"
+why = "What a note pays that is struck with one of the tune elsewhere. By judgement: the two take turns."
+
+[fixed."lute_style.bare"]
+value = -3.0
+by = "claude"
+date = "2026-12-27"
+why = "What a group pays that starts with nothing under the tune, neither struck nor ringing on. By judgement. After the owner found the first version empty at first and then crowded beside a recording of the Goldberg Aria."
+
+[fixed."lute_style.crowded"]
+value = -3.0
+by = "claude"
+date = "2026-12-27"
+why = "What a note pays between two of the tune, less than a part from one. By judgement: where the tune is quick it is full by itself. After the owner found the first version empty at first and then crowded beside a recording of the Goldberg Aria."
+
+[fixed."lute_style.cut"]
+value = -3.0
+by = "claude"
+date = "2026-12-27"
+why = "What a note pays that must be let go after one part, as the tune comes down to it. By judgement: the notes are to ring."
 
 [fixed."lute_style.wide"]
 value = -0.6

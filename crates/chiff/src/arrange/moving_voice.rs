@@ -29,23 +29,19 @@ pub(super) struct Part {
     /// Whether the tune strikes a note at its start.
     pub(super) struck: bool,
     /// Whether the tune strikes a note in it but on a beat.
-    pub(super) sung: bool,
+    sung: bool,
+    /// Whether the tune strikes a note less than a part before or after its start.
+    pub(super) crowded: bool,
 }
 
 /// Up to four parts that a motif takes.
 pub(super) struct Group {
     pub(super) parts: Vec<Part>,
     pub(super) chord: (u8, Quality),
-    follows: bool,
+    /// Whether it starts where the group before ends.
+    pub(super) follows: bool,
     /// Under the last note of the tune the voice comes to rest.
     last: bool,
-}
-
-impl Part {
-    /// Whether the tune strikes a note anywhere in it.
-    pub(super) fn is_struck(&self) -> bool {
-        self.struck || self.sung
-    }
 }
 
 impl Group {
@@ -87,7 +83,7 @@ pub(super) fn play(
     division: u8,
     tonality: Key,
 ) -> Vec<(i64, i64, u8)> {
-    let groups = groups(struck, spans, chords, division);
+    let groups = groups(struck, spans, chords, division, SLOW_BEAT);
     let ways: Vec<Vec<(Way, f64)>> = groups.iter().map(|g| ways(g, tonality)).collect();
     let gains = |way: &Way, motif: usize| {
         if way.run == Some(motif) {
@@ -135,11 +131,14 @@ pub(super) fn play(
     notes
 }
 
+/// The parts of the beats under `struck` in groups of up to four; a beat of two halves
+/// that lasts `slow` µs or more has four parts.
 pub(super) fn groups(
     struck: &[Strike],
     spans: &[Span],
     chords: &[(u8, Quality)],
     division: u8,
+    slow: i64,
 ) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
     let last = struck.iter().map(|n| n.start.0).max().unwrap_or_default();
@@ -147,7 +146,7 @@ pub(super) fn groups(
         let lasts = span.end.0 - span.start.0;
         let beat = lasts / i64::from(span.beats);
         let of_beat = match i64::from(division.max(2)) {
-            2 if beat >= SLOW_BEAT => 4,
+            2 if beat >= slow => 4,
             parts => parts,
         };
         let parts = i64::from(span.beats) * of_beat;
@@ -155,6 +154,7 @@ pub(super) fn groups(
             span.start.0 + (i128::from(lasts) * i128::from(part) / i128::from(parts)) as i64
         };
         let near = beat / 16;
+        let almost = beat / of_beat * 3 / 4;
         let together = if of_beat == 2 { 4 } else { of_beat };
         let mut from = 0;
         while from < parts {
@@ -188,6 +188,9 @@ pub(super) fn groups(
                         && struck
                             .iter()
                             .any(|n| (start - near..end - near).contains(&n.start.0)),
+                    crowded: struck
+                        .iter()
+                        .any(|n| (near + 1..almost).contains(&(n.start.0 - start).abs())),
                 });
                 if ends {
                     break;

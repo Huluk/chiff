@@ -27,17 +27,31 @@ pub(super) mod lute_style {
     /// What a key struck before in the same group pays. By judgement.
     pub const AGAIN: f64 = -2.5;
 
+    /// What a group pays that starts with nothing under the tune, neither struck nor
+    /// ringing on. By judgement. After the owner found the first version empty at first and
+    /// then crowded beside a recording of the Goldberg Aria.
+    pub const BARE: f64 = -3.0;
+
+    /// What a note pays between two of the tune, less than a part from one. By judgement:
+    /// where the tune is quick it is full by itself. After the owner found the first
+    /// version empty at first and then crowded beside a recording of the Goldberg Aria.
+    pub const CROWDED: f64 = -3.0;
+
+    /// What a note pays that must be let go after one part, as the tune comes down to it.
+    /// By judgement: the notes are to ring.
+    pub const CUT: f64 = -3.0;
+
     /// What an octave of the tune pays. By judgement: it adds nothing to the chord.
     pub const DOUBLED: f64 = -1.2;
 
     /// What a part of a beat pays that nothing is struck in while the tune holds. By
-    /// judgement: C. P. E. Bach has slow notes filled out, as a harpsichord's tone does not
-    /// last.
-    pub const EMPTY: f64 = -0.4;
+    /// judgement: the notes go on evenly, as C. P. E. Bach has slow notes filled out. After
+    /// the owner found the first version empty at first and then crowded beside a recording
+    /// of the Goldberg Aria.
+    pub const EMPTY: f64 = -1.6;
 
-    /// What another such part right after it pays. By judgement: as empty; one may ring on,
-    /// not two.
-    pub const EMPTY_LONG: f64 = -1.6;
+    /// What another such part right after it pays. By judgement: as empty.
+    pub const EMPTY_LONG: f64 = -3.0;
 
     /// What each semitone from the last note of a beat to the first of the next pays. By
     /// judgement: the voices go on where they are.
@@ -66,9 +80,14 @@ pub(super) mod lute_style {
     /// chords well under the hand.
     pub const WIDE: f64 = -0.6;
 
-    /// What a note pays that is struck with one of the tune. By judgement: the notes of a
-    /// chord come one after another.
-    pub const WITH_TUNE: f64 = -3.0;
+    /// What a note pays that is struck with one of the tune where a group starts. By
+    /// judgement: less than bare, more than nothing, as the notes of a chord come one after
+    /// another.
+    pub const WITH_TUNE: f64 = -0.6;
+
+    /// What a note pays that is struck with one of the tune elsewhere. By judgement: the
+    /// two take turns.
+    pub const WITHIN: f64 = -3.0;
 }
 
 pub(super) mod moving_voice {
