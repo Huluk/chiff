@@ -5,14 +5,15 @@ playing compares with a cellist's.
 
 Level: **the strings and the wood fitted by this recipe, the playing set by
 hand.** `emit --refit` writes `crates/chiff/src/instrument/cello/recorded.rs`
-from the recordings. All else, 39 choices from the vibrato to the squeak, stands
+from the recordings. All else, 45 choices from the vibrato to the squeak, stands
 in [`inputs.toml`](inputs.toml) with who, when and why. `check` fits again and
 fails where chiff differs from the fit or from a choice, or plays farther from
 the cellist than its tolerances allow.
 
 Lars took the fourth version for a first one on 2026-12-27, and found it pained and
 rough beside more recordings the same day. The wood was then fitted to the
-cellist's own cello, and the starts of notes and the upper partials changed.
+cellist's own cello, the starts of notes and the upper partials changed, a short
+ring of the body added and the vibrato made uneven, each after he had listened.
 
 ## Data
 
@@ -75,8 +76,8 @@ cargo run -p chiff --release --example bowed -- out/a.wav 1 1 50:1000 ~57:2000
   by hand, lay some 8 dB off, with humps near 800 Hz and from 1.8 to 2.8 kHz.
 - **Resonances**: the curve is given the least delay it allows, and 35 resonances
   are fitted to that, within 1.1 dB of the curve: one at each peak below 1.3 kHz,
-  above one every seventh of an octave. Finer ones drawn at random between them
-  took partials farther from the cellist's, and are gone.
+  above one every seventh of an octave. Weaker ones drawn at random ring on
+  after them (`FINE`), chosen by ear.
 - **Playing** (`src/playing.rs`): on the notes of a passage of 0.45 s and more,
   how far pitch and level move, how far each partial moves by itself, how pulsed
   each band is and what sounds between the partials; the same on chiff playing
@@ -84,17 +85,22 @@ cargo run -p chiff --release --example bowed -- out/a.wav 1 1 50:1000 ~57:2000
 
 | | the cellist | chiff |
 |---|---|---|
-| the pitch swings either way (`sways`) | 11 cents | 14 cents |
+| the pitch swings either way (`sways`) | 11 cents | 11 cents |
+| a swing takes longer or shorter than the next (`pace`) | 4 % | 8 % |
+| and is wider or narrower (`width`) | 20 % | 25 % |
 | the level moves slowly (`wanders`) | 1.6 dB | 1.0 dB |
-| each partial wobbles (`wobbles`) | 1.8 dB | 1.2 dB |
+| and trembles (`trembles`) | 0.3 dB | 0.3 dB |
+| each partial wobbles (`wobbles`) | 1.8 dB | 1.7 dB |
 | the level dips as the bow turns (`turns`) | 6.3 dB | 7.2 dB |
-| 1.5 to 2.2 kHz beside all below 1 kHz | -20 dB | -20 dB |
-| 3 to 4.2 kHz | -40 dB | -42 dB |
-| 5.6 to 8 kHz | -47 dB | -48 dB |
-| a partial there moves by itself | 4.2 dB | 2.7 dB |
+| 1.5 to 2.2 kHz beside all below 1 kHz | -20 dB | -23 dB |
+| 3 to 4.2 kHz | -40 dB | -43 dB |
+| 5.6 to 8 kHz | -47 dB | -50 dB |
+| a partial there moves by itself | 4.2 dB | 2.9 dB |
 
-The rest is in `report`. What sounds between the partials includes the room of
-the recordings, so chiff lies below it, by 14 dB from 3 to 4.2 kHz.
+These passages have more wide, steady swings than whole pieces, over which the
+cellist's are as uneven as chiff's. The rest is in `report`. What sounds between
+the partials includes the room of the recordings, so chiff lies below it, by 15 dB
+from 3 to 4.2 kHz.
 
 ## Known gaps
 

@@ -6,8 +6,8 @@ change. Model: `crates/chiff/src/instrument/cello/`.
 - **Plays**: notes and runs ([articulation](../articulation.md#steps-of-a-run)).
   No chords, and no tracks yet but of single notes.
 - **Options**: `vibrato`, a share of a cellist's usual one from 0 to 1, the
-  default: around ±15 cents on the lowest notes to ±22 from A4 up, at around
-  5.6 Hz, each note its own, setting in within 100 ms of a note's start and grown
+  default: around ±15 cents on the lowest notes to ±22 from A4 up, half to
+  twice that from note to note, at around 5.6 Hz, no swing quite like the next, setting in within 100 ms of a note's start and grown
   after 250 ms more. In a slur the hand swings on. The open C string does not
   swing.
 - **Bows**: a note of a run slurred to the one before stays on its bow, the
@@ -25,12 +25,14 @@ change. Model: `crates/chiff/src/instrument/cello/`.
   next open one. It starts and rings on duller than it goes on.
 - **Bow**: from rest it speaks at once, is at its fullest about a fifth of the
   way and falls from there; where it turns, it swells by some 4 dB over 280 ms.
-  It wanders by a few dB and is eased before it turns or leaves; pressed harder,
+  It wanders by a few dB, trembles a little all the time and is eased before it turns or leaves; pressed harder,
   it brings out the upper partials more. A string starts a little flat, for some
   40 ms.
 - **Wood**: 35 resonances that the string drives through the bridge. As they stay
   where they are while the pitch swings, a vibrato moves every partial's level by
   itself. The wood rings on across the notes of a run.
+  Some 200 finer resonances up to 2.6 kHz, drawn at random, ring on after those
+  for about a tenth of a second: the body.
 - **Edge**: the partials above 2.8 kHz flare up and fade by themselves, more in
   one note than in another, and most just before the bow turns.
 - **Looseness**: from about 1 kHz and the fourth on, each partial comes and

@@ -37,11 +37,19 @@ const PERIOD: usize = 4096;
 const HIGHEST: f64 = 13_000.0;
 
 /// How far a vibrato swings either way in cents on the C string and from A4 up,
-/// and its rate in Hz; each note draws its own, off by up to the shares after
-/// them.
+/// and its rate in Hz; each note draws its own, wider or narrower by up to so
+/// many octaves, and faster or slower by up to a share.
 pub(super) const VIBRATO: (f64, f64) = (15.0, 22.0);
 pub(super) const VIBRATO_RATE: f64 = 5.6;
-pub(super) const VIBRATO_OWN: (f64, f64) = (0.25, 0.08);
+pub(super) const VIBRATO_OWN: (f64, f64) = (1.0, 0.1);
+
+/// How uneven a vibrato is from swing to swing: its width and its pace, as
+/// shares, and how many times a second they change.
+pub(super) const VIBRATO_UNEVEN: (f64, f64, f64) = (0.8, 0.3, 4.0);
+
+/// How the bow and the hand tremble, in dB and cents, and how many times a
+/// second.
+pub(super) const TREMBLES: (f64, f64, f64) = (1.2, 5.0, 26.0);
 
 /// How long after a note's start its vibrato sets in at the latest, and how
 /// long it grows, in seconds; and its share where the hand swings on from the
@@ -354,7 +362,7 @@ fn stroke(
             let along = ((key - 36.0) / 33.0).clamp(0.0, 1.0);
             vibrato
                 * open
-                * (1.0 + VIBRATO_OWN.0 * own[0])
+                * (VIBRATO_OWN.0 * own[0]).exp2()
                 * (VIBRATO.0 + (VIBRATO.1 - VIBRATO.0) * along)
         })
         .collect();
@@ -375,7 +383,9 @@ fn stroke(
     let (slow, quick) = (stray(-41, 2.2), stray(-42, 9.0));
     let each = stray(-43, first.hz.min(f64::from(rate) / 4.0));
     let (heavy, light) = (stray(-44, 1.7), stray(-45, 8.0));
-    let pace = stray(-46, 1.5);
+    let pace = stray(-46, VIBRATO_UNEVEN.2);
+    let width = stray(-59, VIBRATO_UNEVEN.2);
+    let (shake, quiver) = (stray(-60, TREMBLES.2), stray(-61, TREMBLES.2));
     let rough = stray(-49, first.hz.min(f64::from(rate) / 4.0));
     let flares = stray(-51, 1.6);
     let loosens = [-56, -57].map(|salt| stray(salt, LOOSENS.1));
@@ -436,16 +446,18 @@ fn stroke(
             } else {
                 grown
             };
-        sway += VIBRATO_RATE * (1.0 + VIBRATO_OWN.1 * own[2] + 0.08 * pace[i]) * seconds;
+        sway +=
+            VIBRATO_RATE * (1.0 + VIBRATO_OWN.1 * own[2] + VIBRATO_UNEVEN.1 * pace[i]) * seconds;
         let age = i as f64 * seconds;
         let fresh = if first.slurred {
             0.0
         } else {
             (-age / 0.04).exp()
         };
-        let cents = depth * (1.0 + 0.2 * heavy[i]) * (2.0 * PI * sway).sin()
+        let cents = depth * (1.0 + VIBRATO_UNEVEN.0 * width[i]) * (2.0 * PI * sway).sin()
             + STRAY.0 * slow[i]
             + STRAY.1 * quick[i]
+            + TREMBLES.1 * quiver[i]
             + STRAY.2 * (1.0 + 6.0 * fresh) * each[i]
             - FLAT * (0.5 + 0.5 * own[3]) * fresh;
         phase += hz * (cents / 1200.0).exp2() * seconds;
@@ -456,7 +468,7 @@ fn stroke(
         let firm = rise((i as f64 / (1.5 * attack)).min(1.0));
         let left = at.saturating_sub(end) as f64 * seconds;
         let ending = at.saturating_sub(end) as f64 / ringing.max(1) as f64;
-        let arm = arm[i] + UNEVEN.2 * (1.0 + 8.0 * fresh) * rough[i];
+        let arm = arm[i] + TREMBLES.0 * shake[i] + UNEVEN.2 * (1.0 + 8.0 * fresh) * rough[i];
         let pressed = from_db(arm);
         let mut strength = caught * pressed * (-left / rings).exp() * rise(1.0 - ending);
         if now > 0 {

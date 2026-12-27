@@ -293,7 +293,7 @@ impl Recipe for CelloRecipe {
         }
         text += "| | the cellist | chiff |\n|---|---|---|\n";
         for ((name, theirs), (_, ours)) in tuned.playing.iter().zip(self.shipped().playing) {
-            let _ = writeln!(text, "| {name} | {theirs:.1} | {ours:.1} |");
+            let _ = writeln!(text, "| {name} | {theirs:.2} | {ours:.2} |");
         }
         Ok(text)
     }

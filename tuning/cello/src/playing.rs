@@ -29,6 +29,9 @@ const HOP: f64 = 0.01;
 const SHORTEST: f64 = 0.45;
 const HELD: f64 = 0.8;
 
+/// How far a note's pitch swings at the least to be a vibrato, in cents.
+const SWUNG: f64 = 8.0;
+
 /// The shortest note whose harmonics are measured, in s.
 const LEVELLED: f64 = 0.3;
 
@@ -233,12 +236,35 @@ fn pulse(note: &Audio, hz: f64, (low, high): (f64, f64)) -> Option<f64> {
     median(&sharp.collect::<Vec<f64>>())
 }
 
+/// How uneven the swings `x` are, one after another: how far the time each takes
+/// strays, and how far its width, as shares of their means; none of fewer than
+/// three.
+fn uneven(x: &[f64]) -> (f64, f64) {
+    let rises = (1..x.len()).filter(|&i| x[i - 1] < 0.0 && x[i] >= 0.0);
+    let rises: Vec<(usize, f64)> = rises
+        .map(|i| (i, i as f64 - x[i] / (x[i] - x[i - 1])))
+        .collect();
+    if rises.len() < 4 {
+        return (f64::NAN, f64::NAN);
+    }
+    let times: Vec<f64> = rises.windows(2).map(|w| w[1].1 - w[0].1).collect();
+    let widths = rises.windows(2).map(|w| {
+        let swing = &x[w[0].0..w[1].0];
+        let most = swing.iter().copied().fold(f64::MIN, f64::max);
+        most - swing.iter().copied().fold(f64::MAX, f64::min)
+    });
+    let share = |of: &[f64]| deviation(of) / (of.iter().sum::<f64>() / of.len() as f64);
+    (share(&times), share(&widths.collect::<Vec<f64>>()))
+}
+
 /// What is measured on `notes`, played in `audio`, a value per note:
 ///
 /// - `sways`: how far the pitch swings either way between 4 and 8.5 Hz, in
-///   cents;
+///   cents; on notes of 0.8 s and more that swing by over 8 cents, how uneven
+///   that is from swing to swing: `pace` and `width`, as shares;
 /// - `wanders`: how far the level moves slower than 3 Hz, in dB, and `wobbles`:
-///   how far each partial's between 3 and 9 Hz;
+///   how far each partial's between 3 and 9 Hz, `trembles`: how far the level
+///   faster than 9 Hz;
 /// - `turns`: how far the level dips where a bow turns, in dB;
 ///
 /// and by band, on notes of 0.8 s and more, `level`: how strong, beside the
@@ -283,12 +309,20 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
             own.cloned().collect()
         };
         let sways = band(&heard.cents[middle.clone()], 1.0 / HOP, 4.0, 8.5, 2);
-        add("sways".into(), std::f64::consts::SQRT_2 * deviation(&sways));
+        let swings = std::f64::consts::SQRT_2 * deviation(&sways);
+        add("sways".into(), swings);
+        if note.length >= HELD && swings > SWUNG {
+            let (pace, width) = uneven(&sways);
+            add("pace".into(), pace);
+            add("width".into(), width);
+        }
         let whole: Vec<f64> = middle.clone().map(|m| db(sum(&heard.own, m))).collect();
         add(
             "wanders".into(),
             deviation(&band(&whole, 1.0 / HOP, 0.0, 3.0, 2)),
         );
+        let trembles = band(&whole, 1.0 / HOP, 9.0, 40.0, 2);
+        add("trembles".into(), deviation(&trembles));
         let levels = heard.own.iter().map(|p| -> Vec<f64> {
             let levels = p[middle.clone()].iter();
             levels.map(|&power| db(power + 1e-15)).collect()
@@ -352,7 +386,10 @@ pub fn measure(audio: &Audio, notes: &[Scored]) -> Vec<Value> {
 
 /// What [`measure`] measures, by name, in order.
 pub fn names() -> Vec<String> {
-    let whole = ["sways", "wanders", "wobbles", "turns"].map(String::from);
+    let whole = [
+        "sways", "pace", "width", "wanders", "trembles", "wobbles", "turns",
+    ]
+    .map(String::from);
     let by_band = ["level", "alone", "pulse", "between"].into_iter();
     let by_band = by_band.flat_map(|what| BANDS.map(|(low, _)| format!("{what}.{low}")));
     whole.into_iter().chain(by_band).collect()
@@ -400,6 +437,9 @@ mod tests {
         let values = medians(measure(&audio, &[note]).iter());
         let of = |name: &str| values.iter().find(|v| v.0 == name).unwrap().1;
         assert!((of("sways") - 20.0).abs() < 2.5, "{}", of("sways"));
+        assert!(of("pace") < 0.03, "{}", of("pace"));
+        assert!(of("width") < 0.1, "{}", of("width"));
+        assert!(of("trembles") < 0.3, "{}", of("trembles"));
         assert!((of("wanders") - 2.1).abs() < 0.4, "{}", of("wanders"));
         assert!(of("wobbles") < 0.3, "{}", of("wobbles"));
         assert!(of("alone.2200") < 0.3, "{}", of("alone.2200"));

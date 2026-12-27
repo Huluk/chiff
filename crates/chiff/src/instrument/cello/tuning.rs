@@ -3,6 +3,7 @@
 use super::bow::*;
 use super::recorded;
 use super::strings::VOICES;
+use super::wood::{FINE, FINE_LEVEL, FINE_RINGS, FINES};
 use super::{RELEASE, SLUR_LIMIT, TURN, attack_at};
 
 /// The resonances of the wood as measured: of each its Hz, its quality, and
@@ -31,9 +32,15 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("hiss_share", vec![HISS]),
         ("catch", pair(CATCH)),
         ("catches", vec![CATCHES]),
+        ("fine_hz", pair(FINE)),
+        ("fines", vec![FINES]),
+        ("fine_level", vec![FINE_LEVEL]),
+        ("fine_rings", three(FINE_RINGS)),
         ("vibrato_cents", pair(VIBRATO)),
         ("vibrato_hz", vec![VIBRATO_RATE]),
         ("vibrato_own", pair(VIBRATO_OWN)),
+        ("vibrato_uneven", three(VIBRATO_UNEVEN)),
+        ("trembles", three(TREMBLES)),
         ("vibrato_after", vec![VIBRATO_AFTER]),
         ("vibrato_grows", vec![VIBRATO_GROWS]),
         ("vibrato_on", vec![VIBRATO_ON]),

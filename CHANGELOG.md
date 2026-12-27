@@ -5,8 +5,9 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
-- **The cello sounds softer**: closer to a recorded cello in tone, quicker to
-  speak after a rest, and with a calmer top. Its `revision` is 2.
+- **The cello sounds softer and more alive**: closer to a recorded cello in
+  tone, quicker to speak after a rest, with a calmer top, more body, and a
+  vibrato no longer the same from note to note and swing to swing. Its `revision` is 2.
 
 ## 0.2.0
 

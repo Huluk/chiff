@@ -34,6 +34,30 @@ by = "claude"
 date = "2026-12-27"
 why = "seconds; the same"
 
+[fixed.fine_hz]
+value = [80.0, 2600.0]
+by = "claude"
+date = "2026-12-27"
+why = "where the wood rings on in many fine resonances: Lars missed body, and of two rings tried took the shorter (2026-12-27)"
+
+[fixed.fines]
+value = [40.0]
+by = "claude"
+date = "2026-12-27"
+why = "an octave: so close that a swinging partial meets some"
+
+[fixed.fine_level]
+value = [-5.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB beside the measured ones: as in the ring Lars took"
+
+[fixed.fine_rings]
+value = [0.12, 0.09, 0.04]
+by = "claude"
+date = "2026-12-27"
+why = "seconds, at 80, 400 and 2000 Hz: the same; the longer one, 0.3 to 0.14 s, faded as the recordings do, most of it their room"
+
 [fixed.vibrato_cents]
 value = [15.0, 22.0]
 by = "claude"
@@ -47,10 +71,22 @@ date = "2026-12-27"
 why = "the cellist's"
 
 [fixed.vibrato_own]
-value = [0.25, 0.08]
+value = [1.0, 0.1]
 by = "claude"
 date = "2026-12-27"
-why = "by how much a note's own width and rate differ, as a share: so that no two are alike"
+why = "octaves by which a note's width, and the share by which its rate differ, at most: the cellist's notes swing by 5 to 32 cents"
+
+[fixed.vibrato_uneven]
+value = [0.8, 0.3, 4.0]
+by = "claude"
+date = "2026-12-27"
+why = "how a swing's width and pace differ from the next, as shares, and times a second: `width` and `pace`; Lars heard the vibration as mechanical beside the cellist's (2026-12-27)"
+
+[fixed.trembles]
+value = [1.2, 5.0, 26.0]
+by = "claude"
+date = "2026-12-27"
+why = "dB and cents, and times a second: `trembles`; Lars heard the vibration as mechanical beside the cellist's (2026-12-27)"
 
 [fixed.vibrato_after]
 value = [0.1]
@@ -257,6 +293,24 @@ value = 6.0
 by = "claude"
 date = "2026-12-27"
 why = "cents: chosen wider than the cellist's, see vibrato_cents"
+
+[tolerance.pace]
+value = 0.05
+by = "claude"
+date = "2026-12-27"
+why = "as a share; the middle half of the notes differs by more"
+
+[tolerance.width]
+value = 0.15
+by = "claude"
+date = "2026-12-27"
+why = "as a share; the middle half of the notes differs by more"
+
+[tolerance.trembles]
+value = 0.4
+by = "claude"
+date = "2026-12-27"
+why = "dB; the middle half of the notes differs by more"
 
 [tolerance.wanders]
 value = 1.0
