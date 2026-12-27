@@ -178,7 +178,7 @@ its own. Not measured yet.
 ## Harp
 
 Both harps, against VCSL's (CC0). Since December 2026 each string is taken from
-its recording, see the [recipe](../tuning/harp/README.md):
+its recordings, the folk harp's from Etherealwinds Harp II (CC BY 4.0), see the [recipe](../tuning/harp/README.md):
 
 - **One smooth harp** sounded like a video game: decays, brightness and body
   fitted as curves over all strings gave every note the same pattern of
@@ -192,6 +192,13 @@ its recording, see the [recipe](../tuning/harp/README.md):
   preferred by ear to none and to 10 dB.
 - **A quick slip off the finger**, 3 ms on every string, made low strings
   thump, 20 dB too loud below 200 Hz.
+- **The seed picking one of the neighbouring strings** for each note, to vary them:
+  a scale lost the strings of its own, and a change of string is not what a real
+  harp does. Now the string is fixed by pitch and the pluck varies.
+- **Plucks between two recorded ones** differed by 2 dB, where real ones do by 4.5
+  to 5: each partial drawn by itself gives 4.
+- **Strings evened out fully** differed by less (2.7 dB) than two plucks of one
+  string; half way was chosen. By ear these were hardly told apart.
 - **Still missing**: the low thump at the start of notes from about C5 up.
 
 Of the harp before, whose strings were smooth curves:

@@ -13,18 +13,21 @@ pub fn hz_of(key: u8) -> f64 {
     440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0)
 }
 
-/// The key and the layer of `row`, noted `note <key> v<layer>`; none of other
-/// files.
-pub fn played(row: &Row) -> Result<Option<(u8, u8)>> {
+/// The key, the layer and the take of `row`, noted `note <key> v<layer>` and,
+/// but for the only take, `rr<take>`; none of other files.
+pub fn played(row: &Row) -> Result<Option<(u8, u8, u8)>> {
     let words: Vec<&str> = row.note.split(' ').collect();
-    let ["note", key, layer] = words[..] else {
-        return Ok(None);
+    let (key, layer, take) = match words[..] {
+        ["note", key, layer] => (key, layer, "rr1"),
+        ["note", key, layer, take] => (key, layer, take),
+        _ => return Ok(None),
     };
     let wrong = |_| Error::new(format!("{}: note {:?}", row.path, row.note));
     let layer = layer.trim_start_matches('v');
     Ok(Some((
         key.parse().map_err(wrong)?,
         layer.parse().map_err(wrong)?,
+        take.trim_start_matches("rr").parse().map_err(wrong)?,
     )))
 }
 

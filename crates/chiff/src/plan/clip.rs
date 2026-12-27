@@ -346,10 +346,7 @@ fn name(instrument: &Instrument) -> String {
 
 /// Whether the model's sound depends on the seed.
 pub(crate) fn uses_seed(kind: InstrumentKind) -> bool {
-    !matches!(
-        kind,
-        InstrumentKind::PlainTone | InstrumentKind::Harp | InstrumentKind::Metronome
-    )
+    !matches!(kind, InstrumentKind::PlainTone | InstrumentKind::Metronome)
 }
 
 /// How many samples `sound` renders to at `sample_rate`: the struck and

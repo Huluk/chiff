@@ -452,6 +452,6 @@ pub enum Variation {
     /// Each sound its own seed, from the track's seed, its start and its
     /// pitch alone (not its place in `events`): every note differs, and
     /// each is a clip of its own, except on the instruments that ignore the
-    /// seed (the plain tone, the harp, the metronome).
+    /// seed (the plain tone, the metronome).
     PerSound,
 }
