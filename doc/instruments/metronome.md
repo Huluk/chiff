@@ -1,14 +1,15 @@
 # Metronome
 
-`Instrument::Metronome`: a metronome's click, at hit loudness
-([loudness](../concepts.md#loudness)).
+A metronome's click, plain or accented.
 
-- **Plays**: hits (`Sound::Hit`), plain or accented, and tracks of them
-  (`Style::Hits`). No notes, runs or chords.
+```rust
+let click = Sound::Hit(Hit::new(Instrument::Metronome(Metronome::default())));
+```
+
+- **Plays**: hits, and tracks of them (`Style::Hits`).
 - **Options**: none.
-- **Length**: 30 ms, whatever the strength (`Hit::length_of`), faded
-  out over its last 10 ms.
-- **Sound**: one partial at 1.6 kHz decaying to 1/e every 4 ms, started
-  at the phase that leaves it without DC; no noise, no room. The
-  accented click is a major third higher (2 kHz) and 3 dB louder.
-- **Seed**: no random parts; the seed changes nothing.
+- **Accent**: a major third higher (2 kHz, not 1.6) and 3 dB louder.
+- **Length**: 30 ms.
+- **Seed**: changes nothing.
+
+Hits come at [hit loudness](../concepts.md#loudness), softer than notes.
