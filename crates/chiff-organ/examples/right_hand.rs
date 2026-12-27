@@ -36,20 +36,18 @@ fn melodies() -> Vec<Melody> {
     vec![
         Melody {
             name: "grosser-gott",
-            bpm: 108.0,
+            bpm: 72.0,
             bar: 3.0,
             upbeat: 0.0,
             beats: 3,
             division: 2,
-            notes: "67:2 67:1 67:1 66:1 67:1 69:1 71:1 69:1 67:3 \
-                    71:2 71:1 71:1 69:1 67:1 74:1 72:1 71:1 71:2 69:1 \
-                    69:2 71:1 72:1 71:1 69:1 71:2 72:1 74:3 \
+            notes: "69:2 71:1 72:1 71:1 69:1 71:2 72:1 74:3 \
                     76:2 76:1 74:1 72:1 71:1 72:1 71:1 69:1 67:3"
                 .to_owned(),
         },
         Melody {
             name: "der-mond-ist-aufgegangen",
-            bpm: 92.0,
+            bpm: 66.0,
             bar: 4.0,
             upbeat: 1.0,
             beats: 4,
