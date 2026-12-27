@@ -1,39 +1,16 @@
-//! The notes of the recordings and chiff's own, measured alike.
+//! The recorded notes, and how a note starts, a recorded one or chiff's.
 
-use chiff::{Harp, Instrument, Micros, Note, Renderer, Sound};
+use crate::partials::onset;
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
-use chiff_tune::measure::plucked::{self, Plucked};
+use chiff_tune::measure::db;
+use chiff_tune::measure::spectrum::power_spectrum;
 use chiff_tune::{Error, Result};
 use std::path::Path;
-
-/// The rate notes are measured at, about.
-const RATE: u32 = 44_100;
-
-/// How long chiff's notes are measured.
-const LENGTH: Micros = Micros(8_000_000);
 
 /// The pitch of `key` in Hz, at A4 = 440 Hz.
 pub fn hz_of(key: u8) -> f64 {
     440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0)
-}
-
-/// `harp`'s note on `key`.
-pub fn chiff(harp: &Harp, key: u8) -> Result<Audio> {
-    let note = Note::new(Instrument::Harp(harp.clone()), hz_of(key), LENGTH);
-    let sound = Renderer::new(48_000)
-        .and_then(|mut r| r.render(&Sound::Note(note)))
-        .map_err(|e| Error::new(e.to_string()))?;
-    let audio = Audio {
-        samples: sound.samples.iter().map(|&v| f64::from(v)).collect(),
-        rate: sound.sample_rate,
-    };
-    Ok(audio.halved_to(RATE))
-}
-
-/// `harp`'s note on `key`, measured as a recording.
-pub fn of_chiff(harp: &Harp, key: u8) -> Result<Plucked> {
-    partials(&[chiff(harp, key)?], key, 0)
 }
 
 /// The key and the layer of `row`, noted `note <key> v<layer>`; none of other
@@ -51,17 +28,34 @@ pub fn played(row: &Row) -> Result<Option<(u8, u8)>> {
     )))
 }
 
-/// The channels of the recording in `file`: microphones apart from each other,
-/// so their powers are averaged.
-pub fn channels(file: &Path) -> Result<Vec<Audio>> {
-    let channels = Audio::read_channels(file)?.into_iter();
-    Ok(channels.map(|c| c.halved_to(RATE)).collect())
+/// The recording in `file`, its channels together.
+pub fn recorded(file: &Path) -> Result<Audio> {
+    let channels = Audio::read_channels(file)?;
+    let count = channels.len() as f64;
+    let mut whole = channels[0].clone();
+    for channel in &channels[1..] {
+        for (sum, v) in whole.samples.iter_mut().zip(&channel.samples) {
+            *sum += v;
+        }
+    }
+    whole.samples.iter_mut().for_each(|v| *v /= count);
+    Ok(whole)
 }
 
-/// The partials of the note on `key` in `channels`.
-pub fn partials(channels: &[Audio], key: u8, layer: u8) -> Result<Plucked> {
-    let mut note = plucked::measure(channels, hz_of(key))?;
-    note.key = key;
-    note.layer = layer;
-    Ok(note)
+/// The levels in dB of `audio` in 24 bands of a third of an octave from 40 Hz up
+/// in the 60 ms after its onset, against all of it, none below -50.
+pub fn start(audio: &Audio) -> Vec<f64> {
+    let rate = f64::from(audio.rate);
+    let from = onset(&audio.samples, rate) as isize - (0.02 * rate) as isize;
+    let size = (0.08 * rate) as usize;
+    let padded = size.next_power_of_two() * 2;
+    let powers = power_spectrum(&audio.samples, from, size, padded);
+    let bin = |third: i32| {
+        let hz = 40.0 * 2f64.powf(f64::from(third) / 3.0);
+        (hz * padded as f64 / rate).round() as usize
+    };
+    let bands = (0..24).map(|b| powers[bin(b)..bin(b + 1)].iter().sum::<f64>());
+    let bands: Vec<f64> = bands.collect();
+    let whole = db(bands.iter().sum());
+    bands.iter().map(|&b| (db(b) - whole).max(-50.0)).collect()
 }

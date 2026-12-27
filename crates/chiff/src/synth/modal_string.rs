@@ -1,8 +1,6 @@
-//! Strings as banks of resonators, one per partial, driving a body.
+//! Strings as banks of resonators, one per partial.
 
 use core::f64::consts::{LN_2, PI};
-
-use super::filters::{Biquad, butterworth, filter_all_in_place, magnitude_at, peaking};
 
 /// Seconds over which the pitch of a note is judged.
 const JUDGED: f64 = 0.8;
@@ -159,43 +157,10 @@ impl Modes {
         self.a1.len()
     }
 
-    /// The same partials, the fundamental falling by `drop` dB more at first,
-    /// to 1/e of that within `seconds`: of the two ways a string swings, one
-    /// drives the body, and so dies away, sooner than the other.
-    pub(crate) fn dropping(&self, drop: f64, seconds: f64, sample_rate: u32) -> Modes {
-        let mut modes = self.clone();
-        if drop <= 0.0 || self.len() == 0 {
-            return modes;
-        }
-        let stays = 10f64.powf(-drop / 20.0);
-        let falls = (-1.0 / (seconds * f64::from(sample_rate))).exp();
-        modes.hz.insert(0, self.hz[0]);
-        modes.a1.insert(0, self.a1[0] * falls);
-        modes.a2.insert(0, self.a2[0] * falls * falls);
-        modes.gain.insert(0, self.gain[0] * falls * (1.0 - stays));
-        modes.shape.insert(0, self.shape[0]);
-        modes.bridge.insert(0, self.bridge[0]);
-        modes.gain[1] *= stays;
-        modes
-    }
-
     /// Force of partial `k` on the bridge while the string is held aside
     /// by a force of 1 at the strike point, before it is let go.
     pub(crate) fn held(&self, k: usize) -> f64 {
         self.bridge[k] * self.gain[k] / (1.0 + self.a1[k] + self.a2[k])
-    }
-
-    /// The partials from `start` on, and those before it.
-    pub(crate) fn split_at(&self, start: usize) -> (Modes, Modes) {
-        let part = |range: core::ops::Range<usize>| Modes {
-            hz: self.hz[range.clone()].to_vec(),
-            a1: self.a1[range.clone()].to_vec(),
-            a2: self.a2[range.clone()].to_vec(),
-            gain: self.gain[range.clone()].to_vec(),
-            shape: self.shape[range.clone()].to_vec(),
-            bridge: self.bridge[range].to_vec(),
-        };
-        (part(0..start), part(start..self.len()))
     }
 
     /// The first `count` partials, all if fewer.
@@ -315,12 +280,7 @@ pub(crate) fn sharpness_of(heard: &[(f64, f64, f64)]) -> f64 {
 
 /// Cents by which to retune `strings` onto their note, see
 /// [`sharpness_cents`], as the first is heard through `gain_at`: the
-/// square of each partial's held force through it.
-pub(crate) fn retune(strings: &[Modes], gain_at: impl Fn(f64) -> f64, sample_rate: u32) -> f64 {
-    retune_below(strings, gain_at, sample_rate, f64::INFINITY)
-}
-
-/// [`retune`], with the partials of the first string at or above
+/// square of each partial's held force through it, those at or above
 /// `below` Hz not heard.
 pub(crate) fn retune_below(
     strings: &[Modes],
@@ -339,50 +299,6 @@ pub(crate) fn retune_below(
         })
         .collect();
     -sharpness_cents(strings, &heard, sample_rate)
-}
-
-/// A broad hill in what a body radiates: `gain` times as much at `hz`, the
-/// narrower the higher `quality`.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Hill {
-    pub(crate) hz: f64,
-    pub(crate) gain: f64,
-    pub(crate) quality: f64,
-}
-
-/// A body shaping what it radiates by a second-order high-pass at `lowest`
-/// Hz, a low-pass at `highest` Hz and, if given, a [`Hill`].
-pub(crate) struct Body {
-    sample_rate: u32,
-    filters: Vec<Biquad>,
-}
-
-impl Body {
-    pub(crate) fn new(sample_rate: u32, lowest: f64, highest: f64, hill: Option<Hill>) -> Body {
-        let mut filters = vec![
-            butterworth(lowest, sample_rate, true),
-            butterworth(highest, sample_rate, false),
-        ];
-        filters.extend(hill.map(|h| peaking(h.hz, h.gain, h.quality, sample_rate)));
-        Body {
-            sample_rate,
-            filters,
-        }
-    }
-
-    /// Magnitude of the response at `hz`.
-    pub(crate) fn gain_at(&self, hz: f64) -> f64 {
-        let mut gain = 1.0;
-        for &filter in &self.filters {
-            gain *= magnitude_at(filter, hz, self.sample_rate);
-        }
-        gain
-    }
-
-    /// The sound radiated by `force` on the bridge, in place.
-    pub(crate) fn radiate(&self, force: &mut [f64]) {
-        filter_all_in_place(&self.filters, force);
-    }
 }
 
 #[cfg(test)]
@@ -415,7 +331,7 @@ mod tests {
 
     #[test]
     fn lowers_a_stiff_string_only() {
-        let retuned = |modes: Modes| retune(&[modes], |_| 1.0, 20_000);
+        let retuned = |modes: Modes| retune_below(&[modes], |_| 1.0, 20_000, f64::INFINITY);
         assert_eq!(retuned(string(200.0, 0.0)), 0.0);
         assert!(retuned(string(200.0, 1e-3)) < 0.0);
     }

@@ -130,7 +130,7 @@ impl Renderer {
             Instrument::Piano(_) => below(piano::pitch_limit(self.sample_rate)),
             // From 1 Hz, below 0.45 of the rate it renders at, with its
             // string's first partial kept.
-            Instrument::Harp(harp) => harp::renders(harp, hz, self.sample_rate),
+            Instrument::Harp(_) => harp::renders(hz, self.sample_rate),
             // From 1 Hz, with its first string's first partial below 0.45
             // of the sample rate.
             Instrument::Harpsichord(instrument) => {

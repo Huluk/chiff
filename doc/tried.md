@@ -177,7 +177,24 @@ its own. Not measured yet.
 
 ## Harp
 
-The concert harp, fitted to VCSL's (CC0).
+Both harps, against VCSL's (CC0). Since December 2026 each string is taken from
+its recording, see the [recipe](../tuning/harp/README.md):
+
+- **One smooth harp** sounded like a video game: decays, brightness and body
+  fitted as curves over all strings gave every note the same pattern of
+  partials, 9–11 dB too strong from 900 to 2500 Hz. Adding beats and a noise at
+  the pluck to it was barely heard. The distance from the recorded notes in a
+  melody (RMS over bands and time) fell from 8.8 to 4.2 dB on the folk harp and
+  from 6.8 to 3.3 on the concert harp with strings taken one by one.
+- **Noise of finger and wood** as a layer of its own sounded flat and unrelated
+  to the tone. What stays is a board of the piano's resonances that the string
+  itself sets ringing, without its burst of noise and its thump: 3 dB was
+  preferred by ear to none and to 10 dB.
+- **A quick slip off the finger**, 3 ms on every string, made low strings
+  thump, 20 dB too loud below 200 Hz.
+- **Still missing**: the low thump at the start of notes from about C5 up.
+
+Of the harp before, whose strings were smooth curves:
 
 - **The pluck is not a burst of noise.** It was read as one from windows
   too short to part the partials of low notes (23 ms at D2, whose partials

@@ -15,26 +15,40 @@ string plucked by a fingertip, alone or rolled in a chord, at note loudness. Mod
 
 ## Folk harp
 
-`HarpKind::Folk` has strings and a body of its own, fitted to one folk harp,
-C2 to G♯6; outside that range its values are held. Against the concert harp:
-
-- its small body hardly radiates the fundamentals below C3 and is strongest
-  around 250 Hz, so low notes have less depth;
-- the partials above 2 kHz are stronger, by some 5 to 13 dB in the bass and
-  9 to 20 dB from 4 kHz on in the treble, and so are the even ones in the bass;
-- the body knocks as a string slips off the finger: 14 resonances from 170 Hz to
-  1 kHz, the same for every string, 17 dB below it and falling by 1/e in 42 ms.
+`HarpKind::Folk` has strings of its own, those of one folk harp, C2 to G♯6;
+outside that range the nearest is tuned to the note. Its small body hardly
+radiates the fundamentals of some strings below C3, so low notes have less
+depth than the concert harp's.
 
 A left hand made up for it plays [open fifths](../planner.md#left-hand) unless
-told otherwise. Rolls, accents and the seed are as on the concert harp. Its fundamentals below
-C3 are some 10 dB stronger than recorded, to keep the pitch of low notes clear.
+told otherwise. Rolls, accents and the seed are as on the concert harp.
 
-## Decay
+## Strings
 
-A fundamental falls quickly at first and slower after, as one of the two ways a
-string swings drives the body more than the other: by 2.5 dB more on the folk
-harp, from G3 up, and by 4.5 dB on the concert harp, to 1/e of that within
-60 ms. Notes that follow closely stand out against those still ringing.
+Each string is one of a recorded harp, plucked at medium strength: 23 of a
+concert harp, E1 to F7, and 29 of a folk harp. A note plays the nearest one,
+tuned to its pitch. Every partial has its own pitch, level, phase and decay, and
+most swing in two ways at once, which fall at different speeds and beat. So the
+timbre differs a little from string to string, as on a harp, and a note falls
+quickly at first and slower after.
+
+Three things are not as recorded:
+
+- all strings are equally loud;
+- a fundamental lies at most 12 dB below its note 60 ms after the pluck, so
+  that low notes are heard at their pitch;
+- partials that are gone within some 50 ms are turned down where their peak
+  would keep the note quieter than others.
+
+A string slips off the fingertip within 12 ms at C3 and below, 6 ms at D4 and
+3 ms from A♯4 up.
+
+## Board
+
+The string sets a board ringing, with the resonances of the piano's but without
+its noise. Only what the board rings by itself is added, as the recorded strings
+hold what it does to their partials. It is gone within 0.9 s and carries on
+under strings that a hand stops.
 
 ## Rolls
 
@@ -54,7 +68,7 @@ chord too short for it is [`InvalidSpread`](../errors.md#invalidspread).
 
 `Sound::Release` is what sounds of a note or a chord let go: the hand stops the
 strings, which fall by 20 dB within about 65 ms, all pitches and partials alike,
-and the folk harp's body rings out. A chord's strings are stopped at once; one not
+and the [board](#board) rings out. A chord's strings are stopped at once; one not
 yet plucked by then stays silent. In a track each note is
 stopped at its written end, so write a string that is to ring on as long as it
 rings. Left hands made up by [`chiff::arrange::left_hand`](../planner.md#left-hand) in
@@ -73,16 +87,14 @@ The accented string and every string of the same pitch are plucked
 ## Seed
 
 The harp has no random parts, so the seed changes nothing: its roll's
-unevenness is fixed by place, and the rustle of its strings depends on
-the pitch alone.
+unevenness is fixed by place.
 
 ## Fitted to
 
 How strings are stopped is measured for both harps on 656 partials in the
 recordings of HARPSET (Lucía Mena García, 2026, CC BY 4.0).
 
-The strings' decays, losses, softening, strike points and inharmonicity
-and the fingertip's release are fitted to the concert harp of the
-Versilian Community Sample Library (CC0). The folk harp is fitted to that
-library's folk harp (CC0) by its [recipe](../../tuning/harp/README.md). See
-[credits](../../CREDITS.md).
+The strings are measured on the concert harp and the folk harp of the Versilian
+Community Sample Library (CC0) by the harp's
+[recipe](../../tuning/harp/README.md). The board's level and the slip off the
+finger are chosen by hand. See [credits](../../CREDITS.md).

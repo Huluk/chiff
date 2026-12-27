@@ -301,6 +301,23 @@ impl Ringing {
         ringing
     }
 
+    /// What it makes the resonances of `board` swing with it, without the
+    /// direct path.
+    pub(crate) fn carried(&self, board: &Soundboard) -> Ringing {
+        let (gains, []) = driven(board, &self.swings, []);
+        let swings = self.swings.iter().zip(gains).map(|(s, gain)| Swing {
+            start: s.start.times(C {
+                re: gain.re - 1.0,
+                im: gain.im,
+            }),
+            ..*s
+        });
+        Ringing {
+            swings: swings.collect(),
+            inaudible: self.inaudible,
+        }
+    }
+
     /// How many samples it lasts before all of it is inaudible.
     pub(crate) fn lasts(&self) -> usize {
         let lasts = self.swings.iter().map(|s| s.lasts(self.inaudible));

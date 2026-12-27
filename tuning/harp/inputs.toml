@@ -1,164 +1,42 @@
-# What was chosen by hand between the recordings and chiff: `fitted.tsv` shows
-# both values.
+# What is chosen by hand or by ear; all else is as recorded.
 
-[fixed."folk.decay.36"]
-value = 1.8
+[limits.fundamental_db]
+value = -12.0
 by = "claude"
-date = "2026-12-24"
-why = "goes on rising towards the lowest string; the recorded strings there differ from one to the next"
+date = "2026-12-27"
+why = "the folk harp's small body hardly radiates some fundamentals below C3; raised so that low notes are heard at their pitch"
 
-[fixed."folk.upper_loss.84"]
-value = 4.7
+[fixed."slips.48"]
+value = 12.0
 by = "claude"
-date = "2026-12-24"
-why = "by hand, on the line of the strings below; under the fundamental's own loss there, so without effect"
+date = "2026-12-27"
+why = "of those `report` compares, 6 to 12 ms start nearest to the recorded notes up to A♯3; lower strings, being heavier, are assumed to be slower"
 
-[fixed."folk.upper_loss.92"]
-value = 6.5
-by = "claude"
-date = "2026-12-24"
-why = "by hand, on the line of the strings below; under the fundamental's own loss there, so without effect"
-
-[fixed."folk.corner.92"]
-value = 4.2
-by = "claude"
-date = "2026-12-24"
-why = "from an earlier fit, as close to the recordings; the few partials of the top strings hardly tell"
-
-[fixed."folk.loss_ramp"]
-value = 1.6
-by = "claude"
-date = "2026-12-24"
-why = "from an earlier fit, as close to the recordings: the two trade it against the upper loss"
-
-[fixed."folk.body.hill_gain"]
-value = 2.8
-by = "claude"
-date = "2026-12-24"
-why = "from an earlier fit, as close to the recordings: the two trade it against the low end of the body"
-
-[fixed."folk.stiffness.88"]
-value = 8.5e-4
-by = "claude"
-date = "2026-12-24"
-why = "too few partials to measure it there; it goes on rising as on the strings below"
-
-[fixed."folk.stiffness.92"]
-value = 1e-3
-by = "claude"
-date = "2026-12-24"
-why = "too few partials to measure it there; it goes on rising as on the strings below"
-
-[fixed."folk.knock.mode.170"]
-value = -14.0
-by = "claude"
-date = "2026-12-24"
-why = "turned down, as they stood out under high notes"
-
-[fixed."folk.knock.mode.275"]
-value = -10.0
-by = "claude"
-date = "2026-12-24"
-why = "turned down, as they stood out under high notes"
-
-[fixed."folk.drop.55"]
-value = 2.5
-by = "claude"
-date = "2026-12-24"
-why = "by hand between the two harps' fits, from the levels of whole notes as well as of the fundamentals"
-
-# How far chiff's notes may lie from the recordings' medians, and its constants
-# from the fit where they were smoothed over the range and rounded.
-
-[tolerance.level_db]
+[fixed."slips.62"]
 value = 6.0
 by = "claude"
-date = "2026-12-24"
-why = "neighbouring strings of the one harp differ by more; chiff's are smoothed over the range"
+date = "2026-12-27"
+why = "nearest from B3 to E4 in the same table"
 
-[tolerance.loss]
-value = "40 %"
+[fixed."slips.70"]
+value = 3.0
 by = "claude"
-date = "2026-12-24"
-why = "the soft and the loud layer of one string differ by about as much"
+date = "2026-12-27"
+why = "nearest from F4 up in the same table"
 
-[tolerance."level_db.bass.1"]
-value = 14.0
-by = "claude"
-date = "2026-12-24"
-why = "the small body hardly radiates the lowest fundamentals; chiff keeps more of them, so that low notes are heard at their pitch"
+[fixed.board_db]
+value = 3.0
+by = "lars"
+date = "2026-12-27"
+why = "by ear, of none, 3 and 10 dB, in Ode to Joy on both harps; 0 to 6 dB also bring the first 0.1 s nearest to the recordings"
 
-[tolerance."level_db.tenor.5"]
-value = 9.0
-by = "claude"
-date = "2026-12-24"
-why = "the softer layer lacks the fifth partial there, the louder one has it"
+# How far chiff may lie from the recordings taken apart again.
 
-[tolerance."loss.bass.6"]
-value = "80 %"
+[tolerance."*"]
+value = 0.2
 by = "claude"
-date = "2026-12-24"
-why = "the bass strings vary from one to the next by a factor of three"
-
-[tolerance."folk"]
-value = "30 %"
-by = "claude"
-date = "2026-12-25"
-why = "smoothed over the range and rounded; neighbouring strings differ by more"
-
-[tolerance."folk.upper_loss"]
-value = "40 %"
-by = "claude"
-date = "2026-12-25"
-why = "fits from different starts, as good as each other, differ by as much"
-
-[tolerance."folk.treble_loss"]
-value = "45 %"
-by = "claude"
-date = "2026-12-25"
-why = "smoothed to about the same on all strings"
-
-[tolerance."folk.corner"]
-value = "35 %"
-by = "claude"
-date = "2026-12-25"
-why = "fits from different starts, as good as each other, differ by as much"
-
-[tolerance."folk.stiffness"]
-value = "35 %"
-by = "claude"
-date = "2026-12-25"
-why = "single bass strings lie at up to three times or a third of it"
-
-[tolerance."folk.decay"]
-value = "40 %"
-by = "claude"
-date = "2026-12-25"
-why = "smoothed over the range; neighbouring strings differ by more"
-
-[tolerance."folk.knock.mode"]
-value = 1.2
-by = "claude"
-date = "2026-12-25"
-why = "rounded"
-
-[tolerance."folk.drop"]
-value = 0.5
-by = "claude"
-date = "2026-12-25"
-why = "single strings lie several dB apart"
-
-[tolerance."concert.drop"]
-value = 1.0
-by = "claude"
-date = "2026-12-25"
-why = "single strings lie several dB apart"
-
-[tolerance."first_fall"]
-value = "35 %"
-by = "claude"
-date = "2026-12-25"
-why = "the two harps alone give 50 to 80 ms"
+date = "2026-12-27"
+why = "levels of partials in dB: rounded in chiff, and on other platforms the last digits of the fit differ"
 
 [tolerance."stopped"]
 value = "5 %"
