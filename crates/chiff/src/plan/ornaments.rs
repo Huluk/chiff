@@ -55,7 +55,9 @@ pub enum Ornament {
     /// play on an instrument that can, else the note is left as it is.
     SecondVoice(u8),
     /// Up to three softer notes, each so many semitones below the note, 0 for
-    /// none, plucked one after another from the lowest up, then the note.
+    /// none, plucked one after another from the lowest up just before the note,
+    /// which stays in time. Where the track has no time before it, the note
+    /// comes later.
     RolledChord([u8; 3]),
     /// The note, then such softer notes from the highest down.
     FallingChord([u8; 3]),
@@ -104,7 +106,8 @@ const ADDED_DB: f64 = -3.0;
 /// would take the short notes for the melody's, and before
 /// [`crate::improvise::Rubato::apply`], of a rubato made up before.
 ///
-/// The notes of an ornament fill the time of the note, starting with it.
+/// The notes of an ornament fill the time of the note, starting with it; a
+/// rolled chord starts before.
 /// They have its hand, phone and emphasis, and its gain, 3 dB less for those
 /// added but on the harp, and falling from the first on in a shake and those
 /// like it. The last of them stays in the note's place in the events, the
@@ -217,8 +220,8 @@ fn lead_on(track: &mut Track, note: &TrackNote, starts: &[(Micros, Pitch)]) {
 }
 
 /// A note with others: how much later it starts, and how much later than it is
-/// written each of the others does, its key and its level against the note, in
-/// dB.
+/// written, or earlier below 0, each of the others does, its key and its level
+/// against the note, in dB.
 struct Chord {
     late: i64,
     others: Vec<(i64, u8, f64)>,
@@ -255,9 +258,13 @@ fn chord(track: &Track, ornament: Ornament, note: &TrackNote, speed: Speed) -> O
             keys.reverse();
             let step = ROLLED.0.min(speed.spread);
             let db = under(keys.len());
-            let others = (0..).zip(&keys).map(|(i, &key)| (i * step, key, db));
+            let lasts = keys.len() as i64 * step;
+            // Before the note, but not before the track.
+            let early = lasts.min(note.start.0);
+            let others = (0..).zip(&keys);
+            let others = others.map(|(i, &key)| (i * step - early, key, db));
             Chord {
-                late: keys.len() as i64 * step,
+                late: lasts - early,
                 others: others.collect(),
             }
         }
@@ -810,8 +817,12 @@ mod tests {
             [(60, 0, 900), (62, 900, 900), (59, 900, 900)]
         );
         let rolled = on(&track, Ornament::RolledChord([3, 7, 0]));
-        let low = [(55, 900, 900), (59, 922, 878), (62, 944, 856)];
+        let low = [(55, 856, 944), (59, 878, 922), (62, 900, 900)];
         assert_eq!(notes(&rolled)[1..], low);
+        // The first note of a track waits for its chord.
+        let first = play_ornaments(track.clone(), &[(0, Ornament::RolledChord([3, 7, 0]))]);
+        let low = [(53, 0, 900), (57, 22, 878), (60, 44, 856)];
+        assert_eq!(notes(&first)[..3], low);
         let falling = on(&track, Ornament::FallingChord([7, 3, 12]));
         let down = [
             (62, 900, 900),
@@ -858,7 +869,7 @@ mod tests {
         flute.instrument = Instrument::Flute(crate::Flute::default());
         assert_eq!(on(&flute, Ornament::SecondVoice(3)), flute);
         let short = melody(harp(), 60_000, &[(60, 1), (62, 1)]);
-        assert_eq!(on(&short, Ornament::RolledChord([3, 7, 12])), short);
+        assert_eq!(on(&short, Ornament::FallingChord([3, 7, 12])), short);
         for ornament in [
             Ornament::SecondVoice(0),
             Ornament::SecondVoice(63),

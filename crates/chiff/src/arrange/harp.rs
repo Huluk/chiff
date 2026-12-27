@@ -519,7 +519,7 @@ mod tests {
     }
 
     /// The notes added are of the chords given, and every note written sounds
-    /// on, in its own time.
+    /// on, in its own time but for a chord rolled just before it.
     #[test]
     fn plays_in_the_chords_and_the_time_of_the_notes() {
         let key = Key::new(0, Mode::Major);
@@ -539,7 +539,12 @@ mod tests {
                 let end = |note: &TrackNote| note.start.0 + note.length.0;
                 for event in others {
                     let Event::Note(note) = event else { panic!() };
-                    assert!(note.start >= written.start && end(note) <= end(written));
+                    let early = match sign {
+                        Ornament::RolledChord(_) => 66_000,
+                        _ => 0,
+                    };
+                    assert!(note.start.0 >= written.start.0 - early);
+                    assert!(end(note) <= end(written));
                     if !is_quick(sign) && note.pitch != written.pitch {
                         assert!([0, 4, 7].contains(&(key_of(note.pitch) % 12)), "{sign:?}");
                     }
