@@ -97,6 +97,16 @@ pub(super) fn closes(line: &[(usize, &TrackNote)], ends: &[f64], i: usize) -> f6
     if own > next { next * (1.0 - own) } else { next }
 }
 
+/// The same where the next note is a step away, else 0.
+pub(super) fn closes_by_step(line: &[(usize, &TrackNote)], ends: &[f64], i: usize) -> f64 {
+    let key = |i: usize| line.get(i).map(|(_, note)| key_of(note.pitch));
+    let step = key(i).zip(key(i + 1)).map(|(key, next)| next.abs_diff(key));
+    match step {
+        Some(1 | 2) => closes(line, ends, i),
+        _ => 0.0,
+    }
+}
+
 /// Where `line` plays again what it played before: the same keys in the same
 /// rhythm, [`SAME`] notes or more.
 pub(super) fn repeats(line: &Line) -> Vec<Again> {

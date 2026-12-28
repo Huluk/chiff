@@ -8,8 +8,10 @@
 use crate::instrument::InstrumentKind;
 use crate::plan::accent;
 use crate::plan::harmony::{CHORD_SPREAD, articulation, level_under_lead, polyphonic};
-use crate::plan::rules::{as_timed, key_of};
+use crate::plan::rules::{as_timed, key_of, sound_seed};
+use crate::plan::runs;
 use crate::plan::track::{Event, Lead, Pitch, Style, Track, TrackNote};
+use crate::random::hash;
 use crate::signal::amplitude_db;
 use crate::sound::{Join, Onset};
 use crate::time::Micros;
@@ -56,6 +58,16 @@ pub enum Ornament {
     LeanAbove,
     /// As from above, from the one below.
     LeanBelow,
+    /// The note, then a run into the next one of its hand: the time up to that is
+    /// divided into so many `parts`, and the last of them are the run's `notes`, all
+    /// as long. It goes mostly by step, in the scale, over the notes that sound with it;
+    /// which way, the track's seed decides.
+    Run {
+        /// How many notes the run has, from 1.
+        notes: u8,
+        /// Into how many parts the time is divided, more than `notes`.
+        parts: u8,
+    },
     /// With the note, a softer one so many semitones below it. Several at once
     /// play on an instrument that can, else the note is left as it is.
     SecondVoice(u8),
@@ -73,6 +85,11 @@ pub enum Ornament {
 const GRACE: Micros = Micros(45_000);
 const SHAKE: Micros = Micros(70_000);
 const SUNG: Micros = Micros(90_000);
+
+/// How long one of a trill, a mordent or a turn is on the organ where the note is long
+/// enough: its pipes take up to 110 ms to speak in full, and Quantz (IX, 2) asks for a slower trill
+/// where a room resounds.
+const SPOKEN: Micros = Micros(125_000);
 
 /// How long each is on the harp where the note is long enough: the finger
 /// that plucked one comes back to stop it, which takes time.
@@ -138,11 +155,12 @@ const ADDED_DB: f64 = -3.0;
 /// heard more in the track, so they fit any mode. Pass a part in another key
 /// as a track of its own.
 ///
-/// Left as it is: an event that is not a note, a place there is none at, a
-/// note too short (under 135 ms for a cut, a strike and a roll, 210 ms for a
-/// trill and a mordent, 350 ms for a turn, 400 ms for a shake; `doc/arranging.md`
-/// has the others; longer on a voice and in a slow harmony) or with a start before 0, and a track of another style than a
-/// melody or a harmony. Of two ornaments on one event, the first is played.
+/// Left as it is: an event that is not a note, a place there is none at, a run with no
+/// next note to lead to, a note too short (under 135 ms for a cut, a strike and a roll,
+/// 210 ms for a trill and a mordent, 350 ms for a turn, 400 ms for a shake;
+/// `doc/arranging.md` has the others; longer on a voice and in a slow harmony) or with a
+/// start before 0, and a track of another style than a melody or a harmony. Of two
+/// ornaments on one event, the first is played.
 pub fn play_ornaments(
     track: Track,
     ornaments: &[(usize, Ornament)],
@@ -191,8 +209,18 @@ pub fn play_ornaments(
             }
             continue;
         }
-        let Some(parts) = parts(ornament, note.length, dotted, speed) else {
-            continue;
+        let run = match ornament {
+            Ornament::Run { notes, parts } => {
+                run(&track, note, (notes, parts), speed, Some(&neighbours))
+            }
+            _ => None,
+        };
+        let (parts, keys) = match run {
+            Some((parts, keys)) => (parts, keys),
+            None => match parts(ornament, note.length, dotted, speed) {
+                Some(parts) => (parts, Vec::new()),
+                None => continue,
+            },
         };
         // A longer one the planner tongues by itself.
         let tongued = tongued && articulation.is_some_and(|a| parts[0].length < a.slur_limit);
@@ -210,6 +238,7 @@ pub fn play_ornaments(
         for (i, part) in parts.iter().enumerate() {
             let mut next = TrackNote {
                 pitch: match part.step {
+                    _ if i > 0 && !keys.is_empty() => moved(note.pitch, keys[i - 1]),
                     Step::Below => pitches[0],
                     Step::Note => pitches[1],
                     Step::Above => pitches[2],
@@ -223,7 +252,7 @@ pub fn play_ornaments(
                 next.gain_db += part.db;
             }
             next.goes_on = i + 1 < parts.len();
-            next.stands_for = (!irish && !next.goes_on).then_some(note.length);
+            next.stands_for = (!irish && !next.goes_on && keys.is_empty()).then_some(note.length);
             if i == 0 && tongued {
                 next.join = tongue;
             } else if i > 0 {
@@ -366,6 +395,8 @@ pub(crate) fn fits_ornament(track: &Track, at: usize, ornament: Ornament) -> boo
     };
     let fits = if ornament.is_chord() {
         chord(track, ornament, note, speed).is_some()
+    } else if let Ornament::Run { notes, parts } = ornament {
+        run(track, note, (notes, parts), speed, None).is_some()
     } else {
         // Dotted or not, a note fits the same.
         parts(ornament, note.length, false, speed).is_some()
@@ -417,10 +448,15 @@ impl Speed {
             InstrumentKind::Voice => SUNG.0,
             _ => 0,
         };
+        let most = match track.instrument.kind() {
+            InstrumentKind::Harp => PLUCKED.0,
+            InstrumentKind::Organ => SPOKEN.0,
+            _ => 0,
+        };
         Some(Speed {
             grace: GRACE.0.max(least).max(sung),
             shake: SHAKE.0.max(least).max(sung),
-            most: if plucked { PLUCKED.0 } else { 0 },
+            most,
             spread: spread.unwrap_or(CHORD_SPREAD.0),
             added: if plucked { 0.0 } else { ADDED_DB },
             plucked,
@@ -496,10 +532,52 @@ fn hold(mut parts: Vec<Part>, length: Micros, db: f64) -> Option<Vec<Part>> {
     leaves_a_third(before, length).then_some(parts)
 }
 
+/// The notes of a run of so many of so many parts from `note`, and the keys of those
+/// after the first, none without `neighbours`; none at all where there is nothing to
+/// lead to or its notes are too short.
+fn run(
+    track: &Track,
+    note: &TrackNote,
+    (notes, parts): (u8, u8),
+    speed: Speed,
+    neighbours: Option<&Neighbours>,
+) -> Option<(Vec<Part>, Vec<u8>)> {
+    let next = runs::next(track, note)?;
+    let lasts = next.start.0 - note.start.0;
+    let each = lasts / i64::from(parts.max(1));
+    if notes == 0 || notes >= parts || each < speed.shake {
+        return None;
+    }
+    let count = usize::from(notes);
+    let held = lasts - count as i64 * each;
+    let part = |length, db| Part {
+        step: Step::Note,
+        length: Micros(length),
+        db,
+    };
+    let mut played = vec![part(held, 0.0)];
+    played.resize(count + 1, part(each, EVEN_DB));
+    let Some(neighbours) = neighbours else {
+        return Some((played, Vec::new()));
+    };
+    let from = note.start.0.saturating_add(held);
+    let seed = hash(sound_seed(track.seed, note.start, &[note.pitch]));
+    let scale = neighbours.scale(note.pitch);
+    let scale = |key: u8| belongs(key, &scale);
+    let keys = runs::lead(track, note, next, (from, each, count), scale, seed)?;
+    Some((played, keys))
+}
+
+/// How many notes the shortest closing trill lasts.
+const CLOSED: i64 = 6;
+
 /// The notes of a closing trill on a note `length` long.
 fn closed_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
     let least = if length < PULSE { SHAKE } else { EVEN };
-    let each = least.0.max(speed.shake);
+    let each = least
+        .0
+        .max(speed.shake)
+        .max(speed.most.min(length.0 / CLOSED));
     // After the first note one of the note itself, the turns and the last two.
     let turns = ((length.0 - length.0 / PREPARED) / each - 3) / 2;
     let turns = turns.max(1);
@@ -593,13 +671,21 @@ fn parts(ornament: Ornament, length: Micros, dotted: bool, speed: Speed) -> Opti
     let long = |times: i64, unit: i64| lasts >= unit.saturating_mul(times);
     // As long as leaves the note its share, between the least and the most.
     let share = |least: i64, times: i64| least.max(speed.most.min(lasts / times));
+    // An organist's cut stays short.
+    let short = |times| {
+        if speed.plucked {
+            share(speed.grace, times)
+        } else {
+            speed.grace
+        }
+    };
     let (grace, shake) = match ornament {
-        Ornament::Roll if long(9, speed.grace) => (share(speed.grace, 9), speed.shake),
-        Ornament::Roll if long(6, speed.grace) => (share(speed.grace, 6), speed.shake),
+        Ornament::Roll if long(9, speed.grace) => (short(9), speed.shake),
+        Ornament::Roll if long(6, speed.grace) => (short(6), speed.shake),
         Ornament::Trill | Ornament::Turn if long(5, speed.shake) => {
             (speed.grace, share(speed.shake, 5))
         }
-        _ => (share(speed.grace, 3), share(speed.shake, 3)),
+        _ => (short(3), share(speed.shake, 3)),
     };
     let part = |step, length, soft| Part {
         step,
@@ -717,6 +803,25 @@ impl Neighbours {
                 moved(pitch, if near { key + 1 } else { key + 2 })
             }
         }
+    }
+
+    /// The scale they are of: as heard, by the notes above and below from `pitch` on,
+    /// an octave up.
+    fn scale(&self, pitch: Pitch) -> [bool; 12] {
+        if let Neighbours::Scale(scale) = self {
+            return *scale;
+        }
+        let mut scale = [false; 12];
+        let mut pitch = pitch;
+        for _ in 0..12 {
+            let class = usize::from(key_of(pitch) % 12);
+            if scale[class] {
+                break;
+            }
+            scale[class] = true;
+            pitch = self.above(pitch);
+        }
+        scale
     }
 
     /// The note below: the next of the scale, or as heard, a semitone where
@@ -936,6 +1041,88 @@ mod tests {
             let leaned = [(key, 450, 0.0), (64, 450, -5.0)];
             assert_eq!(on(harp(), ornament, 900), leaned);
             assert_eq!(on(harp(), ornament, 85).len(), 1);
+        }
+    }
+
+    /// The note held, then even notes of the scale that arrive beside the next note, over
+    /// a rest too; another seed takes other ways.
+    #[test]
+    fn runs_into_the_next_note() {
+        let c_major = [0, 2, 4, 5, 7, 9, 11];
+        let scale = std::array::from_fn(|class| c_major.contains(&class));
+        let run = |notes, parts| Ornament::Run { notes, parts };
+        let on = |tune: &[(u8, i64)], sign, seed| {
+            let track = melody(piano(), 500_000, tune).seed(seed);
+            notes(&play_in(track, &[(0, sign)], Some(scale)))
+        };
+        let mut ways = std::collections::BTreeSet::new();
+        for (next, rest) in [(60, 0), (62, 0), (65, 0), (72, 0), (55, 1)] {
+            for seed in 0..20 {
+                let tune = [(60, 4 - rest), (0, rest), (next, 4)];
+                let tune = tune.into_iter().filter(|note| note.1 > 0);
+                let played = on(&tune.collect::<Vec<_>>(), run(4, 8), seed);
+                let times: Vec<_> = played.iter().map(|n| (n.1, n.2)).collect();
+                let run = [(1000, 250), (1250, 250), (1500, 250), (1750, 250)];
+                assert_eq!(times[0], (0, 1000));
+                assert_eq!(times[1..5], run);
+                assert_eq!((played.len(), played[5].0), (6, next));
+                let keys: Vec<u8> = played.iter().map(|n| n.0).collect();
+                assert!(keys.iter().all(|key| scale[usize::from(key % 12)]));
+                assert!(keys[4].abs_diff(next) <= 5, "{keys:?}");
+                ways.insert(keys);
+            }
+        }
+        assert!(ways.len() > 10, "{}", ways.len());
+        // Nothing to lead to, no time for it, or no run.
+        let written = [(60, 0, 2000)];
+        assert_eq!(on(&[(60, 4)], run(4, 8), 0), written);
+        for sign in [run(4, 30), run(4, 4), run(0, 4), run(1, 0), run(255, 255)] {
+            assert_eq!(on(&[(60, 4), (62, 4)], sign, 0)[0], written[0]);
+        }
+    }
+
+    /// Slower on the organ, whose pipes take time to speak, where there is room.
+    #[test]
+    fn lets_an_organ_speak() {
+        let organ = || Instrument::Organ(crate::Organ::default());
+        let first = |instrument, length, ornament| {
+            let track = melody(instrument, 1_000, &[(72, length), (74, length)]);
+            let played = notes(&play_in(track, &[(0, ornament)], None));
+            played.iter().map(|n| n.2).min().unwrap()
+        };
+        for ornament in [Ornament::Mordent, Ornament::Turn, Ornament::Trill] {
+            assert_eq!(first(piano(), 900, ornament), 70);
+            assert_eq!(first(organ(), 900, ornament), 125);
+            assert_eq!(
+                first(organ(), 350, ornament),
+                if ornament == Ornament::Mordent {
+                    116
+                } else {
+                    70
+                }
+            );
+        }
+        assert_eq!(first(organ(), 900, Ornament::ClosedTrill), 125);
+        assert_eq!(first(organ(), 900, Ornament::Cut), 45);
+    }
+
+    /// Over the notes that sound with it, and with the leading note where that does.
+    #[test]
+    fn runs_with_the_notes_that_sound() {
+        let a_minor = [0, 2, 4, 5, 7, 9, 11];
+        let scale = std::array::from_fn(|class| a_minor.contains(&class));
+        for seed in 0..50 {
+            let mut track = melody(piano(), 500_000, &[(71, 4), (69, 4)]).seed(seed);
+            track.style = Style::Harmony(Lead::Highest);
+            for key in [52, 68] {
+                let low = TrackNote::new(Pitch::Key(key), Micros(0), Micros(2_000_000));
+                track.events.push(Event::Note(low.hand(crate::Hand::Lower)));
+            }
+            let sign = Ornament::Run { notes: 6, parts: 8 };
+            let played = notes(&play_in(track, &[(0, sign)], Some(scale)));
+            let run = played.iter().filter(|n| n.1 > 0 && n.1 < 2000);
+            assert!(run.clone().count() == 6);
+            assert!(run.clone().all(|n| n.0 > 68 && n.0 % 12 != 7), "{played:?}");
         }
     }
 

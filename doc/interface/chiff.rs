@@ -692,6 +692,7 @@ pub enum Ornament {
     StrikeUp,
     LeanAbove,
     LeanBelow,
+    Run { notes: u8, parts: u8 },
     SecondVoice(u8),
     RolledChord([u8; 3]),
     FallingChord([u8; 3]),

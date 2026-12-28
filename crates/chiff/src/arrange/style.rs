@@ -117,6 +117,15 @@ pub enum OrnamentStyle {
     /// on only where their chords are heard: over a left hand, or with a harmony
     /// given.
     Galant,
+    /// As an organist plays a hymn that is sung: the tune is plain, and short runs lead
+    /// from the last note of a line into the next, where that note is long enough.
+    /// After J. Adlung (1758), J. S. Petri (1782) and J. H. Knecht (1795).
+    Hymn,
+    /// As an organist plays a hymn tune alone, on a stop of its own over softer voices:
+    /// its long notes break into runs, with mordents, notes leaned on and trills that
+    /// close the lines. At an amount of 1 there are as many as in chorale preludes of
+    /// Buxtehude and Bach. For a slow tune.
+    Coloured,
     /// Shakes where a phrase closes, second voices, chords at its start and
     /// end, now and then a note struck up to or leaned on, after the advice of
     /// the harpist Andrew Lawrence-King. An amount of 0.33 is recommended.
@@ -125,13 +134,12 @@ pub enum OrnamentStyle {
 
 impl OrnamentStyle {
     /// The style that suits `instrument`: a harpist's on both harps, galant on the
-    /// flute, the clarinet and the organ, else classical.
+    /// flute and the clarinet, a hymn's on the organ, else classical.
     pub fn usual(instrument: &Instrument) -> OrnamentStyle {
         match instrument.kind() {
             InstrumentKind::Harp => OrnamentStyle::Harp,
-            InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => {
-                OrnamentStyle::Galant
-            }
+            InstrumentKind::Flute | InstrumentKind::Clarinet => OrnamentStyle::Galant,
+            InstrumentKind::Organ => OrnamentStyle::Hymn,
             _ => OrnamentStyle::Classical,
         }
     }

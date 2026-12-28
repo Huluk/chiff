@@ -30,9 +30,18 @@ What someone calling chiff meets differently, one section per version of
 - **Ornaments that close a phrase**: `OrnamentStyle::Galant` (`"galant"`) chooses over the
   whole tune, after Quantz's flute book of 1752: closing trills, long notes leaned on,
   now and then a half trill, a mordent or a turn. **It is now the usual style of the
-  flute, the clarinet and the organ**; ask for `Classical` to have the trills and
+  flute and the clarinet**; ask for `Classical` to have the trills and
   mordents of before. `Ornament::ClosedTrill` (`"closed_trill"`) is a trill to the end of
   the note with the two notes that lead into the next.
+- **An organist's ornaments**: `OrnamentStyle::Hymn` (`"hymn"`) leaves the tune plain and
+  leads from line to line with short runs, as organ books of the 18th century ask for.
+  **It is now the usual style of the organ**; ask for `Classical` to have the trills and
+  mordents of before. `OrnamentStyle::Coloured` (`"coloured"`) is for a tune alone on a
+  stop of its own, as rich as chorale preludes of Buxtehude and Bach.
+- **Slower trills, mordents and turns on the organ**: up to 125 ms a note instead of 70 or
+  94, so that its pipes speak in full.
+- **Runs**: `Ornament::Run { notes, parts }` (`{"run": {"notes": 3, "parts": 8}}`) leads
+  from a note into the next by the scale.
 
 - **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
   minor or Dorian, and goes by the key signature where `Tune::signature` gives one.

@@ -200,6 +200,8 @@ pub enum OrnamentStyle {
     Classical,
     Folk,
     Galant,
+    Hymn,
+    Coloured,
     Harp,
 }
 impl OrnamentStyle {

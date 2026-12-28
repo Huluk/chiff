@@ -10,9 +10,9 @@
 //! cheapest way through the whole tune is played. The costs are by judgement.
 
 use crate::arrange::bars::Bars;
-use crate::arrange::form::{Again, closes, endings, repeats};
+use crate::arrange::form::{Again, closes_by_step, endings, repeats};
 use crate::arrange::harmony::Harmony;
-use crate::arrange::ornaments::{BAR, BEAT, Line, Ornamented, Place, place};
+use crate::arrange::ornaments::{BAR, BEAT, Line, Ornamented, Place, places};
 use crate::arrange::path::cheapest;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
@@ -158,16 +158,7 @@ pub(super) fn along<'a>(
     harmony: &Harmony,
     chords: bool,
 ) -> Vec<(usize, Ornamented<'a>)> {
-    let places = melody.iter().enumerate().map(|(i, (_, note))| {
-        let before = i.checked_sub(1).map(|i| melody[i].1);
-        place(bars, before, note, melody.get(i + 1).map(|next| next.1))
-    });
-    let places: Vec<Option<Place>> = places.collect();
-    let weights = melody.iter().zip(&places).map(|((_, note), place)| {
-        let on_bar = place.as_ref().is_some_and(|place| place.beat == BAR);
-        note.weight.unwrap_or(if on_bar { 1.0 } else { 0.3 })
-    });
-    let weights: Vec<f64> = weights.collect();
+    let (places, weights) = places(melody, bars);
     let tune = Tune {
         track,
         harmony,
@@ -237,14 +228,7 @@ impl Tune<'_, '_> {
         let last = i + 1 == self.notes.len();
         let on_beat = matches!(place.beat, BAR | BEAT);
         // Closing into the note a step away.
-        let closing = |i: usize| {
-            let key = |i: usize| self.notes.get(i).map(|(_, note)| key_of(note.pitch));
-            let step = key(i).zip(key(i + 1)).map(|(key, next)| next.abs_diff(key));
-            match step {
-                Some(1 | 2) => closes(self.notes, &self.ends, i),
-                _ => 0.0,
-            }
-        };
+        let closing = |i| closes_by_step(self.notes, &self.ends, i);
         // Of two such notes the one nearer to the end.
         let closes = closing(i) * (1.0 - closing(i + 1));
         let closes = if closes >= ENDS { closes } else { 0.0 };
