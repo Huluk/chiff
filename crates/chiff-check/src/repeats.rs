@@ -280,12 +280,13 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         // Fades to nothing 50 ms before: 60, a guitar 66.
         (Is::PlainTone, _) | (Is::Harpsichord | Is::Piano, Way::Track(_, Fade)) => stops(65.0),
         (Is::Guitar, Way::Track(Kind::Melody | Kind::Led | Kind::Blocks, Fade)) => stops(72.0),
-        // Known holes, held to what they are: the release is cut off where the
-        // new stroke starts, before that speaks. Once mended, `rings`. The piano 2,
-        // with its pedal down 10; the guitar 12.5, its strums 9.5.
-        (Is::Piano, Way::Track(_, Release)) => stops(4.0),
-        (Is::Piano, Way::Pedal) => stops(12.0),
-        (Is::Guitar, _) => stops(15.0),
+        // A strum fades out where the next one starts, before that speaks: 9.5, a
+        // known hole held to what it is.
+        (Is::Guitar, Way::Track(Kind::Strums, _)) => stops(12.0),
+        // 6.8, and the guitar's high strings, damped soonest, 15.1. Before their
+        // repeats were mended up to 57 and 69.
+        (Is::Piano, _) => rings(RINGS),
+        (Is::Guitar, _) => rings(18.0),
         // The tongue stops the breath: 10, in a run 23.
         (Is::Flute | Is::Clarinet, Way::Track(..)) => stops(13.0),
         (Is::Flute | Is::Clarinet, _) => stops(26.0),

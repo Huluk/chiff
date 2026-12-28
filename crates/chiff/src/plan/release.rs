@@ -24,6 +24,11 @@ const SPEAKS: Micros = Micros(17_000);
 /// still ring on to it: as long as other instruments stop before a repeat.
 const REPLUCKED: Micros = Micros(50_000);
 
+/// How long a piano's string goes on under the next stroke of its key, fading out:
+/// the hammer takes it over. Without it the keys above D♯6, which have no damper,
+/// piled up in quick repeats, up to 7 dB at F♯6.
+const TAKEN_OVER: Micros = Micros(80_000);
+
 fn kind(note: &Placed) -> Option<InstrumentKind> {
     match note.clip.sound() {
         Sound::Note(played) => Some(played.instrument.kind()),
@@ -42,11 +47,14 @@ fn plucked(note: &Placed) -> bool {
 }
 
 /// Whether the release of `note` goes on under a new stroke on its key: a
-/// harpsichord's. Its strings are damped already and fall quickly, and the pluck
-/// speaks some 12 ms after its start: a release faded out up to there left a few ms
-/// of silence, heard as an error in playback.
+/// harpsichord's, a piano's and a guitar's. Its strings are damped already and
+/// fall quickly, and a stroke speaks some ms after its start, a harpsichord's
+/// 12: a release faded out up to there left a few ms of silence, heard as an
+/// error in playback. Not a strum's, whose chords fade into each other.
 fn goes_on_under(note: &Placed) -> bool {
-    kind(note) == Some(InstrumentKind::Harpsichord)
+    use InstrumentKind::{Guitar, Harpsichord, Piano};
+    let strum = matches!(note.clip.sound(), Sound::Chord(_));
+    matches!(kind(note), Some(Harpsichord | Piano | Guitar)) && !strum
 }
 
 /// `note` of a harp let go later than written: where the next strings speak,
@@ -83,7 +91,15 @@ pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<
         } else {
             (note, again.into_iter().chain(end).min())
         };
-        match (release(&note, until.unwrap_or(u64::MAX), rate), again) {
+        let mut fade = RESTRUCK_FADE;
+        let mut until = until.unwrap_or(u64::MAX);
+        if let (Some(InstrumentKind::Piano), Some(again)) = (kind(&note), again) {
+            let taken = again.saturating_add(sample_at(TAKEN_OVER, rate));
+            if taken < until {
+                (until, fade) = (taken, TAKEN_OVER);
+            }
+        }
+        match (release(&note, until, fade, rate), again) {
             (Some((held, release)), _) => out.extend([held, release]),
             (None, Some(again)) => out.push(stopped(note, again, rate)),
             (None, None) => out.push(note),
@@ -129,14 +145,14 @@ pub(crate) fn struck_again(placed: &[Placed]) -> Vec<Option<u64>> {
 }
 
 /// `note` held unfaded to where it is let go and its release from there,
-/// ending at sample `until` at the latest; none where it keeps its fade.
-fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
+/// ending at sample `until` at the latest, over `fade` where that cuts it; none where it keeps its fade.
+fn release(note: &Placed, until: u64, fade: Micros, rate: u32) -> Option<(Placed, Placed)> {
     let let_go = note.let_go?;
     let kind = kind(note)?;
     let p = &note.placement;
     let held = let_go.held;
     let at = p.at.checked_add(held as u64)?;
-    let fade = sample_at(RESTRUCK_FADE, rate);
+    let fade = sample_at(fade, rate);
     if held == 0 || until < at.saturating_add(fade) {
         return None;
     }
@@ -164,7 +180,11 @@ fn release(note: &Placed, until: u64, rate: u32) -> Option<(Placed, Placed)> {
         at,
         skip: Skip::At(0),
         count: clip.samples().min(room),
-        fade_out: if restruck { fade as usize } else { 0 },
+        fade_out: if restruck {
+            (fade as usize).min(room)
+        } else {
+            0
+        },
         release: true,
         ..p.clone()
     };
