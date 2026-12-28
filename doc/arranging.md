@@ -296,10 +296,11 @@ differently.
   second time. 0.33 is a good amount. Pass the whole song as one track, and the
   harmony, `Some(&harmony)`, where you know it, as a phrase alone hardly tells its key.
   `Classical` and `Folk` do not read it.
-- `OrnamentStyle::Harpsichord`, the usual one of the harpsichord: trills close the
-  phrases, a step down gets a half trill, a step or a leap up a mordent, and there are
-  turns and long notes leaned on, as in the keyboard books of Couperin and C. P. E. Bach. A
-  left hand with a line of its own gets mordents. 0.5 is a good amount, a note in eight.
+- `OrnamentStyle::Harpsichord`, the usual one of the harpsichord: trills where the
+  tune comes down, mordents and notes leaned on where it goes up, as often as composers
+  wrote them. At 0.5 there are as many as in pieces of Rameau and Bach, at 1 as many as in
+  Couperin's, who wrote the most; a slow tune has more than a quick one. A left hand with a
+  line of its own gets some too. 0.5 is a good amount, about a note in seven.
   Pass the whole song as one track. If chords sound with it in another track, pass them as
   `Some(&harmony)`, as for `Galant`.
 

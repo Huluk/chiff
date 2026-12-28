@@ -32,10 +32,8 @@ const PULSE: f64 = 750_000.0;
 /// small graces, which are gay.
 const MOOD: f64 = 0.4;
 
-/// How much the note after must sound like an ending for a closing trill, and
-/// what it costs to leave that out where it is one.
-pub(super) const ENDS: f64 = 0.4;
-const CLOSING: f64 = 2.2;
+/// How much the note after must sound like an ending for a closing trill.
+const ENDS: f64 = 0.4;
 
 /// What each costs more the first time of a tune that comes again, and as it
 /// comes for the second time, the third and the fourth: a little, more, and
@@ -46,18 +44,12 @@ const AGAIN: [f64; 3] = [-0.35, -0.6, 0.8];
 /// What it costs to play the one of the time before.
 const AS_BEFORE: f64 = 1.0;
 
-/// How long an ornament is remembered, to 1/e, in µs, and what one costs more
-/// just after another of its kind, a closing trill less.
+/// How long an ornament is remembered, to 1/e, in µs.
 const REMEMBERED: f64 = 8_000_000.0;
-const WEARS: f64 = 0.9;
-const CLOSED: f64 = 0.6;
-
-/// What one costs right after another.
-const IN_A_ROW: f64 = 2.5;
 
 /// How far the seed moves a cost: this many times a draw from an extreme value
-/// distribution, down by at most the second.
-const CHANCE: (f64, f64) = (0.45, 1.1);
+/// distribution.
+pub(super) const CHANCE: f64 = 0.45;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -77,12 +69,23 @@ const KINDS: [Kind; 5] = [
     Kind::Turn,
 ];
 
+/// What a kind costs on a note and how it is played; none where it has no place.
+type Found<'a> = dyn Fn(Kind, &Heard) -> Option<(f64, Ornament)> + 'a;
+
 /// What a player likes to play where.
-pub(super) struct Taste {
+pub(super) struct Taste<'a> {
     /// What an ornament costs at an amount: at 0 more than any place is worth.
     pub(super) prices: [(f64, f64); 5],
-    /// What a kind costs on a note and how it is played; none where it has no place.
-    pub(super) found: fn(Kind, &Heard) -> Option<(f64, Ornament)>,
+    pub(super) found: &'a Found<'a>,
+    /// What it costs to leave out a closing trill where one is wanted.
+    pub(super) closing: f64,
+    /// What one costs more just after another of its kind, and a closing trill.
+    pub(super) wears: f64,
+    pub(super) closed: f64,
+    /// What one costs right after another.
+    pub(super) in_a_row: f64,
+    /// By how much a draw makes one cheaper at most ([`CHANCE`]).
+    pub(super) luck: f64,
 }
 
 /// A note as it is heard in its tune.
@@ -101,11 +104,10 @@ pub(super) struct Heard<'a> {
     pub(super) slow: bool,
     /// Whether the note before is at most two thirds as long.
     pub(super) after_short: bool,
-    /// Whether it may be put off by one leaned on: over a chord heard that it is of,
-    /// and not where the tune comes home.
-    pub(super) may_wait: bool,
-    /// How much it sounds like the last of a phrase.
-    pub(super) ends: f64,
+    /// Whether it is of a chord heard with it: bare, one leaned on is a wrong note.
+    pub(super) of_chord: bool,
+    /// Whether the tune comes home on it.
+    pub(super) home: bool,
     /// How much it leads by step into such a one; 0 where that is little.
     pub(super) closes: f64,
     /// Whether an ornament fits its length.
@@ -113,7 +115,7 @@ pub(super) struct Heard<'a> {
 }
 
 /// The taste of Quantz.
-pub(super) const QUANTZ: Taste = Taste {
+pub(super) const QUANTZ: Taste<'static> = Taste {
     prices: [
         (0.0, 6.0),
         (0.25, 1.1),
@@ -121,7 +123,12 @@ pub(super) const QUANTZ: Taste = Taste {
         (0.75, -0.3),
         (1.0, -1.1),
     ],
-    found: quantz,
+    found: &quantz,
+    closing: 2.2,
+    wears: 0.9,
+    closed: 0.6,
+    in_a_row: 2.5,
+    luck: 1.1,
 };
 
 fn quantz(kind: Kind, note: &Heard) -> Option<(f64, Ornament)> {
@@ -139,7 +146,9 @@ fn quantz(kind: Kind, note: &Heard) -> Option<(f64, Ornament)> {
                 1..=2 => Ornament::LeanBelow,
                 _ => return None,
             };
-            let fits = note.may_wait && note.after_short && note.on_beat;
+            // Nor may it put off the tune's coming home.
+            let may_wait = note.of_chord && !note.home;
+            let fits = may_wait && note.after_short && note.on_beat;
             (fits && note.length >= QUICK).then_some((-0.9 - slow, ornament))
         }
         Kind::HalfTrill => {
@@ -162,7 +171,7 @@ fn quantz(kind: Kind, note: &Heard) -> Option<(f64, Ornament)> {
 }
 
 /// A trill where a phrase closes, whole where the note is long enough.
-pub(super) fn closing_trill(note: &Heard) -> Option<(f64, Ornament)> {
+fn closing_trill(note: &Heard) -> Option<(f64, Ornament)> {
     let closes = note.closes;
     if (note.fits)(Ornament::ClosedTrill) {
         (closes > 0.0).then_some((-1.2 * closes, Ornament::ClosedTrill))
@@ -194,7 +203,7 @@ impl Default for Memory {
 impl Memory {
     /// What `next` costs at `start` after it, beside its own cost, and what is
     /// remembered then.
-    fn then(&self, next: Kind, start: Micros) -> (f64, Memory) {
+    fn then(&self, next: Kind, start: Micros, taste: &Taste) -> (f64, Memory) {
         let mut memory = Memory {
             last: next,
             ..*self
@@ -208,11 +217,14 @@ impl Memory {
         memory.since = start;
         let worn = &mut memory.worn[next as usize];
         // Most phrases may close with a trill.
-        let wears = if next == Kind::Trill { CLOSED } else { WEARS };
+        let wears = match next {
+            Kind::Trill => taste.closed,
+            _ => taste.wears,
+        };
         let row = if self.last == Kind::None {
             0.0
         } else {
-            IN_A_ROW
+            taste.in_a_row
         };
         let cost = row + wears * *worn;
         *worn += 1.0;
@@ -267,7 +279,7 @@ pub(super) fn along<'a>(
         let closing = matches!(kind, Kind::None | Kind::Trill);
         let as_before = !closing && before == Some(kind);
         let cost = own + if as_before { AS_BEFORE } else { 0.0 };
-        let (more, memory) = memory.then(kind, melody[i].1.start);
+        let (more, memory) = memory.then(kind, melody[i].1.start, taste);
         (cost + more, memory)
     });
     let picked = ways.into_iter().zip(&options).zip(melody);
@@ -276,6 +288,31 @@ pub(super) fn along<'a>(
         Some((at, Ornamented { note, ornament }))
     });
     picked.collect()
+}
+
+/// How much the note `i` leads by step into one that sounds like the last of a phrase;
+/// 0 where that is little.
+pub(super) fn closes(notes: &[(usize, &TrackNote)], ends: &[f64], i: usize) -> f64 {
+    // Closing into the note a step away.
+    let closing = |i| closes_by_step(notes, ends, i);
+    // Of two such notes the one nearer to the end.
+    let closes = closing(i) * (1.0 - closing(i + 1));
+    if closes >= ENDS { closes } else { 0.0 }
+}
+
+/// How much each note closes a phrase of `track`, a melody of notes one after another: what a
+/// recipe tells closing notes by.
+#[cfg(feature = "tuning")]
+pub fn closing(track: &Track, bars: &Bars, harmony: &Harmony) -> Vec<f64> {
+    let notes = track.events.iter().enumerate();
+    let line: Line = notes
+        .filter_map(|(at, event)| match event {
+            crate::Event::Note(note) => Some((at, note)),
+            _ => None,
+        })
+        .collect();
+    let ends = endings(&line, &places(&line, bars).1, harmony);
+    (0..line.len()).map(|i| closes(&line, &ends, i)).collect()
 }
 
 fn price(prices: &[(f64, f64); 5], amount: f64) -> f64 {
@@ -314,18 +351,12 @@ impl Tune<'_, '_> {
         let key = key_of(note.pitch);
         let before = i.checked_sub(1).map(|i| self.notes[i].1);
         let from = before.map_or(0, |before| i16::from(key) - i16::from(key_of(before.pitch)));
-        // Closing into the note a step away.
-        let closing = |i| closes_by_step(self.notes, &self.ends, i);
-        // Of two such notes the one nearer to the end.
-        let closes = closing(i) * (1.0 - closing(i + 1));
-        let closes = if closes >= ENDS { closes } else { 0.0 };
+        let closes = closes(self.notes, &self.ends, i);
         let fits = |ornament| fits_ornament(self.track, at, ornament);
         // Long enough for a whole trill, a note that closes wants one.
         let whole = fits(Ornament::ClosedTrill);
         let wants = if whole { closes } else { 0.0 };
         let next = self.notes.get(i + 1).map(|next| next.1);
-        // Bare, one leaned on is a wrong note; nor may it put off the tune's
-        // coming home.
         let home = self.ends[i] >= ENDS && key % 12 == self.harmony.key.tonic % 12;
         let heard = Heard {
             length: note.length,
@@ -337,8 +368,8 @@ impl Tune<'_, '_> {
             last: next.is_none(),
             slow: place.beat_lasts >= PULSE,
             after_short: before.is_some_and(|before| 3 * before.length.0 <= 2 * note.length.0),
-            may_wait: self.chords && !home && self.is_consonant(note),
-            ends: self.ends[i],
+            of_chord: self.chords && self.is_consonant(note),
+            home,
             closes,
             fits: &fits,
         };
@@ -351,11 +382,11 @@ impl Tune<'_, '_> {
         // As if whole paths were drawn by how cheap they are, but nothing gets
         // a place that does not suit it by a rare draw alone.
         let mut random = Random::new(sound_seed(self.track.seed, note.start, &[note.pitch]) as i64);
-        let missed = wants * CLOSING;
+        let missed = wants * taste.closing;
         let mut options = vec![(Kind::None, missed, None)];
         for kind in KINDS {
             let even = random.next_double() * 0.998 + 0.001;
-            let chance = (CHANCE.0 * (-even.ln()).ln()).max(-CHANCE.1);
+            let chance = (CHANCE * (-even.ln()).ln()).max(-taste.luck);
             let Some((cost, ornament)) =
                 (taste.found)(kind, &heard).filter(|&(_, ornament)| fits(ornament))
             else {

@@ -11,6 +11,8 @@ use std::collections::BTreeSet;
 
 use crate::arrange::bars::Bars;
 use crate::arrange::harmony::Harmony;
+use crate::arrange::harpsichord::Written;
+use crate::arrange::harpsichord_tables::WRITTEN;
 use crate::arrange::style::OrnamentStyle;
 use crate::arrange::{galant, harp, harpsichord, organ, track_chords, track_key};
 use crate::improvise::melody::lead_line;
@@ -23,6 +25,18 @@ use crate::{Event, Hand, Micros, Ornament, Pitch, Track, TrackNote};
 const LONGEST_ROLL: Micros = Micros(1_000_000);
 
 pub(super) fn chosen(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+    harmony: Option<&Harmony>,
+) -> Option<Vec<(usize, Ornament)>> {
+    chosen_by(&WRITTEN, track, bars, style, amount, harmony)
+}
+
+/// `chosen`, a harpsichordist's as often as `written` says.
+pub fn chosen_by(
+    written: &Written,
     track: &Track,
     bars: &Bars,
     style: OrnamentStyle,
@@ -68,11 +82,13 @@ pub(super) fn chosen(
                 OrnamentStyle::Coloured => organ::solo(&melody, track, bars, amount, harmony),
                 _ => {
                     let heard = given || track.events.len() > melody.len();
-                    let taste = match style {
-                        OrnamentStyle::Harpsichord => &harpsichord::TASTE,
-                        _ => &galant::QUANTZ,
-                    };
-                    galant::along(&melody, track, bars, amount, (harmony, heard), taste)
+                    let harmony = (harmony, heard);
+                    match style {
+                        OrnamentStyle::Harpsichord => {
+                            harpsichord::along(&melody, track, bars, amount, harmony, written)
+                        }
+                        _ => galant::along(&melody, track, bars, amount, harmony, &galant::QUANTZ),
+                    }
                 }
             }
         }
@@ -211,7 +227,7 @@ const FINE: usize = 3;
 const REST: usize = 0;
 const SAME: usize = 1;
 pub(super) const STEP_UP: usize = 2;
-const STEP_DOWN: usize = 3;
+pub(super) const STEP_DOWN: usize = 3;
 pub(super) const LEAP_UP: usize = 4;
 pub(super) const LEAP_DOWN: usize = 5;
 

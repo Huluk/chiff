@@ -1,121 +1,177 @@
 //! Which ornaments a harpsichordist adds, and where.
 //!
-//! After C. P. E. Bach, *Versuch über die wahre Art das Clavier zu spielen* I (1753),
-//! chapter II, and F. Couperin, *L'art de toucher le clavecin* (1717)
-//! (`doc/dev/arranging.md`): a trill closes a phrase; a half trill goes on a step down, a
-//! mordent on steps and leaps up, never the other way round; a turn on a note of
-//! moderate length; a long note is leaned on, from below with a mordent after it. The way
-//! through the tune is found as for Quantz (`galant.rs`). The costs are by judgement.
+//! How often each comes where is fitted to what F. Couperin, J.-Ph. Rameau and
+//! J. S. Bach wrote (`tuning/harpsichord-ornaments`, `harpsichord_tables.rs`): trills on
+//! notes the tune comes down to, small notes and mordents on those it rises to. How each
+//! is played, and that a phrase closes with a trill, is after C. P. E. Bach, *Versuch
+//! über die wahre Art das Clavier zu spielen* I (1753), chapter II, and Couperin, *L'art
+//! de toucher le clavecin* (`doc/dev/arranging.md`). The way through the tune is found as
+//! for Quantz (`galant.rs`).
 
-use crate::arrange::galant::{ENDS, Heard, Kind, QUICK, Taste, closing_trill};
-use crate::arrange::ornaments::{BAR, BEAT, LEAP_DOWN, LEAP_UP, Place, STEP_UP};
-use crate::{Micros, Ornament};
+use crate::arrange::bars::Bars;
+use crate::arrange::galant::{self, CHANCE, Heard, Kind, QUICK, Taste};
+use crate::arrange::harmony::Harmony;
+use crate::arrange::harpsichord_tables::BASS;
+use crate::arrange::ornaments::{BAR, BEAT, LEAP_UP, Line, Ornamented, Place, STEP_DOWN};
+use crate::{Micros, Ornament, Track};
 
-/// The shortest note with a half trill, which may be on quick ones.
-const HALF: Micros = Micros(240_000);
-
-/// How many beats a note is held at least for a trill within a phrase.
+/// How many beats a note is held at least for a long trill within a phrase.
 const HELD: f64 = 1.9;
 
-/// The most beats of a note with a turn: a longer one is left empty by it.
-const TURNED: f64 = 1.6;
+/// By how much a draw makes an ornament cheaper at most: so much that also what the
+/// scores have on one note in a hundred comes.
+const LUCK: f64 = 2.5;
 
-/// What each costs more in a quick piece: ornaments are for slow and moderate ones.
-const HURRIED: f64 = 0.2;
+/// How often composers wrote which ornament where, as logarithms of the odds against a
+/// plain note, which add up.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Written {
+    /// What an ornament costs at an amount, on top.
+    pub prices: [(f64, f64); 5],
+    /// Trills, of any length.
+    pub trill: Odds,
+    /// Small notes before the note, with a mordent after them or without.
+    pub small_note: Odds,
+    /// Mordents without a small note.
+    pub mordent: Odds,
+    /// On a note after one with an ornament.
+    pub in_a_row: f64,
+    /// After another of its kind, 1/e of it after eight seconds.
+    pub again: f64,
+}
 
-/// How much more a slow piece takes to leaning, and how much less a quick one.
-const TENDER: f64 = 0.3;
+/// The odds of one kind of ornament.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Odds {
+    /// By the way from the note before, a [`way`], as Rameau and Bach have it.
+    pub from: [f64; WAYS],
+    /// What Couperin has more, who wrote the most.
+    pub rich: [f64; WAYS],
+    /// By the way to the next note, a [`way`].
+    pub to: [f64; WAYS],
+    /// After a note at most two thirds as long.
+    pub after_short: f64,
+    /// In a slow piece.
+    pub slow: f64,
+    /// Where it leads into the last note of a phrase, as much as it does, 0 to 1.
+    pub closes: f64,
+}
 
-pub(super) const TASTE: Taste = Taste {
-    prices: [
-        (0.0, 6.0),
-        (0.25, 0.7),
-        (0.5, -0.5),
-        (0.75, -1.0),
-        (1.0, -1.7),
-    ],
-    found,
-};
+/// How many [`way`]s there are.
+pub const WAYS: usize = 7;
 
-fn found(kind: Kind, note: &Heard) -> Option<(f64, Ornament)> {
-    let hurried = if note.slow { 0.0 } else { HURRIED };
+/// How a tune goes from one note to another so many semitones above: there is none, the
+/// same, a step up, a step down, a third down, further up, further down.
+pub fn way(semitones: Option<i16>) -> usize {
+    match semitones {
+        None => 0,
+        Some(0) => 1,
+        Some(1..=2) => 2,
+        Some(-2..=-1) => 3,
+        Some(-4..=-3) => 4,
+        Some(3..) => 5,
+        Some(_) => 6,
+    }
+}
+
+impl Odds {
+    /// `rich` is how near to Couperin, 0 to 1.
+    fn cost(&self, note: &Heard, rich: f64) -> f64 {
+        let when = |yes: bool, odds: f64| if yes { odds } else { 0.0 };
+        let from = way((!note.first).then_some(note.from));
+        let odds = self.from[from]
+            + rich * self.rich[from]
+            + self.to[way(note.to)]
+            + when(note.after_short, self.after_short)
+            + when(note.slow, self.slow)
+            + self.closes * note.closes;
+        -CHANCE * odds
+    }
+}
+
+/// Ornaments for `melody` as often as `written` says, over a harmony whose chords are
+/// heard with it or not.
+pub(super) fn along<'a>(
+    melody: &Line<'a>,
+    track: &Track,
+    bars: &Bars,
+    amount: f64,
+    harmony: (&Harmony, bool),
+    written: &Written,
+) -> Vec<(usize, Ornamented<'a>)> {
+    // At a half as Rameau and Bach, at 1 as Couperin.
+    let rich = (2.0 * amount - 1.0).max(0.0);
+    let taste = Taste {
+        prices: written.prices,
+        found: &|kind, note| found(kind, note, written, rich),
+        closing: 0.0,
+        wears: -CHANCE * written.again,
+        closed: -CHANCE * written.again,
+        in_a_row: -CHANCE * written.in_a_row,
+        luck: LUCK,
+    };
+    galant::along(melody, track, bars, amount, harmony, &taste)
+}
+
+fn found(kind: Kind, note: &Heard, written: &Written, rich: f64) -> Option<(f64, Ornament)> {
     let stands_out = note.length >= QUICK && note.on_beat;
     match kind {
         Kind::None => None,
-        Kind::Trill if note.closes > 0.0 => closing_trill(note),
         Kind::Trill => {
-            // The strings die away under a note held within a phrase.
-            let held = stands_out && note.beats >= HELD && note.ends < ENDS && !note.last;
-            // Its last two notes lead up, not down.
-            let ornament = match note.to {
-                Some(1..=2) => Ornament::ClosedTrill,
+            let whole = (note.fits)(Ornament::ClosedTrill);
+            let ornament = if whole {
+                Ornament::ClosedTrill
+            } else {
+                Ornament::Trill
+            };
+            (note.closes > 0.0 && !note.first).then(|| (written.trill.cost(note, rich), ornament))
+        }
+        Kind::HalfTrill => {
+            let ornament = match (note.from, note.to) {
+                // Its last two notes lead up, not down.
+                (_, Some(1..=2)) if note.beats >= HELD => Ornament::ClosedTrill,
+                (-2..=-1, _) if note.beats < HELD => Ornament::ShortShake,
                 _ => Ornament::Trill,
             };
-            (held && note.from <= 0).then_some((0.4 + hurried, ornament))
+            let fits = stands_out && note.closes == 0.0 && !note.first && !note.home && !note.last;
+            fits.then(|| (written.trill.cost(note, rich), ornament))
         }
         Kind::Lean => {
             let ornament = match note.from {
-                -4..=-1 => Ornament::LeanAbove,
+                // Down a third it is the note between.
+                -4..=-1 if !note.home => Ornament::LeanAbove,
                 // From below it is the note before again.
                 1..=2 if (note.fits)(Ornament::PortDeVoix) => Ornament::PortDeVoix,
                 1..=2 => Ornament::LeanBelow,
                 _ => return None,
             };
-            let tender = if note.slow { -TENDER } else { TENDER };
-            let fits = stands_out && note.may_wait && note.after_short;
-            fits.then_some((-0.5 + tender, ornament))
-        }
-        Kind::HalfTrill => {
-            let down = (-2..=-1).contains(&note.from) && !note.last;
-            let long = note.length >= HALF && note.on_beat;
-            (down && long).then_some((hurried, Ornament::ShortShake))
+            let fits = stands_out && note.of_chord;
+            fits.then(|| (written.small_note.cost(note, rich), ornament))
         }
         Kind::Mordent => {
-            let own = match note.from {
-                1..=2 => 0.2,
-                3.. => 0.3,
-                ..=-3 => 0.9,
-                0 if note.first => 0.6,
-                _ => return None,
-            };
-            let after_short = if note.after_short { 0.3 } else { 0.0 };
-            stands_out.then_some((own - after_short + hurried, Ornament::Mordent))
+            let down = (-4..=-1).contains(&note.from);
+            let fits = stands_out && !down;
+            fits.then(|| (written.mordent.cost(note, rich), Ornament::Mordent))
         }
-        Kind::Turn => {
-            let up = match note.from {
-                // On a note played again, where the tune goes on upwards.
-                0 => !note.first && note.to.is_some_and(|to| to > 0),
-                from => (1..=2).contains(&from),
-            };
-            let fits = stands_out && !note.last && up && note.beats <= TURNED;
-            fits.then_some((0.5 + hurried, Ornament::Turn))
-        }
+        // The three wrote one among a thousand notes.
+        Kind::Turn => None,
     }
 }
 
-/// How often a note of a bass that rises to it has a mordent at an amount of 1, and
-/// how much oftener where it leaps down after, as before a close.
-const BASS: f64 = 0.3;
-const BEFORE_A_LEAP: f64 = 2.0;
-
 /// The ornaments that may go on a note of a left hand's line, and how likely each is:
-/// mordents, which Bach says are played there most, though not written.
+/// a mordent where it leaps up, a half trill where it steps down.
 pub(super) fn bass(place: &Place, length: Micros, amount: f64) -> [(Ornament, f64); 3] {
-    let rises = matches!(place.from, STEP_UP | LEAP_UP);
-    let on_beat = matches!(place.beat, BAR | BEAT);
-    let leaps = if place.to == LEAP_DOWN {
-        BEFORE_A_LEAP
-    } else {
-        1.0
-    };
-    let share = if rises && on_beat && length >= QUICK {
-        BASS * leaps * amount
-    } else {
-        0.0
+    let stands_out = matches!(place.beat, BAR | BEAT) && length >= QUICK;
+    let share = |from: usize, share: f64| {
+        if stands_out && place.from == from {
+            share * amount
+        } else {
+            0.0
+        }
     };
     [
-        (Ornament::Mordent, share),
-        (Ornament::Trill, 0.0),
+        (Ornament::Mordent, share(LEAP_UP, BASS.0)),
+        (Ornament::ShortShake, share(STEP_DOWN, BASS.1)),
         (Ornament::Turn, 0.0),
     ]
 }
@@ -192,36 +248,44 @@ mod tests {
         );
     }
 
-    /// Half trills on steps down, mordents and turns never there, and one leans from
-    /// below with a mordent; the tune closes with a whole trill.
+    /// Mordents and small notes from below on notes the tune rises to, trills on those it
+    /// comes down to.
     #[test]
-    fn puts_each_where_bach_does() {
+    fn puts_each_where_the_scores_do() {
         let (track, all) = chosen(true, 1.0);
         let mut found = std::collections::BTreeMap::new();
+        let (mut mordents, mut trills) = ([0, 0], [0, 0]);
         for (at, sign) in all.iter().flatten().filter(|sign| sign.0 < TUNE.len()) {
             let from = at.checked_sub(1).map(|i| key(&track, *at) - key(&track, i));
+            let down = usize::from(from < Some(0));
             match sign {
                 Ornament::ShortShake => assert!(matches!(from, Some(-2..=-1)), "{at}"),
-                Ornament::Mordent => assert!(!matches!(from, Some(-2..=-1)), "{at}"),
-                Ornament::Turn => assert!(matches!(from, Some(0..=2)), "{at}"),
                 Ornament::PortDeVoix => assert!(matches!(from, Some(1..=2)), "{at}"),
+                Ornament::LeanBelow => assert!(matches!(from, Some(1..=2)), "{at}"),
                 Ornament::LeanAbove => assert!(matches!(from, Some(-4..=-1)), "{at}"),
+                Ornament::Mordent => {
+                    assert!(!matches!(from, Some(-4..=-1)), "{at}");
+                    mordents[down] += 1;
+                }
                 Ornament::ClosedTrill | Ornament::Trill => {}
                 _ => panic!("{sign:?}"),
+            }
+            if matches!(
+                sign,
+                Ornament::ShortShake | Ornament::ClosedTrill | Ornament::Trill
+            ) {
+                trills[down] += 1;
             }
             *found.entry(format!("{sign:?}")).or_insert(0) += 1;
         }
         assert!(found.len() >= 6, "{found:?}");
-        let closed = all.iter().filter(|signs| {
-            let last = TUNE.len() - 2;
-            signs.contains(&(last, Ornament::ClosedTrill))
-        });
-        assert!(closed.count() > 180);
+        assert!(mordents[0] > 4 * mordents[1], "{mordents:?}");
+        assert!(trills[1] > 4 * trills[0], "{trills:?}");
     }
 
-    /// The bass gets mordents alone, on notes it rises to.
+    /// The bass gets mordents where it leaps up and half trills where it steps down.
     #[test]
-    fn has_mordents_in_the_bass() {
+    fn ornaments_the_bass() {
         let (track, all) = chosen(true, 1.0);
         let mut lower: Vec<_> = track.events.iter().enumerate().collect();
         lower.retain(|(_, event)| matches!(event, Event::Note(note) if note.hand == Hand::Lower));
@@ -231,9 +295,12 @@ mod tests {
         });
         let mut count = 0;
         for (at, sign) in all.iter().flatten().filter(|sign| sign.0 >= TUNE.len()) {
-            assert_eq!(*sign, Ornament::Mordent);
             let i = lower.iter().position(|(place, _)| place == at).unwrap();
-            assert!(key(&track, *at) > key(&track, lower[i - 1].0));
+            match key(&track, *at) - key(&track, lower[i - 1].0) {
+                3.. => assert_eq!(*sign, Ornament::Mordent),
+                -2..=-1 => assert_eq!(*sign, Ornament::ShortShake),
+                up => panic!("{sign:?} {up}"),
+            }
             count += 1;
         }
         assert!(count > 100, "{count}");
@@ -244,7 +311,11 @@ mod tests {
     fn adds_more_by_amount() {
         let count = |amount| {
             let (_, all) = chosen(false, amount);
-            let leaned = [Ornament::LeanAbove, Ornament::PortDeVoix];
+            let leaned = [
+                Ornament::LeanAbove,
+                Ornament::LeanBelow,
+                Ornament::PortDeVoix,
+            ];
             let mut signs = all.iter().flatten();
             assert!(signs.all(|(_, sign)| !leaned.contains(sign)));
             all.iter().map(Vec::len).sum::<usize>() as f64 / (all.len() * TUNE.len()) as f64
@@ -255,6 +326,7 @@ mod tests {
             counts.windows(2).all(|pair| pair[0] < pair[1]),
             "{counts:?}"
         );
-        assert!((0.12..0.25).contains(&counts[2]), "{counts:?}");
+        assert!((0.05..0.15).contains(&counts[2]), "{counts:?}");
+        assert!((0.15..0.25).contains(&counts[4]), "{counts:?}");
     }
 }

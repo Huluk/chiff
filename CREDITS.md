@@ -232,13 +232,21 @@ see its entry.
   typeset by Pierre Pouillon and Dieter Leber for the Mutopia Project, public domain,
   <https://www.mutopiaproject.org>.
 - A harpsichordist's ornaments (`crates/chiff/src/arrange/harpsichord.rs`,
-  `crates/chiff/src/plan/ornaments.rs`): which ornament goes where and how it is played
-  follow Carl Philipp Emanuel Bach, Versuch über die wahre Art das Clavier zu spielen,
-  part 1, Berlin 1753, in the reprint of the edition of 1759 by Walter Niemann, Leipzig
-  1906, <https://archive.org/details/versuchberdiew00bach>, and François Couperin, L'art
-  de toucher le clavecin, Paris 1717, as quoted by Edward Dannreuther, Musical
-  Ornamentation, part 1, London 1893, <https://archive.org/details/cu31924022391092>, all
-  public domain. Only the rules are used; the numbers are by judgement.
+  `crates/chiff/src/plan/ornaments.rs`): how each is played follows Carl Philipp
+  Emanuel Bach, Versuch über die wahre Art das Clavier zu spielen, part 1, Berlin 1753, in
+  the reprint of the edition of 1759 by Walter Niemann, Leipzig 1906,
+  <https://archive.org/details/versuchberdiew00bach>, public domain, and François
+  Couperin, L'art de toucher le clavecin, Paris 1716, in the edition named below. How often
+  each comes where (`crates/chiff/src/arrange/harpsichord_tables.rs`) is fitted in chiff
+  (`tuning/harpsichord-ornaments`) to the signs in scores typeset for the Mutopia Project,
+  <https://www.mutopiaproject.org>, of which chiff's repository has single voices, without
+  bar lines, slurs and fingerings:
+  - Couperin, L'art de toucher le clavecin, typeset by Nicolas Sceaux
+    (<http://nicolas.sceaux.free.fr>), CC BY 2.5,
+    <https://creativecommons.org/licenses/by/2.5/>;
+  - Jean-Philippe Rameau, Les tendres plaintes, Tambourin and Les sauvages, typeset by
+    Ludovic Sardain, public domain;
+  - Johann Sebastian Bach, French Suite 5, BWV 816, typeset by Joel Mayes, public domain.
 - A harpist's ornaments (`crates/chiff/src/arrange/harp.rs`,
   `crates/chiff/src/plan/ornaments.rs`): which ornament goes where and how it is
   shaped follow the advice of the harpist Andrew Lawrence-King in his articles

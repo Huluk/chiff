@@ -130,10 +130,11 @@ pub enum OrnamentStyle {
     /// end, now and then a note struck up to or leaned on, after the advice of
     /// the harpist Andrew Lawrence-King. An amount of 0.33 is recommended.
     Harp,
-    /// Closing trills, half trills on steps down, mordents on steps and leaps up, turns,
-    /// and long notes leaned on, from below with a mordent, chosen over the whole tune
-    /// after the keyboard books of F. Couperin (1717) and C. P. E. Bach (1753). A left hand
-    /// with a line of its own gets mordents. Notes are leaned on only where their chords
+    /// Trills where the tune comes down and where phrases close, mordents where it goes up,
+    /// and notes leaned on, from below with a mordent, chosen over the whole tune. At an
+    /// amount of 0.5 there are as many as in pieces of J.-Ph. Rameau and J. S. Bach, at 1
+    /// as in those of F. Couperin. A left hand with a line of its own gets mordents where it
+    /// leaps up and trills where it steps down. Notes are leaned on only where their chords
     /// are heard, as in [`OrnamentStyle::Galant`].
     Harpsichord,
 }

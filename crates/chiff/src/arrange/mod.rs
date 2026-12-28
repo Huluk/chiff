@@ -75,6 +75,7 @@ mod guess_key;
 mod hands;
 mod harmonize;
 mod harpsichord;
+mod harpsichord_tables;
 mod left_hand;
 mod lute_style;
 mod metre;
@@ -181,12 +182,12 @@ pub fn right_hand(
 /// has about as many as Irish flute players add, a note in four; in
 /// [`OrnamentStyle::Harp`] 0.33 is recommended, a note in five; in
 /// [`OrnamentStyle::Galant`] a half, a note in ten; in [`OrnamentStyle::Harpsichord`] a
-/// half, a note in eight; in [`OrnamentStyle::Hymn`] at a
+/// half, a note in seven; in [`OrnamentStyle::Hymn`] at a
 /// half three lines in four are led on from; in [`OrnamentStyle::Coloured`] two notes in
 /// three have one at 1. `bars` says
 /// where the beats are; a note outside them gets no ornament, nor does one too
-/// short for it, nor, but in [`OrnamentStyle::Harp`] and [`OrnamentStyle::Coloured`],
-/// one right after another with one.
+/// short for it, nor, but in [`OrnamentStyle::Harp`], [`OrnamentStyle::Coloured`] and now
+/// and then [`OrnamentStyle::Harpsichord`], one right after another with one.
 ///
 /// They go on the melody and, in [`OrnamentStyle::Classical`],
 /// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`], fewer on a
@@ -201,9 +202,9 @@ pub fn right_hand(
 ///
 /// All but [`OrnamentStyle::Classical`] and [`OrnamentStyle::Folk`] hear where phrases end,
 /// so pass a song as one track and not phrase by phrase. [`OrnamentStyle::Harp`],
-/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`] choose over the whole track: they vary their
-/// ornaments from one to the next, and play a tune that comes again richer than the first
-/// time.
+/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`] choose over the whole track, and
+/// play a tune that comes again richer than the first time; the first two vary their
+/// ornaments from one to the next.
 ///
 /// These styles read `harmony`, best that of the [`left_hand()`]. Without one they take the
 /// chords that [`track_chords()`] finds in the key that [`track_key()`] does. The harp

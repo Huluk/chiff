@@ -9,6 +9,7 @@
 //! - [`least_squares`]: a model fitted to measurements;
 //! - [`measure`]: audio in, pitch, harmonics and held notes;
 //! - [`recipe`]: the stages measure, fit, emit, check and report;
+//! - [`score`]: lines of music in LilyPond's notation;
 //! - [`spectrogram`]: spectrograms and comparison sheets as PNG;
 //! - [`verify`]: chiff's sounds checked note by note.
 
@@ -21,6 +22,7 @@ pub mod measure;
 pub mod play;
 pub mod provenance;
 pub mod recipe;
+pub mod score;
 pub mod spectrogram;
 pub mod verify;
 
