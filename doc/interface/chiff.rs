@@ -230,6 +230,7 @@ pub enum Capability {
     Strums,
     Release,
     Emphasis,
+    Live,
 }
 
 #[derive(Default)]
@@ -902,4 +903,52 @@ pub enum Error {
 
 pub enum DataSet {
     Organ,
+}
+
+// live/mod.rs
+
+pub struct Live {
+    // private fields
+}
+impl Live {
+    pub fn new(
+        session: &Session,
+        instrument: &Instrument,
+    ) -> Result<(Live, LivePlayer), Error>;
+    pub fn render_next(&self) -> Result<bool, Error>;
+    pub fn ready(&self) -> bool;
+}
+
+// live/event.rs
+
+pub enum LiveEvent {
+    On(LiveNote),
+    Off(u8),
+    Pedal(bool),
+    Gain(f64),
+    AllOff,
+    Silence,
+}
+
+pub struct LiveNote {
+    pub key: u8,
+    pub gain_db: f64,
+    pub emphasis: f64,
+}
+impl LiveNote {
+    pub fn new(key: u8) -> LiveNote;
+    pub fn gain_db(self, gain_db: f64) -> LiveNote;
+    pub fn emphasis(self, emphasis: f64) -> LiveNote;
+}
+
+// live/player.rs
+
+pub struct LivePlayer {
+    // private fields
+}
+impl LivePlayer {
+    pub fn sample_rate(&self) -> u32;
+    pub fn play(&mut self, event: LiveEvent);
+    pub fn fill(&mut self, out: &mut [f32]);
+    pub fn is_silent(&self) -> bool;
 }

@@ -14,6 +14,7 @@ in rustdoc, its types and functions listed in
 | `crates/chiff` | the models, the API, and with the feature `arrange` what writes notes to play | MIT |
 | `crates/chiff-organ` | measured organ stops, optional | code MIT, data and `tests/planner.txt` CC BY-SA 4.0 ([README](crates/chiff-organ/README.md)) |
 | `crates/chiff-midi` | reads MIDI files into tracks for chiff to play; not published yet | MIT ([README](crates/chiff-midi/README.md)) |
+| `crates/chiff-play` | plays the instruments from a MIDI keyboard, by cpal and midir; outside the workspace, as only it needs a sound device; never published | MIT ([README](crates/chiff-play/README.md)) |
 | `crates/chiff-json` | what the interfaces to other languages share: requests read from JSON, notes written as JSON, error codes; never published | MIT ([README](crates/chiff-json/README.md)) |
 | `crates/chiff-c` | the C interface: `include/chiff.h`, static and dynamic library | MIT ([README](crates/chiff-c/README.md)) |
 | `crates/chiff-wasm` | the JavaScript interface: the Rust API as WebAssembly, by wasm-bindgen; never published | MIT ([README](crates/chiff-wasm/README.md)) |
@@ -90,6 +91,10 @@ feature `tuning`: off by default, unstable and outside semver.
   readable so far (`progress.rs`), the sum (`mixing.rs`), the peak limit
   (`limiter.rs`), the two sides of stereo (`sides.rs`), how loud it is
   (`level.rs`).
+- `live/`: notes of unknown length ([how](doc/dev/live.md)). The interface: `Live`
+  (`mod.rs`), `LivePlayer` (`player.rs`), `LiveEvent` and `LiveNote` (`event.rs`). What does
+  the work: what is rendered, off the audio thread (`sounds.rs`), one note from its key going
+  down to its end (`voice.rs`), the peak limit (`limiter.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones; in `additive/` their pitch, the levels
@@ -167,6 +172,7 @@ These do the work, and export nothing:
 - `file.rs`: ticks as times, by the tempo, what each channel is set to where a
   note starts, and the bars.
 - `part.rs`: one instrument's notes, and the track they make.
+- `live.rs`: the messages of a keyboard, read as they come.
 - `general.rs`: which of General MIDI's instruments chiff has.
 - `error.rs`: why a file is refused.
 

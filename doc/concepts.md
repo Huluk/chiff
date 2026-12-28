@@ -48,8 +48,8 @@ longer than planned.
 
 ### Whole sounds
 
-A sound is rendered whole, before its first sample is played. There is no live
-note-on/note-off mode yet.
+A sound is rendered whole, before its first sample is played. For notes whose length you do
+not know yet, there is [live playing](live.md).
 
 ### Loudness
 

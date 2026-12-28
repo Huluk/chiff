@@ -23,6 +23,8 @@
 //! - Whole tracks: a [`Timeline`] renders [`Track`]s while it plays
 //!   ([`Part::track`]) and mixes them block by block, each tuned by a
 //!   [`Session`].
+//! - Keys as they are played: a [`Live`] instrument renders what its
+//!   [`LivePlayer`] sounds next.
 //! - The [`Organ`] needs the data of the package `chiff-organ`, passed to
 //!   [`Renderer::with_data`].
 //!
@@ -42,6 +44,7 @@ mod error;
 mod fixtures;
 pub mod improvise;
 mod instrument;
+mod live;
 #[allow(dead_code)]
 mod math;
 #[allow(dead_code)]
@@ -64,6 +67,7 @@ pub use instrument::{
     OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
     Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet, revision,
 };
+pub use live::{Live, LiveEvent, LiveNote, LivePlayer};
 pub use plan::{
     Event, Hand, Lead, NoteEnd, Ornament, Pitch, Session, Style, Track, TrackChord, TrackHit,
     TrackNote, Tuning, TuningTable, Variation, play_ornaments, split_hands,

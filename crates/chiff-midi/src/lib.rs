@@ -3,8 +3,8 @@
 //! [`read`] takes the bytes of a standard MIDI file and gives its
 //! [`MidiFile`]: a [`MidiPart`] for each instrument, its notes in µs, and
 //! where the bars start. [`MidiPart::track`] makes one a [`chiff::Track`], to
-//! change or to plan as any other. Like chiff it opens no files, and it plays
-//! nothing live.
+//! change or to plan as any other. A [`LiveInput`] reads what a keyboard sends
+//! while it is played. Like chiff it opens no files and no devices.
 //!
 //! ```
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -35,8 +35,10 @@ mod error;
 mod events;
 mod file;
 mod general;
+mod live;
 mod part;
 
 pub use error::Error;
 pub use file::{Metre, MidiFile, read};
+pub use live::LiveInput;
 pub use part::{MidiNote, MidiPart};

@@ -9,6 +9,7 @@ Nothing here is needed to use chiff; for that start at the
   decisions.
 - [Design](design.md): why it is cut that way, and the rules the code keeps.
 - [The planner](planner.md): how a track becomes sounds and places for them.
+- [Live playing](live.md): notes whose length nobody knows yet.
 - [How arranging works](arranging.md): what made-up hands, chords, ornaments and
   playing are fitted to.
 - [Notes on the instruments](instruments/README.md): where each model is, how it works, how it changed.

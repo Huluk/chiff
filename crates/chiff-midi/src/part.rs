@@ -71,6 +71,39 @@ pub(crate) fn level_db(value: u8, full: u8) -> f64 {
     40.0 * (f64::from(value) / f64::from(full)).log10()
 }
 
+/// What a velocity does on an instrument.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Touch {
+    /// It sounds louder the harder its keys are struck.
+    struck: bool,
+    emphasised: bool,
+}
+
+impl Touch {
+    pub(crate) fn of(instrument: &Instrument) -> Touch {
+        let kind = instrument.kind();
+        Touch {
+            struck: !matches!(kind, InstrumentKind::Organ | InstrumentKind::Harpsichord),
+            emphasised: instrument.supports(Capability::Emphasis),
+        }
+    }
+
+    /// The gain in dB and the emphasis of a note struck at `velocity`.
+    pub(crate) fn play(self, velocity: u8) -> (f64, f64) {
+        let gain_db = if self.struck {
+            level_db(velocity, MEZZO_FORTE)
+        } else {
+            0.0
+        };
+        let emphasis = if self.emphasised {
+            emphasis_for(gain_db)
+        } else {
+            0.0
+        };
+        (gain_db, emphasis)
+    }
+}
+
 impl MidiPart {
     /// The instrument General MIDI names, if chiff has it: the piano, the
     /// harpsichord, the church organ, the harp, the acoustic guitars, the
@@ -98,17 +131,11 @@ impl MidiPart {
     ///   [`chiff::MAX_NOTE`], a minute, ends there, and one of no
     ///   length is held for 1 ms.
     pub fn track(&self, instrument: Instrument) -> Track {
-        let kind = instrument.kind();
-        let struck = !matches!(kind, InstrumentKind::Organ | InstrumentKind::Harpsichord);
-        let emphasised = instrument.supports(Capability::Emphasis);
+        let touch = Touch::of(&instrument);
         let hits = instrument.supports(Capability::Hit);
         let accented = self.percussion == Some(general::BELL);
         let event = |note: &MidiNote| {
-            let velocity_db = if struck {
-                level_db(note.velocity, MEZZO_FORTE)
-            } else {
-                0.0
-            };
+            let (velocity_db, emphasis) = touch.play(note.velocity);
             let gain_db = velocity_db + note.level_db;
             if hits {
                 let hit = TrackHit::new(note.start).gain_db(gain_db);
@@ -126,11 +153,6 @@ impl MidiPart {
                 },
             };
             let played = TrackNote::new(pitch, note.start, note.length.clamp(SHORTEST, MAX_NOTE));
-            let emphasis = if emphasised {
-                emphasis_for(velocity_db)
-            } else {
-                0.0
-            };
             Event::Note(played.gain_db(gain_db).emphasis(emphasis))
         };
         let style = if hits {

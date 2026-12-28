@@ -1,5 +1,7 @@
 [workspace]
 resolver = "3"
+# Needs the system's sound libraries, which nothing else here does.
+exclude = ["crates/chiff-play"]
 members = [
     "crates/chiff",
     "crates/chiff-organ",
