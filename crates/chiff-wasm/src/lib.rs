@@ -194,6 +194,18 @@ pub fn arrange_right_hand(
     JSON::parse(&notes)
 }
 
+/// The notes with which a guitar accompanies the tune of `track`, fingerstyle, as
+/// events to add to it.
+#[wasm_bindgen(js_name = arrangeFingerstyle, unchecked_return_type = "object[]")]
+pub fn arrange_fingerstyle(
+    #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Json")] fingerstyle: &JsValue,
+) -> Result<JsValue, JsValue> {
+    let notes =
+        chiff_json::fingerstyle_json(&text(track)?, &text(fingerstyle)?).map_err(refused)?;
+    JSON::parse(&notes)
+}
+
 /// Chords to accompany `tune` in its key, each with its tick.
 #[wasm_bindgen(js_name = findChords, unchecked_return_type = "[number, object][]")]
 pub fn find_chords(

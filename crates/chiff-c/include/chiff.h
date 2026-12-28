@@ -432,6 +432,15 @@ int chiff_arrange_right_hand(const char *json, const char *right_hand,
                            char **out, ChiffErrorPlace *place);
 
 /*
+ * Writes the notes with which a guitar accompanies its own tune, that of the
+ * track json describes: a bass and broken chords, where one hand can hold them,
+ * in the bars, the key and the chords fingerstyle gives, JSON too. The rest is
+ * as for chiff_arrange_left_hand. Refused on every other instrument.
+ */
+int chiff_arrange_fingerstyle(const char *json, const char *fingerstyle,
+                            char **out, ChiffErrorPlace *place);
+
+/*
  * Puts into out the ornaments the track json describes is played with, those
  * its "ornaments" improvise or give: a JSON array of [event, ornament],
  * NUL-terminated UTF-8, as {"given": ...} takes them, each event counted from 0

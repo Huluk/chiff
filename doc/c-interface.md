@@ -159,6 +159,7 @@ show, change or play them. No session is needed.
 |---|---|
 | `chiff_arrange_left_hand` | the notes of a left hand under the track's melody |
 | `chiff_arrange_right_hand` | the notes that make the melody fuller, for the hand that plays it |
+| `chiff_arrange_fingerstyle` | the notes with which a [guitar](arranging.md#fingerstyle-guitar) accompanies its own tune |
 | `chiff_arrange_ornaments` | the [ornaments](#ornaments-chosen) the track is played with |
 | `chiff_arrange_chords` | [chords for a tune](#chords-for-a-tune) |
 | `chiff_arrange_key` | the [key of a tune](#chords-for-a-tune), guessed |
@@ -183,7 +184,7 @@ if (chiff_arrange_left_hand(track,
 }
 ```
 
-`left_hand` and `right_hand` are written as [in a track](dev/json.md#what-chiff-adds-to-a-track).
+`left_hand`, `right_hand` and `fingerstyle` are written as [in a track](dev/json.md#what-chiff-adds-to-a-track).
 The notes come as `event`s in order of start, then of pitch. A rolled chord's start one
 after another. Without a note or a chord in the bars the array is empty.
 

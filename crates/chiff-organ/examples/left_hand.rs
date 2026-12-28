@@ -8,7 +8,7 @@
 //! melodies are in the public domain: Beethoven's Ode to Joy, Greensleeves
 //! and Brahms's lullaby, written here without any chord.
 
-use chiff::arrange::{Bars, Figure, Harmony, left_hand, track_chords, track_key};
+use chiff::arrange::{Bars, Figure, Harmony, fingerstyle, left_hand, track_chords, track_key};
 use chiff::{
     Event, Guitar, GuitarKind, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ,
     Part, Piano, Pitch, Session, Style, Timeline, Track, TrackNote, improvise,
@@ -135,16 +135,17 @@ fn main() -> Res<()> {
             ("open-chords", Some(Figure::OpenChords)),
             ("rising", Some(Figure::Rising)),
             ("strong-and-weak", Some(Figure::StrongAndWeak)),
-            ("fingerstyle", Some(Figure::Fingerstyle)),
         ]
         .into_iter()
         .flat_map(|version| instruments().map(|on| (on, version)))
         {
-            // A guitar plays this figure alone, the others any but this.
-            let guitar = matches!(instrument, Instrument::Guitar(_));
-            if figure.is_some_and(|figure| guitar != (figure == Figure::Fingerstyle)) {
-                continue;
-            }
+            // A guitar has its own accompaniment in place of the figures.
+            let on_guitar = matches!(instrument, Instrument::Guitar(_));
+            let version = match figure {
+                Some(Figure::Broken) if on_guitar => "fingerstyle",
+                Some(_) if on_guitar => continue,
+                _ => version,
+            };
             let track = Track::new(instrument, Style::Melody, events.clone())
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
@@ -153,7 +154,11 @@ fn main() -> Res<()> {
                 Some(figure) => {
                     let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
                     let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);
-                    left_hand(track, &bars, figure, &harmony)?
+                    if on_guitar {
+                        fingerstyle(track, &bars, &harmony)?
+                    } else {
+                        left_hand(track, &bars, figure, &harmony)?
+                    }
                 }
                 None => track,
             };

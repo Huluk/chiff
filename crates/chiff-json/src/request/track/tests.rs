@@ -1,7 +1,7 @@
 use super::*;
 use chiff::arrange::{
     Bars, Chord, ChordKind, Figure, HandError, Harmony, Key, Mode, OrnamentStyle, RightFigure,
-    left_hand, ornaments, right_hand, track_chords,
+    fingerstyle, left_hand, ornaments, right_hand, track_chords,
 };
 use chiff::{
     Data, Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Ornament, Part, Phone, Piano,
@@ -109,7 +109,7 @@ fn finds_or_makes_up_a_left_hand_where_asked() {
     }
 }
 
-/// A guitar's own figure, by its name and as the usual one.
+/// The track as [`chiff::arrange::fingerstyle`] returns it, with chords given or found.
 #[test]
 fn plays_a_guitar_fingerstyle() {
     let read = |more: &str| {
@@ -121,13 +121,22 @@ fn plays_a_guitar_fingerstyle() {
     let written = read("");
     let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 4);
     let harmony = found(&written, &bars);
-    let both = left_hand(written.clone(), &bars, Figure::Fingerstyle, &harmony).unwrap();
+    let both = fingerstyle(written.clone(), &bars, &harmony).unwrap();
     assert!(both.events.len() > 1);
-    for figure in ["", r#", "figure": "fingerstyle""#] {
-        let hand = format!(r#""bars": [0, 2000000], "beats": 4, {C}{figure}"#);
-        let hand = format!(r#", "left_hand": {{"improvised": {{{hand}}}}}"#);
-        assert_eq!(read(&hand), both, "{figure}");
-    }
+    assert_eq!(read(r#", "fingerstyle": "as_written""#), written);
+    let improvised = |chords: &str| {
+        let hand = format!(r#""bars": [0, 2000000], "beats": 4, {C}{chords}"#);
+        read(&format!(r#", "fingerstyle": {{"improvised": {{{hand}}}}}"#))
+    };
+    assert_eq!(improvised(""), both);
+    let f = Chord::new(5, ChordKind::Major);
+    let harmony = Harmony::new(harmony.key, vec![(Micros(0), f)]);
+    let under_f = fingerstyle(written, &bars, &harmony).unwrap();
+    assert_ne!(under_f, both);
+    assert_eq!(
+        improvised(r#", "chords": [[0, {"root": 5, "kind": "major"}]]"#),
+        under_f
+    );
 }
 
 /// The track as [`chiff::arrange::right_hand`] returns it, before a left hand
@@ -449,7 +458,13 @@ fn refuses_a_hand_that_cannot_be_written() {
         let flute = refused("flute", hand, "[0, 9]");
         assert_eq!(flute, (hand, HandError::Instrument));
         assert_eq!(refused("piano", hand, "[]"), (hand, HandError::Bars));
+        let guitar = refused("guitar", hand, "[0, 9]");
+        assert_eq!(guitar, (hand, HandError::Instrument));
     }
+    let hand = "fingerstyle";
+    let piano = refused("piano", hand, "[0, 9]");
+    assert_eq!(piano, (hand, HandError::Instrument));
+    assert_eq!(refused("guitar", hand, "[]"), (hand, HandError::Bars));
 }
 
 #[test]

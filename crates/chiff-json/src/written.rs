@@ -7,8 +7,8 @@ use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
 use crate::request::arrange::{
-    ChordJson, HandFailure, TuneJson, parse_chords, parse_fuller, parse_grip, parse_left_hand,
-    parse_strumming, parse_tune,
+    ChordJson, HandFailure, TuneJson, parse_chords, parse_fingerstyle, parse_fuller, parse_grip,
+    parse_left_hand, parse_strumming, parse_tune,
 };
 use crate::request::track::parse_signs;
 
@@ -30,6 +30,16 @@ pub fn right_hand_json(track: &str, right_hand: &str) -> Result<String, Failure>
     let right_hand =
         parse_fuller(right_hand).map_err(|e| Failure::bad_json(format!("right_hand: {e}")))?;
     added_json(crate::track(track)?, |track| right_hand.play_with(track))
+}
+
+/// The notes a guitar accompanies the tune of the track `track` describes with, as
+/// `fingerstyle` says, as [`left_hand_json`] returns them.
+pub fn fingerstyle_json(track: &str, fingerstyle: &str) -> Result<String, Failure> {
+    let fingerstyle = parse_fingerstyle(fingerstyle)
+        .map_err(|e| Failure::bad_json(format!("fingerstyle: {e}")))?;
+    added_json(crate::track(track)?, |track| {
+        Ok(fingerstyle.play_with(track)?.0)
+    })
 }
 
 /// The ornaments the track `track` describes is played with, as a JSON array in

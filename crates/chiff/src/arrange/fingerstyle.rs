@@ -9,13 +9,15 @@
 
 use std::cmp::Reverse;
 
+use crate::arrange::bars::Bars;
+use crate::arrange::error::HandError;
 use crate::arrange::grips::STRINGS;
-use crate::arrange::hands::{Span, Strike};
-use crate::arrange::harmony::Quality;
+use crate::arrange::hands::{Span, Strike, under_melody, with_notes};
+use crate::arrange::harmony::{Harmony, Quality};
 use crate::arrange::left_hand::UNDER_MELODY;
 use crate::plan::harmony::{CHORD_SPREAD, level_under_lead};
 use crate::signal::amplitude_db;
-use crate::{Hand, Lead, Micros, Pitch, Style, Track, TrackNote};
+use crate::{Hand, InstrumentKind, Lead, Micros, Pitch, Style, Track, TrackNote};
 
 /// The frets the hand reaches from its first finger's on, and the highest that
 /// finger goes to: from there it reaches the 19th, the last of a classical guitar.
@@ -124,8 +126,21 @@ impl Pluck {
     }
 }
 
+/// `track` with the notes of [`fingerstyle()`](crate::arrange::fingerstyle()).
+pub(super) fn add(track: Track, bars: &Bars, harmony: &Harmony) -> Result<Track, HandError> {
+    if track.instrument.kind() != InstrumentKind::Guitar {
+        return Err(HandError::Instrument);
+    }
+    let (melody, (spans, chords)) = under_melody(&track, bars, harmony)?;
+    if spans.is_empty() {
+        return Ok(track);
+    }
+    let added = play(&track, bars.division, &melody, &spans, &chords);
+    Ok(with_notes(track, added))
+}
+
 /// The accompaniment of `melody` on the guitar, over `spans`, each with its chord.
-pub(super) fn play(
+fn play(
     track: &Track,
     division: u8,
     melody: &[Strike],
@@ -660,8 +675,9 @@ mod tests {
     use super::*;
     use crate::arrange::hands::{harmonized, strikes};
     use crate::arrange::testing::{bars, melody, of_guessed_key, on, twinkle, up};
-    use crate::arrange::{Bars, Chord, ChordKind, Figure, HandError, Harmony, Key, Mode};
-    use crate::arrange::{RightFigure, left_hand, right_hand};
+    use crate::arrange::{
+        Chord, ChordKind, Figure, Key, Mode, RightFigure, fingerstyle, left_hand, right_hand,
+    };
     use crate::{Event, Guitar, Instrument, Part, Session, TrackChord};
 
     fn guitar() -> Instrument {
@@ -833,23 +849,45 @@ mod tests {
         assert_eq!(count([0, 0, -1, 0, 0, 0]), 0);
     }
 
-    /// The guitar takes this figure alone, the others any but this, and a track of
+    /// The guitar is played this way alone, no other instrument is, and a track of
     /// it plays.
     #[test]
     fn is_the_guitars_own() {
         let harmony = c_major(&[(0, 0)]);
         let tune = on(guitar(), twinkle());
-        assert_eq!(Figure::usual(&guitar()), Figure::Fingerstyle);
-        let hand = |track: &Track, figure| left_hand(track.clone(), &bars(4, 4), figure, &harmony);
-        let both = hand(&tune, Figure::Fingerstyle).unwrap();
+        let both = fingerstyle(tune.clone(), &bars(4, 4), &harmony).unwrap();
+        assert!(both.events.len() > tune.events.len());
         assert_eq!(both.style, Style::Harmony(Lead::Highest));
         assert_eq!(both.events[..14], tune.events[..]);
         Part::track(&Session::new(48_000).unwrap(), &both).unwrap();
         let refused = Err(HandError::Instrument);
-        assert_eq!(hand(&tune, Figure::Broken), refused);
-        assert_eq!(hand(&twinkle(), Figure::Fingerstyle), refused);
+        assert_eq!(fingerstyle(twinkle(), &bars(4, 4), &harmony), refused);
+        let left = left_hand(tune.clone(), &bars(4, 4), Figure::Broken, &harmony);
+        assert_eq!(left, refused);
         let right = right_hand(tune, &bars(4, 4), RightFigure::SecondVoice, &harmony);
         assert_eq!(right, refused);
+    }
+
+    #[test]
+    fn refuses_what_it_cannot_play_under() {
+        let refused = |track: Track, bars: &Bars| {
+            fingerstyle(on(guitar(), track), bars, &c_major(&[(0, 0)])).unwrap_err()
+        };
+        let none = Bars::new(Vec::new(), 4);
+        assert_eq!(refused(twinkle(), &none), HandError::Bars);
+        let mut strums = twinkle();
+        strums.style = Style::Strums;
+        assert_eq!(refused(strums, &bars(4, 4)), HandError::Style);
+        let mut lower = twinkle();
+        if let Event::Note(note) = &mut lower.events[3] {
+            note.hand = Hand::Lower;
+        }
+        let at = HandError::LowerHand { at: 3 };
+        assert_eq!(refused(lower, &bars(4, 4)), at);
+        // Without a chord there is nothing to play.
+        let tune = on(guitar(), twinkle());
+        let alone = fingerstyle(tune.clone(), &bars(4, 4), &c_major(&[])).unwrap();
+        assert_eq!(alone, tune);
     }
 
     /// Bars as long as times go, and as short as a microsecond.

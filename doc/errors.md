@@ -139,13 +139,13 @@ none.
 
 ## Errors of a hand
 
-`left_hand`, `right_hand`, `track_chords` and `track_key` of
+`left_hand`, `right_hand`, `fingerstyle`, `track_chords` and `track_key` of
 [`chiff::arrange`](arranging.md#left-hand) return a `HandError`. `at` is a place among the
 track's events.
 
 | `HandError` | What is wrong |
 |---|---|
-| `Instrument` | a hand on another instrument than the piano, the harpsichord, the organ and the harp; `RightFigure::Fuller` on another than the piano |
+| `Instrument` | a hand on another instrument than the piano, the harpsichord, the organ and the harp; `RightFigure::Fuller` on another than the piano; `fingerstyle` on another than the guitar |
 | `Style` | neither a melody nor a harmony; for a right hand also a harmony without a lead |
 | `LowerHand { at }` | the track has a lower hand already |
 | `Event { at }` | a hit, or a note or a chord that starts before 0 or has no length |

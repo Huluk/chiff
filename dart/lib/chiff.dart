@@ -5,6 +5,7 @@ library;
 
 export 'src/arrange.dart'
     show
+        arrangeFingerstyle,
         arrangeLeftHand,
         arrangeRightHand,
         arrangeStrums,
