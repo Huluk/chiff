@@ -8,7 +8,7 @@
 //! melodies are in the public domain: Beethoven's Ode to Joy, Greensleeves
 //! and Brahms's lullaby, written here without any chord.
 
-use chiff::arrange::{Bars, Figure, guess_key, harmonize, left_hand};
+use chiff::arrange::{Bars, Figure, Harmony, left_hand, track_chords, track_key};
 use chiff::{
     Event, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
     Session, Style, Timeline, Track, TrackNote, improvise,
@@ -140,7 +140,8 @@ fn main() -> Res<()> {
                 .gain_db(-9.0);
             let track = match figure {
                 Some(figure) => {
-                    let harmony = harmonize(&track, &bars, guess_key(&track, &bars)?)?;
+                    let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
+                    let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);
                     left_hand(track, &bars, figure, &harmony)?
                 }
                 None => track,

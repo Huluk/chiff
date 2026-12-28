@@ -13,7 +13,7 @@ use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::right_hand::likeliest;
 use crate::arrange::right_tables::{levels, second_voice as cost};
 use crate::arrange::style::RightFigure;
-use crate::arrange::{left_hand, lute_style, moving_voice, suspensions};
+use crate::arrange::{left_hand, lute_style, moving_voice, right_hand, suspensions};
 use crate::improvise::melody::lead_line;
 use crate::plan::harmony::level_under_lead;
 use crate::{Event, InstrumentKind, Lead, Micros, Pitch, Style, Track, TrackNote};
@@ -47,7 +47,7 @@ pub(super) struct Slot {
 }
 
 /// `track` with the notes of
-/// [`right_hand_in()`](crate::arrange::right_hand_in()).
+/// [`right_hand()`](crate::arrange::right_hand()).
 pub(super) fn add(
     mut track: Track,
     bars: &Bars,
@@ -82,6 +82,7 @@ fn made_up(
     let (spans, chords) = harmonized(&struck, bars, &harmony.chords);
     let slots = || slots(&struck, &spans, &chords, bars.division);
     let played = match figure {
+        RightFigure::Fuller { amount } => return right_hand::made_up(track, bars, amount, harmony),
         RightFigure::SecondVoice => {
             let slots = slots();
             held(&slots, line(&slots, harmony.key))
@@ -289,8 +290,8 @@ pub(super) fn leads(before: &Slot, from: u8, slot: &Slot, to: u8) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::{Chord, ChordKind, Figure, Mode, left_hand, right_hand_in};
-    use crate::arrange::{OrnamentStyle, harmonize, ornaments};
+    use crate::arrange::{Chord, ChordKind, Figure, Mode, left_hand, right_hand};
+    use crate::arrange::{OrnamentStyle, ornaments, track_chords};
     use crate::{Flute, Harp, Harpsichord, Instrument, Organ, Ornament, Piano};
 
     const FIGURES: [RightFigure; 4] = [
@@ -381,7 +382,7 @@ mod tests {
     fn played(instrument: Instrument, figure: RightFigure) -> (Vec<TrackNote>, Vec<TrackNote>) {
         let (track, bars, harmony) = hymn(instrument);
         let written = track.events.clone();
-        let track = right_hand_in(track, &bars, figure, &harmony).unwrap();
+        let track = right_hand(track, &bars, figure, &harmony).unwrap();
         assert_eq!(track.style, Style::Harmony(Lead::Highest));
         let (melody, added) = track.events.split_at(written.len());
         assert_eq!(melody, written);
@@ -458,7 +459,7 @@ mod tests {
         }
         let bars = Bars::new((0..9).map(|i| Micros(i * 1_500_000)).collect(), 3);
         let written = track.events.len();
-        let track = right_hand_in(track, &bars, RightFigure::MovingVoice, &harmony).unwrap();
+        let track = right_hand(track, &bars, RightFigure::MovingVoice, &harmony).unwrap();
         assert_eq!(shortest(&notes(&track.events[written..])), Some(250_000));
     }
 
@@ -511,7 +512,7 @@ mod tests {
                     chord.0.0 += off;
                 }
                 let written = track.events.len();
-                let track = right_hand_in(track, &bars, figure, &harmony).unwrap();
+                let track = right_hand(track, &bars, figure, &harmony).unwrap();
                 let added = notes(&track.events[written..]);
                 assert!(added.iter().all(|n| n.length.0 > 100_000), "{figure:?}");
                 let gains = added.iter().map(|n| (key(n), (n.gain_db * 10.0) as i64));
@@ -529,7 +530,7 @@ mod tests {
     fn resolves_what_it_holds_over() {
         let (track, bars, harmony) = hymn(organ());
         let written = track.events.len();
-        let track = right_hand_in(track, &bars, RightFigure::Suspensions, &harmony).unwrap();
+        let track = right_hand(track, &bars, RightFigure::Suspensions, &harmony).unwrap();
         let track = left_hand(track, &bars, Figure::Hymn, &harmony).unwrap();
         let all = notes(&track.events);
         let (melody, others) = all.split_at(written);
@@ -586,8 +587,7 @@ mod tests {
     fn sings_as_loud_as_the_melody() {
         let lower = |instrument: Instrument, more: f64| {
             let (track, bars, harmony) = hymn(instrument);
-            let mut track =
-                right_hand_in(track, &bars, RightFigure::MovingVoice, &harmony).unwrap();
+            let mut track = right_hand(track, &bars, RightFigure::MovingVoice, &harmony).unwrap();
             for event in &mut track.events {
                 if let Event::Note(note) = event {
                     note.gain_db += if note.gain_db == 0.0 { 0.0 } else { more };
@@ -619,7 +619,7 @@ mod tests {
     fn refuses_what_it_cannot_play() {
         let (track, bars, harmony) = hymn(Instrument::Flute(Flute::default()));
         let add = |track: Track, bars: &Bars| {
-            right_hand_in(track, bars, RightFigure::SecondVoice, &harmony).map(|_| ())
+            right_hand(track, bars, RightFigure::SecondVoice, &harmony).map(|_| ())
         };
         assert_eq!(add(track, &bars), Err(HandError::Instrument));
         let (track, ..) = hymn(organ());
@@ -643,15 +643,15 @@ mod tests {
     fn leaves_the_melody_to_the_tune() {
         let (plain, bars, harmony) = hymn(organ());
         for figure in FIGURES {
-            let track = right_hand_in(plain.clone(), &bars, figure, &harmony).unwrap();
+            let track = right_hand(plain.clone(), &bars, figure, &harmony).unwrap();
             assert_eq!(lead_line(&track), lead_line(&plain), "{figure:?}");
-            let found = |track: &Track| harmonize(track, &bars, harmony.key).unwrap();
+            let found = |track: &Track| track_chords(track, &bars, harmony.key).unwrap();
             assert_eq!(found(&track), found(&plain), "{figure:?}");
             let mut trills = 0;
             for seed in 0..20 {
                 let signs = |track: &Track| {
                     let track = track.clone().seed(seed);
-                    ornaments(&track, &bars, OrnamentStyle::Classical, 1.0)
+                    ornaments(&track, &bars, OrnamentStyle::Classical, 1.0, None)
                 };
                 assert_eq!(signs(&track), signs(&plain), "{figure:?}, seed {seed}");
                 trills += signs(&track)
@@ -667,7 +667,7 @@ mod tests {
                 instrument,
                 ..track
             };
-            let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 1.0);
+            let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 1.0, None);
             let track = crate::play_ornaments(track, &signs, None);
             crate::Part::track(&session, &track).unwrap();
         }

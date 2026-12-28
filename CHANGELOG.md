@@ -22,12 +22,28 @@ What someone calling chiff meets differently, one section per version of
 - **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
   minor or Dorian, and goes by the key signature where `Tune::signature` gives one.
   In C it is `chiff_arrange_key`, in Dart and JavaScript `findKey`, and in JSON a
-  tune may have a `signature`. Of fewer than six notes the first is rather the tonic. `TuneError::Signature` refuses more than 7 sharps or
-  flats. `guess_key` is as before.
+  tune may have a `signature`. Of fewer than six notes the first is rather the tonic.
+  `TuneError::Signature` refuses more than 7 sharps or
+  flats. `track_key`, once `guess_key`, still tells major from minor alone.
 
 - **Voicings**: `chiff::arrange::voicings` says which MIDI keys to play a row of chords
   on, the root in the bass and each chord near the one before. It needs no melody, bars
   or key. In C it is `chiff_arrange_voicings`, in Dart and JavaScript `findVoicings`.
+
+- **One call for each question in `chiff::arrange`** (Rust; what they do is as before):
+
+  | Before | Now |
+  |---|---|
+  | `right_hand(track, &bars, amount, &harmony)` | `right_hand(track, &bars, RightFigure::Fuller { amount }, &harmony)` |
+  | `right_hand_in(track, &bars, figure, &harmony)` | `right_hand(track, &bars, figure, &harmony)` |
+  | `RightFigure::usual(..)`, `None` on the piano | a `RightFigure`, `Fuller { amount: 0.5 }` there; the type is no longer `Eq` or `Hash` |
+  | `ornaments(&track, &bars, style, amount)` | `ornaments(&track, &bars, style, amount, None)` |
+  | `ornaments_over(&track, &bars, style, amount, &harmony)` | `ornaments(&track, &bars, style, amount, Some(&harmony))` |
+  | `guess_key(&track, &bars)?` | `track_key(&track, &bars)?`, `None` without a note instead of `HandError::NoNotes`, which is gone |
+  | `harmonize(&track, &bars, key)?` | `Harmony::new(key, track_chords(&track, &bars, key)?)` |
+
+  In Dart and JavaScript `arrangeOrnaments` is now `findOrnaments`. C and the JSON are
+  unchanged.
 
 ## 0.2.0
 

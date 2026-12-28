@@ -116,7 +116,7 @@ impl ChordKind {
 }
 
 /// The harmony of a piece: its key and its chords, as the caller knows them, as
-/// [`harmonize()`](crate::arrange::harmonize()) finds them for a track, or as
+/// [`track_chords()`](crate::arrange::track_chords()) finds them for a track, or as
 /// [`chords()`](crate::arrange::chords()) does for a score.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]

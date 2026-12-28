@@ -6,7 +6,7 @@ use std::fmt;
 
 use chiff::arrange::{
     Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure, Tune,
-    TuneError, TuneNote, harmonize, left_hand, right_hand, right_hand_in,
+    TuneError, TuneNote, left_hand, right_hand, track_chords,
 };
 use chiff::{Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
@@ -243,7 +243,7 @@ fn harmony(
 ) -> Result<Harmony, HandError> {
     let key = key.read();
     let Some(chords) = chords else {
-        return harmonize(melody, bars, key);
+        return Ok(Harmony::new(key, track_chords(melody, bars, key)?));
     };
     let chords = chords
         .iter()
@@ -361,17 +361,19 @@ impl FullerJson {
     pub(crate) fn play_with(self, track: Track) -> Result<Track, HandFailure> {
         let bars = bars(&self.bars, self.beats, self.division);
         let figure = match self.figure {
-            None => RightFigure::usual(&track.instrument),
-            Some(RightFigureJson::SecondVoice) => Some(RightFigure::SecondVoice),
-            Some(RightFigureJson::MovingVoice) => Some(RightFigure::MovingVoice),
-            Some(RightFigureJson::Suspensions) => Some(RightFigure::Suspensions),
-            Some(RightFigureJson::LuteStyle) => Some(RightFigure::LuteStyle),
+            None => match RightFigure::usual(&track.instrument) {
+                RightFigure::Fuller { .. } => RightFigure::Fuller {
+                    amount: self.amount,
+                },
+                usual => usual,
+            },
+            Some(RightFigureJson::SecondVoice) => RightFigure::SecondVoice,
+            Some(RightFigureJson::MovingVoice) => RightFigure::MovingVoice,
+            Some(RightFigureJson::Suspensions) => RightFigure::Suspensions,
+            Some(RightFigureJson::LuteStyle) => RightFigure::LuteStyle,
         };
         harmony(&track, &bars, &self.key, self.chords.as_deref())
-            .and_then(|harmony| match figure {
-                None => right_hand(track, &bars, self.amount, &harmony),
-                Some(figure) => right_hand_in(track, &bars, figure, &harmony),
-            })
+            .and_then(|harmony| right_hand(track, &bars, figure, &harmony))
             .map_err(|error| HandFailure {
                 hand: "right_hand",
                 error,

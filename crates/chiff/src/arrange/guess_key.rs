@@ -11,11 +11,10 @@ use crate::arrange::harmony::{Key, Mode};
 use crate::arrange::places::{Place, places};
 use crate::arrange::tune::Tune;
 
-/// [`guess_key()`](crate::arrange::guess_key()) by `tables`.
-pub fn guess_key_by(tables: &Tables, track: &Track, bars: &Bars) -> Result<Key, HandError> {
+/// [`track_key()`](crate::arrange::track_key()) by `tables`.
+pub fn track_key_by(tables: &Tables, track: &Track, bars: &Bars) -> Result<Option<Key>, HandError> {
     let places = places(&tune_of(track, bars)?);
-    let sung = Sung::of(&places).ok_or(HandError::NoNotes)?;
-    Ok(sung.likeliest(&tables.key))
+    Ok(Sung::of(&places).map(|sung| sung.likeliest(&tables.key)))
 }
 
 /// A minor key is Dorian where the major sixth is sung this many times as long as
@@ -166,14 +165,14 @@ impl Sung {
 mod tests {
     use super::*;
     use crate::arrange::testing::{bars, melody, on, twinkle, up};
-    use crate::arrange::{Chant, Metre, TuneNote, guess_key, key};
+    use crate::arrange::{Chant, Metre, TuneNote, key, track_key};
     use crate::{Flute, Instrument, Micros};
 
     #[test]
     fn guesses_the_key_of_a_tune() {
         for higher in 0..12 {
-            let key = guess_key(&up(twinkle(), higher), &bars(4, 4));
-            assert_eq!(key, Ok(Key::new(higher, Mode::Major)));
+            let key = track_key(&up(twinkle(), higher), &bars(4, 4));
+            assert_eq!(key, Ok(Some(Key::new(higher, Mode::Major))));
         }
         let minor = melody(&[
             (69, 2),
@@ -188,7 +187,10 @@ mod tests {
             (69, 2),
         ]);
         let flute = on(Instrument::Flute(Flute::default()), minor);
-        assert_eq!(guess_key(&flute, &bars(4, 3)), Ok(Key::new(9, Mode::Minor)));
+        assert_eq!(
+            track_key(&flute, &bars(4, 3)),
+            Ok(Some(Key::new(9, Mode::Minor)))
+        );
     }
 
     /// Notes of `keys`, a quarter each.
@@ -308,10 +310,10 @@ mod tests {
 
     #[test]
     fn refuses_what_has_no_key() {
-        let none = guess_key(&melody(&[]), &bars(4, 4));
-        assert_eq!(none, Err(HandError::NoNotes));
+        let none = track_key(&melody(&[]), &bars(4, 4));
+        assert_eq!(none, Ok(None));
         let late = Bars::new(vec![Micros(90_000_000), Micros(92_000_000)], 4);
-        assert_eq!(guess_key(&twinkle(), &late), Err(HandError::NoNotes));
-        assert_eq!(guess_key(&twinkle(), &bars(4, 0)), Err(HandError::Bars));
+        assert_eq!(track_key(&twinkle(), &late), Ok(None));
+        assert_eq!(track_key(&twinkle(), &bars(4, 0)), Err(HandError::Bars));
     }
 }

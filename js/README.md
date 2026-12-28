@@ -66,7 +66,7 @@ const { samples, held } = render(
 ```
 
 `render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
-`arrangeLeftHand`, `arrangeRightHand`, `arrangeOrnaments`, `findChords`,
+`arrangeLeftHand`, `arrangeRightHand`, `findOrnaments`, `findChords`,
 `findKey`, `findVoicings`, `findDownbeat` and `readMidi`
 ([MIDI files](../doc/dev/json.md#midi-files)) are the Rust API's;
 `Timeline.stereo()` puts one in [stereo](../doc/timeline.md#stereo);

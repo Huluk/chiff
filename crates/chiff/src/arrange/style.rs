@@ -60,11 +60,19 @@ impl Figure {
     }
 }
 
-/// The voice a right hand adds under its melody
-/// ([`right_hand_in()`](crate::arrange::right_hand_in())).
+/// What a right hand adds under its melody ([`right_hand()`](crate::arrange::right_hand())).
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RightFigure {
+    /// One or two notes under many of the melody's, as long as these and at most an octave
+    /// under them, at least 9 dB softer: a piano's alone.
+    Fuller {
+        /// How many, from 0, none, to 1, two under nearly every note; more than 1 counts
+        /// as 1, less than 0 and NaN as 0. At 0.5 there are about as many as in the songs
+        /// of 19th-century composers: more on beats and long notes, fewer on quick ones,
+        /// and the same number for a while.
+        amount: f64,
+    },
     /// A voice a third or a sixth under each note, as in a duet.
     SecondVoice,
     /// One that runs on under the notes of the melody with a motif that returns, as
@@ -81,13 +89,13 @@ pub enum RightFigure {
 }
 
 impl RightFigure {
-    /// The figure that suits `instrument`: a second voice, but none on the piano,
-    /// for which [`right_hand()`](crate::arrange::right_hand()) is made.
-    pub fn usual(instrument: &Instrument) -> Option<RightFigure> {
+    /// The figure that suits `instrument`: a piano's notes under the melody, at an amount
+    /// of 0.5, the harpsichord's lute style, else a second voice.
+    pub fn usual(instrument: &Instrument) -> RightFigure {
         match instrument.kind() {
-            InstrumentKind::Piano => None,
-            InstrumentKind::Harpsichord => Some(RightFigure::LuteStyle),
-            _ => Some(RightFigure::SecondVoice),
+            InstrumentKind::Piano => RightFigure::Fuller { amount: 0.5 },
+            InstrumentKind::Harpsichord => RightFigure::LuteStyle,
+            _ => RightFigure::SecondVoice,
         }
     }
 }

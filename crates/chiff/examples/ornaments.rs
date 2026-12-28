@@ -8,7 +8,9 @@
 //! ornaments. The melodies are in the public domain: The Irish Washerwoman,
 //! Greensleeves, and the Minuet in G by Christian Petzold.
 
-use chiff::arrange::{Bars, Figure, OrnamentStyle, guess_key, harmonize, left_hand, ornaments};
+use chiff::arrange::{
+    Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments, track_chords, track_key,
+};
 use chiff::{
     Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
     Style, Timeline, Track, TrackNote, improvise, play_ornaments,
@@ -127,7 +129,8 @@ fn main() -> Res<()> {
             let track = match instrument {
                 Instrument::Flute(_) => track,
                 _ => {
-                    let harmony = harmonize(&track, &bars, guess_key(&track, &bars)?)?;
+                    let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
+                    let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);
                     left_hand(track, &bars, Figure::usual(instrument), &harmony)?
                 }
             };
@@ -139,7 +142,7 @@ fn main() -> Res<()> {
             };
             let expressed = improvise::expression(track.clone(), 0.5);
             for (version, amount) in [("plain", 0.0), ("some", 0.5), ("many", 1.0)] {
-                let signs = ornaments(&track, &bars, style, amount);
+                let signs = ornaments(&track, &bars, style, amount, None);
                 println!("{}-{name}-{version}: {signs:?}", melody.name);
                 let track = play_ornaments(expressed.clone(), &signs, None);
                 timeline = Timeline::sharing(&timeline);

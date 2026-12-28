@@ -25,13 +25,6 @@ pub fn left_hand(
 pub fn right_hand(
     track: Track,
     bars: &Bars,
-    amount: f64,
-    harmony: &Harmony,
-) -> Result<Track, HandError>;
-
-pub fn right_hand_in(
-    track: Track,
-    bars: &Bars,
     figure: RightFigure,
     harmony: &Harmony,
 ) -> Result<Track, HandError>;
@@ -41,19 +34,16 @@ pub fn ornaments(
     bars: &Bars,
     style: OrnamentStyle,
     amount: f64,
+    harmony: Option<&Harmony>,
 ) -> Vec<(usize, Ornament)>;
 
-pub fn ornaments_over(
+pub fn track_chords(
     track: &Track,
     bars: &Bars,
-    style: OrnamentStyle,
-    amount: f64,
-    harmony: &Harmony,
-) -> Vec<(usize, Ornament)>;
+    key: Key,
+) -> Result<Vec<(Micros, Chord)>, HandError>;
 
-pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError>;
-
-pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError>;
+pub fn track_key(track: &Track, bars: &Bars) -> Result<Option<Key>, HandError>;
 
 pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError>;
 
@@ -83,7 +73,6 @@ pub enum HandError {
     LowerHand { at: usize },
     Event { at: usize },
     Bars,
-    NoNotes,
 }
 impl HandError {
     pub fn event(self) -> Option<usize>;
@@ -166,13 +155,14 @@ impl Figure {
 }
 
 pub enum RightFigure {
+    Fuller { amount: f64 },
     SecondVoice,
     MovingVoice,
     Suspensions,
     LuteStyle,
 }
 impl RightFigure {
-    pub fn usual(instrument: &Instrument) -> Option<RightFigure>;
+    pub fn usual(instrument: &Instrument) -> RightFigure;
 }
 
 #[derive(Default)]

@@ -1,9 +1,7 @@
 //! What is played beside the notes written: an expression, a rubato and
 //! ornaments.
 
-use chiff::arrange::{
-    Bars, Harmony, Key, Mode, OrnamentStyle, guess_key, harmonize, ornaments, ornaments_over,
-};
+use chiff::arrange::{Bars, Harmony, Key, Mode, OrnamentStyle, ornaments, track_chords, track_key};
 use chiff::improvise::RubatoStyle;
 use chiff::{Event, Micros, Ornament, Pitch, Track, play_ornaments};
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
@@ -247,10 +245,8 @@ impl OrnamentsJson {
                     OrnamentStyle::Harp => found_in(self.scale?, track, &bars),
                     _ => None,
                 };
-                match given.or(chords).or_else(found) {
-                    Some(harmony) => ornaments_over(track, &bars, style, amount, &harmony),
-                    None => ornaments(track, &bars, style, amount),
-                }
+                let harmony = given.or(chords).or_else(found);
+                ornaments(track, &bars, style, amount, harmony.as_ref())
             }
         }
     }
@@ -272,10 +268,11 @@ fn found_in(scale: [bool; 12], track: &Track, bars: &Bars) -> Option<Harmony> {
         },
         _ => None,
     });
-    let guessed = guess_key(track, bars).ok()?;
+    let guessed = track_key(track, bars).ok()??;
     let key = keys.iter().find(|&&key| key == guessed);
     let key = key.or_else(|| keys.iter().find(|key| Some(key.tonic) == last));
-    harmonize(track, bars, *key.or(keys.first())?).ok()
+    let key = *key.or(keys.first())?;
+    Some(Harmony::new(key, track_chords(track, bars, key).ok()?))
 }
 
 impl From<Ornament> for OrnamentJson {

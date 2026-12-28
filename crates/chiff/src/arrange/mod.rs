@@ -33,7 +33,7 @@
 //! let track = left_hand(track, &bars, Figure::MovingBass, &given)?;
 //! assert!(track.events.len() > 8);
 //!
-//! let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5);
+//! let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5, None);
 //! let track = improvise::expression(track, 0.5);
 //! let track = play_ornaments(track, &signs, Some(key.scale()));
 //! # Ok::<(), chiff::arrange::HandError>(())
@@ -44,9 +44,9 @@
 //! that writes notes for a track, as [`left_hand()`], returns the track with them.
 //!
 //! The hands play a harmony and find none. Where the chords are not known,
-//! [`harmonize()`] finds them for a track and [`chords()`] for a [`Tune`] read
+//! [`track_chords()`] finds them for a track and [`chords()`] for a [`Tune`] read
 //! from a score, which says more: both in a key the caller knows, or takes from
-//! [`guess_key()`] for a track and [`key()`] for a tune. [`downbeat()`] finds a
+//! [`track_key()`] for a track and [`key()`] for a tune. [`downbeat()`] finds a
 //! tune's first bar line.
 //!
 //! The right hand comes before the left, the left before what
@@ -97,14 +97,14 @@ pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
 pub use style::{Figure, OrnamentStyle, RightFigure};
 pub use tune::{Chant, Metre, Tune, TuneNote};
 
-use crate::{Ornament, Track};
+use crate::{Micros, Ornament, Track};
 use chord_tables::TABLES;
 
 /// `track` with a left hand made up under its melody, for a piano, a
 /// harpsichord, an organ or a harp: to call before
 /// [`crate::improvise::expression()`] and [`crate::Part::track`].
 ///
-/// It plays the chords of `harmony`, which [`harmonize()`] finds where they are
+/// It plays the chords of `harmony`, which [`track_chords()`] finds where they are
 /// not known; the key is read by [`Figure::MovingBass`], [`Figure::OpenChords`]
 /// and [`Figure::Rising`] alone. A chord changes
 /// on a beat, and each beat has the one that sounds longest in it, the earlier
@@ -132,51 +132,30 @@ pub fn left_hand(
     left_hand::add(track, bars, figure, harmony)
 }
 
-/// `track` with notes made up under its melody, in the hand that plays it,
-/// for a piano: to call before [`left_hand()`], which stays below them.
+/// `track` with notes made up under its melody as `figure` says, in the hand that plays
+/// it, for the instruments of [`left_hand()`]: to call before that, which stays below them
+/// and leaves a voice the notes it comes to.
 ///
-/// The key and the chords are those of `harmony`, best the same for both hands;
-/// [`harmonize()`] finds the chords where they are not
-/// known. Before the first of them nothing is added.
+/// [`RightFigure::usual`] says which suits an instrument. The key and the chords are those
+/// of `harmony`, best the same for both hands; [`track_chords()`] finds the chords where
+/// they are not known. Before the first of them nothing is added.
 ///
-/// `amount` is how many, from 0, none, to 1, two under nearly every note; more
-/// than 1 counts as 1, less than 0 and NaN as 0. At a half there are about as
-/// many as in the songs of 19th-century composers: more on beats and long
-/// notes, fewer on quick ones, and the same number for a while.
-///
-/// The notes last as long as the melody's and lie at most an octave under it.
-/// They are added after the events of the track; a
+/// The notes are added after the events of the track; a
 /// [`Style::Melody`](crate::Style::Melody) becomes a
 /// [`Style::Harmony`](crate::Style::Harmony) led by its highest notes. The same
 /// track and bars give the same notes.
 ///
-/// It is refused on another instrument, in another style or without a lead,
-/// where a note is already of the lower hand, where its times are
-/// refused, and for the bars as in [`left_hand()`].
-pub fn right_hand(
-    track: Track,
-    bars: &Bars,
-    amount: f64,
-    harmony: &Harmony,
-) -> Result<Track, HandError> {
-    right_hand::add(track, bars, amount, harmony)
-}
-
-/// `track` with a voice made up under its melody as `figure` says, in the hand
-/// that plays it, for the instruments of [`left_hand()`]: to call before that, which
-/// stays below the voice and leaves it the notes it comes to.
-///
-/// [`RightFigure::usual`] says which suits an instrument; a piano has
-/// [`right_hand()`] besides. The notes are added after the events of the track, one
-/// at a time, but [`RightFigure::LuteStyle`] holds two, none below G3 and none nearer
+/// But for [`RightFigure::Fuller`], they come one at a time, though
+/// [`RightFigure::LuteStyle`] holds two, none below G3 and none nearer
 /// the melody than a tone but in a suspension. They are 4 dB softer than the melody,
 /// but as loud on a harpsichord, where one hand cannot play softer, and
 /// [`RightFigure::MovingVoice`] is on an organ, and a [`Figure::Hymn`] written under
 /// it is too.
 ///
-/// The harmony, the style and what is refused are as for [`right_hand()`], but for
-/// the instrument.
-pub fn right_hand_in(
+/// It is refused on another instrument, [`RightFigure::Fuller`] on all but the piano, in
+/// another style or without a lead, where a note is already of the lower hand, where its
+/// times are refused, and for the bars as in [`left_hand()`].
+pub fn right_hand(
     track: Track,
     bars: &Bars,
     figure: RightFigure,
@@ -213,37 +192,16 @@ pub fn right_hand_in(
 /// from one to the next, and plays a tune that comes again richer than the first
 /// time.
 ///
-/// [`OrnamentStyle::Harp`] adds notes of the chords that [`harmonize()`] finds
-/// in the key that [`guess_key()`] does: where the chords are known, as under a
-/// left hand, call [`ornaments_over()`]. It adds chords only where the track is
-/// the melody alone.
+/// [`OrnamentStyle::Harp`] alone reads `harmony`, best that of the [`left_hand()`], and
+/// adds notes of its chords. Without one it takes the chords that [`track_chords()`] finds
+/// in the key that [`track_key()`] does. It adds chords only where the track is the melody
+/// alone.
 ///
 /// None for a track of another style than a melody or a harmony with a lead,
 /// for one whose times are refused, and where the bars are not as
 /// [`Bars`] says. The melody of a harmony is its lead; its chord events
 /// get none.
 pub fn ornaments(
-    track: &Track,
-    bars: &Bars,
-    style: OrnamentStyle,
-    amount: f64,
-) -> Vec<(usize, Ornament)> {
-    ornaments_by(track, bars, style, amount, None)
-}
-
-/// [`ornaments()`] over the chords of `harmony`, best those of the
-/// [`left_hand()`], which [`OrnamentStyle::Harp`] alone reads.
-pub fn ornaments_over(
-    track: &Track,
-    bars: &Bars,
-    style: OrnamentStyle,
-    amount: f64,
-    harmony: &Harmony,
-) -> Vec<(usize, Ornament)> {
-    ornaments_by(track, bars, style, amount, Some(harmony))
-}
-
-fn ornaments_by(
     track: &Track,
     bars: &Bars,
     style: OrnamentStyle,
@@ -266,22 +224,27 @@ fn ornaments_by(
 /// any instrument. A track has no phrases, no changes of metre and no chant:
 /// where the score is known, [`chords()`] reads more from it.
 ///
-/// One key is taken for the whole track. The same track, bars and key give the
-/// same chords; a track without notes has none.
-pub fn harmonize(track: &Track, bars: &Bars, key: Key) -> Result<Harmony, HandError> {
-    harmonize::harmonize_by(&TABLES, track, bars, key)
+/// Each lasts from its start until the next one's, as a [`Harmony`] takes them. One key is
+/// taken for the whole track. The same track, bars and key give the same chords; a track
+/// without notes has none.
+pub fn track_chords(
+    track: &Track,
+    bars: &Bars,
+    key: Key,
+) -> Result<Vec<(Micros, Chord)>, HandError> {
+    harmonize::track_chords_by(&TABLES, track, bars, key)
 }
 
 /// The likeliest key of the melody of `track` in `bars`, major or minor, for
-/// [`harmonize()`] where the caller does not know it, which
-/// reads the melody in the same way.
+/// [`track_chords()`] where the caller does not know it, which
+/// reads the melody in the same way; `None` without a note in them.
 ///
 /// It is one for the whole track. Dorian and Mixolydian are never guessed: a
 /// tune in them gets a major or minor key. Where the score is known, [`key()`]
 /// tells Dorian too and goes by a signature. The same track and bars give the
 /// same key.
-pub fn guess_key(track: &Track, bars: &Bars) -> Result<Key, HandError> {
-    guess_key::guess_key_by(&TABLES, track, bars)
+pub fn track_key(track: &Track, bars: &Bars) -> Result<Option<Key>, HandError> {
+    guess_key::track_key_by(&TABLES, track, bars)
 }
 
 /// The likeliest key of `tune`: major, minor or Dorian, for [`chords()`] where the
@@ -303,7 +266,7 @@ pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError> {
 
 /// Chords to accompany `tune` in `key`, each from its tick until the next
 /// one's: what a [`Harmony`] takes, once its ticks are times.
-/// For a track [`harmonize()`] does both.
+/// For a track [`track_chords()`] does both.
 ///
 /// Each bar has one chord, or one for each half in 4/4, 2/2, 6/8 and the like; one
 /// that goes on is not repeated. An upbeat of at most half a bar has none. In major

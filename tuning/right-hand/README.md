@@ -1,6 +1,6 @@
 # tune-right-hand
 
-The recipe of the voices `right_hand_in` of `chiff::arrange` adds under a melody
+The recipe of the voices `right_hand` of `chiff::arrange` adds under a melody
 ([a voice in the right hand](../../doc/dev/arranging.md#a-voice-in-the-right-hand)): the
 numbers in `crates/chiff/src/arrange/right_tables.rs`.
 

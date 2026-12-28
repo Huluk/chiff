@@ -8,14 +8,14 @@ can look at the result, change it or leave it out.
 ```rust
 // 4/4 at 120 beats a minute: a bar each 2 s, 8 of them.
 let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
-let key = Key::new(0, Mode::Major); // or guess_key(&track, &bars)?
-let harmony = harmonize(&track, &bars, key)?;
+let key = Key::new(0, Mode::Major); // or that of track_key(&track, &bars)?
+let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);
 
-let track = right_hand(track, &bars, 0.5, &harmony)?; // on the piano
+let track = right_hand(track, &bars, RightFigure::Fuller { amount: 0.5 }, &harmony)?;
 let track = left_hand(track, &bars, Figure::Broken, &harmony)?;
 
 let rubato = improvise::rubato(&track, 0.5);
-let signs = ornaments_over(&track, &bars, OrnamentStyle::Classical, 0.5, &harmony);
+let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5, Some(&harmony));
 let track = improvise::expression(track, 0.5);
 let track = rubato.apply(play_ornaments(track, &signs, Some(key.scale())));
 
@@ -50,10 +50,10 @@ let harmony = Harmony::new(Key::new(2, Mode::Dorian), vec![
 
 Or let chiff find them:
 
-- `harmonize(&track, &bars, key)` for a track. It reads the melody alone and
+- `track_chords(&track, &bars, key)` for a track. It reads the melody alone and
   takes any instrument.
-- `guess_key(&track, &bars)` guesses the key, major or minor, where you do not
-  know it.
+- `track_key(&track, &bars)` guesses the key, major or minor, where you do not
+  know it; `None` without a note.
 - `key(&tune)` guesses it for a [score](#chords-for-a-tune): major, minor or
   Dorian.
 - `chords(&tune, key)` for a [score](#chords-for-a-tune), which says more than a
@@ -149,22 +149,19 @@ Notes under the melody, for the hand that plays it. Write them before the left
 hand, and give both the same `Harmony`. The melody stays as it is, and nothing
 goes below G3.
 
-`right_hand(track, &bars, amount, &harmony)` makes a piano's tune fuller: one or
-two notes under many of its notes, at least 9 dB softer. `amount` goes from 0,
-none, to 1, two under nearly every note.
+`right_hand(track, &bars, figure, &harmony)` adds what `figure` says, on the piano, the
+harpsichord, the organ and the harp. `RightFigure::usual(&instrument)` gives the usual one.
 
-`right_hand_in(track, &bars, figure, &harmony)` adds one voice of its own, on the
-piano, the harpsichord, the organ and the harp:
-
-| `RightFigure` | The voice |
+| `RightFigure` | What it adds |
 |---|---|
+| `Fuller { amount }` | one or two notes under many of the melody's, at least 9 dB softer; the piano's alone, and usual there. `amount` goes from 0, none, to 1, two under nearly every note |
 | `SecondVoice` | a third or a sixth under each note, as in a duet; usual on the organ and the harp |
 | `MovingVoice` | runs on under the melody with a motif that returns, as in Bach's Orgelbüchlein |
 | `Suspensions` | is held over into the next chord as a dissonance and resolves a step down; how often depends on the tune, in some never |
 | `LuteStyle` | strikes notes of the chord one after another where the melody holds, and lets them ring; usual on the harpsichord |
 
-The voice is 4 dB softer than the melody, on the harpsichord as loud. On the organ a moving voice is as loud
-as it, and so is a hymn under it, as on one manual: play both hands with the same
+All but the first add a voice of its own, 4 dB softer than the melody, on the
+harpsichord as loud. On the organ a moving voice is as loud as it, and so is a hymn under it, as on one manual: play both hands with the same
 stops.
 
 ## Hands
@@ -224,7 +221,7 @@ you can change the list, or print it as signs.
 
 ```rust
 let style = OrnamentStyle::usual(&track.instrument);
-let signs = ornaments(&track, &bars, style, 0.33);
+let signs = ornaments(&track, &bars, style, 0.33, None);
 let track = play_ornaments(improvise::expression(track, 0.5), &signs, None);
 ```
 
@@ -239,9 +236,9 @@ differently.
   dance tune has about as many as Irish flute players add.
 - `OrnamentStyle::Harp`: shakes, leanings, second voices and chords, chosen over
   the whole tune: phrases close with a shake, and what comes again is richer the
-  second time. 0.33 is a good amount. Pass the whole song as one track, and use
-  `ornaments_over` with the harmony where you know it, as a phrase alone hardly
-  tells its key.
+  second time. 0.33 is a good amount. Pass the whole song as one track, and the
+  harmony, `Some(&harmony)`, where you know it, as a phrase alone hardly tells its key.
+  The other styles do not read it.
 
 ### Playing
 

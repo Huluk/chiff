@@ -19,8 +19,6 @@ pub enum HandError {
     /// The bars are not as [`Bars`](crate::arrange::Bars) says, or too long to
     /// find chords or a key in: more than 100 000 quarter notes.
     Bars,
-    /// The bars hold no note to guess a key from.
-    NoNotes,
 }
 
 impl HandError {
@@ -43,7 +41,6 @@ impl fmt::Display for HandError {
                 write!(f, "event {at} is a hit, starts before 0 or has no length")
             }
             HandError::Bars => f.write_str("bars out of order, too long or of no beats"),
-            HandError::NoNotes => f.write_str("no note in the bars"),
         }
     }
 }

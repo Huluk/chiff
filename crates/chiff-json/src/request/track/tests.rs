@@ -1,7 +1,7 @@
 use super::*;
 use chiff::arrange::{
     Bars, Chord, ChordKind, Figure, HandError, Harmony, Key, Mode, OrnamentStyle, RightFigure,
-    harmonize, left_hand, ornaments, ornaments_over, right_hand, right_hand_in,
+    left_hand, ornaments, right_hand, track_chords,
 };
 use chiff::{
     Data, Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Ornament, Part, Phone, Piano,
@@ -55,7 +55,8 @@ fn refuses_an_expression_it_does_not_know() {
 const C: &str = r#""key": {"tonic": 0, "mode": "major"}"#;
 
 fn found(track: &Track, bars: &Bars) -> Harmony {
-    harmonize(track, bars, Key::new(0, Mode::Major)).unwrap()
+    let key = Key::new(0, Mode::Major);
+    Harmony::new(key, track_chords(track, bars, key).unwrap())
 }
 
 /// The track as [`split_hands`] or [`chiff::arrange::left_hand`] returns it,
@@ -130,7 +131,13 @@ fn makes_a_right_hand_fuller_where_asked() {
         ))
     };
     let improvised = |others: &str| improvised_in(C, "", others);
-    let fuller = right_hand(written.clone(), &bars, 0.5, &harmony).unwrap();
+    let fuller = right_hand(
+        written.clone(),
+        &bars,
+        RightFigure::Fuller { amount: 0.5 },
+        &harmony,
+    )
+    .unwrap();
     assert_ne!(fuller, written);
     assert_eq!(improvised(""), fuller);
     let chord = Chord::new(9, ChordKind::Minor);
@@ -141,7 +148,13 @@ fn makes_a_right_hand_fuller_where_asked() {
             r#", "division": 3, "amount": 0.9, "chords": [[0, {"root": 9, "kind": "minor"}]]"#,
             ""
         ),
-        right_hand(written.clone(), &bars.clone().division(3), 0.9, &given).unwrap()
+        right_hand(
+            written.clone(),
+            &bars.clone().division(3),
+            RightFigure::Fuller { amount: 0.9 },
+            &given
+        )
+        .unwrap()
     );
     // The left hand has the chords of the melody alone.
     let both = left_hand(fuller.clone(), &bars, Figure::Broken, &harmony).unwrap();
@@ -194,7 +207,7 @@ fn adds_the_voice_asked_for() {
                 &format!(r#", "right_hand": {{"improvised": {{{hand}{more}}}}}"#),
             )
         };
-        let voice = |figure| right_hand_in(written.clone(), &bars, figure, &harmony).unwrap();
+        let voice = |figure| right_hand(written.clone(), &bars, figure, &harmony).unwrap();
         for (name, figure) in [
             ("second_voice", RightFigure::SecondVoice),
             ("moving_voice", RightFigure::MovingVoice),
@@ -206,7 +219,13 @@ fn adds_the_voice_asked_for() {
             assert_eq!(read, voice(figure), "{instrument}, {name}");
         }
         let usual = match instrument {
-            "piano" => right_hand(written.clone(), &bars, 0.5, &harmony).unwrap(),
+            "piano" => right_hand(
+                written.clone(),
+                &bars,
+                RightFigure::Fuller { amount: 0.5 },
+                &harmony,
+            )
+            .unwrap(),
             "harpsichord" => voice(RightFigure::LuteStyle),
             _ => voice(RightFigure::SecondVoice),
         };
@@ -272,7 +291,7 @@ fn plays_ornaments_where_asked() {
         ))
     };
     let played = |style, amount| {
-        let ornaments = ornaments(&written, &bars, style, amount);
+        let ornaments = ornaments(&written, &bars, style, amount, None);
         play_ornaments(written.clone(), &ornaments, None)
     };
     assert_eq!(improvised(""), played(OrnamentStyle::Harp, 0.33));
@@ -283,8 +302,11 @@ fn plays_ornaments_where_asked() {
                      "chords": [[0, {"root": 5, "kind": "minor"}]]}, "amount": 1"#;
     let given = vec![(Micros(0), Chord::new(5, ChordKind::Minor))];
     let given = Harmony::new(Key::new(5, Mode::Minor), given);
-    let signs = ornaments_over(&written, &bars, OrnamentStyle::Harp, 1.0, &given);
-    assert_ne!(signs, ornaments(&written, &bars, OrnamentStyle::Harp, 1.0));
+    let signs = ornaments(&written, &bars, OrnamentStyle::Harp, 1.0, Some(&given));
+    assert_ne!(
+        signs,
+        ornaments(&written, &bars, OrnamentStyle::Harp, 1.0, None)
+    );
     let over = play_ornaments(written.clone(), &signs, None);
     assert_eq!(improvised(harmony), over);
     for (name, style) in [
@@ -305,7 +327,7 @@ fn plays_ornaments_where_asked() {
     let given = [(2, Ornament::Turn)];
     assert_eq!(turn, play_ornaments(written.clone(), &given, Some(scale)));
     assert_ne!(turn, play_ornaments(written.clone(), &given, None));
-    let added = ornaments(&written, &bars, OrnamentStyle::Folk, 1.0);
+    let added = ornaments(&written, &bars, OrnamentStyle::Folk, 1.0, None);
     assert_eq!(
         read(&format!(
             r#", "ornaments": {{"scale": {json}, "improvised":
