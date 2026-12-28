@@ -51,8 +51,10 @@ assert_eq!(sound.held, 96_000);
   and ornaments
   ([arranging][arranging]).
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
-- `crates/chiff-midi`: reads MIDI files into tracks for chiff to play,
-  optional, not published yet ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-midi/README.md)).
+- `crates/chiff-midi`: reads MIDI files into tracks for chiff to play, and a keyboard
+  played live, optional, not published yet ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-midi/README.md)).
+- `crates/chiff-play`: a program that plays the instruments from a MIDI keyboard
+  ([README](https://github.com/Huluk/chiff/blob/main/crates/chiff-play/README.md)).
 - `crates/chiff-c`: the C interface, `include/chiff.h`, as a static and
   a dynamic library ([C interface][c-interface]).
 - `dart`: the Dart package `chiff`, over the C interface, built from
@@ -72,6 +74,7 @@ Using chiff, best in this order:
 - [Articulation][articulation]: runs, slurs, tonguing, chords, accents, emphasis.
 - [Tracks][tracks]: notes over time, and how they are played.
 - [The timeline][timeline]: a whole piece, rendered while it plays, and stereo.
+- [Playing live][live]: keys struck and let go as they come, from a MIDI keyboard say.
 - [Arranging][arranging]: left and right hands, chords, ornaments, expression and
   rubato made up for a tune.
 
@@ -102,6 +105,7 @@ The C libraries link chiff and serde and carry their notices (see the
 [concepts]: https://github.com/Huluk/chiff/blob/main/doc/concepts.md
 [articulation]: https://github.com/Huluk/chiff/blob/main/doc/articulation.md
 [tracks]: https://github.com/Huluk/chiff/blob/main/doc/tracks.md
+[live]: https://github.com/Huluk/chiff/blob/main/doc/live.md
 [arranging]: https://github.com/Huluk/chiff/blob/main/doc/arranging.md
 [json]: https://github.com/Huluk/chiff/blob/main/doc/dev/json.md
 [dev]: https://github.com/Huluk/chiff/blob/main/doc/dev/README.md

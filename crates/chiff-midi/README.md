@@ -1,7 +1,7 @@
 # chiff-midi
 
 Reads MIDI files into tracks for [`chiff`](https://crates.io/crates/chiff) to
-play. It takes the bytes of a file, opens none itself, and depends on chiff
+play, and a [keyboard played live](#played-live). It takes the bytes of a file, opens none itself, and depends on chiff
 alone.
 
 It is not on crates.io yet. From Rust take both from the repository:
@@ -81,6 +81,25 @@ Not heard, as chiff has nothing of the kind: a bend, a swell or a pedal pressed
 halfway while a note sounds, the soft and the sostenuto pedal, pressure, panning,
 effects, other sounds of a synthesiser, and most percussion. A note of more than
 a minute ends there.
+
+## Played live
+
+`LiveInput` reads what a MIDI keyboard sends, for a player of chiff's to
+[play at once](https://github.com/Huluk/chiff/blob/main/doc/live.md):
+
+```rust
+let (live, mut player) = Live::new(&session, &instrument)?;
+let mut input = LiveInput::new(&instrument).gain_db(-9.0);
+input.read(&bytes, |event| player.play(event));
+```
+
+It takes the bytes as your MIDI library gives them, and opens no device. Read are the
+keys, the sustaining pedal, volume and expression, which are heard on notes that sound
+already, and the messages that end all notes. Velocity is as loud as above. The pitch wheel,
+a change of the program and the clock are left out. It listens on all channels, or on one:
+`LiveInput::channel`.
+
+[chiff-play](https://github.com/Huluk/chiff/blob/main/crates/chiff-play/README.md) is a program that does all of it.
 
 ## Licence
 

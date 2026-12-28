@@ -75,6 +75,7 @@ and F3 must rise, by more than the ±3 % they wander by, as this singer sings th
 | `Phone` | a phone on another instrument than the voice; for now also a hum on a step or a note of a line, or a vowel there on a voice that hums | the flute |
 | `Emphasis` | an emphasis other than 0 on any but the piano and the guitar, for now | the harp |
 | `Release` | a release of percussion | the metronome |
+| `Live` | [playing live](live.md) on the cello, the voice or percussion | the cello |
 | `Melody`, `Harmony`, `Strums` | a track of a [style](tracks.md#styles) the instrument does not play | strums on the piano |
 
 `supports(Capability::Phone)` is true for the voice, although a hum in a line is refused.

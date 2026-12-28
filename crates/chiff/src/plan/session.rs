@@ -90,7 +90,7 @@ impl Session {
         &self.data
     }
 
-    fn check(&self) -> Result<(), Error> {
+    pub(crate) fn check(&self) -> Result<(), Error> {
         check_a4(self.a4_hz)?;
         match &self.tuning {
             Tuning::Table(table) => table.check(),

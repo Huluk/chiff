@@ -106,6 +106,10 @@ pub enum Capability {
     /// and each note of a chord, [`crate::Chord::emphasis`]. The piano and the
     /// guitar have it.
     Emphasis,
+    /// Played live, each note as long as its key happens to be down
+    /// ([`crate::Live`]). The cello and the voice start a note otherwise when
+    /// it is held longer, and the percussion holds none.
+    Live,
 }
 
 /// The plain tone. No options yet.
@@ -567,6 +571,16 @@ impl Instrument {
             ) | (
                 InstrumentKind::Claves | InstrumentKind::Metronome,
                 Capability::Hit
+            ) | (
+                InstrumentKind::PlainTone
+                    | InstrumentKind::Piano
+                    | InstrumentKind::Harp
+                    | InstrumentKind::Harpsichord
+                    | InstrumentKind::Guitar
+                    | InstrumentKind::Flute
+                    | InstrumentKind::Clarinet
+                    | InstrumentKind::Organ,
+                Capability::Live
             )
         )
     }
@@ -641,6 +655,7 @@ mod tests {
             Capability::Strums,
             Capability::Release,
             Capability::Emphasis,
+            Capability::Live,
         ];
         for (instrument, kind) in all {
             assert_eq!(instrument.kind(), kind);
@@ -675,6 +690,7 @@ mod tests {
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
                     Capability::Release => !percussion,
+                    Capability::Live => !percussion && !voice && !cello,
                 };
                 assert_eq!(instrument.supports(what), supported, "{kind:?} {what:?}");
             }

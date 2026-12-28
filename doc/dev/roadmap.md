@@ -87,15 +87,14 @@ sounds with ids and mixed block by block on demand.
   guess belongs in chiff at all or in Tontreffer; a tolerance for programs that
   vary velocities a little by themselves, tried on the reference files; a part
   with no chords tells nothing.
-- **MIDI played live**: [files](../../crates/chiff-midi/README.md) are read. The
-  start of a note is the same however long it is held, but for the voice, so
-  a player could sound the first 0.6 s of each key from ahead and render on
-  while it is held; measured on three keys of each instrument. Ornaments then:
+- **Playing live**: [there](live.md) in Rust, from a [MIDI
+  keyboard](../../crates/chiff-play/README.md) too. To do: C, Dart and JavaScript; slurs on the
+  flute and the clarinet; the cello. Ornaments:
   those that begin with the note played, such as a short shake or a second voice,
   can be chosen as the key goes down. A chord rolled ahead of the beat would have
   to start on the key, and a closing shake needs the end of the phrase, which
   nobody knows yet: the player asks for it, by a pedal or a key set aside, and
-  chiff picks one that fits. As an instrument in an app or as a plugin.
+  chiff picks one that fits. As a plugin.
 - **A SoundFont**, for other users of chiff; not planned soon. An export, not a
   port: a tool renders the notes of the piano, the harp, the guitar and the
   harpsichord, which die away by themselves, into an SF2 file, about 40 MB for
