@@ -9,8 +9,7 @@ use std::collections::BTreeMap;
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::{Place, line};
 use crate::arrange::error::HandError;
-use crate::arrange::fingerstyle;
-use crate::arrange::hands::{Span, Strike, harmonized, upper_strikes};
+use crate::arrange::hands::{Span, Strike, under_melody, with_notes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::open_chords;
 use crate::arrange::right_tables::levels;
@@ -43,23 +42,16 @@ const VOICE_DB: f64 = -8.0;
 
 /// `track` with the left hand of [`left_hand()`](crate::arrange::left_hand()).
 pub(super) fn add(
-    mut track: Track,
+    track: Track,
     bars: &Bars,
     figure: Figure,
     harmony: &Harmony,
 ) -> Result<Track, HandError> {
     let added = made_up(&track, bars, figure, harmony)?;
-    if added.is_empty() {
-        return Ok(track);
-    }
-    if track.style == Style::Melody {
-        track.style = Style::Harmony(Lead::Highest);
-    }
-    track.events.extend(added.into_iter().map(Event::Note));
-    Ok(track)
+    Ok(with_notes(track, added))
 }
 
-/// Whether an instrument has two hands to write for.
+/// Whether an instrument has hands to write for.
 pub(super) fn is_for(kind: InstrumentKind) -> bool {
     matches!(
         kind,
@@ -76,28 +68,12 @@ fn made_up(
     figure: Figure,
     harmony: &Harmony,
 ) -> Result<Vec<TrackNote>, HandError> {
-    let kind = track.instrument.kind();
-    let is_played = match figure {
-        Figure::Fingerstyle => kind == InstrumentKind::Guitar,
-        _ => is_for(kind),
-    };
-    if !is_played {
+    if !is_for(track.instrument.kind()) {
         return Err(HandError::Instrument);
     }
-    if !matches!(track.style, Style::Melody | Style::Harmony(_)) {
-        return Err(HandError::Style);
-    }
-    if !bars.are_valid() {
-        return Err(HandError::Bars);
-    }
-    let melody = upper_strikes(track)?;
-    let (spans, chords) = harmonized(&melody, bars, &harmony.chords);
+    let (melody, (spans, chords)) = under_melody(track, bars, harmony)?;
     if spans.is_empty() {
         return Ok(Vec::new());
-    }
-    if figure == Figure::Fingerstyle {
-        let division = bars.division;
-        return Ok(fingerstyle::play(track, division, &melody, &spans, &chords));
     }
     let touch = Touch::of(track);
     let mut notes = Vec::new();

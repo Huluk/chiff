@@ -237,6 +237,8 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
                              = "as_written",
               "left_hand"?: "as_written" | "split" | {"improvised": left_hand}
                             = "as_written",
+              "fingerstyle"?: "as_written" | {"improvised": fingerstyle}
+                              = "as_written",
               "expression"?: "as_written" | "improvised"
                              | {"improvised": {"strength"?: number = 0.5}}
                              = "as_written",
@@ -256,10 +258,12 @@ left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "key": {"tonic": pitch_class, "mode": mode},
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
                          | "moving_bass" | "open_fifths" | "open_chords"
-                         | "rising" | "strong_and_weak" | "fingerstyle"
-                         | null = null,
+                         | "rising" | "strong_and_weak" | null = null,
               "chords"?: [[micros, chord], ...] | null = null,
               "alone"?: bool = false}
+fingerstyle = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
+               "key": {"tonic": pitch_class, "mode": mode},
+               "chords"?: [[micros, chord], ...] | null = null}
 mode       = "major" | "minor" | "dorian" | "mixolydian"
 chord      = {"root": pitch_class, "kind": "major" | "minor" | "7" | "m7"
                          | "maj7" | "dim" | "6" | "m6" | "m7b5" | "7b5"}
@@ -305,7 +309,7 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
 
 ### What chiff adds to a track
 
-`right_hand`, `left_hand`, `expression` and `ornaments` ask for the steps of
+`right_hand`, `left_hand`, `fingerstyle`, `expression` and `ornaments` ask for the steps of
 [arranging](../arranging.md), in that order. Left out, the track is played as written.
 
 - **`"left_hand": "split"`** divides the notes between two hands as `split_hands`
@@ -327,6 +331,9 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
     counts: how many, from 0, none, to 1.
   - Give both hands the same `key` and `chords`. Without `chords` both find the same,
     as both look at the melody alone.
+- **`"fingerstyle": {"improvised": ...}`** has a guitar accompany its own tune, as
+  `fingerstyle` does. `bars`, `beats`, `division`, `key` and `chords` are as for a
+  left hand. Both hands are refused on a guitar, and this on every other instrument.
 - **`"expression": "improvised"`** is `improvise::expression` at a strength of 0.5, or
   at the `strength` given, from 0 to 1.
 - **`"ornaments": {"given": ...}`** plays each of them, as `play_ornaments` does, on
@@ -335,7 +342,7 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
 - **`"ornaments": {"improvised": ...}`** plays those that `ornaments` chooses,
   without a `style` in the instrument's `OrnamentStyle::usual`. The style `"harp"`
   adds notes of the chords of `harmony`, as in Rust; without it of those
-  of an improvised left hand, else of chords found in a key of `scale`, if given.
+  of an improvised left hand or `fingerstyle`, else of chords found in a key of `scale`, if given.
 - **`scale`** says which pitch classes belong to the key: the notes above and below are
   the next of it. Without one they are guessed from what the track sounds more.
 - The numbers of a second voice and of chords are semitones below the note, 0 for none.

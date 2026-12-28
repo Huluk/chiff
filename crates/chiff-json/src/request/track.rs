@@ -11,7 +11,7 @@ use chiff::{
 };
 use serde::Deserialize;
 
-use super::arrange::{ArrangedJson, FullerJson};
+use super::arrange::{ArrangedJson, FingerstyleJson, FullerJson};
 use super::{
     AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
     StrengthJson, narrow,
@@ -53,6 +53,8 @@ pub(crate) struct TrackJson {
     #[serde(default)]
     left_hand: LeftHandJson,
     #[serde(default)]
+    fingerstyle: FingerstyleModeJson,
+    #[serde(default)]
     expression: ExpressionJson,
     #[serde(default)]
     ornaments: OrnamentsJson,
@@ -77,6 +79,16 @@ enum LeftHandJson {
     AsWritten,
     Split,
     Improvised(ArrangedJson),
+}
+
+/// Whether [`chiff::arrange::fingerstyle`] has a guitar accompany the tune of the
+/// track as it is read, before its expression.
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum FingerstyleModeJson {
+    #[default]
+    AsWritten,
+    Improvised(FingerstyleJson),
 }
 
 pub(super) fn division() -> u8 {
@@ -236,9 +248,9 @@ pub(crate) fn parse_signs(json: &str) -> Result<Vec<(usize, OrnamentJson)>, Read
 struct Plain {
     track: Track,
     ornaments: OrnamentsJson,
-    /// Those of a left hand made up.
+    /// Those of a left hand or a guitar's accompaniment made up.
     chords: Option<Harmony>,
-    /// Whether that hand is all that is played.
+    /// Whether that left hand is all that is played.
     alone: bool,
 }
 
@@ -307,6 +319,14 @@ fn plain(json: TrackJson) -> Result<Plain, ReadError> {
     let track = match left_hand {
         None => track,
         Some(hand) => hand.play_under(track).map_err(ReadError::Hand)?,
+    };
+    // No instrument takes both this and a hand.
+    let (track, chords) = match json.fingerstyle {
+        FingerstyleModeJson::AsWritten => (track, chords),
+        FingerstyleModeJson::Improvised(json) => {
+            let (track, harmony) = json.play_with(track).map_err(ReadError::Hand)?;
+            (track, Some(harmony))
+        }
     };
     let track = match json.expression {
         ExpressionJson::AsWritten => track,

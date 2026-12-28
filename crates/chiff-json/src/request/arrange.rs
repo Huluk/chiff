@@ -6,7 +6,8 @@ use std::fmt;
 
 use chiff::arrange::{
     Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure,
-    Strum, Strumming, Tune, TuneError, TuneNote, grip, left_hand, right_hand, strums, track_chords,
+    Strum, Strumming, Tune, TuneError, TuneNote, fingerstyle, grip, left_hand, right_hand, strums,
+    track_chords,
 };
 use chiff::{Error as ChiffError, Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
@@ -43,6 +44,19 @@ pub(crate) struct FullerJson {
     /// Of the notes under a piano's melody without a figure.
     #[serde(default = "amount")]
     amount: f64,
+    key: KeyJson,
+    #[serde(default)]
+    chords: Option<Vec<(i64, ChordJson)>>,
+}
+
+/// The accompaniment a guitar plays under its own tune.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FingerstyleJson {
+    bars: Vec<i64>,
+    beats: u8,
+    #[serde(default = "division")]
+    division: u8,
     key: KeyJson,
     #[serde(default)]
     chords: Option<Vec<(i64, ChordJson)>>,
@@ -151,7 +165,6 @@ enum FigureJson {
     OpenChords,
     Rising,
     StrongAndWeak,
-    Fingerstyle,
 }
 
 #[derive(Deserialize)]
@@ -257,6 +270,11 @@ pub(crate) fn parse_left_hand(json: &str) -> Result<ArrangedJson, serde_json::Er
 
 /// Reads notes to write for the right hand from their JSON.
 pub(crate) fn parse_fuller(json: &str) -> Result<FullerJson, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
+/// Reads a guitar's accompaniment to write from its JSON.
+pub(crate) fn parse_fingerstyle(json: &str) -> Result<FingerstyleJson, serde_json::Error> {
     serde_json::from_str(json)
 }
 
@@ -438,6 +456,19 @@ impl FullerJson {
     }
 }
 
+impl FingerstyleJson {
+    /// `track` with the notes added after its events, and the harmony they have.
+    pub(crate) fn play_with(self, track: Track) -> Result<(Track, Harmony), HandFailure> {
+        let bars = bars(&self.bars, self.beats, self.division);
+        harmony(&track, &bars, &self.key, self.chords.as_deref())
+            .and_then(|harmony| Ok((fingerstyle(track, &bars, &harmony)?, harmony)))
+            .map_err(|error| HandFailure {
+                hand: "fingerstyle",
+                error,
+            })
+    }
+}
+
 /// A left hand to write once its harmony is known.
 pub(crate) struct Arranged {
     bars: Bars,
@@ -488,7 +519,6 @@ impl Arranged {
             Some(FigureJson::OpenChords) => Figure::OpenChords,
             Some(FigureJson::Rising) => Figure::Rising,
             Some(FigureJson::StrongAndWeak) => Figure::StrongAndWeak,
-            Some(FigureJson::Fingerstyle) => Figure::Fingerstyle,
         };
         left_hand(track, &self.bars, figure, &self.harmony).map_err(of_left_hand)
     }

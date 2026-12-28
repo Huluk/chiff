@@ -192,6 +192,29 @@ void main() {
     );
   });
 
+  test('has a guitar accompany its tune, and no other instrument', () {
+    final request = {...bars}..remove('figure');
+    final song = melody(instrument: 'guitar');
+    final added = arrangeFingerstyle(song, request);
+    expect(added, isNotEmpty);
+    final both = {
+      ...song,
+      'style': {
+        'harmony': {'lead': 'highest'},
+      },
+      'events': [...song['events']! as List<Object?>, ...added],
+    };
+    expect(
+      played(both),
+      played({
+        ...song,
+        'fingerstyle': {'improvised': request},
+      }),
+    );
+    expect(() => arrangeFingerstyle(melody(), request), refusesTheHand);
+    expect(() => arrangeLeftHand(song, request), refusesTheHand);
+  });
+
   test('refuses a left hand for a flute', () {
     expect(
       () => arrangeLeftHand(melody(instrument: 'flute'), given),

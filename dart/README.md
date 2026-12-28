@@ -52,6 +52,9 @@ long sounds in an isolate of their own (`Isolate.run`).
   `key` and what is known of the `figure`, the `chords` and, for a piano, the
   `amount`.
   Add them to the track before `arrangeLeftHand`.
+- `arrangeFingerstyle(track, fingerstyle)`: likewise the bass and broken chords with
+  which a [guitar](../doc/arranging.md#fingerstyle-guitar) accompanies its own tune;
+  `fingerstyle` holds the `bars`, the `key` and, if known, the `chords`.
 - `findOrnaments(track)`: the ornaments a track is played with, each with the
   place of its event, in the names its `ornaments` take under `given`: to show
   them, or to choose them over a whole song and play it in parts

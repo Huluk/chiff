@@ -61,6 +61,31 @@ pub unsafe extern "C" fn chiff_arrange_right_hand(
     }
 }
 
+/// Writes the notes with which a guitar accompanies the tune of the track `json`
+/// describes, as `fingerstyle` says, and puts them into `out`, as
+/// [`chiff_arrange_left_hand`] does.
+///
+/// # Safety
+///
+/// As [`chiff_arrange_left_hand`], with `fingerstyle` for `left_hand`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_fingerstyle(
+    json: *const c_char,
+    fingerstyle: *const c_char,
+    out: *mut *mut c_char,
+    place: *mut ChiffErrorPlace,
+) -> c_int {
+    // SAFETY: the contract above is `written`'s.
+    unsafe {
+        written(
+            (json, fingerstyle, "fingerstyle"),
+            chiff_json::fingerstyle_json,
+            out,
+            place,
+        )
+    }
+}
+
 /// Puts the ornaments the track `json` describes is played with into `out`: a
 /// JSON array of places of events and ornaments, the shape of its `given` ones;
 /// empty without any.
@@ -547,28 +572,41 @@ mod tests {
 
     #[test]
     fn refuses_hands_it_cannot_write() {
-        let split = melody("piano", "").replacen("77}", r#"77}, "hand": "lower""#, 1);
-        let early = melody("piano", "").replacen("\"start\": 1000000", "\"start\": -1", 1);
         let at = |event| ChiffErrorPlace { track: 0, event };
         let nowhere = ChiffErrorPlace {
             track: 0,
             ..UNKNOWN
         };
         let backwards = GOOD.replacen("[0, 4000000]", "[4000000, 0]", 1);
-        let hands: [(Arrange, &str, &[&str]); 2] = [
-            // A guitar has a hand of its own under its tune.
-            (chiff_arrange_left_hand, "left_hand: ", &["flute"]),
+        let hands: [(Arrange, &str, &str, &[&str]); 3] = [
+            (
+                chiff_arrange_left_hand,
+                "left_hand: ",
+                "piano",
+                &["flute", "guitar"],
+            ),
             (
                 chiff_arrange_right_hand,
                 "right_hand: ",
+                "piano",
                 &["flute", "guitar"],
             ),
+            (
+                chiff_arrange_fingerstyle,
+                "fingerstyle: ",
+                "guitar",
+                &["piano"],
+            ),
         ];
-        for (arrange, name, others) in hands {
+        for (arrange, name, on, others) in hands {
+            let tune = melody(on, "");
+            assert_ne!(written_by(arrange, &tune, GOOD), "[]");
+            let split = tune.replacen("77}", r#"77}, "hand": "lower""#, 1);
+            let early = tune.replacen("\"start\": 1000000", "\"start\": -1", 1);
             let mut cases = vec![
-                (split.clone(), GOOD, at(0)),
-                (early.clone(), GOOD, at(1)),
-                (melody("piano", ""), &*backwards, nowhere),
+                (split, GOOD, at(0)),
+                (early, GOOD, at(1)),
+                (tune, &*backwards, nowhere),
             ];
             cases.extend(others.iter().map(|on| (melody(on, ""), GOOD, nowhere)));
             for (json, hand, place) in cases {
@@ -577,12 +615,6 @@ mod tests {
                 assert!(last_error().starts_with(name), "{}", last_error());
             }
         }
-        let fingerstyle = GOOD.replacen('{', r#"{"figure": "fingerstyle", "#, 1);
-        let usual = written_by(chiff_arrange_left_hand, &melody("guitar", ""), GOOD);
-        let named = written_by(chiff_arrange_left_hand, &melody("guitar", ""), &fingerstyle);
-        assert!(usual != "[]" && usual == named, "{usual}");
-        let piano = call(chiff_arrange_left_hand, &melody("piano", ""), &fingerstyle);
-        assert_eq!(piano, (CHIFF_ERROR_INVALID_HAND, None, nowhere));
     }
 
     fn signs(json: &str) -> (c_int, Option<String>, ChiffErrorPlace) {

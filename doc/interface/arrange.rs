@@ -29,6 +29,12 @@ pub fn right_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError>;
 
+pub fn fingerstyle(
+    track: Track,
+    bars: &Bars,
+    harmony: &Harmony,
+) -> Result<Track, HandError>;
+
 pub fn ornaments(
     track: &Track,
     bars: &Bars,
@@ -178,7 +184,6 @@ pub enum Figure {
     OpenChords,
     Rising,
     StrongAndWeak,
-    Fingerstyle,
 }
 impl Figure {
     pub fn usual(instrument: &Instrument) -> Figure;

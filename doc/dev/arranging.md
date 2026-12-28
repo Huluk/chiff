@@ -43,7 +43,7 @@ and back, a note for each part of a beat, ringing on until the chord changes, as
 under a pedal; `BassAndChords`, the root on the first beat and the chord on the
 others; `Held`, a triad struck at once. `Hymn`, `MovingBass`, `OpenFifths` and
 the three open ones, `OpenChords`, `Rising` and `StrongAndWeak`, are described
-below, and `Fingerstyle` [by itself](#a-guitar-alone). The last chord is always held. The lowest roots lie from D2
+below. The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
 
@@ -124,7 +124,9 @@ numbers are set by ear.
 
 ## A guitar alone
 
-`Fingerstyle` (`fingerstyle.rs`) writes the hand under a guitar's tune. All of it is by
+`fingerstyle` (`fingerstyle.rs`) writes the accompaniment under a guitar's tune. It is no
+`Figure` of a left hand: thumb and fingers of one hand pluck both tune and accompaniment,
+and it takes both hands to play any of it. All of it is by
 judgement; no openly licensed fingerstyle arrangements were looked for to fit it to.
 
 **What a hand can hold.** Each note, those of the tune too, has a string and a fret. The

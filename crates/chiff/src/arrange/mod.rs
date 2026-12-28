@@ -5,8 +5,8 @@
 //! counted from and fitted to are credited in `CREDITS.md`.
 //!
 //! It writes a left hand under a melody ([`left_hand()`]) and notes under the
-//! melody for a piano's right hand ([`right_hand()`]), in the key and the
-//! chords of a [`Harmony`], and says which notes get an ornament
+//! melody for a piano's right hand ([`right_hand()`]), or has a guitar accompany
+//! its own tune ([`fingerstyle()`]), in the key and the chords of a [`Harmony`], and says which notes get an ornament
 //! ([`ornaments()`]), as signs that [`crate::play_ornaments`] plays:
 //!
 //! ```
@@ -108,8 +108,7 @@ use crate::{Micros, Ornament, Track, TuningTable};
 use chord_tables::TABLES;
 
 /// `track` with a left hand made up under its melody, for a piano, a
-/// harpsichord, an organ or a harp, and for a guitar with a bass and broken
-/// chords, [`Figure::Fingerstyle`]: to call before
+/// harpsichord, an organ or a harp: to call before
 /// [`crate::improvise::expression()`] and [`crate::Part::track`].
 ///
 /// It plays the chords of `harmony`, which [`track_chords()`] finds where they are
@@ -119,7 +118,7 @@ use chord_tables::TABLES;
 /// of equals; one that ends before the first of them has no notes. The notes of
 /// `figure` are added after the events of the track, of
 /// [`Hand::Lower`](crate::Hand::Lower), without a weight, at 0 dB but for a
-/// hymn's, those of open chords and a guitar's, each below the melody that sounds with it. They
+/// hymn's and those of open chords, each below the melody that sounds with it. They
 /// start with the bar the melody starts in (after an upbeat of less than half a bar, with the
 /// next) and end with the melody. A [`Style::Melody`](crate::Style::Melody)
 /// becomes a [`Style::Harmony`](crate::Style::Harmony) led by its highest
@@ -128,8 +127,7 @@ use chord_tables::TABLES;
 /// the lowest note on.
 ///
 /// Without a note or a chord in the bars the track comes back as it is. It is
-/// refused on another instrument, with [`Figure::Fingerstyle`] on all but the guitar
-/// and any other figure there, in another style, where a note is already of
+/// refused on another instrument, in another style, where a note is already of
 /// the lower hand, where its times are refused, and where the bars are
 /// not as [`Bars`] says.
 pub fn left_hand(
@@ -142,7 +140,7 @@ pub fn left_hand(
 }
 
 /// `track` with notes made up under its melody as `figure` says, in the hand that plays
-/// it, for the instruments of [`left_hand()`] but the guitar: to call before that, which stays below them
+/// it, for the instruments of [`left_hand()`]: to call before that, which stays below them
 /// and leaves a voice the notes it comes to.
 ///
 /// [`RightFigure::usual`] says which suits an instrument. The key and the chords are those
@@ -171,6 +169,46 @@ pub fn right_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError> {
     right_figures::add(track, bars, figure, harmony)
+}
+
+/// `track`, a guitar's, with an accompaniment under its tune that the same player
+/// plays: a bass for the thumb and between its notes a broken chord for the
+/// fingers, where the tune leaves them time. To call before
+/// [`crate::improvise::expression()`] and [`crate::Part::track`].
+///
+/// Each note lies on a string the tune does not need, all in reach of one hand, and
+/// rings on until its string is plucked again or the hand moves on. Under notes that
+/// no hand holds with a chord it rests. The last chord is rolled from the bass up.
+///
+/// It plays the chords of `harmony`, which [`track_chords()`] finds where they are not
+/// known; its key is not read. Chords change, and the notes start and end, as in
+/// [`left_hand()`]. They are added after the events of the track, of
+/// [`Hand::Lower`](crate::Hand::Lower), 6 dB softer than the tune and those of the
+/// broken chord 9 dB. A [`Style::Melody`](crate::Style::Melody) becomes a
+/// [`Style::Harmony`](crate::Style::Harmony) led by its highest notes; the events there
+/// stay as they are. The same track, bars and harmony give the same notes.
+///
+/// Without a note or a chord in the bars the track comes back as it is. It is refused
+/// on another instrument than the guitar, and else as [`left_hand()`] is.
+///
+/// ```
+/// use chiff::arrange::{Bars, Chord, ChordKind, Harmony, Key, Mode, fingerstyle};
+/// use chiff::{Event, Guitar, Instrument, Micros, Pitch, Style, Track, TrackNote};
+///
+/// let notes = [64, 67, 72, 67].into_iter().zip(0..).map(|(key, i)| {
+///     Event::Note(TrackNote::new(Pitch::Key(key), Micros(i * 500_000), Micros(500_000)))
+/// });
+/// let guitar = Instrument::Guitar(Guitar::default());
+/// let track = Track::new(guitar, Style::Melody, notes.collect());
+/// let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 4);
+/// let c = (Micros(0), Chord::new(0, ChordKind::Major));
+/// let harmony = Harmony::new(Key::new(0, Mode::Major), vec![c]);
+/// let track = fingerstyle(track, &bars, &harmony)?;
+/// assert!(track.events.len() > 4);
+/// # Ok::<(), chiff::arrange::HandError>(())
+/// ```
+pub fn fingerstyle(track: Track, bars: &Bars, harmony: &Harmony) -> Result<Track, HandError> {
+    fingerstyle::add(track, bars, harmony)
 }
 
 /// Ornaments a player adds unasked to `track`, by the place of their notes in
