@@ -121,7 +121,8 @@ assert_eq!(voicings(&row), [[48, 52, 55, 60], [45, 52, 57, 60]]);
 ## Left hand
 
 `left_hand(track, &bars, figure, &harmony)` writes a left hand under a melody, on
-the piano, the harpsichord, the organ and the harp. `Figure::usual(&instrument)`
+the piano, the harpsichord, the organ and the harp. A guitar plays its tune and a
+[bass and broken chords](#fingerstyle-guitar) under it. `Figure::usual(&instrument)`
 gives the usual figure for each.
 
 | `Figure` | What it plays | Usual for |
@@ -135,6 +136,7 @@ gives the usual figure for each.
 | `OpenChords` | root, fifth and tenth let ring, and a figure that rises where the tune holds a note | concert harp |
 | `Rising` | close triads in the octave under the tune, and the rising figure | |
 | `StrongAndWeak` | a rolled chord on the strong beat, a softer one on the weak | folk harp |
+| `Fingerstyle` | a thumb's bass and broken chords between the notes of the tune; a guitar's alone, and its only one | guitar |
 
 A figure starts anew with each chord and each bar. The last chord is held. A note
 that would come within a minor third of the melody is left out, and `MovingBass`
@@ -142,6 +144,28 @@ rests where the melody goes too low for it.
 
 It is refused with a [`HandError`](errors.md#errors-of-a-hand) on another
 instrument, for bars out of order, and where the track has a lower hand already.
+
+### Fingerstyle guitar
+
+One guitar plays a tune with its own accompaniment:
+
+```rust
+let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
+let track = Track::new(nylon, Style::Melody, events);
+let track = left_hand(track, &bars, Figure::Fingerstyle, &harmony)?;
+```
+
+- The thumb plays a bass on the strong beats, the fingers break the chord between
+  them. Where the tune is quick they leave it alone. The last chord is played from
+  the bass up.
+- Every note can be played: one to a string, and all that sounds together in reach
+  of one hand. A string rings on until it is plucked again or the hand moves.
+- The tune stays as it is. Under notes that no hand can hold with a chord, as below E2 or
+  above B5, it is alone.
+- **Pitch**: the best place for a tune is from about G3 to E5. A higher one leaves less room for
+  low strings; try it an octave or a fifth lower. (Guitar music is written an octave higher
+  than it sounds.)
+- **Sound**: leave `attack` unset, so that the strings are plucked with a finger.
 
 ## Right hand
 

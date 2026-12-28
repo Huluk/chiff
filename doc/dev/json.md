@@ -256,7 +256,8 @@ left_hand  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "key": {"tonic": pitch_class, "mode": mode},
               "figure"?: "broken" | "bass_and_chords" | "held" | "hymn"
                          | "moving_bass" | "open_fifths" | "open_chords"
-                         | "rising" | "strong_and_weak" | null = null,
+                         | "rising" | "strong_and_weak" | "fingerstyle"
+                         | null = null,
               "chords"?: [[micros, chord], ...] | null = null,
               "alone"?: bool = false}
 mode       = "major" | "minor" | "dorian" | "mixolydian"

@@ -1,6 +1,6 @@
 //! Renders melodies alone, and with a left hand made up under them in each
-//! figure, on the piano, the organ, both harps and the harpsichord, the piano
-//! and the harps with an improvised expression, for listening.
+//! figure, on the piano, the organ, both harps and the harpsichord, and on two
+//! guitars fingerstyle, all with an improvised expression, for listening.
 //!
 //! cargo run --release -p chiff-organ --example left_hand -- DIR
 //!
@@ -10,8 +10,8 @@
 
 use chiff::arrange::{Bars, Figure, Harmony, left_hand, track_chords, track_key};
 use chiff::{
-    Event, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
-    Session, Style, Timeline, Track, TrackNote, improvise,
+    Event, Guitar, GuitarKind, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ,
+    Part, Piano, Pitch, Session, Style, Timeline, Track, TrackNote, improvise,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -76,7 +76,7 @@ fn melodies() -> Vec<Melody> {
     ]
 }
 
-fn instruments() -> [(&'static str, Instrument); 5] {
+fn instruments() -> [(&'static str, Instrument); 7] {
     [
         ("piano", Instrument::Piano(Piano::default())),
         ("organ", Instrument::Organ(Organ::default())),
@@ -89,6 +89,11 @@ fn instruments() -> [(&'static str, Instrument); 5] {
             "harpsichord",
             Instrument::Harpsichord(Harpsichord::default()),
         ),
+        (
+            "nylon-guitar",
+            Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),
+        ),
+        ("steel-guitar", Instrument::Guitar(Guitar::default())),
     ]
 }
 
@@ -130,10 +135,16 @@ fn main() -> Res<()> {
             ("open-chords", Some(Figure::OpenChords)),
             ("rising", Some(Figure::Rising)),
             ("strong-and-weak", Some(Figure::StrongAndWeak)),
+            ("fingerstyle", Some(Figure::Fingerstyle)),
         ]
         .into_iter()
         .flat_map(|version| instruments().map(|on| (on, version)))
         {
+            // A guitar plays this figure alone, the others any but this.
+            let guitar = matches!(instrument, Instrument::Guitar(_));
+            if figure.is_some_and(|figure| guitar != (figure == Figure::Fingerstyle)) {
+                continue;
+            }
             let track = Track::new(instrument, Style::Melody, events.clone())
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.

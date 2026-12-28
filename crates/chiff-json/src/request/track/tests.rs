@@ -109,6 +109,27 @@ fn finds_or_makes_up_a_left_hand_where_asked() {
     }
 }
 
+/// A guitar's own figure, by its name and as the usual one.
+#[test]
+fn plays_a_guitar_fingerstyle() {
+    let read = |more: &str| {
+        read(&format!(
+            r#"{{"instrument": {{"guitar": {{}}}}, "style": "melody"{more}, "events": [
+                    {{"note": {{"pitch": {{"key": 64}}, "start": 0, "length": 2000000}}}}]}}"#
+        ))
+    };
+    let written = read("");
+    let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 4);
+    let harmony = found(&written, &bars);
+    let both = left_hand(written.clone(), &bars, Figure::Fingerstyle, &harmony).unwrap();
+    assert!(both.events.len() > 1);
+    for figure in ["", r#", "figure": "fingerstyle""#] {
+        let hand = format!(r#""bars": [0, 2000000], "beats": 4, {C}{figure}"#);
+        let hand = format!(r#", "left_hand": {{"improvised": {{{hand}}}}}"#);
+        assert_eq!(read(&hand), both, "{figure}");
+    }
+}
+
 /// The track as [`chiff::arrange::right_hand`] returns it, before a left hand
 /// and the expression.
 #[test]

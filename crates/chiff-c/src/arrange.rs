@@ -556,7 +556,8 @@ mod tests {
         };
         let backwards = GOOD.replacen("[0, 4000000]", "[4000000, 0]", 1);
         let hands: [(Arrange, &str, &[&str]); 2] = [
-            (chiff_arrange_left_hand, "left_hand: ", &["flute", "guitar"]),
+            // A guitar has a hand of its own under its tune.
+            (chiff_arrange_left_hand, "left_hand: ", &["flute"]),
             (
                 chiff_arrange_right_hand,
                 "right_hand: ",
@@ -576,6 +577,12 @@ mod tests {
                 assert!(last_error().starts_with(name), "{}", last_error());
             }
         }
+        let fingerstyle = GOOD.replacen('{', r#"{"figure": "fingerstyle", "#, 1);
+        let usual = written_by(chiff_arrange_left_hand, &melody("guitar", ""), GOOD);
+        let named = written_by(chiff_arrange_left_hand, &melody("guitar", ""), &fingerstyle);
+        assert!(usual != "[]" && usual == named, "{usual}");
+        let piano = call(chiff_arrange_left_hand, &melody("piano", ""), &fingerstyle);
+        assert_eq!(piano, (CHIFF_ERROR_INVALID_HAND, None, nowhere));
     }
 
     fn signs(json: &str) -> (c_int, Option<String>, ChiffErrorPlace) {

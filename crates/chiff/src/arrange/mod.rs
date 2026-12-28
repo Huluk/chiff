@@ -68,6 +68,7 @@ mod check;
 mod chord_tables;
 mod chords;
 mod downbeat;
+mod fingerstyle;
 mod form;
 mod galant;
 mod grips;
@@ -107,7 +108,8 @@ use crate::{Micros, Ornament, Track, TuningTable};
 use chord_tables::TABLES;
 
 /// `track` with a left hand made up under its melody, for a piano, a
-/// harpsichord, an organ or a harp: to call before
+/// harpsichord, an organ or a harp, and for a guitar with a bass and broken
+/// chords, [`Figure::Fingerstyle`]: to call before
 /// [`crate::improvise::expression()`] and [`crate::Part::track`].
 ///
 /// It plays the chords of `harmony`, which [`track_chords()`] finds where they are
@@ -117,7 +119,7 @@ use chord_tables::TABLES;
 /// of equals; one that ends before the first of them has no notes. The notes of
 /// `figure` are added after the events of the track, of
 /// [`Hand::Lower`](crate::Hand::Lower), without a weight, at 0 dB but for a
-/// hymn's and those of open chords, each below the melody that sounds with it. They
+/// hymn's, those of open chords and a guitar's, each below the melody that sounds with it. They
 /// start with the bar the melody starts in (after an upbeat of less than half a bar, with the
 /// next) and end with the melody. A [`Style::Melody`](crate::Style::Melody)
 /// becomes a [`Style::Harmony`](crate::Style::Harmony) led by its highest
@@ -126,7 +128,8 @@ use chord_tables::TABLES;
 /// the lowest note on.
 ///
 /// Without a note or a chord in the bars the track comes back as it is. It is
-/// refused on another instrument, in another style, where a note is already of
+/// refused on another instrument, with [`Figure::Fingerstyle`] on all but the guitar
+/// and any other figure there, in another style, where a note is already of
 /// the lower hand, where its times are refused, and where the bars are
 /// not as [`Bars`] says.
 pub fn left_hand(
@@ -139,7 +142,7 @@ pub fn left_hand(
 }
 
 /// `track` with notes made up under its melody as `figure` says, in the hand that plays
-/// it, for the instruments of [`left_hand()`]: to call before that, which stays below them
+/// it, for the instruments of [`left_hand()`] but the guitar: to call before that, which stays below them
 /// and leaves a voice the notes it comes to.
 ///
 /// [`RightFigure::usual`] says which suits an instrument. The key and the chords are those

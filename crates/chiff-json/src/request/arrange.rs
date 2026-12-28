@@ -151,6 +151,7 @@ enum FigureJson {
     OpenChords,
     Rising,
     StrongAndWeak,
+    Fingerstyle,
 }
 
 #[derive(Deserialize)]
@@ -487,6 +488,7 @@ impl Arranged {
             Some(FigureJson::OpenChords) => Figure::OpenChords,
             Some(FigureJson::Rising) => Figure::Rising,
             Some(FigureJson::StrongAndWeak) => Figure::StrongAndWeak,
+            Some(FigureJson::Fingerstyle) => Figure::Fingerstyle,
         };
         left_hand(track, &self.bars, figure, &self.harmony).map_err(of_left_hand)
     }

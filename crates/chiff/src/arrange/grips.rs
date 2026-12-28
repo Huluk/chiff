@@ -4,7 +4,7 @@ use crate::TuningTable;
 use crate::arrange::harmony::{Chord, ChordKind};
 
 /// The keys of the open strings: E2, A2, D3, G3, B3 and E4.
-const STRINGS: [u8; 6] = [40, 45, 50, 55, 59, 64];
+pub(super) const STRINGS: [u8; 6] = [40, 45, 50, 55, 59, 64];
 
 /// The fret of each string, from the lowest on.
 type Frets = [i8; 6];
