@@ -76,8 +76,9 @@ URMP. No slurs of a bass clarinet were recorded; it has the B♭ clarinet's.
 
 ## Emphasis
 
-`src/emphasis.rs`: what an emphasis of 1 adds to the partials is how they change from mf
-to ff, of −1 from mf to pp.
+`src/emphasis.rs`: what an emphasis adds to the partials is how they change from mf to
+ff, below 0 from mf to pp. The recordings stand at 0.8 and −0.8, by ear
+(`emphasis_recorded` in `inputs.toml`); 1 and −1 go a quarter farther.
 
 - Each key's note is set against the mf of the same key, both levels against their
   fundamental, in bands around 250 Hz to 6.3 kHz. Loud partials count for more, as a band is
@@ -87,7 +88,7 @@ to ff, of −1 from mf to pp.
 - From one band to the next the change never turns back: the highest partials are lost in
   the noise on both sides, where they seem not to change.
 - `check` compares the tables (`strong`, `gentle`) and also reads the change off chiff's own
-  notes as off the recordings (`heard`): within 4 dB at 1 and 9 dB at −1.
+  notes at ±0.8 as off the recordings (`heard`): within 4 dB at 0.8 and 9 dB at −0.8.
 
 What else changes in the recordings and is not in chiff, as the median over the keys and the
 middle half of them:

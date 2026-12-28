@@ -32,17 +32,17 @@ clarion register begins. Its breath is 7 dB louder than the B♭ clarinet's.
 
 [Emphasis](../../articulation.md#emphasis) changes the level of each partial against the
 fundamental, by note and Hz (`emphasis.rs`), in dB in proportion to the emphasis. The note
-is then brought to note loudness as any other. At 1 the partials are those of an ff, at −1
-those of a pp:
+is then brought to note loudness as any other. At 0.8 the partials are those of the
+recorded ff, at −0.8 those of the pp; 1 and −1 go a quarter farther:
 
 | Clarinet | Key | near | at 1 | at −1 |
 |---|---|---|---|---|
-| bass | G♯2 | 1 kHz | +1 dB | −18 dB |
-| | | 4 kHz | +7 dB | −21 dB |
-| B♭ | C4 | 1 kHz | +2 dB | −24 dB |
-| | | 2.5 kHz | +5 dB | −32 dB |
-| | D5 | 2.5 kHz | +4 dB | −18 dB |
-| | | 4 kHz | +6 dB | −20 dB |
+| bass | G♯2 | 1 kHz | +1 dB | −23 dB |
+| | | 4 kHz | +9 dB | −26 dB |
+| B♭ | C4 | 1 kHz | +3 dB | −30 dB |
+| | | 2.5 kHz | +6 dB | −40 dB |
+| | D5 | 2.5 kHz | +5 dB | −23 dB |
+| | | 4 kHz | +8 dB | −25 dB |
 
 The reed closes for part of each cycle when blown hard and never when blown softly, so
 the soft end lies much farther from the middle than the loud one.
