@@ -5,6 +5,8 @@ mod compare;
 #[cfg(test)]
 mod faults;
 mod renders;
+#[cfg(test)]
+mod repeats;
 
 use std::path::Path;
 use std::process::ExitCode;
