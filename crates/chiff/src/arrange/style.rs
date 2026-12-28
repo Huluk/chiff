@@ -41,12 +41,19 @@ pub enum Figure {
     /// The bass on the first beat of a bar, or of half a bar, with the chord
     /// rolled over it, and its fifth and octave together, softer, on the last.
     StrongAndWeak,
+    /// A guitar's alone: a bass for the thumb and between its notes a broken chord
+    /// for the fingers, where the tune leaves them time. Each note lies on a string
+    /// the tune does not need, all in reach of one hand, and rings on until its
+    /// string is plucked again or the hand moves on. Under notes that no hand holds
+    /// with a chord it rests.
+    Fingerstyle,
 }
 
 impl Figure {
     /// The figure that suits `instrument`: a hymn on the organ, whose notes
     /// do not fade, a moving bass on the harpsichord, strong and weak beats
-    /// on the folk harp, open chords on the concert harp, else a broken chord.
+    /// on the folk harp, open chords on the concert harp, fingerstyle on the
+    /// guitar, else a broken chord.
     pub fn usual(instrument: &Instrument) -> Figure {
         match instrument.kind() {
             InstrumentKind::Organ => Figure::Hymn,
@@ -55,6 +62,7 @@ impl Figure {
                 Instrument::Harp(harp) if harp.kind == HarpKind::Folk => Figure::StrongAndWeak,
                 _ => Figure::OpenChords,
             },
+            InstrumentKind::Guitar => Figure::Fingerstyle,
             _ => Figure::Broken,
         }
     }

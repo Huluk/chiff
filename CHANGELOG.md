@@ -57,6 +57,10 @@ What someone calling chiff meets differently, one section per version of
   on, the root in the bass and each chord near the one before. It needs no melody, bars
   or key. In C it is `chiff_arrange_voicings`, in Dart and JavaScript `findVoicings`.
 
+- **Fingerstyle guitar**: `left_hand` with `Figure::Fingerstyle` (`"fingerstyle"`) puts a
+  bass and broken chords under a guitar's tune, on strings and frets that one hand can
+  hold. It is the guitar's usual and only figure, which was refused before.
+
 - **A guitar's strums**: `chiff::arrange::strums` has a guitar accompany a `Tune` by its
   chords, by the metre of each bar, and `grip` gives the keys it plays a chord with. In
   tunings other than equal temperament it strikes two strings that sound clean. In C they

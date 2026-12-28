@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use crate::arrange::bars::Bars;
 use crate::arrange::bass::{Place, line};
 use crate::arrange::error::HandError;
+use crate::arrange::fingerstyle;
 use crate::arrange::hands::{Span, Strike, harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::open_chords;
@@ -58,7 +59,7 @@ pub(super) fn add(
     Ok(track)
 }
 
-/// Whether an instrument has hands to write for.
+/// Whether an instrument has two hands to write for.
 pub(super) fn is_for(kind: InstrumentKind) -> bool {
     matches!(
         kind,
@@ -75,7 +76,12 @@ fn made_up(
     figure: Figure,
     harmony: &Harmony,
 ) -> Result<Vec<TrackNote>, HandError> {
-    if !is_for(track.instrument.kind()) {
+    let kind = track.instrument.kind();
+    let is_played = match figure {
+        Figure::Fingerstyle => kind == InstrumentKind::Guitar,
+        _ => is_for(kind),
+    };
+    if !is_played {
         return Err(HandError::Instrument);
     }
     if !matches!(track.style, Style::Melody | Style::Harmony(_)) {
@@ -88,6 +94,10 @@ fn made_up(
     let (spans, chords) = harmonized(&melody, bars, &harmony.chords);
     if spans.is_empty() {
         return Ok(Vec::new());
+    }
+    if figure == Figure::Fingerstyle {
+        let division = bars.division;
+        return Ok(fingerstyle::play(track, division, &melody, &spans, &chords));
     }
     let touch = Touch::of(track);
     let mut notes = Vec::new();

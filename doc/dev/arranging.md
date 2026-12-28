@@ -43,7 +43,7 @@ and back, a note for each part of a beat, ringing on until the chord changes, as
 under a pedal; `BassAndChords`, the root on the first beat and the chord on the
 others; `Held`, a triad struck at once. `Hymn`, `MovingBass`, `OpenFifths` and
 the three open ones, `OpenChords`, `Rising` and `StrongAndWeak`, are described
-below. The last chord is always held. The lowest roots lie from D2
+below, and `Fingerstyle` [by itself](#a-guitar-alone). The last chord is always held. The lowest roots lie from D2
 to C♯3, those of held triads from G2 to F♯3; a note less than a minor third
 under the melody is left out. These choices are by judgement.
 
@@ -121,6 +121,47 @@ instrument that sustains strikes each chord at once. `StrongAndWeak`, the bass o
 the beat and the clear low register follow the advice of the harpist [Andrew
 Lawrence-King](../../CREDITS.md) for early harps; the rest is by judgement, and all
 numbers are set by ear.
+
+## A guitar alone
+
+`Fingerstyle` (`fingerstyle.rs`) writes the hand under a guitar's tune. All of it is by
+judgement; no openly licensed fingerstyle arrangements were looked for to fit it to.
+
+**What a hand can hold.** Each note, those of the tune too, has a string and a fret. The
+hand lies at one of 16 places on the neck and reaches four frets from there, to the 19th.
+Open strings sound at any place. A note of the tune lies on the highest free string in
+reach. A grip has at most four fingers, the first of which may lie across several strings
+if no open one is under it, counted with each note of the tune.
+
+**Which grip.** Each beat has one, and the cheapest way through all of them is played, as
+the [strums](#strums) choose theirs. In hundredths:
+
+| It costs | |
+|---|---|
+| no root in the bass | 800 |
+| no third, no sixth or seventh, in the tune neither | 300, 150 |
+| each string for the broken chord missing of two; a third one | 200; −30 |
+| no second bass | 70 |
+| a note too high for the lowest of the tune over it | 100 |
+| each fret up the neck, each finger, each semitone of the bass over E3 | 25, 25, 20 |
+| from one beat to the next, each fret of the way | 40 |
+| each string that changes while the chord stays | 100 |
+| a beat without a grip | 2500 |
+
+A note of the tune held into the next beat keeps its string; where it could not, the hand
+rests. Under C3 a note lies at least a fifth over the bass.
+
+**What is plucked.** The bass on the first beat of a chord and every other beat after it,
+in 6/8 and the like on each, in 3/4 on the first alone, in turn with a second one where
+the grip has it. On the eighths between, the inner strings one after another, up and back,
+where the tune strikes nothing; on the beats alone where eighths come quicker than 150 ms.
+The bass is 6 dB under the tune, the others 9 dB. The last chord is rolled, 45 ms from
+string to string.
+
+**One note to a string.** The planner ends a note only where its key is struck again. So
+the hand's notes are written as long as they can ring: to the next note on their string,
+of the tune too, to where the hand leaves the fret, or to where the tune comes within a
+minor third of them.
 
 ## Chords for a tune
 

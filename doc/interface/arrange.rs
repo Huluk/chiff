@@ -178,6 +178,7 @@ pub enum Figure {
     OpenChords,
     Rising,
     StrongAndWeak,
+    Fingerstyle,
 }
 impl Figure {
     pub fn usual(instrument: &Instrument) -> Figure;
