@@ -1,7 +1,7 @@
 # Arranging
 
-What chiff can add to a tune: a left hand, a fuller right hand, chords,
-ornaments, and the loudness and timing a player would give it. Each step takes a
+What chiff can add to a tune: a left hand, a fuller right hand, chords, a
+guitar's strums, ornaments, and the loudness and timing a player would give it. Each step takes a
 [track](tracks.md) and gives back a track, or something to apply to one, so you
 can look at the result, change it or leave it out.
 
@@ -163,6 +163,49 @@ harpsichord, the organ and the harp. `RightFigure::usual(&instrument)` gives the
 All but the first add a voice of its own, 4 dB softer than the melody, on the
 harpsichord as loud. On the organ a moving voice is as loud as it, and so is a hymn under it, as on one manual: play both hands with the same
 stops.
+
+## Strums
+
+`strums(&tune, &chords, &strumming)` has a guitar accompany a
+[score](#chords-for-a-tune) by its chords, those `chords` finds or your own:
+
+```rust
+let found = chords(&tune, key)?;
+let strums = strums(&tune, &found, &Strumming::default())?;
+let time = |ticks: i64| Micros(ticks * 500_000 / 480); // 120 to the minute
+let events = strums.iter().map(|strum| {
+    let pitches = strum.keys.iter().copied().map(Pitch::Key).collect();
+    let chord = TrackChord::new(pitches, time(strum.start), time(strum.length));
+    Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db))
+});
+let track = Track::new(guitar, Style::Strums, events.collect());
+```
+
+| Bars of | Strokes, on the eighths |
+|---|---|
+| 3/4 | down on 1, 3 and 5, up on 6 |
+| 6/8 | down on 1, up on 3, down on 4, up on 6 |
+| 4/4, 2/2 and others as long | down on 1 and 3, up on 4 and 6, down on 7, up on 8 |
+| the same, with a chord that changes in the middle | down on 1 and 3, up on 4, down on 5 and 7, up on 8 |
+| 9/8, 12/8 | down on the first eighth of each beat, up on its third |
+| any other metre | down on each beat, up half a beat later |
+
+- A chord that changes elsewhere is struck there too.
+- Strokes on a bar line and on a new chord strike the whole grip, the others
+  only its upper strings, and softer.
+- After the start of the last note the guitar rings to the end of the tune.
+- A caesura is silent.
+- Chant has no beat to strum. Its chords are struck where they change and at the start of
+  each phrase, so mark the last note of a phrase with `phrase_end()`.
+
+`Strumming` has two things to set:
+
+- `from(tick)`: where the strums start. Below 0 they play before the tune.
+- `tuning(table)`: the tuning of your session, if it is not equal temperament.
+  Then two strings are struck in place of the grip, the root with a fifth or a
+  third, so that nothing beats.
+
+`grip(chord, &tuning)` gives the keys a guitar plays a single chord with.
 
 ## Hands
 

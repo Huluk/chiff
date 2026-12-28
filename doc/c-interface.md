@@ -163,6 +163,8 @@ show, change or play them. No session is needed.
 | `chiff_arrange_chords` | [chords for a tune](#chords-for-a-tune) |
 | `chiff_arrange_key` | the [key of a tune](#chords-for-a-tune), guessed |
 | `chiff_arrange_voicings` | the keys to play [chords](arranging.md#voicings) on ([JSON](dev/json.md#voicings)) |
+| `chiff_arrange_strums` | a guitar's [strums](arranging.md#strums) for a tune ([JSON](dev/json.md#strums-for-a-tune)) |
+| `chiff_arrange_grip` | the keys a guitar plays a chord with ([JSON](dev/json.md#strums-for-a-tune)) |
 | `chiff_arrange_downbeat` | the tick of a tune's first bar line |
 
 Free what all but the last put into `out` with `chiff_arrange_free`.

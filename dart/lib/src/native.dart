@@ -116,6 +116,24 @@ String keyJson(String tune) => using((arena) {
   return _taken(out);
 });
 
+String strumsJson(String tune, String strumming) => using((arena) {
+  final out = arena<Pointer<Utf8>>();
+  _check(
+    chiff_arrange_strums(
+      tune.toNativeUtf8(allocator: arena),
+      strumming.toNativeUtf8(allocator: arena),
+      out,
+    ),
+  );
+  return _taken(out);
+});
+
+String gripJson(String grip) => using((arena) {
+  final out = arena<Pointer<Utf8>>();
+  _check(chiff_arrange_grip(grip.toNativeUtf8(allocator: arena), out));
+  return _taken(out);
+});
+
 int downbeatOf(String tune) => using((arena) {
   final out = arena<Int64>();
   _check(chiff_arrange_downbeat(tune.toNativeUtf8(allocator: arena), out));

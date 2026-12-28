@@ -47,7 +47,8 @@ assert_eq!(sound.held, 96_000);
 
 - `crates/chiff`: the models and the Rust API. Its feature `arrange`, off by
   default, adds the module `chiff::arrange`, which writes notes to play: a left
-  hand under a melody, a fuller right hand, chords for a tune and ornaments
+  hand under a melody, a fuller right hand, chords for a tune, a guitar's strums
+  and ornaments
   ([arranging][arranging]).
 - `crates/chiff-organ`: the Piteå organ stops for the organ, optional.
 - `crates/chiff-midi`: reads MIDI files into tracks for chiff to play,

@@ -118,8 +118,8 @@ From `Timeline::add`, `at` is how many parts were added before.
 
 ## Errors of a tune
 
-[`arrange::chords`, `key` and `downbeat`](arranging.md#chords-for-a-tune) return a `TuneError`. `at` is a place
-in the list named. The longest tune is 100 000 quarter notes.
+[`arrange::chords`, `key`, `downbeat`](arranging.md#chords-for-a-tune) and
+[`strums`](arranging.md#strums) return a `TuneError`. `at` is a place in the list named. The longest tune is 100 000 quarter notes.
 
 | `TuneError` | What is wrong |
 |---|---|
@@ -130,8 +130,10 @@ in the list named. The longest tune is 100 000 quarter notes.
 | `Downbeat { downbeat }` | further from tick 0 than the longest tune |
 | `MetreChange { at }` | before tick 0 or the change before it, or past the longest tune |
 | `Caesura { at }` | a start or a length below 0, or past the longest tune |
+| `From { from }` | strums from further from tick 0 than the longest tune |
 
-You get the first of these, in this order. For chant the last three are not looked at. A
+You get the first of these, in this order. For chant the downbeat, the changes of metre and
+the caesuras are not looked at. A
 metre whose bar is not in whole ticks is no error: the first then counts as 4/4, a change as
 none.
 

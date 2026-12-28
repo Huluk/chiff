@@ -1,6 +1,6 @@
 //! The arrangement through C: notes written for a track, returned as JSON, in the
-//! shape of a track's events, its ornaments, chords and a key for a tune, and the keys
-//! to play chords on. Nothing is planned or rendered.
+//! shape of a track's events, its ornaments, chords, a key and strums for a tune, and the
+//! keys to play chords on. Nothing is planned or rendered.
 
 use std::ffi::{c_char, c_int};
 
@@ -137,6 +137,45 @@ pub unsafe extern "C" fn chiff_arrange_voicings(
     unsafe {
         put(out, &mut wrong, || {
             chiff_json::voicings_json(text(chords, "chords")?)
+        })
+    }
+}
+
+/// Has a guitar strum the tune `tune` describes as `strumming` says, by its chords,
+/// and puts the strums into `out`: a JSON array in order; empty without notes or
+/// chords.
+///
+/// # Safety
+///
+/// As [`chiff_arrange_chords`], with `strumming` as `tune`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_strums(
+    tune: *const c_char,
+    strumming: *const c_char,
+    out: *mut *mut c_char,
+) -> c_int {
+    let mut wrong = UNKNOWN;
+    // SAFETY: by the contract above.
+    unsafe {
+        put(out, &mut wrong, || {
+            chiff_json::strums_json(text(tune, "tune")?, text(strumming, "strumming")?)
+        })
+    }
+}
+
+/// Puts the keys a guitar plays the chord `grip` describes with into `out`: a JSON
+/// array, rising.
+///
+/// # Safety
+///
+/// As [`chiff_arrange_chords`], with `grip` for `tune`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_arrange_grip(grip: *const c_char, out: *mut *mut c_char) -> c_int {
+    let mut wrong = UNKNOWN;
+    // SAFETY: by the contract above.
+    unsafe {
+        put(out, &mut wrong, || {
+            chiff_json::grip_json(text(grip, "grip")?)
         })
     }
 }
@@ -685,6 +724,45 @@ mod tests {
         // SAFETY: a C string and null.
         let code = unsafe { chiff_arrange_voicings(chords.as_ptr(), ptr::null_mut()) };
         assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
+    }
+
+    #[test]
+    fn strums_a_tune_of_the_doc() {
+        let doc = include_str!("../../../doc/dev/json.md");
+        let (_, strums) = doc.split_once("\n## Strums for a tune\n").unwrap();
+        let mut blocks = strums.split("```json\n").skip(1);
+        let mut block = || c(blocks.next().unwrap().split_once("```").unwrap().0);
+        let (tune, strumming, expected) = (block(), block(), block());
+        let (grip, keys) = (block(), block());
+        let read = |json: &CStr| serde_json::from_slice::<Value>(json.to_bytes()).unwrap();
+        let mut out = ptr::dangling_mut();
+        // SAFETY: C strings, nulls and a local; what is put out is freed once.
+        unsafe {
+            let code = chiff_arrange_strums(tune.as_ptr(), strumming.as_ptr(), &mut out);
+            assert_eq!(code, CHIFF_OK, "{}", last_error());
+            assert_eq!(read(CStr::from_ptr(out)), read(&expected));
+            chiff_arrange_free(out);
+            assert_eq!(chiff_arrange_grip(grip.as_ptr(), &mut out), CHIFF_OK);
+            assert_eq!(read(CStr::from_ptr(out)), read(&keys));
+            chiff_arrange_free(out);
+            for (code, says) in [
+                (
+                    chiff_arrange_strums(ptr::null(), strumming.as_ptr(), &mut out),
+                    "tune",
+                ),
+                (
+                    chiff_arrange_strums(tune.as_ptr(), ptr::null(), &mut out),
+                    "strumming",
+                ),
+                (chiff_arrange_grip(ptr::null(), &mut out), "grip"),
+            ] {
+                assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT, "{says}");
+                assert!(out.is_null());
+            }
+            assert_eq!(last_error(), "grip is NULL");
+            let code = chiff_arrange_grip(grip.as_ptr(), ptr::null_mut());
+            assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
+        }
     }
 
     #[test]

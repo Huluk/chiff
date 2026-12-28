@@ -291,6 +291,63 @@ void main() {
     );
   });
 
+  test('strums a tune by its chords', () {
+    final tune = {
+      'quarter': 480,
+      'metre': {'beats': 3, 'unit': 4},
+      'notes': [
+        for (var i = 0; i < 6; i++)
+          {'key': 60, 'start': i * 480, 'length': 480},
+      ],
+    };
+    const c = {'root': 0, 'kind': 'major'}, g = {'root': 7, 'kind': '7'};
+    final chords = [
+      [0, c],
+      [1440, g],
+    ];
+    final strums = arrangeStrums(tune, {'chords': chords});
+    expect(
+      [for (final s in strums) (s['start'], s['direction'])],
+      [
+        (0, 'rising'),
+        (480, 'rising'),
+        (960, 'rising'),
+        (1200, 'falling'),
+        (1440, 'rising'),
+        (1920, 'rising'),
+        (2400, 'rising'),
+      ],
+    );
+    expect(strums.first['keys'], findGrip(c));
+    expect(strums[4]['keys'], findGrip(g));
+    expect(strums.last['length'], 480);
+    final tuning = {
+      'table': {
+        'twelve': [0, 0, 0, 0, 0, 0, 0, -20, 0, 0, 0, 0],
+      },
+    };
+    expect(findGrip(c, tuning: tuning), [48, 52]);
+    final early = {'chords': chords, 'from': -480, 'tuning': tuning};
+    expect(arrangeStrums(tune, early).first, {
+      'keys': [48, 52],
+      'start': -480,
+      'length': 240,
+      'direction': 'rising',
+      'gain_db': -3.1,
+    });
+    expect(arrangeStrums(tune, {'chords': <Object?>[]}), isEmpty);
+    expect(
+      () => arrangeStrums(tune, {}),
+      throwsA(
+        isA<ChiffException>().having(
+          (e) => e.error,
+          'error',
+          ChiffError.badJson,
+        ),
+      ),
+    );
+  });
+
   test('finds the downbeat of a tune', () {
     var start = 0;
     final notes = <Object?>[];

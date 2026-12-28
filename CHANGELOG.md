@@ -52,6 +52,13 @@ What someone calling chiff meets differently, one section per version of
   on, the root in the bass and each chord near the one before. It needs no melody, bars
   or key. In C it is `chiff_arrange_voicings`, in Dart and JavaScript `findVoicings`.
 
+- **A guitar's strums**: `chiff::arrange::strums` has a guitar accompany a `Tune` by its
+  chords, by the metre of each bar, and `grip` gives the keys it plays a chord with. In
+  tunings other than equal temperament it strikes two strings that sound clean. In C they
+  are `chiff_arrange_strums` and `chiff_arrange_grip`, in Dart and JavaScript
+  `arrangeStrums` and `findGrip`. `TuneError::From` refuses strums that start too far from
+  the tune.
+
 - **One call for each question in `chiff::arrange`** (Rust; what they do is as before):
 
   | Before | Now |

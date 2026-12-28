@@ -416,6 +416,62 @@ It gives an array of MIDI keys for each, from the lowest up
 [[48, 52, 55, 60], [45, 52, 57, 60]]
 ```
 
+## Strums for a tune
+
+`chiff_arrange_strums` reads a tune as above, whose `key` may be left out, and how to
+strum it ([strums](../arranging.md#strums)); `chiff_arrange_grip` reads a chord. The
+`tuning` is a [session's](#sessions-and-tracks).
+
+```text
+strumming   = {"chords": [[ticks, chord], ...], "from"?: ticks = 0,
+               "tuning"?: tuning | null = {"table": "equal"}}
+grip        = {"chord": chord, "tuning"?: tuning | null = {"table": "equal"}}
+strum       = {"keys": [u8, ...], "start": ticks, "length": ticks,
+               "direction": "rising" | "falling", "gain_db": number}
+```
+
+A bar of 3/4:
+
+```json
+{"quarter": 4, "metre": {"beats": 3, "unit": 4},
+ "notes": [
+   {"key": 60, "start": 0, "length": 4}, {"key": 64, "start": 4, "length": 4},
+   {"key": 67, "start": 8, "length": 2}, {"key": 65, "start": 10, "length": 2}]}
+```
+
+```json
+{"chords": [[0, {"root": 0, "kind": "major"}]]}
+```
+
+The strums come as `strum`s in order, `rising` for a stroke down from the lowest string:
+
+```json
+[{"keys": [48, 52, 55, 60, 64], "start": 0, "length": 4,
+  "direction": "rising", "gain_db": 0.0},
+ {"keys": [52, 55, 60, 64], "start": 4, "length": 4,
+  "direction": "rising", "gain_db": -2.6},
+ {"keys": [52, 55, 60, 64], "start": 8, "length": 2,
+  "direction": "rising", "gain_db": -3.1},
+ {"keys": [55, 60, 64], "start": 10, "length": 2,
+  "direction": "falling", "gain_db": -4.7}]
+```
+
+To play them, make each a `chord` event with its times in µs, on a guitar's
+[track](#sessions-and-tracks) with the style `"strums"`.
+
+A grip and its keys, rising:
+
+```json
+{"chord": {"root": 7, "kind": "7"}}
+```
+
+```json
+[43, 47, 50, 55, 59, 65]
+```
+
+A `from` further from the start than the longest tune is refused with
+`CHIFF_ERROR_INVALID_TUNE`, a tuning not read with `CHIFF_ERROR_INVALID_TUNING`.
+
 ## MIDI files
 
 What is found in a MIDI file, and the instruments chosen for its parts.

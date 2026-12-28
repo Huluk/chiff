@@ -103,6 +103,32 @@ impl Grid {
         self.caesuras.tick(at) == tick && self.section(at).place(at) == 0
     }
 
+    /// The metre at `tick`.
+    pub(crate) fn metre_at(&self, tick: i64) -> Metre {
+        self.section(self.held(tick)).metre
+    }
+
+    /// Whether the beats at `tick` are in threes, as in 6/8 and 9/8.
+    pub(crate) fn is_compound(&self, tick: i64) -> bool {
+        self.section(self.held(tick)).compound
+    }
+
+    /// The first bar line at `tick` or after it.
+    pub(crate) fn bar_line_from(&self, tick: i64) -> i64 {
+        match self.bars(tick, tick + 1).first() {
+            Some(&(start, end)) if start < tick => end,
+            _ => tick,
+        }
+    }
+
+    /// When a sound from `tick` to `end` stops: before a caesura.
+    pub(crate) fn sounds_until(&self, tick: i64, end: i64) -> i64 {
+        let mut starts = self.caesuras.0.iter().map(|c| c.0);
+        starts
+            .find(|&start| start > tick)
+            .map_or(end, |start| start.min(end))
+    }
+
     pub(crate) fn beat_at(&self, tick: i64) -> i64 {
         self.section(self.held(tick)).beat()
     }
@@ -202,6 +228,7 @@ pub(crate) fn lasting(length: i64, of: i64) -> f64 {
 
 /// The bars of one metre.
 struct Section {
+    metre: Metre,
     /// The time in bars it holds from; none for the first.
     from: Option<i64>,
     /// A bar line.
@@ -240,6 +267,7 @@ impl Section {
             sizes.push(sizes[sizes.len() - 1] / 2);
         }
         Section {
+            metre,
             from,
             origin,
             sizes,

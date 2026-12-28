@@ -1,18 +1,18 @@
-//! A left hand to write under a track, notes to write for its right one and a
-//! tune to find chords for, read from JSON, in the shape
+//! A left hand to write under a track, notes to write for its right one, a
+//! tune to find chords for and how to strum them, read from JSON, in the shape
 //! doc/dev/json.md gives, by the rules of the request.
 
 use std::fmt;
 
 use chiff::arrange::{
-    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure, Tune,
-    TuneError, TuneNote, left_hand, right_hand, track_chords,
+    Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure,
+    Strum, Strumming, Tune, TuneError, TuneNote, grip, left_hand, right_hand, strums, track_chords,
 };
-use chiff::{Micros, Track};
+use chiff::{Error as ChiffError, Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
 use serde::{Deserialize, Serialize};
 
-use super::track::{amount, division};
+use super::track::{TuningJson, amount, division, table};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -119,6 +119,26 @@ struct ChantJson {
     neumes: Option<Vec<i64>>,
 }
 
+/// How a guitar strums a tune.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct StrummingJson {
+    chords: Vec<(i64, ChordJson)>,
+    #[serde(default)]
+    from: i64,
+    #[serde(default)]
+    tuning: Option<TuningJson>,
+}
+
+/// A chord to grip on a guitar.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct GripJson {
+    chord: ChordJson,
+    #[serde(default)]
+    tuning: Option<TuningJson>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum FigureJson {
@@ -219,6 +239,16 @@ pub(crate) fn parse_chords(json: &str) -> Result<Vec<ChordJson>, serde_json::Err
     serde_json::from_str(json)
 }
 
+/// Reads how to strum a tune from its JSON.
+pub(crate) fn parse_strumming(json: &str) -> Result<StrummingJson, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
+/// Reads a chord to grip from its JSON.
+pub(crate) fn parse_grip(json: &str) -> Result<GripJson, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
 /// Reads a left hand to write from its JSON.
 pub(crate) fn parse_left_hand(json: &str) -> Result<ArrangedJson, serde_json::Error> {
     serde_json::from_str(json)
@@ -263,7 +293,33 @@ impl KeyJson {
     }
 }
 
+impl StrummingJson {
+    /// The chords, each with its tick, and the rest.
+    pub(crate) fn read(self) -> Result<(Vec<(i64, Chord)>, Strumming), ChiffError> {
+        let chords = self
+            .chords
+            .iter()
+            .map(|(tick, chord)| (*tick, chord.read()));
+        let strumming = Strumming::default().from(self.from);
+        Ok((chords.collect(), strumming.tuning(table(self.tuning)?)))
+    }
+}
+
+impl GripJson {
+    pub(crate) fn keys(self) -> Result<Vec<u8>, ChiffError> {
+        Ok(grip(self.chord.read(), &table(self.tuning)?))
+    }
+}
+
 impl TuneJson {
+    pub(crate) fn strums(
+        self,
+        chords: &[(i64, Chord)],
+        strumming: &Strumming,
+    ) -> Result<Vec<Strum>, TuneError> {
+        strums(&self.read(), chords, strumming)
+    }
+
     /// Its chords, each with its start in ticks.
     pub(crate) fn chords(self, key: Key) -> Result<Vec<(i64, ChordJson)>, TuneError> {
         let chords = chiff::arrange::chords(&self.read(), key)?.into_iter();
