@@ -6,6 +6,7 @@ use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Instrument, InstrumentKind, Micros, Note, Renderer,
     Sound,
 };
+use chiff_tune::inputs::Inputs;
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::measure::held::{self, Held, TOP};
@@ -95,9 +96,10 @@ pub struct Tuned {
     /// The breath chosen by ear, `noise_db` by kind, up to
     /// [`BREATH_CHOSEN`]; none as measured.
     breath: Vec<(&'static str, f64)>,
-    /// What an emphasis adds to the partials.
+    /// What an emphasis of 1 and of -1 add to the partials.
     emphasis: Vec<Change>,
-    /// The same as `emphasis` is heard: read off the notes themselves.
+    /// What is read off the notes: the recorded ff and pp, and chiff's at the
+    /// emphasis that is to sound so.
     heard: Vec<Change>,
 }
 
@@ -107,7 +109,8 @@ const BREATH_CHOSEN: u8 = 89;
 
 impl Fields for Tuned {
     /// `strong` and `gentle`, each `.<kind>.<key>.<Hz>`, and `heard.` with the
-    /// same: what an emphasis of 1 and of -1 add, in dB. Then
+    /// same: what is added at an emphasis of 1 and of -1, and at the one that
+    /// is to sound as recorded, in dB. Then
     /// `level_db.<kind>.<key>.<harmonic>` down to -45 dB, `rise_ms`,
     /// `delay_ms` (from 1 to 2.2 kHz) and `noise_db`, each
     /// `.<kind>.<key>`; as chiff is to be, with the breath chosen.
@@ -366,11 +369,12 @@ impl Recipe for ClarinetRecipe {
             dynamics.push((kind.name, played));
         }
         let changes = emphasis::changes(&dynamics)?;
+        let at = emphasis::recorded(cx.inputs)?;
         Ok(data.fitted(Tuned {
             anchors,
             breath,
-            heard: changes.clone(),
-            emphasis: changes,
+            emphasis: changes.iter().map(|c| c.at_full(at)).collect(),
+            heard: changes,
         }))
     }
 
@@ -392,7 +396,8 @@ impl Recipe for ClarinetRecipe {
             anchors: anchors.expect("chiff's own notes measure").concat(),
             breath: Vec::new(),
             emphasis: emphasis::shipped(),
-            heard: emphasis::own()
+            heard: Inputs::parse(include_str!("../inputs.toml"))
+                .and_then(|inputs| emphasis::own(emphasis::recorded(&inputs)?))
                 .and_then(|own| emphasis::changes(&own))
                 .expect("chiff's own notes measure"),
         }

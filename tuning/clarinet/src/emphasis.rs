@@ -5,6 +5,7 @@
 use crate::{KINDS, Kind, Played, SILENT, middle, rendered};
 use chiff::ClarinetSound;
 use chiff::tuning::clarinet::{HZ, Row, Rows};
+use chiff_tune::inputs::Inputs;
 use chiff_tune::measure::held::Held;
 use chiff_tune::{Error, Result};
 use std::fmt::Write;
@@ -16,10 +17,17 @@ const NEAR: u8 = 3;
 /// less the farther.
 const WIDTH: f64 = 2.0 / 3.0;
 
+/// The emphasis at which chiff is to sound as recorded at ff, and at its
+/// negative as at pp.
+pub(crate) fn recorded(inputs: &Inputs) -> Result<f64> {
+    inputs.adjust("emphasis_recorded")?.number()
+}
+
 /// The notes of each kind at pp, mf and ff.
 pub(crate) type Dynamics = Vec<(&'static str, [Vec<Played>; 3])>;
 
-/// What an emphasis of 1 and of -1 add in one kind at its anchors.
+/// What is added to the partials of one kind where it is played strongly and
+/// gently, at its anchors.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
     kind: &'static str,
@@ -29,6 +37,19 @@ pub struct Change {
 }
 
 impl Change {
+    /// These changes, recorded at an emphasis of `at`, at one of 1.
+    pub(crate) fn at_full(&self, at: f64) -> Change {
+        let farther = |rows: &[Row]| {
+            let rows = rows.iter().map(|row| row.map(|db| (db / at).round() + 0.0));
+            rows.collect()
+        };
+        Change {
+            strong: farther(&self.strong),
+            gentle: farther(&self.gentle),
+            ..*self
+        }
+    }
+
     /// `<strong or gentle>.<kind>.<key>.<Hz>`, after `prefix`.
     pub(crate) fn fields(&self, prefix: &str) -> Vec<(String, f64)> {
         let mut fields = Vec::new();
@@ -163,16 +184,16 @@ pub(crate) fn shipped() -> Vec<Change> {
     KINDS.iter().map(of).collect()
 }
 
-/// chiff's own notes at an emphasis of -1, 0 and 1, at every key a kind is
+/// chiff's own notes at an emphasis of -`at`, 0 and `at`, at every key a kind is
 /// recorded at.
-pub(crate) fn own() -> Result<Dynamics> {
+pub(crate) fn own(at: f64) -> Result<Dynamics> {
     let of = |kind: &Kind| {
         let notes = |emphasis| {
             let keys = kind.kind.range();
             keys.map(|key| rendered(ClarinetSound::Only(kind.kind), key, emphasis))
                 .collect::<Result<Vec<_>>>()
         };
-        Ok((kind.name, [notes(-1.0)?, notes(0.0)?, notes(1.0)?]))
+        Ok((kind.name, [notes(-at)?, notes(0.0)?, notes(at)?]))
     };
     KINDS.iter().map(of).collect()
 }
