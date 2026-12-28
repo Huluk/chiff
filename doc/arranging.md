@@ -327,7 +327,7 @@ event in the track. A note too short for its ornament stays as written.
 | `ShortShake` | note, above, then held | 190 ms |
 | `StrikeUp` | below, note, below, then held | 280 ms |
 | `LeanAbove`, `LeanBelow` | above or below for half the note, then the note, softer | 90 ms |
-| `PortDeVoix` | below for half the note, then note, below, note | 560 ms |
+| `PortDeVoix` | below for half the note, at most 500 ms, then note, below, note | 560 ms |
 | `Run { notes, parts }` | the note, then `notes` even ones by the scale into the next note of its hand | 70 ms a note of the run |
 | `SecondVoice(s)` | with the note one `s` semitones below it | any |
 | `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, just before the note | any |
@@ -345,6 +345,8 @@ event in the track. A note too short for its ornament stays as written.
   notes are the last ones and the note is held until then. `Run { notes: 3, parts: 8 }`
   on a half note plays three sixteenths before the next note. The last note of
   a hand has none.
+- A note leaned on repeats the note before it, where that is a semitone or a tone away on
+  that side, whatever the scale.
 - They start on the beat and fill the time of the note. Only a rolled chord comes
   up to 66 ms before it; on the first note of a track, where there is no time
   before, the note comes as much later.

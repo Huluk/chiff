@@ -48,6 +48,9 @@ What someone calling chiff meets differently, one section per version of
   in the bass, as often as F. Couperin, J.-Ph. Rameau and J. S. Bach wrote them. **It is now the usual style of the harpsichord**; ask for
   `Classical` to have the trills and mordents of before. `Ornament::PortDeVoix`
   (`"port_de_voix"`) leans on a note from below and bites it with a mordent.
+- **A note leaned on repeats the note before it**, where that is a semitone or a tone away
+  on that side: an A after a G sharp is leaned on from G sharp, no longer from the G of the
+  scale.
 - **Ornaments on the harpsichord are as loud as the note**, as its keys cannot play
   softer; the notes added were 3 dB down. On a weak beat only the last note of an ornament
   is held short, no longer each, and closing and half trills stay quick on a long note.

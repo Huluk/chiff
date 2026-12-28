@@ -411,7 +411,9 @@ the [table](../arranging.md#playing) of what each plays:
 - A roll is in thirds of the note; under 405 ms from the first above on, under 270 ms
   a cut.
 - One leans for half the note, two thirds of a dotted one; the note is 5 dB softer.
-- A `PortDeVoix` leans as long, but for half a dotted note under 840 ms; the mordent's two
+- What it leans on is the note before, where that is a semitone or a tone away, whatever
+  the scale: after a G sharp an A is leaned on from G sharp, also where the tune has G.
+- A `PortDeVoix` leans for half the note, dotted or not, at most 500 ms; the mordent's two
   notes last 70 ms each, on the organ up to 125, and the note is held at least twice as
   long as one of them.
 - The notes of a rolled chord lie 22 ms apart, those of a falling one 45 ms.
@@ -549,7 +551,7 @@ harpist more, and otherwise than before.
   | A quick trill is always better than a slow one (iii, 7) | 70 ms a note, however long the note |
   | The half trill only on a falling second, extremely quick (iii, 32, 34) | a trill on a step down is a `ShortShake` where the note is under two beats, its two notes 72 and 52 ms |
   | The mordent never on a falling second (v, 4) | none on a step or a third down: the scores have 2 of 35 there |
-  | Notes are leaned on from below only by the note before (ii, 10), for half the note, two thirds of a dotted one (11) | the same |
+  | Notes are leaned on from below only by the note before (ii, 10), for half the note, two thirds of a dotted one (11) | the same; before a mordent at most 500 ms, by judgement: Couperin writes an eighth even before a long last note |
   | After leaning from below a mordent (Bach v, 5; Couperin's *port de voix*), on the beat (Couperin) | `PortDeVoix`, on a note too short for it `LeanBelow` |
   | A small note between two a third apart (Couperin's *coulé*) | `LeanAbove` on a third down |
 
