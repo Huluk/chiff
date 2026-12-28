@@ -203,6 +203,11 @@ String ornamentsJson(String track) {
   return _stringify(chiff.run(() => chiff.exports.arrangeOrnaments(track)));
 }
 
+String voicingsJson(String chords) {
+  final chiff = _chiff;
+  return _stringify(chiff.run(() => chiff.exports.findVoicings(chords)));
+}
+
 String chordsJson(String tune) {
   final chiff = _chiff;
   return _stringify(chiff.run(() => chiff.exports.findChords(tune)));
@@ -394,6 +399,7 @@ extension type _Exports._(JSObject _) implements JSObject {
   external JSObject arrangeLeftHand(String track, String leftHand);
   external JSObject arrangeRightHand(String track, String rightHand);
   external JSObject arrangeOrnaments(String track);
+  external JSObject findVoicings(String chords);
   external JSObject findChords(String tune);
   external JSObject? findKey(String tune);
   external int findDownbeat(String tune);

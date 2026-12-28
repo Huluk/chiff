@@ -59,6 +59,8 @@ pub fn key(tune: &Tune) -> Result<Option<Key>, TuneError>;
 
 pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError>;
 
+pub fn voicings(chords: &[Chord]) -> Vec<Vec<u8>>;
+
 pub fn downbeat(tune: &Tune) -> Result<i64, TuneError>;
 
 // arrange/bars.rs

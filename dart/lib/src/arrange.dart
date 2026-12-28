@@ -75,6 +75,19 @@ List<(int, Map<String, Object?>)> findChords(Map<String, Object?> tune) => [
 Map<String, Object?>? findKey(Map<String, Object?> tune) =>
     jsonDecode(keyJson(jsonEncode(tune))) as Map<String, Object?>?;
 
+/// The MIDI keys to play each of [chords] on, from the lowest up, for each chord
+/// a list: `[[48, 52, 55, 60], [45, 52, 57, 60]]` for C and A minor.
+///
+/// A chord is as [findChords] returns it, `{'root': 9, 'kind': 'minor'}`. The
+/// root is the bass, from E2 up; the whole chord lies close above it, from E3
+/// up, in the inversion nearest the chord before. So give a song as one list,
+/// not phrase by phrase. When and how they are played is yours to choose.
+/// Throws a [ChiffException] if chiff cannot read them.
+List<List<int>> findVoicings(List<Map<String, Object?>> chords) => [
+  for (final keys in jsonDecode(voicingsJson(jsonEncode(chords))) as List)
+    (keys as List).cast(),
+];
+
 /// The tick of the first bar line of [tune], JSON as [findChords] takes it,
 /// but without a `key`: 0, or where an upbeat before it ends. It is the
 /// `downbeat` of the tune, which is not read here. Throws as [findChords].

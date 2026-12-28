@@ -13,6 +13,7 @@ import {
   findChords,
   findDownbeat,
   findKey,
+  findVoicings,
   hasOrgan,
   initSync,
   readMidi,
@@ -220,6 +221,21 @@ test("finds chords for a tune", () => {
     [1920, { root: 7, kind: "major" }],
     [3840, { root: 0, kind: "major" }],
   ]);
+});
+
+test("finds the keys to play chords on", () => {
+  const chords = [
+    { root: 0, kind: "major" },
+    { root: 9, kind: "minor" },
+  ];
+  assert.deepEqual(findVoicings(chords), [
+    [48, 52, 55, 60],
+    [45, 52, 57, 60],
+  ]);
+  assert.deepEqual(findVoicings([]), []);
+  assert.throws(() => findVoicings([{ root: 0, kind: "sus4" }]), {
+    code: "bad_json",
+  });
 });
 
 test("finds the key of a tune", () => {

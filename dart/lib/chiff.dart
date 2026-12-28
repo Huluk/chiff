@@ -10,7 +10,8 @@ export 'src/arrange.dart'
         arrangeRightHand,
         findChords,
         findDownbeat,
-        findKey;
+        findKey,
+        findVoicings;
 export 'src/native.dart'
     if (dart.library.js_interop) 'src/web.dart'
     show loadChiff;

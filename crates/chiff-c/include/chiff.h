@@ -401,8 +401,8 @@ void chiff_mixer_free(ChiffMixer *mixer);
 
 /*
  * The arrangement (doc/c-interface.md, "The arrangement"): notes written for a
- * track, to add to one, its ornaments, and chords for a tune. They need nothing of the above:
- * no session or sound.
+ * track, to add to one, its ornaments, chords for a tune, and the keys to play chords on.
+ * They need nothing of the above: no session or sound.
  */
 
 /*
@@ -456,6 +456,15 @@ int chiff_arrange_chords(const char *tune, char **out);
  * where not NULL, holds NULL.
  */
 int chiff_arrange_key(const char *tune, char **out);
+
+/*
+ * Finds the keys to play chords on, a JSON array of chords one after another, and puts
+ * them into out: a JSON array, NUL-terminated UTF-8, with an array of MIDI keys for each
+ * chord, from the lowest up. The root is the bass, the whole chord lies close above it,
+ * near the one before; [] without any. Pass out to chiff_arrange_free once done. On
+ * failure out, where not NULL, holds NULL.
+ */
+int chiff_arrange_voicings(const char *chords, char **out);
 
 /*
  * Finds the first bar line of the tune described, as for chiff_arrange_chords

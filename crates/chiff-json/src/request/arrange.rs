@@ -214,6 +214,11 @@ pub(crate) fn parse_tune(json: &str) -> Result<TuneJson, serde_json::Error> {
     serde_json::from_str(json)
 }
 
+/// Reads chords, one after another, from their JSON.
+pub(crate) fn parse_chords(json: &str) -> Result<Vec<ChordJson>, serde_json::Error> {
+    serde_json::from_str(json)
+}
+
 /// Reads a left hand to write from its JSON.
 pub(crate) fn parse_left_hand(json: &str) -> Result<ArrangedJson, serde_json::Error> {
     serde_json::from_str(json)
@@ -240,11 +245,16 @@ fn harmony(
     let Some(chords) = chords else {
         return harmonize(melody, bars, key);
     };
-    let chords = chords.iter().map(|(start, chord)| {
-        let chord = Chord::new(chord.root, chord.kind.into());
-        (Micros(*start), chord)
-    });
+    let chords = chords
+        .iter()
+        .map(|(start, chord)| (Micros(*start), chord.read()));
     Ok(Harmony::new(key, chords.collect()))
+}
+
+impl ChordJson {
+    pub(crate) fn read(&self) -> Chord {
+        Chord::new(self.root, self.kind.into())
+    }
 }
 
 impl KeyJson {

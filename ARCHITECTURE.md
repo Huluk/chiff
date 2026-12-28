@@ -125,6 +125,7 @@ These do the work, and export nothing:
 - `left_hand.rs`: a left hand under a melody, the figures that play the chords;
   `voices.rs`: a hymn's lower voices; `bass.rs`: a bass that moves;
   `open_chords.rs`: chords let ring, for harps.
+- `voicings.rs`: the keys to play chords on, each near the one before.
 - `right_hand.rs`: notes under a piano's melody, in the hand that plays it;
   `right_figures.rs`: a voice of its own there, a second one or, in
   `moving_voice.rs` and `suspensions.rs`, one that moves or is held over, and in

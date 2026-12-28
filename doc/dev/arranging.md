@@ -195,6 +195,21 @@ Dorian are too few to fit to:
 How often they are right is in the [recipe](../../tuning/chords/README.md#the-key-of-a-tune).
 `guess_key` has none of these rules: the ornaments of a harp go by it, and would change.
 
+## Voicings
+
+`voicings` places chords by Tontreffer's rules for its `blockChords`, so that its songs
+sound the same through chiff:
+
+- the bass on the root, from MIDI 40 to 51; above it every note of the chord in close
+  position, the lowest from 52 to 63;
+- the inversion with the smallest sum, over its notes, of the semitones to the nearest
+  upper note of the chord before; the earlier inversion of equals; the first chord
+  against MIDI 58.
+
+A seventh chord may so have a second at the bottom, as F major seventh on 52 53 57 60;
+that is as in the app. `Figure::Held` is no substitute: it plays triads in root position,
+under a melody in bars, and rolls them on the harp and the harpsichord.
+
 ## Right hand
 
 The melody stays as it is, the highest note and the loudest: the added ones are 9

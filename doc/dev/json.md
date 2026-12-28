@@ -399,6 +399,21 @@ A hand's `chords` have the same shape, with µs for the ticks. The array is empt
 tune without notes. A tune that is not as `Tune` says, as with notes that overlap, is
 refused with `CHIFF_ERROR_INVALID_TUNE`.
 
+## Voicings
+
+`chiff_arrange_voicings` takes an array of `chord`s, one after another, here C and A minor:
+
+```json
+[{"root": 0, "kind": "major"}, {"root": 9, "kind": "minor"}]
+```
+
+It gives an array of MIDI keys for each, from the lowest up
+([how they lie](../arranging.md#voicings)):
+
+```json
+[[48, 52, 55, 60], [45, 52, 57, 60]]
+```
+
 ## MIDI files
 
 What is found in a MIDI file, and the instruments chosen for its parts.

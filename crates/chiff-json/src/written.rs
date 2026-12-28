@@ -1,12 +1,14 @@
 //! What the interfaces return as JSON: notes `chiff::arrange` wrote and chords it
 //! found, in the shape doc/dev/json.md gives.
 
-use chiff::arrange::TuneError;
+use chiff::arrange::{Chord, TuneError, voicings};
 use chiff::{Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
-use crate::request::arrange::{HandFailure, TuneJson, parse_fuller, parse_left_hand, parse_tune};
+use crate::request::arrange::{
+    ChordJson, HandFailure, TuneJson, parse_chords, parse_fuller, parse_left_hand, parse_tune,
+};
 use crate::request::track::parse_signs;
 
 /// The left hand `left_hand` describes, written under the track `track`
@@ -46,6 +48,15 @@ pub fn chords_json(tune: &str) -> Result<String, Failure> {
         .ok_or_else(|| Failure::bad_json("tune: missing field `key`"))?;
     let chords = tune.chords(key).map_err(invalid_tune)?;
     serde_json::to_string(&chords).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+}
+
+/// The keys to play each of the chords `chords` describes on, a JSON array of chords one
+/// after another: a JSON array of arrays of MIDI keys.
+pub fn voicings_json(chords: &str) -> Result<String, Failure> {
+    let chords = parse_chords(chords).map_err(|e| Failure::bad_json(format!("chords: {e}")))?;
+    let chords: Vec<Chord> = chords.iter().map(ChordJson::read).collect();
+    serde_json::to_string(&voicings(&chords))
+        .map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
 }
 
 /// The key of the tune `tune` describes, guessed, in the shape of its `key`, which
@@ -290,6 +301,33 @@ mod tests {
             CHIFF_ERROR_BAD_JSON
         );
         assert_eq!(chords_json(&nothing).unwrap(), "[]");
+    }
+
+    #[test]
+    fn voices_every_kind_of_chord() {
+        let kinds = [
+            "major", "minor", "7", "m7", "maj7", "dim", "6", "m6", "m7b5", "7b5",
+        ];
+        let chords = kinds.map(|kind| json!({"root": 9, "kind": kind}));
+        let voiced = voicings_json(&json!(chords).to_string()).unwrap();
+        let voiced: Vec<Vec<u8>> = serde_json::from_str(&voiced).unwrap();
+        assert_eq!(voiced.len(), kinds.len());
+        for (keys, kind) in voiced.iter().zip(kinds) {
+            let triad = matches!(kind, "major" | "minor" | "dim");
+            assert_eq!(keys.len(), if triad { 4 } else { 5 }, "{kind}");
+            assert_eq!(keys[0], 45);
+        }
+        assert_eq!(voicings_json("[]").unwrap(), "[]");
+        for (chords, says) in [
+            ("{}", "chords: invalid type"),
+            (r#"[{"root": 0}]"#, "missing field `kind`"),
+            (r#"[{"root": 0, "kind": "sus4"}]"#, "unknown variant `sus4`"),
+            (r#"[{"root": 12, "kind": "7"}]"#, "a pitch class, 0 to 11"),
+        ] {
+            let failure = voicings_json(chords).unwrap_err();
+            assert_eq!(failure.code, CHIFF_ERROR_BAD_JSON);
+            assert!(failure.message.contains(says), "{}", failure.message);
+        }
     }
 
     fn signs(track: &Value) -> Value {

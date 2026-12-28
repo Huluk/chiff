@@ -61,6 +61,8 @@ long sounds in an isolate of their own (`Isolate.run`).
   its `key`, its `notes` and its `metre`. `findDownbeat(tune)`: the tick of its
   first bar line, if there is an upbeat to find. `findKey(tune)`: its key, guessed,
   by its key `signature` if given.
+- `findVoicings(chords)`: the MIDI keys to play each of a row of chords on, near the
+  one before ([voicings](../doc/dev/json.md#voicings)).
 - `readMidi(bytes, instruments:)`: a MIDI file's `bars`, `metres` and `parts`,
   each with a `track` to change and to give to `addTrack`
   ([MIDI files](../doc/dev/json.md#midi-files)). It is null where chiff has

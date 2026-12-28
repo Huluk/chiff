@@ -210,6 +210,14 @@ pub fn find_key(
     JSON::parse(&chiff_json::key_json(&text(tune)?).map_err(refused)?)
 }
 
+/// The MIDI keys to play each of `chords` on, near the chord before.
+#[wasm_bindgen(js_name = findVoicings, unchecked_return_type = "number[][]")]
+pub fn find_voicings(
+    #[wasm_bindgen(unchecked_param_type = "Json")] chords: &JsValue,
+) -> Result<JsValue, JsValue> {
+    JSON::parse(&chiff_json::voicings_json(&text(chords)?).map_err(refused)?)
+}
+
 /// The tick of the first bar line of `tune`.
 #[wasm_bindgen(js_name = findDownbeat)]
 pub fn find_downbeat(

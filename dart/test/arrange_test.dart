@@ -243,6 +243,30 @@ void main() {
     );
   });
 
+  test('finds the keys to play chords on', () {
+    final chords = [
+      {'root': 0, 'kind': 'major'},
+      {'root': 9, 'kind': 'minor'},
+    ];
+    expect(findVoicings(chords), [
+      [48, 52, 55, 60],
+      [45, 52, 57, 60],
+    ]);
+    expect(findVoicings([]), isEmpty);
+    expect(
+      () => findVoicings([
+        {'root': 0, 'kind': 'sus4'},
+      ]),
+      throwsA(
+        isA<ChiffException>().having(
+          (e) => e.error,
+          'error',
+          ChiffError.badJson,
+        ),
+      ),
+    );
+  });
+
   test('finds the key of a tune', () {
     final keys = [62, 65, 69, 71, 69, 72, 69, 67, 65, 64, 62];
     final tune = {

@@ -85,6 +85,13 @@ are CC BY-SA 4.0).
   also `Copy`, `Eq`, `Hash`.
 - The instrument set is a closed public enum, `Instrument`; the models
   behind it, their filters and the random generator are internal.
+- A call of `arrange` returns what it decided, and nothing the caller already knew. So
+  there are two groups. One *finds* something about the music and returns it as plain data,
+  with nothing on how it is played: chords with the times they change at, a key, the
+  places of ornaments, the keys to play a chord on. The other *writes* notes for a track
+  and returns the track with them, in the other languages the new notes alone, each with
+  its hand and level. In Dart and JavaScript the first are named `find…`, the second
+  `arrange…`.
 - Versions are 0.x.
 
 ## The interfaces to other languages

@@ -162,6 +162,7 @@ show, change or play them. No session is needed.
 | `chiff_arrange_ornaments` | the [ornaments](#ornaments-chosen) the track is played with |
 | `chiff_arrange_chords` | [chords for a tune](#chords-for-a-tune) |
 | `chiff_arrange_key` | the [key of a tune](#chords-for-a-tune), guessed |
+| `chiff_arrange_voicings` | the keys to play [chords](arranging.md#voicings) on ([JSON](dev/json.md#voicings)) |
 | `chiff_arrange_downbeat` | the tick of a tune's first bar line |
 
 Free what all but the last put into `out` with `chiff_arrange_free`.
