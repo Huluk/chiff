@@ -6,8 +6,8 @@
 //! - [`stops`]: how fast a string falls that a hand stops;
 //! - [`notes`]: the notes measured, the recordings' and chiff's own.
 //!
-//! `emit --refit` writes every string of both harps into chiff, and how much
-//! plucks differ.
+//! `emit --refit` writes every string of both harps into chiff, how much
+//! plucks differ and what an emphasis changes.
 
 use chiff::tuning::harp as tuning;
 use chiff::{Harp, HarpKind, Instrument, InstrumentKind};
@@ -26,7 +26,7 @@ use std::fmt::Write;
 use std::path::Path;
 use std::process::ExitCode;
 use stops::Stop;
-use strings::{Pluck, Spread};
+use strings::{Change, Pluck, Spread};
 
 pub mod notes;
 pub mod partials;
@@ -57,6 +57,21 @@ const QUICK: f64 = 14.0;
 /// The partials compared by [`Recipe::check`], and when, in s after the onset.
 const PARTIALS: u32 = 6;
 const AT: [f64; 2] = [0.06, 0.4];
+
+/// The notes at which [`Emphasis`] is given: semitones above a string's pitch, and
+/// from B3 to B7.
+const ABOVE: [i32; 3] = [0, 12, 24];
+const NOTES: [i32; 5] = [59, 71, 83, 95, 107];
+
+/// The layers taken for medium and for strong plucks.
+const MEDIUM: u8 = 2;
+const STRONG: u8 = 3;
+
+/// From how many Hz up a strong pluck may brighten, compared by `report`.
+const FROM: [f64; 5] = [150.0, 250.0, 400.0, 500.0, 700.0];
+
+/// See [`changes`].
+type Changes = BTreeMap<(bool, u8), Vec<Change>>;
 
 /// The harp's recipe.
 pub struct HarpRecipe;
@@ -103,6 +118,13 @@ struct Limits {
     neighbours: f64,
 }
 
+/// What an emphasis of 1 adds to a partial, `(note, value)`: to its level in dB, by
+/// semitones above its string's pitch, and to the logarithm of its loss, by note.
+struct Emphasis {
+    brighter: Vec<(i32, f64)>,
+    sooner: Vec<(i32, f64)>,
+}
+
 /// The strings of the harps, the lowest first, and how long one that is
 /// stopped takes to fall to 1/e, in s.
 pub struct Tuned {
@@ -111,11 +133,14 @@ pub struct Tuned {
     stopped: f64,
     /// How much plucks of one string differ.
     spread: Spread,
+    emphasis: Emphasis,
     /// What was chosen by hand or by ear (`[fixed]` in the inputs).
     chosen: Vec<(String, f64)>,
     /// How far the starts of chiff's notes lie from the recordings', of the
     /// concert and the folk harp, see [`slips`]; none of the shipped values.
     slips: [BySlip; 2],
+    /// What `emphasis` is taken from; none of the shipped values.
+    changes: Changes,
 }
 
 /// The level in dB of partial `n` of a string `at` s after its onset, its
@@ -135,6 +160,10 @@ impl Fields for Tuned {
         ];
         let levels = self.spread.levels.iter().zip(1..);
         fields.extend(levels.map(|(level, n)| (format!("varies.{n}"), *level)));
+        let Emphasis { brighter, sooner } = &self.emphasis;
+        for (name, curve) in [("brighter", brighter), ("sooner", sooner)] {
+            fields.extend(curve.iter().map(|(at, v)| (format!("{name}.{at}"), *v)));
+        }
         fields.extend(self.chosen.iter().cloned());
         for (name, strings) in [("concert", &self.concert), ("folk", &self.folk)] {
             for (key, swings) in strings {
@@ -336,6 +365,96 @@ fn spread(heard: &[&Heard]) -> Spread {
     strings::spread(&pairs.collect::<Vec<_>>())
 }
 
+/// How the partials of each string recorded at both strengths change from medium to
+/// strong plucks, by harp, `true` the folk one, and key.
+fn changes(heard: &[&Heard]) -> Changes {
+    let mut found: BTreeMap<(bool, u8), [Vec<&[Swing]>; 2]> = BTreeMap::new();
+    for heard in heard {
+        if let Heard::Note {
+            folk,
+            key,
+            layer,
+            swings,
+            ..
+        } = heard
+            && let Some(of) = [MEDIUM, STRONG].iter().position(|l| l == layer)
+        {
+            found.entry((*folk, *key)).or_default()[of].push(swings);
+        }
+    }
+    let both = found
+        .into_iter()
+        .filter(|(_, of)| of.iter().all(|p| !p.is_empty()));
+    let change = |((folk, key), [medium, strong]): ((bool, u8), [Vec<&[Swing]>; 2])| {
+        (
+            (folk, key),
+            strings::changes(notes::hz_of(key), &medium, &strong),
+        )
+    };
+    both.map(change).collect()
+}
+
+/// The semitones by which the partial of `c` lies above its string's pitch, or above
+/// `from` Hz where that is higher.
+fn above(c: &Change, from: f64) -> f64 {
+    12.0 * (c.hz / c.own.max(from)).log2()
+}
+
+/// What strong plucks change against medium ones: the levels `times` as far as
+/// recorded, above `from` Hz, the losses as recorded.
+fn emphasis<'a>(of: impl Iterator<Item = &'a Change>, from: f64, times: f64) -> Emphasis {
+    let points = of.map(|c| ((above(c, from), c.level), (note_at(c.hz), c.loss)));
+    let (levels, losses): (Vec<_>, Vec<_>) = points.unzip();
+    let levels = strings::medians(&levels, &ABOVE);
+    let losses = strings::medians(&losses, &NOTES);
+    // Against the lowest, as a note is as loud whatever its emphasis.
+    let levels = levels.iter().map(|level| times * (level - levels[0]));
+    Emphasis {
+        brighter: ABOVE.into_iter().zip(levels).collect(),
+        sooner: NOTES.into_iter().zip(losses).collect(),
+    }
+}
+
+fn note_at(hz: f64) -> f64 {
+    69.0 + 12.0 * (hz / 440.0).log2()
+}
+
+/// How far strings held back, an eighth of the keys at a time, lie from what the
+/// others say of them on the mean, in dB and in the logarithm of the loss: brightened
+/// from each of [`FROM`] on, and, last, not changed at all.
+fn held_back(changes: &Changes) -> Vec<[f64; 2]> {
+    let mean = |off: Vec<[f64; 2]>| {
+        let count = off.len() as f64;
+        [0, 1].map(|i| off.iter().map(|o| o[i]).sum::<f64>() / count)
+    };
+    let mut errors = Vec::new();
+    for from in FROM {
+        let mut off = Vec::new();
+        for part in 0..8 {
+            let of = |held: bool| {
+                let of = changes
+                    .iter()
+                    .filter(move |((_, key), _)| (key % 8 == part) == held);
+                of.flat_map(|(_, changes)| changes)
+            };
+            let levels: Vec<_> = of(false).map(|c| (above(c, from), c.level)).collect();
+            let levels = ABOVE.into_iter().zip(strings::medians(&levels, &ABOVE));
+            let levels: Vec<_> = levels.collect();
+            let losses = emphasis(of(false), from, 1.0).sooner;
+            off.extend(of(true).map(|c| {
+                [
+                    (c.level - strings::at(&levels, above(c, from))).abs(),
+                    (c.loss - strings::at(&losses, note_at(c.hz))).abs(),
+                ]
+            }));
+        }
+        errors.push(mean(off));
+    }
+    let all = changes.values().flatten();
+    errors.push(mean(all.map(|c| [c.level.abs(), c.loss.abs()]).collect()));
+    errors
+}
+
 impl Recipe for HarpRecipe {
     const NAME: &'static str = "harp";
     const INSTRUMENT: InstrumentKind = InstrumentKind::Harp;
@@ -444,11 +563,18 @@ impl Recipe for HarpRecipe {
         });
         let (concert, of_concert) = Tuned::strings(&heard, false, &limits);
         let (folk, of_folk) = Tuned::strings(&heard, true, &limits);
+        let changes = changes(&heard);
         let tuned = Tuned {
             concert,
             folk,
             spread: spread(&heard),
+            emphasis: emphasis(
+                changes.values().flatten(),
+                cx.inputs.fixed("brighter_from_hz")?.number()?,
+                cx.inputs.limit("strong_times")?.number()?,
+            ),
             slips: [of_concert, of_folk],
+            changes,
             stopped: stopped.ok_or_else(|| Error::new("no string is stopped"))?,
             chosen: chosen.collect::<Result<_>>()?,
         };
@@ -478,8 +604,13 @@ impl Recipe for HarpRecipe {
                 levels: tuning::varies().0.to_vec(),
                 losses: tuning::varies().1,
             },
+            emphasis: {
+                let [brighter, sooner] = tuning::emphasis().map(<[_]>::to_vec);
+                Emphasis { brighter, sooner }
+            },
             chosen: tuning::chosen(),
             slips: Default::default(),
+            changes: Default::default(),
         }
     }
 
@@ -499,6 +630,25 @@ impl Recipe for HarpRecipe {
             text,
             "\n/// The same of the logarithm of a partial's loss.\n\
              pub(super) const FADES: f64 = {losses:.2};"
+        );
+        let curve = |of: &[(i32, f64)], digits: usize| {
+            let points = of.iter().map(|(at, v)| format!("({at}, {v:.digits$})"));
+            points.collect::<Vec<_>>().join(", ")
+        };
+        let Emphasis { brighter, sooner } = &tuned.emphasis;
+        let _ = writeln!(
+            text,
+            "\n/// What an emphasis of 1 adds to a partial's level, in dB, by the semitones it lies\n\
+             /// above its string's pitch, or above `BRIGHTER_FROM` where that is higher.\n\
+             pub(super) const BRIGHTER: &[(i32, f64)] = &[{}];",
+            curve(brighter, 1)
+        );
+        let _ = writeln!(
+            text,
+            "\n/// What it adds to the logarithm of a partial's loss, by note.\n\
+             #[rustfmt::skip]\n\
+             pub(super) const SOONER: &[(i32, f64)] = &[{}];",
+            curve(sooner, 2)
         );
         for (name, strings) in [("CONCERT", &tuned.concert), ("FOLK", &tuned.folk)] {
             let _ = writeln!(
@@ -537,9 +687,44 @@ impl Recipe for HarpRecipe {
                 text.push('\n');
             }
         }
+        text += &strong(tuned);
         let _ = writeln!(text, "\nStopped, to 1/e: {:.1} ms.", 1000.0 * tuned.stopped);
         Ok(text)
     }
+}
+
+/// What strong plucks change, harp by harp, and how much of it holds for strings held
+/// back, as Markdown.
+fn strong(tuned: &Tuned) -> String {
+    let mut text = "\nWhat strong plucks change against medium ones, as recorded: dB by \
+                    semitones above the string, the logarithm of the loss by note\n\n"
+        .to_string();
+    let from = tuned
+        .chosen
+        .iter()
+        .find(|(name, _)| name == "brighter_from_hz");
+    let from = from.map_or(FROM[0], |(_, hz)| *hz);
+    for (name, folk) in [("concert", false), ("folk", true)] {
+        let strings = || tuned.changes.iter().filter(move |((of, _), _)| *of == folk);
+        let Emphasis { brighter, sooner } =
+            emphasis(strings().flat_map(|(_, changes)| changes), from, 1.0);
+        let firsts = strings().filter_map(|(_, changes)| changes.first());
+        let faster = firsts.filter(|c| c.loss > 0.0).count();
+        let _ = writeln!(
+            text,
+            "- {name}: {brighter:.1?}, {sooner:.2?}; the fundamentals of {faster} of {} \
+             strings fall faster",
+            strings().count()
+        );
+    }
+    text +=
+        "\nMean error on strings held back:\n\n| brighter from, Hz | dB | loss |\n|---|---|---|\n";
+    let names = FROM.map(|hz| hz.to_string()).into_iter();
+    let names = names.chain(["not at all".to_string()]);
+    for (name, [level, loss]) in names.zip(held_back(&tuned.changes)) {
+        let _ = writeln!(text, "| {name} | {level:.2} | {loss:.3} |");
+    }
+    text
 }
 
 /// Runs the tool from the command line: a stage of the recipe or
@@ -551,7 +736,7 @@ pub fn main() -> ExitCode {
             harp(name).and_then(|harp| play(out, &Instrument::Harp(harp), strokes))
         }
         ["play", ..] => Err(Error::new(
-            "usage: tune-harp play <out.wav> <concert|folk> <keys:ms>...",
+            "usage: tune-harp play <out.wav> <concert|folk> <keys:ms[:emphasis[:seed]]>...",
         )),
         _ => return recipe::main(HarpRecipe),
     };

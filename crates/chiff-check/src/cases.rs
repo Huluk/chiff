@@ -179,6 +179,8 @@ pub fn cases() -> Vec<Case> {
         ("steel", &steel),
         ("nylon", &nylon),
         ("arch-top", &arch_top),
+        ("harp", &harp),
+        ("folk-harp", &folk_harp),
     ] {
         for (how, emphasis) in [("gentle", -1.0), ("strong", 1.0)] {
             let plucked = note(instrument.clone(), 52, 800).emphasis(emphasis).seed(4);

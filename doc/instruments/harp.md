@@ -28,6 +28,16 @@ A chord is rolled, 35 ms from one string to the next, a little unevenly: nine no
 [`InvalidSpread`](../errors.md#invalidspread). `Chord::natural_offsets` gives the starts,
 `Direction::Falling` rolls from the top.
 
+## Emphasis
+
+`Note::emphasis` is how strongly a string is plucked, from −1 to 1. It changes the
+[tone, not the level](../articulation.md#emphasis): a strong pluck is brighter and dies away
+sooner, a gentle one is duller and rings longer. Each string of a chord takes its own.
+
+```rust
+let strong = Note::new(concert, 220.0, Micros::from_millis(1500)).emphasis(1.0);
+```
+
 ## Release
 
 The hand stops the strings within some 65 ms, and the body of the harp rings out. In a

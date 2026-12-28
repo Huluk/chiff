@@ -718,7 +718,7 @@ mod tests {
     #[test]
     fn changes_the_gains_alone() {
         let track = Track {
-            instrument: Instrument::Harp(Harp::default()),
+            instrument: Instrument::Flute(Flute::default()),
             ..two_hands()
         };
         let shaped = expression(track.clone(), 1.0);

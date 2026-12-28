@@ -9,6 +9,11 @@ What someone calling chiff meets differently, one section per version of
   comes up, on all instruments but the cello, the voice and the percussion
   (`Capability::Live`). In `chiff-midi`, `LiveInput` reads a MIDI keyboard, and the program
   `chiff-play` plays from one. In Rust for now ([guide](doc/live.md)).
+- **The harp has an emphasis**: on both harps a note, and each note of a roll, played
+  strongly is brighter and dies away sooner, gently duller and longer
+  ([guide](doc/instruments/harp.md#emphasis)). `Capability::Emphasis` is now supported on it.
+  At 0 nothing changes. `improvise::expression` therefore sets emphases on the harp too, and
+  a MIDI part's velocities change its tone.
 - **The cello sounds softer and more alive**: closer to a recorded cello in
   tone, quicker to speak after a rest, with a calmer top, more body, and a
   vibrato no longer the same from note to note and swing to swing. Its bow

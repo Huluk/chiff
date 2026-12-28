@@ -137,7 +137,7 @@ Every note sounds as loud as the next until you say otherwise:
   held short (on the organ only with `OrganTouch::Articulated`). The voice reads
   no weight, and a note without one is not accented.
 - `emphasis`, −1 to 1: how strongly a note is played, heard in its timbre alone
-  ([emphasis](articulation.md#emphasis)). Only the piano and the guitar have it.
+  ([emphasis](articulation.md#emphasis)). Only the piano, the guitar and the harp have it.
 - [`improvise::expression`](arranging.md#expression) sets gains and emphases as a
   player might.
 

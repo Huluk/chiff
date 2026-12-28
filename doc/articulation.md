@@ -40,7 +40,7 @@ let chord = Sound::Chord(
 | [Organ](instruments/organ.md#runs) | yes, joined by its touch | | | struck together | |
 | [Guitar](instruments/guitar.md) | yes, each note plucked | [hammer-ons and pull-offs](instruments/guitar.md#hammer-ons-and-pull-offs) | | strummed | yes, but in runs |
 | [Piano](instruments/piano.md) | | | | struck together | yes |
-| [Harp](instruments/harp.md) | | | | rolled | |
+| [Harp](instruments/harp.md) | | | | rolled | yes |
 | [Harpsichord](instruments/harpsichord.md) | | | | struck together | |
 | Plain tone | | | | | |
 
@@ -143,7 +143,7 @@ with a negative boost. The boost is at most 48 dB.
 - `Chord::emphasis` takes one value per note, in the order of `hz`; empty means 0 for all.
   A guitar strums a little faster the higher their mean.
 - The steps of a run take none.
-- The [guitar](instruments/guitar.md#emphasis) and the
-  [piano](instruments/piano.md#emphasis) have it. It is to come for the harp, the flute, the
+- The [guitar](instruments/guitar.md#emphasis), the [harp](instruments/harp.md#emphasis) and
+  the [piano](instruments/piano.md#emphasis) have it. It is to come for the flute, the
   clarinet and the voice. On the others a value other than 0 is
   [`Unsupported { .., Emphasis }`](errors.md#unsupported).

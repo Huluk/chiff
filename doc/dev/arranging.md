@@ -410,7 +410,7 @@ with, but for the accents, from −1 at 9.5 dB below 0 dB to 1 at 6 dB above,
 in steps of 0.25, its own added and the sum held to −1 to 1: louder notes are
 also played more strongly. The track's gain, the accents and the levels in a
 chord, which the planner adds later, do not count. This is only for an
-instrument that has an emphasis, the piano and the guitar; on others emphases
+instrument that has an emphasis, the piano, the guitar and the harp; on others emphases
 stay as they are.
 
 A chord event counts as its highest note, by the upper hand. In a harmony,

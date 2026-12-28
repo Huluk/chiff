@@ -3,7 +3,7 @@
 use super::{STOPPED, strings, strings_of};
 use crate::instrument::HarpKind;
 use crate::signal::from_db;
-use crate::synth::plucked::{BOARD_DB, SLIPS};
+use crate::synth::plucked::{BOARD_DB, BRIGHTER_FROM, SLIPS};
 pub use crate::synth::plucked::{PluckedString, heard, partial_of};
 
 /// The recorded strings of `of`, each its key and its swings: of each its pitch
@@ -31,16 +31,27 @@ pub fn varies() -> (&'static [f64], f64) {
     (strings::VARIES, strings::FADES)
 }
 
+/// What an emphasis of 1 adds to a partial's level in dB, by semitones above its
+/// string's pitch, and to the logarithm of its loss, by note.
+pub fn emphasis() -> [&'static [(i32, f64)]; 2] {
+    [strings::BRIGHTER, strings::SOONER]
+}
+
 /// How long a stopped string takes to 1/e, in s.
 pub fn stopped() -> f64 {
     STOPPED
 }
 
 /// What was chosen by hand: how long a string takes to slip off the finger, in
-/// ms by note, and the level of the board, in dB.
+/// ms by note, the level of the board, in dB, and from how many Hz up an emphasis
+/// brightens.
 pub fn chosen() -> Vec<(String, f64)> {
     let slips = SLIPS
         .iter()
         .map(|(note, ms)| (format!("slips.{note}"), *ms));
-    slips.chain([("board_db".to_string(), BOARD_DB)]).collect()
+    let others = [
+        ("board_db".to_string(), BOARD_DB),
+        ("brighter_from_hz".to_string(), BRIGHTER_FROM),
+    ];
+    slips.chain(others).collect()
 }

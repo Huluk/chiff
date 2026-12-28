@@ -101,6 +101,69 @@ pub fn evened(strings: &[Pluck], share: f64, within: f64) -> Vec<Pluck> {
     strings.iter().map(even).collect()
 }
 
+/// Partials this many dB below either pluck are left out where strong and medium
+/// ones are compared: under them lies the recordings' noise.
+const HEARD: f64 = -38.0;
+
+/// How the partials of a string change from one strength to the next, see
+/// [`changes`].
+pub struct Change {
+    /// The pitch of the partial in Hz, and of its string.
+    pub hz: f64,
+    pub own: f64,
+    /// By how many dB it is louder against the note.
+    pub level: f64,
+    /// By how much the logarithm of its loss is higher.
+    pub loss: f64,
+}
+
+/// How the partials of the string at `own` Hz change from the plucks `medium` to
+/// the plucks `strong`, each together as in [`between`].
+pub fn changes(own: f64, medium: &[&[Swing]], strong: &[&[Swing]]) -> Vec<Change> {
+    let [medium, strong] = [medium, strong].map(|plucks| shape(&between(plucks)));
+    let change = |(n, from): (&u32, &(f64, f64))| {
+        let to = strong.get(n)?;
+        (from.0.min(to.0) > HEARD).then_some(Change {
+            hz: own * f64::from(*n),
+            own,
+            level: to.0 - from.0,
+            loss: to.1 - from.1,
+        })
+    };
+    medium.iter().filter_map(change).collect()
+}
+
+/// `values`, `(note, value)`, at each of `notes`: the median of those less than an
+/// octave off, the nearest counting most, those beyond the ends in full.
+pub fn medians(values: &[(f64, f64)], notes: &[i32]) -> Vec<f64> {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let at = |note: i32| {
+        let (first, last) = (notes[0], notes[notes.len() - 1]);
+        let weight = |at: f64| {
+            let at = at.clamp(f64::from(first), f64::from(last));
+            (1.0 - (at - f64::from(note)).abs() / 12.0).max(0.0)
+        };
+        let half = sorted.iter().map(|v| weight(v.0)).sum::<f64>() / 2.0;
+        let mut sum = 0.0;
+        let median = sorted.iter().find(|v| {
+            sum += weight(v.0);
+            sum >= half && sum > 0.0
+        });
+        median.map_or(0.0, |v| v.1)
+    };
+    notes.iter().map(|&note| at(note)).collect()
+}
+
+/// `curve`, `(note, value)`, at `note`, held beyond its ends.
+pub fn at(curve: &[(i32, f64)], note: f64) -> f64 {
+    let next = curve.partition_point(|p| f64::from(p.0) < note);
+    let next = next.clamp(1, curve.len() - 1);
+    let ((from, a), (to, b)) = (curve[next - 1], curve[next]);
+    let t = (note - f64::from(from)) / f64::from(to - from);
+    a + (b - a) * t.clamp(0.0, 1.0)
+}
+
 /// How much one pluck of a string differs from its others.
 #[derive(Debug, Clone, Default)]
 pub struct Spread {
@@ -194,6 +257,28 @@ mod tests {
         // Too few around.
         let far = evened(&strings[4..6], 1.0, 6.0);
         assert!((against(&far[1].1)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn measures_what_a_strong_pluck_changes() {
+        let medium = string(&[0.0, -20.0, -60.0], 1.0);
+        let strong = string(&[0.0, -14.0, -20.0], 2.0);
+        let changes = changes(440.0, &[&medium], &[&strong]);
+        // The third is lost in the medium one's noise.
+        assert_eq!(changes.len(), 2);
+        assert!((changes[1].level - changes[0].level - 6.0).abs() < 1e-9);
+        assert!((changes[1].loss - (2.3f64 / 1.3).ln()).abs() < 1e-9);
+        assert_eq!((changes[1].hz, changes[1].own), (880.0, 440.0));
+        let values = [
+            (-5.0, 1.0),
+            (0.0, 2.0),
+            (0.0, 9.0),
+            (12.0, 4.0),
+            (30.0, 5.0),
+        ];
+        assert_eq!(medians(&values, &[0, 12]), [2.0, 4.0]);
+        let curve = [(0, 2.0), (12, 4.0)];
+        assert_eq!([-3.0, 3.0, 20.0].map(|n| at(&curve, n)), [2.0, 2.5, 4.0]);
     }
 
     #[test]

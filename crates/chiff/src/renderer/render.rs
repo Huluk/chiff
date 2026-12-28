@@ -265,9 +265,7 @@ impl Renderer {
                     self.check_note(note, MAX_RENDER)?;
                     Ok(harp::render_note(
                         instrument,
-                        note.hz,
-                        note.length,
-                        note.seed,
+                        note,
                         self.sample_rate,
                         &mut self.scratch,
                         out,
@@ -455,9 +453,7 @@ impl Renderer {
                     }
                     Instrument::Harp(ref instrument) => Ok(harp::let_go(
                         instrument,
-                        note.hz,
-                        note.length,
-                        note.seed,
+                        note,
                         self.sample_rate,
                         &mut self.scratch,
                         out,

@@ -10,12 +10,12 @@ use crate::instrument::{Harp, HarpKind};
 use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, pitch_order};
+use crate::sound::{Chord, Direction, Note, pitch_order};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::plucked::{
-    PluckedNote, Strings, plucked_let_go, plucked_level, synthesize_plucked,
+    PluckedNote, Pressed, Strings, plucked_let_go, plucked_level, synthesize_plucked,
 };
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
@@ -29,6 +29,10 @@ fn strings_of(kind: HarpKind) -> Strings<'static> {
         },
         varies: strings::VARIES,
         fades: strings::FADES,
+        emphasis: Pressed {
+            brighter: strings::BRIGHTER,
+            sooner: strings::SOONER,
+        },
     }
 }
 
@@ -44,36 +48,32 @@ pub(crate) fn renders(hz: f64, rate: u32) -> bool {
     (1.0..pitch_limit(rate)).contains(&hz)
 }
 
-/// Appends `harp`'s string at `hz`, `length` long and plucked as `seed` has it, to
-/// `out` at `rate`; returns how many samples it appended.
+/// Appends the string of `note`, a harp's, to `out` at `rate`; returns how many
+/// samples it appended.
 pub(crate) fn render_note(
     harp: &Harp,
-    hz: f64,
-    length: Micros,
-    seed: u64,
+    note: &Note,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
     let harp = strings_of(harp.kind);
-    let string = string(hz, Micros(0), 1.0, seed);
-    render(&harp, &[string], length, rate, scratch, out)
+    let string = string(note.hz, Micros(0), 1.0, note.emphasis, note.seed);
+    render(&harp, &[string], note.length, rate, scratch, out)
 }
 
-/// Appends what sounds of [`render_note`]'s string from `held` on, a finger
-/// stopping it there; returns how many samples it appended.
+/// Appends what sounds of [`render_note`]'s string from the end of `note` on, a
+/// finger stopping it there; returns how many samples it appended.
 pub(crate) fn let_go(
     harp: &Harp,
-    hz: f64,
-    held: Micros,
-    seed: u64,
+    note: &Note,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
     let harp = strings_of(harp.kind);
-    let string = string(hz, Micros(0), 1.0, seed);
-    let held = samples_for(held, rate) as usize;
+    let string = string(note.hz, Micros(0), 1.0, note.emphasis, note.seed);
+    let held = samples_for(note.length, rate) as usize;
     stop(&harp, &[string], MIN_CLIP, held, rate, scratch, out)
 }
 
@@ -121,7 +121,8 @@ fn rolled(chord: &Chord, starts: &[Micros]) -> Vec<PluckedNote> {
                 Some(accent) if hz[i] == hz[accent.index] => from_db(accent.boost_db),
                 _ => 1.0,
             };
-            string(hz[i], starts[i], gain, chord.seed)
+            let emphasis = chord.emphasis.get(i).copied().unwrap_or(0.0);
+            string(hz[i], starts[i], gain, emphasis, chord.seed)
         })
         .collect()
 }
@@ -185,13 +186,14 @@ fn stop(
     count
 }
 
-/// The string at `hz` touched at `start` and plucked with `gain`, as `seed`
-/// has it.
-fn string(hz: f64, start: Micros, gain: f64, seed: u64) -> PluckedNote {
+/// The string at `hz` touched at `start` and plucked with `gain` and `emphasis`,
+/// as `seed` has it.
+fn string(hz: f64, start: Micros, gain: f64, emphasis: f64, seed: u64) -> PluckedNote {
     PluckedNote {
         frequency: hz,
         start,
         gain,
+        emphasis,
         seed,
     }
 }
@@ -438,6 +440,64 @@ mod tests {
                 };
                 let dip = 10.0 * (power(ms + 8) / power(ms - 20)).log10();
                 assert!((-7.0..-1.0).contains(&dip), "{kind:?} {ms} {dip}");
+            }
+        }
+    }
+
+    /// Played strongly a note is brighter and dies away sooner, gently the
+    /// other way round; each string of a chord by its own emphasis.
+    #[test]
+    fn emphasis_brightens_and_shortens() {
+        let harp = |kind| Instrument::Harp(Harp::default().kind(kind));
+        let mut renderer = Renderer::new(48_000).unwrap();
+        let mut render = |sound: Sound| renderer.render(&sound).unwrap().samples;
+        let power = |s: &[f32]| s.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>();
+        let bright = |s: &[f32]| {
+            let steps: Vec<f32> = s.windows(2).map(|w| w[1] - w[0]).collect();
+            power(&steps) / power(s)
+        };
+        for kind in [HarpKind::Concert, HarpKind::Folk] {
+            for key in [36, 48, 60, 72, 84] {
+                let hz = 440.0 * 2f64.powf(f64::from(key - 69) / 12.0);
+                let [gentle, plain, strong] = [-1.0, 0.0, 1.0].map(|emphasis| {
+                    let note = Note::new(harp(kind), hz, Micros(1_500_000));
+                    let s = render(Sound::Note(note.emphasis(emphasis)));
+                    let start = &s[..14_400];
+                    // Long enough for beats to even out.
+                    let left = power(&s[24_000..67_200]) / power(start);
+                    (bright(start), left)
+                });
+                assert!(gentle.0 < plain.0 && plain.0 < strong.0, "{kind:?} {key}");
+                // On the folk harp's C4 the two swings of the fundamental all but cancel
+                // at first, and what is left hides how fast each falls.
+                if (kind, key) != (HarpKind::Folk, 60) {
+                    assert!(gentle.1 > plain.1 && plain.1 > strong.1, "{kind:?} {key}");
+                }
+            }
+            let hz = [220.0, 330.0, 440.0];
+            let mut chord = |order: [usize; 3]| {
+                let emphasis = order.map(|i| [1.0, 0.0, -1.0][i]).to_vec();
+                let hz = order.map(|i| hz[i]).to_vec();
+                let chord = Chord::new(harp(kind), hz, Micros(500_000));
+                render(Sound::Chord(chord.emphasis(emphasis)))
+            };
+            assert_eq!(chord([0, 1, 2]), chord([2, 0, 1]));
+        }
+    }
+
+    /// A release goes on from the very sample a note of any emphasis is held to.
+    #[test]
+    fn lets_go_of_an_emphasised_note_without_a_step() {
+        let mut renderer = Renderer::new(48_000).unwrap();
+        for emphasis in [-1.0, 1.0] {
+            let note = |ms: i64| {
+                let harp = Instrument::Harp(Harp::default());
+                Note::new(harp, 262.0, Micros(ms * 1000)).emphasis(emphasis)
+            };
+            let long = renderer.render(&Sound::Note(note(1_000))).unwrap().samples;
+            let release = renderer.render(&Sound::Release(note(500))).unwrap().samples;
+            for (a, b) in release.iter().zip(&long[24_000..]).take(12) {
+                assert!((a - b).abs() < 0.01, "{emphasis}");
             }
         }
     }

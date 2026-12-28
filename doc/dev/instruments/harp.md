@@ -34,6 +34,23 @@ its noise. Only what the board rings by itself is added, as the recorded strings
 hold what it does to their partials. It is gone within 0.9 s and carries on
 under strings that a hand stops.
 
+## Emphasis
+
+[Emphasis](../../articulation.md#emphasis) changes a string's partials, not its
+level (`pressed` in `synth/plucked.rs`). At 1, and at −1 the other way round:
+
+- **Brighter**: partials an octave above the string's pitch gain 7.8 dB, those two
+  octaves above and more 5.1 dB. On strings below 400 Hz this counts from 400 Hz up.
+- **Dying away sooner**: up to 1 kHz the partials fall 1.6 to 1.7 times as fast, at
+  4 kHz hardly faster.
+
+The string is then set as strong as before 60 ms after the pluck, so the balance
+in a chord stays. At 1 a few high notes are up to 1.6 dB quieter, as their
+peak keeps them from full loudness. On the folk harp's C4 the
+beat of the fundamental hides that it falls sooner. The slip off the finger and the
+roll's speed stay the same. Where the values come from and how far they are extrapolated:
+[recipe](../../../tuning/harp/README.md#emphasis).
+
 ## Rolls
 
 The natural roll is a guess, not a fit: no recording of rolled chords

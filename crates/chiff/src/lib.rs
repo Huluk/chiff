@@ -106,7 +106,7 @@ pub mod tuning {
     /// The strings of the harps, and their release.
     pub mod harp {
         pub use crate::instrument::harp::tuning::{
-            PluckedString, chosen, heard, partial_of, stopped, strings, varies,
+            PluckedString, chosen, emphasis, heard, partial_of, stopped, strings, varies,
         };
     }
 
