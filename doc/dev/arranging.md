@@ -411,6 +411,9 @@ the [table](../arranging.md#playing) of what each plays:
 - A roll is in thirds of the note; under 405 ms from the first above on, under 270 ms
   a cut.
 - One leans for half the note, two thirds of a dotted one; the note is 5 dB softer.
+- A `PortDeVoix` leans as long, but for half a dotted note under 840 ms; the mordent's two
+  notes last 70 ms each, on the organ up to 125, and the note is held at least twice as
+  long as one of them.
 - The notes of a rolled chord lie 22 ms apart, those of a falling one 45 ms.
 
 A short note of a cut, a
@@ -426,7 +429,7 @@ demonstration, the quickest short note lasts 100 ms and the others mostly 120
 to 230 ms, and each is 10 dB down 10 to 50 ms after the next sounds. They were
 timed to check these round values, not fitted. The notes added are 3 dB
 softer, but for the first of a trill and a turn. On the organ no note is softer,
-those of a shake and one leaned on neither. On the harp they are as loud
+those of a shake and one leaned on neither, nor on the harpsichord. On the harp they are as loud
 as the note: in the same demonstrations the short notes lie mostly between 6
 dB below the last of their ornament and 4 dB above it, the median even with
 it, that of the quickest 3 dB above. The note above or below is the next of
@@ -524,6 +527,37 @@ harpist more, and otherwise than before.
   as for the harp. A closing note long enough for a whole trill that has none costs, a
   shorter one may have a `Trill`. A left hand with a line of its own gets the trills and
   mordents of `Classical`.
+- **`Harpsichord`**, the usual style of the harpsichord, after C. P. E. Bach's *Versuch*
+  (1753, chapter II, by part and paragraph) and F. Couperin's *L'art de toucher le clavecin*
+  (1717); both in later prints ([credits](../../CREDITS.md)), whose music examples could
+  not all be read, so that some rests on the text alone.
+
+  | Source | Here |
+  |---|---|
+  | A trill of some length starts on the note above, held, then the beats, then a stop (Couperin); one on a longer note ends with two small notes, but hardly before a step down (Bach iii, 13, 16) | `ClosedTrill` where a phrase closes and on a held note before a step up, else `Trill` |
+  | A quick trill is always better than a slow one (iii, 7) | 70 ms a note, however long the note |
+  | Trills on long held notes (iii, 1), but not on every note of some length (21) | now and then on a note of two beats or more within a phrase |
+  | The half trill only on a falling second, extremely quick, also on short notes (iii, 32, 34) | `ShortShake` on a step down, from 240 ms, its two notes 72 and 52 ms |
+  | The mordent on notes that step or leap up, less on a leap down, never on a falling second (v, 4); on a longer note after short ones (9) | `Mordent` so, cheaper after a shorter note |
+  | It is played in the bass most of all, though not written, on notes that step or leap up, above all before a leap down at a close (v, 10) | the left hand's only ornament, at an amount of 1 on 3 in 10 such notes, on 6 before a leap down |
+  | The turn is overused (iv, 7, 8); it leaves a long note empty (10); it goes upwards rather than down (12), on a note played again rather before a step up (14) | `Turn` on a note stepped up to or played again before a rise, of at most 1.6 beats |
+  | Notes are leaned on from below only by the note before (ii, 10), for half the note, two thirds of a dotted one (11) | the same |
+  | After leaning from below a mordent (Bach v, 5; Couperin's *port de voix*), on the beat (Couperin) | `PortDeVoix`, on a note too short for it `LeanBelow` |
+  | Ornaments are spice; vary them, and leave notes plain (i, 9, 10) | the cost of a kind just played, as for Quantz |
+  | More in slow and moderate pieces than in quick ones (i, 21) | each costs more where a beat is under 750 ms |
+
+  Not taken over: Couperin's trills that quicken by degrees, as Bach wants them even (iii,
+  7); long mordents, turns after the note and trills from below or with a turn before
+  (Bach iii, 22 to 28); Couperin's delayed and shortened notes (*suspension*, *aspiration*),
+  which are no ornaments of notes. A leaned note is to be louder than the one after (ii, 7):
+  a harpsichord cannot.
+
+  By judgement: all costs and shares, and how many: at an amount of 0.5 a note in eight of
+  four tunes tried, at 1 one in four. Couperin's own pieces have more. Phrases, repeats, the way
+  through the tune and what is not leaned on are as in `Galant`.
+
+  The harpsichord accents by time and holds the notes on weak beats short. In an ornament
+  only the last one is: each of a trill held for 82 % would leave holes in it.
 - **`Hymn`**, the usual style of the organ, after three German books for organists
   ([credits](../../CREDITS.md)):
 

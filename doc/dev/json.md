@@ -265,12 +265,13 @@ chord      = {"root": pitch_class, "kind": "major" | "minor" | "7" | "m7"
 pitch_class = 0 to 11, from C to B
 ornament   = "trill" | "closed_trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
            | "shake" | "short_shake" | "strike_up" | "lean_above" | "lean_below"
+           | "port_de_voix"
            | {"run": {"notes": u8, "parts": u8}}
            | {"second_voice": u8} | {"rolled_chord": [u8, u8, u8]}
            | {"falling_chord": [u8, u8, u8]}
 ornaments  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
               "style"?: "classical" | "folk" | "galant" | "hymn" | "coloured"
-                         | "harp" | null = null,
+                         | "harp" | "harpsichord" | null = null,
               "amount"?: number | null = 0.33 in the style "harp", else 0.5,
               "harmony"?: {"key": {"tonic": pitch_class, "mode": mode},
                            "chords"?: [[micros, chord], ...] | null = null}

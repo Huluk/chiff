@@ -296,6 +296,12 @@ differently.
   second time. 0.33 is a good amount. Pass the whole song as one track, and the
   harmony, `Some(&harmony)`, where you know it, as a phrase alone hardly tells its key.
   `Classical` and `Folk` do not read it.
+- `OrnamentStyle::Harpsichord`, the usual one of the harpsichord: trills close the
+  phrases, a step down gets a half trill, a step or a leap up a mordent, and there are
+  turns and long notes leaned on, as in the keyboard books of Couperin and C. P. E. Bach. A
+  left hand with a line of its own gets mordents. 0.5 is a good amount, a note in eight.
+  Pass the whole song as one track. If chords sound with it in another track, pass them as
+  `Some(&harmony)`, as for `Galant`.
 
 `Hymn` and `Coloured` take the whole song as one track, too, and the harmony where you
 know it.
@@ -318,6 +324,7 @@ event in the track. A note too short for its ornament stays as written.
 | `ShortShake` | note, above, then held | 190 ms |
 | `StrikeUp` | below, note, below, then held | 280 ms |
 | `LeanAbove`, `LeanBelow` | above or below for half the note, then the note, softer | 90 ms |
+| `PortDeVoix` | below for half the note, then note, below, note | 560 ms |
 | `Run { notes, parts }` | the note, then `notes` even ones by the scale into the next note of its hand | 70 ms a note of the run |
 | `SecondVoice(s)` | with the note one `s` semitones below it | any |
 | `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, just before the note | any |
@@ -328,6 +335,8 @@ event in the track. A note too short for its ornament stays as written.
 - The organ plays them legato, whatever its touch, and every note as loud. Its trills,
   mordents and turns are slower where the note is long enough, up to 125 ms a note, so
   that the pipes speak.
+- The harpsichord plays every note as loud, too. Its closing trills and half trills stay
+  quick on a long note.
 - A run divides the time up to the next note, a rest before it too, into `parts`; its
   notes are the last ones and the note is held until then. `Run { notes: 3, parts: 8 }`
   on a half note plays three sixteenths before the next note. The last note of

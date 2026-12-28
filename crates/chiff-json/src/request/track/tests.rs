@@ -260,6 +260,7 @@ fn plays_ornaments_where_asked() {
         ("strike_up", Ornament::StrikeUp),
         ("lean_above", Ornament::LeanAbove),
         ("lean_below", Ornament::LeanBelow),
+        ("port_de_voix", Ornament::PortDeVoix),
     ] {
         let given = read(&format!(r#", "ornaments": {{"given": [[2, "{name}"]]}}"#));
         assert_ne!(given, written);
@@ -314,6 +315,7 @@ fn plays_ornaments_where_asked() {
         ("harp", OrnamentStyle::Harp),
         ("folk", OrnamentStyle::Folk),
         ("galant", OrnamentStyle::Galant),
+        ("harpsichord", OrnamentStyle::Harpsichord),
         ("classical", OrnamentStyle::Classical),
     ] {
         let read = improvised(&format!(r#", "style": "{name}", "amount": 1"#));

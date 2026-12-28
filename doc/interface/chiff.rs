@@ -692,6 +692,7 @@ pub enum Ornament {
     StrikeUp,
     LeanAbove,
     LeanBelow,
+    PortDeVoix,
     Run { notes: u8, parts: u8 },
     SecondVoice(u8),
     RolledChord([u8; 3]),

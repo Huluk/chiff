@@ -130,16 +130,24 @@ pub enum OrnamentStyle {
     /// end, now and then a note struck up to or leaned on, after the advice of
     /// the harpist Andrew Lawrence-King. An amount of 0.33 is recommended.
     Harp,
+    /// Closing trills, half trills on steps down, mordents on steps and leaps up, turns,
+    /// and long notes leaned on, from below with a mordent, chosen over the whole tune
+    /// after the keyboard books of F. Couperin (1717) and C. P. E. Bach (1753). A left hand
+    /// with a line of its own gets mordents. Notes are leaned on only where their chords
+    /// are heard, as in [`OrnamentStyle::Galant`].
+    Harpsichord,
 }
 
 impl OrnamentStyle {
     /// The style that suits `instrument`: a harpist's on both harps, galant on the
-    /// flute and the clarinet, a hymn's on the organ, else classical.
+    /// flute and the clarinet, a hymn's on the organ, a harpsichordist's on the
+    /// harpsichord, else classical.
     pub fn usual(instrument: &Instrument) -> OrnamentStyle {
         match instrument.kind() {
             InstrumentKind::Harp => OrnamentStyle::Harp,
             InstrumentKind::Flute | InstrumentKind::Clarinet => OrnamentStyle::Galant,
             InstrumentKind::Organ => OrnamentStyle::Hymn,
+            InstrumentKind::Harpsichord => OrnamentStyle::Harpsichord,
             _ => OrnamentStyle::Classical,
         }
     }

@@ -479,7 +479,7 @@ mod tests {
         let given = json!([
             [0, "trill"], [0, "closed_trill"], [0, "mordent"], [0, "turn"], [0, "cut"], [0, "strike"],
             [0, "roll"], [0, "shake"], [0, "short_shake"], [0, "strike_up"],
-            [0, "lean_above"], [0, "lean_below"], [0, {"run": {"notes": 3, "parts": 8}}], [0, {"second_voice": 5}],
+            [0, "lean_above"], [0, "lean_below"], [0, "port_de_voix"], [0, {"run": {"notes": 3, "parts": 8}}], [0, {"second_voice": 5}],
             [0, {"rolled_chord": [3, 8, 12]}], [0, {"falling_chord": [4, 9, 0]}]]);
         let track = json!({"instrument": {"harp": {}}, "style": "melody", "events": [],
             "ornaments": {"given": given}});

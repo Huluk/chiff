@@ -33,7 +33,7 @@
 //! let track = left_hand(track, &bars, Figure::MovingBass, &given)?;
 //! assert!(track.events.len() > 8);
 //!
-//! let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5, None);
+//! let signs = ornaments(&track, &bars, OrnamentStyle::Harpsichord, 0.5, None);
 //! let track = improvise::expression(track, 0.5);
 //! let track = play_ornaments(track, &signs, Some(key.scale()));
 //! # Ok::<(), chiff::arrange::HandError>(())
@@ -74,6 +74,7 @@ mod grips;
 mod guess_key;
 mod hands;
 mod harmonize;
+mod harpsichord;
 mod left_hand;
 mod lute_style;
 mod metre;
@@ -179,15 +180,16 @@ pub fn right_hand(
 /// less than 0 and NaN as 0. At a half in [`OrnamentStyle::Folk`] a dance tune
 /// has about as many as Irish flute players add, a note in four; in
 /// [`OrnamentStyle::Harp`] 0.33 is recommended, a note in five; in
-/// [`OrnamentStyle::Galant`] a half, a note in ten; in [`OrnamentStyle::Hymn`] at a
+/// [`OrnamentStyle::Galant`] a half, a note in ten; in [`OrnamentStyle::Harpsichord`] a
+/// half, a note in eight; in [`OrnamentStyle::Hymn`] at a
 /// half three lines in four are led on from; in [`OrnamentStyle::Coloured`] two notes in
 /// three have one at 1. `bars` says
 /// where the beats are; a note outside them gets no ornament, nor does one too
 /// short for it, nor, but in [`OrnamentStyle::Harp`] and [`OrnamentStyle::Coloured`],
 /// one right after another with one.
 ///
-/// They go on the melody and, in [`OrnamentStyle::Classical`] and
-/// [`OrnamentStyle::Galant`], fewer on a
+/// They go on the melody and, in [`OrnamentStyle::Classical`],
+/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`], fewer on a
 /// left hand of a harmony that has a line of its own, such as
 /// [`Figure::MovingBass`]: one note at a time, often
 /// by step. Chords, whole or broken, get none, and neither does a note under
@@ -198,15 +200,15 @@ pub fn right_hand(
 /// ornaments, another seed others.
 ///
 /// All but [`OrnamentStyle::Classical`] and [`OrnamentStyle::Folk`] hear where phrases end,
-/// so pass a song as one track and not phrase by phrase. [`OrnamentStyle::Harp`] and
-/// [`OrnamentStyle::Galant`] choose over the whole track: they vary their
+/// so pass a song as one track and not phrase by phrase. [`OrnamentStyle::Harp`],
+/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`] choose over the whole track: they vary their
 /// ornaments from one to the next, and play a tune that comes again richer than the first
 /// time.
 ///
 /// These styles read `harmony`, best that of the [`left_hand()`]. Without one they take the
 /// chords that [`track_chords()`] finds in the key that [`track_key()`] does. The harp
 /// adds notes of the chords, but whole chords only where the track is the melody alone.
-/// [`OrnamentStyle::Galant`] leans only on notes of chords that are heard: of a `harmony`
+/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`] lean only on notes of chords that are heard: of a `harmony`
 /// given, which another track may play, or where the track has more than the melody.
 ///
 /// None for a track of another style than a melody or a harmony with a lead,

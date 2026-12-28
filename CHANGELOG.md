@@ -40,6 +40,15 @@ What someone calling chiff meets differently, one section per version of
   stop of its own, as rich as chorale preludes of Buxtehude and Bach.
 - **Slower trills, mordents and turns on the organ**: up to 125 ms a note instead of 70 or
   94, so that its pipes speak in full.
+- **A harpsichordist's ornaments**: `OrnamentStyle::Harpsichord` (`"harpsichord"`) has
+  closing trills, half trills on steps down, mordents on steps and leaps up, turns and
+  long notes leaned on, after the keyboard books of F. Couperin and C. P. E. Bach, and
+  mordents in the bass. **It is now the usual style of the harpsichord**; ask for
+  `Classical` to have the trills and mordents of before. `Ornament::PortDeVoix`
+  (`"port_de_voix"`) leans on a note from below and bites it with a mordent.
+- **Ornaments on the harpsichord are as loud as the note**, as its keys cannot play
+  softer; the notes added were 3 dB down. On a weak beat only the last note of an ornament
+  is held short, no longer each, and closing and half trills stay quick on a long note.
 - **Runs**: `Ornament::Run { notes, parts }` (`{"run": {"notes": 3, "parts": 8}}`) leads
   from a note into the next by the scale.
 
