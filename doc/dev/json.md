@@ -263,12 +263,12 @@ mode       = "major" | "minor" | "dorian" | "mixolydian"
 chord      = {"root": pitch_class, "kind": "major" | "minor" | "7" | "m7"
                          | "maj7" | "dim" | "6" | "m6" | "m7b5" | "7b5"}
 pitch_class = 0 to 11, from C to B
-ornament   = "trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
+ornament   = "trill" | "closed_trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
            | "shake" | "short_shake" | "strike_up" | "lean_above" | "lean_below"
            | {"second_voice": u8} | {"rolled_chord": [u8, u8, u8]}
            | {"falling_chord": [u8, u8, u8]}
 ornaments  = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
-              "style"?: "classical" | "folk" | "harp" | null = null,
+              "style"?: "classical" | "folk" | "galant" | "harp" | null = null,
               "amount"?: number | null = 0.33 in the style "harp", else 0.5,
               "harmony"?: {"key": {"tonic": pitch_class, "mode": mode},
                            "chords"?: [[micros, chord], ...] | null = null}

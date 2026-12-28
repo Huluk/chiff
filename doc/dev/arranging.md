@@ -395,7 +395,8 @@ Bunting (1840), who says which strings are stopped: at the slow pace of a
 demonstration, the quickest short note lasts 100 ms and the others mostly 120
 to 230 ms, and each is 10 dB down 10 to 50 ms after the next sounds. They were
 timed to check these round values, not fitted. The notes added are 3 dB
-softer, but for the first of a trill and a turn. On the harp they are as loud
+softer, but for the first of a trill and a turn. On the organ no note is softer,
+those of a shake and one leaned on neither. On the harp they are as loud
 as the note: in the same demonstrations the short notes lie mostly between 6
 dB below the last of their ornament and 4 dB above it, the median even with
 it, that of the quickest 3 dB above. The note above or below is the next of
@@ -406,6 +407,17 @@ a tone away, whichever the track sounds more, so it fits any mode; for a note
 the tune leaves out its fifths decide. A cut on a note that the melody steps
 down to takes the next higher instead, as the note above has just sounded. An
 ornament that finds its note too short leaves it as it is.
+
+A wind under `Join::Auto` slurs a note under 120 ms, so the first note of an ornament
+would take the tongue off a note that has one. Where the note as written is tongued
+right after another, the first of its ornament is therefore given the quickest
+tonguing, 0.3 of the attack on the flute, 0.4 on the clarinet; but not a cut, a strike
+or a roll. The notes after it carry a mark of their own (`TrackNote::goes_on`) that
+slurs them, however long: a leaned note goes over into its note without a tongue. The
+last one counts as long as the note written (`TrackNote::stands_for`), so that the note
+after it is tongued where it was. The
+same mark holds the organ's notes legato whatever the touch: detached, a note of 45 ms
+was faded out some 30 dB down, before its pipe spoke.
 
 A shake, a short one, striking up and the harp's mordent go from loud to soft and
 from slow to fast, the first note on the beat and as loud as the note written. On
@@ -452,6 +464,36 @@ harpist more, and otherwise than before.
   licence, were not used. Where they go is by judgement: cuts on beats and
   between notes of one pitch, strikes after a note above and never after a
   step up, rolls on beats held for a beat or more.
+- **`Galant`**, the usual style of the flute, the clarinet and the organ, after J. J.
+  Quantz's flute book ([credits](../../CREDITS.md)), read in the French edition of 1752.
+  Its plates were not at hand, so what the figures alone show is left to what the text
+  says of them. What was taken over:
+
+  | Quantz | Here |
+  |---|---|
+  | A long note after short ones, of the chord, wants a leaned note (VIII, 12) | `LeanAbove`, `LeanBelow` on a note at least 1.5 times as long as the one before, on a beat and of the chord |
+  | Leaned from the side the tune comes from, for half the note, two thirds of a dotted one, the note softer (VIII, 3, 4, 7, 8) | the same |
+  | With a leaned note from above a half trill, from below a mordent or a turn; after a leap, where one cannot lean, a mordent-like beat (VIII, 14, 15) | in place of it: `ShortShake` coming down, `Mordent` or `Turn` coming up, `Mordent` after a leap |
+  | The small graces are gay, leaning is tender (VIII, 16) | leaning is cheaper where a beat lasts 750 ms or more, the graces where it is shorter |
+  | Few, as spice in a dish (VIII, 19) | at an amount of 0.5 about a note in ten |
+  | A trill starts with a leaned note and ends with two small notes, though only the sign is written (IX, 7) | `ClosedTrill` |
+  | A closing trill has eight notes to a pulse, 80 a minute, a short one in quick pieces ten or twelve (IX, 6; XVII, vii, 55) | 94 ms a note, on a note under 750 ms 70 ms |
+  | The trill is even (IX, 5), its first note tongued, the others slurred (IX, 8) | the same |
+  | A tune is played as written at first, richer the first and more so the second time it comes back, then nearly plain (XIV, 14) | the cost of an ornament, by how often the tune came before |
+
+  Not taken over: passing leaned notes between falling thirds, which take their time
+  from the note before (VIII, 6); the short leaning before a trill on a dissonance
+  (VIII, 10), as `play_ornaments` does not know the chords; a leaned note that puts its
+  own into the rest after it (VIII, 11); trills slower in low octaves, which he leaves
+  open (IX, 6); and the swell of a long note with a finger vibrato (XIV, 10).
+
+  By judgement, not from Quantz: the first note of a closing trill lasts at least a
+  quarter of it, the others are 1.5 dB softer; the last note of a tune gets none, and the
+  note of the tonic that ends a phrase is not leaned on, nor any without chords heard, as
+  for the harp; and all costs. Phrases and repeats are heard, and the cheapest way found,
+  as for the harp. A closing note long enough for a whole trill that has none costs, a
+  shorter one may have a `Trill`. A left hand with a line of its own gets the trills and
+  mordents of `Classical`.
 - **`Harp`**, the style of both harps: shakes, notes struck up to or leaned on,
   mordents, second voices and chords. What goes where follows what
   [Andrew Lawrence-King](../../CREDITS.md) advises for Irish and 18th-century

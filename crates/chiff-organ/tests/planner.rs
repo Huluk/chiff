@@ -5,8 +5,8 @@
 use chiff::testing::{Skip, plan_of, render_clip};
 use chiff::{
     Error, Event, Hand, Instrument, Join, Lead, Micros, Note, NoteEnd, Onset, Organ, OrganTouch,
-    Part, Pitch, Registration, Run, Session, Sound, Step, Style, Timeline, Track, TrackChord,
-    TrackNote, Tuning, TuningTable,
+    Ornament, Part, Pitch, Registration, Run, Session, Sound, Step, Style, Timeline, Track,
+    TrackChord, TrackNote, Tuning, TuningTable, play_ornaments,
 };
 
 mod common;
@@ -192,6 +192,38 @@ fn plans_a_melody_as_its_run() {
             assert!(after.iter().all(|&s| s == 0.0), "{name}");
             let bits = |s: &[f32]| s.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
             assert!(bits(&mixed) == bits(same), "{name}");
+        }
+    }
+}
+
+/// A pipe is as loud in an ornament as before it, and held up to the next whatever
+/// the touch: a short note would else end before it speaks.
+#[test]
+fn plays_ornaments_legato_and_even() {
+    let session = session(48_000, 440.0);
+    for style in [Style::Melody, Style::Harmony(Lead::Highest)] {
+        for ornament in [Ornament::Trill, Ornament::Cut, Ornament::LeanAbove] {
+            let played = |touch| {
+                let note = |key, start| {
+                    let note = TrackNote::new(Pitch::Key(key), ms(start), ms(600));
+                    Event::Note(note.weight(0.15))
+                };
+                let events = vec![note(69, 0), note(74, 600)];
+                let track = Track::new(organ(Registration::LIGHT, touch), style.clone(), events);
+                let track = play_ornaments(track, &[(1, ornament)], None);
+                let plan = plan_of(&session, &track).unwrap();
+                let placed = plan.placements().iter();
+                let mut placed: Vec<_> = placed
+                    .map(|p| (p.at, p.count, p.fade_out, p.gain * p.level))
+                    .collect();
+                placed.sort_by_key(|p| p.0);
+                // Neither the note before nor the one held at the end.
+                placed[1..placed.len() - 1].to_vec()
+            };
+            let legato = played(OrganTouch::Legato);
+            assert!(!legato.is_empty() && legato.iter().all(|p| p.3 == 1.0));
+            assert_eq!(played(OrganTouch::Detached), legato);
+            assert_eq!(played(OrganTouch::Articulated), legato);
         }
     }
 }

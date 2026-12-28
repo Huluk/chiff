@@ -30,8 +30,8 @@ pub(crate) struct LetGo {
 }
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, phone if not its voice's own, seed, emphasis, linear
-/// gain, its accent's linear gain and its metric weight, if it has one.
+/// written key, times, join, phone if not its voice's own, seed, emphasis, whether
+/// it goes on into the next of its ornament, linear gain, its accent's linear gain and its metric weight, if it has one.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -42,6 +42,9 @@ pub(crate) struct MelodyEvent {
     pub(crate) phone: Option<Phone>,
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
+    pub(crate) goes_on: bool,
+    /// How long it counts as for a slur after it.
+    pub(crate) counts_as: Micros,
     pub(crate) gain: f64,
     pub(crate) accent: f64,
     pub(crate) weight: Option<f64>,
@@ -260,6 +263,7 @@ fn pipes(
             start: note.start,
             length: note.length,
             late: late(InstrumentKind::Organ, notes, k),
+            goes_on: note.goes_on,
             held: note
                 .weight
                 .filter(|&weight| weight < 0.5)
@@ -444,13 +448,33 @@ fn winds(
     rate: u32,
     ends: Option<(u64, Micros)>,
 ) -> Vec<Placed> {
+    let limit = articulation.slur_limit;
+    // The rule of a run, but for the notes of an ornament.
+    let join = |k: usize| {
+        let (Some(before), note) = (k.checked_sub(1).map(|k| &notes[k]), &notes[k]) else {
+            return notes[k].join;
+        };
+        let follows = before.hz != note.hz && before.end() == note.start;
+        if note.join != Join::Auto || !follows {
+            note.join
+        } else if before.goes_on {
+            Join::Slur
+        } else if before.length < limit && before.counts_as >= limit && note.length >= limit {
+            let attack = attack_at(note.hz);
+            let attack_fraction = run::tongued_share(note.length, attack, true, articulation);
+            Join::Onset(Onset::Tongued { attack_fraction })
+        } else {
+            note.join
+        }
+    };
     let line: Vec<LineNote> = notes
         .iter()
-        .map(|note| LineNote {
+        .enumerate()
+        .map(|(k, note)| LineNote {
             hz: note.hz,
             start: note.start,
             length: note.length,
-            join: note.join,
+            join: join(k),
             seed: note.seed,
         })
         .collect();

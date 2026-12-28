@@ -277,6 +277,13 @@ pub struct TrackNote {
     /// 0 as it is ([`crate::Note::emphasis`]); apart from its gain and its
     /// weight, which change its level or its time.
     pub emphasis: f64,
+    /// Whether the note right after it is of the same ornament: it goes on
+    /// into that one however long both are, slurred on a wind, legato on the
+    /// organ whatever its touch.
+    pub(crate) goes_on: bool,
+    /// How long the note as written is that this is the last of the ornament
+    /// of: a short one slurs no other note after it than that would.
+    pub(crate) stands_for: Option<Micros>,
 }
 
 impl TrackNote {
@@ -293,6 +300,8 @@ impl TrackNote {
             phone: None,
             hand: Hand::Upper,
             emphasis: 0.0,
+            goes_on: false,
+            stands_for: None,
         }
     }
 

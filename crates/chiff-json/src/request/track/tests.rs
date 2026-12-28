@@ -249,6 +249,7 @@ fn plays_ornaments_where_asked() {
     assert_eq!(read(r#", "ornaments": "as_written""#), written);
     for (name, ornament) in [
         ("trill", Ornament::Trill),
+        ("closed_trill", Ornament::ClosedTrill),
         ("mordent", Ornament::Mordent),
         ("turn", Ornament::Turn),
         ("cut", Ornament::Cut),
@@ -312,6 +313,7 @@ fn plays_ornaments_where_asked() {
     for (name, style) in [
         ("harp", OrnamentStyle::Harp),
         ("folk", OrnamentStyle::Folk),
+        ("galant", OrnamentStyle::Galant),
         ("classical", OrnamentStyle::Classical),
     ] {
         let read = improvised(&format!(r#", "style": "{name}", "amount": 1"#));

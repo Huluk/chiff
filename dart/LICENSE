@@ -247,6 +247,11 @@ see its entry.
   are written, fitted in chiff to 18th-century pieces, most of them by J. S.
   Bach, Mozart, Telemann, Muffat and Vivaldi, as typeset by the volunteers of
   the Mutopia Project, CC0, <https://www.mutopiaproject.org>.
+- Galant ornaments (`crates/chiff/src/arrange/galant.rs`,
+  `crates/chiff/src/plan/ornaments.rs`): which ornament goes where, and how a closing
+  trill is played, follow Johann Joachim Quantz, Essai d'une méthode pour apprendre à
+  jouer de la flûte traversière, Berlin 1752, public domain,
+  <https://archive.org/details/bub_gb_Du05AAAAIAAJ>.
 - A harpist's ornaments (`crates/chiff/src/arrange/harp.rs`,
   `crates/chiff/src/plan/ornaments.rs`): which ornament goes where and how it is
   shaped follow the advice of the harpist Andrew Lawrence-King in his articles

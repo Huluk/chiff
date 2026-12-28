@@ -373,7 +373,7 @@ mod tests {
     #[test]
     fn returns_every_ornament_given() {
         let given = json!([
-            [0, "trill"], [0, "mordent"], [0, "turn"], [0, "cut"], [0, "strike"],
+            [0, "trill"], [0, "closed_trill"], [0, "mordent"], [0, "turn"], [0, "cut"], [0, "strike"],
             [0, "roll"], [0, "shake"], [0, "short_shake"], [0, "strike_up"],
             [0, "lean_above"], [0, "lean_below"], [0, {"second_voice": 5}],
             [0, {"rolled_chord": [3, 8, 12]}], [0, {"falling_chord": [4, 9, 0]}]]);

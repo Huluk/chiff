@@ -12,8 +12,8 @@ use chiff::arrange::{
     Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments, track_chords, track_key,
 };
 use chiff::{
-    Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch, Session,
-    Style, Timeline, Track, TrackNote, improvise, play_ornaments,
+    Clarinet, Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch,
+    Session, Style, Timeline, Track, TrackNote, improvise, play_ornaments,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -72,7 +72,11 @@ fn melodies() -> Vec<Melody> {
                     69:1 72:2 74:1 76:1.5 77:.5 76:1 74:2 71:1 67:1.5 69:.5 71:1 \
                     72:1.5 71:.5 69:1 68:1.5 66:.5 68:1 69:6"
                 .to_owned(),
-            instruments: vec![("folk-harp", folk())],
+            instruments: vec![
+                ("folk-harp", folk()),
+                ("flute", Instrument::Flute(Flute::default())),
+                ("clarinet", Instrument::Clarinet(Clarinet::default())),
+            ],
         },
         Melody {
             name: "minuet",
@@ -127,7 +131,7 @@ fn main() -> Res<()> {
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
             let track = match instrument {
-                Instrument::Flute(_) => track,
+                Instrument::Flute(_) | Instrument::Clarinet(_) => track,
                 _ => {
                     let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
                     let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);

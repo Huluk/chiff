@@ -20,6 +20,20 @@ What someone calling chiff meets differently, one section per version of
   goes on under the repeat, also with the piano's pedal down. `NoteEnd::Fade` and
   strums stay as they were.
 
+- **Ornaments on the flute and the clarinet keep the tongue**: a note that is tongued
+  still is with a trill, a mordent, a turn, a shake or a note leaned on, and the notes
+  of the ornament are slurred to its first, however long. Cuts, strikes and rolls stay
+  slurred, as Irish players part notes by them. The note after an ornament keeps its
+  tongue too.
+- **Ornaments on the organ speak**: their notes are held legato whatever the touch, as
+  `Detached` and `Articulated` ended them before the pipes spoke, and as loud as the note.
+- **Ornaments that close a phrase**: `OrnamentStyle::Galant` (`"galant"`) chooses over the
+  whole tune, after Quantz's flute book of 1752: closing trills, long notes leaned on,
+  now and then a half trill, a mordent or a turn. **It is now the usual style of the
+  flute, the clarinet and the organ**; ask for `Classical` to have the trills and
+  mordents of before. `Ornament::ClosedTrill` (`"closed_trill"`) is a trill to the end of
+  the note with the two notes that lead into the next.
+
 - **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
   minor or Dorian, and goes by the key signature where `Tune::signature` gives one.
   In C it is `chiff_arrange_key`, in Dart and JavaScript `findKey`, and in JSON a
