@@ -16,6 +16,8 @@ mod pedal;
 mod placement;
 mod release;
 pub(crate) mod rules;
+mod run_tables;
+mod runs;
 mod session;
 #[cfg(test)]
 mod tests;

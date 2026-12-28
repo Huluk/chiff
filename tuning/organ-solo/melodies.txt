@@ -1,0 +1,79 @@
+# The ornamented tunes of four chorale preludes, as the scores typeset for the
+# Mutopia Project write them (LilyPond, relative to the key `from`), without bar lines,
+# slurs, fingerings and page marks. `beat` is a note of the plain tune.
+
+title J. S. Bach, O Mensch, bewein dein Sünde groß, BWV 622
+typeset by Pierre Pouillon, Public Domain
+url https://www.mutopiaproject.org/ftp/BachJS/BWV622/OMenschMut/OMenschMut.ly
+sha256 5af61eac639f36aad77ff688755b1f476d1c879268134799e0307555b4fb79cf
+beat 1/4
+from 60
+mib4 mib8.*5/6 \mordent fa32 mib fa fa8. \trill mib32 fa sol16 lab sol fa32 mib mib8
+sol16 fa sol8.*5/6 la!32 sol la la8. \trill sol32 la sib4 \fermata sib8 reb16 do lab4
+sol fa16 sol32 lab sol16 fa mib fa32 re mib16. fa32 sol16 lab32 fa sol16. la32
+la8.\trill sib16 sib4\fermata do16 mib! reb do32\prall sib sib8.*5/6 lab32 sol lab
+lab8.\trill sol32 lab \appoggiatura lab16 sol4 lab16 sol32 fa sol16. \mordent lab32
+\appoggiatura sol16 fa16. sol32 lab sib do sib \appoggiatura lab16 sol8 ~ fa16 \trill
+mib32 fa mib4 \fermata mib mib r16 fa lab32 sol16 \prall lab32 sol8. \prall fa16 mib16
+re mib sol32 fa sol32 fa mib re mib fa sol la la8. sib16 sib4 \fermata sib lab!16 \prall
+do sib lab sol lab32 sib lab16\prall sol fa lab sol lab32 fa mib sib do re mib re mib fa
+sol re mib fa sol fa sol la la8.\trill sol32 la sib4\fermata do16. re!32 mib re mib fa
+sib,8.\prall do16 sib8 lab16\prall sol32 lab sol4 la16\rest sol lab do32 sib do16 re! re
+mib lab,8 sol16\prall fa32 mib mib4\fermata mib'\mordent mib16 re do mib32 re mib8. fa16
+re8.\prall do32 sib sib8. do32 reb do4 ~ do16 re!32 do si do si do sol4\fermata ~ sol32
+sol la si! do16 mib32 re mib8. fa32 sol \grace fa16 mib8.\prall re32 mib mib16 re do sib
+sib4 ~ sib16 sol'32 la, sib16.\mordent mib!32 re8 do16\prall sib sib4\fermata sol32 lab
+sol lab lab16\prall sol32 lab sib8. do32 reb \grace reb16 do4 sib8. do32 lab sol16 reb'!
+do sib sib8 ~ sib32 lab sol lab lab8.\trill sol32 lab lab16 sol8.\prall fa4 sol la sib ~
+sib16 reb do sib lab sol32 do sib16 lab sol8. fa16 fa4\fermata sib do16 re re mib mib re
+re fa fa32 re sib re mib sol fa mib re4\prall ~ re16 sib' la32 sib la sib re,8 do16 sib
+sib4\fermata mib, fa sol lab? sol8 solb fa16 fab re mib mib16. lab32 sol?16 fa32 mib
+mib4\fermata
+
+title D. Buxtehude, Nun bitten wir den heiligen Geist, BuxWV 208
+typeset by Dieter Leber, Public Domain
+url https://www.mutopiaproject.org/ftp/BuxtehudeD/Wv208/buxtehude_Wv208_nun_bitten_wir/buxtehude_Wv208_nun_bitten_wir.ly
+sha256 e28f7fd00ab43038cb38b22eeb0bd2c2d8b86df64a2cfa6303ffdbfb2262e5ec
+beat 1/2
+from 48
+s2 g''4. fis16 g a2 a4 ~ a16 b a b g4 ~ g16 a16 g fis e4 ~ e16 d16 e fis d4. e16 fis
+g2\mordent ~ g16 a16 b c d e fis g r16 fis, g a g8.\prall fis16 g1 r2 b4. c8 d e f e16 d
+e2\mordent d4. c8 b2 a e4. fis8 g2 ~ \mordent g16 a g a fis a g fis g g fis e d g b, d
+g,4 r4 r1 b'4 ~ b16 c16 b c b4 ~ b16 c16 b c b4 ~ b16 c16 b c a4 ~ a16 b16 c b b8 a16 g
+fis b dis, fis b,8 b' a8.\prall b16 g4 r4 r8 g8 fis8. g16 a2 r8 b16 c d8 c16 b a2 ~ a16
+c16 b c a8.\prall g16 g2 r2 r1 r16 g16 fis e d d' c b a8 b c16 d c d b4. b16 c b8 c16 b
+a8 b16 a g4 ~ g16 a16 fis g e4 ~ e16 fis16 g a fis g fis g fis a g fis g a g a g b a g a
+b a8 ~ a16 b16 a8 ~ a16 g16 fis e d c b a g8 g' g4 ~ g16 fis16 g a g8.\prall f16 e2 ~
+e16 e16 fis g fis g e fis d b' a b g8.\prall fis16 g2 r16 g' fis e d c b a g b a g
+g8.\prall fis16 g8 d'16 c b d e fis g a g8 ~ g16 a16 g8 ~ g16 a16 g8 ~ g16 a16 g8 ~ g16
+a16 g8 ~ g16 a16 g fis g2
+
+title D. Buxtehude, Nun bitten wir den heiligen Geist, BuxWV 209
+typeset by Dieter Leber, Public Domain
+url https://www.mutopiaproject.org/ftp/BuxtehudeD/Wv209/buxtehude_Wv209_nun_bitten_wir/buxtehude_Wv209_nun_bitten_wir.ly
+sha256 30a4e712b4429743c928b92caaa199a9a3b6cc31724e5c6268b0adced03b9cea
+beat 1/2
+from 48
+g''1 a2 a g2 ~ g8 f8 f g16 f e2 ~ e8 g8 fis\prall e d8. e16 fis e d8 g2 ~ g8 fis16 g
+fis8.\prall e16 fis8 g16 a g8.\prall fis16 g2 r2 r1 r4 r16 e'16 d c b8. c32 d c8 b16 c
+d4 ~ d16 d16 e f e8. d16 e g f e d4 ~ d16 f16 e d c8 b16 c d e d c b4.\prall c16 d a4.
+b16 a g a g fis e fis g8 ~ g16 fis16 g a g4 ~ g8 fis16 g a b g a fis8 e16 fis g fis g32
+fis g fis g2 r2 r1 b2 b b a16 a b c b c b a b2 ~ b8 b a b16 a g2. g4 a8. b16 c b a c b8.
+a16 b c d e a,2 ~ a4. b16 a g2 r2 r1 r1 a2 ~ a8 b16 c b c a c b4 ~ b16 a16 b c d e c d b
+c a b g a b a g a g fis e8 fis16 g a8 g fis4. g16 a g a b a g a fis g a2 ~ a8 b16 c b8.
+a16 g2 ~ g8 a16 g f8 g16 f e1 d4. e16 fis g2 ~ g2 ~ g16 fis16 g a g8.\prall fis16
+g1 \fermata
+
+title D. Buxtehude, Erhalt uns, Herr, bei deinem Wort, BuxWV 185
+typeset by Pierre Pouillon, Public Domain
+url https://www.mutopiaproject.org/ftp/BuxtehudeD/Wv185/BuxWv185/BuxWv185.ly
+sha256 c756d2c4e9c6c2896c3fc33e054e8508ec98a70b659f95aca4d77e66f2e8ce9e
+beat 1/2
+from 72
+r16 sol sib sol re' la sib fad sol4 ~ sol16 fad sol la sib4 ~ sib16 do sib la sol4 ~
+sol16 sib la sol fad8 sol16 la sol8. \prall fad16 sol4 la8. \prall sol32 la sib2
+\mordent ~ sib16 la do sib la sol la8 sol16 la sib do re mi fad re sol2 R1 R1 r2 sib,4.
+la16 sib do2 ~ do16 fa mib re do mib re do re8 mib16 re do8 re16 do sib4 ~ sib16 sol la
+sib do8 sib16 do re8 mib16 re do4. \prall sib16 do re2 r2 R1 r2 r4 re mib2 \mordent re4
+~ re16 do re mib fa8. sol16 fa8. \prall mib16 re4. mib16 fa do2 ~ do16 sib do re do8
+re16 do sib2 r2 R1 r2 re4. do8 sib2 do4. re8 sib2 la la4 sol2 fad4 sol1 \fermata

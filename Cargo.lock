@@ -587,6 +587,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-organ-solo"
+version = "0.2.0"
+dependencies = [
+ "chiff-tune",
+]
+
+[[package]]
 name = "tune-piano"
 version = "0.2.0"
 dependencies = [

@@ -177,6 +177,7 @@ pub(crate) enum OrnamentJson {
     StrikeUp,
     LeanAbove,
     LeanBelow,
+    Run { notes: u8, parts: u8 },
     SecondVoice(u8),
     RolledChord([u8; 3]),
     FallingChord([u8; 3]),
@@ -203,6 +204,8 @@ enum OrnamentStyleJson {
     Classical,
     Folk,
     Galant,
+    Hymn,
+    Coloured,
     Harp,
 }
 
@@ -237,6 +240,8 @@ impl OrnamentsJson {
                     Some(OrnamentStyleJson::Classical) => OrnamentStyle::Classical,
                     Some(OrnamentStyleJson::Folk) => OrnamentStyle::Folk,
                     Some(OrnamentStyleJson::Galant) => OrnamentStyle::Galant,
+                    Some(OrnamentStyleJson::Hymn) => OrnamentStyle::Hymn,
+                    Some(OrnamentStyleJson::Coloured) => OrnamentStyle::Coloured,
                     Some(OrnamentStyleJson::Harp) => OrnamentStyle::Harp,
                 };
                 let amount = json.amount.unwrap_or_else(|| match style {
@@ -293,6 +298,7 @@ impl From<Ornament> for OrnamentJson {
             Ornament::StrikeUp => OrnamentJson::StrikeUp,
             Ornament::LeanAbove => OrnamentJson::LeanAbove,
             Ornament::LeanBelow => OrnamentJson::LeanBelow,
+            Ornament::Run { notes, parts } => OrnamentJson::Run { notes, parts },
             Ornament::SecondVoice(below) => OrnamentJson::SecondVoice(below),
             Ornament::RolledChord(below) => OrnamentJson::RolledChord(below),
             Ornament::FallingChord(below) => OrnamentJson::FallingChord(below),
@@ -316,6 +322,7 @@ impl From<OrnamentJson> for Ornament {
             OrnamentJson::StrikeUp => Ornament::StrikeUp,
             OrnamentJson::LeanAbove => Ornament::LeanAbove,
             OrnamentJson::LeanBelow => Ornament::LeanBelow,
+            OrnamentJson::Run { notes, parts } => Ornament::Run { notes, parts },
             OrnamentJson::SecondVoice(below) => Ornament::SecondVoice(below),
             OrnamentJson::RolledChord(below) => Ornament::RolledChord(below),
             OrnamentJson::FallingChord(below) => Ornament::FallingChord(below),

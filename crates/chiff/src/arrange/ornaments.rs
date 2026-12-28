@@ -4,14 +4,14 @@
 //! the volunteers of the Mutopia Project (see `CREDITS.md`). How often Irish
 //! players cut, strike and roll follows published counts of flute recordings
 //! (`doc/dev/arranging.md`); where they do is by judgement. A harpist's are in
-//! `harp.rs`, those after Quantz in `galant.rs`.
+//! `harp.rs`, those after Quantz in `galant.rs`, an organist's in `organ.rs`.
 
 use std::collections::BTreeSet;
 
 use crate::arrange::bars::Bars;
 use crate::arrange::harmony::Harmony;
 use crate::arrange::style::OrnamentStyle;
-use crate::arrange::{galant, harp, track_chords, track_key};
+use crate::arrange::{galant, harp, organ, track_chords, track_key};
 use crate::improvise::melody::lead_line;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
@@ -46,7 +46,10 @@ pub(super) fn chosen(
         OrnamentStyle::Folk => along(&melody, track, bars, |place, note| {
             folk(place, note.length, amount)
         }),
-        OrnamentStyle::Harp | OrnamentStyle::Galant => {
+        OrnamentStyle::Harp
+        | OrnamentStyle::Galant
+        | OrnamentStyle::Hymn
+        | OrnamentStyle::Coloured => {
             let found;
             let given = harmony.is_some();
             let harmony = match harmony {
@@ -57,11 +60,14 @@ pub(super) fn chosen(
                     &found
                 }
             };
-            if style == OrnamentStyle::Harp {
-                harp::along(&melody, track, bars, amount, harmony)
-            } else {
-                let heard = given || track.events.len() > melody.len();
-                galant::along(&melody, track, bars, amount, harmony, heard)
+            match style {
+                OrnamentStyle::Harp => harp::along(&melody, track, bars, amount, harmony),
+                OrnamentStyle::Hymn => organ::hymn(&melody, track, bars, amount, harmony),
+                OrnamentStyle::Coloured => organ::solo(&melody, track, bars, amount, harmony),
+                _ => {
+                    let heard = given || track.events.len() > melody.len();
+                    galant::along(&melody, track, bars, amount, harmony, heard)
+                }
             }
         }
     };
@@ -262,6 +268,22 @@ pub(super) fn place(
         to: next.map_or(REST, |next| moves(note, next)),
         beat_lasts: beat,
     })
+}
+
+/// The place of each note of `melody` in `bars`, and its metric weight, by its bar
+/// where it has none of its own.
+pub(super) fn places(melody: &Line, bars: &Bars) -> (Vec<Option<Place>>, Vec<f64>) {
+    let places = melody.iter().enumerate().map(|(i, (_, note))| {
+        let before = i.checked_sub(1).map(|i| melody[i].1);
+        place(bars, before, note, melody.get(i + 1).map(|next| next.1))
+    });
+    let places: Vec<Option<Place>> = places.collect();
+    let weights = melody.iter().zip(&places).map(|((_, note), place)| {
+        let on_bar = place.as_ref().is_some_and(|place| place.beat == BAR);
+        note.weight.unwrap_or(if on_bar { 1.0 } else { 0.3 })
+    });
+    let weights = weights.collect();
+    (places, weights)
 }
 
 /// How likely an ornament is written on a note, in natural logarithms of the
@@ -495,12 +517,18 @@ mod tests {
                 }
                 let timing = rubato(&track, 0.5);
                 for style in [
-                    OrnamentStyle::Classical,
-                    OrnamentStyle::Folk,
-                    OrnamentStyle::Galant,
-                    OrnamentStyle::Harp,
+                    Some(OrnamentStyle::Classical),
+                    Some(OrnamentStyle::Folk),
+                    Some(OrnamentStyle::Galant),
+                    Some(OrnamentStyle::Harp),
+                    None,
                 ] {
-                    let chosen = ornaments(&track, &bars, style, 1.0, None);
+                    let run = Ornament::Run { notes: 1, parts: 2 };
+                    let chosen = match style {
+                        Some(style) => ornaments(&track, &bars, style, 1.0, None),
+                        // A jig is too quick for an organist's.
+                        None => vec![(4, run), (7, run)],
+                    };
                     assert!(!chosen.is_empty() && chosen.iter().all(|&(at, _)| at < 46));
                     let played = play_ornaments(expression(track.clone(), 0.5), &chosen, None);
                     assert!(played.events.len() > track.events.len());

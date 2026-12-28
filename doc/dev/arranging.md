@@ -464,7 +464,7 @@ harpist more, and otherwise than before.
   licence, were not used. Where they go is by judgement: cuts on beats and
   between notes of one pitch, strikes after a note above and never after a
   step up, rolls on beats held for a beat or more.
-- **`Galant`**, the usual style of the flute, the clarinet and the organ, after J. J.
+- **`Galant`**, the usual style of the flute and the clarinet, after J. J.
   Quantz's flute book ([credits](../../CREDITS.md)), read in the French edition of 1752.
   Its plates were not at hand, so what the figures alone show is left to what the text
   says of them. What was taken over:
@@ -494,6 +494,57 @@ harpist more, and otherwise than before.
   as for the harp. A closing note long enough for a whole trill that has none costs, a
   shorter one may have a `Trill`. A left hand with a line of its own gets the trills and
   mordents of `Classical`.
+- **`Hymn`**, the usual style of the organ, after three German books for organists
+  ([credits](../../CREDITS.md)):
+
+  | Source | Here |
+  |---|---|
+  | To vary the tune and break it into runs while the congregation sings is tasteless (Adlung 1758, pp. 681–684) | the tune is plain |
+  | Between the lines an interlude lets the singers breathe and makes the lines clear (Knecht 1795, III, pp. 153–165) | a run on the last note of a line |
+  | Some play none, some too much; the middle is best (Adlung) | at an amount of 0.5 three lines in four, at 0.67 all |
+  | It must not make the congregation wait, and ends in time for the next line (Adlung; Petri 1782, pp. 307–310) | it takes its time from the last note, and the next line starts when written |
+  | The last note is held for three half notes, and the next line starts on the fourth (Petri) | a run only where the track holds that note for 1.5 beats or more |
+  | It leads into the melody and the harmony that follow (Knecht) | the run arrives beside the next note and goes with what sounds under it |
+  | The easy kinds: one or a few leading notes, or a simple short run (Knecht) | one or two notes a division long, or three half as long |
+  | Longer and quicker runs for cheerful melodies (Knecht), none quick in hymns of mourning, penitence and passion (Adlung, Petri) | seven notes where the last note lasts 2.9 beats, never in minor where a beat lasts 750 ms or more |
+
+  Not taken over: the bass lifted while the treble runs (Petri, Knecht), as an ornament
+  changes only its own note; runs doubled in thirds or sixths and whole chords (Knecht);
+  the time added between lines, which the track sets.
+
+  By judgement: how often each kind comes, the shortest note of 100 ms, and minor and
+  slow for sad, as chiff does not know the words. Knecht's examples could not be read in
+  the scan at hand, only his text. The books are German and Lutheran; French organists
+  were not looked at. In England the tune was ornamented for the playing-over before
+  the singing, and interludes were less common (H. Grace, The Musical Times, September
+  1917).
+
+- **`Coloured`**, a chorale tune alone on a stop of its own, as Buxtehude and Bach set
+  it in their ornamented chorale preludes. Adlung, too, keeps varied tunes for the
+  prelude (pp. 685–687). [Its recipe](../../tuning/organ-solo/README.md) counts four of
+  them.
+
+  | Counted | Here |
+  |---|---|
+  | A third of the beats is one plain note | at an amount of 1 as many stay plain, at less more |
+  | Runs of one to seven notes in a beat of four or eight parts | the same, as often, on notes of 0.9 beats or more that start on a beat |
+  | Mordents, notes leaned on | the same, as often |
+  | How a run moves: mostly by step, seldom to and fro between two notes | the way of least cost, `plan/runs.rs` |
+
+  By judgement: trills close the lines, 1.8 times `amount` of them; a kind right after
+  the same is 0.3 times as likely; on the last note of a line a run has at most three notes;
+  notes are leaned on only within a third of the note before;
+  a beat under 600 ms is taken with the next; no note of a run lasts under 100 ms.
+  Not taken over: dotted and other uneven rhythms, 39 of 201 beats; trills within a
+  beat; runs that fill a rest.
+
+- **Runs** (`Ornament::Run`) are found at playing (`plan/runs.rs`). Every note of the
+  scale has a cost: its move, counted as above; a dissonance with a lower note on the
+  stronger half of the notes; a note that crosses a lower voice; one far outside of the
+  two notes joined; a leap over a third into the next. The cheapest whole way is played,
+  of 64 followed at once. The seed moves the costs, so that verses differ. Where a lower
+  voice sounds the leading note of a minor key, the run takes it as well. The costs of
+  the moves are counted, the others by judgement.
 - **`Harp`**, the style of both harps: shakes, notes struck up to or leaned on,
   mordents, second voices and chords. What goes where follows what
   [Andrew Lawrence-King](../../CREDITS.md) advises for Irish and 18th-century

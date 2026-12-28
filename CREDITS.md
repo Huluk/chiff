@@ -219,6 +219,18 @@ see its entry.
   trill is played, follow Johann Joachim Quantz, Essai d'une méthode pour apprendre à
   jouer de la flûte traversière, Berlin 1752, public domain,
   <https://archive.org/details/bub_gb_Du05AAAAIAAJ>.
+- An organist's ornaments (`crates/chiff/src/arrange/organ.rs`). In a hymn they follow
+  Jacob Adlung, Anleitung zu der musikalischen Gelahrtheit, Erfurt 1758,
+  <https://archive.org/details/anleitungzudermu0000adlu>;
+  Johann Samuel Petri, Anleitung zur praktischen Musik, Leipzig 1782,
+  <https://archive.org/details/10527660bsb>; and
+  Justin Heinrich Knecht, Vollständige Orgelschule, part 3, Leipzig 1795,
+  <https://archive.org/details/10497383bsb>, all public domain. In a solo they, and how
+  a run moves (`crates/chiff/src/arrange/solo_tables.rs`,
+  `crates/chiff/src/plan/run_tables.rs`), are counted in chiff (`tuning/organ-solo`) in
+  J. S. Bach's chorale prelude BWV 622 and D. Buxtehude's BuxWV 185, 208 and 209 as
+  typeset by Pierre Pouillon and Dieter Leber for the Mutopia Project, public domain,
+  <https://www.mutopiaproject.org>.
 - A harpist's ornaments (`crates/chiff/src/arrange/harp.rs`,
   `crates/chiff/src/plan/ornaments.rs`): which ornament goes where and how it is
   shaped follow the advice of the harpist Andrew Lawrence-King in his articles

@@ -1,0 +1,12 @@
+[package]
+name = "tune-organ-solo"
+description = "The recipe of the runs in chiff's ornaments, counted from preludes of Buxtehude and Bach"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff-tune = { path = "../../crates/chiff-tune" }

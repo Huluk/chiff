@@ -234,16 +234,27 @@ differently.
   left hand with a line of its own gets some too.
 - `OrnamentStyle::Folk`: cuts, strikes and rolls, as in Irish music. At 0.5 a
   dance tune has about as many as Irish flute players add.
-- `OrnamentStyle::Galant`, the usual one of the flute, the clarinet and the organ: a trill
+- `OrnamentStyle::Galant`, the usual one of the flute and the clarinet: a trill
   closes a phrase, long notes are leaned on, and there is a half trill, a mordent or a turn
   now and then, as in Quantz's flute book of 1752. 0.5 is a good amount. Pass the whole
   song as one track. If chords sound with it in another track, pass them as
   `Some(&harmony)`: without, a melody alone gets no leaned notes.
+- `OrnamentStyle::Hymn`, the usual one of the organ: the tune stays plain, as for a
+  congregation that sings it, and a short run leads from one line into the next. At
+  0.5 three lines in four get one, if their last note is long enough. A slow hymn in
+  minor gets none of the long runs.
+- `OrnamentStyle::Coloured`: a hymn tune played alone on the organ, on a stop of its own
+  over softer voices. Its long notes break into runs, with mordents, notes leaned on
+  and trills that close the lines. At 1 it is as rich as chorale preludes of Buxtehude
+  and Bach, at 0.5 half so. Meant for slow tunes.
 - `OrnamentStyle::Harp`: shakes, leanings, second voices and chords, chosen over
   the whole tune: phrases close with a shake, and what comes again is richer the
   second time. 0.33 is a good amount. Pass the whole song as one track, and the
   harmony, `Some(&harmony)`, where you know it, as a phrase alone hardly tells its key.
   `Classical` and `Folk` do not read it.
+
+`Hymn` and `Coloured` take the whole song as one track, too, and the harmony where you
+know it.
 
 ### Playing
 
@@ -263,6 +274,7 @@ event in the track. A note too short for its ornament stays as written.
 | `ShortShake` | note, above, then held | 190 ms |
 | `StrikeUp` | below, note, below, then held | 280 ms |
 | `LeanAbove`, `LeanBelow` | above or below for half the note, then the note, softer | 90 ms |
+| `Run { notes, parts }` | the note, then `notes` even ones by the scale into the next note of its hand | 70 ms a note of the run |
 | `SecondVoice(s)` | with the note one `s` semitones below it | any |
 | `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, just before the note | any |
 | `FallingChord([s, …])` | the note, then such notes from the highest down | 68 ms a note |
@@ -270,6 +282,10 @@ event in the track. A note too short for its ornament stays as written.
 - The flute and the clarinet tongue an ornament once, where they would the note itself,
   and slur the rest; a cut, a strike and a roll they slur to the note before.
 - The organ plays them legato, whatever its touch, and every note as loud.
+- A run divides the time up to the next note, a rest before it too, into `parts`; its
+  notes are the last ones and the note is held until then. `Run { notes: 3, parts: 8 }`
+  on a half note plays three sixteenths before the next note. The last note of
+  a hand has none.
 - They start on the beat and fill the time of the note. Only a rolled chord comes
   up to 66 ms before it; on the first note of a track, where there is no time
   before, the note comes as much later.
