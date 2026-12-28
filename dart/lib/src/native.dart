@@ -86,6 +86,9 @@ String leftHandJson(String track, String hand) =>
 String rightHandJson(String track, String hand) =>
     _written(chiff_arrange_right_hand, track, hand);
 
+String fingerstyleJson(String track, String fingerstyle) =>
+    _written(chiff_arrange_fingerstyle, track, fingerstyle);
+
 String ornamentsJson(String track) => using((arena) {
   final out = arena<Pointer<Utf8>>();
   final place = arena<ChiffErrorPlace>();

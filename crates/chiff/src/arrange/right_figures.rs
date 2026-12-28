@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use crate::arrange::bars::Bars;
 use crate::arrange::error::HandError;
-use crate::arrange::hands::{Span, harmonized, upper_strikes};
+use crate::arrange::hands::{Span, harmonized, upper_strikes, with_notes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::arrange::right_hand::likeliest;
 use crate::arrange::right_tables::{levels, second_voice as cost};
@@ -16,7 +16,7 @@ use crate::arrange::style::RightFigure;
 use crate::arrange::{left_hand, lute_style, moving_voice, right_hand, suspensions};
 use crate::improvise::melody::lead_line;
 use crate::plan::harmony::level_under_lead;
-use crate::{Event, InstrumentKind, Lead, Micros, Pitch, Style, Track, TrackNote};
+use crate::{InstrumentKind, Micros, Pitch, Track, TrackNote};
 
 /// The lowest key added, G3: the left hand and the pedal play below.
 pub(super) const LOWEST: u8 = 55;
@@ -49,20 +49,13 @@ pub(super) struct Slot {
 /// `track` with the notes of
 /// [`right_hand()`](crate::arrange::right_hand()).
 pub(super) fn add(
-    mut track: Track,
+    track: Track,
     bars: &Bars,
     figure: RightFigure,
     harmony: &Harmony,
 ) -> Result<Track, HandError> {
     let added = made_up(&track, bars, figure, harmony)?;
-    if added.is_empty() {
-        return Ok(track);
-    }
-    if track.style == Style::Melody {
-        track.style = Style::Harmony(Lead::Highest);
-    }
-    track.events.extend(added.into_iter().map(Event::Note));
-    Ok(track)
+    Ok(with_notes(track, added))
 }
 
 fn made_up(
@@ -292,7 +285,7 @@ mod tests {
     use super::*;
     use crate::arrange::{Chord, ChordKind, Figure, Mode, left_hand, right_hand};
     use crate::arrange::{OrnamentStyle, ornaments, track_chords};
-    use crate::{Flute, Harp, Harpsichord, Instrument, Organ, Ornament, Piano};
+    use crate::{Event, Flute, Harp, Harpsichord, Instrument, Lead, Organ, Ornament, Piano, Style};
 
     const FIGURES: [RightFigure; 4] = [
         RightFigure::SecondVoice,

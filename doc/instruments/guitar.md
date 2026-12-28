@@ -8,7 +8,8 @@ let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
 ```
 
 - **Plays**: notes, [chords](../articulation.md#chords) as strums, tracks of strums,
-  melodies and harmonies. No runs or tonguing.
+  melodies and harmonies. Chiff can make up a [bass and broken
+  chords](../arranging.md#fingerstyle-guitar) under its tune. No runs or tonguing.
 - **Length**: a string rings for its length, then a hand stops it and the body rings
   out, over 400 ms.
 

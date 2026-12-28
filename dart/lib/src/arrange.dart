@@ -36,6 +36,19 @@ List<Map<String, Object?>> arrangeRightHand(
   Map<String, Object?> rightHand,
 ) => _events(rightHandJson(jsonEncode(track), jsonEncode(rightHand)));
 
+/// The notes with which a guitar accompanies its own tune, that of [track]: a bass
+/// and broken chords, where one hand can hold them, as events to add to the track,
+/// as [arrangeLeftHand] returns them.
+///
+/// [fingerstyle] is JSON too (`doc/dev/json.md`, "Sessions and tracks"): the
+/// `bars` and their `beats`, the `key`, and the `chords` if known. Throws a
+/// [ChiffException] if chiff cannot read one of the two, [ChiffError.invalidHand]
+/// on every instrument but the guitar.
+List<Map<String, Object?>> arrangeFingerstyle(
+  Map<String, Object?> track,
+  Map<String, Object?> fingerstyle,
+) => _events(fingerstyleJson(jsonEncode(track), jsonEncode(fingerstyle)));
+
 /// The ornaments [track] is played with, JSON as [ChiffTimeline.addTrack] takes
 /// it, those its `ornaments` improvise or give: each with the place of its event
 /// in the track, counted from 0, and named as JSON does, `(7, 'short_shake')` or

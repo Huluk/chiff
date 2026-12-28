@@ -1,0 +1,480 @@
+# Harpsichord music with the ornament signs its composers wrote, as typeset for the
+# Mutopia Project: the highest voice of each piece, and two basses. In the notation of
+# the scores (LilyPond), without bar lines, slurs, fingerings and page marks; of a chord
+# the highest note; where voices part, the upper one. Pitches are absolute, or relative
+# to the key `from`. `\prall` and `\trill` are trills however long, among them
+# `\prallprall`, `\prallup`, `\downprall` and `\upprall`; `\appoggiatura` is any small
+# note. Repeats written with signs are left out, refrains written out are kept.
+#
+# `upbeat` is what comes before the first bar line; `bar` and `beat` are lengths.
+# `tempo` is beats in a minute: that of the score's own playback where it has one, which
+# is its typesetter's; those with `by judgement` were set for this recipe (Claude,
+# 2026-12-28), as the scores name none or, for the Tambourin, one that is not "Vif".
+
+title F. Couperin, L'art de toucher le clavecin, Allemande
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file allemande.ly
+sha256 a8020b3738d08e3693565fdd994af8f37f031220cef3ccc7914f0bbb43990c06
+hand upper
+beat 1/4
+bar 4/4
+upbeat 11/16
+tempo 80
+a'16 b' cis'' d'' a' f' a' d' f'' e'' d'' cis''8 \prall a' r16 e'' a'' cis'' d'' g'' f''
+g'' e'' a'' g'' a'' f''8 \prall d'' r16 a' bes' a' g' bes' f' bes' e' d'' c'' bes' a'8
+\prall f' r16 cis'' d'' e'' f'' e'' d'' f'' b' f'' a' f'' gis' \prall b' c'' d'' e''8
+g'8 fis'16 \prall a'16 b' c'' d''8 f'8 e'16 c'' b' d'' c'' b' a' gis' a' e'' a'' c'' b'
+a'' d'' gis'' a'' e'' cis'' e'' a' a'' g'' a'' fis''8 \prall d'' g''16 d'' b' f''16 e''8
+\prall c'' r16 c''' g'' bes'' a'' e'' f'' a' g' f'' bes' e'' f'' e'' f'' g'' a''8 a'
+bes'16 d'' bes' d'' g'' g' g'' g' a' c'' a' c'' f''8 f' g'16 b' g' b' e'' e' e'' e' f'
+a' f' a' d'' f'' e'' d'' cis''8. \prall d''16 d''8. \prall cis''32 d'' e''8 a' r16 e''
+fis'' d'' g''8. \prall a''16 a''8. \prall g''32 a'' bes''8. a''16 g'' f'' e'' d'' cis''
+\prall a' d'' f' e' d'' g' cis'' d'' a' f' a' d'
+
+title F. Couperin, L'art de toucher le clavecin, Premier prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude1.ly
+sha256 bcafa20562c991018e3f2d384a27f6bed68e9c14a501cac164cf5eaf87f7bc5d
+hand upper
+beat 1/4
+bar 2/2
+upbeat 0/1
+tempo 100
+r2 r8 f' e'4 ~ e'8 e' d'4 ~ d'4. e'8 ~ e' d' c'4 ~ c'4. c'8 ~ c' c' d'4 ~ d'8 f' e'4 ~
+e'8 e' f'4 ~ f'4. g'8 e'4 \prall \appoggiatura d'8 c'4 r8 e'8 ~ e'4 ~ e'4. fis'8 ~ fis'8
+fis' g'4 ~ g'4. g'8 ~ g'4 g'8 fis' ~ fis' fis' g'4 ~ g'8 g' d' e' ~ e' e' f'4 ~ f'2 ~
+f'4. f'8 ~ f'8 f' e' f' ~ f' f' g'4 ~ g'2 ~ g'4. g'8 ~ g'8 g' f'4 ~ f'4. f'8 ~ f'8 f'
+e'4 ~ e'8 e' d'4 ~ d'4 g8 ~ c' b4 \prall \appoggiatura a8 g4 s4 a8 ~ e' ~ e'8 e'8 ~ e'8
+f'8 ~ f'8 e'8 d'4 ~ d'8 c'8 b4 ~ b8 b8 c'4 ~ c'4. c'8 ~ c'4 c'8 b8 ~ b8 b8 c'4 ~ c'2
+
+title F. Couperin, L'art de toucher le clavecin, Second prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude2.ly
+sha256 9b25e0678a31bb07dac198988548bd80554e94b9352ee848f194b8364dcf7847
+hand upper
+beat 1/4
+bar 2/2
+upbeat 2/4
+tempo 80
+r8 r16 cis'16 d'8. \mordent e'16 ~ e'8 e' f'4 ~ f'8. f'16 g'8. \mordent a'16 ~ a'8. a'16
+d'8 cis' ~ cis'8. cis'16 d'8. \mordent e'16 ~ e'8 e' d'4 ~ d'8. a'16 bes'8. \mordent
+c''16 \appoggiatura c''8 bes'4 ~ bes'8. a'16 a'4 g'8. \prall f'16 ~ f'8 f' e'4 ~ e'8.
+e'16 f'8. \mordent g'16 ~ g'8 g' fis'4 r8 r16 d'16 e'8. \mordent f'16 ~ f'8 f' e'4 r8
+r16 c'16 d'8. \mordent es'16 \appoggiatura es'8 d'4 e'8. f'16 ~ f'4. f'16 e'
+\appoggiatura e'8 f'2 r8 r16 a'16 bes'8. \mordent c''16 ~ c''8. a'16 bes'8. \mordent
+c''16 \appoggiatura g'8 fis'8 g'16 fis' \appoggiatura fis'8 g'8. \mordent a'16
+\appoggiatura a'8 bes'4 \mordent \appoggiatura a'8 g'4 r8 r16 b'16 c''8. \mordent d''16
+~ d''8. b'16 c''8. \mordent d''16 \appoggiatura a'8 gis'8. \appoggiatura { d''16 e'' }
+f''16 e''8. \prall d''16 cis''8. \prall b'16 a'8 b'32 cis'' d'' e'' \appoggiatura e''8
+f''4 ~ f''8. f''16 f''4 ~ f''8. e''16 e''4 ~ e''8. e''16 e''8. g''16 f'' e'' d'' cis''
+d''8. c''16 bes'32*4/3 a' g' f' e' d' ~ e'8. r16 s4 f'2 \mordent ~ f'4. e'32*4/3 d' e'
+e'4. \prall d'32*4/3 e' cis' \appoggiatura cis'8 d'2 ~ d'
+
+title F. Couperin, L'art de toucher le clavecin, Troisième prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude3.ly
+sha256 65fc1d3dcd9329ce06c281bab91bd9686772b8f0be018353847608cffdd7fcfa
+hand upper
+beat 1/4
+bar 6/4
+upbeat 0/1
+tempo 120
+r8 d'' c'' a' bes' fis' g' d' es' c' d' a bes g bes c' d' e' f'4 g'4. a'8 fis'8 \prall
+d'' c'' a' b'4 \mordent ~ b'4. g'8 c'' d'' \appoggiatura d''8 \mordent es''2 ~ es''8 c''
+d''4 ~ d''8 g' c'' g' a' f' bes' f' es'4 \mordent d'8 es' c' d' es' \mordent f' d'2
+\prall r4 d' g'4. f'8 e' f' e' d' cis'4 \prall ~ cis'4 a'4. g'8 fis'2 \prall g'4 a'2 d'8
+e' f'4. g'8 \appoggiatura f' e'4. f'8 \appoggiatura e' d'4. e'8 cis'2 \prall r8 a' g' e'
+fis'2 bes8 d' ~ g'2 f'8. \prall e'16 ~ e'4. \prall d'16 e' d'8 a' d''2 ~ d''4 c''2 ~
+c''8 d'' bes'4. \prall a'8 g' d'' g''2 ~ g''4 f''2 ~ f''8 d'' es''2 ~ es''8 c'' d''2 ~
+d''8 b' c''2 ~ c''8 a' bes'2 ~ bes'4 a'2 ~ a'2 g'4 ~ g'2 g'8. fis'16 \appoggiatura fis'8
+g'2. ~ g'2.
+
+title F. Couperin, L'art de toucher le clavecin, Quatrième prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude4.ly
+sha256 fb440d792d1b3d30a48915285393b482360825845e81656f521e0cc499e749f8
+hand upper
+beat 1/4
+bar 2/2
+upbeat 0/1
+tempo 108
+s1 s2 es'4. f'8 \appoggiatura es'8 d'2 ~ d'8 d' \appoggiatura d' es' f' c'4. d'8 bes4.
+\prall a16 bes a4. bes16 a \appoggiatura a8 bes4. \mordent c'8 \appoggiatura c'8 d'4.
+\mordent e'16 d' \appoggiatura d'8 e'4. \mordent f'8 e'4. \prall e'8 \appoggiatura e'
+f'4. \mordent g'8 \appoggiatura g' a'4. \mordent g'8 f' e' d' c' b4 \prall g' ~ g'4 f' ~
+f'4 e' ~ e'4 d' ~ d' c' ~ c'2 ~ c'2 ~ c'4 c'8 b \appoggiatura b c' s4. g'2 ~ g'8 e' f'4
+~ f'8 f' e'4 ~ e'8 e' f' e' r8 a' bes' a' g'2 ~ g'8 g' a' g' fis' d' g'2 g'8 fis'
+\appoggiatura fis' g' bes'16 a' g' f' e' d' c'8 c''16 bes' a' g' f' e' d'8 d''16 c''
+bes' a' g' f' e' \prall d' c' d' e' f' g' a' bes'2 ~ bes'16 bes' a' g' a'4 ~ a'16 a' g'
+f' g'4 ~ g'16 g' f' e' f'4 ~ f'2 ~ f'4 f'8. e'16 \appoggiatura e'8 f'2 ~ f'2
+
+title F. Couperin, L'art de toucher le clavecin, Cinquième prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude5.ly
+sha256 5cbbfc6a26243c7122aeb6c1bf95d736b0fc70cbf73c43449932eadb102fd580
+hand upper
+beat 1/4
+bar 4/4
+upbeat 0/1
+tempo 52
+r8 r16 e'16 d'16 cis'16 b16 cis'16 d'4 \mordent ~ d'16 d'16 cis'16 b16 ~ b16 b16 cis'8 ~
+cis'16 cis'16 d'16 \mordent e'16 r16 cis'16 b8 r32 gis128 fis gis a b8. ~ b4 ~ b16 b16
+e'8 ~ e'8. d'32*2/3 cis'32*2/3 d'32*2/3 d'8. \prall cis'16 cis'2 r16 eis'16 fis'16
+\mordent gis'16 ~ gis'16 gis'16 a'8 ~ a'8. a'16 ~ a'16 a'16 gis'8 ~ gis'8. gis'16 ~
+gis'16 gis'16 fis'8 ~ fis'8. gis'32 dis'32 \appoggiatura dis'8 e'8. \mordent fis'16
+dis'8 \prall \appoggiatura cis'8 b8 \appoggiatura { cis'16 dis'16 e'16 fis'16 gis'16
+a'16 } b'8. b'16 b'8. cis''32 gis'32 \appoggiatura gis'8 a'4 ~ a'8. b'32 fis'32
+\appoggiatura fis'8 gis'4 ~ gis'8 s8 \appoggiatura dis'8 e'4 ~ e'4 ~ e'8 e'16 dis'16 ~
+dis'16 dis'16 e'8 ~ e'16 e'16 fis'16 g'16 ~ g'16 g'16 fis'8 ~ fis'16 fis'16 gis'16
+\mordent a'16 ~ a'16 a'16 gis'16 e'16 a'4 ~ a'8. a'16 gis'4 s8 cis'8 \prall r16 a'16
+b'16 cis''16 ~ cis''16 cis''16 b'8 ~ b'16 b'16 cis''16 \mordent d''16 ~ d''16 d''16
+cis''16 a'16 d''4 ~ d''8. d''16 cis''4 ~ cis''16 cis''16 d''16 cis''16 b'16 a'16 g'16
+fis'16 g'16 fis'16 g'8 ~ g'4 ~ g'16 cis'16 d'16 \mordent e'16 \appoggiatura e'8 fis'4 ~
+fis'8. b16 e'4 \mordent ~ e'4 r16 d'16 e'16 \mordent fis'16 r16 b16 d'16 cis'16 ~ cis'16
+b16 d'16 cis'16 ~ cis'16 b16 d'16 cis'16 ~ cis'16 b16 d'16 cis'16 ~ cis'8 cis'8 ~ cis'8
+cis'8 ~ cis'8 cis'8 r16 b16 cis'16 d'16 ~ d'16 d'16 cis'8 ~ cis'16 e'16 dis'8 ~ dis'16
+dis'16 e'8 ~ e'16 e'16 d'16 \prall cis'16 ~ cis'16 cis'16 d'8 ~ d'16 d'16 cis'16 ais16 ~
+ais16 ais16 b8 ~ b16 ais'16 b'16 cis''16 \appoggiatura cis''8 d''8. \mordent cis''32*2/3
+d''32*2/3 e''32*2/3 e''8. \prall d''32 e''32 fis''16 g''16 fis''16 e''16 d''16 cis''16
+b'16 a'16 gis'8 \prall \appoggiatura fis'8 e'32 b'32 cis''32 d''32 d''8. \prall cis''32
+d''32 e''16 fis''16 e''16 d''16 cis''16 b'16 a'16 gis'16 fis'8. \prall gis'32*2/3
+fis'32*2/3 gis'32*2/3 \appoggiatura gis'8 a'8. b'16 gis'16 \prall fis'32 e'32 fis'32
+gis'32 a'32 b'32 \appoggiatura b'8 cis''4 ~ cis''8. d''16 ~ d''16 cis''16 b'8 ~ b'8.
+cis''16 \appoggiatura b'8 a'4 ~ a'4 b16 d'16 a'16 gis'16 ~ gis'16 gis'16 a'8 ~ a'4 ~ a'2
+
+title F. Couperin, L'art de toucher le clavecin, Sixième prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude6.ly
+sha256 cd3c1a50b84d64accc3c8ba7f79c4da22af3ffbb95cd0cdd02a81c1567f63592
+hand upper
+beat 1/8
+bar 3/8
+upbeat 0/1
+tempo 104
+r16 ais'16 b'16 cis''16 d''16 e''16 cis''8 \prall fis''16 e''16 d''16 cis''16
+\appoggiatura cis''8 b'8 e''16 d''16 cis''16 b'16 ais'8 \prall cis''8 fis''8 e''8 d''8
+\prall cis''8 d''16 fis'16 g'4 ~ g'16 e'16 fis'4 ~ fis'16 dis'16 e'4 ~ e'16 fis'16 d'8.
+\prall cis'32 d'32 cis'16 eis'16 fis'16 \mordent gis'16 a'8 ~ a'16 fis'16 b'16 a'16 g'16
+\prall fis'16 g'16 dis'16 e'16 \mordent fis'16 g'8 ~ g'16 e'16 a'16 g'16 fis'16 \prall
+e'16 fis'16 a'16 d''8. \mordent cis''16 b'8. g'16 e''8 \mordent ~ e''16 d''16 cis''8.
+a'16 fis''8. \mordent e''16 d''8 ~ d''16 b'16 g''8. \mordent fis''16 e''8. cis''16 a''16
+g''16 fis''16 e''16 d''16 cis''16 b'16 a'16 g'16 fis'16 fis'16 e'16 d'16 cis'16
+\appoggiatura cis'8 d'16 cis''16 d''16 \mordent e''16 fis''16 g''16 e''4 \prall a''8
+\mordent ~ a''16 a''16 gis''16 fis''16 e''16 d''16 cis''16 \prall e''16 a''4 ~ a''4 ~
+a''16 gis''16 fis''8. fis''16 b''8 ~ b''4 ~ b''16 a''16 gis''8. gis''16 cis'''8 ~
+cis'''4 ~ cis'''16 b''16 a''8. a''16 d'''8 ~ d'''16 d'''16 cis'''8. cis'''16 b''16 a''16
+gis''8. \prall fis''32 gis''32 fis''4. r16 g'16 fis'16 e'16 dis'16 \prall cis'16 b16
+dis'16 e'4 ~ e'4 e'16 dis'16 e'16 dis''16 e''16 \mordent fis''16 g''8 ~ g''4 fis''8 ~
+fis''16 fis''16 e''8. e''16 d''8. d''16 c''8 ~ c''16 c''16 b'8. b'16 ais'8 b'8 cis''8
+fis'16 ais'16 b'16 \mordent cis''16 d''8 ~ d''4 ~ d''16 cis''16 b'8. b'16 e''8 ~ e''4 ~
+e''16 d''16 cis''8. cis''16 fis''8 ~ fis''4 ~ fis''16 e''16 d''8. d''16 g''8 ~ g''16
+g''16 fis''8. fis''16 e''16 d''16 d''16 cis''16 b'16 ais'16 \appoggiatura ais'8 b'16
+dis'16 e'16 \mordent fis'16 g'8 ~ g'16 e'16 d'16 e'16 fis'8 ~ fis'16 e'16 dis'16 fis'16
+e'8 ~ e'16 d'16 cis'16 e'16 d'16 ais16 b4 b16 ais16 b4. ~ b4.
+
+title F. Couperin, L'art de toucher le clavecin, Septième prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude7.ly
+sha256 db74701c9c6d6398036c6198613ce19e408019a31a25fcb22ec5a1d944dda1ba
+hand upper
+beat 1/4
+bar 4/4
+upbeat 0/1
+tempo 52
+r4 r16 a16 bes16 c'16 \appoggiatura c'8 d'8 \mordent es'16 d'16 \appoggiatura d'8 es'8.
+\mordent f'16 \appoggiatura d'8 c'8. \prall c'16 f'16. es'32 d'32 c'32 bes32 a32
+\appoggiatura a8 bes8. \mordent bes32*2/3 c'32*2/3 d'32*2/3 \appoggiatura d'8 c'8.
+\prall d'16 a8 \prall \appoggiatura g8 f8 r16 r32 g32 a32 bes32 c'32 d'32 \appoggiatura
+d'8 es'8. \mordent es'32*2/3 f'32*2/3 g'32*2/3 \appoggiatura g'8 f'8. \prall g'16 d'8
+\prall \appoggiatura c'8 bes8 bes'16. a'32 g'32 f'32 e'32 d'32 e'8 \prall \appoggiatura
+d'8 c'8 c''16. \mordent bes'32 a'32 g'32 f'32 e'32 \appoggiatura e'8 f'8 \mordent
+\appoggiatura e'8 d'8 d''16. \mordent c''32 bes'32 a'32 g'32 f'32 e'16 \prall c'16 f'8 ~
+f'8 f'16. e'32 \appoggiatura e'8 f'4 ~ f'16 a'16 bes'16 \mordent c''16 ~ c''16 c''8. ~
+c''16 a'16 bes'16 \mordent c''16 ~ c''16 c''8. ~ c''16 f'16 bes'16 a'16 g'16 f'16 es'16
+d'16 \appoggiatura d'8 c'8 \prall bes16 c'16 \appoggiatura c'8 d'8 \mordent
+\appoggiatura c'8 bes8 r16 d''16 es''16 \mordent f''16 ~ f''16 f''8. ~ f''16 d''16
+es''16 \mordent f''16 ~ f''16 f''8. ~ f''16 bes'16 es''16 d''16 c''16 bes'16 as'16 g'16
+\appoggiatura g'8 f'8 \prall es'16 f'16 \appoggiatura f'8 g'8 \mordent \appoggiatura f'8
+es'8 r8 bes'8 r8 b'8 r8 b'8 r8 d''8 r8 f'8 r8 d'8 s8 g8 ~ g4 ~ g16 b'16 c''16 \mordent
+d''16 ~ d''16 d''16 es''16 g'16 ~ g'16 g'16 as'16 g'16 ~ g'16 g'16 fis'16 a'16 ~ a'16
+a'16 b'16 \mordent c''16 ~ c''16 c''16 d''16 f'16 ~ f'16 f'16 g'16 f'16 ~ f'16 f'16 e'16
+g'16 ~ g'16 g'16 a'16 \mordent bes'16 ~ bes'16 e'16 fis'16 c''16 ~ c'' ees' g' c'' ~ c''
+d' a' c'' ~ c'' bes' c'' a' bes' fis' g'8 ~ g' g'16 fis' \appoggiatura fis'8 g'4 r16 d''
+ees'' f'' ~ f'' f'' ees''8 ~ ees''16 c'' d'' ees'' ~ ees''16 ees'' d''8 ~ d''16 bes' c''
+d'' ~ d'' d'' c''8 ~ c'' c'' ~ c''8. a'16 s4 s16 aes'8. ~ aes'16 f' g' \mordent aes' ~
+aes' aes bes f' ~ f' f' g' \mordent aes' ~ aes' aes8 aes16 ~ aes aes bes8 ~ bes4 ~ bes16
+g' a' \mordent bes' ~ bes' bes'8. ~ bes'16 g' a' \mordent bes' ~ bes' bes c' g' ~ g' g'
+a' \mordent bes' ~ bes' bes8 bes16 ~ bes bes c'8 ~ c'4 r16 f'32 ees' d' c' bes a bes c'
+bes a g r32 r16 r16 g'32 f' ees' d' c' bes a bes a g f r32 r16 r16 f'8 g'16 a'8 bes' ~
+bes' bes'16 a' \appoggiatura a'8 bes'4 bes' ~ bes'2
+
+title F. Couperin, L'art de toucher le clavecin, Huitième prélude
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude8.ly
+sha256 4b86d93292bdad946d32db98320a25d83255af4e08b6c674d825470cbbb7e871
+hand upper
+beat 3/8
+bar 6/8
+upbeat 0/1
+tempo 35
+r16 g'16 fis'16 g'16 e'16 g'16 dis'16 \prall fis'16 e'16 fis'16 dis'16 fis'16 b16 b'16
+a'16 b'16 e'16 b'16 c''16 b'16 a'16 g'16 a'16 fis'16 g'8 \mordent r8 g''8 g''8 r8 fis''8
+fis''8 r8 r8 b'8 ~ b'8 b'16 a'16 b'16 d''16 c''16 d''16 fis'16 a'16 gis'4 \prall ~ gis'8
+c''16 a'16 g'16 a'16 e'16 g'16 fis'4 \prall ~ fis'8 b'16 g''16 fis''16 g''16 d''16 f''16
+e''16 d''16 c''16 b'16 a'16 g'16 fis'16 \prall e'16 d'16 c'16 b16 d'16 ~ g'4 g'16 fis'16
+g'16 d''16 c''16 d''16 b'16 d''16 a'16 d''16 cis''16 d''16 a'16 d''16 g'16 d''16 cis''16
+e''16 a'16 g'16 fis'16 d''16 ~ d''8 d''16 cis''16 d''8 r8 fis''8 fis''8 r8 e''8 e''16
+d''16 cis''16 e''16 d''16 \prall cis''16 d''8 cis''8 b'8 ais'16 fis''16 e''16 fis''16
+b'16 fis''16 gis''16 gis''16 fis''16 gis''16 cis''16 gis''16 ais''16 fis''16 gis''16
+\mordent ais''16 b''16 fis''16 e''16 d''16 d''16 cis''16 b'16 ais'16 \appoggiatura ais'8
+b'8 r8 d''8 d''16 b'16 gis'16 b'16 e'16 b'16 c''8 r8 c''8 c''16 a'16 fis'16 a'16 d'16
+d''16 b'8 \prall g'8 e'8 cis''8 a'8 fis'8 dis''8 b'8 g'8 e''16 dis''16 e''16 g''16
+fis''16 e''16 dis''16 \prall fis''16 e''16 fis''16 dis''16 fis''16 b''16 b'16 e''16
+dis''16 e''16 dis''16 cis''16 \prall e''16 d''16 e''16 cis''16 e''16 a''16 a'16 d''16
+cis''16 d''16 cis''16 b'16 \prall d''16 cis''16 d''16 b'16 d''16 g''16 g'16 c''16 b'16
+c''16 b'16 a'16 \prall cis''16 b'16 cis''16 a'16 cis''16 fis''16 c''16 b'16 a'16 g'16
+\prall fis'16 g'8 \mordent r8 g''8 g''8 r8 fis''8 fis''16 e''16 dis''16 fis''16 e''16
+d''16 c''16 b'16 a'16 g'16 fis'16 e'16 dis'4 \prall fis'8 g'16 e''16 d''16 e''16 b'16
+d''16 cis''4 \prall e'8 fis'16 d''16 c''16 d''16 a'16 c''16 b'8 \prall r8 b''8 b''8 r8
+a''8 a''16 g''16 fis''16 a''16 g''16 dis''16 e''4 e''16 dis''16 e''8 r8 b'8 b'8 r8 a'8
+a'16 g'16 fis'16 a'16 g'16 dis'16 e'4 e'16 dis'16 e'4. ~ e'4.
+
+title J.-Ph. Rameau, Les tendres plaintes
+typeset by Ludovic Sardain, Public Domain
+url https://www.mutopiaproject.org/ftp/RameauJP/plaintes/plaintes.lyplaintes.ly
+file plaintes.ly
+sha256 d8e3bb9c29cae68aa321df5ae0ee940cf77d105f33b0414e7e423d62ec06151e
+hand upper
+beat 1/4
+bar 3/4
+upbeat 0/1
+tempo 80
+from 72
+fa2 la4 re,2 fa4 mi re \prall dod re2 sol4 fa mi \prall re mi dod re mi fa4. sol8
+\appoggiatura fa8 mi2. \trill fa2 la4 re,2 fa4 mi re \prall dod re2 sol4 fa mi \prall re
+mi dod re ~ re8 mi \appoggiatura fa8 mi4. \trill re8 re2. fa2 la,4 mi'2 la,4 re do
+\prall si do2 \appoggiatura si8 la4 do fa la, sold2 \prall la4 si do4. re8 \appoggiatura
+do8 si2. \trill mi4. fa8 re r fa2 mi4 la sold \prall la \appoggiatura { la16 si do }
+si2. \trill do8 si la sol fa mi fa4 \trill mi la do,4. \prall si8 la4 la2. fa'2 la4 re,2
+fa4 mi re \prall dod re2 sol4 fa mi \prall re mi dod re mi fa4. sol8 \appoggiatura fa8
+mi2. \trill fa2 la4 re,2 fa4 mi re \prall dod re2 sol4 fa mi \prall re mi dod re ~ re8
+mi \appoggiatura fa8 mi4. \trill re8 re2. la2 sib4 sol2 \prall fa4 do' do do
+\appoggiatura re8 do2 \trill sib8 la re2 mi8 fa do2 mi8 fa sib,2 do8 sol la4. sib8 do la
+re4 sol, sol \appoggiatura la8 sol2. ~ \trill sol4. \trill la8 sol la sib la sib re sib
+fa' sib, do sib mi sib sol' la,4. \prall sib8 do4 re4 \appoggiatura la8 sol4. \trill fa8
+fa2. fa'2 la4 re,2 fa4 mi re \prall dod re2 sol4 fa mi \prall re mi dod re mi fa4. sol8
+\appoggiatura fa8 mi2. \trill fa2 la4 re,2 fa4 mi re \prall dod re2 sol4 fa mi \prall re
+mi dod re ~ re8 mi \appoggiatura fa8 mi4. \trill re8 re2.
+
+title J.-Ph. Rameau, Les sauvages
+typeset by Ludovic Sardain, Public Domain
+url https://www.mutopiaproject.org/ftp/RameauJP/sauvages/sauvages.lysauvages.ly
+file sauvages.ly
+sha256 6027a024f587e4aa7309d020091af22b0dbf4c8bde5b360661cf10605c212c96
+hand upper
+beat 1/4
+bar 2/2
+upbeat 0/1
+tempo 120
+from 72
+sib2 re,8 sol sib do la4 re, fad la do2 re,8 la' do re sib4 re, sol sib re2 sol,8 sib re
+sol mib mib re re do do sib sib la la sol sol fad sol \appoggiatura la8 sol4 \trill la8
+sol fad! mi re r r4 sib'2 re,8 sol sib do la4 re, fad la do2 re,8 la' do re sib4 re, sol
+sib re2 sol,8 sib re sol mib mib re re do do sib sib la re do sib la sol la fad sol1
+re'2 fa,8 sib re mib do4 fa, la do mib2 la,8 do mib fa re4 fa, sib re fa2 sib,8 re fa
+sib sol sol fa fa mib mib re re do do sib sib la sib \appoggiatura do8 sib4 \trill do8
+sib la sol fa mib re do mib2 sib8 mib sib' sol mib2 sib8 mib sib' sol mib2 do8 mib do'
+mib, \appoggiatura fa8 mib2 \trill re2 sol2 do,8 mib sol la fa2 sib sib la8 sib do la
+sib1 sib2 re,8 sol sib do la4 re, fad la do2 re,8 la' do re sib4 re, sol sib re2 sol,8
+sib re sol mib mib re re do do sib sib la la sol sol fad sol \appoggiatura la8 sol4
+\trill la8 sol fad! mi re r r4 sib'2 re,8 sol sib do la4 re, fad la do2 re,8 la' do re
+sib4 re, sol sib re2 sol,8 sib re sol mib mib re re do do sib sib la re do sib la sol la
+fad sol1 sib'2 re,8 sol sib do sib la sol fa mi re do si sol'2 la,8 dod mi la sol fa mi
+re dod si dod la fa'2 la,8 re fa sol fa mi re do si la sol fad re'2 mib,8 sol sib mib
+\appoggiatura re8 dod2 \trill \appoggiatura si8 la2 fa'2 la,8 re fa sol mi si si' r r2
+fa2 la,8 re fa sol mi si si' r r2 mi,2 la,8 dod mi fa re la la'2. ~ la4 sol8 \prall fa
+mi re mi dod re do sib la sol fad mi re sib'2 re,8 sol sib do la4 re, fad la do2 re,8
+la' do re sib4 re, sol sib re2 sol,8 sib re sol mib mib re re do do sib sib la la sol
+sol fad sol \appoggiatura la8 sol4 \trill la8 sol fad! mi re r r4 sib'2 re,8 sol sib do
+la4 re, fad la do2 re,8 la' do re sib4 re, sol sib re2 sol,8 sib re sol mib mib re re do
+do sib sib la re do sib la sol la fad sol1
+
+title J.-Ph. Rameau, Tambourin
+typeset by Ludovic Sardain, Public Domain
+url https://www.mutopiaproject.org/ftp/RameauJP/tambourin/tambourin.lytambourin.ly
+file tambourin.ly
+sha256 2596f4b7d95d27be427669df34dc8bd4c54758e2ddec4f8de1a4c4c369c80da3
+hand upper
+beat 1/4
+bar 2/2
+upbeat 2/4
+tempo 200 by judgement
+from 60
+mi8 fad sol fad mi4 si' si la sol \prall fad mi8 fad sol la si4 mi red \prall mi fad2
+\prall mi,8 fad sol fad mi4 si' si la sol \prall fad mi8 fad sol la si4 mi red8 mi fad
+red mi2 mi8 fad sol fad mi4 si do \prall si do \prall si mi8 fad sol fad mi4 si do
+\prall si do \prall si sol' \prall mi do \prall si sol' \prall mi do \prall si sol'
+\prall mi do \prall si la si sol \prall fad mi8 fad sol fad mi4 si' si la sol \prall fad
+mi8 fad sol la si4 mi red \prall mi fad2 \prall mi,8 fad sol fad mi4 si' si la sol
+\prall fad mi8 fad sol la si4 mi red8 mi fad red mi4 si do \prall si lad si si \prall la
+sold la la \prall sol fad sol sol \prall fad mi mi' mi,8 fad sol fad mi4 si si si si mi'
+mi,8 fad sol fad mi4 si si si si mi'4 mi,8 fad sol fad mi fad sol la si la sol fad mi
+fad sol la si la sol la si la sol la si4 la8 sol fad2 \prall mi8 fad sol fad mi4 si' si
+la sol \prall fad mi8 fad sol la si4 mi red \prall mi fad2 \prall mi,8 fad sol fad mi4
+si' si la sol \prall fad mi8 fad sol la si4 mi red8 mi fad red mi4 si sol' \prall fad ~
+fad si, fad' \prall mi ~ mi4 si sol' \prall fad ~ fad si, fad' \prall mi ~ mi si mi
+\prall si sol' \prall si, mi \prall si si' si, mi \prall si sol' \prall si, mi \prall si
+si'4 la8 sol fad sol mi fad red mi dod red si do la si sol la fad sol mi fad sol fad mi
+fad sol fad mi fad sol fad mi fad sol fad mi fad sol la si4 mi red \prall mi fad2 \prall
+mi,8 fad sol fad mi4 si' si la sol \prall fad mi8 fad sol la si4 mi red8 mi fad red mi2
+
+title J. S. Bach, French Suite 5, BWV 816, Allemande
+typeset by Joel Mayes, Public Domain
+url https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys.zip
+file french-suite-5-allemande.ly
+sha256 cad70dc0f5891d84b2db7c11fc94e866c5e9e8a5e382541523393b1931fcc51b
+hand upper
+beat 1/4
+bar 4/4
+upbeat 1/16
+tempo 72 by judgement
+from 72
+b16 b8. c16 c8. \prall b32 c d4 ~ d16 d fis g e g d g c, b c a' c, b a g b4 ~ b16 e a,
+e' g, fis g e' g, fis e d e fis g fis g a g a a8. \prall g32 a b4 ~ b16 b e dis e fis e
+fis fis8. \prall e32 fis g4 ~ g16 fis e d cis e b e a, g' fis e fis a e a d, c b a b d a
+d g, d' fis, d' e, d' cis b cis e a, g' fis e fis d cis8. \trill d16 d4 ~ d16 fis a c
+b8. a16 g fis e d g8. fis16 e d c? b cis a d a e' a, g' e f a, d e f d fis d g d bes' a
+gis d cis g' fis c b? e a, d g, cis d2 ~ d4.. s16 d8. s16 s2. s1*3 s2. r16 g fis a
+dis,8. e16 ~ e8 e16 dis e4 ~ e ~ e16 a, b g a fis g e' g, e fis a c4 ~ c16 a b d f4 ~
+f16 b, c e fis8 g a b e,8. a16 g e fis8 b, e fis,16 d g d a' d, c' a bes d, g a bes g b
+g c g ees' d cis g fis c' b f e? a d, g c, fis g2 ~ g4..
+
+title J. S. Bach, French Suite 5, BWV 816, Sarabande
+typeset by Joel Mayes, Public Domain
+url https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys.zip
+file french-suite-5-sarabande.ly
+sha256 9fe9cec21c722ca75e42490c563215e65016cc3476c47f82724d611e87607d67
+hand upper
+beat 1/4
+bar 3/4
+upbeat 0/1
+tempo 84
+from 72
+b4. \mordent c8 a8. \prall g16 d'4 \appoggiatura d e2 \mordent \appoggiatura g,8 fis4.
+c'8 b \mordent a a2. fis'4. \mordent g8 e8. \prall d16 g4 c,4. \mordent d16 e a,4 d8.
+c16 b8. c16 b4. \prall a8 g4 b'4. g8 fis8. \prall e16 a4 d,4. fis8 b,4 ~ b16 d cis b e g
+fis e cis4. \prall b8 a4 g16 \prall fis g8 e'4. d16 cis g'8 fis16 e a8. fis16
+\appoggiatura e8 d4 ~ d8. b16 cis4. \trill d8 d2. fis4. g8 a8. fis16 d4 g4. a16 b e,4.
+d8 c8. b16 c4. b8 a4 c'4. b16 a b8. e,16 \appoggiatura e8 dis4. \prall e16 fis b,8. a'16
+g8. fis16 dis4. \trill e8 e2. b4. \mordent c8 a8. \prall g16 f'4 \mordent \appoggiatura
+f e2 d8. c32 b a'8. g16 f e d c e4 d16 \prall c d8 c4 \appoggiatura b8 a4. b8 g8. \prall
+fis16 d'4 \appoggiatura d e2 \mordent d,16 e fis g a b c a b16*2/3 a g a g fis g4 fis8.
+\prall e16 d4 d'4. \mordent e8 c8. \prall b16 e4 fis4. \prall e16 fis g4 ~ g8 a16 b a
+fis g8 fis4. \prall e8 d4 c16 \prall b c8 fis,4. g16 a d,8 e16 fis g a b c d g fis e
+d16*2/3 c b e d c b4 a8. \prall g16 g2.
+
+title J. S. Bach, French Suite 5, BWV 816, Gavotte
+typeset by Joel Mayes, Public Domain
+url https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys.zip
+file french-suite-5-gavotte.ly
+sha256 6ba0c14dfb3d2664c5207b5aed0b291520cb9e1d470e7e5d52f5745bf7d73508
+hand upper
+beat 1/4
+bar 2/2
+upbeat 2/4
+tempo 144 by judgement
+from 84
+b4 g d e8 fis g4 e b2 e4 c a4 b8 c d b c a c b a g b'4 g e e8 fis g4 e cis d8 e fis d g
+e fis d a'4 g8 fis e fis d2 a4 d fis2 g8 fis e d g4 d b' g e fis8 g a4 fis dis2 b8 cis
+dis e fis g fis e dis e fis g a b a g fis g a b c a b4 e, fis8 dis e2 b4 e g2 c,8 b a g
+f' d e4 fis,!8 g a b c a b c d c d e a,2 c'4 a fis fis8 g a4 fis d d8 e fis g a fis g e
+a4 fis4. \prall g8 g2
+
+title J. S. Bach, French Suite 5, BWV 816, Bourrée
+typeset by Joel Mayes, Public Domain
+url https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys.zip
+file french-suite-5-bourree.ly
+sha256 df06f1eaccb5b50bac5a4a358534d659709bec6e0ac88449b2012dd16201c4ba
+hand upper
+beat 1/4
+bar 2/2
+upbeat 1/4
+tempo 160 by judgement
+from 72
+b8 d g4. \mordent a8 a4. \prall g16 a b4 a8 b g4 d8 b e4 c8 a fis4 d'8 a c b a b g a b d
+g4. \mordent a8 a4. \prall g16 a b4 a8 b g4 a8 c b4 e,8 g a4 b,8 d g4 cis,8 e fis4 d8
+fis b4 a g8 fis g e d2. a'8 fis d4. e16 fis fis4. \prall e16 fis g2. d8 g c4 dis,8 fis
+b4 e,8 g fis e dis cis b4 a'8 fis b,4 g'8 e ais,4 g'8 e a,4 fis'8 dis gis,4 f'8 dis e4
+fis b, dis \turn e2. g8 e b4. c8 c4. \prall b16 c d4 b8 d g4 b8 g e4 a,8 c d4 gis,8 b c4
+b8 c a4 d8 a b4 g8 b e4 g8 b, c4 a8 c fis4 a8 c, d4 b8 d g4 b8 g a g fis e d4 g8 d e4
+a,8 c d4 e,8 g c4 fis,8 a b4 g8 b d b g'4 b, a8 \prall g g2.
+
+title J. S. Bach, French Suite 5, BWV 816, Loure
+typeset by Joel Mayes, Public Domain
+url https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys.zip
+file french-suite-5-loure.ly
+sha256 2ae6ae3f209e04346f0e3405e5f978d9573bec9bb9bb32ff55811b7a684b099a
+hand upper
+beat 1/4
+bar 6/4
+upbeat 3/8
+tempo 84 by judgement
+from 72
+d8 b4 \appoggiatura a8 g2. ~ g4. a8 b4 a2. ~ a4. b8 c4 d4. g8 e4 c4. \prall b8 c16 a b8
+b4. \prall a8 g4 g4. b8 d4 g4. \mordent a8 b4 \appoggiatura d,8 c4. e8 a4 dis,16 e fis g
+a c b a g a fis8 g2. ~ g4. e8 fis4 a, b cis d2. ~ d4. a'8 fis4 \appoggiatura e8 d2. ~
+d4. e8 fis4 g2. ~ g4. a8 b4 c16 b a gis a8. e16 f4 \appoggiatura c8 b4. f'8 e4 c4.
+\prall b8 a4 a4 ~ a16 c b a e'4 fis,4. a8 c4 ~ c ~ d,16 fis e d b'4 a4. e'8 a4 ~ a ~ a16
+a g fis g4 c,16 b a g fis e' d c d4 d, e fis g2. ~ g4.
+
+title F. Couperin, L'art de toucher le clavecin, Allemande, bass
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file allemande.ly
+sha256 a8020b3738d08e3693565fdd994af8f37f031220cef3ccc7914f0bbb43990c06
+hand lower
+beat 1/4
+bar 4/4
+upbeat 11/16
+tempo 80
+r16 r8 r4 r16 d f g a e cis e a,8 a b d' cis' \prall a d'16 a f a d8 d' e' d' c' c f16 g
+a g f a e a d8 e f d e16 f e d cis e a cis d e d c b, c b, a, gis,8 \prall e a, b, c d e
+e, a,4 \prall ~ a,16 r16 r8 r16 d' c' d' b8 \prall g c'16 g e bes a8 e f a, bes, c f
+\prall r8 fis16 a d' d g a g fis e g c' c f g f e d f bes bes, e f e d cis e a a, d8 c
+bes, g, a,16 a g a f a f a cis e a e c8 a bes,16 d g b, a, g fis d g, d g f e d cis b,
+a,8 f, g, a, d4 \prall ~ d16
+
+title F. Couperin, L'art de toucher le clavecin, Sixième prélude, bass
+typeset by Nicolas Sceaux, CC BY 2.5
+url https://www.mutopiaproject.org/ftp/CouperinF/ArtDeToucherLeClavecin/ArtDeToucherLeClavecin-lys.zip
+file prelude6.ly
+sha256 cd3c1a50b84d64accc3c8ba7f79c4da22af3ffbb95cd0cdd02a81c1567f63592
+hand lower
+beat 1/8
+bar 3/8
+upbeat 0/1
+tempo 104
+b4 \mordent b'8 ais'4 \prall a'8 \mordent gis'4 \prall g'8 \mordent fis'16 g'16 fis'16
+e'16 d'8 e'8 fis'8 fis8 b4 \mordent b,8 ais,4 \prall a,8 \mordent gis,4 \prall g,8
+\mordent fis,8 b,8 b,,8 fis,4 r16 e'16 dis'4 \prall b8 e4 r16 d'16 cis'4 \prall a8 d8.
+d'16 g'8 \mordent ~ g'16 fis'16 e'8. e16 a8. \mordent g'16 fis'8 ~ fis'16 fis16 b8.
+\mordent a'16 g'8. g16 cis'8 \mordent ~ cis'16 b16 a16 g16 fis16 e16 d16 cis16 b,16 a,16
+g,16 fis,16 e,16 d,16 a,8 a,,8 d,4 d8 a,16 gis'16 a'16 b'16 cis''16 d''16 b'8 e''16
+d''16 cis''16 b'16 a'8. gis'16 fis'8 ~ fis'16 fis'16 b'4 \mordent ~ b'16 a'16 gis'4 ~
+gis'16 gis'16 cis''4 \mordent ~ cis''16 b'16 a'4 ~ a'16 a'16 d''4 \mordent ~ d''16
+cis''16 b'4 ~ b'4 a'8 b'8 cis''8 cis'8 fis'16 g16 fis16 e16 dis16 \prall cis16 r8 b8 a8
+~ a8. g,16 fis,16 \prall e,16 a,16 fis,16 b,16 a,16 b,8 r8 r8 e8 a,16 a16 b16 cis'16
+d'16 d16 g8 g'8 fis'8 fis8 e8 e'8 d'8 d8 cis8 cis'8 b8 ais8 b4 b,8 ~ b,16 b16 e'4
+\mordent ~ e'16 d'16 cis'4 ~ cis'16 cis'16 fis'4 \mordent ~ fis'16 e'16 d'4 ~ d'16 d'16
+g'4 \mordent ~ g'16 fis'16 e'4 ~ e'4 d'8 e'8 fis'8 fis8 b4 \mordent b,8 ais,4 \prall a,8
+\mordent gis,4 \prall g,8 \mordent fis,8 fis8 b,8 e,8 fis,4 b,4 \prall b,,8 ~ b,4.
+\prall

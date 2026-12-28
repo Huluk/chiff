@@ -1,7 +1,7 @@
 # Arranging
 
-What chiff can add to a tune: a left hand, a fuller right hand, chords, a
-guitar's strums, ornaments, and the loudness and timing a player would give it. Each step takes a
+What chiff can add to a tune: a left hand, a fuller right hand, a guitar's own
+accompaniment, chords, a guitar's strums, ornaments, and the loudness and timing a player would give it. Each step takes a
 [track](tracks.md) and gives back a track, or something to apply to one, so you
 can look at the result, change it or leave it out.
 
@@ -122,7 +122,7 @@ assert_eq!(voicings(&row), [[48, 52, 55, 60], [45, 52, 57, 60]]);
 
 `left_hand(track, &bars, figure, &harmony)` writes a left hand under a melody, on
 the piano, the harpsichord, the organ and the harp. `Figure::usual(&instrument)`
-gives the usual figure for each.
+gives the usual figure for each. A guitar plays [fingerstyle](#fingerstyle-guitar) instead.
 
 | `Figure` | What it plays | Usual for |
 |---|---|---|
@@ -163,6 +163,32 @@ harpsichord, the organ and the harp. `RightFigure::usual(&instrument)` gives the
 All but the first add a voice of its own, 4 dB softer than the melody, on the
 harpsichord as loud. On the organ a moving voice is as loud as it, and so is a hymn under it, as on one manual: play both hands with the same
 stops.
+
+## Fingerstyle guitar
+
+`fingerstyle(track, &bars, &harmony)` has one guitar play a tune with its own
+accompaniment:
+
+```rust
+let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
+let track = Track::new(nylon, Style::Melody, events);
+let track = fingerstyle(track, &bars, &harmony)?;
+```
+
+- The thumb plays a bass on the strong beats, the fingers break the chord between
+  them. Where the tune is quick they leave it alone. The last chord is played from
+  the bass up.
+- Every note can be played: one to a string, and all that sounds together in reach
+  of one hand. A string rings on until it is plucked again or the hand moves.
+- The tune stays as it is. Under notes that no hand can hold with a chord, as below E2 or
+  above B5, it is alone.
+- **Pitch**: the best place for a tune is from about G3 to E5. A higher one leaves less room for
+  low strings; try it an octave or a fifth lower. (Guitar music is written an octave higher
+  than it sounds.)
+- **Sound**: leave `attack` unset, so that the strings are plucked with a finger.
+
+It is refused with a [`HandError`](errors.md#errors-of-a-hand) on another instrument, and
+`left_hand` and `right_hand` are refused on a guitar.
 
 ## Strums
 
@@ -298,6 +324,13 @@ differently.
   second time. 0.33 is a good amount. Pass the whole song as one track, and the
   harmony, `Some(&harmony)`, where you know it, as a phrase alone hardly tells its key.
   `Classical` and `Folk` do not read it.
+- `OrnamentStyle::Harpsichord`, the usual one of the harpsichord: trills where the
+  tune comes down, mordents and notes leaned on where it goes up, as often as composers
+  wrote them. At 0.5 there are as many as in pieces of Rameau and Bach, at 1 as many as in
+  Couperin's, who wrote the most; a slow tune has more than a quick one. A left hand with a
+  line of its own gets some too. 0.5 is a good amount, about a note in seven.
+  Pass the whole song as one track. If chords sound with it in another track, pass them as
+  `Some(&harmony)`, as for `Galant`.
 
 `Hymn` and `Coloured` take the whole song as one track, too, and the harmony where you
 know it.
@@ -320,6 +353,7 @@ event in the track. A note too short for its ornament stays as written.
 | `ShortShake` | note, above, then held | 190 ms |
 | `StrikeUp` | below, note, below, then held | 280 ms |
 | `LeanAbove`, `LeanBelow` | above or below for half the note, then the note, softer | 90 ms |
+| `PortDeVoix` | below for half the note, at most 500 ms, then note, below, note | 560 ms |
 | `Run { notes, parts }` | the note, then `notes` even ones by the scale into the next note of its hand | 70 ms a note of the run |
 | `SecondVoice(s)` | with the note one `s` semitones below it | any |
 | `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, just before the note | any |
@@ -335,10 +369,14 @@ event in the track. A note too short for its ornament stays as written.
 - The organ plays them legato, whatever its touch, and every note as loud. Its trills,
   mordents and turns are slower where the note is long enough, up to 125 ms a note, so
   that the pipes speak.
+- The harpsichord plays every note as loud, too. Its closing trills and half trills stay
+  quick on a long note.
 - A run divides the time up to the next note, a rest before it too, into `parts`; its
   notes are the last ones and the note is held until then. `Run { notes: 3, parts: 8 }`
   on a half note plays three sixteenths before the next note. The last note of
   a hand has none.
+- A note leaned on repeats the note before it, where that is a semitone or a tone away on
+  that side, whatever the scale.
 - They start on the beat and fill the time of the note. Only a rolled chord comes
   up to 66 ms before it; on the first note of a track, where there is no time
   before, the note comes as much later.

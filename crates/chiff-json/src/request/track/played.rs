@@ -177,6 +177,7 @@ pub(crate) enum OrnamentJson {
     StrikeUp,
     LeanAbove,
     LeanBelow,
+    PortDeVoix,
     Run { notes: u8, parts: u8 },
     SecondVoice(u8),
     RolledChord([u8; 3]),
@@ -207,6 +208,7 @@ enum OrnamentStyleJson {
     Hymn,
     Coloured,
     Harp,
+    Harpsichord,
 }
 
 /// The amount of a harpist's ornaments without one given, as
@@ -243,6 +245,7 @@ impl OrnamentsJson {
                     Some(OrnamentStyleJson::Hymn) => OrnamentStyle::Hymn,
                     Some(OrnamentStyleJson::Coloured) => OrnamentStyle::Coloured,
                     Some(OrnamentStyleJson::Harp) => OrnamentStyle::Harp,
+                    Some(OrnamentStyleJson::Harpsichord) => OrnamentStyle::Harpsichord,
                 };
                 let amount = json.amount.unwrap_or_else(|| match style {
                     OrnamentStyle::Harp => HARP_AMOUNT,
@@ -298,6 +301,7 @@ impl From<Ornament> for OrnamentJson {
             Ornament::StrikeUp => OrnamentJson::StrikeUp,
             Ornament::LeanAbove => OrnamentJson::LeanAbove,
             Ornament::LeanBelow => OrnamentJson::LeanBelow,
+            Ornament::PortDeVoix => OrnamentJson::PortDeVoix,
             Ornament::Run { notes, parts } => OrnamentJson::Run { notes, parts },
             Ornament::SecondVoice(below) => OrnamentJson::SecondVoice(below),
             Ornament::RolledChord(below) => OrnamentJson::RolledChord(below),
@@ -322,6 +326,7 @@ impl From<OrnamentJson> for Ornament {
             OrnamentJson::StrikeUp => Ornament::StrikeUp,
             OrnamentJson::LeanAbove => Ornament::LeanAbove,
             OrnamentJson::LeanBelow => Ornament::LeanBelow,
+            OrnamentJson::PortDeVoix => Ornament::PortDeVoix,
             OrnamentJson::Run { notes, parts } => Ornament::Run { notes, parts },
             OrnamentJson::SecondVoice(below) => Ornament::SecondVoice(below),
             OrnamentJson::RolledChord(below) => Ornament::RolledChord(below),

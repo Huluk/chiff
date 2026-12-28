@@ -33,7 +33,7 @@ button.onclick = async () => {
 ```
 
 - A track is [JSON](../doc/dev/json.md#sessions-and-tracks), as an object: times
-  in µs, an improvised `right_hand`, `left_hand`, `expression` and `ornaments`
+  in µs, an improvised `right_hand`, `left_hand`, `fingerstyle`, `expression` and `ornaments`
   included.
 - `session` sets A4 and the tuning, `rubato` one timing for all tracks, taken
   from the track `from`, and `audio` adds finished sounds
@@ -66,7 +66,7 @@ const { samples, held } = render(
 ```
 
 `render`, `Session`, `Timeline`, `Mixer`, `Rubato`, `Audio`,
-`arrangeLeftHand`, `arrangeRightHand`, `arrangeStrums`, `findOrnaments`,
+`arrangeLeftHand`, `arrangeRightHand`, `arrangeFingerstyle`, `arrangeStrums`, `findOrnaments`,
 `findChords`, `findGrip`, `findKey`, `findVoicings`, `findDownbeat` and
 `readMidi`
 ([MIDI files](../doc/dev/json.md#midi-files)) are the Rust API's;

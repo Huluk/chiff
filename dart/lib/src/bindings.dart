@@ -273,6 +273,21 @@ external int chiff_arrange_right_hand(
 );
 
 @Native<
+  Int Function(
+    Pointer<Utf8>,
+    Pointer<Utf8>,
+    Pointer<Pointer<Utf8>>,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_arrange_fingerstyle(
+  Pointer<Utf8> json,
+  Pointer<Utf8> fingerstyle,
+  Pointer<Pointer<Utf8>> out,
+  Pointer<ChiffErrorPlace> place,
+);
+
+@Native<
   Int Function(Pointer<Utf8>, Pointer<Pointer<Utf8>>, Pointer<ChiffErrorPlace>)
 >()
 external int chiff_arrange_ornaments(

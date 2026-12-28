@@ -11,6 +11,8 @@ let lute = Instrument::Harpsichord(
 
 - **Plays**: notes, [chords](../articulation.md#chords), melodies and harmonies. No runs
   or tonguing.
+- **Ornaments**: [a style of its own](../arranging.md#choosing), each note as loud as any
+  other.
 - **Length**: a key is held for its length, then let go, over 400 ms, in the bass up to
   812 ms.
 

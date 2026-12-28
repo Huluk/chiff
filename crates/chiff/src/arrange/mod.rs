@@ -5,8 +5,8 @@
 //! counted from and fitted to are credited in `CREDITS.md`.
 //!
 //! It writes a left hand under a melody ([`left_hand()`]) and notes under the
-//! melody for a piano's right hand ([`right_hand()`]), in the key and the
-//! chords of a [`Harmony`], and says which notes get an ornament
+//! melody for a piano's right hand ([`right_hand()`]), or has a guitar accompany
+//! its own tune ([`fingerstyle()`]), in the key and the chords of a [`Harmony`], and says which notes get an ornament
 //! ([`ornaments()`]), as signs that [`crate::play_ornaments`] plays:
 //!
 //! ```
@@ -33,7 +33,7 @@
 //! let track = left_hand(track, &bars, Figure::MovingBass, &given)?;
 //! assert!(track.events.len() > 8);
 //!
-//! let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5, None);
+//! let signs = ornaments(&track, &bars, OrnamentStyle::Harpsichord, 0.5, None);
 //! let track = improvise::expression(track, 0.5);
 //! let track = play_ornaments(track, &signs, Some(key.scale()));
 //! # Ok::<(), chiff::arrange::HandError>(())
@@ -68,12 +68,15 @@ mod check;
 mod chord_tables;
 mod chords;
 mod downbeat;
+mod fingerstyle;
 mod form;
 mod galant;
 mod grips;
 mod guess_key;
 mod hands;
 mod harmonize;
+mod harpsichord;
+mod harpsichord_tables;
 mod left_hand;
 mod lute_style;
 mod metre;
@@ -170,6 +173,46 @@ pub fn right_hand(
     right_figures::add(track, bars, figure, harmony)
 }
 
+/// `track`, a guitar's, with an accompaniment under its tune that the same player
+/// plays: a bass for the thumb and between its notes a broken chord for the
+/// fingers, where the tune leaves them time. To call before
+/// [`crate::improvise::expression()`] and [`crate::Part::track`].
+///
+/// Each note lies on a string the tune does not need, all in reach of one hand, and
+/// rings on until its string is plucked again or the hand moves on. Under notes that
+/// no hand holds with a chord it rests. The last chord is rolled from the bass up.
+///
+/// It plays the chords of `harmony`, which [`track_chords()`] finds where they are not
+/// known; its key is not read. Chords change, and the notes start and end, as in
+/// [`left_hand()`]. They are added after the events of the track, of
+/// [`Hand::Lower`](crate::Hand::Lower), 6 dB softer than the tune and those of the
+/// broken chord 9 dB. A [`Style::Melody`](crate::Style::Melody) becomes a
+/// [`Style::Harmony`](crate::Style::Harmony) led by its highest notes; the events there
+/// stay as they are. The same track, bars and harmony give the same notes.
+///
+/// Without a note or a chord in the bars the track comes back as it is. It is refused
+/// on another instrument than the guitar, and else as [`left_hand()`] is.
+///
+/// ```
+/// use chiff::arrange::{Bars, Chord, ChordKind, Harmony, Key, Mode, fingerstyle};
+/// use chiff::{Event, Guitar, Instrument, Micros, Pitch, Style, Track, TrackNote};
+///
+/// let notes = [64, 67, 72, 67].into_iter().zip(0..).map(|(key, i)| {
+///     Event::Note(TrackNote::new(Pitch::Key(key), Micros(i * 500_000), Micros(500_000)))
+/// });
+/// let guitar = Instrument::Guitar(Guitar::default());
+/// let track = Track::new(guitar, Style::Melody, notes.collect());
+/// let bars = Bars::new(vec![Micros(0), Micros(2_000_000)], 4);
+/// let c = (Micros(0), Chord::new(0, ChordKind::Major));
+/// let harmony = Harmony::new(Key::new(0, Mode::Major), vec![c]);
+/// let track = fingerstyle(track, &bars, &harmony)?;
+/// assert!(track.events.len() > 4);
+/// # Ok::<(), chiff::arrange::HandError>(())
+/// ```
+pub fn fingerstyle(track: Track, bars: &Bars, harmony: &Harmony) -> Result<Track, HandError> {
+    fingerstyle::add(track, bars, harmony)
+}
+
 /// Ornaments a player adds unasked to `track`, by the place of their notes in
 /// [`Track::events`], in the order they sound: to play with
 /// [`crate::play_ornaments`], or to look at or change first, or to print as
@@ -179,15 +222,16 @@ pub fn right_hand(
 /// less than 0 and NaN as 0. At a half in [`OrnamentStyle::Folk`] a dance tune
 /// has about as many as Irish flute players add, a note in four; in
 /// [`OrnamentStyle::Harp`] 0.33 is recommended, a note in five; in
-/// [`OrnamentStyle::Galant`] a half, a note in ten; in [`OrnamentStyle::Hymn`] at a
+/// [`OrnamentStyle::Galant`] a half, a note in ten; in [`OrnamentStyle::Harpsichord`] a
+/// half, a note in seven; in [`OrnamentStyle::Hymn`] at a
 /// half three lines in four are led on from; in [`OrnamentStyle::Coloured`] two notes in
 /// three have one at 1. `bars` says
 /// where the beats are; a note outside them gets no ornament, nor does one too
-/// short for it, nor, but in [`OrnamentStyle::Harp`] and [`OrnamentStyle::Coloured`],
-/// one right after another with one.
+/// short for it, nor, but in [`OrnamentStyle::Harp`], [`OrnamentStyle::Coloured`] and now
+/// and then [`OrnamentStyle::Harpsichord`], one right after another with one.
 ///
-/// They go on the melody and, in [`OrnamentStyle::Classical`] and
-/// [`OrnamentStyle::Galant`], fewer on a
+/// They go on the melody and, in [`OrnamentStyle::Classical`],
+/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`], fewer on a
 /// left hand of a harmony that has a line of its own, such as
 /// [`Figure::MovingBass`]: one note at a time, often
 /// by step. Chords, whole or broken, get none, and neither does a note under
@@ -198,15 +242,15 @@ pub fn right_hand(
 /// ornaments, another seed others.
 ///
 /// All but [`OrnamentStyle::Classical`] and [`OrnamentStyle::Folk`] hear where phrases end,
-/// so pass a song as one track and not phrase by phrase. [`OrnamentStyle::Harp`] and
-/// [`OrnamentStyle::Galant`] choose over the whole track: they vary their
-/// ornaments from one to the next, and play a tune that comes again richer than the first
-/// time.
+/// so pass a song as one track and not phrase by phrase. [`OrnamentStyle::Harp`],
+/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`] choose over the whole track, and
+/// play a tune that comes again richer than the first time; the first two vary their
+/// ornaments from one to the next.
 ///
 /// These styles read `harmony`, best that of the [`left_hand()`]. Without one they take the
 /// chords that [`track_chords()`] finds in the key that [`track_key()`] does. The harp
 /// adds notes of the chords, but whole chords only where the track is the melody alone.
-/// [`OrnamentStyle::Galant`] leans only on notes of chords that are heard: of a `harmony`
+/// [`OrnamentStyle::Galant`] and [`OrnamentStyle::Harpsichord`] lean only on notes of chords that are heard: of a `harmony`
 /// given, which another track may play, or where the track has more than the melody.
 ///
 /// None for a track of another style than a melody or a harmony with a lead,

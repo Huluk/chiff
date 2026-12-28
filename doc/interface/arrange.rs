@@ -29,6 +29,12 @@ pub fn right_hand(
     harmony: &Harmony,
 ) -> Result<Track, HandError>;
 
+pub fn fingerstyle(
+    track: Track,
+    bars: &Bars,
+    harmony: &Harmony,
+) -> Result<Track, HandError>;
+
 pub fn ornaments(
     track: &Track,
     bars: &Bars,
@@ -203,6 +209,7 @@ pub enum OrnamentStyle {
     Hymn,
     Coloured,
     Harp,
+    Harpsichord,
 }
 impl OrnamentStyle {
     pub fn usual(instrument: &Instrument) -> OrnamentStyle;

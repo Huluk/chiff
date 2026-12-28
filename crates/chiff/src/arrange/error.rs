@@ -7,7 +7,8 @@ use std::fmt;
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HandError {
-    /// The hand is not written for the instrument.
+    /// The hand is not written for the instrument, or it is no guitar for
+    /// [`fingerstyle()`](crate::arrange::fingerstyle()).
     Instrument,
     /// The track is neither a melody nor a harmony, or has no lead where one is
     /// needed.

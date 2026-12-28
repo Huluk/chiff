@@ -2,9 +2,9 @@
 
 use crate::arrange::bars::Bars;
 use crate::arrange::error::HandError;
-use crate::arrange::harmony::{Chord, Quality};
+use crate::arrange::harmony::{Chord, Harmony, Quality};
 use crate::plan::rules::key_of;
-use crate::{Event, Hand, Micros, Track};
+use crate::{Event, Hand, Lead, Micros, Style, Track, TrackNote};
 
 /// A note struck: when and to when, and its key.
 #[derive(Clone, Copy)]
@@ -114,14 +114,44 @@ pub(crate) fn frames(melody: &[Strike], bars: &Bars) -> (Vec<Frame>, Micros) {
     (frames, last)
 }
 
-/// The spans of `bars` that `chords` last for under `melody`, and the chord of
-/// each, its root's pitch class and its quality. A chord changes on a beat:
-/// each beat has the one that sounds longest in it.
-pub(crate) fn harmonized(
-    melody: &[Strike],
+/// The spans that chords last for, and the chord of each: its root's pitch class and its
+/// quality.
+type Harmonized = (Vec<Span>, Vec<(u8, Quality)>);
+
+/// The melody of `track`, and the chords of `harmony` under it as [`harmonized`]
+/// has them, once the track and the bars are found in order.
+pub(super) fn under_melody(
+    track: &Track,
     bars: &Bars,
-    chords: &[(Micros, Chord)],
-) -> (Vec<Span>, Vec<(u8, Quality)>) {
+    harmony: &Harmony,
+) -> Result<(Vec<Strike>, Harmonized), HandError> {
+    if !matches!(track.style, Style::Melody | Style::Harmony(_)) {
+        return Err(HandError::Style);
+    }
+    if !bars.are_valid() {
+        return Err(HandError::Bars);
+    }
+    let melody = upper_strikes(track)?;
+    let under = harmonized(&melody, bars, &harmony.chords);
+    Ok((melody, under))
+}
+
+/// `track` with `added` after its events: a melody that gets notes becomes a
+/// harmony led by its highest.
+pub(super) fn with_notes(mut track: Track, added: Vec<TrackNote>) -> Track {
+    if added.is_empty() {
+        return track;
+    }
+    if track.style == Style::Melody {
+        track.style = Style::Harmony(Lead::Highest);
+    }
+    track.events.extend(added.into_iter().map(Event::Note));
+    track
+}
+
+/// The spans of `bars` that `chords` last for under `melody`. A chord changes on a beat:
+/// each beat has the one that sounds longest in it.
+pub(crate) fn harmonized(melody: &[Strike], bars: &Bars, chords: &[(Micros, Chord)]) -> Harmonized {
     let mut chords = chords.to_vec();
     chords.sort_by_key(|chord| chord.0);
     let (mut spans, mut found): (Vec<Span>, Vec<(u8, Quality)>) = Default::default();

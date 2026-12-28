@@ -7,6 +7,7 @@ import {
   Rubato,
   Session,
   Timeline,
+  arrangeFingerstyle,
   arrangeLeftHand,
   findOrnaments,
   arrangeRightHand,
@@ -183,6 +184,16 @@ test("writes notes for the right hand", () => {
   assert.notDeepEqual(voice("moving_voice"), usual);
   const flute = { ...melody, instrument: { flute: {} } };
   assert.throws(() => arrangeRightHand(flute, hand), /right_hand: /);
+});
+
+test("has a guitar accompany its tune", () => {
+  const guitar = { ...melody, instrument: { guitar: {} } };
+  const key = { tonic: 0, mode: "major" };
+  const request = { bars: [0, 2000000], beats: 4, key };
+  const added = arrangeFingerstyle(guitar, request);
+  assert.ok(added.length > 0);
+  assert.throws(() => arrangeFingerstyle(melody, request), /fingerstyle: /);
+  assert.throws(() => arrangeLeftHand(guitar, request), /left_hand: /);
 });
 
 test("returns the ornaments of a track, to give them back", () => {

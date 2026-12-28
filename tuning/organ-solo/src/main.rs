@@ -1,13 +1,12 @@
 //! The recipe of the runs among chiff's ornaments; see its README.
 
 mod count;
-mod score;
 
 use std::io::Write as _;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
-use chiff_tune::{Error, Result, Workspace};
+use chiff_tune::{Error, Result, Workspace, score};
 
 use crate::count::{MOVES, costs, count};
 

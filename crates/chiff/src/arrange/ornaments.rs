@@ -4,14 +4,17 @@
 //! the volunteers of the Mutopia Project (see `CREDITS.md`). How often Irish
 //! players cut, strike and roll follows published counts of flute recordings
 //! (`doc/dev/arranging.md`); where they do is by judgement. A harpist's are in
-//! `harp.rs`, those after Quantz in `galant.rs`, an organist's in `organ.rs`.
+//! `harp.rs`, those after Quantz in `galant.rs`, a harpsichordist's in
+//! `harpsichord.rs`, an organist's in `organ.rs`.
 
 use std::collections::BTreeSet;
 
 use crate::arrange::bars::Bars;
 use crate::arrange::harmony::Harmony;
+use crate::arrange::harpsichord::Written;
+use crate::arrange::harpsichord_tables::WRITTEN;
 use crate::arrange::style::OrnamentStyle;
-use crate::arrange::{galant, harp, organ, track_chords, track_key};
+use crate::arrange::{galant, harp, harpsichord, organ, track_chords, track_key};
 use crate::improvise::melody::lead_line;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
@@ -22,6 +25,18 @@ use crate::{Event, Hand, Micros, Ornament, Pitch, Track, TrackNote};
 const LONGEST_ROLL: Micros = Micros(1_000_000);
 
 pub(super) fn chosen(
+    track: &Track,
+    bars: &Bars,
+    style: OrnamentStyle,
+    amount: f64,
+    harmony: Option<&Harmony>,
+) -> Option<Vec<(usize, Ornament)>> {
+    chosen_by(&WRITTEN, track, bars, style, amount, harmony)
+}
+
+/// `chosen`, a harpsichordist's as often as `written` says.
+pub fn chosen_by(
+    written: &Written,
     track: &Track,
     bars: &Bars,
     style: OrnamentStyle,
@@ -48,6 +63,7 @@ pub(super) fn chosen(
         }),
         OrnamentStyle::Harp
         | OrnamentStyle::Galant
+        | OrnamentStyle::Harpsichord
         | OrnamentStyle::Hymn
         | OrnamentStyle::Coloured => {
             let found;
@@ -66,15 +82,27 @@ pub(super) fn chosen(
                 OrnamentStyle::Coloured => organ::solo(&melody, track, bars, amount, harmony),
                 _ => {
                     let heard = given || track.events.len() > melody.len();
-                    galant::along(&melody, track, bars, amount, harmony, heard)
+                    let harmony = (harmony, heard);
+                    match style {
+                        OrnamentStyle::Harpsichord => {
+                            harpsichord::along(&melody, track, bars, amount, harmony, written)
+                        }
+                        _ => galant::along(&melody, track, bars, amount, harmony, &galant::QUANTZ),
+                    }
                 }
             }
         }
     };
-    if matches!(style, OrnamentStyle::Classical | OrnamentStyle::Galant) {
+    let both = matches!(
+        style,
+        OrnamentStyle::Classical | OrnamentStyle::Galant | OrnamentStyle::Harpsichord
+    );
+    if both {
         let bass = lower_line(track, &led);
-        let options = |place: &Place, _: &TrackNote| classical(place, LOWER * amount);
-        let mut lower = along(&bass, track, bars, options);
+        let mut lower = along(&bass, track, bars, |place, note| match style {
+            OrnamentStyle::Harpsichord => harpsichord::bass(place, note.length, amount),
+            _ => classical(place, LOWER * amount),
+        });
         // One hand at a time.
         lower.retain(|(_, low)| chosen.iter().all(|(_, high)| !overlap(high.note, low.note)));
         chosen.append(&mut lower);
@@ -183,8 +211,8 @@ fn overlap(one: &TrackNote, other: &TrackNote) -> bool {
 pub(super) struct Place {
     length: usize,
     pub(super) beat: usize,
-    from: usize,
-    to: usize,
+    pub(super) from: usize,
+    pub(super) to: usize,
     /// How long a beat lasts there, in µs.
     pub(super) beat_lasts: f64,
 }
@@ -198,10 +226,10 @@ const FINE: usize = 3;
 /// How the melody moves.
 const REST: usize = 0;
 const SAME: usize = 1;
-const STEP_UP: usize = 2;
-const STEP_DOWN: usize = 3;
-const LEAP_UP: usize = 4;
-const LEAP_DOWN: usize = 5;
+pub(super) const STEP_UP: usize = 2;
+pub(super) const STEP_DOWN: usize = 3;
+pub(super) const LEAP_UP: usize = 4;
+pub(super) const LEAP_DOWN: usize = 5;
 
 /// The lengths told apart, in beats, each up to about the middle between it
 /// and the next: a quarter or less, a third, a half, three quarters, one, one
@@ -473,7 +501,7 @@ mod tests {
             ]);
         }
         let bars = Bars::new((0..=8).map(|i| Micros(i * 2_000_000)).collect(), 4);
-        let instrument = Instrument::Harpsichord(Harpsichord::default());
+        let instrument = Instrument::Piano(Piano::default());
         assert_eq!(OrnamentStyle::usual(&instrument), OrnamentStyle::Classical);
         assert_eq!(OrnamentStyle::usual(&harp()), OrnamentStyle::Harp);
         let cello = Instrument::Cello(crate::Cello::default());
@@ -524,6 +552,7 @@ mod tests {
                     Some(OrnamentStyle::Folk),
                     Some(OrnamentStyle::Galant),
                     Some(OrnamentStyle::Harp),
+                    Some(OrnamentStyle::Harpsichord),
                     None,
                 ] {
                     let run = Ornament::Run { notes: 1, parts: 2 };

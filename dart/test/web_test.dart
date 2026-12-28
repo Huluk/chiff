@@ -55,6 +55,7 @@ void main() {
       expect(() => ChiffAudio(Float32List(1), 24000), throwsStateError);
       expect(() => arrangeLeftHand({}, {}), throwsStateError);
       expect(() => arrangeRightHand({}, {}), throwsStateError);
+      expect(() => arrangeFingerstyle({}, {}), throwsStateError);
       expect(() => findOrnaments({}), throwsStateError);
       expect(() => findVoicings([]), throwsStateError);
       expect(() => findChords({}), throwsStateError);

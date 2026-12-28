@@ -55,11 +55,16 @@ pub enum Ornament {
     /// The one below, the note, the one below and the note, as a shake.
     StrikeUp,
     /// The one above for half the note's length, two thirds of a dotted one's but on
-    /// the cello, then the note, much softer. It is dotted where it lasts 1.5, 3 or 6 times
-    /// as long as the note before.
+    /// the cello, then the note, much softer. It is dotted where it lasts 1.5, 3 or 6
+    /// times as long as the note before. The one above is the note before, where that
+    /// is a semitone or a tone above.
     LeanAbove,
     /// As from above, from the one below.
     LeanBelow,
+    /// The one below for half the note's length, at most half a second, then a mordent on
+    /// the note: how French harpsichordists lean on a note from below. The one below is
+    /// the note before, as in [`Ornament::LeanBelow`].
+    PortDeVoix,
     /// The note, then a run into the next one of its hand: the time up to that is
     /// divided into so many `parts`, and the last of them are the run's `notes`, all
     /// as long. It goes mostly by step, in the scale, over the notes that sound with it;
@@ -119,6 +124,10 @@ const EVEN_DB: f64 = -1.5;
 /// The most times a trill goes up and back.
 const MOST_SHAKES: i64 = 6;
 
+/// The least weight of a note that is held for its length on an instrument that accents by
+/// time ([`accent::stops`]).
+const HELD: f64 = 0.5;
+
 /// How far apart the notes of a rolled and of a falling chord start.
 const ROLLED: Micros = Micros(22_000);
 const FALLING: Micros = Micros(45_000);
@@ -147,7 +156,7 @@ const ADDED_DB: f64 = -3.0;
 /// rolled chord starts before.
 /// They have its hand, phone and emphasis, and its gain, 3 dB less for those
 /// added but on the harp, and falling from the first on in a shake and those
-/// like it; on the organ all have its own. A flute and a clarinet tongue the
+/// like it; on the organ and the harpsichord all have its own. A flute and a clarinet tongue the
 /// first where they would the note, a cello turns its bow on it, but not a cut, a strike or a roll, and slur
 /// the others; an organ plays them legato whatever its touch. The last of them stays in the note's place in the events, the
 /// others follow after all events. On the harp those added
@@ -159,7 +168,8 @@ const ADDED_DB: f64 = -3.0;
 /// class, from C to B, whether it belongs to the key; without one, or with
 /// one of no notes, they are a semitone or a tone away, whichever is
 /// heard more in the track, so they fit any mode. Pass a part in another key
-/// as a track of its own.
+/// as a track of its own. A note leaned on from the note before, a semitone or a tone
+/// away, repeats that one, whatever the scale.
 ///
 /// Left as it is: an event that is not a note, a place there is none at, a run with no
 /// next note to lead to, a note too short (under 135 ms for a cut, a strike and a roll,
@@ -184,10 +194,13 @@ pub fn play_ornaments(
     let by_time = accent::by_time(track.instrument.kind());
     let mut done = vec![false; track.events.len()];
     // As written: by the notes before any of them is played with an ornament.
-    let dotted = |&(at, ornament): &(usize, Ornament)| {
-        matches!(ornament, Ornament::LeanAbove | Ornament::LeanBelow) && is_dotted(&track, at)
-    };
+    let dotted = |&(at, ornament): &(usize, Ornament)| is_leaned(ornament) && is_dotted(&track, at);
     let dotted: Vec<bool> = ornaments.iter().map(dotted).collect();
+    let before = |&(at, ornament): &(usize, Ornament)| {
+        let before = is_leaned(ornament).then(|| note_before(&track, at));
+        before.flatten().map(|note| note.pitch)
+    };
+    let before: Vec<Option<Pitch>> = ornaments.iter().map(before).collect();
     // Notes from which length on start anew, and how: on a wind as quick as a
     // short note's.
     let anew = match articulation(&track.instrument) {
@@ -206,7 +219,8 @@ pub fn play_ornaments(
         !is_irish(ornament) && anew.is_some_and(|(limit, _)| is_tongued(&track, at, limit))
     };
     let tongued: Vec<bool> = ornaments.iter().map(tongued).collect();
-    for ((&(at, ornament), dotted), tongued) in ornaments.iter().zip(dotted).zip(tongued) {
+    let known = dotted.into_iter().zip(before).zip(tongued);
+    for (&(at, ornament), ((dotted, before), tongued)) in ornaments.iter().zip(known) {
         let Some(Event::Note(note)) = track.events.get(at) else {
             continue;
         };
@@ -246,7 +260,16 @@ pub fn play_ornaments(
         if cut && parts[0].step == Step::Above && sounds_before(&track, note.start, higher) {
             higher = neighbours.above(higher);
         }
-        let pitches = [neighbours.below(note.pitch), note.pitch, higher];
+        let mut lower = neighbours.below(note.pitch);
+        if let Some(before) = before.map(key_of) {
+            let key = key_of(note.pitch);
+            if (1..=2).contains(&key.saturating_sub(before)) {
+                lower = moved(note.pitch, before);
+            } else if (1..=2).contains(&before.saturating_sub(key)) {
+                higher = moved(note.pitch, before);
+            }
+        }
+        let pitches = [lower, note.pitch, higher];
         let mut played = Vec::with_capacity(parts.len());
         let mut start = note.start;
         for (i, part) in parts.iter().enumerate() {
@@ -261,8 +284,8 @@ pub fn play_ornaments(
                 length: part.length,
                 ..note.clone()
             };
-            // An organist's fingers cannot play softer.
-            if track.instrument.kind() != InstrumentKind::Organ {
+            // Neither an organ's keys nor a harpsichord's can play softer.
+            if !by_time {
                 next.gain_db += part.db;
             }
             next.goes_on = i + 1 < parts.len();
@@ -276,6 +299,10 @@ pub fn play_ornaments(
                 if by_time {
                     next.weight = note.weight.map(|weight| weight.min(0.9));
                 }
+            }
+            // On a weak beat the last note alone is held short, not each.
+            if next.goes_on && track.instrument.kind() == InstrumentKind::Harpsichord {
+                next.weight = next.weight.map(|weight| weight.max(HELD));
             }
             start = Micros(start.0.saturating_add(part.length.0));
             played.push(next);
@@ -444,6 +471,8 @@ struct Speed {
     plucked: bool,
     /// On the cello.
     fingered: bool,
+    /// Whether a shake and a closing trill are as quick on a long note as on a short one.
+    quick: bool,
 }
 
 impl Speed {
@@ -482,6 +511,9 @@ impl Speed {
             added: if plucked { 0.0 } else { ADDED_DB },
             plucked,
             fingered,
+            // C. P. E. Bach prefers a quick trill to a slow one (1753, II, iii, 7), and
+            // has a half trill so quick that the note seems to lose nothing (32).
+            quick: track.instrument.kind() == InstrumentKind::Harpsichord,
         })
     }
 }
@@ -533,7 +565,11 @@ const LEANED_DB: f64 = -5.0;
 
 /// The notes of a `shaded` ornament on a note `length` long.
 fn shaded((notes, held): Shaded, length: Micros, speed: Speed) -> Option<Vec<Part>> {
-    let slower = (length.0 as f64 / SHAKEN).clamp(SLOWER.0, SLOWER.1);
+    let slower = if speed.quick {
+        SLOWER.0
+    } else {
+        (length.0 as f64 / SHAKEN).clamp(SLOWER.0, SLOWER.1)
+    };
     let least = if speed.fingered {
         speed.shake
     } else {
@@ -603,7 +639,7 @@ const CLOSED: i64 = 6;
 /// second one after it are, as the trill gathers pace, and the two that lead on;
 /// how many times it goes up and back at least; and how much softer all are than
 /// the first, in dB. By judgement.
-const HELD: i64 = 4;
+const HELD_FIRST: i64 = 4;
 const GATHERS: [f64; 2] = [1.4, 1.2];
 const LEADS_ON: f64 = 1.1;
 const LEAST_TURNS: i64 = 2;
@@ -615,7 +651,7 @@ fn fingered_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
     let around = GATHERS.map(each).iter().sum::<i64>() + 2 * each(LEADS_ON);
     // Up and back again and again, after the first note and the one of the note
     // itself, of which the first note back is counted among those that gather pace.
-    let left = length.0 - length.0 / HELD - around;
+    let left = length.0 - length.0 / HELD_FIRST - around;
     let turns = (left / speed.shake + 1) / 2;
     if turns < LEAST_TURNS {
         return None;
@@ -650,7 +686,11 @@ fn closed_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
     if speed.fingered {
         return fingered_trill(length, speed);
     }
-    let least = if length < PULSE { SHAKE } else { EVEN };
+    let least = if length < PULSE || speed.quick {
+        SHAKE
+    } else {
+        EVEN
+    };
     let each = least
         .0
         .max(speed.shake)
@@ -679,22 +719,66 @@ fn closed_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
     (first >= each).then_some(parts)
 }
 
+/// How many times as long as a note of its mordent what is left of a note leaned on with
+/// one is at least: so the note is held twice as long.
+const BITTEN: i64 = 4;
+
+/// How long the note below is held at most before a mordent: Couperin writes it as an
+/// eighth even before a long last note, and held for half of that it sounds like a wrong one.
+const LEANED_MOST: Micros = Micros(500_000);
+
+/// The note below, held, and a mordent, on a note `length` long.
+fn port_de_voix(length: Micros, speed: Speed) -> Option<Vec<Part>> {
+    let least = BITTEN * speed.shake;
+    let left = length.0 - (length.0 - length.0 / 2).min(LEANED_MOST.0);
+    let each = speed.shake.max(speed.most.min(left / BITTEN));
+    let part = |step, length, db| Part {
+        step,
+        length: Micros(length),
+        db,
+    };
+    (left >= least).then(|| {
+        vec![
+            part(Step::Below, length.0 - left, 0.0),
+            part(Step::Note, each, LEANED_DB),
+            part(Step::Below, each, LEANED_DB),
+            part(Step::Note, left - 2 * each, LEANED_DB),
+        ]
+    })
+}
+
+/// The note before the one of `track` at the place `at`, of the same hand.
+fn note_before(track: &Track, at: usize) -> Option<&TrackNote> {
+    let Some(Event::Note(note)) = track.events.get(at) else {
+        return None;
+    };
+    let before = track.events.iter().filter_map(|event| match event {
+        Event::Note(other) if other.hand == note.hand && other.start < note.start => Some(other),
+        _ => None,
+    });
+    before.max_by_key(|other| other.start)
+}
+
 /// Whether the note of `track` at the place `at` is a dotted one, by the note of
 /// its hand before it.
 fn is_dotted(track: &Track, at: usize) -> bool {
     let Some(Event::Note(note)) = track.events.get(at) else {
         return false;
     };
-    let before = track.events.iter().filter_map(|event| match event {
-        Event::Note(other) if other.hand == note.hand && other.start < note.start => Some(other),
-        _ => None,
-    });
-    before.max_by_key(|other| other.start).is_some_and(|other| {
+    note_before(track, at).is_some_and(|other| {
         let times = note.length.0 as f64 / other.length.0 as f64;
         [1.5, 3.0, 6.0]
             .iter()
             .any(|dotted| (times / dotted - 1.0).abs() < 0.1)
     })
+}
+
+/// Whether `ornament` leans on the note for a part of its length.
+fn is_leaned(ornament: Ornament) -> bool {
+    matches!(
+        ornament,
+        Ornament::LeanAbove | Ornament::LeanBelow | Ornament::PortDeVoix
+    )
 }
 
 /// Whether `ornament` is one that parts notes without the tongue.
@@ -745,6 +829,7 @@ fn parts(ornament: Ornament, length: Micros, dotted: bool, speed: Speed) -> Opti
         Ornament::Mordent if speed.plucked => return shaded(MORDENT, length, speed),
         Ornament::LeanAbove => return hold(lean(Step::Above)?, length, LEANED_DB),
         Ornament::LeanBelow => return hold(lean(Step::Below)?, length, LEANED_DB),
+        Ornament::PortDeVoix => return port_de_voix(length, speed),
         _ => {}
     }
     let long = |times: i64, unit: i64| lasts >= unit.saturating_mul(times);
@@ -1228,6 +1313,96 @@ mod tests {
         assert_eq!(first(organ(), 900, Ornament::Cut), 45);
     }
 
+    /// Every note is as loud on a harpsichord, whose keys play no softer, and each but
+    /// the last held for its length on a weak beat too; its trills stay quick.
+    #[test]
+    fn plays_a_harpsichords_ornaments_evenly() {
+        let harpsichord = || Instrument::Harpsichord(Harpsichord::default());
+        for ornament in [
+            Ornament::Trill,
+            Ornament::ClosedTrill,
+            Ornament::ShortShake,
+            Ornament::LeanAbove,
+            Ornament::PortDeVoix,
+        ] {
+            let mut track = melody(harpsichord(), 900_000, &[(60, 1), (62, 1)]);
+            let Event::Note(note) = &mut track.events[1] else {
+                panic!("not a note")
+            };
+            note.weight = Some(0.3);
+            let played = play_ornaments(track, &[(1, ornament)]);
+            let mut notes: Vec<_> = played.events[1..].iter().collect();
+            notes.rotate_left(1);
+            let of = |event: &&Event| match event {
+                Event::Note(note) => (note.gain_db, note.weight),
+                _ => panic!("not a note"),
+            };
+            let (last, others) = notes.split_last().unwrap();
+            assert_eq!(of(last), (0.0, Some(0.3)));
+            assert!(others.iter().all(|note| of(note) == (0.0, Some(0.5))));
+        }
+        let quickest = |ornament| {
+            let track = melody(harpsichord(), 1_800_000, &[(60, 1), (62, 1)]);
+            let played = notes(&play_ornaments(track, &[(1, ornament)]));
+            played.iter().map(|n| n.2).min()
+        };
+        assert_eq!(quickest(Ornament::ClosedTrill), Some(70));
+        assert_eq!(quickest(Ornament::ShortShake), Some(52));
+    }
+
+    /// Leaned on from below for half the note, at most half a second, then a mordent, and
+    /// the note held twice as long as each of that.
+    #[test]
+    fn bites_after_leaning_from_below() {
+        let on = |first: i64, ms: i64| {
+            let track = Track::new(
+                Instrument::Harpsichord(Harpsichord::default()),
+                Style::Melody,
+                [(59, 0, first), (60, first, ms)]
+                    .map(|(key, start, length)| {
+                        let (start, length) = (Micros(start * 1000), Micros(length * 1000));
+                        Event::Note(TrackNote::new(Pitch::Key(key), start, length))
+                    })
+                    .into(),
+            );
+            let scale = std::array::from_fn(|class| [0, 2, 4, 5, 7, 9, 11].contains(&class));
+            let played = play_in(track, &[(1, Ornament::PortDeVoix)], Some(scale));
+            let mut played = notes(&played).split_off(1);
+            played.iter_mut().for_each(|note| note.1 -= first);
+            played
+        };
+        let bitten = [(59, 0, 500), (60, 500, 70), (59, 570, 70), (60, 640, 360)];
+        assert_eq!(on(500, 1000), bitten);
+        let long = [(59, 0, 500), (60, 500, 70), (59, 570, 70), (60, 640, 1160)];
+        assert_eq!(on(300, 1800), long);
+        assert_eq!(on(400, 600)[0], (59, 0, 300));
+        assert_eq!(on(500, 559), [(60, 0, 559)]);
+    }
+
+    /// The note before, though the scale has another there.
+    #[test]
+    fn leans_from_the_note_before() {
+        let a_minor = std::array::from_fn(|class| [0, 2, 4, 5, 7, 9, 11].contains(&class));
+        for (before, ornament, leaned) in [
+            (68, Ornament::PortDeVoix, 68),
+            (68, Ornament::LeanBelow, 68),
+            (70, Ornament::LeanAbove, 70),
+            (64, Ornament::PortDeVoix, 67),
+            (68, Ornament::LeanAbove, 71),
+        ] {
+            let track = melody(
+                Instrument::Harpsichord(Harpsichord::default()),
+                600_000,
+                &[(before, 1), (69, 2)],
+            );
+            let played = play_in(track, &[(1, ornament)], Some(a_minor));
+            let mut played = notes(&played).split_off(1);
+            played.sort_by_key(|note| note.1);
+            assert_eq!(played[0].0, leaned, "{ornament:?} after {before}");
+            assert!(played.iter().all(|note| [69, leaned].contains(&note.0)));
+        }
+    }
+
     /// Over the notes that sound with it, and with the leading note where that does.
     #[test]
     fn runs_with_the_notes_that_sound() {
@@ -1606,6 +1781,7 @@ mod tests {
                 Ornament::Cut,
                 Ornament::Strike,
                 Ornament::Roll,
+                Ornament::PortDeVoix,
             ] {
                 for at in 0..=track.events.len() {
                     let played = play_ornaments(track.clone(), &[(at, ornament)]);

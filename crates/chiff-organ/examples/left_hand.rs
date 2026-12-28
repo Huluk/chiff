@@ -1,6 +1,6 @@
 //! Renders melodies alone, and with a left hand made up under them in each
-//! figure, on the piano, the organ, both harps and the harpsichord, the piano
-//! and the harps with an improvised expression, for listening.
+//! figure, on the piano, the organ, both harps and the harpsichord, and on two
+//! guitars fingerstyle, all with an improvised expression, for listening.
 //!
 //! cargo run --release -p chiff-organ --example left_hand -- DIR
 //!
@@ -8,10 +8,10 @@
 //! melodies are in the public domain: Beethoven's Ode to Joy, Greensleeves
 //! and Brahms's lullaby, written here without any chord.
 
-use chiff::arrange::{Bars, Figure, Harmony, left_hand, track_chords, track_key};
+use chiff::arrange::{Bars, Figure, Harmony, fingerstyle, left_hand, track_chords, track_key};
 use chiff::{
-    Event, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ, Part, Piano, Pitch,
-    Session, Style, Timeline, Track, TrackNote, improvise,
+    Event, Guitar, GuitarKind, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Organ,
+    Part, Piano, Pitch, Session, Style, Timeline, Track, TrackNote, improvise,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -76,7 +76,7 @@ fn melodies() -> Vec<Melody> {
     ]
 }
 
-fn instruments() -> [(&'static str, Instrument); 5] {
+fn instruments() -> [(&'static str, Instrument); 7] {
     [
         ("piano", Instrument::Piano(Piano::default())),
         ("organ", Instrument::Organ(Organ::default())),
@@ -89,6 +89,11 @@ fn instruments() -> [(&'static str, Instrument); 5] {
             "harpsichord",
             Instrument::Harpsichord(Harpsichord::default()),
         ),
+        (
+            "nylon-guitar",
+            Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),
+        ),
+        ("steel-guitar", Instrument::Guitar(Guitar::default())),
     ]
 }
 
@@ -134,6 +139,13 @@ fn main() -> Res<()> {
         .into_iter()
         .flat_map(|version| instruments().map(|on| (on, version)))
         {
+            // A guitar has its own accompaniment in place of the figures.
+            let on_guitar = matches!(instrument, Instrument::Guitar(_));
+            let version = match figure {
+                Some(Figure::Broken) if on_guitar => "fingerstyle",
+                Some(_) if on_guitar => continue,
+                _ => version,
+            };
             let track = Track::new(instrument, Style::Melody, events.clone())
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
@@ -142,7 +154,11 @@ fn main() -> Res<()> {
                 Some(figure) => {
                     let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
                     let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);
-                    left_hand(track, &bars, figure, &harmony)?
+                    if on_guitar {
+                        fingerstyle(track, &bars, &harmony)?
+                    } else {
+                        left_hand(track, &bars, figure, &harmony)?
+                    }
                 }
                 None => track,
             };
