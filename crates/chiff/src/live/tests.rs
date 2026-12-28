@@ -106,6 +106,33 @@ fn a_key_sounds_at_once_at_the_nearest_emphasis_there_is() {
 }
 
 #[test]
+fn strings_are_tuned_as_in_a_track() {
+    let session = Session::new(RATE).unwrap().a4(415.0);
+    let pedalled = Piano::default().pedal(crate::PianoPedal::Down);
+    for instrument in [
+        Instrument::Guitar(Guitar::default()),
+        Instrument::Piano(pedalled),
+    ] {
+        let (live, _player) = Live::new(&session, &instrument).unwrap();
+        // E2, an open string of the guitar.
+        live.sounds.prepare(40);
+        let start = live.sounds.start(live.sounds.struck(40, 0.0).unwrap());
+        let start = start.unwrap();
+        let hz = 415.0 * 2f64.powf((40.0 - 69.0) / 12.0);
+        let note = |instrument| {
+            let note = Note::new(instrument, hz, crate::Micros(1_000_000)).key(40);
+            let mut renderer = session.renderer();
+            renderer.render(&Sound::Note(note)).unwrap().samples
+        };
+        assert_eq!(
+            differs(start, &note(session.strung(instrument.clone()))),
+            None
+        );
+        assert!(differs(start, &note(instrument)).is_some());
+    }
+}
+
+#[test]
 fn a_breath_a_pipe_and_a_tone_fade_out_at_once() {
     for instrument in [
         Instrument::PlainTone(PlainTone::default()),

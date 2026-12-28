@@ -38,7 +38,7 @@ let chord = Sound::Chord(
 | [Cello](instruments/cello.md) | yes | the bow stays on | the bow catches sooner | | |
 | [Voice](instruments/voice.md#runs) | yes | glides | | | |
 | [Organ](instruments/organ.md#runs) | yes, joined by its touch | | | struck together | |
-| [Guitar](instruments/guitar.md#strums) | | | | strummed | yes |
+| [Guitar](instruments/guitar.md) | yes, each note plucked | [hammer-ons and pull-offs](instruments/guitar.md#hammer-ons-and-pull-offs) | | strummed | yes, but in runs |
 | [Piano](instruments/piano.md) | | | | struck together | yes |
 | [Harp](instruments/harp.md) | | | | rolled | |
 | [Harpsichord](instruments/harpsichord.md) | | | | struck together | |
@@ -82,7 +82,8 @@ starts.
 
 It slurs the others, so quick notes of different pitches flow together. The voice is
 different: there `Auto` and `Slur` both glide to every new pitch, whatever the lengths.
-A rest, a repeated pitch or `Onset(Natural)` starts a new line.
+A rest, a repeated pitch or `Onset(Natural)` starts a new line. The guitar too: there
+`Auto` never slurs.
 
 A slur needs a note of another pitch right before it. Onto the same pitch, after a rest or
 on the first note it is [`Unsupported { .., Slur }`](errors.md#unsupported).

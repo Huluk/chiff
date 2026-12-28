@@ -65,7 +65,7 @@ sounds with ids and mixed block by block on demand.
   Open: runs. It stays separate from the chord's
   [accent](../articulation.md#accents) in dB, which is gain alone; a caller
   that wants a stressed beat combines the two.
-- **Guitar**: runs (hammer-ons, pull-offs, slides) and palm mutes; strums
+- **Guitar**: slides, palm mutes, and slurs in tracks (runs have them); strums
   voiced by the planner on the six strings as a hand would grip them; a
   thumb's strum measured, once recordings of one are at hand; a hand heard
   stopping the strings, as damping: a burst of noise at the recorded level
@@ -89,7 +89,7 @@ sounds with ids and mixed block by block on demand.
   with no chords tells nothing.
 - **Playing live**: [there](live.md) in Rust, from a [MIDI
   keyboard](../../crates/chiff-play/README.md) too. To do: C, Dart and JavaScript; slurs on the
-  flute and the clarinet; the cello. Ornaments:
+  flute, the clarinet and the guitar; the cello. Ornaments:
   those that begin with the note played, such as a short shake or a second voice,
   can be chosen as the key goes down. A chord rolled ahead of the beat would have
   to start on the key, and a closing shake needs the end of the phrase, which

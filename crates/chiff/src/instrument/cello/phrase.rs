@@ -238,7 +238,7 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
     let strokes: Vec<Written> = bows
         .iter()
         .map(|&(first, last)| Written {
-            start: seconds(notes[first].start),
+            start: seconds(notes[first].written),
             end: seconds(notes[last].end),
             first: semitones[first],
             last: semitones[last],
@@ -315,9 +315,11 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
         power += long * 10f64.powf(led.level / 10.0);
         time += long;
     }
-    let off = TOGETHER.0 - 10.0 * (power / time.max(1.0)).log10();
-    for led in &mut led {
-        led.level = (led.level + off).min(TOGETHER.1);
+    if power > 0.0 {
+        let off = TOGETHER.0 - 10.0 * (power / time).log10();
+        for led in &mut led {
+            led.level = (led.level + off).min(TOGETHER.1);
+        }
     }
     led
 }
@@ -330,17 +332,20 @@ mod tests {
 
     /// A run of notes, each a key, how long it sounds and rests, in seconds.
     fn run(notes: &[(i32, f64, f64)], seed: i64) -> Vec<Led> {
-        let mut at = 0.0;
+        let (mut at, mut ahead) = (0.0, 0.0);
         let samples = |s: f64| (s * f64::from(RATE)) as usize;
         let bowed: Vec<Bowed> = notes
             .iter()
             .map(|&(key, long, rest)| {
-                let start = samples(at);
+                let (written, start) = (samples(at), samples(at - ahead));
                 let end = samples(at + long);
                 at += long + rest;
+                ahead = f64::min(0.035, rest / 2.0);
                 Bowed {
                     hz: 440.0 * (f64::from(key - 69) / 12.0).exp2(),
+                    key: f64::from(key),
                     start,
+                    written,
                     end,
                     slurred: false,
                     attack: 1_000,
@@ -392,6 +397,8 @@ mod tests {
             led.iter().filter(|led| grows(led) < -6.0).count()
         };
         assert_eq!(fading(&keys.map(|key| (key, 0.35, 0.2))), 8);
+        // However soon the bow is back on the string.
+        assert_eq!(fading(&keys.map(|key| (key, 0.35, 0.04))), 8);
         assert_eq!(fading(&[(50, 0.35, 0.0); 8]), 8);
         assert!(fading(&keys.map(|key| (key, 0.35, 0.0))) <= 1);
         // One rest does not make a song staccato.
@@ -414,7 +421,9 @@ mod tests {
                 let end = start + length * RATE as usize / 1000;
                 notes.push(Bowed {
                     hz: hz(key),
+                    key: f64::from(key),
                     start,
+                    written: start,
                     end,
                     slurred: k == 4,
                     attack: 1_000,
@@ -440,5 +449,12 @@ mod tests {
     fn leaves_a_single_bow_alone() {
         assert!(run(&[(50, 1.0, 0.0)], 1).is_empty());
         assert!(run(&[], 1).is_empty());
+    }
+
+    #[test]
+    fn leads_bows_of_no_length() {
+        for led in run(&[(50, 0.0, 0.0), (52, 0.0, 0.0)], 1) {
+            assert!(led.level < TOGETHER.1, "{}", led.level);
+        }
     }
 }

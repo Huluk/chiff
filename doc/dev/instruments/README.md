@@ -11,7 +11,7 @@ kept is in [tried and set aside](../tried.md).
 | [Harp](harp.md) | [harp](../../../tuning/harp/README.md) |
 | [Piano](piano.md) | [piano](../../../tuning/piano/README.md), [upright](../../../tuning/upright/README.md) |
 | [Harpsichord](harpsichord.md) | [harpsichord](../../../tuning/harpsichord/README.md), [harpsichord-stops](../../../tuning/harpsichord-stops/README.md) |
-| [Guitar](guitar.md) | [guitar](../../../tuning/guitar/README.md) |
+| [Guitar](guitar.md) | [guitar](../../../tuning/guitar/README.md), [guitar-slurs](../../../tuning/guitar-slurs/README.md) |
 | [Flute](flute.md) | none |
 | [Clarinet](clarinet.md) | [clarinet](../../../tuning/clarinet/README.md) |
 | [Cello](cello.md) | [cello](../../../tuning/cello/README.md) |

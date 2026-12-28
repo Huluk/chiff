@@ -1,6 +1,7 @@
 //! The session: what every track planned under it shares.
 
 use crate::error::Error;
+use crate::instrument::{Instrument, Piano};
 use crate::plan::track::{Pitch, Track};
 use crate::plan::tuning::{Tuning, TuningTable, check_a4, key_hz};
 use crate::plan::{Plan, rules};
@@ -94,6 +95,18 @@ impl Session {
         check_a4(self.a4_hz)?;
         match &self.tuning {
             Tuning::Table(table) => table.check(),
+        }
+    }
+
+    /// `instrument` with its strings tuned as this session tunes.
+    pub(crate) fn strung(&self, instrument: Instrument) -> Instrument {
+        let Tuning::Table(table) = &self.tuning;
+        match instrument {
+            Instrument::Piano(piano) => Instrument::Piano(Piano {
+                strung: table.keys(self.a4_hz),
+                ..piano
+            }),
+            other => other.strung_to(table.a4(self.a4_hz)),
         }
     }
 

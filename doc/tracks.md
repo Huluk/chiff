@@ -40,6 +40,12 @@ tuning. Give one session to every track of a piece. The tunings:
   degree of 0 means the scale's size, and a key it leaves out is an
   [`InvalidKey`](errors.md#errors-of-a-track).
 
+The instrument is tuned with its notes. The open strings of a guitar and a cello follow
+A4, or the keyboard map where that sets the pitch, so that an open chord stays open at
+415 Hz. The strings of a piano that ring along with the pedal down follow the whole
+tuning, key by key. A sound rendered without a session has them in equal temperament at
+440 Hz.
+
 `Pitch::Key(60)` is a MIDI key, tuned by the session. `Pitch::Exact` is a key and
 cents off equal temperament, whatever the tuning.
 
@@ -79,7 +85,8 @@ instrument's:
 
 `Join::Slur` is `Unsupported` in every style for now: a melody slurs where
 `Join::Auto` chooses to. On instruments other than the flute, the clarinet and the cello
-only `Auto` is allowed, on the organ and the voice also `Onset(Onset::Natural)`.
+only `Auto` is allowed, on the organ, the voice and the guitar also
+`Onset(Onset::Natural)`.
 
 ### Harmony
 

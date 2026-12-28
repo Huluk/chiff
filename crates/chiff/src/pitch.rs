@@ -1,5 +1,10 @@
 //! Pitches as keys: MIDI notes on the A4 = 440 Hz scale.
 
+use core::array;
+use std::sync::Arc;
+
+use crate::math::note_of;
+
 /// The pitch of A4 in Hz.
 pub(crate) const A4_HZ: f64 = 440.0;
 
@@ -56,6 +61,42 @@ keys! {
     120: C9 Cs9 D9 Ds9 E9 F9 Fs9 G9;
 }
 
+/// How far each key of an instrument is tuned from equal temperament at A4 =
+/// 440 Hz, in thousandths of a cent; none for a key without a pitch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct KeyTuning(Arc<[Option<i32>; 128]>);
+
+impl KeyTuning {
+    /// The tuning that gives each key its `hz`; none for equal temperament
+    /// at A4 = 440 Hz.
+    pub(crate) fn of(hz: impl Fn(u8) -> Option<f64>) -> Option<KeyTuning> {
+        let off = |key: usize| {
+            let semitones = note_of(hz(key as u8)?) - key as f64;
+            Some((semitones * 100_000.0).round() as i32)
+        };
+        let keys = array::from_fn(off);
+        (keys != [Some(0); 128]).then(|| KeyTuning(Arc::new(keys)))
+    }
+
+    /// Where `key`, at most 127, lies in equal temperament at A4 = 440 Hz,
+    /// as a MIDI note, fractions included.
+    pub(crate) fn place(&self, key: u8) -> Option<f64> {
+        let off = self.0[usize::from(key)]?;
+        Some(f64::from(key) + f64::from(off) / 100_000.0)
+    }
+
+    /// A hash of the tuning (FNV-1a), the same on every platform.
+    pub(crate) fn mark(&self) -> u64 {
+        let bytes = self
+            .0
+            .iter()
+            .flat_map(|off| off.unwrap_or(i32::MIN).to_le_bytes());
+        bytes.fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        })
+    }
+}
+
 /// The pitch in Hz of the MIDI `note`, fractions included, at A4 =
 /// 440 Hz: the inverse of [`crate::math::note_of`].
 pub(crate) fn hz_of(note: f64) -> f64 {
@@ -65,7 +106,6 @@ pub(crate) fn hz_of(note: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::math::note_of;
 
     #[test]
     fn names_every_midi_note() {
@@ -76,5 +116,16 @@ mod tests {
         assert_eq!(Key::G9.midi(), 127);
         assert_eq!((Key::A4.hz(), Key::A3.hz_at(442.0)), (440.0, 221.0));
         assert!((hz_of(note_of(261.63)) - 261.63).abs() < 1e-12);
+    }
+
+    #[test]
+    fn tells_tunings_apart() {
+        let at = |a4: f64| KeyTuning::of(|key| Some(Key(key).hz_at(a4)));
+        assert_eq!(at(440.0), None);
+        let (low, high) = (at(432.0).unwrap(), at(442.0).unwrap());
+        assert!((low.place(60).unwrap() - 59.68233).abs() < 1e-9);
+        assert_ne!(low.mark(), high.mark());
+        let gap = KeyTuning::of(|key| (key != 60).then(|| Key(key).hz())).unwrap();
+        assert_eq!((gap.place(60), gap.place(61)), (None, Some(61.0)));
     }
 }

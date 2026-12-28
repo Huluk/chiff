@@ -101,9 +101,10 @@ blown. Its release comes after that, so there are more samples than the length.
 | Organ | 80 ms |
 | Voice | 100 ms, a sung line 80 ms; with `VoiceBlend::Lead` or `Among` 50 ms more |
 
-- Up to where it is let go, a note sounds the same however long it is held. Only a voice
-  slides a little less far onto the pitch of a short note
-  ([`approach_for`](instruments/voice.md#onset) sets it).
+- Up to where it is let go, a note sounds the same however long it is held, but on two
+  instruments: a voice slides a little less far onto the pitch of a short note
+  ([`approach_for`](instruments/voice.md#onset) sets it), and a cellist shapes the whole
+  bow by its length.
 - A chord is let go as a whole.
 - In a run, a note before a rest and the last note have their release. The others
   [join the next](articulation.md#steps-of-a-run).

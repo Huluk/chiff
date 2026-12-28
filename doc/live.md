@@ -79,7 +79,7 @@ taken to the nearest quarter.
   release. The harp leaves out the 14 ms of silence before its strings speak.
 - Each note is at note loudness. Take about 9 dB off if eight may sound at once: above
   0.89 the gain dips to hold the peak.
-- Each note starts anew. Flute and clarinet do not slur, and there are no ornaments.
+- Each note starts anew. The flute, the clarinet and the guitar do not slur, and there are no ornaments.
 - A note lasts [a minute](concepts.md#time-and-length) at most.
 - A key sounds the same each time it is struck.
 

@@ -4,7 +4,7 @@
 use core::f64::consts::PI;
 
 use crate::math::{self, note_of};
-use crate::pitch::hz_of;
+use crate::pitch::{Key, KeyTuning, hz_of};
 use crate::random::{Random, seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::body::{Burst, Soundboard};
@@ -112,7 +112,7 @@ const EASED: [f64; 5] = [0.55, 0.62, 0.75, 0.85, 0.93];
 /// sounds at its pitch, [`HALO`] dB below the struck string's partials there,
 /// closer by [`KIN`] dB where it shares one of its first partials, and rises
 /// over [`HALO_RISE`].
-const HALO_KEYS: core::ops::RangeInclusive<u32> = 28..=100;
+const HALO_KEYS: core::ops::RangeInclusive<u8> = 28..=100;
 const HALO: &[(f64, f64)] = &[
     (27.0, 25.0),
     (40.0, 31.0),
@@ -174,6 +174,7 @@ impl<'a> Struck<'a> {
         hz: f64,
         emphasis: f64,
         pedal: bool,
+        strung: Option<&KeyTuning>,
         seed: u64,
         sample_rate: u32,
     ) -> Struck<'a> {
@@ -186,7 +187,7 @@ impl<'a> Struck<'a> {
             damping: damping_at(hz, rate),
         }];
         if pedal {
-            strings.extend(halo(kind, hz, emphasis, &board, rate));
+            strings.extend(halo(kind, hz, emphasis, strung, &board, rate));
         }
         Struck {
             kind,
@@ -539,8 +540,17 @@ pub(super) fn region_of(key: f64) -> f64 {
 const HALOS: i64 = 10;
 
 /// The other strings ringing along with the note at `hz`, all undamped by the
-/// pedal: by region of the keyboard, as their dampers will fall.
-fn halo(kind: &Kind, hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> Vec<Strings> {
+/// pedal: by region of the keyboard, as their dampers will fall. They are tuned
+/// as `strung`; one tuned off the keys of a piano, or not at all, is silent.
+fn halo(
+    kind: &Kind,
+    hz: f64,
+    emphasis: f64,
+    strung: Option<&KeyTuning>,
+    board: &Soundboard,
+    rate: u32,
+) -> Vec<Strings> {
+    let compass = f64::from(Key::A0.midi())..=f64::from(Key::C8.midi());
     let key = note_of(hz);
     let below = HALO
         .partition_point(|&(k, _)| k <= key)
@@ -553,7 +563,10 @@ fn halo(kind: &Kind, hz: f64, emphasis: f64, board: &Soundboard, rate: u32) -> V
         let cents = 6.0 * random.next_double() - 3.0;
         let phase = 2.0 * PI * random.next_double();
         let size = 6.0 * random.next_double() - 3.0;
-        let other = f64::from(other);
+        let place = strung.map_or(Some(f64::from(other)), |strung| strung.place(other));
+        let Some(other) = place.filter(|place| compass.contains(place)) else {
+            continue;
+        };
         let at_hz = hz_of(other + cents / 100.0);
         let apart = other - key;
         if apart.abs() < 0.5 || at_hz >= HIGHEST_PARTIAL * f64::from(rate) {

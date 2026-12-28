@@ -154,6 +154,8 @@ impl Sounds {
                 what: Capability::Live,
             });
         }
+        // Its open strings, and those that ring along, tuned as in a track.
+        let instrument = &session.strung(instrument.clone());
         let renderer = session.renderer();
         let mut hz = Vec::with_capacity(KEYS);
         for key in 0..KEYS as u8 {

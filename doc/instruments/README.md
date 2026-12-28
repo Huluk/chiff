@@ -11,7 +11,7 @@ models are built and what was tried in
 | [Harp](harp.md) | notes, rolled chords | rendered |
 | [Piano](piano.md) | notes, chords | rendered |
 | [Harpsichord](harpsichord.md) | notes, chords | rendered |
-| [Guitar](guitar.md) | notes, strummed chords | rendered |
+| [Guitar](guitar.md) | notes, strummed chords, runs | rendered |
 | [Flute](flute.md) | notes, runs | rendered |
 | [Clarinet](clarinet.md) | notes, runs | rendered |
 | [Cello](cello.md) | notes, runs | rendered, new |

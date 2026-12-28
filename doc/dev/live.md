@@ -46,7 +46,7 @@ block 0.3 ms of the 5.3 there are.
 
 - C, Dart and JavaScript.
 - The cello and the voice: their starts hang on the length.
-- Slurs, for flute and clarinet; a harp's or an organ's ornaments
+- Slurs, for the flute, the clarinet and the guitar; a harp's or an organ's ornaments
   ([roadmap](roadmap.md)).
 - The pitch wheel, a half pedal, sostenuto and soft pedal.
 - A seed for each stroke: every start would have to be rendered several times.

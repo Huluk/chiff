@@ -170,7 +170,13 @@ see its entry.
     strummed with a metal pick: Acoustic Guitar and Acoustic Guitar 2 by
     NoiseCollector, Freesound, CC BY 3.0,
     <https://freesound.org/people/NoiseCollector/packs/647/>,
-    <https://freesound.org/people/NoiseCollector/packs/3715/>.
+    <https://freesound.org/people/NoiseCollector/packs/3715/>;
+  - its hammer-ons to those of four steel-string guitars in AG-PT-set,
+    Domenico Stefani, Luca Turchet (2023), CC BY 4.0,
+    <https://zenodo.org/records/10159492>; its pull-offs, and how a slur
+    changes with its interval, to the electric guitar of EG-IPT, Marco
+    Fiorini, Nicolas Brochec, Joakim Borg, Riccardo Pasini (2025),
+    CC BY 4.0, <https://zenodo.org/records/15205644>.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
 - Claves (`crates/chiff/src/instrument/claves/`): the partials and the

@@ -240,6 +240,7 @@ pub struct PlainTone {}
 pub struct Piano {
     pub kind: PianoKind,
     pub pedal: PianoPedal,
+    // and private fields
 }
 impl Piano {
     pub fn kind(self, kind: PianoKind) -> Piano;
@@ -285,6 +286,7 @@ impl Clarinet {
 
 pub struct Cello {
     pub vibrato: f64,
+    // and private fields
 }
 impl Cello {
     pub fn vibrato(self, share: f64) -> Cello;
@@ -343,6 +345,7 @@ impl FluteKind {
 pub struct Guitar {
     pub kind: GuitarKind,
     pub attack: Option<GuitarAttack>,
+    // and private fields
 }
 impl Guitar {
     pub fn kind(self, kind: GuitarKind) -> Guitar;

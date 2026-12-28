@@ -45,6 +45,21 @@ fn plays_at_note_loudness() {
     }
 }
 
+/// An open string is played open whatever A4 it is tuned to.
+#[test]
+fn keeps_its_strings_at_any_a4() {
+    for a4 in [392.0, 415.0, 440.0, 466.0] {
+        let Instrument::Cello(cello) = cello(1.0).strung_to(a4) else {
+            panic!("a cello")
+        };
+        for open in [36, 43, 50, 57] {
+            let key = super::key_on(&cello, hz(open) * a4 / 440.0);
+            let string = super::strings::string_of(key);
+            assert_eq!(string.lowest, f64::from(open), "{a4}");
+        }
+    }
+}
+
 #[test]
 fn plays_the_pitch_asked_for() {
     for key in [36, 48, 57, 72] {
@@ -125,6 +140,39 @@ fn turns_without_a_hole() {
             let falls = 20.0 * (least.fold(f64::MAX, f64::min) / held).log10();
             assert!(falls > -14.0, "{key}, {seed}: {falls}");
         }
+    }
+}
+
+/// A bow is eased before the next one, on another string as on its own.
+#[test]
+fn eases_a_bow_before_it_leaves_for_another_string() {
+    let falls = |to: i32, seed| {
+        let steps = [50, to].map(|key| Step::note(hz(key), Micros::from_millis(500)));
+        let run = Run::new(cello(0.0), steps.into()).seed(seed);
+        let samples = render(Sound::Run(run), RATE).samples;
+        let power = |x: &[f32]| x.iter().map(|x| x * x).sum::<f32>() / x.len() as f32;
+        10.0 * (power(&samples[16_800..20_160]) / power(&samples[22_560..24_000])).log10()
+    };
+    for seed in 0..6 {
+        let (turns, crosses) = (falls(52, seed), falls(57, seed));
+        assert!(
+            (turns - crosses).abs() < 0.3,
+            "{seed}: {turns} and {crosses}"
+        );
+    }
+}
+
+/// A run of one note is that note, also one too short for its attack.
+#[test]
+fn plays_a_run_of_one_note_as_the_note() {
+    for ms in [30, 90, 200, 1_000] {
+        let (hz, length) = (hz(43), Micros::from_millis(ms));
+        let note = Sound::Note(Note::new(cello(1.0), hz, length).seed(3));
+        let run = Run::new(cello(1.0), vec![Step::note(hz, length)]).seed(3);
+        assert!(
+            render(note, RATE) == render(Sound::Run(run), RATE),
+            "{ms} ms"
+        );
     }
 }
 

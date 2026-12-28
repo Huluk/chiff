@@ -4,6 +4,7 @@
 
 mod body;
 mod kinds;
+mod run;
 mod strings;
 mod strum;
 #[cfg(feature = "tuning")]
@@ -14,7 +15,7 @@ use crate::math::note_of;
 use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, pitch_order};
+use crate::sound::{Chord, Direction, Step, pitch_order};
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
@@ -66,10 +67,12 @@ pub(crate) struct Alone<'a> {
 impl Alone<'_> {
     fn played(&self, rate: u32) -> Played {
         let kind = kind(self.guitar.kind);
-        let string = strings_of(&[note_of(self.hz)], &kind.strings)[0];
+        let key = key_on(self.guitar, self.hz);
+        let string = strings_of(&[key], &kind.strings)[0];
         let stroke = Stroke {
             string,
             hz: self.hz,
+            key,
             start: Micros(0),
             attack: self.guitar.attack.unwrap_or(GuitarAttack::Finger),
             strummed: false,
@@ -116,10 +119,16 @@ impl Alone<'_> {
     }
 }
 
+/// Which note `hz` is on the strings of `guitar`, as a MIDI note, fractions
+/// included: 45 on the open A string, whatever A4 that is tuned to.
+fn key_on(guitar: &Guitar, hz: f64) -> f64 {
+    note_of(hz) - guitar.strung
+}
+
 /// The strings of `chord`, each starting at its offset in `starts`.
 fn strummed(guitar: &Guitar, chord: &Chord, starts: &[Micros], rate: u32) -> Played {
     let kind = kind(guitar.kind);
-    let keys: Vec<f64> = chord.hz.iter().map(|&hz| note_of(hz)).collect();
+    let keys: Vec<f64> = chord.hz.iter().map(|&hz| key_on(guitar, hz)).collect();
     let on = strings_of(&keys, &kind.strings);
     let strokes: Vec<Stroke> = pitch_order(&chord.hz)
         .into_iter()
@@ -132,6 +141,7 @@ fn strummed(guitar: &Guitar, chord: &Chord, starts: &[Micros], rate: u32) -> Pla
             Stroke {
                 string: on[i],
                 hz: chord.hz[i],
+                key: keys[i],
                 start: starts[i],
                 attack: strum_attack(guitar, kind),
                 strummed: true,
@@ -206,6 +216,23 @@ pub(crate) fn natural_offsets(
 ) -> Vec<Micros> {
     let attack = strum_attack(guitar, kind(guitar.kind));
     offsets(attack, hz, direction, emphasis, seed)
+}
+
+/// Appends the run of `steps`, checked, to `out` at `rate`; returns how
+/// many samples it appended.
+pub(crate) fn render_run(
+    guitar: &Guitar,
+    steps: &[Step],
+    seed: u64,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let start = out.len();
+    let (mut sound, last) = run::sound(guitar, steps, seed, RELEASE, rate);
+    finish_tone(&mut sound, rate, RELEASE_FADE, PEAK, out);
+    with_dying_loudness(&mut out[start..], last, rate, &mut scratch.values);
+    out.len() - start
 }
 
 fn strum_attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {

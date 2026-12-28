@@ -23,6 +23,8 @@ cargo run -p chiff-tune -- data scan <folder>             # rows for a manifest
 
 Downloads use `curl` over https only; from an archive (zip) only the
 files the manifest lists are written, by their listed paths, each once.
+From an archive too large to fetch whole a manifest names the bytes of each
+file (`#entry=` in its url).
 Every file is checked against its sha256 before a stage reads it. Nothing
 downloaded is run.
 
@@ -87,7 +89,7 @@ sounds between the partials.
 One small binary per instrument under `tuning/<instrument>/`
 (`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/harp/`,
 `tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
-`tuning/guitar/`) implements `recipe::Recipe` and calls `recipe::main`.
+`tuning/guitar/`, `tuning/guitar-slurs/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
 ```sh
@@ -123,6 +125,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | guitar, `kinds.rs` | yes, by the median exactly | its recipe fits them again and adjusts them as its inputs say; the archtop's stiffness on two strings and the classical body below 300 Hz differ, see [its recipe](../../tuning/guitar/README.md) |
 | guitar's emphasis | within 4 dB, 6 dB at the top of the soft layer | chosen by hand between the median and the farthest notes |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
+| guitar's slurs | yes (2026-12-28) | |
 | harps' strings | yes, but for the last digits | how long a string slips off the finger and how loud the board is are chosen by hand, see [its recipe](../../tuning/harp/README.md) |
 | harps' release | yes, 28.8 ms for 28 | |
 | cello's strings and wood | yes | how the bow and the hand move is chosen by hand; the recipe compares it with a cellist, see [its recipe](../../tuning/cello/README.md) |

@@ -2,8 +2,8 @@ use super::check::unsupported;
 use super::*;
 use crate::error::DataSet;
 use crate::instrument::{
-    Capability, Clarinet, Claves, Flute, Guitar, Harp, Harpsichord, Instrument, InstrumentKind,
-    Metronome, OrganTouch, Piano, PlainTone, Singer, Voice,
+    Capability, Cello, Clarinet, Claves, Flute, Guitar, Harp, Harpsichord, Instrument,
+    InstrumentKind, Metronome, OrganTouch, Piano, PlainTone, Singer, Voice,
 };
 use crate::sound::{Accent, Chord, Direction, Hit, Join, MAX_BOOST_DB, Onset, Run, Spread, Step};
 
@@ -477,7 +477,7 @@ fn compares_and_shows_without_its_buffers() {
 
 /// Up to where it is let go a note is the same however long it is held,
 /// its level too; what follows is its release. A voice sizes its approach
-/// to the time held.
+/// to the time held, and a cello its bow.
 #[test]
 fn lets_a_note_go_after_its_length() {
     let mut renderer = Renderer::new(48_000).unwrap();
@@ -499,7 +499,8 @@ fn lets_a_note_go_after_its_length() {
                 .zip(&long.samples)
                 .map(|(a, b)| (a - b).abs())
                 .fold(0.0, f32::max);
-            assert!(off < 2e-3, "{kind:?} {millis}: {off}");
+            let bowed = kind == InstrumentKind::Cello;
+            assert!(bowed || off < 2e-3, "{kind:?} {millis}: {off}");
             let release = renderer.render(&Sound::Release(note(millis))).unwrap();
             assert_eq!(release.held, 0);
             assert!(
@@ -534,7 +535,9 @@ fn lets_chords_and_runs_go() {
             };
             let (plain, rested) = (run(0), run(300_000));
             assert_eq!((plain.held, rested.held), (24_000, 24_000), "{kind:?}");
-            assert_eq!(rested.samples.len(), 48 * 800, "{kind:?}");
+            // The guitar's release outlasts the rest.
+            let lasts = plain.samples.len().max(48 * 800);
+            assert_eq!(rested.samples.len(), lasts, "{kind:?}");
             assert!(rested.samples[..plain.samples.len()] == plain.samples);
             assert!(
                 rested.samples[plain.samples.len()..]
@@ -555,6 +558,7 @@ fn instruments() -> Vec<Instrument> {
         Instrument::Guitar(Guitar::default()),
         Instrument::Flute(Flute::default()),
         Instrument::Clarinet(Clarinet::default()),
+        Instrument::Cello(Cello::default()),
         Instrument::Voice(Voice::new(Singer::female())),
     ]
 }

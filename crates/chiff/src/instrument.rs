@@ -1,6 +1,7 @@
 use core::ops::RangeInclusive;
 
-use crate::pitch::Key;
+use crate::math::note_of;
+use crate::pitch::{A4_KEY, Key, KeyTuning};
 use crate::time::Micros;
 
 pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
@@ -127,6 +128,9 @@ pub struct PlainTone {}
 pub struct Piano {
     pub kind: PianoKind,
     pub pedal: PianoPedal,
+    /// How its strings are tuned, given by the planner; none: in equal
+    /// temperament at A4 = 440 Hz.
+    pub(crate) strung: Option<KeyTuning>,
 }
 
 impl Piano {
@@ -227,11 +231,17 @@ pub struct Cello {
     /// How deep it vibrates, as a share of a cellist's usual vibrato, from 0
     /// (straight) to 1 (the default); see [`Cello::vibrato`].
     pub vibrato: f64,
+    /// How far its open strings are tuned above those at A4 = 440 Hz, in
+    /// semitones, given by the planner.
+    pub(crate) strung: f64,
 }
 
 impl Default for Cello {
     fn default() -> Cello {
-        Cello { vibrato: 1.0 }
+        Cello {
+            vibrato: 1.0,
+            strung: 0.0,
+        }
     }
 }
 
@@ -242,7 +252,10 @@ impl Cello {
     /// outside 0..=1, or NaN, is refused when rendering
     /// ([`Error::InvalidVibrato`](crate::Error::InvalidVibrato)).
     pub fn vibrato(self, share: f64) -> Cello {
-        Cello { vibrato: share }
+        Cello {
+            vibrato: share,
+            ..self
+        }
     }
 }
 
@@ -416,6 +429,9 @@ pub struct Guitar {
     /// How the strings are struck; by default none: a note alone with a
     /// finger, a strum with a pick on steel, a finger on nylon.
     pub attack: Option<GuitarAttack>,
+    /// How far its open strings are tuned above those at A4 = 440 Hz, in
+    /// semitones, given by the planner.
+    pub(crate) strung: f64,
 }
 
 impl Guitar {
@@ -497,6 +513,17 @@ impl InstrumentKind {
 }
 
 impl Instrument {
+    /// This instrument, the open strings of a guitar or a cello tuned to A4
+    /// at `a4_hz`.
+    pub(crate) fn strung_to(self, a4_hz: f64) -> Instrument {
+        let strung = note_of(a4_hz) - f64::from(A4_KEY);
+        match self {
+            Instrument::Guitar(guitar) => Instrument::Guitar(Guitar { strung, ..guitar }),
+            Instrument::Cello(cello) => Instrument::Cello(Cello { strung, ..cello }),
+            other => other,
+        }
+    }
+
     /// This instrument without its options.
     pub fn kind(&self) -> InstrumentKind {
         match self {
@@ -539,49 +566,55 @@ impl Instrument {
                     | Capability::Strums
                     | Capability::Melody
                     | Capability::Harmony
-            ) | (
-                InstrumentKind::Flute | InstrumentKind::Clarinet,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Cello,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-            ) | (
-                InstrumentKind::Voice,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Slur
-                    | Capability::Phone
-                    | Capability::Melody
-            ) | (
-                InstrumentKind::Organ,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Chord
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Claves | InstrumentKind::Metronome,
-                Capability::Hit
-            ) | (
-                InstrumentKind::PlainTone
-                    | InstrumentKind::Piano
-                    | InstrumentKind::Harp
-                    | InstrumentKind::Harpsichord
-                    | InstrumentKind::Guitar
-                    | InstrumentKind::Flute
-                    | InstrumentKind::Clarinet
-                    | InstrumentKind::Organ,
-                Capability::Live
-            )
+            ) | (InstrumentKind::Guitar, Capability::Run | Capability::Slur)
+                | (
+                    InstrumentKind::Flute | InstrumentKind::Clarinet,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Cello,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Voice,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Slur
+                        | Capability::Phone
+                        | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Organ,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Chord
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Claves | InstrumentKind::Metronome,
+                    Capability::Hit
+                )
+                | (
+                    InstrumentKind::PlainTone
+                        | InstrumentKind::Piano
+                        | InstrumentKind::Harp
+                        | InstrumentKind::Harpsichord
+                        | InstrumentKind::Guitar
+                        | InstrumentKind::Flute
+                        | InstrumentKind::Clarinet
+                        | InstrumentKind::Organ,
+                    Capability::Live
+                )
         )
     }
 }
@@ -592,7 +625,7 @@ impl Instrument {
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
         InstrumentKind::Claves | InstrumentKind::Metronome => 1,
-        InstrumentKind::Cello => 3,
+        InstrumentKind::Cello => 4,
         InstrumentKind::PlainTone => 3,
         InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => 6,
         InstrumentKind::Piano | InstrumentKind::Harpsichord => 7,
@@ -667,7 +700,7 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::Cello => 3,
+                InstrumentKind::Cello => 4,
                 InstrumentKind::PlainTone => 3,
                 InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => 6,
                 InstrumentKind::Piano | InstrumentKind::Harpsichord => 7,
@@ -684,9 +717,9 @@ mod tests {
                     Capability::Emphasis => piano || guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
-                    Capability::Run => wind || organ || voice || cello,
+                    Capability::Run => wind || organ || voice || cello || guitar,
                     Capability::Tongued => wind || cello,
-                    Capability::Slur => wind || voice || cello,
+                    Capability::Slur => wind || voice || cello || guitar,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
                     Capability::Release => !percussion,

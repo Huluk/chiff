@@ -17,6 +17,7 @@ members = [
     "tuning/cello",
     "tuning/clarinet",
     "tuning/guitar",
+    "tuning/guitar-slurs",
     "tuning/harp",
     "tuning/harpsichord",
     "tuning/harpsichord-ornaments",

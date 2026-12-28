@@ -71,7 +71,7 @@ pub fn note(
         gentle: &tables.gentle,
         ..*kinds::kind(kind)
     };
-    let struck = Struck::new(&kind, hz, emphasis, false, 0, rate);
+    let struck = Struck::new(&kind, hz, emphasis, false, None, 0, rate);
     let mut out = Vec::new();
     render(
         &struck,

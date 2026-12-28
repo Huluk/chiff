@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::instrument::{GuitarKind, Instrument, PianoPedal, claves, metronome};
+use crate::instrument::{GuitarKind, Instrument, PianoPedal, cello, claves, metronome};
 use crate::math;
 use crate::math::note_of;
 use crate::plan::mix::level_at;
@@ -27,9 +27,10 @@ const CLASSICAL: Decay = [13.0, 12.0, 13.0, 32.0, 73.0];
 const HIT: f64 = 400.0;
 
 /// How long a held note takes to speak, in seconds, its power rising
-/// evenly: the flute, the clarinet, the organ; the voice.
+/// evenly: the flute, the clarinet, the organ; the voice; the cello.
 const RISE: f64 = 0.2;
 const VOICE_RISE: f64 = 0.1;
+const BOW_RISE: f64 = 0.15;
 
 /// A sound by itself: its loudness over its loudest 400 ms and what it does
 /// before and after.
@@ -43,6 +44,9 @@ enum Shape {
     Falls(f64),
     /// Is held once it has risen, for so many seconds.
     Held(f64),
+    /// Is bowed for so many seconds, then rings out, falling by a factor of e
+    /// in so many.
+    Bowed(f64, f64),
 }
 
 impl Course {
@@ -52,6 +56,18 @@ impl Course {
             shape: shape_of(sound.instrument(), hz),
         };
         match sound {
+            Sound::Note(
+                played @ crate::Note {
+                    instrument: Instrument::Cello(cello),
+                    ..
+                },
+            ) => {
+                let bowed = (played.length.0 - cello::RELEASE.0).max(0);
+                Course {
+                    loudness: NOTE_LOUDNESS,
+                    shape: Shape::Bowed(bowed as f64 / 1e6, cello::rings_at(cello, played.hz)),
+                }
+            }
             Sound::Note(played) | Sound::Release(played) => note(played.hz),
             Sound::Chord(chord) => {
                 let sum: f64 = chord.hz.iter().map(|&hz| hz.ln()).sum();
@@ -81,18 +97,25 @@ impl Course {
     /// seconds.
     fn energy(&self, from: f64, to: f64) -> f64 {
         let mean = mean_square_of(self.loudness);
+        let risen = |t: f64, rise: f64| {
+            if t < rise {
+                t * t / (2.0 * rise)
+            } else {
+                t - rise / 2.0
+            }
+        };
         match self.shape {
             Shape::Falls(decay) => {
                 let left = |t: f64| (-decay * core::f64::consts::LN_10 / 10.0 * t).exp();
                 mean * 0.4 * (left(from) - left(to)) / (1.0 - left(0.4))
             }
-            Shape::Held(rise) => {
+            Shape::Held(rise) => mean * (risen(to, rise) - risen(from, rise)),
+            Shape::Bowed(bowed, rings) => {
+                let strong = math::min(bowed / BOW_RISE, 1.0);
                 let since = |t: f64| {
-                    if t < rise {
-                        t * t / (2.0 * rise)
-                    } else {
-                        t - rise / 2.0
-                    }
+                    let past = math::max(t - bowed, 0.0);
+                    let rung = rings / 2.0 * (1.0 - (-2.0 * past / rings).exp());
+                    risen(math::min(t, bowed), BOW_RISE) + strong * rung
                 };
                 mean * (since(to) - since(from))
             }
@@ -321,6 +344,23 @@ mod tests {
                 let got = estimated(&session, &track);
                 assert!((got - measured(&session, &track)).abs() < 1.0);
             }
+        }
+    }
+
+    /// Over keys, as no two bows are alike; also of notes too short to fill the
+    /// loudest 400 ms.
+    #[test]
+    fn comes_near_the_notes_of_the_cello() {
+        let session = Session::new(24_000).unwrap();
+        for length in [60, 100, 200, 500, 1500] {
+            let off = (38..=74).step_by(2).map(|key| {
+                let note = TrackNote::new(Pitch::Key(key), Micros(0), Micros::from_millis(length));
+                let cello = Instrument::Cello(crate::Cello::default());
+                let track = Track::new(cello, Style::Single, vec![Event::Note(note)]);
+                estimated(&session, &track) - measured(&session, &track)
+            });
+            let mean = off.sum::<f64>() / 19.0;
+            assert!(mean.abs() < 2.0, "{length} ms: {mean}");
         }
     }
 

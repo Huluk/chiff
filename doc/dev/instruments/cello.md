@@ -11,7 +11,7 @@ A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase
 
 - **String**: one period of its swing, read over and over at the pitch of the
   moment, by the string the note lies on: C, G, D or A, each up to just below the
-  next open one. It starts and rings on duller than it goes on.
+  next open one. In a track the planner tunes them to A4 as the session's table tunes it. It starts and rings on duller than it goes on.
 - **Phrasing** (`phrase.rs`): a run of more than one bow is led by its notes, after
   published rules; the seed moves a bow's level by 0.6 dB at most. Leaps, long notes
   and rests, weighed as in the Local Boundary Detection Model, part it into phrases

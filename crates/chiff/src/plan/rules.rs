@@ -107,7 +107,7 @@ pub(crate) fn as_timed(own: Micros, tempo_factor: f64) -> Micros {
 }
 
 pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
-    let instrument = &track.instrument;
+    let instrument = &session.strung(track.instrument.clone());
     let needs = match track.style {
         Style::Single => Capability::Note,
         Style::Melody => Capability::Melody,

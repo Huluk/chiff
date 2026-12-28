@@ -41,9 +41,9 @@ impl Renderer {
             Instrument::Cello(ref cello) => {
                 check_vibrato(cello.vibrato)?;
                 cello::render_note(
+                    cello,
                     note.hz,
                     note.length,
-                    cello.vibrato,
                     share,
                     true,
                     note.seed as i64,
@@ -344,6 +344,17 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Guitar(ref guitar) => {
+                    self.check_run(run)?;
+                    Ok(guitar::render_run(
+                        guitar,
+                        &run.steps,
+                        run.seed,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Flute(ref flute) => {
                     check_vibrato(flute.vibrato)?;
                     self.check_run(run)?;
@@ -373,13 +384,12 @@ impl Renderer {
                     let rate = self.sample_rate;
                     if let Some(passage) = &run.passage {
                         // Checked note by note by the planner.
-                        let vibrato = cello.vibrato;
-                        return Ok(cello::passage::render(run, passage, vibrato, rate, out));
+                        return Ok(cello::passage::render(cello, run, passage, rate, out));
                     }
                     self.check_run(run)?;
                     Ok(cello::render_run(
+                        cello,
                         &run.steps,
-                        cello.vibrato,
                         run.seed as i64,
                         self.sample_rate,
                         out,
@@ -528,9 +538,9 @@ impl Renderer {
                 check_vibrato(cello.vibrato)?;
                 self.check_note(note, MAX_RENDER)?;
                 Ok(cello::render_note(
+                    cello,
                     note.hz,
                     note.length,
-                    cello.vibrato,
                     share,
                     start_only,
                     note.seed as i64,

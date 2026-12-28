@@ -10,7 +10,7 @@ let cello = Instrument::Cello(Cello::default().vibrato(0.7));
   [tracks](../tracks.md#melody) of a melody (`Style::Melody`) or of single notes. No
   chords and no harmony.
 - **Length**: a note is bowed for its length, then the string and the wood ring on for
-  600 ms.
+  600 ms, also over a shorter rest at the end of a run.
 
 | Option | Values | Default |
 |---|---|---|

@@ -6,7 +6,10 @@
 //!
 //! - `path`: inside the corpus, `/`-separated, no `..`;
 //! - `sha256`: of the file, lowercase hex; `bytes`: its size;
-//! - `url`: `https://` where the file is fetched alone, else `-`;
+//! - `url`: `https://` where the file is fetched alone, else `-`; ending
+//!   in `#entry=FIRST-LAST`, those bytes of a zip, which hold the file from
+//!   its local header on, for an archive too large to fetch whole or one
+//!   inside another;
 //! - `singer`: who sings in it, or `-`; a person where the head says
 //!   `speakers yes`;
 //! - `split`: `train`, `validation`, `test` or `-` (none); where the
@@ -302,6 +305,7 @@ fn parse_row(line: &str) -> Result<Row> {
     let url = dash(url);
     if let Some(u) = &url {
         check_url(u)?;
+        entry_of(u)?;
     }
     Ok(Row {
         path: path.to_string(),
@@ -356,6 +360,21 @@ fn check_hex(text: &str, len: usize, what: &str) -> Result<()> {
         return fail(format!("{what} {text:?} is not {len} lowercase hex digits"));
     }
     Ok(())
+}
+
+/// The url of the zip and the bytes of it, the first and the last, that
+/// `url` names, where it is a file inside one.
+pub(crate) fn entry_of(url: &str) -> Result<Option<(&str, u64, u64)>> {
+    let Some((zip, range)) = url.split_once("#entry=") else {
+        return Ok(None);
+    };
+    let ends = range
+        .split_once('-')
+        .and_then(|(first, last)| Some((first.parse().ok()?, last.parse().ok()?)));
+    match ends {
+        Some((first, last)) if first < last => Ok(Some((zip, first, last))),
+        _ => fail(format!("url {url:?}: entry {range:?} is not FIRST-LAST")),
+    }
 }
 
 fn check_url(url: &str) -> Result<()> {
@@ -445,6 +464,18 @@ pub(crate) mod tests {
             format!("{archive}#archive_md5\t0123\n"),
         ] {
             assert!(Manifest::parse(&format!("{bad}{toy}")).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn reads_the_place_of_an_entry() {
+        let zip = "https://example.org/toy.zip";
+        assert_eq!(entry_of(zip).unwrap(), None);
+        let entry = format!("{zip}#entry=10-250");
+        assert_eq!(entry_of(&entry).unwrap(), Some((zip, 10, 250)));
+        for bad in ["", "10", "10-", "250-10", "a-b"] {
+            let row = format!("x.wav\t{ZEROS}\t0\t{zip}#entry={bad}\t-\t-\t");
+            assert!(parse_row(&row).is_err(), "{bad:?}");
         }
     }
 

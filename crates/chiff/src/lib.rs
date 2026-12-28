@@ -98,9 +98,9 @@ pub mod tuning {
         pub use crate::instrument::cello::tuning::{chosen, modes, strings};
     }
 
-    /// The guitars' strings and bodies, and their emphasis.
+    /// The guitars' strings and bodies, their emphasis and their slurs.
     pub mod guitar {
-        pub use crate::instrument::guitar::tuning::{constants, emphasis};
+        pub use crate::instrument::guitar::tuning::{constants, emphasis, slurs};
     }
 
     /// The strings of the harps, and their release.

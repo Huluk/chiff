@@ -5,11 +5,13 @@
 //! every one is in place do they move into `raw/<corpus>/`. From an
 //! archive only the files the manifest lists are written, by their listed
 //! paths, so no entry can land outside the corpus's folder; nothing
-//! downloaded is run.
+//! downloaded is run. A file inside a remote zip (`#entry=` in its url) is
+//! fetched as those bytes alone.
 
 use crate::cache::{self, Cache, State, Status};
-use crate::manifest::{Archive, Manifest, Row};
+use crate::manifest::{Archive, Manifest, Row, entry_of};
 use crate::{Result, fail, io_at};
+use flate2::read::DeflateDecoder;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
@@ -54,8 +56,27 @@ pub fn fetch(cache: &Cache, manifest: &Manifest) -> Result<Status> {
     let files = incoming.join("files");
     fs::create_dir_all(&files).map_err(io_at(&files))?;
     for row in &needed {
-        if let Some(url) = &row.url {
-            download(url, &files.join(&row.path))?;
+        let Some(url) = &row.url else { continue };
+        let to = files.join(&row.path);
+        match entry_of(url)? {
+            Some((zip, first, last)) => {
+                let part = incoming.join("entry.zip");
+                run(
+                    curl(zip, &part).args(["--range", &format!("{first}-{last}")]),
+                    zip,
+                )?;
+                let bytes = fs::read(&part).map_err(io_at(&part))?;
+                if bytes.len() as u64 > last - first + 1 {
+                    return fail(format!("{zip}: more than bytes {first}-{last} came"));
+                }
+                let file = entry(&bytes, row.bytes)
+                    .map_err(|e| crate::Error::new(format!("{}: {e}", row.path)))?;
+                if let Some(parent) = to.parent() {
+                    fs::create_dir_all(parent).map_err(io_at(parent))?;
+                }
+                fs::write(&to, file).map_err(io_at(&to))?;
+            }
+            None => download(url, &to)?,
         }
     }
     if let Some(archive) = archive {
@@ -109,13 +130,40 @@ fn download(url: &str, to: &Path) -> Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent).map_err(io_at(parent))?;
     }
-    let status = curl(url, to)
+    run(&mut curl(url, to), url)
+}
+
+fn run(curl: &mut Command, url: &str) -> Result<()> {
+    let status = curl
         .status()
         .map_err(|e| crate::Error::new(format!("curl: {e}")))?;
     if !status.success() {
         return fail(format!("{url}: curl failed ({status})"));
     }
     Ok(())
+}
+
+/// The file in `bytes` of a zip that start with its local header, at most
+/// one byte longer than `size`, so a size check catches a longer one.
+fn entry(bytes: &[u8], size: u64) -> Result<Vec<u8>> {
+    let word = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
+    let header = bytes.starts_with(b"PK\x03\x04").then(|| {
+        let data = 30 + usize::from(word(26)?) + usize::from(word(28)?);
+        Some((word(8)?, bytes.get(data..)?))
+    });
+    let Some((method, data)) = header.flatten() else {
+        return fail("no file of a zip starts there");
+    };
+    let mut file = Vec::new();
+    match method {
+        0 => data.take(size).read_to_end(&mut file),
+        8 => DeflateDecoder::new(data)
+            .take(size.saturating_add(1))
+            .read_to_end(&mut file),
+        _ => return fail(format!("packed by method {method}")),
+    }
+    .map_err(|e| crate::Error::new(e.to_string()))?;
+    Ok(file)
 }
 
 /// `curl` fetching `url` to `to`.
@@ -285,6 +333,25 @@ mod tests {
         let err = extract(&link_path, Some("set"), &wanted, &dir.join("link")).unwrap_err();
         assert!(err.to_string().contains("a link"), "{err}");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn unpacks_an_entry_alone() {
+        let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let stored =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        w.start_file("a/x.wav", SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(&[7; 1000]).unwrap();
+        w.start_file("y.wav", stored).unwrap();
+        w.write_all(b"plain").unwrap();
+        let zip = w.finish().unwrap().into_inner();
+        assert_eq!(entry(&zip, 1000).unwrap(), [7; 1000]);
+        assert_eq!(entry(&zip, 10).unwrap().len(), 11);
+        let second = (1..zip.len()).find(|&i| zip[i..].starts_with(b"PK\x03\x04"));
+        assert_eq!(entry(&zip[second.unwrap()..], 5).unwrap(), b"plain");
+        assert!(entry(&zip[1..], 5).is_err());
+        assert!(entry(b"PK\x03\x04", 5).is_err());
     }
 
     #[test]
