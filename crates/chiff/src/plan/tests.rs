@@ -12,6 +12,7 @@ use crate::{
     Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
+mod cello;
 mod chords;
 mod clips;
 mod hits;

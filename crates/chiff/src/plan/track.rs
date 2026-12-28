@@ -175,7 +175,8 @@ pub enum Style {
     /// instrument but percussion in this version
     /// ([`crate::Capability::Melody`]). The voice sings it as legato lines,
     /// each a clip of its own, up to a rest, a repeat of the pitch or a note
-    /// started anew (`Join::Onset(Onset::Natural)`), and reads no weight. A note's [`TrackNote::weight`]
+    /// started anew (`Join::Onset(Onset::Natural)`), and reads no weight. The cello
+    /// phrases it by itself, as its runs. A note's [`TrackNote::weight`]
     /// accents it as Tontreffer's `accentGain` does: +2 dB at 1, 0 dB at
     /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
     /// on the harpsichord and the organ by time: a downbeat late, weak
@@ -262,8 +263,8 @@ pub struct TrackNote {
     pub gain_db: f64,
     /// Metric weight, 0 to 1; none: not accented.
     pub weight: Option<f64>,
-    /// How it starts: [`Join::Auto`], or on the flute and the clarinet
-    /// an onset of its own ([`Join::Onset`]), on the voice
+    /// How it starts: [`Join::Auto`], or on the flute, the clarinet and the
+    /// cello an onset of its own ([`Join::Onset`]), on the voice
     /// [`crate::Onset::Natural`], a new line.
     pub join: Join,
     /// What a voice sings on it; `None`: the voice's own phone. On any
@@ -284,6 +285,8 @@ pub struct TrackNote {
     /// How long the note as written is that this is the last of the ornament
     /// of: a short one slurs no other note after it than that would.
     pub(crate) stands_for: Option<Micros>,
+    /// The pitch of the note that this is played in the place of, in an ornament.
+    pub(crate) ornaments: Option<Pitch>,
 }
 
 impl TrackNote {
@@ -302,6 +305,7 @@ impl TrackNote {
             emphasis: 0.0,
             goes_on: false,
             stands_for: None,
+            ornaments: None,
         }
     }
 
@@ -319,7 +323,7 @@ impl TrackNote {
         }
     }
 
-    /// On the flute and the clarinet, [`Join::Onset`] starts the note
+    /// On the flute, the clarinet and the cello, [`Join::Onset`] starts the note
     /// with that onset; [`Join::Slur`], and anything but [`Join::Auto`]
     /// elsewhere, is [`crate::Error::Unsupported`] in this version.
     pub fn join(self, join: Join) -> TrackNote {

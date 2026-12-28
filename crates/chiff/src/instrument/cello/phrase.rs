@@ -59,7 +59,7 @@ pub(super) const TOGETHER: (f64, f64) = (-1.0, 3.0);
 /// A bow of a run, from sample `start` to `end`, at its fullest `level` dB; how
 /// far below that it is as it starts and as it ends, and where it is fullest, as a
 /// share.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Led {
     pub(super) start: usize,
     end: usize,
@@ -67,9 +67,22 @@ pub(super) struct Led {
     from: f64,
     to: f64,
     fullest: f64,
+    /// Whether it is the first of a phrase.
+    pub(super) opens: bool,
 }
 
 impl Led {
+    /// It from sample `start` on.
+    pub(super) fn starting(self, start: usize) -> Led {
+        let end = start + (self.end - self.start);
+        Led { start, end, ..self }
+    }
+
+    /// All it is but where, for the id of what it sounds in.
+    pub(super) fn shape(&self) -> [f64; 4] {
+        [self.level, self.from, self.to, self.fullest]
+    }
+
     /// How strong the bow is at sample `at`, in dB.
     pub(super) fn at(&self, at: usize) -> f64 {
         let long = self.end.saturating_sub(self.start).max(1) as f64;
@@ -190,8 +203,10 @@ fn detached(bows: &[Written]) -> Vec<bool> {
         .collect()
 }
 
-/// How each bow of `notes`, a run at `rate`, is led; none for a single bow.
-pub(super) fn lead(notes: &[Bowed], rate: u32) -> Vec<Led> {
+/// How each bow of `notes`, a run at `rate`, is led; none for a single bow. Read
+/// off `written`, the Hz of each note, or of the one that it ornaments.
+pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
+    let written: Vec<f64> = written.iter().map(|hz| 12.0 * hz.log2()).collect();
     let seconds = |samples: usize| samples as f64 / f64::from(rate);
     // The first and the last note of each bow.
     let mut bows: Vec<(usize, usize)> = Vec::new();
@@ -209,8 +224,8 @@ pub(super) fn lead(notes: &[Bowed], rate: u32) -> Vec<Led> {
         .map(|&(first, last)| Written {
             start: seconds(notes[first].start),
             end: seconds(notes[last].end),
-            first: 12.0 * notes[first].hz.log2(),
-            last: 12.0 * notes[last].hz.log2(),
+            first: written[first],
+            last: written[last],
         })
         .collect();
     let mut drawn = Random::new(seed_for(-62, seed_for(seed_of(notes[0].hz), notes[0].seed)));
@@ -270,6 +285,7 @@ pub(super) fn lead(notes: &[Bowed], rate: u32) -> Vec<Led> {
                 from,
                 to,
                 fullest,
+                opens: k == 0,
             });
         }
     }
@@ -314,7 +330,8 @@ mod tests {
                 }
             })
             .collect();
-        lead(&bowed, RATE)
+        let hz: Vec<f64> = bowed.iter().map(|note| note.hz).collect();
+        lead(&bowed, &hz, RATE)
     }
 
     /// How much stronger a bow is at its end than soon after its start, in dB.

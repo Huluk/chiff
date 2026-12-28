@@ -12,8 +12,8 @@ use chiff::arrange::{
     Bars, Figure, Harmony, OrnamentStyle, left_hand, ornaments, track_chords, track_key,
 };
 use chiff::{
-    Clarinet, Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part, Pitch,
-    Session, Style, Timeline, Track, TrackNote, improvise, play_ornaments,
+    Cello, Clarinet, Event, Flute, Harp, HarpKind, Harpsichord, Instrument, Micros, NoteEnd, Part,
+    Pitch, Session, Style, Timeline, Track, TrackNote, improvise, play_ornaments,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -29,7 +29,7 @@ struct Melody {
     /// Beats in a bar and what they are divided into.
     beats: u8,
     division: u8,
-    /// Keys and lengths in eighths.
+    /// Keys and lengths in eighths; a cello plays an octave lower.
     notes: String,
     instruments: Vec<(&'static str, Instrument)>,
 }
@@ -58,6 +58,7 @@ fn melodies() -> Vec<Melody> {
             instruments: vec![
                 ("folk-harp", folk()),
                 ("flute", Instrument::Flute(Flute::default())),
+                ("cello", Instrument::Cello(Cello::default())),
             ],
         },
         Melody {
@@ -75,6 +76,7 @@ fn melodies() -> Vec<Melody> {
             instruments: vec![
                 ("folk-harp", folk()),
                 ("flute", Instrument::Flute(Flute::default())),
+                ("cello", Instrument::Cello(Cello::default())),
                 ("clarinet", Instrument::Clarinet(Clarinet::default())),
             ],
         },
@@ -125,13 +127,25 @@ fn main() -> Res<()> {
         }
         let bars = Bars::new(starts, melody.beats).division(melody.division);
         for (name, instrument) in &melody.instruments {
-            let track = Track::new(instrument.clone(), Style::Melody, events.clone())
+            let mut events = events.clone();
+            if let Instrument::Cello(_) = instrument {
+                for event in &mut events {
+                    if let Event::Note(TrackNote {
+                        pitch: Pitch::Key(key),
+                        ..
+                    }) = event
+                    {
+                        *key -= 12;
+                    }
+                }
+            }
+            let track = Track::new(instrument.clone(), Style::Melody, events)
                 .seed(1)
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
             let track = match instrument {
-                Instrument::Flute(_) | Instrument::Clarinet(_) => track,
+                Instrument::Flute(_) | Instrument::Clarinet(_) | Instrument::Cello(_) => track,
                 _ => {
                     let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
                     let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);

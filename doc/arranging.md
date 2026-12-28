@@ -228,6 +228,8 @@ stand out about as much as pianists have them.
 - It is for a track without dynamics. On one with them it comes on top.
 - It works on a melody and a harmony. The organ and the harpsichord come back as
   they are, as their keys sound as loud however they are struck.
+- The cello [phrases a melody](instruments/cello.md#phrasing) by itself, so here it only
+  gets the small variations.
 - The track's seed varies the levels by up to 1 dB.
 
 `improvise::emphasis_for(gain_db)` is the emphasis it gives a note played so much
@@ -332,7 +334,8 @@ event in the track. A note too short for its ornament stays as written.
 | `FallingChord([s, …])` | the note, then such notes from the highest down | 68 ms a note |
 
 - The flute and the clarinet tongue an ornament once, where they would the note itself,
-  and slur the rest; a cut, a strike and a roll they slur to the note before.
+  and slur the rest; a cut, a strike and a roll they slur to the note before. The cello
+  does the same with its bow.
 - The organ plays them legato, whatever its touch, and every note as loud. Its trills,
   mordents and turns are slower where the note is long enough, up to 125 ms a note, so
   that the pipes speak.

@@ -34,7 +34,8 @@ In which order a track is checked is in [order of checks](checks.md#a-track).
 
 ## Clips and ids
 
-A clip is a level-1 note, chord or hit, or a voice's legato line, at its
+A clip is a level-1 note, chord or hit, a voice's legato line, or a
+passage of a cello's melody, at its
 level-1 loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's kind and
@@ -57,7 +58,8 @@ harpsichord's holds its stops as bits too where they are not the default
 (`harpsichord_01`). So does a
 voice's: its base, what its singer and its options change of the
 defaults, its phone, and the length of its note, or of each note of its
-line with the note's Hz and phone.
+line with the note's Hz and phone. A passage of the cello's holds its steps, one more on
+either side where there is one, and how each of its bows is led.
 Fields are apart by `-`, which none holds: two ids never print
 alike. An id is of ASCII letters, digits, `-` and `_`. A plan lists each
 once, in the order of its first use.
@@ -190,6 +192,17 @@ The rules of this version:
   its first note. A voice's note alone is level 1's note. Among others the
   room of a note or a line rings 50 ms past its release. A line that sounds no
   sample has no placement.
+- A melody on the cello is bowed as its runs are, the same code
+  (`instrument/cello/passage.rs`, `plan/bowed.rs`), and phrased as a whole. It is rendered
+  in passages, each a clip from the start of a phrase on, about 6 s, so that a long
+  melody sounds before all of it is rendered and may last longer than a run. Each knows
+  the note before it and the one after, so its first bow starts and its last ends as in
+  the run, and the string and the wood ring on under the next. Only how far in its swing
+  the string is does not pass over. Two notes of one pitch on one string would then leave
+  a hole, so there a passage goes on, for 30 s at most. A note of another gain than
+  the one before is reached over 35 ms, as long as the string swings on where the bow
+  turns. Slurs are cut to bows of 2 s (`LONGEST_BOW`), or a quick tune would lie on a
+  single bow.
 - A harmony is Tontreffer's `TrackRequest`, rule for rule, its times
   of written time (the 30 ms chord spread, the 150 ms chord span, the
   15 ms touching gap, the 250 ms phrase gap) divided by
@@ -301,6 +314,7 @@ release sounds is the instrument's:
 | Clarinet | likewise, over 60 ms |
 | Plain tone | likewise, over 20 ms |
 | Voice | in its clip, over 100 ms for a note alone, 80 ms for a line |
+| Cello | in its clip in a melody, the string and the wood ringing on for 600 ms |
 
 Where the next note of a line follows on, nothing changes with
 `NoteEnd::Release` on the instruments whose placement goes on: a note
@@ -469,7 +483,8 @@ A melody on the flute or the clarinet mixed by the formula is level 1's
 
 The peak limit of the first deviation above holds here too, and for a
 melody on the voice, which is else level 1's `Run` of the same notes, bit
-for bit.
+for bit. So is a melody on the cello of one passage and no slur over 2 s; one of more differs
+from where a passage takes the string over.
 
 Known limits of this version:
 

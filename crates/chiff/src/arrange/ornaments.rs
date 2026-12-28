@@ -411,8 +411,8 @@ mod tests {
     use crate::arrange::{Figure, ornaments};
     use crate::improvise::{expression, rubato};
     use crate::{
-        Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Part, Piano, Session,
-        Style, TrackChord, Voice, play_ornaments,
+        Clarinet, Flute, Harp, Harpsichord, Lead, Organ, Part, Piano, Session, Style, TrackChord,
+        Voice, play_ornaments,
     };
     use crate::{HarpKind, Instrument};
 
@@ -529,11 +529,12 @@ mod tests {
             Instrument::Organ(Organ::default()),
             Instrument::Flute(Flute::default()),
             Instrument::Clarinet(Clarinet::default()),
+            Instrument::Cello(crate::Cello::default()),
             Instrument::Voice(Voice::new(crate::Singer::male())),
         ] {
             for harmony in [false, true] {
                 let kind = instrument.kind();
-                if harmony && kind == InstrumentKind::Voice {
+                if harmony && !instrument.supports(crate::Capability::Harmony) {
                     continue;
                 }
                 let mut track = melody(instrument.clone(), 300_000, &jig());

@@ -370,6 +370,12 @@ by = "claude"
 date = "2026-12-27"
 why = "notes shorter than this are slurred where the caller leaves it open"
 
+[fixed.longest_bow_ms]
+value = [2000.0]
+by = "claude"
+date = "2026-12-28"
+why = "in a melody, how long a bow lasts at most where its notes are slurred only for being short, or a quick tune lies on one bow; by judgement"
+
 [fixed.release_ms]
 value = [600.0]
 by = "claude"

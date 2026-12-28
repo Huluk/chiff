@@ -5,7 +5,7 @@
 use core::f64::consts::PI;
 
 use super::RELEASE;
-use super::phrase::{Led, lead};
+use super::phrase::Led;
 use super::strings::{Voice, string_of};
 use super::wood::Wood;
 use crate::math::note_of;
@@ -243,18 +243,29 @@ fn level(drive: &[f64], hz: f64, cents: f64, wood: &Wood, weight: &impl Fn(f64) 
     from_db(NOTE_LOUDNESS - lufs(power))
 }
 
-/// Appends `notes`, one after another, `total` samples at `rate`, to `out`.
-pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: &mut Vec<f32>) {
+/// Appends the first `count` of `notes`, one after another, `total` samples at
+/// `rate`, to `out`, their bows led by `led`, the first going down where `down`.
+/// The notes after those are only what the last bow goes on to.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn play(
+    notes: &[Bowed],
+    count: usize,
+    led: &[Led],
+    down: bool,
+    total: usize,
+    vibrato: f64,
+    rate: u32,
+    out: &mut Vec<f32>,
+) {
     let wood = Wood::new(rate);
     let weight = weight_at(rate);
     let mut force = vec![0.0; total];
     let mut squeak = vec![0.0; total];
-    let bows = lead(notes, rate);
     let mut from = 0;
-    let mut down = 1.0;
+    let mut down = if down { 1.0 } else { -1.0 };
     // Where in its swing the string is as a bow takes it over.
     let mut swung = 0.0;
-    while from < notes.len() {
+    while from < count {
         let on = |note: &Bowed| string_of(note_of(note.hz)).lowest;
         let string = on(&notes[from]);
         let more = notes[from + 1..]
@@ -280,7 +291,7 @@ pub(super) fn play(notes: &[Bowed], total: usize, vibrato: f64, rate: u32, out: 
             bow,
             vibrato,
             (down, swung),
-            bows.iter().rfind(|led| led.start <= bow[0].start),
+            led.iter().rfind(|led| led.start <= bow[0].start),
             after,
             rate,
             &wood,

@@ -9,6 +9,7 @@ use crate::synth::fade_out;
 use crate::time::{Micros, samples_for};
 
 mod bow;
+pub(crate) mod passage;
 mod phrase;
 mod recorded;
 mod strings;
@@ -17,16 +18,21 @@ pub(crate) mod tuning;
 mod wood;
 
 use bow::{Bowed, STAYS_ON, play};
+use phrase::lead;
 
 /// How long the string and the wood ring on once the bow has left.
 pub(crate) const RELEASE: Micros = Micros(600_000);
 
 /// A note shorter than this, close after another, stays on the same bow.
-const SLUR_LIMIT: Micros = Micros(180_000);
+pub(crate) const SLUR_LIMIT: Micros = Micros(180_000);
 
 /// The attack of a note that follows another at once, its bow turning, against
 /// that of one starting from rest.
-const TURN: f64 = 0.45;
+pub(crate) const TURN: f64 = 0.45;
+
+/// How long a bow of a melody lasts at most where its notes are slurred only for
+/// being short; it turns on the strongest of them in its second half.
+pub(crate) const LONGEST_BOW: Micros = Micros(2_000_000);
 
 /// How long before its time a bow set anew on the string is there, at most, in a
 /// rest that it spans; and after a rest shorter than this it goes on as one that
@@ -80,23 +86,17 @@ pub(crate) fn render_note(
         seed,
     };
     let start = out.len();
-    play(&[note], total, vibrato, rate, out);
+    play(&[note], 1, &[], true, total, vibrato, rate, out);
     if !start_only {
         close(rate, &mut out[start..]);
     }
     total
 }
 
-/// Appends the run of `steps`, already checked, to `out` at `rate`; returns
-/// how many samples it appended. A note slurred to the one before stays on its
-/// bow, any other turns the bow.
-pub(crate) fn render_run(
-    steps: &[Step],
-    vibrato: f64,
-    seed: i64,
-    rate: u32,
-    out: &mut Vec<f32>,
-) -> usize {
+/// The notes of the run of `steps` as the bow plays them at `rate`, where the
+/// last step ends and whether that is a note. A note slurred to the one before
+/// stays on its bow, any other turns the bow.
+fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros, bool) {
     let mut notes: Vec<Bowed> = Vec::new();
     let mut at = Micros(0);
     let mut before: Option<(f64, Micros)> = None;
@@ -149,10 +149,25 @@ pub(crate) fn render_run(
         before = Some((note.hz, length));
         rest = Micros(0);
     }
-    let closing = if before.is_some() { RELEASE.0 } else { 0 };
-    let total = samples_for(Micros(at.0 + closing), rate) as usize;
+    (notes, at, before.is_some())
+}
+
+/// Appends the run of `steps`, already checked, to `out` at `rate`; returns
+/// how many samples it appended.
+pub(crate) fn render_run(
+    steps: &[Step],
+    vibrato: f64,
+    seed: i64,
+    rate: u32,
+    out: &mut Vec<f32>,
+) -> usize {
+    let (notes, end, held) = bowed(steps, seed, rate);
+    let closing = if held { RELEASE.0 } else { 0 };
+    let total = samples_for(Micros(end.0 + closing), rate) as usize;
     let start = out.len();
-    play(&notes, total, vibrato, rate, out);
+    let hz: Vec<f64> = notes.iter().map(|note| note.hz).collect();
+    let led = lead(&notes, &hz, rate);
+    play(&notes, notes.len(), &led, true, total, vibrato, rate, out);
     close(rate, &mut out[start..]);
     total
 }

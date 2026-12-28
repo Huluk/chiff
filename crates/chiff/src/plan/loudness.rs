@@ -252,9 +252,9 @@ fn skipped(p: &Placement) -> u64 {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument, Lead, Metronome,
-        Micros, Part, Piano, Pitch, PlainTone, Session, Strength, Style, Timeline, Track, TrackHit,
-        TrackNote,
+        Cello, Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument,
+        InstrumentKind, Lead, Metronome, Micros, Part, Piano, Pitch, PlainTone, Session, Strength,
+        Style, Timeline, Track, TrackHit, TrackNote,
     };
 
     fn estimated(session: &Session, track: &Track) -> f64 {
@@ -294,12 +294,16 @@ mod tests {
             Instrument::Flute(Flute::default()),
             Instrument::Clarinet(Clarinet::default()),
             Instrument::PlainTone(PlainTone::default()),
+            Instrument::Cello(Cello::default()),
         ] {
             let kind = instrument.kind();
             for (style, events, within) in [
                 (Style::Melody, &line, 1.5),
                 (Style::Harmony(Lead::Highest), &chords, 2.0),
             ] {
+                if kind == InstrumentKind::Cello && style != Style::Melody {
+                    continue;
+                }
                 let track = Track::new(instrument.clone(), style, events.clone());
                 let (got, want) = (estimated(&session, &track), measured(&session, &track));
                 assert!((got - want).abs() < within, "{kind:?}: {got} for {want}");

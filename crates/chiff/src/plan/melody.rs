@@ -35,6 +35,8 @@ pub(crate) struct LetGo {
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
+    /// Of the note it ornaments, else its own.
+    pub(crate) written: f64,
     pub(crate) key: u8,
     pub(crate) start: Micros,
     pub(crate) length: Micros,
@@ -51,7 +53,7 @@ pub(crate) struct MelodyEvent {
 }
 
 impl MelodyEvent {
-    fn end(&self) -> Micros {
+    pub(crate) fn end(&self) -> Micros {
         Micros(self.start.0.saturating_add(self.length.0))
     }
 }

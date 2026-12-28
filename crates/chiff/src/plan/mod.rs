@@ -2,6 +2,7 @@
 //! and where each sounds (placements), mixed by a [`crate::Timeline`].
 
 pub(crate) mod accent;
+mod bowed;
 mod clip;
 #[cfg(test)]
 mod expected;

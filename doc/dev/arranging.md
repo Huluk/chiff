@@ -448,7 +448,11 @@ tonguing, 0.3 of the attack on the flute, 0.4 on the clarinet; but not a cut, a 
 or a roll. The notes after it carry a mark of their own (`TrackNote::goes_on`) that
 slurs them, however long: a leaned note goes over into its note without a tongue. The
 last one counts as long as the note written (`TrackNote::stands_for`), so that the note
-after it is tongued where it was. The
+after it is tongued where it was. The cello goes by the same marks, with its own limit
+of 180 ms and a turn of the bow for the tongue. As it phrases a melody by its pitches, each
+note of an ornament also keeps the pitch of the note written (`TrackNote::ornaments`): a
+trill from above was taken for a higher note, became the climax of its phrase and came out
+up to 10 dB louder. The
 same mark holds the organ's notes legato whatever the touch: detached, a note of 45 ms
 was faded out some 30 dB down, before its pipe spoke.
 

@@ -47,8 +47,8 @@ cents off equal temperament, whatever the tuning.
 
 | Style | For | Instruments |
 |---|---|---|
-| `Style::Melody` | one note after another | all with a pitch but the cello |
-| `Style::Harmony(lead)` | several notes at once: chords, voices, two hands | the same but the voice |
+| `Style::Melody` | one note after another | all with a pitch |
+| `Style::Harmony(lead)` | several notes at once: chords, voices, two hands | the same but the voice and the cello |
 | `Style::Strums` | chords as strokes; a note is a stroke of one string | harp, guitar |
 | `Style::Single` | one note or chord on its own | all with a pitch |
 | `Style::Hits` | hits, plain or accented | claves, metronome |
@@ -63,6 +63,9 @@ instrument's:
 
 - **Flute and clarinet** slur and tongue as in [a run](articulation.md#steps-of-a-run).
   `Join::Onset` sets the attack of a note yourself.
+- **Cello** slurs and turns its bow as in [a run](instruments/cello.md#bowing), and
+  [phrases](instruments/cello.md#phrasing) the whole melody by itself. `Join::Onset`
+  turns the bow on a note yourself.
 - **Voice**: one singer a track, in legato lines. A rest, a repeated pitch or
   `Join::Onset(Onset::Natural)` starts a new line. `TrackNote::phone` is what is
   sung on a note, else the voice's own phone. For a choir add a track for each
@@ -75,7 +78,7 @@ instrument's:
   repeat. **On the harp** the string rings on into its next pluck.
 
 `Join::Slur` is `Unsupported` in every style for now: a melody slurs where
-`Join::Auto` chooses to. On instruments other than the flute and the clarinet
+`Join::Auto` chooses to. On instruments other than the flute, the clarinet and the cello
 only `Auto` is allowed, on the organ and the voice also `Onset(Onset::Natural)`.
 
 ### Harmony
@@ -148,7 +151,8 @@ there. `Part::samples` is where the last sound is over.
   into its next pluck.
 - `NoteEnd::Fade`: each note fades out within its length instead. On the piano,
   the harp, the harpsichord and the guitar a melody's notes then overlap by 60 ms
-  and ring on through rests.
+  and ring on through rests. The cello rings on through them too; only its last note
+  fades out.
 
 `Track::fade_out_at` fades the whole track out over the 2 s from there.
 

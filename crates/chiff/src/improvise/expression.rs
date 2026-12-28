@@ -73,6 +73,12 @@ impl Manner {
                 ..Manner::LEVEL
             },
             InstrumentKind::Guitar | InstrumentKind::Harp => Manner::LEVEL,
+            // It phrases a melody by itself.
+            InstrumentKind::Cello => Manner {
+                high: 0.0,
+                arch: (0.0, 0.0, 0.0),
+                part_arch: (0.0, 0.0, 0.0),
+            },
             _ => Manner::PIANIST,
         }
     }
