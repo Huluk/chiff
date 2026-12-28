@@ -42,9 +42,10 @@ see its entry.
   Tontreffer:
   - the harmonics, attacks, the build-up of the partials and the breath
     of the B♭ and the bass clarinet, those of the bass clarinet alone above
-    G♯2 and what emphasis changes in chiff, to the University of Iowa Musical Instrument Samples,
-    Lawrence Fritts, Electronic Music Studios, University of Iowa, free to
-    use without restrictions, <https://theremin.music.uiowa.edu/MIS.html>;
+    G♯2 and what emphasis changes in chiff, to the University of Iowa
+    Musical Instrument Samples, Lawrence Fritts, Electronic Music Studios,
+    University of Iowa, free to use without restrictions,
+    <https://theremin.music.uiowa.edu/MIS.html>;
   - the attacks of tongued notes in a run to TinySOL, Carmine-Emanuele
     Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua
     Fineberg, Yan Maresz, IRCAM (2020), CC BY 4.0,

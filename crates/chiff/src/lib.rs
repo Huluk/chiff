@@ -100,7 +100,7 @@ pub mod tuning {
 
     /// What the clarinets' emphasis changes.
     pub mod clarinet {
-        pub use crate::instrument::clarinet::tuning::{HZ, Row, emphasis};
+        pub use crate::instrument::clarinet::tuning::{HZ, Row, Rows, emphasis};
     }
 
     /// The guitars' strings and bodies, their emphasis and their slurs.
