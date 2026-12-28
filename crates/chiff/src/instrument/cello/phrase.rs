@@ -37,9 +37,13 @@ pub(super) const ROUNDS: (f64, f64, f64) = (1.2, 0.7, 2.0);
 pub(super) const FADES: (f64, f64, f64) = (5.0, 2.5, 10.0);
 
 /// How a bow is led that starts on the upper or lower note of an ornament, as one
-/// leaned on or a trill, and holds it for a while: it presses on that note and eases into its own. How many
-/// dB below its fullest it starts and ends, and where it is fullest, as a share.
-pub(super) const LEANS: (f64, f64, f64) = (1.5, 1.5, 0.2);
+/// leaned on or a trill, and holds it for a while: it presses on that note and stays
+/// so, as the notes after it are softer by themselves. How many dB below its fullest
+/// it starts and ends, and where it is fullest, as a share.
+pub(super) const LEANS: (f64, f64, f64) = (1.5, 0.0, 0.2);
+
+/// How far below that of another bow its fullest is, as a share of what that grows by.
+pub(super) const LEANS_BELOW: f64 = 0.5;
 
 /// A short bow is detached where the string rests after it or the next repeats its
 /// pitch, and at least half of the bows around it, so many either way, are so
@@ -274,7 +278,8 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
                 ((at - climax) / (1.0 - climax)).min(1.0)
             };
             let own = BOW_OWN * (2.0 * drawn.next_double() - 1.0);
-            let level = HIGHER * (bow.first - mean) - ARCS * off * off + own;
+            let mut level = HIGHER * (bow.first - mean) - ARCS * off * off + own;
+            let grows = time * if at <= climax { GROWS.0 } else { GROWS.1 };
             let (from, to, fullest) = if detached[part[0] + k] {
                 let fullest = (DETACHED_FADES.0 / long.max(1e-3)).min(0.4);
                 (2.0, DETACHED_FADES.1 * (long / 0.25).min(1.0), fullest)
@@ -282,9 +287,10 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
                 let fades = FADES.0 * long.min(1.0) + FADES.1 * (long - 1.0).max(0.0);
                 (1.0, fades.min(FADES.2), 0.1)
             } else if leans(bows[part[0] + k].0) {
+                // As strong there as a bow that grows is on the whole.
+                level -= LEANS_BELOW * grows;
                 LEANS
             } else {
-                let grows = time * if at <= climax { GROWS.0 } else { GROWS.1 };
                 if long > ROUNDS.0 {
                     (grows, ROUNDS.2, ROUNDS.1)
                 } else {
@@ -420,10 +426,14 @@ mod tests {
             }
             let mut written: Vec<f64> = notes.iter().map(|note| note.hz).collect();
             written[3] = hz(55);
-            grows(&lead(&notes, &written, RATE)[3])
+            lead(&notes, &written, RATE)[3]
         };
-        assert!(leaned(450) < 0.0, "{}", leaned(450));
-        assert!(leaned(90) > 2.0, "{}", leaned(90));
+        let (held, short) = (leaned(450), leaned(90));
+        assert!(grows(&held).abs() < 1.0, "{}", grows(&held));
+        assert!(grows(&short) > 2.0, "{}", grows(&short));
+        // Not louder for it: between how the other starts and ends.
+        let strong = held.at(held.end);
+        assert!(short.at(short.start) < strong && strong < short.at(short.end) - 1.0);
     }
 
     #[test]
