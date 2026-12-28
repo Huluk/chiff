@@ -794,6 +794,7 @@ pub struct TrackNote {
     pub phone: Option<Phone>,
     pub hand: Hand,
     pub emphasis: f64,
+    // and private fields
 }
 impl TrackNote {
     pub fn new(pitch: Pitch, start: Micros, length: Micros) -> TrackNote;
