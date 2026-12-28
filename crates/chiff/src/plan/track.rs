@@ -281,6 +281,9 @@ pub struct TrackNote {
     /// into that one however long both are, slurred on a wind, legato on the
     /// organ whatever its touch.
     pub(crate) goes_on: bool,
+    /// How long the note as written is that this is the last of the ornament
+    /// of: a short one slurs no other note after it than that would.
+    pub(crate) stands_for: Option<Micros>,
 }
 
 impl TrackNote {
@@ -298,6 +301,7 @@ impl TrackNote {
             hand: Hand::Upper,
             emphasis: 0.0,
             goes_on: false,
+            stands_for: None,
         }
     }
 

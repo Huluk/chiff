@@ -85,6 +85,18 @@ pub(super) fn endings(line: &Line, weights: &[f64], harmony: &Harmony) -> Vec<f6
     (0..line.len()).map(ending).collect()
 }
 
+/// How much the note of `line` after `i`, or the same pitch played again after
+/// it, sounds like an ending, as `ends` has it; little where `i` does more, as
+/// that is the last note then and what follows a new start.
+pub(super) fn closes(line: &[(usize, &TrackNote)], ends: &[f64], i: usize) -> f64 {
+    let key = |i: usize| line.get(i).map(|(_, note)| key_of(note.pitch));
+    let next = ends.get(i + 1).copied().unwrap_or(0.0);
+    let again = i + 2 < line.len() && key(i + 1) == key(i + 2);
+    let next = next.max(if again { ends[i + 2] } else { 0.0 });
+    let own = ends[i];
+    if own > next { next * (1.0 - own) } else { next }
+}
+
 /// Where `line` plays again what it played before: the same keys in the same
 /// rhythm, [`SAME`] notes or more.
 pub(super) fn repeats(line: &Line) -> Vec<Again> {

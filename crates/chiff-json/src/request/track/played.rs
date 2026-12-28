@@ -166,6 +166,7 @@ impl<'de> Deserialize<'de> for OrnamentsJson {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum OrnamentJson {
     Trill,
+    ClosedTrill,
     Mordent,
     Turn,
     Cut,
@@ -201,6 +202,7 @@ struct OrnamentedJson {
 enum OrnamentStyleJson {
     Classical,
     Folk,
+    Galant,
     Harp,
 }
 
@@ -234,6 +236,7 @@ impl OrnamentsJson {
                     None => OrnamentStyle::usual(&track.instrument),
                     Some(OrnamentStyleJson::Classical) => OrnamentStyle::Classical,
                     Some(OrnamentStyleJson::Folk) => OrnamentStyle::Folk,
+                    Some(OrnamentStyleJson::Galant) => OrnamentStyle::Galant,
                     Some(OrnamentStyleJson::Harp) => OrnamentStyle::Harp,
                 };
                 let amount = json.amount.unwrap_or_else(|| match style {
@@ -279,6 +282,7 @@ impl From<Ornament> for OrnamentJson {
     fn from(ornament: Ornament) -> OrnamentJson {
         match ornament {
             Ornament::Trill => OrnamentJson::Trill,
+            Ornament::ClosedTrill => OrnamentJson::ClosedTrill,
             Ornament::Mordent => OrnamentJson::Mordent,
             Ornament::Turn => OrnamentJson::Turn,
             Ornament::Cut => OrnamentJson::Cut,
@@ -301,6 +305,7 @@ impl From<OrnamentJson> for Ornament {
     fn from(json: OrnamentJson) -> Ornament {
         match json {
             OrnamentJson::Trill => Ornament::Trill,
+            OrnamentJson::ClosedTrill => Ornament::ClosedTrill,
             OrnamentJson::Mordent => Ornament::Mordent,
             OrnamentJson::Turn => Ornament::Turn,
             OrnamentJson::Cut => Ornament::Cut,

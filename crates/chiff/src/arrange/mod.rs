@@ -68,6 +68,7 @@ mod chord_tables;
 mod chords;
 mod downbeat;
 mod form;
+mod galant;
 mod guess_key;
 mod hands;
 mod harmonize;
@@ -172,12 +173,14 @@ pub fn right_hand(
 /// `amount` is how many, from 0, none, to 1, many; more than 1 counts as 1,
 /// less than 0 and NaN as 0. At a half in [`OrnamentStyle::Folk`] a dance tune
 /// has about as many as Irish flute players add, a note in four; in
-/// [`OrnamentStyle::Harp`] 0.33 is recommended, a note in five. `bars` says
+/// [`OrnamentStyle::Harp`] 0.33 is recommended, a note in five; in
+/// [`OrnamentStyle::Galant`] a half, a note in ten. `bars` says
 /// where the beats are; a note outside them gets no ornament, nor does one too
 /// short for it, nor, but in [`OrnamentStyle::Harp`], one right after another
 /// with one.
 ///
-/// They go on the melody and, in [`OrnamentStyle::Classical`], fewer on a
+/// They go on the melody and, in [`OrnamentStyle::Classical`] and
+/// [`OrnamentStyle::Galant`], fewer on a
 /// left hand of a harmony that has a line of its own, such as
 /// [`Figure::MovingBass`]: one note at a time, often
 /// by step. Chords, whole or broken, get none, and neither does a note under
@@ -187,15 +190,16 @@ pub fn right_hand(
 /// [`Track::seed`], the start and the pitch: the same track gives the same
 /// ornaments, another seed others.
 ///
-/// [`OrnamentStyle::Harp`] chooses over the whole track, so pass a song as one
-/// and not phrase by phrase: it hears where phrases end, varies its ornaments
-/// from one to the next, and plays a tune that comes again richer than the first
+/// [`OrnamentStyle::Harp`] and [`OrnamentStyle::Galant`] choose over the whole track, so
+/// pass a song as one and not phrase by phrase: they hear where phrases end, vary their
+/// ornaments from one to the next, and play a tune that comes again richer than the first
 /// time.
 ///
-/// [`OrnamentStyle::Harp`] alone reads `harmony`, best that of the [`left_hand()`], and
-/// adds notes of its chords. Without one it takes the chords that [`track_chords()`] finds
-/// in the key that [`track_key()`] does. It adds chords only where the track is the melody
-/// alone.
+/// Those two read `harmony`, best that of the [`left_hand()`]. Without one they take the
+/// chords that [`track_chords()`] finds in the key that [`track_key()`] does. The harp
+/// adds notes of the chords, but whole chords only where the track is the melody alone.
+/// [`OrnamentStyle::Galant`] leans only on notes of chords that are heard: of a `harmony`
+/// given, which another track may play, or where the track has more than the melody.
 ///
 /// None for a track of another style than a melody or a harmony with a lead,
 /// for one whose times are refused, and where the bars are not as

@@ -234,11 +234,16 @@ differently.
   left hand with a line of its own gets some too.
 - `OrnamentStyle::Folk`: cuts, strikes and rolls, as in Irish music. At 0.5 a
   dance tune has about as many as Irish flute players add.
+- `OrnamentStyle::Galant`, the usual one of the flute, the clarinet and the organ: a trill
+  closes a phrase, long notes are leaned on, and there is a half trill, a mordent or a turn
+  now and then, as in Quantz's flute book of 1752. 0.5 is a good amount. Pass the whole
+  song as one track. If chords sound with it in another track, pass them as
+  `Some(&harmony)`: without, a melody alone gets no leaned notes.
 - `OrnamentStyle::Harp`: shakes, leanings, second voices and chords, chosen over
   the whole tune: phrases close with a shake, and what comes again is richer the
   second time. 0.33 is a good amount. Pass the whole song as one track, and the
   harmony, `Some(&harmony)`, where you know it, as a phrase alone hardly tells its key.
-  The other styles do not read it.
+  `Classical` and `Folk` do not read it.
 
 ### Playing
 
@@ -248,6 +253,7 @@ event in the track. A note too short for its ornament stays as written.
 | `Ornament` | Played | Shortest note |
 |---|---|---|
 | `Trill` | above and note in turn for up to half its length, then held | 210 ms |
+| `ClosedTrill` | above held, then note and above in turn, at last below and note | 420 ms |
 | `Mordent` | note, below, note | 210 ms, on the harp 190 ms |
 | `Turn` | above, note, below, note | 350 ms |
 | `Cut` | above, note | 135 ms |

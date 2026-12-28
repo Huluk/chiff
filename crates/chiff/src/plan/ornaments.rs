@@ -24,6 +24,10 @@ pub enum Ornament {
     /// the note's length, then the note held. On a short note the note, the
     /// one above and the note.
     Trill,
+    /// The note above, held, then the note and the one above in turn, evenly, and
+    /// at the end the one below and the note, which lead into the next. It fills
+    /// the note, and closes a phrase.
+    ClosedTrill,
     /// The note, the one below and the note; on the harp from loud to soft and
     /// from slow to fast.
     Mordent,
@@ -76,6 +80,18 @@ const PLUCKED: Micros = Micros(100_000);
 
 /// How much longer than what the planner takes for a chord they are at least.
 const APART: i64 = 5_000;
+
+/// How long each note of a closing trill is on a note of a [`PULSE`] or more:
+/// eight to the pulse, 80 a minute, as Quantz counts (1752); on a shorter one,
+/// [`SHAKE`], as his ten to twelve in quick pieces.
+const PULSE: Micros = Micros(750_000);
+const EVEN: Micros = Micros(PULSE.0 / 8);
+
+/// The share of a closing trill's note, about, that its first note is held.
+const PREPARED: i64 = 4;
+
+/// The level of the others. By judgement.
+const EVEN_DB: f64 = -1.5;
 
 /// The most times a trill goes up and back.
 const MOST_SHAKES: i64 = 6;
@@ -151,8 +167,7 @@ pub fn play_ornaments(
     let articulation = articulation(&track.instrument);
     // Irish players part notes by a cut or a strike, not by the tongue.
     let tongued = |&(at, ornament): &(usize, Ornament)| {
-        !matches!(ornament, Ornament::Cut | Ornament::Strike | Ornament::Roll)
-            && articulation.is_some_and(|a| is_tongued(&track, at, a.slur_limit))
+        !is_irish(ornament) && articulation.is_some_and(|a| is_tongued(&track, at, a.slur_limit))
     };
     let tongued: Vec<bool> = ornaments.iter().map(tongued).collect();
     // As quick as a short note's.
@@ -184,6 +199,7 @@ pub fn play_ornaments(
         done[at] = true;
         let note = note.clone();
         let mut higher = neighbours.above(note.pitch);
+        let irish = is_irish(ornament);
         let cut = matches!(ornament, Ornament::Cut | Ornament::Roll);
         if cut && parts[0].step == Step::Above && sounds_before(&track, note.start, higher) {
             higher = neighbours.above(higher);
@@ -207,6 +223,7 @@ pub fn play_ornaments(
                 next.gain_db += part.db;
             }
             next.goes_on = i + 1 < parts.len();
+            next.stands_for = (!irish && !next.goes_on).then_some(note.length);
             if i == 0 && tongued {
                 next.join = tongue;
             } else if i > 0 {
@@ -479,6 +496,34 @@ fn hold(mut parts: Vec<Part>, length: Micros, db: f64) -> Option<Vec<Part>> {
     leaves_a_third(before, length).then_some(parts)
 }
 
+/// The notes of a closing trill on a note `length` long.
+fn closed_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
+    let least = if length < PULSE { SHAKE } else { EVEN };
+    let each = least.0.max(speed.shake);
+    // After the first note one of the note itself, the turns and the last two.
+    let turns = ((length.0 - length.0 / PREPARED) / each - 3) / 2;
+    let turns = turns.max(1);
+    let first = length.0 - (2 * turns + 3) * each;
+    let part = |step| Part {
+        step,
+        length: Micros(each),
+        db: EVEN_DB,
+    };
+    let mut parts = vec![
+        Part {
+            step: Step::Above,
+            length: Micros(first),
+            db: 0.0,
+        },
+        part(Step::Note),
+    ];
+    for _ in 0..turns {
+        parts.extend([part(Step::Above), part(Step::Note)]);
+    }
+    parts.extend([part(Step::Below), part(Step::Note)]);
+    (first >= each).then_some(parts)
+}
+
 /// Whether the note of `track` at the place `at` is a dotted one, by the note of
 /// its hand before it.
 fn is_dotted(track: &Track, at: usize) -> bool {
@@ -495,6 +540,11 @@ fn is_dotted(track: &Track, at: usize) -> bool {
             .iter()
             .any(|dotted| (times / dotted - 1.0).abs() < 0.1)
     })
+}
+
+/// Whether `ornament` is one that parts notes without the tongue.
+fn is_irish(ornament: Ornament) -> bool {
+    matches!(ornament, Ornament::Cut | Ornament::Strike | Ornament::Roll)
 }
 
 /// Whether the note of `track` at the place `at` starts anew by itself right
@@ -534,6 +584,7 @@ fn parts(ornament: Ornament, length: Micros, dotted: bool, speed: Speed) -> Opti
         Ornament::Shake => return shaded(SHAKES, length, speed),
         Ornament::ShortShake => return shaded(SHORT_SHAKE, length, speed),
         Ornament::StrikeUp => return shaded(STRIKE_UP, length, speed),
+        Ornament::ClosedTrill => return closed_trill(length, speed),
         Ornament::Mordent if speed.plucked => return shaded(MORDENT, length, speed),
         Ornament::LeanAbove => return hold(lean(Step::Above)?, length, LEANED_DB),
         Ornament::LeanBelow => return hold(lean(Step::Below)?, length, LEANED_DB),
@@ -781,6 +832,25 @@ mod tests {
             on(2, Ornament::Trill, 300),
             [(64, 0, 70), (65, 70, 70), (64, 140, 160)]
         );
+        // Held above, in turn, and the two notes that lead on.
+        assert_eq!(
+            on(2, Ornament::ClosedTrill, 420),
+            [
+                (65, 0, 70),
+                (64, 70, 70),
+                (65, 140, 70),
+                (64, 210, 70),
+                (62, 280, 70),
+                (64, 350, 70)
+            ]
+        );
+        assert_eq!(on(2, Ornament::ClosedTrill, 410), [(64, 0, 410)]);
+        // Eight to the pulse.
+        let slow = on(2, Ornament::ClosedTrill, 1500);
+        let keys: Vec<u8> = slow.iter().map(|n| n.0).collect();
+        assert_eq!(keys, [65, 64, 65, 64, 65, 64, 65, 64, 65, 64, 62, 64]);
+        assert_eq!(slow[0].2, 468);
+        assert!(slow[1..].iter().all(|n| n.2 == 93));
         // Half the note, then held.
         let long = on(2, Ornament::Trill, 1000);
         assert_eq!(
@@ -1099,6 +1169,18 @@ mod tests {
             assert_eq!(on(&long, Ornament::LeanAbove), [true, true, false]);
             // Parted by the cut alone, as in Irish music.
             assert_eq!(on(&long, Ornament::Cut), [true, false, false]);
+            // The note after is tongued as after the note written, however short
+            // the last note of the ornament.
+            let on_first = |ornament, ms: i64| {
+                let track = melody(instrument.clone(), ms * 1000, &[(69, 1), (74, 1)]);
+                let track = play_ornaments(track, &[(0, ornament)]);
+                let alone = starts(track.clone());
+                assert_eq!(starts(harmony(track)), alone, "{ornament:?}");
+                alone.last().copied()
+            };
+            assert_eq!(on_first(Ornament::Mordent, 220), Some(true));
+            assert_eq!(on_first(Ornament::ClosedTrill, 600), Some(true));
+            assert_eq!(on_first(Ornament::Cut, 160), Some(false));
             // Slurred as written.
             let short = [(69, 1), (74, 6)];
             assert_eq!(on(&short, Ornament::Mordent), [true, false, false, false]);

@@ -12,7 +12,7 @@
 //! than the first time and otherwise. The costs are set by ear and judgement.
 
 use crate::arrange::bars::Bars;
-use crate::arrange::form::{Again, endings, repeats};
+use crate::arrange::form::{Again, closes, endings, repeats};
 use crate::arrange::hands::{Strike, strikes};
 use crate::arrange::harmony::{Chord, Harmony};
 use crate::arrange::ornaments::{BAR, Line, Ornamented, Place, place};
@@ -243,21 +243,6 @@ struct Tune<'a, 'n> {
 }
 
 impl Tune<'_, '_> {
-    fn key(&self, i: usize) -> Option<u8> {
-        self.notes.get(i).map(|(_, note)| key_of(note.pitch))
-    }
-
-    /// How much the note after `i`, or the same pitch played again after it,
-    /// sounds like an ending; little where `i` does more, as that is the last
-    /// note then and what follows a new start.
-    fn closes(&self, i: usize) -> f64 {
-        let next = self.ends.get(i + 1).copied().unwrap_or(0.0);
-        let again = i + 2 < self.notes.len() && self.key(i + 1) == self.key(i + 2);
-        let next = next.max(if again { self.ends[i + 2] } else { 0.0 });
-        let own = self.ends[i];
-        if own > next { next * (1.0 - own) } else { next }
-    }
-
     fn options(&self, i: usize, tones: &Tones, sounding: &[Strike], price: f64) -> Options {
         let (at, note) = self.notes[i];
         let none = |cost| (Kind::None, cost, None);
@@ -282,7 +267,7 @@ impl Tune<'_, '_> {
         let ends = self.ends[i];
         let starts = i.checked_sub(1).map_or(1.0, |i| self.ends[i]);
         let closes = match to {
-            Some(-2 | -1 | 1) => self.closes(i),
+            Some(-2 | -1 | 1) => closes(self.notes, &self.ends, i),
             _ => 0.0,
         };
         let wants = if long { closes } else { 0.0 };

@@ -4,14 +4,14 @@
 //! the volunteers of the Mutopia Project (see `CREDITS.md`). How often Irish
 //! players cut, strike and roll follows published counts of flute recordings
 //! (`doc/dev/arranging.md`); where they do is by judgement. A harpist's are in
-//! `harp.rs`.
+//! `harp.rs`, those after Quantz in `galant.rs`.
 
 use std::collections::BTreeSet;
 
 use crate::arrange::bars::Bars;
 use crate::arrange::harmony::Harmony;
 use crate::arrange::style::OrnamentStyle;
-use crate::arrange::{harp, track_chords, track_key};
+use crate::arrange::{galant, harp, track_chords, track_key};
 use crate::improvise::melody::lead_line;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
@@ -46,8 +46,9 @@ pub(super) fn chosen(
         OrnamentStyle::Folk => along(&melody, track, bars, |place, note| {
             folk(place, note.length, amount)
         }),
-        OrnamentStyle::Harp => {
+        OrnamentStyle::Harp | OrnamentStyle::Galant => {
             let found;
+            let given = harmony.is_some();
             let harmony = match harmony {
                 Some(harmony) => harmony,
                 None => {
@@ -56,10 +57,15 @@ pub(super) fn chosen(
                     &found
                 }
             };
-            harp::along(&melody, track, bars, amount, harmony)
+            if style == OrnamentStyle::Harp {
+                harp::along(&melody, track, bars, amount, harmony)
+            } else {
+                let heard = given || track.events.len() > melody.len();
+                galant::along(&melody, track, bars, amount, harmony, heard)
+            }
         }
     };
-    if style == OrnamentStyle::Classical {
+    if matches!(style, OrnamentStyle::Classical | OrnamentStyle::Galant) {
         let bass = lower_line(track, &led);
         let options = |place: &Place, _: &TrackNote| classical(place, LOWER * amount);
         let mut lower = along(&bass, track, bars, options);
@@ -179,7 +185,7 @@ pub(super) struct Place {
 
 /// On what a note starts.
 pub(super) const BAR: usize = 0;
-const BEAT: usize = 1;
+pub(super) const BEAT: usize = 1;
 const HALF: usize = 2;
 const FINE: usize = 3;
 
@@ -491,6 +497,7 @@ mod tests {
                 for style in [
                     OrnamentStyle::Classical,
                     OrnamentStyle::Folk,
+                    OrnamentStyle::Galant,
                     OrnamentStyle::Harp,
                 ] {
                     let chosen = ornaments(&track, &bars, style, 1.0, None);

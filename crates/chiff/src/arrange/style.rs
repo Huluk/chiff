@@ -111,6 +111,12 @@ pub enum OrnamentStyle {
     /// Cuts, strikes and rolls, as in Irish music: cuts most on beats and
     /// between notes of one pitch, rolls on notes of a beat or more.
     Folk,
+    /// Trills that close a phrase, with their two last notes, long notes leaned
+    /// on, and now and then a half trill, a mordent or a turn, chosen over the
+    /// whole tune after the flute book of J. J. Quantz (1752). Notes are leaned
+    /// on only where their chords are heard: over a left hand, or with a harmony
+    /// given.
+    Galant,
     /// Shakes where a phrase closes, second voices, chords at its start and
     /// end, now and then a note struck up to or leaned on, after the advice of
     /// the harpist Andrew Lawrence-King. An amount of 0.33 is recommended.
@@ -118,11 +124,14 @@ pub enum OrnamentStyle {
 }
 
 impl OrnamentStyle {
-    /// The style that suits `instrument`: a harpist's on both harps, else
-    /// classical.
+    /// The style that suits `instrument`: a harpist's on both harps, galant on the
+    /// flute, the clarinet and the organ, else classical.
     pub fn usual(instrument: &Instrument) -> OrnamentStyle {
         match instrument.kind() {
             InstrumentKind::Harp => OrnamentStyle::Harp,
+            InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => {
+                OrnamentStyle::Galant
+            }
             _ => OrnamentStyle::Classical,
         }
     }

@@ -75,6 +75,8 @@ pub(crate) struct HarmonyNote {
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
     pub(crate) goes_on: bool,
+    /// How long it counts as for a slur after it.
+    pub(crate) counts_as: Micros,
 }
 
 /// How a harmony's chords are led: with a lead or as block chords, its
@@ -675,7 +677,9 @@ impl Rules<'_> {
             && self.id(before.note) != self.id(next.note)
             && next.start > before.start
             && next.start.0 - before.end().0 <= touching.0
-            && (self.notes[before.note].goes_on || before.length < limit || next.length < limit)
+            && (self.notes[before.note].goes_on
+                || before.length.max(self.notes[before.note].counts_as) < limit
+                || next.length < limit)
     }
 
     /// The pitch and start of each note of `line` tongued following the

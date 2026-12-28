@@ -219,6 +219,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         seed,
                         emphasis: note.emphasis,
                         goes_on: note.goes_on,
+                        counts_as: note.stands_for.unwrap_or(note.length),
                     });
                     continue;
                 }
@@ -234,6 +235,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         seed,
                         emphasis: note.emphasis,
                         goes_on: note.goes_on,
+                        counts_as: note.stands_for.unwrap_or(note.length),
                         gain,
                         accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
                         weight,
@@ -281,6 +283,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             seed,
                             emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
                             goes_on: false,
+                            counts_as: chord.length,
                         });
                     }
                     if chord.accent.is_some()

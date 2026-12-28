@@ -43,6 +43,8 @@ pub(crate) struct MelodyEvent {
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
     pub(crate) goes_on: bool,
+    /// How long it counts as for a slur after it.
+    pub(crate) counts_as: Micros,
     pub(crate) gain: f64,
     pub(crate) accent: f64,
     pub(crate) weight: Option<f64>,
@@ -446,14 +448,24 @@ fn winds(
     rate: u32,
     ends: Option<(u64, Micros)>,
 ) -> Vec<Placed> {
-    let slurred = |k: usize| {
+    let limit = articulation.slur_limit;
+    // The rule of a run, but for the notes of an ornament.
+    let join = |k: usize| {
         let (Some(before), note) = (k.checked_sub(1).map(|k| &notes[k]), &notes[k]) else {
-            return false;
+            return notes[k].join;
         };
-        before.goes_on
-            && note.join == Join::Auto
-            && before.hz != note.hz
-            && before.end() == note.start
+        let follows = before.hz != note.hz && before.end() == note.start;
+        if note.join != Join::Auto || !follows {
+            note.join
+        } else if before.goes_on {
+            Join::Slur
+        } else if before.length < limit && before.counts_as >= limit && note.length >= limit {
+            let attack = attack_at(note.hz);
+            let attack_fraction = run::tongued_share(note.length, attack, true, articulation);
+            Join::Onset(Onset::Tongued { attack_fraction })
+        } else {
+            note.join
+        }
     };
     let line: Vec<LineNote> = notes
         .iter()
@@ -462,7 +474,7 @@ fn winds(
             hz: note.hz,
             start: note.start,
             length: note.length,
-            join: if slurred(k) { Join::Slur } else { note.join },
+            join: join(k),
             seed: note.seed,
         })
         .collect();
