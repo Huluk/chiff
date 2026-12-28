@@ -399,18 +399,26 @@ fn one_by_one(
     let (after, fade) = run::ending(closing, room, release(kind));
     let held = Micros(stops.0 + after.0 - start.0);
     let at = sample_at(start, rate);
-    let capped = held.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
+    // A cello's clip rings out by itself from where its bow leaves.
+    let bowed = kind == InstrumentKind::Cello;
+    let rings_out = bowed && closing.0 > 0 && after == closing;
+    let played = if bowed {
+        Micros(stops.0 - start.0)
+    } else {
+        held
+    };
+    let capped = played.0.saturating_add(coda(kind).0) > MAX_NOTE.0;
     let count = if capped {
         usize::MAX
     } else {
         usize::try_from(sample_at(Micros(start.0 + held.0), rate) - at).unwrap_or(usize::MAX)
     };
-    let fade_out = if capped {
+    let fade_out = if capped || rings_out {
         0
     } else {
         usize::try_from(sample_at(fade, rate)).unwrap_or(usize::MAX)
     };
-    let sound = Note::new(instrument.clone(), note.hz, render_length(kind, held))
+    let sound = Note::new(instrument.clone(), note.hz, render_length(kind, played))
         .seed(note.seed)
         .emphasis(note.emphasis);
     (

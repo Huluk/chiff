@@ -3,7 +3,7 @@
 use core::f64::consts::{LN_2, PI};
 
 use crate::instrument::GuitarAttack;
-use crate::math::{self, note_of};
+use crate::math;
 use crate::random::{Random, seed_for, seed_of};
 use crate::signal::{from_db, rms_of};
 use crate::synth::body::Burst;
@@ -22,6 +22,8 @@ pub(super) struct Stroke {
     /// Its place in [`Kind::strings`].
     pub(super) string: usize,
     pub(super) hz: f64,
+    /// Its note on the guitar's strings.
+    pub(super) key: f64,
     pub(super) start: Micros,
     pub(super) attack: GuitarAttack,
     /// Whether the hand passes on to other strings.
@@ -565,7 +567,7 @@ fn swings(
     rate: u32,
 ) -> (Vec<Swing>, Vec<Held>) {
     let string = &kind.strings[stroke.string];
-    let fret = math::max(0.0, note_of(stroke.hz) - string.open);
+    let fret = math::max(0.0, stroke.key - string.open);
     let share = kind.reach * stroke.place / (0.65 * 2f64.powf(-fret / 12.0));
     let share = math::min(share, 0.45);
     let mut partials = partials(kind, string, stroke, fret, share, rate);

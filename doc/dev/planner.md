@@ -59,7 +59,10 @@ harpsichord's holds its stops as bits too where they are not the default
 voice's: its base, what its singer and its options change of the
 defaults, its phone, and the length of its note, or of each note of its
 line with the note's Hz and phone. A passage of the cello's holds its steps, one more on
-either side where there is one, and how each of its bows is led.
+either side where there is one, and how each of its bows is led; a note alone holds its
+length, as its bow is shaped by it. A guitar's and a cello's hold how their open strings
+are tuned where A4 is not 440 Hz, in semitones from there as bits
+(`guitar_flat_top_strung…`).
 Fields are apart by `-`, which none holds: two ids never print
 alike. An id is of ASCII letters, digits, `-` and `_`. A plan lists each
 once, in the order of its first use.
@@ -76,7 +79,8 @@ most 60 s. Its placements
 cut each note where it ends and fade it there, so the coda is not
 heard. The voice is rendered for the length of its note or
 line and its release, and fades itself out; where the track's fade-out ends within one, it
-is still rendered whole and cut there.
+is still rendered whole and cut there. The cello is rendered for its note and its
+release of 600 ms, over which it rings out by itself.
 
 A clip is never longer than level 1's longest note, 60 s. A note held
 into the coda and the release before it (held to within 0.2 s of 60 s) sounds to the
@@ -100,7 +104,7 @@ at 24, 44.1, 48 and 96 kHz from 27.5 to 880 Hz against 3 and 8 s:
 | Harp (notes, chords, strokes) | 580 ms |
 | Plain tone, clarinet | every length, as checked from 30 ms at 110 Hz to 1 kHz against 20 s |
 | Organ, notes and chords | every length, as checked from 20 ms at 65 Hz to 1 kHz against 4 s |
-| Voice | not applicable: the id holds the length |
+| Voice, cello | not applicable: the id holds the length |
 
 The plain tone, the clarinet and the organ take their level from 1.5 s of the note
 however long the render, so they are rendered for their own length. The

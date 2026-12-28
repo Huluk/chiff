@@ -45,6 +45,21 @@ fn plays_at_note_loudness() {
     }
 }
 
+/// An open string is played open whatever A4 it is tuned to.
+#[test]
+fn keeps_its_strings_at_any_a4() {
+    for a4 in [392.0, 415.0, 440.0, 466.0] {
+        let Instrument::Cello(cello) = cello(1.0).strung_to(a4) else {
+            panic!("a cello")
+        };
+        for open in [36, 43, 50, 57] {
+            let key = super::key_on(&cello, hz(open) * a4 / 440.0);
+            let string = super::strings::string_of(key);
+            assert_eq!(string.lowest, f64::from(open), "{a4}");
+        }
+    }
+}
+
 #[test]
 fn plays_the_pitch_asked_for() {
     for key in [36, 48, 57, 72] {

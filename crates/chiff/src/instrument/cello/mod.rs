@@ -3,6 +3,7 @@
 //! cello's wood (`wood.rs`), at note loudness. A run is one bow after another
 //! on the same wood, which rings on through all of them.
 
+use crate::instrument::Cello;
 use crate::math::note_of;
 use crate::sound::{Join, Onset, Step};
 use crate::synth::fade_out;
@@ -50,6 +51,18 @@ pub(crate) fn attack_at(hz: f64) -> Micros {
     Micros::from_millis((95.0 - 1.1 * (note_of(hz) - 36.0)).clamp(50.0, 95.0) as i64)
 }
 
+/// How long the string of a note of `cello` at `hz` rings on, in seconds for a
+/// fall by a factor of e.
+pub(crate) fn rings_at(cello: &Cello, hz: f64) -> f64 {
+    strings::string_of(key_on(cello, hz)).rings
+}
+
+/// Which note `hz` is on the strings of `cello`, as a MIDI note, fractions
+/// included: 57 on the open A string, whatever A4 that is tuned to.
+fn key_on(cello: &Cello, hz: f64) -> f64 {
+    note_of(hz) - cello.strung
+}
+
 /// The `attack` of a note `length` long: a short note speaks sooner.
 fn within(attack: Micros, length: Micros) -> Micros {
     Micros(attack.0.min(length.0 / 3))
@@ -65,9 +78,9 @@ fn close(rate: u32, out: &mut [f32]) {
 /// of a longer note, cut at `length`. Returns how many samples it appended.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_note(
+    cello: &Cello,
     hz: f64,
     length: Micros,
-    vibrato: f64,
     share: f64,
     start_only: bool,
     seed: i64,
@@ -88,6 +101,7 @@ pub(crate) fn render_note(
     };
     let note = Bowed {
         hz,
+        key: key_on(cello, hz),
         start: 0,
         written: 0,
         end,
@@ -98,17 +112,17 @@ pub(crate) fn render_note(
         seed,
     };
     let start = out.len();
-    play(&[note], 1, &[], true, total, vibrato, rate, out);
+    play(&[note], 1, &[], true, total, cello.vibrato, rate, out);
     if !start_only {
         close(rate, &mut out[start..]);
     }
     total
 }
 
-/// The notes of the run of `steps` as the bow plays them at `rate`, and how long
-/// the run is, the last of them rung out. A note slurred to the one before stays
-/// on its bow, any other turns the bow.
-fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros) {
+/// The notes of the run of `steps` as the bow of `cello` plays them at `rate`,
+/// and how long the run is, the last of them rung out. A note slurred to the one
+/// before stays on its bow, any other turns the bow.
+fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros) {
     let mut notes: Vec<Bowed> = Vec::new();
     let mut at = Micros(0);
     let mut before: Option<(f64, Micros)> = None;
@@ -152,6 +166,7 @@ fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros) {
         }
         notes.push(Bowed {
             hz: note.hz,
+            key: key_on(cello, note.hz),
             start,
             written,
             end: samples_for(at, rate) as usize,
@@ -170,18 +185,27 @@ fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros) {
 /// Appends the run of `steps`, already checked, to `out` at `rate`; returns
 /// how many samples it appended.
 pub(crate) fn render_run(
+    cello: &Cello,
     steps: &[Step],
-    vibrato: f64,
     seed: i64,
     rate: u32,
     out: &mut Vec<f32>,
 ) -> usize {
-    let (notes, length) = bowed(steps, seed, rate);
+    let (notes, length) = bowed(cello, steps, seed, rate);
     let total = samples_for(length, rate) as usize;
     let start = out.len();
     let hz: Vec<f64> = notes.iter().map(|note| note.hz).collect();
     let led = lead(&notes, &hz, rate);
-    play(&notes, notes.len(), &led, true, total, vibrato, rate, out);
+    play(
+        &notes,
+        notes.len(),
+        &led,
+        true,
+        total,
+        cello.vibrato,
+        rate,
+        out,
+    );
     close(rate, &mut out[start..]);
     total
 }

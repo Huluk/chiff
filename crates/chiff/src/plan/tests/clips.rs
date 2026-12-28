@@ -27,6 +27,37 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     );
 }
 
+/// The open strings of a guitar and a cello are tuned to the session's A4, and
+/// a clip's id says so where that is not 440 Hz.
+#[test]
+fn tunes_the_open_strings_to_the_session() {
+    let cello = Instrument::Cello(crate::Cello::default());
+    for (instrument, name) in [
+        (guitar(), "k1-guitar_flat_top"),
+        (cello, "k1-cello_3ff0000000000000"),
+    ] {
+        let track = Track::new(instrument.clone(), Style::Single, vec![note(57, 0, 1000)]);
+        for (a4, strung) in [(440.0, "-r"), (415.0, "_strung")] {
+            let session = session().a4(a4);
+            let plan = session.plan(&track).unwrap();
+            let clip = &plan.clips()[0];
+            let id = clip.id().as_str();
+            assert!(id.starts_with(&format!("{name}{strung}")), "{id}");
+            let Sound::Note(planned) = clip.sound() else {
+                panic!("a note")
+            };
+            let at_440 = Note {
+                instrument: instrument.clone(),
+                ..planned.clone()
+            };
+            let mut renderer = session.renderer();
+            let at_440 = renderer.render(&Sound::Note(at_440)).unwrap().samples;
+            let planned = renderer.render(clip.sound()).unwrap().samples;
+            assert_eq!(planned == at_440, a4 == 440.0, "{id}");
+        }
+    }
+}
+
 #[test]
 fn ids_the_clarinet_by_its_kind() {
     let id = |sound| {
@@ -98,6 +129,39 @@ fn counts_the_samples_each_clip_renders() {
             }
         }
     }
+}
+
+/// A cello's bow is shaped by its length and leaves the string where its note
+/// ends, in a track as alone; its clip rings out by itself.
+#[test]
+fn bows_a_note_as_long_as_it_is_held() {
+    let cello = || Instrument::Cello(crate::Cello::default());
+    let plan = |length, end| {
+        let track = Track::new(cello(), Style::Single, vec![note(50, 0, length)]).seed(3);
+        session().plan(&track.note_end(end)).unwrap()
+    };
+    for length in [100, 700, 2000] {
+        let plan = plan(length, NoteEnd::Release);
+        let (clip, p) = (&plan.clips()[0], &plan.placements()[0]);
+        let mut renderer = session().renderer();
+        let Sound::Note(planned) = clip.sound() else {
+            panic!("a note")
+        };
+        let alone = Note::new(cello(), planned.hz, ms(length)).seed(planned.seed);
+        let alone = renderer.render(&Sound::Note(alone)).unwrap().samples;
+        assert!(
+            renderer.render_clip(clip).unwrap().samples == alone,
+            "{length}"
+        );
+        assert_eq!((p.count, p.fade_out), (alone.len(), 0), "{length}");
+    }
+    let faded = plan(700, NoteEnd::Fade);
+    let p = &faded.placements()[0];
+    let samples = |length| samples_for(ms(length), 48_000) as usize;
+    assert_eq!((p.count, p.fade_out), (samples(700), samples(50)));
+    assert_eq!(faded.clips()[0].samples(), samples(1300));
+    let id = |length| plan(length, NoteEnd::Release).clips()[0].id().clone();
+    assert_ne!(id(700), id(2000));
 }
 
 #[test]

@@ -88,7 +88,7 @@ sounds with ids and mixed block by block on demand.
   vary velocities a little by themselves, tried on the reference files; a part
   with no chords tells nothing.
 - **MIDI played live**: [files](../../crates/chiff-midi/README.md) are read. The
-  start of a note is the same however long it is held, but for the voice, so
+  start of a note is the same however long it is held, but for the voice and the cello, so
   a player could sound the first 0.6 s of each key from ahead and render on
   while it is held; measured on three keys of each instrument. Ornaments then:
   those that begin with the note played, such as a short shake or a second voice,

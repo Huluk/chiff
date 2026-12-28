@@ -9,6 +9,7 @@ use crate::synth::{double_rate, render_rate};
 use crate::time::{Micros, samples_for};
 
 use super::body::Body;
+use super::key_on;
 use super::kinds::{Kind, kind};
 use super::strings::{Finger, Held, Plucked, Slur, Stroke};
 use super::strum::{drawn, strings_of};
@@ -101,7 +102,7 @@ pub(super) fn sound(
     let mut force = vec![0.0; count];
     let mut index = 0;
     for phrase in notes.chunk_by(|_, next| next.slurred) {
-        let string = string_of(kind, phrase);
+        let string = string_of(guitar, kind, phrase);
         let seeds = |i: usize| match seed {
             0 => 0,
             _ => seed.wrapping_add((index + i) as u64),
@@ -109,6 +110,7 @@ pub(super) fn sound(
         let stroke = |i: usize, gain: f64| Stroke {
             string,
             hz: phrase[i].hz,
+            key: key_on(guitar, phrase[i].hz),
             start: Micros(0),
             attack,
             strummed: false,
@@ -160,8 +162,8 @@ pub(super) fn sound(
 
 /// The string of `phrase`, notes slurred together: where the lowest of
 /// them lies lowest on the neck.
-fn string_of(kind: &Kind, phrase: &[Note]) -> usize {
-    let keys = phrase.iter().map(|note| note_of(note.hz));
+fn string_of(guitar: &Guitar, kind: &Kind, phrase: &[Note]) -> usize {
+    let keys = phrase.iter().map(|note| key_on(guitar, note.hz));
     let lowest = keys.fold(f64::INFINITY, math::min);
     strings_of(&[lowest], &kind.strings)[0]
 }

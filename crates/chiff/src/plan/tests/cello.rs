@@ -67,6 +67,24 @@ fn plays_a_phrase_as_its_run() {
     assert_eq!(later.placements()[0].at, 48_000);
 }
 
+/// A melody stays on the strings it is written for whatever A4 they are tuned to.
+#[test]
+fn keeps_a_melody_on_its_strings_at_any_a4() {
+    let session = session().a4(415.0);
+    let (track, run) = tune(&[(50, 500, 0), (57, 700, 0), (43, 900, 0)], 0);
+    let plan = session.plan(&track).unwrap();
+    let mut renderer = session.renderer();
+    let played = renderer.render(plan.clips()[0].sound()).unwrap().samples;
+    let steps = [(50, 500), (57, 700), (43, 900)]
+        .map(|(key, length)| Step::note(crate::plan::tuning::key_hz(key, 0.0, 415.0), ms(length)));
+    let mut on = |cello| {
+        let run = Run::new(cello, steps.to_vec()).seed(run.seed);
+        renderer.render(&Sound::Run(run)).unwrap().samples
+    };
+    assert!(played == on(cello().strung_to(415.0)));
+    assert!(played != on(cello()));
+}
+
 /// A longer one is rendered phrase by phrase, and led as its run all the same:
 /// added, they are the run but around where a bow takes the string over.
 #[test]

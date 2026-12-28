@@ -73,7 +73,7 @@ impl Clip {
         }
     }
 
-    /// What its samples depend on, its length aside but on the voice.
+    /// What its samples depend on, its length aside but on the voice and the cello.
     pub fn id(&self) -> &ClipId {
         &self.id
     }
@@ -127,7 +127,7 @@ impl Clip {
 }
 
 /// What a clip's samples depend on, and nothing else, but its length
-/// (on the voice, whose every sample depends on its length,
+/// (on the voice and the cello, whose every sample depends on its length,
 /// its length too; for a release, how long its note was held) and, on the organ, its
 /// data: for the same data given to one
 /// session, equal ids give equal samples, bit for bit, within one chiff
@@ -189,7 +189,10 @@ impl ClipId {
                     let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
                     let _ = write!(id, "-k{}", key.clamp(low, high));
                 }
-                if instrument.kind() == InstrumentKind::Voice {
+                if matches!(
+                    instrument.kind(),
+                    InstrumentKind::Voice | InstrumentKind::Cello
+                ) {
                     let _ = write!(id, "-l{}", note.length.0);
                 }
                 note.seed
@@ -326,7 +329,7 @@ fn name(instrument: &Instrument) -> String {
             }
         }
         Instrument::Guitar(guitar) => format!(
-            "guitar_{}{}",
+            "guitar_{}{}{}",
             match guitar.kind {
                 GuitarKind::ArchTop => "arch_top",
                 GuitarKind::FlatTop => "flat_top",
@@ -336,7 +339,8 @@ fn name(instrument: &Instrument) -> String {
                 None => "",
                 Some(GuitarAttack::Pick) => "_pick",
                 Some(GuitarAttack::Finger) => "_finger",
-            }
+            },
+            strung(guitar.strung)
         ),
         Instrument::Flute(flute) => format!(
             "flute_{}_v{:016x}",
@@ -355,11 +359,24 @@ fn name(instrument: &Instrument) -> String {
             ClarinetSound::Only(ClarinetKind::BFlat) => "clarinet_b_flat",
         }
         .into(),
-        Instrument::Cello(cello) => format!("cello_{:016x}", cello.vibrato.to_bits()),
+        Instrument::Cello(cello) => format!(
+            "cello_{:016x}{}",
+            cello.vibrato.to_bits(),
+            strung(cello.strung)
+        ),
         Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),
         Instrument::Voice(voice) => voice::id_of(voice),
         Instrument::Claves(_) => "claves".into(),
         Instrument::Metronome(_) => "metronome".into(),
+    }
+}
+
+/// The tuning of the open strings in an id: none at A4 = 440 Hz.
+fn strung(semitones: f64) -> String {
+    if semitones == 0.0 {
+        String::new()
+    } else {
+        format!("_strung{:016x}", semitones.to_bits())
     }
 }
 
@@ -421,13 +438,16 @@ pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u3
 /// How many samples `run`, a voice's line or a passage of the cello, renders to
 /// at `sample_rate`.
 fn line_samples(run: &Run, sample_rate: u32) -> usize {
-    if let Some(passage) = &run.passage {
-        return cello::passage::extent(run, passage, sample_rate).1;
+    match (&run.instrument, &run.passage) {
+        (Instrument::Cello(cello), Some(passage)) => {
+            cello::passage::extent(cello, run, passage, sample_rate).1
+        }
+        (Instrument::Voice(voice), _) => {
+            let length = samples_for(run_length(run), sample_rate).max(0) as usize;
+            length + voice::tail(voice, sample_rate)
+        }
+        _ => unreachable!("only a voice's lines and a cello's passages are clips"),
     }
-    let Instrument::Voice(voice) = &run.instrument else {
-        unreachable!("only a voice's lines and a cello's passages are clips")
-    };
-    samples_for(run_length(run), sample_rate).max(0) as usize + voice::tail(voice, sample_rate)
 }
 
 /// All steps of `run` together.

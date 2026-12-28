@@ -89,6 +89,20 @@ fn strums_in_the_order_of_pitch() {
     );
 }
 
+/// An open chord of C is played open whatever A4 the strings are tuned to.
+#[test]
+fn keeps_its_strings_at_any_a4() {
+    for a4 in [392.0, 415.0, 440.0, 466.0] {
+        let Instrument::Guitar(guitar) = guitar(GuitarKind::FlatTop).strung_to(a4) else {
+            panic!("a guitar")
+        };
+        let keys = [48.0, 52.0, 55.0, 60.0, 64.0];
+        let keys = keys.map(|key| super::key_on(&guitar, hz_of(key) * a4 / 440.0));
+        let strings = &super::kind(guitar.kind).strings;
+        assert_eq!(super::strings_of(&keys, strings), [1, 2, 3, 4, 5], "{a4}");
+    }
+}
+
 /// Seeds vary the pluck and the strum, each its own way every time.
 #[test]
 fn seeds_vary_the_strum() {

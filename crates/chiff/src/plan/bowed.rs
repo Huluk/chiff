@@ -53,10 +53,10 @@ pub(crate) fn bowed(
     let seed = notes[0].seed;
     let gain = |note: &MelodyEvent| note.gain * note.accent;
     let mut placed = Vec::new();
-    for played in passage::passages(&steps, &written, seed as i64, rate) {
+    for played in passage::passages(cello, &steps, &written, seed as i64, rate) {
         let mut run = Run::new(instrument.clone(), steps[played.steps].to_vec())
             .seed(seed.wrapping_add(played.first as u64));
-        let (from, _) = passage::extent(&run, &played.passage, rate);
+        let (from, _) = passage::extent(cello, &run, &played.passage, rate);
         run.passage = Some(played.passage);
         let clip = Clip::new(Sound::Run(run), rate);
         let own = &notes[played.first..played.first + played.count];

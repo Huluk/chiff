@@ -343,6 +343,7 @@ mod tests {
                 ahead = f64::min(0.035, rest / 2.0);
                 Bowed {
                     hz: 440.0 * (f64::from(key - 69) / 12.0).exp2(),
+                    key: f64::from(key),
                     start,
                     written,
                     end,
@@ -420,6 +421,7 @@ mod tests {
                 let end = start + length * RATE as usize / 1000;
                 notes.push(Bowed {
                     hz: hz(key),
+                    key: f64::from(key),
                     start,
                     written: start,
                     end,

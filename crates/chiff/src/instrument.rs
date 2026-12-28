@@ -1,6 +1,7 @@
 use core::ops::RangeInclusive;
 
-use crate::pitch::Key;
+use crate::math::note_of;
+use crate::pitch::{A4_KEY, Key};
 use crate::time::Micros;
 
 pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
@@ -223,11 +224,17 @@ pub struct Cello {
     /// How deep it vibrates, as a share of a cellist's usual vibrato, from 0
     /// (straight) to 1 (the default); see [`Cello::vibrato`].
     pub vibrato: f64,
+    /// How far its open strings are tuned above those at A4 = 440 Hz, in
+    /// semitones, given by the planner.
+    pub(crate) strung: f64,
 }
 
 impl Default for Cello {
     fn default() -> Cello {
-        Cello { vibrato: 1.0 }
+        Cello {
+            vibrato: 1.0,
+            strung: 0.0,
+        }
     }
 }
 
@@ -238,7 +245,10 @@ impl Cello {
     /// outside 0..=1, or NaN, is refused when rendering
     /// ([`Error::InvalidVibrato`](crate::Error::InvalidVibrato)).
     pub fn vibrato(self, share: f64) -> Cello {
-        Cello { vibrato: share }
+        Cello {
+            vibrato: share,
+            ..self
+        }
     }
 }
 
@@ -412,6 +422,9 @@ pub struct Guitar {
     /// How the strings are struck; by default none: a note alone with a
     /// finger, a strum with a pick on steel, a finger on nylon.
     pub attack: Option<GuitarAttack>,
+    /// How far its open strings are tuned above those at A4 = 440 Hz, in
+    /// semitones, given by the planner.
+    pub(crate) strung: f64,
 }
 
 impl Guitar {
@@ -493,6 +506,17 @@ impl InstrumentKind {
 }
 
 impl Instrument {
+    /// This instrument, the open strings of a guitar or a cello tuned to A4
+    /// at `a4_hz`.
+    pub(crate) fn strung_to(self, a4_hz: f64) -> Instrument {
+        let strung = note_of(a4_hz) - f64::from(A4_KEY);
+        match self {
+            Instrument::Guitar(guitar) => Instrument::Guitar(Guitar { strung, ..guitar }),
+            Instrument::Cello(cello) => Instrument::Cello(Cello { strung, ..cello }),
+            other => other,
+        }
+    }
+
     /// This instrument without its options.
     pub fn kind(&self) -> InstrumentKind {
         match self {

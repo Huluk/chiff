@@ -47,7 +47,7 @@ pub struct Note {
     pub hz: f64,
     /// How long the note is held: its key down, its string left to ring,
     /// its breath blown. Up to there it sounds the same however long it is
-    /// held; its release follows, on every instrument (`doc/concepts.md`,
+    /// held, but on a voice and a cello; its release follows, on every instrument (`doc/concepts.md`,
     /// "A note's length"), so its samples are longer
     /// ([`crate::Samples::held`]).
     pub length: Micros,

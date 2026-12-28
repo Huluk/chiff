@@ -21,6 +21,8 @@ use crate::synth::run::hold_peak;
 /// to set the string swinging. `joined` where another follows at once.
 pub(super) struct Bowed {
     pub(super) hz: f64,
+    /// Its note on the cello's strings.
+    pub(super) key: f64,
     pub(super) start: usize,
     /// Where its step starts: the bow may be there sooner.
     pub(super) written: usize,
@@ -268,7 +270,7 @@ pub(super) fn play(
     // Where in its swing the string is as a bow takes it over.
     let mut swung = 0.0;
     while from < count {
-        let on = |note: &Bowed| string_of(note_of(note.hz)).lowest;
+        let on = |note: &Bowed| string_of(note.key).lowest;
         let string = on(&notes[from]);
         let more = notes[from + 1..]
             .iter()
@@ -423,7 +425,7 @@ fn stroke(
     let (first, last) = (&notes[0], &notes[notes.len() - 1]);
     let start = first.start;
     let end = last.end.min(force.len());
-    let string = string_of(note_of(last.hz));
+    let string = string_of(last.key);
     let near = |next: usize| stays_on(end, next, rate);
     // The last of the release is the wood's alone.
     let ringing = ((RELEASE.0 as f64 / 1e6 - 0.08) / seconds) as usize;
@@ -453,10 +455,9 @@ fn stroke(
         .iter()
         .zip(&own)
         .map(|(note, own)| {
-            let key = note_of(note.hz);
             // No finger is on the open C string.
-            let open = f64::from(key > 36.5);
-            let along = ((key - 36.0) / 33.0).clamp(0.0, 1.0);
+            let open = f64::from(note.key > 36.5);
+            let along = ((note_of(note.hz) - 36.0) / 33.0).clamp(0.0, 1.0);
             vibrato
                 * open
                 * (VIBRATO_OWN.0 * own[0]).exp2()
@@ -467,7 +468,7 @@ fn stroke(
         .iter()
         .zip(&depths)
         .map(|(note, &cents)| {
-            let voice: &Voice = string_of(note_of(note.hz));
+            let voice: &Voice = string_of(note.key);
             let drive = voice.drive(note.hz, highest);
             let gain = level(&drive, note.hz, cents, wood, weight);
             period(&drive, down * gain, note.hz, seed_for(-55, note.seed))
@@ -496,7 +497,7 @@ fn stroke(
         .iter()
         .zip(notes)
         .map(|(p, n)| {
-            HISS * string_of(note_of(n.hz)).hiss
+            HISS * string_of(n.key).hiss
                 * (p.firm.iter().map(|x| x * x).sum::<f64>() / PERIOD as f64).sqrt()
         })
         .collect::<Vec<_>>();

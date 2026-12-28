@@ -23,7 +23,12 @@ What someone calling chiff meets differently, one section per version of
   are slower, gather pace and come only on notes long enough for them, and the bow presses on a
   leaned note and eases into the one it leads to. On other instruments nothing changes.
 - **A run on the cello rings out** also where it ends with a rest shorter than its
-  release of 600 ms, which cut it off.
+  release of 600 ms, which cut it off. In a track the bow leaves the string where the
+  note ends; it went on under the release.
+- **The guitar and the cello keep their strings at any A4**: in a track their open
+  strings are tuned to the session's A4. At 415 Hz an open chord was fretted, and the
+  cello's open strings were played on the one below. At 440 Hz nothing changes, nor does a
+  sound rendered without a session.
 - **Hammer-ons and pull-offs on the guitar**: it plays runs (`Sound::Run`). A
   `Join::Slur` up is a hammer-on, down a pull-off, on the string that sounds;
   `Join::Auto` plucks every note. `Capability::Run` and `Capability::Slur` are now
