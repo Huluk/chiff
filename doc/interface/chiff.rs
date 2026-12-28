@@ -239,6 +239,7 @@ pub struct PlainTone {}
 pub struct Piano {
     pub kind: PianoKind,
     pub pedal: PianoPedal,
+    // and private fields
 }
 impl Piano {
     pub fn kind(self, kind: PianoKind) -> Piano;

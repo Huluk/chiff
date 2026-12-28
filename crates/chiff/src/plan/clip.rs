@@ -306,7 +306,7 @@ fn name(instrument: &Instrument) -> String {
     match instrument {
         Instrument::PlainTone(_) => "plain_tone".into(),
         Instrument::Piano(piano) => format!(
-            "piano{}{}",
+            "piano{}{}{}",
             match piano.kind {
                 PianoKind::Grand => "",
                 PianoKind::Upright => "_upright",
@@ -314,6 +314,14 @@ fn name(instrument: &Instrument) -> String {
             match piano.pedal {
                 PianoPedal::Up => "",
                 PianoPedal::Down => "_pedal",
+            },
+            // Only the strings that ring along with the pedal down are tuned
+            // apart from the note.
+            match &piano.strung {
+                Some(strung) if piano.pedal == PianoPedal::Down => {
+                    format!("_strung{:016x}", strung.mark())
+                }
+                _ => String::new(),
             }
         ),
         Instrument::Harp(harp) => match harp.kind {

@@ -58,6 +58,72 @@ fn tunes_the_open_strings_to_the_session() {
     }
 }
 
+/// Where a keyboard map sets the pitch, the open strings follow it, not A4.
+#[test]
+fn tunes_the_open_strings_to_a_keyboard_map() {
+    let map = "0\n0\n127\n60\n69\n415.0\n0\n";
+    let mapped = TuningTable::scala("equal\n1\n100.0\n", Some(map)).unwrap();
+    let mapped = session().tuning(Tuning::Table(mapped));
+    let cello = Instrument::Cello(crate::Cello::default());
+    for instrument in [guitar(), cello] {
+        assert_eq!(
+            mapped.strung(instrument.clone()),
+            session().a4(415.0).strung(instrument)
+        );
+    }
+}
+
+/// The strings that ring along with the pedal down are tuned as the session
+/// tunes, and a clip's id says so where that is not equal temperament at 440
+/// Hz; with the pedal up nothing depends on it.
+#[test]
+fn tunes_the_strings_that_ring_along() {
+    let mut meantone = [0.0; 12];
+    meantone[3] = 20.5;
+    let meantone = Tuning::Table(TuningTable::twelve(meantone));
+    let clip = |session: &Session, down: bool| {
+        let pedal = if down {
+            vec![(ms(0), ms(4000))]
+        } else {
+            vec![]
+        };
+        let track = Track::new(piano(), Style::Single, vec![note(60, 0, 3000)]).pedal(pedal);
+        session.plan(&track).unwrap().clips()[0].clone()
+    };
+    // How loud the string of D♯4 is late in the note, `off` cents from where
+    // it is in equal temperament at 440 Hz.
+    let loud = |session: &Session, off: f64| {
+        let clip = clip(session, true);
+        let samples = session.renderer().render(clip.sound()).unwrap().samples;
+        let late = &samples[48_000..96_000];
+        let hz = crate::pitch::hz_of(63.0 + off / 100.0);
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, &sample) in late.iter().enumerate() {
+            let turn = 2.0 * core::f64::consts::PI * i as f64 / 48_000.0;
+            let sample = f64::from(sample) * (1.0 - turn.cos());
+            re += sample * (turn * hz).cos();
+            im += sample * (turn * hz).sin();
+        }
+        re.hypot(im)
+    };
+    let mut ids = vec![clip(&session(), true).id().as_str().to_owned()];
+    assert!(ids[0].starts_with("k1-piano_pedal-r"), "{}", ids[0]);
+    for (session, off) in [
+        (session().a4(432.0), -31.77),
+        (session().tuning(meantone), 20.5),
+    ] {
+        assert!(loud(&session, off) > 3.0 * loud(&session, 0.0), "{off}");
+        let id = clip(&session, true).id().as_str().to_owned();
+        assert!(id.starts_with("k1-piano_pedal_strung"), "{id}");
+        ids.push(id);
+        let up = clip(&session, false);
+        assert!(up.id().as_str().starts_with("k1-piano-r"));
+    }
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), 3);
+}
+
 #[test]
 fn ids_the_clarinet_by_its_kind() {
     let id = |sound| {

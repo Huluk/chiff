@@ -63,6 +63,7 @@ impl Key<'_> {
             self.hz,
             self.emphasis,
             pedal,
+            self.piano.strung.as_ref(),
             self.seed,
             rate,
         )

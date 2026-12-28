@@ -28,7 +28,12 @@ What someone calling chiff meets differently, one section per version of
 - **The guitar and the cello keep their strings at any A4**: in a track their open
   strings are tuned to the session's A4. At 415 Hz an open chord was fretted, and the
   cello's open strings were played on the one below. At 440 Hz nothing changes, nor does a
-  sound rendered without a session.
+  sound rendered without a session. Where a Scala keyboard map sets the pitch, they follow
+  the map.
+- **The piano's other strings are in tune with its notes**: those that ring along with
+  the pedal down follow the session's A4 and tuning. They were always in equal
+  temperament at 440 Hz, 32 cents too high at 432 Hz. In that tuning nothing changes, nor
+  does a sound rendered without a session.
 - **Hammer-ons and pull-offs on the guitar**: it plays runs (`Sound::Run`). A
   `Join::Slur` up is a hammer-on, down a pull-off, on the string that sounds;
   `Join::Auto` plucks every note. `Capability::Run` and `Capability::Slur` are now

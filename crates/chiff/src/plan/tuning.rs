@@ -3,6 +3,8 @@
 use core::f64::consts::LN_2;
 
 use crate::error::Error;
+use crate::math::note_of;
+use crate::pitch::KeyTuning;
 
 /// How keys get their Hz. Tracks of one session are tuned together.
 #[non_exhaustive]
@@ -140,6 +142,29 @@ impl TuningTable {
             return Err(invalid_key(key));
         }
         Ok(cents)
+    }
+
+    /// Where A4 is as tuned here with A4 at `a4_hz`: at key 69 where twelve
+    /// keys are about an octave, else at `a4_hz`, as key 69 is no A then.
+    pub(crate) fn a4(&self, a4_hz: f64) -> f64 {
+        let hz = |key| self.hz(key, a4_hz).ok();
+        let Some(tuned) = hz(69) else {
+            return a4_hz;
+        };
+        let is_octave = |low: u8| match (hz(low), hz(low + 12)) {
+            (Some(low), Some(high)) => (note_of(high) - note_of(low) - 12.0).abs() < 0.5,
+            _ => false,
+        };
+        if (0..=MAX_KEY - 12).any(is_octave) {
+            tuned
+        } else {
+            a4_hz
+        }
+    }
+
+    /// Every key as tuned here with A4 at `a4_hz`.
+    pub(crate) fn keys(&self, a4_hz: f64) -> Option<KeyTuning> {
+        KeyTuning::of(|key| self.hz(key, a4_hz).ok())
     }
 
     /// Whether the table can tune: offsets finite.
@@ -484,6 +509,26 @@ mod tests {
         assert!(
             (table.cents(81, 415.0).unwrap() - 1200.0 * (440.0f64 / 415.0).log2()).abs() < 1e-9
         );
+    }
+
+    #[test]
+    fn finds_a4_as_tuned() {
+        let equal = TuningTable::equal();
+        assert_eq!((equal.a4(440.0), equal.a4(415.0)), (440.0, 415.0));
+        assert_eq!(
+            (equal.keys(440.0), equal.keys(415.0).is_some()),
+            (None, true)
+        );
+        let at_415 = "0\n0\n127\n60\n69\n415.0\n0\n";
+        let semitones = "equal\n1\n100.0\n";
+        let mapped = TuningTable::scala(semitones, Some(at_415)).unwrap();
+        assert_eq!(mapped.a4(440.0), 415.0);
+        assert_eq!(mapped.keys(440.0), equal.keys(415.0));
+        let few = "0\n60\n72\n60\n69\n415.0\n0\n";
+        let few = TuningTable::scala(semitones, Some(few)).unwrap();
+        assert_eq!(few.a4(440.0), 415.0);
+        let edo19 = TuningTable::scala("19-EDO\n1\n63.157894736842105\n", None).unwrap();
+        assert_eq!(edo19.a4(432.0), 432.0);
     }
 
     #[test]

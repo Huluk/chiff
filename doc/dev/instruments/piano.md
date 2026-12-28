@@ -101,6 +101,12 @@ fall. A caller holds it for as long as the pedal is down, or leaves that to
 a track: [`Track::pedal`](../../tracks.md#the-pianos-pedal) takes the
 times at which it is.
 
+In a track the planner tunes them as the session tunes their keys
+(`Piano::strung`, not public), so they are in tune with the notes at any A4 and in
+any temperament. A key that a keyboard map leaves out, or puts off the piano's
+compass, has no string to ring along. The note's own partials follow from its Hz
+and its string's stiffness alone; no tuning moves them.
+
 Each note brings the strings that ring along with itself: in a chord they
 add up, and a key already held is not taken out.
 

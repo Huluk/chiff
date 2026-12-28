@@ -1,7 +1,7 @@
 use core::ops::RangeInclusive;
 
 use crate::math::note_of;
-use crate::pitch::{A4_KEY, Key};
+use crate::pitch::{A4_KEY, Key, KeyTuning};
 use crate::time::Micros;
 
 pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
@@ -124,6 +124,9 @@ pub struct PlainTone {}
 pub struct Piano {
     pub kind: PianoKind,
     pub pedal: PianoPedal,
+    /// How its strings are tuned, given by the planner; none: in equal
+    /// temperament at A4 = 440 Hz.
+    pub(crate) strung: Option<KeyTuning>,
 }
 
 impl Piano {

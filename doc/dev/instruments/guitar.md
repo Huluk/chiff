@@ -12,8 +12,8 @@ Each kind has six strings of its own, tuned E2 A2 D3 G3 B3 E4: how stiff
 each is, how fast its partials fall, how bright it sounds. A note is
 played on the string where it lies lowest on the neck; a chord's from the
 highest down, one to a string. Pitches below E2 sound as on a string tuned
-down. In a track the planner tunes the open strings to the session's A4
-(`Guitar::strung`, not public); the frets follow from each note's Hz, so they
+down. In a track the planner tunes the open strings to A4 as the session's
+table tunes it (`Guitar::strung`, not public); the frets follow from each note's Hz, so they
 may lie anywhere, as for just intonation.
 
 The strings ring through the body: its lowest resonances one by one (the

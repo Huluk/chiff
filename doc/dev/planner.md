@@ -62,7 +62,10 @@ line with the note's Hz and phone. A passage of the cello's holds its steps, one
 either side where there is one, and how each of its bows is led; a note alone holds its
 length, as its bow is shaped by it. A guitar's and a cello's hold how their open strings
 are tuned where A4 is not 440 Hz, in semitones from there as bits
-(`guitar_flat_top_strung…`).
+(`guitar_flat_top_strung…`). A4 is where the table puts key 69 if twelve of its keys are
+an octave, else the session's. A piano's with the pedal down holds a hash of the pitches
+of all keys (`KeyTuning`, to 1/1000 cent) where they are not in equal temperament at A4 =
+440 Hz (`piano_pedal_strung…`).
 Fields are apart by `-`, which none holds: two ids never print
 alike. An id is of ASCII letters, digits, `-` and `_`. A plan lists each
 once, in the order of its first use.
