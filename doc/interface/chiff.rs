@@ -84,6 +84,7 @@ pub struct Run {
     pub instrument: Instrument,
     pub steps: Vec<Step>,
     pub seed: u64,
+    // and private fields
 }
 impl Run {
     pub fn new(instrument: Instrument, steps: Vec<Step>) -> Run;

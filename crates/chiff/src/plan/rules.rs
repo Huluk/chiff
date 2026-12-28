@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use crate::error::Error;
 use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, cello, voice};
 use crate::plan::accent;
+use crate::plan::bowed;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
 use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
@@ -227,6 +228,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     melody.push(MelodyEvent {
                         at,
                         hz,
+                        written: session.hz(note.ornaments.unwrap_or(note.pitch), at)?,
                         key: key_of(note.pitch),
                         start,
                         length: note.length,
@@ -333,6 +335,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     if let Instrument::Flute(flute) = instrument {
         check_vibrato(flute.vibrato)?;
     }
+    if let Instrument::Cello(cello) = instrument {
+        check_vibrato(cello.vibrato)?;
+    }
     check_gain(track.gain_db, None)?;
     let track_gain = from_db(track.gain_db);
     sounding.sort_by_key(|s| s.start);
@@ -395,6 +400,11 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         let notes = match instrument {
             Instrument::Voice(voice) => {
                 melody::sung(voice, &melody, closing.0 > 0, track_gain, rate)?
+            }
+            // One note alone is level 1's.
+            Instrument::Cello(cello) if lined => {
+                let (closes, fade) = (closing.0 > 0, release(kind));
+                bowed::bowed(cello, &melody, closes, fade, track_gain, rate)
             }
             _ => melody::plan(
                 instrument,

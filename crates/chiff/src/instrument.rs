@@ -545,7 +545,11 @@ impl Instrument {
                     | Capability::Harmony
             ) | (
                 InstrumentKind::Cello,
-                Capability::Note | Capability::Run | Capability::Tongued | Capability::Slur
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Tongued
+                    | Capability::Slur
+                    | Capability::Melody
             ) | (
                 InstrumentKind::Voice,
                 Capability::Note
@@ -663,7 +667,7 @@ mod tests {
                     Capability::Chord => harp || guitar || organ || keyboard,
                     Capability::Strums => harp || guitar,
                     Capability::Emphasis => piano || guitar,
-                    Capability::Melody => !percussion && !cello,
+                    Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
                     Capability::Run => wind || organ || voice || cello,
                     Capability::Tongued => wind || cello,
