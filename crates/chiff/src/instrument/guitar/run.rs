@@ -1,0 +1,183 @@
+//! Runs: notes plucked one after another, or slurred on a string that
+//! sounds on, a finger of the left hand hammered onto it or pulled off.
+
+use crate::instrument::{Guitar, GuitarAttack};
+use crate::math::{self, note_of};
+use crate::sound::{Join, Step};
+use crate::synth::loudness::weight_at;
+use crate::synth::{double_rate, render_rate};
+use crate::time::{Micros, samples_for};
+
+use super::body::Body;
+use super::kinds::{Kind, kind};
+use super::strings::{Finger, Held, Plucked, Slur, Stroke};
+use super::strum::{drawn, strings_of};
+
+/// A finger hammered onto the string: from steel-string guitars
+/// (AG-PT-set), how it changes with the interval from an electric one
+/// (EG-IPT); see `tuning/guitar-slurs`.
+pub(super) const HAMMER: Finger = Finger {
+    carried: &[(200.0, -1.2), (600.0, -4.7), (1800.0, -8.0), (5400.0, -8.8)],
+    fresh: &[
+        (200.0, -15.5),
+        (600.0, -12.3),
+        (1800.0, -13.2),
+        (5400.0, -13.8),
+    ],
+    wider: 3.6,
+};
+
+/// A finger pulled off the string: as far from [`HAMMER`] as on the electric
+/// guitar.
+pub(super) const PULL: Finger = Finger {
+    carried: &[(200.0, -3.0), (600.0, -8.3), (1800.0, -1.9), (5400.0, -3.3)],
+    fresh: &[
+        (200.0, -29.9),
+        (600.0, -20.2),
+        (1800.0, -21.2),
+        (5400.0, -15.7),
+    ],
+    wider: 3.9,
+};
+
+/// Over how many s a plucked note's loudness is taken.
+const LOUDEST: f64 = 0.4;
+
+/// A damped string is silent by then.
+const DAMPED_BY: Micros = Micros(700_000);
+
+/// A note of a run, from its step's start to its end.
+struct Note {
+    hz: f64,
+    start: Micros,
+    end: Micros,
+    slurred: bool,
+}
+
+/// The notes of `steps`, and how long they last together.
+fn notes_of(steps: &[Step]) -> (Vec<Note>, Micros) {
+    let mut at = Micros(0);
+    let mut notes = Vec::new();
+    for step in steps {
+        let start = at;
+        match step {
+            Step::Rest(length) => at.0 += length.0,
+            Step::Note(note) => {
+                at.0 += note.length.0;
+                notes.push(Note {
+                    hz: note.hz,
+                    start,
+                    end: at,
+                    slurred: note.join == Join::Slur,
+                });
+            }
+        }
+    }
+    (notes, at)
+}
+
+/// How long `steps` last, their last note let go over `release`.
+fn lasting(notes: &[Note], steps: Micros, release: Micros) -> Micros {
+    let released = notes.last().map_or(0, |note| note.end.0 + release.0);
+    Micros(steps.0.max(released))
+}
+
+/// A run on a guitar's body before its level is set, and when its last
+/// note starts.
+pub(super) fn sound(
+    guitar: &Guitar,
+    steps: &[Step],
+    seed: u64,
+    release: Micros,
+    sample_rate: u32,
+) -> (Vec<f64>, Micros) {
+    let kind = kind(guitar.kind);
+    let attack = guitar.attack.unwrap_or(GuitarAttack::Finger);
+    let rate = render_rate(sample_rate);
+    let body = Body::new(kind.modes, rate);
+    let (notes, steps) = notes_of(steps);
+    let total = samples_for(lasting(&notes, steps, release), sample_rate) as usize;
+    let count = total.div_ceil((sample_rate / rate) as usize);
+    let mut force = vec![0.0; count];
+    let mut index = 0;
+    for phrase in notes.chunk_by(|_, next| next.slurred) {
+        let string = string_of(kind, phrase);
+        let seeds = |i: usize| match seed {
+            0 => 0,
+            _ => seed.wrapping_add((index + i) as u64),
+        };
+        let stroke = |i: usize, gain: f64| Stroke {
+            string,
+            hz: phrase[i].hz,
+            start: Micros(0),
+            attack,
+            strummed: false,
+            emphasis: 0.0,
+            gain,
+            place: drawn(string, seeds(0)).place,
+        };
+        let pluck = |i, gain| Plucked::new(kind, &body, &stroke(i, gain), seeds(0), rate);
+        let gains: Vec<f64> = (0..phrase.len())
+            .map(|i| 1.0 / loudness(pluck(i, 1.0).held(), &body, rate))
+            .collect();
+        let mut sounding = pluck(0, gains[0]);
+        // The notes slurred to follow the pluck as late as it slips off.
+        let late = sounding.starts();
+        let sample = |at: Micros| samples_for(at, rate) as usize;
+        let mut from = sample(phrase[0].start);
+        for (i, next) in phrase.iter().enumerate().skip(1) {
+            let at = sample(next.start) + late;
+            let bridge = &mut force[from.min(count)..];
+            sounding.pull_until(bridge, at - from, rate);
+            let rung = at - from - sounding.starts();
+            let semitones = note_of(next.hz) - note_of(phrase[i - 1].hz);
+            let slur = Slur {
+                finger: if semitones > 0.0 { &HAMMER } else { &PULL },
+                held: sounding.held(),
+                after: rung as f64 / f64::from(rate),
+                semitones: semitones.abs(),
+                gain: gains[i] / gains[i - 1],
+            };
+            sounding = Plucked::slurred(kind, &body, &stroke(i, gains[i]), &slur, seeds(i), rate);
+            from = at;
+        }
+        let damped = sample(phrase[phrase.len() - 1].end).max(from);
+        // Let go before it slips off finger or pick, it is not plucked.
+        if damped - from >= sounding.starts() {
+            let until = (damped + sample(DAMPED_BY)).min(count);
+            sounding.pull(&mut force[from.min(until)..until], damped - from, rate);
+        }
+        index += phrase.len();
+    }
+    let mut sound = body.board.radiate(&force);
+    if rate != sample_rate {
+        sound = double_rate(&sound);
+    }
+    sound.truncate(total);
+    let last = notes.last().map_or(Micros(0), |note| note.start);
+    (sound, last)
+}
+
+/// The string of `phrase`, notes slurred together: where the lowest of
+/// them lies lowest on the neck.
+fn string_of(kind: &Kind, phrase: &[Note]) -> usize {
+    let keys = phrase.iter().map(|note| note_of(note.hz));
+    let lowest = keys.fold(f64::INFINITY, math::min);
+    strings_of(&[lowest], &kind.strings)[0]
+}
+
+/// How loud a string that starts with `held` is heard through `body`, as
+/// the root mean square of its first [`LOUDEST`], K-weighted.
+fn loudness(held: &[Held], body: &Body, rate: u32) -> f64 {
+    let weight = weight_at(rate);
+    let power = held.iter().map(|partial| {
+        let (radiated, evened) = body.gains_at(partial.hz);
+        let parts = partial.parts.iter().zip(partial.losses);
+        let power = parts.map(|(part, loss)| {
+            let falls = 2.0 * loss * LOUDEST;
+            part * part / 2.0 * (1.0 - (-falls).exp()) / falls
+        });
+        power.sum::<f64>() * (radiated * evened).powi(2) * weight(partial.hz)
+    });
+    power.sum::<f64>().sqrt()
+}

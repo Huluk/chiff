@@ -1,0 +1,7 @@
+# How far a new fit may lie from chiff's constants.
+
+[tolerance."*"]
+value = 0.3
+by = "claude"
+date = "2026-12-28"
+why = "dB; the fit is given to 0.1 dB and comes out the same but for rounding"

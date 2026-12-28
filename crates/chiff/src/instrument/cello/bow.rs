@@ -22,6 +22,8 @@ use crate::synth::run::hold_peak;
 pub(super) struct Bowed {
     pub(super) hz: f64,
     pub(super) start: usize,
+    /// Where its step starts: the bow may be there sooner.
+    pub(super) written: usize,
     pub(super) end: usize,
     pub(super) slurred: bool,
     pub(super) attack: usize,
@@ -284,6 +286,7 @@ pub(super) fn play(
             {
                 After::Until(next.start)
             }
+            _ if bow[more].joined && next.is_none_or(|next| next.slurred) => After::Holds,
             _ => After::Rings,
         };
         let turns = matches!(after, After::Turns);
@@ -315,9 +318,11 @@ pub(super) fn play(
 }
 
 /// What becomes of a string's swing after the last note of a bow: it rings on,
-/// up to a sample where the bow is back on it, or the bow turns on it at once.
+/// up to a sample where the bow is back on it, or the bow turns on it at once; or
+/// the bow goes on, over to another string or past the end.
 enum After {
     Rings,
+    Holds,
     Until(usize),
     Turns,
 }
@@ -423,7 +428,7 @@ fn stroke(
     // The last of the release is the wood's alone.
     let ringing = ((RELEASE.0 as f64 / 1e6 - 0.08) / seconds) as usize;
     let (rings, ringing) = match after {
-        After::Rings => (string.rings, ringing),
+        After::Rings | After::Holds => (string.rings, ringing),
         After::Until(next) if near(next) => {
             (string.rings, next - end + (HELD_BACK.1 / seconds) as usize)
         }
@@ -507,7 +512,7 @@ fn stroke(
         After::Until(next) if near(next) => Some((next - end) as f64 * seconds),
         _ => None,
     };
-    let still_held = matches!(after, After::Rings) && last.joined;
+    let still_held = matches!(after, After::Holds);
     let arm = arm(
         count,
         bowed,

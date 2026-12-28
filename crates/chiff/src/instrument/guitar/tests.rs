@@ -1,8 +1,8 @@
 use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
-    Accent, Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Micros,
-    Note, Renderer, Sound, Spread,
+    Accent, Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Join,
+    Micros, Note, Renderer, Run, Sound, Spread, Step,
 };
 
 const RATE: u32 = 48_000;
@@ -148,6 +148,9 @@ fn is_silent_before_the_string_slips_off() {
             peak_of(&render(Sound::Note(note.clone()))) < 1e-3,
             "{attack:?}"
         );
+        let step = Step::note(note.hz, note.length);
+        let run = Run::new(note.instrument.clone(), vec![step]);
+        assert_eq!(peak_of(&render(Sound::Run(run))), 0.0, "{attack:?}");
         assert_eq!(peak_of(&render(Sound::Release(note))), 0.0, "{attack:?}");
     }
 }
@@ -199,6 +202,106 @@ fn a_strum_is_let_go_without_a_step() {
                     "{name} {last}: {step} {longer}"
                 );
             }
+        }
+    }
+}
+
+fn run(kind: GuitarKind, steps: &[(f64, i64, Join)]) -> Vec<f32> {
+    let steps = steps
+        .iter()
+        .map(|&(key, ms, join)| Step::joined(hz_of(key), Micros::from_millis(ms), join));
+    render(Sound::Run(Run::new(guitar(kind), steps.collect())))
+}
+
+/// The level of `samples` over `count` from `ms` on, in dB.
+fn level(samples: &[f32], ms: usize, count: usize) -> f64 {
+    let part = &samples[48 * ms..48 * (ms + count)];
+    let power = part.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>() / part.len() as f64;
+    10.0 * power.log10()
+}
+
+/// How strong `samples` are at `key`, over `count` ms from `ms` on.
+fn at_key(samples: &[f32], key: f64, ms: usize, count: usize) -> f64 {
+    let part = &samples[48 * ms..48 * (ms + count)];
+    let (mut re, mut im) = (0.0, 0.0);
+    for (i, &x) in part.iter().enumerate() {
+        let t = core::f64::consts::TAU * i as f64;
+        let (sin, cos) = (t * hz_of(key) / f64::from(RATE)).sin_cos();
+        let x = f64::from(x) * (0.5 - 0.5 * (t / part.len() as f64).cos());
+        re += x * cos;
+        im += x * sin;
+    }
+    re.hypot(im)
+}
+
+/// A run of one note is that note, and plucked anew every note is about as
+/// loud.
+#[test]
+fn plucks_a_run_evenly() {
+    for (name, kind) in KINDS {
+        let keys = [40.0, 47.0, 52.0, 57.0, 64.0, 71.0, 76.0];
+        for key in keys {
+            let alone = render(Sound::Note(note(kind, key, 500)));
+            let one = run(kind, &[(key, 500, Join::Auto)]);
+            assert_eq!(one.len(), 48 * 900);
+            let off = level(&one, 0, 400) - level(&alone, 0, 400);
+            assert!(off.abs() < 0.5, "{name} {key}: {off}");
+        }
+        let all = run(kind, &keys.map(|key| (key, 400, Join::Auto)));
+        let levels: Vec<f64> = (0..keys.len())
+            .map(|i| level(&all, 400 * i + 20, 300))
+            .collect();
+        let mean = levels.iter().sum::<f64>() / levels.len() as f64;
+        for (key, level) in keys.iter().zip(levels) {
+            assert!(
+                (level - mean).abs() < 2.5,
+                "{name} {key}: {level} of {mean}"
+            );
+        }
+    }
+}
+
+/// A slur sounds at the new pitch, softer than a pluck, and not as a new one:
+/// the string sounds through.
+#[test]
+fn hammers_on_and_pulls_off() {
+    for (name, kind) in KINDS {
+        for (from, to) in [(45.0, 47.0), (64.0, 65.0), (67.0, 64.0), (57.0, 55.0)] {
+            let of = |join| run(kind, &[(from, 400, Join::Auto), (to, 500, join)]);
+            let (slurred, plucked) = (of(Join::Slur), of(Join::Onset(crate::Onset::Natural)));
+            let case = format!("{name} {from} to {to}");
+            let [new, old] = [to, from].map(|key| at_key(&slurred, key, 430, 200));
+            assert!(new > 4.0 * old, "{case}: {new} against {old}");
+            let softer = level(&plucked, 420, 200) - level(&slurred, 420, 200);
+            assert!((1.0..15.0).contains(&softer), "{case}: {softer} dB");
+            let dip = level(&slurred, 380, 10).min(level(&slurred, 420, 10));
+            for ms in 390..420 {
+                assert!(level(&slurred, ms, 10) > dip - 6.0, "{case} at {ms}");
+            }
+        }
+    }
+}
+
+/// Slurs shorter than the finger rests before it plucks, far apart, and one
+/// after another.
+#[test]
+fn slurs_whatever_is_asked() {
+    for (_, kind) in KINDS {
+        let trill: Vec<_> = (0..40)
+            .map(|i| match i {
+                0 => (64.0, 5, Join::Auto),
+                _ => (64.0 + f64::from(i % 2), 5 + 3 * i64::from(i), Join::Slur),
+            })
+            .collect();
+        for steps in [
+            trill,
+            vec![(28.0, 1, Join::Auto), (100.0, 1, Join::Slur)],
+            vec![(100.0, 300, Join::Auto), (28.0, 300, Join::Slur)],
+        ] {
+            let samples = run(kind, &steps);
+            assert!(samples.iter().all(|x| x.is_finite() && x.abs() <= 0.891));
+            assert!(samples.iter().any(|&x| x != 0.0));
+            assert!(samples.last().unwrap().abs() < 1e-3);
         }
     }
 }

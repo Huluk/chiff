@@ -560,6 +560,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-guitar-slurs"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "rustfft",
+ "serde",
+]
+
+[[package]]
 name = "tune-harp"
 version = "0.2.0"
 dependencies = [

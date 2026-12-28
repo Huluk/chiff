@@ -535,39 +535,44 @@ impl Instrument {
                     | Capability::Strums
                     | Capability::Melody
                     | Capability::Harmony
-            ) | (
-                InstrumentKind::Flute | InstrumentKind::Clarinet,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Cello,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-            ) | (
-                InstrumentKind::Voice,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Slur
-                    | Capability::Phone
-                    | Capability::Melody
-            ) | (
-                InstrumentKind::Organ,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Chord
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Claves | InstrumentKind::Metronome,
-                Capability::Hit
-            )
+            ) | (InstrumentKind::Guitar, Capability::Run | Capability::Slur)
+                | (
+                    InstrumentKind::Flute | InstrumentKind::Clarinet,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Cello,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Voice,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Slur
+                        | Capability::Phone
+                        | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Organ,
+                    Capability::Note
+                        | Capability::Run
+                        | Capability::Chord
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Claves | InstrumentKind::Metronome,
+                    Capability::Hit
+                )
         )
     }
 }
@@ -578,7 +583,7 @@ impl Instrument {
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
         InstrumentKind::Claves | InstrumentKind::Metronome => 1,
-        InstrumentKind::Cello => 3,
+        InstrumentKind::Cello => 4,
         InstrumentKind::PlainTone => 3,
         InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => 6,
         InstrumentKind::Piano | InstrumentKind::Harpsichord => 7,
@@ -652,7 +657,7 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::Cello => 3,
+                InstrumentKind::Cello => 4,
                 InstrumentKind::PlainTone => 3,
                 InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Organ => 6,
                 InstrumentKind::Piano | InstrumentKind::Harpsichord => 7,
@@ -669,9 +674,9 @@ mod tests {
                     Capability::Emphasis => piano || guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
-                    Capability::Run => wind || organ || voice || cello,
+                    Capability::Run => wind || organ || voice || cello || guitar,
                     Capability::Tongued => wind || cello,
-                    Capability::Slur => wind || voice || cello,
+                    Capability::Slur => wind || voice || cello || guitar,
                     Capability::Hit => percussion,
                     Capability::Phone => voice,
                     Capability::Release => !percussion,

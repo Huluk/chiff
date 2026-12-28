@@ -44,7 +44,7 @@ pub(crate) struct Played {
 /// The passages of the melody of `steps`, drawn from `seed`, at `rate`, phrased by
 /// `written`, the Hz of each of its notes, or of the one that it ornaments.
 pub(crate) fn passages(steps: &[Step], written: &[f64], seed: i64, rate: u32) -> Vec<Played> {
-    let (notes, ..) = bowed(steps, seed, rate);
+    let (notes, _) = bowed(steps, seed, rate);
     let led = lead(&notes, written, rate);
     // The step of each note.
     let at: Vec<usize> = (0..steps.len())
@@ -101,11 +101,12 @@ fn parts(last: &Bowed, next: &Bowed) -> bool {
 fn notes(run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>, usize, usize) {
     let before = usize::from(passage.before);
     let seed = (run.seed as i64).wrapping_sub(before as i64);
-    let (mut notes, ..) = bowed(&run.steps, seed, rate);
+    let (mut notes, _) = bowed(&run.steps, seed, rate);
     notes.drain(..before);
     let from = notes[0].start;
     for note in &mut notes {
         note.start -= from;
+        note.written -= from;
         note.end -= from;
     }
     let mut at = Micros(0);

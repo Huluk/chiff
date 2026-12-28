@@ -50,6 +50,11 @@ pub(crate) fn attack_at(hz: f64) -> Micros {
     Micros::from_millis((95.0 - 1.1 * (note_of(hz) - 36.0)).clamp(50.0, 95.0) as i64)
 }
 
+/// The `attack` of a note `length` long: a short note speaks sooner.
+fn within(attack: Micros, length: Micros) -> Micros {
+    Micros(attack.0.min(length.0 / 3))
+}
+
 /// Fades out what still rings in the wood at the end of `out`.
 fn close(rate: u32, out: &mut [f32]) {
     fade_out(out, samples_for(Micros(20_000), rate) as usize);
@@ -75,12 +80,19 @@ pub(crate) fn render_note(
     } else {
         samples_for(Micros((length.0 - RELEASE.0).max(0)), rate) as usize
     };
+    let attack = attack_at(hz).times(share);
+    let attack = if start_only {
+        attack
+    } else {
+        within(attack, Micros((length.0 - RELEASE.0).max(0)))
+    };
     let note = Bowed {
         hz,
         start: 0,
+        written: 0,
         end,
         slurred: false,
-        attack: samples_for(attack_at(hz).times(share), rate) as usize,
+        attack: samples_for(attack, rate) as usize,
         joined: start_only,
         fresh: true,
         seed,
@@ -93,15 +105,16 @@ pub(crate) fn render_note(
     total
 }
 
-/// The notes of the run of `steps` as the bow plays them at `rate`, where the
-/// last step ends and whether that is a note. A note slurred to the one before
-/// stays on its bow, any other turns the bow.
-fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros, bool) {
+/// The notes of the run of `steps` as the bow plays them at `rate`, and how long
+/// the run is, the last of them rung out. A note slurred to the one before stays
+/// on its bow, any other turns the bow.
+fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros) {
     let mut notes: Vec<Bowed> = Vec::new();
     let mut at = Micros(0);
     let mut before: Option<(f64, Micros)> = None;
     // The rest since the last note.
     let mut rest = Micros(0);
+    let mut rung_out = Micros(0);
     for step in steps {
         let (note, length) = match step {
             Step::Rest(length) => {
@@ -129,19 +142,21 @@ fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros, bool) {
             _ if before.is_some() || stays => TURN,
             _ => 1.0,
         };
-        // A short note speaks sooner.
-        let attack = attack_at(note.hz).times(share).0.min(length.0 / 3);
+        let attack = within(attack_at(note.hz).times(share), length);
+        let written = samples_for(at, rate) as usize;
         let start = samples_for(Micros(at.0 - ahead), rate) as usize;
         at = Micros(at.0 + length.0);
+        rung_out = Micros(at.0 + RELEASE.0);
         if let Some(last) = notes.last_mut() {
             last.joined = before.is_some();
         }
         notes.push(Bowed {
             hz: note.hz,
             start,
+            written,
             end: samples_for(at, rate) as usize,
             slurred,
-            attack: samples_for(Micros(attack), rate) as usize,
+            attack: samples_for(attack, rate) as usize,
             joined: false,
             fresh: before.is_none() && !(stays && rest <= SHORT_REST),
             seed: seed.wrapping_add(notes.len() as i64),
@@ -149,7 +164,7 @@ fn bowed(steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros, bool) {
         before = Some((note.hz, length));
         rest = Micros(0);
     }
-    (notes, at, before.is_some())
+    (notes, at.max(rung_out))
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`; returns
@@ -161,9 +176,8 @@ pub(crate) fn render_run(
     rate: u32,
     out: &mut Vec<f32>,
 ) -> usize {
-    let (notes, end, held) = bowed(steps, seed, rate);
-    let closing = if held { RELEASE.0 } else { 0 };
-    let total = samples_for(Micros(end.0 + closing), rate) as usize;
+    let (notes, length) = bowed(steps, seed, rate);
+    let total = samples_for(length, rate) as usize;
     let start = out.len();
     let hz: Vec<f64> = notes.iter().map(|note| note.hz).collect();
     let led = lead(&notes, &hz, rate);

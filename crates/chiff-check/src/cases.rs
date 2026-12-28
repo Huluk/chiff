@@ -261,6 +261,23 @@ pub fn cases() -> Vec<Case> {
             cases.push(case(format!("organ-{name}-{midi}"), sound));
         }
     }
+    for (name, instrument) in [
+        ("steel", &steel),
+        ("nylon", &nylon),
+        ("arch-top", &arch_top),
+    ] {
+        let slurs = [0, 2, 3, 2, 0].into_iter().enumerate().map(|(i, up)| {
+            let join = if i == 0 { Join::Auto } else { Join::Slur };
+            Step::joined(hz(45 + up), ms(250), join)
+        });
+        for (how, run) in [
+            ("run", line(instrument.clone(), 57)),
+            ("run-slurs", Run::new(instrument.clone(), slurs.collect())),
+        ] {
+            cases.push(case(format!("{name}-{how}"), Sound::Run(run)));
+        }
+    }
+
     let detached = Organ::default()
         .registration(Registration::LIGHT)
         .touch(OrganTouch::Detached);

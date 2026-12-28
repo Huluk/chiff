@@ -344,6 +344,17 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Guitar(ref guitar) => {
+                    self.check_run(run)?;
+                    Ok(guitar::render_run(
+                        guitar,
+                        &run.steps,
+                        run.seed,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Flute(ref flute) => {
                     check_vibrato(flute.vibrato)?;
                     self.check_run(run)?;

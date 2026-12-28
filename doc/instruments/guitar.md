@@ -7,9 +7,10 @@ let steel = Instrument::Guitar(Guitar::default());
 let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
 ```
 
-- **Plays**: notes, [chords](../articulation.md#chords) as strums, tracks of strums,
-  melodies and harmonies. Chiff can make up a [bass and broken
-  chords](../arranging.md#fingerstyle-guitar) under its tune. No runs or tonguing.
+- **Plays**: notes, [chords](../articulation.md#chords) as strums,
+  [runs](#hammer-ons-and-pull-offs), tracks of strums, melodies and harmonies. Chiff can
+  make up a [bass and broken chords](../arranging.md#fingerstyle-guitar) under its tune.
+  No tonguing.
 - **Length**: a string rings for its length, then a hand stops it and the body rings
   out, over 400 ms.
 
@@ -21,6 +22,33 @@ let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
 A note is played on the string where it lies lowest on the neck, a chord from the highest
 note down, one to a string. The strings are tuned E2 A2 D3 G3 B3 E4; below E2 a string
 is tuned down.
+
+## Hammer-ons and pull-offs
+
+A slur in a [run](../articulation.md#steps-of-a-run) is played by the left hand alone, on
+the string that sounds: up it is a hammer-on, down a pull-off.
+
+```rust
+let ms = Micros::from_millis;
+let lick = Run::new(
+    Instrument::Guitar(Guitar::default()),
+    vec![
+        Step::note(110.0, ms(250)),
+        Step::joined(123.47, ms(250), Join::Slur), // hammered on
+        Step::joined(110.0, ms(500), Join::Slur),  // pulled off
+    ],
+);
+```
+
+- Only `Join::Slur` slurs. `Join::Auto` plucks every note anew.
+- A slurred note is softer and duller than a plucked one, and a long chain of slurs dies
+  away. The wider a slur, up to three semitones, the stronger.
+- Notes slurred together stay on one string, the one where the lowest of them lies lowest
+  on the neck. Any interval is played, also one no hand could reach.
+- A note stops where the next is plucked, also on another string.
+- After the last note the string rings out over 400 ms, longer than a short rest at the
+  end of the run.
+- A run has no emphasis, and a track no slurs on the guitar yet.
 
 ## Strums
 
@@ -49,8 +77,8 @@ before.
 ## Seed
 
 Seed 0 is the middle of all that varies. Any other seed draws a stroke of its own: its
-speed, the gaps, the level of each string, where the hand plucks. Loudness and length
-stay. For strums that differ use [`Variation::PerSound`](../tracks.md#variation).
+speed, the gaps, the level of each string, where the hand plucks. In a run each note is
+plucked its own way. Loudness and length stay. For strums that differ use [`Variation::PerSound`](../tracks.md#variation).
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
 [how it is built](../dev/instruments/guitar.md).

@@ -2,7 +2,9 @@
 
 - **Use it:** [guitar](../../instruments/guitar.md)
 - **Code:** `crates/chiff/src/instrument/guitar/`
-- **Recipe:** [guitar](../../../tuning/guitar/README.md): the recordings, the fit and how close it comes
+- **Recipes:** [guitar](../../../tuning/guitar/README.md) and
+  [guitar-slurs](../../../tuning/guitar-slurs/README.md): the recordings, the
+  fit and how close it comes
 
 ## Strings and body
 
@@ -34,6 +36,34 @@ level and tone than a caller would want.
 Leave room for the strum in the chord's length: a chord too short for
 it is [`InvalidSpread`](../../errors.md#invalidspread).
 `Chord::natural_offsets` gives the starts.
+
+## Runs
+
+Code: `guitar/run.rs`, and `Slur` in `guitar/strings.rs`.
+
+A finger that lands on a sounding string, or leaves it, does two things to
+each partial of the new pitch:
+
+- **Carried**: some of what the string held at that frequency sounds on,
+  read between the old partials as they have died away by then.
+- **Fresh**: the finger adds something of its own, a fixed number of dB
+  below a pluck of the new pitch, more for a wider interval.
+
+The new partial goes on in the phase of the old one of its number, the
+fresh part a quarter of a turn from it, so that their powers add up. Only
+the fresh part has the slow start and the bright first moment of a pluck.
+The string passes from one pitch to the other within 3 ms; the body rings
+on. A slur from a slurred note starts from that note's partials, so chains
+die away as they do on a guitar.
+
+- **Levels**: every plucked note is set to one loudness, reckoned from its
+  partials. A slurred note gets the gain a pluck of its pitch would, or one
+  that meets a resonance of the body would stand out over its pluck. The run
+  as a whole is then set to note loudness.
+- **`Auto` plucks**: a guitarist slurs on purpose, and no recording at hand
+  says when.
+- **No noise of the finger** on the fretboard: none stood out in the
+  recordings looked at.
 
 ## Emphasis
 

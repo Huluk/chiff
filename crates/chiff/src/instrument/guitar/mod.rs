@@ -4,6 +4,7 @@
 
 mod body;
 mod kinds;
+mod run;
 mod strings;
 mod strum;
 #[cfg(feature = "tuning")]
@@ -14,7 +15,7 @@ use crate::math::note_of;
 use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, pitch_order};
+use crate::sound::{Chord, Direction, Step, pitch_order};
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
@@ -206,6 +207,23 @@ pub(crate) fn natural_offsets(
 ) -> Vec<Micros> {
     let attack = strum_attack(guitar, kind(guitar.kind));
     offsets(attack, hz, direction, emphasis, seed)
+}
+
+/// Appends the run of `steps`, checked, to `out` at `rate`; returns how
+/// many samples it appended.
+pub(crate) fn render_run(
+    guitar: &Guitar,
+    steps: &[Step],
+    seed: u64,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let start = out.len();
+    let (mut sound, last) = run::sound(guitar, steps, seed, RELEASE, rate);
+    finish_tone(&mut sound, rate, RELEASE_FADE, PEAK, out);
+    with_dying_loudness(&mut out[start..], last, rate, &mut scratch.values);
+    out.len() - start
 }
 
 fn strum_attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {

@@ -130,6 +130,10 @@ const HAND_SOFTER: f64 = 8.0;
 const HAND_LANDS: Micros = Micros(12_000);
 const HAND_SEED: u64 = 0x6861_6e64;
 
+/// How long a string sounding on passes from one pitch to the next, a
+/// finger landing on it or leaving it.
+const PASSES: Micros = Micros(3_000);
+
 /// Strings of a guitar, plucked, the lowest first.
 pub(super) struct Played {
     sample_rate: u32,
@@ -140,12 +144,14 @@ pub(super) struct Played {
 
 /// A string from the sample on at which it slips off the finger or the
 /// pick, over `slip` samples, with the noise of either from `noise_at` on.
-struct Plucked {
+pub(super) struct Plucked {
     hz: f64,
     emphasis: f64,
     start: usize,
     slip: usize,
     swings: Vec<Swing>,
+    /// The partials behind `swings`.
+    held: Vec<Held>,
     force: f64,
     noise_at: usize,
     noise: Vec<f64>,
@@ -319,10 +325,10 @@ impl Played {
 }
 
 impl Plucked {
-    fn new(kind: &Kind, body: &Body, stroke: &Stroke, seed: u64, rate: u32) -> Plucked {
+    pub(super) fn new(kind: &Kind, body: &Body, stroke: &Stroke, seed: u64, rate: u32) -> Plucked {
         let seed = seed_for(seed_of(stroke.hz), seed as i64);
-        let swings = swings(kind, body, stroke, seed, rate);
-        let force = (swings.iter().map(|s| s.size() * s.size()).sum::<f64>() / 2.0).sqrt();
+        let (swings, held) = swings(kind, body, stroke, None, seed, rate);
+        let force = force_of(&swings);
         let samples = |time: i64| samples_for(Micros(time), rate) as usize;
         let start = samples(stroke.start.0);
         let noisier = if stroke.emphasis < 0.0 {
@@ -351,9 +357,58 @@ impl Plucked {
             start: start + samples(rest),
             slip: samples((slip as f64 * slower).round() as i64),
             swings,
+            held,
             force,
             noise_at,
             noise,
+        }
+    }
+
+    /// The string of `stroke` sounding on at its pitch by `slur`, from
+    /// sample 0 on.
+    pub(super) fn slurred(
+        kind: &Kind,
+        body: &Body,
+        stroke: &Stroke,
+        slur: &Slur,
+        seed: u64,
+        rate: u32,
+    ) -> Plucked {
+        let seed = seed_for(seed_of(stroke.hz), seed as i64);
+        let (swings, held) = swings(kind, body, stroke, Some(slur), seed, rate);
+        Plucked {
+            hz: stroke.hz,
+            emphasis: stroke.emphasis,
+            start: 0,
+            slip: samples_for(PASSES, rate) as usize,
+            force: force_of(&swings),
+            swings,
+            held,
+            noise_at: 0,
+            noise: Vec::new(),
+        }
+    }
+
+    /// The sample at which it slips off the finger or the pick.
+    pub(super) fn starts(&self) -> usize {
+        self.start
+    }
+
+    pub(super) fn held(&self) -> &[Held] {
+        &self.held
+    }
+
+    /// Adds its force to `bridge`, passing on to another pitch at sample
+    /// `passes`.
+    pub(super) fn pull_until(&self, bridge: &mut [f64], passes: usize, rate: u32) {
+        let over = samples_for(PASSES, rate) as usize;
+        let mut force = vec![0.0; bridge.len().min(passes + over)];
+        self.pull(&mut force, usize::MAX, rate);
+        for (i, value) in force.iter_mut().skip(passes).enumerate() {
+            *value *= 1.0 - rise(i as f64 / over as f64);
+        }
+        for (value, force) in bridge.iter_mut().zip(force) {
+            *value += force;
         }
     }
 
@@ -362,7 +417,7 @@ impl Plucked {
     }
 
     /// Adds its force to `bridge`, damped from sample `damped` on.
-    fn pull(&self, bridge: &mut [f64], damped: usize, rate: u32) {
+    pub(super) fn pull(&self, bridge: &mut [f64], damped: usize, rate: u32) {
         for (value, noise) in bridge.iter_mut().skip(self.noise_at).zip(&self.noise) {
             *value += noise;
         }
@@ -395,6 +450,10 @@ fn touch(kind: &Kind, attack: GuitarAttack) -> super::kinds::Touch {
     }
 }
 
+fn force_of(swings: &[Swing]) -> f64 {
+    (swings.iter().map(|s| s.size() * s.size()).sum::<f64>() / 2.0).sqrt()
+}
+
 /// A partial of a string: its number, its frequency against the string's
 /// pitch, and its force as it starts.
 struct Partial {
@@ -402,21 +461,126 @@ struct Partial {
     ratio: f64,
     force: f64,
     loss: f64,
+    /// What sounds on from the pitch before, slurred.
+    carried: Option<Carried>,
 }
 
-/// The string's partials as they swing once it is let go, those that lose
-/// their force the slowest first.
-fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Vec<Swing> {
+/// The force of a partial's two parts, and the phase of the first.
+struct Carried {
+    towards: f64,
+    along: f64,
+    phase: f64,
+}
+
+/// A partial as its note starts, before the body evens it.
+pub(super) struct Held {
+    n: u32,
+    pub(super) hz: f64,
+    /// Its force towards the body and along it.
+    pub(super) parts: [f64; 2],
+    phase: f64,
+    /// Of each part, per s.
+    pub(super) losses: [f64; 2],
+}
+
+/// How a finger of the left hand changes the pitch of a string: what sounds
+/// on of its partials, and what the finger adds as a pluck of the new pitch
+/// would, in dB over Hz.
+pub(super) struct Finger {
+    pub(super) carried: &'static Response,
+    pub(super) fresh: &'static Response,
+    /// How much more it adds per semitone past the first, up to
+    /// [`WIDEST`], in dB.
+    pub(super) wider: f64,
+}
+
+/// The widest interval in semitones that recordings show.
+const WIDEST: f64 = 3.0;
+
+/// A pitch slurred to on a string sounding `held` since `after` s.
+pub(super) struct Slur<'a> {
+    pub(super) finger: &'a Finger,
+    pub(super) held: &'a [Held],
+    pub(super) after: f64,
+    pub(super) semitones: f64,
+    /// How much louder the new pitch is plucked than the one before, which
+    /// evens what the body makes of the two.
+    pub(super) gain: f64,
+}
+
+impl Slur<'_> {
+    /// `partial` of the new pitch, at `hz`, plucked, as slurred to.
+    fn on(&self, partial: Partial, hz: f64) -> Partial {
+        let wider = self.finger.wider * (self.semitones.clamp(1.0, WIDEST) - 1.0);
+        let carried = self.gain * from_db(db_at(self.finger.carried, hz));
+        let [towards, along] = self.parts_at(hz).map(|part| carried * part);
+        let before = self.held.iter().find(|held| held.n == partial.n);
+        let phase = before.map_or(0.0, |held| held.phase + 2.0 * PI * held.hz * self.after);
+        Partial {
+            force: partial.force * from_db(db_at(self.finger.fresh, hz) + wider),
+            carried: Some(Carried {
+                towards,
+                along,
+                phase,
+            }),
+            ..partial
+        }
+    }
+
+    /// What is left at `hz` of the partials around it, between them in
+    /// proportion, or straight where one of them lacks a part.
+    fn parts_at(&self, hz: f64) -> [f64; 2] {
+        let last = self.held.len() - 1;
+        let next = self.held.partition_point(|held| held.hz < hz);
+        let (a, b) = (
+            &self.held[next.saturating_sub(1)],
+            &self.held[next.min(last)],
+        );
+        let t = if a.hz < b.hz {
+            (hz / a.hz).ln() / (b.hz / a.hz).ln()
+        } else {
+            0.0
+        };
+        [0, 1].map(|part| {
+            let left = |held: &Held| held.parts[part] * (-held.losses[part] * self.after).exp();
+            let (a, b) = (left(a), left(b));
+            if a > 0.0 && b > 0.0 {
+                a * (b / a).powf(t)
+            } else {
+                a + (b - a) * t
+            }
+        })
+    }
+}
+
+/// The string's partials as they swing once it is let go or slurred to its
+/// pitch, those that lose their force the slowest first, and the partials
+/// from the lowest up.
+fn swings(
+    kind: &Kind,
+    body: &Body,
+    stroke: &Stroke,
+    slur: Option<&Slur>,
+    seed: i64,
+    rate: u32,
+) -> (Vec<Swing>, Vec<Held>) {
     let string = &kind.strings[stroke.string];
     let fret = math::max(0.0, note_of(stroke.hz) - string.open);
     let share = kind.reach * stroke.place / (0.65 * 2f64.powf(-fret / 12.0));
     let share = math::min(share, 0.45);
-    let partials = partials(kind, string, stroke, fret, share, rate);
+    let mut partials = partials(kind, string, stroke, fret, share, rate);
+    if let Some(slur) = slur {
+        let on = |p: Partial| {
+            let hz = stroke.hz * p.ratio;
+            slur.on(p, hz)
+        };
+        partials = partials.into_iter().map(on).collect();
+    }
     let heard: Vec<(f64, f64, f64)> = partials
         .iter()
         .take(30)
         .map(|p| {
-            let level = p.force * body.gains_at(stroke.hz * p.ratio).0;
+            let level = p.whole() * body.gains_at(stroke.hz * p.ratio).0;
             let fall = 2.0 * 0.8 * p.loss;
             let power = level * level * (1.0 - (-fall).exp()) / fall;
             let n = f64::from(p.n);
@@ -428,15 +592,18 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
     let mut random = Random::new(900 + stroke.string as i64);
     let mut hand = Random::new(seed);
     let mut swings = Vec::new();
+    let mut held = Vec::new();
     for Partial {
         n,
         ratio,
-        force,
+        force: own,
         loss,
+        carried,
     } in partials
     {
         let hz = tuned * ratio;
-        let force = force * body.gains_at(hz).1;
+        let evened = body.gains_at(hz).1;
+        let force = own * evened;
         let missing = db_at(MISSING, hz);
         let mut add = |force: f64, phase: f64, hz: f64, loss: f64| {
             swings.push((loss, Swing::new(force, phase, hz, loss, rate)));
@@ -448,6 +615,8 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
         let phase = if turned { PI - late } else { -late };
         let scattered = ((hz / SCATTERED).ln() / LN_2).clamp(0.0, 1.0);
         let phase = phase + SCATTER * scattered * PI * (2.0 * hand.next_double() - 1.0);
+        // A quarter of a turn from what sounds on: their powers add up.
+        let phase = carried.as_ref().map_or(phase, |c| c.phase + PI / 2.0);
         let early = from_db(db_at(EARLY, hz));
         if early > 1.0 {
             let early = force * (early * early - 1.0).sqrt();
@@ -457,7 +626,20 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
         }
         let apart = APART * (0.5 + 0.5 * random.next_double());
         let apart = if random.next_bool() { apart } else { -apart };
-        if n <= TWO_UP_TO && hz < TWO_BELOW {
+        let two = n <= TWO_UP_TO && hz < TWO_BELOW;
+        let (parts, losses) = if two {
+            ([TOWARDS, ALONG], [loss * TOWARDS_LOSS, loss * ALONG_LOSS])
+        } else {
+            ([1.0, 0.0], [loss, loss])
+        };
+        let mut sounding = Held {
+            n,
+            hz,
+            parts: parts.map(|part| part * own),
+            phase,
+            losses,
+        };
+        if two {
             let along = hz * 2f64.powf(apart / 1200.0);
             // A quarter of a turn either way: neither adds to the other as
             // they start.
@@ -468,12 +650,39 @@ fn swings(kind: &Kind, body: &Body, stroke: &Stroke, seed: i64, rate: u32) -> Ve
             };
             add(TOWARDS * force, phase, hz, loss * TOWARDS_LOSS);
             add(ALONG * force, phase + across, along, loss * ALONG_LOSS);
+            if let Some(c) = &carried {
+                let part = Swing::new(c.along * evened, c.phase + across, along, losses[1], rate);
+                swings.push((losses[1], part));
+                sounding.parts[1] = sounding.parts[1].hypot(c.along);
+            }
         } else {
             add(force, phase, hz, loss);
         }
+        if let Some(c) = carried {
+            let towards = if two {
+                c.towards
+            } else {
+                c.towards.hypot(c.along)
+            };
+            let part = Swing::new(towards * evened, c.phase, hz, losses[0], rate);
+            swings.push((losses[0], part));
+            sounding.phase = c.phase + sounding.parts[0].atan2(towards);
+            sounding.parts[0] = sounding.parts[0].hypot(towards);
+        }
+        held.push(sounding);
     }
     swings.sort_by(|a, b| a.0.total_cmp(&b.0));
-    swings.into_iter().map(|(_, swing)| swing).collect()
+    (swings.into_iter().map(|(_, swing)| swing).collect(), held)
+}
+
+impl Partial {
+    /// Its force with what sounds on.
+    fn whole(&self) -> f64 {
+        let Some(Carried { towards, along, .. }) = self.carried else {
+            return self.force;
+        };
+        (self.force * self.force + towards * towards + along * along).sqrt()
+    }
 }
 
 /// The partials of `string` stopped at `fret`, plucked at `share` of its
@@ -511,6 +720,7 @@ fn partials(
             ratio,
             force: stroke.gain * from_db(db) * spread_shape(whole, share, kind.width) / whole,
             loss: string.loss(hz, fret),
+            carried: None,
         });
     }
     let strongest = partials.iter().fold(0.0, |m, p| math::max(m, p.force));

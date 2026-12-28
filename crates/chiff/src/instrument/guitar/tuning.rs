@@ -1,13 +1,16 @@
-//! What the guitar's recipe (`tuning/guitar`) sees of the constants here.
+//! What the guitar's recipes (`tuning/guitar`, `tuning/guitar-slurs`) see of
+//! the constants here.
 
 use super::kinds::{Response, kind};
-use super::strings::{GENTLE, STRONG};
+use super::run::{HAMMER, PULL};
+use super::strings::{Finger, GENTLE, STRONG};
 use crate::instrument::GuitarKind;
 
-fn named(name: &str, response: &Response) -> impl Iterator<Item = (String, f64)> {
+fn named(name: &str, response: &Response) -> Vec<(String, f64)> {
     response
         .iter()
-        .map(move |(hz, v)| (format!("{name}.{hz}"), *v))
+        .map(|(hz, v)| (format!("{name}.{hz}"), *v))
+        .collect()
 }
 
 /// The constants of `of`'s strings and body as named numbers, the strings
@@ -35,7 +38,18 @@ pub fn constants(of: GuitarKind) -> Vec<(String, f64)> {
 /// What an emphasis of 1 (`strong`) and of -1 (`gentle`) add to the
 /// partials' starting levels, in dB by Hz.
 pub fn emphasis() -> Vec<(String, f64)> {
-    named("strong", STRONG)
-        .chain(named("gentle", GENTLE))
-        .collect()
+    [named("strong", STRONG), named("gentle", GENTLE)].concat()
+}
+
+/// What sounds on of a string's partials and what the finger adds, hammered
+/// on and pulled off, in dB by Hz, and how much more per semitone.
+pub fn slurs() -> Vec<(String, f64)> {
+    let fingers = [("hammer", &HAMMER), ("pull", &PULL)];
+    let of = |(name, finger): (&str, &Finger)| {
+        let mut fields = named(&format!("{name}.carried"), finger.carried);
+        fields.extend(named(&format!("{name}.fresh"), finger.fresh));
+        fields.push((format!("{name}.wider"), finger.wider));
+        fields
+    };
+    fingers.into_iter().flat_map(of).collect()
 }

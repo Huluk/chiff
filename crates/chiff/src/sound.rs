@@ -11,7 +11,7 @@ pub enum Sound {
     /// One note.
     Note(Note),
     /// Notes one after another, joined or not (flute, clarinet, organ,
-    /// voice).
+    /// voice, cello, guitar).
     Run(Run),
     /// Notes at once as one gesture (guitar strum, harp roll, keys struck
     /// together on the piano, the harpsichord and the organ).
@@ -125,8 +125,9 @@ pub enum Onset {
     Tongued { attack_fraction: f64 },
 }
 
-/// Notes one after another (flute, clarinet, cello, organ, voice), as long as its
-/// steps together, and past that by the release of its last note. A run of
+/// Notes one after another (flute, clarinet, cello, organ, voice, guitar),
+/// as long as its steps together, and past that by the release of its last
+/// note. A run of
 /// rests only is silence of its length; a run of
 /// no steps is silence of length 0 (no samples).
 #[non_exhaustive]
@@ -233,7 +234,7 @@ pub enum Join {
     /// Chosen from the pitches, lengths and rests.
     Auto,
     /// No new attack: crossfades from the note right before (another
-    /// pitch, no rest between).
+    /// pitch, no rest between); on the guitar a hammer-on or a pull-off.
     Slur,
     /// A new attack of this kind.
     Onset(Onset),

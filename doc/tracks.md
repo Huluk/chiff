@@ -79,7 +79,8 @@ instrument's:
 
 `Join::Slur` is `Unsupported` in every style for now: a melody slurs where
 `Join::Auto` chooses to. On instruments other than the flute, the clarinet and the cello
-only `Auto` is allowed, on the organ and the voice also `Onset(Onset::Natural)`.
+only `Auto` is allowed, on the organ, the voice and the guitar also
+`Onset(Onset::Natural)`.
 
 ### Harmony
 

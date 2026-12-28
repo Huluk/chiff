@@ -10,17 +10,24 @@ What someone calling chiff meets differently, one section per version of
   vibrato no longer the same from note to note and swing to swing. Its bow
   scratches a little as it turns, no two times alike, and in a run it stays on
   the string through rests of up to 300 ms, which are no longer silent. Its
-  `revision` is 3.
+  `revision` is 4.
 - **The cello phrases a run by itself**, by its notes: phrases rise to a climax and
   fall, each note grows into the next, the last of a phrase fades, and so do
   detached notes. The notes of a run are therefore no longer all equally loud. A
-  single note is played as before.
+  single note is played as before, but for one shorter than 0.3 s, which speaks sooner,
+  as in a run.
 - **The cello plays melody tracks** (`Style::Melody`), phrased over the whole tune, with
   accents by weight, `improvise::expression` and ornaments, which stay on one bow. In quick
   passages the bow turns every 2 s at the latest. A harmony is still `Unsupported`.
 - **The cello's usual ornaments are `OrnamentStyle::Galant`**, not `Classical`: its trills
   are slower, gather pace and come only on notes long enough for them, and the bow presses on a
   leaned note and eases into the one it leads to. On other instruments nothing changes.
+- **A run on the cello rings out** also where it ends with a rest shorter than its
+  release of 600 ms, which cut it off.
+- **Hammer-ons and pull-offs on the guitar**: it plays runs (`Sound::Run`). A
+  `Join::Slur` up is a hammer-on, down a pull-off, on the string that sounds;
+  `Join::Auto` plucks every note. `Capability::Run` and `Capability::Slur` are now
+  supported on it, and in tracks `Onset::Natural`. Its other sounds are as before.
 - **Repeated notes on the harpsichord, the piano and the guitar follow on without a
   hole**: a note is let go 20 ms before its repeat instead of 50, and its release
   goes on under the repeat, also with the piano's pedal down. `NoteEnd::Fade` and
