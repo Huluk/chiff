@@ -304,6 +304,18 @@ by = "claude"
 date = "2026-12-27"
 why = "dB in the first second, for each more, and at most: the last note of the cellist's phrases does not grow as the others do; Lars heard a swell on one, at 9 s of Jerusalem, as wrong (2026-12-27)"
 
+[fixed.leans]
+value = [1.5, 0.0, 0.2]
+by = "claude"
+date = "2026-12-28"
+why = "dB below its fullest where a bow starts and ends that starts on the upper or lower note of an ornament, held, and the share after which it is fullest; by judgement: led as any other it grew by up to 7 dB into the note leaned from, the wrong way round, and Lars heard the ornaments as unintentional (2026-12-28)"
+
+[fixed.leans_below]
+value = [0.5]
+by = "claude"
+date = "2026-12-28"
+why = "how far such a bow's fullest lies below another's, as a share of what that grows by: at 0 Lars heard it get much louder during the ornament (2026-12-28), by up to 8 dB over the note before; at 0.5 a leaned note is no more than 1.5 dB louder than the note played plain, in two tunes"
+
 [fixed.detached]
 value = [1.0, 0.03, 0.5, 3.0]
 by = "claude"

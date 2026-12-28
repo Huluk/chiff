@@ -18,6 +18,9 @@ What someone calling chiff meets differently, one section per version of
 - **The cello plays melody tracks** (`Style::Melody`), phrased over the whole tune, with
   accents by weight, `improvise::expression` and ornaments, which stay on one bow. In quick
   passages the bow turns every 2 s at the latest. A harmony is still `Unsupported`.
+- **The cello's usual ornaments are `OrnamentStyle::Galant`**, not `Classical`: its trills
+  are slower, gather pace and come only on notes long enough for them, and the bow presses on a
+  leaned note and eases into the one it leads to. On other instruments nothing changes.
 - **Repeated notes on the harpsichord, the piano and the guitar follow on without a
   hole**: a note is let go 20 ms before its repeat instead of 50, and its release
   goes on under the repeat, also with the piano's pedal down. `NoteEnd::Fade` and

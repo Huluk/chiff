@@ -3,9 +3,11 @@
 //! falls; and how each bow grows into the next, but for the last of a phrase,
 //! which fades.
 
+use super::SLUR_LIMIT;
 use super::bow::Bowed;
 use crate::random::{Random, seed_for, seed_of};
 use crate::synth::rise;
+use crate::time::samples_for;
 
 /// How long a phrase is by itself, in seconds, and how much a phrase twice or
 /// half as long counts against it, beside the strongest boundary.
@@ -33,6 +35,15 @@ pub(super) const ROUNDS: (f64, f64, f64) = (1.2, 0.7, 2.0);
 /// By how many dB the last bow of a phrase fades, for its first second and for
 /// each more, and at most.
 pub(super) const FADES: (f64, f64, f64) = (5.0, 2.5, 10.0);
+
+/// How a bow is led that starts on the upper or lower note of an ornament, as one
+/// leaned on or a trill, and holds it for a while: it presses on that note and stays
+/// so, as the notes after it are softer by themselves. How many dB below its fullest
+/// it starts and ends, and where it is fullest, as a share.
+pub(super) const LEANS: (f64, f64, f64) = (1.5, 0.0, 0.2);
+
+/// How far below that of another bow its fullest is, as a share of what that grows by.
+pub(super) const LEANS_BELOW: f64 = 0.5;
 
 /// A short bow is detached where the string rests after it or the next repeats its
 /// pitch, and at least half of the bows around it, so many either way, are so
@@ -206,7 +217,12 @@ fn detached(bows: &[Written]) -> Vec<bool> {
 /// How each bow of `notes`, a run at `rate`, is led; none for a single bow. Read
 /// off `written`, the Hz of each note, or of the one that it ornaments.
 pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
-    let written: Vec<f64> = written.iter().map(|hz| 12.0 * hz.log2()).collect();
+    let slur_limit = samples_for(SLUR_LIMIT, rate) as usize;
+    let leans = |first: usize| {
+        let note = &notes[first];
+        note.hz != written[first] && note.end - note.start >= slur_limit
+    };
+    let semitones: Vec<f64> = written.iter().map(|hz| 12.0 * hz.log2()).collect();
     let seconds = |samples: usize| samples as f64 / f64::from(rate);
     // The first and the last note of each bow.
     let mut bows: Vec<(usize, usize)> = Vec::new();
@@ -219,20 +235,20 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
     if bows.len() < 2 {
         return Vec::new();
     }
-    let written: Vec<Written> = bows
+    let strokes: Vec<Written> = bows
         .iter()
         .map(|&(first, last)| Written {
             start: seconds(notes[first].start),
             end: seconds(notes[last].end),
-            first: written[first],
-            last: written[last],
+            first: semitones[first],
+            last: semitones[last],
         })
         .collect();
     let mut drawn = Random::new(seed_for(-62, seed_for(seed_of(notes[0].hz), notes[0].seed)));
-    let detached = detached(&written);
+    let detached = detached(&strokes);
     let mut led = Vec::new();
-    for part in phrases(&written).windows(2) {
-        let phrase = &written[part[0]..part[1]];
+    for part in phrases(&strokes).windows(2) {
+        let phrase = &strokes[part[0]..part[1]];
         let last = phrase.len() - 1;
         let begun = phrase[0].start;
         // The phrase has fallen as its last bow starts.
@@ -262,15 +278,19 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
                 ((at - climax) / (1.0 - climax)).min(1.0)
             };
             let own = BOW_OWN * (2.0 * drawn.next_double() - 1.0);
-            let level = HIGHER * (bow.first - mean) - ARCS * off * off + own;
+            let mut level = HIGHER * (bow.first - mean) - ARCS * off * off + own;
+            let grows = time * if at <= climax { GROWS.0 } else { GROWS.1 };
             let (from, to, fullest) = if detached[part[0] + k] {
                 let fullest = (DETACHED_FADES.0 / long.max(1e-3)).min(0.4);
                 (2.0, DETACHED_FADES.1 * (long / 0.25).min(1.0), fullest)
             } else if k == last {
                 let fades = FADES.0 * long.min(1.0) + FADES.1 * (long - 1.0).max(0.0);
                 (1.0, fades.min(FADES.2), 0.1)
+            } else if leans(bows[part[0] + k].0) {
+                // As strong there as a bow that grows is on the whole.
+                level -= LEANS_BELOW * grows;
+                LEANS
             } else {
-                let grows = time * if at <= climax { GROWS.0 } else { GROWS.1 };
                 if long > ROUNDS.0 {
                     (grows, ROUNDS.2, ROUNDS.1)
                 } else {
@@ -378,6 +398,42 @@ mod tests {
         let mut sung = keys.map(|key| (key, 0.35, 0.0));
         sung[3].2 = 0.1;
         assert!(fading(&sung) <= 1);
+    }
+
+    /// A bow that starts on a held note of an ornament is fullest there; on a short
+    /// one it grows as without.
+    #[test]
+    fn presses_on_a_leaned_note() {
+        let hz = |key: i32| 440.0 * (f64::from(key - 69) / 12.0).exp2();
+        let leaned = |ms: usize| {
+            let lengths = [600, 600, 600, ms, 900 - ms, 600, 1200];
+            let keys = [50, 52, 53, 57, 55, 53, 50];
+            let mut start = 0;
+            let mut notes = Vec::new();
+            for (k, (key, length)) in keys.into_iter().zip(lengths).enumerate() {
+                let end = start + length * RATE as usize / 1000;
+                notes.push(Bowed {
+                    hz: hz(key),
+                    start,
+                    end,
+                    slurred: k == 4,
+                    attack: 1_000,
+                    joined: k < 6,
+                    fresh: k == 0,
+                    seed: 1,
+                });
+                start = end;
+            }
+            let mut written: Vec<f64> = notes.iter().map(|note| note.hz).collect();
+            written[3] = hz(55);
+            lead(&notes, &written, RATE)[3]
+        };
+        let (held, short) = (leaned(450), leaned(90));
+        assert!(grows(&held).abs() < 1.0, "{}", grows(&held));
+        assert!(grows(&short) > 2.0, "{}", grows(&short));
+        // Not louder for it: between how the other starts and ends.
+        let strong = held.at(held.end);
+        assert!(short.at(short.start) < strong && strong < short.at(short.end) - 1.0);
     }
 
     #[test]

@@ -54,10 +54,10 @@ pub enum Ornament {
     ShortShake,
     /// The one below, the note, the one below and the note, as a shake.
     StrikeUp,
-    /// The one above for half the note's length, two thirds of a dotted one's,
-    /// then the note, much softer. It is dotted where it lasts 1.5, 3 or 6 times
-    /// as long as the note before. The one above is the note before, where that is a
-    /// semitone or a tone above.
+    /// The one above for half the note's length, two thirds of a dotted one's but on
+    /// the cello, then the note, much softer. It is dotted where it lasts 1.5, 3 or 6
+    /// times as long as the note before. The one above is the note before, where that
+    /// is a semitone or a tone above.
     LeanAbove,
     /// As from above, from the one below.
     LeanBelow,
@@ -101,6 +101,10 @@ const SPOKEN: Micros = Micros(125_000);
 /// How long each is on the harp where the note is long enough: the finger
 /// that plucked one comes back to stop it, which takes time.
 const PLUCKED: Micros = Micros(100_000);
+
+/// How long each is at least on the cello, whose fingers fall on a long and thick
+/// string: B. Romberg has its trills slower than a violin's. By judgement.
+const FINGERED: Micros = Micros(85_000);
 
 /// How much longer than what the planner takes for a chord they are at least.
 const APART: i64 = 5_000;
@@ -170,7 +174,7 @@ const ADDED_DB: f64 = -3.0;
 /// Left as it is: an event that is not a note, a place there is none at, a run with no
 /// next note to lead to, a note too short (under 135 ms for a cut, a strike and a roll,
 /// 210 ms for a trill and a mordent, 350 ms for a turn, 400 ms for a shake;
-/// `doc/arranging.md` has the others; longer on a voice and in a slow harmony) or with a
+/// `doc/arranging.md` has the others; longer on a voice, on the cello and in a slow harmony) or with a
 /// start before 0, and a track of another style than a melody or a harmony. Of two
 /// ornaments on one event, the first is played.
 pub fn play_ornaments(
@@ -465,6 +469,8 @@ struct Speed {
     /// How much softer than the note those added are, in dB.
     added: f64,
     plucked: bool,
+    /// On the cello.
+    fingered: bool,
     /// Whether a shake and a closing trill are as quick on a long note as on a short one.
     quick: bool,
 }
@@ -488,6 +494,7 @@ impl Speed {
             InstrumentKind::Voice => SUNG.0,
             _ => 0,
         };
+        let fingered = track.instrument.kind() == InstrumentKind::Cello;
         let most = match track.instrument.kind() {
             InstrumentKind::Harp => PLUCKED.0,
             InstrumentKind::Organ => SPOKEN.0,
@@ -495,11 +502,15 @@ impl Speed {
         };
         Some(Speed {
             grace: GRACE.0.max(least).max(sung),
-            shake: SHAKE.0.max(least).max(sung),
+            shake: if fingered { FINGERED } else { SHAKE }
+                .0
+                .max(least)
+                .max(sung),
             most,
             spread: spread.unwrap_or(CHORD_SPREAD.0),
             added: if plucked { 0.0 } else { ADDED_DB },
             plucked,
+            fingered,
             // C. P. E. Bach prefers a quick trill to a slow one (1753, II, iii, 7), and
             // has a half trill so quick that the note seems to lose nothing (32).
             quick: track.instrument.kind() == InstrumentKind::Harpsichord,
@@ -559,9 +570,14 @@ fn shaded((notes, held): Shaded, length: Micros, speed: Speed) -> Option<Vec<Par
     } else {
         (length.0 as f64 / SHAKEN).clamp(SLOWER.0, SLOWER.1)
     };
+    let least = if speed.fingered {
+        speed.shake
+    } else {
+        speed.grace
+    };
     let mut parts: Vec<Part> = Vec::new();
     for &(step, ms, db) in notes {
-        let length = Micros(((ms * 1000.0 * slower) as i64).max(speed.grace));
+        let length = Micros(((ms * 1000.0 * slower) as i64).max(least));
         parts.push(Part { step, length, db });
     }
     hold(parts, length, held)
@@ -618,8 +634,58 @@ fn run(
 /// How many notes the shortest closing trill lasts.
 const CLOSED: i64 = 6;
 
+/// How a closing trill goes on the cello: the share of the note that its first note
+/// is held at least; how many times as long as the quickest the first and the
+/// second one after it are, as the trill gathers pace, and the two that lead on;
+/// how many times it goes up and back at least; and how much softer all are than
+/// the first, in dB. By judgement.
+const HELD_FIRST: i64 = 4;
+const GATHERS: [f64; 2] = [1.4, 1.2];
+const LEADS_ON: f64 = 1.1;
+const LEAST_TURNS: i64 = 2;
+const FINGERED_DB: f64 = -2.5;
+
+/// The notes of a closing trill of the cello on a note `length` long.
+fn fingered_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
+    let each = |times: f64| Micros(speed.shake).times(times).0;
+    let around = GATHERS.map(each).iter().sum::<i64>() + 2 * each(LEADS_ON);
+    // Up and back again and again, after the first note and the one of the note
+    // itself, of which the first note back is counted among those that gather pace.
+    let left = length.0 - length.0 / HELD_FIRST - around;
+    let turns = (left / speed.shake + 1) / 2;
+    if turns < LEAST_TURNS {
+        return None;
+    }
+    let shakes = 2 * turns - 1;
+    let first = length.0 - around - shakes * speed.shake;
+    let lengths = GATHERS
+        .map(each)
+        .into_iter()
+        .chain((0..shakes).map(|_| speed.shake))
+        .chain([each(LEADS_ON); 2]);
+    let count = shakes as usize + GATHERS.len();
+    let mut parts = vec![Part {
+        step: Step::Above,
+        length: Micros(first),
+        db: 0.0,
+    }];
+    parts.extend(lengths.enumerate().map(|(i, length)| Part {
+        step: match i {
+            _ if i == count => Step::Below,
+            _ if i < count && i % 2 == 1 => Step::Above,
+            _ => Step::Note,
+        },
+        length: Micros(length),
+        db: FINGERED_DB,
+    }));
+    Some(parts)
+}
+
 /// The notes of a closing trill on a note `length` long.
 fn closed_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
+    if speed.fingered {
+        return fingered_trill(length, speed);
+    }
     let least = if length < PULSE || speed.quick {
         SHAKE
     } else {
@@ -744,7 +810,9 @@ fn is_tongued(track: &Track, at: usize, limit: Micros) -> bool {
 fn parts(ornament: Ornament, length: Micros, dotted: bool, speed: Speed) -> Option<Vec<Part>> {
     let lasts = length.0;
     let lean = |step| {
-        let length = Micros(if dotted { lasts / 3 * 2 } else { lasts / 2 });
+        // Romberg leans for half of any note, or a dotted one would come too late.
+        let two_thirds = dotted && !speed.fingered;
+        let length = Micros(if two_thirds { lasts / 3 * 2 } else { lasts / 2 });
         (length.0 >= speed.grace).then(|| {
             vec![Part {
                 step,
@@ -793,7 +861,10 @@ fn parts(ornament: Ornament, length: Micros, dotted: bool, speed: Speed) -> Opti
             let shakes = (lasts / 2 / (2 * shake)).clamp(2, MOST_SHAKES);
             let mut parts = Vec::new();
             for i in 0..shakes {
-                parts.push(part(Step::Above, shake, i > 0));
+                // On the cello the first is leaned on a little.
+                let leaned = i == 0 && speed.fingered;
+                let length = if leaned { shake * 3 / 2 } else { shake };
+                parts.push(part(Step::Above, length, i > 0));
                 parts.push(part(Step::Note, shake, true));
             }
             parts.pop();
@@ -1175,6 +1246,46 @@ mod tests {
         for sign in [run(4, 30), run(4, 4), run(0, 4), run(1, 0), run(255, 255)] {
             assert_eq!(on(&[(60, 4), (62, 4)], sign, 0)[0], written[0]);
         }
+    }
+
+    /// The cello's closing trill gathers pace and fits only a long note; and it leans
+    /// for half of a dotted note too.
+    #[test]
+    fn trills_slowly_on_the_cello() {
+        let on = |ms: i64, ornament| {
+            let cello = Instrument::Cello(crate::Cello::default());
+            let track = melody(cello, 1_000, &[(62, 300), (64, ms), (62, 900)]);
+            let scale = [0, 2, 4, 5, 7, 9, 11];
+            let scale = core::array::from_fn(|class| scale.contains(&class));
+            let mut played = notes(&play_in(track, &[(1, ornament)], Some(scale)));
+            played.pop();
+            played.remove(0);
+            played.iter().map(|n| (n.0, n.2)).collect::<Vec<_>>()
+        };
+        let closed = [
+            (65, 237),
+            (64, 119),
+            (65, 102),
+            (64, 85),
+            (65, 85),
+            (64, 85),
+            (62, 93),
+            (64, 93),
+        ];
+        assert_eq!(on(900, Ornament::ClosedTrill), closed);
+        assert_eq!(on(880, Ornament::ClosedTrill), [(64, 880)]);
+        for ms in (890..3_000).step_by(35) {
+            let trill = on(ms, Ornament::ClosedTrill);
+            assert!((4 * trill[0].1 - ms).abs() < 4 * 171 + 8, "{ms} {trill:?}");
+            assert!(4 * trill[0].1 >= ms - 8, "{ms} {trill:?}");
+            assert!(trill.len() % 2 == 0);
+            assert_eq!(trill[trill.len() - 2].0, 62);
+        }
+        assert_eq!(
+            on(450, Ornament::Trill),
+            [(65, 127), (64, 85), (65, 85), (64, 152)]
+        );
+        assert_eq!(on(450, Ornament::LeanAbove), [(65, 225), (64, 225)]);
     }
 
     /// Slower on the organ, whose pipes take time to speak, where there is room.

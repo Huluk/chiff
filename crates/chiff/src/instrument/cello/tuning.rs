@@ -78,6 +78,8 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("grows", pair(GROWS)),
         ("rounds", three(ROUNDS)),
         ("fades", three(FADES)),
+        ("leans", three(LEANS)),
+        ("leans_below", vec![LEANS_BELOW]),
         (
             "detached",
             vec![DETACHED.0, DETACHED.1, REPEATED, AROUND as f64],

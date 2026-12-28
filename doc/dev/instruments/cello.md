@@ -20,7 +20,11 @@ A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase
   an octave. A bow grows by up to 7 dB into the next, after the climax by up to 4;
   the last of a phrase fades by 5 to 10 dB. A detached one, with most around it
   parted by rests or repeating a short pitch, is at its fullest after 90 ms and
-  fades by 11 dB.
+  fades by 11 dB. A bow that starts on the held upper or lower note of an ornament, one
+  leaned on or a trill, is at its fullest after a fifth and stays so, the notes after being
+  softer by themselves: growing as the others do, it made the note leaned from the weakest
+  and its resolution an accent. Its fullest lies below another's by half of what that
+  grows by, or the ornament stood out by up to 8 dB from the note before.
 - **Bow**: a note alone speaks at once, is at its fullest about a fifth of the
   way and falls from there.
   It wanders by a few dB, trembles a little all the time and is eased before it turns or leaves; pressed harder,

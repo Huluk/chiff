@@ -504,6 +504,8 @@ mod tests {
         let instrument = Instrument::Piano(Piano::default());
         assert_eq!(OrnamentStyle::usual(&instrument), OrnamentStyle::Classical);
         assert_eq!(OrnamentStyle::usual(&harp()), OrnamentStyle::Harp);
+        let cello = Instrument::Cello(crate::Cello::default());
+        assert_eq!(OrnamentStyle::usual(&cello), OrnamentStyle::Galant);
         let (mut dotted, mut all) = (0, 0);
         for seed in 0..50 {
             let track = melody(instrument.clone(), 250_000, &tune).seed(seed);
