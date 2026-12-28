@@ -66,8 +66,8 @@ in a run. It compares the two with the first note held on and with the second al
 
 What is allowed differs by instrument: a harp's string rings into its next
 pluck, an organ's pipe closes well before. Each limit stands with its reason and
-what was measured. The holes known on the guitar and the piano are held to what
-they are, so that they don't grow. A new instrument fails the test until
+what was measured. The hole known between a guitar's strums is held to what
+it is, so that it doesn't grow. A new instrument fails the test until
 it is struck too. A string's swing going on where the cello's bow turns is
 checked by the cello's own tests.
 

@@ -147,7 +147,8 @@ pub enum NoteEnd {
     /// its weight holds it short, never later: it does not ring on into the
     /// next note. Only a harp's strings are let go 17 ms after it, as the
     /// next speak. A new stroke on the same key ends the sound before it, but
-    /// on the harpsichord, whose release goes on under it, and on the harp,
+    /// on the harpsichord, the piano and the guitar, whose release goes on under
+    /// it (a piano's for 80 ms; not a strum's), and on the harp,
     /// where a string plucked again within 50 ms rings on to there and what is
     /// left of its swing sounds on; a note without 10 ms between the two keeps
     /// its fade, but on those, as do one

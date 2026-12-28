@@ -179,7 +179,7 @@ fn releases_the_notes_of_a_harmony_and_a_note_alone() {
 }
 
 /// The piano's notes are let go as the harpsichord's, a key without a
-/// damper ringing on up to its next stroke.
+/// damper ringing on into its next stroke, which takes it over.
 #[test]
 fn releases_the_notes_of_a_piano() {
     let events = vec![note(60, 0, 300), note(96, 300, 300), note(96, 1300, 300)];
@@ -191,7 +191,7 @@ fn releases_the_notes_of_a_piano() {
             (0, 300, 0, false),
             (300, 300, 0, true),
             (300, 300, 0, false),
-            (600, 700, 10, true),
+            (600, 780, 80, true),
             (1300, 300, 0, false),
             (1600, 2000, 0, true),
         ]
@@ -287,11 +287,11 @@ fn plays_a_short_note_before_its_repeat() {
     }
 }
 
-/// Let go for a repeat, a harpsichord leaves no hole before it, in a melody and in a
-/// harmony: late, and its release goes on under the new stroke. With plain fades it
-/// stops as early as the others.
+/// Let go for a repeat, a harpsichord, a piano and a guitar leave no hole before it, in
+/// a melody and in a harmony: late, and the release goes on under the new stroke, a
+/// piano's for 80 ms. With plain fades they stop as early as the others.
 #[test]
-fn lets_go_of_a_harpsichord_just_before_its_repeat() {
+fn lets_go_of_a_string_just_before_its_repeat() {
     let held = |instrument: Instrument, style, end, apart| {
         let events = vec![note(60, 0, apart), note(60, apart, 300)];
         let track = Track::new(instrument, style, events).note_end(end);
@@ -301,19 +301,22 @@ fn lets_go_of_a_harpsichord_just_before_its_repeat() {
         let held = |instrument, end, apart| held(instrument, style.clone(), end, apart);
         assert_eq!(held(harpsichord(), NoteEnd::Release, 180), 160);
         assert_eq!(held(harpsichord(), NoteEnd::Release, 40), 30);
-        let events = vec![note(60, 0, 180), note(60, 180, 300)];
-        let track = Track::new(harpsichord(), style.clone(), events);
-        assert_eq!(
-            sounds(&session().plan(&track).unwrap())[1],
-            (160, 400, 0, true)
-        );
-        assert_eq!(held(harpsichord(), NoteEnd::Fade, 180), 130);
-        assert_eq!(held(piano(), NoteEnd::Release, 180), 130);
+        for (instrument, release) in [
+            (harpsichord(), (160, 400, 0, true)),
+            (guitar(), (160, 400, 0, true)),
+            (piano(), (160, 100, 80, true)),
+        ] {
+            let events = vec![note(60, 0, 180), note(60, 180, 300)];
+            let track = Track::new(instrument.clone(), style.clone(), events);
+            assert_eq!(sounds(&session().plan(&track).unwrap())[1], release);
+            assert_eq!(held(instrument.clone(), NoteEnd::Release, 180), 160);
+            assert_eq!(held(instrument, NoteEnd::Fade, 180), 130);
+        }
     }
 }
 
 /// A new stroke on a key ends the note before it even where its pitch is
-/// another and there is no time for a release.
+/// another, a piano's release fading out under it.
 #[test]
 fn ends_a_key_struck_again_at_another_pitch() {
     let at = |cents, start| {
@@ -326,7 +329,8 @@ fn ends_a_key_struck_again_at_another_pitch() {
         assert_eq!(
             sounds(&plan),
             [
-                (0, 300, 80, false),
+                (0, 300, 0, false),
+                (300, 80, 80, true),
                 (300, 300, 0, false),
                 (600, 300, 0, true)
             ]

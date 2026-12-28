@@ -15,9 +15,10 @@ What someone calling chiff meets differently, one section per version of
   fall, each note grows into the next, the last of a phrase fades, and so do
   detached notes. The notes of a run are therefore no longer all equally loud. A
   single note is played as before.
-- **Repeated notes on the harpsichord follow on without a hole**: a note is let go
-  20 ms before its repeat instead of 50, and its release goes on under the
-  repeat. `NoteEnd::Fade` stays as it was.
+- **Repeated notes on the harpsichord, the piano and the guitar follow on without a
+  hole**: a note is let go 20 ms before its repeat instead of 50, and its release
+  goes on under the repeat, also with the piano's pedal down. `NoteEnd::Fade` and
+  strums stay as they were.
 
 - **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
   minor or Dorian, and goes by the key signature where `Tune::signature` gives one.
