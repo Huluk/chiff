@@ -9,6 +9,10 @@ What someone calling chiff meets differently, one section per version of
   comes up, on all instruments but the cello, the voice and the percussion
   (`Capability::Live`). In `chiff-midi`, `LiveInput` reads a MIDI keyboard, and the program
   `chiff-play` plays from one. In Rust for now ([guide](doc/live.md)).
+- **The clarinet takes an emphasis**, from a dark pianissimo to a reedy fortissimo, on
+  notes and in tracks. `improvise::expression`, notes read from MIDI and playing live use it
+  by themselves, so there loud and soft notes of a clarinet now differ in tone too. Without
+  an emphasis it sounds as before.
 - **The cello sounds softer and more alive**: closer to a recorded cello in
   tone, quicker to speak after a rest, with a calmer top, more body, and a
   vibrato no longer the same from note to note and swing to swing. Its bow

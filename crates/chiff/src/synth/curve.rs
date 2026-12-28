@@ -38,7 +38,7 @@ pub(crate) fn harmonic_curve_at(curve: &HarmonicCurve, hz: f64) -> Vec<f64> {
 
 /// The points of `curve` around `hz` and how far it lies from the first
 /// towards the second, from 0 to 1.
-fn around<T>(curve: &[T], note_at: impl Fn(&T) -> i32, hz: f64) -> (&T, &T, f64) {
+pub(crate) fn around<T>(curve: &[T], note_at: impl Fn(&T) -> i32, hz: f64) -> (&T, &T, f64) {
     let note = note_of(hz);
     if curve.len() == 1 {
         return (&curve[0], &curve[0], 0.0);

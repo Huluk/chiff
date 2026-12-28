@@ -42,3 +42,27 @@ value = 4.0
 by = "claude"
 date = "2026-12-25"
 why = "against the recordings, where the breath grows as they do"
+
+[tolerance.strong]
+value = 0.0
+by = "claude"
+date = "2026-12-28"
+why = "chiff has the fit's values"
+
+[tolerance.gentle]
+value = 0.0
+by = "claude"
+date = "2026-12-28"
+why = "chiff has the fit's values"
+
+[tolerance."heard.strong"]
+value = 4.0
+by = "claude"
+date = "2026-12-28"
+why = "read off chiff's own notes: between the Hz of the table and at the edges of a band the change is a mean"
+
+[tolerance."heard.gentle"]
+value = 9.0
+by = "claude"
+date = "2026-12-28"
+why = "as heard.strong; the gentle change falls by up to 13 dB from one Hz of the table to the next, so that a band's mean lies farther off"

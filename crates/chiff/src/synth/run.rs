@@ -48,7 +48,8 @@ const SLUR_CROSSFADE_SHARE: f64 = 0.4;
 const SEQUENCE_RELEASE: Micros = Micros(50_000);
 
 /// A note of a run or a line: at `hz` from `start` for `length`,
-/// joined by `join`, its layers apart from those of another `seed`.
+/// joined by `join`, its layers apart from those of another `seed` or
+/// `emphasis`.
 #[derive(Clone, Copy)]
 pub(crate) struct LineNote {
     pub(crate) hz: f64,
@@ -56,9 +57,18 @@ pub(crate) struct LineNote {
     pub(crate) length: Micros,
     pub(crate) join: Join,
     pub(crate) seed: u64,
+    pub(crate) emphasis: f64,
 }
 
 impl LineNote {
+    fn voicing(&self) -> Voicing {
+        Voicing {
+            hz: self.hz,
+            seed: self.seed,
+            emphasis: self.emphasis,
+        }
+    }
+
     fn end(&self) -> Micros {
         Micros(self.start.0.saturating_add(self.length.0))
     }
@@ -75,20 +85,36 @@ pub(crate) struct SlurJoin {
     pub(crate) in_to: Micros,
 }
 
-/// A rendered note of a pitch, attack share and seed.
-type Key = (u64, u64, u64);
+/// What a rendered note is played as, its attack aside: its pitch, seed and
+/// emphasis.
+#[derive(Clone, Copy)]
+pub(crate) struct Voicing {
+    pub(crate) hz: f64,
+    pub(crate) seed: u64,
+    pub(crate) emphasis: f64,
+}
 
-fn key(hz: f64, share: f64, seed: u64) -> Key {
-    (hz.to_bits(), share.to_bits(), seed)
+impl Voicing {
+    fn bits(self) -> (u64, u64, u64) {
+        // 0 and −0 are one emphasis.
+        let emphasis = (self.emphasis + 0.0).to_bits();
+        (self.hz.to_bits(), self.seed, emphasis)
+    }
+}
+
+/// A rendered note, and the share of its attack.
+type Key = ((u64, u64, u64), u64);
+
+fn key(voicing: Voicing, share: f64) -> Key {
+    (voicing.bits(), share.to_bits())
 }
 
 /// A note a run renders: a pitch of its own attack (`share` 1), sounding
 /// up to `sounds`, or the start alone of a quicker attack, which sounds up
 /// to `sounds` where it goes on as the note of its own attack.
 pub(crate) struct RunLayer {
-    pub(crate) hz: f64,
+    pub(crate) voicing: Voicing,
     pub(crate) share: f64,
-    pub(crate) seed: u64,
     pub(crate) sounds: Micros,
 }
 
@@ -199,63 +225,62 @@ pub(crate) fn plan(
         let from = into.map_or(notes[k].start, |join| join.in_from);
         Micros(to.0.saturating_sub(from.0).max(0) + read)
     };
-    let mut longest: Vec<(Key, f64, f64, u64, Micros)> = Vec::new();
+    let mut longest: Vec<(Key, Voicing, f64, Micros)> = Vec::new();
     for (k, note) in notes.iter().enumerate() {
         let sounds = sounds(k);
-        let at = key(note.hz, shares[k], note.seed);
+        let at = key(note.voicing(), shares[k]);
         match longest.iter_mut().find(|(k, ..)| *k == at) {
             Some((.., before)) => {
                 if sounds > *before {
                     *before = sounds;
                 }
             }
-            None => longest.push((at, note.hz, shares[k], note.seed, sounds)),
+            None => longest.push((at, note.voicing(), shares[k], sounds)),
         }
     }
     let goes_on = |share: f64, sounds: Micros| {
         share != 1.0 && sounds.0 > articulation.tongued_start.0 + articulation.tongued_crossfade.0
     };
-    let mut own: Vec<((u64, u64), Micros)> = Vec::new();
-    for &(_, hz, share, seed, sounds) in &longest {
+    let mut own: Vec<((u64, u64, u64), Micros)> = Vec::new();
+    for &(_, voicing, share, sounds) in &longest {
         if share != 1.0 && !goes_on(share, sounds) {
             continue;
         }
-        match own.iter_mut().find(|(at, _)| *at == (hz.to_bits(), seed)) {
+        match own.iter_mut().find(|(at, _)| *at == voicing.bits()) {
             Some((_, before)) => {
                 if sounds > *before {
                     *before = sounds;
                 }
             }
-            None => own.push(((hz.to_bits(), seed), sounds)),
+            None => own.push((voicing.bits(), sounds)),
         }
     }
     let mut layers: Vec<RunLayer> = Vec::new();
-    let mut layer = |hz: f64, share: f64, seed: u64, sounds: Micros| {
+    let mut layer = |voicing: Voicing, share: f64, sounds: Micros| {
         if let Some(at) = layers
             .iter()
-            .position(|l| key(l.hz, l.share, l.seed) == key(hz, share, seed))
+            .position(|l| key(l.voicing, l.share) == key(voicing, share))
         {
             return at;
         }
         let sounds = if share == 1.0 {
             own.iter()
-                .find(|(at, _)| *at == (hz.to_bits(), seed))
+                .find(|(at, _)| *at == voicing.bits())
                 .map_or(Micros(0), |&(_, sounds)| sounds)
         } else {
             sounds
         };
         layers.push(RunLayer {
-            hz,
+            voicing,
             share,
-            seed,
             sounds,
         });
         layers.len() - 1
     };
     let mut by_key: Vec<(Key, usize, Option<usize>)> = Vec::new();
-    for &(at, hz, share, seed, sounds) in &longest {
-        let going = goes_on(share, sounds).then(|| layer(hz, 1.0, seed, sounds));
-        by_key.push((at, layer(hz, share, seed, sounds), going));
+    for &(at, voicing, share, sounds) in &longest {
+        let going = goes_on(share, sounds).then(|| layer(voicing, 1.0, sounds));
+        by_key.push((at, layer(voicing, share, sounds), going));
     }
 
     let samples = |time: Micros| (i128::from(time.0) * i128::from(rate) / 1_000_000) as i64;
@@ -263,7 +288,7 @@ pub(crate) fn plan(
         .iter()
         .enumerate()
         .map(|(k, note)| {
-            let at = key(note.hz, shares[k], note.seed);
+            let at = key(note.voicing(), shares[k]);
             let &(_, layer, own) = by_key.iter().find(|(key, ..)| *key == at).expect("keyed");
             let (into, then) = joined(k);
             let (held, within) = entry(k);
@@ -317,6 +342,7 @@ pub(crate) fn render(
                     length: note.length,
                     join: note.join,
                     seed: 0,
+                    emphasis: 0.0,
                 });
                 at = Micros(at.0 + note.length.0);
             }
@@ -352,7 +378,13 @@ pub(crate) fn render(
                 (tongued_length(articulation), true)
             };
             let mut samples = Vec::new();
-            render_note(layer.hz, length, layer.share, start_only, &mut samples);
+            render_note(
+                layer.voicing.hz,
+                length,
+                layer.share,
+                start_only,
+                &mut samples,
+            );
             samples
         })
         .collect();

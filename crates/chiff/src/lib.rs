@@ -98,6 +98,11 @@ pub mod tuning {
         pub use crate::instrument::cello::tuning::{chosen, modes, strings};
     }
 
+    /// What the clarinets' emphasis changes.
+    pub mod clarinet {
+        pub use crate::instrument::clarinet::tuning::{HZ, Row, emphasis};
+    }
+
     /// The guitars' strings and bodies, their emphasis and their slurs.
     pub mod guitar {
         pub use crate::instrument::guitar::tuning::{constants, emphasis, slurs};
