@@ -63,6 +63,9 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
 - **Every sound by itself** (`crates/chiff-check/src/faults.rs`): no
   click, gap, sudden end, silence or peak above −1 dBFS in any of
   chiff-check's sounds, and that such faults are heard when planted.
+- **Repeated notes** (`crates/chiff-check/src/repeats.rs`): a key struck twice on
+  every instrument leaves no hole, no click and no weakened second note
+  ([limits](../../crates/chiff-check/README.md#does-a-repeated-note-break)).
 - **API**: setters and defaults, the renderer's checks and their order,
   `render_into` leaving the buffer as it is on error, error messages.
 - **Interface**: `doc/interface/`, every public type and function of

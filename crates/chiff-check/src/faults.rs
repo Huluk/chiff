@@ -29,13 +29,13 @@ const DIP_DB: f64 = 20.0;
 
 /// How far a sample may stick out of the 10 ms around it, by its third
 /// difference against their RMS: 17 at most, a nylon string's onset.
-const CLICK: f64 = 30.0;
+pub const CLICK: f64 = 30.0;
 
-fn rms(samples: &[f64]) -> f64 {
+pub fn rms(samples: &[f64]) -> f64 {
     (samples.iter().map(|s| s * s).sum::<f64>() / samples.len().max(1) as f64).sqrt()
 }
 
-fn db(ratio: f64) -> f64 {
+pub fn db(ratio: f64) -> f64 {
     20.0 * (ratio + 1e-12).log10()
 }
 
@@ -54,7 +54,7 @@ fn deepest_dip(samples: &[f64], rate: f64) -> f64 {
 
 /// The sample that sticks out most from the 5 ms on either side, and by how
 /// many times their RMS. The first and last 5 ms are not heard for it.
-fn sharpest_click(samples: &[f64], rate: f64) -> f64 {
+pub fn sharpest_click(samples: &[f64], rate: f64) -> f64 {
     let d: Vec<f64> = samples
         .windows(4)
         .map(|w| w[3] - 3.0 * w[2] + 3.0 * w[1] - w[0])

@@ -54,6 +54,23 @@ sounded like before: no click, gap, sudden end, silence or peak above
 −1 dBFS (`src/faults.rs`). Pitch, loudness and evenness, note by note, are
 for [`chiff-tune verify`](../chiff-tune/README.md#verify).
 
+## Does a repeated note break?
+
+The same `cargo test` strikes a key twice on every instrument (`src/repeats.rs`):
+90, 180 and 500 ms apart, low to high, in each way a track plays two notes, and
+in a run. It compares the two with the first note held on and with the second alone:
+
+- how far the sound falls between them, and for how long;
+- whether the second note is as strong as alone;
+- whether it clicks.
+
+What is allowed differs by instrument: a harp's string rings into its next
+pluck, an organ's pipe closes well before. Each limit stands with its reason and
+what was measured. The holes known on the guitar and the piano are held to what
+they are, so that they don't grow. A new instrument fails the test until
+it is struck too. A string's swing going on where the cello's bow turns is
+checked by the cello's own tests.
+
 ## What does the interface look like?
 
 [`doc/interface/`](../../doc/interface) lists every public type, function
