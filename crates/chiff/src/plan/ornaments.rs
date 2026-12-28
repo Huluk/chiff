@@ -6,7 +6,9 @@
 //! (`CREDITS.md`).
 
 use crate::instrument::InstrumentKind;
+use crate::instrument::cello::SLUR_LIMIT;
 use crate::plan::accent;
+use crate::plan::bowed::TURNED;
 use crate::plan::harmony::{CHORD_SPREAD, articulation, level_under_lead, polyphonic};
 use crate::plan::rules::{as_timed, key_of, sound_seed};
 use crate::plan::runs;
@@ -142,7 +144,7 @@ const ADDED_DB: f64 = -3.0;
 /// They have its hand, phone and emphasis, and its gain, 3 dB less for those
 /// added but on the harp, and falling from the first on in a shake and those
 /// like it; on the organ all have its own. A flute and a clarinet tongue the
-/// first where they would the note, but not a cut, a strike or a roll, and slur
+/// first where they would the note, a cello turns its bow on it, but not a cut, a strike or a roll, and slur
 /// the others; an organ plays them legato whatever its touch. The last of them stays in the note's place in the events, the
 /// others follow after all events. On the harp those added
 /// are longer, up to 100 ms where the note leaves room. A given lead ([`Lead::Given`]) with the
@@ -182,18 +184,24 @@ pub fn play_ornaments(
         matches!(ornament, Ornament::LeanAbove | Ornament::LeanBelow) && is_dotted(&track, at)
     };
     let dotted: Vec<bool> = ornaments.iter().map(dotted).collect();
-    let articulation = articulation(&track.instrument);
+    // Notes from which length on start anew, and how: on a wind as quick as a
+    // short note's.
+    let anew = match articulation(&track.instrument) {
+        Some(a) => {
+            let attack_fraction = a.tongued_shares[0];
+            Some((
+                a.slur_limit,
+                Join::Onset(Onset::Tongued { attack_fraction }),
+            ))
+        }
+        None if track.instrument.kind() == InstrumentKind::Cello => Some((SLUR_LIMIT, TURNED)),
+        None => None,
+    };
     // Irish players part notes by a cut or a strike, not by the tongue.
     let tongued = |&(at, ornament): &(usize, Ornament)| {
-        !is_irish(ornament) && articulation.is_some_and(|a| is_tongued(&track, at, a.slur_limit))
+        !is_irish(ornament) && anew.is_some_and(|(limit, _)| is_tongued(&track, at, limit))
     };
     let tongued: Vec<bool> = ornaments.iter().map(tongued).collect();
-    // As quick as a short note's.
-    let tongue = articulation.map_or(Join::Auto, |a| {
-        Join::Onset(Onset::Tongued {
-            attack_fraction: a.tongued_shares[0],
-        })
-    });
     for ((&(at, ornament), dotted), tongued) in ornaments.iter().zip(dotted).zip(tongued) {
         let Some(Event::Note(note)) = track.events.get(at) else {
             continue;
@@ -223,7 +231,9 @@ pub fn play_ornaments(
             },
         };
         // A longer one the planner tongues by itself.
-        let tongued = tongued && articulation.is_some_and(|a| parts[0].length < a.slur_limit);
+        let tongue = anew
+            .filter(|&(limit, _)| tongued && parts[0].length < limit)
+            .map(|(_, tongue)| tongue);
         done[at] = true;
         let note = note.clone();
         let mut higher = neighbours.above(note.pitch);
@@ -252,8 +262,9 @@ pub fn play_ornaments(
                 next.gain_db += part.db;
             }
             next.goes_on = i + 1 < parts.len();
+            next.ornaments = Some(note.pitch);
             next.stands_for = (!irish && !next.goes_on && keys.is_empty()).then_some(note.length);
-            if i == 0 && tongued {
+            if let Some(tongue) = tongue.filter(|_| i == 0) {
                 next.join = tongue;
             } else if i > 0 {
                 next.join = Join::Auto;

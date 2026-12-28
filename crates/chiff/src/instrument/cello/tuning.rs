@@ -5,7 +5,7 @@ use super::phrase::*;
 use super::recorded;
 use super::strings::VOICES;
 use super::wood::{FINE, FINE_LEVEL, FINE_RINGS, FINES};
-use super::{AHEAD, RELEASE, SHORT_REST, SLUR_LIMIT, TURN, attack_at};
+use super::{AHEAD, LONGEST_BOW, RELEASE, SHORT_REST, SLUR_LIMIT, TURN, attack_at};
 
 /// The resonances of the wood as measured: of each its Hz, its quality, and
 /// what it answers in phase with the string and a quarter of a period off.
@@ -95,6 +95,7 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("turns", vec![TURNS]),
         ("finger", vec![FINGER]),
         ("slur_limit_ms", ms(SLUR_LIMIT.0)),
+        ("longest_bow_ms", ms(LONGEST_BOW.0)),
         ("release_ms", ms(RELEASE.0)),
         ("edge_hz", vec![EDGE]),
         ("edge_level", vec![EDGE_LEVEL]),

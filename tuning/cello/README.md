@@ -5,7 +5,7 @@ playing compares with a cellist's.
 
 Level: **the strings and the wood fitted by this recipe, the playing set by
 hand.** `emit --refit` writes `crates/chiff/src/instrument/cello/recorded.rs`
-from the recordings. All else, 74 choices from the vibrato to the squeak, stands
+from the recordings. All else, 75 choices from the vibrato to the squeak, stands
 in [`inputs.toml`](inputs.toml) with who, when and why. `check` fits again and
 fails where chiff differs from the fit or from a choice, or plays farther from
 the cellist than its tolerances allow.

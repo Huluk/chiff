@@ -15,6 +15,9 @@ What someone calling chiff meets differently, one section per version of
   fall, each note grows into the next, the last of a phrase fades, and so do
   detached notes. The notes of a run are therefore no longer all equally loud. A
   single note is played as before.
+- **The cello plays melody tracks** (`Style::Melody`), phrased over the whole tune, with
+  accents by weight, `improvise::expression` and ornaments, which stay on one bow. In quick
+  passages the bow turns every 2 s at the latest. A harmony is still `Unsupported`.
 - **Repeated notes on the harpsichord, the piano and the guitar follow on without a
   hole**: a note is let go 20 ms before its repeat instead of 50, and its release
   goes on under the repeat, also with the piano's pedal down. `NoteEnd::Fade` and

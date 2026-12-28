@@ -1,4 +1,5 @@
 use crate::error::Error;
+use crate::instrument::cello::passage::Passage;
 use crate::instrument::{Capability, Instrument, Phone};
 use crate::renderer::check_emphases;
 use crate::time::Micros;
@@ -124,7 +125,7 @@ pub enum Onset {
     Tongued { attack_fraction: f64 },
 }
 
-/// Notes one after another (flute, clarinet, organ, voice), as long as its
+/// Notes one after another (flute, clarinet, cello, organ, voice), as long as its
 /// steps together, and past that by the release of its last note. A run of
 /// rests only is silence of its length; a run of
 /// no steps is silence of length 0 (no samples).
@@ -134,6 +135,8 @@ pub struct Run {
     pub instrument: Instrument,
     pub steps: Vec<Step>,
     pub seed: u64,
+    /// The part of a melody of the cello that it plays, for the planner.
+    pub(crate) passage: Option<Passage>,
 }
 
 impl Run {
@@ -143,6 +146,7 @@ impl Run {
             instrument,
             steps,
             seed: 0,
+            passage: None,
         }
     }
 

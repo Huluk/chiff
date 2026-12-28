@@ -4,6 +4,9 @@
 - **Code:** `crates/chiff/src/instrument/cello/`
 - **Recipe:** [cello](../../../tuning/cello/README.md): the recordings, the fit and how close it comes
 
+A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase or more:
+[the planner](../planner.md#placements-and-the-mix) says why and where.
+
 ## Sound
 
 - **String**: one period of its swing, read over and over at the pitch of the

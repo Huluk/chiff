@@ -8,9 +8,9 @@ use crate::instrument::{
     ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
     HarpsichordRegistration, Instrument, InstrumentKind, Organ, PianoKind, PianoPedal, revision,
 };
-use crate::instrument::{flute, guitar, harp, harpsichord, piano, voice};
+use crate::instrument::{cello, flute, guitar, harp, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
-use crate::sound::{Chord, Direction, Hit, Note, Onset, Run, Sound, Spread, Step, Strength};
+use crate::sound::{Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
@@ -197,13 +197,31 @@ impl ClipId {
             Sound::Run(run) => {
                 id.push_str("-line");
                 for step in &run.steps {
-                    let Step::Note(note) = step else {
-                        unreachable!("a line has no rests")
+                    let note = match step {
+                        Step::Note(note) => note,
+                        Step::Rest(length) => {
+                            let _ = write!(id, "-rest{}", length.0);
+                            continue;
+                        }
                     };
                     let _ = write!(id, "-{:016x}_{}", note.hz.to_bits(), note.length.0);
+                    // Of a voice's line they are in how it is parted.
+                    if run.passage.is_some() {
+                        match note.join {
+                            Join::Auto => {}
+                            Join::Slur => id.push_str("_slur"),
+                            Join::Onset(Onset::Natural) => id.push_str("_t"),
+                            Join::Onset(Onset::Tongued { attack_fraction }) => {
+                                let _ = write!(id, "_t{:016x}", attack_fraction.to_bits());
+                            }
+                        }
+                    }
                     if let Some(phone) = note.phone {
                         let _ = write!(id, "_{}", voice::phone_id(phone));
                     }
+                }
+                if let Some(passage) = &run.passage {
+                    passage.write_id(&mut id);
                 }
                 run.seed
             }
@@ -400,10 +418,14 @@ pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u3
     samples.max(0) as usize
 }
 
-/// How many samples `run`, a voice's line, renders to at `sample_rate`.
+/// How many samples `run`, a voice's line or a passage of the cello, renders to
+/// at `sample_rate`.
 fn line_samples(run: &Run, sample_rate: u32) -> usize {
+    if let Some(passage) = &run.passage {
+        return cello::passage::extent(run, passage, sample_rate).1;
+    }
     let Instrument::Voice(voice) = &run.instrument else {
-        unreachable!("only a voice's lines are clips")
+        unreachable!("only a voice's lines and a cello's passages are clips")
     };
     samples_for(run_length(run), sample_rate).max(0) as usize + voice::tail(voice, sample_rate)
 }

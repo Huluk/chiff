@@ -370,6 +370,12 @@ impl Renderer {
                 }
                 Instrument::Cello(ref cello) => {
                     check_vibrato(cello.vibrato)?;
+                    let rate = self.sample_rate;
+                    if let Some(passage) = &run.passage {
+                        // Checked note by note by the planner.
+                        let vibrato = cello.vibrato;
+                        return Ok(cello::passage::render(run, passage, vibrato, rate, out));
+                    }
                     self.check_run(run)?;
                     Ok(cello::render_run(
                         &run.steps,
