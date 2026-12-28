@@ -563,8 +563,23 @@ harpist more, and otherwise than before.
 
   By judgement: trills close the lines, 1.8 times `amount` of them; a kind right after
   the same is 0.3 times as likely; on the last note of a line a run has at most three notes;
-  notes are leaned on only within a third of the note before;
-  a beat under 600 ms is taken with the next; no note of a run lasts under 100 ms.
+  notes are leaned on only within a third of the note before.
+
+  No note of a run lasts under 200 ms: where eighths of a beat would, the run has half as
+  many, twice as long, and where quarters would, two beats are taken as one. What cannot
+  be played so leaves the note plain. That follows the tempo organists take. The
+  commonest note of three of the preludes, from the length of recordings (BuxWV 185 was
+  found in none):
+
+  | Prelude | Lasts | Commonest note |
+  |---|---|---|
+  | BWV 622 | 4:24 to 5:05 (Walcha, Koopman, Hurford, Alain), 6:12 in an arrangement | 32nds, 345 to 485 ms |
+  | BuxWV 208 | 2:28 (Saorgin), 2:47 (Stella) | 16ths, 285 to 320 ms |
+  | BuxWV 209 | 2:06 to 2:42 (Saorgin, Herrick, Shiina, Stella) | 16ths, 225 to 290 ms |
+
+  Earlier runs of 113 ms and mordents of 70 ms sounded heavy and were mostly the onsets
+  of the pipes.
+
   Not taken over: dotted and other uneven rhythms, 39 of 201 beats; trills within a
   beat; runs that fill a rest.
 
@@ -575,6 +590,11 @@ harpist more, and otherwise than before.
   of 64 followed at once. The seed moves the costs, so that verses differ. Where a lower
   voice sounds the leading note of a minor key, the run takes it as well. The costs of
   the moves are counted, the others by judgement.
+- **Trills, mordents and turns on the organ** have notes of up to 125 ms, on short notes
+  down to 70 ms as elsewhere. Rendered alone, the Principal 8′ comes within 1 dB of its
+  full level after 110 ms at D4, 80 ms at G4 and 65 ms at D5, the Gedackt after as long.
+  Quantz, too, asks for a slower trill where a room resounds, as quick ones blur (IX, 2).
+  Cuts, strikes and rolls stay as short as elsewhere.
 - **`Harp`**, the style of both harps: shakes, notes struck up to or leaned on,
   mordents, second voices and chords. What goes where follows what
   [Andrew Lawrence-King](../../CREDITS.md) advises for Irish and 18th-century

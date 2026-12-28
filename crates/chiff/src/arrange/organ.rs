@@ -19,8 +19,13 @@ use crate::{Ornament, Track, TrackNote};
 /// How much a note must sound like the last of a line to be one.
 const ENDS: f64 = 0.4;
 
-/// The shortest note of a run chosen unasked. By judgement.
-const QUICK: f64 = 100_000.0;
+/// The shortest note of a run between the lines of a hymn: a pipe speaks in full within
+/// 110 ms.
+const QUICK: f64 = 125_000.0;
+
+/// The shortest of a run in a solo. The commonest note of the preludes counted lasts
+/// 225 to 485 ms at the tempo organists take (`doc/dev/arranging.md`).
+const SUNG_OUT: f64 = 200_000.0;
 
 /// A beat from which a hymn is slow.
 const SLOW: f64 = 750_000.0;
@@ -39,9 +44,9 @@ const LEADING: f64 = 1.0;
 const SHORT: f64 = 1.5;
 const LONG: f64 = 1.2;
 
-/// The shortest beat of a plain tune that a solo divides; quicker ones are taken
-/// two by two. By judgement.
-const DIVIDED: f64 = 600_000.0;
+/// The shortest beat of a plain tune that a solo divides, into four; quicker ones are
+/// taken two by two.
+const DIVIDED: f64 = 4.0 * SUNG_OUT;
 
 /// How many times `amount` is the share of the closing notes with a trill in a solo.
 const CLOSING: f64 = 1.8;
@@ -83,12 +88,12 @@ impl<'a, 'n> Tune<'a, 'n> {
 }
 
 /// `notes` as long as a beat divided by `division`, at the end of a note of so many
-/// `beats`; none where they are too quick or do not come out even.
-fn run(notes: u8, division: f64, (beats, beat): (f64, f64)) -> Option<Ornament> {
+/// `beats`; none where they are under `quick` or do not come out even.
+fn run(notes: u8, division: f64, (beats, beat): (f64, f64), quick: f64) -> Option<Ornament> {
     let parts = beats * division;
     let even = (parts - parts.round()).abs() < 0.1 && parts < 256.0;
     let parts = parts.round() as u8;
-    (even && beat / division >= QUICK && notes < parts).then_some(Ornament::Run { notes, parts })
+    (even && beat / division >= quick && notes < parts).then_some(Ornament::Run { notes, parts })
 }
 
 /// One of `options` by how likely each is, 0 to 1 deciding.
@@ -125,10 +130,10 @@ pub(super) fn hymn<'n>(
         let sad = harmony.key.mode == Mode::Minor && beats.1 >= SLOW;
         let long = if beats.0 >= RESTS && !sad { LONG } else { 0.0 };
         let kinds = [
-            (run(1, division, beats), 0.5 * LEADING),
-            (run(2, division, beats), 0.5 * LEADING),
-            (run(3, 2.0 * division, beats), SHORT),
-            (run(7, 2.0 * division, beats), long),
+            (run(1, division, beats, QUICK), 0.5 * LEADING),
+            (run(2, division, beats, QUICK), 0.5 * LEADING),
+            (run(3, 2.0 * division, beats, QUICK), SHORT),
+            (run(7, 2.0 * division, beats, QUICK), long),
         ];
         let fits = |ornament: &Ornament| fits_ornament(track, at, *ornament);
         let kinds = kinds.into_iter().filter(|kind| kind.1 > 0.0);
@@ -170,21 +175,29 @@ pub(super) fn solo<'n>(
         } else if on_beat && beats > 0.9 && some < (1.0 - PLAIN) * amount {
             // A beat of the tune, as slow as those the runs were counted in.
             let mut beat = (beats, beat);
-            while beat.1 < DIVIDED && beat.0 >= 1.9 {
+            while beat.1 < DIVIDED {
                 beat = (beat.0 / 2.0, beat.1 * 2.0);
             }
             // What closes no line but stands where it is lingered on.
             let ends = tune.ends[i] >= ENDS;
             let runs = RUNS.iter().filter(|run| !ends || run.0 <= 3);
-            let runs = runs.filter_map(|&(notes, parts, often)| {
+            let runs = runs.map(|&(notes, parts, often)| {
+                // Half as many, each as long again, where they would be too quick.
+                let halved = parts == 8 && beat.1 / 8.0 < SUNG_OUT;
+                let (notes, parts) = if halved {
+                    (notes.div_ceil(2).min(3), 4)
+                } else {
+                    (notes, parts)
+                };
                 // Three to a beat, or six, where the bars are so.
                 let parts = if bars.division == 3 {
                     parts / 4 * 3
                 } else {
                     parts
                 };
-                let notes = notes.min(parts - 1);
-                Some((run(notes, f64::from(parts), beat)?, often))
+                let most = (beat.0 * f64::from(parts)).round() as u8;
+                let notes = notes.min(most.saturating_sub(1));
+                (run(notes, f64::from(parts), beat, SUNG_OUT), often)
             });
             let up = i.checked_sub(1).map_or(0, |i| {
                 i16::from(key_of(note.pitch)) - i16::from(key_of(melody[i].1.pitch))
@@ -196,18 +209,17 @@ pub(super) fn solo<'n>(
             };
             let near = (1..=4).contains(&up.abs());
             let signs = [
-                (Ornament::Mordent, MORDENTS),
-                (lean, if near && !ends { LEANED } else { 0.0 }),
+                (Some(Ornament::Mordent), MORDENTS),
+                (Some(lean), if near && !ends { LEANED } else { 0.0 }),
             ];
-            let all = runs
-                .chain(signs)
-                .filter(|kind| kind.1 > 0.0 && fits(&kind.0));
+            let all = runs.chain(signs).filter(|kind| kind.1 > 0.0);
             let all = all.map(|(kind, often)| {
-                let again = before == Some(kind);
+                let again = before.is_some() && before == kind;
                 (kind, if again { AGAIN * often } else { often })
             });
-            let all: Vec<(Ornament, f64)> = all.collect();
-            drawn(&all, which)
+            let all: Vec<(Option<Ornament>, f64)> = all.collect();
+            // One that cannot be played gives a plain note, no other kind more often.
+            drawn(&all, which).flatten().filter(fits)
         } else {
             None
         };
@@ -302,6 +314,19 @@ mod tests {
             let signs = chosen(OrnamentStyle::Coloured, Mode::Major, seed, 1.0);
             assert!(signs.iter().all(|sign| sign.0 + 1 < LINES_OF.len()));
             assert!(signs.contains(&(22, Ornament::ClosedTrill)), "{signs:?}");
+        }
+    }
+
+    /// However quick the tune, the notes of a run are as long as in the preludes.
+    #[test]
+    fn runs_no_quicker_than_the_preludes() {
+        for seed in 0..100 {
+            for (at, sign) in chosen(OrnamentStyle::Coloured, Mode::Major, seed, 1.0) {
+                if let Ornament::Run { parts, .. } = sign {
+                    let each = LINES_OF[at].1 * 500 / i64::from(parts);
+                    assert!((200..=500).contains(&each), "{at} {sign:?}");
+                }
+            }
         }
     }
 

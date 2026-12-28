@@ -86,6 +86,11 @@ const GRACE: Micros = Micros(45_000);
 const SHAKE: Micros = Micros(70_000);
 const SUNG: Micros = Micros(90_000);
 
+/// How long one of a trill, a mordent or a turn is on the organ where the note is long
+/// enough: its pipes take up to 110 ms to speak in full, and Quantz (IX, 2) asks for a slower trill
+/// where a room resounds.
+const SPOKEN: Micros = Micros(125_000);
+
 /// How long each is on the harp where the note is long enough: the finger
 /// that plucked one comes back to stop it, which takes time.
 const PLUCKED: Micros = Micros(100_000);
@@ -443,10 +448,15 @@ impl Speed {
             InstrumentKind::Voice => SUNG.0,
             _ => 0,
         };
+        let most = match track.instrument.kind() {
+            InstrumentKind::Harp => PLUCKED.0,
+            InstrumentKind::Organ => SPOKEN.0,
+            _ => 0,
+        };
         Some(Speed {
             grace: GRACE.0.max(least).max(sung),
             shake: SHAKE.0.max(least).max(sung),
-            most: if plucked { PLUCKED.0 } else { 0 },
+            most,
             spread: spread.unwrap_or(CHORD_SPREAD.0),
             added: if plucked { 0.0 } else { ADDED_DB },
             plucked,
@@ -558,10 +568,16 @@ fn run(
     Some((played, keys))
 }
 
+/// How many notes the shortest closing trill lasts.
+const CLOSED: i64 = 6;
+
 /// The notes of a closing trill on a note `length` long.
 fn closed_trill(length: Micros, speed: Speed) -> Option<Vec<Part>> {
     let least = if length < PULSE { SHAKE } else { EVEN };
-    let each = least.0.max(speed.shake);
+    let each = least
+        .0
+        .max(speed.shake)
+        .max(speed.most.min(length.0 / CLOSED));
     // After the first note one of the note itself, the turns and the last two.
     let turns = ((length.0 - length.0 / PREPARED) / each - 3) / 2;
     let turns = turns.max(1);
@@ -655,13 +671,21 @@ fn parts(ornament: Ornament, length: Micros, dotted: bool, speed: Speed) -> Opti
     let long = |times: i64, unit: i64| lasts >= unit.saturating_mul(times);
     // As long as leaves the note its share, between the least and the most.
     let share = |least: i64, times: i64| least.max(speed.most.min(lasts / times));
+    // An organist's cut stays short.
+    let short = |times| {
+        if speed.plucked {
+            share(speed.grace, times)
+        } else {
+            speed.grace
+        }
+    };
     let (grace, shake) = match ornament {
-        Ornament::Roll if long(9, speed.grace) => (share(speed.grace, 9), speed.shake),
-        Ornament::Roll if long(6, speed.grace) => (share(speed.grace, 6), speed.shake),
+        Ornament::Roll if long(9, speed.grace) => (short(9), speed.shake),
+        Ornament::Roll if long(6, speed.grace) => (short(6), speed.shake),
         Ornament::Trill | Ornament::Turn if long(5, speed.shake) => {
             (speed.grace, share(speed.shake, 5))
         }
-        _ => (share(speed.grace, 3), share(speed.shake, 3)),
+        _ => (short(3), share(speed.shake, 3)),
     };
     let part = |step, length, soft| Part {
         step,
@@ -1055,6 +1079,31 @@ mod tests {
         for sign in [run(4, 30), run(4, 4), run(0, 4), run(1, 0), run(255, 255)] {
             assert_eq!(on(&[(60, 4), (62, 4)], sign, 0)[0], written[0]);
         }
+    }
+
+    /// Slower on the organ, whose pipes take time to speak, where there is room.
+    #[test]
+    fn lets_an_organ_speak() {
+        let organ = || Instrument::Organ(crate::Organ::default());
+        let first = |instrument, length, ornament| {
+            let track = melody(instrument, 1_000, &[(72, length), (74, length)]);
+            let played = notes(&play_in(track, &[(0, ornament)], None));
+            played.iter().map(|n| n.2).min().unwrap()
+        };
+        for ornament in [Ornament::Mordent, Ornament::Turn, Ornament::Trill] {
+            assert_eq!(first(piano(), 900, ornament), 70);
+            assert_eq!(first(organ(), 900, ornament), 125);
+            assert_eq!(
+                first(organ(), 350, ornament),
+                if ornament == Ornament::Mordent {
+                    116
+                } else {
+                    70
+                }
+            );
+        }
+        assert_eq!(first(organ(), 900, Ornament::ClosedTrill), 125);
+        assert_eq!(first(organ(), 900, Ornament::Cut), 45);
     }
 
     /// Over the notes that sound with it, and with the leading note where that does.

@@ -289,7 +289,8 @@ differently.
 - `OrnamentStyle::Coloured`: a hymn tune played alone on the organ, on a stop of its own
   over softer voices. Its long notes break into runs, with mordents, notes leaned on
   and trills that close the lines. At 1 it is as rich as chorale preludes of Buxtehude
-  and Bach, at 0.5 half so. Meant for slow tunes.
+  and Bach, at 0.5 half so. Meant for slow tunes, on one clear stop such as the Principal
+  8′ over the Gedackt: more stops make the runs heavy.
 - `OrnamentStyle::Harp`: shakes, leanings, second voices and chords, chosen over
   the whole tune: phrases close with a shake, and what comes again is richer the
   second time. 0.33 is a good amount. Pass the whole song as one track, and the
@@ -324,7 +325,9 @@ event in the track. A note too short for its ornament stays as written.
 
 - The flute and the clarinet tongue an ornament once, where they would the note itself,
   and slur the rest; a cut, a strike and a roll they slur to the note before.
-- The organ plays them legato, whatever its touch, and every note as loud.
+- The organ plays them legato, whatever its touch, and every note as loud. Its trills,
+  mordents and turns are slower where the note is long enough, up to 125 ms a note, so
+  that the pipes speak.
 - A run divides the time up to the next note, a rest before it too, into `parts`; its
   notes are the last ones and the note is held until then. `Run { notes: 3, parts: 8 }`
   on a half note plays three sixteenths before the next note. The last note of

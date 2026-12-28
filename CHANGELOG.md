@@ -38,6 +38,8 @@ What someone calling chiff meets differently, one section per version of
   **It is now the usual style of the organ**; ask for `Classical` to have the trills and
   mordents of before. `OrnamentStyle::Coloured` (`"coloured"`) is for a tune alone on a
   stop of its own, as rich as chorale preludes of Buxtehude and Bach.
+- **Slower trills, mordents and turns on the organ**: up to 125 ms a note instead of 70 or
+  94, so that its pipes speak in full.
 - **Runs**: `Ornament::Run { notes, parts }` (`{"run": {"notes": 3, "parts": 8}}`) leads
   from a note into the next by the scale.
 
