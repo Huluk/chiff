@@ -1,0 +1,13 @@
+[package]
+name = "tune-harpsichord-ornaments"
+description = "The recipe of the harpsichord's ornaments, fitted to those Couperin, Rameau and Bach wrote"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["arrange", "tuning"] }
+chiff-tune = { path = "../../crates/chiff-tune" }

@@ -17,6 +17,7 @@ members = [
     "tuning/guitar",
     "tuning/harp",
     "tuning/harpsichord",
+    "tuning/harpsichord-ornaments",
     "tuning/harpsichord-stops",
     "tuning/piano",
     "tuning/upright",

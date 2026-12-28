@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::score::{Note, Piece, Sign};
+use chiff_tune::score::{Note, Piece, Sign};
 
 /// The parts of a beat the notes of a run are counted in.
 const PARTS: i64 = 8;

@@ -454,6 +454,11 @@ the [table](../arranging.md#playing) of what each plays:
 - A roll is in thirds of the note; under 405 ms from the first above on, under 270 ms
   a cut.
 - One leans for half the note, two thirds of a dotted one; the note is 5 dB softer.
+- What it leans on is the note before, where that is a semitone or a tone away, whatever
+  the scale: after a G sharp an A is leaned on from G sharp, also where the tune has G.
+- A `PortDeVoix` leans for half the note, dotted or not, at most 500 ms; the mordent's two
+  notes last 70 ms each, on the organ up to 125, and the note is held at least twice as
+  long as one of them.
 - The notes of a rolled chord lie 22 ms apart, those of a falling one 45 ms.
 
 A short note of a cut, a
@@ -469,7 +474,7 @@ demonstration, the quickest short note lasts 100 ms and the others mostly 120
 to 230 ms, and each is 10 dB down 10 to 50 ms after the next sounds. They were
 timed to check these round values, not fitted. The notes added are 3 dB
 softer, but for the first of a trill and a turn. On the organ no note is softer,
-those of a shake and one leaned on neither. On the harp they are as loud
+those of a shake and one leaned on neither, nor on the harpsichord. On the harp they are as loud
 as the note: in the same demonstrations the short notes lie mostly between 6
 dB below the last of their ornament and 4 dB above it, the median even with
 it, that of the quickest 3 dB above. The note above or below is the next of
@@ -571,6 +576,45 @@ harpist more, and otherwise than before.
   as for the harp. A closing note long enough for a whole trill that has none costs, a
   shorter one may have a `Trill`. A left hand with a line of its own gets the trills and
   mordents of `Classical`.
+- **`Harpsichord`**, the usual style of the harpsichord. How often which ornament comes
+  where is fitted to the signs F. Couperin, J.-Ph. Rameau and J. S. Bach wrote in 17
+  pieces: [its recipe](../../tuning/harpsichord-ornaments/README.md) has the counts, the
+  method and how near it comes. At an amount of 0.5 it plays as many as Rameau and Bach
+  wrote, at 1 as many as Couperin. On four quarter-note tunes that is a note in seven and
+  one in four; fewer in quick ones.
+
+  How each is played is after C. P. E. Bach's *Versuch* (1753, chapter II, by part and
+  paragraph) and Couperin's *L'art de toucher le clavecin* (1716)
+  ([credits](../../CREDITS.md)). The music examples of the print of Bach's book could not
+  all be read, so that some rests on the text alone.
+
+  | Source | Here |
+  |---|---|
+  | Every trill starts on the note above; one of some length is held on it, then beats, then stops (Couperin); one on a longer note ends with two small notes, but hardly before a step down (Bach iii, 13, 16) | `ClosedTrill` where a phrase closes and on a note of two beats or more before a step up, else `Trill` |
+  | A quick trill is always better than a slow one (iii, 7) | 70 ms a note, however long the note |
+  | The half trill only on a falling second, extremely quick (iii, 32, 34) | a trill on a step down is a `ShortShake` where the note is under two beats, its two notes 72 and 52 ms |
+  | The mordent never on a falling second (v, 4) | none on a step or a third down: the scores have 2 of 35 there |
+  | Notes are leaned on from below only by the note before (ii, 10), for half the note, two thirds of a dotted one (11) | the same; before a mordent at most 500 ms, by judgement: Couperin writes an eighth even before a long last note |
+  | After leaning from below a mordent (Bach v, 5; Couperin's *port de voix*), on the beat (Couperin) | `PortDeVoix`, on a note too short for it `LeanBelow` |
+  | A small note between two a third apart (Couperin's *coulé*) | `LeanAbove` on a third down |
+
+  Where book and scores differ, the scores decide: Bach wants most mordents in the
+  bass before a leap down (v, 10) and gives the turn many places (iv); the bass of
+  Couperin's pieces has trills on steps down too, and the scores have hardly a turn, so
+  this style has none.
+
+  Not taken over: Couperin's trills that quicken by degrees, as Bach wants them even (iii,
+  7); long mordents, turns after the note and trills from below or with a turn before
+  (Bach iii, 22 to 28); Couperin's delayed and shortened notes (*suspension*, *aspiration*),
+  which are no ornaments of notes. A leaned note is to be louder than the one after (ii, 7):
+  a harpsichord cannot.
+
+  Phrases, repeats and the way through the tune are as in `Galant`. But a kind is not
+  avoided after itself, as the composers rather repeat it, and a note is leaned on from
+  below also where the tune comes home, as Couperin ends his preludes.
+
+  The harpsichord accents by time and holds the notes on weak beats short. In an ornament
+  only the last one is: each of a trill held for 82 % would leave holes in it.
 - **`Hymn`**, the usual style of the organ, after three German books for organists
   ([credits](../../CREDITS.md)):
 

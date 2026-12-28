@@ -209,6 +209,7 @@ pub enum OrnamentStyle {
     Hymn,
     Coloured,
     Harp,
+    Harpsichord,
 }
 impl OrnamentStyle {
     pub fn usual(instrument: &Instrument) -> OrnamentStyle;
