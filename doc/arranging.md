@@ -261,6 +261,9 @@ event in the track. A note too short for its ornament stays as written.
 | `RolledChord([s, …])` | up to three notes so far below it, from the lowest up, just before the note | any |
 | `FallingChord([s, …])` | the note, then such notes from the highest down | 68 ms a note |
 
+- The flute and the clarinet tongue an ornament once, where they would the note itself,
+  and slur the rest; a cut, a strike and a roll they slur to the note before.
+- The organ plays them legato, whatever its touch, and every note as loud.
 - They start on the beat and fill the time of the note. Only a rolled chord comes
   up to 66 ms before it; on the first note of a track, where there is no time
   before, the note comes as much later.

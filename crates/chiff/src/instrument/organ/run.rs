@@ -44,6 +44,8 @@ impl Pressed {
 /// `length`. Notes of a run follow one another; a gap between two is a
 /// rest. It begins to sound `late` after its start; `held`, if given, is
 /// how long [`OrganTouch::Articulated`] holds it at most, from its start.
+/// One that `goes_on` into the next, of its ornament, is legato whatever the
+/// touch.
 #[derive(Clone, Copy)]
 pub(crate) struct OrganNote {
     pub(crate) pressed: Pressed,
@@ -52,6 +54,7 @@ pub(crate) struct OrganNote {
     pub(crate) length: Micros,
     pub(crate) late: Micros,
     pub(crate) held: Option<Micros>,
+    pub(crate) goes_on: bool,
 }
 
 impl OrganNote {
@@ -199,6 +202,7 @@ pub(crate) fn render(
                     length: note.length,
                     late: Micros(0),
                     held: None,
+                    goes_on: false,
                 });
                 note.length
             }
@@ -274,6 +278,7 @@ fn end_of(notes: &[OrganNote], k: usize, unit: Micros, touch: OrganTouch) -> Mic
     let legato = legato_end(notes, k, unit);
     let note = &notes[k];
     let held = match touch {
+        _ if note.goes_on => None,
         OrganTouch::Legato => None,
         OrganTouch::Detached => Some(note.length.times(DETACHED_SHARE)),
         OrganTouch::Articulated => note.held,

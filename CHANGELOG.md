@@ -20,6 +20,13 @@ What someone calling chiff meets differently, one section per version of
   goes on under the repeat, also with the piano's pedal down. `NoteEnd::Fade` and
   strums stay as they were.
 
+- **Ornaments on the flute and the clarinet keep the tongue**: a note that is tongued
+  still is with a trill, a mordent, a turn, a shake or a note leaned on, and the notes
+  of the ornament are slurred to its first, however long. Cuts, strikes and rolls stay
+  slurred, as Irish players part notes by them.
+- **Ornaments on the organ speak**: their notes are held legato whatever the touch, as
+  `Detached` and `Articulated` ended them before the pipes spoke, and as loud as the note.
+
 - **The key of a tune**: `chiff::arrange::key` guesses it for a `Tune`, major,
   minor or Dorian, and goes by the key signature where `Tune::signature` gives one.
   In C it is `chiff_arrange_key`, in Dart and JavaScript `findKey`, and in JSON a

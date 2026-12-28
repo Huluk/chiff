@@ -61,7 +61,8 @@ const BLOCK_CHORD_GAIN: f64 = 2.0;
 const DETACHED_SHARE: f64 = 0.8;
 
 /// A note of a harmony, checked: its Hz, written key, times, metric
-/// weight, if any, linear gain, hand, join, seed and emphasis.
+/// weight, if any, linear gain, hand, join, seed, emphasis and whether it goes
+/// on into the next of its ornament.
 pub(crate) struct HarmonyNote {
     pub(crate) hz: f64,
     pub(crate) key: u8,
@@ -73,6 +74,7 @@ pub(crate) struct HarmonyNote {
     pub(crate) join: Join,
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
+    pub(crate) goes_on: bool,
 }
 
 /// How a harmony's chords are led: with a lead or as block chords, its
@@ -250,7 +252,7 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
 }
 
 /// The articulation of an instrument of tongued and slurred notes.
-fn articulation(instrument: &Instrument) -> Option<&'static Articulation> {
+pub(super) fn articulation(instrument: &Instrument) -> Option<&'static Articulation> {
     match instrument {
         Instrument::Flute(_) => Some(flute::run::ARTICULATION),
         Instrument::Clarinet(c) => Some(clarinet::run::articulation(c.sound)),
@@ -428,12 +430,15 @@ impl Rules<'_> {
             Some(_) => Micros(0),
             None => self.setting.closing,
         };
+        let legato = |next: Micros| Micros(next.max(end).0.saturating_add(release.0));
+        let goes_on = self.notes[n.note].goes_on;
         let held = match (touch, n.weight, next) {
+            (.., Some(&next)) if goes_on => legato(next),
             (OrganTouch::Detached, ..) => Micros(n.start.0 + n.length.times(DETACHED_SHARE).0),
             (OrganTouch::Articulated, Some(weight), _) if weight < 0.5 => {
                 Micros(n.start.0 + accent::hold(weight, n.length).0)
             }
-            (.., Some(&next)) => Micros(next.max(end).0.saturating_add(release.0)),
+            (.., Some(&next)) => legato(next),
             _ => end,
         };
         (Micros(held.0.saturating_add(closing.0)), closing)
@@ -670,7 +675,7 @@ impl Rules<'_> {
             && self.id(before.note) != self.id(next.note)
             && next.start > before.start
             && next.start.0 - before.end().0 <= touching.0
-            && (before.length < limit || next.length < limit)
+            && (self.notes[before.note].goes_on || before.length < limit || next.length < limit)
     }
 
     /// The pitch and start of each note of `line` tongued following the

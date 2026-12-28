@@ -218,6 +218,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         join: note.join,
                         seed,
                         emphasis: note.emphasis,
+                        goes_on: note.goes_on,
                     });
                     continue;
                 }
@@ -232,6 +233,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         phone,
                         seed,
                         emphasis: note.emphasis,
+                        goes_on: note.goes_on,
                         gain,
                         accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
                         weight,
@@ -278,6 +280,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             join: Join::Auto,
                             seed,
                             emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
+                            goes_on: false,
                         });
                     }
                     if chord.accent.is_some()

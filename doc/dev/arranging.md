@@ -395,7 +395,8 @@ Bunting (1840), who says which strings are stopped: at the slow pace of a
 demonstration, the quickest short note lasts 100 ms and the others mostly 120
 to 230 ms, and each is 10 dB down 10 to 50 ms after the next sounds. They were
 timed to check these round values, not fitted. The notes added are 3 dB
-softer, but for the first of a trill and a turn. On the harp they are as loud
+softer, but for the first of a trill and a turn. On the organ no note is softer,
+those of a shake and one leaned on neither. On the harp they are as loud
 as the note: in the same demonstrations the short notes lie mostly between 6
 dB below the last of their ornament and 4 dB above it, the median even with
 it, that of the quickest 3 dB above. The note above or below is the next of
@@ -406,6 +407,15 @@ a tone away, whichever the track sounds more, so it fits any mode; for a note
 the tune leaves out its fifths decide. A cut on a note that the melody steps
 down to takes the next higher instead, as the note above has just sounded. An
 ornament that finds its note too short leaves it as it is.
+
+A wind under `Join::Auto` slurs a note under 120 ms, so the first note of an ornament
+would take the tongue off a note that has one. Where the note as written is tongued
+right after another, the first of its ornament is therefore given the quickest
+tonguing, 0.3 of the attack on the flute, 0.4 on the clarinet; but not a cut, a strike
+or a roll. The notes after it carry a mark of their own (`TrackNote::goes_on`) that
+slurs them, however long: a leaned note goes over into its note without a tongue. The
+same mark holds the organ's notes legato whatever the touch: detached, a note of 45 ms
+was faded out some 30 dB down, before its pipe spoke.
 
 A shake, a short one, striking up and the harp's mordent go from loud to soft and
 from slow to fast, the first note on the beat and as loud as the note written. On

@@ -62,6 +62,8 @@ How long a note is held is the touch's:
 | `Detached` | for 0.8 of its length |
 | `Articulated` | as legato, weak beats shorter; in [tracks](#tracks) alone, a run is `Unsupported` |
 
+The notes of an [ornament](../arranging.md#playing) are legato in every touch.
+
 A repeated note stops before the repeat, by half its length or by the most common note
 length of the run, whichever is shorter.
 

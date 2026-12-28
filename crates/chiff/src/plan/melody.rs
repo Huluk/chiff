@@ -30,8 +30,8 @@ pub(crate) struct LetGo {
 }
 
 /// A note of a melody, checked: its place in the track's events, its Hz,
-/// written key, times, join, phone if not its voice's own, seed, emphasis, linear
-/// gain, its accent's linear gain and its metric weight, if it has one.
+/// written key, times, join, phone if not its voice's own, seed, emphasis, whether
+/// it goes on into the next of its ornament, linear gain, its accent's linear gain and its metric weight, if it has one.
 pub(crate) struct MelodyEvent {
     pub(crate) at: usize,
     pub(crate) hz: f64,
@@ -42,6 +42,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) phone: Option<Phone>,
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
+    pub(crate) goes_on: bool,
     pub(crate) gain: f64,
     pub(crate) accent: f64,
     pub(crate) weight: Option<f64>,
@@ -260,6 +261,7 @@ fn pipes(
             start: note.start,
             length: note.length,
             late: late(InstrumentKind::Organ, notes, k),
+            goes_on: note.goes_on,
             held: note
                 .weight
                 .filter(|&weight| weight < 0.5)
@@ -444,13 +446,23 @@ fn winds(
     rate: u32,
     ends: Option<(u64, Micros)>,
 ) -> Vec<Placed> {
+    let slurred = |k: usize| {
+        let (Some(before), note) = (k.checked_sub(1).map(|k| &notes[k]), &notes[k]) else {
+            return false;
+        };
+        before.goes_on
+            && note.join == Join::Auto
+            && before.hz != note.hz
+            && before.end() == note.start
+    };
     let line: Vec<LineNote> = notes
         .iter()
-        .map(|note| LineNote {
+        .enumerate()
+        .map(|(k, note)| LineNote {
             hz: note.hz,
             start: note.start,
             length: note.length,
-            join: note.join,
+            join: if slurred(k) { Join::Slur } else { note.join },
             seed: note.seed,
         })
         .collect();
