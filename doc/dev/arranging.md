@@ -210,6 +210,36 @@ A seventh chord may so have a second at the bottom, as F major seventh on 52 53 
 that is as in the app. `Figure::Held` is no substitute: it plays triads in root position,
 under a melody in bars, and rolls them on the harp and the harpsichord.
 
+## Strums
+
+`strums` and `grip` come from Tontreffer's guitar (`strum.dart`), with the same strokes and
+grips. All of it is by judgement and by ear, nothing is fitted.
+
+- **Grips**: eleven open ones, and the shapes of the E, the A and the D string moved along
+  the neck, up to the 8th, 8th and 7th fret, or the lowest shape where none lies so low (the
+  minor sixth on C♯). All stand over the root. A shape that needs four fingers beside the barre
+  is left out. The flat fifths on the E string are the jazz grip with two strings not struck.
+- **Which grip**: the best way through all chords. A grip gains 2 for being open and 0.15 for
+  each string, and loses 0.35 for each fret up the neck and 0.3 for each fret of the way from
+  the one before.
+- **Strokes**: the [table](../arranging.md#strums). A weak stroke down strikes the four highest
+  strings, one up the three highest, 1.3 to 4.7 dB under one on a bar line; a new chord is 0.7
+  dB under it in the middle of a bar and 1.4 dB on a beat or off it. The numbers are
+  Tontreffer's factors rounded to 0.1 dB.
+- **Two strings** in other tunings: a fifth counts as clean up to 10 cents from pure, so
+  that of quarter-comma meantone (5.4) is and the narrow one of just intonation (21.5) is not.
+- **Chant** is sung in free rhythm, and Tontreffer's strokes in 4/4 went against it: in
+  *Dies irae* 168 of 518 fell between the notes. Chords are to be few there: H. Potiron's
+  *Treatise on the Accompaniment of Gregorian Chant* calls one on each rhythmic group
+  excessive, and has a chord last by the weight of the place it marks. That is for the organ,
+  which holds a chord; a guitar's dies away. Struck at its changes alone, a chord of
+  *Dies irae* would last up to 56 s at 75 quarter notes a minute; struck again where a phrase
+  starts, 5.6 s, with 91 strokes instead of 518. No source was found that says how to strum
+  chant: the phrase starts are by judgement.
+
+In 9/8 and 12/8 the stroke up comes on the third eighth of a beat, as in 6/8. Tontreffer had
+it half a beat after the one down, between two eighths.
+
 ## Right hand
 
 The melody stays as it is, the highest note and the loudest: the added ones are 9

@@ -53,6 +53,14 @@ pub fn voicings(chords: &[Chord]) -> Vec<Vec<u8>>;
 
 pub fn downbeat(tune: &Tune) -> Result<i64, TuneError>;
 
+pub fn strums(
+    tune: &Tune,
+    chords: &[(i64, Chord)],
+    strumming: &Strumming,
+) -> Result<Vec<Strum>, TuneError>;
+
+pub fn grip(chord: Chord, tuning: &TuningTable) -> Vec<u8>;
+
 // arrange/bars.rs
 
 pub struct Bars {
@@ -86,6 +94,7 @@ pub enum TuneError {
     Downbeat { downbeat: i64 },
     MetreChange { at: usize },
     Caesura { at: usize },
+    From { from: i64 },
 }
 
 // arrange/harmony.rs
@@ -134,6 +143,26 @@ pub struct Harmony {
 impl Harmony {
     pub fn new(key: Key, chords: Vec<(Micros, Chord)>) -> Harmony;
 }
+
+// arrange/strums.rs
+
+pub struct Strum {
+    pub keys: Vec<u8>,
+    pub start: i64,
+    pub length: i64,
+    pub direction: Direction,
+    pub gain_db: f64,
+}
+
+pub struct Strumming {
+    pub from: i64,
+    pub tuning: TuningTable,
+}
+impl Strumming {
+    pub fn from(self, from: i64) -> Strumming;
+    pub fn tuning(self, tuning: TuningTable) -> Strumming;
+}
+impl Default for Strumming;
 
 // arrange/style.rs
 

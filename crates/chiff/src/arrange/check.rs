@@ -7,6 +7,16 @@ use crate::arrange::tune::Tune;
 const LONGEST: i64 = 100_000;
 
 impl Tune {
+    /// Whether strums may start at `from`.
+    pub(crate) fn check_from(&self, from: i64) -> Result<(), TuneError> {
+        let longest = LONGEST * self.quarter;
+        if (-longest..=longest).contains(&from) {
+            Ok(())
+        } else {
+            Err(TuneError::From { from })
+        }
+    }
+
     pub(crate) fn check(&self) -> Result<(), TuneError> {
         let quarter = self.quarter;
         if !(4..=1 << 20).contains(&quarter) || quarter % 4 != 0 {

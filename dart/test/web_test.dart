@@ -60,6 +60,8 @@ void main() {
       expect(() => findChords({}), throwsStateError);
       expect(() => findDownbeat({}), throwsStateError);
       expect(() => findKey({}), throwsStateError);
+      expect(() => arrangeStrums({}, {}), throwsStateError);
+      expect(() => findGrip({}), throwsStateError);
       expect(() => readMidi(Uint8List(0)), throwsStateError);
     });
 

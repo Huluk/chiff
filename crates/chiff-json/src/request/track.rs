@@ -24,7 +24,7 @@ mod session;
 mod tests;
 
 pub(crate) use played::parse_rubato_style;
-pub(crate) use session::{SessionError, session};
+pub(crate) use session::{SessionError, TuningJson, session, table};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -93,5 +93,32 @@ List<List<int>> findVoicings(List<Map<String, Object?>> chords) => [
 /// `downbeat` of the tune, which is not read here. Throws as [findChords].
 int findDownbeat(Map<String, Object?> tune) => downbeatOf(jsonEncode(tune));
 
+/// The strums of a guitar that accompany [tune], in order, one at a time:
+/// `{'keys': [48, 52, 55, 60, 64], 'start': 0, 'length': 480, 'direction':
+/// 'rising', 'gain_db': 0.0}`, in ticks. Empty without notes or chords.
+///
+/// [tune] is JSON as [findChords] takes it, but without a `key`. [strumming] is
+/// JSON too (`doc/dev/json.md`, "Strums for a tune"): the `chords`, as
+/// [findChords] returns them or as you know them, each a list `[tick, chord]`;
+/// `from`, the tick to start at, below 0 to play before the tune; and the
+/// `tuning`, as a session's. Throws as [findChords], and
+/// [ChiffError.invalidTuning] for a tuning chiff cannot read.
+List<Map<String, Object?>> arrangeStrums(
+  Map<String, Object?> tune,
+  Map<String, Object?> strumming,
+) => _events(strumsJson(jsonEncode(tune), jsonEncode(strumming)));
+
+/// The keys a guitar plays [chord] with, `{'root': 0, 'kind': 'major'}`, rising
+/// from its root: a whole grip, but two strings in a [tuning], as a session's,
+/// other than equal temperament. Throws a [ChiffException] if chiff cannot read
+/// one of the two.
+List<int> findGrip(
+  Map<String, Object?> chord, {
+  Map<String, Object?>? tuning,
+}) =>
+    (jsonDecode(gripJson(jsonEncode({'chord': chord, 'tuning': tuning})))
+            as List<Object?>)
+        .cast();
+
 List<Map<String, Object?>> _events(String json) =>
     (jsonDecode(json) as List<Object?>).cast();

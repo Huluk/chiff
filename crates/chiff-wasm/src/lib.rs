@@ -218,6 +218,25 @@ pub fn find_voicings(
     JSON::parse(&chiff_json::voicings_json(&text(chords)?).map_err(refused)?)
 }
 
+/// The strums of a guitar for `tune`, by the chords of `strumming`, in ticks.
+#[wasm_bindgen(js_name = arrangeStrums, unchecked_return_type = "object[]")]
+pub fn arrange_strums(
+    #[wasm_bindgen(unchecked_param_type = "Json")] tune: &JsValue,
+    #[wasm_bindgen(unchecked_param_type = "Json")] strumming: &JsValue,
+) -> Result<JsValue, JsValue> {
+    let strums = chiff_json::strums_json(&text(tune)?, &text(strumming)?).map_err(refused)?;
+    JSON::parse(&strums)
+}
+
+/// The keys a guitar plays a chord with, rising: `grip` holds the `chord` and,
+/// if it is not equal temperament, the `tuning`.
+#[wasm_bindgen(js_name = findGrip, unchecked_return_type = "number[]")]
+pub fn find_grip(
+    #[wasm_bindgen(unchecked_param_type = "Json")] grip: &JsValue,
+) -> Result<JsValue, JsValue> {
+    JSON::parse(&chiff_json::grip_json(&text(grip)?).map_err(refused)?)
+}
+
 /// The tick of the first bar line of `tune`.
 #[wasm_bindgen(js_name = findDownbeat)]
 pub fn find_downbeat(

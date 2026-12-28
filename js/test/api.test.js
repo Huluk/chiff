@@ -10,8 +10,10 @@ import {
   arrangeLeftHand,
   findOrnaments,
   arrangeRightHand,
+  arrangeStrums,
   findChords,
   findDownbeat,
+  findGrip,
   findKey,
   findVoicings,
   hasOrgan,
@@ -249,6 +251,26 @@ test("finds the key of a tune", () => {
   assert.throws(() => findKey({ ...tune, signature: 8 }), {
     code: "invalid_tune",
   });
+});
+
+test("strums a tune by its chords", () => {
+  const notes = [0, 1, 2].map((i) => ({
+    key: 60,
+    start: i * 480,
+    length: 480,
+  }));
+  const tune = { quarter: 480, metre: { beats: 3, unit: 4 }, notes };
+  const chord = { root: 0, kind: "major" };
+  const strums = arrangeStrums(tune, { chords: [[0, chord]] });
+  assert.deepEqual(strums.map((s) => s.start), [0, 480, 960]);
+  assert.deepEqual(strums[0], {
+    keys: findGrip({ chord }),
+    start: 0,
+    length: 480,
+    direction: "rising",
+    gain_db: 0,
+  });
+  assert.throws(() => arrangeStrums(tune, {}), { code: "bad_json" });
 });
 
 test("finds the downbeat of a tune", () => {

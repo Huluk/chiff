@@ -47,7 +47,7 @@
 //! [`track_chords()`] finds them for a track and [`chords()`] for a [`Tune`] read
 //! from a score, which says more: both in a key the caller knows, or takes from
 //! [`track_key()`] for a track and [`key()`] for a tune. [`downbeat()`] finds a
-//! tune's first bar line.
+//! tune's first bar line, [`strums()`] has a guitar strum its chords.
 //!
 //! The right hand comes before the left, the left before what
 //! [`crate::improvise`] adds, the ornaments are played after its expression.
@@ -57,6 +57,7 @@ mod bars;
 mod error;
 mod harmony;
 mod harp;
+mod strums;
 mod style;
 mod tune;
 
@@ -69,6 +70,7 @@ mod chords;
 mod downbeat;
 mod form;
 mod galant;
+mod grips;
 mod guess_key;
 mod hands;
 mod harmonize;
@@ -95,10 +97,11 @@ mod voicings;
 pub use bars::Bars;
 pub use error::{HandError, TuneError};
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
+pub use strums::{Strum, Strumming};
 pub use style::{Figure, OrnamentStyle, RightFigure};
 pub use tune::{Chant, Metre, Tune, TuneNote};
 
-use crate::{Micros, Ornament, Track};
+use crate::{Micros, Ornament, Track, TuningTable};
 use chord_tables::TABLES;
 
 /// `track` with a left hand made up under its melody, for a piano, a
@@ -310,4 +313,72 @@ pub fn voicings(chords: &[Chord]) -> Vec<Vec<u8>> {
 /// refused.
 pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
     downbeat::first_bar_line(tune)
+}
+
+/// A guitar's strums to accompany `tune` by `chords`, each from its tick until the
+/// next one's, as [`chords()`] finds them or as the caller knows them: in order,
+/// one at a time.
+///
+/// Each bar is strummed by the metre at its start. In 3/4 it is down on each beat and
+/// up after the last; in 6/8 down, up, down, up on the first, third, fourth and sixth
+/// eighth; in 4/4, 2/2 and other bars as long down, down, up, up, down, up, the third
+/// beat left out, or down on it where the chord changes there; in any other metre down
+/// on each beat and up half a beat later, in 9/8 and 12/8 on its third eighth. A stroke on a bar line or a change of chord
+/// strikes the whole [`grip()`], others only its upper strings, and softer. A chord that
+/// changes elsewhere is struck there, one that changes in a caesura after it. The grips
+/// are chosen for all chords, so that the hand moves little.
+///
+/// The strums start at [`Strumming::from`], those before the first chord with that
+/// chord where it comes with the first bar line of what is sung or before, else with the
+/// first chord. After the start of the last note only changes of chord are struck, and
+/// the last stroke rings to the end of the tune.
+///
+/// A [`Chant`](crate::arrange::Chant) has no bars: a chord is struck where it changes and,
+/// softer, where a phrase starts after a note marked as the end of one.
+///
+/// The same input gives the same strums; without notes or chords there are none. A
+/// tune that is not as [`Tune`] says is refused.
+///
+/// ```
+/// use chiff::arrange::{Chord, ChordKind, Strumming, Tune, TuneNote, strums};
+/// use chiff::{Event, Guitar, Instrument, Micros, Pitch, Style, Track, TrackChord};
+///
+/// let notes = (0..8).map(|i| TuneNote::new(64, i * 480, 480)).collect();
+/// let tune = Tune::new(notes, 480);
+/// let chords = [(0, Chord::new(0, ChordKind::Major)), (1920, Chord::new(7, ChordKind::Major))];
+/// let strums = strums(&tune, &chords, &Strumming::default())?;
+///
+/// // At 120 quarter notes a minute.
+/// let time = |ticks: i64| Micros(ticks * 500_000 / 480);
+/// let events = strums.iter().map(|strum| {
+///     let pitches = strum.keys.iter().copied().map(Pitch::Key).collect();
+///     let chord = TrackChord::new(pitches, time(strum.start), time(strum.length));
+///     Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db))
+/// });
+/// let guitar = Instrument::Guitar(Guitar::default());
+/// let track = Track::new(guitar, Style::Strums, events.collect());
+/// assert_eq!(track.events.len(), 11);
+/// # Ok::<(), chiff::arrange::TuneError>(())
+/// ```
+pub fn strums(
+    tune: &Tune,
+    chords: &[(i64, Chord)],
+    strumming: &Strumming,
+) -> Result<Vec<Strum>, TuneError> {
+    strums::strummed(tune, chords, strumming)
+}
+
+/// The keys a guitar in standard tuning plays `chord` with, rising from its root:
+/// four to six strings, open and low on the neck where it can.
+///
+/// In a `tuning` other than equal temperament they are two, so that nothing beats: the
+/// root and the lowest fifth above it, or the lowest third where that fifth is more than
+/// 10 cents from pure.
+pub fn grip(chord: Chord, tuning: &TuningTable) -> Vec<u8> {
+    let keys = grips::gripped(&[chord]).swap_remove(0).keys;
+    if grips::is_equal(tuning) {
+        keys
+    } else {
+        grips::two_strings(&keys, tuning)
+    }
 }

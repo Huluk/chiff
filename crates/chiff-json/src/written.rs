@@ -1,13 +1,14 @@
-//! What the interfaces return as JSON: notes `chiff::arrange` wrote and chords it
-//! found, in the shape doc/dev/json.md gives.
+//! What the interfaces return as JSON: notes and strums `chiff::arrange` wrote and
+//! chords it found, in the shape doc/dev/json.md gives.
 
-use chiff::arrange::{Chord, TuneError, voicings};
-use chiff::{Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
+use chiff::arrange::{Chord, Strum, TuneError, voicings};
+use chiff::{Direction, Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
 use crate::request::arrange::{
-    ChordJson, HandFailure, TuneJson, parse_chords, parse_fuller, parse_left_hand, parse_tune,
+    ChordJson, HandFailure, TuneJson, parse_chords, parse_fuller, parse_grip, parse_left_hand,
+    parse_strumming, parse_tune,
 };
 use crate::request::track::parse_signs;
 
@@ -72,6 +73,26 @@ pub fn downbeat(tune: &str) -> Result<i64, Failure> {
     read_tune(tune)?.downbeat().map_err(invalid_tune)
 }
 
+/// The strums of a guitar for the tune `tune` describes, by the chords of
+/// `strumming`, as a JSON array in order; empty without notes or chords.
+pub fn strums_json(tune: &str, strumming: &str) -> Result<String, Failure> {
+    let strumming =
+        parse_strumming(strumming).map_err(|e| Failure::bad_json(format!("strumming: {e}")))?;
+    let tune = read_tune(tune)?;
+    let (chords, strumming) = strumming.read().map_err(|e| Failure::from(&e))?;
+    let strums = tune.strums(&chords, &strumming).map_err(invalid_tune)?;
+    let strums: Vec<StrumOut> = strums.iter().map(StrumOut::of).collect();
+    serde_json::to_string(&strums).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+}
+
+/// The keys of a guitar's grip of the chord `grip` describes, as a JSON array,
+/// rising.
+pub fn grip_json(grip: &str) -> Result<String, Failure> {
+    let grip = parse_grip(grip).map_err(|e| Failure::bad_json(format!("grip: {e}")))?;
+    let keys = grip.keys().map_err(|e| Failure::from(&e))?;
+    serde_json::to_string(&keys).map_err(|e| Failure::new(CHIFF_ERROR_OTHER, e.to_string()))
+}
+
 fn read_tune(json: &str) -> Result<TuneJson, Failure> {
     parse_tune(json).map_err(|e| Failure::bad_json(format!("tune: {e}")))
 }
@@ -118,6 +139,32 @@ pub(crate) struct HitOut {
     start: i64,
     strength: &'static str,
     gain_db: f64,
+}
+
+/// A stroke of a guitar, in ticks.
+#[derive(Serialize)]
+struct StrumOut<'a> {
+    keys: &'a [u8],
+    start: i64,
+    length: i64,
+    direction: &'static str,
+    gain_db: f64,
+}
+
+impl StrumOut<'_> {
+    fn of(strum: &Strum) -> StrumOut<'_> {
+        StrumOut {
+            keys: &strum.keys,
+            start: strum.start,
+            length: strum.length,
+            direction: match strum.direction {
+                Direction::Rising => "rising",
+                Direction::Falling => "falling",
+                _ => unreachable!("strums go down or up"),
+            },
+            gain_db: strum.gain_db,
+        }
+    }
 }
 
 fn is_zero(number: &f64) -> bool {
@@ -194,7 +241,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::failure::CHIFF_ERROR_BAD_JSON;
+    use crate::failure::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_TUNING};
 
     /// Tunes made up at random, with the chords and first bar lines the harmoniser
     /// in Tontreffer finds for them. In bars chiff finds chords of its own.
@@ -232,6 +279,63 @@ mod tests {
         let dorian = [62, 65, 69, 71, 69, 72, 69, 67, 65, 64, 62];
         assert_eq!(found(&dorian, None), r#"{"tonic":2,"mode":"dorian"}"#);
         assert_eq!(found(&dorian, Some(-1)), r#"{"tonic":2,"mode":"minor"}"#);
+    }
+
+    #[test]
+    fn writes_strums_and_grips() {
+        let notes: Vec<Value> = (0..3)
+            .map(|i| json!({"key": 60, "start": 4 * i, "length": 4}))
+            .collect();
+        let tune = json!({"quarter": 4, "notes": notes, "metre": {"beats": 3, "unit": 4}});
+        let tune = tune.to_string();
+        let chord = r#"{"root": 0, "kind": "major"}"#;
+        let written = |more: &str| {
+            let strumming = format!(r#"{{"chords": [[0, {chord}]]{more}}}"#);
+            strums_json(&tune, &strumming)
+        };
+        let strums: Value = serde_json::from_str(&written("").unwrap()).unwrap();
+        let expected = json!([
+            {"keys": [48, 52, 55, 60, 64], "start": 0, "length": 4,
+             "direction": "rising", "gain_db": 0.0},
+            {"keys": [52, 55, 60, 64], "start": 4, "length": 4,
+             "direction": "rising", "gain_db": -2.6},
+            {"keys": [52, 55, 60, 64], "start": 8, "length": 4,
+             "direction": "rising", "gain_db": -3.1},
+        ]);
+        assert_eq!(strums, expected);
+        let sour = r#", "tuning": {"table": {"twelve": [0, 0, 0, 0, 0, 0, 0, -20, 0, 0, 0, 0]}}"#;
+        let two = written(&format!("{sour}, \"from\": -2")).unwrap();
+        assert!(two.starts_with(r#"[{"keys":[48,52],"start":-2,"length":2,"direction":"falling""#));
+        assert_eq!(strums_json(&tune, r#"{"chords": []}"#).unwrap(), "[]");
+        let grip = |more: &str| grip_json(&format!(r#"{{"chord": {chord}{more}}}"#));
+        assert_eq!(grip("").unwrap(), "[48,52,55,60,64]");
+        assert_eq!(grip(sour).unwrap(), "[48,52]");
+
+        let scala = r#", "tuning": {"table": {"scala": {"scl": "?"}}}"#;
+        for (failure, code, says) in [
+            (
+                strums_json(&tune, "{}"),
+                CHIFF_ERROR_BAD_JSON,
+                "strumming: missing field",
+            ),
+            (
+                strums_json("{}", r#"{"chords": []}"#),
+                CHIFF_ERROR_BAD_JSON,
+                "tune: missing field",
+            ),
+            (
+                written(r#", "from": 400004"#),
+                CHIFF_ERROR_INVALID_TUNE,
+                "tune: strums from 400004",
+            ),
+            (written(scala), CHIFF_ERROR_INVALID_TUNING, ""),
+            (grip(scala), CHIFF_ERROR_INVALID_TUNING, ""),
+            (grip_json("{}"), CHIFF_ERROR_BAD_JSON, "grip: missing field"),
+        ] {
+            let failure = failure.unwrap_err();
+            assert_eq!(failure.code, code, "{failure}");
+            assert!(failure.message.starts_with(says), "{failure}");
+        }
     }
 
     #[test]

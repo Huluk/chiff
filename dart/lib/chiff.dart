@@ -7,8 +7,10 @@ export 'src/arrange.dart'
     show
         arrangeLeftHand,
         arrangeRightHand,
+        arrangeStrums,
         findChords,
         findDownbeat,
+        findGrip,
         findKey,
         findOrnaments,
         findVoicings;

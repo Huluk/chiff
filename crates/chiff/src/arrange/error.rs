@@ -67,6 +67,8 @@ pub enum TuneError {
     /// One that starts before tick 0, has a length below 0 or goes past the
     /// longest tune.
     Caesura { at: usize },
+    /// Strums from a tick further from tick 0 than the longest tune.
+    From { from: i64 },
 }
 
 impl fmt::Display for TuneError {
@@ -95,6 +97,7 @@ impl fmt::Display for TuneError {
                 )
             }
             TuneError::Caesura { at } => write!(f, "caesura {at} has no place in a tune"),
+            TuneError::From { from } => write!(f, "strums from {from} are too far from the start"),
         }
     }
 }

@@ -401,7 +401,8 @@ void chiff_mixer_free(ChiffMixer *mixer);
 
 /*
  * The arrangement (doc/c-interface.md, "The arrangement"): notes written for a
- * track, to add to one, its ornaments, chords for a tune, and the keys to play chords on.
+ * track, to add to one, its ornaments, chords and a guitar's strums for a tune, and the
+ * keys to play chords on.
  * They need nothing of the above: no session or sound.
  */
 
@@ -472,6 +473,24 @@ int chiff_arrange_voicings(const char *chords, char **out);
  * On failure out, where not NULL, holds 0.
  */
 int chiff_arrange_downbeat(const char *tune, int64_t *out);
+
+/*
+ * Has a guitar strum the tune described, as for chiff_arrange_chords but
+ * without its key, by the chords strumming gives, JSON too, and puts the strums
+ * into out: a JSON array in order, NUL-terminated UTF-8, each with its keys, its
+ * start and length in ticks, its direction and its gain_db; [] without notes or
+ * chords. Pass out to chiff_arrange_free once done. On failure out, where not
+ * NULL, holds NULL.
+ */
+int chiff_arrange_strums(const char *tune, const char *strumming, char **out);
+
+/*
+ * Puts the keys a guitar plays a chord with into out: a JSON array, rising,
+ * NUL-terminated UTF-8. grip is JSON with the chord and, if it is not equal
+ * temperament, the tuning. Pass out to chiff_arrange_free once done. On failure
+ * out, where not NULL, holds NULL.
+ */
+int chiff_arrange_grip(const char *grip, char **out);
 
 /* Frees what a chiff_arrange_ function put into its out; nothing for NULL. */
 void chiff_arrange_free(char *notes);

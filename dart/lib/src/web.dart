@@ -218,6 +218,18 @@ String keyJson(String tune) {
   return _stringify(chiff.run(() => chiff.exports.findKey(tune)));
 }
 
+String strumsJson(String tune, String strumming) {
+  final chiff = _chiff;
+  return _stringify(
+    chiff.run(() => chiff.exports.arrangeStrums(tune, strumming)),
+  );
+}
+
+String gripJson(String grip) {
+  final chiff = _chiff;
+  return _stringify(chiff.run(() => chiff.exports.findGrip(grip)));
+}
+
 int downbeatOf(String tune) {
   final chiff = _chiff;
   return chiff.run(() => chiff.exports.findDownbeat(tune));
@@ -402,6 +414,8 @@ extension type _Exports._(JSObject _) implements JSObject {
   external JSObject findVoicings(String chords);
   external JSObject findChords(String tune);
   external JSObject? findKey(String tune);
+  external JSObject arrangeStrums(String tune, String strumming);
+  external JSObject findGrip(String grip);
   external int findDownbeat(String tune);
   external JSObject readMidi(JSUint8Array bytes, String choices);
   @JS('Timeline')

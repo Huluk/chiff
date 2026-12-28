@@ -19,13 +19,13 @@ fn a4_hz() -> f64 {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum TuningJson {
+pub(crate) enum TuningJson {
     Table(TableJson),
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum TableJson {
+pub(crate) enum TableJson {
     Equal,
     Twelve([f64; 12]),
     Scala(ScalaJson),
@@ -33,7 +33,7 @@ enum TableJson {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ScalaJson {
+pub(crate) struct ScalaJson {
     scl: String,
     #[serde(default)]
     kbm: Option<String>,
@@ -46,16 +46,21 @@ pub(crate) enum SessionError {
     Chiff(Error),
 }
 
+/// The table `json` describes, equal temperament for none.
+pub(crate) fn table(json: Option<TuningJson>) -> Result<TuningTable, Error> {
+    match json {
+        None | Some(TuningJson::Table(TableJson::Equal)) => Ok(TuningTable::equal()),
+        Some(TuningJson::Table(TableJson::Twelve(offsets))) => Ok(TuningTable::twelve(offsets)),
+        Some(TuningJson::Table(TableJson::Scala(scala))) => {
+            TuningTable::scala(&scala.scl, scala.kbm.as_deref())
+        }
+    }
+}
+
 /// The session `json` describes, given `data`.
 pub(crate) fn session(json: &str, data: Data) -> Result<Session, SessionError> {
     let json: SessionJson = serde_json::from_str(json).map_err(SessionError::Json)?;
-    let tuning = match json.tuning {
-        None | Some(TuningJson::Table(TableJson::Equal)) => TuningTable::equal(),
-        Some(TuningJson::Table(TableJson::Twelve(offsets))) => TuningTable::twelve(offsets),
-        Some(TuningJson::Table(TableJson::Scala(scala))) => {
-            TuningTable::scala(&scala.scl, scala.kbm.as_deref()).map_err(SessionError::Chiff)?
-        }
-    };
+    let tuning = table(json.tuning).map_err(SessionError::Chiff)?;
     Ok(Session::new(json.sample_rate)
         .map_err(SessionError::Chiff)?
         .a4(json.a4_hz)
