@@ -45,7 +45,7 @@ List<Map<String, Object?>> arrangeRightHand(
 /// ornaments over the whole tune it is given, so let it choose for the song and
 /// give each part its own, `{'given': [[7, 'short_shake']]}`, counted from the
 /// part's first event. Throws a [ChiffException] if chiff cannot read the track.
-List<(int, Object)> arrangeOrnaments(Map<String, Object?> track) => [
+List<(int, Object)> findOrnaments(Map<String, Object?> track) => [
   for (final sign in jsonDecode(ornamentsJson(jsonEncode(track))) as List)
     if (sign case [final int event, final Object ornament]) (event, ornament),
 ];

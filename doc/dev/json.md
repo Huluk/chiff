@@ -312,15 +312,15 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
   are those of `Bars`.
   - Without a `figure` it is the instrument's `Figure::usual`.
   - `key` and `chords` are the harmony, each chord from its start to the next one's.
-    Without `chords`, `harmonize` finds them for the melody as written.
+    Without `chords`, `track_chords` finds them for the melody as written.
   - `"alone": true` leaves the melody out, for a left hand on a track of its own, as
     with other stops of an organ. Without a chord that track is silent.
 - **`"right_hand": {"improvised": ...}`** adds notes under the melody, before a left
   hand is made up and after hands are split. `alone` leaves them out with the melody.
-  - With a `figure` it is the voice of `right_hand_in`, on the instruments that have
+  - With a `figure` it is that of `right_hand`, on the instruments that have
     a left hand.
   - Without one, or with `null`, the harpsichord has `"lute_style"`, the organ and the
-    harp have `"second_voice"` and the piano the notes of `right_hand`. Only there `amount`
+    harp have `"second_voice"` and the piano the notes of `RightFigure::Fuller`. Only there `amount`
     counts: how many, from 0, none, to 1.
   - Give both hands the same `key` and `chords`. Without `chords` both find the same,
     as both look at the melody alone.
@@ -331,7 +331,7 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
   note stays as written.
 - **`"ornaments": {"improvised": ...}`** plays those that `ornaments` chooses,
   without a `style` in the instrument's `OrnamentStyle::usual`. The style `"harp"`
-  adds notes of the chords of `harmony`, as `ornaments_over` does; without it of those
+  adds notes of the chords of `harmony`, as in Rust; without it of those
   of an improvised left hand, else of chords found in a key of `scale`, if given.
 - **`scale`** says which pitch classes belong to the key: the notes above and below are
   the next of it. Without one they are guessed from what the track sounds more.

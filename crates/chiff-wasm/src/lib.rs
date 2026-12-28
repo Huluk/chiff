@@ -176,8 +176,8 @@ pub fn arrange_left_hand(
 
 /// The ornaments `track` is played with, those its `ornaments` improvise or
 /// give, each as `[event, ornament]`, the shape of its `given` ones.
-#[wasm_bindgen(js_name = arrangeOrnaments, unchecked_return_type = "[number, string | object][]")]
-pub fn arrange_ornaments(
+#[wasm_bindgen(js_name = findOrnaments, unchecked_return_type = "[number, string | object][]")]
+pub fn find_ornaments(
     #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
 ) -> Result<JsValue, JsValue> {
     JSON::parse(&chiff_json::ornaments_json(&text(track)?).map_err(refused)?)

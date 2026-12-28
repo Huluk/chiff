@@ -162,14 +162,14 @@ the ends of phrases on the strongest places, 0 if none is better than the start.
 
 ## Chords for a track
 
-`harmonize` reads the melody as a `Tune` and gives it to `chords`: the track's lead, or
+`track_chords` reads the melody as a `Tune` and gives it to `chords`: the track's lead, or
 the highest notes where it has none, each until the next, at the nearest 24th of
 a quarter note in its bar. So notes held into the next, chords under the melody
 and a lower hand change nothing. A track says nothing of changes of metre,
 caesuras or chant: with the score at hand, `chords` knows more. It takes any
 instrument, also one that has no left hand.
 
-`guess_key` goes by how long each note of the melody sounds in all and by the last
+`track_key` goes by how long each note of the melody sounds in all and by the last
 one. It is fitted to the same songs, and right in 229 of the 253 other Lieder and 104
 of the 112 other folk tunes, of which 5 are Dorian or Mixolydian; where it is wrong,
 mostly a key with nearly the same notes.
@@ -193,7 +193,7 @@ Dorian are too few to fit to:
   for the fifth of F minor. One note again and again counts as one.
 
 How often they are right is in the [recipe](../../tuning/chords/README.md#the-key-of-a-tune).
-`guess_key` has none of these rules: the ornaments of a harp go by it, and would change.
+`track_key` has none of these rules: the ornaments of a harp go by it, and would change.
 
 ## Voicings
 
@@ -236,7 +236,7 @@ hand, as the likeliest numbers of all otherwise hardly ever change.
 
 - `SecondVoice`: a third or a sixth under each note, as in a duet; what
   `RightFigure::usual` gives for the organ and the harp. The piano
-  has none: there it is `right_hand`.
+  has none: there it is `RightFigure::Fuller`.
 - `MovingVoice`: runs on under the notes of the melody with a motif that returns, as
   the altos in the chorale preludes of Bach's Orgelbüchlein: up to four notes to a
   slow beat, two to a quick one, and it rests on the last note.
@@ -482,7 +482,7 @@ harpist more, and otherwise than before.
   styles have 0.5 there.
 
   Second voices and chords take the notes of the harmony: that given to
-  `ornaments_over`, else one found as by `guess_key` and `harmonize`. A phrase
+  `ornaments`, else one found as by `track_key` and `track_chords`. A phrase
   alone hardly tells its key, so give the harmony where it is known. A
   note of a chord that is not of the key and not in the tune is left out. Second
   voices are 3 to 9 semitones below the note, chords only where the track is the

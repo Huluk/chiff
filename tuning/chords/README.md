@@ -129,7 +129,7 @@ own.
 
 ## Method
 
-- The songs are read as `harmonize` reads a track, so that what is fitted is
+- The songs are read as `track_chords` reads a track, so that what is fitted is
   what chiff computes.
 - The chords of a song are a chain (a linear conditional random field). The
   numbers are those that make the composers' chords likeliest, given the melody

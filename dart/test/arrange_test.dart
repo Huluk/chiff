@@ -146,7 +146,7 @@ void main() {
         'improvised': {'bars': bars['bars'], 'beats': 4, 'amount': 1},
       },
     };
-    final chosen = arrangeOrnaments(asked);
+    final chosen = findOrnaments(asked);
     expect(chosen, isNotEmpty);
     expect(
       played({
@@ -159,9 +159,9 @@ void main() {
       }),
       played(asked),
     );
-    expect(arrangeOrnaments(song), isEmpty);
+    expect(findOrnaments(song), isEmpty);
     expect(
-      () => arrangeOrnaments(melody(key: 300)),
+      () => findOrnaments(melody(key: 300)),
       throwsA(isA<ChiffException>().having((e) => e.event, 'event', 0)),
     );
   });

@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use chiff::arrange::tuning::{Tables, guess_key_by, harmonize_by};
-use chiff::arrange::{Chord, ChordKind, Harmony, Key};
+use chiff::Micros;
+use chiff::arrange::tuning::{Tables, track_chords_by, track_key_by};
+use chiff::arrange::{Chord, ChordKind, Key};
 use chiff_tune::{Error, Result};
 
 use crate::fit::{KINDS, Prior, all, fit};
@@ -84,8 +85,7 @@ fn holds(triad: usize, key: u8) -> bool {
 }
 
 /// The triad that lasts longest from `start` to `end`, the first of equals.
-fn longest(harmony: &Harmony, start: i64, end: i64) -> Option<usize> {
-    let chords = &harmony.chords;
+fn longest(chords: &[(Micros, Chord)], start: i64, end: i64) -> Option<usize> {
     let mut lasting: Vec<(usize, i64)> = Vec::new();
     for (i, (from, chord)) in chords.iter().enumerate() {
         let to = chords.get(i + 1).map_or(end, |next| next.0.0);
@@ -103,8 +103,10 @@ fn longest(harmony: &Harmony, start: i64, end: i64) -> Option<usize> {
 
 pub fn score(tables: &Tables, song: &Song) -> Result<Score> {
     let refused = |e| Error::new(format!("a song of {}: {e}", song.composer));
-    let find = |key: Key| harmonize_by(tables, &song.track, &song.bars, key).map_err(refused);
-    let key = guess_key_by(tables, &song.track, &song.bars).map_err(refused)?;
+    let find = |key: Key| track_chords_by(tables, &song.track, &song.bars, key).map_err(refused);
+    let key = track_key_by(tables, &song.track, &song.bars)
+        .map_err(refused)?
+        .ok_or_else(|| Error::new(format!("a song of {} without notes", song.composer)))?;
     let (given, guessed) = (find(song.key)?, find(key)?);
     let mut score = Score {
         songs: 1,

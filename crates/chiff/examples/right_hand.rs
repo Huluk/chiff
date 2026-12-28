@@ -9,7 +9,9 @@
 //! melodies are in the public domain: Beethoven's Ode to Joy, in G,
 //! Greensleeves and Brahms's lullaby, written here without any chord.
 
-use chiff::arrange::{Bars, Figure, guess_key, harmonize, left_hand, right_hand};
+use chiff::arrange::{
+    Bars, Figure, Harmony, RightFigure, left_hand, right_hand, track_chords, track_key,
+};
 use chiff::{
     Event, Instrument, Micros, NoteEnd, Part, Piano, Pitch, Session, Style, Timeline, Track,
     TrackNote, improvise,
@@ -119,8 +121,9 @@ fn main() -> Res<()> {
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
-            let harmony = harmonize(&track, &bars, guess_key(&track, &bars)?)?;
-            let track = right_hand(track, &bars, amount, &harmony)?;
+            let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
+            let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);
+            let track = right_hand(track, &bars, RightFigure::Fuller { amount }, &harmony)?;
             print(&format!("{}-{version}", melody.name), &track, events.len());
             let track = left_hand(track, &bars, melody.figure, &harmony)?;
             let rubato = improvise::rubato(&track, 0.4);

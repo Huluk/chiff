@@ -509,8 +509,8 @@ mod tests {
     use super::*;
     use crate::arrange;
     use crate::arrange::hands::strikes_of;
-    use crate::arrange::testing::{bars, melody, on, twinkle};
-    use crate::arrange::{Chord, ChordKind, Mode, harmonize};
+    use crate::arrange::testing::{bars, in_key, melody, on, twinkle};
+    use crate::arrange::{Chord, ChordKind, Mode};
     use crate::plan::Placement;
     use crate::{Flute, Harp, Harpsichord, Organ, Part, Session, TrackChord};
     use crate::{HarpKind, Instrument};
@@ -543,7 +543,7 @@ mod tests {
 
     /// In C major, with the chords found.
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
-        let harmony = harmonize(&track, bars, Key::new(0, Mode::Major)).unwrap();
+        let harmony = in_key(&track, bars, Key::new(0, Mode::Major));
         arrange::left_hand(track, bars, figure, &harmony).unwrap()
     }
 

@@ -8,25 +8,25 @@ use crate::arrange::chain::Tables;
 use crate::arrange::chords::chords_by;
 use crate::arrange::error::HandError;
 use crate::arrange::hands::strikes;
-use crate::arrange::harmony::{Harmony, Key};
+use crate::arrange::harmony::{Chord, Key};
 use crate::arrange::tune::{Metre, Tune, TuneNote};
 use crate::improvise::melody::lead_line;
 use crate::{Lead, Micros, Style, Track};
 
-/// [`harmonize()`](crate::arrange::harmonize()) by `tables`.
-pub fn harmonize_by(
+/// [`track_chords()`](crate::arrange::track_chords()) by `tables`.
+pub fn track_chords_by(
     tables: &Tables,
     track: &Track,
     bars: &Bars,
     key: Key,
-) -> Result<Harmony, HandError> {
+) -> Result<Vec<(Micros, Chord)>, HandError> {
     let (score, tune) = read(track, bars)?;
     // Its notes are in order, so only its length can be refused.
     let found = chords_by(tables, &tune, key).map_err(|_| HandError::Bars)?;
-    let chords = found
-        .into_iter()
-        .map(|(tick, chord)| (score.time(tick), chord));
-    Ok(Harmony::new(key, chords.collect()))
+    let chords = found.into_iter();
+    Ok(chords
+        .map(|(tick, chord)| (score.time(tick), chord))
+        .collect())
 }
 
 /// The melody of `track` in `bars` as a tune.
@@ -141,9 +141,9 @@ impl Score<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::harmonize;
     use crate::arrange::testing::{bars, melody, on, twinkle};
-    use crate::arrange::{Chord, ChordKind, Mode};
+    use crate::arrange::track_chords;
+    use crate::arrange::{ChordKind, Mode};
     use crate::{Event, Flute, Hand, Instrument, Pitch, TrackChord, TrackHit, TrackNote};
 
     const C: Key = Key {
@@ -151,8 +151,8 @@ mod tests {
         mode: Mode::Major,
     };
 
-    fn roots(harmony: &Harmony) -> Vec<(i64, u8)> {
-        let chords = harmony.chords.iter();
+    fn roots(chords: &[(Micros, Chord)]) -> Vec<(i64, u8)> {
+        let chords = chords.iter();
         chords
             .map(|(at, chord)| (at.0 / 1000, chord.root))
             .collect()
@@ -170,14 +170,13 @@ mod tests {
     #[test]
     fn finds_the_chords_of_the_score() {
         let expected = [(0, 0), (2000, 7), (4000, 0)];
-        let found = harmonize(&scale(), &bars(3, 4), C).unwrap();
-        assert_eq!(found.key, C);
+        let found = track_chords(&scale(), &bars(3, 4), C).unwrap();
         assert_eq!(roots(&found), expected);
         let flute = on(Instrument::Flute(Flute::default()), scale());
-        assert_eq!(harmonize(&flute, &bars(3, 4), C), Ok(found));
+        assert_eq!(track_chords(&flute, &bars(3, 4), C), Ok(found));
         let dorian = Key::new(2, Mode::Dorian);
         let song = melody(&[(62, 2), (65, 2), (60, 2), (64, 2), (62, 4)]);
-        let found = harmonize(&song, &bars(3, 4), dorian).unwrap();
+        let found = track_chords(&song, &bars(3, 4), dorian).unwrap();
         assert_eq!(roots(&found), [(0, 2), (2000, 0), (4000, 2)]);
     }
 
@@ -185,7 +184,7 @@ mod tests {
     /// rounded or a little early change nothing.
     #[test]
     fn reads_the_melody_as_its_score() {
-        let expected = harmonize(&scale(), &bars(3, 4), C).unwrap();
+        let expected = track_chords(&scale(), &bars(3, 4), C).unwrap();
         let mut held = scale();
         let mut under = scale();
         let mut early = scale();
@@ -206,7 +205,7 @@ mod tests {
         let mut blocks = under.clone();
         blocks.style = Style::Harmony(Lead::None);
         for track in [held, under, blocks, early] {
-            let found = harmonize(&track, &bars(3, 4), C).unwrap();
+            let found = track_chords(&track, &bars(3, 4), C).unwrap();
             assert_eq!(found, expected, "{:?}", track.style);
         }
     }
@@ -216,35 +215,35 @@ mod tests {
     #[test]
     fn keeps_to_the_bars() {
         let starts = [0, 2_000_000, 4_100_001, 5_900_003].map(Micros).to_vec();
-        let found = harmonize(&scale(), &Bars::new(starts.clone(), 4), C).unwrap();
-        for (at, _) in &found.chords {
+        let found = track_chords(&scale(), &Bars::new(starts.clone(), 4), C).unwrap();
+        for (at, _) in &found {
             assert!(starts.contains(at), "{at:?}");
         }
         let half = melody(&[(60, 1), (64, 1), (62, 1), (71, 1), (60, 4)]);
-        let found = harmonize(&half, &bars(2, 4), C).unwrap();
+        let found = track_chords(&half, &bars(2, 4), C).unwrap();
         assert_eq!(roots(&found), [(0, 0), (1000, 7), (2000, 0)]);
         let later = Bars::new(vec![Micros(2_000_000), Micros(4_000_000)], 4);
-        let found = harmonize(&scale(), &later, C).unwrap();
+        let found = track_chords(&scale(), &later, C).unwrap();
         assert_eq!(roots(&found), [(2000, 7)]);
         let after = Bars::new(vec![Micros(90_000_000), Micros(92_000_000)], 4);
-        assert_eq!(harmonize(&scale(), &after, C).unwrap().chords, []);
+        assert_eq!(track_chords(&scale(), &after, C).unwrap(), []);
     }
 
     #[test]
     fn reads_compound_bars() {
         let jig = melody(&[(76, 2), (72, 1), (74, 2), (71, 1), (72, 6)]);
         let six = Bars::new((0..=2).map(|i| Micros(i * 3_000_000)).collect(), 2).division(3);
-        let found = harmonize(&jig, &six, C).unwrap();
+        let found = track_chords(&jig, &six, C).unwrap();
         assert_eq!(roots(&found), [(0, 0), (1500, 7), (3000, 0)]);
     }
 
     #[test]
     fn refuses_what_it_cannot_read() {
         let good = bars(4, 4);
-        assert_eq!(harmonize(&melody(&[]), &good, C).unwrap().chords, []);
+        assert_eq!(track_chords(&melody(&[]), &good, C).unwrap(), []);
         let mut single = twinkle();
         single.style = Style::Single;
-        assert_eq!(harmonize(&single, &good, C), Err(HandError::Style));
+        assert_eq!(track_chords(&single, &good, C), Err(HandError::Style));
         for event in [
             Event::Hit(TrackHit::new(Micros(0))),
             Event::Chord(TrackChord::new(vec![Pitch::Key(60)], Micros(-1), Micros(9))),
@@ -252,22 +251,22 @@ mod tests {
             let mut track = twinkle();
             track.events.push(event);
             let at = HandError::Event { at: 14 };
-            assert_eq!(harmonize(&track, &good, C), Err(at));
+            assert_eq!(track_chords(&track, &good, C), Err(at));
         }
-        assert_eq!(harmonize(&twinkle(), &bars(4, 0), C), Err(HandError::Bars));
+        assert_eq!(
+            track_chords(&twinkle(), &bars(4, 0), C),
+            Err(HandError::Bars)
+        );
         let long = bars(100_001, 1);
         let mut late = melody(&[(60, 100_001)]);
         late.style = Style::Melody;
-        assert_eq!(harmonize(&late, &long, C), Err(HandError::Bars));
+        assert_eq!(track_chords(&late, &long, C), Err(HandError::Bars));
     }
 
     #[test]
     fn finds_only_triads_and_the_dominant_seventh() {
-        let found = harmonize(&twinkle(), &bars(4, 4), C).unwrap();
-        assert_eq!(
-            found.chords[0],
-            (Micros(0), Chord::new(0, ChordKind::Major))
-        );
-        assert_eq!(found.chords.last().unwrap().1.root, 0);
+        let found = track_chords(&twinkle(), &bars(4, 4), C).unwrap();
+        assert_eq!(found[0], (Micros(0), Chord::new(0, ChordKind::Major)));
+        assert_eq!(found.last().unwrap().1.root, 0);
     }
 }

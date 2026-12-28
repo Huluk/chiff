@@ -500,11 +500,8 @@ impl Tones {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::testing::{bars, melody, on, twinkle};
-    use crate::arrange::{
-        ChordKind, Figure, Key, Mode, OrnamentStyle, guess_key, harmonize, left_hand, ornaments,
-        ornaments_over,
-    };
+    use crate::arrange::testing::{bars, in_key, melody, of_guessed_key, on, twinkle};
+    use crate::arrange::{ChordKind, Figure, Key, Mode, OrnamentStyle, left_hand, ornaments};
     use crate::{Event, Harp, Instrument, Lead, Style, play_ornaments};
 
     fn harp(track: Track) -> Track {
@@ -536,7 +533,7 @@ mod tests {
 
     fn chosen(track: &Track, seed: u64, amount: f64) -> Vec<(usize, Ornament)> {
         let track = track.clone().seed(seed);
-        ornaments(&track, &bars(5, 4), OrnamentStyle::Harp, amount)
+        ornaments(&track, &bars(5, 4), OrnamentStyle::Harp, amount, None)
     }
 
     fn is_quick(ornament: Ornament) -> bool {
@@ -602,7 +599,7 @@ mod tests {
         let (mut counts, mut same, mut both) = ([0; 3], 0, 0);
         for seed in 0..100 {
             let track = track.clone().seed(seed);
-            let signs = ornaments(&track, &bars(12, 4), OrnamentStyle::Harp, 0.33);
+            let signs = ornaments(&track, &bars(12, 4), OrnamentStyle::Harp, 0.33, None);
             let on = |at: usize| signs.iter().find(|sign| sign.0 == at).map(|sign| sign.1);
             for i in 0..notes {
                 let verses = [0, 1, 2].map(|verse| on(verse * notes + i));
@@ -630,7 +627,7 @@ mod tests {
         for seed in 0..50 {
             let track = harp(twinkle()).seed(seed);
             let bars = bars(8, 4);
-            let signs = ornaments_over(&track, &bars, OrnamentStyle::Harp, 1.0, &given);
+            let signs = ornaments(&track, &bars, OrnamentStyle::Harp, 1.0, Some(&given));
             assert!(!signs.is_empty());
             for (at, sign) in signs {
                 let Event::Note(written) = &track.events[at] else {
@@ -665,13 +662,12 @@ mod tests {
     #[test]
     fn leaves_the_chords_to_a_left_hand() {
         let bars = bars(5, 4);
-        let key = guess_key(&ode(), &bars).unwrap();
-        let harmony = harmonize(&ode(), &bars, key).unwrap();
+        let harmony = of_guessed_key(&ode(), &bars);
         let both = left_hand(ode(), &bars, Figure::Broken, &harmony).unwrap();
         assert_eq!(both.style, Style::Harmony(Lead::Highest));
         for seed in 0..50 {
             let track = both.clone().seed(seed);
-            let signs = ornaments_over(&track, &bars, OrnamentStyle::Harp, 1.0, &harmony);
+            let signs = ornaments(&track, &bars, OrnamentStyle::Harp, 1.0, Some(&harmony));
             assert!(!signs.is_empty());
             for (at, sign) in signs {
                 assert!(at < 15 && !matches!(sign, Ornament::RolledChord(_)));
@@ -695,12 +691,12 @@ mod tests {
             (60, 4),
         ]);
         let (tune, bars) = (harp(tune), bars(4, 4));
-        let harmony = harmonize(&tune, &bars, Key::new(0, Mode::Major)).unwrap();
+        let harmony = in_key(&tune, &bars, Key::new(0, Mode::Major));
         let both = left_hand(tune.clone(), &bars, Figure::Held, &harmony).unwrap();
         let leans = |track: &Track| {
             let signs = (0..100).flat_map(|seed| {
                 let track = track.clone().seed(seed);
-                ornaments_over(&track, &bars, OrnamentStyle::Harp, 1.0, &harmony)
+                ornaments(&track, &bars, OrnamentStyle::Harp, 1.0, Some(&harmony))
             });
             let on =
                 signs.filter(|(_, sign)| matches!(sign, Ornament::LeanAbove | Ornament::LeanBelow));

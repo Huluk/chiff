@@ -224,7 +224,8 @@ mod tests {
     use std::ptr;
 
     use chiff::arrange::{
-        Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, harmonize, left_hand, right_hand,
+        Bars, Chord, ChordKind, Figure, Harmony, Key, Mode, RightFigure, left_hand, right_hand,
+        track_chords,
     };
     use chiff::{Event, Micros, Pitch, Track, TrackNote};
     use serde_json::{Value, json};
@@ -339,7 +340,8 @@ mod tests {
                 notes
             };
             for (name, mode) in modes {
-                let given = harmonize(&track(), &bars, Key::new(2, mode)).unwrap();
+                let key = Key::new(2, mode);
+                let given = Harmony::new(key, track_chords(&track(), &bars, key).unwrap());
                 let key = format!(r#", "key": {{"tonic": 2, "mode": "{name}"}}"#);
                 assert_ne!(check(&key, usual, &given), "[]");
                 let broken = format!(r#"{key}, "figure": "broken", "chords": null"#);
@@ -425,7 +427,13 @@ mod tests {
             ],
         );
         let starts = [0, 2_000_000, 4_000_000].map(Micros).to_vec();
-        let in_rust = right_hand(track(&plain), &Bars::new(starts, 4), 0.9, &given).unwrap();
+        let in_rust = right_hand(
+            track(&plain),
+            &Bars::new(starts, 4),
+            RightFigure::Fuller { amount: 0.9 },
+            &given,
+        )
+        .unwrap();
         assert!(in_rust.events.len() > 3);
         assert_eq!(sorted(track(&fuller)), sorted(in_rust));
         assert!(notes.contains(r#""gain_db":-2.5,"weight":0.5,"hand":"upper","emphasis":0.25"#));

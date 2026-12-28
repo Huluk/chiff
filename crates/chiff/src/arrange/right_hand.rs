@@ -13,7 +13,7 @@ use crate::arrange::hands::{harmonized, upper_strikes};
 use crate::arrange::harmony::{Harmony, Key, Quality};
 use crate::improvise::melody::lead_line;
 use crate::plan::rules::key_of;
-use crate::{Event, Hand, InstrumentKind, Lead, Pitch, Style, Track, TrackNote};
+use crate::{Event, Hand, InstrumentKind, Pitch, Track, TrackNote};
 
 /// The most notes added under one of the melody.
 const MOST: usize = 2;
@@ -99,25 +99,8 @@ struct Sung<'a> {
     follows: bool,
 }
 
-/// `track` with the notes of [`right_hand()`](crate::arrange::right_hand()).
-pub(super) fn add(
-    mut track: Track,
-    bars: &Bars,
-    amount: f64,
-    harmony: &Harmony,
-) -> Result<Track, HandError> {
-    let added = made_up(&track, bars, amount, harmony)?;
-    if added.is_empty() {
-        return Ok(track);
-    }
-    if track.style == Style::Melody {
-        track.style = Style::Harmony(Lead::Highest);
-    }
-    track.events.extend(added.into_iter().map(Event::Note));
-    Ok(track)
-}
-
-fn made_up(
+/// The notes of [`RightFigure::Fuller`](crate::arrange::RightFigure::Fuller).
+pub(super) fn made_up(
     track: &Track,
     bars: &Bars,
     amount: f64,
@@ -352,10 +335,10 @@ pub(super) fn likeliest<T: Clone>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::right_hand;
-    use crate::arrange::{Chord, ChordKind, Figure, Mode, harmonize, left_hand};
+    use crate::arrange::testing::in_key;
+    use crate::arrange::{Chord, ChordKind, Figure, Mode, RightFigure, left_hand, right_hand};
     use crate::improvise::expression;
-    use crate::{Harp, Instrument, Micros, Part, Piano, Session};
+    use crate::{Harp, Instrument, Lead, Micros, Part, Piano, Session, Style};
 
     fn greensleeves() -> (Track, Bars) {
         let tune = [
@@ -392,7 +375,7 @@ mod tests {
     }
 
     fn in_a_minor(track: &Track, bars: &Bars) -> Harmony {
-        harmonize(track, bars, Key::new(9, Mode::Minor)).unwrap()
+        in_key(track, bars, Key::new(9, Mode::Minor))
     }
 
     fn notes(track: &Track) -> Vec<TrackNote> {
@@ -410,7 +393,15 @@ mod tests {
         let (track, bars) = greensleeves();
         let count = track.events.len();
         let harmony = in_a_minor(&track, &bars);
-        let fuller = |amount| right_hand(track.clone(), &bars, amount, &harmony).unwrap();
+        let fuller = |amount| {
+            right_hand(
+                track.clone(),
+                &bars,
+                RightFigure::Fuller { amount },
+                &harmony,
+            )
+            .unwrap()
+        };
         assert_eq!(fuller(0.0), track);
         assert_eq!(fuller(f64::NAN), track);
         let mut before = 0;
@@ -463,7 +454,7 @@ mod tests {
         let from = bars.starts[1];
         let chord = Chord::new(9, ChordKind::Minor);
         let given = Harmony::new(Key::new(9, Mode::Dorian), vec![(from, chord)]);
-        let fuller = right_hand(track, &bars, 0.9, &given).unwrap();
+        let fuller = right_hand(track, &bars, RightFigure::Fuller { amount: 0.9 }, &given).unwrap();
         let added = notes(&fuller).split_off(count);
         assert!(!added.is_empty());
         assert!(added.iter().all(|note| note.start >= from));
@@ -475,7 +466,13 @@ mod tests {
     fn refuses_other_tracks_and_plans_its_own() {
         let (track, bars) = greensleeves();
         let harmony = in_a_minor(&track, &bars);
-        let fuller = right_hand(track.clone(), &bars, 0.5, &harmony).unwrap();
+        let fuller = right_hand(
+            track.clone(),
+            &bars,
+            RightFigure::Fuller { amount: 0.5 },
+            &harmony,
+        )
+        .unwrap();
         let session = Session::new(48_000).unwrap();
         assert!(Part::track(&session, &fuller).is_ok());
         let both = left_hand(track.clone(), &bars, Figure::Broken, &harmony).unwrap();
@@ -496,10 +493,13 @@ mod tests {
             (blocks, HandError::Style),
             (early, HandError::Event { at: 0 }),
         ] {
-            assert_eq!(right_hand(left, &bars, 0.5, &harmony), Err(error));
+            assert_eq!(
+                right_hand(left, &bars, RightFigure::Fuller { amount: 0.5 }, &harmony),
+                Err(error)
+            );
         }
         let none = Bars::new(Vec::new(), 2);
-        let refused = right_hand(track, &none, 0.5, &harmony);
+        let refused = right_hand(track, &none, RightFigure::Fuller { amount: 0.5 }, &harmony);
         assert_eq!(refused, Err(HandError::Bars));
     }
 }

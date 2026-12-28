@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use crate::arrange::bars::Bars;
 use crate::arrange::harmony::Harmony;
 use crate::arrange::style::OrnamentStyle;
-use crate::arrange::{guess_key, harmonize, harp};
+use crate::arrange::{harp, track_chords, track_key};
 use crate::improvise::melody::lead_line;
 use crate::plan::ornaments::fits_ornament;
 use crate::plan::rules::{key_of, sound_seed};
@@ -51,8 +51,8 @@ pub(super) fn chosen(
             let harmony = match harmony {
                 Some(harmony) => harmony,
                 None => {
-                    let key = guess_key(track, bars).ok()?;
-                    found = harmonize(track, bars, key).ok()?;
+                    let key = track_key(track, bars).ok()??;
+                    found = Harmony::new(key, track_chords(track, bars, key).ok()?);
                     &found
                 }
             };
@@ -351,8 +351,8 @@ fn draw(seed: u64, start: Micros, pitch: Pitch) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arrange::Figure;
-    use crate::arrange::ornaments;
+    use crate::arrange::testing::of_guessed_key;
+    use crate::arrange::{Figure, ornaments};
     use crate::improvise::{expression, rubato};
     use crate::{
         Clarinet, Flute, Harp, Harpsichord, InstrumentKind, Lead, Organ, Part, Piano, Session,
@@ -361,8 +361,7 @@ mod tests {
     use crate::{HarpKind, Instrument};
 
     fn left_hand(track: Track, bars: &Bars, figure: Figure) -> Track {
-        let key = crate::arrange::guess_key(&track, bars).unwrap();
-        let harmony = crate::arrange::harmonize(&track, bars, key).unwrap();
+        let harmony = of_guessed_key(&track, bars);
         crate::arrange::left_hand(track, bars, figure, &harmony).unwrap()
     }
 
@@ -408,7 +407,7 @@ mod tests {
             let mut count = [0.0; 3];
             for seed in 0..200 {
                 let track = melody(harp(), 180_000, &tune).seed(seed);
-                for (_, ornament) in ornaments(&track, &bars, OrnamentStyle::Folk, amount) {
+                for (_, ornament) in ornaments(&track, &bars, OrnamentStyle::Folk, amount, None) {
                     count[match ornament {
                         Ornament::Cut => 0,
                         Ornament::Strike => 1,
@@ -452,11 +451,11 @@ mod tests {
         let (mut dotted, mut all) = (0, 0);
         for seed in 0..50 {
             let track = melody(instrument.clone(), 250_000, &tune).seed(seed);
-            let chosen = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5);
+            let chosen = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5, None);
             all += chosen.len();
             dotted += chosen.iter().filter(|(at, _)| at % 8 == 2).count();
             assert!(chosen.windows(2).all(|pair| pair[0].0 + 1 < pair[1].0));
-            let again = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5);
+            let again = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5, None);
             assert_eq!(chosen, again);
         }
         assert!(dotted > 100 && 2 * dotted > all, "{dotted} of {all}");
@@ -494,7 +493,7 @@ mod tests {
                     OrnamentStyle::Folk,
                     OrnamentStyle::Harp,
                 ] {
-                    let chosen = ornaments(&track, &bars, style, 1.0);
+                    let chosen = ornaments(&track, &bars, style, 1.0, None);
                     assert!(!chosen.is_empty() && chosen.iter().all(|&(at, _)| at < 46));
                     let played = play_ornaments(expression(track.clone(), 0.5), &chosen, None);
                     assert!(played.events.len() > track.events.len());
@@ -516,9 +515,12 @@ mod tests {
         let good = Bars::new(vec![Micros(0), Micros(2_000_000)], 4);
         let tune = melody(harp(), 500_000, &[(64, 1), (64, 1), (62, 2)]);
         let none = |track: &Track, bars: &Bars, amount| {
-            assert_eq!(ornaments(track, bars, OrnamentStyle::Folk, amount), []);
+            assert_eq!(
+                ornaments(track, bars, OrnamentStyle::Folk, amount, None),
+                []
+            );
         };
-        assert!(!ornaments(&tune, &good, OrnamentStyle::Folk, 9.0).is_empty());
+        assert!(!ornaments(&tune, &good, OrnamentStyle::Folk, 9.0, None).is_empty());
         for amount in [0.0, -1.0, f64::NAN] {
             none(&tune, &good, amount);
         }
@@ -601,10 +603,10 @@ mod tests {
                 for seed in 0..50 {
                     let (alone, both) = (alone.clone().seed(seed), both.clone().seed(seed));
                     let classical = OrnamentStyle::Classical;
-                    let chosen = ornaments(&both, bars, classical, 1.0);
+                    let chosen = ornaments(&both, bars, classical, 1.0, None);
                     let (high, low): (Vec<_>, Vec<_>) =
                         chosen.iter().partition(|(at, _)| *at < tune.len());
-                    assert_eq!(high, ornaments(&alone, bars, classical, 1.0));
+                    assert_eq!(high, ornaments(&alone, bars, classical, 1.0, None));
                     let note = |at: usize| match &both.events[at] {
                         Event::Note(note) => note,
                         other => panic!("{other:?}"),
@@ -617,7 +619,7 @@ mod tests {
                     assert!(chosen.windows(2).all(sounds));
                     upper += high.len();
                     lower += low.len();
-                    let folk = ornaments(&both, bars, OrnamentStyle::Folk, 1.0);
+                    let folk = ornaments(&both, bars, OrnamentStyle::Folk, 1.0, None);
                     assert!(folk.iter().all(|(at, _)| *at < tune.len()));
                 }
                 assert!(0 < lower && lower < upper, "{lower} {upper}");

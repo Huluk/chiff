@@ -3,6 +3,7 @@
 use crate::{Event, Instrument, Micros, Piano, Pitch, Style, Track, TrackNote};
 
 use crate::arrange::bars::Bars;
+use crate::arrange::{Harmony, Key, track_chords, track_key};
 
 pub(crate) fn on(instrument: Instrument, mut track: Track) -> Track {
     track.instrument = instrument;
@@ -62,4 +63,14 @@ pub(crate) fn twinkle() -> Track {
         (74, 1),
         (72, 2),
     ])
+}
+
+/// The chords found for `track` in `key`.
+pub(crate) fn in_key(track: &Track, bars: &Bars, key: Key) -> Harmony {
+    Harmony::new(key, track_chords(track, bars, key).unwrap())
+}
+
+/// The harmony found for `track`, whose key is not known.
+pub(crate) fn of_guessed_key(track: &Track, bars: &Bars) -> Harmony {
+    in_key(track, bars, track_key(track, bars).unwrap().unwrap())
 }

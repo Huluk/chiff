@@ -10,7 +10,9 @@
 //! dich (Vienna, about 1774), the second half of Schulz's Der Mond ist aufgegangen and
 //! of Beethoven's Ode to Joy, and Greensleeves, written here without any chord.
 
-use chiff::arrange::{Bars, Figure, RightFigure, guess_key, harmonize, left_hand, right_hand_in};
+use chiff::arrange::{
+    Bars, Figure, Harmony, RightFigure, left_hand, right_hand, track_chords, track_key,
+};
 use chiff::{
     Event, Hand, Instrument, Micros, NoteEnd, Organ, Part, Pitch, Registration, Session, Style,
     Timeline, Track, TrackNote,
@@ -121,9 +123,10 @@ fn main() -> Res<()> {
                 .note_end(NoteEnd::Release)
                 // Below the timeline's peak limit.
                 .gain_db(-9.0);
-            let harmony = harmonize(&track, &bars, guess_key(&track, &bars)?)?;
+            let key = track_key(&track, &bars)?.ok_or("a tune without notes")?;
+            let harmony = Harmony::new(key, track_chords(&track, &bars, key)?);
             let track = match figure {
-                Some(figure) => right_hand_in(track, &bars, figure, &harmony)?,
+                Some(figure) => right_hand(track, &bars, figure, &harmony)?,
                 None => track,
             };
             let both = left_hand(track.clone(), &bars, Figure::Hymn, &harmony)?;
