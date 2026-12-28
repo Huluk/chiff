@@ -498,7 +498,7 @@ harpist more, and otherwise than before.
   licence, were not used. Where they go is by judgement: cuts on beats and
   between notes of one pitch, strikes after a note above and never after a
   step up, rolls on beats held for a beat or more.
-- **`Galant`**, the usual style of the flute and the clarinet, after J. J.
+- **`Galant`**, the usual style of the flute, the clarinet and the cello, after J. J.
   Quantz's flute book ([credits](../../CREDITS.md)), read in the French edition of 1752.
   Its plates were not at hand, so what the figures alone show is left to what the text
   says of them. What was taken over:
@@ -528,6 +528,24 @@ harpist more, and otherwise than before.
   as for the harp. A closing note long enough for a whole trill that has none costs, a
   shorter one may have a `Trill`. A left hand with a line of its own gets the trills and
   mordents of `Classical`.
+  On the cello it takes the place of `Classical`, whose mordents fit least: the six
+  suites of Bach have 79 trills, a dozen small notes and no mordent or turn among some
+  18 000 notes, counted in the editions of the Mutopia Project. B. Romberg's school for
+  the violoncello ([credits](../../CREDITS.md)) says of the beat that it "is no longer found in
+  its original form", teaches the leaned note and the trill, and changes how they
+  are played:
+
+  | Source | Here |
+  |---|---|
+  | A leaned note takes half of the note, also of a dotted one (Romberg) | half; two thirds of a dotted one put off the next note of a tune in 6/8 |
+  | The trill is slower than a violin's, and slower the lower it lies (Romberg; Quantz, IX, 6, slower in low octaves) | 85 ms a note at the least, the same on every string |
+
+  By judgement: its closing trill is held first for a quarter of the note, gathers pace
+  over two notes and slows a little for its last two; it goes up and back at least twice
+  and needs a note of 890 ms. At 70 ms a note it fitted one of 450 ms, as six even
+  notes of which none was held, and sounded like a slip. A shorter note may have a
+  `Trill`, which leans a little on its first note. The bow presses on a held first note
+  and eases into the note itself ([cello](instruments/cello.md#sound)).
 - **`Hymn`**, the usual style of the organ, after three German books for organists
   ([credits](../../CREDITS.md)):
 

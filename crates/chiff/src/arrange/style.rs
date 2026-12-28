@@ -134,11 +134,13 @@ pub enum OrnamentStyle {
 
 impl OrnamentStyle {
     /// The style that suits `instrument`: a harpist's on both harps, galant on the
-    /// flute and the clarinet, a hymn's on the organ, else classical.
+    /// flute, the clarinet and the cello, a hymn's on the organ, else classical.
     pub fn usual(instrument: &Instrument) -> OrnamentStyle {
         match instrument.kind() {
             InstrumentKind::Harp => OrnamentStyle::Harp,
-            InstrumentKind::Flute | InstrumentKind::Clarinet => OrnamentStyle::Galant,
+            InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Cello => {
+                OrnamentStyle::Galant
+            }
             InstrumentKind::Organ => OrnamentStyle::Hymn,
             _ => OrnamentStyle::Classical,
         }

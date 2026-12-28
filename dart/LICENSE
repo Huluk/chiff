@@ -251,7 +251,10 @@ see its entry.
   `crates/chiff/src/plan/ornaments.rs`): which ornament goes where, and how a closing
   trill is played, follow Johann Joachim Quantz, Essai d'une méthode pour apprendre à
   jouer de la flûte traversière, Berlin 1752, public domain,
-  <https://archive.org/details/bub_gb_Du05AAAAIAAJ>.
+  <https://archive.org/details/bub_gb_Du05AAAAIAAJ>. How the cello leans and how fast it
+  trills follow Bernhard Romberg, A Complete Theoretical and Practical School for the
+  Violoncello, 19th century, public domain,
+  <https://archive.org/details/imslp-complete-theoretical-and-practical-school-for-the-violoncello-romberg-bern>.
 - An organist's ornaments (`crates/chiff/src/arrange/organ.rs`). In a hymn they follow
   Jacob Adlung, Anleitung zu der musikalischen Gelahrtheit, Erfurt 1758,
   <https://archive.org/details/anleitungzudermu0000adlu>;

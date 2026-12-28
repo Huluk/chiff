@@ -279,7 +279,7 @@ differently.
   left hand with a line of its own gets some too.
 - `OrnamentStyle::Folk`: cuts, strikes and rolls, as in Irish music. At 0.5 a
   dance tune has about as many as Irish flute players add.
-- `OrnamentStyle::Galant`, the usual one of the flute and the clarinet: a trill
+- `OrnamentStyle::Galant`, the usual one of the flute, the clarinet and the cello: a trill
   closes a phrase, long notes are leaned on, and there is a half trill, a mordent or a turn
   now and then, as in Quantz's flute book of 1752. 0.5 is a good amount. Pass the whole
   song as one track. If chords sound with it in another track, pass them as
@@ -328,6 +328,10 @@ event in the track. A note too short for its ornament stays as written.
 - The flute and the clarinet tongue an ornament once, where they would the note itself,
   and slur the rest; a cut, a strike and a roll they slur to the note before. The cello
   does the same with its bow.
+- The cello trills more slowly, 85 ms a note at the least, and leans for half of a dotted
+  note too. A `ClosedTrill` there gathers pace and needs a note of 890 ms, a `Trill` or a
+  `Mordent` one of 255 ms, a `ShortShake` 260 ms, a `StrikeUp` 385 ms, a `Shake` 510 ms and
+  a `Turn` 425 ms.
 - The organ plays them legato, whatever its touch, and every note as loud. Its trills,
   mordents and turns are slower where the note is long enough, up to 125 ms a note, so
   that the pipes speak.
