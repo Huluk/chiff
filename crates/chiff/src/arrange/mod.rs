@@ -338,7 +338,7 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 /// first chord. After the start of the last note only changes of chord are struck, and
 /// the last stroke rings to the end of the tune.
 ///
-/// A [`Chant`](crate::arrange::Chant) has no bars: a chord is struck where it changes and,
+/// A [`Chant`] has no bars: a chord is struck where it changes and,
 /// softer, where a phrase starts after a note marked as the end of one.
 ///
 /// The same input gives the same strums; without notes or chords there are none. A
