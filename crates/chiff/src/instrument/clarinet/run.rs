@@ -76,7 +76,7 @@ pub(crate) fn render(
         |hz| attack_at(hz, sound),
         |hz, length, share, start_only, samples| {
             render_note(
-                hz, length, sound, share, start_only, seed, rate, scratch, samples,
+                hz, length, sound, 0.0, share, start_only, seed, rate, scratch, samples,
             );
         },
     )

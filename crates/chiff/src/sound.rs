@@ -71,8 +71,8 @@ pub struct Note {
     /// loudness: a caller that wants a stressed note louder too adds gain
     /// of its own. Outside −1 to 1, or NaN, it is
     /// [`Error::InvalidEmphasis`]; any but 0 on an instrument without it
-    /// ([`Capability::Emphasis`]), for now all but the piano and
-    /// the guitar, is [`Error::Unsupported`].
+    /// ([`Capability::Emphasis`]), for now all but the piano,
+    /// the guitar and the clarinet, is [`Error::Unsupported`].
     pub emphasis: f64,
 }
 

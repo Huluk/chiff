@@ -250,3 +250,45 @@ fn plays_a_melody_one_note_after_another() {
         assert_eq!(counts[3..], [48 * 300]);
     }
 }
+
+/// Each note of a melody has its own emphasis, slurred, tongued and going on
+/// alike; notes of one pitch share a clip only where they share it.
+#[test]
+fn plays_each_note_of_a_wind_melody_at_its_emphasis() {
+    let clarinet = Instrument::Clarinet(Clarinet::default());
+    let melody = |emphases: [f64; 4]| {
+        // Tongued and going on, a slur, and the first pitch again.
+        let notes = [
+            (72, 0, 900),
+            (74, 900, 100),
+            (76, 1000, 100),
+            (72, 1100, 900),
+        ];
+        let events = notes
+            .iter()
+            .zip(emphases)
+            .map(|(&(key, start, length), emphasis)| {
+                Event::Note(
+                    TrackNote::new(Pitch::Key(key), ms(start), ms(length)).emphasis(emphasis),
+                )
+            });
+        Track::new(clarinet.clone(), Style::Melody, events.collect())
+    };
+    let ids = |emphases| -> Vec<String> {
+        let plan = session().plan(&melody(emphases)).unwrap();
+        let ids = plan
+            .clips()
+            .iter()
+            .map(|clip| clip.id().as_str().to_owned());
+        ids.collect()
+    };
+    let plain = ids([0.0; 4]);
+    assert_eq!(ids([0.0, -0.0, -0.0, 0.0]), plain);
+    assert!(plain.iter().all(|id| !id.contains("-e")), "{plain:?}");
+    let strong = ids([1.0; 4]);
+    assert_eq!(strong.len(), plain.len());
+    assert!(strong.iter().all(|id| id.contains("-e3ff0")), "{strong:?}");
+    let apart = ids([1.0, 0.0, 0.0, -1.0]);
+    assert!(apart.len() > plain.len(), "{apart:?}");
+    assert!(apart.iter().any(|id| id.contains("-ebff0")), "{apart:?}");
+}

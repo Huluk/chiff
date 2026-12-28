@@ -58,10 +58,10 @@ sounds with ids and mixed block by block on demand.
   [metronome](../instruments/metronome.md) render already. Recorded percussion (a cajón, a finger snap) stays
   the caller's.
 - **Emphasis** on notes and on each note of a chord, from −1 to 1, that
-  changes the timbre and never the level: the piano and the guitar have
-  it ([articulation](../articulation.md#emphasis)). To do, each fitted to
-  recordings of its notes played softly and loudly: the harp; the flute,
-  the clarinet and the voice.
+  changes the timbre and never the level: the piano, the guitar and
+  the clarinet have it ([articulation](../articulation.md#emphasis)). To do, each
+  fitted to recordings of its notes played softly and loudly: the harp, the flute
+  and the voice.
   Open: runs. It stays separate from the chord's
   [accent](../articulation.md#accents) in dB, which is gain alone; a caller
   that wants a stressed beat combines the two.

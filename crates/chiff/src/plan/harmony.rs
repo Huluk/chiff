@@ -731,6 +731,7 @@ impl Rules<'_> {
                 length: n.length,
                 join: Join::Auto,
                 seed: 0,
+                emphasis: 0.0,
             };
             let key = i64::from(self.notes[next.note].key);
             let join = run::slur_join(&as_line(before), &as_line(next), key, articulation);

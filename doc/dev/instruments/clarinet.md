@@ -28,6 +28,33 @@ below the note up.
 The bass clarinet's slurs are the B♭ clarinet's, changing at A3, where its
 clarion register begins. Its breath is 7 dB louder than the B♭ clarinet's.
 
+## Emphasis
+
+[Emphasis](../../articulation.md#emphasis) changes the level of each partial against the
+fundamental, by note and Hz (`emphasis.rs`), in dB in proportion to the emphasis. The note
+is then brought to note loudness as any other. At 1 the partials are those of an ff, at −1
+those of a pp:
+
+| Clarinet | Key | near | at 1 | at −1 |
+|---|---|---|---|---|
+| bass | G♯2 | 1 kHz | +1 dB | −18 dB |
+| | | 4 kHz | +7 dB | −21 dB |
+| B♭ | C4 | 1 kHz | +2 dB | −24 dB |
+| | | 2.5 kHz | +5 dB | −32 dB |
+| | D5 | 2.5 kHz | +4 dB | −18 dB |
+| | | 4 kHz | +6 dB | −20 dB |
+
+The reed closes for part of each cycle when blown hard and never when blown softly, so
+the soft end lies much farther from the middle than the loud one.
+
+The attack is the same at any emphasis, though the recorded pp notes rise about twice as
+slowly: how a note starts is its onset's, and a tongued note goes on as one of the
+clarinet's own attack 500 ms in, by when that has to be over. The breath keeps its
+distance to the tone, as [recorded](../../../tuning/clarinet/README.md#emphasis) within a
+few dB.
+
+In a melody the notes of one pitch, seed and emphasis share a clip.
+
 ## Length
 
 A note is blown for the length, its tone and breath fading

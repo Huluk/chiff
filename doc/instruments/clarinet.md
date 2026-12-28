@@ -33,6 +33,21 @@ Where `Join::Auto` tongues a note, it speaks in 0.4 of the clarinet's own attack
 after a close note, and in 0.4, 0.63 or all of it at the start of a phrase
 ([how it chooses](../articulation.md#tonguing-under-auto)).
 
+## Emphasis
+
+```rust
+let soft = Note::new(clarinet, 440.0, Micros::from_millis(800)).emphasis(-1.0);
+```
+
+`Note::emphasis` is how strongly a note is blown, from −1, a pianissimo, to 1, a
+fortissimo. It changes the [tone, not the level](../articulation.md#emphasis). A gentle
+note is round and dark, nearly a pure tone; a strong one is brighter and reedier. At C4
+the partials near 2.5 kHz fall by 32 dB at −1 and rise by 5 dB at 1.
+
+- A note's attack and breath stay as they are.
+- In a [track](../tracks.md) each note takes its own, slurred notes too. The steps of a
+  run take none.
+
 ## Seed
 
 The seed draws the noise of the breath and the wavering of the tone. A run draws all its

@@ -124,6 +124,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | upright, `piano/upright.rs` | nearly: the levels within 0.3 dB by the median, emphasis within 0.04 dB | its recipe fits the tables again; body and attack were set by hand, the recipe compares them with the recordings, see [its recipe](../../tuning/upright/README.md) |
 | guitar, `kinds.rs` | yes, by the median exactly | its recipe fits them again and adjusts them as its inputs say; the archtop's stiffness on two strings and the classical body below 300 Hz differ, see [its recipe](../../tuning/guitar/README.md) |
 | guitar's emphasis | within 4 dB, 6 dB at the top of the soft layer | chosen by hand between the median and the farthest notes |
+| clarinet's emphasis | yes (2026-12-28) | |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
 | guitar's slurs | yes (2026-12-28) | |
 | harps' strings | yes, but for the last digits | how long a string slips off the finger and how loud the board is are chosen by hand, see [its recipe](../../tuning/harp/README.md) |
