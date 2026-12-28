@@ -10,9 +10,9 @@ ear, each with who, when and why in `inputs.toml`:
 
 - how weak a fundamental may be, and how far a string is drawn to its neighbours
   (`[limits]`);
-- how far an emphasis goes beyond the recorded strengths (`[limits]`), and from how
-  many Hz up it brightens, `BRIGHTER_FROM` in `crates/chiff/src/synth/plucked.rs`
-  (`[fixed]`);
+- how far an emphasis goes beyond the recorded strengths (`[limits]`), from how many Hz
+  up it brightens, `BRIGHTER_FROM`, and how much sooner the string slips off,
+  `SLIPS_SOONER`, both in `crates/chiff/src/synth/plucked.rs` (`[fixed]`);
 - how long a string takes to slip off the fingertip, `SLIPS`, and how loud the
   board rings, `BOARD_DB`, both in `crates/chiff/src/synth/plucked.rs`
   (`[fixed]`).
@@ -111,25 +111,30 @@ folk harp's files are levelled, so theirs is not known. Of each partial above
 -38 dB in both, the level against the note and the logarithm of the loss are
 compared, and medians taken over both harps:
 
-| semitones above the string, or above 400 Hz | 0 | 12 | 24 and more |
+| semitones above the string, or above 400 Hz | 0 | 12 | 24 |
 |---|---|---|---|
-| louder, recorded, dB | 0 | 3.9 | 2.5 |
-| louder at an emphasis of 1, dB | 0 | 7.8 | 5.1 |
+| louder, recorded, dB | 0 | 3.8 | 4.1 |
+| louder at an emphasis of 1, dB | 0 | 11.3 | 12.3 |
 
 | note | B3 | B4 | B5 | B6 | B7 |
 |---|---|---|---|---|---|
-| falls so many times as fast | 1.6 | 1.7 | 1.4 | 1.2 | 1.1 |
+| falls so many times as fast | 1.8 | 1.7 | 1.4 | 1.2 | 1.1 |
+
+Higher partials are left out of the levels, as what is recorded of them is mostly
+noise; they are taken to change as those at 24 semitones.
 
 - **Both harps agree**: the fundamental falls faster in the strong layer on 16 of 19 strings
   of the concert harp and 48 of 58 of the folk harp, and at most the levels differ by 4
   and 5 dB.
 - **A single string says little**: a partial changes by 6 dB either way between the
   layers, as the finger never plucks at the same place twice. Held back from the fit,
-  strings are 6 % nearer with the levels than without, and 20 % with the losses. How
+  strings are 5 % nearer with the levels than without, and 20 % with the losses. How
   high the brightening starts hardly matters (`report` compares).
 - **1 goes further than recorded.** The layers are a forte and a mezzo-forte; 1 is a
-  fortissimo. The levels go twice as far (`strong_times`), the losses as far as
-  recorded, or a note would ring nearly three times as long at −1 as at 0.
+  fortissimo. The levels go three times as far (`strong_times`; twice was heard as far too
+  little), the losses as far as recorded, or a note would ring nearly three times as long at −1 as at 0.
+- **The start** is sharper at 1 and softer at −1 by a judgement (`slips_sooner`), not by
+  the fit: strong plucks start brighter on both harps.
 - **−1 is mirrored, not measured.** Only three strings of the concert harp are recorded
   softly, all but one at the very top and 20 dB down, too few and too near the noise
   to tell.

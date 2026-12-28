@@ -3,7 +3,7 @@
 use super::{STOPPED, strings, strings_of};
 use crate::instrument::HarpKind;
 use crate::signal::from_db;
-use crate::synth::plucked::{BOARD_DB, BRIGHTER_FROM, SLIPS};
+use crate::synth::plucked::{BOARD_DB, BRIGHTER_FROM, SLIPS, SLIPS_SOONER};
 pub use crate::synth::plucked::{PluckedString, heard, partial_of};
 
 /// The recorded strings of `of`, each its key and its swings: of each its pitch
@@ -43,8 +43,8 @@ pub fn stopped() -> f64 {
 }
 
 /// What was chosen by hand: how long a string takes to slip off the finger, in
-/// ms by note, the level of the board, in dB, and from how many Hz up an emphasis
-/// brightens.
+/// ms by note, the level of the board, in dB, from how many Hz up an emphasis
+/// brightens, and by how many octaves sooner the string slips off then.
 pub fn chosen() -> Vec<(String, f64)> {
     let slips = SLIPS
         .iter()
@@ -52,6 +52,7 @@ pub fn chosen() -> Vec<(String, f64)> {
     let others = [
         ("board_db".to_string(), BOARD_DB),
         ("brighter_from_hz".to_string(), BRIGHTER_FROM),
+        ("slips_sooner".to_string(), SLIPS_SOONER),
     ];
     slips.chain(others).collect()
 }

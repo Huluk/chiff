@@ -67,6 +67,9 @@ const TOUCH: Micros = Micros(15_000);
 /// by note.
 pub(crate) const SLIPS: &Curve = &[(48, 12.0), (62, 6.0), (70, 3.0)];
 
+/// By how many octaves sooner it slips off at an emphasis of 1, and later at −1.
+pub(crate) const SLIPS_SOONER: f64 = 1.0;
+
 /// How loud the resonances of the board ring with a pluck, against those of
 /// the piano's under its strings, in dB.
 pub(crate) const BOARD_DB: f64 = 3.0;
@@ -157,7 +160,12 @@ fn sound(
         let ringing = swings(note, rate, harp);
         let left = &mut sound[slips..];
         let lasts = ringing.lasts().min(left.len());
-        let fade = samples_for(duration_at(slip, note.frequency), rate) as usize;
+        let mut slips_in = duration_at(slip, note.frequency);
+        if note.emphasis != 0.0 {
+            let times = 2f64.powf(-SLIPS_SOONER * note.emphasis);
+            slips_in = Micros((slips_in.0 as f64 * times).round() as i64);
+        }
+        let fade = samples_for(slips_in, rate) as usize;
         let swelling = |ringing: &Ringing, count: usize| {
             let mut tone = ringing.force(0, count, count, 1.0);
             for (i, tone) in tone.iter_mut().take(fade).enumerate() {

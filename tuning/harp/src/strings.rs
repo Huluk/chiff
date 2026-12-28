@@ -134,16 +134,12 @@ pub fn changes(own: f64, medium: &[&[Swing]], strong: &[&[Swing]]) -> Vec<Change
 }
 
 /// `values`, `(note, value)`, at each of `notes`: the median of those less than an
-/// octave off, the nearest counting most, those beyond the ends in full.
+/// octave off, the nearest counting most.
 pub fn medians(values: &[(f64, f64)], notes: &[i32]) -> Vec<f64> {
     let mut sorted = values.to_vec();
     sorted.sort_by(|a, b| a.1.total_cmp(&b.1));
     let at = |note: i32| {
-        let (first, last) = (notes[0], notes[notes.len() - 1]);
-        let weight = |at: f64| {
-            let at = at.clamp(f64::from(first), f64::from(last));
-            (1.0 - (at - f64::from(note)).abs() / 12.0).max(0.0)
-        };
+        let weight = |at: f64| (1.0 - (at - f64::from(note)).abs() / 12.0).max(0.0);
         let half = sorted.iter().map(|v| weight(v.0)).sum::<f64>() / 2.0;
         let mut sum = 0.0;
         let median = sorted.iter().find(|v| {
@@ -274,7 +270,7 @@ mod tests {
             (0.0, 2.0),
             (0.0, 9.0),
             (12.0, 4.0),
-            (30.0, 5.0),
+            (30.0, 1.0),
         ];
         assert_eq!(medians(&values, &[0, 12]), [2.0, 4.0]);
         let curve = [(0, 2.0), (12, 4.0)];

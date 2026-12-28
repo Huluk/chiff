@@ -39,16 +39,19 @@ under strings that a hand stops.
 [Emphasis](../../articulation.md#emphasis) changes a string's partials, not its
 level (`pressed` in `synth/plucked.rs`). At 1, and at −1 the other way round:
 
-- **Brighter**: partials an octave above the string's pitch gain 7.8 dB, those two
-  octaves above and more 5.1 dB. On strings below 400 Hz this counts from 400 Hz up.
-- **Dying away sooner**: up to 1 kHz the partials fall 1.6 to 1.7 times as fast, at
+- **Brighter**: partials an octave above the string's pitch gain 11 dB, those two
+  octaves above and more 12 dB. On strings below 400 Hz this counts from 400 Hz up.
+- **Dying away sooner**: up to 1 kHz the partials fall 1.4 to 1.8 times as fast, at
   4 kHz hardly faster.
+- **Slipping off sooner**: in half the time, at −1 in twice the time, so that the start
+  is sharper or softer.
 
 The string is then set as strong as before 60 ms after the pluck, so the balance
-in a chord stays. At 1 a few high notes are up to 1.6 dB quieter, as their
-peak keeps them from full loudness. On the folk harp's C4 the
-beat of the fundamental hides that it falls sooner. The slip off the finger and the
-roll's speed stay the same. Where the values come from and how far they are extrapolated:
+in a chord stays. At 1 one note in eight, most from A♯4 up, is 0.5 to 2.4 dB
+quieter and the concert harp's F6 4.2, as their peak keeps them from full loudness;
+going further would cost more. On the folk harp's C4 the
+beat of the fundamental hides that it falls sooner. The roll's speed stays the
+same. Where the values come from and how far they are extrapolated:
 [recipe](../../../tuning/harp/README.md#emphasis).
 
 ## Rolls

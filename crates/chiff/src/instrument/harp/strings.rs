@@ -3,7 +3,7 @@
 // Data: Etherealwinds Harp II: Community Edition, Versilian Studios LLC, CC BY 4.0, https://versilian-studios.com/etherealwinds-harp/, as converted to FLAC and retuned a little by Floe, https://github.com/floe-audio/Harp (CC BY 4.0, https://github.com/floe-audio/Harp).
 // Data: HARPSET, Lucía Mena García (2026), CC BY 4.0 (CC BY 4.0, https://doi.org/10.5281/zenodo.18282225).
 // Data: Versilian Community Sample Library, concert harp, Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/harp/inputs.toml sha256 a6e7fbbeb18059a2ae17f1a171b0b3f7ca27154769fc164ca1e97264bb321ef7; chiff 1065e97, revision(Harp) 9.
+// Inputs: tuning/harp/inputs.toml sha256 f161ff1b29d943902d8ab40cc6afebd2c5fdcd786a583365ce5251fdd39ca31d; chiff d58641c, revision(Harp) 9.
 
 use crate::synth::plucked::PluckedString;
 
@@ -17,11 +17,11 @@ pub(super) const FADES: f64 = 0.19;
 
 /// What an emphasis of 1 adds to a partial's level, in dB, by the semitones it lies
 /// above its string's pitch, or above `BRIGHTER_FROM` where that is higher.
-pub(super) const BRIGHTER: &[(i32, f64)] = &[(0, 0.0), (12, 7.8), (24, 5.1)];
+pub(super) const BRIGHTER: &[(i32, f64)] = &[(0, 0.0), (12, 11.3), (24, 12.3)];
 
 /// What it adds to the logarithm of a partial's loss, by note.
 #[rustfmt::skip]
-pub(super) const SOONER: &[(i32, f64)] = &[(59, 0.50), (71, 0.52), (83, 0.34), (95, 0.18), (107, 0.07)];
+pub(super) const SOONER: &[(i32, f64)] = &[(59, 0.57), (71, 0.52), (83, 0.34), (95, 0.18), (107, 0.13)];
 
 #[rustfmt::skip]
 pub(super) const CONCERT: &[PluckedString] = &[
