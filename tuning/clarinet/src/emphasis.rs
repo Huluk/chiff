@@ -4,7 +4,7 @@
 
 use crate::{KINDS, Kind, Played, SILENT, middle, rendered};
 use chiff::ClarinetSound;
-use chiff::tuning::clarinet::{HZ, Row};
+use chiff::tuning::clarinet::{HZ, Row, Rows};
 use chiff_tune::measure::held::Held;
 use chiff_tune::{Error, Result};
 use std::fmt::Write;
@@ -148,7 +148,7 @@ pub(crate) fn changes(dynamics: &Dynamics) -> Result<Vec<Change>> {
 pub(crate) fn shipped() -> Vec<Change> {
     let of = |kind: &Kind| {
         let (strong, gentle) = chiff::tuning::clarinet::emphasis(kind.kind);
-        let at = |rows: &[(i32, Row)]| {
+        let at = |rows: &Rows| {
             let key = |key: &u8| rows.iter().find(|(k, _)| *k == i32::from(*key));
             let rows = kind.anchors.iter().map(|k| key(k).expect("its anchors").1);
             rows.collect()
