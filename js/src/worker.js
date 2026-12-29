@@ -62,7 +62,7 @@ onmessage = async ({ data }) => {
       fail(error, data.epoch);
       return;
     }
-    postMessage({ loaded: timeline.samples, epoch });
+    postMessage({ loaded: timeline.samples, leadIn: timeline.leadIn, epoch });
     from(0);
   } else if (mixer) {
     from(data.seek);

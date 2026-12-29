@@ -30,10 +30,14 @@ export interface ChiffError extends Error {
   event?: number;
 }
 
-/** A sound: its samples, and the one where it is let go. */
+/**
+ * A sound: its samples, the one where it is let go, and the one where the time
+ * of a run starts (0 for any other sound).
+ */
 export interface Rendered {
   samples: Float32Array;
   held: number;
+  leadIn: number;
 }
 
 /** A MIDI file, its times in µs. */
@@ -160,6 +164,7 @@ pub fn render(
     let samples = Float32Array::from(sound.samples.as_slice());
     set(&rendered, "samples", &samples);
     set(&rendered, "held", &(sound.held as f64).into());
+    set(&rendered, "leadIn", &(sound.lead_in as f64).into());
     Ok(rendered)
 }
 
@@ -463,20 +468,27 @@ impl Timeline {
         self.0.ready(from as u64) as f64
     }
 
-    /// Samples from 0 to the end of what ends last.
+    /// Samples from the first to the end of what ends last.
     #[wasm_bindgen(getter)]
     pub fn samples(&self) -> f64 {
         self.0.samples() as f64
     }
 
-    /// Samples from 0 to where the last note is let go, or audio ends if that
-    /// is later: a repeat of the piece starts there.
+    /// Samples from the first to where the last note is let go, or audio ends if
+    /// that is later: 0:00 of a repeat of the piece falls there.
     #[wasm_bindgen(getter)]
     pub fn held(&self) -> f64 {
         self.0.held() as f64
     }
 
-    /// The sample that something at `at` µs starts on.
+    /// The sample that 0:00 falls on: a mixer starts this much sooner, so that
+    /// the first notes are heard on time.
+    #[wasm_bindgen(getter, js_name = leadIn)]
+    pub fn lead_in(&self) -> f64 {
+        self.0.lead_in() as f64
+    }
+
+    /// The sample that `at` µs falls on, the lead-in counted.
     #[wasm_bindgen(js_name = sampleAt)]
     pub fn sample_at(&self, at: f64) -> Result<f64, JsValue> {
         Ok(self.0.sample_at(micros(Some(at))?) as f64)

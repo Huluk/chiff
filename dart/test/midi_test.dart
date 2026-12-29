@@ -41,7 +41,7 @@ void main() {
     for (final part in chosen.parts) {
       timeline.addTrack(session, part.track!);
     }
-    expect(timeline.held, 3 * 8000);
+    expect(timeline.held, timeline.leadIn + 3 * 8000);
     timeline.dispose();
     session.dispose();
   });

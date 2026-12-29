@@ -47,8 +47,9 @@ test("renders a sound given as an object or as text", () => {
   const request = {
     note: { instrument: { piano: {} }, hz: 440, length: 250000 },
   };
-  const { samples, held } = render(request, 48000);
+  const { samples, held, leadIn } = render(request, 48000);
   assert.equal(held, 12000);
+  assert.equal(leadIn, 0);
   assert.ok(samples.length > held);
   assert.ok(samples.some((sample) => Math.abs(sample) > 0.05));
   assert.deepEqual(render(JSON.stringify(request), 48000).samples, samples);
@@ -117,7 +118,8 @@ test("mixes a timeline the same from any start", () => {
   assert.ok(peak <= -1 + 1e-6);
   const mixer = timeline.mixer();
   const start = timeline.sampleAt(700000);
-  assert.equal(start, 0.7 * RATE);
+  assert.equal(start, timeline.leadIn + 0.7 * RATE);
+  assert.ok(timeline.leadIn > 0 && timeline.leadIn < 0.1 * RATE);
   mixer.seek(start);
   const block = new Float32Array(1000);
   assert.equal(mixer.fill(block), 1000);
@@ -237,7 +239,7 @@ test("reads a MIDI file into tracks", () => {
   assert.deepEqual(bars, [0, 2000000]);
   const timeline = new Timeline(RATE);
   timeline.addTrack(new Session({ sample_rate: RATE }), parts[0].track);
-  assert.equal(timeline.held, RATE / 2);
+  assert.equal(timeline.held, timeline.leadIn + RATE / 2);
   assert.throws(() => readMidi(bytes.slice(4)), { code: "invalid_midi" });
 });
 

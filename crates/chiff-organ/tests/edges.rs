@@ -187,19 +187,22 @@ fn renders_a_runs_notes_once_per_pitch_and_key() {
         });
         let run = Run::new(
             organ.clone(),
-            vec![first, Step::rest(Micros(100_000)), second],
+            vec![first, Step::rest(Micros(200_000)), second],
         );
-        renderer.render(&Sound::Run(run)).unwrap().samples
+        let run = renderer.render(&Sound::Run(run)).unwrap();
+        (run.lead_in, run.samples)
     };
-    let lower = run([Some(72), Some(72)]);
-    assert_eq!(lower, run([None, None]));
-    let upper = run([Some(73), Some(73)]);
+    let (lead_in, lower) = run([Some(72), Some(72)]);
+    assert_eq!(lower, run([None, None]).1);
+    let (its_lead_in, upper) = run([Some(73), Some(73)]);
     assert_ne!(upper, lower);
-    let mixed = run([Some(72), Some(73)]);
+    let (_, mixed) = run([Some(72), Some(73)]);
     assert_ne!(mixed, lower);
-    let second = 200 * 24;
-    assert_eq!(mixed[..second], lower[..second]);
-    assert_eq!(mixed[second..], upper[second..]);
+    // In the rest, each run from its 0 on.
+    let rest = 200 * 24;
+    let (mixed_rest, upper_rest) = (lead_in + rest, its_lead_in + rest);
+    assert_eq!(mixed[..mixed_rest], lower[..mixed_rest]);
+    assert_eq!(mixed[mixed_rest..], upper[upper_rest..]);
 
     let flute = Instrument::Flute(Flute::default());
     let note = Note::new(flute, 440.0, Micros(100_000));

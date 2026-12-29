@@ -12,6 +12,7 @@ use crate::{
     Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
+mod attack_points;
 mod cello;
 mod chords;
 mod clips;
@@ -58,6 +59,12 @@ fn session() -> Session {
     Session::new(48_000).unwrap()
 }
 
+/// One that plans notes as though heard as they begin: how they are joined,
+/// without how much sooner each starts.
+fn at_once() -> Session {
+    session().__heard_at_once()
+}
+
 #[test]
 fn plans_a_note_alone() {
     let track = Track::new(
@@ -70,7 +77,7 @@ fn plans_a_note_alone() {
     .gain_db(-3.0)
     .seed(5)
     .note_end(NoteEnd::Fade);
-    let plan = session().plan(&track).unwrap();
+    let plan = at_once().plan(&track).unwrap();
     let [clip] = plan.clips() else {
         panic!("one clip")
     };
@@ -93,7 +100,7 @@ fn plans_a_note_alone() {
         (plan.samples(), plan.sample_rate(), plan.fade_out()),
         (72_000, 48_000, None)
     );
-    let rendered = session().renderer().render_clip(clip).unwrap();
+    let rendered = at_once().renderer().render_clip(clip).unwrap();
     let alone = Renderer::new(48_000)
         .unwrap()
         .render(&Sound::Note(Note::new(piano(), 440.0, ms(1100)).seed(5)))
@@ -101,7 +108,7 @@ fn plans_a_note_alone() {
     assert_eq!(rendered.held, rendered.samples.len());
     // Up to its coda the clip is the note held on.
     assert_eq!(rendered.samples[..48_000], alone.samples[..48_000]);
-    let empty = session()
+    let empty = at_once()
         .plan(&Track::new(piano(), Style::Single, vec![]))
         .unwrap();
     assert_eq!(
@@ -122,7 +129,7 @@ fn fades_the_part_out() {
         vec![note(60, 0, 3000), note(62, 2500, 500), note(64, 2600, 100)],
     )
     .fade_out_at(ms(500));
-    let plan = session().plan(&track).unwrap();
+    let plan = at_once().plan(&track).unwrap();
     let fade = plan.fade_out().unwrap();
     assert_eq!((fade.from, fade.over), (24_000, 96_000));
     let counts: Vec<_> = plan.placements().iter().map(|p| (p.at, p.count)).collect();
@@ -130,14 +137,14 @@ fn fades_the_part_out() {
     assert_eq!(plan.clips().len(), 1);
     assert_eq!(plan.samples(), 120_000);
     let cut = Track::new(guitar(), Style::Strums, vec![note(60, 0, 20_000)]).fade_out_at(ms(0));
-    let plan = session().plan(&cut).unwrap();
+    let plan = at_once().plan(&cut).unwrap();
     assert_eq!(
         (plan.placements()[0].count, plan.clips()[0].samples()),
         (96_000, samples_for(ms(2200), 48_000) as usize)
     );
     let tone = Instrument::PlainTone(PlainTone::default());
     let long = Track::new(tone, Style::Melody, vec![note(69, 0, 5000)]).fade_out_at(ms(0));
-    let plan = session().plan(&long).unwrap();
+    let plan = at_once().plan(&long).unwrap();
     assert_eq!(
         (plan.placements()[0].count, plan.clips()[0].samples()),
         (96_000, samples_for(ms(2020), 48_000) as usize)
@@ -146,19 +153,19 @@ fn fades_the_part_out() {
     let flute = Instrument::Flute(Flute::default());
     let events = vec![note(72, 0, 2000), note(74, 2000, 1000)];
     let cut = Track::new(flute, Style::Melody, events).fade_out_at(ms(400));
-    let plan = session().plan(&cut).unwrap();
+    let plan = at_once().plan(&cut).unwrap();
     let ids: Vec<_> = plan.clips().iter().map(|l| l.id().as_str()).collect();
     assert_eq!((ids.len(), plan.placements().len()), (2, 2), "{ids:?}");
     assert!(ids[1].ends_with("-start-s0"));
     let before = Track::new(guitar(), Style::Strums, vec![note(60, 0, 100)]).fade_out_at(ms(-5));
-    assert_eq!(session().plan(&before).unwrap().fade_out().unwrap().from, 0);
+    assert_eq!(at_once().plan(&before).unwrap().fade_out().unwrap().from, 0);
 }
 
 #[test]
 fn fades_by_the_instrument_up_to_the_longest_clip() {
     let placed = |instrument, held| {
         let track = Track::new(instrument, Style::Single, vec![note(69, 0, held)]);
-        let plan = session().plan(&track.note_end(NoteEnd::Fade)).unwrap();
+        let plan = at_once().plan(&track.note_end(NoteEnd::Fade)).unwrap();
         let p = &plan.placements()[0];
         (plan.clips()[0].samples(), p.count, p.fade_out)
     };
@@ -172,10 +179,13 @@ fn fades_by_the_instrument_up_to_the_longest_clip() {
     }
     let flute = Instrument::Flute(Flute::default());
     let melody = Track::new(flute, Style::Melody, vec![note(69, 0, 59_950)]);
-    let plan = session().plan(&melody).unwrap();
+    let plan = at_once().plan(&melody).unwrap();
     let p = plan.placements().last().unwrap();
     assert_eq!((p.count, p.fade_out), (plan.clips()[p.clip].samples(), 0));
 }
+
+/// The latest start of a note.
+const LATEST: i64 = i64::MAX - crate::plan::rules::LEAD.0;
 
 #[test]
 fn plans_starts_far_out_in_order() {
@@ -184,45 +194,48 @@ fn plans_starts_far_out_in_order() {
     let track = Track::new(
         guitar(),
         Style::Strums,
-        vec![note(60, 1000, 100), far(i64::MAX)],
+        vec![note(60, 1000, 100), far(LATEST)],
     )
     .note_end(NoteEnd::Fade);
-    let ats: Vec<_> = session()
+    let ats: Vec<_> = at_once()
         .plan(&track)
         .unwrap()
         .placements()
         .iter()
         .map(|p| p.at)
         .collect();
-    assert_eq!(ats, [48_000, sample(i64::MAX, 48_000)]);
-    let fast = Session::new(192_000).unwrap();
+    assert_eq!(ats, [48_000, sample(LATEST, 48_000)]);
+    let fast = Session::new(192_000).unwrap().__heard_at_once();
     let track = Track::new(piano(), Style::Single, vec![far(48_038_396_025_000)]);
     assert_eq!(fast.plan(&track).unwrap().placements()[0].count, 192_000);
-    let faded = Track::new(piano(), Style::Single, vec![]).fade_out_at(Micros(i64::MAX));
+    let faded = Track::new(piano(), Style::Single, vec![]).fade_out_at(Micros(LATEST));
     let fade = fast.plan(&faded).unwrap().fade_out().unwrap();
-    assert_eq!(fade.from, sample(i64::MAX, 192_000));
+    assert_eq!(fade.from, sample(LATEST, 192_000));
     let melody = |instrument, starts: &[i64]| {
         let events = starts.iter().map(|&start| far(start)).collect();
         Track::new(instrument, Style::Melody, events).note_end(NoteEnd::Fade)
     };
-    let starts = [i64::MAX - 1_300_000, i64::MAX - 50_000];
+    let starts = [LATEST - 1_300_000, LATEST - 50_000];
     let keyed = |key, start| Event::Note(TrackNote::new(Pitch::Key(key), Micros(start), ms(1000)));
     let events = vec![keyed(60, starts[0]), keyed(62, starts[1])];
-    let piano_melody = session()
+    let piano_melody = at_once()
         .plan(&Track::new(piano(), Style::Melody, events).note_end(NoteEnd::Fade))
         .unwrap();
     let counts: Vec<_> = piano_melody.placements().iter().map(|p| p.count).collect();
-    let held = |from: i64| (sample(i64::MAX, 48_000) - sample(from, 48_000)) as usize;
+    let held = |from: i64| (sample(LATEST, 48_000) - sample(from, 48_000)) as usize;
     assert_eq!(counts, starts.map(held));
     assert_eq!(
-        session()
-            .plan(&melody(piano(), &[i64::MAX, i64::MAX]))
-            .err(),
+        at_once().plan(&melody(piano(), &[LATEST, LATEST])).err(),
         Some(Error::InvalidEvent { at: 1 })
     );
+    // Later there is no time left to start sooner in.
+    let start = Micros(LATEST + 1);
+    let late = Track::new(piano(), Style::Single, vec![far(start.0)]);
+    let refused = Some(Error::InvalidStart { start, at: 0 });
+    assert_eq!(at_once().plan(&late).err(), refused);
     let flute = || Instrument::Flute(Flute::default());
     let shifted = |rate: u32, start: i64| {
-        let session = Session::new(rate).unwrap();
+        let session = Session::new(rate).unwrap().__heard_at_once();
         let near = session.plan(&melody(flute(), &[0])).unwrap();
         let far = session.plan(&melody(flute(), &[start])).unwrap();
         let moved: Vec<_> = near
@@ -243,7 +256,7 @@ fn plans_starts_far_out_in_order() {
     let start = 1_766_000_000_000_000;
     let harmony = |start| {
         let track = melody(piano(), &[start, start + 1_000_000]);
-        let plan = session().plan(&Track {
+        let plan = at_once().plan(&Track {
             style: Style::Harmony(Lead::Highest),
             ..track
         });
@@ -255,7 +268,7 @@ fn plans_starts_far_out_in_order() {
         .map(|(at, n)| (at + sample(start, 48_000), n))
         .collect();
     assert_eq!((harmony(start), moved.len()), (moved, 2));
-    let end = session().plan(&melody(flute(), &[i64::MAX])).unwrap();
+    let end = at_once().plan(&melody(flute(), &[LATEST])).unwrap();
     assert!(end.placements().iter().all(|p| p.count == 0));
 }
 
@@ -272,7 +285,7 @@ fn gives_the_placements_of_a_stretch() {
         ],
     )
     .note_end(NoteEnd::Fade);
-    let plan = session().plan(&track).unwrap();
+    let plan = at_once().plan(&track).unwrap();
     let ats = |a: u64, b: u64| {
         plan.placements_in(a..b)
             .iter()

@@ -11,7 +11,12 @@ use chiff::{
 
 mod common;
 
+/// Plans each note where it is written, however late its pipes speak.
 fn session(rate: u32, a4: f64) -> Session {
+    on_time(rate, a4).__heard_at_once()
+}
+
+fn on_time(rate: u32, a4: f64) -> Session {
     Session::new(rate)
         .unwrap()
         .a4(a4)
@@ -164,7 +169,7 @@ fn plans_a_melody_as_its_run() {
     ];
     for touch in [OrganTouch::Legato, OrganTouch::Detached] {
         for &(rate, a4, registration, notes) in &cases {
-            let session = session(rate, a4);
+            let session = on_time(rate, a4);
             let instrument = organ(registration, touch);
             let (mut events, mut naturals, mut steps, mut at) =
                 (Vec::new(), Vec::new(), Vec::new(), 0);

@@ -6,7 +6,7 @@ use crate::error::Error;
 use crate::instrument::{
     Instrument, cello, clarinet, flute, guitar, harp, harpsichord, organ, plain_tone, voice,
 };
-use crate::renderer::MAX_NOTE;
+use crate::renderer::MAX_RENDER;
 use crate::sound::{Chord, Note, Onset, Sound};
 use crate::time::Micros;
 
@@ -37,7 +37,12 @@ impl Renderer {
     /// [`Renderer::render`] refuses.
     pub fn attack_points(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
         self.check(&Sound::Chord(chord.clone()))?;
-        let starts = self.check_chord(chord, MAX_NOTE)?;
+        self.attack_points_of(chord)
+    }
+
+    /// [`Renderer::attack_points`] of `chord`, checked, or a clip's.
+    pub(crate) fn attack_points_of(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
+        let starts = self.check_chord(chord, MAX_RENDER)?;
         chord
             .hz
             .iter()
@@ -55,7 +60,7 @@ impl Renderer {
     }
 
     /// [`Renderer::attack_point`] of `note`, checked, alone or `in_chord`.
-    fn attack_point_of(&self, note: &Note, in_chord: bool) -> Result<Micros, Error> {
+    pub(crate) fn attack_point_of(&self, note: &Note, in_chord: bool) -> Result<Micros, Error> {
         let (hz, emphasis) = (note.hz, note.emphasis);
         let share = match note.onset {
             Onset::Natural => 1.0,

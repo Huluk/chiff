@@ -38,7 +38,8 @@ button.onclick = async () => {
 - `session` sets A4 and the tuning, `rubato` one timing for all tracks, taken
   from the track `from`, and `audio` adds finished sounds
   ([types](src/player.d.ts)).
-- `play()`, `pause()`, `seek(seconds)`; `position`, `duration`, `playing`;
+- `play()`, `pause()`, `seek(seconds)`; `position`, `duration`, `playing`; `leadIn`, the
+  `position` at which [0:00 falls](../doc/timeline.md#where-000-is);
   the events `ended` and `error`; `close()`.
 - A piece chiff refuses rejects `load` with a `ChiffError`: its `code` is the
   C interface's in lower case (`"invalid_key"`), its `track` and `event`
@@ -59,7 +60,7 @@ The [Dart package](../dart/README.md#on-the-web) runs on the same module.
 import { init, render } from "chiff";
 
 await init();
-const { samples, held } = render(
+const { samples, held, leadIn } = render(
   { note: { instrument: { flute: {} }, hz: 440, length: 500000 } },
   48000,
 );
@@ -71,7 +72,8 @@ const { samples, held } = render(
 `readMidi`
 ([MIDI files](../doc/dev/json.md#midi-files)) are the Rust API's;
 `Timeline.stereo()` puts one in [stereo](../doc/timeline.md#stereo),
-`Timeline.room("church", 0.5)` in a [room](../doc/timeline.md#a-room);
+`Timeline.room("church", 0.5)` in a [room](../doc/timeline.md#a-room),
+`Timeline.leadIn` is the sample [0:00 falls on](../doc/timeline.md#where-000-is);
 `wasm/chiff.d.ts` describes them once built. They block until done, so call them in a worker where it matters. Each
 object holds memory of the module until `free()`, `using` or the garbage
 collector frees it.

@@ -300,6 +300,7 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                         "accent"?: accent | null = null,
                         "direction"?: direction = "rising",
                         "spread"?: spread = "natural",
+                        "on_beat"?: "highest" | "first" | "last" = "highest",
                         "emphasis"?: [number, ...] = []}}
            | {"hit": {"start": micros, "strength"?: strength = "plain",
                       "gain_db"?: number = 0}}

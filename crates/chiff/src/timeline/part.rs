@@ -87,6 +87,13 @@ impl Part {
         self.source.samples()
     }
 
+    /// How many samples before its 0 it starts, so that its first notes are heard
+    /// on time: 0:00 of its track falls on this sample of it. 0 for finished
+    /// audio.
+    pub fn lead_in(&self) -> u64 {
+        self.source.lead_in()
+    }
+
     /// How many samples, from its own start, until its last note is let go:
     /// past it only its release sounds. A hit is not held: where the last one
     /// ends. All of finished audio, which has no notes.

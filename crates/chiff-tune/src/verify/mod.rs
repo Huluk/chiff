@@ -373,13 +373,15 @@ fn check_line(
             None => Step::note(hz(key), LINE_NOTE),
         })
         .collect();
-    let x = render(
-        renderer,
-        &Sound::Run(Run::new(line.instrument.clone(), steps)),
-    )?;
-    let (loudness, peak_db, edges) = levels(&x, RATE);
+    let run = Run::new(line.instrument.clone(), steps);
+    let played = renderer
+        .render(&Sound::Run(run))
+        .map_err(|e| Error::new(e.to_string()))?;
+    let x = &played.samples;
+    let (loudness, peak_db, edges) = levels(x, RATE);
     let mut problems = level_problems(&loudness, peak_db, &edges, limits);
-    let samples = |us: i64| (us * i64::from(RATE) / 1_000_000) as usize;
+    // The first note begins before the run's 0.
+    let samples = |us: i64| played.lead_in + (us * i64::from(RATE) / 1_000_000) as usize;
     let (mut gross, mut cents) = (0.0f64, 0.0f64);
     for (i, &(key, _)) in line.notes.iter().enumerate() {
         let start = i as i64 * LINE_NOTE.0;

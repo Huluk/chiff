@@ -219,7 +219,8 @@ pub(crate) fn natural_offsets(
 }
 
 /// Appends the run of `steps`, checked, to `out` at `rate`; returns how
-/// many samples it appended.
+/// many samples before its 0 it starts: as each of its plucks slips off
+/// equally late, all of it is as much sooner.
 pub(crate) fn render_run(
     guitar: &Guitar,
     steps: &[Step],
@@ -232,7 +233,10 @@ pub(crate) fn render_run(
     let (mut sound, last) = run::sound(guitar, steps, seed, RELEASE, rate);
     finish_tone(&mut sound, rate, RELEASE_FADE, PEAK, out);
     with_dying_loudness(&mut out[start..], last, rate, &mut scratch.values);
-    out.len() - start
+    if steps.iter().all(|step| matches!(step, Step::Rest(_))) {
+        return 0;
+    }
+    samples_for(attack_point(guitar, false, 0.0), rate) as usize
 }
 
 /// When a string of `guitar` plucked at `emphasis`, alone or `strummed`, is

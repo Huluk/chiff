@@ -61,7 +61,8 @@ fn plans_as_expected() {
         let name = format!("{} {}", head[0], head[1]);
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
-            .a4(double(head[3]));
+            .a4(double(head[3]))
+            .__heard_at_once();
         let mut body = Vec::new();
         while let Some(line) = lines
             .next_if(|line| !["strum", "note", "chord", "melody", "harmony"].contains(&line[0]))
@@ -209,7 +210,8 @@ fn plans_melodies_as_expected() {
         let track = Track::new(instrument, Style::Melody, events).note_end(NoteEnd::Fade);
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
-            .a4(double(head[3]));
+            .a4(double(head[3]))
+            .__heard_at_once();
         let plan = session.plan(&track).unwrap();
         let places: Vec<_> = body.iter().filter(|l| l[0] == "place").collect();
         assert_layers(&name, &plan, &body, "mlayer");
@@ -433,7 +435,8 @@ fn plans_harmony_as_expected() {
         }
         let session = Session::new(int(head[2]) as u32)
             .unwrap()
-            .a4(double(head[3]));
+            .a4(double(head[3]))
+            .__heard_at_once();
         let track = harmony_track(&head, &body);
         let plan = session.plan(&track).unwrap();
         let ends = body.iter().find(|l| l[0] == "ends").unwrap();

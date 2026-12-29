@@ -19,7 +19,7 @@ fn chords_harmony_notes_within_the_spread_as_timed() {
 #[test]
 fn plays_chords_as_their_instrument_does() {
     let accented = chord(&[60, 64, 67, 72], 0, 1000).accent(Accent::new(0, 6.0));
-    let plan = session()
+    let plan = at_once()
         .plan(
             &Track::new(piano(), Style::Single, vec![Event::Chord(accented.clone())])
                 .note_end(NoteEnd::Fade),
@@ -40,7 +40,7 @@ fn plays_chords_as_their_instrument_does() {
         )
     );
     let clarinet = || Instrument::Clarinet(Clarinet::default());
-    let plan = session()
+    let plan = at_once()
         .plan(&Track::new(
             clarinet(),
             Style::Single,
@@ -51,7 +51,7 @@ fn plays_chords_as_their_instrument_does() {
     let gains: Vec<_> = plan.placements().iter().map(|p| p.gain).collect();
     assert_eq!(gains, [from_db(6.0), 1.0, 1.0, 1.0]);
     let spread = chord(&[60, 64], 100, 1000).spread(Spread::Offsets(vec![ms(300), ms(0)]));
-    let plan = session()
+    let plan = at_once()
         .plan(&Track::new(
             clarinet(),
             Style::Single,
@@ -67,18 +67,18 @@ fn plays_chords_as_their_instrument_does() {
         placed,
         [
             (
-                format!("k1-clarinet-r6-48000-n-{}-s0", bits(64)),
+                format!("k1-clarinet-r7-48000-n-{}-s0", bits(64)),
                 4_800,
                 50_880
             ),
             (
-                format!("k1-clarinet-r6-48000-n-{}-s0", bits(60)),
+                format!("k1-clarinet-r7-48000-n-{}-s0", bits(60)),
                 19_200,
                 36_480
             ),
         ]
     );
-    let plan = session()
+    let plan = at_once()
         .plan(
             &Track::new(
                 guitar(),
@@ -107,13 +107,13 @@ fn plays_chords_as_their_instrument_does() {
             let chord = chord(&[], 0, 100).spread(spread);
             Track::new(instrument.clone(), Style::Single, vec![Event::Chord(chord)])
         };
-        let plan = session().plan(&empty(Spread::Natural)).unwrap();
+        let plan = at_once().plan(&empty(Spread::Natural)).unwrap();
         assert_eq!(
             (plan.clips().len(), plan.placements().len(), plan.samples()),
             (0, 0, 0)
         );
         assert_eq!(
-            session().plan(&empty(Spread::Offsets(vec![]))),
+            at_once().plan(&empty(Spread::Offsets(vec![]))),
             Err(Error::InvalidSpread { at: Some(0) })
         );
     }

@@ -136,7 +136,7 @@ refused ([`InvalidApproach`](../../errors.md#errors-of-a-sound)).
 
 A run is sung as legato lines, as in Tontreffer: a note of another pitch, joined
 by `Join::Auto` or `Join::Slur`, is glided to along a raised cosine over 80 ms,
-from 20 ms before its start to 60 ms after, each note at its own level. Each
+from 40 ms before its start to 40 ms after, each note at its own level. Each
 step may carry its own phone (`Step::sung`, `StepNote::phone`), which glides
 with the pitch; a step without one sings the voice's. A line fades out over
 80 ms: after its last note before a rest and at the run's end, up to the next

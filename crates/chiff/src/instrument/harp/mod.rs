@@ -345,7 +345,7 @@ mod tests {
     /// without a click, and fall as a stopped string does.
     #[test]
     fn lets_its_strings_go() {
-        let session = Session::new(48_000).unwrap();
+        let session = Session::new(48_000).unwrap().__heard_at_once();
         let mixed = |track: &Track| {
             let plan = session.plan(track).unwrap();
             let mut renderer = session.renderer();
@@ -415,7 +415,7 @@ mod tests {
     /// before it, but for the fall that its finger brings.
     #[test]
     fn plucks_a_ringing_string_again() {
-        let session = Session::new(48_000).unwrap();
+        let session = Session::new(48_000).unwrap().__heard_at_once();
         for kind in [HarpKind::Concert, HarpKind::Folk] {
             for ms in [100, 300] {
                 let note = |i: i64| {

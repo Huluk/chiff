@@ -1,8 +1,8 @@
 //! The sounds of a request: notes, runs, chords and hits.
 
 use chiff::{
-    Accent, Chord, Direction, Hit, Join, Micros, Note, Onset, Phone, Run, Sound, Spread, Step,
-    Strength,
+    Accent, Chord, Direction, Hit, Join, Micros, Note, OnBeat, Onset, Phone, Run, Sound, Spread,
+    Step, Strength,
 };
 use serde::Deserialize;
 
@@ -243,6 +243,25 @@ impl From<StrengthJson> for Strength {
         match strength {
             StrengthJson::Plain => Strength::Plain,
             StrengthJson::Accented => Strength::Accented,
+        }
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum OnBeatJson {
+    #[default]
+    Highest,
+    First,
+    Last,
+}
+
+impl From<OnBeatJson> for OnBeat {
+    fn from(on_beat: OnBeatJson) -> OnBeat {
+        match on_beat {
+            OnBeatJson::Highest => OnBeat::Highest,
+            OnBeatJson::First => OnBeat::First,
+            OnBeatJson::Last => OnBeat::Last,
         }
     }
 }

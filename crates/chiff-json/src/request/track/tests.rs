@@ -4,8 +4,8 @@ use chiff::arrange::{
     fingerstyle, left_hand, ornaments, right_hand, track_chords,
 };
 use chiff::{
-    Data, Direction, Flute, Guitar, Harp, Instrument, Join, Onset, Ornament, Part, Phone, Piano,
-    PlainTone, Session, Singer, Spread, Tuning, TuningTable, Voice, Vowel, play_ornaments,
+    Data, Direction, Flute, Guitar, Harp, Instrument, Join, OnBeat, Onset, Ornament, Part, Phone,
+    Piano, PlainTone, Session, Singer, Spread, Tuning, TuningTable, Voice, Vowel, play_ornaments,
 };
 
 fn read(json: &str) -> Track {
@@ -529,7 +529,8 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
             r#"{"instrument": {"guitar": {"kind": "classical"}}, "style": "single", "events": [
                     {"chord": {"pitches": [{"key": 52}, {"key": 59}], "start": 0, "length": 9,
                     "gain_db": -3, "weight": 1, "accent": {"index": 1, "boost_db": 2.5},
-                    "direction": "falling", "spread": {"offsets": [0, 4000]}, "emphasis": [0.5, -1]}}]}"#,
+                    "direction": "falling", "spread": {"offsets": [0, 4000]},
+                    "on_beat": "last", "emphasis": [0.5, -1]}}]}"#,
             Track::new(
                 Instrument::Guitar(Guitar::default().kind(chiff::GuitarKind::Classical)),
                 Style::Single,
@@ -540,6 +541,7 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
                         .accent(Accent::new(1, 2.5))
                         .direction(Direction::Falling)
                         .spread(Spread::Offsets(vec![Micros(0), Micros(4_000)]))
+                        .on_beat(OnBeat::Last)
                         .emphasis(vec![0.5, -1.0]),
                 )],
             ),

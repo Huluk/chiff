@@ -46,6 +46,7 @@ Rendered renderSound(String request, int sampleRate, {required bool organ}) =>
         return Rendered(
           Float32List.fromList(samples.samples.asTypedList(samples.len)),
           samples.held,
+          samples.lead_in,
         );
       } finally {
         chiff_free(out);
@@ -270,6 +271,8 @@ double estimateOf(TimelineHandle timeline) => chiff_timeline_estimate(timeline);
 int samplesOf(TimelineHandle timeline) => chiff_timeline_samples(timeline);
 
 int heldOf(TimelineHandle timeline) => chiff_timeline_held(timeline);
+
+int leadInOf(TimelineHandle timeline) => chiff_timeline_lead_in(timeline);
 
 int sampleAtIn(TimelineHandle timeline, int at) =>
     chiff_timeline_sample_at(timeline, at);

@@ -232,7 +232,7 @@ final class ChiffTimeline {
   /// end, is there to be read, with false where it won't be: no [render]
   /// runs, or it stops before.
   Future<bool> ready(Duration ahead, {int from = 0}) async {
-    final to = math.min(from + sampleAt(ahead), samples);
+    final to = math.min(from + sampleAt(ahead) - leadIn, samples);
     while (!_disposed) {
       if (readyTo(from: from) >= to) return true;
       final rendering = _rendering;
@@ -253,16 +253,22 @@ final class ChiffTimeline {
   /// how loud it is.
   Future<Loudness?> measure() => _use(measureOf);
 
-  /// Samples from 0 to the end of what ends last.
+  /// Samples from the first to the end of what ends last.
   int get samples => samplesOf(_live);
 
-  /// Samples from 0 to where the last note is let go, or audio ends if that
-  /// is later: a repeat of the piece starts there, as past it only releases
-  /// sound, up to [samples].
+  /// Samples from the first to where the last note is let go, or audio ends if
+  /// that is later: 0:00 of a repeat of the piece falls there, as past it only
+  /// releases sound, up to [samples].
   int get held => heldOf(_live);
 
-  /// The sample that something added at [at] starts on, to
-  /// [ChiffMixer.seek] to; 0 for a time before 0.
+  /// The sample that 0:00 falls on: a [mixer] starts this much sooner, so that
+  /// the first notes are heard on time. Start whatever plays along, a click or
+  /// a picture, this many samples after the mixer. It can grow as tracks are
+  /// added.
+  int get leadIn => leadInOf(_live);
+
+  /// The sample that the time [at] falls on, to [ChiffMixer.seek] to,
+  /// [leadIn] counted; 0 for a time before the first sample.
   int sampleAt(Duration at) => sampleAtIn(_live, at.inMicroseconds);
 
   /// A mixer at the start, of what the timeline holds now.

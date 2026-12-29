@@ -37,7 +37,7 @@ The timeline is also in [C](c-interface.md#the-timeline), [Dart](../dart/README.
 
 | Option | Sets | Default |
 |---|---|---|
-| `at` | when the part starts, in µs | 0 |
+| `at` | where the part's 0 is, in µs | 0 |
 | `gain_db` | its gain, at most 48 dB | 0 |
 | `pan` | its place in [stereo](#stereo), −1 to 1 | 0 |
 
@@ -45,14 +45,32 @@ The timeline is also in [C](c-interface.md#the-timeline), [Dart](../dart/README.
   NaN or an infinity in it is refused.
 - **Another tempo** means another track: work out the new times and build the timeline
   again. `at` moves a part, it does not stretch it.
-- **To repeat a piece**, or to follow it with another, start the next part at
-  `Timeline::held`, where the last note is let go. `Timeline::samples` is later, as it
-  includes the last release. `held` is in samples and `at` in µs: round up to a whole µs
-  and the part starts on that very sample.
+- **To repeat a piece**, or to follow it with another, start the next part
+  where the last note is let go: at `Timeline::held` minus `Timeline::lead_in`, as `at`
+  counts from 0:00. `Timeline::samples` is later, as it
+  includes the last release. These are in samples and `at` in µs: round up to a whole µs
+  and the part's 0 falls on that very sample.
 - **To mute a track or change its gain**, build another timeline with
   `Timeline::sharing(&old)`. It takes over the sounds already rendered. `seek` its mixer
   to the same sample and crossfade the two.
 - A clone of a part shares its samples.
+
+### Where 0:00 is
+
+Notes begin a little before they are heard, so a piece starts before its 0:00. How much
+before is its lead-in: `Timeline::lead_in`, in samples, the longest of its parts.
+
+```rust
+let click_from = timeline.lead_in();                    // 0:00, on the mixer's samples
+let bar_2 = timeline.sample_at(Micros(2_000_000));      // counts the lead-in
+```
+
+- Everything within the timeline is in time already. You need the lead-in for what plays
+  outside it: a click, a picture, a score that lights up its notes.
+- To show the time of a playing piece, take the mixer's `position` minus `lead_in`.
+- It is mostly under 150 ms, and 0 where nothing begins before 0:00. Read it once
+  all parts are added, as each may make it longer.
+- A part put later has room for its lead-in there, and the piece needs none for it.
 
 ## Rendering while it plays
 
@@ -70,7 +88,8 @@ The timeline is also in [C](c-interface.md#the-timeline), [Dart](../dart/README.
   piece's. The piece is over where `position` is `samples`.
 - `fill` and `seek` do not allocate, lock or fail, so you may call them in an audio
   callback. Clone and drop mixers elsewhere.
-- `seek` counts in samples. `Timeline::sample_at` turns a time into one.
+- `seek` counts in samples. `Timeline::sample_at` turns a time into one, the
+  [lead-in](#where-000-is) counted.
 - The samples are the same, bit for bit, whatever the block size and the start.
 - A mixer plays the parts its timeline had when it was made, and hears sounds rendered
   later. Several mixers may run at once.

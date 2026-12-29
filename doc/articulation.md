@@ -88,6 +88,16 @@ A rest, a repeated pitch or `Onset(Natural)` starts a new line. The guitar too: 
 A slur needs a note of another pitch right before it. Onto the same pitch, after a rest or
 on the first note it is [`Unsupported { .., Slur }`](errors.md#unsupported).
 
+### When its notes are heard
+
+Each note of a run is [heard](concepts.md#when-a-note-is-heard) at its written time:
+
+- It begins as much sooner as it takes to be heard. The note or the rest before it is
+  shorter by that.
+- A slurred note changes pitch at its written time.
+- The first note begins before the time of the run starts, by `Samples::lead_in` samples.
+- A note too short to be heard in its time may come a little late.
+
 ### Tonguing under `Auto`
 
 Where `Auto` starts a note anew on a flute or a clarinet, it tongues it: the shorter the
@@ -117,6 +127,8 @@ first note. The pitches may be given in any order: they sound by pitch.
   back as `Offsets`.
 - Every note must start before the chord's length is over, else it is
   [`InvalidSpread`](errors.md#errors-of-a-sound). Leave room for the roll.
+- In a track, [`TrackChord::on_beat`](tracks.md#rolled-chords) says which note of a roll is on
+  the beat.
 - Equal pitches sound in the order of `hz` in a rising chord, in reverse in a falling one.
 
 ### Accents

@@ -34,6 +34,9 @@ pub struct Session {
     a4_hz: f64,
     tuning: Tuning,
     data: Data,
+    /// Whether notes are planned as though heard as they begin.
+    #[cfg(any(test, feature = "testing"))]
+    at_once: bool,
 }
 
 impl Session {
@@ -46,6 +49,8 @@ impl Session {
             a4_hz: 440.0,
             tuning: Tuning::Table(TuningTable::equal()),
             data: Data::default(),
+            #[cfg(any(test, feature = "testing"))]
+            at_once: false,
         })
     }
 
@@ -62,6 +67,27 @@ impl Session {
     /// The measured data its renderers get ([`Session::renderer`]).
     pub fn with_data(self, data: Data) -> Session {
         Session { data, ..self }
+    }
+
+    /// Plans notes, but a voice's and a cello's melodies, as though they were
+    /// heard as they begin, for tests of the rules that join them.
+    #[cfg(any(test, feature = "testing"))]
+    #[doc(hidden)]
+    pub fn __heard_at_once(self) -> Session {
+        Session {
+            at_once: true,
+            ..self
+        }
+    }
+
+    #[cfg(any(test, feature = "testing"))]
+    pub(crate) fn heard_at_once(&self) -> bool {
+        self.at_once
+    }
+
+    #[cfg(not(any(test, feature = "testing")))]
+    pub(crate) fn heard_at_once(&self) -> bool {
+        false
     }
 
     /// 8 000 to 192 000 Hz.

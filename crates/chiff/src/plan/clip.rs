@@ -12,7 +12,7 @@ use crate::instrument::{cello, flute, guitar, harp, harpsichord, piano, voice};
 use crate::renderer::{Renderer, Samples};
 use crate::sound::{Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, Strength};
 use crate::synth::render_rate;
-use crate::time::{Micros, samples_for};
+use crate::time::{Micros, sample_from, samples_for};
 
 /// A clip is a rendered sound (not clipping, the distortion): one level-1
 /// sound a plan needs, rendered whole at its level-1 loudness, as long as
@@ -458,8 +458,10 @@ fn line_samples(run: &Run, sample_rate: u32) -> usize {
             cello::passage::extent(cello, run, passage, sample_rate).1
         }
         (Instrument::Voice(voice), _) => {
-            let length = samples_for(run_length(run), sample_rate).max(0) as usize;
-            length + voice::tail(voice, sample_rate)
+            let ahead = voice::attack_point(voice, run.seed as i64);
+            let lead_in = -sample_from(Micros(-ahead.0), sample_rate);
+            let length = lead_in + samples_for(run_length(run), sample_rate);
+            length.max(0) as usize + voice::tail(voice, sample_rate)
         }
         _ => unreachable!("only a voice's lines and a cello's passages are clips"),
     }
@@ -504,16 +506,22 @@ impl Renderer {
                 sample_rate: clip.sample_rate,
                 samples: self.render_keys_let_go(chord, held)?,
                 held: 0,
+                lead_in: 0,
             }),
             (sound, _) => {
                 let mut samples = Vec::new();
                 self.render_clip_into(sound, &mut samples)?;
+                let lead_in = match sound {
+                    Sound::Run(_) => self.scratch().lead_in,
+                    _ => 0,
+                };
                 Ok(Samples {
                     sample_rate: clip.sample_rate,
                     held: match sound {
                         Sound::Release(_) => 0,
                         _ => samples.len(),
                     },
+                    lead_in,
                     samples,
                 })
             }

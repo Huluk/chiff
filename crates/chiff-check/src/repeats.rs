@@ -128,7 +128,7 @@ fn hz(key: u8) -> f64 {
     440.0 * ((f64::from(key) - 69.0) / 12.0).exp2()
 }
 
-/// Plays `key` at each `(start, length)` in ms, one after another.
+/// Plays `key` at each `(start, length)` in ms, one after another, from 0 on.
 fn play(
     sounds: &mut Timeline,
     instrument: &Instrument,
@@ -149,7 +149,8 @@ fn play(
             let mut renderer = Renderer::new(RATE).unwrap().with_data(chiff_organ::data());
             let played = renderer.render(&Sound::Run(run.seed(seed))).unwrap();
             let before = notes[0].0 as usize * MS;
-            let samples = played.samples.iter().map(|&x| f64::from(x));
+            let samples = played.samples[played.lead_in..].iter();
+            let samples = samples.map(|&x| f64::from(x));
             return std::iter::repeat_n(0.0, before).chain(samples).collect();
         }
         Way::Hits => (Style::Hits, NoteEnd::default()),
@@ -174,6 +175,7 @@ fn play(
     while timeline.render_next(0).unwrap() {}
     let mut samples = vec![0.0; timeline.samples() as usize];
     timeline.mixer().fill(&mut samples);
+    let samples = samples.split_off(timeline.lead_in() as usize);
     *sounds = timeline;
     samples.into_iter().map(f64::from).collect()
 }
@@ -191,7 +193,7 @@ struct Struck {
     held: Vec<f64>,
     /// The second note alone.
     alone: Vec<f64>,
-    /// The sample of the second stroke.
+    /// The sample of the second stroke: where that note is heard.
     again: usize,
     key: u8,
 }
@@ -287,9 +289,9 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         // repeats were mended up to 57 and 69.
         (Is::Piano, _) => rings(RINGS),
         (Is::Guitar, _) => rings(18.0),
-        // The tongue stops the breath: 10, in a run 23.
-        (Is::Flute | Is::Clarinet, Way::Track(..)) => stops(13.0),
-        (Is::Flute | Is::Clarinet, _) => stops(26.0),
+        // The tongue stops the breath: 20.5, in a run 33.5.
+        (Is::Flute | Is::Clarinet, Way::Track(..)) => stops(23.0),
+        (Is::Flute | Is::Clarinet, _) => stops(36.0),
         // The bow turns on the string: 25.
         (Is::Cello, _) => rings(29.0),
         // Half the first note is left out: 269 of 500.

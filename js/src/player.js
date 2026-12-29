@@ -22,6 +22,7 @@ export class ChiffPlayer extends EventTarget {
   #loading = null;
   #epoch = 0;
   #samples = 0;
+  #leadIn = 0;
   #position = 0;
   #playing = false;
 
@@ -50,10 +51,15 @@ export class ChiffPlayer extends EventTarget {
     return this.#samples / this.#rate;
   }
 
+  get leadIn() {
+    return this.#leadIn / this.#rate;
+  }
+
   load(piece) {
     this.#overtake();
     this.#playing = false;
     this.#samples = 0;
+    this.#leadIn = 0;
     this.#go(0);
     this.#worker ??= this.#start();
     return new Promise((resolve, reject) => {
@@ -138,12 +144,13 @@ export class ChiffPlayer extends EventTarget {
     this.#worker?.terminate();
     this.#worker = null;
     this.#samples = 0;
+    this.#leadIn = 0;
     this.#playing = false;
     this.#go(0);
   }
 
   /** From the worker: a piece planned, or a failure. */
-  #answered({ loaded, failed, epoch }) {
+  #answered({ loaded, leadIn, failed, epoch }) {
     if (failed) {
       // One of a piece no longer wanted matters only if the module broke.
       if (BROKEN.includes(failed.code) || epoch === this.#epoch || !this.#loading) {
@@ -151,6 +158,7 @@ export class ChiffPlayer extends EventTarget {
       }
     } else if (epoch === this.#epoch) {
       this.#samples = loaded;
+      this.#leadIn = leadIn;
       this.#loading?.resolve();
       this.#loading = null;
     }
@@ -166,6 +174,7 @@ export class ChiffPlayer extends EventTarget {
       this.#loading = null;
     } else {
       this.#samples = 0;
+    this.#leadIn = 0;
       this.#playing = false;
       this.#go(0);
       const event = new Event("error");

@@ -32,7 +32,7 @@ use crate::error::Error;
 use crate::plan::ClipId;
 use crate::renderer::Renderer;
 use crate::synth::let_go::Levels;
-use crate::time::{Micros, sample_at};
+use crate::time::{Micros, sample_from};
 use placed::Placed;
 use progress::readable;
 use room::Ringing;
@@ -92,8 +92,9 @@ const _: () = {
 /// let mut timeline = Timeline::new(48_000)?;
 /// timeline.add(harp)?;
 /// timeline.add(click.at(half).gain_db(-3.0))?;
-/// assert_eq!(timeline.samples(), 63_216);
-/// assert_eq!(timeline.held(), 48_000);
+/// // The first notes begin a little before 0:00, to be heard on time.
+/// let lead_in = timeline.lead_in();
+/// assert_eq!(timeline.held(), lead_in + 48_000);
 /// while timeline.render_next(0)? {}
 ///
 /// let mut mixer = timeline.mixer();
@@ -106,7 +107,7 @@ const _: () = {
 ///     }
 ///     out.extend_from_slice(&block[..count]);
 /// }
-/// assert_eq!(out.len(), 63_216);
+/// assert_eq!(out.len() as u64, timeline.samples());
 /// # Ok::<(), chiff::Error>(())
 /// ```
 #[derive(Debug, Clone)]
@@ -116,6 +117,7 @@ pub struct Timeline {
     stereo: Option<Stereo>,
     room: Option<Ringing>,
     parts: Vec<Placed>,
+    lead_in: u64,
     /// The sounds to render, those of its parts and of a timeline it was
     /// made from ([`Timeline::sharing`]).
     sounds: HashMap<ClipId, Vec<Shared>>,
@@ -142,6 +144,7 @@ impl Timeline {
             stereo: None,
             room: None,
             parts: Vec::new(),
+            lead_in: 0,
             sounds: HashMap::new(),
             levels: Arc::default(),
         })
@@ -270,13 +273,22 @@ impl Timeline {
         self.sample_rate
     }
 
-    /// The sample a part at `time` starts on, to [`Mixer::seek`] to; 0 for a
-    /// time before 0.
+    /// The sample `time` falls on, to [`Mixer::seek`] to, its
+    /// [`Timeline::lead_in`] counted in; 0 for a time before the first.
     pub fn sample_at(&self, time: Micros) -> u64 {
-        sample_at(time, self.sample_rate)
+        (self.lead_in as i64)
+            .saturating_add(sample_from(time, self.sample_rate))
+            .max(0) as u64
     }
 
-    /// Samples from 0 to the end of the part that ends last, and in a room
+    /// The sample 0:00 falls on: how long before it the first part starts, so
+    /// that its notes are heard on time. It may grow as parts are added; a
+    /// timeline [`Timeline::sharing`] with another has at least that one's.
+    pub fn lead_in(&self) -> u64 {
+        self.lead_in
+    }
+
+    /// Samples from the first to the end of the part that ends last, and in a room
     /// ([`Timeline::room`]) to where it has rung out.
     pub fn samples(&self) -> u64 {
         match self.parts.iter().map(Placed::end).max().unwrap_or(0) {
@@ -290,9 +302,10 @@ impl Timeline {
         }
     }
 
-    /// Samples from 0 to where the last note is let go, or to where finished
-    /// audio ends if that is later: what follows in time, a repeat of the
-    /// piece, say, starts here. Past it only releases sound, up to
+    /// Samples from the first to where the last note is let go, or to where
+    /// finished audio ends if that is later: what follows in time, a repeat of
+    /// the piece, say, has its 0:00 here, at this less [`Timeline::lead_in`]
+    /// counted from this one's. Past it only releases sound, up to
     /// [`Timeline::samples`].
     pub fn held(&self) -> u64 {
         self.parts.iter().map(Placed::held).max().unwrap_or(0)

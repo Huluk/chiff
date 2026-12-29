@@ -10,7 +10,7 @@ use crate::sound::Step;
 use crate::synth::run::{self, Articulation};
 use crate::time::Micros;
 
-use super::{RELEASE, attack_at, render_note};
+use super::{RELEASE, attack_at, attack_point, render_note};
 
 /// How a clarinettist parts and joins the notes of a run. A tongued note
 /// following another closely speaks in 0.4 of the clarinet's own attack,
@@ -58,7 +58,8 @@ pub(crate) fn articulation(sound: ClarinetSound) -> &'static Articulation {
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, by the
 /// kinds of clarinet `sound` says, its random parts drawn from `seed`;
-/// returns how many samples it appended.
+/// returns how many samples before
+/// its 0 it starts.
 pub(crate) fn render(
     steps: &[Step],
     sound: ClarinetSound,
@@ -74,6 +75,7 @@ pub(crate) fn render(
         rate,
         out,
         |hz| attack_at(hz, sound),
+        |hz, share| attack_point(hz, share, sound, 0.0),
         |hz, length, share, start_only, samples| {
             render_note(
                 hz, length, sound, 0.0, share, start_only, seed, rate, scratch, samples,

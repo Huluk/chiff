@@ -1545,7 +1545,7 @@ mod tests {
     /// On the harp the short notes are longer where there is room.
     #[test]
     fn plucks_the_short_notes_of_the_harp() {
-        let session = Session::new(48_000).unwrap();
+        let session = Session::new(48_000).unwrap().__heard_at_once();
         // When each pluck starts and how long it sounds before it is let go,
         // in ms.
         let held = |instrument: Instrument, ms: i64, ornament, end| {
@@ -1621,7 +1621,7 @@ mod tests {
     /// written, and slurs the others to it.
     #[test]
     fn tongues_an_ornamented_note_once() {
-        let session = Session::new(48_000).unwrap();
+        let session = Session::new(48_000).unwrap().__heard_at_once();
         for instrument in [
             Instrument::Flute(crate::Flute::default()),
             Instrument::Clarinet(crate::Clarinet::default()),

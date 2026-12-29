@@ -10,7 +10,12 @@ final class Rendered {
   /// hit all its samples.
   final int held;
 
-  const Rendered(this.samples, this.held);
+  /// The sample where the time of a run starts: put this one, not the first,
+  /// at the time the run is to start at, and its notes are heard on time. 0
+  /// for any other sound.
+  final int leadIn;
+
+  const Rendered(this.samples, this.held, [this.leadIn = 0]);
 }
 
 /// How loud a piece is (`ChiffTimeline.measure`): the loudness of its

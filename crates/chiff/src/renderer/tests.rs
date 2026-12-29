@@ -534,9 +534,17 @@ fn lets_chords_and_runs_go() {
                 renderer.render(&Sound::Run(run)).unwrap()
             };
             let (plain, rested) = (run(0), run(300_000));
-            assert_eq!((plain.held, rested.held), (24_000, 24_000), "{kind:?}");
+            let ends = plain.lead_in + 24_000;
+            assert_eq!((plain.held, rested.held), (ends, ends), "{kind:?}");
+            assert_eq!(rested.lead_in, plain.lead_in);
+            assert!((1..9_600).contains(&plain.lead_in), "{kind:?}");
             // The guitar's release outlasts the rest.
-            let lasts = plain.samples.len().max(48 * 800);
+            let rest = if kind == InstrumentKind::Guitar {
+                0
+            } else {
+                plain.lead_in
+            };
+            let lasts = plain.samples.len().max(48 * 800 + rest);
             assert_eq!(rested.samples.len(), lasts, "{kind:?}");
             assert!(rested.samples[..plain.samples.len()] == plain.samples);
             assert!(

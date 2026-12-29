@@ -27,6 +27,7 @@ pub struct Samples {
     pub sample_rate: u32,
     pub samples: Vec<f32>,
     pub held: usize,
+    pub lead_in: usize,
 }
 
 pub const MAX_RELEASE: Micros = Micros(2_000_000);
@@ -645,6 +646,7 @@ impl Timeline {
     pub fn channels(&self) -> usize;
     pub fn sample_rate(&self) -> u32;
     pub fn sample_at(&self, time: Micros) -> u64;
+    pub fn lead_in(&self) -> u64;
     pub fn samples(&self) -> u64;
     pub fn held(&self) -> u64;
     pub fn mixer(&self) -> Mixer;
@@ -687,6 +689,7 @@ impl Part {
     pub fn start(&self) -> Micros;
     pub fn gain(&self) -> f64;
     pub fn samples(&self) -> u64;
+    pub fn lead_in(&self) -> u64;
     pub fn held(&self) -> u64;
     pub fn sample_rate(&self) -> u32;
 }
@@ -856,6 +859,14 @@ impl TrackNote {
     pub fn emphasis(self, emphasis: f64) -> TrackNote;
 }
 
+#[derive(Default)]
+pub enum OnBeat {
+    #[default]
+    Highest,
+    First,
+    Last,
+}
+
 pub struct TrackChord {
     pub pitches: Vec<Pitch>,
     pub start: Micros,
@@ -865,6 +876,7 @@ pub struct TrackChord {
     pub accent: Option<Accent>,
     pub direction: Direction,
     pub spread: Spread,
+    pub on_beat: OnBeat,
     pub emphasis: Vec<f64>,
 }
 impl TrackChord {
@@ -874,6 +886,7 @@ impl TrackChord {
     pub fn accent(self, accent: Accent) -> TrackChord;
     pub fn direction(self, direction: Direction) -> TrackChord;
     pub fn spread(self, spread: Spread) -> TrackChord;
+    pub fn on_beat(self, on_beat: OnBeat) -> TrackChord;
     pub fn emphasis(self, emphasis: Vec<f64>) -> TrackChord;
 }
 

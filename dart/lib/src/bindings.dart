@@ -14,6 +14,9 @@ final class ChiffSamples extends Struct {
 
   @Size()
   external int held;
+
+  @Size()
+  external int lead_in;
 }
 
 @Native<
@@ -205,6 +208,9 @@ external int chiff_timeline_samples(Pointer<NativeTimeline> timeline);
 
 @Native<Uint64 Function(Pointer<NativeTimeline>)>()
 external int chiff_timeline_held(Pointer<NativeTimeline> timeline);
+
+@Native<Uint64 Function(Pointer<NativeTimeline>)>()
+external int chiff_timeline_lead_in(Pointer<NativeTimeline> timeline);
 
 @Native<Uint64 Function(Pointer<NativeTimeline>, Int64)>()
 external int chiff_timeline_sample_at(Pointer<NativeTimeline> timeline, int at);

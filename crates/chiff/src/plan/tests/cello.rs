@@ -60,11 +60,13 @@ fn plays_a_phrase_as_its_run() {
     assert_eq!(plan.placements().len(), 1);
     let whole = session().renderer().render(&Sound::Run(run)).unwrap();
     assert!(mix == whole.samples);
-    assert_eq!(plan.held(), 2_820 * 48);
+    assert_eq!(plan.lead_in(), whole.lead_in as u64);
+    assert_eq!(plan.held(), whole.lead_in as u64 + 2_820 * 48);
     // Wherever it starts.
     let (later, _) = mixed(&tune(&notes, 1_000).0);
     assert_eq!(later.clips(), plan.clips());
-    assert_eq!(later.placements()[0].at, 48_000);
+    assert_eq!(later.lead_in(), 0);
+    assert_eq!(later.placements()[0].at, 48_000 - plan.lead_in());
 }
 
 /// A melody stays on the strings it is written for whatever A4 they are tuned to.
@@ -92,12 +94,17 @@ fn plays_a_longer_melody_in_passages() {
     let (track, run) = tune(&song(), 0);
     let (plan, mix) = mixed(&track);
     let starts: Vec<u64> = plan.placements().iter().map(|p| p.at).collect();
-    assert_eq!(starts, [0, 6_000 * 48, 11_600 * 48]);
+    // Each begins sooner by up to its first bow's attack.
+    let from_0 = |at: u64| at as i64 - plan.lead_in() as i64;
+    assert_eq!((starts.len(), starts[0]), (3, 0));
+    for (&at, written) in starts.iter().zip([0, 6_000 * 48, 11_600 * 48]) {
+        assert!((1..4_800).contains(&(written - from_0(at))), "{starts:?}");
+    }
     let whole = session().renderer().render(&Sound::Run(run)).unwrap();
     assert_eq!(mix.len(), whole.samples.len());
     let apart: Vec<f32> = mix.iter().zip(&whole.samples).map(|(a, b)| a - b).collect();
     // The first two passages and what rings on from them.
-    let (first, last) = apart.split_at(11_600 * 48);
+    let (first, last) = apart.split_at(starts[2] as usize);
     assert!(power(first) < 1e-6 * power(&mix[..first.len()]));
     // In the third the string swings from elsewhere, as strong.
     let of = |samples: &[f32]| 10.0 * power(&samples[samples.len() - last.len()..]).log10();
@@ -151,22 +158,26 @@ fn reaches_the_gain_of_a_note_as_the_bow_turns() {
     let [glide] = p.glides[..] else {
         panic!("one glide")
     };
-    assert_eq!((glide.at, glide.over), (48_000, 1_680));
+    let turns = plan.lead_in() as i64 + 48_000;
+    assert_eq!((glide.at, glide.over), (turns, 1_680));
     assert!((glide.to - from_db(2.0)).abs() < 1e-12);
 }
 
 #[test]
 fn ends_where_the_track_does() {
     let (track, _) = tune(&song(), 0);
-    let held = 17_000 * 48;
     let plan = session().plan(&track).unwrap();
+    let held = plan.lead_in() + 17_000 * 48;
     assert_eq!((plan.held(), plan.samples()), (held, held + 600 * 48));
     let faded = track.clone().note_end(NoteEnd::Fade);
     let plan = session().plan(&faded).unwrap();
     assert_eq!((plan.held(), plan.samples()), (held, held));
     assert_eq!(plan.placements().last().unwrap().fade_out, 50 * 48);
     let plan = session().plan(&track.fade_out_at(ms(1_000))).unwrap();
-    assert_eq!((plan.placements().len(), plan.samples()), (1, 144_000));
+    assert_eq!(
+        (plan.placements().len(), plan.samples() - plan.lead_in()),
+        (1, 144_000)
+    );
     let empty = Track::new(cello(), Style::Melody, vec![]);
     assert_eq!(session().plan(&empty).unwrap().samples(), 0);
 }
