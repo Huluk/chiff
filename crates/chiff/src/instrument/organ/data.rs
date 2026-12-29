@@ -15,9 +15,11 @@ pub struct OrganStops {
     pub(crate) octave: FlueVoice,
     pub(crate) quint: FlueVoice,
     pub(crate) superoctave: FlueVoice,
+    pub(crate) bourdon: FlueVoice,
+    pub(crate) flute: FlueVoice,
     pub(crate) trumpet: ReedVoice,
     pub(crate) oboe: ReedVoice,
-    pub(crate) levels: [&'static [f64]; 8],
+    pub(crate) levels: [&'static [f64]; 10],
     pub(crate) puff: &'static [(i32, f64)],
     pub(crate) swell: SwellBox,
     pub(crate) credits: &'static [Credit],
@@ -37,15 +39,17 @@ impl OrganStops {
         octave: FlueVoice,
         quint: FlueVoice,
         superoctave: FlueVoice,
+        bourdon: FlueVoice,
+        flute: FlueVoice,
         trumpet: ReedVoice,
         oboe: ReedVoice,
-        levels: [&'static [f64]; 8],
+        levels: [&'static [f64]; 10],
         puff: &'static [(i32, f64)],
         swell: SwellBox,
         credits: &'static [Credit],
     ) -> OrganStops {
         let mut i = 0;
-        while i < 8 {
+        while i < 10 {
             assert!(levels[i].len() == super::OrganStop::ALL[i].ranks().len());
             i += 1;
         }
@@ -55,6 +59,8 @@ impl OrganStops {
             octave,
             quint,
             superoctave,
+            bourdon,
+            flute,
             trumpet,
             oboe,
             levels,

@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::{env, fs};
 
-const STOPS: [&str; 8] = [
+const STOPS: [&str; 10] = [
     "gedackt_8",
     "principal_8",
     "octave_4",
@@ -13,6 +13,8 @@ const STOPS: [&str; 8] = [
     "mixture_iv",
     "trumpet_8",
     "oboe_8",
+    "bourdon_16",
+    "flute_4",
 ];
 
 fn main() {
@@ -34,7 +36,14 @@ fn main() {
     )
     .unwrap();
     writeln!(out, "{},", flue(&read("principal.tsv"))).unwrap();
-    for name in ["GEDACKT", "OCTAVE", "QUINT", "SUPEROCTAVE"] {
+    for name in [
+        "GEDACKT",
+        "OCTAVE",
+        "QUINT",
+        "SUPEROCTAVE",
+        "BOURDON",
+        "FLUTE",
+    ] {
         writeln!(out, "flues::{name},").unwrap();
     }
     for name in ["trumpet", "oboe"] {

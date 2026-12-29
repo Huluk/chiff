@@ -40,6 +40,8 @@ const TENTH: f64 = 0.2048;
 pub struct Pipe {
     /// Its pitch in Hz.
     pub hz: f64,
+    /// How loud it is once it speaks, in dB, as its file has it.
+    pub level_db: f64,
     /// Each partial in dB against the first; None where it does not stand
     /// clear of the noise.
     pub levels: Vec<Option<f64>>,
@@ -116,6 +118,7 @@ pub fn measure(channels: &[Audio], hz: f64) -> Result<Pipe> {
         .fold(f64::INFINITY, f64::min);
     Ok(Pipe {
         hz,
+        level_db: 10.0 * power(steady.0, steady.1).log10(),
         levels: peaks
             .iter()
             .map(|p| p.map(|p| 10.0 * (p / one).log10()))

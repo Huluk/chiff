@@ -1,6 +1,6 @@
 # Organ
 
-A pipe organ of eight stops. Its measured stops come in a package of their own,
+A pipe organ of ten stops. Its measured stops come in a package of their own,
 [`chiff-organ`](../../crates/chiff-organ/README.md) (data CC BY-SA 4.0: using it means
 crediting the sources):
 
@@ -24,8 +24,8 @@ session takes it by `Session::with_data`.
 
 ## Stops
 
-Gedackt 8′, Principal 8′, Octave 4′, Quint 2⅔′, Superoctave 2′, Mixture IV, Trumpet 8′
-and Oboe 8′ (`OrganStop::ALL`).
+Bourdon 16′, Gedackt 8′, Principal 8′, Flute 4′, Octave 4′, Quint 2⅔′, Superoctave 2′,
+Mixture IV, Trumpet 8′ and Oboe 8′ (`OrganStop::ALL`).
 
 | Preset | Stops |
 |---|---|
@@ -35,6 +35,14 @@ and Oboe 8′ (`OrganStop::ALL`).
 | `PLENUM` | `BRIGHT` and the Mixture |
 | `TRUMPET` | Trumpet 8′ |
 | `OBOE` | Oboe 8′ |
+| `FLUTES` | Gedackt 8′, Flute 4′ |
+| `FULL` | `PLENUM` and the Bourdon |
+
+The Bourdon 16′ sounds an octave below the key. Draw it with an 8′ stop, for depth:
+
+```rust
+let deep = Registration::LIGHT.with(OrganStop::Bourdon16);
+```
 
 `Registration::new(&[..])` draws any others. None at all is
 [`InvalidRegistration`](../errors.md#errors-of-a-sound).

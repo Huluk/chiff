@@ -24,6 +24,8 @@ fn draws_stops_as_a_set() {
         Registration::PLENUM.stops().collect::<Vec<_>>(),
         [Principal8, Octave4, Quint2_2_3, Superoctave2, MixtureIV]
     );
+    assert_eq!(Registration::FULL.without(Bourdon16), Registration::PLENUM);
+    assert!(Registration::FLUTES.contains(Flute4) && !Registration::LIGHT.contains(Flute4));
     assert!(Registration::new(&[]).is_empty() && !Registration::OBOE.is_empty());
 }
 
@@ -40,7 +42,18 @@ fn tells_each_stop_its_footage() {
     let footages: Vec<f64> = OrganStop::ALL.iter().map(|stop| stop.footage()).collect();
     assert_eq!(
         footages,
-        [8.0, 8.0, 4.0, 8.0 / 3.0, 2.0, 4.0 / 3.0, 8.0, 8.0]
+        [
+            8.0,
+            8.0,
+            4.0,
+            8.0 / 3.0,
+            2.0,
+            4.0 / 3.0,
+            8.0,
+            8.0,
+            16.0,
+            4.0
+        ]
     );
     let reeds: Vec<OrganStop> = OrganStop::ALL
         .iter()

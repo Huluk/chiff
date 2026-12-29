@@ -31,6 +31,8 @@ pub(super) fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
         OrganStop::Octave4 => Voice::Flue(&stops.octave),
         OrganStop::Quint2_2_3 => Voice::Flue(&stops.quint),
         OrganStop::Superoctave2 => Voice::Flue(&stops.superoctave),
+        OrganStop::Bourdon16 => Voice::Flue(&stops.bourdon),
+        OrganStop::Flute4 => Voice::Flue(&stops.flute),
         OrganStop::Trumpet8 => Voice::Reed(&stops.trumpet),
         OrganStop::Oboe8 => Voice::Reed(&stops.oboe),
         OrganStop::Principal8 | OrganStop::MixtureIV => Voice::Flue(&stops.principal),
@@ -60,6 +62,14 @@ pub(crate) fn render_note(
 ) -> usize {
     let frequency = hz;
     let rate_hz = f64::from(rate);
+    // The partials lie on those of the longest pipe, an octave below the key
+    // for a 16′: the tone has none below its own pitch.
+    let longest = organ
+        .registration
+        .stops()
+        .map(OrganStop::footage)
+        .fold(8.0, f64::max);
+    let below = longest / 8.0;
     let note = seed_of(frequency);
     let noted = seed_for(note, seed);
     let count = samples_for(length, rate) as usize;
@@ -134,7 +144,7 @@ pub(crate) fn render_note(
                 kept *= (1.0 - share).sqrt();
             }
             harmonics.push(kept);
-            ratios.push((n + 1) as f64 * ratio);
+            ratios.push((n + 1) as f64 * ratio * below);
             phases.push(
                 (n + 1) as f64 * phase
                     + if reed.is_some() {
@@ -187,7 +197,7 @@ pub(crate) fn render_note(
         sum(chiff, between),
         pipes::reed_noise(&noises, count, step, rate, noted),
     );
-    let mut tone = Tone::new(frequency, rate, length, &harmonics);
+    let mut tone = Tone::new(frequency / below, rate, length, &harmonics);
     tone.attack = Micros(0);
     tone.release = RELEASE;
     tone.envelopes = Some(envelopes);

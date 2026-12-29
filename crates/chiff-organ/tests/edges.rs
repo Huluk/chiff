@@ -7,14 +7,40 @@ use chiff::{
 
 use chiff::__hz_of_note as hz;
 
-const PRESETS: [Registration; 6] = [
+const PRESETS: [Registration; 8] = [
     Registration::SOFT,
     Registration::LIGHT,
     Registration::BRIGHT,
     Registration::PLENUM,
     Registration::TRUMPET,
     Registration::OBOE,
+    Registration::FLUTES,
+    Registration::FULL,
 ];
+
+/// Alone a stop repeats after a period of its own pipe: 300 samples for an 8′.
+#[test]
+fn sounds_each_stop_at_its_pitch() {
+    let mut renderer = Renderer::new(48_000)
+        .unwrap()
+        .with_data(chiff_organ::data());
+    for &stop in OrganStop::ALL {
+        if stop == OrganStop::MixtureIV {
+            continue;
+        }
+        let organ = Organ::default().registration(Registration::new(&[stop]));
+        let note = Note::new(Instrument::Organ(organ), 160.0, Micros::from_millis(1000));
+        let out = renderer.render(&Sound::Note(note)).unwrap().samples;
+        let period = (300.0 * stop.footage() / 8.0).round() as usize;
+        let off = |by: usize| -> f32 {
+            let differs = |i: usize| (out[i] - out[i + by]).powi(2);
+            (24_000..36_000).map(differs).sum()
+        };
+        let power: f32 = (24_000..36_000).map(|i| out[i].powi(2)).sum();
+        assert!(off(period) < 0.1 * power, "{stop:?}");
+        assert!(off(period / 2) > 0.5 * power, "{stop:?}");
+    }
+}
 
 #[test]
 fn renders_notes_of_no_and_one_sample_finite() {
@@ -65,11 +91,12 @@ fn falls_silent_where_no_drawn_rank_lies_below_half_the_rate() {
         .with_data(chiff_organ::data());
     let octave = Registration::new(&[OrganStop::Octave4]);
     let quint = Registration::new(&[OrganStop::Quint2_2_3]);
+    let flute = Registration::new(&[OrganStop::Flute4]);
     let note = |registration, hz| {
         let organ = Instrument::Organ(Organ::default().registration(registration));
         Sound::Note(Note::new(organ, hz, Micros(100_000)))
     };
-    for (registration, silent) in [(octave, 11_025.0), (quint, 7_350.0)] {
+    for (registration, silent) in [(octave, 11_025.0), (flute, 11_025.0), (quint, 7_350.0)] {
         for (drawn, hz) in [(registration, silent - 0.01), (Registration::LIGHT, silent)] {
             let out = renderer.render(&note(drawn, hz)).unwrap().samples;
             assert!(

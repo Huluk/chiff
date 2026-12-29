@@ -307,7 +307,7 @@ fn bits(field: &str) -> f64 {
 }
 
 fn registration(field: &str) -> Registration {
-    const NAMES: [&str; 8] = [
+    const NAMES: [&str; 10] = [
         "gedackt8",
         "principal8",
         "octave4",
@@ -316,6 +316,8 @@ fn registration(field: &str) -> Registration {
         "mixture4",
         "trumpet8",
         "oboe8",
+        "bourdon16",
+        "flute4",
     ];
     common::registration(field, &NAMES)
 }

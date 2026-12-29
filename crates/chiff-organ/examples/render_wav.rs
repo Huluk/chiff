@@ -4,7 +4,7 @@
 //!
 //! cargo run -p chiff-organ --example render_wav -- out.wav [preset] [swell=PERCENT] [midi:ms ...]
 //!
-//! preset: soft, light (default), bright, plenum, trumpet, oboe. swell: how far the swell box is open.
+//! preset: soft, light (default), bright, plenum, trumpet, oboe, flutes, full. swell: how far the swell box is open.
 //! Notes are MIDI numbers with a length in ms, played legato; by default
 //! C4 E4 G4 (60:900 64:900 67:1400). The output is the samples as
 //! rendered, with 100 ms of silence on either side; the stops' data is
@@ -27,6 +27,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "plenum" => Registration::PLENUM,
                 "trumpet" => Registration::TRUMPET,
                 "oboe" => Registration::OBOE,
+                "flutes" => Registration::FLUTES,
+                "full" => Registration::FULL,
                 _ => return Err(format!("unknown preset {p}").into()),
             };
             rest.remove(0);

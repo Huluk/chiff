@@ -40,7 +40,7 @@ struct Stop {
     stop: OrganStop,
 }
 
-const STOPS: [Stop; 4] = [
+const STOPS: [Stop; 6] = [
     Stop {
         name: "gedackt",
         title: "The Gedackt 8′, pooled from four stopped stops",
@@ -65,6 +65,18 @@ const STOPS: [Stop; 4] = [
         on: Some("pitea:HVOktava2"),
         stop: OrganStop::Superoctave2,
     },
+    Stop {
+        name: "bourdon",
+        title: "The Bourdon 16′",
+        on: Some("pitea:SVBorduna16"),
+        stop: OrganStop::Bourdon16,
+    },
+    Stop {
+        name: "flute",
+        title: "The Flute 4′, a Koppelflöte",
+        on: Some("pitea:POSKoppelflojt4"),
+        stop: OrganStop::Flute4,
+    },
 ];
 
 /// The recipe of the flue stops.
@@ -88,8 +100,9 @@ pub struct Voices {
     voices: Vec<Voice>,
     /// How far each recorded stop lies from its voice, for the report: the
     /// stop, the voice's name, and how far off it is, pipe by pipe and together,
-    /// and together from the Principal's voice.
-    against: Vec<(String, String, [f64; 3])>,
+    /// and together from the Principal's voice; then how loud it was recorded
+    /// against the Principal, by the medians.
+    against: Vec<(String, String, [f64; 4])>,
 }
 
 impl Fields for Voices {
@@ -119,7 +132,8 @@ fn key_of(path: &str) -> Result<(i32, f64)> {
     let (folder, file) = path.rsplit_once('/').ok_or_else(wrong)?;
     if let Some(key) = file.get(..3).and_then(|key| key.parse().ok()) {
         let over = match folder {
-            "HVOktava4" => 12.0,
+            "SVBorduna16" => -12.0,
+            "HVOktava4" | "POSKoppelflojt4" => 12.0,
             "HVOktava2" => 24.0,
             "POSKvinta223" => 12.0 * 3f64.log2(),
             _ => 0.0,
@@ -366,11 +380,20 @@ impl Recipe for FluesRecipe {
         let choices = Choices::of(cx.inputs)?;
         let principal = tuning::shipped(&chiff_organ::STOPS, OrganStop::Principal8);
         let principal = shipped("principal", principal.expect("a flue stop"));
+        let recorded = |pipes: &[(f64, &Pipe)]| {
+            let levels: Vec<f64> = pipes.iter().map(|p| p.1.level_db).collect();
+            median(&levels).unwrap_or_default()
+        };
+        let own = recorded(&pipes(data.items(), PRINCIPAL)?);
         let mut against = Vec::new();
         let mut compare = |on: &str, voice: &Voice, pipes: &[(f64, &Pipe)]| {
             let [alone, together] = off(voice, pipes, &choices);
             let [_, before] = off(&principal, pipes, &choices);
-            against.push((on.into(), voice.name.clone(), [alone, together, before]));
+            against.push((
+                on.into(),
+                voice.name.clone(),
+                [alone, together, before, recorded(pipes) - own],
+            ));
         };
         compare(PRINCIPAL, &principal, &pipes(data.items(), PRINCIPAL)?);
         let mut voices = Vec::new();
@@ -455,13 +478,13 @@ pub(crate) const {}: FlueVoice = FlueVoice::new(
     fn report(&self, fit: &Fitted<Voices>, _: &Selection<'_, Pipe>) -> Result<String> {
         let mut text = String::from(
             "# Partials 2 to 6 against the recordings, in dB, by the median\n\n\
-             | Recorded stop | Voice | Each pipe | Pipes together | Together, by the Principal's voice |\n\
-             |---|---|---|---|---|\n",
+             | Recorded stop | Voice | Each pipe | Pipes together | Together, by the Principal's voice | Level |\n\
+             |---|---|---|---|---|---|\n",
         );
-        for (on, voice, [alone, together, before]) in &fit.value().against {
+        for (on, voice, [alone, together, before, level]) in &fit.value().against {
             let _ = writeln!(
                 text,
-                "| {on} | {voice} | {alone:.1} | {together:.1} | {before:.1} |"
+                "| {on} | {voice} | {alone:.1} | {together:.1} | {before:.1} | {level:+.1} |"
             );
         }
         Ok(text)
@@ -544,6 +567,19 @@ mod tests {
         let path = "Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#2_rr1.wav";
         assert_eq!(key_of(path).unwrap(), (51, 0.0));
         assert!(key_of("HVOktava2/G.wav").is_err());
+    }
+
+    /// The levels chosen in the inputs are those the organ has.
+    #[test]
+    fn has_the_levels_of_its_ranks() {
+        let inputs = Inputs::parse(include_str!("../inputs.toml")).unwrap();
+        let ranks = include_str!("../../../crates/chiff-organ/data/ranks.tsv");
+        for (name, stop) in [("bourdon", "bourdon_16"), ("flute", "flute_4")] {
+            let chosen = inputs.data(&format!("rank_level_{name}")).unwrap();
+            let row = ranks.lines().find_map(|line| line.strip_prefix(stop));
+            let level: f64 = row.unwrap().trim().parse().unwrap();
+            assert_eq!(chosen.number().unwrap(), level, "{stop}");
+        }
     }
 
     #[test]

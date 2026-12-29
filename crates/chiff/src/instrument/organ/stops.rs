@@ -18,6 +18,10 @@ pub enum OrganStop {
     MixtureIV,
     Trumpet8,
     Oboe8,
+    /// Covered and deep, an octave below the key.
+    Bourdon16,
+    /// The Koppelflöte: round and bright, an octave above the key.
+    Flute4,
 }
 
 impl OrganStop {
@@ -32,9 +36,11 @@ impl OrganStop {
         OrganStop::MixtureIV,
         OrganStop::Trumpet8,
         OrganStop::Oboe8,
+        OrganStop::Bourdon16,
+        OrganStop::Flute4,
     ];
 
-    /// The footage on its knob, in feet: 8, 4, 8/3, 2; the mixture's
+    /// The footage on its knob, in feet: 16, 8, 4, 8/3, 2; the mixture's
     /// longest rank, 4/3.
     pub fn footage(self) -> f64 {
         self.ranks()[0].footage
@@ -52,14 +58,14 @@ impl OrganStop {
 /// `Debug` lists the stops, as `Registration[Gedackt8, Octave4]`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Registration {
-    stops: u8,
+    stops: u16,
 }
 
 const fn of(stops: &[OrganStop]) -> Registration {
     let mut bits = 0;
     let mut i = 0;
     while i < stops.len() {
-        bits |= 1 << stops[i] as u8;
+        bits |= 1 << stops[i] as u16;
         i += 1;
     }
     Registration { stops: bits }
@@ -89,7 +95,11 @@ impl Registration {
     pub const TRUMPET: Registration = of(&[OrganStop::Trumpet8]);
     /// The Oboe 8′ alone: soft, nasal.
     pub const OBOE: Registration = of(&[OrganStop::Oboe8]);
-    /// The six above, from `SOFT` to `OBOE`.
+    /// The Gedackt with the Flute 4′: light and clear, softer than `LIGHT`.
+    pub const FLUTES: Registration = of(&[OrganStop::Gedackt8, OrganStop::Flute4]);
+    /// `PLENUM` over the Bourdon 16′: the full organ, for the end of a hymn.
+    pub const FULL: Registration = Registration::PLENUM.with(OrganStop::Bourdon16);
+    /// The eight above, from `SOFT` to `FULL`.
     pub const PRESETS: &[Registration] = &[
         Registration::SOFT,
         Registration::LIGHT,
@@ -97,6 +107,8 @@ impl Registration {
         Registration::PLENUM,
         Registration::TRUMPET,
         Registration::OBOE,
+        Registration::FLUTES,
+        Registration::FULL,
     ];
 
     /// These stops; repeats count once.
@@ -104,7 +116,7 @@ impl Registration {
         of(stops)
     }
 
-    pub fn with(self, stop: OrganStop) -> Registration {
+    pub const fn with(self, stop: OrganStop) -> Registration {
         Registration {
             stops: self.stops | 1 << stop.index(),
         }
@@ -134,7 +146,7 @@ impl Registration {
 
     /// The stops as a bit set, bit `n` for the stop at `n` in
     /// [`OrganStop::ALL`].
-    pub(crate) fn bits(self) -> u8 {
+    pub(crate) fn bits(self) -> u16 {
         self.stops
     }
 }

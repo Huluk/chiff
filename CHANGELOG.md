@@ -5,6 +5,11 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **The organ has a Bourdon 16′ and a Flute 4′**: `OrganStop::Bourdon16`, an octave below the
+  key, and `OrganStop::Flute4`, a Koppelflöte; in JSON `"bourdon_16"` and `"flute_4"`. Two
+  presets use them: `Registration::FULL`, the plenum over the Bourdon, and
+  `Registration::FLUTES` ([guide](doc/instruments/organ.md#stops)). The other registrations
+  sound as they did.
 - **The organ's stops sound closer to a recorded organ**: the Octave, the Quint and the
   Superoctave have voices of their own instead of the Principal's, and the Gedackt is
   measured anew, a little rounder. The Principal, the Mixture and the reeds are as before

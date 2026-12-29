@@ -457,6 +457,8 @@ pub enum OrganStop {
     MixtureIV,
     Trumpet8,
     Oboe8,
+    Bourdon16,
+    Flute4,
 }
 impl OrganStop {
     pub const ALL: &[OrganStop];
@@ -474,9 +476,11 @@ impl Registration {
     pub const PLENUM: Registration;
     pub const TRUMPET: Registration;
     pub const OBOE: Registration;
+    pub const FLUTES: Registration;
+    pub const FULL: Registration;
     pub const PRESETS: &[Registration];
     pub fn new(stops: &[OrganStop]) -> Registration;
-    pub fn with(self, stop: OrganStop) -> Registration;
+    pub const fn with(self, stop: OrganStop) -> Registration;
     pub fn without(self, stop: OrganStop) -> Registration;
     pub fn contains(self, stop: OrganStop) -> bool;
     pub fn stops(self) -> impl Iterator<Item = OrganStop>;
