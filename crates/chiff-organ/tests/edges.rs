@@ -299,10 +299,19 @@ fn strikes_a_key_anew_in_a_harmony_of_equals() {
     };
     assert_eq!(plan(Lead::Highest).placements().len(), 3);
     let equals = plan(Lead::Equal);
-    let gains: Vec<i64> = equals
-        .placements()
-        .iter()
-        .map(|p| (20.0 * (p.gain * p.level).log10()).round() as i64)
-        .collect();
-    assert_eq!(gains, [0, -6, -3, 0]);
+    // Which of two keys struck together starts first depends on their pipes.
+    let gain = |of: &[_], key: i32| {
+        let is_key = |p: &&chiff::testing::Placement| {
+            equals.clips()[p.clip]
+                .id()
+                .as_str()
+                .contains(&format!("-k{key}-"))
+        };
+        let placed: Vec<_> = of.iter().filter(is_key).collect();
+        assert_eq!(placed.len(), 1, "{key}");
+        (20.0 * (placed[0].gain * placed[0].level).log10()).round() as i64
+    };
+    let (first, second) = equals.placements().split_at(2);
+    assert_eq!([gain(first, 60), gain(first, 67)], [0, -6]);
+    assert_eq!([gain(second, 60), gain(second, 69)], [-3, 0]);
 }
