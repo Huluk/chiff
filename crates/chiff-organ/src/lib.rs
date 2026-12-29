@@ -37,7 +37,8 @@ pub const CREDITS: &[chiff::Credit] = &[
         "CC BY-SA 2.5 SE",
         "https://familjenpalo.se/vpo/download/",
         "the Principal 8′ (and the Mixture IV, voiced as it), the Octave 4′, the Quint 2⅔′, \
-         the Superoctave 2′, the Gedackt 8′ (Gedackt and Borduna), the Trumpet 8′, the Oboe 8′, \
+         the Superoctave 2′, the Bourdon 16′, the Flute 4′ (Koppelflöjt), \
+         the Gedackt 8′ (Gedackt and Borduna), the Trumpet 8′, the Oboe 8′, \
          the reeds' levels against the Principal, the chiff",
     ),
     chiff::Credit::new(

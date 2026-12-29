@@ -21,6 +21,7 @@ const fn rank(footage: f64, breaks_from: Option<i32>) -> Rank {
 
 impl OrganStop {
     pub(crate) const fn ranks(self) -> &'static [Rank] {
+        const SIXTEEN: &[Rank] = &[rank(16.0, None)];
         const EIGHT: &[Rank] = &[rank(8.0, None)];
         const FOUR: &[Rank] = &[rank(4.0, None)];
         const QUINT: &[Rank] = &[rank(8.0 / 3.0, None)];
@@ -36,14 +37,15 @@ impl OrganStop {
             | OrganStop::Principal8
             | OrganStop::Trumpet8
             | OrganStop::Oboe8 => EIGHT,
-            OrganStop::Octave4 => FOUR,
+            OrganStop::Bourdon16 => SIXTEEN,
+            OrganStop::Octave4 | OrganStop::Flute4 => FOUR,
             OrganStop::Quint2_2_3 => QUINT,
             OrganStop::Superoctave2 => TWO,
             OrganStop::MixtureIV => MIXTURE,
         }
     }
 
-    pub(super) fn index(self) -> usize {
+    pub(super) const fn index(self) -> usize {
         self as usize
     }
 }

@@ -75,6 +75,7 @@ flute_kind = "bass" | "alto" | "concert" | "piccolo"
 harpsichord_stop = "back_8" | "front_8" | "choir_4" | "lute_8"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
+           | "bourdon_16" | "flute_4"
 touch      = "legato" | "detached" | "articulated"
 percent    = integer from 0 to 255, above 100 as 100
 singer     = {"base": "male" | "female" | voice_type,

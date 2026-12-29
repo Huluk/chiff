@@ -17,12 +17,13 @@ Superoctave an octave from C♯5, the Mixture's ranks from C6, C5, G5
 and G4; the Quint never does. A rank whose first partial lies at or
 above half the sample rate drops out while the others sound; a pitch
 at which every drawn rank would (or below 1 Hz) is
-[`InvalidPitch`](../../errors.md#errors-of-a-sound): from half the rate with
-an 8′ stop drawn, else from about a quarter of it with the Octave or a
+[`InvalidPitch`](../../errors.md#errors-of-a-sound): from the whole rate with
+the Bourdon drawn, from half of it with an 8′ stop, else from about a quarter with the
+Octave, the Flute or a
 broken-back Superoctave as the lowest rank, a sixth with the Quint or
 the Mixture.
 The flue stops' voices are measured from the key C2 (MIDI 36); below it, F1
-to B1 sound with C2's partials. The Trumpet's and the Oboe's have
+to B1 sound with C2's partials (the Bourdon's F1 is F0, 21.8 Hz). The Trumpet's and the Oboe's have
 harmonic rows from F1 (MIDI 29), the rows of 29 to 31 (Trumpet) and
 29 to 34 (Oboe) equal. A partial at or above half the sample rate is
 left out.
@@ -47,6 +48,15 @@ the key nearest its pitch at A4 = 440 Hz, fractions included, as
 before; so is each note of a `Sound::Chord`, which takes no keys (a
 track's chord is played on its written ones). In a run, notes of one pitch and key are one pitch: rendered
 once, a repeat of it stops before it.
+
+## Order of the stops
+
+The Bourdon and the Flute stand last in `OrganStop::ALL`, though not in the length of
+their pipes: a stop's place there gives its bit in clip ids and the seeds of its ranks, so
+the older stops kept theirs and sound as before. The first rank of the longest footage
+sounds the pitch exactly, the others 1 to 2 cents off: with the Bourdon drawn, that is
+the Bourdon. A tone's partials lie on whole multiples of its pitch, so with the Bourdon the
+tone is made an octave down and every rank's ratio doubled.
 
 ## Runs
 
@@ -91,12 +101,14 @@ fixed by key and rank. A run draws all its notes from its seed.
 
 The stops are measured on the Piteå School of Music organ sample set
 (CC BY-SA 2.5 SE). The Gedackt 8′ is pooled from two stops of it and two
-of the Versilian Community Sample Library (CC0). The Octave 4′, the Quint
-and the Superoctave have voices of their own, as has the Gedackt, fitted by
+of the Versilian Community Sample Library (CC0). The Octave 4′, the Quint,
+the Superoctave, the Bourdon 16′ and the Flute 4′ (a Koppelflöte) have voices of their
+own, as has the Gedackt, fitted by
 [their recipe](../../../tuning/flues/README.md); the Mixture is voiced as the
 Principal 8′. The Principal, the reeds, the reeds' levels against the
 Principal and the chiff's puff come from Tontreffer, without a recipe. The
-levels of the ranks were set by ear. The
+levels of the ranks were set by ear, but for the Bourdon's and the Flute's, which the
+recipe's inputs give. The
 measured values live in `chiff-organ` alone, which says what using
 them asks of a caller (`OrganStops::credits`,
 [its credits](../../../crates/chiff-organ/CREDITS.md)); `chiff` holds the
