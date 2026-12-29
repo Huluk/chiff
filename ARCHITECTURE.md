@@ -33,6 +33,7 @@ in rustdoc, its types and functions listed in
 | `tuning/organ-solo` | the recipe of the runs among the ornaments and of an organ solo's (`tune-organ-solo`), with the tunes they are counted in; never published | MIT ([README](tuning/organ-solo/README.md)) |
 | `tuning/right-hand` | the recipe of the voices `chiff::arrange` adds in the right hand (`tune-right-hand`), with the notes of the preludes they are counted in; never published | MIT ([README](tuning/right-hand/README.md)) |
 | `tuning/upright` | the upright piano's recipe (`tune-upright`); never published | MIT ([README](tuning/upright/README.md)) |
+| `tuning/flues` | the recipe of the organ's flue stops (`tune-flues`), written into chiff-organ; never published | MIT, what it writes CC BY-SA 4.0 ([README](tuning/flues/README.md)) |
 | `tuning/swell` | the recipe of the organ's swell box (`tune-swell`), written into chiff-organ; never published | MIT, what it writes CC BY-SA 4.0 ([README](tuning/swell/README.md)) |
 | `tuning/rooms` | the recipe of the timeline's rooms (`tune-rooms`); never published | MIT ([README](tuning/rooms/README.md)) |
 | `tuning/piano` | the piano's recipe (`tune-piano`), its release so far; never published | MIT ([README](tuning/piano/README.md)) |

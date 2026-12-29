@@ -16,6 +16,9 @@
 //! # Ok::<(), chiff::Error>(())
 //! ```
 
+#[path = "../data/flues.rs"]
+mod flues;
+
 #[path = "../data/swell.rs"]
 mod swell;
 
@@ -33,7 +36,8 @@ pub const CREDITS: &[chiff::Credit] = &[
         "Lars Palo, Graham Goode and Panos Ghekas",
         "CC BY-SA 2.5 SE",
         "https://familjenpalo.se/vpo/download/",
-        "the Principal 8′ (and the ranks voiced as it), the Trumpet 8′, the Oboe 8′, \
+        "the Principal 8′ (and the Mixture IV, voiced as it), the Octave 4′, the Quint 2⅔′, \
+         the Superoctave 2′, the Gedackt 8′ (Gedackt and Borduna), the Trumpet 8′, the Oboe 8′, \
          the reeds' levels against the Principal, the chiff",
     ),
     chiff::Credit::new(
@@ -42,20 +46,6 @@ pub const CREDITS: &[chiff::Credit] = &[
         "CC0",
         "https://github.com/sgossner/VCSL",
         "the Gedackt 8′ (pipe organ, quiet, and Renaissance 8ft)",
-    ),
-    chiff::Credit::new(
-        "Silbermann Brüstungspositiv, Virtual Acoustic Object",
-        "Dominik Ukolov, Musikinstrumentenmuseum der Universität Leipzig",
-        "CC BY-SA 4.0",
-        "https://zenodo.org/records/22151507",
-        "the Gedackt 8′",
-    ),
-    chiff::Credit::new(
-        "Cuntz Positiv, Virtual Acoustic Object",
-        "Dominik Ukolov, Musikinstrumentenmuseum der Universität Leipzig",
-        "CC BY-SA 4.0",
-        "https://zenodo.org/records/22151203",
-        "the Gedackt 8′",
     ),
     chiff::Credit::new(
         "Swellbox modeling, recordings of three organs",

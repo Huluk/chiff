@@ -1,0 +1,37 @@
+# How the pipes of a stop, and the stops of a pooled one, become one table.
+
+[data.stops_gedackt]
+value = ["pitea:POSGedakt8", "pitea:SVBorduna8", "vcsl-organ:Pipe Organ/Quiet", "vcsl-organ:Renaissance Organ/8'"]
+by = "claude"
+date = "2026-12-29"
+why = "a Gedackt pooled from four stopped stops, none of them alone; Lars Hansen chose the two of Piteå for the two of the Musikinstrumentenmuseum Leipzig, which needed a credit of their own"
+
+[data.step]
+value = 6
+by = "claude"
+date = "2026-12-29"
+why = "semitones from one row to the next, as in the Principal's table"
+
+[data.reach]
+value = 3
+by = "claude"
+date = "2026-12-29"
+why = "a row is the median of the pipes up to this many semitones off, as one pipe differs from the next by several dB; so measured, the Principal gives its table as it stands"
+
+[limits.level]
+value = [-60.0, 30.0]
+by = "claude"
+date = "2026-12-29"
+why = "dB against the first partial; softer partials are not heard, and the recordings' noise is near"
+
+[limits.lead]
+value = [0.15, 1.5]
+by = "claude"
+date = "2026-12-29"
+why = "times the first partial's fade; the lower as the Gedackt had it before, the upper as the swell of a hall reads as a slower start"
+
+[tolerance."*"]
+value = 0.0
+by = "claude"
+date = "2026-12-29"
+why = "chiff has the fit's values"

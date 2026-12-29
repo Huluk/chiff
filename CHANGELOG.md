@@ -5,6 +5,12 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **The organ's stops sound closer to a recorded organ**: the Octave, the Quint and the
+  Superoctave have voices of their own instead of the Principal's, and the Gedackt is
+  measured anew, a little rounder. The Principal, the Mixture and the reeds are as before
+  where they sound alone. The organ's `revision` is 7. `chiff_organ::CREDITS` no longer
+  names the two positives of the Musikinstrumentenmuseum Leipzig: whoever ships this
+  version need not credit them.
 - **The organ has a swell box**: `Organ::swell` closes its shutters, `Swell::percent` from 100,
   open, to 0, closed, and the organ gets quieter and duller
   ([guide](doc/instruments/organ.md#swell-box)). In JSON `"swell"`. Without it nothing

@@ -24,6 +24,7 @@ members = [
     "tuning/harpsichord-stops",
     "tuning/piano",
     "tuning/rooms",
+    "tuning/flues",
     "tuning/swell",
     "tuning/upright",
     "tuning/voice",

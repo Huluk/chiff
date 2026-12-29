@@ -1,0 +1,16 @@
+[package]
+name = "tune-flues"
+description = "The organ's flue stops: their harmonics and how they speak, from recordings"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-organ = { path = "../../crates/chiff-organ" }
+chiff-tune = { path = "../../crates/chiff-tune" }
+rustfft = "6.4.1"
+serde = { version = "1", features = ["derive"] }

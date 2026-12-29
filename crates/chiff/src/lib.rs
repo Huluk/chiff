@@ -117,6 +117,11 @@ pub mod tuning {
         };
     }
 
+    /// The voices of the organ's flue stops.
+    pub mod flues {
+        pub use crate::instrument::organ::data::tuning::{Rows, shipped};
+    }
+
     /// What the organ's swell box takes, closed.
     pub mod swell {
         pub use crate::instrument::organ::swell::tuning::{close, shipped, takes};

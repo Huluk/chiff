@@ -90,7 +90,7 @@ One small binary per instrument under `tuning/<instrument>/`
 (`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/harp/`,
 `tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
 `tuning/guitar/`, `tuning/guitar-slurs/`) that of the timeline's rooms
-(`tuning/rooms/`) and that of the organ's swell box (`tuning/swell/`) implements `recipe::Recipe` and calls `recipe::main`.
+(`tuning/rooms/`) and those of the organ's flue stops (`tuning/flues/`) and swell box (`tuning/swell/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
 ```sh
@@ -134,8 +134,9 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | harpsichord | no | read off the tables and rounded by hand |
 | voice: formants, bandwidths, pulse, tilt, spreads | nearly: 37 of 42 formants within 3 %, bandwidths within 21 % | its recipe fits them again; A and the women's U differ, as six of the twenty singers fitted then are held back now, see [its recipe](../../tuning/voice/README.md) |
 | voice: classical vowels, waver, high notes, high band | no | fitted in Tontreffer to rendered notes or by scripts not found |
-| organ's swell box | yes (2026-12-29) | |
-| flute, the organ's pipes, claves, metronome | not tried | no recipe |
+| organ's flue stops, swell box | yes (2026-12-29) | |
+| organ's Principal | nearly: its partials within 1.2 dB by the median | fitted in Tontreffer; the flue stops' recipe compares it with the recordings, see [its recipe](../../tuning/flues/README.md) |
+| flute, the organ's reeds, claves, metronome | not tried | no recipe |
 
 ## Spectrograms and comparison sheets
 

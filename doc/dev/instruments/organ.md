@@ -2,7 +2,7 @@
 
 - **Use it:** [organ](../../instruments/organ.md)
 - **Code:** `crates/chiff/src/instrument/organ/`, on the additive tone of `synth/`
-- **Recipe:** of the [swell box](../../../tuning/swell/README.md) alone; what the rest is fitted to is [below](#fitted-to)
+- **Recipes:** of the [flue stops](../../../tuning/flues/README.md) but the Principal, and of the [swell box](../../../tuning/swell/README.md); what the rest is fitted to is [below](#fitted-to)
 
 ## Compass
 
@@ -21,7 +21,7 @@ at which every drawn rank would (or below 1 Hz) is
 an 8′ stop drawn, else from about a quarter of it with the Octave or a
 broken-back Superoctave as the lowest rank, a sixth with the Quint or
 the Mixture.
-The flue stops' voices are measured from C2 (MIDI 36); below it, F1
+The flue stops' voices are measured from the key C2 (MIDI 36); below it, F1
 to B1 sound with C2's partials. The Trumpet's and the Oboe's have
 harmonic rows from F1 (MIDI 29), the rows of 29 to 31 (Trumpet) and
 29 to 34 (Oboe) equal. A partial at or above half the sample rate is
@@ -89,12 +89,14 @@ fixed by key and rank. A run draws all its notes from its seed.
 
 ## Fitted to
 
-The Principal 8′ (and the ranks voiced as it), the Trumpet 8′ and the
-Oboe 8′, the reeds' levels against the Principal and the chiff's puff
-are measured on the Piteå School of Music organ sample set (CC BY-SA 2.5
-SE); the Gedackt 8′ is pooled from the Versilian Community Sample
-Library (CC0) and the Silbermann and Cuntz positives of the
-Musikinstrumentenmuseum der Universität Leipzig (CC BY-SA 4.0). The
+The stops are measured on the Piteå School of Music organ sample set
+(CC BY-SA 2.5 SE). The Gedackt 8′ is pooled from two stops of it and two
+of the Versilian Community Sample Library (CC0). The Octave 4′, the Quint
+and the Superoctave have voices of their own, as has the Gedackt, fitted by
+[their recipe](../../../tuning/flues/README.md); the Mixture is voiced as the
+Principal 8′. The Principal, the reeds, the reeds' levels against the
+Principal and the chiff's puff come from Tontreffer, without a recipe. The
+levels of the ranks were set by ear. The
 measured values live in `chiff-organ` alone, which says what using
 them asks of a caller (`OrganStops::credits`,
 [its credits](../../../crates/chiff-organ/CREDITS.md)); `chiff` holds the
