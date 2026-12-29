@@ -12,6 +12,9 @@ use super::swell::SwellBox;
 pub struct OrganStops {
     pub(crate) principal: FlueVoice,
     pub(crate) gedackt: FlueVoice,
+    pub(crate) octave: FlueVoice,
+    pub(crate) quint: FlueVoice,
+    pub(crate) superoctave: FlueVoice,
     pub(crate) trumpet: ReedVoice,
     pub(crate) oboe: ReedVoice,
     pub(crate) levels: [&'static [f64]; 8],
@@ -21,9 +24,8 @@ pub struct OrganStops {
 }
 
 impl OrganStops {
-    /// The stops of these voices: the Principal's for the Principal 8′,
-    /// the Octave 4′, the Quint, the Superoctave and the Mixture, the
-    /// Gedackt's, the Trumpet's and the Oboe's for their own stops;
+    /// The stops of these voices: the Principal's for the Principal 8′ and
+    /// the Mixture, the others for their own stops;
     /// `levels` the dB of each rank of each stop in [`super::OrganStop::ALL`]'s
     /// order, `puff` the chiff's puff in dB by MIDI note, `swell` what the closed
     /// swell box takes.
@@ -32,6 +34,9 @@ impl OrganStops {
     pub const fn new(
         principal: FlueVoice,
         gedackt: FlueVoice,
+        octave: FlueVoice,
+        quint: FlueVoice,
+        superoctave: FlueVoice,
         trumpet: ReedVoice,
         oboe: ReedVoice,
         levels: [&'static [f64]; 8],
@@ -47,6 +52,9 @@ impl OrganStops {
         OrganStops {
             principal,
             gedackt,
+            octave,
+            quint,
+            superoctave,
             trumpet,
             oboe,
             levels,
@@ -205,5 +213,33 @@ impl ReedVoice {
             flicker,
             noise,
         }
+    }
+}
+
+/// What the flue stops' recipe (`tuning/flues`) sees of them.
+#[cfg(feature = "tuning")]
+pub mod tuning {
+    use super::super::tone::{Voice, voice_of};
+    use super::OrganStops;
+    use crate::OrganStop;
+
+    /// A voice's rows by MIDI note, as [`super::FlueVoice`] has them.
+    pub struct Rows {
+        pub harmonics: Vec<(i32, Vec<f64>)>,
+        pub broad: Vec<(i32, f64)>,
+        pub leads: Vec<(i32, Vec<f64>)>,
+    }
+
+    /// The voice `stop` has in `stops`, if it is a flue stop.
+    pub fn shipped(stops: &OrganStops, stop: OrganStop) -> Option<Rows> {
+        let Voice::Flue(voice) = voice_of(stops, stop) else {
+            return None;
+        };
+        let owned = |rows: super::Rows| rows.iter().map(|&(n, row)| (n, row.to_vec())).collect();
+        Some(Rows {
+            harmonics: owned(voice.harmonics),
+            broad: voice.broad.to_vec(),
+            leads: owned(voice.leads),
+        })
     }
 }

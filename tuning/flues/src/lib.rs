@@ -1,0 +1,554 @@
+//! The recipe of the organ's flue stops: the harmonics of their pipes and how
+//! these speak, from recordings of organs pipe by pipe.
+
+mod pipe;
+
+use chiff::tuning::flues as tuning;
+use chiff::{
+    Instrument, InstrumentKind, Micros, Note, Organ, OrganStop, Registration, Renderer, Sound,
+};
+use chiff_tune::inputs::Inputs;
+use chiff_tune::manifest::Row;
+use chiff_tune::measure::audio::Audio;
+use chiff_tune::play::write_wav;
+use chiff_tune::provenance::{Fitted, Measured, Selection};
+use chiff_tune::recipe::{Context, Corpus, Fields, Recipe};
+use chiff_tune::{Error, Result, Workspace, cache};
+use pipe::Pipe;
+use std::fmt::Write;
+use std::path::Path;
+
+/// The rate `listen` renders at.
+const RATE: u32 = 44_100;
+
+/// The corpora: Piteå's organ and the Versilian library's.
+const CORPORA: [&str; 2] = ["pitea", "vcsl-organ"];
+
+/// Where a corpus has the pipes of the Principal, whose table is not written
+/// but compared.
+const PRINCIPAL: &str = "pitea:HVPrincipal8";
+
+/// A voice fitted.
+struct Stop {
+    /// Its name in the inputs and in what is written.
+    name: &'static str,
+    /// What a comment calls it.
+    title: &'static str,
+    /// The recorded stops it is measured on, as `corpus:folder`; None where the
+    /// inputs name them.
+    on: Option<&'static str>,
+    stop: OrganStop,
+}
+
+const STOPS: [Stop; 4] = [
+    Stop {
+        name: "gedackt",
+        title: "The Gedackt 8′, pooled from four stopped stops",
+        on: None,
+        stop: OrganStop::Gedackt8,
+    },
+    Stop {
+        name: "octave",
+        title: "The Octave 4′",
+        on: Some("pitea:HVOktava4"),
+        stop: OrganStop::Octave4,
+    },
+    Stop {
+        name: "quint",
+        title: "The Quint 2⅔′",
+        on: Some("pitea:POSKvinta223"),
+        stop: OrganStop::Quint2_2_3,
+    },
+    Stop {
+        name: "superoctave",
+        title: "The Superoctave 2′",
+        on: Some("pitea:HVOktava2"),
+        stop: OrganStop::Superoctave2,
+    },
+];
+
+/// The recipe of the flue stops.
+pub struct FluesRecipe;
+
+/// A voice as chiff has it: rows by the MIDI note its pipes sound.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Voice {
+    name: String,
+    /// The partials in dB against the first.
+    harmonics: Vec<(i32, Vec<f64>)>,
+    /// Milliseconds the first partial fades in over.
+    broad: Vec<(i32, f64)>,
+    /// The fades of the others, as parts of that.
+    leads: Vec<(i32, Vec<f64>)>,
+}
+
+/// The voices fitted, the Gedackt's first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Voices {
+    voices: Vec<Voice>,
+    /// How far each recorded stop lies from its voice, for the report: the
+    /// stop, the voice's name, and how far off it is, pipe by pipe and together,
+    /// and together from the Principal's voice.
+    against: Vec<(String, String, [f64; 3])>,
+}
+
+impl Fields for Voices {
+    fn fields(&self) -> Vec<(String, f64)> {
+        let mut fields = Vec::new();
+        for voice in &self.voices {
+            let name = &voice.name;
+            for (kind, rows) in [("harmonics", &voice.harmonics), ("leads", &voice.leads)] {
+                for (note, values) in rows {
+                    for (i, &value) in values.iter().enumerate() {
+                        fields.push((format!("{name}.{kind}.{note}.{i}"), value));
+                    }
+                }
+            }
+            for &(note, value) in &voice.broad {
+                fields.push((format!("{name}.broad.{note}"), value));
+            }
+        }
+        fields
+    }
+}
+
+/// The key a file's pipe is played by and how many semitones over it the pipe
+/// sounds.
+fn key_of(path: &str) -> Result<(i32, f64)> {
+    let wrong = || Error::new(format!("{path}: no key in its name"));
+    let (folder, file) = path.rsplit_once('/').ok_or_else(wrong)?;
+    if let Some(key) = file.get(..3).and_then(|key| key.parse().ok()) {
+        let over = match folder {
+            "HVOktava4" => 12.0,
+            "HVOktava2" => 24.0,
+            "POSKvinta223" => 12.0 * 3f64.log2(),
+            _ => 0.0,
+        };
+        return Ok((key, over));
+    }
+    // `…_F#3_rr1.wav`, the C of MIDI 36 being C1.
+    let name = file.rsplit('_').nth(1).ok_or_else(wrong)?;
+    let (letter, octave) = name.split_at(name.len() - 1);
+    let names = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
+    let step = names.iter().position(|n| *n == letter).ok_or_else(wrong)?;
+    let octave: i32 = octave.parse().map_err(|_| wrong())?;
+    Ok((12 * (octave + 2) + step as i32, 0.0))
+}
+
+fn hz_of(note: f64) -> f64 {
+    440.0 * 2f64.powf((note - 69.0) / 12.0)
+}
+
+fn note_of(hz: f64) -> f64 {
+    69.0 + 12.0 * (hz / 440.0).log2()
+}
+
+/// The pipes of the recorded stop `on`, by the notes they sound.
+fn pipes<'a>(data: &[&'a Measured<Pipe>], on: &str) -> Result<Vec<(f64, &'a Pipe)>> {
+    let (corpus, folder) = on
+        .split_once(':')
+        .ok_or_else(|| Error::new(format!("{on}: not corpus:folder")))?;
+    let mut found = Vec::new();
+    for item in data {
+        let inside = item.row.path.rsplit_once('/').map_or("", |(dir, _)| dir);
+        if item.manifest().corpus == corpus
+            && (inside == folder || inside.ends_with(&format!("/{folder}")))
+        {
+            found.push((note_of(item.value.hz), &item.value));
+        }
+    }
+    if found.is_empty() {
+        return Err(Error::new(format!("{on}: no pipes")));
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    Ok(found)
+}
+
+/// What the inputs choose.
+struct Choices {
+    step: i32,
+    reach: f64,
+    level: (f64, f64),
+    lead: (f64, f64),
+}
+
+impl Choices {
+    fn of(inputs: &Inputs) -> Result<Choices> {
+        let bounds = |name: &str| match inputs.limit(name)?.numbers()?[..] {
+            [low, high] => Ok((low, high)),
+            _ => Err(Error::new(format!("limits.{name}: not two numbers"))),
+        };
+        Ok(Choices {
+            step: inputs.data("step")?.number()? as i32,
+            reach: inputs.data("reach")?.number()?,
+            level: bounds("level")?,
+            lead: bounds("lead")?,
+        })
+    }
+}
+
+/// `value` to `digits` after the point.
+fn rounded(value: f64, digits: i32) -> f64 {
+    let scale = 10f64.powi(digits);
+    // Not -0.
+    (value * scale).round() / scale + 0.0
+}
+
+/// The middle of `values`, of an even count the mean of the middle two: among
+/// four stops neither the brighter nor the duller of these.
+fn median(values: &[f64]) -> Option<f64> {
+    let mut values = values.to_vec();
+    values.sort_by(f64::total_cmp);
+    let (low, high) = (values.len().checked_sub(1)? / 2, values.len() / 2);
+    Some((values[low] + values[high]) / 2.0)
+}
+
+/// `values` made to fall or stay from each to the next, by the means of those
+/// that do not (pool adjacent violators).
+fn falling(values: &[f64]) -> Vec<f64> {
+    let mut pools: Vec<(f64, usize)> = Vec::new();
+    for &value in values {
+        pools.push((value, 1));
+        while let [.., (a, n), (b, m)] = pools[..]
+            && b > a
+        {
+            pools.truncate(pools.len() - 2);
+            let count = n + m;
+            pools.push(((a * n as f64 + b * m as f64) / count as f64, count));
+        }
+    }
+    let spread = |&(value, count): &(f64, usize)| std::iter::repeat_n(value, count);
+    pools.iter().flat_map(spread).collect()
+}
+
+/// The voice `name` of the recorded stops `on`: at each row the median of the
+/// pipes within reach of each stop, then of the stops.
+fn voice(name: &str, on: &[Vec<(f64, &Pipe)>], choices: &Choices) -> Result<Voice> {
+    let lowest = on.iter().map(|pipes| pipes[0].0.round() as i32);
+    let highest = on
+        .iter()
+        .map(|pipes| pipes[pipes.len() - 1].0.round() as i32);
+    let (low, high) = (
+        lowest.min().unwrap_or_default(),
+        highest.max().unwrap_or_default(),
+    );
+    let notes: Vec<i32> = (low..=high).step_by(choices.step as usize).collect();
+    let mut voice = Voice {
+        name: name.to_owned(),
+        harmonics: Vec::new(),
+        broad: Vec::new(),
+        leads: Vec::new(),
+    };
+    let mut rises = Vec::new();
+    for &note in &notes {
+        // Of each stop the pipes that count here.
+        let near: Vec<Vec<&Pipe>> = on
+            .iter()
+            .map(|pipes| {
+                let within =
+                    |p: &&(f64, &Pipe)| (p.0 - f64::from(note)).abs() < choices.reach + 0.5;
+                pipes.iter().filter(within).map(|p| p.1).collect::<Vec<_>>()
+            })
+            .filter(|pipes| !pipes.is_empty())
+            .collect();
+        let middle = |of: &dyn Fn(&[&Pipe]) -> Option<f64>| {
+            let each: Vec<f64> = near.iter().filter_map(|pipes| of(pipes)).collect();
+            median(&each)
+        };
+        let nothing = || Error::new(format!("{name}: no pipe speaks near {note}"));
+        let level = |n: usize| {
+            let (floor, top) = choices.level;
+            let of = |pipes: &[&Pipe]| {
+                let levels: Vec<f64> = pipes
+                    .iter()
+                    .map(|p| p.levels[n].unwrap_or(floor).clamp(floor, top))
+                    .collect();
+                median(&levels)
+            };
+            Ok(rounded(middle(&of).ok_or_else(nothing)?, 1))
+        };
+        let levels = (0..pipe::PARTIALS).map(level).collect::<Result<_>>()?;
+        voice.harmonics.push((note, levels));
+        let rise = |pipes: &[&Pipe]| median(&pipes.iter().map(|p| p.rise_ms).collect::<Vec<_>>());
+        rises.push(middle(&rise).ok_or_else(nothing)?);
+        let mut leads: Vec<f64> = Vec::new();
+        for n in 1..pipe::SPOKEN {
+            let of = |pipes: &[&Pipe]| {
+                let span = |n: usize| {
+                    median(
+                        &pipes
+                            .iter()
+                            .filter_map(|p| p.spans_ms[n])
+                            .collect::<Vec<_>>(),
+                    )
+                };
+                Some(span(n)? / span(0)?)
+            };
+            // One never heard starts as the one below it.
+            let lead = middle(&of).unwrap_or(leads.last().copied().unwrap_or(1.0));
+            leads.push(rounded(lead.clamp(choices.lead.0, choices.lead.1), 2));
+        }
+        voice.leads.push((note, leads));
+    }
+    let rises = falling(&rises);
+    voice.broad = notes
+        .iter()
+        .zip(rises)
+        .map(|(&note, ms)| (note, rounded(ms, 0)))
+        .collect();
+    Ok(voice)
+}
+
+fn shipped(name: &str, voice: tuning::Rows) -> Voice {
+    Voice {
+        name: name.to_owned(),
+        harmonics: voice.harmonics,
+        broad: voice.broad,
+        leads: voice.leads,
+    }
+}
+
+/// How far in dB the partials 2 to 6 of `pipes` lie from the curve of `voice`,
+/// by the median: pipe by pipe, and the pipes together (their median over
+/// a table row's reach).
+fn off(voice: &Voice, pipes: &[(f64, &Pipe)], choices: &Choices) -> [f64; 2] {
+    let at = |note: f64, n: usize| {
+        let rows = &voice.harmonics;
+        let last = rows.len() - 1;
+        let i = rows
+            .iter()
+            .position(|r| f64::from(r.0) > note)
+            .unwrap_or(last)
+            .max(1);
+        let (a, b) = (&rows[i - 1], &rows[i]);
+        let t = ((note - f64::from(a.0)) / f64::from(b.0 - a.0)).clamp(0.0, 1.0);
+        a.1[n] + t * (b.1[n] - a.1[n])
+    };
+    let level = |p: &Pipe, n: usize| p.levels[n].unwrap_or(choices.level.0).max(choices.level.0);
+    let (mut alone, mut together) = (Vec::new(), Vec::new());
+    for &(note, pipe) in pipes {
+        for n in 1..6 {
+            alone.push((level(pipe, n) - at(note, n)).abs());
+            let near: Vec<f64> = pipes
+                .iter()
+                .filter(|p| (p.0 - note).abs() < choices.reach + 0.5)
+                .map(|p| level(p.1, n))
+                .collect();
+            together.push((median(&near).unwrap_or_default() - at(note, n)).abs());
+        }
+    }
+    [alone, together].map(|all| median(&all).unwrap_or_default())
+}
+
+impl Recipe for FluesRecipe {
+    const NAME: &'static str = "flues";
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Organ);
+    const CREDITS: &'static str = "crates/chiff-organ/CREDITS.md";
+    const OUTPUT: &'static str = "crates/chiff-organ/data/flues.rs";
+    type Measured = Pipe;
+    type Tuned = Voices;
+
+    fn corpora(&self) -> Vec<&'static str> {
+        CORPORA.to_vec()
+    }
+
+    fn measure(&self, file: &Path, row: &Row, _: &Corpus<'_>) -> Result<Option<Pipe>> {
+        let (key, over) = key_of(&row.path)?;
+        let channels = Audio::read_channels(file)?;
+        let pipe = pipe::measure(&channels, hz_of(f64::from(key) + over));
+        let named = |e| Error::new(format!("{}: {e}", row.path));
+        pipe.map(Some).map_err(named)
+    }
+
+    fn fit(&self, data: &Selection<'_, Pipe>, cx: &Context<'_>) -> Result<Fitted<Voices>> {
+        let choices = Choices::of(cx.inputs)?;
+        let principal = tuning::shipped(&chiff_organ::STOPS, OrganStop::Principal8);
+        let principal = shipped("principal", principal.expect("a flue stop"));
+        let mut against = Vec::new();
+        let mut compare = |on: &str, voice: &Voice, pipes: &[(f64, &Pipe)]| {
+            let [alone, together] = off(voice, pipes, &choices);
+            let [_, before] = off(&principal, pipes, &choices);
+            against.push((on.into(), voice.name.clone(), [alone, together, before]));
+        };
+        compare(PRINCIPAL, &principal, &pipes(data.items(), PRINCIPAL)?);
+        let mut voices = Vec::new();
+        for stop in &STOPS {
+            let names = match stop.on {
+                Some(on) => vec![on.to_owned()],
+                None => cx.inputs.data(&format!("stops_{}", stop.name))?.names()?,
+            };
+            let on: Vec<_> = names
+                .iter()
+                .map(|on| pipes(data.items(), on))
+                .collect::<Result<_>>()?;
+            let voice = voice(stop.name, &on, &choices)?;
+            for (name, pipes) in names.iter().zip(&on) {
+                compare(name, &voice, pipes);
+            }
+            voices.push(voice);
+        }
+        Ok(data.fitted(Voices { voices, against }))
+    }
+
+    fn shipped(&self) -> Voices {
+        let of = |stop: &Stop| {
+            let voice = tuning::shipped(&chiff_organ::STOPS, stop.stop);
+            shipped(stop.name, voice.expect("a flue stop"))
+        };
+        Voices {
+            voices: STOPS.iter().map(of).collect(),
+            against: Vec::new(),
+        }
+    }
+
+    fn emit(&self, voices: &Voices) -> String {
+        let mut text = String::from(
+            "// Licence of these values: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0).
+//
+// Of each voice, by the MIDI note its pipes sound: its partials in dB; the ms
+// its first partial fades in over; partials 2 to 9's fades as parts of that.
+
+use chiff::organ_data::FlueVoice;
+",
+        );
+        let list = |values: &[f64]| {
+            let values: Vec<String> = values.iter().map(|v| format!("{v:?}")).collect();
+            values.join(", ")
+        };
+        for (stop, voice) in STOPS.iter().zip(&voices.voices) {
+            let rows = |rows: &[(i32, Vec<f64>)]| -> String {
+                let row = |(note, values): &(i32, Vec<f64>)| {
+                    format!("        ({note}, &[{}]),\n", list(values))
+                };
+                rows.iter().map(row).collect()
+            };
+            let broad: Vec<String> = voice
+                .broad
+                .iter()
+                .map(|(n, ms)| format!("({n}, {ms:?})"))
+                .collect();
+            let _ = write!(
+                text,
+                "
+/// {}.
+#[rustfmt::skip]
+pub(crate) const {}: FlueVoice = FlueVoice::new(
+    &[
+{}    ],
+    &[{}],
+    &[
+{}    ],
+);
+",
+                stop.title,
+                stop.name.to_uppercase(),
+                rows(&voice.harmonics),
+                broad.join(", "),
+                rows(&voice.leads),
+            );
+        }
+        text
+    }
+
+    fn report(&self, fit: &Fitted<Voices>, _: &Selection<'_, Pipe>) -> Result<String> {
+        let mut text = String::from(
+            "# Partials 2 to 6 against the recordings, in dB, by the median\n\n\
+             | Recorded stop | Voice | Each pipe | Pipes together | Together, by the Principal's voice |\n\
+             |---|---|---|---|---|\n",
+        );
+        for (on, voice, [alone, together, before]) in &fit.value().against {
+            let _ = writeln!(
+                text,
+                "| {on} | {voice} | {alone:.1} | {together:.1} | {before:.1} |"
+            );
+        }
+        Ok(text)
+    }
+}
+
+/// Writes into `to`, for each voice fitted, `<voice>-recorded.wav`, pipes of
+/// Piteå's as recorded, and `<voice>-chiff.wav`, chiff's on the same keys, for
+/// `chiff-tune compare`.
+pub fn listen(ws: &Workspace, to: &Path) -> Result<String> {
+    std::fs::create_dir_all(to).map_err(|e| Error::new(format!("{}: {e}", to.display())))?;
+    let manifest = ws.manifest("pitea")?;
+    let failed = |e: chiff::Error| Error::new(e.to_string());
+    let mut renderer = Renderer::new(RATE)
+        .map_err(failed)?
+        .with_data(chiff_organ::data());
+    let second = RATE as usize;
+    let mut written = Vec::new();
+    for stop in &STOPS {
+        let folder = stop.on.unwrap_or("pitea:POSGedakt8");
+        let folder = folder.trim_start_matches("pitea:");
+        let (mut recorded, mut own) = (Vec::new(), Vec::new());
+        for key in [36, 48, 60, 72] {
+            let named = |row: &&Row| {
+                let start = format!("{folder}/{key:03}");
+                row.path.starts_with(&start)
+            };
+            let row = manifest.rows.iter().find(named);
+            let row = row.ok_or_else(|| Error::new(format!("{folder}: no key {key}")))?;
+            cache::verify(&ws.cache, &manifest, [row])?;
+            let channels = Audio::read_channels(&ws.cache.file("pitea", row))?;
+            let organ = Organ::default().registration(Registration::new(&[stop.stop]));
+            let note = Note::new(
+                Instrument::Organ(organ),
+                hz_of(f64::from(key)),
+                Micros(1_500_000),
+            );
+            let note = renderer.render(&Sound::Note(note)).map_err(failed)?.samples;
+            let count = channels.len() as f64;
+            let mixed = |i: usize| {
+                let sum: f64 = channels.iter().filter_map(|c| c.samples.get(i)).sum();
+                (sum / count) as f32
+            };
+            let mut take: Vec<f32> = (0..3 * second / 2).map(mixed).collect();
+            // As loud as chiff's, and let go as shortly.
+            let rms = |x: &[f32]| {
+                let part = &x[second / 2..5 * second / 4];
+                part.iter()
+                    .map(|v| f64::from(*v).powi(2))
+                    .sum::<f64>()
+                    .sqrt()
+            };
+            let gain = (rms(&note) / rms(&take)) as f32;
+            let fade = second / 20;
+            let length = take.len();
+            for (i, value) in take.iter_mut().enumerate() {
+                *value *= gain * ((length - i) as f32 / fade as f32).min(1.0);
+            }
+            for (samples, sound) in [(&mut recorded, take), (&mut own, note)] {
+                samples.extend(&sound);
+                samples.resize(samples.len().next_multiple_of(2 * second), 0.0);
+            }
+        }
+        for (what, samples) in [("recorded", recorded), ("chiff", own)] {
+            let path = to.join(format!("{}-{what}.wav", stop.name));
+            write_wav(&path, RATE, &samples)?;
+            written.push(path.display().to_string());
+        }
+    }
+    Ok(written.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_keys_of_both_libraries() {
+        assert_eq!(key_of("HVOktava2/067-G.wav").unwrap(), (67, 24.0));
+        let path = "Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#2_rr1.wav";
+        assert_eq!(key_of(path).unwrap(), (51, 0.0));
+        assert!(key_of("HVOktava2/G.wav").is_err());
+    }
+
+    #[test]
+    fn makes_a_scale_fall() {
+        assert_eq!(falling(&[5.0, 3.0, 4.0, 1.0]), [5.0, 3.5, 3.5, 1.0]);
+        assert_eq!(falling(&[1.0, 2.0, 6.0]), [3.0, 3.0, 3.0]);
+    }
+}

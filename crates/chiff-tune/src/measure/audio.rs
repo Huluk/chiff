@@ -1,6 +1,6 @@
-//! Audio in: a WAV, AIFF or FLAC file, and halved to a working rate.
+//! Audio in: a WAV, AIFF, FLAC or WavPack file, and halved to a working rate.
 
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::path::Path;
 
 use crate::{Error, Result, fail};
@@ -83,8 +83,14 @@ impl Audio {
     }
 
     /// The channels of the file at `path`, by its name a WAV or FLAC file,
-    /// or an AIFF file, mixed to one.
+    /// or an AIFF file, mixed to one; whatever its name, WavPack by how it
+    /// starts, as GrandOrgue's packages name such files `.wav`.
     pub fn read_channels(path: &Path) -> Result<Vec<Audio>> {
+        let mut start = [0; 4];
+        let mut file = std::fs::File::open(path).map_err(crate::io_at(path))?;
+        if file.read_exact(&mut start).is_ok() && &start == b"wvpk" {
+            return Audio::read_wavpack_channels(path);
+        }
         match path.extension().and_then(|e| e.to_str()) {
             Some("aif" | "aiff") => Ok(vec![Audio::read_aiff(path)?]),
             Some("flac") => Audio::read_flac_channels(path),
@@ -110,6 +116,34 @@ impl Audio {
                 rate: info.sample_rate,
             })
             .collect())
+    }
+
+    /// The channels of the lossless WavPack file at `path`, of one or two
+    /// channels of integers, each alone; refused where a checksum fails.
+    pub fn read_wavpack_channels(path: &Path) -> Result<Vec<Audio>> {
+        let at = |e: &dyn std::fmt::Display| Error::new(format!("{}: {e}", path.display()));
+        let bytes = std::fs::read(path).map_err(crate::io_at(path))?;
+        let (first, _) = oxideav_wavpack::parse_block(&bytes).map_err(|e| at(&e))?;
+        let flags = first.flags();
+        if flags.float_data || flags.hybrid || flags.multichannel_marker != 3 {
+            return Err(at(&"not lossless integers in one or two channels"));
+        }
+        let rate = first.sample_rate().map_err(|e| at(&e))?;
+        let rate = rate.ok_or_else(|| at(&"no sample rate"))?;
+        let channels = if flags.mono { 1 } else { 2 };
+        let scale = f64::from(1u32 << (8 * u32::from(flags.bytes_per_sample()) - 1));
+        let (values, whole) = oxideav_wavpack::decode_stream_muted(&bytes).map_err(|e| at(&e))?;
+        if !whole {
+            return Err(at(&"a checksum differs"));
+        }
+        let channel = |c: usize| Audio {
+            samples: values
+                .chunks_exact(channels)
+                .map(|frame| f64::from(frame[c]) / scale)
+                .collect(),
+            rate,
+        };
+        Ok((0..channels).map(channel).collect())
     }
 
     /// The uncompressed AIFF file at `path` (8 to 32 bits), its channels
@@ -346,6 +380,26 @@ mod tests {
         bytes[4..8].copy_from_slice(&length.to_le_bytes());
         std::fs::write(&path, bytes).unwrap();
         assert_eq!(Audio::read_wav(&path).unwrap(), audio);
+    }
+
+    #[test]
+    fn reads_wavpack_named_wav() {
+        let frame = |i: i32| [(i * 37) % 9000 - 4000, 16_384 - i];
+        let values: Vec<i32> = (0..3000).flat_map(frame).collect();
+        let profile = oxideav_wavpack::DecorrProfile::Normal;
+        let mut bytes = oxideav_wavpack::encode_stream_stereo_best(&values, 0, 2, profile).unwrap();
+        let path = scratch("wavpack").join("a.wav");
+        std::fs::write(&path, &bytes).unwrap();
+        let channels = Audio::read_channels(&path).unwrap();
+        assert_eq!(channels.len(), 2);
+        for (i, frame) in values.chunks(2).enumerate() {
+            assert_eq!(channels[0].samples[i], f64::from(frame[0]) / 32_768.0);
+            assert_eq!(channels[1].samples[i], f64::from(frame[1]) / 32_768.0);
+        }
+        let last = bytes.len() - 20;
+        bytes[last] ^= 0x55;
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(Audio::read_channels(&path).is_err());
     }
 
     #[test]
