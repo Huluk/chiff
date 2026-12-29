@@ -52,6 +52,11 @@ export class ChiffPlayer extends EventTarget {
   readonly position: number;
   /** Seconds, the last note's release included; 0 without a piece. */
   readonly duration: number;
+  /**
+   * Seconds into the piece at which its 0:00 falls, so that its first notes are
+   * heard on time; 0 without a piece.
+   */
+  readonly leadIn: number;
   /** Ends the worker and disconnects the node. */
   close(): void;
 }

@@ -8,14 +8,30 @@ What someone calling chiff meets differently, one section per version of
 - **The organ's stops sound closer to a recorded organ**: the Octave, the Quint and the
   Superoctave have voices of their own instead of the Principal's, and the Gedackt is
   measured anew, a little rounder. The Principal, the Mixture and the reeds are as before
-  where they sound alone. The organ's `revision` is 7. `chiff_organ::CREDITS` no longer
-  names the two positives of the Musikinstrumentenmuseum Leipzig: whoever ships this
-  version need not credit them.
-- **When a note is heard to start**: `Renderer::attack_point` gives the time from a note's
+  where they sound alone. `chiff_organ::CREDITS` no longer names the two positives of the
+  Musikinstrumentenmuseum Leipzig: whoever ships this version need not credit them.
+- **Notes are heard when they are written.** In runs and tracks every note now begins as much
+  sooner as its instrument takes to be heard: a flute up to 150 ms, a harp 20 ms, a
+  harpsichord hardly at all. Tracks of different instruments are in time with each other. A
+  piece therefore starts a little before its 0:00. `Timeline::lead_in` and
+  `Samples::lead_in` give how many samples
+  ([guide](doc/concepts.md#when-a-note-is-heard)). If you play a click or a picture along,
+  start it that much after the mixer. `Timeline::held` and `sample_at` count the lead-in, so
+  a repeat now goes to `held` minus `lead_in`. `revision` is 5 for the cello, 7 for the flute
+  and the clarinet, 8 for the organ, 10 for the voice. Single notes, chords and hits sound as
+  before, and so do the runs of the guitar.
+- **Rolled chords in a track end on the beat**, or wherever you like: by default the highest
+  note is heard at the chord's time, so a rising roll now begins before it.
+  `TrackChord::on_beat` puts the first or the last note there instead
+  ([guide](doc/tracks.md#rolled-chords)). In JSON `"on_beat"`.
+- **The lead-in in C, Dart and JavaScript**: `chiff_timeline_lead_in` and
+  `ChiffSamples.lead_in`, which makes the struct larger: compile against the new `chiff.h`.
+  `leadIn` in Dart and JavaScript, on the timeline, on what `render` returns and on
+  JavaScript's `ChiffPlayer`.
+- **When a single sound is heard**: `Renderer::attack_point` gives the time from a note's
   first sample to where it is heard, as a string slips off the finger or a flute finds its
   tone, `Renderer::attack_points` that of each note of a chord, and `Hit::attack_point_of`
-  that of a hit ([guide](doc/concepts.md#when-a-note-is-heard)). In Rust, for single sounds.
-  No sound changes.
+  that of a hit ([guide](doc/concepts.md#when-a-note-is-heard)). In Rust for now.
 - **The organ has a swell box**: `Organ::swell` closes its shutters, `Swell::percent` from 100,
   open, to 0, closed, and the organ gets quieter and duller
   ([guide](doc/instruments/organ.md#swell-box)). In JSON `"swell"`. Without it nothing

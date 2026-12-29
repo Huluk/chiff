@@ -38,9 +38,9 @@ fn releases_the_notes_of_a_melody() {
         note(64, 3000, 500),
     ];
     let track = Track::new(harpsichord(), Style::Melody, events);
-    let faded = session().plan(&track.clone().note_end(NoteEnd::Fade));
+    let faded = at_once().plan(&track.clone().note_end(NoteEnd::Fade));
     let faded = faded.unwrap();
-    let released = session().plan(&track).unwrap();
+    let released = at_once().plan(&track).unwrap();
     assert_eq!(
         sounds(&faded),
         [
@@ -120,7 +120,7 @@ fn keeps_the_balance_of_a_harmony_of_equals() {
     let harp = Instrument::Harp(Harp::default());
     for instrument in [piano(), guitar(), harp, harpsichord()] {
         let track = Track::new(instrument, Style::Harmony(Lead::Equal), events.clone());
-        let plan = session().plan(&track).unwrap();
+        let plan = at_once().plan(&track).unwrap();
         let mut gains: Vec<(u64, f64)> = plan
             .placements()
             .iter()
@@ -141,7 +141,7 @@ fn keeps_the_balance_of_a_harmony_of_equals() {
 fn releases_the_notes_of_a_harmony_and_a_note_alone() {
     let plan = |style, events| {
         let track = Track::new(harpsichord(), style, events).note_end(NoteEnd::Release);
-        session().plan(&track).unwrap()
+        at_once().plan(&track).unwrap()
     };
     let chord = |start| Event::Chord(chord(&[60, 64], start, 500));
     let blocks = plan(Style::Harmony(Lead::None), vec![chord(0), chord(500)]);
@@ -184,7 +184,7 @@ fn releases_the_notes_of_a_harmony_and_a_note_alone() {
 fn releases_the_notes_of_a_piano() {
     let events = vec![note(60, 0, 300), note(96, 300, 300), note(96, 1300, 300)];
     let track = Track::new(piano(), Style::Harmony(Lead::Highest), events);
-    let plan = session().plan(&track.note_end(NoteEnd::Release)).unwrap();
+    let plan = at_once().plan(&track.note_end(NoteEnd::Release)).unwrap();
     assert_eq!(
         sounds(&plan),
         [
@@ -228,7 +228,7 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
     };
     let style = Style::Harmony(Lead::None);
     let plan = track(piano(), style.clone(), spans.clone()).note_end(NoteEnd::Release);
-    let plan = session().plan(&plan).unwrap();
+    let plan = at_once().plan(&plan).unwrap();
     let held: Vec<_> = plan.placements().iter().zip(ids(&plan)).collect();
     let held: Vec<_> = held
         .iter()
@@ -247,21 +247,21 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
         ]
     );
     let faded = track(piano(), Style::Harmony(Lead::Highest), spans.clone());
-    let faded = session().plan(&faded).unwrap();
+    let faded = at_once().plan(&faded).unwrap();
     assert_eq!(ids(&faded), [true, true, true, true, false, true]);
     assert!(faded.placements().iter().all(|p| p.fade_out > 0));
     let plain = track(piano(), style.clone(), Vec::new());
     let empty = track(piano(), style.clone(), vec![(ms(5), ms(5)), (ms(9), ms(1))]);
-    assert_eq!(session().plan(&plain), session().plan(&empty));
+    assert_eq!(at_once().plan(&plain), at_once().plan(&empty));
     let without = |instrument: Instrument| {
         let pedalled = track(instrument.clone(), style.clone(), spans.clone());
         let plain = track(instrument, style.clone(), Vec::new());
-        assert_eq!(session().plan(&pedalled), session().plan(&plain));
+        assert_eq!(at_once().plan(&pedalled), at_once().plan(&plain));
     };
     without(harpsichord());
     without(guitar());
     let long = Track::new(piano(), Style::Single, vec![note(60, 0, 500)]).note_end(NoteEnd::Fade);
-    let long = session()
+    let long = at_once()
         .plan(&long.pedal(vec![(ms(0), ms(90_000))]))
         .unwrap();
     assert_eq!(long.samples(), 60 * 48_000);
@@ -270,7 +270,7 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
         let long = Track::new(piano(), Style::Single, vec![note(60, 0, length)])
             .note_end(NoteEnd::Fade)
             .pedal(vec![(ms(0), ms(length))]);
-        let long = session().plan(&long);
+        let long = at_once().plan(&long);
         assert_eq!(ids(&long.unwrap()), [true], "{length}");
     }
 }
@@ -281,7 +281,7 @@ fn plays_a_short_note_before_its_repeat() {
     for (length, apart, sounds) in [(20, 40, 30), (20, 80, 60), (20, 100, 75), (20, 101, 51)] {
         let events = vec![note(60, 0, length), note(60, apart, length)];
         let track = Track::new(harpsichord(), Style::Melody, events);
-        let plan = session().plan(&track.note_end(NoteEnd::Fade)).unwrap();
+        let plan = at_once().plan(&track.note_end(NoteEnd::Fade)).unwrap();
         let counts: Vec<_> = plan.placements().iter().map(|p| p.count / 48).collect();
         assert_eq!(counts, [sounds, 20], "{length} ms, {apart} ms apart");
     }
@@ -295,7 +295,7 @@ fn lets_go_of_a_string_just_before_its_repeat() {
     let held = |instrument: Instrument, style, end, apart| {
         let events = vec![note(60, 0, apart), note(60, apart, 300)];
         let track = Track::new(instrument, style, events).note_end(end);
-        sounds(&session().plan(&track).unwrap())[0].1
+        sounds(&at_once().plan(&track).unwrap())[0].1
     };
     for style in [Style::Melody, Style::Harmony(Lead::Highest)] {
         let held = |instrument, end, apart| held(instrument, style.clone(), end, apart);
@@ -308,7 +308,7 @@ fn lets_go_of_a_string_just_before_its_repeat() {
         ] {
             let events = vec![note(60, 0, 180), note(60, 180, 300)];
             let track = Track::new(instrument.clone(), style.clone(), events);
-            assert_eq!(sounds(&session().plan(&track).unwrap())[1], release);
+            assert_eq!(sounds(&at_once().plan(&track).unwrap())[1], release);
             assert_eq!(held(instrument.clone(), NoteEnd::Release, 180), 160);
             assert_eq!(held(instrument, NoteEnd::Fade, 180), 130);
         }
@@ -325,7 +325,7 @@ fn ends_a_key_struck_again_at_another_pitch() {
     };
     for style in [Style::Melody, Style::Harmony(Lead::None)] {
         let track = Track::new(piano(), style, vec![at(0.0, 0), at(20.0, 300)]);
-        let plan = session().plan(&track.note_end(NoteEnd::Release)).unwrap();
+        let plan = at_once().plan(&track.note_end(NoteEnd::Release)).unwrap();
         assert_eq!(
             sounds(&plan),
             [
@@ -349,7 +349,7 @@ fn keeps_releases_within_the_track_and_the_longest_clip() {
     )
     .note_end(NoteEnd::Release)
     .fade_out_at(ms(0));
-    let plan = session().plan(&track).unwrap();
+    let plan = at_once().plan(&track).unwrap();
     assert_eq!(
         sounds(&plan),
         [
@@ -362,7 +362,7 @@ fn keeps_releases_within_the_track_and_the_longest_clip() {
     for (held, releases) in [(59_900, 1), (59_950, 0)] {
         let track = Track::new(harpsichord(), Style::Single, vec![note(60, 0, held)]);
         let track = track.note_end(NoteEnd::Release);
-        let plan = session().plan(&track).unwrap();
+        let plan = at_once().plan(&track).unwrap();
         assert_eq!(
             plan.placements().iter().filter(|p| p.release).count(),
             releases
@@ -380,7 +380,7 @@ fn releases_a_strum_unless_the_next_follows() {
         Event::Chord(chord(&[60, 64, 67], 1200, 500)),
     ];
     let track = Track::new(guitar(), Style::Strums, events).note_end(NoteEnd::Release);
-    let plan = session().plan(&track).unwrap();
+    let plan = at_once().plan(&track).unwrap();
     let releases: Vec<_> = plan
         .placements()
         .iter()
@@ -407,7 +407,7 @@ fn lets_go_by_a_fade_after_the_end() {
             note(74, 2000, 700),
         ];
         let track = Track::new(instrument.clone(), Style::Melody, events);
-        let plan = session().plan(&track).unwrap();
+        let plan = at_once().plan(&track).unwrap();
         assert_eq!(plan.held(), 48 * 2700, "{instrument:?}");
         assert_eq!(plan.samples(), 48 * (2700 + release), "{instrument:?}");
         // The plain tone stops before a repeat.
@@ -425,11 +425,11 @@ fn lets_go_by_a_fade_after_the_end() {
             ],
             "{instrument:?}"
         );
-        let faded = session().plan(&track.note_end(NoteEnd::Fade)).unwrap();
+        let faded = at_once().plan(&track.note_end(NoteEnd::Fade)).unwrap();
         assert_eq!((faded.held(), faded.samples()), (48 * 2700, 48 * 2700));
         for style in [Style::Single, Style::Harmony(Lead::Highest)] {
             let track = Track::new(instrument.clone(), style, vec![note(72, 100, 500)]);
-            let plan = session().plan(&track).unwrap();
+            let plan = at_once().plan(&track).unwrap();
             assert_eq!(sounds(&plan), [(100, 500 + release, release, false)]);
             assert_eq!(plan.held(), 48 * 600);
         }
@@ -524,7 +524,7 @@ fn rings_a_harp_string_up_to_its_next_pluck() {
 fn fades_a_harp_string_under_its_next_pluck() {
     let plan = |style, events| {
         let track = Track::new(Instrument::Harp(Harp::default()), style, events);
-        sounds(&session().plan(&track.note_end(NoteEnd::Fade)).unwrap())
+        sounds(&at_once().plan(&track.note_end(NoteEnd::Fade)).unwrap())
     };
     let melody = vec![note(64, 0, 500), note(64, 500, 300), note(64, 1000, 500)];
     assert_eq!(

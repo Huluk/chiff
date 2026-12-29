@@ -23,7 +23,7 @@
 //!         None => eprintln!("no instrument for program {}", part.program),
 //!     }
 //! }
-//! assert_eq!(timeline.held(), 24_000);
+//! assert_eq!(timeline.held() - timeline.lead_in(), 24_000);
 //! # Ok(())
 //! # }
 //! ```

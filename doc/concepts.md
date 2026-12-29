@@ -113,8 +113,19 @@ blown. Its release comes after that, so there are more samples than the length.
 ### When a note is heard
 
 A note is not heard at its first sample: a finger first lies on the string, a pipe first
-finds its tone. `Renderer::attack_point` gives the moment it is heard, counted from its
-first sample. To have a note heard on the beat, start it that much sooner:
+finds its tone. In a [run](articulation.md#steps-of-a-run) and a
+[track](tracks.md#when-its-notes-are-heard) chiff sees to that: it begins each note so much
+sooner that you hear it at the time you wrote. The first note then begins before 0. The
+**lead-in** says how many samples:
+
+| Lead-in of | Read | Put at your time |
+|---|---|---|
+| a run | `Samples::lead_in` | the sample `lead_in`, not the first |
+| a piece | [`Timeline::lead_in`](timeline.md#where-000-is) | nothing to do: all its parts are in time with each other |
+
+A single note, chord or hit starts with its first sample. `Renderer::attack_point` gives the
+moment it is heard, counted from there. To have it heard on the beat, start it that much
+sooner:
 
 ```rust
 use chiff::{Flute, Instrument, Micros, Note, Renderer};
@@ -136,6 +147,7 @@ let start = beat.0 - renderer.attack_point(&note)?.0;
 | Cello | 31 to 41 ms, short notes sooner |
 | Clarinet | 17 ms at the top to 147 ms in the bass |
 | Flute | 45 to 145 ms |
+
 - `Renderer::attack_points` gives one time for each note of a chord, its place in the strum
   or the roll included.
 - `Hit::attack_point_of` is 0: a hit is heard at once.
@@ -144,7 +156,6 @@ let start = beat.0 - renderer.attack_point(&note)?.0;
 - Struck and plucked notes start at a point. Blown, bowed and sung ones start within a
   stretch of time, and this is one moment in it.
 - A voice may still slide onto its pitch then.
-- Runs and tracks have none yet.
 
 ### Silence is a sound
 

@@ -70,8 +70,8 @@ pub use instrument::{
 };
 pub use live::{Live, LiveEvent, LiveNote, LivePlayer};
 pub use plan::{
-    Event, Hand, Lead, NoteEnd, Ornament, Pitch, Session, Style, Track, TrackChord, TrackHit,
-    TrackNote, Tuning, TuningTable, Variation, play_ornaments, split_hands,
+    Event, Hand, Lead, NoteEnd, OnBeat, Ornament, Pitch, Session, Style, Track, TrackChord,
+    TrackHit, TrackNote, Tuning, TuningTable, Variation, play_ornaments, split_hands,
 };
 
 /// The organ's data types, built by a data package; not for callers.

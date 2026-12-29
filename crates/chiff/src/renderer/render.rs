@@ -70,6 +70,7 @@ impl Renderer {
         Ok(Samples {
             sample_rate: self.sample_rate,
             held: samples.len(),
+            lead_in: 0,
             samples,
         })
     }
@@ -105,7 +106,7 @@ impl Renderer {
                 match &run.instrument {
                     Instrument::Voice(sung) => {
                         self.check_sung(sung, run)?;
-                        voice::render_run(
+                        self.scratch.lead_in = voice::render_run(
                             &run.steps,
                             sung,
                             true,
@@ -120,7 +121,7 @@ impl Renderer {
                     }
                 }
                 let held = samples_for(last_end(&run.steps), self.sample_rate) as usize;
-                Ok(held.min(out.len() - start))
+                Ok((self.scratch.lead_in + held).min(out.len() - start))
             }
             Sound::Hit(_) => self.render_clip_into(sound, out),
         }
@@ -325,87 +326,88 @@ impl Renderer {
                     Err(unsupported(&note.instrument, Capability::Note))
                 }
             },
-            Sound::Run(run) => match run.instrument {
-                Instrument::Organ(organ) => {
-                    let stops = self.organ_stops(organ)?;
-                    if organ.touch == OrganTouch::Articulated {
-                        return Err(unsupported(&run.instrument, Capability::Run));
+            Sound::Run(run) => {
+                let start = out.len();
+                let lead_in = match run.instrument {
+                    Instrument::Organ(organ) => {
+                        let stops = self.organ_stops(organ)?;
+                        if organ.touch == OrganTouch::Articulated {
+                            return Err(unsupported(&run.instrument, Capability::Run));
+                        }
+                        self.check_run(run)?;
+                        organ::run::render(
+                            stops,
+                            organ,
+                            &run.steps,
+                            run.seed as i64,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        )
                     }
-                    self.check_run(run)?;
-                    Ok(organ::run::render(
-                        stops,
-                        organ,
-                        &run.steps,
-                        run.seed as i64,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
-                }
-                Instrument::Guitar(ref guitar) => {
-                    self.check_run(run)?;
-                    Ok(guitar::render_run(
-                        guitar,
-                        &run.steps,
-                        run.seed,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
-                }
-                Instrument::Flute(ref flute) => {
-                    check_vibrato(flute.vibrato)?;
-                    self.check_run(run)?;
-                    Ok(flute::run::render(
-                        &run.steps,
-                        flute,
-                        run.seed as i64,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
-                }
-                Instrument::Voice(ref sung) => {
-                    self.check_sung(sung, run)?;
-                    Ok(voice::render_run(
-                        &run.steps,
-                        sung,
-                        false,
-                        run.seed as i64,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
-                }
-                Instrument::Cello(ref cello) => {
-                    check_vibrato(cello.vibrato)?;
-                    let rate = self.sample_rate;
-                    if let Some(passage) = &run.passage {
-                        // Checked note by note by the planner.
-                        return Ok(cello::passage::render(cello, run, passage, rate, out));
+                    Instrument::Guitar(ref guitar) => {
+                        self.check_run(run)?;
+                        guitar::render_run(
+                            guitar,
+                            &run.steps,
+                            run.seed,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        )
                     }
-                    self.check_run(run)?;
-                    Ok(cello::render_run(
-                        cello,
-                        &run.steps,
-                        run.seed as i64,
-                        self.sample_rate,
-                        out,
-                    ))
-                }
-                Instrument::Clarinet(ref clarinet) => {
-                    self.check_run(run)?;
-                    Ok(clarinet::run::render(
-                        &run.steps,
-                        clarinet.sound,
-                        run.seed as i64,
-                        self.sample_rate,
-                        &mut self.scratch,
-                        out,
-                    ))
-                }
-                _ => Err(unsupported(&run.instrument, Capability::Run)),
-            },
+                    Instrument::Flute(ref flute) => {
+                        check_vibrato(flute.vibrato)?;
+                        self.check_run(run)?;
+                        flute::run::render(
+                            &run.steps,
+                            flute,
+                            run.seed as i64,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        )
+                    }
+                    Instrument::Voice(ref sung) => {
+                        self.check_sung(sung, run)?;
+                        voice::render_run(
+                            &run.steps,
+                            sung,
+                            false,
+                            run.seed as i64,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        )
+                    }
+                    Instrument::Cello(ref cello) => {
+                        check_vibrato(cello.vibrato)?;
+                        let rate = self.sample_rate;
+                        if let Some(passage) = &run.passage {
+                            // Checked note by note by the planner.
+                            cello::passage::render(cello, run, passage, rate, out);
+                            0
+                        } else {
+                            self.check_run(run)?;
+                            cello::render_run(cello, &run.steps, run.seed as i64, rate, out)
+                        }
+                    }
+                    Instrument::Clarinet(ref clarinet) => {
+                        self.check_run(run)?;
+                        clarinet::run::render(
+                            &run.steps,
+                            clarinet.sound,
+                            run.seed as i64,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        )
+                    }
+                    _ => return Err(unsupported(&run.instrument, Capability::Run)),
+                };
+                self.scratch.lead_in = lead_in;
+                Ok(out.len() - start)
+            }
             Sound::Chord(chord) => match chord.instrument {
                 Instrument::Harp(ref instrument) => {
                     let starts = self.check_chord(chord, MAX_RENDER)?;

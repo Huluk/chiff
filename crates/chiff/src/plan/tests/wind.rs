@@ -14,7 +14,7 @@ fn starts_a_wind_note_tongued_by_its_join() {
         let plan = |join| {
             let note = TrackNote::new(Pitch::Key(72), ms(0), ms(800)).join(join);
             let track = Track::new(instrument.clone(), Style::Single, vec![Event::Note(note)]);
-            session().plan(&track.note_end(NoteEnd::Fade)).unwrap()
+            at_once().plan(&track.note_end(NoteEnd::Fade)).unwrap()
         };
         let (auto, joined) = (plan(Join::Auto), plan(Join::Onset(tongued)));
         let tongued_id = format!("-t{:016x}-s0", 0.5f64.to_bits());
@@ -24,7 +24,7 @@ fn starts_a_wind_note_tongued_by_its_join() {
         );
         let hz = crate::plan::tuning::key_hz(72, 0.0, 440.0);
         let alone = Note::new(instrument.clone(), hz, ms(880)).onset(tongued);
-        let mut renderer = session().renderer();
+        let mut renderer = at_once().renderer();
         assert_eq!(
             renderer.render_clip(&joined.clips()[0]),
             renderer.render_clip(&Clip::new(Sound::Note(alone), 48_000))
@@ -212,12 +212,12 @@ fn plays_a_melody_one_note_after_another() {
     ];
     for (instrument, stops, release) in cases {
         let empty = Track::new(instrument.clone(), Style::Melody, vec![]);
-        let plan = session().plan(&empty).unwrap();
+        let plan = at_once().plan(&empty).unwrap();
         assert_eq!((plan.clips().len(), plan.placements().len()), (0, 0));
         let track = Track::new(instrument.clone(), Style::Melody, events.clone())
             .gain_db(-6.0)
             .note_end(NoteEnd::Fade);
-        let plan = session().plan(&track).unwrap();
+        let plan = at_once().plan(&track).unwrap();
         assert_eq!(plan.clips().len(), 4, "{instrument:?}");
         let placed: Vec<_> = plan
             .placements()
@@ -241,7 +241,7 @@ fn plays_a_melody_one_note_after_another() {
         assert_eq!(placed, wanted, "{instrument:?}");
         let clips: Vec<_> = plan.placements().iter().map(|p| p.clip).collect();
         assert_eq!(clips, [0, 1, 1, 2, 2, 3, 3, 3, 3]);
-        let faded = session().plan(&track.fade_out_at(ms(0))).unwrap();
+        let faded = at_once().plan(&track.fade_out_at(ms(0))).unwrap();
         let counts: Vec<_> = faded.placements().iter().map(|p| p.count).collect();
         assert_eq!(
             counts[..3],

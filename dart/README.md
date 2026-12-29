@@ -18,7 +18,8 @@ final sound = render(
 - `render(request, sampleRate, organ: false)`: a `Rendered`, its
   `samples` a `Float32List` of their own and `held` the sample where the
   sound is let go, its release following
-  ([a note's length](../doc/concepts.md#a-notes-length)); a refused request throws a
+  ([a note's length](../doc/concepts.md#a-notes-length)), in a run `leadIn` the sample its
+  time starts at; a refused request throws a
   `ChiffException` with chiff's code (`ChiffError`) and message.
   `organ: true` passes the organ's data, which an organ needs.
 
@@ -82,6 +83,8 @@ long sounds in an isolate of their own (`Isolate.run`).
   samples into a `Float32List`, `seek(sample)` goes elsewhere
   (`ChiffTimeline.sampleAt` for a `Duration`). It does not run in an
   isolate of its own: fill in blocks.
+- `ChiffTimeline.leadIn`: the sample [0:00 falls on](../doc/timeline.md#where-000-is). Start
+  a click or a picture that goes along this many samples after the mixer.
 - `ChiffTimeline.peak()`: the largest absolute sample of the whole piece,
   above 1 where an unlimited timeline goes there, measured in an isolate
   of its own. Until it ends nothing can be added; `dispose()` then frees

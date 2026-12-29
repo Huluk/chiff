@@ -61,7 +61,7 @@ pub(crate) fn bowed(
         let clip = Clip::new(Sound::Run(run), rate);
         let own = &notes[played.first..played.first + played.count];
         let begins = notes[played.first.saturating_sub(1)].start;
-        let at = sample_at(begins, rate) + from as u64;
+        let at = sample_at(begins, rate).saturating_add_signed(from);
         let since = |time: Micros| sample_at(time, rate).saturating_sub(at);
         let glides = own
             .windows(2)

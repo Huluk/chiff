@@ -580,7 +580,7 @@ mod tests {
         assert_eq!(broken.style, Style::Harmony(Lead::Highest));
         assert_eq!(broken.events[..14], twinkle().events);
         let part = Part::track(&Session::new(48_000).unwrap(), &broken).unwrap();
-        assert_eq!(part.held(), 48_000 * 8);
+        assert_eq!(part.held() - part.lead_in(), 48_000 * 8);
     }
 
     /// An organ's hymn: the bass anew with each chord, a tenor and an alto

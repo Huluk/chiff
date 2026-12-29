@@ -9,7 +9,7 @@ use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{as_timed, release, render_length, repeat_gap};
+use crate::plan::rules::{Heard, as_timed, release, render_length, repeat_gap};
 use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
@@ -106,6 +106,7 @@ pub(crate) struct Setting<'a> {
     /// How long a note fades out after its end, if not over the time its
     /// joins take; 0 if that is a release apart, or none.
     pub(crate) closing: Micros,
+    pub(crate) heard: &'a Heard<'a>,
 }
 
 /// A pitch as one: its written key and the bits of its Hz.
@@ -149,7 +150,7 @@ struct Levelled {
 /// `end` at the level `gain`, held into chords at each of `levels`,
 /// there gliding to its level; fading out over `fade` at its end, in over
 /// `fade_in` at its start; speaking with the share `attack` of its own
-/// attack; read from `entry`, a held level and a period, in a slur; its key
+/// attack, begun `ahead` of its start to be heard there; read from `entry`, a held level and a period, in a slur; its key
 /// let go at `let_go`, its written end or before a repeat, the last
 /// `closing` before `end` its release on the organ.
 #[derive(Clone)]
@@ -163,6 +164,9 @@ struct Sounding {
     fade: Micros,
     fade_in: Micros,
     attack: f64,
+    ahead: Micros,
+    /// Whether the next of its line is slurred to it.
+    slurs_on: bool,
     entry: Option<(Micros, Micros)>,
     let_go: Micros,
     closing: Micros,
@@ -224,6 +228,7 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
     let all: Vec<Written> = upper.iter().chain(&lower).copied().collect();
     let sounding = rules.struck(sounding, &all);
     let sounding = rules.slurred(sounding, &line, timed(TOUCHING_GAP));
+    let sounding = rules.begun(sounding);
     let faded = setting.cut.map(|(_, ends)| ends);
     let sounding: Vec<Sounding> = match faded {
         None => sounding,
@@ -493,6 +498,13 @@ impl Rules<'_> {
                             articulation,
                         ),
                     };
+                    let ahead = self.ahead(n.note, attack);
+                    // Held to the next on the organ, as much sooner as itself.
+                    let sooner = match (organ, closing) {
+                        (true, Micros(0)) => ahead.0,
+                        _ => 0,
+                    };
+                    let end = Micros(end.0 - sooner);
                     Sounding {
                         note: n.note,
                         start: n.start,
@@ -503,8 +515,10 @@ impl Rules<'_> {
                         fade,
                         fade_in: Micros(0),
                         attack,
+                        ahead,
+                        slurs_on: false,
                         entry: None,
-                        let_go: n.end().min(Micros(end.0 - closing.0)),
+                        let_go: Micros(n.end().0 - sooner).min(Micros(end.0 - closing.0)),
                         closing,
                     }
                 },
@@ -603,7 +617,9 @@ impl Rules<'_> {
                     before.end = before.end.max(n.end);
                     before.let_go = before.let_go.max(n.let_go);
                     before.chord_tone = before.chord_tone && n.chord_tone;
-                    before.attack = before.attack.max(n.attack);
+                    if n.attack > before.attack {
+                        (before.attack, before.ahead) = (n.attack, n.ahead);
+                    }
                     continue;
                 }
                 let before = &out[i];
@@ -614,7 +630,8 @@ impl Rules<'_> {
                     let at = before.levels.last().map_or(before.start, |&(at, _)| at);
                     organ::run::repeat_gap(apart, unit_at(at), Micros(0))
                 };
-                let rule = Micros(n.start.0 - gap.0);
+                let begins = Micros(n.start.0 - n.ahead.0);
+                let rule = Micros(begins.0 - gap.0);
                 let middle = match before.levels.last() {
                     Some(&(at, _)) => Micros(at.0 + (n.start.0 - at.0) / 2),
                     None => rule,
@@ -624,14 +641,14 @@ impl Rules<'_> {
                     // Its release ends at the repeat at the latest.
                     let before = &mut out[i];
                     let stops = before.stops();
-                    let room = Micros(n.start.0 - stops.0);
+                    let room = Micros((begins.0 - stops.0).max(0));
                     (before.closing, before.fade) =
                         run::ending(before.closing, room, release(self.kind));
                     before.end = Micros(stops.0 + before.closing.0);
                 } else if rings_under {
                     // A harp's string is not silenced for its next pluck.
                     let before = &mut out[i];
-                    let faded = Micros(n.start.0.saturating_add(release(self.kind).0));
+                    let faded = Micros(begins.0.saturating_add(release(self.kind).0));
                     before.end = before.end.min(faded);
                 } else if cuts_repeated && cut <= before.end {
                     let before = &mut out[i];
@@ -747,6 +764,7 @@ impl Rules<'_> {
                 Sounding {
                     start: into.map_or(n.start, |j| j.in_from),
                     end: out.map_or(n.end, |j| j.out_to),
+                    slurs_on: out.is_some(),
                     fade: out.map_or(n.fade, |j| Micros(j.out_to.0 - j.out_from.0)),
                     fade_in: into.map_or(n.fade_in, |j| Micros(j.in_to.0 - j.in_from.0)),
                     entry: match into {
@@ -760,6 +778,50 @@ impl Rules<'_> {
                 }
             })
             .collect()
+    }
+
+    /// How long after it starts a note of the share `attack` of its own is
+    /// heard.
+    fn ahead(&self, note: usize, attack: f64) -> Micros {
+        let played = &self.notes[note];
+        let mut sound = Note::new(self.setting.instrument.clone(), played.hz, played.length)
+            .seed(played.seed)
+            .emphasis(played.emphasis);
+        if self.articulation.is_some() {
+            sound = sound.onset(Onset::Tongued {
+                attack_fraction: attack,
+            });
+        }
+        if let Instrument::Organ(_) = self.setting.instrument {
+            sound = sound.key(played.key);
+        }
+        self.setting.heard.after(&sound)
+    }
+
+    /// `sounding` begun so much sooner that each is heard at its start; a slur
+    /// crosses there already. On an instrument of one note at a time one that stops
+    /// for the next does so where that begins, but keeps half its length.
+    fn begun(&self, mut sounding: Vec<Sounding>) -> Vec<Sounding> {
+        if !polyphonic(self.kind) {
+            // By written start, how much sooner the first begins there.
+            let mut begins: BTreeMap<Micros, Micros> = BTreeMap::new();
+            for n in sounding.iter().filter(|n| n.entry.is_none()) {
+                let ahead = begins.entry(n.start).or_default();
+                *ahead = n.ahead.max(*ahead);
+            }
+            for n in sounding.iter_mut().filter(|n| !n.slurs_on) {
+                let next = begins.range(n.let_go..).find(|&(&at, _)| at > n.start);
+                let Some((at, ahead)) = next else { continue };
+                let stops = Micros((at.0 - ahead.0).max(n.start.0 + (n.end.0 - n.start.0) / 2));
+                n.end = n.end.min(stops);
+                n.let_go = n.let_go.min(stops);
+            }
+        }
+        for n in sounding.iter_mut().filter(|n| n.entry.is_none()) {
+            n.start.0 -= n.ahead.0;
+        }
+        sounding.sort_by_key(|n| n.start);
+        sounding
     }
 
     /// Whether a note of the share `attack` of its own that sounds up to

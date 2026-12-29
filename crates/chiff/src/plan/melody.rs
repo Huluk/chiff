@@ -6,7 +6,7 @@ use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flut
 use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{coda, release, render_length, repeat_gap};
+use crate::plan::rules::{Heard, LEAD, coda, release, render_length, repeat_gap};
 use crate::renderer::{MAX_NOTE, MAX_RUN};
 use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
 use crate::synth::run::{self, Articulation, LineNote};
@@ -89,6 +89,7 @@ pub(crate) fn plan(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
+    heard: &Heard,
 ) -> Vec<Placed> {
     let mut placed = match instrument {
         Instrument::Flute(f) => {
@@ -102,6 +103,7 @@ pub(crate) fn plan(
                 track_gain,
                 rate,
                 ends,
+                heard,
             )
         }
         Instrument::Clarinet(c) => winds(
@@ -113,14 +115,15 @@ pub(crate) fn plan(
             track_gain,
             rate,
             ends,
+            heard,
         ),
-        Instrument::Organ(o) => pipes(o, notes, sections, closing, track_gain, rate, ends),
+        Instrument::Organ(o) => pipes(o, notes, sections, closing, track_gain, rate, ends, heard),
         _ => notes
             .iter()
             .enumerate()
             .map(|(k, _)| {
                 let (clip, placement) = one_by_one(
-                    instrument, notes, k, closing, lets_go, track_gain, rate, ends,
+                    instrument, notes, k, closing, lets_go, track_gain, rate, ends, heard,
                 );
                 // Its key let go at its written end, not where it rings on
                 // into the next note.
@@ -172,13 +175,15 @@ pub(crate) fn sung(
         }));
         end = note.end();
     }
+    let seeds: Vec<i64> = notes.iter().map(|note| note.seed as i64).collect();
     let mut notes = notes;
     let mut placed = Vec::new();
-    for line in voice::lines(voice, &steps, closes) {
+    for line in voice::lines(voice, &steps, closes, |k| seeds[k]) {
         let (own, rest) = notes.split_at(line.notes);
         notes = rest;
         let last = own.last().expect("a line of notes");
-        let length = run_length(&line.run).min(Micros(last.end().0 - line.start.0));
+        let from = line.start.0 + line.ahead.0;
+        let length = run_length(&line.run).min(Micros(last.end().0 - from));
         if length > MAX_RUN {
             return Err(Error::InvalidLength {
                 length,
@@ -186,25 +191,28 @@ pub(crate) fn sung(
             });
         }
         let clip = Clip::new(Sound::Run(line.run.seed(own[0].seed)), rate);
-        if clip.samples() == 0 {
+        // One of no length does not sound, whatever its voice takes to set in, but
+        // for what the room adds.
+        if samples_for(length, rate) == 0 && voice::tail(voice, rate) == 0 {
             continue;
         }
         let glides = own
             .windows(2)
             .filter(|pair| pair[1].gain != pair[0].gain)
             .map(|pair| {
-                let reached = pair[1].start.0 - line.start.0 + voice::GLIDE_REACHED.0;
+                let halfway = pair[1].start.0 - line.start.0;
                 Glide {
-                    at: samples_for(Micros(reached - voice::GLIDE.0), rate),
+                    at: samples_for(Micros(halfway - voice::GLIDE.0 / 2), rate),
                     over: samples_for(voice::GLIDE, rate) as usize,
                     to: pair[1].gain,
                 }
             })
             .collect();
+        let at = sample_at(line.start, rate);
         placed.push(Placed {
             placement: Placement {
                 clip: 0,
-                at: sample_at(line.start, rate),
+                at,
                 skip: Skip::At(0),
                 count: clip.samples(),
                 gain: track_gain,
@@ -218,7 +226,7 @@ pub(crate) fn sung(
             then: None,
             let_go: Some(LetGo {
                 key: last.key,
-                held: samples_for(length, rate) as usize,
+                held: (sample_at(Micros(from + length.0), rate) - at) as usize,
             }),
         });
     }
@@ -230,7 +238,7 @@ pub(crate) fn sung(
 fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
     let note = &notes[k];
     match note.weight {
-        Some(weight) if accent::by_time(kind) && (notes.len() > 1 || note.start > Micros(0)) => {
+        Some(weight) if accent::by_time(kind) && (notes.len() > 1 || note.start > LEAD) => {
             accent::delay(weight, note.length)
         }
         _ => Micros(0),
@@ -244,6 +252,7 @@ fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
 /// cut where it stops and faded out there over the time a pipe speaks on
 /// (`RINGS_ON` of `organ::run`), over `closing` after its end where none
 /// follows on it.
+#[allow(clippy::too_many_arguments)]
 fn pipes(
     organ: &Organ,
     notes: &[MelodyEvent],
@@ -252,6 +261,7 @@ fn pipes(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
+    heard: &Heard,
 ) -> Vec<Placed> {
     let line: Vec<organ::run::OrganNote> = notes
         .iter()
@@ -265,6 +275,7 @@ fn pipes(
             start: note.start,
             length: note.length,
             late: late(InstrumentKind::Organ, notes, k),
+            ahead: heard.after(&played(&Instrument::Organ(*organ), note)),
             goes_on: note.goes_on,
             held: note
                 .weight
@@ -322,6 +333,17 @@ fn pipes(
         .collect()
 }
 
+/// `note` on `instrument`, as [`Heard::after`] asks for it.
+fn played(instrument: &Instrument, note: &MelodyEvent) -> Note {
+    let sound = Note::new(instrument.clone(), note.hz, note.length)
+        .seed(note.seed)
+        .emphasis(note.emphasis);
+    match instrument {
+        Instrument::Organ(_) => sound.key(note.key),
+        _ => sound,
+    }
+}
+
 /// How long a note rings on past the start of the next on an instrument
 /// of several notes at once (Tontreffer's `legatoOverlap`).
 const LEGATO_OVERLAP: Micros = Micros(60_000);
@@ -355,12 +377,17 @@ fn one_by_one(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
+    heard: &Heard,
 ) -> (Clip, Placement) {
     let note = &notes[k];
     let kind = instrument.kind();
     let several = rings_on(kind);
     let overlap = if several { LEGATO_OVERLAP.0 } else { 0 };
     let end = note.end();
+    let ahead = heard.after(&played(instrument, note));
+    // Where the next begins, for it to be heard on time.
+    let begins =
+        |next: &MelodyEvent| Micros(next.start.0 - heard.after(&played(instrument, next)).0);
     let stops = match notes.get(k + 1) {
         None => end,
         Some(next) => {
@@ -368,29 +395,31 @@ fn one_by_one(
             // the new pluck: no finger silences it before.
             let repeat = next.hz.to_bits() == note.hz.to_bits() && kind != InstrumentKind::Harp;
             let apart = next.start.0 - note.start.0;
+            let begins = begins(next);
             if next.start != end && !several {
-                end
+                end.min(begins)
             } else if repeat {
-                Micros(next.start.0 - repeat_gap(kind, lets_go, Micros(apart)).0)
+                Micros(begins.0 - repeat_gap(kind, lets_go, Micros(apart)).0)
             } else {
-                Micros(next.start.0.saturating_add(overlap))
+                Micros(begins.0.saturating_add(overlap))
             }
         }
     };
     let (start, stops) = match note.weight {
         Some(weight) if accent::by_time(kind) => (
-            Micros(note.start.0 + late(kind, notes, k).0),
+            Micros(note.start.0 + late(kind, notes, k).0 - ahead.0),
             accent::stops(weight, note.start, note.length, stops),
         ),
-        _ => (note.start, stops),
+        _ => (Micros(note.start.0 - ahead.0), stops),
     };
     let last = notes.last().map_or(end, MelodyEvent::end);
     let last = ends.map_or(last, |(_, ends)| last.min(ends));
     let stops = Micros(stops.0.min(last.0).max(start.0));
-    let next = notes.get(k + 1).map(|next| next.start);
+    let joined = notes.get(k + 1).is_some_and(|next| next.start == end);
+    let next = notes.get(k + 1).map(begins);
     let room = match (next, ends) {
         // Joined to the next, also where it stops early for it.
-        (Some(next), _) if next == end => Micros(0),
+        _ if joined => Micros(0),
         (Some(next), Some((_, ends))) => Micros(next.min(ends).0 - stops.0),
         (Some(until), None) | (None, Some((_, until))) => Micros(until.0 - stops.0),
         (None, None) => Micros(i64::MAX),
@@ -457,6 +486,7 @@ fn winds(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
+    heard: &Heard,
 ) -> Vec<Placed> {
     let limit = articulation.slur_limit;
     // The rule of a run, but for the notes of an ornament.
@@ -497,7 +527,23 @@ fn winds(
     let total = sample_at(end, rate);
     let (total, until) = ends.map_or((total, end), |(at, ends)| (total.min(at), end.min(ends)));
     let total = i64::try_from(total).unwrap_or(i64::MAX);
-    let planned = run::plan(&line, total, until, closing, articulation, rate, attack_at);
+    let planned = run::plan(
+        &line,
+        total,
+        until,
+        closing,
+        articulation,
+        rate,
+        attack_at,
+        &|hz, share, emphasis| {
+            let onset = Onset::Tongued {
+                attack_fraction: share,
+            };
+            // It does not hang on the length.
+            let note = Note::new(instrument.clone(), hz, Micros(1));
+            heard.after(&note.emphasis(emphasis).onset(onset))
+        },
+    );
     let kind = instrument.kind();
     let clips: Vec<Clip> = planned
         .layers

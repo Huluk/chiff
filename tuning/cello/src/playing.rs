@@ -125,7 +125,9 @@ pub fn played(notes: &[Scored]) -> Result<Audio> {
     }
     let run = Run::new(Instrument::Cello(Cello::default()), steps).seed(1);
     let mut renderer = Renderer::new(RATE).map_err(failed)?;
-    let samples = renderer.render(&Sound::Run(run)).map_err(failed)?.samples;
+    let played = renderer.render(&Sound::Run(run)).map_err(failed)?;
+    // From the time of the first note on, as the recording.
+    let samples = &played.samples[played.lead_in..];
     Ok(Audio {
         samples: samples.iter().map(|&s| f64::from(s)).collect(),
         rate: RATE,

@@ -3,12 +3,18 @@ use super::model::{sung_formants, third_formant};
 use super::onset::{BUDGET, JUDGED, SHORTEST, Take, onset_for};
 use crate::fixtures::fields;
 use crate::pitch::hz_of;
-use crate::time::samples_for;
+use crate::time::{sample_from, samples_for};
 use crate::{
     Capability, Chord, Error, Flute, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
     Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
     VowelSet, revision,
 };
+
+/// How long the voice of `instrument` takes to set in, which a run starts sooner by.
+fn sets_in(instrument: &Instrument, seed: u64) -> Micros {
+    let note = Note::new(instrument.clone(), 220.0, Micros::from_millis(500)).seed(seed);
+    Renderer::new(8000).unwrap().attack_point(&note).unwrap()
+}
 
 /// A blended run is 50 ms longer than one alone, sung otherwise than
 /// alone; rests only stay silence of their length.
@@ -17,7 +23,9 @@ fn blends_runs_as_notes() {
     let ms = Micros::from_millis;
     let among = Instrument::Voice(Voice::new(Singer::male()).blend(VoiceBlend::Among));
     let one = sing_run(among.clone(), vec![Step::note(220.0, ms(300))]).unwrap();
-    assert_eq!(one.len(), samples_for(ms(300 + 80 + 50), 8000) as usize);
+    let sooner = -sample_from(Micros(-sets_in(&among, 0).0), 8000);
+    let length = samples_for(ms(300 + 80 + 50), 8000) + sooner;
+    assert_eq!(one.len(), length as usize);
     let steps = vec![
         Step::note(220.0, ms(200)),
         Step::rest(ms(100)),
@@ -207,7 +215,7 @@ fn refuses_runs_in_order() {
 }
 
 /// A slur sings as `Auto` does onto another pitch; a run sings a line at
-/// note loudness, for its steps and 80 ms more, a seed other than 0 another take;
+/// note loudness, for its steps, 80 ms more and what it starts sooner, a seed other than 0 another take;
 /// rests only are silence.
 #[test]
 fn sings_runs_as_lines() {
@@ -217,16 +225,20 @@ fn sings_runs_as_lines() {
         vec![
             Step::note(440.0, ms(200)),
             Step::joined(493.88, ms(200), join),
-            Step::rest(ms(100)),
+            Step::rest(ms(200)),
             Step::note(493.88, ms(150)),
             Step::note(493.88, ms(150)),
         ]
     };
     let sung = sing_run(voice.clone(), line(Join::Auto)).unwrap();
     assert_eq!(sing_run(voice.clone(), line(Join::Slur)).unwrap(), sung);
-    assert_eq!(sung.len(), samples_for(ms(880), 8000) as usize);
+    let sooner = sets_in(&voice, 0);
+    let lead_in = -sample_from(Micros(-sooner.0), 8000);
+    let sample = |at: i64| (samples_for(ms(at), 8000) + lead_in) as usize;
+    assert_eq!(sung.len(), sample(980));
     assert!(sung.iter().all(|s| s.is_finite()));
-    let rest = (samples_for(ms(480), 8000) + 1) as usize..samples_for(ms(500), 8000) as usize;
+    // Into the rest the first line fades, and the next begins in it.
+    let rest = sample(480) + 1..sample(600) - lead_in as usize - 1;
     assert!(sung[rest].iter().all(|&s| s == 0.0));
     let taken = Renderer::new(8000)
         .unwrap()
@@ -235,7 +247,9 @@ fn sings_runs_as_lines() {
         ))
         .unwrap()
         .samples;
-    assert_eq!(taken.len(), sung.len());
+    let later = sets_in(&voice, 5).0 - sooner.0;
+    let longer = taken.len() as i64 - sung.len() as i64;
+    assert!((longer - samples_for(Micros(later), 8000)).abs() <= 1);
     assert_ne!(taken, sung);
     assert_eq!(
         sing_run(voice, vec![Step::rest(ms(10))]).unwrap(),

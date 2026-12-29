@@ -106,8 +106,8 @@ Notes under a lead are 9 to 15 dB softer than it, the softer the more there are.
 hand is balanced by itself. Where a track does not say, `split_hands(track)`
 [guesses it](arranging.md#hands).
 
-A chord event is its notes, one by one. An accent, a falling direction or offsets
-on it are `Unsupported` here; use `Style::Strums`.
+A chord event is its notes, one by one. An accent, a falling direction, offsets
+or another `on_beat` than the default on it are `Unsupported` here; use `Style::Strums`.
 
 If the notes are played faster or slower than written, set `Track::tempo_factor`
 (2 for twice as fast): chords and gaps are told apart in written time.
@@ -124,6 +124,40 @@ strum ends at its written end or at the next stroke.
 A `TrackHit` sounds whole, over the next. Hits come at
 [hit loudness](concepts.md#loudness); set them against the notes by the track's
 gain.
+
+## When its notes are heard
+
+Write notes where they should be heard. chiff begins each so much sooner that it
+[is](concepts.md#when-a-note-is-heard), however long the instrument takes to speak. Tracks
+of all instruments are in time with each other in a [timeline](timeline.md#where-000-is).
+
+- A slurred note changes pitch at its written time.
+- Before a note that begins sooner, the note before ends sooner.
+- What a player does late on purpose stays late: accents of the harpsichord and the organ,
+  [rubato](arranging.md#rubato).
+- The first notes may begin before the track's 0, by some milliseconds or, as with a flute,
+  up to 150. The timeline counts that in.
+- `Style::Hits` changes nothing: a hit is heard at once.
+
+### Rolled chords
+
+The notes of a rolled or strummed chord are heard one after another. `TrackChord::on_beat`
+says which of them is heard at the chord's time:
+
+```rust
+let roll = TrackChord::new(pitches, start, length).on_beat(OnBeat::First);
+```
+
+| `OnBeat` | On the beat | A rising roll | A falling roll |
+|---|---|---|---|
+| `Highest`, the default | the highest note, which often has the melody | ends on it | starts on it |
+| `First` | the note that sounds first | starts on it | starts on it |
+| `Last` | the note that sounds last | ends on it | ends on it |
+
+- With `Spread::Offsets` your times count as they are: the note at offset 0 is heard at the
+  chord's time, and `on_beat` has no effect.
+- In `Style::Harmony` chords are not rolled. There any other than `Highest` is
+  `Unsupported`.
 
 ## Loudness and accents
 

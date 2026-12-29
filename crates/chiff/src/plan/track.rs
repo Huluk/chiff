@@ -351,6 +351,21 @@ impl TrackNote {
     }
 }
 
+/// Which note of a rolled or strummed chord is on the beat, heard at the
+/// chord's start.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum OnBeat {
+    /// The highest, which often has the melody: a rising roll ends on the
+    /// beat, a falling one starts there.
+    #[default]
+    Highest,
+    /// The first: the roll starts on the beat.
+    First,
+    /// The last: the roll ends on the beat.
+    Last,
+}
+
 /// A chord of a track: notes at once as one gesture, as level 1's
 /// [`crate::Chord`].
 #[non_exhaustive]
@@ -369,6 +384,9 @@ pub struct TrackChord {
     pub accent: Option<Accent>,
     pub direction: Direction,
     pub spread: Spread,
+    /// Which of its notes is heard at its `start` where the instrument rolls or
+    /// strums it ([`Spread::Natural`]). Offsets you give count from its `start`.
+    pub on_beat: OnBeat,
     /// The emphasis of each of its notes, one per pitch in their order, or
     /// none: 0 for every note ([`crate::Chord::emphasis`]).
     pub emphasis: Vec<f64>,
@@ -387,6 +405,7 @@ impl TrackChord {
             accent: None,
             direction: Direction::Rising,
             spread: Spread::Natural,
+            on_beat: OnBeat::Highest,
             emphasis: Vec::new(),
         }
     }
@@ -418,6 +437,11 @@ impl TrackChord {
 
     pub fn spread(self, spread: Spread) -> TrackChord {
         TrackChord { spread, ..self }
+    }
+
+    /// Which of its notes is on the beat, [`TrackChord::on_beat`].
+    pub fn on_beat(self, on_beat: OnBeat) -> TrackChord {
+        TrackChord { on_beat, ..self }
     }
 
     /// One per pitch, or none, [`TrackChord::emphasis`].

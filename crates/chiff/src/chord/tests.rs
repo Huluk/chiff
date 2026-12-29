@@ -101,7 +101,7 @@ fn is_silent_without_keys() {
 /// to where the dampers act.
 #[test]
 fn lets_its_keys_go_without_a_step() {
-    let session = Session::new(RATE).unwrap();
+    let session = Session::new(RATE).unwrap().__heard_at_once();
     for instrument in keyboards() {
         for offsets in [[0, 0, 0], [0, 200, 350]] {
             let keys = [48, 52, 55].map(Pitch::Key).to_vec();

@@ -25,9 +25,11 @@ pub(super) struct Bowed {
     /// Its note on the cello's strings.
     pub(super) key: f64,
     pub(super) start: usize,
-    /// Where its step starts: the bow may be there sooner.
+    /// Where its step starts: the bow is there sooner.
     pub(super) written: usize,
     pub(super) end: usize,
+    /// Where its step ends: the bow may leave sooner, for the next note.
+    pub(super) written_end: usize,
     pub(super) slurred: bool,
     pub(super) attack: usize,
     pub(super) joined: bool,
@@ -342,11 +344,10 @@ fn stays_on(end: usize, next: usize, rate: u32) -> bool {
 
 /// When the string of `note`, a bow from rest, is heard to start at `rate`: as
 /// the bow catches it, its upper partials after the lower ones, through the wood.
-pub(super) fn attack_point(note: &Bowed, rate: u32) -> Micros {
+pub(super) fn attack_point(note: &Bowed, wood: &Wood, rate: u32) -> Micros {
     let seconds_of = |samples: usize| samples as f64 / f64::from(rate);
     let attack = seconds_of(note.attack.max(1));
     let bowed = seconds_of(note.end - note.start);
-    let wood = Wood::new(rate);
     let partials: Vec<f64> = string_of(note.key)
         .drive(note.hz, HIGHEST.min(0.45 * f64::from(rate)))
         .iter()

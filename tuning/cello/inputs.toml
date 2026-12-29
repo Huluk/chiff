@@ -106,12 +106,6 @@ by = "claude"
 date = "2026-12-27"
 why = "dB by which the string falls meanwhile, and in how many seconds: the same"
 
-[fixed.ahead_ms]
-value = [35.0]
-by = "claude"
-date = "2026-12-27"
-why = "how long before its time the bow is back, at most: the cellist's level rises that much before the note is heard as one"
-
 [fixed.short_rest_ms]
 value = [100.0]
 by = "claude"

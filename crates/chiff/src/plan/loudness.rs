@@ -366,7 +366,7 @@ mod tests {
 
     #[test]
     fn is_the_same_wherever_the_track_starts() {
-        let session = Session::new(48_000).unwrap();
+        let session = Session::new(48_000).unwrap().__heard_at_once();
         let loudness = |start: i64| {
             let note = |key, at| {
                 let start = Micros(start + at);
@@ -424,7 +424,7 @@ mod tests {
 
     #[test]
     fn is_infinitely_low_where_nothing_sounds() {
-        let session = Session::new(48_000).unwrap();
+        let session = Session::new(48_000).unwrap().__heard_at_once();
         let track = Track::new(Instrument::Harp(Harp::default()), Style::Melody, vec![]);
         assert_eq!(estimated(&session, &track), f64::NEG_INFINITY);
     }

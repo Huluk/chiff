@@ -9,6 +9,7 @@ use crate::timeline::source::Source;
 #[derive(Debug, Clone)]
 pub(super) struct Placed {
     pub(super) source: Source,
+    /// The timeline's sample it starts on.
     pub(super) at: u64,
     pub(super) gain: f64,
     pub(super) pan: f64,

@@ -386,7 +386,7 @@ pub unsafe extern "C" fn chiff_timeline_measure(
     true
 }
 
-/// Samples from 0 to the end of what ends last; 0 for null.
+/// Samples from the first to the end of what ends last; 0 for null.
 ///
 /// # Safety
 ///
@@ -397,7 +397,7 @@ pub unsafe extern "C" fn chiff_timeline_samples(timeline: *const ChiffTimeline) 
     unsafe { timeline.as_ref() }.map_or(0, |timeline| timeline.0.samples())
 }
 
-/// Samples from 0 to where the last note is let go, or audio ends if that
+/// Samples from the first to where the last note is let go, or audio ends if that
 /// is later; 0 for null.
 ///
 /// # Safety
@@ -409,7 +409,18 @@ pub unsafe extern "C" fn chiff_timeline_held(timeline: *const ChiffTimeline) -> 
     unsafe { timeline.as_ref() }.map_or(0, |timeline| timeline.0.held())
 }
 
-/// The sample that something at `at` µs starts on; 0 for a time before 0
+/// The sample its time 0 falls on; 0 for null.
+///
+/// # Safety
+///
+/// As `chiff_timeline_samples`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_timeline_lead_in(timeline: *const ChiffTimeline) -> u64 {
+    // SAFETY: by the contract above.
+    unsafe { timeline.as_ref() }.map_or(0, |timeline| timeline.0.lead_in())
+}
+
+/// The sample that `at` µs falls on; 0 for a time before 0
 /// and for null.
 ///
 /// # Safety
