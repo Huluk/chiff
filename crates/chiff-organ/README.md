@@ -1,13 +1,10 @@
 # chiff-organ
 
 Organ stops for chiff: the partials, speech, onsets, flicker and noise
-of the pipes and the levels of the ranks. The Principal 8′, Trumpet 8′
-and Oboe 8′ are measured on the Piteå School of Music organ sample set
-by Lars Palo, Graham Goode and Panos Ghekas, CC BY-SA 2.5 SE,
-https://familjenpalo.se/vpo/download/; the Gedackt 8′ is pooled from
-the Versilian Community Sample Library (CC0) and the Gedackt of the
-Silbermann Brüstungspositiv and the Cuntz Positiv of the
-Musikinstrumentenmuseum der Universität Leipzig (CC BY-SA 4.0). The
+of the pipes and the levels of the ranks. They are measured on the
+Piteå School of Music organ sample set by Lars Palo, Graham Goode and
+Panos Ghekas, CC BY-SA 2.5 SE, https://familjenpalo.se/vpo/download/,
+the Gedackt 8′ also on the Versilian Community Sample Library (CC0). The
 swell box is fitted to recordings of three organs by Lars Palo, CC BY-SA
 2.5 SE, https://familjenpalo.se/vpo/swellbox-modeling/. See
 [CREDITS.md](CREDITS.md).
@@ -47,7 +44,7 @@ than recorded:
 - Code: MIT (`LICENSE-MIT`).
 - Data (`data/`) and the tests' `tests/planner.txt`: CC BY-SA 4.0
   (`LICENSE-CC-BY-SA-4.0`), adapted from the source recordings' CC BY-SA
-  2.5 SE and CC BY-SA 4.0 (and CC0).
+  2.5 SE (and CC0).
   Credit: [CREDITS.md](CREDITS.md).
 
 Using this package means crediting the sources and sharing these data

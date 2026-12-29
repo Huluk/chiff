@@ -33,8 +33,9 @@ fn main() {
         "pub static STOPS: chiff::OrganStops = chiff::OrganStops::new("
     )
     .unwrap();
-    for name in ["principal", "gedackt"] {
-        writeln!(out, "{},", flue(&read(&format!("{name}.tsv")))).unwrap();
+    writeln!(out, "{},", flue(&read("principal.tsv"))).unwrap();
+    for name in ["GEDACKT", "OCTAVE", "QUINT", "SUPEROCTAVE"] {
+        writeln!(out, "flues::{name},").unwrap();
     }
     for name in ["trumpet", "oboe"] {
         writeln!(out, "{},", reed(&read(&format!("{name}.tsv")))).unwrap();

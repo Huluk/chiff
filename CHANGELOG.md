@@ -5,6 +5,12 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **The organ's stops sound closer to a recorded organ**: the Octave, the Quint and the
+  Superoctave have voices of their own instead of the Principal's, and the Gedackt is
+  measured anew, a little rounder. The Principal, the Mixture and the reeds are as before
+  where they sound alone. The organ's `revision` is 7. `chiff_organ::CREDITS` no longer
+  names the two positives of the Musikinstrumentenmuseum Leipzig: whoever ships this
+  version need not credit them.
 - **When a note is heard to start**: `Renderer::attack_point` gives the time from a note's
   first sample to where it is heard, as a string slips off the finger or a flute finds its
   tone, `Renderer::attack_points` that of each note of a chord, and `Hit::attack_point_of`

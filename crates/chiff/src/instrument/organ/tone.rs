@@ -21,17 +21,20 @@ const RELEASE: Micros = Micros(60_000);
 const SPEECH_STEP: Micros = Micros(5000);
 
 /// The voice of the pipes of `stop` in `stops`.
-enum Voice<'a> {
+pub(super) enum Voice<'a> {
     Flue(&'a FlueVoice),
     Reed(&'a ReedVoice),
 }
 
-fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
+pub(super) fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
     match stop {
         OrganStop::Gedackt8 => Voice::Flue(&stops.gedackt),
+        OrganStop::Octave4 => Voice::Flue(&stops.octave),
+        OrganStop::Quint2_2_3 => Voice::Flue(&stops.quint),
+        OrganStop::Superoctave2 => Voice::Flue(&stops.superoctave),
         OrganStop::Trumpet8 => Voice::Reed(&stops.trumpet),
         OrganStop::Oboe8 => Voice::Reed(&stops.oboe),
-        _ => Voice::Flue(&stops.principal),
+        OrganStop::Principal8 | OrganStop::MixtureIV => Voice::Flue(&stops.principal),
     }
 }
 

@@ -47,6 +47,14 @@ impl Entry {
         numbers(&self.value)
     }
 
+    /// The value as a list of names.
+    pub fn names(&self) -> Result<Vec<String>> {
+        let name = |v: &toml::Value| v.as_str().map(String::from);
+        let names = self.value.as_array();
+        let names = names.and_then(|all| all.iter().map(name).collect());
+        names.ok_or_else(|| crate::Error::new(format!("{:?} is not a list of names", self.value)))
+    }
+
     /// The value as a list of lists of numbers.
     pub fn rows(&self) -> Result<Vec<Vec<f64>>> {
         match self.value.as_array() {
