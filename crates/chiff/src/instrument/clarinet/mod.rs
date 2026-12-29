@@ -16,13 +16,17 @@ use crate::synth::formant::Formant;
 use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::Micros;
 
+mod emphasis;
 pub(crate) mod run;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 
 /// How a clarinet sounds: its harmonics in dB by note, its attack
 /// (`speech`) and the delay of its middle partials (`bloom`) in ms by
 /// note, the highest Hz by note of the partials fully delayed, how many
 /// times Tontreffer's its breath is by note, by how many dB more it starts,
-/// and the note above which it breathes only from below the note up.
+/// the note above which it breathes only from below the note up, and what an
+/// emphasis of 1 and of -1 add to its harmonics.
 struct Kind {
     harmonics: &'static HarmonicCurve,
     speech: &'static Curve,
@@ -31,6 +35,8 @@ struct Kind {
     breath: &'static Curve,
     puff: f64,
     breath_cut_above: f64,
+    strong: &'static emphasis::Change,
+    gentle: &'static emphasis::Change,
 }
 
 /// The B♭ clarinet, a bass clarinet's below D3: Tontreffer's clarinet but
@@ -43,12 +49,16 @@ const BLEND: Kind = Kind {
     breath: &[(44, BASS_BREATH), (50, B_FLAT_BREATH)],
     puff: 3.0,
     breath_cut_above: f64::NEG_INFINITY,
+    strong: emphasis::STRONG,
+    gentle: emphasis::GENTLE,
 };
 
 /// The B♭ clarinet alone, held below D3.
 const B_FLAT: Kind = Kind {
     harmonics: HARMONICS.split_at(2).1,
     breath: &[(50, B_FLAT_BREATH)],
+    strong: emphasis::STRONG.split_at(2).1,
+    gentle: emphasis::GENTLE.split_at(2).1,
     ..BLEND
 };
 
@@ -59,6 +69,8 @@ const BASS: Kind = Kind {
     bloom: BASS_BLOOM_DELAY,
     bloom_top: BASS_BLOOM_TOP,
     breath: &[(44, BASS_BREATH)],
+    strong: emphasis::BASS_STRONG,
+    gentle: emphasis::BASS_GENTLE,
     ..BLEND
 };
 
@@ -358,7 +370,7 @@ fn bloom(partial_hz: f64, hz: f64, kind: &Kind) -> f64 {
 }
 
 /// Appends the clarinet's note at `hz`, `length` long, to `out` at
-/// `rate`, by the kinds `sound` says, its attack and the delay of its
+/// `rate`, by the kinds `sound` says, played at `emphasis`, its attack and the delay of its
 /// partials `share` of its own; with `start_only` the start of a longer
 /// note, cut at `length` with no release. Returns how many samples it
 /// appended.
@@ -367,6 +379,7 @@ pub(crate) fn render_note(
     hz: f64,
     length: Micros,
     sound: ClarinetSound,
+    emphasis: f64,
     share: f64,
     start_only: bool,
     seed: i64,
@@ -376,7 +389,8 @@ pub(crate) fn render_note(
 ) -> usize {
     let start = out.len();
     let kind = kind(sound);
-    let partials = harmonic_curve_at(kind.harmonics, hz);
+    let mut partials = harmonic_curve_at(kind.harmonics, hz);
+    emphasis::emphasise(&mut partials, hz, emphasis, kind.strong, kind.gentle);
     let own = attack_at(hz, sound);
     let envelopes = bloom_envelopes(
         |partial, f| {

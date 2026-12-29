@@ -73,7 +73,7 @@ and F3 must rise, by more than the ±3 % they wander by, as this singer sings th
 | `Slur` | a slur on an instrument without them; or onto the same pitch, after a rest or on the first note | the organ |
 | `Hit` | a hit on an instrument with a pitch | the piano |
 | `Phone` | a phone on another instrument than the voice; for now also a hum on a step or a note of a line, or a vowel there on a voice that hums | the flute |
-| `Emphasis` | an emphasis other than 0 on any but the piano, the guitar and the harp, for now | the harpsichord |
+| `Emphasis` | an emphasis other than 0 on any but the piano, the guitar, the harp and the clarinet, for now | the harpsichord |
 | `Release` | a release of percussion | the metronome |
 | `Live` | [playing live](live.md) on the cello, the voice or percussion | the cello |
 | `Melody`, `Harmony`, `Strums` | a track of a [style](tracks.md#styles) the instrument does not play | strums on the piano |

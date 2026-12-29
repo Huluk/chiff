@@ -13,6 +13,12 @@ by = "owner"
 date = "2026-12-23"
 why = "7 dB above Tontreffer's, up to F6: some 7 dB below the recordings on its lower notes, as recorded from B4 up"
 
+[adjust.emphasis_recorded]
+value = 0.8
+by = "owner"
+date = "2026-12-29"
+why = "the emphasis at which chiff sounds as the recorded ff, and pp at its negative: by ear the recordings fill 80 % of the range, so 1 and -1 go a quarter farther"
+
 [tolerance.level_db]
 value = 6.0
 by = "claude"
@@ -42,3 +48,27 @@ value = 4.0
 by = "claude"
 date = "2026-12-25"
 why = "against the recordings, where the breath grows as they do"
+
+[tolerance.strong]
+value = 0.0
+by = "claude"
+date = "2026-12-28"
+why = "chiff has the fit's values"
+
+[tolerance.gentle]
+value = 0.0
+by = "claude"
+date = "2026-12-28"
+why = "chiff has the fit's values"
+
+[tolerance."heard.strong"]
+value = 4.0
+by = "claude"
+date = "2026-12-28"
+why = "read off chiff's own notes: between the Hz of the table and at the edges of a band the change is a mean"
+
+[tolerance."heard.gentle"]
+value = 9.0
+by = "claude"
+date = "2026-12-28"
+why = "as heard.strong; the gentle change falls by up to 16 dB from one Hz of the table to the next, so that a band's mean lies farther off"

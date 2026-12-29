@@ -34,7 +34,7 @@ let chord = Sound::Chord(
 
 | Instrument | Runs | Slurs | Tonguing | Chords | [Emphasis](#emphasis) |
 |---|---|---|---|---|---|
-| [Flute](instruments/flute.md), [clarinet](instruments/clarinet.md) | yes | yes | yes | | |
+| [Flute](instruments/flute.md), [clarinet](instruments/clarinet.md) | yes | yes | yes | | the clarinet, but in runs |
 | [Cello](instruments/cello.md) | yes | the bow stays on | the bow catches sooner | | |
 | [Voice](instruments/voice.md#runs) | yes | glides | | | |
 | [Organ](instruments/organ.md#runs) | yes, joined by its touch | | | struck together | |
@@ -143,7 +143,8 @@ with a negative boost. The boost is at most 48 dB.
 - `Chord::emphasis` takes one value per note, in the order of `hz`; empty means 0 for all.
   A guitar strums a little faster the higher their mean.
 - The steps of a run take none.
-- The [guitar](instruments/guitar.md#emphasis), the [harp](instruments/harp.md#emphasis) and
-  the [piano](instruments/piano.md#emphasis) have it. It is to come for the flute, the
-  clarinet and the voice. On the others a value other than 0 is
+- The [guitar](instruments/guitar.md#emphasis), the [harp](instruments/harp.md#emphasis),
+  the [piano](instruments/piano.md#emphasis) and the
+  [clarinet](instruments/clarinet.md#emphasis) have it. It is to come for the flute and
+  the voice. On the others a value other than 0 is
   [`Unsupported { .., Emphasis }`](errors.md#unsupported).

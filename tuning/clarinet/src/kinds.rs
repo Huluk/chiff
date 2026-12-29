@@ -10,8 +10,8 @@ use chiff_tune::{Error, Result, Workspace, cache};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-/// The manifest of the recordings compared but not fitted: the E♭ clarinet,
-/// and the B♭ clarinet at ff.
+/// The manifest of the recordings compared but not fitted: the E♭
+/// clarinet's.
 pub const CORPUS: &str = "iowa-clarinet-kinds";
 
 /// Labels are permuted among the notes of this many semitones.
@@ -232,7 +232,7 @@ pub fn report(ws: &Workspace) -> Result<String> {
         );
     }
     text += "\n| kind | keys | own | blend |\n|---|---|---|---|\n";
-    let blend = |key| Ok(rendered(ClarinetSound::Blend, key)?.held);
+    let blend = |key| Ok(rendered(ClarinetSound::Blend, key, 0.0)?.held);
     for (kind, name, keys) in [
         ("bass", "B2–G♯3", 47..=56),
         ("bass", "A3–G♯4", 57..=68),

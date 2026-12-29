@@ -245,8 +245,8 @@ notes, so the events may be counted anew.
 
 `improvise::expression(track, strength)` gives a track the loudness a player
 might add unasked: phrases that swell and fall, high notes that stand out, a left
-hand that stays under the melody. It changes `gain_db` and, on the piano, the guitar
-and the harp, the `emphasis` of the notes, and nothing else.
+hand that stays under the melody. It changes `gain_db` and, on the piano, the guitar,
+the harp and the clarinet, the `emphasis` of the notes, and nothing else.
 
 `strength` goes from 0, the track as it is, to 1, plain to hear. At 0.5 high notes
 stand out about as much as pianists have them.

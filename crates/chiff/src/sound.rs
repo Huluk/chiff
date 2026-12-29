@@ -72,7 +72,7 @@ pub struct Note {
     /// of its own. Outside −1 to 1, or NaN, it is
     /// [`Error::InvalidEmphasis`]; any but 0 on an instrument without it
     /// ([`Capability::Emphasis`]), for now all but the piano,
-    /// the guitar and the harp, is [`Error::Unsupported`].
+    /// the guitar, the harp and the clarinet, is [`Error::Unsupported`].
     pub emphasis: f64,
 }
 

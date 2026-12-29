@@ -232,7 +232,11 @@ pub fn cases() -> Vec<Case> {
         let run = line(only.clone(), midi);
         cases.push(case(format!("clarinet-{name}-run"), Sound::Run(run)));
         let note = note(only, midi, 1000);
-        cases.push(case(format!("clarinet-{name}"), Sound::Note(note)));
+        cases.push(case(format!("clarinet-{name}"), Sound::Note(note.clone())));
+        for (how, emphasis) in [("gentle", -1.0), ("strong", 1.0)] {
+            let blown = Sound::Note(note.clone().emphasis(emphasis));
+            cases.push(case(format!("clarinet-{name}-{how}"), blown));
+        }
     }
     let straight = Instrument::Flute(Flute::default().vibrato(0.0));
     cases.push(case(

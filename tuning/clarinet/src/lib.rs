@@ -6,16 +6,19 @@ use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Instrument, InstrumentKind, Micros, Note, Renderer,
     Sound,
 };
+use chiff_tune::inputs::Inputs;
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::measure::held::{self, Held, TOP};
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{Context, Corpus, Fields, Recipe};
 use chiff_tune::{Error, Result};
+use emphasis::Change;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 use std::path::Path;
 
+pub mod emphasis;
 pub mod kinds;
 
 /// The manifest of the recordings, in `tuning/data/`.
@@ -93,6 +96,11 @@ pub struct Tuned {
     /// The breath chosen by ear, `noise_db` by kind, up to
     /// [`BREATH_CHOSEN`]; none as measured.
     breath: Vec<(&'static str, f64)>,
+    /// What an emphasis of 1 and of -1 add to the partials.
+    emphasis: Vec<Change>,
+    /// What is read off the notes: the recorded ff and pp, and chiff's at the
+    /// emphasis that is to sound so.
+    heard: Vec<Change>,
 }
 
 /// The highest key whose breath is chosen by ear; above, it grows as
@@ -100,11 +108,16 @@ pub struct Tuned {
 const BREATH_CHOSEN: u8 = 89;
 
 impl Fields for Tuned {
+    /// `strong` and `gentle`, each `.<kind>.<key>.<Hz>`, and `heard.` with the
+    /// same: what is added at an emphasis of 1 and of -1, and at the one that
+    /// is to sound as recorded, in dB. Then
     /// `level_db.<kind>.<key>.<harmonic>` down to -45 dB, `rise_ms`,
     /// `delay_ms` (from 1 to 2.2 kHz) and `noise_db`, each
     /// `.<kind>.<key>`; as chiff is to be, with the breath chosen.
     fn fields(&self) -> Vec<(String, f64)> {
         let mut fields = Vec::new();
+        fields.extend(self.emphasis.iter().flat_map(|c| c.fields("")));
+        fields.extend(self.heard.iter().flat_map(|c| c.fields("heard.")));
         for a in &self.anchors {
             let chosen = self.breath.iter().find(|(kind, _)| *kind == a.kind);
             let chosen = chosen.filter(|_| a.key <= BREATH_CHOSEN);
@@ -148,6 +161,11 @@ impl Tuned {
             let shown = &a.levels[..last.map_or(0, |l| l + 1)];
             let shown: Vec<String> = shown.iter().map(|l| format!("{l:.0}")).collect();
             let _ = writeln!(text, "\t{}", shown.join(" "));
+        }
+        text.push('\n');
+        text += &emphasis::head();
+        for change in &self.emphasis {
+            text += &change.lines();
         }
         text
     }
@@ -229,8 +247,8 @@ fn anchor(kind: &Kind, key: u8, notes: &[&Played]) -> Result<Anchor> {
     })
 }
 
-/// chiff's note of `sound` at `key`, measured as the recordings are.
-fn rendered(sound: ClarinetSound, key: u8) -> Result<Played> {
+/// chiff's note of `sound` at `key`, played at `emphasis`, measured as the recordings are.
+fn rendered(sound: ClarinetSound, key: u8, emphasis: f64) -> Result<Played> {
     const RATE: u32 = 48_000;
     let error = |e: chiff::Error| Error::new(format!("key {key}: {e}"));
     let clarinet = Clarinet::default().sound(sound);
@@ -238,7 +256,8 @@ fn rendered(sound: ClarinetSound, key: u8) -> Result<Played> {
         Instrument::Clarinet(clarinet),
         hz_of(key),
         Micros::from_millis(1500),
-    );
+    )
+    .emphasis(emphasis);
     let mut renderer = Renderer::new(RATE).map_err(error)?;
     let samples = renderer.render(&Sound::Note(note)).map_err(error)?.samples;
     let audio = Audio {
@@ -251,26 +270,33 @@ fn rendered(sound: ClarinetSound, key: u8) -> Result<Played> {
     })
 }
 
-/// The notes of `row`'s scale at `file`, noted `<dynamic> <lowest key>-<highest
-/// key>`, measured.
+/// The keys of a scale noted `<dynamic> <lowest key>-<highest key>`, with
+/// another `,<from>-<to>` where it goes back, as to a key played twice.
+fn keys(row: &Row) -> Option<Vec<u8>> {
+    let mut keys = Vec::new();
+    for part in row.note.split(' ').nth(1)?.split(',') {
+        let (low, high) = part.split_once('-')?;
+        keys.extend(low.parse::<u8>().ok()?..=high.parse::<u8>().ok()?);
+    }
+    Some(keys)
+}
+
+/// The notes of `row`'s scale at `file`, measured.
 fn scale(file: &Path, row: &Row) -> Result<Vec<Played>> {
-    let keys = row.note.split(' ').nth(1).and_then(|keys| {
-        let (low, high) = keys.split_once('-')?;
-        Some(low.parse::<u8>().ok()?..=high.parse::<u8>().ok()?)
-    });
-    let Some(keys) = keys else {
+    let Some(keys) = keys(row) else {
         return Err(Error::new(format!("{}: no keys in its note", row.path)));
     };
     let notes = held::split(&Audio::read_aiff(file)?);
-    if notes.len() != keys.clone().count() {
+    if notes.len() != keys.len() {
         return Err(Error::new(format!(
             "{}: {} notes, not keys {keys:?}",
             row.path,
             notes.len()
         )));
     }
-    keys.zip(&notes)
-        .map(|(key, note)| {
+    keys.iter()
+        .zip(&notes)
+        .map(|(&key, note)| {
             let held = held::measure(note, hz_of(key))?;
             Ok(Played { key, held })
         })
@@ -325,19 +351,31 @@ impl Recipe for ClarinetRecipe {
 
     fn fit(&self, data: &Selection<'_, Vec<Played>>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
         let (mut anchors, mut breath) = (Vec::new(), Vec::new());
+        let mut dynamics = emphasis::Dynamics::new();
         for kind in &KINDS {
             let chosen = cx.inputs.fixed(&format!("noise_db.{}", kind.name))?;
             breath.push((kind.name, chosen.number()?));
-            let rows = data.items().iter();
-            let notes: Vec<&Played> = rows
-                .filter(|m| m.row.singer.as_deref() == Some(kind.name))
-                .flat_map(|m| &m.value)
-                .collect();
+            let played = ["pp", "mf", "ff"].map(|dynamic| {
+                let rows = data.items().iter();
+                rows.filter(|m| m.row.singer.as_deref() == Some(kind.name))
+                    .filter(|m| m.row.note.split(' ').next() == Some(dynamic))
+                    .flat_map(|m| m.value.clone())
+                    .collect::<Vec<Played>>()
+            });
+            let notes: Vec<&Played> = played[1].iter().collect();
             for &key in kind.anchors {
                 anchors.push(anchor(kind, key, &notes)?);
             }
+            dynamics.push((kind.name, played));
         }
-        Ok(data.fitted(Tuned { anchors, breath }))
+        let changes = emphasis::changes(&dynamics)?;
+        let at = emphasis::recorded(cx.inputs)?;
+        Ok(data.fitted(Tuned {
+            anchors,
+            breath,
+            emphasis: changes.iter().map(|c| c.at_full(at)).collect(),
+            heard: changes,
+        }))
     }
 
     /// chiff's own notes at the anchors, measured as the recordings are.
@@ -348,7 +386,7 @@ impl Recipe for ClarinetRecipe {
                 anchor(
                     kind,
                     key,
-                    &[&rendered(ClarinetSound::Only(kind.kind), key)?],
+                    &[&rendered(ClarinetSound::Only(kind.kind), key, 0.0)?],
                 )
             })
             .collect()
@@ -357,6 +395,11 @@ impl Recipe for ClarinetRecipe {
         Tuned {
             anchors: anchors.expect("chiff's own notes measure").concat(),
             breath: Vec::new(),
+            emphasis: emphasis::shipped(),
+            heard: Inputs::parse(include_str!("../inputs.toml"))
+                .and_then(|inputs| emphasis::own(emphasis::recorded(&inputs)?))
+                .and_then(|own| emphasis::changes(&own))
+                .expect("chiff's own notes measure"),
         }
     }
 
@@ -392,6 +435,8 @@ mod tests {
         let tuned = Tuned {
             anchors: vec![anchor(BREATH_CHOSEN), anchor(94)],
             breath: vec![("b_flat", -47.0)],
+            emphasis: Vec::new(),
+            heard: Vec::new(),
         };
         let fields = tuned.fields();
         let noise = |key: u8| {

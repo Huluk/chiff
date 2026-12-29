@@ -66,7 +66,7 @@ one into the track of the upper, with `Hand::Lower`.
 - **Velocity**: 40 log10 of it against 80, in dB, so 127 is +8 dB and 40 −12 dB.
   General MIDI leaves this to the synthesiser: the curve is the one it has for
   the volume, and that 80 is mezzo-forte is by judgement, as MuseScore writes
-  it. The piano, the guitar and the harp play a note more
+  it. The piano, the guitar, the harp and the clarinet play a note more
   strongly the louder it is, by `improvise::emphasis_for`. The organ and the
   harpsichord sound as loud however their keys are struck.
 - **Volume and expression** (controllers 7 and 11), by the same curve

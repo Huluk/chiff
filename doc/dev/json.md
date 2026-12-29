@@ -135,7 +135,7 @@ key        = an integer from 0 to 127
   to 1, or not one per note, it is read, and refused when rendering
   (`CHIFF_ERROR_INVALID_EMPHASIS`); any other but 0 is
   `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now all but
-  the piano, the guitar and the harp. It does not take `null`.
+  the piano, the guitar, the harp and the clarinet. It does not take `null`.
 - A voice ([its page](../instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a

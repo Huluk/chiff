@@ -486,6 +486,7 @@ fn winds(
             length: note.length,
             join: join(k),
             seed: note.seed,
+            emphasis: note.emphasis,
         })
         .collect();
     let end = notes
@@ -502,7 +503,12 @@ fn winds(
         .layers
         .iter()
         .map(|layer| {
-            let note = |length| Note::new(instrument.clone(), layer.hz, length).seed(layer.seed);
+            let played = layer.voicing;
+            let note = |length| {
+                Note::new(instrument.clone(), played.hz, length)
+                    .seed(played.seed)
+                    .emphasis(played.emphasis)
+            };
             if layer.share == 1.0 {
                 let length = render_length(kind, layer.sounds);
                 Clip::new(Sound::Note(note(length)), rate)

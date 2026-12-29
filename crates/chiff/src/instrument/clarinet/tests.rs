@@ -75,3 +75,34 @@ fn joins_as_the_steps_say() {
     });
     assert_eq!(render(300, Join::Auto), render(300, tongued));
 }
+
+/// How bright `samples` are: the power of their steps against their own.
+fn brightness(samples: &[f32]) -> f64 {
+    let power = |values: &mut dyn Iterator<Item = f32>| -> f64 {
+        values.map(|v| f64::from(v).powi(2)).sum()
+    };
+    power(&mut samples.windows(2).map(|w| w[1] - w[0])) / power(&mut samples.iter().copied())
+}
+
+/// A strong note is brighter and a gentle one duller, the more the farther,
+/// on both kinds and where they blend.
+#[test]
+fn emphasis_brightens() {
+    let mut renderer = Renderer::new(48_000).unwrap();
+    for sound in [
+        ClarinetSound::Blend,
+        ClarinetSound::Only(ClarinetKind::Bass),
+        ClarinetSound::Only(ClarinetKind::BFlat),
+    ] {
+        for midi in [36.0, 47.0, 53.0, 60.0, 67.5, 76.0, 84.0, 90.0] {
+            let bright = [-1.0, -0.5, 0.0, 0.5, 1.0].map(|emphasis| {
+                let played = Instrument::Clarinet(Clarinet::default().sound(sound));
+                let hz = crate::pitch::hz_of(midi);
+                let note = Note::new(played, hz, Micros::from_millis(600)).emphasis(emphasis);
+                brightness(&renderer.render(&Sound::Note(note)).unwrap().samples)
+            });
+            let rises = bright.windows(2).all(|pair| pair[0] < pair[1]);
+            assert!(rises, "{sound:?} {midi} {bright:?}");
+        }
+    }
+}
