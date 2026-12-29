@@ -59,6 +59,12 @@ cargo run -p tune-flues --release -- listen <folder>
   against the tone; the median of the second to the eighth gap. It is about as loud in each of
   these, whatever the pipe's pitch, and falls beyond: so it is the pipe's own, not the
   room's. chiff has it 3 dB softer (`limits.wind`), as the blower and the room are in it too.
+- **Levels** of the Octave, the Quint and the Superoctave: how loud the first partial of each
+  pipe is against that of the Principal's on the same key, as the makers of the sample set
+  play the two. The median over the keys is the stop's level in `ranks.tsv`, `rank_level_…` in
+  `inputs.toml`: to make a whole stop louder or softer, change that. What a key lies off it is
+  smoothed as the rows are, then with the keys around it, and at most 5 dB (`limits.levels`), as
+  the room is in the recordings too.
 - **Rows**: one every six semitones, the median of the pipes up to three semitones off. Of the
   Gedackt's four stops the median too, half way between the middle two.
 - **Character**: the partials have a row for every key. On it a pipe stands out from its
@@ -87,13 +93,23 @@ Level: how loud the stop was recorded against the Principal, in dB.
 - A voice lies nearer to each pipe of its stop than to the pipes around it together, as it
   has half of each one's character.
 - The Gedackt lies between four stops that differ from each other, so it is none of them.
+- The Octave, the Quint and the Superoctave drawn over the Principal (`BRIGHT`): how far their sum
+  lies from that of the recorded pipes, octave by octave over the key, on the keys C2 to C5.
+  Worked out from the tables on 2026-12-29, not part of `report`. Higher up chiff's Superoctave
+  breaks back, which no level makes up for.
+
+  | Levels | RMS |
+  |---|---|
+  | set by ear until 2026-12-29 (−9, −13, −15 dB) | 4.0 dB |
+  | the best single one for each stop (−6.9, −6.8, −8.8 dB) | 2.9 dB |
+  | along the keys, as here | 2.4 dB |
 - Rendered and measured alike, chiff's low notes drift as far as the recorded ones, within
   1 dB for most partials.
 
 ## Not fitted here
 
-- The levels of the ranks against each other were set by ear. The Bourdon's and the Flute's
-  are chosen in `inputs.toml`, near the level they were recorded at.
+- The levels of the Principal, the Gedackt and the Mixture were set by ear. The Bourdon's and the
+  Flute's are chosen in `inputs.toml`, near the level they were recorded at, the same on every key.
 - The reeds and the chiff's puff.
 - The colour of the wind: chiff's is plain noise between two edges. Heard next to the real
   pipes it should be louder, but would first have to sound more like theirs.

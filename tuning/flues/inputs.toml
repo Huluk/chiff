@@ -36,6 +36,48 @@ by = "claude"
 date = "2026-12-29"
 why = "dB against the Gedackt 8′ and the Principal 8′, in crates/chiff-organ/data/ranks.tsv: as recorded against the Principal (5.8 below it in the report); not yet judged by ear"
 
+[data.gain_principal]
+value = 1.4
+by = "claude"
+date = "2026-12-29"
+why = "how much louder the makers of the sample set play the Principal 8′ than recorded (AmplitudeLevel 140 in PiteaMHS.organ)"
+
+[data.gain_octave]
+value = 1.4
+by = "claude"
+date = "2026-12-29"
+why = "how much louder the makers of the sample set play the Oktava 4′ than recorded (AmplitudeLevel 140 in PiteaMHS.organ)"
+
+[data.gain_quint]
+value = 1.0
+by = "claude"
+date = "2026-12-29"
+why = "how much louder the makers of the sample set play the Kvinta 2 2/3′ than recorded (AmplitudeLevel 100 in PiteaMHS.organ)"
+
+[data.gain_superoctave]
+value = 1.0
+by = "claude"
+date = "2026-12-29"
+why = "how much louder the makers of the sample set play the Oktava 2′ than recorded (AmplitudeLevel 100 in PiteaMHS.organ)"
+
+[data.rank_level_octave]
+value = -3.1
+by = "lars"
+date = "2026-12-29"
+why = "dB of the Octave 4′ against the Principal 8′, in crates/chiff-organ/data/ranks.tsv; its curve along the keys comes on top: as recorded (the report gives it), as the owner chose the levels of the true organ, key by key, over one level by ear. To make the whole stop louder or softer, change this"
+
+[data.rank_level_quint]
+value = -6.1
+by = "lars"
+date = "2026-12-29"
+why = "dB of the Quint 2⅔′ against the Principal 8′, in crates/chiff-organ/data/ranks.tsv; its curve along the keys comes on top: as recorded (the report gives it), as the owner chose the levels of the true organ, key by key, over one level by ear. To make the whole stop louder or softer, change this"
+
+[data.rank_level_superoctave]
+value = -5.3
+by = "lars"
+date = "2026-12-29"
+why = "dB of the Superoctave 2′ against the Principal 8′, in crates/chiff-organ/data/ranks.tsv; its curve along the keys comes on top: as recorded (the report gives it), as the owner chose the levels of the true organ, key by key, over one level by ear. To make the whole stop louder or softer, change this"
+
 [limits.level]
 value = [-60.0, 30.0]
 by = "claude"
@@ -59,6 +101,12 @@ value = 6.0
 by = "claude"
 date = "2026-12-29"
 why = "semitones from which a pipe no longer counts as a neighbour, as on the harp"
+
+[limits.levels]
+value = 5.0
+by = "claude"
+date = "2026-12-29"
+why = "dB a stop's level may lie off its median on a key, so that the colour does not jump along the lowest keys, where the room is loudest in the recordings; the owner asked for a limit there. The balance of the overtones lies 2.4 dB off the recordings with it, 2.3 without"
 
 [limits.drift]
 value = 4.0

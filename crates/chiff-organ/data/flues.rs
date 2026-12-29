@@ -2,13 +2,14 @@
 // Values: refit 2026-12-29.
 // Data: Piteå School of Music organ sample set, Lars Palo, Graham Goode and Panos Ghekas, CC BY-SA 2.5 SE (CC BY-SA 2.5 SE, https://familjenpalo.se/vpo/download/).
 // Data: Versilian Community Sample Library, organs, Simon Dalzell and Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/flues/inputs.toml sha256 ded0ce573a8aa826e1e5678cb702d9ef6ad8adc7832fab778088a0ab78eae719; chiff 8b0cc09, revision(Organ) 9.
+// Inputs: tuning/flues/inputs.toml sha256 df6c57dd27a88c85579847cfc27a8fad5623a1230ced80353b7db5dd96c8945f; chiff 95d3954, revision(Organ) 10.
 
 // Licence of these values: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0).
 //
 // Of each voice, by the MIDI note its pipes sound: its partials in dB; the ms
 // its first partial fades in over; partials 2 to 9's fades as parts of that; how
-// far each partial drifts, in dB; its wind in dB. Partials left out are silent.
+// far each partial drifts, in dB; its wind in dB; how much louder than its stop's
+// level it is, in dB. Partials left out are silent.
 
 use chiff::organ_data::FlueVoice;
 
@@ -106,6 +107,7 @@ pub(crate) const PRINCIPAL: FlueVoice = FlueVoice::new(
         (96, &[0.4, 0.7, 1.4, 2.6, 1.3, 2.3, 2.2, 3.6, 1.9, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0]),
     ],
     &[(36, -52.6), (42, -53.5), (48, -57.6), (54, -60.0), (60, -60.6), (66, -58.2), (72, -58.9), (78, -60.7), (84, -62.7), (90, -66.4), (96, -70.0)],
+    &[(36, 0.0)],
 );
 
 /// The Gedackt 8′, pooled from four stopped stops.
@@ -202,6 +204,7 @@ pub(crate) const GEDACKT: FlueVoice = FlueVoice::new(
         (96, &[0.9, 2.0, 2.8, 4.0, 3.7, 3.8, 3.9, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0]),
     ],
     &[(36, -49.8), (42, -54.8), (48, -55.0), (54, -52.9), (60, -58.0), (66, -64.0), (72, -64.1), (78, -64.9), (84, -63.7), (90, -61.2), (96, -65.8)],
+    &[(36, 0.0)],
 );
 
 /// The Octave 4′.
@@ -298,6 +301,7 @@ pub(crate) const OCTAVE: FlueVoice = FlueVoice::new(
         (108, &[1.2, 2.5, 1.5, 3.5, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9]),
     ],
     &[(48, -54.5), (54, -53.4), (60, -54.9), (66, -60.6), (72, -59.7), (78, -60.9), (84, -62.9), (90, -64.4), (96, -65.3), (102, -64.3), (108, -58.0)],
+    &[(48, 1.9), (54, -2.5), (60, -5.0), (66, -5.0), (72, -5.0), (78, -0.9), (84, 2.5), (90, 3.1), (96, 4.3), (102, 2.2), (108, -1.8)],
 );
 
 /// The Quint 2⅔′.
@@ -394,6 +398,7 @@ pub(crate) const QUINT: FlueVoice = FlueVoice::new(
         (115, &[0.4, 3.2, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8, 2.8]),
     ],
     &[(55, -57.7), (61, -60.2), (67, -61.6), (73, -62.2), (79, -61.2), (85, -61.0), (91, -58.7), (97, -61.5), (103, -61.0), (109, -59.7), (115, -55.9)],
+    &[(55, 0.4), (61, -1.1), (67, -4.5), (73, -4.6), (79, -5.0), (85, -1.2), (91, 0.7), (97, 1.8), (103, 3.1), (109, 2.9), (115, 1.1)],
 );
 
 /// The Superoctave 2′.
@@ -490,6 +495,7 @@ pub(crate) const SUPEROCTAVE: FlueVoice = FlueVoice::new(
         (120, &[1.5, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7, 2.7]),
     ],
     &[(60, -54.3), (66, -58.8), (72, -60.4), (78, -58.1), (84, -59.2), (90, -62.2), (96, -64.4), (102, -60.5), (108, -58.0), (114, -57.1), (120, -52.4)],
+    &[(60, -0.4), (66, 0.3), (72, -3.6), (78, -5.0), (84, -5.0), (90, 2.1), (96, 5.0), (102, 2.3), (108, 0.9), (114, -0.6), (120, -4.4)],
 );
 
 /// The Bourdon 16′.
@@ -586,6 +592,7 @@ pub(crate) const BOURDON: FlueVoice = FlueVoice::new(
         (84, &[0.8, 3.1, 1.4, 2.5, 3.3, 2.7, 3.2, 3.6, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0]),
     ],
     &[(24, -54.1), (30, -52.8), (36, -52.8), (42, -57.8), (48, -67.1), (54, -63.6), (60, -63.5), (66, -65.7), (72, -68.8), (78, -69.3), (84, -70.7)],
+    &[(24, 0.0)],
 );
 
 /// The Flute 4′, a Koppelflöte.
@@ -682,4 +689,5 @@ pub(crate) const FLUTE: FlueVoice = FlueVoice::new(
         (108, &[1.3, 3.3, 3.4, 3.2, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0]),
     ],
     &[(48, -53.8), (54, -58.5), (60, -58.8), (66, -59.0), (72, -63.2), (78, -65.1), (84, -69.1), (90, -69.7), (96, -69.6), (102, -64.0), (108, -62.4)],
+    &[(48, 0.0)],
 );
