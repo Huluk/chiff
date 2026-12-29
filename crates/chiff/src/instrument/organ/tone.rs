@@ -47,7 +47,8 @@ pub(super) fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
 /// pitch exactly, the others 1 to 2 cents off it, at a phase of their own,
 /// both fixed for the key and rank, but a rank of a footage as an earlier
 /// one's starts at its phase and lies 0.25 to 0.5 cents off it. `seed`
-/// varies each rank's waver, the chiff's noise and the reeds' noise and
+/// varies how a flue pipe's partials drift and a reed wavers, the wind's
+/// and the chiff's noise and the reeds' noise and
 /// flicker.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_note(
@@ -81,7 +82,10 @@ pub(crate) fn render_note(
     let mut harmonics = Vec::new();
     let mut ratios = Vec::new();
     let mut phases = Vec::new();
-    let mut speech: Vec<(Gain, usize)> = Vec::new();
+    // How each partial speaks, the course it drifts on and how far, in dB
+    // where that is at 1; None for a reed's, which waver as one.
+    let mut speech: Vec<(Gain, usize, Option<f64>)> = Vec::new();
+    let mut winds = Vec::new();
     let mut wavers: Vec<Vec<f64>> = Vec::new();
     let mut chiffs: Vec<(f64, f64)> = Vec::new();
     let mut between: Option<Vec<f64>> = None;
@@ -107,13 +111,18 @@ pub(crate) fn render_note(
             (Voice::Flue(flue), _) => Box::new(pipes::flue_speech(flue, hz)),
             (Voice::Reed(_), None) => unreachable!("a reed has its onset"),
         };
-        wavers.push(smooth_noise(
-            points,
-            (rate_hz / step as f64).round() as u32,
-            seed_for(64 + place, noted),
-            pipes::WAVER_RATE,
-        ));
-        let waver = wavers.len() - 1;
+        let course = |seed| {
+            let rate = (rate_hz / step as f64).round() as u32;
+            smooth_noise(points, rate, seed, pipes::WAVER_RATE)
+        };
+        let own = seed_for(64 + place, noted);
+        let drift = match voice {
+            Voice::Reed(_) => {
+                wavers.push(course(own));
+                None
+            }
+            Voice::Flue(flue) => Some(pipes::drift_of(flue, hz)),
+        };
         let (reed, curve) = match voice {
             Voice::Reed(reed) => (Some(reed), reed.harmonics),
             Voice::Flue(flue) => (None, flue.harmonics),
@@ -147,7 +156,11 @@ pub(crate) fn render_note(
                     },
             );
             depths.push(depth_of.as_ref().map_or(0.0, |depth| depth(n)));
-            speech.push((gain_of(n), waver));
+            if drift.is_some() {
+                wavers.push(course(seed_for(n as i64, own)));
+            }
+            let drift = drift.as_ref().map(|drift| drift(n));
+            speech.push((gain_of(n), wavers.len() - 1, drift));
             power += (amplitude * level).powf(2.0) / 2.0;
         }
         if reed.is_some() {
@@ -160,7 +173,8 @@ pub(crate) fn render_note(
                 pipes::between_harmonics(onset, &scaled, hz, phase, gain_of(0), count, rate),
             );
         }
-        if let Voice::Flue(_) = voice {
+        if let Voice::Flue(flue) = voice {
+            winds.push(pipes::wind_at(flue, hz, power, gain_of(0)));
             chiffs.push((power, pipes::puff_at(stops.puff, note_of(hz))));
             lowest = math::min(lowest, hz);
         }
@@ -170,12 +184,13 @@ pub(crate) fn render_note(
         step,
         gains: speech
             .iter()
-            .map(|&(gain, waver)| {
-                wavers[waver]
-                    .iter()
-                    .enumerate()
-                    .map(|(j, &w)| gain.at(j as f64 * seconds) * (1.0 + pipes::WAVER_DEPTH * w))
-                    .collect()
+            .map(|&(gain, waver, drift)| {
+                let wavered = |w: f64| match drift {
+                    Some(drift) => from_db(drift * w),
+                    None => 1.0 + pipes::WAVER_DEPTH * w,
+                };
+                let at = |(j, &w): (usize, &f64)| gain.at(j as f64 * seconds) * wavered(w);
+                wavers[waver].iter().enumerate().map(at).collect()
             })
             .collect(),
     };
@@ -186,8 +201,9 @@ pub(crate) fn render_note(
         rate,
         seed_for(29, noted),
     );
+    let wind = pipes::wind_of(&winds, count, step, rate, seed_for(30, noted));
     let added = sum(
-        sum(chiff, between),
+        sum(sum(chiff, wind), between),
         pipes::reed_noise(&noises, count, step, rate, noted),
     );
     let mut tone = Tone::new(frequency / below, rate, length, &harmonics);

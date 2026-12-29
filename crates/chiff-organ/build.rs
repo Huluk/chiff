@@ -35,8 +35,8 @@ fn main() {
         "pub static STOPS: chiff::OrganStops = chiff::OrganStops::new("
     )
     .unwrap();
-    writeln!(out, "{},", flue(&read("principal.tsv"))).unwrap();
     for name in [
+        "PRINCIPAL",
         "GEDACKT",
         "OCTAVE",
         "QUINT",
@@ -101,20 +101,6 @@ fn by_note(rows: &[Vec<String>], kind: &str) -> String {
         .collect();
     assert!(!found.is_empty(), "no {kind} rows");
     format!("&[{}]", found.join(", "))
-}
-
-fn flue(rows: &[Vec<String>]) -> String {
-    let broad: Vec<String> = rows
-        .iter()
-        .filter(|row| row[0] == "broad")
-        .map(|row| format!("({}, {})", note(&row[1]), number(&row[2])))
-        .collect();
-    format!(
-        "chiff::organ_data::FlueVoice::new({}, &[{}], {})",
-        by_note(rows, "harmonics"),
-        broad.join(", "),
-        by_note(rows, "leads"),
-    )
 }
 
 fn reed(rows: &[Vec<String>]) -> String {

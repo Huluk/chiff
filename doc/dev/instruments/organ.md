@@ -2,7 +2,7 @@
 
 - **Use it:** [organ](../../instruments/organ.md)
 - **Code:** `crates/chiff/src/instrument/organ/`, on the additive tone of `synth/`
-- **Recipes:** of the [flue stops](../../../tuning/flues/README.md) but the Principal, and of the [swell box](../../../tuning/swell/README.md); what the rest is fitted to is [below](#fitted-to)
+- **Recipes:** of the [flue stops](../../../tuning/flues/README.md), and of the [swell box](../../../tuning/swell/README.md); what the rest is fitted to is [below](#fitted-to)
 
 ## Compass
 
@@ -74,6 +74,20 @@ Where notes overlap, the peak is held to −1 dBFS. `OrganTouch::Articulated`
 (weak beats detached) is for the melodies and harmonies of tracks, whose
 notes have weights; a run of it is `Unsupported`.
 
+## Flue pipes that live
+
+A flue pipe held is never still (`pipes.rs`, values by note from
+[the recipe](../../../tuning/flues/README.md)):
+
+- each partial drifts in level on a course of its own, the first by 0.1 to 0.5 dB, soft and
+  high ones by up to 4 dB;
+- the pipe's wind sounds along, noise from 0.6 to 8 times its pitch. All ranks of a note
+  share one noise, up to 8 times their mean pitch, to save time;
+- each key has harmonics of its own, half way between its recorded pipe and the pipes
+  around it. They are fixed: a key sounds alike each time but for its drift and wind.
+
+This costs about a tenth more time for a plenum, up to 60 % for a single stop.
+
 ## Swell box
 
 `organ/swell.rs`: the finished note, already at note loudness, goes through one
@@ -91,9 +105,9 @@ the track's sum, or on each clip from where it starts.
 
 ## Seed
 
-The seed varies what changes from one key press to the next: each
-rank's waver in level (±2.5 %, about 5 Hz), the noise of the flue
-pipes' chiff and the reeds' noise and flicker. Each pipe's detune (1 to
+The seed varies what changes from one key press to the next: how each
+partial of a flue pipe drifts, a reed's waver in level (±2.5 %, about 5 Hz),
+the noise of the flue pipes' wind and chiff and the reeds' noise and flicker. Each pipe's detune (1 to
 2 cents, a unison 0.25 to 0.5 cents off its partner) and start phase stay
 fixed by key and rank. A run draws all its notes from its seed.
 
@@ -101,11 +115,11 @@ fixed by key and rank. A run draws all its notes from its seed.
 
 The stops are measured on the Piteå School of Music organ sample set
 (CC BY-SA 2.5 SE). The Gedackt 8′ is pooled from two stops of it and two
-of the Versilian Community Sample Library (CC0). The Octave 4′, the Quint,
-the Superoctave, the Bourdon 16′ and the Flute 4′ (a Koppelflöte) have voices of their
-own, as has the Gedackt, fitted by
+of the Versilian Community Sample Library (CC0). The Principal, the Octave 4′, the
+Quint, the Superoctave, the Bourdon 16′ and the Flute 4′ (a Koppelflöte) have voices of
+their own, as has the Gedackt, fitted by
 [their recipe](../../../tuning/flues/README.md); the Mixture is voiced as the
-Principal 8′. The Principal, the reeds, the reeds' levels against the
+Principal 8′. The reeds, the reeds' levels against the
 Principal and the chiff's puff come from Tontreffer, without a recipe. The
 levels of the ranks were set by ear, but for the Bourdon's and the Flute's, which the
 recipe's inputs give. The

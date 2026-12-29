@@ -6,6 +6,12 @@ by = "claude"
 date = "2026-12-29"
 why = "a Gedackt pooled from four stopped stops, none of them alone; Lars Hansen chose the two of Piteå for the two of the Musikinstrumentenmuseum Leipzig, which needed a credit of their own"
 
+[data.character_gedackt]
+value = "pitea:POSGedakt8"
+by = "claude"
+date = "2026-12-29"
+why = "how the pooled Gedackt's keys differ from each other is taken from one organ, as the differences of four would cancel out; this one is a Gedackt by name"
+
 [data.step]
 value = 6
 by = "claude"
@@ -41,6 +47,30 @@ value = [0.15, 1.5]
 by = "claude"
 date = "2026-12-29"
 why = "times the first partial's fade; the lower as the Gedackt had it before, the upper as the swell of a hall reads as a slower start"
+
+[limits.evened]
+value = 0.5
+by = "lars"
+date = "2026-12-29"
+why = "every key has a character of its own, smoothed with its neighbours as the harp's strings are: half way, as there"
+
+[limits.neighbours]
+value = 6.0
+by = "claude"
+date = "2026-12-29"
+why = "semitones from which a pipe no longer counts as a neighbour, as on the harp"
+
+[limits.drift]
+value = 4.0
+by = "claude"
+date = "2026-12-29"
+why = "dB RMS; what drifts further are partials some 50 dB down, whose level the noise hides"
+
+[limits.wind]
+value = -3.0
+by = "lars"
+date = "2026-12-29"
+why = "dB; part of the noise recorded is the blower and the room. Next to the real pipes the owner would have more wind, but only once it sounds more like theirs; until then it stays"
 
 [tolerance."*"]
 value = 0.0

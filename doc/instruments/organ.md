@@ -103,8 +103,8 @@ to 30 ms late, and `Track::sections` say where the metre changes.
 
 ## Seed
 
-The seed varies what changes from one key press to the next: the waver of each rank and
-the noise of the pipes. A run draws all its notes from one seed.
+The seed varies what changes from one key press to the next: how the pipes waver and
+the noise of their wind. A run draws all its notes from one seed.
 
 [How it is built](../dev/instruments/organ.md), and
 [the credits](../../crates/chiff-organ/CREDITS.md) of its data.

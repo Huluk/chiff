@@ -1,7 +1,8 @@
 # tune-flues
 
-The recipe of the organ's flue stops: the Gedackt 8′, the Octave 4′, the Quint 2⅔′, the
-Superoctave 2′, the Bourdon 16′ and the Flute 4′. It says how loud the partials of their pipes are and how these start to speak.
+The recipe of the organ's flue stops: the Principal 8′, the Gedackt 8′, the Octave 4′, the Quint 2⅔′, the
+Superoctave 2′, the Bourdon 16′ and the Flute 4′. It says how loud the partials of their pipes are, how these start to speak and drift, and how much
+wind a pipe has.
 `emit --refit` writes `crates/chiff-organ/data/flues.rs`. What chiff does with it:
 [the organ](../../doc/dev/instruments/organ.md).
 
@@ -17,6 +18,7 @@ So the values go into `chiff-organ` alone. `fetch` gets the pipes listed, 80 MB 
 
 | Voice | Measured on |
 |---|---|
+| Principal 8′, and the Mixture | Piteå's Principal 8′ |
 | Gedackt 8′ | Piteå's Gedackt 8′ and Borduna 8′, the two stops of `vcsl-organ` |
 | Octave 4′ | Piteå's Oktava 4′ |
 | Quint 2⅔′ | Piteå's Kvinta 2 2/3′ |
@@ -25,7 +27,8 @@ So the values go into `chiff-organ` alone. `fetch` gets the pipes listed, 80 MB 
 | Flute 4′ | Piteå's Koppelflöjt 4′ |
 
 Until 2026-12-29 the Gedackt was pooled with two positives of the Musikinstrumentenmuseum der
-Universität Leipzig, and the other three had the Principal's voice.
+Universität Leipzig, and the Octave, the Quint and the Superoctave had the Principal's
+voice, whose table came from Tontreffer.
 
 ## Stages
 
@@ -50,11 +53,17 @@ cargo run -p tune-flues --release -- listen <folder>
   90 %. Up the scale it may only get shorter.
 - **Fades of the others** (`leads`): the time to half their steady level, as a part of the
   first partial's.
+- **Drift**: how far the level of each partial moves while the pipe is held, up to some 7 Hz,
+  in dB RMS around a straight line, without what the noise around it does.
+- **Wind**: the noise half way between harmonics, summed from one harmonic to the next, in dB
+  against the tone; the median of the second to the eighth gap. It is about as loud in each of
+  these, whatever the pipe's pitch, and falls beyond: so it is the pipe's own, not the
+  room's. chiff has it 3 dB softer (`limits.wind`), as the blower and the room are in it too.
 - **Rows**: one every six semitones, the median of the pipes up to three semitones off. Of the
   Gedackt's four stops the median too, half way between the middle two.
-
-The Principal's table comes from Tontreffer. Measured in this way, its recordings give its
-partials again (first row below), so the voices are of one kind.
+- **Character**: the partials have a row for every key. On it a pipe stands out from its
+  neighbours, less than 6 semitones off, half as far as recorded, as the harp's strings do.
+  The Gedackt's pipes stand out as those of Piteå's Gedackt.
 
 ## How close it comes
 
@@ -64,24 +73,28 @@ Level: how loud the stop was recorded against the Principal, in dB.
 
 | Recorded stop | Voice | Each pipe | Pipes together | Together, by the Principal's voice | Level |
 |---|---|---|---|---|---|
-| pitea:HVPrincipal8 | principal | 3.2 | 1.2 | 1.2 | +0.0 |
-| pitea:POSGedakt8 | gedackt | 4.8 | 2.2 | 18.5 | -5.3 |
-| pitea:SVBorduna8 | gedackt | 5.5 | 4.1 | 13.3 | -9.6 |
-| vcsl-organ:Pipe Organ/Quiet | gedackt | 6.8 | 5.3 | 15.4 | -6.7 |
-| vcsl-organ:Renaissance Organ/8' | gedackt | 6.3 | 4.1 | 19.4 | -0.1 |
-| pitea:HVOktava4 | octave | 3.2 | 0.8 | 3.7 | -4.9 |
-| pitea:POSKvinta223 | quint | 2.6 | 0.7 | 8.2 | -5.5 |
-| pitea:HVOktava2 | superoctave | 2.4 | 0.6 | 5.4 | -4.7 |
-| pitea:SVBorduna16 | bourdon | 3.3 | 0.9 | 16.5 | -4.7 |
-| pitea:POSKoppelflojt4 | flute | 3.7 | 0.8 | 13.0 | -5.8 |
+| pitea:HVPrincipal8 | principal | 1.5 | 1.9 | 1.9 | +0.0 |
+| pitea:POSGedakt8 | gedackt | 2.7 | 3.5 | 17.3 | -5.3 |
+| pitea:SVBorduna8 | gedackt | 6.5 | 5.0 | 12.5 | -9.6 |
+| vcsl-organ:Pipe Organ/Quiet | gedackt | 6.2 | 6.8 | 15.9 | -6.7 |
+| vcsl-organ:Renaissance Organ/8' | gedackt | 5.8 | 4.5 | 18.2 | -0.1 |
+| pitea:HVOktava4 | octave | 1.3 | 2.1 | 3.9 | -4.9 |
+| pitea:POSKvinta223 | quint | 1.3 | 1.6 | 7.4 | -5.5 |
+| pitea:HVOktava2 | superoctave | 0.9 | 1.5 | 5.3 | -4.7 |
+| pitea:SVBorduna16 | bourdon | 1.5 | 2.2 | 15.9 | -4.7 |
+| pitea:POSKoppelflojt4 | flute | 1.6 | 2.4 | 12.0 | -5.8 |
 
-- The voices of one stop each are as close to their recordings as the Principal is to its own.
+- A voice lies nearer to each pipe of its stop than to the pipes around it together, as it
+  has half of each one's character.
 - The Gedackt lies between four stops that differ from each other, so it is none of them.
-- Single pipes differ from their neighbours by some 3 dB. chiff evens that out.
+- Rendered and measured alike, chiff's low notes drift as far as the recorded ones, within
+  1 dB for most partials.
 
 ## Not fitted here
 
 - The levels of the ranks against each other were set by ear. The Bourdon's and the Flute's
   are chosen in `inputs.toml`, near the level they were recorded at.
-- The Principal, the reeds and the chiff's puff.
+- The reeds and the chiff's puff.
+- The colour of the wind: chiff's is plain noise between two edges. Heard next to the real
+  pipes it should be louder, but would first have to sound more like theirs.
 - The recordings have the sound of their rooms, which also makes a pipe seem to start slower.

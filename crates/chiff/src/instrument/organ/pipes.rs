@@ -7,15 +7,23 @@ use super::data::{FlueVoice, ReedOnsetRow};
 use crate::math::{self, note_of};
 use crate::random::{Random, seed_for};
 use crate::signal::{from_db, rms_of};
-use crate::synth::curve::curve_at;
-use crate::synth::filters::{Biquad, butterworth, filter_in_place, resonator};
+use crate::synth::curve::{curve_at, value_at};
+use crate::synth::filters::{Biquad, butterworth, filter_all_in_place, filter_in_place, resonator};
 use crate::synth::{rise, steady_noise, white_noise};
 use crate::time::{Micros, samples_for};
 
-/// How far each rank wavers in level, all its partials alike: by up to
-/// ±2.5 %, heading somewhere new about [`WAVER_RATE`] times a second.
+/// How far each reed wavers in level, all its partials alike: by up to
+/// ±2.5 %, heading somewhere new about [`WAVER_RATE`] times a second. A flue
+/// pipe's partials drift at that rate each on its own, as far as its voice has it.
 pub(super) const WAVER_DEPTH: f64 = 0.025;
 pub(super) const WAVER_RATE: f64 = 5.0;
+
+/// The RMS of [`crate::synth::additive::smooth_noise`].
+const SMOOTH_RMS: f64 = 0.5;
+
+/// Where the wind of a flue pipe begins and ends, by the pipe's pitch.
+const WIND_LOW: f64 = 0.6;
+const WIND_HIGH: f64 = 8.0;
 
 /// How much of its measured swell, in dB, each partial of a reed has as it
 /// starts to speak: a milder start than the recordings'.
@@ -131,6 +139,76 @@ pub(super) fn flue_speech(voice: &FlueVoice, hz: f64) -> impl Fn(usize) -> Gain 
             fade * leads[(n - 1).min(leads.len() - 1)]
         })
     }
+}
+
+/// How far partial n (from 0) of `voice` at `hz` drifts, in dB where its
+/// course is at 1.
+pub(super) fn drift_of(voice: &FlueVoice, hz: f64) -> impl Fn(usize) -> f64 + use<> {
+    let drift = rows_at(voice.drift, note_of(hz));
+    move |n| drift[n.min(drift.len() - 1)] / SMOOTH_RMS
+}
+
+/// The wind of a flue pipe: its pitch, the mean square of its wind from one
+/// harmonic to the next, and how it speaks.
+pub(super) struct Wind {
+    hz: f64,
+    power: f64,
+    gain: Gain,
+}
+
+/// The wind of a pipe of `voice` at `hz`, its steady tone of `power` as mean
+/// square, rising with its first partial's `gain`.
+pub(super) fn wind_at(voice: &FlueVoice, hz: f64, power: f64, gain: Gain) -> Wind {
+    let share = from_db(value_at(voice.wind, note_of(hz))).powi(2);
+    Wind {
+        hz,
+        power: share * power,
+        gain,
+    }
+}
+
+/// The wind of the pipes `winds`, `length` samples at `rate`: one noise for
+/// all, drawn from `seed`, from [`WIND_LOW`] times the lowest one's pitch to
+/// [`WIND_HIGH`] times their mean pitch, the louder ones counting more; its
+/// level taken every `step` samples. None where silent.
+pub(super) fn wind_of(
+    winds: &[Wind],
+    length: usize,
+    step: usize,
+    rate: u32,
+    seed: i64,
+) -> Option<Vec<f64>> {
+    let total: f64 = winds.iter().map(|wind| wind.power).sum();
+    if total == 0.0 {
+        return None;
+    }
+    let lowest = winds.iter().fold(f64::INFINITY, |l, w| math::min(l, w.hz));
+    let mean = winds.iter().map(|w| w.power * w.hz.ln()).sum::<f64>() / total;
+    let pitch = mean.exp();
+    let half = f64::from(rate) / 2.0;
+    let mut filters = vec![butterworth(WIND_LOW * lowest, rate, true)];
+    if WIND_HIGH * pitch < 0.9 * half {
+        filters.push(butterworth(WIND_HIGH * pitch, rate, false));
+    }
+    let mut noise = steady_noise(length, seed);
+    filter_all_in_place(&filters, &mut noise);
+    // The noise has a mean square of a third, spread evenly up to `half`.
+    let scale = (3.0 * half / pitch).sqrt();
+    let level_at = |j: usize| {
+        let seconds = (j * step) as f64 / f64::from(rate);
+        let power = |wind: &Wind| wind.power * wind.gain.at(seconds).powi(2);
+        scale * winds.iter().map(power).sum::<f64>().sqrt()
+    };
+    let mut from = level_at(0);
+    for (j, noise) in noise.chunks_mut(step).enumerate() {
+        let to = level_at(j + 1);
+        let slope = (to - from) / step as f64;
+        for (i, value) in noise.iter_mut().enumerate() {
+            *value *= from + slope * i as f64;
+        }
+        from = to;
+    }
+    Some(noise)
 }
 
 /// A reed's onset at a note, see [`ReedOnsetRow`].
