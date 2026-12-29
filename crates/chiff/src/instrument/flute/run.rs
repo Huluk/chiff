@@ -7,10 +7,11 @@ use crate::instrument::Flute;
 use crate::pitch::Key;
 use crate::renderer::Scratch;
 use crate::sound::Step;
+use crate::synth::attack_point::NoteStart;
 use crate::synth::run::{self, Articulation};
 use crate::time::Micros;
 
-use super::{RELEASE, alone, attack_at, render_note};
+use super::{RELEASE, alone, attack_at, attack_point, render_note};
 
 /// How a flautist parts and joins the notes of a run. A tongued note
 /// following another closely speaks in 0.3 or 0.45 of the flute's own
@@ -34,6 +35,19 @@ pub(crate) const ARTICULATION: &Articulation = &Articulation {
         (Key::C6, Micros(110_000), Micros(120_000), Micros(60_000)),
     ],
 };
+
+/// Where the notes of [`render`]'s run are heard.
+pub(crate) fn attack_points(steps: &[Step], flute: &Flute, rate: u32) -> Vec<NoteStart> {
+    let alone = alone(flute.sound);
+    run::attack_points(
+        steps,
+        RELEASE,
+        ARTICULATION,
+        rate,
+        |hz| attack_at(hz, alone),
+        |hz, share| attack_point(hz, share, alone),
+    )
+}
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, as
 /// `flute` plays it, its random parts drawn from `seed`; returns how

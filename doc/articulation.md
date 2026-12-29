@@ -88,6 +88,18 @@ A rest, a repeated pitch or `Onset(Natural)` starts a new line. The guitar too: 
 A slur needs a note of another pitch right before it. Onto the same pitch, after a rest or
 on the first note it is [`Unsupported { .., Slur }`](errors.md#unsupported).
 
+### When its notes are heard
+
+`Renderer::run_attack_points(&run)` gives a `HeardNote` for each note, in order:
+
+- `event`: its step, as rests have none.
+- `at`: when it is [heard](concepts.md#when-a-note-is-heard), from the run's first sample. A
+  tongued note is heard sooner after its start than one with the whole attack.
+- `attacked`: false for a slurred note. It has no attack, and `at` is when the pitch
+  changes: at the note's start on the flute and the clarinet, 14 ms after it on the cello,
+  20 ms on the voice (more where its seed has it come in late), and as late as a pluck on
+  the guitar.
+
 ### Tonguing under `Auto`
 
 Where `Auto` starts a note anew on a flute or a clarinet, it tongues it: the shorter the

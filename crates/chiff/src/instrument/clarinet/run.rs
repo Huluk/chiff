@@ -7,10 +7,11 @@ use crate::instrument::{ClarinetKind, ClarinetSound};
 use crate::pitch::Key;
 use crate::renderer::Scratch;
 use crate::sound::Step;
+use crate::synth::attack_point::NoteStart;
 use crate::synth::run::{self, Articulation};
 use crate::time::Micros;
 
-use super::{RELEASE, attack_at, render_note};
+use super::{RELEASE, attack_at, attack_point, render_note};
 
 /// How a clarinettist parts and joins the notes of a run. A tongued note
 /// following another closely speaks in 0.4 of the clarinet's own attack,
@@ -54,6 +55,18 @@ pub(crate) fn articulation(sound: ClarinetSound) -> &'static Articulation {
         ClarinetSound::Only(ClarinetKind::Bass) => BASS,
         ClarinetSound::Blend | ClarinetSound::Only(ClarinetKind::BFlat) => ARTICULATION,
     }
+}
+
+/// Where the notes of [`render`]'s run are heard.
+pub(crate) fn attack_points(steps: &[Step], sound: ClarinetSound, rate: u32) -> Vec<NoteStart> {
+    run::attack_points(
+        steps,
+        RELEASE,
+        articulation(sound),
+        rate,
+        |hz| attack_at(hz, sound),
+        |hz, share| attack_point(hz, share, sound, 0.0),
+    )
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, by the

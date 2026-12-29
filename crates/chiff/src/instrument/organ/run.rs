@@ -4,10 +4,11 @@
 
 use crate::renderer::Scratch;
 use crate::sound::Step;
+use crate::synth::attack_point::NoteStart;
 use crate::synth::run::{hold_peak, past_its_end, place};
 use crate::time::{Micros, samples_for, signed_sample_at};
 
-use super::{Organ, OrganStops, OrganTouch, key_of, render_note};
+use super::{Organ, OrganStops, OrganTouch, attack_point, key_of, render_note};
 
 /// How long a note sounds on past where the next, of another pitch, starts,
 /// fading out over that time, as a pipe speaks on after its key: its
@@ -263,6 +264,32 @@ pub(crate) fn render(
     }
     hold_peak(mix);
     total
+}
+
+/// Where the notes of [`render`]'s run are heard: each speaks anew.
+pub(crate) fn attack_points(
+    stops: &OrganStops,
+    organ: Organ,
+    steps: &[Step],
+    rate: u32,
+) -> Vec<NoteStart> {
+    let mut starts = Vec::new();
+    let mut at = Micros(0);
+    for step in steps {
+        match step {
+            Step::Rest(length) => at.0 += length.0,
+            Step::Note(note) => {
+                let key = key_of(note.hz, note.key);
+                let after = attack_point(stops, organ, note.hz, key, rate);
+                starts.push(NoteStart {
+                    at: Micros(at.0 + after.0),
+                    attacked: true,
+                });
+                at.0 += note.length.0;
+            }
+        }
+    }
+    starts
 }
 
 /// The unit of value of each of `notes`, in order: that of the notes of

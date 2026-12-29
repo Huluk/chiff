@@ -4,15 +4,16 @@
 use crate::instrument::{Guitar, GuitarAttack};
 use crate::math::{self, note_of};
 use crate::sound::{Join, Step};
+use crate::synth::attack_point::NoteStart;
 use crate::synth::loudness::weight_at;
 use crate::synth::{double_rate, render_rate};
 use crate::time::{Micros, samples_for};
 
 use super::body::Body;
-use super::key_on;
 use super::kinds::{Kind, kind};
 use super::strings::{Finger, Held, Plucked, Slur, Stroke};
 use super::strum::{drawn, strings_of};
+use super::{attack_point, key_on};
 
 /// A finger hammered onto the string: from steel-string guitars
 /// (AG-PT-set), how it changes with the interval from an electric one
@@ -75,6 +76,18 @@ fn notes_of(steps: &[Step]) -> (Vec<Note>, Micros) {
         }
     }
     (notes, at)
+}
+
+/// Where the notes of a run on `guitar` are heard: a slurred one goes over as
+/// late as a string slips off.
+pub(super) fn attack_points(guitar: &Guitar, steps: &[Step]) -> Vec<NoteStart> {
+    let after = attack_point(guitar, false, 0.0);
+    let (notes, _) = notes_of(steps);
+    let starts = notes.iter().map(|note| NoteStart {
+        at: Micros(note.start.0 + after.0),
+        attacked: !note.slurred,
+    });
+    starts.collect()
 }
 
 /// How long `steps` last, their last note let go over `release`.

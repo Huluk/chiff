@@ -7,7 +7,7 @@ use crate::instrument::organ::{self, OrganTouch};
 use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
 use crate::plan::accent;
 use crate::plan::clip::Clip;
-use crate::plan::melody::{LetGo, Placed};
+use crate::plan::melody::{self, LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{as_timed, release, render_length, repeat_gap};
 use crate::plan::track::Hand;
@@ -64,6 +64,8 @@ const DETACHED_SHARE: f64 = 0.8;
 /// weight, if any, linear gain, hand, join, seed, emphasis and whether it goes
 /// on into the next of its ornament.
 pub(crate) struct HarmonyNote {
+    /// Its event in the track, and which of its pitches it is.
+    pub(crate) at: (usize, usize),
     pub(crate) hz: f64,
     pub(crate) key: u8,
     pub(crate) start: Micros,
@@ -771,6 +773,39 @@ impl Rules<'_> {
         }
     }
 
+    /// The written notes that each of `sounding` plays: its own, and those of
+    /// its pitch that it was made one with, which start with it or later.
+    fn plays(&self, sounding: &[Sounding]) -> Vec<Vec<melody::Written>> {
+        let start = |note: usize| self.notes[note].start;
+        // The notes that sound by themselves, by pitch and start.
+        let mut own: BTreeMap<Id, Vec<(Micros, usize)>> = BTreeMap::new();
+        let mut plays = vec![Vec::new(); sounding.len()];
+        for (i, n) in sounding.iter().enumerate() {
+            let id = self.id(n.note);
+            own.entry(id).or_default().push((start(n.note), i));
+        }
+        for starts in own.values_mut() {
+            starts.sort_unstable();
+        }
+        for (k, note) in self.notes.iter().enumerate() {
+            let Some(starts) = own.get(&self.id(k)).filter(|_| note.length.0 > 0) else {
+                continue;
+            };
+            let after = starts.partition_point(|&(at, _)| at <= note.start);
+            let Some(&(at, i)) = after.checked_sub(1).map(|last| &starts[last]) else {
+                continue;
+            };
+            let (event, pitch) = note.at;
+            plays[i].push(melody::Written {
+                event,
+                note: pitch,
+                start: note.start,
+                held_on: at < note.start,
+            });
+        }
+        plays
+    }
+
     /// The clips and placements of `sounding`, up to `total` samples: each
     /// pitch, seed, emphasis and attack one clip, as long as its longest note sounds
     /// (Tontreffer's `_notesMixer`).
@@ -836,7 +871,7 @@ impl Rules<'_> {
         };
         let release = samples(release(self.kind));
         let mut placed = Vec::new();
-        for n in sounding {
+        for (n, plays) in sounding.iter().zip(self.plays(sounding)) {
             let written = samples(n.start);
             let early = (-written).max(0);
             let at = written + early;
@@ -916,6 +951,7 @@ impl Rules<'_> {
                             ..placement
                         },
                         let_go,
+                        plays,
                     });
                 }
                 _ => placed.push(Placed {
@@ -923,6 +959,7 @@ impl Rules<'_> {
                     then: None,
                     placement,
                     let_go,
+                    plays,
                 }),
             }
         }

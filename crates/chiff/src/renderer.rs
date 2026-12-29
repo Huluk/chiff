@@ -17,6 +17,7 @@ mod render;
 #[cfg(test)]
 mod tests;
 
+pub use attack_point::HeardNote;
 pub(crate) use check::{check_emphases, check_length, check_vibrato};
 
 /// Measured data from data packages, compiled into them, so `'static`.

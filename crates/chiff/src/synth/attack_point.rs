@@ -13,6 +13,14 @@ const HEARD: f64 = 0.1;
 /// How finely a start is searched, in s.
 const STEP: f64 = 1e-4;
 
+/// Where a note of a run is heard: from the run's first sample, `at` its attack,
+/// or, not `attacked`, where the pitch goes over into its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct NoteStart {
+    pub(crate) at: Micros,
+    pub(crate) attacked: bool,
+}
+
 /// The attack point of a tone that rises along one raised cosine over `rise`.
 pub(crate) fn of_rise(rise: Micros) -> Micros {
     let share = (1.0 - 2.0 * HEARD.sqrt()).acos() / PI;

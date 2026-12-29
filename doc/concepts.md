@@ -144,7 +144,8 @@ let start = beat.0 - renderer.attack_point(&note)?.0;
 - Struck and plucked notes start at a point. Blown, bowed and sung ones start within a
   stretch of time, and this is one moment in it.
 - A voice may still slide onto its pitch then.
-- Runs and tracks have none yet.
+- `Renderer::run_attack_points` gives the notes of a [run](articulation.md#steps-of-a-run),
+  `Session::attack_points` those of a [track](tracks.md#when-its-notes-are-heard).
 
 ### Silence is a sound
 

@@ -6,8 +6,9 @@
 use crate::instrument::Cello;
 use crate::math::note_of;
 use crate::sound::{Join, Onset, Step};
+use crate::synth::attack_point::NoteStart;
 use crate::synth::fade_out;
-use crate::time::{Micros, samples_for};
+use crate::time::{Micros, samples_for, time_of};
 
 mod bow;
 pub(crate) mod passage;
@@ -203,6 +204,28 @@ fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Mi
         rest = Micros(0);
     }
     (notes, at.max(rung_out))
+}
+
+/// Where the notes of the run of `steps` on `cello` are heard.
+pub(crate) fn run_attack_points(cello: &Cello, steps: &[Step], rate: u32) -> Vec<NoteStart> {
+    starts(&bowed(cello, steps, 0, rate).0, rate)
+}
+
+/// Where `notes` of a run are heard: a new bow as it catches the string, a
+/// slurred note as the finger is halfway to it.
+fn starts(notes: &[Bowed], rate: u32) -> Vec<NoteStart> {
+    let starts = notes.iter().map(|note| {
+        let after = if note.slurred {
+            Micros((bow::FINGER / 2.0 * 1e6) as i64)
+        } else {
+            bow::attack_point(note, rate)
+        };
+        NoteStart {
+            at: Micros(time_of(note.start as u64, rate).0 + after.0),
+            attacked: !note.slurred,
+        }
+    });
+    starts.collect()
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`; returns

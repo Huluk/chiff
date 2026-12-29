@@ -100,6 +100,7 @@ pub(crate) fn bowed(
                 key: ends.key,
                 held: since(ends.end()) as usize,
             }),
+            plays: own.iter().map(MelodyEvent::written).collect(),
         });
     }
     placed.retain(|p| p.placement.count > 0);

@@ -50,6 +50,16 @@ impl Renderer {
 impl Renderer {
     pub fn attack_point(&self, note: &Note) -> Result<Micros, Error>;
     pub fn attack_points(&self, chord: &Chord) -> Result<Vec<Micros>, Error>;
+    pub fn run_attack_points(&self, run: &Run) -> Result<Vec<HeardNote>, Error>;
+}
+
+// renderer/attack_point.rs
+
+pub struct HeardNote {
+    pub event: usize,
+    pub note: usize,
+    pub at: Micros,
+    pub attacked: bool,
 }
 
 // sound.rs
@@ -760,6 +770,7 @@ impl Session {
     pub fn with_data(self, data: Data) -> Session;
     pub fn sample_rate(&self) -> u32;
     pub fn a4_hz(&self) -> f64;
+    pub fn attack_points(&self, track: &Track) -> Result<Vec<HeardNote>, Error>;
     pub fn renderer(&self) -> Renderer;
 }
 

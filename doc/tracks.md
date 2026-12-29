@@ -125,6 +125,33 @@ A `TrackHit` sounds whole, over the next. Hits come at
 [hit loudness](concepts.md#loudness); set them against the notes by the track's
 gain.
 
+## When its notes are heard
+
+A track's notes are not heard exactly where they are written: a flute takes time to speak,
+a harp rolls its chords, a slurred note has no attack. `Session::attack_points` gives the
+time each is heard, say to light it up in a score:
+
+```rust
+for note in session.attack_points(&track)? {
+    light_up(note.event, note.note, note.at);
+}
+```
+
+- `event` is the note's place in the track's events, `note` its place in a chord's
+  pitches, else 0. The list is in this order.
+- `at` counts from the start of the track, what is played late or rolled included. Add the
+  part's start on the timeline.
+- `attacked` is false for a note without an attack of its own. One slurred to the note
+  before is heard [where the pitch changes](articulation.md#when-its-notes-are-heard). One
+  whose pitch already sounds and is held on, as a pipe through two chords, has the time it
+  is written at.
+- Notes of one pitch that start together sound once. Each is listed, with the same time.
+- A note that does not sound, after the track's fade-out, is not in the list.
+- Nothing is rendered for it. An organ needs its data in the session.
+
+After `play_ornaments` the events are those of the track it returns, each note of an
+ornament one of them.
+
 ## Loudness and accents
 
 Every note sounds as loud as the next until you say otherwise:

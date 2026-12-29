@@ -10,6 +10,7 @@ use crate::pitch;
 use crate::renderer::MAX_RENDER;
 use crate::signal::peak_of;
 use crate::sound::{Join, Onset, Step};
+use crate::synth::attack_point::NoteStart;
 use crate::synth::loudness::MAX_PEAK;
 use crate::synth::rise;
 use crate::time::{Micros, samples_for};
@@ -316,21 +317,9 @@ pub(crate) fn plan(
     RunPlan { layers, notes }
 }
 
-/// Appends the run of `steps`, already checked, to `out` at `rate`, as
-/// `articulation` plays it, by an instrument whose own attack at a pitch
-/// is `attack_at` and which renders a note by `render_note`: at a pitch,
-/// that long, its attack that share of its own, with `start_only` the
-/// start of a longer note; a note sounds on for `closing` after its end.
-/// Returns how many samples it appended.
-pub(crate) fn render(
-    steps: &[Step],
-    closing: Micros,
-    articulation: &Articulation,
-    rate: u32,
-    out: &mut Vec<f32>,
-    attack_at: impl Fn(f64) -> Micros,
-    mut render_note: impl FnMut(f64, Micros, f64, bool, &mut Vec<f32>),
-) -> usize {
+/// The notes of `steps`, and how long they last, the last sounding on for
+/// `closing`.
+fn line_of(steps: &[Step], closing: Micros) -> (Vec<LineNote>, Micros) {
     let mut notes = Vec::new();
     let mut at = Micros(0);
     for step in steps {
@@ -353,6 +342,55 @@ pub(crate) fn render(
     if let Some(last) = notes.last() {
         at = at.max(Micros(last.end().0 + closing.0));
     }
+    (notes, at)
+}
+
+/// Where the notes of [`render`]'s run are heard, a note at a pitch, its
+/// attack a share of its own, `heard_after` its start; one slurred to where
+/// the crossfade into it crosses, at its start.
+pub(crate) fn attack_points(
+    steps: &[Step],
+    closing: Micros,
+    articulation: &Articulation,
+    rate: u32,
+    attack_at: impl Fn(f64) -> Micros,
+    heard_after: impl Fn(f64, f64) -> Micros,
+) -> Vec<NoteStart> {
+    let (notes, end) = line_of(steps, closing);
+    let total = samples_for(end, rate);
+    let plan = plan(&notes, total, end, closing, articulation, rate, attack_at);
+    let starts = notes.iter().zip(&plan.notes).map(|(note, planned)| {
+        let attacked = planned.entry.is_none();
+        let share = plan.layers[planned.layer].share;
+        let after = if attacked {
+            heard_after(note.hz, share)
+        } else {
+            Micros(0)
+        };
+        NoteStart {
+            at: Micros(note.start.0 + after.0),
+            attacked,
+        }
+    });
+    starts.collect()
+}
+
+/// Appends the run of `steps`, already checked, to `out` at `rate`, as
+/// `articulation` plays it, by an instrument whose own attack at a pitch
+/// is `attack_at` and which renders a note by `render_note`: at a pitch,
+/// that long, its attack that share of its own, with `start_only` the
+/// start of a longer note; a note sounds on for `closing` after its end.
+/// Returns how many samples it appended.
+pub(crate) fn render(
+    steps: &[Step],
+    closing: Micros,
+    articulation: &Articulation,
+    rate: u32,
+    out: &mut Vec<f32>,
+    attack_at: impl Fn(f64) -> Micros,
+    mut render_note: impl FnMut(f64, Micros, f64, bool, &mut Vec<f32>),
+) -> usize {
+    let (notes, at) = line_of(steps, closing);
     let total = samples_for(at, rate) as usize;
     let start = out.len();
     out.resize(start + total, 0.0);

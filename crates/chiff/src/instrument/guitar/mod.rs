@@ -17,6 +17,7 @@ use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Step, pitch_order};
 use crate::synth::additive::{finish_tone, peak_gain};
+use crate::synth::attack_point::NoteStart;
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
@@ -244,6 +245,11 @@ pub(crate) fn attack_point(guitar: &Guitar, strummed: bool, emphasis: f64) -> Mi
         guitar.attack.unwrap_or(GuitarAttack::Finger)
     };
     strings::attack_point(attack, strummed, emphasis)
+}
+
+/// Where the notes of the run of `steps` on `guitar` are heard.
+pub(crate) fn run_attack_points(guitar: &Guitar, steps: &[Step]) -> Vec<NoteStart> {
+    run::attack_points(guitar, steps)
 }
 
 fn strum_attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {

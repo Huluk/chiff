@@ -1,10 +1,12 @@
-//! `Renderer::attack_point` against what is rendered: where the sound first
-//! comes within 10 dB of the level it builds up to.
+//! Attack points against what is rendered: where the sound first comes within
+//! 10 dB of the level it builds up to; in runs and tracks, where the pitch of a
+//! note does, or takes over from the one before.
 
 use chiff::{
-    Cello, Clarinet, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, Harp, Harpsichord,
-    Instrument, Micros, Note, Onset, Organ, Piano, PianoKind, PlainTone, Registration, Renderer,
-    Singer, Sound, Voice,
+    Cello, Clarinet, Event, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, Harp, Harpsichord,
+    HeardNote, Instrument, Lead, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Part, Piano,
+    PianoKind, Pitch, PlainTone, Registration, Renderer, Run, Session, Singer, Sound, Step, Style,
+    Timeline, Track, TrackNote, Voice,
 };
 
 const RATE: u32 = 48_000;
@@ -149,4 +151,210 @@ fn held_notes_start_where_computed() {
             furthest,
         );
     }
+}
+
+fn hz_of(key: u8) -> f64 {
+    440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0)
+}
+
+/// How strong the first partial at `hz` is around each ms of `samples`, over
+/// six of its periods.
+fn strength(samples: &[f32], hz: f64) -> Vec<f64> {
+    let turn = std::f64::consts::TAU * hz / f64::from(RATE);
+    let (mut re, mut im) = (vec![0.0], vec![0.0]);
+    for (i, &sample) in samples.iter().enumerate() {
+        let (sin, cos) = (turn * i as f64).sin_cos();
+        re.push(re[i] + f64::from(sample) * cos);
+        im.push(im[i] + f64::from(sample) * sin);
+    }
+    let half = (3.0 * f64::from(RATE) / hz) as usize;
+    (0..samples.len())
+        .step_by(RATE as usize / 1000)
+        .map(|i| {
+            let (from, to) = (i.saturating_sub(half), (i + half).min(samples.len()));
+            (re[to] - re[from]).hypot(im[to] - im[from])
+        })
+        .collect()
+}
+
+/// Whether the tone of `samples` around each ms is above `hz`, between two
+/// pitches it goes over from and to: by which way its phase turns against it.
+fn above(samples: &[f32], hz: f64) -> Vec<bool> {
+    let turn = std::f64::consts::TAU * hz / f64::from(RATE);
+    let mut wave: Vec<(f64, f64)> = samples
+        .iter()
+        .enumerate()
+        .map(|(i, &sample)| {
+            let (sin, cos) = (turn * i as f64).sin_cos();
+            (f64::from(sample) * cos, -f64::from(sample) * sin)
+        })
+        .collect();
+    // Three times the mean of 5 ms leaves what is near `hz`.
+    let half = RATE as usize / 400;
+    for _ in 0..3 {
+        let mut sums = vec![(0.0, 0.0)];
+        for (i, &(re, im)) in wave.iter().enumerate() {
+            sums.push((sums[i].0 + re, sums[i].1 + im));
+        }
+        for (i, value) in wave.iter_mut().enumerate() {
+            let (from, to) = (i.saturating_sub(half), (i + half).min(sums.len() - 1));
+            *value = (sums[to].0 - sums[from].0, sums[to].1 - sums[from].1);
+        }
+    }
+    (0..samples.len())
+        .step_by(RATE as usize / 1000)
+        .map(|i| {
+            let (a, b) = (
+                wave[i.saturating_sub(24)],
+                wave[(i + 24).min(wave.len() - 1)],
+            );
+            b.1 * a.0 - b.0 * a.1 > 0.0
+        })
+        .collect()
+}
+
+/// `keys` in turn, `length` ms each, one every `apart` ms from 100 ms on.
+struct Line {
+    keys: Vec<u8>,
+    length: i64,
+    apart: i64,
+}
+
+impl Line {
+    fn start(&self, i: usize) -> i64 {
+        100 + i as i64 * self.apart
+    }
+
+    fn run(&self, instrument: &Instrument) -> Run {
+        let ms = Micros::from_millis;
+        let mut steps = vec![Step::rest(ms(100))];
+        for &key in &self.keys {
+            steps.push(Step::note(hz_of(key), ms(self.length)));
+            if self.apart > self.length {
+                steps.push(Step::rest(ms(self.apart - self.length)));
+            }
+        }
+        Run::new(instrument.clone(), steps)
+    }
+
+    fn track(&self, instrument: &Instrument, style: Style) -> Track {
+        let ms = Micros::from_millis;
+        let note = |(i, &key)| {
+            let note = TrackNote::new(Pitch::Key(key), ms(self.start(i)), ms(self.length));
+            Event::Note(note)
+        };
+        let events = self.keys.iter().enumerate().map(note).collect();
+        Track::new(instrument.clone(), style, events).seed(1)
+    }
+
+    /// How much later, in ms, the notes that `heard` lists start in `samples`:
+    /// those attacked, and those slurred.
+    fn late(&self, samples: &[f32], heard: &[HeardNote]) -> [Vec<f64>; 2] {
+        assert_eq!(heard.len(), self.keys.len());
+        let strengths: Vec<_> = self.keys[..2]
+            .iter()
+            .map(|&key| strength(samples, hz_of(key)))
+            .collect();
+        let middle = (hz_of(self.keys[0]) * hz_of(self.keys[1])).sqrt();
+        let above = above(samples, middle);
+        let mut late = [Vec::new(), Vec::new()];
+        for (i, note) in heard.iter().enumerate() {
+            let start = self.start(i) as usize;
+            let length = self.length as usize;
+            let own = &strengths[i % 2];
+            let found = if note.attacked {
+                let held = &own[start + length / 3..start + length * 3 / 4];
+                let full = held.iter().sum::<f64>() / held.len() as f64;
+                (start..start + length).find(|&ms| own[ms] >= full * 0.1f64.sqrt())
+            } else {
+                let up = self.keys[i] > self.keys[i - 1];
+                (start - 20..start + length).find(|&ms| above[ms] == up)
+            };
+            let off = found.unwrap() as f64 - note.at.0 as f64 / 1000.0;
+            late[usize::from(!note.attacked)].push(off);
+        }
+        late
+    }
+}
+
+fn mixed(session: &Session, track: &Track) -> Vec<f32> {
+    let mut timeline = Timeline::new(RATE).unwrap();
+    timeline.add(Part::track(session, track).unwrap()).unwrap();
+    while timeline.render_next(0).unwrap() {}
+    let mut samples = vec![0.0; timeline.samples() as usize];
+    timeline.mixer().fill(&mut samples);
+    samples
+}
+
+/// Notes a tritone apart, whose partials keep out of each other's way: held,
+/// parted by rests, and short, so that they are slurred where the instrument
+/// slurs. Single notes lie further off, by a bow's bite or what the note before
+/// leaves sounding at the pitch.
+#[test]
+fn notes_of_runs_and_tracks_start_where_computed() {
+    let session = Session::new(RATE).unwrap().with_data(chiff_organ::data());
+    let mut renderer = session.renderer();
+    let mut slurred = Vec::new();
+    // One stop, whose first partial is most of it: that is what is followed.
+    let gedackt = Registration::new(&[OrganStop::Gedackt8]);
+    let organ = Organ::default()
+        .registration(gedackt)
+        .touch(OrganTouch::Legato);
+    for (name, instrument, key) in [
+        ("flute", Instrument::Flute(Flute::default()), 67),
+        ("clarinet", Instrument::Clarinet(Clarinet::default()), 60),
+        ("cello", Instrument::Cello(Cello::default()), 62),
+        ("organ", Instrument::Organ(organ), 60),
+        ("voice", Instrument::Voice(Voice::new(Singer::female())), 62),
+        ("guitar", Instrument::Guitar(Guitar::default()), 55),
+        ("piano", Instrument::Piano(Piano::default()), 60),
+        ("harp", Instrument::Harp(Harp::default()), 60),
+    ] {
+        let mut late = [Vec::new(), Vec::new()];
+        for (length, apart) in [(450, 450), (400, 800), (120, 120), (90, 90)] {
+            // Its pipes speak on for 80 ms into the next note.
+            if name == "organ" && length < 200 {
+                continue;
+            }
+            let keys = [key, key + 6].repeat(3);
+            let line = Line {
+                keys,
+                length,
+                apart,
+            };
+            let run = line.run(&instrument);
+            let mut heard = Vec::new();
+            if let Ok(steps) = renderer.run_attack_points(&run) {
+                let samples = renderer.render(&Sound::Run(run)).unwrap().samples;
+                heard.push((samples, steps));
+            }
+            for style in [Style::Melody, Style::Harmony(Lead::Equal)] {
+                let track = line.track(&instrument, style);
+                if let Ok(notes) = session.attack_points(&track) {
+                    heard.push((mixed(&session, &track), notes));
+                }
+            }
+            assert!(heard.len() > 1);
+            for (samples, notes) in heard {
+                for (all, more) in late.iter_mut().zip(line.late(&samples, &notes)) {
+                    all.extend(more);
+                }
+            }
+        }
+        for (what, mut late) in ["attacked", "slurred"].into_iter().zip(late) {
+            late.sort_by(f64::total_cmp);
+            let (Some(&median), count) = (late.get(late.len() / 2), late.len()) else {
+                continue;
+            };
+            let near = late.iter().filter(|late| late.abs() <= 16.0).count();
+            assert!(
+                median.abs() <= 8.0 && near * 4 >= count * 3,
+                "{name}, {what}: median {median:.1} ms late, {near} of {count} near; {late:.0?}"
+            );
+            if what == "slurred" {
+                slurred.push(name);
+            }
+        }
+    }
+    assert_eq!(slurred, ["flute", "clarinet", "cello", "voice"]);
 }

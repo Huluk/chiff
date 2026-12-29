@@ -135,10 +135,15 @@ pub(crate) fn note_samples(voice: &Voice, length: Micros, seed: i64, rate: u32) 
     dry_samples(length, seed, rate) + tail(voice, rate)
 }
 
+/// How late a line sung with `seed` sets in, all its notes with it.
+pub(super) fn late(seed: i64) -> Micros {
+    Take::of(seed).late
+}
+
 /// When a note of `voice` sung with `seed` is heard to start: as its tone
 /// sets in, though its pitch may still be on its way.
 pub(crate) fn attack_point(voice: &Voice, seed: i64) -> Micros {
-    let late = Take::of(seed).late;
+    let late = late(seed);
     let over = if voice.phone == Phone::Hum {
         Hum::ATTACK
     } else {

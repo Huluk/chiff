@@ -5,7 +5,7 @@ use crate::instrument::{Instrument, Piano};
 use crate::plan::track::{Pitch, Track};
 use crate::plan::tuning::{Tuning, TuningTable, check_a4, key_hz};
 use crate::plan::{Plan, rules};
-use crate::renderer::{Data, Renderer};
+use crate::renderer::{Data, HeardNote, Renderer};
 
 /// What every track of a piece shares: the sample rate, A4 and the
 /// tuning, and the measured data.
@@ -78,6 +78,20 @@ impl Session {
     pub(crate) fn plan(&self, track: &Track) -> Result<Plan, Error> {
         self.check()?;
         rules::plan(self, track)
+    }
+
+    /// When each note of `track` is heard, counted from the track's start, in
+    /// the order of its events and, in a chord, of its pitches: what is played
+    /// late, early, rolled or slurred counted in, as [`crate::Part::track`] plays it
+    /// under this session. Computed, not rendered, as
+    /// [`Renderer::attack_point`] is.
+    ///
+    /// A note that does not sound has none: one after the track's fade-out,
+    /// or of no length. Refuses the tracks [`crate::Part::track`] refuses, and an
+    /// organ's without its data ([`Session::with_data`]).
+    pub fn attack_points(&self, track: &Track) -> Result<Vec<HeardNote>, Error> {
+        self.check()?;
+        rules::attack_points(self, track)
     }
 
     /// A renderer at this session's rate with its data.

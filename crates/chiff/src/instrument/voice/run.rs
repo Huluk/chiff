@@ -4,11 +4,12 @@
 //! of 0.89.
 
 use super::blend::tail;
-use super::model::{Line, sing};
+use super::model::{Line, attack_point, late, sing};
 use super::{Phone, Voice, Vowel};
 use crate::instrument::Instrument;
 use crate::renderer::Scratch;
 use crate::sound::{Join, Onset, Run, Step};
+use crate::synth::attack_point::NoteStart;
 use crate::synth::glide::PitchStep;
 use crate::synth::run::hold_peak;
 use crate::time::{Micros, samples_for};
@@ -122,6 +123,26 @@ pub(crate) fn lines(voice: &Voice, steps: &[Step], closes: bool) -> Vec<SungLine
             }
         })
         .collect()
+}
+
+/// Where the notes of [`render_run`]'s run are heard: the first of a line where
+/// the voice sets in, the others halfway through the glide to them.
+pub(crate) fn run_attack_points(steps: &[Step], voice: &Voice, seed: i64) -> Vec<NoteStart> {
+    let sets_in = attack_point(voice, seed);
+    let glides = Micros(late(seed).0 + GLIDE_REACHED.0 - GLIDE.0 / 2);
+    let mut starts = Vec::new();
+    for stretch in stretches_of(steps, false).0 {
+        let mut at = stretch.start;
+        for (i, note) in stretch.notes.iter().enumerate() {
+            let after = if i == 0 { sets_in } else { glides };
+            starts.push(NoteStart {
+                at: Micros(at.0 + after.0),
+                attacked: i == 0,
+            });
+            at.0 += note.length.0;
+        }
+    }
+    starts
 }
 
 /// The legato lines of `steps` and the run's length: a line ends at a

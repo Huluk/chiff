@@ -197,12 +197,14 @@ fn release(note: &Placed, until: u64, fade: Micros, rate: u32) -> Option<(Placed
             ..p.clone()
         },
         let_go: note.let_go,
+        plays: note.plays.clone(),
     };
     let release = Placed {
         clip,
         then: None,
         placement,
         let_go: None,
+        plays: Vec::new(),
     };
     Some((held, release))
 }

@@ -9,9 +9,10 @@ use core::fmt::Write;
 use super::bow::{Bowed, play};
 use super::phrase::{Led, lead};
 use super::strings::string_of;
-use super::{RELEASE, bowed, close};
+use super::{RELEASE, bowed, close, starts};
 use crate::instrument::Cello;
 use crate::sound::{Run, Step};
+use crate::synth::attack_point::NoteStart;
 use crate::time::{Micros, samples_for};
 
 /// From how long on a passage ends also where the pitch goes on into the next.
@@ -139,6 +140,18 @@ fn notes(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>,
 pub(crate) fn extent(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (usize, usize) {
     let (_, from, total) = notes(cello, run, passage, rate);
     (from, total)
+}
+
+/// Where the notes that `run`, `passage` on `cello`, plays are heard, from
+/// where it sounds on.
+pub(crate) fn attack_points(
+    cello: &Cello,
+    run: &Run,
+    passage: &Passage,
+    rate: u32,
+) -> Vec<NoteStart> {
+    let (notes, ..) = notes(cello, run, passage, rate);
+    starts(&notes[..passage.count], rate)
 }
 
 /// Appends `run`, `passage` on `cello`, at `rate` to `out`; returns how many

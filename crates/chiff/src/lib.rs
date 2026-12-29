@@ -80,7 +80,7 @@ pub mod organ_data {
     pub use crate::instrument::organ::data::{FlueVoice, ReedOnsetRow, ReedVoice};
     pub use crate::instrument::organ::swell::SwellBox;
 }
-pub use renderer::{Data, MAX_NOTE, MAX_RELEASE, Renderer, Samples};
+pub use renderer::{Data, HeardNote, MAX_NOTE, MAX_RELEASE, Renderer, Samples};
 pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };

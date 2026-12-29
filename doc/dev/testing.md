@@ -74,7 +74,11 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
   (`crates/chiff/src/synth/attack_point.rs`), so a model that starts its notes otherwise has
   to change both; the test tells. It leaves out breath, chiff and thud, the ringing of a
   body, the swell box and what the seed varies. The flute above C7 is left out of the test:
-  there its breath is heard some 40 ms before the tone.
+  there its breath is heard some 40 ms before the tone. In runs and tracks the test follows
+  the pitch of each note: where its first partial comes within 10 dB, or, slurred, where
+  the tone passes the middle between the two pitches. That a melody's times are those of its
+  run, and that each time names the right written note, is tested beside the planner
+  (`crates/chiff/src/plan/tests/attack_points.rs`).
 - **Interface**: `doc/interface/`, every public type and function of
   `chiff`, against its source, so that a change to the interface shows in a
   pull request; written anew by

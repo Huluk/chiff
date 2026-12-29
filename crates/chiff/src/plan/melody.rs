@@ -19,6 +19,19 @@ pub(crate) struct Placed {
     pub(crate) then: Option<Clip>,
     pub(crate) placement: Placement,
     pub(crate) let_go: Option<LetGo>,
+    /// The written notes it plays, in the order of its clip's, each that one
+    /// has, but several where its clip is of one note.
+    pub(crate) plays: Vec<Written>,
+}
+
+/// A written note: its event in the track, which of its pitches it is, when
+/// it starts, and whether a note that sounds is only held on through it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Written {
+    pub(crate) event: usize,
+    pub(crate) note: usize,
+    pub(crate) start: Micros,
+    pub(crate) held_on: bool,
 }
 
 /// The written key of a note and how many samples after its start it is let
@@ -53,6 +66,15 @@ pub(crate) struct MelodyEvent {
 }
 
 impl MelodyEvent {
+    pub(crate) fn written(&self) -> Written {
+        Written {
+            event: self.at,
+            note: 0,
+            start: self.start,
+            held_on: false,
+        }
+    }
+
     pub(crate) fn end(&self) -> Micros {
         Micros(self.start.0.saturating_add(self.length.0))
     }
@@ -135,6 +157,7 @@ pub(crate) fn plan(
                     then: None,
                     placement,
                     let_go: Some(let_go),
+                    plays: vec![notes[k].written()],
                 }
             })
             .collect(),
@@ -220,6 +243,7 @@ pub(crate) fn sung(
                 key: last.key,
                 held: samples_for(length, rate) as usize,
             }),
+            plays: own.iter().map(MelodyEvent::written).collect(),
         });
     }
     Ok(placed)
@@ -317,6 +341,7 @@ fn pipes(
                     key: event.key,
                     held: usize::try_from(note.let_go - note.from).unwrap_or(0),
                 }),
+                plays: vec![event.written()],
             }
         })
         .collect()
@@ -577,6 +602,7 @@ fn winds(
                 then: None,
                 placement,
                 let_go,
+                plays: vec![event.written()],
             });
             continue;
         };
@@ -595,6 +621,7 @@ fn winds(
                 ..placement
             },
             let_go,
+            plays: vec![event.written()],
         });
     }
     placed

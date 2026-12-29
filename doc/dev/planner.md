@@ -411,6 +411,20 @@ same notes below its peak limit. In a melody a hum by a voice that sings a vowel
 the other way round, is `Unsupported` (`Capability::Phone`), as is any phone on
 another instrument.
 
+## When the notes are heard
+
+A `Placed` keeps the written notes it plays (`Written`: event, place in its chord, start),
+in the order of its clip's notes. `rules::attack_points` performs the track as for a plan,
+asks the renderer where the notes of each clip attack (once for each clip id) and adds the
+placement's start.
+
+- A placement read from a held level is a slur of the flute or the clarinet. Its crossfade
+  crosses at the written start, so that is its time.
+- A cello's passage and a voice's line are runs, whose notes the renderer tells one by one.
+- In a harmony several written notes of one pitch may be made one. Each goes to the note of
+  its pitch that starts last at or before it. One that starts later than that is held on.
+- A release plays no written note.
+
 ## The timeline's sum
 
 Each track is mixed apart by [its formula](#placements-and-the-mix),
