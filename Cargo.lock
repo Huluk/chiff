@@ -585,6 +585,7 @@ version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
+ "serde",
 ]
 
 [[package]]
