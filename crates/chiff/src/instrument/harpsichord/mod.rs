@@ -304,7 +304,7 @@ fn harpsichord_string<'a>(
 const SWELLS: &Curve = &[(36, 30.0), (48, 30.0), (60, 22.0), (72, 18.0), (84, 10.0)];
 
 /// Thud of key and jack against the note in dB, fitted to the
-/// harpsichords of VCSL: low and long, and strongest in the treble.
+/// harpsichords of VCSL.
 const THUDS: &Curve = &[(36, 22.0), (60, 16.0), (84, 18.0)];
 
 /// Partials of strings tuned in unison that beat against each other.

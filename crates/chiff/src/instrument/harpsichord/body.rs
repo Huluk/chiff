@@ -29,11 +29,13 @@ pub(super) fn swell_in(sound: &mut [f64], rate: u32, time: Micros) {
     body::swell_in(sound, rate, time, SWELL_FROM, Some(SWELL_ABOVE));
 }
 
-/// The thud of key and jack: noise from 25 to 500 Hz.
+/// The thud of key and jack: noise from 25 to 500 Hz. How fast it fades is
+/// chosen by ear next to the Italian harpsichord of VCSL (Versilian Studios,
+/// CC0), whose thud fades fastest, see `tuning/harpsichord`.
 pub(super) const THUD: Burst = Burst {
     lowest: 25.0,
     highest: 500.0,
-    fade: Micros(100_000),
+    fade: Micros(52_000),
 };
 
 /// Adds the thud of key and jack to the start of `sound`, a note at

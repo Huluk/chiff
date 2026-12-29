@@ -171,12 +171,13 @@ see its entry.
     Jenny Nex, University of Edinburgh (2026), doi 10.7488/ds/8088,
     CC BY 4.0, <https://datashare.ed.ac.uk/handle/10283/9168>; and to the
     Double-Manual Harpsichord, Luigi Baillon, 1755. Sound Library, Martin Parker, Jenny Nex, University of Edinburgh, doi 10.7488/ds/8091, CC BY 4.0, <https://datashare.ed.ac.uk/handle/10283/9171>;
-  - the decay of the partials, the swell and the thud of key and jack,
-    fitted in Tontreffer to the French, Flemish and an unnamed harpsichord
+  - the decay of the partials, the swell and the level of the thud of key
+    and jack, fitted in Tontreffer to the French, Flemish and an unnamed harpsichord
     of the Versilian Community Sample Library, as above;
   - the damping of the strings let go and the noise of the jacks falling
     back, fitted in chiff to the releases of its French, unnamed, Italian
-    and English harpsichords.
+    and English harpsichords;
+  - how fast the thud fades, fitted in chiff to its Italian harpsichord.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
 - Voice (`crates/chiff/src/instrument/voice/`), fitted in Tontreffer to

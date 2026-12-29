@@ -9,6 +9,8 @@ What someone calling chiff meets differently, one section per version of
   concert hall or a wooden church, as much of it as you like from 0 to 1 ([guide](doc/timeline.md#a-room)).
   Without it nothing changes. In C `chiff_timeline_room` and error 39, in Dart `ChiffRoom`,
   in JavaScript `Timeline.room()`.
+- **The harpsichord's thud is shorter**: the thud of key and jack at the start of a note
+  fades in half the time and rings less like a room. Its `revision` is 8.
 - **Playing live**: `Live` and `LivePlayer` sound a key as it goes down and let it go when it
   comes up, on all instruments but the cello, the voice and the percussion
   (`Capability::Live`). In `chiff-midi`, `LiveInput` reads a MIDI keyboard, and the program

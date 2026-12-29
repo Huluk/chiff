@@ -1,4 +1,11 @@
-# How far chiff's release may lie from the recordings' medians.
+# Whose thud chiff's fades as, and how far chiff may lie from the
+# recordings' medians.
+
+[data.thud_of]
+value = "italian"
+by = "lars"
+date = "2026-12-29"
+why = "by ear, of a fade of 100 ms, as before, and of 52 ms, next to the Italian one's; its thud fades fastest of the five, and the slower ones may ring with their rooms"
 
 [tolerance.fall_ms]
 value = "20 %"
@@ -17,3 +24,9 @@ value = 4.0
 by = "claude"
 date = "2026-12-23"
 why = "as harpsichord/release.rs says of its jacks"
+
+[tolerance.thud_ms]
+value = "15 %"
+by = "claude"
+date = "2026-12-29"
+why = "the 52 ms in harpsichord/body.rs are those chosen by ear; the thud is noise, and the Italian one's notes run from 57 to 74 ms"
