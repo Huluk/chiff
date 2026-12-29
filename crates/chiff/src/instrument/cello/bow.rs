@@ -13,8 +13,9 @@ use crate::random::{Random, seed_for, seed_of};
 use crate::signal::from_db;
 use crate::synth::additive::smooth_noise;
 use crate::synth::loudness::{NOTE_LOUDNESS, lufs, weight_at};
-use crate::synth::rise;
 use crate::synth::run::hold_peak;
+use crate::synth::{attack_point, rise};
+use crate::time::Micros;
 
 /// A note on the bow, from sample `start`, let go or followed at `end`: on the
 /// bow of the note before where `slurred`; else its bow takes `attack` samples
@@ -212,7 +213,6 @@ fn period(drive: &[f64], gain: f64, hz: f64, seed: i64) -> Period {
     };
     let stays = |n: usize| 1.0 - (1.0 - STAYS) * loose(n);
     let own = shifts(&loose);
-    let soft = |n: usize| 1.0 / (1.0 + (n as f64 * hz / 450.0).powi(2));
     Period {
         firm: sum(&|n| (1.0 - edge(n)) * stays(n), &own),
         edge: sum(&|n| edge(n) * stays(n), &own),
@@ -223,8 +223,14 @@ fn period(drive: &[f64], gain: f64, hz: f64, seed: i64) -> Period {
                 sum(&|n| edge(n) * loose(n), &any),
             )
         }),
-        soft: sum(&soft, &own),
+        soft: sum(&|n| held_softly(n, hz), &own),
     }
+}
+
+/// How strong partial `n` of a note at `hz` is, against its full strength, as
+/// the bow only starts to hold the string.
+fn held_softly(n: usize, hz: f64) -> f64 {
+    1.0 / (1.0 + (n as f64 * hz / 450.0).powi(2))
 }
 
 fn read(wave: &[f64], phase: f64) -> f64 {
@@ -332,6 +338,31 @@ enum After {
 /// Whether the bow stays on the string from sample `end` to `next`.
 fn stays_on(end: usize, next: usize, rate: u32) -> bool {
     next > end && (next - end) as f64 <= STAYS_ON * f64::from(rate)
+}
+
+/// When the string of `note`, a bow from rest, is heard to start at `rate`: as
+/// the bow catches it, its upper partials after the lower ones, through the wood.
+pub(super) fn attack_point(note: &Bowed, rate: u32) -> Micros {
+    let seconds_of = |samples: usize| samples as f64 / f64::from(rate);
+    let attack = seconds_of(note.attack.max(1));
+    let bowed = seconds_of(note.end - note.start);
+    let wood = Wood::new(rate);
+    let partials: Vec<f64> = string_of(note.key)
+        .drive(note.hz, HIGHEST.min(0.45 * f64::from(rate)))
+        .iter()
+        .enumerate()
+        .map(|(n, a)| a * wood.gain_at((n + 1) as f64 * note.hz))
+        .collect();
+    let (below, swells) = BITES;
+    let swells = swells.min(0.4 * bowed).max(1e-3);
+    let below = below * (bowed / 0.35).min(1.0);
+    let gain = |n: usize, seconds: f64| {
+        let up = |over: f64| rise((seconds / over).min(1.0));
+        let soft = held_softly(n + 1, note.hz);
+        let tone = soft + (1.0 - soft) * up(1.5 * attack);
+        up(attack) * from_db(-below * (1.0 - up(swells))) * tone
+    };
+    attack_point::of_partials(&partials, gain, Micros(1_000_000))
 }
 
 /// How the arm leads a bow of `bowed` seconds, in dB for `count` samples: its

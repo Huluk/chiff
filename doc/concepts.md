@@ -110,6 +110,42 @@ blown. Its release comes after that, so there are more samples than the length.
   [join the next](articulation.md#steps-of-a-run).
 - A hit is not held. It sounds for as long as it sounds.
 
+### When a note is heard
+
+A note is not heard at its first sample: a finger first lies on the string, a pipe first
+finds its tone. `Renderer::attack_point` gives the moment it is heard, counted from its
+first sample. To have a note heard on the beat, start it that much sooner:
+
+```rust
+use chiff::{Flute, Instrument, Micros, Note, Renderer};
+
+let renderer = Renderer::new(48_000)?;
+let note = Note::new(Instrument::Flute(Flute::default()), 440.0, Micros(500_000));
+let start = beat.0 - renderer.attack_point(&note)?.0;
+```
+
+| Instrument | Heard after, about |
+|---|---|
+| Claves, metronome, harpsichord | 0 ms |
+| Guitar | 2 ms with a pick, 9 ms with a finger |
+| Piano | 4 to 7 ms |
+| Plain tone | 8 ms |
+| Harp | 16 to 20 ms, the lowest strings latest |
+| Voice | 23 ms, with a seed other than 0 up to 40 ms more |
+| Organ | 17 to 52 ms, by stops and pitch |
+| Cello | 31 to 41 ms, short notes sooner |
+| Clarinet | 17 ms at the top to 147 ms in the bass |
+| Flute | 45 to 145 ms |
+- `Renderer::attack_points` gives one time for each note of a chord, its place in the strum
+  or the roll included.
+- `Hit::attack_point_of` is 0: a hit is heard at once.
+- It is computed without rendering, to within some milliseconds of the sound: the moment
+  the tone is within 10 dB of the level it builds up to.
+- Struck and plucked notes start at a point. Blown, bowed and sung ones start within a
+  stretch of time, and this is one moment in it.
+- A voice may still slide onto its pitch then.
+- Runs and tracks have none yet.
+
 ### Silence is a sound
 
 A run of rests and a chord of no pitches give silence of their length. A run of no steps

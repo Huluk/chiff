@@ -21,7 +21,7 @@ use crate::synth::additive::{
 use crate::synth::formant::{Formant, formant_gain, formant_response};
 use crate::synth::glide::{PitchStep, by_step_at, frequency_at};
 use crate::synth::loudness::{LEVEL_REFERENCE, loudest_of, note_loudness_gain, with_note_loudness};
-use crate::synth::{fade_out, lerp, render_rate, rise};
+use crate::synth::{attack_point, fade_out, lerp, render_rate, rise};
 use crate::time::{Micros, samples_for};
 
 /// The hum: the lips closed, the sound let out through the nose, on the
@@ -133,6 +133,27 @@ pub(crate) fn render_note(
 /// comes to at `rate` ([`sing`]).
 pub(crate) fn note_samples(voice: &Voice, length: Micros, seed: i64, rate: u32) -> usize {
     dry_samples(length, seed, rate) + tail(voice, rate)
+}
+
+/// When a note of `voice` sung with `seed` is heard to start: as its tone
+/// sets in, though its pitch may still be on its way.
+pub(crate) fn attack_point(voice: &Voice, seed: i64) -> Micros {
+    let late = Take::of(seed).late;
+    let over = if voice.phone == Phone::Hum {
+        Hum::ATTACK
+    } else {
+        voice.singer.attack
+    };
+    let up = |seconds: f64, over: Micros| rise(math::min(1.0, seconds * 1e6 / over.0 as f64));
+    let gain = |seconds: f64| {
+        let swell = if voice.phone == Phone::Hum {
+            from_db(-Hum::SWELL_DB * (1.0 - up(seconds, Hum::SWELL)))
+        } else {
+            1.0
+        };
+        up(seconds, over) * swell
+    };
+    Micros(late.0 + attack_point::of_gain(gain, Micros(400_000)).0)
 }
 
 /// [`note_samples`] without what the room adds.

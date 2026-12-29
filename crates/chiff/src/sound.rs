@@ -376,6 +376,13 @@ impl Hit {
         Hit { seed, ..self }
     }
 
+    /// When a hit of `instrument` is heard to start, whatever its strength
+    /// and seed: at once, at 0; `Unsupported { .., Hit }` for an instrument
+    /// without hits. As [`crate::Renderer::attack_point`] of a note.
+    pub fn attack_point_of(instrument: &Instrument) -> Result<Micros, Error> {
+        Hit::length_of(instrument).map(|_| Micros(0))
+    }
+
     /// How long a hit of `instrument` is, whatever its strength and seed;
     /// `Unsupported { .., Hit }` for an instrument without hits.
     pub fn length_of(instrument: &Instrument) -> Result<Micros, Error> {

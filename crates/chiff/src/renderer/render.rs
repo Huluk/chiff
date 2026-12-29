@@ -573,7 +573,7 @@ fn guitar_note<'a>(guitar: &'a Guitar, note: &Note) -> guitar::Alone<'a> {
     }
 }
 
-fn piano_key<'a>(piano: &'a Piano, note: &Note) -> piano::Key<'a> {
+pub(super) fn piano_key<'a>(piano: &'a Piano, note: &Note) -> piano::Key<'a> {
     piano::Key {
         piano,
         hz: note.hz,

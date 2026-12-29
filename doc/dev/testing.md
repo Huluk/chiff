@@ -68,6 +68,13 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
   ([limits](../../crates/chiff-check/README.md#does-a-repeated-note-break)).
 - **API**: setters and defaults, the renderer's checks and their order,
   `render_into` leaving the buffer as it is on error, error messages.
+- **Attack points** (`crates/chiff-check/tests/attack_points.rs`): where
+  `Renderer::attack_point` puts a note's start against where the rendered note first comes
+  within 10 dB of its level. The function reads the curves the models start by
+  (`crates/chiff/src/synth/attack_point.rs`), so a model that starts its notes otherwise has
+  to change both; the test tells. It leaves out breath, chiff and thud, the ringing of a
+  body, the swell box and what the seed varies. The flute above C7 is left out of the test:
+  there its breath is heard some 40 ms before the tone.
 - **Interface**: `doc/interface/`, every public type and function of
   `chiff`, against its source, so that a change to the interface shows in a
   pull request; written anew by
