@@ -130,7 +130,8 @@ type Rows = &'static [(i32, &'static [f64])];
 /// `leads` times that by note (`leads[n - 2]`, those beyond as the
 /// last); with a chiff as it starts to speak. Once it sounds, partial n
 /// drifts in level by `drift[n - 1]` dB (RMS, by note), and its wind lies
-/// `wind` dB under it from each harmonic to the next.
+/// `wind` dB under it from each harmonic to the next. Its rank is `levels` dB
+/// louder there than its stop's level.
 #[doc(hidden)]
 #[derive(Debug, PartialEq)]
 pub struct FlueVoice {
@@ -139,6 +140,7 @@ pub struct FlueVoice {
     pub(crate) leads: Rows,
     pub(crate) drift: Rows,
     pub(crate) wind: &'static [(i32, f64)],
+    pub(crate) levels: &'static [(i32, f64)],
 }
 
 impl FlueVoice {
@@ -148,6 +150,7 @@ impl FlueVoice {
         leads: Rows,
         drift: Rows,
         wind: &'static [(i32, f64)],
+        levels: &'static [(i32, f64)],
     ) -> FlueVoice {
         FlueVoice {
             harmonics,
@@ -155,6 +158,7 @@ impl FlueVoice {
             leads,
             drift,
             wind,
+            levels,
         }
     }
 }
@@ -252,6 +256,7 @@ pub mod tuning {
         pub leads: Vec<(i32, Vec<f64>)>,
         pub drift: Vec<(i32, Vec<f64>)>,
         pub wind: Vec<(i32, f64)>,
+        pub levels: Vec<(i32, f64)>,
     }
 
     /// The voice `stop` has in `stops`, if it is a flue stop.
@@ -266,6 +271,7 @@ pub mod tuning {
             leads: owned(voice.leads),
             drift: owned(voice.drift),
             wind: voice.wind.to_vec(),
+            levels: voice.levels.to_vec(),
         })
     }
 

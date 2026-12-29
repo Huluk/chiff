@@ -122,8 +122,9 @@ their own, as has the Gedackt, fitted by
 Principal 8′. The Krummhorn 8′ (Piteå's Cromorne) is fitted by
 [its recipe](../../../tuning/reeds/README.md). The Trumpet, the Oboe, their levels against the
 Principal and the chiff's puff come from Tontreffer, without a recipe. The
-levels of the ranks were set by ear, but for the Bourdon's, the Flute's and the Krummhorn's, which the
-recipes' inputs give. The
+levels of the Principal, the Gedackt and the Mixture were set by ear; the others' are in the
+recipes' inputs. The Octave's, the Quint's and the Superoctave's change along the keys, read at the pitch
+of the pipe: where the Superoctave breaks back it is as loud as the pipe that sounds. The
 measured values live in `chiff-organ` alone, which says what using
 them asks of a caller (`OrganStops::credits`,
 [its credits](../../../crates/chiff-organ/CREDITS.md)); `chiff` holds the

@@ -10,7 +10,7 @@ use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::synth::additive::{Envelopes, FastFlutter, Tone, smooth_noise, synthesize_tone};
 use crate::synth::attack_point;
-use crate::synth::curve::harmonic_curve_at;
+use crate::synth::curve::{harmonic_curve_at, value_at};
 use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::{Micros, samples_for};
 
@@ -95,7 +95,7 @@ pub(crate) fn render_note(
     let mut lowest = f64::INFINITY;
     for tuned in tune(organ.registration, key, note) {
         let voice = voice_of(stops, tuned.stop);
-        let level = level_of(stops, &tuned, &voice, key);
+        let level = level_of(stops, &tuned, &voice, key, frequency * tuned.ratio);
         let Tuned {
             place,
             ratio,
@@ -246,7 +246,7 @@ pub(crate) fn attack_point(
     for tuned in tune(organ.registration, key, seed_of(hz)) {
         let hz = hz * tuned.ratio;
         let voice = voice_of(stops, tuned.stop);
-        let level = level_of(stops, &tuned, &voice, key);
+        let level = level_of(stops, &tuned, &voice, key, hz);
         let (gain_of, harmonics): (Box<dyn Fn(usize) -> Gain>, _) = match voice {
             Voice::Reed(reed) => (
                 Box::new(pipes::reed_speech(&pipes::onset_at(
@@ -271,13 +271,13 @@ pub(crate) fn attack_point(
     )
 }
 
-/// How loud the rank `tuned` of `voice` sounds at `key`.
-fn level_of(stops: &OrganStops, tuned: &Tuned, voice: &Voice, key: f64) -> f64 {
+/// How loud the rank `tuned` of `voice` sounds at `key`, its pipe there at `hz`.
+fn level_of(stops: &OrganStops, tuned: &Tuned, voice: &Voice, key: f64, hz: f64) -> f64 {
     from_db(
         stops.levels[tuned.stop.index()][tuned.index]
             + match voice {
                 Voice::Reed(reed) => pipes::reed_level_at(reed.levels, key),
-                Voice::Flue(_) => 0.0,
+                Voice::Flue(flue) => value_at(flue.levels, note_of(hz)),
             },
     )
 }

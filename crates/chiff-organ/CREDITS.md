@@ -21,6 +21,7 @@ None of the recordings is part of them.
   closed (Bureå church, Bureå funeral chapel and a house organ) by Lars
   Palo, CC BY-SA 2.5 SE, <https://familjenpalo.se/vpo/swellbox-modeling/>.
 
-The rank levels were set by ear against the presets, the reeds' as loud
+The rank levels are Piteå's for the Octave, the Quint and the Superoctave; the
+others were set by ear against the presets, the reeds' as loud
 against the Principal 8′ as Piteå's; the Bourdon's and the Flute's are near
 Piteå's.

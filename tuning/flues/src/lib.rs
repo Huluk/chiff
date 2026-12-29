@@ -40,6 +40,8 @@ struct Stop {
     /// inputs name them.
     on: Option<&'static str>,
     stop: OrganStop,
+    /// Whether its level follows the recorded one along the keys.
+    levelled: bool,
 }
 
 const STOPS: [Stop; 7] = [
@@ -48,42 +50,49 @@ const STOPS: [Stop; 7] = [
         title: "The Principal 8′, and the Mixture",
         on: Some(PRINCIPAL),
         stop: OrganStop::Principal8,
+        levelled: false,
     },
     Stop {
         name: "gedackt",
         title: "The Gedackt 8′, pooled from four stopped stops",
         on: None,
         stop: OrganStop::Gedackt8,
+        levelled: false,
     },
     Stop {
         name: "octave",
         title: "The Octave 4′",
         on: Some("pitea:HVOktava4"),
         stop: OrganStop::Octave4,
+        levelled: true,
     },
     Stop {
         name: "quint",
         title: "The Quint 2⅔′",
         on: Some("pitea:POSKvinta223"),
         stop: OrganStop::Quint2_2_3,
+        levelled: true,
     },
     Stop {
         name: "superoctave",
         title: "The Superoctave 2′",
         on: Some("pitea:HVOktava2"),
         stop: OrganStop::Superoctave2,
+        levelled: true,
     },
     Stop {
         name: "bourdon",
         title: "The Bourdon 16′",
         on: Some("pitea:SVBorduna16"),
         stop: OrganStop::Bourdon16,
+        levelled: false,
     },
     Stop {
         name: "flute",
         title: "The Flute 4′, a Koppelflöte",
         on: Some("pitea:POSKoppelflojt4"),
         stop: OrganStop::Flute4,
+        levelled: false,
     },
 ];
 
@@ -104,6 +113,11 @@ pub struct Voice {
     drift: Vec<(i32, Vec<f64>)>,
     /// The wind from one harmonic to the next, in dB against the tone.
     wind: Vec<(i32, f64)>,
+    /// How loud its first partial is, in dB against the stop's level.
+    levels: Vec<(i32, f64)>,
+    /// That level against the Principal's first partial, as recorded; for the
+    /// report.
+    recorded: Option<f64>,
 }
 
 /// The voices fitted.
@@ -134,7 +148,11 @@ impl Fields for Voices {
                     }
                 }
             }
-            for (kind, rows) in [("broad", &voice.broad), ("wind", &voice.wind)] {
+            for (kind, rows) in [
+                ("broad", &voice.broad),
+                ("wind", &voice.wind),
+                ("levels", &voice.levels),
+            ] {
                 for &(note, value) in rows {
                     fields.push((format!("{name}.{kind}.{note}"), value));
                 }
@@ -213,6 +231,8 @@ struct Choices {
     /// semitones off a pipe is none any more.
     evened: f64,
     neighbours: f64,
+    /// How far a rank's level may move from its median, in dB.
+    levels: f64,
 }
 
 impl Choices {
@@ -230,6 +250,7 @@ impl Choices {
             wind: inputs.limit("wind")?.number()?,
             evened: inputs.limit("evened")?.number()?,
             neighbours: inputs.limit("neighbours")?.number()?,
+            levels: inputs.limit("levels")?.number()?,
         })
     }
 }
@@ -318,6 +339,8 @@ fn voice(
         leads: Vec::new(),
         drift: Vec::new(),
         wind: Vec::new(),
+        levels: vec![(low, 0.0)],
+        recorded: None,
     };
     let nothing = |note: i32| Error::new(format!("{name}: no pipe speaks near {note}"));
     let mut rises = Vec::new();
@@ -400,6 +423,66 @@ fn voice(
     Ok(voice)
 }
 
+/// How loud the first partial of `pipe` is, in dB, as its file has it.
+fn first_of(pipe: &Pipe) -> f64 {
+    let whole: f64 = pipe
+        .levels
+        .iter()
+        .flatten()
+        .map(|l| 10f64.powf(l / 10.0))
+        .sum();
+    pipe.level_db - 10.0 * whole.log10()
+}
+
+/// How loud the first partial of `pipes`, played `gain` dB louder than recorded,
+/// is against that of the `principal`'s pipe on the same key: by the median
+/// over the keys, then along them, every step from the lowest, against that median,
+/// no further from it than the limit. `over` is how many semitones a pipe
+/// sounds over its key's.
+fn levels(
+    pipes: &[(f64, &Pipe)],
+    principal: &[(f64, &Pipe)],
+    gain: f64,
+    over: f64,
+    choices: &Choices,
+) -> Result<(f64, Vec<(i32, f64)>)> {
+    let own = |&(note, pipe): &(f64, &Pipe)| {
+        let key = note - over;
+        let other = principal.iter().find(|p| (p.0 - key).abs() < 0.5)?;
+        Some((key, first_of(pipe) + gain - first_of(other.1)))
+    };
+    let each: Vec<(f64, f64)> = pipes.iter().filter_map(own).collect();
+    let nothing = || Error::new("no pipe on a key of the Principal's");
+    // The median around each key, then the mean of these, the nearest counting most.
+    let middle = |key: f64| {
+        let near = each
+            .iter()
+            .filter(|e| (e.0 - key).abs() < choices.reach + 0.5);
+        median(&near.map(|e| e.1).collect::<Vec<_>>()).ok_or_else(nothing)
+    };
+    let middles: Vec<(f64, f64)> = each
+        .iter()
+        .map(|e| Ok((e.0, middle(e.0)?)))
+        .collect::<Result<_>>()?;
+    let smooth = |key: f64| {
+        let (mut sum, mut count) = (0.0, 0.0);
+        for (other, level) in &middles {
+            let weight = (1.0 - (other - key).abs() / choices.neighbours).max(0.0);
+            sum += weight * level;
+            count += weight;
+        }
+        sum / count
+    };
+    let all: Vec<f64> = each.iter().map(|e| smooth(e.0)).collect();
+    let whole = median(&all).ok_or_else(nothing)?;
+    let rows = each.iter().zip(&all).step_by(choices.step as usize);
+    let row = |((key, _), level): (&(f64, f64), &f64)| {
+        let off = (level - whole).clamp(-choices.levels, choices.levels);
+        ((key + over).round() as i32, rounded(off, 1))
+    };
+    Ok((whole, rows.map(row).collect()))
+}
+
 fn shipped(name: &str, voice: tuning::Rows) -> Voice {
     // The partials left out in chiff.
     let whole = |(note, mut row): (i32, Vec<f64>)| {
@@ -413,6 +496,8 @@ fn shipped(name: &str, voice: tuning::Rows) -> Voice {
         leads: voice.leads,
         drift: voice.drift,
         wind: voice.wind,
+        levels: voice.levels,
+        recorded: None,
     }
 }
 
@@ -506,7 +591,17 @@ impl Recipe for FluesRecipe {
                     on[place.ok_or_else(none)?].clone()
                 }
             };
-            let voice = voice(stop.name, &on, &character, &choices)?;
+            let mut voice = voice(stop.name, &on, &character, &choices)?;
+            if stop.levelled {
+                let gain = |name: &str| {
+                    let gain = cx.inputs.data(&format!("gain_{name}"))?.number()?;
+                    Ok::<f64, Error>(20.0 * gain.log10())
+                };
+                let gain = gain(stop.name)? - gain("principal")?;
+                let over = 12.0 * (8.0 / stop.stop.footage()).log2();
+                let (whole, rows) = levels(&on[0], &first, gain, over, &choices)?;
+                (voice.levels, voice.recorded) = (rows, Some(whole));
+            }
             for (name, pipes) in names.iter().zip(&on) {
                 compare(name, &voice, pipes);
             }
@@ -532,7 +627,8 @@ impl Recipe for FluesRecipe {
 //
 // Of each voice, by the MIDI note its pipes sound: its partials in dB; the ms
 // its first partial fades in over; partials 2 to 9's fades as parts of that; how
-// far each partial drifts, in dB; its wind in dB. Partials left out are silent.
+// far each partial drifts, in dB; its wind in dB; how much louder than its stop's
+// level it is, in dB. Partials left out are silent.
 
 use chiff::organ_data::FlueVoice;
 ",
@@ -573,6 +669,7 @@ pub(crate) const {}: FlueVoice = FlueVoice::new(
     &[
 {}    ],
     &[{}],
+    &[{}],
 );
 ",
                 stop.title,
@@ -582,6 +679,7 @@ pub(crate) const {}: FlueVoice = FlueVoice::new(
                 rows(&voice.leads),
                 rows(&voice.drift),
                 pairs(&voice.wind),
+                pairs(&voice.levels),
             );
         }
         text
@@ -598,6 +696,12 @@ pub(crate) const {}: FlueVoice = FlueVoice::new(
                 text,
                 "| {on} | {voice} | {alone:.1} | {together:.1} | {before:.1} | {level:+.1} |"
             );
+        }
+        text += "\n# First partials against the Principal's, in dB, by the median of the keys\n\n";
+        for voice in &fit.value().voices {
+            if let Some(level) = voice.recorded {
+                let _ = writeln!(text, "- {}: {level:+.1}", voice.name);
+            }
         }
         Ok(text)
     }
@@ -686,7 +790,13 @@ mod tests {
     fn has_the_levels_of_its_ranks() {
         let inputs = Inputs::parse(include_str!("../inputs.toml")).unwrap();
         let ranks = include_str!("../../../crates/chiff-organ/data/ranks.tsv");
-        for (name, stop) in [("bourdon", "bourdon_16"), ("flute", "flute_4")] {
+        for (name, stop) in [
+            ("octave", "octave_4"),
+            ("quint", "quint_2_2_3"),
+            ("superoctave", "superoctave_2"),
+            ("bourdon", "bourdon_16"),
+            ("flute", "flute_4"),
+        ] {
             let chosen = inputs.data(&format!("rank_level_{name}")).unwrap();
             let row = ranks.lines().find_map(|line| line.strip_prefix(stop));
             let level: f64 = row.unwrap().trim().parse().unwrap();
