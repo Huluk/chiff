@@ -636,7 +636,6 @@ dependencies = [
  "chiff-tune",
  "hound",
  "rustfft",
- "serde",
 ]
 
 [[package]]
