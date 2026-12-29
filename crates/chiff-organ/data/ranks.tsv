@@ -1,7 +1,7 @@
 # Set by ear against the presets; the reeds as loud against the Principal 8' as on the Piteå School of
 # Music organ sample set by Lars Palo, Graham Goode and Panos Ghekas, CC BY-SA 2.5 SE,
 # https://familjenpalo.se/vpo/download/.
-# The Bourdon's and the Flute's are chosen in tuning/flues/inputs.toml.
+# The Bourdon's and the Flute's are chosen in tuning/flues/inputs.toml, the Krummhorn's in tuning/reeds/inputs.toml.
 # Data: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0). The level in dB of each rank of each stop.
 # Written from Tontreffer fd7cc925a by the chiff-organ data script organ_data.dart.
 # stop<TAB>dB,.. (one per rank)
@@ -15,3 +15,4 @@ trumpet_8	-14.4
 oboe_8	-28.0
 bourdon_16	-6.0
 flute_4	-6.0
+krummhorn_8	-3.4

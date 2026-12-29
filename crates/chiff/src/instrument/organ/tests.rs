@@ -52,7 +52,8 @@ fn tells_each_stop_its_footage() {
             8.0,
             8.0,
             16.0,
-            4.0
+            4.0,
+            8.0
         ]
     );
     let reeds: Vec<OrganStop> = OrganStop::ALL
@@ -60,7 +61,10 @@ fn tells_each_stop_its_footage() {
         .copied()
         .filter(|s| s.is_reed())
         .collect();
-    assert_eq!(reeds, [OrganStop::Trumpet8, OrganStop::Oboe8]);
+    assert_eq!(
+        reeds,
+        [OrganStop::Trumpet8, OrganStop::Oboe8, OrganStop::Krummhorn8]
+    );
 }
 
 #[test]

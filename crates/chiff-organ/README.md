@@ -22,7 +22,7 @@ organ. Its version always equals the version of chiff it works with.
 
 ## The reeds as modelled
 
-What the Trumpet and the Oboe do not get right, or take on purpose milder
+What the Trumpet, the Oboe and the Krummhorn do not get right, or take on purpose milder
 than recorded:
 
 - The start is an approximation: one swell for each group of partials, and
@@ -35,8 +35,8 @@ than recorded:
   full it wobbled, as part of it is the recordings' noise.
 - Each partial starts at a phase of its own. In phase they add up to a
   pulse each period, more peaked than the recordings.
-- Neither has a chiff: their onset noise stays close to the steady one.
-- The rows are smoothed along the notes, the first partial wider than the
+- None has a chiff: their onset noise stays close to the steady one.
+- The rows of the Trumpet and the Oboe are smoothed along the notes, the first partial wider than the
   others, so that a scale does not jump.
 
 ## Licence

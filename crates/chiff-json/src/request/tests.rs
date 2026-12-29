@@ -366,7 +366,7 @@ fn reads_an_organ_by_its_stops_and_touch() {
         organ(
             r#""registration": ["gedackt_8", "principal_8", "octave_4", "quint_2_2_3",
                     "superoctave_2", "mixture_iv", "trumpet_8", "oboe_8", "oboe_8",
-                    "bourdon_16", "flute_4"],
+                    "bourdon_16", "flute_4", "krummhorn_8"],
                     "touch": "detached""#
         ),
         Instrument::Organ(

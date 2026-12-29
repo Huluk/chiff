@@ -204,6 +204,8 @@ enum OrganStopJson {
     Bourdon16,
     #[serde(rename = "flute_4")]
     Flute4,
+    #[serde(rename = "krummhorn_8")]
+    Krummhorn8,
 }
 
 #[derive(Deserialize, Default)]
@@ -417,6 +419,7 @@ impl From<InstrumentJson> for Instrument {
                         OrganStopJson::Oboe8 => OrganStop::Oboe8,
                         OrganStopJson::Bourdon16 => OrganStop::Bourdon16,
                         OrganStopJson::Flute4 => OrganStop::Flute4,
+                        OrganStopJson::Krummhorn8 => OrganStop::Krummhorn8,
                     })
                     .collect();
                 Instrument::Organ(

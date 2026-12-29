@@ -36,7 +36,8 @@ impl OrganStop {
             OrganStop::Gedackt8
             | OrganStop::Principal8
             | OrganStop::Trumpet8
-            | OrganStop::Oboe8 => EIGHT,
+            | OrganStop::Oboe8
+            | OrganStop::Krummhorn8 => EIGHT,
             OrganStop::Bourdon16 => SIXTEEN,
             OrganStop::Octave4 | OrganStop::Flute4 => FOUR,
             OrganStop::Quint2_2_3 => QUINT,

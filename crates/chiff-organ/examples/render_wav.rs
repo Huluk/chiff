@@ -29,6 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "oboe" => Registration::OBOE,
                 "flutes" => Registration::FLUTES,
                 "full" => Registration::FULL,
+                "krummhorn" => Registration::KRUMMHORN,
                 _ => return Err(format!("unknown preset {p}").into()),
             };
             rest.remove(0);

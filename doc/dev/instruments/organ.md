@@ -2,7 +2,7 @@
 
 - **Use it:** [organ](../../instruments/organ.md)
 - **Code:** `crates/chiff/src/instrument/organ/`, on the additive tone of `synth/`
-- **Recipes:** of the [flue stops](../../../tuning/flues/README.md), and of the [swell box](../../../tuning/swell/README.md); what the rest is fitted to is [below](#fitted-to)
+- **Recipes:** of the [flue stops](../../../tuning/flues/README.md), of the [Krummhorn](../../../tuning/reeds/README.md), and of the [swell box](../../../tuning/swell/README.md); what the rest is fitted to is [below](#fitted-to)
 
 ## Compass
 
@@ -51,7 +51,7 @@ once, a repeat of it stops before it.
 
 ## Order of the stops
 
-The Bourdon and the Flute stand last in `OrganStop::ALL`, though not in the length of
+The Bourdon, the Flute and the Krummhorn stand last in `OrganStop::ALL`, though not in the length of
 their pipes: a stop's place there gives its bit in clip ids and the seeds of its ranks, so
 the older stops kept theirs and sound as before. The first rank of the longest footage
 sounds the pitch exactly, the others 1 to 2 cents off: with the Bourdon drawn, that is
@@ -119,10 +119,11 @@ of the Versilian Community Sample Library (CC0). The Principal, the Octave 4′,
 Quint, the Superoctave, the Bourdon 16′ and the Flute 4′ (a Koppelflöte) have voices of
 their own, as has the Gedackt, fitted by
 [their recipe](../../../tuning/flues/README.md); the Mixture is voiced as the
-Principal 8′. The reeds, the reeds' levels against the
+Principal 8′. The Krummhorn 8′ (Piteå's Cromorne) is fitted by
+[its recipe](../../../tuning/reeds/README.md). The Trumpet, the Oboe, their levels against the
 Principal and the chiff's puff come from Tontreffer, without a recipe. The
-levels of the ranks were set by ear, but for the Bourdon's and the Flute's, which the
-recipe's inputs give. The
+levels of the ranks were set by ear, but for the Bourdon's, the Flute's and the Krummhorn's, which the
+recipes' inputs give. The
 measured values live in `chiff-organ` alone, which says what using
 them asks of a caller (`OrganStops::credits`,
 [its credits](../../../crates/chiff-organ/CREDITS.md)); `chiff` holds the

@@ -25,6 +25,7 @@ members = [
     "tuning/piano",
     "tuning/rooms",
     "tuning/flues",
+    "tuning/reeds",
     "tuning/swell",
     "tuning/upright",
     "tuning/voice",
