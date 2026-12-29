@@ -140,6 +140,13 @@ external int chiff_timeline_stereo(
   int delay,
 );
 
+@Native<Int Function(Pointer<NativeTimeline>, Pointer<Utf8>, Double)>()
+external int chiff_timeline_room(
+  Pointer<NativeTimeline> timeline,
+  Pointer<Utf8> kind,
+  double levelDb,
+);
+
 @Native<
   Int Function(
     Pointer<NativeTimeline>,

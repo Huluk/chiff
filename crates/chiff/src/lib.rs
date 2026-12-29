@@ -83,7 +83,7 @@ pub use sound::{
     Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
 };
 pub use time::{Micros, NotFinite};
-pub use timeline::{Loudness, Mixer, Part, Stereo, Timeline};
+pub use timeline::{Loudness, Mixer, Part, Room, RoomKind, Stereo, Timeline};
 
 /// Hooks for the tuning recipes of `chiff-tune`: each tuned instrument's
 /// table of constants, the table it ships and a render taking a table.
@@ -120,6 +120,11 @@ pub mod tuning {
         pub use crate::instrument::piano::tuning::{
             KEYS, NUMBERS, STRIKE, Table, Tables, note, tables,
         };
+    }
+
+    /// The rooms of a timeline: how each rings, and what comes back of a click.
+    pub mod room {
+        pub use crate::timeline::room::tuning::{after_a_click, recorded};
     }
 
     /// The voices' formants and pulse, and the model they are fitted with.

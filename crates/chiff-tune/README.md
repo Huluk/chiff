@@ -89,7 +89,8 @@ sounds between the partials.
 One small binary per instrument under `tuning/<instrument>/`
 (`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/harp/`,
 `tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
-`tuning/guitar/`, `tuning/guitar-slurs/`) implements `recipe::Recipe` and calls `recipe::main`.
+`tuning/guitar/`, `tuning/guitar-slurs/`) and that of the timeline's rooms
+(`tuning/rooms/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
 ```sh

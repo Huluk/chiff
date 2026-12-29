@@ -46,6 +46,19 @@ final class ChiffStereo {
   });
 }
 
+/// A room a [ChiffTimeline] can sound in: a [small] one without furniture, a
+/// concert [hall] or a wooden [church].
+enum ChiffRoomKind { small, hall, church }
+
+/// The room a [ChiffTimeline] sounds in: which [kind], and how loud it is
+/// against the sound itself, from −60 to 12 dB, 0 as heard from a seat in it.
+final class ChiffRoom {
+  final ChiffRoomKind kind;
+  final double levelDb;
+
+  const ChiffRoom(this.kind, {this.levelDb = 0});
+}
+
 /// A piece: tracks and finished audio on one time axis from 0, at one
 /// sample rate, mono unless asked for in stereo, as chiff's `Timeline`. Its tracks are rendered by
 /// [render], and a [ChiffMixer] ([mixer]) can read it meanwhile, once it
@@ -67,29 +80,31 @@ final class ChiffTimeline {
 
   /// Empty, at [sampleRate] Hz. Where its sum goes above 0.89 (−1 dBFS) it
   /// is held there, unless [unlimited]. Mono, or in [stereo] if given: its
-  /// mixers then give a left and a right sample in turns. Throws a
-  /// [ChiffException] for a rate chiff does not render at, or a [stereo] it
-  /// refuses.
+  /// mixers then give a left and a right sample in turns. In [room] if given
+  /// ([setRoom]). Throws a [ChiffException] for a rate chiff does not render
+  /// at, or a [stereo] or [room] it refuses.
   factory ChiffTimeline(
     int sampleRate, {
     bool unlimited = false,
     ChiffStereo? stereo,
+    ChiffRoom? room,
   }) {
     RangeError.checkValueInInterval(sampleRate, 0, 0xFFFFFFFF, 'sampleRate');
     final handle = newTimeline(sampleRate, unlimited: unlimited);
-    if (stereo != null) {
-      try {
+    try {
+      if (stereo != null) {
         setStereo(handle, stereo.levelDb, stereo.delay.inMicroseconds);
-      } catch (_) {
-        freeTimeline(handle);
-        rethrow;
       }
+      if (room != null) setRoomIn(handle, room.kind.name, room.levelDb);
+    } catch (_) {
+      freeTimeline(handle);
+      rethrow;
     }
     return ChiffTimeline._(handle);
   }
 
-  /// Empty, at the rate of [other], unlimited or not and in stereo or
-  /// not as it is: tracks
+  /// Empty, at the rate of [other], unlimited or not, in stereo or
+  /// not and in its room if any: tracks
   /// added take the sounds they have in common with those of [other] from
   /// there, rendered or not. For a piece built anew with little changed: a
   /// track muted or at another gain, other bars. [other] may be disposed
@@ -120,6 +135,14 @@ final class ChiffTimeline {
       if (_disposed && _uses == 0) freeTimeline(handle);
     }
   }
+
+  /// Puts the piece in [room], or in none for null, as it is at first, for the
+  /// mixers made from then on. It then rings on after its last sound, which
+  /// [samples] counts in and [held] does not. Takes some 10 ms. Throws a
+  /// [ChiffException] if chiff refuses it, and a [StateError] while [render],
+  /// [measure] or [peak] runs.
+  void setRoom(ChiffRoom? room) =>
+      setRoomIn(_unused, room?.kind.name, room?.levelDb ?? 0);
 
   /// Adds [track], JSON in the shape of chiff's C interface
   /// (`doc/dev/json.md`, "Sessions and tracks"), tuned by [session] and not rendered yet, its 0 at [at], louder by [gainDb],

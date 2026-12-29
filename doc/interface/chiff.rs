@@ -612,6 +612,7 @@ impl Timeline {
     pub fn sharing(other: &Timeline) -> Timeline;
     pub fn unlimited(self) -> Timeline;
     pub fn stereo(self, stereo: Stereo) -> Result<Timeline, Error>;
+    pub fn room(self, room: impl Into<Option<Room>>) -> Result<Timeline, Error>;
     pub fn add(&mut self, part: Part) -> Result<(), Error>;
     pub fn render_next(&self, from: u64) -> Result<bool, Error>;
     pub fn ready(&self, from: u64) -> u64;
@@ -664,6 +665,23 @@ impl Part {
     pub fn samples(&self) -> u64;
     pub fn held(&self) -> u64;
     pub fn sample_rate(&self) -> u32;
+}
+
+// timeline/room/mod.rs
+
+pub enum RoomKind {
+    Small,
+    Hall,
+    Church,
+}
+
+pub struct Room {
+    pub kind: RoomKind,
+    pub level_db: f64,
+}
+impl Room {
+    pub fn new(kind: RoomKind) -> Room;
+    pub fn level_db(self, level_db: f64) -> Room;
 }
 
 // timeline/stereo.rs
@@ -899,6 +917,7 @@ pub enum Error {
     InvalidAudio { at: usize },
     InvalidPan { pan: f64, at: usize },
     InvalidStereo { level_db: f64, delay: Micros },
+    InvalidRoom { level_db: f64 },
 }
 
 pub enum DataSet {

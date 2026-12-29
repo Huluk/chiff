@@ -23,6 +23,12 @@ export 'src/render.dart' show render;
 export 'src/rubato.dart' show ChiffRubato;
 export 'src/session.dart' show ChiffSession;
 export 'src/timeline.dart'
-    show ChiffAudio, ChiffMixer, ChiffStereo, ChiffTimeline;
+    show
+        ChiffAudio,
+        ChiffMixer,
+        ChiffRoom,
+        ChiffRoomKind,
+        ChiffStereo,
+        ChiffTimeline;
 export 'src/types.dart'
     show ChiffError, ChiffException, ChiffLoadException, Loudness, Rendered;

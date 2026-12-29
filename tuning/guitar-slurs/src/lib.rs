@@ -294,7 +294,7 @@ const STRENGTHS: [&str; 2] = ["mf", "f"];
 
 impl Recipe for SlursRecipe {
     const NAME: &'static str = "guitar-slurs";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Guitar;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Guitar);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/guitar-slurs/slurs.tsv";
     type Measured = Measured;

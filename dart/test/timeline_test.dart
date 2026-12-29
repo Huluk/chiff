@@ -376,6 +376,46 @@ void main() {
     expect(timeline.mixer, throwsStateError);
   });
 
+  test('rings on in a room, and as before without it', () {
+    List<double> mixed(ChiffTimeline timeline) {
+      final mixer = timeline.mixer();
+      final out = Float32List(mixer.samples);
+      expect(mixer.fill(out), out.length);
+      mixer.dispose();
+      return out;
+    }
+
+    final click = ChiffAudio(Float32List.fromList([1]), rate);
+    final timeline = ChiffTimeline(rate, unlimited: true)..addAudio(click);
+    final dry = mixed(timeline);
+    expect(dry, [1]);
+    const church = ChiffRoom(ChiffRoomKind.church, levelDb: -6);
+    timeline.setRoom(church);
+    expect(timeline.held, 1);
+    expect(timeline.samples, greaterThan(2 * rate));
+    final rung = mixed(timeline);
+    expect(rung[0], inExclusiveRange(0.5, 1));
+    expect(rung.skip(rate ~/ 2).any((s) => s.abs() > 1e-4), isTrue);
+    final same = ChiffTimeline(rate, unlimited: true, room: church)
+      ..addAudio(click);
+    expect(mixed(same), rung);
+    for (final kind in ChiffRoomKind.values) {
+      timeline.setRoom(ChiffRoom(kind));
+      expect(timeline.samples, greaterThan(rate));
+    }
+    timeline.setRoom(null);
+    expect(mixed(timeline), dry);
+    const loud = ChiffRoom(ChiffRoomKind.hall, levelDb: 13);
+    expect(() => timeline.setRoom(loud), _refused(ChiffError.invalidRoom));
+    expect(
+      () => ChiffTimeline(rate, room: loud),
+      _refused(ChiffError.invalidRoom),
+    );
+    for (final free in [timeline.dispose, same.dispose, click.dispose]) {
+      free();
+    }
+  });
+
   test('mixes in stereo, a part louder and sooner on its side', () {
     const stereo = ChiffStereo(levelDb: 6);
     final timeline = ChiffTimeline(48000, unlimited: true, stereo: stereo);

@@ -25,6 +25,15 @@ see its entry.
   HARPSET, Lucía Mena García (2026), CC BY 4.0,
   <https://doi.org/10.5281/zenodo.18282225>. The recordings are not part of
   chiff.
+- Rooms (`crates/chiff/src/timeline/room/recorded.rs`): how long each rings by
+  octave, measured in chiff (`tuning/rooms/`). The recordings are not part of
+  chiff.
+  - The small room: on Empty Apartment Room IR Reverb, djericmark, CC0,
+    <https://freesound.org/s/731469/>.
+  - The hall: on the concert hall of the Helsinki Conservatory in Kajahdus,
+    impulse responses, lehtoroni, CC0, <https://github.com/lehtoroni/kajahdus>.
+  - The church: on Kalvträsk church, impulse responses, Lars Palo (2012), public
+    domain, <https://familjenpalo.se/vpo/ir-recordings/>.
 - Flute (`crates/chiff/src/instrument/flute/`): the harmonics, attacks,
   delays of the overtones, vibrato, fast flutter and breath of the bass,
   alto and concert flute, fitted in Tontreffer to the University of Iowa

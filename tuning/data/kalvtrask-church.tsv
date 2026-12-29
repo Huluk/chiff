@@ -1,0 +1,11 @@
+#corpus	kalvtrask-church
+#title	Kalvträsk church, impulse responses
+#authors	Lars Palo
+#year	2012
+#source	https://familjenpalo.se/vpo/ir-recordings/
+#licence	public domain
+#credit	Kalvträsk church, impulse responses, Lars Palo (2012), public domain
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+Kalvtrask1Mono24-48.wav	d12bb85857efcd562a47cb8f8ce62a6c641701ca7a666b2d936251afee978d0c	699278	-	church	-	a balloon popped; in KalvtraskChurchIR.rar
+Kalvtrask2Mono24-48.wav	88b2c09bddb6bfea1dbfc3d2a6f46726ebf9f23036c85bf30873b1458d647bb7	722624	-	church	-	a balloon popped; in KalvtraskChurchIR.rar

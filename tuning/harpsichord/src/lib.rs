@@ -37,7 +37,7 @@ pub struct HarpsichordRecipe;
 
 impl Recipe for HarpsichordRecipe {
     const NAME: &'static str = "harpsichord";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Harpsichord;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Harpsichord);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/harpsichord/release.tsv";
     type Measured = Release;

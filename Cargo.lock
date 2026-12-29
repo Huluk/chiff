@@ -629,6 +629,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-rooms"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "hound",
+ "rustfft",
+ "serde",
+]
+
+[[package]]
 name = "tune-upright"
 version = "0.2.0"
 dependencies = [

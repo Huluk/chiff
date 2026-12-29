@@ -117,6 +117,8 @@ pub enum Error {
     /// From `Timeline::stereo`: a level not in 0 to 48 dB (NaN included), or
     /// a delay not in 0 to 10 ms.
     InvalidStereo { level_db: f64, delay: Micros },
+    /// From `Timeline::room`: a level not in −60 to 12 dB (NaN included).
+    InvalidRoom { level_db: f64 },
 }
 
 /// A set of measured data from a data package.
@@ -202,6 +204,9 @@ impl fmt::Display for Error {
                 "stereo by {level_db} dB and {} µs, not in 0..=48 dB and 0..=10000 µs",
                 delay.0
             ),
+            Error::InvalidRoom { level_db } => {
+                write!(f, "a room at {level_db} dB, not in -60..=12 dB")
+            }
         }
     }
 }

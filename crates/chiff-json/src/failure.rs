@@ -89,6 +89,8 @@ codes! {
     CHIFF_ERROR_INVALID_PAN = 37,
     /// A stereo's level not in 0 to 48 dB, or its delay not in 0 to 10 ms.
     CHIFF_ERROR_INVALID_STEREO = 38,
+    /// A room of no known kind, or its level not in -60 to 12 dB.
+    CHIFF_ERROR_INVALID_ROOM = 39,
 }
 
 /// Where a planning error lies: its track, and its event (its index in the
@@ -232,6 +234,7 @@ fn code_of(error: &Error) -> i32 {
         Error::InvalidEmphasis { .. } => CHIFF_ERROR_INVALID_EMPHASIS,
         Error::InvalidPan { .. } => CHIFF_ERROR_INVALID_PAN,
         Error::InvalidStereo { .. } => CHIFF_ERROR_INVALID_STEREO,
+        Error::InvalidRoom { .. } => CHIFF_ERROR_INVALID_ROOM,
         _ => CHIFF_ERROR_OTHER,
     }
 }

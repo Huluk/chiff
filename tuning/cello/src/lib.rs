@@ -133,7 +133,7 @@ fn passage(file: &Path, score: &Path, row: &Row) -> Result<(Audio, Vec<Scored>)>
 
 impl Recipe for CelloRecipe {
     const NAME: &'static str = "cello";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Cello;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Cello);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "crates/chiff/src/instrument/cello/recorded.rs";
     type Measured = Heard;

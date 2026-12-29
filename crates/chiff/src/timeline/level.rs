@@ -25,7 +25,7 @@ impl Timeline {
 
     /// [`Timeline::measure`].
     pub(super) fn measured(&self) -> Option<Loudness> {
-        if readable(&self.parts, self.cell(), 0) < self.samples() {
+        if readable(&self.parts, &self.depth(), 0) < self.samples() {
             return None;
         }
         let mut meter = Meter::new(self.sample_rate, self.channels());

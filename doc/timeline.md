@@ -26,11 +26,11 @@ let count = mixer.fill(&mut block);
 - `Mixer`: a play head. `fill` writes the next samples, `seek` goes elsewhere.
 
 You get f32 samples at the timeline's rate, full scale at ±1, mono or in
-[stereo](#stereo). chiff reads and writes no files.
+[stereo](#stereo), dry or in a [room](#a-room). chiff reads and writes no files.
 
 The rustdoc of `Timeline` has a whole example. To hear one, run
-`cargo run --release -p chiff --example piece -- OUT.wav [BPM [stereo]]`. The timeline is
-also in [C](c-interface.md#the-timeline), [Dart](../dart/README.md) and
+`cargo run --release -p chiff --example piece -- OUT.wav [BPM [stereo] [small|hall|church]]`.
+The timeline is also in [C](c-interface.md#the-timeline), [Dart](../dart/README.md) and
 [JavaScript](../js/README.md).
 
 ## Parts
@@ -135,8 +135,39 @@ On the far side a part is quieter and a little later, as between two microphones
   Each side of a part in the middle is 3 dB below its mono samples.
 - Audio parts are mono too, and panned alike.
 
+## A room
+
+A timeline is dry by default: you hear the instruments and nothing around them. Put it in a
+room and it rings:
+
+```rust
+let church = Room::new(RoomKind::Church).level_db(-6.0);
+let timeline = timeline.room(church)?;
+let dry = timeline.clone().room(None)?;
+```
+
+| `RoomKind` | Is | Rings for about |
+|---|---|---|
+| `Small` | a small room without furniture | 1.2 s |
+| `Hall` | a concert hall | 1.8 s |
+| `Church` | a wooden church | 2.4 s |
+
+`level_db`, −60 to 12, is how loud the room is against the instruments. 0, the default, is
+as heard from a seat in it. Lower sounds nearer.
+
+- The room rings on after the last sound. `Timeline::samples` counts that in,
+  `Timeline::held` does not.
+- In stereo the room is wide, wherever the parts are panned. In mono it is a room too, only
+  narrower.
+- A piece stays about as loud: three pieces tried changed by less than 1 dB. `measure`
+  counts the room in, `estimate` leaves it out.
+- `room` takes some 10 ms. So does the first `fill` after a `seek` on a slow device, as it
+  mixes what still rings from before. Otherwise a room costs little.
+- To switch rooms while a piece plays, build the other timeline with `Timeline::sharing`,
+  put it in the other room, `seek` its mixer to the same sample and crossfade.
+
 ## Not here
 
-Surround sound, live faders, effects, tempo changes and a store of rendered sounds are up
+Surround sound, live faders, other effects, tempo changes and a store of rendered sounds are up
 to you. For sound from all around, make one timeline for each part and let your engine
 place it.

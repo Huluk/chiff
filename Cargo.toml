@@ -23,6 +23,7 @@ members = [
     "tuning/harpsichord-ornaments",
     "tuning/harpsichord-stops",
     "tuning/piano",
+    "tuning/rooms",
     "tuning/upright",
     "tuning/voice",
 ]

@@ -44,8 +44,9 @@ pub trait Fields {
 pub trait Recipe: Sync {
     /// Its name: its folder in `tuning/` and in the cache.
     const NAME: &'static str;
-    /// The instrument tuned, for its `revision` in the generated header.
-    const INSTRUMENT: InstrumentKind;
+    /// The instrument tuned, for its `revision` in the generated header; none
+    /// for a recipe of something else.
+    const INSTRUMENT: Option<InstrumentKind>;
     /// The credits file of the values written, from the repository's root.
     const CREDITS: &'static str;
     /// The generated file, from the repository's root.
@@ -599,9 +600,11 @@ fn emit<R: Recipe>(
     for line in data {
         let _ = writeln!(text, "// Data: {line}.");
     }
+    let revision =
+        R::INSTRUMENT.map(|kind| format!(", revision({kind:?}) {}", chiff::revision(kind)));
     let _ = writeln!(
         text,
-        "// Inputs: tuning/{}/inputs.toml sha256 {}; chiff {}, revision({:?}) {}.",
+        "// Inputs: tuning/{}/inputs.toml sha256 {}; chiff {}{}.",
         R::NAME,
         inputs.sha256(),
         command_output(
@@ -614,8 +617,7 @@ fn emit<R: Recipe>(
                 "HEAD"
             ]
         ),
-        R::INSTRUMENT,
-        chiff::revision(R::INSTRUMENT)
+        revision.unwrap_or_default()
     );
     text += "\n";
     text += &recipe.emit(fitted.value());
@@ -669,7 +671,7 @@ mod tests {
 
     impl Recipe for Toy {
         const NAME: &'static str = "toy";
-        const INSTRUMENT: InstrumentKind = InstrumentKind::PlainTone;
+        const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::PlainTone);
         const CREDITS: &'static str = "CREDITS.md";
         const OUTPUT: &'static str = "out/tuned.rs";
         type Measured = f64;
