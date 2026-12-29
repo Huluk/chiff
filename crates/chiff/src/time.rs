@@ -75,10 +75,11 @@ pub(crate) fn sample_at(time: Micros, rate: u32) -> u64 {
     (i128::from(time.0.max(0)) * i128::from(rate) / 1_000_000) as u64
 }
 
-/// When sample `at` sounds at `rate`.
-pub(crate) fn time_of(at: u64, rate: u32) -> Micros {
-    let micros = u128::from(at) * 1_000_000 / u128::from(rate);
-    Micros(i64::try_from(micros).unwrap_or(i64::MAX))
+/// The sample `time` falls on at `rate`, also before 0: as many samples before
+/// a time that 0 is moved on to as after it.
+pub(crate) fn sample_from(time: Micros, rate: u32) -> i64 {
+    let sample = (i128::from(time.0) * i128::from(rate)).div_euclid(1_000_000);
+    sample.clamp(i64::MIN.into(), i64::MAX.into()) as i64
 }
 
 /// As [`sample_at`], before 0 too for a time before 0: what

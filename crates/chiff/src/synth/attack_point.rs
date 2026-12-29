@@ -10,16 +10,10 @@ use crate::time::Micros;
 /// The share of its full power a tone has at its attack point, −10 dB.
 const HEARD: f64 = 0.1;
 
-/// How finely a start is searched, in s.
+/// How finely a start is searched, in s, and how many of those steps at once
+/// at first.
 const STEP: f64 = 1e-4;
-
-/// Where a note of a run is heard: from the run's first sample, `at` its attack,
-/// or, not `attacked`, where the pitch goes over into its own.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct NoteStart {
-    pub(crate) at: Micros,
-    pub(crate) attacked: bool,
-}
+const STRIDE: usize = 10;
 
 /// The attack point of a tone that rises along one raised cosine over `rise`.
 pub(crate) fn of_rise(rise: Micros) -> Micros {
@@ -43,15 +37,19 @@ pub(crate) fn of_partials(
     let full: f64 = amplitudes.iter().map(|a| a * a).sum();
     let latest = math::max(0.0, latest.0 as f64 / 1e6);
     let steps = (latest / STEP) as usize;
-    let at = (0..=steps).map(|i| i as f64 * STEP).find(|&seconds| {
+    let heard = |&i: &usize| {
         let power: f64 = amplitudes
             .iter()
             .enumerate()
-            .map(|(n, a)| (a * gain(n, seconds)).powi(2))
+            .map(|(n, a)| (a * gain(n, i as f64 * STEP)).powi(2))
             .sum();
         power >= HEARD * full
-    });
-    Micros((at.unwrap_or(latest) * 1e6).round() as i64)
+    };
+    let strides = (0..=steps).step_by(STRIDE).find(heard);
+    let from = strides.unwrap_or(steps + 1).saturating_sub(STRIDE - 1);
+    let at = (from..=steps).find(heard);
+    let at = at.map_or(latest, |i| i as f64 * STEP);
+    Micros((at * 1e6).round() as i64)
 }
 
 #[cfg(test)]

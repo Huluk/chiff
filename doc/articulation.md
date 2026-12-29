@@ -90,15 +90,13 @@ on the first note it is [`Unsupported { .., Slur }`](errors.md#unsupported).
 
 ### When its notes are heard
 
-`Renderer::run_attack_points(&run)` gives a `HeardNote` for each note, in order:
+Each note of a run is [heard](concepts.md#when-a-note-is-heard) at its written time:
 
-- `event`: its step, as rests have none.
-- `at`: when it is [heard](concepts.md#when-a-note-is-heard), from the run's first sample. A
-  tongued note is heard sooner after its start than one with the whole attack.
-- `attacked`: false for a slurred note. It has no attack, and `at` is when the pitch
-  changes: at the note's start on the flute and the clarinet, 14 ms after it on the cello,
-  20 ms on the voice (more where its seed has it come in late), and as late as a pluck on
-  the guitar.
+- It begins as much sooner as it takes to be heard. The note or the rest before it is
+  shorter by that.
+- A slurred note changes pitch at its written time.
+- The first note begins before the time of the run starts, by `Samples::lead_in` samples.
+- A note too short to be heard in its time may come a little late.
 
 ### Tonguing under `Auto`
 
@@ -129,6 +127,8 @@ first note. The pitches may be given in any order: they sound by pitch.
   back as `Offsets`.
 - Every note must start before the chord's length is over, else it is
   [`InvalidSpread`](errors.md#errors-of-a-sound). Leave room for the roll.
+- In a track, [`TrackChord::on_beat`](tracks.md#rolled-chords) says which note of a roll is on
+  the beat.
 - Equal pitches sound in the order of `hz` in a rising chord, in reverse in a falling one.
 
 ### Accents

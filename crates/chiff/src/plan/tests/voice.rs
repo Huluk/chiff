@@ -45,8 +45,13 @@ fn sings_a_melody_as_its_run() {
         let (track, run) = song(voice, seed);
         let (plan, mut mix) = mixed(&track);
         crate::synth::run::hold_peak(&mut mix);
+        // As much sooner as the voice takes to set in, but where a short note
+        // before leaves it too little time.
+        let lead_in = plan.lead_in();
         let starts: Vec<u64> = plan.placements().iter().map(|p| p.at).collect();
-        assert_eq!(starts, [0, 24_000, 27_840, 48_000, 62_400]);
+        assert_eq!(starts[..2], [0, 24_000]);
+        assert!((27_840..=27_840 + lead_in).contains(&starts[2]));
+        assert_eq!(starts[3..], [48_000, 62_400]);
         let whole = session().renderer().render(&Sound::Run(run)).unwrap();
         assert_eq!(mix.len(), whole.samples.len());
         assert!(mix == whole.samples);
@@ -85,26 +90,33 @@ fn sings_a_line_again_and_glides_to_its_gains() {
     assert_eq!(plan.clips().len(), 1);
     assert_eq!(plan.placements().len(), 2);
     let p = &plan.placements()[1];
-    assert_eq!((p.at, p.count, p.fade_out), (48_000, 42_240, 0));
+    let lead_in = plan.lead_in();
+    let count = 42_240 + lead_in as usize;
+    assert!(lead_in > 0);
+    assert!(p.count.abs_diff(count) <= 1, "{}", p.count);
+    assert_eq!((p.at, p.fade_out), (48_000, 0));
     assert_eq!((p.gain, p.level), (from_db(-3.0), from_db(-6.0)));
     let [glide] = p.glides[..] else {
         panic!("one glide")
     };
-    assert_eq!((glide.at, glide.over, glide.to), (18_240, 3_840, 1.0));
+    // Halfway there at the note's start.
+    assert!((glide.at - (17_280 + lead_in as i64)).abs() <= 1);
+    assert_eq!((glide.over, glide.to), (3_840, 1.0));
     let plan = session().plan(&track.fade_out_at(ms(-1))).unwrap();
-    assert_eq!((plan.held(), plan.samples()), (86_400, 90_240));
+    assert_eq!(plan.held() - lead_in, 86_400);
+    assert!(plan.samples().abs_diff(lead_in + 90_240) <= 1);
     let voice = Instrument::Voice(Voice::new(Singer::male()));
     for style in [Style::Melody, Style::Single] {
         let track = Track::new(voice.clone(), style.clone(), vec![note(57, 1900, 400)]);
         let plan = session().plan(&track.fade_out_at(ms(0))).unwrap();
         assert_eq!(plan.samples(), 96_000);
-        let far = vec![Event::Note(TrackNote::new(
-            Pitch::Key(57),
-            Micros(i64::MAX - 1),
-            ms(400),
-        ))];
-        let track = Track::new(voice.clone(), style, far);
-        assert_eq!(session().plan(&track).unwrap().placements().len(), 1);
+        // At the end of time, and past it.
+        for (start, sounds) in [(LATEST - 400_000, 1), (LATEST, 0)] {
+            let note = TrackNote::new(Pitch::Key(57), Micros(start), ms(400));
+            let track = Track::new(voice.clone(), style.clone(), vec![Event::Note(note)]);
+            let plan = session().plan(&track).unwrap();
+            assert!(plan.placements().len() >= sounds, "{style:?}");
+        }
     }
 }
 

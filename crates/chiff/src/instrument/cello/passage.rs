@@ -9,10 +9,9 @@ use core::fmt::Write;
 use super::bow::{Bowed, play};
 use super::phrase::{Led, lead};
 use super::strings::string_of;
-use super::{RELEASE, bowed, close, starts};
+use super::{RELEASE, bowed, close};
 use crate::instrument::Cello;
 use crate::sound::{Run, Step};
-use crate::synth::attack_point::NoteStart;
 use crate::time::{Micros, samples_for};
 
 /// From how long on a passage ends also where the pitch goes on into the next.
@@ -51,7 +50,7 @@ pub(crate) fn passages(
     seed: i64,
     rate: u32,
 ) -> Vec<Played> {
-    let (notes, _) = bowed(cello, steps, seed, rate);
+    let (notes, ..) = bowed(cello, steps, seed, rate);
     let led = lead(&notes, written, rate);
     // The step of each note.
     let at: Vec<usize> = (0..steps.len())
@@ -104,17 +103,19 @@ fn parts(last: &Bowed, next: &Bowed) -> bool {
 }
 
 /// The notes of `run`, a passage on `cello`, from the first it plays on, at sample 0; how
-/// many samples after its steps that is, and how many it renders to.
-fn notes(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>, usize, usize) {
+/// many samples after its steps begin that is, before them where negative, and how many
+/// it renders to.
+fn notes(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>, i64, usize) {
     let before = usize::from(passage.before);
     let seed = (run.seed as i64).wrapping_sub(before as i64);
-    let (mut notes, _) = bowed(cello, &run.steps, seed, rate);
+    let (mut notes, lead_in, _) = bowed(cello, &run.steps, seed, rate);
     notes.drain(..before);
     let from = notes[0].start;
     for note in &mut notes {
         note.start -= from;
         note.written -= from;
         note.end -= from;
+        note.written_end = note.written_end.saturating_sub(from);
     }
     let mut at = Micros(0);
     let mut left = before + passage.count;
@@ -131,27 +132,16 @@ fn notes(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>,
             break;
         }
     }
-    let total = samples_for(Micros(at.0 + RELEASE.0), rate) as usize - from;
-    (notes, from, total)
+    let from = from as i64 - lead_in as i64;
+    let total = samples_for(Micros(at.0 + RELEASE.0), rate) - from;
+    (notes, from, total as usize)
 }
 
 /// How many samples after the start of the steps of `run`, `passage` on `cello`,
-/// it sounds, and how many it renders to at `rate`.
-pub(crate) fn extent(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (usize, usize) {
+/// it sounds, before it where negative, and how many it renders to at `rate`.
+pub(crate) fn extent(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (i64, usize) {
     let (_, from, total) = notes(cello, run, passage, rate);
     (from, total)
-}
-
-/// Where the notes that `run`, `passage` on `cello`, plays are heard, from
-/// where it sounds on.
-pub(crate) fn attack_points(
-    cello: &Cello,
-    run: &Run,
-    passage: &Passage,
-    rate: u32,
-) -> Vec<NoteStart> {
-    let (notes, ..) = notes(cello, run, passage, rate);
-    starts(&notes[..passage.count], rate)
 }
 
 /// Appends `run`, `passage` on `cello`, at `rate` to `out`; returns how many

@@ -433,13 +433,17 @@ fn render(timeline: &Timeline) -> usize {
 fn renders_tracks_as_their_plans_sound() {
     let session = Session::new(RATE).unwrap();
     for tracks in [tracks().to_vec(), keyed_tracks(), strums()] {
+        let timeline = on_demand(&session, &tracks);
         let mut want = Timeline::new(RATE).unwrap();
         for (i, track) in tracks.iter().enumerate() {
-            let part = Part::audio(mixed(&session, track), RATE).unwrap();
-            let start = Micros(i as i64 * 12_345);
-            want.add(part.at(start).gain_db(3.0)).unwrap();
+            // As audio it starts where the timeline does, its lead-in there silent.
+            let at = Micros(i as i64 * 12_345);
+            let begins = timeline.sample_at(at) - session.plan(track).unwrap().lead_in();
+            let mut sound = vec![0.0; begins as usize];
+            sound.extend(mixed(&session, track));
+            let part = Part::audio(sound, RATE).unwrap();
+            want.add(part.gain_db(3.0)).unwrap();
         }
-        let timeline = on_demand(&session, &tracks);
         assert_eq!(timeline.samples(), want.samples());
         render(&timeline);
         assert_eq!(bits(&whole(&timeline)), bits(&whole(&want)));
@@ -610,8 +614,8 @@ fn measures_how_loud_it_is() {
     assert!(timeline.unlimited().measure().unwrap().peak > -1.0);
 }
 
-/// A repeat added at `held`, its sample turned to µs and rounded up, starts on that sample,
-/// at any rate: the release of the first sounds under it.
+/// A repeat added at `held`, from the lead-in on, its sample turned to µs and rounded up,
+/// has its 0 on that sample, at any rate: the release of the first sounds under it.
 #[test]
 fn tells_where_its_last_note_is_let_go() {
     for rate in [8_000, 22_050, 44_100, 48_000, 192_000] {
@@ -626,13 +630,25 @@ fn tells_where_its_last_note_is_let_go() {
         assert_eq!(timeline.held(), 0);
         let at = Micros(123_457);
         timeline.add(part.clone().at(at)).unwrap();
-        let held = timeline.sample_at(at) + part.held();
+        // The part alone starts within its first 123 ms.
+        assert_eq!(timeline.lead_in(), 0);
+        let own = part.held() - part.lead_in();
+        let held = timeline.sample_at(at) + own;
         assert_eq!(timeline.held(), held);
 
         let again = Micros((held * 1_000_000).div_ceil(u64::from(rate)) as i64);
         assert_eq!(timeline.sample_at(again), held);
         timeline.add(part.clone().at(again)).unwrap();
-        assert_eq!(timeline.held(), held + part.held());
+        assert_eq!(timeline.held(), held + own);
+
+        // From 0 on the lead-in takes its time, and what is there moves with it.
+        let mut from_0 = Timeline::new(rate).unwrap();
+        from_0.add(part.clone().at(Micros(1_000_000))).unwrap();
+        let later = from_0.held();
+        from_0.add(part.clone()).unwrap();
+        assert_eq!(from_0.lead_in(), part.lead_in());
+        assert_eq!(from_0.sample_at(Micros(0)), part.lead_in());
+        assert_eq!(from_0.held(), later + part.lead_in());
 
         // Audio counts to its end, nothing of no samples at all.
         let end = timeline.samples() + 5;
@@ -640,7 +656,7 @@ fn tells_where_its_last_note_is_let_go() {
         timeline
             .add(Part::audio(vec![], rate).unwrap().at(from))
             .unwrap();
-        assert_eq!(timeline.held(), held + part.held());
+        assert_eq!(timeline.held(), held + own);
         timeline
             .add(Part::audio(vec![0.1; end as usize], rate).unwrap())
             .unwrap();
@@ -679,7 +695,7 @@ fn mixes_each_side_and_holds_both_alike() {
 
     let sides = [-1.0, 1.0].map(|side| {
         let mut sum = vec![0f32; frames];
-        let mut add = |sound: &[f32], start: i64, gain_db: f64, pan: f64| {
+        let mut add = |sound: &[f32], start: usize, gain_db: f64, pan: f64| {
             let near = if pan == 0.0 { 1.0 } else { pan.signum() };
             let quieter = 10f64.powf(-9.0 * pan.abs() / 20.0);
             let power = 1.0 + quieter * quieter;
@@ -689,16 +705,19 @@ fn mixes_each_side_and_holds_both_alike() {
                 (quieter, 700.0 * pan.abs())
             };
             let gain = gain / power.sqrt() * 10f64.powf(gain_db / 20.0);
-            let from = (start * 48 / 1000) as usize + (late * 0.048) as usize;
+            let from = start + (late * 0.048) as usize;
             for (to, &s) in sum[from..].iter_mut().zip(sound) {
                 *to = (f64::from(*to) + f64::from(s) * gain) as f32;
             }
         };
         for (i, track) in tracks().iter().enumerate() {
             let pan = [-1.0, 0.25, 1.0, 0.0][i];
-            add(&mixed(&session, track), i as i64 * 12_345, 3.0, pan);
+            let at = timeline.sample_at(Micros(i as i64 * 12_345));
+            let begins = at - session.plan(track).unwrap().lead_in();
+            add(&mixed(&session, track), begins as usize, 3.0, pan);
         }
-        add(&wave(500, 31, 0.7, &[]), 60, 0.0, -0.5);
+        let at = timeline.sample_at(Micros(60)) as usize;
+        add(&wave(500, 31, 0.7, &[]), at, 0.0, -0.5);
         sum
     });
     let turns = |sides: &[Vec<f32>; 2]| -> Vec<f32> {

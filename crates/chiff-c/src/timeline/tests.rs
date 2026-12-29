@@ -135,8 +135,14 @@ fn mixes_as_the_rust_api_and_frees_in_any_order() {
             assert_eq!(chiff_timeline_peak(timeline, &mut peak), CHIFF_OK);
             assert_eq!(chiff_mixer_new(timeline, &mut mixer), CHIFF_OK);
             assert_eq!(chiff_timeline_samples(timeline), want.samples());
-            assert_eq!(chiff_timeline_sample_at(timeline, 700_000), 16_800);
-            assert_eq!(chiff_timeline_sample_at(timeline, -1), 0);
+            let lead_in = chiff_timeline_lead_in(timeline);
+            assert_eq!(lead_in, want.lead_in());
+            assert_eq!(
+                chiff_timeline_sample_at(timeline, 700_000),
+                lead_in + 16_800
+            );
+            assert_eq!(chiff_timeline_sample_at(timeline, 0), lead_in);
+            assert_eq!(chiff_timeline_sample_at(timeline, -100_000), 0);
             chiff_audio_free(sound);
             chiff_timeline_free(timeline);
             chiff_session_free(session);
@@ -415,6 +421,8 @@ fn renders_tracks_as_the_rust_api() {
         assert_eq!((loudest, peak), (1.0, 1.0));
         assert_eq!(chiff_timeline_estimate(timeline), want.estimate());
         assert_eq!(chiff_timeline_held(timeline), want.held());
+        assert_eq!(chiff_timeline_lead_in(timeline), want.lead_in());
+        assert!(want.lead_in() > 0);
         assert!((1..samples).contains(&want.held()));
         assert_eq!(chiff_timeline_estimate(ptr::null()), f64::NEG_INFINITY);
 
@@ -675,6 +683,7 @@ fn takes_null_and_leaves_the_last_error_while_mixing() {
         assert_eq!(chiff_mixer_sample_rate(ptr::null()), 0);
         assert_eq!(chiff_timeline_samples(ptr::null()), 0);
         assert_eq!(chiff_timeline_held(ptr::null()), 0);
+        assert_eq!(chiff_timeline_lead_in(ptr::null()), 0);
         assert_eq!(chiff_timeline_sample_at(ptr::null(), 5), 0);
         assert_eq!(last_error(), "timeline is NULL");
         chiff_audio_free(sound);

@@ -1,35 +1,14 @@
 //! When the notes of a sound are heard to start.
 
 use super::Renderer;
-use super::check::{check_vibrato, unsupported};
 use super::render::piano_key;
 use crate::error::Error;
 use crate::instrument::{
-    Capability, Instrument, OrganTouch, cello, clarinet, flute, guitar, harp, harpsichord, organ,
-    plain_tone, voice,
+    Instrument, cello, clarinet, flute, guitar, harp, harpsichord, organ, plain_tone, voice,
 };
 use crate::renderer::MAX_RENDER;
-use crate::sound::{Chord, Hit, Note, Onset, Run, Sound, Step};
-use crate::synth::attack_point::NoteStart;
+use crate::sound::{Chord, Note, Onset, Sound};
 use crate::time::Micros;
-
-/// When a note of a run or a track is heard ([`Renderer::run_attack_points`],
-/// [`crate::Session::attack_points`]).
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct HeardNote {
-    /// The step of the run or the event of the track that it is, from 0.
-    pub event: usize,
-    /// Which pitch of a chord it is, from 0; 0 for any other note.
-    pub note: usize,
-    /// When it is heard, from the first sample of the run or the start of the
-    /// track.
-    pub at: Micros,
-    /// Whether it has an attack of its own. One slurred to the note before has
-    /// none: it is heard where the pitch changes. Nor has one that a sounding
-    /// note of its pitch is held through: it is as it is written.
-    pub attacked: bool,
-}
 
 impl Renderer {
     /// When `note` is heard to start, counted from its first sample: the
@@ -61,85 +40,8 @@ impl Renderer {
         self.attack_points_of(chord)
     }
 
-    /// Where each note of `run` is heard, in order, counted from the run's
-    /// first sample: each as it is joined to the one before. A rest has none, so
-    /// [`HeardNote::event`] tells the step. Refuses the runs
-    /// [`Renderer::render`] refuses.
-    pub fn run_attack_points(&self, run: &Run) -> Result<Vec<HeardNote>, Error> {
-        match &run.instrument {
-            Instrument::Voice(sung) => self.check_sung(sung, run)?,
-            Instrument::Organ(organ) if organ.touch == OrganTouch::Articulated => {
-                self.organ_stops(*organ)?;
-                return Err(unsupported(&run.instrument, Capability::Run));
-            }
-            instrument if !instrument.supports(Capability::Run) => {
-                return Err(unsupported(instrument, Capability::Run));
-            }
-            instrument => {
-                match instrument {
-                    Instrument::Flute(flute) => check_vibrato(flute.vibrato)?,
-                    Instrument::Cello(cello) => check_vibrato(cello.vibrato)?,
-                    Instrument::Organ(organ) => {
-                        self.organ_stops(*organ)?;
-                    }
-                    _ => {}
-                }
-                self.check_run(run)?;
-            }
-        }
-        let steps = run.steps.iter().enumerate();
-        let notes = steps.filter(|(_, step)| matches!(step, Step::Note(_)));
-        let starts = self.starts_in(run)?;
-        Ok(notes
-            .zip(starts)
-            .map(|((event, _), start)| HeardNote {
-                event,
-                note: 0,
-                at: start.at,
-                attacked: start.attacked,
-            })
-            .collect())
-    }
-
-    /// Where the notes of `sound`, a clip of a track, are heard; none of a
-    /// release.
-    pub(crate) fn starts_of(&self, sound: &Sound) -> Result<Vec<NoteStart>, Error> {
-        let attacked = |at| NoteStart { at, attacked: true };
-        Ok(match sound {
-            Sound::Note(note) => vec![attacked(self.attack_point_of(note, false)?)],
-            Sound::Chord(chord) => {
-                let starts = self.attack_points_of(chord)?;
-                starts.into_iter().map(attacked).collect()
-            }
-            Sound::Run(run) => self.starts_in(run)?,
-            Sound::Hit(hit) => vec![attacked(Hit::attack_point_of(&hit.instrument)?)],
-            Sound::Release(_) => Vec::new(),
-        })
-    }
-
-    /// Where the notes of `run`, checked, are heard.
-    fn starts_in(&self, run: &Run) -> Result<Vec<NoteStart>, Error> {
-        let (steps, rate) = (&run.steps, self.sample_rate);
-        Ok(match &run.instrument {
-            Instrument::Flute(flute) => flute::run::attack_points(steps, flute, rate),
-            Instrument::Clarinet(clarinet) => {
-                clarinet::run::attack_points(steps, clarinet.sound, rate)
-            }
-            Instrument::Cello(cello) => match &run.passage {
-                Some(passage) => cello::passage::attack_points(cello, run, passage, rate),
-                None => cello::run_attack_points(cello, steps, rate),
-            },
-            Instrument::Organ(organ) => {
-                organ::run::attack_points(self.organ_stops(*organ)?, *organ, steps, rate)
-            }
-            Instrument::Voice(sung) => voice::run_attack_points(steps, sung, run.seed as i64),
-            Instrument::Guitar(guitar) => guitar::run_attack_points(guitar, steps),
-            _ => return Err(unsupported(&run.instrument, Capability::Run)),
-        })
-    }
-
     /// [`Renderer::attack_points`] of `chord`, checked, or a clip's.
-    fn attack_points_of(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
+    pub(crate) fn attack_points_of(&self, chord: &Chord) -> Result<Vec<Micros>, Error> {
         let starts = self.check_chord(chord, MAX_RENDER)?;
         chord
             .hz
@@ -158,7 +60,7 @@ impl Renderer {
     }
 
     /// [`Renderer::attack_point`] of `note`, checked, alone or `in_chord`.
-    fn attack_point_of(&self, note: &Note, in_chord: bool) -> Result<Micros, Error> {
+    pub(crate) fn attack_point_of(&self, note: &Note, in_chord: bool) -> Result<Micros, Error> {
         let (hz, emphasis) = (note.hz, note.emphasis);
         let share = match note.onset {
             Onset::Natural => 1.0,
@@ -193,8 +95,7 @@ impl Renderer {
 mod tests {
     use crate::{
         Capability, Cello, Chord, Clarinet, Claves, Error, Flute, Guitar, Harp, Hit, Instrument,
-        InstrumentKind, Join, Micros, Note, Onset, Organ, Phone, Piano, Renderer, Run, Singer,
-        Sound, Spread, Step, Voice,
+        InstrumentKind, Micros, Note, Onset, Organ, Phone, Piano, Renderer, Singer, Spread, Voice,
     };
 
     fn at(note: &Note) -> i64 {
@@ -297,47 +198,5 @@ mod tests {
             Hit::attack_point_of(&harp()),
             Err(unsupported(InstrumentKind::Harp, Capability::Hit))
         );
-    }
-
-    /// A rest has none, and a run is refused as it is when rendered.
-    #[test]
-    fn follows_the_steps_of_a_run() {
-        let mut renderer = Renderer::new(48_000).unwrap();
-        let guitar = Instrument::Guitar(Guitar::default());
-        let ms = Micros::from_millis;
-        let steps = vec![
-            Step::rest(ms(100)),
-            Step::note(220.0, ms(300)),
-            Step::joined(247.0, ms(300), Join::Slur),
-            Step::rest(ms(100)),
-            Step::note(220.0, ms(300)),
-        ];
-        let run = Run::new(guitar, steps);
-        let heard = renderer.run_attack_points(&run).unwrap();
-        let listed: Vec<_> = heard
-            .iter()
-            .map(|n| (n.event, n.at.0, n.attacked))
-            .collect();
-        let pluck = heard[0].at.0 - 100_000;
-        let expected = [
-            (1, 100_000 + pluck, true),
-            (2, 400_000 + pluck, false),
-            (4, 800_000 + pluck, true),
-        ];
-        assert_eq!(listed, expected);
-
-        let refused = [
-            Run::new(Instrument::Harp(Harp::default()), run.steps.clone()),
-            Run::new(Instrument::Organ(Organ::default()), run.steps.clone()),
-            Run::new(Instrument::Flute(Flute::default().vibrato(-1.0)), run.steps),
-            Run::new(
-                Instrument::Voice(Voice::new(Singer::female())),
-                vec![Step::note(-1.0, ms(100))],
-            ),
-        ];
-        for run in refused {
-            let error = renderer.run_attack_points(&run).unwrap_err();
-            assert_eq!(Err(error), renderer.render(&Sound::Run(run)).map(|_| ()));
-        }
     }
 }

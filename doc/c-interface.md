@@ -122,6 +122,8 @@ A part's start in µs, its gain in dB and its pan from −1 to 1 are given when 
 One audio may be added many times. The functions are named after those of Rust, so
 `chiff_timeline_ready` is [`Timeline::ready`](timeline.md#rendering-while-it-plays).
 
+- **Where 0:00 is**: `chiff_timeline_lead_in(timeline)` samples after the first
+  ([why](timeline.md#where-000-is)). In a run, `ChiffSamples.lead_in`.
 - **Stereo**: `chiff_timeline_stereo(timeline, 8.0, 400)` is chiff's
   [usual one](timeline.md#stereo). `chiff_mixer_fill` then gives a left and a right sample
   in turns, and counts both.

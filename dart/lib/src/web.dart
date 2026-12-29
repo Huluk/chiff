@@ -166,7 +166,7 @@ Rendered renderSound(String request, int sampleRate, {required bool organ}) {
   final sound = chiff.run(
     () => chiff.exports.render(request, sampleRate, organ),
   );
-  return Rendered(sound.samples.toDart, sound.held);
+  return Rendered(sound.samples.toDart, sound.held, sound.leadIn);
 }
 
 SessionHandle newSession(String session, {required bool organ}) {
@@ -314,6 +314,9 @@ int samplesOf(TimelineHandle timeline) =>
 
 int heldOf(TimelineHandle timeline) =>
     timeline.call((timeline) => timeline.held);
+
+int leadInOf(TimelineHandle timeline) =>
+    timeline.call((timeline) => timeline.leadIn);
 
 int sampleAtIn(TimelineHandle timeline, int at) =>
     timeline.call((timeline) => timeline.sampleAt(at));
@@ -469,6 +472,7 @@ extension type _JsTimeline._(JSObject _) implements _JsObject {
   external double estimate();
   external int get samples;
   external int get held;
+  external int get leadIn;
   external int sampleAt(int at);
   external _JsMeasured? measure();
   external double peak();
@@ -487,6 +491,7 @@ extension type _JsMixer._(JSObject _) implements _JsObject {
 extension type _JsRendered._(JSObject _) implements JSObject {
   external JSFloat32Array get samples;
   external int get held;
+  external int get leadIn;
 }
 
 extension type _JsMeasured._(JSObject _) implements JSObject {

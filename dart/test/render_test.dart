@@ -14,9 +14,10 @@ void main() {
   loadBeforeTests();
 
   test('renders a note into samples of its own', () {
-    final Rendered(:samples, :held) = render(_tone, 24000);
+    final Rendered(:samples, :held, :leadIn) = render(_tone, 24000);
     // Its length, then its release.
     expect(held, 7200);
+    expect(leadIn, 0);
     expect(samples, hasLength(7200 + 480));
     expect(samples.any((sample) => sample != 0), isTrue);
     expect(render(_tone, 24000).samples, samples);

@@ -7,7 +7,6 @@ use crate::instrument::Flute;
 use crate::pitch::Key;
 use crate::renderer::Scratch;
 use crate::sound::Step;
-use crate::synth::attack_point::NoteStart;
 use crate::synth::run::{self, Articulation};
 use crate::time::Micros;
 
@@ -36,22 +35,9 @@ pub(crate) const ARTICULATION: &Articulation = &Articulation {
     ],
 };
 
-/// Where the notes of [`render`]'s run are heard.
-pub(crate) fn attack_points(steps: &[Step], flute: &Flute, rate: u32) -> Vec<NoteStart> {
-    let alone = alone(flute.sound);
-    run::attack_points(
-        steps,
-        RELEASE,
-        ARTICULATION,
-        rate,
-        |hz| attack_at(hz, alone),
-        |hz, share| attack_point(hz, share, alone),
-    )
-}
-
 /// Appends the run of `steps`, already checked, to `out` at `rate`, as
-/// `flute` plays it, its random parts drawn from `seed`; returns how
-/// many samples it appended.
+/// `flute` plays it, its random parts drawn from `seed`; returns how many samples before
+/// its 0 it starts.
 pub(crate) fn render(
     steps: &[Step],
     flute: &Flute,
@@ -68,6 +54,7 @@ pub(crate) fn render(
         rate,
         out,
         |hz| attack_at(hz, alone),
+        |hz, share| attack_point(hz, share, alone),
         |hz, length, share, start_only, samples| {
             render_note(
                 hz, length, flute, share, start_only, seed, rate, scratch, samples,

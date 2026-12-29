@@ -17,13 +17,13 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     };
     assert_eq!(
         id(Flute::default()),
-        "k1-flute_blend_v3ff0000000000000-r6-48000-n-407b800000000000-s0"
+        "k1-flute_blend_v3ff0000000000000-r7-48000-n-407b800000000000-s0"
     );
     assert_eq!(
         id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
-        "k1-flute_piccolo_v3fd0000000000000-r6-48000-n-407b800000000000-s0"
+        "k1-flute_piccolo_v3fd0000000000000-r7-48000-n-407b800000000000-s0"
     );
 }
 
@@ -142,7 +142,7 @@ fn ids_the_clarinet_by_its_kind() {
         (ClarinetSound::Only(ClarinetKind::Bass), "clarinet_bass"),
         (ClarinetSound::Only(ClarinetKind::BFlat), "clarinet_b_flat"),
     ] {
-        assert!(id(sound).starts_with(&format!("k1-{name}-r6-")), "{name}");
+        assert!(id(sound).starts_with(&format!("k1-{name}-r7-")), "{name}");
     }
 }
 
@@ -204,12 +204,12 @@ fn bows_a_note_as_long_as_it_is_held() {
     let cello = || Instrument::Cello(crate::Cello::default());
     let plan = |length, end| {
         let track = Track::new(cello(), Style::Single, vec![note(50, 0, length)]).seed(3);
-        session().plan(&track.note_end(end)).unwrap()
+        at_once().plan(&track.note_end(end)).unwrap()
     };
     for length in [100, 700, 2000] {
         let plan = plan(length, NoteEnd::Release);
         let (clip, p) = (&plan.clips()[0], &plan.placements()[0]);
-        let mut renderer = session().renderer();
+        let mut renderer = at_once().renderer();
         let Sound::Note(planned) = clip.sound() else {
             panic!("a note")
         };
@@ -234,7 +234,7 @@ fn bows_a_note_as_long_as_it_is_held() {
 fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
     let notes = vec![note(60, 1000, 700), note(60, 0, 300), note(62, 500, 200)];
     let harp = Instrument::Harp(Harp::default());
-    let plan = session()
+    let plan = at_once()
         .plan(&Track::new(harp.clone(), Style::Strums, notes.clone()).note_end(NoteEnd::Fade))
         .unwrap();
     assert_eq!(plan.clips().len(), 2);
@@ -263,9 +263,9 @@ fn keeps_one_clip_per_sound_as_long_as_its_longest_use() {
     let varied = Track::new(harp, Style::Strums, notes.clone())
         .variation(Variation::PerSound)
         .note_end(NoteEnd::Fade);
-    assert_eq!(session().plan(&varied).unwrap().clips().len(), 3);
+    assert_eq!(at_once().plan(&varied).unwrap().clips().len(), 3);
     let strums = |events: Vec<Event>, seed| {
-        session()
+        at_once()
             .plan(
                 &Track::new(guitar(), Style::Strums, events)
                     .variation(Variation::PerSound)
@@ -459,7 +459,7 @@ fn ids_voices_apart() {
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(
         id(sung(69, 0, 300)),
-        "k1-voice_male_ap300000_pa-r9-48000-line-407b800000000000_380000-s0"
+        "k1-voice_male_ap300000_pa-r10-48000-line-407b800000000000_380000-s0"
     );
 }
 

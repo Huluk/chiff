@@ -1,7 +1,7 @@
 //! The performance rules: a track's events into clips and placements.
 
+use core::cell::RefCell;
 use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
 
 use crate::error::Error;
 use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, cello, voice};
@@ -9,19 +9,20 @@ use crate::plan::accent;
 use crate::plan::bowed;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
-use crate::plan::melody::{self, LetGo, MelodyEvent, Placed, Written};
+use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
 use crate::plan::pedal;
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
-use crate::plan::track::{Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, Variation};
+use crate::plan::track::{
+    Event, Hand, Lead, NoteEnd, OnBeat, Pitch, Style, Track, TrackChord, Variation,
+};
 use crate::plan::{Plan, Session};
 use crate::random::hash;
-use crate::renderer::{HeardNote, MAX_NOTE, Renderer, check_emphases, check_length, check_vibrato};
+use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_length, check_vibrato};
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
-use crate::synth::attack_point::NoteStart;
 use crate::synth::run;
-use crate::time::{Micros, sample_at, samples_for, time_of};
+use crate::time::{Micros, sample_at, samples_for};
 
 /// How long a note held for its length fades out where it ends: as a key
 /// let go on an instrument of several notes at once (Tontreffer's
@@ -96,17 +97,119 @@ pub(crate) fn render_length(kind: InstrumentKind, held: Micros) -> Micros {
     Micros(length.min(MAX_NOTE.0))
 }
 
-/// One sound of a track as planned, before its clip is found.
+/// One sound of a track as planned, before its clip is found: written from
+/// `start` for `held`, it begins `ahead` of that, to be heard on time.
 struct Sounding {
     sound: Sound,
     start: Micros,
+    ahead: Micros,
     held: Micros,
     gain: f64,
     fade: Micros,
     /// Its written key; none for a stroke.
     key: Option<u8>,
-    /// The written notes it plays.
-    plays: Vec<Written>,
+}
+
+impl Sounding {
+    /// Starts it where it begins.
+    fn begun(self) -> Sounding {
+        Sounding {
+            start: Micros(self.start.0 - self.ahead.0),
+            held: Micros(self.held.0.saturating_add(self.ahead.0)),
+            ..self
+        }
+    }
+}
+
+/// Stops each of `strokes`, in order, that ends by the start of the next where that
+/// begins, but keeps half of it.
+fn make_way(strokes: &mut [Sounding]) {
+    for k in 1..strokes.len() {
+        let begins = strokes[k].start.0 - strokes[k].ahead.0;
+        let next = strokes[k].start.0;
+        let stroke = &mut strokes[k - 1];
+        if stroke.start.0.saturating_add(stroke.held.0) <= next {
+            let held = (begins - stroke.start.0).max(stroke.held.0 / 2);
+            stroke.held = stroke.held.min(Micros(held));
+        }
+    }
+}
+
+/// How long after they start the notes of a track are heard, each kind of them
+/// found once.
+pub(crate) struct Heard<'a> {
+    renderer: &'a Renderer,
+    at_once: bool,
+    known: RefCell<BTreeMap<[u64; 6], Micros>>,
+}
+
+impl Heard<'_> {
+    fn new(renderer: &Renderer, at_once: bool) -> Heard<'_> {
+        Heard {
+            renderer,
+            at_once,
+            known: RefCell::default(),
+        }
+    }
+
+    /// How long after it starts `note`, checked, is heard.
+    pub(crate) fn after(&self, note: &Note) -> Micros {
+        // One of no length does not sound.
+        if self.at_once || note.length.0 <= 0 {
+            return Micros(0);
+        }
+        let share = match note.onset {
+            Onset::Natural => 1.0,
+            Onset::Tongued { attack_fraction } => attack_fraction,
+        };
+        let kind = note.instrument.kind();
+        // Of the others neither says anything.
+        let length = if kind == InstrumentKind::Cello {
+            note.length.0
+        } else {
+            0
+        };
+        let seed = if kind == InstrumentKind::Voice {
+            note.seed
+        } else {
+            0
+        };
+        let what = [
+            note.hz.to_bits(),
+            note.key.map_or(0, |key| u64::from(key) + 1),
+            note.emphasis.to_bits(),
+            share.to_bits(),
+            length as u64,
+            seed,
+        ];
+        let find = || {
+            self.renderer
+                .attack_point_of(note, false)
+                .unwrap_or(Micros(0))
+        };
+        *self.known.borrow_mut().entry(what).or_insert_with(find)
+    }
+
+    /// How long after it starts `chord`, a clip's, is on the beat by `on_beat`: as
+    /// its highest, first or last note is heard; where its offsets are given, as its
+    /// first is.
+    fn on_beat(&self, chord: &Chord, on_beat: OnBeat) -> Micros {
+        if self.at_once || chord.length.0 <= 0 {
+            return Micros(0);
+        }
+        // Without its data the organ is refused as it is rendered.
+        let heard = self.renderer.attack_points_of(chord).unwrap_or_default();
+        let note = match (&chord.spread, on_beat) {
+            (Spread::Offsets(offsets), _) => (0..offsets.len()).min_by_key(|&i| offsets[i]),
+            (_, OnBeat::Highest) => {
+                (0..heard.len()).max_by(|&a, &b| chord.hz[a].total_cmp(&chord.hz[b]))
+            }
+            (_, OnBeat::First) => (0..heard.len()).min_by_key(|&i| heard[i]),
+            (_, OnBeat::Last) => (0..heard.len()).max_by_key(|&i| heard[i]),
+        };
+        note.and_then(|i| heard.get(i))
+            .map_or(Micros(0), |&at| at.min(LEAD))
+    }
 }
 
 /// `own`, a time written, as played at `tempo_factor`: as Tontreffer's
@@ -116,87 +219,6 @@ pub(crate) fn as_timed(own: Micros, tempo_factor: f64) -> Micros {
 }
 
 pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
-    let Performed {
-        placed,
-        lead_in,
-        held,
-        fade_out,
-    } = perform(session, track)?;
-    let plan = gather(session.sample_rate(), placed, held, fade_out);
-    Ok(plan.leading_in(lead_in))
-}
-
-/// A track's sounds and where each is, in order; how many samples it is held,
-/// and its fade-out.
-struct Performed {
-    placed: Vec<Placed>,
-    /// How many samples before the track's 0 it starts.
-    lead_in: u64,
-    held: u64,
-    fade_out: Option<TrackFade>,
-}
-
-/// When each written note of `track` is heard, in the order of its events:
-/// where its clip attacks, or, slurred or only held on, by its written start.
-/// None for a note that does not sound.
-pub(crate) fn attack_points(session: &Session, track: &Track) -> Result<Vec<HeardNote>, Error> {
-    let rate = session.sample_rate();
-    let renderer = session.renderer();
-    let Performed {
-        placed,
-        lead_in,
-        fade_out,
-        ..
-    } = perform(session, track)?;
-    let end = fade_out.map_or(Micros(i64::MAX), |fade| {
-        time_of(fade.from + fade.over - lead_in, rate)
-    });
-    let mut known: BTreeMap<ClipId, Vec<NoteStart>> = BTreeMap::new();
-    let mut heard = Vec::new();
-    for Placed {
-        clip,
-        placement,
-        plays,
-        ..
-    } in placed
-    {
-        if placement.count == 0 || plays.is_empty() {
-            continue;
-        }
-        let slurred = placement.skip != Skip::At(0);
-        let starts = match known.entry(clip.id().clone()) {
-            Entry::Occupied(known) => known.into_mut(),
-            Entry::Vacant(new) => new.insert(renderer.starts_of(clip.sound())?),
-        };
-        let from = time_of(placement.at, rate);
-        for (i, written) in plays.iter().enumerate() {
-            let start = starts[i.min(starts.len() - 1)];
-            let sounds = Micros(from.0.saturating_add(start.at.0) - time_of(lead_in, rate).0);
-            let (at, attacked) = match (slurred, written.held_on) {
-                (true, _) => (written.start, false),
-                (_, true) => (written.start.max(sounds), false),
-                _ => (sounds, start.attacked),
-            };
-            if at < end {
-                heard.push(HeardNote {
-                    event: written.event,
-                    note: written.note,
-                    at,
-                    attacked,
-                });
-            }
-        }
-    }
-    heard.sort_by_key(|note| (note.event, note.note));
-    Ok(heard)
-}
-
-/// `time` of a track while it is planned, [`LEAD`] later.
-fn led(time: Micros) -> Micros {
-    Micros(time.0.saturating_add(LEAD.0))
-}
-
-fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
     let instrument = &session.strung(track.instrument.clone());
     let needs = match track.style {
         Style::Single => Capability::Note,
@@ -223,6 +245,7 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
         });
     }
     let checker = session.renderer();
+    let heard = Heard::new(&checker, session.heard_at_once());
     let mut sounding = Vec::new();
     let mut melody = Vec::new();
     let mut voiced = Vec::new();
@@ -241,7 +264,7 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
             }
             Event::Chord(chord) => (chord.start, chord.gain_db, chord.weight),
         };
-        if start.0 < 0 {
+        if start.0 < 0 || start.0 > i64::MAX - LEAD.0 {
             return Err(Error::InvalidStart { start, at });
         }
         check_gain(gain_db, Some(at))?;
@@ -256,18 +279,13 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
             Variation::PerSound => sound_seed(track.seed, written_at, pitches),
         };
         let gain = from_db(gain_db);
-        let written = |note: usize| Written {
-            event: at,
-            note,
-            start: written_at,
-            held_on: false,
-        };
         let fade = match track.style {
             Style::Strums => STROKE_FADE,
             _ => release(instrument.kind()),
         };
         match event {
             Event::Hit(hit) => sounding.push(Sounding {
+                ahead: Hit::attack_point_of(instrument)?,
                 sound: Sound::Hit(
                     Hit::new(instrument.clone())
                         .strength(hit.strength)
@@ -278,7 +296,6 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                 gain,
                 fade,
                 key: None,
-                plays: vec![written(0)],
             }),
             Event::Note(note) => {
                 let hz = session.hz(note.pitch, at)?;
@@ -308,7 +325,6 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                 joined?;
                 if harmonic {
                     voiced.push(HarmonyNote {
-                        at: (at, 0),
                         hz,
                         key: key_of(note.pitch),
                         start,
@@ -345,6 +361,11 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                     continue;
                 }
                 sounding.push(Sounding {
+                    ahead: match &sound {
+                        Sound::Note(note) => heard.after(note),
+                        Sound::Chord(chord) => heard.on_beat(chord, OnBeat::Highest),
+                        _ => Micros(0),
+                    },
                     sound,
                     start,
                     held: note.length,
@@ -354,7 +375,6 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                         Style::Strums => Some(0),
                         _ => Some(key_of(note.pitch)),
                     },
-                    plays: vec![written(0)],
                 });
             }
             Event::Chord(_) if instrument.kind() == InstrumentKind::Voice => {
@@ -375,7 +395,6 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                         let sound = Sound::Note(keyed(played, pitch));
                         checker.check_event(&sound).map_err(|e| at_event(e, at))?;
                         voiced.push(HarmonyNote {
-                            at: (at, i),
                             hz,
                             key: key_of(pitch),
                             start,
@@ -393,6 +412,7 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                     if chord.accent.is_some()
                         || chord.direction != Direction::Rising
                         || chord.spread != Spread::Natural
+                        || chord.on_beat != OnBeat::Highest
                     {
                         return Err(unsupported(instrument, Capability::Harmony));
                     }
@@ -405,7 +425,12 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                     if chord.pitches.is_empty() {
                         continue;
                     }
+                    let ahead = match &sound {
+                        Sound::Chord(stroke) => heard.on_beat(stroke, chord.on_beat),
+                        _ => Micros(0),
+                    };
                     sounding.push(Sounding {
+                        ahead,
                         sound,
                         start,
                         held: chord.length,
@@ -416,22 +441,22 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                             Style::Strums => Some(0),
                             _ => chord.pitches.first().map(|&pitch| key_of(pitch)),
                         },
-                        plays: (0..chord.pitches.len()).map(|i| written(i)).collect(),
                     });
                 } else {
                     let notes = block(&checker, instrument, chord, &hz, seed, at)?;
                     let keys = chord.pitches.iter().map(|&pitch| key_of(pitch));
                     let notes = notes.into_iter().zip(keys);
-                    sounding.extend(notes.enumerate().map(|(i, ((offset, share, sound), key))| {
-                        Sounding {
-                            sound,
-                            start: Micros(start.0.saturating_add(offset.0)),
-                            held: Micros(chord.length.0 - offset.0),
-                            gain: share * gain,
-                            fade,
-                            key: Some(key),
-                            plays: vec![written(i)],
-                        }
+                    sounding.extend(notes.map(|((offset, share, sound), key)| Sounding {
+                        ahead: match &sound {
+                            Sound::Note(note) => heard.after(note),
+                            _ => Micros(0),
+                        },
+                        sound,
+                        start: Micros(start.0.saturating_add(offset.0)),
+                        held: Micros(chord.length.0 - offset.0),
+                        gain: share * gain,
+                        fade,
+                        key: Some(key),
                     }));
                 }
             }
@@ -447,6 +472,10 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
     check_gain(track.gain_db, None)?;
     let track_gain = from_db(track.gain_db);
     sounding.sort_by_key(|s| s.start);
+    if track.style == Style::Strums {
+        make_way(&mut sounding);
+    }
+    let sounding = sounding.into_iter().map(Sounding::begun);
     let rate = session.sample_rate();
     let fade_out_at = track.fade_out_at.map(|at| led(at.max(Micros(0))));
     let fade_out = fade_out_at.map(|at| TrackFade {
@@ -500,6 +529,7 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
             cut,
             lets_go,
             closing,
+            heard: &heard,
         };
         placed = harmony::plan(&voiced, &setting);
         placed.sort_by_key(|p| p.placement.at);
@@ -515,7 +545,7 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
                 bowed::bowed(cello, &melody, closes, fade, track_gain, rate)
             }
             _ => melody::plan(
-                instrument, &melody, &sections, closing, lets_go, track_gain, rate, cut,
+                instrument, &melody, &sections, closing, lets_go, track_gain, rate, cut, &heard,
             ),
         };
         for mut note in notes {
@@ -549,7 +579,6 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
             placed.push(Placed {
                 then: None,
                 let_go: s.key.map(|key| LetGo { key, held }),
-                plays: s.plays,
                 placement: Placement {
                     clip: 0,
                     at,
@@ -598,7 +627,6 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
             clip,
             then: None,
             let_go: s.key.map(|key| LetGo { key, held: let_go }),
-            plays: s.plays,
             placement: Placement {
                 clip: 0,
                 at,
@@ -613,8 +641,8 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
             },
         });
     }
+    placed.sort_by_key(|p| p.placement.at);
     if !track.pedal.is_empty() {
-        placed.sort_by_key(|p| p.placement.at);
         let down: Vec<_> = track
             .pedal
             .iter()
@@ -642,15 +670,17 @@ fn perform(session: &Session, track: &Track) -> Result<Performed, Error> {
     for p in &mut placed {
         p.placement.at = p.placement.at.saturating_sub(unused);
     }
-    Ok(Performed {
-        placed,
-        lead_in: lead - unused,
-        held: held.saturating_sub(unused),
-        fade_out: fade_out.map(|fade| TrackFade {
-            from: fade.from - unused,
-            ..fade
-        }),
-    })
+    let fade_out = fade_out.map(|fade| TrackFade {
+        from: fade.from - unused,
+        ..fade
+    });
+    let plan = gather(rate, placed, held.saturating_sub(unused), fade_out);
+    Ok(plan.leading_in(lead - unused))
+}
+
+/// `time` of a track while it is planned, [`LEAD`] later.
+fn led(time: Micros) -> Micros {
+    Micros(time.0.saturating_add(LEAD.0))
 }
 
 /// The plan of `placed`, each a clip, the clip it goes on as, if any, and

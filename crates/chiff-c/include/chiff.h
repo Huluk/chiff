@@ -110,11 +110,16 @@ typedef struct ChiffData ChiffData;
  * follows, up to len (doc/concepts.md, "A note's length"). In a run it is
  * where the last note ends; a release alone has 0, a hit len. A caller
  * with room for the length alone cuts the sound there, faded out over the
- * last 20 ms or so. */
+ * last 20 ms or so.
+ *
+ * lead_in is the sample where the time of a run starts: put that one, not
+ * the first, at the time the run is to start at, and its notes are heard on
+ * time (doc/concepts.md, "When a note is heard"). 0 for any other sound. */
 typedef struct ChiffSamples {
     float *samples;
     size_t len;
     size_t held;
+    size_t lead_in;
 } ChiffSamples;
 
 /*
@@ -351,16 +356,22 @@ bool chiff_timeline_measure(const ChiffTimeline *timeline, double *loudest,
 int chiff_timeline_add_audio(ChiffTimeline *timeline, const ChiffAudio *audio,
                              int64_t at, double gain_db, double pan);
 
-/* Samples from 0 to the end of what ends last; 0 for NULL. */
+/* Samples from the first to the end of what ends last; 0 for NULL. */
 uint64_t chiff_timeline_samples(const ChiffTimeline *timeline);
 
-/* Samples from 0 to where the last note is let go, or audio ends if that is
- * later: a repeat of the piece starts there, as past it only releases sound.
- * 0 for NULL. */
+/* Samples from the first to where the last note is let go, or audio ends if
+ * that is later: 0:00 of a repeat of the piece falls there, as past it only
+ * releases sound. 0 for NULL. */
 uint64_t chiff_timeline_held(const ChiffTimeline *timeline);
 
-/* The sample that something added at at (microseconds) starts on, to seek
- * to; 0 for a time before 0 and for NULL. */
+/* The sample that 0:00 falls on, 0 for NULL: a mixer starts this much sooner,
+ * so that the first notes are heard on time. A caller that plays something
+ * else along, a click or a picture, starts it this many samples after the
+ * mixer. It can grow as tracks are added. */
+uint64_t chiff_timeline_lead_in(const ChiffTimeline *timeline);
+
+/* The sample that the time at (microseconds) falls on, to seek to, the lead-in
+ * counted; 0 for a time before the first sample and for NULL. */
 uint64_t chiff_timeline_sample_at(const ChiffTimeline *timeline, int64_t at);
 
 /*

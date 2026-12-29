@@ -220,7 +220,7 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
     let slur_limit = samples_for(SLUR_LIMIT, rate) as usize;
     let leans = |first: usize| {
         let note = &notes[first];
-        note.hz != written[first] && note.end - note.start >= slur_limit
+        note.hz != written[first] && note.written_end - note.written >= slur_limit
     };
     let semitones: Vec<f64> = written.iter().map(|hz| 12.0 * hz.log2()).collect();
     let seconds = |samples: usize| samples as f64 / f64::from(rate);
@@ -239,7 +239,7 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
         .iter()
         .map(|&(first, last)| Written {
             start: seconds(notes[first].written),
-            end: seconds(notes[last].end),
+            end: seconds(notes[last].written_end),
             first: semitones[first],
             last: semitones[last],
         })
@@ -310,8 +310,8 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
         }
     }
     let (mut power, mut time) = (0.0, 0.0);
-    for led in &led {
-        let long = (led.end - led.start) as f64;
+    for (led, stroke) in led.iter().zip(&strokes) {
+        let long = stroke.end - stroke.start;
         power += long * 10f64.powf(led.level / 10.0);
         time += long;
     }
@@ -347,6 +347,7 @@ mod tests {
                     start,
                     written,
                     end,
+                    written_end: end,
                     slurred: false,
                     attack: 1_000,
                     joined: rest == 0.0,
@@ -425,6 +426,7 @@ mod tests {
                     start,
                     written: start,
                     end,
+                    written_end: end,
                     slurred: k == 4,
                     attack: 1_000,
                     joined: k < 6,

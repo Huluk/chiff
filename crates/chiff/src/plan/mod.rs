@@ -37,7 +37,8 @@ pub(crate) use release::shortest_of;
 pub(crate) use rules::{MIN_CLIP, check_gain, coda};
 pub use session::Session;
 pub use track::{
-    Event, Hand, Lead, NoteEnd, Pitch, Style, Track, TrackChord, TrackHit, TrackNote, Variation,
+    Event, Hand, Lead, NoteEnd, OnBeat, Pitch, Style, Track, TrackChord, TrackHit, TrackNote,
+    Variation,
 };
 pub use tuning::{Tuning, TuningTable};
 

@@ -1,12 +1,12 @@
 //! Attack points against what is rendered: where the sound first comes within
-//! 10 dB of the level it builds up to; in runs and tracks, where the pitch of a
-//! note does, or takes over from the one before.
+//! 10 dB of the level it builds up to; in runs and tracks, that the pitch of a
+//! note does so, or takes over from the one before, when it is written.
 
 use chiff::{
     Cello, Clarinet, Event, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, Harp, Harpsichord,
-    HeardNote, Instrument, Lead, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Part, Piano,
-    PianoKind, Pitch, PlainTone, Registration, Renderer, Run, Session, Singer, Sound, Step, Style,
-    Timeline, Track, TrackNote, Voice,
+    Instrument, Lead, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Part, Piano, PianoKind,
+    Pitch, PlainTone, Registration, Renderer, Run, Session, Singer, Sound, Step, Style, Timeline,
+    Track, TrackNote, Voice,
 };
 
 const RATE: u32 = 48_000;
@@ -247,43 +247,48 @@ impl Line {
         Track::new(instrument.clone(), style, events).seed(1)
     }
 
-    /// How much later, in ms, the notes that `heard` lists start in `samples`:
-    /// those attacked, and those slurred.
-    fn late(&self, samples: &[f32], heard: &[HeardNote]) -> [Vec<f64>; 2] {
-        assert_eq!(heard.len(), self.keys.len());
+    /// How much later than written, in ms, the notes start in `samples`, whose
+    /// time starts at `lead_in`: those attacked, and those slurred, as the
+    /// instrument slurs what is shorter than `slurs`.
+    fn late(&self, samples: &[f32], lead_in: usize, slurs: i64) -> [Vec<f64>; 2] {
         let strengths: Vec<_> = self.keys[..2]
             .iter()
             .map(|&key| strength(samples, hz_of(key)))
             .collect();
         let middle = (hz_of(self.keys[0]) * hz_of(self.keys[1])).sqrt();
         let above = above(samples, middle);
+        let lead_in = lead_in as f64 * 1000.0 / f64::from(RATE);
+        let length = self.length as usize;
+        let slurred = self.apart == self.length && self.length < slurs;
         let mut late = [Vec::new(), Vec::new()];
-        for (i, note) in heard.iter().enumerate() {
-            let start = self.start(i) as usize;
-            let length = self.length as usize;
+        for i in 0..self.keys.len() {
+            let written = self.start(i) as f64 + lead_in;
+            let start = written as usize;
             let own = &strengths[i % 2];
-            let found = if note.attacked {
+            let attacked = i == 0 || !slurred;
+            let found = if attacked {
                 let held = &own[start + length / 3..start + length * 3 / 4];
                 let full = held.iter().sum::<f64>() / held.len() as f64;
-                (start..start + length).find(|&ms| own[ms] >= full * 0.1f64.sqrt())
+                // Its pitch may ring on from two notes before.
+                let below = |&ms: &usize| own[ms] < full * 0.1f64.sqrt();
+                (start - 80..start + length / 3).rfind(below)
             } else {
                 let up = self.keys[i] > self.keys[i - 1];
-                (start - 20..start + length).find(|&ms| above[ms] == up)
+                (start - 40..start + length).find(|&ms| above[ms] == up)
             };
-            let off = found.unwrap() as f64 - note.at.0 as f64 / 1000.0;
-            late[usize::from(!note.attacked)].push(off);
+            late[usize::from(!attacked)].push(found.unwrap() as f64 - written);
         }
         late
     }
 }
 
-fn mixed(session: &Session, track: &Track) -> Vec<f32> {
+fn mixed(session: &Session, track: &Track) -> (Vec<f32>, usize) {
     let mut timeline = Timeline::new(RATE).unwrap();
     timeline.add(Part::track(session, track).unwrap()).unwrap();
     while timeline.render_next(0).unwrap() {}
     let mut samples = vec![0.0; timeline.samples() as usize];
     timeline.mixer().fill(&mut samples);
-    samples
+    (samples, timeline.lead_in() as usize)
 }
 
 /// Notes a tritone apart, whose partials keep out of each other's way: held,
@@ -291,7 +296,7 @@ fn mixed(session: &Session, track: &Track) -> Vec<f32> {
 /// slurs. Single notes lie further off, by a bow's bite or what the note before
 /// leaves sounding at the pitch.
 #[test]
-fn notes_of_runs_and_tracks_start_where_computed() {
+fn notes_of_runs_and_tracks_start_when_written() {
     let session = Session::new(RATE).unwrap().with_data(chiff_organ::data());
     let mut renderer = session.renderer();
     let mut slurred = Vec::new();
@@ -300,15 +305,25 @@ fn notes_of_runs_and_tracks_start_where_computed() {
     let organ = Organ::default()
         .registration(gedackt)
         .touch(OrganTouch::Legato);
-    for (name, instrument, key) in [
-        ("flute", Instrument::Flute(Flute::default()), 67),
-        ("clarinet", Instrument::Clarinet(Clarinet::default()), 60),
-        ("cello", Instrument::Cello(Cello::default()), 62),
-        ("organ", Instrument::Organ(organ), 60),
-        ("voice", Instrument::Voice(Voice::new(Singer::female())), 62),
-        ("guitar", Instrument::Guitar(Guitar::default()), 55),
-        ("piano", Instrument::Piano(Piano::default()), 60),
-        ("harp", Instrument::Harp(Harp::default()), 60),
+    for (name, instrument, key, slurs) in [
+        ("flute", Instrument::Flute(Flute::default()), 67, 120),
+        (
+            "clarinet",
+            Instrument::Clarinet(Clarinet::default()),
+            60,
+            120,
+        ),
+        ("cello", Instrument::Cello(Cello::default()), 62, 180),
+        ("organ", Instrument::Organ(organ), 60, 0),
+        (
+            "voice",
+            Instrument::Voice(Voice::new(Singer::female())),
+            62,
+            i64::MAX,
+        ),
+        ("guitar", Instrument::Guitar(Guitar::default()), 55, 0),
+        ("piano", Instrument::Piano(Piano::default()), 60, 0),
+        ("harp", Instrument::Harp(Harp::default()), 60, 0),
     ] {
         let mut late = [Vec::new(), Vec::new()];
         for (length, apart) in [(450, 450), (400, 800), (120, 120), (90, 90)] {
@@ -322,21 +337,20 @@ fn notes_of_runs_and_tracks_start_where_computed() {
                 length,
                 apart,
             };
-            let run = line.run(&instrument);
-            let mut heard = Vec::new();
-            if let Ok(steps) = renderer.run_attack_points(&run) {
-                let samples = renderer.render(&Sound::Run(run)).unwrap().samples;
-                heard.push((samples, steps));
+            let mut played = Vec::new();
+            if let Ok(run) = renderer.render(&Sound::Run(line.run(&instrument))) {
+                played.push((run.samples, run.lead_in));
             }
             for style in [Style::Melody, Style::Harmony(Lead::Equal)] {
                 let track = line.track(&instrument, style);
-                if let Ok(notes) = session.attack_points(&track) {
-                    heard.push((mixed(&session, &track), notes));
+                if Part::track(&session, &track).is_ok() {
+                    played.push(mixed(&session, &track));
                 }
             }
-            assert!(heard.len() > 1);
-            for (samples, notes) in heard {
-                for (all, more) in late.iter_mut().zip(line.late(&samples, &notes)) {
+            assert!(played.len() > 1);
+            for (samples, lead_in) in played {
+                let each = line.late(&samples, lead_in, slurs);
+                for (all, more) in late.iter_mut().zip(each) {
                     all.extend(more);
                 }
             }

@@ -5,7 +5,7 @@ use crate::instrument::{Instrument, Piano};
 use crate::plan::track::{Pitch, Track};
 use crate::plan::tuning::{Tuning, TuningTable, check_a4, key_hz};
 use crate::plan::{Plan, rules};
-use crate::renderer::{Data, HeardNote, Renderer};
+use crate::renderer::{Data, Renderer};
 
 /// What every track of a piece shares: the sample rate, A4 and the
 /// tuning, and the measured data.
@@ -34,6 +34,9 @@ pub struct Session {
     a4_hz: f64,
     tuning: Tuning,
     data: Data,
+    /// Whether notes are planned as though heard as they begin.
+    #[cfg(any(test, feature = "testing"))]
+    at_once: bool,
 }
 
 impl Session {
@@ -46,6 +49,8 @@ impl Session {
             a4_hz: 440.0,
             tuning: Tuning::Table(TuningTable::equal()),
             data: Data::default(),
+            #[cfg(any(test, feature = "testing"))]
+            at_once: false,
         })
     }
 
@@ -64,6 +69,27 @@ impl Session {
         Session { data, ..self }
     }
 
+    /// Plans notes, but a voice's and a cello's melodies, as though they were
+    /// heard as they begin, for tests of the rules that join them.
+    #[cfg(any(test, feature = "testing"))]
+    #[doc(hidden)]
+    pub fn __heard_at_once(self) -> Session {
+        Session {
+            at_once: true,
+            ..self
+        }
+    }
+
+    #[cfg(any(test, feature = "testing"))]
+    pub(crate) fn heard_at_once(&self) -> bool {
+        self.at_once
+    }
+
+    #[cfg(not(any(test, feature = "testing")))]
+    pub(crate) fn heard_at_once(&self) -> bool {
+        false
+    }
+
     /// 8 000 to 192 000 Hz.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
@@ -78,20 +104,6 @@ impl Session {
     pub(crate) fn plan(&self, track: &Track) -> Result<Plan, Error> {
         self.check()?;
         rules::plan(self, track)
-    }
-
-    /// When each note of `track` is heard, counted from the track's start, in
-    /// the order of its events and, in a chord, of its pitches: what is played
-    /// late, early, rolled or slurred counted in, as [`crate::Part::track`] plays it
-    /// under this session. Computed, not rendered, as
-    /// [`Renderer::attack_point`] is.
-    ///
-    /// A note that does not sound has none: one after the track's fade-out,
-    /// or of no length. Refuses the tracks [`crate::Part::track`] refuses, and an
-    /// organ's without its data ([`Session::with_data`]).
-    pub fn attack_points(&self, track: &Track) -> Result<Vec<HeardNote>, Error> {
-        self.check()?;
-        rules::attack_points(self, track)
     }
 
     /// A renderer at this session's rate with its data.

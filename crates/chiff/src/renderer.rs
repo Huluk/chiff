@@ -17,7 +17,6 @@ mod render;
 #[cfg(test)]
 mod tests;
 
-pub use attack_point::HeardNote;
 pub(crate) use check::{check_emphases, check_length, check_vibrato};
 
 /// Measured data from data packages, compiled into them, so `'static`.
@@ -50,6 +49,11 @@ pub struct Samples {
     /// follows from there. In a run, where its last note is. 0 for a
     /// [`Sound::Release`], all the samples for a hit.
     pub held: usize,
+    /// The sample where the time of a run starts: put this one, not the first,
+    /// at the time the run is to start at. Its first notes begin sooner, so that each
+    /// is heard on time. 0 for any other sound, which begins at once:
+    /// [`Renderer::attack_point`] tells when it is heard.
+    pub lead_in: usize,
 }
 
 /// The longest a [`Sound::Release`] is on any instrument, and so the
@@ -84,6 +88,8 @@ pub(crate) struct Scratch {
     /// The level of the note rendered last; before a release, that of its
     /// note, where known.
     pub(crate) level: Option<Level>,
+    /// How many samples before its 0 the run rendered last starts.
+    pub(crate) lead_in: usize,
 }
 
 impl Clone for Renderer {
@@ -175,10 +181,15 @@ impl Renderer {
     pub fn render(&mut self, sound: &Sound) -> Result<Samples, Error> {
         let mut samples = Vec::new();
         let held = self.append(sound, &mut samples)?;
+        let lead_in = match sound {
+            Sound::Run(_) => self.scratch.lead_in,
+            _ => 0,
+        };
         Ok(Samples {
             sample_rate: self.sample_rate,
             samples,
             held,
+            lead_in,
         })
     }
 
@@ -203,6 +214,7 @@ impl Renderer {
         Ok(Samples {
             sample_rate: self.sample_rate,
             held: samples.len(),
+            lead_in: 0,
             samples,
         })
     }

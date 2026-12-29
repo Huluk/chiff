@@ -17,7 +17,6 @@ use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::sound::{Chord, Direction, Step, pitch_order};
 use crate::synth::additive::{finish_tone, peak_gain};
-use crate::synth::attack_point::NoteStart;
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
@@ -220,7 +219,8 @@ pub(crate) fn natural_offsets(
 }
 
 /// Appends the run of `steps`, checked, to `out` at `rate`; returns how
-/// many samples it appended.
+/// many samples before its 0 it starts: as each of its plucks slips off
+/// equally late, all of it is as much sooner.
 pub(crate) fn render_run(
     guitar: &Guitar,
     steps: &[Step],
@@ -233,7 +233,10 @@ pub(crate) fn render_run(
     let (mut sound, last) = run::sound(guitar, steps, seed, RELEASE, rate);
     finish_tone(&mut sound, rate, RELEASE_FADE, PEAK, out);
     with_dying_loudness(&mut out[start..], last, rate, &mut scratch.values);
-    out.len() - start
+    if steps.iter().all(|step| matches!(step, Step::Rest(_))) {
+        return 0;
+    }
+    samples_for(attack_point(guitar, false, 0.0), rate) as usize
 }
 
 /// When a string of `guitar` plucked at `emphasis`, alone or `strummed`, is
@@ -245,11 +248,6 @@ pub(crate) fn attack_point(guitar: &Guitar, strummed: bool, emphasis: f64) -> Mi
         guitar.attack.unwrap_or(GuitarAttack::Finger)
     };
     strings::attack_point(attack, strummed, emphasis)
-}
-
-/// Where the notes of the run of `steps` on `guitar` are heard.
-pub(crate) fn run_attack_points(guitar: &Guitar, steps: &[Step]) -> Vec<NoteStart> {
-    run::attack_points(guitar, steps)
 }
 
 fn strum_attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {

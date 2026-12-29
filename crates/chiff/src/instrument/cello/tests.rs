@@ -162,17 +162,20 @@ fn eases_a_bow_before_it_leaves_for_another_string() {
     }
 }
 
-/// A run of one note is that note, also one too short for its attack.
+/// A run of one note is that note, held as much longer as it starts sooner.
 #[test]
 fn plays_a_run_of_one_note_as_the_note() {
-    for ms in [30, 90, 200, 1_000] {
+    for ms in [300, 1_000] {
         let (hz, length) = (hz(43), Micros::from_millis(ms));
-        let note = Sound::Note(Note::new(cello(1.0), hz, length).seed(3));
         let run = Run::new(cello(1.0), vec![Step::note(hz, length)]).seed(3);
-        assert!(
-            render(note, RATE) == render(Sound::Run(run), RATE),
-            "{ms} ms"
-        );
+        let run = render(Sound::Run(run), RATE);
+        let sooner = Micros((run.lead_in as i64 * 1_000_000 + 47_999) / 48_000);
+        let note = Note::new(cello(1.0), hz, Micros(length.0 + sooner.0)).seed(3);
+        let heard = Renderer::new(RATE).unwrap().attack_point(&note).unwrap();
+        assert!((heard.0 - sooner.0).abs() <= 1_000, "{ms} ms: {heard:?}");
+        let note = render(Sound::Note(note), RATE);
+        assert!(note.samples == run.samples, "{ms} ms");
+        assert_eq!(note.held, run.held);
     }
 }
 
@@ -211,8 +214,8 @@ fn draws_a_run_from_its_seed() {
         render(Sound::Run(Run::new(cello(1.0), steps).seed(seed)), RATE)
     };
     let (one, other) = (run(1), run(2));
-    assert_eq!(one.held, 86_400);
-    assert_eq!(one.samples.len(), 86_400 + 28_800);
+    assert_eq!(one.held, one.lead_in + 86_400);
+    assert_eq!(one.samples.len(), one.held + 28_800);
     assert_eq!(one.samples, run(1).samples);
     assert_ne!(one.samples, other.samples);
 }

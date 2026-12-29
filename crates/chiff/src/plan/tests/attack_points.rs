@@ -1,178 +1,112 @@
-//! When the written notes of a track are heard.
+//! Notes begun sooner, so that they are heard when they are written.
 
 use super::*;
-use crate::{Cello, HeardNote};
+use crate::{Harp, OnBeat, TrackChord};
 
-fn heard(track: &Track) -> Vec<HeardNote> {
-    session().attack_points(track).unwrap()
+/// The sample each placement of `track` begins at, from the track's 0.
+fn begins(track: &Track) -> (Vec<i64>, u64) {
+    let plan = session().plan(track).unwrap();
+    let lead_in = plan.lead_in();
+    let from_0 = |p: &Placement| p.at as i64 - lead_in as i64;
+    (plan.placements().iter().map(from_0).collect(), lead_in)
 }
 
-/// Of each note, its event, its place in it, when it is heard and whether
-/// it is attacked.
-fn listed(track: &Track) -> Vec<(usize, usize, i64, bool)> {
-    let list = |n: HeardNote| (n.event, n.note, n.at.0, n.attacked);
-    heard(track).into_iter().map(list).collect()
+fn samples(time: Micros) -> i64 {
+    time.0 * 48 / 1000
 }
 
-fn alone(instrument: &Instrument, key: u8) -> i64 {
-    let hz = crate::plan::tuning::key_hz(key, 0.0, 440.0);
-    let note = Note::new(instrument.clone(), hz, ms(1_000));
-    session().renderer().attack_point(&note).unwrap().0
-}
-
-/// A melody is heard as the run of the same notes, bows, slurs and lines alike.
+/// Only what begins before 0 leads in.
 #[test]
-fn hears_a_melody_as_its_run() {
-    // Starts and lengths: long, short, a rest, a repeat.
-    let notes = [
-        (60, 0, 400),
-        (64, 400, 100),
-        (62, 500, 100),
-        (60, 1_000, 400),
-        (60, 1_400, 400),
-        (67, 1_800, 400),
-    ];
-    for instrument in [
-        Instrument::Flute(Flute::default()),
-        Instrument::Clarinet(Clarinet::default()),
-        Instrument::Cello(Cello::default()),
-        Instrument::Voice(Voice::new(Singer::female())),
-    ] {
-        let events = notes.iter().map(|&(key, at, long)| note(key, at, long));
-        let track = Track::new(instrument.clone(), Style::Melody, events.collect())
-            .variation(Variation::Same)
-            .seed(5);
-        let mut steps = Vec::new();
-        let mut end = 0;
-        for (key, at, long) in notes {
-            if at > end {
-                steps.push(Step::rest(ms(at - end)));
-            }
-            let hz = crate::plan::tuning::key_hz(key, 0.0, 440.0);
-            steps.push(Step::note(hz, ms(long)));
-            end = at + long;
-        }
-        let run = Run::new(instrument.clone(), steps).seed(5);
-        let run = session().renderer().run_attack_points(&run).unwrap();
-        let track = heard(&track);
-        assert_eq!(track.len(), run.len());
-        let slurred = track.iter().filter(|n| !n.attacked).count();
-        assert!(slurred > 0, "{instrument:?}");
-        for (i, (a, b)) in track.iter().zip(&run).enumerate() {
-            assert_eq!((a.event, a.attacked), (i, b.attacked), "{instrument:?}");
-            // To the sample that a clip starts at.
-            assert!((a.at.0 - b.at.0).abs() <= 21, "{instrument:?}: {a:?} {b:?}");
-        }
+fn leads_in_by_what_begins_before_0() {
+    let hz = |key: u8| 440.0 * ((f64::from(key) - 69.0) / 12.0).exp2();
+    let flute = Instrument::Flute(Flute::default());
+    let alone = Note::new(flute.clone(), hz(72), ms(1000));
+    let after = session().renderer().attack_point(&alone).unwrap();
+    for start in [0, 5, 500] {
+        let track = Track::new(flute.clone(), Style::Melody, vec![note(72, start, 1000)]);
+        let (at, lead_in) = begins(&track);
+        let expected = samples(ms(start)) - samples(after);
+        assert!((at[0] - expected).abs() <= 1, "{start}: {at:?}");
+        assert_eq!(lead_in as i64, (-at[0]).max(0));
+        let held = session().plan(&track).unwrap().held();
+        assert_eq!(held - lead_in, samples(ms(start + 1000)) as u64);
     }
 }
 
-/// Events in any order keep their places, a chord's notes theirs.
+/// A note stops for the next where that begins, short of a repeat by as much as
+/// ever.
 #[test]
-fn names_the_written_notes() {
-    let at = |key| alone(&piano(), key);
-    let events = vec![
-        note(72, 1_000, 400),
-        Event::Chord(chord(&[64, 60], 0, 900)),
-        note(48, 500, 400),
-    ];
-    for style in [Style::Harmony(Lead::Equal), Style::Harmony(Lead::None)] {
-        let track = Track::new(piano(), style, events.clone());
-        let expected = [
-            (0, 0, 1_000_000 + at(72), true),
-            (1, 0, at(64), true),
-            (1, 1, at(60), true),
-            (2, 0, 500_000 + at(48), true),
-        ];
-        assert_eq!(listed(&track), expected);
-    }
-}
-
-/// Two notes of one pitch at one start are one stroke, heard for both; one
-/// that starts while the stroke of its chord sounds is only held on.
-#[test]
-fn hears_notes_made_one() {
-    let track = Track::new(
+fn stops_a_note_where_the_next_begins() {
+    let piano = Track::new(
         piano(),
-        Style::Harmony(Lead::Equal),
-        vec![
-            note(60, 0, 400),
-            note(60, 0, 800),
-            note(60, 20, 800),
-            note(60, 1_500, 0),
-        ],
+        Style::Melody,
+        vec![note(60, 500, 500), note(60, 1000, 500)],
     );
-    // A note of no length is refused.
-    assert!(session().attack_points(&track).is_err());
-    let track = Track {
-        events: track.events[..3].to_vec(),
-        ..track
+    let plan = session().plan(&piano.note_end(NoteEnd::Fade)).unwrap();
+    let [first, second] = plan.placements() else {
+        panic!("two notes")
     };
-    let at = alone(&piano(), 60);
-    let expected = [
-        (0, 0, at, true),
-        (1, 0, at, true),
-        (2, 0, 20_000.max(at), false),
-    ];
-    assert_eq!(listed(&track), expected);
+    let gap = second.at - (first.at + first.count as u64);
+    assert!(gap.abs_diff(samples(ms(50)) as u64) <= 1, "{gap}");
 }
 
-/// What sounds late by the rules is heard late: a downbeat of the
-/// harpsichord, a stroke's strings as level 1 strums them.
-#[test]
-fn counts_in_what_is_played_late() {
-    let harpsichord = Instrument::Harpsichord(Harpsichord::default());
-    let beat = |key, at, weight| {
-        let note = TrackNote::new(Pitch::Key(key), ms(at), ms(600));
-        Event::Note(note.weight(weight))
-    };
-    let events = vec![beat(60, 0, 1.0), beat(62, 600, 0.2)];
-    let track = Track::new(harpsichord, Style::Melody, events);
-    assert_eq!(
-        listed(&track),
-        [(0, 0, 30_000, true), (1, 0, 600_000, true)]
-    );
-
-    let keys = [52, 59, 64];
-    let strum = chord(&keys, 250, 500);
-    let track = Track::new(guitar(), Style::Strums, vec![Event::Chord(strum)])
-        .variation(Variation::Same)
-        .seed(3);
-    let hz = |&key: &u8| crate::plan::tuning::key_hz(key, 0.0, 440.0);
-    let level_1 = Chord::new(guitar(), keys.iter().map(hz).collect(), ms(500)).seed(3);
-    let level_1 = session().renderer().attack_points(&level_1).unwrap();
-    let expected = level_1.iter().enumerate();
-    let expected: Vec<_> = expected
-        .map(|(i, at)| (0, i, 250_000 + at.0, true))
-        .collect();
-    assert_eq!(listed(&track), expected);
+fn roll(chord: TrackChord) -> Track {
+    let harp = Instrument::Harp(Harp::default());
+    Track::new(harp, Style::Single, vec![Event::Chord(chord)])
 }
 
+/// The note named is heard at the chord's start, whichever way it is rolled.
 #[test]
-fn leaves_out_what_does_not_sound() {
-    let events = vec![note(60, 0, 400), note(62, 1_000, 400), note(64, 3_500, 400)];
-    for style in [Style::Melody, Style::Harmony(Lead::Equal)] {
-        let track = Track::new(piano(), style, events.clone()).fade_out_at(ms(1_200));
-        let events: Vec<usize> = heard(&track).iter().map(|n| n.event).collect();
-        assert_eq!(events, [0, 1]);
+fn rolls_a_chord_onto_the_beat() {
+    let keys = [60, 64, 67, 72];
+    let chord = || {
+        let pitches = keys.iter().map(|&key| Pitch::Key(key)).collect();
+        TrackChord::new(pitches, ms(0), ms(1000))
+    };
+    for direction in [Direction::Rising, Direction::Falling] {
+        let hz = keys.map(|key| 440.0 * ((f64::from(key) - 69.0) / 12.0).exp2());
+        let harp = Instrument::Harp(Harp::default());
+        let alone = Chord::new(harp, hz.to_vec(), ms(1000)).direction(direction);
+        let heard = session().renderer().attack_points(&alone).unwrap();
+        let (first, last) = (*heard.iter().min().unwrap(), *heard.iter().max().unwrap());
+        assert!(last.0 - first.0 > 40_000);
+        for (on_beat, note) in [
+            (OnBeat::Highest, heard[3]),
+            (OnBeat::First, first),
+            (OnBeat::Last, last),
+        ] {
+            let track = roll(chord().direction(direction).on_beat(on_beat));
+            let lead_in = begins(&track).1 as i64;
+            assert!(
+                (lead_in - samples(note)).abs() <= 1,
+                "{direction:?} {on_beat:?}"
+            );
+        }
     }
-    let hits = vec![Event::Hit(hit(0)), Event::Hit(hit(250))];
-    let track = Track::new(claves(), Style::Hits, hits);
-    assert_eq!(listed(&track), [(0, 0, 0, true), (1, 0, 250_000, true)]);
-    assert_eq!(listed(&Track::new(piano(), Style::Melody, vec![])), []);
+    // Offsets count from the chord's start.
+    let offsets = [0, 30, 60, 90].map(ms).to_vec();
+    for on_beat in [OnBeat::Highest, OnBeat::Last] {
+        let track = roll(
+            chord()
+                .spread(Spread::Offsets(offsets.clone()))
+                .on_beat(on_beat),
+        );
+        assert!(begins(&track).1 < samples(ms(20)) as u64);
+    }
 }
 
-/// A key let go with a release of its own is one note still, and so is one
-/// held on by the pedal.
+/// A stroke rolled up to the beat stops the one before as it begins.
 #[test]
-fn hears_no_release() {
-    let events = vec![note(60, 0, 400), note(60, 500, 400)];
-    let track = Track::new(piano(), Style::Melody, events).note_end(NoteEnd::Release);
-    let at = alone(&piano(), 60);
-    let expected = [(0, 0, at, true), (1, 0, 500_000 + at, true)];
-    assert_eq!(listed(&track), expected);
-    let track = Track {
-        pedal: vec![(ms(0), ms(2_000))],
-        ..track
+fn stops_a_strum_as_the_next_begins() {
+    let chord = |start| {
+        let pitches = [52, 59, 64].map(Pitch::Key).to_vec();
+        Event::Chord(TrackChord::new(pitches, ms(start), ms(500)))
     };
-    assert_eq!(listed(&track), expected);
+    let track = Track::new(guitar(), Style::Strums, vec![chord(0), chord(500)]);
+    let plan = session().plan(&track.note_end(NoteEnd::Fade)).unwrap();
+    let [first, second] = plan.placements() else {
+        panic!("two strokes")
+    };
+    assert!(second.at < plan.lead_in() + samples(ms(500)) as u64);
+    assert!((first.at + first.count as u64).abs_diff(second.at) <= 1);
 }

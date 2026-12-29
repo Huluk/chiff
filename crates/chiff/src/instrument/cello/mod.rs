@@ -3,12 +3,13 @@
 //! cello's wood (`wood.rs`), at note loudness. A run is one bow after another
 //! on the same wood, which rings on through all of them.
 
+use std::collections::BTreeMap;
+
 use crate::instrument::Cello;
 use crate::math::note_of;
 use crate::sound::{Join, Onset, Step};
-use crate::synth::attack_point::NoteStart;
 use crate::synth::fade_out;
-use crate::time::{Micros, samples_for, time_of};
+use crate::time::{Micros, samples_for};
 
 mod bow;
 pub(crate) mod passage;
@@ -21,6 +22,7 @@ mod wood;
 
 use bow::{Bowed, STAYS_ON, play};
 use phrase::lead;
+use wood::Wood;
 
 /// How long the string and the wood ring on once the bow has left.
 pub(crate) const RELEASE: Micros = Micros(600_000);
@@ -36,10 +38,8 @@ pub(crate) const TURN: f64 = 0.45;
 /// being short; it turns on the strongest of them in its second half.
 pub(crate) const LONGEST_BOW: Micros = Micros(2_000_000);
 
-/// How long before its time a bow set anew on the string is there, at most, in a
-/// rest that it spans; and after a rest shorter than this it goes on as one that
-/// turns.
-const AHEAD: Micros = Micros(35_000);
+/// After a rest shorter than this a bow set anew on the string goes on as one
+/// that turns.
 const SHORT_REST: Micros = Micros(100_000);
 
 /// The highest pitch rendered, past the end of the fingerboard.
@@ -85,7 +85,8 @@ pub(crate) fn attack_point(
 ) -> Micros {
     let attack = within(attack_at(hz).times(share), length);
     let end = samples_for(length, rate) as usize;
-    bow::attack_point(&alone(cello, hz, end, attack, 0, rate), rate)
+    let note = alone(cello, hz, end, attack, 0, rate);
+    bow::attack_point(&note, &Wood::new(rate), rate)
 }
 
 /// The note at `hz` by itself, bowed for `end` samples, let go there, its bow
@@ -97,6 +98,7 @@ fn alone(cello: &Cello, hz: f64, end: usize, attack: Micros, seed: i64, rate: u3
         start: 0,
         written: 0,
         end,
+        written_end: end,
         slurred: false,
         attack: samples_for(attack, rate) as usize,
         joined: false,
@@ -144,9 +146,10 @@ pub(crate) fn render_note(
 }
 
 /// The notes of the run of `steps` as the bow of `cello` plays them at `rate`,
-/// and how long the run is, the last of them rung out. A note slurred to the one
-/// before stays on its bow, any other turns the bow.
-fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Micros) {
+/// each heard at its written time, from as many samples before the run's 0 as
+/// given; and how long the run is from there, the last of them rung out. A note
+/// slurred to the one before stays on its bow, any other turns the bow.
+fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, usize, usize) {
     let mut notes: Vec<Bowed> = Vec::new();
     let mut at = Micros(0);
     let mut before: Option<(f64, Micros)> = None;
@@ -173,7 +176,6 @@ fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Mi
             _ => false,
         };
         let stays = !notes.is_empty() && rest.0 > 0 && rest.0 as f64 <= STAYS_ON * 1e6;
-        let ahead = if stays { AHEAD.0.min(rest.0 / 2) } else { 0 };
         let share = match note.join {
             Join::Onset(Onset::Tongued { attack_fraction }) => attack_fraction,
             Join::Onset(Onset::Natural) => 1.0,
@@ -182,7 +184,6 @@ fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Mi
         };
         let attack = within(attack_at(note.hz).times(share), length);
         let written = samples_for(at, rate) as usize;
-        let start = samples_for(Micros(at.0 - ahead), rate) as usize;
         at = Micros(at.0 + length.0);
         rung_out = Micros(at.0 + RELEASE.0);
         if let Some(last) = notes.last_mut() {
@@ -191,9 +192,10 @@ fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Mi
         notes.push(Bowed {
             hz: note.hz,
             key: key_on(cello, note.hz),
-            start,
+            start: written,
             written,
             end: samples_for(at, rate) as usize,
+            written_end: samples_for(at, rate) as usize,
             slurred,
             attack: samples_for(attack, rate) as usize,
             joined: false,
@@ -203,33 +205,66 @@ fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, Mi
         before = Some((note.hz, length));
         rest = Micros(0);
     }
-    (notes, at.max(rung_out))
+    let lead_in = on_time(&mut notes, rate);
+    let length = samples_for(at.max(rung_out), rate) as usize;
+    (notes, lead_in, length + lead_in)
 }
 
-/// Where the notes of the run of `steps` on `cello` are heard.
-pub(crate) fn run_attack_points(cello: &Cello, steps: &[Step], rate: u32) -> Vec<NoteStart> {
-    starts(&bowed(cello, steps, 0, rate).0, rate)
-}
-
-/// Where `notes` of a run are heard: a new bow as it catches the string, a
-/// slurred note as the finger is halfway to it.
-fn starts(notes: &[Bowed], rate: u32) -> Vec<NoteStart> {
-    let starts = notes.iter().map(|note| {
-        let after = if note.slurred {
-            Micros((bow::FINGER / 2.0 * 1e6) as i64)
-        } else {
-            bow::attack_point(note, rate)
+/// Starts each of `notes` of a run sooner, so that it is heard at its written
+/// time: a new bow as it catches the string, a slurred note as the finger is
+/// halfway to it. It takes up to half the rest before it, then of the note before,
+/// up to half of that. Returns how many samples before the run's 0 the first now
+/// starts, which all are moved on by.
+fn on_time(notes: &mut [Bowed], rate: u32) -> usize {
+    let wood = Wood::new(rate);
+    let finger = (bow::FINGER / 2.0 * f64::from(rate)) as usize;
+    // Found already, by pitch, attack and length.
+    let mut known = BTreeMap::new();
+    let ahead: Vec<usize> = notes
+        .iter()
+        .map(|note| {
+            if note.slurred {
+                return finger;
+            }
+            if note.end == note.start {
+                return 0;
+            }
+            let key = (note.hz.to_bits(), note.attack, note.end - note.start);
+            let after = known
+                .entry(key)
+                .or_insert_with(|| bow::attack_point(note, &wood, rate));
+            samples_for(*after, rate) as usize
+        })
+        .collect();
+    let lead_in = notes
+        .first()
+        .map_or(0, |first| ahead[0].saturating_sub(first.start));
+    for note in notes.iter_mut() {
+        note.start += lead_in;
+        note.written += lead_in;
+        note.end += lead_in;
+        note.written_end += lead_in;
+    }
+    let mut before: Option<(usize, usize)> = None;
+    for (i, ahead) in ahead.into_iter().enumerate() {
+        let (start, end) = (notes[i].start, notes[i].end);
+        let ahead = match before {
+            None => ahead,
+            Some((from, to)) => {
+                let resting = ahead.min((start - to) / 2);
+                let sounding = (ahead - resting).min((to - from) / 2);
+                notes[i - 1].end -= sounding;
+                resting + sounding
+            }
         };
-        NoteStart {
-            at: Micros(time_of(note.start as u64, rate).0 + after.0),
-            attacked: !note.slurred,
-        }
-    });
-    starts.collect()
+        notes[i].start -= ahead;
+        before = Some((start, end));
+    }
+    lead_in
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`; returns
-/// how many samples it appended.
+/// how many samples before its 0 it starts.
 pub(crate) fn render_run(
     cello: &Cello,
     steps: &[Step],
@@ -237,8 +272,7 @@ pub(crate) fn render_run(
     rate: u32,
     out: &mut Vec<f32>,
 ) -> usize {
-    let (notes, length) = bowed(cello, steps, seed, rate);
-    let total = samples_for(length, rate) as usize;
+    let (notes, lead_in, total) = bowed(cello, steps, seed, rate);
     let start = out.len();
     let hz: Vec<f64> = notes.iter().map(|note| note.hz).collect();
     let led = lead(&notes, &hz, rate);
@@ -253,7 +287,7 @@ pub(crate) fn render_run(
         out,
     );
     close(rate, &mut out[start..]);
-    total
+    lead_in
 }
 
 #[cfg(test)]

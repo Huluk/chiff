@@ -13,8 +13,8 @@ use serde::Deserialize;
 
 use super::arrange::{ArrangedJson, FingerstyleJson, FullerJson};
 use super::{
-    AccentJson, DirectionJson, InstrumentJson, JoinJson, PhoneJson, ReadError, SpreadJson,
-    StrengthJson, narrow,
+    AccentJson, DirectionJson, InstrumentJson, JoinJson, OnBeatJson, PhoneJson, ReadError,
+    SpreadJson, StrengthJson, narrow,
 };
 use played::{ExpressionJson, OrnamentJson, OrnamentsJson};
 
@@ -222,6 +222,8 @@ struct ChordEventJson {
     #[serde(default)]
     spread: SpreadJson,
     #[serde(default)]
+    on_beat: OnBeatJson,
+    #[serde(default)]
     emphasis: Vec<f64>,
 }
 
@@ -393,6 +395,7 @@ impl EventJson {
                     .gain_db(chord.gain_db)
                     .direction(chord.direction.into())
                     .spread(chord.spread.into())
+                    .on_beat(chord.on_beat.into())
                     .emphasis(chord.emphasis);
                 let built = match chord.weight {
                     Some(weight) => built.weight(weight),

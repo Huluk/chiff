@@ -11,7 +11,12 @@ use chiff::{
 
 mod common;
 
+/// Plans each note where it is written, however late its pipes speak.
 fn session(rate: u32, a4: f64) -> Session {
+    on_time(rate, a4).__heard_at_once()
+}
+
+fn on_time(rate: u32, a4: f64) -> Session {
     Session::new(rate)
         .unwrap()
         .a4(a4)
@@ -51,43 +56,6 @@ fn mix(session: &Session, track: &Track) -> Vec<f32> {
     let mut out = vec![0.0; timeline.samples() as usize];
     timeline.mixer().fill(&mut out);
     out
-}
-
-/// A pipe held on through the next chord does not speak anew there; the others
-/// do, each as late as its pipes.
-#[test]
-fn hears_a_pipe_held_on() {
-    let organ = organ(Registration::LIGHT, OrganTouch::Legato);
-    let session = session(48_000, 440.0);
-    let chord = |keys: [u8; 3], start| {
-        let pitches = keys.map(Pitch::Key).to_vec();
-        Event::Chord(TrackChord::new(pitches, ms(start), ms(500)))
-    };
-    let events = vec![chord([60, 64, 67], 0), chord([60, 65, 69], 500)];
-    let track = Track::new(organ.clone(), Style::Harmony(Lead::Highest), events);
-    let heard = session.attack_points(&track).unwrap();
-    let speaks = |key: u8| {
-        let hz = hz(&session, Pitch::Key(key));
-        let note = Note::new(organ.clone(), hz, ms(500)).key(key);
-        session.renderer().attack_point(&note).unwrap().0
-    };
-    let listed: Vec<_> = heard
-        .iter()
-        .map(|n| (n.event, n.note, n.at.0, n.attacked))
-        .collect();
-    let expected = [
-        (0, 0, speaks(60), true),
-        (0, 1, speaks(64), true),
-        (0, 2, speaks(67), true),
-        (1, 0, 500_000, false),
-        (1, 1, 500_000 + speaks(65), true),
-        (1, 2, 500_000 + speaks(69), true),
-    ];
-    assert_eq!(listed, expected);
-
-    // Without the organ's data there is no saying.
-    let without = Session::new(48_000).unwrap().attack_points(&track);
-    assert!(matches!(without, Err(Error::MissingData(_))), "{without:?}");
 }
 
 #[test]
@@ -201,7 +169,7 @@ fn plans_a_melody_as_its_run() {
     ];
     for touch in [OrganTouch::Legato, OrganTouch::Detached] {
         for &(rate, a4, registration, notes) in &cases {
-            let session = session(rate, a4);
+            let session = on_time(rate, a4);
             let instrument = organ(registration, touch);
             let (mut events, mut naturals, mut steps, mut at) =
                 (Vec::new(), Vec::new(), Vec::new(), 0);

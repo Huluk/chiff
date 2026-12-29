@@ -106,8 +106,8 @@ Notes under a lead are 9 to 15 dB softer than it, the softer the more there are.
 hand is balanced by itself. Where a track does not say, `split_hands(track)`
 [guesses it](arranging.md#hands).
 
-A chord event is its notes, one by one. An accent, a falling direction or offsets
-on it are `Unsupported` here; use `Style::Strums`.
+A chord event is its notes, one by one. An accent, a falling direction, offsets
+or another `on_beat` than the default on it are `Unsupported` here; use `Style::Strums`.
 
 If the notes are played faster or slower than written, set `Track::tempo_factor`
 (2 for twice as fast): chords and gaps are told apart in written time.
@@ -127,30 +127,37 @@ gain.
 
 ## When its notes are heard
 
-A track's notes are not heard exactly where they are written: a flute takes time to speak,
-a harp rolls its chords, a slurred note has no attack. `Session::attack_points` gives the
-time each is heard, say to light it up in a score:
+Write notes where they should be heard. chiff begins each so much sooner that it
+[is](concepts.md#when-a-note-is-heard), however long the instrument takes to speak. Tracks
+of all instruments are in time with each other in a [timeline](timeline.md#where-000-is).
+
+- A slurred note changes pitch at its written time.
+- Before a note that begins sooner, the note before ends sooner.
+- What a player does late on purpose stays late: accents of the harpsichord and the organ,
+  [rubato](arranging.md#rubato).
+- The first notes may begin before the track's 0, by some milliseconds or, as with a flute,
+  up to 150. The timeline counts that in.
+- `Style::Hits` changes nothing: a hit is heard at once.
+
+### Rolled chords
+
+The notes of a rolled or strummed chord are heard one after another. `TrackChord::on_beat`
+says which of them is heard at the chord's time:
 
 ```rust
-for note in session.attack_points(&track)? {
-    light_up(note.event, note.note, note.at);
-}
+let roll = TrackChord::new(pitches, start, length).on_beat(OnBeat::First);
 ```
 
-- `event` is the note's place in the track's events, `note` its place in a chord's
-  pitches, else 0. The list is in this order.
-- `at` counts from the start of the track, what is played late or rolled included. Add the
-  part's start on the timeline.
-- `attacked` is false for a note without an attack of its own. One slurred to the note
-  before is heard [where the pitch changes](articulation.md#when-its-notes-are-heard). One
-  whose pitch already sounds and is held on, as a pipe through two chords, has the time it
-  is written at.
-- Notes of one pitch that start together sound once. Each is listed, with the same time.
-- A note that does not sound, after the track's fade-out, is not in the list.
-- Nothing is rendered for it. An organ needs its data in the session.
+| `OnBeat` | On the beat | A rising roll | A falling roll |
+|---|---|---|---|
+| `Highest`, the default | the highest note, which often has the melody | ends on it | starts on it |
+| `First` | the note that sounds first | starts on it | starts on it |
+| `Last` | the note that sounds last | ends on it | ends on it |
 
-After `play_ornaments` the events are those of the track it returns, each note of an
-ornament one of them.
+- With `Spread::Offsets` your times count as they are: the note at offset 0 is heard at the
+  chord's time, and `on_beat` has no effect.
+- In `Style::Harmony` chords are not rolled. There any other than `Highest` is
+  `Unsupported`.
 
 ## Loudness and accents
 

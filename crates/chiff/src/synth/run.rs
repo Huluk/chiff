@@ -10,10 +10,9 @@ use crate::pitch;
 use crate::renderer::MAX_RENDER;
 use crate::signal::peak_of;
 use crate::sound::{Join, Onset, Step};
-use crate::synth::attack_point::NoteStart;
 use crate::synth::loudness::MAX_PEAK;
 use crate::synth::rise;
-use crate::time::{Micros, samples_for};
+use crate::time::{Micros, sample_from, samples_for};
 
 /// How a player parts and joins the notes of a run: the attacks of a
 /// tongued note against the instrument's own, where its start goes on as
@@ -167,7 +166,9 @@ fn on_time(
     ahead: Ahead,
 ) -> Vec<LineNote> {
     let mut timed = notes.to_vec();
-    for k in (0..notes.len()).filter(|&k| !slurred[k]) {
+    // One of no length does not sound.
+    let attacked = |k: &usize| !slurred[*k] && notes[*k].length.0 > 0;
+    for k in (0..notes.len()).filter(attacked) {
         let note = &notes[k];
         let before = k.checked_sub(1).map(|k| &notes[k]);
         let room = before.map_or(Micros(i64::MAX), |before| {
@@ -201,13 +202,14 @@ fn on_time(
 /// plays it by an instrument whose own attack at a pitch is `attack_at`;
 /// a note with a rest after it, or none, sounds on for `closing`, its
 /// release, at most up to the next. `total` and `until` hold the release
-/// of the last. With `ahead` each note is heard at its start, else it starts
-/// there.
+/// of the last. A note heard `ahead` after it starts, starts that much sooner,
+/// so the first may start before 0.
 pub(crate) struct RunPlan {
     pub(crate) layers: Vec<RunLayer>,
     pub(crate) notes: Vec<RunNote>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn plan(
     notes: &[LineNote],
     total: i64,
@@ -216,7 +218,7 @@ pub(crate) fn plan(
     articulation: &Articulation,
     rate: u32,
     attack_at: impl Fn(f64) -> Micros,
-    ahead: Option<Ahead>,
+    ahead: Ahead,
 ) -> RunPlan {
     let slurred: Vec<bool> = (0..notes.len())
         .map(|k| match notes[k].join {
@@ -238,11 +240,8 @@ pub(crate) fn plan(
             }
         })
         .collect();
-    let timed = ahead.map(|ahead| {
-        let quicker = articulation.tongued_shares;
-        on_time(notes, &slurred, &mut shares, quicker, ahead)
-    });
-    let notes = timed.as_deref().unwrap_or(notes);
+    let quicker = articulation.tongued_shares;
+    let notes = &on_time(notes, &slurred, &mut shares, quicker, ahead);
     let endings: Vec<(Micros, Micros)> = notes
         .iter()
         .enumerate()
@@ -337,7 +336,7 @@ pub(crate) fn plan(
         by_key.push((at, layer(voicing, share, sounds), going));
     }
 
-    let samples = |time: Micros| (i128::from(time.0) * i128::from(rate) / 1_000_000) as i64;
+    let samples = |time| sample_from(time, rate);
     let notes = notes
         .iter()
         .enumerate()
@@ -398,51 +397,15 @@ fn line_of(steps: &[Step], closing: Micros) -> (Vec<LineNote>, Micros) {
     (notes, at)
 }
 
-/// Where the notes of [`render`]'s run are heard, a note at a pitch, its
-/// attack a share of its own, `heard_after` its start; one slurred to where
-/// the crossfade into it crosses, at its start.
-pub(crate) fn attack_points(
-    steps: &[Step],
-    closing: Micros,
-    articulation: &Articulation,
-    rate: u32,
-    attack_at: impl Fn(f64) -> Micros,
-    heard_after: impl Fn(f64, f64) -> Micros,
-) -> Vec<NoteStart> {
-    let (notes, end) = line_of(steps, closing);
-    let total = samples_for(end, rate);
-    let plan = plan(
-        &notes,
-        total,
-        end,
-        closing,
-        articulation,
-        rate,
-        attack_at,
-        None,
-    );
-    let starts = notes.iter().zip(&plan.notes).map(|(note, planned)| {
-        let attacked = planned.entry.is_none();
-        let share = plan.layers[planned.layer].share;
-        let after = if attacked {
-            heard_after(note.hz, share)
-        } else {
-            Micros(0)
-        };
-        NoteStart {
-            at: Micros(note.start.0 + after.0),
-            attacked,
-        }
-    });
-    starts.collect()
-}
-
 /// Appends the run of `steps`, already checked, to `out` at `rate`, as
 /// `articulation` plays it, by an instrument whose own attack at a pitch
-/// is `attack_at` and which renders a note by `render_note`: at a pitch,
+/// is `attack_at`, which is heard `ahead` after its start at a pitch and a share
+/// of that attack, and which renders a note by `render_note`: at a pitch,
 /// that long, its attack that share of its own, with `start_only` the
 /// start of a longer note; a note sounds on for `closing` after its end.
-/// Returns how many samples it appended.
+/// Returns how many samples before the run's 0 it starts, for its notes to be
+/// heard on time.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render(
     steps: &[Step],
     closing: Micros,
@@ -450,14 +413,15 @@ pub(crate) fn render(
     rate: u32,
     out: &mut Vec<f32>,
     attack_at: impl Fn(f64) -> Micros,
+    ahead: impl Fn(f64, f64) -> Micros,
     mut render_note: impl FnMut(f64, Micros, f64, bool, &mut Vec<f32>),
 ) -> usize {
     let (notes, at) = line_of(steps, closing);
     let total = samples_for(at, rate) as usize;
     let start = out.len();
-    out.resize(start + total, 0.0);
     if notes.is_empty() {
-        return total;
+        out.resize(start + total, 0.0);
+        return 0;
     }
     let plan = plan(
         &notes,
@@ -467,8 +431,11 @@ pub(crate) fn render(
         articulation,
         rate,
         attack_at,
-        None,
+        &|hz, share, _| ahead(hz, share),
     );
+    let first = plan.notes.iter().map(|note| note.from).min().unwrap_or(0);
+    let lead_in = (-first).max(0);
+    out.resize(start + total + lead_in as usize, 0.0);
     let rendered: Vec<Vec<f32>> = plan
         .layers
         .iter()
@@ -518,11 +485,18 @@ pub(crate) fn render(
         let fade = note.fade.min(count);
         let accent = if note.glide.is_some() { 0.0 } else { 1.0 };
         place(
-            mix, samples, skip, note.from, count, fade, accent, note.glide,
+            mix,
+            samples,
+            skip,
+            note.from + lead_in,
+            count,
+            fade,
+            accent,
+            note.glide,
         );
     }
     hold_peak(mix);
-    total
+    lead_in as usize
 }
 
 /// How long the start alone of a tongued note is rendered.

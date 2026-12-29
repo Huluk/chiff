@@ -26,7 +26,7 @@ pub(crate) use blend::tail;
 pub(crate) use check::{check, check_steps, pitch_limit, sings};
 pub(crate) use id::{id_of, phone_id};
 pub(crate) use model::{RELEASE, attack_point, note_samples, render_note};
-pub(crate) use run::{GLIDE, GLIDE_REACHED, lines, render_run, run_attack_points};
+pub(crate) use run::{GLIDE, lines, render_run};
 
 use crate::time::Micros;
 

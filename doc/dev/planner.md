@@ -413,17 +413,31 @@ another instrument.
 
 ## When the notes are heard
 
-A `Placed` keeps the written notes it plays (`Written`: event, place in its chord, start),
-in the order of its clip's notes. `rules::attack_points` performs the track as for a plan,
-asks the renderer where the notes of each clip attack (once for each clip id) and adds the
-placement's start.
+Every note is placed where it is heard on its written start: `rules::Heard` asks the
+renderer for the attack point of each sound (once for each note but its length, where that
+does not matter) and the placement starts that much sooner, its `ahead`. Before the clips
+are placed all starts are moved on by `rules::LEAD`, 1 s, so that none is below 0; the
+plan's `lead_in` is how far the first placement lies before the written 0.
 
+- The rules that join notes (gaps, chords that count as one, slurs, sections, the unit of
+  value) go by written times. Only what is placed moves.
 - A placement read from a held level is a slur of the flute or the clarinet. Its crossfade
-  crosses at the written start, so that is its time.
-- A cello's passage and a voice's line are runs, whose notes the renderer tells one by one.
-- In a harmony several written notes of one pitch may be made one. Each goes to the note of
-  its pitch that starts last at or before it. One that starts later than that is held on.
-- A release plays no written note.
+  crosses at the written start, so it is not moved.
+- A note ends where the next begins to sound, not where that is written.
+- A cello's passage and a voice's line are runs, which move their own notes: the cello's bow
+  takes up to half the rest before, and then up to half the note before; a voice's glide
+  passes its middle at the written start.
+- A rolled chord moves by the attack point of the note `OnBeat` names. Offsets the caller
+  gave move by the attack point of the note at offset 0 alone.
+- A strum stops where the next one begins to sound, but keeps at least half its time.
+- Notes of no length are not moved, as they would become audible.
+- The limiter's cells and the mixers count from the first sample, lead-in included.
+
+The fixtures of Tontreffer's rules hold placements at the written starts. Their tests plan
+with `Session::__heard_at_once`, which takes every attack point as 0.
+
+A list of the times notes are heard was built first and dropped: with the notes in place it
+would only repeat the written starts.
 
 ## The timeline's sum
 

@@ -7,7 +7,6 @@ use crate::instrument::{ClarinetKind, ClarinetSound};
 use crate::pitch::Key;
 use crate::renderer::Scratch;
 use crate::sound::Step;
-use crate::synth::attack_point::NoteStart;
 use crate::synth::run::{self, Articulation};
 use crate::time::Micros;
 
@@ -57,21 +56,10 @@ pub(crate) fn articulation(sound: ClarinetSound) -> &'static Articulation {
     }
 }
 
-/// Where the notes of [`render`]'s run are heard.
-pub(crate) fn attack_points(steps: &[Step], sound: ClarinetSound, rate: u32) -> Vec<NoteStart> {
-    run::attack_points(
-        steps,
-        RELEASE,
-        articulation(sound),
-        rate,
-        |hz| attack_at(hz, sound),
-        |hz, share| attack_point(hz, share, sound, 0.0),
-    )
-}
-
 /// Appends the run of `steps`, already checked, to `out` at `rate`, by the
 /// kinds of clarinet `sound` says, its random parts drawn from `seed`;
-/// returns how many samples it appended.
+/// returns how many samples before
+/// its 0 it starts.
 pub(crate) fn render(
     steps: &[Step],
     sound: ClarinetSound,
@@ -87,6 +75,7 @@ pub(crate) fn render(
         rate,
         out,
         |hz| attack_at(hz, sound),
+        |hz, share| attack_point(hz, share, sound, 0.0),
         |hz, length, share, start_only, samples| {
             render_note(
                 hz, length, sound, 0.0, share, start_only, seed, rate, scratch, samples,
