@@ -261,6 +261,7 @@ pub fn cases() -> Vec<Case> {
         ("plenum", Registration::PLENUM),
         ("flutes", Registration::FLUTES),
         ("full", Registration::FULL),
+        ("krummhorn", Registration::KRUMMHORN),
         ("trumpet", Registration::TRUMPET),
         ("oboe", Registration::OBOE),
     ] {

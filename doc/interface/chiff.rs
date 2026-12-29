@@ -465,6 +465,7 @@ pub enum OrganStop {
     Oboe8,
     Bourdon16,
     Flute4,
+    Krummhorn8,
 }
 impl OrganStop {
     pub const ALL: &[OrganStop];
@@ -484,6 +485,7 @@ impl Registration {
     pub const OBOE: Registration;
     pub const FLUTES: Registration;
     pub const FULL: Registration;
+    pub const KRUMMHORN: Registration;
     pub const PRESETS: &[Registration];
     pub fn new(stops: &[OrganStop]) -> Registration;
     pub const fn with(self, stop: OrganStop) -> Registration;

@@ -1,0 +1,55 @@
+# How the pipes of a reed stop become one table.
+
+[data.step]
+value = 3
+by = "claude"
+date = "2026-12-29"
+why = "semitones from one row of the speech to the next, as in the Trumpet's and the Oboe's tables"
+
+[data.reach]
+value = 3
+by = "claude"
+date = "2026-12-29"
+why = "a row is the median of the pipes up to this many semitones off, as one pipe differs from the next by several dB; as for the flue stops"
+
+[data.rows]
+value = [38, 50, 62]
+by = "claude"
+date = "2026-12-29"
+why = "MIDI notes with a row of flicker and of noise, as in the Trumpet's and the Oboe's tables; higher up a pipe has too few partials for either"
+
+[data.principal]
+value = 1.4
+by = "claude"
+date = "2026-12-29"
+why = "how much louder the makers of the sample set play the Principal 8′ than recorded, against the Cromorne as recorded (AmplitudeLevel 140 and 100 in PiteaMHS.organ)"
+
+[data.rank_level_krummhorn]
+value = -3.4
+by = "claude"
+date = "2026-12-29"
+why = "dB against the Principal 8′'s first partial, in crates/chiff-organ/data/ranks.tsv: as recorded, as the Trumpet's and the Oboe's are (the report gives it); not yet judged by ear"
+
+[limits.level]
+value = -60.0
+by = "claude"
+date = "2026-12-29"
+why = "dB against the whole tone; softer partials are not heard, and the recordings' noise is near"
+
+[limits.evened]
+value = 0.5
+by = "claude"
+date = "2026-12-29"
+why = "every key has a character of its own, half way to its neighbours, as Lars Hansen chose for the flue stops"
+
+[limits.neighbours]
+value = 6.0
+by = "claude"
+date = "2026-12-29"
+why = "semitones from which a pipe no longer counts as a neighbour, as for the flue stops"
+
+[tolerance."*"]
+value = 0.0
+by = "claude"
+date = "2026-12-29"
+why = "chiff has the fit's values"

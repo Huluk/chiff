@@ -15,7 +15,7 @@ kept is in [tried and set aside](../tried.md).
 | [Flute](flute.md) | none |
 | [Clarinet](clarinet.md) | [clarinet](../../../tuning/clarinet/README.md) |
 | [Cello](cello.md) | [cello](../../../tuning/cello/README.md) |
-| [Organ](organ.md) | [the flue stops](../../../tuning/flues/README.md) but the Principal, [the swell box](../../../tuning/swell/README.md) |
+| [Organ](organ.md) | [the flue stops](../../../tuning/flues/README.md), [the Krummhorn](../../../tuning/reeds/README.md), [the swell box](../../../tuning/swell/README.md) |
 | [Voice](voice.md) | [voice](../../../tuning/voice/README.md) |
 | [Claves](claves.md) | none |
 | [Metronome](metronome.md) | none |

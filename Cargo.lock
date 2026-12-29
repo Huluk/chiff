@@ -681,6 +681,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-reeds"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-organ",
+ "chiff-tune",
+ "rustfft",
+ "serde",
+]
+
+[[package]]
 name = "tune-right-hand"
 version = "0.2.0"
 dependencies = [

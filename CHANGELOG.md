@@ -5,6 +5,10 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **The organ has a Krummhorn 8′**, a thin, nasal reed for melodies: `OrganStop::Krummhorn8`, in
+  JSON `"krummhorn_8"`, alone as `Registration::KRUMMHORN`
+  ([guide](doc/instruments/organ.md#stops)). Every other registration sounds as it did. In Rust
+  a list of all stops or presets gets longer by one.
 - **The organ's flue pipes sound alive**: each overtone wavers a little on its own, each pipe
   has some wind, and each key a character of its own, as recorded. Most is heard in the low
   notes. The Trumpet and the Oboe alone are as before. The organ's `revision` is 9.

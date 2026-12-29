@@ -36,6 +36,7 @@ pub(super) fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
         OrganStop::Flute4 => Voice::Flue(&stops.flute),
         OrganStop::Trumpet8 => Voice::Reed(&stops.trumpet),
         OrganStop::Oboe8 => Voice::Reed(&stops.oboe),
+        OrganStop::Krummhorn8 => Voice::Reed(&stops.krummhorn),
         OrganStop::Principal8 | OrganStop::MixtureIV => Voice::Flue(&stops.principal),
     }
 }

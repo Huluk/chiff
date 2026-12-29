@@ -19,7 +19,8 @@ pub struct OrganStops {
     pub(crate) flute: FlueVoice,
     pub(crate) trumpet: ReedVoice,
     pub(crate) oboe: ReedVoice,
-    pub(crate) levels: [&'static [f64]; 10],
+    pub(crate) krummhorn: ReedVoice,
+    pub(crate) levels: [&'static [f64]; 11],
     pub(crate) puff: &'static [(i32, f64)],
     pub(crate) swell: SwellBox,
     pub(crate) credits: &'static [Credit],
@@ -43,13 +44,14 @@ impl OrganStops {
         flute: FlueVoice,
         trumpet: ReedVoice,
         oboe: ReedVoice,
-        levels: [&'static [f64]; 10],
+        krummhorn: ReedVoice,
+        levels: [&'static [f64]; 11],
         puff: &'static [(i32, f64)],
         swell: SwellBox,
         credits: &'static [Credit],
     ) -> OrganStops {
         let mut i = 0;
-        while i < 10 {
+        while i < 11 {
             assert!(levels[i].len() == super::OrganStop::ALL[i].ranks().len());
             i += 1;
         }
@@ -63,6 +65,7 @@ impl OrganStops {
             flute,
             trumpet,
             oboe,
+            krummhorn,
             levels,
             puff,
             swell,
@@ -234,7 +237,8 @@ impl ReedVoice {
     }
 }
 
-/// What the flue stops' recipe (`tuning/flues`) sees of them.
+/// What the recipes of the flue stops (`tuning/flues`) and of the reeds
+/// (`tuning/reeds`) see of them.
 #[cfg(feature = "tuning")]
 pub mod tuning {
     use super::super::tone::{Voice, voice_of};
@@ -262,6 +266,36 @@ pub mod tuning {
             leads: owned(voice.leads),
             drift: owned(voice.drift),
             wind: voice.wind.to_vec(),
+        })
+    }
+
+    /// A reed's rows by MIDI note, as [`super::ReedVoice`] has them; `onset`
+    /// the start, rise, peak and swell by groups of partials, then the
+    /// settling time, the level between the harmonics and its fall.
+    pub struct ReedRows {
+        pub harmonics: Vec<(i32, Vec<f64>)>,
+        pub levels: Vec<f64>,
+        pub onset: Vec<(i32, [Vec<f64>; 4], [f64; 3])>,
+        pub flicker: Vec<(i32, Vec<f64>)>,
+        pub noise: Vec<(i32, Vec<f64>)>,
+    }
+
+    /// The voice `stop` has in `stops`, if it is a reed.
+    pub fn reed(stops: &OrganStops, stop: OrganStop) -> Option<ReedRows> {
+        let Voice::Reed(voice) = voice_of(stops, stop) else {
+            return None;
+        };
+        let owned = |rows: super::Rows| rows.iter().map(|&(n, row)| (n, row.to_vec())).collect();
+        let onset = |row: &super::ReedOnsetRow| {
+            let groups = [row.start, row.rise, row.peak, row.swell].map(<[f64]>::to_vec);
+            (row.note, groups, [row.settle, row.between, row.fall])
+        };
+        Some(ReedRows {
+            harmonics: owned(voice.harmonics),
+            levels: voice.levels.to_vec(),
+            onset: voice.onset.iter().map(onset).collect(),
+            flicker: owned(voice.flicker),
+            noise: owned(voice.noise),
         })
     }
 }

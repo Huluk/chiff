@@ -122,6 +122,11 @@ pub mod tuning {
         pub use crate::instrument::organ::data::tuning::{Rows, shipped};
     }
 
+    /// The voices of the organ's reeds.
+    pub mod reeds {
+        pub use crate::instrument::organ::data::tuning::{ReedRows, reed};
+    }
+
     /// What the organ's swell box takes, closed.
     pub mod swell {
         pub use crate::instrument::organ::swell::tuning::{close, shipped, takes};

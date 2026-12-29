@@ -22,6 +22,8 @@ pub enum OrganStop {
     Bourdon16,
     /// The Koppelflöte: round and bright, an octave above the key.
     Flute4,
+    /// Thin and nasal, a reed for a melody of its own.
+    Krummhorn8,
 }
 
 impl OrganStop {
@@ -38,6 +40,7 @@ impl OrganStop {
         OrganStop::Oboe8,
         OrganStop::Bourdon16,
         OrganStop::Flute4,
+        OrganStop::Krummhorn8,
     ];
 
     /// The footage on its knob, in feet: 16, 8, 4, 8/3, 2; the mixture's
@@ -46,9 +49,12 @@ impl OrganStop {
         self.ranks()[0].footage
     }
 
-    /// The Trumpet and the Oboe; the others are flue stops.
+    /// The Trumpet, the Oboe and the Krummhorn; the others are flue stops.
     pub fn is_reed(self) -> bool {
-        matches!(self, OrganStop::Trumpet8 | OrganStop::Oboe8)
+        matches!(
+            self,
+            OrganStop::Trumpet8 | OrganStop::Oboe8 | OrganStop::Krummhorn8
+        )
     }
 }
 
@@ -99,7 +105,9 @@ impl Registration {
     pub const FLUTES: Registration = of(&[OrganStop::Gedackt8, OrganStop::Flute4]);
     /// `PLENUM` over the Bourdon 16′: the full organ, for the end of a hymn.
     pub const FULL: Registration = Registration::PLENUM.with(OrganStop::Bourdon16);
-    /// The eight above, from `SOFT` to `FULL`.
+    /// The Krummhorn 8′ alone: thin, nasal.
+    pub const KRUMMHORN: Registration = of(&[OrganStop::Krummhorn8]);
+    /// The nine above, from `SOFT` to `KRUMMHORN`.
     pub const PRESETS: &[Registration] = &[
         Registration::SOFT,
         Registration::LIGHT,
@@ -109,6 +117,7 @@ impl Registration {
         Registration::OBOE,
         Registration::FLUTES,
         Registration::FULL,
+        Registration::KRUMMHORN,
     ];
 
     /// These stops; repeats count once.

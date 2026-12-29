@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::{env, fs};
 
-const STOPS: [&str; 10] = [
+const STOPS: [&str; 11] = [
     "gedackt_8",
     "principal_8",
     "octave_4",
@@ -15,6 +15,7 @@ const STOPS: [&str; 10] = [
     "oboe_8",
     "bourdon_16",
     "flute_4",
+    "krummhorn_8",
 ];
 
 fn main() {
@@ -49,6 +50,7 @@ fn main() {
     for name in ["trumpet", "oboe"] {
         writeln!(out, "{},", reed(&read(&format!("{name}.tsv")))).unwrap();
     }
+    writeln!(out, "reeds::KRUMMHORN,").unwrap();
     let ranks = read("ranks.tsv");
     let levels: Vec<String> = STOPS
         .iter()

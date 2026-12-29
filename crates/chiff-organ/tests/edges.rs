@@ -7,7 +7,7 @@ use chiff::{
 
 use chiff::__hz_of_note as hz;
 
-const PRESETS: [Registration; 8] = [
+const PRESETS: [Registration; 9] = [
     Registration::SOFT,
     Registration::LIGHT,
     Registration::BRIGHT,
@@ -16,6 +16,7 @@ const PRESETS: [Registration; 8] = [
     Registration::OBOE,
     Registration::FLUTES,
     Registration::FULL,
+    Registration::KRUMMHORN,
 ];
 
 /// Alone a stop repeats after a period of its own pipe: 300 samples for an 8′.
