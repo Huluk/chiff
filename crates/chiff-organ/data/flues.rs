@@ -2,7 +2,7 @@
 // Values: refit 2026-12-29.
 // Data: Piteå School of Music organ sample set, Lars Palo, Graham Goode and Panos Ghekas, CC BY-SA 2.5 SE (CC BY-SA 2.5 SE, https://familjenpalo.se/vpo/download/).
 // Data: Versilian Community Sample Library, organs, Simon Dalzell and Versilian Studios LLC, CC0 (CC0 1.0, https://github.com/sgossner/VCSL).
-// Inputs: tuning/flues/inputs.toml sha256 ded0ce573a8aa826e1e5678cb702d9ef6ad8adc7832fab778088a0ab78eae719; chiff 26f77fe, revision(Organ) 8.
+// Inputs: tuning/flues/inputs.toml sha256 ded0ce573a8aa826e1e5678cb702d9ef6ad8adc7832fab778088a0ab78eae719; chiff 8b0cc09, revision(Organ) 9.
 
 // Licence of these values: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0).
 //
