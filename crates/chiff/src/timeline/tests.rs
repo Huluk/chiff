@@ -8,6 +8,8 @@ use crate::{
     Piano, Pitch, Session, Spread, Strength, Style, Track, TrackChord, TrackHit, TrackNote,
 };
 
+mod room;
+
 const RATE: u32 = 48_000;
 
 /// A triangle wave of `period` samples at `base`, at another level over

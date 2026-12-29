@@ -178,6 +178,35 @@ pub unsafe extern "C" fn chiff_timeline_stereo(
     set.map_or_else(|code| code, |()| CHIFF_OK)
 }
 
+/// Puts `timeline` in the room of kind `kind`, `small`, `hall` or `church`,
+/// `amount` of it heard; in none where `kind` is null.
+///
+/// # Safety
+///
+/// - `timeline` is null or live, and no other call on it runs.
+/// - `kind` is null or points to a NUL-terminated string that stays
+///   unchanged during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_timeline_room(
+    timeline: *mut ChiffTimeline,
+    kind: *const c_char,
+    amount: f64,
+) -> c_int {
+    let set = guarded(|| {
+        // SAFETY: null or live and used by this call alone, by the contract.
+        let timeline = unsafe { timeline.as_mut() }.ok_or_else(|| null("timeline"))?;
+        let room = if kind.is_null() {
+            None
+        } else {
+            // SAFETY: by the contract.
+            Some(chiff_json::room(unsafe { text(kind, "kind") }?, amount)?)
+        };
+        timeline.0 = timeline.0.clone().room(room).map_err(|e| refused(&e))?;
+        Ok(())
+    });
+    set.map_or_else(|code| code, |()| CHIFF_OK)
+}
+
 /// Adds the track `json` describes, planned under `session` and not
 /// rendered yet, to `timeline`, played in `rubato` if not null, its 0 at
 /// `at` µs, louder by `gain_db`, at `pan`.

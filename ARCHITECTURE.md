@@ -33,6 +33,7 @@ in rustdoc, its types and functions listed in
 | `tuning/organ-solo` | the recipe of the runs among the ornaments and of an organ solo's (`tune-organ-solo`), with the tunes they are counted in; never published | MIT ([README](tuning/organ-solo/README.md)) |
 | `tuning/right-hand` | the recipe of the voices `chiff::arrange` adds in the right hand (`tune-right-hand`), with the notes of the preludes they are counted in; never published | MIT ([README](tuning/right-hand/README.md)) |
 | `tuning/upright` | the upright piano's recipe (`tune-upright`); never published | MIT ([README](tuning/upright/README.md)) |
+| `tuning/rooms` | the recipe of the timeline's rooms (`tune-rooms`); never published | MIT ([README](tuning/rooms/README.md)) |
 | `tuning/piano` | the piano's recipe (`tune-piano`), its release so far; never published | MIT ([README](tuning/piano/README.md)) |
 | `tuning/voice` | the voice's recipe (`tune-voice`); never published | MIT ([README](tuning/voice/README.md)) |
 
@@ -85,11 +86,14 @@ feature `tuning`: off by default, unstable and outside semver.
   tracks (`rubato.rs`), and what they share, the melody of a track
   (`melody.rs`).
 - `timeline/`. The interface: `Timeline` and `Loudness` (`mod.rs`), `Part`
-  (`part.rs`), `Mixer` (`mixer.rs`), `Stereo` (`stereo.rs`). What does the
+  (`part.rs`), `Mixer` (`mixer.rs`), `Stereo` (`stereo.rs`),
+  `Room` (`room/mod.rs`). What does the
   work: parts added and their sounds shared (`add.rs`, `placed.rs`,
   `source.rs`), the sounds rendered on demand (`slot.rs`) and what is
   readable so far (`progress.rs`), the sum (`mixing.rs`), the peak limit
-  (`limiter.rs`), the two sides of stereo (`sides.rs`), how loud it is
+  (`limiter.rs`), the two sides of stereo (`sides.rs`), the room
+  ([how](doc/dev/room.md)): its measured numbers (`room/recorded.rs`), what comes back
+  (`room/tail.rs`) and its mix (`room/reverb.rs`, `room/fft.rs`), how loud it is
   (`level.rs`).
 - `live/`: notes of unknown length ([how](doc/dev/live.md)). The interface: `Live`
   (`mod.rs`), `LivePlayer` (`player.rs`), `LiveEvent` and `LiveNote` (`event.rs`). What does

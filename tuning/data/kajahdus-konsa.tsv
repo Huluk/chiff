@@ -1,0 +1,11 @@
+#corpus	kajahdus-konsa
+#title	Kajahdus, impulse responses, the concert hall of the Helsinki Conservatory
+#authors	lehtoroni
+#source	https://github.com/lehtoroni/kajahdus
+#version	9dae39425730eaa8d98bc04af191fbbda0e56d80
+#licence	CC0-1.0
+#credit	Kajahdus, impulse responses, the concert hall of the Helsinki Conservatory, lehtoroni, CC0
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+konsa/KONSA_HALL_1.wav	aebe5784a689540dd440108a53e9e5815ed6273232c1e768d43fd4237cde1411	575156	https://raw.githubusercontent.com/lehtoroni/kajahdus/9dae39425730eaa8d98bc04af191fbbda0e56d80/konsa/KONSA_HALL_1.wav	hall	-	a balloon popped
+konsa/KONSA_HALL_2.wav	2d08da95c406a84efa5dc2a07125ab6e6cd475768c9f2f44cb2111ee20f6da57	502988	https://raw.githubusercontent.com/lehtoroni/kajahdus/9dae39425730eaa8d98bc04af191fbbda0e56d80/konsa/KONSA_HALL_2.wav	hall	-	a balloon popped

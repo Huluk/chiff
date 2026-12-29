@@ -3,7 +3,7 @@ use crate::ChiffData;
 use crate::session::{chiff_session_free, chiff_session_new};
 use crate::tests::last_error;
 use crate::*;
-use chiff::{Data, Session, Track};
+use chiff::{Data, Room, RoomKind, Session, Track};
 use serde_json::Value;
 use std::ffi::CString;
 
@@ -683,6 +683,58 @@ fn takes_null_and_leaves_the_last_error_while_mixing() {
         chiff_timeline_free(ptr::null_mut());
         chiff_mixer_free(mixer);
         chiff_mixer_free(ptr::null_mut());
+    }
+}
+
+#[test]
+fn rings_in_a_room_as_the_rust_api() {
+    let mut want = Timeline::new(RATE).unwrap();
+    want.add(Part::audio([0.9; 40], RATE).unwrap()).unwrap();
+    let timeline = new_timeline(false);
+    let sound = audio(&[0.9; 40], RATE);
+
+    // SAFETY: C strings, live handles, nulls and locals; each handle
+    // freed once.
+    unsafe {
+        assert_eq!(
+            chiff_timeline_add_audio(timeline, sound, 0, 0.0, 0.0),
+            CHIFF_OK
+        );
+        let room = |kind: &str, amount| {
+            let kind = c(kind);
+            chiff_timeline_room(timeline, kind.as_ptr(), amount)
+        };
+        for (kind, amount) in [("cave", 0.0), ("hall", 1.5), ("hall", f64::NAN)] {
+            assert_eq!(room(kind, amount), crate::CHIFF_ERROR_INVALID_ROOM);
+        }
+        assert_eq!(
+            chiff_timeline_room(ptr::null_mut(), ptr::null(), 0.0),
+            CHIFF_ERROR_NULL_ARGUMENT
+        );
+        for (kind, room_kind) in [
+            ("small", RoomKind::Small),
+            ("hall", RoomKind::Hall),
+            ("church", RoomKind::Church),
+        ] {
+            assert_eq!(room(kind, 0.7), CHIFF_OK, "{}", last_error());
+            let want = want.clone().room(Room::new(room_kind).amount(0.7));
+            let want = want.unwrap();
+            assert_eq!(chiff_timeline_samples(timeline), want.samples());
+            let mut mixer = ptr::null_mut();
+            assert_eq!(chiff_mixer_new(timeline, &mut mixer), CHIFF_OK);
+            let (mut got, mut sum) = (vec![0.0; 20_000], vec![0.0; 20_000]);
+            assert_eq!(
+                chiff_mixer_fill(mixer, got.as_mut_ptr(), got.len()),
+                got.len()
+            );
+            want.mixer().fill(&mut sum);
+            assert_eq!(got, sum);
+            chiff_mixer_free(mixer);
+        }
+        assert_eq!(chiff_timeline_room(timeline, ptr::null(), 0.0), CHIFF_OK);
+        assert_eq!(chiff_timeline_samples(timeline), 40);
+        chiff_timeline_free(timeline);
+        chiff_audio_free(sound);
     }
 }
 

@@ -1,15 +1,16 @@
 //! Renders a short piece on a timeline and writes it to a 48 kHz,
-//! 32-bit float WAV, for listening: mono, or in stereo where asked for.
+//! 32-bit float WAV, for listening: mono and dry, or in stereo and in a room
+//! where asked for.
 //!
-//! cargo run --release -p chiff --example piece -- OUT.wav [BPM [stereo]]
+//! cargo run --release -p chiff --example piece -- OUT.wav [BPM [stereo] [small|hall|church]]
 //!
 //! Four bars at 96 beats a minute unless given: a flute's melody over a
 //! guitar's strums, the claves on two and four, and a shaker made here, to
 //! show a sound from elsewhere.
 
 use chiff::{
-    Claves, Event, Flute, Guitar, Instrument, Micros, Part, Pitch, Session, Stereo, Strength,
-    Style, Timeline, Track, TrackChord, TrackHit, TrackNote,
+    Claves, Event, Flute, Guitar, Instrument, Micros, Part, Pitch, Room, RoomKind, Session, Stereo,
+    Strength, Style, Timeline, Track, TrackChord, TrackHit, TrackNote,
 };
 
 const RATE: u32 = 48_000;
@@ -39,9 +40,20 @@ const CHORDS: [[u8; 5]; 4] = [
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
-    let out = args.next().ok_or("usage: piece OUT.wav [BPM [stereo]]")?;
+    let out = args
+        .next()
+        .ok_or("usage: piece OUT.wav [BPM [stereo] [small|hall|church]]")?;
     let bpm: f64 = args.next().map_or(Ok(96.0), |bpm| bpm.parse())?;
-    let stereo = args.next().is_some_and(|how| how == "stereo");
+    let (mut stereo, mut room) = (false, None);
+    for how in args {
+        match how.as_str() {
+            "stereo" => stereo = true,
+            "small" => room = Some(Room::new(RoomKind::Small)),
+            "hall" => room = Some(Room::new(RoomKind::Hall)),
+            "church" => room = Some(Room::new(RoomKind::Church)),
+            _ => return Err(format!("{how} is neither stereo nor a room").into()),
+        }
+    }
     // Tempo is the caller's: beats become times here.
     let beat = |beats: f64| Micros::from_secs_f64(beats * 60.0 / bpm);
 
@@ -72,7 +84,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
 
     let session = Session::new(RATE)?;
-    let mut timeline = Timeline::new(RATE)?;
+    let mut timeline = Timeline::new(RATE)?.room(room)?;
     if stereo {
         timeline = timeline.stereo(Stereo::default())?;
     }

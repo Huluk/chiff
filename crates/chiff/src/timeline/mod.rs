@@ -4,6 +4,7 @@
 
 mod mixer;
 mod part;
+pub(crate) mod room;
 mod stereo;
 
 // What does the work, private to this module.
@@ -21,6 +22,7 @@ mod tests;
 
 pub use mixer::Mixer;
 pub use part::Part;
+pub use room::{Room, RoomKind};
 pub use stereo::Stereo;
 
 use std::collections::HashMap;
@@ -33,6 +35,7 @@ use crate::synth::let_go::Levels;
 use crate::time::{Micros, sample_at};
 use placed::Placed;
 use progress::readable;
+use room::Ringing;
 use slot::Shared;
 
 const _: () = {
@@ -111,6 +114,7 @@ pub struct Timeline {
     sample_rate: u32,
     limited: bool,
     stereo: Option<Stereo>,
+    room: Option<Ringing>,
     parts: Vec<Placed>,
     /// The sounds to render, those of its parts and of a timeline it was
     /// made from ([`Timeline::sharing`]).
@@ -136,15 +140,16 @@ impl Timeline {
             sample_rate,
             limited: true,
             stereo: None,
+            room: None,
             parts: Vec::new(),
             sounds: HashMap::new(),
             levels: Arc::default(),
         })
     }
 
-    /// Without parts, at the rate of `other`, limited or not and in stereo or
-    /// not as it is; tracks added to it take the sounds they have in common with those of
-    /// `other` from there, rendered or not. For what is built anew with
+    /// Without parts, at the rate of `other`, limited or not, in stereo or
+    /// not and in its room if any; tracks added to it take the sounds they
+    /// have in common with those of `other` from there, rendered or not. For what is built anew with
     /// little changed: a track muted or at another gain, another range of
     /// bars.
     pub fn sharing(other: &Timeline) -> Timeline {
@@ -188,6 +193,25 @@ impl Timeline {
         Ok(self)
     }
 
+    /// In `room`, none for no room, as it is at first. What comes back from
+    /// the room is added before the peak limit, in stereo with another sound
+    /// on each side, and in mono once. The parts are turned down a little for
+    /// it, so that a held note stays about as loud, while short ones get
+    /// quieter; [`Timeline::measure`] counts the room in,
+    /// [`Timeline::estimate`] does not. The timeline is longer by as much as
+    /// the room rings on ([`Timeline::samples`]), but not
+    /// [`Timeline::held`]. Refused: [`Error::InvalidRoom`].
+    ///
+    /// It takes some 10 ms, less where the timeline is in a room of this kind
+    /// already; and a [`Mixer`] goes on working in blocks of 16 to 32 ms, a
+    /// sound rendered counting once the block it starts in can be mixed.
+    /// After a [`Mixer::seek`] the next [`Mixer::fill`] also mixes what the
+    /// room still rings with, some 1.5 to 3.5 s.
+    pub fn room(mut self, room: impl Into<Option<Room>>) -> Result<Timeline, Error> {
+        self.ring(room.into())?;
+        Ok(self)
+    }
+
     /// Adds `part`; parts are summed in the order they were added. Refused,
     /// `at` the parts added before it: a part at another sample rate
     /// ([`Error::InvalidSampleRate`], the part's), one starting before 0
@@ -214,7 +238,7 @@ impl Timeline {
     /// now without stopping short, at most [`Timeline::samples`]; `from`
     /// where it cannot start yet.
     pub fn ready(&self, from: u64) -> u64 {
-        readable(&self.parts, self.cell(), from)
+        readable(&self.parts, &self.depth(), from)
             .min(self.samples())
             .max(from)
     }
@@ -252,9 +276,18 @@ impl Timeline {
         sample_at(time, self.sample_rate)
     }
 
-    /// Samples from 0 to the end of the part that ends last.
+    /// Samples from 0 to the end of the part that ends last, and in a room
+    /// ([`Timeline::room`]) to where it has rung out.
     pub fn samples(&self) -> u64 {
-        self.parts.iter().map(Placed::end).max().unwrap_or(0)
+        match self.parts.iter().map(Placed::end).max().unwrap_or(0) {
+            0 => 0,
+            end => {
+                end + self
+                    .room
+                    .as_ref()
+                    .map_or(0, |room| room.tail.samples as u64)
+            }
+        }
     }
 
     /// Samples from 0 to where the last note is let go, or to where finished

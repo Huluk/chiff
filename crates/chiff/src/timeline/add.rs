@@ -26,6 +26,7 @@ impl Timeline {
             sample_rate: other.sample_rate,
             limited: other.limited,
             stereo: other.stereo,
+            room: other.room.clone(),
             parts: Vec::new(),
             sounds,
             levels: other.levels.clone(),

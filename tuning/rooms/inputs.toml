@@ -1,0 +1,38 @@
+# How loud the rooms are, chosen by ear, and how far chiff's may ring from the
+# recordings.
+
+[fixed."level_db.small"]
+value = 6.8
+by = "owner"
+date = "2026-12-29"
+why = "how much comes back against the sound itself where a room rings for 2 s: the recording does not tell; some 3 m from the player in a bare room; proposed by claude, heard in three pieces and found good at an amount of 1"
+
+[fixed."level_db.hall"]
+value = 2.5
+by = "owner"
+date = "2026-12-29"
+why = "as level_db.small; a seat in the front rows, so that notes stay clear; proposed by claude, heard in three pieces and found good at an amount of 1"
+
+[fixed."level_db.church"]
+value = 6.0
+by = "owner"
+date = "2026-12-29"
+why = "as level_db.small; a seat in the middle of the nave, where most of the sound comes back; proposed by claude, heard in three pieces and found good at an amount of 1"
+
+[tolerance.decay]
+value = 0.0
+by = "claude"
+date = "2026-12-29"
+why = "chiff has the fit's values"
+
+[tolerance.late_db]
+value = 0.0
+by = "claude"
+date = "2026-12-29"
+why = "chiff has the fit's values"
+
+[tolerance.rings]
+value = "12 %"
+by = "claude"
+date = "2026-12-29"
+why = "what chiff gives back is noise, and a decay is read off one click of it; and at 8 kHz, where it lasts too long, the longer decay of 4 kHz reaches in"

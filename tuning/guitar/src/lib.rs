@@ -170,7 +170,7 @@ fn constants() -> Vec<(String, f64)> {
 
 impl Recipe for GuitarRecipe {
     const NAME: &'static str = "guitar";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Guitar;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Guitar);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/guitar/fitted.tsv";
     type Measured = Measured;

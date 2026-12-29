@@ -20,7 +20,7 @@ extern "C" {
  * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
  * (the voice is still being tuned), 21, the key's, 22 to 32, level 2's
  * (sessions, tracks and timelines), 33, the emphasis's, 34, the tune's,
- * 35, MIDI's, 36, a hand's, and 37 and 38, a pan's and stereo's; their
+ * 35, MIDI's, 36, a hand's, and 37 to 39, a pan's, stereo's and a room's; their
  * numbers are reserved, but what they refuse may change
  * in any release.
  */
@@ -96,6 +96,8 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_PAN 37
 /* A stereo's level not in 0 to 48 dB, or its delay not in 0 to 10 ms. */
 #define CHIFF_ERROR_INVALID_STEREO 38
+/* A room of no known kind, or its amount not in 0 to 1. */
+#define CHIFF_ERROR_INVALID_ROOM 39
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
@@ -272,8 +274,20 @@ int chiff_timeline_stereo(ChiffTimeline *timeline, double level_db,
                           int64_t delay);
 
 /*
+ * Puts the timeline in a room: "small", a small room without furniture,
+ * "hall", a concert hall, or "church", a wooden church; NULL for none, as it
+ * is at first. amount (0 to 1) is how much of the room is heard, 1 as from a
+ * seat in it, 0 nothing. The piece rings on after its last
+ * sound: chiff_timeline_samples counts that in, chiff_timeline_held does not.
+ * Heard by mixers made from then on. It takes some 10 ms. On failure the
+ * timeline is as it was.
+ */
+int chiff_timeline_room(ChiffTimeline *timeline, const char *kind,
+                        double amount);
+
+/*
  * Makes an empty timeline into out, at the rate of other and unlimited or
- * not, in stereo or not, as it is: tracks added to it take the sounds they have in common
+ * not, in stereo or not and in its room if any, as it is: tracks added to it take the sounds they have in common
  * with those of other from there, rendered or not. For a piece built anew
  * with little changed: a track muted or at another gain, other bars. Pass
  * it to chiff_timeline_free once done. On failure out, where not NULL,
@@ -381,7 +395,8 @@ int chiff_mixer_new(const ChiffTimeline *timeline, ChiffMixer **out);
 size_t chiff_mixer_fill(ChiffMixer *mixer, float *buf, size_t len);
 
 /* Goes to sample sample; the next fill of a limited piece also mixes the
- * 0.2 s before it. Nothing for NULL. */
+ * 0.2 s before it, and in a room what still rings there, some 1.5 to 3.5 s.
+ * Nothing for NULL. */
 void chiff_mixer_seek(ChiffMixer *mixer, uint64_t sample);
 
 /* The sample the next fill starts with; 0 for NULL. */

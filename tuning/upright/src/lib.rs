@@ -38,7 +38,7 @@ pub fn upright() -> Piano {
 
 impl Recipe for UprightRecipe {
     const NAME: &'static str = "upright";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Piano;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Piano);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/upright/upright.tsv";
     type Measured = Measured;

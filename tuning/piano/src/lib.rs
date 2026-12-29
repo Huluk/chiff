@@ -146,7 +146,7 @@ pub fn lines(value: &Measured) -> Vec<Vec<String>> {
 
 impl Recipe for PianoRecipe {
     const NAME: &'static str = "piano";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Piano;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Piano);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/piano/piano.tsv";
     type Measured = Measured;

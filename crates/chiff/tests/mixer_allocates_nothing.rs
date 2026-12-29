@@ -4,8 +4,8 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
 use chiff::{
-    Event, Flute, Instrument, Micros, Part, Pitch, Session, Stereo, Style, Timeline, Track,
-    TrackNote,
+    Event, Flute, Instrument, Micros, Part, Pitch, Room, RoomKind, Session, Stereo, Style,
+    Timeline, Track, TrackNote,
 };
 
 struct Counting;
@@ -71,7 +71,10 @@ fn allocates_nothing() {
     assert_eq!(CALLS.get(), before);
     assert!(0 < mixer.position() && mixer.position() < 24_000);
     let stereo = timeline.clone().stereo(Stereo::default()).unwrap();
+    let church = Room::new(RoomKind::Church);
     for timeline in [
+        stereo.clone().room(church).unwrap(),
+        timeline.clone().unlimited().room(church).unwrap(),
         stereo.clone(),
         stereo.unlimited(),
         timeline.clone(),

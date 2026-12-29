@@ -73,7 +73,7 @@ Using chiff, best in this order:
 - [Concepts][concepts]: sounds, pitch, length, loudness, seeds.
 - [Articulation][articulation]: runs, slurs, tonguing, chords, accents, emphasis.
 - [Tracks][tracks]: notes over time, and how they are played.
-- [The timeline][timeline]: a whole piece, rendered while it plays, and stereo.
+- [The timeline][timeline]: a whole piece, rendered while it plays, stereo, and a room to sound in.
 - [Playing live][live]: keys struck and let go as they come, from a MIDI keyboard say.
 - [Arranging][arranging]: left and right hands, chords, ornaments, expression and
   rubato made up for a tune.

@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use crate::timeline::limiter::Limiter;
 use crate::timeline::placed::Placed;
+use crate::timeline::progress::Depth;
+use crate::timeline::room::Reverb;
 
 /// A play head on a [`crate::Timeline`], from [`crate::Timeline::mixer`]. It owns what it
 /// needs, so it can move to an audio thread, and gives the same samples,
@@ -25,7 +27,8 @@ pub struct Mixer {
     /// The sample up to which it can be read from `position` on, as last
     /// looked up: it may be further by now.
     pub(super) readable: u64,
-    pub(super) cell: Option<u64>,
+    pub(super) depth: Depth,
+    pub(super) reverb: Option<Reverb>,
     pub(super) limiter: Option<Limiter>,
     /// One plan's own sum, before its sides part.
     pub(super) own: Vec<f32>,
@@ -34,7 +37,7 @@ pub struct Mixer {
 impl Mixer {
     /// Goes to `sample` of the timeline. On a limited timeline the next
     /// [`Mixer::fill`] then mixes the 0.2 s before it too, which its gain
-    /// depends on.
+    /// depends on, and in a room what that still rings with.
     pub fn seek(&mut self, sample: u64) {
         if sample != self.position {
             self.position = sample;

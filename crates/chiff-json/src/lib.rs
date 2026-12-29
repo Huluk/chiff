@@ -2,7 +2,9 @@
 //! tracks read from JSON, notes and MIDI files written as JSON, and the codes of errors.
 //! The JSON is described in doc/dev/json.md.
 
-use chiff::{Data, Renderer, Samples, Session, Sound, Track, improvise::RubatoStyle};
+use chiff::{
+    Data, Renderer, Room, RoomKind, Samples, Session, Sound, Track, improvise::RubatoStyle,
+};
 
 pub mod failure;
 mod midi;
@@ -56,4 +58,20 @@ fn in_track(error: request::ReadError) -> Failure {
 /// Reads how a rubato is played.
 pub fn rubato_style(json: &str) -> Result<RubatoStyle, Failure> {
     request::track::parse_rubato_style(json).map_err(|e| Failure::bad_json(format!("style: {e}")))
+}
+
+/// The room of kind `name`, `small`, `hall` or `church`, `amount` of it heard.
+pub fn room(name: &str, amount: f64) -> Result<Room, Failure> {
+    let kind = match name {
+        "small" => RoomKind::Small,
+        "hall" => RoomKind::Hall,
+        "church" => RoomKind::Church,
+        _ => {
+            return Err(Failure::new(
+                failure::CHIFF_ERROR_INVALID_ROOM,
+                format!("room {name:?} is not small, hall or church"),
+            ));
+        }
+    };
+    Ok(Room::new(kind).amount(amount))
 }

@@ -74,7 +74,7 @@ impl Fields for Tuned {
 
 impl Recipe for VoiceRecipe {
     const NAME: &'static str = "voice";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Voice;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Voice);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/voice/fitted.tsv";
     type Measured = Take;

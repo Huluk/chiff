@@ -5,12 +5,15 @@ use core::fmt;
 use crate::timeline::limiter::{BLOCK, Limiter};
 use crate::timeline::placed::Placed;
 use crate::timeline::progress::{limiter_cell, readable};
+use crate::timeline::room::{Reverb, Wanted};
 use crate::timeline::source::Source;
 use crate::timeline::{Mixer, Timeline};
 
 impl Mixer {
     pub(super) fn new(timeline: &Timeline) -> Mixer {
         let cell = limiter_cell(timeline.sample_rate);
+        let room = timeline.room.as_ref();
+        let most = room.map_or(BLOCK * cell, |room| room.tail.block);
         Mixer {
             sample_rate: timeline.sample_rate,
             channels: timeline.channels(),
@@ -18,11 +21,12 @@ impl Mixer {
             samples: timeline.samples(),
             position: 0,
             readable: 0,
-            cell: timeline.cell(),
+            depth: timeline.depth(),
+            reverb: room.map(|room| Reverb::new(room, timeline.channels())),
             limiter: timeline
                 .limited
                 .then(|| Limiter::new(cell, timeline.channels())),
-            own: vec![0.0; BLOCK * cell + timeline.delay() as usize],
+            own: vec![0.0; most + timeline.delay() as usize],
         }
     }
 
@@ -33,7 +37,7 @@ impl Mixer {
                 .saturating_add((out.len() / self.channels) as u64),
         );
         if self.readable < end {
-            self.readable = readable(&self.parts, self.cell, self.position);
+            self.readable = readable(&self.parts, &self.depth, self.position);
         }
         let count = end.min(self.readable).saturating_sub(self.position) as usize;
         let (sound, silence) = out.split_at_mut(count * self.channels);
@@ -44,15 +48,23 @@ impl Mixer {
             parts,
             position,
             limiter,
+            reverb,
             own,
             ..
         } = self;
+        let mut sum = |from: u64, out: &mut [f32]| match reverb {
+            Some(reverb) => reverb.fill(from, out, |wanted, from, out| match wanted {
+                Wanted::Sent => sum(parts, own, 1, from, out),
+                Wanted::Direct => sum(parts, own, *channels, from, out),
+            }),
+            None => sum(parts, own, *channels, from, out),
+        };
         match limiter {
-            Some(limiter) => limiter.fill(sound, |from, out| sum(parts, own, *channels, from, out)),
+            Some(limiter) => limiter.fill(sound, sum),
             None => {
                 let mut from = *position;
                 for block in sound.chunks_mut(BLOCK * limiter_cell(*sample_rate) * *channels) {
-                    sum(parts, own, *channels, from, block);
+                    sum(from, block);
                     from += (block.len() / *channels) as u64;
                 }
             }
@@ -64,13 +76,15 @@ impl Mixer {
 
 /// The sum of `parts` from sample `from` on, in `out`, whose `channels` take
 /// turns; `own` is a work buffer, as long as one channel of `out` and the
-/// latest side's delay.
+/// latest side's delay. In one channel the parts are summed as in mono,
+/// wherever they are panned.
 fn sum(parts: &[Placed], own: &mut [f32], channels: usize, from: u64, out: &mut [f32]) {
     out.fill(0.0);
     let to = from + (out.len() / channels) as u64;
     for part in parts {
         // From where the latest side reads to where the earliest does.
-        let start = from.saturating_sub(part.delay()).max(part.at);
+        let late = if channels > 1 { part.delay() } else { 0 };
+        let start = from.saturating_sub(late).max(part.at);
         let end = to.min(part.at + part.source.samples());
         if start >= end {
             continue;
@@ -85,7 +99,7 @@ fn sum(parts: &[Placed], own: &mut [f32], channels: usize, from: u64, out: &mut 
             }
             Source::Audio { samples, .. } => &samples[read as usize..][..count],
         };
-        let Some(sides) = &part.sides else {
+        let Some(sides) = part.sides.as_ref().filter(|_| channels > 1) else {
             let out = out[(start - from) as usize..].iter_mut();
             add(out, sound, part.gain);
             continue;

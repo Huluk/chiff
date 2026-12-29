@@ -268,6 +268,9 @@ TimelineHandle newTimelineSharing(TimelineHandle other) {
 void setStereo(TimelineHandle timeline, double levelDb, int delay) =>
     timeline.call((timeline) => timeline.stereo(levelDb, delay));
 
+void setRoomIn(TimelineHandle timeline, String? kind, double amount) =>
+    timeline.call((timeline) => timeline.room(kind, amount));
+
 void addTrackTo(
   TimelineHandle timeline,
   SessionHandle session,
@@ -460,6 +463,7 @@ extension type _JsTimeline._(JSObject _) implements _JsObject {
   );
   external void addAudio(_JsObject audio, int at, double gainDb, double pan);
   external void stereo(double levelDb, int delay);
+  external void room(String? kind, double amount);
   external bool renderNext(int from);
   external int ready(int from);
   external double estimate();

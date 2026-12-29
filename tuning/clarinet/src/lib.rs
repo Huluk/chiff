@@ -308,7 +308,7 @@ pub struct ClarinetRecipe;
 
 impl Recipe for ClarinetRecipe {
     const NAME: &'static str = "clarinet";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Clarinet;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Clarinet);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/clarinet/kinds.tsv";
     type Measured = Vec<Played>;

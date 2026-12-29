@@ -125,6 +125,8 @@ One audio may be added many times. The functions are named after those of Rust, 
 - **Stereo**: `chiff_timeline_stereo(timeline, 8.0, 400)` is chiff's
   [usual one](timeline.md#stereo). `chiff_mixer_fill` then gives a left and a right sample
   in turns, and counts both.
+- **A room**: `chiff_timeline_room(timeline, "church", 0.5)` puts the piece in a
+  [room](timeline.md#a-room), `small`, `hall` or `church`; `NULL` takes it out again.
 - **Threads**: while you add something to a timeline, no other call on it may run. All its
   other calls may run at once. A mixer takes one call at a time.
 - **In an audio callback** call only `chiff_mixer_fill` and `chiff_mixer_seek`. They neither
@@ -273,5 +275,6 @@ A code keeps its meaning from the first release on, and new errors get new numbe
 | 36 | `CHIFF_ERROR_INVALID_HAND` | [`HandError`](errors.md#errors-of-a-hand) of `chiff::arrange` |
 | 37 | `CHIFF_ERROR_INVALID_PAN` | [`InvalidPan`](errors.md#errors-of-the-timeline) |
 | 38 | `CHIFF_ERROR_INVALID_STEREO` | [`InvalidStereo`](errors.md#errors-of-the-timeline) |
+| 39 | `CHIFF_ERROR_INVALID_ROOM` | [`InvalidRoom`](errors.md#errors-of-the-timeline), or a room of no known name |
 
 28, 29 and 31 are not used.

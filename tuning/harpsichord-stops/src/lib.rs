@@ -352,7 +352,7 @@ fn own_notes(key: u8) -> Result<Vec<(&'static str, Measured)>> {
 
 impl Recipe for StopsRecipe {
     const NAME: &'static str = "harpsichord-stops";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Harpsichord;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Harpsichord);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "tuning/harpsichord-stops/stops.tsv";
     type Measured = Measured;

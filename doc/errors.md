@@ -114,6 +114,7 @@ Those of a sound, `at` naming the event, and:
 | `InvalidGain { gain_db, at }` | `Timeline::add` | its gain is not finite or above 48 dB |
 | `InvalidPan { pan, at }` | `Timeline::add` | its pan is outside −1 to 1 |
 | `InvalidStereo { level_db, delay }` | `Timeline::stereo` | a level outside 0 to 48 dB or a delay outside 0 to 10 ms |
+| `InvalidRoom { amount }` | `Timeline::room` | an amount outside 0 to 1 |
 
 From `Timeline::add`, `at` is how many parts were added before.
 

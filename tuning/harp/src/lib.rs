@@ -457,7 +457,7 @@ fn held_back(changes: &Changes) -> Vec<[f64; 2]> {
 
 impl Recipe for HarpRecipe {
     const NAME: &'static str = "harp";
-    const INSTRUMENT: InstrumentKind = InstrumentKind::Harp;
+    const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::Harp);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "crates/chiff/src/instrument/harp/strings.rs";
     type Measured = Heard;

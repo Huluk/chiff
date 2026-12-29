@@ -217,6 +217,12 @@ TimelineHandle _made(int Function(Pointer<TimelineHandle> out) make) =>
 void setStereo(TimelineHandle timeline, double levelDb, int delay) =>
     _check(chiff_timeline_stereo(timeline, levelDb, delay));
 
+void setRoomIn(TimelineHandle timeline, String? kind, double amount) =>
+    using((arena) {
+      final name = kind?.toNativeUtf8(allocator: arena) ?? nullptr;
+      _check(chiff_timeline_room(timeline, name, amount));
+    });
+
 void addTrackTo(
   TimelineHandle timeline,
   SessionHandle session,
