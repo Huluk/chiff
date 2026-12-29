@@ -5,7 +5,7 @@ use crate::pitch::{A4_KEY, Key, KeyTuning};
 use crate::time::Micros;
 
 pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
-pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration};
+pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration, Swell};
 pub use voice::{Phone, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet};
 
 pub(crate) mod cello;

@@ -7,7 +7,9 @@ by Lars Palo, Graham Goode and Panos Ghekas, CC BY-SA 2.5 SE,
 https://familjenpalo.se/vpo/download/; the Gedackt 8′ is pooled from
 the Versilian Community Sample Library (CC0) and the Gedackt of the
 Silbermann Brüstungspositiv and the Cuntz Positiv of the
-Musikinstrumentenmuseum der Universität Leipzig (CC BY-SA 4.0). See
+Musikinstrumentenmuseum der Universität Leipzig (CC BY-SA 4.0). The
+swell box is fitted to recordings of three organs by Lars Palo, CC BY-SA
+2.5 SE, https://familjenpalo.se/vpo/swellbox-modeling/. See
 [CREDITS.md](CREDITS.md).
 
 ```sh

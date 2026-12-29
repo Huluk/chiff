@@ -3,7 +3,8 @@ use chiff::{
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Hit, Join, Metronome, Micros, Note, Onset, Organ,
     OrganStop, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration, Run,
-    Singer, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
+    Singer, Spread, Step, Strength, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
+    VowelSet,
 };
 
 use super::*;
@@ -381,6 +382,16 @@ fn reads_an_organ_by_its_stops_and_touch() {
         organ(r#""touch": "articulated""#),
         Instrument::Organ(Organ::default().touch(OrganTouch::Articulated))
     );
+    for (percent, swell) in [
+        ("100", Swell::OPEN),
+        ("40", Swell::percent(40)),
+        ("0", Swell::CLOSED),
+    ] {
+        assert_eq!(
+            organ(&format!(r#""swell": {percent}"#)),
+            Instrument::Organ(Organ::default().swell(swell))
+        );
+    }
 }
 
 #[test]
@@ -566,6 +577,8 @@ fn rejects_unknown_and_missing_fields() {
         r#"{"note": {"instrument": {"organ": {"registration": ["principal8"]}},
                 "hz": 440, "length": 1}}"#,
         r#"{"note": {"instrument": {"organ": {"touch": null}}, "hz": 440, "length": 1}}"#,
+        r#"{"note": {"instrument": {"organ": {"swell": -1}}, "hz": 440, "length": 1}}"#,
+        r#"{"note": {"instrument": {"organ": {"swell": 0.5}}, "hz": 440, "length": 1}}"#,
         r#"{"note": {"instrument": {"organ": {"stops": []}}, "hz": 440, "length": 1}}"#,
         "",
         "{",

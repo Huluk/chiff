@@ -1,0 +1,12 @@
+#corpus	palo-swell
+#title	Swellbox modeling, recordings of three organs
+#authors	Lars Palo
+#year	2020
+#source	https://familjenpalo.se/vpo/swellbox-modeling/
+#licence	CC BY-SA 2.5 SE
+#credit	Swellbox modeling, recordings of three organs, Lars Palo, CC BY-SA 2.5 SE
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+BureaChurch1.wav	959f108e72f8c0171647b978737acb4c2c3c0cd9546dcce21caec1bd39a1e04d	1425920	https://familjenpalo.se/sites/default/files/swellbox/BureaChurch1.wav	church	-	full swell, a cluster held while the box closes; Bureå church
+BureaFuneral.wav	ba7be199f74c71c2a59f66f71d00d3df0abbdcc5b3a8e1b4d9355027e27a59f7	1626448	https://familjenpalo.se/sites/default/files/swellbox/BureaFuneral.wav	chapel	-	the same; Bureå funeral chapel
+HemorgelKluster.wav	3f6494baada2e4c681cc0db4b4875a286c2415cf3fe589d7fb47050a2e5b93b9	1365036	https://familjenpalo.se/sites/default/files/swellbox/HemorgelKluster.wav	house	-	the same; Lars Palo's house organ

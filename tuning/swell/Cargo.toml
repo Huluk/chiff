@@ -1,0 +1,14 @@
+[package]
+name = "tune-swell"
+description = "The organ's swell box: what closing it takes, from recordings"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-organ = { path = "../../crates/chiff-organ" }
+chiff-tune = { path = "../../crates/chiff-tune" }

@@ -65,7 +65,8 @@ pub use instrument::{
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Metronome, Organ,
     OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
-    Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet, revision,
+    Registration, Singer, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
+    revision,
 };
 pub use live::{Live, LiveEvent, LiveNote, LivePlayer};
 pub use plan::{
@@ -77,6 +78,7 @@ pub use plan::{
 #[doc(hidden)]
 pub mod organ_data {
     pub use crate::instrument::organ::data::{FlueVoice, ReedOnsetRow, ReedVoice};
+    pub use crate::instrument::organ::swell::SwellBox;
 }
 pub use renderer::{Data, MAX_NOTE, MAX_RELEASE, Renderer, Samples};
 pub use sound::{
@@ -113,6 +115,11 @@ pub mod tuning {
         pub use crate::instrument::harp::tuning::{
             PluckedString, chosen, emphasis, heard, partial_of, stopped, strings, varies,
         };
+    }
+
+    /// What the organ's swell box takes, closed.
+    pub mod swell {
+        pub use crate::instrument::organ::swell::tuning::{close, shipped, takes};
     }
 
     /// The pianos' tables.

@@ -1,9 +1,10 @@
 //! The organ: the ranks of the drawn stops in one additive tone, each
 //! pipe speaking as its voice has it, measured data from a data package.
-//! Its public types are here, in `stops.rs` and in `data.rs`.
+//! Its public types are here, in `stops.rs`, in `swell.rs` and in `data.rs`.
 
 pub(crate) mod data;
 mod stops;
+pub(crate) mod swell;
 
 // What does the work, private to this module.
 mod pipes;
@@ -15,6 +16,7 @@ mod tone;
 
 pub use data::{Credit, OrganStops};
 pub use stops::{OrganStop, Registration};
+pub use swell::Swell;
 
 pub(crate) use ranks::{key_of, sounds};
 pub(crate) use tone::render_note;
@@ -51,6 +53,9 @@ pub struct Organ {
     /// How a run joins its notes; a note alone is held for its length
     /// whatever the touch. By default [`OrganTouch::Legato`].
     pub touch: OrganTouch,
+    /// How far the swell box stands open, every stop within it; by default
+    /// [`Swell::OPEN`], as if there were none.
+    pub swell: Swell,
 }
 
 impl Organ {
@@ -70,6 +75,10 @@ impl Organ {
 
     pub fn touch(self, touch: OrganTouch) -> Organ {
         Organ { touch, ..self }
+    }
+
+    pub fn swell(self, swell: Swell) -> Organ {
+        Organ { swell, ..self }
     }
 }
 

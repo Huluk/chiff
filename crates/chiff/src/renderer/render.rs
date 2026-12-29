@@ -298,7 +298,7 @@ impl Renderer {
                     self.check_note(note, MAX_RENDER)?;
                     Ok(organ::render_note(
                         stops,
-                        organ.registration,
+                        organ,
                         note.hz,
                         organ::key_of(note.hz, note.key),
                         note.length,
@@ -334,8 +334,7 @@ impl Renderer {
                     self.check_run(run)?;
                     Ok(organ::run::render(
                         stops,
-                        organ.registration,
-                        organ.touch,
+                        organ,
                         &run.steps,
                         run.seed as i64,
                         self.sample_rate,

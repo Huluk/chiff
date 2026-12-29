@@ -2,24 +2,24 @@
 //!
 //! Renders a run on the organ to a 48 kHz, 24-bit mono WAV, for listening.
 //!
-//! cargo run -p chiff-organ --example render_wav -- out.wav [preset] [midi:ms ...]
+//! cargo run -p chiff-organ --example render_wav -- out.wav [preset] [swell=PERCENT] [midi:ms ...]
 //!
-//! preset: soft, light (default), bright, plenum, trumpet, oboe.
+//! preset: soft, light (default), bright, plenum, trumpet, oboe. swell: how far the swell box is open.
 //! Notes are MIDI numbers with a length in ms, played legato; by default
 //! C4 E4 G4 (60:900 64:900 67:1400). The output is the samples as
 //! rendered, with 100 ms of silence on either side; the stops' data is
 //! CC BY-SA 4.0, so a shared render credits `chiff_organ::CREDITS`.
 
-use chiff::{Instrument, Micros, Organ, Registration, Renderer, Run, Sound, Step};
+use chiff::{Instrument, Micros, Organ, Registration, Renderer, Run, Sound, Step, Swell};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let out = args
         .next()
-        .ok_or("usage: render_wav OUT.wav [preset] [midi:ms ...]")?;
+        .ok_or("usage: render_wav OUT.wav [preset] [swell=PERCENT] [midi:ms ...]")?;
     let mut rest: Vec<String> = args.collect();
     let registration = match rest.first().map(String::as_str) {
-        Some(p) if !p.contains(':') => {
+        Some(p) if !p.contains([':', '=']) => {
             let r = match p {
                 "soft" => Registration::SOFT,
                 "light" => Registration::LIGHT,
@@ -34,6 +34,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => Registration::LIGHT,
     };
+    let mut swell = Swell::OPEN;
+    if let Some(open) = rest.first().and_then(|r| r.strip_prefix("swell=")) {
+        swell = Swell::percent(open.parse()?);
+        rest.remove(0);
+    }
     if rest.is_empty() {
         rest = ["60:900", "64:900", "67:1400"].map(String::from).to_vec();
     }
@@ -48,7 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
 
     let mut renderer = Renderer::new(48_000)?.with_data(chiff_organ::data());
-    let organ = Organ::default().registration(registration);
+    let organ = Organ::default().registration(registration).swell(swell);
     let sound = renderer.render(&Sound::Run(Run::new(Instrument::Organ(organ), steps)))?;
 
     let spec = hound::WavSpec {

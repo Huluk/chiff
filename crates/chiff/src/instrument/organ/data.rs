@@ -2,6 +2,8 @@
 
 use core::fmt;
 
+use super::swell::SwellBox;
+
 /// The measured voices and levels of the organ's stops: built only by a
 /// data package (`chiff-organ`), handed to a renderer through
 /// [`crate::Data::organ`].
@@ -14,6 +16,7 @@ pub struct OrganStops {
     pub(crate) oboe: ReedVoice,
     pub(crate) levels: [&'static [f64]; 8],
     pub(crate) puff: &'static [(i32, f64)],
+    pub(crate) swell: SwellBox,
     pub(crate) credits: &'static [Credit],
 }
 
@@ -22,8 +25,10 @@ impl OrganStops {
     /// the Octave 4′, the Quint, the Superoctave and the Mixture, the
     /// Gedackt's, the Trumpet's and the Oboe's for their own stops;
     /// `levels` the dB of each rank of each stop in [`super::OrganStop::ALL`]'s
-    /// order, `puff` the chiff's puff in dB by MIDI note.
+    /// order, `puff` the chiff's puff in dB by MIDI note, `swell` what the closed
+    /// swell box takes.
     #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
     pub const fn new(
         principal: FlueVoice,
         gedackt: FlueVoice,
@@ -31,6 +36,7 @@ impl OrganStops {
         oboe: ReedVoice,
         levels: [&'static [f64]; 8],
         puff: &'static [(i32, f64)],
+        swell: SwellBox,
         credits: &'static [Credit],
     ) -> OrganStops {
         let mut i = 0;
@@ -45,6 +51,7 @@ impl OrganStops {
             oboe,
             levels,
             puff,
+            swell,
             credits,
         }
     }
