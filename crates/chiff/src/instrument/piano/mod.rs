@@ -69,6 +69,11 @@ impl Key<'_> {
         )
     }
 
+    /// When the note is heard to start.
+    pub(crate) fn attack_point(&self) -> Micros {
+        Struck::attack_point(kinds::kind(self.piano.kind), self.hz, self.emphasis)
+    }
+
     fn fade(&self) -> Micros {
         fade(self.hz)
     }

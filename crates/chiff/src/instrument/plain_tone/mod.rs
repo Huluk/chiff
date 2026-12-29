@@ -3,6 +3,7 @@
 
 use crate::renderer::Scratch;
 use crate::synth::additive::{Tone, synthesize_tone};
+use crate::synth::attack_point;
 use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::Micros;
 
@@ -12,6 +13,14 @@ pub(crate) const PLAIN_HARMONICS: [f64; 6] =
 
 /// How long the plain tone fades out.
 pub(crate) const RELEASE: Micros = Micros(20_000);
+
+/// How long it fades in.
+const ATTACK: Micros = Micros(20_000);
+
+/// When a plain tone is heard to start.
+pub(crate) fn attack_point() -> Micros {
+    attack_point::of_rise(ATTACK)
+}
 
 /// The lowest pitch the plain tone cannot render at `rate`: half of it.
 pub(crate) fn pitch_limit(rate: u32) -> f64 {
@@ -30,6 +39,7 @@ pub(crate) fn render(
     let start = out.len();
     synthesize_tone(
         &Tone {
+            attack: ATTACK,
             release: RELEASE,
             reference: Some(LEVEL_REFERENCE),
             at_note_loudness: true,

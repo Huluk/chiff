@@ -13,10 +13,12 @@ use crate::renderer::Scratch;
 use crate::signal::{amplitude_db, from_db};
 use crate::synth::additive::{
     Breath, BreathOnset, FastFlutter, GatedBreath, PartialPulsing, Swing, Tone, bloom_band,
-    bloom_envelopes, synthesize_tone,
+    bloom_envelopes, bloom_gain, synthesize_tone,
 };
+use crate::synth::attack_point;
 use crate::synth::curve::{Curve, HarmonicCurve, SILENT, curve_at, harmonic_curve_at};
 use crate::synth::loudness::LEVEL_REFERENCE;
+use crate::synth::rise;
 use crate::time::Micros;
 
 pub(crate) mod run;
@@ -555,6 +557,20 @@ pub(crate) fn alone(sound: FluteSound) -> Option<FluteKind> {
         FluteSound::Blend => None,
         FluteSound::Only(kind) => Some(kind),
     }
+}
+
+/// When a note at `hz`, its attack `share` of its own, is heard to start.
+pub(crate) fn attack_point(hz: f64, share: f64, alone: Option<FluteKind>) -> Micros {
+    let attack = attack_at(hz, alone).times(share);
+    let partials = harmonics_at(hz, alone);
+    let delays: Vec<f64> = (1..=partials.len())
+        .map(|n| bloom(n as f64 * hz, hz, alone) * share)
+        .collect();
+    let gain = |n: usize, seconds: f64| {
+        rise(math::min(1.0, seconds * 1e6 / attack.0.max(1) as f64))
+            * bloom_gain(delays[n], seconds)
+    };
+    attack_point::of_partials(&partials, gain, Micros(1_000_000))
 }
 
 /// Appends the flute's note at `hz`, `length` long and 70 ms longer by

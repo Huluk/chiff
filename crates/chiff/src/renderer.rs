@@ -11,6 +11,7 @@ use crate::sound::{Note, Sound};
 use crate::synth::let_go::{Level, Levels};
 use crate::time::Micros;
 
+mod attack_point;
 mod check;
 mod render;
 #[cfg(test)]

@@ -310,6 +310,9 @@ const THUDS: &Curve = &[(36, 22.0), (60, 16.0), (84, 18.0)];
 /// Partials of strings tuned in unison that beat against each other.
 const BEATING: usize = 20;
 
+/// When a note is heard to start: with the click of its quill, at once.
+pub(crate) const ATTACK_POINT: Micros = Micros(0);
+
 /// Share of the swing of a string's first [`BEATING`] partials across the
 /// soundboard, the rest along it. The bridge holds the string differently
 /// in each direction, so the partials across lie [`ACROSS_SHIFTS`] off

@@ -22,7 +22,7 @@ mod pitch;
 pub(crate) use breath::{BreathOnset, FormantBreath, GatedBreath};
 pub(crate) use flutter::FastFlutter;
 use flutter::{FAST_CONTROL_RATE, flickered, flutter_fast, on_harmonics, quadrature};
-pub(crate) use gains::{PartialPulsing, bloom_band, bloom_envelopes};
+pub(crate) use gains::{PartialPulsing, bloom_band, bloom_envelopes, bloom_gain};
 use gains::{held_points, partial_gains, pulsed_level, pulsed_power, restep};
 use partials::{add_partials, add_quadrature_partials, level_of, power_of};
 
