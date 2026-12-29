@@ -5,6 +5,9 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **The organ's flue pipes sound alive**: each overtone wavers a little on its own, each pipe
+  has some wind, and each key a character of its own, as recorded. Most is heard in the low
+  notes. The Trumpet and the Oboe alone are as before. The organ's `revision` is 8.
 - **The organ has a Bourdon 16′ and a Flute 4′**: `OrganStop::Bourdon16`, an octave below the
   key, and `OrganStop::Flute4`, a Koppelflöte; in JSON `"bourdon_16"` and `"flute_4"`. Two
   presets use them: `Registration::FULL`, the plenum over the Bourdon, and

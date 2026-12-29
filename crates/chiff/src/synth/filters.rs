@@ -128,6 +128,10 @@ pub(crate) fn filter_all_in_place(filters: &[Biquad], values: &mut [f64]) {
     for chunk in chunks {
         cascade(*chunk, values);
     }
+    let (chunks, rest) = rest.as_chunks::<2>();
+    for chunk in chunks {
+        cascade(*chunk, values);
+    }
     for &filter in rest {
         cascade([filter], values);
     }

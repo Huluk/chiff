@@ -125,21 +125,33 @@ type Rows = &'static [(i32, &'static [f64])];
 /// A flue pipe by its pitch: its harmonics in dB by MIDI note, its first
 /// partial fading in over `broad` ms, as the whole tone rises, partial n over
 /// `leads` times that by note (`leads[n - 2]`, those beyond as the
-/// last); with a chiff as it starts to speak.
+/// last); with a chiff as it starts to speak. Once it sounds, partial n
+/// drifts in level by `drift[n - 1]` dB (RMS, by note), and its wind lies
+/// `wind` dB under it from each harmonic to the next.
 #[doc(hidden)]
 #[derive(Debug, PartialEq)]
 pub struct FlueVoice {
     pub(crate) harmonics: Rows,
     pub(crate) broad: &'static [(i32, f64)],
     pub(crate) leads: Rows,
+    pub(crate) drift: Rows,
+    pub(crate) wind: &'static [(i32, f64)],
 }
 
 impl FlueVoice {
-    pub const fn new(harmonics: Rows, broad: &'static [(i32, f64)], leads: Rows) -> FlueVoice {
+    pub const fn new(
+        harmonics: Rows,
+        broad: &'static [(i32, f64)],
+        leads: Rows,
+        drift: Rows,
+        wind: &'static [(i32, f64)],
+    ) -> FlueVoice {
         FlueVoice {
             harmonics,
             broad,
             leads,
+            drift,
+            wind,
         }
     }
 }
@@ -234,6 +246,8 @@ pub mod tuning {
         pub harmonics: Vec<(i32, Vec<f64>)>,
         pub broad: Vec<(i32, f64)>,
         pub leads: Vec<(i32, Vec<f64>)>,
+        pub drift: Vec<(i32, Vec<f64>)>,
+        pub wind: Vec<(i32, f64)>,
     }
 
     /// The voice `stop` has in `stops`, if it is a flue stop.
@@ -246,6 +260,8 @@ pub mod tuning {
             harmonics: owned(voice.harmonics),
             broad: voice.broad.to_vec(),
             leads: owned(voice.leads),
+            drift: owned(voice.drift),
+            wind: voice.wind.to_vec(),
         })
     }
 }

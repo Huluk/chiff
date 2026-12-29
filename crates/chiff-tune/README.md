@@ -135,7 +135,6 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | voice: formants, bandwidths, pulse, tilt, spreads | nearly: 37 of 42 formants within 3 %, bandwidths within 21 % | its recipe fits them again; A and the women's U differ, as six of the twenty singers fitted then are held back now, see [its recipe](../../tuning/voice/README.md) |
 | voice: classical vowels, waver, high notes, high band | no | fitted in Tontreffer to rendered notes or by scripts not found |
 | organ's flue stops, swell box | yes (2026-12-29) | |
-| organ's Principal | nearly: its partials within 1.2 dB by the median | fitted in Tontreffer; the flue stops' recipe compares it with the recordings, see [its recipe](../../tuning/flues/README.md) |
 | flute, the organ's reeds, claves, metronome | not tried | no recipe |
 
 ## Spectrograms and comparison sheets

@@ -18,14 +18,16 @@ use pipe::Pipe;
 use std::fmt::Write;
 use std::path::Path;
 
+/// The level in dB at which chiff leaves a partial out.
+const SILENT: f64 = -60.0;
+
 /// The rate `listen` renders at.
 const RATE: u32 = 44_100;
 
 /// The corpora: Piteå's organ and the Versilian library's.
 const CORPORA: [&str; 2] = ["pitea", "vcsl-organ"];
 
-/// Where a corpus has the pipes of the Principal, whose table is not written
-/// but compared.
+/// The pipes of the Principal, which the other stops are compared with.
 const PRINCIPAL: &str = "pitea:HVPrincipal8";
 
 /// A voice fitted.
@@ -40,7 +42,13 @@ struct Stop {
     stop: OrganStop,
 }
 
-const STOPS: [Stop; 6] = [
+const STOPS: [Stop; 7] = [
+    Stop {
+        name: "principal",
+        title: "The Principal 8′, and the Mixture",
+        on: Some(PRINCIPAL),
+        stop: OrganStop::Principal8,
+    },
     Stop {
         name: "gedackt",
         title: "The Gedackt 8′, pooled from four stopped stops",
@@ -92,9 +100,13 @@ pub struct Voice {
     broad: Vec<(i32, f64)>,
     /// The fades of the others, as parts of that.
     leads: Vec<(i32, Vec<f64>)>,
+    /// How far each partial drifts in level, in dB RMS.
+    drift: Vec<(i32, Vec<f64>)>,
+    /// The wind from one harmonic to the next, in dB against the tone.
+    wind: Vec<(i32, f64)>,
 }
 
-/// The voices fitted, the Gedackt's first.
+/// The voices fitted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Voices {
     voices: Vec<Voice>,
@@ -110,15 +122,22 @@ impl Fields for Voices {
         let mut fields = Vec::new();
         for voice in &self.voices {
             let name = &voice.name;
-            for (kind, rows) in [("harmonics", &voice.harmonics), ("leads", &voice.leads)] {
+            let tables = [
+                ("harmonics", &voice.harmonics),
+                ("leads", &voice.leads),
+                ("drift", &voice.drift),
+            ];
+            for (kind, rows) in tables {
                 for (note, values) in rows {
                     for (i, &value) in values.iter().enumerate() {
                         fields.push((format!("{name}.{kind}.{note}.{i}"), value));
                     }
                 }
             }
-            for &(note, value) in &voice.broad {
-                fields.push((format!("{name}.broad.{note}"), value));
+            for (kind, rows) in [("broad", &voice.broad), ("wind", &voice.wind)] {
+                for &(note, value) in rows {
+                    fields.push((format!("{name}.{kind}.{note}"), value));
+                }
             }
         }
         fields
@@ -186,6 +205,14 @@ struct Choices {
     reach: f64,
     level: (f64, f64),
     lead: (f64, f64),
+    /// The most a partial may drift, in dB.
+    drift: f64,
+    /// How much louder in dB the wind is than measured.
+    wind: f64,
+    /// How far each pipe is moved to its neighbours, as a share, and how many
+    /// semitones off a pipe is none any more.
+    evened: f64,
+    neighbours: f64,
 }
 
 impl Choices {
@@ -199,6 +226,10 @@ impl Choices {
             reach: inputs.data("reach")?.number()?,
             level: bounds("level")?,
             lead: bounds("lead")?,
+            drift: inputs.limit("drift")?.number()?,
+            wind: inputs.limit("wind")?.number()?,
+            evened: inputs.limit("evened")?.number()?,
+            neighbours: inputs.limit("neighbours")?.number()?,
         })
     }
 }
@@ -237,9 +268,40 @@ fn falling(values: &[f64]) -> Vec<f64> {
     pools.iter().flat_map(spread).collect()
 }
 
+/// The level of partial `n` (from 0) of `pipe` in dB, within the limits.
+fn level_of(pipe: &Pipe, n: usize, (floor, top): (f64, f64)) -> f64 {
+    pipe.levels[n].unwrap_or(floor).clamp(floor, top)
+}
+
+/// How far partial `n` of the pipe at `note` stands out from its neighbours in
+/// `pipes`, the nearest counting most, in dB; 0 where there is no pipe.
+fn stands_out(pipes: &[(f64, &Pipe)], note: i32, n: usize, choices: &Choices) -> f64 {
+    let off = |p: &(f64, &Pipe)| (p.0 - f64::from(note)).abs();
+    let Some(own) = pipes.iter().find(|p| off(p) < 0.5) else {
+        return 0.0;
+    };
+    let (mut sum, mut count) = (0.0, 0.0);
+    for pipe in pipes.iter().filter(|p| off(p) >= 0.5) {
+        let weight = (1.0 - off(pipe) / choices.neighbours).max(0.0);
+        sum += weight * level_of(pipe.1, n, choices.level);
+        count += weight;
+    }
+    if count == 0.0 {
+        return 0.0;
+    }
+    level_of(own.1, n, choices.level) - sum / count
+}
+
 /// The voice `name` of the recorded stops `on`: at each row the median of the
-/// pipes within reach of each stop, then of the stops.
-fn voice(name: &str, on: &[Vec<(f64, &Pipe)>], choices: &Choices) -> Result<Voice> {
+/// pipes within reach of each stop, then of the stops. The harmonics have a row
+/// for each key, on which the pipe there of `character` stands out from its
+/// neighbours, less than recorded.
+fn voice(
+    name: &str,
+    on: &[Vec<(f64, &Pipe)>],
+    character: &[(f64, &Pipe)],
+    choices: &Choices,
+) -> Result<Voice> {
     let lowest = on.iter().map(|pipes| pipes[0].0.round() as i32);
     let highest = on
         .iter()
@@ -254,9 +316,12 @@ fn voice(name: &str, on: &[Vec<(f64, &Pipe)>], choices: &Choices) -> Result<Voic
         harmonics: Vec::new(),
         broad: Vec::new(),
         leads: Vec::new(),
+        drift: Vec::new(),
+        wind: Vec::new(),
     };
+    let nothing = |note: i32| Error::new(format!("{name}: no pipe speaks near {note}"));
     let mut rises = Vec::new();
-    for &note in &notes {
+    for note in low..=high {
         // Of each stop the pipes that count here.
         let near: Vec<Vec<&Pipe>> = on
             .iter()
@@ -271,22 +336,23 @@ fn voice(name: &str, on: &[Vec<(f64, &Pipe)>], choices: &Choices) -> Result<Voic
             let each: Vec<f64> = near.iter().filter_map(|pipes| of(pipes)).collect();
             median(&each)
         };
-        let nothing = || Error::new(format!("{name}: no pipe speaks near {note}"));
         let level = |n: usize| {
             let (floor, top) = choices.level;
             let of = |pipes: &[&Pipe]| {
-                let levels: Vec<f64> = pipes
-                    .iter()
-                    .map(|p| p.levels[n].unwrap_or(floor).clamp(floor, top))
-                    .collect();
-                median(&levels)
+                let levels = pipes.iter().map(|p| level_of(p, n, choices.level));
+                median(&levels.collect::<Vec<_>>())
             };
-            Ok(rounded(middle(&of).ok_or_else(nothing)?, 1))
+            let smooth = middle(&of).ok_or_else(|| nothing(note))?;
+            let own = (1.0 - choices.evened) * stands_out(character, note, n, choices);
+            Ok(rounded((smooth + own).clamp(floor, top), 1))
         };
         let levels = (0..pipe::PARTIALS).map(level).collect::<Result<_>>()?;
         voice.harmonics.push((note, levels));
+        if !notes.contains(&note) {
+            continue;
+        }
         let rise = |pipes: &[&Pipe]| median(&pipes.iter().map(|p| p.rise_ms).collect::<Vec<_>>());
-        rises.push(middle(&rise).ok_or_else(nothing)?);
+        rises.push(middle(&rise).ok_or_else(|| nothing(note))?);
         let mut leads: Vec<f64> = Vec::new();
         for n in 1..pipe::SPOKEN {
             let of = |pipes: &[&Pipe]| {
@@ -305,6 +371,25 @@ fn voice(name: &str, on: &[Vec<(f64, &Pipe)>], choices: &Choices) -> Result<Voic
             leads.push(rounded(lead.clamp(choices.lead.0, choices.lead.1), 2));
         }
         voice.leads.push((note, leads));
+        let mut drift: Vec<f64> = Vec::new();
+        for n in 0..pipe::PARTIALS {
+            let of = |pipes: &[&Pipe]| {
+                let drifts = pipes.iter().filter_map(|p| p.drift_db[n]);
+                median(&drifts.collect::<Vec<_>>())
+            };
+            // One never heard drifts as the one below it.
+            let far = middle(&of).or(drift.last().copied()).unwrap_or(0.0);
+            drift.push(rounded(far.min(choices.drift), 1));
+        }
+        voice.drift.push((note, drift));
+        let wind =
+            |pipes: &[&Pipe]| median(&pipes.iter().filter_map(|p| p.wind_db).collect::<Vec<_>>());
+        // Pipes so high that no gap is measured blow as those below them.
+        let last = voice.wind.last().map(|w| w.1);
+        let wind = middle(&wind)
+            .map(|db| rounded(db + choices.wind, 1))
+            .or(last);
+        voice.wind.push((note, wind.ok_or_else(|| nothing(note))?));
     }
     let rises = falling(&rises);
     voice.broad = notes
@@ -316,11 +401,18 @@ fn voice(name: &str, on: &[Vec<(f64, &Pipe)>], choices: &Choices) -> Result<Voic
 }
 
 fn shipped(name: &str, voice: tuning::Rows) -> Voice {
+    // The partials left out in chiff.
+    let whole = |(note, mut row): (i32, Vec<f64>)| {
+        row.resize(pipe::PARTIALS, SILENT);
+        (note, row)
+    };
     Voice {
         name: name.to_owned(),
-        harmonics: voice.harmonics,
+        harmonics: voice.harmonics.into_iter().map(whole).collect(),
         broad: voice.broad,
         leads: voice.leads,
+        drift: voice.drift,
+        wind: voice.wind,
     }
 }
 
@@ -378,13 +470,13 @@ impl Recipe for FluesRecipe {
 
     fn fit(&self, data: &Selection<'_, Pipe>, cx: &Context<'_>) -> Result<Fitted<Voices>> {
         let choices = Choices::of(cx.inputs)?;
-        let principal = tuning::shipped(&chiff_organ::STOPS, OrganStop::Principal8);
-        let principal = shipped("principal", principal.expect("a flue stop"));
         let recorded = |pipes: &[(f64, &Pipe)]| {
             let levels: Vec<f64> = pipes.iter().map(|p| p.1.level_db).collect();
             median(&levels).unwrap_or_default()
         };
-        let own = recorded(&pipes(data.items(), PRINCIPAL)?);
+        let first = pipes(data.items(), PRINCIPAL)?;
+        let own = recorded(&first);
+        let principal = voice("principal", std::slice::from_ref(&first), &first, &choices)?;
         let mut against = Vec::new();
         let mut compare = |on: &str, voice: &Voice, pipes: &[(f64, &Pipe)]| {
             let [alone, together] = off(voice, pipes, &choices);
@@ -395,7 +487,6 @@ impl Recipe for FluesRecipe {
                 [alone, together, before, recorded(pipes) - own],
             ));
         };
-        compare(PRINCIPAL, &principal, &pipes(data.items(), PRINCIPAL)?);
         let mut voices = Vec::new();
         for stop in &STOPS {
             let names = match stop.on {
@@ -406,7 +497,16 @@ impl Recipe for FluesRecipe {
                 .iter()
                 .map(|on| pipes(data.items(), on))
                 .collect::<Result<_>>()?;
-            let voice = voice(stop.name, &on, &choices)?;
+            let character = match stop.on {
+                Some(_) => on[0].clone(),
+                None => {
+                    let name = cx.inputs.data(&format!("character_{}", stop.name))?;
+                    let place = names.iter().position(|n| name.value.as_str() == Some(n));
+                    let none = || Error::new("a character of no stop it is pooled from");
+                    on[place.ok_or_else(none)?].clone()
+                }
+            };
+            let voice = voice(stop.name, &on, &character, &choices)?;
             for (name, pipes) in names.iter().zip(&on) {
                 compare(name, &voice, pipes);
             }
@@ -431,7 +531,8 @@ impl Recipe for FluesRecipe {
             "// Licence of these values: CC BY-SA 4.0 (LICENSE-CC-BY-SA-4.0).
 //
 // Of each voice, by the MIDI note its pipes sound: its partials in dB; the ms
-// its first partial fades in over; partials 2 to 9's fades as parts of that.
+// its first partial fades in over; partials 2 to 9's fades as parts of that; how
+// far each partial drifts, in dB; its wind in dB. Partials left out are silent.
 
 use chiff::organ_data::FlueVoice;
 ",
@@ -447,11 +548,17 @@ use chiff::organ_data::FlueVoice;
                 };
                 rows.iter().map(row).collect()
             };
-            let broad: Vec<String> = voice
-                .broad
-                .iter()
-                .map(|(n, ms)| format!("({n}, {ms:?})"))
-                .collect();
+            let pairs = |rows: &[(i32, f64)]| {
+                let pairs: Vec<String> =
+                    rows.iter().map(|(n, v)| format!("({n}, {v:?})")).collect();
+                pairs.join(", ")
+            };
+            // Without the silent partials at a row's end.
+            let heard = |(note, row): &(i32, Vec<f64>)| {
+                let last = row.iter().rposition(|&db| db > SILENT).unwrap_or(0);
+                (*note, row[..=last].to_vec())
+            };
+            let harmonics: Vec<_> = voice.harmonics.iter().map(heard).collect();
             let _ = write!(
                 text,
                 "
@@ -463,13 +570,18 @@ pub(crate) const {}: FlueVoice = FlueVoice::new(
     &[{}],
     &[
 {}    ],
+    &[
+{}    ],
+    &[{}],
 );
 ",
                 stop.title,
                 stop.name.to_uppercase(),
-                rows(&voice.harmonics),
-                broad.join(", "),
+                rows(&harmonics),
+                pairs(&voice.broad),
                 rows(&voice.leads),
+                rows(&voice.drift),
+                pairs(&voice.wind),
             );
         }
         text
