@@ -95,4 +95,6 @@ Level: how loud the stop was recorded against the Principal, in dB.
 - The levels of the ranks against each other were set by ear. The Bourdon's and the Flute's
   are chosen in `inputs.toml`, near the level they were recorded at.
 - The reeds and the chiff's puff.
+- The colour of the wind: chiff's is plain noise between two edges. Heard next to the real
+  pipes it should be louder, but would first have to sound more like theirs.
 - The recordings have the sound of their rooms, which also makes a pipe seem to start slower.

@@ -68,9 +68,9 @@ why = "dB RMS; what drifts further are partials some 50 dB down, whose level the
 
 [limits.wind]
 value = -3.0
-by = "claude"
+by = "lars"
 date = "2026-12-29"
-why = "dB; part of the noise recorded is the blower and the room, and a dry pipe is heard closer; not yet judged by ear"
+why = "dB; part of the noise recorded is the blower and the room. Next to the real pipes the owner would have more wind, but only once it sounds more like theirs; until then it stays"
 
 [tolerance."*"]
 value = 0.0
