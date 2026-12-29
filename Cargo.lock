@@ -640,6 +640,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-swell"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-organ",
+ "chiff-tune",
+]
+
+[[package]]
 name = "tune-upright"
 version = "0.2.0"
 dependencies = [

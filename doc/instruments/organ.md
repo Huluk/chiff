@@ -20,6 +20,7 @@ session takes it by `Session::with_data`.
 |---|---|---|
 | `registration` | the stops drawn | `Registration::LIGHT` |
 | `touch` | `Legato`, `Detached`, `Articulated` | `Legato` |
+| `swell` | [how far the swell box is open](#swell-box) | `Swell::OPEN` |
 
 ## Stops
 
@@ -37,6 +38,26 @@ and Oboe 8′ (`OrganStop::ALL`).
 
 `Registration::new(&[..])` draws any others. None at all is
 [`InvalidRegistration`](../errors.md#errors-of-a-sound).
+
+## Swell box
+
+The swell box makes the organ quieter and duller without changing its stops:
+
+```rust
+let echo = Organ::default().swell(Swell::percent(25));
+```
+
+| Shutters | Bass, 125 Hz | From 1 kHz up |
+|---|---|---|
+| `Swell::OPEN`, 100 % | as without a box | as without a box |
+| `Swell::percent(50)` | 3 dB quieter | 6 dB quieter |
+| `Swell::CLOSED`, 0 % | 6 dB quieter | 13 dB quieter |
+
+- All stops stand in the box.
+- It stays where it is for a whole sound or track. For a passage at another opening, use
+  another track.
+- An organ takes no [emphasis](../articulation.md#emphasis): a pipe sounds the same however
+  hard its key is struck.
 
 ## Compass
 

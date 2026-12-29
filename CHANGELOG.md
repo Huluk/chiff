@@ -5,6 +5,10 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **The organ has a swell box**: `Organ::swell` closes its shutters, `Swell::percent` from 100,
+  open, to 0, closed, and the organ gets quieter and duller
+  ([guide](doc/instruments/organ.md#swell-box)). In JSON `"swell"`. Without it nothing
+  changes. `chiff_organ::CREDITS` names one more source.
 - **A piece can sound in a room**: `Timeline::room` puts a timeline in a small room, a
   concert hall or a wooden church, as much of it as you like from 0 to 1 ([guide](doc/timeline.md#a-room)).
   Without it nothing changes. In C `chiff_timeline_room` and error 39, in Dart `ChiffRoom`,

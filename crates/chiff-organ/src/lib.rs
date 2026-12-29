@@ -16,6 +16,9 @@
 //! # Ok::<(), chiff::Error>(())
 //! ```
 
+#[path = "../data/swell.rs"]
+mod swell;
+
 include!(concat!(env!("OUT_DIR"), "/stops.rs"));
 
 /// The data holding [`STOPS`], for `chiff::Renderer::with_data`.
@@ -53,5 +56,12 @@ pub const CREDITS: &[chiff::Credit] = &[
         "CC BY-SA 4.0",
         "https://zenodo.org/records/22151203",
         "the Gedackt 8′",
+    ),
+    chiff::Credit::new(
+        "Swellbox modeling, recordings of three organs",
+        "Lars Palo",
+        "CC BY-SA 2.5 SE",
+        "https://familjenpalo.se/vpo/swellbox-modeling/",
+        "the swell box",
     ),
 ];

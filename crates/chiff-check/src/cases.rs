@@ -7,7 +7,7 @@ use chiff::{
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note,
     Onset, Organ, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration, Run,
-    Singer, Sound, Spread, Step, Strength, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
+    Singer, Sound, Spread, Step, Strength, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 /// A sound to render at `rate`.
@@ -290,6 +290,10 @@ pub fn cases() -> Vec<Case> {
     for (name, instrument) in [
         ("organ-run", organ(Registration::LIGHT)),
         ("organ-run-detached", Instrument::Organ(detached)),
+        (
+            "organ-run-swell-closed",
+            Instrument::Organ(Organ::default().swell(Swell::CLOSED)),
+        ),
     ] {
         let steps = [60, 64, 64, 67].map(|midi| Step::note(hz(midi), ms(400)));
         let run = Run::new(instrument, steps.to_vec());

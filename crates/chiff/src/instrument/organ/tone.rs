@@ -3,7 +3,7 @@
 use super::data::{FlueVoice, ReedVoice};
 use super::pipes::{self, Gain};
 use super::ranks::{Tuned, tune};
-use super::{OrganStop, OrganStops, Registration};
+use super::{Organ, OrganStop, OrganStops, swell};
 use crate::math::{self, note_of};
 use crate::random::{seed_for, seed_of};
 use crate::renderer::Scratch;
@@ -34,9 +34,9 @@ fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
     }
 }
 
-/// Appends the note of `registration`, not empty, at `hz`, its data by
+/// Appends the note of `organ`, its registration not empty, at `hz`, its data by
 /// key read at `key`, a place on the MIDI axis in [`Organ::COMPASS`],
-/// `length` long, at `rate`, to `out` at note loudness; returns how many
+/// `length` long, at `rate`, to `out` at note loudness, quieter as its swell box closes; returns how many
 /// samples it appended. The first rank of the longest footage sounds the
 /// pitch exactly, the others 1 to 2 cents off it, at a phase of their own,
 /// both fixed for the key and rank, but a rank of a footage as an earlier
@@ -46,7 +46,7 @@ fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_note(
     stops: &OrganStops,
-    registration: Registration,
+    organ: Organ,
     hz: f64,
     key: f64,
     length: Micros,
@@ -74,7 +74,7 @@ pub(crate) fn render_note(
     let mut depths = Vec::new();
     let mut noises: Vec<([f64; 5], Gain)> = Vec::new();
     let mut lowest = f64::INFINITY;
-    for tuned in tune(registration, key, note) {
+    for tuned in tune(organ.registration, key, note) {
         let Tuned {
             stop,
             index,
@@ -204,6 +204,8 @@ pub(crate) fn render_note(
     tone.at_note_loudness = true;
     let start = out.len();
     synthesize_tone(&tone, &mut scratch.values, out);
+    let sounding = &mut out[start..];
+    swell::through(stops, organ.swell, rate, &mut scratch.values, sounding);
     out.len() - start
 }
 

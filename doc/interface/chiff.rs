@@ -412,11 +412,13 @@ impl Default for HarpsichordRegistration;
 pub struct Organ {
     pub registration: Registration,
     pub touch: OrganTouch,
+    pub swell: Swell,
 }
 impl Organ {
     pub const COMPASS: RangeInclusive<u8>;
     pub fn registration(self, registration: Registration) -> Organ;
     pub fn touch(self, touch: OrganTouch) -> Organ;
+    pub fn swell(self, swell: Swell) -> Organ;
 }
 
 #[derive(Default)]
@@ -481,6 +483,19 @@ impl Registration {
     pub fn is_empty(self) -> bool;
 }
 impl Default for Registration;
+
+// instrument/organ/swell.rs
+
+pub struct Swell {
+    // private fields
+}
+impl Swell {
+    pub const OPEN: Swell;
+    pub const CLOSED: Swell;
+    pub const fn percent(open: u8) -> Swell;
+    pub const fn open(self) -> u8;
+}
+impl Default for Swell;
 
 // instrument/voice/mod.rs
 

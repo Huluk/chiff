@@ -57,6 +57,7 @@ fn main() {
         .map(|row| format!("({}, {})", note(&row[0]), number(&row[1])))
         .collect();
     writeln!(out, "&[{}],", puff.join(", ")).unwrap();
+    writeln!(out, "swell::CLOSED,").unwrap();
     writeln!(out, "CREDITS,").unwrap();
     writeln!(out, ");").unwrap();
     let path = Path::new(&env::var("OUT_DIR").unwrap()).join("stops.rs");

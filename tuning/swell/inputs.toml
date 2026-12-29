@@ -1,0 +1,43 @@
+# Which parts of the recordings are heard with the box open and closed.
+
+[data."spans.church"]
+value = [[2.0, 7.5], [10.75, 13.5]]
+by = "claude"
+date = "2026-12-29"
+why = "seconds, open then closed: where the level stands still, before the shutters move from 7.75 s to 10.5 s and until the keys are let go at 14 s"
+
+[data."spans.chapel"]
+value = [[2.0, 7.0], [11.0, 16.5]]
+by = "claude"
+date = "2026-12-29"
+why = "as spans.church; the shutters move from 7.25 s to 10.5 s, the keys are let go at 17 s"
+
+[data."spans.house"]
+value = [[1.0, 4.25], [9.5, 14.0]]
+by = "claude"
+date = "2026-12-29"
+why = "as spans.church; the shutters move from 4.5 s to 8.5 s, the keys are let go at 14.75 s"
+
+[limits.level]
+value = [0.0, 20.0]
+by = "claude"
+date = "2026-12-29"
+why = "dB; a closed box makes nothing louder"
+
+[limits.shelf]
+value = [0.0, 20.0]
+by = "claude"
+date = "2026-12-29"
+why = "dB; as level"
+
+[limits.hz]
+value = [100.0, 2000.0]
+by = "claude"
+date = "2026-12-29"
+why = "between the lowest octave measured and the middle ones, where all three boxes take most"
+
+[tolerance."*"]
+value = 0.0
+by = "claude"
+date = "2026-12-29"
+why = "chiff has the fit's values"

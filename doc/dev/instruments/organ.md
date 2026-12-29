@@ -2,7 +2,7 @@
 
 - **Use it:** [organ](../../instruments/organ.md)
 - **Code:** `crates/chiff/src/instrument/organ/`, on the additive tone of `synth/`
-- **Recipe:** none; what it is fitted to is [below](#fitted-to)
+- **Recipe:** of the [swell box](../../../tuning/swell/README.md) alone; what the rest is fitted to is [below](#fitted-to)
 
 ## Compass
 
@@ -63,6 +63,21 @@ length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
 Where notes overlap, the peak is held to −1 dBFS. `OrganTouch::Articulated`
 (weak beats detached) is for the melodies and harmonies of tracks, whose
 notes have weights; a run of it is `Unsupported`.
+
+## Swell box
+
+`organ/swell.rs`: the finished note, already at note loudness, goes through one
+second-order high shelf and a gain, so a closed box really is quieter. What a closed box takes
+is in the data (`SwellBox`, in `chiff-organ`), fitted by
+[its recipe](../../../tuning/swell/README.md). Part open it takes its share of every dB: even
+steps of the pedal are even steps in loudness. That is chosen, not measured, as the
+recordings do not tell how far the shutters stood open while they moved.
+
+Open, the filter is skipped and every sample is as it was before there was a box; the
+ids of clips too.
+
+The box does not move within a sound. A pedal that moves over a track would have to act on
+the track's sum, or on each clip from where it starts.
 
 ## Seed
 

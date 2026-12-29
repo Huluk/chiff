@@ -372,7 +372,14 @@ fn name(instrument: &Instrument) -> String {
             cello.vibrato.to_bits(),
             strung(cello.strung)
         ),
-        Instrument::Organ(organ) => format!("organ_{:02x}", organ.registration.bits()),
+        Instrument::Organ(organ) => {
+            // An open swell box leaves the ids they had before there was one.
+            let swell = match organ.swell.open() {
+                100 => String::new(),
+                open => format!("_s{open}"),
+            };
+            format!("organ_{:02x}{swell}", organ.registration.bits())
+        }
         Instrument::Voice(voice) => voice::id_of(voice),
         Instrument::Claves(_) => "claves".into(),
         Instrument::Metronome(_) => "metronome".into(),

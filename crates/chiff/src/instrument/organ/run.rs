@@ -7,7 +7,7 @@ use crate::sound::Step;
 use crate::synth::run::{hold_peak, past_its_end, place};
 use crate::time::{Micros, samples_for, signed_sample_at};
 
-use super::{OrganStops, OrganTouch, Registration, key_of, render_note};
+use super::{Organ, OrganStops, OrganTouch, key_of, render_note};
 
 /// How long a note sounds on past where the next, of another pitch, starts,
 /// fading out over that time, as a pipe speaks on after its key: its
@@ -174,13 +174,12 @@ pub(crate) fn plan(
 }
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, its
-/// notes of `registration` joined by `touch`, each drawn from `seed`, the
+/// notes of `organ` joined by its touch, each drawn from `seed`, the
 /// last ringing out past the end; returns how many samples it appended.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render(
     stops: &OrganStops,
-    registration: Registration,
-    touch: OrganTouch,
+    organ: Organ,
     steps: &[Step],
     seed: i64,
     rate: u32,
@@ -219,7 +218,15 @@ pub(crate) fn render(
     if notes.is_empty() {
         return total;
     }
-    let planned = plan(&notes, &[], at, Micros(i64::MAX), RINGS_ON, touch, rate);
+    let planned = plan(
+        &notes,
+        &[],
+        at,
+        Micros(i64::MAX),
+        RINGS_ON,
+        organ.touch,
+        rate,
+    );
     let layers: Vec<Vec<f32>> = planned
         .layers
         .iter()
@@ -227,7 +234,7 @@ pub(crate) fn render(
             let mut samples = Vec::new();
             render_note(
                 stops,
-                registration,
+                organ,
                 layer.pressed.hz,
                 layer.pressed.key,
                 layer.length,

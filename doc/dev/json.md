@@ -60,7 +60,8 @@ instrument = {"plain_tone": {}} | {"claves": {}} | {"metronome": {}}
            | {"flute": {"sound"?: flute_sound = "blend",
                         "vibrato"?: number = 1}}
            | {"organ": {"registration"?: [stop, ...] = ["principal_8", "octave_4"],
-                        "touch"?: touch = "legato"}}
+                        "touch"?: touch = "legato",
+                        "swell"?: percent = 100}}
            | {"voice": {"singer": singer, "phone"?: phone = {"vowel": "a"},
                         "vowel_set"?: vowel_set = "contemporary",
                         "vibrato"?: number = 1, "blend"?: blend = "alone",
@@ -75,6 +76,7 @@ harpsichord_stop = "back_8" | "front_8" | "choir_4" | "lute_8"
 stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "superoctave_2" | "mixture_iv" | "trumpet_8" | "oboe_8"
 touch      = "legato" | "detached" | "articulated"
+percent    = integer from 0 to 255, above 100 as 100
 singer     = {"base": "male" | "female" | voice_type,
               "persona"?: u64,
               "formant_scale"?: number = 1, "f2_scale"?: number = 1,
