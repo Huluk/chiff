@@ -6,10 +6,10 @@ use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flut
 use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{coda, release, render_length, repeat_gap};
+use crate::plan::rules::{LEAD, coda, release, render_length, repeat_gap};
 use crate::renderer::{MAX_NOTE, MAX_RUN};
 use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
-use crate::synth::run::{self, Articulation, LineNote};
+use crate::synth::run::{self, Ahead, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
 /// A clip, the clip it goes on as, if any, and a placement of them, their
@@ -70,7 +70,7 @@ impl MelodyEvent {
         Written {
             event: self.at,
             note: 0,
-            start: self.start,
+            start: Micros(self.start.0 - LEAD.0),
             held_on: false,
         }
     }
@@ -124,6 +124,7 @@ pub(crate) fn plan(
                 track_gain,
                 rate,
                 ends,
+                Some(&|hz, share, _| flute::attack_point(hz, share, alone)),
             )
         }
         Instrument::Clarinet(c) => winds(
@@ -135,6 +136,7 @@ pub(crate) fn plan(
             track_gain,
             rate,
             ends,
+            None,
         ),
         Instrument::Organ(o) => pipes(o, notes, sections, closing, track_gain, rate, ends),
         _ => notes
@@ -254,7 +256,7 @@ pub(crate) fn sung(
 fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
     let note = &notes[k];
     match note.weight {
-        Some(weight) if accent::by_time(kind) && (notes.len() > 1 || note.start > Micros(0)) => {
+        Some(weight) if accent::by_time(kind) && (notes.len() > 1 || note.start > LEAD) => {
             accent::delay(weight, note.length)
         }
         _ => Micros(0),
@@ -471,7 +473,7 @@ fn one_by_one(
 /// rising zero crossing within a period. The clarinet's notes of their own
 /// attack are rendered as long as its runs render them. A note nothing
 /// follows on fades out over `closing` after its end. Nothing sounds past
-/// `ends`.
+/// `ends`. With `ahead` each note is heard at its start, else it starts there.
 #[allow(clippy::too_many_arguments)]
 fn winds(
     instrument: &Instrument,
@@ -482,6 +484,7 @@ fn winds(
     track_gain: f64,
     rate: u32,
     ends: Option<(u64, Micros)>,
+    ahead: Option<Ahead>,
 ) -> Vec<Placed> {
     let limit = articulation.slur_limit;
     // The rule of a run, but for the notes of an ornament.
@@ -522,7 +525,16 @@ fn winds(
     let total = sample_at(end, rate);
     let (total, until) = ends.map_or((total, end), |(at, ends)| (total.min(at), end.min(ends)));
     let total = i64::try_from(total).unwrap_or(i64::MAX);
-    let planned = run::plan(&line, total, until, closing, articulation, rate, attack_at);
+    let planned = run::plan(
+        &line,
+        total,
+        until,
+        closing,
+        articulation,
+        rate,
+        attack_at,
+        ahead,
+    );
     let kind = instrument.kind();
     let clips: Vec<Clip> = planned
         .layers

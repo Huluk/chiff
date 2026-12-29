@@ -97,6 +97,7 @@ pub struct Plan {
     /// The latest end of the placements up to each.
     ends: Vec<u64>,
     held: u64,
+    lead_in: u64,
     fade_out: Option<TrackFade>,
 }
 
@@ -121,8 +122,19 @@ impl Plan {
             placements,
             ends,
             held,
+            lead_in: 0,
             fade_out,
         }
+    }
+
+    pub(crate) fn leading_in(self, lead_in: u64) -> Plan {
+        Plan { lead_in, ..self }
+    }
+
+    /// The sample the track's 0 falls on: what sounds before it starts early to
+    /// be heard on time.
+    pub fn lead_in(&self) -> u64 {
+        self.lead_in
     }
 
     /// The distinct clips, in the order of their first use.

@@ -9,7 +9,7 @@ use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::melody::{self, LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{as_timed, release, render_length, repeat_gap};
+use crate::plan::rules::{LEAD, as_timed, release, render_length, repeat_gap};
 use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
@@ -799,7 +799,7 @@ impl Rules<'_> {
             plays[i].push(melody::Written {
                 event,
                 note: pitch,
-                start: note.start,
+                start: Micros(note.start.0 - LEAD.0),
                 held_on: at < note.start,
             });
         }

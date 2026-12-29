@@ -6,6 +6,7 @@ use std::sync::Arc;
 use crate::error::Error;
 use crate::plan::{ClipId, check_gain};
 use crate::signal::from_db;
+use crate::time::sample_at;
 use crate::timeline::placed::Placed;
 use crate::timeline::sides::check_pan;
 use crate::timeline::slot::Shared;
@@ -28,6 +29,7 @@ impl Timeline {
             stereo: other.stereo,
             room: other.room.clone(),
             parts: Vec::new(),
+            lead_in: other.lead_in,
             sounds,
             levels: other.levels.clone(),
         }
@@ -53,9 +55,17 @@ impl Timeline {
         if let Source::Plan(planned) = &mut source {
             self.share(planned);
         }
+        // Where its 0 falls, and how long before it it starts.
+        let zero = sample_at(start, self.sample_rate);
+        let early = source.lead_in();
+        let longer = early.saturating_sub(zero + self.lead_in);
+        for part in &mut self.parts {
+            part.at += longer;
+        }
+        self.lead_in += longer;
         let mut placed = Placed {
             source,
-            at: self.sample_at(start),
+            at: self.lead_in + zero - early,
             gain: from_db(gain_db),
             pan,
             sides: None,

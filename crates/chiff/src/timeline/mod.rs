@@ -116,6 +116,7 @@ pub struct Timeline {
     stereo: Option<Stereo>,
     room: Option<Ringing>,
     parts: Vec<Placed>,
+    lead_in: u64,
     /// The sounds to render, those of its parts and of a timeline it was
     /// made from ([`Timeline::sharing`]).
     sounds: HashMap<ClipId, Vec<Shared>>,
@@ -142,6 +143,7 @@ impl Timeline {
             stereo: None,
             room: None,
             parts: Vec::new(),
+            lead_in: 0,
             sounds: HashMap::new(),
             levels: Arc::default(),
         })
@@ -270,10 +272,17 @@ impl Timeline {
         self.sample_rate
     }
 
-    /// The sample a part at `time` starts on, to [`Mixer::seek`] to; 0 for a
-    /// time before 0.
+    /// The sample `time` falls on, to [`Mixer::seek`] to, its
+    /// [`Timeline::lead_in`] counted in; that of 0 for a time before 0.
     pub fn sample_at(&self, time: Micros) -> u64 {
-        sample_at(time, self.sample_rate)
+        self.lead_in + sample_at(time, self.sample_rate)
+    }
+
+    /// The sample 0:00 falls on: how long before it the first part starts, so
+    /// that its notes are heard on time. It may grow as parts are added; a
+    /// timeline [`Timeline::sharing`] with another has at least that one's.
+    pub fn lead_in(&self) -> u64 {
+        self.lead_in
     }
 
     /// Samples from 0 to the end of the part that ends last, and in a room

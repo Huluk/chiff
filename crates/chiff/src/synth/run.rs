@@ -150,12 +150,59 @@ pub(crate) fn ending(closing: Micros, before_next: Micros, join: Micros) -> (Mic
     }
 }
 
+/// How long after its start a note at a pitch, its attack a share of its own, at
+/// an emphasis, is heard: how much sooner it starts, to be heard on time.
+pub(crate) type Ahead<'a> = &'a dyn Fn(f64, f64, f64) -> Micros;
+
+/// `notes`, each that has an attack started sooner by what `ahead` says, so that
+/// it is heard at its written start; the one before stops for it, but keeps half
+/// its length. Where that leaves too little time the attack is a quicker one of
+/// `quicker`, or else late. A slur crosses at the written start already. The
+/// `shares` follow.
+fn on_time(
+    notes: &[LineNote],
+    slurred: &[bool],
+    shares: &mut [f64],
+    quicker: &[f64],
+    ahead: Ahead,
+) -> Vec<LineNote> {
+    let mut timed = notes.to_vec();
+    for k in (0..notes.len()).filter(|&k| !slurred[k]) {
+        let note = &notes[k];
+        let before = k.checked_sub(1).map(|k| &notes[k]);
+        let room = before.map_or(Micros(i64::MAX), |before| {
+            Micros(note.start.0 - before.end().0 + before.length.0 / 2)
+        });
+        let sooner = |share| ahead(note.hz, share, note.emphasis);
+        if sooner(shares[k]) > room && !matches!(note.join, Join::Onset(_)) {
+            let mut fits = quicker.iter().rev().filter(|&&share| share < shares[k]);
+            let quickest = quicker
+                .first()
+                .map_or(shares[k], |&q| math::min(q, shares[k]));
+            shares[k] = fits
+                .find(|&&share| sooner(share) <= room)
+                .copied()
+                .unwrap_or(quickest);
+        }
+        let sooner = sooner(shares[k]).min(room);
+        let start = Micros(note.start.0 - sooner.0);
+        timed[k].start = start;
+        timed[k].length = Micros(note.length.0 + sooner.0);
+        if let Some(before) = k.checked_sub(1).map(|k| &mut timed[k]) {
+            let end = before.end().min(start);
+            before.length = Micros(end.0 - before.start.0);
+        }
+    }
+    timed
+}
+
 /// What a run of `notes` renders and where each sounds, `total` samples
 /// at `rate` long, each read at most up to `until`, as `articulation`
 /// plays it by an instrument whose own attack at a pitch is `attack_at`;
 /// a note with a rest after it, or none, sounds on for `closing`, its
 /// release, at most up to the next. `total` and `until` hold the release
-/// of the last.
+/// of the last. With `ahead` each note is heard at its start, else it starts
+/// there.
 pub(crate) struct RunPlan {
     pub(crate) layers: Vec<RunLayer>,
     pub(crate) notes: Vec<RunNote>,
@@ -169,18 +216,8 @@ pub(crate) fn plan(
     articulation: &Articulation,
     rate: u32,
     attack_at: impl Fn(f64) -> Micros,
+    ahead: Option<Ahead>,
 ) -> RunPlan {
-    let endings: Vec<(Micros, Micros)> = notes
-        .iter()
-        .enumerate()
-        .map(|(k, note)| {
-            let room = notes.get(k + 1).map_or(Micros(i64::MAX), |next| {
-                Micros((next.start.0 - note.end().0).max(0))
-            });
-            ending(closing, room, SEQUENCE_RELEASE)
-        })
-        .collect();
-    let end_of = |k: usize| Micros(notes[k].end().0.saturating_add(endings[k].0.0));
     let slurred: Vec<bool> = (0..notes.len())
         .map(|k| match notes[k].join {
             Join::Slur => true,
@@ -188,7 +225,7 @@ pub(crate) fn plan(
             _ => k > 0 && slurs(&notes[k - 1], &notes[k], articulation.slur_limit),
         })
         .collect();
-    let shares: Vec<f64> = (0..notes.len())
+    let mut shares: Vec<f64> = (0..notes.len())
         .map(|k| {
             let note = &notes[k];
             match note.join {
@@ -201,6 +238,22 @@ pub(crate) fn plan(
             }
         })
         .collect();
+    let timed = ahead.map(|ahead| {
+        let quicker = articulation.tongued_shares;
+        on_time(notes, &slurred, &mut shares, quicker, ahead)
+    });
+    let notes = timed.as_deref().unwrap_or(notes);
+    let endings: Vec<(Micros, Micros)> = notes
+        .iter()
+        .enumerate()
+        .map(|(k, note)| {
+            let room = notes.get(k + 1).map_or(Micros(i64::MAX), |next| {
+                Micros((next.start.0 - note.end().0).max(0))
+            });
+            ending(closing, room, SEQUENCE_RELEASE)
+        })
+        .collect();
+    let end_of = |k: usize| Micros(notes[k].end().0.saturating_add(endings[k].0.0));
     let joins: Vec<Option<SlurJoin>> = (0..notes.len())
         .map(|k| {
             slurred[k].then(|| {
@@ -358,7 +411,16 @@ pub(crate) fn attack_points(
 ) -> Vec<NoteStart> {
     let (notes, end) = line_of(steps, closing);
     let total = samples_for(end, rate);
-    let plan = plan(&notes, total, end, closing, articulation, rate, attack_at);
+    let plan = plan(
+        &notes,
+        total,
+        end,
+        closing,
+        articulation,
+        rate,
+        attack_at,
+        None,
+    );
     let starts = notes.iter().zip(&plan.notes).map(|(note, planned)| {
         let attacked = planned.entry.is_none();
         let share = plan.layers[planned.layer].share;
@@ -405,6 +467,7 @@ pub(crate) fn render(
         articulation,
         rate,
         attack_at,
+        None,
     );
     let rendered: Vec<Vec<f32>> = plan
         .layers

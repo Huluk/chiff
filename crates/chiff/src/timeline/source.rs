@@ -59,6 +59,14 @@ impl Source {
         }
     }
 
+    /// The sample its 0 falls on.
+    pub(super) fn lead_in(&self) -> u64 {
+        match self {
+            Source::Plan(planned) => planned.plan.lead_in(),
+            Source::Audio { .. } => 0,
+        }
+    }
+
     pub(super) fn held(&self) -> u64 {
         match self {
             Source::Plan(planned) => planned.plan.held(),
