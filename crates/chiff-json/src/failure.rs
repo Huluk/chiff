@@ -89,7 +89,7 @@ codes! {
     CHIFF_ERROR_INVALID_PAN = 37,
     /// A stereo's level not in 0 to 48 dB, or its delay not in 0 to 10 ms.
     CHIFF_ERROR_INVALID_STEREO = 38,
-    /// A room of no known kind, or its level not in -60 to 12 dB.
+    /// A room of no known kind, or its amount not in 0 to 1.
     CHIFF_ERROR_INVALID_ROOM = 39,
 }
 

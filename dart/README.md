@@ -30,7 +30,7 @@ long sounds in an isolate of their own (`Isolate.run`).
 - `ChiffTimeline(sampleRate, unlimited: false, stereo:, room:)`: a piece
   ([the timeline](../doc/timeline.md)): `addTrack(session, track, rubato:)`
   and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`,
-  and in [stereo](../doc/timeline.md#stereo) (`ChiffStereo()`) with a `pan`. `setRoom(ChiffRoom(ChiffRoomKind.church, levelDb: -6))` puts it in
+  and in [stereo](../doc/timeline.md#stereo) (`ChiffStereo()`) with a `pan`. `setRoom(ChiffRoom(ChiffRoomKind.church, amount: 0.5))` puts it in
   a [room](../doc/timeline.md#a-room), null takes it out again. A refused
   track throws a `ChiffException` with its `event` where known. Audio is a
   `ChiffAudio(samples, sampleRate)`, copied once and shared.

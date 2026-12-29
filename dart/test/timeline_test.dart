@@ -389,7 +389,7 @@ void main() {
     final timeline = ChiffTimeline(rate, unlimited: true)..addAudio(click);
     final dry = mixed(timeline);
     expect(dry, [1]);
-    const church = ChiffRoom(ChiffRoomKind.church, levelDb: -6);
+    const church = ChiffRoom(ChiffRoomKind.church, amount: 0.5);
     timeline.setRoom(church);
     expect(timeline.held, 1);
     expect(timeline.samples, greaterThan(2 * rate));
@@ -405,7 +405,7 @@ void main() {
     }
     timeline.setRoom(null);
     expect(mixed(timeline), dry);
-    const loud = ChiffRoom(ChiffRoomKind.hall, levelDb: 13);
+    const loud = ChiffRoom(ChiffRoomKind.hall, amount: 1.1);
     expect(() => timeline.setRoom(loud), _refused(ChiffError.invalidRoom));
     expect(
       () => ChiffTimeline(rate, room: loud),

@@ -700,12 +700,12 @@ fn rings_in_a_room_as_the_rust_api() {
             chiff_timeline_add_audio(timeline, sound, 0, 0.0, 0.0),
             CHIFF_OK
         );
-        let room = |kind: &str, level_db| {
+        let room = |kind: &str, amount| {
             let kind = c(kind);
-            chiff_timeline_room(timeline, kind.as_ptr(), level_db)
+            chiff_timeline_room(timeline, kind.as_ptr(), amount)
         };
-        for (kind, level_db) in [("cave", 0.0), ("hall", 12.5), ("hall", f64::NAN)] {
-            assert_eq!(room(kind, level_db), crate::CHIFF_ERROR_INVALID_ROOM);
+        for (kind, amount) in [("cave", 0.0), ("hall", 1.5), ("hall", f64::NAN)] {
+            assert_eq!(room(kind, amount), crate::CHIFF_ERROR_INVALID_ROOM);
         }
         assert_eq!(
             chiff_timeline_room(ptr::null_mut(), ptr::null(), 0.0),
@@ -716,8 +716,8 @@ fn rings_in_a_room_as_the_rust_api() {
             ("hall", RoomKind::Hall),
             ("church", RoomKind::Church),
         ] {
-            assert_eq!(room(kind, -3.0), CHIFF_OK, "{}", last_error());
-            let want = want.clone().room(Room::new(room_kind).level_db(-3.0));
+            assert_eq!(room(kind, 0.7), CHIFF_OK, "{}", last_error());
+            let want = want.clone().room(Room::new(room_kind).amount(0.7));
             let want = want.unwrap();
             assert_eq!(chiff_timeline_samples(timeline), want.samples());
             let mut mixer = ptr::null_mut();

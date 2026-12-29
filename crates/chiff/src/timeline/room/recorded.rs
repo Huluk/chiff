@@ -3,7 +3,7 @@
 // Data: Empty Apartment Room IR Reverb, djericmark, Freesound, CC0 (CC0-1.0, https://freesound.org/s/731469/).
 // Data: Kajahdus, impulse responses, the concert hall of the Helsinki Conservatory, lehtoroni, CC0 (CC0-1.0, https://github.com/lehtoroni/kajahdus).
 // Data: Kalvträsk church, impulse responses, Lars Palo (2012), public domain (public domain, https://familjenpalo.se/vpo/ir-recordings/).
-// Inputs: tuning/rooms/inputs.toml sha256 77ce8bf94668307e831d371fba264a478ceab9966294b1bc998b49c23091fa38; chiff 66f4a13.
+// Inputs: tuning/rooms/inputs.toml sha256 832834ddc338874e0e350a56cfab283a6ae6020f1103be1a97645f9a3e17816b; chiff 06bce7a.
 
 /// How many octaves are measured, from 125 Hz to 8 kHz.
 pub(super) const BANDS: usize = 7;

@@ -150,7 +150,7 @@ test("mixes in stereo where asked to", () => {
 test("rings on in a room where asked to", () => {
   const timeline = new Timeline(48000, true);
   timeline.addAudio(new Audio(new Float32Array([1]), 48000));
-  timeline.room("church", -6);
+  timeline.room("church", 0.5);
   assert.equal(timeline.held, 1);
   assert.ok(timeline.samples > 2 * 48000);
   const block = new Float32Array(48000);
@@ -161,7 +161,7 @@ test("rings on in a room where asked to", () => {
   timeline.room();
   assert.equal(timeline.samples, 1);
   assert.throws(() => timeline.room("cave"), { code: "invalid_room" });
-  assert.throws(() => timeline.room("hall", 13), { code: "invalid_room" });
+  assert.throws(() => timeline.room("hall", 1.1), { code: "invalid_room" });
 });
 
 test("plays tracks in a rubato", () => {

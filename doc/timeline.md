@@ -141,7 +141,7 @@ A timeline is dry by default: you hear the instruments and nothing around them. 
 room and it rings:
 
 ```rust
-let church = Room::new(RoomKind::Church).level_db(-6.0);
+let church = Room::new(RoomKind::Church).amount(0.5);
 let timeline = timeline.room(church)?;
 let dry = timeline.clone().room(None)?;
 ```
@@ -152,8 +152,8 @@ let dry = timeline.clone().room(None)?;
 | `Hall` | a concert hall | 1.8 s |
 | `Church` | a wooden church | 2.4 s |
 
-`level_db`, −60 to 12, is how loud the room is against the instruments. 0, the default, is
-as heard from a seat in it. Lower sounds nearer.
+`amount`, 0 to 1, is how much of the room you hear. At 1, the default, it is as from a seat
+in it; at 0 you hear none of it. Less sounds nearer: 0.5 makes the room 6 dB quieter.
 
 - The room rings on after the last sound. `Timeline::samples` counts that in,
   `Timeline::held` does not.

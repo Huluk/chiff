@@ -10,16 +10,12 @@ mod tail;
 use std::sync::Arc;
 
 use crate::error::Error;
-use crate::signal::from_db;
 use crate::timeline::Timeline;
 use recorded::Recorded;
 pub(super) use reverb::{Reverb, Wanted};
 pub(super) use tail::Tail;
 #[cfg(test)]
 pub(super) use tail::sides;
-
-/// The quietest and the loudest a room may be, in dB.
-const LEVELS_DB: core::ops::RangeInclusive<f64> = -60.0..=12.0;
 
 /// Which room a [`Room`] is.
 #[non_exhaustive]
@@ -38,7 +34,7 @@ pub enum RoomKind {
 /// ```
 /// use chiff::{Part, Room, RoomKind, Timeline};
 ///
-/// let church = Room::new(RoomKind::Church).level_db(-6.0);
+/// let church = Room::new(RoomKind::Church).amount(0.5);
 /// let mut timeline = Timeline::new(48_000)?.room(church)?;
 /// timeline.add(Part::audio([0.5; 480], 48_000)?)?;
 /// // It rings on after the last part.
@@ -50,31 +46,28 @@ pub enum RoomKind {
 pub struct Room {
     /// Which one.
     pub kind: RoomKind,
-    /// How loud the room is against the sound itself, −60 to 12 dB; 0 as heard from
-    /// a seat in it. Lower sounds nearer.
-    pub level_db: f64,
+    /// How much of the room is heard, 0 to 1: at 1, unless set, as from a seat in
+    /// it, at 0 nothing. Half as much is 6 dB quieter, and sounds nearer.
+    pub amount: f64,
 }
 
 impl Room {
     /// The room of `kind`, as heard from a seat in it.
     pub fn new(kind: RoomKind) -> Room {
-        Room {
-            kind,
-            level_db: 0.0,
-        }
+        Room { kind, amount: 1.0 }
     }
 
-    /// Louder or quieter against the sound itself by `level_db`.
-    pub fn level_db(self, level_db: f64) -> Room {
-        Room { level_db, ..self }
+    /// With `amount` of the room, 0 to 1.
+    pub fn amount(self, amount: f64) -> Room {
+        Room { amount, ..self }
     }
 
     fn check(&self) -> Result<(), Error> {
-        let Room { level_db, .. } = *self;
-        if LEVELS_DB.contains(&level_db) {
+        let Room { amount, .. } = *self;
+        if (0.0..=1.0).contains(&amount) {
             Ok(())
         } else {
-            Err(Error::InvalidRoom { level_db })
+            Err(Error::InvalidRoom { amount })
         }
     }
 }
@@ -121,7 +114,7 @@ pub(super) struct Ringing {
 impl Ringing {
     fn new(room: Room, tail: Arc<Tail>) -> Ringing {
         // A held note stays about as loud as it is without the room.
-        let wet = from_db(room.level_db);
+        let wet = room.amount;
         let dry = 1.0 / (1.0 + wet * wet * room.kind.recorded().power()).sqrt();
         Ringing {
             kind: room.kind,

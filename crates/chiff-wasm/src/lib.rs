@@ -366,16 +366,14 @@ impl Timeline {
     }
 
     /// Puts it in a room, `small`, `hall` or `church`, or in none if not
-    /// given; `levelDb` (0 unless given, -60 to 12) is how loud the room is
-    /// against the sound itself. For mixers made from then on.
+    /// given; `amount` (0 to 1, 1 unless given) is how much of it is heard. For mixers made from then on.
     pub fn room(
         &mut self,
         #[wasm_bindgen(unchecked_optional_param_type = "\"small\" | \"hall\" | \"church\" | null")]
         kind: Option<String>,
-        #[wasm_bindgen(js_name = levelDb, unchecked_optional_param_type = "number | null")]
-        level_db: Option<f64>,
+        #[wasm_bindgen(unchecked_optional_param_type = "number | null")] amount: Option<f64>,
     ) -> Result<(), JsValue> {
-        let room = kind.map(|kind| chiff_json::room(&kind, level_db.unwrap_or(0.0)));
+        let room = kind.map(|kind| chiff_json::room(&kind, amount.unwrap_or(1.0)));
         let room = room.transpose().map_err(refused)?;
         self.0 = self.0.clone().room(room).map_err(chiff_refused)?;
         Ok(())

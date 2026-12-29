@@ -96,7 +96,7 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_PAN 37
 /* A stereo's level not in 0 to 48 dB, or its delay not in 0 to 10 ms. */
 #define CHIFF_ERROR_INVALID_STEREO 38
-/* A room of no known kind, or its level not in -60 to 12 dB. */
+/* A room of no known kind, or its amount not in 0 to 1. */
 #define CHIFF_ERROR_INVALID_ROOM 39
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
@@ -276,14 +276,14 @@ int chiff_timeline_stereo(ChiffTimeline *timeline, double level_db,
 /*
  * Puts the timeline in a room: "small", a small room without furniture,
  * "hall", a concert hall, or "church", a wooden church; NULL for none, as it
- * is at first. level_db (-60 to 12) is how loud the room is against the sound
- * itself, 0 as heard from a seat in it. The piece rings on after its last
+ * is at first. amount (0 to 1) is how much of the room is heard, 1 as from a
+ * seat in it, 0 nothing. The piece rings on after its last
  * sound: chiff_timeline_samples counts that in, chiff_timeline_held does not.
  * Heard by mixers made from then on. It takes some 10 ms. On failure the
  * timeline is as it was.
  */
 int chiff_timeline_room(ChiffTimeline *timeline, const char *kind,
-                        double level_db);
+                        double amount);
 
 /*
  * Makes an empty timeline into out, at the rate of other and unlimited or

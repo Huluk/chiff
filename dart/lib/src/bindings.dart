@@ -144,7 +144,7 @@ external int chiff_timeline_stereo(
 external int chiff_timeline_room(
   Pointer<NativeTimeline> timeline,
   Pointer<Utf8> kind,
-  double levelDb,
+  double amount,
 );
 
 @Native<

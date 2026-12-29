@@ -178,8 +178,8 @@ pub unsafe extern "C" fn chiff_timeline_stereo(
     set.map_or_else(|code| code, |()| CHIFF_OK)
 }
 
-/// Puts `timeline` in the room of kind `kind`, `small`, `hall` or `church`, at
-/// `level_db`; in none where `kind` is null.
+/// Puts `timeline` in the room of kind `kind`, `small`, `hall` or `church`,
+/// `amount` of it heard; in none where `kind` is null.
 ///
 /// # Safety
 ///
@@ -190,7 +190,7 @@ pub unsafe extern "C" fn chiff_timeline_stereo(
 pub unsafe extern "C" fn chiff_timeline_room(
     timeline: *mut ChiffTimeline,
     kind: *const c_char,
-    level_db: f64,
+    amount: f64,
 ) -> c_int {
     let set = guarded(|| {
         // SAFETY: null or live and used by this call alone, by the contract.
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn chiff_timeline_room(
             None
         } else {
             // SAFETY: by the contract.
-            Some(chiff_json::room(unsafe { text(kind, "kind") }?, level_db)?)
+            Some(chiff_json::room(unsafe { text(kind, "kind") }?, amount)?)
         };
         timeline.0 = timeline.0.clone().room(room).map_err(|e| refused(&e))?;
         Ok(())

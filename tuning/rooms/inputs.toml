@@ -3,21 +3,21 @@
 
 [fixed."level_db.small"]
 value = 6.8
-by = "claude"
+by = "owner"
 date = "2026-12-29"
-why = "how much comes back against the sound itself where a room rings for 2 s: the recording does not tell; some 3 m from the player in a bare room; the owner heard it and took the room"
+why = "how much comes back against the sound itself where a room rings for 2 s: the recording does not tell; some 3 m from the player in a bare room; proposed by claude, heard in three pieces and found good at an amount of 1"
 
 [fixed."level_db.hall"]
 value = 2.5
-by = "claude"
+by = "owner"
 date = "2026-12-29"
-why = "as level_db.small; a seat in the front rows, so that notes stay clear; the owner heard it and took the room"
+why = "as level_db.small; a seat in the front rows, so that notes stay clear; proposed by claude, heard in three pieces and found good at an amount of 1"
 
 [fixed."level_db.church"]
 value = 6.0
-by = "claude"
+by = "owner"
 date = "2026-12-29"
-why = "as level_db.small; a seat in the middle of the nave, where most of the sound comes back; the owner heard it and took the room"
+why = "as level_db.small; a seat in the middle of the nave, where most of the sound comes back; proposed by claude, heard in three pieces and found good at an amount of 1"
 
 [tolerance.decay]
 value = 0.0

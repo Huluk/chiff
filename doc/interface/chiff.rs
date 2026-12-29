@@ -677,11 +677,11 @@ pub enum RoomKind {
 
 pub struct Room {
     pub kind: RoomKind,
-    pub level_db: f64,
+    pub amount: f64,
 }
 impl Room {
     pub fn new(kind: RoomKind) -> Room;
-    pub fn level_db(self, level_db: f64) -> Room;
+    pub fn amount(self, amount: f64) -> Room;
 }
 
 // timeline/stereo.rs
@@ -917,7 +917,7 @@ pub enum Error {
     InvalidAudio { at: usize },
     InvalidPan { pan: f64, at: usize },
     InvalidStereo { level_db: f64, delay: Micros },
-    InvalidRoom { level_db: f64 },
+    InvalidRoom { amount: f64 },
 }
 
 pub enum DataSet {

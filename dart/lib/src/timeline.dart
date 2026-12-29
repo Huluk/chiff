@@ -50,13 +50,13 @@ final class ChiffStereo {
 /// concert [hall] or a wooden [church].
 enum ChiffRoomKind { small, hall, church }
 
-/// The room a [ChiffTimeline] sounds in: which [kind], and how loud it is
-/// against the sound itself, from −60 to 12 dB, 0 as heard from a seat in it.
+/// The room a [ChiffTimeline] sounds in: which [kind], and how much of it
+/// is heard, from 0, nothing, to 1, as from a seat in it.
 final class ChiffRoom {
   final ChiffRoomKind kind;
-  final double levelDb;
+  final double amount;
 
-  const ChiffRoom(this.kind, {this.levelDb = 0});
+  const ChiffRoom(this.kind, {this.amount = 1});
 }
 
 /// A piece: tracks and finished audio on one time axis from 0, at one
@@ -95,7 +95,7 @@ final class ChiffTimeline {
       if (stereo != null) {
         setStereo(handle, stereo.levelDb, stereo.delay.inMicroseconds);
       }
-      if (room != null) setRoomIn(handle, room.kind.name, room.levelDb);
+      if (room != null) setRoomIn(handle, room.kind.name, room.amount);
     } catch (_) {
       freeTimeline(handle);
       rethrow;
@@ -142,7 +142,7 @@ final class ChiffTimeline {
   /// [ChiffException] if chiff refuses it, and a [StateError] while [render],
   /// [measure] or [peak] runs.
   void setRoom(ChiffRoom? room) =>
-      setRoomIn(_unused, room?.kind.name, room?.levelDb ?? 0);
+      setRoomIn(_unused, room?.kind.name, room?.amount ?? 0);
 
   /// Adds [track], JSON in the shape of chiff's C interface
   /// (`doc/dev/json.md`, "Sessions and tracks"), tuned by [session] and not rendered yet, its 0 at [at], louder by [gainDb],

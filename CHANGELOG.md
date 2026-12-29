@@ -6,7 +6,7 @@ What someone calling chiff meets differently, one section per version of
 ## Unreleased
 
 - **A piece can sound in a room**: `Timeline::room` puts a timeline in a small room, a
-  concert hall or a wooden church, as loud as you set it ([guide](doc/timeline.md#a-room)).
+  concert hall or a wooden church, as much of it as you like from 0 to 1 ([guide](doc/timeline.md#a-room)).
   Without it nothing changes. In C `chiff_timeline_room` and error 39, in Dart `ChiffRoom`,
   in JavaScript `Timeline.room()`.
 - **Playing live**: `Live` and `LivePlayer` sound a key as it goes down and let it go when it

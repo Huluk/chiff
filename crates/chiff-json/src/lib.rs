@@ -60,8 +60,8 @@ pub fn rubato_style(json: &str) -> Result<RubatoStyle, Failure> {
     request::track::parse_rubato_style(json).map_err(|e| Failure::bad_json(format!("style: {e}")))
 }
 
-/// The room of kind `name`, `small`, `hall` or `church`, at `level_db`.
-pub fn room(name: &str, level_db: f64) -> Result<Room, Failure> {
+/// The room of kind `name`, `small`, `hall` or `church`, `amount` of it heard.
+pub fn room(name: &str, amount: f64) -> Result<Room, Failure> {
     let kind = match name {
         "small" => RoomKind::Small,
         "hall" => RoomKind::Hall,
@@ -73,5 +73,5 @@ pub fn room(name: &str, level_db: f64) -> Result<Room, Failure> {
             ));
         }
     };
-    Ok(Room::new(kind).level_db(level_db))
+    Ok(Room::new(kind).amount(amount))
 }

@@ -24,6 +24,9 @@ chiff.
 
 ## How loud
 
+`amount` multiplies what comes back, so that 0.5 is 6 dB less. 1 is the level the owner chose
+by ear; more is not offered.
+
 The parts are turned down as the room comes up, by the energy that comes back in the octaves
 from 250 Hz to 2 kHz, so that a held note stays as loud. On three pieces (organ, cello,
 piano) the loudest 400 ms moved by −0.9 to +0.2 dB in the three rooms. A click loses all that
@@ -76,5 +79,4 @@ Times on one core of the cloud machine this was written on, church, stereo, 48 k
 
 - Single early echoes, which tell how large a room is and how near its walls are. The
   recordings here do not say how loud they are against the sound itself.
-- The rooms' levels, chosen by ear.
 - `Live` has no room yet.

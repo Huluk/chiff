@@ -70,7 +70,7 @@ fn adds_what_comes_back() {
     let recorded = RoomKind::Small.recorded();
     let (left, right) = sides(recorded, RATE);
     let level = 0.5;
-    let room = small().level_db(20.0 * f64::log10(level));
+    let room = small().amount(level);
     let dry = 1.0 / (1.0 + level * level * recorded.power()).sqrt();
     // A click at the end of one block and one in the middle of another.
     let clicks = [(1_023, 0.5, 0.0), (5_000, -0.25, 1.0)];
@@ -173,18 +173,18 @@ fn is_in_a_room_only_where_asked_to() {
     // Shared, without a part it is empty, and without its room as before.
     let shared = Timeline::sharing(&timeline);
     assert_eq!((shared.samples(), shared.room.is_some()), (0, true));
-    let again = timeline.clone().room(church.level_db(-6.0)).unwrap();
+    let again = timeline.clone().room(church.amount(0.5)).unwrap();
     let tails = [&timeline, &again].map(|timeline| timeline.room.as_ref().unwrap().tail.clone());
     assert!(Arc::ptr_eq(&tails[0], &tails[1]));
     assert_eq!(bits(&whole(&timeline.room(None).unwrap())), bits(&want));
 
-    for level_db in [-60.1, 12.1, f64::NAN] {
-        let refused = dry.clone().room(church.level_db(level_db)).unwrap_err();
+    for amount in [-0.01, 1.01, f64::NAN] {
+        let refused = dry.clone().room(church.amount(amount)).unwrap_err();
         assert!(matches!(refused, Error::InvalidRoom { .. }));
     }
-    for level_db in [-60.0, 12.0] {
-        assert!(dry.clone().room(church.level_db(level_db)).is_ok());
-    }
+    // At 0 the sound is as without a room.
+    let none = dry.room(church.amount(0.0)).unwrap();
+    assert_eq!(bits(&whole(&none)[..want.len()]), bits(&want));
 }
 
 /// How much comes back at several rates, a little less than as recorded, as it
