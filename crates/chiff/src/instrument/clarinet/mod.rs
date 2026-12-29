@@ -5,15 +5,17 @@
 //! the B♭ clarinet alone. Its runs are in [`run`].
 
 use crate::instrument::{ClarinetKind, ClarinetSound};
-use crate::math::note_of;
+use crate::math::{self, note_of};
 use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::synth::additive::{
-    Breath, FormantBreath, Tone, bloom_band, bloom_envelopes, synthesize_tone,
+    Breath, FormantBreath, Tone, bloom_band, bloom_envelopes, bloom_gain, synthesize_tone,
 };
+use crate::synth::attack_point;
 use crate::synth::curve::{Curve, HarmonicCurve, curve_at, duration_at, harmonic_curve_at};
 use crate::synth::formant::Formant;
 use crate::synth::loudness::LEVEL_REFERENCE;
+use crate::synth::rise;
 use crate::time::Micros;
 
 mod emphasis;
@@ -369,6 +371,29 @@ fn bloom(partial_hz: f64, hz: f64, kind: &Kind) -> f64 {
     curve_at(kind.bloom, hz) / 1000.0 * bloom_band(partial_hz, 500.0, top, 1.2, 0.5)
 }
 
+/// When a note at `hz`, played at `emphasis`, its attack `share` of its own,
+/// is heard to start.
+pub(crate) fn attack_point(hz: f64, share: f64, sound: ClarinetSound, emphasis: f64) -> Micros {
+    let kind = kind(sound);
+    let attack = attack_at(hz, sound).times(share);
+    let partials = partials_at(hz, emphasis, kind);
+    let delays: Vec<f64> = (1..=partials.len())
+        .map(|n| bloom(n as f64 * hz, hz, kind) * share)
+        .collect();
+    let gain = |n: usize, seconds: f64| {
+        rise(math::min(1.0, seconds * 1e6 / attack.0.max(1) as f64))
+            * bloom_gain(delays[n], seconds)
+    };
+    attack_point::of_partials(&partials, gain, Micros(1_000_000))
+}
+
+/// The partials of a note at `hz` of `kind`, played at `emphasis`.
+fn partials_at(hz: f64, emphasis: f64, kind: &Kind) -> Vec<f64> {
+    let mut partials = harmonic_curve_at(kind.harmonics, hz);
+    emphasis::emphasise(&mut partials, hz, emphasis, kind.strong, kind.gentle);
+    partials
+}
+
 /// Appends the clarinet's note at `hz`, `length` long, to `out` at
 /// `rate`, by the kinds `sound` says, played at `emphasis`, its attack and the delay of its
 /// partials `share` of its own; with `start_only` the start of a longer
@@ -389,8 +414,7 @@ pub(crate) fn render_note(
 ) -> usize {
     let start = out.len();
     let kind = kind(sound);
-    let mut partials = harmonic_curve_at(kind.harmonics, hz);
-    emphasis::emphasise(&mut partials, hz, emphasis, kind.strong, kind.gentle);
+    let partials = partials_at(hz, emphasis, kind);
     let own = attack_at(hz, sound);
     let envelopes = bloom_envelopes(
         |partial, f| {

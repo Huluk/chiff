@@ -47,6 +47,10 @@ impl Renderer {
         out: &mut Vec<f32>,
     ) -> Result<usize, Error>;
 }
+impl Renderer {
+    pub fn attack_point(&self, note: &Note) -> Result<Micros, Error>;
+    pub fn attack_points(&self, chord: &Chord) -> Result<Vec<Micros>, Error>;
+}
 
 // sound.rs
 
@@ -153,6 +157,7 @@ impl Hit {
     pub fn new(instrument: Instrument) -> Hit;
     pub fn strength(self, strength: Strength) -> Hit;
     pub fn seed(self, seed: u64) -> Hit;
+    pub fn attack_point_of(instrument: &Instrument) -> Result<Micros, Error>;
     pub fn length_of(instrument: &Instrument) -> Result<Micros, Error>;
 }
 

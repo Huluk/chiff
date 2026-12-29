@@ -235,6 +235,17 @@ pub(crate) fn render_run(
     out.len() - start
 }
 
+/// When a string of `guitar` plucked at `emphasis`, alone or `strummed`, is
+/// heard to start.
+pub(crate) fn attack_point(guitar: &Guitar, strummed: bool, emphasis: f64) -> Micros {
+    let attack = if strummed {
+        strum_attack(guitar, kind(guitar.kind))
+    } else {
+        guitar.attack.unwrap_or(GuitarAttack::Finger)
+    };
+    strings::attack_point(attack, strummed, emphasis)
+}
+
 fn strum_attack(guitar: &Guitar, kind: &Kind) -> GuitarAttack {
     guitar.attack.unwrap_or(kind.strum)
 }

@@ -10,7 +10,7 @@ use super::let_go::{INAUDIBLE, Level, Ringing, Swing, damping};
 #[cfg(feature = "tuning")]
 use super::loudness::loudest_of;
 use super::modal_string::HIGHEST_PARTIAL;
-use super::{TAPS, double_rate, render_rate, rise};
+use super::{TAPS, attack_point, double_rate, render_rate, rise};
 use crate::math::note_of;
 use crate::random::{Random, seed_for, seed_of};
 use crate::renderer::Scratch;
@@ -135,6 +135,22 @@ pub(crate) fn plucked_let_go(
     sound(notes, sample_rate, harp, until, stop, SLIPS)[held..held + count].to_vec()
 }
 
+/// How long the string at `hz` takes to slip off the finger at `emphasis`.
+fn slips_in(slip: &Curve, hz: f64, emphasis: f64) -> Micros {
+    let slips_in = duration_at(slip, hz);
+    if emphasis == 0.0 {
+        return slips_in;
+    }
+    let times = 2f64.powf(-SLIPS_SOONER * emphasis);
+    Micros((slips_in.0 as f64 * times).round() as i64)
+}
+
+/// When the string at `hz`, touched at 0 and plucked at `emphasis`, is heard
+/// to start: as it slips off the finger.
+pub(crate) fn attack_point(hz: f64, emphasis: f64) -> Micros {
+    Micros(TOUCH.0 + attack_point::of_rise(slips_in(SLIPS, hz, emphasis)).0)
+}
+
 /// The tone of [`synthesize_plucked`], `count` samples at the rate it is
 /// rendered at, before it fades and is levelled; the strings stopped from a
 /// sample there on, falling to 1/e within a time in s, where given; each
@@ -160,11 +176,7 @@ fn sound(
         let ringing = swings(note, rate, harp);
         let left = &mut sound[slips..];
         let lasts = ringing.lasts().min(left.len());
-        let mut slips_in = duration_at(slip, note.frequency);
-        if note.emphasis != 0.0 {
-            let times = 2f64.powf(-SLIPS_SOONER * note.emphasis);
-            slips_in = Micros((slips_in.0 as f64 * times).round() as i64);
-        }
+        let slips_in = slips_in(slip, note.frequency, note.emphasis);
         let fade = samples_for(slips_in, rate) as usize;
         let swelling = |ringing: &Ringing, count: usize| {
             let mut tone = ringing.force(0, count, count, 1.0);

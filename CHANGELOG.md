@@ -5,6 +5,11 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **When a note is heard to start**: `Renderer::attack_point` gives the time from a note's
+  first sample to where it is heard, as a string slips off the finger or a flute finds its
+  tone, `Renderer::attack_points` that of each note of a chord, and `Hit::attack_point_of`
+  that of a hit ([guide](doc/concepts.md#when-a-note-is-heard)). In Rust, for single sounds.
+  No sound changes.
 - **The organ has a swell box**: `Organ::swell` closes its shutters, `Swell::percent` from 100,
   open, to 0, closed, and the organ gets quieter and duller
   ([guide](doc/instruments/organ.md#swell-box)). In JSON `"swell"`. Without it nothing

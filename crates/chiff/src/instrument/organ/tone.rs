@@ -9,6 +9,7 @@ use crate::random::{seed_for, seed_of};
 use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::synth::additive::{Envelopes, FastFlutter, Tone, smooth_noise, synthesize_tone};
+use crate::synth::attack_point;
 use crate::synth::curve::harmonic_curve_at;
 use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::time::{Micros, samples_for};
@@ -75,23 +76,15 @@ pub(crate) fn render_note(
     let mut noises: Vec<([f64; 5], Gain)> = Vec::new();
     let mut lowest = f64::INFINITY;
     for tuned in tune(organ.registration, key, note) {
+        let voice = voice_of(stops, tuned.stop);
+        let level = level_of(stops, &tuned, &voice, key);
         let Tuned {
-            stop,
-            index,
             place,
             ratio,
             phase,
+            ..
         } = tuned;
-        let drawn = stops.levels[stop.index()];
         let hz = frequency * ratio;
-        let voice = voice_of(stops, stop);
-        let level = from_db(
-            drawn[index]
-                + match voice {
-                    Voice::Reed(reed) => pipes::reed_level_at(reed.levels, key),
-                    Voice::Flue(_) => 0.0,
-                },
-        );
         let onset = match voice {
             Voice::Reed(reed) => Some(pipes::onset_at(reed.onset, note_of(hz))),
             Voice::Flue(_) => None,
@@ -207,6 +200,56 @@ pub(crate) fn render_note(
     let sounding = &mut out[start..];
     swell::through(stops, organ.swell, rate, &mut scratch.values, sounding);
     out.len() - start
+}
+
+/// When a note of `organ` as [`render_note`]'s is heard to start: as the ranks
+/// drawn speak together, their chiff and the swell box aside.
+pub(crate) fn attack_point(
+    stops: &OrganStops,
+    organ: Organ,
+    hz: f64,
+    key: f64,
+    rate: u32,
+) -> Micros {
+    let mut amplitudes = Vec::new();
+    let mut gains: Vec<Gain> = Vec::new();
+    for tuned in tune(organ.registration, key, seed_of(hz)) {
+        let hz = hz * tuned.ratio;
+        let voice = voice_of(stops, tuned.stop);
+        let level = level_of(stops, &tuned, &voice, key);
+        let (gain_of, harmonics): (Box<dyn Fn(usize) -> Gain>, _) = match voice {
+            Voice::Reed(reed) => (
+                Box::new(pipes::reed_speech(&pipes::onset_at(
+                    reed.onset,
+                    note_of(hz),
+                ))),
+                reed.harmonics,
+            ),
+            Voice::Flue(flue) => (Box::new(pipes::flue_speech(flue, hz)), flue.harmonics),
+        };
+        for (n, amplitude) in harmonic_curve_at(harmonics, hz).into_iter().enumerate() {
+            if (n + 1) as f64 * hz < f64::from(rate) / 2.0 {
+                amplitudes.push(amplitude * level);
+                gains.push(gain_of(n));
+            }
+        }
+    }
+    attack_point::of_partials(
+        &amplitudes,
+        |n, seconds| gains[n].at(seconds),
+        Micros(1_000_000),
+    )
+}
+
+/// How loud the rank `tuned` of `voice` sounds at `key`.
+fn level_of(stops: &OrganStops, tuned: &Tuned, voice: &Voice, key: f64) -> f64 {
+    from_db(
+        stops.levels[tuned.stop.index()][tuned.index]
+            + match voice {
+                Voice::Reed(reed) => pipes::reed_level_at(reed.levels, key),
+                Voice::Flue(_) => 0.0,
+            },
+    )
 }
 
 /// `a` and `b` added, as long as the longer; None where both are.

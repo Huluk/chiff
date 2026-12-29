@@ -73,6 +73,37 @@ fn close(rate: u32, out: &mut [f32]) {
     fade_out(out, samples_for(Micros(20_000), rate) as usize);
 }
 
+/// When [`render_note`]'s note, `length` long without its release, is heard to
+/// start.
+pub(crate) fn attack_point(
+    cello: &Cello,
+    hz: f64,
+    length: Micros,
+    share: f64,
+    rate: u32,
+) -> Micros {
+    let attack = within(attack_at(hz).times(share), length);
+    let end = samples_for(length, rate) as usize;
+    bow::attack_point(&alone(cello, hz, end, attack, 0, rate), rate)
+}
+
+/// The note at `hz` by itself, bowed for `end` samples, let go there, its bow
+/// taking `attack`.
+fn alone(cello: &Cello, hz: f64, end: usize, attack: Micros, seed: i64, rate: u32) -> Bowed {
+    Bowed {
+        hz,
+        key: key_on(cello, hz),
+        start: 0,
+        written: 0,
+        end,
+        slurred: false,
+        attack: samples_for(attack, rate) as usize,
+        joined: false,
+        fresh: true,
+        seed,
+    }
+}
+
 /// Appends the cello's note at `hz`, `length` long with its [`RELEASE`], to
 /// `out` at `rate`, its attack `share` of its own; with `start_only` the start
 /// of a longer note, cut at `length`. Returns how many samples it appended.
@@ -100,16 +131,8 @@ pub(crate) fn render_note(
         within(attack, Micros((length.0 - RELEASE.0).max(0)))
     };
     let note = Bowed {
-        hz,
-        key: key_on(cello, hz),
-        start: 0,
-        written: 0,
-        end,
-        slurred: false,
-        attack: samples_for(attack, rate) as usize,
         joined: start_only,
-        fresh: true,
-        seed,
+        ..alone(cello, hz, end, attack, seed, rate)
     };
     let start = out.len();
     play(&[note], 1, &[], true, total, cello.vibrato, rate, out);

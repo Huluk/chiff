@@ -19,7 +19,7 @@ pub use stops::{OrganStop, Registration};
 pub use swell::Swell;
 
 pub(crate) use ranks::{key_of, sounds};
-pub(crate) use tone::render_note;
+pub(crate) use tone::{attack_point, render_note};
 
 use core::ops::RangeInclusive;
 

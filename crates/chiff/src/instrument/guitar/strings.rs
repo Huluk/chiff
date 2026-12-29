@@ -11,7 +11,7 @@ use crate::synth::curve::{Curve, curve_at};
 use crate::synth::filters::{butterworth, filter_in_place};
 use crate::synth::let_go::{INAUDIBLE, Ringing, Start, Swing, damping};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
-use crate::synth::{TAPS, double_rate, render_rate, rise, white_noise};
+use crate::synth::{TAPS, attack_point, double_rate, render_rate, rise, white_noise};
 use crate::time::{Micros, samples_for};
 
 use super::body::Body;
@@ -339,16 +339,7 @@ impl Plucked {
             NOISIER.0
         };
         let level = force * from_db(noisier * stroke.emphasis - RUSTLE);
-        // Times in µs: resting on the string or pushing it aside, slipping
-        // off it.
-        let (rest, slip) = match (stroke.attack, stroke.strummed) {
-            (GuitarAttack::Pick, false) => (2000, 300),
-            (GuitarAttack::Pick, true) => (0, 300),
-            (GuitarAttack::Finger, false) => (8000, 1500),
-            (GuitarAttack::Finger, true) => (6000, 2000),
-        };
-        // Plucked gently, the string slips off more slowly.
-        let slower = 2f64.powf(SLOWER * math::max(-stroke.emphasis, 0.0));
+        let (Micros(rest), slip) = slips(stroke.attack, stroke.strummed, stroke.emphasis);
         let (noise_at, noise) = match stroke.attack {
             GuitarAttack::Pick => (start, Vec::new()),
             GuitarAttack::Finger => (start, rustle(samples(rest), rate, level, seed)),
@@ -357,7 +348,7 @@ impl Plucked {
             hz: stroke.hz,
             emphasis: stroke.emphasis,
             start: start + samples(rest),
-            slip: samples((slip as f64 * slower).round() as i64),
+            slip: samples(slip.0),
             swings,
             held,
             force,
@@ -443,6 +434,25 @@ impl Plucked {
             *value += force;
         }
     }
+}
+
+/// How long finger or pick rests on a string or pushes it aside, and how long
+/// the string takes to slip off it, slower where plucked gently.
+fn slips(attack: GuitarAttack, strummed: bool, emphasis: f64) -> (Micros, Micros) {
+    let (rest, slip) = match (attack, strummed) {
+        (GuitarAttack::Pick, false) => (2000, 300),
+        (GuitarAttack::Pick, true) => (0, 300),
+        (GuitarAttack::Finger, false) => (8000, 1500),
+        (GuitarAttack::Finger, true) => (6000, 2000),
+    };
+    let slower = 2f64.powf(SLOWER * math::max(-emphasis, 0.0));
+    (Micros(rest), Micros((slip as f64 * slower).round() as i64))
+}
+
+/// When a string plucked so is heard to start: as it slips off.
+pub(super) fn attack_point(attack: GuitarAttack, strummed: bool, emphasis: f64) -> Micros {
+    let (rest, slip) = slips(attack, strummed, emphasis);
+    Micros(rest.0 + attack_point::of_rise(slip).0)
 }
 
 fn touch(kind: &Kind, attack: GuitarAttack) -> super::kinds::Touch {

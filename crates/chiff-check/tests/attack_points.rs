@@ -1,0 +1,152 @@
+//! `Renderer::attack_point` against what is rendered: where the sound first
+//! comes within 10 dB of the level it builds up to.
+
+use chiff::{
+    Cello, Clarinet, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, Harp, Harpsichord,
+    Instrument, Micros, Note, Onset, Organ, Piano, PianoKind, PlainTone, Registration, Renderer,
+    Singer, Sound, Voice,
+};
+
+const RATE: u32 = 48_000;
+
+/// Whether a sound keeps its level or dies away, which says what it builds up
+/// to: its level from 0.3 to 0.8 s, or its loudest.
+#[derive(Clone, Copy, PartialEq)]
+enum Lasts {
+    On,
+    DyingAway,
+}
+
+/// In ms, by the power over a period around each sample.
+fn rendered(samples: &[f32], hz: f64, lasts: Lasts) -> f64 {
+    let around = ((f64::from(RATE) / hz) as usize).max(96) / 2;
+    let mut sums = vec![0.0];
+    for &sample in &samples[..RATE as usize] {
+        sums.push(sums[sums.len() - 1] + f64::from(sample).powi(2));
+    }
+    let count = samples.len().min(RATE as usize);
+    let power = |from: usize, to: usize| (sums[to] - sums[from]) / (to - from) as f64;
+    let at = |i: usize| {
+        let (from, to) = (i.saturating_sub(around), (i + around).min(count));
+        (sums[to] - sums[from]) / (2 * around) as f64
+    };
+    let full = match lasts {
+        Lasts::On => power(14_400, 38_400),
+        Lasts::DyingAway => (0..count).map(at).fold(0.0, f64::max),
+    };
+    let start = (0..count).find(|&i| at(i) >= full / 10.0).unwrap();
+    start as f64 * 1000.0 / f64::from(RATE)
+}
+
+/// How much later, in ms, the notes of `instrument` at `keys` start than
+/// computed: the median, and the furthest from 0.
+fn late(instrument: Instrument, keys: &[i32], lasts: Lasts, onset: Onset) -> (f64, f64) {
+    let mut renderer = Renderer::new(RATE).unwrap().with_data(chiff_organ::data());
+    let mut late = Vec::new();
+    for &key in keys {
+        for seed in 0..3 {
+            let hz = 440.0 * 2f64.powf(f64::from(key - 69) / 12.0);
+            let note = Note::new(instrument.clone(), hz, Micros(1_100_000));
+            let note = note.seed(seed).onset(onset);
+            let computed = renderer.attack_point(&note).unwrap().0 as f64 / 1000.0;
+            let sound = renderer.render(&Sound::Note(note)).unwrap();
+            late.push(rendered(&sound.samples, hz, lasts) - computed);
+        }
+    }
+    late.sort_by(f64::total_cmp);
+    let furthest = late.iter().fold(0.0, |a: f64, b| a.max(b.abs()));
+    (late[late.len() / 2], furthest)
+}
+
+fn check(name: &str, late: (f64, f64), median: f64, furthest: f64) {
+    assert!(
+        late.0.abs() <= median && late.1 <= furthest,
+        "{name}: median {:.1} ms late, furthest {:.1} ms",
+        late.0,
+        late.1
+    );
+}
+
+/// A few ms: the strings' beats and the body's ringing are not computed.
+#[test]
+fn struck_and_plucked_notes_start_where_computed() {
+    let piano = |kind| Instrument::Piano(Piano::default().kind(kind));
+    let guitar = |attack| Instrument::Guitar(Guitar::default().attack(attack));
+    let harpsichord = Instrument::Harpsichord(Harpsichord::default());
+    for (name, instrument, keys) in [
+        ("grand", piano(PianoKind::Grand), [36, 60, 84]),
+        ("upright", piano(PianoKind::Upright), [36, 60, 84]),
+        ("harp", Instrument::Harp(Harp::default()), [40, 60, 80]),
+        ("harpsichord", harpsichord, [36, 60, 84]),
+        ("finger", guitar(GuitarAttack::Finger), [40, 55, 70]),
+        ("pick", guitar(GuitarAttack::Pick), [40, 55, 70]),
+    ] {
+        let late = late(instrument, &keys, Lasts::DyingAway, Onset::Natural);
+        check(name, late, 5.0, 10.0);
+    }
+}
+
+/// The level of a blown, bowed or sung note wavers as it goes on, so that
+/// single ones lie further off; a bow's bite is each time another.
+#[test]
+fn held_notes_start_where_computed() {
+    let organ = |stops| Instrument::Organ(Organ::default().registration(stops));
+    let voice = |singer| Instrument::Voice(Voice::new(singer));
+    let flute = |sound| Instrument::Flute(Flute::default().sound(sound));
+    let clarinet = || Instrument::Clarinet(Clarinet::default());
+    let own = Onset::Natural;
+    let tongued = Onset::Tongued {
+        attack_fraction: 0.4,
+    };
+    let bass = FluteSound::Only(FluteKind::Bass);
+    for (name, instrument, keys, onset, furthest) in [
+        (
+            "plain",
+            Instrument::PlainTone(PlainTone::default()),
+            [40, 60, 80],
+            own,
+            5.0,
+        ),
+        ("flute", flute(FluteSound::Blend), [60, 72, 84], own, 20.0),
+        ("bass flute", flute(bass), [48, 55, 60], own, 20.0),
+        (
+            "tongued flute",
+            flute(FluteSound::Blend),
+            [60, 72, 84],
+            tongued,
+            20.0,
+        ),
+        ("clarinet", clarinet(), [40, 60, 80], own, 6.0),
+        ("tongued clarinet", clarinet(), [40, 60, 80], tongued, 6.0),
+        (
+            "cello",
+            Instrument::Cello(Cello::default()),
+            [38, 50, 62],
+            own,
+            20.0,
+        ),
+        (
+            "light organ",
+            organ(Registration::LIGHT),
+            [36, 60, 84],
+            own,
+            8.0,
+        ),
+        (
+            "bright organ",
+            organ(Registration::BRIGHT),
+            [36, 60, 84],
+            own,
+            8.0,
+        ),
+        ("man", voice(Singer::male()), [43, 52, 62], own, 10.0),
+        ("woman", voice(Singer::female()), [57, 67, 77], own, 10.0),
+    ] {
+        check(
+            name,
+            late(instrument, &keys, Lasts::On, onset),
+            8.0,
+            furthest,
+        );
+    }
+}
