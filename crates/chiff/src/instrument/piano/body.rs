@@ -24,10 +24,8 @@ pub(super) fn soundboard(sample_rate: u32) -> Soundboard {
 /// four grands' fortissimo do, as far as `at_once` says. What the strike moves
 /// in the soundboard is heard with it.
 pub(super) fn swell(sound: &mut [f64], frequency: f64, emphasis: f64, at_once: f64, rate: u32) {
-    let time = duration_at(SWELLS, frequency);
-    let time = Micros((time.0 as f64 * 2f64.powf(-SOONER * emphasis)).round() as i64);
     let hard = at_once * math::max(emphasis, 0.0);
-    let from = SWELL_FROM + (HARD_FROM - SWELL_FROM) * hard;
+    let (time, from) = swelling(frequency, emphasis, hard);
     if hard == 0.0 {
         return swell_in(sound, rate, time, from, None);
     }
@@ -39,6 +37,29 @@ pub(super) fn swell(sound: &mut [f64], frequency: f64, emphasis: f64, at_once: f
         let missing = (1.0 - from) * (1.0 - rise(i as f64 / count as f64));
         *value += hard * missing * high;
     }
+}
+
+/// How long the struck tone at `frequency` takes to swell and the share of its
+/// level it starts at, `hard` as [`swell`] has it.
+fn swelling(frequency: f64, emphasis: f64, hard: f64) -> (Micros, f64) {
+    let time = duration_at(SWELLS, frequency);
+    let time = Micros((time.0 as f64 * 2f64.powf(-SOONER * emphasis)).round() as i64);
+    (time, SWELL_FROM + (HARD_FROM - SWELL_FROM) * hard)
+}
+
+/// The gain of the struck tone at `frequency`, `seconds` after the hammer
+/// touches the string, on which it stays for `contact` ms.
+pub(super) fn gain_at(
+    seconds: f64,
+    frequency: f64,
+    emphasis: f64,
+    at_once: f64,
+    contact: f64,
+) -> f64 {
+    let hard = at_once * math::max(emphasis, 0.0);
+    let (time, from) = swelling(frequency, emphasis, hard);
+    let up = |over: f64| rise(math::min(1.0, seconds / over));
+    up(contact / 1e3) * (from + (1.0 - from) * up(time.0 as f64 / 1e6))
 }
 
 /// How long in ms the struck tone takes to swell to its full level,

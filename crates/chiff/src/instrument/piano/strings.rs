@@ -11,10 +11,10 @@ use crate::synth::body::{Burst, Soundboard};
 use crate::synth::curve::{Curve, curve_at};
 use crate::synth::let_go::{INAUDIBLE as LOST, Ringing, Start, Swing, damping, size_of};
 use crate::synth::modal_string::{HIGHEST_PARTIAL, sharpness_of, spread_shape};
-use crate::synth::{TAPS, double_rate, render_rate, rise};
+use crate::synth::{TAPS, attack_point, double_rate, render_rate, rise};
 use crate::time::{Micros, samples_for};
 
-use super::body::{diffuse, hit, hit_samples, soundboard, swell};
+use super::body::{diffuse, gain_at, hit, hit_samples, soundboard, swell};
 use super::kinds::Kind;
 use super::tables::at;
 
@@ -199,6 +199,13 @@ impl<'a> Struck<'a> {
             board,
             strings,
         }
+    }
+
+    /// When the note is heard to start: as its tone swells.
+    pub(super) fn attack_point(kind: &Kind, hz: f64, emphasis: f64) -> Micros {
+        let contact = contact(hz, emphasis);
+        let gain = |seconds| gain_at(seconds, hz, emphasis, kind.at_once, contact);
+        attack_point::of_gain(gain, Micros(100_000))
     }
 
     fn times(&self) -> usize {

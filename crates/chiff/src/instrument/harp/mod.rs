@@ -14,6 +14,7 @@ use crate::sound::{Chord, Direction, Note, pitch_order};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
+pub(crate) use crate::synth::plucked::attack_point;
 use crate::synth::plucked::{
     PluckedNote, Pressed, Strings, plucked_let_go, plucked_level, synthesize_plucked,
 };

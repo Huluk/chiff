@@ -5,6 +5,7 @@ use core::f64::consts::PI;
 use crate::random::Random;
 
 pub(crate) mod additive;
+pub(crate) mod attack_point;
 pub(crate) mod body;
 pub(crate) mod curve;
 pub(crate) mod filters;

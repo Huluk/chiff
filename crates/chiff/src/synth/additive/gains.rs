@@ -210,13 +210,22 @@ pub(crate) fn bloom_envelopes(
             let mut curve = Vec::new();
             let mut j = 0;
             while j as f64 * seconds <= 2.0 * delay + seconds {
-                curve.push(rise(((j as f64 * seconds - delay) / delay).clamp(0.0, 1.0)));
+                curve.push(bloom_gain(delay, j as f64 * seconds));
                 j += 1;
             }
             curve
         })
         .collect();
     Envelopes { step, gains }
+}
+
+/// The gain, `seconds` into a note, of a partial that sets in after `delay`
+/// seconds.
+pub(crate) fn bloom_gain(delay: f64, seconds: f64) -> f64 {
+    if delay <= 0.0 {
+        return 1.0;
+    }
+    rise(((seconds - delay) / delay).clamp(0.0, 1.0))
 }
 
 /// Weight of a partial at `hz` in a bloom whose middle partials, from
