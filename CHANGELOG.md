@@ -9,6 +9,11 @@ What someone calling chiff meets differently, one section per version of
   comes up, on all instruments but the cello, the voice and the percussion
   (`Capability::Live`). In `chiff-midi`, `LiveInput` reads a MIDI keyboard, and the program
   `chiff-play` plays from one. In Rust for now ([guide](doc/live.md)).
+- **The harp has an emphasis**: on both harps a note, and each note of a roll, played
+  strongly is brighter and dies away sooner, gently duller and longer
+  ([guide](doc/instruments/harp.md#emphasis)). `Capability::Emphasis` is now supported on it.
+  At 0 nothing changes. `improvise::expression` therefore sets emphases on the harp too, and
+  a MIDI part's velocities change its tone.
 - **The clarinet takes an emphasis**, from a dark pianissimo to a reedy fortissimo, on
   notes and in tracks. `improvise::expression`, notes read from MIDI and playing live use it
   by themselves, so there loud and soft notes of a clarinet now differ in tone too. Without

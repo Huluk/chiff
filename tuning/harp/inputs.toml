@@ -18,6 +18,24 @@ by = "claude"
 date = "2026-12-27"
 why = "semitones from which a string no longer counts: on the concert harp that leaves two to four neighbours"
 
+[limits.strong_times]
+value = 3.0
+by = "claude"
+date = "2026-12-29"
+why = "how many times as far as recorded an emphasis of 1 changes the partials' levels, and one of -1 the other way: the concert harp's strong plucks are only 7 dB louder than its medium ones, a small part of what a harpist does; at 2 the owner heard at most 30 % of the change expected. At 3 the harp's high partials change about as much as the classical guitar's"
+
+[fixed.slips_sooner]
+value = 1.0
+by = "claude"
+date = "2026-12-29"
+why = "octaves by which the string slips off the finger sooner at an emphasis of 1 and later at -1, so that the start is sharper or softer too: a judgement, as strong plucks start brighter on both harps; the guitar's gentle plucks slip off later by 2"
+
+[fixed.brighter_from_hz]
+value = 400.0
+by = "claude"
+date = "2026-12-28"
+why = "in the flat middle of what `report` compares: from 250 to 700 Hz the error on strings held back is within 0.1 dB of the least"
+
 [fixed."slips.48"]
 value = 12.0
 by = "claude"

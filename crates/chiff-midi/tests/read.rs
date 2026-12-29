@@ -226,8 +226,10 @@ fn plays_as_loud_as_struck() {
     let emphasis = |notes: &[TrackNote]| -> Vec<f64> { notes.iter().map(|n| n.emphasis).collect() };
     assert_eq!(emphasis(&piano), [0.0, -1.0, 1.0, 0.0]);
     let harp = played(&file, Instrument::Harp(Harp::default()));
-    near(harp[1].gain_db, -12.04);
-    assert_eq!(emphasis(&harp), [0.0; 4]);
+    assert_eq!(emphasis(&harp), [0.0, -1.0, 1.0, 0.0]);
+    let flute = played(&file, Instrument::Flute(Flute::default()));
+    near(flute[1].gain_db, -12.04);
+    assert_eq!(emphasis(&flute), [0.0; 4]);
     let organ = played(&file, Instrument::Organ(Organ::default()));
     assert_eq!(organ[1].gain_db, 0.0);
     near(organ[3].gain_db, -132.04);

@@ -434,6 +434,7 @@ fn refuses_an_emphasis_at_its_event() {
         instrument,
         what: Capability::Emphasis,
     };
+    let harpsichord = || Instrument::Harpsichord(Harpsichord::default());
     let bad = |emphasis: Vec<f64>| Event::Chord(chord(&[60, 64], 400, 100).emphasis(emphasis));
     let played =
         |emphasis| Event::Note(TrackNote::new(Pitch::Key(60), ms(100), ms(100)).emphasis(emphasis));
@@ -455,18 +456,21 @@ fn refuses_an_emphasis_at_its_event() {
             refused(guitar(), style.clone(), played(-2.0)),
             Error::InvalidEmphasis { at: Some(1) }
         );
-        assert_eq!(
-            refused(Instrument::Harp(Harp::default()), style, played(1.0)),
-            unsupported(InstrumentKind::Harp)
-        );
+        // Every instrument that strums has an emphasis.
+        if style != Style::Strums {
+            assert_eq!(
+                refused(harpsichord(), style, played(1.0)),
+                unsupported(InstrumentKind::Harpsichord)
+            );
+        }
     }
     assert_eq!(
         refused(
-            Instrument::Harp(Harp::default()),
+            harpsichord(),
             Style::Harmony(Lead::None),
             bad(vec![0.5, 0.0])
         ),
-        unsupported(InstrumentKind::Harp)
+        unsupported(InstrumentKind::Harpsichord)
     );
     // A chord struck as notes, on an instrument without level-1 chords.
     let track = |emphasis| {

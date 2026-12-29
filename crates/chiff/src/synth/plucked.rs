@@ -5,7 +5,7 @@ use core::f64::consts::PI;
 
 use super::additive::finish_tone;
 use super::body::{RESONANCES, Soundboard};
-use super::curve::{Curve, duration_at};
+use super::curve::{Curve, duration_at, value_at};
 use super::let_go::{INAUDIBLE, Level, Ringing, Swing, damping};
 #[cfg(feature = "tuning")]
 use super::loudness::loudest_of;
@@ -24,23 +24,39 @@ use crate::time::{Micros, samples_for};
 /// start in thousandths of a turn.
 pub type PluckedString<'a> = (u8, &'a [(u32, u16, i16, u16)]);
 
-/// The strings of a harp and how much a pluck of one differs from its others: the
+/// The strings of a harp; how much a pluck of one differs from its others: the
 /// standard deviation of each partial's level in dB, the last also for those
-/// above, and of the logarithm of its loss.
+/// above, and of the logarithm of its loss; and what an emphasis of 1 adds.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Strings<'a> {
     pub(crate) recorded: &'a [PluckedString<'a>],
     pub(crate) varies: &'a [f64],
     pub(crate) fades: f64,
+    pub(crate) emphasis: Pressed<'a>,
 }
 
+/// What an emphasis of 1 adds to the partials of a string, and one of −1 takes
+/// away.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Pressed<'a> {
+    /// To their levels in dB, over the semitones by which they lie above the
+    /// string's pitch, or above [`BRIGHTER_FROM`] where that is higher.
+    pub(crate) brighter: &'a Curve,
+    /// To the logarithm of their losses, by note.
+    pub(crate) sooner: &'a Curve,
+}
+
+/// Below this many Hz a stronger pluck brightens nothing.
+pub(crate) const BRIGHTER_FROM: f64 = 400.0;
+
 /// One string of a plucked tone: sounding at `frequency`, touched at `start`,
-/// `gain` times as loud as others, plucked as `seed` has it.
+/// `gain` times as loud as others, plucked with `emphasis` and as `seed` has it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PluckedNote {
     pub(crate) frequency: f64,
     pub(crate) start: Micros,
     pub(crate) gain: f64,
+    pub(crate) emphasis: f64,
     pub(crate) seed: u64,
 }
 
@@ -50,6 +66,9 @@ const TOUCH: Micros = Micros(15_000);
 /// How long in ms the string takes to slip off the finger, a raised cosine,
 /// by note.
 pub(crate) const SLIPS: &Curve = &[(48, 12.0), (62, 6.0), (70, 3.0)];
+
+/// By how many octaves sooner it slips off at an emphasis of 1, and later at −1.
+pub(crate) const SLIPS_SOONER: f64 = 1.0;
 
 /// How loud the resonances of the board ring with a pluck, against those of
 /// the piano's under its strings, in dB.
@@ -141,7 +160,12 @@ fn sound(
         let ringing = swings(note, rate, harp);
         let left = &mut sound[slips..];
         let lasts = ringing.lasts().min(left.len());
-        let fade = samples_for(duration_at(slip, note.frequency), rate) as usize;
+        let mut slips_in = duration_at(slip, note.frequency);
+        if note.emphasis != 0.0 {
+            let times = 2f64.powf(-SLIPS_SOONER * note.emphasis);
+            slips_in = Micros((slips_in.0 as f64 * times).round() as i64);
+        }
+        let fade = samples_for(slips_in, rate) as usize;
         let swelling = |ringing: &Ringing, count: usize| {
             let mut tone = ringing.force(0, count, count, 1.0);
             for (i, tone) in tone.iter_mut().take(fade).enumerate() {
@@ -194,6 +218,7 @@ pub fn heard(string: PluckedString<'_>, hz: f64, slip: Option<f64>) -> (Vec<f64>
         frequency: hz,
         start: Micros(0),
         gain: 1.0,
+        emphasis: 0.0,
         seed: 0,
     };
     // As the string is on the whole.
@@ -201,6 +226,10 @@ pub fn heard(string: PluckedString<'_>, hz: f64, slip: Option<f64>) -> (Vec<f64>
         recorded: &[string],
         varies: &[],
         fades: 0.0,
+        emphasis: Pressed {
+            brighter: &[(0, 0.0)],
+            sooner: &[(0, 0.0)],
+        },
     };
     let slip = slip.map(|ms| [(0, ms)]);
     let slip = slip.as_ref().map_or(SLIPS, |slip| slip);
@@ -232,17 +261,43 @@ pub fn partial_of(ratio: f64) -> f64 {
 /// When the partials of a pluck are as strong together as the string's, in s.
 const AS_STRONG: f64 = 0.06;
 
+/// The power of `string`'s swings, their pitches, losses, sizes and phases,
+/// together.
+fn power(string: &[(f64, f64, f64, f64)]) -> f64 {
+    let swings = string.iter();
+    let powers = swings.map(|&(_, loss, size, _)| (size * (-loss * AS_STRONG).exp()).powi(2));
+    powers.sum::<f64>()
+}
+
+/// Sizes `string` so that its power is `before` again.
+fn as_strong(string: &mut [(f64, f64, f64, f64)], before: f64) {
+    let after = power(string);
+    if after > 0.0 {
+        let gain = (before / after).sqrt();
+        string.iter_mut().for_each(|swing| swing.2 *= gain);
+    }
+}
+
+/// `string`, sounding at `hz`, plucked with `emphasis`: stronger, its high
+/// partials are louder against the others, and all fall sooner; together they
+/// are as strong.
+fn pressed(string: &mut [(f64, f64, f64, f64)], by: &Pressed, hz: f64, emphasis: f64) {
+    let before = power(string);
+    let from = note_of(hz.max(BRIGHTER_FROM));
+    for (ratio, loss, size, _) in string.iter_mut() {
+        let note = note_of(hz * *ratio);
+        *size *= from_db(emphasis * value_at(by.brighter, note - from));
+        *loss *= (emphasis * value_at(by.sooner, note)).exp();
+    }
+    as_strong(string, before);
+}
+
 /// `string`, its swings' pitches, losses, sizes and phases, as one pluck has
 /// it: each partial somewhat stronger or weaker and falling faster or slower
 /// than on the whole, by `harp`'s spread and `seed`, all together as strong.
 fn plucked(string: &mut [(f64, f64, f64, f64)], harp: &Strings, seed: i64) {
     let Some(&last) = harp.varies.last() else {
         return;
-    };
-    let power = |string: &[(f64, f64, f64, f64)]| {
-        let swings = string.iter();
-        let powers = swings.map(|&(_, loss, size, _)| (size * (-loss * AS_STRONG).exp()).powi(2));
-        powers.sum::<f64>()
     };
     let before = power(string);
     for (ratio, loss, size, _) in string.iter_mut() {
@@ -258,11 +313,7 @@ fn plucked(string: &mut [(f64, f64, f64, f64)], harp: &Strings, seed: i64) {
         *size *= from_db(level * normal());
         *loss *= (harp.fades * normal()).exp();
     }
-    let after = power(string);
-    if after > 0.0 {
-        let gain = (before / after).sqrt();
-        string.iter_mut().for_each(|swing| swing.2 *= gain);
-    }
+    as_strong(string, before);
 }
 
 /// The string of `harp` nearest to `note`, sounding at its pitch: its
@@ -278,6 +329,9 @@ fn swings(note: &PluckedNote, rate: u32, harp: &Strings) -> Ringing {
         (ratio < highest || partial_of(ratio) == 1.0).then_some((ratio, loss, size, phase))
     });
     let mut kept: Vec<_> = kept.collect();
+    if note.emphasis != 0.0 {
+        pressed(&mut kept, &harp.emphasis, frequency, note.emphasis);
+    }
     plucked(
         &mut kept,
         harp,
@@ -289,4 +343,46 @@ fn swings(note: &PluckedNote, rate: u32, harp: &Strings) -> Ringing {
         .collect();
     let whole: f64 = kept.iter().map(|&(_, _, size, _)| size * size).sum();
     Ringing::free(swings, INAUDIBLE * whole.sqrt())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A string is about as loud among others whatever its emphasis: a chord's
+    /// balance is left to its accent.
+    #[test]
+    fn is_as_loud_with_any_emphasis() {
+        let string = [
+            (100_000, 20, 0, 0),
+            (200_300, 30, -300, 0),
+            (300_900, 45, -900, 0),
+            (402_000, 60, -1200, 0),
+            (603_000, 80, -1500, 0),
+        ];
+        let harp = Strings {
+            recorded: &[(60, &string)],
+            varies: &[],
+            fades: 0.0,
+            emphasis: Pressed {
+                brighter: &[(0, 0.0), (12, 8.0)],
+                sooner: &[(0, 0.5)],
+            },
+        };
+        let loud = |emphasis: f64| {
+            let note = PluckedNote {
+                frequency: 262.0,
+                start: Micros(0),
+                gain: 1.0,
+                emphasis,
+                seed: 0,
+            };
+            let sound = sound(&[note], 48_000, &harp, 24_000, None, SLIPS);
+            super::super::loudness::loudest_of(&sound, 48_000, &mut Vec::new())
+        };
+        for emphasis in [-1.0, 1.0] {
+            let off = loud(emphasis) - loud(0.0);
+            assert!(off.abs() < 1.5, "{emphasis}: {off}");
+        }
+    }
 }

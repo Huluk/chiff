@@ -12,8 +12,15 @@ pub(crate) type Curve = [(i32, f64)];
 /// Hz scale: an axis, not a tuning, so a caller's A4 does not enter, as
 /// pitches arrive in Hz.
 pub(crate) fn curve_at(curve: &Curve, hz: f64) -> f64 {
-    let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, hz);
+    let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, note_of(hz));
     a * (b / a).powf(t)
+}
+
+/// `curve`, of values such as dB that may be 0, at `note`, interpolated evenly
+/// and held beyond its ends.
+pub(crate) fn value_at(curve: &Curve, note: f64) -> f64 {
+    let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, note);
+    a + (b - a) * t
 }
 
 /// Levels of harmonics in dB by MIDI note, harmonic n at `db[n - 1]`.
@@ -26,7 +33,7 @@ pub(crate) const SILENT: f64 = -60.0;
 /// Amplitudes of the harmonics of `curve` at `hz`, interpolated in dB and
 /// held beyond its ends.
 pub(crate) fn harmonic_curve_at(curve: &HarmonicCurve, hz: f64) -> Vec<f64> {
-    let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, hz);
+    let (&(_, a), &(_, b), t) = around(curve, |&(note, _)| note, note_of(hz));
     let at = |db: &[f64], n: usize| db.get(n).copied().unwrap_or(SILENT);
     (0..a.len().max(b.len()))
         .map(|n| {
@@ -36,10 +43,9 @@ pub(crate) fn harmonic_curve_at(curve: &HarmonicCurve, hz: f64) -> Vec<f64> {
         .collect()
 }
 
-/// The points of `curve` around `hz` and how far it lies from the first
+/// The points of `curve` around `note` and how far it lies from the first
 /// towards the second, from 0 to 1.
-pub(crate) fn around<T>(curve: &[T], note_at: impl Fn(&T) -> i32, hz: f64) -> (&T, &T, f64) {
-    let note = note_of(hz);
+pub(crate) fn around<T>(curve: &[T], note_at: impl Fn(&T) -> i32, note: f64) -> (&T, &T, f64) {
     if curve.len() == 1 {
         return (&curve[0], &curve[0], 0.0);
     }

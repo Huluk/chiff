@@ -161,7 +161,7 @@ fn a_long_note_goes_on_until_the_longest() {
     player.play(LiveEvent::On(LiveNote::new(72)));
     let mut out = Vec::new();
     play(&live, &mut player, 5_900, &mut out);
-    for second in out[BLOCK * 10..].chunks_exact(RATE as usize / 10) {
+    for second in out[BLOCK * 10..].as_chunks::<{ RATE as usize / 10 }>().0 {
         assert!(second.iter().any(|s| s.abs() > 0.01));
     }
     play(&live, &mut player, 200, &mut out);

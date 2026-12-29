@@ -72,7 +72,7 @@ pub struct Note {
     /// of its own. Outside −1 to 1, or NaN, it is
     /// [`Error::InvalidEmphasis`]; any but 0 on an instrument without it
     /// ([`Capability::Emphasis`]), for now all but the piano,
-    /// the guitar and the clarinet, is [`Error::Unsupported`].
+    /// the guitar, the harp and the clarinet, is [`Error::Unsupported`].
     pub emphasis: f64,
 }
 
@@ -462,7 +462,9 @@ pub enum Spread {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instrument::{Claves, Guitar, Harp, InstrumentKind, Metronome, PlainTone, Vowel};
+    use crate::instrument::{
+        Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, PlainTone, Vowel,
+    };
 
     #[test]
     fn sets_options() {
@@ -598,9 +600,9 @@ mod tests {
             assert_eq!(offsets(guitar(), emphasis), error);
         }
         assert_eq!(
-            offsets(Instrument::Harp(Harp::default()), &[0.5, 0.0]),
+            offsets(Instrument::Harpsichord(Harpsichord::default()), &[0.5, 0.0]),
             Err(Error::Unsupported {
-                instrument: InstrumentKind::Harp,
+                instrument: InstrumentKind::Harpsichord,
                 what: Capability::Emphasis
             })
         );

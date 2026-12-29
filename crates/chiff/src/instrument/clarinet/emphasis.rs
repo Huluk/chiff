@@ -1,6 +1,7 @@
 //! What an emphasis changes: the level of each partial against the
 //! fundamental, by note and Hz.
 
+use crate::math::note_of;
 use crate::signal::from_db;
 use crate::synth::curve::around;
 
@@ -27,7 +28,7 @@ pub(super) fn emphasise(
         return;
     }
     let change = if emphasis > 0.0 { strong } else { gentle };
-    let ((_, a), (_, b), t) = around(change, |&(note, _)| note, hz);
+    let ((_, a), (_, b), t) = around(change, |&(note, _)| note, note_of(hz));
     let row: Row = std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t);
     for (n, partial) in partials.iter_mut().enumerate().skip(1) {
         *partial *= from_db(emphasis.abs() * at(&row, (n + 1) as f64 * hz));

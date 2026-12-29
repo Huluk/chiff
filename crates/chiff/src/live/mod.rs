@@ -104,7 +104,7 @@ impl Live {
 
     /// Whether the start of every key is rendered, at an emphasis of 0. A key played
     /// before its start is there sounds as soon as it is. The other emphases of the
-    /// piano and the guitar follow, as [`Live::render_next`] goes on; until one is
+    /// piano, the guitar, the harp and the clarinet follow, as [`Live::render_next`] goes on; until one is
     /// there, a key sounds at the nearest that is. The 88 keys of a piano take
     /// about 60 MB in all.
     pub fn ready(&self) -> bool {

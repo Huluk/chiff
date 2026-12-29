@@ -19,6 +19,7 @@ see its entry.
   - The concert harp: on that of the Versilian Community Sample Library,
     Versilian Studios LLC, CC0, <https://github.com/sgossner/VCSL>, drawn half way
     to the neighbours too.
+  - What an emphasis changes on both: on the medium and strong plucks of both.
 - Release of both harps (`crates/chiff/src/instrument/harp/mod.rs`): how fast
   strings stopped by the hand fall, measured in chiff on the recordings of
   HARPSET, Lucía Mena García (2026), CC BY 4.0,
