@@ -1,4 +1,4 @@
-//! Which keys a chord is played on: a bass on the root and the whole chord close above
+//! Which keys a chord is played on: a bass on the root, or the chord's own, and the whole chord close above
 //! it, in the inversion nearest the chord before. The placement is Tontreffer's.
 
 use crate::arrange::harmony::Chord;
@@ -16,7 +16,7 @@ pub(super) fn voice(chords: &[Chord]) -> Vec<Vec<u8>> {
     let mut before = vec![FIRST];
     let voiced = chords.iter().map(|&chord| {
         before = nearest(chord, &before);
-        let bass = from(LOWEST_BASS, chord.root);
+        let bass = from(LOWEST_BASS, chord.lowest());
         std::iter::once(bass)
             .chain(before.iter().copied())
             .collect()
@@ -34,9 +34,7 @@ fn nearest(chord: Chord, before: &[u8]) -> Vec<u8> {
 
 /// The inversions of `chord` in close position, from the root position up.
 fn inversions(chord: Chord) -> impl Iterator<Item = Vec<u8>> {
-    let mut steps = chord.kind.quality().to_vec();
-    // A triad has its octave on top, no note of its own.
-    steps.retain(|&step| step < 12);
+    let steps: Vec<u8> = chord.kind.steps().collect();
     (0..steps.len()).map(move |lowest| {
         let mut turned = steps.clone();
         turned.rotate_left(lowest);
@@ -58,19 +56,6 @@ mod tests {
 
     use super::*;
     use crate::arrange::harmony::ChordKind::{self, *};
-
-    const KINDS: [ChordKind; 10] = [
-        Major,
-        Minor,
-        Seventh,
-        MinorSeventh,
-        MajorSeventh,
-        Diminished,
-        Sixth,
-        MinorSixth,
-        HalfDiminished,
-        SeventhFlatFive,
-    ];
 
     fn keys(row: &[(u8, ChordKind)]) -> Vec<Vec<u8>> {
         let chords = row.iter().map(|&(root, kind)| Chord::new(root, kind));
@@ -107,7 +92,7 @@ mod tests {
     #[test]
     fn plays_every_chord_whole_and_nearest() {
         let chords: Vec<Chord> = (0..12)
-            .flat_map(|root| KINDS.map(|kind| Chord::new(root, kind)))
+            .flat_map(|root| ChordKind::ALL.map(|kind| Chord::new(root, kind)))
             .collect();
         let mut reached = BTreeSet::new();
         let mut open = vec![vec![FIRST]];
@@ -116,7 +101,7 @@ mod tests {
             for &chord in &chords {
                 let keys = nearest(chord, &before);
                 let class = |step: u8| (chord.root + step) % 12;
-                let classes: BTreeSet<u8> = chord.kind.quality().map(class).into();
+                let classes: BTreeSet<u8> = chord.kind.steps().map(class).collect();
                 let is_whole = |keys: &[u8]| {
                     keys.iter().map(|key| key % 12).collect::<BTreeSet<_>>() == classes
                 };
@@ -147,7 +132,7 @@ mod tests {
             }
         }
         // 58 before the first, then every inversion, chords of the same notes once.
-        assert_eq!(checked, 120 * (1 + reached.len()));
+        assert_eq!(checked, chords.len() * (1 + reached.len()));
         let all: BTreeSet<Vec<u8>> = chords.iter().flat_map(|&c| inversions(c)).collect();
         assert_eq!(reached, all);
     }

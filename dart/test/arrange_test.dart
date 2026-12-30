@@ -278,7 +278,7 @@ void main() {
     expect(findVoicings([]), isEmpty);
     expect(
       () => findVoicings([
-        {'root': 0, 'kind': 'sus4'},
+        {'root': 0, 'kind': 'sus'},
       ]),
       throwsA(
         isA<ChiffException>().having(

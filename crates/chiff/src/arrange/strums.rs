@@ -318,10 +318,12 @@ mod tests {
     const C: Chord = Chord {
         root: 0,
         kind: ChordKind::Major,
+        bass: None,
     };
     const G: Chord = Chord {
         root: 7,
         kind: ChordKind::Major,
+        bass: None,
     };
 
     /// `count` notes of `length` from `start` on.

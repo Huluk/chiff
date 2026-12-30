@@ -199,6 +199,12 @@ pub(crate) struct ChordJson {
     #[serde(deserialize_with = "pitch_class")]
     root: u8,
     kind: ChordKindJson,
+    #[serde(
+        default,
+        deserialize_with = "other_bass",
+        skip_serializing_if = "Option::is_none"
+    )]
+    bass: Option<u8>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy)]
@@ -223,6 +229,28 @@ enum ChordKindJson {
     HalfDiminished,
     #[serde(rename = "7b5")]
     SeventhFlatFive,
+    #[serde(rename = "sus2")]
+    SuspendedSecond,
+    #[serde(rename = "sus4")]
+    SuspendedFourth,
+    #[serde(rename = "add9")]
+    AddedNinth,
+    #[serde(rename = "aug")]
+    Augmented,
+    #[serde(rename = "dim7")]
+    DiminishedSeventh,
+    #[serde(rename = "9")]
+    Ninth,
+    #[serde(rename = "m9")]
+    MinorNinth,
+    #[serde(rename = "maj9")]
+    MajorNinth,
+}
+
+fn other_bass<'de, D: Deserializer<'de>>(from: D) -> Result<Option<u8>, D::Error> {
+    #[derive(Deserialize)]
+    struct Class(#[serde(deserialize_with = "pitch_class")] u8);
+    Ok(Option::<Class>::deserialize(from)?.map(|class| class.0))
 }
 
 fn pitch_class<'de, D: Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
@@ -302,7 +330,8 @@ fn harmony(
 
 impl ChordJson {
     pub(crate) fn read(&self) -> Chord {
-        Chord::new(self.root, self.kind.into())
+        let chord = Chord::new(self.root, self.kind.into());
+        self.bass.map_or(chord, |bass| chord.bass(bass))
     }
 }
 
@@ -419,6 +448,7 @@ impl From<Chord> for ChordJson {
         ChordJson {
             root: chord.root,
             kind,
+            bass: chord.bass,
         }
     }
 }
@@ -548,6 +578,14 @@ impl From<ChordKindJson> for ChordKind {
             ChordKindJson::MinorSixth => ChordKind::MinorSixth,
             ChordKindJson::HalfDiminished => ChordKind::HalfDiminished,
             ChordKindJson::SeventhFlatFive => ChordKind::SeventhFlatFive,
+            ChordKindJson::SuspendedSecond => ChordKind::SuspendedSecond,
+            ChordKindJson::SuspendedFourth => ChordKind::SuspendedFourth,
+            ChordKindJson::AddedNinth => ChordKind::AddedNinth,
+            ChordKindJson::Augmented => ChordKind::Augmented,
+            ChordKindJson::DiminishedSeventh => ChordKind::DiminishedSeventh,
+            ChordKindJson::Ninth => ChordKind::Ninth,
+            ChordKindJson::MinorNinth => ChordKind::MinorNinth,
+            ChordKindJson::MajorNinth => ChordKind::MajorNinth,
         }
     }
 }

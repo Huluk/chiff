@@ -343,7 +343,7 @@ pub fn chords(tune: &Tune, key: Key) -> Result<Vec<(i64, Chord)>, TuneError> {
 /// The MIDI keys to play each of `chords` on, from the lowest up, for a caller that knows
 /// when and how to play them. It needs no melody, bars or key.
 ///
-/// The lowest is the root, from E2 to E flat 3. Above it lies the whole chord in close
+/// The lowest is the root, or the chord's own bass, from E2 to E flat 3. Above it lies the whole chord in close
 /// position, its lowest note from E3 to E flat 4, in the inversion nearest these upper
 /// notes of the chord before: the fewest semitones from each note to the nearest one
 /// there, added up; the earlier inversion of equals, the root position first. The first
@@ -417,12 +417,13 @@ pub fn strums(
     strums::strummed(tune, chords, strumming)
 }
 
-/// The keys a guitar in standard tuning plays `chord` with, rising from its root:
+/// The keys a guitar in standard tuning plays `chord` with, rising from its root or its own bass:
 /// four to six strings, open and low on the neck where it can.
 ///
 /// In a `tuning` other than equal temperament they are two, so that nothing beats: the
-/// root and the lowest fifth above it, or the lowest third where that fifth is more than
-/// 10 cents from pure.
+/// lowest and the lowest fifth above it, or the lowest third where that fifth is more than
+/// 10 cents from pure; over a bass with neither above it, a clean fourth or a sixth, or it
+/// sounds alone.
 pub fn grip(chord: Chord, tuning: &TuningTable) -> Vec<u8> {
     let keys = grips::gripped(&[chord]).swap_remove(0).keys;
     if grips::is_equal(tuning) {

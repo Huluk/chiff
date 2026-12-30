@@ -101,6 +101,22 @@ if let Some(key) = key(&tune)? { // D minor, F major or G Dorian
 
 `downbeat(&tune)` guesses the first bar line where the score does not say.
 
+### Kinds of chord
+
+`Chord::new(root, kind)` takes the root as 0 to 11, from C to B:
+
+| | `ChordKind` |
+|---|---|
+| Three notes | `Major`, `Minor`, `Diminished`, `Augmented`, `SuspendedSecond`, `SuspendedFourth` |
+| Four | `Seventh`, `MinorSeventh`, `MajorSeventh`, `HalfDiminished`, `DiminishedSeventh`, `SeventhFlatFive`, `Sixth`, `MinorSixth`, `AddedNinth` |
+| Five | `Ninth`, `MinorNinth`, `MajorNinth` |
+
+A chord over another bass, as D/F♯, is `Chord::new(2, ChordKind::Major).bass(6)`.
+The bass may be any note. [Strums](#strums) and [voicings](#voicings) play it; the hands and
+the fingerstyle guitar find basses of their own, and leave a ninth out.
+
+`chords` itself finds only major, minor and diminished chords and sevenths.
+
 ### Voicings
 
 `voicings(&chords)` says which keys to play chords on, for when you know yourself when and
@@ -112,8 +128,8 @@ let row = [Chord::new(0, ChordKind::Major), Chord::new(9, ChordKind::Minor)];
 assert_eq!(voicings(&row), [[48, 52, 55, 60], [45, 52, 57, 60]]);
 ```
 
-- The lowest key is the root, from E2 up. The whole chord lies close above it, from E3 up,
-  sixths and sevenths too.
+- The lowest key is the root, or the chord's own [bass](#kinds-of-chord), from E2 up. The
+  whole chord lies close above it, from E3 up, sixths, sevenths and ninths too.
 - Each chord takes the inversion nearest the one before in the list. So give a song as one
   list: a chord alone, or at the start of a phrase, may lie differently.
 - To play them under a melody in the same track, make them notes of `Hand::Lower`.
@@ -228,7 +244,7 @@ let track = Track::new(guitar, Style::Strums, events.collect());
 
 - `from(tick)`: where the strums start. Below 0 they play before the tune.
 - `tuning(table)`: the tuning of your session, if it is not equal temperament.
-  Then two strings are struck in place of the grip, the root with a fifth or a
+  Then two strings are struck in place of the grip, the bass with a fifth or a
   third, so that nothing beats.
 
 `grip(chord, &tuning)` gives the keys a guitar plays a single chord with.

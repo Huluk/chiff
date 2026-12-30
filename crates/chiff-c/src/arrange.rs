@@ -385,6 +385,14 @@ mod tests {
             ("m6", ChordKind::MinorSixth),
             ("m7b5", ChordKind::HalfDiminished),
             ("7b5", ChordKind::SeventhFlatFive),
+            ("sus2", ChordKind::SuspendedSecond),
+            ("sus4", ChordKind::SuspendedFourth),
+            ("add9", ChordKind::AddedNinth),
+            ("aug", ChordKind::Augmented),
+            ("dim7", ChordKind::DiminishedSeventh),
+            ("9", ChordKind::Ninth),
+            ("m9", ChordKind::MinorNinth),
+            ("maj9", ChordKind::MajorNinth),
         ];
         let modes = [
             ("major", Mode::Major),
@@ -929,10 +937,10 @@ mod tests {
             ),
             (
                 &song,
-                with(r#""chords": [[0, {"root": 0, "kind": "sus4"}]]"#),
+                with(r#""chords": [[0, {"root": 0, "kind": "sus"}]]"#),
                 CHIFF_ERROR_BAD_JSON,
                 UNKNOWN,
-                "unknown variant `sus4`",
+                "unknown variant `sus`",
             ),
             (
                 &song,

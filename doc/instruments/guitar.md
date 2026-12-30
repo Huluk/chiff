@@ -20,7 +20,7 @@ let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
 | `attack` | `Pick`, `Finger` | a finger for a note; for a strum a pick on steel, the thumb on nylon |
 
 A note is played on the string where it lies lowest on the neck, a chord from the highest
-note down, one to a string. The strings are tuned E2 A2 D3 G3 B3 E4; below E2 a string
+note down, one to a string, or where a hand would grip it without skipping a string. The strings are tuned E2 A2 D3 G3 B3 E4; below E2 a string
 is tuned down.
 
 ## Hammer-ons and pull-offs

@@ -265,7 +265,7 @@ test("finds the keys to play chords on", () => {
     [45, 52, 57, 60],
   ]);
   assert.deepEqual(findVoicings([]), []);
-  assert.throws(() => findVoicings([{ root: 0, kind: "sus4" }]), {
+  assert.throws(() => findVoicings([{ root: 0, kind: "sus" }]), {
     code: "bad_json",
   });
 });

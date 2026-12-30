@@ -938,18 +938,7 @@ mod tests {
     /// own notes but in a moving bass and where a figure rises; in a hymn all but its fifth.
     #[test]
     fn plays_every_kind_of_chord() {
-        for kind in [
-            ChordKind::Major,
-            ChordKind::Minor,
-            ChordKind::Seventh,
-            ChordKind::MinorSeventh,
-            ChordKind::MajorSeventh,
-            ChordKind::Diminished,
-            ChordKind::Sixth,
-            ChordKind::MinorSixth,
-            ChordKind::HalfDiminished,
-            ChordKind::SeventhFlatFive,
-        ] {
+        for kind in ChordKind::ALL {
             for root in 0..12 {
                 let of = kind.quality().map(|above| (root + above) % 12);
                 let given = chords_at(&[(0, root, kind)]);

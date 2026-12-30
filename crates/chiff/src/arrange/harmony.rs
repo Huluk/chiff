@@ -54,7 +54,7 @@ pub enum Mode {
     Mixolydian,
 }
 
-/// A chord: its root and its kind.
+/// A chord: its root, its kind and, where that is not the root, its lowest note.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Chord {
@@ -62,11 +62,36 @@ pub struct Chord {
     /// octaves higher.
     pub root: u8,
     pub kind: ChordKind,
+    /// The pitch class of the lowest note where that is not the root, as F♯ in D/F♯,
+    /// counted as the root: a note of the chord or any other.
+    /// [`strums()`](crate::arrange::strums()), [`grip()`](crate::arrange::grip()) and
+    /// [`voicings()`](crate::arrange::voicings()) play it. The hands and
+    /// [`fingerstyle()`](crate::arrange::fingerstyle()) write basses of their own and
+    /// do not look at it.
+    pub bass: Option<u8>,
 }
 
 impl Chord {
     pub fn new(root: u8, kind: ChordKind) -> Chord {
-        Chord { root, kind }
+        Chord {
+            root,
+            kind,
+            bass: None,
+        }
+    }
+
+    /// The chord over another lowest note than its root:
+    /// `Chord::new(2, ChordKind::Major).bass(6)` is D/F♯.
+    pub fn bass(self, bass: u8) -> Chord {
+        Chord {
+            bass: Some(bass),
+            ..self
+        }
+    }
+
+    /// The pitch class of its lowest note.
+    pub(crate) fn lowest(self) -> u8 {
+        self.bass.unwrap_or(self.root) % 12
     }
 }
 
@@ -92,10 +117,27 @@ pub enum ChordKind {
     HalfDiminished,
     /// A seventh chord with a diminished fifth, as C7♭5.
     SeventhFlatFive,
+    /// A major second in place of the third, as Csus2.
+    SuspendedSecond,
+    /// A fourth in place of the third, as Csus4.
+    SuspendedFourth,
+    /// A major triad with a major ninth, as Cadd9.
+    AddedNinth,
+    /// A major triad with an augmented fifth, as C+.
+    Augmented,
+    /// A diminished triad with a diminished seventh, as C°7.
+    DiminishedSeventh,
+    /// A seventh chord with a major ninth, as C9.
+    Ninth,
+    /// A minor seventh chord with a major ninth, as Cm9.
+    MinorNinth,
+    /// A major seventh chord with a major ninth, as Cmaj9.
+    MajorNinth,
 }
 
 /// The notes of a chord above its root, in semitones: root, third, fifth and
-/// what comes on top, the sixth, the seventh or the octave.
+/// what comes on top, the sixth, the seventh or the octave. What the hands play:
+/// a ninth is left out ([`ChordKind::steps`] has it).
 pub(crate) type Quality = [u8; 4];
 
 impl ChordKind {
@@ -111,8 +153,51 @@ impl ChordKind {
             ChordKind::MinorSixth => [0, 3, 7, 9],
             ChordKind::HalfDiminished => [0, 3, 6, 10],
             ChordKind::SeventhFlatFive => [0, 4, 6, 10],
+            ChordKind::SuspendedSecond => [0, 2, 7, 12],
+            ChordKind::SuspendedFourth => [0, 5, 7, 12],
+            ChordKind::AddedNinth => [0, 4, 7, 12],
+            ChordKind::Augmented => [0, 4, 8, 12],
+            ChordKind::DiminishedSeventh => [0, 3, 6, 9],
+            ChordKind::Ninth => [0, 4, 7, 10],
+            ChordKind::MinorNinth => [0, 3, 7, 10],
+            ChordKind::MajorNinth => [0, 4, 7, 11],
         }
     }
+
+    /// All its notes above the root within an octave, rising from the root.
+    pub(crate) fn steps(self) -> impl Iterator<Item = u8> {
+        let quality = self.quality();
+        let ninth = matches!(
+            self,
+            ChordKind::AddedNinth
+                | ChordKind::Ninth
+                | ChordKind::MinorNinth
+                | ChordKind::MajorNinth
+        );
+        (0..12).filter(move |step| quality.contains(step) || ninth && *step == 2)
+    }
+
+    #[cfg(test)]
+    pub(crate) const ALL: [ChordKind; 18] = [
+        ChordKind::Major,
+        ChordKind::Minor,
+        ChordKind::Seventh,
+        ChordKind::MinorSeventh,
+        ChordKind::MajorSeventh,
+        ChordKind::Diminished,
+        ChordKind::Sixth,
+        ChordKind::MinorSixth,
+        ChordKind::HalfDiminished,
+        ChordKind::SeventhFlatFive,
+        ChordKind::SuspendedSecond,
+        ChordKind::SuspendedFourth,
+        ChordKind::AddedNinth,
+        ChordKind::Augmented,
+        ChordKind::DiminishedSeventh,
+        ChordKind::Ninth,
+        ChordKind::MinorNinth,
+        ChordKind::MajorNinth,
+    ];
 }
 
 /// The harmony of a piece: its key and its chords, as the caller knows them, as
