@@ -24,6 +24,7 @@ use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
 
 use self::kinds::{Kind, kind};
+pub(crate) use self::strings::{MEET, Swinging};
 use self::strings::{Played, Stroke};
 use self::strum::{drawn, offsets, strings_of};
 
@@ -81,6 +82,11 @@ impl Alone<'_> {
             place: drawn(string, self.seed).place,
         };
         Played::new(kind, &[stroke], self.seed, rate)
+    }
+
+    /// How its string swings.
+    pub(crate) fn swinging(&self, rate: u32) -> Option<Swinging> {
+        self.played(rate).swinging()
     }
 
     /// Appends the note, `length` long, to `out` at `rate`; returns how many

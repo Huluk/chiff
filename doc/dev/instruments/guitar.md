@@ -27,6 +27,8 @@ near 170 Hz on the archtop) and many small ones above. They are kept
 milder than on a real guitar, where neighbouring notes differ more in
 level and tone than a caller would want.
 
+In a track a note is plucked [in step](../planner.md#in-step) with the strings that ring.
+
 ## Strums
 
 `Direction::Rising` is the down-stroke, from the lowest string;

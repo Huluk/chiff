@@ -17,6 +17,7 @@ mod cello;
 mod chords;
 mod clips;
 mod hits;
+mod in_step;
 mod refusals;
 mod releases;
 mod voice;

@@ -8,6 +8,7 @@ mod clip;
 mod expected;
 pub(crate) mod hands;
 pub(crate) mod harmony;
+mod in_step;
 mod loudness;
 pub(crate) use loudness::Estimate;
 mod melody;
