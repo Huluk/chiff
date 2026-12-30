@@ -328,7 +328,9 @@ late. For more to choose, pass a `RubatoStyle`:
 
 - `slow_ending(false)`: for a piece that is repeated. It ends at its written time.
 - `melody_lead(time)`: how much earlier the melody comes, 0 to 30 ms. Without it,
-  16 ms times the strength.
+  16 ms times the strength. On the piano a melody louder than the notes under it comes
+  earlier still, as its keys are struck harder: twice as much at 9 dB. So apply the rubato
+  after the expression.
 
 `cargo run --release -p chiff --example piano_expression -- DIR` renders four
 short pieces without expression and rubato, with each and with both.
