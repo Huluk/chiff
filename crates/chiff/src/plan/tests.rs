@@ -279,7 +279,7 @@ fn gives_the_placements_of_a_stretch() {
         Style::Strums,
         vec![
             note(60, 0, 2000),
-            note(62, 500, 100),
+            note(55, 500, 100),
             note(64, 1000, 100),
             note(65, 3000, 100),
         ],

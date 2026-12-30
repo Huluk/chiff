@@ -71,8 +71,8 @@ one brighter, by 7 dB at 1 kHz.
 ## Note ends
 
 A hand stops the string within some 80 ms, and the body rings out. The hand itself is
-barely heard. In a track of `Style::Strums` the next stroke stops all strings of the one
-before.
+barely heard. In a track of `Style::Strums` each string rings until it is struck again or
+its stroke ends ([strums in a track](../tracks.md#single-and-strums)).
 
 ## Seed
 

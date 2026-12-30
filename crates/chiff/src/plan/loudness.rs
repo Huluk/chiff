@@ -6,7 +6,7 @@ use crate::instrument::{GuitarKind, Instrument, PianoPedal, cello, claves, metro
 use crate::math;
 use crate::math::note_of;
 use crate::plan::mix::level_at;
-use crate::plan::{ClipId, Placement, Plan, Skip};
+use crate::plan::{Clip, ClipId, Placement, Plan, Skip};
 use crate::sound::{Sound, Strength};
 use crate::synth::hit::HIT_LOUDNESS;
 use crate::synth::loudness::{NOTE_LOUDNESS, lufs, mean_square_of, weighted};
@@ -50,7 +50,8 @@ enum Shape {
 }
 
 impl Course {
-    fn of(sound: &Sound) -> Course {
+    fn of(clip: &Clip) -> Course {
+        let sound = clip.sound();
         let note = |hz: f64| Course {
             loudness: NOTE_LOUDNESS,
             shape: shape_of(sound.instrument(), hz),
@@ -70,8 +71,14 @@ impl Course {
             }
             Sound::Note(played) | Sound::Release(played) => note(played.hz),
             Sound::Chord(chord) => {
-                let sum: f64 = chord.hz.iter().map(|&hz| hz.ln()).sum();
-                note((sum / chord.hz.len() as f64).exp())
+                let hz = clip.hz_of(chord);
+                let sum: f64 = hz.iter().map(|&hz| hz.ln()).sum();
+                let share = hz.len() as f64 / chord.hz.len() as f64;
+                // Some strings of a strum, taken to be as loud as the others.
+                Course {
+                    loudness: NOTE_LOUDNESS + 10.0 * share.log10(),
+                    ..note((sum / hz.len() as f64).exp())
+                }
             }
             Sound::Run(_) => Course {
                 loudness: NOTE_LOUDNESS,
@@ -245,7 +252,7 @@ impl Sounding<'_> {
     /// in.
     fn amplitudes(&self, step: u64, rate: f64, out: &mut BTreeMap<u64, f64>) {
         let (plan, p) = (self.plan, self.placement);
-        let course = Course::of(plan.clips()[p.clip].sound());
+        let course = Course::of(&plan.clips()[p.clip]);
         let at = self.start + p.at;
         let end = at + p.count as u64;
         let mut from = at;

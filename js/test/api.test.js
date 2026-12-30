@@ -296,7 +296,7 @@ test("strums a tune by its chords", () => {
   assert.deepEqual(strums[0], {
     keys: findGrip({ chord }),
     start: 0,
-    length: 480,
+    length: 1440,
     direction: "rising",
     gain_db: 0,
   });

@@ -219,6 +219,9 @@ let track = Track::new(guitar, Style::Strums, events.collect());
 - A chord that changes elsewhere is struck there too.
 - Strokes on a bar line and on a new chord strike the whole grip, the others
   only its upper strings, and softer.
+- Each string rings until it is struck again or the chord changes. `Strum::length` lasts
+  until the last string of the stroke stops, so strokes overlap: the bass of a chord rings
+  under the strokes after it.
 - After the start of the last note the guitar rings to the end of the tune.
 - A caesura is silent.
 - Chant has no beat to strum. Its chords are struck where they change and at the start of

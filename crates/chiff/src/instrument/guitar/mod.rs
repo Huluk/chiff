@@ -125,13 +125,32 @@ fn key_on(guitar: &Guitar, hz: f64) -> f64 {
     note_of(hz) - guitar.strung
 }
 
+/// The string each note of a strum at `hz` is played on, from 0, the lowest.
+pub(crate) fn strings_at(guitar: &Guitar, hz: &[f64]) -> Vec<usize> {
+    let keys: Vec<f64> = hz.iter().map(|&hz| key_on(guitar, hz)).collect();
+    strings_of(&keys, &kind(guitar.kind).strings)
+}
+
 /// The strings of `chord`, each starting at its offset in `starts`.
 fn strummed(guitar: &Guitar, chord: &Chord, starts: &[Micros], rate: u32) -> Played {
+    strummed_on(guitar, chord, starts, u8::MAX, rate)
+}
+
+/// Those `strings` of `chord`, a bit each, the lowest string's the lowest, as they
+/// sound in it.
+fn strummed_on(
+    guitar: &Guitar,
+    chord: &Chord,
+    starts: &[Micros],
+    strings: u8,
+    rate: u32,
+) -> Played {
     let kind = kind(guitar.kind);
     let keys: Vec<f64> = chord.hz.iter().map(|&hz| key_on(guitar, hz)).collect();
-    let on = strings_of(&keys, &kind.strings);
+    let on = strings_at(guitar, &chord.hz);
     let strokes: Vec<Stroke> = pitch_order(&chord.hz)
         .into_iter()
+        .filter(|&i| strings & (1 << on[i]) != 0)
         .map(|i| {
             let drawn = drawn(on[i], chord.seed);
             let accent = match &chord.accent {
@@ -175,6 +194,38 @@ pub(crate) fn render_chord(
     scratch.level = Some(level);
     let (sound, _) = played.sound(chord.length, END, chord.seed);
     level.finish(&sound, samples_for(FADE, rate) as usize, out);
+    sound.len()
+}
+
+/// Appends what those `strings` ([`strummed_on`]) sound like in the strum of
+/// `chord`, at its level: from its start for its length, or what sounds of them
+/// from sample `held` on, damped there. Returns how many samples it appended.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn render_strings(
+    guitar: &Guitar,
+    chord: &Chord,
+    starts: &[Micros],
+    strings: u8,
+    held: Option<usize>,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) -> usize {
+    let level = Level::held(scratch, |scratch| {
+        let whole = strummed(guitar, chord, starts, rate);
+        let (whole, start) = whole.sound(levelled(chord, starts), END, chord.seed);
+        Level::of(whole, start, rate, FADE, PEAK, scratch)
+    });
+    let played = strummed_on(guitar, chord, starts, strings, rate);
+    let (sound, fade) = match held {
+        None => (played.sound(chord.length, END, chord.seed).0, FADE),
+        Some(held) => {
+            let count = samples_for(RELEASE, rate) as usize;
+            // The hand is as loud as these strings, not as all.
+            (played.let_go(held, count, chord.seed, None), RELEASE_FADE)
+        }
+    };
+    level.finish(&sound, samples_for(fade, rate) as usize, out);
     sound.len()
 }
 

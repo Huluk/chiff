@@ -15,7 +15,8 @@ pub struct Strum {
     /// The keys struck, rising.
     pub keys: Vec<u8>,
     pub start: i64,
-    /// Until the next stroke, a caesura or the end of the tune.
+    /// Until the last of its strings stops: struck again by a later stroke, or
+    /// with all of them at the next chord, a caesura or the end of the tune.
     pub length: i64,
     /// Rising for a stroke down from the lowest string, falling for one up.
     pub direction: Direction,
@@ -295,13 +296,20 @@ pub(super) fn strummed(
     let mut strums = strokes.strums;
     strums.sort_by_key(|strum| strum.start);
     strums.dedup_by_key(|strum| strum.start);
-    let mut next = end;
+    // Where each key is struck next.
+    let mut again = [end; 128];
     for strum in strums.iter_mut().rev() {
+        let change = changes.partition_point(|change| change.0 <= strum.start);
+        let change = changes.get(change).map_or(end, |change| change.0);
+        let struck = strum.keys.iter().map(|&key| again[usize::from(key)]);
+        let rings = struck.max().unwrap_or(end).min(change);
         let stops = grid
             .as_ref()
-            .map_or(next, |grid| grid.sounds_until(strum.start, next));
+            .map_or(rings, |grid| grid.sounds_until(strum.start, rings));
         strum.length = stops - strum.start;
-        next = strum.start;
+        for &key in &strum.keys {
+            again[usize::from(key)] = strum.start;
+        }
     }
     Ok(strums)
 }
@@ -418,20 +426,37 @@ mod tests {
     }
 
     #[test]
-    fn rings_until_the_next_stroke_or_a_caesura() {
+    fn rings_until_its_strings_are_struck_again() {
+        let strums = plain(&tune(0, 8, Q), &[(0, C), (4 * Q, G)]);
+        let bar: Vec<_> = strums.iter().take(6).map(|s| (s.start, s.length)).collect();
+        // The whole grip rings to the next chord, as nothing strikes its lowest
+        // string before; a stroke up only until the next stroke.
+        let lengths = [
+            (0, 4 * Q),
+            (Q, 2 * Q),
+            (3 * E, Q),
+            (5 * E, E),
+            (3 * Q, Q),
+            (7 * E, E),
+        ];
+        assert_eq!(bar, lengths);
+        // Struck again as a whole by the next bar.
+        let strums = plain(&tune(0, 8, Q), &[(0, C)]);
+        assert_eq!((strums[0].keys.len(), strums[0].length), (5, 4 * Q));
+        assert_eq!(strums[6].start, 4 * Q);
+    }
+
+    #[test]
+    fn stops_at_a_chord_or_a_caesura() {
         let mut song = tune(0, 4, Q);
         song.notes.extend(tune(6 * Q, 4, Q).notes);
         let song = song.caesuras(vec![(4 * Q, 2 * Q)]).end(11 * Q);
         let strums = plain(&song, &[(0, C), (4 * Q, G)]);
-        for pair in strums.windows(2) {
-            let end = pair[0].start + pair[0].length;
-            let stops = if pair[1].start == 6 * Q {
-                4 * Q
-            } else {
-                pair[1].start
-            };
-            assert_eq!(end, stops);
-        }
+        let (before, after): (Vec<_>, Vec<_>) = strums.iter().partition(|s| s.start < 4 * Q);
+        let end = |s: &&Strum| s.start + s.length;
+        assert_eq!(before.iter().map(end).max(), Some(4 * Q));
+        assert_eq!(after.iter().map(end).max(), Some(11 * Q));
+        assert_eq!(after[0].start, 6 * Q);
         let last = strums.last().unwrap();
         assert_eq!((last.start, last.length), (9 * Q, 2 * Q));
         assert_eq!(
@@ -482,14 +507,12 @@ mod tests {
         assert_eq!(two.len(), whole.len());
         for (two, whole) in two.iter().zip(&whole) {
             assert_eq!(two.keys.len(), 2);
-            let keys = whole.keys.clone();
-            assert_eq!(
-                Strum {
-                    keys,
-                    ..two.clone()
-                },
-                *whole
-            );
+            let of = |s: &Strum| (s.start, s.direction, s.gain_db);
+            assert_eq!(of(two), of(whole));
+        }
+        // Both strings are struck by every stroke.
+        for pair in two.windows(2) {
+            assert_eq!(pair[0].start + pair[0].length, pair[1].start);
         }
         // C with E, as its fifth is sour; G with B, as is that.
         assert_eq!(

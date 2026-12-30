@@ -134,6 +134,36 @@ impl Renderer {
         Ok(out)
     }
 
+    /// Those `strings` of `chord`, a guitar's strum, a bit each, as they sound in
+    /// it: held for its length, or from sample `held` on, let go there. The parts
+    /// of a strum add up to it.
+    pub(crate) fn render_strings(
+        &mut self,
+        chord: &Chord,
+        strings: u8,
+        held: Option<usize>,
+    ) -> Result<Vec<f32>, Error> {
+        let starts = self.check_chord(chord, MAX_RENDER)?;
+        let Instrument::Guitar(guitar) = &chord.instrument else {
+            unreachable!("only a guitar's strums are parted by their strings");
+        };
+        // One level for all parts, however long each is.
+        let last = starts.iter().max().map_or(0, |start| start.0 + 1);
+        let shortest = Sound::Chord(Chord {
+            length: MIN_CLIP.max(Micros(last)),
+            ..chord.clone()
+        });
+        let rate = self.sample_rate();
+        let mut out = Vec::new();
+        self.levelled(&shortest, |renderer| {
+            let scratch = renderer.scratch();
+            guitar::render_strings(
+                guitar, chord, &starts, strings, held, rate, scratch, &mut out,
+            )
+        });
+        Ok(out)
+    }
+
     /// The notes of `chord` mixed, from the lowest up, each rounded at its
     /// gain as Tontreffer's layers are, before the chord is levelled.
     pub(crate) fn keys_together(

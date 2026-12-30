@@ -116,8 +116,12 @@ If the notes are played faster or slower than written, set `Track::tempo_factor`
 
 A chord sounds as `Sound::Chord` does, as loud as one note, where the instrument
 [has chords](articulation.md#chords). In `Style::Single` the plain tone, the flute
-and the clarinet play it as notes struck together, each as loud as alone. A
-strum ends at its written end or at the next stroke.
+and the clarinet play it as notes struck together, each as loud as alone.
+
+On the harp a stroke ends at its written end; strokes that overlap add up. On the guitar
+each string rings until it is struck again or its stroke ends. So write a stroke as long as the left
+hand holds the chord, up to the next chord: the bass then rings on under strokes across the
+upper strings. End every stroke where the next starts to stop all strings each time.
 
 ### Hits
 

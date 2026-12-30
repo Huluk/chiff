@@ -35,6 +35,9 @@ enum Part {
     Start,
     /// What sounds of a chord let go after so many samples.
     LetGo(usize),
+    /// Some strings of a guitar's strum, a bit each, the lowest string's the
+    /// lowest: held, or what sounds of them let go after so many samples.
+    Strings(u8, Option<usize>),
 }
 
 impl Clip {
@@ -50,10 +53,38 @@ impl Clip {
         Clip::of(Sound::Note(note), Part::Start, sample_rate)
     }
 
-    /// The release of `chord`, a piano's or a harpsichord's, let go after
-    /// `held` samples, as loud as the chord rendered for its length.
-    pub(crate) fn let_go(chord: Chord, held: usize, sample_rate: u32) -> Clip {
-        Clip::of(Sound::Chord(chord), Part::LetGo(held), sample_rate)
+    /// Those `strings` of `chord`, a guitar's, a bit each, the lowest string's
+    /// the lowest, as they sound in it: at the start of the chord, and as loud.
+    pub(crate) fn strings(chord: Chord, strings: u8, sample_rate: u32) -> Clip {
+        Clip::of(
+            Sound::Chord(chord),
+            Part::Strings(strings, None),
+            sample_rate,
+        )
+    }
+
+    /// The release of this clip of a chord, let go after `held` samples, as loud
+    /// as the chord rendered for its length.
+    pub(crate) fn let_go(&self, held: usize) -> Clip {
+        let part = match self.part {
+            Part::Strings(strings, _) => Part::Strings(strings, Some(held)),
+            _ => Part::LetGo(held),
+        };
+        Clip::of(self.sound.clone(), part, self.sample_rate)
+    }
+
+    /// The Hz of the notes of `chord`, its sound, that it holds.
+    pub(crate) fn hz_of(&self, chord: &Chord) -> Vec<f64> {
+        match (self.part, &chord.instrument) {
+            (Part::Strings(strings, _), Instrument::Guitar(guitar)) => {
+                let on = guitar::strings_at(guitar, &chord.hz);
+                let held = chord.hz.iter().zip(on);
+                held.filter(|&(_, on)| strings & (1 << on) != 0)
+                    .map(|(&hz, _)| hz)
+                    .collect()
+            }
+            _ => chord.hz.clone(),
+        }
     }
 
     fn of(sound: Sound, part: Part, sample_rate: u32) -> Clip {
@@ -61,7 +92,9 @@ impl Clip {
             (Sound::Note(note), Part::Start) => {
                 samples_for(note.length, sample_rate).max(0) as usize
             }
-            (Sound::Chord(chord), Part::LetGo(_)) => let_go_samples(chord, sample_rate),
+            (Sound::Chord(chord), Part::LetGo(_) | Part::Strings(_, Some(_))) => {
+                let_go_samples(chord, sample_rate)
+            }
             (sound, _) => rendered_samples(sound, sample_rate),
         };
         Clip {
@@ -100,7 +133,7 @@ impl Clip {
             Sound::Chord(chord) if chord.spread == Spread::Natural => chord.instrument.kind(),
             _ => return false,
         };
-        self.part == Part::Whole
+        matches!(self.part, Part::Whole | Part::Strings(_, None))
             && matches!(
                 kind,
                 InstrumentKind::Piano
@@ -161,8 +194,8 @@ impl ClipId {
     /// fraction of 1, as `Natural`) and whether it is the start alone, an organ note's key (clamped to the
     /// compass, as the organ reads it), a chord's accent,
     /// direction and spread, the emphasis of a note or of each of a chord's
-    /// where any is not 0, on the organ its keys, let go how
-    /// many samples it was held, a hit's strength, and the seed where the model uses it; fields
+    /// where any is not 0, which of its strings alone,
+    /// on the organ its keys, let go how many samples it was held, a hit's strength, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
         let instrument = sound.instrument();
@@ -235,7 +268,7 @@ impl ClipId {
             }
             Sound::Chord(chord) => {
                 match part {
-                    Part::LetGo(held) => {
+                    Part::LetGo(held) | Part::Strings(_, Some(held)) => {
                         let _ = write!(id, "-crel{held}-");
                     }
                     _ => id.push_str("-c-"),
@@ -261,6 +294,9 @@ impl ClipId {
                     }
                 }
                 emphasis(&mut id, &chord.emphasis);
+                if let Part::Strings(strings, _) = part {
+                    let _ = write!(id, "-only{strings:02x}");
+                }
                 if instrument.kind() == InstrumentKind::Organ {
                     let (low, high) = (*Organ::COMPASS.start(), *Organ::COMPASS.end());
                     for (i, key) in chord.keys.iter().enumerate() {
@@ -508,6 +544,18 @@ impl Renderer {
                 held: 0,
                 lead_in: 0,
             }),
+            (Sound::Chord(chord), Part::Strings(strings, let_go)) => {
+                let samples = self.render_strings(chord, strings, let_go)?;
+                Ok(Samples {
+                    sample_rate: clip.sample_rate,
+                    held: match let_go {
+                        Some(_) => 0,
+                        None => samples.len(),
+                    },
+                    lead_in: 0,
+                    samples,
+                })
+            }
             (sound, _) => {
                 let mut samples = Vec::new();
                 self.render_clip_into(sound, &mut samples)?;

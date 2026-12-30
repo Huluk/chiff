@@ -53,8 +53,21 @@ fn plucked(note: &Placed) -> bool {
 /// error in playback. Not a strum's, whose chords fade into each other.
 fn goes_on_under(note: &Placed) -> bool {
     use InstrumentKind::{Guitar, Harpsichord, Piano};
-    let strum = matches!(note.clip.sound(), Sound::Chord(_));
-    matches!(kind(note), Some(Harpsichord | Piano | Guitar)) && !strum
+    matches!(kind(note), Some(Harpsichord | Piano | Guitar)) && !chord(note)
+}
+
+fn chord(note: &Placed) -> bool {
+    matches!(note.clip.sound(), Sound::Chord(_))
+}
+
+/// The first of the starts `ats`, in order, at which the release of `note`, a
+/// guitar's strum or some strings of one, ends: that of the next stroke from its
+/// end on. Those before are struck while it rings, on other strings.
+fn struck_after(note: &Placed, ats: &[u64]) -> Option<u64> {
+    let at = note.placement.at;
+    let end = at.saturating_add(note.let_go?.held as u64);
+    let next = ats.partition_point(|&start| start < end || start == at);
+    ats.get(next).copied()
 }
 
 /// `note` of a harp let go later than written: where the next strings speak,
@@ -81,8 +94,15 @@ fn rung(mut note: Placed, again: Option<u64>, end: Option<u64>, rate: u32) -> Pl
 /// where the track ends there.
 pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<Placed> {
     let again = struck_again(&placed);
+    let ats: Vec<u64> = placed.iter().map(|note| note.placement.at).collect();
     let mut out = Vec::with_capacity(2 * placed.len());
     for (note, again) in placed.into_iter().zip(again) {
+        let strum = kind(&note) == Some(InstrumentKind::Guitar) && chord(&note);
+        let again = if strum {
+            struck_after(&note, &ats)
+        } else {
+            again
+        };
         let harp = plucked(&note);
         let (note, until) = if harp {
             (rung(note, again, end, rate), end)
@@ -163,7 +183,7 @@ fn release(note: &Placed, until: u64, fade: Micros, rate: u32) -> Option<(Placed
     }
     let sounding = note.clip.clone().lengthened(rendered);
     let clip = match sounding.sound() {
-        Sound::Chord(chord) => Clip::let_go(chord.clone(), held, rate),
+        Sound::Chord(_) => sounding.let_go(held),
         Sound::Note(played) => Clip::new(
             Sound::Release(Note {
                 length,

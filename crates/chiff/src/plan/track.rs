@@ -148,7 +148,7 @@ pub enum NoteEnd {
     /// next note. Only a harp's strings are let go 17 ms after it, as the
     /// next speak. A new stroke on the same key ends the sound before it, but
     /// on the harpsichord, the piano and the guitar, whose release goes on under
-    /// it (a piano's for 80 ms; not a strum's), and on the harp,
+    /// it (a piano's for 80 ms; not a strum's, see [`Style::Strums`]), and on the harp,
     /// where a string plucked again within 50 ms rings on to there and what is
     /// left of its swing sounds on; a note without 10 ms between the two keeps
     /// its fade, but on those, as do one
@@ -198,7 +198,9 @@ pub enum Style {
     /// See `doc/tracks.md`.
     Harmony(Lead),
     /// Chords as strokes: the guitar's strum, the harp's roll; a note is a
-    /// stroke of one string.
+    /// stroke of one string. On the guitar a stroke stops only the strings it
+    /// strikes, and the others ring to the end of their own stroke; the
+    /// harp's strokes add up where they overlap.
     Strums,
     /// Hits of the percussion ([`crate::Capability::Hit`]), each
     /// ([`TrackHit`]) sounding whole, over the next where they overlap;
