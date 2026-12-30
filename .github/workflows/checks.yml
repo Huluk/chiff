@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pinned, as each version formats a little differently.
+  DART: 3.14.5
+
 concurrency:
   group: checks-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -97,6 +101,33 @@ jobs:
       - run: js/build.sh
       - run: npm ci && npm test
         working-directory: js
+      # The Dart package plays the same module, with the organ.
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART }}
+      - run: js/build.sh organ
+      - run: dart test -p chrome -c dart2js,dart2wasm
+        working-directory: dart
+
+  dart:
+    name: Test in Dart
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dart
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART }}
+      - run: rustup toolchain install
+      - run: dart pub get
+      - run: dart format --set-exit-if-changed .
+      - run: dart analyze
+      - run: dart test
 
   platforms:
     name: Same sounds on every platform
