@@ -55,5 +55,10 @@ a repeated note that sounds different each time use
 Seed 0 rolls a [chord](#rolls) at its slowest, all strings as strong. Any other seed draws a
 roll of its own: its speed, the gaps, and the level of each string.
 
+So do the chords of a [left hand](../arranging.md#left-hand) and the
+[ornaments](../arranging.md#ornaments) that are chords: they take the seed and the
+variation of the track they are made for, so set both before. A chord event in a harmony is
+struck at once; another seed plucks its strings up to 6 ms apart and not equally loud.
+
 Fitted to recordings named in the [credits](../../CREDITS.md);
 [how it is built](../dev/instruments/harp.md).

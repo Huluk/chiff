@@ -16,6 +16,35 @@ fn chords_harmony_notes_within_the_spread_as_timed() {
     assert_eq!((chorded(45_802), chorded(45_803)), (true, false));
 }
 
+/// The strings of a chord struck at once are plucked not quite alike by another
+/// seed, the highest in time; seed 0 and other instruments play as written.
+#[test]
+fn plucks_a_harps_chord_in_a_harmony_by_seed() {
+    let starts = |instrument: Instrument, seed| {
+        let events = vec![Event::Chord(chord(&[48, 55, 60, 64], 0, 1000))];
+        let track = Track::new(instrument, Style::Harmony(Lead::Highest), events)
+            .seed(seed)
+            .note_end(NoteEnd::Fade);
+        let plan = at_once().plan(&track).unwrap();
+        let placed = plan.placements().iter();
+        placed.map(|p| (p.at, p.gain)).collect::<Vec<_>>()
+    };
+    let harp = || Instrument::Harp(Harp::default());
+    let plain = starts(harp(), 0);
+    assert!(plain.iter().all(|p| p.0 == plain[0].0));
+    for seed in 1..20 {
+        let played = starts(harp(), seed);
+        assert_eq!(played, starts(harp(), seed));
+        assert_ne!(played, starts(harp(), seed + 1));
+        assert_eq!(played.len(), 4);
+        // At most 6 ms late, the first of them in time.
+        let first = played.iter().map(|p| p.0).min();
+        assert_eq!(first, Some(plain[0].0));
+        assert!(played.iter().all(|p| p.0 - plain[0].0 <= 289), "{played:?}");
+        assert_eq!(starts(piano(), seed), starts(piano(), 0));
+    }
+}
+
 #[test]
 fn plays_chords_as_their_instrument_does() {
     let accented = chord(&[60, 64, 67, 72], 0, 1000).accent(Accent::new(0, 6.0));

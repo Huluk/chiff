@@ -7,10 +7,11 @@
 
 use crate::instrument::InstrumentKind;
 use crate::instrument::cello::SLUR_LIMIT;
+use crate::instrument::harp::roll::{self, Gaps};
 use crate::plan::accent;
 use crate::plan::bowed::TURNED;
 use crate::plan::harmony::{CHORD_SPREAD, articulation, level_under_lead, polyphonic};
-use crate::plan::rules::{as_timed, key_of, sound_seed};
+use crate::plan::rules::{as_timed, key_of, roll_seed, sound_seed};
 use crate::plan::runs;
 use crate::plan::track::{Event, Lead, Pitch, Style, Track, TrackNote};
 use crate::random::hash;
@@ -362,6 +363,11 @@ fn chord(track: &Track, ornament: Ornament, note: &TrackNote, speed: Speed) -> O
         }
         _ => UNDER_DB,
     };
+    // As a harpist rolls each anew.
+    let own = |keys: &[u8]| {
+        let pitches: Vec<Pitch> = keys.iter().map(|&key| Pitch::Key(key)).collect();
+        roll_seed(track, note.start, &pitches)
+    };
     let chord = match ornament {
         Ornament::SecondVoice(semitones) if semitones > 0 => Chord {
             late: 0,
@@ -372,11 +378,21 @@ fn chord(track: &Track, ornament: Ornament, note: &TrackNote, speed: Speed) -> O
             keys.reverse();
             let step = ROLLED.0.min(speed.spread);
             let db = under(keys.len());
-            let lasts = keys.len() as i64 * step;
+            let gaps = Gaps {
+                quickest: step / 2,
+                slowest: step,
+                least: step / 4,
+                most: speed.spread,
+            };
+            // The note itself is the last.
+            let seed = own(&keys);
+            let starts = roll::placed(keys.len() + 1, step, gaps, seed);
+            let levels = roll::levels_db(&vec![1.0; keys.len()], seed);
+            let lasts = starts[keys.len()];
             // Before the note, but not before the track.
             let early = lasts.min(note.start.0);
-            let others = (0..).zip(&keys);
-            let others = others.map(|(i, &key)| (i * step - early, key, db));
+            let others = starts.into_iter().zip(&keys).zip(levels);
+            let others = others.map(|((start, &key), own)| (start - early, key, db + own));
             Chord {
                 late: lasts - early,
                 others: others.collect(),
@@ -385,10 +401,24 @@ fn chord(track: &Track, ornament: Ornament, note: &TrackNote, speed: Speed) -> O
         Ornament::FallingChord(semitones) => {
             // Each a note alone to the planner.
             let step = FALLING.0.max(speed.grace);
-            let keys = (1..).zip(all(semitones)?).zip(FALLING_DB);
+            let keys = all(semitones)?;
+            let least = speed.spread.saturating_add(APART);
+            let gaps = Gaps {
+                quickest: least,
+                slowest: step,
+                least,
+                most: step * 4 / 3,
+            };
+            let seed = own(&keys);
+            let starts = roll::placed(keys.len() + 1, step, gaps, seed);
+            let levels = roll::levels_db(&vec![1.0; keys.len()], seed);
+            let starts = starts.into_iter().skip(1);
+            let others = starts.zip(keys).zip(FALLING_DB.into_iter().zip(levels));
             Chord {
                 late: 0,
-                others: keys.map(|((i, key), db)| (i * step, key, db)).collect(),
+                others: others
+                    .map(|((start, key), (db, own))| (start, key, db + own))
+                    .collect(),
             }
         }
         _ => return None,
@@ -1513,6 +1543,53 @@ mod tests {
             Ornament::FallingChord([3, 63, 0]),
         ] {
             assert_eq!(on(&track, ornament), track);
+        }
+    }
+
+    /// Another seed rolls them anew on the harp, each time in the time they have
+    /// without, the note itself in time and as loud; other instruments play as before.
+    #[test]
+    fn rolls_a_harps_chords_by_seed() {
+        for sign in [
+            Ornament::RolledChord([3, 7, 12]),
+            Ornament::FallingChord([3, 7, 12]),
+        ] {
+            let play = |instrument, seed| {
+                let track = melody(instrument, 900_000, &[(60, 1), (62, 1)]).seed(seed);
+                play_ornaments(track.variation(crate::Variation::PerSound), &[(1, sign)])
+            };
+            // Alone the variation gives seed 0 a roll of its own.
+            let track = melody(harp(), 900_000, &[(60, 1), (62, 1)]);
+            let plain = notes(&play_ornaments(track, &[(1, sign)]));
+            let span = |notes: &[(u8, i64, i64)]| {
+                let starts = notes[1..].iter().map(|note| note.1);
+                (starts.clone().min(), starts.max())
+            };
+            let (first, last) = span(&plain);
+            let mut rolls = Vec::new();
+            for seed in 1..40 {
+                let track = play(harp(), seed);
+                let played = notes(&track);
+                assert_eq!(played.len(), plain.len());
+                let (from, to) = span(&played);
+                assert!(from >= first && to <= last, "{sign:?} {seed}");
+                let tune = track.events.iter().find_map(|event| match event {
+                    Event::Note(note) if note.pitch == Pitch::Key(62) => Some(note),
+                    _ => None,
+                });
+                let tune = tune.unwrap();
+                assert_eq!((tune.start, tune.gain_db), (Micros(900_000), 0.0));
+                let gap = |w: &[(u8, i64, i64)]| w[1].1 - w[0].1;
+                let gaps: Vec<i64> = played[1..].windows(2).map(gap).collect();
+                let falls = matches!(sign, Ornament::FallingChord(_));
+                let within = if falls { 34..=60 } else { 5..=30 };
+                assert!(gaps.iter().all(|gap| within.contains(gap)), "{gaps:?}");
+                rolls.push(gaps);
+            }
+            rolls.sort();
+            rolls.dedup();
+            assert!(rolls.len() > 25, "{sign:?} {}", rolls.len());
+            assert_eq!(notes(&play(piano(), 1)), notes(&play(piano(), 2)));
         }
     }
 

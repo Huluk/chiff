@@ -15,7 +15,9 @@ use crate::arrange::open_chords;
 use crate::arrange::right_tables::levels;
 use crate::arrange::style::Figure;
 use crate::arrange::voices::{Voices, lead};
-use crate::plan::harmony::level_under_lead;
+use crate::instrument::harp::roll::{self, Gaps};
+use crate::plan::harmony::{CHORD_SPREAD, level_under_lead};
+use crate::plan::rules::{chord_powers, roll_seed};
 use crate::{Event, Hand, InstrumentKind, Lead, MAX_NOTE, Micros, Pitch, Style, Track, TrackNote};
 
 /// The lowest key of the roots, which reach up to an octave above: about the
@@ -201,7 +203,8 @@ fn awaited(struck: &[Strike], at: Micros, chord: (u8, Quality)) -> Option<u8> {
 
 /// How an instrument is played by the left hand.
 #[derive(Clone, Copy)]
-struct Touch {
+struct Touch<'a> {
+    track: &'a Track,
     /// The time from one note of a chord to the next above.
     roll: Micros,
     /// Whether a note sounds as loud until its end: then a broken chord does
@@ -209,8 +212,8 @@ struct Touch {
     sustains: bool,
 }
 
-impl Touch {
-    fn of(track: &Track) -> Touch {
+impl Touch<'_> {
+    fn of(track: &Track) -> Touch<'_> {
         let kind = track.instrument.kind();
         let roll = match kind {
             InstrumentKind::Harp => HARP_ROLL,
@@ -218,9 +221,19 @@ impl Touch {
             _ => Micros(0),
         };
         Touch {
+            track,
             roll,
             sustains: kind == InstrumentKind::Organ,
         }
+    }
+
+    /// How strong the notes of a chord of `count` come out.
+    fn powers(self, count: usize) -> Vec<f64> {
+        let leads = matches!(
+            self.track.style,
+            Style::Melody | Style::Harmony(Lead::Highest | Lead::Given(_))
+        );
+        chord_powers(leads, count)
     }
 
     /// Strikes the keys of a chord, the lowest at `from`, until `to`.
@@ -231,10 +244,20 @@ impl Touch {
         let lasts = to.0 - from.0;
         // A short chord is rolled faster.
         let gap = self.roll.0.min(lasts / 8);
-        for (&key, place) in keys.iter().zip(0..) {
-            let later = gap * place;
+        let pitches: Vec<Pitch> = keys.iter().map(|&key| Pitch::Key(key)).collect();
+        let seed = roll_seed(self.track, from, &pitches);
+        let gaps = Gaps {
+            quickest: gap / 2,
+            slowest: gap,
+            least: gap / 4,
+            most: CHORD_SPREAD.0,
+        };
+        let later = roll::placed(keys.len(), gap, gaps, seed);
+        let levels = roll::levels_db(&self.powers(keys.len()), seed);
+        for ((pitch, later), db) in pitches.into_iter().zip(later).zip(levels) {
             let start = Micros(from.0 + later);
-            let note = TrackNote::new(Pitch::Key(key), start, Micros(lasts - later));
+            let mut note = TrackNote::new(pitch, start, Micros(lasts - later));
+            note.gain_db += db;
             notes.push(note.hand(Hand::Lower));
         }
     }
@@ -499,7 +522,7 @@ mod tests {
     use crate::arrange::{Chord, ChordKind, Mode};
     use crate::plan::Placement;
     use crate::{Flute, Harp, Harpsichord, Organ, Part, Session, TrackChord};
-    use crate::{HarpKind, Instrument};
+    use crate::{HarpKind, Instrument, Variation};
 
     const FIGURES: [Figure; 9] = [
         Figure::Broken,
@@ -694,6 +717,48 @@ mod tests {
         let played = under_twinkle(song, Figure::Held);
         let first = [(48, 0, 1000), (52, 28, 972), (55, 56, 944)];
         assert_eq!(lower(&played)[..3], first);
+    }
+
+    /// Another seed rolls each chord anew, no slower and within what is one chord
+    /// to the planner; a harpsichord plays as without.
+    #[test]
+    fn rolls_a_harps_chords_by_seed() {
+        let play = |instrument: Instrument, seed| {
+            let song = on(instrument, twinkle()).seed(seed);
+            let played = under_twinkle(song.variation(Variation::PerSound), Figure::Held);
+            let hand = played.events.iter().filter_map(|event| match event {
+                Event::Note(note) if note.hand == Hand::Lower => Some(note.clone()),
+                _ => None,
+            });
+            hand.collect::<Vec<TrackNote>>()
+        };
+        let harp = || Instrument::Harp(Harp::default());
+        let plain = under_twinkle(on(harp(), twinkle()), Figure::Held);
+        let mut rolls = Vec::new();
+        for seed in 1..40 {
+            let played = play(harp(), seed);
+            assert_eq!(played, play(harp(), seed));
+            assert_eq!(played.len(), lower(&plain).len());
+            for chord in played.chunks(3) {
+                let at = |i: usize| chord[i].start.0 - chord[0].start.0;
+                assert!(at(1) > 5_000 && at(2) - at(1) > 5_000, "{chord:?}");
+                assert!(at(1).max(at(2) - at(1)) <= CHORD_SPREAD.0 && at(2) <= 56_000);
+                let ends = |note: &TrackNote| note.start.0 + note.length.0;
+                assert!(chord.iter().all(|note| ends(note) == ends(&chord[0])));
+                // As strong as without, the two lower ones under the highest.
+                let powers = [level_under_lead(3).powi(2); 2].into_iter().chain([1.0]);
+                let played = chord.iter().zip(powers.clone());
+                let played = played.map(|(note, p)| p * 10f64.powf(note.gain_db / 10.0));
+                assert!((played.sum::<f64>() - powers.sum::<f64>()).abs() < 1e-9);
+                rolls.push((at(1), at(2)));
+            }
+        }
+        let count = rolls.len();
+        rolls.sort_unstable();
+        rolls.dedup();
+        assert!(rolls.len() > count * 9 / 10, "{} of {count}", rolls.len());
+        let quill = || Instrument::Harpsichord(Harpsichord::default());
+        assert_eq!(play(quill(), 1), play(quill(), 2));
     }
 
     /// Root, fifth and octave, over a whole bar where the chord stays, and

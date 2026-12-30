@@ -82,6 +82,30 @@ Rolls can be long, so leave room for the roll in the chord's length: a
 chord too short for it is [`InvalidSpread`](../../errors.md#invalidspread).
 `Chord::natural_offsets` gives the starts.
 
+### Chords placed note by note
+
+The arrangers and ornaments write a rolled chord as notes, each a sound of its own
+(`placed` in `roll.rs`). A seed other than 0 draws these too, by the chord's own seed
+(`roll_seed` in `plan/rules.rs`: the track's, or with `Variation::PerSound` one from its start
+and its pitches). From string to string, in ms:
+
+| Chord | Seed 0 | Other seeds, on the whole | A single gap |
+|---|---|---|---|
+| left hand, a chord held | 28 | 14 to 28 | 7 to 30 |
+| `OpenChords`, `Rising` | 60 | 31 to 60 | 31 to 80 |
+| `StrongAndWeak` | 35 | 31 to 45 | 31 to 60 |
+| `Ornament::RolledChord` | 22 | 11 to 22 | 5 to 30 |
+| `Ornament::FallingChord` | 45 | 35 to 45 | 35 to 60 |
+
+The planner takes notes up to 30 ms apart for one chord and levels them so. The limits keep
+each chord on the side of that on which it is written; that is why `StrongAndWeak` may be
+slower too. The levels differ as in a roll, by 3 dB, but the strings
+together, as the planner levels them, stay as strong. The tune's own note under an ornament
+keeps its time and its level.
+
+A chord event in a harmony is struck at once. Another seed plucks each string but
+the highest later, by 3 ms, one standard deviation, at most 6.
+
 ## Release
 
 `Sound::Release` is what sounds of a note or a chord let go: the hand stops the

@@ -12,7 +12,9 @@ use crate::arrange::hands::{Span, Strike};
 use crate::arrange::harmony::{Harmony, Quality};
 use crate::arrange::left_hand::UNDER_MELODY;
 use crate::arrange::style::Figure;
+use crate::instrument::harp::roll::{self, Gaps};
 use crate::plan::harmony::{CHORD_SPREAD, level_under_lead};
+use crate::plan::rules::roll_seed;
 use crate::signal::amplitude_db;
 use crate::{Hand, Lead, Micros, Pitch, Style, Track, TrackNote};
 
@@ -27,6 +29,10 @@ const LOWEST_THIRD: u8 = 48;
 /// The time from one string of a chord to the next.
 const SLOW_ROLL: i64 = 60_000;
 const QUICK_ROLL: i64 = 35_000;
+
+/// The time at the slowest that a seed draws for the quick one, as it cannot be
+/// much quicker without being one chord to the planner.
+const QUICK_ROLL_SLOWEST: i64 = 45_000;
 
 /// How long a chord rings before it is struck again in the next bar.
 const RINGS: i64 = 4_000_000;
@@ -76,6 +82,7 @@ struct Long {
 
 /// What the hand is written under.
 struct Under<'a> {
+    track: &'a Track,
     melody: &'a [Strike],
     spans: &'a [Span],
     chords: &'a [(u8, Quality)],
@@ -99,6 +106,7 @@ pub(super) fn play(
     let slivers = slivers.take_while(|span| span.end.0 - span.start.0 < CHORD_SPREAD.0);
     let kept = spans.len() - slivers.count();
     let under = Under {
+        track,
         melody,
         spans: &spans[..kept],
         chords: &chords[..kept],
@@ -262,12 +270,29 @@ impl Under<'_> {
         } else {
             apart.min((end - start) / 8)
         };
-        let keys = keys.iter().zip(0..);
-        keys.map(|(&key, i)| Pluck {
+        let pitches: Vec<Pitch> = keys.iter().map(|&key| Pitch::Key(key)).collect();
+        let seed = roll_seed(self.track, Micros(start), &pitches);
+        // Each a note alone to the planner, as without a seed.
+        let least = CHORD_SPREAD.0 + 1_000;
+        let slowest = if apart == QUICK_ROLL {
+            QUICK_ROLL_SLOWEST
+        } else {
+            apart
+        };
+        let gaps = Gaps {
+            quickest: least,
+            slowest,
+            least,
+            most: slowest * 4 / 3,
+        };
+        let later = roll::placed(keys.len(), apart, gaps, seed);
+        let levels = roll::levels_db(&vec![1.0; keys.len()], seed);
+        let keys = keys.iter().zip(later).zip(levels);
+        keys.map(|((&key, later), own)| Pluck {
             key,
-            start: start + i * apart,
+            start: start + later,
             end,
-            db,
+            db: db + own,
         })
         .collect()
     }
@@ -417,7 +442,7 @@ impl Under<'_> {
             let keys = within(&[0, fifth, 12, 12 + third], start, rings);
             let mut strong = self.roll(&keys, start, rings, QUICK_ROLL, STRONG_DB);
             if let Some(first) = strong.first_mut().filter(|pluck| pluck.key == bass) {
-                first.db = BASS_DB;
+                first.db += BASS_DB - STRONG_DB;
             }
             plucks.extend(strong);
             if let Some(weak) = weak {
@@ -434,7 +459,7 @@ mod tests {
     use super::*;
     use crate::arrange::testing::{bars, melody, on, twinkle};
     use crate::arrange::{Chord, ChordKind, Key, Mode, left_hand};
-    use crate::{Event, Harp, HarpKind, Instrument, Organ};
+    use crate::{Event, Harp, HarpKind, Instrument, Organ, Variation};
 
     const FIGURES: [Figure; 3] = [Figure::OpenChords, Figure::Rising, Figure::StrongAndWeak];
 
@@ -551,6 +576,35 @@ mod tests {
         let under = amplitude_db(level_under_lead(2));
         assert_eq!(gains[..4], [BASS_DB, STRONG_DB, STRONG_DB, STRONG_DB]);
         assert_eq!(gains[4..6], [WEAK_DB - under, WEAK_DB]);
+    }
+
+    /// Another seed rolls the chords anew, each string still a note alone to the
+    /// planner, the bass on the beat.
+    #[test]
+    fn rolls_chords_by_seed() {
+        for (figure, slowest) in [(Figure::OpenChords, 60), (Figure::StrongAndWeak, 45)] {
+            let play = |seed| {
+                let song = on(harp(HarpKind::Folk), twinkle()).seed(seed);
+                let song = song.variation(Variation::PerSound);
+                let chords = [(0, 0), (2000, 5), (3000, 0), (4000, 7), (7000, 0)];
+                under(song, &bars(4, 4), figure, &chords)
+            };
+            let plain = lower(&play(0));
+            let mut shapes = Vec::new();
+            for seed in 1..30 {
+                let played = play(seed);
+                let (played, notes) = (lower(&played), hand(&played).len());
+                assert_eq!((notes, played.len()), (plain.len(), plain.len()));
+                let first: Vec<i64> = played.iter().take(3).map(|note| note.1).collect();
+                assert_eq!(first[0], 0);
+                assert!(first.windows(2).all(|w| w[1] - w[0] >= 31), "{first:?}");
+                assert!(first[2] <= 3 * slowest, "{first:?}");
+                shapes.push(first);
+            }
+            shapes.sort();
+            shapes.dedup();
+            assert!(shapes.len() > 20, "{figure:?} {}", shapes.len());
+        }
     }
 
     /// The bass falls on the beat, no low third or tritone sounds, and an organ

@@ -16,8 +16,8 @@ ear, each with who, when and why in `inputs.toml`:
 - how long a string takes to slip off the fingertip, `SLIPS`, and how loud the
   board rings, `BOARD_DB`, both in `crates/chiff/src/synth/plucked.rs`
   (`[fixed]`);
-- how a chord is rolled, and how much rolls differ: `GAP`, `SPEED`, `APART` and
-  `LEVEL` in `crates/chiff/src/instrument/harp/roll.rs` (`[fixed]`), by guess and
+- how a chord is rolled, and how much rolls differ: `GAP`, `SPEED`, `APART`,
+  `LEVEL` and `PINCHED` in `crates/chiff/src/instrument/harp/roll.rs` (`[fixed]`), by guess and
   by ear, as no recording of rolled chords was at hand.
 
 `STOPPED` in `crates/chiff/src/instrument/harp/mod.rs` is rounded from the fit.
