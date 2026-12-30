@@ -151,12 +151,13 @@ The rules of this version:
   `NoteEnd::Fade` it fades out over the last 80 ms of it on
   the piano, the harp, the harpsichord, the guitar and the organ, else
   the last 50 ms (Tontreffer's `legatoRelease`, `sequenceRelease`).
-- A stroke is let go at the end of its length or by the next stroke; with
+- A stroke is let go at the end of its length or by the next stroke, on the guitar
+  [string by string](#strums); with
   `NoteEnd::Fade` it fades out over its last 40 ms, right into the next.
 - A chord of no pitches is checked as level 1 checks a chord (offsets
   on it are an `InvalidSpread`) and is silence: no clip, no
   placement.
-- Strokes that overlap add.
+- Strokes of the harp that overlap add.
 - A melody on the flute and the clarinet follows the rules of their runs
   (level 1's `Run`), the same code: a gap between notes is a rest;
   `Join::Auto` slurs a note of another pitch that starts where the one
@@ -357,8 +358,8 @@ crossfade and the mix formula stays as it is. For them:
   stops it, and what is left of its swing sounds on under the new pluck. That
   is by ear: in the recordings of HARPSET a string repeated after 0.3 to 0.4 s
   is mostly stopped some 0.1 s before, and the sound falls by about 20 dB,
-  though never to silence. A strum (`Style::Strums`) on the guitar stops all
-  strings of the one before.
+  though never to silence. A strum (`Style::Strums`) on the guitar stops
+  the strings it strikes ([strums](#strums)).
 - Two more keep it: a note held over 59.92 s (59.8 s on the piano and the
   guitar), and one sounding to the end of the track's fade-out. A release that
   would sound past that end is cut there.
@@ -375,6 +376,30 @@ crossfade and the mix formula stays as it is. For them:
   held (`-crel24000`) for its kind.
 - The placements are in the order they are mixed, by `at`: a release
   comes after the notes that start before it.
+
+## Strums
+
+On the guitar a stroke stops only the strings it strikes; the others ring on to the end of
+their own stroke. The written length therefore says when the left hand leaves the chord, and
+the planner does not guess it from the pitches.
+
+- Which string a note is on is what the model takes it for (`strings_of`): from the highest
+  note down, each where it lies lowest on the neck. The upper notes of a grip alone come out on
+  the strings they have in the grip. A note of the very same pitch stops the one before even
+  where the two come out on different strings.
+- A string stops where the stroke that strikes it begins to sound, all struck strings at once,
+  not each as the hand reaches it.
+- A stroke whose strings stop together is one clip, as it always was, with the id it always had.
+  Otherwise it is a clip for each group of strings that stop together, `-only` and the strings
+  as bits in its id. Each starts with the stroke and is rendered at the level of the whole
+  stroke, so that the parts add up to it (within 2e-6 in
+  `strings_apart_add_up_to_the_strum`).
+- A string that ends with no stroke following is let go with a release of its own, which the
+  next stroke ends. The hand on it is as loud as the strings it stops.
+- The estimate of loudness takes the strings of a stroke to be equally loud.
+
+Cutting by the pitch alone was not enough: another chord on the same string would have sounded
+together with the one before. The harp's strokes are whole, and add where they overlap.
 
 ## The pedal
 
@@ -429,7 +454,8 @@ plan's `lead_in` is how far the first placement lies before the written 0.
   passes its middle at the written start.
 - A rolled chord moves by the attack point of the note `OnBeat` names. Offsets the caller
   gave move by the attack point of the note at offset 0 alone.
-- A strum stops where the next one begins to sound, but keeps at least half its time.
+- A strum stops where the next one begins to sound, but keeps at least half its time; on the
+  guitar only with `NoteEnd::Fade`, and only where it is written to end by then.
 - Notes of no length are not moved, as they would become audible.
 - The limiter's cells and the mixers count from the first sample, lead-in included.
 

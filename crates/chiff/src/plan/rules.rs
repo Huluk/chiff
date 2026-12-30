@@ -4,7 +4,9 @@ use core::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::error::Error;
-use crate::instrument::{Capability, Closing, Instrument, InstrumentKind, Phone, cello, voice};
+use crate::instrument::{
+    Capability, Closing, Guitar, Instrument, InstrumentKind, Phone, cello, guitar, voice,
+};
 use crate::plan::accent;
 use crate::plan::bowed;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
@@ -108,6 +110,8 @@ struct Sounding {
     fade: Micros,
     /// Its written key; none for a stroke.
     key: Option<u8>,
+    /// Which strings of a guitar's stroke, a bit each, where not all of them.
+    strings: Option<u8>,
 }
 
 impl Sounding {
@@ -133,6 +137,95 @@ fn make_way(strokes: &mut [Sounding]) {
             stroke.held = stroke.held.min(Micros(held));
         }
     }
+}
+
+/// A stroke of [`ringing`], begun: when, when it is written and until when, and
+/// the Hz of its notes with the string of each.
+struct Struck {
+    begins: i64,
+    written: i64,
+    ends: i64,
+    notes: Vec<(f64, usize)>,
+}
+
+impl Struck {
+    fn of(stroke: &Sounding, guitar: &Guitar) -> Struck {
+        let notes = match &stroke.sound {
+            Sound::Chord(chord) => {
+                let on = guitar::strings_at(guitar, &chord.hz);
+                chord.hz.iter().copied().zip(on).collect()
+            }
+            _ => Vec::new(),
+        };
+        let begins = stroke.start.0;
+        Struck {
+            begins,
+            written: begins + stroke.ahead.0,
+            ends: begins.saturating_add(stroke.held.0),
+            notes,
+        }
+    }
+
+    /// Whether it silences the note at `hz` on `string`: it strikes that string,
+    /// or plays that very pitch, then on the same string though it was taken for
+    /// another.
+    fn silences(&self, (hz, string): (f64, usize)) -> bool {
+        self.notes.iter().any(|&(h, s)| s == string || h == hz)
+    }
+}
+
+/// The begun `strokes` of `guitar`, each string ringing until it is struck again
+/// or the stroke ends, there as [`make_way`] has it: a stroke whose strings stop
+/// at different times as one part for each. With `lets_go` none keeps half of
+/// itself.
+fn ringing(mut strokes: Vec<Sounding>, guitar: &Guitar, lets_go: bool) -> Vec<Sounding> {
+    strokes.sort_by_key(|s| s.start);
+    let struck: Vec<Struck> = strokes.iter().map(|s| Struck::of(s, guitar)).collect();
+    let mut out = Vec::with_capacity(strokes.len());
+    for (k, stroke) in strokes.into_iter().enumerate() {
+        let own = &struck[k];
+        let half = own.written.saturating_add((own.ends - own.written) / 2);
+        // Until when each string sounds, the lowest first.
+        let mut until = [None; 6];
+        for &(_, string) in &own.notes {
+            until[string] = Some(own.ends);
+        }
+        for next in struck[k + 1..].iter().filter(|n| n.begins > own.begins) {
+            if until.iter().flatten().all(|&end| end <= next.begins) {
+                break;
+            }
+            // Where it is written to end by the next, it makes way for it.
+            let ends = own.ends <= next.written;
+            let stops = if ends && !lets_go {
+                next.begins.max(half)
+            } else {
+                next.begins
+            };
+            for &note in &own.notes {
+                if (ends || next.silences(note))
+                    && let Some(end) = &mut until[note.1]
+                {
+                    *end = stops.min(*end);
+                }
+            }
+        }
+        let mut parts: BTreeMap<i64, u8> = BTreeMap::new();
+        for (string, end) in until.iter().enumerate() {
+            if let Some(end) = end {
+                *parts.entry(*end).or_default() |= 1 << string;
+            }
+        }
+        let whole = parts.len() <= 1;
+        for (end, strings) in parts {
+            out.push(Sounding {
+                held: Micros(end - own.begins),
+                strings: (!whole).then_some(strings),
+                sound: stroke.sound.clone(),
+                ..stroke
+            });
+        }
+    }
+    out
 }
 
 /// How long after they start the notes of a track are heard, each kind of them
@@ -296,6 +389,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 gain,
                 fade,
                 key: None,
+                strings: None,
             }),
             Event::Note(note) => {
                 let hz = session.hz(note.pitch, at)?;
@@ -375,6 +469,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         Style::Strums => Some(0),
                         _ => Some(key_of(note.pitch)),
                     },
+                    strings: None,
                 });
             }
             Event::Chord(_) if instrument.kind() == InstrumentKind::Voice => {
@@ -437,10 +532,12 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         gain,
                         fade,
                         key: match track.style {
-                            // A new stroke stops all strings.
+                            // One key for all: which strings a guitar's
+                            // stroke stops is up to `ringing`.
                             Style::Strums => Some(0),
                             _ => chord.pitches.first().map(|&pitch| key_of(pitch)),
                         },
+                        strings: None,
                     });
                 } else {
                     let notes = block(&checker, instrument, chord, &hz, seed, at)?;
@@ -457,6 +554,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         gain: share * gain,
                         fade,
                         key: Some(key),
+                        strings: None,
                     }));
                 }
             }
@@ -472,10 +570,17 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     check_gain(track.gain_db, None)?;
     let track_gain = from_db(track.gain_db);
     sounding.sort_by_key(|s| s.start);
-    if track.style == Style::Strums {
+    let strummed = match instrument {
+        Instrument::Guitar(guitar) if track.style == Style::Strums => Some(guitar),
+        _ => None,
+    };
+    if track.style == Style::Strums && strummed.is_none() {
         make_way(&mut sounding);
     }
-    let sounding = sounding.into_iter().map(Sounding::begun);
+    let mut sounding: Vec<_> = sounding.into_iter().map(Sounding::begun).collect();
+    if let Some(guitar) = strummed {
+        sounding = ringing(sounding, guitar, track.note_end == NoteEnd::Release);
+    }
     let rate = session.sample_rate();
     let fade_out_at = track.fade_out_at.map(|at| led(at.max(Micros(0))));
     let fade_out = fade_out_at.map(|at| TrackFade {
@@ -616,7 +721,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         }
         // Its key is let go at its end even where it sounds past it.
         let let_go = usize::try_from(count.min(written)).unwrap_or(usize::MAX);
-        let clip = Clip::new(with_length(s.sound, render_length(kind, sounds)), rate);
+        let clip = match (with_length(s.sound, render_length(kind, sounds)), s.strings) {
+            (Sound::Chord(chord), Some(strings)) => Clip::strings(chord, strings, rate),
+            (sound, _) => Clip::new(sound, rate),
+        };
         let count = usize::try_from(count).unwrap_or(usize::MAX);
         let fade_out = if capped {
             0

@@ -305,7 +305,7 @@ mod tests {
         };
         let strums: Value = serde_json::from_str(&written("").unwrap()).unwrap();
         let expected = json!([
-            {"keys": [48, 52, 55, 60, 64], "start": 0, "length": 4,
+            {"keys": [48, 52, 55, 60, 64], "start": 0, "length": 12,
              "direction": "rising", "gain_db": 0.0},
             {"keys": [52, 55, 60, 64], "start": 4, "length": 4,
              "direction": "rising", "gain_db": -2.6},

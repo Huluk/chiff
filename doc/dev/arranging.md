@@ -275,6 +275,10 @@ grips. All of it is by judgement and by ear, nothing is fitted.
   strings, one up the three highest, 1.3 to 4.7 dB under one on a bar line; a new chord is 0.7
   dB under it in the middle of a bar and 1.4 dB on a beat or off it. The numbers are
   Tontreffer's factors rounded to 0.1 dB.
+- **How long**: a stroke lasts until the last of its strings stops, struck again by a later
+  one, or with all of them at the next chord. That is seldom longer than a bar, as a bar line
+  strikes the whole grip. Lasting to the next chord would say the same, but a chord held for
+  over a minute would then be refused as too long. Tontreffer ends each stroke at the next.
 - **Two strings** in other tunings: a fifth counts as clean up to 10 cents from pure, so
   that of quarter-comma meantone (5.4) is and the narrow one of just intonation (21.5) is not.
   Over a bass with neither fifth nor third above it, as in C/G, it is a clean fourth or a sixth.

@@ -1,6 +1,7 @@
 //! How notes end: their releases, fades and pedal.
 
 use super::*;
+use crate::GuitarKind;
 
 fn harpsichord() -> Instrument {
     Instrument::Harpsichord(Harpsichord::default())
@@ -367,6 +368,106 @@ fn keeps_releases_within_the_track_and_the_longest_clip() {
             plan.placements().iter().filter(|p| p.release).count(),
             releases
         );
+    }
+}
+
+/// A string of a strum rings on under strokes across others until it is struck
+/// again, and all of them to the end of their stroke, where the next chord begins.
+#[test]
+fn strings_ring_until_struck_again() {
+    let events = vec![
+        Event::Chord(chord(&[48, 52, 55, 60, 64], 0, 2000)),
+        Event::Chord(chord(&[52, 55, 60, 64], 500, 1500)),
+        Event::Chord(chord(&[55, 60, 64], 1000, 1000)),
+        Event::Chord(chord(&[43, 47, 50, 55, 59, 67], 2000, 500)),
+    ];
+    let track = Track::new(guitar(), Style::Strums, events);
+    let plan = at_once().plan(&track).unwrap();
+    // Its start and length in ms, and the MIDI keys of its notes.
+    let parts = |plan: &Plan| -> Vec<(u64, usize, Vec<i64>)> {
+        let held = plan.placements().iter().filter(|p| !p.release);
+        held.map(|p| {
+            let clip = &plan.clips()[p.clip];
+            let Sound::Chord(chord) = clip.sound() else {
+                unreachable!()
+            };
+            let hz = clip.hz_of(chord);
+            let keys = hz.iter().map(|&hz| crate::math::note_of(hz).round() as i64);
+            (p.at / 48, p.count / 48, keys.collect())
+        })
+        .collect()
+    };
+    let expected = [
+        (0, 500, vec![52, 55, 60, 64]),
+        (0, 2000, vec![48]),
+        (500, 500, vec![55, 60, 64]),
+        (500, 1500, vec![52]),
+        (1000, 1000, vec![55, 60, 64]),
+        (2000, 500, vec![43, 47, 50, 55, 59, 67]),
+    ];
+    assert_eq!(parts(&plan), expected);
+    // Only the last is let go with nothing after it.
+    let releases: Vec<_> = plan.placements().iter().filter(|p| p.release).collect();
+    assert_eq!((releases.len(), releases[0].at), (1, 48 * 2500));
+    let faded = at_once()
+        .plan(&track.clone().note_end(NoteEnd::Fade))
+        .unwrap();
+    assert_eq!(parts(&faded), expected);
+
+    // A harp's strokes stay whole.
+    let harp = Track {
+        instrument: Instrument::Harp(Harp::default()),
+        ..track
+    };
+    let plan = at_once().plan(&harp).unwrap();
+    assert_eq!(plan.placements().iter().filter(|p| !p.release).count(), 4);
+
+    // One string let go while others ring on is let go with its release.
+    let events = vec![
+        Event::Chord(chord(&[48, 52, 55, 60, 64], 0, 800)),
+        note(64, 300, 1200),
+    ];
+    let plan = at_once()
+        .plan(&Track::new(guitar(), Style::Strums, events))
+        .unwrap();
+    let releases: Vec<_> = plan.placements().iter().filter(|p| p.release).collect();
+    let ats: Vec<_> = releases.iter().map(|p| p.at / 48).collect();
+    assert_eq!(ats, [800, 1500]);
+}
+
+/// The strings of a strum, rendered apart, add up to it.
+#[test]
+fn strings_apart_add_up_to_the_strum() {
+    let hz = |key: u8| 440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0);
+    let mut renderer = Renderer::new(48_000).unwrap();
+    for (kind, seed, length) in [
+        (GuitarKind::FlatTop, 0, 700),
+        (GuitarKind::Classical, 7, 1500),
+        (GuitarKind::ArchTop, 3, 700),
+    ] {
+        let guitar = Instrument::Guitar(Guitar::default().kind(kind));
+        let hz = [48, 52, 55, 60, 64].map(hz).to_vec();
+        let strum = crate::Chord::new(guitar, hz, ms(length))
+            .direction(crate::Direction::Falling)
+            .emphasis(vec![0.0, 0.5, -0.5, 1.0, 0.0])
+            .accent(crate::Accent::new(4, 4.0))
+            .seed(seed);
+        let whole = Clip::new(Sound::Chord(strum.clone()), 48_000);
+        let whole = renderer.render_clip(&whole).unwrap().samples;
+        let mut sum = vec![0.0f32; whole.len()];
+        for strings in [0b00_0010, 0b01_1100, 0b10_0000] {
+            let part = Clip::strings(strum.clone(), strings, 48_000);
+            let part = renderer.render_clip(&part).unwrap().samples;
+            assert_eq!(part.len(), whole.len());
+            for (sum, part) in sum.iter_mut().zip(part) {
+                *sum += part;
+            }
+        }
+        // Up to the hand that stops them at the end of the clip.
+        let held = whole.len() - 48 * 200;
+        for (i, (a, b)) in sum.iter().zip(&whole).take(held).enumerate() {
+            assert!((a - b).abs() < 2e-6, "{kind:?} {i}: {a} {b}");
+        }
     }
 }
 

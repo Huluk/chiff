@@ -377,6 +377,9 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 /// changes elsewhere is struck there, one that changes in a caesura after it. The grips
 /// are chosen for all chords, so that the hand moves little.
 ///
+/// Each stroke lasts until the last of its strings is struck again or the chord changes:
+/// in a track of [`Style::Strums`](crate::Style::Strums) each string rings until then.
+///
 /// The strums start at [`Strumming::from`], those before the first chord with that
 /// chord where it comes with the first bar line of what is sung or before, else with the
 /// first chord. After the start of the last note only changes of chord are struck, and

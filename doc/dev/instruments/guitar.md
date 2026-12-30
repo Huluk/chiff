@@ -94,8 +94,8 @@ A pick makes no noise of its own; it is brighter than a finger, by 5 dB at
 `Sound::Release` is what sounds of a note let go: a hand stops the
 string, which falls by 20 dB within about 80 ms, and the body rings out.
 The hand itself is barely heard. In a
-track of `Style::Strums` the next stroke stops
-all strings of the one before.
+track of `Style::Strums` a string is stopped where a stroke strikes it again
+([planner](../planner.md#strums)).
 
 ## History
 

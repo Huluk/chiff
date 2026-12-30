@@ -462,11 +462,11 @@ A bar of 3/4:
 The strums come as `strum`s in order, `rising` for a stroke down from the lowest string:
 
 ```json
-[{"keys": [48, 52, 55, 60, 64], "start": 0, "length": 4,
+[{"keys": [48, 52, 55, 60, 64], "start": 0, "length": 12,
   "direction": "rising", "gain_db": 0.0},
  {"keys": [52, 55, 60, 64], "start": 4, "length": 4,
   "direction": "rising", "gain_db": -2.6},
- {"keys": [52, 55, 60, 64], "start": 8, "length": 2,
+ {"keys": [52, 55, 60, 64], "start": 8, "length": 4,
   "direction": "rising", "gain_db": -3.1},
  {"keys": [55, 60, 64], "start": 10, "length": 2,
   "direction": "falling", "gain_db": -4.7}]
