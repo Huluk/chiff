@@ -392,7 +392,8 @@ for the piano:
   long as it lasts) is cut at rests of 250 ms or more. A
   part that lasts over 9 s is cut again where time, pitch and rests change
   most (Cambouropoulos 2001), rather near its middle, never into fewer than
-  4 notes; each phrase in the same way into parts of 4.5 s or less. A phrase
+  4 notes; each phrase in the same way into parts of 4.5 s or less. The metre
+  counts [as well](#where-phrases-are-cut). A phrase
   of 4 notes or more is an arch for all notes under it: from -1 dB up to
   +0.5 dB at its highest note (at 40 to 75 % of its time) and down to
   -1.5 dB. So is each part, on top: from -2.5 dB up to +1 dB and down to
@@ -432,6 +433,33 @@ stay as they are.
 
 A chord event counts as its highest note, by the upper hand. In a harmony,
 times here are written times, divided by `Track::tempo_factor`, but the 9 s.
+
+### Where phrases are cut
+
+Where all notes are equally long, only the pitches say where a phrase ends, and they say
+little: in Ode to Joy they cut "Göt|terfunken" and "Tochter|aus". So the metre adds to the
+strength of a boundary (`metre` in `expression.rs`), on a scale where a leap adds up to
+0.25 and a long note up to 0.5:
+
+- **0.2 halfway** through what is cut, to 3 %, counted to where its last note ends or to
+  where the next phrase starts.
+- **0.2 on the same weight** as the first note of what is cut, where both notes have one
+  (`TrackNote::weight`). On another weight nothing is added, halfway neither.
+
+The amounts are set by judgement, looking at the 224 folk tunes of
+`tuning/chords/sheets-train.txt`, played at 200 and 120 quarter notes a minute. No phrases are
+marked there, so two signs of them were counted: cuts a whole number of times two bars after
+the first note, and, of the cuts with one written rest within four notes, those at the
+rest. The rests were closed first, so that the cut had to be found without them.
+
+| | Two bars, at 200 | at 120 | At the rest, at 200 | at 120 |
+|---|---|---|---|---|
+| Without the metre | 44 % | 35 % | 83 % | 70 % |
+| Halfway alone, no weights | 50 % | 41 % | 84 % | 74 % |
+| Both, weights 1 on the bar line and 0.3 elsewhere | 57 % | 48 % | 80 % | 69 % |
+
+More for halfway, 0.5, lost the rests: 71 % and 61 %. Thirds and quarters of the whole did
+not help.
 
 ## Unevenness
 
