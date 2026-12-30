@@ -436,14 +436,19 @@ times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 ## Uneven chords
 
 `improvise::unevenness` draws two numbers for each note of a chord, from bell curves of
-standard deviation 1 cut at 2: how hard its key is struck, *a*, and chance, *b*. At a
-strength of 1:
+standard deviation 1 cut at 2: how hard its key is struck or its string plucked, *a*, and
+chance, *b*. At a strength of 1:
 
-- **Loudness**: 2 dB × *a* on `gain_db`, on the piano alone.
+- **Loudness**: 2 dB × *a* on `gain_db`, but not on the organ and the harpsichord.
 - **Emphasis** follows that gain as in the expression, in steps of 0.25.
 - **Time**: 8 ms × (0.5 *b* − 0.85 *a*) later, held to ±14 ms. A hammer thrown harder arrives
   sooner, and most of what pianists' chords are apart comes from how loud each note is
   (Repp 1996, Goebl 2001).
+
+The guitar and the harp have 3 dB × *a* and, held to ±12 ms, 6 ms × *b*: a string sounds when
+the finger leaves it, however hard it was pulled. At a half that is as far apart as the
+strings of a harp's chord event with a seed ([the harp](instruments/harp.md#chords-placed-note-by-note)).
+Notes of a roll written apart are left alone, so a harp's arranged chords do not vary twice.
 
 The amounts are set by judgement; we found no figure for the scatter alone. Decisions:
 
