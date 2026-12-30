@@ -17,13 +17,15 @@ let track = left_hand(track, &bars, Figure::Broken, &harmony)?;
 let rubato = improvise::rubato(&track, 0.5);
 let signs = ornaments(&track, &bars, OrnamentStyle::Classical, 0.5, Some(&harmony));
 let track = improvise::expression(track, 0.5);
-let track = rubato.apply(play_ornaments(track, &signs, Some(key.scale())));
+let track = play_ornaments(track, &signs, Some(key.scale()));
+let track = rubato.apply(improvise::unevenness(track, 0.5));
 
 timeline.add(Part::track(&session, &track)?)?;
 ```
 
 Use any of these steps alone, but keep their order: right hand, left hand,
-rubato made, ornaments chosen, expression, ornaments played, rubato applied.
+rubato made, ornaments chosen, expression, ornaments played, unevenness, rubato
+applied.
 
 The hands, the chords and the choice of ornaments are in `chiff::arrange`, behind
 the cargo feature `arrange`; the rest needs no feature. In C, Dart and JavaScript
@@ -282,6 +284,30 @@ stand out about as much as pianists have them.
 
 `improvise::emphasis_for(gain_db)` is the emphasis it gives a note played so much
 louder, for when you know how strongly notes were struck.
+
+## Uneven chords
+
+Written notes of a chord start exactly together, all struck alike. Fingers are not so even:
+
+```rust
+let track = improvise::unevenness(track, 0.5);
+```
+
+Each key of a chord is now struck a little harder or softer. A harder one is louder, has more
+`emphasis` and sounds a little sooner. The melody stays as it is.
+
+| `strength` | Loudness, about, at most | Time, about, at most |
+|---|---|---|
+| 0 | as written | as written |
+| 0.5 | ±1 dB, 2 dB | ±4 ms, 7 ms |
+| 1 | ±2 dB, 4 dB | ±8 ms, 14 ms |
+
+- It is for harmonies on the piano, the organ and the harpsichord. On the last two only the
+  time changes. The [harp](instruments/harp.md) rolls its chords unevenly by itself.
+- It changes notes that start at exactly the same time. Notes you wrote apart stay as they
+  are, as do chord events.
+- Call it after the expression and the ornaments, and before the rubato is applied.
+- Another seed gives other chords. `Variation::PerSound` is not needed for it.
 
 ## Rubato
 

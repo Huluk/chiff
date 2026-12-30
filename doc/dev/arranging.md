@@ -433,6 +433,34 @@ stay as they are.
 A chord event counts as its highest note, by the upper hand. In a harmony,
 times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 
+## Uneven chords
+
+`improvise::unevenness` draws two numbers for each note of a chord, from bell curves of
+standard deviation 1 cut at 2: how hard its key is struck, *a*, and chance, *b*. At a
+strength of 1:
+
+- **Loudness**: 2 dB × *a* on `gain_db`, on the piano alone.
+- **Emphasis** follows that gain as in the expression, in steps of 0.25.
+- **Time**: 8 ms × (0.5 *b* − 0.85 *a*) later, held to ±14 ms. A hammer thrown harder arrives
+  sooner, and most of what pianists' chords are apart comes from how loud each note is
+  (Repp 1996, Goebl 2001).
+
+The amounts are set by judgement; we found no figure for the scatter alone. Decisions:
+
+- **One draw for all three**, as they have one cause on a real piano.
+- **Around the written time**, not only later: how far the melody is ahead is the
+  [rubato's](#rubato).
+- **A step of its own**, not part of the expression or the rubato, as the organ and the
+  harpsichord have no dynamics and the rubato also serves other tracks. Nothing asks for it
+  by default.
+- **The melody is steady**, so that its line stays as the expression shaped it.
+- 14 ms and the usual 16 ms of the melody make 30 ms, up to which the planner hears one
+  chord. For a longer `melody_lead` the rubato takes less where the chord would fall apart.
+- Quick chords keep more than 30 ms between them. Chords with a note written up to 30 ms
+  apart are left alone.
+- A note that ends where its own key is struck again ends sooner with it. Other ends stay.
+- The draws go by the start and the key, so a key that both hands strike stays one.
+
 ## Rubato
 
 `strength` goes from 0, none, to 1, much, as a pianist takes who takes a
@@ -460,7 +488,8 @@ by judgement.
 sections and the fade-out. Notes starting together as a chord of a harmony keep their
 distances. It finds the melody of each track it plays; `Rubato::at` knows nothing of
 it. In a harmony played faster than written (`Track::tempo_factor`) a `melody_lead`
-is that much less.
+is that much less. The melody comes at most 30 ms before the next note of its chord, so
+less early where that note is written later.
 
 ## Ornaments
 

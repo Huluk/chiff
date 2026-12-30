@@ -248,7 +248,8 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "ornaments"?: "as_written"
                             | {"given": [[u64, ornament], ...], "scale"?: scale}
                             | {"improvised": ornaments, "scale"?: scale}
-                            = "as_written"}
+                            = "as_written",
+              "unevenness"?: number = 0}
 rubato     = {"strength": number, "slow_ending"?: bool = true,
               "melody_lead"?: micros | null = null}
 right_hand = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
@@ -317,7 +318,7 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
 
 ### What chiff adds to a track
 
-`right_hand`, `left_hand`, `fingerstyle`, `expression` and `ornaments` ask for the steps of
+`right_hand`, `left_hand`, `fingerstyle`, `expression`, `ornaments` and `unevenness` ask for the steps of
 [arranging](../arranging.md), in that order. Left out, the track is played as written.
 
 - **`"left_hand": "split"`** divides the notes between two hands as `split_hands`
@@ -354,6 +355,8 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
 - **`scale`** says which pitch classes belong to the key: the notes above and below are
   the next of it. Without one they are guessed from what the track sounds more.
 - The numbers of a second voice and of chords are semitones below the note, 0 for none.
+- **`unevenness`** is the strength of `improvise::unevenness`, from 0, chords struck as
+  written, to 1.
 
 A hand that cannot be written, as on another instrument, is refused with
 `CHIFF_ERROR_INVALID_HAND` ([errors of a hand](../errors.md#errors-of-a-hand)). The

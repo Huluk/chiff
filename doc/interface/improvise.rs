@@ -19,6 +19,8 @@ pub fn expression(track: Track, strength: f64) -> Track;
 
 pub fn emphasis_for(gain_db: f64) -> f64;
 
+pub fn unevenness(track: Track, strength: f64) -> Track;
+
 pub fn rubato(track: &Track, style: impl Into<RubatoStyle>) -> Rubato;
 
 #[derive(Default)]
