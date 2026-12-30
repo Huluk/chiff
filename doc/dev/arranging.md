@@ -446,20 +446,21 @@ strength of a boundary (`metre` in `expression.rs`), on a scale where a leap add
 - **0.2 on the same weight** as the first note of what is cut, where both notes have one
   (`TrackNote::weight`). On another weight nothing is added, halfway neither.
 
-The amounts are set by judgement, looking at the 224 folk tunes of
-`tuning/chords/sheets-train.txt`, played at 200 and 120 quarter notes a minute. No phrases are
-marked there, so two signs of them were counted: cuts a whole number of times two bars after
-the first note, and, of the cuts with one written rest within four notes, those at the
-rest. The rests were closed first, so that the cut had to be found without them.
+The amounts are set by judgement, looking at folk tunes of
+`tuning/chords/sheets-train.txt`, played at 200 and 120 quarter notes a minute. The table
+is for the 90 of the Public Domain Song Anthology (CC0) alone, without those from PDMX, to which
+[nothing is fitted](../../tuning/chords/README.md#pdmx). No phrases are marked there, so two signs
+of them were counted: cuts a whole number of times two bars after the first note, and, of
+the cuts with one written rest within four notes, those at the rest. The rests were closed
+first, so that the cut had to be found without them.
 
 | | Two bars, at 200 | at 120 | At the rest, at 200 | at 120 |
 |---|---|---|---|---|
-| Without the metre | 44 % | 35 % | 83 % | 70 % |
-| Halfway alone, no weights | 50 % | 41 % | 84 % | 74 % |
-| Both, weights 1 on the bar line and 0.3 elsewhere | 57 % | 48 % | 80 % | 69 % |
+| Without the metre | 46 % | 37 % | 77 % | 64 % |
+| Halfway alone, no weights | 52 % | 44 % | 80 % | 68 % |
+| Both, weights 1 on the bar line and 0.3 elsewhere | 55 % | 48 % | 78 % | 67 % |
 
-More for halfway, 0.5, lost the rests: 71 % and 61 %. Thirds and quarters of the whole did
-not help.
+With 0.5 for halfway fewer cuts were at the rests: without weights 70 % and 58 %.
 
 ## Unevenness
 
