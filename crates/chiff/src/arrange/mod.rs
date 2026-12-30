@@ -405,7 +405,8 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 /// let events = strums.iter().map(|strum| {
 ///     let pitches = strum.keys.iter().copied().map(Pitch::Key).collect();
 ///     let chord = TrackChord::new(pitches, time(strum.start), time(strum.length));
-///     Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db))
+///     let emphasis = vec![strum.emphasis; strum.keys.len()];
+///     Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db).emphasis(emphasis))
 /// });
 /// let guitar = Instrument::Guitar(Guitar::default());
 /// let track = Track::new(guitar, Style::Strums, events.collect());

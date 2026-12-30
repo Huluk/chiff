@@ -168,6 +168,7 @@ pub struct Strum {
     pub length: i64,
     pub direction: Direction,
     pub gain_db: f64,
+    pub emphasis: f64,
 }
 
 pub struct Strumming {

@@ -275,6 +275,12 @@ grips. All of it is by judgement and by ear, nothing is fitted.
   strings, one up the three highest, 1.3 to 4.7 dB under one on a bar line; a new chord is 0.7
   dB under it in the middle of a bar and 1.4 dB on a beat or off it. The numbers are
   Tontreffer's factors rounded to 0.1 dB.
+- **How strongly**: a softer stroke gets an emphasis of 0.04 less for each dB, −0.2 for the
+  softest, so that it is duller too, by 2 to 5 dB from 1 to 4 kHz against 100 to 500 Hz. By
+  ear. The emphasis of a [performance](#expression), 0.1 for each dB, would dull it by 9 dB.
+  GuitarSet was looked at as a check, not fitted to: over 1597 strokes of four strings or more
+  a softer one is duller by roughly 0.5 to 1 dB for each dB, between wide limits, as its level
+  and its tone are only loosely tied.
 - **How long**: a stroke lasts until the last of its strings stops, struck again by a later
   one, or with all of them at the next chord. That is seldom longer than a bar, as a bar line
   strikes the whole grip. Lasting to the next chord would say the same, but a chord held for

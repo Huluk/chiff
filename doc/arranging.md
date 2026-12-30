@@ -218,7 +218,8 @@ let time = |ticks: i64| Micros(ticks * 500_000 / 480); // 120 to the minute
 let events = strums.iter().map(|strum| {
     let pitches = strum.keys.iter().copied().map(Pitch::Key).collect();
     let chord = TrackChord::new(pitches, time(strum.start), time(strum.length));
-    Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db))
+    let emphasis = vec![strum.emphasis; strum.keys.len()];
+    Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db).emphasis(emphasis))
 });
 let track = Track::new(guitar, Style::Strums, events.collect());
 ```
@@ -235,6 +236,8 @@ let track = Track::new(guitar, Style::Strums, events.collect());
 - A chord that changes elsewhere is struck there too.
 - Strokes on a bar line and on a new chord strike the whole grip, the others
   only its upper strings, and softer.
+- A softer stroke is struck more gently and sounds duller: `Strum::emphasis`, one value for
+  all its strings. Leave it out and it is only quieter.
 - Each string rings until it is struck again or the chord changes. `Strum::length` lasts
   until the last string of the stroke stops, so strokes overlap: the bass of a chord rings
   under the strokes after it.

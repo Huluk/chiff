@@ -357,6 +357,7 @@ void main() {
       'length': 240,
       'direction': 'rising',
       'gain_db': -3.1,
+      'emphasis': -0.1,
     });
     expect(arrangeStrums(tune, {'chords': <Object?>[]}), isEmpty);
     expect(
