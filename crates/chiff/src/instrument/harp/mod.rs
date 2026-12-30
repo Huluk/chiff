@@ -2,15 +2,17 @@
 //! those recorded: one plucked by a fingertip, alone or several rolled in a
 //! chord, at note loudness.
 
+mod roll;
 mod strings;
 #[cfg(feature = "tuning")]
 pub(crate) mod tuning;
 
+pub(crate) use self::roll::natural_offsets;
 use crate::instrument::{Harp, HarpKind};
 use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, Note, pitch_order};
+use crate::sound::{Chord, Note, pitch_order};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
@@ -112,44 +114,22 @@ pub(crate) fn let_go_chord(
 }
 
 /// The strings of `chord`, from the lowest up, each starting at its offset in
-/// `starts`.
+/// `starts`, a little stronger or weaker as the seed draws it.
 fn rolled(chord: &Chord, starts: &[Micros]) -> Vec<PluckedNote> {
     let hz = &chord.hz;
     pitch_order(hz)
         .into_iter()
-        .map(|i| {
-            let gain = match &chord.accent {
+        .enumerate()
+        .map(|(place, i)| {
+            let accent = match &chord.accent {
                 Some(accent) if hz[i] == hz[accent.index] => from_db(accent.boost_db),
                 _ => 1.0,
             };
+            let gain = accent * from_db(roll::level_db(place, hz.len(), chord.seed));
             let emphasis = chord.emphasis.get(i).copied().unwrap_or(0.0);
             string(hz[i], starts[i], gain, emphasis, chord.seed)
         })
         .collect()
-}
-
-/// When each string at `hz` starts as a harpist rolls them in
-/// `direction`, one per string in the order of `hz`, each timed by its
-/// place in pitch order: one finger after another, [`ROLL_GAP`] apart,
-/// each early or late by [`ROLL_UNEVENNESS`] at its place in the roll.
-/// Falling, the highest string takes the first place.
-pub(crate) fn natural_offsets(hz: &[f64], direction: Direction) -> Vec<Micros> {
-    let count = hz.len();
-    let at = |place: usize| {
-        let uneven = ROLL_UNEVENNESS[place % ROLL_UNEVENNESS.len()];
-        Micros(place as i64 * ROLL_GAP.0 + uneven * 1000)
-    };
-    let places: Vec<Micros> = (0..count)
-        .map(|i| match direction {
-            Direction::Rising => at(i),
-            Direction::Falling => at(count - 1 - i),
-        })
-        .collect();
-    let mut offsets = vec![Micros(0); count];
-    for (place, i) in pitch_order(hz).into_iter().enumerate() {
-        offsets[i] = places[place];
-    }
-    offsets
 }
 
 fn render(
@@ -207,16 +187,6 @@ const STOPPED: f64 = 0.028;
 /// How long a release sounds, and the fade at its end.
 pub(crate) const RELEASE: Micros = Micros(300_000);
 const RELEASE_FADE: Micros = Micros(100_000);
-
-/// Time from one string to the next as a harpist rolls a chord upwards. A
-/// guess: no recording of rolled chords was found to measure. A finger
-/// plucks each string, slower than a pick sweeps across a guitar's (7–13
-/// ms), so a chord of five notes takes about 0.14 s.
-const ROLL_GAP: Micros = Micros(35_000);
-
-/// How many ms each string of a roll comes early or late, by its place, so
-/// that the roll does not sound mechanical.
-const ROLL_UNEVENNESS: [i64; 8] = [0, 4, -3, 5, -2, 3, -4, 2];
 
 #[cfg(test)]
 mod tests {
@@ -409,6 +379,48 @@ mod tests {
                 assert!((-32.0..-14.0).contains(&fall), "{kind:?} {keys:?} {fall}");
             }
         }
+    }
+
+    /// A seed other than 0 rolls a chord its own way: no slower than seed 0 and at
+    /// most twice as quick, string after string, some strings stronger.
+    #[test]
+    fn rolls_a_chord_differently_by_seed() {
+        let harp = || Instrument::Harp(Harp::default());
+        for count in 2..=12 {
+            let hz: Vec<f64> = (1..=count).map(|n| 110.0 * f64::from(n)).collect();
+            let offsets = |seed, direction| {
+                Chord::natural_offsets(&harp(), &hz, direction, &[], seed).unwrap()
+            };
+            let plain = offsets(0, Direction::Rising);
+            let longest = plain[plain.len() - 1].0 as f64;
+            for seed in 1..200 {
+                let rising = offsets(seed, Direction::Rising);
+                assert_eq!(rising, offsets(seed, Direction::Rising));
+                assert_ne!(rising, offsets(seed + 1, Direction::Rising));
+                assert_eq!(rising[0], Micros(0));
+                assert!(rising.windows(2).all(|w| w[0].0 + 3_000 < w[1].0), "{seed}");
+                let share = rising[rising.len() - 1].0 as f64 / longest;
+                assert!((0.49..=1.0).contains(&share), "{count} {seed} {share}");
+                let mut falling = offsets(seed, Direction::Falling);
+                falling.reverse();
+                assert_eq!(rising, falling);
+            }
+        }
+        let levels = |seed| [0, 1, 2, 3].map(|place| super::roll::level_db(place, 4, seed));
+        assert_eq!(levels(0), [0.0; 4]);
+        assert_ne!(levels(1), levels(2));
+        assert_eq!(super::roll::level_db(0, 1, 7), 0.0);
+        // Seen in the sound, where the strings start together.
+        let mut render = {
+            let mut renderer = Renderer::new(48_000).unwrap();
+            move |seed| {
+                let chord = Chord::new(harp(), vec![220.0, 330.0], Micros(200_000));
+                let chord = chord.spread(Spread::Offsets(vec![Micros(0); 2])).seed(seed);
+                renderer.render(&Sound::Chord(chord)).unwrap().samples
+            }
+        };
+        assert_eq!(render(3), render(3));
+        assert_ne!(render(3), render(4));
     }
 
     /// What is left of a string's swing goes on under its new pluck: no gap

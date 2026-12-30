@@ -64,6 +64,20 @@ sound mechanical. The last of n strings starts (n − 1) × 35 ms after the
 first, give or take 5 ms (280 ms for 9 notes). A falling roll is the
 rising one mirrored: the same starts in reverse.
 
+That is seed 0. Any other seed draws a roll of its own (`roll.rs`), as the
+[guitar's strum](guitar.md) does; the amounts were chosen by ear, listed in the
+recipe's [`inputs.toml`](../../../tuning/harp/inputs.toml):
+
+- **Speed**: the whole takes 0.5 to 1 times as long as that of seed 0, 0.71 at the
+  middle, some 25 ms from string to string. Never longer, so that a chord with
+  room for the roll of seed 0 has room for all.
+- **Gaps**: each differs from the others by 0.45 octaves, one standard deviation.
+- **Levels**: each string is stronger or weaker by 3 dB, one standard deviation,
+  before an accent, also where the caller gives the offsets. The chord as a whole
+  stays as loud.
+
+No draw goes beyond two standard deviations.
+
 Rolls can be long, so leave room for the roll in the chord's length: a
 chord too short for it is [`InvalidSpread`](../../errors.md#invalidspread).
 `Chord::natural_offsets` gives the starts.
@@ -90,5 +104,5 @@ its seed.
 
 In a track each note is plucked anew only with
 [`Variation::PerSound`](../../tracks.md#variation) (`"variation": "per_sound"`); by default all
-have the track's seed, and a pitch repeated sounds alike. The roll's unevenness is
-fixed by place, whatever the seed.
+have the track's seed, and a pitch repeated sounds alike. What it changes in a
+chord: [Rolls](#rolls).

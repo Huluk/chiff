@@ -24,7 +24,8 @@ the note. Notes below C3 have less depth than the concert harp's.
 ## Rolls
 
 A chord is rolled, 35 ms from one string to the next, a little unevenly: nine notes take
-280 ms. Leave room for that in the chord's length, or it is
+280 ms. A [seed](#seed) other than 0 rolls it up to twice as quickly, never slower. Leave
+room for that in the chord's length, or it is
 [`InvalidSpread`](../errors.md#invalidspread). `Chord::natural_offsets` gives the starts,
 `Direction::Falling` rolls from the top.
 
@@ -49,7 +50,10 @@ long as it rings.
 No two plucks of a string are alike, and the seed says which one sounds: its partials
 are a little stronger or weaker and die away faster or slower. The loudness stays. For
 a repeated note that sounds different each time use
-[`Variation::PerSound`](../tracks.md#variation). The roll is the same for every seed.
+[`Variation::PerSound`](../tracks.md#variation).
+
+Seed 0 rolls a [chord](#rolls) at its slowest, all strings as strong. Any other seed draws a
+roll of its own: its speed, the gaps, and the level of each string.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
 [how it is built](../dev/instruments/harp.md).

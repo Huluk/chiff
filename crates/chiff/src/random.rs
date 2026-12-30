@@ -1,5 +1,7 @@
 //! The seeded random generator: SplitMix64.
 
+use core::f64::consts::PI;
+
 /// Random numbers, the same for the same seed on every platform.
 #[derive(Debug, Clone)]
 pub(crate) struct Random {
@@ -47,6 +49,17 @@ pub(crate) fn shuffle<T>(items: &mut [T], random: &mut Random) {
     for left in (2..=items.len()).rev() {
         let at = (random.next_double() * left as f64) as usize;
         items.swap(left - 1, at);
+    }
+}
+
+/// A number from a bell curve of standard deviation 1, drawn again beyond 2.
+pub(crate) fn bell(random: &mut Random) -> f64 {
+    loop {
+        let (a, b) = (1.0 - random.next_double(), random.next_double());
+        let value = (-2.0 * a.ln()).sqrt() * (2.0 * PI * b).cos();
+        if value.abs() <= 2.0 {
+            return value;
+        }
     }
 }
 

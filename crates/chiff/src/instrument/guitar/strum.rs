@@ -1,9 +1,7 @@
 //! How a hand crosses the strings: when each sounds and how strongly.
 
-use core::f64::consts::PI;
-
 use crate::instrument::GuitarAttack;
-use crate::random::{Random, seed_for};
+use crate::random::{Random, bell, seed_for};
 use crate::sound::{Direction, pitch_order};
 use crate::time::Micros;
 
@@ -167,15 +165,4 @@ fn lowest_on_the_neck(keys: &[f64], strings: &[GuitarString; 6]) -> Vec<usize> {
         free = on[note];
     }
     on
-}
-
-/// A number from a bell curve of standard deviation 1, drawn again beyond 2.
-fn bell(random: &mut Random) -> f64 {
-    loop {
-        let (a, b) = (1.0 - random.next_double(), random.next_double());
-        let value = (-2.0 * a.ln()).sqrt() * (2.0 * PI * b).cos();
-        if value.abs() <= 2.0 {
-            return value;
-        }
-    }
 }
