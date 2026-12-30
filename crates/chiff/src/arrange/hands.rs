@@ -208,6 +208,6 @@ fn longest_in(start: Micros, end: Micros, chords: &[(Micros, Chord)]) -> (u8, Qu
             longest = (lasts, chord);
         }
     }
-    let Chord { root, kind } = longest.1;
+    let Chord { root, kind, .. } = longest.1;
     (root % 12, kind.quality())
 }

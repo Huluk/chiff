@@ -5,6 +5,17 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
+- **More chords**: `ChordKind` has suspended seconds and fourths, added ninths, augmented and
+  diminished seventh chords, and ninths, minor and major ones too; in JSON `"sus2"`,
+  `"sus4"`, `"add9"`, `"aug"`, `"dim7"`, `"9"`, `"m9"` and `"maj9"`
+  ([guide](doc/arranging.md#kinds-of-chord)).
+- **Chords over another bass**, as D/F♯: `Chord::bass`, in JSON `"bass"`. A guitar's strums
+  and grips and the voicings play it; the hands do not look at it.
+- **Minor sixth chords lie lower on the guitar**: C, C♯, B♭ and B minor sixth, in strums and
+  grips, at the first four frets instead of the sixth to the ninth.
+- **A guitar plays a chord on the strings a hand would grip it on**, where it skipped one of
+  them before, as in C♯ diminished: its tone changes a little. All other chords, notes and
+  runs sound as before. The guitar's `revision` is 9.
 - **The organ's upper stops are louder**, as on a recorded organ, and by how much changes along
   the keys: the Octave, the Quint and the Superoctave. `LIGHT`, `BRIGHT`, `PLENUM` and `FULL`
   sound brighter, most from the middle of the keyboard up. The organ's `revision` is 10.

@@ -94,7 +94,7 @@ fn plays_chords_as_their_instrument_does() {
     assert_eq!(
         clip.id().as_str(),
         format!(
-            "k1-guitar_flat_top-r8-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
+            "k1-guitar_flat_top-r9-48000-c-{}_{}_{}_{}-a0_{:016x}-down-nat-s0",
             bits(60),
             bits(64),
             bits(67),

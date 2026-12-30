@@ -11,7 +11,12 @@
 Each kind has six strings of its own, tuned E2 A2 D3 G3 B3 E4: how stiff
 each is, how fast its partials fall, how bright it sounds. A note is
 played on the string where it lies lowest on the neck; a chord's from the
-highest down, one to a string. Pitches below E2 sound as on a string tuned
+highest down, one to a string. Where that skips a string between them, a chord of four notes or
+more goes on strings with fewer gaps, if a hand can hold it there: within four frets, and
+none above the fifth beside an open string (`strings_of` in `strum.rs`). So the strings of
+nearly every grip of `strums` are found again from its keys alone. Not found are the upper
+three or four strings of a few rare grips struck alone, as C♯°'s, and some rare chords over a
+bass high on the neck: these keys lie as well one string higher. Pitches below E2 sound as on a string tuned
 down. In a track the planner tunes the open strings to A4 as the session's
 table tunes it (`Guitar::strung`, not public); the frets follow from each note's Hz, so they
 may lie anywhere, as for just intonation.

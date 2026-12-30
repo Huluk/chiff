@@ -205,6 +205,13 @@ pub(crate) fn let_go_chord(
     let_go(&played, levelled, held, chord.seed, rate, scratch, out)
 }
 
+/// The strings of [`strings_of`] for whole `keys` on a guitar tuned to A4 = 440 Hz.
+#[cfg(all(test, feature = "arrange"))]
+pub(crate) fn guitar_strings(keys: &[u8]) -> Vec<usize> {
+    let keys: Vec<f64> = keys.iter().map(|&key| f64::from(key)).collect();
+    strings_of(&keys, &kind(crate::instrument::GuitarKind::FlatTop).strings)
+}
+
 /// When each string at `hz` starts as `guitar` strums them in `direction`
 /// with `seed` and a mean `emphasis`, one per string in the order of `hz`.
 pub(crate) fn natural_offsets(

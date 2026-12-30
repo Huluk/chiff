@@ -335,11 +335,7 @@ impl Tune<'_, '_> {
             .max_by_key(|(start, _)| *start)
             .is_some_and(|(_, chord)| {
                 let above = (key_of(note.pitch) + 12 - chord.root % 12) % 12;
-                chord
-                    .kind
-                    .quality()
-                    .into_iter()
-                    .any(|tone| tone % 12 == above)
+                chord.kind.steps().any(|tone| tone == above)
             })
     }
 

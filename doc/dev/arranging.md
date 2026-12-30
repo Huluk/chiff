@@ -258,10 +258,16 @@ under a melody in bars, and rolls them on the harp and the harpsichord.
 `strums` and `grip` come from Tontreffer's guitar (`strum.dart`), with the same strokes and
 grips. All of it is by judgement and by ear, nothing is fitted.
 
-- **Grips**: eleven open ones, and the shapes of the E, the A and the D string moved along
-  the neck, up to the 8th, 8th and 7th fret, or the lowest shape where none lies so low (the
-  minor sixth on C♯). All stand over the root. A shape that needs four fingers beside the barre
+- **Grips**: 32 open ones, and the shapes of the E, the A and the D string moved along
+  the neck, up to the 8th, 8th and 7th fret (the added ninth on the D string to the 9th).
+  They stand over the root. A shape that needs four fingers beside the barre
   is left out. The flat fifths on the E string are the jazz grip with two strings not struck.
+- **Kinds beyond Tontreffer's** (suspended, augmented, diminished seventh, ninths) and the
+  minor sixth on the A string are the usual shapes of guitar books, from general knowledge.
+- **Over another bass** (`over_bass`) no shapes are listed: all grips of four or more strings
+  next to each other are tried that hold the chord within four frets and four fingers, a
+  fifth left out if need be, then the root, then the ninth. The six best are kept, liked as
+  below, less 0.05 for each finger and 0.03 for each fret held. So D/F♯ comes out as 2-0-0-2-3-2.
 - **Which grip**: the best way through all chords. A grip gains 2 for being open and 0.15 for
   each string, and loses 0.35 for each fret up the neck and 0.3 for each fret of the way from
   the one before.
@@ -271,6 +277,7 @@ grips. All of it is by judgement and by ear, nothing is fitted.
   Tontreffer's factors rounded to 0.1 dB.
 - **Two strings** in other tunings: a fifth counts as clean up to 10 cents from pure, so
   that of quarter-comma meantone (5.4) is and the narrow one of just intonation (21.5) is not.
+  Over a bass with neither fifth nor third above it, as in C/G, it is a clean fourth or a sixth.
 - **Chant** is sung in free rhythm, and Tontreffer's strokes in 4/4 went against it: in
   *Dies irae* 168 of 518 fell between the notes. Chords are to be few there: H. Potiron's
   *Treatise on the Accompaniment of Gregorian Chant* calls one on each rhythmic group

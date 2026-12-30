@@ -122,7 +122,7 @@ List<Map<String, Object?>> arrangeStrums(
 ) => _events(strumsJson(jsonEncode(tune), jsonEncode(strumming)));
 
 /// The keys a guitar plays [chord] with, `{'root': 0, 'kind': 'major'}`, rising
-/// from its root: a whole grip, but two strings in a [tuning], as a session's,
+/// from its root or its own `bass`: a whole grip, but two strings in a [tuning], as a session's,
 /// other than equal temperament. Throws a [ChiffException] if chiff cannot read
 /// one of the two.
 List<int> findGrip(

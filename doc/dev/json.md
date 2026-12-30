@@ -269,7 +269,10 @@ fingerstyle = {"bars": [micros, ...], "beats": u8, "division"?: u8 = 2,
                "chords"?: [[micros, chord], ...] | null = null}
 mode       = "major" | "minor" | "dorian" | "mixolydian"
 chord      = {"root": pitch_class, "kind": "major" | "minor" | "7" | "m7"
-                         | "maj7" | "dim" | "6" | "m6" | "m7b5" | "7b5"}
+                         | "maj7" | "dim" | "6" | "m6" | "m7b5" | "7b5"
+                         | "sus2" | "sus4" | "add9" | "aug" | "dim7"
+                         | "9" | "m9" | "maj9",
+              "bass"?: pitch_class | null = null}
 pitch_class = 0 to 11, from C to B
 ornament   = "trill" | "closed_trill" | "mordent" | "turn" | "cut" | "strike" | "roll"
            | "shake" | "short_shake" | "strike_up" | "lean_above" | "lean_below"
@@ -471,6 +474,9 @@ The strums come as `strum`s in order, `rising` for a stroke down from the lowest
 
 To play them, make each a `chord` event with its times in µs, on a guitar's
 [track](#sessions-and-tracks) with the style `"strums"`.
+
+A `chord` whose `bass` is not its root, as D/F♯, is gripped over it:
+`{"root": 2, "kind": "major", "bass": 6}`. A hand and `fingerstyle` do not look at it.
 
 A grip and its keys, rising:
 

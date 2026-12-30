@@ -420,22 +420,36 @@ mod tests {
     #[test]
     fn voices_every_kind_of_chord() {
         let kinds = [
-            "major", "minor", "7", "m7", "maj7", "dim", "6", "m6", "m7b5", "7b5",
+            "major", "minor", "7", "m7", "maj7", "dim", "6", "m6", "m7b5", "7b5", "sus2", "sus4",
+            "add9", "aug", "dim7", "9", "m9", "maj9",
         ];
         let chords = kinds.map(|kind| json!({"root": 9, "kind": kind}));
         let voiced = voicings_json(&json!(chords).to_string()).unwrap();
         let voiced: Vec<Vec<u8>> = serde_json::from_str(&voiced).unwrap();
         assert_eq!(voiced.len(), kinds.len());
         for (keys, kind) in voiced.iter().zip(kinds) {
-            let triad = matches!(kind, "major" | "minor" | "dim");
-            assert_eq!(keys.len(), if triad { 4 } else { 5 }, "{kind}");
+            let notes = match kind {
+                "major" | "minor" | "dim" | "sus2" | "sus4" | "aug" => 3,
+                "9" | "m9" | "maj9" => 5,
+                _ => 4,
+            };
+            assert_eq!(keys.len(), 1 + notes, "{kind}");
             assert_eq!(keys[0], 45);
         }
+        // A/C♯, and A over a bass left out.
+        let over = |bass| json!([{"root": 9, "kind": "major", "bass": bass}]).to_string();
+        assert_eq!(voicings_json(&over(json!(1))).unwrap(), "[[49,57,61,64]]");
+        assert_eq!(
+            voicings_json(&over(json!(null))).unwrap(),
+            "[[45,57,61,64]]"
+        );
+        let refused = voicings_json(&over(json!(12))).unwrap_err();
+        assert!(refused.message.contains("a pitch class, 0 to 11"));
         assert_eq!(voicings_json("[]").unwrap(), "[]");
         for (chords, says) in [
             ("{}", "chords: invalid type"),
             (r#"[{"root": 0}]"#, "missing field `kind`"),
-            (r#"[{"root": 0, "kind": "sus4"}]"#, "unknown variant `sus4`"),
+            (r#"[{"root": 0, "kind": "sus"}]"#, "unknown variant `sus`"),
             (r#"[{"root": 12, "kind": "7"}]"#, "a pitch class, 0 to 11"),
         ] {
             let failure = voicings_json(chords).unwrap_err();

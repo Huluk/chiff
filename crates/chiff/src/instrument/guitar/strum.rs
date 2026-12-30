@@ -102,11 +102,61 @@ pub(super) fn offsets(
     offsets
 }
 
-/// The string each of `keys` is played on, by its place in `strings`: from
-/// the highest note down, each on the string where it lies lowest on the
+/// The fewest notes a hand grips as a whole, across strings next to each other.
+const GRIP: usize = 4;
+
+/// The frets a hand reaches from its first finger's on, and the highest it holds
+/// beside an open string.
+const REACH: f64 = 3.0;
+const BESIDE_OPEN: f64 = 5.0;
+
+/// The string each of `keys` is played on, by its place in `strings`: as
+/// [`lowest_on_the_neck`] says, unless that skips a string a hand gripping the
+/// chord would not.
+pub(super) fn strings_of(keys: &[f64], strings: &[GuitarString; 6]) -> Vec<usize> {
+    let lowest = lowest_on_the_neck(keys, strings);
+    let order = pitch_order(keys);
+    let skipped = |on: &[usize]| match (order.first(), order.last()) {
+        (Some(&low), Some(&high)) => (on[high] + 1).saturating_sub(on[low] + order.len()),
+        _ => 0,
+    };
+    let count = keys.len();
+    if !(GRIP..=strings.len()).contains(&count) || skipped(&lowest) == 0 {
+        return lowest;
+    }
+    // Each way to leave strings out, one bit a string.
+    let ways = (0u32..1 << strings.len()).filter(|way| way.count_ones() as usize == count);
+    let grips = ways.filter_map(|way| {
+        let mut on = vec![0; count];
+        let struck = (0..strings.len()).filter(|string| way >> string & 1 == 1);
+        for (&note, string) in order.iter().zip(struck) {
+            on[note] = string;
+        }
+        let fret = |note: usize| (keys[note] - strings[on[note]].open).round();
+        let frets: Vec<f64> = (0..count).map(fret).collect();
+        is_held(&frets).then(|| (skipped(&on), frets.iter().sum::<f64>(), on))
+    });
+    grips
+        .filter(|grip| grip.0 < skipped(&lowest))
+        .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)))
+        .map_or(lowest, |grip| grip.2)
+}
+
+/// Whether a hand can hold `frets`, 0 an open string.
+fn is_held(frets: &[f64]) -> bool {
+    let held = || frets.iter().copied().filter(|&fret| fret > 0.0);
+    let highest = held().fold(0.0, f64::max);
+    let first = held().fold(f64::INFINITY, f64::min);
+    let open = frets.contains(&0.0);
+    frets.iter().all(|&fret| fret >= 0.0)
+        && highest <= first + REACH
+        && !(open && highest > BESIDE_OPEN)
+}
+
+/// From the highest of `keys` down, each on the string where it lies lowest on the
 /// neck, or the next lower one if a higher note has that. With more notes
 /// than strings are left, the lowest share the lowest.
-pub(super) fn strings_of(keys: &[f64], strings: &[GuitarString; 6]) -> Vec<usize> {
+fn lowest_on_the_neck(keys: &[f64], strings: &[GuitarString; 6]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..keys.len()).collect();
     order.sort_by(|&a, &b| keys[b].total_cmp(&keys[a]));
     let mut on = vec![0; keys.len()];

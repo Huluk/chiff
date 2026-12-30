@@ -124,9 +124,11 @@ pub enum Mode {
 pub struct Chord {
     pub root: u8,
     pub kind: ChordKind,
+    pub bass: Option<u8>,
 }
 impl Chord {
     pub fn new(root: u8, kind: ChordKind) -> Chord;
+    pub fn bass(self, bass: u8) -> Chord;
 }
 
 pub enum ChordKind {
@@ -140,6 +142,14 @@ pub enum ChordKind {
     MinorSixth,
     HalfDiminished,
     SeventhFlatFive,
+    SuspendedSecond,
+    SuspendedFourth,
+    AddedNinth,
+    Augmented,
+    DiminishedSeventh,
+    Ninth,
+    MinorNinth,
+    MajorNinth,
 }
 
 pub struct Harmony {
