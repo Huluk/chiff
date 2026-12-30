@@ -45,8 +45,10 @@ More checks run on GitHub for every pull request
 - Linux, Windows and WebAssembly render every sound within 2^-20 of each
   other.
 
-The tests of the Rust crates run there too, on each platform, and
-`chiff-tune verify` but for its times.
+The tests of the Rust crates run there too, on each platform, those of the
+Dart and the JavaScript package on Linux and in Chrome, and `chiff-tune
+verify` but for its times. The version of Dart is set in
+`.github/workflows/checks.yml`.
 
 macOS joins them only on request, for a change of a model's sound: on
 GitHub under Actions, Checks, "Run workflow" with the branch, or
