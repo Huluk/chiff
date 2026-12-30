@@ -478,7 +478,13 @@ lot. At 1:
 - **The start** is slower by up to 42 % within the first 500 ms, **the end**
   by up to another 49 % within the last second.
 - **Melody first.** Where notes of a harmony with a lead are struck
-  together, that of the melody comes 16 ms before the others.
+  together, that of the melody comes 16 ms before the others. On the piano that is
+  times 1 + *d* / 9 dB, where *d* is how much louder its `gain_db` is than the mean of theirs,
+  from 0 to 30 ms. Most of what pianists' melodies are ahead comes from the harder touch
+  (Goebl 2001). The planner has the melody 9 dB over a note under it, so the lead goes with
+  the whole difference, and a track without dynamics keeps its 16 ms. An organ's or a
+  harpsichord's keys do not sound sooner the harder they are struck, nor does a plucked
+  string: there it stays 16 ms, as it does where a `melody_lead` is given.
 
 A phrase makes up for its stretches evenly, so that the next starts at its
 written time and nothing drifts; only the end comes late. The amounts are set

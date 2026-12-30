@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::improvise::expression::Reading;
 use crate::improvise::melody::{LineNote, Melody};
+use crate::instrument::InstrumentKind;
 use crate::plan::harmony::{CHORD_SPAN, CHORD_SPREAD};
 use crate::plan::rules::{as_timed, key_of, sound_seed};
 use crate::plan::track::{Event, Hand, Lead, Style, Track};
@@ -59,6 +60,11 @@ const CHANCE: f64 = 0.2;
 const MELODY_LEAD: f64 = 16_000.0;
 const MOST_MELODY_LEAD: Micros = CHORD_SPREAD;
 
+/// How much louder than usual the melody is, in dB, for twice that lead: as much
+/// as the planner has it over one note under it, so that the lead goes with
+/// the whole difference. A hammer thrown harder arrives sooner (Goebl 2001).
+const LEAD_DOUBLED_DB: f64 = 9.0;
+
 /// The steps in which a stretch is drawn.
 const STEP: i64 = 50_000;
 
@@ -95,6 +101,7 @@ pub(super) fn made_up(track: &Track, style: RubatoStyle) -> Rubato {
     points.map_or_else(Rubato::default, |points| Rubato {
         points,
         melody_lead: lead,
+        lead_by_touch: style.melody_lead.is_none() && lead.0 > 0,
     })
 }
 
@@ -383,18 +390,24 @@ impl Chords<'_> {
             Style::Harmony(lead) => matches!(lead, Lead::Given(_)),
             _ => return Ahead::default(),
         };
-        let most = self
-            .rubato
-            .melody_lead
-            .min(as_timed(MOST_MELODY_LEAD, track.tempo_factor));
+        let most = as_timed(MOST_MELODY_LEAD, track.tempo_factor).0;
+        let lead = self.rubato.melody_lead.0;
+        // Where a key struck harder sounds sooner.
+        let by_touch =
+            self.rubato.lead_by_touch && track.instrument.kind() == InstrumentKind::Piano;
         let Some(melody) = Melody::of(track).and_then(Melody::led) else {
             return Ahead::default();
         };
         let spread = as_timed(CHORD_SPREAD, track.tempo_factor).0;
         let mut struck: BTreeMap<Micros, usize> = BTreeMap::new();
+        let mut levels: BTreeMap<Micros, Vec<(u8, f64)>> = BTreeMap::new();
         for event in &track.events {
             if let Event::Note(note) = event {
                 *struck.entry(note.start).or_default() += 1;
+                if by_touch && note.gain_db.is_finite() {
+                    let level = (key_of(note.pitch), note.gain_db);
+                    levels.entry(note.start).or_default().push(level);
+                }
             }
         }
         let mut by = BTreeMap::new();
@@ -421,7 +434,10 @@ impl Chords<'_> {
                 .range(first..=last)
                 .filter(|&(&at, &n)| at != start || n > 1);
             let after = others.next().map_or(0, |(at, _)| (at.0 - start.0).max(0));
-            by.insert(start, Micros(most.0.min(room).min(spread - after).max(0)));
+            let louder = louder(&levels, (start, key), (first, last));
+            let own = lead as f64 * (1.0 + louder / LEAD_DOUBLED_DB);
+            let own = (own.round() as i64).min(most);
+            by.insert(start, Micros(own.min(room).min(spread - after).max(0)));
         }
         Ahead { melody, given, by }
     }
@@ -447,6 +463,30 @@ impl Chords<'_> {
         let from = self.at(start);
         let to = self.at(Micros(start.0.saturating_add(length.0)));
         (from, Micros((to.0 - from.0).max(1)))
+    }
+}
+
+/// How much louder, in dB, the note of `melody` is than the others from
+/// `first` to `last` on average, by their `levels`; 0 where none is known.
+fn louder(
+    levels: &BTreeMap<Micros, Vec<(u8, f64)>>,
+    melody: (Micros, u8),
+    (first, last): (Micros, Micros),
+) -> f64 {
+    let (mut own, mut others, mut count) = (None, 0.0, 0.0);
+    for (&start, notes) in levels.range(first..=last) {
+        for &(key, db) in notes {
+            if (start, key) == melody {
+                own = Some(own.map_or(db, |own: f64| own.max(db)));
+            } else {
+                others += db;
+                count += 1.0;
+            }
+        }
+    }
+    match own {
+        Some(own) if count > 0.0 => own - others / count,
+        _ => 0.0,
     }
 }
 
@@ -601,6 +641,43 @@ mod tests {
         assert_eq!(starts(&most)[1], ms(270).0);
         assert_eq!(rubato(&track, style(ms(-5))).apply(track.clone()), track);
         Session::new(48_000).unwrap().plan(&most).unwrap();
+    }
+
+    /// Unless a lead is given, by how much louder it is, on the piano.
+    #[test]
+    fn strikes_a_louder_melody_sooner() {
+        let ahead = |melody: f64, under: f64, instrument: Instrument, style: RubatoStyle| {
+            let mut track = piece();
+            track.instrument = instrument;
+            for event in &mut track.events {
+                if let Event::Note(note) = event {
+                    note.gain_db = match note.hand {
+                        Hand::Upper => melody,
+                        Hand::Lower => under,
+                    };
+                }
+            }
+            let played = starts(&rubato(&track, style).apply(track.clone()));
+            let bass = track.events.iter().position(|event| match event {
+                Event::Note(note) => note.hand == Hand::Lower && note.start == ms(300),
+                _ => false,
+            });
+            played[bass.unwrap()] - played[1]
+        };
+        let piano = || Instrument::Piano(Piano::default());
+        let half = RubatoStyle::new(0.5);
+        assert_eq!(ahead(0.0, 0.0, piano(), half), 8_000);
+        assert_eq!(ahead(-3.0, -3.0, piano(), half), 8_000);
+        assert_eq!(ahead(4.5, 0.0, piano(), half), 12_000);
+        assert_eq!(ahead(0.0, -9.0, piano(), half), 16_000);
+        assert_eq!(ahead(-4.5, 0.0, piano(), half), 4_000);
+        assert_eq!(ahead(-40.0, 0.0, piano(), half), 0);
+        assert_eq!(ahead(40.0, 0.0, piano(), half), 30_000);
+        assert_eq!(ahead(f64::NAN, 0.0, piano(), half), 8_000);
+        let given = half.melody_lead(ms(5));
+        assert_eq!(ahead(9.0, 0.0, piano(), given), 5_000);
+        let harpsichord = Instrument::Harpsichord(crate::Harpsichord::default());
+        assert_eq!(ahead(9.0, 0.0, harpsichord, half), 8_000);
     }
 
     /// A chord spread by hand stays as it was, though time is stretched.

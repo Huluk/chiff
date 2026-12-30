@@ -129,7 +129,9 @@ pub fn unevenness(track: Track, strength: f64) -> Track {
 /// slows down towards its end, and the first one starts slowly. In between it
 /// is made up for: every phrase starts at its written time, the last one ends
 /// later, with a slow ending. Without weights every arrival counts alike.
-/// Where notes are struck together, that of the melody comes a little early.
+/// Where notes are struck together, that of the melody comes a little early,
+/// on the piano the more the louder it is than the others: apply the rubato
+/// after the expression.
 ///
 /// The same track gives the same result; its [`Track::seed`] varies the
 /// arrivals. A track that is no [`Style::Melody`](crate::Style::Melody) or
@@ -147,6 +149,8 @@ pub struct Rubato {
     /// Written and played times, both rising; straight lines between them.
     points: Vec<(Micros, Micros)>,
     melody_lead: Micros,
+    /// Whether that is more for a melody struck harder than usual.
+    lead_by_touch: bool,
 }
 
 impl Rubato {
@@ -179,7 +183,9 @@ pub struct RubatoStyle {
     pub slow_ending: bool,
     /// How much earlier than the notes struck with it a note of the melody
     /// starts, whatever the strength, from 0 to 30 ms; none: 16 ms times the
-    /// strength.
+    /// strength, and on the piano more the louder it is than they are, less
+    /// where softer: twice as much at 9 dB, by their
+    /// [`TrackNote::gain_db`](crate::TrackNote::gain_db).
     pub melody_lead: Option<Micros>,
 }
 
