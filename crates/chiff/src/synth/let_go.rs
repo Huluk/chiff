@@ -116,6 +116,18 @@ impl Swing {
         self.start.size()
     }
 
+    /// Its Hz at `rate`.
+    pub(crate) fn hz(&self, rate: u32) -> f64 {
+        self.angle * f64::from(rate) / (2.0 * PI)
+    }
+
+    /// Where it is at sample `n`: `start` × `pole`ⁿ, its real and its imaginary
+    /// part.
+    pub(crate) fn place(&self, n: usize) -> (f64, f64) {
+        let now = self.at(n);
+        (now.re, now.im)
+    }
+
     /// The same partial, sample 0 its `n`th.
     pub(crate) fn later(&self, n: usize) -> Swing {
         Swing {

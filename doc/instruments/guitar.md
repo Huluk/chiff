@@ -74,6 +74,12 @@ A hand stops the string within some 80 ms, and the body rings out. The hand itse
 barely heard. In a track of `Style::Strums` each string rings until it is struck again or
 its stroke ends ([strums in a track](../tracks.md#single-and-strums)).
 
+## Notes over a ringing string
+
+In a melody or a harmony a note may be plucked up to 2 ms sooner or later than written, so
+that a string still ringing does not cancel it: C4 over a low C, for example. That is too
+little to be heard as timing.
+
 ## Seed
 
 Seed 0 is the middle of all that varies. Any other seed draws a stroke of its own: its

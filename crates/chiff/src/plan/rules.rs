@@ -12,6 +12,7 @@ use crate::plan::accent;
 use crate::plan::bowed;
 use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
+use crate::plan::in_step;
 use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
 use crate::plan::pedal;
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
@@ -767,6 +768,13 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         });
     }
     placed.sort_by_key(|p| p.placement.at);
+    if let Instrument::Guitar(guitar) = instrument
+        && track.style != Style::Strums
+        && !session.heard_at_once()
+    {
+        in_step::pluck(&mut placed, guitar, rate, cut.map(|(end, _)| end));
+        placed.sort_by_key(|p| p.placement.at);
+    }
     if !track.pedal.is_empty() {
         let down: Vec<_> = track
             .pedal

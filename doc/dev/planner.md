@@ -456,6 +456,7 @@ plan's `lead_in` is how far the first placement lies before the written 0.
   passes its middle at the written start.
 - A rolled chord moves by the attack point of the note `OnBeat` names. Offsets the caller
   gave move by the attack point of the note at offset 0 alone.
+- A guitar's note, not a strum, is then moved by up to 2 ms ([in step](#in-step)).
 - A strum stops where the next one begins to sound, but keeps at least half its time; on the
   guitar only with `NoteEnd::Fade`, and only where it is written to end by then.
 - Notes of no length are not moved, as they would become audible.
@@ -466,6 +467,30 @@ with `Session::__heard_at_once`, which takes every attack point as 0.
 
 A list of the times notes are heard was built first and dropped: with the notes in place it
 would only repeat the written starts.
+
+### In step
+
+`plan/in_step.rs`. A guitar's strings are in tune to a fraction of a Hz and their low
+partials all start in the same phase, whatever the seed. So where the pitch of one note is
+a partial of another that rings, as C4 over C3 or E4 over A2, the two stay as they met: in
+step, or against each other. Which of them hung on the ms at which the later was plucked,
+and so on the tempo, the rubato and the unevenness.
+
+- **Rule**: notes are taken by their start. Each is moved by the least that brings it to 95 %
+  of the best step within 2 ms either way, weighed by how loud the partials that meet are.
+- **Compared** 0.1 s after the pluck, as the model has the partials then, without
+  rendering. Only a pitch within 1 Hz of one of the other's lowest six partials
+  counts. A string damped by then, or plucked again on the same key, does not.
+- **2 ms** is half a period of 250 Hz. Below that a note may stay up to 0.55 ms (G3) short of in step.
+- **Clips** stay as they are: only placements move.
+- **What it changes**: Ode to Joy in three keys, played fingerstyle at two tempi with
+  different rubato, unevenness and seeds, 1440 notes of the tune. 44 lost more than 3 dB of
+  their fundamental to the accompaniment, the worst 14 dB; now none does, the worst 1.8 dB.
+- **Not on the harp**: none of the same 1440 notes lost more than 3 dB there. The partials
+  of its recorded strings lie further apart, so they beat instead of cancelling.
+- **Moving them only a quarter turn**, so that they no longer cancel, was tried by ear and
+  was not enough: a note plucked with its bass is in step with it, and the same note after
+  it was still too soft.
 
 ## The timeline's sum
 

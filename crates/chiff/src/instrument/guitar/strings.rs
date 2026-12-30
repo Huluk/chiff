@@ -144,6 +144,37 @@ pub(super) struct Played {
     strings: Vec<Plucked>,
 }
 
+/// How the string of a note alone swings: what the note's partials are where
+/// others of the same pitch meet them.
+pub(crate) struct Swinging {
+    rate: u32,
+    body: Body,
+    /// The sample at which it slips off finger or pick.
+    start: usize,
+    swings: Vec<Swing>,
+    /// The Hz of its partials, the lowest first.
+    pub(crate) partials: Vec<f64>,
+    /// The gain that makes it as loud as any other, nearly.
+    evens: f64,
+}
+
+/// Partials further apart than this in Hz beat: they do not cancel for long.
+pub(crate) const MEET: f64 = 1.0;
+
+impl Swinging {
+    /// What sounds at `hz`, at most [`MEET`] from it, `after` s from the start of
+    /// the note on: its size and its angle.
+    pub(crate) fn at(&self, hz: f64, after: f64) -> (f64, f64) {
+        let sample = (after * f64::from(self.rate)).round() as usize;
+        let sample = sample.saturating_sub(self.start);
+        let near = |swing: &&Swing| (swing.hz(self.rate) - hz).abs() <= MEET;
+        let places = self.swings.iter().filter(near).map(|s| s.place(sample));
+        let (re, im) = places.fold((0.0, 0.0), |(re, im), (a, b)| (re + a, im + b));
+        let heard = self.evens * self.body.gains_at(hz).0;
+        (heard * (re * re + im * im).sqrt(), im.atan2(re))
+    }
+}
+
 /// A string from the sample on at which it slips off the finger or the
 /// pick, over `slip` samples, with the noise of either from `noise_at` on.
 pub(super) struct Plucked {
@@ -185,6 +216,24 @@ impl Played {
         } else {
             sound
         }
+    }
+
+    /// How its string swings, the only one.
+    pub(super) fn swinging(mut self) -> Option<Swinging> {
+        let string = self.strings.pop()?;
+        let level = |held: &Held| {
+            let (radiated, evened) = self.body.gains_at(held.hz);
+            held.parts[0].hypot(held.parts[1]) * radiated * evened
+        };
+        let power: f64 = string.held.iter().map(|held| level(held).powi(2)).sum();
+        Some(Swinging {
+            rate: self.rate,
+            body: self.body,
+            start: string.start,
+            swings: string.swings,
+            partials: string.held.iter().map(|held| held.hz).collect(),
+            evens: 1.0 / power.sqrt(),
+        })
     }
 
     /// The sound for `length`, the strings damped `end` before that, and what
