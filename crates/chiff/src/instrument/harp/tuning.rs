@@ -1,6 +1,6 @@
 //! What the harp's recipe (`tuning/harp`) sees of the constants here.
 
-use super::{STOPPED, strings, strings_of};
+use super::{STOPPED, roll, strings, strings_of};
 use crate::instrument::HarpKind;
 use crate::signal::from_db;
 use crate::synth::plucked::{BOARD_DB, BRIGHTER_FROM, SLIPS, SLIPS_SOONER};
@@ -44,7 +44,8 @@ pub fn stopped() -> f64 {
 
 /// What was chosen by hand: how long a string takes to slip off the finger, in
 /// ms by note, the level of the board, in dB, from how many Hz up an emphasis
-/// brightens, and by how many octaves sooner the string slips off then.
+/// brightens, by how many octaves sooner the string slips off then, how far apart
+/// the strings of a roll are, in ms, and how much rolls differ.
 pub fn chosen() -> Vec<(String, f64)> {
     let slips = SLIPS
         .iter()
@@ -53,6 +54,10 @@ pub fn chosen() -> Vec<(String, f64)> {
         ("board_db".to_string(), BOARD_DB),
         ("brighter_from_hz".to_string(), BRIGHTER_FROM),
         ("slips_sooner".to_string(), SLIPS_SOONER),
+        ("roll_gap_ms".to_string(), roll::GAP.0 as f64 / 1000.0),
+        ("roll_speed".to_string(), roll::SPEED),
+        ("roll_apart".to_string(), roll::APART),
+        ("roll_level_db".to_string(), roll::LEVEL),
     ];
     slips.chain(others).collect()
 }

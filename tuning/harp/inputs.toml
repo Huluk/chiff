@@ -60,6 +60,30 @@ by = "lars"
 date = "2026-12-27"
 why = "by ear, of none, 3 and 10 dB, in Ode to Joy on both harps; 0 to 6 dB also bring the first 0.1 s nearest to the recordings"
 
+[fixed.roll_gap_ms]
+value = 35.0
+by = "claude"
+date = "2026-12-27"
+why = "`GAP` in roll.rs, from string to string: a guess, no recording of rolled chords was at hand; slower than a pick across a guitar"
+
+[fixed.roll_speed]
+value = 0.25
+by = "lars"
+date = "2026-12-30"
+why = "`SPEED` in roll.rs, octaves: by ear, the bolder of two sets (0.15, 0.25 and 1.5 dB; 0.25, 0.45 and 3 dB, for this and the next two), in chords on both harps; a roll of another seed is up to four times this quicker than that of seed 0, 25 ms from string to string at the middle, and never slower, so that no chord gets too short for its roll"
+
+[fixed.roll_apart]
+value = 0.45
+by = "lars"
+date = "2026-12-30"
+why = "`APART` in roll.rs, octaves by which the gaps in a roll differ: by ear, with roll_speed; the guitar's strums have 0.25"
+
+[fixed.roll_level_db]
+value = 3.0
+by = "lars"
+date = "2026-12-30"
+why = "`LEVEL` in roll.rs, by which the strings of a chord differ: by ear, with roll_speed; the guitar's strums have 1.8 dB"
+
 # How far chiff may lie from the recordings taken apart again.
 
 [tolerance."*"]
@@ -73,3 +97,15 @@ value = "5 %"
 by = "claude"
 date = "2026-12-25"
 why = "rounded"
+
+[tolerance."roll_speed"]
+value = 0.001
+by = "claude"
+date = "2026-12-30"
+why = "chosen, not fitted, so chiff has the very value; 0.2 is nearly as wide as the value itself"
+
+[tolerance."roll_apart"]
+value = 0.001
+by = "claude"
+date = "2026-12-30"
+why = "as roll_speed"

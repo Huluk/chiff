@@ -328,7 +328,9 @@ impl Chord {
             check_emphases(instrument, emphasis, hz.len())?;
         }
         match instrument {
-            Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(hz, direction)),
+            Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(
+                hz, direction, seed,
+            )),
             Instrument::Guitar(guitar) => {
                 let mean = emphasis.iter().sum::<f64>() / emphasis.len().max(1) as f64;
                 Ok(crate::instrument::guitar::natural_offsets(
@@ -552,25 +554,22 @@ mod tests {
         ];
         let ms = |ms: &[i64]| ms.iter().map(|&m| Micros(m * 1000)).collect::<Vec<_>>();
         let rising = ms(&[0, 39, 67, 110, 138, 178, 206, 247, 280]);
-        for seed in [0, 1, u64::MAX] {
-            let offsets = |hz: &[f64], direction| {
-                Chord::natural_offsets(&harp, hz, direction, &[], seed).unwrap()
-            };
-            assert_eq!(offsets(&hz, Direction::Rising), rising);
-            let falling: Vec<Micros> = rising.iter().rev().copied().collect();
-            assert_eq!(offsets(&hz, Direction::Falling), falling);
-            assert_eq!(offsets(&hz[..3], Direction::Falling), ms(&[67, 39, 0]));
-            assert_eq!(offsets(&hz[..1], Direction::Rising), ms(&[0]));
-            assert_eq!(offsets(&hz[..1], Direction::Falling), ms(&[0]));
-            assert_eq!(
-                offsets(&[330.0, 110.0, 220.0], Direction::Rising),
-                ms(&[67, 0, 39])
-            );
-            assert_eq!(
-                offsets(&[220.0, 110.0, 220.0], Direction::Falling),
-                ms(&[39, 67, 0])
-            );
-        }
+        let offsets =
+            |hz: &[f64], direction| Chord::natural_offsets(&harp, hz, direction, &[], 0).unwrap();
+        assert_eq!(offsets(&hz, Direction::Rising), rising);
+        let falling: Vec<Micros> = rising.iter().rev().copied().collect();
+        assert_eq!(offsets(&hz, Direction::Falling), falling);
+        assert_eq!(offsets(&hz[..3], Direction::Falling), ms(&[67, 39, 0]));
+        assert_eq!(offsets(&hz[..1], Direction::Rising), ms(&[0]));
+        assert_eq!(offsets(&hz[..1], Direction::Falling), ms(&[0]));
+        assert_eq!(
+            offsets(&[330.0, 110.0, 220.0], Direction::Rising),
+            ms(&[67, 0, 39])
+        );
+        assert_eq!(
+            offsets(&[220.0, 110.0, 220.0], Direction::Falling),
+            ms(&[39, 67, 0])
+        );
         assert_eq!(
             Chord::natural_offsets(&harp, &[], Direction::Rising, &[], 0),
             Ok(vec![])
