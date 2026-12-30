@@ -5,13 +5,6 @@ What someone calling chiff meets differently, one section per version of
 
 ## Unreleased
 
-- **A strummed guitar rings on**: in a track of `Style::Strums` a stroke stops only the strings
-  it strikes, and the others ring to the end of their own stroke. Strokes that end where the
-  next starts sound as before, bit for bit; only strokes that overlap differ. `arrange::strums`
-  now writes them that way: `Strum::length` lasts until the last string of the stroke is struck
-  again or the chord changes, no longer until the next stroke, so the bass of a chord rings
-  through the bar ([guide](doc/arranging.md#strums)). The same in JSON, C, Dart and
-  JavaScript. For strums as they were, end each where the next starts.
 - **The organ's upper stops are louder**, as on a recorded organ, and by how much changes along
   the keys: the Octave, the Quint and the Superoctave. `LIGHT`, `BRIGHT`, `PLENUM` and `FULL`
   sound brighter, most from the middle of the keyboard up. The organ's `revision` is 10.
