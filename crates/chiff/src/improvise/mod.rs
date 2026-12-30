@@ -1,5 +1,5 @@
 //! What a player adds unasked to how a track is played: an expression, a
-//! rubato and unevenly struck chords. Notes of its own, a left hand under a melody and ornaments, are
+//! rubato and unevenly struck notes. Notes of its own, a left hand under a melody and ornaments, are
 //! written by `chiff::arrange`, with the feature `arrange`, to add before them.
 //!
 //! Each step takes a track and gives one back, or what to change about it, to
@@ -84,25 +84,33 @@ pub fn emphasis_for(gain_db: f64) -> f64 {
     expression::emphasis(gain_db, 0.0)
 }
 
-/// `track` with its chords struck a little unevenly, as by fingers: how hard
-/// each key is struck is drawn once, and a key struck harder is louder, has
-/// more emphasis and sounds sooner. A string plucked harder is louder and has
-/// more emphasis, too, but sounds no sooner. Without it the notes of a chord start
-/// exactly together.
+/// `track` with its notes struck a little unevenly, as by fingers. Without it
+/// the notes of a chord start exactly together, and those of a run exactly in
+/// time.
 ///
-/// `strength` is how much of it, from 0, the track as it is, to 1, where the
-/// notes of a chord differ by about 2 dB and 8 ms, at most by 4 dB and 14 ms
-/// from what is written, on the guitar and the harp by 3 dB and 6 ms, at most by
-/// 6 dB and 12 ms. 0.5 is a good amount. More than 1 counts as 1, less
-/// than 0 and NaN as 0.
+/// - Of a chord, notes that start at the same time, how hard each key is struck
+///   is drawn once: a key struck harder is louder, has more emphasis and
+///   sounds sooner. A string plucked harder is louder and has more emphasis,
+///   too, but sounds no sooner. The melody, where one leads, stays as it is.
+/// - A note struck alone starts a little sooner or later, of the melody too.
+///   The note before it that ends there goes on up to it.
 ///
-/// It changes the notes of a [`Style::Harmony`](crate::Style::Harmony) that
-/// start at the same time as another, on every instrument that sounds several
-/// at once; on the organ and the harpsichord, whose keys sound as loud however
-/// they are struck, only their timing. The melody, where one leads, stays as it is.
-/// So do notes written apart, chord events, and tracks of other styles, of
-/// other instruments, or with a start, a length or a tempo factor that is
-/// refused.
+/// `strength` is how much of it, from 0, the track as it is, to 1. 0.5 is a
+/// good amount. More than 1 counts as 1, less than 0 and NaN as 0. At 1 these
+/// are the standard deviations; at most a note is twice as far off:
+///
+/// | | Loudness | Time |
+/// |---|---|---|
+/// | Chords of the piano | 2 dB | 8 ms |
+/// | Chords of the guitar and the harp | 3 dB | 6 ms |
+/// | Chords of the organ and the harpsichord | | 8 ms |
+/// | Notes alone | | 7 ms |
+///
+/// It is for a [`Style::Harmony`](crate::Style::Harmony) and a
+/// [`Style::Melody`](crate::Style::Melody) on these five instruments. In a
+/// melody notes that start together stay as they are. So do notes written up
+/// to 30 ms apart, chord events, and tracks of other styles, of other
+/// instruments, or with a start, a length or a tempo factor that is refused.
 ///
 /// The same track gives the same result; its [`Track::seed`] varies it,
 /// whatever its [`Variation`](crate::Variation). Call it after

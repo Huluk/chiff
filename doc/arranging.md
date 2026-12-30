@@ -285,33 +285,36 @@ stand out about as much as pianists have them.
 `improvise::emphasis_for(gain_db)` is the emphasis it gives a note played so much
 louder, for when you know how strongly notes were struck.
 
-## Uneven chords
+## Unevenness
 
-Written notes of a chord start exactly together, all struck alike. Fingers are not so even:
+Written notes of a chord start exactly together, all struck alike, and those of a run exactly in
+time. Fingers are not so even:
 
 ```rust
 let track = improvise::unevenness(track, 0.5);
 ```
 
-Each key of a chord is now struck a little harder or softer. A harder one is louder, has more
-`emphasis` and sounds a little sooner. On the guitar and the harp the strings are plucked a
-little apart and not alike, a harder one no sooner. The melody stays as it is.
+- **In a chord** each key is now struck a little harder or softer. A harder one is louder, has
+  more `emphasis` and sounds a little sooner. On the guitar and the harp the strings are plucked
+  a little apart and not alike, a harder one no sooner. The melody stays as it is.
+- **Alone**, as in a run or a broken chord, a note comes a little sooner or later. Its loudness
+  stays; [expression](#expression) varies that.
 
-| `strength` | Piano: loudness, time | Guitar, harp | Organ, harpsichord |
-|---|---|---|---|
-| 0 | as written | as written | as written |
-| 0.5 | ±1 dB, ±4 ms | ±1.5 dB, ±3 ms | ±4 ms |
-| 1 | ±2 dB, ±8 ms | ±3 dB, ±6 ms | ±8 ms |
+| `strength` | Chords: piano | Guitar, harp | Organ, harpsichord | Notes alone |
+|---|---|---|---|---|
+| 0 | as written | as written | as written | as written |
+| 0.5 | ±1 dB, ±4 ms | ±1.5 dB, ±3 ms | ±4 ms | ±3.5 ms |
+| 1 | ±2 dB, ±8 ms | ±3 dB, ±6 ms | ±8 ms | ±7 ms |
 
-These are standard deviations; no note is more than twice as far off.
+These are standard deviations; no note is more than twice as far off. At 1 a run is about as
+even as a professional pianist's scale.
 
-- It is for harmonies on these five. The other instruments play one note at a time.
+- It is for melodies and harmonies on these five instruments.
 - A guitar's strums and a harp's [rolls](instruments/harp.md#rolls) are uneven by themselves,
   with another [seed](instruments/harp.md#seed) than 0.
-- It changes notes that start at exactly the same time. Notes you wrote apart stay as they
-  are, as do chord events.
+- Notes you wrote up to 30 ms apart stay as they are, as do chord events.
 - Call it after the expression and the ornaments, and before the rubato is applied.
-- Another seed gives other chords. `Variation::PerSound` is not needed for it.
+- Another seed plays it differently. `Variation::PerSound` is not needed for it.
 
 ## Rubato
 

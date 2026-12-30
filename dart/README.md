@@ -45,7 +45,7 @@ long sounds in an isolate of their own (`Isolate.run`).
   ([rubato](../doc/arranging.md#rubato)); give it to every track that shares
   its beat. `at(time)` is when something written at `time` is played. How
   loud and how strongly notes are played is the track's `expression`, how
-  unevenly chords are struck its `unevenness`.
+  unevenly notes are struck its `unevenness`.
 - `arrangeLeftHand(track, leftHand)`: the notes of a left hand written under the
   melody of a track, as event maps to add to one ([the
   arrangement](../doc/c-interface.md#the-arrangement)); `leftHand` holds the

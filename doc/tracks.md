@@ -178,8 +178,8 @@ Every note sounds as loud as the next until you say otherwise:
   ([emphasis](articulation.md#emphasis)). Only the piano, the guitar, the harp and
   the clarinet have it.
 - [`improvise::expression`](arranging.md#expression) sets gains and emphases as a
-  player might, [`improvise::unevenness`](arranging.md#uneven-chords) those of the notes
-  within a chord.
+  player might, [`improvise::unevenness`](arranging.md#unevenness) those of the notes
+  within a chord, and times that are not quite even.
 
 `Track::sections` are the times where an organ's music changes its metre: how
 soon a repeated note is let go is counted anew from each.
