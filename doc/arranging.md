@@ -294,16 +294,20 @@ let track = improvise::unevenness(track, 0.5);
 ```
 
 Each key of a chord is now struck a little harder or softer. A harder one is louder, has more
-`emphasis` and sounds a little sooner. The melody stays as it is.
+`emphasis` and sounds a little sooner. On the guitar and the harp the strings are plucked a
+little apart and not alike, a harder one no sooner. The melody stays as it is.
 
-| `strength` | Loudness, about, at most | Time, about, at most |
-|---|---|---|
-| 0 | as written | as written |
-| 0.5 | ±1 dB, 2 dB | ±4 ms, 7 ms |
-| 1 | ±2 dB, 4 dB | ±8 ms, 14 ms |
+| `strength` | Piano: loudness, time | Guitar, harp | Organ, harpsichord |
+|---|---|---|---|
+| 0 | as written | as written | as written |
+| 0.5 | ±1 dB, ±4 ms | ±1.5 dB, ±3 ms | ±4 ms |
+| 1 | ±2 dB, ±8 ms | ±3 dB, ±6 ms | ±8 ms |
 
-- It is for harmonies on the piano, the organ and the harpsichord. On the last two only the
-  time changes. The [harp](instruments/harp.md) rolls its chords unevenly by itself.
+These are standard deviations; no note is more than twice as far off.
+
+- It is for harmonies on these five. The other instruments play one note at a time.
+- A guitar's strums and a harp's [rolls](instruments/harp.md#rolls) are uneven by themselves,
+  with another [seed](instruments/harp.md#seed) than 0.
 - It changes notes that start at exactly the same time. Notes you wrote apart stay as they
   are, as do chord events.
 - Call it after the expression and the ornaments, and before the rubato is applied.

@@ -86,18 +86,20 @@ pub fn emphasis_for(gain_db: f64) -> f64 {
 
 /// `track` with its chords struck a little unevenly, as by fingers: how hard
 /// each key is struck is drawn once, and a key struck harder is louder, has
-/// more emphasis and sounds sooner. Without it the notes of a chord start
+/// more emphasis and sounds sooner. A string plucked harder is louder and has
+/// more emphasis, too, but sounds no sooner. Without it the notes of a chord start
 /// exactly together.
 ///
 /// `strength` is how much of it, from 0, the track as it is, to 1, where the
 /// notes of a chord differ by about 2 dB and 8 ms, at most by 4 dB and 14 ms
-/// from what is written. 0.5 is a good amount. More than 1 counts as 1, less
+/// from what is written, on the guitar and the harp by 3 dB and 6 ms, at most by
+/// 6 dB and 12 ms. 0.5 is a good amount. More than 1 counts as 1, less
 /// than 0 and NaN as 0.
 ///
 /// It changes the notes of a [`Style::Harmony`](crate::Style::Harmony) that
-/// start at the same time as another, on the piano, the organ and the
-/// harpsichord; on the last two, whose keys sound as loud however they are
-/// struck, only their timing. The melody, where one leads, stays as it is.
+/// start at the same time as another, on every instrument that sounds several
+/// at once; on the organ and the harpsichord, whose keys sound as loud however
+/// they are struck, only their timing. The melody, where one leads, stays as it is.
 /// So do notes written apart, chord events, and tracks of other styles, of
 /// other instruments, or with a start, a length or a tempo factor that is
 /// refused.

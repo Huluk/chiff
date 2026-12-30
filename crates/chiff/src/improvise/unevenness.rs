@@ -1,9 +1,10 @@
-//! How unevenly the keys of a chord are struck: how hard each one is drawn
-//! once, and its loudness, its emphasis and when it sounds follow from it.
+//! How unevenly the notes of a chord are struck or plucked: how hard each one
+//! is drawn once, and its loudness and its emphasis follow from it, and on
+//! keys when it sounds.
 //!
 //! A key struck harder reaches its string sooner, so the louder notes of a
-//! chord tend to come first (Repp 1996, Goebl 2001). How much is set by
-//! judgement.
+//! chord tend to come first (Repp 1996, Goebl 2001). A string sounds when the
+//! finger leaves it, however hard. How much is set by judgement.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,19 +17,56 @@ use crate::plan::track::{Event, Style, Track};
 use crate::random::{Random, bell, seed_for};
 use crate::time::Micros;
 
-/// The standard deviation of how loud a note is, in dB, and of when it
-/// starts, in µs, at a strength of 1.
-const LEVEL_DB: f64 = 2.0;
-const APART: f64 = 8_000.0;
+/// How unevenly an instrument is played at a strength of 1.
+struct Manner {
+    /// The standard deviation of how loud a note is, in dB.
+    level_db: f64,
+    /// That of when it starts, in µs, and the most it starts sooner or later.
+    /// With a melody 16 ms ahead, as of a rubato at a strength of 1, a chord
+    /// is still one to the planner.
+    apart: f64,
+    most_apart: f64,
+    /// How much of when a note starts is due to how hard it is struck, and how
+    /// much is chance; their squares add up to about 1.
+    by_strength: f64,
+    by_chance: f64,
+}
 
-/// The most a note starts sooner or later. With a melody 16 ms ahead, as of
-/// a rubato at a strength of 1, a chord is still one to the planner.
-const MOST_APART: f64 = 14_000.0;
+const PIANO: Manner = Manner {
+    level_db: 2.0,
+    apart: 8_000.0,
+    most_apart: 14_000.0,
+    by_strength: 0.85,
+    by_chance: 0.5,
+};
 
-/// How much of when a note starts is due to how hard it is struck, and how
-/// much is chance; their squares add up to about 1.
-const BY_STRENGTH: f64 = 0.85;
-const BY_CHANCE: f64 = 0.5;
+/// Keys that sound as loud however they are struck.
+const PLAIN_KEYS: Manner = Manner {
+    level_db: 0.0,
+    ..PIANO
+};
+
+/// Strings plucked by fingers. At a half they are as far apart as those of a
+/// harp's chord event.
+const PLUCKED: Manner = Manner {
+    level_db: 3.0,
+    apart: 6_000.0,
+    most_apart: 12_000.0,
+    by_strength: 0.0,
+    by_chance: 1.0,
+};
+
+impl Manner {
+    /// None on an instrument that sounds one note at a time.
+    fn of(kind: InstrumentKind) -> Option<Manner> {
+        match kind {
+            InstrumentKind::Piano => Some(PIANO),
+            InstrumentKind::Organ | InstrumentKind::Harpsichord => Some(PLAIN_KEYS),
+            InstrumentKind::Guitar | InstrumentKind::Harp => Some(PLUCKED),
+            _ => None,
+        }
+    }
+}
 
 /// Apart from what the expression draws for the same note.
 const SEED: i64 = 71;
@@ -47,14 +85,15 @@ struct Touch {
 
 impl Touch {
     /// Of the note `key` of `track` from `start`, the same for both hands.
-    fn drawn(track: &Track, start: Micros, key: u8, strength: f64) -> Touch {
+    fn drawn(track: &Track, manner: &Manner, start: Micros, key: u8, strength: f64) -> Touch {
         let seed = sound_seed(track.seed, start, &[crate::Pitch::Key(key)]);
         let mut random = Random::new(seed_for(SEED, seed as i64));
         let (hard, chance) = (bell(&mut random), bell(&mut random));
-        let later = strength * APART * (BY_CHANCE * chance - BY_STRENGTH * hard);
-        let most = strength * MOST_APART;
+        let share = manner.by_chance * chance - manner.by_strength * hard;
+        let later = strength * manner.apart * share;
+        let most = strength * manner.most_apart;
         Touch {
-            db: strength * LEVEL_DB * hard,
+            db: strength * manner.level_db * hard,
             later: later.clamp(-most, most),
         }
     }
@@ -62,12 +101,8 @@ impl Touch {
 
 /// `track` with its chords struck unevenly, if it is one to have it.
 pub(super) fn uneven(track: &Track, strength: f64) -> Option<Track> {
-    let kind = track.instrument.kind();
-    let loud = match kind {
-        InstrumentKind::Piano => true,
-        InstrumentKind::Organ | InstrumentKind::Harpsichord => false,
-        _ => return None,
-    };
+    let manner = Manner::of(track.instrument.kind())?;
+    let loud = manner.level_db > 0.0;
     if !matches!(track.style, Style::Harmony(_)) {
         return None;
     }
@@ -92,7 +127,7 @@ pub(super) fn uneven(track: &Track, strength: f64) -> Option<Track> {
             starts.push(None);
             continue;
         };
-        let touch = Touch::drawn(&track, start, key, strength);
+        let touch = Touch::drawn(&track, &manner, start, key, strength);
         let by = as_timed(Micros(touch.later.round() as i64), track.tempo_factor);
         let late = room.later.min(note.length.0 / 2);
         let moved = Micros(start.0.saturating_add(by.0.clamp(-room.sooner, late)));
@@ -174,8 +209,8 @@ mod tests {
     use super::*;
     use crate::improvise::{RubatoStyle, rubato, unevenness};
     use crate::{
-        Hand, Harp, Harpsichord, Instrument, Lead, Organ, Piano, Pitch, Session, TrackChord,
-        TrackNote, Variation,
+        Flute, Guitar, Hand, Harp, Harpsichord, Instrument, Lead, Organ, Piano, Pitch, Session,
+        TrackChord, TrackNote, Variation,
     };
 
     const BEAT: i64 = 500_000;
@@ -279,6 +314,29 @@ mod tests {
         }
     }
 
+    /// A string does not sound sooner the harder it is plucked.
+    #[test]
+    fn plucks_strings_apart_and_unlike() {
+        for instrument in [
+            Instrument::Guitar(Guitar::default()),
+            Instrument::Harp(Harp::default()),
+        ] {
+            let written = chords(instrument, Lead::Equal);
+            let played = unevenness(written.clone(), 1.0);
+            let apart = &later(&played, &written)[4..];
+            let levels: Vec<f64> = notes(&played)[4..].iter().map(|n| n.gain_db).collect();
+            assert!(apart.iter().all(|x| x.abs() <= 12.0));
+            let (time, level) = (deviation(apart), deviation(&levels));
+            assert!((4.5..6.0).contains(&time), "{time}");
+            assert!((2.3..3.0).contains(&level), "{level}");
+            let both: f64 = apart.iter().zip(&levels).map(|(a, b)| a * b).sum();
+            let together = both / apart.len() as f64 / time / level;
+            assert!(together.abs() < 0.15, "{together}");
+            assert!(notes(&played).iter().any(|n| n.emphasis != 0.0));
+            Session::new(48_000).unwrap().plan(&played).unwrap();
+        }
+    }
+
     /// Ends stay, but where the same key is struck again sooner.
     #[test]
     fn lets_a_key_go_before_it_is_struck_again() {
@@ -333,7 +391,7 @@ mod tests {
             piano(vec![note(60, -1, BEAT), note(64, -1, BEAT)]),
             piano(vec![note(60, 0, 0), note(64, 0, 0)]),
             melody,
-            chords(Instrument::Harp(Harp::default()), Lead::Equal),
+            chords(Instrument::Flute(Flute::default()), Lead::Equal),
         ] {
             assert_eq!(unevenness(track.clone(), 1.0), track);
         }
