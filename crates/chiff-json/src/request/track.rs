@@ -58,6 +58,9 @@ pub(crate) struct TrackJson {
     expression: ExpressionJson,
     #[serde(default)]
     ornaments: OrnamentsJson,
+    /// The strength of [`improvise::unevenness`], after the ornaments.
+    #[serde(default)]
+    unevenness: f64,
 }
 
 /// Whether [`chiff::arrange::right_hand`] adds notes under the melody of the track
@@ -230,7 +233,9 @@ struct ChordEventJson {
 /// Reads one track from its JSON.
 pub(crate) fn parse_track(json: &str) -> Result<Track, ReadError> {
     let plain = plain(serde_json::from_str(json).map_err(ReadError::Json)?)?;
-    let mut track = plain.ornaments.play_on(plain.track, plain.chords);
+    let track = plain.ornaments.play_on(plain.track, plain.chords);
+    // With the melody there, so that a left hand alone moves as it would under it.
+    let mut track = improvise::unevenness(track, plain.unevenness);
     if plain.alone {
         let is_lower = |event: &Event| matches!(event, Event::Note(n) if n.hand == Hand::Lower);
         track.events.retain(is_lower);
@@ -250,6 +255,7 @@ pub(crate) fn parse_signs(json: &str) -> Result<Vec<(usize, OrnamentJson)>, Read
 struct Plain {
     track: Track,
     ornaments: OrnamentsJson,
+    unevenness: f64,
     /// Those of a left hand or a guitar's accompaniment made up.
     chords: Option<Harmony>,
     /// Whether that left hand is all that is played.
@@ -337,6 +343,7 @@ fn plain(json: TrackJson) -> Result<Plain, ReadError> {
     Ok(Plain {
         track,
         ornaments: json.ornaments,
+        unevenness: json.unevenness,
         chords,
         alone,
     })

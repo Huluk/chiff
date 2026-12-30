@@ -263,6 +263,28 @@ fn adds_the_voice_asked_for() {
     }
 }
 
+/// Chords struck unevenly, last of all.
+#[test]
+fn strikes_chords_unevenly_where_asked() {
+    let read = |more: &str| {
+        read(&format!(
+            r#"{{"instrument": {{"piano": {{}}}}, "style": {{"harmony": {{"lead": "highest"}}}},
+                    "seed": 4{more}, "events": [
+                    {{"note": {{"pitch": {{"key": 72}}, "start": 1000000, "length": 1000000}}}},
+                    {{"note": {{"pitch": {{"key": 64}}, "start": 1000000, "length": 1000000}}}},
+                    {{"note": {{"pitch": {{"key": 60}}, "start": 1000000, "length": 1000000}}}}]}}"#
+        ))
+    };
+    let written = read("");
+    assert_eq!(read(r#", "unevenness": 0"#), written);
+    let uneven = read(r#", "unevenness": 0.5"#);
+    assert_ne!(uneven, written);
+    assert_eq!(uneven, improvise::unevenness(written.clone(), 0.5));
+    let trilled = r#", "expression": "improvised", "ornaments": {"given": [[0, "trill"]]}"#;
+    let both = read(&format!(r#"{trilled}, "unevenness": 1"#));
+    assert_eq!(both, improvise::unevenness(read(trilled), 1.0));
+}
+
 /// The ornaments given or made up, after the expression.
 #[test]
 fn plays_ornaments_where_asked() {

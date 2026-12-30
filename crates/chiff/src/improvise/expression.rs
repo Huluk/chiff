@@ -512,12 +512,12 @@ pub(super) fn express(track: &Track, strength: f64) -> Option<Track> {
 
 /// `own` dB raised by `by`, at most to what the planner takes; none if it
 /// refuses `own`.
-fn raised(own: f64, by: f64) -> Option<f64> {
+pub(super) fn raised(own: f64, by: f64) -> Option<f64> {
     (own.is_finite() && own <= MAX_BOOST_DB).then(|| (own + by).min(MAX_BOOST_DB))
 }
 
 /// [`emphasis`], but an `own` the planner refuses as it is.
-fn emphasised_by(db: f64, own: f64) -> f64 {
+pub(super) fn emphasised_by(db: f64, own: f64) -> f64 {
     if (-1.0..=1.0).contains(&own) {
         emphasis(db, own)
     } else {

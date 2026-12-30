@@ -75,8 +75,8 @@ Using chiff, best in this order:
 - [Tracks][tracks]: notes over time, and how they are played.
 - [The timeline][timeline]: a whole piece, rendered while it plays, stereo, and a room to sound in.
 - [Playing live][live]: keys struck and let go as they come, from a MIDI keyboard say.
-- [Arranging][arranging]: left and right hands, chords, ornaments, expression and
-  rubato made up for a tune.
+- [Arranging][arranging]: left and right hands, chords, ornaments, expression,
+  uneven chords and rubato made up for a tune.
 
 To look up:
 

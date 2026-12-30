@@ -33,8 +33,8 @@ button.onclick = async () => {
 ```
 
 - A track is [JSON](../doc/dev/json.md#sessions-and-tracks), as an object: times
-  in µs, an improvised `right_hand`, `left_hand`, `fingerstyle`, `expression` and `ornaments`
-  included.
+  in µs, an improvised `right_hand`, `left_hand`, `fingerstyle`, `expression`, `ornaments`
+  and `unevenness` included.
 - `session` sets A4 and the tuning, `rubato` one timing for all tracks, taken
   from the track `from`, and `audio` adds finished sounds
   ([types](src/player.d.ts)).

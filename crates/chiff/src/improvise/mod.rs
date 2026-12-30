@@ -1,5 +1,5 @@
-//! What a player adds unasked to how a track is played: an expression and a
-//! rubato. Notes of its own, a left hand under a melody and ornaments, are
+//! What a player adds unasked to how a track is played: an expression, a
+//! rubato and unevenly struck chords. Notes of its own, a left hand under a melody and ornaments, are
 //! written by `chiff::arrange`, with the feature `arrange`, to add before them.
 //!
 //! Each step takes a track and gives one back, or what to change about it, to
@@ -30,6 +30,7 @@
 pub(crate) mod expression;
 pub(crate) mod melody;
 mod rubato;
+mod unevenness;
 
 use crate::{Micros, Track};
 
@@ -81,6 +82,36 @@ pub fn expression(track: Track, strength: f64) -> Track {
 /// caller that knows how strongly notes were played, from MIDI, say.
 pub fn emphasis_for(gain_db: f64) -> f64 {
     expression::emphasis(gain_db, 0.0)
+}
+
+/// `track` with its chords struck a little unevenly, as by fingers: how hard
+/// each key is struck is drawn once, and a key struck harder is louder, has
+/// more emphasis and sounds sooner. Without it the notes of a chord start
+/// exactly together.
+///
+/// `strength` is how much of it, from 0, the track as it is, to 1, where the
+/// notes of a chord differ by about 2 dB and 8 ms, at most by 4 dB and 14 ms
+/// from what is written. 0.5 is a good amount. More than 1 counts as 1, less
+/// than 0 and NaN as 0.
+///
+/// It changes the notes of a [`Style::Harmony`](crate::Style::Harmony) that
+/// start at the same time as another, on the piano, the organ and the
+/// harpsichord; on the last two, whose keys sound as loud however they are
+/// struck, only their timing. The melody, where one leads, stays as it is.
+/// So do notes written apart, chord events, and tracks of other styles, of
+/// other instruments, or with a start, a length or a tempo factor that is
+/// refused.
+///
+/// The same track gives the same result; its [`Track::seed`] varies it,
+/// whatever its [`Variation`](crate::Variation). Call it after
+/// [`expression()`] and [`play_ornaments`](crate::play_ornaments), which look
+/// for notes that start together, and before [`Rubato::apply`].
+pub fn unevenness(track: Track, strength: f64) -> Track {
+    if strength > 0.0 {
+        unevenness::uneven(&track, strength.min(1.0)).unwrap_or(track)
+    } else {
+        track
+    }
 }
 
 /// A rubato made up from the notes of `track` alone, as a player adds one

@@ -390,6 +390,7 @@ impl Chords<'_> {
         let Some(melody) = Melody::of(track).and_then(Melody::led) else {
             return Ahead::default();
         };
+        let spread = as_timed(CHORD_SPREAD, track.tempo_factor).0;
         let mut struck: BTreeMap<Micros, usize> = BTreeMap::new();
         for event in &track.events {
             if let Event::Note(note) = event {
@@ -415,7 +416,12 @@ impl Chords<'_> {
                 Some(before) => (self.at(start).0 - self.at(before.1).0) / 2,
                 None => self.at(start).0,
             };
-            by.insert(start, Micros(most.0.min(room).max(0)));
+            // Nor so far that the next of its chord is none to the planner.
+            let mut others = struck
+                .range(first..=last)
+                .filter(|&(&at, &n)| at != start || n > 1);
+            let after = others.next().map_or(0, |(at, _)| (at.0 - start.0).max(0));
+            by.insert(start, Micros(most.0.min(room).min(spread - after).max(0)));
         }
         Ahead { melody, given, by }
     }
