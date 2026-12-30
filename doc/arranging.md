@@ -280,6 +280,8 @@ stand out about as much as pianists have them.
   they are, as their keys sound as loud however they are struck.
 - The cello [phrases a melody](instruments/cello.md#phrasing) by itself, so here it only
   gets the small variations.
+- Phrases are found from the notes: rests, long notes and leaps. Give the notes their
+  [`weight`](tracks.md#loudness-and-accents) in the bar and they are found better.
 - The track's seed varies the levels by up to 1 dB.
 
 `improvise::emphasis_for(gain_db)` is the emphasis it gives a note played so much

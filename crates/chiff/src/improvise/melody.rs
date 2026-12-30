@@ -19,12 +19,14 @@ pub(crate) fn lead_line(track: &Track) -> Option<BTreeSet<(Micros, u8)>> {
     Melody::of(track)?.led()
 }
 
-/// A note of a melody line: when it starts and is let go, and its key.
+/// A note of a melody line: when it starts and is let go, its key and its metric
+/// weight, if it has one.
 #[derive(Clone, Copy)]
 pub(super) struct LineNote {
     pub(super) start: Micros,
     pub(super) end: Micros,
     pub(super) key: u8,
+    pub(super) weight: Option<f64>,
 }
 
 /// The sounds of a track, one for each event, and its melody among them.
@@ -81,11 +83,17 @@ pub(super) struct Sound {
 /// What of `event` can be of a melody line, if anything; none at all where
 /// the planner refuses its times.
 pub(super) fn sound(event: &Event) -> Option<Option<Sound>> {
-    let (start, length, key, hand) = match event {
-        Event::Note(note) => (note.start, note.length, Some(key_of(note.pitch)), note.hand),
+    let (start, length, key, hand, weight) = match event {
+        Event::Note(note) => (
+            note.start,
+            note.length,
+            Some(key_of(note.pitch)),
+            note.hand,
+            note.weight,
+        ),
         Event::Chord(chord) => {
             let top = chord.pitches.iter().map(|&pitch| key_of(pitch)).max();
-            (chord.start, chord.length, top, Hand::Upper)
+            (chord.start, chord.length, top, Hand::Upper, chord.weight)
         }
         Event::Hit(_) => return Some(None),
     };
@@ -94,7 +102,12 @@ pub(super) fn sound(event: &Event) -> Option<Option<Sound>> {
     }
     let end = Micros(start.0.saturating_add(length.0));
     Some(key.map(|key| Sound {
-        note: LineNote { start, end, key },
+        note: LineNote {
+            start,
+            end,
+            key,
+            weight,
+        },
         hand,
     }))
 }

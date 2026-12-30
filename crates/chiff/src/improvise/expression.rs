@@ -31,6 +31,14 @@ const LONGEST_PART: Micros = Micros(4_500_000);
 /// The least notes of a phrase split off, and of one that has an arch.
 const PHRASE_NOTES: usize = 4;
 
+/// What [`metre`] adds to a boundary halfway through, and to one before a note as
+/// heavy in its bar as the first. A leap adds at most 0.25, a long note 0.5.
+const HALFWAY: f64 = 0.2;
+const SAME_PLACE: f64 = 0.2;
+
+/// How much longer one half may be than the other, as a share of the whole.
+const UNEVEN: f64 = 0.03;
+
 /// What players of an instrument do more or less of than others.
 #[derive(Clone, Copy)]
 struct Manner {
@@ -348,7 +356,8 @@ fn split(
         let mut best = (0.0, from + (to - from) / 2);
         for at in from + PHRASE_NOTES..=to - PHRASE_NOTES {
             let x = share(line, from, to, line[at].start);
-            let strength = strengths[at - from - 1] * x.min(1.0 - x);
+            let strength = strengths[at - from - 1] + metre(line, from, to, at);
+            let strength = strength * x.min(1.0 - x);
             if strength > best.0 {
                 best = (strength, at);
             }
@@ -357,6 +366,27 @@ fn split(
         open.push((best.1, to));
         open.push((from, best.1));
     }
+}
+
+/// What the metre adds to the strength of a boundary before the note `at` of
+/// the notes `from..to` of `line`: phrases tend to be as long as each other, and
+/// to start at the same place in the bar, where the weights tell it.
+fn metre(line: &[LineNote], from: usize, to: usize, at: usize) -> f64 {
+    let same_place = match (line[from].weight, line[at].weight) {
+        (Some(first), Some(weight)) if first != weight => return 0.0,
+        (Some(_), Some(_)) => SAME_PLACE,
+        _ => 0.0,
+    };
+    let since = |time: Micros| (time.0 - line[from].start.0) as f64;
+    let first = since(line[at].start);
+    // Up to where the last note ends, or the next phrase starts.
+    let whole = [
+        Some(since(line[to - 1].end)),
+        line.get(to).map(|next| since(next.start)),
+    ];
+    let halves = |whole: f64| (2.0 * first - whole).abs() <= UNEVEN * whole;
+    let halfway = whole.into_iter().flatten().any(halves);
+    same_place + if halfway { HALFWAY } else { 0.0 }
 }
 
 /// How strong a boundary lies between each of `notes` and the next, 0 to 1:
@@ -552,6 +582,7 @@ mod tests {
                     start: time(at),
                     end: time(at + beats),
                     key,
+                    weight: None,
                 });
             }
             at += beats;
@@ -581,17 +612,35 @@ mod tests {
         (62, 2.0),
     ];
 
-    /// Ode to Joy, its first line four times: each line a phrase of three
-    /// parts, though no rest parts them.
+    /// Ode to Joy, its first line four times: each line a phrase of two
+    /// halves, though no rest parts them.
     #[test]
     fn finds_phrases_without_rests() {
         let notes = [ODE; 4].concat();
         let phrasing = Phrasing::of(line(476.0, &notes), Vec::new(), GAP, 1.0, Manner::PIANIST);
         assert_eq!(starts(&phrasing), [0, 15, 30, 45]);
         let parts: Vec<usize> = phrasing.parts.iter().map(|p| p.from).collect();
-        assert_eq!(parts, (0..60).step_by(5).collect::<Vec<_>>());
+        assert_eq!(parts, [0, 8, 15, 23, 30, 38, 45, 53]);
         let first = |phrase: &Phrase| phrasing.parts.iter().any(|p| p.from == phrase.from);
         assert!(phrasing.phrases.iter().all(first));
+    }
+
+    /// Three bars are not cut halfway through the second where the weights tell
+    /// where bars start.
+    #[test]
+    fn cuts_at_bar_lines_where_it_knows_them() {
+        let keys = [60, 62, 64, 65, 67, 65, 64, 62, 60, 62, 64, 65];
+        let notes: Vec<(u8, f64)> = keys.iter().map(|&key| (key, 1.0)).collect();
+        let cut = |weighted: bool| {
+            let mut line = line(500.0, &notes);
+            for (i, note) in line.iter_mut().enumerate().filter(|_| weighted) {
+                note.weight = Some(if i % 4 == 0 { 1.0 } else { 0.3 });
+            }
+            let mut parts = Vec::new();
+            split(&line, 0, line.len(), LONGEST_PART, &mut parts);
+            parts[0].1
+        };
+        assert_eq!((cut(false), cut(true)), (6, 4));
     }
 
     #[test]
