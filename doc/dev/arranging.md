@@ -433,7 +433,7 @@ stay as they are.
 A chord event counts as its highest note, by the upper hand. In a harmony,
 times here are written times, divided by `Track::tempo_factor`, but the 9 s.
 
-## Uneven chords
+## Unevenness
 
 `improvise::unevenness` draws two numbers for each note of a chord, from bell curves of
 standard deviation 1 cut at 2: how hard its key is struck or its string plucked, *a*, and
@@ -448,9 +448,15 @@ chance, *b*. At a strength of 1:
 The guitar and the harp have 3 dB × *a* and, held to ±12 ms, 6 ms × *b*: a string sounds when
 the finger leaves it, however hard it was pulled. At a half that is as far apart as the
 strings of a harp's chord event with a seed ([the harp](instruments/harp.md#chords-placed-note-by-note)).
-Notes of a roll written apart are left alone, so a harp's arranged chords do not vary twice.
 
-The amounts are set by judgement; we found no figure for the scatter alone. Decisions:
+A note struck alone starts later by 7 ms times a draw of its own, and no more of it changes. The
+times between the notes of a run then have a standard deviation of 9 ms at a strength of 1. That
+of eight professional pianists' scales was about 9 ms, and listeners notice unevenness from
+about 10 ms (van Vugt, Jabusch and Altenmüller 2013). The instruments share the figure; we
+found none for the others.
+
+The amounts within a chord are set by judgement; we found no figure for the scatter alone.
+Decisions:
 
 - **One draw for all three**, as they have one cause on a real piano.
 - **Around the written time**, not only later: how far the melody is ahead is the
@@ -458,12 +464,17 @@ The amounts are set by judgement; we found no figure for the scatter alone. Deci
 - **A step of its own**, not part of the expression or the rubato, as the organ and the
   harpsichord have no dynamics and the rubato also serves other tracks. Nothing asks for it
   by default.
-- **The melody is steady**, so that its line stays as the expression shaped it.
+- **The melody is steady in a chord**, so that its line stays as the expression shaped it.
+  Alone it moves too, as most runs are melody.
+- **Alone only the time moves**: the expression has a chance of its own in the loudness.
 - 14 ms and the usual 16 ms of the melody make 30 ms, up to which the planner hears one
   chord. For a longer `melody_lead` the rubato takes less where the chord would fall apart.
 - Quick chords keep more than 30 ms between them. Chords with a note written up to 30 ms
-  apart are left alone.
-- A note that ends where its own key is struck again ends sooner with it. Other ends stay.
+  apart are left alone. So are most of a harp's arranged rolls, which vary by themselves; those
+  over 30 ms apart move by a few ms more.
+- A note that ends where its own key is struck again ends sooner with it. A note
+  that ends where one alone starts ends with it, so a legato line stays joined. In a melody,
+  where notes must not overlap, one that ends just before does, too. Other ends stay.
 - The draws go by the start and the key, so a key that both hands strike stays one.
 
 ## Rubato

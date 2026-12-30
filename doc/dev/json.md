@@ -355,7 +355,7 @@ those of [sounds](#sounds). The fields are those of `Session`, `Track`, `TrackNo
 - **`scale`** says which pitch classes belong to the key: the notes above and below are
   the next of it. Without one they are guessed from what the track sounds more.
 - The numbers of a second voice and of chords are semitones below the note, 0 for none.
-- **`unevenness`** is the strength of `improvise::unevenness`, from 0, chords struck as
+- **`unevenness`** is the strength of `improvise::unevenness`, from 0, notes struck as
   written, to 1.
 
 A hand that cannot be written, as on another instrument, is refused with
