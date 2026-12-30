@@ -299,6 +299,7 @@ test("strums a tune by its chords", () => {
     length: 1440,
     direction: "rising",
     gain_db: 0,
+    emphasis: 0,
   });
   assert.throws(() => arrangeStrums(tune, {}), { code: "bad_json" });
 });

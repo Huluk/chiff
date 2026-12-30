@@ -443,7 +443,8 @@ strumming   = {"chords": [[ticks, chord], ...], "from"?: ticks = 0,
                "tuning"?: tuning | null = {"table": "equal"}}
 grip        = {"chord": chord, "tuning"?: tuning | null = {"table": "equal"}}
 strum       = {"keys": [u8, ...], "start": ticks, "length": ticks,
-               "direction": "rising" | "falling", "gain_db": number}
+               "direction": "rising" | "falling", "gain_db": number,
+               "emphasis": number}
 ```
 
 A bar of 3/4:
@@ -463,17 +464,18 @@ The strums come as `strum`s in order, `rising` for a stroke down from the lowest
 
 ```json
 [{"keys": [48, 52, 55, 60, 64], "start": 0, "length": 12,
-  "direction": "rising", "gain_db": 0.0},
+  "direction": "rising", "gain_db": 0.0, "emphasis": 0.0},
  {"keys": [52, 55, 60, 64], "start": 4, "length": 4,
-  "direction": "rising", "gain_db": -2.6},
+  "direction": "rising", "gain_db": -2.6, "emphasis": -0.1},
  {"keys": [52, 55, 60, 64], "start": 8, "length": 4,
-  "direction": "rising", "gain_db": -3.1},
+  "direction": "rising", "gain_db": -3.1, "emphasis": -0.1},
  {"keys": [55, 60, 64], "start": 10, "length": 2,
-  "direction": "falling", "gain_db": -4.7}]
+  "direction": "falling", "gain_db": -4.7, "emphasis": -0.2}]
 ```
 
 To play them, make each a `chord` event with its times in µs, on a guitar's
-[track](#sessions-and-tracks) with the style `"strums"`.
+[track](#sessions-and-tracks) with the style `"strums"`. A `chord` takes an `emphasis` for
+each of its pitches, so give the strum's to all of them.
 
 A `chord` whose `bass` is not its root, as D/F♯, is gripped over it:
 `{"root": 2, "kind": "major", "bass": 6}`. A hand and `fingerstyle` do not look at it.

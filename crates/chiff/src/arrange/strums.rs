@@ -22,6 +22,10 @@ pub struct Strum {
     pub direction: Direction,
     /// 0 for a stroke on a bar line, less for others.
     pub gain_db: f64,
+    /// How strongly every string is struck, for
+    /// [`TrackChord::emphasis`](crate::TrackChord::emphasis): 0 on a bar line, less
+    /// for softer strokes, which sound duller as well.
+    pub emphasis: f64,
 }
 
 /// How [`strums()`](crate::arrange::strums()) plays.
@@ -131,6 +135,15 @@ const CHANGE_ON_BEAT: f64 = -1.4;
 /// A chord of a chant that goes on into the next phrase.
 const STRUCK_AGAIN: f64 = -1.4;
 
+/// How much more gently a stroke is struck for each dB it is softer. By ear.
+const GENTLER: f64 = 0.04;
+
+/// The emphasis of a stroke at `gain_db`, in steps of 0.05, so that a song needs
+/// few clips.
+fn gentler(gain_db: f64) -> f64 {
+    (gain_db * GENTLER * 20.0).round() / 20.0
+}
+
 /// The strokes written so far, in any order, one at a tick at most.
 struct Strokes<'a> {
     /// Each chord's start and grip.
@@ -165,6 +178,7 @@ impl Strokes<'_> {
                 _ => Direction::Rising,
             },
             gain_db,
+            emphasis: gentler(gain_db),
         });
     }
 
@@ -392,6 +406,15 @@ mod tests {
         let strums = plain(&sixteenths, &[(0, C)]);
         let down = |i| (i * Q / 4, true);
         assert_eq!(strokes(&strums, 0, Q), [0, 1, 2, 3].map(down));
+    }
+
+    /// A softer stroke is struck more gently, one at 0 dB as it is.
+    #[test]
+    fn strikes_softer_strokes_more_gently() {
+        let strums = plain(&tune(0, 6, Q).metre(Metre::new(3, 4)), &[(0, C)]);
+        let struck: Vec<_> = strums.iter().map(|s| s.emphasis).collect();
+        // The last note is only struck as it starts.
+        assert_eq!(struck, [0.0, -0.1, -0.1, -0.2, 0.0, -0.1, -0.1]);
     }
 
     #[test]

@@ -159,6 +159,7 @@ struct StrumOut<'a> {
     length: i64,
     direction: &'static str,
     gain_db: f64,
+    emphasis: f64,
 }
 
 impl StrumOut<'_> {
@@ -173,6 +174,7 @@ impl StrumOut<'_> {
                 _ => unreachable!("strums go down or up"),
             },
             gain_db: strum.gain_db,
+            emphasis: strum.emphasis,
         }
     }
 }
@@ -306,11 +308,11 @@ mod tests {
         let strums: Value = serde_json::from_str(&written("").unwrap()).unwrap();
         let expected = json!([
             {"keys": [48, 52, 55, 60, 64], "start": 0, "length": 12,
-             "direction": "rising", "gain_db": 0.0},
+             "direction": "rising", "gain_db": 0.0, "emphasis": 0.0},
             {"keys": [52, 55, 60, 64], "start": 4, "length": 4,
-             "direction": "rising", "gain_db": -2.6},
+             "direction": "rising", "gain_db": -2.6, "emphasis": -0.1},
             {"keys": [52, 55, 60, 64], "start": 8, "length": 4,
-             "direction": "rising", "gain_db": -3.1},
+             "direction": "rising", "gain_db": -3.1, "emphasis": -0.1},
         ]);
         assert_eq!(strums, expected);
         let sour = r#", "tuning": {"table": {"twelve": [0, 0, 0, 0, 0, 0, 0, -20, 0, 0, 0, 0]}}"#;

@@ -108,7 +108,8 @@ int findDownbeat(Map<String, Object?> tune) => downbeatOf(jsonEncode(tune));
 
 /// The strums of a guitar that accompany [tune], in order, one at a time:
 /// `{'keys': [48, 52, 55, 60, 64], 'start': 0, 'length': 480, 'direction':
-/// 'rising', 'gain_db': 0.0}`, in ticks. Empty without notes or chords.
+/// 'rising', 'gain_db': 0.0, 'emphasis': 0.0}`, in ticks. Empty without notes or
+/// chords.
 ///
 /// [tune] is JSON as [findChords] takes it, but without a `key`. [strumming] is
 /// JSON too (`doc/dev/json.md`, "Strums for a tune"): the `chords`, as
