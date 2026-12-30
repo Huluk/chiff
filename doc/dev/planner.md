@@ -25,7 +25,9 @@ that:
   `Spread::Offsets`, each held to the chord's end; an accent's boost is on every note
   of the accented pitch.
 - Each hit is a clip of its own strength; only the track's fade-out cuts one short.
-- A chord event in a harmony is its notes one by one, each with its own seed.
+- A chord event in a harmony is its notes one by one, each with its own seed. On the harp
+  a seed other than 0 also plucks its strings a little late and louder or softer
+  ([Rolls](instruments/harp.md#chords-placed-note-by-note)).
 - `Track::tempo_factor` is Tontreffer's `tempoFactor`: a harmony's chord window and
   gaps, in written time, are divided by it and rounded to the µs as the app does.
   Other styles ignore it, as they do `TrackNote::hand`.

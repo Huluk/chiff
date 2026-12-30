@@ -2,7 +2,7 @@
 //! those recorded: one plucked by a fingertip, alone or several rolled in a
 //! chord, at note loudness.
 
-mod roll;
+pub(crate) mod roll;
 mod strings;
 #[cfg(feature = "tuning")]
 pub(crate) mod tuning;

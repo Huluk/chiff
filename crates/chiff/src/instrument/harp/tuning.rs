@@ -58,6 +58,7 @@ pub fn chosen() -> Vec<(String, f64)> {
         ("roll_speed".to_string(), roll::SPEED),
         ("roll_apart".to_string(), roll::APART),
         ("roll_level_db".to_string(), roll::LEVEL),
+        ("pinched_ms".to_string(), roll::PINCHED / 1000.0),
     ];
     slips.chain(others).collect()
 }

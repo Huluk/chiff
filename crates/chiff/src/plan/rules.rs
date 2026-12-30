@@ -4,6 +4,7 @@ use core::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::error::Error;
+use crate::instrument::harp::roll;
 use crate::instrument::{
     Capability, Closing, Guitar, Instrument, InstrumentKind, Phone, cello, guitar, voice,
 };
@@ -22,7 +23,9 @@ use crate::plan::{Plan, Session};
 use crate::random::hash;
 use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_length, check_vibrato};
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread};
+use crate::sound::{
+    Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread, pitch_order,
+};
 use crate::synth::run;
 use crate::time::{Micros, sample_at, samples_for};
 
@@ -484,18 +487,32 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 if harmonic {
                     check_emphases(instrument, &chord.emphasis, hz.len())
                         .map_err(|e| at_event(e, at))?;
+                    // A harpist plucks the strings not quite alike, nor at once.
+                    let own = roll_seed(track, written_at, &chord.pitches);
+                    let order = pitch_order(&hz);
+                    let leads =
+                        matches!(track.style, Style::Harmony(Lead::Highest | Lead::Given(_)));
+                    let levels = roll::levels_db(&chord_powers(leads, hz.len()), own);
+                    let highest = order.last().map_or(0.0, |&i| hz[i]);
                     for (i, (&hz, &pitch)) in hz.iter().zip(&chord.pitches).enumerate() {
                         let seed = seed(&[pitch]);
                         let played = Note::new(instrument.clone(), hz, chord.length).seed(seed);
                         let sound = Sound::Note(keyed(played, pitch));
                         checker.check_event(&sound).map_err(|e| at_event(e, at))?;
+                        let place = order.iter().position(|&of| of == i).unwrap_or(0);
+                        // The highest, which leads, is in time.
+                        let late = if hz < highest {
+                            roll::late(place, own).min(chord.length.0 / 8)
+                        } else {
+                            0
+                        };
                         voiced.push(HarmonyNote {
                             hz,
                             key: key_of(pitch),
-                            start,
-                            length: chord.length,
+                            start: Micros(start.0 + late),
+                            length: Micros(chord.length.0 - late),
                             weight,
-                            gain,
+                            gain: gain * from_db(levels[place]),
                             hand: Hand::Upper,
                             join: Join::Auto,
                             seed,
@@ -1074,6 +1091,33 @@ fn unsupported(instrument: &Instrument, what: Capability) -> Error {
         instrument: instrument.kind(),
         what,
     }
+}
+
+/// The seed that draws how a harpist rolls the chord of `pitches` that starts at
+/// `start` of `track`, its notes placed one by one: as that of a chord played as
+/// one sound; 0, all as written, on other instruments.
+pub(crate) fn roll_seed(track: &Track, start: Micros, pitches: &[Pitch]) -> u64 {
+    match track.variation {
+        _ if track.instrument.kind() != InstrumentKind::Harp => 0,
+        Variation::Same => track.seed,
+        Variation::PerSound => sound_seed(track.seed, start, pitches),
+    }
+}
+
+/// The powers the planner gives the notes of a chord of `count`, from the lowest
+/// up, written at one level: where one leads, taken to be the highest, the
+/// others less.
+pub(crate) fn chord_powers(leads: bool, count: usize) -> Vec<f64> {
+    let under = if leads {
+        harmony::level_under_lead(count).powi(2)
+    } else {
+        1.0
+    };
+    let mut powers = vec![under; count];
+    if let Some(highest) = powers.last_mut() {
+        *highest = 1.0;
+    }
+    powers
 }
 
 /// The seed of a sound of [`Variation::PerSound`]: the track's seed, the

@@ -84,6 +84,12 @@ by = "lars"
 date = "2026-12-30"
 why = "`LEVEL` in roll.rs, by which the strings of a chord differ: by ear, with roll_speed; the guitar's strums have 1.8 dB"
 
+[fixed.pinched_ms]
+value = 3.0
+by = "claude"
+date = "2026-12-30"
+why = "`PINCHED` in roll.rs, by which the strings of a chord struck at once in a harmony come after the highest: a guess, short enough to be heard as one chord"
+
 # How far chiff may lie from the recordings taken apart again.
 
 [tolerance."*"]
