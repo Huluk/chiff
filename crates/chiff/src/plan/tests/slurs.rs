@@ -177,6 +177,33 @@ fn each_note_keeps_its_own_gain_and_emphasis() {
     assert_eq!(track(0.0, 1.0)[..48 * 290], plain[..48 * 290]);
 }
 
+/// The level once rose before the pitch changed, and the note before swelled into an
+/// extra beat: a trill stumbled.
+#[test]
+fn the_note_before_a_louder_slur_does_not_swell() {
+    for attack in [crate::GuitarAttack::Finger, crate::GuitarAttack::Pick] {
+        let trill = |gain: f64| {
+            let last = TrackNote::new(Pitch::Key(63), ms(140), ms(300)).join(Join::Slur);
+            let guitar = Instrument::Guitar(crate::Guitar::default().attack(attack));
+            let events = vec![
+                note(63, 0, 70),
+                slurred(64, 70, 70),
+                Event::Note(last.gain_db(gain)),
+            ];
+            sound(&Track::new(guitar, Style::Melody, events))
+        };
+        let (loud, even) = (trill(10.0), trill(0.0));
+        // Where the loud one parts from the even one, the string has gone over.
+        let raised = level(&loud, 170, 400) - level(&even, 170, 400);
+        assert!((raised - 10.0).abs() < 0.1, "{raised}");
+        let after = level(&loud, 170, 200);
+        for from in (130..170).step_by(2) {
+            let swell = level(&loud, from, from + 5) - after;
+            assert!(swell < 2.0, "{attack:?} at {from} ms: {swell}");
+        }
+    }
+}
+
 #[test]
 fn ornaments_are_slurred_but_the_tune_is_not_lost() {
     let ornamented = |ornament, length| {

@@ -427,7 +427,10 @@ fade-out ends it), then gathered into one clip and one placement:
   first note has alone. Its steps last from start to start, so a gap or an overlap
   between two notes is not heard. It holds its release, 400 ms; with
   `NoteEnd::Fade` the placement cuts it.
-- A note of another gain or weight than the one before is reached by a glide of 10 ms.
+- A note of another gain or weight than the one before is reached by a glide of 3 ms, as
+  the string passes on to its pitch: as late after the note's start as the pluck is heard
+  after its own. Begun at the note's start and over 10 ms, it raised the pitch before by up
+  to 8 dB first, and a trill stumbled.
 - It is plucked [in step](#in-step) as its first note, which counts as ringing up to
   its first slur.
 - Its string is that of its lowest note, whatever else sounds: the other notes do not
