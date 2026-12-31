@@ -66,6 +66,21 @@ external int chiff_session_new(
 @Native<Void Function(Pointer<NativeSession>)>()
 external void chiff_session_free(Pointer<NativeSession> session);
 
+@Native<
+  Int Function(
+    Pointer<NativeSession>,
+    Pointer<Utf8>,
+    Pointer<ChiffSamples>,
+    Pointer<ChiffErrorPlace>,
+  )
+>()
+external int chiff_render_track(
+  Pointer<NativeSession> session,
+  Pointer<Utf8> json,
+  Pointer<ChiffSamples> out,
+  Pointer<ChiffErrorPlace> place,
+);
+
 /// Samples shared by all they sound in (`ChiffAudio` in chiff.h).
 final class NativeAudio extends Opaque {}
 

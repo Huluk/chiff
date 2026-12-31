@@ -27,7 +27,8 @@ Each call blocks the isolate it runs in until the sound is rendered; run
 long sounds in an isolate of their own (`Isolate.run`).
 
 - `ChiffSession(session, organ: false)`: the sample rate, A4 and tuning of
-  tracks, from its [JSON map](../doc/dev/json.md#sessions-and-tracks).
+  tracks, from its [JSON map](../doc/dev/json.md#sessions-and-tracks). `render(track)`
+  gives a single track as a `Rendered`, all of it at once.
 - `ChiffTimeline(sampleRate, unlimited: false, stereo:, room:)`: a piece
   ([the timeline](../doc/timeline.md)): `addTrack(session, track, rubato:)`
   and `addAudio(audio)`, each `at` a `Duration` with a `gainDb`,

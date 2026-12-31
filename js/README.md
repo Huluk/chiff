@@ -71,6 +71,7 @@ const { samples, held, leadIn } = render(
 `findChords`, `findGrip`, `findKey`, `findVoicings`, `findDownbeat` and
 `readMidi`
 ([MIDI files](../doc/dev/json.md#midi-files)) are the Rust API's;
+`Session.render(track)` gives a single track's samples at once,
 `Timeline.stereo()` puts one in [stereo](../doc/timeline.md#stereo),
 `Timeline.room("church", 0.5)` in a [room](../doc/timeline.md#a-room),
 `Timeline.leadIn` is the sample [0:00 falls on](../doc/timeline.md#where-000-is);

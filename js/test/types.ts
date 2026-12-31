@@ -13,6 +13,7 @@ export async function play(context: AudioContext, piece: Piece) {
   await init();
   const samples: Float32Array = render({ note: {} }, 48000).samples;
   using session = new Session({ sample_rate: context.sampleRate });
+  const held: number = session.render(piece.tracks[0]!).held;
   const timeline = new Timeline(context.sampleRate);
   timeline.addTrack(session, piece.tracks[0]!);
   const peak: number | undefined = timeline.measure()?.peak;
@@ -20,5 +21,5 @@ export async function play(context: AudioContext, piece: Piece) {
   player.node.connect(context.destination);
   await player.load(piece).catch((error: ChiffError) => error.event);
   player.play();
-  return { samples, peak, at: player.position };
+  return { samples, held, peak, at: player.position };
 }

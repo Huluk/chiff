@@ -5,7 +5,8 @@ use crate::instrument::{Instrument, Piano};
 use crate::plan::track::{Pitch, Track};
 use crate::plan::tuning::{Tuning, TuningTable, check_a4, key_hz};
 use crate::plan::{Plan, rules};
-use crate::renderer::{Data, Renderer};
+use crate::renderer::{Data, Renderer, Samples};
+use crate::timeline::{Part, Timeline};
 
 /// What every track of a piece shares: the sample rate, A4 and the
 /// tuning, and the measured data.
@@ -111,6 +112,42 @@ impl Session {
         Renderer::new(self.sample_rate)
             .expect("a session's rate is checked when it is made")
             .with_data(self.data.clone())
+    }
+
+    /// `track` alone, all of it at once: what a [`Timeline`] with nothing but it
+    /// gives, its peaks held at 0.89 too. 0:00 of the track falls on sample
+    /// [`Samples::lead_in`], and [`Samples::held`] is where its last note is let
+    /// go. For a phrase to keep or to write to a file; a piece that plays while
+    /// it is rendered, or has several tracks, needs the timeline.
+    ///
+    /// ```
+    /// use chiff::{Clarinet, Event, Instrument, Micros, Pitch, Session, Style, Track, TrackNote};
+    ///
+    /// // Two quick notes, slurred into a longer one.
+    /// let notes = [(69, 0, 100), (71, 100, 100), (72, 200, 600)];
+    /// let events = notes.map(|(key, start, length)| {
+    ///     let (start, length) = (Micros::from_millis(start), Micros::from_millis(length));
+    ///     Event::Note(TrackNote::new(Pitch::Key(key), start, length))
+    /// });
+    /// let clarinet = Instrument::Clarinet(Clarinet::default());
+    /// let track = Track::new(clarinet, Style::Melody, events.into());
+    ///
+    /// let sound = Session::new(48_000)?.render(&track)?;
+    /// assert_eq!(sound.held, sound.lead_in + 38_400); // 800 ms
+    /// # Ok::<(), chiff::Error>(())
+    /// ```
+    pub fn render(&self, track: &Track) -> Result<Samples, Error> {
+        let mut timeline = Timeline::new(self.sample_rate)?;
+        timeline.add(Part::track(self, track)?)?;
+        while timeline.render_next(0)? {}
+        let mut samples = vec![0.0; timeline.samples() as usize];
+        timeline.mixer().fill(&mut samples);
+        Ok(Samples {
+            sample_rate: self.sample_rate,
+            held: timeline.held() as usize,
+            lead_in: timeline.lead_in() as usize,
+            samples,
+        })
     }
 
     pub(crate) fn data(&self) -> &Data {

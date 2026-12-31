@@ -102,6 +102,19 @@ test("plays the piece of the C interface's tests", () => {
   assert.ok(rendered(timeline).some((sample) => Math.abs(sample) > 0.05));
 });
 
+test("renders a track as a timeline of it does", () => {
+  const session = new Session({ sample_rate: RATE });
+  const timeline = new Timeline(RATE);
+  timeline.addTrack(session, melody);
+  const { samples, held, leadIn } = session.render(melody);
+  assert.deepEqual(samples, rendered(timeline));
+  assert.deepEqual([held, leadIn], [timeline.held, timeline.leadIn]);
+  assert.throws(() => session.render({ ...melody, style: "hits" }), {
+    code: "unsupported",
+    track: 0,
+  });
+});
+
 test("mixes a timeline the same from any start", () => {
   const session = new Session({ sample_rate: RATE });
   const timeline = new Timeline(RATE);

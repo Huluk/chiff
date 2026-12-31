@@ -32,7 +32,7 @@ pub struct ChiffData {
     _private: [u8; 0],
 }
 
-/// Samples rendered by `chiff_render`, owned by chiff until passed to
+/// Samples rendered by `chiff_render` or `chiff_render_track`, owned by chiff until passed to
 /// `chiff_free`.
 #[repr(C)]
 pub struct ChiffSamples {
@@ -41,7 +41,7 @@ pub struct ChiffSamples {
     /// How many of them until the sound is let go: its release follows
     /// (`held` of `chiff::Samples`).
     pub held: usize,
-    /// How many of them before the time of a run starts (`lead_in` of
+    /// How many of them before the time of a run or a track starts (`lead_in` of
     /// `chiff::Samples`).
     pub lead_in: usize,
 }
@@ -86,6 +86,30 @@ pub unsafe extern "C" fn chiff_render(
     data: *const ChiffData,
     out: *mut ChiffSamples,
 ) -> c_int {
+    let rendered = || {
+        if json.is_null() {
+            return Err(Failure::new(CHIFF_ERROR_NULL_ARGUMENT, "json is NULL"));
+        }
+        let data = data_of(data).ok_or_else(|| {
+            let says = "data is neither NULL nor chiff_organ_data()";
+            Failure::new(CHIFF_ERROR_INVALID_DATA, says)
+        })?;
+        // SAFETY: json is not null and NUL-terminated, by the contract above.
+        render(unsafe { CStr::from_ptr(json) }, sample_rate, data)
+    };
+    // SAFETY: by the contract above.
+    unsafe { give(out, || guarded(rendered)) }
+}
+
+/// Puts the samples `rendered` gives into `out`, none on failure.
+///
+/// # Safety
+///
+/// `out` is null or points to a `ChiffSamples` writable during the call.
+pub(crate) unsafe fn give(
+    out: *mut ChiffSamples,
+    rendered: impl FnOnce() -> Result<chiff::Samples, c_int>,
+) -> c_int {
     if out.is_null() {
         return fail(CHIFF_ERROR_NULL_ARGUMENT, "out is NULL".into());
     }
@@ -98,18 +122,7 @@ pub unsafe extern "C" fn chiff_render(
             lead_in: 0,
         });
     }
-    if json.is_null() {
-        return fail(CHIFF_ERROR_NULL_ARGUMENT, "json is NULL".into());
-    }
-    let Some(data) = data_of(data) else {
-        return fail(
-            CHIFF_ERROR_INVALID_DATA,
-            "data is neither NULL nor chiff_organ_data()".into(),
-        );
-    };
-    // SAFETY: json is not null and NUL-terminated, by the contract above.
-    let json = unsafe { CStr::from_ptr(json) };
-    let rendered = match guarded(|| render(json, sample_rate, data)) {
+    let rendered = match rendered() {
         Ok(rendered) => rendered,
         Err(code) => return code,
     };
@@ -216,7 +229,7 @@ pub unsafe extern "C" fn chiff_last_error(buf: *mut c_char, cap: usize) -> usize
     })
 }
 
-/// Frees the samples `chiff_render` put into `samples` and sets it to
+/// Frees the samples `chiff_render` or `chiff_render_track` put into `samples` and sets it to
 /// hold none (a null `samples` field, a `len` of 0). Does nothing if
 /// `samples` is null or holds none: a `ChiffSamples` whose `samples`
 /// field is null holds none, whatever its `len` field holds.

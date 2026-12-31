@@ -21,6 +21,14 @@ let mut timeline = Timeline::new(48_000)?;
 timeline.add(Part::track(&session, &track)?)?;
 ```
 
+For a single track you need no timeline. `Session::render` gives its samples in one
+call:
+
+```rust
+let sound = session.render(&track)?;
+// The track's 0:00 is at sound.samples[sound.lead_in].
+```
+
 Times are whole microseconds from the start of the track. Events may stand in
 any order. A track that breaks a rule is refused with an
 [error](errors.md#errors-of-a-track) that names the event.

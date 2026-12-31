@@ -120,7 +120,7 @@ sooner that you hear it at the time you wrote. The first note then begins before
 
 | Lead-in of | Read | Put at your time |
 |---|---|---|
-| a run | `Samples::lead_in` | the sample `lead_in`, not the first |
+| a run, a [track rendered alone](tracks.md) | `Samples::lead_in` | the sample `lead_in`, not the first |
 | a piece | [`Timeline::lead_in`](timeline.md#where-000-is) | nothing to do: all its parts are in time with each other |
 
 A single note, chord or hit starts with its first sample. `Renderer::attack_point` gives the
