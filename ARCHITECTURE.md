@@ -25,6 +25,7 @@ in rustdoc, its types and functions listed in
 | `tuning/cello` | the cello's recipe (`tune-cello`): its strings and wood, and its playing beside a cellist's; never published | MIT ([README](tuning/cello/README.md)) |
 | `tuning/chords` | the recipe of the chords `chiff::arrange` finds (`tune-chords`), with the songs it is fitted to; never published | MIT ([README](tuning/chords/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
+| `tuning/flute` | the flute's recipe (`tune-flute`): what emphasis changes; never published | MIT ([README](tuning/flute/README.md)) |
 | `tuning/guitar-slurs` | the recipe of the guitar's hammer-ons and pull-offs (`tune-guitar-slurs`); never published | MIT ([README](tuning/guitar-slurs/README.md)) |
 | `tuning/guitar-palm` | the recipe of the guitar's palm mutes (`tune-guitar-palm`); never published | MIT ([README](tuning/guitar-palm/README.md)) |
 | `tuning/harp` | the harp's recipe (`tune-harp`): the strings and the release of both kinds; never published | MIT ([README](tuning/harp/README.md)) |

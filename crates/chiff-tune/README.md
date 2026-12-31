@@ -74,7 +74,9 @@ corpora (VocalSet, Cantoría) are comparable.
 
 `measure::held` measures single notes at known pitches, after Tontreffer's
 `tool/sound/measure.dart`: the harmonics once built up, the attack and
-when each harmonic sets in; from WAV or uncompressed AIFF.
+when each harmonic sets in; from WAV or uncompressed AIFF. `measure::scale`
+cuts them from scales, and `measure::emphasis` reads off them what a wind's
+partials do from mf to pp and ff.
 
 `measure::release` is not from the Dart: strings let go, how fast each
 partial falls and the noise of the mechanism between them, on recordings
@@ -87,7 +89,7 @@ sounds between the partials.
 ## Recipes
 
 One small binary per instrument under `tuning/<instrument>/`
-(`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/harp/`,
+(`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/flute/`, `tuning/harp/`,
 `tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
 `tuning/guitar/`, `tuning/guitar-slurs/`, `tuning/guitar-palm/`) that of the timeline's rooms
 (`tuning/rooms/`) and those of the organ's flue stops (`tuning/flues/`), Krummhorn (`tuning/reeds/`) and swell box (`tuning/swell/`) implements `recipe::Recipe` and calls `recipe::main`.
@@ -126,6 +128,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | guitar, `kinds.rs` | yes, by the median exactly | its recipe fits them again and adjusts them as its inputs say; the archtop's stiffness on two strings and the classical body below 300 Hz differ, see [its recipe](../../tuning/guitar/README.md) |
 | guitar's emphasis | within 4 dB, 6 dB at the top of the soft layer | chosen by hand between the median and the farthest notes |
 | clarinet's emphasis | yes (2026-12-28) | |
+| flute's emphasis | yes (2026-12-31) | |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
 | guitar's slurs | yes (2026-12-28) | |
 | guitar's palm mutes | yes (2026-12-31) | |
@@ -137,7 +140,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | voice: classical vowels, waver, high notes, high band | no | fitted in Tontreffer to rendered notes or by scripts not found |
 | organ's flue stops, swell box | yes (2026-12-29) | |
 | organ's Krummhorn | yes (2026-12-29) | |
-| flute, the organ's Trumpet and Oboe, claves, metronome | not tried | no recipe |
+| flute but its emphasis, the organ's Trumpet and Oboe, claves, metronome | not tried | no recipe; the flute's compares its harmonics at mf |
 
 ## Spectrograms and comparison sheets
 

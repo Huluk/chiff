@@ -564,8 +564,8 @@ mod tests {
     use crate::plan::track::Lead;
 
     use crate::{
-        Flute, Harp, Harpsichord, Instrument, Organ, Piano, Session, Singer, TrackChord, TrackNote,
-        Voice,
+        Flute, Harp, Harpsichord, Instrument, Organ, Piano, PlainTone, Session, Singer, TrackChord,
+        TrackNote, Voice,
     };
 
     const GAP: Micros = PHRASE_GAP;
@@ -767,7 +767,7 @@ mod tests {
     #[test]
     fn changes_the_gains_alone() {
         let track = Track {
-            instrument: Instrument::Flute(Flute::default()),
+            instrument: Instrument::PlainTone(PlainTone::default()),
             ..two_hands()
         };
         let shaped = expression(track.clone(), 1.0);

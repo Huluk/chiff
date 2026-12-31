@@ -230,10 +230,12 @@ pub fn cases() -> Vec<Case> {
         ("piccolo", FluteKind::Piccolo, 93),
     ] {
         let only = Instrument::Flute(Flute::default().sound(FluteSound::Only(kind)));
-        cases.push(case(
-            format!("flute-{name}"),
-            Sound::Note(note(only, midi, 1000)),
-        ));
+        let note = note(only, midi, 1000);
+        cases.push(case(format!("flute-{name}"), Sound::Note(note.clone())));
+        for (how, emphasis) in [("gentle", -1.0), ("strong", 1.0)] {
+            let blown = Sound::Note(note.clone().emphasis(emphasis));
+            cases.push(case(format!("flute-{name}-{how}"), blown));
+        }
     }
     for (name, kind, midi) in [
         ("bass", ClarinetKind::Bass, 45),
