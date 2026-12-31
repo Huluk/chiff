@@ -11,6 +11,7 @@ use crate::time::{Micros, samples_for};
 use super::body::Body;
 use super::key_on;
 use super::kinds::{Kind, kind};
+use super::palm::PalmMute;
 use super::strings::{Finger, Held, Plucked, Slur, Stroke};
 use super::strum::{drawn, strings_of};
 
@@ -114,15 +115,21 @@ pub(super) fn sound(
             start: Micros(0),
             attack,
             strummed: false,
+            palm: guitar.palm_mute,
             emphasis: 0.0,
             gain,
             place: drawn(string, seeds(0)).place,
         };
-        let pluck = |i, gain| Plucked::new(kind, &body, &stroke(i, gain), seeds(0), rate);
+        let pluck = |stroke: Stroke| Plucked::new(kind, &body, &stroke, seeds(0), rate);
+        // A muted string is plucked as strongly as an open one.
+        let open = |i| Stroke {
+            palm: PalmMute::OFF,
+            ..stroke(i, 1.0)
+        };
         let gains: Vec<f64> = (0..phrase.len())
-            .map(|i| 1.0 / loudness(pluck(i, 1.0).held(), &body, rate))
+            .map(|i| 1.0 / loudness(pluck(open(i)).held(), &body, rate))
             .collect();
-        let mut sounding = pluck(0, gains[0]);
+        let mut sounding = pluck(stroke(0, gains[0]));
         // The notes slurred to follow the pluck as late as it slips off.
         let late = sounding.starts();
         let sample = |at: Micros| samples_for(at, rate) as usize;

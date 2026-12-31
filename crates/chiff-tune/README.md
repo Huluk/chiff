@@ -89,7 +89,7 @@ sounds between the partials.
 One small binary per instrument under `tuning/<instrument>/`
 (`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/harp/`,
 `tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
-`tuning/guitar/`, `tuning/guitar-slurs/`) that of the timeline's rooms
+`tuning/guitar/`, `tuning/guitar-slurs/`, `tuning/guitar-palm/`) that of the timeline's rooms
 (`tuning/rooms/`) and those of the organ's flue stops (`tuning/flues/`), Krummhorn (`tuning/reeds/`) and swell box (`tuning/swell/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
 
@@ -128,6 +128,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | clarinet's emphasis | yes (2026-12-28) | |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
 | guitar's slurs | yes (2026-12-28) | |
+| guitar's palm mutes | yes (2026-12-31) | |
 | harps' strings | yes, but for the last digits | how long a string slips off the finger and how loud the board is are chosen by hand, see [its recipe](../../tuning/harp/README.md) |
 | harps' release | yes, 28.8 ms for 28 | |
 | cello's strings and wood | yes | how the bow and the hand move is chosen by hand; the recipe compares it with a cellist, see [its recipe](../../tuning/cello/README.md) |

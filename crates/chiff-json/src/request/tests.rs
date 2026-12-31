@@ -2,8 +2,8 @@ use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Hit, Join, Metronome, Micros, Note, Onset, Organ,
-    OrganStop, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration, Run,
-    Singer, Spread, Step, Strength, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
+    OrganStop, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration,
+    Run, Singer, Spread, Step, Strength, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
     VowelSet,
 };
 
@@ -184,13 +184,14 @@ fn reads_the_other_variants_and_explicit_nulls() {
         ),
         (
             r#"{"chord": {"instrument": {"guitar": {"kind": "arch_top",
-                    "attack": "finger"}}, "hz": [440], "length": 1, "accent": null,
+                    "attack": "finger", "palm_mute": 40}}, "hz": [440], "length": 1, "accent": null,
                     "direction": "rising", "spread": "natural"}}"#,
             Sound::Chord(Chord::new(
                 Instrument::Guitar(
                     Guitar::default()
                         .kind(GuitarKind::ArchTop)
-                        .attack(GuitarAttack::Finger),
+                        .attack(GuitarAttack::Finger)
+                        .palm_mute(PalmMute::percent(40)),
                 ),
                 vec![440.0],
                 Micros(1),

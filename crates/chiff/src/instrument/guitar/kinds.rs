@@ -62,10 +62,16 @@ impl GuitarString {
     /// stopped: by a quarter at the open string less, by a half at the
     /// twentieth fret more.
     pub(super) fn loss(&self, hz: f64, fret: f64) -> f64 {
-        let (a, b, t) = around(self.losses, hz);
         let up = 0.032 * (fret.clamp(0.0, 24.0) - 9.0);
-        a * (b / a).powf(t) * up.exp()
+        along(self.losses, hz) * up.exp()
     }
+}
+
+/// `response`, all of it above 0, at `hz`, read between its values over their
+/// logarithm.
+pub(super) fn along(response: &Response, hz: f64) -> f64 {
+    let (a, b, t) = around(response, hz);
+    a * (b / a).powf(t)
 }
 
 /// `response`, in dB, at `hz`.

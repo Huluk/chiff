@@ -23,6 +23,26 @@ const ARCH_TOP: Decay = [10.0, 12.0, 7.0, 20.0, 44.0];
 const FLAT_TOP: Decay = [8.0, 9.0, 6.0, 20.0, 41.0];
 const CLASSICAL: Decay = [13.0, 12.0, 13.0, 32.0, 73.0];
 
+/// By how much a palm resting on a guitar's strings as usual and firmly makes
+/// a note softer over its loudest 400 ms, in dB, and its fall faster, in dB
+/// per second, at the same keys: measured on chiff's own notes of the flat-top.
+const MUTED: [[(f64, f64); 5]; 2] = [
+    [
+        (5.0, 28.0),
+        (4.9, 18.0),
+        (7.0, 55.0),
+        (11.4, 272.0),
+        (17.9, 410.0),
+    ],
+    [
+        (7.1, 48.0),
+        (6.8, 24.0),
+        (12.8, 202.0),
+        (20.6, 591.0),
+        (29.8, 593.0),
+    ],
+];
+
 /// A hit is over in some 50 ms.
 const HIT: f64 = 400.0;
 
@@ -52,9 +72,16 @@ enum Shape {
 impl Course {
     fn of(clip: &Clip) -> Course {
         let sound = clip.sound();
-        let note = |hz: f64| Course {
-            loudness: NOTE_LOUDNESS,
-            shape: shape_of(sound.instrument(), hz),
+        let note = |hz: f64| {
+            let (softer, faster) = muted(sound.instrument(), hz);
+            let shape = match shape_of(sound.instrument(), hz) {
+                Shape::Falls(decay) => Shape::Falls(decay + faster),
+                shape => shape,
+            };
+            Course {
+                loudness: NOTE_LOUDNESS - softer,
+                shape,
+            }
         };
         match sound {
             Sound::Note(
@@ -75,9 +102,10 @@ impl Course {
                 let sum: f64 = hz.iter().map(|&hz| hz.ln()).sum();
                 let share = hz.len() as f64 / chord.hz.len() as f64;
                 // Some strings of a strum, taken to be as loud as the others.
+                let whole = note((sum / hz.len() as f64).exp());
                 Course {
-                    loudness: NOTE_LOUDNESS + 10.0 * share.log10(),
-                    ..note((sum / hz.len() as f64).exp())
+                    loudness: whole.loudness + 10.0 * share.log10(),
+                    ..whole
                 }
             }
             Sound::Run(_) => Course {
@@ -147,10 +175,39 @@ fn shape_of(instrument: &Instrument, hz: f64) -> Shape {
         Instrument::Voice(_) => return Shape::Held(VOICE_RISE),
         _ => return Shape::Held(RISE),
     };
+    let (i, t) = among_keys(hz);
+    let (a, b) = (decay[i].ln(), decay[i + 1].ln());
+    Shape::Falls((a + (b - a) * t).exp())
+}
+
+/// Which of the keys of a [`Decay`] `hz` lies above, and how far towards the
+/// next.
+fn among_keys(hz: f64) -> (usize, f64) {
     let x = ((note_of(hz) - 28.0) / 16.0).clamp(0.0, 4.0);
     let i = (x as usize).min(3);
-    let (a, b) = (decay[i].ln(), decay[i + 1].ln());
-    Shape::Falls((a + (b - a) * (x - i as f64)).exp())
+    (i, x - i as f64)
+}
+
+/// How much softer, in dB, a note at `hz` is than unmuted, and how much faster
+/// it falls, in dB per second.
+fn muted(instrument: &Instrument, hz: f64) -> (f64, f64) {
+    let Instrument::Guitar(guitar) = instrument else {
+        return (0.0, 0.0);
+    };
+    let (i, t) = among_keys(hz);
+    let [usual, firm] = MUTED.map(|by_key| {
+        let ((a, b), (c, d)) = (by_key[i], by_key[i + 1]);
+        (a + (c - a) * t, b + (d - b) * t)
+    });
+    let half = f64::from(guitar.palm_mute.firmness()) / 50.0;
+    if half <= 1.0 {
+        return (half * usual.0, half * usual.1);
+    }
+    let firmer = half - 1.0;
+    (
+        usual.0 + firmer * (firm.0 - usual.0),
+        usual.1 + firmer * (firm.1 - usual.1),
+    )
 }
 
 /// How loud plans and finished audio are together: their energies summed in
@@ -283,8 +340,8 @@ fn skipped(p: &Placement) -> u64 {
 mod tests {
     use crate::{
         Cello, Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument,
-        InstrumentKind, Lead, Metronome, Micros, Part, Piano, Pitch, PlainTone, Session, Strength,
-        Style, Timeline, Track, TrackHit, TrackNote,
+        InstrumentKind, Lead, Metronome, Micros, PalmMute, Part, Piano, Pitch, PlainTone, Session,
+        Strength, Style, Timeline, Track, TrackHit, TrackNote,
     };
 
     fn estimated(session: &Session, track: &Track) -> f64 {
@@ -321,6 +378,8 @@ mod tests {
             Instrument::Harpsichord(Harpsichord::default()),
             Instrument::Harp(Harp::default()),
             Instrument::Guitar(Guitar::default()),
+            Instrument::Guitar(Guitar::default().palm_mute(PalmMute::USUAL)),
+            Instrument::Guitar(Guitar::default().palm_mute(PalmMute::FIRM)),
             Instrument::Flute(Flute::default()),
             Instrument::Clarinet(Clarinet::default()),
             Instrument::PlainTone(PlainTone::default()),

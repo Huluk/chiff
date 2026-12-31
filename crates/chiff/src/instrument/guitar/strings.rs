@@ -16,6 +16,7 @@ use crate::time::{Micros, samples_for};
 
 use super::body::Body;
 use super::kinds::{GuitarString, Kind, Response, db_at};
+use super::palm::PalmMute;
 
 /// One string plucked.
 pub(super) struct Stroke {
@@ -28,6 +29,8 @@ pub(super) struct Stroke {
     pub(super) attack: GuitarAttack,
     /// Whether the hand passes on to other strings.
     pub(super) strummed: bool,
+    /// The palm on it as it is plucked and while it sounds.
+    pub(super) palm: PalmMute,
     pub(super) emphasis: f64,
     pub(super) gain: f64,
     /// Where it is plucked, against [`Kind::reach`].
@@ -772,15 +775,17 @@ fn partials(
         if n > 1 && hz >= below {
             break;
         }
+        let (muted, duller) = stroke.palm.on(hz);
         let db = db_at(kind.radiation, hz)
             + db_at(tone, hz)
             + db_at(pressed, hz) * stroke.emphasis.abs()
-            + db_at(string.tone, hz);
+            + db_at(string.tone, hz)
+            + duller;
         partials.push(Partial {
             n,
             ratio,
             force: stroke.gain * from_db(db) * spread_shape(whole, share, kind.width) / whole,
-            loss: string.loss(hz, fret),
+            loss: string.loss(hz, fret) + muted,
             carried: None,
         });
     }

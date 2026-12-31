@@ -27,6 +27,22 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     );
 }
 
+/// Each firmness of the palm is a clip of its own; lifted, the id is as it was.
+#[test]
+fn tells_palm_mutes_apart() {
+    for (firmness, name) in [
+        (0, "k1-guitar_flat_top-r"),
+        (40, "k1-guitar_flat_top_palm40-r"),
+    ] {
+        let palm = crate::PalmMute::percent(firmness);
+        let guitar = Instrument::Guitar(crate::Guitar::default().palm_mute(palm));
+        let track = Track::new(guitar, Style::Single, vec![note(57, 0, 1000)]);
+        let plan = session().plan(&track).unwrap();
+        let id = plan.clips()[0].id().as_str();
+        assert!(id.starts_with(name), "{id}");
+    }
+}
+
 /// The open strings of a guitar and a cello are tuned to the session's A4, and
 /// a clip's id says so where that is not 440 Hz.
 #[test]

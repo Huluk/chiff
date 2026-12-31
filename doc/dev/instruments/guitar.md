@@ -2,8 +2,9 @@
 
 - **Use it:** [guitar](../../instruments/guitar.md)
 - **Code:** `crates/chiff/src/instrument/guitar/`
-- **Recipes:** [guitar](../../../tuning/guitar/README.md) and
-  [guitar-slurs](../../../tuning/guitar-slurs/README.md): the recordings, the
+- **Recipes:** [guitar](../../../tuning/guitar/README.md),
+  [guitar-slurs](../../../tuning/guitar-slurs/README.md) and
+  [guitar-palm](../../../tuning/guitar-palm/README.md): the recordings, the
   fit and how close it comes
 
 ## Strings and body
@@ -73,6 +74,24 @@ die away as they do on a guitar.
   says when.
 - **No noise of the finger** on the fretboard: none stood out in the
   recordings looked at.
+
+## Palm mutes
+
+Code: `guitar/palm.rs`.
+
+The palm does two things to each partial, both by its Hz alone: it falls faster, and it
+starts softer. Neither string nor fret made a difference worth a number in the recordings.
+
+- **Firmness**: up to 50 % both grow in proportion, to the middle player's (`USUAL`); from
+  there to 100 % on to the two firmest players' (`FIRM`), the losses by their ratio.
+- **Level**: a muted sound takes the gain of the same sound open, which is rendered along
+  with it to find that. Set to note loudness by itself, its start would be up to twice as
+  strong as an open stroke's beside it.
+- **In a track** the loudness of a muted note is estimated from two small tables (`MUTED` in
+  `plan/loudness.rs`), measured on chiff's own notes.
+- **No click of the pick**: recorded, some of it is left under the palm; here it is dulled
+  with the partials ([how much](../../../tuning/guitar-palm/README.md#where-chiff-differs)).
+- **Nylon and the archtop** are muted as the steel-string flat-tops recorded.
 
 ## Emphasis
 
