@@ -80,3 +80,51 @@ fn a_note_is_moved_little_and_only_where_it_meets_another() {
         assert_eq!(moved(48, 62), 0, "{at}");
     }
 }
+
+/// The level in dB of the first 14 ms of the note `to`, after `from` let go as it
+/// starts, or alone; with `slurred`, `from` comes by a pull-off.
+fn onset(from: Option<u8>, to: u8, length: i64, slurred: bool) -> f64 {
+    let note = |key, at, length| TrackNote::new(Pitch::Key(key), Micros(at), Micros(length));
+    let at = 200_000 + length;
+    let mut events = vec![Event::Note(note(to, at, 400_000))];
+    if let Some(from) = from {
+        if slurred {
+            let last = note(from, at - 160_000, 160_000).join(Join::Slur);
+            events.push(Event::Note(note(from + 1, 200_000, length - 160_000)));
+            events.push(Event::Note(last.gain_db(7.0)));
+        } else {
+            events.push(Event::Note(note(from, 200_000, length)));
+        }
+    }
+    let guitar = Guitar::default().kind(GuitarKind::Classical);
+    let track = Track::new(Instrument::Guitar(guitar), Style::Melody, events).gain_db(-9.0);
+    let mut timeline = Timeline::new(48_000).unwrap();
+    let part = Part::track(&session(), &track).unwrap();
+    timeline.add(part).unwrap();
+    while timeline.render_next(0).unwrap() {}
+    let mut sound = vec![0.0; timeline.samples() as usize];
+    timeline.mixer().fill(&mut sound);
+    let start = timeline.lead_in() as usize + (at as usize + 3_000) * 48 / 1000;
+    let part = &sound[start..start + 14 * 48];
+    let power: f64 = part.iter().map(|&x| f64::from(x).powi(2)).sum();
+    10.0 * (power / part.len() as f64).log10()
+}
+
+/// A note a step from the one before lost up to 6 dB of its first ms to that string
+/// as it was let go, and was heard late.
+#[test]
+fn a_string_let_go_leaves_no_gap_before_the_next_note() {
+    for (from, to) in [(63, 64), (66, 67), (71, 69), (60, 59)] {
+        for step in 0..6 {
+            let length = 300_000 + 700 * step;
+            for slurred in [false, true] {
+                let lost =
+                    onset(None, to, length, slurred) - onset(Some(from), to, length, slurred);
+                assert!(
+                    lost < 2.0,
+                    "{from} to {to}, {length} µs, {slurred}: {lost:.1}"
+                );
+            }
+        }
+    }
+}

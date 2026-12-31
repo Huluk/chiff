@@ -12,7 +12,7 @@ use super::body::Body;
 use super::key_on;
 use super::kinds::{Kind, kind};
 use super::palm::PalmMute;
-use super::strings::{Finger, Held, Played, Plucked, Slur, Stroke};
+use super::strings::{Finger, Held, Played, Plucked, Slur, Stroke, Swinging};
 use super::strum::{drawn, strings_of};
 
 /// A finger hammered onto the string: from steel-string guitars
@@ -167,66 +167,24 @@ fn played(
     sample_rate: u32,
 ) -> Vec<f64> {
     let kind = kind(guitar.kind);
-    let attack = guitar.attack.unwrap_or(GuitarAttack::Finger);
     let rate = render_rate(sample_rate);
     let body = Body::new(kind.modes, rate);
     let total = samples_for(lasting(notes, steps, release), sample_rate) as usize;
     let count = total.div_ceil((sample_rate / rate) as usize);
     let mut force = vec![0.0; count];
+    let sample = |at: Micros| samples_for(at, rate) as usize;
     let mut index = 0;
     for phrase in notes.chunk_by(|_, next| next.slurred) {
-        let string = string_of(guitar, kind, phrase);
-        let seeds = |i: usize| match seed {
+        let seed = match seed {
             0 => 0,
-            _ => seed.wrapping_add((index + i) as u64),
+            _ => seed.wrapping_add(index as u64),
         };
-        let first = index;
-        let stroke = |i: usize, gain: f64| Stroke {
-            string,
-            hz: phrase[i].hz,
-            key: key_on(guitar, phrase[i].hz),
-            start: Micros(0),
-            attack,
-            strummed: false,
-            palm,
-            emphasis: emphases.map_or(0.0, |emphases| emphases[first + i]),
-            gain,
-            place: drawn(string, seeds(0)).place,
-        };
-        let pluck = |stroke: Stroke| Plucked::new(kind, &body, &stroke, seeds(0), rate);
-        // A muted string is plucked as strongly as an open one.
-        let open = |i| Stroke {
-            palm: PalmMute::OFF,
-            ..stroke(i, 1.0)
-        };
-        let mut gains: Vec<f64> = (0..phrase.len())
-            .map(|i| 1.0 / loudness(pluck(open(i)).held(), &body, rate))
-            .collect();
-        if emphases.is_some() {
-            let first = gains[0];
-            gains.iter_mut().for_each(|gain| *gain /= first);
-        }
-        let mut sounding = pluck(stroke(0, gains[0]));
-        // The notes slurred to follow the pluck as late as it slips off.
-        let late = sounding.starts();
-        let sample = |at: Micros| samples_for(at, rate) as usize;
-        let mut from = sample(phrase[0].start);
-        for (i, next) in phrase.iter().enumerate().skip(1) {
-            let at = sample(next.start) + late;
-            let bridge = &mut force[from.min(count)..];
-            sounding.pull_until(bridge, at - from, rate);
-            let rung = at - from - sounding.starts();
-            let semitones = note_of(next.hz) - note_of(phrase[i - 1].hz);
-            let slur = Slur {
-                finger: if semitones > 0.0 { &HAMMER } else { &PULL },
-                held: sounding.held(),
-                after: rung as f64 / f64::from(rate),
-                semitones: semitones.abs(),
-                gain: gains[i] / gains[i - 1],
-            };
-            sounding = Plucked::slurred(kind, &body, &stroke(i, gains[i]), &slur, seeds(i), rate);
-            from = at;
-        }
+        let emphases = emphases.map(|emphases| &emphases[index..]);
+        let (from, sounding) = on_a_string(guitar, phrase, emphases, palm, seed, &body, rate, {
+            |sounding, from, until| {
+                sounding.pull_until(&mut force[from.min(count)..], until - from, rate);
+            }
+        });
         let damped = sample(phrase[phrase.len() - 1].end).max(from);
         // Let go before it slips off finger or pick, it is not plucked.
         if damped - from >= sounding.starts() {
@@ -241,6 +199,100 @@ fn played(
     }
     sound.truncate(total);
     sound
+}
+
+/// Plays `phrase`, notes slurred together, on their string under `palm`, with their
+/// `emphases` as [`played`]: hands each note but the last to `passes`, with the
+/// samples it is on from and until, and returns the last with the one it is on from.
+#[allow(clippy::too_many_arguments)]
+fn on_a_string(
+    guitar: &Guitar,
+    phrase: &[Note],
+    emphases: Option<&[f64]>,
+    palm: PalmMute,
+    seed: u64,
+    body: &Body,
+    rate: u32,
+    mut passes: impl FnMut(&Plucked, usize, usize),
+) -> (usize, Plucked) {
+    let kind = kind(guitar.kind);
+    let string = string_of(guitar, kind, phrase);
+    let seeds = |i: usize| match seed {
+        0 => 0,
+        _ => seed.wrapping_add(i as u64),
+    };
+    let stroke = |i: usize, gain: f64| Stroke {
+        string,
+        hz: phrase[i].hz,
+        key: key_on(guitar, phrase[i].hz),
+        start: Micros(0),
+        attack: guitar.attack.unwrap_or(GuitarAttack::Finger),
+        strummed: false,
+        palm,
+        emphasis: emphases.map_or(0.0, |emphases| emphases[i]),
+        gain,
+        place: drawn(string, seeds(0)).place,
+    };
+    let pluck = |stroke: Stroke| Plucked::new(kind, body, &stroke, seeds(0), rate);
+    // A muted string is plucked as strongly as an open one.
+    let open = |i| Stroke {
+        palm: PalmMute::OFF,
+        ..stroke(i, 1.0)
+    };
+    let mut gains: Vec<f64> = (0..phrase.len())
+        .map(|i| 1.0 / loudness(pluck(open(i)).held(), body, rate))
+        .collect();
+    if emphases.is_some() {
+        let first = gains[0];
+        gains.iter_mut().for_each(|gain| *gain /= first);
+    }
+    let mut sounding = pluck(stroke(0, gains[0]));
+    // The notes slurred to follow the pluck as late as it slips off.
+    let late = sounding.starts();
+    let sample = |at: Micros| samples_for(at, rate) as usize;
+    let mut from = sample(phrase[0].start);
+    for (i, next) in phrase.iter().enumerate().skip(1) {
+        let at = sample(next.start) + late;
+        passes(&sounding, from, at);
+        let rung = at - from - sounding.starts();
+        let semitones = note_of(next.hz) - note_of(phrase[i - 1].hz);
+        let slur = Slur {
+            finger: if semitones > 0.0 { &HAMMER } else { &PULL },
+            held: sounding.held(),
+            after: rung as f64 / f64::from(rate),
+            semitones: semitones.abs(),
+            gain: gains[i] / gains[i - 1],
+        };
+        sounding = Plucked::slurred(kind, body, &stroke(i, gains[i]), &slur, seeds(i), rate);
+        from = at;
+    }
+    (from, sounding)
+}
+
+/// How the string of [`slurred`] swings at its last note, and from how many s on.
+pub(super) fn last_swinging(
+    guitar: &Guitar,
+    steps: &[Step],
+    emphases: &[f64],
+    palm: PalmMute,
+    seed: u64,
+    first: Swinging,
+    sample_rate: u32,
+) -> (f64, Swinging) {
+    let (notes, _) = notes_of(steps);
+    let rate = render_rate(sample_rate);
+    let body = Body::new(kind(guitar.kind).modes, rate);
+    let (from, last) = on_a_string(
+        guitar,
+        &notes,
+        Some(emphases),
+        palm,
+        seed,
+        &body,
+        rate,
+        |_, _, _| {},
+    );
+    (from as f64 / f64::from(rate), first.gone_over(last))
 }
 
 /// The string of `phrase`, notes slurred together: where the lowest of

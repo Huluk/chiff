@@ -141,8 +141,8 @@ its stroke ends ([strums in a track](../tracks.md#single-and-strums)).
 ## Notes over a ringing string
 
 In a melody or a harmony a note may be plucked up to 2 ms sooner or later than written, so
-that a string still ringing does not cancel it: C4 over a low C, for example. That is too
-little to be heard as timing.
+that a string still ringing, or just let go, does not cancel it: C4 over a low C, for
+example, or E4 right after D♯4. That is too little to be heard as timing.
 
 ## Seed
 

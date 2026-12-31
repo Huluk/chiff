@@ -4,11 +4,13 @@
 //! So a note whose pitch is a partial of a string that rings on, as C4 over C3,
 //! met it anywhere between in step and against it, by the ms at which it was
 //! plucked, and stayed so: a note of a tune could lose most of its fundamental.
+//! A string that is just let go meets the next note likewise, for some ms: a note a
+//! semitone or two from the one before could start with a gap, heard as late.
 
 use core::f64::consts::PI;
 
 use crate::instrument::Guitar;
-use crate::instrument::guitar::{Alone, MEET, Swinging};
+use crate::instrument::guitar::{Alone, MEET, Swinging, attack_point, last_swinging};
 use crate::plan::melody::Placed;
 use crate::plan::slurred;
 use crate::sound::Sound;
@@ -33,6 +35,18 @@ const HEARD: f64 = 0.01;
 /// later to be little.
 const ENOUGH: f64 = 0.95;
 
+/// How long after a note is heard to start it is compared with the pitch of a string
+/// let go for it, in s: as the one falls and the other has risen.
+const OVER: f64 = 0.004;
+
+/// How fast a string that is let go falls to 1/e, in s, and how long it counts.
+const FALLS: f64 = 0.02;
+const GONE: f64 = 0.03;
+
+/// How far in Hz the pitch of a string let go lies from a note at most: further off,
+/// they beat too fast to leave a gap.
+const BEATS: f64 = 50.0;
+
 /// Two partials that meet: the product of their sizes, by which angle the later
 /// is ahead of the earlier, and their Hz.
 struct Meeting {
@@ -49,6 +63,29 @@ struct Ringing {
     gain: f64,
     at: u64,
     stops: u64,
+    /// The sample it is let go at; where notes are slurred on it, after the last.
+    let_go: u64,
+    last: Option<Last>,
+}
+
+/// The last of notes slurred on a string: how many s after the pluck it starts, and
+/// its gain.
+struct Last {
+    string: Swinging,
+    from: f64,
+    gain: f64,
+}
+
+impl Ringing {
+    /// Its pitch as it is let go, `since` s after its pluck: its Hz, size and angle.
+    fn ends(&self, since: f64) -> Option<(f64, f64, f64)> {
+        let (string, from, gain) = match &self.last {
+            Some(last) => (&last.string, last.from, last.gain),
+            None => (&self.string, 0.0, self.gain),
+        };
+        let (hz, size, angle) = string.pitch_at(since - from)?;
+        Some((hz, size * gain, angle))
+    }
 }
 
 /// Moves each of `placed`, notes of `guitar` in order of their start, by up to
@@ -73,22 +110,29 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
         let held = slurred.map_or(let_go.held, |first| {
             let_go.held.min(sample_at(first.length, rate) as usize)
         });
-        let own = Alone {
+        let alone = Alone {
             guitar,
             hz,
             emphasis,
             palm: note.clip.sound().palm_mute(),
             seed,
         };
-        let Some(own) = own.swinging(rate) else {
+        let Some(own) = alone.swinging(rate) else {
             continue;
         };
         let p = &mut note.placement;
         let compared = p.at + sounds;
-        ringing.retain(|other| other.stops > compared);
+        let starts = attack_point(guitar, false, emphasis).0 as f64 / 1e6 + OVER;
+        let heard = p.at + (starts * f64::from(rate)) as u64;
+        let gone = (GONE * f64::from(rate)) as u64;
+        ringing.retain(|other| other.stops > compared || other.let_go + gone > heard);
         let mut meetings = Vec::new();
         // The same key is plucked on the same string, which stops for it.
         for other in ringing.iter().filter(|other| other.key != let_go.key) {
+            if other.stops <= compared {
+                meetings.extend(ending(&own, starts, other, heard, p.gain, rate));
+                continue;
+            }
             for hz in meets(&own, &other.string) {
                 let since = seconds(compared - other.at);
                 let (a, b) = (own.at(hz, SOUNDS), other.string.at(hz, since));
@@ -106,14 +150,47 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
                 p.at = at;
             }
         }
+        let slurred = slurred::string_of(&note.clip).zip(alone.swinging(rate));
+        let last = slurred.map(|(run, first)| {
+            let (from, string) = last_swinging(guitar, run, first, rate);
+            let level = p.glides.last().map_or(p.level, |glide| glide.to);
+            Last {
+                string,
+                from,
+                gain: p.gain * level / p.level,
+            }
+        });
         ringing.push(Ringing {
             string: own,
+            let_go: p.at + let_go.held as u64,
+            last,
             key: let_go.key,
             gain: p.gain,
             at: p.at,
             stops: p.at + held as u64,
         });
     }
+}
+
+/// How `own`, plucked at a gain of `gain` and heard `starts` s later, at sample
+/// `heard`, meets `other`, let go about then.
+fn ending(
+    own: &Swinging,
+    starts: f64,
+    other: &Ringing,
+    heard: u64,
+    gain: f64,
+    rate: u32,
+) -> Option<Meeting> {
+    let seconds = |samples: u64| samples as f64 / f64::from(rate);
+    let (hz, size, angle) = own.pitch_at(starts)?;
+    let (its, others, at) = other.ends(seconds(heard.checked_sub(other.at)?))?;
+    let falls = (-seconds(heard.saturating_sub(other.let_go)) / FALLS).exp();
+    ((its - hz).abs() <= BEATS).then(|| Meeting {
+        size: size * others * falls / gain,
+        ahead: angle - at,
+        hz,
+    })
 }
 
 /// The Hz at which the pitch of one of two strings meets a partial of the other.

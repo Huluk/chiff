@@ -176,6 +176,24 @@ impl Swinging {
         let heard = self.evens * self.body.gains_at(hz).0;
         (heard * (re * re + im * im).sqrt(), im.atan2(re))
     }
+
+    /// Its lowest partial `after` s from the start of the note on, as the body
+    /// radiates it: its Hz, its size and its angle.
+    pub(crate) fn pitch_at(&self, after: f64) -> Option<(f64, f64, f64)> {
+        let &hz = self.partials.first()?;
+        let (size, angle) = self.at(hz, after);
+        Some((hz, size, angle + self.body.turns(hz)))
+    }
+
+    /// The same string once `slurred`, as loud against others as it was.
+    pub(super) fn gone_over(self, slurred: Plucked) -> Swinging {
+        Swinging {
+            start: slurred.start,
+            partials: slurred.held.iter().map(|held| held.hz).collect(),
+            swings: slurred.swings,
+            ..self
+        }
+    }
 }
 
 /// A string from the sample on at which it slips off the finger or the
