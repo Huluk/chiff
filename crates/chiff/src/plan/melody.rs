@@ -84,6 +84,37 @@ pub(crate) fn in_order(mut notes: Vec<MelodyEvent>) -> Result<Vec<MelodyEvent>, 
     Ok(notes)
 }
 
+/// Starts anew the slurred notes among `notes`, in order, that repeat the pitch
+/// before only for an ornament on either: they were written as another.
+pub(crate) fn part_ornaments(notes: &mut [MelodyEvent]) {
+    for k in 1..notes.len() {
+        let (before, note) = (&notes[k - 1], &notes[k]);
+        if note.join == Join::Slur && before.hz == note.hz && before.written != note.written {
+            notes[k].join = Join::Auto;
+        }
+    }
+}
+
+/// Holds each of `notes`, in order, that the next is slurred to by its join up to
+/// the start of that one. Whether all so slurred have a note of another pitch that
+/// ends where they start, within [`slurred::TOUCHING`].
+pub(crate) fn reach_slurs(notes: &mut [MelodyEvent]) -> bool {
+    for k in 0..notes.len() {
+        if notes[k].join != Join::Slur {
+            continue;
+        }
+        let (hz, start) = (notes[k].hz, notes[k].start);
+        let Some(before) = k.checked_sub(1).map(|k| &mut notes[k]) else {
+            return false;
+        };
+        if before.hz == hz || start.0 - before.end().0 > slurred::TOUCHING.0 {
+            return false;
+        }
+        before.length = Micros(start.0 - before.start.0);
+    }
+    true
+}
+
 /// The clips and placements of `notes`, in order, on `instrument` at
 /// `rate`, each sounding on for `closing`, its release, after its end where
 /// no other follows on it, or by a release of its own where it `lets_go`, the organ's unit of value counted anew at each of `sections`,

@@ -403,6 +403,19 @@ the planner does not guess it from the pitches.
 Cutting by the pitch alone was not enough: another chord on the same string would have sounded
 together with the one before. The harp's strokes are whole, and add where they overlap.
 
+## Slurs asked for in a melody
+
+A melody of the flute, the clarinet, the cello or the voice takes `Join::Slur` as a run
+does, bit for bit (`melody::reach_slurs`). It was `Unsupported` before; the owner chose to
+allow it as tracks take the place of public runs.
+
+- The note before ends at most 15 ms sooner (`TOUCHING`, as on the guitar) and is held up to
+  the slur. An overlap is an `InvalidEvent`, as anywhere in a melody.
+- On the cello it stays on the bow, however long that gets. Where the bow is to turn after
+  2 s, it turns on a note slurred only for being short, never on this one.
+- An ornament may bring the pitch before right before the slurred note, as one that leans on
+  it from below does. That note then starts anew (`melody::part_ornaments`), on the guitar too.
+
 ## Slurs on the guitar
 
 `plan/slurred.rs`. A note with `Join::Slur` is slurred to one of another pitch and the same
@@ -593,8 +606,6 @@ from where a passage takes the string over.
 
 Known limits of this version:
 
-- `Join::Slur` stays `Unsupported` in a melody (the owner's decision), but on the
-  guitar ([slurs](#slurs-on-the-guitar)); a melody slurs where `Join::Auto` chooses to.
 - Notes of a melody that overlap or start together are an
   `InvalidEvent`: chords and voices are `Style::Harmony`'s.
 - In a harmony, `Join::Slur` is `Unsupported` but on the guitar; `Join::Onset` on the

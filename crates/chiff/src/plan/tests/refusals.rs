@@ -143,7 +143,7 @@ fn refuses_parts_in_order() {
                 Style::Melody,
                 vec![
                     note(72, 0, 100),
-                    Event::Note(TrackNote::new(Pitch::Key(74), ms(100), ms(100)).join(Join::Slur)),
+                    Event::Note(TrackNote::new(Pitch::Key(74), ms(120), ms(100)).join(Join::Slur)),
                 ],
             ),
             unsupported(InstrumentKind::Flute, Capability::Slur),
@@ -373,7 +373,7 @@ fn refuses_what_a_voice_cannot_sing() {
         (
             voice.clone(),
             melody.clone(),
-            then(sung(62, 100, 100).join(Join::Slur)),
+            then(sung(60, 100, 100).join(Join::Slur)),
             unsupported(Capability::Slur),
         ),
         (

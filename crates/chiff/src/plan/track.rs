@@ -267,10 +267,11 @@ pub struct TrackNote {
     pub weight: Option<f64>,
     /// How it starts: [`Join::Auto`], or on the flute, the clarinet and the
     /// cello an onset of its own ([`Join::Onset`]), on the voice
-    /// [`crate::Onset::Natural`], a new line. On the guitar, in a melody or a
-    /// harmony, also [`Join::Slur`]: hammered on or pulled off from the note of
-    /// another pitch and the same hand that ends where it starts, within 15 ms;
-    /// with none there [`crate::Error::Unsupported`].
+    /// [`crate::Onset::Natural`], a new line. In a melody on these and the guitar
+    /// also [`Join::Slur`], from the note of another pitch that ends where it
+    /// starts, within 15 ms; with none there [`crate::Error::Unsupported`]. The
+    /// guitar hammers it on or pulls it off, also in a harmony, there from a note
+    /// of the same hand.
     pub join: Join,
     /// What a voice sings on it; `None`: the voice's own phone. On any
     /// other instrument, and in a melody a hum by a voice that sings a vowel
@@ -329,8 +330,9 @@ impl TrackNote {
     }
 
     /// On the flute, the clarinet and the cello, [`Join::Onset`] starts the note
-    /// with that onset; [`Join::Slur`], and anything but [`Join::Auto`]
-    /// elsewhere, is [`crate::Error::Unsupported`] in this version.
+    /// with that onset; [`Join::Slur`] slurs it to the one before, in a melody on
+    /// these, the voice and the guitar. Which joins each instrument takes: see
+    /// [`TrackNote::join`](field@TrackNote::join).
     pub fn join(self, join: Join) -> TrackNote {
         TrackNote { join, ..self }
     }

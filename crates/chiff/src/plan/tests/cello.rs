@@ -220,7 +220,7 @@ fn refuses_what_a_cello_cannot_play() {
     };
     let vibrato = Error::InvalidVibrato { vibrato: 2.0 };
     assert_eq!(track(2.0, vec![]).unwrap_err(), vibrato);
-    let slurred = Event::Note(sung(52, 500, 500).join(Join::Slur));
+    let slurred = Event::Note(sung(50, 500, 500).join(Join::Slur));
     let slur = Error::Unsupported {
         instrument: InstrumentKind::Cello,
         what: Capability::Slur,

@@ -1,4 +1,5 @@
-//! Hammer-ons and pull-offs in the guitar's tracks.
+//! Slurs asked for in tracks: the guitar's hammer-ons and pull-offs, and those of
+//! the winds, the cello and the voice.
 
 use super::*;
 use crate::{Ornament, Part, Timeline, play_ornaments};
@@ -236,6 +237,76 @@ fn the_note_an_ornament_ends_on_is_about_as_loud_as_plucked() {
         ] {
             let lost = held(key, ornament, true) - held(key, ornament, false);
             assert!((-5.5..4.0).contains(&lost), "{ornament:?} on {key}: {lost}");
+        }
+    }
+}
+
+/// The instruments that slur by themselves too, and a voice.
+fn sustained() -> [Instrument; 4] {
+    [
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+        Instrument::Cello(crate::Cello::default()),
+        Instrument::Voice(Voice::new(Singer::female())),
+    ]
+}
+
+/// Long notes slurred where asked, as the run of the same notes slurs them, also
+/// where they do not quite meet.
+#[test]
+fn slurs_long_notes_as_a_run_does() {
+    for instrument in sustained() {
+        let track = |events| Track::new(instrument.clone(), Style::Melody, events);
+        let first = [note(60, 0, 500), note(60, 0, 485)];
+        let [slur, parted] = first.map(|first| {
+            let events = vec![first, slurred(62, 500, 500), slurred(64, 1000, 500)];
+            mixed(&track(events)).1
+        });
+        let steps = vec![
+            Step::note(hz(60), ms(500)),
+            Step::joined(hz(62), ms(500), Join::Slur),
+            Step::joined(hz(64), ms(500), Join::Slur),
+        ];
+        let run = Sound::Run(Run::new(instrument.clone(), steps));
+        let run = session().renderer().render(&run).unwrap().samples;
+        assert!(slur == run, "{instrument:?}");
+        assert!(parted == run, "{instrument:?}");
+        let by_rule = vec![note(60, 0, 500), note(62, 500, 500), note(64, 1000, 500)];
+        // A voice glides to every new pitch.
+        let glides = instrument.kind() == InstrumentKind::Voice;
+        assert_eq!(mixed(&track(by_rule)).1 == run, glides, "{instrument:?}");
+    }
+}
+
+#[test]
+fn refuses_a_slur_onto_no_other_pitch() {
+    for instrument in sustained() {
+        let refused = |events| {
+            let track = Track::new(instrument.clone(), Style::Melody, events);
+            let slur = Error::Unsupported {
+                instrument: instrument.kind(),
+                what: Capability::Slur,
+            };
+            assert_eq!(session().plan(&track).unwrap_err(), slur);
+        };
+        refused(vec![slurred(60, 0, 300)]);
+        refused(vec![note(60, 0, 300), slurred(60, 300, 300)]);
+        refused(vec![note(60, 0, 300), slurred(62, 316, 300)]);
+    }
+}
+
+/// An ornament that starts on the pitch before starts anew, and does not refuse
+/// the track.
+#[test]
+fn an_ornament_on_a_slurred_note_is_played() {
+    for instrument in sustained().into_iter().chain([guitar()]) {
+        let events = vec![note(60, 0, 600), slurred(62, 600, 600)];
+        let track = Track::new(instrument.clone(), Style::Melody, events);
+        for ornament in [Ornament::LeanBelow, Ornament::Mordent, Ornament::Trill] {
+            let track = play_ornaments(track.clone(), &[(1, ornament)], None);
+            assert!(track.events.len() > 2, "{ornament:?}");
+            let plan = session().plan(&track);
+            assert!(plan.is_ok(), "{instrument:?} {ornament:?}: {plan:?}");
         }
     }
 }
