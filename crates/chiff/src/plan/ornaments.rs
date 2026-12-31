@@ -280,7 +280,7 @@ pub fn play_ornaments(
         } else {
             Vec::new()
         };
-        let mut plucked_db = 0.0;
+        let (mut slurs_since, mut slurred_db) = (0, 0.0);
         for (i, part) in parts.iter().enumerate() {
             let mut next = TrackNote {
                 pitch: match part.step {
@@ -294,18 +294,19 @@ pub fn play_ornaments(
                 ..note.clone()
             };
             let slurs = slurred.get(i) == Some(&true);
-            // Slurred on a guitar's string, each is softer than its pluck by itself.
             if !slurs {
-                plucked_db = if strikes_for(&parts, &slurred, i) {
-                    GRACE_DB
-                } else {
-                    part.db
-                };
+                (slurs_since, slurred_db) = (0, 0.0);
+            } else {
+                slurs_since += 1;
+                if slurs_since <= MOST_SLURS {
+                    let up = part.step as u8 > parts[i - 1].step as u8;
+                    slurred_db += if up { HAMMERED_DB } else { PULLED_DB };
+                }
             }
             // Neither an organ's keys nor a harpsichord's can play softer.
             if !by_time {
                 let room = (MAX_BOOST_DB - next.gain_db).max(0.0);
-                next.gain_db += plucked_db.min(room);
+                next.gain_db += (part.db + slurred_db).min(room);
             }
             next.goes_on = i + 1 < parts.len();
             next.ornaments = Some(note.pitch);
@@ -988,25 +989,18 @@ fn heard(track: &Track) -> [f64; 12] {
 }
 
 /// How long after its pluck a guitar's string still sounds enough for another slur.
-/// By judgement, as [`GRACE_DB`].
+/// By judgement, as [`PULLED_DB`].
 const SOUNDS_ON: i64 = 300_000;
 
 /// The most slurs after which a note that is held is not plucked anew: after more the
 /// tune would lose it.
 const MOST_SLURS: usize = 2;
 
-/// How much louder than the note a guitarist plucks a short one before it, shorter than
-/// [`SHORT`], whose string is to sound on as the note.
-const GRACE_DB: f64 = 3.0;
-const SHORT: i64 = 150_000;
-
-/// Whether the one of `parts` at `i`, plucked, is short and `slurred` on into one that is
-/// held.
-fn strikes_for(parts: &[Part], slurred: &[bool], i: usize) -> bool {
-    let after = slurred.iter().skip(i + 1).take_while(|&&slurred| slurred);
-    let last = i + after.count();
-    last > i && parts[i].length.0 < SHORT && parts[last].length.0 >= SHORT
-}
+/// How much a note of an ornament is raised for each slur since its string was plucked, for
+/// the first [`MOST_SLURS`], by whether a finger hammers it on or pulls it off: about what
+/// the slur takes from it. Unraised, the tune drops out where an ornament ends.
+const HAMMERED_DB: f64 = 4.0;
+const PULLED_DB: f64 = 7.0;
 
 /// Which of the `parts` of `ornament` a guitarist slurs to the one before, on its string.
 fn slurred(parts: &[Part], ornament: Ornament) -> Vec<bool> {

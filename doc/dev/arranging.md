@@ -587,9 +587,17 @@ On the guitar `slurred` (`plan/ornaments.rs`) marks the notes hammered on or pul
 with `Join::Slur`; all by judgement. Slurred from end to end, the note held after a trill
 came 9 to 14 dB below a pluck. So it is plucked anew after more than two slurs, and a
 trill on an upper note once the string has sounded for 300 ms; a note leaned on for as long
-is left by a pluck. A note shorter than 150 ms that is slurred on into the note held is plucked
-3 dB stronger. Slurred notes take the gain of their pluck, as they are softer by
-themselves.
+is left by a pluck.
+
+Each slurred note of an ornament is raised for the slurs since its pluck, the first two at
+most: by 4 dB where hammered on, by 7 dB where pulled off (`HAMMERED_DB`, `PULLED_DB`).
+That is about what a slur takes from it. Without that the end of a short trill, two slurs
+from its pluck, came about 11 dB below the plucked one in Greensleeves (nylon, B4), and the
+whole mix dropped by 5 to 8 dB there, which was heard as notes cancelling. They did not: no
+note of the tune lost more than 2.5 dB of its first two partials to the other strings. The first note plucked 3 dB
+stronger did not mend it, as the drop after it grew. Now the note an ornament ends on is at
+most 4.5 dB softer and 5 dB louder than plucked, from A2 to E5. Slurs written by hand are
+not raised.
 
 A wind under `Join::Auto` slurs a note under 120 ms, so the first note of an ornament
 would take the tongue off a note that has one. Where the note as written is tongued

@@ -206,3 +206,36 @@ fn ornaments_are_slurred_but_the_tune_is_not_lost() {
         assert!(lost < 6.0, "{ornament:?}: {lost}");
     }
 }
+
+/// The tune once dropped out by 10 dB where a short trill ended on a pull-off.
+#[test]
+fn the_note_an_ornament_ends_on_is_about_as_loud_as_plucked() {
+    let held = |key: u8, ornament, plucked: bool| {
+        let track = melody(vec![note(key, 0, 300), note(key + 5, 300, 300)]);
+        let mut track = play_ornaments(track, &[(0, ornament)], None);
+        let mut starts = 0;
+        for event in &mut track.events {
+            let Event::Note(note) = event else { continue };
+            if note.pitch == Pitch::Key(key) {
+                starts = starts.max(note.start.0 / 1000);
+            }
+            if plucked && note.join == Join::Slur {
+                // As the ornament was before it was slurred.
+                note.join = Join::Auto;
+                note.gain_db = 0.0;
+            }
+        }
+        level(&sound(&track), starts as usize + 20, 290)
+    };
+    for key in [57, 64, 71] {
+        for ornament in [
+            Ornament::Cut,
+            Ornament::Strike,
+            Ornament::Mordent,
+            Ornament::ShortShake,
+        ] {
+            let lost = held(key, ornament, true) - held(key, ornament, false);
+            assert!((-5.5..4.0).contains(&lost), "{ornament:?} on {key}: {lost}");
+        }
+    }
+}
