@@ -6,13 +6,13 @@ final class Rendered {
   final Float32List samples;
 
   /// The sample where the sound is let go, its length; its release
-  /// follows. In a run, where the last note ends. A release alone has 0, a
-  /// hit all its samples.
+  /// follows. In a run or a track, where the last note ends. A release alone
+  /// has 0, a hit all its samples.
   final int held;
 
-  /// The sample where the time of a run starts: put this one, not the first,
-  /// at the time the run is to start at, and its notes are heard on time. 0
-  /// for any other sound.
+  /// The sample where the time of a run or a track (`ChiffSession.render`)
+  /// starts: put this one, not the first, at the time it is to start at, and
+  /// its notes are heard on time. 0 for any other sound.
   final int leadIn;
 
   const Rendered(this.samples, this.held, [this.leadIn = 0]);

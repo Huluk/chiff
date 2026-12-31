@@ -9,7 +9,7 @@ use chiff_json::Place;
 
 use crate::{
     CHIFF_ERROR_INVALID_DATA, CHIFF_ERROR_INVALID_UTF8, CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK,
-    ChiffData, Failure, data_of, fail, guarded,
+    ChiffData, ChiffSamples, Failure, data_of, fail, give, guarded,
 };
 
 /// What tracks are planned under: `chiff::Session`.
@@ -127,6 +127,42 @@ pub unsafe extern "C" fn chiff_session_free(session: *mut ChiffSession) {
     }
 }
 
+/// Renders the track `json` describes alone, under `session`, into `out`.
+///
+/// # Safety
+///
+/// - `session` is null or live.
+/// - `json` is null or points to a NUL-terminated string that stays
+///   unchanged during the call.
+/// - `out` is null or points to a `ChiffSamples` writable during the call.
+///   What it held before is overwritten, not freed.
+/// - `place` is null or points to a writable `ChiffErrorPlace`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_render_track(
+    session: *const ChiffSession,
+    json: *const c_char,
+    out: *mut ChiffSamples,
+    place: *mut ChiffErrorPlace,
+) -> c_int {
+    let mut wrong = UNKNOWN;
+    let rendered = || {
+        // SAFETY: null or live, by the contract.
+        let session = unsafe { session.as_ref() }
+            .ok_or_else(|| Failure::new(CHIFF_ERROR_NULL_ARGUMENT, "session is NULL"))?;
+        // SAFETY: by the contract.
+        let track = chiff_json::track(unsafe { text(json, "json") }?)?;
+        let rendered = session.0.render(&track);
+        rendered.map_err(|e| Failure::planning(&e))
+    };
+    // SAFETY: by the contract.
+    let code = unsafe { give(out, || guarded_at(&mut wrong, rendered)) };
+    if !place.is_null() {
+        // SAFETY: not null and writable, by the contract.
+        unsafe { place.write(wrong) };
+    }
+    code
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,6 +171,68 @@ mod tests {
         CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_SAMPLE_RATE, CHIFF_ERROR_INVALID_TUNING,
     };
     use std::ffi::CString;
+
+    #[test]
+    fn renders_a_track() {
+        let c = |json: &str| CString::new(json).unwrap();
+        let track_at = |start: i64| {
+            let note = |start| {
+                format!(
+                    r#"{{"note": {{"pitch": {{"key": 72}}, "start": {start}, "length": 100000}}}}"#
+                )
+            };
+            c(&format!(
+                r#"{{"instrument": {{"clarinet": {{}}}}, "style": "melody",
+                    "events": [{}, {}]}}"#,
+                note(0),
+                note(start)
+            ))
+        };
+        let good = track_at(100_000);
+        let mut session = ptr::null_mut();
+        let mut place = UNKNOWN;
+        let mut out = ChiffSamples {
+            samples: ptr::dangling_mut(),
+            len: 7,
+            held: 7,
+            lead_in: 7,
+        };
+        let rate = c(r#"{"sample_rate": 24000}"#);
+        // SAFETY: null or C strings and locals, the session live until freed.
+        unsafe {
+            assert_eq!(
+                chiff_session_new(rate.as_ptr(), ptr::null(), &mut session),
+                CHIFF_OK
+            );
+            let code = chiff_render_track(session, good.as_ptr(), &mut out, &mut place);
+            assert_eq!((code, place), (CHIFF_OK, UNKNOWN));
+            assert_eq!(out.held, out.lead_in + 4800);
+            let track = chiff_json::track(good.to_str().unwrap()).unwrap();
+            let samples = std::slice::from_raw_parts(out.samples, out.len);
+            assert_eq!(samples, (*session).0.render(&track).unwrap().samples);
+            crate::chiff_free(&mut out);
+
+            let bad = track_at(-1);
+            let code = chiff_render_track(session, bad.as_ptr(), &mut out, &mut place);
+            assert_eq!(code, crate::CHIFF_ERROR_INVALID_START);
+            assert_eq!((place.track, place.event), (0, 1));
+            assert!(out.samples.is_null());
+            for (session, json) in [
+                (ptr::null(), good.as_ptr()),
+                (&raw const *session, ptr::null()),
+            ] {
+                assert_eq!(
+                    chiff_render_track(session, json, &mut out, ptr::null_mut()),
+                    CHIFF_ERROR_NULL_ARGUMENT
+                );
+            }
+            assert_eq!(
+                chiff_render_track(session, good.as_ptr(), ptr::null_mut(), ptr::null_mut()),
+                CHIFF_ERROR_NULL_ARGUMENT
+            );
+            chiff_session_free(session);
+        }
+    }
 
     #[test]
     fn refuses_what_makes_no_session() {

@@ -840,3 +840,42 @@ fn refuses_a_pan_or_a_stereo_out_of_range() {
     let widest = Stereo::default().level_db(48.0).delay(Micros(10_000));
     assert!(timeline.stereo(widest).is_ok());
 }
+
+/// A track rendered in one call is a timeline of it alone, its times those
+/// of the timeline; one refused is refused alike.
+#[test]
+fn a_session_renders_a_track_as_a_timeline_of_it() {
+    let session = Session::new(RATE).unwrap();
+    let ms = Micros::from_millis;
+    let track = |instrument, style, key| {
+        let notes = [(key, 0, 100), (key + 2, 100, 100), (key + 4, 300, 500)];
+        let event = |(key, start, length)| {
+            // Above the peak limit.
+            Event::Note(TrackNote::new(Pitch::Key(key), ms(start), ms(length)).gain_db(12.0))
+        };
+        Track::new(instrument, style, notes.map(event).into())
+    };
+    for (instrument, style) in [
+        (Instrument::Clarinet(Clarinet::default()), Style::Melody),
+        (Instrument::Harp(Harp::default()), Style::Strums),
+    ] {
+        let track = track(instrument, style, 60);
+        let mut timeline = Timeline::new(RATE).unwrap();
+        timeline
+            .add(Part::track(&session, &track).unwrap())
+            .unwrap();
+        while timeline.render_next(0).unwrap() {}
+        let sound = session.render(&track).unwrap();
+        assert_eq!(bits(&sound.samples), bits(&whole(&timeline)));
+        assert_eq!(sound.held as u64, timeline.held());
+        assert_eq!(sound.lead_in as u64, timeline.lead_in());
+        assert_eq!(sound.sample_rate, RATE);
+        assert!(sound.lead_in > 0 && peak(&sound.samples) > 0.5);
+    }
+    let piano = Instrument::Piano(Piano::default());
+    let refused = track(piano, Style::Strums, 60);
+    let error = Part::track(&session, &refused).unwrap_err();
+    assert_eq!(session.render(&refused).unwrap_err(), error);
+    let nothing = Track::new(refused.instrument, Style::Melody, vec![]);
+    assert!(session.render(&nothing).unwrap().samples.is_empty());
+}

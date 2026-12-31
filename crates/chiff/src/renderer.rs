@@ -46,11 +46,12 @@ pub struct Samples {
     pub sample_rate: u32,
     pub samples: Vec<f32>,
     /// The sample where the sound is let go, its length: its release
-    /// follows from there. In a run, where its last note is. 0 for a
+    /// follows from there. In a run and a track, where its last note is. 0 for a
     /// [`Sound::Release`], all the samples for a hit.
     pub held: usize,
-    /// The sample where the time of a run starts: put this one, not the first,
-    /// at the time the run is to start at. Its first notes begin sooner, so that each
+    /// The sample where the time of a run or a track
+    /// ([`crate::Session::render`]) starts: put this one, not the first,
+    /// at the time it is to start at. Its first notes begin sooner, so that each
     /// is heard on time. 0 for any other sound, which begins at once:
     /// [`Renderer::attack_point`] tells when it is heard.
     pub lead_in: usize,

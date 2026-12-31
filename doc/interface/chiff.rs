@@ -770,6 +770,7 @@ impl Session {
     pub fn sample_rate(&self) -> u32;
     pub fn a4_hz(&self) -> f64;
     pub fn renderer(&self) -> Renderer;
+    pub fn render(&self, track: &Track) -> Result<Samples, Error>;
 }
 
 // plan/track.rs

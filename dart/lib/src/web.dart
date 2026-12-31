@@ -8,7 +8,7 @@ import 'types.dart';
 // What the classes of this package do through crates/chiff-wasm; native.dart
 // has the same declarations for elsewhere.
 
-typedef SessionHandle = _Handle<_JsObject>;
+typedef SessionHandle = _Handle<_JsSession>;
 typedef RubatoHandle = _Handle<_JsRubato>;
 typedef AudioHandle = _Handle<_JsObject>;
 typedef TimelineHandle = _Handle<_JsTimeline>;
@@ -166,8 +166,11 @@ Rendered renderSound(String request, int sampleRate, {required bool organ}) {
   final sound = chiff.run(
     () => chiff.exports.render(request, sampleRate, organ),
   );
-  return Rendered(sound.samples.toDart, sound.held, sound.leadIn);
+  return _rendered(sound);
 }
+
+Rendered _rendered(_JsRendered sound) =>
+    Rendered(sound.samples.toDart, sound.held, sound.leadIn);
 
 SessionHandle newSession(String session, {required bool organ}) {
   final chiff = _chiff..checkOrgan(wanted: organ);
@@ -175,6 +178,9 @@ SessionHandle newSession(String session, {required bool organ}) {
 }
 
 void freeSession(SessionHandle session) => session.free();
+
+Rendered renderTrack(SessionHandle session, String track) =>
+    _rendered(session.call((session) => session.render(track)));
 
 RubatoHandle newRubato(String track, String style) =>
     _chiff.make('Rubato', track.toJS, style.toJS);
@@ -438,6 +444,10 @@ extension type _Exports._(JSObject _) implements JSObject {
 
 extension type _JsObject._(JSObject _) implements JSObject {
   external void free();
+}
+
+extension type _JsSession._(JSObject _) implements _JsObject {
+  external _JsRendered render(String track);
 }
 
 extension type _JsRubato._(JSObject _) implements _JsObject {

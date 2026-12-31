@@ -102,18 +102,18 @@ extern "C" {
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;
 
-/* Samples rendered by chiff_render, owned by chiff until passed to
- * chiff_free. Holds none when samples is NULL, whatever len holds;
+/* Samples rendered by chiff_render or chiff_render_track, owned by chiff
+ * until passed to chiff_free. Holds none when samples is NULL, whatever len holds;
  * chiff sets len to 0 wherever it sets samples to NULL.
  *
  * held is the sample where the sound is let go, its length; its release
- * follows, up to len (doc/concepts.md, "A note's length"). In a run it is
- * where the last note ends; a release alone has 0, a hit len. A caller
+ * follows, up to len (doc/concepts.md, "A note's length"). In a run and a
+ * track it is where the last note ends; a release alone has 0, a hit len. A caller
  * with room for the length alone cuts the sound there, faded out over the
  * last 20 ms or so.
  *
- * lead_in is the sample where the time of a run starts: put that one, not
- * the first, at the time the run is to start at, and its notes are heard on
+ * lead_in is the sample where the time of a run or a track starts: put that
+ * one, not the first, at the time it is to start at, and its notes are heard on
  * time (doc/concepts.md, "When a note is heard"). 0 for any other sound. */
 typedef struct ChiffSamples {
     float *samples;
@@ -164,8 +164,8 @@ size_t chiff_last_error(char *buf, size_t cap);
 const ChiffData *chiff_organ_data(void);
 
 /*
- * Frees the samples chiff_render put into samples and sets it to hold
- * none. Does nothing if samples is NULL or holds none; then only its
+ * Frees the samples chiff_render or chiff_render_track put into samples and
+ * sets it to hold none. Does nothing if samples is NULL or holds none; then only its
  * samples field is read, so len may be left uninitialised.
  */
 void chiff_free(ChiffSamples *samples);
@@ -196,6 +196,18 @@ int chiff_session_new(const char *json, const ChiffData *data,
 
 /* Frees a session; nothing for NULL. Tracks added under it stay. */
 void chiff_session_free(ChiffSession *session);
+
+/*
+ * Renders the track json describes (as chiff_timeline_add_track takes it)
+ * alone, all of it at once, into out: what a timeline with nothing but it
+ * gives, its peaks held to 0.89 too. The time 0 of the track is at lead_in of
+ * the samples. Pass them to chiff_free once done. For a phrase to keep; a
+ * piece of several tracks, or one that plays while it is rendered, needs a
+ * timeline. On failure out, where not NULL, holds no samples, and *place,
+ * where not NULL, tells where the error lies in the track, its track 0.
+ */
+int chiff_render_track(const ChiffSession *session, const char *json,
+                       ChiffSamples *out, ChiffErrorPlace *place);
 
 /*
  * The timeline (doc/c-interface.md, "The timeline"): tracks and finished

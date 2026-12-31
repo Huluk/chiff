@@ -40,18 +40,23 @@ Rendered renderSound(String request, int sampleRate, {required bool organ}) =>
       final data = organ ? chiff_organ_data() : nullptr;
       final code = chiff_render(json, sampleRate, data, out);
       _check(code);
-      final samples = out.ref;
-      if (samples.samples == nullptr) return Rendered(Float32List(0), 0);
-      try {
-        return Rendered(
-          Float32List.fromList(samples.samples.asTypedList(samples.len)),
-          samples.held,
-          samples.lead_in,
-        );
-      } finally {
-        chiff_free(out);
-      }
+      return _rendered(out);
     });
+
+/// What [out] holds, in a list of its own, and [out] freed.
+Rendered _rendered(Pointer<ChiffSamples> out) {
+  final samples = out.ref;
+  if (samples.samples == nullptr) return Rendered(Float32List(0), 0);
+  try {
+    return Rendered(
+      Float32List.fromList(samples.samples.asTypedList(samples.len)),
+      samples.held,
+      samples.lead_in,
+    );
+  } finally {
+    chiff_free(out);
+  }
+}
 
 SessionHandle newSession(String session, {required bool organ}) => using((
   arena,
@@ -63,6 +68,14 @@ SessionHandle newSession(String session, {required bool organ}) => using((
 });
 
 void freeSession(SessionHandle session) => chiff_session_free(session);
+
+Rendered renderTrack(SessionHandle session, String track) => using((arena) {
+  final out = arena<ChiffSamples>();
+  final place = arena<ChiffErrorPlace>();
+  final json = track.toNativeUtf8(allocator: arena);
+  _checkPlaced(chiff_render_track(session, json, out, place), place);
+  return _rendered(out);
+});
 
 RubatoHandle newRubato(String track, String style) => using((arena) {
   final out = arena<Pointer<NativeRubato>>();

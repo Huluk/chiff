@@ -84,6 +84,8 @@ the timeline and the session.
 
 - `chiff_session_new` reads the tuning's Scala text. The rest of the session is checked
   when you add a track.
+- For one track alone there is a shorter way: `chiff_render_track(session, json, &samples,
+  &place)` renders all of it into a `ChiffSamples`.
 - Calls with one session may run on any threads at once.
 - `ChiffErrorPlace` says where an error lies: `event` is the index in the track's `events`,
   `SIZE_MAX` where not known. You may pass `NULL` instead.
@@ -123,7 +125,8 @@ One audio may be added many times. The functions are named after those of Rust, 
 `chiff_timeline_ready` is [`Timeline::ready`](timeline.md#rendering-while-it-plays).
 
 - **Where 0:00 is**: `chiff_timeline_lead_in(timeline)` samples after the first
-  ([why](timeline.md#where-000-is)). In a run, `ChiffSamples.lead_in`.
+  ([why](timeline.md#where-000-is)). In a run or a track rendered alone,
+  `ChiffSamples.lead_in`.
 - **Stereo**: `chiff_timeline_stereo(timeline, 8.0, 400)` is chiff's
   [usual one](timeline.md#stereo). `chiff_mixer_fill` then gives a left and a right sample
   in turns, and counts both.

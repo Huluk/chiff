@@ -32,7 +32,7 @@ export interface ChiffError extends Error {
 
 /**
  * A sound: its samples, the one where it is let go, and the one where the time
- * of a run starts (0 for any other sound).
+ * of a run or a track starts (0 for any other sound).
  */
 export interface Rendered {
   samples: Float32Array;
@@ -160,12 +160,16 @@ pub fn render(
     let sound = chiff_json::sound(&text(request)?)
         .and_then(|request| request.render(sample_rate, data(organ)))
         .map_err(refused)?;
+    Ok(rendered(&sound))
+}
+
+fn rendered(sound: &chiff::Samples) -> Object {
     let rendered = Object::new();
     let samples = Float32Array::from(sound.samples.as_slice());
     set(&rendered, "samples", &samples);
     set(&rendered, "held", &(sound.held as f64).into());
     set(&rendered, "leadIn", &(sound.lead_in as f64).into());
-    Ok(rendered)
+    rendered
 }
 
 /// The notes of a left hand written under the melody of `track`, as events
@@ -289,6 +293,19 @@ impl Session {
     ) -> Result<Session, JsValue> {
         let session = chiff_json::session(&text(session)?, data(organ)).map_err(refused)?;
         Ok(Session(session))
+    }
+
+    /// Renders `track` alone, all of it at once: what a timeline with nothing
+    /// but it gives.
+    #[wasm_bindgen(unchecked_return_type = "Rendered")]
+    pub fn render(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "Json")] track: &JsValue,
+    ) -> Result<Object, JsValue> {
+        let track = chiff_json::track(&text(track)?).map_err(refused)?;
+        let sound = self.0.render(&track);
+        let sound = sound.map_err(|e| refused(Failure::planning(&e)))?;
+        Ok(rendered(&sound))
     }
 }
 
