@@ -388,7 +388,7 @@ fn strings_ring_until_struck_again() {
         let held = plan.placements().iter().filter(|p| !p.release);
         held.map(|p| {
             let clip = &plan.clips()[p.clip];
-            let Sound::Chord(chord) = clip.sound() else {
+            let Some(Sound::Chord(chord)) = clip.sound() else {
                 unreachable!()
             };
             let hz = clip.hz_of(chord);

@@ -1,6 +1,5 @@
 use crate::error::Error;
-use crate::instrument::cello::passage::Passage;
-use crate::instrument::{Capability, Instrument, PalmMute, Phone};
+use crate::instrument::{Capability, Instrument, PalmMute};
 use crate::renderer::check_emphases;
 use crate::time::Micros;
 
@@ -10,9 +9,6 @@ use crate::time::Micros;
 pub enum Sound {
     /// One note.
     Note(Note),
-    /// Notes one after another, joined or not (flute, clarinet, organ,
-    /// voice, cello, guitar).
-    Run(Run),
     /// Notes at once as one gesture (guitar strum, harp roll, keys struck
     /// together on the piano, the harpsichord and the organ).
     Chord(Chord),
@@ -33,7 +29,6 @@ impl Sound {
         match self {
             Sound::Note(note) | Sound::Release(note) => &note.instrument,
             Sound::Chord(chord) => &chord.instrument,
-            Sound::Run(run) => &run.instrument,
             Sound::Hit(hit) => &hit.instrument,
         }
     }
@@ -43,7 +38,6 @@ impl Sound {
         match self {
             Sound::Note(note) | Sound::Release(note) => note.palm_mute,
             Sound::Chord(chord) => chord.palm_mute,
-            Sound::Run(run) => run.palm_mute,
             Sound::Hit(_) => PalmMute::OFF,
         }
     }
@@ -145,116 +139,7 @@ pub enum Onset {
     Tongued { attack_fraction: f64 },
 }
 
-/// Notes one after another (flute, clarinet, cello, organ, voice, guitar),
-/// as long as its steps together, and past that by the release of its last
-/// note. A run of
-/// rests only is silence of its length; a run of
-/// no steps is silence of length 0 (no samples).
-#[non_exhaustive]
-#[derive(Debug, Clone, PartialEq)]
-pub struct Run {
-    pub instrument: Instrument,
-    pub steps: Vec<Step>,
-    pub seed: u64,
-    /// The part of a melody of the cello that it plays, for the planner.
-    pub(crate) passage: Option<Passage>,
-    /// The emphasis of each note of a string of the guitar slurred in a track,
-    /// which is as loud as its first note alone; empty: a run as such.
-    pub(crate) emphases: Vec<f64>,
-    /// The palm on that string.
-    pub(crate) palm_mute: PalmMute,
-}
-
-impl Run {
-    /// A run of `steps` on `instrument`, of seed 0.
-    pub fn new(instrument: Instrument, steps: Vec<Step>) -> Run {
-        Run {
-            instrument,
-            steps,
-            seed: 0,
-            passage: None,
-            emphases: Vec::new(),
-            palm_mute: PalmMute::OFF,
-        }
-    }
-
-    pub fn seed(self, seed: u64) -> Run {
-        Run { seed, ..self }
-    }
-}
-
-/// A step of a run.
-#[non_exhaustive]
-#[derive(Debug, Clone, PartialEq)]
-pub enum Step {
-    Note(StepNote),
-    /// Silence; the only way a gap between notes is written.
-    Rest(Micros),
-}
-
-/// A note of a run, sounding from its start to the next step's start,
-/// before a rest and as the last its release after that.
-#[non_exhaustive]
-#[derive(Debug, Clone, PartialEq)]
-pub struct StepNote {
-    pub hz: f64,
-    pub length: Micros,
-    pub join: Join,
-    /// A voice's phone on this note, a vowel gliding there from the one
-    /// before as the pitch does; `None`: the voice's own. For now the
-    /// voice takes no hum on a step, nor a vowel while it hums:
-    /// [`Error::Unsupported`] `{ .., Phone }`, as is `Some` on any
-    /// other instrument.
-    pub phone: Option<Phone>,
-    /// As [`Note::key`].
-    pub key: Option<u8>,
-}
-
-impl Step {
-    /// A note joined as [`Join::Auto`] chooses.
-    pub fn note(hz: f64, length: Micros) -> Step {
-        Step::joined(hz, length, Join::Auto)
-    }
-
-    pub fn joined(hz: f64, length: Micros, join: Join) -> Step {
-        Step::Note(StepNote {
-            hz,
-            length,
-            join,
-            phone: None,
-            key: None,
-        })
-    }
-
-    /// A voice's note sung on `phone`, e.g. a [`crate::Vowel`].
-    pub fn sung(hz: f64, length: Micros, join: Join, phone: impl Into<Phone>) -> Step {
-        Step::Note(StepNote {
-            hz,
-            length,
-            join,
-            phone: Some(phone.into()),
-            key: None,
-        })
-    }
-
-    pub fn rest(length: Micros) -> Step {
-        Step::Rest(length)
-    }
-
-    /// A note played on `key`, [`StepNote::key`]. On a rest it does
-    /// nothing: the rest stays a rest, with no key.
-    pub fn key(self, key: u8) -> Step {
-        match self {
-            Step::Note(note) => Step::Note(StepNote {
-                key: Some(key),
-                ..note
-            }),
-            rest => rest,
-        }
-    }
-}
-
-/// How a note of a run starts after the step before.
+/// How a note of a track starts after the one before.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Join {
@@ -509,7 +394,7 @@ pub enum Spread {
 mod tests {
     use super::*;
     use crate::instrument::{
-        Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, PlainTone, Vowel,
+        Claves, Guitar, Harp, Harpsichord, InstrumentKind, Metronome, PlainTone,
     };
 
     #[test]
@@ -519,29 +404,6 @@ mod tests {
             Note::new(plain_tone.clone(), 440.0, Micros(1)).seed(3).seed,
             3
         );
-        assert_eq!(Run::new(plain_tone.clone(), vec![]).seed(4).seed, 4);
-        assert_eq!(
-            Step::joined(440.0, Micros(1), Join::Slur),
-            Step::Note(StepNote {
-                hz: 440.0,
-                length: Micros(1),
-                join: Join::Slur,
-                phone: None,
-                key: None
-            })
-        );
-        assert_eq!(
-            Step::sung(440.0, Micros(1), Join::Auto, Vowel::O),
-            Step::Note(StepNote {
-                hz: 440.0,
-                length: Micros(1),
-                join: Join::Auto,
-                phone: Some(Phone::Vowel(Vowel::O)),
-                key: None
-            })
-        );
-        assert_eq!(Step::rest(Micros(2)), Step::Rest(Micros(2)));
-        assert_eq!(Step::rest(Micros(2)).key(70), Step::Rest(Micros(2)));
         let spread = Spread::Offsets(vec![Micros(0), Micros(5)]);
         let chord = Chord::new(plain_tone, vec![220.0, 330.0], Micros(1))
             .accent(Accent::new(1, 3.0))

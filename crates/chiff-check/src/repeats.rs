@@ -3,9 +3,9 @@
 
 use chiff::{
     Capability, Cello, Clarinet, Claves, Event, Flute, Guitar, GuitarKind, Harp, HarpKind,
-    Harpsichord, Instrument, InstrumentKind, Join, Lead, Metronome, Micros, NoteEnd, Onset, Organ,
-    Part, Piano, PianoKind, Pitch, PlainTone, Registration, Renderer, Run, Session, Singer, Sound,
-    Step, Style, Timeline, Track, TrackHit, TrackNote, Voice,
+    Harpsichord, Instrument, InstrumentKind, Lead, Metronome, Micros, NoteEnd, Organ, Part, Piano,
+    PianoKind, Pitch, PlainTone, Registration, Session, Singer, Style, Timeline, Track, TrackHit,
+    TrackNote, Voice,
 };
 
 use crate::faults::{CLICK, db, rms, sharpest_click};
@@ -83,8 +83,6 @@ enum Way {
     Track(Kind, NoteEnd),
     /// A track of one whose pedal stays down.
     Pedal,
-    /// [`Sound::Run`], each note started anew.
-    Run,
     Hits,
 }
 
@@ -110,9 +108,6 @@ fn ways(instrument: &Instrument) -> Vec<Way> {
     }
     if instrument.kind() == InstrumentKind::Piano {
         ways.push(Way::Pedal);
-    }
-    if instrument.supports(Capability::Run) {
-        ways.push(Way::Run);
     }
     if instrument.supports(Capability::Hit) {
         ways.push(Way::Hits);
@@ -142,17 +137,6 @@ fn play(
         _ => Event::Note(TrackNote::new(Pitch::Key(key), ms(start), ms(length))),
     };
     let (style, end) = match way {
-        Way::Run => {
-            let anew = Join::Onset(Onset::Natural);
-            let step = |&(_, length): &(i64, i64)| Step::joined(hz(key), ms(length), anew);
-            let run = Run::new(instrument.clone(), notes.iter().map(step).collect());
-            let mut renderer = Renderer::new(RATE).unwrap().with_data(chiff_organ::data());
-            let played = renderer.render(&Sound::Run(run.seed(seed))).unwrap();
-            let before = notes[0].0 as usize * MS;
-            let samples = played.samples[played.lead_in..].iter();
-            let samples = samples.map(|&x| f64::from(x));
-            return std::iter::repeat_n(0.0, before).chain(samples).collect();
-        }
         Way::Hits => (Style::Hits, NoteEnd::default()),
         Way::Pedal => (Style::Melody, NoteEnd::Release),
         Way::Track(Kind::Melody, end) => (Style::Melody, end),
@@ -289,9 +273,8 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         // repeats were mended up to 57 and 69.
         (Is::Piano, _) => rings(RINGS),
         (Is::Guitar, _) => rings(18.0),
-        // The tongue stops the breath: 20.5, in a run 33.5.
-        (Is::Flute | Is::Clarinet, Way::Track(..)) => stops(23.0),
-        (Is::Flute | Is::Clarinet, _) => stops(36.0),
+        // The tongue stops the breath: 20.5.
+        (Is::Flute | Is::Clarinet, _) => stops(23.0),
         // The bow turns on the string: 25.
         (Is::Cello, _) => rings(29.0),
         // Half the first note is left out: 269 of 500.

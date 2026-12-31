@@ -18,7 +18,7 @@ final sound = render(
 - `render(request, sampleRate, organ: false)`: a `Rendered`, its
   `samples` a `Float32List` of their own and `held` the sample where the
   sound is let go, its release following
-  ([a note's length](../doc/concepts.md#a-notes-length)), in a run `leadIn` the sample its
+  ([a note's length](../doc/concepts.md#a-notes-length)), in a track `leadIn` the sample its
   time starts at; a refused request throws a
   `ChiffException` with chiff's code (`ChiffError`) and message.
   `organ: true` passes the organ's data, which an organ needs.

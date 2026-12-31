@@ -1,12 +1,12 @@
 //! Attack points against what is rendered: where the sound first comes within
-//! 10 dB of the level it builds up to; in runs and tracks, that the pitch of a
+//! 10 dB of the level it builds up to; in tracks, that the pitch of a
 //! note does so, or takes over from the one before, when it is written.
 
 use chiff::{
     Cello, Clarinet, Event, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, Harp, Harpsichord,
     Instrument, Lead, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Part, Piano, PianoKind,
-    Pitch, PlainTone, Registration, Renderer, Run, Session, Singer, Sound, Step, Style, Timeline,
-    Track, TrackNote, Voice,
+    Pitch, PlainTone, Registration, Renderer, Session, Singer, Sound, Style, Timeline, Track,
+    TrackNote, Voice,
 };
 
 const RATE: u32 = 48_000;
@@ -225,18 +225,6 @@ impl Line {
         100 + i as i64 * self.apart
     }
 
-    fn run(&self, instrument: &Instrument) -> Run {
-        let ms = Micros::from_millis;
-        let mut steps = vec![Step::rest(ms(100))];
-        for &key in &self.keys {
-            steps.push(Step::note(hz_of(key), ms(self.length)));
-            if self.apart > self.length {
-                steps.push(Step::rest(ms(self.apart - self.length)));
-            }
-        }
-        Run::new(instrument.clone(), steps)
-    }
-
     fn track(&self, instrument: &Instrument, style: Style) -> Track {
         let ms = Micros::from_millis;
         let note = |(i, &key)| {
@@ -296,9 +284,8 @@ fn mixed(session: &Session, track: &Track) -> (Vec<f32>, usize) {
 /// slurs. Single notes lie further off, by a bow's bite or what the note before
 /// leaves sounding at the pitch.
 #[test]
-fn notes_of_runs_and_tracks_start_when_written() {
+fn notes_of_tracks_start_when_written() {
     let session = Session::new(RATE).unwrap().with_data(chiff_organ::data());
-    let mut renderer = session.renderer();
     let mut slurred = Vec::new();
     // One stop, whose first partial is most of it: that is what is followed.
     let gedackt = Registration::new(&[OrganStop::Gedackt8]);
@@ -338,16 +325,13 @@ fn notes_of_runs_and_tracks_start_when_written() {
                 apart,
             };
             let mut played = Vec::new();
-            if let Ok(run) = renderer.render(&Sound::Run(line.run(&instrument))) {
-                played.push((run.samples, run.lead_in));
-            }
             for style in [Style::Melody, Style::Harmony(Lead::Equal)] {
                 let track = line.track(&instrument, style);
                 if Part::track(&session, &track).is_ok() {
                     played.push(mixed(&session, &track));
                 }
             }
-            assert!(played.len() > 1);
+            assert!(!played.is_empty());
             for (samples, lead_in) in played {
                 let each = line.late(&samples, lead_in, slurs);
                 for (all, more) in late.iter_mut().zip(each) {

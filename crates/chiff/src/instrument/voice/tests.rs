@@ -1,48 +1,39 @@
 use super::kind::{FEMALE, MALE};
 use super::model::{sung_formants, third_formant};
 use super::onset::{BUDGET, JUDGED, SHORTEST, Take, onset_for};
-use crate::fixtures::fields;
+use crate::fixtures::{fields, melody, play};
 use crate::pitch::hz_of;
 use crate::time::{sample_from, samples_for};
 use crate::{
-    Capability, Chord, Error, Flute, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
-    Renderer, Run, Singer, Sound, Step, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
-    VowelSet, revision,
+    Capability, Chord, Error, Event, Instrument, InstrumentKind, Join, Micros, Note, Onset, Phone,
+    Renderer, Singer, Sound, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
+    revision,
 };
 
-/// How long the voice of `instrument` takes to set in, which a run starts sooner by.
+/// How long the voice of `instrument` takes to set in, which a line starts sooner by.
 fn sets_in(instrument: &Instrument, seed: u64) -> Micros {
     let note = Note::new(instrument.clone(), 220.0, Micros::from_millis(500)).seed(seed);
     Renderer::new(8000).unwrap().attack_point(&note).unwrap()
 }
 
-/// A blended run is 50 ms longer than one alone, sung otherwise than
-/// alone; rests only stay silence of their length.
+/// A blended line is 50 ms longer than one alone, sung otherwise than alone.
 #[test]
-fn blends_runs_as_notes() {
+fn blends_lines_as_notes() {
     let ms = Micros::from_millis;
     let among = Instrument::Voice(Voice::new(Singer::male()).blend(VoiceBlend::Among));
-    let one = sing_run(among.clone(), vec![Step::note(220.0, ms(300))]).unwrap();
+    let one = sing(&among, &[(57.0, 0, 300, Join::Auto)], 0);
     let sooner = -sample_from(Micros(-sets_in(&among, 0).0), 8000);
     let length = samples_for(ms(300 + 80 + 50), 8000) + sooner;
     assert_eq!(one.len(), length as usize);
-    let steps = vec![
-        Step::note(220.0, ms(200)),
-        Step::rest(ms(100)),
-        Step::note(246.94, ms(200)),
-    ];
-    let blended = sing_run(among.clone(), steps.clone()).unwrap();
-    let alone = sing_run(Instrument::Voice(Voice::new(Singer::male())), steps).unwrap();
+    let notes = [(57.0, 0, 200, Join::Auto), (59.0, 300, 200, Join::Auto)];
+    let blended = sing(&among, &notes, 0);
+    let alone = sing(&Instrument::Voice(Voice::new(Singer::male())), &notes, 0);
     assert_eq!(
         blended.len(),
         alone.len() + samples_for(ms(50), 8000) as usize
     );
     assert!(blended.iter().all(|s| s.is_finite()));
     assert_ne!(blended[..alone.len()], alone[..]);
-    assert_eq!(
-        sing_run(among, vec![Step::rest(ms(10))]).unwrap(),
-        vec![0.0; 80]
-    );
 }
 
 fn render(note: Note, rate: u32) -> Result<Vec<f32>, Error> {
@@ -128,110 +119,27 @@ fn refuses_in_order() {
     );
 }
 
-fn sing_run(instrument: Instrument, steps: Vec<Step>) -> Result<Vec<f32>, Error> {
-    Renderer::new(8000)
-        .unwrap()
-        .render(&Sound::Run(Run::new(instrument, steps)))
-        .map(|samples| samples.samples)
+fn sing(voice: &Instrument, notes: &[(f64, i64, i64, Join)], seed: u64) -> Vec<f32> {
+    let track = melody(voice, notes).seed(seed);
+    play(&track, 8000).unwrap().samples
 }
 
-/// A run is refused for its voice first, then for each step's phone (a
-/// hum, a vowel the voice cannot sing, or any while it hums; the first such
-/// step's error wins), then step by step; a hum on a step, also on a voice
-/// that hums, a tongued step and a phone on another instrument's step are
-/// unsupported.
+/// A slur sings as `Auto` does onto another pitch; a line sounds for its notes, 80 ms
+/// more and what it starts sooner, a seed other than 0 another take.
 #[test]
-fn refuses_runs_in_order() {
-    let unsupported = |instrument, what| Error::Unsupported { instrument, what };
-    let voice = Voice::new(Singer::male());
-    let run = |voice: &Voice, steps| sing_run(Instrument::Voice(voice.clone()), steps);
-    let ms = Micros::from_millis;
-    let bad = Vowel::Formants(VowelFormants::new(900.0, 800.0));
-    let worst = || {
-        vec![
-            Step::joined(
-                10.0,
-                Micros(0),
-                Join::Onset(Onset::Tongued {
-                    attack_fraction: 0.5,
-                }),
-            ),
-            Step::sung(220.0, ms(100), Join::Auto, bad),
-        ]
-    };
-    assert_eq!(
-        run(&voice.clone().vibrato(2.0), worst()),
-        Err(Error::InvalidVibrato { vibrato: 2.0 })
-    );
-    assert_eq!(
-        run(&voice, worst()),
-        Err(Error::InvalidVowel { at: Some(1) })
-    );
-    let mut steps = worst();
-    steps[1] = Step::note(220.0, ms(100));
-    steps[0] = Step::joined(
-        220.0,
-        ms(100),
-        Join::Onset(Onset::Tongued {
-            attack_fraction: 0.5,
-        }),
-    );
-    assert_eq!(
-        run(&voice, steps),
-        Err(unsupported(InstrumentKind::Voice, Capability::Tongued))
-    );
-    let sung = vec![
-        Step::note(220.0, ms(100)),
-        Step::sung(247.0, ms(100), Join::Auto, Vowel::O),
-    ];
-    assert!(run(&voice, sung.clone()).is_ok());
-    assert_eq!(
-        run(&voice.clone().phone(Phone::Hum), sung.clone()),
-        Err(unsupported(InstrumentKind::Voice, Capability::Phone))
-    );
-    let mut hummed = worst();
-    hummed[0] = Step::sung(220.0, ms(100), Join::Auto, Phone::Hum);
-    assert_eq!(
-        run(&voice, hummed.clone()),
-        Err(unsupported(InstrumentKind::Voice, Capability::Phone))
-    );
-    let humming = voice.clone().phone(Phone::Hum);
-    assert_eq!(
-        run(&humming, hummed),
-        Err(unsupported(InstrumentKind::Voice, Capability::Phone))
-    );
-    let hum_after_bad = vec![
-        Step::sung(220.0, ms(100), Join::Auto, bad),
-        Step::sung(247.0, ms(100), Join::Auto, Phone::Hum),
-    ];
-    assert_eq!(
-        run(&voice, hum_after_bad),
-        Err(Error::InvalidVowel { at: Some(0) })
-    );
-    assert_eq!(
-        sing_run(Instrument::Flute(Flute::default()), sung),
-        Err(unsupported(InstrumentKind::Flute, Capability::Phone))
-    );
-}
-
-/// A slur sings as `Auto` does onto another pitch; a run sings a line at
-/// note loudness, for its steps, 80 ms more and what it starts sooner, a seed other than 0 another take;
-/// rests only are silence.
-#[test]
-fn sings_runs_as_lines() {
+fn sings_a_melody_in_lines() {
     let voice = Instrument::Voice(Voice::new(Singer::female()));
     let ms = Micros::from_millis;
     let line = |join| {
-        vec![
-            Step::note(440.0, ms(200)),
-            Step::joined(493.88, ms(200), join),
-            Step::rest(ms(200)),
-            Step::note(493.88, ms(150)),
-            Step::note(493.88, ms(150)),
+        [
+            (69.0, 0, 200, Join::Auto),
+            (71.0, 200, 200, join),
+            (71.0, 600, 150, Join::Auto),
+            (71.0, 750, 150, Join::Auto),
         ]
     };
-    let sung = sing_run(voice.clone(), line(Join::Auto)).unwrap();
-    assert_eq!(sing_run(voice.clone(), line(Join::Slur)).unwrap(), sung);
+    let sung = sing(&voice, &line(Join::Auto), 0);
+    assert_eq!(sing(&voice, &line(Join::Slur), 0), sung);
     let sooner = sets_in(&voice, 0);
     let lead_in = -sample_from(Micros(-sooner.0), 8000);
     let sample = |at: i64| (samples_for(ms(at), 8000) + lead_in) as usize;
@@ -240,44 +148,26 @@ fn sings_runs_as_lines() {
     // Into the rest the first line fades, and the next begins in it.
     let rest = sample(480) + 1..sample(600) - lead_in as usize - 1;
     assert!(sung[rest].iter().all(|&s| s == 0.0));
-    let taken = Renderer::new(8000)
-        .unwrap()
-        .render(&Sound::Run(
-            Run::new(voice.clone(), line(Join::Auto)).seed(5),
-        ))
-        .unwrap()
-        .samples;
+    let taken = sing(&voice, &line(Join::Auto), 5);
     let later = sets_in(&voice, 5).0 - sooner.0;
     let longer = taken.len() as i64 - sung.len() as i64;
     assert!((longer - samples_for(Micros(later), 8000)).abs() <= 1);
     assert_ne!(taken, sung);
-    assert_eq!(
-        sing_run(voice, vec![Step::rest(ms(10))]).unwrap(),
-        vec![0.0; 80]
-    );
 }
 
 /// A line mixing named vowels and formants given sings without the high
 /// band, whole.
 #[test]
 fn sings_mixed_vowels_without_the_high_band() {
-    let ms = Micros::from_millis;
     let sing = |high_band| {
         let voice = Voice::new(Singer::female()).__high_band(high_band);
-        let steps = vec![
-            Step::note(523.25, ms(200)),
-            Step::sung(
-                659.26,
-                ms(200),
-                Join::Auto,
-                Vowel::Formants(VowelFormants::new(600.0, 1600.0)),
-            ),
-        ];
-        Renderer::new(44_100)
-            .unwrap()
-            .render(&Sound::Run(Run::new(Instrument::Voice(voice), steps)))
-            .unwrap()
-            .samples
+        let notes = [(72.0, 0, 200, Join::Auto), (76.0, 200, 200, Join::Auto)];
+        let mut track = melody(&Instrument::Voice(voice), &notes);
+        if let Event::Note(note) = &mut track.events[1] {
+            let vowel = Vowel::Formants(VowelFormants::new(600.0, 1600.0));
+            note.phone = Some(vowel.into());
+        }
+        play(&track, 44_100).unwrap().samples
     };
     assert_eq!(sing(true), sing(false));
 }
@@ -371,23 +261,20 @@ fn sounds(samples: &[f32]) -> bool {
 /// Lines leap between the ends of what a voice sings and stay finite.
 #[test]
 fn sings_the_widest_leaps() {
-    let ms = Micros::from_millis;
     for (rate, limit) in [(8000, 3600.0), (44_100, 6000.0)] {
-        let top = f64::next_down(limit);
+        let top = limit * (1.0 - 1e-9);
         for singer in [Singer::male(), Singer::female()] {
             for blend in [VoiceBlend::Alone, VoiceBlend::Among] {
                 for phone in [Vowel::I.into(), Phone::Hum] {
                     for seed in [0, 3] {
                         let voice = Voice::new(singer.clone()).phone(phone).blend(blend);
-                        let steps = [1.0, top, 30.0, top, top]
-                            .map(|hz| Step::note(hz, ms(150)))
-                            .to_vec();
-                        let run = Run::new(Instrument::Voice(voice), steps).seed(seed);
-                        let samples = Renderer::new(rate)
-                            .unwrap()
-                            .render(&Sound::Run(run))
-                            .unwrap()
-                            .samples;
+                        let mut at = -150;
+                        let notes = [1.001, top, 30.0, top, top].map(|hz: f64| {
+                            at += 150;
+                            (69.0 + 12.0 * (hz / 440.0).log2(), at, 150, Join::Auto)
+                        });
+                        let track = melody(&Instrument::Voice(voice), &notes).seed(seed);
+                        let samples = play(&track, rate).unwrap().samples;
                         assert!(sounds(&samples), "{rate} {blend:?} {phone:?} {seed}");
                     }
                 }

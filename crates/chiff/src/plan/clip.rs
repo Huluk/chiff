@@ -6,11 +6,13 @@ use crate::chord::let_go_samples;
 use crate::error::Error;
 use crate::instrument::{
     ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
-    HarpsichordRegistration, Instrument, InstrumentKind, Organ, PianoKind, PianoPedal, revision,
+    HarpsichordRegistration, Instrument, InstrumentKind, Organ, PalmMute, PianoKind, PianoPedal,
+    revision,
 };
 use crate::instrument::{cello, flute, guitar, harp, harpsichord, piano, voice};
+use crate::plan::legato::{Legato, LegatoKind, Step};
 use crate::renderer::{Renderer, Samples};
-use crate::sound::{Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, Strength};
+use crate::sound::{Chord, Direction, Hit, Join, Note, Onset, Sound, Spread, Strength};
 use crate::synth::render_rate;
 use crate::time::{Micros, sample_from, samples_for};
 
@@ -21,10 +23,17 @@ use crate::time::{Micros, sample_from, samples_for};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clip {
     id: ClipId,
-    sound: Sound,
+    content: Content,
     part: Part,
     sample_rate: u32,
     samples: usize,
+}
+
+/// What a clip renders.
+#[derive(Debug, Clone, PartialEq)]
+enum Content {
+    Sound(Sound),
+    Legato(Legato),
 }
 
 /// What a clip holds of its sound.
@@ -44,6 +53,17 @@ impl Clip {
     /// `sound` at `sample_rate`, its length the one to render.
     pub(crate) fn new(sound: Sound, sample_rate: u32) -> Clip {
         Clip::of(sound, Part::Whole, sample_rate)
+    }
+
+    /// `legato` at `sample_rate`.
+    pub(crate) fn legato(legato: Legato, sample_rate: u32) -> Clip {
+        Clip {
+            id: ClipId::of_legato(&legato, sample_rate),
+            samples: legato_samples(&legato, sample_rate),
+            content: Content::Legato(legato),
+            part: Part::Whole,
+            sample_rate,
+        }
     }
 
     /// The start alone of `note`, a tongued note of the flute or the
@@ -70,7 +90,8 @@ impl Clip {
             Part::Strings(strings, _) => Part::Strings(strings, Some(held)),
             _ => Part::LetGo(held),
         };
-        Clip::of(self.sound.clone(), part, self.sample_rate)
+        let sound = self.sound().expect("a chord");
+        Clip::of(sound.clone(), part, self.sample_rate)
     }
 
     /// The Hz of the notes of `chord`, its sound, that it holds.
@@ -99,7 +120,7 @@ impl Clip {
         };
         Clip {
             id: ClipId::of(&sound, part, sample_rate),
-            sound,
+            content: Content::Sound(sound),
             part,
             sample_rate,
             samples,
@@ -121,16 +142,38 @@ impl Clip {
         self.sample_rate
     }
 
-    pub(crate) fn sound(&self) -> &Sound {
-        &self.sound
+    /// The sound it renders; none where it is a [`Legato`].
+    pub(crate) fn sound(&self) -> Option<&Sound> {
+        match &self.content {
+            Content::Sound(sound) => Some(sound),
+            Content::Legato(_) => None,
+        }
+    }
+
+    pub(crate) fn as_legato(&self) -> Option<&Legato> {
+        match &self.content {
+            Content::Sound(_) => None,
+            Content::Legato(legato) => Some(legato),
+        }
+    }
+
+    /// The palm on the strings.
+    pub(crate) fn palm_mute(&self) -> PalmMute {
+        match &self.content {
+            Content::Sound(sound) => sound.palm_mute(),
+            Content::Legato(legato) => match legato.kind {
+                LegatoKind::Slurred { palm, .. } => palm,
+                _ => PalmMute::OFF,
+            },
+        }
     }
 
     /// Whether a longer render of its id starts as it, up to its coda
     /// (`doc/dev/planner.md`, "Longer renders of an id").
     pub(crate) fn starts_alike(&self) -> bool {
-        let kind = match &self.sound {
-            Sound::Note(note) if note.hz >= 65.0 => note.instrument.kind(),
-            Sound::Chord(chord) if chord.spread == Spread::Natural => chord.instrument.kind(),
+        let kind = match self.sound() {
+            Some(Sound::Note(note)) if note.hz >= 65.0 => note.instrument.kind(),
+            Some(Sound::Chord(chord)) if chord.spread == Spread::Natural => chord.instrument.kind(),
             _ => return false,
         };
         matches!(self.part, Part::Whole | Part::Strings(_, None))
@@ -146,13 +189,17 @@ impl Clip {
 
     /// This clip at least `length` long, rendered for that.
     pub(crate) fn lengthened(self, length: Micros) -> Clip {
-        let sound = match self.sound {
+        let sound = match self.content {
+            Content::Sound(sound) => sound,
+            // As long as its id says.
+            Content::Legato(_) => return self,
+        };
+        let sound = match sound {
             Sound::Note(note) if note.length < length => {
                 Sound::Note(crate::Note { length, ..note })
             }
             Sound::Chord(chord) if chord.length < length => Sound::Chord(Chord { length, ..chord }),
-            // A release and a hit are as long as their instrument's, a
-            // voice's line as its id says.
+            // A release and a hit are as long as their instrument's.
             sound => sound,
         };
         Clip::of(sound, self.part, self.sample_rate)
@@ -200,11 +247,7 @@ impl ClipId {
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
         let instrument = sound.instrument();
-        let mut id = format!(
-            "{ID_FORMAT}-{}-r{}-{sample_rate}",
-            name(instrument),
-            revision(instrument.kind())
-        );
+        let mut id = begun(instrument, sample_rate);
         let seed = match sound {
             Sound::Note(note) => {
                 let _ = write!(id, "-n-{:016x}", note.hz.to_bits());
@@ -230,38 +273,6 @@ impl ClipId {
                     let _ = write!(id, "-l{}", note.length.0);
                 }
                 note.seed
-            }
-            Sound::Run(run) => {
-                id.push_str("-line");
-                for step in &run.steps {
-                    let note = match step {
-                        Step::Note(note) => note,
-                        Step::Rest(length) => {
-                            let _ = write!(id, "-rest{}", length.0);
-                            continue;
-                        }
-                    };
-                    let _ = write!(id, "-{:016x}_{}", note.hz.to_bits(), note.length.0);
-                    // Of a voice's line they are in how it is parted.
-                    if run.passage.is_some() {
-                        match note.join {
-                            Join::Auto => {}
-                            Join::Slur => id.push_str("_slur"),
-                            Join::Onset(Onset::Natural) => id.push_str("_t"),
-                            Join::Onset(Onset::Tongued { attack_fraction }) => {
-                                let _ = write!(id, "_t{:016x}", attack_fraction.to_bits());
-                            }
-                        }
-                    }
-                    if let Some(phone) = note.phone {
-                        let _ = write!(id, "_{}", voice::phone_id(phone));
-                    }
-                }
-                if let Some(passage) = &run.passage {
-                    passage.write_id(&mut id);
-                }
-                emphasis(&mut id, &run.emphases);
-                run.seed
             }
             Sound::Release(note) => {
                 let _ = write!(id, "-rel-{:016x}-l{}", note.hz.to_bits(), note.length.0);
@@ -316,18 +327,73 @@ impl ClipId {
                 hit.seed
             }
         };
-        // Unmuted sounds keep the ids they had before there was a palm.
-        match sound.palm_mute().firmness() {
-            0 => {}
-            firmness => {
-                let _ = write!(id, "-palm{firmness}");
-            }
-        }
+        write_palm(&mut id, sound.palm_mute());
         if uses_seed(instrument.kind()) {
             let _ = write!(id, "-s{seed}");
         }
         ClipId(id)
     }
+
+    /// The id of `legato` at `sample_rate`: as of a sound, then its notes, how the
+    /// bow or the string takes each, and what its kind adds.
+    fn of_legato(legato: &Legato, sample_rate: u32) -> ClipId {
+        let mut id = begun(&legato.instrument, sample_rate);
+        id.push_str("-line");
+        for step in &legato.steps {
+            let note = match step {
+                Step::Note(note) => note,
+                Step::Rest(length) => {
+                    let _ = write!(id, "-rest{}", length.0);
+                    continue;
+                }
+            };
+            let _ = write!(id, "-{:016x}_{}", note.hz.to_bits(), note.length.0);
+            // Of a voice's line they are in how it is parted.
+            if let LegatoKind::Bowed(_) = legato.kind {
+                match note.join {
+                    Join::Auto => {}
+                    Join::Slur => id.push_str("_slur"),
+                    Join::Onset(Onset::Natural) => id.push_str("_t"),
+                    Join::Onset(Onset::Tongued { attack_fraction }) => {
+                        let _ = write!(id, "_t{:016x}", attack_fraction.to_bits());
+                    }
+                }
+            }
+            if let Some(phone) = note.phone {
+                let _ = write!(id, "_{}", voice::phone_id(phone));
+            }
+        }
+        match &legato.kind {
+            LegatoKind::Sung => {}
+            LegatoKind::Bowed(passage) => passage.write_id(&mut id),
+            LegatoKind::Slurred { emphases, palm } => {
+                emphasis(&mut id, emphases);
+                write_palm(&mut id, *palm);
+            }
+        }
+        let _ = write!(id, "-s{}", legato.seed);
+        ClipId(id)
+    }
+}
+
+/// Unmuted sounds keep the ids they had before there was a palm.
+fn write_palm(id: &mut String, palm: PalmMute) {
+    match palm.firmness() {
+        0 => {}
+        firmness => {
+            let _ = write!(id, "-palm{firmness}");
+        }
+    }
+}
+
+/// The start of an id: the format, the instrument and its options, its revision
+/// and the rate.
+fn begun(instrument: &Instrument, sample_rate: u32) -> String {
+    format!(
+        "{ID_FORMAT}-{}-r{}-{sample_rate}",
+        name(instrument),
+        revision(instrument.kind())
+    )
 }
 
 /// The field of `emphases`, none where all are 0, so that sounds without
@@ -456,7 +522,6 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
             seed,
             ..
         }) => return voice::note_samples(voice, *length, *seed as i64, sample_rate),
-        Sound::Run(run) => return line_samples(run, sample_rate),
         Sound::Note(note) => (note.instrument.kind(), note.length),
         Sound::Chord(chord) => (chord.instrument.kind(), chord.length),
         Sound::Release(note) => {
@@ -495,38 +560,24 @@ pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u3
     samples.max(0) as usize
 }
 
-/// How many samples `run`, a voice's line, a passage of the cello or notes slurred
-/// on a string of the guitar, renders to
-/// at `sample_rate`.
-fn line_samples(run: &Run, sample_rate: u32) -> usize {
-    match (&run.instrument, &run.passage) {
-        (Instrument::Cello(cello), Some(passage)) => {
-            cello::passage::extent(cello, run, passage, sample_rate).1
+/// How many samples `legato` renders to at `sample_rate`.
+fn legato_samples(legato: &Legato, sample_rate: u32) -> usize {
+    match (&legato.instrument, &legato.kind) {
+        (Instrument::Cello(cello), LegatoKind::Bowed(passage)) => {
+            cello::passage::extent(cello, legato, passage, sample_rate).1
         }
-        (Instrument::Voice(voice), _) => {
-            let ahead = voice::attack_point(voice, run.seed as i64);
+        (Instrument::Voice(voice), LegatoKind::Sung) => {
+            let ahead = voice::attack_point(voice, legato.seed as i64);
             let lead_in = -sample_from(Micros(-ahead.0), sample_rate);
-            let length = lead_in + samples_for(run_length(run), sample_rate);
+            let length = lead_in + samples_for(legato.length(), sample_rate);
             length.max(0) as usize + voice::tail(voice, sample_rate)
         }
-        (Instrument::Guitar(_), _) => {
-            let length = Micros(run_length(run).0 + guitar::RELEASE.0);
+        (Instrument::Guitar(_), LegatoKind::Slurred { .. }) => {
+            let length = Micros(legato.length().0 + guitar::RELEASE.0);
             samples_for(length, sample_rate).max(0) as usize
         }
-        _ => {
-            unreachable!("only a voice's lines, a cello's passages and a guitar's slurs are clips")
-        }
+        _ => unreachable!("{:?} has its own kind", legato.instrument.kind()),
     }
-}
-
-/// All steps of `run` together.
-pub(crate) fn run_length(run: &Run) -> Micros {
-    Micros(run.steps.iter().fold(0, |total: i64, step| {
-        total.saturating_add(match step {
-            Step::Note(note) => note.length.0,
-            Step::Rest(length) => length.0,
-        })
-    }))
 }
 
 /// What the level of `sound` depends on: a note of at least
@@ -552,7 +603,20 @@ impl Renderer {
         if clip.sample_rate != self.sample_rate() {
             return Err(Error::InvalidSampleRate(self.sample_rate()));
         }
-        match (&clip.sound, clip.part) {
+        let sound = match &clip.content {
+            Content::Sound(sound) => sound,
+            Content::Legato(legato) => {
+                let mut samples = Vec::new();
+                let lead_in = self.render_legato(legato, &mut samples);
+                return Ok(Samples {
+                    sample_rate: clip.sample_rate,
+                    held: samples.len(),
+                    lead_in,
+                    samples,
+                });
+            }
+        };
+        match (sound, clip.part) {
             (Sound::Note(note), Part::Start) => self.render_start(note),
             (Sound::Chord(chord), Part::LetGo(held)) => Ok(Samples {
                 sample_rate: clip.sample_rate,
@@ -575,17 +639,13 @@ impl Renderer {
             (sound, _) => {
                 let mut samples = Vec::new();
                 self.render_clip_into(sound, &mut samples)?;
-                let lead_in = match sound {
-                    Sound::Run(_) => self.scratch().lead_in,
-                    _ => 0,
-                };
                 Ok(Samples {
                     sample_rate: clip.sample_rate,
                     held: match sound {
                         Sound::Release(_) => 0,
                         _ => samples.len(),
                     },
-                    lead_in,
+                    lead_in: 0,
                     samples,
                 })
             }

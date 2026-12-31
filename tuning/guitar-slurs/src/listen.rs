@@ -1,16 +1,16 @@
 //! Recorded slurs and chiff's, one after another, for listening and to be
 //! measured alike.
 
-use crate::measure::{self, RATE, Slurred, hz_of};
+use crate::measure::{self, RATE, Slurred};
 use crate::{ACOUSTIC, ELECTRIC, Measured, OPEN, played};
-use chiff::{Guitar, Instrument, Join, Micros, Renderer, Run, Sound, Step};
+use chiff::{Event, Guitar, Instrument, Join, Micros, Pitch, Session, Style, Track, TrackNote};
 use chiff_tune::cache;
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::play::write_wav;
 use chiff_tune::{Error, Result, Workspace};
 use std::path::Path;
 
-/// How long after its step a string slips off chiff's finger, in s.
+/// How long after its start a string slips off chiff's finger, in s.
 const LATE: f64 = 0.008;
 
 /// The keys of chiff's own slurs to measure.
@@ -27,10 +27,11 @@ const FADE: f64 = 0.05;
 const PAUSE: f64 = 0.25;
 const LEVEL: f64 = 0.07;
 
-fn play(steps: Vec<Step>, rate: u32) -> Result<Vec<f64>> {
+fn play(events: Vec<Event>, rate: u32) -> Result<Vec<f64>> {
     let guitar = Instrument::Guitar(Guitar::default());
-    let sound = Renderer::new(rate)
-        .and_then(|mut r| r.render(&Sound::Run(Run::new(guitar, steps))))
+    let track = Track::new(guitar, Style::Melody, events);
+    let sound = Session::new(rate)
+        .and_then(|session| session.render(&track))
         .map_err(|e| Error::new(e.to_string()))?;
     Ok(sound.samples.iter().map(|&v| f64::from(v)).collect())
 }
@@ -39,12 +40,12 @@ fn micros(seconds: f64) -> Micros {
     Micros((seconds * 1e6).round() as i64)
 }
 
-/// `from` plucked and, `after` s, slurred to `to`.
-fn slur(from: u8, to: u8, after: f64, held: f64) -> [Step; 2] {
-    [
-        Step::note(hz_of(from.into()), micros(after)),
-        Step::joined(hz_of(to.into()), micros(held), Join::Slur),
-    ]
+/// `from` plucked at `start` s and, `after` s, slurred to `to`.
+fn slur(from: u8, to: u8, start: f64, after: f64, held: f64) -> [Event; 2] {
+    let (start, after, held) = (micros(start), micros(after), micros(held));
+    let pluck = TrackNote::new(Pitch::Key(from), start, after);
+    let slurred = TrackNote::new(Pitch::Key(to), Micros(start.0 + after.0), held);
+    [Event::Note(pluck), Event::Note(slurred.join(Join::Slur))]
 }
 
 /// chiff's slurs, measured as the recordings are.
@@ -58,13 +59,12 @@ pub(crate) fn own() -> Result<Vec<Measured>> {
         // each where it lies lowest.
         let string = |key: u8| OPEN.iter().filter(|&&open| open <= key).count();
         let pairs: Vec<(u8, u8)> = pairs.filter(|&(a, b)| string(a) == string(b)).collect();
-        let steps = pairs.iter().flat_map(|&(from, to)| {
-            let [pluck, slurred] = slur(from, to, AFTER, 0.6);
-            [pluck, slurred, Step::rest(micros(REST))]
-        });
-        let samples = play(steps.collect(), RATE)?;
+        let start = |i: usize| i as f64 * (AFTER + 0.6 + REST);
+        let slurred = pairs.iter().enumerate();
+        let events = slurred.flat_map(|(i, &(from, to))| slur(from, to, start(i), AFTER, 0.6));
+        let samples = play(events.collect(), RATE)?;
         for (i, (from, to)) in pairs.into_iter().enumerate() {
-            let pluck = i as f64 * (AFTER + 0.6 + REST) + LATE;
+            let pluck = start(i) + LATE;
             slurs.extend(measure::slurred(&samples, from, to, pluck, pluck + AFTER));
         }
     }
@@ -142,8 +142,8 @@ pub fn listen(ws: &Workspace, to: &Path) -> Result<String> {
         let (mut recording, mut own, mut both) = (Vec::new(), Vec::new(), Vec::new());
         for (samples, pluck, slurred) in recorded(ws, corpus, name)? {
             let theirs = cut(&samples, pluck, slurred.after);
-            let steps = slur(slurred.from, slurred.to, slurred.after, HELD);
-            let ours = cut(&play(steps.into(), RATE)?, LATE, slurred.after);
+            let events = slur(slurred.from, slurred.to, 0.0, slurred.after, HELD);
+            let ours = cut(&play(events.into(), RATE)?, LATE, slurred.after);
             both.extend_from_slice(&theirs);
             both.extend_from_slice(&ours);
             recording.extend(theirs);

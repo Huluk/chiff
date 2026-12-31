@@ -75,9 +75,10 @@ Notes may not overlap, and chords are refused (`InvalidEvent`); use a harmony fo
 those. A gap between notes is a rest. How a note goes on into the next is the
 instrument's:
 
-- **Flute and clarinet** slur and tongue as in [a run](articulation.md#steps-of-a-run).
+- **Flute and clarinet** slur the quick notes and tongue the others
+  ([how `Auto` chooses](articulation.md#slurs-and-attacks)).
   `Join::Onset` sets the attack of a note yourself, `Join::Slur` slurs a long one.
-- **Cello** slurs and turns its bow as in [a run](instruments/cello.md#bowing), and
+- **Cello** slurs or [turns its bow](instruments/cello.md#bowing), and
   [phrases](instruments/cello.md#phrasing) the whole melody by itself. `Join::Onset`
   turns the bow on a note yourself, `Join::Slur` keeps a long one on the bow.
 - **Voice**: one singer a track, in legato lines. A rest, a repeated pitch or
@@ -88,7 +89,7 @@ instrument's:
   ([blend](instruments/voice.md#blend)).
 - **Organ**: `OrganTouch::Legato` holds a note 80 ms into the next, `Detached`
   for 0.8 of its length, and `Articulated` holds weak beats short. A repeated
-  note is let go before the repeat ([runs](instruments/organ.md#runs)).
+  note is let go before the repeat ([touch](instruments/organ.md#touch)).
 - **Guitar**: every note is plucked, but one with `Join::Slur` is
   [hammered on or pulled off](instruments/guitar.md#hammer-ons-and-pull-offs), here and in a
   harmony.

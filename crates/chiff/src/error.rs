@@ -3,9 +3,9 @@ use core::fmt;
 use crate::instrument::{Capability, InstrumentKind};
 use crate::time::Micros;
 
-/// Why a sound was not rendered or a track not taken. `at`: the step of
-/// a run or the note of a chord at fault, `None` for a single note; in a
-/// track, the event at fault (its place in `Track::events`).
+/// Why a sound was not rendered or a track not taken. `at`: the note
+/// of a chord at fault, `None` for a single note; in a track, the event at
+/// fault (its place in `Track::events`).
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Error {
@@ -16,7 +16,7 @@ pub enum Error {
     /// instrument renders at the sample rate (see [`crate::Instrument`];
     /// at most half the sample rate).
     InvalidPitch { hz: f64, at: Option<usize> },
-    /// At most 0, a note, chord or run above 60 s.
+    /// At most 0, or a note or chord above 60 s.
     InvalidLength { length: Micros, at: Option<usize> },
     /// A tongued attack fraction not in (0, 1].
     InvalidOnset {
@@ -41,8 +41,8 @@ pub enum Error {
     /// A vowel's formants outside 50 Hz to 10 kHz, or not rising as its
     /// singer sings them: the pair of singer and vowel is refused, not the
     /// singer, who sings other vowels (see [`crate::VowelFormants`] and
-    /// [`crate::Singer::f2_scale`]); `at`: the step of a run whose vowel
-    /// it is, `None` for the voice's own vowel, within a run too. The order of F1, F2 and F3 is
+    /// [`crate::Singer::f2_scale`]); `at`: the event of a track whose vowel
+    /// it is, `None` for the voice's own vowel. The order of F1, F2 and F3 is
     /// judged after the singer's formant and F2 scales, so what is refused
     /// depends on the singer; and before F1 is raised to follow a high note,
     /// so a vowel let through can still end with F1 above F2 on high notes
@@ -82,7 +82,7 @@ pub enum Error {
     },
     /// A4 outside 220 to 880 Hz, a range that holds historical pitches.
     InvalidA4(f64),
-    /// A key above 127, of a note (`None`) or of a run's step at `at`
+    /// A key above 127, of a note (`None`) or of the event at `at`
     /// ([`crate::Note::key`]); one the tuning table's keyboard map leaves
     /// out, or one it tunes to no finite Hz above 0; `None` from
     /// `TuningTable` itself.

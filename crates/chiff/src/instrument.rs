@@ -76,22 +76,19 @@ pub enum InstrumentKind {
 pub enum Capability {
     /// A single note, [`crate::Sound::Note`]. The percussion plays none.
     Note,
-    /// Notes one after another, [`crate::Sound::Run`].
-    Run,
     /// Notes at once as one gesture, [`crate::Sound::Chord`].
     Chord,
     /// A tongued onset, [`crate::Onset::Tongued`].
     Tongued,
-    /// A step joined to the one before without an attack,
+    /// A note of a track joined to the one before without an attack,
     /// [`crate::Join::Slur`].
     Slur,
     /// A hit of a percussion instrument, [`crate::Sound::Hit`], or a
     /// track of them, `Style::Hits`.
     Hit,
-    /// A phone of its own on a step of a run, [`crate::StepNote::phone`],
-    /// or a note of a track, [`crate::TrackNote::phone`].
+    /// A phone of its own on a note of a track, [`crate::TrackNote::phone`].
     /// The voice supports it, but refuses a hum ([`crate::Phone::Hum`])
-    /// on a step for now, and a vowel on a step while it hums, as
+    /// there for now, and a vowel there while it hums, as
     /// [`crate::Error::Unsupported`] with this capability.
     Phone,
     /// A track of notes one after another, `Style::Melody`.
@@ -201,7 +198,7 @@ pub enum HarpKind {
 /// The clarinet, its breath heard with it: by default a B♭ clarinet, a
 /// bass clarinet below D3; or the bass or the B♭ clarinet alone. A note is
 /// blown for its length, its tone and breath fading out over 60 ms after; so
-/// is a note of a run before a rest and its last. The others fade out over
+/// is a note of a melody before a rest and its last. The others fade out over
 /// 50 ms up to where the next begins, or, before a slurred note, over the slur's
 /// crossfade, which ends after that note starts: 20 ms below A4 and 50 ms
 /// from A4, on the bass clarinet alone from A3.
@@ -226,8 +223,8 @@ impl Clarinet {
 }
 
 /// The cello, bowed. A note is bowed for its length and rings on for 600 ms
-/// once the bow has left; so is a note of a run before a rest and its last. A
-/// note of a run slurred to the one before stays on its bow; any other turns
+/// once the bow has left; so is a note of a melody before a rest and its last. A
+/// note of a melody slurred to the one before stays on its bow; any other turns
 /// the bow.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -313,7 +310,7 @@ pub struct Metronome {}
 /// The flute: the bass, alto and concert flute and the piccolo, by
 /// default with the vibrato they were recorded with. A note is blown for
 /// its length, its tone fading out over 80 ms after and its breath over
-/// 150 ms; so is a note of a run before a rest and its last. The others fade
+/// 150 ms; so is a note of a melody before a rest and its last. The others fade
 /// out over 50 ms up to where the next begins, or, before a slurred note, over the slur's crossfade of 70 to 110 ms, which ends after that
 /// note starts.
 #[non_exhaustive]
@@ -359,7 +356,7 @@ impl Flute {
     ///
     /// A note's vibrato sets in 300 ms after it starts and grows over
     /// 300 ms more, so a note shorter than 300 ms does not swing; every
-    /// note of a run starts its own. A slurred note is read from its
+    /// note of a melody starts its own. A slurred note is read from its
     /// layer past its held attack, so its clock is already running when
     /// it is heard: it sets in sooner, by the part skipped, and a short
     /// one can swing a little. The harmonics and the breath swell with
@@ -576,36 +573,23 @@ impl Instrument {
                     | Capability::Harmony
             ) | (
                 InstrumentKind::Guitar,
-                Capability::Run | Capability::Slur | Capability::PalmMute
+                Capability::Slur | Capability::PalmMute
             ) | (
                 InstrumentKind::Flute | InstrumentKind::Clarinet,
                 Capability::Note
-                    | Capability::Run
                     | Capability::Tongued
                     | Capability::Slur
                     | Capability::Melody
                     | Capability::Harmony
             ) | (
                 InstrumentKind::Cello,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
+                Capability::Note | Capability::Tongued | Capability::Slur | Capability::Melody
             ) | (
                 InstrumentKind::Voice,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Slur
-                    | Capability::Phone
-                    | Capability::Melody
+                Capability::Note | Capability::Slur | Capability::Phone | Capability::Melody
             ) | (
                 InstrumentKind::Organ,
-                Capability::Note
-                    | Capability::Run
-                    | Capability::Chord
-                    | Capability::Melody
-                    | Capability::Harmony
+                Capability::Note | Capability::Chord | Capability::Melody | Capability::Harmony
             ) | (
                 InstrumentKind::Claves | InstrumentKind::Metronome,
                 Capability::Hit
@@ -682,7 +666,6 @@ mod tests {
         ];
         let capabilities = [
             Capability::Note,
-            Capability::Run,
             Capability::Chord,
             Capability::Tongued,
             Capability::Slur,
@@ -724,7 +707,6 @@ mod tests {
                     Capability::PalmMute => guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
-                    Capability::Run => wind || organ || voice || cello || guitar,
                     Capability::Tongued => wind || cello,
                     Capability::Slur => wind || voice || cello || guitar,
                     Capability::Hit => percussion,

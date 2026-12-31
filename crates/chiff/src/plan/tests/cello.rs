@@ -1,30 +1,22 @@
 //! Melodies of the cello, in passages.
 
 use super::*;
+use crate::plan::legato::Legato;
 use crate::{Cello, Ornament, play_ornaments};
 
 fn cello() -> Instrument {
     Instrument::Cello(Cello::default())
 }
 
-/// `notes`, each a key, a length and a rest after it in ms, from `start` on, as a
-/// melody and as the run of the same notes.
-fn tune(notes: &[(u8, i64, i64)], start: i64) -> (Track, Run) {
+/// `notes`, each a key, a length and a rest after it in ms, from `start` on.
+fn tune(notes: &[(u8, i64, i64)], start: i64) -> Track {
     let mut at = start;
-    let (mut events, mut steps) = (Vec::new(), Vec::new());
+    let mut events = Vec::new();
     for &(key, length, rest) in notes {
         events.push(note(key, at, length));
-        let hz = crate::plan::tuning::key_hz(key, 0.0, 440.0);
-        steps.push(Step::note(hz, ms(length)));
-        if rest > 0 {
-            steps.push(Step::rest(ms(rest)));
-        }
         at += length + rest;
     }
-    (
-        Track::new(cello(), Style::Melody, events).seed(3),
-        Run::new(cello(), steps).seed(3),
-    )
+    Track::new(cello(), Style::Melody, events).seed(3)
 }
 
 /// Two lines that end on a long note, a rest between them, then one more.
@@ -39,14 +31,10 @@ fn song() -> Vec<(u8, i64, i64)> {
     notes
 }
 
-fn power(samples: &[f32]) -> f64 {
-    samples.iter().map(|&x| f64::from(x).powi(2)).sum()
-}
-
-/// A tune of one phrase is level 1's run of the same notes, bit for bit: slurs,
-/// repeats, short rests and all.
+/// A tune of one phrase is one passage, wherever it starts: slurs, repeats, short
+/// rests and all.
 #[test]
-fn plays_a_phrase_as_its_run() {
+fn plays_a_phrase_in_one_passage() {
     let notes = [
         (50, 500, 0),
         (52, 100, 0),
@@ -55,15 +43,10 @@ fn plays_a_phrase_as_its_run() {
         (57, 700, 0),
         (45, 900, 0),
     ];
-    let (track, run) = tune(&notes, 0);
-    let (plan, mix) = mixed(&track);
+    let plan = session().plan(&tune(&notes, 0)).unwrap();
     assert_eq!(plan.placements().len(), 1);
-    let whole = session().renderer().render(&Sound::Run(run)).unwrap();
-    assert!(mix == whole.samples);
-    assert_eq!(plan.lead_in(), whole.lead_in as u64);
-    assert_eq!(plan.held(), whole.lead_in as u64 + 2_820 * 48);
-    // Wherever it starts.
-    let (later, _) = mixed(&tune(&notes, 1_000).0);
+    assert_eq!(plan.held(), plan.lead_in() + 2_820 * 48);
+    let later = session().plan(&tune(&notes, 1_000)).unwrap();
     assert_eq!(later.clips(), plan.clips());
     assert_eq!(later.lead_in(), 0);
     assert_eq!(later.placements()[0].at, 48_000 - plan.lead_in());
@@ -73,26 +56,27 @@ fn plays_a_phrase_as_its_run() {
 #[test]
 fn keeps_a_melody_on_its_strings_at_any_a4() {
     let session = session().a4(415.0);
-    let (track, run) = tune(&[(50, 500, 0), (57, 700, 0), (43, 900, 0)], 0);
+    let track = tune(&[(50, 500, 0), (57, 700, 0), (43, 900, 0)], 0);
     let plan = session.plan(&track).unwrap();
+    let melody = plan.clips()[0].as_legato().unwrap();
+    assert_eq!(melody.instrument, cello().strung_to(415.0));
     let mut renderer = session.renderer();
-    let played = renderer.render(plan.clips()[0].sound()).unwrap().samples;
-    let steps = [(50, 500), (57, 700), (43, 900)]
-        .map(|(key, length)| Step::note(crate::plan::tuning::key_hz(key, 0.0, 415.0), ms(length)));
-    let mut on = |cello| {
-        let run = Run::new(cello, steps.to_vec()).seed(run.seed);
-        renderer.render(&Sound::Run(run)).unwrap().samples
+    let mut on = |instrument| {
+        let mut samples = Vec::new();
+        let melody = Legato {
+            instrument,
+            ..melody.clone()
+        };
+        renderer.render_legato(&melody, &mut samples);
+        samples
     };
-    assert!(played == on(cello().strung_to(415.0)));
-    assert!(played != on(cello()));
+    assert!(on(cello().strung_to(415.0)) != on(cello()));
 }
 
-/// A longer one is rendered phrase by phrase, and led as its run all the same:
-/// added, they are the run but around where a bow takes the string over.
+/// A longer one is rendered phrase by phrase.
 #[test]
 fn plays_a_longer_melody_in_passages() {
-    let (track, run) = tune(&song(), 0);
-    let (plan, mix) = mixed(&track);
+    let plan = session().plan(&tune(&song(), 0)).unwrap();
     let starts: Vec<u64> = plan.placements().iter().map(|p| p.at).collect();
     // Each begins sooner by up to its first bow's attack.
     let from_0 = |at: u64| at as i64 - plan.lead_in() as i64;
@@ -100,22 +84,13 @@ fn plays_a_longer_melody_in_passages() {
     for (&at, written) in starts.iter().zip([0, 6_000 * 48, 11_600 * 48]) {
         assert!((1..4_800).contains(&(written - from_0(at))), "{starts:?}");
     }
-    let whole = session().renderer().render(&Sound::Run(run)).unwrap();
-    assert_eq!(mix.len(), whole.samples.len());
-    let apart: Vec<f32> = mix.iter().zip(&whole.samples).map(|(a, b)| a - b).collect();
-    // The first two passages and what rings on from them.
-    let (first, last) = apart.split_at(starts[2] as usize);
-    assert!(power(first) < 1e-6 * power(&mix[..first.len()]));
-    // In the third the string swings from elsewhere, as strong.
-    let of = |samples: &[f32]| 10.0 * power(&samples[samples.len() - last.len()..]).log10();
-    assert!((of(&mix) - of(&whole.samples)).abs() < 0.3);
 }
 
 /// A trill, which starts on another pitch, does not change how the tune is
 /// phrased.
 #[test]
 fn phrases_an_ornamented_melody_as_it_is_written() {
-    let (track, _) = tune(&song(), 0);
+    let track = tune(&song(), 0);
     let signs = [(3, Ornament::Trill), (9, Ornament::ClosedTrill)];
     let ornamented = play_ornaments(track.clone(), &signs, None);
     assert!(ornamented.events.len() > track.events.len());
@@ -132,19 +107,19 @@ fn phrases_an_ornamented_melody_as_it_is_written() {
 #[test]
 fn plays_more_than_a_minute() {
     let notes: Vec<_> = (0..6).flat_map(|_| song()).collect();
-    let (track, _) = tune(&notes, 0);
+    let track = tune(&notes, 0);
     let plan = session().plan(&track).unwrap();
     assert!(plan.held() > 100 * 48_000);
     assert!(plan.clips().iter().all(|clip| clip.samples() < 20 * 48_000));
     // Quick notes of a pitch, which have no better place to part.
     let same = vec![(50, 250, 0); 400];
-    let plan = session().plan(&tune(&same, 0).0).unwrap();
+    let plan = session().plan(&tune(&same, 0)).unwrap();
     assert!(plan.clips().iter().all(|clip| clip.samples() < 50 * 48_000));
 }
 
 #[test]
 fn reaches_the_gain_of_a_note_as_the_bow_turns() {
-    let (mut track, _) = tune(&[(50, 500, 0), (52, 500, 0), (55, 500, 0)], 0);
+    let mut track = tune(&[(50, 500, 0), (52, 500, 0), (55, 500, 0)], 0);
     let gains = [(-6.0, None), (-6.0, None), (0.0, Some(1.0))];
     for (event, (gain, weight)) in track.events.iter_mut().zip(gains) {
         let Event::Note(note) = event else { panic!() };
@@ -165,7 +140,7 @@ fn reaches_the_gain_of_a_note_as_the_bow_turns() {
 
 #[test]
 fn ends_where_the_track_does() {
-    let (track, _) = tune(&song(), 0);
+    let track = tune(&song(), 0);
     let plan = session().plan(&track).unwrap();
     let held = plan.lead_in() + 17_000 * 48;
     assert_eq!((plan.held(), plan.samples()), (held, held + 600 * 48));
@@ -186,7 +161,7 @@ fn ends_where_the_track_does() {
 #[test]
 fn ids_passages_apart() {
     let id = |notes: &[(u8, i64, i64)], join| {
-        let (mut track, _) = tune(notes, 0);
+        let mut track = tune(notes, 0);
         let Event::Note(note) = &mut track.events[1] else {
             panic!()
         };

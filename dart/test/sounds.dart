@@ -9,11 +9,6 @@ const _requests = {
       '{"note": {"instrument": {"organ": {}}, "hz": 261.63, "length": 400000}}',
   'a voice':
       '{"note": {"instrument": {"voice": {"singer": {"base": "female"}}}, "hz": 220.0, "length": 600000}}',
-  'a run':
-      '{"run": {"instrument": {"flute": {}}, "steps": ['
-      '{"note": {"hz": 440.0, "length": 200000}}, '
-      '{"note": {"hz": 494.0, "length": 200000}}, '
-      '{"note": {"hz": 523.25, "length": 300000}}]}}',
 };
 
 Map<String, Object?> _track(String instrument, List<int> keys) => {
@@ -35,8 +30,16 @@ Map<String, Object?> _track(String instrument, List<int> keys) => {
 Map<String, Float32List> sounds() => {
   for (final MapEntry(key: name, value: request) in _requests.entries)
     name: render(request, _rate, organ: true).samples,
+  'a melody': _melody(),
   'a timeline': _timeline(),
 };
+
+Float32List _melody() {
+  final session = ChiffSession({'sample_rate': _rate});
+  final rendered = session.render(_track('flute', [69, 71, 72])).samples;
+  session.dispose();
+  return rendered;
+}
 
 Float32List _timeline() {
   final session = ChiffSession({'sample_rate': _rate}, organ: true);

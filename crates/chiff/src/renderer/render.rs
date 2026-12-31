@@ -4,17 +4,18 @@ use super::check::{check_harpsichord, check_vibrato, unsupported};
 use super::{MAX_RENDER, Renderer, Samples};
 use crate::error::Error;
 use crate::instrument::{
-    Capability, Closing, Guitar, Instrument, OrganTouch, Piano, cello, clarinet, claves, flute,
-    guitar, harp, harpsichord, metronome, organ, piano, plain_tone, voice,
+    Capability, Closing, Guitar, Instrument, Piano, cello, clarinet, claves, flute, guitar, harp,
+    harpsichord, metronome, organ, piano, plain_tone, voice,
 };
+use crate::plan::legato::{Legato, LegatoKind};
 use crate::plan::{MIN_CLIP, coda};
-use crate::sound::{Chord, Note, Onset, Sound, Step, Strength};
+use crate::sound::{Chord, Note, Onset, Sound, Strength};
 use crate::synth::fade_out;
 use crate::time::{Micros, samples_for};
 
 impl Renderer {
     /// The start alone of `note`, tongued on the flute or the clarinet,
-    /// cut at its length with no release, as a run renders it before it
+    /// cut at its length with no release, as a melody renders it before it
     /// goes on as the note of its own attack.
     pub(crate) fn render_start(&mut self, note: &Note) -> Result<Samples, Error> {
         self.check_note(note, MAX_RENDER)?;
@@ -102,27 +103,6 @@ impl Renderer {
                     }
                 }
                 Ok(0)
-            }
-            Sound::Run(run) => {
-                match &run.instrument {
-                    Instrument::Voice(sung) => {
-                        self.check_sung(sung, run)?;
-                        self.scratch.lead_in = voice::render_run(
-                            &run.steps,
-                            sung,
-                            true,
-                            run.seed as i64,
-                            self.sample_rate,
-                            &mut self.scratch,
-                            out,
-                        );
-                    }
-                    _ => {
-                        self.render_clip_into(sound, out)?;
-                    }
-                }
-                let held = samples_for(last_end(&run.steps), self.sample_rate) as usize;
-                Ok((self.scratch.lead_in + held).min(out.len() - start))
             }
             Sound::Hit(_) => self.render_clip_into(sound, out),
         }
@@ -327,102 +307,6 @@ impl Renderer {
                     Err(unsupported(&note.instrument, Capability::Note))
                 }
             },
-            Sound::Run(run) => {
-                let start = out.len();
-                let lead_in = match run.instrument {
-                    Instrument::Organ(organ) => {
-                        let stops = self.organ_stops(organ)?;
-                        if organ.touch == OrganTouch::Articulated {
-                            return Err(unsupported(&run.instrument, Capability::Run));
-                        }
-                        self.check_run(run)?;
-                        organ::run::render(
-                            stops,
-                            organ,
-                            &run.steps,
-                            run.seed as i64,
-                            self.sample_rate,
-                            &mut self.scratch,
-                            out,
-                        )
-                    }
-                    Instrument::Guitar(ref guitar) if !run.emphases.is_empty() => {
-                        // Checked note by note by the planner.
-                        guitar::render_slurred(
-                            guitar,
-                            &run.steps,
-                            &run.emphases,
-                            run.palm_mute,
-                            run.seed,
-                            self.sample_rate,
-                            &mut self.scratch,
-                            out,
-                        );
-                        0
-                    }
-                    Instrument::Guitar(ref guitar) => {
-                        self.check_run(run)?;
-                        guitar::render_run(
-                            guitar,
-                            &run.steps,
-                            run.seed,
-                            self.sample_rate,
-                            &mut self.scratch,
-                            out,
-                        )
-                    }
-                    Instrument::Flute(ref flute) => {
-                        check_vibrato(flute.vibrato)?;
-                        self.check_run(run)?;
-                        flute::run::render(
-                            &run.steps,
-                            flute,
-                            run.seed as i64,
-                            self.sample_rate,
-                            &mut self.scratch,
-                            out,
-                        )
-                    }
-                    Instrument::Voice(ref sung) => {
-                        self.check_sung(sung, run)?;
-                        voice::render_run(
-                            &run.steps,
-                            sung,
-                            false,
-                            run.seed as i64,
-                            self.sample_rate,
-                            &mut self.scratch,
-                            out,
-                        )
-                    }
-                    Instrument::Cello(ref cello) => {
-                        check_vibrato(cello.vibrato)?;
-                        let rate = self.sample_rate;
-                        if let Some(passage) = &run.passage {
-                            // Checked note by note by the planner.
-                            cello::passage::render(cello, run, passage, rate, out);
-                            0
-                        } else {
-                            self.check_run(run)?;
-                            cello::render_run(cello, &run.steps, run.seed as i64, rate, out)
-                        }
-                    }
-                    Instrument::Clarinet(ref clarinet) => {
-                        self.check_run(run)?;
-                        clarinet::run::render(
-                            &run.steps,
-                            clarinet.sound,
-                            run.seed as i64,
-                            self.sample_rate,
-                            &mut self.scratch,
-                            out,
-                        )
-                    }
-                    _ => return Err(unsupported(&run.instrument, Capability::Run)),
-                };
-                self.scratch.lead_in = lead_in;
-                Ok(out.len() - start)
-            }
             Sound::Chord(chord) => match chord.instrument {
                 Instrument::Harp(ref instrument) => {
                     let starts = self.check_chord(chord, MAX_RENDER)?;
@@ -518,6 +402,27 @@ impl Renderer {
         }
     }
 
+    /// Appends `legato`, checked note by note by the planner, to `out`; returns how
+    /// many samples before its first note it starts.
+    pub(crate) fn render_legato(&mut self, legato: &Legato, out: &mut Vec<f32>) -> usize {
+        let (steps, seed, rate) = (&legato.steps, legato.seed, self.sample_rate);
+        match (&legato.instrument, &legato.kind) {
+            (Instrument::Voice(voice), LegatoKind::Sung) => {
+                voice::render_line(steps, voice, seed as i64, rate, &mut self.scratch, out)
+            }
+            (Instrument::Cello(cello), LegatoKind::Bowed(passage)) => {
+                cello::passage::render(cello, legato, passage, rate, out);
+                0
+            }
+            (Instrument::Guitar(guitar), LegatoKind::Slurred { emphases, palm }) => {
+                let scratch = &mut self.scratch;
+                guitar::render_slurred(guitar, steps, emphases, *palm, seed, rate, scratch, out);
+                0
+            }
+            _ => unreachable!("{:?} has its own kind", legato.instrument.kind()),
+        }
+    }
+
     /// Appends the flute's or the clarinet's `note`, with `start_only` as
     /// the start of a longer note, cut at its length with no release or
     /// tail; other instruments are `Unsupported` as tongued.
@@ -608,19 +513,4 @@ fn lasting(sound: &Sound, length: Micros) -> Sound {
         Sound::Chord(chord) => Sound::Chord(Chord { length, ..chord }),
         sound => sound,
     }
-}
-
-/// Where the last note of `steps` ends.
-fn last_end(steps: &[Step]) -> Micros {
-    let (mut at, mut last) = (0, 0);
-    for step in steps {
-        match step {
-            Step::Note(note) => {
-                at += note.length.0;
-                last = at;
-            }
-            Step::Rest(length) => at += length.0,
-        }
-    }
-    Micros(last)
 }

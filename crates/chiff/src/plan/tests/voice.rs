@@ -2,39 +2,10 @@
 
 use super::*;
 
-/// A melody of a glide, a vowel of its own, a repeat, a short repeat, a
-/// rest and a note started anew, and the run of the same notes.
-fn song(voice: Voice, seed: u64) -> (Track, Run) {
-    let notes = [
-        sung(57, 0, 300),
-        sung(60, 300, 200).phone(Vowel::O),
-        sung(60, 500, 80),
-        sung(60, 580, 250),
-        sung(62, 1000, 300),
-        sung(64, 1300, 301).join(Join::Onset(Onset::Natural)),
-    ];
-    let hz = |key| crate::plan::tuning::key_hz(key, 0.0, 440.0);
-    let anew = Join::Onset(Onset::Natural);
-    let steps = vec![
-        Step::note(hz(57), ms(300)),
-        Step::sung(hz(60), ms(200), Join::Auto, Vowel::O),
-        Step::note(hz(60), ms(80)),
-        Step::note(hz(60), ms(250)),
-        Step::rest(ms(170)),
-        Step::note(hz(62), ms(300)),
-        Step::joined(hz(64), ms(301), anew),
-    ];
-    let voice = Instrument::Voice(voice);
-    let events = notes.into_iter().map(Event::Note).collect();
-    (
-        Track::new(voice.clone(), Style::Melody, events).seed(seed),
-        Run::new(voice, steps).seed(seed),
-    )
-}
-
-/// Bit for bit level 1's run of the same notes, held to its peak limit.
+/// A line ends at a rest, a repeat, short or not, and a note started anew; a glide
+/// and a vowel of its own go on in it.
 #[test]
-fn sings_a_melody_as_its_run() {
+fn sings_a_melody_in_lines() {
     let man = Voice::new(Singer::male().persona(3));
     let cases = [
         (Voice::new(Singer::female()), 0),
@@ -42,9 +13,17 @@ fn sings_a_melody_as_its_run() {
         (man.blend(VoiceBlend::Lead).approach_for(ms(200)), 2),
     ];
     for (voice, seed) in cases {
-        let (track, run) = song(voice, seed);
-        let (plan, mut mix) = mixed(&track);
-        crate::synth::run::hold_peak(&mut mix);
+        let notes = [
+            sung(57, 0, 300),
+            sung(60, 300, 200).phone(Vowel::O),
+            sung(60, 500, 80),
+            sung(60, 580, 250),
+            sung(62, 1000, 300),
+            sung(64, 1300, 301).join(Join::Onset(Onset::Natural)),
+        ];
+        let events = notes.into_iter().map(Event::Note).collect();
+        let track = Track::new(Instrument::Voice(voice), Style::Melody, events).seed(seed);
+        let plan = session().plan(&track).unwrap();
         // As much sooner as the voice takes to set in, but where a short note
         // before leaves it too little time.
         let lead_in = plan.lead_in();
@@ -52,9 +31,6 @@ fn sings_a_melody_as_its_run() {
         assert_eq!(starts[..2], [0, 24_000]);
         assert!((27_840..=27_840 + lead_in).contains(&starts[2]));
         assert_eq!(starts[3..], [48_000, 62_400]);
-        let whole = session().renderer().render(&Sound::Run(run)).unwrap();
-        assert_eq!(mix.len(), whole.samples.len());
-        assert!(mix == whole.samples);
     }
 }
 

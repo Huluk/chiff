@@ -1,6 +1,6 @@
 //! A melody in passages, for the planner: each a phrase or more, rendered by
 //! itself, so that a long melody sounds before all of it is rendered. The bows
-//! are led over the whole melody. Added, the passages are the run of the whole
+//! are led over the whole melody. Added, the passages are the whole rendered at once
 //! up to the first of them, and past it but for how far in its swing the string
 //! is where one takes over.
 
@@ -11,13 +11,13 @@ use super::phrase::{Led, lead};
 use super::strings::string_of;
 use super::{RELEASE, bowed, close};
 use crate::instrument::Cello;
-use crate::sound::{Run, Step};
+use crate::plan::legato::{Legato, Step};
 use crate::time::{Micros, samples_for};
 
 /// From how long on a passage ends also where the pitch goes on into the next.
 const LONG: f64 = 30.0;
 
-/// The part of a melody that a run plays: its steps hold a note more before and
+/// The part of a melody that a clip plays: its steps hold a note more before and
 /// after, where there is one, as the bow comes from there and goes on there.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Passage {
@@ -102,13 +102,13 @@ fn parts(last: &Bowed, next: &Bowed) -> bool {
     !last.joined || string(last) != string(next) || last.hz != next.hz
 }
 
-/// The notes of `run`, a passage on `cello`, from the first it plays on, at sample 0; how
+/// The notes of `melody`, a passage on `cello`, from the first it plays on, at sample 0; how
 /// many samples after its steps begin that is, before them where negative, and how many
 /// it renders to.
-fn notes(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>, i64, usize) {
+fn notes(cello: &Cello, melody: &Legato, passage: &Passage, rate: u32) -> (Vec<Bowed>, i64, usize) {
     let before = usize::from(passage.before);
-    let seed = (run.seed as i64).wrapping_sub(before as i64);
-    let (mut notes, lead_in, _) = bowed(cello, &run.steps, seed, rate);
+    let seed = (melody.seed as i64).wrapping_sub(before as i64);
+    let (mut notes, lead_in, _) = bowed(cello, &melody.steps, seed, rate);
     notes.drain(..before);
     let from = notes[0].start;
     for note in &mut notes {
@@ -119,7 +119,7 @@ fn notes(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>,
     }
     let mut at = Micros(0);
     let mut left = before + passage.count;
-    for step in &run.steps {
+    for step in &melody.steps {
         match step {
             Step::Rest(length) => at.0 += length.0,
             Step::Note(_) if left == 0 => break,
@@ -137,23 +137,23 @@ fn notes(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (Vec<Bowed>,
     (notes, from, total as usize)
 }
 
-/// How many samples after the start of the steps of `run`, `passage` on `cello`,
+/// How many samples after the start of the steps of `melody`, `passage` on `cello`,
 /// it sounds, before it where negative, and how many it renders to at `rate`.
-pub(crate) fn extent(cello: &Cello, run: &Run, passage: &Passage, rate: u32) -> (i64, usize) {
-    let (_, from, total) = notes(cello, run, passage, rate);
+pub(crate) fn extent(cello: &Cello, melody: &Legato, passage: &Passage, rate: u32) -> (i64, usize) {
+    let (_, from, total) = notes(cello, melody, passage, rate);
     (from, total)
 }
 
-/// Appends `run`, `passage` on `cello`, at `rate` to `out`; returns how many
+/// Appends `melody`, `passage` on `cello`, at `rate` to `out`; returns how many
 /// samples it appended.
 pub(crate) fn render(
     cello: &Cello,
-    run: &Run,
+    melody: &Legato,
     passage: &Passage,
     rate: u32,
     out: &mut Vec<f32>,
 ) -> usize {
-    let (notes, _, total) = notes(cello, run, passage, rate);
+    let (notes, _, total) = notes(cello, melody, passage, rate);
     let bows = notes[..passage.count]
         .iter()
         .enumerate()

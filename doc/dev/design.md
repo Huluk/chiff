@@ -8,7 +8,7 @@ know is in [concepts](../concepts.md), where the code is in
 
 | | Level 1: sounds | Level 2: tracks and timeline |
 |---|---|---|
-| Takes | an instrument configuration, Hz, length, seed; steps of a run or notes of a chord | performers, events in µs with MIDI keys, a tuning table, A4 |
+| Takes | an instrument configuration, Hz, length, seed; the notes of a chord | performers, events in µs with MIDI keys, a tuning table, A4 |
 | Gives | one sound at note loudness, f32, whole | the distinct sounds a track needs, each with an id; a mixer pulled block by block |
 | State | a `Renderer` holds the sample rate, data references and work buffers | `Session` (sample rate, A4, tuning), immutable `Track`s, `Timeline` |
 | Pages | [concepts](../concepts.md) | [tracks](../tracks.md), [the timeline](../timeline.md), [the planner](planner.md) |
@@ -16,11 +16,12 @@ know is in [concepts](../concepts.md), where the code is in
 - *Level 1 first*: it holds the costly, instrument-specific synthesis,
   and each sound can be checked on its own. Level 2 holds the rules of
   when notes start and end, built on sounds that are right.
-- *Runs at level 1*: a slurred wind note is shaped by the note before
-  it, so a caller with pitches and lengths alone (a CLI, Python) can ask
-  for a slurred phrase without level 2.
-- Rejected: one note only at level 1 (slurs could not be asked for);
-  level 2 only (a caller with Hz and lengths would need a tuning table
+- *Slurs at level 2 alone*: up to 0.2 level 1 had runs too, `Sound::Run`, notes one after
+  another in Hz. They were a second way to play a melody, with less: no weights, no gains, no
+  emphasis. The owner dropped them for 0.3 (2026-12-31). A single track needs no timeline
+  (`Session::render`), and `Pitch::Exact` takes any pitch. Inside, `plan/legato.rs` is what is
+  left of them: notes joined into one clip.
+- Rejected: level 2 only (a caller with Hz and lengths would need a tuning table
   and MIDI numbers for one sound); a whole song as a unit (it invites
   rendering a song ahead; level 2 renders only distinct sounds and mixes
   on demand).

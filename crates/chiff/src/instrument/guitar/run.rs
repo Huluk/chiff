@@ -1,9 +1,10 @@
-//! Runs: notes plucked one after another, or slurred on a string that
+//! Notes plucked one after another, or slurred on a string that
 //! sounds on, a finger of the left hand hammered onto it or pulled off.
 
 use crate::instrument::{Guitar, GuitarAttack};
 use crate::math::{self, note_of};
-use crate::sound::{Join, Step};
+use crate::plan::legato::Step;
+use crate::sound::Join;
 use crate::synth::loudness::weight_at;
 use crate::synth::{double_rate, render_rate};
 use crate::time::{Micros, samples_for};
@@ -48,7 +49,7 @@ const LOUDEST: f64 = 0.4;
 /// A damped string is silent by then.
 const DAMPED_BY: Micros = Micros(700_000);
 
-/// A note of a run, from its step's start to its end.
+/// A note, from its step's start to its end.
 struct Note {
     hz: f64,
     start: Micros,
@@ -84,31 +85,6 @@ fn lasting(notes: &[Note], steps: Micros, release: Micros) -> Micros {
     Micros(steps.0.max(released))
 }
 
-/// A run on a guitar's body before its level is set, and when its last
-/// note starts.
-pub(super) fn sound(
-    guitar: &Guitar,
-    steps: &[Step],
-    seed: u64,
-    release: Micros,
-    sample_rate: u32,
-) -> (Vec<f64>, Micros) {
-    let (notes, steps) = notes_of(steps);
-    let last = notes.last().map_or(Micros(0), |note| note.start);
-    let palm = PalmMute::OFF;
-    let sound = played(
-        guitar,
-        &notes,
-        steps,
-        None,
-        palm,
-        seed,
-        release,
-        sample_rate,
-    );
-    (sound, last)
-}
-
 /// The notes of `steps`, slurred on one string, each with its emphasis of
 /// `emphases` and all under `palm`, before their level is set, and the first of them plucked alone on
 /// that string, whose level they have.
@@ -138,7 +114,6 @@ pub(super) fn slurred(
         place: drawn(string, seed).place,
     };
     let alone = Played::new(kind, &[first], seed, sample_rate);
-    let emphases = Some(emphases);
     let sound = played(
         guitar,
         &notes,
@@ -152,15 +127,15 @@ pub(super) fn slurred(
     (sound, alone)
 }
 
-/// `notes`, over `steps`, under `palm` on a guitar's body before their level is set. With
-/// `emphases`, one for each, a string starts at the level of a stroke of gain 1,
-/// else every pluck is evened to one loudness.
+/// `notes`, over `steps`, under `palm` on a guitar's body before their level is set,
+/// each with its emphasis of `emphases`. A string starts at the level of a stroke of
+/// gain 1.
 #[allow(clippy::too_many_arguments)]
 fn played(
     guitar: &Guitar,
     notes: &[Note],
     steps: Micros,
-    emphases: Option<&[f64]>,
+    emphases: &[f64],
     palm: PalmMute,
     seed: u64,
     release: Micros,
@@ -179,7 +154,7 @@ fn played(
             0 => 0,
             _ => seed.wrapping_add(index as u64),
         };
-        let emphases = emphases.map(|emphases| &emphases[index..]);
+        let emphases = &emphases[index..];
         let (from, sounding) = on_a_string(guitar, phrase, emphases, palm, seed, &body, rate, {
             |sounding, from, until| {
                 sounding.pull_until(&mut force[from.min(count)..], until - from, rate);
@@ -208,7 +183,7 @@ fn played(
 fn on_a_string(
     guitar: &Guitar,
     phrase: &[Note],
-    emphases: Option<&[f64]>,
+    emphases: &[f64],
     palm: PalmMute,
     seed: u64,
     body: &Body,
@@ -229,7 +204,7 @@ fn on_a_string(
         attack: guitar.attack.unwrap_or(GuitarAttack::Finger),
         strummed: false,
         palm,
-        emphasis: emphases.map_or(0.0, |emphases| emphases[i]),
+        emphasis: emphases[i],
         gain,
         place: drawn(string, seeds(0)).place,
     };
@@ -242,10 +217,8 @@ fn on_a_string(
     let mut gains: Vec<f64> = (0..phrase.len())
         .map(|i| 1.0 / loudness(pluck(open(i)).held(), body, rate))
         .collect();
-    if emphases.is_some() {
-        let first = gains[0];
-        gains.iter_mut().for_each(|gain| *gain /= first);
-    }
+    let first = gains[0];
+    gains.iter_mut().for_each(|gain| *gain /= first);
     let mut sounding = pluck(stroke(0, gains[0]));
     // The notes slurred to follow the pluck as late as it slips off.
     let late = sounding.starts();
@@ -285,7 +258,7 @@ pub(super) fn last_swinging(
     let (from, last) = on_a_string(
         guitar,
         &notes,
-        Some(emphases),
+        emphases,
         palm,
         seed,
         &body,

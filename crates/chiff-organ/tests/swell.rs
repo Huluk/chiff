@@ -1,8 +1,8 @@
 //! The organ's swell box.
 
 use chiff::{
-    Event, Instrument, Micros, Note, Organ, Part, Pitch, Registration, Renderer, Run, Session,
-    Sound, Step, Style, Swell, Timeline, Track, TrackNote,
+    Event, Instrument, Micros, Note, Organ, Part, Pitch, Registration, Renderer, Session, Sound,
+    Style, Swell, Timeline, Track, TrackNote,
 };
 
 fn organ(swell: Swell) -> Instrument {
@@ -48,12 +48,18 @@ fn gets_quieter_and_duller_as_it_closes() {
 }
 
 #[test]
-fn takes_as_much_from_a_run_as_from_a_note() {
-    let run = |swell| {
-        let steps = vec![Step::note(261.6, Micros(500_000))];
-        render(&Sound::Run(Run::new(organ(swell), steps)))
+fn takes_as_much_from_a_melody_as_from_a_note() {
+    let session = Session::new(48_000).unwrap().with_data(chiff_organ::data());
+    let melody = |swell| {
+        let c4 = Pitch::Exact {
+            key: 60,
+            cents: 1200.0 * (261.6f64 / 261.6255653).log2(),
+        };
+        let note = TrackNote::new(c4, Micros(0), Micros(500_000));
+        let track = Track::new(organ(swell), Style::Melody, vec![Event::Note(note)]);
+        session.render(&track).unwrap().samples
     };
-    let taken = levels(&run(Swell::OPEN)).0 - levels(&run(Swell::CLOSED)).0;
+    let taken = levels(&melody(Swell::OPEN)).0 - levels(&melody(Swell::CLOSED)).0;
     let of_note = levels(&note(261.6, Swell::OPEN)).0 - levels(&note(261.6, Swell::CLOSED)).0;
     assert!((taken - of_note).abs() < 0.2, "{taken} {of_note}");
 }
@@ -72,7 +78,11 @@ fn keeps_two_openings_of_one_note_apart_in_a_timeline() {
     let mixed = |swells: &[Swell]| {
         let mut timeline = Timeline::new(48_000).unwrap();
         for &swell in swells {
-            let note = TrackNote::new(Pitch::Key(60), Micros(0), Micros(500_000));
+            let c4 = Pitch::Exact {
+                key: 60,
+                cents: 1200.0 * (261.6f64 / 261.6255653).log2(),
+            };
+            let note = TrackNote::new(c4, Micros(0), Micros(500_000));
             let track = Track::new(organ(swell), Style::Melody, vec![Event::Note(note)]);
             let part = Part::track(&session, &track.gain_db(-12.0)).unwrap();
             timeline.add(part).unwrap();

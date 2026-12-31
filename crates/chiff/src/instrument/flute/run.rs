@@ -1,16 +1,11 @@
-//! The flute's runs: Tontreffer's `SequenceRequest` of the flute
+//! The flute's melodies: Tontreffer's `SequenceRequest` of the flute
 //! (`tone/request.dart`) with its `fluteArticulation`
 //! (`instrument/articulation.dart`), played as [`crate::synth::run`]
 //! has it.
 
-use crate::instrument::Flute;
 use crate::pitch::Key;
-use crate::renderer::Scratch;
-use crate::sound::Step;
-use crate::synth::run::{self, Articulation};
+use crate::synth::run::Articulation;
 use crate::time::Micros;
-
-use super::{RELEASE, alone, attack_at, attack_point, render_note};
 
 /// How a flautist parts and joins the notes of a run. A tongued note
 /// following another closely speaks in 0.3 or 0.45 of the flute's own
@@ -34,31 +29,3 @@ pub(crate) const ARTICULATION: &Articulation = &Articulation {
         (Key::C6, Micros(110_000), Micros(120_000), Micros(60_000)),
     ],
 };
-
-/// Appends the run of `steps`, already checked, to `out` at `rate`, as
-/// `flute` plays it, its random parts drawn from `seed`; returns how many samples before
-/// its 0 it starts.
-pub(crate) fn render(
-    steps: &[Step],
-    flute: &Flute,
-    seed: i64,
-    rate: u32,
-    scratch: &mut Scratch,
-    out: &mut Vec<f32>,
-) -> usize {
-    let alone = alone(flute.sound);
-    run::render(
-        steps,
-        RELEASE,
-        ARTICULATION,
-        rate,
-        out,
-        |hz, emphasis| attack_at(hz, emphasis, alone),
-        |hz, share| attack_point(hz, share, alone, 0.0),
-        |hz, length, share, start_only, samples| {
-            render_note(
-                hz, length, flute, 0.0, share, start_only, seed, rate, scratch, samples,
-            );
-        },
-    )
-}

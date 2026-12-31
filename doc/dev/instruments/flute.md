@@ -28,7 +28,7 @@ to 0.53 above 8 kHz. The larger the share, the louder the breath (up to
 8 dB at 1, never above 25 dB under the tone) and the more it wanders;
 this holds for short notes too.
 
-Every note of a run starts its own vibrato, slurred ones too. A slurred
+Every note of a melody starts its own vibrato, slurred ones too. A slurred
 note is read from its layer past its held attack, so its vibrato is
 already running when it is heard: it sets in sooner, by the part of its
 layer skipped, and a short slurred note can swing a little.
@@ -63,7 +63,7 @@ From about F6 up a loud note is no brighter than a middling one.
   ([measured](../../../tuning/flute/README.md#what-else-changes)). Below, the recordings
   differ little, and the attack stays. The delay of the overtones stays too.
 - A gentle note's attack is made no longer than 380 ms, as a tongued note goes on as one of
-  the flute's own attack at 500 ms ([Tonguing](#tonguing)). The shares of tongued notes
+  the flute's own attack at 500 ms ([melodies](#melodies)). The shares of tongued notes
   go by the attack at their emphasis.
 - The breath and the vibrato are the same at any emphasis. The recorded breath keeps its
   distance to the tone within about 5 dB.
@@ -76,15 +76,15 @@ In a melody the notes of one pitch, seed and emphasis share a clip.
 
 A note is blown for the length, then its tone fades out
 over 80 ms and its breath over 150 ms
-([a note's length](../../concepts.md#a-notes-length)). In a run, and in a
+([a note's length](../../concepts.md#a-notes-length)). In a
 track, a note before a rest and the last fade out over 80 ms, tone and
 breath alike; the others over 50 ms up to where the next begins. A note before
 a slurred one fades instead over the slur's crossfade, 70 to 110 ms by
 pitch, which ends after the slurred note starts.
 
-## Runs
+## Melodies
 
-Each note of a run speaks as the flute would at its place: a tongued
+Each note of a melody speaks as the flute would at its place: a tongued
 note quicker than its own attack, a slurred one crossfading from the
 note before over 70–110 ms by register, the next setting in before the
 one before has gone. A tongued note sounding longer than 550 ms goes on

@@ -6,12 +6,13 @@ use crate::instrument::{
     Instrument, InstrumentKind, PalmMute, Phone, Voice, clarinet, flute, voice,
 };
 use crate::plan::accent;
-use crate::plan::clip::{Clip, run_length};
+use crate::plan::clip::Clip;
+use crate::plan::legato::{Step, StepNote};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{Heard, LEAD, coda, release, render_length, repeat_gap};
 use crate::plan::slurred::{self, Ends, Slurred};
 use crate::renderer::{MAX_NOTE, MAX_RUN};
-use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
+use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
 
@@ -244,10 +245,10 @@ fn strung(
 }
 
 /// A melody sung by `voice`, each of its legato lines one clip, sung from
-/// its first note's seed as the voice's runs sing it, placed whole: it
+/// its first note's seed as `voice::run` sings it, placed whole: it
 /// fades itself out. A note of another gain than the one before is reached
 /// as its pitch is, in the same glide. [`Error::InvalidLength`] at a line's
-/// first note where the line is longer than the longest run. With `closes`,
+/// first note where the line is longer than `MAX_RUN`. With `closes`,
 /// a line fades out after its end, not up to it. A line that sounds no
 /// sample has no placement.
 pub(crate) fn sung(
@@ -268,7 +269,6 @@ pub(crate) fn sung(
             length: note.length,
             join: note.join,
             phone: note.phone,
-            key: None,
         }));
         end = note.end();
     }
@@ -280,14 +280,14 @@ pub(crate) fn sung(
         notes = rest;
         let last = own.last().expect("a line of notes");
         let from = line.start.0 + line.ahead.0;
-        let length = run_length(&line.run).min(Micros(last.end().0 - from));
+        let length = line.legato.length().min(Micros(last.end().0 - from));
         if length > MAX_RUN {
             return Err(Error::InvalidLength {
                 length,
                 at: Some(own[0].at),
             });
         }
-        let clip = Clip::new(Sound::Run(line.run.seed(own[0].seed)), rate);
+        let clip = Clip::legato(line.legato, rate);
         // One of no length does not sound, whatever its voice takes to set in, but
         // for what the room adds.
         if samples_for(length, rate) == 0 && voice::tail(voice, rate) == 0 {
@@ -342,10 +342,10 @@ fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
     }
 }
 
-/// A melody of the organ by the rules of its runs (`organ::run::plan`),
+/// A melody of the organ by the rules of `organ::run::plan`,
 /// its downbeats late, its weak beats held short where articulated:
 /// each pitch, written key and seed one clip, rendered as long as its
-/// longest note sounds up to `ends`; each note placed as the runs place it,
+/// longest note sounds up to `ends`; each note placed as `organ::run` places it,
 /// cut where it stops and faded out there over the time a pipe speaks on
 /// (`RINGS_ON` of `organ::run`), over `closing` after its end where none
 /// follows on it.

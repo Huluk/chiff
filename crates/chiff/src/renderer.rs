@@ -36,7 +36,7 @@ impl Data {
 /// One mono sound at note loudness: −16 LUFS over the loudest 400 ms it has
 /// where held long enough (a shorter note is as loud as the start of that
 /// one, so quieter where its instrument builds up slowly), peak at most 0.89
-/// (−1 dBFS). A note, a chord and a run sound on past their length for the
+/// (−1 dBFS). A note and a chord sound on past their length for the
 /// instrument's release (`doc/concepts.md`, "A note's length"). A hit comes
 /// at hit loudness instead ([`crate::Hit`]), as long as the instrument's
 /// hit.
@@ -46,10 +46,10 @@ pub struct Samples {
     pub sample_rate: u32,
     pub samples: Vec<f32>,
     /// The sample where the sound is let go, its length: its release
-    /// follows from there. In a run and a track, where its last note is. 0 for a
+    /// follows from there. In a track, where its last note is. 0 for a
     /// [`Sound::Release`], all the samples for a hit.
     pub held: usize,
-    /// The sample where the time of a run or a track
+    /// The sample where the time of a track
     /// ([`crate::Session::render`]) starts: put this one, not the first,
     /// at the time it is to start at. Its first notes begin sooner, so that each
     /// is heard on time. 0 for any other sound, which begins at once:
@@ -69,7 +69,7 @@ pub const MAX_NOTE: Micros = Micros(60_000_000);
 /// what follows needs.
 pub(crate) const MAX_RENDER: Micros = Micros(62_000_000);
 
-/// The longest run, all its steps together.
+/// The longest legato line, all its notes together.
 pub(crate) const MAX_RUN: Micros = Micros(60_000_000);
 
 /// Renders sounds at one sample rate. Holds its work buffers, so rendering
@@ -89,8 +89,6 @@ pub(crate) struct Scratch {
     /// The level of the note rendered last; before a release, that of its
     /// note, where known.
     pub(crate) level: Option<Level>,
-    /// How many samples before its 0 the run rendered last starts.
-    pub(crate) lead_in: usize,
 }
 
 impl Clone for Renderer {
@@ -182,15 +180,11 @@ impl Renderer {
     pub fn render(&mut self, sound: &Sound) -> Result<Samples, Error> {
         let mut samples = Vec::new();
         let held = self.append(sound, &mut samples)?;
-        let lead_in = match sound {
-            Sound::Run(_) => self.scratch.lead_in,
-            _ => 0,
-        };
         Ok(Samples {
             sample_rate: self.sample_rate,
             samples,
             held,
-            lead_in,
+            lead_in: 0,
         })
     }
 
@@ -203,7 +197,7 @@ impl Renderer {
     }
 
     /// Renders only the start of `note`, a flute's or a clarinet's, as a
-    /// run keeps a tongued note that goes on: made as the start of a
+    /// track keeps a tongued note that goes on: made as the start of a
     /// longer note and cut at its length, with no release and no tail;
     /// other instruments are `Unsupported` as tongued. For Tontreffer's
     /// cache of such starts; outside semver, it may change in any

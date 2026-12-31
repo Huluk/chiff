@@ -2,9 +2,7 @@
 
 use super::{Phone, Singer, Voice, Vowel, VowelFormants, model};
 use crate::error::Error;
-use crate::instrument::{Capability, InstrumentKind};
 use crate::math;
-use crate::sound::{Step, StepNote};
 use crate::synth::modal_string::HIGHEST_PARTIAL;
 use crate::synth::render_rate;
 use crate::time::Micros;
@@ -27,38 +25,6 @@ pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
         Some(approach) if approach.0 < 0 => Err(Error::InvalidApproach { approach }),
         _ => Ok(()),
     }
-}
-
-/// Whether `voice` can sing the phones of `steps`, each in turn: no hum
-/// for now, nor a vowel while the voice hums, and a vowel the voice sings
-/// ([`sings`]).
-pub(crate) fn check_steps(voice: &Voice, steps: &[Step]) -> Result<(), Error> {
-    for (at, step) in steps.iter().enumerate() {
-        match step {
-            Step::Note(StepNote {
-                phone: Some(Phone::Hum),
-                ..
-            }) => {
-                return Err(Error::Unsupported {
-                    instrument: InstrumentKind::Voice,
-                    what: Capability::Phone,
-                });
-            }
-            Step::Note(StepNote { phone: Some(_), .. }) if voice.phone == Phone::Hum => {
-                return Err(Error::Unsupported {
-                    instrument: InstrumentKind::Voice,
-                    what: Capability::Phone,
-                });
-            }
-            Step::Note(StepNote {
-                phone: Some(phone), ..
-            }) if !sings(voice, *phone) => {
-                return Err(Error::InvalidVowel { at: Some(at) });
-            }
-            _ => {}
-        }
-    }
-    Ok(())
 }
 
 /// Whether `voice` sings `phone`: its formants given in the box, and

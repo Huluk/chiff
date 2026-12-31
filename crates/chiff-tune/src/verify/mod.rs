@@ -16,7 +16,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use chiff::{Instrument, Join, Note, PlainTone, Renderer, Run, Sound, Step};
+use chiff::{
+    Event, Instrument, Micros, Note, Pitch, PlainTone, Renderer, Session, Sound, Style, Track,
+    TrackNote,
+};
 
 use crate::{Error, Result, fail, io_at};
 use note::{Limits, Listening, Measured, level_problems, levels, pitch_problem};
@@ -359,28 +362,25 @@ fn summary(group: &Group, checked: &Checked) -> String {
 }
 
 /// `line` rendered and checked: how it sounds and what fails.
-fn check_line(
-    renderer: &mut Renderer,
-    line: &Line,
-    limits: &Limits,
-) -> Result<(String, Vec<String>)> {
+fn check_line(line: &Line, limits: &Limits) -> Result<(String, Vec<String>)> {
     let hz = |key: u8| 440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0);
-    let steps = line
-        .notes
-        .iter()
-        .map(|&(key, vowel)| match vowel {
-            Some(vowel) => Step::sung(hz(key), LINE_NOTE, Join::Auto, vowel),
-            None => Step::note(hz(key), LINE_NOTE),
+    let note = |(i, &(key, vowel)): (usize, &(u8, Option<chiff::Vowel>))| {
+        let start = Micros(i as i64 * LINE_NOTE.0);
+        let note = TrackNote::new(Pitch::Key(key), start, LINE_NOTE);
+        Event::Note(match vowel {
+            Some(vowel) => note.phone(vowel),
+            None => note,
         })
-        .collect();
-    let run = Run::new(line.instrument.clone(), steps);
-    let played = renderer
-        .render(&Sound::Run(run))
+    };
+    let events = line.notes.iter().enumerate().map(note).collect();
+    let track = Track::new(line.instrument.clone(), Style::Melody, events);
+    let played = Session::new(RATE)
+        .and_then(|session| session.render(&track))
         .map_err(|e| Error::new(e.to_string()))?;
     let x = &played.samples;
     let (loudness, peak_db, edges) = levels(x, RATE);
     let mut problems = level_problems(&loudness, peak_db, &edges, limits);
-    // The first note begins before the run's 0.
+    // The first note begins before the line's 0.
     let samples = |us: i64| played.lead_in + (us * i64::from(RATE) / 1_000_000) as usize;
     let (mut gross, mut cents) = (0.0f64, 0.0f64);
     for (i, &(key, _)) in line.notes.iter().enumerate() {
@@ -459,10 +459,9 @@ pub fn run(args: &[&str]) -> Result<bool> {
             }
             report(summary(group, &checked), &checked.problems);
         }
-        let mut renderer = Renderer::new(RATE).map_err(|e| Error::new(e.to_string()))?;
         for line in subjects::lines(name) {
             checks += 1;
-            let (summary, problems) = check_line(&mut renderer, &line, &settings.limits)?;
+            let (summary, problems) = check_line(&line, &settings.limits)?;
             report(summary, &problems);
         }
     }

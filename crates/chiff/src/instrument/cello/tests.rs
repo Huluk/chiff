@@ -1,6 +1,7 @@
 use super::wood::Wood;
+use crate::fixtures::{melody, play};
 use crate::synth::loudness::loudest_of;
-use crate::{Cello, Error, Instrument, Join, Micros, Note, Renderer, Run, Samples, Sound, Step};
+use crate::{Cello, Error, Instrument, Join, Micros, Note, Onset, Renderer, Samples, Sound};
 
 const RATE: u32 = 48_000;
 
@@ -10,6 +11,10 @@ fn render(sound: Sound, rate: u32) -> Samples {
 
 fn cello(vibrato: f64) -> Instrument {
     Instrument::Cello(Cello::default().vibrato(vibrato))
+}
+
+fn line(vibrato: f64, notes: &[(f64, i64, i64, Join)], seed: u64) -> Samples {
+    play(&melody(&cello(vibrato), notes).seed(seed), RATE).unwrap()
 }
 
 fn hz(key: i32) -> f64 {
@@ -124,15 +129,10 @@ fn has_no_gaps_in_the_wood_at_the_bottom() {
 fn turns_without_a_hole() {
     for key in [45, 52, 54, 59] {
         for seed in 0..6 {
-            let note = || match Step::note(hz(key), Micros::from_millis(500)) {
-                Step::Note(note) => Step::Note(crate::StepNote {
-                    join: Join::Onset(crate::Onset::Natural),
-                    ..note
-                }),
-                rest => rest,
-            };
-            let run = Run::new(cello(0.0), vec![note(), note()]).seed(seed);
-            let samples = render(Sound::Run(run), RATE).samples;
+            let anew = Join::Onset(Onset::Natural);
+            let key_of = f64::from(key);
+            let notes = [(key_of, 0, 500, anew), (key_of, 500, 500, anew)];
+            let samples = line(0.0, &notes, seed).samples;
             // The fundamental over 40 ms, beside the first note's.
             let strong = |from: usize| at(&samples[from..from + 1_920], hz(key));
             let held = strong(14_400);
@@ -146,15 +146,14 @@ fn turns_without_a_hole() {
 /// A bow is eased before the next one, on another string as on its own.
 #[test]
 fn eases_a_bow_before_it_leaves_for_another_string() {
-    let falls = |to: i32, seed| {
-        let steps = [50, to].map(|key| Step::note(hz(key), Micros::from_millis(500)));
-        let run = Run::new(cello(0.0), steps.into()).seed(seed);
-        let samples = render(Sound::Run(run), RATE).samples;
+    let falls = |to: f64, seed| {
+        let notes = [(50.0, 0, 500, Join::Auto), (to, 500, 500, Join::Auto)];
+        let samples = line(0.0, &notes, seed).samples;
         let power = |x: &[f32]| x.iter().map(|x| x * x).sum::<f32>() / x.len() as f32;
         10.0 * (power(&samples[16_800..20_160]) / power(&samples[22_560..24_000])).log10()
     };
     for seed in 0..6 {
-        let (turns, crosses) = (falls(52, seed), falls(57, seed));
+        let (turns, crosses) = (falls(52.0, seed), falls(57.0, seed));
         assert!(
             (turns - crosses).abs() < 0.3,
             "{seed}: {turns} and {crosses}"
@@ -162,13 +161,12 @@ fn eases_a_bow_before_it_leaves_for_another_string() {
     }
 }
 
-/// A run of one note is that note, held as much longer as it starts sooner.
+/// A melody of one note is that note, held as much longer as it starts sooner.
 #[test]
-fn plays_a_run_of_one_note_as_the_note() {
+fn plays_a_melody_of_one_note_as_the_note() {
     for ms in [300, 1_000] {
         let (hz, length) = (hz(43), Micros::from_millis(ms));
-        let run = Run::new(cello(1.0), vec![Step::note(hz, length)]).seed(3);
-        let run = render(Sound::Run(run), RATE);
+        let run = line(1.0, &[(43.0, 0, ms, Join::Auto)], 3);
         let sooner = Micros((run.lead_in as i64 * 1_000_000 + 47_999) / 48_000);
         let note = Note::new(cello(1.0), hz, Micros(length.0 + sooner.0)).seed(3);
         let heard = Renderer::new(RATE).unwrap().attack_point(&note).unwrap();
@@ -184,9 +182,11 @@ fn plays_a_run_of_one_note_as_the_note() {
 #[test]
 fn stays_on_the_string_in_a_short_rest() {
     let quietest = |rest: i64| {
-        let note = |key| Step::note(hz(key), Micros::from_millis(500));
-        let steps = vec![note(50), Step::Rest(Micros::from_millis(rest)), note(57)];
-        let samples = render(Sound::Run(Run::new(cello(1.0), steps)), RATE).samples;
+        let notes = [
+            (50.0, 0, 500, Join::Auto),
+            (57.0, 500 + rest, 500, Join::Auto),
+        ];
+        let samples = line(1.0, &notes, 0).samples;
         let power = |x: &[f32]| x.iter().map(|x| x * x).sum::<f32>() / x.len() as f32;
         let held = power(&samples[9_600..19_200]);
         let rest = &samples[24_000..24_000 + 48 * rest as usize];
@@ -198,20 +198,15 @@ fn stays_on_the_string_in_a_short_rest() {
 }
 
 #[test]
-fn draws_a_run_from_its_seed() {
-    let step = |key, join| match Step::note(hz(key), Micros::from_millis(400)) {
-        Step::Note(note) => Step::Note(crate::StepNote { join, ..note }),
-        rest => rest,
-    };
+fn draws_a_melody_from_its_seed() {
     let run = |seed| {
-        let steps = vec![
-            step(43, Join::Auto),
-            step(50, Join::Slur),
-            step(52, Join::Slur),
-            Step::Rest(Micros::from_millis(200)),
-            step(52, Join::Auto),
+        let notes = [
+            (43.0, 0, 400, Join::Auto),
+            (50.0, 400, 400, Join::Slur),
+            (52.0, 800, 400, Join::Slur),
+            (52.0, 1_400, 400, Join::Auto),
         ];
-        render(Sound::Run(Run::new(cello(1.0), steps).seed(seed)), RATE)
+        line(1.0, &notes, seed)
     };
     let (one, other) = (run(1), run(2));
     assert_eq!(one.held, one.lead_in + 86_400);

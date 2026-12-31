@@ -132,25 +132,25 @@ approach as for a note `length` long, so a longer note starts as a
 shorter one does; `Micros(0)` starts on the pitch; a negative length is
 refused ([`InvalidApproach`](../../errors.md#errors-of-a-sound)).
 
-## Runs
+## Lines
 
-A run is sung as legato lines, as in Tontreffer: a note of another pitch, joined
+A melody is sung as legato lines, as in Tontreffer: a note of another pitch, joined
 by `Join::Auto` or `Join::Slur`, is glided to along a raised cosine over 80 ms,
 from 40 ms before its start to 40 ms after, each note at its own level. Each
-step may carry its own phone (`Step::sung`, `StepNote::phone`), which glides
-with the pitch; a step without one sings the voice's. A line fades out over
-80 ms: after its last note before a rest and at the run's end, up to the next
+note may carry its own phone (`TrackNote::phone`), which glides
+with the pitch; a note without one sings the voice's. A line fades out over
+80 ms: after its last note before a rest and at the melody's end, up to the next
 note before a repeated pitch or a note started anew; after a rest and on a note started anew
 (`Join::Onset(Onset::Natural)`), a line starts as a note does, approaching its
 pitch. A repeated pitch starts a line without the approach, the note before
 ending 50 ms early (a quarter of it where it is at most 100 ms long). Each line
-comes at note loudness, the run's peak at most 0.89; among others the 50 ms of
+comes at note loudness, its peak at most 0.89; among others the 50 ms of
 the room are added after its release ([blend](#blend);
 [articulation](../../articulation.md)). The approach of a line is sized for its
 first note, or as `approach_for` says.
 
-For now a line is not hummed and sung at once: `Phone::Hum` on a step,
-and a vowel on a step of a voice that hums, are
+For now a line is not hummed and sung at once: `Phone::Hum` on a note of a melody,
+and a vowel on one of a voice that hums, are
 [`Unsupported { .., Phone }`](../../errors.md#unsupported).
 `Instrument::supports(Capability::Phone)` is true for the voice all the
 same.
@@ -171,11 +171,11 @@ harmonics they share beat rather than cancel:
 the singer's depth, and hear the voice through six early reflections of
 its own, drawn from the seed: 8 to 50 ms late, 6 to 16 dB quieter the
 later they come, some inverted, dulled above 5 kHz. A room that would take
-more than 6 dB off the fundamental of a note (of any note of a run) is
+more than 6 dB off the fundamental of a note (of any note of a line) is
 drawn anew, up to 64 times, then the best of them is kept: else a voice
 could lose its pitch. The room rings 50 ms
-past the length of a note or a run (not of a run of rests only), so its
-samples are 50 ms longer. In a run every line is blended alike. The
+past the length of a note or a line, so its
+samples are 50 ms longer. Every line of a melody is blended alike. The
 values are Tontreffer's, chosen by ear.
 
 ## Seed
@@ -188,8 +188,8 @@ swings at a rate, from a point of the cycle and, alone, to a depth of its
 own, and draws every random course anew: drift,
 jitter, shimmer, flutter, the formants' wandering, the breath, the
 onset, and among others how far off its pitch it sings and its room.
-A run sings every line from its seed, so each starts late by the same
-take. The same voice, pitch, length and seed sound the same, sample for
+A line is sung from its first note's seed, so all lines of a track start late by the same
+take, but with `Variation::PerSound`. The same voice, pitch, length and seed sound the same, sample for
 sample ([seeds and determinism](../../concepts.md#seeds-and-determinism)).
 Give each voice of a choir a seed of its own (Tontreffer seeds
 each by its pitch), so each starts, swings and lies off its pitch
@@ -206,7 +206,7 @@ otherwise.
   32 kHz); any other, or below 1 Hz, is
   [`InvalidPitch`](../../errors.md#errors-of-a-sound).
 - **Highest harmonic**: 6.5 kHz; real singers reach further.
-- No consonants yet, no hum on a run's step, no casting of a choir.
+- No consonants yet, no hum within a melody, no casting of a choir.
 
 ## History
 

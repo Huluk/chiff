@@ -9,8 +9,8 @@ let bass = Instrument::Clarinet(
 );
 ```
 
-- **Plays**: notes, [runs](../articulation.md#steps-of-a-run) tongued or slurred,
-  melodies and harmonies. No chords.
+- **Plays**: notes, melodies [tongued or slurred](../articulation.md#how-notes-join) and
+  harmonies. No chords.
 - **Length**: a note is blown for its length, then fades out over 60 ms.
 
 | Option | Values | Default |
@@ -45,13 +45,11 @@ note is round and dark, nearly a pure tone; a strong one is brighter and reedier
 the partials near 2.5 kHz fall by 40 dB at −1 and rise by 6 dB at 1.
 
 - A note's attack and breath stay as they are.
-- In a [track](../tracks.md) each note takes its own, slurred notes too. The steps of a
-  run take none.
+- In a [track](../tracks.md) each note takes its own, slurred notes too.
 
 ## Seed
 
-The seed draws the noise of the breath and the wavering of the tone. A run draws all its
-notes from one seed.
+The seed draws the noise of the breath and the wavering of the tone.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
 [how it is built](../dev/instruments/clarinet.md).

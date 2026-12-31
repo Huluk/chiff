@@ -41,7 +41,7 @@ pub struct ChiffSamples {
     /// How many of them until the sound is let go: its release follows
     /// (`held` of `chiff::Samples`).
     pub held: usize,
-    /// How many of them before the time of a run or a track starts (`lead_in` of
+    /// How many of them before the time of a track starts (`lead_in` of
     /// `chiff::Samples`).
     pub lead_in: usize,
 }
@@ -341,34 +341,14 @@ mod tests {
         assert_eq!(data.is_null(), cfg!(not(feature = "organ")));
         #[cfg(feature = "organ")]
         {
-            let run = c"{\"run\": {\"instrument\": {\"organ\": {\"touch\": \"detached\"}},
-                \"seed\": 3, \"steps\": [{\"note\": {\"hz\": 261.63, \"length\": 30000}},
-                {\"note\": {\"hz\": 329.63, \"length\": 30000}}]}}";
-            let cases = [
-                (
-                    c4,
-                    Sound::Note(Note::new(
-                        Instrument::Organ(chiff::Organ::default()),
-                        261.63,
-                        Micros(30_000),
-                    )),
-                ),
-                (
-                    run,
-                    Sound::Run(
-                        chiff::Run::new(
-                            Instrument::Organ(
-                                chiff::Organ::default().touch(chiff::OrganTouch::Detached),
-                            ),
-                            vec![
-                                chiff::Step::note(261.63, Micros(30_000)),
-                                chiff::Step::note(329.63, Micros(30_000)),
-                            ],
-                        )
-                        .seed(3),
-                    ),
-                ),
-            ];
+            let cases = [(
+                c4,
+                Sound::Note(Note::new(
+                    Instrument::Organ(chiff::Organ::default()),
+                    261.63,
+                    Micros(30_000),
+                )),
+            )];
             for (json, sound) in cases {
                 let (status, mut out) = render_with(json, 48_000, data);
                 assert_eq!(status, CHIFF_OK);
@@ -402,35 +382,28 @@ mod tests {
             ("1.5", CHIFF_ERROR_BAD_JSON),
         ];
         for (key, code) in cases {
-            for json in [
-                format!(
-                    "{{\"note\": {{\"instrument\": {{\"clarinet\": {{}}}}, \"hz\": 440,
+            let json = format!(
+                "{{\"note\": {{\"instrument\": {{\"clarinet\": {{}}}}, \"hz\": 440,
                     \"length\": 1000, \"key\": {key}}}}}"
-                ),
-                format!(
-                    "{{\"run\": {{\"instrument\": {{\"clarinet\": {{}}}}, \"steps\": [{{\"note\":
-                    {{\"hz\": 440, \"length\": 1000, \"key\": {key}}}}}]}}}}"
-                ),
-            ] {
-                let (status, mut out) = render_c(&CString::new(json.as_str()).unwrap(), 48_000);
-                assert_eq!(status, code, "key {key}");
-                if code == CHIFF_ERROR_INVALID_KEY {
-                    assert!(matches!(
-                        chiff_json::sound(&json),
-                        Err(Failure {
-                            code: CHIFF_ERROR_INVALID_KEY,
-                            ..
-                        })
-                    ));
-                    let at = if json.contains("run") { " at 0" } else { "" };
-                    assert_eq!(
-                        last_error(),
-                        format!("key {key} outside 0..=127 or not tuned{at}")
-                    );
-                }
-                // SAFETY: out holds what chiff_render put there.
-                unsafe { chiff_free(&mut out) };
+            );
+
+            let (status, mut out) = render_c(&CString::new(json.as_str()).unwrap(), 48_000);
+            assert_eq!(status, code, "key {key}");
+            if code == CHIFF_ERROR_INVALID_KEY {
+                assert!(matches!(
+                    chiff_json::sound(&json),
+                    Err(Failure {
+                        code: CHIFF_ERROR_INVALID_KEY,
+                        ..
+                    })
+                ));
+                assert_eq!(
+                    last_error(),
+                    format!("key {key} outside 0..=127 or not tuned")
+                );
             }
+            // SAFETY: out holds what chiff_render put there.
+            unsafe { chiff_free(&mut out) };
         }
     }
 
@@ -479,25 +452,18 @@ mod tests {
                 ),
             ),
             (
-                c"{\"run\": {\"instrument\": {\"voice\": {\"singer\": {\"base\": \"female\",
-                    \"breath\": 0.5}, \"blend\": \"among\"}}, \"seed\": 4, \"steps\": [
-                    {\"note\": {\"hz\": 440, \"length\": 60000}},
-                    {\"note\": {\"hz\": 494, \"length\": 60000, \"phone\": {\"vowel\": \"o\"}}}]}}",
-                Sound::Run(
-                    chiff::Run::new(
+                c"{\"note\": {\"instrument\": {\"voice\": {\"singer\": {\"base\": \"female\",
+                    \"breath\": 0.5}, \"phone\": {\"vowel\": \"o\"}, \"blend\": \"among\"}},
+                    \"hz\": 440, \"length\": 60000, \"seed\": 4}}",
+                Sound::Note(
+                    Note::new(
                         Instrument::Voice(
                             chiff::Voice::new(chiff::Singer::female().breath(0.5))
+                                .phone(chiff::Vowel::O)
                                 .blend(chiff::VoiceBlend::Among),
                         ),
-                        vec![
-                            chiff::Step::note(440.0, Micros(60_000)),
-                            chiff::Step::sung(
-                                494.0,
-                                Micros(60_000),
-                                chiff::Join::Auto,
-                                chiff::Vowel::O,
-                            ),
-                        ],
+                        440.0,
+                        Micros(60_000),
                     )
                     .seed(4),
                 ),

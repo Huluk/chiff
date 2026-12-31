@@ -11,17 +11,17 @@
 //!
 //! NOTE is `midi:ms`, a chord `midi+midi+...:ms`; on the claves and the
 //! metronome `hit:ms`, a hit and the time to the next. By default C4 E4
-//! G4 (60:900 64:900 67:1400), or four hits of 500 ms. Where the
-//! instrument plays runs, the notes are one run, legato; else each note
-//! or chord is rendered on its own and they follow one another, as long
+//! G4 (60:900 64:900 67:1400), or four hits of 500 ms. Notes
+//! alone are played as one melody, legato; with a chord among them each
+//! note or chord is rendered on its own and they follow one another, as long
 //! as given; a chord on an instrument that plays none is its notes struck
 //! together, each at 1/√n. 100 ms of silence on either side.
 
 use chiff::{
-    Capability, Cello, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar,
+    Capability, Cello, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Event, Flute, Guitar,
     GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit,
-    Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run,
-    Singer, Sound, Step, Voice,
+    Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal, Pitch, PlainTone, Renderer,
+    Session, Singer, Sound, Style, Track, TrackNote, Voice,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -83,6 +83,16 @@ fn notes(args: &[String]) -> Res<Vec<(Vec<f64>, Micros)>> {
         .collect()
 }
 
+/// `hz`, off equal temperament or on it.
+fn pitch(hz: f64) -> Pitch {
+    let key = 69.0 + 12.0 * (hz / 440.0).log2();
+    let nearest = key.round().clamp(0.0, 127.0);
+    Pitch::Exact {
+        key: nearest as u8,
+        cents: (key - nearest) * 100.0,
+    }
+}
+
 fn samples_of(length: Micros) -> usize {
     usize::try_from(length.0.max(0) * i64::from(RATE) / 1_000_000).unwrap_or(0)
 }
@@ -103,11 +113,16 @@ fn main() -> Res<()> {
     let notes = notes(&rest)?;
     let mut renderer = Renderer::new(RATE)?;
     let single = notes.iter().all(|(p, _)| p.len() == 1);
-    let samples = if single && notes.len() > 1 && instrument.supports(Capability::Run) {
-        let steps = notes.iter().map(|(p, l)| Step::note(p[0], *l)).collect();
-        renderer
-            .render(&Sound::Run(Run::new(instrument, steps)))?
-            .samples
+    let samples = if single && notes.len() > 1 && instrument.supports(Capability::Melody) {
+        let mut at = Micros(0);
+        let note = |(hz, length): &(Vec<f64>, Micros)| {
+            let start = at;
+            at.0 += length.0;
+            Event::Note(TrackNote::new(pitch(hz[0]), start, *length))
+        };
+        let events = notes.iter().map(note).collect();
+        let track = Track::new(instrument, Style::Melody, events);
+        Session::new(RATE)?.render(&track)?.samples
     } else {
         let mut mix: Vec<f32> = Vec::new();
         let mut at = 0;

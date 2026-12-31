@@ -32,7 +32,7 @@ export interface ChiffError extends Error {
 
 /**
  * A sound: its samples, the one where it is let go, and the one where the time
- * of a run or a track starts (0 for any other sound).
+ * of a track starts (0 for any other sound).
  */
 export interface Rendered {
   samples: Float32Array;

@@ -1,6 +1,30 @@
 //! Reading the fixtures: the values tests expect, too many to write into
 //! the tests.
 
+use crate::{
+    Error, Event, Instrument, Join, Micros, Pitch, Samples, Session, Style, Track, TrackNote,
+};
+
+/// A melody of `notes`, each a MIDI key, parts of one included, its start and its
+/// length in ms and how it is joined.
+pub(crate) fn melody(instrument: &Instrument, notes: &[(f64, i64, i64, Join)]) -> Track {
+    let note = |&(at, start, length, join): &(f64, i64, i64, Join)| {
+        let key = at.round().clamp(0.0, 127.0);
+        let pitch = Pitch::Exact {
+            key: key as u8,
+            cents: (at - key) * 100.0,
+        };
+        let (start, length) = (Micros::from_millis(start), Micros::from_millis(length));
+        Event::Note(TrackNote::new(pitch, start, length).join(join))
+    };
+    let notes = notes.iter().map(note).collect();
+    Track::new(instrument.clone(), Style::Melody, notes)
+}
+
+pub(crate) fn play(track: &Track, rate: u32) -> Result<Samples, Error> {
+    Session::new(rate)?.render(track)
+}
+
 /// The fields of each line of `text`, without comments and blank lines.
 pub(crate) fn fields(text: &str) -> impl Iterator<Item = Vec<&str>> {
     text.lines()

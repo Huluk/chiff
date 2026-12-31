@@ -30,8 +30,8 @@ left out.
 
 ## Keys
 
-A note or a run's step may name the key it is played on, `key`: the
-written key pressed, a MIDI note number (`Note::key`, `Step::key`;
+A note may name the key it is played on, `key`: the
+written key pressed, a MIDI note number (`Note::key`;
 `"key"` in JSON). **Unstable**: what it changes may change in any
 release until Tontreffer sends it. The key decides what the organ
 builder chose by key: the compass's edges (a key below F1 plays with
@@ -46,7 +46,7 @@ checked against each other. In a Scala tuning the key is the key
 number, whatever pitch it is tuned to. Without a key, a note is read at
 the key nearest its pitch at A4 = 440 Hz, fractions included, as
 before; so is each note of a `Sound::Chord`, which takes no keys (a
-track's chord is played on its written ones). In a run, notes of one pitch and key are one pitch: rendered
+track's chord is played on its written ones). In a melody, notes of one pitch and key are one pitch: rendered
 once, a repeat of it stops before it.
 
 ## Order of the stops
@@ -58,9 +58,9 @@ sounds the pitch exactly, the others 1 to 2 cents off: with the Bourdon drawn, t
 the Bourdon. A tone's partials lie on whole multiples of its pitch, so with the Bourdon the
 tone is made an octave down and every rank's ratio doubled.
 
-## Runs
+## Melodies
 
-A run is as long as its steps together. Each note is held as the touch
+Each note is held as the touch
 has it: legato into the next note of another pitch, sounding on 80 ms
 past where it starts, as a pipe speaks on after its key; before a rest
 a legato note is held for its length, and so is the last; detached for
@@ -68,11 +68,10 @@ a legato note is held for its length, and so is the last; detached for
 sounds at most 60 s, so a legato note of the longest length is not held
 on into the next. A note held into the next fades out over its last
 80 ms, any other over 80 ms after where it stops, at most up to the next. A repeated pitch stops before the repeat by half the length of
-the note before, at most the run's unit of value (its most common note
+the note before, at most the melody's unit of value (its most common note
 length, within 1 ms) and 1 s, the note sounding at least 50 ms (Dupré).
-Where notes overlap, the peak is held to −1 dBFS. `OrganTouch::Articulated`
-(weak beats detached) is for the melodies and harmonies of tracks, whose
-notes have weights; a run of it is `Unsupported`.
+`OrganTouch::Articulated` holds weak beats detached, by the notes'
+weights. More on tracks of the organ: [the planner](../planner.md).
 
 ## Flue pipes that live
 
@@ -109,7 +108,7 @@ The seed varies what changes from one key press to the next: how each
 partial of a flue pipe drifts, a reed's waver in level (±2.5 %, about 5 Hz),
 the noise of the flue pipes' wind and chiff and the reeds' noise and flicker. Each pipe's detune (1 to
 2 cents, a unison 0.25 to 0.5 cents off its partner) and start phase stay
-fixed by key and rank. A run draws all its notes from its seed.
+fixed by key and rank.
 
 ## Fitted to
 

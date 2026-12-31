@@ -1,6 +1,6 @@
 //! Needs in crates/chiff-organ/Cargo.toml: [dev-dependencies] hound = "3.5.1"
 //!
-//! Renders a run on the organ to a 48 kHz, 24-bit mono WAV, for listening.
+//! Renders a melody on the organ to a 48 kHz, 24-bit mono WAV, for listening.
 //!
 //! cargo run -p chiff-organ --example render_wav -- out.wav [preset] [swell=PERCENT] [midi:ms ...]
 //!
@@ -10,7 +10,9 @@
 //! rendered, with 100 ms of silence on either side; the stops' data is
 //! CC BY-SA 4.0, so a shared render credits `chiff_organ::CREDITS`.
 
-use chiff::{Instrument, Micros, Organ, Registration, Renderer, Run, Sound, Step, Swell};
+use chiff::{
+    Event, Instrument, Micros, Organ, Pitch, Registration, Session, Style, Swell, Track, TrackNote,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
@@ -45,19 +47,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if rest.is_empty() {
         rest = ["60:900", "64:900", "67:1400"].map(String::from).to_vec();
     }
-    let steps = rest
+    let mut at = Micros(0);
+    let events = rest
         .iter()
         .map(|n| {
             let (midi, ms) = n.split_once(':').ok_or(format!("{n}: want midi:ms"))?;
-            let midi: f64 = midi.parse()?;
-            let hz = 440.0 * 2f64.powf((midi - 69.0) / 12.0);
-            Ok(Step::note(hz, Micros::from_millis(ms.parse()?)))
+            let (start, length) = (at, Micros::from_millis(ms.parse()?));
+            at.0 += length.0;
+            let note = TrackNote::new(Pitch::Key(midi.parse()?), start, length);
+            Ok(Event::Note(note))
         })
         .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
 
-    let mut renderer = Renderer::new(48_000)?.with_data(chiff_organ::data());
+    let session = Session::new(48_000)?.with_data(chiff_organ::data());
     let organ = Organ::default().registration(registration).swell(swell);
-    let sound = renderer.render(&Sound::Run(Run::new(Instrument::Organ(organ), steps)))?;
+    let track = Track::new(Instrument::Organ(organ), Style::Melody, events);
+    let sound = session.render(&track)?;
 
     let spec = hound::WavSpec {
         channels: 1,

@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 
 use crate::instrument::Cello;
 use crate::math::note_of;
-use crate::sound::{Join, Onset, Step};
+use crate::plan::legato::Step;
+use crate::sound::{Join, Onset};
 use crate::synth::fade_out;
 use crate::time::{Micros, samples_for};
 
@@ -21,7 +22,6 @@ pub(crate) mod tuning;
 mod wood;
 
 use bow::{Bowed, STAYS_ON, play};
-use phrase::lead;
 use wood::Wood;
 
 /// How long the string and the wood ring on once the bow has left.
@@ -260,33 +260,6 @@ fn on_time(notes: &mut [Bowed], rate: u32) -> usize {
         notes[i].start -= ahead;
         before = Some((start, end));
     }
-    lead_in
-}
-
-/// Appends the run of `steps`, already checked, to `out` at `rate`; returns
-/// how many samples before its 0 it starts.
-pub(crate) fn render_run(
-    cello: &Cello,
-    steps: &[Step],
-    seed: i64,
-    rate: u32,
-    out: &mut Vec<f32>,
-) -> usize {
-    let (notes, lead_in, total) = bowed(cello, steps, seed, rate);
-    let start = out.len();
-    let hz: Vec<f64> = notes.iter().map(|note| note.hz).collect();
-    let led = lead(&notes, &hz, rate);
-    play(
-        &notes,
-        notes.len(),
-        &led,
-        true,
-        total,
-        cello.vibrato,
-        rate,
-        out,
-    );
-    close(rate, &mut out[start..]);
     lead_in
 }
 

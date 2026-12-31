@@ -9,10 +9,10 @@ let straight_alto = Instrument::Flute(
 );
 ```
 
-- **Plays**: notes, [runs](../articulation.md#steps-of-a-run) tongued or slurred,
-  melodies and harmonies. No chords.
+- **Plays**: notes, melodies [tongued or slurred](../articulation.md#how-notes-join) and
+  harmonies. No chords.
 - **Length**: a note is blown for its length, then fades out over 80 ms, its breath over
-  150 ms; in a run and in a track both over 80 ms.
+  150 ms; in a track both over 80 ms.
 
 | Option | Values | Default |
 |---|---|---|
@@ -54,8 +54,7 @@ the overtones fall by about 20 dB at −1 and rise by 4 to 9 dB at 1.
 - From C6 up a strong note speaks at once and a gentle one swells in, about four times as
   fast and as slow at 1 and −1. Below G5 the attack stays as it is.
 - Breath and vibrato stay as they are.
-- In a [track](../tracks.md) each note takes its own, slurred notes too. The steps of a
-  run take none.
+- In a [track](../tracks.md) each note takes its own, slurred notes too.
 
 ## Tonguing
 
@@ -65,8 +64,7 @@ time after a close note, and in 0.3, 0.55 or all of it at the start of a phrase
 
 ## Seed
 
-The seed draws the noise of the breath and the slow wandering of the tone. A run draws
-all its notes from one seed.
+The seed draws the noise of the breath and the slow wandering of the tone.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
 [how it is built](../dev/instruments/flute.md).

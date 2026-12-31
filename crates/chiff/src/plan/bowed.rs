@@ -1,11 +1,12 @@
-//! A melody of the cello, by the rules of its runs: in passages, each a clip.
+//! A melody of the cello: in passages, each a clip.
 
 use crate::instrument::cello::{LONGEST_BOW, SLUR_LIMIT, TURN, passage};
 use crate::instrument::{Cello, Instrument};
 use crate::plan::clip::Clip;
+use crate::plan::legato::{Legato, LegatoKind, Step, StepNote};
 use crate::plan::melody::{LetGo, MelodyEvent, Placed};
 use crate::plan::placement::{Glide, Placement, Skip};
-use crate::sound::{Join, Onset, Run, Sound, Step, StepNote};
+use crate::sound::{Join, Onset};
 use crate::time::{Micros, sample_at, samples_for};
 
 /// How long the level takes to a note of another gain than the one before: as
@@ -17,7 +18,7 @@ pub(crate) const TURNED: Join = Join::Onset(Onset::Tongued {
     attack_fraction: TURN,
 });
 
-/// A melody bowed on `cello`: `notes`, in order, as its run plays them, but the
+/// A melody bowed on `cello`: `notes`, in order, as `synth::run` joins them, but the
 /// notes of an ornament on one bow and none longer than [`LONGEST_BOW`] that need
 /// not be. It is phrased as a whole and rendered in passages. Past the last note
 /// the string and the wood ring on; without `closes` it fades out up to its end
@@ -45,7 +46,6 @@ pub(crate) fn bowed(
             length: note.length,
             join,
             phone: None,
-            key: None,
         }));
         end = note.end();
     }
@@ -54,11 +54,14 @@ pub(crate) fn bowed(
     let gain = |note: &MelodyEvent| note.gain * note.accent;
     let mut placed = Vec::new();
     for played in passage::passages(cello, &steps, &written, seed as i64, rate) {
-        let mut run = Run::new(instrument.clone(), steps[played.steps].to_vec())
-            .seed(seed.wrapping_add(played.first as u64));
-        let (from, _) = passage::extent(cello, &run, &played.passage, rate);
-        run.passage = Some(played.passage);
-        let clip = Clip::new(Sound::Run(run), rate);
+        let melody = Legato {
+            instrument: instrument.clone(),
+            steps: steps[played.steps].to_vec(),
+            seed: seed.wrapping_add(played.first as u64),
+            kind: LegatoKind::Bowed(played.passage.clone()),
+        };
+        let (from, _) = passage::extent(cello, &melody, &played.passage, rate);
+        let clip = Clip::legato(melody, rate);
         let own = &notes[played.first..played.first + played.count];
         let begins = notes[played.first.saturating_sub(1)].start;
         let at = sample_at(begins, rate).saturating_add_signed(from);

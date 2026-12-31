@@ -18,8 +18,9 @@
 //! # Ok::<(), chiff::Error>(())
 //! ```
 //!
-//! - One sound at a time: a [`Sound`] (a [`Note`], [`Run`], [`Chord`] or
-//!   [`Hit`]) given to [`Renderer::render`].
+//! - One sound at a time: a [`Sound`] (a [`Note`], [`Chord`] or [`Hit`])
+//!   given to [`Renderer::render`].
+//! - A melody or another single [`Track`]: [`Session::render`].
 //! - Whole tracks: a [`Timeline`] renders [`Track`]s while it plays
 //!   ([`Part::track`]) and mixes them block by block, each tuned by a
 //!   [`Session`].
@@ -81,9 +82,7 @@ pub mod organ_data {
     pub use crate::instrument::organ::swell::SwellBox;
 }
 pub use renderer::{Data, MAX_NOTE, MAX_RELEASE, Renderer, Samples};
-pub use sound::{
-    Accent, Chord, Direction, Hit, Join, Note, Onset, Run, Sound, Spread, Step, StepNote, Strength,
-};
+pub use sound::{Accent, Chord, Direction, Hit, Join, Note, Onset, Sound, Spread, Strength};
 pub use time::{Micros, NotFinite};
 pub use timeline::{Loudness, Mixer, Part, Room, RoomKind, Stereo, Timeline};
 

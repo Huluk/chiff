@@ -10,7 +10,7 @@ let voice = Instrument::Voice(Voice::new(tenor).phone(Vowel::O));
 **Unstable**: its options and its sound may change in any release. Settled are who sings,
 `Singer` and `VoiceType`, and [what a persona's seed promises](#what-a-seed-promises).
 
-- **Plays**: notes, [runs](#runs) and melodies. No chords, harmonies or tonguing: a choir
+- **Plays**: notes and [melodies](#lines). No chords, harmonies or tonguing: a choir
   is a track for each singer.
 - **Length**: a note is sung for its length, then fades out over 100 ms, a line over
   80 ms.
@@ -86,7 +86,7 @@ A value outside is [`InvalidSinger`](../errors.md#errors-of-a-sound). A voice ty
 - `Vowel::Formants(VowelFormants::new(f1, f2))`: a vowel of your own, by its formants in
   Hz, with `.f3(hz)` if you know it. One the singer cannot sing is
   [`InvalidVowel`](../errors.md#invalidvowel).
-- `Phone::Hum`: lips closed. Not within a run or a melody sung on vowels, nor the other
+- `Phone::Hum`: lips closed. Not within a melody sung on vowels, nor the other
   way round.
 
 There are no consonants yet.
@@ -97,11 +97,12 @@ A note slides onto its pitch from a little above or below, less on a short note 
 at all under 150 ms. `approach_for(length)` slides as a note of that length does, so that
 a note starts the same however long it is held; `Micros(0)` starts on the pitch.
 
-## Runs
+## Lines
 
-A run is sung in legato lines: each note glides to the next over 80 ms, whatever its
+A melody is sung in legato lines: each note glides to the next over 80 ms, whatever its
 length. A new line starts after a rest, on a repeated pitch and with
-`Join::Onset(Onset::Natural)`. `Step::sung` gives a step a vowel of its own.
+`Join::Onset(Onset::Natural)`. `TrackNote::phone` gives a note a vowel of
+its own.
 
 ## Blend
 
@@ -117,8 +118,8 @@ longer. Give each singer a seed of its own, or their voices move in step.
 ## Seed
 
 Seed 0 starts on time and keeps its vibrato's rate. Any other seed sings another take: it starts up
-to 40 ms late, with a vibrato, a wavering and a breath of its own. In a run all lines are
-drawn from one seed.
+to 40 ms late, with a vibrato, a wavering and a breath of its own. Each line is
+drawn from its first note's seed, by default the track's.
 
 Fitted to groups of singers, never to one alone, from recordings named in the
 [credits](../../CREDITS.md); [how it is built](../dev/instruments/voice.md).

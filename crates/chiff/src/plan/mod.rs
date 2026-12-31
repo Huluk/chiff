@@ -9,6 +9,7 @@ mod expected;
 pub(crate) mod hands;
 pub(crate) mod harmony;
 mod in_step;
+pub(crate) mod legato;
 mod loudness;
 pub(crate) use loudness::Estimate;
 mod melody;
@@ -21,7 +22,7 @@ pub(crate) mod rules;
 mod run_tables;
 mod runs;
 mod session;
-mod slurred;
+pub(crate) mod slurred;
 #[cfg(test)]
 mod tests;
 pub(crate) mod track;

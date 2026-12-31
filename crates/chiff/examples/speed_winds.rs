@@ -7,37 +7,56 @@
 
 use std::time::Instant;
 
-use chiff::{Clarinet, Flute, Instrument, Micros, Note, Renderer, Run, Sound, Step};
+use chiff::{
+    Clarinet, Error, Event, Flute, Instrument, Micros, Note, Pitch, Samples, Session, Sound, Style,
+    Track, TrackNote,
+};
 
 const RATE: u32 = 48_000;
 const SHORT: Micros = Micros(300_000);
 const LONG: Micros = Micros(4_000_000);
 
-/// Runs: eight tongued notes of 250 ms, sixteen of 100 ms, slurred.
-const RUNS: [(&str, usize, Micros); 2] = [
-    ("run-8 tongued 2s", 8, Micros(250_000)),
-    ("run-16 slurred 1.6s", 16, Micros(100_000)),
+/// Melodies: eight tongued notes of 250 ms, sixteen of 100 ms, slurred.
+const MELODIES: [(&str, usize, Micros); 2] = [
+    ("melody-8 tongued 2s", 8, Micros(250_000)),
+    ("melody-16 slurred 1.6s", 16, Micros(100_000)),
 ];
 
-fn cases() -> Vec<(String, Sound, usize)> {
+enum Played {
+    Alone(Note),
+    Melody(Track),
+}
+
+impl Played {
+    fn render(&self, session: &Session) -> Result<Samples, Error> {
+        match self {
+            Played::Alone(note) => session.renderer().render(&Sound::Note(note.clone())),
+            Played::Melody(track) => session.render(track),
+        }
+    }
+}
+
+fn cases() -> Vec<(String, Played, usize)> {
     let notes = |name: &str, instrument: Instrument, pitches: [(&str, f64); 3]| {
         let mut cases = Vec::new();
         for (pitch, hz) in pitches {
             for (span, length) in [("0.3s", SHORT), ("4s", LONG)] {
                 let note = Note::new(instrument.clone(), hz, length);
-                cases.push((format!("{name} {pitch} {span}"), Sound::Note(note), 1));
+                cases.push((format!("{name} {pitch} {span}"), Played::Alone(note), 1));
             }
         }
         cases
     };
-    let run = |instrument: &Instrument, notes: usize, length: Micros| {
-        let scale = [
-            261.626, 293.665, 329.628, 349.228, 391.995, 440.0, 493.883, 523.251,
-        ];
-        let steps: Vec<Step> = (0..notes)
-            .map(|k| Step::note(scale[k % scale.len()], length))
-            .collect();
-        (Sound::Run(Run::new(instrument.clone(), steps)), notes)
+    let melody = |instrument: &Instrument, notes: usize, length: Micros| {
+        let scale = [60, 62, 64, 65, 67, 69, 71, 72];
+        let note = |k: usize| {
+            let start = Micros(k as i64 * length.0);
+            let pitch = Pitch::Key(scale[k % scale.len()]);
+            Event::Note(TrackNote::new(pitch, start, length))
+        };
+        let events = (0..notes).map(note).collect();
+        let track = Track::new(instrument.clone(), Style::Melody, events);
+        (Played::Melody(track), notes)
     };
     let flute = Instrument::Flute(Flute::default());
     let vibrato = Instrument::Flute(Flute::default().vibrato(40.0 / 70.0));
@@ -49,9 +68,9 @@ fn cases() -> Vec<(String, Sound, usize)> {
         [("G3", 195.998), ("C5", 523.251), ("C7", 2093.005)],
     ));
     let vibrato_note = Note::new(vibrato.clone(), 523.251, LONG);
-    cases.push(("flute-vibrato C5 4s".into(), Sound::Note(vibrato_note), 1));
-    for (label, notes, length) in RUNS {
-        let (sound, count) = run(&flute, notes, length);
+    cases.push(("flute-vibrato C5 4s".into(), Played::Alone(vibrato_note), 1));
+    for (label, notes, length) in MELODIES {
+        let (sound, count) = melody(&flute, notes, length);
         cases.push((format!("flute {label}"), sound, count));
     }
     cases.extend(notes(
@@ -59,8 +78,8 @@ fn cases() -> Vec<(String, Sound, usize)> {
         clarinet.clone(),
         [("D2", 73.416), ("C4", 261.626), ("C6", 1046.502)],
     ));
-    for (label, notes, length) in RUNS {
-        let (sound, count) = run(&clarinet, notes, length);
+    for (label, notes, length) in MELODIES {
+        let (sound, count) = melody(&clarinet, notes, length);
         cases.push((format!("clarinet {label}"), sound, count));
     }
     cases
@@ -80,7 +99,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let filter = args.first().cloned().unwrap_or_default();
     let runs: usize = args.get(1).map_or(9, |runs| runs.parse().expect("runs"));
-    let mut renderer = Renderer::new(RATE).expect("rate");
+    let session = Session::new(RATE).expect("rate");
     println!("case\taudio_s\tms_per_note\tms_per_audio_s\thash");
     for (name, sound, count) in cases() {
         if !name.contains(&filter) {
@@ -88,12 +107,12 @@ fn main() {
         }
         let mut samples = Vec::new();
         for _ in 0..2 {
-            samples = renderer.render(&sound).expect("render").samples;
+            samples = sound.render(&session).expect("render").samples;
         }
         let mut times: Vec<f64> = (0..runs)
             .map(|_| {
                 let start = Instant::now();
-                let rendered = renderer.render(&sound).expect("render");
+                let rendered = sound.render(&session).expect("render");
                 let ms = start.elapsed().as_secs_f64() * 1e3;
                 assert_eq!(rendered.samples, samples, "{name}");
                 ms

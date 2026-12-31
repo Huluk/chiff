@@ -25,18 +25,13 @@ Reading a request takes well under a hundredth of the time of rendering it.
 ## Sounds
 
 ```text
-sound      = {"note": note} | {"run": run} | {"chord": chord} | {"hit": hit}
+sound      = {"note": note} | {"chord": chord} | {"hit": hit}
            | {"release": note}
 note       = {"instrument": instrument, "hz": number, "length": micros,
               "seed"?: u64 = 0, "onset"?: onset = "natural",
               "key"?: key | null = null, "emphasis"?: number = 0,
               "palm_mute"?: percent = 0}
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
-run        = {"instrument": instrument, "steps": [step, ...],
-              "seed"?: u64 = 0}
-step       = {"note": {"hz": number, "length": micros, "join"?: join = "auto",
-                      "phone"?: phone | null = null, "key"?: key | null = null}}
-           | {"rest": micros}
 join       = "auto" | "slur" | {"onset": onset}
 chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
               "accent"?: accent | null = null,
@@ -119,14 +114,13 @@ key        = an integer from 0 to 127
 - An organ's registration is the set of its stops: a stop listed twice
   counts once, and `[]` is `CHIFF_ERROR_INVALID_REGISTRATION`. Neither
   field takes `null`. Its sounds need `chiff_organ_data()` as `data`.
-  Its touch `"articulated"` is a melody's or a harmony's: a run of it is
-  `CHIFF_ERROR_UNSUPPORTED`, as is a hit of an organ of any touch.
+  A hit of an organ is `CHIFF_ERROR_UNSUPPORTED`.
 - A harpsichord's registration likewise is a set, `[]` is
   `CHIFF_ERROR_INVALID_REGISTRATION` and `null` is refused.
 - A `chord` is played by the guitar, the harp, the piano, the harpsichord
   and the organ ([chords](../articulation.md#chords)); on any other
   instrument it is `CHIFF_ERROR_UNSUPPORTED`.
-- A note's or a step's `key` (unstable) is the written key pressed, a
+- A note's `key` (unstable) is the written key pressed, a
   MIDI note number, as `Note::key` in Rust: only the organ reads it
   ([its page](../instruments/organ.md#keys)). `null` or left out, the
   compass's edges and the ranks' break-back read the key nearest `hz`
@@ -152,7 +146,7 @@ key        = an integer from 0 to 127
   seed (`Singer::persona`). Only the
   fields that are `Option` in Rust take `null`, for none:
   `approach_for` (the note's own length), `f3` (from the vowel set) and a
-  step's `phone` (the voice's own). A phone is `{"vowel": "o"}` or `"hum"`, as the Rust
+  track note's `phone` (the voice's own). A phone is `{"vowel": "o"}` or `"hum"`, as the Rust
   `Phone` is. Values outside a singer's box, formants that do not rise
   as sung and an `approach_for` below 0 are read, and refused when
   rendering (`CHIFF_ERROR_INVALID_SINGER`, `CHIFF_ERROR_INVALID_VOWEL`,
@@ -173,18 +167,6 @@ A tongued flute note with half the vibrato recorded:
           "onset": {"tongued": {"attack_fraction": 0.5}}}}
 ```
 
-A clarinet run: a note, a slurred note, a rest, a note with a new
-attack:
-
-```json
-{"run": {"instrument": {"clarinet": {}}, "seed": 1, "steps": [
-  {"note": {"hz": 220.0, "length": 250000}},
-  {"note": {"hz": 246.94, "length": 250000, "join": "slur"}},
-  {"rest": 50000},
-  {"note": {"hz": 261.63, "length": 500000,
-            "join": {"onset": "natural"}}}]}}
-```
-
 A falling strum on a classical guitar, the top note brought out, each
 string's start given:
 
@@ -195,15 +177,12 @@ string's start given:
            "spread": {"offsets": [40000, 20000, 0]}}}
 ```
 
-A woman's voice among others, a little breathier, singing a run on
-two vowels:
+A woman's voice among others, a little breathier, on the vowel O:
 
 ```json
-{"run": {"instrument": {"voice": {"singer": {"base": "female", "breath": 1.5},
-                                  "phone": {"vowel": "o"}, "blend": "among"}},
-         "seed": 69, "steps": [
-  {"note": {"hz": 392.0, "length": 400000}},
-  {"note": {"hz": 440.0, "length": 600000, "phone": {"vowel": "a"}}}]}}
+{"note": {"instrument": {"voice": {"singer": {"base": "female", "breath": 1.5},
+                                   "phone": {"vowel": "o"}, "blend": "among"}},
+          "hz": 392.0, "length": 400000, "seed": 69}}
 ```
 
 An accented hit of the claves:

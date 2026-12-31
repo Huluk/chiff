@@ -103,7 +103,7 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
         let slurred = slurred::first_of(&note.clip);
         let (hz, emphasis, seed) = match (note.clip.sound(), &slurred) {
             (_, Some(first)) => (first.hz, first.emphasis, first.seed),
-            (Sound::Note(played), None) => (played.hz, played.emphasis, played.seed),
+            (Some(Sound::Note(played)), None) => (played.hz, played.emphasis, played.seed),
             _ => continue,
         };
         // Slurred, it is compared up to its next pitch.
@@ -114,7 +114,7 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
             guitar,
             hz,
             emphasis,
-            palm: note.clip.sound().palm_mute(),
+            palm: note.clip.palm_mute(),
             seed,
         };
         let Some(own) = alone.swinging(rate) else {
@@ -151,8 +151,8 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
             }
         }
         let slurred = slurred::string_of(&note.clip).zip(alone.swinging(rate));
-        let last = slurred.map(|(run, first)| {
-            let (from, string) = last_swinging(guitar, run, first, rate);
+        let last = slurred.map(|(string, first)| {
+            let (from, string) = last_swinging(guitar, &string, first, rate);
             let level = p.glides.last().map_or(p.level, |glide| glide.to);
             Last {
                 string,

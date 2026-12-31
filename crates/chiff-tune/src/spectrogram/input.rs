@@ -4,13 +4,14 @@
 use std::path::Path;
 
 use chiff::{
-    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, Guitar, GuitarKind,
-    Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit, Instrument,
-    Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer, Run, Singer, Sound,
-    Step, Voice,
+    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Event, Flute, Guitar,
+    GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit,
+    Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer,
+    Session, Singer, Sound, Style, Track, TrackNote, Voice,
 };
 
 use crate::measure::audio::Audio;
+use crate::play::pitch_of;
 use crate::{Error, Result, fail};
 
 /// The rate chiff renders at, as `render_wav` does.
@@ -54,12 +55,17 @@ pub fn render(sound: &str) -> Result<Audio> {
     let chiff = |e: chiff::Error| Error::new(format!("chiff:{sound}: {e}"));
     let mut renderer = Renderer::new(RATE).map_err(chiff)?;
     let single = notes.iter().all(|(p, _)| p.len() == 1);
-    let samples = if single && notes.len() > 1 && instrument.supports(Capability::Run) {
-        let steps = notes.iter().map(|(p, l)| Step::note(p[0], *l)).collect();
-        renderer
-            .render(&Sound::Run(Run::new(instrument, steps)))
-            .map_err(chiff)?
-            .samples
+    let samples = if single && notes.len() > 1 && instrument.supports(Capability::Melody) {
+        let mut at = Micros(0);
+        let note = |(hz, length): &(Vec<f64>, Micros)| {
+            let start = at;
+            at.0 += length.0;
+            Event::Note(TrackNote::new(pitch_of(hz[0]), start, *length))
+        };
+        let events = notes.iter().map(note).collect();
+        let track = Track::new(instrument, Style::Melody, events);
+        let session = Session::new(RATE).map_err(chiff)?;
+        session.render(&track).map_err(chiff)?.samples
     } else {
         let mut mix: Vec<f32> = Vec::new();
         let mut at = 0;

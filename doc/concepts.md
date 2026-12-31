@@ -23,10 +23,12 @@ plays.
 | `Sound` | What it is |
 |---|---|
 | `Note` | one note |
-| `Run` | notes one after another, [joined or started anew](articulation.md#steps-of-a-run) |
 | `Chord` | notes at once as one gesture: a strum, a roll, keys struck together |
 | `Hit` | one hit of the claves or the metronome, plain or accented |
 | `Release` | the end of a note by itself, from where it is let go |
+
+Notes one after another, [joined or started anew](articulation.md#how-notes-join), are a
+[track](tracks.md). `Session::render` gives its samples in one call.
 
 Each [instrument's page](instruments/README.md) says which of these it plays.
 `Instrument::supports` answers the same at run time. Anything else is
@@ -55,14 +57,14 @@ not know yet, there is [live playing](live.md).
 
 | Sound | Level | Measured over |
 |---|---|---|
-| Note, run, chord | −16 LUFS | its loudest 400 ms |
+| Note, chord | −16 LUFS | its loudest 400 ms |
 | Hit | −30 LUFS; accented, 5 dB more on the claves, 3 on the metronome | the 400 ms from its start |
 | Release | what its note has left | |
 
 - No peak is above 0.89 (−1 dBFS).
 - A sound has no dynamics of its own: apply your own gain. How strongly a note is played
   is its [emphasis](articulation.md#emphasis), which changes the tone alone. Only the
-  cello [phrases a run or a melody](instruments/cello.md#phrasing) by itself.
+  cello [phrases a melody](instruments/cello.md#phrasing) by itself.
 - A chord is as loud as one note, however many notes it has.
 - A short note is as loud as the start of a long one. So on instruments that build up
   slowly (clarinet, organ, voice, plain tone) short notes stay below −16 LUFS.
@@ -79,8 +81,8 @@ Only the organ also reads which key is pressed, from `Note::key`
 
 ## Time and length
 
-Times are whole microseconds, `Micros`. A note, a chord and a whole run are each at most
-60 s long. A length of `n` µs at rate `r` is `n × r ÷ 10^6` samples, rounded down.
+Times are whole microseconds, `Micros`. A note and a chord are each at most 60 s
+long. A length of `n` µs at rate `r` is `n × r ÷ 10^6` samples, rounded down.
 
 ### A note's length
 
@@ -106,21 +108,21 @@ blown. Its release comes after that, so there are more samples than the length.
   ([`approach_for`](instruments/voice.md#onset) sets it), and a cellist shapes the whole
   bow by its length.
 - A chord is let go as a whole.
-- In a run, a note before a rest and the last note have their release. The others
-  [join the next](articulation.md#steps-of-a-run).
+- In a melody, a note before a rest and the last note have their release. The others
+  [join the next](articulation.md#how-notes-join).
 - A hit is not held. It sounds for as long as it sounds.
 
 ### When a note is heard
 
 A note is not heard at its first sample: a finger first lies on the string, a pipe first
-finds its tone. In a [run](articulation.md#steps-of-a-run) and a
+finds its tone. In a
 [track](tracks.md#when-its-notes-are-heard) chiff sees to that: it begins each note so much
 sooner that you hear it at the time you wrote. The first note then begins before 0. The
 **lead-in** says how many samples:
 
 | Lead-in of | Read | Put at your time |
 |---|---|---|
-| a run, a [track rendered alone](tracks.md) | `Samples::lead_in` | the sample `lead_in`, not the first |
+| a [track rendered alone](tracks.md) | `Samples::lead_in` | the sample `lead_in`, not the first |
 | a piece | [`Timeline::lead_in`](timeline.md#where-000-is) | nothing to do: all its parts are in time with each other |
 
 A single note, chord or hit starts with its first sample. `Renderer::attack_point` gives the
@@ -159,8 +161,8 @@ let start = beat.0 - renderer.attack_point(&note)?.0;
 
 ### Silence is a sound
 
-A run of rests and a chord of no pitches give silence of their length. A run of no steps
-gives no samples. You need no special case for them. Only an accent or offsets on a chord
+A chord of no pitches gives silence of its length, a track of no events no samples.
+You need no special case for them. Only an accent or offsets on a chord
 of no pitches fail, as they name notes it does not have.
 
 ## Seeds and determinism

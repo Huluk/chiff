@@ -6,17 +6,21 @@
 //! `^midi:ms` for one on a new bow, or
 //! `r:ms` for a rest.
 
-use chiff::{Cello, Instrument, Join, Micros, Onset, Renderer, Run, Sound, Step};
+use chiff::{
+    Cello, Event, Instrument, Join, Micros, Onset, Pitch, Session, Style, Track, TrackNote,
+};
 
 const RATE: u32 = 48_000;
 
-fn step(note: &str) -> Result<Step, Box<dyn std::error::Error>> {
+/// `note` from `at` on, which it moves to its end; none of a rest.
+fn read(note: &str, at: &mut Micros) -> Result<Option<Event>, Box<dyn std::error::Error>> {
     let (key, ms) = note
         .split_once(':')
         .ok_or(format!("{note}: want midi:ms"))?;
-    let length = Micros::from_millis(ms.parse()?);
+    let (start, length) = (*at, Micros::from_millis(ms.parse()?));
+    at.0 += length.0;
     if key == "r" {
-        return Ok(Step::Rest(length));
+        return Ok(None);
     }
     let (key, join) = match (key.strip_prefix('~'), key.strip_prefix('^')) {
         (Some(key), _) => (key, Join::Slur),
@@ -28,12 +32,8 @@ fn step(note: &str) -> Result<Step, Box<dyn std::error::Error>> {
         ),
         _ => (key, Join::Auto),
     };
-    let hz = 440.0 * ((key.parse::<f64>()? - 69.0) / 12.0).exp2();
-    let mut step = Step::note(hz, length);
-    if let Step::Note(note) = &mut step {
-        note.join = join;
-    }
-    Ok(step)
+    let note = TrackNote::new(Pitch::Key(key.parse()?), start, length);
+    Ok(Some(Event::Note(note.join(join))))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -42,9 +42,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("usage: bowed OUT.wav VIBRATO SEED NOTE...".into());
     };
     let cello = Instrument::Cello(Cello::default().vibrato(vibrato.parse()?));
-    let steps = notes.iter().map(|n| step(n)).collect::<Result<_, _>>()?;
-    let run = Run::new(cello, steps).seed(seed.parse()?);
-    let sound = Renderer::new(RATE)?.render(&Sound::Run(run))?;
+    let mut at = Micros(0);
+    let mut events = Vec::new();
+    for note in notes {
+        events.extend(read(note, &mut at)?);
+    }
+    let track = Track::new(cello, Style::Melody, events).seed(seed.parse()?);
+    let sound = Session::new(RATE)?.render(&track)?;
     let bytes = sound.samples.len() as u32 * 4;
     let mut wav = Vec::with_capacity(44 + bytes as usize);
     wav.extend(b"RIFF");

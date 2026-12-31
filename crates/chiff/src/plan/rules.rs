@@ -10,7 +10,7 @@ use crate::instrument::{
 };
 use crate::plan::accent;
 use crate::plan::bowed;
-use crate::plan::clip::{Clip, ClipId, run_length, uses_seed};
+use crate::plan::clip::{Clip, ClipId, uses_seed};
 use crate::plan::harmony::{self, HarmonyNote, Leading};
 use crate::plan::in_step;
 use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
@@ -862,8 +862,9 @@ fn gather(rate: u32, placed: Vec<Placed>, held: u64, fade_out: Option<TrackFade>
     let mut found: BTreeMap<ClipId, usize> = BTreeMap::new();
     let mut index = |clip: Clip| match found.get(clip.id()) {
         Some(&index) => {
-            let length = sound_length(clips[index].sound()).max(sound_length(clip.sound()));
-            clips[index] = clips[index].clone().lengthened(length);
+            if let Some(sound) = clip.sound() {
+                clips[index] = clips[index].clone().lengthened(sound_length(sound));
+            }
             index
         }
         None => {
@@ -919,7 +920,6 @@ fn sound_length(sound: &Sound) -> Micros {
     match sound {
         Sound::Note(note) | Sound::Release(note) => note.length,
         Sound::Chord(chord) => chord.length,
-        Sound::Run(run) => run_length(run),
         Sound::Hit(hit) => Hit::length_of(&hit.instrument).unwrap_or(Micros(0)),
     }
 }
@@ -1091,21 +1091,29 @@ fn keyed(note: Note, pitch: Pitch) -> Note {
 }
 
 /// The onset a note alone starts with by `join`: its own for
-/// [`Join::Auto`], and for [`Onset::Natural`] on an instrument of runs (the
-/// organ); the join's onset on an instrument of tongued onsets (the flute,
+/// [`Join::Auto`], and for [`Onset::Natural`] on the organ, the voice and the
+/// guitar; the join's onset on an instrument of tongued onsets (the flute,
 /// the clarinet); a slur, which needs a note before it, on none.
 fn onset(instrument: &Instrument, join: Join) -> Result<Onset, Error> {
     let what = match join {
         Join::Auto => return Ok(Onset::Natural),
         Join::Onset(onset) if instrument.supports(Capability::Tongued) => return Ok(onset),
-        Join::Onset(Onset::Natural) if instrument.supports(Capability::Run) => {
+        Join::Onset(Onset::Natural) if starts_anew(instrument.kind()) => {
             return Ok(Onset::Natural);
         }
         Join::Slur => Capability::Slur,
-        Join::Onset(Onset::Tongued { .. }) => Capability::Tongued,
-        Join::Onset(Onset::Natural) => Capability::Run,
+        Join::Onset(_) => Capability::Tongued,
     };
     Err(unsupported(instrument, what))
+}
+
+/// Whether a note of `kind`, no wind and no cello, may be told to start anew, as a
+/// note of the voice does and each of the organ and the guitar does by itself.
+fn starts_anew(kind: InstrumentKind) -> bool {
+    matches!(
+        kind,
+        InstrumentKind::Organ | InstrumentKind::Voice | InstrumentKind::Guitar
+    )
 }
 
 pub(crate) fn check_gain(gain_db: f64, at: Option<usize>) -> Result<(), Error> {

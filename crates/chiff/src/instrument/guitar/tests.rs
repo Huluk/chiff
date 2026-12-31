@@ -1,8 +1,9 @@
+use crate::fixtures::{melody, play};
 use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
     Accent, Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Join,
-    Micros, Note, PalmMute, Renderer, Run, Sound, Spread, Step,
+    Micros, Note, PalmMute, Renderer, Sound, Spread,
 };
 
 const RATE: u32 = 48_000;
@@ -162,9 +163,6 @@ fn is_silent_before_the_string_slips_off() {
             peak_of(&render(Sound::Note(note.clone()))) < 1e-3,
             "{attack:?}"
         );
-        let step = Step::note(note.hz, note.length);
-        let run = Run::new(note.instrument.clone(), vec![step]);
-        assert_eq!(peak_of(&render(Sound::Run(run))), 0.0, "{attack:?}");
         assert_eq!(peak_of(&render(Sound::Release(note))), 0.0, "{attack:?}");
     }
 }
@@ -220,11 +218,17 @@ fn a_strum_is_let_go_without_a_step() {
     }
 }
 
-fn run(kind: GuitarKind, steps: &[(f64, i64, Join)]) -> Vec<f32> {
-    let steps = steps
-        .iter()
-        .map(|&(key, ms, join)| Step::joined(hz_of(key), Micros::from_millis(ms), join));
-    render(Sound::Run(Run::new(guitar(kind), steps.collect())))
+/// `notes`, each a key, its length in ms and its join, one after another, from where
+/// the first is written.
+fn line(guitar: &Instrument, notes: &[(f64, i64, Join)]) -> Vec<f32> {
+    let mut at = 0;
+    let note = |&(key, ms, join): &(f64, i64, Join)| {
+        at += ms;
+        (key, at - ms, ms, join)
+    };
+    let notes: Vec<_> = notes.iter().map(note).collect();
+    let mut line = play(&melody(guitar, &notes), RATE).unwrap();
+    line.samples.split_off(line.lead_in)
 }
 
 /// The level of `samples` over `count` from `ms` on, in dB.
@@ -248,20 +252,20 @@ fn at_key(samples: &[f32], key: f64, ms: usize, count: usize) -> f64 {
     re.hypot(im)
 }
 
-/// A run of one note is that note, and plucked anew every note is about as
+/// A melody of one note is that note, and plucked anew every note is about as
 /// loud.
 #[test]
-fn plucks_a_run_evenly() {
+fn plucks_a_melody_evenly() {
     for (name, kind) in KINDS {
         let keys = [40.0, 47.0, 52.0, 57.0, 64.0, 71.0, 76.0];
         for key in keys {
             let alone = render(Sound::Note(note(kind, key, 500)));
-            let one = run(kind, &[(key, 500, Join::Auto)]);
+            let one = line(&guitar(kind), &[(key, 500, Join::Auto)]);
             assert_eq!(one.len(), 48 * 900);
             let off = level(&one, 0, 400) - level(&alone, 0, 400);
             assert!(off.abs() < 0.5, "{name} {key}: {off}");
         }
-        let all = run(kind, &keys.map(|key| (key, 400, Join::Auto)));
+        let all = line(&guitar(kind), &keys.map(|key| (key, 400, Join::Auto)));
         let levels: Vec<f64> = (0..keys.len())
             .map(|i| level(&all, 400 * i + 20, 300))
             .collect();
@@ -281,7 +285,7 @@ fn plucks_a_run_evenly() {
 fn hammers_on_and_pulls_off() {
     for (name, kind) in KINDS {
         for (from, to) in [(45.0, 47.0), (64.0, 65.0), (67.0, 64.0), (57.0, 55.0)] {
-            let of = |join| run(kind, &[(from, 400, Join::Auto), (to, 500, join)]);
+            let of = |join| line(&guitar(kind), &[(from, 400, Join::Auto), (to, 500, join)]);
             let (slurred, plucked) = (of(Join::Slur), of(Join::Onset(crate::Onset::Natural)));
             let case = format!("{name} {from} to {to}");
             let [new, old] = [to, from].map(|key| at_key(&slurred, key, 430, 200));
@@ -363,7 +367,7 @@ fn slurs_whatever_is_asked() {
             vec![(28.0, 1, Join::Auto), (100.0, 1, Join::Slur)],
             vec![(100.0, 300, Join::Auto), (28.0, 300, Join::Slur)],
         ] {
-            let samples = run(kind, &steps);
+            let samples = line(&guitar(kind), &steps);
             assert!(samples.iter().all(|x| x.is_finite() && x.abs() <= 0.891));
             assert!(samples.iter().any(|&x| x != 0.0));
             assert!(samples.last().unwrap().abs() < 1e-3);

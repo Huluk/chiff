@@ -176,7 +176,7 @@ pub enum Style {
     /// ([`crate::Capability::Melody`]). The voice sings it as legato lines,
     /// each a clip of its own, up to a rest, a repeat of the pitch or a note
     /// started anew (`Join::Onset(Onset::Natural)`), and reads no weight. The cello
-    /// phrases it by itself, as its runs. A note's [`TrackNote::weight`]
+    /// phrases it by itself. A note's [`TrackNote::weight`]
     /// accents it as Tontreffer's `accentGain` does: +2 dB at 1, 0 dB at
     /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
     /// on the harpsichord and the organ by time: a downbeat late, weak

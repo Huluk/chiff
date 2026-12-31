@@ -6,8 +6,9 @@ use crate::instrument::{GuitarKind, Instrument, PalmMute, PianoPedal, cello, cla
 use crate::math;
 use crate::math::note_of;
 use crate::plan::mix::level_at;
+use crate::plan::slurred;
 use crate::plan::{Clip, ClipId, Placement, Plan, Skip};
-use crate::sound::{Sound, Step, Strength};
+use crate::sound::{Sound, Strength};
 use crate::synth::hit::HIT_LOUDNESS;
 use crate::synth::loudness::{NOTE_LOUDNESS, lufs, mean_square_of, weighted};
 
@@ -71,10 +72,14 @@ enum Shape {
 
 impl Course {
     fn of(clip: &Clip) -> Course {
-        let sound = clip.sound();
+        let instrument = match (clip.sound(), clip.as_legato()) {
+            (Some(sound), _) => sound.instrument(),
+            (_, Some(legato)) => &legato.instrument,
+            _ => unreachable!("a clip has a sound or a legato"),
+        };
         let note = |hz: f64| {
-            let (softer, faster) = muted(sound.palm_mute(), hz);
-            let shape = match shape_of(sound.instrument(), hz) {
+            let (softer, faster) = muted(clip.palm_mute(), hz);
+            let shape = match shape_of(instrument, hz) {
                 Shape::Falls(decay) => Shape::Falls(decay + faster),
                 shape => shape,
             };
@@ -82,6 +87,15 @@ impl Course {
                 loudness: NOTE_LOUDNESS - softer,
                 shape,
             }
+        };
+        let Some(sound) = clip.sound() else {
+            return match slurred::first_of(clip) {
+                Some(first) => note(first.hz),
+                None => Course {
+                    loudness: NOTE_LOUDNESS,
+                    shape: Shape::Held(VOICE_RISE),
+                },
+            };
         };
         match sound {
             Sound::Note(
@@ -108,17 +122,6 @@ impl Course {
                     ..whole
                 }
             }
-            Sound::Run(run) if matches!(run.instrument, Instrument::Guitar(_)) => {
-                let first = run.steps.iter().find_map(|step| match step {
-                    Step::Note(first) => Some(first.hz),
-                    Step::Rest(_) => None,
-                });
-                note(first.unwrap_or(0.0))
-            }
-            Sound::Run(_) => Course {
-                loudness: NOTE_LOUDNESS,
-                shape: Shape::Held(VOICE_RISE),
-            },
             Sound::Hit(hit) => {
                 let accent = match hit.instrument {
                     Instrument::Claves(_) => claves::CLAVES.accent_db,

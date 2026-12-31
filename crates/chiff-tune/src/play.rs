@@ -1,10 +1,20 @@
 //! chiff's notes and chords played into a WAV file, for listening.
 
 use crate::{Error, Result};
-use chiff::{Chord, Direction, Instrument, Micros, Note, Renderer, Sound};
+use chiff::{Chord, Direction, Instrument, Micros, Note, Pitch, Renderer, Sound};
 use std::path::Path;
 
 const RATE: u32 = 48_000;
+
+/// `hz` as a track takes it, whatever the tuning of its session.
+pub fn pitch_of(hz: f64) -> Pitch {
+    let key = 69.0 + 12.0 * (hz / 440.0).log2();
+    let nearest = key.round().clamp(0.0, 127.0);
+    Pitch::Exact {
+        key: nearest as u8,
+        cents: (key - nearest) * 100.0,
+    }
+}
 
 /// Plays `strokes` of `instrument` one after another, each a note or a chord as
 /// `keys:ms`, keys joined by `+`, then as wanted `:emphasis:seed:up`; with
