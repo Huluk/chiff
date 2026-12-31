@@ -14,9 +14,11 @@ pub(crate) mod tuning;
 use crate::instrument::{Guitar, GuitarAttack};
 use crate::math::note_of;
 use crate::plan::MIN_CLIP;
+use crate::plan::legato::Step;
+use crate::plan::slurred::Strung;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, Run, Step, pitch_order};
+use crate::sound::{Chord, Direction, pitch_order};
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
@@ -325,25 +327,6 @@ pub(crate) fn natural_offsets(
     offsets(attack, hz, direction, emphasis, seed)
 }
 
-/// Appends the run of `steps`, checked, to `out` at `rate`; returns how
-/// many samples before its 0 it starts: as each of its plucks slips off
-/// equally late, all of it is as much sooner.
-pub(crate) fn render_run(
-    guitar: &Guitar,
-    steps: &[Step],
-    seed: u64,
-    rate: u32,
-    scratch: &mut Scratch,
-    out: &mut Vec<f32>,
-) -> usize {
-    let (sound, last) = run::sound(guitar, steps, seed, RELEASE, rate);
-    heard(sound, last, RELEASE_FADE, rate, scratch, out);
-    if steps.iter().all(|step| matches!(step, Step::Rest(_))) {
-        return 0;
-    }
-    samples_for(attack_point(guitar, false, 0.0), rate) as usize
-}
-
 /// Appends `steps` of a track, slurred on one string, the first plucked, to `out`
 /// at `rate`, under `palm`, each with its emphasis of `emphases`: as loud as the
 /// first plucked alone. The last is let go at its end, the body ringing out over [`RELEASE`].
@@ -370,15 +353,17 @@ pub(crate) fn render_slurred(
 /// its pluck; `first` is how the first swings alone.
 pub(crate) fn last_swinging(
     guitar: &Guitar,
-    slurred: &Run,
+    slurred: &Strung,
     first: Swinging,
     rate: u32,
 ) -> (f64, Swinging) {
-    let Run {
-        steps, emphases, ..
+    let &Strung {
+        steps,
+        emphases,
+        palm,
+        seed,
     } = slurred;
-    let palm = slurred.palm_mute;
-    run::last_swinging(guitar, steps, emphases, palm, slurred.seed, first, rate)
+    run::last_swinging(guitar, steps, emphases, palm, seed, first, rate)
 }
 
 /// When a string of `guitar` plucked at `emphasis`, alone or `strummed`, is

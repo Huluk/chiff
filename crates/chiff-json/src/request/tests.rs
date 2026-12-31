@@ -1,10 +1,9 @@
 use chiff::{
     Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
-    HarpsichordRegistration, HarpsichordStop, Hit, Join, Metronome, Micros, Note, Onset, Organ,
+    HarpsichordRegistration, HarpsichordStop, Hit, Metronome, Micros, Note, Onset, Organ,
     OrganStop, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, PlainTone, Registration,
-    Run, Singer, Spread, Step, Strength, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
-    VowelSet,
+    Singer, Spread, Strength, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
 };
 
 use super::*;
@@ -40,26 +39,6 @@ fn reads_every_field_and_the_setters_defaults() {
                     attack_fraction: 0.3,
                 })
                 .key(79),
-            ),
-        ),
-        (
-            r#"{"run": {"instrument": {"clarinet": {}}, "seed": 7, "steps": [
-                    {"note": {"hz": 220, "length": 100000}},
-                    {"rest": 20000},
-                    {"note": {"hz": 330, "length": 100000, "join": "slur", "key": 127}},
-                    {"note": {"hz": 440, "length": 100000,
-                              "join": {"onset": "natural"}}}]}}"#,
-            Sound::Run(
-                Run::new(
-                    Instrument::Clarinet(Clarinet::default()),
-                    vec![
-                        Step::note(220.0, Micros(100_000)),
-                        Step::rest(Micros(20_000)),
-                        Step::joined(330.0, Micros(100_000), Join::Slur).key(127),
-                        Step::joined(440.0, Micros(100_000), Join::Onset(Onset::Natural)),
-                    ],
-                )
-                .seed(7),
             ),
         ),
         (
@@ -170,21 +149,6 @@ fn reads_the_other_variants_and_explicit_nulls() {
             note(Instrument::Flute(Flute::default())),
         ),
         (
-            r#"{"run": {"instrument": {"flute": {"sound": "blend"}}, "steps": [
-                    {"note": {"hz": 440, "length": 1,
-                    "join": {"onset": {"tongued": {"attack_fraction": 0.5}}}}}]}}"#,
-            Sound::Run(Run::new(
-                Instrument::Flute(Flute::default()),
-                vec![Step::joined(
-                    440.0,
-                    Micros(1),
-                    Join::Onset(Onset::Tongued {
-                        attack_fraction: 0.5,
-                    }),
-                )],
-            )),
-        ),
-        (
             r#"{"chord": {"instrument": {"guitar": {"kind": "arch_top",
                     "attack": "finger"}}, "hz": [440], "length": 1, "accent": null, "palm_mute": 40,
                     "direction": "rising", "spread": "natural"}}"#,
@@ -285,18 +249,6 @@ fn reads_the_examples_of_the_json_doc() {
                 attack_fraction: 0.5,
             }),
         ),
-        Sound::Run(
-            Run::new(
-                Instrument::Clarinet(Clarinet::default()),
-                vec![
-                    Step::note(220.0, Micros(250_000)),
-                    Step::joined(246.94, Micros(250_000), Join::Slur),
-                    Step::rest(Micros(50_000)),
-                    Step::joined(261.63, Micros(500_000), Join::Onset(Onset::Natural)),
-                ],
-            )
-            .seed(1),
-        ),
         Sound::Chord(
             Chord::new(
                 Instrument::Guitar(
@@ -315,17 +267,15 @@ fn reads_the_examples_of_the_json_doc() {
                 Micros(0),
             ])),
         ),
-        Sound::Run(
-            Run::new(
+        Sound::Note(
+            Note::new(
                 Instrument::Voice(
                     Voice::new(Singer::female().breath(1.5))
                         .phone(Vowel::O)
                         .blend(VoiceBlend::Among),
                 ),
-                vec![
-                    Step::note(392.0, Micros(400_000)),
-                    Step::sung(440.0, Micros(600_000), Join::Auto, Vowel::A),
-                ],
+                392.0,
+                Micros(400_000),
             )
             .seed(69),
         ),
@@ -525,25 +475,6 @@ fn reads_a_voice_and_leaves_out_what_is_its_default() {
 }
 
 #[test]
-fn reads_a_phone_on_a_step_and_null_as_none() {
-    let json = r#"{"run": {"instrument": {"voice": {"singer": {"base": "male"}}},
-            "steps": [{"note": {"hz": 220, "length": 1, "phone": {"vowel": "i"}}},
-                      {"note": {"hz": 247, "length": 1, "join": "slur", "phone": "hum"}},
-                      {"note": {"hz": 262, "length": 1, "phone": null}}]}}"#;
-    assert_eq!(
-        parse(json).unwrap(),
-        Sound::Run(Run::new(
-            Instrument::Voice(Voice::new(Singer::male())),
-            vec![
-                Step::sung(220.0, Micros(1), Join::Auto, Vowel::I),
-                Step::sung(247.0, Micros(1), Join::Slur, Phone::Hum),
-                Step::note(262.0, Micros(1)),
-            ],
-        ))
-    );
-}
-
-#[test]
 fn reads_hz_bit_exactly() {
     let json = r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 1018.7052305878885,
             "length": 1}}"#;
@@ -563,12 +494,10 @@ fn rejects_unknown_and_missing_fields() {
         r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440, "length": 1.5}}"#,
         r#"{"note": {"instrument": {"flute": {}}, "hz": 440, "length": 1,
                 "onset": {"tongued": {"attack_fraction": 0.5, "x": 1}}}}"#,
-        r#"{"run": {"instrument": {"flute": {}}, "steps": [{"note": {"hz": 440,
-                "length": 1, "join": {"onset": {"tongued": {"attack_fraction": 0.5,
-                "x": 1}}}}}]}}"#,
+        r#"{"run": {"instrument": {"flute": {}}, "steps": []}}"#,
         r#"{"Note": {"instrument": {"PlainTone": {}}, "hz": 440, "length": 1}}"#,
         r#"{"note": {"instrument": {"plain_tone": {}}, "hz": 440, "length": 1},
-                "run": {"instrument": {"plain_tone": {}}, "steps": []}}"#,
+                "hit": {"instrument": {"claves": {}}}}"#,
         r#"{"note": {"instrument": {"flute": {"sound": null}}, "hz": 440, "length": 1}}"#,
         r#"{"hit": {"instrument": {"claves": {}}, "strength": null}}"#,
         r#"{"hit": {"instrument": {"claves": {}}, "seed": null}}"#,

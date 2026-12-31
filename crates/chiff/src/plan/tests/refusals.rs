@@ -180,7 +180,7 @@ fn refuses_parts_in_order() {
         ),
         (
             pn(key(60).join(Join::Onset(Onset::Natural))),
-            unsupported(InstrumentKind::Piano, Capability::Run),
+            unsupported(InstrumentKind::Piano, Capability::Tongued),
         ),
         (
             track(

@@ -31,7 +31,7 @@ const REPLUCKED: Micros = Micros(50_000);
 const TAKEN_OVER: Micros = Micros(80_000);
 
 fn kind(note: &Placed) -> Option<InstrumentKind> {
-    match note.clip.sound() {
+    match note.clip.sound()? {
         Sound::Note(played) => Some(played.instrument.kind()),
         Sound::Chord(played) => Some(played.instrument.kind()),
         _ => None,
@@ -58,7 +58,7 @@ fn goes_on_under(note: &Placed) -> bool {
 }
 
 fn chord(note: &Placed) -> bool {
-    matches!(note.clip.sound(), Sound::Chord(_))
+    matches!(note.clip.sound(), Some(Sound::Chord(_)))
 }
 
 /// The first of the starts `ats`, in order, at which the release of `note`, a
@@ -185,7 +185,7 @@ fn release(note: &Placed, until: u64, fade: Micros, rate: u32) -> Option<(Placed
         return None;
     }
     let sounding = note.clip.clone().lengthened(rendered);
-    let clip = match sounding.sound() {
+    let clip = match sounding.sound()? {
         Sound::Chord(_) => sounding.let_go(held),
         Sound::Note(played) => Clip::new(
             Sound::Release(Note {

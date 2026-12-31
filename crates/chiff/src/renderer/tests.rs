@@ -1,11 +1,12 @@
 use super::check::unsupported;
 use super::*;
 use crate::error::DataSet;
+use crate::fixtures::{melody, play};
 use crate::instrument::{
     Capability, Cello, Clarinet, Claves, Flute, Guitar, Harp, Harpsichord, Instrument,
-    InstrumentKind, Metronome, OrganTouch, Piano, PlainTone, Singer, Voice,
+    InstrumentKind, OrganTouch, Piano, PlainTone, Singer, Voice,
 };
-use crate::sound::{Accent, Chord, Direction, Hit, Join, MAX_BOOST_DB, Onset, Run, Spread, Step};
+use crate::sound::{Accent, Chord, Direction, Hit, Join, MAX_BOOST_DB, Onset, Spread};
 
 /// The largest f64 below 1.0.
 const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
@@ -25,7 +26,7 @@ fn checks_the_rate() {
 fn leaves_out_as_it_was_on_error() {
     let mut renderer = Renderer::new(48_000).unwrap();
     let mut out = vec![0.5];
-    let piano = Instrument::Piano(Piano::default());
+    let organ = Instrument::Organ(crate::Organ::default().touch(OrganTouch::Articulated));
     let plain_tone = Instrument::PlainTone(PlainTone::default());
     let note = |hz, micros| Sound::Note(Note::new(plain_tone.clone(), hz, Micros(micros)));
     let unsupported = |instrument, what| Error::Unsupported { instrument, what };
@@ -68,14 +69,7 @@ fn leaves_out_as_it_was_on_error() {
             Error::InvalidKey { key: 255, at: None },
         ),
         (
-            Sound::Run(Run::new(piano, vec![Step::note(440.0, Micros(1000))])),
-            unsupported(InstrumentKind::Piano, Capability::Run),
-        ),
-        (
-            Sound::Run(Run::new(
-                Instrument::Organ(crate::Organ::default().touch(OrganTouch::Articulated)),
-                vec![Step::note(440.0, Micros(1000))],
-            )),
+            Sound::Note(Note::new(organ, -1.0, Micros(0))),
             Error::MissingData(DataSet::Organ),
         ),
         (
@@ -155,10 +149,6 @@ fn leaves_out_as_it_was_on_error() {
             unsupported(InstrumentKind::Harp, Capability::Tongued),
         ),
         (
-            Sound::Run(Run::new(harp(), vec![Step::note(440.0, Micros(1000))])),
-            unsupported(InstrumentKind::Harp, Capability::Run),
-        ),
-        (
             broken(&[220.0, -1.0], 0),
             Error::InvalidPitch {
                 hz: -1.0,
@@ -181,10 +171,6 @@ fn leaves_out_as_it_was_on_error() {
             Error::InvalidSpread { at: None },
         ),
         (
-            Sound::Run(Run::new(harp(), vec![Step::rest(Micros(1000))])),
-            unsupported(InstrumentKind::Harp, Capability::Run),
-        ),
-        (
             Sound::Hit(Hit::new(Instrument::Piano(Piano::default()))),
             unsupported(InstrumentKind::Piano, Capability::Hit),
         ),
@@ -196,32 +182,10 @@ fn leaves_out_as_it_was_on_error() {
             Sound::Chord(Chord::new(claves(), vec![], Micros(1000))),
             unsupported(InstrumentKind::Claves, Capability::Chord),
         ),
-        (
-            Sound::Run(Run::new(
-                Instrument::Metronome(Metronome::default()),
-                vec![],
-            )),
-            unsupported(InstrumentKind::Metronome, Capability::Run),
-        ),
     ];
-    let run = |steps: Vec<Step>| Sound::Run(Run::new(Instrument::Flute(Flute::default()), steps));
-    let step = |hz, ms| Step::note(hz, Micros::from_millis(ms));
-    let slur = |hz, ms| Step::joined(hz, Micros::from_millis(ms), Join::Slur);
-    let tongued = |attack_fraction| {
-        Step::joined(
-            440.0,
-            Micros(1000),
-            Join::Onset(Onset::Tongued { attack_fraction }),
-        )
-    };
-    let at = |micros, at| Error::InvalidLength {
-        length: Micros(micros),
-        at,
-    };
-    let slur_unsupported = unsupported(InstrumentKind::Flute, Capability::Slur);
     let vibrating = |vibrato| Instrument::Flute(Flute::default().vibrato(vibrato));
     let invalid_vibrato = |vibrato| Error::InvalidVibrato { vibrato };
-    let runs = [
+    let wavering = [
         (
             Sound::Note(Note::new(vibrating(-0.1), -1.0, Micros(0))),
             invalid_vibrato(-0.1),
@@ -231,63 +195,11 @@ fn leaves_out_as_it_was_on_error() {
             invalid_vibrato(1.1),
         ),
         (
-            Sound::Run(Run::new(vibrating(f64::INFINITY), vec![step(-1.0, 10)])),
+            Sound::Note(Note::new(vibrating(f64::INFINITY), -1.0, Micros(10_000))),
             invalid_vibrato(f64::INFINITY),
         ),
-        (
-            run(vec![step(440.0, 10), step(24_000.0, 10)]),
-            Error::InvalidPitch {
-                hz: 24_000.0,
-                at: Some(1),
-            },
-        ),
-        (run(vec![step(440.0, 10), step(330.0, 0)]), at(0, Some(1))),
-        (
-            run(vec![step(440.0, 10), step(330.0, 0).key(128)]),
-            Error::InvalidKey {
-                key: 128,
-                at: Some(1),
-            },
-        ),
-        (
-            run(vec![step(440.0, 60_001), step(330.0, 0)]),
-            at(60_001_000, Some(0)),
-        ),
-        (
-            run(vec![step(440.0, 10), Step::rest(Micros(-1))]),
-            at(-1, Some(1)),
-        ),
-        (
-            run(vec![step(440.0, 10), tongued(0.0)]),
-            Error::InvalidOnset {
-                attack_fraction: 0.0,
-                at: Some(1),
-            },
-        ),
-        (run(vec![slur(440.0, 10)]), slur_unsupported.clone()),
-        (
-            run(vec![
-                step(440.0, 10),
-                Step::rest(Micros(1)),
-                slur(330.0, 10),
-            ]),
-            slur_unsupported.clone(),
-        ),
-        (
-            run(vec![step(440.0, 10), slur(440.0, 10)]),
-            slur_unsupported,
-        ),
-        (
-            run(vec![
-                step(440.0, 20_000),
-                step(330.0, 20_000),
-                step(440.0, 20_000),
-                Step::rest(Micros(1)),
-            ]),
-            at(60_000_001, None),
-        ),
     ];
-    for (sound, error) in cases.into_iter().chain(runs) {
+    for (sound, error) in cases.into_iter().chain(wavering) {
         assert_eq!(renderer.render_into(&sound, &mut out), Err(error));
     }
     assert!(matches!(
@@ -417,10 +329,6 @@ fn holds_a_note_for_a_minute() {
         };
         let share = level(56) / level(4);
         assert!((0.8..1.25).contains(&share), "{kind:?} {share}");
-        if instrument.supports(Capability::Run) {
-            let run = Run::new(instrument, vec![Step::note(220.0, minute)]);
-            assert!(renderer.render(&Sound::Run(run)).is_ok(), "{kind:?}");
-        }
     }
 }
 
@@ -434,20 +342,10 @@ fn renders_again_as_new() {
         Chord::new(harp(), vec![220.0, 330.0], Micros(450_000)).accent(Accent::new(1, 3.0)),
     );
     let plucked = Sound::Note(Note::new(harp(), 440.0, Micros(30_000)));
-    let run = Sound::Run(
-        Run::new(
-            Instrument::Flute(Flute::default()),
-            vec![
-                Step::note(440.0, Micros(100_000)),
-                Step::note(494.0, Micros(100_000)),
-            ],
-        )
-        .seed(3),
-    );
     let hit = Sound::Hit(Hit::new(Instrument::Claves(Claves::default())).seed(2));
     let fresh = |sound| Renderer::new(44_100).unwrap().render(sound).unwrap();
     let mut renderer = Renderer::new(44_100).unwrap();
-    for sound in [&long, &short, &chord, &hit, &plucked, &run, &long, &hit] {
+    for sound in [&long, &short, &chord, &hit, &plucked, &long, &hit] {
         assert_eq!(renderer.render(sound).unwrap(), fresh(sound));
     }
     let mut out = vec![0.5];
@@ -513,10 +411,9 @@ fn lets_a_note_go_after_its_length() {
     }
 }
 
-/// A chord is let go as a note is, a run where its last note ends, a
-/// rest after it or not.
+/// A chord is let go as a note is, a melody where its last note ends.
 #[test]
-fn lets_chords_and_runs_go() {
+fn lets_chords_and_melodies_go() {
     let mut renderer = Renderer::new(48_000).unwrap();
     for instrument in instruments() {
         let kind = instrument.kind();
@@ -526,32 +423,12 @@ fn lets_chords_and_runs_go() {
             assert_eq!(chord.held, 24_000, "{kind:?}");
             assert!(chord.samples.len() >= 24_000 + 14_400, "{kind:?}");
         }
-        if instrument.supports(Capability::Run) {
-            let mut run = |rest: i64| {
-                let mut steps = vec![Step::note(220.0, Micros(500_000))];
-                steps.extend((rest > 0).then(|| Step::rest(Micros(rest))));
-                let run = Run::new(instrument.clone(), steps);
-                renderer.render(&Sound::Run(run)).unwrap()
-            };
-            let (plain, rested) = (run(0), run(300_000));
-            let ends = plain.lead_in + 24_000;
-            assert_eq!((plain.held, rested.held), (ends, ends), "{kind:?}");
-            assert_eq!(rested.lead_in, plain.lead_in);
-            assert!((1..9_600).contains(&plain.lead_in), "{kind:?}");
-            // The guitar's release outlasts the rest.
-            let rest = if kind == InstrumentKind::Guitar {
-                0
-            } else {
-                plain.lead_in
-            };
-            let lasts = plain.samples.len().max(48 * 800 + rest);
-            assert_eq!(rested.samples.len(), lasts, "{kind:?}");
-            assert!(rested.samples[..plain.samples.len()] == plain.samples);
-            assert!(
-                rested.samples[plain.samples.len()..]
-                    .iter()
-                    .all(|&s| s == 0.0)
-            );
+        if instrument.supports(Capability::Melody) {
+            let note = [(57.0, 0, 500, Join::Auto)];
+            let melody = play(&melody(&instrument, &note), 48_000).unwrap();
+            assert_eq!(melody.held, melody.lead_in + 24_000, "{kind:?}");
+            assert!(melody.lead_in < 9_600, "{kind:?}");
+            assert!(melody.samples.len() > melody.held, "{kind:?}");
         }
     }
 }

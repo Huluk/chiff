@@ -3,27 +3,57 @@
 //! change for one of the model.
 
 use chiff::{
-    Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Event, Flute,
+    FluteKind, FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note,
-    Onset, Organ, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, PlainTone,
-    Registration, Run, Singer, Sound, Spread, Step, Strength, Swell, Voice, VoiceBlend, VoiceType,
-    Vowel, VowelSet,
+    Onset, Organ, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, Pitch, PlainTone,
+    Registration, Singer, Sound, Spread, Strength, Style, Swell, Track, TrackNote, Voice,
+    VoiceBlend, VoiceType, Vowel, VowelSet,
 };
+
+/// What a case renders.
+pub enum Played {
+    Sound(Sound),
+    Track(Track),
+}
 
 /// A sound to render at `rate`.
 pub struct Case {
     pub name: String,
-    pub sound: Sound,
+    pub played: Played,
     pub rate: u32,
 }
 
 fn case(name: impl Into<String>, sound: Sound) -> Case {
     Case {
         name: name.into(),
-        sound,
+        played: Played::Sound(sound),
         rate: 44_100,
     }
+}
+
+fn track(name: impl Into<String>, track: Track) -> Case {
+    Case {
+        name: name.into(),
+        played: Played::Track(track),
+        rate: 44_100,
+    }
+}
+
+/// `notes`, each a key, its length in ms and its join, one after another; a rest
+/// where the key is 0.
+fn melody(instrument: Instrument, notes: &[(u8, i64, Join)]) -> Track {
+    let mut at = Micros(0);
+    let mut events = Vec::new();
+    for &(key, length, join) in notes {
+        let start = at;
+        at.0 += ms(length).0;
+        if key > 0 {
+            let note = TrackNote::new(Pitch::Key(key), start, ms(length));
+            events.push(Event::Note(note.join(join)));
+        }
+    }
+    Track::new(instrument, Style::Melody, events)
 }
 
 fn at(rate: u32, case: Case) -> Case {
@@ -61,21 +91,17 @@ fn compass(cases: &mut Vec<Case>, name: &str, instrument: &Instrument, from: u8,
     }));
 }
 
-/// A run with a repeated note, a leap, a rest and every join.
-fn line(instrument: Instrument, midi: u8) -> Run {
-    let step = |up: u8, length, join| Step::joined(hz(midi + up), ms(length), join);
-    Run::new(
-        instrument,
-        vec![
-            step(0, 300, Join::Auto),
-            step(0, 250, Join::Auto),
-            step(7, 300, Join::Slur),
-            Step::rest(ms(100)),
-            step(4, 300, Join::Onset(Onset::Natural)),
-            step(2, 400, Join::Auto),
-        ],
-    )
-    .seed(5)
+/// A melody with a repeated note, a leap, a rest and every join.
+fn line(instrument: Instrument, midi: u8) -> Track {
+    let notes = [
+        (midi, 300, Join::Auto),
+        (midi, 250, Join::Auto),
+        (midi + 7, 300, Join::Slur),
+        (0, 100, Join::Auto),
+        (midi + 4, 300, Join::Onset(Onset::Natural)),
+        (midi + 2, 400, Join::Auto),
+    ];
+    melody(instrument, &notes).seed(5)
 }
 
 pub fn cases() -> Vec<Case> {
@@ -240,8 +266,8 @@ pub fn cases() -> Vec<Case> {
         ("b-flat", ClarinetKind::BFlat, 69),
     ] {
         let only = Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
-        let run = line(only.clone(), midi);
-        cases.push(case(format!("clarinet-{name}-run"), Sound::Run(run)));
+        let line = line(only.clone(), midi);
+        cases.push(track(format!("clarinet-{name}-melody"), line));
         let note = note(only, midi, 1000);
         cases.push(case(format!("clarinet-{name}"), Sound::Note(note.clone())));
         for (how, emphasis) in [("gentle", -1.0), ("strong", 1.0)] {
@@ -260,9 +286,9 @@ pub fn cases() -> Vec<Case> {
     for (name, instrument) in [("flute", &flute), ("clarinet", &clarinet)] {
         let tongued = note(instrument.clone(), 69, 800).onset(tongued);
         cases.push(case(format!("{name}-tongued"), Sound::Note(tongued)));
-        cases.push(case(
-            format!("{name}-run"),
-            Sound::Run(line(instrument.clone(), 67)),
+        cases.push(track(
+            format!("{name}-melody"),
+            line(instrument.clone(), 67),
         ));
     }
 
@@ -288,13 +314,14 @@ pub fn cases() -> Vec<Case> {
     ] {
         let slurs = [0, 2, 3, 2, 0].into_iter().enumerate().map(|(i, up)| {
             let join = if i == 0 { Join::Auto } else { Join::Slur };
-            Step::joined(hz(45 + up), ms(250), join)
+            (45 + up, 250, join)
         });
-        for (how, run) in [
-            ("run", line(instrument.clone(), 57)),
-            ("run-slurs", Run::new(instrument.clone(), slurs.collect())),
+        let slurs: Vec<_> = slurs.collect();
+        for (how, played) in [
+            ("melody", line(instrument.clone(), 57)),
+            ("melody-slurs", melody(instrument.clone(), &slurs)),
         ] {
-            cases.push(case(format!("{name}-{how}"), Sound::Run(run)));
+            cases.push(track(format!("{name}-{how}"), played));
         }
     }
 
@@ -302,16 +329,15 @@ pub fn cases() -> Vec<Case> {
         .registration(Registration::LIGHT)
         .touch(OrganTouch::Detached);
     for (name, instrument) in [
-        ("organ-run", organ(Registration::LIGHT)),
-        ("organ-run-detached", Instrument::Organ(detached)),
+        ("organ-melody", organ(Registration::LIGHT)),
+        ("organ-melody-detached", Instrument::Organ(detached)),
         (
-            "organ-run-swell-closed",
+            "organ-melody-swell-closed",
             Instrument::Organ(Organ::default().swell(Swell::CLOSED)),
         ),
     ] {
-        let steps = [60, 64, 64, 67].map(|midi| Step::note(hz(midi), ms(400)));
-        let run = Run::new(instrument, steps.to_vec());
-        cases.push(case(name, Sound::Run(run)));
+        let notes = [60, 64, 64, 67].map(|midi| (midi, 400, Join::Auto));
+        cases.push(track(name, melody(instrument, &notes)));
     }
 
     let phones = [
@@ -344,12 +370,14 @@ pub fn cases() -> Vec<Case> {
         ] {
             cases.push(case(format!("{name}-{how}"), sung(voice)));
         }
-        let vowels = [Vowel::A, Vowel::O, Vowel::I].map(|vowel| {
-            let up = if vowel == Vowel::O { 5 } else { 0 };
-            Step::sung(hz(midi + up), ms(400), Join::Auto, vowel)
-        });
-        let run = Run::new(Instrument::Voice(new()), vowels.to_vec()).seed(2);
-        cases.push(case(format!("{name}-run"), Sound::Run(run)));
+        let notes = [0, 5, 0].map(|up| (midi + up, 400, Join::Auto));
+        let mut sung = melody(Instrument::Voice(new()), &notes).seed(2);
+        for (event, vowel) in sung.events.iter_mut().zip([Vowel::A, Vowel::O, Vowel::I]) {
+            if let Event::Note(note) = event {
+                note.phone = Some(vowel.into());
+            }
+        }
+        cases.push(track(format!("{name}-melody"), sung));
     }
     let tenor = voice(VoiceType::Tenor.singer(), Phone::Vowel(Vowel::E));
     cases.push(case("tenor", Sound::Note(note(tenor, 60, 800))));

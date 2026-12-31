@@ -96,14 +96,11 @@ fn starts_a_wind_note_alone_as_a_phrase() {
     }
 }
 
-/// A melody on the winds mixed by the formula sounds as level 1's run of
-/// its notes, but within the crossfades of tongued notes going on (A13):
-/// a quick note tongued, one going on, a slur of short notes, a repeat, a
-/// rest and a note tongued by its join. Each note of
+/// Which clips a melody on the winds takes: a quick note tongued, one going on, a slur
+/// of short notes, a repeat, a rest and a note tongued by its join. Each note of
 /// `Variation::PerSound` has clips of its own.
 #[test]
-fn plans_a_wind_melody_as_its_run() {
-    use crate::{Run, Step};
+fn plans_a_wind_melody_of_starts_and_slurs() {
     let notes = [
         (72, 0, 300),
         (74, 300, 900),
@@ -152,29 +149,6 @@ fn plans_a_wind_melody_as_its_run() {
             counted,
             "{instrument:?}"
         );
-        let clips: Vec<&[f32]> = rendered.iter().map(Vec::as_slice).collect();
-        let mixed = crate::plan::mix::span(plan.placements(), None, &clips, 0, plan.samples());
-        let mut steps = Vec::new();
-        let mut end = 0;
-        for (k, (key, start, length)) in notes.into_iter().enumerate() {
-            if start > end {
-                steps.push(Step::rest(ms(start - end)));
-            }
-            let hz = crate::plan::tuning::key_hz(key, 0.0, 440.0);
-            let join = if k == 5 { tongued } else { Join::Auto };
-            steps.push(Step::joined(hz, ms(length), join));
-            end = start + length;
-        }
-        let run = renderer
-            .render(&Sound::Run(Run::new(instrument, steps)))
-            .unwrap()
-            .samples;
-        let peak = crate::synth::loudness::MAX_PEAK;
-        assert!(
-            run.iter().all(|&s| f64::from(s.abs()) < peak),
-            "held to its peak"
-        );
-        assert!(mixed == run, "{counted:?}");
     }
 }
 

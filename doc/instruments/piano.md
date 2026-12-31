@@ -7,7 +7,7 @@ let grand = Instrument::Piano(Piano::default());
 let upright = Instrument::Piano(Piano::default().kind(PianoKind::Upright));
 ```
 
-- **Plays**: notes, [chords](../articulation.md#chords), melodies and harmonies. No runs
+- **Plays**: notes, [chords](../articulation.md#chords), melodies and harmonies. No slurs
   or tonguing.
 - **Length**: a key is held for its length, then its damper falls, over 300 ms, in the
   bass up to 406 ms. Keys above D♯6 have no damper and fade out over 2 s.

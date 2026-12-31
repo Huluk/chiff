@@ -1,18 +1,17 @@
-//! The sounds of a request: notes, runs, chords and hits.
+//! The sounds of a request: notes, chords and hits.
 
 use chiff::{
-    Accent, Chord, Direction, Hit, Join, Micros, Note, OnBeat, Onset, PalmMute, Phone, Run, Sound,
-    Spread, Step, Strength,
+    Accent, Chord, Direction, Hit, Join, Micros, Note, OnBeat, Onset, PalmMute, Sound, Spread,
+    Strength,
 };
 use serde::Deserialize;
 
-use super::{InstrumentJson, PhoneJson, ReadError, narrow};
+use super::{InstrumentJson, ReadError, narrow};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum SoundJson {
     Note(NoteJson),
-    Run(RunJson),
     Chord(ChordJson),
     Hit(HitJson),
     Release(NoteJson),
@@ -51,35 +50,6 @@ pub(super) enum OnsetJson {
     Tongued {
         attack_fraction: f64,
     },
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct RunJson {
-    instrument: InstrumentJson,
-    steps: Vec<StepJson>,
-    #[serde(default)]
-    seed: u64,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum StepJson {
-    Note(StepNoteJson),
-    Rest(i64),
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StepNoteJson {
-    hz: f64,
-    length: i64,
-    #[serde(default)]
-    join: JoinJson,
-    #[serde(default)]
-    phone: Option<PhoneJson>,
-    #[serde(default)]
-    key: Option<i64>,
 }
 
 #[derive(Deserialize, Default)]
@@ -172,17 +142,6 @@ impl TryFrom<SoundJson> for Sound {
         Ok(match sound {
             SoundJson::Note(json) => Sound::Note(json.read()?),
             SoundJson::Release(json) => Sound::Release(json.read()?),
-            SoundJson::Run(run) => Sound::Run(
-                Run::new(
-                    run.instrument.into(),
-                    run.steps
-                        .into_iter()
-                        .enumerate()
-                        .map(|(at, step)| step.read(at))
-                        .collect::<Result<_, _>>()?,
-                )
-                .seed(run.seed),
-            ),
             SoundJson::Chord(chord) => {
                 let mut built = Chord::new(chord.instrument.into(), chord.hz, Micros(chord.length))
                     .direction(chord.direction.into())
@@ -210,29 +169,6 @@ impl From<OnsetJson> for Onset {
             OnsetJson::Natural => Onset::Natural,
             OnsetJson::Tongued { attack_fraction } => Onset::Tongued { attack_fraction },
         }
-    }
-}
-
-impl StepJson {
-    fn read(self, at: usize) -> Result<Step, ReadError> {
-        Ok(match self {
-            StepJson::Note(note) => {
-                let step = match note.phone {
-                    Some(phone) => Step::sung(
-                        note.hz,
-                        Micros(note.length),
-                        note.join.into(),
-                        Phone::from(phone),
-                    ),
-                    None => Step::joined(note.hz, Micros(note.length), note.join.into()),
-                };
-                match narrow(note.key, Some(at))? {
-                    Some(key) => step.key(key),
-                    None => step,
-                }
-            }
-            StepJson::Rest(length) => Step::rest(Micros(length)),
-        })
     }
 }
 

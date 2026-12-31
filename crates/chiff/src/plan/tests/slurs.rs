@@ -2,6 +2,7 @@
 //! the winds, the cello and the voice.
 
 use super::*;
+use crate::plan::legato::Step;
 use crate::{Ornament, Part, Timeline, play_ornaments};
 
 fn slurred(key: u8, start: i64, length: i64) -> Event {
@@ -29,22 +30,22 @@ fn level(sound: &[f32], from: usize, to: usize) -> f64 {
     10.0 * (power / part.len() as f64).log10()
 }
 
-/// The Hz of the steps of each clip, those slurred together in one.
+/// The Hz of the notes of each clip, those slurred together in one.
 fn strings(track: &Track) -> Vec<Vec<f64>> {
     let plan = session().plan(track).unwrap();
     let notes = plan.placements().iter().filter(|p| !p.release);
+    let hz = |step: &Step| match step {
+        Step::Note(note) => note.hz,
+        Step::Rest(_) => panic!("a rest"),
+    };
     notes
-        .map(|p| match plan.clips()[p.clip].sound() {
-            Sound::Run(run) => run
-                .steps
-                .iter()
-                .map(|step| match step {
-                    Step::Note(note) => note.hz,
-                    Step::Rest(_) => panic!("a rest"),
-                })
-                .collect(),
-            Sound::Note(note) => vec![note.hz],
-            _ => panic!("no note"),
+        .map(|p| {
+            let clip = &plan.clips()[p.clip];
+            match (clip.sound(), clip.as_legato()) {
+                (Some(Sound::Note(note)), _) => vec![note.hz],
+                (_, Some(string)) => string.steps.iter().map(hz).collect(),
+                _ => panic!("no note"),
+            }
         })
         .collect()
 }
@@ -280,30 +281,29 @@ fn sustained() -> [Instrument; 4] {
     ]
 }
 
-/// Long notes slurred where asked, as the run of the same notes slurs them, also
-/// where they do not quite meet.
+/// Long notes are slurred where asked, also where they do not quite meet.
 #[test]
-fn slurs_long_notes_as_a_run_does() {
+fn slurs_long_notes_where_asked() {
     for instrument in sustained() {
+        let sung = instrument.kind() == InstrumentKind::Voice;
         let track = |events| Track::new(instrument.clone(), Style::Melody, events);
         let first = [note(60, 0, 500), note(60, 0, 485)];
         let [slur, parted] = first.map(|first| {
             let events = vec![first, slurred(62, 500, 500), slurred(64, 1000, 500)];
-            mixed(&track(events)).1
+            track(events)
         });
-        let steps = vec![
-            Step::note(hz(60), ms(500)),
-            Step::joined(hz(62), ms(500), Join::Slur),
-            Step::joined(hz(64), ms(500), Join::Slur),
-        ];
-        let run = Sound::Run(Run::new(instrument.clone(), steps));
-        let run = session().renderer().render(&run).unwrap().samples;
-        assert!(slur == run, "{instrument:?}");
-        assert!(parted == run, "{instrument:?}");
+        assert_eq!(mixed(&slur).1, mixed(&parted).1, "{instrument:?}");
         let by_rule = vec![note(60, 0, 500), note(62, 500, 500), note(64, 1000, 500)];
+        let by_rule = mixed(&track(by_rule)).1;
         // A voice glides to every new pitch.
-        let glides = instrument.kind() == InstrumentKind::Voice;
-        assert_eq!(mixed(&track(by_rule)).1 == run, glides, "{instrument:?}");
+        assert_eq!(mixed(&slur).1 == by_rule, sung, "{instrument:?}");
+        // The breath of a wind goes on: read from its entry, not from its attack.
+        if instrument.supports(Capability::Harmony) {
+            let plan = session().plan(&slur).unwrap();
+            let entered = |p: &Placement| matches!(p.skip, Skip::RisingFrom { .. });
+            let entered: Vec<_> = plan.placements().iter().map(entered).collect();
+            assert_eq!(entered, [false, true, true], "{instrument:?}");
+        }
     }
 }
 

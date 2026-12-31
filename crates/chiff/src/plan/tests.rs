@@ -7,9 +7,9 @@ use crate::{
     Accent, Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, DataSet, Direction,
     Error, Event, Flute, FluteKind, FluteSound, Guitar, Harp, HarpKind, Harpsichord, Hit,
     Instrument, InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ,
-    OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Run, Session, Singer, Sound, Spread,
-    Step, Strength, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation,
-    Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
+    OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Session, Singer, Sound, Spread, Strength,
+    Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation, Voice,
+    VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
 mod attack_points;
@@ -321,7 +321,7 @@ fn tunes_by_the_session() {
         .clips()[0]
         .sound()
     {
-        Sound::Note(note) => note.hz,
+        Some(Sound::Note(note)) => note.hz,
         _ => unreachable!(),
     };
     let ten_cents = crate::plan::tuning::key_hz(69, 10.0, 415.0);

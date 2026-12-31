@@ -39,7 +39,7 @@ fn mutes_the_strokes_that_ask_for_it() {
         let track = Track::new(guitar(), style, vec![Event::Chord(struck())]);
         let plan = session().plan(&track).unwrap();
         for clip in plan.clips() {
-            assert_eq!(clip.sound().palm_mute(), PalmMute::FIRM);
+            assert_eq!(clip.palm_mute(), PalmMute::FIRM);
         }
     }
 }

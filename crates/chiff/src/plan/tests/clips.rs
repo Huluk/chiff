@@ -57,7 +57,7 @@ fn tunes_the_open_strings_to_the_session() {
             let clip = &plan.clips()[0];
             let id = clip.id().as_str();
             assert!(id.starts_with(&format!("{name}{strung}")), "{id}");
-            let Sound::Note(planned) = clip.sound() else {
+            let Some(Sound::Note(planned)) = clip.sound() else {
                 panic!("a note")
             };
             let at_440 = Note {
@@ -66,7 +66,7 @@ fn tunes_the_open_strings_to_the_session() {
             };
             let mut renderer = session.renderer();
             let at_440 = renderer.render(&Sound::Note(at_440)).unwrap().samples;
-            let planned = renderer.render(clip.sound()).unwrap().samples;
+            let planned = renderer.render(clip.sound().unwrap()).unwrap().samples;
             assert_eq!(planned == at_440, a4 == 440.0, "{id}");
         }
     }
@@ -108,7 +108,11 @@ fn tunes_the_strings_that_ring_along() {
     // it is in equal temperament at 440 Hz.
     let loud = |session: &Session, off: f64| {
         let clip = clip(session, true);
-        let samples = session.renderer().render(clip.sound()).unwrap().samples;
+        let samples = session
+            .renderer()
+            .render(clip.sound().unwrap())
+            .unwrap()
+            .samples;
         let late = &samples[48_000..96_000];
         let hz = crate::pitch::hz_of(63.0 + off / 100.0);
         let (mut re, mut im) = (0.0, 0.0);
@@ -224,7 +228,7 @@ fn bows_a_note_as_long_as_it_is_held() {
         let plan = plan(length, NoteEnd::Release);
         let (clip, p) = (&plan.clips()[0], &plan.placements()[0]);
         let mut renderer = at_once().renderer();
-        let Sound::Note(planned) = clip.sound() else {
+        let Some(Sound::Note(planned)) = clip.sound() else {
             panic!("a note")
         };
         let alone = Note::new(cello(), planned.hz, ms(length)).seed(planned.seed);

@@ -12,7 +12,7 @@ A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase
 - **String**: one period of its swing, read over and over at the pitch of the
   moment, by the string the note lies on: C, G, D or A, each up to just below the
   next open one. In a track the planner tunes them to A4 as the session's table tunes it. It starts and rings on duller than it goes on.
-- **Phrasing** (`phrase.rs`): a run of more than one bow is led by its notes, after
+- **Phrasing** (`phrase.rs`): a melody of more than one bow is led by its notes, after
   published rules; the seed moves a bow's level by 0.6 dB at most. Leaps, long notes
   and rests, weighed as in the Local Boundary Detection Model, part it into phrases
   of about 6 s. A phrase grows to its climax, the highest note from 35 to 90 % of it,
@@ -32,7 +32,7 @@ A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase
   40 ms.
 - **Wood**: 35 resonances that the string drives through the bridge. As they stay
   where they are while the pitch swings, a vibrato moves every partial's level by
-  itself. The wood rings on across the notes of a run.
+  itself. The wood rings on across the notes of a melody.
   Some 200 finer resonances up to 2.6 kHz, drawn at random, ring on after those
   for about a tenth of a second: the body. They are faint up to 200 Hz, where a gap
   between two would swallow a note's fundamental.
@@ -40,7 +40,7 @@ A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase
   for some 50 ms, one period unlike the next, which scratches at its own pitch.
   How much, how long and when is each change's own. The string's swing goes on
   from the old note into the new one.
-  In a rest of up to 300 ms within a run the bow stays on the string, held lightly
+  In a rest of up to 300 ms within a melody the bow stays on the string, held lightly
   and brushed, and is back up to 35 ms before the next note: a dip, no silence.
 - **Edge**: the partials above 2.8 kHz flare up and fade by themselves, more in
   one note than in another, and most just before the bow turns.

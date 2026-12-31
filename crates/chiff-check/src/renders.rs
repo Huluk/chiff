@@ -5,9 +5,9 @@
 use std::fs;
 use std::path::Path;
 
-use chiff::{Renderer, revision};
+use chiff::{Renderer, Session, Sound, revision};
 
-use crate::cases::cases;
+use crate::cases::{Played, cases};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Render {
@@ -24,18 +24,27 @@ pub fn render() -> Result<Vec<Render>, String> {
         .into_iter()
         .map(|case| {
             let failed = |e: chiff::Error| format!("{}: {e}", case.name);
-            let mut renderer = Renderer::new(case.rate)
-                .map_err(failed)?
-                .with_data(chiff_organ::data());
-            let kind = match &case.sound {
-                chiff::Sound::Note(note) | chiff::Sound::Release(note) => note.instrument.kind(),
-                chiff::Sound::Run(run) => run.instrument.kind(),
-                chiff::Sound::Chord(chord) => chord.instrument.kind(),
-                chiff::Sound::Hit(hit) => hit.instrument.kind(),
-                other => return Err(format!("{}: of what instrument? {other:?}", case.name)),
+            let data = chiff_organ::data();
+            let (kind, samples) = match &case.played {
+                Played::Sound(sound) => {
+                    let kind = match sound {
+                        Sound::Note(note) | Sound::Release(note) => note.instrument.kind(),
+                        Sound::Chord(chord) => chord.instrument.kind(),
+                        Sound::Hit(hit) => hit.instrument.kind(),
+                        other => return Err(format!("{}: of what? {other:?}", case.name)),
+                    };
+                    let renderer = Renderer::new(case.rate).map_err(failed)?;
+                    let sound = renderer.with_data(data).render(sound);
+                    (kind, sound.map_err(failed)?.samples)
+                }
+                Played::Track(track) => {
+                    let session = Session::new(case.rate).map_err(failed)?;
+                    let played = session.with_data(data).render(track);
+                    (track.instrument.kind(), played.map_err(failed)?.samples)
+                }
             };
             Ok(Render {
-                samples: renderer.render(&case.sound).map_err(failed)?.samples,
+                samples,
                 name: case.name,
                 instrument: format!("{kind:?}"),
                 revision: revision(kind),

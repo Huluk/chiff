@@ -70,8 +70,11 @@ fn pedalled(mut note: Placed, down: &[Range<u64>], until: u64, rate: u32) -> Pla
         .iter()
         .map(|span| span.end.min(lifted).saturating_sub(span.start.max(p.at)))
         .sum();
-    if covered > 0 && 2 * covered >= lifted - p.at {
-        note.clip = Clip::new(with_pedal(note.clip.sound().clone()), rate);
+    if covered > 0
+        && 2 * covered >= lifted - p.at
+        && let Some(sound) = note.clip.sound()
+    {
+        note.clip = Clip::new(with_pedal(sound.clone()), rate);
     }
     if lifted > released {
         let longer = usize::try_from(lifted - released).unwrap_or(usize::MAX);
@@ -88,9 +91,9 @@ fn pedalled(mut note: Placed, down: &[Range<u64>], until: u64, rate: u32) -> Pla
     note
 }
 
-fn is_piano(sound: &Sound) -> bool {
+fn is_piano(sound: Option<&Sound>) -> bool {
     match sound {
-        Sound::Note(Note { instrument, .. }) | Sound::Chord(Chord { instrument, .. }) => {
+        Some(Sound::Note(Note { instrument, .. }) | Sound::Chord(Chord { instrument, .. })) => {
             instrument.kind() == InstrumentKind::Piano
         }
         _ => false,

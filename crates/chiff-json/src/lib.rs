@@ -19,7 +19,7 @@ pub use written::{
     right_hand_json, strums_json, voicings_json,
 };
 
-/// Reads a sound to render; the event of a key's error is the run's step.
+/// Reads a sound to render.
 pub fn sound(json: &str) -> Result<Request, Failure> {
     Ok(request::parse(json)?)
 }

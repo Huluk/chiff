@@ -33,7 +33,7 @@ pub struct Request {
 }
 
 /// Why a request could not be read: JSON not of its shape, a key
-/// outside 0..=127, of a note (`None`) or of a run's step at `at`, or a hand
+/// outside 0..=127, or a hand
 /// that cannot be written.
 #[derive(Debug)]
 pub(crate) enum ReadError {

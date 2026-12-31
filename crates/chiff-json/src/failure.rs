@@ -54,7 +54,7 @@ codes! {
     /// A voice's `approach_for` below 0.
     CHIFF_ERROR_INVALID_APPROACH = 20,
     // Unstable, as the key: what 21 refuses may change in any release.
-    /// A note's or a run's step's `key` outside 0..=127.
+    /// A note's `key` outside 0..=127.
     CHIFF_ERROR_INVALID_KEY = 21,
     // Unstable, as level 2: what 22 to 32 refuse may change in any
     // release; their numbers are reserved.
@@ -164,7 +164,7 @@ impl From<SessionError> for Failure {
     }
 }
 
-/// The step or event of a key's error becomes its place's event.
+/// The event of a key's error becomes its place's event.
 impl From<ReadError> for Failure {
     fn from(error: ReadError) -> Failure {
         match error {

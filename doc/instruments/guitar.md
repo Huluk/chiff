@@ -8,7 +8,8 @@ let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
 ```
 
 - **Plays**: notes, [chords](../articulation.md#chords) as strums,
-  [runs](#hammer-ons-and-pull-offs), tracks of strums, melodies and harmonies. Chiff can
+  tracks of strums, melodies and harmonies, with
+  [hammer-ons and pull-offs](#hammer-ons-and-pull-offs). Chiff can
   make up a [bass and broken chords](../arranging.md#fingerstyle-guitar) under its tune.
   No tonguing.
 - **Length**: a string rings for its length, then a hand stops it and the body rings
@@ -26,33 +27,10 @@ is tuned down.
 ## Hammer-ons and pull-offs
 
 A slurred note is played by the left hand alone, on the string that sounds: up it is a
-hammer-on, down a pull-off. In a [run](../articulation.md#steps-of-a-run):
+hammer-on, down a pull-off. In a [track](../tracks.md), a melody or a harmony:
 
 ```rust
 let ms = Micros::from_millis;
-let lick = Run::new(
-    Instrument::Guitar(Guitar::default()),
-    vec![
-        Step::note(110.0, ms(250)),
-        Step::joined(123.47, ms(250), Join::Slur), // hammered on
-        Step::joined(110.0, ms(500), Join::Slur),  // pulled off
-    ],
-);
-```
-
-- Only `Join::Slur` slurs. `Join::Auto` plucks every note anew.
-- A slurred note is softer and duller than a plucked one, and a long chain of slurs dies
-  away. The wider a slur, up to three semitones, the stronger.
-- Notes slurred together stay on one string, the one where the lowest of them lies lowest
-  on the neck. Any interval is played, also one no hand could reach.
-- A note stops where the next is plucked, also on another string.
-- After the last note the string rings out over 400 ms, longer than a short rest at the
-  end of the run.
-- A run has no emphasis.
-
-In a [track](../tracks.md), a melody or a harmony:
-
-```rust
 let note = |key, start, length| TrackNote::new(Pitch::Key(key), ms(start), ms(length));
 let events = vec![
     Event::Note(note(64, 0, 250)),
@@ -62,6 +40,14 @@ let events = vec![
 let track = Track::new(Instrument::Guitar(Guitar::default()), Style::Melody, events);
 ```
 
+- Only `Join::Slur` slurs. `Join::Auto` plucks every note anew.
+- A slurred note is softer and duller than a plucked one, and a long chain of slurs dies
+  away. The wider a slur, up to three semitones, the stronger.
+- Notes slurred together stay on one string, the one where the lowest of them lies lowest
+  on the neck. Any interval is played, also one no hand could reach.
+- A note stops where the next is plucked, also on another string.
+- After the last note the string rings out over 400 ms, longer than a short rest at the
+  end.
 - A slurred note needs one of another pitch that ends where it starts, give or take
   15 ms; in a harmony the nearest in pitch of the same `Hand`. Else it is
   [`Unsupported { .., Slur }`](../errors.md#unsupported).
@@ -102,8 +88,8 @@ let track = Track::new(guitar, Style::Strums, events);
 | `USUAL`, 50 % | as guitarists usually mute |
 | `FIRM`, 100 % | as the firmest do: low notes thump, high ones hardly sound |
 
-- `Note`, `Chord`, `TrackNote` and `TrackChord` have it. Runs and
-  [live notes](../live.md) are played open.
+- `Note`, `Chord`, `TrackNote` and `TrackChord` have it.
+  [Live notes](../live.md) are played open.
 - High notes are shortened the most. Palm mutes are mostly played on the low strings.
 - A muted note is struck as strongly as an open one, so it is softer: at 50 % by 5 dB on the
   low strings, by 11 dB at E5.
@@ -147,8 +133,8 @@ example, or E4 right after D♯4. That is too little to be heard as timing.
 ## Seed
 
 Seed 0 is the middle of all that varies. Any other seed draws a stroke of its own: its
-speed, the gaps, the level of each string, where the hand plucks. In a run each note is
-plucked its own way. Loudness and length stay. For strums that differ use [`Variation::PerSound`](../tracks.md#variation).
+speed, the gaps, the level of each string, where the hand plucks. Notes slurred together
+share one. Loudness and length stay. For strums that differ use [`Variation::PerSound`](../tracks.md#variation).
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
 [how it is built](../dev/instruments/guitar.md).

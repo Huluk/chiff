@@ -12,8 +12,7 @@ let organ = Instrument::Organ(Organ::default().registration(Registration::PLENUM
 Without the package every organ sound is [`MissingData`](../errors.md#errors-of-a-sound). A
 session takes it by `Session::with_data`.
 
-- **Plays**: notes, [chords](../articulation.md#chords), [runs](#runs), melodies and
-  harmonies. No tonguing or slurs.
+- **Plays**: notes, [chords](../articulation.md#chords), melodies and harmonies. No tonguing or slurs.
 - **Length**: a key is held for its length, then the pipes close over 80 ms.
 
 | Option | Values | Default |
@@ -84,30 +83,27 @@ nearest to its pitch at A4 = 440 Hz: at A4 = 415 Hz, say. The key decides where 
 break back and how loud the reeds are; the pitch decides all else. A track sets it by
 itself. A `Sound::Chord` takes no keys.
 
-## Runs
+## Touch
 
-How long a note is held is the touch's:
+How long a note of a [track](../tracks.md) is held is the touch's:
 
 | Touch | A note is held |
 |---|---|
 | `Legato` | 80 ms into the next |
 | `Detached` | for 0.8 of its length |
-| `Articulated` | as legato, weak beats shorter; in [tracks](#tracks) alone, a run is `Unsupported` |
+| `Articulated` | as legato, weak beats shorter |
 
 The notes of an [ornament](../arranging.md#playing) are legato in every touch.
 
 A repeated note stops before the repeat, by half its length or by the most common note
-length of the run, whichever is shorter.
+length of the melody, whichever is shorter.
 
-## Tracks
-
-A melody follows the rules of the runs. A downbeat (`TrackNote::weight` of 1) starts up
-to 30 ms late, and `Track::sections` say where the metre changes.
+In a melody a downbeat (`TrackNote::weight` of 1) starts up to 30 ms late, and `Track::sections` say where the metre changes.
 
 ## Seed
 
 The seed varies what changes from one key press to the next: how the pipes waver and
-the noise of their wind. A run draws all its notes from one seed.
+the noise of their wind.
 
 [How it is built](../dev/instruments/organ.md), and
 [the credits](../../crates/chiff-organ/CREDITS.md) of its data.

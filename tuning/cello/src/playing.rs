@@ -4,9 +4,10 @@
 
 use crate::scales::Bowed;
 use crate::track::{STEP, band, deviation, pitch, strength, turns};
-use chiff::{Cello, Instrument, Micros, Renderer, Run, Sound, Step};
+use chiff::{Cello, Event, Instrument, Micros, Session, Style, Track, TrackNote};
 use chiff_tune::measure::audio::Audio;
 use chiff_tune::measure::{cents, db, median};
+use chiff_tune::play::pitch_of;
 use chiff_tune::{Error, Result};
 use rustfft::FftPlanner;
 use rustfft::num_complex::Complex;
@@ -100,32 +101,29 @@ pub fn passage(audio: &Audio, notes: &[Scored]) -> Option<(Audio, Vec<Scored>)> 
     Some((audio, moved.collect()))
 }
 
-/// `notes` played by chiff in one run, each up to the next where it starts
+/// `notes` played by chiff in one melody, each up to the next where it starts
 /// within 50 ms.
 pub fn played(notes: &[Scored]) -> Result<Audio> {
     const RATE: u32 = 48_000;
     let failed = |e: chiff::Error| Error::new(format!("the passage: {e}"));
     let micros = |s: f64| Micros((s * 1e6).round() as i64);
     let mut at = Micros(0);
-    let mut steps = Vec::new();
+    let mut events = Vec::new();
     for (i, note) in notes.iter().enumerate() {
-        let start = micros(note.start);
-        if start > at {
-            steps.push(Step::Rest(Micros(start.0 - at.0)));
-            at = start;
-        }
+        at = at.max(micros(note.start));
         let end = note.start + note.length;
         let end = match notes.get(i + 1) {
             Some(next) if next.start - end < 0.05 => next.start,
             _ => end,
         };
         let length = Micros(micros(end).0 - at.0);
-        steps.push(Step::note(note.hz, length));
+        events.push(Event::Note(TrackNote::new(pitch_of(note.hz), at, length)));
         at = micros(end);
     }
-    let run = Run::new(Instrument::Cello(Cello::default()), steps).seed(1);
-    let mut renderer = Renderer::new(RATE).map_err(failed)?;
-    let played = renderer.render(&Sound::Run(run)).map_err(failed)?;
+    let cello = Instrument::Cello(Cello::default());
+    let track = Track::new(cello, Style::Melody, events).seed(1);
+    let session = Session::new(RATE).map_err(failed)?;
+    let played = session.render(&track).map_err(failed)?;
     // From the time of the first note on, as the recording.
     let samples = &played.samples[played.lead_in..];
     Ok(Audio {

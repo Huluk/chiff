@@ -5,10 +5,11 @@ use crate::error::Error;
 use crate::instrument::guitar::attack_point;
 use crate::instrument::{Instrument, PalmMute};
 use crate::plan::clip::Clip;
+use crate::plan::legato::{Legato, LegatoKind, Step, StepNote};
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, Placement, Skip};
 use crate::renderer::MAX_RUN;
-use crate::sound::{Join, Run, Sound, Step};
+use crate::sound::Join;
 use crate::time::{Micros, sample_at, samples_for};
 
 /// The most time between the end of a note and the start of one slurred to it, and
@@ -34,7 +35,7 @@ pub(crate) struct Written {
 /// For each of `notes`, in any order, the one it is slurred to, if any: of those
 /// that end where it starts, of another pitch, the nearest in pitch. The place of
 /// a note that is to be slurred and has none before it, or whose string would
-/// sound longer than a run may.
+/// sound longer than a line may.
 pub(crate) fn befores(notes: &[Written]) -> Result<Vec<Option<usize>>, Unslurred> {
     let mut befores = vec![None; notes.len()];
     let mut taken = vec![false; notes.len()];
@@ -161,13 +162,24 @@ pub(crate) fn placed(
                 None => (whole.0 - (note.start.0 - first.start.0)).max(1),
             };
             let join = if i == 0 { Join::Auto } else { Join::Slur };
-            Step::joined(note.hz, Micros(length), join)
+            Step::Note(StepNote {
+                hz: note.hz,
+                length: Micros(length),
+                join,
+                phone: None,
+            })
         })
         .collect();
-    let mut run = Run::new(guitar.clone(), steps).seed(seed);
-    run.palm_mute = palm;
-    run.emphases = notes.iter().map(|note| note.emphasis).collect();
-    let clip = Clip::new(Sound::Run(run), rate);
+    let string = Legato {
+        instrument: guitar.clone(),
+        steps,
+        seed,
+        kind: LegatoKind::Slurred {
+            emphases: notes.iter().map(|note| note.emphasis).collect(),
+            palm,
+        },
+    };
+    let clip = Clip::legato(string, rate);
     // The string goes over to a pitch as late as its pluck is heard.
     let late = match guitar {
         Instrument::Guitar(guitar) => attack_point(guitar, false, first.emphasis),
@@ -214,25 +226,43 @@ pub(crate) struct First {
     pub(crate) seed: u64,
 }
 
+/// Notes slurred on a string, each with its emphasis, under `palm`.
+pub(crate) struct Strung<'a> {
+    pub(crate) steps: &'a [Step],
+    pub(crate) emphases: &'a [f64],
+    pub(crate) palm: PalmMute,
+    pub(crate) seed: u64,
+}
+
 /// The notes of `clip`, slurred on a string; none of another.
-pub(crate) fn string_of(clip: &Clip) -> Option<&Run> {
-    match clip.sound() {
-        Sound::Run(run) if !run.emphases.is_empty() => Some(run),
-        _ => None,
-    }
+pub(crate) fn string_of(clip: &Clip) -> Option<Strung<'_>> {
+    let string = clip.as_legato()?;
+    let LegatoKind::Slurred { emphases, palm } = &string.kind else {
+        return None;
+    };
+    Some(Strung {
+        steps: &string.steps,
+        emphases,
+        palm: *palm,
+        seed: string.seed,
+    })
 }
 
 /// The first note of `clip`, one of notes slurred on a string; none of another.
 pub(crate) fn first_of(clip: &Clip) -> Option<First> {
-    let run = string_of(clip)?;
-    let (Some(Step::Note(first)), Some(&emphasis)) = (run.steps.first(), run.emphases.first())
-    else {
+    let Strung {
+        steps,
+        emphases,
+        seed,
+        ..
+    } = string_of(clip)?;
+    let (Some(Step::Note(first)), Some(&emphasis)) = (steps.first(), emphases.first()) else {
         return None;
     };
     Some(First {
         hz: first.hz,
         length: first.length,
         emphasis,
-        seed: run.seed,
+        seed,
     })
 }

@@ -8,7 +8,7 @@ let folk = Instrument::Harp(Harp::default().kind(HarpKind::Folk));
 ```
 
 - **Plays**: notes, [chords](../articulation.md#chords) as rolls, strums, melodies and
-  harmonies. No runs or tonguing.
+  harmonies. No slurs or tonguing.
 - **Length**: a string rings for its length, then a hand stops it, over 300 ms.
 
 | Option | Values | Default |

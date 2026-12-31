@@ -9,7 +9,7 @@ let lute = Instrument::Harpsichord(
 );
 ```
 
-- **Plays**: notes, [chords](../articulation.md#chords), melodies and harmonies. No runs
+- **Plays**: notes, [chords](../articulation.md#chords), melodies and harmonies. No slurs
   or tonguing.
 - **Ornaments**: [a style of its own](../arranging.md#choosing), each note as loud as any
   other.

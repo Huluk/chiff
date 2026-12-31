@@ -1,16 +1,12 @@
-//! The clarinet's runs: Tontreffer's `SequenceRequest` of the clarinet
+//! The clarinet's melodies: Tontreffer's `SequenceRequest` of the clarinet
 //! (`tone/request.dart`) with its `clarinetArticulation`
 //! (`instrument/articulation.dart`), played as [`crate::synth::run`]
 //! has it.
 
 use crate::instrument::{ClarinetKind, ClarinetSound};
 use crate::pitch::Key;
-use crate::renderer::Scratch;
-use crate::sound::Step;
-use crate::synth::run::{self, Articulation};
+use crate::synth::run::Articulation;
 use crate::time::Micros;
-
-use super::{RELEASE, attack_at, attack_point, render_note};
 
 /// How a clarinettist parts and joins the notes of a run. A tongued note
 /// following another closely speaks in 0.4 of the clarinet's own attack,
@@ -54,32 +50,4 @@ pub(crate) fn articulation(sound: ClarinetSound) -> &'static Articulation {
         ClarinetSound::Only(ClarinetKind::Bass) => BASS,
         ClarinetSound::Blend | ClarinetSound::Only(ClarinetKind::BFlat) => ARTICULATION,
     }
-}
-
-/// Appends the run of `steps`, already checked, to `out` at `rate`, by the
-/// kinds of clarinet `sound` says, its random parts drawn from `seed`;
-/// returns how many samples before
-/// its 0 it starts.
-pub(crate) fn render(
-    steps: &[Step],
-    sound: ClarinetSound,
-    seed: i64,
-    rate: u32,
-    scratch: &mut Scratch,
-    out: &mut Vec<f32>,
-) -> usize {
-    run::render(
-        steps,
-        RELEASE,
-        articulation(sound),
-        rate,
-        out,
-        |hz, _| attack_at(hz, sound),
-        |hz, share| attack_point(hz, share, sound, 0.0),
-        |hz, length, share, start_only, samples| {
-            render_note(
-                hz, length, sound, 0.0, share, start_only, seed, rate, scratch, samples,
-            );
-        },
-    )
 }

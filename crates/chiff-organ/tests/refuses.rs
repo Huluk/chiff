@@ -1,11 +1,9 @@
 //! What the organ refuses, with its stops given.
 
 use chiff::{
-    Capability, Chord, Error, Hit, Instrument, InstrumentKind, Join, Micros, Note, Onset, Organ,
-    OrganTouch, Registration, Renderer, Run, Sound, Step,
+    Capability, Chord, Error, Event, Hit, Instrument, InstrumentKind, Join, Micros, Note, Onset,
+    Organ, Pitch, Registration, Renderer, Session, Sound, Style, Track, TrackNote,
 };
-
-use chiff::__hz_of_note as hz;
 
 const IN_COMPASS_HZ: f64 = 440.0;
 
@@ -21,10 +19,6 @@ fn refuses_no_stops_then_pitches_from_half_the_rate() {
     let refused = [
         note(empty, f64::NAN),
         Sound::Note(Note::new(organ(empty), IN_COMPASS_HZ, Micros(1000)).onset(tongued)),
-        Sound::Run(Run::new(
-            organ(empty),
-            vec![Step::note(f64::NAN, Micros(0))],
-        )),
         Sound::Chord(Chord::new(organ(empty), vec![f64::NAN], Micros(0))),
         Sound::Hit(Hit::new(organ(empty))),
     ];
@@ -43,24 +37,10 @@ fn refuses_no_stops_then_pitches_from_half_the_rate() {
             assert!(out.iter().all(|s| s.is_finite()), "{hz}");
         }
     }
-    let run = Run::new(
-        organ(Registration::LIGHT),
-        vec![
-            Step::note(hz(60.0), Micros(1)),
-            Step::note(4000.0, Micros(1)),
-        ],
-    );
-    assert_eq!(
-        renderer.render(&Sound::Run(run)),
-        Err(Error::InvalidPitch {
-            hz: 4000.0,
-            at: Some(1)
-        })
-    );
 }
 
 #[test]
-fn plays_notes_chords_and_runs_only() {
+fn plays_notes_and_chords_only() {
     let mut renderer = Renderer::new(44_100)
         .unwrap()
         .with_data(chiff_organ::data());
@@ -92,23 +72,17 @@ fn plays_notes_chords_and_runs_only() {
         renderer.render(&Sound::Hit(Hit::new(organ.clone()))),
         unsupported(Capability::Hit)
     );
-    let articulated = Instrument::Organ(Organ::default().touch(OrganTouch::Articulated));
-    let steps = vec![Step::note(IN_COMPASS_HZ, Micros(100_000))];
-    assert_eq!(
-        renderer.render(&Sound::Run(Run::new(articulated, steps))),
-        unsupported(Capability::Run)
-    );
+    let session = Session::new(44_100).unwrap().with_data(chiff_organ::data());
     for (join, what) in [
         (Join::Slur, Capability::Slur),
         (Join::Onset(tongued), Capability::Tongued),
     ] {
-        let steps = vec![
-            Step::note(IN_COMPASS_HZ, Micros(100_000)),
-            Step::joined(494.0, Micros(100_000), join),
+        let note = |key, start| TrackNote::new(Pitch::Key(key), Micros(start), Micros(100_000));
+        let events = vec![
+            Event::Note(note(69, 0)),
+            Event::Note(note(71, 100_000).join(join)),
         ];
-        assert_eq!(
-            renderer.render(&Sound::Run(Run::new(organ.clone(), steps))),
-            unsupported(what)
-        );
+        let track = Track::new(organ.clone(), Style::Melody, events);
+        assert_eq!(session.render(&track), unsupported(what));
     }
 }

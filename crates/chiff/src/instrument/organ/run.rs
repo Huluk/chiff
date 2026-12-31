@@ -1,13 +1,11 @@
-//! The organ's runs: each note its own, held as the touch has it,
+//! The organ's melodies: each note its own, held as the touch has it,
 //! overlapping the next. Each pitch is rendered once, as long as it sounds
 //! at most, and the notes are cut from it and placed.
 
-use crate::renderer::Scratch;
-use crate::sound::Step;
-use crate::synth::run::{hold_peak, past_its_end, place};
+use crate::synth::run::past_its_end;
 use crate::time::{Micros, sample_from, samples_for};
 
-use super::{Organ, OrganStops, OrganTouch, attack_point, key_of, render_note};
+use super::OrganTouch;
 
 /// How long a note sounds on past where the next, of another pitch, starts,
 /// fading out over that time, as a pipe speaks on after its key: its
@@ -175,107 +173,6 @@ pub(crate) fn plan(
         })
         .collect();
     OrganPlan { layers, notes }
-}
-
-/// Appends the run of `steps`, already checked, to `out` at `rate`, its
-/// notes of `organ` joined by its touch, each drawn from `seed`, the
-/// last ringing out past the end; returns how many samples before its 0 it
-/// starts.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn render(
-    stops: &OrganStops,
-    organ: Organ,
-    steps: &[Step],
-    seed: i64,
-    rate: u32,
-    scratch: &mut Scratch,
-    out: &mut Vec<f32>,
-) -> usize {
-    let mut notes: Vec<OrganNote> = Vec::new();
-    let mut at = Micros(0);
-    for step in steps {
-        let length = match step {
-            Step::Note(note) => {
-                let key = key_of(note.hz, note.key);
-                let pressed = Pressed { hz: note.hz, key };
-                let before = notes.iter().find(|before| before.pressed == pressed);
-                let ahead = before.map_or_else(
-                    || attack_point(stops, organ, note.hz, key, rate),
-                    |before| before.ahead,
-                );
-                notes.push(OrganNote {
-                    pressed,
-                    seed,
-                    start: at,
-                    length: note.length,
-                    late: Micros(0),
-                    ahead,
-                    held: None,
-                    goes_on: false,
-                });
-                note.length
-            }
-            Step::Rest(length) => *length,
-        };
-        at = Micros(at.0 + length.0);
-    }
-    if let Some(last) = notes.last() {
-        at = at.max(Micros(last.start.0 + last.length.0 + RINGS_ON.0));
-    }
-    let total = samples_for(at, rate) as usize;
-    let start = out.len();
-    if notes.is_empty() {
-        out.resize(start + total, 0.0);
-        return 0;
-    }
-    let planned = plan(
-        &notes,
-        &[],
-        at,
-        Micros(i64::MAX),
-        RINGS_ON,
-        organ.touch,
-        rate,
-    );
-    let first = planned.notes.iter().map(|note| note.from).min();
-    let lead_in = (-first.unwrap_or(0)).max(0);
-    out.resize(start + total + lead_in as usize, 0.0);
-    let layers: Vec<Vec<f32>> = planned
-        .layers
-        .iter()
-        .map(|layer| {
-            let mut samples = Vec::new();
-            render_note(
-                stops,
-                organ,
-                layer.pressed.hz,
-                layer.pressed.key,
-                layer.length,
-                layer.seed,
-                rate,
-                scratch,
-                &mut samples,
-            );
-            samples
-        })
-        .collect();
-    let mix = &mut out[start..];
-    for note in &planned.notes {
-        let samples = &layers[note.layer];
-        let count = note.count.min(samples.len() as i64);
-        place(
-            mix,
-            samples,
-            0,
-            note.from + lead_in,
-            count,
-            note.fade.min(count),
-            1.0,
-            None,
-        );
-    }
-    hold_peak(mix);
-    lead_in as usize
 }
 
 /// The unit of value of each of `notes`, in order: that of the notes of

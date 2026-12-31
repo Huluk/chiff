@@ -2,7 +2,7 @@
 
 use chiff::{
     Error, Event, Flute, Instrument, Lead, Micros, Note, Organ, OrganStop, Pitch, Registration,
-    Renderer, Run, Session, Sound, Step, Style, Track, TrackNote,
+    Renderer, Session, Sound, Style, Track, TrackNote,
 };
 
 use chiff::__hz_of_note as hz;
@@ -173,38 +173,8 @@ fn reads_the_key_pressed_for_the_break_back_the_reeds_and_the_edges() {
 }
 
 #[test]
-fn renders_a_runs_notes_once_per_pitch_and_key() {
-    let mut renderer = Renderer::new(24_000)
-        .unwrap()
-        .with_data(chiff_organ::data());
-    let organ = Instrument::Organ(Organ::default().registration(Registration::BRIGHT));
-    // C♯5 at A4 = 415 Hz, near C5 at 440: BRIGHT's ranks break back
-    // between keys 72 and 73.
-    let at_415 = hz(73.0) * (415.0 / 440.0);
-    let mut run = |keys: [Option<u8>; 2]| {
-        let [first, second] = keys.map(|key| {
-            let step = Step::note(at_415, Micros(100_000));
-            key.map_or(step.clone(), |key| step.key(key))
-        });
-        let run = Run::new(
-            organ.clone(),
-            vec![first, Step::rest(Micros(200_000)), second],
-        );
-        let run = renderer.render(&Sound::Run(run)).unwrap();
-        (run.lead_in, run.samples)
-    };
-    let (lead_in, lower) = run([Some(72), Some(72)]);
-    assert_eq!(lower, run([None, None]).1);
-    let (its_lead_in, upper) = run([Some(73), Some(73)]);
-    assert_ne!(upper, lower);
-    let (_, mixed) = run([Some(72), Some(73)]);
-    assert_ne!(mixed, lower);
-    // In the rest, each run from its 0 on.
-    let rest = 200 * 24;
-    let (mixed_rest, upper_rest) = (lead_in + rest, its_lead_in + rest);
-    assert_eq!(mixed[..mixed_rest], lower[..mixed_rest]);
-    assert_eq!(mixed[mixed_rest..], upper[upper_rest..]);
-
+fn reads_no_key_on_other_instruments() {
+    let mut renderer = Renderer::new(24_000).unwrap();
     let flute = Instrument::Flute(Flute::default());
     let note = Note::new(flute, 440.0, Micros(100_000));
     let mut render = |note: Note| renderer.render(&Sound::Note(note)).unwrap().samples;
@@ -212,19 +182,17 @@ fn renders_a_runs_notes_once_per_pitch_and_key() {
 }
 
 #[test]
-fn draws_a_run_from_its_seed() {
-    let mut renderer = Renderer::new(48_000)
-        .unwrap()
-        .with_data(chiff_organ::data());
+fn draws_a_melody_from_its_seed() {
+    let session = Session::new(48_000).unwrap().with_data(chiff_organ::data());
     let organ = Instrument::Organ(Organ::default().registration(Registration::PLENUM));
-    let steps = vec![
-        Step::note(220.0, Micros(200_000)),
-        Step::rest(Micros(50_000)),
-        Step::note(330.0, Micros(200_000)),
-    ];
-    let mut render = |seed| {
-        let run = Run::new(organ.clone(), steps.clone()).seed(seed);
-        renderer.render(&Sound::Run(run)).unwrap().samples
+    let note = |key, start| {
+        let note = TrackNote::new(Pitch::Key(key), Micros(start), Micros(200_000));
+        Event::Note(note)
+    };
+    let events = vec![note(57, 0), note(64, 250_000)];
+    let render = |seed| {
+        let track = Track::new(organ.clone(), Style::Melody, events.clone()).seed(seed);
+        session.render(&track).unwrap().samples
     };
     let first = render(0);
     for seed in [1, u64::MAX] {
@@ -233,14 +201,6 @@ fn draws_a_run_from_its_seed() {
         assert!(other.iter().all(|s| s.is_finite()));
         assert_ne!(other, first, "{seed}");
     }
-    let empty = Run::new(organ, Vec::new());
-    assert!(
-        renderer
-            .render(&Sound::Run(empty))
-            .unwrap()
-            .samples
-            .is_empty()
-    );
 }
 
 #[test]

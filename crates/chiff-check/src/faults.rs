@@ -73,7 +73,7 @@ pub fn sharpest_click(samples: &[f64], rate: f64) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// What is wrong with `render`. A run's notes may lie apart, and a detached
+/// What is wrong with `render`. A melody's notes may lie apart, and a detached
 /// one end early.
 pub fn faults(render: &Render) -> Vec<String> {
     let samples: Vec<f64> = render.samples.iter().map(|&s| f64::from(s)).collect();
@@ -99,7 +99,7 @@ pub fn faults(render: &Render) -> Vec<String> {
     let left = db(rms(end) / rms(&samples));
     over("dB at the end", left, TAIL_DB);
     over("click", sharpest_click(&samples, rate), CLICK);
-    if !render.name.contains("-run") {
+    if !render.name.contains("-melody") {
         let silence = (samples.len() - 1 - last) as f64 * 1000.0 / rate;
         if left > FADED {
             over("ms of silence at the end", silence, TRAILING_MS);
@@ -119,7 +119,7 @@ fn every_sound_is_sound() {
     assert!(faulty.is_empty(), "{}", faulty.join("\n"));
 }
 
-/// Each planted in every sound but runs and the metronome, whose sounds are
+/// Each planted in every sound but melodies and the metronome, whose sounds are
 /// too short: at most so many go unheard. Those are what they should be: a
 /// click in a bright tone, a note cut where it had faded (250 ms before its
 /// end only the harp's of 12 s and its C7 have), a quiet sound four times as loud.
@@ -128,7 +128,7 @@ fn hears_planted_faults() {
     let rendered: Vec<Render> = crate::renders::render()
         .expect("cases chiff renders")
         .into_iter()
-        .filter(|r| !r.name.contains("-run") && !r.name.contains("metronome"))
+        .filter(|r| !r.name.contains("-melody") && !r.name.contains("metronome"))
         .collect();
     type Plant = fn(&mut Vec<f32>, usize);
     let plants: [(&str, Plant, usize); 7] = [

@@ -34,8 +34,8 @@ fn clip_hz(plan: &Plan) -> Vec<Vec<f64>> {
     plan.clips()
         .iter()
         .map(|clip| match clip.sound() {
-            Sound::Note(note) => vec![note.hz],
-            Sound::Chord(chord) => chord.hz.clone(),
+            Some(Sound::Note(note)) => vec![note.hz],
+            Some(Sound::Chord(chord)) => chord.hz.clone(),
             _ => unreachable!(),
         })
         .collect()
@@ -149,7 +149,7 @@ fn plans_as_expected() {
         }
         if head[0] == "strum" {
             let directions = plan.clips().iter().map(|clip| match clip.sound() {
-                Sound::Chord(chord) => chord.direction,
+                Some(Sound::Chord(chord)) => chord.direction,
                 _ => unreachable!(),
             });
             let want = clips.iter().map(|l| direction(l[2]));
@@ -277,7 +277,7 @@ fn layer_in(body: &[Vec<&str>], kind: &str, clip: &Clip) -> Option<(u64, u64)> {
 
 fn clip_layer(clip: &Clip) -> (u64, u64) {
     match clip.sound() {
-        Sound::Note(note) => match note.onset {
+        Some(Sound::Note(note)) => match note.onset {
             Onset::Natural => layer(note.hz, 1.0),
             Onset::Tongued { attack_fraction } => layer(note.hz, attack_fraction),
         },
@@ -334,7 +334,7 @@ fn assert_placed(name: &str, plan: &Plan, head: &[&str], got: &Placement, want: 
             "{name} goes on"
         );
         let hz = |clip: usize| match plan.clips()[clip].sound() {
-            Sound::Note(note) => (note.hz.to_bits(), note.onset == Onset::Natural),
+            Some(Sound::Note(note)) => (note.hz.to_bits(), note.onset == Onset::Natural),
             _ => unreachable!(),
         };
         assert_eq!(

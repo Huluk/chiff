@@ -6,11 +6,11 @@ A bowed cello. **New**: its sound will still change.
 let cello = Instrument::Cello(Cello::default().vibrato(0.7));
 ```
 
-- **Plays**: notes, [runs](../articulation.md#steps-of-a-run) and
+- **Plays**: notes and
   [tracks](../tracks.md#melody) of a melody (`Style::Melody`) or of single notes. No
   chords and no harmony.
 - **Length**: a note is bowed for its length, then the string and the wood ring on for
-  600 ms, also over a shorter rest at the end of a run.
+  600 ms, also over a shorter rest at the end of a melody.
 
 | Option | Values | Default |
 |---|---|---|
@@ -26,7 +26,7 @@ A vibrato outside 0 to 1 is [`InvalidVibrato`](../errors.md#errors-of-a-sound).
 - A tongued onset is a bow that catches the string sooner.
 - In a rest of up to 300 ms the bow stays on the string: a dip, no silence.
 
-In a track, the bow also turns
+The bow also turns
 
 - in quick notes that would be slurred for longer than 2 s: on the one of the greatest
   [weight](../tracks.md#loudness-and-accents) from 1 s on, never on one with `Join::Slur`;
@@ -35,7 +35,7 @@ In a track, the bow also turns
 
 ## Phrasing
 
-A run or a melody of more than one bow is phrased by its notes alone, a melody with
+A melody of more than one bow is phrased by its notes alone, a melody with
 ornaments as without; there is no option to it. The gains and weights of a track come on
 top, and [`improvise::expression`](../arranging.md#expression) adds no phrases of its own.
 

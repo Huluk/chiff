@@ -60,14 +60,14 @@ In a melody the notes of one pitch, seed and emphasis share a clip.
 A note is blown for the length, its tone and breath fading
 out over 60 ms after it
 ([a note's length](../../concepts.md#a-notes-length)); so is a note of a
-run before a rest, and the last. The others fade out over 50 ms up to
+melody before a rest, and the last. The others fade out over 50 ms up to
 where the next begins. A note before a slurred one fades instead over the slur's crossfade,
 20 ms below A4 and 50 ms from A4 (on the bass clarinet alone from A3),
 which ends after the slurred note starts.
 
-## Runs
+## Melodies
 
-Each note of a run speaks as the clarinet would at its place: a tongued
+Each note of a melody speaks as the clarinet would at its place: a tongued
 note quicker than its own attack, a slurred one crossfading from the
 note before, the next setting in before the one before has gone. A
 tongued note sounding longer than 550 ms goes on as a note of the

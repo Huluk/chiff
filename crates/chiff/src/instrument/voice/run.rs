@@ -1,4 +1,4 @@
-//! A voice's runs: Tontreffer's `VoiceMelody` (`lib/tone/tone_layer.dart`
+//! A voice's melodies: Tontreffer's `VoiceMelody` (`lib/tone/tone_layer.dart`
 //! at 9c4d57a1d), a melody sung as legato lines split at rests and
 //! repeated pitches, each line at note loudness, the sum held to a peak
 //! of 0.89.
@@ -7,10 +7,10 @@ use super::blend::tail;
 use super::model::{Line, attack_point, late, sing};
 use super::{Phone, Voice, Vowel};
 use crate::instrument::Instrument;
+use crate::plan::legato::{Legato, LegatoKind, Step, StepNote};
 use crate::renderer::Scratch;
-use crate::sound::{Join, Onset, Run, Step};
+use crate::sound::{Join, Onset};
 use crate::synth::glide::PitchStep;
-use crate::synth::run::hold_peak;
 use crate::time::{Micros, sample_from, samples_for};
 
 /// How long a voice takes to glide to the next note of a line (81 ms
@@ -53,47 +53,27 @@ impl Stretch {
     }
 }
 
-/// Appends the run of `steps`, already checked, sung by `voice`, to
-/// `out` at `rate`, every line from `seed`; with `closes`, a line sounds on
-/// past its end over its release, else it ends there. Returns how many
-/// samples before its 0 it starts, for its notes to be heard on time.
-pub(crate) fn render_run(
+/// Appends the line of `steps`, one of [`lines`], sung by `voice` from `seed`, to
+/// `out` at `rate`. Returns how many samples before its first note it starts, for
+/// this to be heard on time.
+pub(crate) fn render_line(
     steps: &[Step],
     voice: &Voice,
-    closes: bool,
     seed: i64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
     let sets_in = attack_point(voice, seed);
-    let (stretches, length) = stretches_of(steps, closes, |_| sets_in);
+    let (stretches, length) = stretches_of(steps, false, |_| sets_in);
+    let [line] = stretches.as_slice() else {
+        unreachable!("a line has no rest, no repeat and no note started anew");
+    };
     let start = out.len();
-    if stretches.is_empty() {
-        out.resize(start + samples_for(length, rate) as usize, 0.0);
-        return 0;
-    }
-    let lead_in = (-sample_from(stretches[0].start, rate)).max(0);
+    let lead_in = -sample_from(line.start, rate);
     let total = (samples_for(length, rate) + lead_in) as usize + tail(voice, rate);
-    if let [only] = stretches.as_slice()
-        && sample_from(only.start, rate) + lead_in == 0
-    {
-        sing_stretch(only, voice, seed, rate, scratch, out);
-        out.resize(start + total, 0.0);
-        return lead_in as usize;
-    }
+    sing_stretch(line, voice, seed, rate, scratch, out);
     out.resize(start + total, 0.0);
-    let mut sung = Vec::new();
-    for stretch in &stretches {
-        sung.clear();
-        sing_stretch(stretch, voice, seed, rate, scratch, &mut sung);
-        let from = (sample_from(stretch.start, rate) + lead_in) as usize;
-        let mix = &mut out[start + from..];
-        for (sample, &line) in mix.iter_mut().zip(&sung) {
-            *sample = (f64::from(*sample) + f64::from(line)) as f32;
-        }
-    }
-    hold_peak(&mut out[start..]);
     lead_in as usize
 }
 
@@ -104,7 +84,7 @@ pub(crate) struct SungLine {
     pub(crate) start: Micros,
     pub(crate) ahead: Micros,
     pub(crate) notes: usize,
-    pub(crate) run: Run,
+    pub(crate) legato: Legato,
 }
 
 /// The legato lines of `steps` as `voice` sings them, each a run of its
@@ -118,6 +98,7 @@ pub(crate) fn lines(
 ) -> Vec<SungLine> {
     let sets_in = |note| attack_point(voice, seed(note));
     let (stretches, _) = stretches_of(steps, closes, sets_in);
+    let mut first = 0;
     stretches
         .into_iter()
         .map(|stretch| {
@@ -130,16 +111,28 @@ pub(crate) fn lines(
             let steps: Vec<Step> = stretch
                 .notes
                 .iter()
-                .map(|note| match note.vowel {
-                    Some(vowel) => Step::sung(note.hz, note.length, Join::Auto, vowel),
-                    None => Step::note(note.hz, note.length),
+                .map(|note| {
+                    Step::Note(StepNote {
+                        hz: note.hz,
+                        length: note.length,
+                        join: Join::Auto,
+                        phone: note.vowel.map(Phone::Vowel),
+                    })
                 })
                 .collect();
+            let notes = steps.len();
+            let legato = Legato {
+                instrument: Instrument::Voice(voice),
+                steps,
+                seed: seed(first) as u64,
+                kind: LegatoKind::Sung,
+            };
+            first += notes;
             SungLine {
                 start: stretch.start,
                 ahead: stretch.ahead,
-                notes: steps.len(),
-                run: Run::new(Instrument::Voice(voice), steps),
+                notes,
+                legato,
             }
         })
         .collect()

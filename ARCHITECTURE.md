@@ -55,8 +55,7 @@ feature `tuning`: off by default, unstable and outside semver.
 
 `crates/chiff/src/`:
 
-- `sound.rs`: what is rendered: `Sound`, `Note`, `Run` and its
-  steps, `Chord`, `Hit`, a note's release, onsets, joins, accents, spreads, strengths.
+- `sound.rs`: what is rendered: `Sound`, `Note`, `Chord`, `Hit`, a note's release, onsets, joins, accents, spreads, strengths.
 - `instrument.rs`: `Instrument` with each instrument's options,
   `InstrumentKind`, `Capability`, `revision`; the parent of the models:
   - `instrument/<name>/`: one folder per model (`plain_tone/`,
@@ -74,7 +73,8 @@ feature `tuning`: off by default, unstable and outside semver.
 - `error.rs`: `Error` and `DataSet`.
 - `plan/`: level 2, the planner: `Session` (`session.rs`), `Track` and
   its events (`track.rs`), `Tuning` and `TuningTable` with Scala
-  (`tuning.rs`), `Clip` and `ClipId` (`clip.rs`), `Placement`,
+  (`tuning.rs`), `Clip` and `ClipId` (`clip.rs`), notes joined into one
+  clip (`legato.rs`), `Placement`,
   `Skip`, `Glide`, `GoesOn`, `TrackFade` (`placement.rs`), the styles'
   rules (`rules.rs`), a melody's notes one after another (`melody.rs`,
   the cello's bow by bow in `bowed.rs`),
@@ -113,7 +113,7 @@ feature `tuning`: off by default, unstable and outside semver.
     `modal_string.rs` (strings as banks of resonators), `let_go.rs`
     (their state at any sample, for a note let go there), `body.rs`
     (soundboard, swell, noise burst), `hit.rs` (hits of damped
-    partials and noise), `run.rs` (runs of an instrument of one note
+    partials and noise), `run.rs` (melodies of an instrument of one note
     at a time), `filters.rs`, `loudness.rs`
     (ITU-R BS.1770), `curve.rs` (values fitted by note);
     `mod.rs`: fades, noise, the render rate.
@@ -266,12 +266,12 @@ These do the work, and export nothing:
 - Times in whole microseconds
   ([time and length](doc/concepts.md#time-and-length)).
 - A note's length is how long it is held; on every instrument its release
-  comes after it, in a run after its last note and before a rest
+  comes after it, in a melody after its last note and before a rest
   ([a note's length](doc/concepts.md#a-notes-length),
-  [steps of a run](doc/articulation.md#steps-of-a-run)).
-- Every step of a run says whether it starts anew or joins the one before
-  ([articulation](doc/articulation.md#steps-of-a-run)).
-- Runs only on flute, clarinet, organ and voice, chords only as the guitar's
+  [how notes join](doc/articulation.md#how-notes-join)).
+- Every note of a track says whether it starts anew or joins the one before
+  ([articulation](doc/articulation.md#how-notes-join)).
+- Notes one after another only in tracks ([why](doc/dev/design.md#two-levels)); chords only as the guitar's
   strum, the harp's roll and keys struck together on piano, harpsichord
   and organ ([articulation](doc/articulation.md#which-instruments)).
 - Accent boost at most 48 dB ([accents](doc/articulation.md#accents)).

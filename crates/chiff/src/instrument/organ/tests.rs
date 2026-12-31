@@ -2,7 +2,7 @@ use super::*;
 use crate::error::{DataSet, Error};
 use crate::instrument::Instrument;
 use crate::renderer::Renderer;
-use crate::sound::{Chord, Hit, Note, Onset, Run, Sound, Step};
+use crate::sound::{Chord, Hit, Note, Onset, Sound};
 use crate::time::Micros;
 
 #[test]
@@ -77,7 +77,6 @@ fn needs_the_stops_first() {
     let sounds = [
         Sound::Note(Note::new(empty.clone(), f64::NAN, Micros(0))),
         Sound::Note(Note::new(empty.clone(), 440.0, Micros(1000)).onset(tongued)),
-        Sound::Run(Run::new(empty.clone(), vec![Step::note(1.0, Micros(-1))])),
         Sound::Chord(Chord::new(empty.clone(), vec![f64::NAN], Micros(0))),
         Sound::Hit(Hit::new(empty)),
     ];

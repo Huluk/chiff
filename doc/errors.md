@@ -13,9 +13,8 @@ match renderer.render(&Sound::Chord(chord)) {
 }
 ```
 
-- **`at`** is the place of the step in a run, of the note in a chord as you gave it, or of
-  the event in a track. It is `None` for a single note, and where the whole run or chord is
-  at fault.
+- **`at`** is the place of the note in a chord as you gave it, or of the event in a track.
+  It is `None` for a single note, and where the whole chord is at fault.
 - **Several rules broken** give the error that comes first in a
   [fixed order](dev/checks.md).
 - **New errors may come**: `Error` is `#[non_exhaustive]`. Its text is for people and may
@@ -29,7 +28,7 @@ In C each has a [code](c-interface.md#error-codes).
 |---|---|
 | `InvalidSampleRate(rate)` | a rate outside 8 000 to 192 000 Hz |
 | `InvalidPitch { hz, at }` | not finite, below 1 Hz, or not below the instrument's [highest pitch](instruments/README.md#highest-pitch) |
-| `InvalidLength { length, at }` | 0 or less, or a note, chord or whole run above 60 s |
+| `InvalidLength { length, at }` | 0 or less, or a note or chord above 60 s |
 | `InvalidOnset { attack_fraction, at }` | a [tongued onset](articulation.md#onsets) whose fraction is not above 0 and at most 1 |
 | `AccentOutOfRange { index, notes }` | an [accent](articulation.md#accents) on a note the chord does not have; `notes` is how many it has |
 | `InvalidBoost { boost_db }` | an accent's boost that is not finite or above 48 dB |
@@ -37,7 +36,7 @@ In C each has a [code](c-interface.md#error-codes).
 | `InvalidEmphasis { at }` | an [emphasis](articulation.md#emphasis) outside −1 to 1; or, with `at` `None`, a chord's not one per note |
 | `InvalidVibrato { vibrato }` | a share of vibrato outside 0 to 1, on the flute, the cello or the voice |
 | `InvalidRegistration` | an [organ](instruments/organ.md) or a [harpsichord](instruments/harpsichord.md) with no stop drawn |
-| `InvalidKey { key, at }` | a `Note::key` or `Step::key` above 127 (unstable) |
+| `InvalidKey { key, at }` | a `Note::key` above 127 (unstable) |
 | `InvalidSinger { field }` | a [singer's](instruments/voice.md#singer) `field` outside its range |
 | `InvalidVowel { at }` | a [vowel this singer cannot sing](#invalidvowel) |
 | `InvalidApproach { approach }` | a voice's `approach_for` below 0 |
@@ -58,7 +57,7 @@ The formants of a vowel you give (`VowelFormants`) must lie from 50 Hz to 10 kHz
 and F3 must rise, by more than the ±3 % they wander by, as this singer sings them: after
 `formant_scale` and `f2_scale`. So one singer may be refused a vowel that another can sing.
 
-`at` is the step of a run whose vowel it is, `None` for the voice's own.
+`at` is the event of a track whose vowel it is, `None` for the voice's own.
 
 ### Unsupported
 
@@ -67,12 +66,11 @@ and F3 must rise, by more than the ±3 % they wander by, as this singer sings th
 | `what` | Asked for | Example |
 |---|---|---|
 | `Note` | a note on percussion, or on an instrument this build does not render | the claves |
-| `Run` | a run on an instrument without them, or on an organ of `OrganTouch::Articulated` | the piano |
 | `Chord` | a chord on an instrument without them | the flute |
 | `Tongued` | a tongued onset on an instrument without one | the guitar |
 | `Slur` | a slur on an instrument without them; or onto the same pitch, after a rest or on the first note | the organ |
 | `Hit` | a hit on an instrument with a pitch | the piano |
-| `Phone` | a phone on another instrument than the voice; for now also a hum on a step or a note of a line, or a vowel there on a voice that hums | the flute |
+| `Phone` | a phone on another instrument than the voice; for now also a hum on a note of a melody, or a vowel there on a voice that hums | the flute |
 | `Emphasis` | an emphasis other than 0 on any but the piano, the guitar, the harp, the flute and the clarinet, for now | the harpsichord |
 | `PalmMute` | a [palm mute](instruments/guitar.md#palm-mutes) on any but the guitar | the harp |
 | `Release` | a release of percussion | the metronome |
@@ -84,10 +82,10 @@ and F3 must rise, by more than the ±3 % they wander by, as this singer sings th
 In a track there are a few more:
 
 - `Harmony`: also a chord event in one with an accent, a falling direction or offsets.
-- `Slur`, `Tongued` and `Run`: a note's join other than `Join::Auto` where the instrument
+- `Slur` and `Tongued`: a note's join other than `Join::Auto` where the instrument
   does not play it; a slur in a melody, or on the guitar in a harmony, with no note of
   another pitch right before it; a slur in any other style.
-  `Join::Onset(Onset::Natural)` gives `Run`, but the organ plays it as `Auto`.
+  `Join::Onset(Onset::Natural)` gives `Tongued` too, but the organ, the voice and the guitar take it.
 - `Note`, `Strums`, `Melody` or `Harmony`: a track on the claves or the metronome of
   another style than `Hits`.
 

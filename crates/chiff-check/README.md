@@ -5,9 +5,9 @@ the next. A tool of this repository, never published. No reference sounds
 are kept: both sides are rendered when they are compared.
 
 The sounds (`src/cases.rs`) are notes of every instrument across its
-compass, and its ways of playing: chords, runs, releases, hits, flute
+compass, and its ways of playing: chords, melodies, slurs, releases, hits, flute
 kinds, organ stops, vowels, voices, other sample rates, notes of 20 s. Not
-among them: plans and timelines, which the tests cover.
+among them: timelines, which the tests cover.
 
 ## Did a sound change?
 
@@ -57,8 +57,8 @@ for [`chiff-tune verify`](../chiff-tune/README.md#verify).
 ## Does a repeated note break?
 
 The same `cargo test` strikes a key twice on every instrument (`src/repeats.rs`):
-90, 180 and 500 ms apart, low to high, in each way a track plays two notes, and
-in a run. It compares the two with the first note held on and with the second alone:
+90, 180 and 500 ms apart, low to high, in each way a track plays two notes.
+It compares the two with the first note held on and with the second alone:
 
 - how far the sound falls between them, and for how long;
 - whether the second note is as strong as alone;

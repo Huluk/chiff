@@ -1,12 +1,12 @@
 //! The planner's organ tracks, with the stops given: the styles it plans,
-//! a melody as the organ's run of the same notes, each note on its
+//! a melody whose notes start anew by themselves, each note on its
 //! written key, and Tontreffer's notes and melodies (`planner.txt`).
 
 use chiff::testing::{Skip, plan_of, render_clip};
 use chiff::{
     Error, Event, Hand, Instrument, Join, Lead, Micros, Note, NoteEnd, Onset, Organ, OrganTouch,
-    Ornament, Part, Pitch, Registration, Run, Session, Sound, Step, Style, Timeline, Track,
-    TrackChord, TrackNote, Tuning, TuningTable, play_ornaments,
+    Ornament, Pitch, Registration, Session, Sound, Style, Track, TrackChord, TrackNote, Tuning,
+    TuningTable, play_ornaments,
 };
 
 mod common;
@@ -46,16 +46,6 @@ fn hz(session: &Session, pitch: Pitch) -> f64 {
         vec![note],
     );
     clip_hz(plan_of(session, &track).unwrap().clips()[0].id().as_str())
-}
-
-/// `track` as a timeline plays it.
-fn mix(session: &Session, track: &Track) -> Vec<f32> {
-    let mut timeline = Timeline::new(session.sample_rate()).unwrap().unlimited();
-    timeline.add(Part::track(session, track).unwrap()).unwrap();
-    while timeline.render_next(0).unwrap() {}
-    let mut out = vec![0.0; timeline.samples() as usize];
-    timeline.mixer().fill(&mut out);
-    out
 }
 
 #[test]
@@ -102,7 +92,7 @@ fn plans_the_organ_alone_and_in_melodies() {
 }
 
 #[test]
-fn plans_a_melody_as_its_run() {
+fn starts_each_note_of_a_melody_anew() {
     // Some(key) or a rest, and its length in ms.
     type Notes = &'static [(Option<u8>, i64)];
     let cases: [(u32, f64, Registration, Notes); 6] = [
@@ -171,17 +161,13 @@ fn plans_a_melody_as_its_run() {
         for &(rate, a4, registration, notes) in &cases {
             let session = on_time(rate, a4);
             let instrument = organ(registration, touch);
-            let (mut events, mut naturals, mut steps, mut at) =
-                (Vec::new(), Vec::new(), Vec::new(), 0);
+            let (mut events, mut naturals, mut at) = (Vec::new(), Vec::new(), 0);
             for &(key, length) in notes {
                 if let Some(key) = key {
                     let pitch = Pitch::Key(key);
                     let note = TrackNote::new(pitch, ms(at), ms(length));
                     naturals.push(Event::Note(note.clone().join(Join::Onset(Onset::Natural))));
                     events.push(Event::Note(note));
-                    steps.push(Step::note(hz(&session, pitch), ms(length)).key(key));
-                } else {
-                    steps.push(Step::rest(ms(length)));
                 }
                 at += length;
             }
@@ -190,13 +176,6 @@ fn plans_a_melody_as_its_run() {
             let plan = plan_of(&session, &track).unwrap();
             let natural = Track::new(instrument.clone(), Style::Melody, naturals).seed(7);
             assert_eq!(plan_of(&session, &natural).unwrap(), plan, "{name}");
-            let mixed = mix(&session, &track);
-            let run = Sound::Run(Run::new(instrument, steps).seed(7));
-            let run = session.renderer().render(&run).unwrap().samples;
-            let (same, after) = run.split_at(mixed.len());
-            assert!(after.iter().all(|&s| s == 0.0), "{name}");
-            let bits = |s: &[f32]| s.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
-            assert!(bits(&mixed) == bits(same), "{name}");
         }
     }
 }

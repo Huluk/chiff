@@ -160,8 +160,7 @@ The rules of this version:
   on it are an `InvalidSpread`) and is silence: no clip, no
   placement.
 - Strokes of the harp that overlap add.
-- A melody on the flute and the clarinet follows the rules of their runs
-  (level 1's `Run`), the same code: a gap between notes is a rest;
+- A melody on the flute and the clarinet is joined by `synth/run.rs`: a gap between notes is a rest;
   `Join::Auto` slurs a note of another pitch that starts where the one
   before ends, either shorter than 120 ms, and tongues the others, with
   the attack their length and a rest before them choose. A pitch has a
@@ -173,8 +172,7 @@ The rules of this version:
   by a glide while the note before fades out, also one that goes on:
   the crossing is found in its start going on as the clip of its own
   attack. A note fades out over 50 ms up to where the next begins.
-- A melody on the organ follows the rules of its runs, the same code
-  (`organ::run::plan`): a gap between notes is a rest; with
+- A melody on the organ follows `organ::run::plan`: a gap between notes is a rest; with
   `OrganTouch::Legato` a note is held 80 ms into the next of another
   pitch, as a pipe speaks on, and to its end before a rest and as the
   last; with `OrganTouch::Detached` for 0.8 of its length, at most as
@@ -189,25 +187,22 @@ The rules of this version:
   accents below): its end is still counted from its written start, but
   the note before it, of another pitch, sounds on to 80 ms past the late
   start, and its own 50 ms before a repeat count from there. Each pitch,
-  key and seed is one clip, rendered as long as its longest note sounds,
-  as the runs render it; each note held into the next is cut there and
+  key and seed is one clip, rendered as long as its longest note sounds; each note held into the next is cut there and
   faded out over its last 80 ms.
-- A melody on the voice is sung as its runs are, the same code
-  ([runs](../instruments/voice.md#runs)): each legato line, up to a rest, a
+- A melody on the voice is sung in [lines](../instruments/voice.md#lines): each legato line, up to a rest, a
   repeat of the pitch or a note started anew, is one clip, placed whole,
   sung from its first note's seed; a line sung again is the same clip. A
   note of another gain than the one before is reached in the same 80 ms as
   its pitch. Weights are not read, as in the app, whose sung melodies have
-  no accents. A line over 60 s, the longest run, is an `InvalidLength` at
+  no accents. A line over 60 s (`MAX_RUN`) is an `InvalidLength` at
   its first note. A voice's note alone is level 1's note. Among others the
   room of a note or a line rings 50 ms past its release. A line that sounds no
   sample has no placement.
-- A melody on the cello is bowed as its runs are, the same code
-  (`instrument/cello/passage.rs`, `plan/bowed.rs`), and phrased as a whole. It is rendered
+- A melody on the cello is bowed in `instrument/cello/passage.rs` and `plan/bowed.rs`, and phrased as a whole. It is rendered
   in passages, each a clip from the start of a phrase on, about 6 s, so that a long
-  melody sounds before all of it is rendered and may last longer than a run. Each knows
+  melody sounds before all of it is rendered and may last longer than 60 s. Each knows
   the note before it and the one after, so its first bow starts and its last ends as in
-  the run, and the string and the wood ring on under the next. Only how far in its swing
+  one passage, and the string and the wood ring on under the next. Only how far in its swing
   the string is does not pass over. Two notes of one pitch on one string would then leave
   a hole, so there a passage goes on, for 30 s at most. A note of another gain than
   the one before is reached over 35 ms, as long as the string swings on where the bow
@@ -405,9 +400,9 @@ together with the one before. The harp's strokes are whole, and add where they o
 
 ## Slurs asked for in a melody
 
-A melody of the flute, the clarinet, the cello or the voice takes `Join::Slur` as a run
-does, bit for bit (`melody::reach_slurs`). It was `Unsupported` before; the owner chose to
-allow it as tracks take the place of public runs.
+A melody of the flute, the clarinet, the cello or the voice takes `Join::Slur`
+(`melody::reach_slurs`). It was `Unsupported` up to 0.2, where only the public runs of level 1
+slurred on request; tracks took their place ([why](design.md#two-levels)).
 
 - The note before ends at most 15 ms sooner (`TOUCHING`, as on the guitar) and is held up to
   the slur. An overlap is an `InvalidEvent`, as anywhere in a melody.
@@ -423,7 +418,7 @@ hand that ends within 15 ms of its start, the nearest in pitch; no two are slurr
 The notes of a string so linked are planned as the others are (a repeat stops one sooner, a
 fade-out ends it), then gathered into one clip and one placement:
 
-- The clip is a `Run` with the emphasis of each note (`Run::emphases`), at the level the
+- The clip is a `Legato` (`plan/legato.rs`) with the emphasis of each note, at the level the
   first note has alone. Its steps last from start to start, so a gap or an overlap
   between two notes is not heard. It holds its release, 400 ms; with
   `NoteEnd::Fade` the placement cuts it.
@@ -451,23 +446,17 @@ The planner plays the organ alone (`Style::Single`) and in melodies
 `Pitch::Exact`'s key whatever its cents, as `Note::key` (see
 [keys](../instruments/organ.md#keys)); its Hz is the session's. A note alone is rendered as long
 as it sounds and faded out over 80 ms after its length; a chord alone likewise, as
-one clip. A melody follows the rules
-of the runs, the same code: each pitch, key and seed one clip, rendered
-as the runs render it, each note faded out over 80 ms, up to where it stops
+one clip. In a melody each pitch, key and seed is one clip, each note faded out over 80 ms, up to where it stops
 if held into the next, else after it. A downbeat (a note of weight 1) starts up to 30 ms late, weak
 beats are held short with `OrganTouch::Articulated`, and
 `Track::sections` count the unit of value anew, as where the metre
-changes. Without weights and sections, a melody mixed by the formula is
-the run's bit for bit, but a plan does not hold the peak to −1 dBFS as a
-run does (a mix peaking above that differs), and `Variation::PerSound`
-is not matched by a run of one seed. A clip's id holds the key. A
+changes. A clip's id holds the key. A
 note is refused only where every drawn rank would be silent, as level 1
 refuses it (`InvalidPitch` at its event).
 
 ## The voice
 
-One singer a track, each legato line one clip, the melody bit for bit the run of the
-same notes below its peak limit. In a melody a hum by a voice that sings a vowel, or
+One singer a track, each legato line one clip. In a melody a hum by a voice that sings a vowel, or
 the other way round, is `Unsupported` (`Capability::Phone`), as is any phone on
 another instrument.
 
@@ -484,7 +473,7 @@ plan's `lead_in` is how far the first placement lies before the written 0.
 - A placement read from a held level is a slur of the flute or the clarinet. Its crossfade
   crosses at the written start, so it is not moved.
 - A note ends where the next begins to sound, not where that is written.
-- A cello's passage and a voice's line are runs, which move their own notes: the cello's bow
+- A cello's passage and a voice's line move their own notes: the cello's bow
   takes up to half the rest before, and then up to half the note before; a voice's glide
   passes its middle at the written start.
 - A rolled chord moves by the attack point of the note `OnBeat` names. Offsets the caller
@@ -591,28 +580,6 @@ glides. `crates/chiff-organ/tests/planner.txt` (CC BY-SA 4.0) holds the
 organ's: notes, melodies with and without weights in each touch, a meantone
 table, harmonies of one hand and of two.
 
-A melody on the organ without weights or sections, mixed by the formula,
-is level 1's `Run` of the same notes, each step on its key, bit for bit
-(legato and detached, repeats, rests, keys past the compass, A4 =
-415 Hz, a twelve-offset table, a note held to the 60 s render), up to where
-the plan ends with its last sound, but:
-
-- the run holds a loud mix to its peak limit (−1 dBFS), the plan leaves
-  that to the timeline: a mix peaking above it differs;
-- `Variation::PerSound` gives each sound its own seed, which a `Run`,
-  drawing all its notes from one seed, does not match: only
-  `Variation::Same` does.
-
-A melody on the flute or the clarinet mixed by the formula is level 1's
-`Run` of the same notes, bit for bit, but:
-
-- on the flute below 65 Hz (see "Longer renders of an id").
-
-The peak limit of the first deviation above holds here too, and for a
-melody on the voice, which is else level 1's `Run` of the same notes, bit
-for bit. So is a melody on the cello of one passage and no slur over 2 s; one of more differs
-from where a passage takes the string over.
-
 Known limits of this version:
 
 - Notes of a melody that overlap or start together are an
@@ -622,15 +589,12 @@ Known limits of this version:
   slurred into. Notes of one pitch and start merged into one keep the
   first one's gain and seed.
 - Whether a tongued note's start goes on is decided for its pitch,
-  attack and seed together, by the longest of their notes, as the runs
-  do; a note of them that ends before the crossfade has no placement of
+  attack and seed together, by the longest of their
+  notes; a note of them that ends before the crossfade has no placement of
   the clip of its own attack.
 - The 59.92 s cap is tested on what a note reads from its clip, not on
   how long it is held: a slurred flute note held about 59.9 s may be
   capped, and so skip its slur's fade-out.
-
-Later steps: level 1's `Run` rendered through a plan and the formula,
-a step of its own.
 
 Known deviations from the app, kept:
 

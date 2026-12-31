@@ -11,12 +11,12 @@ models are built and what was tried in
 | [Harp](harp.md) | notes, rolled chords | rendered |
 | [Piano](piano.md) | notes, chords | rendered |
 | [Harpsichord](harpsichord.md) | notes, chords | rendered |
-| [Guitar](guitar.md) | notes, strummed chords, runs | rendered |
-| [Flute](flute.md) | notes, runs | rendered |
-| [Clarinet](clarinet.md) | notes, runs | rendered |
-| [Cello](cello.md) | notes, runs | rendered, new |
-| [Organ](organ.md) | notes, chords, runs | rendered, with `chiff-organ` |
-| [Voice](voice.md) | notes, runs | rendered, unstable |
+| [Guitar](guitar.md) | notes, strummed chords, slurs | rendered |
+| [Flute](flute.md) | notes, slurs | rendered |
+| [Clarinet](clarinet.md) | notes, slurs | rendered |
+| [Cello](cello.md) | notes, slurs | rendered, new |
+| [Organ](organ.md) | notes, chords | rendered, with `chiff-organ` |
+| [Voice](voice.md) | notes, legato lines | rendered, unstable |
 | [Claves](claves.md) | hits | rendered |
 | [Metronome](metronome.md) | hits | rendered |
 

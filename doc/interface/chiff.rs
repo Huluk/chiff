@@ -57,7 +57,6 @@ impl Renderer {
 
 pub enum Sound {
     Note(Note),
-    Run(Run),
     Chord(Chord),
     Hit(Hit),
     Release(Note),
@@ -85,37 +84,6 @@ impl Note {
 pub enum Onset {
     Natural,
     Tongued { attack_fraction: f64 },
-}
-
-pub struct Run {
-    pub instrument: Instrument,
-    pub steps: Vec<Step>,
-    pub seed: u64,
-    // and private fields
-}
-impl Run {
-    pub fn new(instrument: Instrument, steps: Vec<Step>) -> Run;
-    pub fn seed(self, seed: u64) -> Run;
-}
-
-pub enum Step {
-    Note(StepNote),
-    Rest(Micros),
-}
-impl Step {
-    pub fn note(hz: f64, length: Micros) -> Step;
-    pub fn joined(hz: f64, length: Micros, join: Join) -> Step;
-    pub fn sung(hz: f64, length: Micros, join: Join, phone: impl Into<Phone>) -> Step;
-    pub fn rest(length: Micros) -> Step;
-    pub fn key(self, key: u8) -> Step;
-}
-
-pub struct StepNote {
-    pub hz: f64,
-    pub length: Micros,
-    pub join: Join,
-    pub phone: Option<Phone>,
-    pub key: Option<u8>,
 }
 
 pub enum Join {
@@ -229,7 +197,6 @@ pub enum InstrumentKind {
 
 pub enum Capability {
     Note,
-    Run,
     Chord,
     Tongued,
     Slur,

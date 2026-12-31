@@ -1,12 +1,12 @@
 //! Whether a sound can be rendered.
 
-use super::{MAX_NOTE, MAX_RUN, Renderer};
+use super::{MAX_NOTE, Renderer};
 use crate::error::{DataSet, Error};
 use crate::instrument::{
-    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, Voice, cello, guitar, harp,
+    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, cello, guitar, harp,
     harpsichord, organ, piano, plain_tone, voice,
 };
-use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
+use crate::sound::{Chord, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::time::Micros;
 
 impl Renderer {
@@ -52,7 +52,7 @@ impl Renderer {
                 self.check_chord(chord, MAX_NOTE).map(|_| ())
             }
             Sound::Release(note) => self.check_release(note),
-            Sound::Run(_) | Sound::Hit(_) => Ok(()),
+            Sound::Hit(_) => Ok(()),
         }
     }
 
@@ -162,77 +162,6 @@ impl Renderer {
         Ok(())
     }
 
-    /// Whether `run` can be rendered: each step in turn, a note's pitch,
-    /// key, length, phone and join, a rest's length, then the whole run's
-    /// length. A slur needs a note of another pitch right before it.
-    pub(super) fn check_run(&self, run: &Run) -> Result<(), Error> {
-        let mut total = Micros(0);
-        for (i, step) in run.steps.iter().enumerate() {
-            let at = Some(i);
-            let length = match step {
-                Step::Note(note) => {
-                    self.check_pitch(&run.instrument, note.hz, note.key, at)?;
-                    check_key(note.key, at)?;
-                    check_length(note.length, MAX_NOTE).map_err(|_| Error::InvalidLength {
-                        length: note.length,
-                        at,
-                    })?;
-                    if note.phone.is_some() && !run.instrument.supports(Capability::Phone) {
-                        return Err(unsupported(&run.instrument, Capability::Phone));
-                    }
-                    match note.join {
-                        Join::Slur if !run.instrument.supports(Capability::Slur) => {
-                            return Err(unsupported(&run.instrument, Capability::Slur));
-                        }
-                        Join::Onset(Onset::Tongued { .. })
-                            if !run.instrument.supports(Capability::Tongued) =>
-                        {
-                            return Err(unsupported(&run.instrument, Capability::Tongued));
-                        }
-                        Join::Onset(Onset::Tongued { attack_fraction })
-                            if !(attack_fraction > 0.0 && attack_fraction <= 1.0) =>
-                        {
-                            return Err(Error::InvalidOnset {
-                                attack_fraction,
-                                at,
-                            });
-                        }
-                        Join::Slur => {
-                            let after =
-                                i.checked_sub(1)
-                                    .and_then(|before| match &run.steps[before] {
-                                        Step::Note(before) => Some(before.hz),
-                                        Step::Rest(_) => None,
-                                    });
-                            if after.is_none_or(|hz| hz == note.hz) {
-                                return Err(unsupported(&run.instrument, Capability::Slur));
-                            }
-                        }
-                        _ => {}
-                    }
-                    note.length
-                }
-                Step::Rest(length) => {
-                    if length.0 <= 0 {
-                        return Err(Error::InvalidLength {
-                            length: *length,
-                            at,
-                        });
-                    }
-                    *length
-                }
-            };
-            total = Micros(total.0.saturating_add(length.0));
-        }
-        if total > MAX_RUN {
-            return Err(Error::InvalidLength {
-                length: total,
-                at: None,
-            });
-        }
-        Ok(())
-    }
-
     /// Whether the release of `note` can be rendered: its instrument has
     /// one, then the note as such.
     pub(super) fn check_release(&self, note: &Note) -> Result<(), Error> {
@@ -243,13 +172,6 @@ impl Renderer {
             check_harpsichord(harpsichord)?;
         }
         self.check_note(note, MAX_NOTE)
-    }
-
-    /// Whether `sung` can sing `run`.
-    pub(super) fn check_sung(&self, sung: &Voice, run: &Run) -> Result<(), Error> {
-        voice::check(sung)?;
-        voice::check_steps(sung, &run.steps)?;
-        self.check_run(run)
     }
 
     /// Whether `note` can be rendered: its onset supported first, then its
@@ -318,7 +240,7 @@ pub(crate) fn check_palm(instrument: &Instrument, palm: PalmMute) -> Result<(), 
     Ok(())
 }
 
-/// Whether `key`, of the note or the run's step at `at`, is a MIDI note.
+/// Whether `key`, of the note or the event at `at`, is a MIDI note.
 fn check_key(key: Option<u8>, at: Option<usize>) -> Result<(), Error> {
     match key {
         Some(key) if key > 127 => Err(Error::InvalidKey { key, at }),

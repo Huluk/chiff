@@ -61,7 +61,7 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_VOWEL 19
 /* A voice's approach_for below 0. */
 #define CHIFF_ERROR_INVALID_APPROACH 20
-/* A note's or a run's step's key outside 0 to 127. Unstable, as the key. */
+/* A note's key outside 0 to 127. Unstable, as the key. */
 #define CHIFF_ERROR_INVALID_KEY 21
 /* A session's A4 outside 220 to 880 Hz. */
 #define CHIFF_ERROR_INVALID_A4 22
@@ -107,14 +107,14 @@ typedef struct ChiffData ChiffData;
  * chiff sets len to 0 wherever it sets samples to NULL.
  *
  * held is the sample where the sound is let go, its length; its release
- * follows, up to len (doc/concepts.md, "A note's length"). In a run and a
+ * follows, up to len (doc/concepts.md, "A note's length"). In a
  * track it is where the last note ends; a release alone has 0, a hit len. A caller
  * with room for the length alone cuts the sound there, faded out over the
  * last 20 ms or so.
  *
- * lead_in is the sample where the time of a run or a track starts: put that
+ * lead_in is the sample where the time of a track starts: put that
  * one, not the first, at the time it is to start at, and its notes are heard on
- * time (doc/concepts.md, "When a note is heard"). 0 for any other sound. */
+ * time (doc/concepts.md, "When a note is heard"). 0 for a sound. */
 typedef struct ChiffSamples {
     float *samples;
     size_t len;
