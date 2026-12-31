@@ -61,7 +61,7 @@ sounds with ids and mixed block by block on demand.
   changes the timbre and never the level: the piano, the guitar,
   the harp and the clarinet have it ([articulation](../articulation.md#emphasis)). To do,
   each fitted to recordings of its notes played softly and loudly: the flute and the voice.
-  Open: runs. It stays separate from the chord's
+  In runs the clarinet alone has it; open: the guitar's. It stays separate from the chord's
   [accent](../articulation.md#accents) in dB, which is gain alone; a caller
   that wants a stressed beat combines the two.
 - **Guitar**: slides, palm mutes, and slurs in tracks (runs have them); strums

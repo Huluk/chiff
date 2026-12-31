@@ -172,6 +172,7 @@ pub(crate) fn sung(
             join: note.join,
             phone: note.phone,
             key: None,
+            emphasis: 0.0,
         }));
         end = note.end();
     }

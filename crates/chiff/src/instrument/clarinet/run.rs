@@ -75,10 +75,10 @@ pub(crate) fn render(
         rate,
         out,
         |hz| attack_at(hz, sound),
-        |hz, share| attack_point(hz, share, sound, 0.0),
-        |hz, length, share, start_only, samples| {
+        &|hz, share, emphasis| attack_point(hz, share, sound, emphasis),
+        |hz, emphasis, length, share, start_only, samples| {
             render_note(
-                hz, length, sound, 0.0, share, start_only, seed, rate, scratch, samples,
+                hz, length, sound, emphasis, share, start_only, seed, rate, scratch, samples,
             );
         },
     )

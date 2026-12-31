@@ -106,3 +106,47 @@ fn emphasis_brightens() {
         }
     }
 }
+
+/// Each note of a run has its own emphasis, tongued, going on and slurred
+/// alike, and leaves the others as they were.
+#[test]
+fn each_step_of_a_run_has_its_emphasis() {
+    const RATE: usize = 48_000;
+    // Tongued and going on, slurred, and the first pitch again.
+    let notes = [
+        (72.0, 800, Join::Auto),
+        (76.0, 400, Join::Slur),
+        (72.0, 800, Join::Auto),
+    ];
+    let mut renderer = Renderer::new(RATE as u32).unwrap();
+    // Each note's middle, away from the joins.
+    let mut middles = |emphases: [f64; 3]| {
+        let step = |(&(midi, ms, join), emphasis)| {
+            let hz = crate::pitch::hz_of(midi);
+            Step::joined(hz, Micros::from_millis(ms), join).emphasis(emphasis)
+        };
+        let steps = notes.iter().zip(emphases).map(step).collect();
+        let run = renderer.render(&Sound::Run(Run::new(clarinet(), steps)));
+        let run = run.unwrap();
+        [(200, 600), (900, 1100), (1400, 1800)].map(|(from, to)| {
+            let at = |ms: usize| run.lead_in + ms * RATE / 1000;
+            run.samples[at(from)..at(to)].to_vec()
+        })
+    };
+    let plain = middles([0.0; 3]);
+    for changed in 0..notes.len() {
+        for emphasis in [-1.0, 1.0] {
+            let mut emphases = [0.0; 3];
+            emphases[changed] = emphasis;
+            let played = middles(emphases);
+            for (i, (played, plain)) in played.iter().zip(&plain).enumerate() {
+                if i != changed {
+                    assert_eq!(played, plain, "{i} {emphases:?}");
+                    continue;
+                }
+                let brighter = brightness(played) > brightness(plain);
+                assert_eq!(brighter, emphasis > 0.0, "{i} {emphases:?}");
+            }
+        }
+    }
+}

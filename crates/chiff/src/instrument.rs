@@ -104,8 +104,10 @@ pub enum Capability {
     /// instrument that holds a note has; the percussion does not.
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
-    /// and each note of a chord, [`crate::Chord::emphasis`]. The piano, the
-    /// guitar, the harp and the clarinet have it.
+    /// each note of a chord, [`crate::Chord::emphasis`], and each step of a
+    /// run, [`crate::StepNote::emphasis`]. The piano, the guitar, the harp and
+    /// the clarinet have it; the guitar refuses it in runs for now, as
+    /// [`crate::Error::Unsupported`] with this capability.
     Emphasis,
     /// Played live, each note as long as its key happens to be down
     /// ([`crate::Live`]). The cello and the voice start a note otherwise when

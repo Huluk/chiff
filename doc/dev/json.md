@@ -34,7 +34,8 @@ onset      = "natural" | {"tongued": {"attack_fraction": number}}
 run        = {"instrument": instrument, "steps": [step, ...],
               "seed"?: u64 = 0}
 step       = {"note": {"hz": number, "length": micros, "join"?: join = "auto",
-                      "phone"?: phone | null = null, "key"?: key | null = null}}
+                      "phone"?: phone | null = null, "key"?: key | null = null,
+                      "emphasis"?: number = 0}}
            | {"rest": micros}
 join       = "auto" | "slur" | {"onset": onset}
 chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
@@ -133,12 +134,13 @@ key        = an integer from 0 to 127
   included. A whole number outside 0 to 127 (down to -2^63, up to
   2^63 - 1) is `CHIFF_ERROR_INVALID_KEY`, refused when the request is
   read. Any other number is `CHIFF_ERROR_BAD_JSON`.
-- A note's `emphasis` is `Note::emphasis`, a chord's `Chord::emphasis`,
-  one per note or none ([emphasis](../articulation.md#emphasis)). Outside −1
+- A note's `emphasis` is `Note::emphasis`, a step's `StepNote::emphasis`, a
+  chord's `Chord::emphasis`, one per note or none ([emphasis](../articulation.md#emphasis)). Outside −1
   to 1, or not one per note, it is read, and refused when rendering
   (`CHIFF_ERROR_INVALID_EMPHASIS`); any other but 0 is
   `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now all but
-  the piano, the guitar, the harp and the clarinet. It does not take `null`.
+  the piano, the guitar, the harp and the clarinet, and in a `run` all but
+  the clarinet. It does not take `null`.
 - A voice ([its page](../instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a

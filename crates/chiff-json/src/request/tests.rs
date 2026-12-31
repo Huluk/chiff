@@ -48,7 +48,7 @@ fn reads_every_field_and_the_setters_defaults() {
                     {"rest": 20000},
                     {"note": {"hz": 330, "length": 100000, "join": "slur", "key": 127}},
                     {"note": {"hz": 440, "length": 100000,
-                              "join": {"onset": "natural"}}}]}}"#,
+                              "join": {"onset": "natural"}, "emphasis": -0.5}}]}}"#,
             Sound::Run(
                 Run::new(
                     Instrument::Clarinet(Clarinet::default()),
@@ -56,7 +56,8 @@ fn reads_every_field_and_the_setters_defaults() {
                         Step::note(220.0, Micros(100_000)),
                         Step::rest(Micros(20_000)),
                         Step::joined(330.0, Micros(100_000), Join::Slur).key(127),
-                        Step::joined(440.0, Micros(100_000), Join::Onset(Onset::Natural)),
+                        Step::joined(440.0, Micros(100_000), Join::Onset(Onset::Natural))
+                            .emphasis(-0.5),
                     ],
                 )
                 .seed(7),

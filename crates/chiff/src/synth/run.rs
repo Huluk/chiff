@@ -383,7 +383,7 @@ fn line_of(steps: &[Step], closing: Micros) -> (Vec<LineNote>, Micros) {
                     length: note.length,
                     join: note.join,
                     seed: 0,
-                    emphasis: 0.0,
+                    emphasis: note.emphasis,
                 });
                 at = Micros(at.0 + note.length.0);
             }
@@ -399,8 +399,8 @@ fn line_of(steps: &[Step], closing: Micros) -> (Vec<LineNote>, Micros) {
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, as
 /// `articulation` plays it, by an instrument whose own attack at a pitch
-/// is `attack_at`, which is heard `ahead` after its start at a pitch and a share
-/// of that attack, and which renders a note by `render_note`: at a pitch,
+/// is `attack_at`, which is heard `ahead` after its start, and which renders
+/// a note by `render_note`: at a pitch and an emphasis,
 /// that long, its attack that share of its own, with `start_only` the
 /// start of a longer note; a note sounds on for `closing` after its end.
 /// Returns how many samples before the run's 0 it starts, for its notes to be
@@ -413,8 +413,8 @@ pub(crate) fn render(
     rate: u32,
     out: &mut Vec<f32>,
     attack_at: impl Fn(f64) -> Micros,
-    ahead: impl Fn(f64, f64) -> Micros,
-    mut render_note: impl FnMut(f64, Micros, f64, bool, &mut Vec<f32>),
+    ahead: Ahead,
+    mut render_note: impl FnMut(f64, f64, Micros, f64, bool, &mut Vec<f32>),
 ) -> usize {
     let (notes, at) = line_of(steps, closing);
     let total = samples_for(at, rate) as usize;
@@ -431,7 +431,7 @@ pub(crate) fn render(
         articulation,
         rate,
         attack_at,
-        &|hz, share, _| ahead(hz, share),
+        ahead,
     );
     let first = plan.notes.iter().map(|note| note.from).min().unwrap_or(0);
     let lead_in = (-first).max(0);
@@ -448,6 +448,7 @@ pub(crate) fn render(
             let mut samples = Vec::new();
             render_note(
                 layer.voicing.hz,
+                layer.voicing.emphasis,
                 length,
                 layer.share,
                 start_only,

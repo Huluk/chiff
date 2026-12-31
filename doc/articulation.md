@@ -34,7 +34,7 @@ let chord = Sound::Chord(
 
 | Instrument | Runs | Slurs | Tonguing | Chords | [Emphasis](#emphasis) |
 |---|---|---|---|---|---|
-| [Flute](instruments/flute.md), [clarinet](instruments/clarinet.md) | yes | yes | yes | | the clarinet, but in runs |
+| [Flute](instruments/flute.md), [clarinet](instruments/clarinet.md) | yes | yes | yes | | the clarinet |
 | [Cello](instruments/cello.md) | yes | the bow stays on | the bow catches sooner | | |
 | [Voice](instruments/voice.md#runs) | yes | glides | | | |
 | [Organ](instruments/organ.md#runs) | yes, joined by its touch | | | struck together | |
@@ -154,7 +154,8 @@ with a negative boost. The boost is at most 48 dB.
   [`improvise::expression`](arranging.md#expression) sets both on a track.
 - `Chord::emphasis` takes one value per note, in the order of `hz`; empty means 0 for all.
   A guitar strums a little faster the higher their mean.
-- The steps of a run take none.
+- `Step::emphasis` gives one to a step of a run, slurred or not. So far only the clarinet's
+  runs take it, not the guitar's.
 - The [guitar](instruments/guitar.md#emphasis), the [harp](instruments/harp.md#emphasis),
   the [piano](instruments/piano.md#emphasis) and the
   [clarinet](instruments/clarinet.md#emphasis) have it. It is to come for the flute and

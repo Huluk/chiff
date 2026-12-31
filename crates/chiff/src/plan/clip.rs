@@ -255,6 +255,7 @@ impl ClipId {
                     if let Some(phone) = note.phone {
                         let _ = write!(id, "_{}", voice::phone_id(phone));
                     }
+                    emphasis(&mut id, &[note.emphasis]);
                 }
                 if let Some(passage) = &run.passage {
                     passage.write_id(&mut id);

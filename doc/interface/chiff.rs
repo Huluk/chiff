@@ -106,6 +106,7 @@ impl Step {
     pub fn sung(hz: f64, length: Micros, join: Join, phone: impl Into<Phone>) -> Step;
     pub fn rest(length: Micros) -> Step;
     pub fn key(self, key: u8) -> Step;
+    pub fn emphasis(self, emphasis: f64) -> Step;
 }
 
 pub struct StepNote {
@@ -114,6 +115,7 @@ pub struct StepNote {
     pub join: Join,
     pub phone: Option<Phone>,
     pub key: Option<u8>,
+    pub emphasis: f64,
 }
 
 pub enum Join {

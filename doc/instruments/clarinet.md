@@ -45,8 +45,15 @@ note is round and dark, nearly a pure tone; a strong one is brighter and reedier
 the partials near 2.5 kHz fall by 40 dB at −1 and rise by 6 dB at 1.
 
 - A note's attack and breath stay as they are.
-- In a [track](../tracks.md) each note takes its own, slurred notes too. The steps of a
-  run take none.
+- In a run and a [track](../tracks.md) each note takes its own, slurred notes too:
+
+```rust
+let swelling = Run::new(clarinet, vec![
+    Step::note(440.0, Micros::from_millis(400)).emphasis(-0.5),
+    Step::joined(494.0, Micros::from_millis(400), Join::Slur),
+    Step::joined(523.0, Micros::from_millis(800), Join::Slur).emphasis(0.8),
+]);
+```
 
 ## Seed
 

@@ -181,6 +181,10 @@ pub struct StepNote {
     pub phone: Option<Phone>,
     /// As [`Note::key`].
     pub key: Option<u8>,
+    /// As [`Note::emphasis`], the one before slurred to it or not. For now
+    /// only the clarinet's runs have it: on any other instrument, the guitar
+    /// too, another than 0 is [`Error::Unsupported`] `{ .., Emphasis }`.
+    pub emphasis: f64,
 }
 
 impl Step {
@@ -196,6 +200,7 @@ impl Step {
             join,
             phone: None,
             key: None,
+            emphasis: 0.0,
         })
     }
 
@@ -207,6 +212,7 @@ impl Step {
             join,
             phone: Some(phone.into()),
             key: None,
+            emphasis: 0.0,
         })
     }
 
@@ -222,6 +228,15 @@ impl Step {
                 key: Some(key),
                 ..note
             }),
+            rest => rest,
+        }
+    }
+
+    /// A note played with `emphasis`, [`StepNote::emphasis`]. On a rest it
+    /// does nothing.
+    pub fn emphasis(self, emphasis: f64) -> Step {
+        match self {
+            Step::Note(note) => Step::Note(StepNote { emphasis, ..note }),
             rest => rest,
         }
     }
@@ -490,7 +505,8 @@ mod tests {
                 length: Micros(1),
                 join: Join::Slur,
                 phone: None,
-                key: None
+                key: None,
+                emphasis: 0.0
             })
         );
         assert_eq!(
@@ -500,11 +516,15 @@ mod tests {
                 length: Micros(1),
                 join: Join::Auto,
                 phone: Some(Phone::Vowel(Vowel::O)),
-                key: None
+                key: None,
+                emphasis: 0.0
             })
         );
         assert_eq!(Step::rest(Micros(2)), Step::Rest(Micros(2)));
         assert_eq!(Step::rest(Micros(2)).key(70), Step::Rest(Micros(2)));
+        assert_eq!(Step::rest(Micros(2)).emphasis(1.0), Step::Rest(Micros(2)));
+        let strong = Step::note(440.0, Micros(1)).emphasis(0.5);
+        assert!(matches!(strong, Step::Note(StepNote { emphasis: 0.5, .. })));
         let spread = Spread::Offsets(vec![Micros(0), Micros(5)]);
         let chord = Chord::new(plain_tone, vec![220.0, 330.0], Micros(1))
             .accent(Accent::new(1, 3.0))

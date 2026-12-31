@@ -162,8 +162,8 @@ impl Renderer {
     }
 
     /// Whether `run` can be rendered: each step in turn, a note's pitch,
-    /// key, length, phone and join, a rest's length, then the whole run's
-    /// length. A slur needs a note of another pitch right before it.
+    /// key, length, emphasis, phone and join, a rest's length, then the
+    /// whole run's length. A slur needs a note of another pitch right before it.
     pub(super) fn check_run(&self, run: &Run) -> Result<(), Error> {
         let mut total = Micros(0);
         for (i, step) in run.steps.iter().enumerate() {
@@ -176,6 +176,7 @@ impl Renderer {
                         length: note.length,
                         at,
                     })?;
+                    check_step_emphasis(&run.instrument, note.emphasis, i)?;
                     if note.phone.is_some() && !run.instrument.supports(Capability::Phone) {
                         return Err(unsupported(&run.instrument, Capability::Phone));
                     }
@@ -284,6 +285,19 @@ fn check_emphasis(instrument: &Instrument, emphasis: f64) -> Result<(), Error> {
         Error::InvalidEmphasis { .. } => Error::InvalidEmphasis { at: None },
         error => error,
     })
+}
+
+/// Whether the step at `at` of a run on `instrument` can be played with
+/// `emphasis`, as [`check_emphasis`]; the guitar has none in runs yet.
+fn check_step_emphasis(instrument: &Instrument, emphasis: f64, at: usize) -> Result<(), Error> {
+    check_emphasis(instrument, emphasis).map_err(|error| match error {
+        Error::InvalidEmphasis { .. } => Error::InvalidEmphasis { at: Some(at) },
+        error => error,
+    })?;
+    if emphasis != 0.0 && matches!(instrument, Instrument::Guitar(_)) {
+        return Err(unsupported(instrument, Capability::Emphasis));
+    }
+    Ok(())
 }
 
 /// Whether `emphases` are those of a chord of `notes` notes on

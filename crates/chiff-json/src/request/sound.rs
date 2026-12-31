@@ -77,6 +77,8 @@ struct StepNoteJson {
     phone: Option<PhoneJson>,
     #[serde(default)]
     key: Option<i64>,
+    #[serde(default)]
+    emphasis: f64,
 }
 
 #[derive(Deserialize, Default)]
@@ -217,7 +219,8 @@ impl StepJson {
                         Phone::from(phone),
                     ),
                     None => Step::joined(note.hz, Micros(note.length), note.join.into()),
-                };
+                }
+                .emphasis(note.emphasis);
                 match narrow(note.key, Some(at))? {
                     Some(key) => step.key(key),
                     None => step,

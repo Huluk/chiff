@@ -53,7 +53,8 @@ clarinet's own attack 500 ms in, by when that has to be over. The breath keeps i
 distance to the tone, as [recorded](../../../tuning/clarinet/README.md#emphasis) within a
 few dB.
 
-In a melody the notes of one pitch, seed and emphasis share a clip.
+In a melody the notes of one pitch, seed and emphasis share a clip; in a run those of one
+pitch and emphasis are rendered once.
 
 ## Length
 

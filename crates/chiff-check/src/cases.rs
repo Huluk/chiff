@@ -238,6 +238,12 @@ pub fn cases() -> Vec<Case> {
             cases.push(case(format!("clarinet-{name}-{how}"), blown));
         }
     }
+    let mut swelling = line(clarinet.clone(), 67);
+    let emphases = [-1.0, -0.5, 0.0, 0.0, 0.5, 1.0];
+    swelling.steps = (swelling.steps.into_iter().zip(emphases))
+        .map(|(step, emphasis)| step.emphasis(emphasis))
+        .collect();
+    cases.push(case("clarinet-run-emphasis", Sound::Run(swelling)));
     let straight = Instrument::Flute(Flute::default().vibrato(0.0));
     cases.push(case(
         "flute-straight",

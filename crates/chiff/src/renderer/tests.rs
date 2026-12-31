@@ -604,6 +604,38 @@ fn checks_the_emphasis_of_a_note() {
 }
 
 #[test]
+fn checks_the_emphasis_of_each_step_of_a_run() {
+    let mut renderer = Renderer::new(48_000).unwrap();
+    for instrument in instruments() {
+        if !instrument.supports(Capability::Run) {
+            continue;
+        }
+        let mut render = |emphases: [f64; 2]| {
+            let step = |hz, emphasis| Step::note(hz, Micros(200_000)).emphasis(emphasis);
+            let [first, last] = emphases;
+            let steps = vec![step(440.0, first), Step::rest(Micros(1)), step(330.0, last)];
+            renderer.render(&Sound::Run(Run::new(instrument.clone(), steps)))
+        };
+        let plain = render([0.0; 2]).unwrap();
+        assert_eq!(render([0.0, -0.0]).unwrap(), plain, "{instrument:?}");
+        for (emphases, at) in [([1.01, 0.0], 0), ([0.0, f64::NAN], 2)] {
+            assert_eq!(
+                render(emphases),
+                Err(Error::InvalidEmphasis { at: Some(at) }),
+                "{instrument:?} {emphases:?}"
+            );
+        }
+        let strong = render([0.0, 0.5]);
+        // The guitar has it, but not in runs yet.
+        if matches!(instrument, Instrument::Clarinet(_)) {
+            assert_ne!(strong.unwrap(), plain);
+        } else {
+            assert_eq!(strong, Err(unsupported(&instrument, Capability::Emphasis)));
+        }
+    }
+}
+
+#[test]
 fn checks_the_emphasis_of_each_note_of_a_chord() {
     let mut renderer = Renderer::new(48_000).unwrap();
     for instrument in instruments() {

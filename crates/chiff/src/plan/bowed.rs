@@ -46,6 +46,7 @@ pub(crate) fn bowed(
             join,
             phone: None,
             key: None,
+            emphasis: 0.0,
         }));
         end = note.end();
     }
