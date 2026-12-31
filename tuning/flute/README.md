@@ -1,12 +1,14 @@
 # tune-flute
 
 The flute's recipe: what [emphasis](../../doc/articulation.md#emphasis) changes on chiff's
-bass, alto and concert flute.
+bass, alto and concert flute. It also keeps the breath of the high notes, which is chosen by
+ear.
 
-Level: **fitted, exactly.** The tables in `crates/chiff/src/instrument/flute/emphasis.rs`
-are this recipe's (`emphasis.tsv`). The rest of the flute was fitted in Tontreffer
-([to what](../../doc/dev/instruments/flute.md#fitted-to)); of it the recipe only compares
-the harmonics at mf with the recordings.
+Level: **fitted, exactly.** The tables and the attack in
+`crates/chiff/src/instrument/flute/emphasis.rs` are this recipe's (`emphasis.tsv`). The
+breath from D6 up (`breath` in `inputs.toml`) is by ear. The rest of the flute was fitted in
+Tontreffer ([to what](../../doc/dev/instruments/flute.md#fitted-to)); of it the recipe only
+compares the harmonics at mf with the recordings.
 
 ## Data
 
@@ -49,18 +51,24 @@ onset, `chiff_tune::measure::emphasis` how they change:
   [clarinet](../clarinet/README.md#emphasis) holds, would overstate it.
 - The recordings stand at an emphasis of 0.8 and −0.8 (`emphasis_recorded` in
   `inputs.toml`), as on the clarinet; 1 and −1 go a quarter farther.
+- From C6 up the concert flute's change is halved (`high_tone` in `inputs.toml`), by choice,
+  not by the recordings.
+- The attack from C6 up: how many times as long a note at ff and at pp takes to rise as the
+  mf of its key and take, in the median (`attack.strong`, `attack.gentle`), as powers of
+  the emphasis. chiff ramps it in from G5.
 
-`check` compares the tables (`strong`, `gentle`), the change read off chiff's own notes at
-±0.8 (`heard`: within 2 dB at 0.8 and 4 dB at −0.8, the lowest notes of the bass flute
-7 dB), and the harmonics at an emphasis of 0 with the recorded mf (`level_db`). Those of the
-concert flute lie within 2 dB by the median. Those of the bass and the alto flute alone lie
-4 and 6 dB off, up to 18: chiff has their harmonics at two keys each, up to F♯3 and C4,
-and holds them above. The default blend plays the concert flute there.
+`check` compares the tables (`strong`, `gentle`), the attack, the breath as chosen, the
+change read off chiff's own notes at ±0.8 (`heard`: within 2 dB at 0.8 and 4 dB at −0.8, the
+lowest notes of the bass flute 7 dB), and the harmonics at an emphasis of 0 with the
+recorded mf (`level_db`). Those of the concert flute lie within 2 dB by the median. Those of
+the bass and the alto flute alone lie 4 and 6 dB off, up to 18: chiff has their harmonics at
+two keys each, up to F♯3 and C4, and holds them above. The default blend plays the concert
+flute there.
 
 ## What else changes
 
-As the medians within three semitones, from `report`; not in chiff
-([why](../../doc/dev/instruments/flute.md#emphasis)):
+As the medians within three semitones, from `report`. chiff follows the rise from C6 up
+([how](../../doc/dev/instruments/flute.md#emphasis)) and leaves the noise:
 
 | concert flute | rise at pp, ms | mf | ff | noise against the tone at pp, dB | mf | ff |
 |---|---|---|---|---|---|---|

@@ -3,6 +3,30 @@
 
 use crate::synth::emphasis::Change;
 
+/// From C6 up a note's attack follows its emphasis, below G5 not at all: a
+/// share of the way in between.
+const ATTACK_FROM: f64 = 79.0;
+const ATTACK_ALL: f64 = 84.0;
+
+/// How many times its own attack a high note's is at an emphasis of 1 and of
+/// -1. Fitted by `tuning/flute` to the concert flute from C6 up.
+pub(super) const ATTACK_STRONG: f64 = 0.26;
+pub(super) const ATTACK_GENTLE: f64 = 3.52;
+
+/// How many times its own attack that of MIDI `note` is, played at `emphasis`.
+pub(super) fn attack(note: f64, emphasis: f64) -> f64 {
+    let high = ((note - ATTACK_FROM) / (ATTACK_ALL - ATTACK_FROM)).clamp(0.0, 1.0);
+    if emphasis == 0.0 || high == 0.0 {
+        return 1.0;
+    }
+    let full = if emphasis > 0.0 {
+        ATTACK_STRONG
+    } else {
+        ATTACK_GENTLE
+    };
+    full.powf(emphasis.abs() * high)
+}
+
 /// What an emphasis of 1 adds on the bass flute: a quarter more than from mf
 /// to ff in the University of Iowa recordings, so that 0.8 is as recorded.
 /// Fitted by `tuning/flute`, as the others are.
@@ -39,15 +63,15 @@ pub(super) const ALTO_GENTLE: &Change = &[
     (70, [-13.0, -13.0, -13.0, -13.0, -13.0, -13.0, -13.0, -13.0]),
 ];
 
-/// What an emphasis of 1 adds on the concert flute: less the higher, nothing at
-/// the top.
+/// What an emphasis of 1 adds on the concert flute: from C6 up half of what is
+/// recorded (`high_tone` in the recipe's `inputs.toml`), nothing at the top.
 pub(super) const CONCERT_STRONG: &Change = &[
     (60, [4.0, 4.0, 5.0, 9.0, 9.0, 9.0, 9.0, 9.0]),
     (65, [5.0, 5.0, 5.0, 8.0, 8.0, 8.0, 8.0, 8.0]),
     (69, [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]),
     (74, [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]),
     (79, [8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0]),
-    (84, [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]),
+    (84, [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]),
     (89, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
     (94, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
 ];
@@ -59,9 +83,9 @@ pub(super) const CONCERT_GENTLE: &Change = &[
     (69, [-13.0, -13.0, -13.0, -13.0, -13.0, -16.0, -19.0, -23.0]),
     (74, [-13.0, -13.0, -13.0, -13.0, -13.0, -14.0, -19.0, -21.0]),
     (79, [-9.0, -9.0, -9.0, -9.0, -9.0, -9.0, -14.0, -19.0]),
-    (84, [-1.0, -1.0, -1.0, -1.0, -1.0, -6.0, -10.0, -14.0]),
-    (89, [-11.0, -11.0, -11.0, -11.0, -11.0, -11.0, -11.0, -11.0]),
-    (94, [-13.0, -13.0, -13.0, -13.0, -13.0, -13.0, -13.0, -13.0]),
+    (84, [-1.0, -1.0, -1.0, -1.0, -1.0, -3.0, -5.0, -7.0]),
+    (89, [-6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0]),
+    (94, [-6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0, -6.0]),
 ];
 
 /// What an emphasis of 1 adds on the piccolo, which was not recorded at pp and

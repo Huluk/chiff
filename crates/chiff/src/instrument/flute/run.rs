@@ -53,7 +53,7 @@ pub(crate) fn render(
         ARTICULATION,
         rate,
         out,
-        |hz| attack_at(hz, alone),
+        |hz, emphasis| attack_at(hz, emphasis, alone),
         |hz, share| attack_point(hz, share, alone, 0.0),
         |hz, length, share, start_only, samples| {
             render_note(

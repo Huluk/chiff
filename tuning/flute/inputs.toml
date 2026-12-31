@@ -1,11 +1,47 @@
-# At which emphasis chiff's flutes sound as recorded at ff and pp, and how far
-# they may lie from the recordings.
+# At which emphasis chiff's flutes sound as recorded at ff and pp, what is
+# chosen by ear for high notes, and how far they may lie from the recordings.
 
 [adjust.emphasis_recorded]
 value = 0.8
 by = "claude"
 date = "2026-12-31"
 why = "as the owner chose it by ear for the clarinet, so that both winds follow an emphasis alike; not yet heard on the flute"
+
+[adjust.high_tone]
+value = 0.5
+by = "claude"
+date = "2026-12-31"
+why = "the share of the recorded change of tone from C6 up: the owner wants less there, as high notes are already reached by blowing hard; how much less is a guess, not yet heard"
+
+[fixed."breath.air"]
+value = 0.11
+by = "owner"
+date = "2026-12-31"
+why = "from D6 up, by ear: the start of high notes sounded like a blow of noise; 0.28 before"
+
+[fixed."breath.puff"]
+value = 8.0
+by = "owner"
+date = "2026-12-31"
+why = "as breath.air, heard together; 14 dB before"
+
+[fixed."breath.high_puff"]
+value = 0.1
+by = "owner"
+date = "2026-12-31"
+why = "as breath.air, heard together; 1 before"
+
+[tolerance.attack]
+value = 0.0
+by = "claude"
+date = "2026-12-31"
+why = "chiff has the fit's values"
+
+[tolerance.breath]
+value = 0.0
+by = "claude"
+date = "2026-12-31"
+why = "chiff has the values chosen"
 
 [tolerance.strong]
 value = 0.0

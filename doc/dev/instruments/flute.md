@@ -39,7 +39,7 @@ layer skipped, and a short slurred note can swing a little.
 fundamental, by note and Hz (`emphasis.rs`), in dB in proportion to the emphasis, each
 kind by its own table. The note is then brought to note loudness as any other. At 0.8 the
 partials are those of the recorded ff, at −0.8 those of the pp; 1 and −1 go a quarter
-farther:
+farther. The concert flute from C6 up has half the recorded change:
 
 | Flute | Key | near | at 1 | at −1 |
 |---|---|---|---|---|
@@ -47,20 +47,28 @@ farther:
 | alto | C4 | 1 kHz | +5 dB | −20 dB |
 | concert | C4 | 1 kHz | +9 dB | −19 dB |
 | | D5 | 1.6 kHz | +6 dB | −13 dB |
-| | C6 | 4 kHz | +6 dB | −10 dB |
-| | A♯6 | 4 kHz | 0 dB | −13 dB |
+| | C6 | 4 kHz | +3 dB | −5 dB |
+| | A♯6 | 4 kHz | 0 dB | −6 dB |
 
 From about F6 up a loud note is no brighter than a middling one.
 
 - The piccolo was not recorded softly and loudly: it takes the concert flute's change from
   C6 up, which is a guess.
 - One table serves with and without vibrato, fitted to both.
-- The attack, the breath and the vibrato are the same at any emphasis. The recorded breath
-  keeps its distance to the tone within about 5 dB. From C6 up the recorded ff speaks in some
+- Half the change up high is by ear: a high note needs strong blowing anyway, so there is
+  less left to change (`high_tone` in the recipe's `inputs.toml`).
+- The attack follows the emphasis from C6 up, by a share of it from G5: 0.26 of its own at 1,
+  3.52 times at −1, in proportion on a log scale. The recorded ff speaks there in some
   30 ms, the pp in some 280
-  ([measured](../../../tuning/flute/README.md#what-else-changes)): chiff leaves how a
-  note starts to its onset, as on the
-  [clarinet](clarinet.md#emphasis).
+  ([measured](../../../tuning/flute/README.md#what-else-changes)). Below, the recordings
+  differ little, and the attack stays. The delay of the overtones stays too.
+- A gentle note's attack is made no longer than 380 ms, as a tongued note goes on as one of
+  the flute's own attack at 500 ms ([Tonguing](#tonguing)). The shares of tongued notes
+  go by the attack at their emphasis.
+- The breath and the vibrato are the same at any emphasis. The recorded breath keeps its
+  distance to the tone within about 5 dB.
+- The concert flute's breath from D6 up is chosen by ear (`breath` in the recipe's
+  `inputs.toml`): as fitted, each high note began with a blow of noise.
 
 In a melody the notes of one pitch, seed and emphasis share a clip.
 

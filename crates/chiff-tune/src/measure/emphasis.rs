@@ -125,6 +125,23 @@ impl Change {
         }
     }
 
+    /// These changes, `share` as large from `key` up.
+    pub fn less_from(&self, key: u8, share: f64) -> Change {
+        let less = |rows: &[Row]| {
+            let rows = self.keys.iter().zip(rows);
+            let rows = rows.map(|(&k, row)| match k >= key {
+                true => row.map(|db| db * share + 0.0),
+                false => *row,
+            });
+            rows.collect()
+        };
+        Change {
+            strong: less(&self.strong),
+            gentle: less(&self.gentle),
+            ..*self
+        }
+    }
+
     /// These changes, recorded at an emphasis of `at`, at one of 1.
     pub fn at_full(&self, at: f64) -> Change {
         let farther = |rows: &[Row]| {

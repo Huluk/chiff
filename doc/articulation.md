@@ -150,7 +150,8 @@ with a negative boost. The boost is at most 48 dB.
 | 0, the default | mezzo-forte |
 | 1 | fortissimo |
 
-- It changes the tone and never the level. For a stressed note, add gain too;
+- It changes the tone and never the level. High [flute](instruments/flute.md#emphasis) notes
+  also speak sooner or later with it. For a stressed note, add gain too;
   [`improvise::expression`](arranging.md#expression) sets both on a track.
 - `Chord::emphasis` takes one value per note, in the order of `hz`; empty means 0 for all.
   A guitar strums a little faster the higher their mean.

@@ -112,7 +112,7 @@ pub(crate) fn plan(
             winds(
                 instrument,
                 flute::run::ARTICULATION,
-                |hz| flute::attack_at(hz, alone),
+                |hz, emphasis| flute::attack_at(hz, emphasis, alone),
                 notes,
                 closing,
                 track_gain,
@@ -124,7 +124,7 @@ pub(crate) fn plan(
         Instrument::Clarinet(c) => winds(
             instrument,
             clarinet::run::articulation(c.sound),
-            |hz| clarinet::attack_at(hz, c.sound),
+            |hz, _| clarinet::attack_at(hz, c.sound),
             notes,
             closing,
             track_gain,
@@ -548,7 +548,7 @@ fn one_by_one(
 fn winds(
     instrument: &Instrument,
     articulation: &Articulation,
-    attack_at: impl Fn(f64) -> Micros,
+    attack_at: impl Fn(f64, f64) -> Micros,
     notes: &[MelodyEvent],
     closing: Micros,
     track_gain: f64,
@@ -568,7 +568,7 @@ fn winds(
         } else if before.goes_on {
             Join::Slur
         } else if before.length < limit && before.counts_as >= limit && note.length >= limit {
-            let attack = attack_at(note.hz);
+            let attack = attack_at(note.hz, note.emphasis);
             let attack_fraction = run::tongued_share(note.length, attack, true, articulation);
             Join::Onset(Onset::Tongued { attack_fraction })
         } else {

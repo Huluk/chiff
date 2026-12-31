@@ -39,6 +39,27 @@ const READING: Reading = Reading {
     rising: Rising::Pooled,
 };
 
+/// From here up a note is high: its attack follows the emphasis, and its tone
+/// less (`high_tone` in `inputs.toml`).
+const HIGH: u8 = 84;
+
+/// How many times as long high notes take to rise at ff and at pp as at mf, in
+/// the median of the notes of one key and take.
+fn attacks(takes: &Takes) -> Result<(f64, f64)> {
+    let ratio = |dynamic: usize| {
+        let mut ratios = Vec::new();
+        for take in takes {
+            for note in take[dynamic].iter().filter(|p| p.key >= HIGH) {
+                let plain = take[1].iter().filter(|p| p.key == note.key);
+                let rises = plain.filter_map(|p| Some(note.held.rise_ms? / p.held.rise_ms?));
+                ratios.extend(rises);
+            }
+        }
+        middle(ratios).ok_or_else(|| Error::new("no high notes rise".to_string()))
+    };
+    Ok((ratio(2)?, ratio(0)?))
+}
+
 /// A kind of flute as its fields name it, the sets of recordings it was played
 /// in (the `singer` of their rows), and the keys its emphasis is fitted at.
 struct Kind {
@@ -97,6 +118,11 @@ pub struct Tuned {
     /// What is read off the notes: the recorded ff and pp, and chiff's at the
     /// emphasis that is to sound so.
     heard: Vec<Change>,
+    /// How many times its own attack a high note's is at an emphasis of 1 and
+    /// of -1.
+    attack: (f64, f64),
+    /// The breath of high notes, as chosen by ear.
+    breath: Vec<(String, f64)>,
     /// The recorded mf, and chiff's at an emphasis of 0.
     tones: Vec<Tone>,
     /// What the recordings change besides, which chiff leaves.
@@ -106,13 +132,18 @@ pub struct Tuned {
 impl Fields for Tuned {
     /// `strong` and `gentle`, each `.<kind>.<key>.<Hz>`, and `heard.` with the
     /// same: what is added at an emphasis of 1 and of -1, and at the one that
-    /// is to sound as recorded, in dB. Then
+    /// is to sound as recorded, in dB. `attack.strong` and `attack.gentle`, times
+    /// a high note's own, and `breath.` with its `air`, `puff` and `high_puff`. Then
     /// `level_db.<kind>.<key>.<harmonic>` at an emphasis of 0, down to -45 dB
     /// against the fundamental.
     fn fields(&self) -> Vec<(String, f64)> {
         let mut fields = Vec::new();
         fields.extend(self.emphasis.iter().flat_map(|c| c.fields("")));
         fields.extend(self.heard.iter().flat_map(|c| c.fields("heard.")));
+        fields.push(("attack.strong".into(), self.attack.0));
+        fields.push(("attack.gentle".into(), self.attack.1));
+        let breath = self.breath.iter();
+        fields.extend(breath.map(|(name, value)| (format!("breath.{name}"), *value)));
         for tone in &self.tones {
             for (n, level) in tone.levels.iter().enumerate() {
                 let field = format!("level_db.{}.{}.{}", tone.kind, tone.key, n + 2);
@@ -249,9 +280,12 @@ impl Recipe for FluteRecipe {
 
     fn fit(&self, data: &Selection<'_, Vec<Played>>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
         let at = emphasis::recorded(cx.inputs)?;
+        let less = cx.inputs.adjust("high_tone")?.number()?;
         let mut tuned = Tuned {
             emphasis: Vec::new(),
             heard: Vec::new(),
+            attack: (1.0, 1.0),
+            breath: Vec::new(),
             tones: Vec::new(),
             manners: Vec::new(),
         };
@@ -265,11 +299,20 @@ impl Recipe for FluteRecipe {
             };
             let takes = kind.takes.iter();
             let takes: Takes = takes.map(|t| DYNAMICS.map(|d| notes(t, d))).collect();
-            let heard = change(kind, &takes)?;
+            let heard = change(kind, &takes)?.less_from(HIGH, less);
+            if matches!(kind.kind, FluteKind::Concert) {
+                let (strong, gentle) = attacks(&takes)?;
+                let full = |ratio: f64| (ratio.powf(1.0 / at) * 100.0).round() / 100.0;
+                tuned.attack = (full(strong), full(gentle));
+            }
             tuned.emphasis.push(heard.at_full(at));
             tuned.heard.push(heard);
             tuned.tones.extend(tones(kind, &takes));
             tuned.manners.extend(manners(kind, &takes));
+        }
+        for (name, _) in tuning::flute::high_breath() {
+            let chosen = cx.inputs.fixed(&format!("breath.{name}"))?.number()?;
+            tuned.breath.push((name.to_string(), chosen));
         }
         Ok(data.fitted(tuned))
     }
@@ -291,6 +334,10 @@ impl Recipe for FluteRecipe {
         Tuned {
             emphasis: KINDS.iter().map(tables).collect(),
             heard,
+            attack: tuning::flute::attack(),
+            breath: tuning::flute::high_breath()
+                .map(|(n, v)| (n.to_string(), v))
+                .into(),
             tones: all,
             manners: Vec::new(),
         }
@@ -302,6 +349,11 @@ impl Recipe for FluteRecipe {
         for change in &tuned.emphasis {
             text += &change.lines();
         }
+        let (strong, gentle) = tuned.attack;
+        let _ = write!(
+            text,
+            "\nattack\ttimes\nstrong\t{strong}\ngentle\t{gentle}\n"
+        );
         text
     }
 

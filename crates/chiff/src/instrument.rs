@@ -632,8 +632,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         InstrumentKind::Claves | InstrumentKind::Metronome => 1,
         InstrumentKind::PlainTone => 3,
         InstrumentKind::Cello => 5,
-        InstrumentKind::Piano | InstrumentKind::Flute | InstrumentKind::Clarinet => 7,
-        InstrumentKind::Harpsichord => 8,
+        InstrumentKind::Piano | InstrumentKind::Clarinet => 7,
+        InstrumentKind::Flute | InstrumentKind::Harpsichord => 8,
         InstrumentKind::Guitar => 9,
         InstrumentKind::Harp | InstrumentKind::Organ | InstrumentKind::Voice => 10,
     }
@@ -708,9 +708,8 @@ mod tests {
             let raised = match kind {
                 InstrumentKind::PlainTone => 3,
                 InstrumentKind::Cello => 5,
-                InstrumentKind::Piano => 7,
-                InstrumentKind::Flute | InstrumentKind::Clarinet => 7,
-                InstrumentKind::Harpsichord => 8,
+                InstrumentKind::Piano | InstrumentKind::Clarinet => 7,
+                InstrumentKind::Flute | InstrumentKind::Harpsichord => 8,
                 InstrumentKind::Guitar => 9,
                 InstrumentKind::Harp | InstrumentKind::Organ | InstrumentKind::Voice => 10,
                 _ => 1,

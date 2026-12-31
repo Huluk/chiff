@@ -128,7 +128,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | guitar, `kinds.rs` | yes, by the median exactly | its recipe fits them again and adjusts them as its inputs say; the archtop's stiffness on two strings and the classical body below 300 Hz differ, see [its recipe](../../tuning/guitar/README.md) |
 | guitar's emphasis | within 4 dB, 6 dB at the top of the soft layer | chosen by hand between the median and the farthest notes |
 | clarinet's emphasis | yes (2026-12-28) | |
-| flute's emphasis | yes (2026-12-31) | |
+| flute's emphasis | yes (2026-12-31) | half the recorded change of tone from C6 up is chosen by hand, the breath from D6 up by ear, see [its recipe](../../tuning/flute/README.md) |
 | guitar let go, `DAMPED` | no: 42 to 14 ms against some 17 to 27 | read off the whole sound, not its partials (guess); see [its recipe](../../tuning/guitar/README.md) |
 | guitar's slurs | yes (2026-12-28) | |
 | guitar's palm mutes | yes (2026-12-31) | |
