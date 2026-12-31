@@ -1,0 +1,163 @@
+//! Renders a guitar's strums in each of its styles, for listening.
+//!
+//! cargo run --release -p chiff --features arrange --example strums -- DIR
+//!
+//! Writes 48 kHz, 16-bit, mono WAV files into DIR: `styles.wav`, the same chords in each
+//! style, one after another; `ode-STYLE.wav`, Beethoven's Ode to Joy on a flute over
+//! them; `lullaby-STYLE.wav`, Brahms's lullaby, in 3/4. The tunes are in the public
+//! domain. Prints the strokes of the first two bars.
+
+use chiff::arrange::{Chord, ChordKind, Metre, StrumStyle, Strumming, Tune, TuneNote, strums};
+use chiff::{
+    Event, Flute, Guitar, GuitarAttack, GuitarKind, Instrument, Micros, PalmMute, Part, Pitch,
+    Session, Style, Timeline, Track, TrackNote, Variation, improvise,
+};
+
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+const RATE: u32 = 48_000;
+/// Ticks of a quarter note.
+const Q: i64 = 480;
+
+/// Each with a tempo that suits it, and whether its guitar has nylon strings.
+const STYLES: [(&str, StrumStyle, f64, bool); 5] = [
+    ("folk", StrumStyle::Folk, 108.0, false),
+    ("calm", StrumStyle::Calm, 84.0, false),
+    ("bass-and-strum", StrumStyle::BassAndStrum, 116.0, false),
+    ("rock", StrumStyle::Rock, 126.0, false),
+    ("bossa-nova", StrumStyle::BossaNova, 126.0, true),
+];
+
+const ODE: &str = "64:1 64:1 65:1 67:1 67:1 65:1 64:1 62:1 60:1 60:1 62:1 64:1 64:1.5 62:.5 62:2 \
+                   64:1 64:1 65:1 67:1 67:1 65:1 64:1 62:1 60:1 60:1 62:1 64:1 62:1.5 60:.5 60:2";
+const LULLABY: &str = "69:.5 69:.5 72:1.5 69:.5 69:1 72:2 69:.5 72:.5 77:1 76:1.5 74:.5 \
+                       74:1 72:1 67:.5 69:.5 70:1 67:1 67:.5 69:.5 70:2 \
+                       67:.5 70:.5 76:.5 74:.5 72:1 76:1 77:3";
+
+fn tune(notes: &str) -> Res<Tune> {
+    let mut at = 0;
+    let mut read = Vec::new();
+    for note in notes.split_whitespace() {
+        let (key, length) = note.split_once(':').ok_or("key:length")?;
+        let length = (length.parse::<f64>()? * Q as f64) as i64;
+        read.push(TuneNote::new(key.parse()?, at, length));
+        at += length;
+    }
+    Ok(Tune::new(read, Q))
+}
+
+/// The guitar's track, and the tune's on a flute an octave higher.
+fn tracks(
+    name: &str,
+    tune: &Tune,
+    chords: &[(i64, Chord)],
+    (style, bpm, nylon): (StrumStyle, f64, bool),
+) -> Res<(Track, Track)> {
+    let time = |ticks: i64| Micros((ticks as f64 * 60e6 / (bpm * Q as f64)).round() as i64);
+    let strums = strums(tune, chords, &Strumming::default().style(style))?;
+    print!("{name}:");
+    for strum in strums.iter().filter(|s| s.start < 8 * Q) {
+        let muted = if strum.palm_mute == PalmMute::OFF {
+            ""
+        } else {
+            "x"
+        };
+        print!(" {}:{:?}{muted}", strum.start as f64 / Q as f64, strum.keys);
+    }
+    println!();
+    let events = strums
+        .iter()
+        .map(|strum| Event::Chord(strum.track_chord(time(strum.start), time(strum.length))));
+    let guitar = if nylon {
+        let finger = Guitar::default().attack(GuitarAttack::Finger);
+        finger.kind(GuitarKind::Classical)
+    } else {
+        Guitar::default()
+    };
+    let guitar = Track::new(Instrument::Guitar(guitar), Style::Strums, events.collect())
+        .variation(Variation::PerSound)
+        .seed(1)
+        .gain_db(-9.0);
+    let sung = tune.notes.iter().map(|note| {
+        let pitch = Pitch::Key(note.key + 12);
+        let (start, end) = (time(note.start), time(note.start + note.length));
+        Event::Note(TrackNote::new(pitch, start, Micros(end.0 - start.0)))
+    });
+    let flute = Instrument::Flute(Flute::default());
+    let flute = Track::new(flute, Style::Melody, sung.collect()).gain_db(-14.0);
+    Ok((guitar, improvise::expression(flute, 0.5)))
+}
+
+fn render(tracks: &[&Track]) -> Res<Vec<f32>> {
+    let session = Session::new(RATE)?;
+    let mut timeline = Timeline::new(RATE)?;
+    for track in tracks {
+        timeline.add(Part::track(&session, track)?)?;
+    }
+    while timeline.render_next(0)? {}
+    let mut out = vec![0.0f32; timeline.samples() as usize];
+    timeline.mixer().fill(&mut out);
+    Ok(out)
+}
+
+fn write(path: String, samples: &[f32]) -> Res<()> {
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: RATE,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut wav = hound::WavWriter::create(path, spec)?;
+    for sample in samples {
+        wav.write_sample((sample.clamp(-1.0, 1.0) * 32767.0).round() as i16)?;
+    }
+    Ok(wav.finalize()?)
+}
+
+fn main() -> Res<()> {
+    let dir = std::env::args().nth(1).ok_or("usage: strums DIR")?;
+    let major = |root| Chord::new(root, ChordKind::Major);
+    let (c, g, f) = (major(0), major(7), major(5));
+    let minor = Chord::new(9, ChordKind::Minor);
+
+    let held = tune(&"72:4 ".repeat(5))?;
+    let bars = [c, minor, f, g, c];
+    let bars: Vec<_> = (0..).step_by(4 * Q as usize).zip(bars).collect();
+    let ode = tune(ODE)?;
+    let below = [
+        (0, c),
+        (4, g),
+        (8, c),
+        (12, g),
+        (16, c),
+        (20, g),
+        (24, c),
+        (28, g),
+        (30, c),
+    ];
+    let below = below.map(|(quarter, chord)| (quarter * Q, chord));
+    let mut all = Vec::new();
+    for (name, style, bpm, nylon) in STYLES {
+        let how = (style, bpm, nylon);
+        all.extend(render(&[&tracks(name, &held, &bars, how)?.0])?);
+        all.extend(vec![0.0; RATE as usize / 2]);
+        let (guitar, flute) = tracks(name, &ode, &below, how)?;
+        write(
+            format!("{dir}/ode-{name}.wav"),
+            &render(&[&guitar, &flute])?,
+        )?;
+    }
+    write(format!("{dir}/styles.wav"), &all)?;
+
+    let lullaby = tune(LULLABY)?.metre(Metre::new(3, 4)).downbeat(Q);
+    let c7 = Chord::new(0, ChordKind::Seventh);
+    let below = [(1, f), (13, c7), (25, f)].map(|(quarter, chord)| (quarter * Q, chord));
+    for (name, style, _, nylon) in STYLES {
+        let (guitar, flute) = tracks(name, &lullaby, &below, (style, 92.0, nylon))?;
+        write(
+            format!("{dir}/lullaby-{name}.wav"),
+            &render(&[&guitar, &flute])?,
+        )?;
+    }
+    Ok(())
+}

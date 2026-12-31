@@ -57,6 +57,7 @@ mod bars;
 mod error;
 mod harmony;
 mod harp;
+mod strum_styles;
 mod strums;
 mod style;
 mod tune;
@@ -102,6 +103,7 @@ mod voicings;
 pub use bars::Bars;
 pub use error::{HandError, TuneError};
 pub use harmony::{Chord, ChordKind, Harmony, Key, Mode};
+pub use strum_styles::StrumStyle;
 pub use strums::{Strum, Strumming};
 pub use style::{Figure, OrnamentStyle, RightFigure};
 pub use tune::{Chant, Metre, Tune, TuneNote};
@@ -368,7 +370,8 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 /// next one's, as [`chords()`] finds them or as the caller knows them: in order,
 /// one at a time.
 ///
-/// Each bar is strummed by the metre at its start. In 3/4 it is down on each beat and
+/// Each bar is strummed by the metre at its start and the [`StrumStyle`]. As
+/// [`StrumStyle::Folk`], the default, in 3/4 it is down on each beat and
 /// up after the last; in 6/8 down, up, down, up on the first, third, fourth and sixth
 /// eighth; in 4/4, 2/2 and other bars as long down, down, up, up, down, up, the third
 /// beat left out, or down on it where the chord changes there; in any other metre down
@@ -393,7 +396,7 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 ///
 /// ```
 /// use chiff::arrange::{Chord, ChordKind, Strumming, Tune, TuneNote, strums};
-/// use chiff::{Event, Guitar, Instrument, Micros, Pitch, Style, Track, TrackChord};
+/// use chiff::{Event, Guitar, Instrument, Micros, Style, Track};
 ///
 /// let notes = (0..8).map(|i| TuneNote::new(64, i * 480, 480)).collect();
 /// let tune = Tune::new(notes, 480);
@@ -403,10 +406,7 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 /// // At 120 quarter notes a minute.
 /// let time = |ticks: i64| Micros(ticks * 500_000 / 480);
 /// let events = strums.iter().map(|strum| {
-///     let pitches = strum.keys.iter().copied().map(Pitch::Key).collect();
-///     let chord = TrackChord::new(pitches, time(strum.start), time(strum.length));
-///     let emphasis = vec![strum.emphasis; strum.keys.len()];
-///     Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db).emphasis(emphasis))
+///     Event::Chord(strum.track_chord(time(strum.start), time(strum.length)))
 /// });
 /// let guitar = Instrument::Guitar(Guitar::default());
 /// let track = Track::new(guitar, Style::Strums, events.collect());

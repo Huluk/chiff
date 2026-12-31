@@ -137,7 +137,7 @@ documentation, is in these files:
 - `bars.rs`: the bars a track is written in; `tune.rs`: a tune as its score has
   it, and `Metre`.
 - `strums.rs`: a guitar's strums for a tune, `Strum` and `Strumming`, and what
-  writes them.
+  writes them; `strum_styles.rs`: `StrumStyle` and the strokes of each.
 - `error.rs`: `HandError` and `TuneError`.
 
 These do the work, and export nothing:

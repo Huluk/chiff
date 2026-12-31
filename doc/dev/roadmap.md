@@ -64,8 +64,9 @@ sounds with ids and mixed block by block on demand.
   It stays separate from the chord's
   [accent](../articulation.md#accents) in dB, which is gain alone; a caller
   that wants a stressed beat combines the two.
-- **Guitar**: slides; [palm mutes](../instruments/guitar.md#palm-mutes) in
-  `arrange::strums` and played live; strums
+- **Guitar**: slides; [palm mutes](../instruments/guitar.md#palm-mutes) played
+  live; more [styles](../arranging.md#styles) of strums, such as swing and funk, bars that vary,
+  and a choice for `fingerstyle`; strums
   voiced by the planner on the six strings as a hand would grip them; a
   thumb's strum measured, once recordings of one are at hand; a hand heard
   stopping the strings, as damping: a burst of noise at the recorded level

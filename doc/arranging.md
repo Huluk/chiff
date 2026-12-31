@@ -218,13 +218,38 @@ let found = chords(&tune, key)?;
 let strums = strums(&tune, &found, &Strumming::default())?;
 let time = |ticks: i64| Micros(ticks * 500_000 / 480); // 120 to the minute
 let events = strums.iter().map(|strum| {
-    let pitches = strum.keys.iter().copied().map(Pitch::Key).collect();
-    let chord = TrackChord::new(pitches, time(strum.start), time(strum.length));
-    let emphasis = vec![strum.emphasis; strum.keys.len()];
-    Event::Chord(chord.direction(strum.direction).gain_db(strum.gain_db).emphasis(emphasis))
+    Event::Chord(strum.track_chord(time(strum.start), time(strum.length)))
 });
 let track = Track::new(guitar, Style::Strums, events.collect());
 ```
+
+### Styles
+
+Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
+
+| `StrumStyle` | In 4/4 | Goes with |
+|---|---|---|
+| `Folk`, the default | down and up, [by the metre](#strokes-of-folk) | most songs |
+| `Calm` | a stroke down on each beat, left to ring | slow songs |
+| `BassAndStrum` | a bass string on 1 and 3, the root and then its fifth, the chord on 2 and 4 | country, dances, waltzes |
+| `Rock` | down on every eighth, [muted by the palm](instruments/guitar.md#palm-mutes) but on 2 and 4 | rock and pop |
+| `BossaNova` | the thumb on 1 and 3, the fingers pluck the chord off the beat, in a pattern of two bars | bossa nova |
+
+| In other bars | |
+|---|---|
+| `Calm` | down on each beat; in 6/8 on both |
+| `BassAndStrum` | in 3/4 bass, chord, chord; else a bass on each beat and the chord after it |
+| `Rock` | in 3/4 open on 2 and 3; else on every second beat |
+| `BossaNova` | in 2/4 the pattern of 4/4 twice as fast, as it is often written; else as `BassAndStrum`, plucked |
+
+- For `BossaNova` take a classical guitar plucked with the
+  [finger](instruments/guitar.md). For `Rock` a steel-string one.
+- The last stroke is always a whole, open chord, except in `Folk`, which ends as its pattern
+  does.
+- `Strum::track_chord` hands on all a stroke says. If you make the chord yourself, take over
+  `palm_mute` and `spread` too, or `Rock` and `BossaNova` lose what makes them.
+
+### Strokes of `Folk`
 
 | Bars of | Strokes, on the eighths |
 |---|---|
@@ -235,9 +260,11 @@ let track = Track::new(guitar, Style::Strums, events.collect());
 | 9/8, 12/8 | down on the first eighth of each beat, up on its third |
 | any other metre | down on each beat, up half a beat later |
 
+What holds for every style:
+
 - A chord that changes elsewhere is struck there too.
-- Strokes on a bar line and on a new chord strike the whole grip, the others
-  only its upper strings, and softer.
+- In `Folk` and `Calm` strokes on a bar line and on a new chord strike the whole grip, the
+  others only its upper strings, and softer.
 - A softer stroke is struck more gently and sounds duller: `Strum::emphasis`, one value for
   all its strings. Leave it out and it is only quieter.
 - Each string rings until it is struck again or the chord changes. `Strum::length` lasts
@@ -246,9 +273,9 @@ let track = Track::new(guitar, Style::Strums, events.collect());
 - After the start of the last note the guitar rings to the end of the tune.
 - A caesura is silent.
 - Chant has no beat to strum. Its chords are struck where they change and at the start of
-  each phrase, so mark the last note of a phrase with `phrase_end()`.
+  each phrase, in every style, so mark the last note of a phrase with `phrase_end()`.
 
-`Strumming` has two things to set:
+Besides the `style`, `Strumming` has two things to set:
 
 - `from(tick)`: where the strums start. Below 0 they play before the tune.
 - `tuning(table)`: the tuning of your session, if it is not equal temperament.

@@ -6,8 +6,8 @@ use std::fmt;
 
 use chiff::arrange::{
     Bars, Chant, Chord, ChordKind, Figure, HandError, Harmony, Key, Metre, Mode, RightFigure,
-    Strum, Strumming, Tune, TuneError, TuneNote, fingerstyle, grip, left_hand, right_hand, strums,
-    track_chords,
+    Strum, StrumStyle, Strumming, Tune, TuneError, TuneNote, fingerstyle, grip, left_hand,
+    right_hand, strums, track_chords,
 };
 use chiff::{Error as ChiffError, Micros, Track};
 use serde::de::{Deserializer, Error, Unexpected};
@@ -142,6 +142,19 @@ pub(crate) struct StrummingJson {
     from: i64,
     #[serde(default)]
     tuning: Option<TuningJson>,
+    #[serde(default)]
+    style: StrumStyleJson,
+}
+
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum StrumStyleJson {
+    #[default]
+    Folk,
+    Calm,
+    BassAndStrum,
+    Rock,
+    BossaNova,
 }
 
 /// A chord to grip on a guitar.
@@ -348,7 +361,9 @@ impl StrummingJson {
             .chords
             .iter()
             .map(|(tick, chord)| (*tick, chord.read()));
-        let strumming = Strumming::default().from(self.from);
+        let strumming = Strumming::default()
+            .from(self.from)
+            .style(self.style.into());
         Ok((chords.collect(), strumming.tuning(table(self.tuning)?)))
     }
 }
@@ -551,6 +566,18 @@ impl Arranged {
             Some(FigureJson::StrongAndWeak) => Figure::StrongAndWeak,
         };
         left_hand(track, &self.bars, figure, &self.harmony).map_err(of_left_hand)
+    }
+}
+
+impl From<StrumStyleJson> for StrumStyle {
+    fn from(json: StrumStyleJson) -> StrumStyle {
+        match json {
+            StrumStyleJson::Folk => StrumStyle::Folk,
+            StrumStyleJson::Calm => StrumStyle::Calm,
+            StrumStyleJson::BassAndStrum => StrumStyle::BassAndStrum,
+            StrumStyleJson::Rock => StrumStyle::Rock,
+            StrumStyleJson::BossaNova => StrumStyle::BossaNova,
+        }
     }
 }
 

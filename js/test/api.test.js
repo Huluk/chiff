@@ -314,6 +314,8 @@ test("strums a tune by its chords", () => {
     gain_db: 0,
     emphasis: 0,
   });
+  const bossa = { chords: [[0, chord]], style: "bossa_nova" };
+  assert.deepEqual(arrangeStrums(tune, bossa)[1].spread, { offsets: [0, 0, 0] });
   assert.throws(() => arrangeStrums(tune, {}), { code: "bad_json" });
 });
 

@@ -344,6 +344,8 @@ void main() {
     expect(strums.first['keys'], findGrip(c));
     expect(strums[4]['keys'], findGrip(g));
     expect(strums.last['length'], 480);
+    final rock = arrangeStrums(tune, {'chords': chords, 'style': 'rock'});
+    expect([for (final s in rock.take(4)) s['palm_mute']], [50, 50, null, 50]);
     final tuning = {
       'table': {
         'twelve': [0, 0, 0, 0, 0, 0, 0, -20, 0, 0, 0, 0],

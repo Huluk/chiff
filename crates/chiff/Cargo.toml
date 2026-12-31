@@ -30,3 +30,7 @@ required-features = ["arrange"]
 [[example]]
 name = "right_hand"
 required-features = ["arrange"]
+
+[[example]]
+name = "strums"
+required-features = ["arrange"]

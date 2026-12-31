@@ -160,6 +160,18 @@ impl Harmony {
     pub fn new(key: Key, chords: Vec<(Micros, Chord)>) -> Harmony;
 }
 
+// arrange/strum_styles.rs
+
+#[derive(Default)]
+pub enum StrumStyle {
+    #[default]
+    Folk,
+    Calm,
+    BassAndStrum,
+    Rock,
+    BossaNova,
+}
+
 // arrange/strums.rs
 
 pub struct Strum {
@@ -169,15 +181,22 @@ pub struct Strum {
     pub direction: Direction,
     pub gain_db: f64,
     pub emphasis: f64,
+    pub palm_mute: PalmMute,
+    pub spread: Spread,
+}
+impl Strum {
+    pub fn track_chord(&self, start: Micros, length: Micros) -> TrackChord;
 }
 
 pub struct Strumming {
     pub from: i64,
     pub tuning: TuningTable,
+    pub style: StrumStyle,
 }
 impl Strumming {
     pub fn from(self, from: i64) -> Strumming;
     pub fn tuning(self, tuning: TuningTable) -> Strumming;
+    pub fn style(self, style: StrumStyle) -> Strumming;
 }
 impl Default for Strumming;
 
