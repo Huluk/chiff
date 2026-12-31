@@ -39,6 +39,22 @@ It sets in 300 ms after the start of a note and grows for 300 ms more, so a shor
 has none. At 1 a concert flute swings 12.5 cents each way at 4.7 Hz. A larger share is
 also breathier.
 
+## Emphasis
+
+```rust
+let soft = Note::new(flute, 440.0, Micros::from_millis(800)).emphasis(-1.0);
+```
+
+`Note::emphasis` is how strongly a note is blown, from −1, a pianissimo, to 1, a
+fortissimo. It changes the [tone, not the level](../articulation.md#emphasis). A gentle
+note is round and plain, nearly a pure tone; a strong one is fuller and brighter. At C4
+the overtones fall by about 20 dB at −1 and rise by 4 to 9 dB at 1.
+
+- From about F6 up a strong note sounds like one at 0; a gentle one is still plainer.
+- A note's attack, breath and vibrato stay as they are.
+- In a [track](../tracks.md) each note takes its own, slurred notes too. The steps of a
+  run take none.
+
 ## Tonguing
 
 Where `Join::Auto` tongues a note, it speaks in 0.3 or 0.45 of the flute's own attack

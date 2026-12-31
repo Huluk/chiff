@@ -474,8 +474,8 @@ fn refuses_an_emphasis_at_its_event() {
     );
     // A chord struck as notes, on an instrument without level-1 chords.
     let track = |emphasis| {
-        let flute = Instrument::Flute(Flute::default());
-        session().plan(&Track::new(flute, Style::Single, vec![bad(emphasis)]))
+        let plain = Instrument::PlainTone(PlainTone::default());
+        session().plan(&Track::new(plain, Style::Single, vec![bad(emphasis)]))
     };
     assert_eq!(
         track(vec![0.5, 2.0]),
@@ -483,7 +483,7 @@ fn refuses_an_emphasis_at_its_event() {
     );
     assert_eq!(
         track(vec![0.5, 0.0]),
-        Err(unsupported(InstrumentKind::Flute))
+        Err(unsupported(InstrumentKind::PlainTone))
     );
     assert_eq!(track(vec![0.0, 0.0]), track(vec![]));
 }

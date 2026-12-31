@@ -8,6 +8,7 @@ pub(crate) mod additive;
 pub(crate) mod attack_point;
 pub(crate) mod body;
 pub(crate) mod curve;
+pub(crate) mod emphasis;
 pub(crate) mod filters;
 pub(crate) mod formant;
 pub(crate) mod glide;

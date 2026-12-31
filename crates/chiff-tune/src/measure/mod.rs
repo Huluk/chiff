@@ -12,6 +12,9 @@
 //! - [`held`]: single notes of an instrument at known pitches: their
 //!   harmonics, attack and build-up (from Tontreffer's
 //!   `tool/sound/measure.dart`);
+//! - [`scale`]: scales of them, one file each (not from the Dart);
+//! - [`emphasis`]: how their partials change from mf to pp and ff (not from
+//!   the Dart);
 //! - [`notes`]: held notes cut from singing, each measured;
 //! - [`plucked`]: plucked strings left to ring: where their partials lie and
 //!   how each dies away (not from the Dart);
@@ -21,11 +24,13 @@
 //!   (not from the Dart).
 
 pub mod audio;
+pub mod emphasis;
 pub mod held;
 pub mod notes;
 pub mod pitch;
 pub mod plucked;
 pub mod release;
+pub mod scale;
 pub mod spectrum;
 pub mod strike;
 

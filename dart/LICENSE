@@ -80,7 +80,8 @@ see its entry.
   <https://github.com/sgossner/VSCO-2-CE>; the attacks of tongued notes and
   the crossfades of slurred ones in a run to URMP (CC0) and the AMT
   flute set, J. Agullo Cantos, Zenodo doi 10.5281/zenodo.1408985,
-  CC BY 4.0.
+  CC BY 4.0. What emphasis changes is fitted in chiff (`tuning/flute/`) to
+  the same University of Iowa recordings.
 - Clarinet (`crates/chiff/src/instrument/clarinet/`), fitted in
   Tontreffer:
   - the harmonics, attacks, the build-up of the partials and the breath

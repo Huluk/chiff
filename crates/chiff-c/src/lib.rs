@@ -711,11 +711,11 @@ mod tests {
                 "emphasis not in -1..=1, or not one per note at 1",
             ),
             (
-                c"{\"note\": {\"instrument\": {\"flute\": {}}, \"hz\": 440, \"length\": 1000, \"emphasis\": 0.5}}"
+                c"{\"note\": {\"instrument\": {\"harpsichord\": {}}, \"hz\": 440, \"length\": 1000, \"emphasis\": 0.5}}"
                     .to_owned(),
                 48_000,
                 CHIFF_ERROR_UNSUPPORTED,
-                "Emphasis not supported on Flute",
+                "Emphasis not supported on Harpsichord",
             ),
             (
                 c"{\"note\": {\"instrument\": {\"flute\": {\"vibrato\": 1.5}}, \"hz\": 440, \"length\": 1000}}"

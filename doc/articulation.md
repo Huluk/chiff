@@ -34,7 +34,7 @@ let chord = Sound::Chord(
 
 | Instrument | Runs | Slurs | Tonguing | Chords | [Emphasis](#emphasis) |
 |---|---|---|---|---|---|
-| [Flute](instruments/flute.md), [clarinet](instruments/clarinet.md) | yes | yes | yes | | the clarinet, but in runs |
+| [Flute](instruments/flute.md), [clarinet](instruments/clarinet.md) | yes | yes | yes | | yes, but in runs |
 | [Cello](instruments/cello.md) | yes | the bow stays on | the bow catches sooner | | |
 | [Voice](instruments/voice.md#runs) | yes | glides | | | |
 | [Organ](instruments/organ.md#runs) | yes, joined by its touch | | | struck together | |
@@ -156,7 +156,7 @@ with a negative boost. The boost is at most 48 dB.
   A guitar strums a little faster the higher their mean.
 - The steps of a run take none.
 - The [guitar](instruments/guitar.md#emphasis), the [harp](instruments/harp.md#emphasis),
-  the [piano](instruments/piano.md#emphasis) and the
-  [clarinet](instruments/clarinet.md#emphasis) have it. It is to come for the flute and
-  the voice. On the others a value other than 0 is
+  the [piano](instruments/piano.md#emphasis), the [flute](instruments/flute.md#emphasis) and the
+  [clarinet](instruments/clarinet.md#emphasis) have it. It is to come for the voice. On the
+  others a value other than 0 is
   [`Unsupported { .., Emphasis }`](errors.md#unsupported).

@@ -17,17 +17,22 @@ use crate::synth::additive::{
 };
 use crate::synth::attack_point;
 use crate::synth::curve::{Curve, HarmonicCurve, SILENT, curve_at, harmonic_curve_at};
+use crate::synth::emphasis::{Change, emphasise};
 use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::synth::rise;
 use crate::time::Micros;
 
+mod emphasis;
 pub(crate) mod run;
+#[cfg(feature = "tuning")]
+pub(crate) mod tuning;
 
 /// A kind of flute, as recorded: its harmonics in dB by note, its attack
 /// (`speech`) and the delay of its overtones (`bloom`) in ms by note, a
 /// strong vibrato's depth in cents and rate in Hz, and its breath: the
 /// low band's lowest Hz, and the high band's strength and the depth of
-/// its bursts against the concert flute's.
+/// its bursts against the concert flute's; and what an emphasis of 1 and of
+/// -1 add to its harmonics.
 struct Kind {
     harmonics: &'static HarmonicCurve,
     speech: &'static Curve,
@@ -37,6 +42,8 @@ struct Kind {
     low_cut: f64,
     air: f64,
     ticks: f64,
+    strong: &'static Change,
+    gentle: &'static Change,
 }
 
 /// Values by MIDI note, linear between them and held beyond, unlike a
@@ -180,6 +187,8 @@ const BASS: Kind = Kind {
     low_cut: 400.0,
     air: 0.15,
     ticks: 0.4,
+    strong: emphasis::BASS_STRONG,
+    gentle: emphasis::BASS_GENTLE,
 };
 
 const ALTO: Kind = Kind {
@@ -191,6 +200,8 @@ const ALTO: Kind = Kind {
     low_cut: 700.0,
     air: 0.7,
     ticks: 1.0,
+    strong: emphasis::ALTO_STRONG,
+    gentle: emphasis::ALTO_GENTLE,
 };
 
 const CONCERT: Kind = Kind {
@@ -202,6 +213,8 @@ const CONCERT: Kind = Kind {
     low_cut: 1000.0,
     air: 1.0,
     ticks: 1.0,
+    strong: emphasis::CONCERT_STRONG,
+    gentle: emphasis::CONCERT_GENTLE,
 };
 
 const PICCOLO: Kind = Kind {
@@ -213,6 +226,8 @@ const PICCOLO: Kind = Kind {
     low_cut: 1500.0,
     air: 0.5,
     ticks: 0.3,
+    strong: emphasis::PICCOLO_STRONG,
+    gentle: emphasis::PICCOLO_GENTLE,
 };
 
 /// Where each kind plays alone: the bass flute up to C3, the alto at F♯3,
@@ -438,11 +453,15 @@ fn vibrato_at(hz: f64, cents: f64, alone: Option<FluteKind>) -> Swing {
 }
 
 /// Harmonics of the flute at `hz`, those of the kinds playing there
-/// averaged in dB, or those of `alone`.
-fn harmonics_at(hz: f64, alone: Option<FluteKind>) -> Vec<f64> {
+/// averaged in dB, or those of `alone`, each played at `emphasis`.
+fn harmonics_at(hz: f64, emphasis: f64, alone: Option<FluteKind>) -> Vec<f64> {
     let rows: Vec<(Vec<f64>, f64)> = kinds_at(hz, alone)
         .into_iter()
-        .map(|(kind, share)| (harmonic_curve_at(kind.harmonics, hz), share))
+        .map(|(kind, share)| {
+            let mut row = harmonic_curve_at(kind.harmonics, hz);
+            emphasise(&mut row, hz, emphasis, kind.strong, kind.gentle);
+            (row, share)
+        })
         .collect();
     let count = rows.iter().map(|(row, _)| row.len()).max().unwrap_or(0);
     (0..count)
@@ -559,10 +578,11 @@ pub(crate) fn alone(sound: FluteSound) -> Option<FluteKind> {
     }
 }
 
-/// When a note at `hz`, its attack `share` of its own, is heard to start.
-pub(crate) fn attack_point(hz: f64, share: f64, alone: Option<FluteKind>) -> Micros {
+/// When a note at `hz`, played at `emphasis`, its attack `share` of its own,
+/// is heard to start.
+pub(crate) fn attack_point(hz: f64, share: f64, alone: Option<FluteKind>, emphasis: f64) -> Micros {
     let attack = attack_at(hz, alone).times(share);
-    let partials = harmonics_at(hz, alone);
+    let partials = harmonics_at(hz, emphasis, alone);
     let delays: Vec<f64> = (1..=partials.len())
         .map(|n| bloom(n as f64 * hz, hz, alone) * share)
         .collect();
@@ -574,7 +594,7 @@ pub(crate) fn attack_point(hz: f64, share: f64, alone: Option<FluteKind>) -> Mic
 }
 
 /// Appends the flute's note at `hz`, `length` long and 70 ms longer by
-/// its breath, to `out` at `rate`, played as `flute` says, its attack
+/// its breath, to `out` at `rate`, played as `flute` says at `emphasis`, its attack
 /// and the delay of its overtones `share` of its own; with `start_only`
 /// the start of a longer note, cut at `length` with no release or tail.
 /// Returns how many samples it appended.
@@ -583,6 +603,7 @@ pub(crate) fn render_note(
     hz: f64,
     length: Micros,
     flute: &Flute,
+    emphasis: f64,
     share: f64,
     start_only: bool,
     seed: i64,
@@ -593,7 +614,7 @@ pub(crate) fn render_note(
     let start = out.len();
     let alone = alone(flute.sound);
     let cents = vibrato_cents(flute.vibrato);
-    let partials = harmonics_at(hz, alone);
+    let partials = harmonics_at(hz, emphasis, alone);
     let own = attack_at(hz, alone);
     let envelopes = bloom_envelopes(
         |partial, f| {

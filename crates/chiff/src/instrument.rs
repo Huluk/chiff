@@ -106,7 +106,7 @@ pub enum Capability {
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
     /// and each note of a chord, [`crate::Chord::emphasis`]. The piano, the
-    /// guitar, the harp and the clarinet have it.
+    /// guitar, the harp, the flute and the clarinet have it.
     Emphasis,
     /// Played live, each note as long as its key happens to be down
     /// ([`crate::Live`]). The cello and the voice start a note otherwise when
@@ -570,6 +570,7 @@ impl Instrument {
                 InstrumentKind::Piano
                     | InstrumentKind::Guitar
                     | InstrumentKind::Harp
+                    | InstrumentKind::Flute
                     | InstrumentKind::Clarinet,
                 Capability::Emphasis
             ) | (
@@ -728,9 +729,7 @@ mod tests {
                     Capability::Note => !percussion,
                     Capability::Chord => harp || guitar || organ || keyboard,
                     Capability::Strums => harp || guitar,
-                    Capability::Emphasis => {
-                        piano || guitar || harp || kind == InstrumentKind::Clarinet
-                    }
+                    Capability::Emphasis => piano || guitar || harp || wind,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
                     Capability::Run => wind || organ || voice || cello || guitar,

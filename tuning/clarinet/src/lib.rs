@@ -9,16 +9,16 @@ use chiff::{
 use chiff_tune::inputs::Inputs;
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::audio::Audio;
+use chiff_tune::measure::emphasis::{self, Change};
 use chiff_tune::measure::held::{self, Held, TOP};
+use chiff_tune::measure::scale::{Played, hz_of, middle, scale};
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{Context, Corpus, Fields, Recipe};
 use chiff_tune::{Error, Result};
-use emphasis::Change;
-use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 use std::path::Path;
 
-pub mod emphasis;
+mod dynamics;
 pub mod kinds;
 
 /// The manifest of the recordings, in `tuning/data/`.
@@ -65,15 +65,6 @@ const KINDS: [Kind; 2] = [
         anchors: &[50, 55, 60, 65, 69, 74, 79, 84, 89, 94],
     },
 ];
-
-/// A note of a scale.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Played {
-    /// Its MIDI key, as it sounds.
-    pub key: u8,
-    /// What was measured on it.
-    pub held: Held,
-}
 
 /// One kind of clarinet at one key.
 #[derive(Debug, Clone, PartialEq)]
@@ -171,17 +162,6 @@ impl Tuned {
     }
 }
 
-fn hz_of(key: u8) -> f64 {
-    440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0)
-}
-
-/// The median, of an even count the mean of the two middle ones.
-fn middle(mut values: Vec<f64>) -> Option<f64> {
-    values.sort_by(f64::total_cmp);
-    let n = values.len();
-    (n > 0).then(|| (values[(n - 1) / 2] + values[n / 2]) / 2.0)
-}
-
 /// The levels of the first `count` harmonics over `notes`: the median of
 /// those that found one, silent where fewer than half of them did, or
 /// fewer than two of several; a gap within the row filled from its
@@ -270,39 +250,6 @@ fn rendered(sound: ClarinetSound, key: u8, emphasis: f64) -> Result<Played> {
     })
 }
 
-/// The keys of a scale noted `<dynamic> <lowest key>-<highest key>`, with
-/// another `,<from>-<to>` where it goes back, as to a key played twice.
-fn keys(row: &Row) -> Option<Vec<u8>> {
-    let mut keys = Vec::new();
-    for part in row.note.split(' ').nth(1)?.split(',') {
-        let (low, high) = part.split_once('-')?;
-        keys.extend(low.parse::<u8>().ok()?..=high.parse::<u8>().ok()?);
-    }
-    Some(keys)
-}
-
-/// The notes of `row`'s scale at `file`, measured.
-fn scale(file: &Path, row: &Row) -> Result<Vec<Played>> {
-    let Some(keys) = keys(row) else {
-        return Err(Error::new(format!("{}: no keys in its note", row.path)));
-    };
-    let notes = held::split(&Audio::read_aiff(file)?);
-    if notes.len() != keys.len() {
-        return Err(Error::new(format!(
-            "{}: {} notes, not keys {keys:?}",
-            row.path,
-            notes.len()
-        )));
-    }
-    keys.iter()
-        .zip(&notes)
-        .map(|(&key, note)| {
-            let held = held::measure(note, hz_of(key))?;
-            Ok(Played { key, held })
-        })
-        .collect::<Result<_>>()
-}
-
 /// The clarinet's recipe.
 pub struct ClarinetRecipe;
 
@@ -351,7 +298,7 @@ impl Recipe for ClarinetRecipe {
 
     fn fit(&self, data: &Selection<'_, Vec<Played>>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
         let (mut anchors, mut breath) = (Vec::new(), Vec::new());
-        let mut dynamics = emphasis::Dynamics::new();
+        let mut notes_of = dynamics::Dynamics::new();
         for kind in &KINDS {
             let chosen = cx.inputs.fixed(&format!("noise_db.{}", kind.name))?;
             breath.push((kind.name, chosen.number()?));
@@ -366,9 +313,9 @@ impl Recipe for ClarinetRecipe {
             for &key in kind.anchors {
                 anchors.push(anchor(kind, key, &notes)?);
             }
-            dynamics.push((kind.name, played));
+            notes_of.push((kind.name, played));
         }
-        let changes = emphasis::changes(&dynamics)?;
+        let changes = dynamics::changes(&notes_of)?;
         let at = emphasis::recorded(cx.inputs)?;
         Ok(data.fitted(Tuned {
             anchors,
@@ -395,10 +342,10 @@ impl Recipe for ClarinetRecipe {
         Tuned {
             anchors: anchors.expect("chiff's own notes measure").concat(),
             breath: Vec::new(),
-            emphasis: emphasis::shipped(),
+            emphasis: dynamics::shipped(),
             heard: Inputs::parse(include_str!("../inputs.toml"))
-                .and_then(|inputs| emphasis::own(emphasis::recorded(&inputs)?))
-                .and_then(|own| emphasis::changes(&own))
+                .and_then(|inputs| dynamics::own(emphasis::recorded(&inputs)?))
+                .and_then(|own| dynamics::changes(&own))
                 .expect("chiff's own notes measure"),
         }
     }

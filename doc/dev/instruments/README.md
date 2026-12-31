@@ -12,7 +12,7 @@ kept is in [tried and set aside](../tried.md).
 | [Piano](piano.md) | [piano](../../../tuning/piano/README.md), [upright](../../../tuning/upright/README.md) |
 | [Harpsichord](harpsichord.md) | [harpsichord](../../../tuning/harpsichord/README.md), [harpsichord-stops](../../../tuning/harpsichord-stops/README.md) |
 | [Guitar](guitar.md) | [guitar](../../../tuning/guitar/README.md), [guitar-slurs](../../../tuning/guitar-slurs/README.md), [guitar-palm](../../../tuning/guitar-palm/README.md) |
-| [Flute](flute.md) | none |
+| [Flute](flute.md) | [flute](../../../tuning/flute/README.md) |
 | [Clarinet](clarinet.md) | [clarinet](../../../tuning/clarinet/README.md) |
 | [Cello](cello.md) | [cello](../../../tuning/cello/README.md) |
 | [Organ](organ.md) | [the flue stops](../../../tuning/flues/README.md), [the Krummhorn](../../../tuning/reeds/README.md), [the swell box](../../../tuning/swell/README.md) |

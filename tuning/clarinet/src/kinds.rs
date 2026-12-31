@@ -2,10 +2,11 @@
 //! playing the bass clarinet as a kind of its own and leaving the E♭ out.
 //! Nothing here is fitted or written into chiff.
 
-use crate::{COMPARED, NEAR, Played, hz_of, levels, rendered};
+use crate::{COMPARED, NEAR, levels, rendered};
 use chiff::ClarinetSound;
 use chiff_tune::manifest::Manifest;
 use chiff_tune::measure::held::{self, Held};
+use chiff_tune::measure::scale::{Played, hz_of, scale};
 use chiff_tune::{Error, Result, Workspace, cache};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
@@ -195,7 +196,7 @@ fn read(ws: &Workspace, corpus: &str, notes: &mut Notes) -> Result<()> {
     let manifest: Manifest = ws.manifest(corpus)?;
     for row in &manifest.rows {
         cache::verify(&ws.cache, &manifest, [row])?;
-        let played = crate::scale(&ws.cache.file(corpus, row), row)?;
+        let played = scale(&ws.cache.file(corpus, row), row)?;
         let kind = row.singer.clone().unwrap_or_default();
         let dynamic = row.note.split(' ').next().unwrap_or_default();
         let of = notes.entry((kind, dynamic.to_string())).or_default();

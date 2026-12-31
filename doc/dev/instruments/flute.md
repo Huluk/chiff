@@ -2,7 +2,8 @@
 
 - **Use it:** [flute](../../instruments/flute.md)
 - **Code:** `crates/chiff/src/instrument/flute/`, on the additive tone of `synth/`
-- **Recipe:** none; what it is fitted to is [below](#fitted-to)
+- **Recipe:** [what emphasis changes](../../../tuning/flute/README.md); what the rest is
+  fitted to is [below](#fitted-to)
 
 ## Blend
 
@@ -31,6 +32,37 @@ Every note of a run starts its own vibrato, slurred ones too. A slurred
 note is read from its layer past its held attack, so its vibrato is
 already running when it is heard: it sets in sooner, by the part of its
 layer skipped, and a short slurred note can swing a little.
+
+## Emphasis
+
+[Emphasis](../../articulation.md#emphasis) changes the level of each partial against the
+fundamental, by note and Hz (`emphasis.rs`), in dB in proportion to the emphasis, each
+kind by its own table. The note is then brought to note loudness as any other. At 0.8 the
+partials are those of the recorded ff, at −0.8 those of the pp; 1 and −1 go a quarter
+farther:
+
+| Flute | Key | near | at 1 | at −1 |
+|---|---|---|---|---|
+| bass | C3 | 1 kHz | +6 dB | −18 dB |
+| alto | C4 | 1 kHz | +5 dB | −20 dB |
+| concert | C4 | 1 kHz | +9 dB | −19 dB |
+| | D5 | 1.6 kHz | +6 dB | −13 dB |
+| | C6 | 4 kHz | +6 dB | −10 dB |
+| | A♯6 | 4 kHz | 0 dB | −13 dB |
+
+From about F6 up a loud note is no brighter than a middling one.
+
+- The piccolo was not recorded softly and loudly: it takes the concert flute's change from
+  C6 up, which is a guess.
+- One table serves with and without vibrato, fitted to both.
+- The attack, the breath and the vibrato are the same at any emphasis. The recorded breath
+  keeps its distance to the tone within about 5 dB. From C6 up the recorded ff speaks in some
+  30 ms, the pp in some 280
+  ([measured](../../../tuning/flute/README.md#what-else-changes)): chiff leaves how a
+  note starts to its onset, as on the
+  [clarinet](clarinet.md#emphasis).
+
+In a melody the notes of one pitch, seed and emphasis share a clip.
 
 ## Length
 

@@ -2,8 +2,8 @@
 
 use chiff::{
     Capability, Error as Refused, Event, Flute, Guitar, Harp, Instrument, InstrumentKind, Lead,
-    Micros, Organ, Part, Piano, Pitch, Session, Singer, Strength, Style, Timeline, TrackNote,
-    Voice,
+    Micros, Organ, Part, Piano, Pitch, PlainTone, Session, Singer, Strength, Style, Timeline,
+    TrackNote, Voice,
 };
 use chiff_midi::{Error, MidiFile, read};
 
@@ -229,7 +229,10 @@ fn plays_as_loud_as_struck() {
     assert_eq!(emphasis(&harp), [0.0, -1.0, 1.0, 0.0]);
     let flute = played(&file, Instrument::Flute(Flute::default()));
     near(flute[1].gain_db, -12.04);
-    assert_eq!(emphasis(&flute), [0.0; 4]);
+    assert_eq!(emphasis(&flute), [0.0, -1.0, 1.0, 0.0]);
+    let plain = played(&file, Instrument::PlainTone(PlainTone::default()));
+    near(plain[1].gain_db, -12.04);
+    assert_eq!(emphasis(&plain), [0.0; 4]);
     let organ = played(&file, Instrument::Organ(Organ::default()));
     assert_eq!(organ[1].gain_db, 0.0);
     near(organ[3].gain_db, -132.04);

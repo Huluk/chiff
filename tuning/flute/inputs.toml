@@ -1,0 +1,68 @@
+# At which emphasis chiff's flutes sound as recorded at ff and pp, and how far
+# they may lie from the recordings.
+
+[adjust.emphasis_recorded]
+value = 0.8
+by = "claude"
+date = "2026-12-31"
+why = "as the owner chose it by ear for the clarinet, so that both winds follow an emphasis alike; not yet heard on the flute"
+
+[tolerance.strong]
+value = 0.0
+by = "claude"
+date = "2026-12-31"
+why = "chiff has the fit's values"
+
+[tolerance.gentle]
+value = 0.0
+by = "claude"
+date = "2026-12-31"
+why = "chiff has the fit's values"
+
+[tolerance."heard.strong"]
+value = 2.0
+by = "claude"
+date = "2026-12-31"
+why = "read off chiff's own notes: the table's rounding, and its partials wander by about a dB"
+
+[tolerance."heard.gentle"]
+value = 4.0
+by = "claude"
+date = "2026-12-31"
+why = "as heard.strong; and between the Hz of the table the change falls by up to 10 dB, so that a band's mean lies off"
+
+[tolerance."heard.gentle.bass.48"]
+value = 7.0
+by = "claude"
+date = "2026-12-31"
+why = "chiff's breath covers the faintest partials of the bass flute's lowest notes"
+
+[tolerance.level_db]
+value = 6.0
+by = "claude"
+date = "2026-12-31"
+why = "neighbouring notes of one flute differ by as much per partial"
+
+[tolerance."level_db.concert.89"]
+value = 9.0
+by = "claude"
+date = "2026-12-31"
+why = "the seventh harmonic, 45 dB under the fundamental in chiff"
+
+[tolerance."level_db.bass"]
+value = 13.0
+by = "claude"
+date = "2026-12-31"
+why = "chiff has its harmonics at C3 and F#3 alone and holds them above, where its blend plays the other flutes; at C3 it has the second and third weaker than most notes near"
+
+[tolerance."level_db.alto"]
+value = 11.0
+by = "claude"
+date = "2026-12-31"
+why = "chiff has its harmonics at F#3 and C4 alone and holds them above, where its blend plays the concert flute"
+
+[tolerance."level_db.alto.70.5"]
+value = 18.0
+by = "claude"
+date = "2026-12-31"
+why = "as level_db.alto; the fifth harmonic is all but missing in the notes near A#4"

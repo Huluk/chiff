@@ -13,6 +13,7 @@ use crate::synth::additive::{
 };
 use crate::synth::attack_point;
 use crate::synth::curve::{Curve, HarmonicCurve, curve_at, duration_at, harmonic_curve_at};
+use crate::synth::emphasis::{Change, emphasise};
 use crate::synth::formant::Formant;
 use crate::synth::loudness::LEVEL_REFERENCE;
 use crate::synth::rise;
@@ -37,8 +38,8 @@ struct Kind {
     breath: &'static Curve,
     puff: f64,
     breath_cut_above: f64,
-    strong: &'static emphasis::Change,
-    gentle: &'static emphasis::Change,
+    strong: &'static Change,
+    gentle: &'static Change,
 }
 
 /// The B♭ clarinet, a bass clarinet's below D3: Tontreffer's clarinet but
@@ -390,7 +391,7 @@ pub(crate) fn attack_point(hz: f64, share: f64, sound: ClarinetSound, emphasis: 
 /// The partials of a note at `hz` of `kind`, played at `emphasis`.
 fn partials_at(hz: f64, emphasis: f64, kind: &Kind) -> Vec<f64> {
     let mut partials = harmonic_curve_at(kind.harmonics, hz);
-    emphasis::emphasise(&mut partials, hz, emphasis, kind.strong, kind.gentle);
+    emphasise(&mut partials, hz, emphasis, kind.strong, kind.gentle);
     partials
 }
 

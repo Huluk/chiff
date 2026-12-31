@@ -102,7 +102,17 @@ pub mod tuning {
 
     /// What the clarinets' emphasis changes.
     pub mod clarinet {
-        pub use crate::instrument::clarinet::tuning::{HZ, Row, Rows, emphasis};
+        pub use crate::instrument::clarinet::tuning::emphasis;
+    }
+
+    /// The tables of what an emphasis changes on the winds.
+    pub mod emphasis {
+        pub use crate::synth::emphasis::{Change, HZ, Row};
+    }
+
+    /// What the flutes' emphasis changes.
+    pub mod flute {
+        pub use crate::instrument::flute::tuning::emphasis;
     }
 
     /// The guitars' strings and bodies, their emphasis, their slurs and the palm on them.

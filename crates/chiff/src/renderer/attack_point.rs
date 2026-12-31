@@ -72,7 +72,9 @@ impl Renderer {
             Instrument::Harp(_) => harp::attack_point(hz, emphasis),
             Instrument::Harpsichord(_) => harpsichord::ATTACK_POINT,
             Instrument::Guitar(guitar) => guitar::attack_point(guitar, in_chord, emphasis),
-            Instrument::Flute(flute) => flute::attack_point(hz, share, flute::alone(flute.sound)),
+            Instrument::Flute(flute) => {
+                flute::attack_point(hz, share, flute::alone(flute.sound), emphasis)
+            }
             Instrument::Clarinet(clarinet) => {
                 clarinet::attack_point(hz, share, clarinet.sound, emphasis)
             }

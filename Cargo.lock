@@ -594,7 +594,6 @@ version = "0.2.0"
 dependencies = [
  "chiff",
  "chiff-tune",
- "serde",
 ]
 
 [[package]]
@@ -606,6 +605,14 @@ dependencies = [
  "chiff-tune",
  "rustfft",
  "serde",
+]
+
+[[package]]
+name = "tune-flute"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
 ]
 
 [[package]]
