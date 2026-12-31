@@ -514,6 +514,12 @@ and so on the tempo, the rubato and the unevenness.
 - **Compared** 0.1 s after the pluck, as the model has the partials then, without
   rendering. Only a pitch within 1 Hz of one of the other's lowest six partials
   counts. A string damped by then, or plucked again on the same key, does not.
+- **A string just let go** meets the next note too, for some 20 ms, if their pitches lie
+  within 50 Hz: it is compared 4 ms after the note is heard to start, by its last pitch if
+  notes were slurred on it, and counts the less the longer it has been let go. Cancelled
+  there, a note is heard 10 to 15 ms late, and a trill before it stumbles. Of 1760 pairs of
+  notes 1, 2 or 4 semitones apart (nylon and steel, plucked and slurred) 41 lost more than
+  3 dB of their first 14 ms, the worst 6.8 dB; now none does, the worst 1.6 dB.
 - **2 ms** is half a period of 250 Hz. Below that a note may stay up to 0.55 ms (G3) short of in step.
 - **Clips** stay as they are: only placements move.
 - **What it changes**: Ode to Joy in three keys, played fingerstyle at two tempi with

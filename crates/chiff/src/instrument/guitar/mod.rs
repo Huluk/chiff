@@ -16,7 +16,7 @@ use crate::math::note_of;
 use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
-use crate::sound::{Chord, Direction, Step, pitch_order};
+use crate::sound::{Chord, Direction, Run, Step, pitch_order};
 use crate::synth::additive::{finish_tone, peak_gain};
 use crate::synth::let_go::Level;
 use crate::synth::loudness::with_dying_loudness;
@@ -364,6 +364,21 @@ pub(crate) fn render_slurred(
     let start = start.filter(|_| palm == PalmMute::OFF);
     let level = Level::of(alone, start, rate, FADE, PEAK, scratch);
     level.finish(&sound, samples_for(RELEASE_FADE, rate) as usize, out);
+}
+
+/// How the string of [`render_slurred`] swings at its last note, and how many s after
+/// its pluck; `first` is how the first swings alone.
+pub(crate) fn last_swinging(
+    guitar: &Guitar,
+    slurred: &Run,
+    first: Swinging,
+    rate: u32,
+) -> (f64, Swinging) {
+    let Run {
+        steps, emphases, ..
+    } = slurred;
+    let palm = slurred.palm_mute;
+    run::last_swinging(guitar, steps, emphases, palm, slurred.seed, first, rate)
 }
 
 /// When a string of `guitar` plucked at `emphasis`, alone or `strummed`, is

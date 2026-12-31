@@ -78,6 +78,22 @@ impl Body {
     /// neighbouring notes jump in brightness as their partials meet or
     /// miss a mode.
     pub(super) fn gains_at(&self, hz: f64) -> (f64, f64) {
+        let (low, spread) = self.responses_at(hz);
+        let size = |re: f64, im: f64| (re * re + im * im).sqrt();
+        (
+            size(1.0 + low.0 + spread.0, low.1 + spread.1),
+            1.0 / size(1.0 + spread.0, spread.1).sqrt(),
+        )
+    }
+
+    /// By which angle the body turns a partial at `hz`.
+    pub(super) fn turns(&self, hz: f64) -> f64 {
+        let (low, spread) = self.responses_at(hz);
+        (low.1 + spread.1).atan2(1.0 + low.0 + spread.0)
+    }
+
+    /// The responses at `hz` of the lowest modes and of the spread ones.
+    fn responses_at(&self, hz: f64) -> ((f64, f64), (f64, f64)) {
         let angle = Angle::at(hz, self.rate);
         let sum = |filters: &[Biquad]| {
             filters.iter().fold((0.0, 0.0), |(re, im), &filter| {
@@ -86,11 +102,6 @@ impl Body {
             })
         };
         let (low, spread) = self.board.resonators.split_at(self.low);
-        let (low, spread) = (sum(low), sum(spread));
-        let size = |re: f64, im: f64| (re * re + im * im).sqrt();
-        (
-            size(1.0 + low.0 + spread.0, low.1 + spread.1),
-            1.0 / size(1.0 + spread.0, spread.1).sqrt(),
-        )
+        (sum(low), sum(spread))
     }
 }

@@ -214,11 +214,17 @@ pub(crate) struct First {
     pub(crate) seed: u64,
 }
 
+/// The notes of `clip`, slurred on a string; none of another.
+pub(crate) fn string_of(clip: &Clip) -> Option<&Run> {
+    match clip.sound() {
+        Sound::Run(run) if !run.emphases.is_empty() => Some(run),
+        _ => None,
+    }
+}
+
 /// The first note of `clip`, one of notes slurred on a string; none of another.
 pub(crate) fn first_of(clip: &Clip) -> Option<First> {
-    let Sound::Run(run) = clip.sound() else {
-        return None;
-    };
+    let run = string_of(clip)?;
     let (Some(Step::Note(first)), Some(&emphasis)) = (run.steps.first(), run.emphases.first())
     else {
         return None;
