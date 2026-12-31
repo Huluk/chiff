@@ -95,17 +95,28 @@ pub(super) fn sound(
 ) -> (Vec<f64>, Micros) {
     let (notes, steps) = notes_of(steps);
     let last = notes.last().map_or(Micros(0), |note| note.start);
-    let sound = played(guitar, &notes, steps, None, seed, release, sample_rate);
+    let palm = PalmMute::OFF;
+    let sound = played(
+        guitar,
+        &notes,
+        steps,
+        None,
+        palm,
+        seed,
+        release,
+        sample_rate,
+    );
     (sound, last)
 }
 
 /// The notes of `steps`, slurred on one string, each with its emphasis of
-/// `emphases`, before their level is set, and the first of them plucked alone on
+/// `emphases` and all under `palm`, before their level is set, and the first of them plucked alone on
 /// that string, whose level they have.
 pub(super) fn slurred(
     guitar: &Guitar,
     steps: &[Step],
     emphases: &[f64],
+    palm: PalmMute,
     seed: u64,
     release: Micros,
     sample_rate: u32,
@@ -128,18 +139,29 @@ pub(super) fn slurred(
     };
     let alone = Played::new(kind, &[first], seed, sample_rate);
     let emphases = Some(emphases);
-    let sound = played(guitar, &notes, steps, emphases, seed, release, sample_rate);
+    let sound = played(
+        guitar,
+        &notes,
+        steps,
+        emphases,
+        palm,
+        seed,
+        release,
+        sample_rate,
+    );
     (sound, alone)
 }
 
-/// `notes`, over `steps`, on a guitar's body before their level is set. With
+/// `notes`, over `steps`, under `palm` on a guitar's body before their level is set. With
 /// `emphases`, one for each, a string starts at the level of a stroke of gain 1,
 /// else every pluck is evened to one loudness.
+#[allow(clippy::too_many_arguments)]
 fn played(
     guitar: &Guitar,
     notes: &[Note],
     steps: Micros,
     emphases: Option<&[f64]>,
+    palm: PalmMute,
     seed: u64,
     release: Micros,
     sample_rate: u32,
@@ -166,7 +188,7 @@ fn played(
             start: Micros(0),
             attack,
             strummed: false,
-            palm: guitar.palm_mute,
+            palm,
             emphasis: emphases.map_or(0.0, |emphases| emphases[first + i]),
             gain,
             place: drawn(string, seeds(0)).place,

@@ -2,7 +2,7 @@
 //! as the string sounds on from one to the next.
 
 use crate::error::Error;
-use crate::instrument::Instrument;
+use crate::instrument::{Instrument, PalmMute};
 use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, Placement, Skip};
@@ -129,10 +129,12 @@ impl Ends {
     }
 }
 
-/// `notes`, in order, on one string of `guitar`, the first plucked at sample
+/// `notes`, in order, on one string of `guitar` under `palm`, the first plucked at sample
 /// `begins`, each other at its start, heard as much later as the pluck is.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn placed(
     guitar: &Instrument,
+    palm: PalmMute,
     notes: &[Slurred],
     begins: u64,
     ends: Ends,
@@ -160,6 +162,7 @@ pub(crate) fn placed(
         })
         .collect();
     let mut run = Run::new(guitar.clone(), steps).seed(seed);
+    run.palm_mute = palm;
     run.emphases = notes.iter().map(|note| note.emphasis).collect();
     let clip = Clip::new(Sound::Run(run), rate);
     let glides = notes

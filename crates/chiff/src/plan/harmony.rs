@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::instrument::organ::{self, OrganTouch};
-use crate::instrument::{Instrument, InstrumentKind, clarinet, flute};
+use crate::instrument::{Instrument, InstrumentKind, PalmMute, clarinet, flute};
 use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
@@ -77,6 +77,7 @@ pub(crate) struct HarmonyNote {
     pub(crate) join: Join,
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
+    pub(crate) palm: PalmMute,
     pub(crate) goes_on: bool,
     /// How long it counts as for a slur after it.
     pub(crate) counts_as: Micros,
@@ -129,6 +130,9 @@ pub(crate) struct Setting<'a> {
 
 /// A pitch as one: its written key and the bits of its Hz.
 type Id = (u8, u64);
+
+/// The notes of one clip: their pitch, seed, emphasis and palm, and attack.
+type Layer = (Id, u64, (u64, PalmMute), u64);
 
 /// A note as written, or several of one pitch in a chord as one: the
 /// note of `notes` it is (its pitch, gain, join, seed and emphasis), from `start`
@@ -804,7 +808,8 @@ impl Rules<'_> {
         let played = &self.notes[note];
         let mut sound = Note::new(self.setting.instrument.clone(), played.hz, played.length)
             .seed(played.seed)
-            .emphasis(played.emphasis);
+            .emphasis(played.emphasis)
+            .palm_mute(played.palm);
         if self.articulation.is_some() {
             sound = sound.onset(Onset::Tongued {
                 attack_fraction: attack,
@@ -910,6 +915,7 @@ impl Rules<'_> {
         let begins = samples(first.start);
         let mut placed = slurred::placed(
             self.setting.instrument,
+            self.notes[first.note].palm,
             &slurred,
             begins,
             ends,
@@ -925,18 +931,21 @@ impl Rules<'_> {
     }
 
     /// The clips and placements of `sounding`, up to `total` samples: each
-    /// pitch, seed, emphasis and attack one clip, as long as its longest note sounds
+    /// pitch, seed, emphasis, palm and attack one clip, as long as its longest note sounds
     /// (Tontreffer's `_notesMixer`).
     fn placed(&self, sounding: &[Sounding], total: i64) -> Vec<Placed> {
         let rate = self.setting.rate;
         let samples = |time: Micros| signed_sample_at(time, rate);
-        // Each pitch, seed, emphasis and attack and how long it sounds at most.
-        let mut longest: Vec<((Id, u64, u64, u64), Micros)> = Vec::new();
-        // 0 and −0 are one emphasis.
-        let emphasis = |note: usize| (self.notes[note].emphasis + 0.0).to_bits();
+        // Each pitch, seed, emphasis, palm and attack and how long it sounds at most.
+        let mut longest: Vec<(Layer, Micros)> = Vec::new();
+        // How it is struck; 0 and −0 are one emphasis.
+        let struck = |note: usize| {
+            let note = &self.notes[note];
+            ((note.emphasis + 0.0).to_bits(), note.palm)
+        };
         let layer = |n: &Sounding| {
             let seed = self.notes[n.note].seed;
-            (self.id(n.note), seed, emphasis(n.note), n.attack.to_bits())
+            (self.id(n.note), seed, struck(n.note), n.attack.to_bits())
         };
         for n in sounding {
             let (from, within) = n.entry.unwrap_or((Micros(0), Micros(0)));
@@ -946,8 +955,8 @@ impl Rules<'_> {
                 None => longest.push((layer(n), sounds)),
             }
         }
-        // How long a note of the pitch, seed and emphasis of `note`, of its
-        // own attack, sounds at most.
+        // How long a note of the pitch, seed, emphasis and palm of `note`, of
+        // its own attack, sounds at most.
         let own = |note: usize| {
             let (id, seed) = (self.id(note), self.notes[note].seed);
             longest
@@ -955,7 +964,7 @@ impl Rules<'_> {
                 .filter(|&&((i, s, e, attack), sounds)| {
                     i == id
                         && s == seed
-                        && e == emphasis(note)
+                        && e == struck(note)
                         && (attack == 1f64.to_bits()
                             || self.goes_on(f64::from_bits(attack), sounds))
                 })
@@ -968,7 +977,8 @@ impl Rules<'_> {
             let note = |length| {
                 let note = Note::new(self.setting.instrument.clone(), played.hz, length)
                     .seed(played.seed)
-                    .emphasis(played.emphasis);
+                    .emphasis(played.emphasis)
+                    .palm_mute(played.palm);
                 match self.setting.instrument {
                     Instrument::Organ(_) => note.key(played.key),
                     _ => note,

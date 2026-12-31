@@ -91,6 +91,10 @@ starts softer. Neither string nor fret made a difference worth a number in the r
 - **Level**: a muted sound takes the gain of the same sound open, which is rendered along
   with it to find that. Set to note loudness by itself, its start would be up to twice as
   strong as an open stroke's beside it.
+- **Whose it is**: a note's or a chord's, not the guitar's, as players mute single strokes.
+  In a track of strums the palm lies on all strings, so one that is firmer than that of a
+  stroke still ringing stops it (`Struck::silences` in `plan/rules.rs`); a harmony leaves the
+  others alone, as a thumb muting its bass does.
 - **In a track** the loudness of a muted note is estimated from two small tables (`MUTED` in
   `plan/loudness.rs`), measured on chiff's own notes.
 - **No click of the pick**: recorded, some of it is left under the palm; here it is dulled

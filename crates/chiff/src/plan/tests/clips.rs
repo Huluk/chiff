@@ -30,16 +30,14 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
 /// Each firmness of the palm is a clip of its own; lifted, the id is as it was.
 #[test]
 fn tells_palm_mutes_apart() {
-    for (firmness, name) in [
-        (0, "k1-guitar_flat_top-r"),
-        (40, "k1-guitar_flat_top_palm40-r"),
-    ] {
-        let palm = crate::PalmMute::percent(firmness);
-        let guitar = Instrument::Guitar(crate::Guitar::default().palm_mute(palm));
-        let track = Track::new(guitar, Style::Single, vec![note(57, 0, 1000)]);
+    for (firmness, palm) in [(0, ""), (40, "-palm40")] {
+        let muted = crate::PalmMute::percent(firmness);
+        let muted = TrackNote::new(Pitch::Key(57), ms(0), ms(1000)).palm_mute(muted);
+        let track = Track::new(guitar(), Style::Single, vec![Event::Note(muted)]);
         let plan = session().plan(&track).unwrap();
         let id = plan.clips()[0].id().as_str();
-        assert!(id.starts_with(name), "{id}");
+        let named = format!("k1-guitar_flat_top-r9-48000-n-{}{palm}-s0", bits(57));
+        assert_eq!(id, named);
     }
 }
 

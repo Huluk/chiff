@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use crate::error::Error;
 use crate::instrument::harp::roll;
 use crate::instrument::{
-    Capability, Closing, Guitar, Instrument, InstrumentKind, Phone, cello, guitar, voice,
+    Capability, Closing, Guitar, Instrument, InstrumentKind, PalmMute, Phone, cello, guitar, voice,
 };
 use crate::plan::accent;
 use crate::plan::bowed;
@@ -23,7 +23,9 @@ use crate::plan::track::{
 };
 use crate::plan::{Plan, Session};
 use crate::random::hash;
-use crate::renderer::{MAX_NOTE, Renderer, check_emphases, check_length, check_vibrato};
+use crate::renderer::{
+    MAX_NOTE, Renderer, check_emphases, check_length, check_palm, check_vibrato,
+};
 use crate::signal::from_db;
 use crate::sound::{
     Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Sound, Spread, pitch_order,
@@ -145,12 +147,13 @@ fn make_way(strokes: &mut [Sounding]) {
 }
 
 /// A stroke of [`ringing`], begun: when, when it is written and until when, and
-/// the Hz of its notes with the string of each.
+/// the Hz of its notes with the string of each, and the palm on them.
 struct Struck {
     begins: i64,
     written: i64,
     ends: i64,
     notes: Vec<(f64, usize)>,
+    palm: PalmMute,
 }
 
 impl Struck {
@@ -168,14 +171,16 @@ impl Struck {
             written: begins + stroke.ahead.0,
             ends: begins.saturating_add(stroke.held.0),
             notes,
+            palm: stroke.sound.palm_mute(),
         }
     }
 
-    /// Whether it silences the note at `hz` on `string`: it strikes that string,
-    /// or plays that very pitch, then on the same string though it was taken for
-    /// another.
-    fn silences(&self, (hz, string): (f64, usize)) -> bool {
-        self.notes.iter().any(|&(h, s)| s == string || h == hz)
+    /// Whether it silences the note at `hz` on `string` of a stroke under `palm`:
+    /// it strikes that string, or plays that very pitch, then on the same string
+    /// though it was taken for another; or its palm comes down on all of them.
+    fn silences(&self, (hz, string): (f64, usize), palm: PalmMute) -> bool {
+        let comes_down = !self.notes.is_empty() && self.palm.firmness() > palm.firmness();
+        comes_down || self.notes.iter().any(|&(h, s)| s == string || h == hz)
     }
 }
 
@@ -207,7 +212,7 @@ fn ringing(mut strokes: Vec<Sounding>, guitar: &Guitar, lets_go: bool) -> Vec<So
                 next.begins
             };
             for &note in &own.notes {
-                if (ends || next.silences(note))
+                if (ends || next.silences(note, own.palm))
                     && let Some(end) = &mut until[note.1]
                 {
                     *end = stops.min(*end);
@@ -413,7 +418,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     stroke(
                         instrument,
                         &TrackChord::new(vec![note.pitch], start, note.length)
-                            .emphasis(vec![note.emphasis]),
+                            .emphasis(vec![note.emphasis])
+                            .palm_mute(note.palm_mute),
                         vec![hz],
                         seed,
                     )
@@ -421,7 +427,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     let played = Note::new(player.clone(), hz, note.length)
                         .seed(seed)
                         .onset(onset)
-                        .emphasis(note.emphasis);
+                        .emphasis(note.emphasis)
+                        .palm_mute(note.palm_mute);
                     Sound::Note(keyed(played, note.pitch))
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
@@ -440,6 +447,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         join: note.join,
                         seed,
                         emphasis: note.emphasis,
+                        palm: note.palm_mute,
                         goes_on: note.goes_on,
                         counts_as: note.stands_for.unwrap_or(note.length),
                     });
@@ -457,6 +465,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         phone,
                         seed,
                         emphasis: note.emphasis,
+                        palm: note.palm_mute,
                         goes_on: note.goes_on,
                         counts_as: note.stands_for.unwrap_or(note.length),
                         gain,
@@ -495,6 +504,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 if harmonic {
                     check_emphases(instrument, &chord.emphasis, hz.len())
                         .map_err(|e| at_event(e, at))?;
+                    check_palm(instrument, chord.palm_mute)?;
                     // A harpist plucks the strings not quite alike, nor at once.
                     let own = roll_seed(track, written_at, &chord.pitches);
                     let order = pitch_order(&hz);
@@ -526,6 +536,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             join: Join::Auto,
                             seed,
                             emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
+                            palm: chord.palm_mute,
                             goes_on: false,
                             counts_as: chord.length,
                         });
@@ -943,6 +954,7 @@ fn stroke(instrument: &Instrument, chord: &TrackChord, hz: Vec<f64>, seed: u64) 
         .direction(chord.direction)
         .spread(chord.spread.clone())
         .emphasis(chord.emphasis.clone())
+        .palm_mute(chord.palm_mute)
         .seed(seed);
     if let Some(accent) = &chord.accent {
         sound = sound.accent(accent.clone());
@@ -996,6 +1008,7 @@ fn block(
         None => None,
     };
     check_emphases(instrument, &chord.emphasis, hz.len()).map_err(|e| at_event(e, at))?;
+    check_palm(instrument, chord.palm_mute)?;
     let offsets = match &chord.spread {
         Spread::Natural => vec![Micros(0); hz.len()],
         Spread::Offsets(offsets) => {

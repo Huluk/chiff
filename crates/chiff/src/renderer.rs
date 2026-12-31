@@ -17,7 +17,7 @@ mod render;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use check::{check_emphases, check_length, check_vibrato};
+pub(crate) use check::{check_emphases, check_length, check_palm, check_vibrato};
 
 /// Measured data from data packages, compiled into them, so `'static`.
 #[non_exhaustive]

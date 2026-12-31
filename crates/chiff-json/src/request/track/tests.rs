@@ -4,8 +4,9 @@ use chiff::arrange::{
     fingerstyle, left_hand, ornaments, right_hand, track_chords,
 };
 use chiff::{
-    Data, Direction, Flute, Guitar, Harp, Instrument, Join, OnBeat, Onset, Ornament, Part, Phone,
-    Piano, PlainTone, Session, Singer, Spread, Tuning, TuningTable, Voice, Vowel, play_ornaments,
+    Data, Direction, Flute, Guitar, Harp, Instrument, Join, OnBeat, Onset, Ornament, PalmMute,
+    Part, Phone, Piano, PlainTone, Session, Singer, Spread, Tuning, TuningTable, Voice, Vowel,
+    play_ornaments,
 };
 
 fn read(json: &str) -> Track {
@@ -516,7 +517,7 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
                     "sections": [0, 2000000], "fade_out_at": -1,
                     "note_end": "fade", "pedal": [[0, 5], [5, 90]], "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
-                    "length": 8, "gain_db": 1.5, "weight": 0.25, "emphasis": -0.5,
+                    "length": 8, "gain_db": 1.5, "weight": 0.25, "emphasis": -0.5, "palm_mute": 7,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
             Track::new(
                 Instrument::Flute(Flute::default()),
@@ -533,6 +534,7 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
                     .gain_db(1.5)
                     .weight(0.25)
                     .emphasis(-0.5)
+                    .palm_mute(PalmMute::percent(7))
                     .join(Join::Onset(Onset::Tongued {
                         attack_fraction: 0.45,
                     })),
@@ -552,7 +554,7 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
                     {"chord": {"pitches": [{"key": 52}, {"key": 59}], "start": 0, "length": 9,
                     "gain_db": -3, "weight": 1, "accent": {"index": 1, "boost_db": 2.5},
                     "direction": "falling", "spread": {"offsets": [0, 4000]},
-                    "on_beat": "last", "emphasis": [0.5, -1]}}]}"#,
+                    "on_beat": "last", "emphasis": [0.5, -1], "palm_mute": 50}}]}"#,
             Track::new(
                 Instrument::Guitar(Guitar::default().kind(chiff::GuitarKind::Classical)),
                 Style::Single,
@@ -564,7 +566,8 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
                         .direction(Direction::Falling)
                         .spread(Spread::Offsets(vec![Micros(0), Micros(4_000)]))
                         .on_beat(OnBeat::Last)
-                        .emphasis(vec![0.5, -1.0]),
+                        .emphasis(vec![0.5, -1.0])
+                        .palm_mute(PalmMute::USUAL),
                 )],
             ),
         ),

@@ -86,9 +86,11 @@ fn reads_every_field_and_the_setters_defaults() {
         ),
         (
             r#"{"note": {"instrument": {"harp": {}}, "hz": 440, "length": 1,
-                    "emphasis": 0.75}}"#,
+                    "emphasis": 0.75, "palm_mute": 101}}"#,
             Sound::Note(
-                Note::new(Instrument::Harp(Harp::default()), 440.0, Micros(1)).emphasis(0.75),
+                Note::new(Instrument::Harp(Harp::default()), 440.0, Micros(1))
+                    .emphasis(0.75)
+                    .palm_mute(PalmMute::FIRM),
             ),
         ),
         (
@@ -184,18 +186,20 @@ fn reads_the_other_variants_and_explicit_nulls() {
         ),
         (
             r#"{"chord": {"instrument": {"guitar": {"kind": "arch_top",
-                    "attack": "finger", "palm_mute": 40}}, "hz": [440], "length": 1, "accent": null,
+                    "attack": "finger"}}, "hz": [440], "length": 1, "accent": null, "palm_mute": 40,
                     "direction": "rising", "spread": "natural"}}"#,
-            Sound::Chord(Chord::new(
-                Instrument::Guitar(
-                    Guitar::default()
-                        .kind(GuitarKind::ArchTop)
-                        .attack(GuitarAttack::Finger)
-                        .palm_mute(PalmMute::percent(40)),
-                ),
-                vec![440.0],
-                Micros(1),
-            )),
+            Sound::Chord(
+                Chord::new(
+                    Instrument::Guitar(
+                        Guitar::default()
+                            .kind(GuitarKind::ArchTop)
+                            .attack(GuitarAttack::Finger),
+                    ),
+                    vec![440.0],
+                    Micros(1),
+                )
+                .palm_mute(PalmMute::percent(40)),
+            ),
         ),
         (
             r#"{"chord": {"instrument": {"guitar": {"attack": null}}, "hz": [440],

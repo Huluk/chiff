@@ -18,6 +18,7 @@ mod chords;
 mod clips;
 mod hits;
 mod in_step;
+mod palm;
 mod refusals;
 mod releases;
 mod slurs;

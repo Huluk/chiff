@@ -1,6 +1,6 @@
 use crate::error::Error;
 use crate::instrument::cello::passage::Passage;
-use crate::instrument::{Capability, Instrument, Phone};
+use crate::instrument::{Capability, Instrument, PalmMute, Phone};
 use crate::renderer::check_emphases;
 use crate::time::Micros;
 
@@ -35,6 +35,16 @@ impl Sound {
             Sound::Chord(chord) => &chord.instrument,
             Sound::Run(run) => &run.instrument,
             Sound::Hit(hit) => &hit.instrument,
+        }
+    }
+
+    /// The palm on the strings.
+    pub(crate) fn palm_mute(&self) -> PalmMute {
+        match self {
+            Sound::Note(note) | Sound::Release(note) => note.palm_mute,
+            Sound::Chord(chord) => chord.palm_mute,
+            Sound::Run(run) => run.palm_mute,
+            Sound::Hit(_) => PalmMute::OFF,
         }
     }
 }
@@ -74,6 +84,10 @@ pub struct Note {
     /// ([`Capability::Emphasis`]), for now all but the piano,
     /// the guitar, the harp, the flute and the clarinet, is [`Error::Unsupported`].
     pub emphasis: f64,
+    /// How firmly the palm rests on the strings, by default not at all. Any but
+    /// [`PalmMute::OFF`] on an instrument without it ([`Capability::PalmMute`]),
+    /// all but the guitar, is [`Error::Unsupported`].
+    pub palm_mute: PalmMute,
 }
 
 impl Note {
@@ -88,6 +102,7 @@ impl Note {
             onset: Onset::Natural,
             key: None,
             emphasis: 0.0,
+            palm_mute: PalmMute::OFF,
         }
     }
 
@@ -102,6 +117,11 @@ impl Note {
     /// From −1 to 1, [`Note::emphasis`].
     pub fn emphasis(self, emphasis: f64) -> Note {
         Note { emphasis, ..self }
+    }
+
+    /// Played with the palm on the strings, [`Note::palm_mute`].
+    pub fn palm_mute(self, palm_mute: PalmMute) -> Note {
+        Note { palm_mute, ..self }
     }
 
     /// The note played on `key`, [`Note::key`].
@@ -141,6 +161,8 @@ pub struct Run {
     /// The emphasis of each note of a string of the guitar slurred in a track,
     /// which is as loud as its first note alone; empty: a run as such.
     pub(crate) emphases: Vec<f64>,
+    /// The palm on that string.
+    pub(crate) palm_mute: PalmMute,
 }
 
 impl Run {
@@ -152,6 +174,7 @@ impl Run {
             seed: 0,
             passage: None,
             emphases: Vec::new(),
+            palm_mute: PalmMute::OFF,
         }
     }
 
@@ -264,6 +287,10 @@ pub struct Chord {
     /// timbre, and neither its balance against the others, which is the
     /// accent's, nor when it starts.
     pub emphasis: Vec<f64>,
+    /// How firmly the palm rests on all the strings struck, by default not
+    /// at all. Any but [`PalmMute::OFF`] on an instrument without it ([`Capability::PalmMute`]),
+    /// all but the guitar, is [`Error::Unsupported`].
+    pub palm_mute: PalmMute,
     /// The written key of each of `hz`, as [`Note::key`], given by the
     /// planner; empty: none.
     pub(crate) keys: Vec<u8>,
@@ -287,6 +314,7 @@ impl Chord {
             spread: Spread::Natural,
             seed: 0,
             emphasis: Vec::new(),
+            palm_mute: PalmMute::OFF,
             keys: Vec::new(),
         }
     }
@@ -313,6 +341,11 @@ impl Chord {
     /// One per note, or none, [`Chord::emphasis`].
     pub fn emphasis(self, emphasis: Vec<f64>) -> Chord {
         Chord { emphasis, ..self }
+    }
+
+    /// Struck with the palm on the strings, [`Chord::palm_mute`].
+    pub fn palm_mute(self, palm_mute: PalmMute) -> Chord {
+        Chord { palm_mute, ..self }
     }
 
     /// The offsets [`Spread::Natural`] plays for these notes, direction,

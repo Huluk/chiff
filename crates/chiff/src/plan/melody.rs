@@ -2,7 +2,9 @@
 
 use crate::error::Error;
 use crate::instrument::organ::{self, Organ};
-use crate::instrument::{Instrument, InstrumentKind, Phone, Voice, clarinet, flute, voice};
+use crate::instrument::{
+    Instrument, InstrumentKind, PalmMute, Phone, Voice, clarinet, flute, voice,
+};
 use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
@@ -45,6 +47,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) phone: Option<Phone>,
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
+    pub(crate) palm: PalmMute,
     pub(crate) goes_on: bool,
     /// How long it counts as for a slur after it.
     pub(crate) counts_as: Micros,
@@ -198,10 +201,10 @@ fn strung(
                 .collect();
             let begins = first.placement.at;
             let ends = alone(&notes[last], plucked(last), rate);
-            let seed = notes[from].seed;
+            let (palm, seed) = (notes[from].palm, notes[from].seed);
             let ends = Ends::of(&ends, lets_go);
             placed.push(slurred::placed(
-                guitar, &slurred, begins, ends, seed, track_gain, rate,
+                guitar, palm, &slurred, begins, ends, seed, track_gain, rate,
             ));
         }
         from = last + 1;
@@ -400,7 +403,8 @@ fn pipes(
 fn played(instrument: &Instrument, note: &MelodyEvent) -> Note {
     let sound = Note::new(instrument.clone(), note.hz, note.length)
         .seed(note.seed)
-        .emphasis(note.emphasis);
+        .emphasis(note.emphasis)
+        .palm_mute(note.palm);
     match instrument {
         Instrument::Organ(_) => sound.key(note.key),
         _ => sound,
@@ -512,7 +516,8 @@ fn one_by_one(
     };
     let sound = Note::new(instrument.clone(), note.hz, render_length(kind, played))
         .seed(note.seed)
-        .emphasis(note.emphasis);
+        .emphasis(note.emphasis)
+        .palm_mute(note.palm);
     (
         Clip::new(Sound::Note(sound), rate),
         Placement {

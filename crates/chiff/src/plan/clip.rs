@@ -195,7 +195,8 @@ impl ClipId {
     /// compass, as the organ reads it), a chord's accent,
     /// direction and spread, the emphasis of a note or of each of a chord's
     /// where any is not 0, which of its strings alone,
-    /// on the organ its keys, let go how many samples it was held, a hit's strength, and the seed where the model uses it; fields
+    /// on the organ its keys, let go how many samples it was held, a hit's strength, the palm
+    /// on the strings where there is one, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
         let instrument = sound.instrument();
@@ -315,6 +316,13 @@ impl ClipId {
                 hit.seed
             }
         };
+        // Unmuted sounds keep the ids they had before there was a palm.
+        match sound.palm_mute().firmness() {
+            0 => {}
+            firmness => {
+                let _ = write!(id, "-palm{firmness}");
+            }
+        }
         if uses_seed(instrument.kind()) {
             let _ = write!(id, "-s{seed}");
         }
@@ -374,7 +382,7 @@ fn name(instrument: &Instrument) -> String {
             }
         }
         Instrument::Guitar(guitar) => format!(
-            "guitar_{}{}{}{}",
+            "guitar_{}{}{}",
             match guitar.kind {
                 GuitarKind::ArchTop => "arch_top",
                 GuitarKind::FlatTop => "flat_top",
@@ -384,11 +392,6 @@ fn name(instrument: &Instrument) -> String {
                 None => "",
                 Some(GuitarAttack::Pick) => "_pick",
                 Some(GuitarAttack::Finger) => "_finger",
-            },
-            // Unmuted guitars keep the ids they had before there was a palm.
-            match guitar.palm_mute.firmness() {
-                0 => String::new(),
-                firmness => format!("_palm{firmness}"),
             },
             strung(guitar.strung)
         ),

@@ -296,43 +296,24 @@ fn hammers_on_and_pulls_off() {
     }
 }
 
-fn muted(kind: GuitarKind, firmness: u8) -> Instrument {
-    let palm = PalmMute::percent(firmness);
-    Instrument::Guitar(Guitar::default().kind(kind).palm_mute(palm))
-}
-
-/// The firmer the palm, the shorter a note, a strum and a run; none starts
-/// louder than open.
+/// The firmer the palm, the shorter a note and a strum; none starts louder than
+/// open.
 #[test]
 fn a_palm_shortens_and_never_loudens() {
     for (name, kind) in KINDS {
-        let sounds: [(&str, &dyn Fn(Instrument) -> Sound); 4] = [
-            ("low", &|instrument| {
-                let note = note(kind, 40.0, 800);
-                Sound::Note(Note { instrument, ..note })
+        let sounds: [(&str, &dyn Fn(PalmMute) -> Sound); 3] = [
+            ("low", &|palm| {
+                Sound::Note(note(kind, 40.0, 800).palm_mute(palm))
             }),
-            ("high", &|instrument| {
-                let note = note(kind, 72.0, 800);
-                Sound::Note(Note { instrument, ..note })
+            ("high", &|palm| {
+                Sound::Note(note(kind, 72.0, 800).palm_mute(palm))
             }),
-            ("strum", &|instrument| {
-                let strum = strum(kind, 800);
-                Sound::Chord(Chord {
-                    instrument,
-                    ..strum
-                })
-            }),
-            ("run", &|instrument| {
-                let ms = Micros::from_millis;
-                let steps = vec![
-                    Step::note(hz_of(45.0), ms(400)),
-                    Step::joined(hz_of(47.0), ms(400), Join::Slur),
-                ];
-                Sound::Run(Run::new(instrument, steps))
+            ("strum", &|palm| {
+                Sound::Chord(strum(kind, 800).palm_mute(palm))
             }),
         ];
         for (what, sound) in sounds {
-            let of = |firmness| render(sound(muted(kind, firmness)));
+            let of = |firmness| render(sound(PalmMute::percent(firmness)));
             let open = of(0);
             let mut before = level(&open, 250, 100);
             for firmness in [10, 50, 75, 100] {
@@ -354,10 +335,7 @@ fn a_palm_shortens_and_never_loudens() {
 fn lets_go_under_the_palm_without_a_step() {
     for (name, kind) in KINDS {
         for firmness in [50, 100] {
-            let of = |ms| Note {
-                instrument: muted(kind, firmness),
-                ..note(kind, 43.0, ms)
-            };
+            let of = |ms| note(kind, 43.0, ms).palm_mute(PalmMute::percent(firmness));
             let long = render(Sound::Note(of(2_000)));
             let release = render(Sound::Release(of(200)));
             let loud = peak_of(&long) as f32;

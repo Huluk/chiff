@@ -188,6 +188,8 @@ Every note sounds as loud as the next until you say otherwise:
 - `emphasis`, −1 to 1: how strongly a note is played, heard in its timbre alone
   ([emphasis](articulation.md#emphasis)). Only the piano, the guitar, the harp,
   the flute and the clarinet have it.
+- `palm_mute`: a note or a chord of the guitar with the
+  [palm on the strings](instruments/guitar.md#palm-mutes), short, dull and softer.
 - [`improvise::expression`](arranging.md#expression) sets gains and emphases as a
   player might, [`improvise::unevenness`](arranging.md#unevenness) those of the notes
   within a chord, and times that are not quite even.
