@@ -271,10 +271,21 @@ grips. All of it is by judgement and by ear, nothing is fitted.
 - **Which grip**: the best way through all chords. A grip gains 2 for being open and 0.15 for
   each string, and loses 0.35 for each fret up the neck and 0.3 for each fret of the way from
   the one before.
-- **Strokes**: the [table](../arranging.md#strums). A weak stroke down strikes the four highest
+- **Strokes** of `Folk`: the [table](../arranging.md#strokes-of-folk). A weak stroke down strikes the four highest
   strings, one up the three highest, 1.3 to 4.7 dB under one on a bar line; a new chord is 0.7
   dB under it in the middle of a bar and 1.4 dB on a beat or off it. The numbers are
   Tontreffer's factors rounded to 0.1 dB.
+- **Styles** (`strum_styles.rs`) are by judgement as well, and still to be judged by ear.
+  `Folk` is the pattern Tontreffer had. In GuitarSet's 180 accompaniments (CC BY 4.0, looked
+  at, not fitted to) rock is struck most often on 2 and 4, its eighths mostly down: hence the
+  accents of `Rock`, the other eighths muted at `PalmMute::USUAL` on the three lowest strings.
+  `BossaNova` has the bossa nova's clave from its bar of two strokes on (2, the *and* of 3;
+  then 1, the *and* of 2, 4), with a chord on the first beat of both bars. Which bar is which
+  counts from the tune's first bar line, not from where the guitar starts.
+- **The fifth in the bass** (`Grip::fifth`) is the one below the root, on the same fret of the
+  next lower string, where the grip leaves that out; else that within the grip.
+- **Not varied**: each bar is as the one before, though in GuitarSet only 1 to 10 % are.
+- **Left out**: swing, whose strokes are stopped after about 0.3 s, and funk.
 - **How strongly**: a softer stroke gets an emphasis of 0.04 less for each dB, −0.2 for the
   softest, so that it is duller too, by 2 to 5 dB from 1 to 4 kHz against 100 to 500 Hz. By
   ear. The emphasis of a [performance](#expression), 0.1 for each dB, would dull it by 9 dB.
@@ -285,6 +296,7 @@ grips. All of it is by judgement and by ear, nothing is fitted.
   one, or with all of them at the next chord. That is seldom longer than a bar, as a bar line
   strikes the whole grip. Lasting to the next chord would say the same, but a chord held for
   over a minute would then be refused as too long. Tontreffer ends each stroke at the next.
+  A muted stroke ends the open ones before it, as the palm comes down on all strings.
 - **Two strings** in other tunings: a fifth counts as clean up to 10 cents from pure, so
   that of quarter-comma meantone (5.4) is and the narrow one of just intonation (21.5) is not.
   Over a bass with neither fifth nor third above it, as in C/G, it is a clean fourth or a sixth.

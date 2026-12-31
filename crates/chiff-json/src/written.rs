@@ -2,7 +2,7 @@
 //! chords it found, in the shape doc/dev/json.md gives.
 
 use chiff::arrange::{Chord, Strum, TuneError, voicings};
-use chiff::{Direction, Event, Hand, Pitch, Strength, Track, TrackHit, TrackNote};
+use chiff::{Direction, Event, Hand, Pitch, Spread, Strength, Track, TrackHit, TrackNote};
 use serde::Serialize;
 
 use crate::failure::{CHIFF_ERROR_INVALID_TUNE, CHIFF_ERROR_OTHER, Failure};
@@ -160,6 +160,17 @@ struct StrumOut<'a> {
     direction: &'static str,
     gain_db: f64,
     emphasis: f64,
+    #[serde(skip_serializing_if = "is_open")]
+    palm_mute: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    spread: Option<SpreadOut>,
+}
+
+/// Other than natural.
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum SpreadOut {
+    Offsets(Vec<i64>),
 }
 
 impl StrumOut<'_> {
@@ -175,8 +186,20 @@ impl StrumOut<'_> {
             },
             gain_db: strum.gain_db,
             emphasis: strum.emphasis,
+            palm_mute: strum.palm_mute.firmness(),
+            spread: match &strum.spread {
+                Spread::Natural => None,
+                Spread::Offsets(offsets) => {
+                    Some(SpreadOut::Offsets(offsets.iter().map(|at| at.0).collect()))
+                }
+                _ => unreachable!("strums are spread naturally or by offsets"),
+            },
         }
     }
+}
+
+fn is_open(palm_mute: &u8) -> bool {
+    *palm_mute == 0
 }
 
 fn is_zero(number: &f64) -> bool {
@@ -315,6 +338,20 @@ mod tests {
              "direction": "rising", "gain_db": -3.1, "emphasis": -0.1},
         ]);
         assert_eq!(strums, expected);
+        let styled = |style: &str| -> Value {
+            let strums = written(&format!(r#", "style": "{style}""#)).unwrap();
+            serde_json::from_str(&strums).unwrap()
+        };
+        assert_eq!(styled("folk"), expected);
+        assert_eq!(styled("calm")[1]["start"], 4);
+        assert_eq!(styled("bass_and_strum")[0]["keys"], json!([48]));
+        let rock = &styled("rock")[0];
+        assert_eq!(
+            (&rock["palm_mute"], &rock["spread"]),
+            (&json!(50), &Value::Null)
+        );
+        let bossa = &styled("bossa_nova")[1];
+        assert_eq!(bossa["spread"], json!({"offsets": [0, 0, 0]}));
         let sour = r#", "tuning": {"table": {"twelve": [0, 0, 0, 0, 0, 0, 0, -20, 0, 0, 0, 0]}}"#;
         let two = written(&format!("{sour}, \"from\": -2")).unwrap();
         assert!(two.starts_with(r#"[{"keys":[48,52],"start":-2,"length":2,"direction":"falling""#));
@@ -329,6 +366,11 @@ mod tests {
                 strums_json(&tune, "{}"),
                 CHIFF_ERROR_BAD_JSON,
                 "strumming: missing field",
+            ),
+            (
+                written(r#", "style": "polka""#),
+                CHIFF_ERROR_BAD_JSON,
+                "strumming: unknown variant `polka`",
             ),
             (
                 strums_json("{}", r#"{"chords": []}"#),

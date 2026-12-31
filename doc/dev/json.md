@@ -449,12 +449,18 @@ strum it ([strums](../arranging.md#strums)); `chiff_arrange_grip` reads a chord.
 
 ```text
 strumming   = {"chords": [[ticks, chord], ...], "from"?: ticks = 0,
-               "tuning"?: tuning | null = {"table": "equal"}}
+               "tuning"?: tuning | null = {"table": "equal"},
+               "style"?: "folk" | "calm" | "bass_and_strum" | "rock"
+                         | "bossa_nova" = "folk"}
 grip        = {"chord": chord, "tuning"?: tuning | null = {"table": "equal"}}
 strum       = {"keys": [u8, ...], "start": ticks, "length": ticks,
                "direction": "rising" | "falling", "gain_db": number,
-               "emphasis": number}
+               "emphasis": number, "palm_mute"?: percent,
+               "spread"?: {"offsets": [micros, ...]}}
 ```
+
+`palm_mute` is there on the muted strokes of `"rock"`, `spread` on the plucked chords of
+`"bossa_nova"`. Both are as a `chord` takes them.
 
 A bar of 3/4:
 
@@ -484,7 +490,8 @@ The strums come as `strum`s in order, `rising` for a stroke down from the lowest
 
 To play them, make each a `chord` event with its times in µs, on a guitar's
 [track](#sessions-and-tracks) with the style `"strums"`. A `chord` takes an `emphasis` for
-each of its pitches, so give the strum's to all of them.
+each of its pitches, so give the strum's to all of them. Take over its `palm_mute` and
+`spread` where it has them.
 
 A `chord` whose `bass` is not its root, as D/F♯, is gripped over it:
 `{"root": 2, "kind": "major", "bass": 6}`. A hand and `fingerstyle` do not look at it.

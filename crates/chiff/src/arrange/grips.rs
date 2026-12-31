@@ -19,6 +19,8 @@ pub(super) struct Grip {
     pub(super) keys: Vec<u8>,
     #[cfg(test)]
     frets: Frets,
+    /// Whether a string below its lowest key is not struck.
+    spare: bool,
     /// The lowest fret held, 0 for an open grip.
     position: i32,
     open: bool,
@@ -42,6 +44,7 @@ impl Grip {
             keys,
             #[cfg(test)]
             frets: frets.map(|fret| if fret == X { X } else { fret + shift }),
+            spare: frets[0] == X,
             position: if open { 0 } else { lowest.unwrap_or(0).into() },
             open,
         }
@@ -50,6 +53,19 @@ impl Grip {
     /// The `count` highest strings.
     pub(super) fn highest(&self, count: usize) -> &[u8] {
         &self.keys[self.keys.len().saturating_sub(count)..]
+    }
+
+    /// The fifth of its lowest key, for a bass that alternates: below it, on the same
+    /// fret of a string not struck, else within the grip. Its second key where it has
+    /// no fifth.
+    pub(super) fn fifth(&self) -> u8 {
+        let bass = self.keys[0];
+        let above = |steps| self.keys.iter().find(|&&key| (key - bass) % 12 == steps);
+        match above(7) {
+            Some(_) if self.spare => bass - 5,
+            Some(&fifth) => fifth,
+            None => *above(6).or(above(8)).or(self.keys.get(1)).unwrap_or(&bass),
+        }
     }
 
     /// How well it is liked by itself, in hundredths: open, low on the neck and

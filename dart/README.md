@@ -71,7 +71,7 @@ long sounds in an isolate of their own (`Isolate.run`).
 - `findVoicings(chords)`: the MIDI keys to play each of a row of chords on, near the
   one before ([voicings](../doc/dev/json.md#voicings)).
 - `arrangeStrums(tune, strumming)`: a guitar's strums for a tune, by the `chords` in
-  `strumming`, in ticks ([strums for a tune](../doc/dev/json.md#strums-for-a-tune)).
+  `strumming` and in its `style`, in ticks ([strums for a tune](../doc/dev/json.md#strums-for-a-tune)).
   `findGrip(chord, tuning:)`: the keys a guitar plays one chord with.
 - `readMidi(bytes, instruments:)`: a MIDI file's `bars`, `metres` and `parts`,
   each with a `track` to change and to give to `addTrack`
