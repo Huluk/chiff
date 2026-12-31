@@ -405,8 +405,9 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             Event::Note(note) => {
                 let hz = session.hz(note.pitch, at)?;
                 // Whether there is a note before it is seen once all are known.
+                let slurs = lined && instrument.supports(Capability::Slur) || harmonic && strung;
                 let joined = match note.join {
-                    Join::Slur if strung && (lined || harmonic) => Ok(Onset::Natural),
+                    Join::Slur if slurs => Ok(Onset::Natural),
                     join => onset(instrument, join),
                 };
                 let onset = *joined.as_ref().unwrap_or(&Onset::Natural);
@@ -597,7 +598,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             }
         }
     }
-    let melody = melody::in_order(melody)?;
+    let mut melody = melody::in_order(melody)?;
+    melody::part_ornaments(&mut melody);
     let unslurred = |e: Unslurred, at: &dyn Fn(usize) -> usize| {
         e.error(unsupported(instrument, Capability::Slur), at)
     };
@@ -610,6 +612,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     if strung && lined {
         let written: Vec<_> = melody.iter().map(MelodyEvent::written_as).collect();
         slurred::befores(&written).map_err(|e| unslurred(e, &|k| melody[k].at))?;
+    } else if lined && !melody::reach_slurs(&mut melody) {
+        return Err(unsupported(instrument, Capability::Slur));
     }
     if let Instrument::Flute(flute) = instrument {
         check_vibrato(flute.vibrato)?;

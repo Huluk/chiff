@@ -85,8 +85,9 @@ In a track there are a few more:
 
 - `Harmony`: also a chord event in one with an accent, a falling direction or offsets.
 - `Slur`, `Tongued` and `Run`: a note's join other than `Join::Auto` where the instrument
-  does not play it; a slur on the guitar with no note right before it. `Join::Onset(Onset::Natural)` gives `Run`, but the organ plays it as
-  `Auto`.
+  does not play it; a slur in a melody, or on the guitar in a harmony, with no note of
+  another pitch right before it; a slur in any other style.
+  `Join::Onset(Onset::Natural)` gives `Run`, but the organ plays it as `Auto`.
 - `Note`, `Strums`, `Melody` or `Harmony`: a track on the claves or the metronome of
   another style than `Hits`.
 

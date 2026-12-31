@@ -29,7 +29,7 @@ A vibrato outside 0 to 1 is [`InvalidVibrato`](../errors.md#errors-of-a-sound).
 In a track, the bow also turns
 
 - in quick notes that would be slurred for longer than 2 s: on the one of the greatest
-  [weight](../tracks.md#loudness-and-accents) from 1 s on;
+  [weight](../tracks.md#loudness-and-accents) from 1 s on, never on one with `Join::Slur`;
 - once for an [ornament](../arranging.md#ornaments), whose notes stay on that bow. A cut,
   a strike or a roll on the bow of the note before does not turn it.
 

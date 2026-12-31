@@ -116,12 +116,13 @@ fn joins(notes: &[MelodyEvent]) -> Vec<Join> {
     for k in 1..notes.len() {
         let (before, note) = (&notes[k - 1], &notes[k]);
         let follows = before.end() == note.start && before.hz != note.hz;
-        if note.join != Join::Auto || !follows {
+        let slurred = note.join == Join::Slur;
+        if !slurred && (note.join != Join::Auto || !follows) {
             bow = k;
             continue;
         }
         let long = |length: Micros| length >= SLUR_LIMIT;
-        if before.goes_on {
+        if slurred || before.goes_on {
             joins[k] = Join::Slur;
         } else if long(note.length) && long(before.counts_as) {
             // Also where the last note of an ornament is short.
@@ -202,6 +203,21 @@ mod tests {
         // A short passage, and a long note after a short one, stay on one bow.
         assert_eq!(turned(&melody(&notes[..13])), []);
         assert_eq!(turned(&melody(&[(60, 100, 0.3), (62, 4_000, 1.0)])), []);
+    }
+
+    #[test]
+    fn slurs_on_one_bow_where_asked() {
+        // Notes of 150 ms, the bow turned but where a slur is asked for.
+        let mut notes = melody(&[(60, 150, 0.3), (62, 150, 0.3)].repeat(16));
+        assert_eq!(turned(&notes), [13, 26]);
+        notes[13].join = Join::Slur;
+        assert_eq!(turned(&notes), [12, 25]);
+        // Long ones, all on the bow.
+        let mut long = melody(&[(60, 900, 0.3), (62, 900, 0.3), (64, 900, 0.3)]);
+        for note in &mut long[1..] {
+            note.join = Join::Slur;
+        }
+        assert_eq!(joins(&long), [Join::Auto, Join::Slur, Join::Slur]);
     }
 
     #[test]

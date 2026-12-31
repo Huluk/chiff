@@ -76,12 +76,13 @@ those. A gap between notes is a rest. How a note goes on into the next is the
 instrument's:
 
 - **Flute and clarinet** slur and tongue as in [a run](articulation.md#steps-of-a-run).
-  `Join::Onset` sets the attack of a note yourself.
+  `Join::Onset` sets the attack of a note yourself, `Join::Slur` slurs a long one.
 - **Cello** slurs and turns its bow as in [a run](instruments/cello.md#bowing), and
   [phrases](instruments/cello.md#phrasing) the whole melody by itself. `Join::Onset`
-  turns the bow on a note yourself.
+  turns the bow on a note yourself, `Join::Slur` keeps a long one on the bow.
 - **Voice**: one singer a track, in legato lines. A rest, a repeated pitch or
-  `Join::Onset(Onset::Natural)` starts a new line. `TrackNote::phone` is what is
+  `Join::Onset(Onset::Natural)` starts a new line, and with `Join::Slur` as with `Auto`
+  the voice glides to the note. `TrackNote::phone` is what is
   sung on a note, else the voice's own phone. For a choir add a track for each
   singer, with a persona and a seed of its own
   ([blend](instruments/voice.md#blend)).
@@ -94,10 +95,30 @@ instrument's:
 - **Piano, harpsichord, guitar**: a repeated note is let go shortly before the
   repeat. **On the harp** the string rings on into its next pluck.
 
-On all but the guitar `Join::Slur` is `Unsupported` in every style for now: a melody slurs
-where `Join::Auto` chooses to. On instruments other than the flute, the clarinet and the cello
-only `Auto` is allowed, on the organ, the voice and the guitar also
-`Onset(Onset::Natural)`.
+A note with `Join::Slur` needs one of another pitch that ends where it starts, or up to
+15 ms before; else it is [`Unsupported { .., Slur }`](errors.md#unsupported). Two long notes
+slurred on a flute:
+
+```rust
+use chiff::{Event, Join, Micros, Pitch, TrackNote};
+
+let note = |key, start| {
+    TrackNote::new(Pitch::Key(key), Micros::from_millis(start), Micros::from_millis(500))
+};
+let events = vec![
+    Event::Note(note(76, 0)),
+    Event::Note(note(79, 500).join(Join::Slur)),
+];
+```
+
+| Instrument | Joins in a melody |
+| --- | --- |
+| flute, clarinet, cello | all |
+| guitar, voice | `Auto`, `Slur`, `Onset(Onset::Natural)` |
+| organ | `Auto`, `Onset(Onset::Natural)` |
+| others | `Auto` |
+
+In the other styles only the guitar slurs, in a harmony.
 
 ### Harmony
 

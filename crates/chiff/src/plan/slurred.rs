@@ -12,8 +12,8 @@ use crate::time::{Micros, sample_at, samples_for};
 
 /// The most time between the end of a note and the start of one slurred to it, and
 /// the most the two overlap: a player's notes do not meet to the microsecond, and
-/// the string sounds on in between.
-const TOUCHING: Micros = Micros(15_000);
+/// the string or the breath sounds on in between.
+pub(crate) const TOUCHING: Micros = Micros(15_000);
 
 /// How long the level takes to that of a note slurred to, where it is another.
 const REACHED: Micros = Micros(10_000);
