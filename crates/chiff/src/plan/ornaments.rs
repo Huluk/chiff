@@ -16,7 +16,7 @@ use crate::plan::runs;
 use crate::plan::track::{Event, Lead, Pitch, Style, Track, TrackNote};
 use crate::random::hash;
 use crate::signal::amplitude_db;
-use crate::sound::{Join, Onset};
+use crate::sound::{Join, MAX_BOOST_DB, Onset};
 use crate::time::Micros;
 
 /// Notes played in the place of one ([`play_ornaments`]), of the note
@@ -159,7 +159,8 @@ const ADDED_DB: f64 = -3.0;
 /// added but on the harp, and falling from the first on in a shake and those
 /// like it; on the organ and the harpsichord all have its own. A flute and a clarinet tongue the
 /// first where they would the note, a cello turns its bow on it, but not a cut, a strike or a roll, and slur
-/// the others; an organ plays them legato whatever its touch. The last of them stays in the note's place in the events, the
+/// the others; an organ plays them legato whatever its touch. A guitar slurs them on the
+/// string, with no gain of their own, and plucks again where it has faded. The last of them stays in the note's place in the events, the
 /// others follow after all events. On the harp those added
 /// are longer, up to 100 ms where the note leaves room. A given lead ([`Lead::Given`]) with the
 /// note leads over all of them. With a second voice or a chord a
@@ -193,6 +194,7 @@ pub fn play_ornaments(
         _ => Neighbours::Heard(heard(&track)),
     };
     let by_time = accent::by_time(track.instrument.kind());
+    let strung = track.instrument.kind() == InstrumentKind::Guitar;
     let mut done = vec![false; track.events.len()];
     // As written: by the notes before any of them is played with an ornament.
     let dotted = |&(at, ornament): &(usize, Ornament)| is_leaned(ornament) && is_dotted(&track, at);
@@ -273,6 +275,12 @@ pub fn play_ornaments(
         let pitches = [lower, note.pitch, higher];
         let mut played = Vec::with_capacity(parts.len());
         let mut start = note.start;
+        let slurred = if strung && keys.is_empty() {
+            slurred(&parts, ornament)
+        } else {
+            Vec::new()
+        };
+        let mut plucked_db = 0.0;
         for (i, part) in parts.iter().enumerate() {
             let mut next = TrackNote {
                 pitch: match part.step {
@@ -285,9 +293,19 @@ pub fn play_ornaments(
                 length: part.length,
                 ..note.clone()
             };
+            let slurs = slurred.get(i) == Some(&true);
+            // Slurred on a guitar's string, each is softer than its pluck by itself.
+            if !slurs {
+                plucked_db = if strikes_for(&parts, &slurred, i) {
+                    GRACE_DB
+                } else {
+                    part.db
+                };
+            }
             // Neither an organ's keys nor a harpsichord's can play softer.
             if !by_time {
-                next.gain_db += part.db;
+                let room = (MAX_BOOST_DB - next.gain_db).max(0.0);
+                next.gain_db += plucked_db.min(room);
             }
             next.goes_on = i + 1 < parts.len();
             next.ornaments = Some(note.pitch);
@@ -295,7 +313,7 @@ pub fn play_ornaments(
             if let Some(tongue) = tongue.filter(|_| i == 0) {
                 next.join = tongue;
             } else if i > 0 {
-                next.join = Join::Auto;
+                next.join = if slurs { Join::Slur } else { Join::Auto };
                 // One note starts late on a downbeat, not each.
                 if by_time {
                     next.weight = note.weight.map(|weight| weight.min(0.9));
@@ -967,6 +985,46 @@ fn heard(track: &Track) -> [f64; 12] {
         }
     }
     heard
+}
+
+/// How long after its pluck a guitar's string still sounds enough for another slur.
+/// By judgement, as [`GRACE_DB`].
+const SOUNDS_ON: i64 = 300_000;
+
+/// The most slurs after which a note that is held is not plucked anew: after more the
+/// tune would lose it.
+const MOST_SLURS: usize = 2;
+
+/// How much louder than the note a guitarist plucks a short one before it, shorter than
+/// [`SHORT`], whose string is to sound on as the note.
+const GRACE_DB: f64 = 3.0;
+const SHORT: i64 = 150_000;
+
+/// Whether the one of `parts` at `i`, plucked, is short and `slurred` on into one that is
+/// held.
+fn strikes_for(parts: &[Part], slurred: &[bool], i: usize) -> bool {
+    let after = slurred.iter().skip(i + 1).take_while(|&&slurred| slurred);
+    let last = i + after.count();
+    last > i && parts[i].length.0 < SHORT && parts[last].length.0 >= SHORT
+}
+
+/// Which of the `parts` of `ornament` a guitarist slurs to the one before, on its string.
+fn slurred(parts: &[Part], ornament: Ornament) -> Vec<bool> {
+    let mut since = 0;
+    let mut slurs = 0;
+    let mut slurred = Vec::with_capacity(parts.len());
+    for (i, part) in parts.iter().enumerate() {
+        let last = i + 1 == parts.len();
+        // A roll is plucked on each of its short notes.
+        let parted = ornament == Ornament::Roll && part.step != Step::Note;
+        // In a trill it is the upper note that is plucked anew.
+        let anew = since >= SOUNDS_ON && (last || part.step != Step::Note || i == 1);
+        let slurs_on = i > 0 && !parted && !anew && !(last && slurs >= MOST_SLURS);
+        (since, slurs) = if slurs_on { (since, slurs + 1) } else { (0, 0) };
+        since += part.length.0;
+        slurred.push(slurs_on);
+    }
+    slurred
 }
 
 /// How well a pitch class goes with what is `heard`: by its own time and, for

@@ -65,7 +65,7 @@ sounds with ids and mixed block by block on demand.
   [accent](../articulation.md#accents) in dB, which is gain alone; a caller
   that wants a stressed beat combines the two.
 - **Guitar**: slides, single strokes of a track under a
-  [palm mute](../instruments/guitar.md#palm-mutes), its other strokes open, and slurs in tracks (runs have them); strums
+  [palm mute](../instruments/guitar.md#palm-mutes), its other strokes open; strums
   voiced by the planner on the six strings as a hand would grip them; a
   thumb's strum measured, once recordings of one are at hand; a hand heard
   stopping the strings, as damping: a burst of noise at the recorded level

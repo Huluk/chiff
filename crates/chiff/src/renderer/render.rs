@@ -346,6 +346,19 @@ impl Renderer {
                             out,
                         )
                     }
+                    Instrument::Guitar(ref guitar) if !run.emphases.is_empty() => {
+                        // Checked note by note by the planner.
+                        guitar::render_slurred(
+                            guitar,
+                            &run.steps,
+                            &run.emphases,
+                            run.seed,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        );
+                        0
+                    }
                     Instrument::Guitar(ref guitar) => {
                         self.check_run(run)?;
                         guitar::render_run(

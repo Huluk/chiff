@@ -10,6 +10,7 @@ use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{Heard, as_timed, release, render_length, repeat_gap};
+use crate::plan::slurred::{self, Ends, Slurred};
 use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Join, Note, Onset, Sound};
@@ -64,6 +65,8 @@ const DETACHED_SHARE: f64 = 0.8;
 /// weight, if any, linear gain, hand, join, seed, emphasis and whether it goes
 /// on into the next of its ornament.
 pub(crate) struct HarmonyNote {
+    /// Its place in the track's events.
+    pub(crate) at: usize,
     pub(crate) hz: f64,
     pub(crate) key: u8,
     pub(crate) start: Micros,
@@ -77,6 +80,19 @@ pub(crate) struct HarmonyNote {
     pub(crate) goes_on: bool,
     /// How long it counts as for a slur after it.
     pub(crate) counts_as: Micros,
+}
+
+impl HarmonyNote {
+    /// As slurs need it.
+    pub(crate) fn written(&self) -> slurred::Written {
+        slurred::Written {
+            hz: self.hz,
+            start: self.start,
+            length: self.length,
+            join: self.join,
+            upper: self.hand == Hand::Upper,
+        }
+    }
 }
 
 /// How a harmony's chords are led: with a lead or as block chords, its
@@ -94,6 +110,8 @@ pub(crate) struct Leading {
 /// rate, and where it ends as it fades out (in samples and in time).
 pub(crate) struct Setting<'a> {
     pub(crate) instrument: &'a Instrument,
+    /// On the guitar, for each note the one it is slurred to, if any.
+    pub(crate) befores: &'a [Option<usize>],
     pub(crate) tempo_factor: f64,
     pub(crate) sections: &'a [Micros],
     pub(crate) leading: &'a Leading,
@@ -833,6 +851,79 @@ impl Rules<'_> {
         }
     }
 
+    /// The notes of `sounding` slurred to each, by their places, one after another;
+    /// and whether each is slurred to another that sounds.
+    fn strings(&self, sounding: &[Sounding]) -> (Vec<Vec<usize>>, Vec<bool>) {
+        let mut slurred = vec![Vec::new(); sounding.len()];
+        let mut follows = vec![false; sounding.len()];
+        if self.setting.befores.iter().all(Option::is_none) {
+            return (slurred, follows);
+        }
+        let mut places = vec![None; self.notes.len()];
+        for (i, n) in sounding.iter().enumerate() {
+            places[n.note] = Some(i);
+        }
+        // The place of the first of its string, of each met. In order of their
+        // starts, a note comes after the one it is slurred to.
+        let mut firsts: Vec<usize> = (0..sounding.len()).collect();
+        let mut order: Vec<usize> = (0..sounding.len()).collect();
+        order.sort_by_key(|&i| sounding[i].start.0 + sounding[i].ahead.0);
+        for i in order {
+            let before = self.setting.befores[sounding[i].note];
+            if let Some(before) = before.and_then(|before| places[before]) {
+                firsts[i] = firsts[before];
+                slurred[firsts[i]].push(i);
+                follows[i] = true;
+            }
+        }
+        (slurred, follows)
+    }
+
+    /// `string` of `sounding`, by their places, the first plucked and the others
+    /// slurred, up to `total` samples.
+    fn on_a_string(&self, sounding: &[Sounding], string: &[usize], total: i64) -> Placed {
+        let rate = self.setting.rate;
+        let samples = |time: Micros| signed_sample_at(time, rate).max(0) as u64;
+        let total = total.max(0) as u64;
+        let slurred = string.iter().map(|&i| {
+            let n = &sounding[i];
+            let played = &self.notes[n.note];
+            Slurred {
+                hz: played.hz,
+                start: Micros(n.start.0 + n.ahead.0),
+                emphasis: played.emphasis,
+                level: played.gain * n.gain,
+            }
+        });
+        let slurred: Vec<Slurred> = slurred.collect();
+        let (first, last) = (&sounding[string[0]], &sounding[string[string.len() - 1]]);
+        let key = self.notes[last.note].key;
+        let ends = if self.setting.lets_go {
+            Ends::LetGo(key, samples(last.let_go).min(total))
+        } else {
+            Ends::Faded(
+                key,
+                samples(last.end).min(total),
+                samples(last.fade) as usize,
+            )
+        };
+        let begins = samples(first.start);
+        let mut placed = slurred::placed(
+            self.setting.instrument,
+            &slurred,
+            begins,
+            ends,
+            self.notes[first.note].seed,
+            self.setting.track_gain,
+            rate,
+        );
+        if self.setting.cut.is_some() {
+            let left = usize::try_from(total.saturating_sub(begins)).unwrap_or(usize::MAX);
+            placed.placement.count = placed.placement.count.min(left);
+        }
+        placed
+    }
+
     /// The clips and placements of `sounding`, up to `total` samples: each
     /// pitch, seed, emphasis and attack one clip, as long as its longest note sounds
     /// (Tontreffer's `_notesMixer`).
@@ -898,7 +989,16 @@ impl Rules<'_> {
         };
         let release = samples(release(self.kind));
         let mut placed = Vec::new();
-        for n in sounding {
+        let (slurred, follows) = self.strings(sounding);
+        for (i, n) in sounding.iter().enumerate() {
+            if follows[i] {
+                continue;
+            }
+            if !slurred[i].is_empty() {
+                let string: Vec<usize> = [i].into_iter().chain(slurred[i].clone()).collect();
+                placed.push(self.on_a_string(sounding, &string, total));
+                continue;
+            }
             let written = samples(n.start);
             let early = (-written).max(0);
             let at = written + early;

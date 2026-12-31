@@ -403,6 +403,23 @@ the planner does not guess it from the pitches.
 Cutting by the pitch alone was not enough: another chord on the same string would have sounded
 together with the one before. The harp's strokes are whole, and add where they overlap.
 
+## Slurs on the guitar
+
+`plan/slurred.rs`. A note with `Join::Slur` is slurred to one of another pitch and the same
+hand that ends within 15 ms of its start, the nearest in pitch; no two are slurred to one.
+The notes of a string so linked are planned as the others are (a repeat stops one sooner, a
+fade-out ends it), then gathered into one clip and one placement:
+
+- The clip is a `Run` with the emphasis of each note (`Run::emphases`), at the level the
+  first note has alone. Its steps last from start to start, so a gap or an overlap
+  between two notes is not heard. It holds its release, 400 ms; with
+  `NoteEnd::Fade` the placement cuts it.
+- A note of another gain or weight than the one before is reached by a glide of 10 ms.
+- It is plucked [in step](#in-step) as its first note, which counts as ringing up to
+  its first slur.
+- Its string is that of its lowest note, whatever else sounds: the other notes do not
+  stop for it, as none do outside of `fingerstyle`.
+
 ## The pedal
 
 A note let go while `Track::pedal` is down is held to where it comes up, at most to
@@ -576,11 +593,11 @@ from where a passage takes the string over.
 
 Known limits of this version:
 
-- `Join::Slur` stays `Unsupported` in a melody (the owner's decision); a
-  melody slurs where `Join::Auto` chooses to.
+- `Join::Slur` stays `Unsupported` in a melody (the owner's decision), but on the
+  guitar ([slurs](#slurs-on-the-guitar)); a melody slurs where `Join::Auto` chooses to.
 - Notes of a melody that overlap or start together are an
   `InvalidEvent`: chords and voices are `Style::Harmony`'s.
-- In a harmony, `Join::Slur` is `Unsupported`; `Join::Onset` on the
+- In a harmony, `Join::Slur` is `Unsupported` but on the guitar; `Join::Onset` on the
   flute and the clarinet sets a note's attack, and such a note is never
   slurred into. Notes of one pitch and start merged into one keep the
   first one's gain and seed.

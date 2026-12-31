@@ -7,6 +7,7 @@ use crate::plan::accent;
 use crate::plan::clip::{Clip, run_length};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{Heard, LEAD, coda, release, render_length, repeat_gap};
+use crate::plan::slurred::{self, Ends, Slurred};
 use crate::renderer::{MAX_NOTE, MAX_RUN};
 use crate::sound::{Join, Note, Onset, Sound, Step, StepNote};
 use crate::synth::run::{self, Articulation, LineNote};
@@ -53,6 +54,17 @@ pub(crate) struct MelodyEvent {
 }
 
 impl MelodyEvent {
+    /// As slurs need it.
+    pub(crate) fn written_as(&self) -> slurred::Written {
+        slurred::Written {
+            hz: self.hz,
+            start: self.start,
+            length: self.length,
+            join: self.join,
+            upper: true,
+        }
+    }
+
     pub(crate) fn end(&self) -> Micros {
         Micros(self.start.0.saturating_add(self.length.0))
     }
@@ -117,32 +129,83 @@ pub(crate) fn plan(
             ends,
             heard,
         ),
+        Instrument::Guitar(_) => {
+            let plucked = |k| {
+                one_by_one(
+                    instrument, notes, k, closing, lets_go, track_gain, rate, ends, heard,
+                )
+            };
+            strung(instrument, notes, lets_go, track_gain, rate, plucked)
+        }
         Instrument::Organ(o) => pipes(o, notes, sections, closing, track_gain, rate, ends, heard),
         _ => notes
             .iter()
             .enumerate()
-            .map(|(k, _)| {
-                let (clip, placement) = one_by_one(
+            .map(|(k, note)| {
+                let plucked = one_by_one(
                     instrument, notes, k, closing, lets_go, track_gain, rate, ends, heard,
                 );
-                // Its key let go at its written end, not where it rings on
-                // into the next note.
-                let written = sample_at(notes[k].end(), rate).saturating_sub(placement.at);
-                let written = usize::try_from(written).unwrap_or(usize::MAX);
-                let let_go = LetGo {
-                    key: notes[k].key,
-                    held: placement.count.min(written),
-                };
-                Placed {
-                    clip,
-                    then: None,
-                    placement,
-                    let_go: Some(let_go),
-                }
+                alone(note, plucked, rate)
             })
             .collect(),
     };
     placed.retain(|p| p.placement.count > 0);
+    placed
+}
+
+/// `note` as placed by [`one_by_one`], its key let go at its written end, not
+/// where it rings on into the next note.
+fn alone(note: &MelodyEvent, (clip, placement): (Clip, Placement), rate: u32) -> Placed {
+    let written = sample_at(note.end(), rate).saturating_sub(placement.at);
+    let written = usize::try_from(written).unwrap_or(usize::MAX);
+    let let_go = LetGo {
+        key: note.key,
+        held: placement.count.min(written),
+    };
+    Placed {
+        clip,
+        then: None,
+        placement,
+        let_go: Some(let_go),
+    }
+}
+
+/// A guitar's `notes`, each as `plucked` alone, those slurred together one clip.
+fn strung(
+    guitar: &Instrument,
+    notes: &[MelodyEvent],
+    lets_go: bool,
+    track_gain: f64,
+    rate: u32,
+    plucked: impl Fn(usize) -> (Clip, Placement),
+) -> Vec<Placed> {
+    let mut placed = Vec::with_capacity(notes.len());
+    let mut from = 0;
+    for string in notes.chunk_by(|_, next| next.join == Join::Slur) {
+        let last = from + string.len() - 1;
+        let first = alone(&notes[from], plucked(from), rate);
+        if last == from {
+            placed.push(first);
+        } else {
+            let slurred: Vec<Slurred> = string
+                .iter()
+                .map(|note| Slurred {
+                    hz: note.hz,
+                    start: note.start,
+                    emphasis: note.emphasis,
+                    level: note.gain * note.accent,
+                })
+                .collect();
+            let begins = first.placement.at;
+            let ends = alone(&notes[last], plucked(last), rate);
+            let seed = notes[from].seed;
+            let ends = Ends::of(&ends, lets_go);
+            placed.push(slurred::placed(
+                guitar, &slurred, begins, ends, seed, track_gain, rate,
+            ));
+        }
+        from = last + 1;
+    }
     placed
 }
 

@@ -8,6 +8,7 @@ use crate::plan::clip::Clip;
 use crate::plan::melody::Placed;
 use crate::plan::placement::{Placement, Skip};
 use crate::plan::rules::coda;
+use crate::plan::slurred;
 use crate::renderer::MAX_NOTE;
 use crate::sound::{Note, Sound};
 use crate::time::{Micros, sample_at, samples_for};
@@ -121,6 +122,8 @@ pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<
         }
         match (release(&note, until, fade, rate), again) {
             (Some((held, release)), _) => out.extend([held, release]),
+            // Slurred on a string it holds its release, which goes on too.
+            (None, Some(_)) if slurred::first_of(&note.clip).is_some() => out.push(note),
             (None, Some(again)) => out.push(stopped(note, again, rate)),
             (None, None) => out.push(note),
         }

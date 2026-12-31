@@ -21,6 +21,7 @@ pub(crate) mod rules;
 mod run_tables;
 mod runs;
 mod session;
+mod slurred;
 #[cfg(test)]
 mod tests;
 pub(crate) mod track;

@@ -583,6 +583,14 @@ the tune leaves out its fifths decide. A cut on a note that the melody steps
 down to takes the next higher instead, as the note above has just sounded. An
 ornament that finds its note too short leaves it as it is.
 
+On the guitar `slurred` (`plan/ornaments.rs`) marks the notes hammered on or pulled off
+with `Join::Slur`; all by judgement. Slurred from end to end, the note held after a trill
+came 9 to 14 dB below a pluck. So it is plucked anew after more than two slurs, and a
+trill on an upper note once the string has sounded for 300 ms; a note leaned on for as long
+is left by a pluck. A note shorter than 150 ms that is slurred on into the note held is plucked
+3 dB stronger. Slurred notes take the gain of their pluck, as they are softer by
+themselves.
+
 A wind under `Join::Auto` slurs a note under 120 ms, so the first note of an ornament
 would take the tongue off a note that has one. Where the note as written is tongued
 right after another, the first of its ornament is therefore given the quickest

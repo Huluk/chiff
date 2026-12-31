@@ -20,6 +20,7 @@ mod hits;
 mod in_step;
 mod refusals;
 mod releases;
+mod slurs;
 mod voice;
 mod wind;
 
