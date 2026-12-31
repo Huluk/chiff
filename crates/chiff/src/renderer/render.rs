@@ -352,6 +352,7 @@ impl Renderer {
                             guitar,
                             &run.steps,
                             &run.emphases,
+                            run.palm_mute,
                             run.seed,
                             self.sample_rate,
                             &mut self.scratch,
@@ -586,6 +587,7 @@ fn guitar_note<'a>(guitar: &'a Guitar, note: &Note) -> guitar::Alone<'a> {
         guitar,
         hz: note.hz,
         emphasis: note.emphasis,
+        palm: note.palm_mute,
         seed: note.seed,
     }
 }

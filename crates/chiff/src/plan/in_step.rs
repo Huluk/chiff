@@ -77,6 +77,7 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
             guitar,
             hz,
             emphasis,
+            palm: note.clip.sound().palm_mute(),
             seed,
         };
         let Some(own) = own.swinging(rate) else {

@@ -71,12 +71,14 @@ pub struct Note {
     pub onset: Onset,
     pub key: Option<u8>,
     pub emphasis: f64,
+    pub palm_mute: PalmMute,
 }
 impl Note {
     pub fn new(instrument: Instrument, hz: f64, length: Micros) -> Note;
     pub fn seed(self, seed: u64) -> Note;
     pub fn onset(self, onset: Onset) -> Note;
     pub fn emphasis(self, emphasis: f64) -> Note;
+    pub fn palm_mute(self, palm_mute: PalmMute) -> Note;
     pub fn key(self, key: u8) -> Note;
 }
 
@@ -131,6 +133,7 @@ pub struct Chord {
     pub spread: Spread,
     pub seed: u64,
     pub emphasis: Vec<f64>,
+    pub palm_mute: PalmMute,
     // and private fields
 }
 impl Chord {
@@ -140,6 +143,7 @@ impl Chord {
     pub fn spread(self, spread: Spread) -> Chord;
     pub fn seed(self, seed: u64) -> Chord;
     pub fn emphasis(self, emphasis: Vec<f64>) -> Chord;
+    pub fn palm_mute(self, palm_mute: PalmMute) -> Chord;
     pub fn natural_offsets(
         instrument: &Instrument,
         hz: &[f64],
@@ -236,6 +240,7 @@ pub enum Capability {
     Strums,
     Release,
     Emphasis,
+    PalmMute,
     Live,
 }
 
@@ -351,13 +356,11 @@ impl FluteKind {
 pub struct Guitar {
     pub kind: GuitarKind,
     pub attack: Option<GuitarAttack>,
-    pub palm_mute: PalmMute,
     // and private fields
 }
 impl Guitar {
     pub fn kind(self, kind: GuitarKind) -> Guitar;
     pub fn attack(self, attack: GuitarAttack) -> Guitar;
-    pub fn palm_mute(self, palm_mute: PalmMute) -> Guitar;
 }
 
 #[derive(Default)]
@@ -866,6 +869,7 @@ pub struct TrackNote {
     pub phone: Option<Phone>,
     pub hand: Hand,
     pub emphasis: f64,
+    pub palm_mute: PalmMute,
     // and private fields
 }
 impl TrackNote {
@@ -876,6 +880,7 @@ impl TrackNote {
     pub fn phone(self, phone: impl Into<Phone>) -> TrackNote;
     pub fn hand(self, hand: Hand) -> TrackNote;
     pub fn emphasis(self, emphasis: f64) -> TrackNote;
+    pub fn palm_mute(self, palm_mute: PalmMute) -> TrackNote;
 }
 
 #[derive(Default)]
@@ -897,6 +902,7 @@ pub struct TrackChord {
     pub spread: Spread,
     pub on_beat: OnBeat,
     pub emphasis: Vec<f64>,
+    pub palm_mute: PalmMute,
 }
 impl TrackChord {
     pub fn new(pitches: Vec<Pitch>, start: Micros, length: Micros) -> TrackChord;
@@ -907,6 +913,7 @@ impl TrackChord {
     pub fn spread(self, spread: Spread) -> TrackChord;
     pub fn on_beat(self, on_beat: OnBeat) -> TrackChord;
     pub fn emphasis(self, emphasis: Vec<f64>) -> TrackChord;
+    pub fn palm_mute(self, palm_mute: PalmMute) -> TrackChord;
 }
 
 pub struct TrackHit {

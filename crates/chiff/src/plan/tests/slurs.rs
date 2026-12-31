@@ -66,19 +66,21 @@ fn a_slurred_note_sounds_on_from_the_pluck() {
     assert!((3.0..14.0).contains(&under), "{under}");
 }
 
-/// Under the palm too, it is struck as strongly as open and that very note.
+/// Under the palm too, it is struck as strongly as open and that very note; the
+/// note slurred to it is under the same palm.
 #[test]
 fn a_muted_string_is_slurred_at_the_level_of_its_first_note() {
-    let muted = |events| {
-        let guitar = crate::Guitar::default().palm_mute(crate::PalmMute::USUAL);
-        sound(&Track::new(
-            Instrument::Guitar(guitar),
-            Style::Melody,
-            events,
-        ))
+    let muted = |length| {
+        let note = TrackNote::new(Pitch::Key(45), ms(0), ms(length));
+        Event::Note(note.palm_mute(crate::PalmMute::USUAL))
     };
-    let slur = muted(vec![note(45, 0, 300), slurred(47, 300, 300)]);
-    let alone = muted(vec![note(45, 0, 600)]);
+    let events = vec![muted(300), slurred(47, 300, 300)];
+    let slur = sound(&melody(events.clone()));
+    let harmony = Track::new(guitar(), Style::Harmony(Lead::Highest), events);
+    assert_eq!(slur, sound(&harmony));
+    let open = sound(&melody(vec![note(45, 0, 300), slurred(47, 300, 300)]));
+    assert!(level(&slur, 320, 420) < level(&open, 320, 420) - 3.0);
+    let alone = sound(&melody(vec![muted(600)]));
     let off = |i: usize| f64::from((slur[i] - alone[i]).abs());
     let differs = (0..14_300).map(off).fold(0.0, f64::max);
     assert!(differs < 1e-6, "{differs}");

@@ -29,7 +29,8 @@ sound      = {"note": note} | {"run": run} | {"chord": chord} | {"hit": hit}
            | {"release": note}
 note       = {"instrument": instrument, "hz": number, "length": micros,
               "seed"?: u64 = 0, "onset"?: onset = "natural",
-              "key"?: key | null = null, "emphasis"?: number = 0}
+              "key"?: key | null = null, "emphasis"?: number = 0,
+              "palm_mute"?: percent = 0}
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
 run        = {"instrument": instrument, "steps": [step, ...],
               "seed"?: u64 = 0}
@@ -41,7 +42,7 @@ chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
               "accent"?: accent | null = null,
               "direction"?: direction = "rising",
               "spread"?: spread = "natural", "seed"?: u64 = 0,
-              "emphasis"?: [number, ...] = []}
+              "emphasis"?: [number, ...] = [], "palm_mute"?: percent = 0}
 accent     = {"index": u64, "boost_db": number}
 direction  = "rising" | "falling"
 spread     = "natural" | {"offsets": [micros, ...]}
@@ -56,8 +57,7 @@ instrument = {"plain_tone": {}} | {"claves": {}} | {"metronome": {}}
            | {"piano": {"kind"?: "grand" | "upright" = "grand",
                         "pedal"?: "up" | "down" = "up"}}
            | {"guitar": {"kind"?: guitar_kind = "flat_top",
-                         "attack"?: attack | null = null,
-                         "palm_mute"?: percent = 0}}
+                         "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
                         "vibrato"?: number = 1}}
            | {"organ": {"registration"?: [stop, ...] = ["principal_8", "octave_4"],
@@ -140,6 +140,9 @@ key        = an integer from 0 to 127
   (`CHIFF_ERROR_INVALID_EMPHASIS`); any other but 0 is
   `CHIFF_ERROR_UNSUPPORTED` on an instrument without it, for now all but
   the piano, the guitar, the harp, the flute and the clarinet. It does not take `null`.
+- `palm_mute` is that of `Note` and `Chord`, 0 for none
+  ([palm mutes](../instruments/guitar.md#palm-mutes)); any other is
+  `CHIFF_ERROR_UNSUPPORTED` on all but the guitar.
 - A voice ([its page](../instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a
@@ -298,7 +301,8 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                        "weight"?: number | null = null, "join"?: join = "auto",
                        "phone"?: phone | null = null,
                        "hand"?: "upper" | "lower" = "upper",
-                       "emphasis"?: number = 0}}
+                       "emphasis"?: number = 0,
+                       "palm_mute"?: percent = 0}}
            | {"chord": {"pitches": [pitch, ...], "start": micros,
                         "length": micros, "gain_db"?: number = 0,
                         "weight"?: number | null = null,
@@ -306,7 +310,8 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                         "direction"?: direction = "rising",
                         "spread"?: spread = "natural",
                         "on_beat"?: "highest" | "first" | "last" = "highest",
-                        "emphasis"?: [number, ...] = []}}
+                        "emphasis"?: [number, ...] = [],
+                        "palm_mute"?: percent = 0}}
            | {"hit": {"start": micros, "strength"?: strength = "plain",
                       "gain_db"?: number = 0}}
 pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}

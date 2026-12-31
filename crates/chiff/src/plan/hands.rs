@@ -322,6 +322,7 @@ fn notes_of(chord: &TrackChord, hands: &[Hand]) -> Vec<Event> {
                 weight: chord.weight,
                 hand,
                 emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
+                palm_mute: chord.palm_mute,
                 ..TrackNote::new(pitch, chord.start, chord.length)
             })
         })

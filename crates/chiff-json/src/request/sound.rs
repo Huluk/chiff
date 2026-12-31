@@ -1,8 +1,8 @@
 //! The sounds of a request: notes, runs, chords and hits.
 
 use chiff::{
-    Accent, Chord, Direction, Hit, Join, Micros, Note, OnBeat, Onset, Phone, Run, Sound, Spread,
-    Step, Strength,
+    Accent, Chord, Direction, Hit, Join, Micros, Note, OnBeat, Onset, PalmMute, Phone, Run, Sound,
+    Spread, Step, Strength,
 };
 use serde::Deserialize;
 
@@ -32,6 +32,9 @@ pub(super) struct NoteJson {
     key: Option<i64>,
     #[serde(default)]
     emphasis: f64,
+    /// In per cent.
+    #[serde(default)]
+    palm_mute: u8,
     /// Undocumented, outside the promises of the interface: renders only
     /// the start of a flute's or a clarinet's note, as Tontreffer caches
     /// it (`chiff::Renderer::__render_start`).
@@ -104,6 +107,9 @@ pub(super) struct ChordJson {
     seed: u64,
     #[serde(default)]
     emphasis: Vec<f64>,
+    /// In per cent.
+    #[serde(default)]
+    palm_mute: u8,
 }
 
 #[derive(Deserialize)]
@@ -152,7 +158,8 @@ impl NoteJson {
         let mut note = Note::new(self.instrument.into(), self.hz, Micros(self.length))
             .seed(self.seed)
             .onset(self.onset.into())
-            .emphasis(self.emphasis);
+            .emphasis(self.emphasis)
+            .palm_mute(PalmMute::percent(self.palm_mute));
         note.key = narrow(self.key, None)?;
         Ok(note)
     }
@@ -181,6 +188,7 @@ impl TryFrom<SoundJson> for Sound {
                     .direction(chord.direction.into())
                     .spread(chord.spread.into())
                     .emphasis(chord.emphasis)
+                    .palm_mute(PalmMute::percent(chord.palm_mute))
                     .seed(chord.seed);
                 if let Some(accent) = chord.accent {
                     built = built.accent(Accent::new(accent.index, accent.boost_db));

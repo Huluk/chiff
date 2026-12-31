@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::instrument::{GuitarKind, Instrument, PianoPedal, cello, claves, metronome};
+use crate::instrument::{GuitarKind, Instrument, PalmMute, PianoPedal, cello, claves, metronome};
 use crate::math;
 use crate::math::note_of;
 use crate::plan::mix::level_at;
@@ -73,7 +73,7 @@ impl Course {
     fn of(clip: &Clip) -> Course {
         let sound = clip.sound();
         let note = |hz: f64| {
-            let (softer, faster) = muted(sound.instrument(), hz);
+            let (softer, faster) = muted(sound.palm_mute(), hz);
             let shape = match shape_of(sound.instrument(), hz) {
                 Shape::Falls(decay) => Shape::Falls(decay + faster),
                 shape => shape,
@@ -195,18 +195,15 @@ fn among_keys(hz: f64) -> (usize, f64) {
     (i, x - i as f64)
 }
 
-/// How much softer, in dB, a note at `hz` is than unmuted, and how much faster
+/// How much softer, in dB, a note at `hz` is under `palm` than open, and how much faster
 /// it falls, in dB per second.
-fn muted(instrument: &Instrument, hz: f64) -> (f64, f64) {
-    let Instrument::Guitar(guitar) = instrument else {
-        return (0.0, 0.0);
-    };
+fn muted(palm: PalmMute, hz: f64) -> (f64, f64) {
     let (i, t) = among_keys(hz);
     let [usual, firm] = MUTED.map(|by_key| {
         let ((a, b), (c, d)) = (by_key[i], by_key[i + 1]);
         (a + (c - a) * t, b + (d - b) * t)
     });
-    let half = f64::from(guitar.palm_mute.firmness()) / 50.0;
+    let half = f64::from(palm.firmness()) / 50.0;
     if half <= 1.0 {
         return (half * usual.0, half * usual.1);
     }
@@ -380,18 +377,20 @@ mod tests {
         ];
         let mut chords = line.clone();
         chords.extend([note(48, 0, 900), note(52, 0, 900), note(43, 900, 900)]);
-        for instrument in [
+        let open = [
             Instrument::Piano(Piano::default()),
             Instrument::Harpsichord(Harpsichord::default()),
             Instrument::Harp(Harp::default()),
             Instrument::Guitar(Guitar::default()),
-            Instrument::Guitar(Guitar::default().palm_mute(PalmMute::USUAL)),
-            Instrument::Guitar(Guitar::default().palm_mute(PalmMute::FIRM)),
             Instrument::Flute(Flute::default()),
             Instrument::Clarinet(Clarinet::default()),
             Instrument::PlainTone(PlainTone::default()),
             Instrument::Cello(Cello::default()),
-        ] {
+        ]
+        .map(|instrument| (instrument, PalmMute::OFF));
+        let muted = [PalmMute::USUAL, PalmMute::FIRM]
+            .map(|palm| (Instrument::Guitar(Guitar::default()), palm));
+        for (instrument, palm) in open.into_iter().chain(muted) {
             let kind = instrument.kind();
             for (style, events, within) in [
                 (Style::Melody, &line, 1.5),
@@ -400,7 +399,13 @@ mod tests {
                 if kind == InstrumentKind::Cello && style != Style::Melody {
                     continue;
                 }
-                let track = Track::new(instrument.clone(), style, events.clone());
+                let mut events = events.clone();
+                for event in &mut events {
+                    if let Event::Note(note) = event {
+                        note.palm_mute = palm;
+                    }
+                }
+                let track = Track::new(instrument.clone(), style, events);
                 let (got, want) = (estimated(&session, &track), measured(&session, &track));
                 assert!((got - want).abs() < within, "{kind:?}: {got} for {want}");
                 let louder = estimated(&session, &track.gain_db(-7.0));

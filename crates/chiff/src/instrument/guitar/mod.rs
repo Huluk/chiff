@@ -64,6 +64,7 @@ pub(crate) struct Alone<'a> {
     pub(crate) guitar: &'a Guitar,
     pub(crate) hz: f64,
     pub(crate) emphasis: f64,
+    pub(crate) palm: PalmMute,
     pub(crate) seed: u64,
 }
 
@@ -79,12 +80,19 @@ impl Alone<'_> {
             start: Micros(0),
             attack: self.guitar.attack.unwrap_or(GuitarAttack::Finger),
             strummed: false,
-            palm: self.guitar.palm_mute,
+            palm: self.palm,
             emphasis: self.emphasis,
             gain: 1.0,
             place: drawn(string, self.seed).place,
         };
         Played::new(kind, &[stroke], self.seed, rate)
+    }
+
+    /// The same with the palm lifted, if it lies on the strings: a muted sound is
+    /// played as strongly as the same one open, so it takes that one's level.
+    fn unmuted(&self, rate: u32) -> Option<Played> {
+        let palm = PalmMute::OFF;
+        (self.palm != palm).then(|| Alone { palm, ..*self }.played(rate))
     }
 
     /// How its string swings.
@@ -101,11 +109,9 @@ impl Alone<'_> {
         scratch: &mut Scratch,
         out: &mut Vec<f32>,
     ) -> usize {
-        let unmuted = unmuted(self.guitar);
-        let open = unmuted.as_ref().map(|guitar| Alone { guitar, ..*self });
         hold(
             &self.played(rate),
-            open.map(|open| open.played(rate)).as_ref(),
+            self.unmuted(rate).as_ref(),
             Micros(0),
             length,
             self.seed,
@@ -126,13 +132,9 @@ impl Alone<'_> {
         out: &mut Vec<f32>,
     ) -> usize {
         let held = samples_for(held, rate) as usize;
-        let unmuted = unmuted(self.guitar);
-        let open = unmuted.as_ref().map(|guitar| Alone { guitar, ..*self });
-        let open = open.map(|open| open.played(rate));
-        let played = self.played(rate);
         let_go(
-            &played,
-            open.as_ref(),
+            &self.played(rate),
+            self.unmuted(rate).as_ref(),
             LEVELLED,
             held,
             self.seed,
@@ -141,13 +143,6 @@ impl Alone<'_> {
             out,
         )
     }
-}
-
-/// `guitar` with the palm lifted, if it lies on the strings: a muted sound is
-/// played as strongly as the same one open, so it takes that one's level.
-fn unmuted(guitar: &Guitar) -> Option<Guitar> {
-    let muted = guitar.palm_mute != PalmMute::OFF;
-    muted.then(|| guitar.clone().palm_mute(PalmMute::OFF))
 }
 
 /// Which note `hz` is on the strings of `guitar`, as a MIDI note, fractions
@@ -165,6 +160,14 @@ pub(crate) fn strings_at(guitar: &Guitar, hz: &[f64]) -> Vec<usize> {
 /// The strings of `chord`, each starting at its offset in `starts`.
 fn strummed(guitar: &Guitar, chord: &Chord, starts: &[Micros], rate: u32) -> Played {
     strummed_on(guitar, chord, starts, u8::MAX, rate)
+}
+
+/// The same with the palm lifted, if it lies on the strings, for its level
+/// ([`Alone::unmuted`]).
+fn unmuted(guitar: &Guitar, chord: &Chord, starts: &[Micros], rate: u32) -> Option<Played> {
+    let open = || chord.clone().palm_mute(PalmMute::OFF);
+    let muted = chord.palm_mute != PalmMute::OFF;
+    muted.then(|| strummed(guitar, &open(), starts, rate))
 }
 
 /// Those `strings` of `chord`, a bit each, the lowest string's the lowest, as they
@@ -195,7 +198,7 @@ fn strummed_on(
                 start: starts[i],
                 attack: strum_attack(guitar, kind),
                 strummed: true,
-                palm: guitar.palm_mute,
+                palm: chord.palm_mute,
                 emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
                 gain: from_db(kind.strings[on[i]].level + drawn.level + accent),
                 place: drawn.place,
@@ -216,7 +219,7 @@ pub(crate) fn render_chord(
     out: &mut Vec<f32>,
 ) -> usize {
     let played = strummed(guitar, chord, starts, rate);
-    let open = unmuted(guitar).map(|guitar| strummed(&guitar, chord, starts, rate));
+    let open = unmuted(guitar, chord, starts, rate);
     let open = open.as_ref();
     let levelled = levelled(chord, starts);
     if levelled == chord.length {
@@ -248,7 +251,7 @@ pub(crate) fn render_strings(
 ) -> usize {
     let level = Level::held(scratch, |scratch| {
         let whole = strummed(guitar, chord, starts, rate);
-        let open = unmuted(guitar).map(|guitar| strummed(&guitar, chord, starts, rate));
+        let open = unmuted(guitar, chord, starts, rate);
         let levelled = levelled(chord, starts);
         level_of(&whole, open.as_ref(), levelled, chord.seed, rate, scratch)
     });
@@ -288,7 +291,7 @@ pub(crate) fn let_go_chord(
     out: &mut Vec<f32>,
 ) -> usize {
     let played = strummed(guitar, chord, starts, rate);
-    let open = unmuted(guitar).map(|guitar| strummed(&guitar, chord, starts, rate));
+    let open = unmuted(guitar, chord, starts, rate);
     let levelled = levelled(chord, starts);
     let_go(
         &played,
@@ -334,13 +337,7 @@ pub(crate) fn render_run(
     out: &mut Vec<f32>,
 ) -> usize {
     let (sound, last) = run::sound(guitar, steps, seed, RELEASE, rate);
-    if let Some(open) = unmuted(guitar) {
-        let (whole, last) = run::sound(&open, steps, seed, RELEASE, rate);
-        let level = heard(whole, last, RELEASE_FADE, rate, scratch, &mut Vec::new());
-        level.finish(&sound, samples_for(RELEASE_FADE, rate) as usize, out);
-    } else {
-        heard(sound, last, RELEASE_FADE, rate, scratch, out);
-    }
+    heard(sound, last, RELEASE_FADE, rate, scratch, out);
     if steps.iter().all(|step| matches!(step, Step::Rest(_))) {
         return 0;
     }
@@ -348,21 +345,23 @@ pub(crate) fn render_run(
 }
 
 /// Appends `steps` of a track, slurred on one string, the first plucked, to `out`
-/// at `rate`, each with its emphasis of `emphases`: as loud as the first plucked
-/// alone. The last is let go at its end, the body ringing out over [`RELEASE`].
+/// at `rate`, under `palm`, each with its emphasis of `emphases`: as loud as the
+/// first plucked alone. The last is let go at its end, the body ringing out over [`RELEASE`].
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_slurred(
     guitar: &Guitar,
     steps: &[Step],
     emphases: &[f64],
+    palm: PalmMute,
     seed: u64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) {
-    let (sound, alone) = run::slurred(guitar, steps, emphases, seed, RELEASE, rate);
+    let (sound, alone) = run::slurred(guitar, steps, emphases, palm, seed, RELEASE, rate);
     let (alone, start) = alone.sound(LEVELLED, END, seed);
     // Muted, it starts otherwise than open.
-    let start = start.filter(|_| guitar.palm_mute == PalmMute::OFF);
+    let start = start.filter(|_| palm == PalmMute::OFF);
     let level = Level::of(alone, start, rate, FADE, PEAK, scratch);
     level.finish(&sound, samples_for(RELEASE_FADE, rate) as usize, out);
 }

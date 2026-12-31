@@ -9,11 +9,13 @@ use super::kinds::{Response, along, db_at};
 /// lifted, the default, it changes nothing.
 ///
 /// ```
-/// use chiff::{Guitar, PalmMute};
+/// use chiff::{Guitar, Instrument, Micros, Note, PalmMute};
 ///
-/// let muted = Guitar::default().palm_mute(PalmMute::percent(50));
+/// let guitar = Instrument::Guitar(Guitar::default());
+/// let open = Note::new(guitar, 82.41, Micros::from_millis(300));
+/// assert_eq!(open.palm_mute, PalmMute::OFF);
+/// let muted = open.palm_mute(PalmMute::percent(50));
 /// assert_eq!(muted.palm_mute.firmness(), 50);
-/// assert_eq!(Guitar::default().palm_mute, PalmMute::OFF);
 /// ```
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct PalmMute {

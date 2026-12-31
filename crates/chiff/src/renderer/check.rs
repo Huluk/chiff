@@ -3,7 +3,7 @@
 use super::{MAX_NOTE, MAX_RUN, Renderer};
 use crate::error::{DataSet, Error};
 use crate::instrument::{
-    Capability, Harpsichord, Instrument, Organ, OrganStops, Voice, cello, guitar, harp,
+    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, Voice, cello, guitar, harp,
     harpsichord, organ, piano, plain_tone, voice,
 };
 use crate::sound::{Chord, Join, MAX_BOOST_DB, Note, Onset, Run, Sound, Spread, Step};
@@ -69,7 +69,7 @@ impl Renderer {
 
     /// When each note of `chord` starts, if it can be rendered: its
     /// pitches, its length, at most `longest`, accent (index, then boost),
-    /// emphases and spread checked in that order.
+    /// emphases, palm and spread checked in that order.
     pub(crate) fn check_chord(&self, chord: &Chord, longest: Micros) -> Result<Vec<Micros>, Error> {
         let notes = chord.hz.len();
         for (i, &hz) in chord.hz.iter().enumerate() {
@@ -90,6 +90,7 @@ impl Renderer {
             }
         }
         check_emphases(&chord.instrument, &chord.emphasis, notes)?;
+        check_palm(&chord.instrument, chord.palm_mute)?;
         let offsets = match &chord.spread {
             Spread::Natural => Chord::natural_offsets(
                 &chord.instrument,
@@ -252,7 +253,7 @@ impl Renderer {
     }
 
     /// Whether `note` can be rendered: its onset supported first, then its
-    /// pitch, key, length, at most `longest`, onset and emphasis checked in
+    /// pitch, key, length, at most `longest`, onset, emphasis and palm checked in
     /// that order.
     pub(super) fn check_note(&self, note: &Note, longest: Micros) -> Result<(), Error> {
         let tongued = match note.onset {
@@ -272,7 +273,10 @@ impl Renderer {
                     at: None,
                 })
             }
-            _ => check_emphasis(&note.instrument, note.emphasis),
+            _ => {
+                check_emphasis(&note.instrument, note.emphasis)?;
+                check_palm(&note.instrument, note.palm_mute)
+            }
         }
     }
 }
@@ -302,6 +306,14 @@ pub(crate) fn check_emphases(
     }
     if emphases.iter().any(|&e| e != 0.0) && !instrument.supports(Capability::Emphasis) {
         return Err(unsupported(instrument, Capability::Emphasis));
+    }
+    Ok(())
+}
+
+/// Whether `palm` can rest on the strings of `instrument`.
+pub(crate) fn check_palm(instrument: &Instrument, palm: PalmMute) -> Result<(), Error> {
+    if palm != PalmMute::OFF && !instrument.supports(Capability::PalmMute) {
+        return Err(unsupported(instrument, Capability::PalmMute));
     }
     Ok(())
 }

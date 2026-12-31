@@ -1,6 +1,6 @@
 //! What a caller plans: tracks of events, in styles.
 
-use crate::instrument::{Instrument, Phone};
+use crate::instrument::{Instrument, PalmMute, Phone};
 use crate::sound::{Accent, Direction, Join, Spread, Strength};
 use crate::time::Micros;
 
@@ -283,6 +283,10 @@ pub struct TrackNote {
     /// 0 as it is ([`crate::Note::emphasis`]); apart from its gain and its
     /// weight, which change its level or its time.
     pub emphasis: f64,
+    /// How firmly the palm rests on the strings it is played on, by default not at
+    /// all; on any instrument but the guitar [`crate::Error::Unsupported`].
+    /// A note slurred to another ([`Join::Slur`]) sounds under the palm of that one.
+    pub palm_mute: PalmMute,
     /// Whether the note right after it is of the same ornament: it goes on
     /// into that one however long both are, slurred on a wind, legato on the
     /// organ whatever its touch.
@@ -308,6 +312,7 @@ impl TrackNote {
             phone: None,
             hand: Hand::Upper,
             emphasis: 0.0,
+            palm_mute: PalmMute::OFF,
             goes_on: false,
             stands_for: None,
             ornaments: None,
@@ -354,6 +359,11 @@ impl TrackNote {
     pub fn emphasis(self, emphasis: f64) -> TrackNote {
         TrackNote { emphasis, ..self }
     }
+
+    /// Played with the palm on the strings, [`TrackNote::palm_mute`].
+    pub fn palm_mute(self, palm_mute: PalmMute) -> TrackNote {
+        TrackNote { palm_mute, ..self }
+    }
 }
 
 /// Which note of a rolled or strummed chord is on the beat, heard at the
@@ -395,6 +405,11 @@ pub struct TrackChord {
     /// The emphasis of each of its notes, one per pitch in their order, or
     /// none: 0 for every note ([`crate::Chord::emphasis`]).
     pub emphasis: Vec<f64>,
+    /// How firmly the palm rests on the strings, by default not at all; on any
+    /// instrument but the guitar [`crate::Error::Unsupported`]. In
+    /// [`Style::Strums`] it also stops the strings still ringing under a lighter
+    /// palm or none.
+    pub palm_mute: PalmMute,
 }
 
 impl TrackChord {
@@ -412,6 +427,7 @@ impl TrackChord {
             spread: Spread::Natural,
             on_beat: OnBeat::Highest,
             emphasis: Vec::new(),
+            palm_mute: PalmMute::OFF,
         }
     }
 
@@ -452,6 +468,11 @@ impl TrackChord {
     /// One per pitch, or none, [`TrackChord::emphasis`].
     pub fn emphasis(self, emphasis: Vec<f64>) -> TrackChord {
         TrackChord { emphasis, ..self }
+    }
+
+    /// Struck with the palm on the strings, [`TrackChord::palm_mute`].
+    pub fn palm_mute(self, palm_mute: PalmMute) -> TrackChord {
+        TrackChord { palm_mute, ..self }
     }
 }
 

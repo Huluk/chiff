@@ -108,6 +108,9 @@ pub enum Capability {
     /// and each note of a chord, [`crate::Chord::emphasis`]. The piano, the
     /// guitar, the harp, the flute and the clarinet have it.
     Emphasis,
+    /// A palm resting on the strings, [`crate::Note::palm_mute`], also of a
+    /// chord and in a track. The guitar has it.
+    PalmMute,
     /// Played live, each note as long as its key happens to be down
     /// ([`crate::Live`]). The cello and the voice start a note otherwise when
     /// it is held longer, and the percussion holds none.
@@ -430,9 +433,6 @@ pub struct Guitar {
     /// How the strings are struck; by default none: a note alone with a
     /// finger, a strum with a pick on steel, a finger on nylon.
     pub attack: Option<GuitarAttack>,
-    /// How firmly the palm of the plucking hand mutes the strings, by default
-    /// not at all.
-    pub palm_mute: PalmMute,
     /// How far its open strings are tuned above those at A4 = 440 Hz, in
     /// semitones, given by the planner.
     pub(crate) strung: f64,
@@ -448,12 +448,6 @@ impl Guitar {
             attack: Some(attack),
             ..self
         }
-    }
-
-    /// Plays every note under a palm resting on the strings: short and dull,
-    /// for rhythm playing.
-    pub fn palm_mute(self, palm_mute: PalmMute) -> Guitar {
-        Guitar { palm_mute, ..self }
     }
 }
 
@@ -580,55 +574,52 @@ impl Instrument {
                     | Capability::Strums
                     | Capability::Melody
                     | Capability::Harmony
-            ) | (InstrumentKind::Guitar, Capability::Run | Capability::Slur)
-                | (
-                    InstrumentKind::Flute | InstrumentKind::Clarinet,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Tongued
-                        | Capability::Slur
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Cello,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Tongued
-                        | Capability::Slur
-                        | Capability::Melody
-                )
-                | (
-                    InstrumentKind::Voice,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Slur
-                        | Capability::Phone
-                        | Capability::Melody
-                )
-                | (
-                    InstrumentKind::Organ,
-                    Capability::Note
-                        | Capability::Run
-                        | Capability::Chord
-                        | Capability::Melody
-                        | Capability::Harmony
-                )
-                | (
-                    InstrumentKind::Claves | InstrumentKind::Metronome,
-                    Capability::Hit
-                )
-                | (
-                    InstrumentKind::PlainTone
-                        | InstrumentKind::Piano
-                        | InstrumentKind::Harp
-                        | InstrumentKind::Harpsichord
-                        | InstrumentKind::Guitar
-                        | InstrumentKind::Flute
-                        | InstrumentKind::Clarinet
-                        | InstrumentKind::Organ,
-                    Capability::Live
-                )
+            ) | (
+                InstrumentKind::Guitar,
+                Capability::Run | Capability::Slur | Capability::PalmMute
+            ) | (
+                InstrumentKind::Flute | InstrumentKind::Clarinet,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Tongued
+                    | Capability::Slur
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Cello,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Tongued
+                    | Capability::Slur
+                    | Capability::Melody
+            ) | (
+                InstrumentKind::Voice,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Slur
+                    | Capability::Phone
+                    | Capability::Melody
+            ) | (
+                InstrumentKind::Organ,
+                Capability::Note
+                    | Capability::Run
+                    | Capability::Chord
+                    | Capability::Melody
+                    | Capability::Harmony
+            ) | (
+                InstrumentKind::Claves | InstrumentKind::Metronome,
+                Capability::Hit
+            ) | (
+                InstrumentKind::PlainTone
+                    | InstrumentKind::Piano
+                    | InstrumentKind::Harp
+                    | InstrumentKind::Harpsichord
+                    | InstrumentKind::Guitar
+                    | InstrumentKind::Flute
+                    | InstrumentKind::Clarinet
+                    | InstrumentKind::Organ,
+                Capability::Live
+            )
         )
     }
 }
@@ -702,6 +693,7 @@ mod tests {
             Capability::Strums,
             Capability::Release,
             Capability::Emphasis,
+            Capability::PalmMute,
             Capability::Live,
         ];
         for (instrument, kind) in all {
@@ -730,6 +722,7 @@ mod tests {
                     Capability::Chord => harp || guitar || organ || keyboard,
                     Capability::Strums => harp || guitar,
                     Capability::Emphasis => piano || guitar || harp || wind,
+                    Capability::PalmMute => guitar,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
                     Capability::Run => wind || organ || voice || cello || guitar,

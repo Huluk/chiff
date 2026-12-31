@@ -26,10 +26,8 @@ const FADE: f64 = 0.03;
 const LEVEL: f64 = 0.05;
 
 fn play(key: u8, palm: PalmMute) -> Result<Vec<f64>> {
-    let guitar = Guitar::default()
-        .attack(chiff::GuitarAttack::Pick)
-        .palm_mute(palm);
-    let note = Note::new(Instrument::Guitar(guitar), hz_of(key), Micros(1_200_000));
+    let guitar = Instrument::Guitar(Guitar::default().attack(chiff::GuitarAttack::Pick));
+    let note = Note::new(guitar, hz_of(key), Micros(1_200_000)).palm_mute(palm);
     let sound = Renderer::new(PLAYED)
         .and_then(|mut r| r.render(&Sound::Note(note)))
         .map_err(|e| Error::new(e.to_string()))?;
