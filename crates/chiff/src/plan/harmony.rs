@@ -315,10 +315,10 @@ impl Rules<'_> {
         }
     }
 
-    /// The own attack of a note at `hz` on a wind.
-    fn attack_at(&self, hz: f64) -> Micros {
+    /// The own attack of a note at `hz`, played at `emphasis`, on a wind.
+    fn attack_at(&self, hz: f64, emphasis: f64) -> Micros {
         match self.setting.instrument {
-            Instrument::Flute(f) => flute::attack_at(hz, flute::alone(f.sound)),
+            Instrument::Flute(f) => flute::attack_at(hz, emphasis, flute::alone(f.sound)),
             Instrument::Clarinet(c) => clarinet::attack_at(hz, c.sound),
             _ => Micros(0),
         }
@@ -515,7 +515,7 @@ impl Rules<'_> {
                         (_, Join::Onset(Onset::Tongued { attack_fraction })) => attack_fraction,
                         (Some(articulation), _) => run::tongued_share(
                             n.length,
-                            self.attack_at(played.hz),
+                            self.attack_at(played.hz, played.emphasis),
                             closely.contains(&(self.id(n.note), n.start)),
                             articulation,
                         ),
@@ -782,7 +782,8 @@ impl Rules<'_> {
             .map(|n| {
                 let at = (self.id(n.note), n.start);
                 let (into, out) = (into.get(&at), out_of.get(&at));
-                let hz = self.notes[n.note].hz;
+                let played = &self.notes[n.note];
+                let hz = played.hz;
                 Sounding {
                     start: into.map_or(n.start, |j| j.in_from),
                     end: out.map_or(n.end, |j| j.out_to),
@@ -791,7 +792,7 @@ impl Rules<'_> {
                     fade_in: into.map_or(n.fade_in, |j| Micros(j.in_to.0 - j.in_from.0)),
                     entry: match into {
                         Some(_) => Some((
-                            self.attack_at(hz).times(n.attack),
+                            self.attack_at(hz, played.emphasis).times(n.attack),
                             Micros((1e6 / hz).ceil() as i64),
                         )),
                         None => n.entry,

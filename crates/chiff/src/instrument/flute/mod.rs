@@ -333,15 +333,15 @@ const FLUTTER_TOP: &LinearCurve = &[(64, 40.0), (78, 70.0), (88, 150.0)];
 const FLUTTER_LOW: f64 = 12.0;
 const FLUTTER_SHARE: f64 = 0.2;
 
-/// The concert flute's air, 17 dB under its low band up to B5, 11 from
-/// D6.
-const AIR: &LinearCurve = &[(83, 0.14), (86, 0.28)];
+/// The concert flute's air, 17 dB under its low band up to B5, 19 from D6: by
+/// ear, as [`PUFF`] and [`HIGH_PUFF`] from D6 are (`tuning/flute`).
+const AIR: &LinearCurve = &[(83, 0.14), (86, 0.11)];
 
-/// The concert flute's puff, 5 dB at the start up to B5 and 14 from D6.
-const PUFF: &LinearCurve = &[(83, 5.0), (86, 14.0)];
+/// The concert flute's puff, 5 dB at the start up to B5 and 8 from D6.
+const PUFF: &LinearCurve = &[(83, 5.0), (86, 8.0)];
 
-/// The air's share of the puff, rising to all of it along with the puff.
-const HIGH_PUFF: &LinearCurve = &[(83, 0.3), (86, 1.0)];
+/// The air's share of the puff, falling as the puff grows.
+const HIGH_PUFF: &LinearCurve = &[(83, 0.3), (86, 0.1)];
 
 /// How long the breath outlasts the tone, as the recorded notes' by
 /// 50–130 ms.
@@ -553,11 +553,25 @@ fn breath_at(hz: f64, cents: f64, alone: Option<FluteKind>) -> GatedBreath {
     }
 }
 
-/// The flute's own attack at `hz`, of the kinds playing there or of
-/// `alone`: a raised-cosine fade.
-pub(crate) fn attack_at(hz: f64, alone: Option<FluteKind>) -> Micros {
-    Micros((geometric_mean(hz, |k| curve_at(k.speech, hz), alone) * 1000.0).round() as i64)
+/// The flute's own attack at `hz`, played at `emphasis`, of the kinds playing
+/// there or of `alone`: a raised-cosine fade. Up high it is quicker the
+/// stronger the note and slower the gentler, but no slower than
+/// [`SLOWEST_ATTACK`].
+pub(crate) fn attack_at(hz: f64, emphasis: f64, alone: Option<FluteKind>) -> Micros {
+    let own = geometric_mean(hz, |k| curve_at(k.speech, hz), alone);
+    let by = emphasis::attack(note_of(hz), emphasis);
+    let ms = if by > 1.0 {
+        math::min(own * by, math::max(own, SLOWEST_ATTACK))
+    } else {
+        own * by
+    };
+    Micros((ms * 1000.0).round() as i64)
 }
+
+/// How long a gentle note's attack may be made, in ms: a tongued note goes on
+/// as one of the flute's own attack once that is over, see
+/// [`run::ARTICULATION`].
+const SLOWEST_ATTACK: f64 = 380.0;
 
 /// How long after the fundamental the partial at `partial_hz` of a note
 /// at `hz` sets in, in seconds: the overtones a little later, those above
@@ -581,7 +595,7 @@ pub(crate) fn alone(sound: FluteSound) -> Option<FluteKind> {
 /// When a note at `hz`, played at `emphasis`, its attack `share` of its own,
 /// is heard to start.
 pub(crate) fn attack_point(hz: f64, share: f64, alone: Option<FluteKind>, emphasis: f64) -> Micros {
-    let attack = attack_at(hz, alone).times(share);
+    let attack = attack_at(hz, emphasis, alone).times(share);
     let partials = harmonics_at(hz, emphasis, alone);
     let delays: Vec<f64> = (1..=partials.len())
         .map(|n| bloom(n as f64 * hz, hz, alone) * share)
@@ -615,7 +629,7 @@ pub(crate) fn render_note(
     let alone = alone(flute.sound);
     let cents = vibrato_cents(flute.vibrato);
     let partials = harmonics_at(hz, emphasis, alone);
-    let own = attack_at(hz, alone);
+    let own = attack_at(hz, emphasis, alone);
     let envelopes = bloom_envelopes(
         |partial, f| {
             if share == 1.0 {

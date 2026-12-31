@@ -110,9 +110,9 @@ pub mod tuning {
         pub use crate::synth::emphasis::{Change, HZ, Row};
     }
 
-    /// What the flutes' emphasis changes.
+    /// What the flutes' emphasis changes, and the breath of high notes.
     pub mod flute {
-        pub use crate::instrument::flute::tuning::emphasis;
+        pub use crate::instrument::flute::tuning::{attack, emphasis, high_breath};
     }
 
     /// The guitars' strings and bodies, their emphasis, their slurs and the palm on them.

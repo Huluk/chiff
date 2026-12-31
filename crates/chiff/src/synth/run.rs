@@ -199,7 +199,8 @@ fn on_time(
 
 /// What a run of `notes` renders and where each sounds, `total` samples
 /// at `rate` long, each read at most up to `until`, as `articulation`
-/// plays it by an instrument whose own attack at a pitch is `attack_at`;
+/// plays it by an instrument whose own attack at a pitch and an emphasis is
+/// `attack_at`;
 /// a note with a rest after it, or none, sounds on for `closing`, its
 /// release, at most up to the next. `total` and `until` hold the release
 /// of the last. A note heard `ahead` after it starts, starts that much sooner,
@@ -217,7 +218,7 @@ pub(crate) fn plan(
     closing: Micros,
     articulation: &Articulation,
     rate: u32,
-    attack_at: impl Fn(f64) -> Micros,
+    attack_at: impl Fn(f64, f64) -> Micros,
     ahead: Ahead,
 ) -> RunPlan {
     let slurred: Vec<bool> = (0..notes.len())
@@ -235,7 +236,8 @@ pub(crate) fn plan(
                 Join::Onset(_) => 1.0,
                 _ => {
                     let closely = k > 0 && note.start == notes[k - 1].end() && !slurred[k];
-                    tongued_share(note.length, attack_at(note.hz), closely, articulation)
+                    let attack = attack_at(note.hz, note.emphasis);
+                    tongued_share(note.length, attack, closely, articulation)
                 }
             }
         })
@@ -264,7 +266,7 @@ pub(crate) fn plan(
     let joined = |k: usize| (joins[k], joins.get(k + 1).copied().flatten());
     let entry = |k: usize| {
         let (hz, share) = (notes[k].hz, shares[k]);
-        let held = attack_at(hz).times(share);
+        let held = attack_at(hz, notes[k].emphasis).times(share);
         (held, Micros((1e6 / hz).ceil() as i64))
     };
 
@@ -399,7 +401,7 @@ fn line_of(steps: &[Step], closing: Micros) -> (Vec<LineNote>, Micros) {
 
 /// Appends the run of `steps`, already checked, to `out` at `rate`, as
 /// `articulation` plays it, by an instrument whose own attack at a pitch
-/// is `attack_at`, which is heard `ahead` after its start at a pitch and a share
+/// and an emphasis is `attack_at`, which is heard `ahead` after its start at a pitch and a share
 /// of that attack, and which renders a note by `render_note`: at a pitch,
 /// that long, its attack that share of its own, with `start_only` the
 /// start of a longer note; a note sounds on for `closing` after its end.
@@ -412,7 +414,7 @@ pub(crate) fn render(
     articulation: &Articulation,
     rate: u32,
     out: &mut Vec<f32>,
-    attack_at: impl Fn(f64) -> Micros,
+    attack_at: impl Fn(f64, f64) -> Micros,
     ahead: impl Fn(f64, f64) -> Micros,
     mut render_note: impl FnMut(f64, Micros, f64, bool, &mut Vec<f32>),
 ) -> usize {

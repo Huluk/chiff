@@ -50,8 +50,10 @@ fortissimo. It changes the [tone, not the level](../articulation.md#emphasis). A
 note is round and plain, nearly a pure tone; a strong one is fuller and brighter. At C4
 the overtones fall by about 20 dB at −1 and rise by 4 to 9 dB at 1.
 
-- From about F6 up a strong note sounds like one at 0; a gentle one is still plainer.
-- A note's attack, breath and vibrato stay as they are.
+- High notes change their tone less. From about F6 up a strong note has the tone of one at 0.
+- From C6 up a strong note speaks at once and a gentle one swells in, about four times as
+  fast and as slow at 1 and −1. Below G5 the attack stays as it is.
+- Breath and vibrato stay as they are.
 - In a [track](../tracks.md) each note takes its own, slurred notes too. The steps of a
   run take none.
 

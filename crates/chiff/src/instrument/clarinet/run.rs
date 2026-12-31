@@ -74,7 +74,7 @@ pub(crate) fn render(
         articulation(sound),
         rate,
         out,
-        |hz| attack_at(hz, sound),
+        |hz, _| attack_at(hz, sound),
         |hz, share| attack_point(hz, share, sound, 0.0),
         |hz, length, share, start_only, samples| {
             render_note(

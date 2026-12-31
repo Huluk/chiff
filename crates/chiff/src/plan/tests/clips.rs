@@ -17,13 +17,13 @@ fn ids_the_flute_by_its_kind_and_vibrato() {
     };
     assert_eq!(
         id(Flute::default()),
-        "k1-flute_blend_v3ff0000000000000-r7-48000-n-407b800000000000-s0"
+        "k1-flute_blend_v3ff0000000000000-r8-48000-n-407b800000000000-s0"
     );
     assert_eq!(
         id(Flute::default()
             .sound(FluteSound::Only(FluteKind::Piccolo))
             .vibrato(0.25)),
-        "k1-flute_piccolo_v3fd0000000000000-r7-48000-n-407b800000000000-s0"
+        "k1-flute_piccolo_v3fd0000000000000-r8-48000-n-407b800000000000-s0"
     );
 }
 
