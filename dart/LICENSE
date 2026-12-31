@@ -187,7 +187,9 @@ see its entry.
     <https://zenodo.org/records/10159492>; its pull-offs, and how a slur
     changes with its interval, to the electric guitar of EG-IPT, Marco
     Fiorini, Nicolas Brochec, Joakim Borg, Riccardo Pasini (2025),
-    CC BY 4.0, <https://zenodo.org/records/15205644>.
+    CC BY 4.0, <https://zenodo.org/records/15205644>;
+  - its palm mutes to those of seven steel-string guitars in AG-PT-set, as
+    above.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
 - Claves (`crates/chiff/src/instrument/claves/`): the partials and the

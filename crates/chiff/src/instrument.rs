@@ -4,6 +4,7 @@ use crate::math::note_of;
 use crate::pitch::{A4_KEY, Key, KeyTuning};
 use crate::time::Micros;
 
+pub use guitar::PalmMute;
 pub use harpsichord::{Harpsichord, HarpsichordRegistration, HarpsichordStop};
 pub use organ::{Credit, Organ, OrganStop, OrganStops, OrganTouch, Registration, Swell};
 pub use voice::{Phone, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet};
@@ -429,6 +430,9 @@ pub struct Guitar {
     /// How the strings are struck; by default none: a note alone with a
     /// finger, a strum with a pick on steel, a finger on nylon.
     pub attack: Option<GuitarAttack>,
+    /// How firmly the palm of the plucking hand mutes the strings, by default
+    /// not at all.
+    pub palm_mute: PalmMute,
     /// How far its open strings are tuned above those at A4 = 440 Hz, in
     /// semitones, given by the planner.
     pub(crate) strung: f64,
@@ -444,6 +448,12 @@ impl Guitar {
             attack: Some(attack),
             ..self
         }
+    }
+
+    /// Plays every note under a palm resting on the strings: short and dull,
+    /// for rhythm playing.
+    pub fn palm_mute(self, palm_mute: PalmMute) -> Guitar {
+        Guitar { palm_mute, ..self }
     }
 }
 

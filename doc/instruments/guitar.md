@@ -18,6 +18,7 @@ let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
 |---|---|---|
 | `kind` | `ArchTop` (steel), `FlatTop` (steel), `Classical` (nylon) | `FlatTop` |
 | `attack` | `Pick`, `Finger` | a finger for a note; for a strum a pick on steel, the thumb on nylon |
+| `palm_mute` | how firmly the [palm mutes the strings](#palm-mutes), 0 to 100 % | `PalmMute::OFF`, 0 % |
 
 A note is played on the string where it lies lowest on the neck, a chord from the highest
 note down, one to a string, or where a hand would grip it without skipping a string. The strings are tuned E2 A2 D3 G3 B3 E4; below E2 a string
@@ -49,6 +50,36 @@ let lick = Run::new(
 - After the last note the string rings out over 400 ms, longer than a short rest at the
   end of the run.
 - A run has no emphasis, and a track no slurs on the guitar yet.
+
+## Palm mutes
+
+The palm of the plucking hand rests on the strings beside the bridge: short, dull notes
+for rhythm playing.
+
+```rust
+let guitar = Guitar::default()
+    .attack(GuitarAttack::Pick)
+    .palm_mute(PalmMute::USUAL);
+let chug = Chord::new(
+    Instrument::Guitar(guitar),
+    vec![82.41, 123.47, 164.81], // E2 B2 E3
+    Micros::from_millis(250),
+);
+```
+
+| `PalmMute` | Sounds |
+|---|---|
+| `OFF`, 0 % | open, the default |
+| `percent(25)` | a light palm: the notes still ring, but shorter |
+| `USUAL`, 50 % | as guitarists usually mute |
+| `FIRM`, 100 % | as the firmest do: low notes thump, high ones hardly sound |
+
+- It mutes all the guitar plays: notes, strums, runs, tracks and live notes.
+- High notes are shortened the most. Palm mutes are mostly played on the low strings.
+- A muted note is struck as strongly as an open one, so it is softer: at 50 % by 5 dB on the
+  low strings, by 11 dB at E5.
+- For muted and open strokes in one piece, write two tracks. An open stroke should end where
+  the next muted one starts, as neither track stops the strings of the other.
 
 ## Strums
 

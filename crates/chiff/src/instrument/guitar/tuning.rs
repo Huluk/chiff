@@ -1,7 +1,8 @@
-//! What the guitar's recipes (`tuning/guitar`, `tuning/guitar-slurs`) see of
-//! the constants here.
+//! What the guitar's recipes (`tuning/guitar`, `tuning/guitar-slurs`,
+//! `tuning/guitar-palm`) see of the constants here.
 
 use super::kinds::{Response, kind};
+use super::palm::{FIRM, USUAL};
 use super::run::{HAMMER, PULL};
 use super::strings::{Finger, GENTLE, STRONG};
 use crate::instrument::GuitarKind;
@@ -52,4 +53,18 @@ pub fn slurs() -> Vec<(String, f64)> {
         fields
     };
     fingers.into_iter().flat_map(of).collect()
+}
+
+/// How much faster partials fall under a palm resting on the strings as
+/// usual and firmly, per s by Hz, and how it changes their start, in dB.
+pub fn palms() -> Vec<(String, f64)> {
+    let of = |(name, palm): (&str, &super::palm::Palm)| {
+        let mut fields = named(&format!("{name}.loss"), palm.loss);
+        fields.extend(named(&format!("{name}.tone"), palm.tone));
+        fields
+    };
+    [("usual", &USUAL), ("firm", &FIRM)]
+        .into_iter()
+        .flat_map(of)
+        .collect()
 }

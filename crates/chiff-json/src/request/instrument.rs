@@ -3,9 +3,9 @@
 use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, FluteKind, FluteSound, Guitar,
     GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration,
-    HarpsichordStop, Instrument, Metronome, Micros, Organ, OrganStop, OrganTouch, Phone, Piano,
-    PianoKind, PianoPedal, PlainTone, Registration, Singer, Swell, Voice, VoiceBlend, VoiceType,
-    Vowel, VowelFormants, VowelSet,
+    HarpsichordStop, Instrument, Metronome, Micros, Organ, OrganStop, OrganTouch, PalmMute, Phone,
+    Piano, PianoKind, PianoPedal, PlainTone, Registration, Singer, Swell, Voice, VoiceBlend,
+    VoiceType, Vowel, VowelFormants, VowelSet,
 };
 use serde::Deserialize;
 
@@ -224,6 +224,9 @@ pub(super) struct GuitarJson {
     kind: GuitarKindJson,
     #[serde(default)]
     attack: Option<GuitarAttackJson>,
+    /// How firmly the palm rests on the strings, in per cent.
+    #[serde(default)]
+    palm_mute: u8,
 }
 
 #[derive(Deserialize, Default)]
@@ -368,11 +371,13 @@ impl From<InstrumentJson> for Instrument {
                 Instrument::Harpsichord(Harpsichord::default().registration(registration))
             }
             InstrumentJson::Guitar(guitar) => {
-                let mut built = Guitar::default().kind(match guitar.kind {
+                let palm_mute = PalmMute::percent(guitar.palm_mute);
+                let mut built = Guitar::default().palm_mute(palm_mute);
+                built.kind = match guitar.kind {
                     GuitarKindJson::ArchTop => GuitarKind::ArchTop,
                     GuitarKindJson::FlatTop => GuitarKind::FlatTop,
                     GuitarKindJson::Classical => GuitarKind::Classical,
-                });
+                };
                 if let Some(attack) = guitar.attack {
                     built = built.attack(match attack {
                         GuitarAttackJson::Pick => GuitarAttack::Pick,

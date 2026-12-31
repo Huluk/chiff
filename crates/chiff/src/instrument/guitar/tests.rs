@@ -2,7 +2,7 @@ use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
     Accent, Capability, Chord, Direction, Guitar, GuitarAttack, GuitarKind, Instrument, Join,
-    Micros, Note, Renderer, Run, Sound, Spread, Step,
+    Micros, Note, PalmMute, Renderer, Run, Sound, Spread, Step,
 };
 
 const RATE: u32 = 48_000;
@@ -291,6 +291,79 @@ fn hammers_on_and_pulls_off() {
             let dip = level(&slurred, 380, 10).min(level(&slurred, 420, 10));
             for ms in 390..420 {
                 assert!(level(&slurred, ms, 10) > dip - 6.0, "{case} at {ms}");
+            }
+        }
+    }
+}
+
+fn muted(kind: GuitarKind, firmness: u8) -> Instrument {
+    let palm = PalmMute::percent(firmness);
+    Instrument::Guitar(Guitar::default().kind(kind).palm_mute(palm))
+}
+
+/// The firmer the palm, the shorter a note, a strum and a run; none starts
+/// louder than open.
+#[test]
+fn a_palm_shortens_and_never_loudens() {
+    for (name, kind) in KINDS {
+        let sounds: [(&str, &dyn Fn(Instrument) -> Sound); 4] = [
+            ("low", &|instrument| {
+                let note = note(kind, 40.0, 800);
+                Sound::Note(Note { instrument, ..note })
+            }),
+            ("high", &|instrument| {
+                let note = note(kind, 72.0, 800);
+                Sound::Note(Note { instrument, ..note })
+            }),
+            ("strum", &|instrument| {
+                let strum = strum(kind, 800);
+                Sound::Chord(Chord {
+                    instrument,
+                    ..strum
+                })
+            }),
+            ("run", &|instrument| {
+                let ms = Micros::from_millis;
+                let steps = vec![
+                    Step::note(hz_of(45.0), ms(400)),
+                    Step::joined(hz_of(47.0), ms(400), Join::Slur),
+                ];
+                Sound::Run(Run::new(instrument, steps))
+            }),
+        ];
+        for (what, sound) in sounds {
+            let of = |firmness| render(sound(muted(kind, firmness)));
+            let open = of(0);
+            let mut before = level(&open, 250, 100);
+            for firmness in [10, 50, 75, 100] {
+                let muted = of(firmness);
+                let case = format!("{name} {what} {firmness} %");
+                let left = level(&muted, 250, 100);
+                assert!(left < before - 0.5, "{case}: {left} after {before}");
+                before = left;
+                assert!(peak_of(&muted) < 1.1 * peak_of(&open), "{case}");
+                assert!(level(&muted, 0, 60) < level(&open, 0, 60), "{case}");
+            }
+        }
+    }
+    assert_eq!(PalmMute::percent(200), PalmMute::FIRM);
+}
+
+/// Muted, a release goes on from the very sample the note is held to, too.
+#[test]
+fn lets_go_under_the_palm_without_a_step() {
+    for (name, kind) in KINDS {
+        for firmness in [50, 100] {
+            let of = |ms| Note {
+                instrument: muted(kind, firmness),
+                ..note(kind, 43.0, ms)
+            };
+            let long = render(Sound::Note(of(2_000)));
+            let release = render(Sound::Release(of(200)));
+            let loud = peak_of(&long) as f32;
+            for (i, (a, b)) in release.iter().zip(&long[9_600..]).take(12).enumerate() {
+                let off = (a - b).abs() / loud;
+                assert!(off < 0.02, "{name} {firmness} sample {i}: {off}");
             }
         }
     }

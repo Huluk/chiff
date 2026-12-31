@@ -351,11 +351,13 @@ impl FluteKind {
 pub struct Guitar {
     pub kind: GuitarKind,
     pub attack: Option<GuitarAttack>,
+    pub palm_mute: PalmMute,
     // and private fields
 }
 impl Guitar {
     pub fn kind(self, kind: GuitarKind) -> Guitar;
     pub fn attack(self, attack: GuitarAttack) -> Guitar;
+    pub fn palm_mute(self, palm_mute: PalmMute) -> Guitar;
 }
 
 #[derive(Default)]
@@ -372,6 +374,20 @@ pub enum GuitarAttack {
 }
 
 pub fn revision(instrument: InstrumentKind) -> u32;
+
+// instrument/guitar/palm.rs
+
+#[derive(Default)]
+pub struct PalmMute {
+    // private fields
+}
+impl PalmMute {
+    pub const OFF: PalmMute;
+    pub const USUAL: PalmMute;
+    pub const FIRM: PalmMute;
+    pub const fn percent(firmness: u8) -> PalmMute;
+    pub const fn firmness(self) -> u8;
+}
 
 // instrument/harpsichord/stops.rs
 

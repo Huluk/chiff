@@ -64,7 +64,7 @@ pub use instrument::{
     Capability, Cello, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
     FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Metronome, Organ,
-    OrganStop, OrganStops, OrganTouch, Phone, Piano, PianoKind, PianoPedal, PlainTone,
+    OrganStop, OrganStops, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, PlainTone,
     Registration, Singer, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
     revision,
 };
@@ -105,9 +105,9 @@ pub mod tuning {
         pub use crate::instrument::clarinet::tuning::{HZ, Row, Rows, emphasis};
     }
 
-    /// The guitars' strings and bodies, their emphasis and their slurs.
+    /// The guitars' strings and bodies, their emphasis, their slurs and the palm on them.
     pub mod guitar {
-        pub use crate::instrument::guitar::tuning::{constants, emphasis, slurs};
+        pub use crate::instrument::guitar::tuning::{constants, emphasis, palms, slurs};
     }
 
     /// The strings of the harps, and their release.

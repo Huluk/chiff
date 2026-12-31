@@ -373,7 +373,7 @@ fn name(instrument: &Instrument) -> String {
             }
         }
         Instrument::Guitar(guitar) => format!(
-            "guitar_{}{}{}",
+            "guitar_{}{}{}{}",
             match guitar.kind {
                 GuitarKind::ArchTop => "arch_top",
                 GuitarKind::FlatTop => "flat_top",
@@ -383,6 +383,11 @@ fn name(instrument: &Instrument) -> String {
                 None => "",
                 Some(GuitarAttack::Pick) => "_pick",
                 Some(GuitarAttack::Finger) => "_finger",
+            },
+            // Unmuted guitars keep the ids they had before there was a palm.
+            match guitar.palm_mute.firmness() {
+                0 => String::new(),
+                firmness => format!("_palm{firmness}"),
             },
             strung(guitar.strung)
         ),
