@@ -2,6 +2,7 @@
 //! as the string sounds on from one to the next.
 
 use crate::error::Error;
+use crate::instrument::guitar::attack_point;
 use crate::instrument::{Instrument, PalmMute};
 use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
@@ -15,8 +16,10 @@ use crate::time::{Micros, sample_at, samples_for};
 /// the string sounds on in between.
 const TOUCHING: Micros = Micros(15_000);
 
-/// How long the level takes to that of a note slurred to, where it is another.
-const REACHED: Micros = Micros(10_000);
+/// How long the level takes to that of a note slurred to, where it is another: as long
+/// as the string takes to pass on to its pitch. Sooner or longer, the pitch before is
+/// heard to swell first.
+const REACHED: Micros = Micros(3_000);
 
 /// A note as written, to find which it is slurred to.
 pub(crate) struct Written {
@@ -165,11 +168,16 @@ pub(crate) fn placed(
     run.palm_mute = palm;
     run.emphases = notes.iter().map(|note| note.emphasis).collect();
     let clip = Clip::new(Sound::Run(run), rate);
+    // The string goes over to a pitch as late as its pluck is heard.
+    let late = match guitar {
+        Instrument::Guitar(guitar) => attack_point(guitar, false, first.emphasis),
+        _ => Micros(0),
+    };
     let glides = notes
         .windows(2)
         .filter(|pair| pair[1].level != pair[0].level)
         .map(|pair| Glide {
-            at: samples_for(Micros(pair[1].start.0 - first.start.0), rate),
+            at: samples_for(Micros(pair[1].start.0 - first.start.0 + late.0), rate),
             over: sample_at(REACHED, rate) as usize,
             to: pair[1].level,
         })
