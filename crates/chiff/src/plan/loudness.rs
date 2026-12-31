@@ -7,7 +7,7 @@ use crate::math;
 use crate::math::note_of;
 use crate::plan::mix::level_at;
 use crate::plan::{Clip, ClipId, Placement, Plan, Skip};
-use crate::sound::{Sound, Strength};
+use crate::sound::{Sound, Step, Strength};
 use crate::synth::hit::HIT_LOUDNESS;
 use crate::synth::loudness::{NOTE_LOUDNESS, lufs, mean_square_of, weighted};
 
@@ -107,6 +107,13 @@ impl Course {
                     loudness: whole.loudness + 10.0 * share.log10(),
                     ..whole
                 }
+            }
+            Sound::Run(run) if matches!(run.instrument, Instrument::Guitar(_)) => {
+                let first = run.steps.iter().find_map(|step| match step {
+                    Step::Note(first) => Some(first.hz),
+                    Step::Rest(_) => None,
+                });
+                note(first.unwrap_or(0.0))
             }
             Sound::Run(_) => Course {
                 loudness: NOTE_LOUDNESS,

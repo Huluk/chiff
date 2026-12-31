@@ -12,7 +12,7 @@ use super::body::Body;
 use super::key_on;
 use super::kinds::{Kind, kind};
 use super::palm::PalmMute;
-use super::strings::{Finger, Held, Plucked, Slur, Stroke};
+use super::strings::{Finger, Held, Played, Plucked, Slur, Stroke};
 use super::strum::{drawn, strings_of};
 
 /// A finger hammered onto the string: from steel-string guitars
@@ -93,12 +93,62 @@ pub(super) fn sound(
     release: Micros,
     sample_rate: u32,
 ) -> (Vec<f64>, Micros) {
+    let (notes, steps) = notes_of(steps);
+    let last = notes.last().map_or(Micros(0), |note| note.start);
+    let sound = played(guitar, &notes, steps, None, seed, release, sample_rate);
+    (sound, last)
+}
+
+/// The notes of `steps`, slurred on one string, each with its emphasis of
+/// `emphases`, before their level is set, and the first of them plucked alone on
+/// that string, whose level they have.
+pub(super) fn slurred(
+    guitar: &Guitar,
+    steps: &[Step],
+    emphases: &[f64],
+    seed: u64,
+    release: Micros,
+    sample_rate: u32,
+) -> (Vec<f64>, Played) {
+    let (notes, steps) = notes_of(steps);
+    let kind = kind(guitar.kind);
+    let string = string_of(guitar, kind, &notes);
+    let first = Stroke {
+        string,
+        hz: notes[0].hz,
+        key: key_on(guitar, notes[0].hz),
+        start: Micros(0),
+        attack: guitar.attack.unwrap_or(GuitarAttack::Finger),
+        strummed: false,
+        // Its level is an open string's, as it is plucked as strongly.
+        palm: PalmMute::OFF,
+        emphasis: emphases[0],
+        gain: 1.0,
+        place: drawn(string, seed).place,
+    };
+    let alone = Played::new(kind, &[first], seed, sample_rate);
+    let emphases = Some(emphases);
+    let sound = played(guitar, &notes, steps, emphases, seed, release, sample_rate);
+    (sound, alone)
+}
+
+/// `notes`, over `steps`, on a guitar's body before their level is set. With
+/// `emphases`, one for each, a string starts at the level of a stroke of gain 1,
+/// else every pluck is evened to one loudness.
+fn played(
+    guitar: &Guitar,
+    notes: &[Note],
+    steps: Micros,
+    emphases: Option<&[f64]>,
+    seed: u64,
+    release: Micros,
+    sample_rate: u32,
+) -> Vec<f64> {
     let kind = kind(guitar.kind);
     let attack = guitar.attack.unwrap_or(GuitarAttack::Finger);
     let rate = render_rate(sample_rate);
     let body = Body::new(kind.modes, rate);
-    let (notes, steps) = notes_of(steps);
-    let total = samples_for(lasting(&notes, steps, release), sample_rate) as usize;
+    let total = samples_for(lasting(notes, steps, release), sample_rate) as usize;
     let count = total.div_ceil((sample_rate / rate) as usize);
     let mut force = vec![0.0; count];
     let mut index = 0;
@@ -108,6 +158,7 @@ pub(super) fn sound(
             0 => 0,
             _ => seed.wrapping_add((index + i) as u64),
         };
+        let first = index;
         let stroke = |i: usize, gain: f64| Stroke {
             string,
             hz: phrase[i].hz,
@@ -116,7 +167,7 @@ pub(super) fn sound(
             attack,
             strummed: false,
             palm: guitar.palm_mute,
-            emphasis: 0.0,
+            emphasis: emphases.map_or(0.0, |emphases| emphases[first + i]),
             gain,
             place: drawn(string, seeds(0)).place,
         };
@@ -126,9 +177,13 @@ pub(super) fn sound(
             palm: PalmMute::OFF,
             ..stroke(i, 1.0)
         };
-        let gains: Vec<f64> = (0..phrase.len())
+        let mut gains: Vec<f64> = (0..phrase.len())
             .map(|i| 1.0 / loudness(pluck(open(i)).held(), &body, rate))
             .collect();
+        if emphases.is_some() {
+            let first = gains[0];
+            gains.iter_mut().for_each(|gain| *gain /= first);
+        }
         let mut sounding = pluck(stroke(0, gains[0]));
         // The notes slurred to follow the pluck as late as it slips off.
         let late = sounding.starts();
@@ -163,8 +218,7 @@ pub(super) fn sound(
         sound = double_rate(&sound);
     }
     sound.truncate(total);
-    let last = notes.last().map_or(Micros(0), |note| note.start);
-    (sound, last)
+    sound
 }
 
 /// The string of `phrase`, notes slurred together: where the lowest of

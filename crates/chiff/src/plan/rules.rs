@@ -17,6 +17,7 @@ use crate::plan::melody::{self, LetGo, MelodyEvent, Placed};
 use crate::plan::pedal;
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
+use crate::plan::slurred::{self, Unslurred};
 use crate::plan::track::{
     Event, Hand, Lead, NoteEnd, OnBeat, Pitch, Style, Track, TrackChord, Variation,
 };
@@ -335,6 +336,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     // where it is short against its attack, or it would hardly be heard.
     let alone = track.style == Style::Single && instrument.supports(Capability::Tongued);
     let harmonic = matches!(track.style, Style::Harmony(_));
+    let strung = instrument.kind() == InstrumentKind::Guitar;
     let factor = track.tempo_factor;
     if harmonic && (!factor.is_finite() || factor <= 0.0) {
         return Err(Error::InvalidTempoFactor {
@@ -397,7 +399,11 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             }),
             Event::Note(note) => {
                 let hz = session.hz(note.pitch, at)?;
-                let joined = onset(instrument, note.join);
+                // Whether there is a note before it is seen once all are known.
+                let joined = match note.join {
+                    Join::Slur if strung && (lined || harmonic) => Ok(Onset::Natural),
+                    join => onset(instrument, join),
+                };
                 let onset = *joined.as_ref().unwrap_or(&Onset::Natural);
                 let seed = seed(&[note.pitch]);
                 let phone = own_phone(instrument, note.phone);
@@ -423,6 +429,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 joined?;
                 if harmonic {
                     voiced.push(HarmonyNote {
+                        at,
                         hz,
                         key: key_of(note.pitch),
                         start,
@@ -508,6 +515,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             0
                         };
                         voiced.push(HarmonyNote {
+                            at,
                             hz,
                             key: key_of(pitch),
                             start: Micros(start.0 + late),
@@ -579,6 +587,19 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         }
     }
     let melody = melody::in_order(melody)?;
+    let unslurred = |e: Unslurred, at: &dyn Fn(usize) -> usize| {
+        e.error(unsupported(instrument, Capability::Slur), at)
+    };
+    let befores = if strung && harmonic {
+        slurred::befores(&voiced.iter().map(HarmonyNote::written).collect::<Vec<_>>())
+            .map_err(|e| unslurred(e, &|k| voiced[k].at))?
+    } else {
+        Vec::new()
+    };
+    if strung && lined {
+        let written: Vec<_> = melody.iter().map(MelodyEvent::written_as).collect();
+        slurred::befores(&written).map_err(|e| unslurred(e, &|k| melody[k].at))?;
+    }
     if let Instrument::Flute(flute) = instrument {
         check_vibrato(flute.vibrato)?;
     }
@@ -644,6 +665,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         };
         let setting = harmony::Setting {
             instrument,
+            befores: &befores,
             tempo_factor: track.tempo_factor,
             sections: &sections,
             leading: &leading,

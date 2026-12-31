@@ -138,6 +138,9 @@ pub struct Run {
     pub seed: u64,
     /// The part of a melody of the cello that it plays, for the planner.
     pub(crate) passage: Option<Passage>,
+    /// The emphasis of each note of a string of the guitar slurred in a track,
+    /// which is as loud as its first note alone; empty: a run as such.
+    pub(crate) emphases: Vec<f64>,
 }
 
 impl Run {
@@ -148,6 +151,7 @@ impl Run {
             steps,
             seed: 0,
             passage: None,
+            emphases: Vec::new(),
         }
     }
 

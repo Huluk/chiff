@@ -26,8 +26,8 @@ is tuned down.
 
 ## Hammer-ons and pull-offs
 
-A slur in a [run](../articulation.md#steps-of-a-run) is played by the left hand alone, on
-the string that sounds: up it is a hammer-on, down a pull-off.
+A slurred note is played by the left hand alone, on the string that sounds: up it is a
+hammer-on, down a pull-off. In a [run](../articulation.md#steps-of-a-run):
 
 ```rust
 let ms = Micros::from_millis;
@@ -49,7 +49,27 @@ let lick = Run::new(
 - A note stops where the next is plucked, also on another string.
 - After the last note the string rings out over 400 ms, longer than a short rest at the
   end of the run.
-- A run has no emphasis, and a track no slurs on the guitar yet.
+- A run has no emphasis.
+
+In a [track](../tracks.md), a melody or a harmony:
+
+```rust
+let note = |key, start, length| TrackNote::new(Pitch::Key(key), ms(start), ms(length));
+let events = vec![
+    Event::Note(note(64, 0, 250)),
+    Event::Note(note(66, 250, 250).join(Join::Slur)), // hammered on
+    Event::Note(note(64, 500, 500).join(Join::Slur)), // pulled off
+];
+let track = Track::new(Instrument::Guitar(Guitar::default()), Style::Melody, events);
+```
+
+- A slurred note needs one of another pitch that ends where it starts, give or take
+  15 ms; in a harmony the nearest in pitch of the same `Hand`. Else it is
+  [`Unsupported { .., Slur }`](../errors.md#unsupported).
+- Each note keeps its own `gain_db`, `weight` and `emphasis`. At 0 dB a slurred note is as
+  much softer than its pluck as on a guitar.
+- Notes slurred together last 60 s at most.
+- [Ornaments](../arranging.md#playing) are slurred by themselves.
 
 ## Palm mutes
 

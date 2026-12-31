@@ -88,11 +88,14 @@ instrument's:
 - **Organ**: `OrganTouch::Legato` holds a note 80 ms into the next, `Detached`
   for 0.8 of its length, and `Articulated` holds weak beats short. A repeated
   note is let go before the repeat ([runs](instruments/organ.md#runs)).
+- **Guitar**: every note is plucked, but one with `Join::Slur` is
+  [hammered on or pulled off](instruments/guitar.md#hammer-ons-and-pull-offs), here and in a
+  harmony.
 - **Piano, harpsichord, guitar**: a repeated note is let go shortly before the
   repeat. **On the harp** the string rings on into its next pluck.
 
-`Join::Slur` is `Unsupported` in every style for now: a melody slurs where
-`Join::Auto` chooses to. On instruments other than the flute, the clarinet and the cello
+On all but the guitar `Join::Slur` is `Unsupported` in every style for now: a melody slurs
+where `Join::Auto` chooses to. On instruments other than the flute, the clarinet and the cello
 only `Auto` is allowed, on the organ, the voice and the guitar also
 `Onset(Onset::Natural)`.
 

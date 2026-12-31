@@ -10,6 +10,7 @@ use core::f64::consts::PI;
 use crate::instrument::Guitar;
 use crate::instrument::guitar::{Alone, MEET, Swinging};
 use crate::plan::melody::Placed;
+use crate::plan::slurred;
 use crate::sound::Sound;
 use crate::time::{Micros, sample_at};
 
@@ -59,14 +60,24 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
     let seconds = |samples: u64| samples as f64 / f64::from(rate);
     let mut ringing: Vec<Ringing> = Vec::new();
     for note in placed {
-        let (Sound::Note(played), Some(let_go)) = (note.clip.sound(), note.let_go) else {
+        let Some(let_go) = note.let_go else {
             continue;
         };
+        let slurred = slurred::first_of(&note.clip);
+        let (hz, emphasis, seed) = match (note.clip.sound(), &slurred) {
+            (_, Some(first)) => (first.hz, first.emphasis, first.seed),
+            (Sound::Note(played), None) => (played.hz, played.emphasis, played.seed),
+            _ => continue,
+        };
+        // Slurred, it is compared up to its next pitch.
+        let held = slurred.map_or(let_go.held, |first| {
+            let_go.held.min(sample_at(first.length, rate) as usize)
+        });
         let own = Alone {
             guitar,
-            hz: played.hz,
-            emphasis: played.emphasis,
-            seed: played.seed,
+            hz,
+            emphasis,
+            seed,
         };
         let Some(own) = own.swinging(rate) else {
             continue;
@@ -99,7 +110,7 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
             key: let_go.key,
             gain: p.gain,
             at: p.at,
-            stops: p.at + let_go.held as u64,
+            stops: p.at + held as u64,
         });
     }
 }

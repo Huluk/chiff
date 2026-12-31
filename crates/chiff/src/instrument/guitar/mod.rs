@@ -347,6 +347,26 @@ pub(crate) fn render_run(
     samples_for(attack_point(guitar, false, 0.0), rate) as usize
 }
 
+/// Appends `steps` of a track, slurred on one string, the first plucked, to `out`
+/// at `rate`, each with its emphasis of `emphases`: as loud as the first plucked
+/// alone. The last is let go at its end, the body ringing out over [`RELEASE`].
+pub(crate) fn render_slurred(
+    guitar: &Guitar,
+    steps: &[Step],
+    emphases: &[f64],
+    seed: u64,
+    rate: u32,
+    scratch: &mut Scratch,
+    out: &mut Vec<f32>,
+) {
+    let (sound, alone) = run::slurred(guitar, steps, emphases, seed, RELEASE, rate);
+    let (alone, start) = alone.sound(LEVELLED, END, seed);
+    // Muted, it starts otherwise than open.
+    let start = start.filter(|_| guitar.palm_mute == PalmMute::OFF);
+    let level = Level::of(alone, start, rate, FADE, PEAK, scratch);
+    level.finish(&sound, samples_for(RELEASE_FADE, rate) as usize, out);
+}
+
 /// When a string of `guitar` plucked at `emphasis`, alone or `strummed`, is
 /// heard to start.
 pub(crate) fn attack_point(guitar: &Guitar, strummed: bool, emphasis: f64) -> Micros {

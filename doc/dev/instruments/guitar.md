@@ -72,6 +72,10 @@ die away as they do on a guitar.
   as a whole is then set to note loudness.
 - **`Auto` plucks**: a guitarist slurs on purpose, and no recording at hand
   says when.
+- **In a track** notes slurred together are one clip
+  ([planner](../planner.md#slurs-on-the-guitar)), at the level its first note has alone, so
+  that up to the first slur it is that very note. Each has its own emphasis: a stronger
+  hammer-on is brighter.
 - **No noise of the finger** on the fretboard: none stood out in the
   recordings looked at.
 

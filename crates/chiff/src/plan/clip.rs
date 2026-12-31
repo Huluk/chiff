@@ -259,6 +259,7 @@ impl ClipId {
                 if let Some(passage) = &run.passage {
                     passage.write_id(&mut id);
                 }
+                emphasis(&mut id, &run.emphases);
                 run.seed
             }
             Sound::Release(note) => {
@@ -491,7 +492,8 @@ pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u3
     samples.max(0) as usize
 }
 
-/// How many samples `run`, a voice's line or a passage of the cello, renders to
+/// How many samples `run`, a voice's line, a passage of the cello or notes slurred
+/// on a string of the guitar, renders to
 /// at `sample_rate`.
 fn line_samples(run: &Run, sample_rate: u32) -> usize {
     match (&run.instrument, &run.passage) {
@@ -504,7 +506,13 @@ fn line_samples(run: &Run, sample_rate: u32) -> usize {
             let length = lead_in + samples_for(run_length(run), sample_rate);
             length.max(0) as usize + voice::tail(voice, sample_rate)
         }
-        _ => unreachable!("only a voice's lines and a cello's passages are clips"),
+        (Instrument::Guitar(_), _) => {
+            let length = Micros(run_length(run).0 + guitar::RELEASE.0);
+            samples_for(length, sample_rate).max(0) as usize
+        }
+        _ => {
+            unreachable!("only a voice's lines, a cello's passages and a guitar's slurs are clips")
+        }
     }
 }
 

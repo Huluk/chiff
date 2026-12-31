@@ -425,6 +425,9 @@ event in the track. A note too short for its ornament stays as written.
   note too. A `ClosedTrill` there gathers pace and needs a note of 890 ms, a `Trill` or a
   `Mordent` one of 255 ms, a `ShortShake` 260 ms, a `StrikeUp` 385 ms, a `Shake` 510 ms and
   a `Turn` 425 ms.
+- The guitar [slurs](instruments/guitar.md#hammer-ons-and-pull-offs) the notes after the
+  first, and plucks again where the string has faded: in long trills, for the note held
+  after one, and on each short note of a roll. A run it plucks throughout.
 - The organ plays them legato, whatever its touch, and every note as loud. Its trills,
   mordents and turns are slower where the note is long enough, up to 125 ms a note, so
   that the pipes speak.
