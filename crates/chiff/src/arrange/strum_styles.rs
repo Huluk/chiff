@@ -55,6 +55,11 @@ pub(super) enum Strings {
 }
 
 impl Strings {
+    /// Whether it is one string, struck by the thumb.
+    pub(super) fn is_alone(self) -> bool {
+        matches!(self, Strings::Bass | Strings::Fifth | Strings::FifthBelow)
+    }
+
     /// Whether it strikes the lowest string of a new chord.
     pub(super) fn has_bass(self) -> bool {
         matches!(
@@ -69,7 +74,8 @@ impl Strings {
     }
 }
 
-/// A stroke of a bar: which of the bar's [parts](Bar::parts) it is on, and its level.
+/// A stroke of a bar: which of the bar's [parts](Bar::parts) it is on, and its level: that
+/// of a chord, or for a string alone over what `alone` in `strums.rs` makes of it.
 #[derive(Clone, Copy)]
 pub(super) struct Stroke {
     pub(super) part: i64,
@@ -347,19 +353,15 @@ const BOSSA: Bars = Bars::InTurn([
 
 const HABANERA: Pattern = Pattern {
     bars: &[(Bar::Two, HABANERA_BASS), (Bar::Four, HABANERA_BASS)],
-    bar_line: (Strings::Bass, THUMB),
-    beats: [(Strings::Fifth, THUMB - 1.0), (Strings::Bass, THUMB - 1.0)],
+    beats: [(Strings::Fifth, LATER_BASS), (Strings::Bass, LATER_BASS)],
     ..BOSSA_NOVA
 };
 const HABANERA_BASS: Bars = Bars::Every(&[
-    on(0, Strings::Bass, THUMB),
-    on(3, Strings::Fifth, THUMB - 2.5),
+    on(0, Strings::Bass, 0.0),
+    on(3, Strings::Fifth, -2.5),
     on(4, Strings::Pinched, STRUM),
-    on(6, Strings::Fifth, THUMB - 1.0),
+    on(6, Strings::Fifth, LATER_BASS),
 ]);
-/// A string alone, 4 dB over the same string in the chord: a chord of four is as loud as
-/// one string, so each of its own is 6 dB softer.
-const THUMB: f64 = -4.0;
 
 /// On the beats and between them, in bars without strokes of their own.
 const ON_BEAT: f64 = -2.2;

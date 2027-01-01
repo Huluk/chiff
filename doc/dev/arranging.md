@@ -331,11 +331,15 @@ grips. All of it is by judgement and by ear, nothing is fitted.
     [milonga](https://www.adamtully.com/single-post/2017/04/27/intro-to-accompaniment-rhythm),
     a later relative, whose guitar has chords on both beats and the bass of the habanera
     between them. By judgement: root and fifth in turn, the first beat left to the bass alone,
-    and the levels, the sixteenth the softest. The thumb's notes are 2 to 4.5 dB under the
-    chord, as a chord is as loud as one note, each of its four strings 6 dB under it. At first
-    they were up to 1 dB over the chord, so a string of the bass was struck up to 7 dB harder
-    than in it: some notes stuck out, Lars, by ear, 2027-01-01. No lesson was found that says which notes the
+    and the levels, the sixteenth the softest. No lesson was found that says which notes the
     thumb takes. *La Paloma* goes at about 66 quarters a minute.
+- **A string alone** (`alone` in `strums.rs`): a [chord is as loud as one note](../concepts.md#loudness),
+  so each string of a grip of five is 7 dB under it. A bass string at the level of the chord
+  was struck 7 dB harder than in it, and stuck out to Lars by ear in the habanera,
+  2027-01-01. Now it is 3 dB over its share, by judgement, as the thumb leads: 4 dB under a
+  grip of five strings, 4.8 dB under one of six. Strokes of three and more strings keep the
+  levels of their style. Left as it is: the rule for chords itself, by which a chord of any
+  size sits as well beside a melody, on every instrument.
 - **The fifth in the bass** (`Grip::fifth`) is the one below the root, on the same fret of the
   next lower string, where the grip leaves that out; else that within the grip.
 - **Not varied**: each bar is as the one before, though in GuitarSet only 1 to 10 % are.
