@@ -242,7 +242,9 @@ Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
 | `Calm` | down on each beat; in 6/8 on both |
 | `BassAndStrum` | in 3/4 bass, chord, chord, the bass changing between root and fifth from bar to bar; else a bass on each beat and the chord after it |
 | `Rock` | in 3/4 open on 2 and 3; else on every second beat |
-| `BossaNova` | in 2/4 the pattern of 4/4 twice as fast, as it is often written; else as `BassAndStrum`, plucked |
+| `BossaNova` | in 2/4 the pattern of 4/4 twice as fast, as it is often written; else a bass on each beat and the chord after it, plucked |
+
+A bar of 3/8 is strummed as one of 3/4, in notes half as long, in every style.
 
 - `Jig` strikes every eighth and drives the tune on. For a slow song in 6/8, as Greensleeves,
   take `Folk`, with two strokes to a beat, or `Calm`, with one.
@@ -258,6 +260,7 @@ Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
 | Bars of | Strokes, on the eighths |
 |---|---|
 | 3/4 | down on 1, 3 and 5, up on 6 |
+| 3/8 | down on each eighth, up on the last sixteenth |
 | 6/8 | down on 1, up on 3, down on 4, up on 6 |
 | 4/4, 2/2 and others as long | down on 1 and 3, up on 4 and 6, down on 7, up on 8 |
 | the same, with a chord that changes in the middle | down on 1 and 3, up on 4, down on 5 and 7, up on 8 |

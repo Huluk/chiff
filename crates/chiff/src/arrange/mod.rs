@@ -371,7 +371,7 @@ pub fn downbeat(tune: &Tune) -> Result<i64, TuneError> {
 /// one at a time.
 ///
 /// Each bar is strummed by the metre at its start and the [`StrumStyle`]. As
-/// [`StrumStyle::Folk`], the default, in 3/4 it is down on each beat and
+/// [`StrumStyle::Folk`], the default, in 3/4 and 3/8 it is down on each beat and
 /// up after the last; in 6/8 down, up, down, up on the first, third, fourth and sixth
 /// eighth; in 4/4, 2/2 and other bars as long down, down, up, up, down, up, the third
 /// beat left out, or down on it where the chord changes there; in any other metre down

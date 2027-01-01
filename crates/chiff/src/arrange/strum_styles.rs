@@ -205,11 +205,12 @@ impl StrumStyle {
         quarter: i64,
         changes: bool,
     ) -> Option<(&'static [Stroke], i64)> {
-        let eighth = quarter / 2;
         let metre = grid.metre_at(start);
         let bar = grid.bar_at(start);
-        let three = metre == Metre::new(3, 4);
-        let four = bar == 8 * eighth;
+        // A waltz in 3/8 is that in 3/4 in sixteenths.
+        let three = metre == Metre::new(3, 4) || metre == Metre::new(3, 8);
+        let eighth = if three { bar / 6 } else { quarter / 2 };
+        let four = bar == 4 * quarter;
         let strokes = match self {
             StrumStyle::Folk | StrumStyle::Jig if three => THREE_FOUR,
             StrumStyle::Folk if metre == Metre::new(6, 8) => SIX_EIGHT,

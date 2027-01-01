@@ -294,6 +294,9 @@ grips. All of it is by judgement and by ear, nothing is fitted.
     ([boom-chuck](https://acousticguitar.com/how-to-boomchuck/)); in 3/4 the bass alternates
     [from bar to bar](https://store.acousticguitar.com/blogs/news/41572929-use-the-alternating-bass-technique-in-3-4-time)
     while the chord stays. In 6/8 and other bars it is by judgement.
+  - 3/8 is a waltz too, as in *Santa Lucia*, so every style plays it as 3/4 in notes half as
+    long. Before, each eighth was a beat of its own, with a bass on it. Reported from
+    Tontreffer, 2027-01-01.
   - `Rock`: muted eighths, all down, the palm lifted
     [on 2 and 4](https://rhythmguitar.org/palm-muting-technique). In GuitarSet's 180
     accompaniments (CC BY 4.0, looked at, not fitted to) rock is struck most often there as
