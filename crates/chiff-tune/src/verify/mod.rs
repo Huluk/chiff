@@ -40,6 +40,7 @@ const RATE: u32 = 48_000;
 /// What the sounds may measure, Tontreffer's limits.
 pub const LIMITS: Limits = Limits {
     loudness: 0.5,
+    softer: 0.5,
     times: 12.0,
     cap_ms: 45.0,
     gross: 0.02,
@@ -75,7 +76,7 @@ fn parse(args: &[&str]) -> Result<Settings> {
             match arg {
                 "voices" => settings
                     .names
-                    .extend(NAMES[8..].iter().map(|n| n.to_string())),
+                    .extend(NAMES[9..].iter().map(|n| n.to_string())),
                 _ if NAMES.contains(&arg) => settings.names.push(arg.to_string()),
                 _ => return fail(format!("unknown sound {arg}")),
             }
@@ -243,6 +244,7 @@ struct Checked {
 fn check(group: &Group, results: Vec<Result<Measured>>, settings: &Settings) -> Result<Checked> {
     let limits = &Limits {
         loudness: settings.limits.loudness + group.louder,
+        softer: settings.limits.softer + group.softer.max(group.louder),
         cents: settings.limits.cents + group.scatter,
         fundamental_db: settings.limits.fundamental_db + group.weaker,
         ..settings.limits

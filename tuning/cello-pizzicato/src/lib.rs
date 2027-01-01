@@ -16,6 +16,7 @@ use chiff_tune::measure::{db, median};
 use chiff_tune::play::play;
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
+use chiff_tune::verify::note::Listening;
 use chiff_tune::{Error, Result, Workspace};
 use plucks::{DYNAMICS, OPEN, STRINGS};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,15 @@ const NOTES: [i32; 5] = [47, 59, 71, 83, 95];
 const TURNED: u32 = 25;
 const TURNS: u32 = 6;
 const ROUNDS: usize = 2;
+
+/// When the pitch of a pluck on `key` is heard: above C5 it is gone within some 0.2 s.
+fn heard_at(key: u8) -> Listening {
+    let until = if key > 72 { 0.2 } else { 0.8 };
+    Listening {
+        until,
+        ..Listening::default()
+    }
+}
 
 /// The slips compared, in ms, and the lowest keys of the ranges compared.
 const SLIPS: [f64; 6] = [1.5, 3.0, 6.0, 10.0, 15.0, 25.0];
@@ -337,7 +347,10 @@ impl Recipe for PizzicatoRecipe {
 
         let mut own: BTreeMap<u8, Vec<&Heard>> = BTreeMap::new();
         let medium = heard.iter().filter(|h| h.dynamic == MEDIUM);
-        for h in medium.filter(|h| h.string == string_of(h.key)) {
+        let left_out = cx.inputs.limit("left_out")?.numbers()?;
+        let kept =
+            |h: &&&Heard| h.string == string_of(h.key) && !left_out.contains(&f64::from(h.key));
+        for h in medium.filter(kept) {
             own.entry(h.key).or_default().push(h);
         }
         let mut strings = Vec::new();
@@ -359,7 +372,14 @@ impl Recipe for PizzicatoRecipe {
             for (key, swings) in &mut strings {
                 scope.spawn(|| {
                     less_peaked(&plays, *key, swings);
-                    *swings = levelled(&plays, *key, swings, fundamental, most_peak);
+                    *swings = levelled(
+                        &plays,
+                        *key,
+                        swings,
+                        fundamental,
+                        most_peak,
+                        &heard_at(*key),
+                    );
                 });
             }
         });

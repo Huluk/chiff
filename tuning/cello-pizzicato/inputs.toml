@@ -12,6 +12,12 @@ by = "claude"
 date = "2027-01-01"
 why = "how far a string may peak above its loudness: chiff plays a pluck over 15 dB quieter by the rest, and single plucks peak up to 2 dB higher. Kept to 13.8 as the harp's strings, chiff's notes lacked 5 to 15 dB from 500 Hz to 3 kHz at their start, the finger's snap"
 
+[limits.left_out]
+value = [79.0]
+by = "claude"
+date = "2027-01-01"
+why = "keys whose string is left out, the next one played instead: on G5 the octave outlasts the fundamental, so that after 0.1 s the note is heard an octave high; `chiff-tune verify pizzicato` found a third of its frames off"
+
 [limits.evened]
 value = 0.5
 by = "claude"

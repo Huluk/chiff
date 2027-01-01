@@ -37,7 +37,7 @@ let note = Note::new(plucked, 98.0, Micros::from_millis(1200)).emphasis(0.5);
 
 It has no slurs, no tonguing and no vibrato. A note dies away by itself, low ones within
 seconds, those above C5 within a few tenths of one. At its end the
-string is stopped, over 300 ms. From G5 up notes are up to 5 dB softer than
+string is stopped, over 300 ms. From G♯5 up notes are up to 5 dB softer than
 [note loudness](../concepts.md#loudness), as they are little more than a click.
 
 No two plucks are alike: the seed says which one sounds. For a repeated note that sounds

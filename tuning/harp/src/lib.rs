@@ -215,13 +215,13 @@ fn heard(plays: Plays, key: u8, swings: &[Swing], most_peak: f64) -> (f64, f64) 
 
 /// `swings` of the string on `key`, tuned until a pitch detector hears chiff's
 /// note at its pitch: stiff strings sound sharp of their fundamentals.
-fn tuned(plays: Plays, key: u8, swings: &mut [Swing]) {
+fn tuned(plays: Plays, key: u8, swings: &mut [Swing], listening: &Listening) {
     for _ in 0..3 {
         let whole: Vec<Whole> = swings.iter().map(whole).collect();
         let (sound, _, _) = plays((key, &whole), notes::hz_of(key), None);
         let sound: Vec<f32> = sound.iter().map(|&v| v as f32).collect();
-        let heard = Listening::default().hears(&sound, 48_000, notes::hz_of(key));
-        // Above F6 it hears nothing.
+        let heard = listening.hears(&sound, 48_000, notes::hz_of(key));
+        // Above F6 it hears nothing of a harp.
         if heard.gross < 0.5 {
             let off = 2f64.powf(-heard.cents / 1200.0);
             swings.iter_mut().for_each(|s| s.ratio *= off);
@@ -233,13 +233,15 @@ fn tuned(plays: Plays, key: u8, swings: &mut [Swing]) {
 /// out, the fundamental at least `fundamental` dB against all of the note, the
 /// quick ones, and if need be all but the fundamental's stronger swing, turned
 /// down as far as their peak lies over `most_peak`, in dB against the loudness, and all
-/// together as loud as the other strings, as chiff `plays` them.
+/// together as loud as the other strings, as chiff `plays` them. `listening` says when
+/// its pitch is heard.
 pub fn levelled(
     plays: Plays,
     key: u8,
     swings: &[Swing],
     fundamental: f64,
     most_peak: f64,
+    listening: &Listening,
 ) -> Vec<Swing> {
     let most = swings.iter().map(|s| s.size).fold(0.0, f64::max);
     let least = most * 10f64.powf(-SOFTEST / 20.0);
@@ -266,7 +268,7 @@ pub fn levelled(
         let down = down.filter(|s| s.loss > QUICK || all && (s.partial > 1 || s.size < most));
         down.for_each(|s| s.size *= 0.97);
     }
-    tuned(plays, key, &mut swings);
+    tuned(plays, key, &mut swings, listening);
     let gain = 10f64.powf((EACH - heard(plays, key, &swings, most_peak).0) / 20.0);
     swings.iter_mut().for_each(|s| s.size *= gain);
     swings
@@ -347,7 +349,14 @@ impl Tuned {
         let strings = even.map(|(key, swings)| {
             (
                 key,
-                levelled(&tuning::heard, key, &swings, limits.fundamental, MOST_PEAK),
+                levelled(
+                    &tuning::heard,
+                    key,
+                    &swings,
+                    limits.fundamental,
+                    MOST_PEAK,
+                    &Listening::default(),
+                ),
             )
         });
         let strings: Vec<_> = strings.collect();
@@ -795,7 +804,14 @@ mod tests {
             swing(3, 3.03, 50.0, 0.5),
             swing(4, 4.04, 2.0, 1e-5),
         ];
-        let string = levelled(&tuning::heard, 60, &recorded, -12.0, MOST_PEAK);
+        let string = levelled(
+            &tuning::heard,
+            60,
+            &recorded,
+            -12.0,
+            MOST_PEAK,
+            &Listening::default(),
+        );
         assert_eq!(string.len(), 3);
         let powers = (1..=3).map(|n| 10f64.powf(level(&string, n, AT[0]) / 10.0));
         let below = level(&string, 1, AT[0]) - db(powers.sum());

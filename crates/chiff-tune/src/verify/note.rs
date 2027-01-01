@@ -12,8 +12,10 @@ const NOTE_LOUDNESS: f64 = -16.0;
 /// What a sound may measure.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Limits {
-    /// How far from note loudness, in LU.
+    /// How far above note loudness, in LU.
     pub loudness: f64,
+    /// How far below it, in LU.
+    pub softer: f64,
     /// How long it may take to render, in times the plain tone at C4.
     pub times: f64,
     /// How long it may take to render, in ms.
@@ -186,7 +188,7 @@ pub fn level_problems(
 ) -> Vec<String> {
     let off = loudness.good - NOTE_LOUDNESS;
     let mut problems = Vec::new();
-    if !within(off, -limits.loudness, limits.loudness) {
+    if !within(off, -limits.softer, limits.loudness) {
         problems.push(format!("loudness {:.1} LUFS", loudness.good));
     }
     if !within(peak_db, f64::NEG_INFINITY, 20.0 * MAX_PEAK.log10() + 0.01) {

@@ -53,7 +53,8 @@ plucked string in chiff, `emit --refit` anew.
 
 Each pluck is taken apart into the swings of its partials as [the harp's](../harp/README.md#strings)
 are. Of each key the mf plucks are taken on the highest string that has it, drawn half way
-to their neighbours on that string. Then, as chiff plays each:
+to their neighbours on that string. G5 is left out (`left_out`): its octave outlasts its
+fundamental, and it was heard an octave high. Then, as chiff plays each:
 
 - its partials are turned against each other, in steps of a sixth of a turn, until the
   note peaks as little as it can (`less_peaked`): 1 to 4 dB less. How partials stand to
@@ -116,18 +117,19 @@ difference in dB, the median over the keys of a range:
 | 43 | 5.6 | 5.2 | 4.9 | 5.2 | 5.1 | 5.1 |
 | 50 | 6.4 | 6.4 | 6.6 | 6.3 | 6.4 | 6.2 |
 | 57 | 5.1 | 5.6 | 5.3 | 5.1 | 5.2 | 6.2 |
-| 69 | 6.7 | 6.9 | 8.4 | 10.4 | 11.0 | 12.3 |
+| 69 | 6.9 | 7.7 | 9.6 | 10.6 | 11.5 | 12.9 |
 
 Over the twelve notes that `listen` plays at mf, chiff is within 2 dB of the recordings in
-each third of an octave from 80 Hz to 2 kHz but two, 7 dB too strong at 630 Hz and 4 at
-1.6 kHz, and 5 to 14 dB too
-weak above 2.5 kHz, where the recordings have the click of the finger.
+each third of an octave from 80 Hz to 2 kHz but three, 7 dB too strong at 630 Hz and
+1.6 kHz and 6 too weak at 800 Hz. Above 2.5 kHz it is 2 to 14 dB too weak, where the
+recordings have the click of the finger.
 
-`chiff-tune verify pizzicato` lists 21 of 47 notes outside its limits, all for two reasons:
+`chiff-tune verify pizzicato` passes, every note within 4.2 cents, with limits of its own:
 
-- **Softer than others**: F♯3 to F♯5 up to 1.2 dB in most cases (F5 2.4), G5 to B♭5 3.5 to
-  5 dB. These fall so quickly that a peak of −1 dBFS does not make them as loud.
-- **No pitch heard**: from C♯5 up for a third of the frames and more, as the note is gone.
+- **Softer than others**: up to C5 by at most 1.1 LU, above by up to 5. These fall so
+  quickly that a peak of −1 dBFS does not make them as loud.
+- **Listened to for 0.2 s** above C5, as the note is gone then. The fit tunes these strings
+  over the same time: over 0.8 s it heard nothing and left the top ones 7 to 14 cents flat.
 
 ## Where chiff differs
 
