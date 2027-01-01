@@ -501,6 +501,7 @@ fn guitar_note<'a>(guitar: &'a Guitar, note: &Note) -> guitar::Alone<'a> {
 pub(super) fn piano_key<'a>(piano: &'a Piano, note: &Note) -> piano::Key<'a> {
     piano::Key {
         piano,
+        pedal: note.pedal,
         hz: note.hz,
         emphasis: note.emphasis,
         seed: note.seed,

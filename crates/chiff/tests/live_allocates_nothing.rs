@@ -3,7 +3,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use chiff::{Instrument, Live, LiveEvent, LiveNote, Piano, Session};
+use chiff::{Instrument, Live, LiveEvent, LiveNote, Piano, PianoPedal, Session};
 
 struct Counting;
 
@@ -43,11 +43,11 @@ fn allocates_nothing() {
         let before = CALLS.get();
         match turn {
             0 => (48..60).for_each(|key| player.play(LiveEvent::On(LiveNote::new(key)))),
-            20 => player.play(LiveEvent::Pedal(true)),
+            20 => player.play(LiveEvent::Pedal(PianoPedal::DOWN)),
             30 => player.play(LiveEvent::On(LiveNote::new(50).gain_db(-3.0))),
             40 => player.play(LiveEvent::Off(50)),
             450 => player.play(LiveEvent::Gain(-6.0)),
-            500 => player.play(LiveEvent::Pedal(false)),
+            500 => player.play(LiveEvent::Pedal(PianoPedal::UP)),
             550 => player.play(LiveEvent::AllOff),
             _ => {}
         }

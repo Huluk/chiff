@@ -137,7 +137,9 @@ fn measure(renderer: &mut Renderer, group: &Group, key: u8) -> Result<Measured> 
 fn measure_at(renderer: &mut Renderer, group: &Group, hz: f64) -> Result<Measured> {
     let listening = group.listening;
     let mut play = |instrument: &Instrument| {
-        let note = Note::new(instrument.clone(), hz, group.length).seed(group.seed);
+        let note = Note::new(instrument.clone(), hz, group.length)
+            .seed(group.seed)
+            .pedal(group.pedal);
         render(renderer, &Sound::Note(note))
     };
     let sound = play(&group.instrument)?;
@@ -179,11 +181,8 @@ fn jumps(
 /// How long a note of `group` takes: in ms, and in times the plain tone at
 /// C4, each the fastest of three taken in turns.
 fn timed(renderer: &mut Renderer, group: &Group, key: u8) -> Result<(f64, f64)> {
-    let note = Sound::Note(Note::new(
-        group.instrument.clone(),
-        group.hz(key),
-        group.length,
-    ));
+    let note = Note::new(group.instrument.clone(), group.hz(key), group.length);
+    let note = Sound::Note(note.pedal(group.pedal));
     let plain = Instrument::PlainTone(PlainTone::default());
     let plain = Sound::Note(Note::new(plain, 261.625_565_300_598_6, group.length));
     let (mut own, mut base) = (f64::INFINITY, f64::INFINITY);

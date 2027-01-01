@@ -1,8 +1,8 @@
 //! The sounds of a request: notes, chords and hits.
 
 use chiff::{
-    Accent, Chord, Direction, Hit, Join, Micros, Note, OnBeat, Onset, PalmMute, Sound, Spread,
-    Strength, Swell,
+    Accent, Chord, Direction, Hit, Join, Micros, Note, OnBeat, Onset, PalmMute, PianoPedal, Sound,
+    Spread, Strength, Swell,
 };
 use serde::Deserialize;
 
@@ -37,6 +37,8 @@ pub(super) struct NoteJson {
     /// Per cent open.
     #[serde(default = "super::open")]
     swell: u8,
+    #[serde(default)]
+    pedal: PedalJson,
     /// Undocumented, outside the promises of the interface: renders only
     /// the start of a flute's or a clarinet's note, as Tontreffer caches
     /// it (`chiff::Renderer::__render_start`).
@@ -86,6 +88,25 @@ pub(super) struct ChordJson {
     /// Per cent open.
     #[serde(default = "super::open")]
     swell: u8,
+    #[serde(default)]
+    pedal: PedalJson,
+}
+
+/// How far down the piano's pedal is, in per cent: for now 0, up, or 100, down.
+#[derive(Deserialize, Default, Clone, Copy)]
+#[serde(try_from = "u8")]
+pub(super) struct PedalJson(pub(super) PianoPedal);
+
+impl TryFrom<u8> for PedalJson {
+    type Error = &'static str;
+
+    fn try_from(percent: u8) -> Result<PedalJson, &'static str> {
+        match percent {
+            0 => Ok(PedalJson(PianoPedal::UP)),
+            100 => Ok(PedalJson(PianoPedal::DOWN)),
+            _ => Err("a pedal is 0, up, or 100, down"),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -136,7 +157,8 @@ impl NoteJson {
             .onset(self.onset.into())
             .emphasis(self.emphasis)
             .palm_mute(PalmMute::percent(self.palm_mute))
-            .swell(Swell::percent(self.swell));
+            .swell(Swell::percent(self.swell))
+            .pedal(self.pedal.0);
         note.key = narrow(self.key, None)?;
         Ok(note)
     }
@@ -156,6 +178,7 @@ impl TryFrom<SoundJson> for Sound {
                     .emphasis(chord.emphasis)
                     .palm_mute(PalmMute::percent(chord.palm_mute))
                     .swell(Swell::percent(chord.swell))
+                    .pedal(chord.pedal.0)
                     .seed(chord.seed);
                 if let Some(accent) = chord.accent {
                     built = built.accent(Accent::new(accent.index, accent.boost_db));

@@ -436,8 +436,11 @@ fade-out ends it), then gathered into one clip and one placement:
 A note let go while `Track::pedal` is down is held to where it comes up, at most to
 the next stroke of its key and to the end of the track's fade-out. It ends there as
 any note, by `Track::note_end`. A note that sounds with the pedal down for at least
-half its time is played with `PianoPedal::Down`, a clip of its own; the others as
-they are. Overlapping spans are one, one that ends before it starts is none.
+half its time is played with `PianoPedal::DOWN`, a clip of its own; the others as
+they are. The marks are sorted by time, those of one time left in the order given, so the
+pedal can come up and go down again at one sample. Left down, it comes up at the sample at
+which the last key is let go: without an end its notes would ring for up to a minute, and
+a repeat of the piece would wait for them (`Part::held`).
 
 ## The organ
 

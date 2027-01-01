@@ -107,7 +107,6 @@ fn line(instrument: Instrument, midi: u8) -> Track {
 pub fn cases() -> Vec<Case> {
     let plain = Instrument::PlainTone(PlainTone::default());
     let piano = Instrument::Piano(Piano::default());
-    let pedalled = Instrument::Piano(Piano::default().pedal(PianoPedal::Down));
     let upright = Instrument::Piano(Piano::default().kind(PianoKind::Upright));
     let harpsichord = Instrument::Harpsichord(Harpsichord::default());
     let drawn = |stops: &[HarpsichordStop]| {
@@ -165,7 +164,6 @@ pub fn cases() -> Vec<Case> {
         ("harpsichord", &harpsichord),
         ("harpsichord-lute", &drawn(&[HarpsichordStop::Lute8])),
         ("piano", &piano),
-        ("piano-pedal", &pedalled),
         ("upright", &upright),
         ("steel", &steel),
         ("nylon", &nylon),
@@ -177,6 +175,11 @@ pub fn cases() -> Vec<Case> {
             let held = note(instrument.clone(), midi, 400);
             cases.push(case(format!("{name}-release-{midi}"), Sound::Release(held)));
         }
+    }
+    for midi in [36, 60, 76] {
+        let held = note(piano.clone(), midi, 400).pedal(PianoPedal::DOWN);
+        let name = format!("piano-pedal-release-{midi}");
+        cases.push(case(name, Sound::Release(held)));
     }
 
     for (name, instrument) in [
@@ -206,7 +209,7 @@ pub fn cases() -> Vec<Case> {
     let muted = chord(pick, &[40, 47, 52]).palm_mute(PalmMute::FIRM);
     cases.push(case("steel-muted-chord", Sound::Chord(muted)));
     for midi in [28, 60, 84] {
-        let ringing = note(pedalled.clone(), midi, 1000);
+        let ringing = note(piano.clone(), midi, 1000).pedal(PianoPedal::DOWN);
         cases.push(case(format!("piano-pedal-{midi}"), Sound::Note(ringing)));
     }
     for (name, instrument) in [

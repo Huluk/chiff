@@ -1,6 +1,6 @@
 //! What a caller plans: tracks of events, in styles.
 
-use crate::instrument::{Instrument, PalmMute, Phone, Swell};
+use crate::instrument::{Instrument, PalmMute, Phone, PianoPedal, Swell};
 use crate::sound::{Accent, Direction, Join, Spread, Strength};
 use crate::time::Micros;
 
@@ -41,8 +41,9 @@ pub struct Track {
     pub fade_out_at: Option<Micros>,
     /// How its notes end where they are let go.
     pub note_end: NoteEnd,
-    /// When the sustaining pedal is down, each from and to ([`Track::pedal`]).
-    pub pedal: Vec<(Micros, Micros)>,
+    /// How far down the piano's sustaining pedal is from each time on
+    /// ([`Track::pedal`]).
+    pub pedal: Vec<(Micros, PianoPedal)>,
 }
 
 impl Track {
@@ -117,13 +118,17 @@ impl Track {
         Track { note_end, ..self }
     }
 
-    /// When the sustaining pedal is down, each from and to, in any order,
-    /// overlapping ones as one; only the piano has it, elsewhere it changes
-    /// nothing. A note let go while it is down is held to where it comes up,
-    /// at most to the next stroke of its key; one that sounds with it down
-    /// for at least half its time is played so ([`crate::PianoPedal`]). Of
-    /// two spans that touch, the pedal comes up between them.
-    pub fn pedal(self, pedal: Vec<(Micros, Micros)>) -> Track {
+    /// How far down the piano's sustaining pedal is from each time on, up before the
+    /// first; elsewhere than on the piano it changes nothing. A note let go while it
+    /// is down is held to where it comes up, at most to the next stroke of its
+    /// key; one that sounds with it down for at least half its time is played so
+    /// ([`crate::Note::pedal`]).
+    ///
+    /// The times may come in any order; those that are the same count in the order
+    /// given, so [`PianoPedal::UP`] and then [`PianoPedal::DOWN`] at one time lets go what
+    /// sounds and holds what follows. Left down, the pedal comes up where the last
+    /// key does.
+    pub fn pedal(self, pedal: Vec<(Micros, PianoPedal)>) -> Track {
         Track { pedal, ..self }
     }
 }

@@ -42,7 +42,8 @@ pub fn load(spec: &str) -> Result<(String, Audio)> {
 /// notes C4 E4 G4 (or four hits of 500 ms).
 pub fn render(sound: &str) -> Result<Audio> {
     let mut parts = sound.split(',');
-    let instrument = instrument(parts.next().unwrap_or(""))?;
+    let name = parts.next().unwrap_or("");
+    let (instrument, pedal) = (instrument(name)?, pedal(name));
     let mut given: Vec<String> = parts.map(String::from).collect();
     if given.is_empty() {
         given = if instrument.supports(Capability::Hit) {
@@ -63,7 +64,7 @@ pub fn render(sound: &str) -> Result<Audio> {
             Event::Note(TrackNote::new(pitch_of(hz[0]), start, *length))
         };
         let events = notes.iter().map(note).collect();
-        let track = Track::new(instrument, Style::Melody, events);
+        let track = Track::new(instrument, Style::Melody, events).pedal(vec![(Micros(0), pedal)]);
         let session = Session::new(RATE).map_err(chiff)?;
         session.render(&track).map_err(chiff)?.samples
     } else {
@@ -73,15 +74,12 @@ pub fn render(sound: &str) -> Result<Audio> {
             let sounds = match pitches.len() {
                 0 => vec![Sound::Hit(Hit::new(instrument.clone()))],
                 n if n > 1 && instrument.supports(Capability::Chord) => {
-                    vec![Sound::Chord(Chord::new(
-                        instrument.clone(),
-                        pitches,
-                        length,
-                    ))]
+                    let chord = Chord::new(instrument.clone(), pitches, length);
+                    vec![Sound::Chord(chord.pedal(pedal))]
                 }
                 _ => pitches
                     .iter()
-                    .map(|hz| Sound::Note(Note::new(instrument.clone(), *hz, length)))
+                    .map(|hz| Sound::Note(Note::new(instrument.clone(), *hz, length).pedal(pedal)))
                     .collect(),
             };
             let gain = 1.0 / (sounds.len() as f32).sqrt();
@@ -110,6 +108,13 @@ pub fn render(sound: &str) -> Result<Audio> {
     })
 }
 
+fn pedal(name: &str) -> PianoPedal {
+    match name {
+        "piano_pedal" => PianoPedal::DOWN,
+        _ => PianoPedal::UP,
+    }
+}
+
 fn instrument(name: &str) -> Result<Instrument> {
     let only = |kind| Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
     let drawn = |stops: &[HarpsichordStop]| {
@@ -118,8 +123,7 @@ fn instrument(name: &str) -> Result<Instrument> {
     };
     Ok(match name {
         "plain" => Instrument::PlainTone(PlainTone::default()),
-        "piano" => Instrument::Piano(Piano::default()),
-        "piano_pedal" => Instrument::Piano(Piano::default().pedal(PianoPedal::Down)),
+        "piano" | "piano_pedal" => Instrument::Piano(Piano::default()),
         "upright" => Instrument::Piano(Piano::default().kind(PianoKind::Upright)),
         "harp" => Instrument::Harp(Harp::default()),
         "folk_harp" => Instrument::Harp(Harp::default().kind(HarpKind::Folk)),

@@ -216,19 +216,25 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
             .pedal(pedal)
             .note_end(NoteEnd::Fade)
     };
-    let spans = vec![
-        (ms(1000), ms(1500)),
-        (ms(100), ms(700)),
-        (ms(500), ms(1000)),
-        (ms(2100), ms(2100)),
-        (ms(2300), ms(3000)),
+    let (up, down) = (PianoPedal::UP, PianoPedal::DOWN);
+    // Down again where it is, changed at 1 s and too short to be heard at 2.1 s.
+    let marks = vec![
+        (ms(1000), up),
+        (ms(1000), down),
+        (ms(1500), up),
+        (ms(100), down),
+        (ms(500), down),
+        (ms(2100), down),
+        (ms(2100), up),
+        (ms(2300), down),
+        (ms(3000), up),
     ];
     let ids = |plan: &Plan| -> Vec<bool> {
         let down = |p: &Placement| plan.clips()[p.clip].id().as_str().contains("piano_pedal");
         plan.placements().iter().map(down).collect()
     };
     let style = Style::Harmony(Lead::None);
-    let plan = track(piano(), style.clone(), spans.clone()).note_end(NoteEnd::Release);
+    let plan = track(piano(), style.clone(), marks.clone()).note_end(NoteEnd::Release);
     let plan = at_once().plan(&plan).unwrap();
     let held: Vec<_> = plan.placements().iter().zip(ids(&plan)).collect();
     let held: Vec<_> = held
@@ -247,30 +253,38 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
             (1900, 1100, true),
         ]
     );
-    let faded = track(piano(), Style::Harmony(Lead::Highest), spans.clone());
+    let faded = track(piano(), Style::Harmony(Lead::Highest), marks.clone());
     let faded = at_once().plan(&faded).unwrap();
     assert_eq!(ids(&faded), [true, true, true, true, false, true]);
     assert!(faded.placements().iter().all(|p| p.fade_out > 0));
     let plain = track(piano(), style.clone(), Vec::new());
-    let empty = track(piano(), style.clone(), vec![(ms(5), ms(5)), (ms(9), ms(1))]);
+    let empty = track(
+        piano(),
+        style.clone(),
+        vec![(ms(5), down), (ms(5), up), (ms(9), up)],
+    );
     assert_eq!(at_once().plan(&plain), at_once().plan(&empty));
     let without = |instrument: Instrument| {
-        let pedalled = track(instrument.clone(), style.clone(), spans.clone());
+        let pedalled = track(instrument.clone(), style.clone(), marks.clone());
         let plain = track(instrument, style.clone(), Vec::new());
         assert_eq!(at_once().plan(&pedalled), at_once().plan(&plain));
     };
     without(harpsichord());
     without(guitar());
+    // Left down, it comes up with the last key.
+    let left = track(piano(), style.clone(), vec![(ms(100), down)]);
+    let lifted = track(piano(), style, vec![(ms(100), down), (ms(2400), up)]);
+    assert_eq!(at_once().plan(&left), at_once().plan(&lifted));
     let long = Track::new(piano(), Style::Single, vec![note(60, 0, 500)]).note_end(NoteEnd::Fade);
     let long = at_once()
-        .plan(&long.pedal(vec![(ms(0), ms(90_000))]))
+        .plan(&long.pedal(vec![(ms(0), down), (ms(90_000), up)]))
         .unwrap();
     assert_eq!(long.samples(), 60 * 48_000);
     // As long as a clip, written: the pedal is heard all the same.
     for length in [59_000, 60_000] {
         let long = Track::new(piano(), Style::Single, vec![note(60, 0, length)])
             .note_end(NoteEnd::Fade)
-            .pedal(vec![(ms(0), ms(length))]);
+            .pedal(vec![(ms(0), down)]);
         let long = at_once().plan(&long);
         assert_eq!(ids(&long.unwrap()), [true], "{length}");
     }

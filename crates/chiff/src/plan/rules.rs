@@ -819,12 +819,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed.sort_by_key(|p| p.placement.at);
     }
     if !track.pedal.is_empty() {
-        let down: Vec<_> = track
-            .pedal
-            .iter()
-            .map(|&(from, to)| (led(from), led(to)))
+        let marks: Vec<_> = (track.pedal.iter())
+            .map(|&(at, pedal)| (led(at), pedal))
             .collect();
-        placed = pedal::held_on(placed, &down, rate, cut.map(|(end, _)| end));
+        placed = pedal::held_on(placed, &marks, rate, cut.map(|(end, _)| end));
     }
     let held = placed
         .iter()

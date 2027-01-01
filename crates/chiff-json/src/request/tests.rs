@@ -114,13 +114,12 @@ fn reads_the_other_variants_and_explicit_nulls() {
             note(Instrument::Piano(Piano::default())),
         ),
         (
-            r#"{"note": {"instrument": {"piano": {"kind": "upright", "pedal": "down"}},
-                    "hz": 440, "length": 1}}"#,
-            note(Instrument::Piano(
-                Piano::default()
-                    .kind(PianoKind::Upright)
-                    .pedal(PianoPedal::Down),
-            )),
+            r#"{"note": {"instrument": {"piano": {"kind": "upright"}},
+                    "hz": 440, "length": 1, "pedal": 100}}"#,
+            match note(Instrument::Piano(Piano::default().kind(PianoKind::Upright))) {
+                Sound::Note(note) => Sound::Note(note.pedal(PianoPedal::DOWN)),
+                _ => unreachable!(),
+            },
         ),
         (
             r#"{"note": {"instrument": {"harp": {"kind": "folk"}}, "hz": 440, "length": 1}}"#,
@@ -304,6 +303,28 @@ fn a_missing_flute_sound_or_vibrato_is_the_default_and_null_is_refused() {
     );
     assert!(flute(r#""sound": null"#).is_err());
     assert!(flute(r#""vibrato": null"#).is_err());
+}
+
+/// Up or down, in per cent; halfway is refused until it is played.
+#[test]
+fn reads_the_pedal_of_a_chord_and_refuses_one_between() {
+    let chord = |pedal: &str| {
+        parse(&format!(
+            r#"{{"chord": {{"instrument": {{"piano": {{}}}}, "hz": [440], "length": 1,
+                "pedal": {pedal}}}}}"#
+        ))
+    };
+    let piano = || Instrument::Piano(Piano::default());
+    let held = Chord::new(piano(), vec![440.0], Micros(1));
+    for (json, pedal) in [("0", PianoPedal::UP), ("100", PianoPedal::DOWN)] {
+        assert_eq!(
+            chord(json).unwrap(),
+            Sound::Chord(held.clone().pedal(pedal))
+        );
+    }
+    for between in ["50", "1", "101", "null", "\"down\""] {
+        assert!(chord(between).is_err(), "{between}");
+    }
 }
 
 #[test]

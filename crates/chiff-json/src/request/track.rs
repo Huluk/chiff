@@ -13,8 +13,8 @@ use serde::Deserialize;
 
 use super::arrange::{ArrangedJson, FingerstyleJson, FullerJson};
 use super::{
-    AccentJson, DirectionJson, InstrumentJson, JoinJson, OnBeatJson, PhoneJson, ReadError,
-    SpreadJson, StrengthJson, narrow,
+    AccentJson, DirectionJson, InstrumentJson, JoinJson, OnBeatJson, PedalJson, PhoneJson,
+    ReadError, SpreadJson, StrengthJson, narrow,
 };
 use played::{ExpressionJson, OrnamentJson, OrnamentsJson};
 
@@ -47,7 +47,8 @@ pub(crate) struct TrackJson {
     #[serde(default)]
     note_end: NoteEndJson,
     #[serde(default)]
-    pedal: Vec<(i64, i64)>,
+    /// How far down from each time on.
+    pedal: Vec<(i64, PedalJson)>,
     #[serde(default)]
     right_hand: RightHandJson,
     #[serde(default)]
@@ -314,7 +315,7 @@ fn plain(json: TrackJson) -> Result<Plain, ReadError> {
         .pedal(
             json.pedal
                 .into_iter()
-                .map(|(from, to)| (Micros(from), Micros(to)))
+                .map(|(at, pedal)| (Micros(at), pedal.0))
                 .collect(),
         );
     let track = match json.fade_out_at {

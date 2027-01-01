@@ -4,8 +4,8 @@
 use chiff::{
     Capability, Cello, Clarinet, Claves, Event, Flute, Guitar, GuitarKind, Harp, HarpKind,
     Harpsichord, Instrument, InstrumentKind, Lead, Metronome, Micros, NoteEnd, Organ, Part, Piano,
-    PianoKind, Pitch, PlainTone, Registration, Session, Singer, Style, Timeline, Track, TrackHit,
-    TrackNote, Voice,
+    PianoKind, PianoPedal, Pitch, PlainTone, Registration, Session, Singer, Style, Timeline, Track,
+    TrackHit, TrackNote, Voice,
 };
 
 use crate::faults::{CLICK, db, rms, sharpest_click};
@@ -148,7 +148,7 @@ fn play(
         .seed(seed)
         .note_end(end);
     if way == Way::Pedal {
-        track = track.pedal(vec![(ms(0), ms(2_000))]);
+        track = track.pedal(vec![(ms(0), PianoPedal::DOWN), (ms(2_000), PianoPedal::UP)]);
     }
     let session = Session::new(RATE).unwrap().with_data(chiff_organ::data());
     // Notes in common are rendered once.

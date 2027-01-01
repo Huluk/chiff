@@ -4,8 +4,8 @@ use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, FluteKind, FluteSound, Guitar,
     GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration,
     HarpsichordStop, Instrument, Metronome, Micros, Organ, OrganStop, OrganTouch, Phone, Piano,
-    PianoKind, PianoPedal, PlainTone, Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel,
-    VowelFormants, VowelSet,
+    PianoKind, PlainTone, Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants,
+    VowelSet,
 };
 use serde::Deserialize;
 
@@ -51,8 +51,6 @@ enum HarpKindJson {
 pub(super) struct PianoJson {
     #[serde(default)]
     kind: PianoKindJson,
-    #[serde(default)]
-    pedal: PianoPedalJson,
 }
 
 /// A harpsichord as JSON: the stops drawn, by default those of
@@ -95,14 +93,6 @@ enum PianoKindJson {
     #[default]
     Grand,
     Upright,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-enum PianoPedalJson {
-    #[default]
-    Up,
-    Down,
 }
 
 #[derive(Deserialize)]
@@ -337,11 +327,7 @@ impl From<InstrumentJson> for Instrument {
                     PianoKindJson::Grand => PianoKind::Grand,
                     PianoKindJson::Upright => PianoKind::Upright,
                 };
-                let pedal = match piano.pedal {
-                    PianoPedalJson::Up => PianoPedal::Up,
-                    PianoPedalJson::Down => PianoPedal::Down,
-                };
-                Instrument::Piano(Piano::default().kind(kind).pedal(pedal))
+                Instrument::Piano(Piano::default().kind(kind))
             }
             InstrumentJson::Harp(harp) => Instrument::Harp(Harp::default().kind(match harp.kind {
                 HarpKindJson::Concert => HarpKind::Concert,

@@ -2,16 +2,16 @@ use super::strings::{has_damper, region_of, release_length};
 use crate::pitch::hz_of;
 use crate::signal::peak_of;
 use crate::{
-    Capability, Chord, Error, Instrument, MAX_RELEASE, Micros, Note, Piano, PianoKind, PianoPedal,
-    Renderer, Sound,
+    Capability, Chord, Error, Event, Instrument, InstrumentKind, MAX_RELEASE, Micros, Note, Piano,
+    PianoKind, PianoPedal, Pitch, Renderer, Session, Sound, Style, Track, TrackNote,
 };
 
 const RATE: u32 = 48_000;
-const PEDALS: [(&str, PianoPedal); 2] = [("up", PianoPedal::Up), ("down", PianoPedal::Down)];
+const PEDALS: [(&str, PianoPedal); 2] = [("up", PianoPedal::UP), ("down", PianoPedal::DOWN)];
 
 fn note(pedal: PianoPedal, key: f64, ms: i64) -> Note {
-    let piano = Instrument::Piano(Piano::default().pedal(pedal));
-    Note::new(piano, hz_of(key), Micros::from_millis(ms))
+    let piano = Instrument::Piano(Piano::default());
+    Note::new(piano, hz_of(key), Micros::from_millis(ms)).pedal(pedal)
 }
 
 fn render_at(rate: u32, sound: Sound) -> Vec<f32> {
@@ -75,12 +75,12 @@ fn emphasis_brightens() {
     };
     for key in [33.0, 48.0, 60.0, 72.0] {
         assert!(
-            note(PianoPedal::Up, key, 1)
+            note(PianoPedal::UP, key, 1)
                 .instrument
                 .supports(Capability::Emphasis)
         );
         let [gentle, plain, strong] = [-1.0, 0.0, 1.0].map(|e| {
-            let note = note(PianoPedal::Up, key, 1_000).emphasis(e);
+            let note = note(PianoPedal::UP, key, 1_000).emphasis(e);
             bright(&render(Sound::Note(note)))
         });
         assert!(gentle < plain && plain < strong, "{key}");
@@ -111,8 +111,43 @@ fn the_pedal_lets_the_others_ring() {
                 24_000,
             )
         };
-        assert!(late(PianoPedal::Down) > 1.2 * late(PianoPedal::Up), "{key}");
+        assert!(late(PianoPedal::DOWN) > 1.2 * late(PianoPedal::UP), "{key}");
     }
+}
+
+/// A chord's keys ring as its pedal has them; what has no pedal refuses it, but
+/// takes a track's.
+#[test]
+fn a_chord_has_the_pedal_and_other_instruments_refuse_it() {
+    let held = Micros::from_millis(900);
+    let chord =
+        |instrument, pedal| Sound::Chord(Chord::new(instrument, vec![262.0], held).pedal(pedal));
+    let piano = || Instrument::Piano(Piano::default());
+    assert_ne!(
+        render(chord(piano(), PianoPedal::DOWN)),
+        render(chord(piano(), PianoPedal::UP))
+    );
+    let harp = || Instrument::Harp(crate::Harp::default());
+    let note = Note::new(harp(), 262.0, held).pedal(PianoPedal::DOWN);
+    for sound in [
+        Sound::Note(note.clone()),
+        Sound::Release(note),
+        chord(harp(), PianoPedal::DOWN),
+    ] {
+        assert_eq!(
+            Renderer::new(RATE).unwrap().render(&sound).unwrap_err(),
+            Error::Unsupported {
+                instrument: InstrumentKind::Harp,
+                what: Capability::Pedal
+            }
+        );
+    }
+    let played = |pedal| {
+        let event = Event::Note(TrackNote::new(Pitch::Key(60), Micros(0), held));
+        let track = Track::new(harp(), Style::Single, vec![event]).pedal(pedal);
+        Session::new(RATE).unwrap().render(&track).unwrap().samples
+    };
+    assert_eq!(played(vec![(Micros(0), PianoPedal::DOWN)]), played(vec![]));
 }
 
 #[test]
@@ -135,7 +170,7 @@ fn renders_the_shortest_notes() {
 
 #[test]
 fn seeds_vary_the_knock() {
-    let of = |seed| render(Sound::Note(note(PianoPedal::Up, 60.0, 600).seed(seed)));
+    let of = |seed| render(Sound::Note(note(PianoPedal::UP, 60.0, 600).seed(seed)));
     assert_eq!(of(7), of(7));
     for seed in [1, 7, 1 << 63] {
         let (seeded, plain) = (of(seed), of(0));
@@ -156,7 +191,7 @@ fn refuses_or_renders_every_pitch_around_its_limit() {
         let mut renderer = Renderer::new(rate).unwrap();
         let limit = super::pitch_limit(rate);
         let mut render = |hz| {
-            let mut played = note(PianoPedal::Up, 60.0, 20);
+            let mut played = note(PianoPedal::UP, 60.0, 20);
             played.hz = hz;
             renderer.render(&Sound::Note(played))
         };
@@ -173,11 +208,11 @@ fn refuses_or_renders_every_pitch_around_its_limit() {
 
 #[test]
 fn is_let_go_at_its_length() {
-    let whole = render(Sound::Note(note(PianoPedal::Up, 69.0, 500)));
+    let whole = render(Sound::Note(note(PianoPedal::UP, 69.0, 500)));
     assert_eq!((whole.len(), whole.last()), (38_400, Some(&0.0)));
-    let release = render(Sound::Release(note(PianoPedal::Up, 69.0, 500)));
+    let release = render(Sound::Release(note(PianoPedal::UP, 69.0, 500)));
     assert!(whole[24_000..] == release);
-    let short = render_at(44_100, Sound::Note(note(PianoPedal::Up, 69.0, 10)));
+    let short = render_at(44_100, Sound::Note(note(PianoPedal::UP, 69.0, 10)));
     assert_eq!(short.len(), 441 + 13_230);
 }
 
@@ -193,8 +228,8 @@ fn every_string_ringing_along_has_its_own_damper_or_none() {
 #[test]
 fn the_upright_is_another_piano() {
     let of = |kind, key, pedal, ms| {
-        let piano = Instrument::Piano(Piano::default().kind(kind).pedal(pedal));
-        Note::new(piano, hz_of(key), Micros::from_millis(ms))
+        let piano = Instrument::Piano(Piano::default().kind(kind));
+        Note::new(piano, hz_of(key), Micros::from_millis(ms)).pedal(pedal)
     };
     for key in [28.0, 48.0, 60.0, 76.0, 96.0] {
         for (name, pedal) in PEDALS {

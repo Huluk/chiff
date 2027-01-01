@@ -3,8 +3,8 @@
 use super::{MAX_NOTE, Renderer};
 use crate::error::{DataSet, Error};
 use crate::instrument::{
-    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, Swell, cello, guitar, harp,
-    harpsichord, organ, piano, plain_tone, voice,
+    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, PianoPedal, Swell, cello,
+    guitar, harp, harpsichord, organ, piano, plain_tone, voice,
 };
 use crate::sound::{Chord, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::time::Micros;
@@ -92,6 +92,7 @@ impl Renderer {
         check_emphases(&chord.instrument, &chord.emphasis, notes)?;
         check_palm(&chord.instrument, chord.palm_mute)?;
         check_swell(&chord.instrument, chord.swell)?;
+        check_pedal(&chord.instrument, chord.pedal)?;
         let offsets = match &chord.spread {
             Spread::Natural => Chord::natural_offsets(
                 &chord.instrument,
@@ -199,7 +200,8 @@ impl Renderer {
             _ => {
                 check_emphasis(&note.instrument, note.emphasis)?;
                 check_palm(&note.instrument, note.palm_mute)?;
-                check_swell(&note.instrument, note.swell)
+                check_swell(&note.instrument, note.swell)?;
+                check_pedal(&note.instrument, note.pedal)
             }
         }
     }
@@ -246,6 +248,14 @@ pub(crate) fn check_palm(instrument: &Instrument, palm: PalmMute) -> Result<(), 
 pub(crate) fn check_swell(instrument: &Instrument, swell: Swell) -> Result<(), Error> {
     if swell != Swell::OPEN && !instrument.supports(Capability::Swell) {
         return Err(unsupported(instrument, Capability::Swell));
+    }
+    Ok(())
+}
+
+/// Whether `instrument` has a pedal to press as far as `pedal`.
+fn check_pedal(instrument: &Instrument, pedal: PianoPedal) -> Result<(), Error> {
+    if pedal != PianoPedal::UP && !instrument.supports(Capability::Pedal) {
+        return Err(unsupported(instrument, Capability::Pedal));
     }
     Ok(())
 }

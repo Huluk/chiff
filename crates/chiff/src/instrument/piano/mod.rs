@@ -50,6 +50,7 @@ pub(crate) fn pitch_limit(rate: u32) -> f64 {
 /// A note on the piano.
 pub(crate) struct Key<'a> {
     pub(crate) piano: &'a Piano,
+    pub(crate) pedal: PianoPedal,
     pub(crate) hz: f64,
     pub(crate) emphasis: f64,
     pub(crate) seed: u64,
@@ -57,12 +58,11 @@ pub(crate) struct Key<'a> {
 
 impl Key<'_> {
     fn struck(&self, rate: u32) -> Struck<'static> {
-        let pedal = self.piano.pedal == PianoPedal::Down;
         Struck::new(
             kinds::kind(self.piano.kind),
             self.hz,
             self.emphasis,
-            pedal,
+            self.pedal.is_down(),
             self.piano.strung.as_ref(),
             self.seed,
             rate,

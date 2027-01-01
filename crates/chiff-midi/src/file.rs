@@ -1,11 +1,11 @@
 //! A file put together: ticks as times, and each note with what its channel
 //! is set to where it starts.
 
-use chiff::Micros;
+use chiff::{Micros, PianoPedal};
 
 use crate::Error;
 use crate::events::{self, Change, Division, Events};
-use crate::part::{MidiNote, MidiPart};
+use crate::part::{MidiNote, MidiPart, pedal_of};
 
 /// General MIDI's channel for percussion, counted from 0.
 const PERCUSSION: u8 = 9;
@@ -109,8 +109,8 @@ pub fn read(bytes: &[u8]) -> Result<MidiFile, Error> {
         let channel = &channels[usize::from(part.channel)];
         part.pedal.clone_from(&channel.pedal);
         // Left down, it stays so to the end.
-        if let Some(from) = channel.pedal_from.filter(|&from| from < end) {
-            part.pedal.push((from, end));
+        if channel.is_down() {
+            part.pedal.push((end, PianoPedal::UP));
         }
     }
     parts.sort_by_key(|part| part.track);
@@ -145,9 +145,8 @@ struct Channel {
     parameter: (u8, u8),
     volume: u8,
     expression: u8,
-    pedal: Vec<(Micros, Micros)>,
-    /// Since when the pedal is down.
-    pedal_from: Option<Micros>,
+    /// Where the pedal goes down and comes up, in turn.
+    pedal: Vec<(Micros, PianoPedal)>,
 }
 
 impl Channel {
@@ -160,7 +159,6 @@ impl Channel {
         volume: 100,
         expression: 127,
         pedal: Vec::new(),
-        pedal_from: None,
     };
 
     fn control(&mut self, time: Micros, number: u8, value: u8) {
@@ -169,7 +167,7 @@ impl Channel {
             38 if self.parameter == (0, 0) => self.range.1 = value,
             7 => self.volume = value,
             11 => self.expression = value,
-            64 => self.pedal(time, value >= 64),
+            64 => self.pedal(time, pedal_of(value)),
             // Parameters not registered are none of ours.
             98 | 99 => self.parameter = (127, 127),
             100 => self.parameter.1 = value,
@@ -178,22 +176,24 @@ impl Channel {
                 self.expression = 127;
                 self.bend = 8192;
                 self.parameter = (127, 127);
-                self.pedal(time, false);
+                self.pedal(time, PianoPedal::UP);
             }
             _ => {}
         }
     }
 
-    fn pedal(&mut self, time: Micros, down: bool) {
-        match self.pedal_from {
-            None if down => self.pedal_from = Some(time),
-            Some(from) if !down => {
-                self.pedal_from = None;
-                if from < time {
-                    self.pedal.push((from, time));
-                }
-            }
-            _ => {}
+    fn is_down(&self) -> bool {
+        matches!(self.pedal.last(), Some((_, PianoPedal::DOWN)))
+    }
+
+    fn pedal(&mut self, time: Micros, pedal: PianoPedal) {
+        if (pedal == PianoPedal::DOWN) == self.is_down() {
+            return;
+        }
+        // Up as soon as down, it was not pressed.
+        match self.pedal.last() {
+            Some(&(since, PianoPedal::DOWN)) if since == time => _ = self.pedal.pop(),
+            _ => self.pedal.push((time, pedal)),
         }
     }
 

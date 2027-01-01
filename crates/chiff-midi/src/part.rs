@@ -2,8 +2,8 @@
 
 use chiff::improvise::emphasis_for;
 use chiff::{
-    Capability, Event, Instrument, InstrumentKind, Lead, MAX_NOTE, Micros, Pitch, Strength, Style,
-    Track, TrackHit, TrackNote,
+    Capability, Event, Instrument, InstrumentKind, Lead, MAX_NOTE, Micros, PianoPedal, Pitch,
+    Strength, Style, Track, TrackHit, TrackNote,
 };
 
 use crate::general;
@@ -39,9 +39,9 @@ pub struct MidiPart {
     pub percussion: Option<u8>,
     /// In order of their start.
     pub notes: Vec<MidiNote>,
-    /// When the sustaining pedal is down, each from and to. A pedal pressed
-    /// halfway or more is down.
-    pub pedal: Vec<(Micros, Micros)>,
+    /// Where the sustaining pedal goes down and comes up, for [`Track::pedal`]. A
+    /// pedal pressed halfway or more is down.
+    pub pedal: Vec<(Micros, PianoPedal)>,
 }
 
 /// A note of a part.
@@ -60,6 +60,14 @@ pub struct MidiNote {
     /// Its channel's volume and expression where it starts, 0 for General
     /// MIDI's defaults.
     pub level_db: f64,
+}
+
+/// The piano's pedal at `value` of its controller.
+pub(crate) fn pedal_of(value: u8) -> PianoPedal {
+    match value {
+        64.. => PianoPedal::DOWN,
+        _ => PianoPedal::UP,
+    }
 }
 
 /// `value` against `full` in dB, by the curve General MIDI 2 has for

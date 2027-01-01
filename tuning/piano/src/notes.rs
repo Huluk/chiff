@@ -104,12 +104,11 @@ pub fn of_row(file: &Path, row: &Row) -> Result<Option<Held>> {
 
 /// The note of chiff's `piano` on `key`, measured as a recording.
 fn of_chiff(piano: &Piano, key: u8, emphasis: i8, pedal: bool) -> Result<Held> {
-    let piano = piano.clone().pedal(match pedal {
-        true => PianoPedal::Down,
-        false => PianoPedal::Up,
+    let note = Note::new(Instrument::Piano(piano.clone()), hz_of(key), LENGTH);
+    let note = note.emphasis(f64::from(emphasis)).pedal(match pedal {
+        true => PianoPedal::DOWN,
+        false => PianoPedal::UP,
     });
-    let note = Note::new(Instrument::Piano(piano), hz_of(key), LENGTH);
-    let note = note.emphasis(f64::from(emphasis));
     let sound = Renderer::new(OWN_RATE)
         .and_then(|mut r| r.render(&Sound::Note(note)))
         .map_err(|e| Error::new(e.to_string()))?;

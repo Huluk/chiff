@@ -2,7 +2,7 @@
 
 use core::ops::Range;
 
-use crate::instrument::{Instrument, InstrumentKind, PianoPedal};
+use crate::instrument::{InstrumentKind, PianoPedal};
 use crate::plan::clip::Clip;
 use crate::plan::melody::Placed;
 use crate::plan::release::{RESTRUCK_FADE, shortest_of, struck_again};
@@ -12,15 +12,15 @@ use crate::sound::{Chord, Note, Sound};
 use crate::time::{Micros, sample_at};
 
 /// `placed`, in order of their start, the piano's notes among them held on
-/// by the pedal, down over `spans` of time, to sample `end` at the latest,
-/// where the track ends there.
+/// by the pedal as `marks` move it ([`crate::Track::pedal`]), to sample `end` at the
+/// latest, where the track ends there.
 pub(crate) fn held_on(
     placed: Vec<Placed>,
-    spans: &[(Micros, Micros)],
+    marks: &[(Micros, PianoPedal)],
     rate: u32,
     end: Option<u64>,
 ) -> Vec<Placed> {
-    let down = joined(spans, rate);
+    let down = spans(marks, last_let_go(&placed), rate);
     if down.is_empty() {
         return placed;
     }
@@ -35,21 +35,31 @@ pub(crate) fn held_on(
         .collect()
 }
 
-/// `spans` in samples and in order, those that overlap as one.
-fn joined(spans: &[(Micros, Micros)], rate: u32) -> Vec<Range<u64>> {
-    let mut spans: Vec<_> = spans
-        .iter()
-        .map(|&(from, to)| sample_at(from, rate)..sample_at(to, rate))
-        .filter(|span| !span.is_empty())
-        .collect();
-    spans.sort_by_key(|span| span.start);
-    let mut down: Vec<Range<u64>> = Vec::new();
-    for span in spans {
-        match down.last_mut() {
-            Some(last) if span.start < last.end => last.end = last.end.max(span.end),
-            _ => down.push(span),
+/// The sample at which the last key of `placed` is let go.
+fn last_let_go(placed: &[Placed]) -> u64 {
+    let let_go = |note: &Placed| Some(note.placement.at.saturating_add(note.let_go?.held as u64));
+    placed.iter().filter_map(let_go).max().unwrap_or(0)
+}
+
+/// The spans of samples over which the pedal is down by `marks`, in order; left
+/// down, it comes up at sample `last`.
+fn spans(marks: &[(Micros, PianoPedal)], last: u64, rate: u32) -> Vec<Range<u64>> {
+    // Those of one time stay in the order given: up and down again there, it is
+    // changed.
+    let mut marks = marks.to_vec();
+    marks.sort_by_key(|&(at, _)| at);
+    let mut down = Vec::new();
+    let mut since = None;
+    for (at, pedal) in marks {
+        let at = sample_at(at, rate);
+        if pedal.is_down() {
+            since = since.or(Some(at));
+        } else if let Some(since) = since.take() {
+            down.push(since..at);
         }
     }
+    down.extend(since.map(|since| since..last));
+    down.retain(|span| !span.is_empty());
     down
 }
 
@@ -100,12 +110,10 @@ fn is_piano(sound: Option<&Sound>) -> bool {
     }
 }
 
+/// `sound`, a piano's, with the pedal down.
 fn with_pedal(mut sound: Sound) -> Sound {
-    if let Sound::Note(Note { instrument, .. }) | Sound::Chord(Chord { instrument, .. }) =
-        &mut sound
-        && let Instrument::Piano(piano) = instrument
-    {
-        piano.pedal = PianoPedal::Down;
+    if let Sound::Note(Note { pedal, .. }) | Sound::Chord(Chord { pedal, .. }) = &mut sound {
+        *pedal = PianoPedal::DOWN;
     }
     sound
 }

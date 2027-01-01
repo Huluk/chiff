@@ -1,5 +1,5 @@
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument, PalmMute, Swell};
+use crate::instrument::{Capability, Instrument, PalmMute, PianoPedal, Swell};
 use crate::renderer::check_emphases;
 use crate::time::Micros;
 
@@ -50,6 +50,15 @@ impl Sound {
             Sound::Hit(_) => Swell::OPEN,
         }
     }
+
+    /// The piano's pedal.
+    pub(crate) fn pedal(&self) -> PianoPedal {
+        match self {
+            Sound::Note(note) | Sound::Release(note) => note.pedal,
+            Sound::Chord(chord) => chord.pedal,
+            Sound::Hit(_) => PianoPedal::UP,
+        }
+    }
 }
 
 /// One note.
@@ -95,6 +104,12 @@ pub struct Note {
     /// the whole note. Any but [`Swell::OPEN`] on an instrument without one
     /// ([`Capability::Swell`]), all but the organ, is [`Error::Unsupported`].
     pub swell: Swell,
+    /// The piano's sustaining pedal while the note sounds, by default up. With it
+    /// down the note is still let go at its length, where the pedal comes up; hold
+    /// it for as long as that is down. Any but [`PianoPedal::UP`] on an instrument
+    /// without one ([`Capability::Pedal`]), all but the piano, is
+    /// [`Error::Unsupported`].
+    pub pedal: PianoPedal,
 }
 
 impl Note {
@@ -111,6 +126,7 @@ impl Note {
             emphasis: 0.0,
             palm_mute: PalmMute::OFF,
             swell: Swell::OPEN,
+            pedal: PianoPedal::UP,
         }
     }
 
@@ -135,6 +151,11 @@ impl Note {
     /// Played with the swell box this far open, [`Note::swell`].
     pub fn swell(self, swell: Swell) -> Note {
         Note { swell, ..self }
+    }
+
+    /// Played with the piano's pedal up or down, [`Note::pedal`].
+    pub fn pedal(self, pedal: PianoPedal) -> Note {
+        Note { pedal, ..self }
     }
 
     /// The note played on `key`, [`Note::key`].
@@ -199,6 +220,8 @@ pub struct Chord {
     /// the whole chord. Any but [`Swell::OPEN`] on an instrument without one
     /// ([`Capability::Swell`]), all but the organ, is [`Error::Unsupported`].
     pub swell: Swell,
+    /// The piano's sustaining pedal, as [`Note::pedal`].
+    pub pedal: PianoPedal,
     /// The written key of each of `hz`, as [`Note::key`], given by the
     /// planner; empty: none.
     pub(crate) keys: Vec<u8>,
@@ -224,6 +247,7 @@ impl Chord {
             emphasis: Vec::new(),
             palm_mute: PalmMute::OFF,
             swell: Swell::OPEN,
+            pedal: PianoPedal::UP,
             keys: Vec::new(),
         }
     }
@@ -260,6 +284,11 @@ impl Chord {
     /// Struck with the swell box this far open, [`Chord::swell`].
     pub fn swell(self, swell: Swell) -> Chord {
         Chord { swell, ..self }
+    }
+
+    /// Struck with the piano's pedal up or down, [`Chord::pedal`].
+    pub fn pedal(self, pedal: PianoPedal) -> Chord {
+        Chord { pedal, ..self }
     }
 
     /// The offsets [`Spread::Natural`] plays for these notes, direction,

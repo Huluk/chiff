@@ -168,6 +168,11 @@ impl Clip {
         }
     }
 
+    /// The piano's pedal, up on the other instruments.
+    pub(crate) fn pedal(&self) -> PianoPedal {
+        self.sound().map_or(PianoPedal::UP, Sound::pedal)
+    }
+
     /// Whether a longer render of its id starts as it, up to its coda
     /// (`doc/dev/planner.md`, "Longer renders of an id").
     pub(crate) fn starts_alike(&self) -> bool {
@@ -247,7 +252,7 @@ impl ClipId {
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
         let instrument = sound.instrument();
-        let mut id = begun(instrument, sample_rate);
+        let mut id = begun(instrument, sound.pedal(), sample_rate);
         let seed = match sound {
             Sound::Note(note) => {
                 let _ = write!(id, "-n-{:016x}", note.hz.to_bits());
@@ -341,7 +346,7 @@ impl ClipId {
     /// The id of `legato` at `sample_rate`: as of a sound, then its notes, how the
     /// bow or the string takes each, and what its kind adds.
     fn of_legato(legato: &Legato, sample_rate: u32) -> ClipId {
-        let mut id = begun(&legato.instrument, sample_rate);
+        let mut id = begun(&legato.instrument, PianoPedal::UP, sample_rate);
         id.push_str("-line");
         for step in &legato.steps {
             let note = match step {
@@ -390,12 +395,12 @@ fn write_palm(id: &mut String, palm: PalmMute) {
     }
 }
 
-/// The start of an id: the format, the instrument and its options, its revision
-/// and the rate.
-fn begun(instrument: &Instrument, sample_rate: u32) -> String {
+/// The start of an id: the format, the instrument and its options, a piano's with
+/// its pedal, its revision and the rate.
+fn begun(instrument: &Instrument, pedal: PianoPedal, sample_rate: u32) -> String {
     format!(
         "{ID_FORMAT}-{}-r{}-{sample_rate}",
-        name(instrument),
+        name(instrument, pedal),
         revision(instrument.kind())
     )
 }
@@ -416,8 +421,8 @@ fn bits(id: &mut String, bits: impl Iterator<Item = u64>) {
     }
 }
 
-/// The instrument and its options as an id's field.
-fn name(instrument: &Instrument) -> String {
+/// The instrument and its options as an id's field, a piano's with its `pedal`.
+fn name(instrument: &Instrument, pedal: PianoPedal) -> String {
     match instrument {
         Instrument::PlainTone(_) => "plain_tone".into(),
         Instrument::Piano(piano) => format!(
@@ -426,14 +431,11 @@ fn name(instrument: &Instrument) -> String {
                 PianoKind::Grand => "",
                 PianoKind::Upright => "_upright",
             },
-            match piano.pedal {
-                PianoPedal::Up => "",
-                PianoPedal::Down => "_pedal",
-            },
+            if pedal.is_down() { "_pedal" } else { "" },
             // Only the strings that ring along with the pedal down are tuned
             // apart from the note.
             match &piano.strung {
-                Some(strung) if piano.pedal == PianoPedal::Down => {
+                Some(strung) if pedal.is_down() => {
                     format!("_strung{:016x}", strung.mark())
                 }
                 _ => String::new(),

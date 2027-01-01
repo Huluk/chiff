@@ -1,7 +1,9 @@
 //! What a keyboard sends, as events and as sound.
 
 use chiff::improvise::emphasis_for;
-use chiff::{Harpsichord, Instrument, Live, LiveEvent, LiveNote, Piano, PlainTone, Session};
+use chiff::{
+    Harpsichord, Instrument, Live, LiveEvent, LiveNote, Piano, PianoPedal, PlainTone, Session,
+};
 use chiff_midi::LiveInput;
 
 fn piano() -> Instrument {
@@ -78,12 +80,22 @@ fn controllers_act_at_once() {
     use LiveEvent::{AllOff, Gain, Pedal, Silence};
     assert_eq!(
         read(&[0xb0, 64, 64, 64, 63, 120, 0, 123, 0, 1, 90]),
-        [Pedal(true), Pedal(false), Silence, AllOff]
+        [
+            Pedal(PianoPedal::DOWN),
+            Pedal(PianoPedal::UP),
+            Silence,
+            AllOff
+        ]
     );
     let half = 40.0 * (50.0f64 / 100.0).log10();
     assert_eq!(
         read(&[0xb0, 7, 50, 11, 0, 121, 0]),
-        [Gain(half), Gain(half - 120.0), Gain(half), Pedal(false)]
+        [
+            Gain(half),
+            Gain(half - 120.0),
+            Gain(half),
+            Pedal(PianoPedal::UP)
+        ]
     );
 }
 
