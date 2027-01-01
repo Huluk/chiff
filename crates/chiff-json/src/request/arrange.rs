@@ -151,6 +151,7 @@ pub(crate) struct StrummingJson {
 enum StrumStyleJson {
     #[default]
     Folk,
+    Jig,
     Calm,
     BassAndStrum,
     Rock,
@@ -573,6 +574,7 @@ impl From<StrumStyleJson> for StrumStyle {
     fn from(json: StrumStyleJson) -> StrumStyle {
         match json {
             StrumStyleJson::Folk => StrumStyle::Folk,
+            StrumStyleJson::Jig => StrumStyle::Jig,
             StrumStyleJson::Calm => StrumStyle::Calm,
             StrumStyleJson::BassAndStrum => StrumStyle::BassAndStrum,
             StrumStyleJson::Rock => StrumStyle::Rock,

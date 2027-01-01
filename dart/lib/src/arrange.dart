@@ -116,7 +116,7 @@ int findDownbeat(Map<String, Object?> tune) => downbeatOf(jsonEncode(tune));
 /// JSON too (`doc/dev/json.md`, "Strums for a tune"): the `chords`, as
 /// [findChords] returns them or as you know them, each a list `[tick, chord]`;
 /// `from`, the tick to start at, below 0 to play before the tune; the `style`,
-/// `'folk'` if left out, `'calm'`, `'bass_and_strum'`, `'rock'` or
+/// `'folk'` if left out, `'jig'`, `'calm'`, `'bass_and_strum'`, `'rock'` or
 /// `'bossa_nova'`; and the `tuning`, as a session's. Throws as [findChords], and
 /// [ChiffError.invalidTuning] for a tuning chiff cannot read.
 List<Map<String, Object?>> arrangeStrums(

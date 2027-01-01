@@ -279,9 +279,15 @@ grips. All of it is by judgement and by ear, nothing is fitted.
   judgement. Read on 2027-01-01, mostly as search excerpts, as the pages were out of reach:
   - `Folk` is the pattern Tontreffer had. In 4/4 it is the "down, down, up, up, down, up" of
     [beginners' lessons](https://blog.truefire.com/guitar-lessons/strumming-patterns-2-up-up-up-down-down/).
-    In 6/8 it goes down, up, down, up; for Irish jigs
-    [down-up-down, down-up-down](https://www.pegheadnation.com/string-school/courses/irish-backup-guitar/the-lilting-banshee-part-1)
-    is taught instead.
+    In 6/8 it goes down, up, down, up, leaving out the second and fifth eighth. Lessons differ
+    there, from [six down](http://www.davejonesguitar.co.uk/pdf/6-8StrumPatterns.pdf) to
+    [down, down, up](https://demiurg.app/exercises/six-eight-strumming-pattern/) twice, and
+    agree on the stress on 1 and 4.
+  - `Jig` is down, up, down on every three eighths, as jigs are
+    [taught](https://aodancoyne.com/how-to-accompany-irish-music-traditional-jig-strumming/), and
+    [slip jigs](https://www.pegheadnation.com/string-school/courses/irish-backup-guitar/rhythm-patterns-slip-jigs-part-1/)
+    too. Tried as `Folk` in 6/8, it was too much for a slow song: Lars, by ear, 2027-01-01, on
+    Greensleeves at 56 dotted quarters a minute. So it is a style of its own.
   - `Calm` is the plain stroke on each beat that lessons begin with. No source was found that
     ties it to slow songs.
   - `BassAndStrum`: root and fifth in turn on 1 and 3, the chord on 2 and 4
