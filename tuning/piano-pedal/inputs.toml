@@ -1,0 +1,7 @@
+# How far a new fit may lie from chiff's constants.
+
+[tolerance."*"]
+value = 0.05
+by = "claude"
+date = "2027-01-01"
+why = "per s and shares; the fit is given to 0.1 and 0.01 and comes out the same but for rounding"

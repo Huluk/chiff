@@ -1,0 +1,11 @@
+#corpus	liang-pedal
+#title	Dataset for Analysing Effects of Piano Pedalling Techniques, the isolated notes
+#authors	Beici Liang
+#year	2017
+#source	https://zenodo.org/records/3242149
+#licence	CC BY 4.0
+#credit	Dataset for Analysing Effects of Piano Pedalling Techniques, Beici Liang (2017), CC BY 4.0
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+isolated-note_pedal.mid	baf445bb900ac792a6f99ffffd3c4d91d542627618cd5d4710625a2b1eaf7360	11025	https://zenodo.org/records/3242149/files/isolated-note_pedal.mid	-	-	score
+isolated-note_pedal.aif	379348e5681db0c5bab95264cdef85b724200afa7dd634109565cf8454d81695	673489586	https://zenodo.org/records/3242149/files/isolated-note_pedal.aif	-	-	notes

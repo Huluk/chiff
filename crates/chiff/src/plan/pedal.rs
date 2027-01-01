@@ -13,26 +13,24 @@ use crate::time::{Micros, sample_at};
 
 /// `placed`, in order of their start, the piano's notes among them held on
 /// by the pedal as `marks` move it ([`crate::Track::pedal`]), to sample `end` at the
-/// latest, where the track ends there.
+/// latest, where the track ends there; and for each the sample at which the pedal
+/// comes up that left it ringing partly damped, if it did.
 pub(crate) fn held_on(
     placed: Vec<Placed>,
     marks: &[(Micros, PianoPedal)],
     rate: u32,
     end: Option<u64>,
-) -> Vec<Placed> {
-    let down = spans(marks, last_let_go(&placed), rate);
-    if down.is_empty() {
-        return placed;
-    }
+) -> (Vec<Placed>, Vec<Option<u64>>) {
+    let marks = Marks::of(marks, last_let_go(&placed), rate);
     let again = struck_again(&placed);
     placed
         .into_iter()
         .zip(again)
         .map(|(note, again)| {
             let until = again.into_iter().chain(end).min().unwrap_or(u64::MAX);
-            pedalled(note, &down, until, rate)
+            pedalled(note, &marks, until, rate)
         })
-        .collect()
+        .unzip()
 }
 
 /// The sample at which the last key of `placed` is let go.
@@ -41,50 +39,88 @@ fn last_let_go(placed: &[Placed]) -> u64 {
     placed.iter().filter_map(let_go).max().unwrap_or(0)
 }
 
-/// The spans of samples over which the pedal is down by `marks`, in order; left
-/// down, it comes up at sample `last`.
-fn spans(marks: &[(Micros, PianoPedal)], last: u64, rate: u32) -> Vec<Range<u64>> {
-    // Those of one time stay in the order given: up and down again there, it is
-    // changed.
-    let mut marks = marks.to_vec();
-    marks.sort_by_key(|&(at, _)| at);
-    let mut down = Vec::new();
-    let mut since = None;
-    for (at, pedal) in marks {
-        let at = sample_at(at, rate);
-        if pedal.is_down() {
-            since = since.or(Some(at));
-        } else if let Some(since) = since.take() {
-            down.push(since..at);
-        }
-    }
-    down.extend(since.map(|since| since..last));
-    down.retain(|span| !span.is_empty());
-    down
+/// A span of samples over which the pedal is down, and where it goes then.
+struct Down {
+    span: Range<u64>,
+    then: PianoPedal,
 }
 
-/// `note` held to the end of the span of `down` in which its key is let go,
-/// before sample `until`, and played with the pedal down where it is for at
-/// least half of that.
-fn pedalled(mut note: Placed, down: &[Range<u64>], until: u64, rate: u32) -> Placed {
+/// Where the pedal is, in samples.
+struct Marks {
+    /// In order; those of one time in the order given: up and down again there,
+    /// it is changed.
+    all: Vec<(u64, PianoPedal)>,
+    down: Vec<Down>,
+}
+
+impl Marks {
+    /// Left down, the pedal comes up at sample `last`.
+    fn of(marks: &[(Micros, PianoPedal)], last: u64, rate: u32) -> Marks {
+        let mut marks = marks.to_vec();
+        marks.sort_by_key(|&(at, _)| at);
+        let at = |&(at, pedal)| (sample_at(at, rate), pedal);
+        let all: Vec<_> = marks.iter().map(at).collect();
+        let mut down = Vec::new();
+        let mut since = None;
+        for &(at, pedal) in &all {
+            if pedal.is_down() {
+                since = since.or(Some(at));
+            } else if let Some(since) = since.take() {
+                let span = since..at;
+                down.push(Down { span, then: pedal });
+            }
+        }
+        down.extend(since.map(|since| Down {
+            span: since..last,
+            then: PianoPedal::UP,
+        }));
+        down.retain(|down| !down.span.is_empty());
+        Marks { all, down }
+    }
+
+    /// Where it is as a note is let go at sample `at`: where it has just come up
+    /// from down, if it has.
+    fn letting_go(&self, at: u64) -> PianoPedal {
+        if let Some(down) = self.down.iter().find(|down| down.span.end == at) {
+            return down.then;
+        }
+        let before = self.all.iter().take_while(|mark| mark.0 < at).last();
+        before.map_or(PianoPedal::UP, |mark| mark.1)
+    }
+
+    /// The first sample from `at` on at which it comes up from `depth` by half of
+    /// that or more.
+    fn lifted(&self, at: u64, depth: PianoPedal) -> Option<u64> {
+        let lifted =
+            |mark: &&(u64, PianoPedal)| mark.0 >= at && 2 * mark.1.depth() <= depth.depth();
+        self.all.iter().find(lifted).map(|mark| mark.0)
+    }
+}
+
+/// `note` held to the end of the span in which the pedal is down and its key is let
+/// go, before sample `until`, and played with the pedal down where it is for at
+/// least half of that; and where the pedal, partly down as it is let go, comes up.
+fn pedalled(mut note: Placed, marks: &Marks, until: u64, rate: u32) -> (Placed, Option<u64>) {
     let Some(mut let_go) = note.let_go.filter(|_| is_piano(note.clip.sound())) else {
-        return note;
+        return (note, None);
     };
     let p = &mut note.placement;
     let released = p.at.saturating_add(let_go.held as u64);
-    let lifted = down
-        .iter()
+    let down = || marks.down.iter().map(|down| &down.span);
+    let lifted = down()
         .find(|span| span.start < released && released < span.end)
         .map_or(released, |span| span.end.min(until).max(released));
-    let covered: u64 = down
-        .iter()
+    let covered: u64 = down()
         .map(|span| span.end.min(lifted).saturating_sub(span.start.max(p.at)))
         .sum();
-    if covered > 0
-        && 2 * covered >= lifted - p.at
-        && let Some(sound) = note.clip.sound()
-    {
-        note.clip = Clip::new(with_pedal(sound.clone()), rate);
+    let depth = marks.letting_go(lifted);
+    let pedal = if depth.is_between() {
+        Some(depth)
+    } else {
+        (covered > 0 && 2 * covered >= lifted - p.at).then_some(PianoPedal::DOWN)
+    };
+    if let (Some(pedal), Some(sound)) = (pedal, note.clip.sound()) {
+        note.clip = Clip::new(with_pedal(sound.clone(), pedal), rate);
     }
     if lifted > released {
         let longer = usize::try_from(lifted - released).unwrap_or(usize::MAX);
@@ -98,7 +134,8 @@ fn pedalled(mut note: Placed, down: &[Range<u64>], until: u64, rate: u32) -> Pla
             .lengthened(render_length(InstrumentKind::Piano, held));
         note.let_go = Some(let_go);
     }
-    note
+    let damped = depth.is_between().then(|| marks.lifted(lifted, depth));
+    (note, damped.flatten())
 }
 
 fn is_piano(sound: Option<&Sound>) -> bool {
@@ -110,10 +147,10 @@ fn is_piano(sound: Option<&Sound>) -> bool {
     }
 }
 
-/// `sound`, a piano's, with the pedal down.
-fn with_pedal(mut sound: Sound) -> Sound {
+/// `sound`, a piano's, with its pedal at `depth`.
+fn with_pedal(mut sound: Sound, depth: PianoPedal) -> Sound {
     if let Sound::Note(Note { pedal, .. }) | Sound::Chord(Chord { pedal, .. }) = &mut sound {
-        *pedal = PianoPedal::DOWN;
+        *pedal = depth;
     }
     sound
 }

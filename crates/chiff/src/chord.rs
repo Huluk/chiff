@@ -207,11 +207,11 @@ impl Renderer {
 
 /// How many samples the release of `chord` has: its longest note's.
 pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
-    let length = match chord.instrument {
-        Instrument::Guitar(_) => |_| guitar::RELEASE,
-        Instrument::Harp(_) => |_| harp::RELEASE,
-        Instrument::Piano(_) => piano::release_length,
-        _ => harpsichord::release::length,
+    let length = |hz| match chord.instrument {
+        Instrument::Guitar(_) => guitar::RELEASE,
+        Instrument::Harp(_) => harp::RELEASE,
+        Instrument::Piano(_) => piano::release_length(hz, chord.pedal),
+        _ => harpsichord::release::length(hz),
     };
     let longest = chord.hz.iter().map(|&hz| length(hz)).max();
     samples_for(longest.unwrap_or(Micros(0)), rate).max(0) as usize

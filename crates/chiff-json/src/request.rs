@@ -15,9 +15,7 @@ use serde::{Deserialize, Deserializer};
 
 use arrange::HandFailure;
 use instrument::{InstrumentJson, PhoneJson};
-use sound::{
-    AccentJson, DirectionJson, JoinJson, OnBeatJson, PedalJson, SoundJson, SpreadJson, StrengthJson,
-};
+use sound::{AccentJson, DirectionJson, JoinJson, OnBeatJson, SoundJson, SpreadJson, StrengthJson};
 
 pub(crate) mod arrange;
 mod instrument;

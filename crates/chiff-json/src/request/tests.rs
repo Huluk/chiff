@@ -305,9 +305,8 @@ fn a_missing_flute_sound_or_vibrato_is_the_default_and_null_is_refused() {
     assert!(flute(r#""vibrato": null"#).is_err());
 }
 
-/// Up or down, in per cent; halfway is refused until it is played.
 #[test]
-fn reads_the_pedal_of_a_chord_and_refuses_one_between() {
+fn reads_the_pedal_of_a_chord_in_per_cent() {
     let chord = |pedal: &str| {
         parse(&format!(
             r#"{{"chord": {{"instrument": {{"piano": {{}}}}, "hz": [440], "length": 1,
@@ -316,14 +315,18 @@ fn reads_the_pedal_of_a_chord_and_refuses_one_between() {
     };
     let piano = || Instrument::Piano(Piano::default());
     let held = Chord::new(piano(), vec![440.0], Micros(1));
-    for (json, pedal) in [("0", PianoPedal::UP), ("100", PianoPedal::DOWN)] {
+    for (json, pedal) in [
+        ("0", PianoPedal::UP),
+        ("50", PianoPedal::percent(50)),
+        ("101", PianoPedal::DOWN),
+    ] {
         assert_eq!(
             chord(json).unwrap(),
             Sound::Chord(held.clone().pedal(pedal))
         );
     }
-    for between in ["50", "1", "101", "null", "\"down\""] {
-        assert!(chord(between).is_err(), "{between}");
+    for wrong in ["-1", "1.5", "256", "null", "\"down\""] {
+        assert!(chord(wrong).is_err(), "{wrong}");
     }
 }
 

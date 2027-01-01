@@ -39,8 +39,8 @@ pub struct MidiPart {
     pub percussion: Option<u8>,
     /// In order of their start.
     pub notes: Vec<MidiNote>,
-    /// Where the sustaining pedal goes down and comes up, for [`Track::pedal`]. A
-    /// pedal pressed halfway or more is down.
+    /// Where the sustaining pedal moves and how far down it is from there on, to the
+    /// nearest 10 %, for [`Track::pedal`].
     pub pedal: Vec<(Micros, PianoPedal)>,
 }
 
@@ -62,12 +62,11 @@ pub struct MidiNote {
     pub level_db: f64,
 }
 
-/// The piano's pedal at `value` of its controller.
+/// The piano's pedal at `value` of its controller, to the nearest 10 %, so that a pedal
+/// that hovers does not give each note a depth of its own.
 pub(crate) fn pedal_of(value: u8) -> PianoPedal {
-    match value {
-        64.. => PianoPedal::DOWN,
-        _ => PianoPedal::UP,
-    }
+    let tenths = (u32::from(value) * 20 + 127) / 254;
+    PianoPedal::percent(10 * tenths as u8)
 }
 
 /// `value` against `full` in dB, by the curve General MIDI 2 has for

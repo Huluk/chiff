@@ -11,7 +11,8 @@ pub enum LiveEvent {
     /// The key, a MIDI note number, comes up.
     Off(u8),
     /// The sustaining pedal goes down or comes up. Notes let go while it is
-    /// down sound on until it comes up. Heard on the piano alone.
+    /// down sound on until it comes up. Heard on the piano alone, and from
+    /// halfway on as all the way down.
     Pedal(PianoPedal),
     /// The gain of all that sounds and will, in dB, 0 to begin with: a volume
     /// control. It glides there in 20 ms.

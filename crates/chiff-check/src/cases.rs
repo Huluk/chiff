@@ -211,6 +211,11 @@ pub fn cases() -> Vec<Case> {
     for midi in [28, 60, 84] {
         let ringing = note(piano.clone(), midi, 1000).pedal(PianoPedal::DOWN);
         cases.push(case(format!("piano-pedal-{midi}"), Sound::Note(ringing)));
+        let brushed = note(piano.clone(), midi, 1000).pedal(PianoPedal::percent(50));
+        cases.push(case(
+            format!("piano-half-pedal-{midi}"),
+            Sound::Note(brushed),
+        ));
     }
     for (name, instrument) in [
         ("piano", &piano),

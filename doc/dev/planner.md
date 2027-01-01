@@ -42,7 +42,7 @@ level-1 loudness. Its `ClipId`
 holds what its samples depend on, its length aside: the id's format
 (`k1`), the instrument and its options (the guitar's kind and
 attack, `piano_pedal` for the piano with its pedal down (`piano_upright` and
-`piano_upright_pedal` for the upright), `harp_folk` for the folk harp, the
+`piano_upright_pedal` for the upright; `piano_pedal50` halfway), `harp_folk` for the folk harp, the
 flute's kind
 and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
@@ -437,7 +437,11 @@ A note let go while `Track::pedal` is down is held to where it comes up, at most
 the next stroke of its key and to the end of the track's fade-out. It ends there as
 any note, by `Track::note_end`. A note that sounds with the pedal down for at least
 half its time is played with `PianoPedal::DOWN`, a clip of its own; the others as
-they are. The marks are sorted by time, those of one time left in the order given, so the
+they are. Let go where the pedal is partly down (between a quarter and three quarters),
+also where it has just come up to there from further down, a note is played with that
+depth instead, and its release, up to 2 s long, fades out over 80 ms from where the pedal
+is lifted by half of it or more (a guess). The other way a release is not damped less again.
+The marks are sorted by time, those of one time left in the order given, so the
 pedal can come up and go down again at one sample. Left down, it comes up at the sample at
 which the last key is let go: without an end its notes would ring for up to a minute, and
 a repeat of the piece would wait for them (`Part::held`).

@@ -247,6 +247,8 @@ pub struct PianoPedal {
 impl PianoPedal {
     pub const UP: PianoPedal;
     pub const DOWN: PianoPedal;
+    pub const fn percent(depth: u8) -> PianoPedal;
+    pub const fn depth(self) -> u8;
 }
 
 #[derive(Default)]

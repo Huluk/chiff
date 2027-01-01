@@ -71,16 +71,17 @@ one into the track of the upper, with `Hand::Lower`.
   harpsichord sound as loud however their keys are struck.
 - **Volume and expression** (controllers 7 and 11), by the same curve
   against their defaults, 100 and 127, as they stand where a note starts.
-- **The pedal** (64), down from 64 on; heard on the piano.
+- **The pedal** (64), to the nearest 10 %; heard on the piano, where 64 is the
+  [half pedal](../../doc/instruments/piano.md#pedal). Live it is down from 64 on.
 - **The pitch wheel** as it stands where a note starts, with its range. A note
   bent is off the session's tuning.
 - **The tempo**, and from the metre where the bars start (`MidiFile::bars`), as
   `chiff::arrange` takes them.
 
-Not heard, as chiff has nothing of the kind: a bend, a swell or a pedal pressed
-halfway while a note sounds, the soft and the sostenuto pedal, pressure, panning,
-effects, other sounds of a synthesiser, and most percussion. A note of more than
-a minute ends there.
+Not heard, as chiff has nothing of the kind: a bend or a swell while a note
+sounds, the soft and the sostenuto pedal, pressure, panning, effects, other
+sounds of a synthesiser, and most percussion. A note of more than a minute ends
+there.
 
 ## Played live
 

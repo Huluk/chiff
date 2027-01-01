@@ -290,6 +290,48 @@ fn holds_the_notes_of_a_piano_by_its_pedal() {
     }
 }
 
+/// Let go with the pedal halfway, a note goes on by itself until that comes up; held by
+/// the pedal and that then half lifted, from there.
+#[test]
+fn leaves_a_note_ringing_under_a_half_pedal() {
+    let half = PianoPedal::percent(50);
+    let (up, down) = (PianoPedal::UP, PianoPedal::DOWN);
+    let plan = |marks: &[(i64, PianoPedal)]| {
+        let marks = marks.iter().map(|&(at, pedal)| (ms(at), pedal)).collect();
+        let track = Track::new(piano(), Style::Single, vec![note(40, 0, 500)]).pedal(marks);
+        let plan = at_once().plan(&track).unwrap();
+        let [held, release] = plan.placements() else {
+            panic!("{plan:?}");
+        };
+        let id = plan.clips()[release.clip].id().as_str().to_owned();
+        let pedal = id["k1-piano".len()..]
+            .split("-r")
+            .next()
+            .unwrap()
+            .to_owned();
+        (
+            held.count / 48,
+            release.count / 48,
+            release.fade_out / 48,
+            pedal,
+        )
+    };
+    let (_, whole, _, _) = plan(&[]);
+    let (held, free, _, pedal) = plan(&[(0, half)]);
+    assert_eq!((held, pedal.as_str()), (500, "_pedal50"));
+    assert!(free > 3 * whole, "{free} {whole}");
+    let pedal = "_pedal50".to_owned();
+    assert_eq!(plan(&[(0, half), (900, up)]), (500, 480, 80, pedal.clone()));
+    assert_eq!(
+        plan(&[(100, down), (800, half), (1000, up)]),
+        (800, 280, 80, pedal)
+    );
+    // Lifted right as the key is, and as far down as all the way.
+    assert_eq!(plan(&[(0, half), (400, up)]).3, "");
+    let most = [(0, PianoPedal::percent(80)), (900, up)];
+    assert_eq!(plan(&most), plan(&[(0, down), (900, up)]));
+}
+
 /// However soon after a short note its pitch is struck again, both sound.
 #[test]
 fn plays_a_short_note_before_its_repeat() {

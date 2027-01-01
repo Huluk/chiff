@@ -818,11 +818,12 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         in_step::pluck(&mut placed, guitar, rate, cut.map(|(end, _)| end));
         placed.sort_by_key(|p| p.placement.at);
     }
+    let mut damped = Vec::new();
     if !track.pedal.is_empty() {
         let marks: Vec<_> = (track.pedal.iter())
             .map(|&(at, pedal)| (led(at), pedal))
             .collect();
-        placed = pedal::held_on(placed, &marks, rate, cut.map(|(end, _)| end));
+        (placed, damped) = pedal::held_on(placed, &marks, rate, cut.map(|(end, _)| end));
     }
     let held = placed
         .iter()
@@ -834,7 +835,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         .max()
         .unwrap_or(0);
     if lets_go {
-        placed = release::released(placed, rate, cut.map(|(end, _)| end));
+        placed = release::released(placed, &damped, rate, cut.map(|(end, _)| end));
     }
     // Only as much time before 0 as its sounds take.
     let lead = sample_at(LEAD, rate);

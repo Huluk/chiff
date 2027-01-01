@@ -426,16 +426,25 @@ fn name(instrument: &Instrument, pedal: PianoPedal) -> String {
     match instrument {
         Instrument::PlainTone(_) => "plain_tone".into(),
         Instrument::Piano(piano) => format!(
-            "piano{}{}{}",
+            "piano{}{}{}{}",
             match piano.kind {
                 PianoKind::Grand => "",
                 PianoKind::Upright => "_upright",
             },
-            if pedal.is_down() { "_pedal" } else { "" },
+            if pedal.is_down() || pedal.is_between() {
+                "_pedal"
+            } else {
+                ""
+            },
+            if pedal.is_between() {
+                pedal.depth().to_string()
+            } else {
+                String::new()
+            },
             // Only the strings that ring along with the pedal down are tuned
             // apart from the note.
             match &piano.strung {
-                Some(strung) if pedal.is_down() => {
+                Some(strung) if pedal.is_down() || pedal.is_between() => {
                     format!("_strung{:016x}", strung.mark())
                 }
                 _ => String::new(),
@@ -529,7 +538,7 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
             let length = match note.instrument {
                 Instrument::Guitar(_) => guitar::RELEASE,
                 Instrument::Harp(_) => harp::RELEASE,
-                Instrument::Piano(_) => piano::release_length(note.hz),
+                Instrument::Piano(_) => piano::release_length(note.hz, note.pedal),
                 _ => harpsichord::release::length(note.hz),
             };
             return samples_for(length, sample_rate).max(0) as usize;

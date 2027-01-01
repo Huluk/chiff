@@ -169,10 +169,9 @@ fn holds_the_pedal() {
         0, 0x90, 60, 80, 0, 0xb0, 64, 64, 10, 64, 127, 10, 64, 63, 10, 64, 100, 0, 64, 0, 10, 64,
         90, 10, 0x90, 60, 0,
     ]);
-    let (up, down) = (PianoPedal::UP, PianoPedal::DOWN);
-    // Left down, it is so to the end.
-    let pedal = [(0, down), (100, up), (200, down), (250, up)];
-    let pedal = pedal.map(|(at, pedal)| (Micros::from_millis(at), pedal));
+    // To the nearest 10 %, and left down, it is so to the end.
+    let pedal = [(0, 50), (50, 100), (100, 50), (150, 0), (200, 70), (250, 0)];
+    let pedal = pedal.map(|(at, depth)| (Micros::from_millis(at), PianoPedal::percent(depth)));
     assert_eq!(file.parts[0].pedal, pedal);
     let piano = Instrument::Piano(Piano::default());
     assert_eq!(file.parts[0].track(piano).pedal, pedal);

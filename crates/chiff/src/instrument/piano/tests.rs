@@ -7,7 +7,11 @@ use crate::{
 };
 
 const RATE: u32 = 48_000;
-const PEDALS: [(&str, PianoPedal); 2] = [("up", PianoPedal::UP), ("down", PianoPedal::DOWN)];
+const PEDALS: [(&str, PianoPedal); 3] = [
+    ("up", PianoPedal::UP),
+    ("halfway", PianoPedal::percent(50)),
+    ("down", PianoPedal::DOWN),
+];
 
 fn note(pedal: PianoPedal, key: f64, ms: i64) -> Note {
     let piano = Instrument::Piano(Piano::default());
@@ -51,8 +55,12 @@ fn dies_away_within_the_limit() {
     for key in [21.0, 36.0, 60.0, 87.0, 88.0, 108.0] {
         let hz = hz_of(key);
         assert_eq!(has_damper(hz), key < 88.0);
-        assert_eq!(release_length(hz) > Micros(500_000), key > 87.0, "{key}");
-        assert!(release_length(hz) <= MAX_RELEASE, "{key}");
+        assert_eq!(
+            release_length(hz, PianoPedal::UP) > Micros(500_000),
+            key > 87.0,
+            "{key}"
+        );
+        assert!(release_length(hz, PianoPedal::UP) <= MAX_RELEASE, "{key}");
         for (name, pedal) in PEDALS {
             let release = render(Sound::Release(note(pedal, key, 100)));
             assert_eq!(release.last(), Some(&0.0));
@@ -112,6 +120,26 @@ fn the_pedal_lets_the_others_ring() {
             )
         };
         assert!(late(PianoPedal::DOWN) > 1.2 * late(PianoPedal::UP), "{key}");
+    }
+}
+
+/// The further down the pedal, the longer a note goes on once its key is up; up to a
+/// quarter and from three quarters on nothing changes.
+#[test]
+fn a_half_pedal_lets_a_note_ring_on() {
+    let release = |key, depth| render(Sound::Release(note(PianoPedal::percent(depth), key, 900)));
+    for key in [30.0, 45.0, 60.0, 75.0, 87.0] {
+        let late = |depth| {
+            let after: Vec<f64> = release(key, depth)[7_200..14_400]
+                .iter()
+                .map(|&s| f64::from(s))
+                .collect();
+            crate::signal::rms_of(&after, 7_200)
+        };
+        let rising = [0, 40, 50, 60, 70].map(late);
+        assert!(rising.is_sorted_by(|a, b| a < b), "{key}: {rising:?}");
+        assert_eq!(release(key, 25), release(key, 0));
+        assert_eq!(release(key, 75), release(key, 100));
     }
 }
 

@@ -144,7 +144,7 @@ pub mod tuning {
     /// The pianos' tables.
     pub mod piano {
         pub use crate::instrument::piano::tuning::{
-            KEYS, NUMBERS, STRIKE, Table, Tables, note, tables,
+            KEYS, NUMBERS, STRIKE, Table, Tables, halfway, note, tables,
         };
     }
 

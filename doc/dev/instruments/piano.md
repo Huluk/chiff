@@ -101,7 +101,7 @@ fall. A caller holds it for as long as the pedal is down, or leaves that to
 a track: [`Track::pedal`](../../tracks.md#the-pianos-pedal) takes the
 times at which it moves. The pedal is on each note and chord, as it is moved while one
 plays; other instruments ignore it, so that a track can change its instrument and keep its
-pedal. `PianoPedal` is opaque, so that a half pedal can be added without a break.
+pedal.
 
 In a track the planner tunes them as the session tunes their keys
 (`Piano::strung`, not public), so they are in tune with the notes at any A4 and in
@@ -111,6 +111,26 @@ and its string's stiffness alone; no tuning moves them.
 
 Each note brings the strings that ring along with itself: in a chord they
 add up, and a key already held is not taken out.
+
+### Half pedal
+
+Code: `dampers` in `piano/strings.rs`; fitted in
+[piano-pedal](../../../tuning/piano-pedal/README.md).
+
+Partly down, the dampers brush the strings. A note's swing falls in two parts once its key
+is up, one quickly and the rest slowly, on top of its own losses. The strings that ring
+along are brushed from the start and fall the same way.
+
+| Pedal | How the strings fall | From |
+|---|---|---|
+| to 25 % | as with it up | guess |
+| 25 to 50 % | between, by the ratio of the falls | guess |
+| 50 % | as fitted, by key | recordings |
+| 50 to 75 % | between, evenly to none | guess |
+| from 75 % | as with it down | recordings at 76 % |
+
+A release partly damped is cut at 2 s (`MAX_RELEASE`), fading over its second half. Low
+notes would ring for longer than that.
 
 ## Release
 
@@ -133,8 +153,8 @@ its own release ([how notes end](../../tracks.md#how-notes-end)).
 
 ## Known limits
 
-- The pedal is up or down for a whole note: no half pedal, none pressed or
-  lifted while a note sounds, and no noise of its own. No soft pedal.
+- The pedal is as far down for a whole note: none pressed or lifted while its key is down,
+  and no noise of its own. No soft pedal.
 - The dampers of the bass land at once.
 - The upright's pedal and dampers are those of the grand.
 

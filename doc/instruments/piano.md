@@ -1,6 +1,6 @@
 # Piano
 
-A grand piano or an upright, struck softly to loudly, with the pedal up or down.
+A grand piano or an upright, struck softly to loudly, with the pedal up, down or in between.
 
 ```rust
 let grand = Instrument::Piano(Piano::default());
@@ -39,8 +39,15 @@ Each note and each chord says for itself:
 let ringing = Note::new(grand, 261.63, ms(900)).pedal(PianoPedal::DOWN);
 ```
 
-- It is `UP` or `DOWN`, by default `UP`.
-- The note is still let go at its length, where the pedal comes up.
+| `PianoPedal` | Sounds |
+|---|---|
+| `UP`, 0 % | each note stops as its key comes up, the default |
+| `percent(50)` | the dampers brush the strings: notes go on softer once their key is up, low ones for longer |
+| `DOWN`, 100 % | all strings ring freely |
+
+- With the pedal down the note is let go at its length, where the pedal comes up. Partly
+  down it is the key that comes up there, and the note goes on by itself, for 2 s at most.
+- Up to 25 % it sounds as up, from 75 % on as down.
 - In a track, say when the pedal goes down and comes up instead:
   [`Track::pedal`](../tracks.md#the-pianos-pedal). [Live](../live.md#events) it is an event.
 - A note or chord of any other instrument refuses it, as
@@ -60,7 +67,8 @@ stay the same. Any seed but 0 gives a knock of its own, so repeated notes can di
 
 ## Limits
 
-- No half pedal, no soft pedal, and none pressed or lifted while a note sounds.
+- No soft pedal. In a track, a pedal pressed or lifted while a key is down is heard from
+  where the key comes up.
 - The upright's pedal and dampers are the grand's.
 
 Fitted to recordings named in the [credits](../../CREDITS.md);

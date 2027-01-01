@@ -28,6 +28,7 @@ in rustdoc, its types and functions listed in
 | `tuning/flute` | the flute's recipe (`tune-flute`): what emphasis changes; never published | MIT ([README](tuning/flute/README.md)) |
 | `tuning/guitar-slurs` | the recipe of the guitar's hammer-ons and pull-offs (`tune-guitar-slurs`); never published | MIT ([README](tuning/guitar-slurs/README.md)) |
 | `tuning/guitar-palm` | the recipe of the guitar's palm mutes (`tune-guitar-palm`); never published | MIT ([README](tuning/guitar-palm/README.md)) |
+| `tuning/piano-pedal` | the recipe of the piano's half pedal (`tune-piano-pedal`); never published | MIT ([README](tuning/piano-pedal/README.md)) |
 | `tuning/harp` | the harp's recipe (`tune-harp`): the strings and the release of both kinds; never published | MIT ([README](tuning/harp/README.md)) |
 | `tuning/harpsichord` | the harpsichord's recipe (`tune-harpsichord`), its release so far; never published | MIT ([README](tuning/harpsichord/README.md)) |
 | `tuning/harpsichord-stops` | the recipe of the harpsichord's stops (`tune-harpsichord-stops`); never published | MIT ([README](tuning/harpsichord-stops/README.md)) |
