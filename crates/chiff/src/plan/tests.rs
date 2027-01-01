@@ -7,9 +7,9 @@ use crate::{
     Accent, Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, DataSet, Direction,
     Error, Event, Flute, FluteKind, FluteSound, Guitar, Harp, HarpKind, Harpsichord, Hit,
     Instrument, InstrumentKind, Join, Lead, Metronome, Micros, Note, NoteEnd, Onset, Organ,
-    OrganTouch, Phone, Piano, Pitch, PlainTone, Renderer, Session, Singer, Sound, Spread, Strength,
-    Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable, Variation, Voice,
-    VoiceBlend, Vowel, VowelFormants, VowelSet,
+    OrganTouch, Phone, Piano, PianoPedal, Pitch, PlainTone, Renderer, Session, Singer, Sound,
+    Spread, Strength, Style, Track, TrackChord, TrackHit, TrackNote, Tuning, TuningTable,
+    Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
 mod attack_points;

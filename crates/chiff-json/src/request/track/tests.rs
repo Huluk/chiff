@@ -5,8 +5,8 @@ use chiff::arrange::{
 };
 use chiff::{
     Data, Direction, Flute, Guitar, Harp, Instrument, Join, OnBeat, Onset, Ornament, PalmMute,
-    Part, Phone, Piano, PlainTone, Session, Singer, Spread, Swell, Tuning, TuningTable, Voice,
-    Vowel, play_ornaments,
+    Part, Phone, Piano, PianoPedal, PlainTone, Session, Singer, Spread, Swell, Tuning, TuningTable,
+    Voice, Vowel, play_ornaments,
 };
 
 fn read(json: &str) -> Track {
@@ -515,7 +515,7 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
             r#"{"instrument": {"flute": {}}, "style": "melody", "seed": 18446744073709551615,
                     "variation": "per_sound", "gain_db": -6.5, "tempo_factor": 0.5,
                     "sections": [0, 2000000], "fade_out_at": -1,
-                    "note_end": "fade", "pedal": [[0, 5], [5, 90]], "events": [
+                    "note_end": "fade", "pedal": [[5, 100], [90, 0]], "events": [
                     {"note": {"pitch": {"exact": {"key": 69, "cents": -13.7}}, "start": 7,
                     "length": 8, "gain_db": 1.5, "weight": 0.25, "emphasis": -0.5, "palm_mute": 7, "swell": 30,
                     "join": {"onset": {"tongued": {"attack_fraction": 0.45}}}}}]}"#,
@@ -548,7 +548,10 @@ fn reads_every_field_of_a_track_and_the_builders_defaults() {
             .sections(vec![Micros(0), Micros(2_000_000)])
             .fade_out_at(Micros(-1))
             .note_end(NoteEnd::Fade)
-            .pedal(vec![(Micros(0), Micros(5)), (Micros(5), Micros(90))]),
+            .pedal(vec![
+                (Micros(5), PianoPedal::DOWN),
+                (Micros(90), PianoPedal::UP),
+            ]),
         ),
         (
             r#"{"instrument": {"guitar": {"kind": "classical"}}, "style": "single", "events": [

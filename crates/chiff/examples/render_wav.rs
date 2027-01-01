@@ -28,6 +28,13 @@ type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
 const RATE: u32 = 48_000;
 
+fn pedal(name: &str) -> PianoPedal {
+    match name {
+        "piano_pedal" => PianoPedal::DOWN,
+        _ => PianoPedal::UP,
+    }
+}
+
 fn instrument(name: &str) -> Res<Instrument> {
     let only = |kind| Instrument::Clarinet(Clarinet::default().sound(ClarinetSound::Only(kind)));
     let drawn = |stops: &[HarpsichordStop]| {
@@ -36,8 +43,7 @@ fn instrument(name: &str) -> Res<Instrument> {
     };
     Ok(match name {
         "plain" => Instrument::PlainTone(PlainTone::default()),
-        "piano" => Instrument::Piano(Piano::default()),
-        "piano_pedal" => Instrument::Piano(Piano::default().pedal(PianoPedal::Down)),
+        "piano" | "piano_pedal" => Instrument::Piano(Piano::default()),
         "upright" => Instrument::Piano(Piano::default().kind(PianoKind::Upright)),
         "harp" => Instrument::Harp(Harp::default()),
         "folk_harp" => Instrument::Harp(Harp::default().kind(HarpKind::Folk)),
@@ -101,7 +107,8 @@ fn main() -> Res<()> {
     let mut args = std::env::args().skip(1);
     let usage = "usage: render_wav OUT.wav INSTRUMENT [midi:ms | midi+midi:ms | hit:ms ...]";
     let out = args.next().ok_or(usage)?;
-    let instrument = instrument(&args.next().ok_or(usage)?)?;
+    let name = args.next().ok_or(usage)?;
+    let (instrument, pedal) = (instrument(&name)?, pedal(&name));
     let mut rest: Vec<String> = args.collect();
     if rest.is_empty() {
         rest = if instrument.supports(Capability::Hit) {
@@ -121,7 +128,7 @@ fn main() -> Res<()> {
             Event::Note(TrackNote::new(pitch(hz[0]), start, *length))
         };
         let events = notes.iter().map(note).collect();
-        let track = Track::new(instrument, Style::Melody, events);
+        let track = Track::new(instrument, Style::Melody, events).pedal(vec![(Micros(0), pedal)]);
         Session::new(RATE)?.render(&track)?.samples
     } else {
         let mut mix: Vec<f32> = Vec::new();
@@ -130,15 +137,12 @@ fn main() -> Res<()> {
             let sounds = match pitches.len() {
                 0 => vec![Sound::Hit(Hit::new(instrument.clone()))],
                 n if n > 1 && instrument.supports(Capability::Chord) => {
-                    vec![Sound::Chord(Chord::new(
-                        instrument.clone(),
-                        pitches,
-                        length,
-                    ))]
+                    let chord = Chord::new(instrument.clone(), pitches, length);
+                    vec![Sound::Chord(chord.pedal(pedal))]
                 }
                 _ => pitches
                     .iter()
-                    .map(|hz| Sound::Note(Note::new(instrument.clone(), *hz, length)))
+                    .map(|hz| Sound::Note(Note::new(instrument.clone(), *hz, length).pedal(pedal)))
                     .collect(),
             };
             let gain = 1.0 / (sounds.len() as f32).sqrt();

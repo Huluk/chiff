@@ -72,6 +72,7 @@ pub struct Note {
     pub emphasis: f64,
     pub palm_mute: PalmMute,
     pub swell: Swell,
+    pub pedal: PianoPedal,
 }
 impl Note {
     pub fn new(instrument: Instrument, hz: f64, length: Micros) -> Note;
@@ -80,6 +81,7 @@ impl Note {
     pub fn emphasis(self, emphasis: f64) -> Note;
     pub fn palm_mute(self, palm_mute: PalmMute) -> Note;
     pub fn swell(self, swell: Swell) -> Note;
+    pub fn pedal(self, pedal: PianoPedal) -> Note;
     pub fn key(self, key: u8) -> Note;
 }
 
@@ -105,6 +107,7 @@ pub struct Chord {
     pub emphasis: Vec<f64>,
     pub palm_mute: PalmMute,
     pub swell: Swell,
+    pub pedal: PianoPedal,
     // and private fields
 }
 impl Chord {
@@ -116,6 +119,7 @@ impl Chord {
     pub fn emphasis(self, emphasis: Vec<f64>) -> Chord;
     pub fn palm_mute(self, palm_mute: PalmMute) -> Chord;
     pub fn swell(self, swell: Swell) -> Chord;
+    pub fn pedal(self, pedal: PianoPedal) -> Chord;
     pub fn natural_offsets(
         instrument: &Instrument,
         hz: &[f64],
@@ -213,6 +217,7 @@ pub enum Capability {
     Emphasis,
     PalmMute,
     Swell,
+    Pedal,
     Live,
 }
 
@@ -222,12 +227,10 @@ pub struct PlainTone {}
 #[derive(Default)]
 pub struct Piano {
     pub kind: PianoKind,
-    pub pedal: PianoPedal,
     // and private fields
 }
 impl Piano {
     pub fn kind(self, kind: PianoKind) -> Piano;
-    pub fn pedal(self, pedal: PianoPedal) -> Piano;
 }
 
 #[derive(Default)]
@@ -238,10 +241,12 @@ pub enum PianoKind {
 }
 
 #[derive(Default)]
-pub enum PianoPedal {
-    #[default]
-    Up,
-    Down,
+pub struct PianoPedal {
+    // private fields
+}
+impl PianoPedal {
+    pub const UP: PianoPedal;
+    pub const DOWN: PianoPedal;
 }
 
 #[derive(Default)]
@@ -780,7 +785,7 @@ pub struct Track {
     pub sections: Vec<Micros>,
     pub fade_out_at: Option<Micros>,
     pub note_end: NoteEnd,
-    pub pedal: Vec<(Micros, Micros)>,
+    pub pedal: Vec<(Micros, PianoPedal)>,
 }
 impl Track {
     pub fn new(instrument: Instrument, style: Style, events: Vec<Event>) -> Track;
@@ -791,7 +796,7 @@ impl Track {
     pub fn sections(self, starts: Vec<Micros>) -> Track;
     pub fn fade_out_at(self, at: Micros) -> Track;
     pub fn note_end(self, note_end: NoteEnd) -> Track;
-    pub fn pedal(self, pedal: Vec<(Micros, Micros)>) -> Track;
+    pub fn pedal(self, pedal: Vec<(Micros, PianoPedal)>) -> Track;
 }
 
 #[derive(Default)]
@@ -980,7 +985,7 @@ impl Live {
 pub enum LiveEvent {
     On(LiveNote),
     Off(u8),
-    Pedal(bool),
+    Pedal(PianoPedal),
     Gain(f64),
     AllOff,
     Silence,

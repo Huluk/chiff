@@ -29,6 +29,8 @@ pub struct Group {
     pub name: String,
     /// The notes' instrument, with its vibrato.
     pub instrument: Instrument,
+    /// The piano's pedal.
+    pub pedal: PianoPedal,
     /// The same without vibrato.
     pub steady: Instrument,
     /// The notes, as MIDI note numbers.
@@ -147,6 +149,7 @@ fn played(name: &str, instrument: Instrument, range: RangeInclusive<u8>, step: u
         name: name.to_string(),
         steady: instrument.clone(),
         instrument,
+        pedal: PianoPedal::UP,
         keys: keys(low..=high, step),
         length: NOTE,
         a4: 440.0,
@@ -165,6 +168,7 @@ fn sung(name: String, voice: Voice, keys: Vec<u8>) -> Group {
         name,
         steady: Instrument::Voice(voice.clone().vibrato(0.0)),
         instrument: Instrument::Voice(voice),
+        pedal: PianoPedal::UP,
         keys,
         length: NOTE,
         a4: 440.0,
@@ -201,14 +205,17 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
             step,
         )],
         "piano" => [
-            ("piano, pedal up", PianoKind::Grand, PianoPedal::Up),
-            ("piano, pedal down", PianoKind::Grand, PianoPedal::Down),
-            ("upright, pedal up", PianoKind::Upright, PianoPedal::Up),
-            ("upright, pedal down", PianoKind::Upright, PianoPedal::Down),
+            ("piano, pedal up", PianoKind::Grand, PianoPedal::UP),
+            ("piano, pedal down", PianoKind::Grand, PianoPedal::DOWN),
+            ("upright, pedal up", PianoKind::Upright, PianoPedal::UP),
+            ("upright, pedal down", PianoKind::Upright, PianoPedal::DOWN),
         ]
         .map(|(name, kind, pedal)| {
-            let piano = Piano::default().kind(kind).pedal(pedal);
-            played(name, Instrument::Piano(piano), CHECKED, step)
+            let piano = Piano::default().kind(kind);
+            Group {
+                pedal,
+                ..played(name, Instrument::Piano(piano), CHECKED, step)
+            }
         })
         .into(),
         "harp" => [("harp", HarpKind::Concert), ("folk harp", HarpKind::Folk)]

@@ -1,7 +1,7 @@
 //! A MIDI file as JSON: its parts as the tracks `request::track` reads, in the
 //! shape doc/dev/json.md gives ("MIDI files").
 
-use chiff::{FluteKind, FluteSound, GuitarKind, Instrument, Lead, Style, Track};
+use chiff::{FluteKind, FluteSound, GuitarKind, Instrument, Lead, PianoPedal, Style, Track};
 use chiff_midi::MidiPart;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -50,7 +50,7 @@ struct TrackOut {
     style: Value,
     events: Vec<EventOut>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pedal: Vec<(i64, i64)>,
+    pedal: Vec<(i64, u8)>,
 }
 
 /// The MIDI file `bytes` as JSON, its parts as tracks, played by the
@@ -116,8 +116,16 @@ fn track_of(instrument: Value, track: &Track) -> TrackOut {
         pedal: track
             .pedal
             .iter()
-            .map(|(from, to)| (from.0, to.0))
+            .map(|&(at, pedal)| (at.0, percent_of(pedal)))
             .collect(),
+    }
+}
+
+/// How far down `pedal` is, in per cent.
+fn percent_of(pedal: PianoPedal) -> u8 {
+    match pedal {
+        PianoPedal::DOWN => 100,
+        _ => 0,
     }
 }
 

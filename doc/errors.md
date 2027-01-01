@@ -74,6 +74,7 @@ and F3 must rise, by more than the ±3 % they wander by, as this singer sings th
 | `Emphasis` | an emphasis other than 0 on any but the piano, the guitar, the harp, the flute and the clarinet, for now | the harpsichord |
 | `PalmMute` | a [palm mute](instruments/guitar.md#palm-mutes) on any but the guitar | the harp |
 | `Swell` | a [swell box](instruments/organ.md#swell-box) that is not open on any but the organ | the harpsichord |
+| `Pedal` | a [pedal](instruments/piano.md#pedal) that is not up on a note or chord of any but the piano | the harp |
 | `Release` | a release of percussion | the metronome |
 | `Live` | [playing live](live.md) on the cello, the voice or percussion | the cello |
 | `Melody`, `Harmony`, `Strums` | a track of a [style](tracks.md#styles) the instrument does not play | strums on the piano |

@@ -111,6 +111,9 @@ pub enum Capability {
     /// A swell box that closes, [`crate::Note::swell`], also of a chord and in a
     /// track. The organ has it.
     Swell,
+    /// A sustaining pedal, [`crate::Note::pedal`], also of a chord. The piano has
+    /// it. A track's ([`crate::Track::pedal`]) is taken by every instrument.
+    Pedal,
     /// Played live, each note as long as its key happens to be down
     /// ([`crate::Live`]). The cello and the voice start a note otherwise when
     /// it is held longer, and the percussion holds none.
@@ -131,7 +134,6 @@ pub struct PlainTone {}
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Piano {
     pub kind: PianoKind,
-    pub pedal: PianoPedal,
     /// How its strings are tuned, given by the planner; none: in equal
     /// temperament at A4 = 440 Hz.
     pub(crate) strung: Option<KeyTuning>,
@@ -140,10 +142,6 @@ pub struct Piano {
 impl Piano {
     pub fn kind(self, kind: PianoKind) -> Piano {
         Piano { kind, ..self }
-    }
-
-    pub fn pedal(self, pedal: PianoPedal) -> Piano {
-        Piano { pedal, ..self }
     }
 }
 
@@ -159,17 +157,43 @@ pub enum PianoKind {
     Upright,
 }
 
-/// The sustaining pedal while a note sounds.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum PianoPedal {
-    /// The other strings stay damped.
-    #[default]
-    Up,
-    /// All dampers are raised: the other strings ring along softly, and the
-    /// note's low partials last longer. The note is still let go at its
-    /// length, where the pedal comes up; hold it for as long as it is down.
-    Down,
+/// How far down the piano's sustaining pedal is: up, the default, or down. There is
+/// nothing in between yet.
+///
+/// ```
+/// use chiff::{Instrument, Micros, Note, Piano, PianoPedal};
+///
+/// let piano = Instrument::Piano(Piano::default());
+/// let note = Note::new(piano, 261.63, Micros::from_millis(900));
+/// assert_eq!(note.pedal, PianoPedal::UP);
+/// let ringing = note.pedal(PianoPedal::DOWN);
+/// assert_eq!(ringing.pedal, PianoPedal::DOWN);
+/// ```
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct PianoPedal {
+    down: bool,
+}
+
+impl PianoPedal {
+    /// Up, the default: the other strings stay damped.
+    pub const UP: PianoPedal = PianoPedal { down: false };
+    /// All the way down, all dampers raised: the other strings ring along softly,
+    /// and the low partials of a note last longer.
+    pub const DOWN: PianoPedal = PianoPedal { down: true };
+
+    /// Whether the dampers are raised.
+    pub(crate) const fn is_down(self) -> bool {
+        self.down
+    }
+}
+
+impl core::fmt::Debug for PianoPedal {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self.down {
+            true => "PianoPedal::DOWN",
+            false => "PianoPedal::UP",
+        })
+    }
 }
 
 /// The harp, by default a concert harp, or a folk harp. Its rolls can be
@@ -577,40 +601,46 @@ impl Instrument {
             ) | (
                 InstrumentKind::Guitar,
                 Capability::Slur | Capability::PalmMute
-            ) | (
-                InstrumentKind::Flute | InstrumentKind::Clarinet,
-                Capability::Note
-                    | Capability::Tongued
-                    | Capability::Slur
-                    | Capability::Melody
-                    | Capability::Harmony
-            ) | (
-                InstrumentKind::Cello,
-                Capability::Note | Capability::Tongued | Capability::Slur | Capability::Melody
-            ) | (
-                InstrumentKind::Voice,
-                Capability::Note | Capability::Slur | Capability::Phone | Capability::Melody
-            ) | (
-                InstrumentKind::Organ,
-                Capability::Note
-                    | Capability::Chord
-                    | Capability::Melody
-                    | Capability::Harmony
-                    | Capability::Swell
-            ) | (
-                InstrumentKind::Claves | InstrumentKind::Metronome,
-                Capability::Hit
-            ) | (
-                InstrumentKind::PlainTone
-                    | InstrumentKind::Piano
-                    | InstrumentKind::Harp
-                    | InstrumentKind::Harpsichord
-                    | InstrumentKind::Guitar
-                    | InstrumentKind::Flute
-                    | InstrumentKind::Clarinet
-                    | InstrumentKind::Organ,
-                Capability::Live
-            )
+            ) | (InstrumentKind::Piano, Capability::Pedal)
+                | (
+                    InstrumentKind::Flute | InstrumentKind::Clarinet,
+                    Capability::Note
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                        | Capability::Harmony
+                )
+                | (
+                    InstrumentKind::Cello,
+                    Capability::Note | Capability::Tongued | Capability::Slur | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Voice,
+                    Capability::Note | Capability::Slur | Capability::Phone | Capability::Melody
+                )
+                | (
+                    InstrumentKind::Organ,
+                    Capability::Note
+                        | Capability::Chord
+                        | Capability::Melody
+                        | Capability::Harmony
+                        | Capability::Swell
+                )
+                | (
+                    InstrumentKind::Claves | InstrumentKind::Metronome,
+                    Capability::Hit
+                )
+                | (
+                    InstrumentKind::PlainTone
+                        | InstrumentKind::Piano
+                        | InstrumentKind::Harp
+                        | InstrumentKind::Harpsichord
+                        | InstrumentKind::Guitar
+                        | InstrumentKind::Flute
+                        | InstrumentKind::Clarinet
+                        | InstrumentKind::Organ,
+                    Capability::Live
+                )
         )
     }
 }
@@ -685,6 +715,7 @@ mod tests {
             Capability::Emphasis,
             Capability::PalmMute,
             Capability::Swell,
+            Capability::Pedal,
             Capability::Live,
         ];
         for (instrument, kind) in all {
@@ -714,6 +745,7 @@ mod tests {
                     Capability::Emphasis => piano || guitar || harp || wind,
                     Capability::PalmMute => guitar,
                     Capability::Swell => organ,
+                    Capability::Pedal => piano,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
                     Capability::Tongued => wind || cello,

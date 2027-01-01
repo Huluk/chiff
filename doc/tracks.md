@@ -242,14 +242,24 @@ there. `Part::samples` is where the last sound is over.
 
 ## The piano's pedal
 
-`Track::pedal` says when the sustaining pedal is down, each span from and to. On
-other instruments it changes nothing.
+`Track::pedal` says how far down the sustaining pedal is from each time on. Here it is
+changed at 2 s, with the harmony, and comes up at 4 s:
 
+```rust
+let track = track.pedal(vec![
+    (ms(0), PianoPedal::DOWN),
+    (ms(2000), PianoPedal::UP),
+    (ms(2000), PianoPedal::DOWN),
+    (ms(4000), PianoPedal::UP),
+]);
+```
+
+- Before the first time it is up. Left down, it comes up where the last key does.
+- The times may come in any order. At one and the same time the order given counts.
 - A note let go while the pedal is down sounds on to where it comes up, or to the
   next stroke of its key.
-- The pedal comes up between two spans that touch: give `(0, 2)` and `(2, 4)`
-  seconds to change it at 2 s with the harmony.
-- A note whose written end is where a span starts is let go before it.
+- A note whose written end is where the pedal goes down is let go before it.
+- On other instruments it changes nothing.
 
 The pedal is up or down, nothing between.
 

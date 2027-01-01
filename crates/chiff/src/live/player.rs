@@ -119,8 +119,9 @@ impl LivePlayer {
                     }
                 });
             }
-            LiveEvent::Pedal(down) => {
-                self.pedal = down && self.sounds.instrument().kind() == InstrumentKind::Piano;
+            LiveEvent::Pedal(pedal) => {
+                self.pedal =
+                    pedal.is_down() && self.sounds.instrument().kind() == InstrumentKind::Piano;
                 if !self.pedal {
                     self.each(|voice| {
                         if !voice.down {

@@ -315,8 +315,8 @@ impl Rubato {
                 *at = moved(*at);
             }
         }
-        for (from, to) in &mut track.pedal {
-            (*from, *to) = (moved(*from), moved(*to));
+        for (at, _) in &mut track.pedal {
+            *at = moved(*at);
         }
         for at in &mut track.sections {
             *at = moved(*at);
@@ -493,6 +493,7 @@ fn louder(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::PianoPedal;
     use crate::improvise::rubato;
 
     use crate::{
@@ -579,9 +580,10 @@ mod tests {
     #[test]
     fn keeps_what_sounds_together() {
         let style = RubatoStyle::new(1.0).melody_lead(Micros(0));
-        let track = piece()
-            .note_end(NoteEnd::Release)
-            .pedal(vec![(ms(600), ms(1200))]);
+        let track = piece().note_end(NoteEnd::Release).pedal(vec![
+            (ms(600), PianoPedal::DOWN),
+            (ms(1200), PianoPedal::UP),
+        ]);
         let rubato = rubato(&track, style);
         let claves = Instrument::Claves(Claves::default());
         let hits = (0..16).map(|i| Event::Hit(TrackHit::new(ms(i * 600))));
@@ -595,7 +597,11 @@ mod tests {
         for (i, hit) in (0..).zip(starts(&hits)) {
             assert_eq!(hit, of(i * 600_000));
         }
-        assert_eq!(played.pedal, [(Micros(of(600_000)), Micros(of(1_200_000)))]);
+        let pedal = [(600_000, PianoPedal::DOWN), (1_200_000, PianoPedal::UP)];
+        assert_eq!(
+            played.pedal,
+            pedal.map(|(at, pedal)| (Micros(of(at)), pedal))
+        );
         let ends = |event: &Event| match event {
             Event::Note(note) => note.start.0 + note.length.0,
             _ => 0,

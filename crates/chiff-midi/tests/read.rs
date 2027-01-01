@@ -2,8 +2,8 @@
 
 use chiff::{
     Capability, Error as Refused, Event, Flute, Guitar, Harp, Instrument, InstrumentKind, Lead,
-    Micros, Organ, Part, Piano, Pitch, PlainTone, Session, Singer, Strength, Style, Timeline,
-    TrackNote, Voice,
+    Micros, Organ, Part, Piano, PianoPedal, Pitch, PlainTone, Session, Singer, Strength, Style,
+    Timeline, TrackNote, Voice,
 };
 use chiff_midi::{Error, MidiFile, read};
 
@@ -169,9 +169,10 @@ fn holds_the_pedal() {
         0, 0x90, 60, 80, 0, 0xb0, 64, 64, 10, 64, 127, 10, 64, 63, 10, 64, 100, 0, 64, 0, 10, 64,
         90, 10, 0x90, 60, 0,
     ]);
-    let ms = |from, to| (Micros::from_millis(from), Micros::from_millis(to));
+    let (up, down) = (PianoPedal::UP, PianoPedal::DOWN);
     // Left down, it is so to the end.
-    let pedal = vec![ms(0, 100), ms(200, 250)];
+    let pedal = [(0, down), (100, up), (200, down), (250, up)];
+    let pedal = pedal.map(|(at, pedal)| (Micros::from_millis(at), pedal));
     assert_eq!(file.parts[0].pedal, pedal);
     let piano = Instrument::Piano(Piano::default());
     assert_eq!(file.parts[0].track(piano).pedal, pedal);

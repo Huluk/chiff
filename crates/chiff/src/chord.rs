@@ -224,6 +224,7 @@ fn key(chord: &Chord, i: usize, length: Micros) -> Note {
         ..Note::new(chord.instrument.clone(), chord.hz[i], length)
             .seed(chord.seed)
             .emphasis(chord.emphasis.get(i).copied().unwrap_or(0.0))
+            .pedal(chord.pedal)
     }
 }
 

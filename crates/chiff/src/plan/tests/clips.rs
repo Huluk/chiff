@@ -97,7 +97,7 @@ fn tunes_the_strings_that_ring_along() {
     let meantone = Tuning::Table(TuningTable::twelve(meantone));
     let clip = |session: &Session, down: bool| {
         let pedal = if down {
-            vec![(ms(0), ms(4000))]
+            vec![(ms(0), PianoPedal::DOWN)]
         } else {
             vec![]
         };

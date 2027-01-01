@@ -15,7 +15,6 @@ let upright = Instrument::Piano(Piano::default().kind(PianoKind::Upright));
 | Option | Values | Default |
 |---|---|---|
 | `kind` | `Grand`, `Upright` | `Grand` |
-| `pedal` | `Up`, `Down` | `Up` |
 
 ## Upright
 
@@ -33,9 +32,20 @@ upright.
 
 ## Pedal
 
-With `PianoPedal::Down` a note dies away more slowly and the other strings ring along
-softly. It is still let go at its length, where the pedal comes up. In a track, give the
-times when the pedal is down instead: [`Track::pedal`](../tracks.md#the-pianos-pedal).
+With the pedal down a note dies away more slowly and the other strings ring along softly.
+Each note and each chord says for itself:
+
+```rust
+let ringing = Note::new(grand, 261.63, ms(900)).pedal(PianoPedal::DOWN);
+```
+
+- It is `UP` or `DOWN`, by default `UP`.
+- The note is still let go at its length, where the pedal comes up.
+- In a track, say when the pedal goes down and comes up instead:
+  [`Track::pedal`](../tracks.md#the-pianos-pedal). [Live](../live.md#events) it is an event.
+- A note or chord of any other instrument refuses it, as
+  [`Unsupported { .., Pedal }`](../errors.md#unsupported). In a track it changes nothing
+  there, so a pedal may be set whatever plays the part.
 
 ## Release
 

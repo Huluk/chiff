@@ -72,7 +72,10 @@ sounds with ids and mixed block by block on demand.
   stopping the strings, as damping: a burst of noise at the recorded level
   sounds like percussion, so it is barely heard for now. Shinyguitar has 85
   recorded releases.
-- **Piano**: a half pedal, one pressed or lifted while a note sounds, the
+- **Piano**: a half pedal (`PianoPedal::percent`); a Yamaha grand's notes with the pedal at 64, 96
+  and 127 of MIDI's 127 are at hand in the
+  [Dataset for Analysing Effects of Piano Pedalling Techniques](https://zenodo.org/records/3242149)
+  (CC BY 4.0), 96 sounding as 127; one pressed or lifted while a note sounds, the
   noise of the pedal and the soft pedal; recordings of its noises are at
   hand in the Salamander Grand Piano and the Knight of VCSL.
 - **Dynamics** that change timbre, e.g. `Note::dynamic(..)`; level 1

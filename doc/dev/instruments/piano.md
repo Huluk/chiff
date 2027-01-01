@@ -88,7 +88,7 @@ grand's.
 
 ## Pedal
 
-With `PianoPedal::Down` all dampers are raised:
+With `PianoPedal::DOWN` all dampers are raised:
 
 - the note's first partials lose their force more slowly, by a quarter to
   a half;
@@ -99,7 +99,9 @@ With `PianoPedal::Down` all dampers are raised:
 The note is still let go at its length, where the pedal comes up and all dampers
 fall. A caller holds it for as long as the pedal is down, or leaves that to
 a track: [`Track::pedal`](../../tracks.md#the-pianos-pedal) takes the
-times at which it is.
+times at which it moves. The pedal is on each note and chord, as it is moved while one
+plays; other instruments ignore it, so that a track can change its instrument and keep its
+pedal. `PianoPedal` is opaque, so that a half pedal can be added without a break.
 
 In a track the planner tunes them as the session tunes their keys
 (`Piano::strung`, not public), so they are in tune with the notes at any A4 and in

@@ -88,7 +88,7 @@ impl Course {
         };
         let note = |hz: f64| {
             let (softer, faster) = muted(clip.palm_mute(), hz);
-            let shape = match shape_of(instrument, hz) {
+            let shape = match shape_of(instrument, clip.pedal(), hz) {
                 Shape::Falls(decay) => Shape::Falls(decay + faster),
                 shape => shape,
             };
@@ -177,12 +177,10 @@ impl Course {
     }
 }
 
-fn shape_of(instrument: &Instrument, hz: f64) -> Shape {
+fn shape_of(instrument: &Instrument, pedal: PianoPedal, hz: f64) -> Shape {
     let decay = match instrument {
-        Instrument::Piano(piano) => match piano.pedal {
-            PianoPedal::Up => PIANO,
-            PianoPedal::Down => PIANO_PEDAL,
-        },
+        Instrument::Piano(_) if pedal.is_down() => PIANO_PEDAL,
+        Instrument::Piano(_) => PIANO,
         Instrument::Harpsichord(_) => HARPSICHORD,
         Instrument::Harp(_) => HARP,
         Instrument::Guitar(guitar) => match guitar.kind {

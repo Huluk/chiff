@@ -1,8 +1,8 @@
 //! The bytes a keyboard sends while it is played.
 
-use chiff::{Instrument, LiveEvent, LiveNote};
+use chiff::{Instrument, LiveEvent, LiveNote, PianoPedal};
 
-use crate::part::{Touch, level_db};
+use crate::part::{Touch, level_db, pedal_of};
 
 /// Reads the messages of a MIDI keyboard, as they come, into what a
 /// [`chiff::LivePlayer`] plays.
@@ -125,13 +125,13 @@ impl LiveInput {
                 self.expression = value;
                 play(self.gain());
             }
-            64 => play(LiveEvent::Pedal(value >= 64)),
+            64 => play(LiveEvent::Pedal(pedal_of(value))),
             120 => play(LiveEvent::Silence),
             // Controllers as at first, but for the volume, by the standard.
             121 => {
                 self.expression = 127;
                 play(self.gain());
-                play(LiveEvent::Pedal(false));
+                play(LiveEvent::Pedal(PianoPedal::UP));
             }
             // All notes off, and the modes that imply it.
             123.. => play(LiveEvent::AllOff),

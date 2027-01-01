@@ -1,5 +1,7 @@
 //! What a player does at the keys.
 
+use crate::instrument::PianoPedal;
+
 /// Something done at the instrument, for [`crate::LivePlayer::play`].
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -10,7 +12,7 @@ pub enum LiveEvent {
     Off(u8),
     /// The sustaining pedal goes down or comes up. Notes let go while it is
     /// down sound on until it comes up. Heard on the piano alone.
-    Pedal(bool),
+    Pedal(PianoPedal),
     /// The gain of all that sounds and will, in dB, 0 to begin with: a volume
     /// control. It glides there in 20 ms.
     Gain(f64),

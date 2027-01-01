@@ -1,7 +1,7 @@
 //! chiff's notes and chords played into a WAV file, for listening.
 
 use crate::{Error, Result};
-use chiff::{Chord, Direction, Instrument, Micros, Note, Pitch, Renderer, Sound};
+use chiff::{Chord, Direction, Instrument, Micros, Note, PianoPedal, Pitch, Renderer, Sound};
 use std::path::Path;
 
 const RATE: u32 = 48_000;
@@ -20,6 +20,16 @@ pub fn pitch_of(hz: f64) -> Pitch {
 /// `keys:ms`, keys joined by `+`, then as wanted `:emphasis:seed:up`; with
 /// `ms` as `held/ms` let go after `held`.
 pub fn play(out: &str, instrument: &Instrument, strokes: &[&str]) -> Result<()> {
+    play_pedalled(out, instrument, PianoPedal::UP, strokes)
+}
+
+/// As [`play`], the piano's pedal at `pedal`.
+pub fn play_pedalled(
+    out: &str,
+    instrument: &Instrument,
+    pedal: PianoPedal,
+    strokes: &[&str],
+) -> Result<()> {
     let failed = |e: chiff::Error| Error::new(e.to_string());
     let mut renderer = Renderer::new(RATE).map_err(failed)?;
     let mut mix: Vec<f32> = vec![0.0; RATE as usize / 10];
@@ -50,6 +60,7 @@ pub fn play(out: &str, instrument: &Instrument, strokes: &[&str]) -> Result<()> 
             Note::new(instrument.clone(), hz_of(keys[0]), length)
                 .emphasis(emphasis)
                 .seed(seed)
+                .pedal(pedal)
         };
         let samples = match held {
             Some(held) => {
@@ -69,7 +80,8 @@ pub fn play(out: &str, instrument: &Instrument, strokes: &[&str]) -> Result<()> 
                 let chord = Chord::new(instrument.clone(), hz, length)
                     .emphasis(vec![emphasis; keys.len()])
                     .direction(direction)
-                    .seed(seed);
+                    .seed(seed)
+                    .pedal(pedal);
                 render(Sound::Chord(chord))?.samples
             }
         };

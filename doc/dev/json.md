@@ -30,7 +30,8 @@ sound      = {"note": note} | {"chord": chord} | {"hit": hit}
 note       = {"instrument": instrument, "hz": number, "length": micros,
               "seed"?: u64 = 0, "onset"?: onset = "natural",
               "key"?: key | null = null, "emphasis"?: number = 0,
-              "palm_mute"?: percent = 0, "swell"?: percent = 100}
+              "palm_mute"?: percent = 0, "swell"?: percent = 100,
+              "pedal"?: pedal = 0}
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
 join       = "auto" | "slur" | {"onset": onset}
 chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
@@ -38,7 +39,7 @@ chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
               "direction"?: direction = "rising",
               "spread"?: spread = "natural", "seed"?: u64 = 0,
               "emphasis"?: [number, ...] = [], "palm_mute"?: percent = 0,
-              "swell"?: percent = 100}
+              "swell"?: percent = 100, "pedal"?: pedal = 0}
 accent     = {"index": u64, "boost_db": number}
 direction  = "rising" | "falling"
 spread     = "natural" | {"offsets": [micros, ...]}
@@ -50,8 +51,7 @@ instrument = {"plain_tone": {}} | {"claves": {}} | {"metronome": {}}
            | {"harpsichord": {"registration"?: [harpsichord_stop, ...]
                               = ["back_8", "front_8", "choir_4"]}}
            | {"clarinet": {"sound"?: clarinet_sound = "blend"}}
-           | {"piano": {"kind"?: "grand" | "upright" = "grand",
-                        "pedal"?: "up" | "down" = "up"}}
+           | {"piano": {"kind"?: "grand" | "upright" = "grand"}}
            | {"guitar": {"kind"?: guitar_kind = "flat_top",
                          "attack"?: attack | null = null}}
            | {"flute": {"sound"?: flute_sound = "blend",
@@ -74,6 +74,7 @@ stop       = "gedackt_8" | "principal_8" | "octave_4" | "quint_2_2_3"
            | "bourdon_16" | "flute_4" | "krummhorn_8"
 touch      = "legato" | "detached" | "articulated"
 percent    = integer from 0 to 255, above 100 as 100
+pedal      = 0 | 100
 singer     = {"base": "male" | "female" | voice_type,
               "persona"?: u64,
               "formant_scale"?: number = 1, "f2_scale"?: number = 1,
@@ -140,6 +141,11 @@ key        = an integer from 0 to 127
 - `swell` is that of `Note` and `Chord`, 100 for open
   ([the swell box](../instruments/organ.md#swell-box)); any other is
   `CHIFF_ERROR_UNSUPPORTED` on all but the organ.
+- `pedal` is that of `Note` and `Chord`, how far down the piano's pedal is in per cent: 0
+  is `PianoPedal::UP`, 100 `PianoPedal::DOWN`. Any other number is
+  `CHIFF_ERROR_BAD_JSON`, as chiff plays nothing in between yet. Down is
+  `CHIFF_ERROR_UNSUPPORTED` on all but the piano
+  ([pedal](../instruments/piano.md#pedal)); a track's is ignored there.
 - A voice ([its page](../instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a
@@ -221,7 +227,7 @@ track      = {"instrument": instrument, "style": style, "events": [event, ...],
               "sections"?: [micros, ...] = [],
               "fade_out_at"?: micros | null = null,
               "note_end"?: "fade" | "release" = "release",
-              "pedal"?: [[micros, micros], ...] = [],
+              "pedal"?: [[micros, pedal], ...] = [],
               "right_hand"?: "as_written" | {"improvised": right_hand}
                              = "as_written",
               "left_hand"?: "as_written" | "split" | {"improvised": left_hand}

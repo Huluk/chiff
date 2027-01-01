@@ -12,7 +12,7 @@ use chiff::{Instrument, InstrumentKind, Piano, PianoKind, PianoPedal};
 use chiff_tune::manifest::Row;
 use chiff_tune::measure::plucked;
 use chiff_tune::measure::release::{self, Clear, Regions, Release, Strings, Tuned as Released};
-use chiff_tune::play::play;
+use chiff_tune::play::play_pedalled;
 use chiff_tune::provenance::{Fitted, Selection};
 use chiff_tune::recipe::{self, Context, Corpus, Fields, Recipe};
 use chiff_tune::{Error, Result, Workspace};
@@ -237,11 +237,11 @@ pub fn main() -> ExitCode {
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["play", out, pedal @ ("up" | "down"), ref strokes @ ..] => {
             let pedal = match pedal {
-                "down" => PianoPedal::Down,
-                _ => PianoPedal::Up,
+                "down" => PianoPedal::DOWN,
+                _ => PianoPedal::UP,
             };
-            let piano = Instrument::Piano(Piano::default().pedal(pedal));
-            play(out, &piano, strokes)
+            let piano = Instrument::Piano(Piano::default());
+            play_pedalled(out, &piano, pedal, strokes)
         }
         ["tables"] => source(),
         ["play", ..] => Err(Error::new(
