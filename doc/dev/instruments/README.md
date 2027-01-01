@@ -9,7 +9,7 @@ kept is in [tried and set aside](../tried.md).
 |---|---|
 | [Plain tone](plain_tone.md) | none |
 | [Harp](harp.md) | [harp](../../../tuning/harp/README.md) |
-| [Piano](piano.md) | [piano](../../../tuning/piano/README.md), [upright](../../../tuning/upright/README.md) |
+| [Piano](piano.md) | [piano](../../../tuning/piano/README.md), [its half pedal](../../../tuning/piano-pedal/README.md), [upright](../../../tuning/upright/README.md) |
 | [Harpsichord](harpsichord.md) | [harpsichord](../../../tuning/harpsichord/README.md), [harpsichord-stops](../../../tuning/harpsichord-stops/README.md) |
 | [Guitar](guitar.md) | [guitar](../../../tuning/guitar/README.md), [guitar-slurs](../../../tuning/guitar-slurs/README.md), [guitar-palm](../../../tuning/guitar-palm/README.md) |
 | [Flute](flute.md) | [flute](../../../tuning/flute/README.md) |

@@ -154,7 +154,7 @@ fn hears_planted_faults() {
                 let n = s.len();
                 s[n - 60 * ms..].fill(0.0)
             },
-            107,
+            109,
         ),
         (
             "cut 250 ms early",
@@ -164,7 +164,7 @@ fn hears_planted_faults() {
             },
             2,
         ),
-        ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 48),
+        ("cut short", |s, _| s.truncate(s.len() * 2 / 3), 50),
         ("too loud", |s, _| s.iter_mut().for_each(|s| *s *= 4.0), 27),
         ("not finite", |s, _| s[100] = f32::NAN, 0),
     ];

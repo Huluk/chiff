@@ -157,8 +157,12 @@ pub enum PianoKind {
     Upright,
 }
 
-/// How far down the piano's sustaining pedal is: up, the default, or down. There is
-/// nothing in between yet.
+/// How far down the piano's sustaining pedal is, from 0 %, up, the default, to 100 %,
+/// down.
+///
+/// Halfway the dampers only brush the strings: once its key is up, a note goes on,
+/// softer, low notes for longer than high ones. At up to a quarter the pedal sounds
+/// as up, and from three quarters on as down.
 ///
 /// ```
 /// use chiff::{Instrument, Micros, Note, Piano, PianoPedal};
@@ -166,33 +170,49 @@ pub enum PianoKind {
 /// let piano = Instrument::Piano(Piano::default());
 /// let note = Note::new(piano, 261.63, Micros::from_millis(900));
 /// assert_eq!(note.pedal, PianoPedal::UP);
-/// let ringing = note.pedal(PianoPedal::DOWN);
-/// assert_eq!(ringing.pedal, PianoPedal::DOWN);
+/// let ringing = note.pedal(PianoPedal::percent(50));
+/// assert_eq!(ringing.pedal.depth(), 50);
 /// ```
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct PianoPedal {
-    down: bool,
+    depth: u8,
 }
 
 impl PianoPedal {
     /// Up, the default: the other strings stay damped.
-    pub const UP: PianoPedal = PianoPedal { down: false };
+    pub const UP: PianoPedal = PianoPedal::percent(0);
     /// All the way down, all dampers raised: the other strings ring along softly,
     /// and the low partials of a note last longer.
-    pub const DOWN: PianoPedal = PianoPedal { down: true };
+    pub const DOWN: PianoPedal = PianoPedal::percent(100);
 
-    /// Whether the dampers are raised.
+    /// `depth` per cent, 0 to 100; more counts as 100.
+    pub const fn percent(depth: u8) -> PianoPedal {
+        PianoPedal {
+            depth: if depth > 100 { 100 } else { depth },
+        }
+    }
+
+    /// How far down it is, 0 to 100.
+    pub const fn depth(self) -> u8 {
+        self.depth
+    }
+
+    /// Whether the dampers are clear of the strings: measured at three quarters,
+    /// where a grand sounds as with its pedal all the way down.
     pub(crate) const fn is_down(self) -> bool {
-        self.down
+        self.depth >= 75
+    }
+
+    /// Whether the dampers brush the strings. That they damp fully up to a quarter
+    /// is a guess.
+    pub(crate) const fn is_between(self) -> bool {
+        self.depth > 25 && !self.is_down()
     }
 }
 
 impl core::fmt::Debug for PianoPedal {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str(match self.down {
-            true => "PianoPedal::DOWN",
-            false => "PianoPedal::UP",
-        })
+        write!(f, "PianoPedal::percent({})", self.depth)
     }
 }
 

@@ -24,6 +24,7 @@ members = [
     "tuning/harpsichord-ornaments",
     "tuning/harpsichord-stops",
     "tuning/piano",
+    "tuning/piano-pedal",
     "tuning/rooms",
     "tuning/flues",
     "tuning/flute",

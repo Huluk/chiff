@@ -109,7 +109,7 @@ pub fn read(bytes: &[u8]) -> Result<MidiFile, Error> {
         let channel = &channels[usize::from(part.channel)];
         part.pedal.clone_from(&channel.pedal);
         // Left down, it stays so to the end.
-        if channel.is_down() {
+        if channel.depth() != PianoPedal::UP {
             part.pedal.push((end, PianoPedal::UP));
         }
     }
@@ -145,7 +145,7 @@ struct Channel {
     parameter: (u8, u8),
     volume: u8,
     expression: u8,
-    /// Where the pedal goes down and comes up, in turn.
+    /// How far down the pedal is from each time on, each unlike the one before.
     pedal: Vec<(Micros, PianoPedal)>,
 }
 
@@ -182,18 +182,22 @@ impl Channel {
         }
     }
 
-    fn is_down(&self) -> bool {
-        matches!(self.pedal.last(), Some((_, PianoPedal::DOWN)))
+    /// How far down the pedal is now.
+    fn depth(&self) -> PianoPedal {
+        self.pedal.last().map_or(PianoPedal::UP, |mark| mark.1)
     }
 
     fn pedal(&mut self, time: Micros, pedal: PianoPedal) {
-        if (pedal == PianoPedal::DOWN) == self.is_down() {
+        if pedal == self.depth() {
             return;
         }
         // Up as soon as down, it was not pressed.
-        match self.pedal.last() {
-            Some(&(since, PianoPedal::DOWN)) if since == time => _ = self.pedal.pop(),
-            _ => self.pedal.push((time, pedal)),
+        let pressed = self.pedal.last().is_some_and(|mark| mark.0 == time);
+        if pressed && pedal == PianoPedal::UP {
+            self.pedal.pop();
+        }
+        if pedal != self.depth() {
+            self.pedal.push((time, pedal));
         }
     }
 

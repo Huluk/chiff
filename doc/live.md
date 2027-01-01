@@ -65,7 +65,7 @@ note otherwise when it is held longer, and the claves and the metronome hold non
 |---|---|
 | `On(LiveNote)` | strikes a key, with a `gain_db` and an `emphasis`. A note still sounding on it gives way |
 | `Off(key)` | lets it go |
-| `Pedal(PianoPedal)` | the piano's sustaining pedal, `DOWN` or `UP` |
+| `Pedal(PianoPedal)` | the piano's sustaining pedal; no half pedal yet, from 50 % on it is down |
 | `Gain(db)` | the gain of everything, also of what sounds already |
 | `AllOff` | lets all keys go |
 | `Silence` | stops everything within 10 ms |

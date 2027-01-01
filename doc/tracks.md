@@ -259,9 +259,11 @@ let track = track.pedal(vec![
 - A note let go while the pedal is down sounds on to where it comes up, or to the
   next stroke of its key.
 - A note whose written end is where the pedal goes down is let go before it.
+- `PianoPedal::percent(50)` is the [half pedal](instruments/piano.md#pedal). A note let go
+  under it goes on, softer, until the pedal comes up by half or more. It needs
+  `NoteEnd::Release`, the default.
 - On other instruments it changes nothing.
 
-The pedal is up or down, nothing between.
 
 ## Variation
 

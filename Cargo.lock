@@ -698,6 +698,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-piano-pedal"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-midi",
+ "chiff-tune",
+ "serde",
+ "tune-piano",
+]
+
+[[package]]
 name = "tune-reeds"
 version = "0.2.0"
 dependencies = [

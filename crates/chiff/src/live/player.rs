@@ -121,7 +121,7 @@ impl LivePlayer {
             }
             LiveEvent::Pedal(pedal) => {
                 self.pedal =
-                    pedal.is_down() && self.sounds.instrument().kind() == InstrumentKind::Piano;
+                    pedal.depth() >= 50 && self.sounds.instrument().kind() == InstrumentKind::Piano;
                 if !self.pedal {
                     self.each(|voice| {
                         if !voice.down {

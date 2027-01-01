@@ -116,6 +116,14 @@ impl Swing {
         self.start.size()
     }
 
+    /// The same partial, swinging `by` times as far.
+    pub(crate) fn scaled(&self, by: f64) -> Swing {
+        Swing {
+            start: self.start.scaled(by),
+            ..*self
+        }
+    }
+
     /// Its Hz at `rate`.
     pub(crate) fn hz(&self, rate: u32) -> f64 {
         self.angle * f64::from(rate) / (2.0 * PI)

@@ -62,7 +62,7 @@ impl Key<'_> {
             kinds::kind(self.piano.kind),
             self.hz,
             self.emphasis,
-            self.pedal.is_down(),
+            self.pedal,
             self.piano.strung.as_ref(),
             self.seed,
             rate,
@@ -75,7 +75,11 @@ impl Key<'_> {
     }
 
     fn fade(&self) -> Micros {
-        fade(self.hz)
+        if self.pedal.is_between() {
+            END
+        } else {
+            fade(self.hz)
+        }
     }
 
     /// Appends the note, `length` long, to `out` at `rate`; returns how many
@@ -105,10 +109,10 @@ impl Key<'_> {
             let (whole, start) = struck.sound(LEVELLED, END);
             Level::of(whole, Some(start), rate, self.fade(), PEAK, scratch)
         });
-        let count = samples_for(release_length(self.hz), rate) as usize;
+        let count = samples_for(release_length(self.hz, self.pedal), rate) as usize;
         let held = samples_for(held, rate) as usize;
         let sound = struck.let_go(held, count, level.start);
-        let fade = strings::release_fade(self.hz);
+        let fade = strings::release_fade(self.hz, self.pedal);
         level.finish(&sound, samples_for(fade, rate) as usize, out);
         count
     }

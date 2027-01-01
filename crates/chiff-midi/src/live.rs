@@ -2,7 +2,7 @@
 
 use chiff::{Instrument, LiveEvent, LiveNote, PianoPedal};
 
-use crate::part::{Touch, level_db, pedal_of};
+use crate::part::{Touch, level_db};
 
 /// Reads the messages of a MIDI keyboard, as they come, into what a
 /// [`chiff::LivePlayer`] plays.
@@ -125,7 +125,11 @@ impl LiveInput {
                 self.expression = value;
                 play(self.gain());
             }
-            64 => play(LiveEvent::Pedal(pedal_of(value))),
+            64 => play(LiveEvent::Pedal(if value >= 64 {
+                PianoPedal::DOWN
+            } else {
+                PianoPedal::UP
+            })),
             120 => play(LiveEvent::Silence),
             // Controllers as at first, but for the volume, by the standard.
             121 => {

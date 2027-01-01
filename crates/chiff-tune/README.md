@@ -90,7 +90,7 @@ sounds between the partials.
 
 One small binary per instrument under `tuning/<instrument>/`
 (`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/flute/`, `tuning/harp/`,
-`tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`,
+`tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`, `tuning/piano-pedal/`,
 `tuning/guitar/`, `tuning/guitar-slurs/`, `tuning/guitar-palm/`) that of the timeline's rooms
 (`tuning/rooms/`) and those of the organ's flue stops (`tuning/flues/`), Krummhorn (`tuning/reeds/`) and swell box (`tuning/swell/`) implements `recipe::Recipe` and calls `recipe::main`.
 Its stages:
@@ -124,6 +124,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 |---|---|---|
 | grand, `piano/tables.rs` | nearly: by the median within 0.3 dB and 2 % | its recipe fits them again; the Kawai is measured better now, and chiff has changed since, see [its recipe](../../tuning/piano/README.md) |
 | grand's pedal, knock and release | no | set by hand, the knock by ear; the recipe compares them with the recordings |
+| grand's half pedal | yes (2027-01-01) | halfway only; the rest of the way is a guess, see [its recipe](../../tuning/piano-pedal/README.md) |
 | upright, `piano/upright.rs` | nearly: the levels within 0.3 dB by the median, emphasis within 0.04 dB | its recipe fits the tables again; body and attack were set by hand, the recipe compares them with the recordings, see [its recipe](../../tuning/upright/README.md) |
 | guitar, `kinds.rs` | yes, by the median exactly | its recipe fits them again and adjusts them as its inputs say; the archtop's stiffness on two strings and the classical body below 300 Hz differ, see [its recipe](../../tuning/guitar/README.md) |
 | guitar's emphasis | within 4 dB, 6 dB at the top of the soft layer | chosen by hand between the median and the farthest notes |

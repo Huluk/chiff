@@ -92,12 +92,19 @@ fn rung(mut note: Placed, again: Option<u64>, end: Option<u64>, rate: u32) -> Pl
 
 /// `placed`, in order of their start, with the release of each note of an
 /// instrument that has one, in order of theirs; none past sample `end`,
-/// where the track ends there.
-pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<Placed> {
+/// where the track ends there. One that its pedal, partly down, leaves ringing ends where
+/// that comes up, at the sample `damped` has for it; empty: none.
+pub(crate) fn released(
+    placed: Vec<Placed>,
+    damped: &[Option<u64>],
+    rate: u32,
+    end: Option<u64>,
+) -> Vec<Placed> {
     let again = struck_again(&placed);
     let ats: Vec<u64> = placed.iter().map(|note| note.placement.at).collect();
     let mut out = Vec::with_capacity(2 * placed.len());
-    for (note, again) in placed.into_iter().zip(again) {
+    let damped = damped.iter().copied().chain(core::iter::repeat(None));
+    for ((note, again), damped) in placed.into_iter().zip(again).zip(damped) {
         let strum = kind(&note) == Some(InstrumentKind::Guitar) && chord(&note);
         let again = if strum {
             struck_after(&note, &ats)
@@ -114,8 +121,9 @@ pub(crate) fn released(placed: Vec<Placed>, rate: u32, end: Option<u64>) -> Vec<
         };
         let mut fade = RESTRUCK_FADE;
         let mut until = until.unwrap_or(u64::MAX);
-        if let (Some(InstrumentKind::Piano), Some(again)) = (kind(&note), again) {
-            let taken = again.saturating_add(sample_at(TAKEN_OVER, rate));
+        let ends = again.into_iter().chain(damped).min();
+        if let (Some(InstrumentKind::Piano), Some(ends)) = (kind(&note), ends) {
+            let taken = ends.saturating_add(sample_at(TAKEN_OVER, rate));
             if taken < until {
                 (until, fade) = (taken, TAKEN_OVER);
             }

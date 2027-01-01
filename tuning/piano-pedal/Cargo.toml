@@ -1,0 +1,16 @@
+[package]
+name = "tune-piano-pedal"
+description = "The recipe of the piano's half pedal"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-midi = { path = "../../crates/chiff-midi" }
+chiff-tune = { path = "../../crates/chiff-tune" }
+serde = { version = "1", features = ["derive"] }
+tune-piano = { path = "../piano" }

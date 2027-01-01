@@ -6,15 +6,15 @@
 
 use chiff::arrange::Harmony;
 use chiff::{
-    Accent, Event, Hand, Lead, Micros, NoteEnd, PalmMute, Pitch, Style, Swell, Track, TrackChord,
-    TrackHit, TrackNote, Variation, improvise, split_hands,
+    Accent, Event, Hand, Lead, Micros, NoteEnd, PalmMute, PianoPedal, Pitch, Style, Swell, Track,
+    TrackChord, TrackHit, TrackNote, Variation, improvise, split_hands,
 };
 use serde::Deserialize;
 
 use super::arrange::{ArrangedJson, FingerstyleJson, FullerJson};
 use super::{
-    AccentJson, DirectionJson, InstrumentJson, JoinJson, OnBeatJson, PedalJson, PhoneJson,
-    ReadError, SpreadJson, StrengthJson, narrow,
+    AccentJson, DirectionJson, InstrumentJson, JoinJson, OnBeatJson, PhoneJson, ReadError,
+    SpreadJson, StrengthJson, narrow,
 };
 use played::{ExpressionJson, OrnamentJson, OrnamentsJson};
 
@@ -47,8 +47,8 @@ pub(crate) struct TrackJson {
     #[serde(default)]
     note_end: NoteEndJson,
     #[serde(default)]
-    /// How far down from each time on.
-    pedal: Vec<(i64, PedalJson)>,
+    /// How far down from each time on, in per cent.
+    pedal: Vec<(i64, u8)>,
     #[serde(default)]
     right_hand: RightHandJson,
     #[serde(default)]
@@ -315,7 +315,7 @@ fn plain(json: TrackJson) -> Result<Plain, ReadError> {
         .pedal(
             json.pedal
                 .into_iter()
-                .map(|(at, pedal)| (Micros(at), pedal.0))
+                .map(|(at, pedal)| (Micros(at), PianoPedal::percent(pedal)))
                 .collect(),
         );
     let track = match json.fade_out_at {

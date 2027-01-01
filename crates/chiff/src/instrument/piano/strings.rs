@@ -3,6 +3,7 @@
 
 use core::f64::consts::PI;
 
+use crate::instrument::PianoPedal;
 use crate::math::{self, note_of};
 use crate::pitch::{Key, KeyTuning, hz_of};
 use crate::random::{Random, seed_for, seed_of};
@@ -44,6 +45,21 @@ const DAMPED: &Curve = &[
     (72, 0.026),
     (84, 0.018),
 ];
+
+/// How strings fall with the pedal halfway, by key: most of their swing quickly, by
+/// `fast` per s on top of their own losses, and the share `rest` of it slowly, by
+/// `slow`. Fitted to a Yamaha grand; see `tuning/piano-pedal`.
+pub(super) struct Brushed {
+    pub(super) fast: &'static Curve,
+    pub(super) slow: &'static Curve,
+    pub(super) rest: &'static Curve,
+}
+
+pub(super) const HALFWAY: Brushed = Brushed {
+    fast: &[(32, 1.3), (44, 6.6), (56, 9.1), (68, 7.5), (80, 8.5)],
+    slow: &[(32, 0.32), (44, 1.64), (56, 2.39), (68, 1.88), (80, 2.14)],
+    rest: &[(32, 0.19), (44, 0.83), (56, 0.46), (68, 0.26), (80, 0.34)],
+};
 
 /// The highest key with a damper, D♯6: the highest let go in the
 /// recordings of both grands is D6 and D♯6, the next ones recorded, E6 and
@@ -129,19 +145,56 @@ pub(super) fn has_damper(hz: f64) -> bool {
     note_of(hz) < LAST_DAMPER + 0.5
 }
 
+/// The parts of a string's swing at `hz` with the dampers on it, those of `pedal`:
+/// the share of each, and by how much faster it falls, per s.
+///
+/// Measured halfway; on either side a guess. Towards a quarter the falls grow by
+/// their ratio to those of the whole damper, towards three quarters they shrink
+/// evenly to none.
+fn dampers(hz: f64, pedal: PianoPedal) -> [(f64, f64); 2] {
+    if !has_damper(hz) {
+        return [(1.0, 0.0), (0.0, 0.0)];
+    }
+    let whole = 1.0 / curve_at(DAMPED, hz);
+    if !pedal.is_between() {
+        return [(1.0, whole), (0.0, whole)];
+    }
+    let halfway = (f64::from(pedal.depth()) - 50.0) / 25.0;
+    let falls = |curve| {
+        let fall = curve_at(curve, hz);
+        if halfway < 0.0 {
+            fall * (whole / fall).powf(-halfway)
+        } else {
+            fall * (1.0 - halfway)
+        }
+    };
+    let rest = curve_at(HALFWAY.rest, hz);
+    [
+        (1.0 - rest, falls(HALFWAY.fast)),
+        (rest, falls(HALFWAY.slow)),
+    ]
+}
+
 /// How long the release of the note at `hz` sounds: 300 ms, in the bass up
-/// to 406 ms; without a damper 2 s.
-pub(crate) fn release_length(hz: f64) -> Micros {
+/// to 406 ms; without a damper 2 s, and up to that with the pedal partly down.
+pub(crate) fn release_length(hz: f64, pedal: PianoPedal) -> Micros {
     if !has_damper(hz) {
         return UNDAMPED;
+    }
+    if pedal.is_between() {
+        let [_, (rest, slow)] = dampers(hz, pedal);
+        let falls = Micros(((FALLS + rest.ln()) / slow * 1e6).round() as i64);
+        return falls.clamp(SHORTEST, UNDAMPED);
     }
     let falls = Micros((FALLS * curve_at(DAMPED, hz) * 1e6).round() as i64);
     falls.max(SHORTEST)
 }
 
 /// How long the end of a release fades out.
-pub(super) fn release_fade(hz: f64) -> Micros {
-    if has_damper(hz) {
+pub(super) fn release_fade(hz: f64, pedal: PianoPedal) -> Micros {
+    if pedal.is_between() {
+        Micros(release_length(hz, pedal).0 / 2)
+    } else if has_damper(hz) {
         Micros(100_000)
     } else {
         Micros(1_000_000)
@@ -173,7 +226,7 @@ impl<'a> Struck<'a> {
         kind: &'a Kind<'a>,
         hz: f64,
         emphasis: f64,
-        pedal: bool,
+        pedal: PianoPedal,
         strung: Option<&KeyTuning>,
         seed: u64,
         sample_rate: u32,
@@ -181,13 +234,24 @@ impl<'a> Struck<'a> {
         let rate = render_rate(sample_rate);
         let board = soundboard(rate);
         let contact = contact(hz, emphasis);
-        let mut strings = vec![Strings {
-            swings: struck_swings(kind, hz, emphasis, pedal, &board, rate),
-            rise: (contact * f64::from(rate) / 1000.0) as usize + 1,
-            damping: damping_at(hz, rate),
-        }];
-        if pedal {
-            strings.extend(halo(kind, hz, emphasis, strung, &board, rate));
+        let rise = (contact * f64::from(rate) / 1000.0) as usize + 1;
+        let swings = struck_swings(kind, hz, emphasis, pedal.is_down(), &board, rate);
+        let mut strings = if pedal.is_between() {
+            let part = |(share, fall): (f64, f64)| Strings {
+                swings: swings.iter().map(|swing| swing.scaled(share)).collect(),
+                rise,
+                damping: damping(1.0 / fall, rate),
+            };
+            dampers(hz, pedal).map(part).into()
+        } else {
+            vec![Strings {
+                swings,
+                rise,
+                damping: damping_at(hz, rate),
+            }]
+        };
+        if pedal.is_down() || pedal.is_between() {
+            strings.extend(halo(kind, hz, emphasis, pedal, strung, &board, rate));
         }
         Struck {
             kind,
@@ -547,12 +611,14 @@ pub(super) fn region_of(key: f64) -> f64 {
 const HALOS: i64 = 10;
 
 /// The other strings ringing along with the note at `hz`, all undamped by the
-/// pedal: by region of the keyboard, as their dampers will fall. They are tuned
+/// pedal, or brushed by their dampers from the start where that is partly down, and
+/// then not damped any further as the key comes up: by region of the keyboard, as their dampers will fall. They are tuned
 /// as `strung`; one tuned off the keys of a piano, or not at all, is silent.
 fn halo(
     kind: &Kind,
     hz: f64,
     emphasis: f64,
+    pedal: PianoPedal,
     strung: Option<&KeyTuning>,
     board: &Soundboard,
     rate: u32,
@@ -593,6 +659,17 @@ fn halo(
         let db = near - under + size + if kin { KIN } else { 0.0 };
         let loss = 1.5 * at(kind.slow, other, 1.0).exp();
         let force = from_db(db) / board.gain_at(at_hz).sqrt();
+        if pedal.is_between() {
+            let brushed = dampers(hz_of(other), pedal).map(|(share, fall)| {
+                let loss = loss + fall;
+                (loss, Swing::new(share * force, phase, at_hz, loss, rate))
+            });
+            match regions.first_mut() {
+                Some((_, swings)) => swings.extend(brushed),
+                None => regions.push((1.0, brushed.into())),
+            }
+            continue;
+        }
         let swing = Swing::new(force, phase, at_hz, loss, rate);
         let place = damping_at(hz_of(region_of(other)), rate);
         match regions.last_mut() {
