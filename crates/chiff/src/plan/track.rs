@@ -198,7 +198,9 @@ pub enum Style {
     /// ([`TrackNote::hand`]) is levelled apart. A note sounds its release
     /// past its end, on an instrument of one note at a time up to the next
     /// start; on the organ a note the next chord shares is held through
-    /// it. A chord event is its notes, each on its own; one with an accent,
+    /// it. A [`TrackNote::weight`] accents a note as in a melody, but on the
+    /// organ no downbeat is late; on the harpsichord what starts together is
+    /// late together. A chord event is its notes, each on its own; one with an accent,
     /// a falling direction or offsets is [`crate::Error::Unsupported`].
     /// See `doc/tracks.md`.
     Harmony(Lead),

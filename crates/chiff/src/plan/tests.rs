@@ -12,6 +12,7 @@ use crate::{
     Variation, Voice, VoiceBlend, Vowel, VowelFormants, VowelSet,
 };
 
+mod accents;
 mod attack_points;
 mod cello;
 mod chords;

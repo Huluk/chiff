@@ -1,4 +1,4 @@
-//! Accents by metric weight in a melody, as Tontreffer's `SequenceRequest`
+//! Accents by metric weight in a melody and a harmony, as Tontreffer's `SequenceRequest`
 //! applies them: louder on strong beats on the instruments that accent by
 //! loudness, later on the downbeat on the harpsichord and the organ, held
 //! shorter on weak beats on the harpsichord and the articulated organ. A
@@ -55,8 +55,8 @@ pub(crate) fn by_time(kind: InstrumentKind) -> bool {
 }
 
 /// How late a note `length` long of `weight` starts on an instrument
-/// that accents by time, in a melody of more than one note or one after
-/// a rest: a downbeat a sixth of its length, at most 30 ms (Tontreffer's
+/// that accents by time, in a melody (on the harpsichord a harmony too) of
+/// more than one note or one after a rest: a downbeat a sixth of its length, at most 30 ms (Tontreffer's
 /// `_agogicDelay`).
 pub(crate) fn delay(weight: f64, length: Micros) -> Micros {
     if weight < 1.0 {
