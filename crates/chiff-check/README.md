@@ -7,7 +7,7 @@ are kept: both sides are rendered when they are compared.
 The sounds (`src/cases.rs`) are notes of every instrument across its
 compass, and its ways of playing: chords, melodies, slurs, releases, hits, flute
 kinds, organ stops, vowels, voices, other sample rates, notes of 20 s. Not
-among them: timelines, which the tests cover.
+among them: timelines, which the tests cover, and [whole tunes](#does-a-tune-come-out-even).
 
 ## Did a sound change?
 
@@ -70,6 +70,45 @@ what was measured. The hole known between a guitar's strums is held to what
 it is, so that it doesn't grow. A new instrument fails the test until
 it is struck too. A string's swing going on where the cello's bow turns is
 checked by the cello's own tests.
+
+## Does a tune come out even?
+
+```sh
+cargo run --release -p chiff-check -- tunes      # all 91 tunes: about a minute
+cargo run --release -p chiff-check -- tunes 20   # the first 20, as the tests
+```
+
+plays tunes with ornaments and an expression of 0.5, on guitars also fingerstyle, and lists
+the notes that stick out by 1 dB or more, with tune, time and key (`src/tunes.rs`):
+
+- softer or louder than both notes around it, where no rest is;
+- the same where one of the three has an ornament;
+- weak in its first 14 ms against the rest of it.
+
+Each note is compared with the same note alone and without expression. The tunes are
+Greensleeves and the 90 folk tunes of the Public Domain Song Anthology (CC0) in
+[`tuning/chords`](../../tuning/chords/README.md#data).
+
+`cargo test -p chiff-check` holds guitars, harp, harpsichord and piano to limits over the
+first 20 tunes, each limit beside what was measured. Flute, clarinet and voice are listed but not
+held to any: they shape a note by those around it, so the note alone is a poor
+measure. On them, and on the piano, a note lower than both its neighbours may be softer and a
+higher one louder, as the expression means it.
+
+Not heard: notes inside an ornament but its longest, the organ, and the cello, which shapes its
+phrases with the bow.
+
+Run on the versions before three faults were mended that had been found by ear, it
+lists them:
+
+| Fault | Listed as |
+|---|---|
+| A guitar's ornaments ended on a weak slur | 13.6 dB softer, by an ornament |
+| A string let go too early cancelled the next note's start | weak start by 1.9 dB |
+| A note of Greensleeves fell with a part of a phrase cut too short | 1.1 dB softer, fingerstyle |
+
+The last lies within the limits of the tests, as other notes still fall by up to 1.9 dB where a
+part of a phrase ends: only the list shows it.
 
 ## What does the interface look like?
 

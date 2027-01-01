@@ -9,7 +9,7 @@ repository.workspace = true
 readme = "README.md"
 
 [dependencies]
-chiff = { path = "../chiff" }
+chiff = { path = "../chiff", features = ["arrange"] }
 chiff-organ = { path = "../chiff-organ" }
 
 [dev-dependencies]

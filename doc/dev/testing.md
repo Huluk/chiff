@@ -68,6 +68,10 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
 - **Repeated notes** (`crates/chiff-check/src/repeats.rs`): a key struck twice on
   every instrument leaves no hole, no click and no weakened second note
   ([limits](../../crates/chiff-check/README.md#does-a-repeated-note-break)).
+- **Tunes** (`crates/chiff-check/src/tunes.rs`): in 20 tunes played with ornaments and an
+  expression on guitars, harp, harpsichord and piano, no note is much softer or louder than both
+  its neighbours or weak where it starts
+  ([what is listed](../../crates/chiff-check/README.md#does-a-tune-come-out-even)).
 - **API**: setters and defaults, the renderer's checks and their order,
   `render_into` leaving the buffer as it is on error, error messages.
 - **Attack points** (`crates/chiff-check/tests/attack_points.rs`): where
