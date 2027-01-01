@@ -221,7 +221,7 @@ fn players() -> Vec<Player> {
     // Not measured: see `Heard::weak_start` and `stick_out`.
     let none = f64::INFINITY;
     vec![
-        // Softer by 1.9, both guitars, where a part of a phrase ends; without expression 0.8.
+        // Softer by 1.8, both guitars, on a long note that ends a phrase; without expression 0.8.
         // Louder by 1.1, by an ornament 2.9 and 2.7.
         plucked("nylon", nylon.clone(), limits(2.2, 1.4, 3.3, 1.3)),
         plucked("steel", steel.clone(), limits(2.2, 1.4, 3.1, 1.3)),
@@ -243,13 +243,13 @@ fn players() -> Vec<Player> {
             Instrument::Harpsichord(Harpsichord::default()),
             limits(1.1, 1.1, 1.4, 1.3),
         ),
-        // 1.7, 1.3, 1.7 and 2.0.
+        // 1.4, 1.2, 1.1 and 2.0.
         Player {
             highs: true,
             ..plucked(
                 "piano",
                 Instrument::Piano(Piano::default()),
-                limits(2.0, 1.6, 2.1, 2.3),
+                limits(1.7, 1.5, 1.4, 2.3),
             )
         },
         shaped("flute", Instrument::Flute(Flute::default())),

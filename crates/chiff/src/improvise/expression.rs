@@ -37,6 +37,10 @@ const PHRASE_NOTES: usize = 4;
 const HALFWAY: f64 = 0.2;
 const SAME_PLACE: f64 = 0.2;
 
+/// The share of its fall a phrase or a part has before a cut that is not heard, and the next
+/// of its rise: where a line was cut for its length alone, a listener hears one soft note, not an end.
+const LEAST_ARCH: f64 = 0.3;
+
 /// How much longer one half may be than the other, as a share of the whole.
 const UNEVEN: f64 = 0.03;
 
@@ -199,6 +203,10 @@ pub(super) struct Phrase {
     /// to its last's; none of a phrase too short for an arch.
     peak: Option<f64>,
     mean_key: f64,
+    /// How much of its rise and of its fall it has, [`LEAST_ARCH`] to 1: all where the
+    /// cut before it and the one after it are heard.
+    rise: f64,
+    fall: f64,
 }
 
 impl Phrasing {
@@ -217,7 +225,15 @@ impl Phrasing {
             split(&line, from, to, Longest::Part, &mut parts);
         }
         let shaped = |bounds: Vec<(usize, usize)>| {
-            let phrases = bounds.iter().map(|&(from, to)| phrase(&line, from, to));
+            let mut before = 1.0;
+            let phrases = bounds.iter().map(|&(from, to)| {
+                let after = LEAST_ARCH + (1.0 - LEAST_ARCH) * heard_end(&line, from, to, gap);
+                Phrase {
+                    rise: std::mem::replace(&mut before, after),
+                    fall: after,
+                    ..phrase(&line, from, to)
+                }
+            });
             phrases.collect()
         };
         let mut phrasing = Phrasing {
@@ -285,9 +301,9 @@ impl Phrase {
         };
         let x = share(line, self.from, self.to, at);
         let (low, away) = if x < peak {
-            (start, (peak - x) / peak)
+            (top - self.rise * (top - start), (peak - x) / peak)
         } else {
-            (end, (x - peak) / (1.0 - peak))
+            (top - self.fall * (top - end), (x - peak) / (1.0 - peak))
         };
         top - (top - low) * away * away
     }
@@ -328,7 +344,26 @@ fn phrase(line: &[LineNote], from: usize, to: usize) -> Phrase {
         peak: (notes.len() >= PHRASE_NOTES)
             .then(|| share(line, from, to, highest.start).clamp(PEAK_AT.0, PEAK_AT.1)),
         mean_key: mean_key(notes),
+        rise: 1.0,
+        fall: 1.0,
     }
+}
+
+/// How plainly the notes `from..to` of `line` end, 0 to 1: by a rest of `gap`, or by a last
+/// note longer than any before it, up to twice as long.
+fn heard_end(line: &[LineNote], from: usize, to: usize, gap: Micros) -> f64 {
+    let Some(next) = line.get(to) else {
+        return 1.0;
+    };
+    let last = line[to - 1];
+    if next.start.0 - last.end.0 >= gap.0 {
+        return 1.0;
+    }
+    let apart = line[from..=to]
+        .windows(2)
+        .map(|w| w[1].start.0 - w[0].start.0);
+    let before = apart.take(to - from - 1).max().unwrap_or(0).max(1);
+    ((next.start.0 - last.start.0) as f64 / before as f64 - 1.0).clamp(0.0, 1.0)
 }
 
 fn mean_key(notes: &[LineNote]) -> f64 {
@@ -678,6 +713,26 @@ mod tests {
         };
         assert_eq!(last(1.0), [0]);
         assert_eq!(last(6.0), [0]);
+    }
+
+    /// A line cut for its length alone falls little there and starts anew as little
+    /// softer; where the note before the cut is long, all of it.
+    #[test]
+    fn fades_little_where_no_end_is_heard() {
+        let ends = |held: f64| {
+            let mut notes: Vec<(u8, f64)> =
+                [60, 62, 64, 65, 67, 65, 64, 62].map(|k| (k, 1.0)).into();
+            notes[7].1 = held;
+            notes.extend([67, 65, 64, 62, 60, 62, 64, 60].map(|k| (k, 1.0)));
+            let line = line(500.0, &notes);
+            let phrasing = Phrasing::of(line, Vec::new(), GAP, 1.0, Manner::PIANIST);
+            let (part, next) = (&phrasing.parts[0], &phrasing.parts[1]);
+            assert_eq!((part.to, next.from), (8, 8));
+            assert_eq!((part.rise, phrasing.parts.last().unwrap().fall), (1.0, 1.0));
+            (part.fall, next.rise)
+        };
+        assert_eq!(ends(1.0), (LEAST_ARCH, LEAST_ARCH));
+        assert_eq!(ends(2.0), (1.0, 1.0));
     }
 
     #[test]

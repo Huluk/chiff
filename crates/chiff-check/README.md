@@ -107,8 +107,8 @@ lists them:
 | A string let go too early cancelled the next note's start | weak start by 1.9 dB |
 | A note of Greensleeves fell with a part of a phrase cut too short | 1.1 dB softer, fingerstyle |
 
-The last lies within the limits of the tests, as other notes still fall by up to 1.9 dB where a
-part of a phrase ends: only the list shows it.
+The last lies within the limits of the tests, as long notes that end a phrase fall by up to
+1.8 dB, as they should: only the list shows it.
 
 ## What does the interface look like?
 

@@ -438,7 +438,7 @@ for the piano:
   of 4 notes or more is an arch for all notes under it: from -1 dB up to
   +0.5 dB at its highest note (at 40 to 75 % of its time) and down to
   -1.5 dB. So is each part, on top: from -2.5 dB up to +1 dB and down to
-  -2 dB.
+  -2 dB. Before and after a cut where [no end is heard](#where-no-end-is-heard) it is less.
 - **Melody notes** gain 4 dB for each octave above the notes around them, the
   mean of the whole line's mean key and that of the part, at most 3 dB; lower
   ones lose as much.
@@ -502,6 +502,28 @@ first, so that the cut had to be found without them.
 | Both, weights 1 on the bar line and 0.3 elsewhere | 55 % | 48 % | 78 % | 67 % |
 
 With 0.5 for halfway fewer cuts were at the rests: without weights 70 % and 58 %.
+
+### Where no end is heard
+
+A line cut only because it is long has no end there that a listener would hear: the last
+note before the cut just sounds too soft. So the fall before a cut, and the rise after
+it, are whole only where a rest of 250 ms follows or the last note is twice as long as any before it in
+its phrase or part. Where it is no longer than the longest, 30 % of both is left
+(`LEAST_ARCH`), by judgement (Claude; Lars found it "pretty good" on a guitar and a piano,
+1 January 2027); in between it grows evenly.
+
+Plain notes 1 dB or more softer than both neighbours, in 30 tunes by
+[chiff-check](../../crates/chiff-check/README.md#does-a-tune-come-out-even) (January 2027):
+
+| | Before | After |
+|---|---|---|
+| Nylon guitar | 32 of 1161 | 17 |
+| Steel guitar | 29 of 1161 | 17 |
+| Harp | 25 of 988 | 10 |
+| Piano | 7 of 994 | 3 |
+
+Most left on the guitar are held for a second or more, as ends are. With the fall alone lessened the
+piano had 28: its next part still started 2.5 dB softer.
 
 ## Unevenness
 
