@@ -24,13 +24,35 @@ fn sings_a_melody_in_lines() {
         let events = notes.into_iter().map(Event::Note).collect();
         let track = Track::new(Instrument::Voice(voice), Style::Melody, events).seed(seed);
         let plan = session().plan(&track).unwrap();
-        // As much sooner as the voice takes to set in, but where a short note
-        // before leaves it too little time.
+        // As much sooner as the voice takes to set in, which is less on a repeat where
+        // one of the two is short.
         let lead_in = plan.lead_in();
         let starts: Vec<u64> = plan.placements().iter().map(|p| p.at).collect();
-        assert_eq!(starts[..2], [0, 24_000]);
+        assert_eq!(starts[0], 0);
+        assert!((24_000..=24_000 + lead_in).contains(&starts[1]));
         assert!((27_840..=27_840 + lead_in).contains(&starts[2]));
         assert_eq!(starts[3..], [48_000, 62_400]);
+    }
+}
+
+/// A short note before a repeat of its pitch is heard: its break, its fade and the
+/// repeat's start together took most of 125 ms, and it was up to 20 dB too soft.
+#[test]
+fn a_short_repeated_note_is_heard() {
+    let level = |seed, notes: &[(i64, i64)]| {
+        let notes = notes.iter().map(|&(at, length)| sung(64, at, length));
+        let voice = Instrument::Voice(Voice::new(Singer::female()));
+        let track = Track::new(voice, Style::Melody, notes.map(Event::Note).collect());
+        let (plan, mix) = mixed(&track.seed(seed));
+        let from = plan.lead_in() as usize + 500 * 48;
+        let note = &mix[from..from + 125 * 48];
+        let power: f64 = note.iter().map(|&x| f64::from(x).powi(2)).sum();
+        10.0 * (power / note.len() as f64).log10()
+    };
+    for seed in 0..8 {
+        let long = level(seed, &[(0, 1_000)]);
+        let short = level(seed, &[(0, 500), (500, 125), (625, 125), (750, 500)]);
+        assert!(short > long - 2.0, "{seed}: {short} dB, held {long}");
     }
 }
 

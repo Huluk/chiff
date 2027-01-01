@@ -7,6 +7,7 @@ use super::blend::tail;
 use super::model::{Line, attack_point, late, sing};
 use super::{Phone, Voice, Vowel};
 use crate::instrument::Instrument;
+use crate::math;
 use crate::plan::legato::{Legato, LegatoKind, Step, StepNote};
 use crate::renderer::Scratch;
 use crate::sound::{Join, Onset};
@@ -19,9 +20,30 @@ use crate::time::{Micros, sample_from, samples_for};
 pub(crate) const GLIDE: Micros = Micros(80_000);
 
 /// How much earlier a note ends before a repeat of its pitch, so the
-/// repeat starts anew: this, or a quarter of the note if it is at most
-/// twice as long.
+/// repeat starts anew: this, times its [`share`].
 const REPEAT_GAP: Micros = Micros(50_000);
+
+/// A note shorter than this before or on a repeat of its pitch leaves no time to fade
+/// out over [`GLIDE`], break and set in: all three are shorter in its proportion.
+const REPEATS_WHOLE: Micros = Micros(400_000);
+
+/// How much of the whole time it takes to start a pitch anew there is between
+/// notes `before` and `after` long, 0 to 1.
+fn share(before: Micros, after: Micros) -> f64 {
+    math::min(1.0, before.min(after).0 as f64 / REPEATS_WHOLE.0 as f64)
+}
+
+/// `share` of `time`.
+fn part(time: Micros, share: f64) -> Micros {
+    Micros((time.0 as f64 * share).round() as i64)
+}
+
+/// `voice` setting in over `share` of its time.
+fn setting_in(voice: &Voice, share: f64) -> Voice {
+    let mut voice = voice.clone();
+    voice.singer.attack = part(voice.singer.attack, share);
+    voice
+}
 
 /// A note of a line.
 struct LineNote {
@@ -37,6 +59,9 @@ struct Stretch {
     ahead: Micros,
     notes: Vec<LineNote>,
     repeat: bool,
+    /// How much of its usual time it takes to set in, and the release it ends with.
+    sets_in: f64,
+    release: Micros,
     /// How long its first note is held.
     first: Micros,
 }
@@ -59,16 +84,18 @@ impl Stretch {
 pub(crate) fn render_line(
     steps: &[Step],
     voice: &Voice,
+    release: Micros,
     seed: i64,
     rate: u32,
     scratch: &mut Scratch,
     out: &mut Vec<f32>,
 ) -> usize {
     let sets_in = attack_point(voice, seed);
-    let (stretches, length) = stretches_of(steps, false, |_| sets_in);
-    let [line] = stretches.as_slice() else {
+    let (mut stretches, length) = stretches_of(steps, false, |_, _| (sets_in, Micros(0)));
+    let [line] = stretches.as_mut_slice() else {
         unreachable!("a line has no rest, no repeat and no note started anew");
     };
+    line.release = release;
     let start = out.len();
     let lead_in = -sample_from(line.start, rate);
     let total = (samples_for(length, rate) + lead_in) as usize + tail(voice, rate);
@@ -96,13 +123,16 @@ pub(crate) fn lines(
     closes: bool,
     seed: impl Fn(usize) -> i64,
 ) -> Vec<SungLine> {
-    let sets_in = |note| attack_point(voice, seed(note));
+    let sets_in = |note, share| {
+        let seed = seed(note);
+        (attack_point(&setting_in(voice, share), seed), late(seed))
+    };
     let (stretches, _) = stretches_of(steps, closes, sets_in);
     let mut first = 0;
     stretches
         .into_iter()
         .map(|stretch| {
-            let mut voice = voice.clone();
+            let mut voice = setting_in(voice, stretch.sets_in);
             if stretch.repeat {
                 voice = voice.approach_for(Micros(0));
             } else if stretch.first != stretch.notes[0].length {
@@ -125,7 +155,9 @@ pub(crate) fn lines(
                 instrument: Instrument::Voice(voice),
                 steps,
                 seed: seed(first) as u64,
-                kind: LegatoKind::Sung,
+                kind: LegatoKind::Sung {
+                    release: stretch.release,
+                },
             };
             first += notes;
             SungLine {
@@ -144,12 +176,12 @@ pub(crate) fn lines(
 /// note before ending [`REPEAT_GAP`] early. With `closes`, the last note of
 /// a line with a rest after it, or nothing, is longer by the time the line
 /// fades out over, at most up to the next, and so may the run be. A line that
-/// starts with note k sets in `sets_in(k)` after it begins, and begins that much
-/// sooner.
+/// starts with note k, taking a share s of the usual time, is heard as long after it begins
+/// as the first of `sets_in(k, s)` says, silent for the second, and begins that much sooner.
 fn stretches_of(
     steps: &[Step],
     closes: bool,
-    sets_in: impl Fn(usize) -> Micros,
+    sets_in: impl Fn(usize, f64) -> (Micros, Micros),
 ) -> (Vec<Stretch>, Micros) {
     let mut stretches: Vec<Stretch> = Vec::new();
     let mut current: Option<Stretch> = None;
@@ -175,18 +207,17 @@ fn stretches_of(
                         if stretch.notes.last().is_some_and(|last| last.hz == note.hz) =>
                     {
                         let before = stretch.notes.last_mut().expect("a note");
-                        let gap = if before.length.0 > REPEAT_GAP.0 * 2 {
-                            REPEAT_GAP
-                        } else {
-                            Micros(before.length.0 / 4)
-                        };
-                        before.length = Micros(before.length.0 - gap.0);
+                        let share = share(before.length, new.length);
+                        before.length = Micros(before.length.0 - part(REPEAT_GAP, share).0);
+                        stretch.release = part(GLIDE, share);
                         stretches.extend(current.replace(Stretch {
                             start: at,
                             ahead: Micros(0),
                             first: new.length,
                             notes: vec![new],
                             repeat: true,
+                            sets_in: share,
+                            release: GLIDE,
                         }));
                     }
                     Some(stretch) if !anew => stretch.notes.push(new),
@@ -197,6 +228,8 @@ fn stretches_of(
                             first: new.length,
                             notes: vec![new],
                             repeat: false,
+                            sets_in: 1.0,
+                            release: GLIDE,
                         }));
                     }
                 }
@@ -228,18 +261,19 @@ fn stretches_of(
 /// Begins each of `stretches` sooner by how long its voice takes to set in: the
 /// one before stops for it, but keeps half its last note. What that leaves too
 /// little time for sets in late, its first note as much shorter, by up to half.
-fn begin_sooner(stretches: &mut [Stretch], sets_in: impl Fn(usize) -> Micros) {
+fn begin_sooner(stretches: &mut [Stretch], sets_in: impl Fn(usize, f64) -> (Micros, Micros)) {
     let mut first = 0;
     for k in 0..stretches.len() {
-        let ahead = sets_in(first).0;
+        let (Micros(ahead), Micros(silent)) = sets_in(first, stretches[k].sets_in);
         let (before, from) = stretches.split_at_mut(k);
         let stretch = &mut from[0];
         first += stretch.notes.len();
         let mut late = 0;
         if let Some(before) = before.last_mut() {
             // Before a repeat it has stopped already, for the voice to start anew.
+            // What of it is silent needs no time.
             let rest = if stretch.repeat {
-                0
+                silent
             } else {
                 stretch.start.0 - before.end().0
             };
@@ -299,7 +333,7 @@ fn sing_stretch(
     let line = Line {
         steps: &steps,
         vowels: vowels.as_deref(),
-        release: GLIDE,
+        release: stretch.release,
         level_over: None,
         first_note: voice.approach_for.unwrap_or(stretch.first),
         slide: if stretch.repeat { 0.0 } else { 1.0 },

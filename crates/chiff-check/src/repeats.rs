@@ -279,8 +279,8 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         (Is::Cello, _) => rings(29.0),
         // Half the first note is left out: 269 of 500.
         (Is::Organ, _) => stops(apart as f64 / 2.0 + 25.0),
-        // Breaks its line: 88.
-        (Is::Voice, _) => stops(95.0),
+        // Breaks its line, the less the shorter the notes: 65.5, and 29 and 13.5.
+        (Is::Voice, _) => stops(72.0 * (apart as f64 / 400.0).min(1.0)),
         // Each hit is whole and may be over before the next.
         (Is::Claves | Is::Metronome, _) => (f64::INFINITY, f64::INFINITY),
         _ => panic!("say how {kind:?} repeats a note, {way:?}"),

@@ -17,8 +17,8 @@ pub(crate) struct Legato {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum LegatoKind {
-    /// Of the voice.
-    Sung,
+    /// Of the voice, faded out over `release` at its end.
+    Sung { release: Micros },
     /// Of the cello, a part of a melody.
     Bowed(Passage),
     /// On a string of the guitar, as loud as its first note alone, with the

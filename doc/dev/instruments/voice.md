@@ -143,7 +143,10 @@ with the pitch; a note without one sings the voice's. A line fades out over
 note before a repeated pitch or a note started anew; after a rest and on a note started anew
 (`Join::Onset(Onset::Natural)`), a line starts as a note does, approaching its
 pitch. A repeated pitch starts a line without the approach, the note before
-ending 50 ms early (a quarter of it where it is at most 100 ms long). Each line
+ending 50 ms early. Where one of the two lasts less than 400 ms these 50 ms, the fade
+before them and the time the repeat takes to set in are shorter in its proportion
+(`REPEATS_WHOLE`, by judgement). At full length they took most of a note of 125 ms, which
+came out up to 21 dB softer than the notes around it. Each line
 comes at note loudness, its peak at most 0.89; among others the 50 ms of
 the room are added after its release ([blend](#blend);
 [articulation](../../articulation.md)). The approach of a line is sized for its

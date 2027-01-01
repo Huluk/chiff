@@ -364,7 +364,10 @@ impl ClipId {
             }
         }
         match &legato.kind {
-            LegatoKind::Sung => {}
+            LegatoKind::Sung { release } if *release != voice::GLIDE => {
+                let _ = write!(id, "_r{}", release.0);
+            }
+            LegatoKind::Sung { .. } => {}
             LegatoKind::Bowed(passage) => passage.write_id(&mut id),
             LegatoKind::Slurred { emphases, palm } => {
                 emphasis(&mut id, emphases);
@@ -566,7 +569,7 @@ fn legato_samples(legato: &Legato, sample_rate: u32) -> usize {
         (Instrument::Cello(cello), LegatoKind::Bowed(passage)) => {
             cello::passage::extent(cello, legato, passage, sample_rate).1
         }
-        (Instrument::Voice(voice), LegatoKind::Sung) => {
+        (Instrument::Voice(voice), LegatoKind::Sung { .. }) => {
             let ahead = voice::attack_point(voice, legato.seed as i64);
             let lead_in = -sample_from(Micros(-ahead.0), sample_rate);
             let length = lead_in + samples_for(legato.length(), sample_rate);
