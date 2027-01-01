@@ -71,12 +71,12 @@ and F3 must rise, by more than the ±3 % they wander by, as this singer sings th
 | `Slur` | a slur on an instrument without them; or onto the same pitch, after a rest or on the first note | the organ |
 | `Hit` | a hit on an instrument with a pitch | the piano |
 | `Phone` | a phone on another instrument than the voice; for now also a hum on a note of a melody, or a vowel there on a voice that hums | the flute |
-| `Emphasis` | an emphasis other than 0 on any but the piano, the guitar, the harp, the flute and the clarinet, for now | the harpsichord |
+| `Emphasis` | an emphasis other than 0 on any but the piano, the guitar, the harp, the flute, the clarinet and the plucked cello, for now | the harpsichord |
 | `PalmMute` | a [palm mute](instruments/guitar.md#palm-mutes) on any but the guitar | the harp |
 | `Swell` | a [swell box](instruments/organ.md#swell-box) that is not open on any but the organ | the harpsichord |
 | `Pedal` | a [pedal](instruments/piano.md#pedal) that is not up on a note or chord of any but the piano | the harp |
 | `Release` | a release of percussion | the metronome |
-| `Live` | [playing live](live.md) on the cello, the voice or percussion | the cello |
+| `Live` | [playing live](live.md) on the bowed cello, the voice or percussion | the cello |
 | `Melody`, `Harmony`, `Strums` | a track of a [style](tracks.md#styles) the instrument does not play | strums on the piano |
 
 `supports(Capability::Phone)` is true for the voice, although a hum in a line is refused.

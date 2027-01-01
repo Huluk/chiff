@@ -3,8 +3,10 @@
 use super::Renderer;
 use super::render::piano_key;
 use crate::error::Error;
+use crate::instrument::cello::pizzicato;
 use crate::instrument::{
-    Instrument, cello, clarinet, flute, guitar, harp, harpsichord, organ, plain_tone, voice,
+    CelloTechnique, Instrument, cello, clarinet, flute, guitar, harp, harpsichord, organ,
+    plain_tone, voice,
 };
 use crate::renderer::MAX_RENDER;
 use crate::sound::{Chord, Note, Onset, Sound};
@@ -78,6 +80,9 @@ impl Renderer {
             Instrument::Clarinet(clarinet) => {
                 clarinet::attack_point(hz, share, clarinet.sound, emphasis)
             }
+            Instrument::Cello(cello) if cello.technique == CelloTechnique::Pizzicato => {
+                pizzicato::attack_point(hz, emphasis)
+            }
             Instrument::Cello(cello) => {
                 cello::attack_point(cello, hz, note.length, share, self.sample_rate)
             }
@@ -96,8 +101,9 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Capability, Cello, Chord, Clarinet, Claves, Error, Flute, Guitar, Harp, Hit, Instrument,
-        InstrumentKind, Micros, Note, Onset, Organ, Phone, Piano, Renderer, Singer, Spread, Voice,
+        Capability, Cello, CelloTechnique, Chord, Clarinet, Claves, Error, Flute, Guitar, Harp,
+        Hit, Instrument, InstrumentKind, Micros, Note, Onset, Organ, Phone, Piano, Renderer,
+        Singer, Spread, Voice,
     };
 
     fn at(note: &Note) -> i64 {
@@ -124,6 +130,7 @@ mod tests {
             Instrument::Piano(Piano::default()),
             Instrument::Harp(Harp::default()),
             Instrument::Guitar(Guitar::default()),
+            Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
         ] {
             let note = || a4(instrument.clone());
             assert!(at(&note().emphasis(-1.0)) > at(&note()));
@@ -134,10 +141,14 @@ mod tests {
     }
 
     #[test]
-    fn hangs_on_the_length_on_the_cello_alone() {
+    fn hangs_on_the_length_on_the_bowed_cello_alone() {
         for (instrument, same) in [
             (Instrument::Flute(Flute::default()), true),
             (Instrument::Harp(Harp::default()), true),
+            (
+                Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
+                true,
+            ),
             (Instrument::Cello(Cello::default()), false),
         ] {
             let note = |length| Note::new(instrument.clone(), 440.0, Micros(length));
@@ -155,6 +166,7 @@ mod tests {
             Instrument::Harp(Harp::default()),
             Instrument::Guitar(Guitar::default()),
             Instrument::Piano(Piano::default()),
+            Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
         ] {
             let chord = |starts: [Micros; 3]| {
                 Chord::new(instrument.clone(), hz.clone(), Micros(1_000_000))

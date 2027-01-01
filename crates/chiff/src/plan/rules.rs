@@ -42,6 +42,7 @@ pub(crate) fn release(kind: InstrumentKind) -> Micros {
         | InstrumentKind::Harp
         | InstrumentKind::Harpsichord
         | InstrumentKind::Guitar
+        | InstrumentKind::PluckedCello
         | InstrumentKind::Organ => Micros(80_000),
         _ => Micros(50_000),
     }
@@ -50,13 +51,18 @@ pub(crate) fn release(kind: InstrumentKind) -> Micros {
 /// How long before a repeat of its pitch, `apart` after its start, a note of `kind`
 /// stops, so that the repeat is heard struck again (Tontreffer's `repeatAttackGap`); at
 /// most a quarter of `apart` where that is short. Where it `lets_go` with a release of its
-/// own a harpsichord's, a piano's or a guitar's stops later: its damper or finger needs to
+/// own a harpsichord's, a piano's, a guitar's or a plucked cello's stops later: its damper or finger needs to
 /// touch the string only for a moment, the stroke is plain to hear, and a longer silence is
 /// a hole in the line. By judgement, after the owner heard one on the harpsichord before a
-/// note repeated after 0.18 s, and chose the same for the other two.
+/// note repeated after 0.18 s, and chose the same for the piano and the guitar.
 pub(crate) fn repeat_gap(kind: InstrumentKind, lets_go: bool, apart: Micros) -> Micros {
     let gap = match kind {
-        InstrumentKind::Harpsichord | InstrumentKind::Piano | InstrumentKind::Guitar if lets_go => {
+        InstrumentKind::Harpsichord
+        | InstrumentKind::Piano
+        | InstrumentKind::Guitar
+        | InstrumentKind::PluckedCello
+            if lets_go =>
+        {
             20_000
         }
         _ => 50_000,
@@ -76,7 +82,9 @@ const TRACK_FADE: Micros = Micros(2_000_000);
 pub(crate) fn coda(kind: InstrumentKind) -> Micros {
     match kind {
         InstrumentKind::PlainTone => Micros(20_000),
-        InstrumentKind::Piano | InstrumentKind::Guitar => Micros(200_000),
+        InstrumentKind::Piano | InstrumentKind::Guitar | InstrumentKind::PluckedCello => {
+            Micros(200_000)
+        }
         InstrumentKind::Cello => cello::RELEASE,
         _ => run::CODA,
     }
@@ -706,7 +714,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                 melody::sung(voice, &melody, closing.0 > 0, track_gain, rate)?
             }
             // One note alone is level 1's.
-            Instrument::Cello(cello) if lined => {
+            Instrument::Cello(cello) if lined && kind == InstrumentKind::Cello => {
                 let (closes, fade) = (closing.0 > 0, release(kind));
                 bowed::bowed(cello, &melody, closes, fade, track_gain, rate)
             }
@@ -1114,12 +1122,16 @@ fn onset(instrument: &Instrument, join: Join) -> Result<Onset, Error> {
     Err(unsupported(instrument, what))
 }
 
-/// Whether a note of `kind`, no wind and no cello, may be told to start anew, as a
-/// note of the voice does and each of the organ and the guitar does by itself.
+/// Whether a note of `kind`, no wind and no bowed cello, may be told to start anew, as a
+/// note of the voice does and each of the organ, the guitar and the plucked cello does
+/// by itself.
 fn starts_anew(kind: InstrumentKind) -> bool {
     matches!(
         kind,
-        InstrumentKind::Organ | InstrumentKind::Voice | InstrumentKind::Guitar
+        InstrumentKind::Organ
+            | InstrumentKind::Voice
+            | InstrumentKind::Guitar
+            | InstrumentKind::PluckedCello
     )
 }
 

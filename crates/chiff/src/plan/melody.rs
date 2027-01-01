@@ -459,6 +459,7 @@ fn rings_on(kind: InstrumentKind) -> bool {
             | InstrumentKind::Harp
             | InstrumentKind::Harpsichord
             | InstrumentKind::Guitar
+            | InstrumentKind::PluckedCello
     )
 }
 

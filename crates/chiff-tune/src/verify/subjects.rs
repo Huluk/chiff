@@ -3,9 +3,10 @@
 use std::ops::RangeInclusive;
 
 use chiff::{
-    Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, Instrument, Micros, Phone,
-    Piano, PianoKind, PianoPedal, PlainTone, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
+    Cello, CelloTechnique, Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound,
+    Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration,
+    Instrument, Micros, Phone, Piano, PianoKind, PianoPedal, PlainTone, Singer, Voice, VoiceBlend,
+    VoiceType, Vowel, VowelSet,
 };
 
 use super::Settings;
@@ -63,10 +64,11 @@ impl Group {
 }
 
 /// The names `verify` takes, in the order it checks them.
-pub const NAMES: [&str; 15] = [
+pub const NAMES: [&str; 16] = [
     "plain",
     "piano",
     "harp",
+    "pizzicato",
     "harpsichord",
     "guitar",
     "flute",
@@ -229,6 +231,15 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
                 }
             })
             .into(),
+        "pizzicato" => {
+            let cello = Cello::default().technique(CelloTechnique::Pizzicato);
+            vec![Group {
+                // Each string close to a recorded one, unlike the next.
+                scatter: PLUCKED_ANEW,
+                neighbours: Neighbours::Apart,
+                ..played(name, Instrument::Cello(cello), 36..=82, step)
+            }]
+        }
         "harpsichord" => HarpsichordRegistration::PRESETS
             .iter()
             .map(|&registration| {

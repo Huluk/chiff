@@ -3,10 +3,10 @@
 //! note does so, or takes over from the one before, when it is written.
 
 use chiff::{
-    Cello, Clarinet, Event, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, Harp, Harpsichord,
-    Instrument, Lead, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Part, Piano, PianoKind,
-    Pitch, PlainTone, Registration, Renderer, Session, Singer, Sound, Style, Timeline, Track,
-    TrackNote, Voice,
+    Cello, CelloTechnique, Clarinet, Event, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
+    Harp, Harpsichord, Instrument, Lead, Micros, Note, Onset, Organ, OrganStop, OrganTouch, Part,
+    Piano, PianoKind, Pitch, PlainTone, Registration, Renderer, Session, Singer, Sound, Style,
+    Timeline, Track, TrackNote, Voice,
 };
 
 const RATE: u32 = 48_000;
@@ -80,6 +80,11 @@ fn struck_and_plucked_notes_start_where_computed() {
         ("upright", piano(PianoKind::Upright), [36, 60, 84]),
         ("harp", Instrument::Harp(Harp::default()), [40, 60, 80]),
         ("harpsichord", harpsichord, [36, 60, 84]),
+        (
+            "pizzicato",
+            Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
+            [38, 50, 66],
+        ),
         ("finger", guitar(GuitarAttack::Finger), [40, 55, 70]),
         ("pick", guitar(GuitarAttack::Pick), [40, 55, 70]),
     ] {
@@ -311,6 +316,12 @@ fn notes_of_tracks_start_when_written() {
         ("guitar", Instrument::Guitar(Guitar::default()), 55, 0),
         ("piano", Instrument::Piano(Piano::default()), 60, 0),
         ("harp", Instrument::Harp(Harp::default()), 60, 0),
+        (
+            "pizzicato",
+            Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
+            50,
+            0,
+        ),
     ] {
         let mut late = [Vec::new(), Vec::new()];
         for (length, apart) in [(450, 450), (400, 800), (120, 120), (90, 90)] {

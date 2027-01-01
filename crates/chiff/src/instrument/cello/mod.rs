@@ -15,6 +15,8 @@ use crate::time::{Micros, samples_for};
 mod bow;
 pub(crate) mod passage;
 mod phrase;
+pub(crate) mod pizzicato;
+mod plucks;
 mod recorded;
 mod strings;
 #[cfg(feature = "tuning")]

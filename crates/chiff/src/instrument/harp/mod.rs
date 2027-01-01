@@ -9,16 +9,14 @@ pub(crate) mod tuning;
 
 pub(crate) use self::roll::natural_offsets;
 use crate::instrument::{Harp, HarpKind};
+use crate::math::note_of;
 use crate::plan::MIN_CLIP;
 use crate::renderer::Scratch;
 use crate::signal::from_db;
 use crate::sound::{Chord, Note, pitch_order};
-use crate::synth::let_go::Level;
-use crate::synth::loudness::with_dying_loudness;
 use crate::synth::modal_string::HIGHEST_PARTIAL;
-pub(crate) use crate::synth::plucked::attack_point;
 use crate::synth::plucked::{
-    PluckedNote, Pressed, Strings, plucked_let_go, plucked_level, synthesize_plucked,
+    self, Body, PluckedNote, Pressed, SLIPS, STOPS_FOR, Strings, render, stop,
 };
 use crate::synth::render_rate;
 use crate::time::{Micros, samples_for};
@@ -36,7 +34,15 @@ fn strings_of(kind: HarpKind) -> Strings<'static> {
             brighter: strings::BRIGHTER,
             sooner: strings::SOONER,
         },
+        slips: SLIPS,
+        body: Body::Board,
     }
+}
+
+/// When the string at `hz`, touched at 0 and plucked at `emphasis`, is heard to
+/// start.
+pub(crate) fn attack_point(hz: f64, emphasis: f64) -> Micros {
+    plucked::attack_point(SLIPS, hz, emphasis)
 }
 
 /// The lowest pitch the harp cannot render at `rate`: its string keeps no
@@ -77,7 +83,16 @@ pub(crate) fn let_go(
     let harp = strings_of(harp.kind);
     let string = string(note.hz, Micros(0), 1.0, note.emphasis, note.seed);
     let held = samples_for(note.length, rate) as usize;
-    stop(&harp, &[string], MIN_CLIP, held, rate, scratch, out)
+    stop(
+        &harp,
+        &[string],
+        MIN_CLIP,
+        held,
+        STOPPED,
+        rate,
+        scratch,
+        out,
+    )
 }
 
 /// Appends `chord`, checked, of `harp`'s strings, each starting at its
@@ -110,7 +125,16 @@ pub(crate) fn let_go_chord(
 ) -> usize {
     let harp = strings_of(harp.kind);
     let strings = rolled(chord, starts);
-    stop(&harp, &strings, chord.length, held, rate, scratch, out)
+    stop(
+        &harp,
+        &strings,
+        chord.length,
+        held,
+        STOPPED,
+        rate,
+        scratch,
+        out,
+    )
 }
 
 /// The strings of `chord`, from the lowest up, each starting at its offset in
@@ -132,46 +156,12 @@ fn rolled(chord: &Chord, starts: &[Micros]) -> Vec<PluckedNote> {
         .collect()
 }
 
-fn render(
-    harp: &Strings,
-    strings: &[PluckedNote],
-    length: Micros,
-    rate: u32,
-    scratch: &mut Scratch,
-    out: &mut Vec<f32>,
-) -> usize {
-    let start = out.len();
-    synthesize_plucked(strings, rate, harp, length, out);
-    let last = strings.iter().map(|s| s.start).max().unwrap_or(Micros(0));
-    with_dying_loudness(&mut out[start..], last, rate, &mut scratch.values);
-    out.len() - start
-}
-
-/// What [`render`] gives `strings` from sample `held` on, all stopped there,
-/// at the level it gives them over `length`.
-fn stop(
-    harp: &Strings,
-    strings: &[PluckedNote],
-    length: Micros,
-    held: usize,
-    rate: u32,
-    scratch: &mut Scratch,
-    out: &mut Vec<f32>,
-) -> usize {
-    let level = Level::held(scratch, |scratch| {
-        plucked_level(strings, rate, harp, length, scratch)
-    });
-    let count = samples_for(RELEASE, rate) as usize;
-    let sound = plucked_let_go(strings, rate, harp, held, count, STOPPED);
-    level.finish(&sound, samples_for(RELEASE_FADE, rate) as usize, out);
-    count
-}
-
 /// The string at `hz` touched at `start` and plucked with `gain` and `emphasis`,
 /// as `seed` has it.
 fn string(hz: f64, start: Micros, gain: f64, emphasis: f64, seed: u64) -> PluckedNote {
     PluckedNote {
         frequency: hz,
+        key: note_of(hz),
         start,
         gain,
         emphasis,
@@ -184,9 +174,8 @@ fn string(hz: f64, start: Micros, gain: f64, emphasis: f64, seed: u64) -> Plucke
 /// differ little by pitch and by partial (`tuning/harp`).
 const STOPPED: f64 = 0.028;
 
-/// How long a release sounds, and the fade at its end.
-pub(crate) const RELEASE: Micros = Micros(300_000);
-const RELEASE_FADE: Micros = Micros(100_000);
+/// How long a release sounds.
+pub(crate) const RELEASE: Micros = STOPS_FOR;
 
 #[cfg(test)]
 mod tests {

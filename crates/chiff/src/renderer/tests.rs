@@ -3,8 +3,8 @@ use super::*;
 use crate::error::DataSet;
 use crate::fixtures::{melody, play};
 use crate::instrument::{
-    Capability, Cello, Clarinet, Claves, Flute, Guitar, Harp, Harpsichord, Instrument,
-    InstrumentKind, OrganTouch, Piano, PlainTone, Singer, Voice,
+    Capability, Cello, CelloTechnique, Clarinet, Claves, Flute, Guitar, Harp, Harpsichord,
+    Instrument, InstrumentKind, OrganTouch, Piano, PlainTone, Singer, Voice,
 };
 use crate::sound::{Accent, Chord, Direction, Hit, Join, MAX_BOOST_DB, Onset, Spread};
 
@@ -444,6 +444,7 @@ fn instruments() -> Vec<Instrument> {
         Instrument::Flute(Flute::default()),
         Instrument::Clarinet(Clarinet::default()),
         Instrument::Cello(Cello::default()),
+        Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
         Instrument::Voice(Voice::new(Singer::female())),
     ]
 }

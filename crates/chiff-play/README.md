@@ -10,7 +10,7 @@ cargo run --release -- organ Launchkey # on the keyboard with this in its name
 ```
 
 Enter stops it. The instruments: `piano`, `upright`, `harp`, `folk_harp`,
-`harpsichord`, `guitar`, `classical`, `flute`, `clarinet`, `organ`, `plain`.
+`harpsichord`, `guitar`, `classical`, `pizzicato`, `flute`, `clarinet`, `organ`, `plain`.
 
 It is also an example of how to put [`chiff::Live`](../../doc/live.md) behind an audio
 callback: [`src/main.rs`](src/main.rs).

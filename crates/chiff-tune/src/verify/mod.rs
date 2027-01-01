@@ -29,8 +29,8 @@ use subjects::{Group, LINE_NOTE, Line, NAMES, Neighbours, SUNG};
 pub const USAGE: &str =
     "       chiff-tune verify [NAME ...] [--step SEMITONES (1)] [--personas N (8)]
            [--limit TIMES (12)] [--cap MS (45)] [--tsv FILE]
-  NAME: plain, piano, harp, harpsichord, guitar, flute, clarinet, long,
-    male, female, types, personas, takes, blends, tunings, or voices for
+  NAME: plain, piano, harp, pizzicato, harpsichord, guitar, flute, clarinet,
+    long, male, female, types, personas, takes, blends, tunings, or voices for
     the last seven; all by default. Run it with --release: it times the sounds.
     Exits with 1 if any sound fails";
 

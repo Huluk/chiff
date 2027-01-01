@@ -308,6 +308,7 @@ pub(crate) fn polyphonic(kind: InstrumentKind) -> bool {
             | InstrumentKind::Harp
             | InstrumentKind::Harpsichord
             | InstrumentKind::Guitar
+            | InstrumentKind::PluckedCello
             | InstrumentKind::Organ
     )
 }
@@ -622,7 +623,10 @@ impl Rules<'_> {
             || self.setting.leading.equal
             || !polyphonic(self.kind)
             || organ
-            || self.kind == InstrumentKind::Guitar;
+            || matches!(
+                self.kind,
+                InstrumentKind::Guitar | InstrumentKind::PluckedCello
+            );
         // Let go, it rings on to there by its release.
         let rings_under =
             cuts_repeated && self.kind == InstrumentKind::Harp && !self.setting.lets_go;

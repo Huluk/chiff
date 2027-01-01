@@ -35,7 +35,8 @@ let chord = Sound::Chord(
 | Instrument | Slurs | Tonguing | Chords | [Emphasis](#emphasis) |
 |---|---|---|---|---|
 | [Flute](instruments/flute.md), [clarinet](instruments/clarinet.md) | yes | yes | | yes |
-| [Cello](instruments/cello.md) | the bow stays on | the bow catches sooner | | |
+| [Cello](instruments/cello.md), bowed | the bow stays on | the bow catches sooner | | |
+| [Cello](instruments/cello.md#pizzicato), plucked | | | rolled | yes |
 | [Voice](instruments/voice.md#lines) | glides | | | |
 | [Organ](instruments/organ.md#touch) | none, its touch joins the notes | | struck together | |
 | [Guitar](instruments/guitar.md) | [hammer-ons and pull-offs](instruments/guitar.md#hammer-ons-and-pull-offs) | | strummed | yes |

@@ -31,8 +31,8 @@ Live playing is in Rust for now, not yet in C, Dart and JavaScript.
 
 ## Which instruments
 
-The piano, the harp, the harpsichord, the guitar, the flute, the clarinet, the organ and the
-plain tone. `Instrument::supports(Capability::Live)` tells. The cello and the voice start a
+The piano, the harp, the harpsichord, the guitar, the flute, the clarinet, the organ, the
+plain tone and the plucked cello. `Instrument::supports(Capability::Live)` tells. The bowed cello and the voice start a
 note otherwise when it is held longer, and the claves and the metronome hold none:
 `Live::new` refuses them as [`Unsupported`](errors.md#unsupported).
 

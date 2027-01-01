@@ -6,9 +6,9 @@ use crate::live::voice::Voice;
 use crate::synth::loudness::MAX_PEAK;
 use crate::time::sample_from;
 use crate::{
-    Capability, Clarinet, Error, Event, Flute, Guitar, Harp, Harpsichord, Instrument,
-    InstrumentKind, Join, Live, LiveEvent, LiveNote, LivePlayer, Micros, Note, Piano, PianoPedal,
-    Pitch, PlainTone, Session, Singer, Sound, Style, Track, TrackNote, TuningTable,
+    Capability, Cello, CelloTechnique, Clarinet, Error, Event, Flute, Guitar, Harp, Harpsichord,
+    Instrument, InstrumentKind, Join, Live, LiveEvent, LiveNote, LivePlayer, Micros, Note, Piano,
+    PianoPedal, Pitch, PlainTone, Session, Singer, Sound, Style, Track, TrackNote, TuningTable,
 };
 
 const RATE: u32 = 48_000;
@@ -65,6 +65,7 @@ fn a_note_is_the_note_rendered_whole() {
         Instrument::Harp(Harp::default()),
         Instrument::Harpsichord(Harpsichord::default()),
         Instrument::Guitar(Guitar::default()),
+        Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
     ];
     for instrument in instruments {
         for (key, blocks) in [(40, 20), (60, 90), (72, 450)] {
@@ -86,8 +87,12 @@ fn a_note_is_the_note_rendered_whole() {
             let start = live.sounds.start(live.sounds.struck(key, 0.0).unwrap());
             let silent = start.unwrap().iter().take_while(|s| **s == 0.0).count();
             let silent = silent - silent % DELAY;
-            let harp = instrument.kind() == InstrumentKind::Harp;
-            assert_eq!(silent > RATE as usize / 100, harp);
+            // A finger lies on the string first.
+            let touched = matches!(
+                instrument.kind(),
+                InstrumentKind::Harp | InstrumentKind::PluckedCello
+            );
+            assert_eq!(silent > RATE as usize / 100, touched);
             let held = (blocks + 3) * BLOCK + silent;
             let (sound, at) = whole(&instrument, key, held);
             assert_eq!(at, held);

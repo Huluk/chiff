@@ -39,7 +39,7 @@ pub enum Instrument {
     Guitar(Guitar),
     Flute(Flute),
     Clarinet(Clarinet),
-    /// The cello; new, its sound may still change.
+    /// The cello, bowed or plucked; new, its sound may still change.
     Cello(Cello),
     /// The organ, from the stops of a data package.
     Organ(Organ),
@@ -51,7 +51,7 @@ pub enum Instrument {
     Voice(Voice),
 }
 
-/// An [`Instrument`] without its options.
+/// An [`Instrument`] without its options; but the cello plucked is a kind of its own.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InstrumentKind {
@@ -62,11 +62,15 @@ pub enum InstrumentKind {
     Guitar,
     Flute,
     Clarinet,
+    /// The cello bowed.
     Cello,
     Organ,
     Claves,
     Metronome,
     Voice,
+    /// The cello plucked, [`CelloTechnique::Pizzicato`]: it ends its notes and plays
+    /// chords as strings do, and its sound changes apart from the bowed one's.
+    PluckedCello,
 }
 
 /// What a sound may ask of an instrument: a note, a way of playing
@@ -103,7 +107,7 @@ pub enum Capability {
     Release,
     /// Notes played stronger or gentler in timbre, [`crate::Note::emphasis`],
     /// and each note of a chord, [`crate::Chord::emphasis`]. The piano, the
-    /// guitar, the harp, the flute and the clarinet have it.
+    /// guitar, the harp, the flute, the clarinet and the plucked cello have it.
     Emphasis,
     /// A palm resting on the strings, [`crate::Note::palm_mute`], also of a
     /// chord and in a track. The guitar has it.
@@ -115,7 +119,7 @@ pub enum Capability {
     /// it. A track's ([`crate::Track::pedal`]) is taken by every instrument.
     Pedal,
     /// Played live, each note as long as its key happens to be down
-    /// ([`crate::Live`]). The cello and the voice start a note otherwise when
+    /// ([`crate::Live`]). The bowed cello and the voice start a note otherwise when
     /// it is held longer, and the percussion holds none.
     Live,
 }
@@ -269,16 +273,19 @@ impl Clarinet {
     }
 }
 
-/// The cello, bowed. A note is bowed for its length and rings on for 600 ms
+/// The cello, by default bowed. A note is bowed for its length and rings on for 600 ms
 /// once the bow has left; so is a note of a melody before a rest and its last. A
 /// note of a melody slurred to the one before stays on its bow; any other turns
-/// the bow.
+/// the bow. Plucked ([`CelloTechnique::Pizzicato`]), a note dies away by itself and is
+/// stopped at its end.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cello {
     /// How deep it vibrates, as a share of a cellist's usual vibrato, from 0
     /// (straight) to 1 (the default); see [`Cello::vibrato`].
     pub vibrato: f64,
+    /// How its strings are played, by default with the bow.
+    pub technique: CelloTechnique,
     /// How far its open strings are tuned above those at A4 = 440 Hz, in
     /// semitones, given by the planner.
     pub(crate) strung: f64,
@@ -288,6 +295,7 @@ impl Default for Cello {
     fn default() -> Cello {
         Cello {
             vibrato: 1.0,
+            technique: CelloTechnique::default(),
             strung: 0.0,
         }
     }
@@ -298,13 +306,31 @@ impl Cello {
     /// ±11 cents on the lowest notes to ±17 from A4 up, at 5.7 Hz, setting in
     /// 120 ms after a note starts. The open C string does not swing. A share
     /// outside 0..=1, or NaN, is refused when rendering
-    /// ([`Error::InvalidVibrato`](crate::Error::InvalidVibrato)).
+    /// ([`Error::InvalidVibrato`](crate::Error::InvalidVibrato)). Plucked, the cello
+    /// does not vibrate yet.
     pub fn vibrato(self, share: f64) -> Cello {
         Cello {
             vibrato: share,
             ..self
         }
     }
+
+    /// The notes bowed or plucked.
+    pub fn technique(self, technique: CelloTechnique) -> Cello {
+        Cello { technique, ..self }
+    }
+}
+
+/// How the strings of a cello are played.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum CelloTechnique {
+    /// With the bow (arco).
+    #[default]
+    Bowed,
+    /// Plucked with a finger (pizz.). It plays single notes, chords, melodies,
+    /// harmonies and live, each softer or stronger by its emphasis; it does not slur.
+    Pizzicato,
 }
 
 /// Which kinds of clarinet play the notes.
@@ -548,7 +574,8 @@ impl InstrumentKind {
             InstrumentKind::Piano
             | InstrumentKind::Harp
             | InstrumentKind::Harpsichord
-            | InstrumentKind::Guitar => Some(Closing::Apart),
+            | InstrumentKind::Guitar
+            | InstrumentKind::PluckedCello => Some(Closing::Apart),
             InstrumentKind::PlainTone => Some(Closing::Own(plain_tone::RELEASE)),
             InstrumentKind::Flute => Some(Closing::Own(flute::RELEASE)),
             InstrumentKind::Clarinet => Some(Closing::Own(clarinet::RELEASE)),
@@ -582,7 +609,10 @@ impl Instrument {
             Instrument::Guitar(_) => InstrumentKind::Guitar,
             Instrument::Flute(_) => InstrumentKind::Flute,
             Instrument::Clarinet(_) => InstrumentKind::Clarinet,
-            Instrument::Cello(_) => InstrumentKind::Cello,
+            Instrument::Cello(cello) => match cello.technique {
+                CelloTechnique::Bowed => InstrumentKind::Cello,
+                CelloTechnique::Pizzicato => InstrumentKind::PluckedCello,
+            },
             Instrument::Organ(_) => InstrumentKind::Organ,
             Instrument::Claves(_) => InstrumentKind::Claves,
             Instrument::Metronome(_) => InstrumentKind::Metronome,
@@ -599,17 +629,21 @@ impl Instrument {
         matches!(
             (self.kind(), what),
             (
-                InstrumentKind::PlainTone | InstrumentKind::Piano | InstrumentKind::Harpsichord,
+                InstrumentKind::PlainTone
+                    | InstrumentKind::Piano
+                    | InstrumentKind::Harpsichord
+                    | InstrumentKind::PluckedCello,
                 Capability::Note | Capability::Melody | Capability::Harmony
             ) | (
-                InstrumentKind::Piano | InstrumentKind::Harpsichord,
+                InstrumentKind::Piano | InstrumentKind::Harpsichord | InstrumentKind::PluckedCello,
                 Capability::Chord
             ) | (
                 InstrumentKind::Piano
                     | InstrumentKind::Guitar
                     | InstrumentKind::Harp
                     | InstrumentKind::Flute
-                    | InstrumentKind::Clarinet,
+                    | InstrumentKind::Clarinet
+                    | InstrumentKind::PluckedCello,
                 Capability::Emphasis
             ) | (
                 InstrumentKind::Harp | InstrumentKind::Guitar,
@@ -658,7 +692,8 @@ impl Instrument {
                         | InstrumentKind::Guitar
                         | InstrumentKind::Flute
                         | InstrumentKind::Clarinet
-                        | InstrumentKind::Organ,
+                        | InstrumentKind::Organ
+                        | InstrumentKind::PluckedCello,
                     Capability::Live
                 )
         )
@@ -670,7 +705,7 @@ impl Instrument {
 /// not render yet.
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
-        InstrumentKind::Claves | InstrumentKind::Metronome => 1,
+        InstrumentKind::Claves | InstrumentKind::Metronome | InstrumentKind::PluckedCello => 1,
         InstrumentKind::PlainTone => 3,
         InstrumentKind::Cello => 5,
         InstrumentKind::Piano | InstrumentKind::Clarinet => 7,
@@ -707,6 +742,10 @@ mod tests {
                 InstrumentKind::Clarinet,
             ),
             (Instrument::Cello(Cello::default()), InstrumentKind::Cello),
+            (
+                Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
+                InstrumentKind::PluckedCello,
+            ),
             (Instrument::Organ(Organ::default()), InstrumentKind::Organ),
             (
                 Instrument::Claves(Claves::default()),
@@ -745,6 +784,7 @@ mod tests {
             let (harp, guitar) = (kind == InstrumentKind::Harp, kind == InstrumentKind::Guitar);
             let piano = kind == InstrumentKind::Piano;
             let cello = kind == InstrumentKind::Cello;
+            let pizzicato = kind == InstrumentKind::PluckedCello;
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
@@ -760,9 +800,9 @@ mod tests {
             for what in capabilities {
                 let supported = match what {
                     Capability::Note => !percussion,
-                    Capability::Chord => harp || guitar || organ || keyboard,
+                    Capability::Chord => harp || guitar || organ || keyboard || pizzicato,
                     Capability::Strums => harp || guitar,
-                    Capability::Emphasis => piano || guitar || harp || wind,
+                    Capability::Emphasis => piano || guitar || harp || wind || pizzicato,
                     Capability::PalmMute => guitar,
                     Capability::Swell => organ,
                     Capability::Pedal => piano,

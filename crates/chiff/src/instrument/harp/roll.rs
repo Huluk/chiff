@@ -27,8 +27,13 @@ pub(super) const LEVEL: f64 = 3.0;
 /// string takes the first place. Seed 0 is the slowest: no other seed's roll
 /// takes longer, so a chord long enough for one is so for all.
 pub(crate) fn natural_offsets(hz: &[f64], direction: Direction, seed: u64) -> Vec<Micros> {
+    offsets(GAP, hz, direction, seed)
+}
+
+/// As [`natural_offsets`], `gap` from one string to the next.
+pub(crate) fn offsets(gap: Micros, hz: &[f64], direction: Direction, seed: u64) -> Vec<Micros> {
     let mut places: Vec<i64> = (0..hz.len())
-        .map(|place| place as i64 * GAP.0 + UNEVENNESS[place % UNEVENNESS.len()] * 1000)
+        .map(|place| place as i64 * gap.0 + UNEVENNESS[place % UNEVENNESS.len()] * 1000)
         .collect();
     if seed != 0 {
         varied(&mut places, seed);
@@ -66,7 +71,7 @@ fn varied(places: &mut [i64], seed: u64) {
 
 /// The level in dB of the string at `place` in pitch order among `count` of a
 /// chord, as `seed` draws it.
-pub(super) fn level_db(place: usize, count: usize, seed: u64) -> f64 {
+pub(crate) fn level_db(place: usize, count: usize, seed: u64) -> f64 {
     // Alone there is nothing to be louder than.
     if seed == 0 || count < 2 {
         return 0.0;

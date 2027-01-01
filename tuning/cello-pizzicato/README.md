@@ -1,0 +1,136 @@
+# tune-cello-pizzicato
+
+The recipe of the cello plucked: every string, the body that rings with it, how much plucks
+differ and what an emphasis changes.
+
+Level: **fitted by this recipe.** `emit --refit` writes
+`crates/chiff/src/instrument/cello/plucks.rs` from the recordings and
+[`inputs.toml`](inputs.toml), and `check` compares the two again. By hand, each with
+who, when and why in `inputs.toml`:
+
+- how weak a fundamental may be, how high a note may peak, and how far a string is drawn
+  to its neighbours (`[limits]`);
+- which share of the difference between two plucks is chance (`[limits]`);
+- how long a string takes to slip off the fingertip, `SLIPS`, how fast a stopped one
+  falls, `STOPPED`, and how a chord is rolled, `GAP`, all in
+  `crates/chiff/src/instrument/cello/pizzicato.rs` (`[fixed]`).
+
+## Data
+
+| corpus | what | licence |
+|---|---|---|
+| `iowa-cello-pizzicato` | scales on each string, pp, mf and ff, one cello in an anechoic chamber (2001): 323 plucks, C2 to B♭5 | free to use without restrictions |
+
+It is the cello, the player and the room of `iowa-cello`, to which the bowed strings are
+fitted. The notes of a scale lie 0.8 to 0.9 semitones apart, not one, so the files' names
+do not say which is which: `src/plucks.rs` cuts a file where a note starts and finds the
+pitch of each.
+
+## Stages
+
+```sh
+cargo run -p tune-cello-pizzicato --release -- fetch     # into the cache, 187 MB
+cargo run -p tune-cello-pizzicato --release -- measure
+cargo run -p tune-cello-pizzicato --release -- fit       # the values against chiff's
+cargo run -p tune-cello-pizzicato --release -- check     # the same, within the tolerances
+cargo run -p tune-cello-pizzicato --release -- report    # and how far notes start from the recorded ones
+cargo run -p tune-cello-pizzicato --release -- emit --refit   # plucks.rs
+```
+
+For listening, twelve notes as recorded, as chiff plays them and in turns, at each
+strength, their comparison sheet, and any other notes:
+
+```sh
+cargo run -p tune-cello-pizzicato --release -- listen out
+cargo run -p chiff-tune --release -- compare out/mf-recorded.wav out/mf-chiff.wav -o out/sheet.png
+cargo run -p tune-cello-pizzicato --release -- play out.wav 43:1000 43:1000:1 38+45+54:2000
+```
+
+The fit hears chiff's own notes to tune and level the strings, so after a change of the
+plucked string in chiff, `emit --refit` anew.
+
+## Strings
+
+Each pluck is taken apart into the swings of its partials as [the harp's](../harp/README.md#strings)
+are. Of each key the mf plucks are taken on the highest string that has it, drawn half way
+to their neighbours on that string. Then, as chiff plays each:
+
+- its partials are turned against each other, in steps of a sixth of a turn, until the
+  note peaks as little as it can (`less_peaked`): 1 to 4 dB less. How partials stand to
+  each other at the start is hardly heard;
+- where it still peaks more than 15 dB above its loudness, its quick swings are turned
+  down;
+- it is tuned and levelled as a harp's.
+
+Held to the harp's 13.8 dB, without turning, the strings lost 5 to 15 dB from 500 Hz to
+3 kHz at the start, which is the snap of the finger.
+
+## Body
+
+`src/body.rs` takes the string's swings off a pluck and looks at what is left below
+650 Hz in its first 250 ms. Seven resonances, the same Hz and fall for all plucks, explain
+58 % of its energy:
+
+| Hz | falls to 1/e in, ms | dB against the string |
+|---|---|---|
+| 94 | 76 | −18 |
+| 190 | 25 | −4 |
+| 201 | 39 | −8 |
+| 276 | 20 | −16 |
+| 348 | 7 | −8 |
+| 421 | 30 | −10 |
+| 509 | 9 | −11 |
+
+How loud a resonance is does not follow how strongly the string's partials pull there
+(no correlation in a comparison made once, outside this recipe), so chiff has them as loud in each pluck.
+
+## Plucks
+
+No key was plucked twice alike. 46 pairs of the same strength and string lie next to the
+same key, up to a semitone apart. They differ by 4 to 7 dB in a partial and by 0.49 in the
+logarithm of its loss, but part of that is the pitch: the folk harp's plucks of one string
+differ by 2 to 5 dB and 0.19. Half is taken for chance (`chance`).
+
+## Emphasis
+
+From one strength to the next, above 400 Hz:
+
+| | pp to mf | mf to ff | at an emphasis of 1 |
+|---|---|---|---|
+| an octave above the string, dB | 1.2 | 5.2 | 3.2 |
+| two octaves and more, dB | 1.5 | 6.9 | 4.2 |
+| the body, dB | 0.6 | 1.4 | 1.0 |
+
+chiff takes the mean of both steps, so 1 is a little duller than the ff recorded and −1
+duller than the pp. A string slips off sooner at 1, as [on the harp](../harp/README.md#emphasis).
+
+## How close it comes
+
+The starts of chiff's notes against the recorded ones: the levels in 24 bands of a third
+of an octave from 40 Hz up, in the 80 ms from 20 ms before the onset, as the RMS
+difference in dB, the median over the keys of a range:
+
+| keys from | 1.5 ms | 3 ms | 6 ms | 10 ms | 15 ms | 25 ms |
+|---|---|---|---|---|---|---|
+| 36 | 4.3 | 3.3 | 3.7 | 3.6 | 3.7 | 3.9 |
+| 43 | 5.6 | 5.2 | 4.9 | 5.2 | 5.1 | 5.1 |
+| 50 | 6.4 | 6.4 | 6.6 | 6.3 | 6.4 | 6.2 |
+| 57 | 5.1 | 5.6 | 5.3 | 5.1 | 5.2 | 6.2 |
+| 69 | 6.7 | 6.9 | 8.4 | 10.4 | 11.0 | 12.3 |
+
+Over the twelve notes that `listen` plays at mf, chiff is within 2 dB of the recordings in
+each third of an octave from 80 Hz to 2 kHz but two, 7 dB too strong at 630 Hz and 4 at
+1.6 kHz, and 5 to 14 dB too
+weak above 2.5 kHz, where the recordings have the click of the finger.
+
+`chiff-tune verify pizzicato` lists 21 of 47 notes outside its limits, all for two reasons:
+
+- **Softer than others**: F♯3 to F♯5 up to 1.2 dB in most cases (F5 2.4), G5 to B♭5 3.5 to
+  5 dB. These fall so quickly that a peak of −1 dBFS does not make them as loud.
+- **No pitch heard**: from C♯5 up for a third of the frames and more, as the note is gone.
+
+## Where chiff differs
+
+- No fingering: a key always sounds on the highest string that has it.
+- How a chord is rolled and how fast a stopped string falls are not from a cello.
+- The click of the finger above 2.5 kHz and the room are missing.

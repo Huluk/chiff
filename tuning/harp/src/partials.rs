@@ -86,6 +86,11 @@ pub fn onset(x: &[f64], rate: f64) -> usize {
 
 /// The note on `key` in `x`, taken apart.
 pub fn measure(audio: &Audio, key: u8) -> Vec<Swing> {
+    apart(audio, key).1
+}
+
+/// As [`measure`], and the Hz of its first partial.
+pub fn apart(audio: &Audio, key: u8) -> (f64, Vec<Swing>) {
     let rate = f64::from(audio.rate);
     let x = &audio.samples;
     let start = onset(x, rate);
@@ -135,7 +140,7 @@ pub fn measure(audio: &Audio, key: u8) -> Vec<Swing> {
         size: start.norm(),
         phase: start.arg() / TAU,
     };
-    swings.map(swing).collect()
+    (own, swings.map(swing).collect())
 }
 
 /// The loudest pitch in `span`, over `seconds` from `from` on.

@@ -9,7 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use chiff::{
-    Clarinet, Flute, Guitar, GuitarKind, Harp, HarpKind, Harpsichord, Instrument, Live, LiveEvent,
+    Cello, CelloTechnique, Clarinet, Flute, Guitar, GuitarKind, Harp, HarpKind, Harpsichord, Instrument, Live, LiveEvent,
     LivePlayer, Organ, Piano, PianoKind, PlainTone, Session,
 };
 use chiff_midi::LiveInput;
@@ -21,7 +21,7 @@ type Res<T> = Result<T, Box<dyn Error>>;
 
 const USAGE: &str = "usage: chiff-play [INSTRUMENT [KEYBOARD]]
 INSTRUMENT: piano, upright, harp, folk_harp, harpsichord, guitar, classical,
-flute, clarinet, organ, plain
+pizzicato, flute, clarinet, organ, plain
 KEYBOARD: part of its name, as listed";
 
 /// Room for eight notes at once under the peak limit.
@@ -112,6 +112,7 @@ fn instrument(name: &str) -> Option<Instrument> {
         "harpsichord" => Instrument::Harpsichord(Harpsichord::default()),
         "guitar" => Instrument::Guitar(Guitar::default()),
         "classical" => Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),
+        "pizzicato" => Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
         "flute" => Instrument::Flute(Flute::default()),
         "clarinet" => Instrument::Clarinet(Clarinet::default()),
         "organ" => Instrument::Organ(Organ::default()),

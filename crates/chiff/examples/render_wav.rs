@@ -5,7 +5,7 @@
 //!
 //! INSTRUMENT: plain, piano, piano_pedal, upright, harp, harpsichord (or one
 //! registration of it: harpsichord_back, _front, _double, _four, _lute),
-//! guitar, arch_top, classical, flute, clarinet, bass_clarinet, b_flat_clarinet, male, female (voices),
+//! guitar, arch_top, classical, flute, clarinet, cello, pizzicato, bass_clarinet, b_flat_clarinet, male, female (voices),
 //! claves, metronome. The organ needs its data package: see
 //! chiff-organ's render_wav example.
 //!
@@ -18,10 +18,10 @@
 //! together, each at 1/√n. 100 ms of silence on either side.
 
 use chiff::{
-    Capability, Cello, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Event, Flute, Guitar,
-    GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit,
-    Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal, Pitch, PlainTone, Renderer,
-    Session, Singer, Sound, Style, Track, TrackNote, Voice,
+    Capability, Cello, CelloTechnique, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Event,
+    Flute, Guitar, GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration,
+    HarpsichordStop, Hit, Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal, Pitch,
+    PlainTone, Renderer, Session, Singer, Sound, Style, Track, TrackNote, Voice,
 };
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -59,6 +59,7 @@ fn instrument(name: &str) -> Res<Instrument> {
         "flute" => Instrument::Flute(Flute::default()),
         "clarinet" => Instrument::Clarinet(Clarinet::default()),
         "cello" => Instrument::Cello(Cello::default()),
+        "pizzicato" => Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
         "bass_clarinet" => only(ClarinetKind::Bass),
         "b_flat_clarinet" => only(ClarinetKind::BFlat),
         "male" => Instrument::Voice(Voice::new(Singer::male())),

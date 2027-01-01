@@ -1,0 +1,15 @@
+[package]
+name = "tune-cello-pizzicato"
+description = "The recipe of the cello's pizzicato: its strings plucked"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+chiff = { path = "../../crates/chiff", features = ["tuning"] }
+chiff-tune = { path = "../../crates/chiff-tune" }
+serde = { version = "1", features = ["derive"] }
+tune-harp = { path = "../harp" }

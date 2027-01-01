@@ -308,7 +308,7 @@ notes, so the events may be counted anew.
 `improvise::expression(track, strength)` gives a track the loudness a player
 might add unasked: phrases that swell and fall, high notes that stand out, a left
 hand that stays under the melody. It changes `gain_db` and, on the piano, the guitar,
-the harp, the flute and the clarinet, the `emphasis` of the notes, and nothing else.
+the harp, the flute, the clarinet and the plucked cello, the `emphasis` of the notes, and nothing else.
 
 `strength` goes from 0, the track as it is, to 1, plain to hear. At 0.5 high notes
 stand out about as much as pianists have them.
@@ -340,7 +340,7 @@ let track = improvise::unevenness(track, 0.5);
 - **Alone**, as in a run or a broken chord, a note comes a little sooner or later. Its loudness
   stays; [expression](#expression) varies that.
 
-| `strength` | Chords: piano | Guitar, harp | Organ, harpsichord | Notes alone |
+| `strength` | Chords: piano | Guitar, harp, plucked cello | Organ, harpsichord | Notes alone |
 |---|---|---|---|---|
 | 0 | as written | as written | as written | as written |
 | 0.5 | ±1 dB, ±4 ms | ±1.5 dB, ±3 ms | ±4 ms | ±3.5 ms |

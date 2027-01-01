@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::instrument::organ::swell::SwellBox;
 use crate::instrument::{
-    GuitarKind, Instrument, PalmMute, PianoPedal, Swell, cello, claves, metronome,
+    CelloTechnique, GuitarKind, Instrument, PalmMute, PianoPedal, Swell, cello, claves, metronome,
 };
 use crate::math;
 use crate::math::note_of;
@@ -26,6 +26,7 @@ const HARP: Decay = [3.0, 4.0, 11.0, 28.0, 45.0];
 const ARCH_TOP: Decay = [10.0, 12.0, 7.0, 20.0, 44.0];
 const FLAT_TOP: Decay = [8.0, 9.0, 6.0, 20.0, 41.0];
 const CLASSICAL: Decay = [13.0, 12.0, 13.0, 32.0, 73.0];
+const PIZZICATO: Decay = [13.0, 16.0, 25.0, 112.0, 215.0];
 
 /// By how much a palm resting on a guitar's strings as usual and firmly makes
 /// a note softer over its loudest 400 ms, in dB, and its fall faster, in dB
@@ -112,7 +113,7 @@ impl Course {
                     instrument: Instrument::Cello(cello),
                     ..
                 },
-            ) => {
+            ) if cello.technique == CelloTechnique::Bowed => {
                 let bowed = (played.length.0 - cello::RELEASE.0).max(0);
                 Course {
                     loudness: NOTE_LOUDNESS,
@@ -188,6 +189,7 @@ fn shape_of(instrument: &Instrument, pedal: PianoPedal, hz: f64) -> Shape {
             GuitarKind::FlatTop => FLAT_TOP,
             GuitarKind::Classical => CLASSICAL,
         },
+        Instrument::Cello(cello) if cello.technique == CelloTechnique::Pizzicato => PIZZICATO,
         Instrument::PlainTone(_) => return Shape::Held(0.0),
         Instrument::Voice(_) => return Shape::Held(VOICE_RISE),
         _ => return Shape::Held(RISE),
@@ -364,9 +366,9 @@ fn skipped(p: &Placement) -> u64 {
 #[cfg(test)]
 mod tests {
     use crate::{
-        Cello, Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord, Instrument,
-        InstrumentKind, Lead, Metronome, Micros, PalmMute, Part, Piano, Pitch, PlainTone, Session,
-        Strength, Style, Timeline, Track, TrackHit, TrackNote,
+        Cello, CelloTechnique, Clarinet, Claves, Event, Flute, Guitar, Harp, Harpsichord,
+        Instrument, InstrumentKind, Lead, Metronome, Micros, PalmMute, Part, Piano, Pitch,
+        PlainTone, Session, Strength, Style, Timeline, Track, TrackHit, TrackNote,
     };
 
     fn estimated(session: &Session, track: &Track) -> f64 {
@@ -407,6 +409,7 @@ mod tests {
             Instrument::Clarinet(Clarinet::default()),
             Instrument::PlainTone(PlainTone::default()),
             Instrument::Cello(Cello::default()),
+            Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
         ]
         .map(|instrument| (instrument, PalmMute::OFF));
         let muted = [PalmMute::USUAL, PalmMute::FIRM]

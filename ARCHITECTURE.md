@@ -23,6 +23,7 @@ in rustdoc, its types and functions listed in
 | `crates/chiff-tune` | tuning chiff's constants to recordings; a tool, never published | MIT ([README](crates/chiff-tune/README.md)) |
 | `crates/chiff-check` | compares chiff's sounds between versions and platforms, and writes `doc/interface`; a tool, never published | MIT ([README](crates/chiff-check/README.md)) |
 | `tuning/cello` | the cello's recipe (`tune-cello`): its strings and wood, and its playing beside a cellist's; never published | MIT ([README](tuning/cello/README.md)) |
+| `tuning/cello-pizzicato` | the recipe of the cello's plucked strings (`tune-cello-pizzicato`); never published | MIT ([README](tuning/cello-pizzicato/README.md)) |
 | `tuning/chords` | the recipe of the chords `chiff::arrange` finds (`tune-chords`), with the songs it is fitted to; never published | MIT ([README](tuning/chords/README.md)) |
 | `tuning/clarinet` | the clarinet's recipe (`tune-clarinet`): its bass and B♭ kinds; never published | MIT ([README](tuning/clarinet/README.md)) |
 | `tuning/flute` | the flute's recipe (`tune-flute`): what emphasis changes; never published | MIT ([README](tuning/flute/README.md)) |

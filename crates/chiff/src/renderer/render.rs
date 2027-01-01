@@ -3,9 +3,10 @@
 use super::check::{check_harpsichord, check_vibrato, unsupported};
 use super::{MAX_RENDER, Renderer, Samples};
 use crate::error::Error;
+use crate::instrument::cello::pizzicato;
 use crate::instrument::{
-    Capability, Closing, Guitar, Instrument, Piano, cello, clarinet, claves, flute, guitar, harp,
-    harpsichord, metronome, organ, piano, plain_tone, voice,
+    Capability, CelloTechnique, Closing, Guitar, Instrument, Piano, cello, clarinet, claves, flute,
+    guitar, harp, harpsichord, metronome, organ, piano, plain_tone, voice,
 };
 use crate::plan::legato::{Legato, LegatoKind};
 use crate::plan::{MIN_CLIP, coda};
@@ -254,6 +255,18 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Cello(ref cello) if cello.technique == CelloTechnique::Pizzicato => {
+                    check_vibrato(cello.vibrato)?;
+                    self.check_note(note, MAX_RENDER)?;
+                    let rate = self.sample_rate;
+                    Ok(pizzicato::render_note(
+                        cello,
+                        note,
+                        rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Flute(_) | Instrument::Clarinet(_) | Instrument::Cello(_) => {
                     self.render_wind_note(note, false, out)
                 }
@@ -331,6 +344,17 @@ impl Renderer {
                         out,
                     ))
                 }
+                Instrument::Cello(ref cello) if cello.technique == CelloTechnique::Pizzicato => {
+                    let starts = self.check_chord(chord, MAX_RENDER)?;
+                    Ok(pizzicato::render_chord(
+                        cello,
+                        chord,
+                        &starts,
+                        self.sample_rate,
+                        &mut self.scratch,
+                        out,
+                    ))
+                }
                 Instrument::Piano(_) | Instrument::Harpsichord(_) => {
                     if let Instrument::Harpsichord(instrument) = &chord.instrument {
                         check_harpsichord(instrument)?;
@@ -360,6 +384,17 @@ impl Renderer {
                         &mut self.scratch,
                         out,
                     )),
+                    Instrument::Cello(ref cello)
+                        if cello.technique == CelloTechnique::Pizzicato =>
+                    {
+                        Ok(pizzicato::let_go(
+                            cello,
+                            note,
+                            self.sample_rate,
+                            &mut self.scratch,
+                            out,
+                        ))
+                    }
                     Instrument::Piano(ref instrument) => {
                         let key = piano_key(instrument, note);
                         let rate = self.sample_rate;

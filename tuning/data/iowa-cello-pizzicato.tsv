@@ -1,0 +1,47 @@
+#corpus	iowa-cello-pizzicato
+#title	University of Iowa Musical Instrument Samples, cello pizzicato
+#authors	Lawrence Fritts, Electronic Music Studios, University of Iowa
+#year	2001
+#source	https://theremin.music.uiowa.edu/MIS.html
+#licence	free to use without restrictions
+#credit	University of Iowa Musical Instrument Samples, cello, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions
+#speakers	no
+path	sha256	bytes	url	singer	split	note
+Cello.pizz.ff.sulA.A3B3.aiff	e5a6d8d8ce6fa2fc53e06e9fb834eb6f60643a512c5b721b64b5621e77847cc8	1856730	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulA.A3B3.aiff	iowa-cello	-	ff A 57
+Cello.pizz.ff.sulA.C4B4.aiff	49d6764e615dfe88e3a5f14a620a1fffaa2e51ab49cf8a3d7b9a0e0c87188d24	6647148	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulA.C4B4.aiff	iowa-cello	-	ff A 60
+Cello.pizz.ff.sulA.C5A5.aiff	58bbf0f84bfb18d069ed07c3ffe92987461fb2ffeea66bc1c590a6afb68ac175	4993166	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulA.C5A5.aiff	iowa-cello	-	ff A 72
+Cello.pizz.ff.sulC.Bb2Gb3.aiff	207dbd911fb1a1b07f7d6e000cf230a5fb73455489c0334a50b5a2820a70b558	7180746	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulC.Bb2Gb3.aiff	iowa-cello	-	ff C 46
+Cello.pizz.ff.sulC.C2A2.aiff	4df44ccb2754696d96fa422a13e414fcaffef1dfb50a2d60e7205de77117ae96	9573674	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulC.C2A2.aiff	iowa-cello	-	ff C 36
+Cello.pizz.ff.sulC.G3Db4.aiff	a3b9fe28534b5925765d141ae3256551c208e724a85c5a2aed505a3338c35489	3654870	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulC.G3Db4.aiff	iowa-cello	-	ff C 55
+Cello.pizz.ff.sulD.A4Db5.aiff	9221ac870cf7998e806ba3de8e61f693a9f95b7d349f637e847f5c19e83dffca	2541402	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulD.A4Db5.aiff	iowa-cello	-	ff D 69
+Cello.pizz.ff.sulD.C4Ab4.aiff	cf163985091d800573b0353b787afb4668a1a56700f66420e26b47f6911bce0b	6470052	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulD.C4Ab4.aiff	iowa-cello	-	ff D 60
+Cello.pizz.ff.sulD.D3B3.aiff	bb7b5cf318805a48ee2c743ce527b6cb9e1ef5d69bb0dbaeddeb758c94320b9f	6759262	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulD.D3B3.aiff	iowa-cello	-	ff D 50
+Cello.pizz.ff.sulG.A3Ab4.aiff	30e289938a9a85300a59979ed6cdcc2bc7eaa4ed4ac12daf22f2f18e41fd5db9	8284862	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulG.A3Ab4.aiff	iowa-cello	-	ff G 57
+Cello.pizz.ff.sulG.B2Ab3.aiff	25e7e9e039275b3190f85c797d353e38004951940ca535299d2f9d151686fbc0	9736126	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulG.B2Ab3.aiff	iowa-cello	-	ff G 47
+Cello.pizz.ff.sulG.G2B2.aiff	2af87cad937f7b65287d2ea4637be79ac33773c0cf34674c09254a8f373c7db0	5022286	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.ff.sulG.G2B2.aiff	iowa-cello	-	ff G 43
+Cello.pizz.mf.sulA.A3B3.aiff	a675687e861ebe4609eb8ac79f65514eab50ca92839d89479f094bbcb1b547a8	1733514	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulA.A3B3.aiff	iowa-cello	-	mf A 57
+Cello.pizz.mf.sulA.A5.aiff	0767227e96cc03fa2d56a67ad2509698fdd0aa8eeb7384207ee776f6f8cc3df9	475380	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulA.A5.aiff	iowa-cello	-	mf A 81
+Cello.pizz.mf.sulA.B3Bb4.aiff	c44050ba9c9cc3145329d5284f2480b06643eeb7bcee1a2a062cdf25eccc07cf	5823650	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulA.B3Bb4.aiff	iowa-cello	-	mf A 59
+Cello.pizz.mf.sulA.B4Ab5.aiff	167eabcb664ae21602aba7815223f1aa5d502385496885f5c35c9a08416ba9dc	5252522	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulA.B4Ab5.aiff	iowa-cello	-	mf A 71
+Cello.pizz.mf.sulC.C2B2.aiff	fbf79e62a33cba54baba1139ceda695c4c02ef3971a22c7eea3a1877f02cef8a	7882302	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulC.C2B2.aiff	iowa-cello	-	mf C 36
+Cello.pizz.mf.sulC.C3Bb3.aiff	f58e1ffa48bbc6df016422eef983817604077794de67ed6b1fa91dcc15cbebb9	6364410	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulC.C3Bb3.aiff	iowa-cello	-	mf C 48
+Cello.pizz.mf.sulC.C4D4.aiff	d094effaffbdc81591a1393f5f19cd513d519fa81af406523c84761350df0090	1646806	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulC.C4D4.aiff	iowa-cello	-	mf C 60
+Cello.pizz.mf.sulD.C4B4.aiff	f739ddd9036a127f71e2d1411f77f29716f26bb8416747cade355916d7c8ed0e	5229928	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulD.C4B4.aiff	iowa-cello	-	mf D 60
+Cello.pizz.mf.sulD.C5Db5.aiff	1e6ba0fb0772c206b1b21bc329a9918b1474f7356915bfa3e10533dcb4f192d2	842154	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulD.C5Db5.aiff	iowa-cello	-	mf D 72
+Cello.pizz.mf.sulD.D3B3.aiff	5c4a954d4dbdbe18c6fc3b820e4ef8de5570151971e3af60a21b4163ad1c67b0	6029520	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulD.D3B3.aiff	iowa-cello	-	mf D 50
+Cello.pizz.mf.sulG.C3B3.aiff	b532220c2b19f458df79d4f857af8091c4b6d3793038048334944beb517c9df8	7029858	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulG.C3B3.aiff	iowa-cello	-	mf G 48
+Cello.pizz.mf.sulG.C4Bb4.aiff	831ba8ca86614440c1b238ab9402b939d5f770647c28b5773027710007c7b532	5842504	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulG.C4Bb4.aiff	iowa-cello	-	mf G 60
+Cello.pizz.mf.sulG.G2B2.aiff	144010f899db0d098e40fb09dcf2fa8b65ad50867ef534d98fb4ca80580462ea	3757792	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.mf.sulG.G2B2.aiff	iowa-cello	-	mf G 43
+Cello.pizz.pp.sulA.A3B3.aiff	c4a9b641a74d1dd7a7ff888e3338b33ad1f00a903256875284607ce3b9a9cf6e	1742606	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulA.A3B3.aiff	iowa-cello	-	pp A 57
+Cello.pizz.pp.sulA.Ab5Bb5.aiff	b81fad0c9164904df5ab51e8808ebaa47e4fca996f5ea4e854821e9330170303	1210566	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulA.Ab5Bb5.aiff	iowa-cello	-	pp A 80
+Cello.pizz.pp.sulA.B3Bb4.aiff	c83a0aed3274d5a6441ea9bb6cbd4d38a11abc6dcaeeaa0e53155b6643e99d6f	6250898	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulA.B3Bb4.aiff	iowa-cello	-	pp A 59
+Cello.pizz.pp.sulA.B4Ab5.aiff	6824572ac227b4c33b2344c84a4f11f9278302835c18de9283e2d5a796be37c5	5152240	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulA.B4Ab5.aiff	iowa-cello	-	pp A 71
+Cello.pizz.pp.sulC.Ab3Db4.aiff	46f3f52c01746896cca3bcf9d2f9b89437f428de01f5a65531bde4d188d92993	3341772	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulC.Ab3Db4.aiff	iowa-cello	-	pp C 56
+Cello.pizz.pp.sulC.B2G3.aiff	15dddb47f4f3e50054585eab7e98639e2d1655c6714a69339c7d1fe3505143c7	6205276	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulC.B2G3.aiff	iowa-cello	-	pp C 47
+Cello.pizz.pp.sulC.C2Bb2.aiff	9338f3a6a22c3e91f0d979ec0b63d12294fa5e948e05d255d2a1e5a846dc872f	7380234	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulC.C2Bb2.aiff	iowa-cello	-	pp C 36
+Cello.pizz.pp.sulD.Bb4D5.aiff	2088d7a5ff26ebb42aae5b45675322b15848babafd8d2f5baf381d435775c944	1498078	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulD.Bb4D5.aiff	iowa-cello	-	pp D 70
+Cello.pizz.pp.sulD.C4A4.aiff	bda995852ac6c5f94fe591547b483895a788e3d046d25677c2ab04758ea746ba	5293068	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulD.C4A4.aiff	iowa-cello	-	pp D 60
+Cello.pizz.pp.sulD.D3B3.aiff	2c0fb8b52763933500ddfc4c8fa79668282665579096bef95fe38412313e5ea2	5424806	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulD.D3B3.aiff	iowa-cello	-	pp D 50
+Cello.pizz.pp.sulG.B2C4.aiff	759eb2126604a2d3d456da1a0f6e3cb9cf12c2e1ba72738d44818f9a91ef1d27	6146640	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulG.B2C4.aiff	iowa-cello	-	pp G 47
+Cello.pizz.pp.sulG.Db4G4.aiff	bee9584d1b07c95f7eb15cd1a5cbb6e387d5b82576583c4e1d2c8d80d86fa8ff	3403052	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulG.Db4G4.aiff	iowa-cello	-	pp G 61
+Cello.pizz.pp.sulG.G2Bb2.aiff	593564a1946fb9c62d00149a6f8c511b382b84477043371719573df44553ee38	3260014	https://theremin.music.uiowa.edu/sound%20files/MIS/Strings/cello/Cello.pizz.pp.sulG.G2Bb2.aiff	iowa-cello	-	pp G 43

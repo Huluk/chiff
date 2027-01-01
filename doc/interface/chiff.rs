@@ -201,6 +201,7 @@ pub enum InstrumentKind {
     Claves,
     Metronome,
     Voice,
+    PluckedCello,
 }
 
 pub enum Capability {
@@ -276,12 +277,21 @@ impl Clarinet {
 
 pub struct Cello {
     pub vibrato: f64,
+    pub technique: CelloTechnique,
     // and private fields
 }
 impl Cello {
     pub fn vibrato(self, share: f64) -> Cello;
+    pub fn technique(self, technique: CelloTechnique) -> Cello;
 }
 impl Default for Cello;
+
+#[derive(Default)]
+pub enum CelloTechnique {
+    #[default]
+    Bowed,
+    Pizzicato,
+}
 
 #[derive(Default)]
 pub enum ClarinetSound {

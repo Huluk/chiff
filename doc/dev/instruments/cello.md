@@ -2,7 +2,8 @@
 
 - **Use it:** [cello](../../instruments/cello.md)
 - **Code:** `crates/chiff/src/instrument/cello/`
-- **Recipe:** [cello](../../../tuning/cello/README.md): the recordings, the fit and how close it comes
+- **Recipe:** [cello](../../../tuning/cello/README.md): the recordings, the fit and how close it comes;
+  [cello-pizzicato](../../../tuning/cello-pizzicato/README.md) for the plucked strings
 
 A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase or more:
 [the planner](../planner.md#placements-and-the-mix) says why and where.
@@ -53,3 +54,29 @@ A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase
 
 The piano's board has only resonances drawn at random, one like another; the
 cello's strongest are its own, measured.
+
+## Pizzicato
+
+`pizzicato.rs`, on the plucked strings of `synth/plucked.rs`, which are [the
+harp's](harp.md#strings) too: each string is one recorded, its partials drawn half way to
+those of its neighbours on the same string of the cello, and a note plays the nearest,
+tuned to its pitch. So a note has the beats and the decay of a
+real pluck. Four things differ from the harp:
+
+- **Body**: no board is driven. Seven resonances from 94 to 509 Hz, the same whatever the
+  note, ring with each pluck (`plucks::TAPS`), as loud against the string as on the median
+  recorded pluck, and somewhat louder with a stronger one. How loud they are in
+  a single recording hardly hangs on how strongly the string pulls at them, so they are
+  tapped, not driven.
+- **Start**: the string slips off within 6 ms up to A3 and 1.5 ms from A4 up. The partials
+  keep the levels they have in the recordings there: on the harp quick ones are turned
+  down to keep the peak low, here they are first turned against each other in phase.
+  Without that the finger's snap, 500 Hz to 3 kHz, was 5 to 15 dB too soft.
+- **Chords** (`GAP`) roll 20 ms from string to string, as a thumb crosses them: a guess.
+- **Kind**: `InstrumentKind::PluckedCello`, apart from the bowed one. Most rules of the
+  planner go by the kind, and a plucked note is joined, ended and repeated as a guitar's.
+  It gives the two a revision each as well. A plucked note inside a bowed
+  track would need the technique on `TrackNote`; until then it is two tracks.
+
+The open strings do not ring along, and there is no vibrato, slur, snap (Bartók)
+pizzicato or harmonic.

@@ -4,10 +4,11 @@ use core::fmt::Write;
 
 use crate::chord::let_go_samples;
 use crate::error::Error;
+use crate::instrument::cello::pizzicato;
 use crate::instrument::{
-    ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
-    HarpsichordRegistration, Instrument, InstrumentKind, Organ, PalmMute, PianoKind, PianoPedal,
-    Swell, revision,
+    CelloTechnique, ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind,
+    HarpKind, HarpsichordRegistration, Instrument, InstrumentKind, Organ, PalmMute, PianoKind,
+    PianoPedal, Swell, revision,
 };
 use crate::instrument::{cello, flute, guitar, harp, harpsichord, piano, voice};
 use crate::plan::legato::{Legato, LegatoKind, Step};
@@ -188,6 +189,7 @@ impl Clip {
                     | InstrumentKind::Harpsichord
                     | InstrumentKind::Harp
                     | InstrumentKind::Guitar
+                    | InstrumentKind::PluckedCello
                     | InstrumentKind::Flute
             )
     }
@@ -494,7 +496,11 @@ fn name(instrument: &Instrument, pedal: PianoPedal) -> String {
         }
         .into(),
         Instrument::Cello(cello) => format!(
-            "cello_{:016x}{}",
+            "cello_{}{:016x}{}",
+            match cello.technique {
+                CelloTechnique::Bowed => "",
+                CelloTechnique::Pizzicato => "pizz_",
+            },
             cello.vibrato.to_bits(),
             strung(cello.strung)
         ),
@@ -538,6 +544,7 @@ fn rendered_samples(sound: &Sound, sample_rate: u32) -> usize {
             let length = match note.instrument {
                 Instrument::Guitar(_) => guitar::RELEASE,
                 Instrument::Harp(_) => harp::RELEASE,
+                Instrument::Cello(_) => pizzicato::RELEASE,
                 Instrument::Piano(_) => piano::release_length(note.hz, note.pedal),
                 _ => harpsichord::release::length(note.hz),
             };
@@ -558,7 +565,8 @@ pub(crate) fn held_samples(kind: InstrumentKind, length: Micros, sample_rate: u3
         InstrumentKind::Piano
         | InstrumentKind::Harp
         | InstrumentKind::Harpsichord
-        | InstrumentKind::Guitar => {
+        | InstrumentKind::Guitar
+        | InstrumentKind::PluckedCello => {
             let rate = render_rate(sample_rate);
             samples_for(length, rate) * i64::from(sample_rate / rate)
         }
