@@ -430,7 +430,7 @@ strum it ([strums](../arranging.md#strums)); `chiff_arrange_grip` reads a chord.
 strumming   = {"chords": [[ticks, chord], ...], "from"?: ticks = 0,
                "tuning"?: tuning | null = {"table": "equal"},
                "style"?: "folk" | "jig" | "calm" | "bass_and_strum" | "rock"
-                         | "bossa_nova" = "folk"}
+                         | "bossa_nova" | "habanera" = "folk"}
 grip        = {"chord": chord, "tuning"?: tuning | null = {"table": "equal"}}
 strum       = {"keys": [u8, ...], "start": ticks, "length": ticks,
                "direction": "rising" | "falling", "gain_db": number,
@@ -439,7 +439,7 @@ strum       = {"keys": [u8, ...], "start": ticks, "length": ticks,
 ```
 
 `palm_mute` is there on the muted strokes of `"rock"`, `spread` on the plucked chords of
-`"bossa_nova"`. Both are as a `chord` takes them.
+`"bossa_nova"` and `"habanera"`. Both are as a `chord` takes them.
 
 A bar of 3/4:
 

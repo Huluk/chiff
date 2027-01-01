@@ -171,6 +171,7 @@ pub enum StrumStyle {
     BassAndStrum,
     Rock,
     BossaNova,
+    Habanera,
 }
 
 // arrange/strums.rs

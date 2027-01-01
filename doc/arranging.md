@@ -235,6 +235,7 @@ Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
 | `BassAndStrum` | a bass string on 1 and 3, the root and then its fifth, the chord on 2 and 4 | country, dances, waltzes |
 | `Rock` | down on every eighth, [muted by the palm](instruments/guitar.md#palm-mutes) but on 2 and 4 | rock and pop |
 | `BossaNova` | the thumb on 1 and 3; the fingers pluck the chord on 1, the *and* of 2 and 4, in the next bar on 2 and the *and* of 3 | bossa nova |
+| `Habanera` | the thumb on 1, the *and* of 2, 3 and 4, the root and its fifth in turn; the fingers pluck the chord on 3 | habaneras, as La Paloma |
 
 | In other bars | |
 |---|---|
@@ -243,17 +244,18 @@ Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
 | `BassAndStrum` | in 3/4 bass, chord, chord, the bass changing between root and fifth from bar to bar; else a bass on each beat and the chord after it |
 | `Rock` | in 3/4 open on 2 and 3; else on every second beat |
 | `BossaNova` | in 2/4 the pattern of 4/4 twice as fast, as it is often written; else a bass on each beat and the chord after it, plucked |
+| `Habanera` | in 2/4, as most habaneras are written, the pattern of 4/4 twice as fast; else as `BossaNova` |
 
 A bar of 3/8 is strummed as one of 3/4, in notes half as long, in every style.
 
 - `Jig` strikes every eighth and drives the tune on. For a slow song in 6/8, as Greensleeves,
   take `Folk`, with two strokes to a beat, or `Calm`, with one.
-- For `BossaNova` take a classical guitar plucked with the
+- For `BossaNova` and `Habanera` take a classical guitar plucked with the
   [finger](instruments/guitar.md). For `Rock` a steel-string one.
 - The last stroke is always a whole, open chord, except in `Folk`, which ends as its pattern
   does.
 - `Strum::track_chord` hands on all a stroke says. If you make the chord yourself, take over
-  `palm_mute` and `spread` too, or `Rock` and `BossaNova` lose what makes them.
+  `palm_mute` and `spread` too, or `Rock`, `BossaNova` and `Habanera` lose what makes them.
 
 ### Strokes of `Folk`
 

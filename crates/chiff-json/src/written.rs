@@ -353,6 +353,8 @@ mod tests {
         );
         let bossa = &styled("bossa_nova")[1];
         assert_eq!(bossa["spread"], json!({"offsets": [0, 0, 0]}));
+        // The fifth on the second beat.
+        assert_eq!(styled("habanera")[2]["keys"], json!([43]));
         let sour = r#", "tuning": {"table": {"twelve": [0, 0, 0, 0, 0, 0, 0, -20, 0, 0, 0, 0]}}"#;
         let two = written(&format!("{sour}, \"from\": -2")).unwrap();
         assert!(two.starts_with(r#"[{"keys":[48,52],"start":-2,"length":2,"direction":"falling""#));

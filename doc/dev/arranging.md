@@ -275,6 +275,18 @@ grips. All of it is by judgement and by ear, nothing is fitted.
   strings, one up the three highest, 1.3 to 4.7 dB under one on a bar line; a new chord is 0.7
   dB under it in the middle of a bar and 1.4 dB on a beat or off it. The numbers are
   Tontreffer's factors rounded to 0.1 dB.
+- **A style is a table**, a `Pattern` in `strum_styles.rs`: strokes for a bar of 4/4, 2/4, 3/4
+  or 6/8, where it has its own, the same in every bar or in turn; for all other metres the
+  stroke on a bar line, those on the beats and those between; and what strikes a new chord.
+  The rules in `strums.rs` know no style by name. To add one:
+  1. In `strum_styles.rs` the variant of `StrumStyle`, its `Pattern` and its line in
+     `StrumStyle::pattern`.
+  2. Its name in JSON: `StrumStyleJson` and the `From` below it in `chiff-json`, the grammar
+     in [json.md](json.md), the doc comment of `arrangeStrums` in `dart/lib/src/arrange.dart`.
+  3. In `STYLES` of the tests in `strums.rs`, which plays it in many metres, chords and
+     tunings; a test of its own for a bar; and in `STYLES` of `examples/strums.rs`, to listen.
+  4. A line in both tables of [Styles](../arranging.md#styles) and its sources here.
+  5. `CHIFF_WRITE_INTERFACE=1 cargo test -p chiff-check --test interface`.
 - **Styles** (`strum_styles.rs`) follow what guitar lessons describe; their levels are by
   judgement. Read on 2027-01-01, mostly as search excerpts, as the pages were out of reach:
   - `Folk` is the pattern Tontreffer had. In 4/4 it is the "down, down, up, up, down, up" of
@@ -311,6 +323,16 @@ grips. All of it is by judgement and by ear, nothing is fitted.
     Not done: a chord that comes an eighth before the bar line. Which bar is which counts from
     the tune's first bar line, not from where the guitar starts. GuitarSet's bossa novas were not
     compared.
+  - `Habanera`: the bass of the dance, a dotted eighth, a sixteenth and two eighths in 2/4,
+    often written [twice as long](https://www.melodigging.com/genre/habanera) in 4/4, on a guitar
+    or a piano under light chords. It came with the Cuban
+    [contradanza](https://en.wikipedia.org/wiki/Contradanza), in print since *La Pimienta* of
+    1836. The chord on the second beat is from the
+    [milonga](https://www.adamtully.com/single-post/2017/04/27/intro-to-accompaniment-rhythm),
+    a later relative, whose guitar has chords on both beats and the bass of the habanera
+    between them. By judgement: root and fifth in turn, the first beat left to the bass alone,
+    and the levels, the sixteenth the softest. No lesson was found that says which notes the
+    thumb takes. *La Paloma* goes at about 66 quarters a minute.
 - **The fifth in the bass** (`Grip::fifth`) is the one below the root, on the same fret of the
   next lower string, where the grip leaves that out; else that within the grip.
 - **Not varied**: each bar is as the one before, though in GuitarSet only 1 to 10 % are.

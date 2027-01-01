@@ -156,6 +156,7 @@ enum StrumStyleJson {
     BassAndStrum,
     Rock,
     BossaNova,
+    Habanera,
 }
 
 /// A chord to grip on a guitar.
@@ -579,6 +580,7 @@ impl From<StrumStyleJson> for StrumStyle {
             StrumStyleJson::BassAndStrum => StrumStyle::BassAndStrum,
             StrumStyleJson::Rock => StrumStyle::Rock,
             StrumStyleJson::BossaNova => StrumStyle::BossaNova,
+            StrumStyleJson::Habanera => StrumStyle::Habanera,
         }
     }
 }
