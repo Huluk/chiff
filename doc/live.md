@@ -59,6 +59,22 @@ note otherwise when it is held longer, and the claves and the metronome hold non
   rendered only then. Winds, the organ and the plain tone stop at once.
 - If the rendering falls behind, a release comes later. If it stops, notes fade out.
 
+## Slurs
+
+On the flute and the clarinet, hold a key and strike the next: it is slurred to, without a
+new attack. One note sounds at a time.
+
+| You | Hear |
+|---|---|
+| strike a key while another is held, or up to 15 ms after it came up | a slur to it |
+| let it go, the one before still held | a slur back; tapped again and again, a trill |
+| strike with no key held, or the same key again | a new attack |
+| strike keys within 30 ms of each other | the last of them, with its attack |
+
+`LiveEvent::Slurs(false)` lets each key sound by itself instead, several at once, and
+`Slurs(true)` goes back. The guitar does not slur live yet, and the other instruments
+with live playing have no slurs.
+
 ## Events
 
 | `LiveEvent` | Does |
@@ -66,6 +82,7 @@ note otherwise when it is held longer, and the claves and the metronome hold non
 | `On(LiveNote)` | strikes a key, with a `gain_db` and an `emphasis`. A note still sounding on it gives way |
 | `Off(key)` | lets it go |
 | `Pedal(PianoPedal)` | the piano's sustaining pedal; no half pedal yet, from 50 % on it is down |
+| `Slurs(on)` | [slurs](#slurs) the flute and the clarinet, on to begin with; a change lets all keys go |
 | `Gain(db)` | the gain of everything, also of what sounds already |
 | `AllOff` | lets all keys go |
 | `Silence` | stops everything within 10 ms |
@@ -79,7 +96,9 @@ taken to the nearest quarter.
   release. The harp leaves out the 14 ms of silence before its strings speak.
 - Each note is at note loudness. Take about 9 dB off if eight may sound at once: above
   0.89 the gain dips to hold the peak.
-- Each note starts anew. The flute, the clarinet and the guitar do not slur, and there are no ornaments.
+- The pitch of a slur changes 12 to 28 ms after its key on the clarinet, 41 to 49 on the flute
+  and 81 from C6 up. A new attack takes [its own time](concepts.md#when-a-note-is-heard).
+- There are no ornaments but those you play.
 - A note lasts [a minute](concepts.md#time-and-length) at most.
 - A key sounds the same each time it is struck.
 

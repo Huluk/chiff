@@ -1,11 +1,14 @@
 //! A live instrument against the same notes rendered whole.
 
+use crate::live::slurs::Slurs;
 use crate::live::sounds::VOICES;
+use crate::live::voice::Voice;
 use crate::synth::loudness::MAX_PEAK;
+use crate::time::sample_from;
 use crate::{
-    Capability, Clarinet, Error, Flute, Guitar, Harp, Harpsichord, Instrument, InstrumentKind,
-    Live, LiveEvent, LiveNote, LivePlayer, Note, Piano, PianoPedal, PlainTone, Session, Singer,
-    Sound, TuningTable, Voice,
+    Capability, Clarinet, Error, Event, Flute, Guitar, Harp, Harpsichord, Instrument,
+    InstrumentKind, Join, Live, LiveEvent, LiveNote, LivePlayer, Micros, Note, Piano, PianoPedal,
+    Pitch, PlainTone, Session, Singer, Sound, Style, Track, TrackNote, TuningTable,
 };
 
 const RATE: u32 = 48_000;
@@ -295,7 +298,7 @@ fn a_gain_glides() {
 #[test]
 fn what_cannot_be_played_live_is_refused() {
     let session = Session::new(RATE).unwrap();
-    let voice = Instrument::Voice(Voice::new(Singer::female()));
+    let voice = Instrument::Voice(crate::Voice::new(Singer::female()));
     assert_eq!(
         Live::new(&session, &voice).err(),
         Some(Error::Unsupported {
@@ -346,4 +349,282 @@ fn the_keys_get_ready_on_several_threads() {
     });
     assert!(live.ready());
     assert_eq!(live.sounds.start_len(60), Some(19_200));
+}
+
+fn winds() -> [Instrument; 2] {
+    [
+        Instrument::Flute(Flute::default()),
+        Instrument::Clarinet(Clarinet::default()),
+    ]
+}
+
+const MS: usize = RATE as usize / 1000;
+
+/// A wind with the starts of `keys` rendered, what it asks for rendered each ms.
+struct Hands {
+    live: Live,
+    player: LivePlayer,
+    out: Vec<f32>,
+}
+
+impl Hands {
+    fn on(instrument: &Instrument, keys: &[u8]) -> Hands {
+        let (live, player) = live(instrument);
+        keys.iter().for_each(|&key| live.sounds.prepare(key));
+        Hands {
+            live,
+            player,
+            out: Vec::new(),
+        }
+    }
+
+    fn down(&mut self, key: u8) {
+        self.player.play(LiveEvent::On(LiveNote::new(key)));
+    }
+
+    fn up(&mut self, key: u8) {
+        self.player.play(LiveEvent::Off(key));
+    }
+
+    fn wait(&mut self, ms: usize) {
+        for _ in 0..ms {
+            let mut cell = [0.0; MS];
+            self.player.fill(&mut cell);
+            self.out.extend(cell);
+            answer(&self.live);
+        }
+    }
+
+    /// The note that sounds and does not end.
+    fn voice(&self) -> &Voice {
+        let voices = self.player.voices.iter().flatten();
+        let mut voices = voices.filter(|voice| voice.token != 0 && !voice.is_ending());
+        let voice = voices.next().expect("one sounds");
+        assert!(voices.next().is_none());
+        voice
+    }
+
+    fn key(&self) -> u8 {
+        self.voice().struck.key
+    }
+
+    /// The most `self` goes from one sample to the next from `from` ms on.
+    fn step(&self, from: usize) -> f32 {
+        let steps = self.out[from * MS..].windows(2);
+        steps.map(|two| (two[1] - two[0]).abs()).fold(0.0, f32::max)
+    }
+}
+
+fn peak(samples: &[f32]) -> f32 {
+    samples.iter().fold(0.0, |peak, s| peak.max(s.abs()))
+}
+
+#[test]
+fn a_slur_is_that_of_a_track_from_the_key_on() {
+    for instrument in winds() {
+        for (from, to) in [(62, 64), (67, 72), (76, 74), (84, 86), (88, 81)] {
+            let mut hands = Hands::on(&instrument, &[from, to]);
+            hands.down(from);
+            hands.wait(1_000);
+            hands.down(to);
+            hands.wait(700);
+            hands.up(from);
+            hands.wait(100);
+            assert_eq!(hands.player.sounding(), 1);
+
+            let hz = 440.0 * 2f64.powf((f64::from(to) - 69.0) / 12.0);
+            let join = Slurs::of(&instrument).unwrap();
+            let join = join.join(hz, Micros(1_000_000));
+            let sooner = join.out_from.min(join.in_from);
+            let render = |length: i64| {
+                let note = |key, start, length| {
+                    TrackNote::new(Pitch::Key(key), Micros(start), Micros(length))
+                };
+                let second = note(to, length, 1_500_000).join(Join::Slur);
+                let events = vec![Event::Note(note(from, 0, length)), Event::Note(second)];
+                let track = Track::new(instrument.clone(), Style::Melody, events);
+                Session::new(RATE).unwrap().render(&track).unwrap()
+            };
+            // In the track the slur begins before its time: so much later that the
+            // first note has sounded for whole ms by then.
+            let sounded = |length: i64, lead_in: usize| {
+                let begins = sample_from(Micros(length + sooner.0), RATE);
+                begins as usize + lead_in
+            };
+            let lead_in = render(1_000_000).lead_in;
+            let length = (1_000_000..).find(|&length| sounded(length, lead_in) % MS == 0);
+            let sound = render(length.unwrap());
+
+            let mut hands = Hands::on(&instrument, &[from, to]);
+            hands.down(from);
+            hands.wait(sounded(length.unwrap(), lead_in) / MS);
+            hands.down(to);
+            hands.wait(300);
+            hands.up(from);
+            hands.wait(200);
+            assert_eq!(hands.player.sounding(), 1);
+            let off = hands.out[DELAY..].iter().zip(&sound.samples);
+            let off = off.map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(
+                off < 2e-3 * peak(&hands.out),
+                "{:?} {from} {to}: {off}",
+                instrument.kind()
+            );
+        }
+    }
+}
+
+#[test]
+fn keys_struck_while_others_are_held_sound_one_at_a_time() {
+    for instrument in winds() {
+        let mut hands = Hands::on(&instrument, &[60, 64, 67]);
+        let alone = |key| {
+            let mut hands = Hands::on(&instrument, &[key]);
+            hands.down(key);
+            hands.wait(800);
+            hands.step(0)
+        };
+        let plain = [60, 64, 67].map(alone).into_iter().fold(0.0, f32::max);
+        // A trill: 67 tapped, slurred back to 64, the key struck before it.
+        hands.down(60);
+        hands.wait(300);
+        hands.down(64);
+        hands.wait(300);
+        assert_eq!(hands.key(), 64);
+        for _ in 0..4 {
+            hands.down(67);
+            hands.wait(60);
+            assert_eq!(hands.key(), 67);
+            hands.up(67);
+            hands.wait(60);
+            assert_eq!(hands.key(), 64);
+        }
+        // One let go that does not sound changes nothing.
+        hands.up(60);
+        hands.wait(200);
+        assert_eq!((hands.key(), hands.player.sounding()), (64, 1));
+        hands.up(64);
+        hands.wait(100);
+        assert!(hands.player.is_silent());
+        // No click, and no gap, all along.
+        assert!(hands.step(0) < 1.5 * plain, "{} {plain}", hands.step(0));
+        for quarter in hands.out[200 * MS..1_200 * MS].chunks(20 * MS) {
+            assert!(peak(quarter) > 0.2 * peak(&hands.out));
+        }
+    }
+}
+
+#[test]
+fn a_key_is_slurred_to_up_to_15_ms_after_the_last() {
+    for (gap, slurred) in [(0, true), (14, true), (30, false)] {
+        for instrument in winds() {
+            let mut hands = Hands::on(&instrument, &[60, 64]);
+            hands.down(60);
+            hands.wait(500);
+            hands.up(60);
+            hands.wait(gap);
+            hands.down(64);
+            hands.wait(2);
+            assert_eq!(hands.voice().slurs_over().is_some(), slurred, "{gap}");
+            // The same key is never slurred to.
+            hands.wait(300);
+            hands.down(64);
+            hands.wait(2);
+            assert_eq!(hands.voice().slurs_over(), None);
+        }
+    }
+}
+
+#[test]
+fn keys_struck_nearly_together_start_anew_as_the_last() {
+    for apart in [0, 10] {
+        for instrument in winds() {
+            let mut hands = Hands::on(&instrument, &[60, 64, 67]);
+            for key in [60, 64, 67] {
+                hands.down(key);
+                hands.wait(apart);
+            }
+            hands.wait(300);
+            assert_eq!((hands.key(), hands.player.sounding()), (67, 1));
+            assert_eq!(hands.voice().slurs_over(), None);
+        }
+    }
+}
+
+#[test]
+fn a_crossing_cut_short_by_the_next_key_goes_on() {
+    for instrument in winds() {
+        for apart in [1, 7, 33, 45] {
+            let mut hands = Hands::on(&instrument, &[84, 86, 88]);
+            hands.down(84);
+            hands.wait(400);
+            hands.down(86);
+            hands.wait(apart);
+            hands.down(88);
+            hands.wait(300);
+            assert_eq!((hands.key(), hands.player.sounding()), (88, 1));
+            assert!(hands.voice().slurs_over().is_some());
+            let held = peak(&hands.out[350 * MS..400 * MS]);
+            assert!(peak(&hands.out[400 * MS..]) < 2.0 * held);
+        }
+    }
+}
+
+#[test]
+fn slurs_can_be_left_out() {
+    for instrument in winds() {
+        let mut hands = Hands::on(&instrument, &[60, 64]);
+        hands.player.play(LiveEvent::Slurs(false));
+        hands.down(60);
+        hands.wait(100);
+        hands.down(64);
+        hands.wait(100);
+        assert_eq!(hands.player.sounding(), 2);
+        // Said again it changes nothing; a change lets all go.
+        hands.player.play(LiveEvent::Slurs(false));
+        hands.wait(100);
+        assert_eq!(hands.player.sounding(), 2);
+        hands.player.play(LiveEvent::Slurs(true));
+        hands.wait(100);
+        assert!(hands.player.is_silent());
+    }
+    // The others do not slur live.
+    let (live, mut player) = live(&piano());
+    player.play(LiveEvent::Slurs(true));
+    player.play(LiveEvent::On(LiveNote::new(60)));
+    player.play(LiveEvent::On(LiveNote::new(64)));
+    play(&live, &mut player, 5, &mut Vec::new());
+    assert_eq!(player.sounding(), 2);
+}
+
+#[test]
+fn a_note_fades_on_from_where_it_is_when_struck_again() {
+    for instrument in winds() {
+        for slurs in [true, false] {
+            let mut hands = Hands::on(&instrument, &[60]);
+            hands.player.play(LiveEvent::Slurs(slurs));
+            hands.down(60);
+            hands.wait(300);
+            let held = hands.step(200);
+            hands.up(60);
+            hands.wait(40);
+            hands.down(60);
+            hands.wait(15);
+            assert!(hands.step(300) <= 1.1 * held, "{} {held}", hands.step(300));
+        }
+    }
+}
+
+#[test]
+fn a_note_slurred_to_lasts_on() {
+    for instrument in winds() {
+        let mut hands = Hands::on(&instrument, &[72, 96]);
+        hands.down(72);
+        hands.wait(200);
+        hands.down(96);
+        hands.wait(5_000);
+        for tenth in hands.out[400 * MS..].chunks(100 * MS) {
+            assert!(peak(tenth) > 0.01);
+        }
+    }
 }

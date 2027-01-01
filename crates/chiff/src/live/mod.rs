@@ -3,6 +3,7 @@
 
 mod event;
 mod player;
+mod slurs;
 
 // What does the work, private to this module.
 mod limiter;
@@ -44,6 +45,9 @@ const _: () = {
 /// the release follows as soon as it is rendered, usually within 10 ms and a
 /// block. A note is the one [`crate::Sound::Note`] gives, sample for sample,
 /// and so is its release; only the harp's silence before its strings speak is left out.
+///
+/// On the flute and the clarinet a key struck while another is held is slurred to
+/// ([`LiveEvent::Slurs`]).
 ///
 /// For the instruments with [`crate::Capability::Live`]: all but the cello
 /// and the voice, whose notes start otherwise when they are held longer, and

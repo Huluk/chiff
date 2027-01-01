@@ -90,7 +90,7 @@ sounds with ids and mixed block by block on demand.
   with no chords tells nothing.
 - **Playing live**: [there](live.md) in Rust, from a [MIDI
   keyboard](../../crates/chiff-play/README.md) too. To do: C, Dart and JavaScript; slurs on the
-  flute, the clarinet and the guitar; the cello. Ornaments:
+  guitar; the cello. Ornaments:
   those that begin with the note played, such as a short shake or a second voice,
   can be chosen as the key goes down. A chord rolled ahead of the beat would have
   to start on the key, and a closing shake needs the end of the phrase, which

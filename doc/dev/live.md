@@ -7,7 +7,8 @@ the same however long it is held, to the bit, on every instrument with `Capabili
 a voice plays from a short render and goes over to a longer one of the same note.
 
 1. **Start** (`sounds.rs`): the first 0.4 s of each key, rendered ahead at an emphasis of 0,
-   then at the other eight quarters. Rendered for at least `MIN_CLIP`, as the level needs it.
+   then at the other eight quarters. On the flute and the clarinet at least 0.3 s past where
+   a slurred note is read from. Rendered for at least `MIN_CLIP`, as the level needs it.
    Until an emphasis is there a key takes the nearest that is, so that it never waits.
 2. **Held on**: with 0.3 s or a quarter left, the voice asks for 4 s, then 16 s, then 60 s,
    each rendered from the note's start. It goes over in 20 ms: the flute below C2 and around
@@ -19,6 +20,27 @@ a voice plays from a short render and goes over to a longer one of the same note
    (`Levels`), so the release follows without a step. If it comes too late, the player
    doubles the lead and asks again; when they come early the lead falls back. After 0.4 s it
    gives up and fades the note out. The other instruments fade out in the player.
+
+## Slurs
+
+On the flute and the clarinet, as `plan/melody.rs` has them in a track (`slurs.rs`): the voice
+before fades out, and the next fades in, read from where its held level starts, at a rising
+zero crossing. Live it differs in three things:
+
+- **Later**: a track's slur starts 12 to 81 ms before its note, as the pitch changes on time.
+  Live all of it moves to the key.
+- **How long the next note lasts** is unknown, and a slur takes at most 0.4 of either note. It
+  counts as long as the one before, so a trill's crossfades are short from its second slur on.
+- **Cut short**: a voice that is struck or slurred from while it fades goes on from the level it
+  has. A key whose voice still waits for its turn gives its place to the next.
+
+A note that has sounded for less than 30 ms from its attack is not slurred from, by judgement:
+the next would enter at its held level after hardly any sound, and two keys struck
+nearly together would do so. `LivePlayer` keeps the keys held, in the order struck, for
+slurring back. `a_slur_is_that_of_a_track_from_the_key_on` compares with tracks: within 0.2 %
+of the peak.
+
+Rejected: a flag on each note, as every caller would have to write the rules of the keys.
 
 ## Threads
 
@@ -46,7 +68,7 @@ block 0.3 ms of the 5.3 there are.
 
 - C, Dart and JavaScript.
 - The cello and the voice: their starts hang on the length.
-- Slurs, for the flute, the clarinet and the guitar; a harp's or an organ's ornaments
+- Slurs for the guitar; a harp's or an organ's ornaments
   ([roadmap](roadmap.md)).
 - A half pedal: a release would have to be asked for with the pedal's depth and end as
   that comes up.

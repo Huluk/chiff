@@ -3,7 +3,7 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use chiff::{Instrument, Live, LiveEvent, LiveNote, Piano, PianoPedal, Session};
+use chiff::{Flute, Instrument, Live, LiveEvent, LiveNote, Piano, PianoPedal, Session};
 
 struct Counting;
 
@@ -57,6 +57,35 @@ fn allocates_nothing() {
         for _ in 0..12 {
             live.render_next().unwrap();
         }
+    }
+    assert!(heard && player.is_silent());
+}
+
+#[test]
+fn slurs_allocate_nothing() {
+    let session = Session::new(48_000).unwrap();
+    let flute = Instrument::Flute(Flute::default());
+    let (live, mut player) = Live::new(&session, &flute).unwrap();
+    while !live.ready() {
+        live.render_next().unwrap();
+    }
+    let mut block = [0.0; 480];
+    let mut heard = false;
+    for turn in 0..500 {
+        let before = CALLS.get();
+        match turn {
+            0 => player.play(LiveEvent::On(LiveNote::new(60))),
+            // A trill, then a long note.
+            20..100 if turn % 10 == 0 => player.play(LiveEvent::On(LiveNote::new(62))),
+            20..100 if turn % 10 == 5 => player.play(LiveEvent::Off(62)),
+            400 => player.play(LiveEvent::Off(60)),
+            420 => player.play(LiveEvent::Slurs(false)),
+            _ => {}
+        }
+        player.fill(&mut block);
+        heard |= block.iter().any(|sample| *sample != 0.0);
+        assert_eq!(CALLS.get(), before, "in turn {turn}");
+        live.render_next().unwrap();
     }
     assert!(heard && player.is_silent());
 }

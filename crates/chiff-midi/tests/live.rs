@@ -77,7 +77,7 @@ fn the_clock_and_other_messages_are_left_out() {
 
 #[test]
 fn controllers_act_at_once() {
-    use LiveEvent::{AllOff, Gain, Pedal, Silence};
+    use LiveEvent::{AllOff, Gain, Pedal, Silence, Slurs};
     assert_eq!(
         read(&[0xb0, 64, 64, 64, 63, 120, 0, 123, 0, 1, 90]),
         [
@@ -86,6 +86,11 @@ fn controllers_act_at_once() {
             Silence,
             AllOff
         ]
+    );
+    // One note at a time, and several.
+    assert_eq!(
+        read(&[0xb0, 126, 1, 127, 0]),
+        [AllOff, Slurs(true), AllOff, Slurs(false)]
     );
     let half = 40.0 * (50.0f64 / 100.0).log10();
     assert_eq!(

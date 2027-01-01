@@ -35,12 +35,14 @@ use crate::instrument::organ::swell::SwellBox;
 pub use clip::{Clip, ClipId};
 pub(crate) use clip::{held_samples, level_key};
 pub use hands::split_hands;
+pub(crate) use harmony::{articulation, attack_at};
 pub use ornaments::{Ornament, play_ornaments};
 pub(crate) use placement::{GoesOn, TrackFade};
 pub use placement::{Placement, Skip};
 pub(crate) use release::shortest_of;
 pub(crate) use rules::{MIN_CLIP, check_gain, coda};
 pub use session::Session;
+pub(crate) use slurred::TOUCHING;
 pub use track::{
     Event, Hand, Lead, NoteEnd, OnBeat, Pitch, Style, Track, TrackChord, TrackHit, TrackNote,
     Variation,

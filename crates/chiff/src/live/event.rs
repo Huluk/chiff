@@ -14,6 +14,13 @@ pub enum LiveEvent {
     /// down sound on until it comes up. Heard on the piano alone, and from
     /// halfway on as all the way down.
     Pedal(PianoPedal),
+    /// Whether a key struck while another is held, or up to 15 ms after it came
+    /// up, is slurred to, one note sounding at a time: as the key comes up, the
+    /// one struck last of those still held is slurred back to. So it is to begin
+    /// with on the flute and the clarinet. Without, each key sounds by itself,
+    /// several at once. A change lets all keys go. The other instruments do not
+    /// slur live.
+    Slurs(bool),
     /// The gain of all that sounds and will, in dB, 0 to begin with: a volume
     /// control. It glides there in 20 ms.
     Gain(f64),

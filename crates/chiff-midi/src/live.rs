@@ -20,7 +20,8 @@ use crate::part::{Touch, level_db};
 /// ```
 ///
 /// Read are keys struck and let go, the sustaining pedal, volume and
-/// expression, and the messages that let all notes go or silence them.
+/// expression, the messages that let all notes go or silence them, and the modes
+/// for one note at a time, which slurs the flute and the clarinet, and for several.
 /// Velocity, volume and expression are as loud as in a file
 /// ([`crate::MidiPart::track`]). All else is left out: the pitch wheel,
 /// pressure, a change of the program, the clock, a maker's own messages.
@@ -137,8 +138,13 @@ impl LiveInput {
                 play(self.gain());
                 play(LiveEvent::Pedal(PianoPedal::UP));
             }
-            // All notes off, and the modes that imply it.
-            123.. => play(LiveEvent::AllOff),
+            // All notes off, and the modes that imply it, the last two of them
+            // for one note at a time and for several.
+            123..=125 => play(LiveEvent::AllOff),
+            126.. => {
+                play(LiveEvent::AllOff);
+                play(LiveEvent::Slurs(number == 126));
+            }
             _ => {}
         }
     }
