@@ -339,3 +339,22 @@ fn an_ornament_on_a_slurred_note_is_played() {
         }
     }
 }
+
+/// The middle note of a short trill, hammered on, was hardly heard, and the trill stumbled.
+#[test]
+fn the_middle_note_of_a_short_trill_is_heard() {
+    for key in [52, 59, 63, 71] {
+        let track = melody(vec![note(key, 0, 300), note(key + 5, 300, 300)]);
+        let mut trill = play_ornaments(track, &[(0, Ornament::Trill)], None);
+        let slurred = level(&sound(&trill), 90, 145);
+        for event in &mut trill.events {
+            let Event::Note(note) = event else { continue };
+            if note.join == Join::Slur {
+                note.join = Join::Auto;
+                note.gain_db = 0.0;
+            }
+        }
+        let lost = level(&sound(&trill), 90, 145) - slurred;
+        assert!((-3.0..1.5).contains(&lost), "{key}: {lost}");
+    }
+}

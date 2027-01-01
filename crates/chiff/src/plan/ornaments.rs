@@ -294,19 +294,21 @@ pub fn play_ornaments(
                 ..note.clone()
             };
             let slurs = slurred.get(i) == Some(&true);
+            let up = i > 0 && part.step as u8 > parts[i - 1].step as u8;
             if !slurs {
                 (slurs_since, slurred_db) = (0, 0.0);
             } else {
                 slurs_since += 1;
                 if slurs_since <= MOST_SLURS {
-                    let up = part.step as u8 > parts[i - 1].step as u8;
                     slurred_db += if up { HAMMERED_DB } else { PULLED_DB };
                 }
             }
             // Neither an organ's keys nor a harpsichord's can play softer.
             if !by_time {
                 let room = (MAX_BOOST_DB - next.gain_db).max(0.0);
-                next.gain_db += (part.db + slurred_db).min(room);
+                let passing = slurs_since == 1 && up && i + 1 < parts.len();
+                let passing_db = if passing { PASSING_DB } else { 0.0 };
+                next.gain_db += (part.db + slurred_db + passing_db).min(room);
             }
             next.goes_on = i + 1 < parts.len();
             next.ornaments = Some(note.pitch);
@@ -1001,6 +1003,12 @@ const MOST_SLURS: usize = 2;
 /// the slur takes from it. Unraised, the tune drops out where an ornament ends.
 const HAMMERED_DB: f64 = 4.0;
 const PULLED_DB: f64 = 7.0;
+
+/// How much more a note hammered on right after the pluck is raised where the ornament goes
+/// on: the finger gives it no attack, and a trill whose middle note is hardly heard
+/// stumbles. Of two versions of the last trill of Greensleeves, Lars heard the one with
+/// this as the better (2027-01-01), if not for certain.
+const PASSING_DB: f64 = 4.0;
 
 /// Which of the `parts` of `ornament` a guitarist slurs to the one before, on its string.
 fn slurred(parts: &[Part], ornament: Ornament) -> Vec<bool> {

@@ -599,6 +599,13 @@ stronger did not mend it, as the drop after it grew. Now the note an ornament en
 most 4.5 dB softer and 5 dB louder than plucked, from A2 to E5. Slurs written by hand are
 not raised.
 
+A note hammered on right after the pluck that is not the last, as the middle one of a
+short trill, is raised by 4 dB more (`PASSING_DB`): it has no attack, came 2 to 5 dB below
+the plucked one, and the trill stumbled. Lars compared versions of the last trill of
+Greensleeves by ear (2027-01-01): this one, all notes plucked and the tune without its
+accompaniment were better than without the 4 dB. Hammered on after a pull-off, a note is loud
+enough without.
+
 A wind under `Join::Auto` slurs a note under 120 ms, so the first note of an ornament
 would take the tongue off a note that has one. Where the note as written is tongued
 right after another, the first of its ornament is therefore given the quickest
