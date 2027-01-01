@@ -2,8 +2,8 @@
 
 use super::*;
 
-/// A line ends at a rest, a repeat, short or not, and a note started anew; a glide
-/// and a vowel of its own go on in it.
+/// A line ends at a rest and a note started anew, of the pitch before too; a glide, a
+/// repeat and a vowel of its own go on in it.
 #[test]
 fn sings_a_melody_in_lines() {
     let man = Voice::new(Singer::male().persona(3));
@@ -17,7 +17,7 @@ fn sings_a_melody_in_lines() {
             sung(57, 0, 300),
             sung(60, 300, 200).phone(Vowel::O),
             sung(60, 500, 80),
-            sung(60, 580, 250),
+            sung(60, 580, 250).join(Join::Onset(Onset::Natural)),
             sung(62, 1000, 300),
             sung(64, 1300, 301).join(Join::Onset(Onset::Natural)),
         ];
@@ -29,9 +29,8 @@ fn sings_a_melody_in_lines() {
         let lead_in = plan.lead_in();
         let starts: Vec<u64> = plan.placements().iter().map(|p| p.at).collect();
         assert_eq!(starts[0], 0);
-        assert!((24_000..=24_000 + lead_in).contains(&starts[1]));
-        assert!((27_840..=27_840 + lead_in).contains(&starts[2]));
-        assert_eq!(starts[3..], [48_000, 62_400]);
+        assert!((27_840..=27_840 + lead_in).contains(&starts[1]));
+        assert_eq!(starts[2..], [48_000, 62_400]);
     }
 }
 
@@ -54,6 +53,41 @@ fn a_short_repeated_note_is_heard() {
         let short = level(seed, &[(0, 500), (500, 125), (625, 125), (750, 500)]);
         assert!(short > long - 2.0, "{seed}: {short} dB, held {long}");
     }
+}
+
+/// A repeated pitch is sung on with a dip, never a silence, which sounded broken; a
+/// melody of nothing else may last over the 60 s of a line.
+#[test]
+fn sings_on_through_a_repeat() {
+    let melody = |notes: Vec<TrackNote>| {
+        let voice = Instrument::Voice(Voice::new(Singer::female()));
+        let events = notes.into_iter().map(Event::Note).collect();
+        Track::new(voice, Style::Melody, events).seed(1)
+    };
+    for length in [125, 500] {
+        let notes = (0..4).map(|i| sung(64, i * length, length)).collect();
+        let (plan, mix) = mixed(&melody(notes));
+        assert_eq!(plan.clips().len(), 1);
+        let from = plan.lead_in() as usize + 100 * 48;
+        let to = from + (4 * length as usize - 200) * 48;
+        let levels = mix[from..to].as_chunks::<480>().0.iter().map(|part| {
+            let power: f64 = part.iter().map(|&x| f64::from(x).powi(2)).sum();
+            10.0 * (power / 480.0).log10()
+        });
+        let (low, high) = levels.fold((0.0, -99.0), |(low, high): (f64, f64), level| {
+            (low.min(level), high.max(level))
+        });
+        assert!(
+            (6.0..20.0).contains(&(high - low)),
+            "{length}: {low} to {high}"
+        );
+    }
+    let plan = session().plan(&melody((0..130).map(|i| sung(64, i * 500, 500)).collect()));
+    assert_eq!(plan.unwrap().clips().len(), 2);
+    // Nor where the 60 s are reached between two repeats.
+    let keys = [64, 64, 65, 67, 69, 67, 65];
+    let notes = (0..150).map(|i| sung(keys[i as usize % 7], i * 500, 500));
+    assert!(session().plan(&melody(notes.collect())).is_ok());
 }
 
 #[test]

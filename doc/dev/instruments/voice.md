@@ -140,13 +140,23 @@ from 40 ms before its start to 40 ms after, each note at its own level. Each
 note may carry its own phone (`TrackNote::phone`), which glides
 with the pitch; a note without one sings the voice's. A line fades out over
 80 ms: after its last note before a rest and at the melody's end, up to the next
-note before a repeated pitch or a note started anew; after a rest and on a note started anew
+note before one started anew; after a rest and on a note started anew
 (`Join::Onset(Onset::Natural)`), a line starts as a note does, approaching its
-pitch. A repeated pitch starts a line without the approach, the note before
-ending 50 ms early. Where one of the two lasts less than 400 ms these 50 ms, the fade
+pitch.
+
+**A repeated pitch** is sung on in the same line, 12 dB softer for a moment before the new note:
+40 ms down to 15 ms before it and 45 ms up, all in proportion shorter where one of
+the two notes lasts less than 200 ms (`plan/melody.rs`). The numbers are by judgement (Claude,
+1 January 2027). Until then the voice broke off there, and a silence of some 90 ms within a
+vowel sounded broken to Lars. Dips of 6 and 20 dB were tried beside it.
+
+Only a repeat started anew (`Join::Onset(Onset::Natural)`), or one with which the line would last over
+60 s, still starts a line, without the approach, the note before ending 50 ms early. Where one of the two lasts less than 400 ms these 50 ms, the fade
 before them and the time the repeat takes to set in are shorter in its proportion
 (`REPEATS_WHOLE`, by judgement). At full length they took most of a note of 125 ms, which
-came out up to 21 dB softer than the notes around it. Each line
+came out up to 21 dB softer than the notes around it.
+
+Each line
 comes at note loudness, its peak at most 0.89; among others the 50 ms of
 the room are added after its release ([blend](#blend);
 [articulation](../../articulation.md)). The approach of a line is sized for its

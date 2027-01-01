@@ -82,7 +82,7 @@ In a melody of a flute, a clarinet or a cello `Auto` starts a note anew:
 
 It slurs the others, so quick notes of different pitches flow together. The voice is
 different: there `Auto` and `Slur` both glide to every new pitch, whatever the lengths.
-A rest, a repeated pitch or `Onset(Natural)` starts a new line. The guitar too: there
+A rest or `Onset(Natural)` starts a new line, and a repeated pitch gets a short dip. The guitar too: there
 `Auto` never slurs.
 
 A slur needs a note of another pitch [right before it](tracks.md#melody).

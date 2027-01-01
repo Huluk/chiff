@@ -9,6 +9,7 @@ use super::{Phone, Voice, Vowel};
 use crate::instrument::Instrument;
 use crate::math;
 use crate::plan::legato::{Legato, LegatoKind, Step, StepNote};
+use crate::renderer::MAX_RUN;
 use crate::renderer::Scratch;
 use crate::sound::{Join, Onset};
 use crate::synth::glide::PitchStep;
@@ -32,6 +33,10 @@ const REPEATS_WHOLE: Micros = Micros(400_000);
 fn share(before: Micros, after: Micros) -> f64 {
     math::min(1.0, before.min(after).0 as f64 / REPEATS_WHOLE.0 as f64)
 }
+
+/// How long a line is sung on through repeats: [`MAX_RUN`], but for what it takes to set in
+/// and to fade out.
+const LONGEST: Micros = Micros(MAX_RUN.0 - 1_000_000);
 
 /// `share` of `time`.
 fn part(time: Micros, share: f64) -> Micros {
@@ -91,7 +96,8 @@ pub(crate) fn render_line(
     out: &mut Vec<f32>,
 ) -> usize {
     let sets_in = attack_point(voice, seed);
-    let (mut stretches, length) = stretches_of(steps, false, |_, _| (sets_in, Micros(0)));
+    let of_one = |_, _| (sets_in, Micros(0));
+    let (mut stretches, length) = stretches_of(steps, false, Micros(i64::MAX), of_one);
     let [line] = stretches.as_mut_slice() else {
         unreachable!("a line has no rest, no repeat and no note started anew");
     };
@@ -127,7 +133,7 @@ pub(crate) fn lines(
         let seed = seed(note);
         (attack_point(&setting_in(voice, share), seed), late(seed))
     };
-    let (stretches, _) = stretches_of(steps, closes, sets_in);
+    let (stretches, _) = stretches_of(steps, closes, LONGEST, sets_in);
     let mut first = 0;
     stretches
         .into_iter()
@@ -170,10 +176,28 @@ pub(crate) fn lines(
         .collect()
 }
 
+/// How long the first of `steps` and those after it last that no line can end before: up to
+/// a rest, a note started anew or a repeat of the pitch before.
+fn up_to_break(steps: &[Step]) -> Micros {
+    let mut length = 0i64;
+    let mut before = None;
+    for step in steps {
+        let Step::Note(note) = step else { break };
+        let anew = matches!(note.join, Join::Onset(Onset::Natural));
+        if before.is_some_and(|hz| anew || hz == note.hz) {
+            break;
+        }
+        before = Some(note.hz);
+        length = length.saturating_add(note.length.0);
+    }
+    Micros(length)
+}
+
 /// The legato lines of `steps` and the run's length: a line ends at a
 /// rest; a new one starts after it, and on a note started anew, its pitch
-/// approached, and on a repeat of the pitch before, not approached, the
-/// note before ending [`REPEAT_GAP`] early. With `closes`, the last note of
+/// approached, or if it repeats the pitch before not approached, the
+/// note before ending [`REPEAT_GAP`] early. Other repeats are sung on, unless the line
+/// would last over `longest` before it can end again. With `closes`, the last note of
 /// a line with a rest after it, or nothing, is longer by the time the line
 /// fades out over, at most up to the next, and so may the run be. A line that
 /// starts with note k, taking a share s of the usual time, is heard as long after it begins
@@ -181,12 +205,13 @@ pub(crate) fn lines(
 fn stretches_of(
     steps: &[Step],
     closes: bool,
+    longest: Micros,
     sets_in: impl Fn(usize, f64) -> (Micros, Micros),
 ) -> (Vec<Stretch>, Micros) {
     let mut stretches: Vec<Stretch> = Vec::new();
     let mut current: Option<Stretch> = None;
     let mut at = Micros(0);
-    for step in steps {
+    for (i, step) in steps.iter().enumerate() {
         match step {
             Step::Rest(length) => {
                 stretches.extend(current.take());
@@ -204,7 +229,13 @@ fn stretches_of(
                 let anew = matches!(note.join, Join::Onset(Onset::Natural));
                 match current.as_mut() {
                     Some(stretch)
-                        if stretch.notes.last().is_some_and(|last| last.hz == note.hz) =>
+                        if stretch.notes.last().is_some_and(|last| last.hz == note.hz)
+                            && (anew
+                                || stretch
+                                    .sounds()
+                                    .0
+                                    .saturating_add(up_to_break(&steps[i..]).0)
+                                    > longest.0) =>
                     {
                         let before = stretch.notes.last_mut().expect("a note");
                         let share = share(before.length, new.length);

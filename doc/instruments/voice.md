@@ -100,8 +100,8 @@ a note starts the same however long it is held; `Micros(0)` starts on the pitch.
 ## Lines
 
 A melody is sung in legato lines: each note glides to the next over 80 ms, whatever its
-length. A new line starts after a rest, on a repeated pitch and with
-`Join::Onset(Onset::Natural)`. `TrackNote::phone` gives a note a vowel of
+length. A note that repeats the pitch is sung on too, after a short dip in loudness. A new line
+starts after a rest and with `Join::Onset(Onset::Natural)`. `TrackNote::phone` gives a note a vowel of
 its own.
 
 ## Blend
