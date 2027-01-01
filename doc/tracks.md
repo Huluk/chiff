@@ -212,6 +212,8 @@ Every note sounds as loud as the next until you say otherwise:
   the flute and the clarinet have it.
 - `palm_mute`: a note or a chord of the guitar with the
   [palm on the strings](instruments/guitar.md#palm-mutes), short, dull and softer.
+- `swell`: how far the organ's [swell box](instruments/organ.md#swell-box) is open for a note
+  or a chord.
 - [`improvise::expression`](arranging.md#expression) sets gains and emphases as a
   player might, [`improvise::unevenness`](arranging.md#unevenness) those of the notes
   within a chord, and times that are not quite even.

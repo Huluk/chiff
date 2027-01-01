@@ -3,7 +3,7 @@
 use crate::error::Error;
 use crate::instrument::organ::{self, Organ};
 use crate::instrument::{
-    Instrument, InstrumentKind, PalmMute, Phone, Voice, clarinet, flute, voice,
+    Instrument, InstrumentKind, PalmMute, Phone, Swell, Voice, clarinet, flute, voice,
 };
 use crate::plan::accent;
 use crate::plan::clip::Clip;
@@ -49,6 +49,7 @@ pub(crate) struct MelodyEvent {
     pub(crate) seed: u64,
     pub(crate) emphasis: f64,
     pub(crate) palm: PalmMute,
+    pub(crate) swell: Swell,
     pub(crate) goes_on: bool,
     /// How long it counts as for a slur after it.
     pub(crate) counts_as: Micros,
@@ -344,7 +345,7 @@ fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
 
 /// A melody of the organ by the rules of `organ::run::plan`,
 /// its downbeats late, its weak beats held short where articulated:
-/// each pitch, written key and seed one clip, rendered as long as its
+/// each pitch, written key, opening of the swell box and seed one clip, rendered as long as its
 /// longest note sounds up to `ends`; each note placed as `organ::run` places it,
 /// cut where it stops and faded out there over the time a pipe speaks on
 /// (`RINGS_ON` of `organ::run`), over `closing` after its end where none
@@ -368,6 +369,7 @@ fn pipes(
                 hz: note.hz,
                 key: organ::key_of(note.hz, Some(note.key)),
             },
+            swell: note.swell,
             seed: note.seed as i64,
             start: note.start,
             length: note.length,
@@ -396,6 +398,7 @@ fn pipes(
                 .expect("a layer of a note");
             let note = Note::new(Instrument::Organ(*organ), layer.pressed.hz, layer.length)
                 .seed(layer.seed as u64)
+                .swell(layer.swell)
                 .key(notes[first].key);
             Clip::new(Sound::Note(note), rate)
         })
@@ -435,7 +438,8 @@ fn played(instrument: &Instrument, note: &MelodyEvent) -> Note {
     let sound = Note::new(instrument.clone(), note.hz, note.length)
         .seed(note.seed)
         .emphasis(note.emphasis)
-        .palm_mute(note.palm);
+        .palm_mute(note.palm)
+        .swell(note.swell);
     match instrument {
         Instrument::Organ(_) => sound.key(note.key),
         _ => sound,
@@ -548,7 +552,8 @@ fn one_by_one(
     let sound = Note::new(instrument.clone(), note.hz, render_length(kind, played))
         .seed(note.seed)
         .emphasis(note.emphasis)
-        .palm_mute(note.palm);
+        .palm_mute(note.palm)
+        .swell(note.swell);
     (
         Clip::new(Sound::Note(sound), rate),
         Placement {

@@ -65,11 +65,12 @@ fn reads_every_field_and_the_setters_defaults() {
         ),
         (
             r#"{"note": {"instrument": {"harp": {}}, "hz": 440, "length": 1,
-                    "emphasis": 0.75, "palm_mute": 101}}"#,
+                    "emphasis": 0.75, "palm_mute": 101, "swell": 40}}"#,
             Sound::Note(
                 Note::new(Instrument::Harp(Harp::default()), 440.0, Micros(1))
                     .emphasis(0.75)
-                    .palm_mute(PalmMute::FIRM),
+                    .palm_mute(PalmMute::FIRM)
+                    .swell(Swell::percent(40)),
             ),
         ),
         (
@@ -150,7 +151,7 @@ fn reads_the_other_variants_and_explicit_nulls() {
         ),
         (
             r#"{"chord": {"instrument": {"guitar": {"kind": "arch_top",
-                    "attack": "finger"}}, "hz": [440], "length": 1, "accent": null, "palm_mute": 40,
+                    "attack": "finger"}}, "hz": [440], "length": 1, "accent": null, "palm_mute": 40, "swell": 0,
                     "direction": "rising", "spread": "natural"}}"#,
             Sound::Chord(
                 Chord::new(
@@ -162,7 +163,8 @@ fn reads_the_other_variants_and_explicit_nulls() {
                     vec![440.0],
                     Micros(1),
                 )
-                .palm_mute(PalmMute::percent(40)),
+                .palm_mute(PalmMute::percent(40))
+                .swell(Swell::CLOSED),
             ),
         ),
         (
@@ -338,16 +340,6 @@ fn reads_an_organ_by_its_stops_and_touch() {
         organ(r#""touch": "articulated""#),
         Instrument::Organ(Organ::default().touch(OrganTouch::Articulated))
     );
-    for (percent, swell) in [
-        ("100", Swell::OPEN),
-        ("40", Swell::percent(40)),
-        ("0", Swell::CLOSED),
-    ] {
-        assert_eq!(
-            organ(&format!(r#""swell": {percent}"#)),
-            Instrument::Organ(Organ::default().swell(swell))
-        );
-    }
 }
 
 #[test]
@@ -512,8 +504,9 @@ fn rejects_unknown_and_missing_fields() {
         r#"{"note": {"instrument": {"organ": {"registration": ["principal8"]}},
                 "hz": 440, "length": 1}}"#,
         r#"{"note": {"instrument": {"organ": {"touch": null}}, "hz": 440, "length": 1}}"#,
-        r#"{"note": {"instrument": {"organ": {"swell": -1}}, "hz": 440, "length": 1}}"#,
-        r#"{"note": {"instrument": {"organ": {"swell": 0.5}}, "hz": 440, "length": 1}}"#,
+        r#"{"note": {"instrument": {"organ": {"swell": 50}}, "hz": 440, "length": 1}}"#,
+        r#"{"note": {"instrument": {"organ": {}}, "hz": 440, "length": 1, "swell": -1}}"#,
+        r#"{"note": {"instrument": {"organ": {}}, "hz": 440, "length": 1, "swell": 0.5}}"#,
         r#"{"note": {"instrument": {"organ": {"stops": []}}, "hz": 440, "length": 1}}"#,
         "",
         "{",

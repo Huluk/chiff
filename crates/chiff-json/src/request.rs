@@ -82,6 +82,11 @@ fn narrow(key: Option<i64>, at: Option<usize>) -> Result<Option<u8>, ReadError> 
     .transpose()
 }
 
+/// How far a swell box is open where nothing is said, in per cent.
+fn open() -> u8 {
+    chiff::Swell::OPEN.open()
+}
+
 /// Reads a field that may be left out, taking the Rust default, but is
 /// refused as `null`: the field has no "none".
 fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(field: D) -> Result<Option<T>, D::Error> {

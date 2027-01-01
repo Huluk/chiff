@@ -99,8 +99,16 @@ recordings do not tell how far the shutters stood open while they moved.
 Open, the filter is skipped and every sample is as it was before there was a box; the
 ids of clips too.
 
-The box does not move within a sound. A pedal that moves over a track would have to act on
-the track's sum, or on each clip from where it starts.
+Each note and chord has its own opening (`Note::swell`), as a guitar's has its palm. It is
+part of what makes two notes one clip. A `Sound::Chord` goes through the box after it is set
+to note loudness, which would otherwise give back what the box takes.
+
+The box does not move within a sound. So a held chord has no crescendo, and a key shared by
+two chords is struck again where the second opens the box otherwise. A pedal that moves over a
+track would have to act on the track's sum, or on each clip from where it starts.
+
+`Timeline::estimate` takes off what the box takes at 1.5 times a note's pitch. Against the
+rendered loudness that is within 3 dB for the flue stops and 4 dB for a low reed.
 
 ## Seed
 

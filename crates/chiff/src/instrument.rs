@@ -108,6 +108,9 @@ pub enum Capability {
     /// A palm resting on the strings, [`crate::Note::palm_mute`], also of a
     /// chord and in a track. The guitar has it.
     PalmMute,
+    /// A swell box that closes, [`crate::Note::swell`], also of a chord and in a
+    /// track. The organ has it.
+    Swell,
     /// Played live, each note as long as its key happens to be down
     /// ([`crate::Live`]). The cello and the voice start a note otherwise when
     /// it is held longer, and the percussion holds none.
@@ -589,7 +592,11 @@ impl Instrument {
                 Capability::Note | Capability::Slur | Capability::Phone | Capability::Melody
             ) | (
                 InstrumentKind::Organ,
-                Capability::Note | Capability::Chord | Capability::Melody | Capability::Harmony
+                Capability::Note
+                    | Capability::Chord
+                    | Capability::Melody
+                    | Capability::Harmony
+                    | Capability::Swell
             ) | (
                 InstrumentKind::Claves | InstrumentKind::Metronome,
                 Capability::Hit
@@ -677,6 +684,7 @@ mod tests {
             Capability::Release,
             Capability::Emphasis,
             Capability::PalmMute,
+            Capability::Swell,
             Capability::Live,
         ];
         for (instrument, kind) in all {
@@ -705,6 +713,7 @@ mod tests {
                     Capability::Strums => harp || guitar,
                     Capability::Emphasis => piano || guitar || harp || wind,
                     Capability::PalmMute => guitar,
+                    Capability::Swell => organ,
                     Capability::Melody => !percussion,
                     Capability::Harmony => !percussion && !voice && !cello,
                     Capability::Tongued => wind || cello,

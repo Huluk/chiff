@@ -53,9 +53,6 @@ pub struct Organ {
     /// How a run joins its notes; a note alone is held for its length
     /// whatever the touch. By default [`OrganTouch::Legato`].
     pub touch: OrganTouch,
-    /// How far the swell box stands open, every stop within it; by default
-    /// [`Swell::OPEN`], as if there were none.
-    pub swell: Swell,
 }
 
 impl Organ {
@@ -75,10 +72,6 @@ impl Organ {
 
     pub fn touch(self, touch: OrganTouch) -> Organ {
         Organ { touch, ..self }
-    }
-
-    pub fn swell(self, swell: Swell) -> Organ {
-        Organ { swell, ..self }
     }
 }
 

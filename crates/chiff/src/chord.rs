@@ -2,7 +2,7 @@
 //! it sounds alone, mixed, and the chord set to note loudness as one sound.
 
 use crate::error::Error;
-use crate::instrument::{Instrument, guitar, harp, harpsichord, piano};
+use crate::instrument::{Instrument, Organ, guitar, harp, harpsichord, organ, piano};
 use crate::math;
 use crate::plan::{MIN_CLIP, held_samples, shortest_of};
 use crate::renderer::{MAX_RENDER, Renderer};
@@ -26,8 +26,8 @@ impl Renderer {
         starts: &[Micros],
         out: &mut Vec<f32>,
     ) -> Result<usize, Error> {
-        if let Instrument::Organ(_) = chord.instrument {
-            return self.render_pipes(chord, starts, out);
+        if let Instrument::Organ(organ) = chord.instrument {
+            return self.render_pipes(organ, chord, starts, out);
         }
         let sum = self.keys_together(chord, starts)?;
         let gain = self.gain_of(&sum);
@@ -42,14 +42,17 @@ impl Renderer {
 
     /// As [`Renderer::render_keys`], on the organ, which goes on as it
     /// starts: at the level of the chord held for [`LEVEL_REFERENCE`], so
-    /// that a longer chord begins as a shorter one does.
+    /// that a longer chord begins as a shorter one does. The swell box takes its
+    /// share after that, or the level would give it back.
     fn render_pipes(
         &mut self,
+        organ: Organ,
         chord: &Chord,
         starts: &[Micros],
         out: &mut Vec<f32>,
     ) -> Result<usize, Error> {
         let rate = self.sample_rate();
+        let stops = self.organ_stops(organ)?;
         let count = samples_for(chord.length, rate) as usize;
         let mut held = chord.clone();
         held.length = chord.length.max(Micros(LEVEL_REFERENCE.0 + FADE.0));
@@ -66,7 +69,10 @@ impl Renderer {
         } else {
             gain
         };
+        let start = out.len();
         out.extend(sum.iter().map(|&s| (f64::from(s) * gain) as f32));
+        let values = &mut self.scratch().values;
+        organ::swell::through(stops, chord.swell, rate, values, &mut out[start..]);
         Ok(count)
     }
 
@@ -211,7 +217,7 @@ pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
     samples_for(longest.unwrap_or(Micros(0)), rate).max(0) as usize
 }
 
-/// Note `i` of `chord`, `length` long.
+/// Note `i` of `chord`, `length` long, in an open swell box.
 fn key(chord: &Chord, i: usize, length: Micros) -> Note {
     Note {
         key: chord.keys.get(i).copied(),

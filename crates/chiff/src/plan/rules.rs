@@ -24,7 +24,7 @@ use crate::plan::track::{
 use crate::plan::{Plan, Session};
 use crate::random::hash;
 use crate::renderer::{
-    MAX_NOTE, Renderer, check_emphases, check_length, check_palm, check_vibrato,
+    MAX_NOTE, Renderer, check_emphases, check_length, check_palm, check_swell, check_vibrato,
 };
 use crate::signal::from_db;
 use crate::sound::{
@@ -420,7 +420,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         instrument,
                         &TrackChord::new(vec![note.pitch], start, note.length)
                             .emphasis(vec![note.emphasis])
-                            .palm_mute(note.palm_mute),
+                            .palm_mute(note.palm_mute)
+                            .swell(note.swell),
                         vec![hz],
                         seed,
                     )
@@ -429,7 +430,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         .seed(seed)
                         .onset(onset)
                         .emphasis(note.emphasis)
-                        .palm_mute(note.palm_mute);
+                        .palm_mute(note.palm_mute)
+                        .swell(note.swell);
                     Sound::Note(keyed(played, note.pitch))
                 };
                 checker.check_event(&sound).map_err(|e| at_event(e, at))?;
@@ -449,6 +451,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         seed,
                         emphasis: note.emphasis,
                         palm: note.palm_mute,
+                        swell: note.swell,
                         goes_on: note.goes_on,
                         counts_as: note.stands_for.unwrap_or(note.length),
                     });
@@ -467,6 +470,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         seed,
                         emphasis: note.emphasis,
                         palm: note.palm_mute,
+                        swell: note.swell,
                         goes_on: note.goes_on,
                         counts_as: note.stands_for.unwrap_or(note.length),
                         gain,
@@ -506,6 +510,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     check_emphases(instrument, &chord.emphasis, hz.len())
                         .map_err(|e| at_event(e, at))?;
                     check_palm(instrument, chord.palm_mute)?;
+                    check_swell(instrument, chord.swell)?;
                     // A harpist plucks the strings not quite alike, nor at once.
                     let own = roll_seed(track, written_at, &chord.pitches);
                     let order = pitch_order(&hz);
@@ -538,6 +543,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             seed,
                             emphasis: chord.emphasis.get(i).copied().unwrap_or(0.0),
                             palm: chord.palm_mute,
+                            swell: chord.swell,
                             goes_on: false,
                             counts_as: chord.length,
                         });
@@ -959,6 +965,7 @@ fn stroke(instrument: &Instrument, chord: &TrackChord, hz: Vec<f64>, seed: u64) 
         .spread(chord.spread.clone())
         .emphasis(chord.emphasis.clone())
         .palm_mute(chord.palm_mute)
+        .swell(chord.swell)
         .seed(seed);
     if let Some(accent) = &chord.accent {
         sound = sound.accent(accent.clone());
@@ -1013,6 +1020,7 @@ fn block(
     };
     check_emphases(instrument, &chord.emphasis, hz.len()).map_err(|e| at_event(e, at))?;
     check_palm(instrument, chord.palm_mute)?;
+    check_swell(instrument, chord.swell)?;
     let offsets = match &chord.spread {
         Spread::Natural => vec![Micros(0); hz.len()],
         Spread::Offsets(offsets) => {

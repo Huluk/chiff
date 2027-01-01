@@ -177,6 +177,7 @@ mod tests {
                 seed: 0,
                 emphasis: 0.0,
                 palm: crate::PalmMute::OFF,
+                swell: crate::Swell::OPEN,
                 goes_on: false,
                 counts_as: Micros::from_millis(length),
                 gain: 1.0,

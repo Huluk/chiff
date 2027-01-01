@@ -3,7 +3,7 @@
 use super::{MAX_NOTE, Renderer};
 use crate::error::{DataSet, Error};
 use crate::instrument::{
-    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, cello, guitar, harp,
+    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, Swell, cello, guitar, harp,
     harpsichord, organ, piano, plain_tone, voice,
 };
 use crate::sound::{Chord, MAX_BOOST_DB, Note, Onset, Sound, Spread};
@@ -11,7 +11,7 @@ use crate::time::Micros;
 
 impl Renderer {
     /// The organ's stops, if given, for a registration of any stops.
-    pub(super) fn organ_stops(&self, organ: Organ) -> Result<&'static OrganStops, Error> {
+    pub(crate) fn organ_stops(&self, organ: Organ) -> Result<&'static OrganStops, Error> {
         let stops = self.data.organ.ok_or(Error::MissingData(DataSet::Organ))?;
         if organ.registration.is_empty() {
             return Err(Error::InvalidRegistration);
@@ -69,7 +69,7 @@ impl Renderer {
 
     /// When each note of `chord` starts, if it can be rendered: its
     /// pitches, its length, at most `longest`, accent (index, then boost),
-    /// emphases, palm and spread checked in that order.
+    /// emphases, palm, swell box and spread checked in that order.
     pub(crate) fn check_chord(&self, chord: &Chord, longest: Micros) -> Result<Vec<Micros>, Error> {
         let notes = chord.hz.len();
         for (i, &hz) in chord.hz.iter().enumerate() {
@@ -91,6 +91,7 @@ impl Renderer {
         }
         check_emphases(&chord.instrument, &chord.emphasis, notes)?;
         check_palm(&chord.instrument, chord.palm_mute)?;
+        check_swell(&chord.instrument, chord.swell)?;
         let offsets = match &chord.spread {
             Spread::Natural => Chord::natural_offsets(
                 &chord.instrument,
@@ -175,7 +176,7 @@ impl Renderer {
     }
 
     /// Whether `note` can be rendered: its onset supported first, then its
-    /// pitch, key, length, at most `longest`, onset, emphasis and palm checked in
+    /// pitch, key, length, at most `longest`, onset, emphasis, palm and swell box checked in
     /// that order.
     pub(super) fn check_note(&self, note: &Note, longest: Micros) -> Result<(), Error> {
         let tongued = match note.onset {
@@ -197,7 +198,8 @@ impl Renderer {
             }
             _ => {
                 check_emphasis(&note.instrument, note.emphasis)?;
-                check_palm(&note.instrument, note.palm_mute)
+                check_palm(&note.instrument, note.palm_mute)?;
+                check_swell(&note.instrument, note.swell)
             }
         }
     }
@@ -236,6 +238,14 @@ pub(crate) fn check_emphases(
 pub(crate) fn check_palm(instrument: &Instrument, palm: PalmMute) -> Result<(), Error> {
     if palm != PalmMute::OFF && !instrument.supports(Capability::PalmMute) {
         return Err(unsupported(instrument, Capability::PalmMute));
+    }
+    Ok(())
+}
+
+/// Whether `instrument` has a swell box to open as far as `swell`.
+pub(crate) fn check_swell(instrument: &Instrument, swell: Swell) -> Result<(), Error> {
+    if swell != Swell::OPEN && !instrument.supports(Capability::Swell) {
+        return Err(unsupported(instrument, Capability::Swell));
     }
     Ok(())
 }

@@ -6,7 +6,7 @@
 
 use chiff::arrange::Harmony;
 use chiff::{
-    Accent, Event, Hand, Lead, Micros, NoteEnd, PalmMute, Pitch, Style, Track, TrackChord,
+    Accent, Event, Hand, Lead, Micros, NoteEnd, PalmMute, Pitch, Style, Swell, Track, TrackChord,
     TrackHit, TrackNote, Variation, improvise, split_hands,
 };
 use serde::Deserialize;
@@ -201,6 +201,9 @@ struct NoteEventJson {
     /// In per cent.
     #[serde(default)]
     palm_mute: u8,
+    /// Per cent open.
+    #[serde(default = "super::open")]
+    swell: u8,
 }
 
 #[derive(Deserialize, Default)]
@@ -234,6 +237,9 @@ struct ChordEventJson {
     /// In per cent.
     #[serde(default)]
     palm_mute: u8,
+    /// Per cent open.
+    #[serde(default = "super::open")]
+    swell: u8,
 }
 
 /// Reads one track from its JSON.
@@ -380,6 +386,7 @@ impl EventJson {
                 .gain_db(note.gain_db)
                 .emphasis(note.emphasis)
                 .palm_mute(PalmMute::percent(note.palm_mute))
+                .swell(Swell::percent(note.swell))
                 .join(note.join.into())
                 .hand(match note.hand {
                     HandJson::Upper => Hand::Upper,
@@ -411,7 +418,8 @@ impl EventJson {
                     .spread(chord.spread.into())
                     .on_beat(chord.on_beat.into())
                     .emphasis(chord.emphasis)
-                    .palm_mute(PalmMute::percent(chord.palm_mute));
+                    .palm_mute(PalmMute::percent(chord.palm_mute))
+                    .swell(Swell::percent(chord.swell));
                 let built = match chord.weight {
                     Some(weight) => built.weight(weight),
                     None => built,

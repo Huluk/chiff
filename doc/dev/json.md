@@ -30,14 +30,15 @@ sound      = {"note": note} | {"chord": chord} | {"hit": hit}
 note       = {"instrument": instrument, "hz": number, "length": micros,
               "seed"?: u64 = 0, "onset"?: onset = "natural",
               "key"?: key | null = null, "emphasis"?: number = 0,
-              "palm_mute"?: percent = 0}
+              "palm_mute"?: percent = 0, "swell"?: percent = 100}
 onset      = "natural" | {"tongued": {"attack_fraction": number}}
 join       = "auto" | "slur" | {"onset": onset}
 chord      = {"instrument": instrument, "hz": [number, ...], "length": micros,
               "accent"?: accent | null = null,
               "direction"?: direction = "rising",
               "spread"?: spread = "natural", "seed"?: u64 = 0,
-              "emphasis"?: [number, ...] = [], "palm_mute"?: percent = 0}
+              "emphasis"?: [number, ...] = [], "palm_mute"?: percent = 0,
+              "swell"?: percent = 100}
 accent     = {"index": u64, "boost_db": number}
 direction  = "rising" | "falling"
 spread     = "natural" | {"offsets": [micros, ...]}
@@ -56,8 +57,7 @@ instrument = {"plain_tone": {}} | {"claves": {}} | {"metronome": {}}
            | {"flute": {"sound"?: flute_sound = "blend",
                         "vibrato"?: number = 1}}
            | {"organ": {"registration"?: [stop, ...] = ["principal_8", "octave_4"],
-                        "touch"?: touch = "legato",
-                        "swell"?: percent = 100}}
+                        "touch"?: touch = "legato"}}
            | {"voice": {"singer": singer, "phone"?: phone = {"vowel": "a"},
                         "vowel_set"?: vowel_set = "contemporary",
                         "vibrato"?: number = 1, "blend"?: blend = "alone",
@@ -137,6 +137,9 @@ key        = an integer from 0 to 127
 - `palm_mute` is that of `Note` and `Chord`, 0 for none
   ([palm mutes](../instruments/guitar.md#palm-mutes)); any other is
   `CHIFF_ERROR_UNSUPPORTED` on all but the guitar.
+- `swell` is that of `Note` and `Chord`, 100 for open
+  ([the swell box](../instruments/organ.md#swell-box)); any other is
+  `CHIFF_ERROR_UNSUPPORTED` on all but the organ.
 - A voice ([its page](../instruments/voice.md); unstable) needs its
   `singer`, and the singer its `base`, the fitted voice it starts
   from (`Singer::male()` or `Singer::female()`) or a
@@ -281,7 +284,7 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                        "phone"?: phone | null = null,
                        "hand"?: "upper" | "lower" = "upper",
                        "emphasis"?: number = 0,
-                       "palm_mute"?: percent = 0}}
+                       "palm_mute"?: percent = 0, "swell"?: percent = 100}}
            | {"chord": {"pitches": [pitch, ...], "start": micros,
                         "length": micros, "gain_db"?: number = 0,
                         "weight"?: number | null = null,
@@ -290,7 +293,7 @@ event      = {"note": {"pitch": pitch, "start": micros, "length": micros,
                         "spread"?: spread = "natural",
                         "on_beat"?: "highest" | "first" | "last" = "highest",
                         "emphasis"?: [number, ...] = [],
-                        "palm_mute"?: percent = 0}}
+                        "palm_mute"?: percent = 0, "swell"?: percent = 100}}
            | {"hit": {"start": micros, "strength"?: strength = "plain",
                       "gain_db"?: number = 0}}
 pitch      = {"key": key} | {"exact": {"key": key, "cents": number}}

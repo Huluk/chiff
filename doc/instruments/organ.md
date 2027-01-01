@@ -19,7 +19,6 @@ session takes it by `Session::with_data`.
 |---|---|---|
 | `registration` | the stops drawn | `Registration::LIGHT` |
 | `touch` | `Legato`, `Detached`, `Articulated` | `Legato` |
-| `swell` | [how far the swell box is open](#swell-box) | `Swell::OPEN` |
 
 ## Stops
 
@@ -51,10 +50,24 @@ The Krummhorn 8′ is thin and nasal, a voice for a melody over softer stops.
 
 ## Swell box
 
-The swell box makes the organ quieter and duller without changing its stops:
+The swell box makes the organ quieter and duller without changing its stops. Each note and
+chord says how far it is open:
 
 ```rust
-let echo = Organ::default().swell(Swell::percent(25));
+let echo = Note::new(organ, 440.0, Micros(500_000)).swell(Swell::percent(25));
+```
+
+In a [track](../tracks.md) too, so that a phrase can be answered by its echo or grow louder
+from note to note:
+
+```rust
+let note = |key, start| TrackNote::new(Pitch::Key(key), ms(start), ms(400));
+let events = vec![
+    Event::Note(note(67, 0)),
+    Event::Note(note(64, 400)),
+    Event::Note(note(67, 800).swell(Swell::percent(25))),
+    Event::Note(note(64, 1_200).swell(Swell::percent(25))),
+];
 ```
 
 | Shutters | Bass, 125 Hz | From 1 kHz up |
@@ -64,8 +77,12 @@ let echo = Organ::default().swell(Swell::percent(25));
 | `Swell::CLOSED`, 0 % | 6 dB quieter | 13 dB quieter |
 
 - All stops stand in the box.
-- It stays where it is for a whole sound or track. For a passage at another opening, use
-  another track.
+- It stays where it is for the whole of a note. A held note cannot grow louder or softer, and
+  notes that sound together may have different openings, as on two manuals.
+- A key that two chords of a [harmony](../tracks.md#harmony) share is held through both only
+  where they have the same opening. Else it is struck again.
+- On any other instrument it is [`Unsupported { .., Swell }`](../errors.md#unsupported).
+- [Playing live](../live.md), the box is always open.
 - An organ takes no [emphasis](../articulation.md#emphasis): a pipe sounds the same however
   hard its key is struck.
 

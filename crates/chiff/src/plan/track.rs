@@ -1,6 +1,6 @@
 //! What a caller plans: tracks of events, in styles.
 
-use crate::instrument::{Instrument, PalmMute, Phone};
+use crate::instrument::{Instrument, PalmMute, Phone, Swell};
 use crate::sound::{Accent, Direction, Join, Spread, Strength};
 use crate::time::Micros;
 
@@ -288,6 +288,10 @@ pub struct TrackNote {
     /// all; on any instrument but the guitar [`crate::Error::Unsupported`].
     /// A note slurred to another ([`Join::Slur`]) sounds under the palm of that one.
     pub palm_mute: PalmMute,
+    /// How far the swell box stands open, by default wide; on any instrument
+    /// but the organ [`crate::Error::Unsupported`]. It stays there for the whole
+    /// note, whatever other notes do meanwhile.
+    pub swell: Swell,
     /// Whether the note right after it is of the same ornament: it goes on
     /// into that one however long both are, slurred on a wind, legato on the
     /// organ whatever its touch.
@@ -314,6 +318,7 @@ impl TrackNote {
             hand: Hand::Upper,
             emphasis: 0.0,
             palm_mute: PalmMute::OFF,
+            swell: Swell::OPEN,
             goes_on: false,
             stands_for: None,
             ornaments: None,
@@ -366,6 +371,11 @@ impl TrackNote {
     pub fn palm_mute(self, palm_mute: PalmMute) -> TrackNote {
         TrackNote { palm_mute, ..self }
     }
+
+    /// Played with the swell box this far open, [`TrackNote::swell`].
+    pub fn swell(self, swell: Swell) -> TrackNote {
+        TrackNote { swell, ..self }
+    }
 }
 
 /// Which note of a rolled or strummed chord is on the beat, heard at the
@@ -412,6 +422,10 @@ pub struct TrackChord {
     /// [`Style::Strums`] it also stops the strings still ringing under a lighter
     /// palm or none.
     pub palm_mute: PalmMute,
+    /// How far the swell box stands open, by default wide; on any instrument
+    /// but the organ [`crate::Error::Unsupported`]. It stays there for the whole
+    /// chord.
+    pub swell: Swell,
 }
 
 impl TrackChord {
@@ -430,6 +444,7 @@ impl TrackChord {
             on_beat: OnBeat::Highest,
             emphasis: Vec::new(),
             palm_mute: PalmMute::OFF,
+            swell: Swell::OPEN,
         }
     }
 
@@ -475,6 +490,11 @@ impl TrackChord {
     /// Struck with the palm on the strings, [`TrackChord::palm_mute`].
     pub fn palm_mute(self, palm_mute: PalmMute) -> TrackChord {
         TrackChord { palm_mute, ..self }
+    }
+
+    /// Struck with the swell box this far open, [`TrackChord::swell`].
+    pub fn swell(self, swell: Swell) -> TrackChord {
+        TrackChord { swell, ..self }
     }
 }
 
