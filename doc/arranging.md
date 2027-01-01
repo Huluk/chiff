@@ -233,12 +233,12 @@ Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
 | `Calm` | a stroke down on each beat, left to ring | slow songs |
 | `BassAndStrum` | a bass string on 1 and 3, the root and then its fifth, the chord on 2 and 4 | country, dances, waltzes |
 | `Rock` | down on every eighth, [muted by the palm](instruments/guitar.md#palm-mutes) but on 2 and 4 | rock and pop |
-| `BossaNova` | the thumb on 1 and 3, the fingers pluck the chord off the beat, in a pattern of two bars | bossa nova |
+| `BossaNova` | the thumb on 1 and 3; the fingers pluck the chord on 1, the *and* of 2 and 4, in the next bar on 2 and the *and* of 3 | bossa nova |
 
 | In other bars | |
 |---|---|
 | `Calm` | down on each beat; in 6/8 on both |
-| `BassAndStrum` | in 3/4 bass, chord, chord; else a bass on each beat and the chord after it |
+| `BassAndStrum` | in 3/4 bass, chord, chord, the bass changing between root and fifth from bar to bar; else a bass on each beat and the chord after it |
 | `Rock` | in 3/4 open on 2 and 3; else on every second beat |
 | `BossaNova` | in 2/4 the pattern of 4/4 twice as fast, as it is often written; else as `BassAndStrum`, plucked |
 

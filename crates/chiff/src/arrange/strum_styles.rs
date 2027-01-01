@@ -17,8 +17,8 @@ pub enum StrumStyle {
     /// Strokes down on every eighth, muted by the palm but for the second and the
     /// fourth beat.
     Rock,
-    /// Plucked by the fingers over a steady bass, off the beat, in a pattern of two
-    /// bars.
+    /// Plucked by the fingers over a steady bass, much of it off the beat, in a pattern
+    /// of two bars.
     BossaNova,
 }
 
@@ -36,6 +36,8 @@ pub(super) enum Strings {
     Bass,
     /// The fifth of the bass alone; the bass where the chord is new.
     Fifth,
+    /// The fifth below the bass alone; the bass where the grip leaves no string for it.
+    FifthBelow,
     /// The three highest, plucked at once by the fingers.
     Plucked,
     /// The same with the bass, by the thumb.
@@ -47,7 +49,12 @@ impl Strings {
     pub(super) fn has_bass(self) -> bool {
         matches!(
             self,
-            Strings::All | Strings::Muted | Strings::Bass | Strings::Fifth | Strings::Pinched
+            Strings::All
+                | Strings::Muted
+                | Strings::Bass
+                | Strings::Fifth
+                | Strings::FifthBelow
+                | Strings::Pinched
         )
     }
 }
@@ -112,10 +119,18 @@ const BASS_FOUR: &[Stroke] = &[
     on(4, Strings::Fifth, LATER_BASS),
     down(6, STRUM),
 ];
-const BASS_THREE: &[Stroke] = &[
-    on(0, Strings::Bass, 0.0),
-    down(2, STRUM),
-    down(4, STRUM - 0.5),
+/// The bass alternates from bar to bar while the chord stays.
+const BASS_THREE: [&[Stroke]; 2] = [
+    &[
+        on(0, Strings::Bass, 0.0),
+        down(2, STRUM),
+        down(4, STRUM - 0.5),
+    ],
+    &[
+        on(0, Strings::Fifth, 0.0),
+        down(2, STRUM),
+        down(4, STRUM - 0.5),
+    ],
 ];
 
 const ROCK_FOUR: &[Stroke] = &[
@@ -137,19 +152,19 @@ const ROCK_THREE: &[Stroke] = &[
     muted(5),
 ];
 
-/// The clave of the bossa nova, from its bar of two strokes on, and the first beat.
+/// The fingers play the clave of the bossa nova, from its bar of three strokes on.
 const BOSSA: [&[Stroke]; 2] = [
     &[
         on(0, Strings::Pinched, 0.0),
-        on(2, Strings::Plucked, -2.0),
-        on(4, Strings::Fifth, LATER_BASS),
-        on(5, Strings::Plucked, -1.0),
+        on(3, Strings::Plucked, -1.0),
+        on(4, Strings::FifthBelow, LATER_BASS),
+        on(6, Strings::Plucked, -2.0),
     ],
     &[
-        on(0, Strings::Pinched, 0.0),
-        on(3, Strings::Plucked, -1.0),
-        on(4, Strings::Fifth, LATER_BASS),
-        on(6, Strings::Plucked, -2.0),
+        on(0, Strings::Bass, 0.0),
+        on(2, Strings::Plucked, -2.0),
+        on(4, Strings::FifthBelow, LATER_BASS),
+        on(5, Strings::Plucked, -1.0),
     ],
 ];
 
@@ -166,12 +181,12 @@ const MUTED: f64 = -1.0;
 
 impl StrumStyle {
     /// The strokes of the bar at `start`, in order, and the ticks of what they count as
-    /// an eighth; none where they follow the beats. `changes`: its chord does so in the
-    /// middle.
+    /// an eighth; none where they follow the beats. `since`: the start of the chord at
+    /// the bar line. `changes`: another follows in the middle.
     pub(super) fn bar(
         self,
         grid: &Grid,
-        (start, downbeat): (i64, i64),
+        (start, downbeat, since): (i64, i64, i64),
         quarter: i64,
         changes: bool,
     ) -> Option<(&'static [Stroke], i64)> {
@@ -186,7 +201,11 @@ impl StrumStyle {
             StrumStyle::Folk if four && changes => FOUR_FOUR_CHANGING,
             StrumStyle::Folk if four => FOUR_FOUR,
             StrumStyle::Calm if four => CALM_FOUR,
-            StrumStyle::BassAndStrum if three => BASS_THREE,
+            StrumStyle::BassAndStrum if three => {
+                // The bar in which a chord starts late is not one of its own.
+                let bars = (grid.between(since, start) + bar - 1).div_euclid(bar);
+                BASS_THREE[bars.rem_euclid(2) as usize]
+            }
             StrumStyle::BassAndStrum if four => BASS_FOUR,
             StrumStyle::Rock if three => ROCK_THREE,
             StrumStyle::Rock if four => ROCK_FOUR,
@@ -206,9 +225,8 @@ impl StrumStyle {
             StrumStyle::Folk | StrumStyle::Calm if bar_line => (Strings::All, 0.0),
             StrumStyle::Folk | StrumStyle::Calm => (Strings::Upper, ON_BEAT),
             StrumStyle::BassAndStrum | StrumStyle::BossaNova if bar_line => (Strings::Bass, 0.0),
-            StrumStyle::BassAndStrum | StrumStyle::BossaNova if beat % 2 == 1 => {
-                (Strings::Fifth, LATER_BASS)
-            }
+            StrumStyle::BassAndStrum if beat % 2 == 1 => (Strings::Fifth, LATER_BASS),
+            StrumStyle::BossaNova if beat % 2 == 1 => (Strings::FifthBelow, LATER_BASS),
             StrumStyle::BassAndStrum | StrumStyle::BossaNova => (Strings::Bass, LATER_BASS),
             StrumStyle::Rock if beat % 2 == 1 => (Strings::All, 0.0),
             StrumStyle::Rock => (Strings::Muted, MUTED),

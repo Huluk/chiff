@@ -275,13 +275,33 @@ grips. All of it is by judgement and by ear, nothing is fitted.
   strings, one up the three highest, 1.3 to 4.7 dB under one on a bar line; a new chord is 0.7
   dB under it in the middle of a bar and 1.4 dB on a beat or off it. The numbers are
   Tontreffer's factors rounded to 0.1 dB.
-- **Styles** (`strum_styles.rs`) are by judgement as well, and still to be judged by ear.
-  `Folk` is the pattern Tontreffer had. In GuitarSet's 180 accompaniments (CC BY 4.0, looked
-  at, not fitted to) rock is struck most often on 2 and 4, its eighths mostly down: hence the
-  accents of `Rock`, the other eighths muted at `PalmMute::USUAL` on the three lowest strings.
-  `BossaNova` has the bossa nova's clave from its bar of two strokes on (2, the *and* of 3;
-  then 1, the *and* of 2, 4), with a chord on the first beat of both bars. Which bar is which
-  counts from the tune's first bar line, not from where the guitar starts.
+- **Styles** (`strum_styles.rs`) follow what guitar lessons describe; their levels are by
+  judgement. Read on 2027-01-01, mostly as search excerpts, as the pages were out of reach:
+  - `Folk` is the pattern Tontreffer had. In 4/4 it is the "down, down, up, up, down, up" of
+    [beginners' lessons](https://blog.truefire.com/guitar-lessons/strumming-patterns-2-up-up-up-down-down/).
+    In 6/8 it goes down, up, down, up; for Irish jigs
+    [down-up-down, down-up-down](https://www.pegheadnation.com/string-school/courses/irish-backup-guitar/the-lilting-banshee-part-1)
+    is taught instead.
+  - `Calm` is the plain stroke on each beat that lessons begin with. No source was found that
+    ties it to slow songs.
+  - `BassAndStrum`: root and fifth in turn on 1 and 3, the chord on 2 and 4
+    ([boom-chuck](https://acousticguitar.com/how-to-boomchuck/)); in 3/4 the bass alternates
+    [from bar to bar](https://store.acousticguitar.com/blogs/news/41572929-use-the-alternating-bass-technique-in-3-4-time)
+    while the chord stays. In 6/8 and other bars it is by judgement.
+  - `Rock`: muted eighths, all down, the palm lifted
+    [on 2 and 4](https://rhythmguitar.org/palm-muting-technique). In GuitarSet's 180
+    accompaniments (CC BY 4.0, looked at, not fitted to) rock is struck most often there as
+    well, its eighths mostly down. An accent on every third eighth, 3+3+2, is
+    [as well known](https://www.premierguitar.com/lessons/rock/master-heavy-metal-rhythms).
+    Muted are the three lowest strings, at `PalmMute::USUAL`.
+  - `BossaNova`: the fingers on 1, the *and* of 2 and 4, then on 2 and the *and* of 3
+    ([one of several lessons](https://guitarsocialclub.com/en/bossa-nova-guitar-rhythm/)), the
+    thumb on 1 and 3. A simpler pattern of one bar has the chord on 1, 2 and the *and* of 3.
+    The thumb takes the fifth only below the root, else the root again, as
+    [lessons](https://www.scribd.com/doc/236592873/Bossa-Nova) say where no fifth is at hand.
+    Not done: a chord that comes an eighth before the bar line. Which bar is which counts from
+    the tune's first bar line, not from where the guitar starts. GuitarSet's bossa novas were not
+    compared.
 - **The fifth in the bass** (`Grip::fifth`) is the one below the root, on the same fret of the
   next lower string, where the grip leaves that out; else that within the grip.
 - **Not varied**: each bar is as the one before, though in GuitarSet only 1 to 10 % are.
