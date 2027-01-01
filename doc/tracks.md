@@ -204,8 +204,9 @@ Every note sounds as loud as the next until you say otherwise:
 - `weight`, 0 to 1: the place of a note in the bar. In a melody and a harmony it
   accents the note: +2 dB at 1 (a downbeat), +0.85 dB at 0.5, 0 dB at 0.3 (a
   beat), −1.5 dB at 0.15, down to −2 dB. The harpsichord and the organ accent by
-  time instead: in a melody a downbeat comes up to 30 ms late, and weak beats are
-  held short (on the organ only with `OrganTouch::Articulated`). The voice reads
+  time instead: a downbeat comes up to 30 ms late (on the organ only in a melody), and weak
+  beats are held short (on the organ only with `OrganTouch::Articulated`). On the
+  harpsichord the notes of a harmony that start together are late together. The voice reads
   no weight, and a note without one is not accented.
 - `emphasis`, −1 to 1: how strongly a note is played, heard in its timbre alone
   ([emphasis](articulation.md#emphasis)). Only the piano, the guitar, the harp,

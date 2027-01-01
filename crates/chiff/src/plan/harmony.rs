@@ -9,7 +9,7 @@ use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::melody::{LetGo, Placed};
 use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
-use crate::plan::rules::{Heard, as_timed, release, render_length, repeat_gap};
+use crate::plan::rules::{Heard, LEAD, as_timed, release, render_length, repeat_gap};
 use crate::plan::slurred::{self, Ends, Slurred};
 use crate::plan::track::Hand;
 use crate::renderer::MAX_NOTE;
@@ -249,6 +249,7 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
         sounding.sort_by_key(|s| s.start);
     }
     let all: Vec<Written> = upper.iter().chain(&lower).copied().collect();
+    let sounding = rules.late(sounding, &all);
     let sounding = rules.struck(sounding, &all);
     let sounding = rules.slurred(sounding, &line, timed(TOUCHING_GAP));
     let sounding = rules.begun(sounding);
@@ -479,6 +480,47 @@ impl Rules<'_> {
         (Micros(held.0.saturating_add(closing.0)), closing)
     }
 
+    /// How much sooner than written a harpsichord's key is let go on a weak
+    /// beat ([`accent::hold`]).
+    fn held_short(&self, n: &Written) -> Micros {
+        match n.weight {
+            Some(weight) if self.kind == InstrumentKind::Harpsichord && weight < 0.5 => {
+                Micros(n.length.0 - accent::hold(weight, n.length).0)
+            }
+            _ => Micros(0),
+        }
+    }
+
+    /// `sounding` with the downbeats of a harpsichord late ([`accent::delay`]):
+    /// what starts together in both hands by the same time, its shortest note's
+    /// at its strongest weight, so that a chord stays one. On time where it is
+    /// all there is, no rest before it, as in a melody.
+    fn late(&self, mut sounding: Vec<Sounding>, notes: &[Written]) -> Vec<Sounding> {
+        if self.kind != InstrumentKind::Harpsichord || notes.iter().all(|n| n.weight.is_none()) {
+            return sounding;
+        }
+        let mut sorted = notes.to_vec();
+        sorted.sort_by_key(|n| n.start);
+        let chords = self.chords_of(&sorted);
+        let mut late: BTreeMap<Micros, Micros> = BTreeMap::new();
+        for chord in &chords {
+            let weight = chord.iter().map(|n| n.weight).fold(None, stronger);
+            let shortest = chord.iter().map(|n| n.length).min();
+            let (Some(weight), Some(shortest)) = (weight, shortest) else {
+                continue;
+            };
+            if chords.len() > 1 || chord[0].start > LEAD {
+                let delay = accent::delay(weight, shortest);
+                late.extend(chord.iter().map(|n| (n.start, delay)));
+            }
+        }
+        for n in &mut sounding {
+            n.start.0 += late.get(&n.start).map_or(0, |delay| delay.0);
+        }
+        sounding.sort_by_key(|n| n.start);
+        sounding
+    }
+
     /// `notes` of one hand as they sound at their levels, of the lead's
     /// line where `line`, each to its end among the `starts` of all, the
     /// pitches and starts of `closely` tongued following the note before
@@ -503,6 +545,7 @@ impl Rules<'_> {
                  }| {
                     let played = &self.notes[n.note];
                     let (end, closing) = self.end_of(&n, starts);
+                    let short = self.held_short(&n);
                     let released = Micros(end.0 - n.end().0);
                     let chord_tone = chord > 1
                         && !self.setting.leading.equal
@@ -532,7 +575,7 @@ impl Rules<'_> {
                         (true, Micros(0)) => ahead.0,
                         _ => 0,
                     };
-                    let end = Micros(end.0 - sooner);
+                    let end = Micros(end.0 - sooner - short.0);
                     Sounding {
                         note: n.note,
                         start: n.start,
@@ -546,7 +589,7 @@ impl Rules<'_> {
                         ahead,
                         slurs_on: false,
                         entry: None,
-                        let_go: Micros(n.end().0 - sooner).min(Micros(end.0 - closing.0)),
+                        let_go: Micros(n.end().0 - sooner - short.0).min(Micros(end.0 - closing.0)),
                         closing,
                     }
                 },

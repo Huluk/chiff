@@ -299,8 +299,12 @@ The rules of this version:
   melodies without weights: at its gain, and on the harpsichord and the
   organ on time and held as written. Weight 0 is −2 dB, and held 58 % on
   the harpsichord and the articulated organ, as in the app. Neither is
-  ever accented by loudness, and in a harmony neither starts a downbeat
-  late.
+  ever accented by loudness. In a harmony the harpsichord's rules are the
+  same, but what starts together in both hands (the chords above, over both) is
+  late together, by a sixth of its shortest note at its strongest weight, so
+  that a chord stays one; each note is held short by its own weight and
+  length. This is chiff's own; the app plays such a harmony as written. The
+  organ starts no downbeat of a harmony late.
 - `Variation::Same` gives every sound the track's seed;
   `Variation::PerSound` a seed from the track's seed, the sound's start
   and its pitches (SplitMix64), so a note inserted elsewhere changes no
