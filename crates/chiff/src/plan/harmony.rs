@@ -282,11 +282,20 @@ pub(crate) fn plan(notes: &[HarmonyNote], setting: &Setting) -> Vec<Placed> {
 }
 
 /// The articulation of an instrument of tongued and slurred notes.
-pub(super) fn articulation(instrument: &Instrument) -> Option<&'static Articulation> {
+pub(crate) fn articulation(instrument: &Instrument) -> Option<&'static Articulation> {
     match instrument {
         Instrument::Flute(_) => Some(flute::run::ARTICULATION),
         Instrument::Clarinet(c) => Some(clarinet::run::articulation(c.sound)),
         _ => None,
+    }
+}
+
+/// The own attack of a note at `hz`, played at `emphasis`, on a wind.
+pub(crate) fn attack_at(instrument: &Instrument, hz: f64, emphasis: f64) -> Micros {
+    match instrument {
+        Instrument::Flute(f) => flute::attack_at(hz, emphasis, flute::alone(f.sound)),
+        Instrument::Clarinet(c) => clarinet::attack_at(hz, c.sound),
+        _ => Micros(0),
     }
 }
 
@@ -318,11 +327,7 @@ impl Rules<'_> {
 
     /// The own attack of a note at `hz`, played at `emphasis`, on a wind.
     fn attack_at(&self, hz: f64, emphasis: f64) -> Micros {
-        match self.setting.instrument {
-            Instrument::Flute(f) => flute::attack_at(hz, emphasis, flute::alone(f.sound)),
-            Instrument::Clarinet(c) => clarinet::attack_at(hz, c.sound),
-            _ => Micros(0),
-        }
+        attack_at(self.setting.instrument, hz, emphasis)
     }
 
     /// `notes`, in order, starting together: within the spread of the one

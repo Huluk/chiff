@@ -44,8 +44,35 @@ pub(super) struct Voice {
     asked_release: Option<usize>,
     /// From this sample on it goes on as its release.
     release: Option<(usize, Vec<f32>)>,
-    /// It fades out from sample `.0` on over `.1`.
-    fade: Option<(usize, usize)>,
+    fade: Option<Fade>,
+    /// It is slurred to, rising over so many samples from where it is read from on.
+    slurred: Option<usize>,
+    /// Where that is, once known.
+    entry: usize,
+    /// How many samples it waits before it sounds.
+    pub(super) waits: usize,
+}
+
+/// Falling silent from sample `from` on over `over`, from `level`, which it has
+/// until then.
+#[derive(Clone, Copy)]
+struct Fade {
+    from: usize,
+    over: usize,
+    level: f64,
+}
+
+impl Fade {
+    fn end(&self) -> usize {
+        self.from + self.over
+    }
+
+    fn at(&self, i: usize) -> f64 {
+        if i <= self.from {
+            return self.level;
+        }
+        self.level * rise(self.end().saturating_sub(i) as f64 / self.over as f64)
+    }
 }
 
 /// What of a player every voice needs.
@@ -79,7 +106,33 @@ impl Voice {
             asked_release: None,
             release: None,
             fade: None,
+            slurred: None,
+            entry: 0,
+            waits: 0,
         }
+    }
+
+    /// Slurred to: after `waits` samples it rises over `over`, without its attack.
+    pub(super) fn slurred(self, waits: usize, over: usize) -> Voice {
+        Voice {
+            slurred: Some(over.max(1)),
+            waits,
+            ..self
+        }
+    }
+
+    pub(super) fn slurs_over(&self) -> Option<usize> {
+        self.slurred
+    }
+
+    /// Whether any of it has sounded.
+    pub(super) fn has_begun(&self) -> bool {
+        self.began.is_some()
+    }
+
+    /// How many samples of it have sounded.
+    pub(super) fn sounded(&self) -> usize {
+        self.played - self.entry
     }
 
     /// Whether a key or the pedal still acts on it.
@@ -97,9 +150,23 @@ impl Voice {
 
     /// Silent after `over` samples, or sooner if it was to be.
     pub(super) fn fade_out(&mut self, over: usize) {
-        let ends = |(from, over)| from + over;
-        let fade = (self.played, over.max(1));
-        if self.fade.is_none_or(|before| ends(fade) < ends(before)) {
+        self.fade_out_after(0, over);
+    }
+
+    /// Silent `over` samples after the next `after`, or sooner if it was to be.
+    /// One not heard yet never is.
+    pub(super) fn fade_out_after(&mut self, after: usize, over: usize) {
+        if !self.has_begun() {
+            self.token = 0;
+            return;
+        }
+        let fade = Fade {
+            from: self.played + after,
+            over: over.max(1),
+            // It may be fading already.
+            level: self.fade.map_or(1.0, |fade| fade.at(self.played)),
+        };
+        if self.fade.is_none_or(|before| fade.end() < before.end()) {
             self.fade = Some(fade);
         }
     }
@@ -165,15 +232,25 @@ impl Voice {
         if self.token == 0 {
             return self.give_back(shared);
         }
+        if self.waits >= cell.len() {
+            self.waits -= cell.len();
+            return true;
+        }
         let Some(start) = shared.sounds.start(self.struck) else {
-            if self.fade.is_some() {
-                self.token = 0;
-            } else if !self.asked_start {
+            if !self.asked_start {
                 self.asked_start = self.ask(Wanted::Start, clock, shared);
             }
             return true;
         };
+        let waits = core::mem::take(&mut self.waits);
+        let clock = clock + waits as u64;
+        let cell = &mut cell[waits..];
         let began = *self.began.get_or_insert_with(|| {
+            if self.slurred.is_some() {
+                self.entry = shared.sounds.entry(self.struck, start);
+                self.played = self.entry;
+                return clock - self.played as u64;
+            }
             // The harp's finger is on the string for 14 ms, in silence, before it
             // slips off. Live that would only be late.
             let silent = start.iter().take_while(|sample| **sample == 0.0).count();
@@ -188,7 +265,7 @@ impl Voice {
             (Some((at, release)), _) => at + release.len(),
             _ => usize::MAX,
         };
-        let faded = self.fade.map_or(usize::MAX, |(from, over)| from + over);
+        let faded = self.fade.map_or(usize::MAX, |fade| fade.end());
         for (i, out) in (self.played..).zip(cell.iter_mut()) {
             if i >= until || i >= faded {
                 break;
@@ -206,11 +283,14 @@ impl Voice {
                 }
                 _ => now.get(i).copied().unwrap_or(0.0),
             };
-            let fade = match self.fade {
-                Some((_, over)) => rise((faded - i) as f64 / over as f64) as f32,
-                None => 1.0,
+            let fade = self.fade.map_or(1.0, |fade| fade.at(i) as f32);
+            let risen = match self.slurred {
+                Some(over) if i - self.entry < over => {
+                    rise((i - self.entry) as f64 / over as f64) as f32
+                }
+                _ => 1.0,
             };
-            *out += sample * self.gain * fade;
+            *out += sample * self.gain * fade * risen;
         }
         self.played += cell.len();
         if self.played >= until.min(faded) {

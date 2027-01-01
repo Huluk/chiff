@@ -11,14 +11,19 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::error::Error;
 use crate::instrument::{Capability, Closing, Instrument};
-use crate::plan::{MIN_CLIP, Pitch, Session, coda, shortest_of};
+use crate::live::slurs::Slurs;
+use crate::plan::{MIN_CLIP, Pitch, Session, Skip, coda, shortest_of};
 use crate::renderer::{Data, MAX_NOTE, Renderer};
 use crate::sound::{Note, Sound};
 use crate::synth::let_go::Levels;
 use crate::time::{Micros, samples_for};
 
-/// How much of each key is rendered ahead.
+/// How much of each key is rendered ahead, at least.
 pub(super) const START: Micros = Micros(400_000);
+
+/// How much more of it at least past where a note slurred to is read from, so that
+/// there is time to render more.
+const SLURRED_START: Micros = Micros(300_000);
 
 /// How long a note that is held on is rendered next, from its start each
 /// time: each render costs less than the time it leaves for the next.
@@ -117,6 +122,11 @@ pub(super) struct Sounds {
     pub(super) sample_rate: u32,
     data: Data,
     levels: Arc<Levels>,
+    /// How it slurs, if it does.
+    slurs: Option<Slurs>,
+    /// Where each key at each emphasis is read from where slurred to
+    /// ([`Slurs::entry`]): worked out ahead, as that allocates. Empty without slurs.
+    entries: Vec<(Micros, Micros)>,
     /// The pitch of each key, none where it has none.
     hz: Vec<Option<f64>>,
     starts: Vec<Start>,
@@ -186,11 +196,25 @@ impl Sounds {
         let (requests, asked) = sync_channel(QUEUE);
         let (answers, answered) = sync_channel(QUEUE);
         let (spent, freed) = sync_channel(QUEUE);
+        let slurs = Slurs::of(instrument);
+        let entries = slurs.iter().flat_map(|slurs| {
+            let struck = (0..KEYS as u8)
+                .flat_map(|key| (0..EMPHASES as u8).map(move |emphasis| Struck { key, emphasis }));
+            struck.map(|struck| {
+                let hz = hz[usize::from(struck.key)];
+                hz.map_or((Micros(0), Micros(0)), |hz| {
+                    slurs.entry(hz, struck.emphasis())
+                })
+            })
+        });
+        let entries = entries.collect();
         let sounds = Sounds {
             instrument: instrument.clone(),
             sample_rate: session.sample_rate(),
             data: session.data().clone(),
             levels: Arc::default(),
+            slurs,
+            entries,
             hz,
             starts: (0..KEYS * EMPHASES).map(|_| Start::default()).collect(),
             order,
@@ -246,6 +270,37 @@ impl Sounds {
     pub(super) fn closing(&self) -> Closing {
         let closing = self.instrument.kind().closing();
         closing.expect("an instrument played live is held")
+    }
+
+    pub(super) fn slurs(&self) -> Option<&Slurs> {
+        self.slurs.as_ref()
+    }
+
+    /// The pitch of a key that has one.
+    pub(super) fn hz(&self, struck: Struck) -> f64 {
+        self.hz[usize::from(struck.key)].expect("only keys with a pitch are struck")
+    }
+
+    /// The sample of its start, `samples`, that a note slurred to is read from, as
+    /// in a track.
+    pub(super) fn entry(&self, struck: Struck, samples: &[f32]) -> usize {
+        let Some(&(held, within)) = self.entries.get(struck.place()) else {
+            return 0;
+        };
+        let count = |time| samples_for(time, self.sample_rate) as usize;
+        let skip = Skip::RisingFrom {
+            from: count(held),
+            within: count(within),
+        };
+        skip.find(samples.len(), |i| samples[i])
+    }
+
+    /// How much of it is rendered ahead.
+    fn start_length(&self, struck: Struck) -> Micros {
+        let Some(&(held, within)) = self.entries.get(struck.place()) else {
+            return START;
+        };
+        Micros(held.0 + within.0 + SLURRED_START.0).max(START)
     }
 
     pub(super) fn instrument(&self) -> &Instrument {
@@ -330,7 +385,9 @@ impl Sounds {
         if start.taken.swap(true, Ordering::AcqRel) {
             return Ok(false);
         }
-        let _ = start.samples.set(self.held(struck, START)?);
+        let _ = start
+            .samples
+            .set(self.held(struck, self.start_length(struck))?);
         Ok(true)
     }
 
@@ -346,7 +403,7 @@ impl Sounds {
     }
 
     fn note(&self, struck: Struck, length: Micros) -> Note {
-        let hz = self.hz[usize::from(struck.key)].expect("only keys with a pitch are struck");
+        let hz = self.hz(struck);
         note(&self.instrument, struck.key, hz, struck.emphasis(), length)
     }
 

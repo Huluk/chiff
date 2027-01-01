@@ -988,6 +988,7 @@ pub enum LiveEvent {
     On(LiveNote),
     Off(u8),
     Pedal(PianoPedal),
+    Slurs(bool),
     Gain(f64),
     AllOff,
     Silence,
