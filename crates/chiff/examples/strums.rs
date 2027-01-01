@@ -84,7 +84,7 @@ fn tracks(
         Event::Note(TrackNote::new(pitch, start, Micros(end.0 - start.0)))
     });
     let flute = Instrument::Flute(Flute::default());
-    let flute = Track::new(flute, Style::Melody, sung.collect()).gain_db(-14.0);
+    let flute = Track::new(flute, Style::Melody, sung.collect()).gain_db(-22.0);
     Ok((guitar, improvise::expression(flute, 0.5)))
 }
 

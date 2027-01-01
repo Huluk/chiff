@@ -161,8 +161,11 @@ impl Strokes<'_> {
             Strings::Treble | Strings::Plucked => highest(3).to_vec(),
             Strings::Muted => keys[..keys.len().min(3)].to_vec(),
             Strings::Bass => bass.to_vec(),
-            Strings::Fifth if *since == tick || two.is_some() => bass.to_vec(),
+            Strings::Fifth | Strings::FifthBelow if *since == tick || two.is_some() => {
+                bass.to_vec()
+            }
             Strings::Fifth => fifth.to_vec(),
+            Strings::FifthBelow => vec![fifth[0].min(bass[0])],
             Strings::Pinched => {
                 let mut keys = [bass, highest(3)].concat();
                 keys.dedup();
@@ -197,7 +200,9 @@ impl Strokes<'_> {
         let changes = self
             .changes
             .binary_search_by_key(&middle, |change| change.0);
-        let place = (start, tune.downbeat);
+        let begun = self.changes.partition_point(|change| change.0 <= start);
+        let since = self.changes[begun.saturating_sub(1)].0;
+        let place = (start, tune.downbeat, since);
         let bar = self.style.bar(grid, place, tune.quarter, changes.is_ok());
         let Some((strokes, eighth)) = bar else {
             return self.strike_beats(grid, eighth, (start, lasts), last);
@@ -471,12 +476,14 @@ mod tests {
         // One on a weak beat is struck whole.
         let strums = styled(&tune(0, 8, Q), &[(0, C), (Q, G)], style);
         assert_eq!((strums[1].start, strums[1].keys.len()), (Q, 6));
-        let waltz = tune(0, 6, Q).metre(Metre::new(3, 4));
-        let strums = styled(&waltz, &[(0, C)], style);
-        assert_eq!(
-            keys(&strums, 3 * Q),
-            [(0, &[48][..]), (2, upper), (4, upper)]
-        );
+        // In a waltz the bass alternates from bar to bar, anew with each chord.
+        let waltz = tune(0, 21, Q).metre(Metre::new(3, 4));
+        let strums = styled(&waltz, &[(0, C), (9 * Q, G), (17 * Q, C)], style);
+        let bar = [(0, &[48][..]), (2, upper), (4, upper)];
+        assert_eq!(keys(&strums, 3 * Q), bar);
+        let basses = (0..6).map(|bar| strums.iter().find(|s| s.start == bar * 3 * Q));
+        let basses: Vec<_> = basses.map(|s| s.unwrap().keys.clone()).collect();
+        assert_eq!(basses, [[48], [43], [48], [43], [50], [43]]);
         let jig = tune(0, 6, Q).metre(Metre::new(6, 8));
         let bar = [(0, &[48][..]), (2, upper), (3, &[43]), (5, upper)];
         assert_eq!(keys(&styled(&jig, &[(0, C)], style), 3 * Q), bar);
@@ -524,15 +531,16 @@ mod tests {
     #[test]
     fn plucks_a_bossa_nova_in_two_bars() {
         let style = StrumStyle::BossaNova;
+        let chord = &[55, 60, 64][..];
         let bars = [
             (0, &[48, 55, 60, 64][..]),
-            (2, &[55, 60, 64]),
+            (3, chord),
             (4, &[43]),
-            (5, &[55, 60, 64]),
-            (8, &[48, 55, 60, 64]),
-            (11, &[55, 60, 64]),
+            (6, chord),
+            (8, &[48]),
+            (10, chord),
             (12, &[43]),
-            (14, &[55, 60, 64]),
+            (13, chord),
         ];
         let song = tune(0, 16, Q);
         let strums = styled(&song, &[(0, C)], style);
@@ -542,10 +550,13 @@ mod tests {
             let one = strum.keys.len() == 1;
             assert_eq!(strum.spread, if one { Spread::Natural } else { at_once });
         }
+        // G has its lowest string in the bass already: the thumb stays there.
+        let low = styled(&song, &[(0, G)], style);
+        assert_eq!((low[2].start, &low[2].keys[..]), (2 * Q, &[43][..]));
         // Which bar is which does not hang on where the guitar starts.
         let early = Strumming::default().style(style).from(-4 * Q);
         let early = super::super::strums(&song, &[(0, C)], &early).unwrap();
-        assert_eq!(early[1].start, -4 * Q + 3 * E);
+        assert_eq!(early[1].start, -4 * Q + 2 * E);
         assert_eq!(keys(&early[4..], 8 * Q), bars);
         // In 2/4 the same in sixteenths.
         let two = tune(0, 8, Q).metre(Metre::new(2, 4));
