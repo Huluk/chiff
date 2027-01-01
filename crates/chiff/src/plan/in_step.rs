@@ -4,8 +4,8 @@
 //! So a note whose pitch is a partial of a string that rings on, as C4 over C3,
 //! met it anywhere between in step and against it, by the ms at which it was
 //! plucked, and stayed so: a note of a tune could lose most of its fundamental.
-//! A string that is just let go meets the next note likewise, for some ms: a note a
-//! semitone or two from the one before could start with a gap, heard as late.
+//! A string that is just let go meets the next note likewise, for some ms: a note on the
+//! same key, or a semitone or two from it, could start with a gap, heard as late.
 
 use core::f64::consts::PI;
 
@@ -39,9 +39,10 @@ const ENOUGH: f64 = 0.95;
 /// let go for it, in s: as the one falls and the other has risen.
 const OVER: f64 = 0.004;
 
-/// How fast a string that is let go falls to 1/e, in s, and how long it counts.
+/// How fast a string that is let go falls to 1/e, in s, and how long it counts. One
+/// plucked again on the same key is let go some 33 ms before that is heard.
 const FALLS: f64 = 0.02;
-const GONE: f64 = 0.03;
+const GONE: f64 = 0.05;
 
 /// How far in Hz the pitch of a string let go lies from a note at most: further off,
 /// they beat too fast to leave a gap.
@@ -127,9 +128,9 @@ pub(crate) fn pluck(placed: &mut [Placed], guitar: &Guitar, rate: u32, end: Opti
         let gone = (GONE * f64::from(rate)) as u64;
         ringing.retain(|other| other.stops > compared || other.let_go + gone > heard);
         let mut meetings = Vec::new();
-        // The same key is plucked on the same string, which stops for it.
-        for other in ringing.iter().filter(|other| other.key != let_go.key) {
-            if other.stops <= compared {
+        for other in &ringing {
+            // The same key is plucked on the same string, which is let go for it.
+            if other.key == let_go.key || other.stops <= compared {
                 meetings.extend(ending(&own, starts, other, heard, p.gain, rate));
                 continue;
             }

@@ -110,11 +110,11 @@ fn onset(from: Option<u8>, to: u8, length: i64, slurred: bool) -> f64 {
     10.0 * (power / part.len() as f64).log10()
 }
 
-/// A note a step from the one before lost up to 6 dB of its first ms to that string
+/// A note on the key of the one before, or a step from it, lost up to 6 dB of its first ms to that string
 /// as it was let go, and was heard late.
 #[test]
 fn a_string_let_go_leaves_no_gap_before_the_next_note() {
-    for (from, to) in [(63, 64), (66, 67), (71, 69), (60, 59)] {
+    for (from, to) in [(63, 64), (66, 67), (71, 69), (60, 59), (68, 68)] {
         for step in 0..6 {
             let length = 300_000 + 700 * step;
             for slurred in [false, true] {

@@ -222,9 +222,9 @@ fn players() -> Vec<Player> {
     let none = f64::INFINITY;
     vec![
         // Softer by 1.8, both guitars, on a long note that ends a phrase; without expression 0.8.
-        // Louder by 1.1, by an ornament 2.9 and 2.7.
-        plucked("nylon", nylon.clone(), limits(2.2, 1.4, 3.3, 1.3)),
-        plucked("steel", steel.clone(), limits(2.2, 1.4, 3.1, 1.3)),
+        // Louder by 1.1, by an ornament 2.9 and 2.7; weak starts by 0.7 over all tunes.
+        plucked("nylon", nylon.clone(), limits(2.2, 1.4, 3.3, 1.0)),
+        plucked("steel", steel.clone(), limits(2.2, 1.4, 3.1, 1.0)),
         // 2.7 and 3.5, steel 3.0 and 3.1, over an accompaniment.
         fingerstyle("nylon, fingerstyle", nylon, limits(3.1, none, 3.9, none)),
         fingerstyle("steel, fingerstyle", steel, limits(3.4, none, 3.5, none)),
@@ -568,22 +568,17 @@ pub fn report(count: usize) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    /// A weak start that is known, held to what it is: the nylon guitar's G sharp above
-    /// middle C after another note, 2.0 dB in the first 20 tunes, 5.0 in all.
-    const KNOWN: (&str, u8, f64) = ("nylon", 68, 2.3);
-
     /// What in `out` is over the limits of `player`.
     fn over<'a>(out: &'a [Out], player: &Player) -> Vec<&'a Out> {
         let limits = player.limits.unwrap();
-        let limit = |how, key| match how {
+        let limit = |how| match how {
             How::Softer => limits.softer,
             How::Louder => limits.louder,
             How::SofterByOrnament | How::LouderByOrnament => limits.by_ornament,
-            How::WeakStart if (player.name, key) == (KNOWN.0, KNOWN.1) => KNOWN.2,
             How::WeakStart => limits.weak_start,
         };
         out.iter()
-            .filter(|(how, by, note)| *by > limit(*how, note.key))
+            .filter(|(how, by, _)| *by > limit(*how))
             .collect()
     }
 

@@ -502,13 +502,17 @@ and so on the tempo, the rubato and the unevenness.
   of the best step within 2 ms either way, weighed by how loud the partials that meet are.
 - **Compared** 0.1 s after the pluck, as the model has the partials then, without
   rendering. Only a pitch within 1 Hz of one of the other's lowest six partials
-  counts. A string damped by then, or plucked again on the same key, does not.
-- **A string just let go** meets the next note too, for some 20 ms, if their pitches lie
-  within 50 Hz: it is compared 4 ms after the note is heard to start, by its last pitch if
+  counts. A string damped by then, or plucked again on the same key, does not:
+  it counts as let go.
+- **A string just let go** meets the next note too, for up to 50 ms, if their pitches lie
+  within 50 Hz, on the same key too: it is compared 4 ms after the note is heard to start, by its last pitch if
   notes were slurred on it, and counts the less the longer it has been let go. Cancelled
   there, a note is heard 10 to 15 ms late, and a trill before it stumbles. Of 1760 pairs of
   notes 1, 2 or 4 semitones apart (nylon and steel, plucked and slurred) 41 lost more than
   3 dB of their first 14 ms, the worst 6.8 dB; now none does, the worst 1.6 dB.
+  A note struck again on the same key was left out at first: the nylon guitar's G sharp above middle C,
+  which rings on long, lost 1.5 to 5 dB in 16 of 5975 notes of 91 tunes
+  ([chiff-check](../../crates/chiff-check/README.md#does-a-tune-come-out-even)); now the worst of all is 0.7 dB.
 - **2 ms** is half a period of 250 Hz. Below that a note may stay up to 0.55 ms (G3) short of in step.
 - **Clips** stay as they are: only placements move.
 - **What it changes**: Ode to Joy in three keys, played fingerstyle at two tempi with
