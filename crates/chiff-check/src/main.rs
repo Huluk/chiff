@@ -2,11 +2,13 @@
 
 mod cases;
 mod compare;
-#[cfg(test)]
+// But for two functions, for the tests.
+#[cfg_attr(not(test), allow(dead_code))]
 mod faults;
 mod renders;
 #[cfg(test)]
 mod repeats;
+mod tunes;
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -15,7 +17,8 @@ use compare::Outcome;
 
 const USAGE: &str = "usage: chiff-check render FOLDER
        chiff-check versions BASE HEAD
-       chiff-check platforms FOLDER FOLDER...";
+       chiff-check platforms FOLDER FOLDER...
+       chiff-check tunes [COUNT]";
 
 fn run(args: &[&str]) -> Result<Outcome, String> {
     let read = |folder: &str| renders::read(Path::new(folder));
@@ -39,6 +42,17 @@ fn run(args: &[&str]) -> Result<Outcome, String> {
                 })
                 .collect::<Result<Vec<_>, String>>()?;
             Ok(compare::platforms(&all))
+        }
+        ["tunes", count @ ..] => {
+            let count = match count {
+                [] => usize::MAX,
+                [count] => count.parse().map_err(|_| USAGE)?,
+                _ => return Err(USAGE.to_string()),
+            };
+            Ok(Outcome {
+                report: tunes::report(count)?,
+                faults: Vec::new(),
+            })
         }
         _ => Err(USAGE.to_string()),
     }
