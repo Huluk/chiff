@@ -347,15 +347,19 @@ const BOSSA: Bars = Bars::InTurn([
 
 const HABANERA: Pattern = Pattern {
     bars: &[(Bar::Two, HABANERA_BASS), (Bar::Four, HABANERA_BASS)],
-    beats: [(Strings::Fifth, LATER_BASS), (Strings::Bass, LATER_BASS)],
+    bar_line: (Strings::Bass, THUMB),
+    beats: [(Strings::Fifth, THUMB - 1.0), (Strings::Bass, THUMB - 1.0)],
     ..BOSSA_NOVA
 };
 const HABANERA_BASS: Bars = Bars::Every(&[
-    on(0, Strings::Bass, 0.0),
-    on(3, Strings::Fifth, -3.0),
-    on(4, Strings::Pinched, -1.0),
-    on(6, Strings::Fifth, -2.0),
+    on(0, Strings::Bass, THUMB),
+    on(3, Strings::Fifth, THUMB - 2.5),
+    on(4, Strings::Pinched, STRUM),
+    on(6, Strings::Fifth, THUMB - 1.0),
 ]);
+/// A string alone, 4 dB over the same string in the chord: a chord of four is as loud as
+/// one string, so each of its own is 6 dB softer.
+const THUMB: f64 = -4.0;
 
 /// On the beats and between them, in bars without strokes of their own.
 const ON_BEAT: f64 = -2.2;
