@@ -3,7 +3,7 @@
 use super::data::{FlueVoice, ReedVoice};
 use super::pipes::{self, Gain};
 use super::ranks::{Tuned, tune};
-use super::{Organ, OrganStop, OrganStops, swell};
+use super::{Organ, OrganStop, OrganStops, Swell, swell};
 use crate::math::{self, note_of};
 use crate::random::{seed_for, seed_of};
 use crate::renderer::Scratch;
@@ -41,7 +41,7 @@ pub(super) fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
     }
 }
 
-/// Appends the note of `organ`, its registration not empty, at `hz`, its data by
+/// Appends the note of `organ`, its registration not empty, its box open as far as `swell`, at `hz`, its data by
 /// key read at `key`, a place on the MIDI axis in [`Organ::COMPASS`],
 /// `length` long, at `rate`, to `out` at note loudness, quieter as its swell box closes; returns how many
 /// samples it appended. The first rank of the longest footage sounds the
@@ -55,6 +55,7 @@ pub(super) fn voice_of(stops: &OrganStops, stop: OrganStop) -> Voice<'_> {
 pub(crate) fn render_note(
     stops: &OrganStops,
     organ: Organ,
+    swell: Swell,
     hz: f64,
     key: f64,
     length: Micros,
@@ -228,7 +229,7 @@ pub(crate) fn render_note(
     let start = out.len();
     synthesize_tone(&tone, &mut scratch.values, out);
     let sounding = &mut out[start..];
-    swell::through(stops, organ.swell, rate, &mut scratch.values, sounding);
+    swell::through(stops, swell, rate, &mut scratch.values, sounding);
     out.len() - start
 }
 

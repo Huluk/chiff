@@ -331,14 +331,18 @@ pub fn cases() -> Vec<Case> {
     for (name, instrument) in [
         ("organ-melody", organ(Registration::LIGHT)),
         ("organ-melody-detached", Instrument::Organ(detached)),
-        (
-            "organ-melody-swell-closed",
-            Instrument::Organ(Organ::default().swell(Swell::CLOSED)),
-        ),
     ] {
         let notes = [60, 64, 64, 67].map(|midi| (midi, 400, Join::Auto));
         cases.push(track(name, melody(instrument, &notes)));
     }
+    let notes = [60, 64, 64, 67].map(|midi| (midi, 400, Join::Auto));
+    let mut closed = melody(organ(Registration::LIGHT), &notes);
+    for event in &mut closed.events {
+        if let Event::Note(note) = event {
+            note.swell = Swell::CLOSED;
+        }
+    }
+    cases.push(track("organ-melody-swell-closed", closed));
 
     let phones = [
         ("a", Phone::Vowel(Vowel::A)),

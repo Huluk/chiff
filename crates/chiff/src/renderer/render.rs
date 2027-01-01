@@ -281,6 +281,7 @@ impl Renderer {
                     Ok(organ::render_note(
                         stops,
                         organ,
+                        note.swell,
                         note.hz,
                         organ::key_of(note.hz, note.key),
                         note.length,

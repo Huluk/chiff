@@ -104,7 +104,8 @@ impl Session {
     /// `track` checked and planned, the session first (its A4, its tuning).
     pub(crate) fn plan(&self, track: &Track) -> Result<Plan, Error> {
         self.check()?;
-        rules::plan(self, track)
+        let swell_box = self.data.organ.map(|stops| stops.swell);
+        Ok(rules::plan(self, track)?.in_box(swell_box))
     }
 
     /// A renderer at this session's rate with its data.

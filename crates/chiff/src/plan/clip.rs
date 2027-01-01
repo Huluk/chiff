@@ -7,7 +7,7 @@ use crate::error::Error;
 use crate::instrument::{
     ClarinetKind, ClarinetSound, FluteKind, FluteSound, GuitarAttack, GuitarKind, HarpKind,
     HarpsichordRegistration, Instrument, InstrumentKind, Organ, PalmMute, PianoKind, PianoPedal,
-    revision,
+    Swell, revision,
 };
 use crate::instrument::{cello, flute, guitar, harp, harpsichord, piano, voice};
 use crate::plan::legato::{Legato, LegatoKind, Step};
@@ -243,7 +243,7 @@ impl ClipId {
     /// direction and spread, the emphasis of a note or of each of a chord's
     /// where any is not 0, which of its strings alone,
     /// on the organ its keys, let go how many samples it was held, a hit's strength, the palm
-    /// on the strings where there is one, and the seed where the model uses it; fields
+    /// on the strings where there is one, the swell box where not open, and the seed where the model uses it; fields
     /// apart by `-`, which no field holds.
     fn of(sound: &Sound, part: Part, sample_rate: u32) -> ClipId {
         let instrument = sound.instrument();
@@ -328,6 +328,10 @@ impl ClipId {
             }
         };
         write_palm(&mut id, sound.palm_mute());
+        // An open swell box leaves the ids they had before there was one.
+        if sound.swell() != Swell::OPEN {
+            let _ = write!(id, "-swell{}", sound.swell().open());
+        }
         if uses_seed(instrument.kind()) {
             let _ = write!(id, "-s{seed}");
         }
@@ -484,12 +488,7 @@ fn name(instrument: &Instrument) -> String {
             strung(cello.strung)
         ),
         Instrument::Organ(organ) => {
-            // An open swell box leaves the ids they had before there was one.
-            let swell = match organ.swell.open() {
-                100 => String::new(),
-                open => format!("_s{open}"),
-            };
-            format!("organ_{:02x}{swell}", organ.registration.bits())
+            format!("organ_{:02x}", organ.registration.bits())
         }
         Instrument::Voice(voice) => voice::id_of(voice),
         Instrument::Claves(_) => "claves".into(),

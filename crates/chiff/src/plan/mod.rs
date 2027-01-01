@@ -30,6 +30,8 @@ mod tuning;
 
 use core::ops::Range;
 
+use crate::instrument::organ::swell::SwellBox;
+
 pub use clip::{Clip, ClipId};
 pub(crate) use clip::{held_samples, level_key};
 pub use hands::split_hands;
@@ -103,6 +105,8 @@ pub struct Plan {
     held: u64,
     lead_in: u64,
     fade_out: Option<TrackFade>,
+    /// The organ's, where the session has its data.
+    swell_box: Option<SwellBox>,
 }
 
 impl Plan {
@@ -128,7 +132,16 @@ impl Plan {
             held,
             lead_in: 0,
             fade_out,
+            swell_box: None,
         }
+    }
+
+    pub(crate) fn in_box(self, swell_box: Option<SwellBox>) -> Plan {
+        Plan { swell_box, ..self }
+    }
+
+    pub(crate) fn swell_box(&self) -> Option<SwellBox> {
+        self.swell_box
     }
 
     pub(crate) fn leading_in(self, lead_in: u64) -> Plan {

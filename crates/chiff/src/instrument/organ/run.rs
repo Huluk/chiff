@@ -5,7 +5,7 @@
 use crate::synth::run::past_its_end;
 use crate::time::{Micros, sample_from, samples_for};
 
-use super::OrganTouch;
+use super::{OrganTouch, Swell};
 
 /// How long a note sounds on past where the next, of another pitch, starts,
 /// fading out over that time, as a pipe speaks on after its key: its
@@ -38,8 +38,8 @@ impl Pressed {
     }
 }
 
-/// A note of a run: its pitch, drawn from `seed`, from `start` for
-/// `length`. Notes of a run follow one another; a gap between two is a
+/// A note of a run: its pitch, drawn from `seed`, its box open as far as
+/// `swell`, from `start` for `length`. Notes of a run follow one another; a gap between two is a
 /// rest. It begins to sound `late` after its start; `held`, if given, is
 /// how long [`OrganTouch::Articulated`] holds it at most, from its start.
 /// One that `goes_on` into the next, of its ornament, is legato whatever the
@@ -47,6 +47,7 @@ impl Pressed {
 #[derive(Clone, Copy)]
 pub(crate) struct OrganNote {
     pub(crate) pressed: Pressed,
+    pub(crate) swell: Swell,
     pub(crate) seed: i64,
     pub(crate) start: Micros,
     pub(crate) length: Micros,
@@ -65,9 +66,10 @@ impl OrganNote {
     }
 }
 
-/// A pitch of a run and its seed, rendered once for `length`.
+/// A pitch of a run, its swell box and its seed, rendered once for `length`.
 pub(crate) struct OrganLayer {
     pub(crate) pressed: Pressed,
+    pub(crate) swell: Swell,
     pub(crate) seed: i64,
     pub(crate) length: Micros,
 }
@@ -92,7 +94,8 @@ pub(crate) struct OrganPlan {
 
 /// The rules of a run of `notes`, in order, joined by `touch`, at
 /// `rate`: when each stops, by the unit of value of its section, a new one
-/// from each of `sections` on; each pitch and seed rendered once, as long
+/// from each of `sections` on; each pitch, opening of the
+/// box and seed rendered once, as long
 /// as its longest note sounds up to `until`, counted from its start,
 /// however late it sounds; each note placed up to the run's `length`. A
 /// note without another right after it sounds on for `closing`, its
@@ -120,9 +123,9 @@ pub(crate) fn plan(
     let mut of_note = Vec::with_capacity(notes.len());
     for (k, note) in notes.iter().enumerate() {
         let sounds = Micros(ends[k].min(until).0 - note.start.0 + note.ahead.0);
-        let found = layers
-            .iter()
-            .position(|l| l.pressed.bits() == note.pressed.bits() && l.seed == note.seed);
+        let found = layers.iter().position(|l| {
+            (l.pressed.bits(), l.swell, l.seed) == (note.pressed.bits(), note.swell, note.seed)
+        });
         let index = match found {
             Some(index) => {
                 if sounds > layers[index].length {
@@ -133,6 +136,7 @@ pub(crate) fn plan(
             None => {
                 layers.push(OrganLayer {
                     pressed: note.pressed,
+                    swell: note.swell,
                     seed: note.seed,
                     length: sounds,
                 });

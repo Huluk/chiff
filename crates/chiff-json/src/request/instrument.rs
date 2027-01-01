@@ -4,8 +4,8 @@ use chiff::{
     Clarinet, ClarinetKind, ClarinetSound, Claves, Flute, FluteKind, FluteSound, Guitar,
     GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration,
     HarpsichordStop, Instrument, Metronome, Micros, Organ, OrganStop, OrganTouch, Phone, Piano,
-    PianoKind, PianoPedal, PlainTone, Registration, Singer, Swell, Voice, VoiceBlend, VoiceType,
-    Vowel, VowelFormants, VowelSet,
+    PianoKind, PianoPedal, PlainTone, Registration, Singer, Voice, VoiceBlend, VoiceType, Vowel,
+    VowelFormants, VowelSet,
 };
 use serde::Deserialize;
 
@@ -164,13 +164,6 @@ pub(super) struct OrganJson {
     registration: RegistrationJson,
     #[serde(default)]
     touch: OrganTouchJson,
-    /// Per cent open.
-    #[serde(default = "open")]
-    swell: u8,
-}
-
-fn open() -> u8 {
-    Swell::OPEN.open()
 }
 
 #[derive(Deserialize)]
@@ -430,8 +423,7 @@ impl From<InstrumentJson> for Instrument {
                             OrganTouchJson::Legato => OrganTouch::Legato,
                             OrganTouchJson::Detached => OrganTouch::Detached,
                             OrganTouchJson::Articulated => OrganTouch::Articulated,
-                        })
-                        .swell(Swell::percent(organ.swell)),
+                        }),
                 )
             }
             InstrumentJson::Claves(Empty {}) => Instrument::Claves(Claves::default()),

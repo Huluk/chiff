@@ -2,7 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use crate::instrument::{GuitarKind, Instrument, PalmMute, PianoPedal, cello, claves, metronome};
+use crate::instrument::organ::swell::SwellBox;
+use crate::instrument::{
+    GuitarKind, Instrument, PalmMute, PianoPedal, Swell, cello, claves, metronome,
+};
 use crate::math;
 use crate::math::note_of;
 use crate::plan::mix::level_at;
@@ -44,6 +47,11 @@ const MUTED: [[(f64, f64); 5]; 2] = [
     ],
 ];
 
+/// Where the loudness of an organ note lies, in multiples of its pitch: what its
+/// swell box takes there is what it takes of the note, within 3 dB for the flue
+/// stops and 4 dB for a low reed (`chiff-organ`'s `tests/swell.rs`).
+const HEARD_AT: f64 = 1.5;
+
 /// A hit is over in some 50 ms.
 const HIT: f64 = 400.0;
 
@@ -71,7 +79,8 @@ enum Shape {
 }
 
 impl Course {
-    fn of(clip: &Clip) -> Course {
+    /// Of `clip`, a note of the organ in `swell_box` if known, at `rate`.
+    fn of(clip: &Clip, swell_box: Option<SwellBox>, rate: u32) -> Course {
         let instrument = match (clip.sound(), clip.as_legato()) {
             (Some(sound), _) => sound.instrument(),
             (_, Some(legato)) => &legato.instrument,
@@ -84,7 +93,7 @@ impl Course {
                 shape => shape,
             };
             Course {
-                loudness: NOTE_LOUDNESS - softer,
+                loudness: NOTE_LOUDNESS - softer - shut_in(clip, swell_box, hz, rate),
                 shape,
             }
         };
@@ -217,6 +226,17 @@ fn muted(palm: PalmMute, hz: f64) -> (f64, f64) {
     )
 }
 
+/// How much softer, in dB, a note at `hz` is for how far the swell box of `clip` is
+/// closed: as the box takes at [`HEARD_AT`] times its pitch.
+fn shut_in(clip: &Clip, swell_box: Option<SwellBox>, hz: f64, rate: u32) -> f64 {
+    match (swell_box, clip.sound().map(Sound::swell)) {
+        (Some(shutters), Some(swell)) if swell != Swell::OPEN => {
+            shutters.takes(swell, hz * HEARD_AT, rate)
+        }
+        _ => 0.0,
+    }
+}
+
 /// How loud plans and finished audio are together: their energies summed in
 /// steps of 100 ms, as if no two notes had a partial in common, but for the
 /// same sound started twice at once, whose samples add.
@@ -316,7 +336,7 @@ impl Sounding<'_> {
     /// in.
     fn amplitudes(&self, step: u64, rate: f64, out: &mut BTreeMap<u64, f64>) {
         let (plan, p) = (self.plan, self.placement);
-        let course = Course::of(&plan.clips()[p.clip]);
+        let course = Course::of(&plan.clips()[p.clip], plan.swell_box(), rate as u32);
         let at = self.start + p.at;
         let end = at + p.count as u64;
         let mut from = at;

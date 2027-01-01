@@ -1,5 +1,5 @@
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument, PalmMute};
+use crate::instrument::{Capability, Instrument, PalmMute, Swell};
 use crate::renderer::check_emphases;
 use crate::time::Micros;
 
@@ -39,6 +39,15 @@ impl Sound {
             Sound::Note(note) | Sound::Release(note) => note.palm_mute,
             Sound::Chord(chord) => chord.palm_mute,
             Sound::Hit(_) => PalmMute::OFF,
+        }
+    }
+
+    /// How far the swell box is open.
+    pub(crate) fn swell(&self) -> Swell {
+        match self {
+            Sound::Note(note) | Sound::Release(note) => note.swell,
+            Sound::Chord(chord) => chord.swell,
+            Sound::Hit(_) => Swell::OPEN,
         }
     }
 }
@@ -82,6 +91,10 @@ pub struct Note {
     /// [`PalmMute::OFF`] on an instrument without it ([`Capability::PalmMute`]),
     /// all but the guitar, is [`Error::Unsupported`].
     pub palm_mute: PalmMute,
+    /// How far the swell box stands open, by default wide. It stays there for
+    /// the whole note. Any but [`Swell::OPEN`] on an instrument without one
+    /// ([`Capability::Swell`]), all but the organ, is [`Error::Unsupported`].
+    pub swell: Swell,
 }
 
 impl Note {
@@ -97,6 +110,7 @@ impl Note {
             key: None,
             emphasis: 0.0,
             palm_mute: PalmMute::OFF,
+            swell: Swell::OPEN,
         }
     }
 
@@ -116,6 +130,11 @@ impl Note {
     /// Played with the palm on the strings, [`Note::palm_mute`].
     pub fn palm_mute(self, palm_mute: PalmMute) -> Note {
         Note { palm_mute, ..self }
+    }
+
+    /// Played with the swell box this far open, [`Note::swell`].
+    pub fn swell(self, swell: Swell) -> Note {
+        Note { swell, ..self }
     }
 
     /// The note played on `key`, [`Note::key`].
@@ -176,6 +195,10 @@ pub struct Chord {
     /// at all. Any but [`PalmMute::OFF`] on an instrument without it ([`Capability::PalmMute`]),
     /// all but the guitar, is [`Error::Unsupported`].
     pub palm_mute: PalmMute,
+    /// How far the swell box stands open, by default wide. It stays there for
+    /// the whole chord. Any but [`Swell::OPEN`] on an instrument without one
+    /// ([`Capability::Swell`]), all but the organ, is [`Error::Unsupported`].
+    pub swell: Swell,
     /// The written key of each of `hz`, as [`Note::key`], given by the
     /// planner; empty: none.
     pub(crate) keys: Vec<u8>,
@@ -200,6 +223,7 @@ impl Chord {
             seed: 0,
             emphasis: Vec::new(),
             palm_mute: PalmMute::OFF,
+            swell: Swell::OPEN,
             keys: Vec::new(),
         }
     }
@@ -231,6 +255,11 @@ impl Chord {
     /// Struck with the palm on the strings, [`Chord::palm_mute`].
     pub fn palm_mute(self, palm_mute: PalmMute) -> Chord {
         Chord { palm_mute, ..self }
+    }
+
+    /// Struck with the swell box this far open, [`Chord::swell`].
+    pub fn swell(self, swell: Swell) -> Chord {
+        Chord { swell, ..self }
     }
 
     /// The offsets [`Spread::Natural`] plays for these notes, direction,

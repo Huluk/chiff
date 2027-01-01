@@ -4,19 +4,21 @@ use core::f64::consts::{PI, SQRT_2};
 use core::fmt;
 
 use super::OrganStops;
-use crate::synth::filters::{Biquad, filter_in_place};
+use crate::synth::filters::{Biquad, filter_in_place, magnitude_at};
 
 /// How far the shutters of the organ's swell box stand open, in per cent.
 /// The further they close, the quieter and duller the organ; open, the
 /// default, they change nothing. Each step of the pedal takes as many dB
-/// as the last.
+/// as the last. All stops stand in the box.
 ///
 /// ```
-/// use chiff::{Organ, Swell};
+/// use chiff::{Instrument, Micros, Note, Organ, Swell};
 ///
-/// let echo = Organ::default().swell(Swell::percent(25));
+/// let organ = Instrument::Organ(Organ::default());
+/// let note = Note::new(organ, 440.0, Micros(500_000));
+/// assert_eq!(note.swell, Swell::OPEN);
+/// let echo = note.swell(Swell::percent(25));
 /// assert_eq!(echo.swell.open(), 25);
-/// assert_eq!(Organ::default().swell, Swell::OPEN);
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Swell {
@@ -70,6 +72,11 @@ impl SwellBox {
         SwellBox { level, shelf, hz }
     }
 
+    /// How many dB the box takes at `hz` with its shutters at `swell`.
+    pub(crate) fn takes(self, swell: Swell, hz: f64, rate: u32) -> f64 {
+        -20.0 * magnitude_at(self.filter(swell, rate), hz, rate).log10()
+    }
+
     /// The box with its shutters at `swell`, as a filter at `rate`: a
     /// second-order high shelf (Bristow-Johnson's, of the steepest slope that
     /// does not overshoot), every dB in proportion to how far it is closed.
@@ -92,9 +99,9 @@ impl SwellBox {
     }
 }
 
-/// `samples` of a note at `rate` as heard through the box of `stops` with its
+/// `samples` of a note or a chord at `rate` as heard through the box of `stops` with its
 /// shutters at `swell`; open, not touched.
-pub(super) fn through(
+pub(crate) fn through(
     stops: &OrganStops,
     swell: Swell,
     rate: u32,
@@ -116,7 +123,7 @@ pub(super) fn through(
 #[cfg(feature = "tuning")]
 pub mod tuning {
     use super::{OrganStops, Swell, SwellBox};
-    use crate::synth::filters::{filter_in_place, magnitude_at};
+    use crate::synth::filters::filter_in_place;
 
     /// The box of `stops`: its level, its shelf and the shelf's Hz.
     pub fn shipped(stops: &OrganStops) -> [f64; 3] {
@@ -126,8 +133,7 @@ pub mod tuning {
 
     /// How many dB `[level, shelf, hz]` takes at `at` Hz, closed.
     pub fn takes([level, shelf, hz]: [f64; 3], at: f64, rate: u32) -> f64 {
-        let filter = SwellBox::new(level, shelf, hz).filter(Swell::CLOSED, rate);
-        -20.0 * magnitude_at(filter, at, rate).log10()
+        SwellBox::new(level, shelf, hz).takes(Swell::CLOSED, at, rate)
     }
 
     /// `values` through the closed box `[level, shelf, hz]`.

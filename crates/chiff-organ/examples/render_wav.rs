@@ -54,13 +54,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let (midi, ms) = n.split_once(':').ok_or(format!("{n}: want midi:ms"))?;
             let (start, length) = (at, Micros::from_millis(ms.parse()?));
             at.0 += length.0;
-            let note = TrackNote::new(Pitch::Key(midi.parse()?), start, length);
+            let note = TrackNote::new(Pitch::Key(midi.parse()?), start, length).swell(swell);
             Ok(Event::Note(note))
         })
         .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
 
     let session = Session::new(48_000)?.with_data(chiff_organ::data());
-    let organ = Organ::default().registration(registration).swell(swell);
+    let organ = Organ::default().registration(registration);
     let track = Track::new(Instrument::Organ(organ), Style::Melody, events);
     let sound = session.render(&track)?;
 

@@ -48,7 +48,7 @@ and the bits of its vibrato), the model's
 `revision`, the sample rate, the kind of sound, the bits of each Hz, a
 chord's accent, direction and spread, the bits of an emphasis other than
 0 (`-e`, of a chord's notes apart by `_`), the palm on a guitar's strings
-(`-palm50`), a hit's strength (`hit`, `hit-acc`), and the seed where the model uses one (not on the plain tone
+(`-palm50`), how far the organ's swell box is open where not wide (`-swell25`), a hit's strength (`hit`, `hit-acc`), and the seed where the model uses one (not on the plain tone
 or the metronome), and a note's tongued onset
 (none at an attack fraction of 1, which sounds as `Onset::Natural`)
 and, for the start alone of a tongued note in a melody, `start`. On the
