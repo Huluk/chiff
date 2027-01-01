@@ -413,6 +413,11 @@ mod tests {
         let two = [(0, true), (E, false), (Q, true), (3 * E, false)];
         for (metre, bar, pattern) in [
             (Metre::new(3, 4), 3 * Q, &waltz[..]),
+            (
+                Metre::new(3, 8),
+                3 * E,
+                &waltz.map(|(at, down)| (at / 2, down)),
+            ),
             (Metre::new(6, 8), 3 * Q, &jig),
             (Metre::new(4, 4), 4 * Q, &four),
             (Metre::new(2, 2), 4 * Q, &four),
@@ -482,6 +487,20 @@ mod tests {
         let jig = tune(0, 6, Q).metre(Metre::new(6, 8));
         let bar = [(0, &[48][..]), (2, upper), (3, &[43]), (5, upper)];
         assert_eq!(keys(&styled(&jig, &[(0, C)], style), 3 * Q), bar);
+    }
+
+    #[test]
+    fn plays_three_eighths_as_a_waltz() {
+        let chords = [(0, C), (9 * Q, G), (17 * Q, C)];
+        let halved = chords.map(|(tick, chord)| (tick / 2, chord));
+        for style in STYLES {
+            let quarters = styled(&tune(0, 21, Q).metre(Metre::new(3, 4)), &chords, style);
+            let eighths = styled(&tune(0, 21, E).metre(Metre::new(3, 8)), &halved, style);
+            let of = |s: &Strum, by| (s.start * by, s.length * by, s.keys.clone(), s.gain_db);
+            let quarters: Vec<_> = quarters.iter().map(|s| of(s, 1)).collect();
+            let eighths: Vec<_> = eighths.iter().map(|s| of(s, 2)).collect();
+            assert_eq!(eighths, quarters, "{style:?}");
+        }
     }
 
     #[test]
