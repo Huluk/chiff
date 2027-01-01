@@ -4,7 +4,8 @@
 //!
 //! Writes 48 kHz, 16-bit, mono WAV files into DIR: `styles.wav`, the same chords in each
 //! style, one after another; `ode-STYLE.wav`, Beethoven's Ode to Joy on a flute over
-//! them; `lullaby-STYLE.wav`, Brahms's lullaby, in 3/4. The tunes are in the public
+//! them; `lullaby-STYLE.wav`, Brahms's lullaby, in 3/4; `jig.wav` and `greensleeves.wav`,
+//! The Irish Washerwoman as a jig and Greensleeves as folk, in 6/8. The tunes are in the public
 //! domain. Prints the strokes of the first two bars.
 
 use chiff::arrange::{Chord, ChordKind, Metre, StrumStyle, Strumming, Tune, TuneNote, strums};
@@ -33,6 +34,14 @@ const ODE: &str = "64:1 64:1 65:1 67:1 67:1 65:1 64:1 62:1 60:1 60:1 62:1 64:1 6
 const LULLABY: &str = "69:.5 69:.5 72:1.5 69:.5 69:1 72:2 69:.5 72:.5 77:1 76:1.5 74:.5 \
                        74:1 72:1 67:.5 69:.5 70:1 67:1 67:.5 69:.5 70:2 \
                        67:.5 70:.5 76:.5 74:.5 72:1 76:1 77:3";
+const JIG: &str = "74:.5 72:.5 71:.5 67:.5 67:.5 62:.5 67:.5 67:.5 71:.5 67:.5 71:.5 74:.5 72:.5 71:.5 \
+                   72:.5 69:.5 69:.5 64:.5 69:.5 69:.5 72:.5 69:.5 72:.5 76:.5 74:.5 72:.5 \
+                   71:.5 67:.5 67:.5 62:.5 67:.5 67:.5 71:.5 67:.5 71:.5 74:.5 72:.5 71:.5 \
+                   72:.5 71:.5 72:.5 69:.5 74:.5 72:.5 71:.5 67:.5 67:.5 67:1";
+const GREENSLEEVES: &str = "69:.5 72:1 74:.5 76:.75 77:.25 76:.5 74:1 71:.5 67:.75 69:.25 71:.5 \
+                            72:1 69:.5 69:.75 68:.25 69:.5 71:1 68:.5 64:1 69:.5 \
+                            72:1 74:.5 76:.75 77:.25 76:.5 74:1 71:.5 67:.75 69:.25 71:.5 \
+                            72:.75 71:.25 69:.5 68:.75 66:.25 68:.5 69:3";
 
 fn tune(notes: &str) -> Res<Tune> {
     let mut at = 0;
@@ -158,6 +167,43 @@ fn main() -> Res<()> {
             format!("{dir}/lullaby-{name}.wav"),
             &render(&[&guitar, &flute])?,
         )?;
+    }
+
+    let (d, e) = (major(2), major(4));
+    let two = Chord::new(9, ChordKind::Minor);
+    // Each chord with the eighth it starts on, after the upbeat.
+    let jig = [(0, g), (12, two), (24, g), (36, c), (39, d), (42, g)];
+    let slow = [
+        (0, two),
+        (6, g),
+        (12, two),
+        (18, e),
+        (24, two),
+        (30, g),
+        (36, two),
+        (39, e),
+    ];
+    let slow = slow.into_iter().chain([(42, two)]).collect();
+    for (name, style, notes, upbeat, bpm, below) in [
+        ("jig", StrumStyle::Jig, JIG, 2, 165.0, jig.to_vec()),
+        (
+            "greensleeves",
+            StrumStyle::Folk,
+            GREENSLEEVES,
+            1,
+            84.0,
+            slow,
+        ),
+    ] {
+        let upbeat = upbeat * Q / 2;
+        let song = tune(notes)?.metre(Metre::new(6, 8)).downbeat(upbeat);
+        let below = below.into_iter();
+        let below: Vec<_> = below
+            .map(|(at, chord)| (upbeat + at * Q / 2, chord))
+            .collect();
+        let how = (style, bpm, false);
+        let (guitar, flute) = tracks(name, &song, &below, how)?;
+        write(format!("{dir}/{name}.wav"), &render(&[&guitar, &flute])?)?;
     }
     Ok(())
 }

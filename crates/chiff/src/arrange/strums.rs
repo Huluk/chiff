@@ -219,11 +219,7 @@ impl Strokes<'_> {
     /// On each beat and between them.
     fn strike_beats(&mut self, grid: &Grid, eighth: i64, (start, lasts): (i64, i64), last: i64) {
         let beat = grid.beat_at(start);
-        let up = if grid.is_compound(start) {
-            beat / 3 * 2
-        } else {
-            beat / 2
-        };
+        let between = self.style.off_beat(beat, grid.is_compound(start), eighth);
         // A bar may be far longer than the tune.
         let mut at = grid.between(start, self.within.start).max(0) / beat * beat;
         while at < lasts {
@@ -233,11 +229,10 @@ impl Strokes<'_> {
             }
             let (strings, gain_db) = self.style.on_beat(at / beat, grid.is_bar_line(tick));
             self.strike(tick, strings, gain_db);
-            if let Some((first, step, strings, gain_db)) = self.style.off_beat(beat, up, eighth) {
-                let mut by = first;
-                while by < beat && grid.moved(tick, by) <= last {
-                    self.strike(grid.moved(tick, by), strings, gain_db);
-                    by += step;
+            for &(by, strings, gain_db) in &between {
+                let tick = grid.moved(tick, by);
+                if tick <= last {
+                    self.strike(tick, strings, gain_db);
                 }
             }
             at += beat;
@@ -566,6 +561,34 @@ mod tests {
     }
 
     #[test]
+    fn strums_a_jig_in_threes() {
+        for beats in [6, 9, 12] {
+            let song = tune(0, 24, Q).metre(Metre::new(beats, 8));
+            let strums = styled(&song, &[(0, C)], StrumStyle::Jig);
+            let bar = i64::from(beats) * E;
+            let down = [true, false, true].into_iter().cycle();
+            let pattern: Vec<_> = (0..bar).step_by(E as usize).zip(down).collect();
+            assert_eq!(strokes(&strums, 0, bar), pattern);
+            assert_eq!(strokes(&strums, bar, 2 * bar), pattern);
+            // The beats are the strong ones.
+            let level = |i: usize| strums[i].gain_db;
+            assert!(level(3) > level(2) && level(2) > level(1));
+        }
+        for metre in [Metre::new(4, 4), Metre::new(3, 4), Metre::new(2, 4)] {
+            let song = tune(0, 24, Q).metre(metre);
+            let chords = [(0, C), (2 * Q, G)];
+            let strums = styled(&song, &chords, StrumStyle::Jig);
+            let folk = plain(&song, &chords);
+            // All but the last, which is the whole chord.
+            let of = |s: &Strum| (s.start, s.keys.clone(), s.direction, s.gain_db);
+            let but_last = |strums: &[Strum]| -> Vec<_> {
+                strums[..strums.len() - 1].iter().map(of).collect()
+            };
+            assert_eq!(but_last(&strums), but_last(&folk));
+        }
+    }
+
+    #[test]
     fn strikes_every_beat_calmly() {
         let strums = styled(&tune(0, 8, Q), &[(0, C)], StrumStyle::Calm);
         let bar = [0, 1, 2, 3].map(|beat| (beat * Q, true));
@@ -575,8 +598,9 @@ mod tests {
         assert_eq!(strokes(&strums, 0, 3 * Q), [(0, true), (3 * E, true)]);
     }
 
-    const STYLES: [StrumStyle; 5] = [
+    const STYLES: [StrumStyle; 6] = [
         StrumStyle::Folk,
+        StrumStyle::Jig,
         StrumStyle::Calm,
         StrumStyle::BassAndStrum,
         StrumStyle::Rock,

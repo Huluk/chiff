@@ -10,6 +10,9 @@ pub enum StrumStyle {
     /// Down and up, open: goes with most songs.
     #[default]
     Folk,
+    /// Down, up, down on every three eighths: jigs, slip jigs and other quick tunes in
+    /// 6/8, 9/8 and 12/8. In other metres as [`StrumStyle::Folk`].
+    Jig,
     /// One stroke down on each beat, left to ring: slow songs.
     Calm,
     /// The bass on the strong beats, the chord after it: country and dances.
@@ -93,6 +96,14 @@ const fn muted(eighth: i64) -> Stroke {
 
 const THREE_FOUR: &[Stroke] = &[all(0, 0.0), down(2, -2.6), down(4, -3.1), up(5, -4.7)];
 const SIX_EIGHT: &[Stroke] = &[all(0, 0.0), up(2, -3.7), down(3, -1.3), up(5, -3.7)];
+const JIG: &[Stroke] = &[
+    all(0, 0.0),
+    up(1, WITHIN_THREE),
+    down(2, END_OF_THREE),
+    down(3, -1.3),
+    up(4, WITHIN_THREE),
+    down(5, END_OF_THREE),
+];
 const FOUR_FOUR: &[Stroke] = &[
     all(0, 0.0),
     down(2, -2.9),
@@ -172,6 +183,10 @@ const BOSSA: [&[Stroke]; 2] = [
 const ON_BEAT: f64 = -2.2;
 const OFF_BEAT: f64 = -3.9;
 
+/// On the second and the third part of a beat in threes.
+const WITHIN_THREE: f64 = -4.7;
+const END_OF_THREE: f64 = -3.1;
+
 /// A chord after its bass, and a bass on a later beat than the first.
 const STRUM: f64 = -2.0;
 const LATER_BASS: f64 = -1.0;
@@ -196,10 +211,11 @@ impl StrumStyle {
         let three = metre == Metre::new(3, 4);
         let four = bar == 8 * eighth;
         let strokes = match self {
-            StrumStyle::Folk if three => THREE_FOUR,
+            StrumStyle::Folk | StrumStyle::Jig if three => THREE_FOUR,
             StrumStyle::Folk if metre == Metre::new(6, 8) => SIX_EIGHT,
-            StrumStyle::Folk if four && changes => FOUR_FOUR_CHANGING,
-            StrumStyle::Folk if four => FOUR_FOUR,
+            StrumStyle::Jig if metre == Metre::new(6, 8) => JIG,
+            StrumStyle::Folk | StrumStyle::Jig if four && changes => FOUR_FOUR_CHANGING,
+            StrumStyle::Folk | StrumStyle::Jig if four => FOUR_FOUR,
             StrumStyle::Calm if four => CALM_FOUR,
             StrumStyle::BassAndStrum if three => {
                 // The bar in which a chord starts late is not one of its own.
@@ -222,8 +238,10 @@ impl StrumStyle {
     /// The stroke on a beat that is no bar line, the `beat`th from 0 on, or on one.
     pub(super) fn on_beat(self, beat: i64, bar_line: bool) -> (Strings, f64) {
         match self {
-            StrumStyle::Folk | StrumStyle::Calm if bar_line => (Strings::All, 0.0),
-            StrumStyle::Folk | StrumStyle::Calm => (Strings::Upper, ON_BEAT),
+            StrumStyle::Folk | StrumStyle::Jig | StrumStyle::Calm if bar_line => {
+                (Strings::All, 0.0)
+            }
+            StrumStyle::Folk | StrumStyle::Jig | StrumStyle::Calm => (Strings::Upper, ON_BEAT),
             StrumStyle::BassAndStrum | StrumStyle::BossaNova if bar_line => (Strings::Bass, 0.0),
             StrumStyle::BassAndStrum if beat % 2 == 1 => (Strings::Fifth, LATER_BASS),
             StrumStyle::BossaNova if beat % 2 == 1 => (Strings::FifthBelow, LATER_BASS),
@@ -233,22 +251,35 @@ impl StrumStyle {
         }
     }
 
-    /// The strokes between a beat of `beat` ticks and the next: from the first on, how
-    /// far apart, and what. `up` is its second half or last third.
+    /// The strokes between a beat of `beat` ticks and the next, in order, each with the
+    /// ticks since the beat. `compound`: the beat is in threes.
     pub(super) fn off_beat(
         self,
         beat: i64,
-        up: i64,
+        compound: bool,
         eighth: i64,
-    ) -> Option<(i64, i64, Strings, f64)> {
+    ) -> Vec<(i64, Strings, f64)> {
+        // No shorter than a sixteenth.
+        if beat % eighth != 0 {
+            return Vec::new();
+        }
+        let third = beat / 3;
+        let later = if compound { 2 * third } else { beat / 2 };
         match self {
-            // No shorter than a sixteenth.
-            _ if beat % eighth != 0 => None,
-            StrumStyle::Folk => Some((up, beat, Strings::Treble, OFF_BEAT)),
-            StrumStyle::Calm => None,
-            StrumStyle::BassAndStrum => Some((up, beat, Strings::Upper, STRUM)),
-            StrumStyle::Rock => Some((eighth, eighth, Strings::Muted, MUTED)),
-            StrumStyle::BossaNova => Some((up, beat, Strings::Plucked, STRUM)),
+            StrumStyle::Jig if compound => vec![
+                (third, Strings::Treble, WITHIN_THREE),
+                (2 * third, Strings::Upper, END_OF_THREE),
+            ],
+            StrumStyle::Folk | StrumStyle::Jig => vec![(later, Strings::Treble, OFF_BEAT)],
+            StrumStyle::Calm => Vec::new(),
+            StrumStyle::BassAndStrum => vec![(later, Strings::Upper, STRUM)],
+            StrumStyle::Rock => {
+                let eighths = 1..beat / eighth;
+                eighths
+                    .map(|i| (i * eighth, Strings::Muted, MUTED))
+                    .collect()
+            }
+            StrumStyle::BossaNova => vec![(later, Strings::Plucked, STRUM)],
         }
     }
 

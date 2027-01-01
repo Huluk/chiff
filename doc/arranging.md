@@ -230,6 +230,7 @@ Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
 | `StrumStyle` | In 4/4 | Goes with |
 |---|---|---|
 | `Folk`, the default | down and up, [by the metre](#strokes-of-folk) | most songs |
+| `Jig` | as `Folk`; its own in 6/8, 9/8 and 12/8 | jigs, slip jigs and other quick tunes in threes |
 | `Calm` | a stroke down on each beat, left to ring | slow songs |
 | `BassAndStrum` | a bass string on 1 and 3, the root and then its fifth, the chord on 2 and 4 | country, dances, waltzes |
 | `Rock` | down on every eighth, [muted by the palm](instruments/guitar.md#palm-mutes) but on 2 and 4 | rock and pop |
@@ -237,11 +238,14 @@ Choose how it strums with `Strumming::default().style(StrumStyle::Rock)`:
 
 | In other bars | |
 |---|---|
+| `Jig` | in 6/8, 9/8 and 12/8 down, up, down on the three eighths of each beat, the first the strongest |
 | `Calm` | down on each beat; in 6/8 on both |
 | `BassAndStrum` | in 3/4 bass, chord, chord, the bass changing between root and fifth from bar to bar; else a bass on each beat and the chord after it |
 | `Rock` | in 3/4 open on 2 and 3; else on every second beat |
 | `BossaNova` | in 2/4 the pattern of 4/4 twice as fast, as it is often written; else as `BassAndStrum`, plucked |
 
+- `Jig` strikes every eighth and drives the tune on. For a slow song in 6/8, as Greensleeves,
+  take `Folk`, with two strokes to a beat, or `Calm`, with one.
 - For `BossaNova` take a classical guitar plucked with the
   [finger](instruments/guitar.md). For `Rock` a steel-string one.
 - The last stroke is always a whole, open chord, except in `Folk`, which ends as its pattern

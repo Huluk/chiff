@@ -344,6 +344,7 @@ mod tests {
         };
         assert_eq!(styled("folk"), expected);
         assert_eq!(styled("calm")[1]["start"], 4);
+        assert_eq!(styled("jig")[1]["start"], 4);
         assert_eq!(styled("bass_and_strum")[0]["keys"], json!([48]));
         let rock = &styled("rock")[0];
         assert_eq!(

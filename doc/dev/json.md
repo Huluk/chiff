@@ -429,7 +429,7 @@ strum it ([strums](../arranging.md#strums)); `chiff_arrange_grip` reads a chord.
 ```text
 strumming   = {"chords": [[ticks, chord], ...], "from"?: ticks = 0,
                "tuning"?: tuning | null = {"table": "equal"},
-               "style"?: "folk" | "calm" | "bass_and_strum" | "rock"
+               "style"?: "folk" | "jig" | "calm" | "bass_and_strum" | "rock"
                          | "bossa_nova" = "folk"}
 grip        = {"chord": chord, "tuning"?: tuning | null = {"table": "equal"}}
 strum       = {"keys": [u8, ...], "start": ticks, "length": ticks,

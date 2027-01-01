@@ -166,6 +166,7 @@ impl Harmony {
 pub enum StrumStyle {
     #[default]
     Folk,
+    Jig,
     Calm,
     BassAndStrum,
     Rock,
