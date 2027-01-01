@@ -21,7 +21,8 @@ pub struct Strum {
     pub length: i64,
     /// Rising for a stroke down from the lowest string, falling for one up.
     pub direction: Direction,
-    /// 0 for a stroke on a bar line, less for others.
+    /// 0 for a whole chord on a bar line, less for others. A bass string alone is softer than
+    /// a chord, as it would else be struck far harder than any string of one.
     pub gain_db: f64,
     /// How strongly every string is struck, for
     /// [`TrackChord::emphasis`](crate::TrackChord::emphasis): 0 on a bar line, less
@@ -98,6 +99,17 @@ const CHANGE_ON_BEAT: f64 = -1.4;
 /// A chord of a chant that goes on into the next phrase.
 const STRUCK_AGAIN: f64 = -1.4;
 
+/// How far a bass string alone is over its share of the whole chord, in dB: the thumb's
+/// notes lead, but are strings of the same guitar. By judgement.
+const THUMB: f64 = 3.0;
+
+/// The level of one string alone, where a chord of `strings` is at 0 dB. A chord is as
+/// loud as one note, so each of its strings has only its share of that.
+fn alone(strings: usize) -> f64 {
+    let share = -10.0 * (strings as f64).log10();
+    ((share + THUMB).min(0.0) * 10.0).round() / 10.0
+}
+
 /// How much more gently a stroke is struck for each dB it is softer. By ear.
 const GENTLER: f64 = 0.04;
 
@@ -154,6 +166,7 @@ impl Strokes<'_> {
             None => grip.highest(count),
         };
         let bass = &keys[..1];
+        let whole = keys.len();
         let fifth = [grip.fifth()];
         let keys = match strings {
             Strings::All => keys.to_vec(),
@@ -184,7 +197,11 @@ impl Strokes<'_> {
                 Strings::Treble => Direction::Falling,
                 _ => Direction::Rising,
             },
-            gain_db,
+            gain_db: if strings.is_alone() {
+                gain_db + alone(whole)
+            } else {
+                gain_db
+            },
             emphasis: gentler(gain_db),
             palm_mute: match strings {
                 Strings::Muted => PalmMute::USUAL,
@@ -486,6 +503,39 @@ mod tests {
         let jig = tune(0, 6, Q).metre(Metre::new(6, 8));
         let bar = [(0, &[48][..]), (2, upper), (3, &[43]), (5, upper)];
         assert_eq!(keys(&styled(&jig, &[(0, C)], style), 3 * Q), bar);
+    }
+
+    /// 3 dB over its share of the whole chord, in every style and of any grip.
+    #[test]
+    fn strikes_a_string_alone_softer_than_a_chord() {
+        for (style, later) in [
+            (StrumStyle::BassAndStrum, -1.0),
+            (StrumStyle::BossaNova, -1.0),
+            (StrumStyle::Habanera, -2.5),
+        ] {
+            // The grip of C has five strings, that of G six.
+            for (chord, bass) in [(C, -4.0), (G, -4.8)] {
+                let strums = styled(&tune(0, 16, Q), &[(0, chord)], style);
+                let alone = strums.iter().filter(|s| s.keys.len() == 1);
+                let alone: Vec<_> = alone.map(|s| (s.gain_db, s.emphasis)).collect();
+                // The bossa nova starts on a chord, its first bass is a later one.
+                let first = [(bass, 0.0), (bass + later, gentler(later))];
+                let first = &first[usize::from(style == StrumStyle::BossaNova)..];
+                let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+                let same = alone.iter().zip(first);
+                assert!(
+                    same.clone().all(|(a, b)| near(a.0, b.0) && near(a.1, b.1)),
+                    "{style:?} {alone:?}"
+                );
+            }
+        }
+        // Where the chord is two strings only, one is nearly as loud as both.
+        let mut offsets = [0.0; 12];
+        offsets[7] = -20.0;
+        let how = Strumming::default().style(StrumStyle::BassAndStrum);
+        let how = how.tuning(TuningTable::twelve(offsets));
+        let strums = strums(&tune(0, 8, Q), &[(0, C)], &how).unwrap();
+        assert_eq!((strums[0].keys.len(), strums[0].gain_db), (1, 0.0));
     }
 
     #[test]

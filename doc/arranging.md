@@ -276,6 +276,8 @@ What holds for every style:
   others only its upper strings, and softer.
 - A softer stroke is struck more gently and sounds duller: `Strum::emphasis`, one value for
   all its strings. Leave it out and it is only quieter.
+- A bass string alone is 3 to 5 dB softer than the whole chord, so that it does not stick
+  out: chiff makes a chord [as loud as one note](concepts.md#loudness).
 - Each string rings until it is struck again or the chord changes. `Strum::length` lasts
   until the last string of the stroke stops, so strokes overlap: the bass of a chord rings
   under the strokes after it.
