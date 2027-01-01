@@ -4,7 +4,7 @@ use crate::arrange::error::TuneError;
 use crate::arrange::grips::{Grip, gripped, is_equal, two_strings};
 use crate::arrange::harmony::Chord;
 use crate::arrange::metre::Grid;
-use crate::arrange::strum_styles::{Strings, StrumStyle};
+use crate::arrange::strum_styles::{Pattern, Strings, StrumStyle};
 use crate::arrange::tune::Tune;
 use crate::{Direction, Micros, PalmMute, Pitch, Spread, TrackChord, TuningTable};
 
@@ -116,7 +116,7 @@ struct Struck {
 
 /// The strokes written so far, in any order; of those at one tick the first counts.
 struct Strokes<'a> {
-    style: StrumStyle,
+    pattern: &'static Pattern,
     /// Each chord's start and grip.
     changes: &'a [(i64, Grip)],
     /// The strokes start from here on and end before there.
@@ -203,13 +203,13 @@ impl Strokes<'_> {
         let begun = self.changes.partition_point(|change| change.0 <= start);
         let since = self.changes[begun.saturating_sub(1)].0;
         let place = (start, tune.downbeat, since);
-        let bar = self.style.bar(grid, place, tune.quarter, changes.is_ok());
-        let Some((strokes, eighth)) = bar else {
+        let bar = self.pattern.bar(grid, place, tune.quarter, changes.is_ok());
+        let Some((strokes, part)) = bar else {
             return self.strike_beats(grid, eighth, (start, lasts), last);
         };
         for stroke in strokes {
-            let tick = grid.moved(start, stroke.eighth * eighth);
-            if stroke.eighth * eighth >= lasts || tick > last {
+            let tick = grid.moved(start, stroke.part * part);
+            if stroke.part * part >= lasts || tick > last {
                 break;
             }
             self.strike(tick, stroke.strings, stroke.gain_db);
@@ -219,7 +219,7 @@ impl Strokes<'_> {
     /// On each beat and between them.
     fn strike_beats(&mut self, grid: &Grid, eighth: i64, (start, lasts): (i64, i64), last: i64) {
         let beat = grid.beat_at(start);
-        let between = self.style.off_beat(beat, grid.is_compound(start), eighth);
+        let between = self.pattern.off_beat(beat, grid.is_compound(start), eighth);
         // A bar may be far longer than the tune.
         let mut at = grid.between(start, self.within.start).max(0) / beat * beat;
         while at < lasts {
@@ -227,9 +227,9 @@ impl Strokes<'_> {
             if tick > last {
                 break;
             }
-            let (strings, gain_db) = self.style.on_beat(at / beat, grid.is_bar_line(tick));
+            let (strings, gain_db) = self.pattern.on_beat(at / beat, grid.is_bar_line(tick));
             self.strike(tick, strings, gain_db);
-            for &(by, strings, gain_db) in &between {
+            for &(by, (strings, gain_db)) in &between {
                 let tick = grid.moved(tick, by);
                 if tick <= last {
                     self.strike(tick, strings, gain_db);
@@ -241,12 +241,11 @@ impl Strokes<'_> {
 
     /// Strikes each new chord, where no stroke of the style with its bass does.
     fn strike_changes(&mut self, grid: Option<&Grid>) {
-        let folk = self.style == StrumStyle::Folk;
         let mut changes = Vec::new();
         for &(tick, _) in self.changes {
             // They are in order still, one at a tick.
             let struck = self.struck.binary_search_by_key(&tick, |s| s.tick);
-            if !folk && struck.is_ok_and(|at| self.struck[at].strings.has_bass()) {
+            if !self.pattern.plain && struck.is_ok_and(|at| self.struck[at].strings.has_bass()) {
                 continue;
             }
             let gain_db = match grid.map_or(1.0, |grid| grid.weight(tick)) {
@@ -258,7 +257,7 @@ impl Strokes<'_> {
         }
         let before = core::mem::take(&mut self.struck);
         for (tick, gain_db) in changes {
-            self.strike(tick, self.style.whole(), gain_db);
+            self.strike(tick, self.pattern.whole, gain_db);
         }
         self.struck.extend(before);
     }
@@ -303,7 +302,7 @@ pub(super) fn strummed(
         from = from.max(first_chord);
     }
     let mut strokes = Strokes {
-        style: strumming.style,
+        pattern: strumming.style.pattern(),
         changes: &changes,
         within: from..end,
         tuning: (!is_equal(&strumming.tuning)).then_some(&strumming.tuning),
@@ -315,7 +314,7 @@ pub(super) fn strummed(
         }
         strokes.strike_changes(Some(grid));
     } else {
-        strokes.style = StrumStyle::Folk;
+        strokes.pattern = StrumStyle::Folk.pattern();
         let next = tune.notes.windows(2).filter(|pair| pair[0].phrase_end);
         for start in next.map(|pair| pair[1].start) {
             strokes.strike(start, Strings::All, STRUCK_AGAIN);
@@ -327,10 +326,10 @@ pub(super) fn strummed(
     strokes.struck.sort_by_key(|struck| struck.tick);
     strokes.struck.dedup_by_key(|struck| struck.tick);
     // A song does not end on a bass or a muted stroke.
-    if strokes.style != StrumStyle::Folk
+    if !strokes.pattern.plain
         && let Some(last) = strokes.struck.last_mut()
     {
-        last.strings = strokes.style.whole();
+        last.strings = strokes.pattern.whole;
     }
     let struck = strokes.struck.iter();
     let mut strums: Vec<Strum> = struck.map(|struck| strokes.strum(struck)).collect();
@@ -580,6 +579,40 @@ mod tests {
     }
 
     #[test]
+    fn plucks_a_habanera_over_its_bass() {
+        let style = StrumStyle::Habanera;
+        let chord = &[48, 55, 60, 64][..];
+        let bar = [(0, &[48][..]), (3, &[43]), (4, chord), (6, &[43])];
+        let four = styled(&tune(0, 8, Q), &[(0, C)], style);
+        assert_eq!(keys(&four, 4 * Q), bar);
+        // In 2/4 the same in sixteenths.
+        let sixteenth = |strums: &[Strum]| -> Vec<_> {
+            let bar = strums.iter().filter(|s| s.start < 2 * Q);
+            bar.map(|s| (s.start / (E / 2), s.keys.clone())).collect()
+        };
+        let two = tune(0, 8, Q).metre(Metre::new(2, 4));
+        let bar = bar.map(|(at, keys)| (at, keys.to_vec()));
+        assert_eq!(sixteenth(&styled(&two, &[(0, C)], style)), bar);
+        // A chord that is new on the second beat comes with its own bass.
+        let changed = sixteenth(&styled(&two, &[(0, C), (Q, G)], style));
+        assert_eq!(changed[2].0, 4);
+        assert_eq!((changed[2].1[0], changed[2].1.len()), (43, 4));
+        assert_eq!(changed[3], (6, vec![50]));
+        // In other metres a bass on each beat and the chord after it.
+        let three = styled(&tune(0, 6, Q).metre(Metre::new(3, 4)), &[(0, C)], style);
+        let (bass, fifth, chord) = (&[48][..], &[43][..], &[55, 60, 64][..]);
+        let bar = [
+            (0, bass),
+            (1, chord),
+            (2, fifth),
+            (3, chord),
+            (4, bass),
+            (5, chord),
+        ];
+        assert_eq!(keys(&three, 3 * Q), bar);
+    }
+
+    #[test]
     fn strums_a_jig_in_threes() {
         for beats in [6, 9, 12] {
             let song = tune(0, 24, Q).metre(Metre::new(beats, 8));
@@ -617,13 +650,14 @@ mod tests {
         assert_eq!(strokes(&strums, 0, 3 * Q), [(0, true), (3 * E, true)]);
     }
 
-    const STYLES: [StrumStyle; 6] = [
+    const STYLES: [StrumStyle; 7] = [
         StrumStyle::Folk,
         StrumStyle::Jig,
         StrumStyle::Calm,
         StrumStyle::BassAndStrum,
         StrumStyle::Rock,
         StrumStyle::BossaNova,
+        StrumStyle::Habanera,
     ];
 
     /// Whatever the metre, the chords and the tuning, a guitar can play each track.

@@ -5,8 +5,9 @@
 //! Writes 48 kHz, 16-bit, mono WAV files into DIR: `styles.wav`, the same chords in each
 //! style, one after another; `ode-STYLE.wav`, Beethoven's Ode to Joy on a flute over
 //! them; `lullaby-STYLE.wav`, Brahms's lullaby, in 3/4; `jig.wav` and `greensleeves.wav`,
-//! The Irish Washerwoman as a jig and Greensleeves as folk, in 6/8. The tunes are in the public
-//! domain. Prints the strokes of the first two bars.
+//! The Irish Washerwoman as a jig and Greensleeves as folk, in 6/8; `paloma.wav` and
+//! `paloma-folk.wav`, Yradier's La Paloma as a habanera and as folk, in 2/4. The tunes are in
+//! the public domain. Prints the strokes of the first two bars.
 
 use chiff::arrange::{Chord, ChordKind, Metre, StrumStyle, Strumming, Tune, TuneNote, strums};
 use chiff::{
@@ -21,12 +22,13 @@ const RATE: u32 = 48_000;
 const Q: i64 = 480;
 
 /// Each with a tempo that suits it, and whether its guitar has nylon strings.
-const STYLES: [(&str, StrumStyle, f64, bool); 5] = [
+const STYLES: [(&str, StrumStyle, f64, bool); 6] = [
     ("folk", StrumStyle::Folk, 108.0, false),
     ("calm", StrumStyle::Calm, 84.0, false),
     ("bass-and-strum", StrumStyle::BassAndStrum, 116.0, false),
     ("rock", StrumStyle::Rock, 126.0, false),
     ("bossa-nova", StrumStyle::BossaNova, 126.0, true),
+    ("habanera", StrumStyle::Habanera, 120.0, true),
 ];
 
 const ODE: &str = "64:1 64:1 65:1 67:1 67:1 65:1 64:1 62:1 60:1 60:1 62:1 64:1 64:1.5 62:.5 62:2 \
@@ -43,13 +45,25 @@ const GREENSLEEVES: &str = "69:.5 72:1 74:.5 76:.75 77:.25 76:.5 74:1 71:.5 67:.
                             72:1 74:.5 76:.75 77:.25 76:.5 74:1 71:.5 67:.75 69:.25 71:.5 \
                             72:.75 71:.25 69:.5 68:.75 66:.25 68:.5 69:3";
 
+/// The first lines of the verse and of the refrain, after the print of Oliver Ditson,
+/// Boston, about 1885. `r` is a rest.
+const PALOMA: &str = "67:.5 67:7/3 64:1/3 65:1/3 67:.5 69:.5 71:1/3 72:1/3 69:1/3 71:.5 67:.5 65:2 \
+                      r:1.5 74:.5 74:7/3 76:1/3 72:1/3 74:.5 71:.5 72:1/3 71:1/3 69:1/3 67:.5 65:.5 \
+                      64:3 r:1 \
+                      72:1/3 72:1/3 72:1/3 72:.5 71:.5 74:1/3 74:1/3 72:1/3 71:.5 69:.5 69:.5 67:3.5 \
+                      71:1/3 71:1/3 71:1/3 71:.5 69:.5 69:1/3 67:1/3 67:1/3 67:.5 69:.5 \
+                      67:.25 65:.25 64:3.5";
+
 fn tune(notes: &str) -> Res<Tune> {
     let mut at = 0;
     let mut read = Vec::new();
     for note in notes.split_whitespace() {
         let (key, length) = note.split_once(':').ok_or("key:length")?;
-        let length = (length.parse::<f64>()? * Q as f64) as i64;
-        read.push(TuneNote::new(key.parse()?, at, length));
+        let (length, parts) = length.split_once('/').unwrap_or((length, "1"));
+        let length = (length.parse::<f64>()? * Q as f64) as i64 / parts.parse::<i64>()?;
+        if key != "r" {
+            read.push(TuneNote::new(key.parse()?, at, length));
+        }
         at += length;
     }
     Ok(Tune::new(read, Q))
@@ -128,6 +142,7 @@ fn main() -> Res<()> {
     let major = |root| Chord::new(root, ChordKind::Major);
     let (c, g, f) = (major(0), major(7), major(5));
     let minor = Chord::new(9, ChordKind::Minor);
+    let g7 = Chord::new(7, ChordKind::Seventh);
 
     let held = tune(&"72:4 ".repeat(5))?;
     let bars = [c, minor, f, g, c];
@@ -203,6 +218,18 @@ fn main() -> Res<()> {
             .collect();
         let how = (style, bpm, false);
         let (guitar, flute) = tracks(name, &song, &below, how)?;
+        write(format!("{dir}/{name}.wav"), &render(&[&guitar, &flute])?)?;
+    }
+
+    let paloma = tune(PALOMA)?.metre(Metre::new(2, 4)).downbeat(Q / 2);
+    // Each chord with the bar it starts on.
+    let below = [(0, c), (3, g7), (8, c), (12, g7), (16, c)];
+    let below = below.map(|(bar, chord)| (Q / 2 + bar * 2 * Q, chord));
+    for (name, style) in [
+        ("paloma", StrumStyle::Habanera),
+        ("paloma-folk", StrumStyle::Folk),
+    ] {
+        let (guitar, flute) = tracks(name, &paloma, &below, (style, 66.0, true))?;
         write(format!("{dir}/{name}.wav"), &render(&[&guitar, &flute])?)?;
     }
     Ok(())
