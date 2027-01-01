@@ -424,7 +424,10 @@ for the piano:
   long as it lasts) is cut at rests of 250 ms or more. A
   part that lasts over 9 s is cut again where time, pitch and rests change
   most (Cambouropoulos 2001), rather near its middle, never into fewer than
-  4 notes; each phrase in the same way into parts of 4.5 s or less. The metre
+  4 notes; each phrase in the same way into parts of 4.5 s or less, up to the start of
+  their last note. With that note counted whole, the last phrase of Greensleeves was cut
+  for its long last E, and the G on a first beat, now the end of a part, was 1 dB too
+  soft. The metre
   counts [as well](#where-phrases-are-cut). A phrase
   of 4 notes or more is an arch for all notes under it: from -1 dB up to
   +0.5 dB at its highest note (at 40 to 75 % of its time) and down to

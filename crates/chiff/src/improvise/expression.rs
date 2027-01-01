@@ -24,7 +24,8 @@ use crate::sound::MAX_BOOST_DB;
 use crate::time::Micros;
 
 /// Phrases longer than this are split at their strongest boundary, and into
-/// parts that last at most this.
+/// parts that last at most this up to the start of their last note: however long that
+/// is held, the notes before it need no end of their own.
 const LONGEST_PHRASE: Micros = Micros(9_000_000);
 const LONGEST_PART: Micros = Micros(4_500_000);
 
@@ -213,7 +214,7 @@ impl Phrasing {
         let phrases = phrase_bounds(&line, gap);
         let mut parts = Vec::new();
         for &(from, to) in &phrases {
-            split(&line, from, to, LONGEST_PART, &mut parts);
+            split(&line, from, to, Longest::Part, &mut parts);
         }
         let shaped = |bounds: Vec<(usize, usize)>| {
             let phrases = bounds.iter().map(|&(from, to)| phrase(&line, from, to));
@@ -308,7 +309,7 @@ fn phrase_bounds(line: &[LineNote], gap: Micros) -> Vec<(usize, usize)> {
     let mut from = 0;
     for i in 1..=line.len() {
         if i == line.len() || line[i].start.0 - line[i - 1].end.0 >= gap.0 {
-            split(line, from, i, LONGEST_PHRASE, &mut phrases);
+            split(line, from, i, Longest::Phrase, &mut phrases);
             from = i;
         }
     }
@@ -335,20 +336,31 @@ fn mean_key(notes: &[LineNote]) -> f64 {
     keys / notes.len().max(1) as f64
 }
 
+/// What [`split`] makes: phrases or their parts.
+#[derive(Clone, Copy)]
+enum Longest {
+    Phrase,
+    Part,
+}
+
 /// Adds to `bounds` the phrases of the notes `from..to` of `line`, split at
-/// the strongest boundary as long as they last over `longest`, one near the
+/// the strongest boundary as long as they last longer than these may, one near the
 /// middle rather than one near an end.
 fn split(
     line: &[LineNote],
     from: usize,
     to: usize,
-    longest: Micros,
+    longest: Longest,
     bounds: &mut Vec<(usize, usize)>,
 ) {
     let mut open = vec![(from, to)];
     while let Some((from, to)) = open.pop() {
-        let lasts = line[to - 1].end.0 - line[from].start.0;
-        if lasts <= longest.0 || to - from < 2 * PHRASE_NOTES {
+        let first = line[from].start.0;
+        let short = match longest {
+            Longest::Phrase => line[to - 1].end.0 - first <= LONGEST_PHRASE.0,
+            Longest::Part => line[to - 1].start.0 - first <= LONGEST_PART.0,
+        };
+        if short || to - from < 2 * PHRASE_NOTES {
             bounds.push((from, to));
             continue;
         }
@@ -637,10 +649,35 @@ mod tests {
                 note.weight = Some(if i % 4 == 0 { 1.0 } else { 0.3 });
             }
             let mut parts = Vec::new();
-            split(&line, 0, line.len(), LONGEST_PART, &mut parts);
+            split(&line, 0, line.len(), Longest::Part, &mut parts);
             parts[0].1
         };
         assert_eq!((cut(false), cut(true)), (6, 4));
+    }
+
+    /// The last phrase of Greensleeves was cut in two for its long last note: the G on
+    /// the first beat ended a part of five notes and was softer than all around it.
+    #[test]
+    fn a_long_last_note_cuts_no_phrase() {
+        let last = |held: f64| {
+            let notes = [
+                (71, 1.0),
+                (67, 1.5),
+                (69, 0.5),
+                (71, 1.0),
+                (72, 1.5),
+                (71, 0.5),
+                (69, 1.0),
+                (68, 1.5),
+                (66, 0.5),
+                (68, 1.0),
+                (69, held),
+            ];
+            let phrasing = Phrasing::of(line(300.0, &notes), Vec::new(), GAP, 1.0, Manner::LEVEL);
+            phrasing.parts.iter().map(|p| p.from).collect::<Vec<_>>()
+        };
+        assert_eq!(last(1.0), [0]);
+        assert_eq!(last(6.0), [0]);
     }
 
     #[test]
