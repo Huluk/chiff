@@ -502,47 +502,6 @@ mod tests {
     }
 
     #[test]
-    fn renders_only_the_start_of_a_wind_note_if_asked() {
-        let bits = |s: &[f32]| s.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
-        let mut renderer = Renderer::new(24_000).unwrap();
-        for (name, instrument) in [
-            ("clarinet", Instrument::Clarinet(chiff::Clarinet::default())),
-            ("flute", Instrument::Flute(chiff::Flute::default())),
-        ] {
-            let note = Note::new(instrument, 440.0, Micros(600_000)).onset(chiff::Onset::Tongued {
-                attack_fraction: 0.5,
-            });
-            let start = renderer.__render_start(&note).unwrap().samples;
-            let whole = renderer.render(&Sound::Note(note)).unwrap().samples;
-            assert_ne!(bits(&start), bits(&whole), "{name}");
-            for (start_only, expected) in [("true", &start), ("false", &whole)] {
-                let json = format!(
-                    "{{\"note\": {{\"instrument\": {{\"{name}\": {{}}}}, \"hz\": 440,
-                        \"length\": 600000, \"onset\": {{\"tongued\": {{\"attack_fraction\": 0.5}}}},
-                        \"start_only\": {start_only}}}}}"
-                );
-                let (status, mut out) = render_c(&CString::new(json).unwrap(), 24_000);
-                assert_eq!(status, CHIFF_OK);
-                // SAFETY: a successful render's samples and length.
-                let got = unsafe { std::slice::from_raw_parts(out.samples, out.len) };
-                assert_eq!(bits(got), bits(expected), "{name} {start_only}");
-                // SAFETY: what the render put there.
-                unsafe { chiff_free(&mut out) };
-            }
-        }
-        let none = c"{\"note\": {\"instrument\": {\"flute\": {}}, \"hz\": 440,
-            \"length\": 1, \"start_only\": true}}";
-        let (status, mut out) = render_c(none, 24_000);
-        assert_eq!(status, CHIFF_OK);
-        assert!(out.samples.is_null() && (out.len, out.held, out.lead_in) == (0, 0, 0));
-        // SAFETY: what the render put there.
-        unsafe { chiff_free(&mut out) };
-        let piano = c"{\"note\": {\"instrument\": {\"piano\": {}}, \"hz\": 440,
-            \"length\": 30000, \"start_only\": true}}";
-        assert_eq!(render_c(piano, 24_000).0, CHIFF_ERROR_UNSUPPORTED);
-    }
-
-    #[test]
     fn renders_an_empty_sound_as_no_samples() {
         let (status, mut out) = render_c(
             c"{\"note\": {\"instrument\": {\"plain_tone\": {}}, \"hz\": 440, \"length\": 1}}",
@@ -704,12 +663,6 @@ mod tests {
                 48_000,
                 CHIFF_ERROR_INVALID_VOWEL,
                 "invalid vowel formants",
-            ),
-            (
-                voice("\"singer\": {\"base\": \"male\"}, \"approach_for\": -1"),
-                48_000,
-                CHIFF_ERROR_INVALID_APPROACH,
-                "approach sized for -1 µs, below 0",
             ),
         ];
         for (json, rate, code, message) in failing {

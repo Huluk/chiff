@@ -175,7 +175,7 @@ show, change or play them. No session is needed.
 | `chiff_arrange_grip` | the keys a guitar plays a chord with ([JSON](dev/json.md#strums-for-a-tune)) |
 | `chiff_arrange_downbeat` | the tick of a tune's first bar line |
 
-Free what all but the last put into `out` with `chiff_arrange_free`.
+Free what all but the last put into `out` with `chiff_string_free`.
 
 ```c
 char *notes;
@@ -187,7 +187,7 @@ if (chiff_arrange_left_hand(track,
         &notes, &place) == CHIFF_OK) {
     /* [{"note":{"pitch":{"key":50},"start":0,"length":1000000,
      *           "gain_db":0.0,"hand":"lower"}}, ...] */
-    chiff_arrange_free(notes);
+    chiff_string_free(notes);
 }
 ```
 
@@ -231,7 +231,7 @@ it gives `null`.
 ## MIDI files
 
 `chiff_midi_read` gives the parts of a MIDI file as tracks, with its bars and metres, as
-[JSON](dev/json.md#midi-files). Free it with `chiff_midi_free`. What of a file is heard is in
+[JSON](dev/json.md#midi-files). Free it with `chiff_string_free`. What of a file is heard is in
 [`chiff-midi`](../crates/chiff-midi/README.md).
 
 Each part has a `track` to change and to give to `chiff_timeline_add_track`. To choose
@@ -264,7 +264,6 @@ A code keeps its meaning from the first release on, and new errors get new numbe
 | 17 | `CHIFF_ERROR_INVALID_REGISTRATION` | [`InvalidRegistration`](errors.md#errors-of-a-sound) |
 | 18 | `CHIFF_ERROR_INVALID_SINGER` | [`InvalidSinger`](errors.md#errors-of-a-sound) |
 | 19 | `CHIFF_ERROR_INVALID_VOWEL` | [`InvalidVowel`](errors.md#invalidvowel) |
-| 20 | `CHIFF_ERROR_INVALID_APPROACH` | [`InvalidApproach`](errors.md#errors-of-a-sound) |
 | 21 | `CHIFF_ERROR_INVALID_KEY` | [`InvalidKey`](errors.md#errors-of-a-sound) |
 | 22 | `CHIFF_ERROR_INVALID_A4` | [`InvalidA4`](errors.md#errors-of-a-track) |
 | 23 | `CHIFF_ERROR_INVALID_TUNING` | [`InvalidTuning`](errors.md#errors-of-a-track) |
@@ -282,4 +281,4 @@ A code keeps its meaning from the first release on, and new errors get new numbe
 | 38 | `CHIFF_ERROR_INVALID_STEREO` | [`InvalidStereo`](errors.md#errors-of-the-timeline) |
 | 39 | `CHIFF_ERROR_INVALID_ROOM` | [`InvalidRoom`](errors.md#errors-of-the-timeline), or a room of no known name |
 
-28, 29 and 31 are not used.
+20, 28, 29 and 31 are not used.

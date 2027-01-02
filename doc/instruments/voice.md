@@ -22,7 +22,6 @@ let voice = Instrument::Voice(Voice::new(tenor).phone(Vowel::O));
 | `vowel_set` | `Contemporary`, or `Classical` for a trained singer's vowels | `Contemporary` |
 | `vibrato` | a share of the singer's, 0 (straight) to 1 | 1 |
 | `blend` | `Alone`, `Lead`, `Among` ([blend](#blend)) | `Alone` |
-| `approach_for` | see [onset](#onset) | the note's own length |
 
 ## Singer
 
@@ -94,8 +93,7 @@ There are no consonants yet.
 ## Onset
 
 A note slides onto its pitch from a little above or below, less on a short note and not
-at all under 150 ms. `approach_for(length)` slides as a note of that length does, so that
-a note starts the same however long it is held; `Micros(0)` starts on the pitch.
+at all under 150 ms.
 
 ## Lines
 

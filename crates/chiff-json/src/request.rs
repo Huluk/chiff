@@ -24,12 +24,10 @@ mod sound;
 mod tests;
 pub(crate) mod track;
 
-/// A sound to render; with `start_only`, a note of which only the start
-/// is rendered.
+/// A sound to render.
 #[derive(Debug)]
 pub struct Request {
     pub sound: Sound,
-    pub(crate) start_only: bool,
 }
 
 /// Why a request could not be read: JSON not of its shape, a key
@@ -60,10 +58,8 @@ impl fmt::Display for ReadError {
 /// Reads a sound from its JSON request.
 pub(crate) fn parse(json: &str) -> Result<Request, ReadError> {
     let sound = serde_json::from_str::<SoundJson>(json).map_err(ReadError::Json)?;
-    let start_only = matches!(&sound, SoundJson::Note(note) if note.start_only);
     Ok(Request {
         sound: sound.try_into()?,
-        start_only,
     })
 }
 

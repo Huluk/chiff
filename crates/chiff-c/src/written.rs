@@ -35,14 +35,17 @@ pub(crate) unsafe fn put(
     }
 }
 
-/// Frees what [`put`] put into an `out`; nothing for null.
+/// Frees the text a `chiff_arrange_...` function or `chiff_midi_read` put into
+/// its `out`; nothing for null.
 ///
 /// # Safety
 ///
-/// `json` is null or what [`put`] put there, unchanged and not freed since.
-pub(crate) unsafe fn free(json: *mut c_char) {
-    if !json.is_null() {
+/// `text` is null or what such a function put there, unchanged and not freed
+/// since.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn chiff_string_free(text: *mut c_char) {
+    if !text.is_null() {
         // SAFETY: a CString released by `put`, by the contract.
-        drop(unsafe { CString::from_raw(json) });
+        drop(unsafe { CString::from_raw(text) });
     }
 }

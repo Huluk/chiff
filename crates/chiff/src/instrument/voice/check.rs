@@ -8,7 +8,7 @@ use crate::synth::render_rate;
 use crate::time::Micros;
 
 /// Whether `voice` can be sung: its vibrato, its singer, its phone
-/// ([`sings`]), then the length its approach is sized for.
+/// ([`sings`]).
 pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
     if !(0.0..=1.0).contains(&voice.vibrato) {
         return Err(Error::InvalidVibrato {
@@ -21,10 +21,7 @@ pub(crate) fn check(voice: &Voice) -> Result<(), Error> {
     if !sings(voice, voice.phone) {
         return Err(Error::InvalidVowel { at: None });
     }
-    match voice.approach_for {
-        Some(approach) if approach.0 < 0 => Err(Error::InvalidApproach { approach }),
-        _ => Ok(()),
-    }
+    Ok(())
 }
 
 /// Whether `voice` sings `phone`: its formants given in the box, and

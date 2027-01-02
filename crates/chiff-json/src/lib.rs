@@ -2,9 +2,7 @@
 //! tracks read from JSON, notes and MIDI files written as JSON, and the codes of errors.
 //! The JSON is described in doc/dev/json.md.
 
-use chiff::{
-    Data, Renderer, Room, RoomKind, Samples, Session, Sound, Track, improvise::RubatoStyle,
-};
+use chiff::{Data, Renderer, Room, RoomKind, Samples, Session, Track, improvise::RubatoStyle};
 
 pub mod failure;
 mod midi;
@@ -29,10 +27,7 @@ impl Request {
     pub fn render(&self, sample_rate: u32, data: Data) -> Result<Samples, Failure> {
         Renderer::new(sample_rate)
             .map(|renderer| renderer.with_data(data))
-            .and_then(|mut renderer| match &self.sound {
-                Sound::Note(note) if self.start_only => renderer.__render_start(note),
-                sound => renderer.render(sound),
-            })
+            .and_then(|mut renderer| renderer.render(&self.sound))
             .map_err(|e| Failure::from(&e))
     }
 }

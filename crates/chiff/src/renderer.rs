@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::error::Error;
 use crate::instrument::OrganStops;
 use crate::plan::level_key;
-use crate::sound::{Note, Sound};
+use crate::sound::Sound;
 use crate::synth::let_go::{Level, Levels};
 use crate::time::Micros;
 
@@ -185,32 +185,6 @@ impl Renderer {
             samples,
             held,
             lead_in: 0,
-        })
-    }
-
-    /// Appends the sound to `out`; returns how many samples it appended.
-    /// On error, `out` is as before.
-    pub fn render_into(&mut self, sound: &Sound, out: &mut Vec<f32>) -> Result<usize, Error> {
-        let start = out.len();
-        self.append(sound, out)?;
-        Ok(out.len() - start)
-    }
-
-    /// Renders only the start of `note`, a flute's or a clarinet's, as a
-    /// track keeps a tongued note that goes on: made as the start of a
-    /// longer note and cut at its length, with no release and no tail;
-    /// other instruments are `Unsupported` as tongued. For Tontreffer's
-    /// cache of such starts; outside semver, it may change in any
-    /// release.
-    #[doc(hidden)]
-    pub fn __render_start(&mut self, note: &Note) -> Result<Samples, Error> {
-        let mut samples = Vec::new();
-        self.render_wind_note(note, true, &mut samples)?;
-        Ok(Samples {
-            sample_rate: self.sample_rate,
-            held: samples.len(),
-            lead_in: 0,
-            samples,
         })
     }
 }

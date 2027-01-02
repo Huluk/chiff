@@ -17,7 +17,7 @@ extern "C" {
 /*
  * Results of chiff_render. 0 is success; every other value names one kind
  * of failure. The numbers are fixed from the first release: a value keeps
- * its meaning, new kinds get new numbers. Unstable: 18 to 20, the voice's
+ * its meaning, new kinds get new numbers. Unstable: 18 and 19, the voice's
  * (the voice is still being tuned), 21, the key's, 22 to 32, level 2's
  * (sessions, tracks and timelines), 33, the emphasis's, 34, the tune's,
  * 35, MIDI's, 36, a hand's, and 37 to 39, a pan's, stereo's and a room's; their
@@ -59,8 +59,8 @@ extern "C" {
 /* A voice's vowel whose formants lie outside 50 Hz to 10 kHz or do not
  * rise as its singer sings them. */
 #define CHIFF_ERROR_INVALID_VOWEL 19
-/* A voice's approach_for below 0. */
-#define CHIFF_ERROR_INVALID_APPROACH 20
+/* 20 is not used. */
+
 /* A note's key outside 0 to 127. Unstable, as the key. */
 #define CHIFF_ERROR_INVALID_KEY 21
 /* A session's A4 outside 220 to 880 Hz. */
@@ -451,7 +451,7 @@ void chiff_mixer_free(ChiffMixer *mixer);
  * events as a track has them, NUL-terminated UTF-8, in order of start, then
  * of pitch; [] without a note or a chord in the bars. The melody is not among
  * them. Without chords they are found for the melody, in the key.
- * Pass out to chiff_arrange_free once done. On failure out, where not NULL,
+ * Pass out to chiff_string_free once done. On failure out, where not NULL,
  * holds NULL, and *place, where not NULL, tells where the error lies in the
  * track, its track 0; on success place holds SIZE_MAX twice.
  */
@@ -491,7 +491,7 @@ int chiff_arrange_ornaments(const char *json, char **out,
  * Finds chords to accompany the tune described, JSON with its key, its notes
  * and its metre in ticks, and puts them into out: a JSON array of
  * [tick, chord], NUL-terminated UTF-8, each chord until the next one's tick; []
- * for a tune without notes. Pass out to chiff_arrange_free once done. On failure
+ * for a tune without notes. Pass out to chiff_string_free once done. On failure
  * out, where not NULL, holds NULL.
  */
 int chiff_arrange_chords(const char *tune, char **out);
@@ -500,7 +500,7 @@ int chiff_arrange_chords(const char *tune, char **out);
  * Guesses the key of the tune described, as for chiff_arrange_chords but without
  * its key and, if known, with its key signature, and puts it into out: JSON as
  * the tune's key takes it, NUL-terminated UTF-8, major, minor or dorian; null for
- * a tune without notes. Pass out to chiff_arrange_free once done. On failure out,
+ * a tune without notes. Pass out to chiff_string_free once done. On failure out,
  * where not NULL, holds NULL.
  */
 int chiff_arrange_key(const char *tune, char **out);
@@ -509,7 +509,7 @@ int chiff_arrange_key(const char *tune, char **out);
  * Finds the keys to play chords on, a JSON array of chords one after another, and puts
  * them into out: a JSON array, NUL-terminated UTF-8, with an array of MIDI keys for each
  * chord, from the lowest up. The root is the bass, the whole chord lies close above it,
- * near the one before; [] without any. Pass out to chiff_arrange_free once done. On
+ * near the one before; [] without any. Pass out to chiff_string_free once done. On
  * failure out, where not NULL, holds NULL.
  */
 int chiff_arrange_voicings(const char *chords, char **out);
@@ -526,7 +526,7 @@ int chiff_arrange_downbeat(const char *tune, int64_t *out);
  * without its key, by the chords strumming gives, JSON too, and puts the strums
  * into out: a JSON array in order, NUL-terminated UTF-8, each with its keys, its
  * start and length in ticks, its direction and its gain_db; [] without notes or
- * chords. Pass out to chiff_arrange_free once done. On failure out, where not
+ * chords. Pass out to chiff_string_free once done. On failure out, where not
  * NULL, holds NULL.
  */
 int chiff_arrange_strums(const char *tune, const char *strumming, char **out);
@@ -534,13 +534,14 @@ int chiff_arrange_strums(const char *tune, const char *strumming, char **out);
 /*
  * Puts the keys a guitar plays a chord with into out: a JSON array, rising,
  * NUL-terminated UTF-8. grip is JSON with the chord and, if it is not equal
- * temperament, the tuning. Pass out to chiff_arrange_free once done. On failure
+ * temperament, the tuning. Pass out to chiff_string_free once done. On failure
  * out, where not NULL, holds NULL.
  */
 int chiff_arrange_grip(const char *grip, char **out);
 
-/* Frees what a chiff_arrange_ function put into its out; nothing for NULL. */
-void chiff_arrange_free(char *notes);
+/* Frees the text a chiff_arrange_ function or chiff_midi_read put into its out;
+ * nothing for NULL. */
+void chiff_string_free(char *text);
 
 /*
  * Reads the len bytes of a MIDI file (doc/c-interface.md, "MIDI files") and
@@ -548,14 +549,11 @@ void chiff_arrange_free(char *notes);
  * parts, each with the track to give to chiff_timeline_add_track. choices is
  * NULL, or JSON with the instruments to play the parts by; without one a part
  * is played by the instrument the file names, and its track is null where
- * chiff has none such. Pass out to chiff_midi_free once done. On failure out,
+ * chiff has none such. Pass out to chiff_string_free once done. On failure out,
  * where not NULL, holds NULL. It needs no session.
  */
 int chiff_midi_read(const uint8_t *bytes, size_t len, const char *choices,
                     char **out);
-
-/* Frees what chiff_midi_read put into its out; nothing for NULL. */
-void chiff_midi_free(char *file);
 
 #ifdef __cplusplus
 }

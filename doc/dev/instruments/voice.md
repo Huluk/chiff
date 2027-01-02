@@ -127,10 +127,9 @@ refused ([`InvalidVibrato`](../../errors.md#errors-of-a-sound)).
 A note starts as trained singers start one, sliding onto its pitch from
 a little above or below, none on a note shorter than 150 ms, smaller
 below 800 ms, so the mean pitch over the note (at most its first
-800 ms) moves by at most 1 cent. `approach_for(length)` sizes the
-approach as for a note `length` long, so a longer note starts as a
-shorter one does; `Micros(0)` starts on the pitch; a negative length is
-refused ([`InvalidApproach`](../../errors.md#errors-of-a-sound)).
+800 ms) moves by at most 1 cent. Inside, `Voice::approach_for` sizes it as for a note of
+another length: for the time a note is held where its release is rendered
+with it, and for none after a repeat.
 
 ## Lines
 
@@ -147,7 +146,7 @@ ending 50 ms early (a quarter of it where it is at most 100 ms long). Each line
 comes at note loudness, its peak at most 0.89; among others the 50 ms of
 the room are added after its release ([blend](#blend);
 [articulation](../../articulation.md)). The approach of a line is sized for its
-first note, or as `approach_for` says.
+first note.
 
 For now a line is not hummed and sung at once: `Phone::Hum` on a note of a melody,
 and a vowel on one of a voice that hums, are

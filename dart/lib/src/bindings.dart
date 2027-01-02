@@ -353,7 +353,7 @@ external int chiff_arrange_strums(
 external int chiff_arrange_grip(Pointer<Utf8> grip, Pointer<Pointer<Utf8>> out);
 
 @Native<Void Function(Pointer<Utf8>)>()
-external void chiff_arrange_free(Pointer<Utf8> notes);
+external void chiff_string_free(Pointer<Utf8> text);
 
 @Native<
   Int Function(Pointer<Uint8>, Size, Pointer<Utf8>, Pointer<Pointer<Utf8>>)
@@ -364,6 +364,3 @@ external int chiff_midi_read(
   Pointer<Utf8> choices,
   Pointer<Pointer<Utf8>> out,
 );
-
-@Native<Void Function(Pointer<Utf8>)>()
-external void chiff_midi_free(Pointer<Utf8> file);

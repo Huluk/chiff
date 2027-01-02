@@ -122,7 +122,6 @@ void main() {
       'invalid_registration': 17,
       'invalid_singer': 18,
       'invalid_vowel': 19,
-      'invalid_approach': 20,
       'invalid_key': 21,
       'invalid_a4': 22,
       'invalid_tuning': 23,

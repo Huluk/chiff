@@ -6,7 +6,7 @@ use crate::instrument::{
     Capability, Cello, CelloTechnique, Clarinet, Claves, Flute, Guitar, Harp, Harpsichord,
     Instrument, InstrumentKind, OrganTouch, Piano, PlainTone, Singer, Voice,
 };
-use crate::sound::{Accent, Chord, Direction, Hit, Join, MAX_BOOST_DB, Onset, Spread};
+use crate::sound::{Accent, Chord, Direction, Hit, Join, MAX_BOOST_DB, Note, Onset, Spread};
 
 /// The largest f64 below 1.0.
 const BELOW_ONE: f64 = 1.0 - f64::EPSILON / 2.0;
@@ -200,25 +200,25 @@ fn leaves_out_as_it_was_on_error() {
         ),
     ];
     for (sound, error) in cases.into_iter().chain(wavering) {
-        assert_eq!(renderer.render_into(&sound, &mut out), Err(error));
+        assert_eq!(renderer.append(&sound, &mut out), Err(error));
     }
     assert!(matches!(
-        renderer.render_into(&note(f64::NAN, 1000), &mut out),
+        renderer.append(&note(f64::NAN, 1000), &mut out),
         Err(Error::InvalidPitch { hz, at: None }) if hz.is_nan()
     ));
     assert!(matches!(
-        renderer.render_into(
+        renderer.append(
             &Sound::Note(Note::new(vibrating(f64::NAN), 440.0, Micros(1000))),
             &mut out
         ),
         Err(Error::InvalidVibrato { vibrato }) if vibrato.is_nan()
     ));
     assert!(matches!(
-        renderer.render_into(&boosted(f64::NAN), &mut out),
+        renderer.append(&boosted(f64::NAN), &mut out),
         Err(Error::InvalidBoost { boost_db }) if boost_db.is_nan()
     ));
     assert!(matches!(
-        renderer.render_into(&chord(&[220.0, f64::NAN], Micros(1000)), &mut out),
+        renderer.append(&chord(&[220.0, f64::NAN], Micros(1000)), &mut out),
         Err(Error::InvalidPitch { hz, at: Some(1) }) if hz.is_nan()
     ));
     assert_eq!(out, [0.5]);
@@ -245,7 +245,7 @@ fn renders_the_start_of_a_wind_note_only() {
         let note = Note::new(instrument.clone(), 440.0, Micros::from_millis(millis))
             .seed(3)
             .onset(tongued);
-        let start = renderer.__render_start(&note).unwrap().samples;
+        let start = renderer.render_start(&note).unwrap().samples;
         let whole = renderer.render(&Sound::Note(note.clone())).unwrap().samples;
         let length = 24 * millis as usize;
         assert_eq!(start.len(), length, "{note:?}");
@@ -260,14 +260,14 @@ fn renders_the_start_of_a_wind_note_only() {
             ..note
         };
         assert_eq!(
-            renderer.__render_start(&none).unwrap().samples,
+            renderer.render_start(&none).unwrap().samples,
             [],
             "{none:?}"
         );
     }
     let piano = Note::new(Instrument::Piano(Piano::default()), 440.0, Micros(1));
     assert_eq!(
-        renderer.__render_start(&piano),
+        renderer.render_start(&piano),
         Err(Error::Unsupported {
             instrument: InstrumentKind::Piano,
             what: Capability::Tongued,
@@ -304,7 +304,7 @@ fn appends() {
     assert_eq!((alone.sample_rate, alone.held), (48_000, 960_000));
     assert_eq!(alone.samples.len(), 960_960);
     let mut out = vec![0.5];
-    assert_eq!(renderer.clone().render_into(&note, &mut out), Ok(960_960));
+    assert_eq!(renderer.clone().append(&note, &mut out), Ok(960_000));
     assert_eq!(out[0], 0.5);
     assert_eq!(out[1..], alone.samples);
 }
@@ -349,8 +349,8 @@ fn renders_again_as_new() {
         assert_eq!(renderer.render(sound).unwrap(), fresh(sound));
     }
     let mut out = vec![0.5];
-    let appended = renderer.render_into(&chord, &mut out).unwrap();
-    assert_eq!((out[0], appended), (0.5, out.len() - 1));
+    renderer.append(&chord, &mut out).unwrap();
+    assert_eq!(out[0], 0.5);
     assert_eq!(out[1..], fresh(&chord).samples);
     let unseeded = Sound::Note(Note::new(plain_tone(), 440.0, Micros(30_000)));
     assert_eq!(fresh(&short), fresh(&unseeded));

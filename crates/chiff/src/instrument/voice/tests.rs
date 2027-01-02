@@ -66,7 +66,7 @@ fn cornered(singer: Singer, high: bool) -> Singer {
 }
 
 /// Refuses what it does not sing, then a bad vibrato, singer, vowel,
-/// approach, a tongued onset, pitch and length, each before those after
+/// a tongued onset, pitch and length, each before those after
 /// it.
 #[test]
 fn refuses_in_order() {
@@ -77,8 +77,7 @@ fn refuses_in_order() {
     let bad_vowel = Phone::Vowel(Vowel::Formants(VowelFormants::new(900.0, 800.0)));
     let worst = Voice::new(Singer::male().breath(4.0))
         .vibrato(1.5)
-        .phone(bad_vowel)
-        .approach_for(Micros(-1));
+        .phone(bad_vowel);
     let tongued = |voice: &Voice| {
         let note = sung(voice.clone(), 0.5, 0).onset(Onset::Tongued {
             attack_fraction: 2.0,
@@ -100,13 +99,6 @@ fn refuses_in_order() {
     let worst = worst.singer(Singer::male());
     assert_eq!(note(&worst), Err(Error::InvalidVowel { at: None }));
     let worst = worst.phone(Vowel::A);
-    assert_eq!(
-        note(&worst),
-        Err(Error::InvalidApproach {
-            approach: Micros(-1)
-        })
-    );
-    let worst = worst.approach_for(Micros(0));
     assert_eq!(tongued(&worst), Err(unsupported(Capability::Tongued)));
     assert_eq!(note(&worst), Err(Error::InvalidPitch { hz: 0.5, at: None }));
     let length = render(sung(worst, 220.0, 0), 8000);

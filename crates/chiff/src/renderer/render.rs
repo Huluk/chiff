@@ -203,7 +203,7 @@ impl Renderer {
         Ok(())
     }
 
-    /// As [`Renderer::render_into`], but a note, a chord or a voice's line as
+    /// Appends `sound` to `out` and returns how many samples that is: a note, a chord or a voice's line as
     /// its model renders it for its length, ending there, as clips are
     /// ([`crate::plan::Clip`]): the mixing of a plan lets them go.
     pub(crate) fn render_clip_into(
@@ -268,7 +268,7 @@ impl Renderer {
                     ))
                 }
                 Instrument::Flute(_) | Instrument::Clarinet(_) | Instrument::Cello(_) => {
-                    self.render_wind_note(note, false, out)
+                    self.render_wind_note(note, out)
                 }
                 Instrument::Guitar(ref instrument) => {
                     self.check_note(note, MAX_RENDER)?;
@@ -459,15 +459,9 @@ impl Renderer {
         }
     }
 
-    /// Appends the flute's or the clarinet's `note`, with `start_only` as
-    /// the start of a longer note, cut at its length with no release or
-    /// tail; other instruments are `Unsupported` as tongued.
-    pub(super) fn render_wind_note(
-        &mut self,
-        note: &Note,
-        start_only: bool,
-        out: &mut Vec<f32>,
-    ) -> Result<usize, Error> {
+    /// Appends the `note` of a flute, a clarinet or a bowed cello; other
+    /// instruments are `Unsupported` as tongued.
+    fn render_wind_note(&mut self, note: &Note, out: &mut Vec<f32>) -> Result<usize, Error> {
         let share = match note.onset {
             Onset::Tongued { attack_fraction } => attack_fraction,
             _ => 1.0,
@@ -482,7 +476,7 @@ impl Renderer {
                     flute,
                     note.emphasis,
                     share,
-                    start_only,
+                    false,
                     note.seed as i64,
                     self.sample_rate,
                     &mut self.scratch,
@@ -497,7 +491,7 @@ impl Renderer {
                     note.hz,
                     note.length,
                     share,
-                    start_only,
+                    false,
                     note.seed as i64,
                     self.sample_rate,
                     out,
@@ -511,7 +505,7 @@ impl Renderer {
                     clarinet.sound,
                     note.emphasis,
                     share,
-                    start_only,
+                    false,
                     note.seed as i64,
                     self.sample_rate,
                     &mut self.scratch,

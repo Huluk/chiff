@@ -44,8 +44,7 @@ longer than planned.
 - A `Renderer` has one sample rate, from 8 000 to 192 000 Hz.
 - Rendering takes `&mut self`, as the renderer reuses its buffers. Clone one for each
   thread.
-- `render` returns the sound's `Samples`. `render_into` appends them to a buffer of yours,
-  and leaves it alone on an error.
+- `render` returns the sound's `Samples`.
 - A sound that breaks a rule gives an [error](errors.md) before anything is rendered.
 
 ### Whole sounds
@@ -105,7 +104,7 @@ blown. Its release comes after that, so there are more samples than the length.
 
 - Up to where it is let go, a note sounds the same however long it is held, but on two
   instruments: a voice slides a little less far onto the pitch of a short note
-  ([`approach_for`](instruments/voice.md#onset) sets it), and a cellist shapes the whole
+  ([onset](instruments/voice.md#onset)), and a cellist shapes the whole
   bow by its length.
 - A chord is let go as a whole.
 - In a melody, a note before a rest and the last note have their release. The others

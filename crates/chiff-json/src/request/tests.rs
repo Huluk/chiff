@@ -8,7 +8,7 @@ use chiff::{
 
 use super::*;
 
-/// The sound of a request; `start_only` is checked in `lib.rs`.
+/// The sound of a request.
 fn parse(json: &str) -> Result<Sound, ReadError> {
     super::parse(json).map(|request| request.sound)
 }
@@ -389,8 +389,7 @@ fn reads_a_voice_and_leaves_out_what_is_its_default() {
                     "tilt_db": -3, "breath": 1.5,
                     "vibrato_rate": 5, "vibrato_depth": 40, "attack": 100000},
                     "phone": {"vowel": {"formants": {"f1": 400, "f2": 1800, "f3": 2600}}},
-                    "vowel_set": "classical", "vibrato": 0.5, "blend": "among",
-                    "approach_for": 300000}"#
+                    "vowel_set": "classical", "vibrato": 0.5, "blend": "among"}"#
         ),
         Instrument::Voice(
             Voice::new(
@@ -409,7 +408,6 @@ fn reads_a_voice_and_leaves_out_what_is_its_default() {
             .vowel_set(VowelSet::Classical)
             .vibrato(0.5)
             .blend(VoiceBlend::Among)
-            .approach_for(Micros(300_000))
         )
     );
     assert_eq!(
@@ -450,7 +448,7 @@ fn reads_a_voice_and_leaves_out_what_is_its_default() {
             r#""phone": {"vowel": {"formants": {"f1": 300, "f2": 900}}}"#,
             male().phone(Vowel::Formants(VowelFormants::new(300.0, 900.0))),
         ),
-        (r#""approach_for": null, "blend": "alone""#, male()),
+        (r#""blend": "alone""#, male()),
     ] {
         let json = format!(r#"{{"singer": {{"base": "male"}}, {voice}}}"#);
         assert_eq!(read(&json), Instrument::Voice(expected), "{json}");
