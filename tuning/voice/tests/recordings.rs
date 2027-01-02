@@ -2,9 +2,7 @@
 //! fails where a corpus is not there. Run with
 //! `cargo test -p tune-voice --release -- --ignored`.
 
-use chiff::{
-    Event, Instrument, Micros, Pitch, Session, Singer, Style, Timeline, Track, TrackNote, Voice,
-};
+use chiff::{Event, Instrument, Micros, Pitch, Session, Singer, Style, Track, TrackNote, Voice};
 use chiff_tune::Workspace;
 use chiff_tune::cache::{self, Cache};
 use chiff_tune::manifest::{Manifest, Row};

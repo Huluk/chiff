@@ -619,7 +619,8 @@ pub fn revision(instrument: InstrumentKind) -> u32 {
         InstrumentKind::Piano | InstrumentKind::Clarinet => 7,
         InstrumentKind::Flute | InstrumentKind::Harpsichord => 8,
         InstrumentKind::Guitar => 9,
-        InstrumentKind::Harp | InstrumentKind::Organ | InstrumentKind::Voice => 10,
+        InstrumentKind::Harp | InstrumentKind::Organ => 10,
+        InstrumentKind::Voice => 11,
     }
 }
 
@@ -694,7 +695,8 @@ mod tests {
                 InstrumentKind::Piano | InstrumentKind::Clarinet => 7,
                 InstrumentKind::Flute | InstrumentKind::Harpsichord => 8,
                 InstrumentKind::Guitar => 9,
-                InstrumentKind::Harp | InstrumentKind::Organ | InstrumentKind::Voice => 10,
+                InstrumentKind::Harp | InstrumentKind::Organ => 10,
+                InstrumentKind::Voice => 11,
                 _ => 1,
             };
             assert_eq!(revision(kind), raised, "{kind:?}");

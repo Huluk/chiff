@@ -248,3 +248,5 @@ has another random generator: each seed's take is another, and each persona
 is somebody else ([personas](../../instruments/voice.md#what-a-seed-promises)).
 Revision 9 is computed faster: its level is worked out from its harmonics,
 no longer measured, and it sounds the same; the personas stayed who they were.
+From revision 11 on a [line](#lines) dies away over 300 ms at its end and sings on through a repeated
+pitch. Notes alone and the personas stayed as they were.
