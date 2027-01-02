@@ -11,6 +11,8 @@ who, when and why in `inputs.toml`:
 - how weak a fundamental may be, how high a note may peak, and how far a string is drawn
   to its neighbours (`[limits]`);
 - which share of the difference between two plucks is chance (`[limits]`);
+- that the recorded cello's wood gives way to that of the bowed cello in chiff, all of it
+  (`[limits]`);
 - how long a string takes to slip off the fingertip, `SLIPS`, how fast a stopped one
   falls, `STOPPED`, and how a chord is rolled, `GAP`, all in
   `crates/chiff/src/instrument/cello/pizzicato.rs` (`[fixed]`).
@@ -20,6 +22,7 @@ who, when and why in `inputs.toml`:
 | corpus | what | licence |
 |---|---|---|
 | `iowa-cello-pizzicato` | scales on each string, pp, mf and ff, one cello in an anechoic chamber (2001): 323 plucks, C2 to B♭5 | free to use without restrictions |
+| `iowa-cello` | the same cello bowed, by which its [wood](#wood) is known | free to use without restrictions |
 
 It is the cello, the player and the room of `iowa-cello`, to which the bowed strings are
 fitted. The notes of a scale lie 0.8 to 0.9 semitones apart, not one, so the files' names
@@ -29,7 +32,7 @@ pitch of each.
 ## Stages
 
 ```sh
-cargo run -p tune-cello-pizzicato --release -- fetch     # into the cache, 187 MB
+cargo run -p tune-cello-pizzicato --release -- fetch     # into the cache, 329 MB
 cargo run -p tune-cello-pizzicato --release -- measure
 cargo run -p tune-cello-pizzicato --release -- fit       # the values against chiff's
 cargo run -p tune-cello-pizzicato --release -- check     # the same, within the tolerances
@@ -74,16 +77,49 @@ Held to the harp's 13.8 dB, without turning, the strings lost 5 to 15 dB from 50
 
 | Hz | falls to 1/e in, ms | dB against the string |
 |---|---|---|
-| 94 | 76 | −18 |
-| 190 | 25 | −4 |
-| 201 | 39 | −8 |
-| 276 | 20 | −16 |
-| 348 | 7 | −8 |
+| 94 | 76 | −19 |
+| 190 | 25 | −3 |
+| 201 | 39 | −7 |
+| 276 | 20 | −17 |
+| 348 | 7 | −7 |
 | 421 | 30 | −10 |
-| 509 | 9 | −11 |
+| 509 | 9 | −12 |
 
 How loud a resonance is does not follow how strongly the string's partials pull there
 (no correlation in a comparison made once, outside this recipe), so chiff has them as loud in each pluck.
+
+## Wood
+
+Lars heard the microphone inside the cello, in chiff's plucks and in the recorded ones
+alike. It stood 5 feet away, in an anechoic chamber; what sounds close is this cello, as
+the bowed recipe [found too](../cello/README.md#method). So `src/wood.rs` fits its wood to
+its bowed scales, as that recipe does, and adds to every partial and resonance what the
+wood of chiff's bowed cello, a cellist's in a room (URMP), has beyond it. Bowed and
+plucked are then one cello. Over thirds of an octave, in dB:
+
+| Hz | 80 | 101 | 127 | 160 | 202 | 254 | 320 | 403 | 508 | 640 | 806 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| added | 4 | 4 | 2 | 9 | 4 | 1 | 5 | 2 | 5 | 1 | −7 |
+
+| Hz | 1016 | 1280 | 1613 | 2032 | 2560 | 3225 | 4064 | 5120 | 6451 | 8127 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| added | −3 | −8 | −2 | −10 | −6 | −4 | −4 | −4 | 0 | 1 |
+
+A resonance of the body has the mean of the octave around it, as the other cello's lie a
+few Hz beside.
+
+Other plucks say the same, compared once, outside this recipe: the cellos of VSCO 2
+Community Edition (CC0), a section in a classroom, and another cello Iowa recorded in
+2012. Mean levels of 13 notes from C2 to F5 over their first 0.5 s, against all from
+100 Hz to 1 kHz, in dB:
+
+| Hz | recorded (2001) | Iowa 2012 | VSCO, loud | VSCO, soft | chiff before | chiff |
+|---|---|---|---|---|---|---|
+| 800 | −22 | −28 | −23 | −26 | −21 | −27 |
+| 1270 | −24 | −38 | −27 | −31 | −22 | −30 |
+| 2015 | −25 | −44 | −36 | −40 | −26 | −37 |
+| 2540 | −33 | −46 | −37 | −42 | −30 | −40 |
+| 4030 | −49 | −55 | −50 | −52 | −52 | −58 |
 
 ## Plucks
 
@@ -107,26 +143,27 @@ duller than the pp. A string slips off sooner at 1, as [on the harp](../harp/REA
 
 ## How close it comes
 
-The starts of chiff's notes against the recorded ones: the levels in 24 bands of a third
-of an octave from 40 Hz up, in the 80 ms from 20 ms before the onset, as the RMS
-difference in dB, the median over the keys of a range:
+The starts of chiff's notes against the recorded ones, these on the same [wood](#wood): the
+levels in 24 bands of a third of an octave from 40 Hz up, in the 80 ms from 20 ms before
+the onset, as the RMS difference in dB, the median over the keys of a range:
 
 | keys from | 1.5 ms | 3 ms | 6 ms | 10 ms | 15 ms | 25 ms |
 |---|---|---|---|---|---|---|
-| 36 | 4.3 | 3.3 | 3.7 | 3.6 | 3.7 | 3.9 |
-| 43 | 5.6 | 5.2 | 4.9 | 5.2 | 5.1 | 5.1 |
-| 50 | 6.4 | 6.4 | 6.6 | 6.3 | 6.4 | 6.2 |
-| 57 | 5.1 | 5.6 | 5.3 | 5.1 | 5.2 | 6.2 |
-| 69 | 6.9 | 7.7 | 9.6 | 10.6 | 11.5 | 12.9 |
+| 36 | 4.9 | 4.0 | 4.2 | 3.2 | 3.2 | 3.1 |
+| 43 | 6.0 | 5.8 | 5.3 | 5.3 | 5.3 | 5.2 |
+| 50 | 10.1 | 10.2 | 8.9 | 8.3 | 8.3 | 8.1 |
+| 57 | 5.7 | 6.0 | 5.6 | 5.7 | 5.5 | 5.7 |
+| 69 | 9.6 | 10.3 | 10.9 | 11.3 | 11.9 | 13.2 |
 
-Over the twelve notes that `listen` plays at mf, chiff is within 2 dB of the recordings in
-each third of an octave from 80 Hz to 2 kHz but three, 7 dB too strong at 630 Hz and
-1.6 kHz and 6 too weak at 800 Hz. Above 2.5 kHz it is 2 to 14 dB too weak, where the
-recordings have the click of the finger.
+Against the recordings as they are, over the twelve notes that `listen` plays at mf, chiff
+is within 3 dB in each third of an octave from 63 to 500 Hz, 2 to 7 dB weaker from 800 Hz
+to 1.3 kHz and at 2 kHz, and 4 to 21 dB weaker from 2.5 to 6.3 kHz: that is the wood taken
+off, and above 4 kHz the click of the finger, which chiff lacks. At 630 Hz and 1.6 kHz it
+is 6 dB stronger.
 
-`chiff-tune verify pizzicato` passes, every note within 4.2 cents, with limits of its own:
+`chiff-tune verify pizzicato` passes, every note within 4.4 cents, with limits of its own:
 
-- **Softer than others**: up to C5 by at most 1.1 LU, above by up to 5. These fall so
+- **Softer than others**: up to C5 by at most 1.4 LU, above by up to 5. These fall so
   quickly that a peak of −1 dBFS does not make them as loud.
 - **Listened to for 0.2 s** above C5, as the note is gone then. The fit tunes these strings
   over the same time: over 0.8 s it heard nothing and left the top ones 7 to 14 cents flat.

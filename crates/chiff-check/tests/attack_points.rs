@@ -318,8 +318,9 @@ fn notes_of_tracks_start_when_written() {
         ("harp", Instrument::Harp(Harp::default()), 60, 0),
         (
             "pizzicato",
+            // Lower, six periods are too long a look: a pluck already dying away seems early.
             Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
-            50,
+            62,
             0,
         ),
     ] {

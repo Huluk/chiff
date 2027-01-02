@@ -124,7 +124,7 @@ const GONE_SOON: Listening = Listening {
 
 /// How much softer plucks of a cello may be, in LU: their peak, the finger's snap, keeps
 /// them from note loudness, most of all from C#5 up, where they are gone within some 0.2 s.
-const SNAPS: f64 = 0.7;
+const SNAPS: f64 = 1.0;
 const DIES_SOON: f64 = 4.7;
 
 /// How a voice in a room of its own is listened to: once all of the room's

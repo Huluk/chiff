@@ -2,6 +2,7 @@
 //!
 //! - [`plucks`]: the plucks cut out of recorded scales;
 //! - [`body`]: what sounds beside the string, the cello's body;
+//! - [`wood`]: the wood of chiff's bowed cello in place of the recorded one's;
 //! - the strings themselves are taken apart and evened as the harp's (`tune_harp`).
 //!
 //! `emit --refit` writes every string into chiff, how much plucks differ, what an
@@ -24,15 +25,21 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::Path;
 use std::process::ExitCode;
+use tune_cello::scales::{self, Bowed};
 use tune_harp::partials::Swing;
 use tune_harp::strings::{self, Change, Pluck, Spread};
 use tune_harp::{Emphasis, Plays, Whole, level, levelled, notes, partials, whole};
+use wood::Wood;
 
 pub mod body;
 pub mod listen;
 pub mod plucks;
+pub mod wood;
 
 const CORPUS: &str = "iowa-cello-pizzicato";
+
+/// The same cello bowed, by which its wood is known.
+const SCALES: &str = "iowa-cello";
 
 /// The dynamic the strings are taken from, a place in [`DYNAMICS`].
 const MEDIUM: usize = 1;
@@ -85,6 +92,15 @@ pub struct Heard {
     pub rest: Rest,
 }
 
+/// What is measured on one recording.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Measured {
+    /// Plucks of a scale.
+    Plucks(Vec<Heard>),
+    /// Bowed notes of a scale.
+    Bowed(Vec<Bowed>),
+}
+
 /// The string that plays `key`: the highest whose open string is not above it.
 pub fn string_of(key: u8) -> usize {
     OPEN.iter().rposition(|&open| open <= key).unwrap_or(0)
@@ -108,6 +124,8 @@ pub struct Tuned {
 struct Found {
     /// What share of what sounds beside the strings the body explains.
     explained: f64,
+    /// What the wood adds, in dB by Hz, a third of an octave apart.
+    wood: Vec<(f64, f64)>,
     /// How far chiff's notes start from the recorded ones, in dB, by range and slip.
     slips: Vec<[f64; SLIPS.len()]>,
     /// What an emphasis changes from pp to mf, and from mf to ff; and by how many dB
@@ -234,8 +252,18 @@ fn less_peaked(plays: Plays, key: u8, swings: &mut [Swing]) {
 }
 
 /// How far the starts of chiff's notes on `strings` lie from the recorded ones, by
-/// range and slip: the RMS over the bands in dB, the median over the keys.
-fn slips(taps: &[Tap], strings: &[Pluck], recorded: &BTreeMap<u8, &[f64]>) -> Vec<[f64; 6]> {
+/// range and slip: the RMS over the bands in dB, the median over the keys, both
+/// in the same `wood`.
+fn slips(
+    taps: &[Tap],
+    strings: &[Pluck],
+    recorded: &BTreeMap<u8, &[f64]>,
+    wood: &Wood,
+) -> Vec<[f64; 6]> {
+    let recorded: BTreeMap<u8, Vec<f64>> = recorded
+        .iter()
+        .map(|(&key, start)| (key, wood.start(start)))
+        .collect();
     let off = |key: u8, swings: &[Swing], slip: f64| {
         let swings: Vec<Whole> = swings.iter().map(whole).collect();
         let (samples, _, _) = tuning::heard(taps, (key, &swings), notes::hz_of(key), Some(slip));
@@ -243,7 +271,7 @@ fn slips(taps: &[Tap], strings: &[Pluck], recorded: &BTreeMap<u8, &[f64]>) -> Ve
             samples,
             rate: 48_000,
         });
-        let off = start.iter().zip(recorded[&key]);
+        let off = start.iter().zip(&recorded[&key]);
         (off.map(|(a, b)| (a - b).powi(2)).sum::<f64>() / start.len() as f64).sqrt()
     };
     let range = |r: usize| {
@@ -276,14 +304,18 @@ impl Recipe for PizzicatoRecipe {
     const INSTRUMENT: Option<InstrumentKind> = Some(InstrumentKind::PluckedCello);
     const CREDITS: &'static str = "CREDITS.md";
     const OUTPUT: &'static str = "crates/chiff/src/instrument/cello/plucks.rs";
-    type Measured = Vec<Heard>;
+    type Measured = Measured;
     type Tuned = Tuned;
 
     fn corpora(&self) -> Vec<&'static str> {
-        vec![CORPUS]
+        vec![CORPUS, SCALES]
     }
 
-    fn measure(&self, file: &Path, row: &Row, _: &Corpus<'_>) -> Result<Option<Vec<Heard>>> {
+    fn measure(&self, file: &Path, row: &Row, corpus: &Corpus<'_>) -> Result<Option<Measured>> {
+        if corpus.manifest.corpus == SCALES {
+            let notes = scales::measure(&Audio::read_aiff(file)?, row)?;
+            return Ok(Some(Measured::Bowed(notes)));
+        }
         let (dynamic, string, _) = plucks::noted(row)?;
         let cuts = plucks::cut(&Audio::read_aiff(file)?, row)?;
         let heard = |cut: plucks::Cut| {
@@ -297,7 +329,9 @@ impl Recipe for PizzicatoRecipe {
                 swings,
             }
         };
-        Ok(Some(cuts.into_iter().map(heard).collect()))
+        Ok(Some(Measured::Plucks(
+            cuts.into_iter().map(heard).collect(),
+        )))
     }
 
     fn columns(&self) -> Vec<String> {
@@ -306,7 +340,10 @@ impl Recipe for PizzicatoRecipe {
             .to_vec()
     }
 
-    fn lines(&self, value: &Vec<Heard>, _row: &Row) -> Vec<Vec<String>> {
+    fn lines(&self, value: &Measured, _row: &Row) -> Vec<Vec<String>> {
+        let Measured::Plucks(value) = value else {
+            return Vec::new();
+        };
         let line = |key: u8, s: &Swing| {
             vec![
                 key.to_string(),
@@ -321,16 +358,31 @@ impl Recipe for PizzicatoRecipe {
         value.iter().flat_map(of).collect()
     }
 
-    fn summary(&self, measured: &[&Vec<Heard>]) -> String {
-        format!("{} plucks", measured.iter().map(|m| m.len()).sum::<usize>())
+    fn summary(&self, measured: &[&Measured]) -> String {
+        let (mut plucks, mut bowed) = (0, 0);
+        for of in measured {
+            match of {
+                Measured::Plucks(of) => plucks += of.len(),
+                Measured::Bowed(of) => bowed += of.len(),
+            }
+        }
+        format!("{plucks} plucks, {bowed} bowed notes")
     }
 
-    fn fit(&self, data: &Selection<'_, Vec<Heard>>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
+    fn fit(&self, data: &Selection<'_, Measured>, cx: &Context<'_>) -> Result<Fitted<Tuned>> {
         let limit = |name: &str| cx.inputs.limit(name)?.number();
         let (fundamental, evened) = (limit("fundamental_db")?, limit("evened")?);
         let most_peak = limit("most_peak_db")?;
         let (neighbours, from) = (limit("neighbours")?, limit("brighter_from_hz")?);
-        let heard: Vec<&Heard> = data.items().iter().flat_map(|m| &m.value).collect();
+        let (mut heard, mut bowed): (Vec<&Heard>, Vec<&Bowed>) = Default::default();
+        for m in data.items() {
+            match &m.value {
+                Measured::Plucks(of) => heard.extend(of),
+                Measured::Bowed(of) => bowed.extend(of),
+            }
+        }
+        let reach = cx.inputs.limit("wood_hz")?.numbers()?;
+        let wood = Wood::between(&bowed, (reach[0], reach[1]), limit("wood_share")?)?;
         let of = |dynamic: usize| {
             let of = heard.iter().filter(move |h| h.dynamic == dynamic);
             of.map(|h| &h.rest).collect::<Vec<&Rest>>()
@@ -340,6 +392,9 @@ impl Recipe for PizzicatoRecipe {
         let tapped: Vec<Vec<f64>> = (0..DYNAMICS.len())
             .map(|dynamic| body::levels(&of(dynamic), &taps))
             .collect();
+        let medium = heard.iter().filter(|h| h.dynamic == MEDIUM);
+        let medium: Vec<(f64, &[Swing])> = medium.map(|h| (h.rest.hz, &h.swings[..])).collect();
+        let taps = kept(&wood.taps(&taps, &medium));
         let harder = |from: usize| {
             let steps = tapped[from].iter().zip(&tapped[from + 1]);
             median(&steps.map(|(a, b)| b - a).collect::<Vec<_>>()).unwrap_or(0.0)
@@ -359,7 +414,10 @@ impl Recipe for PizzicatoRecipe {
             let on = own.iter().filter(|(key, _)| string_of(**key) == string);
             let on = on.map(|(&key, takes)| {
                 let takes: Vec<&[Swing]> = takes.iter().map(|h| &h.swings[..]).collect();
-                (key, strings::between(&takes))
+                (
+                    key,
+                    wood.string(notes::hz_of(key), &strings::between(&takes)),
+                )
             });
             let on: Vec<Pluck> = on.collect();
             strings.extend(strings::evened(&on, evened, neighbours));
@@ -384,7 +442,7 @@ impl Recipe for PizzicatoRecipe {
             }
         });
         let starts = own.iter().map(|(&key, takes)| (key, &takes[0].start[..]));
-        let slips = slips(&taps, &strings, &starts.collect());
+        let slips = slips(&taps, &strings, &starts.collect(), &wood);
 
         let both = [changes(&heard, 0), changes(&heard, 1)];
         let steps = [0, 1].map(|from_dynamic| {
@@ -417,6 +475,7 @@ impl Recipe for PizzicatoRecipe {
             chosen: chosen.collect::<Result<_>>()?,
             found: Some(Found {
                 explained,
+                wood: wood.thirds(),
                 slips,
                 steps,
                 pairs: pairs.len(),
@@ -507,7 +566,7 @@ impl Recipe for PizzicatoRecipe {
         text + "];\n"
     }
 
-    fn report(&self, fit: &Fitted<Tuned>, _: &Selection<'_, Vec<Heard>>) -> Result<String> {
+    fn report(&self, fit: &Fitted<Tuned>, _: &Selection<'_, Measured>) -> Result<String> {
         let tuned = fit.value();
         let mut text = "# The cello plucked\n\n".to_string();
         let Some(found) = &tuned.found else {
@@ -535,6 +594,11 @@ impl Recipe for PizzicatoRecipe {
                  loss by note {:.2?}; the body {harder:.1} dB harder.",
                 emphasis.brighter, emphasis.sooner
             );
+        }
+        text +=
+            "\nWhat the bowed cello's wood adds to the recorded one's:\n\n| Hz | dB |\n|---|---|\n";
+        for (hz, level) in &found.wood {
+            let _ = writeln!(text, "| {hz:.0} | {level:.1} |");
         }
         text += "\nHow far chiff's notes start from the recorded ones, in dB, by how long the\n\
                  string takes to slip off the finger:\n\n| keys from |";

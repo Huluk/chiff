@@ -238,11 +238,11 @@ mod tests {
         Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato))
     }
 
-    /// How much of `samples` changes from one to the next: more where high partials
-    /// are stronger.
+    /// How much the slope of `samples` changes from one to the next: more where high
+    /// partials are stronger, and hardly by those below 400 Hz, which an emphasis leaves.
     fn brightness(samples: &[f32]) -> f32 {
         let power = |of: &mut dyn Iterator<Item = f32>| of.map(|v| v * v).sum::<f32>();
-        let steps = power(&mut samples.windows(2).map(|w| w[1] - w[0]));
+        let steps = power(&mut samples.windows(3).map(|w| w[2] - 2.0 * w[1] + w[0]));
         steps / power(&mut samples.iter().copied())
     }
 

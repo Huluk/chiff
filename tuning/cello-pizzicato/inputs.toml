@@ -42,6 +42,18 @@ by = "claude"
 date = "2027-01-01"
 why = "where the fit of the body's resonances starts: the peaks of what the plucks from F#4 up have beside their strings, averaged"
 
+[limits.wood_share]
+value = 1.0
+by = "claude"
+date = "2027-01-02"
+why = "Lars, on the recorded plucks and on chiff's fitted to them: as if the microphone were in the cello. All of the recorded cello's wood gives way to that of the bowed cello in chiff"
+
+[limits.wood_hz]
+value = [90.0, 7000.0]
+by = "claude"
+date = "2027-01-02"
+why = "where both woods are known: the lowest resonance of the bowed cello's lies at 93 Hz, and its cellist's notes were followed up to 7 kHz (`REACHED` in tuning/cello/src/wood.rs)"
+
 [limits.chance]
 value = 0.5
 by = "claude"
@@ -52,13 +64,13 @@ why = "the share of the difference between two plucks taken for chance, the rest
 value = 6.0
 by = "claude"
 date = "2027-01-01"
-why = "ms; report: below A3 chiff's notes start equally far from the recorded ones with any slip from 1.5 to 25 ms, within 1 dB; 6 ms as the harp's strings in the middle"
+why = "ms; report: below A3 chiff's notes start about equally far from the recorded ones with any slip from 1.5 to 25 ms, within 2 dB; 6 ms as the harp's strings in the middle"
 
 [fixed."slips.57"]
 value = 6.0
 by = "claude"
 date = "2027-01-01"
-why = "ms; report: from A3 to G#4 within 0.2 dB of the nearest of the slips compared, 1.5 ms"
+why = "ms; report: from A3 to G#4 within 0.2 dB of the nearest of the slips compared"
 
 [fixed."slips.69"]
 value = 1.5

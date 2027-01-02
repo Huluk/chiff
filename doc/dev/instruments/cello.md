@@ -61,15 +61,19 @@ cello's strongest are its own, measured.
 harp's](harp.md#strings) too: each string is one recorded, its partials drawn half way to
 those of its neighbours on the same string of the cello, and a note plays the nearest,
 tuned to its pitch. So a note has the beats and the decay of a
-real pluck. Four things differ from the harp:
+real pluck. Five things differ from the harp:
 
 - **Body**: no board is driven. Seven resonances from 94 to 509 Hz, the same whatever the
   note, ring with each pluck (`plucks::TAPS`), as loud against the string as on the median
   recorded pluck, and somewhat louder with a stronger one. How loud they are in
   a single recording hardly hangs on how strongly the string pulls at them, so they are
   tapped, not driven.
+- **Wood**: that of the bowed cello, in place of the recorded one's, which
+  sounded as if the microphone were inside
+  ([how](../../../tuning/cello-pizzicato/README.md#wood)). Each partial and resonance has
+  it in its level.
 - **Start**: the string slips off within 6 ms up to A3 and 1.5 ms from A4 up. The partials
-  keep the levels they have in the recordings there: on the harp quick ones are turned
+  keep their levels there: on the harp quick ones are turned
   down to keep the peak low, here they are first turned against each other in phase.
   Without that the finger's snap, 500 Hz to 3 kHz, was 5 to 15 dB too soft.
 - **Chords** (`GAP`) roll 20 ms from string to string, as a thumb crosses them: a guess.

@@ -12,4 +12,5 @@ readme = "README.md"
 chiff = { path = "../../crates/chiff", features = ["tuning"] }
 chiff-tune = { path = "../../crates/chiff-tune" }
 serde = { version = "1", features = ["derive"] }
+tune-cello = { path = "../cello" }
 tune-harp = { path = "../harp" }
