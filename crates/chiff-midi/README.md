@@ -46,7 +46,7 @@ melody then drowns in its chords. For such a file let the highest notes lead:
 track.style = Style::Harmony(Lead::Highest);
 ```
 
-The other notes of a chord are then 9 to 15 dB softer, on the bowed cello 3 dB. A part given to a
+The other notes of a chord are then 9 to 15 dB softer, on the bowed cello 6 dB. A part given to a
 cello may hold only [what one cello can](https://github.com/Huluk/chiff/blob/main/doc/instruments/cello.md#two-notes-at-once). Each part is led by
 itself: where the two staves of a piano are two parts, put the notes of the lower
 one into the track of the upper, with `Hand::Lower`.

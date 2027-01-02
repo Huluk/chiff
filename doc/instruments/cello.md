@@ -91,7 +91,7 @@ A track is one cello with four strings and one bow.
   ones on its bow.
 - A string that the bow leaves rings on until it dies away or is needed again.
 - The note that leads, the highest or the [line you give](../tracks.md#harmony), is as
-  loud as alone, the other 3 dB softer.
+  loud as alone, the other 6 dB softer and less emphasized: the bow leans to the lead.
 - A note that lasts up to 100 ms into the next, as often in MIDI, ends where that
   starts.
 - Open strings do not vibrate.

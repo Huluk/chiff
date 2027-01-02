@@ -461,10 +461,16 @@ date = "2026-12-27"
 why = "the amplitude of a note at -16 LUFS, about"
 
 [fixed.under_db]
-value = [3.0]
+value = [6.0]
 by = "claude"
 date = "2027-01-02"
-why = "dB of the other string under the one that leads, in a harmony: less than other instruments' 9 to 15, as one bow presses both; a start, to be set by ear"
+why = "dB of the other string under the one that leads, in a harmony: less than other instruments' 9 to 15, as one bow presses both; at 3 Lars asked whether it should be quieter, and was open to this with `calm` (2027-01-02)"
+
+[fixed.calm]
+value = [0.5, 0.5]
+by = "claude"
+date = "2027-01-02"
+why = "the share of the bow's swell, and of its scratch and hiss as it catches, turns or leaves, that the other string has: the bow leans to the lead; of versions with and without, Lars found this the bigger gain (2027-01-02)"
 
 [fixed.late_ms]
 value = [100.0]

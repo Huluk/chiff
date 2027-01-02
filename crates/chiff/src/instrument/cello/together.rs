@@ -18,12 +18,19 @@ pub(crate) struct Stop {
     pub(crate) length: Micros,
     /// How loud it is beside a note alone.
     pub(crate) share: f64,
+    /// Whether another leads it.
+    pub(crate) under: bool,
 }
 
 impl Stop {
     /// Writes it to an id.
     pub(super) fn write_id(&self, id: &mut String) {
-        let mark = if self.open { "o" } else { "" };
+        let mark = match (self.open, self.under) {
+            (false, false) => "",
+            (true, false) => "o",
+            (false, true) => "u",
+            (true, true) => "ou",
+        };
         let _ = write!(
             id,
             "_{}{mark}_{:016x}_{}_{:016x}",
@@ -79,6 +86,7 @@ pub(super) fn strokes(line: &[Bowed], stops: &[Vec<Stop>], rate: u32) -> Vec<Str
                 string: stop.string,
                 open: stop.open,
                 share: stop.share,
+                under: stop.under,
                 end,
                 // A string that the bow comes to on its way is not caught anew.
                 slurred: note.slurred || note.start > bow.start,

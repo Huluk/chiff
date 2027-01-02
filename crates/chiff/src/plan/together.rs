@@ -18,7 +18,7 @@ use crate::time::Micros;
 
 /// How far under the note that leads the other string is, in dB: less than in a
 /// harmony of other instruments, as one bow presses both.
-pub(crate) const UNDER_DB: f64 = 3.0;
+pub(crate) const UNDER_DB: f64 = 6.0;
 
 /// A note that lasts no longer into the next, in written time, ends there instead,
 /// and no longer than half of either: fingers let go late, no two notes at once.
@@ -98,6 +98,7 @@ pub(crate) fn bowed(
                         Micros(ends[n].0 - moment.start.0)
                     },
                     share: share(n),
+                    under: leading.lead && n != lead,
                 })
                 .collect(),
         );

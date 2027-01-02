@@ -41,6 +41,8 @@ pub(super) struct Bowed {
     pub(super) open: bool,
     /// How loud it is beside a note alone.
     pub(super) share: f64,
+    /// Whether another string under the same bow leads it.
+    pub(super) under: bool,
 }
 
 /// Samples of a stored period.
@@ -444,6 +446,10 @@ pub(super) struct Stroke {
     pub(super) parts: Vec<Vec<Bowed>>,
 }
 
+/// How much of a bow's swell and of its scratch and hiss as it catches, turns or
+/// leaves a string has that another leads, as shares: the bow leans to the other.
+pub(super) const CALM: (f64, f64) = (0.5, 0.5);
+
 /// What is a note's own is drawn from this.
 pub(super) fn noted(note: &Bowed) -> i64 {
     seed_for(seed_of(note.hz), note.seed)
@@ -707,11 +713,19 @@ fn stroke(
         seconds,
     );
     arm.drain(..sooner);
+    let (swells, bites) = if first.under { CALM } else { (1.0, 1.0) };
+    if first.under {
+        let long = end.saturating_sub(start).clamp(1, count);
+        let mean = arm[..long].iter().sum::<f64>() / long as f64;
+        for db in &mut arm {
+            *db = mean + swells * (*db - mean);
+        }
+    }
     let (first_own, last_own) = (own[0], own[notes.len() - 1]);
     // What is this change's own: how strong its scratch is, and how long.
     let scratches = |strong: f64, long: f64| {
         let (least, most) = SCRATCH_OWN;
-        let strong = least * (most / least).powf(0.5 + 0.5 * strong);
+        let strong = bites * least * (most / least).powf(0.5 + 0.5 * strong);
         (strong, SCRATCHES * SCRATCHES_OWN.powf(long))
     };
     let (starts, ends) = (
@@ -719,7 +733,10 @@ fn stroke(
         scratches(last_own[9], last_own[10]),
     );
     let ends_before = SCRATCH_BEFORE + SCRATCH_BEFORE_OWN * last_own[11];
-    let (hair_starts, hair_ends) = (CATCH_OWN.powf(first_own[12]), CATCH_OWN.powf(last_own[12]));
+    let (hair_starts, hair_ends) = (
+        bites * CATCH_OWN.powf(first_own[12]),
+        bites * CATCH_OWN.powf(last_own[12]),
+    );
     let mut phase = swung;
     let paces = |own: &[f64; 14], uneven: f64| {
         VIBRATO_RATE * (1.0 + VIBRATO_OWN.1 * own[2] + VIBRATO_UNEVEN.1 * uneven) * seconds
