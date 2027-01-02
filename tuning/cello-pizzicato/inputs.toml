@@ -85,10 +85,10 @@ date = "2027-01-01"
 why = "as a harp's string stopped by the hand: no recording of stopped plucks was at hand"
 
 [fixed.gap_ms]
-value = 20.0
+value = 50.0
 by = "claude"
-date = "2027-01-01"
-why = "from string to string of a chord, as the thumb crosses a guitar's six in 100 ms: a guess, no recording of rolled chords was at hand"
+date = "2027-01-02"
+why = "from string to string of a chord at seed 0, other seeds rolling up to twice as quickly. Lars, on 20 ms, a guess: weird, the joint pluck a bit plastic-like. Compared by their onsets above 2.5 kHz, not fitted: a cello's open strings (Freesound 189957, sangtao, CC0) 65 and 39 ms apart, after a first one 214 ms ahead; a viola's four chords (Freesound 628821, owstu, CC0) 26 to 60 ms, all together 46 on average"
 
 [tolerance."*"]
 value = 0.2

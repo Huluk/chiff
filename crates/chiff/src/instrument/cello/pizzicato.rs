@@ -21,8 +21,9 @@ const SLIPS: &Curve = &[(36, 6.0), (57, 6.0), (69, 1.5)];
 /// right lies down on it, in s: as a harp's, for want of recordings.
 const STOPPED: f64 = 0.028;
 
-/// From one string of a chord to the next, as the thumb sweeps over them.
-const GAP: Micros = Micros(20_000);
+/// From one string of a chord to the next, as the thumb crosses them, at seed 0;
+/// other seeds roll up to twice as quickly.
+const GAP: Micros = Micros(50_000);
 
 /// How long a release sounds.
 pub(crate) const RELEASE: Micros = STOPS_FOR;

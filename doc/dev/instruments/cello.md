@@ -76,7 +76,9 @@ real pluck. Five things differ from the harp:
   keep their levels there: on the harp quick ones are turned
   down to keep the peak low, here they are first turned against each other in phase.
   Without that the finger's snap, 500 Hz to 3 kHz, was 5 to 15 dB too soft.
-- **Chords** (`GAP`) roll 20 ms from string to string, as a thumb crosses them: a guess.
+- **Chords** (`GAP`) roll 50 ms from string to string at seed 0, 25 to 50 at others, as
+  [players do](../../../tuning/cello-pizzicato/README.md#chords). At 20 ms, a first guess, the
+  plucks ran into one that sounded like plastic.
 - **Kind**: `InstrumentKind::PluckedCello`, apart from the bowed one. Most rules of the
   planner go by the kind, and a plucked note is joined, ended and repeated as a guitar's.
   It gives the two a revision each as well. A plucked note inside a bowed

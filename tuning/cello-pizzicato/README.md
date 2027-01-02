@@ -141,6 +141,20 @@ From one strength to the next, above 400 Hz:
 chiff takes the mean of both steps, so 1 is a little duller than the ff recorded and −1
 duller than the pp. A string slips off sooner at 1, as [on the harp](../harp/README.md#emphasis).
 
+## Chords
+
+No corpus has plucked chords, so how fast one is rolled is chosen by hand (`gap_ms`),
+beside two recordings from Freesound, both CC0, looked at once, outside this recipe. From
+string to string, in ms:
+
+| recording | gaps |
+|---|---|
+| [a cello's four open strings](https://freesound.org/s/189957/), one chord | 214, 65, 39 |
+| [four chords of a viola](https://freesound.org/s/628821/) | 51; 54, 44; 60, 35; 26, 40 |
+
+Without the first, a string plucked well ahead, they are 46 on average. chiff takes 50 at
+seed 0 and 25 to 50 at others.
+
 ## How close it comes
 
 The starts of chiff's notes against the recorded ones, these on the same [wood](#wood): the
@@ -171,5 +185,5 @@ is 6 dB stronger.
 ## Where chiff differs
 
 - No fingering: a key always sounds on the highest string that has it.
-- How a chord is rolled and how fast a stopped string falls are not from a cello.
+- How fast a stopped string falls is not from a cello.
 - The click of the finger above 2.5 kHz and the room are missing.
