@@ -105,11 +105,33 @@ What one cello can hold:
 | whole tones | nearly all from C3 up |
 | semitones, and more than an octave | only with an open string: C2, G2, D3 or A3 |
 | two notes both below G2 | none, as both lie on the C string |
-| three or more | none yet |
+| three or four | [broken](#broken-chords), on neighbouring strings |
 
 Anything else is an [`UnreachableChord`](../errors.md#unreachablechord), which names the
 notes. Nothing is left out without a word. For more notes, add a second cello: another
 track, with a seed of its own.
+
+## Broken chords
+
+Write a chord of three or four notes as one: notes that start together, or a chord event.
+
+```rust
+let chord = [36, 43, 52, 60].map(Pitch::Key).to_vec(); // C2 G2 E3 C4
+let events = vec![Event::Chord(TrackChord::new(
+    chord,
+    Micros(0),
+    Micros::from_millis(1_500),
+))];
+let track = Track::new(cello, Style::Harmony(Lead::Highest), events);
+```
+
+- The bow plays the lower strings first, 150 ms before the chord's time, then stays on the
+  top two. Those are heard in time.
+- The lower notes ring out as the bow leaves them, however long they are written.
+- After another note the lower strings take up to half of the time since that started.
+- All notes of the chord start together. A third note over two held ones is refused.
+- The hand reaches each note on a string of its own: open chords in wide steps, not close
+  triads such as C3 E3 G3.
 
 ## Phrasing
 

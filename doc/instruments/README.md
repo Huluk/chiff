@@ -14,7 +14,7 @@ models are built and what was tried in
 | [Guitar](guitar.md) | notes, strummed chords, slurs | rendered |
 | [Flute](flute.md) | notes, slurs | rendered |
 | [Clarinet](clarinet.md) | notes, slurs | rendered |
-| [Cello](cello.md) | bowed: notes, slurs, two notes at once; plucked: notes, rolled chords | rendered, new |
+| [Cello](cello.md) | bowed: notes, slurs, two notes at once, broken chords; plucked: notes, rolled chords | rendered, new |
 | [Organ](organ.md) | notes, chords | rendered, with `chiff-organ` |
 | [Voice](voice.md) | notes, legato lines | rendered, unstable |
 | [Claves](claves.md) | hits | rendered |

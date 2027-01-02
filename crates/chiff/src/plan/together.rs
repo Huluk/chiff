@@ -3,7 +3,7 @@
 
 use crate::error::Error;
 use crate::instrument::cello::LONGEST_BOW;
-use crate::instrument::cello::hand;
+use crate::instrument::cello::hand::{self, AT_ONCE};
 use crate::instrument::cello::together::Stop;
 use crate::instrument::{Capability, Cello, InstrumentKind};
 use crate::plan::accent;
@@ -23,6 +23,13 @@ pub(crate) const UNDER_DB: f64 = 6.0;
 /// A note that lasts no longer into the next, in written time, ends there instead,
 /// and no longer than half of either: fingers let go late, no two notes at once.
 pub(crate) const LATE: Micros = Micros(100_000);
+
+/// How long before its time a chord of more notes than the bow plays at once begins,
+/// with its lower strings; at most half of the time since the note before.
+pub(crate) const BREAKS: Micros = Micros(150_000);
+
+/// How far under a note alone each of those is, in dB.
+pub(crate) const BROKEN_DB: f64 = 3.0;
 
 /// What sounds from one start of notes to the next.
 struct Moment {
@@ -46,14 +53,23 @@ pub(crate) fn bowed(
     let mut moments = moments(notes, &mut ends, tempo_factor);
     let sounding: Vec<Vec<usize>> = moments.iter().map(|m| m.sounding.clone()).collect();
     let hz: Vec<f64> = notes.iter().map(|note| note.hz).collect();
-    let strings = hand::strings(cello, &hz, &sounding).map_err(|k| {
+    let unreachable = |k: usize| {
         let mut keys: Vec<u8> = sounding[k].iter().map(|&n| notes[n].key).collect();
         keys.sort_unstable();
         Error::UnreachableChord {
             keys,
             at: notes[moments[k].new[0]].at,
         }
-    })?;
+    };
+    // The bow can leave a string only for a chord that starts there.
+    let held = |m: &Moment| m.sounding.len() > AT_ONCE && m.new.len() < m.sounding.len();
+    let strings = hand::strings(cello, &hz, &sounding);
+    let first = strings.as_ref().err().copied();
+    let refused = moments.iter().position(held).into_iter().chain(first).min();
+    if let Some(k) = refused {
+        return Err(unreachable(k));
+    }
+    let strings = strings.expect("strings for all");
     if !reach_slurs(notes, &mut moments) {
         return Err(Error::Unsupported {
             instrument: InstrumentKind::Cello,
@@ -69,9 +85,10 @@ pub(crate) fn bowed(
     let mut stops: Vec<Vec<Stop>> = Vec::with_capacity(moments.len());
     for moment in &moments {
         let length = Micros(moment.end.0 - moment.start.0);
-        let lead = lead_of(notes, leading, spread, &moment.sounding);
+        let bowed = on_the_bow(notes, &moment.sounding);
+        let lead = lead_of(notes, leading, spread, &bowed);
         // Beside the loudest, so that a clip is no louder than notes alone.
-        let gains = moment.sounding.iter().map(|&n| notes[n].gain);
+        let gains = bowed.iter().map(|&n| notes[n].gain);
         let gain = gains.fold(0.0, f64::max);
         let share = |n: usize| {
             let beside = if gain > 0.0 {
@@ -86,7 +103,7 @@ pub(crate) fn bowed(
             }
         };
         stops.push(
-            (moment.sounding.iter())
+            (bowed.iter())
                 .map(|&n| Stop {
                     hz: notes[n].hz,
                     string: strings[n],
@@ -119,12 +136,111 @@ pub(crate) fn bowed(
             ..line_note(moves)
         });
     }
-    let joins = joins(notes, &ends, &moments, &events);
+    let mut joins = joins(notes, &ends, &moments, &events);
     // Notes one by one are a melody.
     if sounding.iter().all(|notes| notes.len() == 1) {
         stops.clear();
     }
+    if moments.iter().any(|m| m.sounding.len() > AT_ONCE) {
+        break_chords(
+            cello,
+            notes,
+            &moments,
+            &strings,
+            &mut events,
+            &mut joins,
+            &mut stops,
+        );
+    }
     Ok(bowed::placed(cello, &events, joins, &stops, line))
+}
+
+/// Those of `sounding` that the bow stays on: the highest, as many as it plays at once.
+fn on_the_bow(notes: &[HarmonyNote], sounding: &[usize]) -> Vec<usize> {
+    let mut rising = sounding.to_vec();
+    if rising.len() > AT_ONCE {
+        rising.sort_by_key(|&n| notes[n].key);
+        rising.drain(..rising.len() - AT_ONCE);
+    }
+    rising
+}
+
+/// Lets the bow play the lower strings of each chord of more than it plays at once
+/// before the others, in `events`, the line of `moments`, and what goes with it: from
+/// them it goes on to the highest, heard in time.
+fn break_chords(
+    cello: &Cello,
+    notes: &[HarmonyNote],
+    moments: &[Moment],
+    strings: &[usize],
+    events: &mut Vec<MelodyEvent>,
+    joins: &mut Vec<Join>,
+    stops: &mut Vec<Vec<Stop>>,
+) {
+    // How the bow goes on does not hang on what a chord takes off the note before.
+    for k in 1..events.len() {
+        if joins[k] == Join::Auto && events[k - 1].end() == events[k].start {
+            joins[k] = if bowed::turns(&events[k - 1], &events[k], Join::Auto) {
+                TURNED
+            } else {
+                Join::Slur
+            };
+        }
+    }
+    for k in (0..moments.len()).rev() {
+        let moment = &moments[k];
+        if moment.sounding.len() <= AT_ONCE {
+            continue;
+        }
+        let start = events[k].start;
+        let since = k.checked_sub(1).map(|k| start.0 - events[k].start.0);
+        let length = Micros(since.map_or(BREAKS.0, |since| BREAKS.0.min(since / 2)));
+        let begins = Micros(start.0 - length.0);
+        if length.0 == 0 {
+            continue;
+        }
+        if let Some(before) = k.checked_sub(1) {
+            let left = Micros(begins.0 - events[before].start.0);
+            events[before].length = events[before].length.min(left);
+            for stop in &mut stops[before] {
+                stop.length = stop.length.min(left);
+            }
+        }
+        let stays = on_the_bow(notes, &moment.sounding);
+        let gain = events[k].gain;
+        let lower = moment.sounding.iter().filter(|n| !stays.contains(n));
+        let lower = lower.map(|&n| Stop {
+            hz: notes[n].hz,
+            string: strings[n],
+            open: hand::is_open(cello, notes[n].hz, strings[n], true),
+            length,
+            share: from_db(-BROKEN_DB)
+                * if gain > 0.0 {
+                    notes[n].gain / gain
+                } else {
+                    1.0
+                },
+            under: false,
+        });
+        stops.insert(k, lower.collect());
+        // Phrased and drawn as the note that it leads to.
+        let first = MelodyEvent {
+            start: begins,
+            length,
+            ..line_note(&notes[moment.new[0]])
+        };
+        let first = MelodyEvent {
+            hz: events[k].hz,
+            written: events[k].written,
+            key: events[k].key,
+            seed: events[k].seed,
+            gain,
+            accent: events[k].accent,
+            ..first
+        };
+        events.insert(k, first);
+        joins.insert(k + 1, Join::Slur);
+    }
 }
 
 fn end_of(note: &HarmonyNote) -> Micros {
@@ -195,7 +311,7 @@ fn moments(notes: &[HarmonyNote], ends: &mut [Micros], tempo_factor: f64) -> Vec
         let shortest = new.iter().map(|&n| ends[n].0 - start.0).min().unwrap_or(0);
         let mut sounding = Vec::new();
         if let Some(before) = moments.last_mut() {
-            for &n in &before.sounding {
+            for n in on_the_bow(notes, &before.sounding) {
                 let over = ends[n].0 - start.0;
                 let length = ends[n].0 - notes[n].start.0;
                 let again = new.iter().any(|&of| notes[of].hz == notes[n].hz);
@@ -205,11 +321,13 @@ fn moments(notes: &[HarmonyNote], ends: &mut [Micros], tempo_factor: f64) -> Vec
                     sounding.push(n);
                 }
             }
-            let last = before.sounding.iter().map(|&n| ends[n]).max();
+            let last = on_the_bow(notes, &before.sounding);
+            let last = last.into_iter().map(|n| ends[n]).max();
             before.end = last.unwrap_or(start).min(start);
         }
         sounding.extend(&new);
-        let end = sounding.iter().map(|&n| ends[n]).max().unwrap_or(start);
+        let end = on_the_bow(notes, &sounding).into_iter().map(|n| ends[n]);
+        let end = end.max().unwrap_or(start);
         moments.push(Moment {
             start,
             end,

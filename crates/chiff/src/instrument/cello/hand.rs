@@ -18,6 +18,9 @@ pub(super) const HIGHEST: f64 = 24.0;
 /// string.
 pub(super) const CROSSED: f64 = 10.0;
 
+/// How many strings the bow plays at once.
+pub(crate) const AT_ONCE: usize = 2;
+
 /// Rounding, in semitones.
 const NEAR: f64 = 0.5;
 
@@ -97,7 +100,27 @@ fn ways_to_play(keys: &[f64], notes: &[usize]) -> Vec<(Vec<usize>, f64)> {
                 (vec![s, t], up(a, s) + up(b, t) + more)
             })
             .collect(),
-        _ => Vec::new(),
+        // The lowest on the lowest string, each next one on the next.
+        _ => {
+            let mut rising: Vec<usize> = (0..notes.len()).collect();
+            rising.sort_by(|&a, &b| keys[notes[a]].total_cmp(&keys[notes[b]]));
+            (0..(VOICES.len() + 1).saturating_sub(notes.len()))
+                .filter_map(|lowest| {
+                    let mut strings = vec![0; notes.len()];
+                    for (place, &n) in rising.iter().enumerate() {
+                        strings[n] = lowest + place;
+                    }
+                    let fingers: Vec<f64> = (notes.iter().zip(&strings))
+                        .map(|(&n, &s)| up(n, s))
+                        .collect();
+                    let held = fingers
+                        .iter()
+                        .enumerate()
+                        .all(|(i, &a)| a >= -NEAR && fingers[i + 1..].iter().all(|&b| holds(a, b)));
+                    held.then(|| (strings, fingers.iter().sum()))
+                })
+                .collect()
+        }
     }
 }
 
@@ -156,7 +179,14 @@ mod tests {
     }
 
     #[test]
-    fn refuses_three_at_once() {
-        assert_eq!(on(&[43, 50, 57], &[vec![0], vec![0, 1, 2]]), Err(1));
+    fn holds_chords_of_three_and_four() {
+        let chord = |keys: &[u8]| on(keys, &[(0..keys.len()).collect()]);
+        // G major, C major and G D B, in any order.
+        assert_eq!(chord(&[43, 50, 59, 67]), Ok(vec![0, 1, 2, 3]));
+        assert_eq!(chord(&[36, 43, 52, 60]), Ok(vec![0, 1, 2, 3]));
+        assert_eq!(chord(&[59, 43, 50]), Ok(vec![3, 1, 2]));
+        // A close triad; five notes.
+        assert_eq!(chord(&[48, 52, 55]), Err(0));
+        assert_eq!(chord(&[36, 43, 50, 57, 64]), Err(0));
     }
 }

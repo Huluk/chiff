@@ -340,18 +340,23 @@ fn refuses_chords_that_one_cello_cannot_hold() {
         keys: keys.to_vec(),
         at,
     };
-    // Both on the C string; three at once; and a held one in the way.
+    // Both on the C string; a close triad; and a held one in the way.
     assert_eq!(
         refused(&[(55, 0, 500), (40, 500, 500), (36, 500, 500)]),
         error(&[36, 40], 1)
     );
     assert_eq!(
-        refused(&[(43, 0, 500), (50, 0, 500), (59, 0, 500)]),
-        error(&[43, 50, 59], 0)
+        refused(&[(48, 0, 500), (52, 0, 500), (55, 0, 500)]),
+        error(&[48, 52, 55], 0)
     );
     assert_eq!(
         refused(&[(60, 0, 1_000), (64, 0, 500), (44, 500, 500)]),
         error(&[44, 60], 2)
+    );
+    // A third note over two held.
+    assert_eq!(
+        refused(&[(43, 0, 1_000), (50, 0, 1_000), (59, 500, 500)]),
+        error(&[43, 50, 59], 2)
     );
 }
 
@@ -454,4 +459,48 @@ fn leans_the_bow_to_the_lead() {
     assert_eq!(only(&equal).0.louder(), 10.0 * 2f64.log10());
     assert!((only(&led).0.louder() - 10.0 * 1.25f64.log10()).abs() < 0.01);
     assert!(rendered(&led) != rendered(&equal));
+}
+
+/// The notes of the line of a harmony, each with its length in ms and how many strings
+/// sound on it.
+fn line(track: &Track) -> Vec<(i64, usize, Join)> {
+    let (passage, steps) = only(track);
+    let notes = steps.into_iter().filter_map(|step| match step {
+        Step::Note(note) => Some(note),
+        Step::Rest(_) => None,
+    });
+    let strings = passage.strings();
+    notes
+        .zip(strings)
+        .map(|(note, strings)| (note.length.0 / 1_000, strings, note.join))
+        .collect()
+}
+
+/// A chord of three or four notes begins with its lower strings, before its time, and
+/// goes on to the top two on the same bow; the note before gives up to half of itself.
+#[test]
+fn breaks_chords_of_three_and_four_notes() {
+    let (auto, slur) = (Join::Auto, Join::Slur);
+    let turned = crate::plan::bowed::TURNED;
+    let chord = |keys: &[u8], start, length| -> Vec<(u8, i64, i64)> {
+        keys.iter().map(|&key| (key, start, length)).collect()
+    };
+    let first = chord(&[36, 43, 52, 60], 0, 900);
+    assert_eq!(line(&harmony(&first)), [(150, 2, auto), (900, 2, slur)]);
+    let notes = [vec![(62, 0, 600)], chord(&[43, 50, 59], 600, 900)].concat();
+    assert_eq!(
+        line(&harmony(&notes)),
+        [(450, 1, auto), (150, 1, turned), (900, 2, slur)]
+    );
+    let quick = [vec![(62, 0, 200)], chord(&[43, 50, 59], 200, 900)].concat();
+    assert_eq!(
+        line(&harmony(&quick))[..2],
+        [(100, 1, auto), (100, 1, turned)]
+    );
+    // Its top is heard in time, and what it started before is before the track's 0.
+    let plan = session().plan(&harmony(&first)).unwrap();
+    assert!(plan.lead_in() > 48 * 150);
+    // The lower strings are left: a tune goes on over the other of the top two.
+    let goes_on = [first, chord(&[62], 900, 600)].concat();
+    assert!(session().plan(&harmony(&goes_on)).is_ok());
 }

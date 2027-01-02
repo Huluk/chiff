@@ -137,7 +137,8 @@ Notes under a lead are 9 to 15 dB softer than it, the softer the more there are.
 On the bowed cello the other string is 6 dB softer, and its bow swells and bites less.
 
 A bowed track is one cello, which holds
-[two notes at once](instruments/cello.md#two-notes-at-once). A chord it cannot reach is
+[two notes at once](instruments/cello.md#two-notes-at-once) and
+[breaks chords](instruments/cello.md#broken-chords) of three and four. A chord it cannot reach is
 an [`UnreachableChord`](errors.md#unreachablechord). For more notes add a track for each
 cellist, with a seed of its own.
 

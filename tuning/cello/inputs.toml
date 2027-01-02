@@ -478,6 +478,18 @@ by = "claude"
 date = "2027-01-02"
 why = "in a harmony, how long a note may last into the next and yet end there, up to half of either: fingers let go of keys late, and no two notes are meant; by judgement"
 
+[fixed.breaks_ms]
+value = [150.0]
+by = "claude"
+date = "2027-01-02"
+why = "how long before its time a chord of three or four notes begins on its lower strings, at most; by judgement, to be set by ear"
+
+[fixed.broken_db]
+value = [3.0]
+by = "claude"
+date = "2027-01-02"
+why = "dB of each of those under a note alone: two are as loud as one; by judgement, to be set by ear"
+
 [fixed.span]
 value = [4.0, 5.0, 7.0]
 by = "claude"

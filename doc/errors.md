@@ -109,7 +109,8 @@ Those of a sound, `at` naming the event, and:
 ### UnreachableChord
 
 One track is one cello, which under the bow plays [two notes at once](instruments/cello.md#two-notes-at-once),
-on neighbouring strings, as far apart as a hand reaches. `keys` are the notes that sound
+or [breaks a chord](instruments/cello.md#broken-chords) of up to four, on neighbouring strings,
+as far apart as a hand reaches. `keys` are the notes that sound
 together, the lowest first, and `at` is the event that starts last. Its text names them:
 `one player cannot hold C2 and E2 at once at 7`.
 
