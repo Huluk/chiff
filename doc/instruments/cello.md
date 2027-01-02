@@ -8,8 +8,9 @@ let plucked = Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzi
 ```
 
 - **Plays**: bowed, notes and
-  [tracks](../tracks.md#melody) of a melody (`Style::Melody`) or of single notes, no
-  chords and no harmony. Plucked, [more](#pizzicato).
+  [tracks](../tracks.md#melody) of a melody (`Style::Melody`), of
+  [two notes at once](#two-notes-at-once) (`Style::Harmony`) or of single notes.
+  Plucked, [more](#pizzicato).
 - **Length**: a bowed note is bowed for its length, then the string and the wood ring on for
   600 ms, also over a shorter rest at the end of a melody.
 
@@ -61,9 +62,58 @@ The bow also turns
 - once for an [ornament](../arranging.md#ornaments), whose notes stay on that bow. A cut,
   a strike or a roll on the bow of the note before does not turn it.
 
+## Two notes at once
+
+A drone under a tune, both on one cello:
+
+```rust
+let note = |key, start, length| {
+    Event::Note(TrackNote::new(
+        Pitch::Key(key),
+        Micros::from_millis(start),
+        Micros::from_millis(length),
+    ))
+};
+let events = vec![
+    note(50, 0, 2_400), // D3, held
+    note(57, 0, 800),
+    note(59, 800, 800),
+    note(62, 1_600, 800),
+];
+let track = Track::new(cello, Style::Harmony(Lead::Highest), events);
+```
+
+A track is one cello with four strings and one bow.
+
+- Each note lies on a string of its own, chosen for you, and a held note stays there.
+- The bow turns for both strings at once. It follows what moves: a long drone is bowed
+  anew with the tune's notes. A note held for no longer than 2 s keeps the moving
+  ones on its bow.
+- A string that the bow leaves rings on until it dies away or is needed again.
+- The note that leads, the highest or the [line you give](../tracks.md#harmony), is as
+  loud as alone, the other 3 dB softer.
+- A note that lasts up to 100 ms into the next, as often in MIDI, ends where that
+  starts.
+- Open strings do not vibrate.
+
+What one cello can hold:
+
+| Notes | Reach |
+|---|---|
+| thirds to sevenths | all from E2 to E5, fewer below |
+| octaves | C2, and from G2 up |
+| whole tones | nearly all from C3 up |
+| semitones, and more than an octave | only with an open string: C2, G2, D3 or A3 |
+| two notes both below G2 | none, as both lie on the C string |
+| three or more | none yet |
+
+Anything else is an [`UnreachableChord`](../errors.md#unreachablechord), which names the
+notes. Nothing is left out without a word. For more notes, add a second cello: another
+track, with a seed of its own.
+
 ## Phrasing
 
-A melody of more than one bow is phrased by its notes alone, a melody with
+A melody of more than one bow, and a harmony by what moves in it, is phrased by its notes alone, a melody with
 ornaments as without; there is no option to it. The gains and weights of a track come on
 top, and [`improvise::expression`](../arranging.md#expression) adds no phrases of its own.
 
@@ -78,7 +128,8 @@ So the notes are not all equally loud: most lie below
 ## Vibrato
 
 At 1 it swings around 15 cents each way on the lowest notes and 22 from A4 up, at around
-5.6 Hz, no swing quite like the next. The open C string does not swing.
+5.6 Hz, no swing quite like the next. The open C string does not swing, nor any open
+string under [two notes](#two-notes-at-once).
 
 Fitted to recordings named in the [credits](../../CREDITS.md);
 [how it is built](../dev/instruments/cello.md).

@@ -43,10 +43,11 @@ pub(super) const VOICES: [Voice; 4] = [
     },
 ];
 
-/// The string that plays `note`: the highest whose open string lies below it.
-pub(super) fn string_of(note: f64) -> &'static Voice {
-    let fits = |voice: &&Voice| note >= voice.lowest - 0.5;
-    VOICES.iter().rev().find(fits).unwrap_or(&VOICES[0])
+/// The string that plays `note`, of [`VOICES`]: the highest whose open string lies
+/// below it.
+pub(super) fn string_of(note: f64) -> usize {
+    let fits = |voice: &Voice| note >= voice.lowest - 0.5;
+    VOICES.iter().rposition(fits).unwrap_or(0)
 }
 
 impl Voice {

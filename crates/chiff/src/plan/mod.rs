@@ -25,6 +25,7 @@ mod session;
 pub(crate) mod slurred;
 #[cfg(test)]
 mod tests;
+pub(crate) mod together;
 pub(crate) mod track;
 mod tuning;
 

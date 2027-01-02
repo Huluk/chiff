@@ -6,7 +6,7 @@ use core::f64::consts::PI;
 
 use super::RELEASE;
 use super::phrase::Led;
-use super::strings::{Voice, string_of};
+use super::strings::VOICES;
 use super::wood::Wood;
 use crate::math::note_of;
 use crate::random::{Random, seed_for, seed_of};
@@ -20,10 +20,9 @@ use crate::time::Micros;
 /// A note on the bow, from sample `start`, let go or followed at `end`: on the
 /// bow of the note before where `slurred`; else its bow takes `attack` samples
 /// to set the string swinging. `joined` where another follows at once.
+#[derive(Clone, Copy)]
 pub(super) struct Bowed {
     pub(super) hz: f64,
-    /// Its note on the cello's strings.
-    pub(super) key: f64,
     pub(super) start: usize,
     /// Where its step starts: the bow is there sooner.
     pub(super) written: usize,
@@ -36,6 +35,12 @@ pub(super) struct Bowed {
     /// Whether the bow starts it from rest.
     pub(super) fresh: bool,
     pub(super) seed: i64,
+    /// Its string, of [`VOICES`].
+    pub(super) string: usize,
+    /// Whether no finger is on it.
+    pub(super) open: bool,
+    /// How loud it is beside a note alone.
+    pub(super) share: f64,
 }
 
 /// Samples of a stored period.
@@ -278,33 +283,43 @@ pub(super) fn play(
     // Where in its swing the string is as a bow takes it over.
     let mut swung = 0.0;
     while from < count {
-        let on = |note: &Bowed| string_of(note.key).lowest;
-        let string = on(&notes[from]);
+        let string = notes[from].string;
         let more = notes[from + 1..]
             .iter()
-            .take_while(|n| n.slurred && on(n) == string)
+            .take_while(|n| n.slurred && n.string == string)
             .count();
         let next = notes.get(from + more + 1);
         let bow = &notes[from..=from + more];
         // The bow turning on a string stops its swing; one left for another
         // string rings on.
         let after = match next {
-            Some(next) if on(next) == string && bow[more].joined => After::Turns,
+            Some(next) if next.string == string && bow[more].joined => After::Turns,
             Some(next)
                 if !bow[more].joined
-                    && (on(next) == string || stays_on(bow[more].end, next.start, rate)) =>
+                    && (next.string == string || stays_on(bow[more].end, next.start, rate)) =>
             {
                 After::Until(next.start)
             }
-            _ if bow[more].joined && next.is_none_or(|next| next.slurred) => After::Holds,
-            _ => After::Rings,
+            _ if bow[more].joined && next.is_none_or(|next| next.slurred) => {
+                After::Holds(usize::MAX)
+            }
+            _ => After::Rings(usize::MAX),
         };
         let turns = matches!(after, After::Turns);
+        let arm = Arm {
+            start: bow[0].start,
+            end: bow[more].end,
+            first: noted(&bow[0]),
+            last: noted(&bow[more]),
+            fresh: bow[0].fresh,
+            holds: matches!(after, After::Holds(_)),
+            led: led.iter().rfind(|led| led.start <= bow[0].start),
+        };
         let ended = stroke(
             bow,
             vibrato,
             (down, swung),
-            led.iter().rfind(|led| led.start <= bow[0].start),
+            &arm,
             after,
             rate,
             &wood,
@@ -321,18 +336,145 @@ pub(super) fn play(
         }
         from += more + 1;
     }
-    let sound = wood.radiate(&force);
+    sound(&wood, &force, &squeak, out);
+}
+
+/// Appends what the strings' `force` and `squeak` sound like to `out`.
+fn sound(wood: &Wood, force: &[f64], squeak: &[f64], out: &mut Vec<f32>) {
+    let sound = wood.radiate(force);
     let start = out.len();
-    out.extend(sound.iter().zip(&squeak).map(|(&x, &y)| (x + y) as f32));
+    out.extend(sound.iter().zip(squeak).map(|(&x, &y)| (x + y) as f32));
     hold_peak(&mut out[start..]);
 }
 
-/// What becomes of a string's swing after the last note of a bow: it rings on,
-/// up to a sample where the bow is back on it, or the bow turns on it at once; or
-/// the bow goes on, over to another string or past the end.
+/// The bows of a harmony, as [`play`] those of a melody: one bow on up to two
+/// strings at once. A string that the bow leaves rings on until it dies away or is
+/// bowed again.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn play_together(
+    bows: &[Stroke],
+    count: usize,
+    led: &[Led],
+    down: bool,
+    total: usize,
+    vibrato: f64,
+    rate: u32,
+    out: &mut Vec<f32>,
+) {
+    let wood = Wood::new(rate);
+    let weight = weight_at(rate);
+    let mut force = vec![0.0; total];
+    let mut squeak = vec![0.0; total];
+    let mut down = if down { 1.0 } else { -1.0 };
+    // Of each string, as in `play`.
+    let mut swung = [0.0; VOICES.len()];
+    for (k, bow) in bows[..count].iter().enumerate() {
+        let next = bows.get(k + 1);
+        // Where the string of a part is bowed again.
+        let again = |string: usize, part: usize| {
+            let here = bow.parts[part + 1..].iter();
+            let later = bows[k + 1..].iter().flat_map(|bow| &bow.parts);
+            here.chain(later)
+                .map(|part| &part[0])
+                .find(|note| note.string == string)
+                .map_or(usize::MAX, |note| note.start)
+        };
+        let arm = Arm {
+            start: bow.start,
+            end: bow.end,
+            first: bow.first,
+            last: bow.last,
+            fresh: bow.fresh,
+            holds: false,
+            led: led.iter().rfind(|led| led.start <= bow.start),
+        };
+        let was = core::mem::take(&mut swung);
+        for (at, part) in bow.parts.iter().enumerate() {
+            let (first, last) = (&part[0], &part[part.len() - 1]);
+            let string = first.string;
+            let again = again(string, at);
+            let after = match next {
+                _ if last.end < bow.end => After::Holds(again),
+                Some(next) if again == next.start && bow.joined => After::Turns,
+                Some(next) if again == next.start => After::Until(next.start),
+                Some(next) if !bow.joined && stays_on(bow.end, next.start, rate) => {
+                    After::Until(next.start)
+                }
+                _ => After::Rings(again),
+            };
+            let turns = matches!(after, After::Turns);
+            let from = if first.start == bow.start {
+                was[string]
+            } else {
+                0.0
+            };
+            let ended = stroke(
+                part,
+                vibrato,
+                (down, from),
+                &arm,
+                after,
+                rate,
+                &wood,
+                &weight,
+                &mut force,
+                &mut squeak,
+            );
+            if turns {
+                swung[string] = (ended + 0.5).fract();
+            }
+        }
+        down = -down;
+    }
+    sound(&wood, &force, &squeak, out);
+}
+
+/// A bow of a harmony, from sample `start` to `end`: its `parts`, in the order they
+/// start, each the notes that it plays on one string without leaving it.
+pub(super) struct Stroke {
+    pub(super) start: usize,
+    pub(super) end: usize,
+    /// Whether it turns into the next.
+    pub(super) joined: bool,
+    /// Whether it starts from rest.
+    pub(super) fresh: bool,
+    /// What its first and its last note are drawn from, by [`noted`].
+    pub(super) first: i64,
+    pub(super) last: i64,
+    pub(super) parts: Vec<Vec<Bowed>>,
+}
+
+/// What is a note's own is drawn from this.
+pub(super) fn noted(note: &Bowed) -> i64 {
+    seed_for(seed_of(note.hz), note.seed)
+}
+
+/// What is drawn from `noted`, from -1 to 1.
+fn own_of(noted: i64) -> [f64; 14] {
+    let mut drawn = Random::new(seed_for(-48, noted));
+    core::array::from_fn(|_| drawn.next_double() * 2.0 - 1.0)
+}
+
+/// What the strings under one bow have in common: the arm, from sample `start` to
+/// `end`, and the hand that swings on them.
+struct Arm<'a> {
+    start: usize,
+    end: usize,
+    first: i64,
+    last: i64,
+    fresh: bool,
+    /// Whether it goes on past its end.
+    holds: bool,
+    led: Option<&'a Led>,
+}
+
+/// What becomes of a string's swing after the last note of a bow on it: it rings
+/// on, up to a sample where it is bowed again; or the same as the bow goes on, over
+/// to another string or past the end; or up to a sample where the bow is back; or
+/// the bow turns on it at once.
 enum After {
-    Rings,
-    Holds,
+    Rings(usize),
+    Holds(usize),
     Until(usize),
     Turns,
 }
@@ -348,7 +490,7 @@ pub(super) fn attack_point(note: &Bowed, wood: &Wood, rate: u32) -> Micros {
     let seconds_of = |samples: usize| samples as f64 / f64::from(rate);
     let attack = seconds_of(note.attack.max(1));
     let bowed = seconds_of(note.end - note.start);
-    let partials: Vec<f64> = string_of(note.key)
+    let partials: Vec<f64> = VOICES[note.string]
         .drive(note.hz, HIGHEST.min(0.45 * f64::from(rate)))
         .iter()
         .enumerate()
@@ -375,7 +517,7 @@ fn arm(
     bowed: f64,
     (fresh, still_held): (bool, bool),
     (own, eased): ([f64; 14], f64),
-    strays: (&[f64], &[f64]),
+    strays: [Vec<f64>; 2],
     led: Option<(&Led, usize)>,
     seconds: f64,
 ) -> Vec<f64> {
@@ -391,7 +533,7 @@ fn arm(
                 } else {
                     EASED.0 * (1.0 + EASED_OWN * eased) * rise(near)
                 };
-                led.at(start + i) - eased + LED_STRAYS * (strays.0[i] + strays.1[i])
+                led.at(start + i) - eased + LED_STRAYS * (strays[0][i] + strays[1][i])
             })
             .collect();
     }
@@ -405,7 +547,7 @@ fn arm(
         .map(|i| {
             let age = i as f64 * seconds;
             let starts = below * whole * (1.0 - rise((age / swells.max(1e-3)).min(1.0)));
-            let strays = UNEVEN.0 * strays.0[i] + UNEVEN.1 * strays.1[i];
+            let strays = UNEVEN.0 * strays[0][i] + UNEVEN.1 * strays[1][i];
             if still_held {
                 return strays - starts;
             }
@@ -445,7 +587,7 @@ fn stroke(
     notes: &[Bowed],
     vibrato: f64,
     (down, swung): (f64, f64),
-    led: Option<&Led>,
+    bow: &Arm,
     after: After,
     rate: u32,
     wood: &Wood,
@@ -457,12 +599,14 @@ fn stroke(
     let (first, last) = (&notes[0], &notes[notes.len() - 1]);
     let start = first.start;
     let end = last.end.min(force.len());
-    let string = string_of(last.key);
+    let string = &VOICES[last.string];
     let near = |next: usize| stays_on(end, next, rate);
     // The last of the release is the wood's alone.
     let ringing = ((RELEASE.0 as f64 / 1e6 - 0.08) / seconds) as usize;
     let (rings, ringing) = match after {
-        After::Rings | After::Holds => (string.rings, ringing),
+        After::Rings(again) | After::Holds(again) => {
+            (string.rings, ringing.min(again.saturating_sub(end)))
+        }
         After::Until(next) if near(next) => {
             (string.rings, next - end + (HELD_BACK.1 / seconds) as usize)
         }
@@ -476,22 +620,20 @@ fn stroke(
     let count = stops - start;
     let highest = HIGHEST.min(0.45 * f64::from(rate));
     // What is each note's own, from -1 to 1.
-    let own: Vec<[f64; 14]> = notes
-        .iter()
-        .map(|note| {
-            let mut drawn = Random::new(seed_for(-48, seed_for(seed_of(note.hz), note.seed)));
-            core::array::from_fn(|_| drawn.next_double() * 2.0 - 1.0)
-        })
-        .collect();
+    let own: Vec<[f64; 14]> = notes.iter().map(|note| own_of(noted(note))).collect();
+    let (leads, ends_as) = (own_of(bow.first), own_of(bow.last));
+    // One hand swings on all strings under a bow.
+    let alone = bow.first == noted(first) && bow.last == noted(last);
+    let hand = |k: usize| if alone { own[k] } else { leads };
     let depths: Vec<f64> = notes
         .iter()
-        .zip(&own)
-        .map(|(note, own)| {
-            // No finger is on the open C string.
-            let open = f64::from(note.key > 36.5);
+        .enumerate()
+        .map(|(k, note)| {
+            let own = hand(k);
+            let stopped = f64::from(!note.open);
             let along = ((note_of(note.hz) - 36.0) / 33.0).clamp(0.0, 1.0);
             vibrato
-                * open
+                * stopped
                 * (VIBRATO_OWN.0 * own[0]).exp2()
                 * (VIBRATO.0 + (VIBRATO.1 - VIBRATO.0) * along)
         })
@@ -500,22 +642,28 @@ fn stroke(
         .iter()
         .zip(&depths)
         .map(|(note, &cents)| {
-            let voice: &Voice = string_of(note.key);
-            let drive = voice.drive(note.hz, highest);
-            let gain = level(&drive, note.hz, cents, wood, weight);
+            let drive = VOICES[note.string].drive(note.hz, highest);
+            let gain = note.share * level(&drive, note.hz, cents, wood, weight);
             period(&drive, down * gain, note.hz, seed_for(-55, note.seed))
         })
         .collect();
 
-    let noted = seed_for(seed_of(first.hz), first.seed);
+    let noted = noted(first);
     let stray =
         |salt: i64, per_second: f64| smooth_noise(count, rate, seed_for(salt, noted), per_second);
+    // What the arm and the hand do, the same on each string from the bow's start.
+    let sooner = start - bow.start;
+    let common = |salt: i64, per_second: f64| {
+        let seed = seed_for(salt, bow.first);
+        let mut values = smooth_noise(sooner + count, rate, seed, per_second);
+        values.drain(..sooner);
+        values
+    };
     let (slow, quick) = (stray(-41, 2.2), stray(-42, 9.0));
     let each = stray(-43, first.hz.min(f64::from(rate) / 4.0));
-    let (heavy, light) = (stray(-44, 1.7), stray(-45, 8.0));
-    let pace = stray(-46, VIBRATO_UNEVEN.2);
-    let width = stray(-59, VIBRATO_UNEVEN.2);
-    let (shake, quiver) = (stray(-60, TREMBLES.2), stray(-61, TREMBLES.2));
+    let pace = common(-46, VIBRATO_UNEVEN.2);
+    let width = common(-59, VIBRATO_UNEVEN.2);
+    let (shake, quiver) = (common(-60, TREMBLES.2), common(-61, TREMBLES.2));
     let rough = stray(-49, first.hz.min(f64::from(rate) / 4.0));
     let flares = stray(-51, 1.6);
     let loosens = [-56, -57].map(|salt| stray(salt, LOOSENS.1));
@@ -529,7 +677,7 @@ fn stroke(
         .iter()
         .zip(notes)
         .map(|(p, n)| {
-            HISS * string_of(n.key).hiss
+            HISS * VOICES[n.string].hiss
                 * (p.firm.iter().map(|x| x * x).sum::<f64>() / PERIOD as f64).sqrt()
         })
         .collect::<Vec<_>>();
@@ -545,16 +693,20 @@ fn stroke(
         After::Until(next) if near(next) => Some((next - end) as f64 * seconds),
         _ => None,
     };
-    let still_held = matches!(after, After::Holds);
-    let arm = arm(
-        count,
-        bowed,
-        (first.fresh, still_held),
-        (own[0], own[notes.len() - 1][13]),
-        (&heavy, &light),
-        led.map(|led| (led, start)),
+    let still_held = matches!(after, After::Holds(_));
+    let mut arm = arm(
+        sooner + count,
+        bow.end.min(force.len()).saturating_sub(bow.start) as f64 * seconds,
+        (bow.fresh, bow.holds),
+        (leads, ends_as[13]),
+        [(-44, 1.7), (-45, 8.0)].map(|(salt, per_second)| {
+            let seed = seed_for(salt, bow.first);
+            smooth_noise(sooner + count, rate, seed, per_second)
+        }),
+        bow.led.map(|led| (led, bow.start)),
         seconds,
     );
+    arm.drain(..sooner);
     let (first_own, last_own) = (own[0], own[notes.len() - 1]);
     // What is this change's own: how strong its scratch is, and how long.
     let scratches = |strong: f64, long: f64| {
@@ -568,7 +720,16 @@ fn stroke(
     );
     let ends_before = SCRATCH_BEFORE + SCRATCH_BEFORE_OWN * last_own[11];
     let (hair_starts, hair_ends) = (CATCH_OWN.powf(first_own[12]), CATCH_OWN.powf(last_own[12]));
-    let (mut phase, mut sway) = (swung, 0.0f64);
+    let mut phase = swung;
+    let paces = |own: &[f64; 14], uneven: f64| {
+        VIBRATO_RATE * (1.0 + VIBRATO_OWN.1 * own[2] + VIBRATO_UNEVEN.1 * uneven) * seconds
+    };
+    // Where the hand is in its swing as it comes to this string.
+    let mut sway = {
+        let seed = seed_for(-46, bow.first);
+        let before = smooth_noise(sooner, rate, seed, VIBRATO_UNEVEN.2);
+        before.iter().fold(0.0, |sway, &x| sway + paces(&leads, x))
+    };
     let mut ended = swung;
     let mut now = 0;
     for i in 0..count {
@@ -596,8 +757,7 @@ fn stroke(
             } else {
                 grown
             };
-        sway +=
-            VIBRATO_RATE * (1.0 + VIBRATO_OWN.1 * own[2] + VIBRATO_UNEVEN.1 * pace[i]) * seconds;
+        sway += paces(&hand(now), pace[i]);
         let age = i as f64 * seconds;
         let fresh = if first.slurred {
             0.0
@@ -697,7 +857,7 @@ fn stroke(
             lines[k] += hz * wavers * seconds;
             lines[k] -= lines[k].floor();
             if hz < highest {
-                let level = NOTE_STRENGTH * from_db(db + COMES * comes[k][i] + arm);
+                let level = note.share * NOTE_STRENGTH * from_db(db + COMES * comes[k][i] + arm);
                 squeak[at] += level * caught * bowing * (2.0 * PI * lines[k]).sin();
             }
         }

@@ -967,6 +967,7 @@ pub enum Error {
     InvalidGain { gain_db: f64, at: Option<usize> },
     InvalidWeight { weight: f64, at: usize },
     InvalidEvent { at: usize },
+    UnreachableChord { keys: Vec<u8>, at: usize },
     InvalidTempoFactor { tempo_factor: f64 },
     InvalidAudio { at: usize },
     InvalidPan { pan: f64, at: usize },

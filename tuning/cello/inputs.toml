@@ -460,6 +460,36 @@ by = "claude"
 date = "2026-12-27"
 why = "the amplitude of a note at -16 LUFS, about"
 
+[fixed.under_db]
+value = [3.0]
+by = "claude"
+date = "2027-01-02"
+why = "dB of the other string under the one that leads, in a harmony: less than other instruments' 9 to 15, as one bow presses both; a start, to be set by ear"
+
+[fixed.late_ms]
+value = [100.0]
+by = "claude"
+date = "2027-01-02"
+why = "in a harmony, how long a note may last into the next and yet end there, up to half of either: fingers let go of keys late, and no two notes are meant; by judgement"
+
+[fixed.span]
+value = [4.0, 5.0, 7.0]
+by = "claude"
+date = "2027-01-02"
+why = "semitones from one finger to another on neighbouring strings, the same with the thumb on them, and from where above the open string on that is so; from how the hand lies in first position and in thumb position, by judgement"
+
+[fixed.highest_finger]
+value = [24.0]
+by = "claude"
+date = "2027-01-02"
+why = "semitones above the open string, for a note of a chord: about the end of the fingerboard"
+
+[fixed.crossed]
+value = [10.0]
+by = "claude"
+date = "2027-01-02"
+why = "semitones higher that the hand goes rather than play the lower note of a chord on the higher string; by judgement"
+
 # How far chiff may lie from the recordings measured again.
 
 [tolerance."*"]

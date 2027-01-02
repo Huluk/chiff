@@ -281,5 +281,6 @@ A code keeps its meaning from the first release on, and new errors get new numbe
 | 37 | `CHIFF_ERROR_INVALID_PAN` | [`InvalidPan`](errors.md#errors-of-the-timeline) |
 | 38 | `CHIFF_ERROR_INVALID_STEREO` | [`InvalidStereo`](errors.md#errors-of-the-timeline) |
 | 39 | `CHIFF_ERROR_INVALID_ROOM` | [`InvalidRoom`](errors.md#errors-of-the-timeline), or a room of no known name |
+| 40 | `CHIFF_ERROR_UNREACHABLE_CHORD` | [`UnreachableChord`](errors.md#unreachablechord) |
 
 28, 29 and 31 are not used.

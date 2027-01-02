@@ -208,7 +208,13 @@ The rules of this version:
   the one before is reached over 35 ms, as long as the string swings on where the bow
   turns. Slurs are cut to bows of 2 s (`LONGEST_BOW`), or a quick tune would lie on a
   single bow.
-- A harmony is Tontreffer's `TrackRequest`, rule for rule, its times
+- A harmony on the bowed cello is played as a melody is, in passages, with what each string does
+  on each note of its line (`plan/together.rs`,
+  [how](instruments/cello.md#two-strings)). Its chords are told apart as below, in
+  written time, but that notes which do not sound together are none, however quick. A note
+  that lasts up to 100 ms of written time into the next, and no longer than half of either,
+  ends there. Hands are not told apart.
+- Any other harmony is Tontreffer's `TrackRequest`, rule for rule, its times
   of written time (the 30 ms chord spread, the 150 ms chord span, the
   15 ms touching gap, the 250 ms phrase gap) divided by
   `Track::tempo_factor` and rounded to the µs, as the app does, to the

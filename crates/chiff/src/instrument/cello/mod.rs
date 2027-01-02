@@ -13,17 +13,20 @@ use crate::synth::fade_out;
 use crate::time::{Micros, samples_for};
 
 mod bow;
+pub(crate) mod hand;
 pub(crate) mod passage;
 mod phrase;
 pub(crate) mod pizzicato;
 mod plucks;
 mod recorded;
 mod strings;
+pub(crate) mod together;
 #[cfg(feature = "tuning")]
 pub(crate) mod tuning;
 mod wood;
 
 use bow::{Bowed, STAYS_ON, play};
+use strings::string_of;
 use wood::Wood;
 
 /// How long the string and the wood ring on once the bow has left.
@@ -57,13 +60,19 @@ pub(crate) fn attack_at(hz: f64) -> Micros {
 /// How long the string of a note of `cello` at `hz` rings on, in seconds for a
 /// fall by a factor of e.
 pub(crate) fn rings_at(cello: &Cello, hz: f64) -> f64 {
-    strings::string_of(key_on(cello, hz)).rings
+    strings::VOICES[string_of(key_on(cello, hz))].rings
 }
 
 /// Which note `hz` is on the strings of `cello`, as a MIDI note, fractions
 /// included: 57 on the open A string, whatever A4 that is tuned to.
 fn key_on(cello: &Cello, hz: f64) -> f64 {
     note_of(hz) - cello.strung
+}
+
+/// Whether `key` is one that a cellist playing it alone has no finger on: only the
+/// open C string, as they stop the others' on the string below.
+fn no_finger(key: f64) -> bool {
+    key <= 36.5
 }
 
 /// The `attack` of a note `length` long: a short note speaks sooner.
@@ -94,9 +103,12 @@ pub(crate) fn attack_point(
 /// The note at `hz` by itself, bowed for `end` samples, let go there, its bow
 /// taking `attack`.
 fn alone(cello: &Cello, hz: f64, end: usize, attack: Micros, seed: i64, rate: u32) -> Bowed {
+    let key = key_on(cello, hz);
     Bowed {
         hz,
-        key: key_on(cello, hz),
+        string: string_of(key),
+        open: no_finger(key),
+        share: 1.0,
         start: 0,
         written: 0,
         end,
@@ -191,9 +203,12 @@ fn bowed(cello: &Cello, steps: &[Step], seed: i64, rate: u32) -> (Vec<Bowed>, us
         if let Some(last) = notes.last_mut() {
             last.joined = before.is_some();
         }
+        let key = key_on(cello, note.hz);
         notes.push(Bowed {
             hz: note.hz,
-            key: key_on(cello, note.hz),
+            string: string_of(key),
+            open: no_finger(key),
+            share: 1.0,
             start: written,
             written,
             end: samples_for(at, rate) as usize,

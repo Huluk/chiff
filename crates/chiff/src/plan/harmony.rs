@@ -68,6 +68,8 @@ pub(crate) struct HarmonyNote {
     /// Its place in the track's events.
     pub(crate) at: usize,
     pub(crate) hz: f64,
+    /// Of the note it ornaments, else its own.
+    pub(crate) written_hz: f64,
     pub(crate) key: u8,
     pub(crate) start: Micros,
     pub(crate) length: Micros,

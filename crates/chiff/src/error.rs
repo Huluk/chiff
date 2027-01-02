@@ -106,6 +106,11 @@ pub enum Error {
     /// melody that starts before the one before it ends; a hit in any
     /// style but [`crate::Style::Hits`], or anything else in that one.
     InvalidEvent { at: usize },
+    /// Notes of a harmony that one player cannot hold at once: on the cello more
+    /// than two, or two that the hand does not reach on neighbouring strings, those
+    /// held on staying on theirs. `keys` are their written keys, the lowest first,
+    /// `at` the event that starts last. Play them with two tracks, each a cello.
+    UnreachableChord { keys: Vec<u8>, at: usize },
     /// A track's tempo factor not finite or not above 0, in a style that
     /// uses it ([`crate::Style::Harmony`]).
     InvalidTempoFactor { tempo_factor: f64 },
@@ -194,6 +199,14 @@ impl fmt::Display for Error {
                 write!(f, "weight {weight} not in 0..=1 at {at}")
             }
             Error::InvalidEvent { at } => write!(f, "event at {at} not taken by the style"),
+            Error::UnreachableChord { keys, at } => {
+                write!(f, "one player cannot hold ")?;
+                for (i, &key) in keys.iter().enumerate() {
+                    let and = if i == 0 { "" } else { " and " };
+                    write!(f, "{and}{}", Name(key))?;
+                }
+                write!(f, " at once at {at}")
+            }
             Error::InvalidTempoFactor { tempo_factor } => {
                 write!(f, "invalid tempo factor {tempo_factor}")
             }
@@ -212,6 +225,19 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// A key by its name: 60 is C4.
+struct Name(u8);
+
+impl fmt::Display for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        const NAMES: [&str; 12] = [
+            "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+        ];
+        let (name, octave) = (NAMES[usize::from(self.0 % 12)], i32::from(self.0 / 12) - 1);
+        write!(f, "{name}{octave}")
+    }
+}
 
 struct At(Option<usize>);
 
@@ -240,6 +266,13 @@ mod tests {
                 "sample rate 44100 Hz does not match",
             ),
             (Error::InvalidSpread { at: Some(0) }, "invalid spread at 0"),
+            (
+                Error::UnreachableChord {
+                    keys: vec![36, 40, 66],
+                    at: 2,
+                },
+                "one player cannot hold C2 and E2 and F#4 at once at 2",
+            ),
             (
                 Error::InvalidEmphasis { at: Some(1) },
                 "emphasis not in -1..=1, or not one per note at 1",

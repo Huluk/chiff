@@ -85,7 +85,7 @@ In a track there are a few more:
 
 - `Harmony`: also a chord event in one with an accent, a falling direction or offsets.
 - `Slur` and `Tongued`: a note's join other than `Join::Auto` where the instrument
-  does not play it; a slur in a melody, or on the guitar in a harmony, with no note of
+  does not play it; a slur in a melody, or on the guitar or the bowed cello in a harmony, with no note of
   another pitch right before it; a slur in any other style.
   `Join::Onset(Onset::Natural)` gives `Tongued` too, but the organ, the voice and the guitar take it.
 - `Note`, `Strums`, `Melody` or `Harmony`: a track on the claves or the metronome of
@@ -105,6 +105,16 @@ Those of a sound, `at` naming the event, and:
 | `InvalidWeight { weight, at }` | a metric weight outside 0 to 1 |
 | `InvalidEvent { at }` | an event the style does not take: a second one in `Single`; in a melody a chord, or a note that starts before the one before it ends; a hit outside `Hits`, or anything else in it |
 | `InvalidTempoFactor { tempo_factor }` | a harmony's tempo factor not finite or not above 0 |
+| `UnreachableChord { keys, at }` | notes of a harmony that [one player cannot hold at once](#unreachablechord) |
+
+### UnreachableChord
+
+One track is one cello, which under the bow plays [two notes at once](instruments/cello.md#two-notes-at-once),
+on neighbouring strings, as far apart as a hand reaches. `keys` are the notes that sound
+together, the lowest first, and `at` is the event that starts last. Its text names them:
+`one player cannot hold C2 and E2 at once at 7`.
+
+Give one of the notes to a second track, or move it by an octave.
 
 ## Errors of the timeline
 

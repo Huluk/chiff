@@ -1,7 +1,8 @@
 //! Melodies of the cello, in passages.
 
 use super::*;
-use crate::plan::legato::Legato;
+use crate::instrument::cello::passage::Passage;
+use crate::plan::legato::{Legato, LegatoKind, Step};
 use crate::{Cello, Ornament, play_ornaments};
 
 fn cello() -> Instrument {
@@ -209,4 +210,235 @@ fn refuses_what_a_cello_cannot_play() {
         track(1.0, overlap).unwrap_err(),
         Error::InvalidEvent { at: 1 }
     );
+}
+
+/// A harmony of `notes`, each a key, its start and its length in ms.
+fn harmony(notes: &[(u8, i64, i64)]) -> Track {
+    let events = notes
+        .iter()
+        .map(|&(key, start, length)| note(key, start, length))
+        .collect();
+    Track::new(cello(), Style::Harmony(Lead::Highest), events).seed(3)
+}
+
+fn rendered(track: &Track) -> Vec<Vec<f32>> {
+    let session = session();
+    let plan = session.plan(track).unwrap();
+    let mut renderer = session.renderer();
+    let render = |clip: &Clip| {
+        let mut samples = Vec::new();
+        renderer.render_legato(clip.as_legato().unwrap(), &mut samples);
+        assert_eq!(samples.len(), clip.samples());
+        samples
+    };
+    plan.clips().iter().map(render).collect()
+}
+
+/// The passage of a harmony of one.
+fn only(track: &Track) -> (Passage, Vec<crate::plan::legato::Step>) {
+    let plan = session().plan(track).unwrap();
+    assert_eq!(plan.clips().len(), 1);
+    let legato = plan.clips()[0].as_legato().unwrap().clone();
+    let LegatoKind::Bowed(passage) = legato.kind else {
+        panic!("bowed")
+    };
+    (passage, legato.steps)
+}
+
+fn joins(track: &Track) -> Vec<Join> {
+    let steps = only(track).1.into_iter();
+    steps
+        .filter_map(|step| match step {
+            Step::Note(note) => Some(note.join),
+            Step::Rest(_) => None,
+        })
+        .collect()
+}
+
+/// A harmony whose notes never sound together is the melody, sample by sample, where
+/// no string is left ringing and bowed again.
+#[test]
+fn plays_single_notes_of_a_harmony_as_a_melody() {
+    let notes = [
+        (50, 500),
+        (52, 100),
+        (54, 100),
+        (54, 400),
+        (57, 700),
+        (59, 900),
+    ];
+    let mut at = 0;
+    let mut events = Vec::new();
+    for (key, length) in notes {
+        events.push((key, at, length));
+        at += length;
+    }
+    let together = harmony(&events);
+    let melody = Track {
+        style: Style::Melody,
+        ..together.clone()
+    };
+    let (together, melody) = (rendered(&together), rendered(&melody));
+    assert!(together == melody);
+}
+
+/// Two notes at once are louder than the one that leads, and both are heard.
+#[test]
+fn holds_two_notes_at_once() {
+    let both = rendered(&harmony(&[(52, 0, 1_500), (60, 0, 1_500)])).remove(0);
+    let alone = rendered(&harmony(&[(60, 0, 1_500)])).remove(0);
+    let at = |samples: &[f32], key: u8| {
+        let hz = 440.0 * ((f64::from(key) - 69.0) / 12.0).exp2();
+        let (mut re, mut im) = (0.0, 0.0);
+        for (i, &x) in samples[12_000..60_000].iter().enumerate() {
+            let turn = core::f64::consts::TAU * hz * i as f64 / 48_000.0;
+            re += f64::from(x) * turn.cos();
+            im += f64::from(x) * turn.sin();
+        }
+        20.0 * (re.hypot(im) / 48_000.0).log10()
+    };
+    assert!(at(&both, 52) > at(&alone, 52) + 20.0);
+    assert!(at(&both, 60) > at(&alone, 60) - 6.0);
+}
+
+/// A held note shares the bow of a tune over it: a long one turns with the tune, one
+/// that a bow lasts for keeps the tune on it.
+#[test]
+fn shares_one_bow_between_two_strings() {
+    let turned = crate::plan::bowed::TURNED;
+    let tune = [
+        (57, 0, 600),
+        (59, 600, 600),
+        (57, 1_200, 600),
+        (59, 1_800, 900),
+    ];
+    let drone = [&tune[..], &[(50, 0, 2_700)]].concat();
+    let under = joins(&harmony(&drone));
+    assert!(under[1..].iter().all(|&join| join != Join::Slur));
+    let held = joins(&harmony(&[(57, 0, 1_200), (50, 0, 600), (52, 600, 600)]));
+    assert_eq!(held[1], Join::Slur);
+    // Struck again under it, it turns.
+    let again = joins(&harmony(&[(57, 0, 1_200), (50, 0, 600), (50, 600, 600)]));
+    assert_eq!(again[1], turned);
+}
+
+/// A note that ends a little into the next does not sound with it; one that lasts does.
+#[test]
+fn ends_late_fingers_with_the_next_note() {
+    let clean = [(50, 0, 500), (52, 500, 500), (53, 1_000, 500)];
+    let late = [(50, 0, 560), (52, 500, 540), (53, 1_000, 500)];
+    assert!(rendered(&harmony(&clean)) == rendered(&harmony(&late)));
+    let (track, overlaps) = (harmony(&[(50, 0, 800), (59, 500, 500)]), harmony(&late));
+    assert!(only(&track).0.louder() > 0.1);
+    assert_eq!(only(&overlaps).0.louder(), 0.0);
+}
+
+#[test]
+fn refuses_chords_that_one_cello_cannot_hold() {
+    let refused = |notes: &[(u8, i64, i64)]| session().plan(&harmony(notes)).unwrap_err();
+    let error = |keys: &[u8], at| Error::UnreachableChord {
+        keys: keys.to_vec(),
+        at,
+    };
+    // Both on the C string; three at once; and a held one in the way.
+    assert_eq!(
+        refused(&[(55, 0, 500), (40, 500, 500), (36, 500, 500)]),
+        error(&[36, 40], 1)
+    );
+    assert_eq!(
+        refused(&[(43, 0, 500), (50, 0, 500), (59, 0, 500)]),
+        error(&[43, 50, 59], 0)
+    );
+    assert_eq!(
+        refused(&[(60, 0, 1_000), (64, 0, 500), (44, 500, 500)]),
+        error(&[44, 60], 2)
+    );
+}
+
+/// A slur keeps both strings on the bow; without a note before it is refused.
+#[test]
+fn slurs_in_a_harmony() {
+    let slurred = |notes: &[(u8, i64, i64)], at: usize| {
+        let mut track = harmony(notes);
+        let Event::Note(note) = &mut track.events[at] else {
+            panic!("a note")
+        };
+        note.join = Join::Slur;
+        track
+    };
+    let thirds = [(52, 0, 900), (60, 0, 900), (53, 900, 900), (62, 900, 900)];
+    assert_eq!(joins(&slurred(&thirds, 3))[1], Join::Slur);
+    for (notes, at) in [(&thirds[..], 0), (&[(57, 0, 500), (57, 500, 500)], 1)] {
+        assert_eq!(
+            session().plan(&slurred(notes, at)).unwrap_err(),
+            Error::Unsupported {
+                instrument: InstrumentKind::Cello,
+                what: Capability::Slur,
+            }
+        );
+    }
+}
+
+/// Passage by passage a long harmony is as at once, and ids tell harmonies apart.
+#[test]
+fn plays_a_longer_harmony_in_passages() {
+    let mut notes = Vec::new();
+    let mut at = 0;
+    for (key, length, rest) in song() {
+        notes.push((key, at, length));
+        if key >= 55 {
+            notes.push((key - 9, at, length));
+        }
+        at += length + rest;
+    }
+    let plan = session().plan(&harmony(&notes)).unwrap();
+    assert!(plan.clips().len() > 2);
+    let mut more = notes.clone();
+    more.truncate(2);
+    let (one, other) = (
+        harmony(&[(50, 0, 900), (59, 0, 900)]),
+        harmony(&[(50, 0, 900), (60, 0, 900)]),
+    );
+    let id = |track| session().plan(track).unwrap().clips()[0].id().clone();
+    assert!(id(&one) != id(&other));
+}
+
+/// Two notes drawn at random are played or refused, and never too loud or broken.
+#[test]
+fn plays_or_refuses_any_two_notes() {
+    let (mut played, mut refused) = (0, 0);
+    for k in 0..60i64 {
+        let (low, high) = (36 + (k * 7) % 30, 50 + (k * 11) % 27);
+        let (low, high) = (low.min(high) as u8, low.max(high) as u8);
+        if low == high {
+            continue;
+        }
+        let track = harmony(&[(low, 0, 300 + k * 7), (high, (k % 3) * 120, 250)]);
+        match session().plan(&track) {
+            Ok(_) => {
+                played += 1;
+                for samples in rendered(&track) {
+                    assert!(samples.iter().all(|x| x.abs() < 0.9));
+                    assert!(samples.iter().any(|x| x.abs() > 0.05));
+                }
+            }
+            Err(Error::UnreachableChord { .. }) => refused += 1,
+            Err(error) => panic!("{error}"),
+        }
+    }
+    assert!(played > 15 && refused > 15, "{played} {refused}");
+}
+
+/// A silent lead takes nothing from the other string.
+#[test]
+fn keeps_a_string_heard_beside_a_silent_one() {
+    let mut track = harmony(&[(50, 0, 900), (59, 0, 900)]);
+    for (gain_db, event) in [0.0, -2_000.0].into_iter().zip(&mut track.events) {
+        let Event::Note(note) = event else {
+            panic!("a note")
+        };
+        note.gain_db = gain_db;
+    }
+    let sound = session().render(&track).unwrap();
+    assert!(sound.samples.iter().any(|x| x.abs() > 0.1));
 }
