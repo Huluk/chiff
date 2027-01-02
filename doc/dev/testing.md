@@ -96,7 +96,7 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
   (`tests/mixer_allocates_nothing.rs`), tracks rendered on demand, on
   several threads and while played, against their plans' mix.
 - **Live**: each instrument's note played live against the same one rendered whole, its release
-  included; blocks of any size, the pedal, late or no rendering, no allocation while playing
+  included; slurs against a track's; blocks of any size, the pedal, late or no rendering, no allocation while playing
   (`tests/live_allocates_nothing.rs`); a keyboard's messages (`crates/chiff-midi/tests/live.rs`).
   `crates/chiff-play` is outside the workspace: `cargo clippy` in its folder.
 - **Loudness**: the estimate of a track and of a timeline against what is

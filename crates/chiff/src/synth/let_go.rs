@@ -111,6 +111,12 @@ impl Swing {
         }
     }
 
+    /// Its last two samples before sample 0, the last first.
+    fn before(&self) -> (f64, f64) {
+        let last = self.start.over(self.pole);
+        (-last.im, -last.over(self.pole).im)
+    }
+
     /// How far it swings at sample 0.
     pub(crate) fn size(&self) -> f64 {
         self.start.size()
@@ -355,6 +361,26 @@ impl Ringing {
         out
     }
 
+    /// What the resonators of `board` last put out before sample `at`, having put out
+    /// `states` before sample 0.
+    pub(crate) fn states(
+        &self,
+        board: &Soundboard,
+        states: &[(f64, f64)],
+        at: usize,
+    ) -> Vec<(f64, f64)> {
+        let then: Vec<Swing> = self.swings.iter().map(|s| s.later(at)).collect();
+        let (_, [first, end]) = driven(board, &self.swings, [&self.swings, &then]);
+        let resonators = board.resonators.iter().enumerate();
+        let states = resonators.map(|(k, &resonator)| {
+            let (last, before) = states.get(k).copied().unwrap_or((0.0, 0.0));
+            let apart = (last - first[k].0, before - first[k].1);
+            let (last, before) = Swing::of_resonator(resonator, apart).later(at).before();
+            (end[k].0 + last, end[k].1 + before)
+        });
+        states.collect()
+    }
+
     /// What `board` radiates, before its filters, over the samples `span` of
     /// `strings`, each with the factor per sample by which it falls faster
     /// from sample `damped` on; the resonators had last put out `states`
@@ -422,12 +448,10 @@ impl Ringing {
                 .collect();
             let (gains, [stands]) = driven(board, &falling, [&falling]);
             let ringing = board.resonators.iter().enumerate().map(|(k, &resonator)| {
-                let so_far = ringing[k].later(damped - span.start);
-                let last = so_far.start.over(so_far.pole);
-                let before = last.over(so_far.pole);
+                let (last, before) = ringing[k].later(damped - span.start).before();
                 let apart = (
-                    end[k].0 - last.im - stands[k].0,
-                    end[k].1 - before.im - stands[k].1,
+                    end[k].0 + last - stands[k].0,
+                    end[k].1 + before - stands[k].1,
                 );
                 Swing::of_resonator(resonator, apart)
             });

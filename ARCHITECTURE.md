@@ -106,7 +106,7 @@ feature `tuning`: off by default, unstable and outside semver.
 - `live/`: notes of unknown length ([how](doc/dev/live.md)). The interface: `Live`
   (`mod.rs`), `LivePlayer` (`player.rs`), `LiveEvent` and `LiveNote` (`event.rs`). What does
   the work: what is rendered, off the audio thread (`sounds.rs`), one note from its key going
-  down to its end (`voice.rs`), the peak limit (`limiter.rs`).
+  down to its end (`voice.rs`), how keys are slurred (`slurs.rs`), the peak limit (`limiter.rs`).
 - `synth/`: the synthesis the models share (code moves here only once a
   second model uses it):
   - `additive.rs` (additive tones; in `additive/` their pitch, the levels

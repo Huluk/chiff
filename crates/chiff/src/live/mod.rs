@@ -47,7 +47,8 @@ const _: () = {
 /// and so is its release; only the harp's silence before its strings speak is left out.
 ///
 /// On the flute and the clarinet a key struck while another is held is slurred to
-/// ([`LiveEvent::Slurs`]).
+/// ([`LiveEvent::Slurs`]); on the guitar it is hammered on or pulled off while you ask
+/// for that.
 ///
 /// For the instruments with [`crate::Capability::Live`]: all but the cello
 /// and the voice, whose notes start otherwise when they are held longer, and

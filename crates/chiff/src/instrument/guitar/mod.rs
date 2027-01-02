@@ -4,6 +4,7 @@
 
 mod body;
 mod kinds;
+pub(crate) mod live;
 mod palm;
 mod run;
 mod strings;
@@ -144,6 +145,14 @@ impl Alone<'_> {
             scratch,
             out,
         )
+    }
+
+    /// The level it is rendered at.
+    pub(crate) fn level(&self, rate: u32, scratch: &mut Scratch) -> Level {
+        Level::held(scratch, |scratch| {
+            let (played, open) = (self.played(rate), self.unmuted(rate));
+            level_of(&played, open.as_ref(), LEVELLED, self.seed, rate, scratch)
+        })
     }
 }
 

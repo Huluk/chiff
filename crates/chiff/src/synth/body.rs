@@ -231,12 +231,24 @@ impl Soundboard {
     /// Adds what each resonator gives driven by `force` from silence to
     /// `out`; returns its last two outputs.
     pub(crate) fn drive(&self, force: &[f64], out: &mut [f64]) -> Vec<(f64, f64)> {
-        let mut drive = |resonators: &[Biquad]| {
+        self.drive_on(&[], force, out)
+    }
+
+    /// The same, the resonators having last put out `states` before.
+    pub(crate) fn drive_on(
+        &self,
+        states: &[(f64, f64)],
+        force: &[f64],
+        out: &mut [f64],
+    ) -> Vec<(f64, f64)> {
+        let mut drive = |(chunk, resonators): (usize, &[Biquad])| {
             let of = |f: fn(&Biquad) -> f64| -> [f64; 8] {
                 core::array::from_fn(|j| resonators.get(j).map_or(0.0, f))
             };
             let (a1, a2, b0) = (of(|r| r.a1), of(|r| r.a2), of(|r| r.b0));
-            let (mut last, mut before) = ([0.0; 8], [0.0; 8]);
+            let stood = |j: usize| states.get(8 * chunk + j).copied().unwrap_or((0.0, 0.0));
+            let mut last: [f64; 8] = core::array::from_fn(|j| stood(j).0);
+            let mut before: [f64; 8] = core::array::from_fn(|j| stood(j).1);
             for (&x, out) in force.iter().zip(&mut *out) {
                 let y: [f64; 8] =
                     core::array::from_fn(|j| b0[j] * x - a1[j] * last[j] - a2[j] * before[j]);
@@ -245,7 +257,8 @@ impl Soundboard {
             }
             last.into_iter().zip(before).take(resonators.len())
         };
-        self.resonators.chunks(8).flat_map(&mut drive).collect()
+        let chunks = self.resonators.chunks(8).enumerate();
+        chunks.flat_map(&mut drive).collect()
     }
 
     /// Magnitude of the response at `hz`.

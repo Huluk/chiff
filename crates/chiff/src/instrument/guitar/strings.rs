@@ -139,6 +139,11 @@ const HAND_SEED: u64 = 0x6861_6e64;
 /// finger landing on it or leaving it.
 const PASSES: Micros = Micros(3_000);
 
+/// [`PASSES`] in samples.
+pub(super) fn slurs_over(rate: u32) -> usize {
+    samples_for(PASSES, rate) as usize
+}
+
 /// Strings of a guitar, plucked, the lowest first.
 pub(super) struct Played {
     sample_rate: u32,
@@ -315,11 +320,7 @@ impl Played {
 
     /// The first sample from which all strings ring freely.
     fn settled(&self) -> usize {
-        let ends = self
-            .strings
-            .iter()
-            .map(|s| (s.start + s.slip).max(s.noise_at + s.noise.len()));
-        ends.max().unwrap_or(0)
+        self.strings.iter().map(Plucked::settles).max().unwrap_or(0)
     }
 
     /// The samples of a note's first 0.3 s.
@@ -386,13 +387,7 @@ impl Played {
     /// ringing freely from sample `settled` on, and how each is damped.
     fn free(&self, settled: usize, until: usize) -> Vec<(Ringing, f64)> {
         let strings = self.strings.iter().filter(|s| s.start < until);
-        let free = strings.map(|string| {
-            let later = |s: &Swing| s.later(settled - string.start);
-            let swings = string.swings.iter().map(later).collect();
-            let ringing = Ringing::free(swings, INAUDIBLE * string.force);
-            (ringing, string.damping(self.rate))
-        });
-        free.collect()
+        strings.map(|s| s.ringing(settled, self.rate)).collect()
     }
 }
 
@@ -443,7 +438,7 @@ impl Plucked {
             hz: stroke.hz,
             emphasis: stroke.emphasis,
             start: 0,
-            slip: samples_for(PASSES, rate) as usize,
+            slip: slurs_over(rate),
             force: force_of(&swings),
             swings,
             held,
@@ -461,17 +456,37 @@ impl Plucked {
         &self.held
     }
 
+    /// The first sample from which on it rings freely.
+    pub(super) fn settles(&self) -> usize {
+        (self.start + self.slip).max(self.noise_at + self.noise.len())
+    }
+
+    /// It ringing freely from sample `settled` on, and how it is damped.
+    pub(super) fn ringing(&self, settled: usize, rate: u32) -> (Ringing, f64) {
+        let later = |s: &Swing| s.later(settled - self.start);
+        let swings = self.swings.iter().map(later).collect();
+        let ringing = Ringing::free(swings, INAUDIBLE * self.force);
+        (ringing, self.damping(rate))
+    }
+
     /// Adds its force to `bridge`, passing on to another pitch at sample
     /// `passes`.
     pub(super) fn pull_until(&self, bridge: &mut [f64], passes: usize, rate: u32) {
-        let over = samples_for(PASSES, rate) as usize;
+        let over = slurs_over(rate);
         let mut force = vec![0.0; bridge.len().min(passes + over)];
         self.pull(&mut force, usize::MAX, rate);
-        for (i, value) in force.iter_mut().skip(passes).enumerate() {
-            *value *= 1.0 - rise(i as f64 / over as f64);
+        if let Some(passing) = force.get_mut(passes..) {
+            Plucked::pass(passing, over);
         }
         for (value, force) in bridge.iter_mut().zip(force) {
             *value += force;
+        }
+    }
+
+    /// Lets `force` go `over` samples long, as its string passes on to another pitch.
+    pub(super) fn pass(force: &mut [f64], over: usize) {
+        for (i, value) in force.iter_mut().enumerate() {
+            *value *= 1.0 - rise(i as f64 / over as f64);
         }
     }
 

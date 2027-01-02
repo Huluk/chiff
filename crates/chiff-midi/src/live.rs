@@ -1,6 +1,6 @@
 //! The bytes a keyboard sends while it is played.
 
-use chiff::{Instrument, LiveEvent, LiveNote, PianoPedal};
+use chiff::{Instrument, InstrumentKind, LiveEvent, LiveNote, PianoPedal};
 
 use crate::part::{Touch, level_db};
 
@@ -22,6 +22,8 @@ use crate::part::{Touch, level_db};
 /// Read are keys struck and let go, the sustaining pedal, volume and
 /// expression, the messages that let all notes go or silence them, and the modes
 /// for one note at a time, which slurs the flute and the clarinet, and for several.
+/// On a guitar the sustaining pedal or the legato one, held down, slurs the keys
+/// ([`LiveEvent::Slurs`]).
 /// Velocity, volume and expression are as loud as in a file
 /// ([`crate::MidiPart::track`]). All else is left out: the pitch wheel,
 /// pressure, a change of the program, the clock, a maker's own messages.
@@ -30,6 +32,9 @@ use crate::part::{Touch, level_db};
 #[derive(Debug, Clone, PartialEq)]
 pub struct LiveInput {
     touch: Touch,
+    guitar: bool,
+    /// Whether the sustaining pedal and the legato one are down, on a guitar.
+    slurs: [bool; 2],
     channel: Option<u8>,
     gain_db: f64,
     volume: u8,
@@ -46,6 +51,8 @@ impl LiveInput {
     pub fn new(instrument: &Instrument) -> LiveInput {
         LiveInput {
             touch: Touch::of(instrument),
+            guitar: instrument.kind() == InstrumentKind::Guitar,
+            slurs: [false; 2],
             channel: None,
             gain_db: 0.0,
             volume: 100,
@@ -126,6 +133,10 @@ impl LiveInput {
                 self.expression = value;
                 play(self.gain());
             }
+            64 | 68 if self.guitar => {
+                self.slurs[usize::from(number == 68)] = value >= 64;
+                play(self.slurs());
+            }
             64 => play(LiveEvent::Pedal(if value >= 64 {
                 PianoPedal::DOWN
             } else {
@@ -136,17 +147,29 @@ impl LiveInput {
             121 => {
                 self.expression = 127;
                 play(self.gain());
-                play(LiveEvent::Pedal(PianoPedal::UP));
+                if self.guitar {
+                    self.slurs = [false; 2];
+                    play(self.slurs());
+                } else {
+                    play(LiveEvent::Pedal(PianoPedal::UP));
+                }
             }
             // All notes off, and the modes that imply it, the last two of them
             // for one note at a time and for several.
             123..=125 => play(LiveEvent::AllOff),
             126.. => {
                 play(LiveEvent::AllOff);
-                play(LiveEvent::Slurs(number == 126));
+                // A guitar's slurs are for its pedals.
+                if !self.guitar {
+                    play(LiveEvent::Slurs(number == 126));
+                }
             }
             _ => {}
         }
+    }
+
+    fn slurs(&self) -> LiveEvent {
+        LiveEvent::Slurs(self.slurs != [false; 2])
     }
 
     fn gain(&self) -> LiveEvent {

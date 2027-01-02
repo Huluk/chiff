@@ -99,7 +99,9 @@ It takes the bytes as your MIDI library gives them, and opens no device. Read ar
 keys, the sustaining pedal, volume and expression, which are heard on notes that sound
 already, the messages that end all notes, and the two modes for one note at a time, which
 [slurs the flute and the clarinet](https://github.com/Huluk/chiff/blob/main/doc/live.md#slurs),
-and for several. Velocity is as loud as above. The pitch wheel,
+and for several. On a guitar the sustaining pedal or a legato pedal (68), held down, makes
+[hammer-ons and pull-offs](https://github.com/Huluk/chiff/blob/main/doc/live.md#slurs)
+instead. Velocity is as loud as above. The pitch wheel,
 a change of the program and the clock are left out. It listens on all channels, or on one:
 `LiveInput::channel`.
 

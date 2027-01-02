@@ -365,7 +365,7 @@ fn winds() -> [Instrument; 2] {
 
 const MS: usize = RATE as usize / 1000;
 
-/// A wind with the starts of `keys` rendered, what it asks for rendered each ms.
+/// An instrument with the starts of `keys` rendered, what it asks for rendered each ms.
 struct Hands {
     live: Live,
     player: LivePlayer,
@@ -631,5 +631,290 @@ fn a_note_slurred_to_lasts_on() {
         for tenth in hands.out[400 * MS..].chunks(100 * MS) {
             assert!(peak(tenth) > 0.01);
         }
+    }
+}
+
+/// A guitar with its keys slurred.
+fn slurring(keys: &[u8]) -> Hands {
+    let mut hands = Hands::on(&Instrument::Guitar(Guitar::default()), keys);
+    hands.player.play(LiveEvent::Slurs(true));
+    hands
+}
+
+/// Each slur of a string, and a trill, sound as in a track whose notes start where
+/// they do, whatever the fingers overlap.
+#[test]
+fn a_string_is_slurred_as_in_a_track() {
+    // The ms each key goes down or up at.
+    let down = |ms, key| (ms, key, true);
+    let up = |ms, key| (ms, key, false);
+    let trill = (0..48).map(|i| (500 + 90 * (i / 2) + 50 * (i % 2), 66, i % 2 == 0));
+    let played: [Vec<(usize, u8, bool)>; 5] = [
+        vec![down(0, 52), down(300, 54), up(900, 54), up(2_000, 52)],
+        // Let go a little before and after the next is struck, in any order.
+        vec![
+            down(0, 64),
+            down(200, 66),
+            up(190, 64),
+            down(400, 67),
+            up(430, 66),
+            up(1_500, 67),
+        ],
+        // A finger that only touches the string, before its slur is heard.
+        vec![down(0, 64), down(300, 66), up(302, 66), up(900, 64)],
+        // Held on into longer renders.
+        vec![down(0, 65), down(1_000, 69), up(7_000, 69), up(13_000, 65)],
+        [down(0, 64)].into_iter().chain(trill).collect(),
+    ];
+    for mut played in played {
+        played.sort();
+        let keys: Vec<u8> = played.iter().map(|event| event.1).collect();
+        let mut hands = slurring(&keys);
+        let mut notes = vec![(0, keys[0])];
+        let end = played.last().unwrap().0.max(2_700);
+        let mut slurs = 0;
+        for ms in 0..=end {
+            for &(_, key, down) in played.iter().filter(|event| event.0 == ms) {
+                match down {
+                    true => hands.down(key),
+                    false => hands.up(key),
+                }
+            }
+            hands.wait(1);
+            let voices = hands.player.voices.iter().flatten();
+            for (step, since) in voices.map(Voice::slurred_since) {
+                if step > slurs {
+                    slurs = step;
+                    notes.push((since, hands.key()));
+                }
+            }
+        }
+        assert!(slurs as usize >= 2);
+
+        // A track slurs as late after its note's start as its first pluck slips off,
+        // and 16 samples at half the rate are for the way back to the whole.
+        let late = crate::time::samples_for(Micros(8_000), RATE / 2) as usize;
+        let at = |since: usize| match since {
+            0 => Micros(0),
+            _ => sample_start(since / 2 + 16 - late),
+        };
+        let starts: Vec<Micros> = notes.iter().map(|note| at(note.0)).collect();
+        let last = Micros::from_millis(60_000);
+        let ends = starts[1..].iter().copied().chain([last]);
+        let events = notes.iter().zip(&starts).zip(ends).enumerate();
+        let events = events.map(|(i, ((&(_, key), &start), end))| {
+            let note = TrackNote::new(Pitch::Key(key), start, Micros(end.0 - start.0));
+            let join = if i == 0 { Join::Auto } else { Join::Slur };
+            Event::Note(note.join(join))
+        });
+        let guitar = Instrument::Guitar(Guitar::default());
+        let track = Track::new(guitar, Style::Melody, events.collect());
+        let sound = Session::new(RATE).unwrap().render(&track).unwrap();
+        // Until the last key comes up, or the trill ends.
+        let until = (played.last().unwrap().0 - 10) * MS;
+        let track = sound.samples.iter();
+        let off = hands.out[DELAY..until].iter().zip(track);
+        let off = off.map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+        assert!(
+            off < 1e-5 * peak(&hands.out),
+            "{} notes: {off}",
+            notes.len()
+        );
+    }
+}
+
+/// The first microsecond of `sample` at half the rate.
+fn sample_start(sample: usize) -> Micros {
+    let about = sample as i64 * 1_000_000 / i64::from(RATE / 2);
+    let counts = |micros: &i64| crate::time::samples_for(Micros(*micros), RATE / 2) as usize;
+    let first = (about - 30..about + 60).find(|micros| counts(micros) == sample);
+    Micros(first.unwrap())
+}
+
+#[test]
+fn a_guitar_slurs_only_while_asked_to_and_in_reach() {
+    let sounding = |slurs, keys: &[u8]| {
+        let mut hands = Hands::on(&Instrument::Guitar(Guitar::default()), keys);
+        hands.player.play(LiveEvent::Slurs(slurs));
+        for &key in keys {
+            hands.down(key);
+            hands.wait(100);
+        }
+        hands.player.sounding()
+    };
+    assert_eq!(sounding(true, &[64, 66]), 1);
+    assert_eq!(sounding(false, &[64, 66]), 2);
+    assert_eq!(sounding(true, &[64, 68, 65]), 1);
+    // Out of a hand's reach, and below the open string that sounds.
+    assert_eq!(sounding(true, &[64, 69]), 2);
+    assert_eq!(sounding(true, &[64, 62]), 2);
+    assert_eq!(sounding(true, &[66, 64]), 1);
+    // To the nearer of two strings.
+    let mut hands = slurring(&[52, 64, 66]);
+    hands.down(52);
+    hands.down(64);
+    hands.wait(100);
+    hands.down(66);
+    hands.wait(100);
+    let keys = |hands: &Hands| -> Vec<u8> {
+        let voices = hands.player.voices.iter().flatten();
+        let held = voices.filter(|voice| voice.is_held());
+        held.map(|voice| voice.struck.key).collect()
+    };
+    assert_eq!(keys(&hands), [52, 66]);
+    // Without slurs again what sounds goes on, and its keys act as before.
+    hands.player.play(LiveEvent::Slurs(false));
+    hands.wait(50);
+    assert_eq!(keys(&hands), [52, 66]);
+    hands.up(66);
+    hands.wait(50);
+    assert_eq!(keys(&hands), [52, 64]);
+    hands.up(64);
+    hands.up(52);
+    hands.wait(600);
+    assert!(hands.player.is_silent());
+}
+
+#[test]
+fn a_string_is_plucked_anew_where_it_is_not_slurred() {
+    // The same key again, struck while another is held below it.
+    let mut hands = slurring(&[64, 66]);
+    hands.down(64);
+    hands.wait(200);
+    hands.down(66);
+    hands.wait(200);
+    hands.down(66);
+    hands.wait(200);
+    assert_eq!(hands.voice().slurred_since().0, 0);
+    hands.up(66);
+    hands.wait(200);
+    assert_eq!((hands.key(), hands.voice().slurred_since().0), (64, 1));
+    // Keys struck together are a chord.
+    let mut hands = slurring(&[64, 66]);
+    hands.down(64);
+    hands.wait(10);
+    hands.down(66);
+    hands.wait(200);
+    assert_eq!(hands.player.sounding(), 2);
+    // 14 ms after the last came up it still slurs, and 20 no longer.
+    for (gap, slurs) in [(14, 1), (20, 0)] {
+        let mut hands = slurring(&[64, 66]);
+        hands.down(64);
+        hands.wait(300);
+        hands.up(64);
+        hands.wait(gap);
+        hands.down(66);
+        hands.wait(600);
+        assert_eq!(hands.key(), 66);
+        assert_eq!(hands.voice().slurred_since().0, slurs, "{gap}");
+    }
+}
+
+/// Where nobody renders in time the key is plucked, from what is rendered ahead.
+#[test]
+fn a_slur_that_is_late_is_a_pluck() {
+    let mut hands = slurring(&[64, 66]);
+    hands.down(64);
+    hands.wait(200);
+    hands.down(66);
+    let mut block = [0.0; BLOCK];
+    for _ in 0..7 {
+        hands.player.fill(&mut block);
+    }
+    assert_eq!(hands.player.sounding(), 2);
+    // What was asked for is rendered after all, and left out.
+    hands.wait(300);
+    assert_eq!((hands.key(), hands.voice().slurred_since().0), (66, 0));
+    hands.up(66);
+    hands.wait(200);
+    assert_eq!((hands.key(), hands.voice().slurred_since().0), (64, 1));
+    // Let go before it is plucked, it ends.
+    hands.down(66);
+    hands.up(66);
+    hands.up(64);
+    for _ in 0..7 {
+        hands.player.fill(&mut block);
+    }
+    hands.wait(1_000);
+    assert!(hands.player.is_silent());
+}
+
+/// A slur rendered after it was due goes on from where it should be by then, without
+/// a click.
+#[test]
+fn a_slur_a_little_late_is_caught_up_with() {
+    let mut hands = slurring(&[64, 66]);
+    hands.down(64);
+    hands.wait(300);
+    let held = hands.step(200);
+    hands.down(66);
+    let mut block = [0.0; BLOCK];
+    for _ in 0..4 {
+        hands.player.fill(&mut block);
+        hands.out.extend(block);
+    }
+    hands.wait(300);
+    assert_eq!((hands.key(), hands.voice().slurred_since().0), (66, 1));
+    assert!(hands.step(200) < 2.0 * held);
+}
+
+#[test]
+fn each_key_of_a_string_keeps_its_gain() {
+    let mut hands = slurring(&[64, 66]);
+    hands.down(64);
+    hands.wait(300);
+    let note = LiveNote::new(66).gain_db(-40.0);
+    hands.player.play(LiveEvent::On(note));
+    hands.wait(200);
+    hands.up(66);
+    hands.wait(200);
+    let level = |ms: usize| peak(&hands.out[ms * MS..][..100 * MS]);
+    assert!(level(380) < 0.05 * level(150));
+    assert!(level(600) > 0.2 * level(150));
+}
+
+/// Whatever is struck and let go, rendered in time or not, no string sounds on
+/// without a key, and none jumps.
+#[test]
+fn no_string_is_left_sounding() {
+    let keys: Vec<u8> = (57..69).collect();
+    for seed in 1..=6 {
+        let mut random = crate::random::Random::new(seed);
+        let mut below = |count: f64| (random.next_double() * count) as usize;
+        let mut hands = slurring(&keys);
+        let mut down = Vec::new();
+        for _ in 0..250 {
+            let key = keys[below(12.0)];
+            match down.iter().position(|held| *held == key) {
+                Some(at) => {
+                    down.remove(at);
+                    hands.up(key);
+                }
+                None if down.len() < 4 => {
+                    down.push(key);
+                    hands.down(key);
+                }
+                None => hands.up(down.remove(0)),
+            }
+            if below(20.0) == 0 {
+                let on = below(3.0) > 0;
+                hands.player.play(LiveEvent::Slurs(on));
+            }
+            for _ in 0..[2, 7, 40, 90][below(4.0)] {
+                let mut cell = [0.0; MS];
+                hands.player.fill(&mut cell);
+                hands.out.extend(cell);
+                if below(25.0) > 0 {
+                    answer(&hands.live);
+                }
+            }
+        }
+        for key in down {
+            hands.up(key);
+        }
+        hands.wait(1_000);
+        assert!(hands.player.is_silent(), "{seed}");
+        assert!(hands.out.iter().all(|sample| sample.is_finite()));
+        assert!(hands.step(0) < 0.3 * peak(&hands.out), "{seed}");
     }
 }

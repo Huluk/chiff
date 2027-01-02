@@ -40,7 +40,45 @@ nearly together would do so. `LivePlayer` keeps the keys held, in the order stru
 slurring back. `a_slur_is_that_of_a_track_from_the_key_on` compares with tracks: within 0.2 %
 of the peak.
 
-Rejected: a flag on each note, as every caller would have to write the rules of the keys.
+### On the guitar
+
+As `guitar/run.rs` has them in a track, on one string (`guitar/live.rs`), while
+`LiveEvent::Slurs` is on. That is off at first, as keys held together are mostly chords.
+
+- **From the string's state.** A track renders all slurs of a string from its pluck. Live
+  that would cost more with each slur, 18 ms for a trill of 48 notes. `OnString` keeps how the
+  string swings and what the body's resonators last put out, and renders on from there: 0.7
+  to 0.8 ms a slur at any length (one core of a cloud server, 48 kHz). It is the track's
+  sound within 2 × 10⁻⁷ of the peak, after 40 slurs too (`is_the_string_of_a_track`).
+- **Who keeps it.** The renderers, one for each voice, from the first slur on
+  (`Sounds::strings`), behind a lock the player never takes. Each slur is a `step`. A voice
+  asks for one at a time and waits for it, so steps are taken in order on any number of
+  threads; what was asked for before a slur and comes after it is left out.
+- **When.** Asked for with the `lead` of a release, so some 10 ms and a block after the key.
+  Until then the note before sounds on. A slur that comes a little late is joined where it
+  would be by then, over 20 ms. 50 ms after the key the player gives up and plucks it, from
+  its start rendered ahead; 50 is by judgement.
+- **Half the rate.** At 48 kHz the string is rendered at 24 kHz. Changes wait 16 samples of
+  that, and for the slur before to have settled (3 ms, a pluck some 13 ms), so that the way
+  back to the full rate does not reach behind them.
+- **Level**: the first note's, as in a track; the keys' gains go over in the 3 ms the string
+  takes.
+- **Held on**: 0.5 s with the slur, then 4, 16 and 60 s from it. **Let go**: the string damped
+  from its state, as a track does; the lone note's hand on the string is left out.
+
+Which string, by judgement (`Neck` in `slurs.rs`, `LivePlayer::string_for`):
+
+- From the key held nearest in pitch, up to 4 semitones, what a hand reaches without moving.
+  A track slurs any interval.
+- On the string that key was plucked on. A track knows the lowest note to come and takes the
+  string for that; live, a note below the open string is plucked on another.
+- Keys within 30 ms are a chord, plucked.
+- A key let go waits 15 ms for the next before its string is damped, while slurs are on.
+
+Rejected: hammer-ons for any two keys held, without a pedal, as no chord could be played then.
+
+Rejected for all three: a flag on each note, as every caller would have to write the rules of
+the keys.
 
 ## Threads
 
@@ -68,8 +106,7 @@ block 0.3 ms of the 5.3 there are.
 
 - C, Dart and JavaScript.
 - The bowed cello and the voice: their starts hang on the length.
-- Slurs for the guitar; a harp's or an organ's ornaments
-  ([roadmap](roadmap.md)).
+- A harp's or an organ's ornaments ([roadmap](roadmap.md)).
 - A half pedal: a release would have to be asked for with the pedal's depth and end as
   that comes up.
 - The pitch wheel, sostenuto and soft pedal.
