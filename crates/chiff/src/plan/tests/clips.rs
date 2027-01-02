@@ -477,7 +477,7 @@ fn ids_voices_apart() {
     assert_eq!(id(sung(69, 0, 300).phone(Vowel::A)), id(sung(69, 0, 300)));
     assert_eq!(
         id(sung(69, 0, 300)),
-        "k1-voice_male_ap300000_pa-r10-48000-line-407b800000000000_380000-s0"
+        "k1-voice_male_ap300000_pa-r10-48000-line-407b800000000000_450000_r300000-s0"
     );
 }
 

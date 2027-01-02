@@ -1,6 +1,6 @@
 //! A voice's melodies: Tontreffer's `VoiceMelody` (`lib/tone/tone_layer.dart`
 //! at 9c4d57a1d), a melody sung as legato lines split at rests and
-//! repeated pitches, each line at note loudness, the sum held to a peak
+//! notes started anew, each line at note loudness, the sum held to a peak
 //! of 0.89.
 
 use super::blend::tail;
@@ -17,8 +17,13 @@ use crate::time::{Micros, sample_from, samples_for};
 
 /// How long a voice takes to glide to the next note of a line (81 ms
 /// median in Annotated-VocalSet, 87 ms in vocadito), halfway there at that
-/// note's start; a line's notes fade out over as long at its end.
+/// note's start; a line with no time after it fades out over as long at its end.
 pub(crate) const GLIDE: Micros = Micros(80_000);
+
+/// How long a line takes to die away where there is time after it, half of it after its
+/// last note's end: near how long singers take at the end of a phrase
+/// (`inputs.toml` of the voice's recipe).
+const DIES_AWAY: Micros = Micros(300_000);
 
 /// How much earlier a note ends before a repeat of its pitch, so the
 /// repeat starts anew: this, times its [`share`].
@@ -198,8 +203,8 @@ fn up_to_break(steps: &[Step]) -> Micros {
 /// approached, or if it repeats the pitch before not approached, the
 /// note before ending [`REPEAT_GAP`] early. Other repeats are sung on, unless the line
 /// would last over `longest` before it can end again. With `closes`, the last note of
-/// a line with a rest after it, or nothing, is longer by the time the line
-/// fades out over, at most up to the next, and so may the run be. A line that
+/// a line with a rest after it, or nothing, is longer, and dies away, as
+/// [`dying_away`] says, and so may the run be. A line that
 /// starts with note k, taking a share s of the usual time, is heard as long after it begins
 /// as the first of `sets_in(k, s)` says, silent for the second, and begins that much sooner.
 fn stretches_of(
@@ -277,16 +282,30 @@ fn stretches_of(
             let ends = stretch.end().0;
             let after = match next {
                 Some((_, true)) => Micros(0),
-                Some((next, false)) => GLIDE.min(Micros((next.0 - ends).max(0))),
-                None => GLIDE,
+                Some((next, false)) => Micros((next.0 - ends).max(0)),
+                None => DIES_AWAY,
             };
             let last = stretch.notes.last_mut().expect("a note");
+            let (release, after) = dying_away(last.length, after);
+            if after.0 > 0 {
+                stretch.release = release;
+            }
             last.length = Micros(last.length.0 + after.0);
             at = at.max(Micros(ends.saturating_add(after.0)));
             next = Some((stretch.start, stretch.repeat));
         }
     }
     (stretches, at)
+}
+
+/// How long a line takes to die away whose last note is `last` long, `room` before the
+/// next line, and how much of that is after the note's end: some of the room stays silent, as
+/// for a breath, and at least half the note is sung in full.
+fn dying_away(last: Micros, room: Micros) -> (Micros, Micros) {
+    let whole = DIES_AWAY.0.min(GLIDE.0.saturating_add(room.0));
+    let after = (whole / 2).min(room.0 / 4 * 3);
+    let before = (whole - after).min(last.0 / 2);
+    (Micros((before + after).max(GLIDE.0)), Micros(after))
 }
 
 /// Begins each of `stretches` sooner by how long its voice takes to set in: the

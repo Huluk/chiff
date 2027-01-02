@@ -67,6 +67,24 @@ by = "owner"
 date = "2026-11-12"
 why = "no floor for the women's fundamental"
 
+[fixed.line_dies_away_ms]
+value = 300.0
+by = "claude"
+date = "2027-01-02"
+why = "how long a line takes to die away: to Lars the 80 ms before sounded cut off. Its falls lie within the middle half of the phrases of VocalSet's excerpts (tests/recordings.rs)"
+
+[fixed.line_dull_hz]
+value = 700.0
+by = "claude"
+date = "2027-01-02"
+why = "the low pass a line ends up under as it dies away: singers' brightness goes first"
+
+[fixed.line_dull_within]
+value = 0.6
+by = "claude"
+date = "2027-01-02"
+why = "the share of that time it takes to get there"
+
 [data.legacy_check_singers]
 value = ["vocalset/female8", "vocalset/male2", "vocalset/male3"]
 by = "owner"

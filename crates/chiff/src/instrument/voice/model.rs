@@ -58,6 +58,11 @@ impl Hum {
 /// How a note fades out.
 pub(crate) const RELEASE: Micros = Micros(100_000);
 
+/// The low pass a line ends up under as it dies away, and after what share of that time
+/// (`inputs.toml` of the voice's recipe).
+const DULL_HZ: f64 = 700.0;
+const DULL_WITHIN: f64 = 0.6;
+
 /// How far below the Nyquist frequency of the rendering the high band
 /// ends, so harmonics swinging up stay below it.
 const BELOW_NYQUIST_HZ: f64 = 1000.0;
@@ -406,6 +411,13 @@ pub(super) fn sing(
         in_room(out, start, &pitches, least_db, seed, rate, values);
     };
     let Some(over) = line.level_over else {
+        if line.release > super::GLIDE {
+            darken(
+                &mut out[start..],
+                samples_for(line.release, rate) as usize,
+                rate,
+            );
+        }
         room(out, &mut scratch.values);
         with_note_loudness(&mut out[start..], rate, &mut scratch.values);
         return out.len() - start;
@@ -430,6 +442,25 @@ pub(super) fn sing(
         *sample = (f64::from(*sample) * gain) as f32;
     }
     out.len() - start
+}
+
+/// Takes the brightness out of `samples` as they die away over their last `over`, as the
+/// folds part before they come to rest: bit by bit to a low pass at [`DULL_HZ`], reached
+/// after [`DULL_WITHIN`] of it.
+fn darken(samples: &mut [f32], over: usize, rate: u32) {
+    let over = over.min(samples.len());
+    let from = samples.len() - over;
+    let keeps = (-2.0 * PI * DULL_HZ / f64::from(rate)).exp();
+    // The filter settles before it is heard.
+    let settles = from.min(rate as usize / 100);
+    let mut low = 0.0;
+    for (i, sample) in samples[from - settles..].iter_mut().enumerate() {
+        let value = f64::from(*sample);
+        low = lerp(value, low, keeps);
+        let since = i.saturating_sub(settles) as f64;
+        let share = math::min(1.0, since / (over as f64 * DULL_WITHIN));
+        *sample = lerp(value, low, share) as f32;
+    }
 }
 
 /// The formants of `vowel` as `voice` sings it, F1 at least `f1_floor`.

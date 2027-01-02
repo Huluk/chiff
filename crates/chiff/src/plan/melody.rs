@@ -248,7 +248,7 @@ fn strung(
 
 /// How far a voice that repeats a pitch gets softer before the new note, in dB: it sings
 /// on, as a silence within a vowel sounds broken.
-const DIPS_DB: f64 = 12.0;
+const DIPS_DB: f64 = 6.0;
 
 /// How long it takes to get softer and to come back, and how long before the note it is
 /// softest, in µs: in proportion less where one of the two notes is shorter than

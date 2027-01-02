@@ -201,6 +201,7 @@ see its entry.
     classical singers (KUG-VQS), Manuel Brandner, Institute of Electronic
     Music and Acoustics, University of Music and Performing Arts Graz
     (2023), Public Domain Mark 1.0, <https://phaidra.kug.ac.at/o:126552>;
+  - how a line dies away at its end is compared with VocalSet, as above;
   - the glides between the notes of a run (80 ms) to Annotated-VocalSet,
     Behnam Faghih, Joseph Timoney (2022), CC BY 4.0,
     <https://zenodo.org/records/7061507>, and vocadito, Rachel Bittner,

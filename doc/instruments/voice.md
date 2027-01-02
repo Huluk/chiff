@@ -13,7 +13,8 @@ let voice = Instrument::Voice(Voice::new(tenor).phone(Vowel::O));
 - **Plays**: notes and [melodies](#lines). No chords, harmonies or tonguing: a choir
   is a track for each singer.
 - **Length**: a note is sung for its length, then fades out over 100 ms, a line over
-  80 ms.
+  150 ms, less where the next one comes soon. A line begins to die away before its last
+  note's end.
 
 | Option | Values | Default |
 |---|---|---|
