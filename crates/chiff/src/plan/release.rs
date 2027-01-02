@@ -48,13 +48,16 @@ fn plucked(note: &Placed) -> bool {
 }
 
 /// Whether the release of `note` goes on under a new stroke on its key: a
-/// harpsichord's, a piano's and a guitar's. Its strings are damped already and
+/// harpsichord's, a piano's, a guitar's and a plucked cello's. Its strings are damped already and
 /// fall quickly, and a stroke speaks some ms after its start, a harpsichord's
 /// 12: a release faded out up to there left a few ms of silence, heard as an
 /// error in playback. Not a strum's, whose chords fade into each other.
 fn goes_on_under(note: &Placed) -> bool {
-    use InstrumentKind::{Guitar, Harpsichord, Piano};
-    matches!(kind(note), Some(Harpsichord | Piano | Guitar)) && !chord(note)
+    use InstrumentKind::{Guitar, Harpsichord, Piano, PluckedCello};
+    matches!(
+        kind(note),
+        Some(Harpsichord | Piano | Guitar | PluckedCello)
+    ) && !chord(note)
 }
 
 fn chord(note: &Placed) -> bool {

@@ -62,8 +62,8 @@ mod timeline;
 
 pub use error::{DataSet, Error};
 pub use instrument::{
-    Capability, Cello, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit, Flute, FluteKind,
-    FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
+    Capability, Cello, CelloTechnique, Clarinet, ClarinetKind, ClarinetSound, Claves, Credit,
+    Flute, FluteKind, FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
     HarpsichordRegistration, HarpsichordStop, Instrument, InstrumentKind, Metronome, Organ,
     OrganStop, OrganStops, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, PlainTone,
     Registration, Singer, Swell, Voice, VoiceBlend, VoiceType, Vowel, VowelFormants, VowelSet,
@@ -97,6 +97,13 @@ pub mod tuning {
     /// The cello's wood and strings, and what is chosen by hand.
     pub mod cello {
         pub use crate::instrument::cello::tuning::{chosen, modes, strings};
+    }
+
+    /// The cello's strings plucked, and its body tapped by them.
+    pub mod pizzicato {
+        pub use crate::instrument::cello::pizzicato::tuning::{
+            PluckedString, Tap, body, chosen, emphasis, heard, strings, varies,
+        };
     }
 
     /// What the clarinets' emphasis changes.

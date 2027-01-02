@@ -3,9 +3,10 @@
 use std::ops::RangeInclusive;
 
 use chiff::{
-    Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound, Guitar, GuitarAttack,
-    GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, Instrument, Micros, Phone,
-    Piano, PianoKind, PianoPedal, PlainTone, Singer, Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
+    Cello, CelloTechnique, Clarinet, ClarinetKind, ClarinetSound, Flute, FluteKind, FluteSound,
+    Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration,
+    Instrument, Micros, Phone, Piano, PianoKind, PianoPedal, PlainTone, Singer, Voice, VoiceBlend,
+    VoiceType, Vowel, VowelSet,
 };
 
 use super::Settings;
@@ -51,6 +52,8 @@ pub struct Group {
     pub weaker: f64,
     /// How much louder than the limit they may be, in LU.
     pub louder: f64,
+    /// How much softer than the limit they may be, in LU.
+    pub softer: f64,
     /// How those a semitone apart relate.
     pub neighbours: Neighbours,
 }
@@ -63,10 +66,11 @@ impl Group {
 }
 
 /// The names `verify` takes, in the order it checks them.
-pub const NAMES: [&str; 15] = [
+pub const NAMES: [&str; 16] = [
     "plain",
     "piano",
     "harp",
+    "pizzicato",
     "harpsichord",
     "guitar",
     "flute",
@@ -109,6 +113,19 @@ const PLUCKED: Listening = Listening {
     by_fundamental: false,
     until: 0.8,
 };
+
+/// How a high pluck of a cello is listened to: once the finger's snap is over, while it
+/// sounds.
+const GONE_SOON: Listening = Listening {
+    from: 0.03,
+    by_fundamental: false,
+    until: 0.2,
+};
+
+/// How much softer plucks of a cello may be, in LU: their peak, the finger's snap, keeps
+/// them from note loudness, most of all from C#5 up, where they are gone within some 0.2 s.
+const SNAPS: f64 = 1.0;
+const DIES_SOON: f64 = 4.7;
 
 /// How a voice in a room of its own is listened to: once all of the room's
 /// reflections have arrived.
@@ -159,6 +176,7 @@ fn played(name: &str, instrument: Instrument, range: RangeInclusive<u8>, step: u
         scatter: 0.0,
         weaker: 0.0,
         louder: 0.0,
+        softer: 0.0,
         neighbours: Neighbours::Alike,
     }
 }
@@ -178,6 +196,7 @@ fn sung(name: String, voice: Voice, keys: Vec<u8>) -> Group {
         scatter: 0.0,
         weaker: 0.0,
         louder: 0.0,
+        softer: 0.0,
         neighbours: Neighbours::Crossing,
     }
 }
@@ -229,6 +248,21 @@ pub fn groups(name: &str, settings: &Settings) -> Vec<Group> {
                 }
             })
             .into(),
+        "pizzicato" => {
+            let cello = Cello::default().technique(CelloTechnique::Pizzicato);
+            let group = |name, keys, listening, softer| Group {
+                // Each string close to a recorded one, unlike the next.
+                scatter: PLUCKED_ANEW,
+                neighbours: Neighbours::Apart,
+                listening,
+                softer,
+                ..played(name, Instrument::Cello(cello.clone()), keys, step)
+            };
+            vec![
+                group("pizzicato", 36..=72, PLUCKED, SNAPS),
+                group("pizzicato, high", 73..=82, GONE_SOON, DIES_SOON),
+            ]
+        }
         "harpsichord" => HarpsichordRegistration::PRESETS
             .iter()
             .map(|&registration| {

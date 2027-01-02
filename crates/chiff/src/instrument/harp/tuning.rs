@@ -3,8 +3,15 @@
 use super::{STOPPED, roll, strings, strings_of};
 use crate::instrument::HarpKind;
 use crate::signal::from_db;
-use crate::synth::plucked::{BOARD_DB, BRIGHTER_FROM, SLIPS, SLIPS_SOONER};
-pub use crate::synth::plucked::{PluckedString, heard, partial_of};
+use crate::synth::plucked::{BOARD_DB, BRIGHTER_FROM, SLIPS, SLIPS_SOONER, heard_on};
+pub use crate::synth::plucked::{PluckedString, partial_of};
+
+/// The first 0.8 s of a note at `hz` on `string` of a harp, before it is levelled, at
+/// 48 kHz; its loudness in LUFS and its peak. The string slips off the finger within
+/// `slip` ms, if given.
+pub fn heard(string: PluckedString<'_>, hz: f64, slip: Option<f64>) -> (Vec<f64>, f64, f64) {
+    heard_on(&strings_of(HarpKind::Concert), string, hz, slip)
+}
 
 /// The recorded strings of `of`, each its key and its swings: of each its pitch
 /// as a multiple of the string's, its loss per s, its size and its phase in

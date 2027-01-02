@@ -71,7 +71,9 @@ impl Manner {
         match kind {
             InstrumentKind::Piano => Some(PIANO),
             InstrumentKind::Organ | InstrumentKind::Harpsichord => Some(PLAIN_KEYS),
-            InstrumentKind::Guitar | InstrumentKind::Harp => Some(PLUCKED),
+            InstrumentKind::Guitar | InstrumentKind::Harp | InstrumentKind::PluckedCello => {
+                Some(PLUCKED)
+            }
             _ => None,
         }
     }

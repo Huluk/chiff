@@ -62,7 +62,7 @@ cents off equal temperament, whatever the tuning.
 | Style | For | Instruments |
 |---|---|---|
 | `Style::Melody` | one note after another | all with a pitch |
-| `Style::Harmony(lead)` | several notes at once: chords, voices, two hands | the same but the voice and the cello |
+| `Style::Harmony(lead)` | several notes at once: chords, voices, two hands | the same but the voice and the bowed cello |
 | `Style::Strums` | chords as strokes; a note is a stroke of one string | harp, guitar |
 | `Style::Single` | one note or chord on its own | all with a pitch |
 | `Style::Hits` | hits, plain or accented | claves, metronome |
@@ -78,7 +78,7 @@ instrument's:
 - **Flute and clarinet** slur the quick notes and tongue the others
   ([how `Auto` chooses](articulation.md#slurs-and-attacks)).
   `Join::Onset` sets the attack of a note yourself, `Join::Slur` slurs a long one.
-- **Cello** slurs or [turns its bow](instruments/cello.md#bowing), and
+- **Cello**, bowed, slurs or [turns its bow](instruments/cello.md#bowing), and
   [phrases](instruments/cello.md#phrasing) the whole melody by itself. `Join::Onset`
   turns the bow on a note yourself, `Join::Slur` keeps a long one on the bow.
 - **Voice**: one singer a track, in legato lines. A rest, a repeated pitch or
@@ -114,7 +114,7 @@ let events = vec![
 
 | Instrument | Joins in a melody |
 | --- | --- |
-| flute, clarinet, cello | all |
+| flute, clarinet, bowed cello | all |
 | guitar, voice | `Auto`, `Slur`, `Onset(Onset::Natural)` |
 | organ | `Auto`, `Onset(Onset::Natural)` |
 | others | `Auto` |
@@ -239,8 +239,8 @@ there. `Part::samples` is where the last sound is over.
   follows. A new stroke on a key ends the note before it; a harp's string rings on
   into its next pluck.
 - `NoteEnd::Fade`: each note fades out within its length instead. On the piano,
-  the harp, the harpsichord and the guitar a melody's notes then overlap by 60 ms
-  and ring on through rests. The cello rings on through them too; only its last note
+  the harp, the harpsichord, the guitar and the plucked cello a melody's notes then overlap by 60 ms
+  and ring on through rests. The bowed cello rings on through them too; only its last note
   fades out.
 
 `Track::fade_out_at` fades the whole track out over the 2 s from there.

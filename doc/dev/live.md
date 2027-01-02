@@ -67,7 +67,7 @@ block 0.3 ms of the 5.3 there are.
 ## Left out for now
 
 - C, Dart and JavaScript.
-- The cello and the voice: their starts hang on the length.
+- The bowed cello and the voice: their starts hang on the length.
 - Slurs for the guitar; a harp's or an organ's ornaments
   ([roadmap](roadmap.md)).
 - A half pedal: a release would have to be asked for with the pedal's depth and end as

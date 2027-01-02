@@ -4,10 +4,10 @@
 use std::path::Path;
 
 use chiff::{
-    Capability, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Event, Flute, Guitar,
-    GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit,
-    Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal, PlainTone, Renderer,
-    Session, Singer, Sound, Style, Track, TrackNote, Voice,
+    Capability, Cello, CelloTechnique, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Event,
+    Flute, Guitar, GuitarKind, Harp, HarpKind, Harpsichord, HarpsichordRegistration,
+    HarpsichordStop, Hit, Instrument, Metronome, Micros, Note, Piano, PianoKind, PianoPedal,
+    PlainTone, Renderer, Session, Singer, Sound, Style, Track, TrackNote, Voice,
 };
 
 use crate::measure::audio::Audio;
@@ -138,6 +138,7 @@ fn instrument(name: &str) -> Result<Instrument> {
         "classical" => Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical)),
         "flute" => Instrument::Flute(Flute::default()),
         "clarinet" => Instrument::Clarinet(Clarinet::default()),
+        "pizzicato" => Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
         "bass_clarinet" => only(ClarinetKind::Bass),
         "b_flat_clarinet" => only(ClarinetKind::BFlat),
         "male" => Instrument::Voice(Voice::new(Singer::male())),

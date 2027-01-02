@@ -2,9 +2,10 @@
 
 use super::{MAX_NOTE, Renderer};
 use crate::error::{DataSet, Error};
+use crate::instrument::cello::pizzicato;
 use crate::instrument::{
-    Capability, Harpsichord, Instrument, Organ, OrganStops, PalmMute, PianoPedal, Swell, cello,
-    guitar, harp, harpsichord, organ, piano, plain_tone, voice,
+    Capability, CelloTechnique, Harpsichord, Instrument, Organ, OrganStops, PalmMute, PianoPedal,
+    Swell, cello, guitar, harp, harpsichord, organ, piano, plain_tone, voice,
 };
 use crate::sound::{Chord, MAX_BOOST_DB, Note, Onset, Sound, Spread};
 use crate::time::Micros;
@@ -48,6 +49,9 @@ impl Renderer {
                 }
                 if let Instrument::Harpsichord(harpsichord) = &chord.instrument {
                     check_harpsichord(harpsichord)?;
+                }
+                if let Instrument::Cello(cello) = &chord.instrument {
+                    check_vibrato(cello.vibrato)?;
                 }
                 self.check_chord(chord, MAX_NOTE).map(|_| ())
             }
@@ -147,6 +151,9 @@ impl Renderer {
             // Below half the sample rate.
             Instrument::Clarinet(_) => below(half_rate),
             // Below 4 kHz and 0.45 of the sample rate.
+            Instrument::Cello(cello) if cello.technique == CelloTechnique::Pizzicato => {
+                below(pizzicato::pitch_limit(self.sample_rate))
+            }
             Instrument::Cello(_) => below(cello::pitch_limit(self.sample_rate)),
             // From 1 Hz, finite, with a drawn rank's first partial below half
             // the sample rate.

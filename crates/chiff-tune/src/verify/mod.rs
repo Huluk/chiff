@@ -29,8 +29,8 @@ use subjects::{Group, LINE_NOTE, Line, NAMES, Neighbours, SUNG};
 pub const USAGE: &str =
     "       chiff-tune verify [NAME ...] [--step SEMITONES (1)] [--personas N (8)]
            [--limit TIMES (12)] [--cap MS (45)] [--tsv FILE]
-  NAME: plain, piano, harp, harpsichord, guitar, flute, clarinet, long,
-    male, female, types, personas, takes, blends, tunings, or voices for
+  NAME: plain, piano, harp, pizzicato, harpsichord, guitar, flute, clarinet,
+    long, male, female, types, personas, takes, blends, tunings, or voices for
     the last seven; all by default. Run it with --release: it times the sounds.
     Exits with 1 if any sound fails";
 
@@ -40,6 +40,7 @@ const RATE: u32 = 48_000;
 /// What the sounds may measure, Tontreffer's limits.
 pub const LIMITS: Limits = Limits {
     loudness: 0.5,
+    softer: 0.5,
     times: 12.0,
     cap_ms: 45.0,
     gross: 0.02,
@@ -75,7 +76,7 @@ fn parse(args: &[&str]) -> Result<Settings> {
             match arg {
                 "voices" => settings
                     .names
-                    .extend(NAMES[8..].iter().map(|n| n.to_string())),
+                    .extend(NAMES[9..].iter().map(|n| n.to_string())),
                 _ if NAMES.contains(&arg) => settings.names.push(arg.to_string()),
                 _ => return fail(format!("unknown sound {arg}")),
             }
@@ -243,6 +244,7 @@ struct Checked {
 fn check(group: &Group, results: Vec<Result<Measured>>, settings: &Settings) -> Result<Checked> {
     let limits = &Limits {
         loudness: settings.limits.loudness + group.louder,
+        softer: settings.limits.softer + group.softer.max(group.louder),
         cents: settings.limits.cents + group.scatter,
         fundamental_db: settings.limits.fundamental_db + group.weaker,
         ..settings.limits

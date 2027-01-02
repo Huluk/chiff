@@ -146,9 +146,10 @@ impl OrnamentStyle {
     pub fn usual(instrument: &Instrument) -> OrnamentStyle {
         match instrument.kind() {
             InstrumentKind::Harp => OrnamentStyle::Harp,
-            InstrumentKind::Flute | InstrumentKind::Clarinet | InstrumentKind::Cello => {
-                OrnamentStyle::Galant
-            }
+            InstrumentKind::Flute
+            | InstrumentKind::Clarinet
+            | InstrumentKind::Cello
+            | InstrumentKind::PluckedCello => OrnamentStyle::Galant,
             InstrumentKind::Organ => OrnamentStyle::Hymn,
             InstrumentKind::Harpsichord => OrnamentStyle::Harpsichord,
             _ => OrnamentStyle::Classical,

@@ -14,7 +14,7 @@ kept is in [tried and set aside](../tried.md).
 | [Guitar](guitar.md) | [guitar](../../../tuning/guitar/README.md), [guitar-slurs](../../../tuning/guitar-slurs/README.md), [guitar-palm](../../../tuning/guitar-palm/README.md) |
 | [Flute](flute.md) | [flute](../../../tuning/flute/README.md) |
 | [Clarinet](clarinet.md) | [clarinet](../../../tuning/clarinet/README.md) |
-| [Cello](cello.md) | [cello](../../../tuning/cello/README.md) |
+| [Cello](cello.md) | [cello](../../../tuning/cello/README.md), [cello-pizzicato](../../../tuning/cello-pizzicato/README.md) |
 | [Organ](organ.md) | [the flue stops](../../../tuning/flues/README.md), [the Krummhorn](../../../tuning/reeds/README.md), [the swell box](../../../tuning/swell/README.md) |
 | [Voice](voice.md) | [voice](../../../tuning/voice/README.md) |
 | [Claves](claves.md) | none |

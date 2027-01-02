@@ -113,7 +113,10 @@ see its entry.
   - the resonances of the wood and, by hand, how the bow and the hand move, to
     URMP, the University of Rochester Multi-Modal Music Performance Dataset, Bochen
     Li, Xinzhao Liu, Karthik Dinesh, Zhiyao Duan, Gaurav Sharma (2019), CC0,
-    <https://zenodo.org/records/5034983>.
+    <https://zenodo.org/records/5034983>;
+  - the plucked strings, what rings with them and what emphasis changes
+    (`tuning/cello-pizzicato/`), to the University of Iowa Musical Instrument Samples,
+    as above, and their wood to that of the bowed cello, so to URMP.
   The values were fitted to these recordings; the recordings themselves
   are not part of chiff.
 - Piano (`crates/chiff/src/instrument/piano/`):

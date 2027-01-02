@@ -120,9 +120,9 @@ struct Limits {
 
 /// What an emphasis of 1 adds to a partial, `(note, value)`: to its level in dB, by
 /// semitones above its string's pitch, and to the logarithm of its loss, by note.
-struct Emphasis {
-    brighter: Vec<(i32, f64)>,
-    sooner: Vec<(i32, f64)>,
+pub struct Emphasis {
+    pub brighter: Vec<(i32, f64)>,
+    pub sooner: Vec<(i32, f64)>,
 }
 
 /// The strings of the harps, the lowest first, and how long one that is
@@ -145,7 +145,7 @@ pub struct Tuned {
 
 /// The level in dB of partial `n` of a string `at` s after its onset, its
 /// swings together as they are on average.
-fn level(swings: &[Swing], n: u32, at: f64) -> f64 {
+pub fn level(swings: &[Swing], n: u32, at: f64) -> f64 {
     let swings = swings.iter().filter(|s| s.partial == n);
     let powers = swings.map(|s| (s.size * (-s.loss * at).exp()).powi(2));
     db(powers.sum())
@@ -182,9 +182,15 @@ impl Fields for Tuned {
 }
 
 /// A swing in whole numbers, as chiff keeps it.
-type Whole = (u32, u16, i16, u16);
+pub type Whole = (u32, u16, i16, u16);
 
-fn whole(s: &Swing) -> Whole {
+/// The first 0.8 s of the note at some Hz that chiff makes of the string on a key,
+/// slipping off the finger within so many ms, if given; its loudness in LUFS and its
+/// peak.
+pub type Plays<'a> = &'a dyn Fn((u8, &[Whole]), f64, Option<f64>) -> (Vec<f64>, f64, f64);
+
+/// `s` in whole numbers.
+pub fn whole(s: &Swing) -> Whole {
     (
         (s.ratio * 1e5).round() as u32,
         (s.loss * 10.0).round() as u16,
@@ -196,12 +202,12 @@ fn whole(s: &Swing) -> Whole {
 /// The loudness in LUFS of the note on `key` that chiff makes of `swings`; and by
 /// how many dB the peak of one of those up to a whole tone off keeps it below the
 /// loudness of every note.
-fn heard(key: u8, swings: &[Swing]) -> (f64, f64) {
+fn heard(plays: Plays, key: u8, swings: &[Swing], most_peak: f64) -> (f64, f64) {
     let swings: Vec<Whole> = swings.iter().map(whole).collect();
-    let on = |key: u8, hz: f64| tuning::heard((key, &swings), hz, None);
+    let on = |key: u8, hz: f64| plays((key, &swings), hz, None);
     let over = |played: u8| {
         let (_, loudness, peak) = on(key, notes::hz_of(played));
-        20.0 * peak.log10() - loudness - MOST_PEAK
+        20.0 * peak.log10() - loudness - most_peak
     };
     let over = (key - 2..=key + 2).map(over).fold(f64::MIN, f64::max);
     (on(key, notes::hz_of(key)).1, over)
@@ -209,13 +215,13 @@ fn heard(key: u8, swings: &[Swing]) -> (f64, f64) {
 
 /// `swings` of the string on `key`, tuned until a pitch detector hears chiff's
 /// note at its pitch: stiff strings sound sharp of their fundamentals.
-fn tuned(key: u8, swings: &mut [Swing]) {
+fn tuned(plays: Plays, key: u8, swings: &mut [Swing], listening: &Listening) {
     for _ in 0..3 {
         let whole: Vec<Whole> = swings.iter().map(whole).collect();
-        let (sound, _, _) = tuning::heard((key, &whole), notes::hz_of(key), None);
+        let (sound, _, _) = plays((key, &whole), notes::hz_of(key), None);
         let sound: Vec<f32> = sound.iter().map(|&v| v as f32).collect();
-        let heard = Listening::default().hears(&sound, 48_000, notes::hz_of(key));
-        // Above F6 it hears nothing.
+        let heard = listening.hears(&sound, 48_000, notes::hz_of(key));
+        // Above F6 it hears nothing of a harp.
         if heard.gross < 0.5 {
             let off = 2f64.powf(-heard.cents / 1200.0);
             swings.iter_mut().for_each(|s| s.ratio *= off);
@@ -226,9 +232,17 @@ fn tuned(key: u8, swings: &mut [Swing]) {
 /// `swings` of the string on `key` as chiff takes them: tuned, the softest left
 /// out, the fundamental at least `fundamental` dB against all of the note, the
 /// quick ones, and if need be all but the fundamental's stronger swing, turned
-/// down as far as their peak would keep the note quieter than others, and all
-/// together as loud as the other strings.
-fn levelled(key: u8, swings: &[Swing], fundamental: f64) -> Vec<Swing> {
+/// down as far as their peak lies over `most_peak`, in dB against the loudness, and all
+/// together as loud as the other strings, as chiff `plays` them. `listening` says when
+/// its pitch is heard.
+pub fn levelled(
+    plays: Plays,
+    key: u8,
+    swings: &[Swing],
+    fundamental: f64,
+    most_peak: f64,
+    listening: &Listening,
+) -> Vec<Swing> {
     let most = swings.iter().map(|s| s.size).fold(0.0, f64::max);
     let least = most * 10f64.powf(-SOFTEST / 20.0);
     let mut swings: Vec<Swing> = swings.iter().filter(|s| s.size >= least).copied().collect();
@@ -241,7 +255,7 @@ fn levelled(key: u8, swings: &[Swing], fundamental: f64) -> Vec<Swing> {
     let own = swings.iter().map(|s| s.size * s.size).sum::<f64>().sqrt();
     swings.iter_mut().for_each(|s| s.size /= own);
     for round in 0..100 {
-        if heard(key, &swings).1 <= 0.0 {
+        if heard(plays, key, &swings, most_peak).1 <= 0.0 {
             break;
         }
         // Where 13 dB less of the quick ones is not enough, all but the
@@ -254,8 +268,8 @@ fn levelled(key: u8, swings: &[Swing], fundamental: f64) -> Vec<Swing> {
         let down = down.filter(|s| s.loss > QUICK || all && (s.partial > 1 || s.size < most));
         down.for_each(|s| s.size *= 0.97);
     }
-    tuned(key, &mut swings);
-    let gain = 10f64.powf((EACH - heard(key, &swings).0) / 20.0);
+    tuned(plays, key, &mut swings, listening);
+    let gain = 10f64.powf((EACH - heard(plays, key, &swings, most_peak).0) / 20.0);
     swings.iter_mut().for_each(|s| s.size *= gain);
     swings
 }
@@ -332,7 +346,19 @@ impl Tuned {
         });
         let own: Vec<Pluck> = own.collect();
         let even = strings::evened(&own, limits.evened, limits.neighbours).into_iter();
-        let strings = even.map(|(key, swings)| (key, levelled(key, &swings, limits.fundamental)));
+        let strings = even.map(|(key, swings)| {
+            (
+                key,
+                levelled(
+                    &tuning::heard,
+                    key,
+                    &swings,
+                    limits.fundamental,
+                    MOST_PEAK,
+                    &Listening::default(),
+                ),
+            )
+        });
         let strings: Vec<_> = strings.collect();
         let starts = found.iter().map(|(&key, (_, _, start))| (key, *start));
         let slips = slips(&strings, &starts.collect());
@@ -402,7 +428,7 @@ fn above(c: &Change, from: f64) -> f64 {
 
 /// What strong plucks change against medium ones: the levels `times` as far as
 /// recorded, above `from` Hz, the losses as recorded.
-fn emphasis<'a>(of: impl Iterator<Item = &'a Change>, from: f64, times: f64) -> Emphasis {
+pub fn emphasis<'a>(of: impl Iterator<Item = &'a Change>, from: f64, times: f64) -> Emphasis {
     let points = of.map(|c| ((above(c, from), c.level), (note_at(c.hz), c.loss)));
     let (levels, losses): (Vec<_>, Vec<_>) = points.unzip();
     let levels = strings::medians(&levels, &ABOVE);
@@ -778,14 +804,21 @@ mod tests {
             swing(3, 3.03, 50.0, 0.5),
             swing(4, 4.04, 2.0, 1e-5),
         ];
-        let string = levelled(60, &recorded, -12.0);
+        let string = levelled(
+            &tuning::heard,
+            60,
+            &recorded,
+            -12.0,
+            MOST_PEAK,
+            &Listening::default(),
+        );
         assert_eq!(string.len(), 3);
         let powers = (1..=3).map(|n| 10f64.powf(level(&string, n, AT[0]) / 10.0));
         let below = level(&string, 1, AT[0]) - db(powers.sum());
         // The others were turned down after.
         assert!((-12.5..0.0).contains(&below), "{below}");
         assert!(string[2].size / string[1].size < 10.0);
-        let (loudness, over) = heard(60, &string);
+        let (loudness, over) = heard(&tuning::heard, 60, &string, MOST_PEAK);
         assert!((loudness - EACH).abs() < 0.1, "{loudness}");
         assert!(over <= 0.1, "{over}");
         let sharp = string[1].ratio / 2.0;

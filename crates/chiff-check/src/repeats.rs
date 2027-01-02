@@ -2,10 +2,10 @@
 //! plays two notes: what is wrong where the second takes over from the first.
 
 use chiff::{
-    Capability, Cello, Clarinet, Claves, Event, Flute, Guitar, GuitarKind, Harp, HarpKind,
-    Harpsichord, Instrument, InstrumentKind, Lead, Metronome, Micros, NoteEnd, Organ, Part, Piano,
-    PianoKind, PianoPedal, Pitch, PlainTone, Registration, Session, Singer, Style, Timeline, Track,
-    TrackHit, TrackNote, Voice,
+    Capability, Cello, CelloTechnique, Clarinet, Claves, Event, Flute, Guitar, GuitarKind, Harp,
+    HarpKind, Harpsichord, Instrument, InstrumentKind, Lead, Metronome, Micros, NoteEnd, Organ,
+    Part, Piano, PianoKind, PianoPedal, Pitch, PlainTone, Registration, Session, Singer, Style,
+    Timeline, Track, TrackHit, TrackNote, Voice,
 };
 
 use crate::faults::{CLICK, db, rms, sharpest_click};
@@ -63,6 +63,11 @@ fn instruments() -> Vec<(&'static str, Instrument, Vec<u8>)> {
         (
             "cello",
             Instrument::Cello(Cello::default()),
+            vec![38, 45, 52, 59, 73],
+        ),
+        (
+            "pizzicato",
+            Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato)),
             vec![38, 45, 52, 59, 73],
         ),
         ("organ", Instrument::Organ(organ), vec![36, 60, 84]),
@@ -273,6 +278,9 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         // repeats were mended up to 57 and 69.
         (Is::Piano, _) => rings(RINGS),
         (Is::Guitar, _) => rings(18.0),
+        // As a guitar's, and a finger lies on the string first: 72.5.
+        (Is::PluckedCello, Way::Track(_, Fade)) => stops(79.0),
+        (Is::PluckedCello, _) => rings(18.0),
         // The tongue stops the breath: 20.5.
         (Is::Flute | Is::Clarinet, _) => stops(23.0),
         // The bow turns on the string: 25.

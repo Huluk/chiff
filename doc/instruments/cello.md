@@ -1,22 +1,50 @@
 # Cello
 
-A bowed cello. **New**: its sound will still change.
+A cello, bowed or plucked. **New**: its sound will still change.
 
 ```rust
-let cello = Instrument::Cello(Cello::default().vibrato(0.7));
+let bowed = Instrument::Cello(Cello::default().vibrato(0.7));
+let plucked = Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato));
 ```
 
-- **Plays**: notes and
-  [tracks](../tracks.md#melody) of a melody (`Style::Melody`) or of single notes. No
-  chords and no harmony.
-- **Length**: a note is bowed for its length, then the string and the wood ring on for
+- **Plays**: bowed, notes and
+  [tracks](../tracks.md#melody) of a melody (`Style::Melody`) or of single notes, no
+  chords and no harmony. Plucked, [more](#pizzicato).
+- **Length**: a bowed note is bowed for its length, then the string and the wood ring on for
   600 ms, also over a shorter rest at the end of a melody.
 
 | Option | Values | Default |
 |---|---|---|
-| `vibrato` | a share of a cellist's usual one, 0 (straight) to 1 | 1 |
+| `technique` | `Bowed`, `Pizzicato` | `Bowed` |
+| `vibrato` | a share of a cellist's usual one, 0 (straight) to 1; bowed notes only | 1 |
 
 A vibrato outside 0 to 1 is [`InvalidVibrato`](../errors.md#errors-of-a-sound).
+
+## Pizzicato
+
+A track is bowed or plucked as a whole: for a piece that changes between the two, make a
+track of each. Plucked, the cello plays
+
+- notes, melodies, harmonies and [chords](../articulation.md#chords), rolled from the
+  lowest string up, 20 ms from one to the next;
+- [live](../live.md);
+- softer or stronger plucks, by their [emphasis](../articulation.md#emphasis) from −1 to
+  1: a strong one is brighter, not louder.
+
+```rust
+let note = Note::new(plucked, 98.0, Micros::from_millis(1200)).emphasis(0.5);
+```
+
+It has no slurs, no tonguing and no vibrato. A note dies away by itself, low ones within
+seconds, those above C5 within a few tenths of one. At its end the
+string is stopped, over 300 ms. From G♯5 up notes are up to 5 dB softer than
+[note loudness](../concepts.md#loudness), as they are little more than a click.
+
+No two plucks are alike: the seed says which one sounds. For a repeated note that sounds
+different each time use [`Variation::PerSound`](../tracks.md#variation).
+
+`Instrument::kind()` gives `InstrumentKind::PluckedCello`, which has a
+revision of its own.
 
 ## Bowing
 

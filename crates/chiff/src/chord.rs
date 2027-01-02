@@ -2,6 +2,7 @@
 //! it sounds alone, mixed, and the chord set to note loudness as one sound.
 
 use crate::error::Error;
+use crate::instrument::cello::pizzicato;
 use crate::instrument::{Instrument, Organ, guitar, harp, harpsichord, organ, piano};
 use crate::math;
 use crate::plan::{MIN_CLIP, held_samples, shortest_of};
@@ -77,7 +78,7 @@ impl Renderer {
     }
 
     /// What sounds of `chord` from sample `held` on, all its keys let go
-    /// there (piano, harpsichord, guitar, harp): the releases of its notes at the level
+    /// there (piano, harpsichord, guitar, harp, plucked cello): the releases of its notes at the level
     /// the chord has rendered for its length.
     pub(crate) fn render_keys_let_go(
         &mut self,
@@ -101,6 +102,15 @@ impl Renderer {
             self.levelled(&sound, |renderer| {
                 let scratch = renderer.scratch();
                 harp::let_go_chord(played, chord, &starts, held, rate, scratch, &mut out)
+            });
+            return Ok(out);
+        }
+        if let Instrument::Cello(played) = &chord.instrument {
+            let mut out = Vec::new();
+            let rate = self.sample_rate();
+            self.levelled(&sound, |renderer| {
+                let scratch = renderer.scratch();
+                pizzicato::let_go_chord(played, chord, &starts, held, rate, scratch, &mut out)
             });
             return Ok(out);
         }
@@ -210,6 +220,7 @@ pub(crate) fn let_go_samples(chord: &Chord, rate: u32) -> usize {
     let length = |hz| match chord.instrument {
         Instrument::Guitar(_) => guitar::RELEASE,
         Instrument::Harp(_) => harp::RELEASE,
+        Instrument::Cello(_) => pizzicato::RELEASE,
         Instrument::Piano(_) => piano::release_length(hz, chord.pedal),
         _ => harpsichord::release::length(hz),
     };

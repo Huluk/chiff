@@ -89,7 +89,7 @@ sounds between the partials.
 ## Recipes
 
 One small binary per instrument under `tuning/<instrument>/`
-(`tuning/voice/`, `tuning/cello/`, `tuning/clarinet/`, `tuning/flute/`, `tuning/harp/`,
+(`tuning/voice/`, `tuning/cello/`, `tuning/cello-pizzicato/`, `tuning/clarinet/`, `tuning/flute/`, `tuning/harp/`,
 `tuning/harpsichord/`, `tuning/harpsichord-stops/`, `tuning/piano/`, `tuning/piano-pedal/`,
 `tuning/guitar/`, `tuning/guitar-slurs/`, `tuning/guitar-palm/`) that of the timeline's rooms
 (`tuning/rooms/`) and those of the organ's flue stops (`tuning/flues/`), Krummhorn (`tuning/reeds/`) and swell box (`tuning/swell/`) implements `recipe::Recipe` and calls `recipe::main`.
@@ -136,6 +136,7 @@ chiff's constants from them. What is known of each, and guesses why it differs:
 | harps' strings | yes, but for the last digits | how long a string slips off the finger and how loud the board is are chosen by hand, see [its recipe](../../tuning/harp/README.md) |
 | harps' release | yes, 28.8 ms for 28 | |
 | cello's strings and wood | yes | how the bow and the hand move is chosen by hand; the recipe compares it with a cellist, see [its recipe](../../tuning/cello/README.md) |
+| cello's plucked strings | yes (2027-01-01) | how long a string slips off the finger, how a chord rolls and how fast a stopped string falls are chosen by hand, see [its recipe](../../tuning/cello-pizzicato/README.md) |
 | harpsichord | no | read off the tables and rounded by hand |
 | voice: formants, bandwidths, pulse, tilt, spreads | nearly: 37 of 42 formants within 3 %, bandwidths within 21 % | its recipe fits them again; A and the women's U differ, as six of the twenty singers fitted then are held back now, see [its recipe](../../tuning/voice/README.md) |
 | voice: classical vowels, waver, high notes, high band | no | fitted in Tontreffer to rendered notes or by scripts not found |

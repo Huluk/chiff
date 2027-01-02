@@ -580,6 +580,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tune-cello-pizzicato"
+version = "0.2.0"
+dependencies = [
+ "chiff",
+ "chiff-tune",
+ "serde",
+ "tune-cello",
+ "tune-harp",
+]
+
+[[package]]
 name = "tune-chords"
 version = "0.2.0"
 dependencies = [

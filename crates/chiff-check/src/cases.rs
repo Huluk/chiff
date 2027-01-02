@@ -3,12 +3,12 @@
 //! change for one of the model.
 
 use chiff::{
-    Accent, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction, Event, Flute,
-    FluteKind, FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind, Harpsichord,
-    HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome, Micros, Note,
-    Onset, Organ, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, Pitch, PlainTone,
-    Registration, Singer, Sound, Spread, Strength, Style, Swell, Track, TrackNote, Voice,
-    VoiceBlend, VoiceType, Vowel, VowelSet,
+    Accent, Cello, CelloTechnique, Chord, Clarinet, ClarinetKind, ClarinetSound, Claves, Direction,
+    Event, Flute, FluteKind, FluteSound, Guitar, GuitarAttack, GuitarKind, Harp, HarpKind,
+    Harpsichord, HarpsichordRegistration, HarpsichordStop, Hit, Instrument, Join, Metronome,
+    Micros, Note, Onset, Organ, OrganTouch, PalmMute, Phone, Piano, PianoKind, PianoPedal, Pitch,
+    PlainTone, Registration, Singer, Sound, Spread, Strength, Style, Swell, Track, TrackNote,
+    Voice, VoiceBlend, VoiceType, Vowel, VowelSet,
 };
 
 /// What a case renders.
@@ -115,6 +115,7 @@ pub fn cases() -> Vec<Case> {
     };
     let harp = Instrument::Harp(Harp::default());
     let folk_harp = Instrument::Harp(Harp::default().kind(HarpKind::Folk));
+    let pizzicato = Instrument::Cello(Cello::default().technique(CelloTechnique::Pizzicato));
     let guitar = |kind, attack| Instrument::Guitar(Guitar::default().kind(kind).attack(attack));
     let steel = Instrument::Guitar(Guitar::default());
     let nylon = Instrument::Guitar(Guitar::default().kind(GuitarKind::Classical));
@@ -132,6 +133,7 @@ pub fn cases() -> Vec<Case> {
     compass(&mut cases, "harpsichord", &harpsichord, 32, 88);
     compass(&mut cases, "harp", &harp, 28, 96);
     compass(&mut cases, "folk-harp", &folk_harp, 36, 92);
+    compass(&mut cases, "pizzicato", &pizzicato, 36, 80);
     compass(&mut cases, "steel", &steel, 40, 80);
     compass(&mut cases, "nylon", &nylon, 40, 80);
     compass(&mut cases, "arch-top", &arch_top, 40, 80);
@@ -170,6 +172,7 @@ pub fn cases() -> Vec<Case> {
         ("arch-top", &arch_top),
         ("harp", &harp),
         ("folk-harp", &folk_harp),
+        ("pizzicato", &pizzicato),
     ] {
         for midi in [36, 60, 76] {
             let held = note(instrument.clone(), midi, 400);
@@ -224,6 +227,7 @@ pub fn cases() -> Vec<Case> {
         ("arch-top", &arch_top),
         ("harp", &harp),
         ("folk-harp", &folk_harp),
+        ("pizzicato", &pizzicato),
     ] {
         for (how, emphasis) in [("gentle", -1.0), ("strong", 1.0)] {
             let plucked = note(instrument.clone(), 52, 800).emphasis(emphasis).seed(4);
@@ -242,6 +246,7 @@ pub fn cases() -> Vec<Case> {
         ("steel", &steel),
         ("harp", &harp),
         ("folk-harp", &folk_harp),
+        ("pizzicato", &pizzicato),
     ] {
         let four = || chord(instrument.clone(), &[48, 52, 55, 59]).seed(3);
         let offsets = [0, 90, 30, 60].map(ms).to_vec();

@@ -15,6 +15,7 @@ members = [
     "tuning/organ-solo",
     "tuning/right-hand",
     "tuning/cello",
+    "tuning/cello-pizzicato",
     "tuning/clarinet",
     "tuning/guitar",
     "tuning/guitar-palm",

@@ -1,5 +1,5 @@
 use crate::error::Error;
-use crate::instrument::{Capability, Instrument, PalmMute, PianoPedal, Swell};
+use crate::instrument::{Capability, CelloTechnique, Instrument, PalmMute, PianoPedal, Swell};
 use crate::renderer::check_emphases;
 use crate::time::Micros;
 
@@ -311,6 +311,9 @@ impl Chord {
             Instrument::Harp(_) => Ok(crate::instrument::harp::natural_offsets(
                 hz, direction, seed,
             )),
+            Instrument::Cello(cello) if cello.technique == CelloTechnique::Pizzicato => Ok(
+                crate::instrument::cello::pizzicato::natural_offsets(hz, direction, seed),
+            ),
             Instrument::Guitar(guitar) => {
                 let mean = emphasis.iter().sum::<f64>() / emphasis.len().max(1) as f64;
                 Ok(crate::instrument::guitar::natural_offsets(
