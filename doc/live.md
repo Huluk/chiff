@@ -72,8 +72,30 @@ new attack. One note sounds at a time.
 | strike keys within 30 ms of each other | the last of them, with its attack |
 
 `LiveEvent::Slurs(false)` lets each key sound by itself instead, several at once, and
-`Slurs(true)` goes back. The guitar does not slur live yet, and the other instruments
-with live playing have no slurs.
+`Slurs(true)` goes back.
+
+On the guitar slurs are [hammer-ons and pull-offs](instruments/guitar.md#hammer-ons-and-pull-offs),
+and off to begin with. Treat `Slurs(true)` like a pedal: send it, play, send `Slurs(false)`.
+
+```rust
+player.play(LiveEvent::Slurs(true));
+player.play(LiveEvent::On(LiveNote::new(64))); // plucked
+// A moment later, 64 still held:
+player.play(LiveEvent::On(LiveNote::new(66))); // hammered on
+player.play(LiveEvent::Off(66)); // pulled off, back to 64
+```
+
+| You | Hear while slurs are on |
+|---|---|
+| strike a key up to 4 semitones from one that is held, or up to 15 ms after it came up | a hammer-on or a pull-off on that string; the nearest key held counts |
+| let it go, another key still held on its string | a pull-off or a hammer-on back to that; tapped again and again, a trill |
+| strike a key farther away, or lower than the string goes | a pluck on another string |
+| strike keys within 30 ms of each other, or the same key again | plucks |
+
+The other strings ring on, so you can trill over a chord. Each key keeps its own gain and
+emphasis. The string is the one the first key was plucked on.
+
+The other instruments with live playing have no slurs.
 
 ## Events
 
@@ -82,7 +104,7 @@ with live playing have no slurs.
 | `On(LiveNote)` | strikes a key, with a `gain_db` and an `emphasis`. A note still sounding on it gives way |
 | `Off(key)` | lets it go |
 | `Pedal(PianoPedal)` | the piano's sustaining pedal; no half pedal yet, from 50 % on it is down |
-| `Slurs(on)` | [slurs](#slurs) the flute and the clarinet, on to begin with; a change lets all keys go |
+| `Slurs(on)` | [slurs](#slurs). Flute and clarinet: on to begin with, a change lets all keys go. Guitar: off to begin with, a change leaves what sounds |
 | `Gain(db)` | the gain of everything, also of what sounds already |
 | `AllOff` | lets all keys go |
 | `Silence` | stops everything within 10 ms |
@@ -97,7 +119,8 @@ taken to the nearest quarter.
 - Each note is at note loudness. Take about 9 dB off if eight may sound at once: above
   0.89 the gain dips to hold the peak.
 - The pitch of a slur changes 12 to 28 ms after its key on the clarinet, 41 to 49 on the flute
-  and 81 from C6 up. A new attack takes [its own time](concepts.md#when-a-note-is-heard).
+  and 81 from C6 up. On the guitar it does some 10 ms and a block after the key; if the
+  rendering is more than 50 ms behind, the key is plucked instead. A new attack takes [its own time](concepts.md#when-a-note-is-heard).
 - There are no ornaments but those you play.
 - A note lasts [a minute](concepts.md#time-and-length) at most.
 - A key sounds the same each time it is struck.
@@ -111,3 +134,6 @@ keyboard into events:
 let mut input = LiveInput::new(&piano).gain_db(-9.0);
 input.read(&bytes, |event| player.play(event));
 ```
+
+On a guitar the sustaining pedal (controller 64) or a legato pedal (68) slurs while it is
+down.

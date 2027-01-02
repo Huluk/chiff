@@ -1,8 +1,8 @@
 //! One note played live, from its key going down to its last sample.
 
-use crate::live::sounds::{HELD, Request, Sounds, Struck, Wanted};
+use crate::live::sounds::{Answer, HELD, Part, Rendered, Request, Sounds, Struck, Wanted};
 use crate::synth::rise;
-use crate::time::samples_for;
+use crate::time::{Micros, samples_for};
 
 /// Samples of a sound longer than the one before take over from it in this
 /// many ms: the same to the bit but for the flute's lowest notes.
@@ -20,11 +20,22 @@ pub(super) const LATEST_MS: usize = 400;
 /// How long it fades out then.
 const GIVES_UP_MS: usize = 150;
 
+/// How late a slur on a string may be after its key: later, the key is plucked.
+const SLUR_LATEST_MS: usize = 50;
+
+/// How long a string takes from one gain to the next, as in a track.
+const REACHED: Micros = Micros(3_000);
+
 pub(super) struct Voice {
+    /// The key it sounds, or is being slurred to.
     pub(super) struck: Struck,
+    /// The one it was struck as, of which its start is.
+    pub(super) plucked: Struck,
     /// Of this note alone; 0 where the voice is free.
     pub(super) token: u64,
     gain: f32,
+    /// Another gain before, and the sample from which on it goes over.
+    gain_before: Option<(f32, usize)>,
     /// The player's clock where its first sample was.
     began: Option<u64>,
     /// How many of its samples have sounded.
@@ -33,17 +44,26 @@ pub(super) struct Voice {
     pub(super) down: bool,
     /// It is to end, its key up and no pedal holding it.
     let_go: bool,
+    /// By the player's clock, when it is let go if no key is slurred to before.
+    lets_go_at: Option<u64>,
+    /// How often its string has been slurred on.
+    step: u32,
+    /// The slur asked for, and the one wanted after it.
+    asked_slur: Option<Slur>,
+    wanted_slur: Option<Slur>,
+    /// Its sample that its key starts at.
+    since: usize,
     asked_start: bool,
     /// More than its start, once rendered.
-    longer: Option<Vec<f32>>,
-    /// Longer still, taking over from sample `.1` on.
-    taking_over: Option<(Vec<f32>, usize)>,
+    longer: Option<Part>,
+    /// Longer still, or slurred on.
+    taking_over: Option<TakingOver>,
     /// How many of [`HELD`] are asked for.
     asked: usize,
     /// Where it was when its release was asked for last.
     asked_release: Option<usize>,
     /// From this sample on it goes on as its release.
-    release: Option<(usize, Vec<f32>)>,
+    release: Option<Part>,
     fade: Option<Fade>,
     /// It is slurred to, rising over so many samples from where it is read from on.
     slurred: Option<usize>,
@@ -51,6 +71,22 @@ pub(super) struct Voice {
     entry: usize,
     /// How many samples it waits before it sounds.
     pub(super) waits: usize,
+}
+
+/// Slurred to on a string, its key down since `since` by the player's clock.
+#[derive(Clone, Copy)]
+struct Slur {
+    gain: f32,
+    since: u64,
+}
+
+/// Samples that go on for those before, from sample `from` on over `over`.
+struct TakingOver {
+    part: Part,
+    from: usize,
+    over: usize,
+    /// Another sound, not more of the same.
+    slurs: bool,
 }
 
 /// Falling silent from sample `from` on over `over`, from `level`, which it has
@@ -85,6 +121,12 @@ pub(super) struct Shared<'a> {
     pub(super) spend: &'a mut dyn FnMut(Vec<f32>) -> Option<Vec<f32>>,
 }
 
+/// Gives the samples of `part` away; it is back where there is no room.
+fn spend(part: Part, shared: &mut Shared) -> Option<Part> {
+    let Part { at, samples } = part;
+    (shared.spend)(samples).map(|samples| Part { at, samples })
+}
+
 fn ms(count: usize, rate: u32) -> usize {
     count * rate as usize / 1000
 }
@@ -93,12 +135,19 @@ impl Voice {
     pub(super) fn new(struck: Struck, token: u64, gain: f32) -> Voice {
         Voice {
             struck,
+            plucked: struck,
             token,
             gain,
+            gain_before: None,
             began: None,
             played: 0,
             down: true,
             let_go: false,
+            lets_go_at: None,
+            step: 0,
+            asked_slur: None,
+            wanted_slur: None,
+            since: 0,
             asked_start: false,
             longer: None,
             taking_over: None,
@@ -137,7 +186,42 @@ impl Voice {
 
     /// Whether a key or the pedal still acts on it.
     pub(super) fn is_held(&self) -> bool {
-        self.token != 0 && !self.let_go && self.fade.is_none()
+        self.token != 0 && !self.let_go && (self.fade.is_none() || self.is_slurring())
+    }
+
+    fn is_slurring(&self) -> bool {
+        self.asked_slur.or(self.wanted_slur).is_some()
+    }
+
+    /// Slurs its string to `struck` as soon as it is rendered.
+    pub(super) fn slur_to(&mut self, struck: Struck, gain: f32, since: u64) {
+        self.struck = struck;
+        self.wanted_slur = Some(Slur { gain, since });
+        self.down = true;
+        self.lets_go_at = None;
+    }
+
+    /// Whether the slur it waits for comes too late, at `clock`.
+    pub(super) fn slurs_too_late(&self, clock: u64, rate: u32) -> bool {
+        let latest = ms(SLUR_LATEST_MS, rate) as u64;
+        // Of several keys the last.
+        let slur = self.wanted_slur.or(self.asked_slur);
+        slur.is_some_and(|slur| clock.saturating_sub(slur.since) > latest)
+    }
+
+    /// Gives up its string over `over` samples: what is struck anew for the key it
+    /// was to be slurred to, its key up or down as it is here.
+    pub(super) fn plucks_instead(&mut self, struck: Struck, over: usize) -> Voice {
+        let slur = self.wanted_slur.or(self.asked_slur);
+        let gain = slur.map_or(self.gain, |slur| slur.gain);
+        let plucked = Voice {
+            down: self.down,
+            let_go: self.let_go,
+            lets_go_at: self.lets_go_at,
+            ..Voice::new(struck, 0, gain)
+        };
+        self.give_way(over);
+        plucked
     }
 
     pub(super) fn is_ending(&self) -> bool {
@@ -146,6 +230,17 @@ impl Voice {
 
     pub(super) fn let_go(&mut self) {
         self.let_go = true;
+    }
+
+    /// Lets it go at `clock`, unless its string is slurred on before.
+    pub(super) fn let_go_at(&mut self, clock: u64) {
+        self.lets_go_at = Some(clock);
+    }
+
+    /// Silent after `over` samples, whatever it was to be slurred to.
+    pub(super) fn give_way(&mut self, over: usize) {
+        (self.asked_slur, self.wanted_slur) = (None, None);
+        self.fade_out(over);
     }
 
     /// Silent after `over` samples, or sooner if it was to be.
@@ -172,44 +267,101 @@ impl Voice {
     }
 
     /// Takes in what was asked for.
-    pub(super) fn take(&mut self, let_go: Option<usize>, samples: Vec<f32>, shared: &mut Shared) {
-        let refused = match let_go {
-            Some(_) if self.release.is_some() || self.fade.is_some() => Some(samples),
-            // Past what there is of the note before.
-            Some(at) if at > self.there(shared.sounds) => {
-                self.fade_out(self.there(shared.sounds).saturating_sub(self.played));
-                Some(samples)
-            }
-            Some(at) if at >= self.played => {
-                // Early enough: next time nearly as soon again.
-                if at - self.played > *shared.lead / 2 {
-                    *shared.lead -= *shared.lead / 16;
+    pub(super) fn take(&mut self, answer: Answer, shared: &mut Shared) {
+        let Answer {
+            step,
+            rendered,
+            part,
+            ..
+        } = answer;
+        let refused = match rendered {
+            Rendered::Slurred => match self.asked_slur.filter(|_| step == self.step + 1) {
+                // It fades out, its samples having run out.
+                Some(_) if self.fade.is_some() => Some(part),
+                Some(slur) => {
+                    self.slurred_on(slur, part, shared);
+                    None
                 }
-                self.release = Some((at, samples));
+                None => Some(part),
+            },
+            // Of a note since slurred from.
+            _ if step != self.step || self.asked_slur.is_some() => Some(part),
+            Rendered::Released if self.release.is_some() || self.fade.is_some() => Some(part),
+            // Past what there is of the note before.
+            Rendered::Released if part.at > self.there(shared.sounds) => {
+                self.fade_out(self.there(shared.sounds).saturating_sub(self.played));
+                Some(part)
+            }
+            Rendered::Released if part.at >= self.played => {
+                self.in_time(part.at, shared);
+                self.release = Some(part);
                 None
             }
-            Some(_) => {
+            Rendered::Released => {
                 self.late(shared);
-                Some(samples)
+                Some(part)
             }
-            None if self.taking_over.is_none() => {
-                self.taking_over = Some((samples, self.played));
+            Rendered::Held if self.taking_over.is_none() => {
+                self.taking_over = Some(TakingOver {
+                    from: self.played.max(part.at),
+                    over: ms(TAKES_OVER_MS, shared.sounds.sample_rate),
+                    part,
+                    slurs: false,
+                });
                 None
             }
-            None => Some(samples),
+            Rendered::Held => Some(part),
         };
         // Asked for once at a time, there is always room; else freed here.
-        if let Some(samples) = refused {
-            (shared.spend)(samples);
+        if let Some(part) = refused {
+            (shared.spend)(part.samples);
         }
+    }
+
+    /// What was asked for from sample `at` on is there early enough: next time
+    /// nearly as soon again.
+    fn in_time(&self, at: usize, shared: &mut Shared) {
+        if at - self.played > *shared.lead / 2 {
+            *shared.lead -= *shared.lead / 16;
+        }
+    }
+
+    /// Goes on as `part`, its string slurred to another key.
+    fn slurred_on(&mut self, slur: Slur, part: Part, shared: &mut Shared) {
+        let rate = shared.sounds.sample_rate;
+        // The same sound, whichever goes on.
+        if let Some(next) = self.taking_over.take() {
+            let before = self.longer.replace(next.part);
+            before.and_then(|part| (shared.spend)(part.samples));
+        }
+        let over = if part.at >= self.played {
+            self.in_time(part.at, shared);
+            0
+        } else {
+            *shared.lead = (*shared.lead * 2).min(ms(LATEST_MS, rate));
+            ms(TAKES_OVER_MS, rate)
+        };
+        let from = part.at.max(self.played);
+        self.gain_before = Some((self.gain, from));
+        self.gain = slur.gain;
+        self.since = part.at;
+        self.taking_over = Some(TakingOver {
+            part,
+            from,
+            over,
+            slurs: true,
+        });
+        self.step += 1;
+        self.asked = 0;
+        self.asked_slur = None;
     }
 
     /// How long it can sound with what is rendered.
     fn there(&self, sounds: &Sounds) -> usize {
         match (&self.taking_over, &self.longer) {
-            (Some((next, _)), _) => next.len(),
-            (_, Some(longer)) => longer.len(),
-            _ => sounds.start(self.struck).map_or(0, <[f32]>::len),
+            (Some(next), _) => next.part.end(),
+            (_, Some(longer)) => longer.end(),
+            _ => sounds.start(self.plucked).map_or(0, <[f32]>::len),
         }
     }
 
@@ -236,7 +388,7 @@ impl Voice {
             self.waits -= cell.len();
             return true;
         }
-        let Some(start) = shared.sounds.start(self.struck) else {
+        let Some(start) = shared.sounds.start(self.plucked) else {
             if !self.asked_start {
                 self.asked_start = self.ask(Wanted::Start, clock, shared);
             }
@@ -247,7 +399,7 @@ impl Voice {
         let cell = &mut cell[waits..];
         let began = *self.began.get_or_insert_with(|| {
             if self.slurred.is_some() {
-                self.entry = shared.sounds.entry(self.struck, start);
+                self.entry = shared.sounds.entry(self.plucked, start);
                 self.played = self.entry;
                 return clock - self.played as u64;
             }
@@ -257,31 +409,38 @@ impl Voice {
             self.played = silent - silent % cell.len();
             clock - self.played as u64
         });
+        if self.lets_go_at.is_some_and(|at| at <= clock) {
+            self.let_go();
+        }
         self.ask_for_more(began, clock, shared);
 
-        let takes_over = ms(TAKES_OVER_MS, rate);
-        let now = self.longer.as_deref().unwrap_or(start);
-        let until = match (&self.release, &self.fade) {
-            (Some((at, release)), _) => at + release.len(),
-            _ => usize::MAX,
+        let now = |i: usize| match &self.longer {
+            Some(longer) => longer.get(i),
+            None => start.get(i).copied(),
         };
+        let until = self.release.as_ref().map_or(usize::MAX, Part::end);
         let faded = self.fade.map_or(usize::MAX, |fade| fade.end());
         for (i, out) in (self.played..).zip(cell.iter_mut()) {
             if i >= until || i >= faded {
                 break;
             }
             let sample = match (&self.release, &self.taking_over) {
-                (Some((at, release)), _) if i >= *at => release[i - at],
-                (_, Some((next, from))) => {
-                    let next = next.get(i).copied().unwrap_or(0.0);
-                    match now.get(i) {
-                        Some(now) if i - from < takes_over => {
-                            now + (next - now) * ((i - from) as f32 / takes_over as f32)
+                (Some(release), _) if i >= release.at => release.get(i).unwrap_or(0.0),
+                (
+                    _,
+                    Some(TakingOver {
+                        part, from, over, ..
+                    }),
+                ) if i >= *from => {
+                    let next = part.get(i).unwrap_or(0.0);
+                    match now(i) {
+                        Some(now) if i - from < *over => {
+                            now + (next - now) * ((i - from) as f32 / *over as f32)
                         }
                         _ => next,
                     }
                 }
-                _ => now.get(i).copied().unwrap_or(0.0),
+                _ => now(i).unwrap_or(0.0),
             };
             let fade = self.fade.map_or(1.0, |fade| fade.at(i) as f32);
             let risen = match self.slurred {
@@ -290,7 +449,7 @@ impl Voice {
                 }
                 _ => 1.0,
             };
-            *out += sample * self.gain * fade * risen;
+            *out += sample * self.gain_at(i, rate) * fade * risen;
         }
         self.played += cell.len();
         if self.played >= until.min(faded) {
@@ -298,17 +457,28 @@ impl Voice {
             return self.give_back(shared);
         }
         // What it took over from is given back once there is room.
-        let taken = |from: usize| self.played >= from + takes_over;
-        if self.taking_over.as_ref().is_some_and(|next| taken(next.1)) {
-            self.longer = self.longer.take().and_then(|old| (shared.spend)(old));
+        let taken = |next: &TakingOver| self.played >= next.from + next.over;
+        if self.taking_over.as_ref().is_some_and(taken) {
+            self.longer = self.longer.take().and_then(|old| spend(old, shared));
             if self.longer.is_none() {
-                self.longer = self.taking_over.take().map(|(next, _)| next);
+                self.longer = self.taking_over.take().map(|next| next.part);
             }
         }
         true
     }
 
-    /// Asks for its release, or for more of it before what there is runs out.
+    fn gain_at(&self, i: usize, rate: u32) -> f32 {
+        let over = samples_for(REACHED, rate) as usize;
+        match self.gain_before {
+            Some((before, from)) if i < from + over => {
+                let gone = rise(i.saturating_sub(from) as f64 / over as f64) as f32;
+                before + (self.gain - before) * gone
+            }
+            _ => self.gain,
+        }
+    }
+
+    /// Asks for its slur, its release, or for more of it before what there is runs out.
     fn ask_for_more(&mut self, began: u64, clock: u64, shared: &mut Shared) {
         if self.is_ending() {
             return;
@@ -316,7 +486,17 @@ impl Voice {
         let rate = shared.sounds.sample_rate;
         let there = self.there(shared.sounds);
         let left = there.saturating_sub(self.played);
-        if self.let_go {
+        // One after the other: the slur before is to sound first.
+        let waits = self.asked_slur.is_some() || self.taking_over.as_ref().is_some_and(|n| n.slurs);
+        if self.wanted_slur.is_some() && !waits {
+            let (to, lead) = (self.struck, *shared.lead);
+            let wanted = Wanted::Slur { to, began, lead };
+            if self.ask(wanted, clock + lead as u64, shared) {
+                self.asked_slur = self.wanted_slur.take();
+            }
+        }
+        let slurring = self.is_slurring();
+        if self.let_go && !slurring {
             if let Some(over) = shared.sounds.closing().fades() {
                 let over = samples_for(over, rate) as usize;
                 self.fade_out(over.min(left));
@@ -337,16 +517,19 @@ impl Voice {
                 }
             }
         }
+        // Of the key it sounds.
+        let rendered = there - self.since.min(there);
         if left <= ms(RUNS_OUT_MS, rate) {
             self.fade_out(left);
-        } else if left < (there / 4).max(ms(SPARE_MS, rate))
+        } else if left < (rendered / 4).max(ms(SPARE_MS, rate))
             && self.taking_over.is_none()
+            && !slurring
             && let Some(&length) = HELD.get(self.asked)
-            && samples_for(length, rate) as usize > there
+            && samples_for(length, rate) as usize > rendered
         {
             // Needed well before the last sample.
             let by = clock + left as u64 / 2;
-            if self.asked_for(there, rate) && self.ask(Wanted::Held(length), by, shared) {
+            if self.asked_for(rendered, rate) && self.ask(Wanted::Held(length), by, shared) {
                 self.asked += 1;
             }
         }
@@ -360,10 +543,12 @@ impl Voice {
     }
 
     fn ask(&self, wanted: Wanted, by: u64, shared: &mut Shared) -> bool {
+        let slurs = matches!(wanted, Wanted::Slur { .. });
         (shared.send)(Request {
             voice: 0,
             token: self.token,
-            struck: self.struck,
+            step: self.step + u32::from(slurs),
+            struck: self.plucked,
             by,
             wanted,
         })
@@ -371,13 +556,20 @@ impl Voice {
 
     /// Whether it still has samples to give back, for want of room.
     fn give_back(&mut self, shared: &mut Shared) -> bool {
-        self.longer = self.longer.take().and_then(|s| (shared.spend)(s));
-        if let Some((samples, from)) = self.taking_over.take() {
-            self.taking_over = (shared.spend)(samples).map(|samples| (samples, from));
+        self.longer = self.longer.take().and_then(|part| spend(part, shared));
+        if let Some(next) = self.taking_over.take() {
+            let kept = spend(next.part, shared);
+            self.taking_over = kept.map(|part| TakingOver { part, ..next });
         }
-        if let Some((at, samples)) = self.release.take() {
-            self.release = (shared.spend)(samples).map(|samples| (at, samples));
-        }
+        self.release = self.release.take().and_then(|part| spend(part, shared));
         self.longer.is_some() || self.taking_over.is_some() || self.release.is_some()
+    }
+}
+
+#[cfg(test)]
+impl Voice {
+    /// How often its string has been slurred on, and its sample that was from last.
+    pub(super) fn slurred_since(&self) -> (u32, usize) {
+        (self.step, self.since)
     }
 }

@@ -10,8 +10,10 @@ use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use crate::error::Error;
-use crate::instrument::{Capability, Closing, Instrument};
-use crate::live::slurs::Slurs;
+use crate::instrument::guitar::Alone;
+use crate::instrument::guitar::live::{Fingered, OnString};
+use crate::instrument::{Capability, Closing, Guitar, Instrument, PalmMute};
+use crate::live::slurs::{Neck, Slurs};
 use crate::plan::{MIN_CLIP, Pitch, Session, Skip, coda, shortest_of};
 use crate::renderer::{Data, MAX_NOTE, Renderer};
 use crate::sound::{Note, Sound};
@@ -29,6 +31,9 @@ const SLURRED_START: Micros = Micros(300_000);
 /// time: each render costs less than the time it leaves for the next.
 pub(super) const HELD: [Micros; 3] = [Micros(4_000_000), Micros(16_000_000), MAX_NOTE];
 
+/// How much of a note slurred to on a string is rendered at first.
+const SLURRED: Micros = Micros(500_000);
+
 /// The notes that may sound at once, those giving way to a new stroke on
 /// their key included.
 pub(super) const VOICES: usize = 192;
@@ -37,7 +42,7 @@ pub(super) const VOICES: usize = 192;
 /// asked for at a time.
 const QUEUE: usize = 4 * VOICES;
 
-const KEYS: usize = 128;
+pub(super) const KEYS: usize = 128;
 
 /// Emphases from −1 to 1 in quarters.
 const EMPHASES: usize = 9;
@@ -59,7 +64,7 @@ impl Struck {
         usize::from(self.key) * EMPHASES + usize::from(self.emphasis)
     }
 
-    fn emphasis(self) -> f64 {
+    pub(super) fn emphasis(self) -> f64 {
         (f64::from(self.emphasis) - PLAIN as f64) / PLAIN as f64
     }
 }
@@ -71,6 +76,9 @@ pub(super) struct Request {
     /// The note the voice plays: where it plays another by now, nothing is
     /// rendered.
     pub(super) token: u64,
+    /// How often its string has been slurred on, with what is wanted.
+    pub(super) step: u32,
+    /// What it was struck as at first.
     pub(super) struck: Struck,
     /// By the player's clock, in samples, when it is needed.
     pub(super) by: u64,
@@ -86,15 +94,49 @@ pub(super) enum Wanted {
     /// The release of a note that began at sample `began` of the player's clock,
     /// let go `lead` samples after it is begun to be rendered.
     Release { began: u64, lead: usize },
+    /// The string slurred on to `to`, `lead` samples after that is begun to be rendered.
+    Slur { to: Struck, began: u64, lead: usize },
 }
 
 #[derive(Debug)]
 pub(super) struct Answer {
     pub(super) voice: usize,
     pub(super) token: u64,
-    /// For a release, the sample of its note it follows on.
-    pub(super) let_go: Option<usize>,
+    pub(super) step: u32,
+    pub(super) rendered: Rendered,
+    pub(super) part: Part,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Rendered {
+    Held,
+    Released,
+    Slurred,
+}
+
+/// Samples of a note from its sample `at` on.
+#[derive(Debug)]
+pub(super) struct Part {
+    pub(super) at: usize,
     pub(super) samples: Vec<f32>,
+}
+
+impl Part {
+    pub(super) fn end(&self) -> usize {
+        self.at + self.samples.len()
+    }
+
+    /// Sample `i` of the note, if it is there.
+    pub(super) fn get(&self, i: usize) -> Option<f32> {
+        self.samples.get(i.checked_sub(self.at)?).copied()
+    }
+}
+
+/// The string of a voice that has been slurred on, `step` times.
+struct Slurred {
+    token: u64,
+    step: u32,
+    string: OnString,
 }
 
 /// The player's ends of the channels.
@@ -127,6 +169,10 @@ pub(super) struct Sounds {
     /// Where each key at each emphasis is read from where slurred to
     /// ([`Slurs::entry`]): worked out ahead, as that allocates. Empty without slurs.
     entries: Vec<(Micros, Micros)>,
+    /// Where its keys lie on the strings, if it slurs on those.
+    neck: Option<Neck>,
+    /// The string each voice plays, once slurred on. The player never looks.
+    strings: Vec<Mutex<Option<Slurred>>>,
     /// The pitch of each key, none where it has none.
     hz: Vec<Option<f64>>,
     starts: Vec<Start>,
@@ -208,6 +254,10 @@ impl Sounds {
             })
         });
         let entries = entries.collect();
+        let neck = match instrument {
+            Instrument::Guitar(guitar) => Some(Neck::of(guitar, &hz)),
+            _ => None,
+        };
         let sounds = Sounds {
             instrument: instrument.clone(),
             sample_rate: session.sample_rate(),
@@ -215,6 +265,8 @@ impl Sounds {
             levels: Arc::default(),
             slurs,
             entries,
+            neck,
+            strings: (0..VOICES).map(|_| Mutex::default()).collect(),
             hz,
             starts: (0..KEYS * EMPHASES).map(|_| Start::default()).collect(),
             order,
@@ -274,6 +326,10 @@ impl Sounds {
 
     pub(super) fn slurs(&self) -> Option<&Slurs> {
         self.slurs.as_ref()
+    }
+
+    pub(super) fn neck(&self) -> Option<&Neck> {
+        self.neck.as_ref()
     }
 
     /// The pitch of a key that has one.
@@ -352,13 +408,37 @@ impl Sounds {
         if self.playing[voice].load(Ordering::Acquire) != token {
             return Ok(false);
         }
-        let (let_go, samples) = match request.wanted {
+        let in_time = |began: u64, lead: usize| {
+            let played = self.clock.load(Ordering::Acquire).saturating_sub(began);
+            let played = usize::try_from(played).unwrap_or(usize::MAX);
+            played.saturating_add(lead)
+        };
+        let whole = |samples| Part { at: 0, samples };
+        let (rendered, part) = match request.wanted {
             Wanted::Start => return self.render_start(request.struck),
-            Wanted::Held(length) => (None, self.held(request.struck, length)?),
+            Wanted::Slur { to, began, lead } => {
+                let Some(part) = self.slur(request, to, in_time(began, lead))? else {
+                    return Ok(false);
+                };
+                (Rendered::Slurred, part)
+            }
+            Wanted::Held(length) if request.step > 0 => {
+                let count = samples_for(length, self.sample_rate) as usize;
+                let Some(part) = self.on_string(request, |string| string.hold(count)) else {
+                    return Ok(false);
+                };
+                (Rendered::Held, part)
+            }
+            Wanted::Release { began, lead } if request.step > 0 => {
+                let at = in_time(began, lead);
+                let Some(part) = self.on_string(request, |string| string.let_go(at)) else {
+                    return Ok(false);
+                };
+                (Rendered::Released, part)
+            }
+            Wanted::Held(length) => (Rendered::Held, whole(self.held(request.struck, length)?)),
             Wanted::Release { began, lead } => {
-                let played = self.clock.load(Ordering::Acquire).saturating_sub(began);
-                let let_go = usize::try_from(played).unwrap_or(usize::MAX);
-                let let_go = let_go.saturating_add(lead);
+                let let_go = in_time(began, lead);
                 let Some(length) = shortest_of(let_go, self.sample_rate) else {
                     return Ok(false);
                 };
@@ -366,17 +446,92 @@ impl Sounds {
                 let mut samples = Vec::new();
                 self.renderer()?
                     .render_clip_into(&Sound::Release(note), &mut samples)?;
-                (Some(let_go), samples)
+                (
+                    Rendered::Released,
+                    Part {
+                        at: let_go,
+                        samples,
+                    },
+                )
             }
         };
         // Full only where the player has stopped; it asks again.
         let _ = self.answers.try_send(Answer {
             voice,
             token,
-            let_go,
-            samples,
+            step: request.step,
+            rendered,
+            part,
         });
         Ok(true)
+    }
+
+    /// What `render` gives of the string of the voice `request` is for; none where
+    /// that is not as the voice knows it.
+    fn on_string(
+        &self,
+        request: Request,
+        render: impl FnOnce(&OnString) -> (usize, Vec<f32>),
+    ) -> Option<Part> {
+        let slurred = self.strings[request.voice].lock();
+        let slurred = slurred.unwrap_or_else(PoisonError::into_inner);
+        let slurred = slurred.as_ref()?;
+        if (slurred.token, slurred.step) != (request.token, request.step) {
+            return None;
+        }
+        let (at, samples) = render(&slurred.string);
+        Some(Part { at, samples })
+    }
+
+    /// The string of the voice `request` is for from sample `at` on, or a little
+    /// later, slurred to `to`.
+    fn slur(&self, request: Request, to: Struck, at: usize) -> Result<Option<Part>, Error> {
+        let Instrument::Guitar(guitar) = &self.instrument else {
+            return Ok(None);
+        };
+        let place = self.strings[request.voice].lock();
+        let mut place = place.unwrap_or_else(PoisonError::into_inner);
+        if request.step == 1 {
+            *place = Some(Slurred {
+                token: request.token,
+                step: 0,
+                string: self.plucked(guitar, request.struck)?,
+            });
+        }
+        let before = (request.token, request.step - 1);
+        let slurred = place.as_mut();
+        let Some(slurred) = slurred.filter(|slurred| (slurred.token, slurred.step) == before)
+        else {
+            return Ok(None);
+        };
+        slurred.step = request.step;
+        let count = samples_for(SLURRED, self.sample_rate) as usize;
+        let (at, samples) = slurred.string.slur(self.fingered(to), at, count);
+        Ok(Some(Part { at, samples }))
+    }
+
+    fn plucked(&self, guitar: &Guitar, struck: Struck) -> Result<OnString, Error> {
+        let first = self.fingered(struck);
+        let alone = Alone {
+            guitar,
+            hz: first.hz,
+            emphasis: first.emphasis,
+            palm: PalmMute::OFF,
+            seed: 0,
+        };
+        let sound = Sound::Note(self.note(struck, START.max(MIN_CLIP)));
+        let rate = self.sample_rate;
+        let level = self
+            .renderer()?
+            .levelled(&sound, |renderer| alone.level(rate, renderer.scratch()));
+        Ok(OnString::plucked(guitar, first, level, rate))
+    }
+
+    fn fingered(&self, struck: Struck) -> Fingered {
+        Fingered {
+            hz: self.hz(struck),
+            emphasis: struck.emphasis(),
+        }
     }
 
     /// False where it is rendered or being rendered.

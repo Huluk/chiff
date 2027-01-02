@@ -18,8 +18,13 @@ pub enum LiveEvent {
     /// up, is slurred to, one note sounding at a time: as the key comes up, the
     /// one struck last of those still held is slurred back to. So it is to begin
     /// with on the flute and the clarinet. Without, each key sounds by itself,
-    /// several at once. A change lets all keys go. The other instruments do not
-    /// slur live.
+    /// several at once. A change lets all keys go.
+    ///
+    /// On the guitar it is off to begin with, like a pedal to hold down for
+    /// hammer-ons and pull-offs: a key up to 4 semitones from one that is held
+    /// sounds on that one's string, and the other strings ring on. Farther away,
+    /// below the open string, or within 30 ms of the other key, it is plucked. A
+    /// change leaves what sounds as it is. The other instruments do not slur live.
     Slurs(bool),
     /// The gain of all that sounds and will, in dB, 0 to begin with: a volume
     /// control. It glides there in 20 ms.

@@ -43,6 +43,11 @@ pub(super) const PULL: Finger = Finger {
     wider: 3.9,
 };
 
+/// The one that goes `semitones` up, or down.
+pub(super) fn finger_for(semitones: f64) -> &'static Finger {
+    if semitones > 0.0 { &HAMMER } else { &PULL }
+}
+
 /// Over how many s a plucked note's loudness is taken.
 const LOUDEST: f64 = 0.4;
 
@@ -230,7 +235,7 @@ fn on_a_string(
         let rung = at - from - sounding.starts();
         let semitones = note_of(next.hz) - note_of(phrase[i - 1].hz);
         let slur = Slur {
-            finger: if semitones > 0.0 { &HAMMER } else { &PULL },
+            finger: finger_for(semitones),
             held: sounding.held(),
             after: rung as f64 / f64::from(rate),
             semitones: semitones.abs(),
@@ -278,7 +283,7 @@ fn string_of(guitar: &Guitar, kind: &Kind, phrase: &[Note]) -> usize {
 
 /// How loud a string that starts with `held` is heard through `body`, as
 /// the root mean square of its first [`LOUDEST`], K-weighted.
-fn loudness(held: &[Held], body: &Body, rate: u32) -> f64 {
+pub(super) fn loudness(held: &[Held], body: &Body, rate: u32) -> f64 {
     let weight = weight_at(rate);
     let power = held.iter().map(|partial| {
         let (radiated, evened) = body.gains_at(partial.hz);

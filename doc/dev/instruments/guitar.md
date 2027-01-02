@@ -75,6 +75,7 @@ die away as they do on a guitar.
   ([planner](../planner.md#slurs-on-the-guitar)), at the level its first note has alone, so
   that up to the first slur it is that very note. Each has its own emphasis: a stronger
   hammer-on is brighter.
+- **Played live** a string is slurred on [from its state](../live.md#on-the-guitar).
 - **No noise of the finger** on the fretboard: none stood out in the
   recordings looked at.
 

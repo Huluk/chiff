@@ -1,8 +1,10 @@
 //! The slurs of a flute and a clarinet played live: as in a track, but that
 //! they start as the key goes down instead of before it.
 
-use crate::instrument::Instrument;
+use crate::instrument::guitar::live::fret_of;
+use crate::instrument::{Guitar, Instrument};
 use crate::live::event::LiveNote;
+use crate::live::sounds::KEYS;
 use crate::math::note_of;
 use crate::plan::{articulation, attack_at};
 use crate::sound::Join;
@@ -14,7 +16,9 @@ use crate::time::{Micros, samples_for};
 /// together.
 pub(super) const SPEAKS: Micros = Micros(30_000);
 
-const KEYS: usize = 128;
+/// The widest slur of a guitarist's hand in semitones, by judgement: wider, a key
+/// is plucked.
+const WIDEST: f64 = 4.0;
 
 /// How the instrument goes over from note to note.
 pub(super) struct Slurs {
@@ -79,6 +83,41 @@ impl Slurs {
     }
 }
 
+/// Where the keys of a guitar lie on its strings.
+pub(super) struct Neck {
+    /// Of each key that has a pitch its note, fractions included, and how many
+    /// semitones above the open string it is plucked on.
+    keys: Vec<Option<(f64, f64)>>,
+}
+
+impl Neck {
+    /// `hz` is the pitch of each key.
+    pub(super) fn of(guitar: &Guitar, hz: &[Option<f64>]) -> Neck {
+        let key = |hz: &Option<f64>| hz.map(|hz| (note_of(hz), fret_of(guitar, hz)));
+        Neck {
+            keys: hz.iter().map(key).collect(),
+        }
+    }
+
+    /// How many semitones a hand goes from `key` to `next`, both with a pitch, if it
+    /// gets there on the string that `plucked` was plucked on.
+    pub(super) fn reach(&self, plucked: u8, key: u8, next: u8) -> Option<f64> {
+        let far = (self.note(next) - self.note(key)).abs();
+        // Half a semitone for tunings that are not equal.
+        (far < WIDEST + 0.5 && self.is_on(plucked, next)).then_some(far)
+    }
+
+    /// Whether `key` is on the string that `plucked` was plucked on, not below it open.
+    pub(super) fn is_on(&self, plucked: u8, key: u8) -> bool {
+        let fret = self.keys[usize::from(plucked)].map_or(0.0, |(_, fret)| fret);
+        fret + self.note(key) - self.note(plucked) > -0.5
+    }
+
+    fn note(&self, key: u8) -> f64 {
+        self.keys[usize::from(key)].map_or(f64::NAN, |(note, _)| note)
+    }
+}
+
 /// The keys held down, in the order they were struck.
 pub(super) struct Held {
     notes: [LiveNote; KEYS],
@@ -114,6 +153,12 @@ impl Held {
 
     /// The one struck last.
     pub(super) fn last(&self) -> Option<LiveNote> {
-        self.notes[..self.count].last().copied()
+        self.last_of(|_| true)
+    }
+
+    /// The one struck last of those `is` holds for.
+    pub(super) fn last_of(&self, is: impl Fn(u8) -> bool) -> Option<LiveNote> {
+        let mut held = self.notes[..self.count].iter().rev();
+        held.find(|note| is(note.key)).copied()
     }
 }

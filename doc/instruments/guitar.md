@@ -55,6 +55,7 @@ let track = Track::new(Instrument::Guitar(Guitar::default()), Style::Melody, eve
   much softer than its pluck as on a guitar.
 - Notes slurred together last 60 s at most.
 - [Ornaments](../arranging.md#playing) are slurred by themselves.
+- [Played live](../live.md#slurs), keys are slurred while you ask for it, with a pedal say.
 
 ## Palm mutes
 

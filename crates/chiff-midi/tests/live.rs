@@ -2,7 +2,8 @@
 
 use chiff::improvise::emphasis_for;
 use chiff::{
-    Harpsichord, Instrument, Live, LiveEvent, LiveNote, Piano, PianoPedal, PlainTone, Session,
+    Guitar, Harpsichord, Instrument, Live, LiveEvent, LiveNote, Piano, PianoPedal, PlainTone,
+    Session,
 };
 use chiff_midi::LiveInput;
 
@@ -102,6 +103,19 @@ fn controllers_act_at_once() {
             Pedal(PianoPedal::UP)
         ]
     );
+}
+
+#[test]
+fn either_pedal_slurs_a_guitar() {
+    use LiveEvent::{AllOff, Gain, Slurs};
+    let mut input = LiveInput::new(&Instrument::Guitar(Guitar::default()));
+    let bytes = [0xb0, 64, 127, 68, 127, 64, 0, 68, 0];
+    let slurs = [true, true, true, false].map(Slurs);
+    assert_eq!(events(&mut input, &bytes), slurs);
+    // The modes leave them alone; all controllers anew lift both.
+    let bytes = [0xb0, 68, 64, 126, 1, 127, 0, 121, 0];
+    let then = [Slurs(true), AllOff, AllOff, Gain(0.0), Slurs(false)];
+    assert_eq!(events(&mut input, &bytes), then);
 }
 
 #[test]
