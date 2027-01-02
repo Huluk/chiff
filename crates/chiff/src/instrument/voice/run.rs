@@ -23,7 +23,7 @@ pub(crate) const GLIDE: Micros = Micros(80_000);
 /// How long a line takes to die away where there is time after it, half of it after its
 /// last note's end: near how long singers take at the end of a phrase
 /// (`inputs.toml` of the voice's recipe).
-const DIES_AWAY: Micros = Micros(300_000);
+const DIES_AWAY: Micros = Micros(400_000);
 
 /// How much earlier a note ends before a repeat of its pitch, so the
 /// repeat starts anew: this, times its [`share`].

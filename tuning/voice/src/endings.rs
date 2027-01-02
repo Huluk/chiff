@@ -13,9 +13,9 @@ pub struct Ending {
     /// How long after the last time it is within 3 dB of the level held before its end it
     /// is last within each of [`DEPTHS`], in ms; `None` where the noise is too near.
     pub falls_ms: [Option<f64>; 3],
-    /// How much duller it is 10 dB down than before, in dB: the level of its slope
-    /// against its own.
-    pub dulls_db: f64,
+    /// How much duller it is 3 dB and 10 dB down than before, in dB: the level of its
+    /// slope against its own.
+    pub dulls_db: [f64; 2],
 }
 
 /// How the last phrase of `samples` at `rate` ends; `None` where it is no phrase held for
@@ -40,10 +40,11 @@ pub fn ending(samples: &[f64], rate: u32) -> Option<Ending> {
         Some((at - falls) as f64 * HOP_S * 1000.0)
     };
     let bright = |at: usize| slope[at] - level[at];
-    let dulls = median(held.map(bright).collect()) - bright(last(10.0)?);
+    let before = median(held.map(bright).collect());
+    let dulls_db = [before - bright(falls), before - bright(last(10.0)?)];
     Some(Ending {
         falls_ms: DEPTHS.map(after),
-        dulls_db: dulls,
+        dulls_db,
     })
 }
 
@@ -84,6 +85,6 @@ mod tests {
         for (ms, expected) in found.falls_ms.iter().zip([70.0, 170.0, 270.0]) {
             assert!((ms.unwrap() - expected).abs() <= 5.0, "{found:?}");
         }
-        assert!(found.dulls_db.abs() < 0.5, "{found:?}");
+        assert!(found.dulls_db.iter().all(|db| db.abs() < 0.5), "{found:?}");
     }
 }

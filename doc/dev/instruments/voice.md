@@ -143,13 +143,20 @@ After a rest and on a note started anew
 (`Join::Onset(Onset::Natural)`), a line starts as a note does, approaching its
 pitch.
 
-**The end of a line**, before a rest and at the melody's end, dies away over 300 ms, half of
-it after its last note's length, and loses its brightness first: a low pass at 700 Hz is
-blended in over the first 0.6 of it. In a rest shorter than some 0.2 s it takes less, a
+**The end of a line**, before a rest and at the melody's end, dies away over 400 ms, half of
+it after its last note's length. The singer lets go 150 ms before that, as singers ease off
+before they stop:
+
+- the sound gets duller: a low pass at 700 Hz is blended in until 0.6 of the 400 ms have gone,
+- the vibrato calms down to 0.4 of its depth by the end,
+- the breath grows by 18 dB against the voice until the end, as the folds part.
+
+In a rest shorter than some 0.3 s it takes less, a
 quarter of the rest left silent, and it never takes more than half of the last note
 (`dying_away` in `voice/run.rs`). [How that compares with
 singers](../../../tuning/voice/README.md#the-end-of-a-line) is in the recipe. Until 2 January
-2027 a line faded out within 80 ms, which sounded cut off to Lars. It still does up to a note started
+2027 a line faded out within 80 ms, which sounded cut off to Lars, and 300 ms at full
+effort to the end sounded forced. A line still fades out within 80 ms up to a note started
 anew without a rest, and with `NoteEnd::Fade`.
 
 **A repeated pitch** is sung on in the same line, 6 dB softer for a moment before the new note:
@@ -248,5 +255,5 @@ has another random generator: each seed's take is another, and each persona
 is somebody else ([personas](../../instruments/voice.md#what-a-seed-promises)).
 Revision 9 is computed faster: its level is worked out from its harmonics,
 no longer measured, and it sounds the same; the personas stayed who they were.
-From revision 11 on a [line](#lines) dies away over 300 ms at its end and sings on through a repeated
+From revision 11 on a [line](#lines) dies away over 400 ms at its end and sings on through a repeated
 pitch. Notes alone and the personas stayed as they were.

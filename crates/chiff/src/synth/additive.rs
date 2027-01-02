@@ -19,7 +19,7 @@ mod gains;
 mod partials;
 mod pitch;
 
-pub(crate) use breath::{BreathOnset, FormantBreath, GatedBreath};
+pub(crate) use breath::{BreathOnset, FormantBreath, GatedBreath, Sigh};
 pub(crate) use flutter::FastFlutter;
 use flutter::{FAST_CONTROL_RATE, flickered, flutter_fast, on_harmonics, quadrature};
 pub(crate) use gains::{PartialPulsing, bloom_band, bloom_envelopes, bloom_gain};
@@ -30,14 +30,23 @@ use partials::{add_partials, add_quadrature_partials, level_of, power_of};
 /// tone's start, there `from` of a cycle on (0: rising from the pitch),
 /// fading in over `fade_in` after `delay`. Harmonic n
 /// swings in level with it by up to a factor of n ^ `tilt`, brighter as
-/// the pitch rises.
+/// the pitch rises. It may calm down towards the end.
 pub(crate) struct Swing {
     pub(crate) cents: f64,
     pub(crate) rate: f64,
     pub(crate) from: f64,
     pub(crate) delay: Micros,
     pub(crate) fade_in: Micros,
+    pub(crate) calms: Option<Calming>,
     pub(crate) tilt: f64,
+}
+
+/// A vibrato calming down to `to` of its depth between two times into the tone.
+#[derive(Clone, Copy)]
+pub(crate) struct Calming {
+    pub(crate) from: Micros,
+    pub(crate) until: Micros,
+    pub(crate) to: f64,
 }
 
 /// Where `swing` is from −1 to 1 at `seconds` into the tone, fading in
@@ -53,7 +62,12 @@ pub(crate) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
     } else {
         1.0
     };
-    depth * (2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from).sin()
+    let calm = swing.calms.map_or(1.0, |calms| {
+        let (from, until) = (calms.from.0 as f64 / 1e6, calms.until.0 as f64 / 1e6);
+        let share = ((seconds - from) / (until - from)).clamp(0.0, 1.0);
+        1.0 - (1.0 - calms.to) * rise(share)
+    });
+    depth * calm * (2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from).sin()
 }
 
 /// Rate in Hz of the control points of a partial's level without

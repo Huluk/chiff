@@ -318,7 +318,7 @@ release sounds is the instrument's:
 | Organ, flute | the note's placement goes on, fading out over 80 ms (the flute's breath with its tone) |
 | Clarinet | likewise, over 60 ms |
 | Plain tone | likewise, over 20 ms |
-| Voice | in its clip, over 100 ms for a note alone, [150 ms for a line](instruments/voice.md#lines) |
+| Voice | in its clip, over 100 ms for a note alone, [200 ms for a line](instruments/voice.md#lines) |
 | Cello | in its clip in a melody, the string and the wood ringing on for 600 ms |
 
 Where the next note of a line follows on, nothing changes with

@@ -68,10 +68,16 @@ date = "2026-11-12"
 why = "no floor for the women's fundamental"
 
 [fixed.line_dies_away_ms]
-value = 300.0
+value = 400.0
 by = "claude"
 date = "2027-01-02"
-why = "how long a line takes to die away: to Lars the 80 ms before sounded cut off. Its falls lie within the middle half of the phrases of VocalSet's excerpts (tests/recordings.rs)"
+why = "how long a line takes to die away: to Lars 80 ms sounded cut off. Its falls lie within the middle half of the phrases of VocalSet's excerpts (tests/recordings.rs)"
+
+[fixed.line_lets_go_ms]
+value = 150.0
+by = "claude"
+date = "2027-01-02"
+why = "how long before that the singer begins to ease off: to Lars full effort up to the end sounded forced"
 
 [fixed.line_dull_hz]
 value = 700.0
@@ -83,7 +89,19 @@ why = "the low pass a line ends up under as it dies away: singers' brightness go
 value = 0.6
 by = "claude"
 date = "2027-01-02"
-why = "the share of that time it takes to get there"
+why = "the share of the dying away after which it is there"
+
+[fixed.line_calm]
+value = 0.4
+by = "claude"
+date = "2027-01-02"
+why = "the share of its depth the vibrato calms down to by the end, by judgement"
+
+[fixed.line_sigh_db]
+value = 18.0
+by = "claude"
+date = "2027-01-02"
+why = "how much the breath grows until the end, by judgement: a closed voice to the last sounds pressed"
 
 [data.legacy_check_singers]
 value = ["vocalset/female8", "vocalset/male2", "vocalset/male3"]

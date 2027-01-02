@@ -199,7 +199,8 @@ fn lines_die_away_as_phrases_do() {
         (low..=high).contains(&chiff)
     };
     // Singers vary in this, and chiff's vowels are duller from the start.
-    compare("duller by, dB", &|e| Some(e.dulls_db));
+    compare("duller by 3 dB down, dB", &|e| Some(e.dulls_db[0]));
+    compare("duller by 10 dB down, dB", &|e| Some(e.dulls_db[1]));
     let mut within = true;
     for (k, down) in DEPTHS.iter().enumerate() {
         within &= compare(&format!("{down} dB down, ms"), &|e| e.falls_ms[k]);

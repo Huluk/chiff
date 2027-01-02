@@ -57,7 +57,7 @@ use crate::time::Micros;
 /// glided to along a raised cosine over 80 ms, from 20 ms before its start
 /// to 60 ms after, each note at its own level; its vowel
 /// ([`crate::StepNote::phone`]) glides with the pitch. A line ends at a
-/// rest, dying away over up to 300 ms, half of it after its last note; after a rest, and on a
+/// rest, dying away over up to 400 ms, half of it after its last note; after a rest, and on a
 /// note started anew (`Join::Onset(Onset::Natural)`), a line starts as a
 /// note does, approaching its pitch. A repeated pitch is sung on, 6 dB softer
 /// for a moment before the new note; started anew, it starts a line without the approach,

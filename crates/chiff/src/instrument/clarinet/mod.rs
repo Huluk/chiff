@@ -347,6 +347,7 @@ fn breath_at(hz: f64, kind: &Kind) -> FormantBreath<'static> {
         puff: kind.puff,
         lowest: (note > kind.breath_cut_above).then_some(0.7 * hz),
         step_formants: None,
+        sigh: None,
     }
 }
 

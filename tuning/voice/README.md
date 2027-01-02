@@ -124,13 +124,15 @@ cargo test -p tune-voice --release -- --ignored --nocapture lines_die_away
 
 | After the last time within 3 dB of the level held | 84 phrases, median (middle half) | chiff |
 |---|---|---|
-| 10 dB down | 110 ms (45 to 180) | 55 ms |
-| 20 dB down | 180 ms (100 to 270) | 155 ms |
-| 30 dB down | 210 ms (110 to 285) | 180 ms |
-| duller by, 10 dB down | 5.6 dB (3.0 to 8.5) | 1.0 dB |
+| 10 dB down | 110 ms (45 to 180) | 125 ms |
+| 20 dB down | 180 ms (100 to 270) | 200 ms |
+| 30 dB down | 210 ms (110 to 285) | 245 ms |
+| duller by, 3 dB down | 2.4 dB (0.7 to 5.4) | 0.5 dB |
+| duller by, 10 dB down | 5.6 dB (3.0 to 8.5) | 0.8 dB |
 
-The test holds chiff's times to the middle half. Singers get duller than chiff does:
-stronger low passes tried brought it to 1.9 dB at most.
+The test holds chiff's times to the middle half. By this measure, the
+slope of the sound against the sound, singers get duller than chiff does; stronger low passes
+tried brought it to 1.9 dB at most.
 
 ## Types and personas
 
