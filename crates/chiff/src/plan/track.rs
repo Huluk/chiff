@@ -184,7 +184,8 @@ pub enum Style {
     /// phrases it by itself. A note's [`TrackNote::weight`]
     /// accents it as Tontreffer's `accentGain` does: +2 dB at 1, 0 dB at
     /// 0.3 (a beat), −1.5 dB at 0.15, down to −2 dB, by its log between;
-    /// on the harpsichord and the organ by time: a downbeat late, weak
+    /// on the harpsichord and the organ by time (the harpsichord by half as many
+    /// dB too): a downbeat late, weak
     /// beats held short, on the organ only with
     /// [`crate::OrganTouch::Articulated`] (see `doc/tracks.md`). A note
     /// without a weight is not accented.
@@ -308,6 +309,9 @@ pub struct TrackNote {
     pub(crate) stands_for: Option<Micros>,
     /// The pitch of the note that this is played in the place of, in an ornament.
     pub(crate) ornaments: Option<Pitch>,
+    /// The weight its level is accented by, where not its own: that of the note it
+    /// ornaments, so that an ornament is accented as one.
+    pub(crate) loud_as: Option<f64>,
 }
 
 impl TrackNote {
@@ -329,6 +333,7 @@ impl TrackNote {
             goes_on: false,
             stands_for: None,
             ornaments: None,
+            loud_as: None,
         }
     }
 

@@ -445,6 +445,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         start,
                         length: note.length,
                         weight,
+                        loud_as: note.loud_as.or(weight),
                         gain,
                         hand: note.hand,
                         join: note.join,
@@ -474,7 +475,10 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         goes_on: note.goes_on,
                         counts_as: note.stands_for.unwrap_or(note.length),
                         gain,
-                        accent: weight.map_or(1.0, |w| accent::gain(instrument.kind(), w)),
+                        accent: note
+                            .loud_as
+                            .or(weight)
+                            .map_or(1.0, |w| accent::gain(instrument.kind(), w)),
                         weight,
                     });
                     continue;
@@ -537,6 +541,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                             start: Micros(start.0 + late),
                             length: Micros(chord.length.0 - late),
                             weight,
+                            loud_as: weight,
                             gain: gain * from_db(levels[place]),
                             hand: Hand::Upper,
                             join: Join::Auto,

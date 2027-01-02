@@ -1,7 +1,8 @@
 //! Accents by metric weight in a melody and a harmony, as Tontreffer's `SequenceRequest`
 //! applies them: louder on strong beats on the instruments that accent by
 //! loudness, later on the downbeat on the harpsichord and the organ, held
-//! shorter on weak beats on the harpsichord and the articulated organ. A
+//! shorter on weak beats on the harpsichord and the articulated organ. The
+//! harpsichord is a little louder and softer besides, and later than there. A
 //! beat (weight 0.3) is no accent, nor is a note without a weight.
 
 use crate::instrument::InstrumentKind;
@@ -26,29 +27,40 @@ const MIN_DB: f64 = -2.0;
 /// The shortest a note sounds held short on a weak beat.
 const MIN_HOLD: Micros = Micros(50_000);
 
-/// The longest a downbeat starts late.
+/// The longest a downbeat starts late on the organ.
 const MAX_DELAY: Micros = Micros(30_000);
+
+/// The same on the harpsichord: chosen by the owner, 2027-01-02, within the 5 to
+/// 10 % of the beat from which a longer gap is heard as an accent (Povel and
+/// Okkerman 1981), at 100 beats a minute.
+const HARPSICHORD_MAX_DELAY: Micros = Micros(60_000);
+
+/// The share, in dB, of the others' accents that a harpsichord's have: ±1 dB, within the
+/// 3 dB between its hardest and its gentlest touch (MacRitchie and Nuti 2015).
+const HARPSICHORD_SHARE: f64 = 0.5;
 
 /// The linear gain of a note of `weight` on `kind` (Tontreffer's
 /// `accentGain`): +2 dB on the downbeat, 0 dB on a beat, −1.5 dB on its
 /// first subdivision, down to −2 dB (at 0 too), by the log of the weight
-/// between; 1 on the harpsichord and the organ, which accent by time.
+/// between; half as many dB on the harpsichord; 1 on the organ.
 pub(crate) fn gain(kind: InstrumentKind, weight: f64) -> f64 {
-    if by_time(kind) {
-        return 1.0;
-    }
+    let share = match kind {
+        InstrumentKind::Organ => return 1.0,
+        InstrumentKind::Harpsichord => HARPSICHORD_SHARE,
+        _ => 1.0,
+    };
     if weight <= 0.0 {
-        return from_db(MIN_DB);
+        return from_db(MIN_DB * share);
     }
     let db = if weight >= BEAT {
         (DOWNBEAT_DB * (weight / BEAT).ln() / (1.0 / BEAT).ln()).clamp(0.0, DOWNBEAT_DB)
     } else {
         (OFFBEAT_DB * (weight / BEAT).ln() / (OFFBEAT / BEAT).ln()).clamp(MIN_DB, 0.0)
     };
-    from_db(db)
+    from_db(db * share)
 }
 
-/// Whether `kind` accents a melody by time rather than loudness
+/// Whether `kind` accents by time, above all or alone
 /// (Tontreffer's `AccentStyle.agogic`).
 pub(crate) fn by_time(kind: InstrumentKind) -> bool {
     matches!(kind, InstrumentKind::Harpsichord | InstrumentKind::Organ)
@@ -56,13 +68,17 @@ pub(crate) fn by_time(kind: InstrumentKind) -> bool {
 
 /// How late a note `length` long of `weight` starts on an instrument
 /// that accents by time, in a melody (on the harpsichord a harmony too) of
-/// more than one note or one after a rest: a downbeat a sixth of its length, at most 30 ms (Tontreffer's
-/// `_agogicDelay`).
-pub(crate) fn delay(weight: f64, length: Micros) -> Micros {
+/// more than one note or one after a rest: a downbeat a sixth of its length, at most 30 ms
+/// (Tontreffer's `_agogicDelay`), 60 ms on the harpsichord.
+pub(crate) fn delay(kind: InstrumentKind, weight: f64, length: Micros) -> Micros {
     if weight < 1.0 {
         return Micros(0);
     }
-    Micros((length.0 / 6).min(MAX_DELAY.0))
+    let most = match kind {
+        InstrumentKind::Harpsichord => HARPSICHORD_MAX_DELAY,
+        _ => MAX_DELAY,
+    };
+    Micros((length.0 / 6).min(most.0))
 }
 
 /// Where a note from `start`, `length` long, of `weight` stops on the
@@ -123,8 +139,9 @@ mod tests {
         for (weight, db) in cases {
             let got = gain(InstrumentKind::Flute, weight);
             assert!((got - from_db(db)).abs() < 1e-12, "{weight}: {got}");
+            let got = gain(InstrumentKind::Harpsichord, weight);
+            assert!((got - from_db(db / 2.0)).abs() < 1e-12, "{weight}: {got}");
         }
-        assert_eq!(gain(InstrumentKind::Harpsichord, 1.0), 1.0);
         assert_eq!(gain(InstrumentKind::Organ, 1.0), 1.0);
     }
 
@@ -150,8 +167,17 @@ mod tests {
             );
             assert_eq!(got, Micros::from_millis(stop), "{weight} {length}");
         }
-        assert_eq!(delay(1.0, Micros::from_millis(120)), Micros(20_000));
-        assert_eq!(delay(1.0, Micros::from_millis(600)), Micros(30_000));
-        assert_eq!(delay(0.5, Micros::from_millis(600)), Micros(0));
+        assert_eq!(
+            delay(InstrumentKind::Organ, 1.0, Micros::from_millis(120)),
+            Micros(20_000)
+        );
+        assert_eq!(
+            delay(InstrumentKind::Organ, 1.0, Micros::from_millis(600)),
+            Micros(30_000)
+        );
+        assert_eq!(
+            delay(InstrumentKind::Organ, 0.5, Micros::from_millis(600)),
+            Micros(0)
+        );
     }
 }
