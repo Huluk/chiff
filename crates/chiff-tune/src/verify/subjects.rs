@@ -528,6 +528,10 @@ pub struct Line {
 /// How long each note of a line is.
 pub const LINE_NOTE: Micros = Micros(600_000);
 
+/// How much longer the last note of a voice's line is, and not listened to: the singer
+/// eases off there.
+pub const EASES_OFF: Micros = Micros(450_000);
+
 /// The lines of `name`, one of [`NAMES`]: Tontreffer's melody in the middle
 /// of its range, and for a voice its vowels changing, and leaps.
 pub fn lines(name: &str) -> Vec<Line> {

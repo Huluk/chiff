@@ -137,12 +137,41 @@ A melody is sung as legato lines, as in Tontreffer: a note of another pitch, joi
 by `Join::Auto` or `Join::Slur`, is glided to along a raised cosine over 80 ms,
 from 40 ms before its start to 40 ms after, each note at its own level. Each
 note may carry its own phone (`TrackNote::phone`), which glides
-with the pitch; a note without one sings the voice's. A line fades out over
-80 ms: after its last note before a rest and at the melody's end, up to the next
-note before a repeated pitch or a note started anew; after a rest and on a note started anew
+with the pitch; a note without one sings the voice's.
+After a rest and on a note started anew
 (`Join::Onset(Onset::Natural)`), a line starts as a note does, approaching its
-pitch. A repeated pitch starts a line without the approach, the note before
-ending 50 ms early (a quarter of it where it is at most 100 ms long). Each line
+pitch.
+
+**The end of a line**, before a rest and at the melody's end, dies away over 400 ms, half of
+it after its last note's length. The singer lets go 150 ms before that, as singers ease off
+before they stop:
+
+- the sound gets duller: a low pass at 700 Hz is blended in until 0.6 of the 400 ms have gone,
+- the vibrato calms down from 400 ms before and is at rest halfway through the 400 ms; Lars chose
+  this by ear over one that still swung as the line ended (2 January 2027),
+- the breath grows by 18 dB against the voice until the end, as the folds part.
+
+In a rest shorter than some 0.3 s it takes less, a
+quarter of the rest left silent, and it never takes more than half of the last note
+(`dying_away` in `voice/run.rs`). [How that compares with
+singers](../../../tuning/voice/README.md#the-end-of-a-line) is in the recipe. Until 2 January
+2027 a line faded out within 80 ms, which sounded cut off to Lars, and 300 ms at full
+effort to the end sounded forced. A line still fades out within 80 ms up to a note started
+anew without a rest, and with `NoteEnd::Fade`.
+
+**A repeated pitch** is sung on in the same line, 6 dB softer for a moment before the new note:
+40 ms down to 15 ms before it and 45 ms up, all in proportion shorter where one of
+the two notes lasts less than 200 ms (`plan/melody.rs`). The times are by judgement (Claude,
+1 January 2027), the depth is Lars's choice by ear from 6, 12 and 20 dB (2 January 2027). Until then the voice broke off there, and a silence of some 90 ms within a
+vowel sounded broken to Lars.
+
+Only a repeat started anew (`Join::Onset(Onset::Natural)`), or one with which the line would last over
+60 s, still starts a line, without the approach, the note before ending 50 ms early. Where one of the two lasts less than 400 ms these 50 ms, the fade
+before them and the time the repeat takes to set in are shorter in its proportion
+(`REPEATS_WHOLE`, by judgement). At full length they took most of a note of 125 ms, which
+came out up to 21 dB softer than the notes around it.
+
+Each line
 comes at note loudness, its peak at most 0.89; among others the 50 ms of
 the room are added after its release ([blend](#blend);
 [articulation](../../articulation.md)). The approach of a line is sized for its
@@ -226,3 +255,5 @@ has another random generator: each seed's take is another, and each persona
 is somebody else ([personas](../../instruments/voice.md#what-a-seed-promises)).
 Revision 9 is computed faster: its level is worked out from its harmonics,
 no longer measured, and it sounds the same; the personas stayed who they were.
+From revision 11 on a [line](#lines) dies away over 400 ms at its end and sings on through a repeated
+pitch. Notes alone and the personas stayed as they were.

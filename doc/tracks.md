@@ -81,8 +81,9 @@ instrument's:
 - **Cello**, bowed, slurs or [turns its bow](instruments/cello.md#bowing), and
   [phrases](instruments/cello.md#phrasing) the whole melody by itself. `Join::Onset`
   turns the bow on a note yourself, `Join::Slur` keeps a long one on the bow.
-- **Voice**: one singer a track, in legato lines. A rest, a repeated pitch or
-  `Join::Onset(Onset::Natural)` starts a new line, and with `Join::Slur` as with `Auto`
+- **Voice**: one singer a track, in legato lines. A rest or
+  `Join::Onset(Onset::Natural)` starts a new line, a repeated pitch is marked by a short
+  dip, and with `Join::Slur` as with `Auto`
   the voice glides to the note. `TrackNote::phone` is what is
   sung on a note, else the voice's own phone. For a choir add a track for each
   singer, with a persona and a seed of its own

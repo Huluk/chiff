@@ -2,6 +2,7 @@
 //! Tontreffer's second voice fit measured them (`tool/voice_fit/`), and
 //! chiff's two voices fitted to the men and the women of VocalSet.
 
+pub mod endings;
 pub mod first;
 pub mod fit;
 pub mod labels;

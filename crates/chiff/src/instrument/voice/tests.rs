@@ -23,7 +23,7 @@ fn blends_lines_as_notes() {
     let among = Instrument::Voice(Voice::new(Singer::male()).blend(VoiceBlend::Among));
     let one = sing(&among, &[(57.0, 0, 300, Join::Auto)], 0);
     let sooner = -sample_from(Micros(-sets_in(&among, 0).0), 8000);
-    let length = samples_for(ms(300 + 80 + 50), 8000) + sooner;
+    let length = samples_for(ms(300 + 200 + 50), 8000) + sooner;
     assert_eq!(one.len(), length as usize);
     let notes = [(57.0, 0, 200, Join::Auto), (59.0, 300, 200, Join::Auto)];
     let blended = sing(&among, &notes, 0);
@@ -116,7 +116,7 @@ fn sing(voice: &Instrument, notes: &[(f64, i64, i64, Join)], seed: u64) -> Vec<f
     play(&track, 8000).unwrap().samples
 }
 
-/// A slur sings as `Auto` does onto another pitch; a line sounds for its notes, 80 ms
+/// A slur sings as `Auto` does onto another pitch; a line sounds for its notes, 200 ms
 /// more and what it starts sooner, a seed other than 0 another take.
 #[test]
 fn sings_a_melody_in_lines() {
@@ -135,10 +135,10 @@ fn sings_a_melody_in_lines() {
     let sooner = sets_in(&voice, 0);
     let lead_in = -sample_from(Micros(-sooner.0), 8000);
     let sample = |at: i64| (samples_for(ms(at), 8000) + lead_in) as usize;
-    assert_eq!(sung.len(), sample(980));
+    assert_eq!(sung.len(), sample(1100));
     assert!(sung.iter().all(|s| s.is_finite()));
     // Into the rest the first line fades, and the next begins in it.
-    let rest = sample(480) + 1..sample(600) - lead_in as usize - 1;
+    let rest = sample(530) + 1..sample(600) - lead_in as usize - 1;
     assert!(sung[rest].iter().all(|&s| s == 0.0));
     let taken = sing(&voice, &line(Join::Auto), 5);
     let later = sets_in(&voice, 5).0 - sooner.0;

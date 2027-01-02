@@ -287,8 +287,8 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         (Is::Cello, _) => rings(29.0),
         // Half the first note is left out: 269 of 500.
         (Is::Organ, _) => stops(apart as f64 / 2.0 + 25.0),
-        // Breaks its line: 88.
-        (Is::Voice, _) => stops(95.0),
+        // Sings on, softer for a moment: 8.
+        (Is::Voice, _) => rings(10.0),
         // Each hit is whole and may be over before the next.
         (Is::Claves | Is::Metronome, _) => (f64::INFINITY, f64::INFINITY),
         _ => panic!("say how {kind:?} repeats a note, {way:?}"),
@@ -298,6 +298,9 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         Is::Cello => 14.0,
         // Alone it starts as a phrase does, here it is tongued: 4.6 and 2.6.
         Is::Flute | Is::Clarinet => 6.0,
+        // It sings on, its vibrato elsewhere in its swing than alone, where that changes
+        // its strength: 3.2.
+        Is::Voice => 4.0,
         // 1.5.
         _ => 3.0,
     };

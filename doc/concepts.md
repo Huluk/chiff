@@ -100,7 +100,7 @@ blown. Its release comes after that, so there are more samples than the length.
 | Clarinet | 60 ms |
 | Cello | 600 ms: the string and the wood ring on; plucked 300 ms: a hand stops the string |
 | Organ | 80 ms |
-| Voice | 100 ms, a sung line 80 ms; with `VoiceBlend::Lead` or `Among` 50 ms more |
+| Voice | 100 ms, a sung line 200 ms, less where the next one comes soon; with `VoiceBlend::Lead` or `Among` 50 ms more |
 
 - Up to where it is let go, a note sounds the same however long it is held, but on two
   instruments: a voice slides a little less far onto the pitch of a short note

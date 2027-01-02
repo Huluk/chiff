@@ -30,6 +30,24 @@ pub(crate) struct FormantBreath<'a> {
     pub(crate) puff: f64,
     pub(crate) lowest: Option<f64>,
     pub(crate) step_formants: Option<&'a [Vec<Formant>]>,
+    /// What it grows by as the tone ends, if it does.
+    pub(crate) sigh: Option<Sigh>,
+}
+
+/// Breath growing by `db` between two times into the tone, as a singer's folds part.
+#[derive(Clone, Copy)]
+pub(crate) struct Sigh {
+    pub(crate) from: Micros,
+    pub(crate) until: Micros,
+    pub(crate) db: f64,
+}
+
+impl Sigh {
+    /// By how much it has grown at `seconds`.
+    fn at(&self, seconds: f64) -> f64 {
+        let (from, until) = (self.from.0 as f64 / 1e6, self.until.0 as f64 / 1e6);
+        from_db(self.db * ((seconds - from) / (until - from)).clamp(0.0, 1.0))
+    }
 }
 
 /// Adds `breath` to `values`, a tone at `frequency` and `sample_rate`
@@ -168,7 +186,8 @@ pub(super) fn add_formant_breath(
     let tone_rms = tone_rms.unwrap_or_else(|| rms_of(values, measured));
     let gain = breath.level * tone_rms / noise_rms;
     for (i, (value, &noise)) in values.iter_mut().zip(&noise).enumerate() {
-        *value += gain * scale.map_or(1.0, |scale| scale[i]) * noise;
+        let sigh = breath.sigh.map_or(1.0, |sigh| sigh.at(i as f64 / rate));
+        *value += gain * scale.map_or(1.0, |scale| scale[i]) * sigh * noise;
     }
 }
 

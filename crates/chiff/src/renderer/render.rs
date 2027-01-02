@@ -443,8 +443,9 @@ impl Renderer {
     pub(crate) fn render_legato(&mut self, legato: &Legato, out: &mut Vec<f32>) -> usize {
         let (steps, seed, rate) = (&legato.steps, legato.seed, self.sample_rate);
         match (&legato.instrument, &legato.kind) {
-            (Instrument::Voice(voice), LegatoKind::Sung) => {
-                voice::render_line(steps, voice, seed as i64, rate, &mut self.scratch, out)
+            (Instrument::Voice(voice), LegatoKind::Sung { release }) => {
+                let scratch = &mut self.scratch;
+                voice::render_line(steps, voice, *release, seed as i64, rate, scratch, out)
             }
             (Instrument::Cello(cello), LegatoKind::Bowed(passage)) => {
                 cello::passage::render(cello, legato, passage, rate, out);

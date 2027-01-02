@@ -23,7 +23,7 @@ use chiff::{
 
 use crate::{Error, Result, fail, io_at};
 use note::{Limits, Listening, Measured, level_problems, levels, pitch_problem};
-use subjects::{Group, LINE_NOTE, Line, NAMES, Neighbours, SUNG};
+use subjects::{EASES_OFF, Group, LINE_NOTE, Line, NAMES, Neighbours, SUNG};
 
 /// How to call the command.
 pub const USAGE: &str =
@@ -367,7 +367,11 @@ fn check_line(line: &Line, limits: &Limits) -> Result<(String, Vec<String>)> {
     let hz = |key: u8| 440.0 * 2f64.powf((f64::from(key) - 69.0) / 12.0);
     let note = |(i, &(key, vowel)): (usize, &(u8, Option<chiff::Vowel>))| {
         let start = Micros(i as i64 * LINE_NOTE.0);
-        let note = TrackNote::new(Pitch::Key(key), start, LINE_NOTE);
+        let eases_off = match line.instrument {
+            Instrument::Voice(_) if i + 1 == line.notes.len() => EASES_OFF.0,
+            _ => 0,
+        };
+        let note = TrackNote::new(Pitch::Key(key), start, Micros(LINE_NOTE.0 + eases_off));
         Event::Note(match vowel {
             Some(vowel) => note.phone(vowel),
             None => note,

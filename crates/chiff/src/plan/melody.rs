@@ -5,6 +5,7 @@ use crate::instrument::organ::{self, Organ};
 use crate::instrument::{
     Instrument, InstrumentKind, PalmMute, Phone, Swell, Voice, clarinet, flute, voice,
 };
+use crate::math;
 use crate::plan::accent;
 use crate::plan::clip::Clip;
 use crate::plan::legato::{Step, StepNote};
@@ -12,6 +13,7 @@ use crate::plan::placement::{Glide, GoesOn, Placement, Skip};
 use crate::plan::rules::{Heard, LEAD, coda, release, render_length, repeat_gap};
 use crate::plan::slurred::{self, Ends, Slurred};
 use crate::renderer::{MAX_NOTE, MAX_RUN};
+use crate::signal::from_db;
 use crate::sound::{Join, Note, Onset, Sound};
 use crate::synth::run::{self, Articulation, LineNote};
 use crate::time::{Micros, sample_at, samples_for};
@@ -245,10 +247,52 @@ fn strung(
     placed
 }
 
+/// How far a voice that repeats a pitch gets softer before the new note, in dB: it sings
+/// on, as a silence within a vowel sounds broken.
+const DIPS_DB: f64 = 6.0;
+
+/// How long it takes to get softer and to come back, and how long before the note it is
+/// softest, in µs: in proportion less where one of the two notes is shorter than
+/// [`DIPS_WHOLE`].
+const DIPS_OVER: f64 = 40_000.0;
+const COMES_BACK: f64 = 45_000.0;
+const SOFTEST: f64 = 15_000.0;
+const DIPS_WHOLE: f64 = 200_000.0;
+
+/// The changes of level within the line of `notes` that begins at `start`: to the gain of
+/// each, as its pitch is reached, and a dip before one that repeats the pitch.
+fn levels(notes: &[MelodyEvent], start: Micros, rate: u32) -> Vec<Glide> {
+    let mut glides = Vec::new();
+    let mut glide = |from: f64, over: f64, to: f64| {
+        glides.push(Glide {
+            at: samples_for(Micros(from.round() as i64), rate),
+            over: samples_for(Micros(over.round() as i64), rate) as usize,
+            to,
+        });
+    };
+    for pair in notes.windows(2) {
+        let (before, note) = (&pair[0], &pair[1]);
+        let at = (note.start.0 - start.0) as f64;
+        if note.hz == before.hz {
+            let shorter = before.length.min(note.length).0 as f64;
+            let share = math::min(1.0, shorter / DIPS_WHOLE);
+            let softest = at - SOFTEST * share;
+            let over = DIPS_OVER * share;
+            let low = math::min(before.gain, note.gain) * from_db(-DIPS_DB);
+            glide(softest - over, over, low);
+            glide(softest, COMES_BACK * share, note.gain);
+        } else if note.gain != before.gain {
+            let over = voice::GLIDE.0 as f64;
+            glide(at - over / 2.0, over, note.gain);
+        }
+    }
+    glides
+}
+
 /// A melody sung by `voice`, each of its legato lines one clip, sung from
 /// its first note's seed as `voice::run` sings it, placed whole: it
 /// fades itself out. A note of another gain than the one before is reached
-/// as its pitch is, in the same glide. [`Error::InvalidLength`] at a line's
+/// as its pitch is, in the same glide, one that repeats the pitch after a dip. [`Error::InvalidLength`] at a line's
 /// first note where the line is longer than `MAX_RUN`. With `closes`,
 /// a line fades out after its end, not up to it. A line that sounds no
 /// sample has no placement.
@@ -294,18 +338,7 @@ pub(crate) fn sung(
         if samples_for(length, rate) == 0 && voice::tail(voice, rate) == 0 {
             continue;
         }
-        let glides = own
-            .windows(2)
-            .filter(|pair| pair[1].gain != pair[0].gain)
-            .map(|pair| {
-                let halfway = pair[1].start.0 - line.start.0;
-                Glide {
-                    at: samples_for(Micros(halfway - voice::GLIDE.0 / 2), rate),
-                    over: samples_for(voice::GLIDE, rate) as usize,
-                    to: pair[1].gain,
-                }
-            })
-            .collect();
+        let glides = levels(own, line.start, rate);
         let at = sample_at(line.start, rate);
         placed.push(Placed {
             placement: Placement {

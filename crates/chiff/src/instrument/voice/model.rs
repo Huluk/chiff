@@ -16,7 +16,8 @@ use crate::random::seed_for;
 use crate::renderer::Scratch;
 use crate::signal::{from_db, peak_of};
 use crate::synth::additive::{
-    Breath, Envelopes, FormantBreath, Swing, Tone, smooth_noise, sway_at, synthesize_tone,
+    Breath, Calming, Envelopes, FormantBreath, Sigh, Swing, Tone, smooth_noise, sway_at,
+    synthesize_tone,
 };
 use crate::synth::formant::{Formant, formant_gain, formant_response};
 use crate::synth::glide::{PitchStep, by_step_at, frequency_at};
@@ -57,6 +58,22 @@ impl Hum {
 
 /// How a note fades out.
 pub(crate) const RELEASE: Micros = Micros(100_000);
+
+/// The low pass a line ends up under as it dies away, and after what share of that time
+/// (`inputs.toml` of the voice's recipe).
+const DULL_HZ: f64 = 700.0;
+const DULL_WITHIN: f64 = 0.6;
+
+/// How long before a line dies away its singer begins to let go: it gets duller, and its
+/// breath grows.
+const LETS_GO: Micros = Micros(150_000);
+
+/// How much sooner than that its vibrato begins to calm down; it is at rest halfway through
+/// the dying away.
+const CALMS_SOONER: Micros = Micros(250_000);
+
+/// How much its breath grows by until it is silent, in dB.
+const SIGH_DB: f64 = 18.0;
 
 /// How far below the Nyquist frequency of the rendering the high band
 /// ends, so harmonics swinging up stay below it.
@@ -325,6 +342,9 @@ pub(super) fn sing(
     let onset = onset_for(onset_hz, line.first_note, seed, line.slide * blending.slide);
     let vibrato_rate = take.vibrato_rate_of(singer);
     let waver = &kind.waver;
+    // A line that dies away.
+    let lets_go = (line.level_over.is_none() && line.release > super::GLIDE)
+        .then(|| Micros((span.0 - line.release.0 - LETS_GO.0).max(0)));
     let swing = Swing {
         cents: voice.vibrato * take.vibrato_depth_of(voice, waver.depth_spread) * blending.swing,
         tilt: waver.vibrato_tilt,
@@ -332,6 +352,10 @@ pub(super) fn sing(
         from: waver.swing_from * take.swing_from,
         delay: onset.vibrato_delay,
         fade_in: Micros((1e6 / vibrato_rate).round() as i64),
+        calms: lets_go.map(|from| Calming {
+            from: Micros((from.0 - CALMS_SOONER.0).max(0)),
+            until: Micros(span.0 - line.release.0 / 2),
+        }),
     };
     let half = render_rate(rate);
     let mut colour =
@@ -382,6 +406,11 @@ pub(super) fn sing(
             puff: onset.puff_db,
             lowest: None,
             step_formants: step_formants.as_deref(),
+            sigh: lets_go.map(|from| Sigh {
+                from,
+                until: span,
+                db: SIGH_DB,
+            }),
         })),
         breath_at: Some(&breath_at),
         unsteady_at: (!fit.unsteady_db.is_empty()).then_some(&unsteady_at as &dyn Fn(f64) -> f64),
@@ -406,6 +435,9 @@ pub(super) fn sing(
         in_room(out, start, &pitches, least_db, seed, rate, values);
     };
     let Some(over) = line.level_over else {
+        if line.release > super::GLIDE {
+            darken(&mut out[start..], line.release, rate);
+        }
         room(out, &mut scratch.values);
         with_note_loudness(&mut out[start..], rate, &mut scratch.values);
         return out.len() - start;
@@ -430,6 +462,24 @@ pub(super) fn sing(
         *sample = (f64::from(*sample) * gain) as f32;
     }
     out.len() - start
+}
+
+/// Takes the brightness out of `samples` as their singer lets go of them, dying away over
+/// their last `release`: bit by bit to a low pass at [`DULL_HZ`], from [`LETS_GO`] before they
+/// do until [`DULL_WITHIN`] of it.
+fn darken(samples: &mut [f32], release: Micros, rate: u32) {
+    let of = |time: Micros| samples_for(time, rate) as usize;
+    let release_from = samples.len().saturating_sub(of(release));
+    let from = release_from.saturating_sub(of(LETS_GO));
+    let until = release_from as f64 + of(release) as f64 * DULL_WITHIN;
+    let keeps = (-2.0 * PI * DULL_HZ / f64::from(rate)).exp();
+    let mut low = 0.0;
+    for (i, sample) in samples.iter_mut().enumerate().skip(from) {
+        let value = f64::from(*sample);
+        low = lerp(value, low, keeps);
+        let share = math::min(1.0, (i - from) as f64 / (until - from as f64));
+        *sample = lerp(value, low, rise(share)) as f32;
+    }
 }
 
 /// The formants of `vowel` as `voice` sings it, F1 at least `f1_floor`.

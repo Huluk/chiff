@@ -112,6 +112,28 @@ arpeggios and scales of eleven men in VocalSet (C3 to F4), the woman's from nine
 The high notes, the bandwidths and how the voice wavers rest on the straight long tones
 of seven of each, the vibrato on their scales and arpeggios.
 
+## The end of a line
+
+`inputs.toml` (`fixed.line_*`) says how a sung line dies away. The times are chosen, not
+fitted, and compared with the phrases of VocalSet's excerpts, sung straight and with vibrato
+by the singers of `train`:
+
+```sh
+cargo test -p tune-voice --release -- --ignored --nocapture lines_die_away
+```
+
+| After the last time within 3 dB of the level held | 84 phrases, median (middle half) | chiff |
+|---|---|---|
+| 10 dB down | 110 ms (45 to 180) | 125 ms |
+| 20 dB down | 180 ms (100 to 270) | 210 ms |
+| 30 dB down | 210 ms (110 to 285) | 255 ms |
+| duller by, 3 dB down | 2.4 dB (0.7 to 5.4) | 0.5 dB |
+| duller by, 10 dB down | 5.6 dB (3.0 to 8.5) | 0.7 dB |
+
+The test holds chiff's times to the middle half. By this measure, the
+slope of the sound against the sound, singers get duller than chiff does; stronger low passes
+tried brought it to 1.9 dB at most.
+
 ## Types and personas
 
 The steps between voice types and the spread of personas compare singers on like

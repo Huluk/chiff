@@ -13,7 +13,8 @@ let voice = Instrument::Voice(Voice::new(tenor).phone(Vowel::O));
 - **Plays**: notes and [melodies](#lines). No chords, harmonies or tonguing: a choir
   is a track for each singer.
 - **Length**: a note is sung for its length, then fades out over 100 ms, a line over
-  80 ms.
+  200 ms, less where the next one comes soon. A line begins to die away before its last
+  note's end.
 
 | Option | Values | Default |
 |---|---|---|
@@ -98,8 +99,8 @@ at all under 150 ms.
 ## Lines
 
 A melody is sung in legato lines: each note glides to the next over 80 ms, whatever its
-length. A new line starts after a rest, on a repeated pitch and with
-`Join::Onset(Onset::Natural)`. `TrackNote::phone` gives a note a vowel of
+length. A note that repeats the pitch is sung on too, after a short dip in loudness. A new line
+starts after a rest and with `Join::Onset(Onset::Natural)`. `TrackNote::phone` gives a note a vowel of
 its own.
 
 ## Blend

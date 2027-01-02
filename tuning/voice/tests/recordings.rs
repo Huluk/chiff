@@ -2,12 +2,15 @@
 //! fails where a corpus is not there. Run with
 //! `cargo test -p tune-voice --release -- --ignored`.
 
+use chiff::{Event, Instrument, Micros, Pitch, Session, Singer, Style, Track, TrackNote, Voice};
 use chiff_tune::Workspace;
 use chiff_tune::cache::{self, Cache};
 use chiff_tune::manifest::{Manifest, Row};
+use chiff_tune::measure::audio::Audio;
 use chiff_tune::recipe::{self, Recipe, Stage};
 use std::fmt::Write;
 use std::fs;
+use tune_voice::endings::{self, DEPTHS, Ending, median, quantile};
 use tune_voice::{VoiceRecipe, labels, octaves, score};
 
 fn manifests(ws: &Workspace) -> Vec<Manifest> {
@@ -143,4 +146,64 @@ fn measures_a_few_files_of_each_corpus() {
     let fit = recipe::run(&VoiceRecipe, &small, Stage::Fit);
     assert!(fit.is_err_and(|e| e.to_string().contains("too few")));
     fs::remove_dir_all(&root).unwrap();
+}
+
+/// The last of `samples` at 24 kHz, sung by chiff: two notes, the second held.
+fn chiff_ends(singer: Singer, key: u8, seed: u64) -> Ending {
+    let note = |key, at, length| {
+        let (at, length) = (Micros::from_millis(at), Micros::from_millis(length));
+        Event::Note(TrackNote::new(Pitch::Key(key), at, length))
+    };
+    let notes = vec![note(key - 2, 0, 500), note(key, 500, 1500)];
+    let voice = Instrument::Voice(Voice::new(singer));
+    let track = Track::new(voice, Style::Melody, notes).seed(seed);
+    let samples = Session::new(24_000).unwrap().render(&track).unwrap();
+    let mut samples: Vec<f64> = samples.samples.iter().map(|&s| f64::from(s)).collect();
+    samples.resize(samples.len() + 24_000, 0.0);
+    endings::ending(&samples, 24_000).unwrap()
+}
+
+/// A line of chiff's dies away as the phrases of VocalSet's excerpts do: between the
+/// quarter that is quickest and the quarter that is slowest.
+#[test]
+#[ignore = "needs the excerpts of VocalSet in the cache"]
+fn lines_die_away_as_phrases_do() {
+    let ws = Workspace::here();
+    let m = ws.manifest("vocalset").unwrap();
+    let sung = |row: &&Row| {
+        let take = |take| row.path.contains(take);
+        row.split.to_string() == "train"
+            && (take("/excerpts/straight/") || take("/excerpts/vibrato/"))
+    };
+    let rows: Vec<&Row> = m.rows.iter().filter(sung).collect();
+    cache::verify(&ws.cache, &m, rows.iter().copied()).unwrap();
+    let recorded: Vec<Ending> = rows
+        .iter()
+        .filter_map(|row| {
+            let audio = Audio::read_wav(&ws.cache.file("vocalset", row)).unwrap();
+            let audio = audio.halved_to(24_000);
+            endings::ending(&audio.samples, audio.rate)
+        })
+        .collect();
+    let mut ours = Vec::new();
+    for seed in 0..8 {
+        ours.push(chiff_ends(Singer::male(), 55, seed));
+        ours.push(chiff_ends(Singer::female(), 67, seed));
+    }
+    println!("{} phrases", recorded.len());
+    let compare = |name: &str, of: &dyn Fn(&Ending) -> Option<f64>| {
+        let all: Vec<f64> = recorded.iter().filter_map(of).collect();
+        let [low, middle, high] = [0.25, 0.5, 0.75].map(|q| quantile(all.clone(), q));
+        let chiff = median(ours.iter().filter_map(of).collect());
+        println!("{name}: {middle:.1} ({low:.1} to {high:.1}), chiff {chiff:.1}");
+        (low..=high).contains(&chiff)
+    };
+    // Singers vary in this, and chiff's vowels are duller from the start.
+    compare("duller by 3 dB down, dB", &|e| Some(e.dulls_db[0]));
+    compare("duller by 10 dB down, dB", &|e| Some(e.dulls_db[1]));
+    let mut within = true;
+    for (k, down) in DEPTHS.iter().enumerate() {
+        within &= compare(&format!("{down} dB down, ms"), &|e| e.falls_ms[k]);
+    }
+    assert!(within);
 }

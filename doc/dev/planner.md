@@ -189,11 +189,11 @@ The rules of this version:
   start, and its own 50 ms before a repeat count from there. Each pitch,
   key and seed is one clip, rendered as long as its longest note sounds; each note held into the next is cut there and
   faded out over its last 80 ms.
-- A melody on the voice is sung in [lines](../instruments/voice.md#lines): each legato line, up to a rest, a
-  repeat of the pitch or a note started anew, is one clip, placed whole,
+- A melody on the voice is sung in [lines](../instruments/voice.md#lines): each legato line, up to a rest
+  or a note started anew, is one clip, placed whole,
   sung from its first note's seed; a line sung again is the same clip. A
   note of another gain than the one before is reached in the same 80 ms as
-  its pitch. Weights are not read, as in the app, whose sung melodies have
+  its pitch, one that repeats the pitch after a dip. Weights are not read, as in the app, whose sung melodies have
   no accents. A line over 60 s (`MAX_RUN`) is an `InvalidLength` at
   its first note. A voice's note alone is level 1's note. Among others the
   room of a note or a line rings 50 ms past its release. A line that sounds no
@@ -333,7 +333,7 @@ release sounds is the instrument's:
 | Organ, flute | the note's placement goes on, fading out over 80 ms (the flute's breath with its tone) |
 | Clarinet | likewise, over 60 ms |
 | Plain tone | likewise, over 20 ms |
-| Voice | in its clip, over 100 ms for a note alone, 80 ms for a line |
+| Voice | in its clip, over 100 ms for a note alone, [200 ms for a line](instruments/voice.md#lines) |
 | Cello | in its clip in a melody, the string and the wood ringing on for 600 ms |
 
 Where the next note of a line follows on, nothing changes with
