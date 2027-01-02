@@ -27,7 +27,7 @@ A track is bowed or plucked as a whole: for a piece that changes between the two
 track of each. Plucked, the cello plays
 
 - notes, melodies, harmonies and [chords](../articulation.md#chords), rolled from the
-  lowest string up, 20 ms from one to the next;
+  lowest string up, 25 to 50 ms from one to the next;
 - [live](../live.md);
 - softer or stronger plucks, by their [emphasis](../articulation.md#emphasis) from −1 to
   1: a strong one is brighter, not louder.

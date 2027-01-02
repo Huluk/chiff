@@ -2,7 +2,7 @@
 // Values: refit 2027-01-02.
 // Data: University of Iowa Musical Instrument Samples, cello, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions (free to use without restrictions, https://theremin.music.uiowa.edu/MIS.html).
 // Data: University of Iowa Musical Instrument Samples, cello, Lawrence Fritts, Electronic Music Studios, University of Iowa, free to use without restrictions (free to use without restrictions, https://theremin.music.uiowa.edu/MIS.html).
-// Inputs: tuning/cello-pizzicato/inputs.toml sha256 1afd0dd1d12a197939df4cf760390f6226c89b3185a327e94da99f7b5344a15c; chiff af31b2f, revision(PluckedCello) 1.
+// Inputs: tuning/cello-pizzicato/inputs.toml sha256 8b7f45d979140939023972a803b3c399f7d3423e549a238eab9dc88e08ad40bf; chiff 2b1daff, revision(PluckedCello) 2.
 
 use crate::synth::plucked::{PluckedString, Tap};
 
