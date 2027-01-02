@@ -73,9 +73,12 @@ bows, and `bow.rs` (`play_together`) renders them.
   vibrato, both drawn from the line's note and counted from the bow's start, also where
   a string comes in later. What a string does by itself (its scratch, its strays of
   pitch, its edge) is its own.
-- **One body**: both strings drive the same wood. Two notes peak at up to 0.97 in one of
-  40 tunes of random intervals, where a melody does at 0.68, and a clip above 0.89 is
-  turned down whole, by 0.8 dB there.
+- **The other string**: under a lead it is 6 dB softer, and has half of the bow's swell
+  around its mean and half of the scratch and the hiss as the bow catches, turns or leaves
+  (`CALM`). Without a lead both strings are alike.
+- **One body**: both strings drive the same wood. With the other
+  string still 3 dB under, two notes peaked at up to 0.97 in one of 40 tunes of random
+  intervals, where a melody does at 0.68; a clip above 0.89 is turned down whole.
 - **Ringing**: a string left rings on by its own time, and fades where it is bowed again.
 - **One by one**: a harmony without two notes at once is the melody, sample by sample.
 

@@ -113,6 +113,7 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("comes", vec![COMES]),
         ("note_strength", vec![NOTE_STRENGTH]),
         ("under_db", vec![UNDER_DB]),
+        ("calm", pair(CALM)),
         ("late_ms", ms(LATE.0)),
         ("span", vec![SPAN.0, SPAN.1, THUMB]),
         ("highest_finger", vec![HIGHEST_FINGER]),

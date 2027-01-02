@@ -134,7 +134,7 @@ before are a chord. `Lead` says what stands out in it:
   [a recorded MIDI file](../crates/chiff-midi/README.md#played-or-written).
 
 Notes under a lead are 9 to 15 dB softer than it, the softer the more there are.
-On the bowed cello the other string is 3 dB softer.
+On the bowed cello the other string is 6 dB softer, and its bow swells and bites less.
 
 A bowed track is one cello, which holds
 [two notes at once](instruments/cello.md#two-notes-at-once). A chord it cannot reach is

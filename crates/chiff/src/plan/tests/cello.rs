@@ -442,3 +442,16 @@ fn keeps_a_string_heard_beside_a_silent_one() {
     let sound = session().render(&track).unwrap();
     assert!(sound.samples.iter().any(|x| x.abs() > 0.1));
 }
+
+/// Under a lead the other string is softer than without.
+#[test]
+fn leans_the_bow_to_the_lead() {
+    let led = harmony(&[(52, 0, 1_500), (60, 0, 1_500)]);
+    let equal = Track {
+        style: Style::Harmony(Lead::Equal),
+        ..led.clone()
+    };
+    assert_eq!(only(&equal).0.louder(), 10.0 * 2f64.log10());
+    assert!((only(&led).0.louder() - 10.0 * 1.25f64.log10()).abs() < 0.01);
+    assert!(rendered(&led) != rendered(&equal));
+}
