@@ -65,9 +65,12 @@ const DULL_HZ: f64 = 700.0;
 const DULL_WITHIN: f64 = 0.6;
 
 /// How long before a line dies away its singer begins to let go: it gets duller, and its
-/// vibrato calms down to [`CALM`] of its depth.
+/// breath grows.
 const LETS_GO: Micros = Micros(150_000);
-const CALM: f64 = 0.4;
+
+/// How much sooner than that its vibrato begins to calm down; it is at rest halfway through
+/// the dying away.
+const CALMS_SOONER: Micros = Micros(250_000);
 
 /// How much its breath grows by until it is silent, in dB.
 const SIGH_DB: f64 = 18.0;
@@ -350,9 +353,8 @@ pub(super) fn sing(
         delay: onset.vibrato_delay,
         fade_in: Micros((1e6 / vibrato_rate).round() as i64),
         calms: lets_go.map(|from| Calming {
-            from,
-            until: span,
-            to: CALM,
+            from: Micros((from.0 - CALMS_SOONER.0).max(0)),
+            until: Micros(span.0 - line.release.0 / 2),
         }),
     };
     let half = render_rate(rate);

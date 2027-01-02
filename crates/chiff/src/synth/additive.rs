@@ -41,12 +41,11 @@ pub(crate) struct Swing {
     pub(crate) tilt: f64,
 }
 
-/// A vibrato calming down to `to` of its depth between two times into the tone.
+/// A vibrato coming to rest between two times into the tone.
 #[derive(Clone, Copy)]
 pub(crate) struct Calming {
     pub(crate) from: Micros,
     pub(crate) until: Micros,
-    pub(crate) to: f64,
 }
 
 /// Where `swing` is from −1 to 1 at `seconds` into the tone, fading in
@@ -65,7 +64,7 @@ pub(crate) fn sway_at(swing: &Swing, seconds: f64) -> f64 {
     let calm = swing.calms.map_or(1.0, |calms| {
         let (from, until) = (calms.from.0 as f64 / 1e6, calms.until.0 as f64 / 1e6);
         let share = ((seconds - from) / (until - from)).clamp(0.0, 1.0);
-        1.0 - (1.0 - calms.to) * rise(share)
+        1.0 - rise(share)
     });
     depth * calm * (2.0 * PI * swing.rate * seconds + 2.0 * PI * swing.from).sin()
 }

@@ -91,11 +91,11 @@ by = "claude"
 date = "2027-01-02"
 why = "the share of the dying away after which it is there"
 
-[fixed.line_calm]
-value = 0.4
-by = "claude"
+[fixed.line_calms_ms]
+value = 400.0
+by = "owner"
 date = "2027-01-02"
-why = "the share of its depth the vibrato calms down to by the end, by judgement"
+why = "how long before a line dies away its vibrato begins to calm, at rest halfway through: by ear over one that still swung as the line ended, and over less vibrato throughout"
 
 [fixed.line_sigh_db]
 value = 18.0

@@ -290,6 +290,9 @@ fn limits(kind: InstrumentKind, way: Way, apart: i64) -> Limits {
         Is::Cello => 14.0,
         // Alone it starts as a phrase does, here it is tongued: 4.6 and 2.6.
         Is::Flute | Is::Clarinet => 6.0,
+        // It sings on, its vibrato elsewhere in its swing than alone, where that changes
+        // its strength: 3.2.
+        Is::Voice => 4.0,
         // 1.5.
         _ => 3.0,
     };

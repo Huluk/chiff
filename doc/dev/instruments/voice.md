@@ -148,7 +148,8 @@ it after its last note's length. The singer lets go 150 ms before that, as singe
 before they stop:
 
 - the sound gets duller: a low pass at 700 Hz is blended in until 0.6 of the 400 ms have gone,
-- the vibrato calms down to 0.4 of its depth by the end,
+- the vibrato calms down from 400 ms before and is at rest halfway through the 400 ms; Lars chose
+  this by ear over one that still swung as the line ended (2 January 2027),
 - the breath grows by 18 dB against the voice until the end, as the folds part.
 
 In a rest shorter than some 0.3 s it takes less, a
