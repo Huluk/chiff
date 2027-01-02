@@ -40,11 +40,6 @@ pub(super) struct NoteJson {
     /// In per cent.
     #[serde(default)]
     pedal: u8,
-    /// Undocumented, outside the promises of the interface: renders only
-    /// the start of a flute's or a clarinet's note, as Tontreffer caches
-    /// it (`chiff::Renderer::__render_start`).
-    #[serde(default)]
-    pub(super) start_only: bool,
 }
 
 #[derive(Deserialize, Default)]

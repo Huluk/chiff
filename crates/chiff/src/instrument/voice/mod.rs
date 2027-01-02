@@ -65,7 +65,7 @@ use crate::time::Micros;
 /// Each line comes at note loudness, its peak at most 0.89; every
 /// line is sung from the run's seed, so with a seed other than 0 each
 /// starts late by the same take. The approach of a line is sized for its
-/// first note, or as [`Voice::approach_for`] says. For now a line is not
+/// first note. For now a line is not
 /// hummed and sung at once: [`Phone::Hum`] on a step, and a vowel on a
 /// step of a voice that hums, are [`crate::Error::Unsupported`] `{ .., Phone }`.
 ///
@@ -90,8 +90,8 @@ pub struct Voice {
     pub blend: VoiceBlend,
     /// The approach onto the pitch sized as for a note this long; `None`
     /// (the default): the note's own length; `Some(Micros(0))`: no
-    /// approach. See [`Voice::approach_for`].
-    pub approach_for: Option<Micros>,
+    /// approach. Not public: lines and releases size it.
+    pub(crate) approach_for: Option<Micros>,
     /// The harmonics above 4 kHz as fitted, up to 10 kHz or 1 kHz below the
     /// rendering's Nyquist frequency, but never below 6.5 kHz: else none
     /// above 6.5 kHz. For the five vowels alone. Not public: it buzzes.
@@ -147,13 +147,9 @@ impl Voice {
         Voice { blend, ..self }
     }
 
-    /// The approach onto the pitch sized as for a note `length` long, so
-    /// a longer note starts as a shorter one does: none below 150 ms,
-    /// smaller below 800 ms, so the mean pitch over the note (at most its
-    /// first 800 ms) moves by at most 1 cent. A `length` of 0 starts the
-    /// note on its pitch; a negative one is refused when rendering
-    /// ([`crate::Error::InvalidApproach`]).
-    pub fn approach_for(self, length: Micros) -> Voice {
+    /// The approach onto the pitch sized as for a note `length` long, not
+    /// below 0, [`Voice::approach_for`](field@Voice::approach_for).
+    pub(crate) fn approach_for(self, length: Micros) -> Voice {
         Voice {
             approach_for: Some(length),
             ..self

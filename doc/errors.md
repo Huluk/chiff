@@ -39,7 +39,6 @@ In C each has a [code](c-interface.md#error-codes).
 | `InvalidKey { key, at }` | a `Note::key` above 127 (unstable) |
 | `InvalidSinger { field }` | a [singer's](instruments/voice.md#singer) `field` outside its range |
 | `InvalidVowel { at }` | a [vowel this singer cannot sing](#invalidvowel) |
-| `InvalidApproach { approach }` | a voice's `approach_for` below 0 |
 | `MissingData(set)` | data the renderer was not given: `DataSet::Organ` are the [organ's stops](instruments/organ.md), from `chiff-organ` |
 | `Unsupported { instrument, what }` | [something the instrument does not do](#unsupported) |
 

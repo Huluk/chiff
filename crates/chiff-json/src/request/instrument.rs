@@ -237,8 +237,6 @@ pub(super) struct VoiceJson {
     vibrato: Option<f64>,
     #[serde(default, deserialize_with = "given")]
     blend: Option<VoiceBlendJson>,
-    #[serde(default)]
-    approach_for: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -441,7 +439,6 @@ impl From<VoiceJson> for Voice {
                 VoiceBlendJson::Among => VoiceBlend::Among,
             };
         }
-        voice.approach_for = json.approach_for.map(Micros);
         voice
     }
 }

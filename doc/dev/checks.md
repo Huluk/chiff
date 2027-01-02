@@ -20,7 +20,7 @@ error returned:
 4. The voice: a chord or hit is `Unsupported` (step 1); its vibrato
    (`InvalidVibrato`), its singer (`InvalidSinger`), its vowel
    (`InvalidVowel`: formants given outside the box, then formants not
-   rising as sung), its `approach_for` below 0 (`InvalidApproach`);
+   rising as sung);
    then a note as below: a tongued onset (`Unsupported { .., Tongued }`),
    its pitch, its length.
 5. A note: a tongued onset is supported (`Unsupported { .., Tongued }`),

@@ -4,7 +4,7 @@
 use std::ffi::{c_char, c_int};
 
 use crate::session::{UNKNOWN, text};
-use crate::written::{free, put};
+use crate::written::put;
 use crate::{CHIFF_ERROR_NULL_ARGUMENT, Failure};
 
 /// Reads the MIDI file of the `len` bytes at `bytes` and puts it into `out`:
@@ -42,18 +42,6 @@ pub unsafe extern "C" fn chiff_midi_read(
     }
 }
 
-/// Frees what [`chiff_midi_read`] put into its `out`; nothing for null.
-///
-/// # Safety
-///
-/// `file` is null or what that function put there, unchanged and not freed
-/// since.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn chiff_midi_free(file: *mut c_char) {
-    // SAFETY: the contract above is `free`'s.
-    unsafe { free(file) }
-}
-
 #[cfg(test)]
 mod tests {
     use std::ffi::{CStr, CString};
@@ -63,6 +51,7 @@ mod tests {
 
     use super::*;
     use crate::tests::last_error;
+    use crate::written::chiff_string_free;
     use crate::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_MIDI, CHIFF_OK};
 
     /// A quarter of C4 on a violin.
@@ -83,7 +72,7 @@ mod tests {
             );
             let file = (!out.is_null())
                 .then(|| serde_json::from_slice(CStr::from_ptr(out).to_bytes()).unwrap());
-            chiff_midi_free(out);
+            chiff_string_free(out);
             (code, file)
         }
     }
@@ -123,6 +112,6 @@ mod tests {
         assert_eq!(code, CHIFF_ERROR_NULL_ARGUMENT);
         assert_eq!(last_error(), "out is NULL");
         // SAFETY: null.
-        unsafe { chiff_midi_free(ptr::null_mut()) };
+        unsafe { chiff_string_free(ptr::null_mut()) };
     }
 }

@@ -67,7 +67,7 @@ final class ChiffLoadException implements Exception {
 }
 
 /// The failures chiff names, by their codes in chiff.h (`CHIFF_ERROR_`
-/// and the name in capitals). 18 to 20, the voice's, 21, the key's, and
+/// and the name in capitals). 18 and 19, the voice's, 21, the key's, and
 /// 22 to 32, those of tracks and the timeline, 33, the emphasis's, 34, the
 /// tune's, 35, MIDI's, 36, a hand's, and 37 to 39, a pan's, stereo's and a room's, are
 /// unstable: what they refuse may change in any release.
@@ -91,7 +91,6 @@ enum ChiffError {
   invalidRegistration(17),
   invalidSinger(18),
   invalidVowel(19),
-  invalidApproach(20),
   invalidKey(21),
   invalidA4(22),
   invalidTuning(23),

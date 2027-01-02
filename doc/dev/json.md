@@ -60,8 +60,7 @@ instrument = {"plain_tone": {}} | {"claves": {}} | {"metronome": {}}
                         "touch"?: touch = "legato"}}
            | {"voice": {"singer": singer, "phone"?: phone = {"vowel": "a"},
                         "vowel_set"?: vowel_set = "contemporary",
-                        "vibrato"?: number = 1, "blend"?: blend = "alone",
-                        "approach_for"?: micros | null = null}}
+                        "vibrato"?: number = 1, "blend"?: blend = "alone"}}
 guitar_kind = "arch_top" | "flat_top" | "classical"
 attack     = "pick" | "finger"
 clarinet_sound = "blend" | {"only": clarinet_kind}
@@ -151,12 +150,11 @@ key        = an integer from 0 to 127
   is the base's, or with `persona` that of the persona drawn from this
   seed (`Singer::persona`). Only the
   fields that are `Option` in Rust take `null`, for none:
-  `approach_for` (the note's own length), `f3` (from the vowel set) and a
+  `f3` (from the vowel set) and a
   track note's `phone` (the voice's own). A phone is `{"vowel": "o"}` or `"hum"`, as the Rust
   `Phone` is. Values outside a singer's box, formants that do not rise
-  as sung and an `approach_for` below 0 are read, and refused when
-  rendering (`CHIFF_ERROR_INVALID_SINGER`, `CHIFF_ERROR_INVALID_VOWEL`,
-  `CHIFF_ERROR_INVALID_APPROACH`); a vibrato outside 0 to 1 as the
+  as sung are read, and refused when
+  rendering (`CHIFF_ERROR_INVALID_SINGER`, `CHIFF_ERROR_INVALID_VOWEL`); a vibrato outside 0 to 1 as the
   flute's.
 
 ### Examples

@@ -5,7 +5,7 @@
 use std::ffi::{c_char, c_int};
 
 use crate::session::{ChiffErrorPlace, UNKNOWN, guarded_at, text};
-use crate::written::{free, put};
+use crate::written::put;
 use crate::{CHIFF_ERROR_NULL_ARGUMENT, CHIFF_OK, Failure, fail};
 
 /// Writes a left hand under the track `json` describes, as `left_hand` says,
@@ -269,19 +269,6 @@ unsafe fn put_at(
     code
 }
 
-/// Frees what a `chiff_arrange_...` function put into its `out`; nothing for
-/// null.
-///
-/// # Safety
-///
-/// `notes` is null or what such a function put there, unchanged and not freed
-/// since.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn chiff_arrange_free(notes: *mut c_char) {
-    // SAFETY: the contract above is `free`'s.
-    unsafe { free(notes) }
-}
-
 #[cfg(test)]
 mod tests {
     use std::ffi::{CStr, CString};
@@ -296,6 +283,7 @@ mod tests {
 
     use super::*;
     use crate::tests::last_error;
+    use crate::written::chiff_string_free;
     use crate::{CHIFF_ERROR_BAD_JSON, CHIFF_ERROR_INVALID_HAND, CHIFF_ERROR_INVALID_KEY};
 
     /// Two bars of 4/4 in C major.
@@ -331,7 +319,7 @@ mod tests {
             let (json, hand) = (c(json), c(hand));
             let code = arrange(json.as_ptr(), hand.as_ptr(), &mut out, &mut place);
             let notes = (!out.is_null()).then(|| CStr::from_ptr(out).to_str().unwrap().to_owned());
-            chiff_arrange_free(out);
+            chiff_string_free(out);
             (code, notes, place)
         }
     }
@@ -633,7 +621,7 @@ mod tests {
         unsafe {
             let code = chiff_arrange_ornaments(json.as_ptr(), &mut out, &mut place);
             let signs = (!out.is_null()).then(|| CStr::from_ptr(out).to_str().unwrap().to_owned());
-            chiff_arrange_free(out);
+            chiff_string_free(out);
             (code, signs, place)
         }
     }
@@ -736,7 +724,7 @@ mod tests {
         let found = unsafe {
             assert_eq!(chiff_arrange_chords(tune.as_ptr(), &mut out), CHIFF_OK);
             let found = serde_json::from_slice::<Value>(CStr::from_ptr(out).to_bytes());
-            chiff_arrange_free(out);
+            chiff_string_free(out);
             found.unwrap()
         };
         assert_eq!(found, serde_json::from_str::<Value>(block()).unwrap());
@@ -755,7 +743,7 @@ mod tests {
             let code = chiff_arrange_voicings(chords.as_ptr(), &mut out);
             assert_eq!(code, CHIFF_OK);
             let keys = serde_json::from_slice::<Value>(CStr::from_ptr(out).to_bytes());
-            chiff_arrange_free(out);
+            chiff_string_free(out);
             keys.unwrap()
         };
         assert_eq!(keys, serde_json::from_str::<Value>(block()).unwrap());
@@ -788,10 +776,10 @@ mod tests {
             let code = chiff_arrange_strums(tune.as_ptr(), strumming.as_ptr(), &mut out);
             assert_eq!(code, CHIFF_OK, "{}", last_error());
             assert_eq!(read(CStr::from_ptr(out)), read(&expected));
-            chiff_arrange_free(out);
+            chiff_string_free(out);
             assert_eq!(chiff_arrange_grip(grip.as_ptr(), &mut out), CHIFF_OK);
             assert_eq!(read(CStr::from_ptr(out)), read(&keys));
-            chiff_arrange_free(out);
+            chiff_string_free(out);
             for (code, says) in [
                 (
                     chiff_arrange_strums(ptr::null(), strumming.as_ptr(), &mut out),
@@ -837,7 +825,7 @@ mod tests {
             unsafe {
                 assert_eq!(chiff_arrange_key(tune, &mut out), code);
                 assert_eq!((!out.is_null()).then(|| CStr::from_ptr(out)), key);
-                chiff_arrange_free(out);
+                chiff_string_free(out);
             }
         }
         // SAFETY: a C string and null.
@@ -972,7 +960,7 @@ mod tests {
                 chiff_arrange_left_hand(json, request, ptr::null_mut(), ptr::null_mut()),
                 CHIFF_ERROR_NULL_ARGUMENT
             );
-            chiff_arrange_free(ptr::null_mut());
+            chiff_string_free(ptr::null_mut());
         }
     }
 }

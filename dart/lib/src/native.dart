@@ -181,16 +181,12 @@ String _written(
   return _taken(out);
 });
 
-/// What a `chiff_arrange_` function put into [out], freed, or what another put
-/// there, freed by [free].
-String _taken(
-  Pointer<Pointer<Utf8>> out, [
-  void Function(Pointer<Utf8>) free = chiff_arrange_free,
-]) {
+/// What a `chiff_arrange_` function or `chiff_midi_read` put into [out], freed.
+String _taken(Pointer<Pointer<Utf8>> out) {
   try {
     return out.value.toDartString();
   } finally {
-    free(out.value);
+    chiff_string_free(out.value);
   }
 }
 
@@ -204,7 +200,7 @@ String midiJson(Uint8List bytes, String choices) => using((arena) {
       out,
     ),
   );
-  return _taken(out, chiff_midi_free);
+  return _taken(out);
 });
 
 AudioHandle newAudio(Float32List samples, int sampleRate) => using((arena) {

@@ -42,11 +42,6 @@ impl Renderer {
     pub fn with_data(self, data: Data) -> Renderer;
     pub fn sample_rate(&self) -> u32;
     pub fn render(&mut self, sound: &Sound) -> Result<Samples, Error>;
-    pub fn render_into(
-        &mut self,
-        sound: &Sound,
-        out: &mut Vec<f32>,
-    ) -> Result<usize, Error>;
 }
 impl Renderer {
     pub fn attack_point(&self, note: &Note) -> Result<Micros, Error>;
@@ -523,7 +518,6 @@ pub struct Voice {
     pub vowel_set: VowelSet,
     pub vibrato: f64,
     pub blend: VoiceBlend,
-    pub approach_for: Option<Micros>,
     // and private fields
 }
 impl Voice {
@@ -533,7 +527,6 @@ impl Voice {
     pub fn vowel_set(self, vowel_set: VowelSet) -> Voice;
     pub fn vibrato(self, share: f64) -> Voice;
     pub fn blend(self, blend: VoiceBlend) -> Voice;
-    pub fn approach_for(self, length: Micros) -> Voice;
 }
 
 #[derive(Default)]
@@ -954,7 +947,6 @@ pub enum Error {
     InvalidVibrato { vibrato: f64 },
     InvalidSinger { field: &'static str },
     InvalidVowel { at: Option<usize> },
-    InvalidApproach { approach: Micros },
     InvalidSpread { at: Option<usize> },
     InvalidRegistration,
     InvalidEmphasis { at: Option<usize> },

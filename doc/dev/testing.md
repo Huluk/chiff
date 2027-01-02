@@ -73,7 +73,7 @@ GitHub under Actions, Checks, "Run workflow" with the branch, or
   its neighbours or weak where it starts
   ([what is listed](../../crates/chiff-check/README.md#does-a-tune-come-out-even)).
 - **API**: setters and defaults, the renderer's checks and their order,
-  `render_into` leaving the buffer as it is on error, error messages.
+  error messages.
 - **Attack points** (`crates/chiff-check/tests/attack_points.rs`): where
   `Renderer::attack_point` puts a note's start against where the rendered note first comes
   within 10 dB of its level. The function reads the curves the models start by

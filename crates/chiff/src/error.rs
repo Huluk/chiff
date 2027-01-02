@@ -53,14 +53,6 @@ pub enum Error {
     /// change in any release; [`crate::revision`] of
     /// [`crate::InstrumentKind::Voice`] rises with its sound.
     InvalidVowel { at: Option<usize> },
-    /// A voice's [`crate::Voice::approach_for`] below 0; `approach` is the
-    /// length given.
-    ///
-    /// **Unstable**: the voice is still being tuned, and its interface will
-    /// grow (more of what sets singers apart). Its options and its sound may
-    /// change in any release; [`crate::revision`] of
-    /// [`crate::InstrumentKind::Voice`] rises with its sound.
-    InvalidApproach { approach: Micros },
     /// At the first note, in the order of the chord's pitches as given,
     /// whose offset is negative or at or after the chord's length: of
     /// `Spread::Offsets`, or of the roll `Spread::Natural` plays (a chord
@@ -159,9 +151,6 @@ impl fmt::Display for Error {
             }
             Error::InvalidSinger { field } => write!(f, "singer's {field} outside its range"),
             Error::InvalidVowel { at } => write!(f, "invalid vowel formants{}", At(*at)),
-            Error::InvalidApproach { approach } => {
-                write!(f, "approach sized for {} µs, below 0", approach.0)
-            }
             Error::InvalidSpread { at: Some(at) } => write!(f, "invalid spread at {at}"),
             Error::InvalidSpread { at: None } => {
                 write!(f, "offsets not one per note, or none of them 0")
@@ -279,12 +268,6 @@ mod tests {
             (
                 Error::InvalidSinger { field: "breath" },
                 "singer's breath outside its range",
-            ),
-            (
-                Error::InvalidApproach {
-                    approach: Micros(-1),
-                },
-                "approach sized for -1 µs, below 0",
             ),
         ];
         for (error, text) in cases {

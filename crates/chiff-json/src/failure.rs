@@ -43,7 +43,7 @@ codes! {
     CHIFF_ERROR_INVALID_VIBRATO = 16,
     /// An organ drawing no stops.
     CHIFF_ERROR_INVALID_REGISTRATION = 17,
-    // Unstable, as the voice: what 18 to 20 refuse may change in any
+    // Unstable, as the voice: what 18 and 19 refuse may change in any
     // release; their numbers are reserved.
     /// A voice's singer with a field outside the box the voice is tested
     /// over.
@@ -51,8 +51,7 @@ codes! {
     /// A voice's vowel whose formants lie outside 50 Hz to 10 kHz or do
     /// not rise as its singer sings them.
     CHIFF_ERROR_INVALID_VOWEL = 19,
-    /// A voice's `approach_for` below 0.
-    CHIFF_ERROR_INVALID_APPROACH = 20,
+    // 20 stood for a voice's approach, which is no longer the caller's.
     // Unstable, as the key: what 21 refuses may change in any release.
     /// A note's `key` outside 0..=127.
     CHIFF_ERROR_INVALID_KEY = 21,
@@ -221,7 +220,6 @@ fn code_of(error: &Error) -> i32 {
         Error::InvalidRegistration => CHIFF_ERROR_INVALID_REGISTRATION,
         Error::InvalidSinger { .. } => CHIFF_ERROR_INVALID_SINGER,
         Error::InvalidVowel { .. } => CHIFF_ERROR_INVALID_VOWEL,
-        Error::InvalidApproach { .. } => CHIFF_ERROR_INVALID_APPROACH,
         Error::InvalidKey { .. } => CHIFF_ERROR_INVALID_KEY,
         Error::InvalidA4(_) => CHIFF_ERROR_INVALID_A4,
         Error::InvalidTuning { .. } => CHIFF_ERROR_INVALID_TUNING,
