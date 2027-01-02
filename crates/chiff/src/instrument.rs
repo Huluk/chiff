@@ -711,7 +711,7 @@ impl Instrument {
 pub fn revision(instrument: InstrumentKind) -> u32 {
     match instrument {
         InstrumentKind::Claves | InstrumentKind::Metronome => 1,
-        InstrumentKind::PluckedCello => 2,
+        InstrumentKind::PluckedCello => 3,
         InstrumentKind::PlainTone => 3,
         InstrumentKind::Cello => 5,
         InstrumentKind::Piano | InstrumentKind::Clarinet => 7,
@@ -794,7 +794,7 @@ mod tests {
             let (organ, voice) = (kind == InstrumentKind::Organ, kind == InstrumentKind::Voice);
             let keyboard = matches!(kind, InstrumentKind::Piano | InstrumentKind::Harpsichord);
             let raised = match kind {
-                InstrumentKind::PluckedCello => 2,
+                InstrumentKind::PluckedCello => 3,
                 InstrumentKind::PlainTone => 3,
                 InstrumentKind::Cello => 5,
                 InstrumentKind::Piano | InstrumentKind::Clarinet => 7,

@@ -216,6 +216,41 @@ fn emphasis(changes: &[&Change], from: f64) -> Emphasis {
     }
 }
 
+/// When a partial is as loud as it strikes the ear, in s after the onset.
+const STRIKES: f64 = 0.02;
+
+/// Turns down each partial above the first that stands out: over `most` dB louder,
+/// beside its string, than the median string up to `within` semitones off has the same
+/// partial. One that strikes alone is heard as a tone of its own.
+fn none_stands_out(strings: &[Pluck], most: f64, within: f64) -> Vec<Pluck> {
+    let beside = |swings: &[Swing], n: u32| {
+        let power = |s: &Swing| (s.size * (-s.loss * STRIKES).exp()).powi(2);
+        let all: f64 = swings.iter().map(power).sum();
+        let of: f64 = swings.iter().filter(|s| s.partial == n).map(power).sum();
+        db(of / all)
+    };
+    let kept = |(key, swings): &Pluck| {
+        let near = |other: &&Pluck| {
+            other.0 != *key && (f64::from(other.0) - f64::from(*key)).abs() <= within
+        };
+        let down = |n: u32| {
+            let others = strings.iter().filter(near).filter(|other| {
+                // One without it was heard too little to tell.
+                other.1.iter().any(|s| s.partial == n)
+            });
+            let others: Vec<f64> = others.map(|other| beside(&other.1, n)).collect();
+            let over = median(&others).map_or(0.0, |usual| beside(swings, n) - usual - most);
+            if n == 1 { 0.0 } else { over.max(0.0) }
+        };
+        let swing = |s: &Swing| Swing {
+            size: s.size * 10f64.powf(-down(s.partial) / 20.0),
+            ..*s
+        };
+        (*key, swings.iter().map(swing).collect())
+    };
+    strings.iter().map(kept).collect()
+}
+
 /// Turns the partials of the string on `key` against each other, the swings of each
 /// together, until its note peaks as little as it can: a recorded pluck peaks higher
 /// against its loudness than chiff lets a note, and how partials stand to each other
@@ -422,6 +457,7 @@ impl Recipe for PizzicatoRecipe {
             let on: Vec<Pluck> = on.collect();
             strings.extend(strings::evened(&on, evened, neighbours));
         }
+        let mut strings = none_stands_out(&strings, limit("stands_out_db")?, neighbours);
         let plays = |string: (u8, &[Whole]), hz: f64, slip: Option<f64>| {
             tuning::heard(&taps, string, hz, slip)
         };

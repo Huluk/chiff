@@ -8,7 +8,7 @@ Level: **fitted by this recipe.** `emit --refit` writes
 [`inputs.toml`](inputs.toml), and `check` compares the two again. By hand, each with
 who, when and why in `inputs.toml`:
 
-- how weak a fundamental may be, how high a note may peak, and how far a string is drawn
+- how weak a fundamental may be, how far a partial may stand out, how high a note may peak, and how far a string is drawn
   to its neighbours (`[limits]`);
 - which share of the difference between two plucks is chance (`[limits]`);
 - that the recorded cello's wood gives way to that of the bowed cello in chiff, all of it
@@ -59,6 +59,9 @@ are. Of each key the mf plucks are taken on the highest string that has it, draw
 to their neighbours on that string. G5 is left out (`left_out`): its octave outlasts its
 fundamental, and it was heard an octave high. Then, as chiff plays each:
 
+- a partial that stands out is turned down (`stands_out_db`): from the second up, none
+  strikes over 4 dB louder, beside its string, than on the median string within six
+  semitones. On C4 and C♯4 the fourth partial did by 10 to 15 dB and was heard as a pling;
 - its partials are turned against each other, in steps of a sixth of a turn, until the
   note peaks as little as it can (`less_peaked`): 1 to 4 dB less. How partials stand to
   each other at the start is hardly heard;
@@ -163,17 +166,17 @@ the onset, as the RMS difference in dB, the median over the keys of a range:
 
 | keys from | 1.5 ms | 3 ms | 6 ms | 10 ms | 15 ms | 25 ms |
 |---|---|---|---|---|---|---|
-| 36 | 4.9 | 4.0 | 4.2 | 3.2 | 3.2 | 3.1 |
-| 43 | 6.0 | 5.8 | 5.3 | 5.3 | 5.3 | 5.2 |
-| 50 | 10.1 | 10.2 | 8.9 | 8.3 | 8.3 | 8.1 |
-| 57 | 5.7 | 6.0 | 5.6 | 5.7 | 5.5 | 5.7 |
-| 69 | 9.6 | 10.3 | 10.9 | 11.3 | 11.9 | 13.2 |
+| 36 | 5.0 | 5.2 | 4.8 | 4.5 | 4.3 | 4.1 |
+| 43 | 6.5 | 6.5 | 6.6 | 6.6 | 6.2 | 6.3 |
+| 50 | 10.1 | 10.3 | 8.9 | 8.3 | 8.3 | 8.1 |
+| 57 | 5.7 | 6.1 | 5.7 | 5.6 | 5.7 | 6.5 |
+| 69 | 9.1 | 10.0 | 10.6 | 11.0 | 11.7 | 13.2 |
 
 Against the recordings as they are, over the twelve notes that `listen` plays at mf, chiff
-is within 3 dB in each third of an octave from 63 to 500 Hz, 2 to 7 dB weaker from 800 Hz
-to 1.3 kHz and at 2 kHz, and 4 to 21 dB weaker from 2.5 to 6.3 kHz: that is the wood taken
-off, and above 4 kHz the click of the finger, which chiff lacks. At 630 Hz and 1.6 kHz it
-is 6 dB stronger.
+is within 3 dB in each third of an octave from 63 to 800 Hz but one, 6 dB stronger at
+630 Hz, and 7 to 12 dB weaker from 1 to 2 kHz but 3 stronger at 1.6 kHz: that is the wood
+and the partials turned down. At 2.5 kHz it is 21 dB weaker, and up to 13 from there to
+6.3 kHz, where it lacks the click of the finger as well.
 
 `chiff-tune verify pizzicato` passes, every note within 4.4 cents, with limits of its own:
 

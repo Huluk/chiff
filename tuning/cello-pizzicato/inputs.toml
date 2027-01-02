@@ -42,6 +42,12 @@ by = "claude"
 date = "2027-01-01"
 why = "where the fit of the body's resonances starts: the peaks of what the plucks from F#4 up have beside their strings, averaged"
 
+[limits.stands_out_db]
+value = 4.0
+by = "claude"
+date = "2027-01-02"
+why = "Lars, on chords with C#4 and E4, and D4: a bright pling. The fourth partials of C4 and C#4, at 1.05 and 1.1 kHz, were as loud to the ear (A-weighted) as all below 800 Hz as they strike, then fell to a third within 30 to 55 ms; they lay 10 to 15 dB above those of the strings around. 4 dB leaves each string some colour of its own"
+
 [limits.wood_share]
 value = 1.0
 by = "claude"
