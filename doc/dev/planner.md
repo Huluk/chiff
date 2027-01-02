@@ -289,7 +289,7 @@ The rules of this version:
   organ accent by time instead (Tontreffer's agogic accents): in a
   melody of more than one note, or of one starting after 0 (a rest
   before it), a note of weight 1 starts a sixth of its length late, at
-  most 30 ms. On the harpsichord a note from 0.5 to below 1 stops at its
+  most 30 ms, on the harpsichord 60. On the harpsichord a note from 0.5 to below 1 stops at its
   end at the latest (no ring into the next; the organ's rings on); below
   0.5, on the organ only where articulated, it is held 82 % of its
   length (from 0.3), 65 % (from 0.15) or 58 %, at least 50 ms, never
@@ -299,7 +299,12 @@ The rules of this version:
   melodies without weights: at its gain, and on the harpsichord and the
   organ on time and held as written. Weight 0 is −2 dB, and held 58 % on
   the harpsichord and the articulated organ, as in the app. Neither is
-  ever accented by loudness. In a harmony the harpsichord's rules are the
+  ever accented by loudness in the app; here the harpsichord is, by half as many dB as the
+  others. Both are the owner's choice (2027-01-02): its hardest touch is some 3 dB stronger than
+  its gentlest (MacRitchie and Nuti 2015, on a harpsichord of 1788), and an accent is
+  heard from a gap longer by 5 to 10 % of the beat (Povel and Okkerman 1981; read in
+  abstract only), 60 ms at 100 beats a minute. No measurement of how late harpsichordists
+  play a downbeat was found. In a harmony the harpsichord's rules are the
   same, but what starts together in both hands (the chords above, over both) is
   late together, by a sixth of its shortest note at its strongest weight, so
   that a chord stays one; each note is held short by its own weight and

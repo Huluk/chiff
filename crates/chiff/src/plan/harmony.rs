@@ -72,6 +72,8 @@ pub(crate) struct HarmonyNote {
     pub(crate) start: Micros,
     pub(crate) length: Micros,
     pub(crate) weight: Option<f64>,
+    /// The weight its level is accented by.
+    pub(crate) loud_as: Option<f64>,
     pub(crate) gain: f64,
     pub(crate) hand: Hand,
     pub(crate) join: Join,
@@ -411,7 +413,8 @@ impl Rules<'_> {
     fn levels_of(&self, notes: &[Written]) -> Vec<Levelled> {
         let mut out = Vec::new();
         for group in self.chords_of(notes) {
-            let weight = group.iter().map(|n| n.weight).fold(None, stronger);
+            let loud_as = group.iter().map(|n| self.notes[n.note].loud_as);
+            let weight = loud_as.fold(None, stronger);
             let accent = weight.map_or(1.0, |w| accent::gain(self.kind, w));
             let chord = self.one_per_pitch(&group);
             let top = self.setting.leading.lead.then(|| self.lead_of(&group));
@@ -505,7 +508,7 @@ impl Rules<'_> {
                 continue;
             };
             if chords.len() > 1 || chord[0].start > LEAD {
-                let delay = accent::delay(weight, shortest);
+                let delay = accent::delay(self.kind, weight, shortest);
                 late.extend(chord.iter().map(|n| (n.start, delay)));
             }
         }

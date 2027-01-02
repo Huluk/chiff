@@ -303,12 +303,16 @@ pub fn play_ornaments(
                     slurred_db += if up { HAMMERED_DB } else { PULLED_DB };
                 }
             }
-            // Neither an organ's keys nor a harpsichord's can play softer.
+            // An organ's keys cannot play softer, a harpsichord's hardly.
             if !by_time {
                 let room = (MAX_BOOST_DB - next.gain_db).max(0.0);
                 let passing = slurs_since == 1 && up && i + 1 < parts.len();
                 let passing_db = if passing { PASSING_DB } else { 0.0 };
                 next.gain_db += (part.db + slurred_db + passing_db).min(room);
+            }
+            // Below its weight may change for its time alone.
+            if by_time {
+                next.loud_as = note.loud_as.or(note.weight);
             }
             next.goes_on = i + 1 < parts.len();
             next.ornaments = Some(note.pitch);
@@ -1403,7 +1407,7 @@ mod tests {
         assert_eq!(first(organ(), 900, Ornament::Cut), 45);
     }
 
-    /// Every note is as loud on a harpsichord, whose keys play no softer, and each but
+    /// Every note is as loud on a harpsichord, accented as the note written, and each but
     /// the last held for its length on a weak beat too; its trills stay quick.
     #[test]
     fn plays_a_harpsichords_ornaments_evenly() {
@@ -1424,7 +1428,10 @@ mod tests {
             let mut notes: Vec<_> = played.events[1..].iter().collect();
             notes.rotate_left(1);
             let of = |event: &&Event| match event {
-                Event::Note(note) => (note.gain_db, note.weight),
+                Event::Note(note) => {
+                    assert_eq!(note.loud_as, Some(0.3));
+                    (note.gain_db, note.weight)
+                }
                 _ => panic!("not a note"),
             };
             let (last, others) = notes.split_last().unwrap();

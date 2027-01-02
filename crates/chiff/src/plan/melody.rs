@@ -337,7 +337,7 @@ fn late(kind: InstrumentKind, notes: &[MelodyEvent], k: usize) -> Micros {
     let note = &notes[k];
     match note.weight {
         Some(weight) if accent::by_time(kind) && (notes.len() > 1 || note.start > LEAD) => {
-            accent::delay(weight, note.length)
+            accent::delay(kind, weight, note.length)
         }
         _ => Micros(0),
     }

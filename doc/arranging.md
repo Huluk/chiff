@@ -313,7 +313,7 @@ stand out about as much as pianists have them.
 
 - It is for a track without dynamics. On one with them it comes on top.
 - It works on a melody and a harmony. The organ and the harpsichord come back as
-  they are, as their keys sound as loud however they are struck.
+  they are, as their keys sound as loud, or nearly, however they are struck.
 - The cello [phrases a melody](instruments/cello.md#phrasing) by itself, so here it only
   gets the small variations.
 - Phrases are found from the notes: rests, long notes and leaps. Give the notes their
@@ -467,7 +467,7 @@ event in the track. A note too short for its ornament stays as written.
 - The organ plays them legato, whatever its touch, and every note as loud. Its trills,
   mordents and turns are slower where the note is long enough, up to 125 ms a note, so
   that the pipes speak.
-- The harpsichord plays every note as loud, too. Its closing trills and half trills stay
+- The harpsichord plays every note as loud as the one written, too. Its closing trills and half trills stay
   quick on a long note.
 - A run divides the time up to the next note, a rest before it too, into `parts`; its
   notes are the last ones and the note is held until then. `Run { notes: 3, parts: 8 }`

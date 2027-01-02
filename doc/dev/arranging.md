@@ -842,7 +842,8 @@ harpist more, and otherwise than before.
   avoided after itself, as the composers rather repeat it, and a note is leaned on from
   below also where the tune comes home, as Couperin ends his preludes.
 
-  The harpsichord accents by time and holds the notes on weak beats short. In an ornament
+  The harpsichord accents mostly by time and holds the notes on weak beats short. All notes of
+  an ornament are as loud as the note's weight makes it (`TrackNote::loud_as`). In an ornament
   only the last one is: each of a trill held for 82 % would leave holes in it.
 - **`Hymn`**, the usual style of the organ, after three German books for organists
   ([credits](../../CREDITS.md)):

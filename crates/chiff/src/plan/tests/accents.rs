@@ -1,4 +1,4 @@
-//! Accents by weight of the harpsichord in a harmony: by time.
+//! Accents by weight of the harpsichord in a harmony: by time, and a little by loudness.
 
 use super::*;
 use crate::Hand;
@@ -43,8 +43,8 @@ fn accents_a_harpsichords_harmony_by_time() {
             (600, 1092),
             (1200, 1800),
             (1800, 1930),
-            (2030, 2600),
-            (2030, 2600),
+            (2060, 2600),
+            (2060, 2600),
         ]
     );
 }
@@ -57,7 +57,7 @@ fn starts_a_chord_alone_on_time() {
         keys.map(|key| weighed(key, start, 600, 1.0)).collect()
     };
     assert_eq!(held(harpsichord(), chord(0)), [(0, 600); 3]);
-    assert_eq!(held(harpsichord(), chord(500)), [(530, 1100); 3]);
+    assert_eq!(held(harpsichord(), chord(500)), [(560, 1100); 3]);
 }
 
 /// Without weights nothing moves, nor with them on the piano, which accents by
@@ -76,5 +76,35 @@ fn moves_no_other_harmony() {
     for weight in [0.3, 1.0] {
         let unweighted = held(piano(), plain(None));
         assert_eq!(held(piano(), plain(Some(weight))), unweighted);
+    }
+}
+
+/// A harpsichord's chord is 1 dB louder on a downbeat, as much softer on the
+/// weakest places; an ornament as loud as the note it is on, though held on.
+#[test]
+fn accents_a_harpsichords_harmony_by_a_decibel() {
+    let levels = |weight, ornamented| {
+        let notes = vec![
+            weighed(64, 600, 900, weight),
+            weighed(48, 600, 900, weight).hand(Hand::Lower),
+        ];
+        let events = notes.into_iter().map(Event::Note).collect();
+        let style = Style::Harmony(Lead::Equal);
+        let mut track = Track::new(harpsichord(), style, events);
+        if ornamented {
+            track = crate::play_ornaments(track, &[(0, crate::Ornament::Trill)], None);
+        }
+        let plan = at_once().plan(&track).unwrap();
+        let levels = plan.placements().iter().map(|p| p.gain * p.level);
+        levels.collect::<Vec<_>>()
+    };
+    for (weight, db) in [(1.0, 1.0), (0.3, 0.0), (0.0, -1.0)] {
+        for ornamented in [false, true] {
+            let levels = levels(weight, ornamented);
+            assert!(levels.len() > if ornamented { 4 } else { 1 });
+            for level in levels {
+                assert!((level - from_db(db)).abs() < 1e-9, "{weight}: {level}");
+            }
+        }
     }
 }
