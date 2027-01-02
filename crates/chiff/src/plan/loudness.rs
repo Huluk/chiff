@@ -8,6 +8,7 @@ use crate::instrument::{
 };
 use crate::math;
 use crate::math::note_of;
+use crate::plan::legato::LegatoKind;
 use crate::plan::mix::level_at;
 use crate::plan::slurred;
 use crate::plan::{Clip, ClipId, Placement, Plan, Skip};
@@ -99,6 +100,12 @@ impl Course {
             }
         };
         let Some(sound) = clip.sound() else {
+            if let Some(LegatoKind::Bowed(passage)) = clip.as_legato().map(|legato| &legato.kind) {
+                return Course {
+                    loudness: NOTE_LOUDNESS + passage.louder(),
+                    shape: Shape::Held(VOICE_RISE),
+                };
+            }
             return match slurred::first_of(clip) {
                 Some(first) => note(first.hz),
                 None => Course {

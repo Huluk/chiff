@@ -98,6 +98,8 @@ extern "C" {
 #define CHIFF_ERROR_INVALID_STEREO 38
 /* A room of no known kind, or its amount not in 0 to 1. */
 #define CHIFF_ERROR_INVALID_ROOM 39
+/* Notes of a harmony that one player cannot hold at once, as on a cello. */
+#define CHIFF_ERROR_UNREACHABLE_CHORD 40
 
 /* Measured data for the renderer: NULL, or chiff_organ_data(). */
 typedef struct ChiffData ChiffData;

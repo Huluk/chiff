@@ -52,6 +52,33 @@ A melody (`Style::Melody`) is rendered in passages (`passage.rs`), each a phrase
 - **Hair**: noise as the string slips, once a period, through the same wood; more
   as the bow catches the string, and as it turns.
 
+## Two strings
+
+A harmony (`Style::Harmony`) is one cello: `plan/together.rs` makes moments of it, each
+from one start of notes to the next, `hand.rs` finds the strings, `together.rs` the
+bows, and `bow.rs` (`play_together`) renders them.
+
+- **Strings**: of all ways to play the whole track, the one with the hand lowest, by
+  dynamic programming over the moments. A note keeps its string for as long as it sounds.
+  Two notes lie on neighbouring strings, two fingers 4 semitones apart at most, 5 with
+  the thumb on the strings, from 7 above the open string on; an open string needs none.
+  The lower note lies on the higher string only where the hand would else go 10
+  semitones higher. This model of the hand is by judgement, held against no cellist.
+- **Line**: what starts at each moment, its highest note or that of the given line, is
+  the melody that the bow is phrased and turned by, as in `Style::Melody`, but that the
+  bow turns for a pitch struck again on either string, and stays for a note that
+  started on it and ends within 2 s of its start. Who leads is another matter: of all
+  that sounds then, the given line, else the highest.
+- **One bow**: the strings share the arm, its tremble and its strays, and the hand its
+  vibrato, both drawn from the line's note and counted from the bow's start, also where
+  a string comes in later. What a string does by itself (its scratch, its strays of
+  pitch, its edge) is its own.
+- **One body**: both strings drive the same wood. Two notes peak at up to 0.97 in one of
+  40 tunes of random intervals, where a melody does at 0.68, and a clip above 0.89 is
+  turned down whole, by 0.8 dB there.
+- **Ringing**: a string left rings on by its own time, and fades where it is bowed again.
+- **One by one**: a harmony without two notes at once is the melody, sample by sample.
+
 The piano's board has only resonances drawn at random, one like another; the
 cello's strongest are its own, measured.
 

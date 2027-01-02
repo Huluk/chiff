@@ -298,7 +298,7 @@ fn slurs_long_notes_where_asked() {
         // A voice glides to every new pitch.
         assert_eq!(mixed(&slur).1 == by_rule, sung, "{instrument:?}");
         // The breath of a wind goes on: read from its entry, not from its attack.
-        if instrument.supports(Capability::Harmony) {
+        if matches!(instrument, Instrument::Flute(_) | Instrument::Clarinet(_)) {
             let plan = session().plan(&slur).unwrap();
             let entered = |p: &Placement| matches!(p.skip, Skip::RisingFrom { .. });
             let entered: Vec<_> = plan.placements().iter().map(entered).collect();

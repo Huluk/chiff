@@ -59,7 +59,7 @@ fn keeps_its_strings_at_any_a4() {
         };
         for open in [36, 43, 50, 57] {
             let key = super::key_on(&cello, hz(open) * a4 / 440.0);
-            let string = super::strings::string_of(key);
+            let string = &super::strings::VOICES[super::strings::string_of(key)];
             assert_eq!(string.lowest, f64::from(open), "{a4}");
         }
     }

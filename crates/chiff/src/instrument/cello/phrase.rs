@@ -326,6 +326,7 @@ pub(super) fn lead(notes: &[Bowed], written: &[f64], rate: u32) -> Vec<Led> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::strings::string_of;
     use super::*;
 
     const RATE: u32 = 48_000;
@@ -343,7 +344,9 @@ mod tests {
                 ahead = f64::min(0.035, rest / 2.0);
                 Bowed {
                     hz: 440.0 * (f64::from(key - 69) / 12.0).exp2(),
-                    key: f64::from(key),
+                    string: string_of(f64::from(key)),
+                    open: false,
+                    share: 1.0,
                     start,
                     written,
                     end,
@@ -422,7 +425,9 @@ mod tests {
                 let end = start + length * RATE as usize / 1000;
                 notes.push(Bowed {
                     hz: hz(key),
-                    key: f64::from(key),
+                    string: string_of(f64::from(key)),
+                    open: false,
+                    share: 1.0,
                     start,
                     written: start,
                     end,

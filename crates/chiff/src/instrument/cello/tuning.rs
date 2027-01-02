@@ -1,11 +1,13 @@
 //! What the cello's recipe (`tuning/cello`) sees of the constants here.
 
 use super::bow::*;
+use super::hand::{CROSSED, HIGHEST as HIGHEST_FINGER, SPAN, THUMB};
 use super::phrase::*;
 use super::recorded;
 use super::strings::VOICES;
 use super::wood::{FINE, FINE_LEVEL, FINE_RINGS, FINES};
 use super::{LONGEST_BOW, RELEASE, SHORT_REST, SLUR_LIMIT, TURN, attack_at};
+use crate::plan::together::{LATE, UNDER_DB};
 
 /// The resonances of the wood as measured: of each its Hz, its quality, and
 /// what it answers in phase with the string and a quarter of a period off.
@@ -110,5 +112,10 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("wavers", pair(WAVERS)),
         ("comes", vec![COMES]),
         ("note_strength", vec![NOTE_STRENGTH]),
+        ("under_db", vec![UNDER_DB]),
+        ("late_ms", ms(LATE.0)),
+        ("span", vec![SPAN.0, SPAN.1, THUMB]),
+        ("highest_finger", vec![HIGHEST_FINGER]),
+        ("crossed", vec![CROSSED]),
     ]
 }

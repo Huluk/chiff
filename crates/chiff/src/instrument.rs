@@ -276,7 +276,8 @@ impl Clarinet {
 /// The cello, by default bowed. A note is bowed for its length and rings on for 600 ms
 /// once the bow has left; so is a note of a melody before a rest and its last. A
 /// note of a melody slurred to the one before stays on its bow; any other turns
-/// the bow. Plucked ([`CelloTechnique::Pizzicato`]), a note dies away by itself and is
+/// the bow. In a harmony it plays two notes at once, on two of its four strings.
+/// Plucked ([`CelloTechnique::Pizzicato`]), a note dies away by itself and is
 /// stopped at its end.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq)]
@@ -666,7 +667,11 @@ impl Instrument {
                 )
                 | (
                     InstrumentKind::Cello,
-                    Capability::Note | Capability::Tongued | Capability::Slur | Capability::Melody
+                    Capability::Note
+                        | Capability::Tongued
+                        | Capability::Slur
+                        | Capability::Melody
+                        | Capability::Harmony
                 )
                 | (
                     InstrumentKind::Voice,
@@ -807,7 +812,7 @@ mod tests {
                     Capability::Swell => organ,
                     Capability::Pedal => piano,
                     Capability::Melody => !percussion,
-                    Capability::Harmony => !percussion && !voice && !cello,
+                    Capability::Harmony => !percussion && !voice,
                     Capability::Tongued => wind || cello,
                     Capability::Slur => wind || voice || cello || guitar,
                     Capability::Hit => percussion,

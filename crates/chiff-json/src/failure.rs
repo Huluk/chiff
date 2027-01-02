@@ -90,6 +90,8 @@ codes! {
     CHIFF_ERROR_INVALID_STEREO = 38,
     /// A room of no known kind, or its amount not in 0 to 1.
     CHIFF_ERROR_INVALID_ROOM = 39,
+    /// Notes of a harmony that one player cannot hold at once.
+    CHIFF_ERROR_UNREACHABLE_CHORD = 40,
 }
 
 /// Where a planning error lies: its track, and its event (its index in the
@@ -200,7 +202,8 @@ fn event_of(error: &Error) -> Option<usize> {
         | Error::InvalidGain { at, .. } => *at,
         Error::InvalidStart { at, .. }
         | Error::InvalidWeight { at, .. }
-        | Error::InvalidEvent { at } => Some(*at),
+        | Error::InvalidEvent { at }
+        | Error::UnreachableChord { at, .. } => Some(*at),
         _ => None,
     }
 }
@@ -233,6 +236,7 @@ fn code_of(error: &Error) -> i32 {
         Error::InvalidPan { .. } => CHIFF_ERROR_INVALID_PAN,
         Error::InvalidStereo { .. } => CHIFF_ERROR_INVALID_STEREO,
         Error::InvalidRoom { .. } => CHIFF_ERROR_INVALID_ROOM,
+        Error::UnreachableChord { .. } => CHIFF_ERROR_UNREACHABLE_CHORD,
         _ => CHIFF_ERROR_OTHER,
     }
 }

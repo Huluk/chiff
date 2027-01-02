@@ -52,4 +52,6 @@ error returned:
    what is not supported. Then in a melody the notes by start, one
    starting before the one before it ends (`InvalidEvent`).
 4. The track as a whole: the instrument's options (`InvalidVibrato`),
-   then the track's own gain (`InvalidGain` with `at: None`).
+   then the track's own gain (`InvalidGain` with `at: None`), then on the cello
+   whether a hand can hold a harmony (`UnreachableChord`) and its slurs
+   (`Unsupported { .., Slur }`).

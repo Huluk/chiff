@@ -6,9 +6,9 @@
 
 use core::fmt::Write;
 
-use super::bow::{Bowed, play};
+use super::bow::{Bowed, play, play_together};
 use super::phrase::{Led, lead};
-use super::strings::string_of;
+use super::together::{Stop, goes_on, strokes};
 use super::{RELEASE, bowed, close};
 use crate::instrument::Cello;
 use crate::plan::legato::{Legato, Step};
@@ -29,6 +29,9 @@ pub(crate) struct Passage {
     down: bool,
     /// How its bows are led, none in a melody of one bow.
     led: Vec<Led>,
+    /// Of a harmony, what its strings do on each note of its steps, which are its
+    /// line; of a melody none.
+    stops: Vec<Vec<Stop>>,
 }
 
 /// A passage of a melody: its first note and how many it plays, the steps from
@@ -42,10 +45,12 @@ pub(crate) struct Played {
 }
 
 /// The passages of the melody of `steps` on `cello`, drawn from `seed`, at `rate`, phrased by
-/// `written`, the Hz of each of its notes, or of the one that it ornaments.
+/// `written`, the Hz of each of its notes, or of the one that it ornaments. Of a
+/// harmony the steps are its line, with the `stops` of each note; of a melody none.
 pub(crate) fn passages(
     cello: &Cello,
     steps: &[Step],
+    stops: &[Vec<Stop>],
     written: &[f64],
     seed: i64,
     rate: u32,
@@ -64,7 +69,12 @@ pub(crate) fn passages(
         };
         let opens = led.iter().any(|led| led.opens && led.start == note.start);
         let long = (note.start - notes[from].start) as f64 / f64::from(rate);
-        if opens && !note.slurred && (parts(&notes[i - 1], note) || long > LONG) {
+        let parts = if stops.is_empty() {
+            parts(&notes[i - 1], note)
+        } else {
+            !notes[i - 1].joined || !goes_on(&stops[i - 1], &stops[i])
+        };
+        if opens && !note.slurred && (parts || long > LONG) {
             firsts.push(i);
         }
     }
@@ -88,6 +98,11 @@ pub(crate) fn passages(
                         .filter(|led| own.contains(&led.start))
                         .copied()
                         .collect(),
+                    stops: if stops.is_empty() {
+                        Vec::new()
+                    } else {
+                        stops[first.saturating_sub(1)..(end + 1).min(stops.len())].to_vec()
+                    },
                 },
                 steps: at[first.saturating_sub(1)]..at.get(end).map_or(steps.len(), |&at| at + 1),
             }
@@ -98,8 +113,7 @@ pub(crate) fn passages(
 /// Whether the string need not swing on from `last` into `next`: after a rest, on
 /// another string or at another pitch.
 fn parts(last: &Bowed, next: &Bowed) -> bool {
-    let string = |note: &Bowed| string_of(note.key).lowest;
-    !last.joined || string(last) != string(next) || last.hz != next.hz
+    !last.joined || last.string != next.string || last.hz != next.hz
 }
 
 /// The notes of `melody`, a passage on `cello`, from the first it plays on, at sample 0; how
@@ -166,12 +180,38 @@ pub(crate) fn render(
         .collect();
     let start = out.len();
     let (count, down) = (passage.count, passage.down);
-    play(&notes, count, &led, down, total, cello.vibrato, rate, out);
+    if passage.stops.is_empty() {
+        play(&notes, count, &led, down, total, cello.vibrato, rate, out);
+    } else {
+        let stops = &passage.stops[usize::from(passage.before)..];
+        let bows = strokes(&notes, stops, rate);
+        let of_next = notes[count..].iter().any(|next| !next.slurred);
+        let count = bows.len() - usize::from(of_next);
+        play_together(&bows, count, &led, down, total, cello.vibrato, rate, out);
+    }
     close(rate, &mut out[start..]);
     total
 }
 
 impl Passage {
+    /// How many dB louder its two strings are than one, on average.
+    pub(crate) fn louder(&self) -> f64 {
+        let (mut power, mut long) = (0.0, 0.0);
+        for stops in &self.stops {
+            let length = |stop: &Stop| stop.length.0 as f64;
+            long += stops.iter().map(length).fold(0.0, f64::max);
+            power += stops
+                .iter()
+                .map(|stop| stop.share.powi(2) * length(stop))
+                .sum::<f64>();
+        }
+        if power > 0.0 && long > 0.0 {
+            10.0 * (power / long).log10()
+        } else {
+            0.0
+        }
+    }
+
     /// Writes to `id` what its samples depend on, its steps aside.
     pub(crate) fn write_id(&self, id: &mut String) {
         let (before, down) = (u8::from(self.before), u8::from(self.down));
@@ -179,6 +219,10 @@ impl Passage {
         for led in &self.led {
             let [level, from, to, fullest] = led.shape().map(f64::to_bits);
             let _ = write!(id, "-w{level:016x}_{from:016x}_{to:016x}_{fullest:016x}");
+        }
+        for stops in &self.stops {
+            id.push_str("-on");
+            stops.iter().for_each(|stop| stop.write_id(id));
         }
     }
 }

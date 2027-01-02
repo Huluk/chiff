@@ -18,6 +18,7 @@ use crate::plan::pedal;
 use crate::plan::placement::{GoesOn, Placement, Skip, TrackFade};
 use crate::plan::release;
 use crate::plan::slurred::{self, Unslurred};
+use crate::plan::together;
 use crate::plan::track::{
     Event, Hand, Lead, NoteEnd, OnBeat, Pitch, Style, Track, TrackChord, Variation,
 };
@@ -350,6 +351,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     let alone = track.style == Style::Single && instrument.supports(Capability::Tongued);
     let harmonic = matches!(track.style, Style::Harmony(_));
     let strung = instrument.kind() == InstrumentKind::Guitar;
+    // One bow on all its strings.
+    let together = harmonic && instrument.kind() == InstrumentKind::Cello;
     let factor = track.tempo_factor;
     if harmonic && (!factor.is_finite() || factor <= 0.0) {
         return Err(Error::InvalidTempoFactor {
@@ -413,7 +416,8 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
             Event::Note(note) => {
                 let hz = session.hz(note.pitch, at)?;
                 // Whether there is a note before it is seen once all are known.
-                let slurs = lined && instrument.supports(Capability::Slur) || harmonic && strung;
+                let slurs = (lined || together) && instrument.supports(Capability::Slur)
+                    || harmonic && strung;
                 let joined = match note.join {
                     Join::Slur if slurs => Ok(Onset::Natural),
                     join => onset(instrument, join),
@@ -449,6 +453,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                     voiced.push(HarmonyNote {
                         at,
                         hz,
+                        written_hz: session.hz(note.ornaments.unwrap_or(note.pitch), at)?,
                         key: key_of(note.pitch),
                         start,
                         length: note.length,
@@ -545,6 +550,7 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
                         voiced.push(HarmonyNote {
                             at,
                             hz,
+                            written_hz: hz,
                             key: key_of(pitch),
                             start: Micros(start.0 + late),
                             length: Micros(chord.length.0 - late),
@@ -677,26 +683,26 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
     let closing = closing.and_then(Closing::fades).unwrap_or(Micros(0));
     let sections: Vec<Micros> = track.sections.iter().map(|&at| led(at)).collect();
     let mut placed = Vec::new();
-    if harmonic {
-        let leading = match &track.style {
-            Style::Harmony(Lead::Given(sung)) => Leading {
-                lead: true,
-                sung: sung
-                    .iter()
-                    .map(|&(at, pitch)| (led(at), key_of(pitch)))
-                    .collect(),
-                ..Leading::default()
-            },
-            Style::Harmony(Lead::None) => Leading::default(),
-            Style::Harmony(Lead::Equal) => Leading {
-                equal: true,
-                ..Leading::default()
-            },
-            _ => Leading {
-                lead: true,
-                ..Leading::default()
-            },
-        };
+    let leading = match &track.style {
+        Style::Harmony(Lead::Given(sung)) => Leading {
+            lead: true,
+            sung: sung
+                .iter()
+                .map(|&(at, pitch)| (led(at), key_of(pitch)))
+                .collect(),
+            ..Leading::default()
+        },
+        Style::Harmony(Lead::None) => Leading::default(),
+        Style::Harmony(Lead::Equal) => Leading {
+            equal: true,
+            ..Leading::default()
+        },
+        _ => Leading {
+            lead: true,
+            ..Leading::default()
+        },
+    };
+    if harmonic && !together {
         let setting = harmony::Setting {
             instrument,
             befores: &befores,
@@ -713,15 +719,23 @@ pub(crate) fn plan(session: &Session, track: &Track) -> Result<Plan, Error> {
         placed = harmony::plan(&voiced, &setting);
         placed.sort_by_key(|p| p.placement.at);
     }
-    if lined || alone {
+    if lined || alone || together {
+        let line = bowed::Line {
+            closes: closing.0 > 0,
+            fade: release(kind),
+            track_gain,
+            rate,
+        };
         let notes = match instrument {
             Instrument::Voice(voice) => {
                 melody::sung(voice, &melody, closing.0 > 0, track_gain, rate)?
             }
             // One note alone is level 1's.
             Instrument::Cello(cello) if lined && kind == InstrumentKind::Cello => {
-                let (closes, fade) = (closing.0 > 0, release(kind));
-                bowed::bowed(cello, &melody, closes, fade, track_gain, rate)
+                bowed::bowed(cello, &melody, &line)
+            }
+            Instrument::Cello(cello) if together => {
+                together::bowed(cello, &voiced, &leading, factor, &line)?
             }
             _ => melody::plan(
                 instrument, &melody, &sections, closing, lets_go, track_gain, rate, cut, &heard,

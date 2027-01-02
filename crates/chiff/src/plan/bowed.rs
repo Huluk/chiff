@@ -1,5 +1,6 @@
 //! A melody of the cello: in passages, each a clip.
 
+use crate::instrument::cello::together::Stop;
 use crate::instrument::cello::{LONGEST_BOW, SLUR_LIMIT, TURN, passage};
 use crate::instrument::{Cello, Instrument};
 use crate::plan::clip::Clip;
@@ -23,21 +24,41 @@ pub(crate) const TURNED: Join = Join::Onset(Onset::Tongued {
 /// not be. It is phrased as a whole and rendered in passages. Past the last note
 /// the string and the wood ring on; without `closes` it fades out up to its end
 /// over `fade`.
-pub(crate) fn bowed(
+pub(crate) fn bowed(cello: &Cello, notes: &[MelodyEvent], line: &Line) -> Vec<Placed> {
+    placed(cello, notes, joins(notes), &[], line)
+}
+
+/// How a track's line is placed: whether the last note `closes` by itself or fades out
+/// over `fade`, the track's linear gain and the sample rate.
+pub(crate) struct Line {
+    pub(crate) closes: bool,
+    pub(crate) fade: Micros,
+    pub(crate) track_gain: f64,
+    pub(crate) rate: u32,
+}
+
+/// `notes` bowed with these `joins`: a melody, or the line of a harmony with the
+/// `stops` of each note.
+pub(crate) fn placed(
     cello: &Cello,
     notes: &[MelodyEvent],
-    closes: bool,
-    fade: Micros,
-    track_gain: f64,
-    rate: u32,
+    joins: Vec<Join>,
+    stops: &[Vec<Stop>],
+    line: &Line,
 ) -> Vec<Placed> {
+    let &Line {
+        closes,
+        fade,
+        track_gain,
+        rate,
+    } = line;
     let Some(last) = notes.last() else {
         return Vec::new();
     };
     let instrument = Instrument::Cello(cello.clone());
     let mut steps = Vec::with_capacity(notes.len());
     let mut end = notes[0].start;
-    for (note, join) in notes.iter().zip(joins(notes)) {
+    for (note, join) in notes.iter().zip(joins) {
         if note.start > end {
             steps.push(Step::Rest(Micros(note.start.0 - end.0)));
         }
@@ -53,7 +74,7 @@ pub(crate) fn bowed(
     let seed = notes[0].seed;
     let gain = |note: &MelodyEvent| note.gain * note.accent;
     let mut placed = Vec::new();
-    for played in passage::passages(cello, &steps, &written, seed as i64, rate) {
+    for played in passage::passages(cello, &steps, stops, &written, seed as i64, rate) {
         let melody = Legato {
             instrument: instrument.clone(),
             steps: steps[played.steps].to_vec(),
@@ -109,8 +130,18 @@ pub(crate) fn bowed(
     placed
 }
 
+/// Whether the bow turns from `before` to `note`, joined so, one right after the other.
+pub(crate) fn turns(before: &MelodyEvent, note: &MelodyEvent, join: Join) -> bool {
+    let short = before.length < SLUR_LIMIT || note.length < SLUR_LIMIT;
+    match join {
+        Join::Slur => false,
+        Join::Onset(_) => true,
+        Join::Auto => before.hz == note.hz || !short,
+    }
+}
+
 /// How each of `notes` follows the one before.
-fn joins(notes: &[MelodyEvent]) -> Vec<Join> {
+pub(crate) fn joins(notes: &[MelodyEvent]) -> Vec<Join> {
     let mut joins: Vec<Join> = notes.iter().map(|note| note.join).collect();
     // The first note of the bow, and which after it are slurred only for being
     // short.

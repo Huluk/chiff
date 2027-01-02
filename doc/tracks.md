@@ -62,7 +62,7 @@ cents off equal temperament, whatever the tuning.
 | Style | For | Instruments |
 |---|---|---|
 | `Style::Melody` | one note after another | all with a pitch |
-| `Style::Harmony(lead)` | several notes at once: chords, voices, two hands | the same but the voice and the bowed cello |
+| `Style::Harmony(lead)` | several notes at once: chords, voices, two hands | the same but the voice |
 | `Style::Strums` | chords as strokes; a note is a stroke of one string | harp, guitar |
 | `Style::Single` | one note or chord on its own | all with a pitch |
 | `Style::Hits` | hits, plain or accented | claves, metronome |
@@ -119,7 +119,7 @@ let events = vec![
 | organ | `Auto`, `Onset(Onset::Natural)` |
 | others | `Auto` |
 
-In the other styles only the guitar slurs, in a harmony.
+In the other styles only the guitar and the bowed cello slur, in a harmony.
 
 ### Harmony
 
@@ -134,9 +134,15 @@ before are a chord. `Lead` says what stands out in it:
   [a recorded MIDI file](../crates/chiff-midi/README.md#played-or-written).
 
 Notes under a lead are 9 to 15 dB softer than it, the softer the more there are.
+On the bowed cello the other string is 3 dB softer.
+
+A bowed track is one cello, which holds
+[two notes at once](instruments/cello.md#two-notes-at-once). A chord it cannot reach is
+an [`UnreachableChord`](errors.md#unreachablechord). For more notes add a track for each
+cellist, with a seed of its own.
 
 `TrackNote::hand` says which hand plays a note, `Hand::Upper` by default; each
-hand is balanced by itself. Where a track does not say, `split_hands(track)`
+hand is balanced by itself (not on the bowed cello). Where a track does not say, `split_hands(track)`
 [guesses it](arranging.md#hands).
 
 A chord event is its notes, one by one. An accent, a falling direction, offsets

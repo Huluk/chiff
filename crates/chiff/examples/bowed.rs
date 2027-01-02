@@ -3,11 +3,12 @@
 //! cargo run --release -p chiff --example bowed -- OUT.wav VIBRATO SEED NOTE...
 //!
 //! A NOTE is `midi:ms`, `~midi:ms` for one slurred to the note before,
-//! `^midi:ms` for one on a new bow, or
-//! `r:ms` for a rest.
+//! `^midi:ms` for one on a new bow, `+midi:ms` for one that starts with the one
+//! before, on a string of its own (`+midi:ms@later` so many ms later), or `r:ms` for a
+//! rest. A drone under two notes: `57:600 +50:1200 59:600`.
 
 use chiff::{
-    Cello, Event, Instrument, Join, Micros, Onset, Pitch, Session, Style, Track, TrackNote,
+    Cello, Event, Instrument, Join, Lead, Micros, Onset, Pitch, Session, Style, Track, TrackNote,
 };
 
 const RATE: u32 = 48_000;
@@ -43,11 +44,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let cello = Instrument::Cello(Cello::default().vibrato(vibrato.parse()?));
     let mut at = Micros(0);
-    let mut events = Vec::new();
+    let mut events: Vec<Event> = Vec::new();
+    // The notes along with the last of the tune.
+    let mut along = 0;
     for note in notes {
+        if let Some(with) = note.strip_prefix('+') {
+            let Some(Event::Note(before)) = events.iter().rev().nth(along) else {
+                return Err(format!("{note}: no note before it").into());
+            };
+            let (with, later) = with.split_once('@').unwrap_or((with, "0"));
+            let later = Micros::from_millis(later.parse()?);
+            events.push(read(with, &mut Micros(before.start.0 + later.0))?.ok_or("a note")?);
+            along += 1;
+            continue;
+        }
         events.extend(read(note, &mut at)?);
+        along = 0;
     }
-    let track = Track::new(cello, Style::Melody, events).seed(seed.parse()?);
+    let style = if notes.iter().any(|note| note.starts_with('+')) {
+        Style::Harmony(Lead::Highest)
+    } else {
+        Style::Melody
+    };
+    let track = Track::new(cello, style, events).seed(seed.parse()?);
     let sound = Session::new(RATE)?.render(&track)?;
     let bytes = sound.samples.len() as u32 * 4;
     let mut wav = Vec::with_capacity(44 + bytes as usize);
