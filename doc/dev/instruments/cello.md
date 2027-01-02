@@ -103,7 +103,7 @@ real pluck. Five things differ from the harp:
   ([how](../../../tuning/cello-pizzicato/README.md#wood)). Each partial and resonance has
   it in its level.
 - **Start**: the string slips off within 6 ms up to A3 and 1.5 ms from A4 up. The partials
-  keep their levels there: on the harp quick ones are turned
+  keep their levels there, but for those that stand out from the strings around: on the harp quick ones are turned
   down to keep the peak low, here they are first turned against each other in phase.
   Without that the finger's snap, 500 Hz to 3 kHz, was 5 to 15 dB too soft.
 - **Chords** (`GAP`) roll 50 ms from string to string at seed 0, 25 to 50 at others, as
