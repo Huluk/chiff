@@ -204,7 +204,8 @@ pub enum Style {
     /// late together. A chord event is its notes, each on its own; one with an accent,
     /// a falling direction or offsets is [`crate::Error::Unsupported`].
     /// A track of the bowed cello is one cello, which holds two notes at once, on
-    /// neighbouring strings under one bow, the one 6 dB under the lead; what it
+    /// neighbouring strings under one bow, the one 6 dB under the lead; chords
+    /// of three and four it breaks, from the lower strings to the top two; what it
     /// cannot reach is [`crate::Error::UnreachableChord`].
     /// See `doc/tracks.md`.
     Harmony(Lead),

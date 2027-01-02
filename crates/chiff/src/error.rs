@@ -98,10 +98,11 @@ pub enum Error {
     /// melody that starts before the one before it ends; a hit in any
     /// style but [`crate::Style::Hits`], or anything else in that one.
     InvalidEvent { at: usize },
-    /// Notes of a harmony that one player cannot hold at once: on the cello more
-    /// than two, or two that the hand does not reach on neighbouring strings, those
-    /// held on staying on theirs. `keys` are their written keys, the lowest first,
-    /// `at` the event that starts last. Play them with two tracks, each a cello.
+    /// Notes of a harmony that one player cannot hold at once: on the bowed cello
+    /// those that the hand does not reach on neighbouring strings, notes held on
+    /// staying on theirs, more than four, or a third over two held. `keys` are their
+    /// written keys, the lowest first, `at` the event that starts last. Play them
+    /// with two tracks, each a cello.
     UnreachableChord { keys: Vec<u8>, at: usize },
     /// A track's tempo factor not finite or not above 0, in a style that
     /// uses it ([`crate::Style::Harmony`]).

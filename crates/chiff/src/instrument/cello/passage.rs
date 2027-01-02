@@ -194,6 +194,12 @@ pub(crate) fn render(
 }
 
 impl Passage {
+    /// How many strings sound on each of its notes.
+    #[cfg(test)]
+    pub(crate) fn strings(&self) -> Vec<usize> {
+        self.stops.iter().map(Vec::len).collect()
+    }
+
     /// How many dB louder its two strings are than one, on average.
     pub(crate) fn louder(&self) -> f64 {
         let (mut power, mut long) = (0.0, 0.0);

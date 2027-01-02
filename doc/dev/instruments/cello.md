@@ -79,6 +79,11 @@ bows, and `bow.rs` (`play_together`) renders them.
 - **One body**: both strings drive the same wood. With the other
   string still 3 dB under, two notes peaked at up to 0.97 in one of 40 tunes of random
   intervals, where a melody does at 0.68; a clip above 0.89 is turned down whole.
+- **Broken chords**: a chord of three or four becomes two notes of the line on one bow, the
+  lower strings and then the top two, which are on time. The first lasts 150 ms (`BREAKS`),
+  each string 3 dB under a note alone, and is phrased and drawn as the second, or the bow
+  would be led by a leap that no tune has. Then the lower notes are over: a note that
+  starts later sounds with the top two only. All fingers have to reach each other.
 - **Ringing**: a string left rings on by its own time, and fades where it is bowed again.
 - **One by one**: a harmony without two notes at once is the melody, sample by sample.
 

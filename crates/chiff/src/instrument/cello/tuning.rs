@@ -7,7 +7,7 @@ use super::recorded;
 use super::strings::VOICES;
 use super::wood::{FINE, FINE_LEVEL, FINE_RINGS, FINES};
 use super::{LONGEST_BOW, RELEASE, SHORT_REST, SLUR_LIMIT, TURN, attack_at};
-use crate::plan::together::{LATE, UNDER_DB};
+use crate::plan::together::{BREAKS, BROKEN_DB, LATE, UNDER_DB};
 
 /// The resonances of the wood as measured: of each its Hz, its quality, and
 /// what it answers in phase with the string and a quarter of a period off.
@@ -115,6 +115,8 @@ pub fn chosen() -> Vec<(&'static str, Vec<f64>)> {
         ("under_db", vec![UNDER_DB]),
         ("calm", pair(CALM)),
         ("late_ms", ms(LATE.0)),
+        ("breaks_ms", ms(BREAKS.0)),
+        ("broken_db", vec![BROKEN_DB]),
         ("span", vec![SPAN.0, SPAN.1, THUMB]),
         ("highest_finger", vec![HIGHEST_FINGER]),
         ("crossed", vec![CROSSED]),
